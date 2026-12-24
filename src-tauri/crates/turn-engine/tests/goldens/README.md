@@ -24,7 +24,15 @@ No line here was captured from a running agent program; the repository holds no 
 - `claude-history`: `tests/fixtures/acp-session-load.ts`, printed by the Claude adapter's own replay
   function from a made-up transcript.
 - `codex-history`: the same file, written from what the Codex adapter's source builds.
+- `permission-names`, `permission-correlated`: the requests of `acp-client.test.ts` and its MCP
+  fixtures. `allowed` in a reading is an Allow the page gave without a card.
+- `permission-programs`: the plan-exit options are those that
+  `acp-permission-option-choice.contract.test.ts` read from the Claude adapter. The Codex calls are
+  those of `permission-request.test.ts`; their options are made up, as the repository holds none.
 - The others: scripts in the recording test.
+
+The repository holds no source for a picture in a message or a `config_option_update`, so no golden
+has one.
 
 A capture of a real program goes in `programs/<program>-<version>.trace`, with only `> ` and `< `
 lines and with home folders, names and keys taken out, and gets its line in the list of

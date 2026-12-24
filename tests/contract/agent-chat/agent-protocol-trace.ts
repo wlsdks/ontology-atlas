@@ -6,6 +6,7 @@ import type { AcpPermissionRequest } from '../../../src/features/acp-session/mod
 import { readSlashCommands } from '../../../src/features/acp-session/model/session-choices/slash-commands';
 import { createSessionReplay, isToldUpdate } from '../../../src/features/acp-session/model/session-updates/session-replay';
 import type { AcpEvent } from '../../../src/features/acp-session/model/conversation/acp-events';
+import type { AcpPermissionVerdict } from '../../../src/shared/lib/agent-chat/tauri-acp';
 import { readUsageUpdate } from '../../../src/features/acp-session/model/session-updates/usage-update';
 
 export type Json = Record<string, unknown>;
@@ -56,6 +57,8 @@ export class Trace {
   /** What the person answers a card: an option's id, or null to refuse. */
   choice: string | null = null;
   cancelRequested = false;
+  /** Rust's word on the path a request names. */
+  verdict: AcpPermissionVerdict = 'ask';
   /** What the agent does with a line it receives. */
   agentHears: (line: string) => void = () => {};
   private hear: (line: string) => void = () => {};
@@ -76,12 +79,13 @@ export class Trace {
       },
       {
         vaultMcpServerName,
-        verdict: () => Promise.resolve('ask'),
+        verdict: () => Promise.resolve(this.verdict),
+        onAutoAllowed: (request) => this.readAsk('allowed', request),
         cancelRequested: () => this.cancelRequested,
         onUpdate: (update, { sessionId }) => this.read({ update: update.sessionUpdate ?? null, sessionId, ...readingOf(update, sessionId) }),
         onProtocolNotice: (message) => this.read(message.startsWith('unparsable:') ? { notice: 'unparsable' } : { notice: message }),
         askUser: async (request) => {
-          this.readAsk(request);
+          this.readAsk('ask', request);
           await this.held;
           return this.choice;
         },
@@ -137,7 +141,9 @@ export class Trace {
     this.written.push(`= ${JSON.stringify(reading)}`);
   }
 
-  private readAsk({ requestId, sessionId, title, toolCallId, toolKind, statedPaths, rawInput, options }: AcpPermissionRequest) {
-    this.read({ ask: requestId, sessionId, title, toolCallId, toolKind, statedPaths, rawInput, options });
+  /** `allowed` is an Allow the page gave without asking; `ask` a card, with all the page decided it on. */
+  private readAsk(outcome: 'ask' | 'allowed', { requestId, ...request }: AcpPermissionRequest) {
+    const { sessionId, title, toolCallId, toolName, toolKind, statedPaths, rawInput, options, reviewKind, writerCorrelation } = request;
+    this.read({ [outcome]: requestId, sessionId, title, toolCallId, toolName, toolKind, statedPaths, rawInput, options, reviewKind, writerCorrelation });
   }
 }

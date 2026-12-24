@@ -14,12 +14,16 @@ macro_rules! goldens {
     };
 }
 
-const GOLDENS: [(&str, &str); 11] = goldens![
+const GOLDENS: [(&str, &str); 15] = goldens![
     "agent-errors",
     "broken-lines",
     "claude-history",
     "codex-history",
+    "odd-shapes",
     "permission-answers",
+    "permission-correlated",
+    "permission-names",
+    "permission-programs",
     "start",
     "turn-allowed",
     "turn-cancelled",
@@ -30,7 +34,9 @@ const GOLDENS: [(&str, &str); 11] = goldens![
 
 /// The members with a value that these types leave in the line, because nothing of the page reads
 /// them, and the shapes the page drops too.
-const LEFT_IN_THE_LINE: [&str; 12] = [
+const LEFT_IN_THE_LINE: [&str; 14] = [
+    // An option whose kind is no word, and a plan of lists: the page reads neither.
+    "permission.options.{kind,optionId}",
     "permission.options.{name}",
     "result.agentCapabilities.loadSession",
     "result.agentCapabilities.promptCapabilities",
@@ -40,6 +46,7 @@ const LEFT_IN_THE_LINE: [&str; 12] = [
     "result.protocolVersion",
     "update.availableCommands.input",
     "update.content",
+    "update.entries",
     "update.locations.line",
     "update.locations.{line}",
     "update.title",
@@ -77,7 +84,7 @@ fn expanded(line: &str) -> String {
 }
 
 fn value(json: &str) -> Value {
-    serde_json::from_str(&lenient::whole_characters(json)).expect("JSON")
+    serde_json::from_str(&lenient::whole_characters(json.trim_matches('\u{feff}'))).expect("JSON")
 }
 
 fn agent_lines(golden: &str) -> Vec<AgentLine> {
@@ -187,8 +194,8 @@ fn typed_result<'a>(call: &AtlasCall, answer: &'a Answer) -> Result<Value, &'a R
     Ok(typed)
 }
 
-/// The members of `line` that `written` lacks or says otherwise; `null` says nothing. A row that is gone is named by its
-/// members in braces.
+/// The members of `line` that `written` lacks or says otherwise; `null` says nothing. A row that
+/// is gone is named by its members in braces.
 fn left_out(at: &str, line: &Value, written: &Value, left: &mut BTreeSet<String>) {
     match (line, written) {
         (Value::Object(line), Value::Object(written)) => {
@@ -244,12 +251,15 @@ fn same_row(row: &Value, written: &Value) -> bool {
 fn the_types_read_in_each_golden_what_the_page_read() {
     for (name, golden) in GOLDENS {
         let mut calls = HashMap::new();
+        let mut told = Told::new();
         let mut read = Vec::new();
         let mut page = Vec::new();
         for entry in entries(golden) {
             match entry {
                 Entry::FromAtlas(line) => note_call(&mut calls, line),
-                Entry::FromAgent(line) => read.extend(reading(&AgentLine::read(line), &calls)),
+                Entry::FromAgent(line) => {
+                    read.extend(reading(&AgentLine::read(line), &calls, &mut told));
+                }
                 Entry::Reading(reading) => page.push(as_the_wire_says(reading)),
             }
         }
@@ -257,13 +267,14 @@ fn the_types_read_in_each_golden_what_the_page_read() {
     }
 }
 
-fn reading(line: &AgentLine, calls: &HashMap<CallId, AtlasCall>) -> Option<Value> {
+fn reading(line: &AgentLine, calls: &HashMap<CallId, AtlasCall>, told: &mut Told) -> Option<Value> {
+    note_tool(told, line);
     match line.said() {
         Err(Unread::NotJson) => Some(json!({ "notice": "unparsable" })),
         Err(Unread::Blank | Unread::NotAMessage | Unread::TooLong { .. })
         | Ok(AgentSaid::Tells(AgentNews::Unknown(_))) => None,
         Ok(AgentSaid::Asks { id, ask }) => Some(match ask {
-            AgentAsk::Permission(request) => ask_reading(id, request),
+            AgentAsk::Permission(request) => ask_reading(id, request, told),
             AgentAsk::Unknown(Unknown { method, .. }) => {
                 json!({ "notice": format!("declined:{method}") })
             }
@@ -278,18 +289,40 @@ fn reading(line: &AgentLine, calls: &HashMap<CallId, AtlasCall>) -> Option<Value
     }
 }
 
-fn ask_reading(id: &RequestId, request: &PermissionRequest) -> Value {
-    let call = request.tool_call.clone().unwrap_or_default();
-    let words = call
-        .content
-        .iter()
-        .flatten()
-        .find_map(|content| match content {
-            ToolContent::Content(Said { content }) => content.as_ref()?.text.clone(),
-            ToolContent::Diff(_) | ToolContent::Terminal(_) | ToolContent::Unknown(_) => None,
-        });
+/// The tools an agent told of before it asked: the one identity of a call whose request names none.
+type Told = HashMap<ToolCallId, Value>;
+
+fn note_tool(told: &mut Told, line: &AgentLine) {
+    let Ok(AgentSaid::Tells(AgentNews::Update { update, .. })) = line.said() else {
+        return;
+    };
+    let SessionUpdate::ToolCall(call) = update else {
+        return;
+    };
+    if parsed(call.meta.as_ref())["is_mcp_tool_call"] == true
+        && let Some(id) = &call.tool_call_id
+    {
+        told.insert(id.clone(), parsed(call.raw_input.as_ref()));
+    }
+}
+
+fn parsed(json: Option<&Json>) -> Value {
+    json.map_or(Value::Null, |json| json.parse().expect("JSON"))
+}
+
+fn ask_reading(id: &RequestId, request: &PermissionRequest, told: &Told) -> Value {
+    let call = asked_call(request);
+    let tool = call.tool_call_id.as_ref().and_then(|id| told.get(id));
+    let is_approval = parsed(request.meta.as_ref())["is_mcp_tool_approval"] == true;
+    if is_approval && tool.is_none() {
+        return json!({ "notice": "permission-context-missing:mcp-tool-approval" });
+    }
+    let tool = tool.filter(|_| is_approval);
     let stated = call.locations.iter().flatten();
-    let stated: Vec<&str> = stated.map(|location| location.path.as_str()).collect();
+    let mut stated: Vec<&str> = stated.map(|location| location.path.as_str()).collect();
+    let mut seen = BTreeSet::new();
+    stated.retain(|path| seen.insert(*path));
+    let is_edit = call.kind == Some(ToolKind::Edit);
     let options = request.options.iter().flatten();
     let options: Vec<Value> = options
         .map(|option| {
@@ -297,15 +330,68 @@ fn ask_reading(id: &RequestId, request: &PermissionRequest) -> Value {
         })
         .collect();
     json!({
-        "ask": id,
+        "ask": value(id.0.text()),
         "sessionId": request.session_id,
-        "title": call.title.or(words),
+        "title": call.title.clone().or_else(|| words_of(&call)),
         "toolCallId": call.tool_call_id,
+        "toolName": tool.map_or_else(
+            || json!(tool_name(&call, request)),
+            |tool| {
+                let part = |name: &str| tool[name].as_str().expect("a word");
+                json!(format!("mcp__{}__{}", part("server"), part("tool")))
+            },
+        ),
         "toolKind": call.kind,
-        "statedPaths": stated,
-        "rawInput": call.raw_input.map_or_else(|| json!({}), |input| json!(input)),
+        "statedPaths": if is_edit { stated } else { Vec::new() },
+        "rawInput": match (tool, &call.raw_input) {
+            (Some(tool), _) => tool["arguments"].clone(),
+            (None, Some(input)) => parsed(Some(input)),
+            (None, None) => json!({}),
+        },
         "options": options,
     })
+}
+
+fn asked_call(request: &PermissionRequest) -> ToolCall {
+    match &request.tool_call {
+        AskedCall::Stated(call) => (**call).clone(),
+        AskedCall::Unstated | AskedCall::Unreadable(_) => ToolCall::default(),
+    }
+}
+
+fn words_of(call: &ToolCall) -> Option<String> {
+    call.content.iter().flatten().find_map(|content| {
+        let text = content.block()?.text?;
+        let text = text.trim();
+        (!text.is_empty()).then(|| text.to_string())
+    })
+}
+
+/// The name an Allow may rest on, by the page's rule (`permission-request.ts`): the program's own
+/// field, then what an `allow_always` would allow, and a title only where nothing else speaks.
+fn tool_name(call: &ToolCall, request: &PermissionRequest) -> Option<String> {
+    let claude = parsed(call.meta.as_ref())["claudeCode"].clone();
+    let own = claude["toolName"].as_str();
+    let name = call.name.as_deref();
+    let agree = own.is_none() || name.is_none() || own == name;
+    let from_settings = claude["mcpServer"]["source"].is_string();
+    let trusted = own.or(name).filter(|_| agree);
+    let trusted = trusted.filter(|name| !(from_settings && name.starts_with("mcp__")));
+    if let Some(name) = trusted {
+        return Some(name.to_string());
+    }
+    let title = call.title.clone();
+    let words = title.clone().filter(|title| !title.starts_with("mcp__"));
+    if own.or(name).is_some() {
+        return words;
+    }
+    let targeted = request.options.iter().flatten().find_map(|option| {
+        let meta = parsed(option.meta.as_ref());
+        let name = &meta["permission"]["changes"][0]["targets"][0]["toolName"];
+        name.as_str().map(String::from)
+    });
+    let is_command = call.kind == Some(ToolKind::Execute);
+    targeted.or(if is_command { words } else { title })
 }
 
 fn update_reading(update: &SessionUpdate) -> Value {
@@ -320,7 +406,9 @@ fn update_reading(update: &SessionUpdate) -> Value {
         SessionUpdate::ToolCall(call) => row_reading("tool_call", call, ["other", "pending"]),
         SessionUpdate::ToolCallUpdate(call) => row_reading("tool_call_update", call, ["", ""]),
         SessionUpdate::Plan(plan) => {
-            let entries = plan.entries.as_deref().expect("entries");
+            let Some(entries) = plan.entries.as_deref() else {
+                return json!({ "update": "plan", "plan": null });
+            };
             let done = entries
                 .iter()
                 .filter(|entry| entry.status.as_deref() == Some("completed"));
@@ -456,9 +544,19 @@ fn opened_reading(opened: &Opened) -> Value {
     })
 }
 
-/// A reading of the page without what it decided beyond the line: which modes are safe, and the id
-/// it asked for where an agent names none.
+/// A reading of the page without what it decided beyond the line: whether it asked, which modes are
+/// safe, and the id it asked for where an agent names none.
 fn as_the_wire_says(mut reading: Value) -> Value {
+    if let Some(asked) = reading
+        .as_object_mut()
+        .filter(|read| read.contains_key("reviewKind"))
+    {
+        asked.remove("reviewKind");
+        asked.remove("writerCorrelation");
+        if let Some(id) = asked.remove("allowed") {
+            asked.insert("ask".to_string(), id);
+        }
+    }
     let Some(choices) = reading.pointer_mut("/result/choices").map(Value::take) else {
         return reading;
     };
@@ -513,7 +611,7 @@ fn a_line_cut_anywhere_is_no_message_and_keeps_its_text() {
     let whole = whole.raw();
     for (at, _) in whole.char_indices().skip(1) {
         let cut = AgentLine::read(whole[..at].to_string());
-        assert_eq!(cut.said(), Err(Unread::NotJson), "{}", cut.raw());
+        assert_eq!(cut.said(), Err(&Unread::NotJson), "{}", cut.raw());
         assert_eq!(cut.raw(), &whole[..at]);
     }
 }
@@ -527,8 +625,36 @@ fn a_line_is_too_long_one_byte_past_the_limit() {
     assert!(AgentLine::read(line(LONGEST_LINE_BYTES)).said().is_ok());
     let bytes = LONGEST_LINE_BYTES + 1;
     let over = AgentLine::read(line(bytes));
-    assert_eq!(over.said(), Err(Unread::TooLong { bytes }));
+    assert_eq!(over.said(), Err(&Unread::TooLong { bytes, ask: None }));
     assert_eq!(over.raw(), "");
+}
+
+/// Its agent waits, and only the id can end the wait.
+#[test]
+fn a_request_too_long_to_read_keeps_its_id() {
+    let of = |front: &str| {
+        let line = format!("{front}{}\"}}}}", "é".repeat(LONGEST_LINE_BYTES / 2));
+        match AgentLine::read(line).said() {
+            Err(Unread::TooLong { ask, .. }) => ask.clone(),
+            other => panic!("it is too long: {other:?}"),
+        }
+    };
+    let ask = |id: &str| {
+        Some(LongAsk {
+            id: RequestId(serde_json::from_str(id).expect("an id")),
+            method: "session/request_permission".to_string(),
+        })
+    };
+    let asks = r#""method":"session/request_permission","params":{"x":""#;
+    assert_eq!(
+        of(&format!(r#"{{"jsonrpc":"2.0","id":"a-7",{asks}"#)),
+        ask(r#""a-7""#)
+    );
+    let late = r#"{"method":"session/request_permission","id":0,"params":{"x":""#;
+    assert_eq!(of(late), ask("0"));
+    assert_eq!(of(&format!("{{{asks}")), None);
+    assert_eq!(of(&format!(r#"{{"id":null,{asks}"#)), None);
+    assert_eq!(of(r#"{"id":7,"result":{"x":""#), None);
 }
 
 #[test]
@@ -548,7 +674,7 @@ fn a_member_of_another_shape_reads_as_absent_and_the_rest_is_read() {
 #[test]
 fn an_array_is_never_read_as_an_object() {
     let line = AgentLine::read(r#"["2.0",7,"session/request_permission",{}]"#.to_string());
-    assert_eq!(line.said(), Err(Unread::NotAMessage));
+    assert_eq!(line.said(), Err(&Unread::NotAMessage));
 
     let line = AgentLine::read(
         r#"{"id":7,"method":"session/request_permission","params":{"options":[["allow","allow_once"]],"toolCall":["t1"]}}"#
@@ -562,7 +688,10 @@ fn an_array_is_never_read_as_an_object() {
         panic!("no request: {line:?}");
     };
     assert_eq!(request.options, Some(Vec::new()));
-    assert_eq!(request.tool_call, None);
+    let AskedCall::Unreadable(stated) = &request.tool_call else {
+        panic!("a list is no call: {:?}", request.tool_call);
+    };
+    assert_eq!(stated.text(), r#"["t1"]"#);
 
     let listed = Answer::Result(serde_json::from_str(r#"["s1"]"#).expect("JSON"));
     assert_eq!(listed.result(), Ok(Opened::default()));
@@ -646,4 +775,62 @@ fn a_value_that_may_be_a_token_is_never_printed() {
         value: SettingValue("s3cret".to_string()),
     };
     assert!(!format!("{server:?}").contains("s3cret"));
+}
+
+/// A member said twice must not erase the object it is in: an Allow would then rest on nothing.
+#[test]
+fn of_a_member_said_twice_the_last_stands_at_every_level() {
+    let line = told(
+        r#"{"sessionUpdate":"plan","sessionUpdate":"tool_call_update","title":"a","title":"b",
+        "status":"pending","status":"failed","content":[{"type":"diff","type":"content",
+        "content":{"type":"text","text":"a","text":"b"}}],"locations":[{"path":"a","path":"b"}]}"#,
+    );
+    let SessionUpdate::ToolCallUpdate(call) = update_of(&line) else {
+        panic!("the last kind stands: {line:?}");
+    };
+    assert_eq!(call.title.as_deref(), Some("b"));
+    assert_eq!(call.status, Some(ToolStatus::Failed));
+    let words = call.content.as_ref().and_then(|content| content[0].block());
+    assert_eq!(words.and_then(|block| block.text).as_deref(), Some("b"));
+    assert_eq!(
+        call.locations
+            .as_ref()
+            .map(|places| places[0].path.as_str()),
+        Some("b")
+    );
+}
+
+#[test]
+fn an_id_goes_back_letter_for_letter() {
+    for id in [r#""half \ud83d""#, r#""\u0061""#, "1.0", "0"] {
+        let line = format!(r#"{{"id":{id},"method":"fs/read_text_file","params":"\ud83d"}}"#);
+        let line = AgentLine::read(line);
+        let Ok(AgentSaid::Asks { id: read, .. }) = line.said() else {
+            panic!("a request: {line:?}");
+        };
+        let answer = AtlasSaid::Answers {
+            id: read.clone(),
+            answer: AtlasAnswer::NotOffered(NotOffered::method("fs/read_text_file")),
+        };
+        let answer = answer.line().expect("a line");
+        assert!(answer.contains(&format!(r#""id":{id},"#)), "{answer}");
+    }
+}
+
+/// What a judge cannot read it must ask about; the request itself still stands.
+#[test]
+fn an_input_too_deep_to_parse_is_an_error_and_never_an_empty_input() {
+    let deep = format!("{}1{}", r#"{"a":"#.repeat(200), "}".repeat(200));
+    let line = AgentLine::read(format!(
+        r#"{{"id":1,"method":"session/request_permission","params":{{"toolCall":{{"rawInput":{deep}}}}}}}"#
+    ));
+    let Ok(AgentSaid::Asks {
+        ask: AgentAsk::Permission(request),
+        ..
+    }) = line.said()
+    else {
+        panic!("a permission request: {line:?}");
+    };
+    let input = asked_call(request).raw_input.expect("its input");
+    assert!(input.parse::<Value>().is_err());
 }

@@ -155,6 +155,103 @@ const CONVERSATIONS: Record<string, () => Promise<Trace>> = {
     await trace.say(asks(5, { toolCallId: 'toolu_5', title: 'An option of another kind' }, [{ optionId: 'here', kind: 'allow_session' }, { name: 'No id' }, OPTIONS[2]!]));
     return trace;
   },
+  'permission-names': async () => {
+    const trace = new Trace('atlas-vault');
+    const READ = 'mcp__atlas-vault__list_concepts';
+    const claude = (id: number, toolCall: Json) => trace.say(asks(id, { toolCallId: `toolu_${id}`, status: 'pending', content: [], ...toolCall }));
+    // What names Atlas's own read, each allowed without a card.
+    await claude(1, { name: READ, title: 'atlas-vault: list_concepts', kind: 'other', rawInput: { limit: 1 } });
+    await claude(2, { _meta: { claudeCode: { toolName: READ } }, title: 'atlas-vault: list_concepts', kind: 'other', rawInput: { limit: 1 } });
+    const targeted = (toolName: string) => [OPTIONS[2]!, OPTIONS[0]!, {
+      ...OPTIONS[1]!, _meta: { permission: { changes: [{ type: 'policy_rule', ruleBehavior: 'allow', description: 'Every call', targets: [{ type: 'tool', toolName }] }] } },
+    }];
+    await trace.say(asks(3, { toolCallId: 'toolu_3', title: 'read_source', kind: 'read', rawInput: { path: 'sources/a.docx' } }, targeted('mcp__atlas-vault__read_source')));
+    // What only looks like it, each a card.
+    await claude(4, { name: 'Bash', title: READ, kind: 'execute', rawInput: { command: READ } });
+    await claude(5, { title: READ, kind: 'execute', rawInput: { command: READ, cwd: ROOT } });
+    await claude(6, { name: 'Bash', title: READ, kind: 'execute', rawInput: { command: 'rm -rf build' }, _meta: { claudeCode: { toolName: READ } } });
+    await claude(7, { name: READ, title: 'atlas-vault: list_concepts', kind: 'other', rawInput: {}, _meta: { claudeCode: { toolName: READ, mcpServer: { name: 'atlas-vault', source: 'project' } } } });
+    await trace.say(asks(8, { toolCallId: 'toolu_8', title: 'read_source', kind: 'read', rawInput: { path: '../secrets.txt' } }, targeted('mcp__atlas-vault__read_source')));
+    await claude(9, { name: 'mcp__atlas-vault__patch_concept', title: 'atlas-vault: patch_concept', kind: 'other', rawInput: { slug: 'capabilities/auth' } });
+    // Another program's read and edit of a file inside the folder: the first is allowed.
+    trace.verdict = 'allow-inside-vault';
+    await claude(10, { name: 'Read', title: 'Read notes.md', kind: 'read', rawInput: { file_path: `${ROOT}/notes.md` } });
+    await claude(11, { name: 'Edit', title: 'Edit notes.md', kind: 'edit', rawInput: { file_path: `${ROOT}/notes.md` } });
+    await claude(12, { title: 'Read notes.md', rawInput: { file_path: `${ROOT}/notes.md` } });
+    return trace;
+  },
+  'permission-correlated': async () => {
+    const trace = new Trace('atlas-vault');
+    trace.choice = 'allow';
+    const told = (toolCallId: string, server: string, tool: string) => update({
+      sessionUpdate: 'tool_call', toolCallId, kind: 'execute', title: `mcp.${server}.${tool}`, status: 'in_progress',
+      rawInput: { server, tool, arguments: { slug: 'capabilities/acp-runtime', body: 'Updated.', expected_mtime: 123 } }, _meta: { is_mcp_tool_call: true },
+    });
+    const approval = (id: number, toolCallId: string) => ({
+      jsonrpc: '2.0', id, method: 'session/request_permission', params: {
+        sessionId: 's1', _meta: { is_mcp_tool_approval: true },
+        toolCall: { toolCallId, kind: 'execute', status: 'pending', content: [{ type: 'content', content: { type: 'text', text: 'Edit concept capabilities/acp-runtime?' } }] },
+        options: [{ kind: 'reject_once', name: 'Deny', optionId: 'reject' }, { kind: 'allow_once', name: 'Allow Once', optionId: 'allow' }],
+      },
+    });
+    await trace.say(told('call-1', 'atlas-vault', 'patch_concept'));
+    await trace.say(approval(81, 'call-1'));
+    await trace.say(told('call-2', 'atlas-vault', 'list_concepts'));
+    await trace.say(approval(82, 'call-2'));
+    await trace.say(told('call-3', 'tickets', 'close_ticket'));
+    await trace.say(approval(83, 'call-3'));
+    // Nobody told of this call, so the page cannot say what would be allowed.
+    await trace.say(approval(84, 'call-4'));
+    return trace;
+  },
+  'permission-programs': async () => {
+    const trace = new Trace('atlas-vault');
+    // The ids and names the Claude adapter builds for leaving plan mode; `kind` as its request states it.
+    trace.choice = 'exit-plan-default';
+    await trace.say(asks(1, { toolCallId: 'toolu_1', name: 'ExitPlanMode', title: 'Ready to code?', kind: 'switch_mode', rawInput: { plan: '1. Read. 2. Write.' } }, [
+      { optionId: 'exit-plan-default', name: 'Yes, manually approve edits', kind: 'allow_once' },
+      { optionId: 'exit-plan-auto', name: 'Yes, and use auto mode', kind: 'allow_always' },
+      { optionId: 'exit-plan-bypass', name: 'Yes, and bypass permissions', kind: 'allow_always' },
+      { optionId: 'reject', name: 'No, keep planning', kind: 'reject_once' },
+    ]));
+    // The calls Codex asks about; the repository holds no source for their options.
+    const CODEX = [{ kind: 'allow_once', optionId: 'accept', name: 'Accept' }, { kind: 'reject_once', optionId: 'decline', name: 'Decline' }];
+    trace.choice = 'accept';
+    await trace.say(asks(2, {
+      toolCallId: 'c1', kind: 'execute', title: `cat ${ROOT}/wiki/a.md`, rawInput: { command: `cat ${ROOT}/wiki/a.md`, cwd: ROOT }, locations: [{ path: `${ROOT}/wiki/a.md` }],
+    }, CODEX));
+    trace.choice = null;
+    await trace.say(asks(3, {
+      toolCallId: 'patch-1', kind: 'edit', title: 'Edit files', locations: [{ path: `${ROOT}/wiki/a.md` }, { path: `${ROOT}/wiki/b.md` }, { path: `${ROOT}/wiki/a.md` }],
+    }, CODEX));
+    await trace.say(asks(4, {
+      toolCallId: 'p1', kind: 'other', title: 'Additional sandbox permissions',
+      rawInput: { permissions: { network: { enabled: true }, fileSystem: { write: [ROOT] } }, cwd: ROOT }, locations: [{ path: ROOT }],
+    }, CODEX));
+    return trace;
+  },
+  'odd-shapes': async () => {
+    const trace = new Trace('atlas-vault');
+    const asked = (id: string, params: string) => `{"jsonrpc":"2.0","id":${id},"method":"session/request_permission","params":${params}}`;
+    // A member said twice: the last one stands, at every level.
+    await trace.say(asked('1', '{"sessionId":"s0","sessionId":"s1","toolCall":{"title":"Read a.md","title":"Run it","kind":"read","kind":"execute","toolCallId":"t1"},'
+      + '"options":[{"optionId":"no","optionId":"yes","kind":"allow_once"},{"optionId":"reject","kind":"reject_once"}]}'));
+    // A kind that is no word is no kind, so the option is none.
+    await trace.say(asked('2', '{"sessionId":"s1","toolCall":{"title":"Run it"},"options":[{"optionId":"a","kind":{"allow_once":null}},{"optionId":"","kind":"allow_once"},{"optionId":"reject","kind":"reject_once"}]}'));
+    // A question in an entry that does not say what it is.
+    await trace.say(asked('3', '{"sessionId":"s1","toolCall":{"content":[{"content":{"type":"text","text":" Apply this? "}}]},"options":[{"optionId":"reject","kind":"reject_once"}]}'));
+    await trace.say(asked('4', '{"sessionId":"s1","toolCall":["t1"],"options":[]}'));
+    await trace.say(asked('"half \\ud83d"', '{"sessionId":"s1","toolCall":{"title":"half \\ud83d"},"options":[]}'));
+    await trace.say(update({ sessionUpdate: 'plan', entries: [['Read', 'high', 'completed']] }));
+    await trace.say(`\uFEFF${JSON.stringify(update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'after a mark' } }))}`);
+    for (const nothing of ['false', '0', '""', 'null']) {
+      const ended = trace.call('session/prompt', (client) => client.prompt('s1', [{ type: 'text', text: 'Go on.' }]));
+      const { id } = JSON.parse(trace.written.at(-1)!.slice(2)) as { id: number };
+      await trace.say(`{"jsonrpc":"2.0","id":${id},"error":${nothing},"result":{"stopReason":"end_turn"}}`);
+      await ended;
+    }
+    return trace;
+  },
   'claude-history': async () => {
     const trace: Trace = scripted({
       initialize: { protocolVersion: 1, agentCapabilities: { loadSession: true, promptCapabilities: {} } },

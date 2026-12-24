@@ -1,0 +1,31 @@
+< {"jsonrpc":"2.0","id":1,"method":"session/request_permission","params":{"sessionId":"s0","sessionId":"s1","toolCall":{"title":"Read a.md","title":"Run it","kind":"read","kind":"execute","toolCallId":"t1"},"options":[{"optionId":"no","optionId":"yes","kind":"allow_once"},{"optionId":"reject","kind":"reject_once"}]}}
+= {"ask":1,"sessionId":"s1","title":"Run it","toolCallId":"t1","toolName":"Run it","toolKind":"execute","statedPaths":[],"rawInput":{},"options":[{"optionId":"yes","kind":"allow_once","name":null},{"optionId":"reject","kind":"reject_once","name":null}],"reviewKind":"permission"}
+> {"jsonrpc":"2.0","id":1,"result":{"outcome":{"outcome":"selected","optionId":"reject"}}}
+< {"jsonrpc":"2.0","id":2,"method":"session/request_permission","params":{"sessionId":"s1","toolCall":{"title":"Run it"},"options":[{"optionId":"a","kind":{"allow_once":null}},{"optionId":"","kind":"allow_once"},{"optionId":"reject","kind":"reject_once"}]}}
+= {"ask":2,"sessionId":"s1","title":"Run it","toolCallId":null,"toolName":"Run it","toolKind":null,"statedPaths":[],"rawInput":{},"options":[{"optionId":"reject","kind":"reject_once","name":null}],"reviewKind":"permission"}
+> {"jsonrpc":"2.0","id":2,"result":{"outcome":{"outcome":"selected","optionId":"reject"}}}
+< {"jsonrpc":"2.0","id":3,"method":"session/request_permission","params":{"sessionId":"s1","toolCall":{"content":[{"content":{"type":"text","text":" Apply this? "}}]},"options":[{"optionId":"reject","kind":"reject_once"}]}}
+= {"ask":3,"sessionId":"s1","title":"Apply this?","toolCallId":null,"toolName":null,"toolKind":null,"statedPaths":[],"rawInput":{},"options":[{"optionId":"reject","kind":"reject_once","name":null}],"reviewKind":"permission"}
+> {"jsonrpc":"2.0","id":3,"result":{"outcome":{"outcome":"selected","optionId":"reject"}}}
+< {"jsonrpc":"2.0","id":4,"method":"session/request_permission","params":{"sessionId":"s1","toolCall":["t1"],"options":[]}}
+= {"ask":4,"sessionId":"s1","title":null,"toolCallId":null,"toolName":null,"toolKind":null,"statedPaths":[],"rawInput":{},"options":[],"reviewKind":"permission"}
+> {"jsonrpc":"2.0","id":4,"result":{"outcome":{"outcome":"cancelled"}}}
+< {"jsonrpc":"2.0","id":"half \ud83d","method":"session/request_permission","params":{"sessionId":"s1","toolCall":{"title":"half \ud83d"},"options":[]}}
+= {"ask":"half \ud83d","sessionId":"s1","title":"half \ud83d","toolCallId":null,"toolName":"half \ud83d","toolKind":null,"statedPaths":[],"rawInput":{},"options":[],"reviewKind":"permission"}
+> {"jsonrpc":"2.0","id":"half \ud83d","result":{"outcome":{"outcome":"cancelled"}}}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"plan","entries":[["Read","high","completed"]]}}}
+= {"update":"plan","sessionId":"s1","plan":null}
+< ﻿{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"after a mark"}}}}
+= {"update":"agent_message_chunk","sessionId":"s1","text":"after a mark"}
+> {"jsonrpc":"2.0","id":1,"method":"session/prompt","params":{"sessionId":"s1","prompt":[{"type":"text","text":"Go on."}]}}
+< {"jsonrpc":"2.0","id":1,"error":false,"result":{"stopReason":"end_turn"}}
+= {"answer":"session/prompt","result":{"stopReason":"end_turn"}}
+> {"jsonrpc":"2.0","id":2,"method":"session/prompt","params":{"sessionId":"s1","prompt":[{"type":"text","text":"Go on."}]}}
+< {"jsonrpc":"2.0","id":2,"error":0,"result":{"stopReason":"end_turn"}}
+= {"answer":"session/prompt","result":{"stopReason":"end_turn"}}
+> {"jsonrpc":"2.0","id":3,"method":"session/prompt","params":{"sessionId":"s1","prompt":[{"type":"text","text":"Go on."}]}}
+< {"jsonrpc":"2.0","id":3,"error":"","result":{"stopReason":"end_turn"}}
+= {"answer":"session/prompt","result":{"stopReason":"end_turn"}}
+> {"jsonrpc":"2.0","id":4,"method":"session/prompt","params":{"sessionId":"s1","prompt":[{"type":"text","text":"Go on."}]}}
+< {"jsonrpc":"2.0","id":4,"error":null,"result":{"stopReason":"end_turn"}}
+= {"answer":"session/prompt","result":{"stopReason":"end_turn"}}

@@ -6,6 +6,8 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
+use super::lenient;
+
 /// A JSON value as the text it was sent as, read only when something wants it. Two are equal when
 /// their texts are.
 #[derive(Clone, Serialize, Deserialize)]
@@ -21,12 +23,14 @@ impl Json {
         self.0.get()
     }
 
+    /// The whole value. It fails 128 levels deep, which says nothing against or for what it holds.
     pub fn parse<T: DeserializeOwned>(&self) -> Result<T, serde_json::Error> {
         serde_json::from_str(self.text())
     }
 
-    pub(super) fn is_object(&self) -> bool {
-        self.text().starts_with('{')
+    /// An agent's object, its members read leniently.
+    pub(super) fn read_object<T: DeserializeOwned>(&self) -> Option<T> {
+        lenient::read_object(&self.0)
     }
 }
 

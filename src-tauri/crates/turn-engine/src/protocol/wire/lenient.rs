@@ -4,6 +4,8 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 
+use serde::de::Error;
+use serde::de::value::MapDeserializer;
 use serde::{Deserialize, Deserializer};
 use serde_json::value::RawValue;
 
@@ -20,7 +22,6 @@ where
     Ok(serde_json::from_str(text.get()).ok())
 }
 
-/// `value` for a struct, which `serde` would also fill from an array by position.
 pub(super) fn object<'de, D, T>(from: D) -> Result<Option<T>, D::Error>
 where
     D: Deserializer<'de>,
@@ -35,22 +36,48 @@ where
     D: Deserializer<'de>,
     T: Deserialize<'de>,
 {
-    let text = <&RawValue>::deserialize(from)?;
-    let rows: Option<Vec<&RawValue>> = serde_json::from_str(text.get()).ok();
+    let rows = value::<_, Vec<&RawValue>>(from)?;
     Ok(rows.map(|rows| rows.into_iter().filter_map(read_object).collect()))
 }
 
-pub(super) fn read_object<'de, T: Deserialize<'de>>(text: &'de RawValue) -> Option<T> {
-    let is_object = text.get().starts_with('{');
-    is_object
-        .then(|| serde_json::from_str(text.get()).ok())
-        .flatten()
+/// The objects of a list, or `None` when one does not read.
+pub(super) fn every_object<'de, D, T>(from: D) -> Result<Option<Vec<T>>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    let rows = value::<_, Vec<&RawValue>>(from)?;
+    Ok(rows.and_then(|rows| rows.into_iter().map(read_object).collect()))
 }
 
-/// The member that says which kind of object this is. `serde` would find it too, and read the rest
-/// from a copy that cannot hold a `Json`.
+/// A word its object cannot do without: empty, it names nothing.
+pub(super) fn word<'de, D, T>(from: D) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    let text = <&RawValue>::deserialize(from)?;
+    if text.get() == "\"\"" {
+        return Err(D::Error::custom("an empty word"));
+    }
+    T::deserialize(text).map_err(D::Error::custom)
+}
+
+/// The members of an object. Of two with one name the last stands, as in the page.
+pub(super) fn members(text: &str) -> Result<HashMap<String, &RawValue>, serde_json::Error> {
+    serde_json::from_str(text)
+}
+
+/// Reads an object by its [`members`]: given the text itself, `serde` refuses a struct for a member
+/// said twice, and fills one from an array by position.
+pub(super) fn read_object<'de, T: Deserialize<'de>>(text: &'de RawValue) -> Option<T> {
+    let members = members(text.get()).ok()?;
+    T::deserialize(MapDeserializer::new(members.into_iter())).ok()
+}
+
+/// The member that says which kind of object this is.
 pub(super) fn tag(text: &RawValue, name: &str) -> Option<String> {
-    let members: HashMap<String, &RawValue> = serde_json::from_str(text.get()).ok()?;
+    let members = members(text.get()).ok()?;
     serde_json::from_str(members.get(name)?.get()).ok()
 }
 
