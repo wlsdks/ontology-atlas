@@ -497,8 +497,8 @@ opt-level = 3
 [profile.dev.package.sha2]
 opt-level = 3
 
-# Left out, Cargo picks this by whether a selected crate also uses a macro's libraries itself, and the
-# app and all below it are built again for the other answer.
+# Left out, Cargo picks this by whether a selected crate also uses a macro's libraries itself, and
+# for the other answer builds those, all that uses them and the app again.
 [profile.dev.build-override]
 debug = "line-tables-only"
 

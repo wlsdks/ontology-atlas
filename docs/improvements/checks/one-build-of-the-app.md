@@ -22,8 +22,8 @@ use a macro library themselves, and Cargo then changes how much debug informatio
 ## What we did
 
 The app's tests ask for every switch any crate of the workspace asks for, and the debug information of
-macro libraries is stated (`src-tauri/Cargo.toml`). A test compares the app alone with the whole
-workspace and names a missing switch
+macro libraries is stated (`src-tauri/Cargo.toml`). A test compares Cargo's plan for the app alone
+with the one for the whole workspace and names what differs
 (`src-tauri/crates/confined-files/tests/one_build_of_the_app.rs`, 0.5 s).
 
 ## What it saved
@@ -37,8 +37,8 @@ in use, one run each (2026-12-24):
 | `hardened-git` | 102 s | 6 s |
 | `vault-index` | 116 s | 25 s |
 
-Over the 98 selections of one crate, one crate with the app, the app and everything, our 276 build
-targets had 980 separate builds and now have 630. The app's test library had six and has one.
+Over the 96 selections of one crate, one crate with the app, the app and everything, Cargo's plans for
+the tests of our 276 targets held 980 separate builds and now hold 630. The app's test library had six and has one.
 
 ## What we compared it with
 
@@ -47,7 +47,8 @@ for this is not in the stable release. Splitting the app into crates helps edits
 
 ## What it can miss, and when to go back
 
-A selection without the app still builds small crates several times. The build that ships takes no test
+A selection without the app still builds small crates several times. A shipped call to a function that
+only tests may use now fails first in a build without tests, as it did for three crates before. The build that ships takes no test
 switch and stays its own. When Cargo's setting is stable, it replaces the list and the test.
 
 ## Where the idea came from

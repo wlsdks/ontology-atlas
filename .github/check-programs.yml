@@ -11,6 +11,7 @@ checks:
   benchmark-dry-run: pnpm benchmark --dry-run
   benchmark-scale-dry-run: pnpm benchmark:scale --dry-run
   cargo-test-manifest-path-src-tauri-cargo-toml-p-act-doo-9bcdc393: cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory --test structure_rules
+  cargo-test-manifest-path-src-tauri-cargo-toml-p-confine-7e052e43: cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test one_build_of_the_app
   cargo-test-manifest-path-src-tauri-cargo-toml-p-confine-e0f697c8: cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary
   changelog-check: pnpm changelog:check
   check-tokens: pnpm check:tokens
@@ -169,6 +170,7 @@ programs:
       - benchmark-dry-run
       - benchmark-scale-dry-run
       - cargo-test-manifest-path-src-tauri-cargo-toml-p-act-doo-9bcdc393
+      - cargo-test-manifest-path-src-tauri-cargo-toml-p-confine-7e052e43
       - cargo-test-manifest-path-src-tauri-cargo-toml-p-confine-e0f697c8
       - changelog-check
       - check-tokens
