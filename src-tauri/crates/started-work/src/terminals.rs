@@ -101,6 +101,7 @@ impl From<UnopenedAgent> for Refusal {
         match why {
             UnopenedAgent::TooManyTerminals { most } => Self::TooManyTerminals { most },
             UnopenedAgent::NoTerminal { reason } => Self::NoTerminal { reason },
+            UnopenedAgent::Ended => Self::Ended,
         }
     }
 }

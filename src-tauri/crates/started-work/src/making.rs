@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use confined_files::{is_same_folder, remove_empty_folder};
-use hardened_git::{GitRunError, PersonsWorktree, add_persons_worktree};
+use hardened_git::{GitOutput, GitRunError, PersonsWorktree, add_persons_worktree};
 
 use crate::answers::{Left, SetUp, SetUpEnd};
 use crate::git::{Git, listed_folders};
@@ -22,8 +22,8 @@ pub(crate) enum Made {
         set_up: Option<SetUp>,
     },
     NotMade {
+        ended: SetUpEnd,
         said: Vec<String>,
-        timed_out: bool,
         left: Left,
     },
 }
@@ -45,11 +45,19 @@ pub(crate) fn make(
     let folder = project.folder_of(branch);
     let beside = folder.parent().unwrap_or(&project.top).to_path_buf();
     let beside_was_there = is_something_at(&beside);
-    if let Err(said) = make_branch(&git, project, branch) {
+    let made = make_branch(&git, project, branch);
+    if !made.as_ref().is_some_and(GitOutput::success) {
+        // Without an answer the branch may be there, and may be this start's.
+        let is_unsure = made.is_none() && has_branch(&git, branch);
+        let mut said = LastLines::default();
+        said.hear(&made.map_or_else(Vec::new, |made| made.stderr));
         return Made::NotMade {
-            said,
-            timed_out: false,
-            left: Left::default(),
+            ended: SetUpEnd::Failed,
+            said: said.lines(),
+            left: Left {
+                folder: None,
+                branch: is_unsure.then(|| branch.to_string()),
+            },
         };
     }
     let heard = Arc::new(Mutex::new(LastLines::default()));
@@ -73,21 +81,19 @@ pub(crate) fn make(
         environment: git.environment(),
     });
     let said = heard.lock().unwrap_or_else(PoisonError::into_inner).lines();
-    let timed_out = matches!(ended, Err(GitRunError::TimedOut));
+    let how = match ended {
+        Err(GitRunError::TimedOut) => SetUpEnd::TimedOut,
+        Err(GitRunError::Stopped) => SetUpEnd::Stopped,
+        _ => SetUpEnd::Failed,
+    };
     if let Some(folder) = finished_folder(&git, &folder) {
-        let ended_well = ended.as_ref().is_ok_and(hardened_git::GitOutput::success);
-        let set_up = (!ended_well).then_some(SetUp {
-            ended: if timed_out {
-                SetUpEnd::TimedOut
-            } else {
-                SetUpEnd::Failed
-            },
-            said,
-        });
+        let ended_well = ended.as_ref().is_ok_and(GitOutput::success);
+        let set_up = (!ended_well).then_some(SetUp { ended: how, said });
         return Made::Ready { folder, set_up };
     }
     let said = match ended {
-        Err(error) if said.is_empty() => vec![error.to_string()],
+        // A stop and a limit have words of their own on the screen.
+        Err(error) if said.is_empty() && how == SetUpEnd::Failed => vec![error.to_string()],
         _ => said,
     };
     take_away(&git, project, branch, &folder);
@@ -95,8 +101,8 @@ pub(crate) fn make(
         let _ = remove_empty_folder(&beside);
     }
     Made::NotMade {
+        ended: how,
         said,
-        timed_out,
         left: Left {
             folder: is_something_at(&folder).then_some(folder),
             branch: has_branch(&git, branch).then(|| branch.to_string()),
@@ -106,26 +112,17 @@ pub(crate) fn make(
 
 /// Git refuses the name when any branch has it by now, so the branch is this start's own from here
 /// on. It follows no other, so a push goes nowhere unasked.
-fn make_branch(git: &Git, project: &Project, branch: &str) -> Result<(), Vec<String>> {
+fn make_branch(git: &Git, project: &Project, branch: &str) -> Option<GitOutput> {
     const MUST_NOT_EXIST: &str = "";
     let reason = format!("branch: Created from {}", project.from.name);
-    let made = git.run(&[
+    git.run(&[
         "update-ref",
         "-m",
         &reason,
         &format!("refs/heads/{branch}"),
         &project.from.commit,
         MUST_NOT_EXIST,
-    ]);
-    match made {
-        Some(output) if output.success() => Ok(()),
-        Some(output) => {
-            let mut lines = LastLines::default();
-            lines.hear(&output.stderr);
-            Err(lines.lines())
-        }
-        None => Err(Vec::new()),
-    }
+    ])
 }
 
 /// Git lists the folder and has written its files. Its exit code says neither: a hook gives its own.
@@ -150,8 +147,10 @@ fn take_away(git: &Git, project: &Project, branch: &str, folder: &Path) {
     }
 }
 
+/// Any answer but a plain "no such branch" leaves it open, and what may be there is named.
 fn has_branch(git: &Git, branch: &str) -> bool {
+    const ABSENT: i32 = 1;
     let reference = format!("refs/heads/{branch}");
     let answer = git.run(&["show-ref", "--verify", "--quiet", &reference]);
-    answer.is_none_or(|answer| answer.success())
+    answer.is_none_or(|answer| answer.code != Some(ABSENT))
 }

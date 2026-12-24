@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use serde::Serialize;
-use started_work::{Ask, Preview, Refusal, Size, StartAnswer, StartedTask, StartedWork};
+use started_work::{Ask, EndAnswer, Preview, Refusal, Size, StartAnswer, StartedTask, StartedWork};
 use tauri::State;
 use uuid::Uuid;
 
@@ -40,10 +40,11 @@ pub(crate) async fn started_work_preview(
 }
 
 /// Answers once the agent's terminal is open, which is after the repository's own set-up. Meanwhile
-/// `started_work_list` holds a row for it.
+/// `started_work_list` holds a row for it. `task` is the id of the box it was typed in.
 #[tauri::command]
 pub(crate) async fn started_work_start(
     work: State<'_, StartedWork>,
+    task: Uuid,
     repository_path: String,
     message: String,
     branch: Option<String>,
@@ -52,6 +53,7 @@ pub(crate) async fn started_work_start(
 ) -> Result<StartAnswer, String> {
     let work = work.inner().clone();
     let ask = Ask {
+        id: task,
         repository: repository_path.into(),
         message,
         branch,
@@ -90,13 +92,11 @@ pub(crate) async fn started_work_open_terminal(
     run_blocking(move || Ok(work.open_terminal(task, Size { cols, rows }).into())).await
 }
 
-/// Ends the task's terminals; `value` is how many programs still run, null when the system did not
-/// say.
 #[tauri::command]
 pub(crate) async fn started_work_end(
     work: State<'_, StartedWork>,
     task: Uuid,
-) -> Result<Told<Option<usize>>, String> {
+) -> Result<Told<EndAnswer>, String> {
     let work = work.inner().clone();
     run_blocking(move || Ok(work.end(task).into())).await
 }
@@ -112,15 +112,14 @@ pub(crate) async fn started_work_take_off(
 
 #[cfg(test)]
 mod tests {
-    #![cfg(target_os = "macos")]
-
-    use super::*;
-    use crate::test_folder::TestFolder;
-    use crate::vault::grants::EnforcedScope;
-
     /// The grant, the search path and the base branch are the app's own, joined in `lib.rs`.
+    #[cfg(target_os = "macos")]
     #[test]
     fn a_granted_repository_starts_from_monitors_branch_and_another_folder_is_refused() {
+        use super::*;
+        use crate::test_folder::TestFolder;
+        use crate::vault::grants::EnforcedScope;
+
         let folder = TestFolder::canonical("started-work");
         let (shop, other) = (folder.join("shop"), folder.join("other"));
         for repository in [&shop, &other] {
