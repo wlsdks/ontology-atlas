@@ -21,7 +21,7 @@ pub(crate) struct VaultRemovalsToldInput {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RemovalsFailure {
     /// The launch has not read the grants yet.
-    Starting,
+    NotRead,
     Unreadable,
 }
 
@@ -29,14 +29,14 @@ pub(crate) enum RemovalsFailure {
 impl FailureCode for RemovalsFailure {
     fn code(&self) -> &'static str {
         match self {
-            Self::Starting => "starting",
+            Self::NotRead => "folder-list-not-read",
             Self::Unreadable => "folder-list-unreadable",
         }
     }
 
     fn class(&self) -> FailureClass {
         match self {
-            Self::Starting => FailureClass::NotNow,
+            Self::NotRead => FailureClass::NotNow,
             Self::Unreadable => FailureClass::Outside,
         }
     }
@@ -67,7 +67,7 @@ impl Fetches<VaultRemovalsTold> for Reads {
     ) -> Result<RemovalsTold, Halt<RemovalsFailure>> {
         let removals: Vec<&[String]> = input.removals.each().collect();
         tell(input.listed.paths(), &removals, budget).map_err(|why| match why {
-            NotTold::Starting => Halt::Refused(RemovalsFailure::Starting),
+            NotTold::Starting => Halt::Refused(RemovalsFailure::NotRead),
             NotTold::Unreadable => Halt::Refused(RemovalsFailure::Unreadable),
             NotTold::Late => Halt::Late,
         })
