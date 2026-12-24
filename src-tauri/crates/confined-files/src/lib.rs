@@ -79,6 +79,7 @@ pub use format_folders::{
 };
 #[cfg(windows)]
 pub use held_folder::{Created, HeldFolder, HeldFolderError};
+pub use literal_path::verbatim_path;
 pub use markdown_walk::utf16_order;
 pub use memory_folder::{MEMORY_ROOT, MemoryFileIn, MemoryFolder, MemoryFolderError};
 pub use modified_time::ModifiedTime;
