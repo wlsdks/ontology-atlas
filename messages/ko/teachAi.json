@@ -104,6 +104,7 @@
   },
   "results": {
     "heading": "결과 {count}",
+    "untilQuit": "결과는 Atlas를 끄면 사라져요. 쓸 것은 복사해 두세요.",
     "label": "결과",
     "rewriting": "다시 쓰는 중",
     "copy": "복사",

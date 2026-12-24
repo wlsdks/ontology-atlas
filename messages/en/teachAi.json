@@ -104,6 +104,7 @@
   },
   "results": {
     "heading": "Results {count}",
+    "untilQuit": "Results are gone when you quit Atlas. Copy the ones you need.",
     "label": "Results",
     "rewriting": "Rewriting",
     "copy": "Copy",

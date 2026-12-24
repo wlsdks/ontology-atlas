@@ -121,3 +121,14 @@ it('says why a text was not handed over in a job with no case yet', () => {
   expect(screen.getByTestId('teach-run-failed')).toBeInTheDocument();
   expect(screen.queryByTestId('teach-results')).toBeNull();
 });
+
+it('says that results go with the app once a real case has one, and of no made-up case', () => {
+  show([newCase(1, 'a')]);
+  expect(screen.queryByTestId('teach-until-quit')).toBeNull();
+  cleanup();
+  show([done(1)]);
+  expect(screen.getByTestId('teach-until-quit')).toHaveTextContent(words.results.untilQuit);
+  cleanup();
+  show([done(1)], { madeUp: true });
+  expect(screen.queryByTestId('teach-until-quit')).toBeNull();
+});

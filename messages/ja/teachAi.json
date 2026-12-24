@@ -104,6 +104,7 @@
   },
   "results": {
     "heading": "結果{count}件",
+    "untilQuit": "結果はAtlasを終了すると消えます。使うものはコピーしてください。",
     "label": "結果",
     "rewriting": "書き直し中",
     "copy": "コピー",

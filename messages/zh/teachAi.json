@@ -104,6 +104,7 @@
   },
   "results": {
     "heading": "结果 {count}",
+    "untilQuit": "退出 Atlas 后结果会消失。请复制需要的内容。",
     "label": "结果",
     "rewriting": "正在重写",
     "copy": "复制",

@@ -75,9 +75,10 @@ Before the first job the panel holds one field and nothing else.
   first sentence, or with **Save job**, and says so until then.
 - **A real case.** A pasted text is one case. With blank lines in it a person can
   split it there instead, and that choice is remembered for the job on this
-  computer. Every case has its row at once, and the first new one opens. Made-up cases make room for the first
-  real one; results of earlier presses stay under one folded line until the app
-  quits. A new question comes only when a case needs one.
+  computer. Every case has its row at once, and the first new one opens. Made-up
+  cases make room for the first real one; results of earlier presses stay under one
+  folded line. All results are gone once Atlas quits, and a line under the list's
+  heading says so. A new question comes only when a case needs one.
 - **Correcting a rule.** The new words replace the old, which stay in the file,
   and the latest cases that rest on the rule are done again. A corrected first
   sentence, or a rule from **Not like this**, does all of the latest cases again.
