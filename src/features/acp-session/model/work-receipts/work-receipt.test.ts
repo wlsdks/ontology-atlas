@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { AcpPermissionRequest } from '../permissions/permission-request';
-import { workReceipt } from './work-receipt';
+import { endedReceipt, workReceipt } from './work-receipt';
 
 describe('workReceipt', () => {
   it('names the fields a write changes and carries none of their text, nor the task baseline', () => {
@@ -49,6 +49,8 @@ describe('workReceipt', () => {
     expect(receipt.items[0]?.fields).toContain('body');
     expect(receipt.origin).toBeDefined();
     expect(receipt.writerCorrelation).toBeDefined();
+    // Rust drops a record whose two words for its end differ.
+    expect(endedReceipt(receipt, 'cancelled')).toMatchObject({ result: 'cancelled', writerCorrelation: { terminal: 'cancelled' } });
     const written = JSON.stringify(receipt);
     expect(written).not.toMatch(/the (new title|new body|whole prompt|task outcome|option) text/);
     expect(written).not.toMatch(/rawInput|taskBaseline/);

@@ -50,6 +50,7 @@ describe('stoppedTurnOf', () => {
   it('says it stopped midway after a tool ran or text arrived', () => {
     expect(stoppedTurnOf({ ...stopped, events: [row('u1', 'user'), row('t1', 'tool')] })).toBe('midway');
     expect(stoppedTurnOf({ ...stopped, events: [row('u1', 'user'), row('a1', 'agent')] })).toBe('midway');
+    expect(stoppedTurnOf({ ...stopped, events: [row('u1', 'user'), { id: 'n1', kind: 'notice', text: 'stopped-after-allow' } as never] })).toBe('midway');
   });
 
   it('says nothing while busy, for another turn, or without a stop', () => {

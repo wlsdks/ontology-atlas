@@ -9,6 +9,8 @@ import { investigationPermissionVerified, type InvestigationSendGuard } from '..
 import type { ReportedPlan } from '../investigation/reported-plan';
 import { unavailableTaskBaseline, type TaskBaselineCaptureResult } from '../tauri-task-baseline';
 import type { AcpTurnCompletion, AcpTurnStart, ActiveTurn } from './acp-turn';
+import { askingModeOf } from '../session-choices/mode-safety';
+import { MODE_FAILED } from '../trouble/acp-trouble';
 import { startTurnUndo, turnTakesUndo } from './turn-undo';
 
 /** Who wrote a request: only the person's own goes back to their box when it fails. */
@@ -46,6 +48,8 @@ export interface TurnSendSession {
   /** Puts the line under an earlier answer that ended early, before a new request takes its place as the last. */
   markEndedEarly: (sessionId: string) => void;
   finishTurn: (outcome: AcpTurnCompletion['outcome'], stopReason: string | null) => void;
+  /** False when every write must ask and the agent did not take a mode that asks: then nothing is sent. */
+  holdAskingMode: () => true | Promise<boolean>;
   setStatusTracked: (next: AcpSessionStatus) => void;
   setApprovedOntologyWriteTracked: (request: AcpPermissionRequest | null) => void;
 }
@@ -93,6 +97,7 @@ export async function sendTurn(
     push,
     markEndedEarly,
     finishTurn,
+    holdAskingMode,
     setStatusTracked,
     setApprovedOntologyWriteTracked,
   } = session;
@@ -152,6 +157,8 @@ export async function sendTurn(
       if (toldWhy) activeTurnRef.current.undoNoticeShown = true;
     }
   }
+  const held = holdAskingMode();
+  const isAskingHeld = held === true || await held;
   const active = activeTurnRef.current;
   const capturedBaseline = active?.start === start ? active.taskBaseline : null;
   const baselineInvalidated = capturedBaseline?.status === 'unavailable'
@@ -173,6 +180,13 @@ export async function sendTurn(
       setStatusTracked('ready');
     }
     return false;
+  }
+  if (!isAskingHeld) {
+    finishTurn('failed', null);
+    setLastTurnUpdateAt(null);
+    failTurn(MODE_FAILED + (askingModeOf(runtimeId) ?? ''));
+    setStatusTracked('error');
+    return true;
   }
   try {
     const result = await client.prompt(sessionId, [{ type: 'text', text: withRequestLine(text, shown) }]);

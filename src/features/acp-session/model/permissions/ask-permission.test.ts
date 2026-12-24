@@ -71,6 +71,7 @@ function session(vaultRoot: string, organizationJudge: OrganizationWriteJudge | 
     setPending: (next) => { if (next && typeof next !== 'function') pending.push(next); },
     writesWithoutCardNow: () => setting.writesWithoutCard ?? true,
     beforeWrite: vi.fn(async () => {}),
+    noteAllowed: () => {},
     emitWorkReceipt: () => {},
     push: (event) => { events.push(event); },
     setApprovedOntologyWriteTracked: () => {},

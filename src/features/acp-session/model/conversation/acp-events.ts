@@ -46,13 +46,16 @@ export type AcpEvent =
       /**
        * What `auto-allowed` allowed (the vault-relative path the screen judged), or what
        * `applied-without-review` let through under the write rules (a file or tool name), or what
-       * `auto-refused` refused.
+       * `auto-refused` refused, or what `question-withdrawn` had asked to do, or what
+       * `stopped-after-allow` was allowed to do.
        */
       detail?: string;
       /** Why `auto-refused` refused, when a rule of its own did; the screen puts it in words. */
       because?: AcpRefusalReason;
-      /** The concept an `applied-without-review` Atlas write names, when it names one. */
+      /** The concept an Atlas write named by `detail` is about, when it names one. */
       concept?: string;
+      /** What a call allowed just before a stop may have done all the same. */
+      may?: 'written' | 'run';
       /** The mode the adapter moved this session into, verbatim: it is the id the tool itself shows, and a friendly name for a mode this app refuses to offer would name something nobody can pick. */
       mode?: string;
       serverGate?: boolean;
@@ -68,6 +71,14 @@ export type AcpSessionStatus =
 
 let eventSeq = 0;
 export const nextEventId = () => `acp-evt-${(eventSeq += 1)}`;
+
+const WORK_NOTICES: ReadonlySet<string> = new Set(['applied-without-review', 'auto-allowed', 'stopped-after-allow']);
+
+/** Whether a row shows that the agent answered or was let do something: a turn with one is not "stopped before the answer". */
+export function isWorkRow(event: { kind: AcpEvent['kind']; text?: string }): boolean {
+  if (event.kind === 'notice') return WORK_NOTICES.has(event.text ?? '');
+  return event.kind === 'agent' || event.kind === 'tool';
+}
 
 /** Streamed agent and thought chunks join the row they continue; every other event is a new row. */
 export function appendEvent(previous: AcpEvent[], event: AcpEvent): AcpEvent[] {

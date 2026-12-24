@@ -1,5 +1,5 @@
 import { asPlainRecord, asRecord } from '../adapter-json';
-import { modeKeepsGate, partitionModes } from './mode-safety';
+import { modeKeepsGate, modeSurelyAsks, partitionModes } from './mode-safety';
 
 export interface AcpChoice {
   id: string;
@@ -95,4 +95,31 @@ export function applyCurrentMode(
       ? choices.unverifiedModeIds
       : [...choices.unverifiedModeIds, id],
   };
+}
+
+/** Whether the conversation is in a mode that asks; an adapter that states no modes has none that skips it. */
+export function isInAskingMode({ modes, currentModeId }: AcpSessionChoices): boolean {
+  if (currentModeId === null) return modes.length === 0;
+  return modeSurelyAsks(modes.find((mode) => mode.id === currentModeId) ?? { id: currentModeId });
+}
+
+/** What a person may choose while every write must ask: a mode nobody has checked is not among it. */
+export function askingChoices(choices: AcpSessionChoices): AcpSessionChoices {
+  if (choices.unverifiedModeIds.length === 0) return choices;
+  return { ...choices, modes: choices.modes.filter((mode) => !choices.unverifiedModeIds.includes(mode.id)), unverifiedModeIds: [] };
+}
+
+/**
+ * The mode an update says the conversation is in now. Some adapters tell a move, also one Atlas asked
+ * for, only among their own options. Null for an update that names none.
+ */
+export function modeToldBy(update: Record<string, unknown>): string | null {
+  if (update.sessionUpdate === 'current_mode_update') return modeId(update.currentModeId);
+  if (update.sessionUpdate !== 'config_option_update' || !Array.isArray(update.configOptions)) return null;
+  const option = update.configOptions.map(asRecord).find((row) => row.category === 'mode' || row.id === 'mode');
+  return modeId(option?.currentValue);
+}
+
+function modeId(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
 }

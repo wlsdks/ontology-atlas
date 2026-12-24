@@ -341,6 +341,10 @@
     "openOnMap": "在地图上查看"
   },
   "trouble": {
+    "mode": {
+      "title": "智能体没有切换到先询问",
+      "hint": "它可能不经询问就写入，所以没有向它发送任何内容。请点击“再试一次”。"
+    },
     "limit": {
       "title": "此智能体已达使用上限",
       "hint": "问题不在应用：是该智能体自己的套餐额度用完了。如果“详情”里写明了重置时间，到时点“再试一次”；在此之前，请在下方换一个智能体继续。",
@@ -410,6 +414,11 @@
     "onlyDeliverables": "在此请求中，智能体只能在 deliverables 文件夹中写入以日期和种类命名的文件",
     "appliedWithoutReview": "未经审阅已应用：{target}",
     "appliedWithoutReviewCount": "未经审阅已应用的文件 {count} 个",
+    "questionWithdrawn": "智能体撤回了这个询问：{target}。没有批准任何操作。",
+    "stoppedAfterAllow": "停止前刚刚批准：{target}。可能已经写入。",
+    "stoppedAfterAllowRun": "停止前刚刚批准：{target}。可能已经执行。",
+    "modeSetBack": "“每次写入前询问”已开启，所以 Atlas 让智能体离开了“{mode}”。它会再次先询问。",
+    "modeNotSetBack": "“每次写入前询问”已开启，但智能体没有离开“{mode}”。它可能不经询问就写入。",
     "undoNotReady": "此对话的撤销尚未就绪，因此每次写入前都会先询问。"
   },
   "suggest": {
