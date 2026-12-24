@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { tempFolder } from '../lib/temp-folder.mjs';
 import { changedUrls, exportedFileOf, INDEXNOW_KEY, submissionOf, submit, visibleText } from './indexnow.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -26,7 +26,7 @@ test('a sitemap URL maps to its exported index file', () => {
 });
 
 test('only pages whose text changed or that are new are reported; an unreachable page is left out', async () => {
-  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'indexnow-'));
+  const outDir = tempFolder('indexnow-');
   const urls = ['same', 'edited', 'new', 'down'].map((name) => `https://ontologyatlas.com/en/${name}/`);
   fs.writeFileSync(path.join(outDir, 'sitemap.xml'), urls.map((url) => `<url><loc>${url}</loc></url>`).join(''));
   for (const name of ['same', 'edited', 'new', 'down']) {
@@ -60,7 +60,7 @@ test('the submission names the host, the key and where the key lives, and nothin
 });
 
 test('stops comparing at the deadline and reports only the pages it finished', async () => {
-  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'indexnow-'));
+  const outDir = tempFolder('indexnow-');
   const urls = Array.from({ length: 20 }, (_, i) => `https://ontologyatlas.com/en/p${i}/`);
   fs.writeFileSync(path.join(outDir, 'sitemap.xml'), urls.map((url) => `<url><loc>${url}</loc></url>`).join(''));
   for (let i = 0; i < 20; i += 1) {
