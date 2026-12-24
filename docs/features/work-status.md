@@ -562,7 +562,8 @@ At the end the dialog shows the disk space this disk gained, every kept item by 
 its reason, and **Put back**, which recreates each branch at its sha and each worktree at
 its path, with the branch's own settings. An item comes back whole, or in part (its folder's
 place is taken, or Git stopped at the folder or the settings), and Put back is offered again until every item is
-whole or the dialog is closed with **Close**. Ignored
+whole or the dialog is closed with **Close**. Once anything came back, the title and
+the line under it say how much is back, and the disk space is no longer claimed. Ignored
 build folders are not put back. Removing a worktree with a 5.1 GB `target`
 took 1.6 s on this Mac. Spec:
 [one-press cleanup](../specs/2026-12-20-workshop-one-press-cleanup.md).

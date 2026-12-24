@@ -211,6 +211,9 @@
     "title": {
       "running": "Cleaning up merged work",
       "done": "Cleaned up",
+      "puttingBack": "Putting back",
+      "partlyBack": "Partly put back",
+      "back": "Put back",
       "nothing": "Nothing to clean up yet"
     },
     "fetch": {
@@ -271,7 +274,7 @@
     "putBack": {
       "button": "Put back",
       "note": "Put back restores the branches and folders. Build folders such as node_modules and target return with your next install or build.",
-      "done": "Put back {count}",
+      "done": "{count, plural, one {# of {total} is back in place.} other {# of {total} are back in place.}}",
       "partly": "Not put back: a branch or folder named {name} exists now.",
       "folderTaken": "The branch is back, but its folder is not: something is at {place} now. Move it away, then put back again.",
       "folderStopped": "The branch is back, but Git did not make its folder again. Put back again, or run git worktree add in a terminal to see why.",

@@ -6,7 +6,7 @@ import type { FetchState, KeptReason } from '@/shared/contract/work-status';
 import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { RunPulse } from '@/shared/motion/status-glyphs/RunPulse';
 import { Button, Dialog } from '@/shared/ui';
-import { canPutBack, freedBytes, keptGroups, putBackCount, remainingMinutes, removedCount, type CleanupRow, type CleanupState } from '../model/cleanup-run';
+import { canPutBack, cleanupStanding, freedBytes, keptGroups, putBackAsked, putBackCount, remainingMinutes, removedCount, type CleanupRow, type CleanupState } from '../model/cleanup-run';
 import { BranchName } from './BranchName';
 
 const SHORT_SHA = 7;
@@ -42,6 +42,7 @@ const KEPT_WORDS = {
   unmatched: 'unmatched',
 } as const satisfies Record<KeptReason['kind'], string>;
 const FETCH_WORDS = { fetched: 'done', failed: 'failed', 'no-remote': 'noRemote' } as const satisfies Record<FetchState, string>;
+const STANDING_WORDS = { removed: 'done', puttingBack: 'puttingBack', partlyBack: 'partlyBack', back: 'back' } as const satisfies Record<ReturnType<typeof cleanupStanding>, string>;
 const TEXT_SECONDARY = 'text-body leading-body text-[color:var(--color-text-secondary)]';
 const TEXT_TERTIARY = 'text-label leading-label text-[color:var(--color-text-tertiary)]';
 
@@ -156,7 +157,7 @@ export function CleanupDialog({ state, actions }: { state: CleanupState; actions
   const { phase } = state;
   const busy = phase === 'fetching' || phase === 'removing' || state.putBack === 'running';
   const title = phase === 'confirm' ? t('first.title', { base })
-    : phase === 'done' ? t('title.done')
+    : phase === 'done' ? t(`title.${STANDING_WORDS[cleanupStanding(state)]}`)
       : phase === 'nothing' ? t('title.nothing')
         : t('title.running');
   const time = plan?.fetchedAt ? new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(new Date(plan.fetchedAt)) : '';
@@ -165,6 +166,7 @@ export function CleanupDialog({ state, actions }: { state: CleanupState; actions
       : t(`fetch.${FETCH_WORDS[plan.fetch]}`, { base, time });
   const done = removedCount(state);
   const freed = freedBytes(state);
+  const asked = putBackAsked(state);
   const minutes = phase === 'removing' ? remainingMinutes(state) : null;
   const groups = plan ? keptGroups(plan.kept) : [];
   // Escape keeps a result, and the header's button shows it again; only Close lets it go.
@@ -193,6 +195,9 @@ export function CleanupDialog({ state, actions }: { state: CleanupState; actions
         ) : null}
         {phase === 'done' && freed > 0 ? (
           <p className="text-body leading-body tabular-nums text-[color:var(--color-text-primary)]" data-testid="cleanup-freed">{t('freed', { size: formatSize(freed, locale) })}</p>
+        ) : null}
+        {phase === 'done' && state.putBack === 'done' && state.failure === null && asked > 0 ? (
+          <p className="text-body leading-body tabular-nums text-[color:var(--color-text-primary)]" data-testid="cleanup-put-back-done">{t('putBack.done', { count: putBackCount(state), total: asked })}</p>
         ) : null}
         {state.rows.length > 0 ? (
           <ul className="atlas-scroll-quiet -mx-2.5 flex min-h-0 flex-col overflow-y-auto" data-testid="cleanup-rows">
@@ -229,9 +234,6 @@ export function CleanupDialog({ state, actions }: { state: CleanupState; actions
           </section>
         ) : null}
         {phase === 'done' && state.failure !== null ? <p className={TEXT_SECONDARY} data-testid="cleanup-failed">{failure(state.failure) ?? t('failed')}</p> : null}
-        {phase === 'done' && state.putBack === 'done' && state.failure === null ? (
-          <p className={TEXT_SECONDARY} data-testid="cleanup-put-back-done">{t('putBack.done', { count: putBackCount(state) })}</p>
-        ) : null}
         {canPutBack(state) && state.putBack === 'none' ? <p className={TEXT_TERTIARY}>{t('putBack.note')}</p> : null}
         <div className="mt-1 flex shrink-0 justify-end gap-2">
           {phase === 'confirm' ? (
