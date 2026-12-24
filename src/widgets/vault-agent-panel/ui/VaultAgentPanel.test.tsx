@@ -302,11 +302,6 @@ describe('VaultAgentPanel', () => {
       await waitFor(() => expect(screen.getByTestId('agent-turn')).toHaveAttribute('data-turn-status', 'done'));
       return view;
     }
-    const ask = (text: string) => {
-      const input = screen.getByTestId('vault-agent-input');
-      fireEvent.change(input, { target: { value: text } });
-      fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
-    };
     const unfinished = () => screen.queryByTestId('agent-build-unfinished');
 
     it('offers the build again under the last turn, with what a press sends, and once more on return', async () => {
@@ -325,13 +320,6 @@ describe('VaultAgentPanel', () => {
       expect(vi.mocked(runAgentTurn).mock.calls[1]![0].turn).toMatchObject({ construction: true });
       await waitFor(() => expect(unfinished()).toBeNull());
       expect(screen.queryByTestId('construction-action')).toBeNull();
-    });
-
-    it('says nothing more once any later turn finished the map', async () => {
-      await playing('nothing', 'finalized');
-      ask('Finish it');
-      await waitFor(() => expect(runAgentTurn).toHaveBeenCalledTimes(2));
-      await waitFor(() => expect(unfinished()).toBeNull());
     });
 
     it('goes by the finalize on disk: one from before says nothing, another agent\'s ends it, and an undo of that one brings it back', async () => {

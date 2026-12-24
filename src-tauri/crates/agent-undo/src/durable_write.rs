@@ -9,6 +9,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use confined_files::fault_points::{Operation, flush, perform, write_whole};
+use confined_files::is_atlas_temporary;
 
 /// The marker in a temporary file's name. A name holding it that this process did not write is
 /// what a crash left, and [`sweep_partials`] removes it when the store is first used.
@@ -56,8 +57,8 @@ fn flush_folder(folder: &Path) {
 fn flush_folder(_folder: &Path) {}
 
 /// Removes, from each of `folders`, every temporary file a write of another process left: one
-/// whose name holds [`PARTIAL_MARK`] and names another process, and the index's old `.partial`
-/// spelling. Returns how many went.
+/// whose name holds [`PARTIAL_MARK`] and names another process, the index's old `.partial` spelling,
+/// and the open turn's mark's. Runs before this process writes there. Returns how many went.
 pub(crate) fn sweep_partials(folders: &[&Path]) -> usize {
     let mine = format!("{PARTIAL_MARK}{}-", std::process::id());
     let mut removed = 0;
@@ -70,7 +71,8 @@ pub(crate) fn sweep_partials(folders: &[&Path]) -> usize {
                 continue;
             };
             let left = (name.contains(PARTIAL_MARK) && !name.contains(&mine))
-                || name.ends_with(".partial");
+                || name.ends_with(".partial")
+                || is_atlas_temporary(&name);
             let is_file = entry.file_type().is_ok_and(|kind| kind.is_file());
             if left && is_file && fs::remove_file(entry.path()).is_ok() {
                 removed += 1;

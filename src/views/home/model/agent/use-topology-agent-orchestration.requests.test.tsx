@@ -23,10 +23,12 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-const openMap = (ready: boolean) => renderHook(({ agent, fixKey }: { agent: boolean; fixKey: string | null }) => {
+const openMap = (ready: boolean, askBusinessFlow = false) => renderHook(({ agent, fixKey }: { agent: boolean; fixKey: string | null }) => {
   const [request, setRequest] = useState<Request>(null);
   const [pending, setPending] = useState<string | null | undefined>(undefined);
   const [frameOpen, setFrameOpen] = useState(false);
+  const [keyOpen, setKeyOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const frameOpenRef = useRef(frameOpen);
   const [vault] = useState({ handle: null });
   const [chatWidth] = useState({ width: 400 });
@@ -39,21 +41,21 @@ const openMap = (ready: boolean) => renderHook(({ agent, fixKey }: { agent: bool
   const runtimeNow = agent ? runtime : null;
   const orchestration = useTopologyAgentOrchestration({
     setOntologySearchOpen: noop, setVaultAgentPrefill: noop, setRouteState: noop, agentDockTouchedRef, agentDockDefaultOpen: false,
-    routeState: { askIntent: null, askBusinessFlow: false }, codeReaderRoom: { state: 'none', withdraw: noop },
-    topologyIndexPresentation: { handleIndexTabExpand: noop }, topologyPreferences: { businessFlowRequestText: '' }, topologyAuthoring: { setCreateNodeOpen: noop },
+    routeState: { askIntent: null, askBusinessFlow }, codeReaderRoom: { state: 'none', withdraw: noop },
+    topologyIndexPresentation: { handleIndexTabExpand: noop }, topologyPreferences: { businessFlowRequestText: 'Explain the main flows.' }, topologyAuthoring: { setCreateNodeOpen: noop },
     homeWorkbenchController: {
-      acpDockFrameOpenRef: frameOpenRef, setAcpChatOpen: noop, setAcpDockFrameOpen: setFrameOpen, setVaultAgentOpen: noop,
-      acpChatOpen: false, vaultAgentOpen: false, acpDockFrameOpen: frameOpen,
+      acpDockFrameOpenRef: frameOpenRef, setAcpChatOpen: noop, setAcpDockFrameOpen: setFrameOpen, setVaultAgentOpen: setKeyOpen,
+      acpChatOpen: false, vaultAgentOpen: keyOpen, acpDockFrameOpen: frameOpen,
     },
     acpRuntimeController: {
-      acpRuntime: runtimeNow, acpRuntimes: runtimes, chooseAcpRuntime: noop, setChatMounted: noop, setAgentOpeningRequest: setRequest, chatWidth,
+      acpRuntime: runtimeNow, acpRuntimes: runtimes, chooseAcpRuntime: noop, setChatMounted: setMounted, setAgentOpeningRequest: setRequest, chatWidth,
       requestedAcpRuntimeRef, setAcpRuntimeId: noop, pendingAgentChatPromptRef, setPendingAgentChatRuntimeId: setPending, pendingAgentChatRuntimeId: pending,
     },
     topologyGraphProjection: { realmTitle: null, ontologyMapGraph: { nodes: [] } },
     topologyVaultReadModel: { selectedOntologyNode: null, spotlightOn: false, gitVaultPath: FOLDER, tAgent: (key: string) => key, vaultConceptGaps: [], vault },
   } as unknown as Options);
   useMapRequestsGivenBack({ vaultRoot: FOLDER, runtimeId: runtimeNow?.id ?? null, fixKey, request, setRequest });
-  return { ...orchestration, request };
+  return { ...orchestration, request, frameOpen, mounted, keyOpen };
 }, { initialProps: { agent: ready, fixKey: null as string | null } });
 
 const send = (text: string) => act(async () => {
@@ -97,5 +99,16 @@ it('gives a waiting request back when a fix takes the dock, which would hide it'
   map.rerender({ agent: true, fixKey: 'fix:fixing:1' });
   expect(told()).toEqual([['connectStopped.body', 'Find the owners.']]);
   map.rerender({ agent: true, fixKey: null });
+  expect(map.result.current.request).toBeNull();
+});
+
+it.each([
+  ['the coding agent', true, { frameOpen: true, mounted: true, keyOpen: false }],
+  ['the key panel when no coding agent is installed', false, { frameOpen: false, mounted: false, keyOpen: true }],
+] as const)('an address that asks for the main flows opens %s with the words prepared, and hands over no request to send', async (_whose, ready, open) => {
+  const map = openMap(ready, true);
+  await act(async () => {});
+  expect(map.result.current).toMatchObject(open);
+  expect(map.result.current.askPrefill?.text).toContain('Explain the main flows.');
   expect(map.result.current.request).toBeNull();
 });

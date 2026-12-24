@@ -25,31 +25,38 @@ type Request = DockProps['acpRuntimeController']['agentOpeningRequest'];
 const TOOLS = [{ id: 'claude-acp', label: 'Claude' }, { id: 'codex-acp', label: 'Codex' }];
 
 let ask: (request: Request) => void;
-let hideDock: (hidden: boolean) => void;
+let hideDock: (hidden: boolean | 'working') => void;
+/** Words the app puts in the composer: from an address (`askPrefill`) or from a button on the map (`vaultAgentPrefill`). */
+type Prepared = { askPrefill?: { text: string; nonce: number }; vaultAgentPrefill?: { text: string; nonce: number } };
+let prepare: (words: Prepared) => void;
 function MapScreen({ folder, investigates }: { folder: string; investigates: boolean }) {
-  const [hidden, setHidden] = useState(false);
+  // `working`: closed while its agent still works, so its panel stays mounted behind the closed frame.
+  const [hidden, setHidden] = useState<boolean | 'working'>(false);
   const [request, setRequest] = useState<Request>(null);
+  const [prepared, setPrepared] = useState<Prepared>({});
   const [tool, setTool] = useState(TOOLS[0]!);
   // eslint-disable-next-line react-hooks/globals -- the test presses from outside React
   ask = setRequest;
   // eslint-disable-next-line react-hooks/globals -- as above
   hideDock = setHidden;
+  // eslint-disable-next-line react-hooks/globals -- as above
+  prepare = setPrepared;
   const noop = () => {};
   const props = {
-    firstMapReports: null, vaultAgentPrefill: null, chatSuggestions: [], routeState: { askBusinessFlow: false },
+    firstMapReports: null, vaultAgentPrefill: prepared.vaultAgentPrefill ?? null, chatSuggestions: [], routeState: { askBusinessFlow: false },
     topologyCanvasFocus: { chatKnownSlugs: new Set(), chatKnownRelations: undefined, handleChatHoverSlug: noop },
     topologyAuthoring: { edgePanelModel: null, selectedEdge: null, setAcpRelationPreview: noop },
     topologyTurnCapture: { meaningAnalysisContext: null, analysisCapture: { onTurnStarted: () => null }, captureTaskBaseline: undefined },
     topologyAgentActivity: { acpTurnStartedAtRef: { current: null }, acpMcpServers: [{ name: 'atlas-vault' }], handleAcpTurnActivityChange: noop, handleAcpWorkReceipt: noop },
     acpRuntimeController: {
-      chatMounted: !hidden, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startAcpSession: noop, setChatMounted: noop,
+      chatMounted: hidden !== true, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startAcpSession: noop, setChatMounted: noop,
       agentOpeningRequest: request, setAgentOpeningRequest: setRequest, acpRuntime: tool, acpRuntimes: TOOLS,
       chooseAcpRuntime: (id: string) => setTool(TOOLS.find((one) => one.id === id)!), setAcpPresentationVisible: noop, investigationBasis: investigates ? { vaultPath: folder, sourceRoot: '/code' } : null,
     },
     homeWorkbenchController: { acpDockFrameOpen: !hidden, acpChatOpen: !hidden },
     topologyNavigationActions: { handleSelect: noop, handleChatSuggestionAction: () => false, handleAcpMapIntent: noop },
     topologyAgentOrchestration: {
-      keyChatOpen: false, closeVaultAgent: noop, vaultAgentScreenContext: null, askPrefill: null, runtimeChatOpen: !hidden, businessFlowRequest: null,
+      keyChatOpen: false, closeVaultAgent: noop, vaultAgentScreenContext: null, askPrefill: prepared.askPrefill ?? null, runtimeChatOpen: !hidden, businessFlowRequest: null,
       conversationReturnedOnItsOwn: false, conversationPutAway: false, chooseAnswerer: noop, answererFocus: null, directAnswerers: [],
       codingAgentAnswerers: [], directProvider: null, localEndpoint: null,
     },
@@ -257,4 +264,31 @@ it('gives the words typed to an agent that reads another folder back to the mapâ
   await waitFor(() => expect(toasts()).toEqual(['connectStopped.bodyTidy the notes']));
   view.rerender(<App folder="/vault" />);
   await waitFor(() => expect(composer()).toHaveValue('Tidy the notes\nand the owners'));
+});
+
+/** Each row has its own nonce: a nonce already sent is never sent again, which would hide an automatic send. */
+it.each([
+  ['an address', 30, 'askPrefill'],
+  ['a button on the map', 31, 'vaultAgentPrefill'],
+] as const)('puts words prepared by %s in the composer and sends them only when the person presses send', async (_from, nonce, prop) => {
+  await openMap();
+  await act(async () => prepare({ [prop]: { text: 'Explain the main flows.', nonce } }));
+  await connect(1);
+  // `thinking` is what an automatic send would reach; stopping at it lets the empty list below say so.
+  await waitFor(() => expect(screen.getByTestId('acp-chat-panel').dataset.acpStatus).toMatch(/^(ready|thinking)$/));
+  await act(async () => {});
+  expect(prompts()).toEqual([]);
+  expect(composer()).toHaveValue('Explain the main flows.');
+  fireEvent.click(screen.getByTestId('acp-chat-send'));
+  await waitFor(() => expect(prompts()).toHaveLength(1));
+  expect(prompts()[0]).toContain('Explain the main flows.');
+});
+
+it('gives the map its width back when the dock closes over an agent that still works', async () => {
+  await openMap();
+  const frame = () => document.querySelector<HTMLElement>('[data-agent-dock-frame]')!.style.width;
+  expect(frame()).toBe('400px');
+  await act(async () => hideDock('working'));
+  expect(screen.getByTestId('acp-chat-panel')).toBeInTheDocument();
+  expect(frame()).toBe('0px');
 });

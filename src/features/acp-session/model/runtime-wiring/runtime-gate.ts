@@ -20,5 +20,5 @@ export function runtimeCarriesConnectors(runtimeId: string | null | undefined): 
   return typeof runtimeId === 'string' && CONFIG_ISOLATED_RUNTIMES.has(runtimeId);
 }
 
-/** Mirrors `ISOLATION` in `src-tauri/src/acp/isolation.rs`; `runtime-gate.test.ts` keeps the two from drifting. */
+/** Those of `ISOLATION` in `src-tauri/src/acp/isolation.rs` whose own configuration asks; `runtime-gate.test.ts` fails on one Rust does not isolate. */
 const CONFIG_ISOLATED_RUNTIMES: ReadonlySet<string> = new Set(['claude-acp']);

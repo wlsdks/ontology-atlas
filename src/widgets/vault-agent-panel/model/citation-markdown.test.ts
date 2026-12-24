@@ -27,7 +27,8 @@ describe('answerMarkdown', () => {
   });
 
   it('reads no other link as a citation', () => {
-    expect(citedSlugOf('https://example.com', new Set(['https://example.com']))).toBeNull();
+    // As long before the name as a citation's own mark, so only the mark can tell the two apart.
+    expect(citedSlugOf('https://e.test/domains/gone', new Set(['domains/gone']))).toBeNull();
   });
 
   it('reads a citation link to a concept the answer did not cite as no citation', () => {

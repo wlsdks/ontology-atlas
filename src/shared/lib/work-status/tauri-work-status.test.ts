@@ -25,19 +25,20 @@ describe('Work status bridge', () => {
 
   it('asks nothing in the web build and answers that there is nothing to read', async () => {
     tauri.isTauri.mockReturnValue(false);
-    expect(await readAgentSessions('/repo', null)).toBeNull();
-    expect(await readFilePulse('/repo', ['a'])).toBeNull();
-    expect(await readLoad('/repo')).toBeNull();
+    const nothing = { kind: 'ok', value: null };
+    expect(await readAgentSessions('/repo', null)).toEqual(nothing);
+    expect(await readFilePulse('/repo', ['a'])).toEqual(nothing);
+    expect(await readLoad('/repo')).toEqual(nothing);
     await setSessionNamesRead(true);
     await setFilePulseRead(true);
     await pauseFilePulse();
     await setLoadRead(true);
     await setStepsRead(true);
-    expect(await readCommandLine('git push origin HEAD')).toBeNull();
-    expect(await readStepTrail('/repo', null)).toBeNull();
-    expect(await readField('/repo', [], 100, 100)).toBeNull();
-    expect(await readFieldNames('/repo', 1, 0)).toBeNull();
-    expect(await readFieldLights('/repo', 1, null)).toBeNull();
+    expect(await readCommandLine('git push origin HEAD')).toEqual(nothing);
+    expect(await readStepTrail('/repo', null)).toEqual(nothing);
+    expect(await readField('/repo', [], 100, 100)).toEqual(nothing);
+    expect(await readFieldNames('/repo', 1, 0)).toEqual(nothing);
+    expect(await readFieldLights('/repo', 1, null)).toEqual(nothing);
     expect(await stopServer('/repo', { id: 1 })).toBeNull();
     expect(tauri.invoke).not.toHaveBeenCalled();
   });

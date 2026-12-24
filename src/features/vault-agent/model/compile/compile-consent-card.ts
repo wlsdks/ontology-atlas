@@ -37,7 +37,7 @@ let compileProposalSeq = 0;
 
 export function buildCompileConsentCard(
   proposals: readonly WikiPageProposal[],
-  options: { vaultIsGit: boolean; labels: CompileConsentCardLabels },
+  options: { labels: CompileConsentCardLabels },
 ): CompileConsentCard {
   const rows: CompileCardRow[] = proposals.map((proposal) => ({
     path: proposal.path,
@@ -60,7 +60,6 @@ export function buildCompileConsentCard(
   const writable = proposals.filter((proposal) => proposal.ok);
   const changes: ProposalChange[] = writable.map((proposal, index) => ({
     id: `wiki-${index}`,
-    tool: 'propose_wiki_page',
     summary:
       proposal.existing === null
         ? options.labels.createFile(proposal.path)
@@ -73,7 +72,6 @@ export function buildCompileConsentCard(
         after: proposal.page,
       },
     ],
-    selected: true,
     ...(proposal.existing ? { expectedMtime: proposal.existing.mtime } : {}),
   }));
 
@@ -87,11 +85,7 @@ export function buildCompileConsentCard(
         ? null
         : {
             id: `compile-${compileProposalSeq}`,
-            status: 'pending',
             changes,
-            snapshotRequested: options.vaultIsGit,
-            /* A wiki page reads no graph node; its sources are on the card's rows. */
-            readNodesThisTurn: [],
           },
   };
 }

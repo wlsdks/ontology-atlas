@@ -2,7 +2,9 @@
 
 use std::path::Path;
 use std::process::Command;
+use std::time::Duration;
 
+use atlas_contract::Budget;
 use serde_json::json;
 
 use super::super::super::{
@@ -84,7 +86,7 @@ fn a_session_lights_the_tracked_file_it_opened_until_its_steps_are_let_go() {
     let listed = listed(&csv, SESSION_ID);
     let steps_read = || {
         let mut guard = READER.lock().expect("the reader");
-        let reader = guard.insert(Reader::default());
+        let reader = guard.insert(Reader::switched_on());
         reader.steps_for_ask(Some(&main));
         let joined = joined(&listed, &SESSIONS, &worktrees);
         let homes = [home.clone()];
@@ -97,9 +99,18 @@ fn a_session_lights_the_tracked_file_it_opened_until_its_steps_are_let_go() {
         step_trail::publish(&main, hands, now);
     };
 
-    read_activity(&main, "main", None).expect("the main checkout reads");
-    let shown = field::read(&main, &["csv".into()], 932, 754).expect("the field reads");
-    let lights = |since| field::lights(&main, shown.generation, since).expect("the lights read");
+    let unhurried = Budget::of(Duration::from_mins(1));
+    read_activity(&main, "main", None, &unhurried)
+        .expect("in time")
+        .expect("the main checkout reads");
+    let shown = field::read(&main, &["csv".into()], 932, 754, &unhurried)
+        .expect("in time")
+        .expect("the field reads");
+    let lights = |since| {
+        field::lights(&main, shown.generation, since, &unhurried)
+            .expect("in time")
+            .expect("the lights read")
+    };
     let opened = ("a.ts", vec![PID], 0);
     let uncommitted = ("b.ts", vec![], 1);
 
