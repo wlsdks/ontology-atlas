@@ -443,7 +443,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S10. The act door and the act log; Cleanup moves onto it** |
 |---|---|
-| Does | five slices, of which A, B and C reach `main` together. **A, the door and the log** (built): the `act` kind, offer and press, the proof `Cleared`, claims, the act log with its lock and its cut, the door's codes and sentences; no shipped act. **B, crossing to the page**: the transport answers an act with its steps, the app holds one door, and a quit closes the door and the note writers first, then waits for both against one deadline. **C, Cleanup moves**: removal and Put back become acts, and Cleanup's own log, commands and hand-written types go. **D, a small feature may write**: a scaffold for an act, and the rule that a feature's change is one. **E, what was cut off**: the lines without an ending are read at start and said in Needs you |
+| Does | five slices, of which A, B and C reach `main` together. **A, the door and the log** (built): the `act` kind, offer and press, the proof `Cleared`, claims, the act log with its lock and its cut, the door's codes and sentences; no shipped act. **B, crossing to the page** (built): the transport answers an act with its steps, the app holds one door, and a quit closes the door and the note writers first, then waits for both against one deadline. **C, Cleanup moves**: removal and Put back become acts, and Cleanup's own log, commands and hand-written types go. **D, a small feature may write**: a scaffold for an act, and the rule that a feature's change is one. **E, what was cut off**: the lines without an ending are read at start and said in Needs you |
 | Moved | the authority table with the cue's row and T7, T9 and T10, to the first second caller (S16, S17 or S19); a stop without a line (Q28), to S13; waiting for proof of exit, to S11; answers kept across a restart and step lines, to S19; `settled` and revisions, to S08 and S19; values inside a failure's sentence, to S12. None changes an act that is written already |
 | Cut | authority classes with their ports, `OneCall`, the input hash, a wait for a claim (Q32), a task and an inbox for the log's writer, a cut of the log while acts run, and reading `workshop-cleanup.log` into the act log: nothing ever read it |
 | Owns | `act-door`; `work_status/cleanup/` |
@@ -1201,3 +1201,11 @@ pass the door (S10).
   - A disk that cannot lock and a second Atlas have codes of their own, and no sentence of
     `offer-expired` says that nothing was changed, because a forgotten answer reads the same.
   - The entry above names what moved to later slices and what was cut.
+- 2026-12-24: S10's slice B is built: an act crosses to the page, the app holds the door, and a quit waits
+  for acts and saves against one deadline. No act is listed.
+  - Acts have a generated map of their own beside the operations, so an act asked as a question does not
+    compile.
+  - The order "one call of a name at a time" is `act`'s, which offers and presses at once. A `press` of an
+    offer a person has read does not queue: it runs, or says `act-busy`.
+  - At a quit the door closes before the agents are ended and the writers of notes after it, because ending
+    the agents still writes their undo.
