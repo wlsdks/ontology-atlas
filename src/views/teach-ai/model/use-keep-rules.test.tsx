@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { IntlProvider } from 'use-intl';
 
@@ -46,4 +46,16 @@ it('leaves the focus with a person who is typing', async () => {
   show();
   await press('undo', 'case');
   expect(document.activeElement).toBe(screen.getByLabelText('case'));
+});
+
+it.each([
+  ['organization-file-changed: p', 'organization-file-changed'],
+  ['organization-not-utf8: p', 'organization-job-not-readable'],
+] as const)('says beside the words why %s kept nothing', async (refusal, code) => {
+  const refusing = { rootPath: '/shop', keep: () => Promise.reject(refusal) } as unknown as TeachFolder;
+  const { result } = renderHook(() => useKeepRules(refusing), {
+    wrapper: ({ children }) => <IntlProvider locale="ko" messages={messages}>{children}</IntlProvider>,
+  });
+  const why = await result.current.keep('job-1', { kind: 'wrong', caseId: 1, about: 'a', words: 'w' }, 'O');
+  expect(why).toBe(messages.teachAi.keepFailed.replace('{reason}', messages.failures[code]));
 });

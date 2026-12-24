@@ -179,6 +179,7 @@
   "organization-job-sentence": "업무에 대해 적은 말이 없어요. 한 문장으로 적은 뒤 다시 시도해 주세요.",
   "job-run-not-known": "AI의 답이 어떤 요청에 대한 것인지 알 수 없어서 보여 주지 않아요. 다시 요청해 주세요.",
   "no-cases": "처리할 글이 없어요. 받은 글을 붙여넣은 뒤 다시 시도해 주세요.",
+  "organization-file-changed": "그사이 파일이 바뀌었어요. 다시 누르면 남길 수 있어요.",
   "organization-job-about": "남기지 않았어요. 무엇에 대한 규칙인지가 비었거나 너무 길거나 [[ 또는 ]]가 들어 있어요. 줄인 뒤 다시 남겨 주세요.",
   "organization-job-words": "남기지 않았어요. 답이 비어 있어요. 답을 적은 뒤 다시 남겨 주세요.",
   "organization-job-decided-by": "남기지 않았어요. 누가 정했는지 적혀 있지 않아요. 정한 사람을 적은 뒤 다시 남겨 주세요.",

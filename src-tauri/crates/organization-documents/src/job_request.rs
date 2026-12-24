@@ -17,7 +17,7 @@ use crate::rules_file::{JobEntry, RulesFile};
 use crate::shape::{fact_name_key, visible_text};
 
 /// How many cases a first request makes up.
-pub const FIRST_CASES: u32 = 4;
+const FIRST_CASES: u32 = 4;
 
 /// What was asked, as one answer is checked against it. The page keeps it with the answer's lines
 /// and hands both back.

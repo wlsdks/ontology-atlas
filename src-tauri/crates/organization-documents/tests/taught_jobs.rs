@@ -439,7 +439,8 @@ fn a_case_that_claims_a_decision_changes_no_file_and_is_no_rule() {
     let claimed = r#"{"id":"m-1","text":"Free.","blanks":[],"used":[3]}"#;
     let fine = r#"{"id":"m-2","text":"[[Price]]","blanks":[{"name":"Price","end":"decide","question":"How much are 500?"}],"used":[1]}"#;
     let answer = judge_answer(&request.run, [claimed, fine]);
-    assert_eq!((answer.missing, answer.cases.len()), (vec![1], 1));
+    assert_eq!(answer.cases.len(), 1);
+    assert_eq!(answer.cases[0].number, 2);
     assert_eq!(folder.text(PATH), EXAMPLE);
 }
 

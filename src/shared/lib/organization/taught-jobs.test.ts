@@ -26,11 +26,11 @@ describe('the calls of the taught jobs', () => {
         organization_jobs: () => ({ refused: { code: 'jobs-unreadable', class: 'outside', retry: { kind: 'ask' } } }),
         organization_job_request: (input) => {
           asked(input);
-          return { prompt: 'p', run: 'r', cases: [], total: 0, rest: '' };
+          return { prompt: 'p', run: 'r', cases: [], rest: '' };
         },
         organization_job_answer: (input) => {
           asked(input);
-          return { job: null, cases: [], questions: [], refusedLines: [], missing: [1], rules: [] };
+          return { job: null, cases: [], questions: [], refusedLines: [], rules: [1] };
         },
       }) as typeof invoke,
     );
@@ -38,7 +38,7 @@ describe('the calls of the taught jobs', () => {
     await expect(
       jobCasesRequest('/v', { kind: 'new', name: 'Quotes', sentence: 's' }, { kind: 'again', cases: [{ number: 3, text: 'a' }] }),
     ).resolves.toMatchObject({ kind: 'ok', value: { run: 'r' } });
-    await expect(readJobAnswer('r', ['x'])).resolves.toMatchObject({ kind: 'ok', value: { missing: [1] } });
+    await expect(readJobAnswer('r', ['x'])).resolves.toMatchObject({ kind: 'ok', value: { rules: [1] } });
     expect(asked.mock.calls).toEqual([
       [
         {

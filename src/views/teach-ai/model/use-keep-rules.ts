@@ -2,10 +2,11 @@ import { useCallback } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { editorHoldsText } from '@/entities/docs-vault';
-import { handRefusalOf } from '@/shared/lib/organization/hand-write-failure';
+import { handRefusalOf, isFileChanged } from '@/shared/lib/organization/hand-write-failure';
 import { keepLastWrite, lastWriteKept, undoOnce, useLastWrite } from '@/shared/lib/organization/last-hand-write';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
+import { organizationErrorCode } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { useToast } from '@/shared/ui';
 
 import type { KeptWrite, TeachFolder, ToKeep } from './teach-folder';
@@ -42,9 +43,9 @@ export function useKeepRules(folder: TeachFolder) {
       if (write.receipt.created.some(({ path }) => editorHoldsText(folder.rootPath, path))) throw new Error('unsaved-words');
       await folder.undo(write);
     } catch (error) {
-      const isOver = handRefusalOf(error)?.code === 'changed-since';
+      const isOver = handRefusalOf(error)?.code === 'changed-since' || isFileChanged(error);
       if (isOver) forget();
-      toast.show(t(isOver ? 'undo.changedSince' : 'undo.failed'), 'error', undefined, { description: knownFailure(error) });
+      toast.show(t(isOver ? 'undo.changedSince' : 'undo.failed'), 'error', undefined, isOver ? undefined : { description: knownFailure(error) });
       settleFocus();
       return isOver;
     }
@@ -54,7 +55,11 @@ export function useKeepRules(folder: TeachFolder) {
     return true;
   }), [folder, knownFailure, lastKey, settleFocus, t, toast]);
 
-  const whyNot = useCallback((key: 'keepFailed' | 'saveFailed', error: unknown) => t(key, { reason: knownFailure(error) ?? '' }).trim(), [knownFailure, t]);
+  const whyNot = useCallback((key: 'keepFailed' | 'saveFailed', error: unknown) => {
+    // A file that is no text is one more that cannot be read.
+    const reason = knownFailure(organizationErrorCode(error) === 'organization-not-utf8' ? 'organization-job-not-readable' : error);
+    return t(key, { reason: reason ?? '' }).trim();
+  }, [knownFailure, t]);
 
   /** `null` once it was kept, else why not: the words stay in their field, and that is said beside them. */
   const keep = useCallback(async (workId: string, said: ToKeep, decidedBy: string): Promise<string | null> => {

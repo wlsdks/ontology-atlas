@@ -111,11 +111,6 @@ questions: Array<JobQuestion>,
  */
 refusedLines: Array<RefusedLine>,
 /**
- * The numbers of the cases that no line did yet. None once the job is stopped or needs more
- * than text.
- */
-missing: Array<number>,
-/**
  * The rules every result here was made under, by number. Send them back with a result that is
  * done again, so that Rust can tell which rule is new to it.
  */
@@ -182,10 +177,6 @@ run: string,
  */
 cases: Array<JobCase>,
 /**
- * How many cases were put in.
- */
-total: Count,
-/**
  * What was put in past the most one request takes, as it was typed and so not masked.
  */
 rest: string, };
@@ -226,14 +217,6 @@ instead: string | null, };
 export type LineRefusal = "shape" | "not-asked" | "already-answered" | "out-of-place" | "rule-not-given" | "blank";
 
 export type ListedJob = { jobPath: string, name: string,
-/**
- * Entries that stand.
- */
-rules: Count,
-/**
- * Parts of the file that count as no rule.
- */
-notRead: Count,
 /**
  * The day of its last answer, `YYYY-MM-DD`; `null` with no entry.
  */
@@ -277,10 +260,6 @@ export type OrganizationJobsInput = { vaultPath: AskedVault, };
  * A line that was not kept.
  */
 export type RefusedLine = {
-/**
- * Its place in the answer, from 1.
- */
-line: Count,
 /**
  * The case it names, when that is one asked for.
  */

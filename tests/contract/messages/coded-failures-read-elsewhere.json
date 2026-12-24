@@ -161,20 +161,6 @@
     ],
     "why": "The host mints it only for a JSON-RPC error the server raises before any handler runs (a malformed line, an unknown method, params that are not a call), and the held id was spent before the send: the row counts as not written, and callFailed (no longer waiting, ask again) is true."
   },
-  "organization-file-changed": {
-    "reader": "screen",
-    "read": [
-      {
-        "file": "src/views/organization/ui/OrganizationPage.tsx",
-        "sentence": "organization.errors.fileChanged"
-      },
-      {
-        "file": "src/views/organization-map/model/hand-refusal.ts",
-        "sentence": "organization.map.hand.refusal.fileChanged"
-      }
-    ],
-    "why": "The folder moved under the write, so nothing was written: the page reads the folder again and asks again (OrganizationPage), and a hand write retries once before it says the folder changed."
-  },
   "organization-not-utf8": {
     "reader": "screen",
     "read": [
@@ -185,9 +171,13 @@
       {
         "file": "src/views/organization-map/model/hand-refusal.ts",
         "sentence": "organization.map.hand.refusal.general"
+      },
+      {
+        "file": "src/views/teach-ai/model/use-keep-rules.ts",
+        "sentence": "failures.organization-job-not-readable"
       }
     ],
-    "why": "The file is refused before any byte is written: the ruling screen names the reason, and a hand write says nothing was written."
+    "why": "The file is refused before any byte is written: the ruling screen names the reason, a hand write says nothing was written, and a taught job's file reads as any other that cannot be read."
   },
   "organization-not-a-document": {
     "reader": "screen",

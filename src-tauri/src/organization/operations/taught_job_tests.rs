@@ -130,7 +130,7 @@ fn a_job_is_taught_corrected_used_and_undone() {
     let listed = page.ask("organization_jobs", json!({})).unwrap();
     assert_eq!(
         listed["jobs"],
-        json!([{ "jobPath": PATH, "name": "Quotes", "rules": 2, "notRead": 0, "lastDay": "2026-12-24" }])
+        json!([{ "jobPath": PATH, "name": "Quotes", "lastDay": "2026-12-24" }])
     );
     let job = page
         .ask("organization_job", json!({ "jobPath": PATH }))
@@ -152,8 +152,8 @@ fn a_job_is_taught_corrected_used_and_undone() {
     };
     let pasted = asked(json!({ "kind": "pasted", "text": "a\nb\n\nc" })).unwrap();
     assert_eq!(
-        (&pasted["total"], &pasted["cases"][0]["text"]),
-        (&json!(2), &json!("a\nb"))
+        (&pasted["cases"][0]["text"], &pasted["cases"][1]["text"]),
+        (&json!("a\nb"), &json!("c"))
     );
     let redone = asked(
         json!({ "kind": "again", "cases": [{ "number": 7, "text": "a", "note": "shorter" }] }),

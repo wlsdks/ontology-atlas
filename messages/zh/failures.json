@@ -179,6 +179,7 @@
   "organization-job-sentence": "还没有写下关于此工作的内容。请用一句话描述，然后重试。",
   "job-run-not-known": "无法确定 AI 的回答对应哪个请求，因此没有显示。请重新请求。",
   "no-cases": "没有可处理的文字。请粘贴你收到的内容，然后重试。",
+  "organization-file-changed": "文件在此期间有改动。再按一次即可保留。",
   "organization-job-about": "未保存。规则的主题为空、太长，或包含 [[ 或 ]]。请缩短后重新保存。",
   "organization-job-words": "未保存。答案为空。请写下答案，然后重新保存。",
   "organization-job-decided-by": "未保存。没有写明由谁决定。请写下决定的人，然后重新保存。",
