@@ -29,7 +29,7 @@ desktop packaging when a failure, shared contract, routing, configuration,
 release surface, or user workflow requires it. Keep required CI unchanged.
 
 A worker on a slice of parallel work runs `pnpm checks:changed -- --run --slice`
-once, when the work is finished: static checks, the unit tests beside the change,
+once, when the work is finished: static checks, the unit tests nearest to the change,
 every contract test, and the tests and clippy of the crates it touched. After a small fix it reruns only what
 failed; after the lead has merged the slice it does not run slice checks again.
 The run names in one line what it leaves out: every slow step (browser specs,
@@ -41,8 +41,8 @@ the same light checks on the merged tree, and `pnpm integration:pr` runs every
 check once on the whole change, the slow ones included.
 
 A local run is not the whole of what CI runs. Of the unit tests it runs the
-changed ones and those that import a changed file directly or through an index
-file; of the Rust tests, each changed crate and the changed modules of the app.
+changed ones and those nearest to each changed file: the tests that import it, or
+else those of its first importers that have any; of the Rust tests, each changed crate and the changed modules of the app.
 A changed file that holds macOS code also keeps the app modules and crates that
 use it directly, because its pull request may start no Mac. The last line names
 what is left to the pull request's CI, whose plan reads the whole mapping

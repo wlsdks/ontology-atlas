@@ -115,7 +115,7 @@ crate's tests. Run the slow checks once, after a slice's edits are done:
 browser specs, release builds, the app rebuild and
 motion recordings. When one fails, fix it and rerun that check alone, not the
 batch. The integration tree and CI run the browser suite again, so a slice runs
-its mapped specs once. Unit tests further than one import from the change, and
+its mapped specs once. Unit tests further than the nearest ones to the change, and
 untouched crates and app modules, are CI's: never run them "to be sure".
 
 ## Escalation

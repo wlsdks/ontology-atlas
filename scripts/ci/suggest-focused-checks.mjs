@@ -601,7 +601,7 @@ export function runFocusedChecks({
   const files = planned.filter((row) => row.eachFile);
   const keptFiles = files.filter((row) => row.found).length;
   if (keptFiles > 0) {
-    stdout.write(`[focused-checks] skip ${keptFiles} of ${files.length} test files beside the change: each passed with everything it reads unchanged\n`);
+    stdout.write(`[focused-checks] skip ${keptFiles} of ${files.length} test files near the change: each passed with everything it reads unchanged\n`);
   }
   for (const row of skipped) {
     savedSeconds += row.found.seconds ?? 0;
@@ -806,11 +806,10 @@ export function suggestFocusedChecksUsage() {
 
 Options: --run, --slice, --wide, --keep-going, --fresh, --also=<command>,
 --deleted=<path>, --help and -h. The unit tests are the changed ones and those
-that import a changed file directly or through an index file; the Rust tests are
-those of the changed crates and app modules, with the direct users of a changed
-file that holds macOS code. The pull request's CI runs everything further; --wide
-runs it here. --slice leaves the slow steps (browser specs,
-builds, the Windows Rust lint, the MCP comparison, program size and desktop
+nearest to each changed file along its importers; the Rust tests are those of
+the changed crates and app modules, with the direct users of a changed file that
+holds macOS code. The pull request's CI runs everything further; --wide runs it
+here. --slice leaves the slow steps (browser specs, builds, the Windows Rust lint, the MCP comparison, program size and desktop
 readiness), knip and the test:mcp suites to the one run of integration:pr;
 per-file gates, the unit tests above, every contract test, typecheck and the
 touched crates' tests and clippy still run. --deleted names a path that is gone, so the

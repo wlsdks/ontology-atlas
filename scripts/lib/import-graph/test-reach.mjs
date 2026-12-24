@@ -6,7 +6,7 @@ import { siteDataBuildInputs } from '../../packaging/build-site-data.mjs';
 const PERF_TEST = /^(?:app|src)\/.+\.perf\.test\.tsx?$/;
 const UNIT_TEST = /^(?:app|src)\/.+\.(?:test|spec)\.tsx?$/;
 const TEST_DIRECTORIES = ['app', 'src'];
-/** A slice's public door: it passes on what other files hold, so a test of them imports it instead. */
+/** It passes on what other files hold, so a test of those imports it instead. */
 const INDEX_FILE = /(?:^|\/)index\.[cm]?[jt]sx?$/;
 const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/;
 const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.mjs', '.js', '.cjs', '.jsx', '.json'];
@@ -133,29 +133,38 @@ export function createTestReach(root = process.cwd()) {
   }
 
   /**
-   * The unit tests one step from `paths`: those that import one, directly or through index files
-   * alone, or name one in their own text to read it. Of 3,215 source files 80 have over 50 such
-   * tests and none has 100 (2026-12-24). O(edges of the paths and of the index files above them).
+   * The unit tests nearest to each of `paths`: those that import it or name it in their own text to
+   * read it, or else those of the first step along its importers that has any. An index file only
+   * passes names on, so it is no step. Of 3,203 source files 1,166 have no test one step away;
+   * the nearest are 1 in the median, 13 at the 90th percentile and 90 at most (2026-12-24).
+   * O(edges of the files within that distance) per path.
    */
-  function testsBeside(paths) {
-    const beside = new Set();
-    const seen = new Set(paths);
-    const queue = [...seen];
-    while (queue.length > 0) {
-      const path = queue.pop();
-      const named = [...(namedBy.get(path) ?? [])].filter((from) => UNIT_TEST.test(from));
-      for (const from of [...importersOf(path, graph), ...named]) {
-        if (UNIT_TEST.test(from)) beside.add(from);
-        else if (INDEX_FILE.test(from) && !seen.has(from)) {
-          seen.add(from);
-          queue.push(from);
-        }
-      }
-    }
-    return [...beside].filter((path) => !PERF_TEST.test(path)).sort();
+  function nearestTests(paths) {
+    const nearest = new Set();
+    for (const path of paths) for (const test of nearestTo(path)) nearest.add(test);
+    return [...nearest].sort();
   }
 
-  return { testsBeside, testsReaching, unseenSources };
+  function nearestTo(path) {
+    const seen = new Set([path]);
+    for (let step = [path]; step.length > 0;) {
+      const tests = [];
+      const next = [];
+      for (let at = 0; at < step.length; at += 1) {
+        for (const from of [...importersOf(step[at], graph), ...(namedBy.get(step[at]) ?? [])]) {
+          if (seen.has(from)) continue;
+          seen.add(from);
+          if (UNIT_TEST.test(from)) { if (!PERF_TEST.test(from)) tests.push(from); }
+          else (INDEX_FILE.test(from) ? step : next).push(from);
+        }
+      }
+      if (tests.length > 0) return tests;
+      step = next;
+    }
+    return [];
+  }
+
+  return { nearestTests, testsReaching, unseenSources };
 }
 
 /** The modules that import `path`, or would if it were on disk. */

@@ -59,12 +59,12 @@ describe('the Rust tests of a local run', () => {
 
 describe('narrowToLocalRun', () => {
   const reach = {
-    testsBeside: () => ['src/a.test.ts', 'src/b.test.ts', 'src/own.test.ts'],
+    nearestTests: () => ['src/a.test.ts', 'src/b.test.ts', 'src/own.test.ts'],
     testsReaching: () => ({ unit: ['src/a.test.ts', 'src/b.test.ts', 'src/far.test.ts', 'src/own.test.ts'], perf: [] }),
   };
   const mapped = (paths, commands) => ({ paths, deletedPaths: [], commands, escalations: [] });
 
-  it('runs the tests beside a change once, and says how many CI runs further away', () => {
+  it('runs the nearest tests of a change once, and says how many CI runs further away', () => {
     const own = { command: 'pnpm exec vitest run src/own.test.ts', reason: '', paths: [] };
     const sweep = { command: 'pnpm exec vitest related --run src/a.ts', reason: '', paths: ['src/a.ts'], importGraph: true };
     const local = narrowToLocalRun(mapped(['src/a.ts', 'src/own.test.ts'], [own, sweep]), { reach });

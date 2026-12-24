@@ -463,7 +463,7 @@ describe('focused checks --slice', () => {
     });
     assert.equal(status, 0);
     assert.ok(ran.includes('pnpm exec eslint --max-warnings 0 src/shared/lib/cn.ts src/views/unknowns/model/settle-batch.ts'), 'lint on the touched files');
-    assert.ok(ran.some((c) => /^pnpm exec vitest run .*src\/shared\/lib\/cn\.test\.ts/.test(c)), 'the unit tests beside the touched file');
+    assert.ok(ran.some((c) => /^pnpm exec vitest run .*src\/shared\/lib\/cn\.test\.ts/.test(c)), 'the unit tests nearest to the touched file');
     assert.ok(!ran.some((c) => / related |--workspace(?! --all-targets)/.test(c) && !/clippy/.test(c)), 'what CI repeats whole does not run here');
     assert.ok(ran.some((c) => c.includes('cargo clippy')), 'the Rust lane when src-tauri changed');
     assert.ok(ran.some((c) => /cargo test|test:desktop:bridge|rust:test/.test(c)), 'the tests of the touched crates');
@@ -827,7 +827,7 @@ describe('focused checks --run resumes, batches and keeps going', () => {
     assert.equal(fresh.ran.length, 2, 'every step runs again under --fresh');
   }));
 
-  describe('one pass per test file beside a change', () => {
+  describe('one pass per test file near a change', () => {
     const BESIDE = [{ command: 'pnpm exec vitest run src/a.test.ts src/b.test.ts src/scan.test.ts', eachFile: true }];
     const run = (ctx, play = runner()) => {
       const spy = fixSpawnCwd(play, ctx.root);
@@ -845,7 +845,7 @@ describe('focused checks --run resumes, batches and keeps going', () => {
       assert.deepEqual(run(ctx).files, ['src/a.test.ts', 'src/b.test.ts', 'src/scan.test.ts']);
       const same = run(ctx);
       assert.deepEqual(same.files, []);
-      assert.match(same.output, /skip 3 of 3 test files beside the change: each passed with everything it reads unchanged/);
+      assert.match(same.output, /skip 3 of 3 test files near the change: each passed with everything it reads unchanged/);
       // A merge brings a change two imports below a.test.ts, which nothing of this branch names.
       writeFileSync(join(ctx.root, 'src/deep.ts'), 'export const deep = 2;\n');
       const merged = run(ctx);

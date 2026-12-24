@@ -5,7 +5,7 @@
  *
  * Two rows cover far more than the change, and CI repeats both (43 h of local steps, 2026-12-20 to
  * 24): every unit test an import chain reaches took 13.8 h, and every Rust crate 11.3 h. Here the
- * first becomes the tests one step from the change, the second the crates and app modules it is in.
+ * first becomes the tests nearest to each changed file, the second the crates and app modules it is in.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
@@ -120,11 +120,11 @@ export function narrowToLocalRun(suggestions, { root = process.cwd(), reach = re
     const named = new Set(commands.filter((row) => !isUnitSweep(row) && row.command.startsWith(VITEST_RUN))
       .flatMap((row) => row.command.slice(VITEST_RUN.length).split(' ')));
     const own = new Set(changed);
-    const beside = reach.testsBeside(changed).filter((test) => !own.has(test) && !named.has(test));
-    const further = reach.testsReaching(changed).unit.filter((test) => !own.has(test)).length - beside.length;
-    const near = beside.length === 0 ? [] : [{
-      command: `${VITEST_RUN}${beside.join(' ')}`,
-      reason: 'each imports a changed file, directly or through an index file; every one keeps its own pass',
+    const nearest = reach.nearestTests(changed).filter((test) => !own.has(test) && !named.has(test));
+    const further = reach.testsReaching(changed).unit.filter((test) => !own.has(test)).length - nearest.length;
+    const near = nearest.length === 0 ? [] : [{
+      command: `${VITEST_RUN}${nearest.join(' ')}`,
+      reason: 'the tests nearest to each changed file along its importers; every one keeps its own pass',
       paths: changed,
       eachFile: true,
     }];
