@@ -260,6 +260,8 @@ mod on_this_system {
     use machine_calls::signal::exit_uncollected;
 
     use super::{ProcessKey, Scene, cases, scripted};
+    #[cfg(target_os = "macos")]
+    use machine_calls::resources::Resources as _;
 
     struct Ended(Child);
 
@@ -279,6 +281,21 @@ mod on_this_system {
         }
     }
 
+    /// A process ended before it was given the processor has used no time, and no case is about that.
+    #[cfg(target_os = "macos")]
+    fn wait_until_it_ran(pid: u32) {
+        for _ in 0..5_000 {
+            if KernelProcesses
+                .usage(pid)
+                .is_some_and(|usage| usage.cpu_ns > 0)
+            {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        panic!("the stand-in never ran");
+    }
+
     fn kernel(folder: &tempfile::TempDir) -> Scene<KernelProcesses> {
         let folder = folder.path().canonicalize().expect("its canonical path");
         let program = std::fs::canonicalize("/bin/sleep").expect("the stand-in's program");
@@ -293,6 +310,8 @@ mod on_this_system {
             .spawn()
             .expect("the stand-in starts");
         let stand_in = ProcessKey::of_child(&child).expect("its start");
+        #[cfg(target_os = "macos")]
+        wait_until_it_ran(stand_in.pid());
         let child = Rc::new(RefCell::new(Some(Ended(child))));
         let exiting = Rc::clone(&child);
         Scene {
