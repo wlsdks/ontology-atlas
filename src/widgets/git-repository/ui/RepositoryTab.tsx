@@ -40,6 +40,7 @@ import { CommitList } from "./history/CommitList";
 import { PastCommitsHeading } from "./history/PastCommitsHeading";
 import { CommitPane } from "./pane/CommitPane";
 import { LinesPane, type PaneHandle } from "./pane/LinesPane";
+import { readingPlace } from "./pane/reading-place";
 import { StoppedFiles } from "./stopped/StoppedFiles";
 import { useConflicts } from "./stopped/use-conflicts";
 import { useStoppedFiles } from "./stopped/use-stopped-files";
@@ -187,7 +188,13 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
   };
 
   const isClean = shown !== null && shown.total === 0 && operation === null;
-  const openCommit = useCallback((hash: string) => setOpened({ hash, changedMeanwhile: NONE_MEANWHILE }), [setOpened]);
+  const openCommit = useCallback(
+    (hash: string, changedMeanwhile = NONE_MEANWHILE) => {
+      readingPlace(vaultPath, hash).forget();
+      setOpened({ hash, changedMeanwhile });
+    },
+    [vaultPath, setOpened],
+  );
 
   const lines = useFileLines(vaultPath, null, read.shownAtMs);
   const stalePaths = useMemo(
@@ -220,9 +227,10 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
       setOpened(null);
       setInView(path);
       // Not there while a commit is open: it is then drawn with this file at its top.
+      if (!linesRef.current) readingPlace(vaultPath, null).forget();
       linesRef.current?.jump(path);
     },
-    [setOpened, setInView],
+    [vaultPath, setOpened, setInView],
   );
   const intent = useFocusIntent();
   const readFile = useCallback(
@@ -381,7 +389,7 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
       standing={standing}
       needsPull={isRemoteAhead || (status.behind ?? 0) > 0}
       onPull={onPull}
-      onOpen={() => setOpened({ hash: made.answer.hash, changedMeanwhile: made.answer.alsoHeld.map((file) => file.path) })}
+      onOpen={() => openCommit(made.answer.hash, made.answer.alsoHeld.map((file) => file.path))}
       // Refused once, a pull may lie on top by now; one held back sends exactly the commit it names.
       onPush={() => void pushCommitted(vaultPath, (made.push.state === "failed" ? status.headHash : null) ?? made.answer.hash, way)}
     />
@@ -595,6 +603,8 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
         ) : files.length > 0 ? (
           <LinesPane
             ref={linesRef}
+            vaultPath={vaultPath}
+            commit={null}
             label={t("files.title")}
             files={files}
             lines={{ ...lines, askNear: conflicts.askNear }}

@@ -485,3 +485,63 @@ test("two documents among many new files are found, chosen alone and committed i
   await expect(tickOf(page, "domains/orders.md")).toBeChecked();
   await expect(tickOf(page, "capabilities/draft-0.md")).not.toBeChecked();
 });
+
+/** The line at the middle of the right column, and where it stands. */
+const lineRead = (page: Page) =>
+  page.getByTestId("git-lines").evaluate((pane) => {
+    const box = pane.getBoundingClientRect();
+    const line = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)?.closest("[data-line]");
+    return line ? { file: line.closest<HTMLElement>("[data-pane-file]")?.dataset.paneFile, line: line.textContent, top: Math.round(line.getBoundingClientRect().top) } : null;
+  });
+
+test("leaving Git and coming back finds the line being read, and a file pressed after that begins at its top", async ({ page }) => {
+  const rows = manyRows(20);
+  const plain = linesLike("src/app.ts", "any");
+  const content = plain.content as Extract<typeof plain.content, { form: "lines" }>;
+  // Numbered, so that one line is told from the next; far more of them than the list's counts let the pane guess.
+  const long = { form: "lines" as const, lines: Array.from({ length: 200 }, (_, i) => ({ ...content.lines[0]!, old: i + 1, new: i + 1, pieces: [{ text: `line ${i}`, marked: false }] })) };
+  await openRepository(page, { changes: [changesWith(rows)], lines: rows.map((row) => linesLike("src/app.ts", row.path, { content: long })) });
+  await fileRow(page, rows[6]!.path).getByRole("button").click();
+  await expect(paneFile(page, rows[6]!.path).locator("[data-line]").first()).toBeVisible();
+  await page.getByTestId("git-lines").hover();
+  await page.mouse.wheel(0, 1_700);
+  // Its heading stays at the pane's top, so the file's own edge tells that the scroll arrived.
+  await expect.poll(async () => (await paneFile(page, rows[6]!.path).boundingBox())!.y).toBeLessThan(-1_000);
+  let read = await lineRead(page);
+  await expect.poll(async () => {
+    const before = read;
+    read = await lineRead(page);
+    return JSON.stringify(read) === JSON.stringify(before);
+  }, { message: "the wheel's scroll has ended" }).toBe(true);
+  expect(read?.file, "a line of the opened file is read").toBe(rows[6]!.path);
+
+  await page.getByTestId("app-nav-rail-item-map").click();
+  await expect(page.getByTestId("git-page")).toHaveCount(0);
+  await page.getByTestId("app-nav-rail-item-git").click();
+  await expect(paneFile(page, rows[6]!.path).locator("[data-line]").first()).toBeAttached();
+  await expect.poll(() => lineRead(page)).toEqual(read);
+
+  await fileRow(page, rows[7]!.path).getByRole("button").click();
+  await expect.poll(() => fromTop(page, rows[7]!.path)).toBeLessThan(56);
+});
+
+test("a past commit left open is found where it was read, and opened again begins at its top", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 640 });
+  await openRepository(page, { changes: [changesWith([])], commits: commits(3) });
+  const scrolled = () => page.getByTestId("git-lines").evaluate((pane) => Math.round(pane.scrollTop));
+  await page.getByTestId("git-commit-row").nth(1).getByRole("button").click();
+  await expect(page.locator("[data-pane-file] [data-line]").first()).toBeAttached();
+  await page.getByTestId("git-lines").hover();
+  await page.mouse.wheel(0, 260);
+  await expect.poll(scrolled).toBe(260);
+
+  await page.getByTestId("app-nav-rail-item-map").click();
+  await expect(page.getByTestId("git-page")).toHaveCount(0);
+  await page.getByTestId("app-nav-rail-item-git").click();
+  await expect.poll(scrolled).toBe(260);
+
+  await page.getByTestId("git-commit-row").nth(0).getByRole("button").click();
+  await page.getByTestId("git-commit-row").nth(1).getByRole("button").click();
+  await expect(page.locator("[data-pane-file] [data-line]").first()).toBeAttached();
+  await expect.poll(scrolled).toBe(0);
+});
