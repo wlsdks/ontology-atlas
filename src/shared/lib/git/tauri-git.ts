@@ -32,6 +32,8 @@ export interface GitSummaryFreshness {
   verdicts: GitSummaryVerdict[];
   /** The slugs whose history was not read: Git failed, a revision was past a bound, or time ran out. */
   unavailable: string[];
+  /** The slugs whose history is cut short, as in a shallow clone, before it says which of the two moved last. */
+  cutShort: string[];
 }
 
 /**
