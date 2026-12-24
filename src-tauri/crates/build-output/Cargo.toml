@@ -1,0 +1,18 @@
+[package]
+name = "build-output"
+version = "0.1.0"
+description = "Which build output may be cleared, and which goes next when free space runs short"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "rule"
+domain = "machine"
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
