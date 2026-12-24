@@ -1,0 +1,30 @@
+import { useId } from 'react';
+import { useTranslations } from 'use-intl';
+
+import { useHeldValue } from '@/shared/lib/render-timing/use-presence';
+import { Button, Dialog } from '@/shared/ui';
+
+import type { WorkUnderWay } from '../../model/use-leave-conversation';
+
+/** Names what ends when the person moves to another conversation, in the pattern of `LeaveQuestion`. */
+export function LeaveConversationQuestion({ work, onStay, onLeave }: {
+  /** Null while nothing is asked. */
+  work: WorkUnderWay | null;
+  onStay: () => void;
+  onLeave: () => void;
+}) {
+  const t = useTranslations('acpChat.leaving');
+  const titleId = useId();
+  // Held while the dialog leaves, so its words do not change on the way out.
+  const shown = useHeldValue(work) ?? 'working';
+  return (
+    <Dialog open={work !== null} onClose={onStay} role="alertdialog" labelledBy={titleId} size="sm" testId="acp-leave-question">
+      <h2 id={titleId} className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('title')}</h2>
+      <p className="mt-3 text-body text-[color:var(--color-text-secondary)]">{t(shown)}</p>
+      <div className="mt-4 flex flex-wrap justify-end gap-2">
+        <Button variant="ghost" onClick={onStay}>{t('stay')}</Button>
+        <Button variant="danger" data-confirm-step onClick={onLeave}>{t('leave')}</Button>
+      </div>
+    </Dialog>
+  );
+}

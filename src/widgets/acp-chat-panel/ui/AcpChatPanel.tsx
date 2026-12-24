@@ -16,7 +16,8 @@ import { MOTION } from '@/shared/motion';
 import { turnRunsAway } from '../model/kept-panels';
 import { keptPanels } from '../model/kept-panels';
 import { useLeaving } from '../model/left-request';
-import { useSayNotSent } from '../model/say-not-sent';
+import { useSayNotSent, useSayWorkEnded } from '../model/say-not-sent';
+import { useLeaveConversation } from '../model/use-leave-conversation';
 import { KeptPanelSeat, useFolderBusy } from './KeptPanelSeat';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { badgeClass } from '@/shared/ui/badge-class';
@@ -42,6 +43,7 @@ import { SeatedDetailDisclosure, TurnProgressLine, TurnSilentNotice } from './ch
 import { SlashMenu } from './chat-panel/composer/SlashMenu';
 import { ErrorCard } from './chat-panel/ErrorCard';
 import { HistoryPopover } from './chat-panel/HistoryPopover';
+import { LeaveConversationQuestion } from './chat-panel/LeaveConversationQuestion';
 import { PermissionSlot } from './chat-panel/permission/PermissionSlot';
 import { isAllowOnceDisabled } from './chat-panel/permission/allow-once-gate';
 import { PresentationSurface } from './chat-panel/PresentationSurface';
@@ -102,6 +104,12 @@ const MAP_CONVERSATION_KEY_PREFIX = 'map:';
  */
 interface AcpChatPanelBodyProps extends AcpChatPanelProps {
   mapsTheRest?: boolean;
+  /** Its screen was left with nothing to wait for, so its agent ends unless a command it started runs. */
+  leftAtRest?: boolean;
+  /** Its agent ended unasked, and a command that agent had started ended with it. */
+  onWorkEnded?: () => void;
+  /** Hears the agent program start and end. */
+  onAgentUpChange?: (up: boolean) => void;
   /** The opening request a failed or stopped start left unsent on screen; null once the agent is starting again. */
   onOpeningRequestStuck?: (nonce: number | null) => void;
   /** What the person typed while the agent starts, until it goes out or back to the composer; `takeBack` drops it. */
@@ -137,6 +145,9 @@ export function AcpChatPanelBody({
   resumeLatest,
   resumeFirst,
   putAway = false,
+  leftAtRest,
+  onWorkEnded,
+  onAgentUpChange,
   runtimes = [],
   onRuntimeChange,
   directAnswerers = [],
@@ -246,6 +257,7 @@ export function AcpChatPanelBody({
     sendInvestigation,
     stopTurn: stopSessionTurn,
     stop,
+    leftRunning,
     switchSession,
     reopen,
     retry,
@@ -259,6 +271,8 @@ export function AcpChatPanelBody({
     resumeLatest,
     resumeFirst: resumeFirst?.sessionId ?? null,
     putAway,
+    leftAtRest,
+    onWorkEnded,
     onWorkReceipt: captureWorkReceipt,
     onTurnStarted: captureTurnStart,
     captureTaskBaseline,
@@ -272,6 +286,10 @@ export function AcpChatPanelBody({
   });
   const status = resting ? 'ready' : sessionStatus;
   useTurnEnd({ status, events, stopping: turnStopping, onTurnEnded });
+  const agentUp = agentPid !== null && sessionStatus !== 'starting';
+  useEffect(() => {
+    onAgentUpChange?.(agentUp);
+  }, [agentUp, onAgentUpChange]);
 
   const [connectStopped, setConnectStopped] = useState(false);
   // Mirrored so the start effects see it without re-running, which would race New chat's own start.
@@ -667,12 +685,16 @@ export function AcpChatPanelBody({
   const [requestList, setRequestList] = useState<RunRequestItem[] | null>(null);
   const requestLine = useRequestLine();
   const canOpenRequest = mayOpenRunRequest({ driving: mapping.driving, busy, folderBusy: folderBusy !== null, run: mapping.run });
+  const turnUnderWay = pending !== null ? 'waiting' : (busy && !turnStopping) || mapping.driving ? 'working' : null;
+  const { leaveConversation, question, stay, leave } = useLeaveConversation({ work: turnUnderWay, leftRunning, putAway });
   const openRequest = (sessionId: string) => {
     setRequestList(null);
     setHistoryOpen(false);
-    setOpenedRequest({ sessionId, whileLive: liveRequestSession });
-    startOver();
-    void switchSession(sessionId);
+    void leaveConversation((asked) => {
+      setOpenedRequest({ sessionId, whileLive: liveRequestSession });
+      startOver();
+      void switchSession(sessionId, asked);
+    });
   };
   const listRunRequests = (row: Extract<HistoryRow, { kind: 'run' }>) => {
     setHistoryOpen(false);
@@ -1036,10 +1058,12 @@ export function AcpChatPanelBody({
           sessionButtonStandDown={sessionButtonStandDown}
           onNewChat={() => {
             setHistoryOpen(false);
-            setPresentationOpen(false);
-            startOver();
-            void switchSession(null);
-            requestComposerFocus();
+            void leaveConversation((asked) => {
+              setPresentationOpen(false);
+              startOver();
+              void switchSession(null, asked);
+              requestComposerFocus();
+            });
           }}
           onStop={() => {
             stopTurn();
@@ -1069,12 +1093,15 @@ export function AcpChatPanelBody({
           onMeasure={measureHistoryEdges}
           onPick={(sessionId) => {
             setHistoryOpen(false);
-            startOver();
-            void switchSession(sessionId);
+            void leaveConversation((asked) => {
+              startOver();
+              void switchSession(sessionId, asked);
+            });
           }}
           onPickRun={listRunRequests}
         />
         <MappingRunRequestsDialog items={requestList} canOpen={canOpenRequest} onOpen={openRequest} onClose={() => setRequestList(null)} />
+        <LeaveConversationQuestion work={question} onStay={stay} onLeave={leave} />
       </div>
 
       {historyOpen && (sessions.length > 0 || sessionsUnreadable) ? (
@@ -1187,6 +1214,7 @@ function UnkeptPanel({ dockKey, ...props }: AcpChatPanelProps & { dockKey: strin
   const answering = useRef<string | null>(null);
   const switched = useRef(false);
   const sayNotSent = useSayNotSent();
+  const sayWorkEnded = useSayWorkEnded();
   useLeaving(null, () => {
     if (answering.current !== null) sayNotSent(answering.current, switched.current ? 'cutOff' : 'closed');
     if (stopped.current !== null) keptPanels.settleRequest(stopped.current);
@@ -1216,6 +1244,7 @@ function UnkeptPanel({ dockKey, ...props }: AcpChatPanelProps & { dockKey: strin
       {...blocked}
       openingRequest={spent ? null : props.openingRequest}
       onTurnStarted={turnStarted}
+      onWorkEnded={sayWorkEnded}
       onBusyChange={busyChanged}
       onRuntimeChange={onRuntimeChange && ((picked) => {
         switched.current = picked !== props.runtimeId;

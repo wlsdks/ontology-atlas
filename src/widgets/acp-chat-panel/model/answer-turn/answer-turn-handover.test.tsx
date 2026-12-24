@@ -97,13 +97,13 @@ const agentEnds = () => act(async () => replyTo('session/prompt', { stopReason: 
 beforeEach(() => {
   disk.document = { questions: ASKED.map((statement, index) => ({ line: index + 1, statement })), passages: [] } satisfies DocumentAnswers;
 });
-afterEach(() => {
+afterEach(async () => {
   cleanup();
   answerTurns.reset();
   conversationRequests.reset();
   keptPanels.reset();
   workRuns.reset();
-  resetPanelHarness();
+  await resetPanelHarness();
 });
 
 describe('the one conversation of Needs you and Unverified', () => {

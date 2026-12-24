@@ -42,8 +42,8 @@ export function useRememberedTool({
       preferred !== null
       && preferred !== runtimeId
       && !held
-      // A conversation still running out of sight keeps its tool until it is seated again.
-      && keptAwayRuntimeId() === null
+      // A conversation of this folder still running out of sight keeps its tool until it is seated again.
+      && keptAwayRuntimeId(vaultRoot) === null
       && (folderChanged || keptPanels.read().length === 0)
     ) {
       setRuntimeId(preferred);

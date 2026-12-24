@@ -152,6 +152,17 @@ switch there names a pressed request instead of handing it over. The rule is in
 `src/widgets/acp-chat-panel/model/kept-panels.ts`, so a new door has it without
 asking.
 
+#### Work an agent has under way is not ended silently (2026-12-24, desktop app only)
+Leaving a screen with its conversation at rest ends the agent at once, unless a
+command the agent started, such as a dev server, still runs. Then the
+conversation goes on out of sight, comes back as it was, and is asked about
+again every ten minutes. On Windows, where Atlas cannot tell, the agent ends
+after ten minutes out of sight. **New chat**, a past chat and a request of a
+mapping run ask once, **Keep this chat** or **Stop and leave**, while the agent
+works, waits for an answer or left a command running. When a dock of another
+screen starts an agent in the same folder, the earlier one still ends, and a
+message says that a command stopped with it.
+
 #### Choosing who answers (2026-12-15)
 One picker in the composer's seat lists everyone who can answer in either
 dock: **Your coding agents** (each ready tool, or the tool's models), then

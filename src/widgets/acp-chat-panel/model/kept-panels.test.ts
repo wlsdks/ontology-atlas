@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AcpTurnStart } from '@/features/acp-session';
 
-import { awayProps, folderHolder, keptAwayRuntimeId, keptPanels } from './kept-panels';
+import { awayProps, folderHolder, keptAwayRuntimeId, keptPanels, leftAtRest } from './kept-panels';
 import type { AcpChatPanelProps } from '../ui/chat-panel/chat-panel-props';
 
 const props = (vaultRoot: string, extra: Partial<AcpChatPanelProps> = {}): AcpChatPanelProps => ({
@@ -26,6 +26,17 @@ describe('kept agent panels', () => {
     keptPanels.seat('map:a', props('/a'));
     keptPanels.leave('map:a');
     keptPanels.dropLeft();
+    expect(keys()).toEqual([]);
+  });
+
+  it('keeps a panel at rest until its session has ended its agent', () => {
+    keptPanels.seat('map:a', props('/a'));
+    keptPanels.agentReporter('map:a')(true);
+    keptPanels.leave('map:a');
+    keptPanels.dropLeft();
+    expect(keys()).toEqual(['map:a']);
+    expect(leftAtRest(keptPanels.read()[0]!)).toBe(true);
+    keptPanels.agentReporter('map:a')(false);
     expect(keys()).toEqual([]);
   });
 
@@ -209,6 +220,18 @@ describe('kept agent panels', () => {
     keptPanels.busyReporter('map:a')(false);
     keptPanels.update('map:b', props('/b'));
     expect(keys()).toEqual(['map:b']);
+  });
+
+  it('lets go of an answer that finished in another folder, for its session to end', () => {
+    keptPanels.seat('map:a', props('/a'));
+    keptPanels.agentReporter('map:a')(true);
+    keptPanels.busyReporter('map:a')(true);
+    keptPanels.leave('map:a');
+    keptPanels.busyReporter('map:a')(false);
+    expect(leftAtRest(keptPanels.read()[0]!), 'the person has not read it').toBe(false);
+    keptPanels.seat('map:b', props('/b'));
+    expect(keys()).toEqual(['map:a', 'map:b']);
+    expect(leftAtRest(keptPanels.read()[0]!)).toBe(true);
   });
 
   it('parks the node of a panel whose screen is gone', () => {

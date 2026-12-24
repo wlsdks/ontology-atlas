@@ -600,5 +600,14 @@
     "label": "Connection of this conversation",
     "badge": "Coding agent",
     "note": "Runs in {runtime} on this computer. What it reads goes to {runtime}'s provider; Atlas's log does not cover it."
+  },
+  "leaving": {
+    "title": "End this conversation's work?",
+    "working": "The agent is still working here. If you leave this conversation, the work stops unfinished.",
+    "waiting": "The agent is waiting for your answer here. If you leave this conversation, its request closes unanswered.",
+    "running": "A command this agent started is still running. If you leave this conversation, the command stops.",
+    "stay": "Keep this chat",
+    "leave": "Stop and leave",
+    "ended": "This agent closed, and a command it was running stopped with it. Ask again if you still need it."
   }
 }

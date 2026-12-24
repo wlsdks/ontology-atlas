@@ -40,6 +40,8 @@ export interface KeptPanel {
   node: HTMLDivElement;
   seated: boolean;
   busy: boolean;
+  /** Its agent program runs, so what it started may too; its session ends it (`leftAtRest`). */
+  agentUp: boolean;
   readOnly: boolean;
   outlives: boolean;
   stop: (() => void) | null;
@@ -93,6 +95,7 @@ let panels: readonly KeptPanel[] = NONE;
 let parking: HTMLElement | null = null;
 const listeners = new Set<() => void>();
 const busyReporters = new Map<string, BusyReporter>();
+const agentReporters = new Map<string, (up: boolean) => void>();
 const sentReporters = new Map<string, (nonce: number) => void>();
 const typedReporters = new Map<string, (held: HeldRequest | null, takeBack?: () => void) => void>();
 const typedSettledReporters = new Map<string, () => void>();
@@ -134,7 +137,7 @@ function publish(next: readonly KeptPanel[]) {
     strayWords.add(panel.key, panel.props.runtimeId, typed ? [...panel.handed, { held: typed.held, told: false }] : panel.handed);
   }
   panels = next.map(withStrayWords);
-  for (const map of [busyReporters, sentReporters, typedReporters, typedSettledReporters, handedTakers, stopReporters, stuckReporters, unsentReporters, toolPickers, turnReporters, typedRequests]) {
+  for (const map of [busyReporters, agentReporters, sentReporters, typedReporters, typedSettledReporters, handedTakers, stopReporters, stuckReporters, unsentReporters, toolPickers, turnReporters, typedRequests]) {
     for (const key of map.keys()) if (!next.some((panel) => panel.key === key)) map.delete(key);
   }
   announce();
@@ -202,10 +205,19 @@ function holdsFolder(panel: KeptPanel): boolean {
 
 /**
  * Whether a panel stays once its screen is gone. A turn waiting on its card runs nothing until the
- * person answers it, so it waits whatever `parksTurns` says.
+ * person answers it, so it waits whatever `parksTurns` says. One at rest stays until its session has
+ * ended its agent, which it does at once unless a command the agent started still runs.
  */
 function keptAway(panel: KeptPanel): boolean {
-  return panel.held || panel.withdraw !== null || mayRunAway(panel) || (panel.busy && panel.waiting);
+  return panel.held || panel.withdraw !== null || mayRunAway(panel) || (panel.busy ? panel.waiting : panel.agentUp);
+}
+
+/** Drops a panel no screen shows once nothing keeps it. */
+function dropUnkept(key: string) {
+  const panel = panels.find((candidate) => candidate.key === key);
+  if (!panel || panel.seated || keptAway(panel)) return;
+  panel.node.remove();
+  publish(panels.filter((candidate) => candidate !== panel));
 }
 
 function prune() {
@@ -224,14 +236,19 @@ function readsOnly(panel: KeptPanel): boolean {
 /** Whether the panel ends as the conversation `key` starts its session. */
 function isRival(panel: KeptPanel, key: string, props: AcpChatPanelProps): boolean {
   return props.sessionEnabled !== false && panel.key !== key && !panel.seated && !readsOnly(panel) && !holdsFolder(panel)
-    && (!panel.busy || panel.props.vaultRoot === props.vaultRoot);
+    && (panel.props.vaultRoot === props.vaultRoot || (!panel.busy && !panel.agentUp));
+}
+
+/** An answer that finished out of sight waits for the person no longer, once another conversation starts. */
+function letGo(panel: KeptPanel, key: string, props: AcpChatPanelProps): KeptPanel {
+  const lets = props.sessionEnabled !== false && panel.key !== key && !panel.seated && panel.held && !panel.busy && panel.withdraw === null;
+  return lets ? { ...panel, held: false } : panel;
 }
 
 function withoutRivals(key: string, props: AcpChatPanelProps): readonly KeptPanel[] {
-  const rest = panels.filter((panel) => !isRival(panel, key, props));
-  if (rest.length === panels.length) return panels;
-  for (const panel of panels) if (!rest.includes(panel)) panel.node.remove();
-  return rest;
+  const gone = panels.filter((panel) => isRival(panel, key, props));
+  for (const panel of gone) panel.node.remove();
+  return panels.filter((panel) => !gone.includes(panel)).map((panel) => letGo(panel, key, props));
 }
 
 const asksOf = (props: AcpChatPanelProps) => props.openingRequest?.nonce ?? null;
@@ -332,9 +349,14 @@ function newPanel(key: string, props: AcpChatPanelProps, seated: boolean): KeptP
   node.className = 'contents';
   node.dataset.keptAgentPanel = key;
   return {
-    key, props, node, seated, busy: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, asks: asksOf(props), picked: null, held: false, withdraw: null, left: null, handed: [], carried: null,
+    key, props, node, seated, busy: false, agentUp: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, asks: asksOf(props), picked: null, held: false, withdraw: null, left: null, handed: [], carried: null,
     broke: null, round: 0,
   };
+}
+
+/** Whether its screen was left with the conversation at rest: nothing there waits to be read or sent. */
+export function leftAtRest(panel: KeptPanel): boolean {
+  return !panel.seated && !panel.held && !panel.busy;
 }
 
 export function awayProps(props: AcpChatPanelProps): AcpChatPanelProps {
@@ -349,8 +371,9 @@ export function folderHolder(key: string, vaultRoot: string | null): KeptPanel |
   return panels.find((panel) => panel.key !== key && holdsFolder(panel) && panel.props.vaultRoot === vaultRoot) ?? null;
 }
 
-export function keptAwayRuntimeId(): string | null {
-  return panels.find((panel) => !panel.seated)?.props.runtimeId ?? null;
+/** The tool of a conversation that goes on out of sight: of `folder`, or without one of any folder. */
+export function keptAwayRuntimeId(folder?: string): string | null {
+  return panels.find((panel) => !panel.seated && (folder === undefined || panel.props.vaultRoot === folder))?.props.runtimeId ?? null;
 }
 
 /** Presses the Stop of the turn the conversation runs, on screen or away. */
@@ -557,6 +580,18 @@ export const keptPanels = {
     }
     return reporter;
   },
+  /** Hears the conversation's agent program start and end. */
+  agentReporter(key: string) {
+    let reporter = agentReporters.get(key);
+    if (!reporter) {
+      reporter = (agentUp) => {
+        patch(key, { agentUp });
+        dropUnkept(key);
+      };
+      agentReporters.set(key, reporter);
+    }
+    return reporter;
+  },
   sentReporter(key: string) {
     let reporter = sentReporters.get(key);
     if (!reporter) {
@@ -723,7 +758,7 @@ export const keptPanels = {
     } else if (request && !openingLedger.isSpent(request.nonce)) {
       panel.props.onOpeningRequestUnsent?.(request.nonce, true);
     }
-    patch(key, { broke: { nonce: request?.nonce ?? null }, busy: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, held: false, withdraw: null, left: null,
+    patch(key, { broke: { nonce: request?.nonce ?? null }, busy: false, agentUp: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, held: false, withdraw: null, left: null,
       handed: typed && !panel.left ? [...panel.handed, { held: typed.held, told: false }] : panel.handed });
     if (panel.left && request) openingLedger.spend(request.nonce);
     prune();

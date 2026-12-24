@@ -78,7 +78,7 @@ test('a question is said not to have finished when a conversation of another scr
 test('a conversation at rest is not kept running after its screen is left', async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 982 });
   await seedFirstRunSeen(page);
-  await installLibraryWorkHarness(page, {});
+  await installLibraryWorkHarness(page, { leftRunning: false });
   await openFolderFromFirstRun(page, 'en');
   await page.goto('/en/topology/?guides=off');
 
@@ -87,6 +87,37 @@ test('a conversation at rest is not kept running after its screen is left', asyn
   await page.getByTestId('app-nav-rail-item-library').click();
   await expect(page).toHaveURL(/\/library\//);
   await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(0);
+});
+
+test('a conversation whose agent left a command running goes on away from its screen, and New chat asks before it ends', async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 982 });
+  await seedFirstRunSeen(page);
+  await installLibraryWorkHarness(page, { leftRunning: true });
+  await openFolderFromFirstRun(page, 'en');
+  await page.goto('/en/topology/?guides=off');
+
+  await openMapChat(page);
+  const chat = page.getByTestId('acp-chat-panel');
+  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  await page.getByTestId('app-nav-rail-item-library').click();
+  await expect(page).toHaveURL(/\/library\//);
+  await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(1);
+  await page.getByTestId('app-nav-rail').getByRole('link', { name: 'Map', exact: true }).click();
+  await expect(page).toHaveURL(/\/topology\//);
+  await openMapChat(page);
+  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  expect(await sessionStarts(page), 'the same agent, with what it left running').toBe(1);
+
+  await page.getByTestId('acp-chat-new').click();
+  const question = page.getByRole('alertdialog');
+  await expect(question).toContainText('A command this agent started is still running.');
+  await question.getByRole('button', { name: 'Keep this chat' }).click();
+  await expect(question).toHaveCount(0);
+  expect(await sessionStarts(page)).toBe(1);
+  await page.getByTestId('acp-chat-new').click();
+  await question.getByRole('button', { name: 'Stop and leave' }).click();
+  await expect.poll(() => sessionStarts(page), { message: 'the new conversation starts' }).toBe(2);
+  await expect(question).toHaveCount(0);
 });
 
 test('a conversation at rest comes back with its question, its step and its answer', async ({ page }) => {

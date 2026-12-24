@@ -11,9 +11,9 @@ import {
   writeConversationRuntimeDefault,
 } from '@/shared/lib/preferences/agent-default-preferences';
 
-const kept = vi.hoisted(() => ({ runtimeId: null as string | null, open: 0 }));
+const kept = vi.hoisted(() => ({ runtimeId: null as string | null, folder: null as string | null, open: 0 }));
 vi.mock('./kept-panels', () => ({
-  keptAwayRuntimeId: () => kept.runtimeId,
+  keptAwayRuntimeId: (folder?: string) => (folder === undefined || kept.folder === null || kept.folder === folder ? kept.runtimeId : null),
   keptPanels: { read: () => Array.from({ length: kept.open }) },
 }));
 
@@ -43,6 +43,7 @@ beforeEach(() => {
   window.localStorage.clear();
   resetAgentDefaults();
   kept.runtimeId = null;
+  kept.folder = null;
   kept.open = 0;
 });
 
@@ -81,6 +82,13 @@ describe('the tool last chosen in a folder', () => {
 
     kept.runtimeId = 'claude-acp';
     expect(mount({ vaultRoot: '/notes', runtimes: [CLAUDE, CODEX] }).result.current.runtimeId).toBe('claude-acp');
+  });
+
+  it('is seated beside a conversation that runs out of sight in another folder', () => {
+    rememberTool('/notes', 'codex-acp');
+    kept.runtimeId = 'claude-acp';
+    kept.folder = '/other';
+    expect(mount({ vaultRoot: '/notes', runtimes: [CLAUDE, CODEX] }).result.current.runtimeId).toBe('codex-acp');
   });
 });
 

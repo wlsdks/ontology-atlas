@@ -12,6 +12,7 @@ import {
   stopAcpSession,
 } from '@/shared/lib/agent-chat/tauri-acp';
 import { acpSessionPid } from '@/shared/lib/agent-chat/acp-session-pid';
+import { agentLeftRunning } from '@/shared/lib/work-status/agent-left-running';
 
 import { isPermissionProfileMode, modeKeepsGate } from './session-choices/mode-safety';
 import type { InvestigationSendGuard } from './investigation/guard';
@@ -82,7 +83,12 @@ export interface UseAcpSessionOptions {
    * no longer lists gives way to the latest; one it lists and cannot load, to a blank one.
    */
   resumeFirst?: string | null;
+  /** No screen shows it, or its dock is closed: its agent ends after ten minutes at rest, never while a command it started runs. */
   putAway?: boolean;
+  /** With `putAway`: it was at rest when its screen was left, so the agent need not wait the ten minutes. */
+  leftAtRest?: boolean;
+  /** The agent ended without the person being asked, and a command it had started ended with it. */
+  onWorkEnded?: () => void;
   /** An unattended caller leaves it off: none of its writes applies without a card, and it keeps the adapter's own model. */
   rememberChoices?: boolean;
   /**
@@ -136,6 +142,8 @@ export function useAcpSession({
   resumeLatest = false,
   resumeFirst = null,
   putAway = false,
+  leftAtRest = false,
+  onWorkEnded,
   rememberChoices = false,
   fixId = null,
 }: UseAcpSessionOptions) {
@@ -236,7 +244,7 @@ export function useAcpSession({
   const autoDecideRef = useRef<UseAcpSessionOptions['autoDecide']>(undefined);
   const onToolSettledRef = useRef<UseAcpSessionOptions['onToolSettled']>(undefined);
   const systemPromptAppendixRef = useRef<string | null>(systemPromptAppendix);
-  const stopRef = useRef<(() => Promise<void>) | null>(null);
+  const stopRef = useRef<((asked?: boolean) => Promise<void>) | null>(null);
   const reopenRef = useRef<(() => Promise<void>) | null>(null);
   const acpSessionRef = useRef<string | null>(null);
   const unlistenRef = useRef<(() => void) | null>(null);
@@ -253,6 +261,7 @@ export function useAcpSession({
   }>());
   const latestUserRequestRef = useRef<string | null>(null);
   const onWorkReceiptRef = useRef(onWorkReceipt);
+  const onWorkEndedRef = useRef(onWorkEnded);
   const askBeforeEveryWrite = useAskBeforeEveryWrite();
   const writesWithoutCardNow = useCallback(
     () => rememberChoices && !readAskBeforeEveryWrite(),
@@ -657,10 +666,10 @@ export function useAcpSession({
 
   /** Ends the process, with `sessionId`, or a blank conversation, for the next start to open. */
   const leaveFor = useCallback(
-    async (sessionId: string | null) => {
+    async (sessionId: string | null, asked?: boolean) => {
       // At once: until the old agent has ended, a request pressed now must wait for the next one.
       setStatusTracked('starting');
-      await stopRef.current?.();
+      await stopRef.current?.(asked);
       updateEvents(() => []);
       shownSessionIdRef.current = null;
       latestUserRequestRef.current = null;
@@ -675,10 +684,13 @@ export function useAcpSession({
     [setApprovedOntologyWriteTracked, setChoices, setStatusTracked, updateEvents],
   );
 
-  /** Ends the process and starts it again: swapping only the session splits "what is alive" across two places. */
+  /**
+   * Ends the process and starts it again: swapping only the session splits "what is alive" across two places.
+   * `asked`: the person was asked, and chose to end what runs.
+   */
   const switchSession = useCallback(
-    async (sessionId: string | null) => {
-      await leaveFor(sessionId);
+    async (sessionId: string | null, asked?: boolean) => {
+      await leaveFor(sessionId, asked);
       await startRef.current?.();
     },
     [leaveFor],
@@ -817,7 +829,15 @@ export function useAcpSession({
     }, TURN_STOP_GRACE_MS);
   }, [cancel]);
 
-  const stop = useCallback(async () => {
+  /** Whether a command the agent started still runs; `null` where that cannot be told. */
+  const leftRunning = useCallback(async (): Promise<boolean | null> => {
+    const pid = acpSessionRef.current ? acpSessionPid(acpSessionRef.current) : null;
+    return pid === null ? false : agentLeftRunning(pid);
+  }, []);
+
+  /** Every ending of the agent passes here, so one that nobody was `asked` about says what else it ended. */
+  const stop = useCallback(async (asked = false) => {
+    const endsUnasked = asked ? null : leftRunning();
     finishTurn('cancelled', 'session_closed');
     // Bump first: closing mid-start would make `stop()` clean up nothing and `start()` create the process anyway.
     generationRef.current += 1;
@@ -846,23 +866,44 @@ export function useAcpSession({
     setResting(null);
     sessionIdRef.current = null;
     setReportedPlan(null);
-    if (acpSessionId) await stopAcpSession(acpSessionId);
+    if (acpSessionId) {
+      // Read before the agent ends, for what it started ends with it.
+      const endedWork = await endsUnasked;
+      await stopAcpSession(acpSessionId);
+      if (endedWork) onWorkEndedRef.current?.();
+    }
     setStatusTracked('idle');
-  }, [emitWorkReceipt, finishTurn, setApprovedOntologyWriteTracked, setResting, setStatusTracked]);
+  }, [emitWorkReceipt, finishTurn, leftRunning, setApprovedOntologyWriteTracked, setResting, setStatusTracked]);
 
   const stopIdleChain = useCallback(async () => {
     const settled = statusRef.current === 'ready' || statusRef.current === 'error';
     if (!settled || !acpSessionRef.current || activeTurnRef.current || openAsksRef.current > 0) return;
     resumeIdRef.current = sessionIdRef.current;
-    await stop();
+    await stop(true);
   }, [stop]);
 
   const idleWhilePutAway = putAway && (status === 'ready' || status === 'error') && pending === null;
   useEffect(() => {
-    if (!idleWhilePutAway) return;
-    const timer = afterRest(() => void stopIdleChain(), PUT_AWAY_IDLE_STOP_MS);
-    return () => timer();
-  }, [idleWhilePutAway, stopIdleChain]);
+    if (!idleWhilePutAway) return undefined;
+    let current = true;
+    let waiting: CancelDelay | null = null;
+    const wait = () => {
+      waiting = afterRest(() => void endUnlessRunning(true), PUT_AWAY_IDLE_STOP_MS);
+    };
+    const endUnlessRunning = async (rested: boolean) => {
+      const running = await leftRunning();
+      if (!current) return;
+      // Where it cannot be told, only the ten minutes end the agent.
+      if (running === true || (running === null && !rested)) wait();
+      else await stopIdleChain();
+    };
+    if (leftAtRest) void endUnlessRunning(false);
+    else wait();
+    return () => {
+      current = false;
+      waiting?.();
+    };
+  }, [idleWhilePutAway, leftAtRest, leftRunning, stopIdleChain]);
 
   // Updated in an effect: a ref write during render warns and can leave a mismatch where a render is discarded.
   useEffect(() => {
@@ -874,7 +915,8 @@ export function useAcpSession({
     systemPromptAppendixRef.current = systemPromptAppendix;
     stopRef.current = stop;
     reopenRef.current = reopen;
-  }, [start, stop, reopen, setStatusTracked, autoDecide, turnReadOnly, turnOutlivesScreen, onToolSettled, systemPromptAppendix]);
+    onWorkEndedRef.current = onWorkEnded;
+  }, [start, stop, reopen, setStatusTracked, autoDecide, turnReadOnly, turnOutlivesScreen, onToolSettled, systemPromptAppendix, onWorkEnded]);
 
   useEffect(() => {
     disposedRef.current = false;
@@ -917,6 +959,7 @@ export function useAcpSession({
     cancel,
     stopTurn,
     stop,
+    leftRunning,
     switchSession,
     reopen,
     retry,

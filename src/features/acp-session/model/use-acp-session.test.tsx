@@ -1,5 +1,6 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { agentsEnded } from '@/tests/helpers/agents-ended';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { agentUsage } from '@/entities/agent-usage';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
@@ -215,8 +216,9 @@ vi.mock('use-intl', () => ({
   useTranslations: () => (key: string) => key,
 }));
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await agentsEnded();
   bridge.starts = 0;
   bridge.release = null;
   bridge.listener = null;

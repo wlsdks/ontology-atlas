@@ -93,9 +93,9 @@ async function type(text: string) {
   await screen.findByTestId('acp-starting-held');
 }
 
-afterEach(() => {
+afterEach(async () => {
   toast.dismiss();
-  resetPanelHarness();
+  await resetPanelHarness();
   keptPanels.reset();
 });
 
