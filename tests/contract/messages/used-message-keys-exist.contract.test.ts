@@ -24,6 +24,9 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
+// Bound once: each `ts.name` is a lookup of its own, and these are made for every node.
+const { forEachChild, isBlock, isCallExpression, isFunctionLike, isVariableDeclaration } = ts;
+
 function namespaceOf(init: ts.Expression | undefined): string | null {
   const call = init;
   if (!call || !ts.isCallExpression(call) || !ts.isIdentifier(call.expression)) return null;
@@ -58,13 +61,13 @@ function scan() {
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     const scopes: Map<string, string>[] = [new Map()];
     const visit = (node: ts.Node) => {
-      const opensScope = ts.isFunctionLike(node) || ts.isBlock(node);
+      const opensScope = isFunctionLike(node) || isBlock(node);
       if (opensScope) scopes.push(new Map());
-      if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
+      if (isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
         const namespace = namespaceOf(node.initializer);
         if (namespace !== null) scopes[scopes.length - 1]!.set(node.name.text, namespace);
       }
-      if (ts.isCallExpression(node) && node.arguments[0]) {
+      if (isCallExpression(node) && node.arguments[0]) {
         const callee = ts.isPropertyAccessExpression(node.expression) && ['rich', 'markup', 'raw'].includes(node.expression.name.text) ? node.expression.expression : node.expression;
         const namespace = ts.isIdentifier(callee) ? [...scopes].reverse().find(scope => scope.has(callee.text))?.get(callee.text) : undefined;
         if (namespace !== undefined) {
@@ -76,7 +79,7 @@ function scan() {
           }
         }
       }
-      ts.forEachChild(node, visit);
+      forEachChild(node, visit);
       if (opensScope) scopes.pop();
     };
     visit(source);

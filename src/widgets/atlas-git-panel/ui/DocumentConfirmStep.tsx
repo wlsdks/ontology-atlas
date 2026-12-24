@@ -81,6 +81,7 @@ export function DocumentConfirmStep({
   cancelLabel,
   tone,
   busy,
+  asksAgain = false,
   onConfirm,
   children,
 }: {
@@ -95,6 +96,8 @@ export function DocumentConfirmStep({
   cancelLabel: string;
   tone: "primary" | "danger";
   busy: boolean;
+  /** The open step came to say that the text cannot be kept: the safe answer has the focus again. */
+  asksAgain?: boolean;
   onConfirm: () => Promise<boolean>;
   children: ReactNode;
 }) {
@@ -103,6 +106,9 @@ export function DocumentConfirmStep({
     busy,
     returnTo: "trigger",
   });
+  useEffect(() => {
+    if (asksAgain) initialRef.current?.focus();
+  }, [asksAgain, initialRef]);
   if (confirming) {
     return (
       <div

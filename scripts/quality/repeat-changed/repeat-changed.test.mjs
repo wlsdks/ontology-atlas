@@ -172,6 +172,14 @@ test('ends its passes when it is stopped, so none runs on without it', async (t)
   rmSync(join(root, 'scripts/endless.test.mjs'));
 });
 
+test('says why a hook failed before its tests could run', async () => {
+  const { code, text } = await change({
+    'src/prepared.test.ts': "import { beforeAll, describe, it } from 'vitest';\ndescribe('a page', () => {\n  beforeAll(() => { throw new Error('the page never opened'); });\n  it('is drawn', () => {});\n});\n",
+  });
+  assert.equal(code, 1);
+  assert.match(text, /the page never opened/);
+});
+
 test('fails a changed file in which nothing ran', async () => {
   const { code, text } = await change({ 'app/lost.test.ts': "import { it } from 'vitest';\nit('is outside every project', () => {});\n" });
   assert.equal(code, 1);

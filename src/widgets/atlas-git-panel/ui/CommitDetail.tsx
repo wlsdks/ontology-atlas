@@ -17,6 +17,7 @@ import { CommitFileList } from "./commit-detail/CommitFileList";
 import { CommitLensTabs } from "./commit-detail/CommitLensTabs";
 import { DetailSection } from "./commit-detail/DetailSection";
 import { DocumentHistory } from "./commit-detail/DocumentHistory";
+import type { Unheld } from "../model/restore-said";
 import { RestoreDock, type UncommittedLines } from "./commit-detail/RestoreDock";
 import { ConceptFacts } from "./ConceptFacts";
 import { LineDelta } from "./LineDelta";
@@ -37,6 +38,7 @@ export function CommitDetail({
   files,
   uncommitted,
   onRestore,
+  unheldOf,
   restoreBusy,
   onJumpToCommit,
   follow = null,
@@ -63,6 +65,8 @@ export function CommitDetail({
   files: readonly GitChangeEntry[];
   uncommitted: ReadonlyMap<string, UncommittedLines>;
   onRestore: (path: string, others: number) => Promise<boolean>;
+  /** Where a document's text goes that cannot be kept, once that was asked. */
+  unheldOf: (path: string) => Unheld | null;
   restoreBusy: boolean;
   /**
    * Selects another step by hash, carrying the document being read there: a jump from a
@@ -194,6 +198,7 @@ export function CommitDetail({
         when={relativeTime}
         pending={uncommitted.get(file.path) ?? null}
         others={Math.max(0, files.length - 1)}
+        unheld={unheldOf(file.path)}
         busy={restoreBusy}
         onRestore={onRestore}
       />

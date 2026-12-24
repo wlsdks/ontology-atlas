@@ -1,8 +1,10 @@
 import { vi } from 'vitest';
 
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
+import type { ConnectorsChangeAsked } from '@/shared/contract/vault';
 import type { SaveOver } from '@/shared/lib/vault-folder/native-vault/vault-edit-protocol';
 
+import { connectorsChangeAnswer } from './connectors-change-answer';
 import { invokeOf, type OperationFakes } from './fake-operations';
 import { recordFakes } from './record-fakes';
 import { saveConflict } from './save-conflict';
@@ -31,6 +33,7 @@ export interface AppDisk {
 }
 
 const ROOT = '/vault';
+const CONNECTORS = '.ontology-atlas/connectors.json';
 const COLLECTIONS = '.ontology-atlas/library-collections.json';
 const MIB = 1024 * 1024;
 
@@ -116,6 +119,8 @@ export function openAppDisk(files: Record<string, string | Uint8Array> = {}, fak
         write(COLLECTIONS, content);
         return true;
       }
+      case 'vault_connectors_change':
+        return connectorsChangeAnswer(args.asked as ConnectorsChangeAsked, () => recordText(CONNECTORS) ?? null, (text) => write(CONNECTORS, text));
       default:
         throw new Error(`unexpected command: ${command}`);
     }

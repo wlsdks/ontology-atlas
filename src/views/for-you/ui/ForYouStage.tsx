@@ -6,7 +6,8 @@ import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
 
-import { type ForYouKeptRow, type ForYouRow, type ForYouSessionRow } from '../model/for-you-row';
+import { type ForYouCutOffRow, type ForYouKeptRow, type ForYouRow, type ForYouSessionRow } from '../model/for-you-row';
+import { CutOffStage } from './CutOffStage';
 import { AskStage, type RequestAnswers } from './AskStage';
 import { documentSays, DocumentSections } from './DocumentText';
 import { useRowTitle } from './ForYouQueue';
@@ -19,6 +20,7 @@ export interface StageProps {
   row: ForYouRow;
   nowMs: number;
   onOpen: (row: ForYouRow) => void;
+  onDismiss: (row: ForYouCutOffRow) => void;
   onNotNow?: (proposal: HarnessImproveProposal) => void;
   onKeep?: (proposal: HarnessImproveProposal) => void;
   keepState: ForYouKeepState;
@@ -42,7 +44,7 @@ export function ForYouStage({ row, leaving = false, ...props }: StageProps) {
   );
 }
 
-function RowStage({ row, nowMs, onOpen, onNotNow, onKeep, keepState, requests, question, memoryPath, leaving }: StageProps) {
+function RowStage({ row, nowMs, onOpen, onDismiss, onNotNow, onKeep, keepState, requests, question, memoryPath, leaving }: StageProps) {
   switch (row.kind) {
     case 'harness':
       return <ProposalStage row={row} nowMs={nowMs} onOpen={onOpen} onNotNow={onNotNow} onKeep={onKeep} keepState={keepState} memoryPath={memoryPath} />;
@@ -52,6 +54,8 @@ function RowStage({ row, nowMs, onOpen, onNotNow, onKeep, keepState, requests, q
       return <KeptStage row={row} onOpen={onOpen} />;
     case 'ask':
       return <AskStage row={row} onOpen={onOpen} requests={requests} />;
+    case 'cutOff':
+      return <CutOffStage row={row} nowMs={nowMs} onOpen={onOpen} onDismiss={onDismiss} />;
     case 'session':
       return <SessionStage row={row} onOpen={onOpen} />;
   }

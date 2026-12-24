@@ -13,7 +13,7 @@ created_by: "agent:claude-code"
 
 Answers for one Git repository which agent needs the person, what each one is doing and in which files, what keeps this computer busy, and what is not merged yet.
 
-Each running agent has one state, and the state alone picks its group: a question, a wait for approval or a wait for an answer goes first under Needs you; failed, quiet or ended with work left is trouble (`src/shared/lib/work-status/signals/running-board.ts:L514-L524`).
+Each running agent has one state, and the state alone picks its group: a question, a wait for approval or a wait for an answer goes first under Needs you; failed, quiet or ended with work left is trouble (`src/shared/lib/work-status/signals/running-board.ts:L508-L518`).
 
 ## Includes
 - Agent processes and Claude Code sessions placed in the repository's worktrees, with the steps each took.

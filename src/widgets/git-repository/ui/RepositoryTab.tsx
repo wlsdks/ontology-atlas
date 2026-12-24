@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 
+import { useTurnWait } from "@/shared/lib/git/repository/turn-wait";
 import { cn } from "@/shared/lib/cn";
 import { gitOpenInEditor, type GitChangedRow } from "@/shared/lib/git/repository/changes";
 import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
@@ -98,6 +99,7 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
   const stopped = shown?.stopped ?? null;
 
   const [next, change] = useNextCommit(vaultPath);
+  const isCommitWaiting = useTurnWait(vaultPath)?.waiting.includes("commit") ?? false;
   const isRemoteAhead = useIsRemoteAhead(vaultPath, status);
   const { ticks, said, run } = next;
   /** Read inside a press: a row keeps one callback for its life. */
@@ -460,6 +462,7 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
           <div ref={placeRef} className="shrink-0 pt-4 pr-7 @max-[1036px]/git:pr-5">
             <CommitForm
               next={next}
+              isWaiting={isCommitWaiting}
               onChange={onPrepare}
               branch={shown.branch}
               isDetached={shown.detached}

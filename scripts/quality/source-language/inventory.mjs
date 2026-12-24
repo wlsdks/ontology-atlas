@@ -15,14 +15,18 @@ export {
   isSupportedSourcePath,
 } from './source-paths.mjs';
 
+// Bound once: under Vitest each `ts.name` is a lookup of its own, and this one is made for every node.
+const { forEachChild } = ts;
+
 const UNEXPECTED_LANGUAGE = /[\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/gu;
 
 function typescriptComments(source, jsx) {
+  if (!source.includes('//') && !source.includes('/*')) return [];
   const sourceFile = ts.createSourceFile(
     jsx ? 'source.tsx' : 'source.ts',
     source,
     ts.ScriptTarget.Latest,
-    true,
+    false,
     jsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   );
   const protectedRanges = [];
@@ -39,7 +43,7 @@ function typescriptComments(source, jsx) {
     if (protectedKinds.has(node.kind)) {
       protectedRanges.push({ start: node.getStart(sourceFile), end: node.end });
     }
-    ts.forEachChild(node, collectProtectedRanges);
+    forEachChild(node, collectProtectedRanges);
   };
   collectProtectedRanges(sourceFile);
   protectedRanges.sort((left, right) => left.start - right.start);

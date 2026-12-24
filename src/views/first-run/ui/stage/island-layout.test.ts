@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { readVaultMapSummary } from '@/shared/lib/vault-folder/map-summary';
 import { mapSummaryOf, type WrittenNote } from '@/tests/helpers/ontology-through-rust';
 
-import { readListedFolder, readRepositoryFolderFiles } from '../../../../../scripts/design/look/open-folder-program.mjs';
+import { readRepositoryFolderFiles } from '../../../../../scripts/design/look/folder-files.mjs';
+import { readListedFolder } from '../../../../../scripts/design/look/open-folder-program.mjs';
 
 import { segmentBetween, summaryScene } from './door-scene';
 import { boxesMeet, boxMeetsCircle, ISLAND_CORE_UNITS, islandScene, type IslandLayout } from './island-layout';

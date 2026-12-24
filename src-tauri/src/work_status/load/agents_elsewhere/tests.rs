@@ -5,7 +5,6 @@ use super::{AgentElsewhere, MAX_AGENTS_ELSEWHERE};
 use crate::work_status::agent_sessions::plain_text::PlainText;
 use crate::work_status::load::Asked;
 use crate::work_status::load::fake_mac::{FakeMac, HOME, MIB, sample};
-use crate::work_status::load::offers::Offers;
 use machine_facts::AgentTool;
 
 fn worktrees() -> Vec<(PathBuf, String)> {
@@ -13,17 +12,11 @@ fn worktrees() -> Vec<(PathBuf, String)> {
 }
 
 fn agents(mac: &mut FakeMac, worktrees: &[(PathBuf, String)], sent: &[u32]) -> Vec<AgentElsewhere> {
-    sample(
-        mac,
-        Asked::new(worktrees, &[], sent),
-        None,
-        &mut Offers::default(),
-        Instant::now(),
-    )
-    .expect("a sample")
-    .0
-    .outside_programs
-    .map_or_default(|outside| outside.agents)
+    sample(mac, Asked::new(worktrees, &[], sent), None, Instant::now())
+        .expect("a sample")
+        .0
+        .outside_programs
+        .map_or_default(|outside| outside.agents)
 }
 
 fn told(agents: &[AgentElsewhere]) -> Vec<(String, u64, u32)> {
@@ -139,14 +132,7 @@ fn an_agent_a_session_started_in_another_folder_stays_in_that_sessions_figure_al
     mac.add(31, 30, "rustc", None, "/work/shop", 400);
     let worktrees = worktrees();
     let asked = Asked::new(&worktrees, &[], &[20]);
-    let (read, _) = sample(
-        &mut mac,
-        asked,
-        None,
-        &mut Offers::default(),
-        Instant::now(),
-    )
-    .expect("a sample");
+    let (read, _) = sample(&mut mac, asked, None, Instant::now()).expect("a sample");
     assert_eq!(read.sessions[&20].memory_bytes, 770 * MIB);
     let elsewhere = read.outside_programs.map(|outside| outside.agents);
     assert_eq!(told(&elsewhere.unwrap_or_default()), []);

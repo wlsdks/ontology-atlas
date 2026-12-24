@@ -1,8 +1,8 @@
 //! The commit that ends a merge, once each conflict was settled and stands as it was shown.
 
 use std::collections::HashMap;
-use std::path::Path;
 
+use act_door::Turn;
 use hardened_git::OperationInProgress;
 
 use super::conflicts::{GitConflict, conflicts};
@@ -12,9 +12,15 @@ use super::stopped::{Conflict, InIndex, Stopped};
 use super::{FileShown, GitFinishAnswer, NotReady};
 use crate::git::repository_commit::GitCommitAnswer;
 use crate::git::repository_commit::merge::commit_stopped_merge;
+use crate::git::repository_commit::running::Running;
 
-pub(super) fn finish(repo_root: &Path, files: &[FileShown]) -> Result<GitFinishAnswer, String> {
+pub(in crate::git) fn finish(
+    turn: &Turn,
+    running: &Running,
+    files: &[FileShown],
+) -> Result<GitFinishAnswer, String> {
     let answer = |answer| Ok(GitFinishAnswer::Commit(answer));
+    let repo_root = running.repo_root();
     let Some(stopped) = Stopped::read(repo_root)? else {
         return answer(GitCommitAnswer::Changed { paths: Vec::new() });
     };
@@ -41,7 +47,7 @@ pub(super) fn finish(repo_root: &Path, files: &[FileShown]) -> Result<GitFinishA
     let on_disk = stopped.conflicts.iter();
     let on_disk = on_disk.filter(|(_, conflict)| !is_of_another_repository(conflict));
     let on_disk: Vec<&str> = on_disk.map(|(path, _)| path.as_str()).collect();
-    let commit = commit_stopped_merge(repo_root, None, &on_disk, || {
+    let commit = commit_stopped_merge(turn, running, None, &on_disk, || {
         let Some(now) = Stopped::read(repo_root)? else {
             return Ok(stopped.conflicts.keys().cloned().collect());
         };

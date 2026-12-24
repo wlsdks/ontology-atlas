@@ -1,4 +1,4 @@
-import { nextEventId, type AcpEvent } from '../conversation/acp-events';
+import { isWorkRow, nextEventId, type AcpEvent } from '../conversation/acp-events';
 
 /** Why an answer is not whole: the person or the app stopped its turn, or the turn failed. */
 type EndedEarly = 'stopped' | 'failed';
@@ -48,7 +48,7 @@ export function withEndedEarlyMarks(sessionId: string, events: readonly AcpEvent
       repeats.set(event.text, repeat + 1);
       how = ended.find((request) => request.text === event.text && request.repeat === repeat)?.how ?? null;
       answered = false;
-    } else if (event.kind === 'agent' || event.kind === 'tool') {
+    } else if (isWorkRow(event)) {
       answered = true;
     }
     marked.push(event);

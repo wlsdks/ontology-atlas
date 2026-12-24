@@ -40,7 +40,7 @@ Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and
 | Nothing survives the app: every hosted agent ends at quit, crash and update | VERIFIED `lib.rs:691-708` (the exit path ends every conversation at `:697`) |
 
 What is right today and is kept: one place refuses new blocking work at exit and gives running work
-3 s to finish its rename (VERIFIED `blocking.rs:12`, `lib.rs:741`); a Git runner with a deadline
+3 s to finish its rename (VERIFIED `blocking.rs`, `app_shell/act_door.rs`); a Git runner with a deadline
 that ends the whole process group on Unix exists (`git/runner.rs:185-248`, through `hardened_git::run_git`, `crates/hardened-git/src/runner.rs:217-293`); the tool server starts with a
 cleared environment (VERIFIED `vault_agent_tools.rs:282`); one app instance
 (VERIFIED `lib.rs:205`).

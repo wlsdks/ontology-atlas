@@ -11,12 +11,12 @@ const clock = (ms: number) => {
 };
 
 /** What runs and for how long. The seconds change for the eye alone: a listener hears it once. */
-export function CommitRunning({ run }: { run: CommitRun }) {
+export function CommitRunning({ run, isWaiting }: { run: CommitRun; /** Another change of the repository goes first. */ isWaiting: boolean }) {
   const t = useTranslations("atlasGit");
   const nowMs = useVisibleClock(1_000);
   const wordsAt = (atMs: number) => {
     if (run.step === "push") return t("track.pushing");
-    return t(run.runsHooks ? "commit.hooks" : "commit.running", { time: clock(atMs - run.sinceMs) });
+    return t(isWaiting ? "commit.waiting" : run.runsHooks ? "commit.hooks" : "commit.running", { time: clock(atMs - run.sinceMs) });
   };
   const [startedAtMs] = useState(nowMs);
   const whole = wordsAt(nowMs);

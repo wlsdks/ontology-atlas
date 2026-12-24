@@ -4196,6 +4196,7 @@ dependencies = [
  "rustix",
  "rustls",
  "safetensors",
+ "secret-text",
  "semver",
  "serde",
  "serde_json",
@@ -5403,6 +5404,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "secret-text"
+version = "0.1.0"
+
+[[package]]
 name = "security-framework"
 version = "3.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6450,6 +6455,7 @@ name = "test-git-settings"
 version = "0.1.0"
 dependencies = [
  "ctor",
+ "rustix",
  "tempfile",
 ]
 
@@ -7181,6 +7187,7 @@ dependencies = [
  "confined-files",
  "memchr",
  "saved-constellations",
+ "secret-text",
  "serde",
  "serde_json",
  "whole-characters",

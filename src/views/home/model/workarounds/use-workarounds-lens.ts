@@ -1,6 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { useTurnWait } from '@/shared/lib/git/repository/turn-wait';
 import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import { useWorkaroundFixes, useWorkaroundsReport } from '@/entities/workarounds';
 import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
@@ -10,8 +11,6 @@ import { armMapLayoutMorph } from '@/shared/lib/map-canvas/map-layout-morph-stor
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { useMapView, writeMapView } from '@/shared/lib/preferences/map-view-preferences';
 import {
-  discardWorkaroundFix,
-  removeWorkaroundFixWorktree,
   workaroundMapFolderBrief,
   type PlaceId,
   type WorkaroundWeek,
@@ -108,7 +107,7 @@ export function useWorkaroundsLens({
   const offered = vaultRoot !== null && count.failed === null;
   const open = routeLens === 'workarounds' && vaultRoot !== null;
   const { fixes, reload: reloadFixes } = useWorkaroundFixes(vaultRoot, open || report !== null);
-  const fixLoop = useWorkaroundsFixLoop({ agent: agentLabel, fixes, onFixesChanged: reloadFixes });
+  const fixLoop = useWorkaroundsFixLoop({ vaultRoot, agent: agentLabel, fixes, onFixesChanged: reloadFixes, onWorktreeGone: recount });
   const view = useMapView();
   const [selectedPlaceId, setSelectedPlaceId] = useState<PlaceId | null>(null);
   const [shownWeek, setShownWeek] = useState<WorkaroundWeek | null>(null);
@@ -220,23 +219,7 @@ export function useWorkaroundsLens({
   const counting = progress === null ? (report === null && count.failed === null && vaultRoot !== null ? { week: 1 } : null) : { week: progress.kind === 'week' ? progress.index : 1 };
   const chip = vaultRoot === null ? null : chipOf(report, counting, fixes);
 
-  /** A fix's worktree went: Git lists the fixes again and the count follows the checkout. */
-  const settle = useCallback(
-    (change: Promise<void>) => {
-      change.then(
-        () => {
-          reloadFixes();
-          recount();
-        },
-        (error: unknown) => {
-          reloadFixes();
-          onFailed(error);
-        },
-      );
-    },
-    [onFailed, recount, reloadFixes],
-  );
-
+  const turnWait = useTurnWait(vaultRoot);
   const lensProps: WorkaroundsLensProps | null =
     open && vaultRoot !== null
       ? {
@@ -257,6 +240,7 @@ export function useWorkaroundsLens({
           },
           // Each of these seats a fix's conversation, and the map opens the dock on it.
           onFix: (placeId, shape) => fixLoop.start(vaultRoot, placeId, shape),
+          fixWaitsFor: turnWait?.waiting.includes('fix') ? turnWait.behind : null,
           onSendBack: fixLoop.sendBack,
           onStop: fixLoop.stop,
           onCheckAgain: fixLoop.checkAgain,
@@ -264,14 +248,10 @@ export function useWorkaroundsLens({
             fixLoop.show(fixId);
             openDock();
           },
-          onDiscard: (fixId) => {
-            fixLoop.forget(fixId);
-            settle(discardWorkaroundFix(fixId));
-          },
-          onRemove: (fixId) => {
-            fixLoop.forget(fixId);
-            settle(removeWorkaroundFixWorktree(fixId));
-          },
+          deletions: fixLoop.deletions,
+          onAskToDelete: fixLoop.onAskToDelete,
+          onDelete: fixLoop.onDelete,
+          onKeep: fixLoop.onKeep,
           onSetUpAgent: () => void navigate(AGENTS_CHAT_ADDRESS),
           onOpenAgents: () => void navigate(AGENTS_CHAT_ADDRESS),
         }
