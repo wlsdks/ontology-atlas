@@ -357,14 +357,17 @@ pub fn run() {
             // Read the grants before any command can run: choose where they persist, and re-grant
             // the app's own vault container plus every vault and code folder a prior launch recorded.
             let app_data = app.path().app_data_dir().ok();
-            vault::grants::initialize(app_data.as_deref().map(|store| {
-                vault::grants::GrantRecords {
-                    vaults: store.join("granted-vault-roots.json"),
-                    sources: store.join("granted-source-roots.json"),
-                    app_vault_container: crate::home::home_folder()
-                        .map(|home| default_vault_parent_dir(&home)),
-                }
-            }));
+            vault::grants::initialize(
+                app_data
+                    .as_deref()
+                    .map(|store| vault::grants::GrantRecords {
+                        vaults: store.join("granted-vault-roots.json"),
+                        sources: store.join("granted-source-roots.json"),
+                        app_vault_container: crate::home::home_folder()
+                            .map(|home| default_vault_parent_dir(&home)),
+                    }),
+                |folder| git::find_repo_root(folder).ok().flatten(),
+            );
             if let Some(store) = app_data {
                 vault::last_place::initialize(store.join("last-places.json"));
                 vault::undo_store::initialize(store.join("agent-undo"));

@@ -207,10 +207,16 @@ fn lock() -> std::sync::MutexGuard<'static, Registry> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// Finds the repository that holds a folder. The root names Git's, whose module asks these grants.
+pub(crate) type RepositoryOf = fn(&Path) -> Option<PathBuf>;
+
+/// Until a launch sets it, a vault is granted without the repository around it.
+static REPOSITORY_OF: OnceLock<RepositoryOf> = OnceLock::new();
+
 /// The repo root a granted vault lives in, for the source allowlist. Runs a hardened
 /// git command, so it stays off the registry lock.
 fn repo_root_of(path: &Path) -> Option<PathBuf> {
-    crate::git::find_repo_root(path).ok().flatten()
+    REPOSITORY_OF.get().and_then(|find| find(path))
 }
 
 /// What a launch grants again: each vault with the repository it lives in, and each
@@ -257,7 +263,8 @@ pub(crate) struct GrantRecords {
 /// vault and every code folder a prior launch recorded. Every launch calls it, one that cannot name
 /// its data folder with no `records`: nothing is granted then, and until it runs each folder is
 /// [`Standing::Unread`].
-pub(crate) fn initialize(records: Option<GrantRecords>) {
+pub(crate) fn initialize(records: Option<GrantRecords>, repository_of: RepositoryOf) {
+    let _ = REPOSITORY_OF.set(repository_of);
     let Some(records) = records else {
         with_registry(|registry| registry.is_read = true);
         return;

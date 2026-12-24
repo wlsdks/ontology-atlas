@@ -603,7 +603,6 @@ edges = [
   "vault -> coded_error",
   "vault -> confined_files",
   "vault -> directory_handles",
-  "vault -> git",
   "vault -> home",
   "vault -> llm",
   "vault -> lower_hex",

@@ -186,8 +186,8 @@ const READS: [(&str, Read); 12] = [
 ];
 
 /// Registered `git::` commands that no scenario here covers: they write, or send names, times,
-/// subjects and states and no text of a file.
-const NOT_READ_HERE: [&str; 32] = [
+/// subjects and states and no text of a file, or pass on a model's answer to what the page sent.
+const NOT_READ_HERE: [&str; 33] = [
     "git_briefing_clear_saved_pulls",
     "git_briefing_public_inventory",
     "git_briefing_public_repositories",
@@ -219,6 +219,7 @@ const NOT_READ_HERE: [&str; 32] = [
     "git_source_release_walk",
     "git_source_releases",
     "git_uncommitted_paths",
+    "source_briefing_chat",
     "summary_freshness",
 ];
 

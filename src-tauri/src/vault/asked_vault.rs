@@ -130,7 +130,7 @@ mod tests {
                 "[R-VAL-6] a path was answered before the grants were read: answer `starting`"
             );
         }
-        initialize(None);
+        initialize(None, |_| None);
         for folder in [vault.to_path_buf(), vault.join("gone")] {
             assert_eq!(asked(&folder).granted(), Err(VaultRefused::NotGranted));
         }
