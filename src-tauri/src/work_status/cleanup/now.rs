@@ -81,3 +81,25 @@ pub(super) fn free_bytes(root: &Path) -> Option<u64> {
     let stats = rustix::fs::statvfs(root).ok()?;
     Some(stats.f_bavail.saturating_mul(stats.f_frsize))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::git::{Changed, changed};
+
+    #[test]
+    fn a_branch_under_the_name_is_not_the_branch() {
+        let folder = crate::test_folder::TestFolder::canonical("cleanup-branch-now");
+        let git = |args: &[&str]| assert_eq!(changed(&folder, args, || ()), Changed::Done);
+        git(&["init", "-q", "-b", "main"]);
+        git(&["config", "user.email", "test@example.invalid"]);
+        git(&["config", "user.name", "atlas test"]);
+        git(&["commit", "-q", "--allow-empty", "-m", "start"]);
+        git(&["branch", "feat/under"]);
+        assert_eq!(BranchNow::read(&folder, "feat"), BranchNow::Free);
+        let BranchNow::At(sha) = BranchNow::read(&folder, "feat/under") else {
+            panic!("the branch is there")
+        };
+        assert_eq!(sha.len(), 40);
+    }
+}

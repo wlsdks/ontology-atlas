@@ -39,27 +39,31 @@ fn camel_case(kebab: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::super::KeptView;
     use super::super::plan::FetchOutcome;
+    use super::super::{ItemView, KeptView};
     use super::*;
 
     #[test]
     fn the_commands_spell_a_reason_and_a_fetch_as_the_page_reads_them() {
-        let item = super::super::ItemView {
-            key: "branch:feat/x".into(),
-            branch: None,
-            sha: String::new(),
-            worktree: None,
-            last_commit_at: None,
+        let told = |reason| {
+            let item = ItemView {
+                key: "branch:feat/x".into(),
+                branch: None,
+                sha: String::new(),
+                worktree: None,
+                last_commit_at: None,
+            };
+            serde_json::to_value(KeptView { item, reason }).unwrap()["reason"].take()
         };
-        let paths = vec!["notes".to_string()];
-        let reason = KeptReason::Files { paths, more: 2 };
-        let row = serde_json::to_value(KeptView { item, reason }).unwrap();
         assert_eq!(
-            row["reason"],
+            told(KeptReason::NotInBase),
+            serde_json::json!({ "kind": "notInBase" })
+        );
+        let paths = vec!["notes".to_string()];
+        assert_eq!(
+            told(KeptReason::Files { paths, more: 2 }),
             serde_json::json!({ "kind": "files", "paths": ["notes"], "more": 2 })
         );
-        assert_eq!(camel_case("not-in-base"), "notInBase");
         let state = FetchState::NoRemote;
         let fetch = serde_json::to_value(FetchOutcome { state, at: None }).unwrap();
         assert_eq!(fetch["state"], "noRemote");
