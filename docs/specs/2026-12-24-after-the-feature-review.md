@@ -35,7 +35,7 @@ on this repository the model picked 44 to 49% rightly.
 | Id | Item | Done when | State |
 |---|---|---|---|
 | A1 | Git's restore says it restored a document that already matched | With equal text it says so and offers no false success | done (#5055) |
-| A2 | Undoing an agent's turn removes words the person wrote in another editor meanwhile | Those words survive, or the person is told before the press; the turn never claims them as its own silently | doing: built on the undo store of #5112, and lands with it |
+| A2 | Undoing an agent's turn removes words the person wrote in another editor meanwhile | Those words survive, or the person is told before the press; the turn never claims them as its own silently | done: an undo leaves a file that changed while no tool of the agent was at work, and says so where it cannot tell |
 | A3 | In a 1040x720 window the permission card hides the command it asks about | The whole command can be read beside the allow button | done (#5052) |
 | A4 | A stopped or failed answer later looks like a finished one | The mark stays after the next message and after leaving and coming back | done (#5057) |
 | A5 | A half-written chat message is lost on quitting | It is there after a restart; first settle whether the quit question already guards it | dropped (⌘Q, the menu and the close button already ask; only quitting from the Dock or logging out does not, and `local-first.md` allows no stored draft) |
