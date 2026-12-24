@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
-import type { ListedPart } from '@/shared/lib/git/tauri-recheck';
+import type { ChangeSince, ListedPart } from '@/shared/lib/git/tauri-recheck';
 import type { RecheckRow } from './recheck';
 import type { ChangesBehind, TierName } from './recheck-triage';
 import type { SavedMeanwhile, SettledPress } from './recheck-settle';
@@ -57,6 +57,8 @@ export interface DeskState {
 
 export interface StandingRow extends ChangesBehind {
   part: ListedPart;
+  /** Every change behind the part, newest first; `null` when Git could not say. */
+  commits: readonly ChangeSince[] | null;
 }
 
 export interface RecheckDesk {

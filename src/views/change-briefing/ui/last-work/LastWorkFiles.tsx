@@ -1,11 +1,12 @@
 import { useId, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import type { ChangedLines as LineCounts, FinishedWork } from '@/shared/contract/git';
+import type { FinishedWork } from '@/shared/contract/git';
 import { cn } from '@/shared/lib/cn';
 import { pathName } from '@/shared/lib/path-name';
 import { RowButton } from '@/shared/ui';
 import { RowDisclosure } from '@/shared/ui/controls/row-disclosure';
 import type { WorkFile, WorkFiles, WorkReading } from '../../model/last-work';
+import { LineCounts } from '../code-lines/LineCounts';
 import { ChangedLines } from './ChangedLines';
 
 const UNCITED_SHOWN = 5;
@@ -67,21 +68,10 @@ function FileRow({ work, file, nameOf, isChosen, isOpen, onPress }: {
           <span className="min-w-0 truncate font-mono text-label text-[color:var(--color-text-tertiary)]">{name}</span>
         </>}
       </span>
-      <Counts lines={file.lines} />
+      <LineCounts lines={file.lines} />
     </RowButton>
     <RowDisclosure open={isOpen} id={linesId} className="border-t border-[color:var(--color-border-soft)]">
       <ChangedLines work={work} path={file.path} />
     </RowDisclosure>
   </li>;
-}
-
-function Counts({ lines }: { lines: LineCounts | null }) {
-  const t = useTranslations('changeBriefing.lastWork');
-  if (lines === null) return null;
-  return <>
-    <span aria-hidden className="grid flex-none grid-cols-[2.75rem_2.75rem] text-right font-mono text-label tabular-nums text-[color:var(--color-text-secondary)]">
-      <span>+{lines.added}</span><span>-{lines.removed}</span>
-    </span>
-    <span className="sr-only">{t('lineCounts', { added: lines.added, removed: lines.removed })}</span>
-  </>;
 }

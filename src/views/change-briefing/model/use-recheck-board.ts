@@ -11,10 +11,12 @@ import { readTauriVaultText } from '@/shared/lib/vault-folder/native-vault/tauri
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import type { Recheck, RecheckRow } from './recheck';
-import { canMarkStillTrue, changesBehind, rowKey, rowScope, rowStand, triageRecheck, withReturned, type RecheckCauseInfo, type RecheckTriage } from './recheck-triage';
+import { movedPartOf, rowChanges, type RowChanges } from './recheck-changes';
+import { canMarkStillTrue, changesBehind, commitsBehind, rowKey, rowScope, rowStand, triageRecheck, withReturned, type RecheckCauseInfo, type RecheckTriage } from './recheck-triage';
 import { detailOf, documentPath, settleStillTrue, undoStillTrue, type SettleBridge } from './recheck-settle';
 import { useRecheckDesk, type BoardNotice, type DeskState, type PressPlace, type RecheckDesk, type StandingRow } from './recheck-desk';
 import { domainTitles } from './use-change-digest';
+import { useStaleNotes } from './use-stale-notes';
 
 const NO_DOCS: readonly VaultDoc[] = [];
 const NO_CAUSES: ReadonlyMap<string, RecheckCauseInfo> = new Map();
@@ -37,6 +39,8 @@ export interface RecheckBoard {
   /** Git refused the read of the commits behind the rows: they stand without their subjects. */
   causesUnread: boolean;
   areaOf: (row: RecheckRow) => string | null;
+  /** What changed in the code behind a row; `null` for a row no moved code listed. */
+  changesOf: (row: RecheckRow) => RowChanges | null;
   presses: DeskState['presses'];
   notices: DeskState['notices'];
   busy: DeskState['busy'];
@@ -95,7 +99,7 @@ async function standingOf(bridge: SettleBridge, rows: readonly RecheckRow[]): Pr
   const state = await bridge.state(rows.map((row) => ({ document: documentPath(row.docSlug!), source: row.source ?? null, path: row.path!, commit: row.commit ?? null })));
   if (!state?.standing) throw new Error(NO_ANSWER);
   const { parts, changes = [] } = state.standing;
-  const byDocument = new Map(parts.map((part) => [part.document, { part, ...changesBehind(part, changes) }]));
+  const byDocument = new Map(parts.map((part) => [part.document, { part, ...changesBehind(part, changes), commits: commitsBehind(part, changes) }]));
   return new Map(rows.flatMap((row) => {
     const standing = byDocument.get(documentPath(row.docSlug!));
     return standing ? [[rowStand(row), standing] as const] : [];
@@ -229,6 +233,18 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       live = false;
     };
   }, [asked, bridge, desk, recheck]);
+
+  const listsMovedCode = useMemo(() => recheck.groups.some((group) => group.rows.some((row) => movedPartOf(row) !== null)), [recheck]);
+  const { notes, isRead: areNotesRead } = useStaleNotes(bridge !== null && listsMovedCode);
+  const changesOf = useCallback((row: RecheckRow) => {
+    const part = movedPartOf(row);
+    if (!part) return null;
+    const stand = rowStand(part);
+    const standing = listedParts.get(stand);
+    return rowChanges(part,
+      { read: standing !== undefined || unanswered.has(stand) || !canMarkStillTrue(part), list: standing?.commits ?? null },
+      { read: areNotesRead, found: part.docSlug === null ? undefined : notes?.get(part.docSlug) });
+  }, [areNotesRead, listedParts, notes, unanswered]);
 
   const look = useGitLook();
   const [hold, setHold] = useArrivalMemory<RecheckGitState['hold']>(`${rootPath ?? identity}:recheck-hold`, null);
@@ -366,5 +382,5 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   }, [settledRows, triage]);
   const reviewedAway = Object.entries(marks).filter(([slug, mark]) => mark.settled && !listed.has(slug)).length;
 
-  return { triage, settled: settledAway + reviewedAway, check, uncheckOf, checking: reviews.busy, readingCauses: readingCauses || readingStanding, ungrouped: (readingCauses && causeMap.size === 0) || (readingStanding && listedParts.size + unanswered.size === 0), causesUnread, areaOf, presses, notices, busy, awaiting, canWrite: bridge !== null, hold, steady, settle, undo };
+  return { triage, settled: settledAway + reviewedAway, check, uncheckOf, checking: reviews.busy, readingCauses: readingCauses || readingStanding, ungrouped: (readingCauses && causeMap.size === 0) || (readingStanding && listedParts.size + unanswered.size === 0), causesUnread, areaOf, changesOf, presses, notices, busy, awaiting, canWrite: bridge !== null, hold, steady, settle, undo };
 }

@@ -42,7 +42,7 @@ export function changeWithoutLines(patch: string): 'added' | 'removed' | 'other'
 }
 
 /** A line that brings names in from another file; one that passes them on (`export … from`, `pub use`) is what the file offers. */
-const IMPORT = /^\s*(?:import\b(?!\()|from\s+\S+\s+import\b|use\s+[\w:{]|#\s*include\b|using\s+(?:static\s+)?[\w.]+\s*;|(?:const|let|var)\s+[^=]+=\s*require\()/;
+const IMPORT = /^\s*(?:import\b(?!\()|from\s+\S+\s+import\b|use\s+[\w:{]|#\s*include\b|using\s+(?:static\s+)?[\w.]+\s*;|package\s+[\w.]+\s*;?\s*$|(?:const|let|var)\s+[^=]+=\s*require\()/;
 const opened = (text: string) => (text.match(/[({]/g)?.length ?? 0) - (text.match(/[)}]/g)?.length ?? 0);
 
 /** Where the first change outside the part's imports is, or -1. O(length). */
@@ -64,7 +64,8 @@ const isChange = ({ kind }: PatchLine) => kind === 'added' || kind === 'removed'
 
 /**
  * The first `most` lines, less a last change cut among its removed lines: without what replaces them
- * they read as a deletion. It stays when it is the only change there. O(length).
+ * they read as a deletion. It stays when it is the only change there, or when so little would be left
+ * that the preview said nothing. O(length).
  */
 function cutBetweenChanges(lines: PatchLine[], most: number): PatchLine[] {
   const shown = lines.slice(0, most);
@@ -72,7 +73,7 @@ function cutBetweenChanges(lines: PatchLine[], most: number): PatchLine[] {
   if (shown.at(-1)?.kind !== 'removed' || !next || !isChange(next)) return shown;
   const before = shown.findLastIndex((line) => line.kind !== 'removed');
   const lastChange = shown.slice(0, before + 1).findLastIndex(isChange);
-  return lastChange < 0 ? shown : shown.slice(0, lastChange + 1);
+  return lastChange + 1 < most / 3 ? shown : shown.slice(0, lastChange + 1);
 }
 
 /** Lines kept above the first change a preview shows. */

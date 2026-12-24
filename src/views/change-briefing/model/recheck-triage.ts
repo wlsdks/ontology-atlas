@@ -108,6 +108,12 @@ export interface ChangesBehind {
   untidy: (RecheckCauseInfo & { commit: string; path: string }) | null;
 }
 
+/** The commits behind one part of an answer, newest first; `null` when Git could not say. O(changes). */
+export function commitsBehind(part: Pick<ListedPart, 'changes'>, changes: readonly ChangeSince[]): readonly ChangeSince[] | null {
+  if (!part.changes || part.changes.some(({ change }) => !changes[change])) return null;
+  return part.changes.map(({ change }) => changes[change]!);
+}
+
 /** Reads the changes behind one part of an answer, newest first. O(changes). */
 export function changesBehind(part: Pick<ListedPart, 'changes'>, changes: readonly ChangeSince[]): ChangesBehind {
   if (!part.changes || part.changes.some(({ change }) => !changes[change])) return { onlyTidied: false, untidy: null };
