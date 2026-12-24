@@ -266,7 +266,6 @@ const HANDS_ON = /\bin_place(?:_to_the_end)?\(/;
  * a lock another thread keeps while it waits, is for whoever adds a name here to rule out.
  */
 const NEVER_WAIT_ON_A_WORKER: { file: string; fn: string; because: string }[] = [
-  { file: 'audit_read.rs', fn: 'audit_read_cancel', because: 'drops one reader from the registry, behind a lock no holder keeps across a wait' },
   { file: 'library/round_texts.rs', fn: 'read_round_texts', because: 'reads the round out of texts the page sent' },
   { file: 'meaning_transition_archive/record.rs', fn: 'meaning_transition_prepare', because: 'checks and prints one record from its input' },
   { file: 'meaning_transition_archive/record.rs', fn: 'meaning_transition_verify', because: 'checks one record text' },

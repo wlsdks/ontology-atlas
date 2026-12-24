@@ -2,6 +2,8 @@
 
 use std::io::{self, Read};
 
+use serde::de::DeserializeOwned;
+
 /// A longer line is one no writer of Atlas's makes, and is never held whole.
 pub const LINE_MAX_BYTES: usize = 1024 * 1024;
 
@@ -58,6 +60,14 @@ pub fn each_line(
         line(LogLine::Unended(&begun.held));
     }
     Ok(Pass::ToTheEnd(()))
+}
+
+/// The fields of a line that is one JSON object. serde would also read them from an array, in order.
+pub(crate) fn fields_of<Line: DeserializeOwned>(line: &[u8]) -> Option<Line> {
+    if !line.trim_ascii_start().starts_with(b"{") {
+        return None;
+    }
+    serde_json::from_slice(line).ok()
 }
 
 /// The line that began in an earlier chunk.

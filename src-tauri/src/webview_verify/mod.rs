@@ -430,10 +430,6 @@ pub(crate) fn apply_verify_window_size(app: &AppHandle) {
     }
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "kept whole until the function-size follow-up splits it"
-)]
 pub(crate) fn spawn_webview_verify(window: &tauri::WebviewWindow, grant: GrantLaunchRoot) {
     let verify_window = window.clone();
     let verify_route = std::env::var(WEBVIEW_VERIFY_ROUTE_ENV)
@@ -523,32 +519,6 @@ pub(crate) fn spawn_webview_verify(window: &tauri::WebviewWindow, grant: GrantLa
         {
             let _ = verify_window.eval(build_webview_verify_agent_turn_script(slug, root));
             report_agent_turn_verify(&verify_window).await;
-        }
-        if std::env::var_os("ONTOLOGY_ATLAS_VERIFY_AUDIT_READ").is_some()
-            && let Ok(root) = std::env::var(WEBVIEW_VERIFY_VAULT_ENV)
-        {
-            let script = include_str!("audit_read_verify.js")
-                .replace("__ROOT_PATH__", &js_string_literal(&root));
-            let _ = verify_window.eval(&script);
-            for _ in 0..100 {
-                let completed = Arc::new(std::sync::atomic::AtomicBool::new(false));
-                let flag = completed.clone();
-                let _ = verify_window.eval_with_callback(
-                    "JSON.stringify(window.__ontologyAtlasAuditReadVerify || {})",
-                    move |result| {
-                        if result.contains("done") || result.contains("failed") {
-                            write_verify_line(&format!(
-                                "[ontology-atlas-audit-read-verify] {result}"
-                            ));
-                            flag.store(true, std::sync::atomic::Ordering::SeqCst);
-                        }
-                    },
-                );
-                tokio::time::sleep(Duration::from_millis(500)).await;
-                if completed.load(std::sync::atomic::Ordering::SeqCst) {
-                    break;
-                }
-            }
         }
         for _ in 0..WEBVIEW_VERIFY_MARKER_ATTEMPTS {
             let _ = verify_window.eval_with_callback(DOM_MARKER_PROBE_SCRIPT, |result| {

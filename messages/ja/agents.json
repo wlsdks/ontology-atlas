@@ -177,6 +177,8 @@
     "clearKey": "キーを削除",
     "localOneAtATime": "会話で使えるサーバは一度に1つです。これを接続すると、{current}は切断されます。",
     "auditSummary": "このフォルダーに残した送信記録{count, plural, other {#件}}",
+    "auditNewer": "ここにない記録：新しいAtlasが書いた{count}行は、このAtlasでは読めません。",
+    "auditDamaged": "ここにない記録：破損または途中で切れた{count}行は読めません。ファイルを開くと、残っている内容を確認できます。",
     "auditRecent": "最新{count}件",
     "auditPurposeJudgment": "根拠の確認",
     "jev": {
