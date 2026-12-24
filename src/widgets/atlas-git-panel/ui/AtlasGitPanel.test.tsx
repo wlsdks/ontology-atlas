@@ -1291,7 +1291,7 @@ describe("AtlasGitPanel single-document revert", () => {
     await pressRestore();
     expect(await screen.findByTestId("atlas-git-unheld")).toHaveTextContent("Atlas에 보관할 자리가 없어요");
     expect(screen.getByTestId("atlas-git-restore-step")).not.toHaveTextContent("되찾을 수 있어요");
-    expect(screen.getByTestId("atlas-git-restore-cancel")).toHaveFocus();
+    await waitFor(() => expect(screen.getByTestId("atlas-git-restore-cancel")).toHaveFocus());
     expect(screen.queryByTestId("atlas-git-restore-notice")).toBeNull();
     fireEvent.click(screen.getByTestId("atlas-git-restore-confirm"));
     expect(await screen.findByTestId("atlas-git-restore-notice")).toHaveTextContent("되돌렸어요");
