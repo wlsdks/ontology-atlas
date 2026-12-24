@@ -38,6 +38,7 @@ use crate::vault::{
 };
 
 pub(super) mod causes;
+pub(super) mod cited;
 mod listed;
 mod since;
 #[cfg(test)]
@@ -266,7 +267,7 @@ pub fn git_recheck_diffs(
         Ok(requests
             .into_iter()
             .take(DIFF_REQUEST_MAX)
-            .map(|request| cited_diff(&code, &mut read, request, max_lines))
+            .map(|request| cited_diff(&code, &mut read, request, DiffExtent::changes(max_lines)))
             .collect())
     })
 }
@@ -396,11 +397,30 @@ impl CodeSince {
     }
 }
 
+/// How much of a file its diff shows.
+#[derive(Clone, Copy)]
+struct DiffExtent {
+    /// Git's own three lines around a change, or the whole file.
+    context: &'static str,
+    max_lines: usize,
+    max_bytes: usize,
+}
+
+impl DiffExtent {
+    const fn changes(max_lines: usize) -> Self {
+        Self {
+            context: "-U3",
+            max_lines,
+            max_bytes: DIFF_MAX_BYTES,
+        }
+    }
+}
+
 fn cited_diff(
     code: &CodeRoots,
     read: &mut HashMap<PathBuf, CodeSince>,
     request: RecheckDiffRequest,
-    max_lines: usize,
+    extent: DiffExtent,
 ) -> RecheckDiff {
     let mut names: Vec<String> = request
         .earlier_names
@@ -434,7 +454,14 @@ fn cited_diff(
         answer.refused = true;
         return answer;
     }
-    let mut args = vec!["-c", "core.quotepath=false", "diff", "-w", "--no-color"];
+    let mut args = vec![
+        "-c",
+        "core.quotepath=false",
+        "diff",
+        "-w",
+        "--no-color",
+        extent.context,
+    ];
     // Named on both sides: Git pairs a moved file by likeness, and calls one that changed much new.
     let moved = names
         .iter()
@@ -453,8 +480,8 @@ fn cited_diff(
     let Ok(out) = run_git_read_lines_bounded(
         &repo_root,
         &args,
-        max_lines,
-        DIFF_MAX_BYTES,
+        extent.max_lines,
+        extent.max_bytes,
         DIFF_READ_CEILING,
     ) else {
         return answer;

@@ -20,6 +20,7 @@ pub(crate) use super::incoming::*;
 pub(crate) use super::merge_stop::*;
 pub(crate) use super::passages::*;
 pub(crate) use super::recheck::causes::*;
+pub(crate) use super::recheck::cited::*;
 pub(crate) use super::recheck::*;
 pub(crate) use super::releases::*;
 pub(crate) use super::remote::*;

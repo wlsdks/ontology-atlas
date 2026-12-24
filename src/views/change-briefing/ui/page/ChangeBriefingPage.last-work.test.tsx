@@ -20,17 +20,17 @@ const reading = (last: LastWorkRead | 'refused'): OperationFakes => ({
   last_work: () => (last === 'refused' ? { refused: { code: 'deadline-passed', class: 'not-now', retry: { kind: 'after', afterMs: 1000 } } } : last),
 });
 
-async function openReview(last: LastWorkRead | 'refused') {
+async function openMerged(last: LastWorkRead | 'refused') {
   const page = await openChanges({ operations: reading(last) });
-  fireEvent.click(await screen.findByTestId('changes-tab-recheck'));
+  fireEvent.click(await screen.findByTestId('changes-tab-merged'));
   return page;
 }
 
 const rowOf = (path: string) => within(document.querySelector<HTMLElement>(`[data-path="${path}"]`)!).getAllByRole('button')[0]!;
 
-describe('the last work on Review', () => {
+describe('the last work on Merged', () => {
   it('lists a file only a component cites as cited, before five of the files none cites', async () => {
-    await openReview({ kind: 'found', work: WORK });
+    await openMerged({ kind: 'found', work: WORK });
     const cited = await screen.findByTestId('last-work-cited');
     expect(within(cited).getAllByTestId('last-work-file').map((row) => row.dataset.path)).toEqual([CITED]);
     expect(cited).toHaveTextContent('Checkout service');
@@ -43,7 +43,7 @@ describe('the last work on Review', () => {
   });
 
   it('opens and closes changed lines under their row, and stands as it was left after a visit elsewhere', async () => {
-    const page = await openReview({ kind: 'found', work: WORK });
+    const page = await openMerged({ kind: 'found', work: WORK });
     await screen.findByTestId('last-work-cited');
     const [other] = uncited;
     rowOf(other!).focus();
@@ -70,9 +70,9 @@ describe('the last work on Review', () => {
     ['when Git cannot be read', { kind: 'unread', why: 'unreadable' }, 'The last work could not be read from Git.'],
     ['when the read is refused', 'refused', 'The last work could not be read from Git.'],
     ['when no work changed code', { kind: 'no-code', passedOver: 3 }, 'The last 3 works changed only documents, tests or data.'],
-  ])('leaves the list below alone %s', async (_, last, line) => {
-    await openReview(last);
-    expect(await screen.findByTestId('recheck-section')).toBeVisible();
+  ])('leaves the changes below alone %s', async (_, last, line) => {
+    await openMerged(last);
+    expect(await screen.findByTestId('change-digest-title')).toBeVisible();
     if (line === null) await waitFor(() => expect(screen.queryByTestId('last-work-line')).toBeNull());
     else await waitFor(() => expect(screen.getByTestId('last-work-line')).toHaveTextContent(line));
     expect(screen.queryByTestId('last-work')).toBeNull();
@@ -99,7 +99,7 @@ describe('the last work on Review', () => {
     ['no cited file', { files: WORK.files.slice(0, 3) }, '3 code files changed. None is cited on the map.'],
     ['files past the listed ones', { files: WORK.files.slice(0, 3), filesLeftOut: 9 }, '12 code files changed. Of the 3 that changed most, 0 are cited on the map and 3 are not.'],
   ])('says how many files of a work with %s are cited', async (_, change, sentence) => {
-    await openReview({ kind: 'found', work: { ...WORK, passedOver: 0, ...change } });
+    await openMerged({ kind: 'found', work: { ...WORK, passedOver: 0, ...change } });
     expect((await screen.findByTestId('last-work-sentence')).textContent).toBe(sentence);
   });
 
@@ -120,18 +120,15 @@ describe('the last work on Review', () => {
 describe('the tab Review opens on', () => {
   const selected = () => screen.getAllByRole('tab').filter((tab) => tab.getAttribute('aria-selected') === 'true').map((tab) => tab.dataset.testid);
 
-  it('is To review for a last work though nothing is to recheck, and no other tab is drawn before it', async () => {
-    let answer: (read: LastWorkRead) => void = () => undefined;
-    const asked = new Promise<LastWorkRead>((resolve) => { answer = resolve; });
-    await openChanges({ operations: { last_work: () => asked } });
+  it('is Merged where nothing is to review, with the last work first, and no other tab is drawn before it', async () => {
+    await openChanges({ operations: { last_work: () => ({ kind: 'found', work: WORK }) } });
     await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(3));
-    expect(selected()).toEqual([]);
-    await act(async () => answer({ kind: 'found', work: WORK }));
-    await screen.findByTestId('last-work');
-    expect(selected()).toEqual(['changes-tab-recheck']);
+    const work = await screen.findByTestId('last-work');
+    expect(selected()).toEqual(['changes-tab-merged']);
+    expect(work.compareDocumentPosition(screen.getByTestId('change-digest-title')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('is Merged where there is neither, stays the one a person chose, and does not move when a work arrives', async () => {
+  it('stays the one a person chose, and does not move when a work arrives', async () => {
     let read: LastWorkRead = { kind: 'unread', why: 'no-history' };
     let citationsAsked = 0;
     const page = await openChanges({

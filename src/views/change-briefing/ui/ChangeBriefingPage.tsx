@@ -51,6 +51,8 @@ import { useRecheck } from '../model/use-recheck';
 import { useLastWork } from '../model/use-last-work';
 import { useOpeningTab } from '../model/use-opening-tab';
 import { useRecheckBoard } from '../model/use-recheck-board';
+import { useReviewQueue } from '../model/use-review-queue';
+import { ReviewHeaps } from './recheck/ReviewHeaps';
 import { ChangeDigest, EmptyDigest, type DigestSelection } from './digest/ChangeDigest';
 import { PublicPullInventory } from './PublicPullInventory';
 import { NoCommitsStage } from './NoCommitsStage';
@@ -124,7 +126,6 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const [coverageSeat, setCoverageSeat] = useState<HTMLDivElement | null>(null);
   const mainRef = useRef<HTMLElement>(null);
   const intent = useFocusIntent();
-  const olderRef = useRef<HTMLDivElement>(null);
   const modesRef = useRef<HTMLDivElement>(null);
   const mixedEntryRef = useRef<HTMLButtonElement>(null);
   const mixedHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -141,10 +142,12 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const reviews = useReviewMark();
   const recheck = useRecheck(runner);
   const board = useRecheckBoard(recheck.recheck, reviews, recheck.availability === 'measured' && !recheck.unread);
+  const queue = useReviewQueue(board);
+  const askedConcepts = useMemo(() => new Set(queue.heaps.flatMap(({ questions }) => questions.map(({ key }) => key))), [queue.heaps]);
   const recheckTab = useRecheckTabLabel(recheck, board.triage.total);
   /*
    * The page opens on To review (decision 11505f44); Merged is the evidence behind it, two tabs over.
-   * With no tab chosen and nothing to show there, neither a row nor a last work, it opens on Merged
+   * With no tab chosen and nothing to ask there, it opens on Merged, which begins with the last work
    * (`useOpeningTab`). An address that names a tab (`?view=unverified`) opens on it and counts as the
    * folder's choice.
    */
@@ -176,7 +179,6 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const opening = useOpeningTab(identity, hasTabs ? {
     hasRows: recheck.recheck.total > 0 || board.settled > 0,
     isListRead: listRead,
-    lastWork: lastWork.kind === 'found' || lastWork.kind === 'reading' ? lastWork.kind : 'none',
   } : null);
   const tab = addressedTab ?? chosenTab ?? opening;
   const showsRecheck = hasTabs && tab === 'recheck';
@@ -516,18 +518,15 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
     : null;
   /* The Unverified tab stands first in one fragment, so switching tabs never remounts it. */
   const withUnverified = (briefing: ReactNode) => <>{unverifiedTab}{showsUnverified ? null : briefing}</>;
-  const seeOlder = () => {
-    olderRef.current?.scrollIntoView({ block: 'start' });
-    olderRef.current?.focus({ preventScroll: true });
+  const reviewConcept = (id: string) => {
+    queue.choose(id);
+    chooseTab('recheck');
   };
   const openingPanel = <div className={cn(PAGE_STAGE_FILL, 'relative')}>
     <WaitStage mark="reading" delayed data-testid="changes-opening" className={PAGE_WAIT_LIFT} title={t('recheck.listReading')} />
   </div>;
   const recheckPanel = isOpening ? openingPanel : <div role="tabpanel" id="changes-tabpanel-recheck" aria-labelledby="changes-tab-recheck" className={cn(PAGE_FRAME, 'flex flex-1 flex-col pt-0 md:pt-0')}>
-    <LastWorkSection last={lastWork} board={board} saysCodeUnreached={recheck.unreached.length > 0} older={recheck.unread ? null : board.triage.total} onSeeOlder={seeOlder} />
-    <div ref={olderRef} tabIndex={-1} className="outline-none">
-      <RecheckSection reading={recheck} board={board} onOpenFolder={vault.example ? null : () => void openFolder()} onSeeMerged={() => chooseTab('merged')} />
-    </div>
+    <RecheckSection reading={recheck} board={board} queue={queue} onOpenFolder={vault.example ? null : () => void openFolder()} onSeeMerged={() => chooseTab('merged')} />
   </div>;
   /* Merged's panel, named by its tab only when the page has tabs. */
   const mergedPanel = hasTabs ? { role: 'tabpanel', id: 'changes-tabpanel-merged', 'aria-labelledby': 'changes-tab-merged' } : {};
@@ -538,7 +537,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   </main>);
   /* The example is held in memory with no repository behind it: To recheck reads its documents, and the digest has no history to read. */
   if (vault.example) return withUnverified(<main ref={mainRef} id="main" data-briefing-surface data-briefing-example className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
-    <PageHeaderBar frame="page" title={pageTitle} tabs={tabs} />
+    <PageHeaderBar frame="page" title={pageTitle} tabs={tabs} actions={showsRecheck ? <ReviewHeaps queue={queue} /> : undefined} />
     {showsRecheck || isOpening ? recheckPanel : <div {...mergedPanel} className={`${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
       <section aria-labelledby="change-digest-title" className="space-y-3">
         <h2 id="change-digest-title" data-testid="change-digest-title" className="text-title font-[var(--font-weight-strong)]">{t('digestTitle')}</h2>
@@ -547,7 +546,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
     </div>}
   </main>);
   if (!root && !resolving) return withUnverified(<main ref={mainRef} id="main" data-briefing-surface className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
-    <PageHeaderBar frame="page" title={pageTitle} tabs={tabs} actions={<IconButton label={git('briefingSettings')} data-testid="briefing-settings" onClick={() => setSettingsOpen(true)}><Settings2 size={16} aria-hidden /></IconButton>} />
+    <PageHeaderBar frame="page" title={pageTitle} tabs={tabs} actions={<>{showsRecheck ? <ReviewHeaps queue={queue} /> : null}<IconButton label={git('briefingSettings')} data-testid="briefing-settings" onClick={() => setSettingsOpen(true)}><Settings2 size={16} aria-hidden /></IconButton></>} />
     {showsRecheck || isOpening ? recheckPanel : <div {...mergedPanel} className={STAGE_FRAME}>
       <BriefingRepositoryStage vaultHandle={vault.handle ?? null} projectSlug={boundSlug || null} docs={docs} onConnected={refresh} untrackedProject={untrackedProject} startGit={startGit} onChoose={() => void chooseRepository()} />
     </div>}
@@ -588,6 +587,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
         <Button variant="ghost" size="sm" aria-label={repositoryName ? `${repositoryName}, ${git('changeRepository')}` : undefined} onClick={() => void chooseRepository()}>{crumbRepository ?? git(repositoryName ? 'changeRepository' : 'chooseRepository')}</Button>
       </span>}
       actions={<>
+        {showsRecheck ? <ReviewHeaps queue={queue} /> : null}
         {sourceMissing || showsRecheck || isOpening ? null : <Button ref={originalsButtonRef} variant="ghost" size="sm" aria-pressed={view === 'originals'} data-testid="change-originals" onClick={view === 'originals' ? backToSummary : openOriginals}>{digestCopy('originals')}</Button>}
         <IconButton label={git('briefingSettings')} data-testid="briefing-settings" onClick={event => { event.currentTarget.focus({ preventScroll: true }); setSettingsOpen(true); }}><Settings2 size={16} aria-hidden /></IconButton>
       </>}
@@ -596,6 +596,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
     {(showsRecheck || isOpening) && recheckPanel}
     <div {...mergedPanel} hidden={showsRecheck || isOpening} className="flex flex-1 flex-col">
     <div ref={digestRef} hidden={view !== 'digest'} className={sourceMissing ? STAGE_FRAME : `${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
+      {view === 'digest' && !sourceMissing && hasTabs && !sourceChoice ? <LastWorkSection last={lastWork} saysCodeUnreached={recheck.unreached.length > 0} asked={askedConcepts} onReview={reviewConcept} /> : null}
       {view === 'digest' && !sourceMissing && <div className="space-y-3">
         <h2 data-testid="change-digest-title" className="text-title font-[var(--font-weight-strong)]">{t('digestTitle')}</h2>
         {periodBar}

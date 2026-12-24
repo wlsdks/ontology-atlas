@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from 'react';
-import { useLocale, useTranslations } from 'use-intl';
+import { useTranslations } from 'use-intl';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import type { ChangeSince, RecheckDiff } from '@/shared/lib/git/tauri-recheck';
+import type { RecheckDiff } from '@/shared/lib/git/tauri-recheck';
 import { cn } from '@/shared/lib/cn';
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { Button, RowButton } from '@/shared/ui';
@@ -12,42 +12,20 @@ import type { ChangedFile, RowChanges } from '../../model/recheck-changes';
 import { useRecheckLines } from '../../model/use-recheck-lines';
 import { LineCounts } from '../code-lines/LineCounts';
 import { PatchBody } from '../code-lines/PatchBody';
-import { shortDate } from './recheck-copy';
 
-const COMMITS_SHOWN = 5;
 const FILES_SHOWN = 5;
 const LINES_SHOWN = 24;
 const DIVIDED = 'border-t border-[color:var(--color-border-soft)]';
 const NOTE = 'px-3 py-2.5 text-label text-[color:var(--color-text-secondary)]';
 const MORE = 'min-h-8 px-3 text-label';
 
-/** What the code behind one concept did since a person last checked it: its commits, then the lines of each file. */
-export function RowChangesBody({ changes }: { changes: RowChanges }) {
+/** Every changed line of the files behind one concept, for a document that does not say which lines it is about. */
+export function ChangedFiles({ changes }: { changes: RowChanges }) {
   const t = useTranslations('changeBriefing.recheck');
   const { lines, isRead } = useRecheckLines(changes);
   return <div data-testid="recheck-changes">
-    <Commits commits={changes.commits} isRead={changes.areCommitsRead} />
-    {isRead ? <Files files={changes.files} lines={lines} /> : <p role="status" className={cn(NOTE, DIVIDED, 'mt-2')}>{t('linesReading')}</p>}
+    {isRead ? <Files files={changes.files} lines={lines} /> : <p role="status" className={NOTE}>{t('linesReading')}</p>}
   </div>;
-}
-
-function Commits({ commits, isRead }: { commits: readonly ChangeSince[] | null; isRead: boolean }) {
-  const t = useTranslations('changeBriefing.recheck');
-  const locale = useLocale();
-  const [showsAll, setShowsAll] = useState(false);
-  if (commits === null) return <p className={NOTE}>{isRead ? t('commitsUnread') : '…'}</p>;
-  const shown = showsAll ? commits : commits.slice(0, COMMITS_SHOWN);
-  return <>
-    <p className="px-3 pt-3 pb-1 text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t('commitsSince', { count: commits.length })}</p>
-    <ul>
-      {shown.map(({ commit, subject, committedAt }) => <li key={commit} data-testid="recheck-commit" className="grid min-h-7 grid-cols-[minmax(0,1fr)_4rem_4rem] items-center gap-3 px-3 py-1 text-label">
-        <span className="truncate text-[color:var(--color-text-secondary)]" title={subject}>{subject}</span>
-        <span className="text-right whitespace-nowrap text-[color:var(--color-text-tertiary)]">{shortDate(locale, new Date(committedAt))}</span>
-        <span className="text-right font-mono text-[color:var(--color-text-tertiary)]">{commit.slice(0, 8)}</span>
-      </li>)}
-    </ul>
-    {commits.length > shown.length ? <RowButton size="sm" hoverInk="strong" className={MORE} onClick={() => setShowsAll(true)}>{t('moreCommits', { count: commits.length - shown.length })}</RowButton> : null}
-  </>;
 }
 
 function Files({ files, lines }: { files: readonly ChangedFile[]; lines: readonly RecheckDiff[] | null }) {
@@ -59,7 +37,7 @@ function Files({ files, lines }: { files: readonly ChangedFile[]; lines: readonl
   const shown = showsAll ? files : files.slice(0, FILES_SHOWN);
   const toggle = (path: string) => setOpen(open.includes(path) ? open.filter((other) => other !== path) : [...open, path]);
   return <>
-    <p className={cn(DIVIDED, 'mt-2 px-3 py-2 text-label text-[color:var(--color-text-tertiary)]')}>{t('recheck.filesSince', { count: files.length })}</p>
+    <p className="px-3 py-2 text-label text-[color:var(--color-text-tertiary)]">{t('recheck.filesSince', { count: files.length })}</p>
     {shown.map((file, at) => <FileLines key={file.path} file={file} read={lines?.[at] ?? null} isOpen={open.includes(file.path)} onToggle={() => toggle(file.path)} />)}
     {files.length > shown.length ? <RowButton size="sm" hoverInk="strong" className={cn(DIVIDED, MORE)} onClick={() => setShowsAll(true)}>{t('lastWork.moreFiles', { count: files.length - shown.length })}</RowButton> : null}
   </>;
@@ -82,7 +60,7 @@ function FileLines({ file, read, isOpen = true, onToggle }: { file: ChangedFile;
     </p>}
     <Lines read={read} />
   </>;
-  if (!onToggle) return <div className={cn(DIVIDED, 'mt-2')}><div className="flex min-h-9 items-center gap-3 px-3 py-1.5">{head}</div>{body}</div>;
+  if (!onToggle) return <div><div className="flex min-h-9 items-center gap-3 px-3 py-1.5">{head}</div>{body}</div>;
   return <div className={DIVIDED}>
     <RowButton aria-expanded={isOpen} aria-controls={linesId} hoverSurface="lift" onClick={onToggle} className="flex min-h-9 items-center gap-3 rounded-none px-3 py-1.5 text-left outline-offset-[-2px]"><Mark size={ICON_SIZE.sm} aria-hidden className="flex-none text-[color:var(--color-text-quaternary)]" />{head}</RowButton>
     <RowDisclosure open={isOpen} id={linesId}>{body}</RowDisclosure>

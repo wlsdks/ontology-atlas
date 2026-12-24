@@ -1,0 +1,83 @@
+import type { CitedCode } from '@/shared/lib/git/tauri-recheck';
+import type { RecheckRow } from './recheck';
+import { rowKey, type RecheckTriage } from './recheck-triage';
+
+/**
+ * What a question is answered from: a person's own mark, a file that is gone, changes that only
+ * tidied code, how much of the cited lines changed, or neither known.
+ */
+export type HeapName = 'decide' | 'gone' | 'tidy' | 'small' | 'large' | 'other';
+
+const HEAP_ORDER: readonly HeapName[] = ['decide', 'gone', 'small', 'tidy', 'large', 'other'];
+/** Past half of its cited lines, a description is read against new code rather than a change. */
+const SMALL_CHANGE_SHARE = 0.5;
+
+export interface Question {
+  key: string;
+  row: RecheckRow;
+}
+
+export interface Heap {
+  name: HeapName;
+  questions: readonly Question[];
+}
+
+/** By `documentOf`. */
+export type CitedByDocument = ReadonlyMap<string, CitedCode>;
+
+export const documentOf = (row: Pick<RecheckRow, 'docSlug'>) => (row.docSlug === null ? null : `${row.docSlug}.md`);
+
+export type CitedCount = Record<'total' | 'changed' | 'added', number>;
+
+/** The cited lines of a document, all its places together; `null` when it cites none. O(places). */
+export function citedCount(code: CitedCode | undefined): CitedCount | null {
+  if (!code || code.places.length === 0) return null;
+  return code.places.reduce((sum, place) => ({
+    total: sum.total + place.end - place.start + 1,
+    changed: sum.changed + place.changed,
+    added: sum.added + place.added,
+  }), { total: 0, changed: 0, added: 0 });
+}
+
+const changedShare = ({ total, changed, added }: CitedCount) => (changed + added) / total;
+
+/** The questions of the list in the order they are asked: the least to read first in each heap. O(rows log rows). */
+export function reviewHeaps(triage: RecheckTriage, cited: CitedByDocument): Heap[] {
+  const heaps = new Map<HeapName, { question: Question; share: number }[]>(HEAP_ORDER.map((name) => [name, []]));
+  for (const { tier, groups } of [triage.first, triage.tidy]) {
+    for (const row of groups.flatMap((group) => group.rows)) {
+      const count = citedCount(cited.get(documentOf(row) ?? ''));
+      const share = count === null ? 0 : changedShare(count);
+      heaps.get(heapOf(row, tier === 'tidy', count))!.push({ question: { key: rowKey(row), row }, share });
+    }
+  }
+  return HEAP_ORDER.flatMap((name) => {
+    const asked = heaps.get(name)!;
+    if (asked.length === 0) return [];
+    return [{ name, questions: asked.sort((one, other) => one.share - other.share).map(({ question }) => question) }];
+  });
+}
+
+function heapOf(row: RecheckRow, onlyTidied: boolean, count: CitedCount | null): HeapName {
+  if (row.reason !== 'stale') return 'decide';
+  if (row.pathGone) return 'gone';
+  if (onlyTidied) return 'tidy';
+  if (count === null) return 'other';
+  return changedShare(count) <= SMALL_CHANGE_SHARE ? 'small' : 'large';
+}
+
+/** What stands in the place of the question `gone`: the next one of its heap, else the one before, else the next heap's. O(questions). */
+export function questionAfter(gone: string, stood: readonly Heap[], now: readonly Heap[]): Question | undefined {
+  const left = new Map(now.flatMap((heap) => heap.questions).map((question) => [question.key, question]));
+  const at = stood.findIndex((heap) => heap.questions.some(({ key }) => key === gone));
+  if (at < 0) return undefined;
+  const own = stood[at]!.questions.map(({ key }) => key);
+  const place = own.indexOf(gone);
+  const near = [
+    ...own.slice(place + 1),
+    ...own.slice(0, place).reverse(),
+    ...[...stood.slice(at + 1), ...stood.slice(0, at)].flatMap((heap) => heap.questions.map(({ key }) => key)),
+  ];
+  const key = near.find((candidate) => left.has(candidate));
+  return key === undefined ? undefined : left.get(key);
+}

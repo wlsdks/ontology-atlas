@@ -1,0 +1,68 @@
+import { useTranslations } from 'use-intl';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { OPENED_FROM_REVIEW, docsVaultAddress } from '@/entities/docs-vault';
+import { topologyFocusAddress } from '@/entities/project';
+import { cn } from '@/shared/lib/cn';
+import { IconButton } from '@/shared/ui';
+import { controlClass } from '@/shared/ui/control-class';
+import { Link } from '@/shared/ui/routing/link';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import type { RecheckRow } from '../../model/recheck';
+import { useCitedLines } from '../../model/use-cited-code';
+import type { RecheckBoard } from '../../model/use-recheck-board';
+import { useRecheckLines } from '../../model/use-recheck-lines';
+import type { ReviewQueue } from '../../model/use-review-queue';
+import { AnswerColumn } from './AnswerColumn';
+import { CitedEvidence, WhatChanged } from './CitedEvidence';
+import { useRowLine } from './recheck-copy';
+
+/** Past this a description is a paragraph to read, not a headline. */
+const HEADLINE_CHARS = 260;
+const PLACE_LINK = controlClass({ shape: 'link', size: 'sm', tone: 'muted', hoverInk: 'strong' });
+
+/** One description, asked about: what it says, the two answers, and the code it was written from then and now. */
+export function QuestionView({ queue, board }: { queue: ReviewQueue; board: RecheckBoard }) {
+  const t = useTranslations('changeBriefing.review');
+  const reach = useTranslations('changeDigest.reach');
+  const rowLine = useRowLine(board.areaOf);
+  const row = queue.question!.row;
+  const { code, isRead } = useCitedLines(row.docSlug === null ? null : row);
+  const changes = board.changesOf(row);
+  const citesLines = (code?.places.length ?? 0) > 0;
+  const { isRead: areFilesRead } = useRecheckLines(isRead && !citesLines ? changes : null);
+  const isReading = !isRead || !areFilesRead;
+  const says = row.reason === 'raised' ? (row.note ?? rowLine(row)) : (code?.says ?? row.summary ?? '');
+  const area = board.areaOf(row);
+  const { heap, at, move } = queue;
+  return <article data-testid="review-question" data-reason={row.reason} data-heap={heap?.name} aria-busy={isReading} className="flex min-h-[32rem] flex-1 basis-0 flex-col gap-5">
+    <div className="grid grid-cols-[minmax(0,1fr)_17rem] gap-x-10 xl:grid-cols-[minmax(0,1fr)_19rem] xl:gap-x-12">
+      <div className="min-w-0">
+        <h2 data-testid="review-asked" className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere] [word-break:keep-all]">{t(questionOf(row), { concept: row.name })}</h2>
+        {says ? <blockquote data-testid="review-says" className={cn('mt-2.5 max-w-[58rem] space-y-2 whitespace-pre-line text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]',
+          says.length > HEADLINE_CHARS ? 'line-clamp-[8] text-body-lg' : 'text-display font-[var(--font-weight-signature)]')}>{says.replaceAll('\n\n', ' ')}</blockquote> : null}
+        <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-label text-[color:var(--color-text-tertiary)]">
+          {area ? <span>{area}</span> : null}
+          {row.docSlug !== null ? <Link {...docsVaultAddress({ slug: row.docSlug, via: OPENED_FROM_REVIEW })} aria-label={reach('openDocumentLabel', { concept: row.name })} className={PLACE_LINK}>{reach('openDocument')}</Link> : null}
+          {row.nodeId !== null ? <Link {...topologyFocusAddress(row.nodeId)} aria-label={reach('showOnMapLabel', { concept: row.name })} className={PLACE_LINK}>{reach('showOnMap')}</Link> : null}
+        </p>
+        <WhatChanged key={queue.question!.key} row={row} board={board} code={code} isRead={isRead} />
+      </div>
+      <div className="min-w-0">
+        <div className="mb-3 flex h-8 items-center justify-between text-body tabular-nums text-[color:var(--color-text-tertiary)]">
+          <span data-testid="review-position">{heap ? `${at + 1} / ${heap.questions.length}` : ''}</span>
+          {heap && heap.questions.length > 1 ? <span className="flex gap-1">
+            <IconButton label={t('previous')} data-testid="review-previous" onClick={() => move(-1)}><ChevronLeft size={ICON_SIZE.md} aria-hidden /></IconButton>
+            <IconButton label={t('next')} data-testid="review-next" onClick={() => move(1)}><ChevronRight size={ICON_SIZE.md} aria-hidden /></IconButton>
+          </span> : null}
+        </div>
+        <AnswerColumn question={queue.question!} heap={heap!} board={board} code={code} isReading={isReading} onUndone={queue.choose} />
+      </div>
+    </div>
+    <CitedEvidence key={queue.question!.key} row={row} code={code} isRead={isRead} changes={changes} />
+  </article>;
+}
+
+function questionOf(row: RecheckRow): 'asks' | 'asksRaised' | 'asksEdited' {
+  if (row.reason === 'raised') return 'asksRaised';
+  return row.reason === 'changed-since-review' ? 'asksEdited' : 'asks';
+}

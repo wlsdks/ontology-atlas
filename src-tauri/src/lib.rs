@@ -688,6 +688,7 @@ pub fn run() {
             git::commands::git_recheck_recover,
             git::commands::git_recheck_undo,
             git::commands::git_recheck_causes,
+            git::commands::git_recheck_cited,
             git::commands::git_diff,
             git::commands::git_commit_diff,
             git::commands::git_passages,

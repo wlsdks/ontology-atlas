@@ -21,9 +21,9 @@ const FIELD: char = '\u{1f}';
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct RecheckCause {
-    commit: String,
+    pub(super) commit: String,
     subject: String,
-    committed_at: String,
+    pub(super) committed_at: String,
 }
 
 /// Subject and commit time of each named commit, from the repository around the vault or the
@@ -49,7 +49,10 @@ pub fn git_recheck_causes(
     })
 }
 
-fn commit_causes(repo_root: &Path, commits: &[String]) -> Result<Vec<RecheckCause>, String> {
+pub(super) fn commit_causes(
+    repo_root: &Path,
+    commits: &[String],
+) -> Result<Vec<RecheckCause>, String> {
     let mut seen = HashSet::new();
     let named: Vec<&str> = commits
         .iter()
