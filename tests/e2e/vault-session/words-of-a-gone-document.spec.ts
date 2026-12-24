@@ -64,8 +64,12 @@ for (const [where, { home, address, file, title }] of [['Documents', DOCUMENT], 
     await page.goto(`${home}${home.includes('?') ? '&' : '?'}guides=off&e2e=1`);
     const row = page.getByTestId('docs-stranded-row');
     await expect(row).toHaveText(`Unsaved writing: ${title}`, { timeout: 30_000 });
+    await expect(page.getByRole('button', { name: 'Go on writing' })).toBeVisible();
     await row.click();
     await expect(editorOf(page)).toHaveValue(/Never saved\.$/);
+    // The notice led here: the words are on screen, so nothing says that they wait.
+    await expect(page.getByRole('button', { name: 'Go on writing' })).toHaveCount(0);
+    if (where === 'Documents') await expect(page.locator('.docs-vault-tab-strip [aria-current="page"]')).toHaveText(title);
     await page.getByRole('button', { name: 'Copy', exact: true }).click();
     await expect.poll(() => page.evaluate(() => (window as unknown as { __copied?: string }).__copied)).toMatch(/Never saved\.$/);
     // One place saves, and it offers what can be done now; the shortcut does the same.

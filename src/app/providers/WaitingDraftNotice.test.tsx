@@ -4,7 +4,7 @@ import { waitFor } from '@/tests/helpers/wait-for';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import en from '../../../messages/en.json';
-import { documentDraftScope, draftStorageKey } from '@/entities/docs-vault';
+import { documentDraftScope, draftStorageKey, holdEditorText } from '@/entities/docs-vault';
 import { ToastProvider } from '@/shared/ui';
 import { FixedLocalVault, type FixedVault } from '@/tests/helpers/fixed-local-vault';
 import { WaitingDraftNotice } from './WaitingDraftNotice';
@@ -63,4 +63,25 @@ it('says nothing on the document itself', async () => {
   render(page(folder('mine')));
   await act(async () => undefined);
   expect(screen.queryByText(/Unsaved writing/)).toBeNull();
+});
+
+it('says nothing on the page of the Wiki itself', async () => {
+  localStorage.setItem(draftStorageKey(documentDraftScope('/work/wiki'), 'wiki/deleted'), JSON.stringify({ slug: 'wiki/deleted', title: 'Deleted page', content: 'mine', diskContent: 'file', updatedAt: 1 }));
+  router.latestLocation.search = { tab: 'wiki', page: 'wiki/deleted' };
+  render(page(folder('wiki')));
+  await act(async () => undefined);
+  expect(screen.queryByText(/Unsaved writing/)).toBeNull();
+});
+
+it('goes as soon as the words are on screen, by whatever door', async () => {
+  keep('door', 'domains/refund');
+  render(page(folder('door')));
+  await screen.findByText('Unsaved writing: Refund');
+  let letGo = () => {};
+  act(() => void (letGo = holdEditorText(documentDraftScope('/work/door'), 'domains/order')));
+  expect(screen.getByText('Unsaved writing: Refund')).toBeVisible();
+  act(() => letGo());
+  act(() => void (letGo = holdEditorText(documentDraftScope('/work/door'), 'domains/refund')));
+  await waitFor(() => expect(screen.queryByText('Unsaved writing: Refund')).toBeNull());
+  act(() => letGo());
 });

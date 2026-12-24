@@ -2,7 +2,7 @@ import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
-import { docsVaultAddress, documentDraftScope, documentsWithUnsavedText, strandedDocuments } from '@/entities/docs-vault';
+import { docsVaultAddress, documentDraftScope, documentsWithUnsavedText, isEditorHolding, strandedDocuments, subscribeEditorHolds } from '@/entities/docs-vault';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { folderPathOnDisk } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -23,6 +23,7 @@ export function WaitingDraftNotice() {
   const folder = handle && manifest && status === 'loaded' ? folderPathOnDisk(handle) : null;
   const saidFor = useRef<string | null>(null);
 
+  /** Answers the notice it shows and the document it names. */
   const say = useEffectEvent((opened: string) => {
     const waiting = new Set(documentsWithUnsavedText(opened));
     const held = manifest?.docs ?? [];
@@ -32,18 +33,29 @@ export function WaitingDraftNotice() {
     ];
     const [first, ...others] = documents;
     // The document itself shows its draft.
-    if (!first || router.latestLocation.search.slug === first.slug) return;
+    const { slug, page } = router.latestLocation.search;
+    if (!first || slug === first.slug || page === first.slug) return null;
     const { name } = first;
-    toast.show(
+    const id = toast.show(
       others.length > 0 ? t('waitingSeveral', { name, count: others.length }) : t('waiting', { name }),
       'info',
       { label: t('waitingOpen'), onClick: () => void navigate(docsVaultAddress({ slug: first.slug })) },
     );
+    return { id, slug: first.slug };
   });
+  const withdraw = useEffectEvent((id: string) => toast.dismiss(id));
   useEffect(() => {
     if (folder === null || saidFor.current === folder) return;
     saidFor.current = folder;
-    say(folder);
+    const said = say(folder);
+    if (!said) return;
+    // Any door may lead to the words, and on screen they no longer wait.
+    const stop = subscribeEditorHolds(() => {
+      if (!isEditorHolding(documentDraftScope(folder), said.slug)) return;
+      stop();
+      withdraw(said.id);
+    });
+    return stop;
   }, [folder]);
   return null;
 }
