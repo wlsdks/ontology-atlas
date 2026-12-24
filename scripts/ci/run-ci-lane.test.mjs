@@ -318,6 +318,19 @@ test('the lane runner reports every independent failure', async () => {
   assert.deepEqual(seen, ['first', 'second', 'third']);
 });
 
+test('the lane starts the handed rule tests and reports the command its plan names', async () => {
+  const planned = 'cargo test --manifest-path src-tauri/Cargo.toml -p source-rules --test structure_rules';
+  const seen = [];
+  let told = '';
+  const status = await runCommands({
+    commands: [planned], env: { ATLAS_SOURCE_RULES: '/programs' }, stdout: { write(text) { told += text; } }, stderr: { write() {} },
+    spawn(command) { seen.push(command); return { status: 1 }; },
+  });
+  assert.equal(status, 1);
+  assert.deepEqual(seen, ['node scripts/ci/source-rules.mjs --test structure_rules']);
+  assert.match(told, new RegExp(`FAIL .*${planned}`));
+});
+
 test('lint runs beside the serial commands and its failure still fails the lane', async () => {
   const serial = [];
   const beside = [];

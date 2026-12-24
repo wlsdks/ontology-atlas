@@ -9,6 +9,7 @@ import { collapseCoveredNodeTests } from './suggest-focused-checks.mjs';
 import { MERGE_SMOKE_SPECS } from './merge-smoke-specs.mjs';
 import { MAIN_EVENT } from './plan-base.mjs';
 import { quarantinedVitestFiles, readQuarantine, vitestExcludeGlob } from '../lib/ci/quarantine.mjs';
+import { handedCommand } from '../lib/ci/source-rules-command.mjs';
 
 /*
  * Measurement files never ride a shard: a ratio's result depends on which files land beside it.
@@ -361,7 +362,7 @@ export async function runCommands({
   for (const [index, command] of serial.entries()) {
     stdout.write(`\n[ci-lane] (${index + 1}/${serial.length}) ${command}\n`);
     const started = Date.now();
-    const result = await spawn(command, { cwd, env: childEnv, shell: true, stdio: 'inherit' });
+    const result = await spawn(handedCommand(command, env), { cwd, env: childEnv, shell: true, stdio: 'inherit' });
     report(command, result.status ?? 1, started);
   }
   for (const { command, result } of running) {

@@ -356,12 +356,12 @@ A type that crosses is written with `#[wire(input)]` or `#[wire(output)]`
 compile for a shape the page could misread; the types of Running that crossed
 before it stand on a list that only shrinks.
 
-`src-tauri/crates/confined-files/tests/family_boundary.rs` reads kinds, domains
+`src-tauri/crates/source-rules/tests/family_boundary.rs` reads kinds, domains
 and edges from `cargo metadata`, fails for a crate with no kind or domain and
 for every edge its kinds forbid, and writes the register below, which a hand
 edit fails.
 
-<!-- register:start: written from cargo metadata and the route trees by `ATLAS_WRITE_REGISTER=1 cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary`; change a manifest or a route, never these lines -->
+<!-- register:start: written from cargo metadata and the route trees by `ATLAS_WRITE_REGISTER=1 cargo test --manifest-path src-tauri/Cargo.toml -p source-rules --test family_boundary`; change a manifest or a route, never these lines -->
 
 Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 
@@ -377,6 +377,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `iso-time` | foundation | shared | `src-tauri/crates/iso-time` |
 | `machine-calls` | foundation | machine | `src-tauri/crates/machine-calls` |
 | `secret-text` | foundation | shared | `src-tauri/crates/secret-text` |
+| `source-rules` | foundation | shared | `src-tauri/crates/source-rules` |
 | `test-git-settings` | foundation | shared | `src-tauri/crates/test-git-settings` |
 | `vault-document` | foundation | vault | `src-tauri/crates/vault-document` |
 | `vault-index` | foundation | vault | `src-tauri/crates/vault-index` |

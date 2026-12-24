@@ -508,7 +508,7 @@ describe('focused check suggestions', () => {
       'pnpm docs:links',
       'pnpm docs:meta && pnpm docs:move -- --check',
       'pnpm architecture:check',
-      'cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory --test structure_rules',
+      'cargo test --manifest-path src-tauri/Cargo.toml -p source-rules --test app_files_inventory --test structure_rules',
       'pnpm catalogue:check',
       'pnpm test:catalogue',
       'pnpm test:desktop:check',
@@ -814,7 +814,7 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm rust:test -p confined-files',
+      'pnpm rust:test -p source-rules',
       'pnpm exec eslint --max-warnings 0 src/app/routes/__root.tsx src/app/routes/index.tsx src/app/routes/docs.tsx',
       'pnpm typecheck',
       'pnpm exec playwright test tests/e2e/design-audits/a11y-ratchet.spec.ts tests/e2e/design-audits/contrast-ratchet.spec.ts',
@@ -845,7 +845,7 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm rust:test -p confined-files',
+      'pnpm rust:test -p source-rules',
       'pnpm exec eslint --max-warnings 0 src/views/brand-new-surface/ui/BrandNewPage.tsx src/app/routes/brand-new.tsx',
       'pnpm typecheck',
       'pnpm exec playwright test tests/e2e/design-audits/a11y-ratchet.spec.ts tests/e2e/design-audits/contrast-ratchet.spec.ts',

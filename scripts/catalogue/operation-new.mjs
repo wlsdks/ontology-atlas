@@ -25,7 +25,7 @@ import { CONTRACT, appModule, composition, domains, feature, operationsOf, ownCr
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const TEMPLATES = 'src-tauri/crates/act-door/tests/operation_templates';
-const FAMILY = 'src-tauri/crates/confined-files/tests/family_boundary.rs';
+const FAMILY = 'src-tauri/crates/source-rules/tests/family_boundary.rs';
 const APP = 'src-tauri/src';
 const APP_ROOT = `${APP}/lib.rs`;
 const CHECKED_SAVE = '@/shared/lib/vault-folder/checked-save';
@@ -221,7 +221,7 @@ const firstOfCrate = (belongsTo) => (root, at) => {
   const folder = `src-tauri/crates/${at.id}`;
   first.creates.push(
     { path: `${folder}/Cargo.toml`, text: template('Cargo.toml.txt') },
-    { path: `${folder}/clippy.toml`, text: inRoot(root)('src-tauri/crates/confined-files/tests/family_clippy.toml') },
+    { path: `${folder}/clippy.toml`, text: inRoot(root)('src-tauri/crates/source-rules/tests/family_clippy.toml') },
     { path: `${at.folder}/lib.rs`, text: template('lib.rs') },
   );
   const member = `  "crates/${at.id}",`;
@@ -481,7 +481,7 @@ function generate(made) {
   }
   const manifest = ['--manifest-path', MANIFEST];
   if (made.cargo) cargo([made.cargo[0], ...manifest, '-p', made.crate, ...made.cargo.slice(1)], { ATLAS_WRITE_CONTRACT: '1' });
-  if (made.isNewCrate) cargo(['test', ...manifest, '-p', 'confined-files', '--test', 'family_boundary', 'the_register'], { ATLAS_WRITE_REGISTER: '1' });
+  if (made.isNewCrate) cargo(['test', ...manifest, '-p', 'source-rules', '--test', 'family_boundary', 'the_register'], { ATLAS_WRITE_REGISTER: '1' });
 }
 
 /** What is left to do by hand, in an order in which each step can pass. */

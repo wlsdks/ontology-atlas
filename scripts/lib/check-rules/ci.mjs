@@ -9,7 +9,7 @@
 export const CHECK_PROGRAMS_INPUTS = Object.freeze([
   /^scripts\/ci\/(?:check-programs|classify-change|merge-smoke-specs|near-tests|plan-base|run-ci-lane|vitest-weights|rust-impact|rust-test-crates|suggest-focused-checks)\.mjs$/,
   /^scripts\/data\/vitest-file-durations\.json$/,
-  /^scripts\/lib\/ci\/(?:check-passes|check-steps|comment-only-change|focused-check-suggestions|focused-checks-proof|known-against-base|local-run|package-script-files|playwright-server-owner|quarantine|rust-named-paths|step-output|watched-step|kept-passes\/[a-z-]+)\.mjs$/,
+  /^scripts\/lib\/ci\/(?:check-passes|check-steps|comment-only-change|focused-check-suggestions|focused-checks-proof|known-against-base|local-run|package-script-files|playwright-server-owner|quarantine|rust-named-paths|source-rules-command|step-output|watched-step|kept-passes\/[a-z-]+)\.mjs$/,
   /^scripts\/lib\/(?:frontmatter-codec|heavy-slots|spawn-with-input|vault\/vault-freshness-drift|import-graph\/(?:message-readers|test-reach)|landing\/worktree-overlap)\.mjs$/,
   /^scripts\/(?:lib\/web\/built-folders|web\/build-unless-built)\.mjs$/,
   /^scripts\/quality\/source-language\/source-paths\.mjs$/,

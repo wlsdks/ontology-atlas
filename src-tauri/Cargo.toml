@@ -61,6 +61,7 @@ members = [
   "crates/whole-characters",
   "crates/machine-calls",
   "crates/machine-facts",
+  "crates/source-rules",
   "crates/test-git-settings",
   "crates/turn-engine",
 ]

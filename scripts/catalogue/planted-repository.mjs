@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const FAMILY = 'src-tauri/crates/confined-files/tests/family_boundary.rs';
+const FAMILY = 'src-tauri/crates/source-rules/tests/family_boundary.rs';
 
 const contract = (domain, operation, rest) => `// Generated from the Rust types; do not edit. Regenerate with
 // \`ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types\`.
@@ -73,7 +73,7 @@ export type Loan = { page: number, };
 
 export function plantedRepository() {
   const root = mkdtempSync(path.join(tmpdir(), 'atlas-catalogue-'));
-  for (const folder of ['src-tauri/crates/act-door/tests/operation_templates', 'src-tauri/crates/confined-files/tests']) cpSync(path.join(ROOT, folder), path.join(root, folder), { recursive: true });
+  for (const folder of ['src-tauri/crates/act-door/tests/operation_templates', 'src-tauri/crates/source-rules/tests']) cpSync(path.join(ROOT, folder), path.join(root, folder), { recursive: true });
   for (const [file, text] of Object.entries(FILES)) {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     writeFileSync(path.join(root, file), text);

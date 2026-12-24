@@ -93,6 +93,7 @@ What these files are and how to write one: [README.md](README.md).
 - [The Mac's graphics chip draws for browser tests](checks/the-graphics-chip-draws-for-browser-tests.md): processor time of six map specs fell from 326 s to 228 and 213 s (2026-12-19)
 - [A new worktree no longer floods the Mac's file notices](checks/the-mac-s-file-notices-fell-behind.md): a new worktree makes 156 to 211 thousand file changes, from 1,155 to 1,431 thousand; why the service grew to 47 GB is not known (2026-12-24)
 - [A change that leaves the helper program as it was starts none of its tests](checks/the-same-helper-program-starts-no-tests.md): calculated: a setting for development builds starts under a second of tests instead of 5.1 machine minutes (2026-12-25)
+- [The tests that read our Rust sources are kept as programs](checks/the-structure-tests-are-kept-as-programs.md): holding a Rust change to the structure rules: 9 s of processor time instead of 80 on one Mac (2026-12-25)
 - [A browser test run builds the site only when something in it changed](checks/the-website-is-built-once-for-many-tests.md): a repeated build went from 47 s to 0.5 s (2026-10-09)
 - [Tests that measure time run only when somebody asks for them](checks/timing-tests-run-when-named.md): a test that failed two times in four with nothing wrong no longer stops a local run (2026-12-19)
 - [The build checks types with the native compiler](checks/types-are-checked-by-the-native-compiler.md): a repeated build went from 69 to 162 s to 9 to 12 s (2026-11-18)

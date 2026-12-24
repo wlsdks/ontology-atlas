@@ -16,7 +16,7 @@ const PLACES: [&str; 4] = ["app_shell", "transports", "compositions", FEATURES];
 pub const FEATURES: &str = "features";
 /// The crates a transport calls the dispatcher by.
 const DISPATCHER: [&str; 2] = ["act_door", "atlas_contract"];
-const LOWER: &str = "`ATLAS_LOWER_LISTS=1 cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test structure_rules`";
+const LOWER: &str = "`ATLAS_LOWER_LISTS=1 cargo test --manifest-path src-tauri/Cargo.toml -p source-rules --test structure_rules`";
 
 /// The lists that only shrink.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
