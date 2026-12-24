@@ -9,7 +9,8 @@ import { SETTINGS_SECTIONS } from '@/widgets/app-settings-menu/model/settings-se
 
 import { readRouteAddresses } from '../routes/read-route-addresses';
 
-const UI = 'src/widgets/app-settings-menu/ui';
+/** Where rows are drawn: the sheet's panes, and the groups of the features that stand in one folder. */
+const ROW_FOLDERS = ['src/widgets/app-settings-menu/ui', 'src/features'];
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -21,7 +22,7 @@ function sourceFiles(dir: string): string[] {
 
 function anchoredIds(): Set<string> {
   const ids = new Set<string>();
-  for (const file of sourceFiles(UI)) {
+  for (const file of ROW_FOLDERS.flatMap(sourceFiles)) {
     const source = readFileSync(file, 'utf8');
     for (const match of source.matchAll(/(?:settingId|data-setting-id)="([a-z-]+)"/g)) ids.add(match[1]!);
   }

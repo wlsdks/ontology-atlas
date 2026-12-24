@@ -1,4 +1,4 @@
-import { type ComponentType, type ReactNode } from 'react';
+import type { ComponentProps, ComponentType, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { ChevronRight, RotateCcw } from 'lucide-react';
 import { useTranslations } from 'use-intl';
@@ -12,20 +12,16 @@ import { IconButton } from '@/shared/ui/controls/controls';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { withRouteFocus } from '@/shared/ui/routing/route-focus-manager';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
-import { VendorMark } from '@/shared/ui/marks/service-marks/vendor-mark';
+import { SettingsRow as PlainSettingsRow } from '@/shared/ui/settings/settings-rows';
 import { settingsEntryOf } from '../model/catalog';
 import type { SettingId } from '../model/catalog/settings-catalog-entry';
 import { useSettingChanged } from '../model/setting-preference';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import { deadline, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
-export const DETAIL_TOGGLE_CHIP =
-  'justify-self-start border-[color:var(--color-border-soft)] hover:border-[color:var(--color-border-strong)] hover:text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
+export { DETAIL_TOGGLE_CHIP, ProductMark, SETTINGS_SECTION_LABEL, SettingsGroup, SettingsGroupHeading } from '@/shared/ui/settings/settings-rows';
 
 export const RESET_LINK_INK = 'justify-self-start hover:text-[color:var(--color-text-primary)]';
-
-export const SETTINGS_SECTION_LABEL =
-  'font-mono text-label font-[var(--font-weight-signature)] uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-tertiary)]';
 
 export const SETTING_FOCUSABLE =
   'button:not([disabled]), input:not([disabled]), select, textarea, a[href], [tabindex]:not([tabindex="-1"])';
@@ -175,161 +171,16 @@ export function SettingsPaneHead({
   );
 }
 
-export function SettingsGroupHeading({
-  label,
-  trailing,
-  id,
-}: {
-  label: ReactNode;
-  trailing?: ReactNode;
-  id?: string;
-}) {
+/** The shared row, with the changed mark and the reset of the catalog entry it shows. */
+export function SettingsRow({ settingId, label, ...row }: Omit<ComponentProps<typeof PlainSettingsRow>, 'settingId' | 'mark' | 'reset'> & { settingId?: SettingId }) {
   return (
-    <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-      <h3 id={id} className={SETTINGS_SECTION_LABEL}>
-        {label}
-      </h3>
-      {trailing ? <div className="flex items-center gap-2">{trailing}</div> : null}
-    </div>
-  );
-}
-
-export function SettingsGroup({
-  label,
-  trailing,
-  children,
-  testId,
-  as: Card = 'div',
-  cardClassName,
-}: {
-  label?: string;
-  trailing?: ReactNode;
-  children: ReactNode;
-  testId?: string;
-  as?: 'div' | 'ul';
-  cardClassName?: string;
-}) {
-  return (
-    <section aria-label={label} className="min-w-0" data-testid={testId}>
-      {label ? <SettingsGroupHeading label={label} trailing={trailing} /> : null}
-      <Card
-        className={cn(
-          label && 'mt-2',
-          'divide-y divide-[color:var(--color-divider)] overflow-hidden rounded-card bg-[color:var(--color-overlay-2)]',
-          cardClassName,
-        )}
-      >
-        {children}
-      </Card>
-    </section>
-  );
-}
-
-
-function monogramOf(name: string): string {
-  return name
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => Array.from(word)[0]?.toUpperCase() ?? '')
-    .join('');
-}
-
-export function ProductMark({
-  icon,
-  ink,
-  monogram,
-}: {
-  icon?: string | null;
-  ink?: string | null;
-  monogram?: string;
-}) {
-  return (
-    <span className="relative flex shrink-0">
-      <VendorMark src={icon ?? null} ink={ink ?? null} />
-      {!icon && monogram ? (
-        <span
-          aria-hidden
-          data-vendor-mark="monogram"
-          className="absolute inset-0 flex items-center justify-center text-label font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]"
-        >
-          {monogramOf(monogram)}
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
-export function SettingsRow({
-  label,
-  caption,
-  captionTone = 'neutral',
-  captionsByChoice,
-  control,
-  testId,
-  icon,
-  iconInk,
-  monogram,
-  settingId,
-}: {
-  label: string;
-  caption?: string;
-  captionTone?: 'neutral' | 'warning' | 'danger';
-  /** Every caption the row's choices can show: the row keeps the tallest, so a press moves nothing. */
-  captionsByChoice?: readonly string[];
-  control: ReactNode;
-  testId?: string;
-  icon?: string | null;
-  iconInk?: string | null;
-  monogram?: string;
-  settingId?: SettingId;
-}) {
-  const hasMarkSlot = icon !== undefined;
-  return (
-    <div
-      className={cn(
-        'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-4',
-        hasMarkSlot ? 'min-h-16 py-3' : 'min-h-14 py-3',
-      )}
-      data-testid={testId}
-      data-setting-id={settingId}
-    >
-      {hasMarkSlot ? <ProductMark icon={icon} ink={iconInk} monogram={monogram} /> : null}
-      <div className="min-w-0 flex-1 basis-40">
-        <p className="flex flex-wrap items-center gap-x-2 text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
-          {label}
-          <SettingChangedMark settingId={settingId} />
-        </p>
-        {caption ? (
-          <p
-            className={cn(
-              'mt-0.5 break-keep text-body leading-body [overflow-wrap:anywhere]',
-              captionsByChoice && 'grid',
-              captionTone === 'danger'
-                ? 'text-[color:var(--color-status-danger)]'
-                : captionTone === 'warning'
-                  ? 'text-[color:var(--color-status-warning)]'
-                  : 'text-[color:var(--color-text-tertiary)]',
-            )}
-          >
-            {captionsByChoice
-              ? captionsByChoice.map((option) => (
-                  <span key={option} aria-hidden={option !== caption || undefined} className={cn('col-start-1 row-start-1', option !== caption && 'invisible')}>{option}</span>
-                ))
-              : caption}
-          </p>
-        ) : null}
-      </div>
-      <div className="ml-auto flex shrink-0 items-center gap-2">
-        {captionsByChoice ? (
-          <span className="flex min-w-7 justify-end"><SettingResetButton settingId={settingId} label={label} /></span>
-        ) : (
-          <SettingResetButton settingId={settingId} label={label} />
-        )}
-        {control}
-      </div>
-    </div>
+    <PlainSettingsRow
+      {...row}
+      label={label}
+      settingId={settingId}
+      mark={<SettingChangedMark settingId={settingId} />}
+      reset={<SettingResetButton settingId={settingId} label={label} />}
+    />
   );
 }
 

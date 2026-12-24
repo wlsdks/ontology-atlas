@@ -1,9 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { IntlProvider } from 'use-intl';
+import { createTranslator, IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import en from '../../../../../messages/en.json';
-import { AgentActivitySettings } from './AgentActivitySettings';
+import en from '../../../../messages/en.json';
+import ja from '../../../../messages/ja.json';
+import { feature } from '../feature';
+import { AttentionSettings } from './AttentionSettings';
 
 const tauri = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => tauri);
@@ -20,7 +22,7 @@ function desktop(readiness: { platform: string; notifications: string }, notify:
 function renderSettings() {
   return render(
     <IntlProvider locale="en" messages={en}>
-      <AgentActivitySettings />
+      <AttentionSettings />
     </IntlProvider>,
   );
 }
@@ -33,7 +35,7 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-describe('AgentActivitySettings, when Atlas is in the background', () => {
+describe('AttentionSettings', () => {
   it('starts with every moment and delivery on, and says the system decides whether a banner shows', async () => {
     desktop({ platform: 'macos', notifications: 'available' });
     renderSettings();
@@ -118,5 +120,23 @@ describe('AgentActivitySettings, when Atlas is in the background', () => {
     renderSettings();
     expect(await within(row('attention-test')).findByText(/Only the installed app/)).toBeInTheDocument();
     expect(screen.getByTestId('app-settings-attention-test-send')).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('draws every row the settings search opens onto, in its order', () => {
+    desktop({ platform: 'macos', notifications: 'available' });
+    const { container } = renderSettings();
+    const drawn = [...container.querySelectorAll('[data-setting-id]')].map((element) => element.getAttribute('data-setting-id'));
+    expect(drawn).toEqual(feature.settings?.rows.map(({ id }) => id));
+  });
+
+  it.each([
+    ['en', en, 'dock', ['attention-system-notification', 'attention-dock', 'attention-test']],
+    ['ja', ja, 'ドック', ['attention-system-notification', 'attention-dock']],
+    ['en', en, 'waiting', ['attention-waiting', 'attention-finished', 'attention-failed']],
+  ] as const)('gives the search in %s the word a person types', (locale, messages, word, expected) => {
+    const t = createTranslator({ locale, messages });
+    const words = (key: string | undefined) => (key ? t(key as Parameters<typeof t>[0]).toLowerCase() : '');
+    const found = feature.settings?.rows.filter(({ labelKey, keywordsKey }) => `${words(labelKey)} ${words(keywordsKey)}`.includes(word));
+    expect(found?.map(({ id }) => id)).toEqual(expect.arrayContaining([...expected]));
   });
 });

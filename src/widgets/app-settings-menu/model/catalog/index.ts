@@ -1,3 +1,6 @@
+import { FEATURES } from '@/features/listed';
+
+import { SETTINGS_SECTIONS } from '../settings-sections';
 import { ABOUT_CATALOG } from './about';
 import { ADVANCED_CATALOG } from './advanced';
 import { AGENTS_CATALOG } from './agents';
@@ -6,22 +9,28 @@ import { MAP_CATALOG } from './map';
 import { NOTIFY_CATALOG } from './notify';
 import { PRIVACY_CATALOG } from './privacy';
 import { SCREEN_CATALOG } from './screen';
-import type { SettingsCatalogEntry } from './settings-catalog-entry';
+import type { SettingsCatalogEntry, SettingsSectionId } from './settings-catalog-entry';
 import { WORKSHOP_CATALOG } from './workshop';
 import { WORKSPACE_CATALOG } from './workspace';
 
-export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
-  ...SCREEN_CATALOG,
-  ...MAP_CATALOG,
-  ...WORKSHOP_CATALOG,
-  ...LIBRARY_CATALOG,
-  ...NOTIFY_CATALOG,
-  ...AGENTS_CATALOG,
-  ...PRIVACY_CATALOG,
-  ...WORKSPACE_CATALOG,
-  ...ABOUT_CATALOG,
-  ...ADVANCED_CATALOG,
-];
+const BUILT_IN: Readonly<Record<SettingsSectionId, readonly SettingsCatalogEntry[]>> = {
+  screen: SCREEN_CATALOG,
+  map: MAP_CATALOG,
+  workshop: WORKSHOP_CATALOG,
+  library: LIBRARY_CATALOG,
+  notify: NOTIFY_CATALOG,
+  agents: AGENTS_CATALOG,
+  privacy: PRIVACY_CATALOG,
+  workspace: WORKSPACE_CATALOG,
+  about: ABOUT_CATALOG,
+  advanced: ADVANCED_CATALOG,
+};
+
+/** Each section's own rows, then those of the listed features, as the panes draw them. */
+export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = SETTINGS_SECTIONS.flatMap((section) => [
+  ...BUILT_IN[section],
+  ...FEATURES.flatMap(({ settings }) => (settings?.section === section ? settings.rows.map((row) => ({ ...row, section })) : [])),
+]);
 
 const SETTINGS_BY_ID: ReadonlyMap<string, SettingsCatalogEntry> = new Map(
   SETTINGS_CATALOG.map((entry) => [entry.id, entry]),

@@ -22,19 +22,10 @@ const ids = (locale: string, messages: Record<string, unknown>, query: string) =
 
 describe('useSettingsSearchItems', () => {
   it.each([
-    ['en', en, 'dock'],
-    ['en', en, 'notification'],
-    ['ja', ja, 'ドック'],
-    ['ja', ja, 'notification'],
-  ] as const)('finds the background notification rows in %s by the word %s', (locale, messages, query) => {
-    const found = ids(locale, messages, query);
-    expect(found).toContain('attention-system-notification');
-    if (query !== 'notification') expect(found).toContain('attention-dock');
-  });
-
-  it('finds every moment that can call the person back by a moment word', () => {
-    expect(ids('en', en, 'waiting')).toEqual(
-      expect.arrayContaining(['attention-waiting', 'attention-finished', 'attention-failed']),
-    );
+    ['en', en, 'services'],
+    ['ja', ja, 'サーバ'],
+    ['ja', ja, 'services'],
+  ] as const)('finds a row in %s by a word only its keywords hold', (locale, messages, query) => {
+    expect(ids(locale, messages, query)).toContain('folder-connectors');
   });
 });

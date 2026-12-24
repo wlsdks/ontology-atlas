@@ -25,6 +25,7 @@ import {
   type SettingsSearchItem,
 } from '../model/settings-search';
 import { AgentActivitySettings } from './agent-setup/AgentActivitySettings';
+import { FeatureSettings } from './FeatureSettings';
 import { AboutPane } from './panes/AboutPane';
 import { AgentsPane } from './panes/AgentsPane';
 import { LibraryPane } from './panes/LibraryPane';
@@ -499,6 +500,7 @@ export function AppSettingsMenu({
                         ) : (
                           <AboutPane onLeave={leave} />
                         )}
+                        <FeatureSettings section={section} />
                       </>
                     )}
                   </div>
