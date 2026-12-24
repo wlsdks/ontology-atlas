@@ -219,7 +219,7 @@ export function useManualWriteUndo({
       kept.count += 1;
       const id = kept.count;
       kept.write = { id, slug, name, folder: folderRef.current, files, chosen };
-      kept.undoToastId = toast.show(typeof message === "function" ? message() : message, "success", { label: t("manualWrite.undo"), onClick: () => void undo(id) }, { offer: documentNotice(slug) });
+      kept.undoToastId = toast.show(typeof message === "function" ? message() : message, "success", { label: t("manualWrite.undo"), onClick: () => void undo(id), undoes: true }, { offer: documentNotice(slug) });
       return true;
     },
     [readText, t, toast, undo, withdrawUndoToast],

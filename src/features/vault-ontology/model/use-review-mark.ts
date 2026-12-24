@@ -36,6 +36,8 @@ type ReviewedDocument = Pick<VaultDoc, 'slug' | 'title' | 'mtime' | 'frontmatter
 const NO_MARKS: ReviewMarks = {};
 const NONE: ReadonlySet<string> = new Set();
 
+const offerOf = (identity: string | null, slug: string) => `review:${identity}:${slug}`;
+
 function reviewKeysOf(doc: ReviewedDocument): ReviewPatch {
   const read = (key: keyof ReviewPatch) => (typeof doc.frontmatter[key] === 'string' ? (doc.frontmatter[key] as string) : null);
   return { review_state: read('review_state'), review_note: read('review_note'), reviewed_by: read('reviewed_by'), reviewed_at: read('reviewed_at'), reviewed_digest: read('reviewed_digest') };
@@ -110,9 +112,10 @@ export function useReviewMark() {
     if (isBack) {
       const { [slug]: _undone, ...rest } = written.current;
       keep(rest);
+      dismiss.current(offerOf(identity, slug));
     }
     setUndoing((now) => new Set([...now].filter((other) => other !== slug)));
-  }, [keep, saveDoc, saving]);
+  }, [identity, keep, saveDoc, saving]);
 
   /** `keysOf` gives the review keys to write; a second press waits for nothing it asks. */
   const press = useCallback(async (doc: ReviewedDocument, keysOf: () => Promise<ReviewPatch>, settled: boolean, message: string, name = doc.title) => {
@@ -130,9 +133,9 @@ export function useReviewMark() {
     });
     if (!mark) return;
     keep({ ...written.current, [doc.slug]: mark });
-    const offer = `review:${identity}:${doc.slug}`;
+    const offer = offerOf(identity, doc.slug);
     offers.current.add(offer);
-    toast.show(message, 'success', { label: t('undo'), onClick: () => void undo(doc.slug) }, { description: name, offer });
+    toast.show(message, 'success', { label: t('undo'), onClick: () => void undo(doc.slug), undoes: true }, { description: name, offer });
   }, [fileHandles, identity, keep, saveDoc, saving, t, toast, undo]);
 
   /** `waited`: the document was listed for this review. `message` says what the press did when it is more than that, `name` what the pressed row calls the concept. */

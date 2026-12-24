@@ -22,6 +22,6 @@ export function useConceptSetRemoval(
         toast.show(t('undoFailed', { name }), 'error', undefined, { offer });
       }
     };
-    toast.show(t('deleted', { name }), 'success', { label: t('undo'), onClick: () => void undo() }, { offer });
+    toast.show(t('deleted', { name }), 'success', { label: t('undo'), onClick: () => void undo(), undoes: true }, { offer });
   };
 }

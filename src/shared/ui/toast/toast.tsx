@@ -37,6 +37,8 @@ type ToastTone = 'success' | 'info' | 'warning' | 'error';
 interface ToastAction {
   label: string;
   onClick: () => void;
+  /** This action takes an act back, so ⌘Z presses it too (`pressNewestUndo`), also once the notice has faded. */
+  undoes?: boolean;
 }
 
 interface ToastMetadata {
@@ -249,6 +251,22 @@ let boxes = 0;
 const offering = new Set<string>();
 const waiting = new Map<string, () => void>();
 
+/** The newest act a notice offered to take back. It outlives the notice, and goes when the offer is withdrawn or pressed. */
+let newestUndo: { box: string; press: () => void } | null = null;
+
+function withdrawUndo(box: string): void {
+  if (newestUndo?.box === box) newestUndo = null;
+}
+
+/** Presses the newest Undo a notice offered, as its button would; `false` when there is none. */
+export function pressNewestUndo(): boolean {
+  if (newestUndo === null) return false;
+  const { box, press } = newestUndo;
+  takeDown(box);
+  press();
+  return true;
+}
+
 /** A box that starts to leave no longer stands for its notice. */
 function left(box: string): void {
   for (const [notice, id] of standing) if (id === box) standing.delete(notice);
@@ -259,6 +277,7 @@ function left(box: string): void {
 }
 
 function takeDown(box: string): void {
+  withdrawUndo(box);
   left(box);
   sonnerToast.dismiss(box);
 }
@@ -273,6 +292,7 @@ export function useOffersLeaveWith(scope: string | null): void {
   useEffect(() => {
     if (stood.current.scope !== scope) {
       waiting.clear();
+      newestUndo = null;
       for (const id of stood.current.offers) takeDown(id);
     }
     stood.current = { scope, offers: toasts.filter((shown) => shown.action).map((shown) => String(shown.id)) };
@@ -336,6 +356,8 @@ export function useToast(): ToastApi {
       standing.set(notice, id);
       if (action && !metadata?.waits) offering.add(id);
       else offering.delete(id);
+      if (action?.undoes) newestUndo = { box: id, press: action.onClick };
+      else withdrawUndo(id);
       const options = {
         id,
         // sonner keeps what the box held before unless it is told otherwise.
@@ -349,6 +371,7 @@ export function useToast(): ToastApi {
               returnFocus(event.currentTarget);
               // The press takes the box away, so what the action says next needs another one.
               left(id);
+              withdrawUndo(id);
               action.onClick();
             },
           },

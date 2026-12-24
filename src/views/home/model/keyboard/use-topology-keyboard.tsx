@@ -12,6 +12,7 @@ import { useFirstRunNoFolderSettled } from "@/features/first-run-starter";
 import { useClaimShellKey } from "@/shared/lib/keyboard/shell-key-claims";
 import { useTypingShortcuts } from "@/shared/lib/keyboard/use-typing-shortcut";
 import { useScreenEscape } from "@/shared/lib/overlays/escape-layers";
+import { pressNewestUndo } from "@/shared/ui";
 import { useCallback } from "react";
 import { shouldSuppressGlobalShortcuts } from "../../lib/keyboard/blocking-surface";
 import { resolveTopologyEscLadderAction } from "../../lib/keyboard/topology-esc-ladder";
@@ -187,6 +188,7 @@ export function useTopologyKeyboard({
       onFire: () => {
         // An edit on its way still has its form open, and this press is about that edit.
         if (shortcutsSuppressed && !handEditOnItsWay()) return;
+        if (!handEditOnItsWay() && pressNewestUndo()) return;
         undoLastManualWrite();
       },
     },

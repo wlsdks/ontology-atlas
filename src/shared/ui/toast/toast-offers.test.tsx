@@ -1,7 +1,7 @@
-import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
 
-import { ToastProvider, useOffersLeaveWith, useSaidElsewhere, useToast } from './toast';
+import { pressNewestUndo, ToastProvider, useOffersLeaveWith, useSaidElsewhere, useToast } from './toast';
 
 function Shell({ folder }: { folder: string }) {
   useOffersLeaveWith(folder);
@@ -122,4 +122,31 @@ it('leaves nothing of what a box said before in what it says now', async () => {
   expect(screen.queryByText('Not saved')).toBeNull();
   expect(screen.queryByText('a.md')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Again' })).toBeNull();
+});
+
+it('presses the newest Undo from the keyboard once, also when its notice was closed, and none that was withdrawn or left with its folder', async () => {
+  const { rerender } = render(app('/a'));
+  const api = renderHook(() => useToast()).result.current;
+  const [older, newer] = [vi.fn(), vi.fn()];
+  const offer = (name: string, press: () => void) => act(() => void api.show(name, 'success', { label: 'Undo', onClick: press, undoes: true }, { offer: name }));
+  offer('Renamed', older);
+  offer('Reviewed', newer);
+  act(() => void api.show('Opened', 'info', { label: 'Open', onClick: () => {} }));
+  const box = (await screen.findByText('Reviewed')).closest('li')!;
+  fireEvent.click(within(box).getByRole('button', { name: 'Close notification' }));
+  act(() => void expect(pressNewestUndo()).toBe(true));
+  expect(newer).toHaveBeenCalledOnce();
+  expect(older).not.toHaveBeenCalled();
+  expect(pressNewestUndo()).toBe(false);
+
+  offer('Withdrawn', older);
+  act(() => api.dismiss('Withdrawn'));
+  expect(pressNewestUndo()).toBe(false);
+
+  offer('Of the folder left', older);
+  await screen.findByText('Of the folder left');
+  rerender(app('/b'));
+  await waitFor(() => expect(screen.queryByText('Of the folder left')).toBeNull());
+  expect(pressNewestUndo()).toBe(false);
+  expect(older).not.toHaveBeenCalled();
 });
