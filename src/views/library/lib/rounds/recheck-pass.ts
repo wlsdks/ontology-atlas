@@ -11,7 +11,7 @@ import {
   type RecheckCandidate,
   type TakenConcept,
 } from "@/features/library-rounds";
-import type { RecheckCommitResult, RecheckDiff, RecheckDiffRequest, RecheckDocumentWrite, RecheckGitState } from "@/shared/lib/git/tauri-recheck";
+import type { RecheckCommitResult, RecheckDiff, RecheckDocumentWrite, RecheckGitState } from "@/shared/lib/git/tauri-recheck";
 
 import type { SourceRead } from "./agent-turn-summary";
 import type { PassEntryStart } from "./round-pass-entry";
@@ -39,7 +39,7 @@ export interface RecheckPassPorts {
   /** `codePaths` are in `source`, a connected code folder, or with `null` in the repository around the folder. */
   uncommitted(vaultPaths: readonly string[], codePaths: readonly string[], source: string | null): Promise<string[] | null>;
   readDocument(path: string): Promise<string | null>;
-  diffs(requests: readonly RecheckDiffRequest[], maxLines: number): Promise<RecheckDiff[] | null>;
+  diffs(requests: readonly { commit: string; path: string; earlierNames: readonly string[]; source: string | null }[], maxLines: number): Promise<RecheckDiff[] | null>;
   agentTurn(brief: string): Promise<RecheckTurn>;
   commit(input: { roundId: string; passId: string; expectedHead: string; message: string; documents: readonly RecheckDocumentWrite[] }): Promise<RecheckCommitResult | null>;
 }
