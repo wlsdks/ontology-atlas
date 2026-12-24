@@ -4,7 +4,7 @@ import { gitHeldTexts, gitPutBack } from "@/shared/lib/git/repository/discard";
 import { gitRestoreFile, type GitRestoreOver } from "@/shared/lib/git/tauri-git";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
-import { overAgreed, putBackOf, type RestoreSaid, type UnheldQuestion } from "./restore-said";
+import { backAfter, overAgreed, putBackOf, type RestoreSaid, type UnheldQuestion } from "./restore-said";
 import type { FollowedStep, WorkbenchSelection } from "./use-workbench-selection";
 
 export type RestoreDocument = (
@@ -124,7 +124,7 @@ export function useGitRestore({
       } else if (said.kind === "done" && said.wasDeleted) {
         setRestoreSaid(null);
       } else {
-        setRestoreSaid({ kind: "back", path });
+        setRestoreSaid(backAfter(said));
         showPending(path);
       }
       await refresh();

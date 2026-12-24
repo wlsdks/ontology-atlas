@@ -113,6 +113,17 @@ impl Left {
         })
     }
 
+    /// Whether it is a plain file that holds exactly `bytes`.
+    pub(in super::super) fn has_text(&self, bytes: &[u8]) -> bool {
+        let Self::Something(told) = self else {
+            return false;
+        };
+        let hash = sha256_hex(bytes);
+        [true, false]
+            .map(|can_run| format!("file {can_run} {hash}"))
+            .contains(told)
+    }
+
     /// Whether `now` is what the act left.
     pub(in super::super) fn is_still(&self, now: &Self) -> bool {
         *self != Self::Unknown && self == now

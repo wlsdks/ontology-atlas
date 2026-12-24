@@ -328,6 +328,10 @@ export type GitRestoreResult =
       putBack: number | null;
       /** What stood there went to the Trash. */
       trashed: boolean;
+      /** Its text was staged, and is so no more, nor after Put back. */
+      wasStaged: boolean;
+      /** The restored text stays staged, since another Git held the index all the while. */
+      stillStaged: boolean;
     }
   /** No room to hold the text, and nothing changed. Asked again with `unheld`, it goes there. */
   | { state: 'noRoom'; goes: 'trash' | 'lost' };

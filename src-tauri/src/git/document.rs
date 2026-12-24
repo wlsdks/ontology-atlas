@@ -12,11 +12,11 @@ use super::changes::{FolderChanges, PorcelainRow, classify_change, file_time, ge
 use super::discard::take_up_unfinished;
 use super::held_text::{Left, OnlyAct};
 use super::repo::{require_repo_root, unfinished, vault_pathspec};
-use super::runner::{filtered_files, refuse_filtered, run_git, run_git_write};
+use super::runner::{filtered_files, refuse_filtered, run_git};
 use crate::app_shell::trash::system_trash;
 use crate::coded_error::coded;
 use crate::vault::GrantedVault;
-use replacing::{Replaced, Replacing, Unheld};
+use replacing::{Replaced, Replacing, Staged, Unheld};
 use withheld::{FileOnDisk, GuardedChange, Withheld, is_secret_name, read_without_links};
 
 mod replacing;
@@ -253,6 +253,10 @@ pub enum GitRestoreResult {
         put_back: Option<u32>,
         /// What stood there went to the Trash.
         trashed: bool,
+        /// Its text was staged, and is so no more, nor after Put back.
+        was_staged: bool,
+        /// The restored text stays staged, since another Git held the index all the while.
+        still_staged: bool,
     },
     /// There is no room to hold the text, and nothing changed. Asked again with
     /// [`RestoreOver::Unheld`], it goes there.
@@ -457,26 +461,6 @@ fn refuse_unfinished(repo_root: &Path) -> Result<(), String> {
     }
 }
 
-/// After the version of another commit: the index has the last commit's text again, so that putting
-/// the replaced text back leaves no third one staged. Whether the document differs from that commit.
-fn unstage(repo_root: &Path, repo_rel: &str) -> Result<bool, String> {
-    let is_staged = |row: &PorcelainRow| !matches!(row.index, ' ' | '?');
-    let row = || -> Result<Option<PorcelainRow>, String> {
-        let rows = get_folder_changes(repo_root, repo_rel)?.rows;
-        Ok(rows.into_iter().find(|row| row.path == repo_rel))
-    };
-    let found = row()?;
-    if !found.as_ref().is_some_and(is_staged) {
-        return Ok(found.is_some());
-    }
-    let args = ["restore", "--source=HEAD", "--staged", "--", repo_rel];
-    let run = run_git_write(repo_root, &args)?;
-    if !run.success {
-        log::warn!("git: a restored document stays staged: {}", run.stderr);
-    }
-    Ok(row()?.is_some())
-}
-
 /// Restores one document to `source`, uncommitted, and holds what it replaces for Put back. Refuses an untracked path
 /// (restoring would delete it), a missing source, a changed `uid`/`slug`/`merged_uids`,
 /// an unreadable file, since `git restore` is identity-blind, a file that is no longer
@@ -569,34 +553,39 @@ pub fn git_restore_file(
             return Err(coded("restore-changed-since", ""));
         }
 
+        let staged = match row.map(|row| row.index) {
+            None | Some(' ' | '?') => Staged::Nothing,
+            Some('A') => Staged::New,
+            Some(_) => Staged::Changed,
+        };
         let guard = GuardedChange::uncommitted(&repo_root, &vault_dir, &vault_spec);
         let replacing = Replacing {
             repo_root: &repo_root,
             path: &repo_rel,
             source: &src,
             seen,
+            staged,
             over,
             is_withheld: is_secret_name(&repo_rel)
                 || guard.map_or(true, |guard| guard.would_print(&repo_rel)),
         };
-        let (put_back, trashed, restored) = match replacing.run(&*system_trash())? {
-            Replaced::Done {
-                put_back,
-                is_trashed,
-                is_another,
-            } => (put_back, is_trashed, is_another),
+        let done = match replacing.run(&*system_trash())? {
+            Replaced::Done(done) => done,
             Replaced::NoRoom(goes) => return Ok(GitRestoreResult::NoRoom { goes }),
         };
-        // The document is written by now, so what cannot be read or unstaged is no failure of the restore.
-        let uncommitted = unstage(&repo_root, &repo_rel).unwrap_or(true);
+        // The document is written by now, so a status that cannot be read is no failure of the restore.
+        let uncommitted = get_folder_changes(&repo_root, &repo_rel)
+            .map_or(true, |after| after.rows.iter().any(|r| r.path == repo_rel));
         Ok(GitRestoreResult::Done {
-            restored,
+            restored: done.is_another,
             uncommitted,
             path: repo_rel,
             source: src,
             previous_status,
-            put_back,
-            trashed,
+            put_back: done.put_back,
+            trashed: done.is_trashed,
+            was_staged: staged != Staged::Nothing,
+            still_staged: done.is_still_staged,
         })
     })
 }

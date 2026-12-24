@@ -23,7 +23,8 @@ export type RestoreSaid =
       others: number;
       result: Extract<GitRestoreResult, { state: "done" }>;
     }
-  | { kind: "back"; path: string }
+  /** `wasStaged`: only the text came back, not its place among the staged changes. */
+  | { kind: "back"; path: string; wasStaged: boolean }
   | { kind: "notBack"; path: string; putBack: number; why: Exclude<GitPutBackAnswer, { state: "back" }> }
   | { kind: "failed"; error: unknown };
 
@@ -31,6 +32,10 @@ export type RestoreSaid =
 export function putBackOf(said: RestoreSaid | null): number | null {
   if (said?.kind === "done") return said.result.putBack;
   return said?.kind === "notBack" && said.why.state === "changedSince" ? said.putBack : null;
+}
+
+export function backAfter(said: Exclude<RestoreSaid, { kind: "failed" }>): RestoreSaid {
+  return { kind: "back", path: said.path, wasStaged: said.kind === "done" && said.result.wasStaged };
 }
 
 /** The question's own goes back with it, where the shown document still has the time it was asked about. */

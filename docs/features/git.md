@@ -262,7 +262,9 @@ the last commit has it. Both hold the text they replace as Discard in the
 Repository tab does: *Put back* stands beside the result, and the text is listed
 under the files that can be put back. With no room for it, nothing is replaced
 until the person agrees that it goes to the Trash, or is lost where there is
-none.
+none. The same question comes where the Git folder lies on another disk than
+the files, since nothing can be held there. Text that was staged comes back
+unstaged, and *Put back* says so.
 
 Both leave a document alone when it changed since the page read it, while a
 merge or the like is unfinished, when the document is in conflict, and when Git

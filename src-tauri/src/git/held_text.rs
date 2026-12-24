@@ -28,10 +28,12 @@ mod put_back;
 mod standing;
 #[cfg(test)]
 mod tests;
+mod version;
 
-pub(super) use aside::{Aside, is_free, move_exclusively, on_another_disk};
+pub(super) use aside::{Aside, is_free, is_on_the_disk_of_git, move_exclusively, on_another_disk};
 pub(super) use only_act::OnlyAct;
 pub(super) use standing::{Left, Standing};
+pub(super) use version::{Version, text_as_written};
 
 /// All the texts held at one time, whatever the repository.
 pub(super) const MOST_HELD: usize = 8 * 1024 * 1024;
@@ -40,8 +42,9 @@ pub(super) const MOST_HELD: usize = 8 * 1024 * 1024;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) enum Act {
-    /// Restore too, which discards the text it replaces.
     Discard,
+    /// The version of an earlier commit in the place of a document.
+    Restore,
     /// A side chosen for a file in conflict that somebody had edited.
     Side,
     Abort,
@@ -52,13 +55,14 @@ impl Act {
     fn mark(self) -> &'static str {
         match self {
             Self::Discard => "discard",
+            Self::Restore => "restore",
             Self::Side => "side",
             Self::Abort => "abort",
         }
     }
 
     fn of_mark(mark: &str) -> Option<Self> {
-        let acts = [Self::Discard, Self::Side, Self::Abort];
+        let acts = [Self::Discard, Self::Restore, Self::Side, Self::Abort];
         acts.into_iter().find(|act| act.mark() == mark)
     }
 }

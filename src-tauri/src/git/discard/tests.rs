@@ -685,6 +685,7 @@ fn a_file_that_the_trash_keeps_is_said_to_be_there() {
     for is_told in [true, false] {
         let planted = repository(&[("a.txt", "one\n")]);
         let mine = too_much(&planted, "a.txt");
+        planted.git(&["add", "a.txt"]);
         let folder = planted.beside("trash");
         let trash = LocksTheIndex {
             planted: &planted,
@@ -719,7 +720,7 @@ fn an_index_locked_half_way_leaves_nothing_of_the_last_commit() {
     crate::test_program::write_stand_in(
         &programs.join("git"),
         &format!(
-            "PATH='{}'; export PATH\ncase \" $* \" in *' --worktree '*) git \"$@\"; code=$?; \
+            "PATH='{}'; export PATH\ncase \" $* \" in *' cat-file --filters '*) git \"$@\"; code=$?; \
              : > '{}'; exit $code;; esac\nexec git \"$@\"",
             std::env::var("PATH").unwrap(),
             planted.work.join(".git/index.lock").display(),
