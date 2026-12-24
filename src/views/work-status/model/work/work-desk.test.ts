@@ -242,6 +242,36 @@ describe('ending and taking off', () => {
     expect(desk.read()).toMatchObject({ takenOffAtMs: {}, refusal: { task: startedTask.id, why: { is: 'busy' } } });
   });
 
+  it('forgets what was taken off as the screen is left, where the way back stood', async () => {
+    const { desk, link } = deskOver([startedTask]);
+    await desk.refresh();
+    desk.takeOff(startedTask.id);
+    await desk.leave();
+    expect(link.takeOff).toHaveBeenCalledExactlyOnceWith(startedTask.id);
+  });
+
+  it('still says why a task stayed on the list once that task is opened', async () => {
+    const why = { is: 'lineStays', reason: 'read-only' } as const;
+    const { desk } = deskOver([startedTask], { takeOff: vi.fn(async () => ({ is: 'refused', why }) as const) });
+    await desk.refresh();
+    desk.takeOff(startedTask.id);
+    await desk.forget(startedTask.id);
+    desk.openTask(startedTask.id);
+    expect(desk.read().refusal).toEqual({ task: startedTask.id, why });
+  });
+
+  it('clears the damaged notes and no other, and says when one stayed', async () => {
+    const lost = vi.fn(async () => ({ is: 'done' as const, value: [{ id: 'a', why: 'damaged' as const }, { id: 'b', why: 'writtenByNewerAtlas' as const }, { id: null, why: 'unreadable' as const }] }));
+    const { desk, link } = deskOver([], { lost });
+    await desk.readLost();
+    await desk.clearLost();
+    expect(link.takeOff).toHaveBeenCalledExactlyOnceWith('a');
+    expect(desk.read().isLostKeptOn).toBe(false);
+    vi.mocked(link.takeOff).mockResolvedValueOnce({ is: 'refused', why: { is: 'lineStays', reason: 'read-only' } });
+    await desk.clearLost();
+    expect(desk.read().isLostKeptOn).toBe(true);
+  });
+
   it('ends without a question only what is known to run nothing', async () => {
     const { desk, runsProgram } = deskOver([]);
     expect(await desk.runsNothing(['s1'])).toBe(false);

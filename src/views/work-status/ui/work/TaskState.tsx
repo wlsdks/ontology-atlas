@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
+import { useFormatter, useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { newestStepOf } from '@/shared/lib/work-status/signals/running-board';
@@ -10,6 +10,7 @@ import type { ListRow } from '../sessions/list-layout';
 import { RunningBar } from '../sessions/StateWord';
 import { useAge } from '../sessions/use-age';
 import { useSecondsSince } from './use-seconds-since';
+import { lostPlaceOf, usePlaceWords } from './use-place-words';
 import { waitsForPerson } from './work-rows';
 
 const LINE_CLASS = 'flex h-5 min-w-0 items-center gap-2 text-label leading-label tabular-nums text-[color:var(--color-text-secondary)]';
@@ -94,14 +95,21 @@ function SessionState({ session, workingSinceMs, nowMs }: { session: ListRow; wo
 }
 
 /** A task's second line: what its agent does, or its branch while Monitor has not read the agent. */
-export function TaskState({ task, session, isStopping, endedAtMs, spell, nowMs }: { task: StartedTask; isStopping: boolean; session: ListRow | null; endedAtMs: number | null; spell: TaskSpell; nowMs: number }) {
+export function TaskState({ task, session, isStopping, stayedListed, endedAtMs, spell, nowMs }: { task: StartedTask; isStopping: boolean; stayedListed: boolean; session: ListRow | null; endedAtMs: number | null; spell: TaskSpell; nowMs: number }) {
   const t = useTranslations('workStatus');
+  const format = useFormatter();
+  const placeWords = usePlaceWords();
   const said = () => {
+    if (stayedListed) return <span className="truncate">{t('startWork.stayedListed')}</span>;
     if (isStopping) return <span className="truncate">{t('startWork.stopping')}</span>;
     if (task.phase.is === 'failed') return <span className="truncate text-[color:var(--workshop-act-text)]">{t('startWork.notStarted')}</span>;
     if (task.phase.is === 'making') return <Making startedAt={task.startedAt} />;
     if (session !== null && waitsForPerson(session)) return <SessionState session={session} workingSinceMs={null} nowMs={nowMs} />;
     if (hasEnded(task)) {
+      const lost = lostPlaceOf(task);
+      if (lost) return <span className="truncate">{placeWords(task, lost).short}</span>;
+      // One of an earlier run: when it stopped is not known, when it began is.
+      if (task.terminals.length === 0 && endedAtMs === null) return <><Square /><span className="truncate">{t('startWork.begun', { age: format.relativeTime(task.startedAt, Math.max(nowMs, task.startedAt)) })}</span></>;
       return endedAtMs === null
         ? <><Square /><span className="truncate">{t('startWork.ended')}</span></>
         : <Sentence mark={<Square />} text={(age) => t('row.finished', { age })} sinceMs={endedAtMs} nowMs={nowMs} />;

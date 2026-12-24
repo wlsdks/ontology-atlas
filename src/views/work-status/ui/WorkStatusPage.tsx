@@ -115,7 +115,7 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
 
   /** A folder that cannot be read takes the place of a new task alone: the tasks started before stay in reach. */
   const beside = (page: ReactNode, says: string) =>
-    WorkScreen && search.view === undefined ? <StartedTasks root={root ?? ''} vaultRoot={vaultRoot} search={search} chooseButton={chooseButton} unusable={{ says, withoutTasks: page, unknown: stagePage(null) }} /> : page;
+    WorkScreen && search.view === undefined ? <StartedTasks root={root ?? ''} vaultRoot={vaultRoot} search={search} chooseButton={chooseButton} onChooseFolder={() => void chooseRepository()} unusable={{ says, withoutTasks: page, unknown: stagePage(null) }} /> : page;
 
   // The exported page and the first client frame hold the header alone; the bridge answers after hydration.
   if (!native || !rootKnown) return stagePage(null);
@@ -163,14 +163,15 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
       isStopped={failure === 'stopped'}
       isChosenHere={chosen !== null}
       chooseButton={chooseButton}
+      onChooseFolder={choose}
     />
   );
 }
 
 /** The tasks Atlas started, where no repository can be read. Nothing else is read, and none of the folder's name is said of them. */
-function StartedTasks({ unusable, chooseButton, ...read }: Pick<MonitorRead, 'root' | 'vaultRoot' | 'search'> & { unusable: UnusableFolder; chooseButton: ReactNode }) {
+function StartedTasks({ unusable, chooseButton, onChooseFolder, ...read }: Pick<MonitorRead, 'root' | 'vaultRoot' | 'search'> & { unusable: UnusableFolder; chooseButton: ReactNode; onChooseFolder: () => void }) {
   const monitor = useMonitor({ ...read, snapshot: null, codeFolder: null, isUsable: false });
-  return WorkScreen && <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={null} chooseRepository={chooseButton} unusable={unusable} /></Suspense>;
+  return WorkScreen && <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={null} chooseRepository={chooseButton} onChooseFolder={onChooseFolder} unusable={unusable} /></Suspense>;
 }
 
 /** The system whose missing reads leave this tab with nothing to draw but that fact. */
@@ -187,7 +188,7 @@ function BoardAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
 }
 
 /** The four tabs of one repository under one toolbar. */
-function MonitorScreen({ conflicts, isStopped, isChosenHere, chooseButton, ...read }: MonitorRead & { conflicts: number; isStopped: boolean; isChosenHere: boolean; chooseButton: ReactNode }) {
+function MonitorScreen({ conflicts, isStopped, isChosenHere, chooseButton, onChooseFolder, ...read }: MonitorRead & { conflicts: number; isStopped: boolean; isChosenHere: boolean; chooseButton: ReactNode; onChooseFolder: () => void }) {
   const t = useTranslations('workStatus');
   const { heldSinceMs = null } = read;
   const monitor = useMonitor(read);
@@ -207,7 +208,7 @@ function MonitorScreen({ conflicts, isStopped, isChosenHere, chooseButton, ...re
         {heldSinceMs === null ? null : <BoardAge sinceMs={heldSinceMs} nowMs={monitor.nowMs} />}
       </div>
     ) : null;
-    return <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={notice} chooseRepository={isChosenHere ? chooseButton : null} /></Suspense>;
+    return <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={notice} chooseRepository={isChosenHere ? chooseButton : null} onChooseFolder={onChooseFolder} /></Suspense>;
   }
   return (
     <main

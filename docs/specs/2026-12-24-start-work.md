@@ -139,8 +139,8 @@ read yet", and the file patterns in a repository not ours.
 5. When they press **End**, the programs end. It asks first only while something runs. The row stays with **Continue** and
    `takeOff`, which removes the row and no file and can be put back.
 6. When Claude Code ends by itself, the shell goes on and `agentEnded` stands over it with **Continue**, which opens Claude in
-   a new tab, so nothing in that shell is touched. When Atlas was quit, updated or crashed, the row says `stopped`, and
-   **Continue** opens the same conversation. Plain terminals start fresh.
+   a new tab, so nothing in that shell is touched. When Atlas was quit, updated or crashed, the row says when the work
+   began (`begun`), and **Continue** opens the same conversation. Plain terminals start fresh.
 
 ## The folder
 
@@ -220,7 +220,10 @@ Website: none. Windows and Linux: `macOnly`, with the list and the three views a
 | Claude Code ended by itself | `agentEnded` over the shell | `continue`, or type in the shell |
 | Working, waiting, quiet | Monitor's state, up to 10 s late | open it |
 | No file changed | `pane.none` | nothing to do |
-| Ended; stopped | `ended`; `stopped` | `continue`, `takeOff` |
+| Ended; of an earlier run | `ended`; `begun` in the row, `resting` in the middle | `continue`, `takeOff` |
+| Its folder is not where it was | `placeWord` in the row, `place` in the middle, one entry each | the one step the words name |
+| A second conversation | `otherConversation`, once the work rests | copy the command that opens it |
+| Kept lines that cannot be read | `lost`, under the list | clear the damaged ones |
 | No commit; Git refused | `fail.noCommit`; `fail.folder`, or `fail.leftover` naming what is left. The text stays | try again |
 | Setup hook failed | `fail.setup`; the agent starts all the same | read the lines |
 | Claude Code or shell missing | `fail.agent`, `fail.shell`; the folder stays | `again` |
@@ -378,3 +381,6 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
   worktree, and nothing stands at the folder.
 - 2026-12-25: masking keeps fewer words when in doubt. After a word like password or token the next word goes, a secret or
   not, and after a mask no word stays that may be the end of the secret. A name the person types is masked the same way.
+- 2026-12-25: slice 3, the screen. A row says when the work began, since nobody saw when it stopped. A moved folder gets the
+  command that moves it back, because Claude Code finds the conversation only in the first place. "Cannot tell" is never
+  worded as gone. What was taken off the list is forgotten as the screen is left, or it would be back after a restart.

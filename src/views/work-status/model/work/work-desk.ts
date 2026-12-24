@@ -1,5 +1,5 @@
 import { sleep } from '@/shared/lib/scheduling/sleep';
-import type { StartedTask, StartedWorkLink, StartedWorkRefusal, StartPreview, StartRequest, TaskTerminal, TerminalSize, Told } from '@/shared/lib/started-work/started-work-link';
+import type { LostLine, StartedTask, StartedWorkLink, StartedWorkRefusal, StartPreview, StartRequest, TaskTerminal, TerminalSize, Told } from '@/shared/lib/started-work/started-work-link';
 
 import type { SessionHue } from '../monitor-view';
 
@@ -77,6 +77,10 @@ export interface DeskState {
   stillRun: Readonly<Record<string, number>>;
   /** Why the last press on a task did nothing. */
   refusal: { task: string; why: StartedWorkRefusal } | null;
+  /** Kept tasks of an earlier run that could not be read, so the list lacks them. */
+  lost: readonly LostLine[];
+  /** The person pressed to clear the damaged ones, and at least one stayed. */
+  isLostKeptOn: boolean;
 }
 
 /** `open` when the box for a new task is shown. */
@@ -140,7 +144,7 @@ export function stageContinues(task: StartedTask, shown: DeskState['shown']): bo
  * screen ends and forgets nothing: every listed terminal stays open and read, shown or not.
  */
 export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, runsProgram, now, newId }: DeskParts<Shown>) {
-  let state: DeskState = { tasks: null, open: null, isPlaced: false, shown: {}, answered: new Set(), begun: new Set(), answeredBack: new Set(), endedAtMs: {}, startingSinceMs: {}, workingSinceMs: {}, boxes: { [NEW_TASK]: { ...boxOf({}, ''), id: newId() } }, stopping: new Set(), takenOffAtMs: {}, stillRun: {}, refusal: null };
+  let state: DeskState = { tasks: null, open: null, isPlaced: false, shown: {}, answered: new Set(), begun: new Set(), answeredBack: new Set(), endedAtMs: {}, startingSinceMs: {}, workingSinceMs: {}, boxes: { [NEW_TASK]: { ...boxOf({}, ''), id: newId() } }, stopping: new Set(), takenOffAtMs: {}, stillRun: {}, refusal: null, lost: [], isLostKeptOn: false };
   const listeners = new Set<() => void>();
   const terminals = new Map<string, Shown>();
   const hues = new Map<string, SessionHue>();
@@ -215,6 +219,21 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     if (told.is === 'done') take(told.value);
     // Another system has no task, which is known, and not still being asked.
     else if (told.why.is === 'notSupportedHere' && state.tasks === null) take([]);
+  }
+
+  async function readLost() {
+    const told = await link.lost();
+    if (told.is === 'done' && (told.value.length > 0 || state.lost.length > 0)) set({ lost: told.value });
+  }
+
+  /** Rust forgets the task and its kept line; from here on nothing puts it back. */
+  async function forget(id: string) {
+    const told = await link.takeOff(id);
+    if (told.is === 'refused') {
+      const { [id]: _back, ...takenOffAtMs } = state.takenOffAtMs;
+      set({ takenOffAtMs, refusal: { task: id, why: told.why } });
+    }
+    await refresh();
   }
 
   async function closeTerminal(id: string) {
@@ -366,13 +385,20 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       const { [id]: _back, ...takenOffAtMs } = state.takenOffAtMs;
       set({ takenOffAtMs, open: id });
     },
-    async forget(id: string) {
-      const told = await link.takeOff(id);
-      if (told.is === 'refused') {
-        const { [id]: _back, ...takenOffAtMs } = state.takenOffAtMs;
-        set({ takenOffAtMs, refusal: { task: id, why: told.why } });
-      }
+    forget,
+    /** Answers with why the name was not taken. The list says it as Rust kept it, without its secrets. */
+    async rename(id: string, name: string): Promise<StartedWorkRefusal | null> {
+      const told = await link.rename(id, name);
       await refresh();
+      return told.is === 'refused' ? told.why : null;
+    },
+    readLost,
+    /** Removes the notes that cannot be read. One a newer Atlas wrote is that Atlas's to read. */
+    async clearLost() {
+      const damaged = state.lost.flatMap(({ id, why }) => (why === 'damaged' && id !== null ? [id] : []));
+      const told = await Promise.all(damaged.map((id) => link.takeOff(id)));
+      set({ isLostKeptOn: told.some(({ is }) => is === 'refused') });
+      await readLost();
     },
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -382,12 +408,15 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     refresh,
     terminal,
     openTask(open: string) {
-      if (open !== state.open) set({ open, isPlaced: true, refusal: null });
+      // Why this very task could not be changed is what the person opens it to read.
+      if (open !== state.open) set({ open, isPlaced: true, refusal: state.refusal?.task === open ? state.refusal : null });
       else if (!state.isPlaced) set({ isPlaced: true });
     },
     /** The screen is left; coming back settles anew what opens. */
-    leave() {
+    async leave() {
       set({ isPlaced: false });
+      // The way back stood on the screen, so what was taken off goes now: kept, it would be listed after a restart.
+      for (const id of Object.keys(state.takenOffAtMs)) await forget(id);
     },
     showTerminal,
     keepFocus(terminal: string | null) {

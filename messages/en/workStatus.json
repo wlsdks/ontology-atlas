@@ -502,7 +502,6 @@
     "end": "End, keep the folder and branch",
     "endAsk": "Something is still running here. End the session? The folder, the branch and saved files stay.",
     "ended": "Ended. The folder and the branch are still here.",
-    "stopped": "Stopped with Atlas {age} ago",
     "continue": "Continue",
     "rename": "Rename",
     "takeOff": "Take off the list",
@@ -547,7 +546,8 @@
       "nameInvalid": "Git does not take this branch name. Leave out spaces and special characters.",
       "alreadyStarting": "The same task is being started already. Open it in the list at the left.",
       "terminalsRun": "Terminals of this task are still open. End them first.",
-      "other": "That did not work just now. Try again in a moment."
+      "other": "That did not work just now. Try again in a moment.",
+      "lineStays": "The task could not be taken off the list, because its note on this computer could not be removed. Try again in a moment."
     },
     "look": {
       "name": "Terminal appearance",
@@ -594,6 +594,40 @@
       "notRepository": "{folder} is not a Git repository, so no new work can start here. Choose another folder.",
       "gitMissing": "Git is not on this computer, so no new work can start.",
       "unread": "{folder} could not be read just now, so no new work can start. Choose another folder, or come back in a moment."
+    },
+    "begun": "Started {age}",
+    "resting": "Not running now. Continue goes on with the conversation.",
+    "otherConversation": "This task has another conversation. To open it, paste this command into a terminal of this task.",
+    "otherConversationMaybe": "This task may have another conversation. It can also be empty. To look, paste this command into a terminal of this task.",
+    "copyCommand": "Copy command",
+    "chooseFolder": "Choose the folder",
+    "nameTooLong": "A name can hold {max} characters. This one has {count}.",
+    "stayedListed": "Could not be taken off",
+    "place": {
+      "gone": "The folder of this task is gone. What was committed is still on its branch, and stays there when you take the task off the list.",
+      "goneWithBranch": "The folder and the branch of this task are both gone. You can take it off the list.",
+      "moved": "The folder of this task was moved. Claude Code finds the conversation only in the first place. Run this command in a terminal to move it back.",
+      "replaced": "Git no longer counts what is at this place as the folder of this task. Atlas changed nothing in it. Take the task off the list and start a new one.",
+      "unfinished": "The folder was not finished, so files may be missing. Take the task off the list and start a new one.",
+      "unknown": "Atlas cannot tell right now where the folder of this task is. That does not mean it is gone. Atlas keeps looking, and Continue comes back once it is found.",
+      "repositoryNotFound": "The repository of this task was not found. It may have been moved, or its disk is not connected. Once it is back at this place, you can continue.",
+      "notGranted": "Atlas may not open this repository any more. Choose its folder again to continue."
+    },
+    "placeWord": {
+      "gone": "Folder gone",
+      "moved": "Folder moved",
+      "replaced": "Not its folder any more",
+      "unfinished": "Folder not finished",
+      "unknown": "Folder not checked yet",
+      "repositoryNotFound": "Repository not found",
+      "notGranted": "Folder needs choosing again"
+    },
+    "lost": {
+      "damaged": "{count, plural, one {The note of # earlier task is damaged} other {The notes of # earlier tasks are damaged}}, so the list leaves it out. Folders and branches are still there.",
+      "writtenByNewerAtlas": "{count, plural, one {# task was} other {# tasks were}} kept by a newer Atlas. Update Atlas to see {count, plural, one {it} other {them}} here.",
+      "unreadable": "Earlier tasks could not be read, so some may be missing here. Open Atlas again to try once more. Folders and branches are still there.",
+      "clear": "Clear these notes",
+      "notCleared": "The damaged notes could not be cleared. Try again in a moment."
     }
   }
 }

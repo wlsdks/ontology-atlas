@@ -29,7 +29,7 @@ function drawList(rows: WorkRow[], onAnswerThere = vi.fn(), continuesThere: stri
         isNewShown={false}
         inFront={inFront}
         continuesThere={continuesThere}
-        state={{ endedAtMs: {}, stopping: new Set(), takenOffAtMs: {} }}
+        state={{ endedAtMs: {}, refusal: null, stopping: new Set(), takenOffAtMs: {} }}
         spellOf={() => ({ doing: 'rests', sinceMs: null })}
         repositoryOf={() => null}
         nameOf={(row) => row.key}

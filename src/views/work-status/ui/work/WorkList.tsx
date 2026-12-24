@@ -30,7 +30,7 @@ export interface WorkListProps {
   inFront: string | null;
   /** The task whose stage offers Continue itself. */
   continuesThere: string | null;
-  state: Pick<DeskState, 'endedAtMs' | 'stopping' | 'takenOffAtMs'>;
+  state: Pick<DeskState, 'endedAtMs' | 'refusal' | 'stopping' | 'takenOffAtMs'>;
   spellOf: (row: WorkRow) => TaskSpell;
   repositoryOf: (row: WorkRow) => string | null;
   nameOf: (row: WorkRow) => string;
@@ -97,6 +97,7 @@ export function WorkList({ monitor, list, chosen, isNewShown, inFront, continues
               isInFront={row.key === frontKey}
               repository={repositoryOf(row)}
               isStopping={state.stopping.has(row.key)}
+              stayedListed={state.refusal?.task === row.key && state.refusal.why.is === 'lineStays'}
               endedAtMs={state.endedAtMs[row.key] ?? null}
               spell={spellOf(row)}
               continuesThere={row.key === continuesThere}

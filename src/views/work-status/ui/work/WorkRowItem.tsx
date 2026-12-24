@@ -30,6 +30,8 @@ export interface WorkRowItemProps {
   /** Another repository than the one this screen reads. */
   repository: string | null;
   isStopping: boolean;
+  /** It was to be taken off the list, and could not be. */
+  stayedListed: boolean;
   endedAtMs: number | null;
   spell: TaskSpell;
   /** The stage beside the list offers Continue for it already. */
@@ -44,7 +46,7 @@ export interface WorkRowItemProps {
 }
 
 /** A task of the list, or an agent started elsewhere that waits: who it is, what it does, and what it asks. */
-export function WorkRowItem({ row, name, hue, chosen, first, isInFront, repository, isStopping, endedAtMs, spell, continuesThere, activity, nowMs, actions, onChoose, onContinue, onAnswerThere }: WorkRowItemProps) {
+export function WorkRowItem({ row, name, hue, chosen, first, isInFront, repository, isStopping, stayedListed, endedAtMs, spell, continuesThere, activity, nowMs, actions, onChoose, onContinue, onAnswerThere }: WorkRowItemProps) {
   const t = useTranslations('workStatus.startWork');
   const question = useAskQuestion();
   const { session } = row;
@@ -78,7 +80,7 @@ export function WorkRowItem({ row, name, hue, chosen, first, isInFront, reposito
         {row.kind === 'task' ? <TaskMark hue={hue} /> : <span className="flex w-5 flex-none justify-center"><SessionTile number={row.session.number} hue={hue} /></span>}
         <span className="min-w-0 flex-1">
           <span className={cn('block truncate text-body-lg leading-body-lg font-[var(--font-weight-emphasis)]', chosen || waits || isUnseen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
-          {row.kind === 'task' ? <TaskState task={row.task} session={session} isStopping={isStopping} endedAtMs={endedAtMs} spell={spell} nowMs={nowMs} /> : <WaitWord sinceMs={row.session.agent.ask?.sinceMs ?? null} nowMs={nowMs} />}
+          {row.kind === 'task' ? <TaskState task={row.task} session={session} isStopping={isStopping} stayedListed={stayedListed} endedAtMs={endedAtMs} spell={spell} nowMs={nowMs} /> : <WaitWord sinceMs={row.session.agent.ask?.sinceMs ?? null} nowMs={nowMs} />}
           {repository ? <span className="mt-0.5 block truncate text-label leading-label text-[color:var(--color-text-secondary)]">{repository}</span> : null}
           {waits && !isAskedInFull && !isInFront && isQuestionKnown(session.agent.ask!) ? <span className="mt-0.5 block truncate text-body leading-body text-[color:var(--color-text-primary)]">{question(session.agent.ask!)}</span> : null}
         </span>

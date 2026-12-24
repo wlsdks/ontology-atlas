@@ -10,6 +10,7 @@ import { agentTerminalOf, NEW_TASK, shownTerminalOf, stageContinues } from '../.
 import { MonitorSpeech } from '../bar/MonitorSpeech';
 import { listRowsOf, type ListRow } from '../sessions/list-layout';
 import { workDesk } from './desk';
+import { LostLines } from './LostLines';
 import { ElsewhereStage } from './ElsewhereStage';
 import type { TaskSpell } from './TaskState';
 import { TaskBox } from './TaskBox';
@@ -30,7 +31,7 @@ export interface UnusableFolder {
 }
 
 /** Work: the tasks started here at the left, and the chosen one's terminals. */
-export default function WorkScreen({ monitor, notice, chooseRepository, unusable }: { monitor: Monitor; notice: ReactNode; chooseRepository: ReactNode; unusable?: UnusableFolder }) {
+export default function WorkScreen({ monitor, notice, chooseRepository, onChooseFolder, unusable }: { monitor: Monitor; notice: ReactNode; chooseRepository: ReactNode; onChooseFolder: () => void; unusable?: UnusableFolder }) {
   const t = useTranslations('workStatus.startWork');
   const desk = workDesk;
   const state = useSyncExternalStore(desk.subscribe, desk.read, desk.read);
@@ -39,6 +40,8 @@ export default function WorkScreen({ monitor, notice, chooseRepository, unusable
 
   // Monitor's own clock: it stops while the page is hidden and moves at once when it is back.
   useEffect(() => void desk.refresh(), [desk, nowMs]);
+
+  useEffect(() => void desk.readLost(), [desk]);
 
   const read = workRowsOf(state.tasks ?? [], monitor, state.endedAtMs);
   // Until Monitor has read who waits, the list stands as it was left, so no row moves as a hand reaches for it.
@@ -68,12 +71,12 @@ export default function WorkScreen({ monitor, notice, chooseRepository, unusable
     return { doing: does, sinceMs: (does === 'starts' ? state.startingSinceMs : state.workingSinceMs)[key] ?? null };
   };
   const repositoryOf = (row: WorkRow) => (row.kind === 'task' && row.task.repository !== root ? folderName(row.task.repository) : null);
-  const nameOf = (row: WorkRow) => (row.kind === 'session' ? row.session.name : row.task.title || row.session?.name || branchWords(row.task.branch));
+  const nameOf = (row: WorkRow) => (row.kind === 'session' ? row.session.name : row.task.name || row.task.title || row.session?.name || branchWords(row.task.branch));
 
   // What opens first is settled once, when both the tasks and who waits are known; from then on only a press opens.
   const isKnown = state.tasks !== null && !reading;
   const isShown = state.isPlaced || isKnown;
-  useEffect(() => desk.leave, [desk]);
+  useEffect(() => () => void desk.leave(), [desk]);
   const selectedTask = work.rows.find((row) => row.kind === 'task' && row.session !== null && row.session.key === selected?.key)?.key ?? null;
   const longestWait = work.rows.find((row) => row.kind === 'task' && waitsForPerson(row.session))?.key ?? null;
   const newest = work.rows.find((row) => row.kind === 'task')?.key ?? NEW_TASK;
@@ -151,7 +154,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, unusable
         repositoryOf={repositoryOf}
         nameOf={nameOf}
         hueOf={hueOf}
-        notice={notice}
+        notice={<><LostLines lost={state.lost} isKeptOn={state.isLostKeptOn} onClear={() => void desk.clearLost()} />{notice}</>}
         onNew={() => {
           setPresses(presses + 1);
           desk.openTask(NEW_TASK);
@@ -180,6 +183,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, unusable
           isListed={shown.session?.agent.isListed === true}
           hasAnswered={state.answeredBack.has(agentTerminalOf(shown.task)?.id ?? '')}
           nowMs={nowMs}
+          onChooseFolder={onChooseFolder}
           onLeave={() => list.current?.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(shown.key)}"]`)?.focus()}
         />
       ) : isShown ? (
