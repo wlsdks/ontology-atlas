@@ -21,7 +21,7 @@ fn answer(input: Value) -> Value {
     let input: GrayAreaChangeInput = serde_json::from_value(input).expect("an input");
     let budget = Budget::of(Duration::from_mins(1));
     let read = Fetches::<GrayAreaChange>::fetch(&Reads, input, &budget);
-    serde_json::to_value(read.ok().expect("this read has no failure of its own")).expect("a reply")
+    serde_json::to_value(read.expect("this read has no failure of its own")).expect("a reply")
 }
 
 /// What the lines say is tested beside `read_change`. A folder with no connected code gives nothing
