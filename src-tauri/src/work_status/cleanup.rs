@@ -14,6 +14,8 @@ mod act;
 #[cfg(not(windows))]
 mod act_log;
 #[cfg(not(windows))]
+mod now;
+#[cfg(not(windows))]
 mod plan;
 #[cfg(test)]
 #[cfg(not(windows))]

@@ -7,8 +7,9 @@ use std::path::Path;
 use serde::Serialize;
 
 use super::act_log::ActLog;
+use super::now::{BranchNow, FolderNow};
 use super::plan::{Census, FetchState, Holder, Item, KeptReason, Plan, Verdict, recheck};
-use crate::git::LocalRun;
+use crate::git::{Changed, changed};
 
 /// What the dialog draws, item by item. Keys are the plan's item keys.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -64,8 +65,47 @@ pub(super) struct RunInputs<'a> {
     pub(super) recheck: bool,
 }
 
-fn git_ok(cwd: &Path, args: &[&str]) -> bool {
-    crate::git::run_local(cwd, LocalRun::Write, args).is_ok_and(|output| output.success())
+/// The log's words for a branch after a run that was ended on the way.
+fn branch_after(root: &Path, name: &str) -> &'static str {
+    match BranchNow::read(root, name) {
+        BranchNow::Free => "unknown, not there",
+        BranchNow::At(_) => "unknown, still there",
+        BranchNow::Unread => "unknown",
+    }
+}
+
+fn folder_after(path: &Path) -> &'static str {
+    match FolderNow::read(path) {
+        FolderNow::Free => "unknown, not there",
+        FolderNow::Taken => "unknown, still there",
+        FolderNow::Unread => "unknown",
+    }
+}
+
+/// Makes one change between its two lines of the log, and only once the first is written. True only
+/// for a change that Git says it made.
+fn logged(
+    log: &ActLog,
+    action: &str,
+    item: &Item,
+    change: impl FnOnce() -> Changed<&'static str>,
+) -> bool {
+    let line = |result| log.write(action, item.branch.as_deref(), &item.sha, result);
+    if line("start").is_err() {
+        return false;
+    }
+    let ended = change();
+    let _ = line(match ended {
+        Changed::Done => "done",
+        Changed::NotDone => "failed",
+        Changed::CannotTell(now) => now,
+    });
+    matches!(ended, Changed::Done)
+}
+
+/// What the branch follows on origin; a branch without it is still whole.
+fn set_config(root: &Path, args: &[&str]) {
+    let _ = changed(root, args, || ());
 }
 
 fn path_arg(path: &Path) -> String {
@@ -168,7 +208,6 @@ fn fresh_verdict(plan: &Plan, item: &Item, inputs: &RunInputs<'_>) -> Fresh {
 }
 
 fn remove(root: &Path, item: &Item, log: &ActLog) -> Removal {
-    let branch = item.branch.as_deref();
     let mut removal = Removal {
         item: item.clone(),
         worktree_removed: false,
@@ -176,66 +215,30 @@ fn remove(root: &Path, item: &Item, log: &ActLog) -> Removal {
     };
     if let Some(target) = &item.worktree {
         let path = path_arg(&target.path);
-        if target.stale_lock {
-            if log
-                .write("unlock-worktree", branch, &item.sha, "start")
-                .is_err()
-            {
-                return removal;
-            }
-            let unlocked = git_ok(root, &["worktree", "unlock", &path]);
-            let _ = log.write(
-                "unlock-worktree",
-                branch,
-                &item.sha,
-                if unlocked { "done" } else { "failed" },
-            );
-            if !unlocked {
-                return removal;
-            }
-        }
-        if log
-            .write("remove-worktree", branch, &item.sha, "start")
-            .is_err()
+        let on_the_worktree = |args: &[&str]| changed(root, args, || folder_after(&target.path));
+        if target.stale_lock
+            && !logged(log, "unlock-worktree", item, || {
+                on_the_worktree(&["worktree", "unlock", &path])
+            })
         {
             return removal;
         }
-        removal.worktree_removed = git_ok(root, &["worktree", "remove", &path]);
-        let _ = log.write(
-            "remove-worktree",
-            branch,
-            &item.sha,
-            if removal.worktree_removed {
-                "done"
-            } else {
-                "failed"
-            },
-        );
+        removal.worktree_removed = logged(log, "remove-worktree", item, || {
+            on_the_worktree(&["worktree", "remove", &path])
+        });
         if !removal.worktree_removed {
             return removal;
         }
     }
-    if let Some(name) = branch {
-        if log
-            .write("delete-branch", branch, &item.sha, "start")
-            .is_err()
-        {
-            return removal;
-        }
+    if let Some(name) = &item.branch {
         let reference = format!("refs/heads/{name}");
-        removal.branch_deleted = git_ok(root, &["update-ref", "-d", &reference, &item.sha]);
-        let _ = log.write(
-            "delete-branch",
-            branch,
-            &item.sha,
-            if removal.branch_deleted {
-                "done"
-            } else {
-                "failed"
-            },
-        );
+        removal.branch_deleted = logged(log, "delete-branch", item, || {
+            changed(root, &["update-ref", "-d", &reference, &item.sha], || {
+                branch_after(root, name)
+            })
+        });
         if removal.branch_deleted && item.upstream.is_some() {
-            git_ok(
+            set_config(
                 root,
                 &["config", "--remove-section", &format!("branch.{name}")],
             );
@@ -265,23 +268,18 @@ pub(super) fn put_back(
         };
         if let (true, Some(name)) = (removal.branch_deleted, branch) {
             let reference = format!("refs/heads/{name}");
-            let created = log
-                .write("put-back-branch", branch, &item.sha, "start")
-                .is_ok()
-                && git_ok(root, &["update-ref", &reference, &item.sha, ""]);
-            let _ = log.write(
-                "put-back-branch",
-                branch,
-                &item.sha,
-                if created { "done" } else { "failed" },
-            );
+            let created = logged(log, "put-back-branch", item, || {
+                changed(root, &["update-ref", &reference, &item.sha, ""], || {
+                    branch_after(root, name)
+                })
+            });
             if !created {
                 emit(taken(name.to_string()));
                 continue;
             }
             if let Some((remote, merge)) = &item.upstream {
-                git_ok(root, &["config", &format!("branch.{name}.remote"), remote]);
-                git_ok(root, &["config", &format!("branch.{name}.merge"), merge]);
+                set_config(root, &["config", &format!("branch.{name}.remote"), remote]);
+                set_config(root, &["config", &format!("branch.{name}.merge"), merge]);
             }
         }
         if let (true, Some(target)) = (removal.worktree_removed, &item.worktree) {
@@ -294,22 +292,13 @@ pub(super) fn put_back(
                 continue;
             }
             let path = path_arg(&target.path);
-            let added = log
-                .write("put-back-worktree", branch, &item.sha, "start")
-                .is_ok()
-                && match branch {
-                    Some(name) => git_ok(root, &["worktree", "add", "-q", &path, name]),
-                    None => git_ok(
-                        root,
-                        &["worktree", "add", "-q", "--detach", &path, &item.sha],
-                    ),
+            let added = logged(log, "put-back-worktree", item, || {
+                let args = match branch {
+                    Some(name) => ["worktree", "add", "-q", &path, name].to_vec(),
+                    None => ["worktree", "add", "-q", "--detach", &path, &item.sha].to_vec(),
                 };
-            let _ = log.write(
-                "put-back-worktree",
-                branch,
-                &item.sha,
-                if added { "done" } else { "failed" },
-            );
+                changed(root, &args, || folder_after(&target.path))
+            });
             if !added {
                 emit(taken(folder));
                 continue;
