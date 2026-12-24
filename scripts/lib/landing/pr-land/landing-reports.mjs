@@ -5,14 +5,13 @@ import {
   QUEUE_LABEL,
   componentCommit,
   describeFastPath,
-  landingRoute,
   needsSharedTests,
   nextTrain,
   parseCoAuthors,
   trainBranchName,
   trainTitle,
 } from '../landing-train.mjs';
-import { requiredCheckState } from './check-state.mjs';
+import { ownVerdict, readChecks, requiredCheckState } from './check-state.mjs';
 import { evaluateFastPath } from './direct-merge.mjs';
 import { describeLock, trainsInFlight } from './landing-lock.mjs';
 import { missingChangeRecord, refuseLanding } from './landing-refusals.mjs';
@@ -54,25 +53,31 @@ export function planLanding({ args, deps }) {
         deps.log(`PR #${number}: would run every contract and the tests it shares with main on the trial merge, then merge directly if they pass`);
         continue;
       }
-      const route = landingRoute({ verdict, checks: verdict.checks, other: verdict.other, tolerated: [...args.flaky, ...args.allowFailing] });
-      if (route.route === 'own-ci') {
-        deps.log(`PR #${number}: would ${pr.isDraft ? 'mark it ready and ' : ''}wait for its own CI, then merge directly if it still qualifies`);
-        continue;
-      }
-      if (route.route === 'red') {
-        deps.log(`PR #${number}: would be handed back red on its own CI (${route.failed.map((c) => c.name).join(', ')})`);
-        continue;
-      }
+    }
+    const own = ownVerdict({ ...readChecks({ pr, deps, requiredContexts, allowFailing: args.allowFailing }), isDraft: pr.isDraft });
+    if (own.state === 'red') {
+      deps.log(`PR #${number}: would be handed back red on its own CI (${own.failed.map((c) => c.name).join(', ')})`);
+      continue;
+    }
+    if (own.state !== 'green') {
+      deps.log(`PR #${number}: would ${pr.isDraft ? 'mark it ready and ' : ''}wait for its own CI, then merge directly if it qualifies, and otherwise be queued`);
+      continue;
     }
     deps.log(`PR #${number}: would be queued with the \`${QUEUE_LABEL}\` label`);
     joining.push({ ...pr, queuedAt: new Date(deps.now()).toISOString() });
   }
 
-  const queued = deps.gh.listQueue();
   // Pull requests already riding a train in flight are not planned again.
   const flying = trainsInFlight(lock);
   const aboard = new Set(flying.flatMap((t) => t.components ?? []));
-  const combined = [...queued, ...joining.filter((pr) => !queued.some((q) => q.number === pr.number))].filter((pr) => !aboard.has(pr.number));
+  const queued = deps.gh.listQueue().filter((pr) => !aboard.has(pr.number));
+  const riders = queued.filter(({ number }) => {
+    const pr = deps.gh.readPr(number);
+    const own = ownVerdict({ ...readChecks({ pr, deps, requiredContexts, allowFailing: args.allowFailing }), isDraft: pr.isDraft });
+    if (own.state !== 'green') deps.log(`#${number} is queued, but its own CI is ${own.state === 'unrun' ? 'not run' : own.state}, so no train takes it`);
+    return own.state === 'green';
+  });
+  const combined = [...riders, ...joining.filter((pr) => !queued.some((q) => q.number === pr.number) && !aboard.has(pr.number))];
   const batchSize = chooseBatch({ deps, args });
   const { batch } = nextTrain({ queue: combined, batchSize });
   if (batch.length === 0) {

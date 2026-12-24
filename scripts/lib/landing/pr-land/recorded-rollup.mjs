@@ -129,5 +129,9 @@ export const UNACQUIRED_RUN_JOBS = [
   { id: 149496994380, name: 'Find a passing run of this tree', status: 'completed', conclusion: 'skipped', runner_name: null, steps: 0 },
 ];
 
-/** Every required context green, and the run's macOS lint cancelled before any runner took it. */
-export const unacquired = () => [...green(), { ...UNACQUIRED_CHECK }];
+/** The recording with its untaken job on Windows, whose loss a landing never leaves to main. */
+const ON_WINDOWS = 'Lint Rust on Windows';
+export const UNACQUIRED_WINDOWS_JOBS = UNACQUIRED_RUN_JOBS.map((job) => (job.name === UNACQUIRED_CHECK.name ? { ...job, name: ON_WINDOWS } : job));
+
+/** Every required context green, and the run's Windows lint cancelled before any runner took it. */
+export const unacquired = () => [...green(), { ...UNACQUIRED_CHECK, name: ON_WINDOWS }];
