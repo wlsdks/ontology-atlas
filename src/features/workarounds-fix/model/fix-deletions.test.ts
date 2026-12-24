@@ -22,7 +22,7 @@ type Act = 'fix_worktree_delete';
 
 const FIX = 'atlas/fix-focusLater-cart';
 const NONE = { paths: [], more: 0 };
-const NOTHING: FixWorktreeLoss = { worktree: '/w/fix', commits: [], moreCommits: 0, uncommitted: NONE, leftOut: NONE, ignored: NONE };
+const NOTHING: FixWorktreeLoss = { stands: 'whole', worktree: '/w/fix', commits: [], moreCommits: 0, unnamedCommits: 0, uncommitted: NONE, leftOut: NONE, ignored: NONE, checked: NONE, deleted: 0 };
 const SOME: FixWorktreeLoss = { ...NOTHING, ignored: { paths: ['notes/'], more: 0 } };
 const done = (did: FixWorktreeDeleted): Became<Act>[] => [{ kind: 'done', did }];
 const refusedWith = <Code extends string>(code: Code) => ({ code, class: 'changed', retry: { kind: 'never' } }) as const;
@@ -81,7 +81,7 @@ describe('deleting a fix', () => {
     expect(kept.now()).toEqual({ step: 'refused', code: 'fix-operation-open' });
     expect(kept.onGone).not.toHaveBeenCalled();
 
-    const gone = deletionsOf({ shown: { refused: refusedWith('fix-worktree-gone') } });
+    const gone = deletionsOf({ shown: { refused: refusedWith('fix-unknown') } });
     await gone.deletions.ask(FIX);
     expect(gone.onGone).toHaveBeenCalledExactlyOnceWith(FIX);
     expect(gone.onLookAgain).toHaveBeenCalledOnce();
@@ -100,6 +100,10 @@ describe('deleting a fix', () => {
     ['an uncommitted file', { ...NOTHING, uncommitted: { paths: ['a.ts'], more: 0 } }],
     ['a file left out', { ...NOTHING, leftOut: { paths: ['.mcp.json'], more: 0 } }],
     ['an ignored file', SOME],
+    ['a commit of no branch', { ...NOTHING, unnamedCommits: 1 }],
+    ['a file its check changed', { ...NOTHING, checked: { paths: ['a.ts'], more: 0 } }],
+    ['less than Atlas made', { ...NOTHING, deleted: 1 }],
+    ['what a stop left', { ...NOTHING, stands: 'half-deleted' }],
   ])('unasked, keeps a worktree that holds %s', async (_what, shown) => {
     const { deletions, pressed, now } = deletionsOf({ shown });
     await deletions.deleteIfEmpty(FIX);

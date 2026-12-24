@@ -2,11 +2,18 @@ use std::collections::{HashMap, HashSet};
 
 use open_folder::DocumentRow;
 
-use super::{EvidenceReply, EvidenceRows, position};
+use super::{CodeFacts, EvidenceReply, EvidenceRows, position};
 
 /// For each of `paths`, the capabilities that cite it or a folder it lies in; with `project`, only
-/// the ones that project's note names, itself or by their domain. O(notes + path length).
-pub fn cited_by(rows: &EvidenceRows, paths: &[String], project: Option<&str>) -> EvidenceReply {
+/// the ones that project's note names, itself or by their domain. A commit names a file as it was
+/// then, so one that `code` says commits moved is cited under every name it had. O(notes + path
+/// length).
+pub fn cited_by(
+    rows: &EvidenceRows,
+    code: &[CodeFacts],
+    paths: &[String],
+    project: Option<&str>,
+) -> EvidenceReply {
     let cited = rows.cited_paths();
     let scope = project.map(|project| ProjectScope::of(rows, project));
     let mut citing: HashMap<String, Vec<u32>> = HashMap::new();
@@ -14,8 +21,14 @@ pub fn cited_by(rows: &EvidenceRows, paths: &[String], project: Option<&str>) ->
         if !has_kind(note, "capability") || scope.as_ref().is_some_and(|scope| !scope.holds(note)) {
             continue;
         }
-        for path in cited.cited_by(&note.slug, &note.frontmatter) {
-            let path = path.strip_prefix("./").unwrap_or(&path);
+        let written = cited.cited_by(&note.slug, &note.frontmatter);
+        let later = |path: &String| {
+            let names = code.iter().flat_map(|code| code.later_names(path));
+            names.cloned().collect::<Vec<_>>()
+        };
+        let later: Vec<String> = written.iter().flat_map(later).collect();
+        for path in written.iter().chain(&later) {
+            let path = path.strip_prefix("./").unwrap_or(path);
             let path = path.strip_suffix('/').unwrap_or(path);
             if path.is_empty() {
                 continue;

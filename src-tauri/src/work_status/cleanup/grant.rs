@@ -1,14 +1,8 @@
-#![cfg_attr(
-    windows,
-    expect(dead_code, reason = "Windows refuses before it opens a repository")
-)]
-
 use atlas_contract::{FailureClass, FailureCode, lists_codes};
 
-#[cfg(not(windows))]
 use crate::vault::SourceRefusal;
 
-/// Why the repository of a cleanup was not opened.
+/// Why the repository of an act was not opened.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RepositoryRefused {
     Ungranted,
@@ -17,9 +11,8 @@ pub(crate) enum RepositoryRefused {
     Unreadable,
 }
 
-#[cfg(not(windows))]
 impl RepositoryRefused {
-    fn of(refusal: SourceRefusal) -> Self {
+    pub(crate) fn of(refusal: SourceRefusal) -> Self {
         match refusal {
             SourceRefusal::Ungranted => Self::Ungranted,
             SourceRefusal::UngrantedNewer => Self::UngrantedNewer,

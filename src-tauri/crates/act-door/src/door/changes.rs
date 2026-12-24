@@ -19,19 +19,26 @@ pub struct Cleared<'now, Target, Seen> {
     turn: &'now Turn,
 }
 
-impl<Target, Seen> Cleared<'_, Target, Seen> {
-    pub fn target(&self) -> &Target {
+impl<'now, Target, Seen> Cleared<'now, Target, Seen> {
+    pub fn target(&self) -> &'now Target {
         self.target
     }
 
     /// As it was read just now.
-    pub fn seen(&self) -> &Seen {
+    pub fn seen(&self) -> &'now Seen {
         self.seen
     }
 
     /// The turn its press holds, for a change that a command makes too.
     pub fn turn(&self) -> &Turn {
         self.turn
+    }
+
+    /// Runs the slow part of a change, on what no other change can reach any more, while others take
+    /// their turn. Without the turn afterwards, the rest of the change is not made.
+    pub fn out_of_turn<T>(self, work: impl FnOnce() -> T) -> (T, Result<Self, DoorCode>) {
+        let (answer, held) = self.turn.step_aside(work);
+        (answer, held.map(|()| self))
     }
 
     /// The offer that was pressed, by which a later act names what this one did.
@@ -130,7 +137,9 @@ pub(super) fn make_changes<A: Act, P: Performs<A>>(
             became: None,
             disk_error: None,
         });
-        let outcome = match stopped.or_else(|| door.closing()) {
+        // A change before this one may have let its turn go and not been given it again.
+        let has_no_turn = || (!turn.is_held()).then_some(DoorCode::Busy);
+        let outcome = match stopped.or_else(|| door.closing()).or_else(has_no_turn) {
             Some(code) => Outcome::last(code),
             None => make_one::<A, P>(door, turn, performer, Change { offer, n }, target, seen),
         };

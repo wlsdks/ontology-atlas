@@ -62,7 +62,14 @@ pub(crate) async fn workarounds_fix_start(
     run_blocking(move || {
         let repo_root = fix_worktree::repository_of_vault(&vault_root)?;
         let turn = turn_in(&Turns::of_the_app(), &repo_root)?;
-        fix_worktree::start(&app, &turn, &repo_root, &place_id, &shape)
+        let made = fix_worktree::make(&app, &turn, &repo_root, &place_id, &shape)?;
+        drop(turn);
+        made.fill().inspect_err(|_| {
+            if let Ok(turn) = turn_in(&Turns::of_the_app(), &repo_root) {
+                fix_worktree::take_back(&app, &turn, &made);
+            }
+        })?;
+        Ok(made.started())
     })
     .await
 }
@@ -101,8 +108,12 @@ pub(crate) async fn workarounds_fix_judge(
 ) -> Result<FixVerdict, String> {
     run_blocking(move || {
         let repo_root = app.state::<FixStarts>().known_repository_of(&fix_id)?;
-        let turn = turn_in(&Turns::of_the_app(), &repo_root)?;
-        fix_check::judge(&app, &turn, &fix_id, check_line.as_deref())
+        // What the check found is told whoever else changes the repository now.
+        let verdict = fix_check::judge(&app, &fix_id, check_line.as_deref())?;
+        if let Ok(turn) = Turns::of_the_app().now([Claim::repository(&repo_root)]) {
+            fix_check::drop_base(&app, &turn, &fix_id);
+        }
+        Ok(verdict)
     })
     .await
 }

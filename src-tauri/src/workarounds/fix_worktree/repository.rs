@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use act_door::Turn;
@@ -39,7 +40,10 @@ pub(crate) struct Fix {
 
 /// The name the fix's worktree and each check worktree start with, inside the fix's own folder.
 pub(super) const FIX_PLACE: &str = "fix-";
-const CHECK_PLACE: &str = "check-";
+pub(super) const CHECK_PLACE: &str = "check-";
+/// Before the name of a place that is being deleted, `deleting-fix-<id>`: whoever knew the place by
+/// its name saves nothing in it any more, and what a stop left half deleted is found again.
+const DELETING: &str = "deleting-";
 /// Fresh names tried before a new place gives up.
 const PLACE_TRIES: u32 = 8;
 
@@ -55,7 +59,7 @@ pub(super) fn fix_folder(group: &Path, branch: &str) -> PathBuf {
 pub(super) fn own_folder(folder: &Path) -> Result<(), String> {
     match fs::create_dir(folder) {
         Ok(()) => {}
-        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
         Err(_) => return Err(failed("app-data")),
     }
     let real = fs::symlink_metadata(folder).is_ok_and(|meta| meta.is_dir())
@@ -71,7 +75,7 @@ fn new_place(folder: &Path, prefix: &str) -> Result<PathBuf, String> {
         let place = folder.join(format!("{prefix}{}", &id[..12]));
         match fs::create_dir(&place) {
             Ok(()) => return Ok(place),
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
             Err(_) => return Err(failed("app-data")),
         }
     }
@@ -98,6 +102,79 @@ pub(super) fn is_place(folder: &Path, prefix: &str, path: &Path) -> bool {
             .file_name()
             .and_then(|name| name.to_str())
             .is_some_and(|name| name.starts_with(prefix))
+}
+
+/// Every real folder in the fix's own `folder` that is a place named `<prefix>…`, one that is being
+/// deleted too.
+pub(super) fn places(folder: &Path, prefix: &str) -> io::Result<Vec<PathBuf>> {
+    let entries = match fs::read_dir(folder) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        entries => entries?,
+    };
+    let mut found = Vec::new();
+    for entry in entries {
+        let entry = entry?;
+        if entry.file_type()?.is_dir() && is_place(folder, prefix, &standing_name(&entry.path())) {
+            found.push(entry.path());
+        }
+    }
+    found.sort();
+    Ok(found)
+}
+
+pub(super) fn is_being_deleted(place: &Path) -> bool {
+    standing_name(place) != place
+}
+
+/// `place` by the name it had before it was being deleted.
+fn standing_name(place: &Path) -> PathBuf {
+    let name = place.file_name().and_then(|name| name.to_str());
+    let before = name.and_then(|name| name.strip_prefix(DELETING));
+    before.map_or_else(|| place.to_path_buf(), |name| place.with_file_name(name))
+}
+
+/// Gives `place` the name of one that is being deleted, and answers it.
+pub(super) fn set_aside(_: &Turn, place: &Path, record: Option<&Path>) -> io::Result<PathBuf> {
+    let name = place.file_name().unwrap_or_default().to_string_lossy();
+    let aside = place.with_file_name(format!("{DELETING}{name}"));
+    renamed(place, &aside, record)?;
+    Ok(aside)
+}
+
+/// Nobody but Atlas knows the folder by the name it had, so this waits for no turn.
+pub(super) fn put_back(aside: &Path, record: Option<&Path>) -> io::Result<()> {
+    renamed(aside, &standing_name(aside), record)
+}
+
+/// `git worktree prune` drops the record of a worktree it does not find where the record says. One
+/// that could not be written is still found by the name before (`record_of`).
+fn renamed(from: &Path, to: &Path, record: Option<&Path>) -> io::Result<()> {
+    fs::rename(from, to)?;
+    if let Some(record) = record {
+        let line = format!("{}\n", to.join(".git").display());
+        let _ = fs::write(record.join("gitdir"), line);
+    }
+    Ok(())
+}
+
+/// The repository's record of `place`, by its name or the one it had.
+pub(super) fn record_of(common: &Path, place: &Path) -> Option<PathBuf> {
+    recorded_admin(common, place).or_else(|| recorded_admin(common, &standing_name(place)))
+}
+
+/// Drops the repository's records of the places in `folder` whose deletion ended.
+pub(super) fn forget_deleted(_: &Turn, repo_root: &Path, folder: &Path) -> Result<(), String> {
+    let common = common_dir(repo_root)?;
+    let is_gone =
+        |place: &Path| place.parent() == Some(folder) && is_being_deleted(place) && !place.exists();
+    for entry in recorded_worktrees(repo_root)? {
+        if is_gone(&entry.path)
+            && let Some(record) = recorded_admin(&common, &entry.path)
+        {
+            fs::remove_dir_all(record).map_err(|_| failed("remove"))?;
+        }
+    }
+    Ok(())
 }
 
 /// What a `git` run printed and whether it succeeded.
@@ -414,9 +491,18 @@ pub(crate) fn verified_admin(common: &Path, worktree: &Path) -> Option<PathBuf> 
 /// the worktree and leave a link in its place; Git then still writes only this worktree's records,
 /// never those of a repository the link leads to. One that fails the check is `worktree-gone`.
 pub(crate) fn pinned_args(repo_root: &Path, worktree: &Path) -> Result<[String; 2], String> {
-    let gone = || super::WORKTREE_GONE.to_string();
     let common = common_dir(repo_root)?;
-    let admin = verified_admin(&common, worktree).ok_or_else(gone)?;
+    let gone = || super::WORKTREE_GONE.to_string();
+    pinned_to(
+        &verified_admin(&common, worktree).ok_or_else(gone)?,
+        worktree,
+    )
+}
+
+/// [`pinned_args`] for a worktree whose record the caller found in the repository itself: nothing in
+/// the worktree says which record that is.
+pub(crate) fn pinned_to(admin: &Path, worktree: &Path) -> Result<[String; 2], String> {
+    let gone = || super::WORKTREE_GONE.to_string();
     let real = dunce::canonicalize(worktree).map_err(|_| gone())?;
     let (Some(admin), Some(real)) = (admin.to_str(), real.to_str()) else {
         return Err(gone());

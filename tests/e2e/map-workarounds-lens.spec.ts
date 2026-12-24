@@ -158,13 +158,16 @@ test("the lens, entered from Hex, ranks the same five on the canvas and in the l
   const countedPlace = mapped.find((entry) => entry.conceptId === documentOfNode(countedNode.id))!;
   await expect(page.getByTestId("workarounds-inspector-count")).toHaveText(String(countedPlace.count));
   await expect(page.getByTestId("map-detail-panel")).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await expect(page.getByTestId("workarounds-inspector")).toHaveCount(0);
 
-  // One with no count keeps the map's own pick: its concept panel.
+  // One with no count keeps the map's own pick: its concept panel, in the seat the place gives up.
   await pick(await firstOf(nodes.filter((node) => node.kind === "capability" && !counted.has(node.id)), onCanvas));
   await expect(page.getByTestId("map-detail-panel")).toBeVisible();
   await expect(page.getByTestId("workarounds-inspector")).toHaveCount(0);
+
+  // A place chosen after it takes the seat back.
+  await page.getByTestId("workarounds-row").nth(2).click();
+  await expect(page.getByTestId("workarounds-inspector-count")).toHaveText(String(ranked[2]!.count));
+  await expect(page.getByTestId("map-detail-panel")).toHaveCount(0);
 
   await page.keyboard.press("w");
   await expect(page.getByTestId("workarounds-lens")).toHaveCount(0);

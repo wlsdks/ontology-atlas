@@ -2,8 +2,8 @@
 //! from the pids that worktree locks name, from the working folders of agent programs, and from
 //! Claude Code's own session list; while visible, from macOS's file-change notices and from the
 //! memory, CPU and listening ports of the person's programs. Two things act, each on a press:
-//! `cleanup` fetches and removes merged worktrees and branches, and `dev_server_stop` writes a line
-//! to `server-stop.log` and then sends one `SIGTERM` to a dev server Atlas did not start. Nothing
+//! `cleanup` fetches and removes merged worktrees and branches, and `dev_server_stop` sends one
+//! `SIGTERM` to a dev server Atlas did not start. Nothing
 //! else here writes, and any other process signalled is one Atlas started.
 #![expect(
     clippy::needless_pass_by_value,
@@ -11,6 +11,9 @@
 )]
 
 mod activity;
+#[cfg(test)]
+#[cfg(unix)]
+mod acts_in_tests;
 mod agent_processes;
 mod agent_roll;
 mod agent_sessions;
@@ -40,19 +43,13 @@ mod worktrees;
 use std::path::PathBuf;
 
 use atlas_contract::{Budget, Fetch};
-use tauri::{AppHandle, Manager, Runtime, State};
+use tauri::{AppHandle, Runtime};
 
-use crate::acp::session::{AcpSessions, HostedAgent};
+use crate::acp::session::HostedAgent;
 #[cfg(test)]
 pub(crate) use agent_sessions::start_no_program;
 pub(crate) use agent_sessions::worktree_folders;
-use asked_repository::AskedRepository;
 pub(crate) use fingerprint::{checkout_dir, common_dir, modified};
-
-/// The pid of each running Atlas agent session, which the process reads credit to that session.
-fn acp_pids(sessions: &AcpSessions) -> Vec<u32> {
-    pids_of(&sessions.hosted_agents())
-}
 
 fn pids_of(agents: &[HostedAgent]) -> Vec<u32> {
     agents.iter().map(|agent| agent.key.pid()).collect()
@@ -108,24 +105,6 @@ pub fn work_status_set_agent_sessions_read(on: bool) {
     crate::blocking::in_place(|| {
         agent_sessions::set_reading(on);
     });
-}
-
-/// Sends one `SIGTERM` to the dev server that offer `offer_id` names, after reading its identity
-/// again, and answers what became of it. The page never names a process.
-#[tauri::command(async)]
-pub fn work_status_stop_server(
-    app: AppHandle,
-    sessions: State<'_, AcpSessions>,
-    repository_path: AskedRepository,
-    offer_id: u64,
-) -> Option<dev_server_stop::ServerStop> {
-    crate::blocking::in_place(|| {
-        let root = repository_path.granted().ok()?;
-        let log_folder = app.path().app_data_dir().ok()?;
-        let acp_pids = acp_pids(&sessions);
-        let offers = running::offers_of(&app);
-        dev_server_stop::stop(&offers, &root, offer_id, &acp_pids, &log_folder)
-    })
 }
 
 /// The person switched the steps read on or off (on by default, on the page). Off holds in Rust: the session

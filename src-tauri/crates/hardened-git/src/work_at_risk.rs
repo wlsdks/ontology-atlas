@@ -15,7 +15,8 @@ pub struct Unfinished;
 
 /// Every `.git`, file or folder, at any depth of `worktree` but its own, and every other entry that
 /// `is_sought` by its path from there, as such paths; what was found is not looked into. Ignored
-/// folders are looked through too, and no link is followed, as Git follows none when it deletes. More than `most_entries` entries, or a folder that cannot be read, is [`Unfinished`].
+/// folders are looked through too, and no link is followed, as Git follows none when it deletes.
+/// More than `most_entries` entries, or a folder that cannot be read, is [`Unfinished`].
 pub fn found_inside(
     worktree: &Path,
     most_entries: usize,

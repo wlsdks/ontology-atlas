@@ -471,9 +471,10 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | | **S11. Process acts** |
 |---|---|
 | Does | one act, `server_stop`: a dev server is ended by its process key and start time. One `SIGTERM`, then the two looks of today, and `unknown` when the system refuses every look (Q22). Its own table of who is stopping, its offers and its log go. Stopping leftovers is dropped: decided once, never built, and nobody asks for it |
-| Owns | `work_status/dev_server_stop*`; `work_status/load/offers*`; the ports of `src/views/work-status/ui/resources/` |
+| Owns | `work_status/dev_server_stop*`; the ports of `src/views/work-status/ui/resources/` |
+| Built | `server_stop`. The page names the row (pid, second of its start, ports, session) and the offer refuses a server that is no longer so; the look after the act's line compares the whole target again. `load/offers*`, the command, its own table of who is stopping and `server-stop.log` are gone |
 | Needs | S05, S10, turns |
-| Fails today | the reuse fixture: the offer names key K, the process is replaced by another with the same number, the act is refused and nothing is signalled. A process that ignores the signal gives `Unsettled`, not "stopped". Ratchet R5 falls |
+| Fails today | the reuse fixture: the offer names key K, the process is replaced by another with the same number, the act is refused and nothing is signalled. A process that ignores the signal gives `still-running`, not "stopped"; `unknown` only when every look is refused. Ratchet R5 falls |
 | Rides on it | Running's slice 3 (jobs and the computer: ports, Stop) |
 | Rollback | revert |
 | Deletes | the stop paths that signal without an offer |
@@ -1231,6 +1232,11 @@ pass the door (S10).
     `hardened-git`.
   - The `.git` file goes last, so a folder deleted in part is still the fix's and can be asked for again.
   - A turn is taken only in a command's own file and lent as `&Turn`.
+  - Its review found losses nobody named, and is answered: a stash holds no commit; hidden edits, commits
+    of the reflog and changes of the check are named; a lock keeps the worktree.
+  - The folder is renamed to `deleting-<name>` before it is deleted, and the slow part runs without the
+    turn (`Cleared::out_of_turn`). Only what was read is deleted, so a file saved meanwhile stays. The next
+    question finds that folder after a stop, or the branch alone, and offers to delete the rest.
   - *Wrong if* reading every file's stamp makes the question of an ordinary fix take longer than a person
     waits: then ignored folders need a cheaper mark.
 - 2026-12-24: S30, as built. Its change is no act and does not wait for S10.

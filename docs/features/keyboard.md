@@ -12,7 +12,7 @@ routes: []
 
 | Key | Surface | Action |
 |---|---|---|
-| `⌘K` (Shift optional) | Every screen with the rail | Unified node + project search (a project page: its project palette; ontology documents: the unified palette). Also from a text field, which keeps its words, except in a dialog and in the document editor |
+| `⌘K` (Shift optional) | Every screen with the rail | Unified node + project search (ontology documents: the unified palette). Also from a text field, which keeps its words, except in a dialog and in the document editor |
 | `⌘,` | Every screen with the rail | Open settings |
 | `D` | Home / Topology | Toggle docs drawer |
 | `?` | Every screen with the rail | Toggle shortcut sheet |

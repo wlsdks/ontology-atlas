@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 
-import { createTestReach } from './test-reach.mjs';
+import { canStartProgram, chosenTestsCanStartProgram, createTestReach } from './test-reach.mjs';
 
 const repo = mkdtempSync(path.join(tmpdir(), 'test-reach-'));
 after(() => rmSync(repo, { recursive: true, force: true }));
@@ -168,5 +168,26 @@ test('a dynamic import of a template literal reaches every file its fixed prefix
   assert.deepEqual(reach.testsReaching(['messages/fr/metadata.json']).unit, ['src/pages/meta.test.ts'], 'a locale missing on disk');
   for (const unrelated of ['messages/en/other.json', 'src/pages/table-en.json']) {
     assert.deepEqual(reach.testsReaching([unrelated]).unit, [], unrelated);
+  }
+});
+
+test('only a test whose imports reach child_process can start a program', () => {
+  write('src/asks/program.ts', "import { spawnSync } from 'node:child_process';\nimport '../graph/view';\n");
+  write('src/asks/through-helper.test.ts', "import { ask } from '@/src/asks/program';\n");
+  write('src/asks/names-it.test.ts', "const where = 'src/asks/program.ts';\n");
+  const quiet = ['src/asks/names-it.test.ts', 'src/graph/model.perf.test.ts', 'src/graph/removed.test.ts'];
+  assert.equal(canStartProgram(quiet, repo), false);
+  assert.equal(canStartProgram([...quiet, 'src/asks/through-helper.test.ts'], repo), true);
+
+  const chose = (files) => ({ vitest: { state: { getPaths: () => files.map((file) => path.join(repo, file)) } } });
+  assert.equal(chosenTestsCanStartProgram(chose(quiet), repo), false);
+  assert.equal(chosenTestsCanStartProgram(chose(['src/asks/through-helper.test.ts']), repo), true);
+  assert.equal(chosenTestsCanStartProgram(chose([]), repo), true, 'no names: any test may be chosen');
+});
+
+test('the real helpers that ask the two built programs are seen', () => {
+  const root = path.resolve(import.meta.dirname, '../../..');
+  for (const file of ['tests/helpers/library-through-rust.ts', 'tests/contract/server-session/call-server-tool.ts']) {
+    assert.equal(canStartProgram([file], root), true, file);
   }
 });

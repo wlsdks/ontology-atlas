@@ -36,11 +36,10 @@ export interface FixDeletions {
   dismiss: (fixId: string) => void;
 }
 
-const holdsNothing = ({ commits, uncommitted, leftOut, ignored }: FixWorktreeLoss) =>
-  [commits, uncommitted.paths, leftOut.paths, ignored.paths].every((lost) => lost.length === 0);
-
-/** The codes of a fix that stands no more; Git's list says what is left of it. */
-const IS_GONE = ['fix-unknown', 'fix-worktree-gone'];
+const holdsNothing = ({ stands, commits, unnamedCommits, deleted, uncommitted, leftOut, ignored, checked }: FixWorktreeLoss) =>
+  stands === 'whole' &&
+  unnamedCommits + deleted === 0 &&
+  [commits, uncommitted.paths, leftOut.paths, ignored.paths, checked.paths].every((lost) => lost.length === 0);
 
 export function createFixDeletions({
   onGone,
@@ -98,7 +97,7 @@ export function createFixDeletions({
       const offered = await look(fixId);
       if (!offered) {
         const answer = shown[fixId];
-        if (answer?.step !== 'refused' || !IS_GONE.includes(answer.code)) return;
+        if (answer?.step !== 'refused' || answer.code !== 'fix-unknown') return;
         onGone(fixId);
         onLookAgain();
         return;

@@ -163,15 +163,12 @@ impl Fixture {
     }
 
     fn judge(&self, line: Option<&str>) -> FixVerdict {
-        judge_at(
-            &turn_in(&self.repo),
-            &self.starts,
-            &self.fixes,
-            &self.fix_id,
-            line,
-            &classify,
-        )
-        .unwrap()
+        let verdict = judge_at(&self.starts, &self.fixes, &self.fix_id, line, &classify).unwrap();
+        let fix = super::ground::locate(&self.starts, &self.fixes, &self.fix_id);
+        if let Ok(fix) = fix {
+            super::ground::drop_base(&turn_in(&self.repo), &fix);
+        }
+        verdict
     }
 
     fn prepare(&self) -> Result<workaround_count::CheckPrepared, String> {
@@ -438,7 +435,6 @@ fn a_file_git_never_gives_makes_no_verdict() {
     let _installed =
         crate::test_git::stand_in::install(programs.path(), std::time::Duration::from_secs(2));
     let judged = judge_at(
-        &turn_in(&fixture.repo),
         &fixture.starts,
         &fixture.fixes,
         &fixture.fix_id,
@@ -522,14 +518,7 @@ fn a_moved_worktree_is_gone_for_prepare_and_judge() {
     );
     assert_eq!(fixture.judge(None), FixVerdict::WorktreeGone);
     assert_eq!(
-        judge_at(
-            &turn_in(&fixture.repo),
-            &fixture.starts,
-            &fixture.fixes,
-            "main",
-            None,
-            &classify
-        ),
+        judge_at(&fixture.starts, &fixture.fixes, "main", None, &classify),
         Err("worktree-failed:not-a-fix".to_string())
     );
 }

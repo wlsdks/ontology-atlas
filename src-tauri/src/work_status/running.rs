@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Instant;
 
 use tauri::{AppHandle, Manager, Runtime};
 
@@ -15,13 +14,13 @@ use super::agent_processes::agents_told;
 use super::agent_roll::Agents;
 #[cfg(not(windows))]
 use super::cleanup::removed::{LastRemoval, last_removal_of};
-use super::load::offers::HeldOffers;
 use super::load::script_name::script_name;
 use super::load::{Asked, LoadAnswer, LoadRead, joined, source_reading};
+use super::process_signal::Stops;
 use super::{pids_of, worktree_folders};
 
 /// The agent sessions Atlas itself started.
-trait AtlasAgents: Send + Sync {
+pub(super) trait AtlasAgents: Send + Sync {
     /// Each one running now.
     fn hosted_agents(&self) -> Vec<HostedAgent>;
     /// Each one that ended so lately that a table of processes may still name it.
@@ -43,7 +42,7 @@ impl<R: Runtime> AtlasAgents for AppHandle<R> {
 pub(crate) struct Running {
     agents: Arc<dyn AtlasAgents>,
     machine: MachineFacts,
-    offers: HeldOffers,
+    pub(super) stops: Stops,
     pub(super) data_folder: Option<PathBuf>,
     #[cfg(not(windows))]
     pub(super) last_removal: LastRemoval,
@@ -54,7 +53,7 @@ impl Running {
         Self {
             agents: Arc::new(app.clone()),
             machine: machine_of(app),
-            offers: offers_of(app),
+            stops: Stops::on_this_computer(),
             data_folder: app.path().app_data_dir().ok(),
             #[cfg(not(windows))]
             last_removal: last_removal_of(app),
@@ -111,7 +110,6 @@ impl Running {
         let Some(told) = told else {
             return Ok(None);
         };
-        self.offers.keep_for(root);
         let load = match told {
             Known::Yes(load) => load,
             Known::AsOf(_, why) | Known::Unknown(why) => {
@@ -124,17 +122,13 @@ impl Running {
         };
         let home = crate::home::home_folder();
         let asked = Asked {
-            root,
             worktrees: &worktrees,
             home: home.as_deref(),
             acp_pids: &of_atlas(&load.table, &running, &ended),
             session_pids: &shown.session_pids,
             step_starts_ms: shown.step_starts_ms.as_ref(),
         };
-        // `load` is held until the offers are made, and switching off waits for it to be let go.
-        let read = joined(&load, asked, &mut self.offers.lock(), Instant::now());
-        drop(load);
-        Ok(Some(LoadAnswer::Read(Box::new(read))))
+        Ok(Some(LoadAnswer::Read(Box::new(joined(&load, asked)))))
     }
 }
 
@@ -158,21 +152,21 @@ fn machine_of<R: Runtime>(app: &AppHandle<R>) -> MachineFacts {
     app.state::<MachineFacts>().inner().clone()
 }
 
-/// The stops the page was offered, which leave memory with the load they were made from.
-pub(super) fn offers_of<R: Runtime>(app: &AppHandle<R>) -> HeldOffers {
-    if app.try_state::<HeldOffers>().is_none() {
-        app.manage(HeldOffers::default());
-    }
-    app.state::<HeldOffers>().inner().clone()
+/// Off holds here, so no ask starts a read; it ends once a read in flight did and every figure is
+/// gone.
+pub(super) async fn switch_load<R: Runtime>(app: &AppHandle<R>, on: bool) {
+    machine_of(app).switch_load(on).await;
 }
 
-/// Off holds here, so no ask starts a read; it ends once a read in flight did and every figure and
-/// offer is gone.
-pub(super) async fn switch_load<R: Runtime>(app: &AppHandle<R>, on: bool) {
-    let (machine, offers) = (machine_of(app), offers_of(app));
-    machine.switch_load(on).await;
-    if !on {
-        offers.lock().clear();
+#[cfg(all(test, unix))]
+impl Running {
+    /// With the conversations of `agents` and what a stop works on.
+    pub(super) fn stopping_on(self, agents: Arc<dyn AtlasAgents>, stops: Stops) -> Self {
+        Self {
+            agents,
+            stops,
+            ..self
+        }
     }
 }
 

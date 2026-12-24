@@ -94,27 +94,27 @@ describe('the platform each lane is generated for', () => {
 
   it('reads each lane\'s platform from the runs-on of the job that calls it', () => {
     assert.deepEqual(Object.fromEntries(lanePlatforms(inputs.workflowTexts)), {
-      e2e: 'darwin', gates: 'linux', mcp: 'linux', perf: 'linux', 'program-size': 'linux', static: 'darwin', unit: 'linux', web: 'darwin',
+      change: 'linux', e2e: 'darwin', static: 'darwin', web: 'darwin',
     });
   });
 
   it('leaves out of the gates program the macOS-only check its Linux job skips', () => {
-    const gates = longestEntryChecks(file, 'node scripts/ci/run-ci-lane.mjs --lane=gates');
+    const gates = longestEntryChecks(file, 'node scripts/ci/run-ci-lane.mjs --lane=change');
     assert.ok(gates.includes('typecheck'));
     assert.ok(!gates.includes('test-desktop-bridge'));
   });
 
   it('fails on a lane whose job runs on a system it cannot name', async () => {
     await assert.rejects(
-      generateCheckPrograms(withWorkflow('planted.yml', 'on: push\njobs:\n  a:\n    runs-on: ${{ matrix.runner }}\n    steps:\n      - run: node scripts/ci/run-ci-lane.mjs --lane=gates\n')),
-      /planted\.yml: job a calls lane gates on/,
+      generateCheckPrograms(withWorkflow('planted.yml', 'on: push\njobs:\n  a:\n    runs-on: ${{ matrix.runner }}\n    steps:\n      - run: node scripts/ci/run-ci-lane.mjs --lane=change\n')),
+      /planted\.yml: job a calls lane change on/,
     );
   });
 
   it('fails on one lane that jobs on two systems call', async () => {
     await assert.rejects(
-      generateCheckPrograms(withWorkflow('planted.yml', 'on: push\njobs:\n  a:\n    runs-on: macos-15\n    steps:\n      - run: node scripts/ci/run-ci-lane.mjs --lane=gates\n')),
-      /lane gates runs on both/,
+      generateCheckPrograms(withWorkflow('planted.yml', 'on: push\njobs:\n  a:\n    runs-on: macos-15\n    steps:\n      - run: node scripts/ci/run-ci-lane.mjs --lane=change\n')),
+      /lane change runs on both/,
     );
   });
 });
@@ -151,8 +151,8 @@ describe('package-script builds a hook or workflow calls', () => {
 describe('what the CI lanes and the push declare here', () => {
   const file = parse(generated);
 
-  it('lets a check the push runs share its id with the gates lane', () => {
-    const gates = longestEntryChecks(file, 'node scripts/ci/run-ci-lane.mjs --lane=gates --base=origin/main');
+  it('lets a check the push runs share its id with the machines of CI', () => {
+    const gates = longestEntryChecks(file, 'node scripts/ci/run-ci-lane.mjs --lane=change --base=origin/main');
     const pushTypecheck = longestEntryChecks(file, 'pnpm exec tsc -b');
     assert.deepEqual(pushTypecheck, ['typecheck']);
     assert.ok(gates.includes('typecheck'));

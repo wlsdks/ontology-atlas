@@ -153,6 +153,10 @@ test.describe("Code reader", () => {
     await expect(reader.getByTestId("code-reader-refusal")).toHaveAttribute("data-code-reader-refusal", "notConnected");
     await expect(reader.getByTestId("code-reader-next-step")).toHaveText("코드 폴더 연결");
     await expect(reader.locator("[data-line]")).toHaveCount(0);
+
+    // It opens the project's card, where the folder is picked.
+    await reader.getByTestId("code-reader-next-step").click();
+    await expect(page.getByTestId("map-project-source-action")).toBeVisible();
   });
 
   test("a file edited while open keeps its text and offers Read again; at rest nothing is read", async ({ page }) => {

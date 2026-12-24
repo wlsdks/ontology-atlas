@@ -10,8 +10,9 @@
 mod changes;
 mod ground;
 mod staging;
+mod unsaved;
 
-pub(super) use ground::{Uncommitted, uncommitted};
+pub(super) use unsaved::{Uncommitted, changed_by_the_check, commits_of_no_branch, uncommitted};
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -55,16 +56,15 @@ pub(crate) fn prepare(app: &AppHandle, turn: &Turn, fix_id: &str) -> Result<Chec
     prepare_at(turn, &starts, &fixes_root(app)?, fix_id)
 }
 
+/// Changes nothing of the repository: [`drop_base`] does, after it.
 pub(crate) fn judge(
     app: &AppHandle,
-    turn: &Turn,
     fix_id: &str,
     check_line: Option<&str>,
 ) -> Result<FixVerdict, String> {
     let starts = app.state::<FixStarts>();
     end_fix_conversations(app, fix_id)?;
     let verdict = judge_at(
-        turn,
         &starts,
         &fixes_root(app)?,
         fix_id,
@@ -73,6 +73,15 @@ pub(crate) fn judge(
     )?;
     app.state::<FixVerdicts>().keep(fix_id, &verdict);
     Ok(verdict)
+}
+
+/// The check's worktree goes once judged. One that stays goes with the next check or with the fix.
+pub(crate) fn drop_base(app: &AppHandle, turn: &Turn, fix_id: &str) {
+    let starts = app.state::<FixStarts>();
+    let fix = fixes_root(app).and_then(|root| ground::locate(&starts, &root, fix_id));
+    if let Ok(fix) = fix {
+        ground::drop_base(turn, &fix);
+    }
 }
 
 /// The fix's changes committed on its branch (`ground::commit`), then its check files, as that
@@ -113,10 +122,8 @@ fn prepare_at(
 }
 
 /// Recounts the files the fix's commit touched and judges it; what the worktree holds since is not
-/// read. A fix whose worktree is gone is judged so; the base worktree goes once judged, since a new
-/// check prepares it again.
+/// read. A fix whose worktree is gone is judged so.
 fn judge_at(
-    turn: &Turn,
     starts: &FixStarts,
     fixes_root: &Path,
     fix_id: &str,
@@ -134,9 +141,7 @@ fn judge_at(
     let (before, after) =
         changes::recount(&fix.repo_root, &fix.base_commit, &tip, &changed, classify)?;
     let line = check_line.and_then(parse_check_line);
-    let judged = verdict::judge(&before, &after, &check_files, line.as_ref());
-    ground::drop_base(turn, &fix);
-    Ok(judged)
+    Ok(verdict::judge(&before, &after, &check_files, line.as_ref()))
 }
 
 /// The changed files that are checks and ordinary files in the fix's commit, in path order.

@@ -211,7 +211,7 @@ describe('a red whose jobs no runner took', () => {
 });
 
 describe('what holds every merge', () => {
-  const AGGREGATE = { id: 9, name: 'Required checks', status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 1, stopped_steps: ['Require every lane'] };
+  const AGGREGATE = { id: 9, name: 'Required checks', status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 1, stopped_steps: ['Require every machine'] };
   const failed = (name) => ({ id: 8, name, status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 9, stopped_steps: ['Run the tests'] });
   const at = (minute) => `2026-12-24T10:${String(minute).padStart(2, '0')}:00Z`;
   /** A push run created at minute `from` and last changed at `to`. */
@@ -241,6 +241,17 @@ describe('what holds every merge', () => {
     const red = row(3, 'failure', 10, 20);
     assert.deepEqual(holds([row(4, 'success', 21), red], [failed('MCP')]), []);
     assert.deepEqual(holds([row(5, 'success', 19), row(4, 'success', 11), red], [failed('MCP')]), [[3, 'MCP']], 'both may have planned their own difference alone');
+  });
+
+  it('is lifted by a green push that waited, when it planned after the red ended', () => {
+    const red = row(3, 'failure', 10, 20);
+    const plannedAt = (minute) => [{ id: 7, name: 'Check impact plan', status: 'completed', conclusion: 'success', steps: 9, started_at: at(minute) }];
+    const waited = row(5, 'success', 12, 30);
+    assert.deepEqual(holds([waited, red], { 3: [failed('MCP')], 5: plannedAt(21) }), []);
+    assert.deepEqual(holds([waited, red], { 3: [failed('MCP')], 5: plannedAt(19) }), [[3, 'MCP']], 'the red had not ended, so its commit may be the base');
+    assert.deepEqual(holds([waited, red], { 3: [failed('MCP')] }), [[3, 'MCP']], 'its jobs cannot be read');
+    const rerunOfOlder = row(2, 'success', 5, 40, 2);
+    assert.deepEqual(holds([red, rerunOfOlder], { 3: [failed('MCP')], 2: plannedAt(35) }), [[3, 'MCP']], 'an older push does not hold the red commit');
   });
 
   it('stays red while it is run again, though an older run is green, and while the rerun has no better end', () => {
