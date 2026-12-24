@@ -73,7 +73,7 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
 
   const readyRoot = snapshot?.status === 'ready' ? snapshot.root : null;
   // Only the repository Harness reads has a Conflicts tab to open; this screen's own watch says when to compare again.
-  const comparesHere = search.view === 'worktrees' && readyRoot !== null && readyRoot === bound.root;
+  const comparesHere = readyRoot !== null && readyRoot === bound.root;
   const conflicts = useHarnessConflicts(comparesHere ? readyRoot : null, readAtMs).count ?? 0;
 
   // Another repository starts from the plain address: its sessions, moment and unit were the last one's.
@@ -212,6 +212,7 @@ function MonitorScreen({ conflicts, isStopped, chooseButton, ...read }: MonitorR
                 label: t(`tab.${key}`),
                 testId: `monitor-tab-${key}`,
                 count: key === 'sessions' && !monitor.reading && monitor.processesUnread === null ? running : undefined,
+                ...(key === 'worktrees' && conflicts > 0 ? { warning: true, ariaLabel: `${t('tab.worktrees')}, ${t('header.conflicts', { count: conflicts })}` } : null),
               }))}
             />
             {tab === 'sessions' ? null : <WaitingPill monitor={monitor} />}
