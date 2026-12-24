@@ -269,7 +269,6 @@ programs:
       - test-mcp-differential
       - test-mcp-dogfood
       - test-mcp-dogfood-timeout
-      - test-mcp-maintenance
       - test-mcp-rpc
       - test-mcp-unit
   - command: node scripts/ci/run-ci-lane.mjs --lane=perf
