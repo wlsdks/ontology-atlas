@@ -48,8 +48,8 @@ still grew 120 domains to 63 times. More room for names showed no more of them, 
 
 ## What it can miss, and when to go back
 
-A grown map is packed closer than an opened one. From about 40 domains, or 30 with the chat open,
-domains placed early overlap some of their own capabilities in the overview. More room from the
+A grown map is packed closer than an opened one. From about 30 domains, or 20 in a small window
+with the chat open, domains placed early overlap some of their own capabilities in the overview. More room from the
 first save on did not change that.
 
 ## Where the idea came from
