@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useLocale, useTranslations } from 'use-intl';
 
 import type { ChatWaitResponse } from '@/shared/lib/agent-chat/chat-waits';
@@ -55,7 +56,7 @@ export interface ForYouViewProps {
   /** Answers a document's question from its own item, and what became of each answer. */
   answers: ForYouAnswers;
   /** The key to select first, as the page last left it; the first row when it is gone. */
-  initialKey?: { key: string; index: number } | null;
+  initialKey?: OpeningRow | null;
   onSelect?: (selected: { key: string; index: number }) => void;
   /** The open-a-folder action of the no-folder stage. */
   openFolder?: ReactNode;
@@ -355,6 +356,9 @@ export function ForYouView({ state: folderState, reads, nowMs, folderName, onOpe
   );
 }
 
+/** The row the screen opens on; `toAnswer` when the person pressed Answer to come here, so they can type at once. */
+interface OpeningRow { key: string; index: number; toAnswer?: boolean }
+
 interface PanesProps {
   groups: ForYouGroups;
   reads: ForYouSourceReads;
@@ -370,7 +374,7 @@ interface PanesProps {
   answers: ForYouAnswers;
   isAnsweredRow: (row: ForYouRow) => boolean;
   guard: PressGuard;
-  initialKey: { key: string; index: number } | null;
+  initialKey: OpeningRow | null;
   onSelect?: (selected: { key: string; index: number }) => void;
   notRead: ReactNode;
 }
@@ -509,6 +513,7 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
     else if (row) onOpen(row);
   }, [selectedKey, selectedRow, onOpen]);
 
+  const intent = useFocusIntent();
   /** Moves the cursor to the end of the open question's answer; a sent one takes none. */
   const focusAnswer = () => {
     const field = rootRef.current?.querySelector<HTMLTextAreaElement>(`[data-stage-phase]:not([data-stage-phase="leave"]) ${ANSWER_FIELD}`);
@@ -516,12 +521,16 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
     field?.setSelectionRange(field.value.length, field.value.length);
   };
   /** The next item opens with the cursor in its answer, not on its row. */
-  const answerOnSelect = useRef(false);
+  const answerOnSelect = useRef(initialKey?.toAnswer ?? false);
   useEffect(() => {
     if (!answerOnSelect.current) return;
     answerOnSelect.current = false;
-    focusAnswer();
-  }, [selectedKey]);
+    // The pane is laid out again once its width is known, so the cursor waits for the field that stays.
+    intent.step(() => {
+      focusAnswer();
+      return true;
+    });
+  }, [intent, selectedKey]);
   const latest = useRef({ keys, selectedIndex, selectedRow, selectNext, finishLast, onOpen, onNotNow, onKeep, openDocument: answers.onOpenDocument });
   // Before paint: a key pressed as soon as a row is seen acts on that row, not on the list before it.
   useLayoutEffect(() => {
