@@ -4202,6 +4202,7 @@ dependencies = [
  "vault-index",
  "vault-records",
  "vault-validation",
+ "whole-characters",
  "wiki-pages",
  "windows-native-keyring-store",
  "windows-sys 0.101.0",

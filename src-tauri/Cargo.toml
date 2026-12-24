@@ -291,6 +291,8 @@ folder-answers = { path = "crates/folder-answers" }
 # The map analysis record's place and reader (`src/open_vault/map_analysis_record.rs`), the one the MCP
 # server numbers analyses with.
 map-analysis-record = { path = "crates/map-analysis-record" }
+# Half an emoji in a line Claude Code wrote (`session_files/records.rs`, `harness_improve/analysis/reader.rs`).
+whole-characters = { path = "crates/whole-characters" }
 # The records of a vault as the page is told them (`src/vault/operations/`).
 vault-records = { path = "crates/vault-records" }
 # The meaning-transition record's rules (`src/meaning_transition_archive/record.rs`).

@@ -161,8 +161,9 @@ the pattern to copy: it gives up to 500 whole lines to a runner above every scre
 schedule's last run, and past 16 MiB it fails. Its sentence says that the file may be too large.
 
 **Half a character is still a record.** The page and other JavaScript programs can write `\ud83d`, half
-of a UTF-16 pair, which `serde_json` refuses with the whole line. A reader of such a file reads through
-the crate `whole-characters`, which gives U+FFFD for it, and the page cuts a text with `cutText`.
+of a UTF-16 pair, which `serde_json` refuses with the whole line. A reader of such a file, those of
+Claude Code's session files too, reads through the crate `whole-characters`, which gives U+FFFD for it,
+and the page cuts a text with `cutText`.
 
 A later format of the undo scan moves the format of `open-turn.json` with it. An older build tells
 what a turn cut short changed from both, and would else compare that turn with its own older scan.

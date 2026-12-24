@@ -505,7 +505,7 @@ failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appe
     took the place of the copies in `turn-engine` and `mcp-server`; the MCP server's own read of the heartbeat
     had the fault too. The page cuts on whole characters through `cutText`. Two readers of files another
     program writes still lose such a line, each shown by a probe: Claude Code's session records with the steps
-    read on, and Improve's reader of the same files.
+    read on, and Improve's reader of the same files. (Both read through the crate since S33 part 2.)
   - The history says how many lines a newer Atlas wrote and how many are damaged, lines of the folder and not
     runs of a schedule. A schedule with no run to show says that one may be missing while either is above none.
   - A recheck runs on no unread history. It reads once more, and stays due while that fails.
