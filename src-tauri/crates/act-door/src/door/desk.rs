@@ -15,7 +15,7 @@ mod tests;
 /// How long an offer waits for its press, and an answer for whoever asks for it again.
 const KEPT_FOR: Duration = Duration::from_mins(10);
 
-pub(super) type Run = Box<dyn FnOnce(&Door, &OnStep) -> Arc<[Ended]> + Send>;
+pub(super) type Run = Box<dyn Fn(&Door, &OnStep) -> Arc<[Ended]> + Send>;
 /// Empty while the press runs.
 pub(super) type Answer = Arc<OnceLock<Result<Arc<[Ended]>, DoorCode>>>;
 
@@ -58,7 +58,6 @@ pub(super) struct Desk {
 
 impl Desk {
     pub(super) fn put(&mut self, id: OfferId, offer: Offer) {
-        self.forget_the_old(offer.made_at);
         self.offers.insert(id, offer);
     }
 
@@ -69,8 +68,8 @@ impl Desk {
         id: OfferId,
         now: Instant,
     ) -> Result<Found, DoorCode> {
-        self.forget_the_old(now);
-        if let Some(press) = self.presses.get(&id).filter(|press| press.act == act) {
+        let pressed = self.presses.get(&id);
+        if let Some(press) = pressed.filter(|press| press.act == act && press.is_kept(now)) {
             return Ok(Found::Begun(Arc::clone(&press.answer)));
         }
         if let Some(closing) = self.closing() {
@@ -79,7 +78,7 @@ impl Desk {
         let Entry::Occupied(offer) = self.offers.entry(id) else {
             return Err(DoorCode::OfferExpired);
         };
-        if offer.get().act != act {
+        if offer.get().act != act || !is_kept(offer.get().made_at, now) {
             return Err(DoorCode::OfferExpired);
         }
         let mut running = self.presses.values().filter(|press| press.is_running());
@@ -124,15 +123,25 @@ impl Desk {
         (self.entrance == Entrance::Closed).then_some(DoorCode::AppClosing)
     }
 
-    fn forget_the_old(&mut self, now: Instant) {
-        let is_kept = |since: Instant| now.saturating_duration_since(since) < KEPT_FOR;
-        self.offers.retain(|_, offer| is_kept(offer.made_at));
-        self.presses
-            .retain(|_, press| press.is_running() || is_kept(press.ended_at));
+    /// Hands back the offers that ran out: they hold values of an act, whose drop is code of the act.
+    pub(super) fn forget_the_old(&mut self, now: Instant) -> Vec<Offer> {
+        self.presses.retain(|_, press| press.is_kept(now));
+        let old = self
+            .offers
+            .extract_if(|_, offer| !is_kept(offer.made_at, now));
+        old.map(|(_, offer)| offer).collect()
     }
 }
 
+fn is_kept(since: Instant, now: Instant) -> bool {
+    now.saturating_duration_since(since) < KEPT_FOR
+}
+
 impl Press {
+    fn is_kept(&self, now: Instant) -> bool {
+        self.is_running() || is_kept(self.ended_at, now)
+    }
+
     fn is_running(&self) -> bool {
         self.answer.get().is_none()
     }

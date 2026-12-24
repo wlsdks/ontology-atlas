@@ -172,13 +172,20 @@ names a revision no owner raised and fails.
 - **A press belongs to the door, not to its caller.** It runs on a blocking thread that goes on when the
   caller goes away (C6).
 - **Claims.** A press takes all the claims of its offer or none, and gives them back however it ends, a
-  panic included. A claim is this or another act, one repository or one file. An act that names none
-  runs once at a time. A press that finds a claim taken is refused with `busy` at once, and its offer
-  stands.
+  panic included. A claim is this or another act, one repository with all its worktrees, or one file. A
+  place is known by the folders that hold it, so it is one place under each of its paths and before its
+  file is made (`confined-files/src/place.rs`); two names that differ in case alone count as one, which
+  can only make a press wait. An act that names none runs once at a time. A press that finds a claim
+  taken is refused with `busy` at once, and its offer stands.
+- **A press that is joined holds a blocking thread** until the first one ends, one for each caller. The
+  door sets no bound on them. Slice B's rule is what does: the page has one call of a name under way.
 - **What stops one target and what stops the rest.** A target that changed, or that its act refuses,
   stops no other. A line that cannot be written, a quit and a panic stop every target after them. A
   panic before the change is `atlas-defect`, because it is known that nothing was changed; one inside
-  the change is `unknown`. Neither costs the targets before it their answer.
+  the change is `unknown`. Neither costs the targets before it their answer, and a panic as the door lets go of what
+  an act gave it costs none. No code of an act runs while a lock of the door is held.
+- **A target that was refused is asked for anew.** Its failure says `never` whatever its class, because the
+  offer is spent and the same press gets the same answer. A press refused as a whole keeps its offer.
 - **A quit** closes the door (`Door::close`) and then waits for what runs (`Door::drain`) until a moment
   its caller names, so the door and the writers of notes can share one deadline.
 - **After a crash** a line without an ending means one thing: Atlas has no record of how it ended.
@@ -462,7 +469,8 @@ kept as it is. The lock is on `acts.lock`, which nothing replaces, and is held f
 Atlas quits. There is no writer task and no inbox: a mutex is enough, as a line costs 3 ms and only a
 person's presses write. A log that cannot be written (`cannot-record`), a disk that cannot lock
 (`cannot-lock-record`) and a second Atlas (`another-atlas`) are three codes, because the person has to do
-something else about each. Not built: the caller's kind on a line, step lines, and the unrecorded stop,
+something else about each. What the disk answered goes to the app's own log as an error kind and number,
+never as text, which may name a path. Not built: the caller's kind on a line, step lines, and the unrecorded stop,
 which S13 brings with a proof type of its own that no act which deletes a file can take.
 
 The plan, for what is not said above:

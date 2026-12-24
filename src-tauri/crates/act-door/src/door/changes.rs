@@ -1,11 +1,12 @@
-use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::io;
 use std::sync::Arc;
 
-use atlas_contract::{Act, DoorCode, FailureCode, OperationFailure};
+use atlas_contract::{Act, DoorCode, FailureCode, OperationFailure, Retry};
 use serde::Serialize;
 use serde_json::Value;
 
-use super::{Door, OfferId};
+use super::caught::{caught, let_go};
+use super::{Door, NoRecord, OfferId};
 use crate::act_log::Change;
 use crate::{Became, Failure, Performs};
 
@@ -49,6 +50,16 @@ pub struct Step {
     n: usize,
     /// `null` as the door turns to it.
     became: Option<Ended>,
+    #[serde(skip)]
+    disk_error: Option<Arc<io::Error>>,
+}
+
+impl Step {
+    /// What the disk answered where a line of this target could not be written. An error's text may
+    /// name a path: a log takes its kind and number.
+    pub fn disk_error(&self) -> Option<&io::Error> {
+        self.disk_error.as_deref()
+    }
 }
 
 pub type OnStep = Box<dyn Fn(Step) + Send>;
@@ -59,16 +70,22 @@ struct Outcome {
     word: &'static str,
     /// The code of every target after this one, where what stopped it holds for them too.
     stops_the_rest: Option<DoorCode>,
+    disk_error: Option<io::Error>,
 }
 
 impl Outcome {
+    /// The offer is spent, so the same press never can: only a new offer helps.
     fn not_done(failure: &impl FailureCode) -> Self {
         Self {
             ended: Ended::NotDone {
-                failure: Failure::refused(failure).told(),
+                failure: OperationFailure {
+                    retry: Retry::Never,
+                    ..Failure::refused(failure).told()
+                },
             },
             word: failure.code(),
             stops_the_rest: None,
+            disk_error: None,
         }
     }
 
@@ -84,12 +101,9 @@ impl Outcome {
             ended: Ended::Unknown,
             word: "unknown",
             stops_the_rest,
+            disk_error: None,
         }
     }
-}
-
-fn caught<T>(work: impl FnOnce() -> T) -> Option<T> {
-    catch_unwind(AssertUnwindSafe(work)).ok()
 }
 
 pub(super) fn make_changes<A: Act, P: Performs<A>>(
@@ -100,17 +114,25 @@ pub(super) fn make_changes<A: Act, P: Performs<A>>(
     on_step: &OnStep,
 ) -> Arc<[Ended]> {
     // Telling a step never decides what becomes of the changes.
-    let tell = |n, became| caught(|| on_step(Step { n, became }));
+    let tell = |step| caught(|| on_step(step));
     let mut stopped: Option<DoorCode> = None;
     let mut all = Vec::with_capacity(targets.len());
     for (n, (target, seen)) in targets.iter().enumerate() {
-        tell(n, None);
+        tell(Step {
+            n,
+            became: None,
+            disk_error: None,
+        });
         let outcome = match stopped.or_else(|| door.closing()) {
             Some(code) => Outcome::last(code),
             None => make_one::<A, P>(door, performer, Change { offer, n }, target, seen),
         };
         stopped = outcome.stops_the_rest;
-        tell(n, Some(outcome.ended.clone()));
+        tell(Step {
+            n,
+            became: Some(outcome.ended.clone()),
+            disk_error: outcome.disk_error.map(Arc::new),
+        });
         all.push(outcome.ended);
     }
     all.into()
@@ -127,16 +149,21 @@ fn make_one<A: Act, P: Performs<A>>(
         return Outcome::last(DoorCode::AtlasDefect);
     };
     let written = door.with_log(|log| log.will(change, A::NAME, &will));
-    let outcome = match written {
+    let mut outcome = match written {
         Ok(()) => look_and_perform::<A, P>(door, performer, change, target, seen),
-        Err(code) => Outcome::last(code),
+        Err(NoRecord { code, cause }) => Outcome {
+            disk_error: cause,
+            ..Outcome::last(code)
+        },
     };
     // Nothing is taken back for an ending that cannot be written: the line then stands without one.
-    let _ = door.with_log(|log| log.became(change, outcome.word));
+    if let Err(NoRecord { cause, .. }) = door.with_log(|log| log.became(change, outcome.word)) {
+        outcome.disk_error = outcome.disk_error.or(cause);
+    }
     outcome
 }
 
-/// The line stands. Nothing else calls `perform`, and nothing comes between it and the second read
+/// The line stands. Nothing else makes a `Cleared`, and nothing comes between it and the second read
 /// but the question whether Atlas closes.
 fn look_and_perform<A: Act, P: Performs<A>>(
     door: &Door,
@@ -145,24 +172,37 @@ fn look_and_perform<A: Act, P: Performs<A>>(
     target: &P::Target,
     seen: &P::Seen,
 ) -> Outcome {
-    let looked = caught(|| match performer.look(target) {
-        Ok(now) if now == *seen => Ok(now),
-        Ok(_) => Err(Outcome::not_done(&DoorCode::TargetChanged)),
-        Err(failure) => Err(Outcome::not_done(&failure)),
-    });
-    let now = match looked {
+    let now = match caught(|| performer.look(target)) {
         Some(Ok(now)) => now,
-        Some(Err(outcome)) => return outcome,
+        Some(Err(failure)) => {
+            return caught(move || Outcome::not_done(&failure))
+                .unwrap_or_else(|| Outcome::last(DoorCode::AtlasDefect));
+        }
         None => return Outcome::last(DoorCode::AtlasDefect),
     };
-    if let Some(code) = door.closing() {
-        return Outcome::last(code);
-    }
-    let cleared = Cleared {
-        target,
-        seen: &now,
-        press: change.offer,
+    let outcome = match caught(|| now == *seen) {
+        Some(true) => match door.closing() {
+            Some(code) => Outcome::last(code),
+            None => perform::<A, P>(
+                performer,
+                Cleared {
+                    target,
+                    seen: &now,
+                    press: change.offer,
+                },
+            ),
+        },
+        Some(false) => Outcome::not_done(&DoorCode::TargetChanged),
+        None => Outcome::last(DoorCode::AtlasDefect),
     };
+    let_go(now);
+    outcome
+}
+
+fn perform<A: Act, P: Performs<A>>(
+    performer: &P,
+    cleared: Cleared<'_, P::Target, P::Seen>,
+) -> Outcome {
     let made = caught(|| match performer.perform(cleared) {
         Became::Done(did) => {
             let word = P::word(&did);
@@ -170,6 +210,7 @@ fn look_and_perform<A: Act, P: Performs<A>>(
                 ended: Ended::Done { did },
                 word,
                 stops_the_rest: None,
+                disk_error: None,
             })
         }
         Became::NotDone(failure) => Some(Outcome::not_done(&failure)),

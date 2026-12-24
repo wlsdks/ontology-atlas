@@ -5,12 +5,12 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::time::Duration;
 
-use act_door::{CatalogueBuilder, Door};
+use act_door::{CatalogueBuilder, Dispatched, Door, Failure, Step};
 use confined_files::fault_points::{Fault, FaultRun};
 use serde_json::json;
 
 use crate::world::World;
-use crate::{Atlas, acts, endings};
+use crate::{Atlas, RUNTIME, acts, endings, not_done};
 
 /// Of one change: the two halves of its first line, that line's flush, the halves of its ending.
 const STEPS_OF_A_CHANGE: usize = 5;
@@ -124,6 +124,55 @@ fn a_door_without_a_place_for_its_log_offers_and_carries_out_nothing() {
     let offer = atlas.offer(1, "add");
     assert_eq!(atlas.pressed(&offer), Err("cannot-record"));
     assert_eq!(atlas.effects(), 0);
+}
+
+#[test]
+fn a_target_the_disk_refused_is_never_begun_by_the_same_press() {
+    let data = tempfile::tempdir().unwrap();
+    let atlas = Atlas::over(data.path());
+    let _taken = atlas.door.unended().unwrap();
+    let offer = atlas.offer(2, "add");
+    let told = {
+        let _full = FaultRun::under(&log_of(&data), 1, Fault::DiskFull);
+        atlas.pressed(&offer)
+    };
+    let refused = not_done("cannot-record", "outside", &json!({ "kind": "never" }));
+    assert_eq!(told, Ok(json!([refused.clone(), refused])));
+    assert_eq!(atlas.pressed(&offer), told, "there is room again");
+    assert_eq!(atlas.effects(), 0);
+    let anew = atlas.offer(2, "add");
+    assert_eq!(endings(atlas.pressed(&anew)), ["done", "done"]);
+}
+
+#[test]
+fn what_the_disk_answered_reaches_whoever_writes_the_apps_log() {
+    let data = tempfile::tempdir().unwrap();
+    let atlas = Atlas::over(data.path());
+    let refused_with = |offer: &serde_json::Value| -> Failure {
+        let press = json!({ "ask": "press", "id": offer["id"] });
+        let Ok(Dispatched::Acting(press)) = atlas.ask("probe_act", &press) else {
+            panic!("a press waits for its transport");
+        };
+        let answer = RUNTIME.block_on(press.telling(Box::new(|_| {})).run());
+        answer.unwrap_err()
+    };
+    let offer = atlas.offer(1, "add");
+    {
+        let _no_locks_here = FaultRun::under(&data.path().join("app/acts.lock"), 1, Fault::Fails);
+        let failure = refused_with(&offer);
+        assert_eq!(failure.code(), "cannot-lock-record");
+        assert!(failure.disk_error().is_some());
+        assert!(std::error::Error::source(&failure).is_some());
+    }
+    let _taken = atlas.door.unended().unwrap();
+    let (heard, steps) = std::sync::mpsc::channel();
+    let _its_flush = FaultRun::under(&log_of(&data), 2, Fault::Fails);
+    let tell = move |step: Step| {
+        heard.send(step.disk_error().is_some()).unwrap();
+    };
+    let press = atlas.press_telling(&offer, Box::new(tell));
+    let _ = RUNTIME.block_on(press).unwrap();
+    assert_eq!(steps.iter().collect::<Vec<_>>(), [false, true]);
 }
 
 /// A second program: the tests below start it.

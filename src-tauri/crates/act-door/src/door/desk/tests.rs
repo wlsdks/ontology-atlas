@@ -31,6 +31,8 @@ fn an_offer_stands_for_ten_minutes() {
     ));
     let late = desk.begin(ACT, old, now + KEPT_FOR);
     assert_eq!(late.err(), Some(DoorCode::OfferExpired));
+    let forgotten = desk.forget_the_old(now + KEPT_FOR);
+    assert_eq!(forgotten.len(), 1, "handed back, not dropped here");
 }
 
 #[test]

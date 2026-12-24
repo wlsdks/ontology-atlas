@@ -39,13 +39,13 @@ fn a_press_takes_all_its_claims_or_none() {
 fn a_press_that_panics_gives_every_claim_back() {
     let data = tempfile::tempdir().unwrap();
     let atlas = Atlas::over(data.path());
-    for does in [
-        "panic-in-the-change",
-        "panic-in-the-look",
-        "panic-as-it-is-forgotten",
+    for (does, told) in [
+        ("panic-in-the-change", "unknown"),
+        ("panic-in-the-look", "atlas-defect"),
+        ("panic-as-it-is-forgotten", "done"),
     ] {
         let falls = atlas.offer_holding(1, does, "shop-and-yard");
-        let _ = atlas.pressed(&falls);
+        assert_eq!(endings(atlas.pressed(&falls)), [told], "{does}");
         for holds in ["shop", "yard"] {
             let offer = atlas.offer_holding(1, "add", holds);
             assert_eq!(endings(atlas.pressed(&offer)), ["done"], "{does}, {holds}");

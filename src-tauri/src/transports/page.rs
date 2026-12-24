@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use act_door::{
     AnswerJson, Catalogue, CatalogueBuilder, CatalogueFault, Dispatched, Failure, PageMint,
-    PendingFetch,
+    PendingFetch, PendingPress, Step,
 };
 use atlas_contract::FailureClass;
 use serde_json::Value;
@@ -69,7 +69,8 @@ impl<R: Runtime> PageTransport<R> {
                 true
             }
             Ok(Dispatched::Acting(press)) => {
-                self.wait_for(invoke, press.telling(Box::new(|_| {})));
+                let press = with_its_steps_logged(&invoke, press);
+                self.wait_for(invoke, press);
                 true
             }
             Ok(Dispatched::Answered(answer)) => {
@@ -107,11 +108,31 @@ impl<R: Runtime> PageTransport<R> {
         )
     }
 
-    /// A name used twice fails here, in a test before any launch.
+    /// A catalogue that cannot be built fails here, in a test before any launch.
     fn catalogue(&self, app: &AppHandle<R>) -> &Catalogue {
         self.catalogue.get_or_init(|| {
-            catalogue_of(app, self.register).expect("every operation has a name of its own")
+            catalogue_of(app, self.register)
+                .expect("no name is listed twice and no act can skip its second look")
         })
+    }
+}
+
+fn with_its_steps_logged<R: Runtime>(invoke: &Invoke<R>, press: PendingPress) -> PendingFetch {
+    let act = invoke.message.command().to_string();
+    press.telling(Box::new(move |step: Step| {
+        if let Some(error) = step.disk_error() {
+            let disk = kind_and_number(error);
+            log::warn!("a line of {act} is not in the act log{disk}");
+        }
+    }))
+}
+
+/// Of an error whose text may name a path.
+fn kind_and_number(error: &std::io::Error) -> String {
+    let kind = error.kind();
+    match error.raw_os_error() {
+        Some(number) => format!(" ({kind:?}, os error {number})"),
+        None => format!(" ({kind:?})"),
     }
 }
 
@@ -123,7 +144,7 @@ struct FailuresLogged(Mutex<HashSet<(String, &'static str)>>);
 impl FailuresLogged {
     /// The page receives what a `#[tauri::command]` would send it: the value alone, or the
     /// failure as the rejection. The app log names the operation and the code; an error under
-    /// the failure is not written, since it can quote what the page sent.
+    /// the failure is not written, since it can quote what the page sent: of a disk's, its kind.
     fn reply<R: Runtime>(&self, invoke: Invoke<R>, answer: Result<AnswerJson, Failure>) {
         let operation = invoke.message.command();
         match answer {
@@ -143,7 +164,9 @@ impl FailuresLogged {
                         | FailureClass::NotNow
                         | FailureClass::Outside => log::Level::Warn,
                     };
-                    log::log!(level, "operation {operation} failed: {code}");
+                    let disk = failure.disk_error().map(kind_and_number);
+                    let disk = disk.unwrap_or_default();
+                    log::log!(level, "operation {operation} failed: {code}{disk}");
                 }
                 invoke.resolver.reject(failure.told());
             }

@@ -145,7 +145,7 @@ fn an_act_that_refuses_a_target_says_so_in_its_own_code() {
     let atlas = Atlas::over(data.path());
     let offer = atlas.offer_of("probe_alone", &json!({ "isRefused": true }));
     let told = atlas.pressed(&offer).unwrap();
-    let refused = not_done("probe-refused", "outside", &json!({ "kind": "ask" }));
+    let refused = not_done("probe-refused", "outside", &json!({ "kind": "never" }));
     assert_eq!(told, json!([refused]));
     assert_eq!(atlas.log(), ["will", "probe-refused"]);
 }
@@ -193,4 +193,18 @@ fn a_panic_in_what_the_log_says_costs_no_target_before_it_its_answer() {
     assert_eq!(told, ["done", "atlas-defect", "atlas-defect"]);
     assert_eq!(atlas.effects(), 1);
     assert_eq!(atlas.log(), ["will", "done"]);
+}
+
+#[test]
+fn a_panic_as_the_door_forgets_the_targets_costs_no_change_its_answer() {
+    let data = tempfile::tempdir().unwrap();
+    let atlas = Atlas::over(data.path());
+    let offer = atlas.offer(3, "panic-as-it-is-forgotten");
+    let told = atlas.pressed(&offer);
+    assert_eq!(
+        endings(told.clone()),
+        ["done"; 3],
+        "[R-ERR-8] a panic in one change took the answer of another"
+    );
+    assert_eq!((atlas.effects(), atlas.pressed(&offer)), (3, told));
 }

@@ -11,13 +11,18 @@ use atlas_contract::{Act, Budget, DoorCode, Halt};
 use confined_files::OwnLogRefused;
 
 use crate::act_log::{ActLog, Unended};
-use crate::{Claim, Offered, Performs};
+use crate::{Claim, Failure, Offered, Performs};
+use caught::{Targets, let_go};
 use changes::{Ended, OnStep, make_changes};
 use desk::{Desk, Found, Offer};
 
+pub(crate) mod caught;
 pub(crate) mod changes;
 mod desk;
 mod offer_id;
+
+#[cfg(test)]
+mod tests;
 
 pub use offer_id::OfferId;
 
@@ -83,8 +88,8 @@ impl Door {
     }
 
     /// The changes an earlier Atlas left without an ending: it has no record of how they ended.
-    pub fn unended(&self) -> Result<Vec<Unended>, DoorCode> {
-        self.with_log(|log| Ok(log.unended().to_vec()))
+    pub fn unended(&self) -> Result<Vec<Unended>, Failure> {
+        Ok(self.with_log(|log| Ok(log.unended().to_vec()))?)
     }
 
     /// From here on no change is begun. The one in hand goes on: [`Door::drain`] waits for it.
@@ -113,7 +118,8 @@ impl Door {
         budget: &Budget,
     ) -> Result<(OfferId, A::Shown), Halt<A::Failure>> {
         let Offered { shown, targets } = performer.offer(input, budget)?;
-        let mut claims = P::claims(&targets);
+        let targets = Targets(targets);
+        let mut claims = P::claims(&targets.0);
         if claims.is_empty() {
             claims.push(Claim::act::<A>());
         }
@@ -124,9 +130,10 @@ impl Door {
             claims,
             made_at: Instant::now(),
             run: Box::new(move |door, on_step| {
-                make_changes::<A, P>(door, &performer, id, &targets, on_step)
+                make_changes::<A, P>(door, &performer, id, &targets.0, on_step)
             }),
         };
+        self.forget_the_old(offer.made_at);
         self.desk().put(id, offer);
         Ok((id, shown))
     }
@@ -138,13 +145,15 @@ impl Door {
         act: &'static str,
         id: OfferId,
         on_step: &OnStep,
-    ) -> Result<Arc<[Ended]>, DoorCode> {
+    ) -> Result<Arc<[Ended]>, Failure> {
         // First, so that a press which cannot be recorded leaves its offer standing. A press under way
         // is still joined: the log it took is never given back.
         self.with_log(|_| Ok(()))?;
-        let found = self.desk().begin(act, id, Instant::now())?;
-        match found {
-            Found::Begun(answer) => answer.wait().clone(),
+        let now = Instant::now();
+        self.forget_the_old(now);
+        let found = self.desk().begin(act, id, now)?;
+        let answer = match found {
+            Found::Begun(answer) => answer,
             Found::Begins(run, answer) => {
                 let mut turn = Turn {
                     door: self,
@@ -152,10 +161,17 @@ impl Door {
                     answer: Err(DoorCode::AtlasDefect),
                 };
                 turn.answer = Ok(run(self, on_step));
+                let_go(run);
                 drop(turn);
-                answer.wait().clone()
+                answer
             }
-        }
+        };
+        Ok(answer.wait().clone()?)
+    }
+
+    fn forget_the_old(&self, now: Instant) {
+        let forgotten = self.desk().forget_the_old(now);
+        forgotten.into_iter().for_each(let_go);
     }
 
     /// Why no change may begin now, if none may.
@@ -164,17 +180,23 @@ impl Door {
     }
 
     /// A copy of Atlas that could not take the log asks for it again at its next press.
-    fn with_log<T>(&self, work: impl FnOnce(&mut ActLog) -> io::Result<T>) -> Result<T, DoorCode> {
+    fn with_log<T>(&self, work: impl FnOnce(&mut ActLog) -> io::Result<T>) -> Result<T, NoRecord> {
         let mut log = held(&self.0.log);
         let taken = match &mut *log {
             Some(taken) => taken,
             untaken => {
                 let folder = self.0.log_folder.as_ref();
-                let folder = folder.ok_or(DoorCode::CannotRecord)?;
-                untaken.insert(ActLog::take(folder).map_err(|refused| code_of(&refused))?)
+                let folder = folder.ok_or(NoRecord {
+                    code: DoorCode::CannotRecord,
+                    cause: None,
+                })?;
+                untaken.insert(ActLog::take(folder)?)
             }
         };
-        work(taken).map_err(|_| DoorCode::CannotRecord)
+        work(taken).map_err(|error| NoRecord {
+            code: DoorCode::CannotRecord,
+            cause: Some(error),
+        })
     }
 
     fn desk(&self) -> MutexGuard<'_, Desk> {
@@ -182,10 +204,25 @@ impl Door {
     }
 }
 
-const fn code_of(refused: &OwnLogRefused) -> DoorCode {
-    match refused {
-        OwnLogRefused::HeldByAnother => DoorCode::AnotherAtlas,
-        OwnLogRefused::NoLock(_) => DoorCode::CannotLockRecord,
-        OwnLogRefused::Unusable(_) => DoorCode::CannotRecord,
+/// The act log is out of reach, and what the disk answered.
+struct NoRecord {
+    code: DoorCode,
+    cause: Option<io::Error>,
+}
+
+impl From<OwnLogRefused> for NoRecord {
+    fn from(refused: OwnLogRefused) -> Self {
+        let (code, cause) = match refused {
+            OwnLogRefused::HeldByAnother => (DoorCode::AnotherAtlas, None),
+            OwnLogRefused::NoLock(error) => (DoorCode::CannotLockRecord, Some(error)),
+            OwnLogRefused::Unusable(error) => (DoorCode::CannotRecord, Some(error)),
+        };
+        Self { code, cause }
+    }
+}
+
+impl From<NoRecord> for Failure {
+    fn from(NoRecord { code, cause }: NoRecord) -> Self {
+        Self::Door { code, cause }
     }
 }

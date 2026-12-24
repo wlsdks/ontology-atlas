@@ -110,8 +110,8 @@ impl FailureCode for DoorCode {
         match self {
             Self::UnknownOperation | Self::InvalidInput => FailureClass::Invalid,
             Self::OfferExpired | Self::TargetChanged => FailureClass::Changed,
-            Self::DeadlinePassed | Self::Busy | Self::AppClosing => FailureClass::NotNow,
-            Self::CannotRecord | Self::CannotLockRecord | Self::AnotherAtlas => {
+            Self::DeadlinePassed | Self::Busy => FailureClass::NotNow,
+            Self::CannotRecord | Self::CannotLockRecord | Self::AnotherAtlas | Self::AppClosing => {
                 FailureClass::Outside
             }
             Self::AtlasDefect => FailureClass::Defect,

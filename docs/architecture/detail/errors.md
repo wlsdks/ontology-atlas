@@ -161,8 +161,8 @@ pub enum Outcome<F> {
 | `not-allowed` | the person: grant something; or nobody, ever | no | never | `not-allowed` |
 | `changed` | the caller: read again, then ask anew | no | never | `target-gone`, `target-changed`, `offer-expired`, `tool-changed` |
 | `superseded` | nobody: a newer request answers instead | no | never | `superseded` |
-| `not-now` | nobody: nothing is wrong | yes, later | after `afterMs` | `busy`, `deadline-passed`, `starting`, `app-closing` |
-| `outside` | the person, perhaps: a program, the network, the disk, a provider or the keychain failed or is missing | only when the person says so | ask | `cannot-record`, `cannot-lock-record`, `another-atlas` |
+| `not-now` | nobody: nothing is wrong | yes, later | after `afterMs` | `busy`, `deadline-passed`, `starting` |
+| `outside` | the person, perhaps: a program, the network, the disk, a provider or the keychain failed or is missing | only when the person says so | ask | `cannot-record`, `cannot-lock-record`, `another-atlas`, `app-closing` |
 | `defect` | Atlas's developers | no | never | `atlas-defect` |
 
 - An operation adds its own codes in these failure classes. It cannot add a failure class and cannot

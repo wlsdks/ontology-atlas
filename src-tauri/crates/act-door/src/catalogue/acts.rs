@@ -12,6 +12,7 @@ use tokio::task::spawn_blocking;
 use super::{
     AnswerJson, CatalogueBuilder, CatalogueFault, Dispatched, FETCHES_AT_ONCE, PendingFetch, decode,
 };
+use crate::door::caught::let_go;
 use crate::door::changes::OnStep;
 use crate::{Defect, Door, Failure, OfferId, Performs};
 
@@ -98,8 +99,7 @@ impl CatalogueBuilder {
                         })))
                     }
                     Asked::Press { id, .. } => {
-                        let id = OfferId::parse(id.as_str()).ok_or(DoorCode::OfferExpired);
-                        let id = id.map_err(Failure::Door)?;
+                        let id = OfferId::parse(id.as_str()).ok_or(DoorCode::OfferExpired)?;
                         Dispatched::Acting(PendingPress(Box::new(move |on_step| {
                             PendingFetch(Box::pin(pressed(door, A::NAME, id, on_step)))
                         })))
@@ -144,10 +144,14 @@ async fn pressed(
     id: OfferId,
     on_step: OnStep,
 ) -> Result<AnswerJson, Failure> {
-    let press = spawn_blocking(move || door.press(act, id, &on_step));
+    let press = spawn_blocking(move || {
+        let answer = door.press(act, id, &on_step);
+        let_go(on_step);
+        answer
+    });
     match press.await {
         Ok(Ok(all)) => AnswerJson::of(&all.as_ref()),
-        Ok(Err(code)) => Err(Failure::Door(code)),
+        Ok(Err(failure)) => Err(failure),
         Err(_) => Err(Defect::Panicked.into()),
     }
 }

@@ -1,3 +1,4 @@
+use std::io;
 use std::time::Duration;
 
 use atlas_contract::{DoorCode, FailureClass, FailureCode, Millis, OperationFailure, Retry};
@@ -17,8 +18,13 @@ pub enum Failure {
         code: &'static str,
         class: FailureClass,
     },
-    #[error("the act door refused with {}", .0.code())]
-    Door(DoorCode),
+    #[error("the act door refused with {}", .code.code())]
+    Door {
+        code: DoorCode,
+        /// What the disk answered where the act log could not be used.
+        #[source]
+        cause: Option<io::Error>,
+    },
     #[error("no answer came before the operation's deadline")]
     DeadlinePassed { ask_again: Duration },
     #[error(transparent)]
@@ -32,6 +38,12 @@ pub enum Defect {
     Panicked,
     #[error("the answer does not write as JSON")]
     UnwritableAnswer(#[source] serde_json::Error),
+}
+
+impl From<DoorCode> for Failure {
+    fn from(code: DoorCode) -> Self {
+        Self::Door { code, cause: None }
+    }
 }
 
 impl Failure {
@@ -52,13 +64,21 @@ impl Failure {
         self.said().1
     }
 
+    /// What the disk answered. An error's text may name a path: a log takes its kind and number.
+    pub fn disk_error(&self) -> Option<&io::Error> {
+        match self {
+            Self::Door { cause, .. } => cause.as_ref(),
+            _ => None,
+        }
+    }
+
     /// The operation's own code, or one of the door's: the page knows both sets and no third.
     fn said(&self) -> (&'static str, FailureClass) {
         let door = match self {
             Self::Refused { code, class } => return (code, *class),
             Self::UnknownOperation => DoorCode::UnknownOperation,
             Self::InvalidInput(_) => DoorCode::InvalidInput,
-            Self::Door(code) => *code,
+            Self::Door { code, .. } => *code,
             Self::DeadlinePassed { .. } => DoorCode::DeadlinePassed,
             Self::Defect(_) => DoorCode::AtlasDefect,
         };

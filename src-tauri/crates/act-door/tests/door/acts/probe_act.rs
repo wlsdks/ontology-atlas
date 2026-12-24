@@ -30,7 +30,7 @@ pub enum Does {
     PanicInTheLine,
     PanicInTheLook,
     QuitInTheLook,
-    /// Past the last place where the door catches one target's fall.
+    /// As the door lets go of a target and of everything seen of it.
     PanicAsItIsForgotten,
 }
 
@@ -62,7 +62,26 @@ impl Drop for One {
 }
 
 #[derive(PartialEq)]
-pub struct Number(usize);
+pub struct Number {
+    number: usize,
+    does: Does,
+}
+
+impl Drop for Number {
+    fn drop(&mut self) {
+        assert!(
+            self.does != Does::PanicAsItIsForgotten,
+            "planted as what was seen is forgotten"
+        );
+    }
+}
+
+impl Number {
+    fn read(world: &World, does: Does) -> Self {
+        let number = world.number();
+        Self { number, does }
+    }
+}
 
 impl Operation for ProbeAct {
     const NAME: &'static str = "probe_act";
@@ -93,7 +112,7 @@ impl Performs<ProbeAct> for World {
                 holds,
                 world: self.clone(),
             };
-            (target, Number(self.number()))
+            (target, Number::read(self, does))
         };
         Ok(Offered {
             shown: targets,
@@ -107,7 +126,7 @@ impl Performs<ProbeAct> for World {
             Does::QuitInTheLook => self.quit(),
             _ => {}
         }
-        Ok(Number(self.number()))
+        Ok(Number::read(self, target.does))
     }
 
     fn recorded(target: &One, seen: &Number) -> Record {
@@ -118,7 +137,7 @@ impl Performs<ProbeAct> for World {
         }
         Record::default()
             .number("n", target.n.into())
-            .number("saw", seen.0.try_into().unwrap())
+            .number("saw", seen.number.try_into().unwrap())
     }
 
     fn perform(&self, cleared: Cleared<'_, One, Number>) -> Became<u8, Infallible> {
