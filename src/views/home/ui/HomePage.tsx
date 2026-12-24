@@ -73,7 +73,7 @@ import { useHomeWorkbenchController } from "../model/use-home-workbench-controll
 import { useNodeDatasheetModel } from "../model/inspector/use-node-datasheet-model";
 import { useConceptIndex } from "../model/index-panel/use-concept-index";
 import { useTopologyGraphProjection } from "../model/map-canvas/use-topology-graph-projection";
-import { isDeeplinkRouteState, showConceptRouteState, type HomeSearch } from "../model/route-state/url-state";
+import { isDeeplinkRouteState, showConceptRouteState, type HomeRouteState, type HomeSearch } from "../model/route-state/url-state";
 
 import { AppSettingsMenu } from "@/widgets/app-settings-menu";
 import { refreshIndexDependentTokens, resolveContainsParents } from "@/widgets/ontology-map";
@@ -453,10 +453,10 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   useMapRequestTakesDock(topologyAgentOrchestration.askPrefill?.nonce ?? null);
   useMapRequestTakesDock(acpRuntimeController.agentOpeningRequest?.nonce ?? null);
   const { resolvedRealmSlug } = topologyGraphProjection;
-  const showConcept = useCallback(
-    (conceptId: string) => setRouteState((current) =>
-      showConceptRouteState(current, conceptId, resolvedRealmSlug, resolveContainsParents(ontologyMapGraph.edges))),
-    [ontologyMapGraph, resolvedRealmSlug, setRouteState],
+  const showingConcept = useCallback(
+    (current: HomeRouteState, conceptId: string) =>
+      showConceptRouteState(current, conceptId, resolvedRealmSlug, resolveContainsParents(ontologyMapGraph.edges)),
+    [ontologyMapGraph, resolvedRealmSlug],
   );
   const mapAnalysis = useMapAnalysisChip(topologyVaultReadModel.vault, gitVaultPath);
   // The legend reports whether the coverage fact stands; when it does not, the folder popover carries it.
@@ -503,10 +503,11 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   });
   const workaroundsLens = useWorkaroundsLens({
     routeLens: routeState.lens,
+    routePlaceId: routeState.lensPlaceId,
     pathShown: analysisMode === "path",
-    showConcept,
+    showingConcept,
     openConceptId: topologyVaultReadModel.selectedOntologyNode?.id ?? null,
-    closeConcept: topologyNavigationActions.handleClose,
+    leaveConcept: topologyNavigationActions.leaveConcept,
     setRouteState,
     vaultRoot: gitVaultPath,
     nodes: ontologyInsight?.nodes ?? NO_NODES,
