@@ -401,36 +401,44 @@ export function AppNavRail({
  */
 function RunRing({ id, fraction, still = false }: { id: AppNavRailItemId; fraction?: number; still?: boolean }) {
   const counted = fraction !== undefined;
+  const place = "pointer-events-none absolute left-1/2 top-1/2 size-8 -translate-x-1/2 -translate-y-1/2 overflow-visible";
+  const held = still && "[animation-play-state:paused]";
   return (
-    <svg
-      aria-hidden
-      data-testid={`app-nav-rail-ring-${id}`}
-      data-ring-fraction={counted ? fraction.toFixed(4) : undefined}
-      data-still={still || undefined}
-      viewBox="0 0 32 32"
-      fill="none"
-      className="pointer-events-none absolute left-1/2 top-1/2 size-8 -translate-x-1/2 -translate-y-1/2 overflow-visible"
-    >
-      <circle cx={16} cy={16} r={14} strokeWidth={1.5} stroke="var(--color-indigo-accent-a12)" />
-      <circle
-        cx={16}
-        cy={16}
-        r={14}
-        strokeWidth={1.5}
-        stroke="var(--color-indigo-accent)"
-        strokeLinecap="round"
-        pathLength={1}
-        strokeDasharray={counted ? "1 1" : "0.25 0.75"}
-        strokeDashoffset={counted ? 1 - Math.min(1, Math.max(0, fraction)) : undefined}
-        transform="rotate(-90 16 16)"
-        // Values arrive four times a second; each eases into the next from where it is drawn.
-        className={counted
-          ? "transition-[stroke-dashoffset] duration-[var(--motion-slow)] ease-[var(--motion-ease)]"
-          : cn("motion-work-spin", still && "[animation-play-state:paused]")}
-      />
+    <>
+      <svg
+        aria-hidden
+        data-testid={`app-nav-rail-ring-${id}`}
+        data-ring-fraction={counted ? fraction.toFixed(4) : undefined}
+        data-still={still || undefined}
+        viewBox="0 0 32 32"
+        fill="none"
+        className={cn(place, !counted && "motion-work-spin", !counted && held)}
+      >
+        <circle cx={16} cy={16} r={14} strokeWidth={1.5} stroke="var(--color-indigo-accent-a12)" />
+        <circle
+          cx={16}
+          cy={16}
+          r={14}
+          strokeWidth={1.5}
+          stroke="var(--color-indigo-accent)"
+          strokeLinecap="round"
+          pathLength={1}
+          strokeDasharray={counted ? "1 1" : "0.25 0.75"}
+          strokeDashoffset={counted ? 1 - Math.min(1, Math.max(0, fraction)) : undefined}
+          transform="rotate(-90 16 16)"
+          // Values arrive four times a second; each eases into the next from where it is drawn.
+          className={counted ? "transition-[stroke-dashoffset] duration-[var(--motion-slow)] ease-[var(--motion-ease)]" : undefined}
+        />
+        {counted ? (
+          <g data-testid={`app-nav-rail-ring-head-${id}`} className="motion-run-head" style={{ transform: `rotate(${Math.min(1, Math.max(0, fraction)) * 360}deg)` }}>
+            <circle cx={16} cy={2} r={3.5} fill="var(--color-indigo-accent-a32)" />
+            <circle cx={16} cy={2} r={1.75} fill="var(--color-indigo-pale-a95)" />
+          </g>
+        ) : null}
+      </svg>
+      {/* A light keeps circling the track, so a slow count still reads as running. */}
       {counted ? (
-        <>
-          {/* A light keeps circling the track, so a slow count still reads as running. */}
+        <svg aria-hidden viewBox="0 0 32 32" fill="none" className={cn(place, "motion-run-orbit", held)}>
           <circle
             cx={16}
             cy={16}
@@ -440,15 +448,10 @@ function RunRing({ id, fraction, still = false }: { id: AppNavRailItemId; fracti
             strokeLinecap="round"
             pathLength={1}
             strokeDasharray="0.05 0.95"
-            className={cn("motion-run-orbit", still && "[animation-play-state:paused]")}
           />
-          <g data-testid={`app-nav-rail-ring-head-${id}`} className="motion-run-head" style={{ transform: `rotate(${Math.min(1, Math.max(0, fraction)) * 360}deg)` }}>
-            <circle cx={16} cy={2} r={3.5} fill="var(--color-indigo-accent-a32)" />
-            <circle cx={16} cy={2} r={1.75} fill="var(--color-indigo-pale-a95)" />
-          </g>
-        </>
+        </svg>
       ) : null}
-    </svg>
+    </>
   );
 }
 
