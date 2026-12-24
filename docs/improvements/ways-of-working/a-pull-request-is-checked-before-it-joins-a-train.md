@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: process
 date: 2026-12-24
-result: "replayed: 47 of 64 lost trains would not have been lost; not measured after the change"
+result: "replayed: 45 of 64 lost trains would not have been lost; not measured after the change"
 ---
 
 # A pull request is checked by itself before it joins a train
@@ -29,7 +29,7 @@ names it until the Mac checks pass. The code is in
 
 ## What it saved
 
-Not measured yet. Replayed, train by train, on the job records of the 64: 47 avoided, 15 not, 2
+Not measured yet. Replayed, train by train, on the job records of the 64: 45 avoided, 17 not, 2
 unclear. An earlier replay without these losses gives 23 to 45 minutes in the middle instead of 66.
 Part of the Mac gain came one day before, when
 [most Mac checks left pull requests](../checks/macos-is-checked-hourly-on-main.md).
