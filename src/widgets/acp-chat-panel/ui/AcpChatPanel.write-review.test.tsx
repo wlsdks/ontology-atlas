@@ -212,6 +212,12 @@ describe('chat panel: the permission card really blocks', () => {
     act(() => replyTo('session/prompt', { stopReason: 'cancelled' }));
     await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
     expect(screen.getByTestId('acp-turn-stopped')).toHaveTextContent('stoppedMidway');
+    expect(document.querySelector('[data-notice="turn-stopped"]'), 'one stop is said once').toBeNull();
+
+    await startUserTurn('Go on');
+    expect(screen.queryByTestId('acp-turn-stopped')).toBeNull();
+    const said = [...document.querySelectorAll('[data-acp-entry]')].map((entry) => entry.textContent);
+    expect(said.findIndex((text) => text?.includes('stoppedMidway'))).toBe(said.findIndex((text) => text?.includes('Go on')) - 1);
   });
 
   it('cancels a deferred request and does not defer a later request with the same tool call id', async () => {
