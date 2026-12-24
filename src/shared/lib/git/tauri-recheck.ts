@@ -83,7 +83,7 @@ export interface RecheckCommitResult {
   restored: string[];
   left: string[];
   copy: string | null;
-  /** After a commit: documents whose committed text is not what Atlas wrote. */
+  /** After a commit: documents that are no longer what Atlas wrote, saved over while it committed. */
   rewritten: string[];
   /** Documents left as they are because their code is no longer what `seen` holds. */
   codeMoved?: string[];
@@ -91,16 +91,16 @@ export interface RecheckCommitResult {
   offBranch?: string[];
   /** Of `rewritten`, those whose text on disk is not the committed one, so no undo takes them back. */
   diskDiffers?: string[];
-  /** Files a hook put in the commit beside the documents, by their path in the repository. */
-  alsoCommitted?: string[];
 }
 
 export interface RecheckUndoResult {
-  outcome: 'undone' | 'nothing' | 'gone' | 'refused';
+  outcome: 'undone' | 'nothing' | 'gone' | 'held' | 'refused';
   commit: string | null;
   undone: string[];
   skipped: string[];
   detail: string | null;
+  /** When `held`: why Git cannot commit here now. */
+  hold: { reason: 'git' | 'branch'; detail: string } | null;
 }
 
 /** `listed` also asks how those rows stand, all at the one `head` of the answer. */

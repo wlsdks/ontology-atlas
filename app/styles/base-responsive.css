@@ -266,15 +266,6 @@
       animation-delay: 0ms !important;
     }
 
-    /* Confirmed signatures are **kept** — which line is the current one is information, and deceleration
-       does not mean taking information away from the user. The axis to remove is translation, so only that is removed while opacity and color remain. Time is
-       lowered to a confirmation ramp. */
-    .git-commit-settle {
-      animation-name: gitCommitSettleReduced !important;
-      animation-duration: var(--motion-fast) !important;
-      animation-delay: 0ms !important;
-    }
-
     /* ① Already opacity-only — restores time only. */
     .settings-section-in,
     .route-loading-in {

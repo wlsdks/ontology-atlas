@@ -222,13 +222,15 @@
       "skipped": "{document} changed after this run, so Atlas left it as it is.",
       "failed": "The undo is not confirmed: some documents may already hold their earlier text. Check them in Git, then undo again if any still need it.",
       "gone": "This run's commit is no longer on this branch, so Atlas cannot undo it here. Open Git to restore a document from its history.",
+      "heldBranch": "Not undone: {branch} is the remote's default branch, and an undo is committed only on a working branch. Switch to a working branch, then undo again.",
+      "heldGit": "Not undone. {reason}",
       "unrecorded": "The run history in .ontology-atlas/rounds-ledger.jsonl could not record this undo, so these documents may still be offered for undo."
     },
     "heldRefused": "Not run: this schedule's last change could not be committed. Fix what stopped the commit, then press Run now. The schedule runs by the clock again once a run commits.",
     "headMoved": "The repository moved to another commit during this run, so Atlas changed no document. Run it again.",
     "commitHeldBranch": "When the agent finished, {branch} was checked out, and it is the remote's default branch, so Atlas changed no document. Switch to a working branch, then run it again.",
     "commitHeldGit": "Nothing could be committed when the agent finished, so no page was changed. {reason}",
-    "commitRewritten": "Git's hook changed {files} while committing, so the commit holds text Atlas did not write. The commit stays as it is: check it, and undo this run if it is not what you want.",
+    "commitRewritten": "{files} changed while Atlas was committing, so the commit also holds text Atlas did not write. The commit stays as it is: check it. Undoing this run takes that text back as well.",
     "offHere": "This recheck came with the folder and was never allowed on this computer, so it does not run here. To recheck here, remove it and schedule your own.",
     "sent": "Sent {size} of documents and code changes to the agent."
   },
@@ -332,6 +334,7 @@
       "git": "The comparison with Git did not finish, so this check does not count. Open Git to see its state, then press Run now.",
       "record": "The result could not be saved to {file}, so this check does not count. Check that the folder can be written, then press Run now."
     },
+    "firstFound": "{checked, plural, one {# concept compared} other {# concepts compared}}; this first check found {listed, number} to review. From the next check on, Atlas says which are new.",
     "newUnknown": "{checked, plural, one {# concept compared} other {# concepts compared}}; this check found {listed, number} to review. The last check could not be read or left something out, so Atlas cannot say which are new.",
     "manyFound": "{checked, plural, one {# concept compared} other {# concepts compared}}; this check found {listed, number} things to review.",
     "nothingCompared": "None of the concepts could be compared, so this check does not count.",

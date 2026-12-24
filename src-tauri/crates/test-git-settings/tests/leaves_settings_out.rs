@@ -9,8 +9,6 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use test_git_settings as _;
-
 const FOLDER: &str = "ATLAS_TEST_GIT_SETTINGS_FOLDER";
 
 fn git(folder: &Path, args: &[&str]) -> String {
@@ -59,4 +57,19 @@ fn a_persons_settings_never_reach_the_git_of_a_test() {
     let said = String::from_utf8_lossy(&started.stdout);
     assert!(started.status.success(), "{said}");
     assert!(said.contains("1 passed"), "{said}");
+}
+
+#[test]
+fn a_setting_written_into_the_config_is_what_git_reads() {
+    let folder = tempfile::tempdir().unwrap();
+    let written = [
+        ("user.name", "Mina \"the\" tester; #1"),
+        ("filter.a b.c.clean", r"C:\tools\clean %f"),
+        ("core.excludesfile", ""),
+    ];
+    test_git_settings::repository(folder.path(), &written);
+    for (key, value) in written {
+        let read = git(folder.path(), &["config", "--get", key]);
+        assert_eq!(read.strip_suffix('\n'), Some(value), "{key}");
+    }
 }

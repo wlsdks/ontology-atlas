@@ -65,6 +65,19 @@ describe('a recheck run', () => {
     expect(await within(dialog).findByTestId('recheck-undo-answer')).toHaveTextContent(enMessages.automations.recheck.undo.unrecorded);
   });
 
+  it.each([
+    [{ reason: 'git' as const, detail: 'no name or email for commits' }, `Not undone. ${enMessages.failures['git-identity-missing']}`],
+    [{ reason: 'git' as const, detail: "a signing program this repository's own config names" }, `Not undone. ${enMessages.failures['git-repository-signer']}`],
+    [{ reason: 'branch' as const, detail: 'main' }, "Not undone: main is the remote's default branch"],
+  ])('says why Git can make no commit for an undo: %o', async (hold, sentence) => {
+    const onUndo = vi.fn(async () => ({ outcome: 'held' as const, undone: [], skipped: [], detail: null, hold }));
+    render(withIntl(<RecheckResults entry={RUN} recheck={RECHECK} ledger={[RUN]} onUndo={onUndo} />));
+    fireEvent.click(screen.getByTestId('recheck-view-results'));
+    const dialog = await screen.findByTestId('recheck-results-dialog');
+    fireEvent.click(within(dialog).getByTestId('recheck-undo-run'));
+    expect(await within(dialog).findByTestId('recheck-undo-answer')).toHaveTextContent(sentence);
+  });
+
   it('says a refused undo is not confirmed, and folds Git\'s words whole under Details', async () => {
     const raw = "fatal: Unable to create '/a/.git/index.lock': File exists.";
     const onUndo = vi.fn(async () => ({ outcome: 'refused' as const, undone: [], skipped: ['capabilities/ship.md'], detail: raw }));
@@ -104,10 +117,22 @@ describe('a recheck run', () => {
   });
 });
 
+function Lead({ recheck }: { recheck: RecheckRecord }) {
+  return <p data-testid="lead">{useRecheckLead()(RUN, recheck).text}</p>;
+}
+
+it('says of a document saved after Git read it only that file and commit differ', () => {
+  const [pay, ship] = ['capabilities/pay.md', 'capabilities/ship.md'];
+  const commitHolds = enMessages.automations.recheck.commitRewritten.replace('{files}', pay);
+  const fileDiffers = enMessages.changeBriefing.recheck.diskDiffers.replace('{names}', ship);
+  const saved = { ...RECHECK, error: 'commit-rewritten' as const, diskDiffers: [ship] };
+  const { rerender } = render(withIntl(<Lead recheck={{ ...saved, rewritten: [pay] }} />));
+  expect(screen.getByTestId('lead').textContent).toBe(`${commitHolds} ${fileDiffers}`);
+  rerender(withIntl(<Lead recheck={saved} />));
+  expect(screen.getByTestId('lead').textContent).toBe(fileDiffers);
+});
+
 describe('a recheck Git holds back, on a Korean screen', () => {
-  function Lead({ recheck }: { recheck: RecheckRecord }) {
-    return <p data-testid="lead">{useRecheckLead()(RUN, recheck).text}</p>;
-  }
 
   it.each([
     ['no commit yet', 'git-no-commit'],

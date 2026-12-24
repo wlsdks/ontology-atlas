@@ -46,12 +46,16 @@ describe('typewriter reveal shows text as it was written, not as it arrived', ()
     expect(hook.result.current).toBe('안녕하세요 반갑습니다');
   });
 
-  it('Hangul comes out syllable by syllable, never split by bytes', () => {
-    const hook = renderHook(() => useTypewriterReveal('가나다라마바사아자차카타파하', true));
-    runFrames(3);
-    // Every revealed unit is a whole syllable: slicing by code point cannot produce a partial one.
-    expect(hook.result.current).toBe('가나다라마바사아자차카타파하'.slice(0, hook.result.current.length));
-    expect(hook.result.current).not.toMatch(/[\uD800-\uDFFF]/);
+  it('a letter stored as two halves, such as an emoji, never comes out as half of itself', () => {
+    const text = '가🔎나🧭다🗺라';
+    const hook = renderHook(() => useTypewriterReveal(text, true));
+    const shown = new Set<string>();
+    while (hook.result.current !== text && shown.size < 50) {
+      runFrames(1);
+      shown.add(hook.result.current);
+    }
+    expect(shown.size, 'one letter at a time').toBe(Array.from(text).length);
+    for (const frame of shown) expect(frame.isWellFormed(), frame).toBe(true);
   });
 
   it('when the turn ends the full text shows without animation, so a finished conversation is never left half shown', () => {

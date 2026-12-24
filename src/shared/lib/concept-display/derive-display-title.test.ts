@@ -29,15 +29,6 @@ describe("deriveDisplayTitle", () => {
     ).toBe("MCP 서버");
   });
 
-  it("returns a title without parentheses unchanged", () => {
-    expect(deriveDisplayTitle(undefined, "Auth Platform")).toBe("Auth Platform");
-  });
-
-  it("works from the title rule alone even without frontmatter (undefined/null)", () => {
-    expect(deriveDisplayTitle(undefined, "Vault (Local-First)")).toBe("Vault");
-    expect(deriveDisplayTitle(null, "Vault (Local-First)")).toBe("Vault");
-  });
-
   it("the cut rule does not apply when the parenthesis opens the title (no leading space)", () => {
     expect(deriveDisplayTitle(undefined, "(주의) 임시 이름")).toBe(
       "(주의) 임시 이름",

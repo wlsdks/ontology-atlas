@@ -1,6 +1,6 @@
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
+import { axesAt, type CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import type { TopologyWorld } from "../world/topology-world";
 
@@ -24,7 +24,7 @@ function mapWith(first: Partial<Deps> = {}) {
     mapLensKind: "recent", constellationFocusId: null, lensOpen: false, focusedSlug: null, inspecting: "", onSideInsetsChangeRef: ref(null),
     dataSourceKey: "shop", relayoutToken: 0, fitViewToken: 0, roomFitToken: 0, indexExpanded: true, initialFitTokensRef: ref({ relayout: 0, fitView: 0 }),
     runOverviewFit: vi.fn(), runSpotlightFitRef: ref(vi.fn(() => true)), beginCameraTween: vi.fn(), cameraTokens: <T,>(value: T) => value,
-    cameraTargetRef: ref({ ...before }), userDrivenCameraRef: ref(true), cameraGestureRevisionRef: ref(3), dampingRef: ref(1), cameraAngularFreqRef: ref(null),
+    cameraRef: ref(axesAt(framed)), reducedMotionRef: ref(false), cameraTargetRef: ref({ ...before }), userDrivenCameraRef: ref(true), cameraGestureRevisionRef: ref(3), dampingRef: ref(1), cameraAngularFreqRef: ref(null),
     lastActiveMsRef: ref(0), focusLeashPxRef: ref(null), selectionCameraRef: ref(null), domeRuntimeRef: ref(null), realmTransitionRef: ref({ phase: "idle" }),
     worldRef: ref({ nodes: [], nodeById: new Map(), bounds, spineBounds: bounds } as unknown as TopologyWorld), viewportRef: ref({ width: 1200, height: 800, dpr: 1 }),
     overviewFitRef: ref("full"), expandedParentsRef: ref(new Set()), clusteredIdsRef: ref(new Set()),
@@ -54,6 +54,15 @@ describe.each([
     expect(deps.cameraTargetRef.current).toEqual(before);
     expect(deps.userDrivenCameraRef.current).toBe(true);
     expect(deps.beginCameraTween).toHaveBeenCalledExactlyOnceWith(before);
+    expect(deps.cameraRef.current).toEqual(axesAt(framed));
+  });
+
+  it("is there at once when the person asked for less motion", () => {
+    const { deps, page, frame } = mapWith({ reducedMotionRef: ref(true) });
+    page(open);
+    frame();
+    page(close);
+    expect(deps.cameraRef.current).toEqual(axesAt(before));
   });
 
   it("leaves the map where the person moved it meanwhile", () => {

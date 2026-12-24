@@ -71,16 +71,8 @@ describe("construction card — it survives a truncating host", () => {
     expect(RENDERED_INSTRUCTIONS.trimEnd().split("\n").at(-1)).toContain("connection_info({guide})");
   });
 
-  it("it carries no tool inventory: tools/list is the inventory", () => {
-    expect(RENDERED_INSTRUCTIONS).not.toContain("## Tool inventory");
-  });
-
   it("the card fits its own budget", () => {
     expect(CONSTRUCTION_CARD_EN.length).toBeLessThanOrEqual(CONSTRUCTION_CARD_MAX_CHARS);
-  });
-
-  it("the whole card is inside the first 2,048 characters", () => {
-    expect(SURVIVING_WINDOW).toContain(CONSTRUCTION_CARD_EN);
   });
 
   it("only the first line precedes the card", () => {

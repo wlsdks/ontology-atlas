@@ -25,7 +25,7 @@ fn host() -> libc::mach_port_t {
 
 /// Nanoseconds per CPU-time unit as (numerator, denominator): 1/1 on Intel, 125/3 on Apple
 /// silicon.
-pub fn timebase() -> (u64, u64) {
+pub(crate) fn timebase() -> (u64, u64) {
     static TIMEBASE: OnceLock<(u64, u64)> = OnceLock::new();
     *TIMEBASE.get_or_init(|| {
         let mut info = Timebase { numer: 0, denom: 0 };
@@ -39,7 +39,7 @@ pub fn timebase() -> (u64, u64) {
 }
 
 /// `HOST_VM_INFO64`: page counts by kind.
-pub fn vm_statistics() -> Option<libc::vm_statistics64> {
+pub(crate) fn vm_statistics() -> Option<libc::vm_statistics64> {
     let mut page_counts = MaybeUninit::<libc::vm_statistics64>::zeroed();
     let mut count = libc::HOST_VM_INFO64_COUNT;
     // SAFETY: the buffer is one `vm_statistics64`, and `count` says so in its units.
@@ -56,7 +56,7 @@ pub fn vm_statistics() -> Option<libc::vm_statistics64> {
 }
 
 /// `HOST_CPU_LOAD_INFO`: ticks per CPU state, indexed by `CPU_STATE_*`.
-pub fn cpu_load_ticks() -> Option<[libc::natural_t; libc::CPU_STATE_MAX as usize]> {
+pub(crate) fn cpu_load_ticks() -> Option<[libc::natural_t; libc::CPU_STATE_MAX as usize]> {
     let mut load = MaybeUninit::<libc::host_cpu_load_info>::zeroed();
     let mut count = libc::HOST_CPU_LOAD_INFO_COUNT;
     // SAFETY: the buffer is one `host_cpu_load_info`, and `count` says so in its units.

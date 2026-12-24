@@ -79,10 +79,18 @@ impl Standing {
         }
     }
 
-    fn shown(&mut self) {
-        if let Some(question) = &mut self.question {
-            question.shown = true;
+    /// Takes the page's answer to the question; `true` when it ends the app.
+    fn answer(&mut self, answer: QuitAnswer) -> bool {
+        match answer {
+            QuitAnswer::Shown => {
+                if let Some(question) = &mut self.question {
+                    question.shown = true;
+                }
+            }
+            QuitAnswer::Stay => self.question = None,
+            QuitAnswer::Quit => return true,
         }
+        false
     }
 
     /// Whether the page left this question unshown until its bound.
@@ -164,10 +172,9 @@ pub(crate) fn quit_question_answered(
     quit: State<'_, QuitQuestion>,
     answer: QuitAnswer,
 ) {
-    match answer {
-        QuitAnswer::Shown => quit.standing().shown(),
-        QuitAnswer::Stay => quit.standing().question = None,
-        QuitAnswer::Quit => app.exit(0),
+    let ends = quit.standing().answer(answer);
+    if ends {
+        app.exit(0);
     }
 }
 
@@ -201,8 +208,9 @@ pub(crate) fn answer_menu(app: &AppHandle, event: tauri::menu::MenuEvent) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Press, QuitQuestion, SAME_PRESS, Standing};
+    use super::{Press, QuitAnswer, QuitQuestion, SAME_PRESS, Standing, quit_words_held};
     use std::time::{Duration, Instant};
+    use tauri::Manager;
 
     fn holding() -> Standing {
         Standing {
@@ -221,7 +229,7 @@ mod tests {
         let mut standing = holding();
         let first = Instant::now();
         assert_eq!(standing.press(first), Press::Ask(1));
-        standing.shown();
+        standing.answer(QuitAnswer::Shown);
         assert_eq!(standing.press(first + SAME_PRESS), Press::Quit);
     }
 
@@ -231,7 +239,7 @@ mod tests {
         let mut standing = holding();
         let first = Instant::now();
         assert_eq!(standing.press(first), Press::Ask(1));
-        standing.shown();
+        standing.answer(QuitAnswer::Shown);
         for repeat in 1..=20 {
             let at = first + Duration::from_millis(375 + 90 * repeat);
             if repeat == 1 {
@@ -252,7 +260,7 @@ mod tests {
             "nobody saw the question yet, so a second press answers nothing"
         );
         assert!(standing.unanswered(1));
-        standing.shown();
+        standing.answer(QuitAnswer::Shown);
         assert!(
             !standing.unanswered(1),
             "a person reading the question is not hurried"
@@ -264,8 +272,8 @@ mod tests {
         let mut standing = holding();
         let first = Instant::now();
         standing.press(first);
-        standing.shown();
-        standing.question = None;
+        assert!(!standing.answer(QuitAnswer::Shown));
+        assert!(!standing.answer(QuitAnswer::Stay), "staying ends nothing");
         assert!(!standing.unanswered(1));
         assert_eq!(standing.press(first + SAME_PRESS), Press::Ask(2));
         assert!(
@@ -275,7 +283,28 @@ mod tests {
     }
 
     #[test]
-    fn words_let_go_or_a_page_loaded_again_hold_nothing_back() {
+    fn choosing_to_quit_ends_the_app() {
+        let mut standing = holding();
+        standing.press(Instant::now());
+        assert!(standing.answer(QuitAnswer::Quit));
+    }
+
+    #[test]
+    fn words_hold_a_quit_until_the_page_lets_them_go() {
+        let app = tauri::test::mock_app();
+        app.manage(QuitQuestion::default());
+        let press = || {
+            let quit = app.state::<QuitQuestion>();
+            quit.standing().press(Instant::now())
+        };
+        quit_words_held(app.state(), true);
+        assert_eq!(press(), Press::Ask(1));
+        quit_words_held(app.state(), false);
+        assert_eq!(press(), Press::Quit);
+    }
+
+    #[test]
+    fn a_page_loaded_again_holds_nothing_back() {
         let quit = QuitQuestion::default();
         *quit.standing() = holding();
         quit.standing().press(Instant::now());
@@ -284,7 +313,8 @@ mod tests {
         assert_eq!(quit.standing().press(Instant::now()), Press::Quit);
     }
 
-    /// The menu, the tray and the window need a live event loop, so their road here is pinned in code.
+    /// The menu, the tray, the window and the exit need a live event loop, so their road here and the
+    /// step from the page's answer to the exit are pinned in code.
     #[test]
     fn every_way_a_person_ends_the_app_comes_through_here() {
         let squeezed = |text: &str| text.split_whitespace().collect::<String>();
@@ -299,5 +329,8 @@ mod tests {
         }
         let tray = squeezed(include_str!("tray.rs"));
         assert!(tray.contains("NATIVE_TRAY_QUIT_ID=>ask_to_quit(app)"));
+        let here = include_str!("quit.rs").split_once("#[cfg(test)]");
+        let here = squeezed(here.expect("the code above its tests").0);
+        assert!(here.contains("letends=quit.standing().answer(answer);ifends{app.exit(0);}"));
     }
 }

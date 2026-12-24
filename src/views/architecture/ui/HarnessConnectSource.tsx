@@ -1,6 +1,7 @@
 import { useTranslations } from 'use-intl';
 
 import type { VaultDoc } from '@/entities/docs-vault';
+import { topologyProjectNodeAddress } from '@/entities/project';
 import { CodeFolderNote, useCodeFolderOffer, type ProjectSourceRuntime } from '@/features/project-source-binding';
 import { useOntologyInsight } from '@/features/vault-ontology';
 import { Link } from '@/shared/ui/routing/link';
@@ -19,7 +20,6 @@ export function HarnessConnectSource({ vaultHandle, projectSlug, docs, onConnect
   runtime?: ProjectSourceRuntime;
 }) {
   const t = useTranslations('harness');
-  const connect = useTranslations('codeFolder');
   const { insight } = useOntologyInsight();
   const { offer, connections } = useCodeFolderOffer({
     projectSlug,
@@ -39,7 +39,7 @@ export function HarnessConnectSource({ vaultHandle, projectSlug, docs, onConnect
     return <HarnessUnreadStage
       body={t('noSourceBody')}
       note={connections > 1 ? t('noSourceNote') : <CodeFolderNote />}
-      action={<Link to="/$locale/projects/" className={buttonVariants({ variant: 'primary', size: 'lg' })}>{connect('connect')}</Link>}
+      action={<Link {...topologyProjectNodeAddress(projectSlug)} className={buttonVariants({ variant: 'primary', size: 'lg' })}>{t('connectionOnMap')}</Link>}
     />;
   }
   return <HarnessUnreadStage

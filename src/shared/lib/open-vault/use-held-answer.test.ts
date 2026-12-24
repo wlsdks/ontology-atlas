@@ -98,9 +98,9 @@ describe('useHeldAnswer', () => {
     expect(result.current.held).toMatchObject({ status: 'answered', input: 'authe' });
   });
 
-  it('never treats a cancelled or outdated search as a failure', async () => {
+  it.each(['cancelled', 'stale-revision', 'stale-open'])('never treats a search that ended as %s as a failure', async (code) => {
     const { result } = render({ input: 'auth' });
-    await act(async () => asked[0]?.refuse('cancelled'));
+    await act(async () => asked[0]?.refuse(code));
     expect(result.current.held).toBeNull();
     expect(result.current.behind).toBe(true);
   });

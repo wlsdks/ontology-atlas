@@ -351,10 +351,7 @@ fn the_same_files_hold_no_merge_that_leaves_them() {
 
     let pair = with_unheld_places("in-way-forward");
     write(pair.here(), "both.md", "unsaved\n");
-    let before = pair.state();
-    let refused = pair.pull().unwrap_err();
-    assert!(refused.starts_with("local-changes"), "{refused}");
-    assert_eq!(before, pair.state());
+    pair.stops_for_changes(&["both.md"]);
 }
 
 /// Told to in `mergeOptions`, Git sets the edits aside first, which puts the tracked files back too.

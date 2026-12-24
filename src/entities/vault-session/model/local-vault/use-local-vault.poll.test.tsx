@@ -7,10 +7,9 @@ const tauri = vi.hoisted(() => ({
   createTauriVaultHandle: vi.fn(),
   getTauriVaultRootPath: vi.fn((h: { rootPath?: string }) => h?.rootPath),
   pickTauriVaultDirectory: vi.fn(),
-  readTauriVaultTextTail: vi.fn(async () => ''),
 }));
 
-const app = vi.hoisted(() => ({ running: false, invoke: vi.fn(async (_command: string) => undefined) }));
+const app = vi.hoisted(() => ({ running: false, invoke: vi.fn(async (_command: string, _input?: unknown): Promise<unknown> => undefined) }));
 vi.mock('@tauri-apps/api/core', async (importOriginal) => ({ ...(await importOriginal<object>()), invoke: app.invoke, isTauri: () => app.running }));
 
 const store = vi.hoisted(() => ({
@@ -124,21 +123,13 @@ describe('keeping an open vault current', () => {
     expect(hook.result.current.agentActivityStatus.stale).toBe(true);
   });
 
-  it('reads only the tail of the activity log in the app', async () => {
-    tauri.readTauriVaultTextTail.mockResolvedValue(
-      [1, 2].map((n) => JSON.stringify({ v: 1, at: `2026-09-27T00:0${n}:00Z`, summary: `entry ${n}` })).join('\n'),
-    );
+  it('shows the activity log as Rust tells it, its counts too, and names the vault alone', async () => {
+    const at = '2026-09-27T00:01:00.000Z';
+    const log = { kind: 'read', entries: [{ at, tool: 'add_concept', target: 'domains/shop', summary: 'add shop', agent: null, why: null }], newer: 2, damaged: 1 };
+    app.invoke.mockImplementation(async (command) => (command === 'vault_activity_log' ? log : undefined));
     const hook = await openVault();
-    const log = hook.result.current.agentActivityLog;
-    expect(log.kind === 'read' ? log.entries : []).toHaveLength(2);
-    expect(tauri.readTauriVaultTextTail).toHaveBeenCalledWith('/Users/dana/vault', '.ontology-atlas/activity.jsonl', 50);
-  });
-
-  it('tells a folder without an activity log from a log it could not read', async () => {
-    tauri.readTauriVaultTextTail.mockRejectedValue('No such file or directory (os error 2)');
-    expect((await openVault()).result.current.agentActivityLog).toEqual({ kind: 'absent' });
-    tauri.readTauriVaultTextTail.mockRejectedValue('Operation not permitted (os error 1)');
-    expect((await openVault()).result.current.agentActivityLog).toEqual({ kind: 'unreadable' });
+    expect(hook.result.current.agentActivityLog).toEqual(log);
+    expect(app.invoke).toHaveBeenCalledWith('vault_activity_log', { vaultPath: '/Users/dana/vault' });
   });
 
   it('reports a check that keeps failing once, not at every poll', async () => {

@@ -18,7 +18,7 @@ use super::{
 use crate::git::code_sources::CodeSources;
 use crate::git::evidence::folder_history::{FolderHistory, folder_history, repository_around};
 use crate::git::kept_dates::KeptDates;
-use crate::git::repo::get_head_hash;
+use crate::git::repo::read_head;
 use crate::git::runner::run_git;
 use crate::vault::scope::canonical_root;
 
@@ -166,7 +166,7 @@ pub(super) fn standing(
     let heads = || -> Vec<Option<String>> {
         wanted
             .iter()
-            .map(|(source, _)| get_head_hash(Path::new(&source.root)).ok().flatten())
+            .map(|(source, _)| read_head(Path::new(&source.root)).ok().flatten())
             .collect()
     };
     let mut before = heads();
@@ -361,7 +361,7 @@ pub(super) fn compare_with_seen(
         let is_as_seen = root.is_some_and(|root| {
             let now = match part.source {
                 None => Some(head.to_string()),
-                Some(_) => get_head_hash(&root).ok().flatten(),
+                Some(_) => read_head(&root).ok().flatten(),
             };
             cites_the_same
                 && now.is_some_and(|now| !since.reaches(&root, &part.code_head, &now, &part.files))
@@ -404,7 +404,7 @@ impl ChangedSince {
     }
 }
 
-pub(super) fn changed_files(root: &Path, from: &str, to: &str) -> Option<HashSet<String>> {
+fn changed_files(root: &Path, from: &str, to: &str) -> Option<HashSet<String>> {
     let args = [
         "diff-tree",
         "-r",

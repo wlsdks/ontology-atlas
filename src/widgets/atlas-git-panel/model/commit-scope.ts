@@ -22,8 +22,6 @@ export interface CommitScopeInput {
    */
   aheadWithoutMerges: number | undefined;
   aheadInFolder: number | undefined;
-  /** The folder is part of a larger repository: an older bridge's count may reach outside it. */
-  inSubfolder: boolean;
   /** The folder's commits read, newest first. */
   commits: readonly { hash: string }[];
 }
@@ -37,10 +35,10 @@ export interface CommitScope {
   stretchOf: (hash: string) => CommitStretch;
   /**
    * Commits only here, merges left out, that touch nothing in the folder: what the repository-wide
-   * Push count holds beyond the folder's list. `"maybe"` when an older bridge cannot say, `null`
-   * when there are none to name or it is not known.
+   * count of unpushed commits holds beyond the folder's list. `null` when there are none to name or
+   * it is not known.
    */
-  outsideFolder: number | "maybe" | null;
+  outsideFolder: number | null;
 }
 
 export function readCommitScope(input: CommitScopeInput): CommitScope {
@@ -53,14 +51,9 @@ export function readCommitScope(input: CommitScopeInput): CommitScope {
       outsideFolder: null,
     };
   }
-  const neutral = (outsideFolder: CommitScope["outsideFolder"]): CommitScope => ({
-    stretches: commits.map(() => "commits"),
-    unpushed: new Set(),
-    stretchOf: () => "commits",
-    outsideFolder,
-  });
-  if (split === "unknown" || input.ahead === null) return neutral(null);
-  if (!input.aheadHashes) return neutral(input.inSubfolder && input.ahead > 0 ? "maybe" : null);
+  if (split === "unknown" || input.ahead === null || !input.aheadHashes) {
+    return { stretches: commits.map(() => "commits"), unpushed: new Set(), stretchOf: () => "commits", outsideFolder: null };
+  }
 
   const aheadIds = new Set(input.aheadHashes);
   // Uncut ids are the whole range, read after the list; past a cut the rest is unknown.

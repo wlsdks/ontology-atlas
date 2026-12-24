@@ -6,7 +6,8 @@
  * static export runs in a browser with the Tauri bridge answered by Node against real files: this
  * repository's `docs/ontology`, its harness files (`AGENTS.md`, `.claude/`, `.codex/`) and
  * `git log -- docs/ontology`. Only a small sample library, the project-source binding and one saved
- * automation are added in memory.
+ * automation are added in memory. The Git screen is the exception: it shows a small online store in a
+ * temporary folder (`gateway-capture/git-store.mjs`), never this repository's files.
  *
  * Nothing is written but the pictures and the store's data file; every path the app sees is under a
  * fake root such as `/work/ontology-atlas`, so no private path reaches a picture. The pictures are
@@ -30,6 +31,7 @@ import path from "node:path";
 import { chromium } from "@playwright/test";
 
 import { FAKE_ORGANIZATION_ROOT, REPO } from "./gateway-capture/capture-context.mjs";
+import { GIT_STORE_DAY, GIT_STORE_LEFT_OUT, makeGitStore } from "./gateway-capture/git-store.mjs";
 import { makeBridge } from "./gateway-capture/native-bridge.mjs";
 import { ORGANIZATION_FIXTURE_DAY, organizationAnswers, organizationFolder } from "./gateway-capture/organization-folder.mjs";
 import { buildOverlay } from "./gateway-capture/sample-library.mjs";
@@ -88,7 +90,12 @@ const SCREENS = [
   {
     name: "git",
     route: "/git/",
-    async prepare(page) {
+    folder: "git",
+    async prepare(page, { subject }) {
+      await page.getByTestId("git-file-row").first().waitFor();
+      await page.getByTestId("git-commit-title").fill(subject);
+      await page.getByTestId("git-file-row").filter({ hasText: GIT_STORE_LEFT_OUT }).getByRole("checkbox").click();
+      await page.evaluate(() => document.activeElement?.blur());
       await page.waitForTimeout(3000);
     },
   },
@@ -189,15 +196,15 @@ async function openFolder(browser, { locale, bridge, scale = 2, day = null }) {
 }
 
 /** Opens the folder in a fresh context with `bridge` and shoots `shots`. */
-async function shootInContext({ locale, folder, shots, bridge, browser }) {
+async function shootInContext({ locale, folder, shots, bridge, browser, shown }) {
   // The crate's answers were printed on its fixture day; a later clock would date them again.
-  const page = await openFolder(browser, { locale, bridge, day: folder === "organization" ? ORGANIZATION_FIXTURE_DAY : null });
+  const page = await openFolder(browser, { locale, bridge, day: { organization: ORGANIZATION_FIXTURE_DAY, git: GIT_STORE_DAY }[folder] ?? null });
   for (const screen of shots) {
     const viewport = screen.viewport ?? VIEWPORT;
     await page.setViewportSize(viewport);
     await page.goto(`${BASE_URL}/${locale}${screen.route}`);
     await page.waitForLoadState("networkidle");
-    await screen.prepare(page);
+    await screen.prepare(page, shown);
     // The pointer rests off the picture so no hover state is captured.
     await page.mouse.move(viewport.width - 2, viewport.height - 2);
     const file = screen.out ? path.join(REPO, screen.out) : path.join(OUT_DIR, `${screen.name}.${locale}.webp`);
@@ -241,7 +248,14 @@ async function main() {
     if (ONLY?.has("store")) await shootStore(browser, locale, unstubbed);
     for (const folder of new Set(wanted.map((screen) => screen.folder ?? "code"))) {
       const shots = wanted.filter((screen) => (screen.folder ?? "code") === folder && (!screen.locales || screen.locales.includes(locale)));
-      if (shots.length) await shootInContext({ locale, folder, shots, bridge: bridgeFor(folder, locale), browser });
+      if (shots.length && folder === "git") {
+        const shown = makeGitStore(locale);
+        try {
+          await shootInContext({ locale, folder, shots, bridge: makeBridge(new Map(), unstubbed, { repository: shown.repository }), browser, shown });
+        } finally {
+          shown.remove();
+        }
+      } else if (shots.length) await shootInContext({ locale, folder, shots, bridge: bridgeFor(folder, locale), browser });
     }
   }
 

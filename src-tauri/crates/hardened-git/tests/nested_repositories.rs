@@ -15,9 +15,7 @@ use hardened_git::{
     GitInvocation, GitOutput, GitRunError, HardeningError, read_nested_repositories_with_limit,
     repository_network_program, run_git,
 };
-use support::{
-    TempDir, commit_note, for_git, isolated_environment, new_repository, plain_git, seed_identity,
-};
+use support::{TempDir, commit_note, for_git, isolated_environment, new_repository, plain_git};
 
 const STATUS: [&str; 2] = ["status", "--porcelain"];
 
@@ -72,7 +70,7 @@ fn add_submodule(repo: &Path, source: &Path, path: &str) -> PathBuf {
     );
     plain_git(repo, &["commit", "-qm", "submodule"]);
     let folder = repo.join(path);
-    seed_identity(&folder);
+    test_git_settings::set(&folder, &test_git_settings::TESTER);
     folder
 }
 
@@ -627,7 +625,7 @@ mod planted_programs {
                 base.path(),
                 &["clone", "-q", &format!("{label}-origin"), label],
             );
-            seed_identity(&repo);
+            test_git_settings::set(&repo, &test_git_settings::TESTER);
             let allowed = "protocol.file.allow=always";
             plain_git(
                 &repo,

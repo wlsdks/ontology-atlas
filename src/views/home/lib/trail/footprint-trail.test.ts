@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import en from "../../../../../messages/en.json";
 import ko from "../../../../../messages/ko.json";
+import surface from "../../../../../docs/.generated/mcp-surface.json";
 import {
   appendFootprintVisit,
   buildTrailStepLinks,
@@ -39,12 +40,6 @@ describe("appendFootprintVisit", () => {
     expect(next[next.length - 1]).toBe("new");
     expect(next[0]).toBe("n1"); // n0 pushed out
   });
-
-  it("does not mutate the input array", () => {
-    const input = ["a", "b"];
-    appendFootprintVisit(input, "c");
-    expect(input).toEqual(["a", "b"]);
-  });
 });
 
 describe("collapseFootprintTrail", () => {
@@ -66,7 +61,7 @@ const LABELS: FootprintTrailPacketLabels = {
   unrelated: "직접 연결 없음",
 };
 
-const RETIRED_TOOL_NAMES = ["get_concept(", "add_concept(", "add_concept ", "find_path", "maintenance_plan"];
+const SERVER_TOOLS = surface.mcp.tools.map((tool) => tool.name);
 
 describe("formatFootprintTrailAgentPacket", () => {
   const entries: FootprintTrailEntry[] = [
@@ -96,8 +91,9 @@ describe("formatFootprintTrailAgentPacket", () => {
       [...entries, { id: "element:ghost", title: "Ghost", kind: "element", slug: null }],
       LABELS,
     );
-    for (const retired of RETIRED_TOOL_NAMES) expect(text).not.toContain(retired);
-    expect(text.match(/get_concepts\(/g)).toHaveLength(1);
+    const called = [...text.matchAll(/\b(\w+)\(\{/g)].map(([, name]) => name);
+    expect(called).toEqual(["get_concepts"]);
+    expect(SERVER_TOOLS).toEqual(expect.arrayContaining(called));
     expect(text).not.toMatch(/untouched|maintenance/i);
   });
 

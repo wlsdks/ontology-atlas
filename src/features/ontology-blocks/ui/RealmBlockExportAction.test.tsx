@@ -158,6 +158,7 @@ describe('RealmBlockExportAction', () => {
     await waitFor(() => {
       expect(target.written.has('block-manifest.json')).toBe(true);
     });
+    expect(tauriMocks.pickTauriVaultDirectory).toHaveBeenCalledWith('exportAria');
     // Only originals from the realm (domain:views) subtree — no outside documents, no project root.
     expect(target.written.get('domains/views.md')).toBe('VIEWS RAW');
     expect(target.written.get('capabilities/render.md')).toBe('RENDER RAW');
@@ -209,20 +210,5 @@ describe('RealmBlockExportAction', () => {
 
     await waitFor(() => expect(shown.messages).toEqual(['exportTaken']));
     expect([...target.written]).toEqual([['domains/views.md', 'Notes of another vault']]);
-  });
-
-  it('exports through the native Tauri folder picker when the WebView has no browser picker', async () => {
-    const target = fakeTargetDir();
-    tauriMocks.pickTauriVaultDirectory.mockResolvedValue(target.handle);
-
-    render(<RealmBlockExportAction rootTitle="Views" census={census} subtree={subtree} />);
-    const button = screen.getByTestId('realm-block-export');
-    expect(button).toBeEnabled();
-    fireEvent.click(button);
-
-    await waitFor(() => {
-      expect(target.written.has('block-manifest.json')).toBe(true);
-    });
-    expect(tauriMocks.pickTauriVaultDirectory).toHaveBeenCalledWith('exportAria');
   });
 });

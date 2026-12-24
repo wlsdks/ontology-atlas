@@ -92,7 +92,8 @@ describe('result of a manual update check', () => {
       await result.current.check(true);
     });
     expect(result.current.phase).toMatchObject({ kind: 'failed', operation: 'check' });
-    await advance(FIRST_CHECK_MS);
+    await advance(TICK_MS);
+    expect(check, 'the automatic check has to run for this to mean anything').toHaveBeenCalledTimes(2);
     expect(result.current.phase.kind, 'automatic check erased the answer the user asked for').toBe('failed');
   });
 
@@ -112,7 +113,8 @@ describe('result of a manual update check', () => {
       await result.current.check(true);
     });
     expect(result.current.phase.kind).toBe('current');
-    await advance(FIRST_CHECK_MS);
+    await advance(HOUR_MS + TICK_MS);
+    expect(check, 'the automatic check has to run for this to mean anything').toHaveBeenCalledTimes(2);
     expect(result.current.phase.kind, 'the up-to-date answer disappeared').toBe('current');
   });
 

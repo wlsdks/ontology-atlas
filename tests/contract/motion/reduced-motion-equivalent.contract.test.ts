@@ -67,8 +67,6 @@ const INTENTIONALLY_STILL: Readonly<Record<string, string>> = {
     "A ring leaving the chart's today dot as a page lands. Under reduced motion it is never drawn; the `+N today` count beside the chart says the same thing. library-source-progress.spec.ts checks the class is absent.",
   "motion-run-pulse":
     "The halo breathing around the search-by-meaning step that runs. Reduced motion hides the halo; the lit step mark, its label and the bar beside it carry which step works.",
-  "motion-git-packet":
-    "The commit mark crossing a Git track lane while a Pull or Push runs. Reduced motion rests it mid-lane at full strength; the busy button label and the remote plate's state carry the same fact.",
   "motion-run-orbit":
     "A light circling the rail ring of a counted run. Reduced motion stops it in place; the ring's arc and head still show how far the run is.",
   "motion-work-hop":
@@ -132,10 +130,16 @@ describe('reduced-motion equivalent contract', () => {
   const blocks = reducedMotionBlocks(CSS);
   const allRules = blocks.flatMap(rules);
 
-  it('the global kill rule (safety net) remains', () => {
+  /*
+   * A transition of 0.01ms, not 0s, which starts none and sends no `transitionend`; on any curve but
+   * step-start its first frame paints the old value (`reduced-motion-first-frame.spec.ts`).
+   */
+  it('the global kill rule ends every animation and lands every transition in its first frame', () => {
     const global = allRules.find((r) => /\*,?\s*\*::before/.test(r.selector.replace(/\s+/g, ' ')));
     expect(global, 'the global prefers-reduced-motion rule is gone').toBeTruthy();
     expect(global!.body).toMatch(/animation-duration:\s*0\.01ms/);
+    expect(global!.body).toMatch(/transition-duration:\s*0\.01ms/);
+    expect(global!.body).toMatch(/transition-timing-function:\s*step-start\s*!important/);
   });
 
   const requiresEquivalent = animatedClasses.filter((cls) => !(cls in INTENTIONALLY_STILL));
@@ -190,27 +194,6 @@ describe('reduced-motion equivalent contract', () => {
       }
     });
   }
-
-  it('the global kill rule also covers transition, so transitions stop too', () => {
-    const global = allRules.find((r) =>
-      /\*,?\s*\*::before/.test(r.selector.replace(/\s+/g, ' ')),
-    );
-    expect(global!.body).toMatch(/transition-duration:\s*0\.01ms/);
-  });
-
-  /*
-   * Not 0s, which starts no transition and sends no `transitionend`; on any curve but step-start
-   * the transition's first frame paints the old value (`reduced-motion-first-frame.spec.ts`).
-   */
-  it('the global kill rule lands a transition on its new value in its first frame', () => {
-    const global = allRules.find((r) =>
-      /\*,?\s*\*::before/.test(r.selector.replace(/\s+/g, ' ')),
-    );
-    expect(
-      global!.body,
-      'without step-start every style change under reduced motion paints one frame of its old value',
-    ).toMatch(/transition-timing-function:\s*step-start\s*!important/);
-  });
 
   it('an equivalent that gives a transition its time back gives its curve back too', () => {
     const restored = allRules.filter((r) => /transition-duration:\s*(?:var\(|calc\()/.test(r.body));

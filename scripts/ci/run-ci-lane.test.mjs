@@ -1,17 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { buildImpactPlan, FULL_LANE_COMMANDS, fullBrowserAfterMerge, isRelatedSweep, PROGRAM_SIZE_COMMAND, reuseReviewedMainPlan } from './classify-change.mjs';
+import { buildImpactPlan, FULL_LANE_COMMANDS, isRelatedSweep, PROGRAM_SIZE_COMMAND, reuseTreeVerdict } from './classify-change.mjs';
 import { commandsForLane, MACOS_ONLY_GATE_COMMANDS, runCommands } from './run-ci-lane.mjs';
 import { MERGE_SMOKE_SPECS } from './merge-smoke-specs.mjs';
 import { changedFiles, relatedArguments } from './vitest-related-changed.mjs';
 
 test('verified main reuse emits no duplicate commands in any required lane', () => {
-  const head = 'b'.repeat(40);
   const full = buildImpactPlan({ files: ['scripts/ci/classify-change.mjs'] });
-  const plan = reuseReviewedMainPlan(full, {
-    skip: true, commit: head, tree: 'c'.repeat(40), reviewedHead: 'd'.repeat(40), pullRequest: 12,
-  }, { eventName: 'push', base: 'a'.repeat(40), head });
+  const plan = reuseTreeVerdict(full, { eventName: 'push', run: '12', head: 'b'.repeat(40), tree: 'c'.repeat(40) });
   for (const lane of ['gates', 'program-size', 'unit', 'mcp', 'e2e', 'static', 'web']) {
     for (const shard of ['1/3', '2/3', '3/3']) {
       assert.deepEqual(commandsForLane({ lane, plan, shard, eventName: 'push' }), [], `${lane} ${shard}`);
@@ -182,7 +179,7 @@ test('before merge every shard balances the mapped specs with the merge smoke se
 });
 
 test('unmapped browser work runs the merge smoke set, not the whole suite', () => {
-  const plan = buildImpactPlan({ files: ['src/views/guide/ui/GuidePage.tsx'] });
+  const plan = buildImpactPlan({ files: ['src/views/app-only/ui/AppOnlyPage.tsx'] });
   assert.equal(plan.lanes.e2e.mode, 'smoke');
   const only = MERGE_SMOKE_SPECS.filter((file) => file !== 'web-surface-smoke.spec.ts').slice().sort();
   assert.deepEqual(commandsForLane({ lane: 'e2e', plan, shard: '2/8' }), [
@@ -193,7 +190,7 @@ test('unmapped browser work runs the merge smoke set, not the whole suite', () =
 test('a mapped post-merge spec rides beside the smoke set before merge', () => {
   const plan = buildImpactPlan({ files: [
     'src/views/library/ui/questions/LibraryQuestionDesk.tsx',
-    'src/views/guide/ui/GuidePage.tsx',
+    'src/views/app-only/ui/AppOnlyPage.tsx',
   ] });
   assert.equal(plan.lanes.e2e.mode, 'smoke');
   const [command] = commandsForLane({ lane: 'e2e', plan, shard: '1/8' });
@@ -252,7 +249,7 @@ test('comparison refs remain one shell argument and malformed shards fail closed
     ),
   );
 
-  const smoke = buildImpactPlan({ files: ['src/views/guide/ui/GuidePage.tsx'] });
+  const smoke = buildImpactPlan({ files: ['src/views/app-only/ui/AppOnlyPage.tsx'] });
   for (const lane of ['e2e', 'unit']) {
     assert.throws(
       () => commandsForLane({ lane, plan: smoke, base: 'abc123', shard: '1/3; echo injected' }),
@@ -464,23 +461,6 @@ test('foreground commands finish before the next starts and asynchronous failure
   });
   assert.equal(status, 1);
   assert.deepEqual(order, ['start first', 'finish first', 'start second', 'finish second']);
-});
-
-test('a reused main push still runs every browser lane in full, and nothing else', () => {
-  const reused = reuseReviewedMainPlan(buildImpactPlan({ files: ['src/widgets/acp-chat-panel/ui/chat-panel/transcript-pane/SuggestionRows.tsx'] }), {
-    skip: true, commit: 'a'.repeat(40), tree: 'b'.repeat(40), reviewedHead: 'c'.repeat(40), pullRequest: 7,
-  }, { eventName: 'push', base: 'd'.repeat(40), head: 'a'.repeat(40) });
-  assert.ok(reused.reusedFrom, 'the plan must really be a reuse');
-  for (const shard of ['1/8', '8/8']) assert.deepEqual(commandsForLane({ lane: 'e2e', plan: reused, shard }), []);
-  const plan = fullBrowserAfterMerge(reused, { eventName: 'push' });
-  for (const shard of ['1/8', '5/8', '8/8']) {
-    assert.deepEqual(commandsForLane({ lane: 'e2e', plan, shard, prebuilt: true }), [
-      `PLAYWRIGHT_STATIC=1 node scripts/ci/run-playwright-ci.mjs --shard=${shard} --exclude=contextual-meaning-editor.spec.ts --exclude=web-surface-smoke.spec.ts`,
-    ]);
-  }
-  assert.equal(commandsForLane({ lane: 'static', plan, prebuilt: true }).length, 1);
-  assert.equal(commandsForLane({ lane: 'web', plan, prebuilt: true }).length, 1);
-  for (const lane of ['gates', 'unit', 'perf', 'mcp']) assert.deepEqual(commandsForLane({ lane, plan, eventName: 'push' }), [], lane);
 });
 
 test('every Vitest sweep of the unit and perf lanes leaves the quarantined files out, and nothing else changes', () => {

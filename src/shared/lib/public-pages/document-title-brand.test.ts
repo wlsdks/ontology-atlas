@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { routing } from "@/i18n/routing";
+
 /**
  * Guards brand consistency across the i18n title messages.
  *
@@ -14,7 +16,6 @@ import { describe, expect, it } from "vitest";
  * page disagreed.
  */
 
-const LOCALES = ["en", "ko"] as const;
 const TITLE_SEPARATOR = " · ";
 
 type MessageTree = { [key: string]: string | MessageTree };
@@ -41,7 +42,7 @@ function flatten(
 }
 
 describe("i18n document-title brand consistency", () => {
-  for (const locale of LOCALES) {
+  for (const locale of routing.locales) {
     const flat = flatten(loadMessages(locale));
     const siteName = flat["metadata.siteName"];
 
@@ -50,12 +51,8 @@ describe("i18n document-title brand consistency", () => {
         /documentTitle/i.test(key) && value.includes(TITLE_SEPARATOR),
     );
 
-    it(`[${locale}] defines metadata.siteName`, () => {
+    it(`[${locale}] names the product, in titles that carry the name`, () => {
       expect(siteName).toBeTruthy();
-    });
-
-    it(`[${locale}] has separator-bearing document-title messages to guard`, () => {
-      // With nothing left to guard the test would be vacuous, so require at least one.
       expect(titleSuffixEntries.length).toBeGreaterThan(0);
     });
 

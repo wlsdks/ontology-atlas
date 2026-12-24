@@ -6,7 +6,7 @@ import {
 } from "@/entities/knowledge-graph";
 import { textOfAddress, type AppAddress } from "@/shared/lib/navigation/app-address";
 
-export function formatTopologyPathMcpCheck(from: string, to: string): string {
+function formatTopologyPathMcpCheck(from: string, to: string): string {
   return formatQueryOntologyCall({
     operation: "path",
     from,

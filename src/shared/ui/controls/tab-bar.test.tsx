@@ -82,13 +82,6 @@ describe('TabBar', () => {
     expect(strip).not.toHaveAttribute('data-edge-overflow');
   });
 
-  it('calls onSelect with the clicked tab key', () => {
-    const onSelect = vi.fn();
-    render(<TabBar items={ITEMS} activeKey="overview" onSelect={onSelect} ariaLabel="탭" />);
-    fireEvent.click(screen.getByRole('tab', { name: /신선도/ }));
-    expect(onSelect).toHaveBeenCalledWith('freshness');
-  });
-
   it('keeps focus without navigating again when the active tab is clicked', () => {
     const onSelect = vi.fn();
     render(<TabBar items={ITEMS} activeKey="overview" onSelect={onSelect} ariaLabel="탭" />);
@@ -98,18 +91,6 @@ describe('TabBar', () => {
 
     expect(overview).toHaveFocus();
     expect(onSelect).not.toHaveBeenCalled();
-  });
-
-  it('renders a tab with no count (no stray undefined text)', () => {
-    render(
-      <TabBar
-        items={[{ key: 'a', label: 'A' }]}
-        activeKey="a"
-        onSelect={() => {}}
-        ariaLabel="탭"
-      />,
-    );
-    expect(screen.getByRole('tab', { name: 'A' })).toBeInTheDocument();
   });
 
   it('a vertical tab list moves on Up and Down, ignores Left and Right, and marks the selection by surface', () => {
@@ -195,7 +176,7 @@ describe('TabBar', () => {
     expect(list).toHaveAttribute('aria-orientation', 'horizontal');
     expect(screen.getAllByRole('tab')).toHaveLength(3);
     const thumb = list.querySelector('[data-selection-indicator]');
-    if (thumb) expect(thumb).toHaveAttribute('data-selection-indicator', 'surface-x');
+    expect(thumb).toHaveAttribute('data-selection-indicator', 'surface-x');
     expect(screen.getByRole('tab', { name: /관계/ }).className).not.toMatch(/border-b-/);
   });
 

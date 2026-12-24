@@ -20,10 +20,11 @@ const finish = (answer: MapCheckResult, previous: MapCheckReading, id = 'run') =
 const kept = (check: FinishedMapCheck) => parseFinishedMapCheck(JSON.stringify(check));
 
 describe('what a map check finds new', () => {
-  it('calls every finding of a first check new', () => {
+  it('marks nothing new in a first check, which has nothing to compare with', () => {
     const first = finish(result([changed, gone, behind]), { status: 'none' });
-    expect(first.findings.map((finding) => finding.isNew)).toEqual([true, true, true]);
-    expect(first.newKnown).toBe(true);
+    expect(first.findings.map((finding) => finding.isNew)).toEqual([false, false, false]);
+    expect(mapCheckCounts(first)).toMatchObject({ isFirst: true, newKnown: false, newConcepts: 0, foundConcepts: 3 });
+    expect(mapCheckCounts(finish(result([changed, gone, behind]), kept(first)))).toMatchObject({ isFirst: false, newKnown: true });
   });
 
   it('finds nothing new in the same findings at later commits and dates', () => {

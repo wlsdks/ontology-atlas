@@ -1047,28 +1047,32 @@ fn a_file_named_like_a_device_is_rewritten_as_a_file() {
     assert_eq!(names_in(root.path()), ["con.md"]);
 }
 
+/// Two names cut to the same stem, so only what is added to it tells their temporary files apart.
+/// One write runs while the other has its new text beside the file and has not renamed it yet.
 #[test]
 fn two_writers_of_different_files_in_one_folder_never_share_a_temporary_name() {
     let (_directory, root) = vault();
-    std::thread::scope(|scope| {
-        for index in 0..8 {
-            let root = &root;
-            scope.spawn(move || {
-                let mut held: Option<String> = None;
-                for round in 0..20 {
-                    let path = root.write_path(&format!("n{index}")).expect("slug");
-                    let next = format!("{index}-{round}");
-                    let expected = held
-                        .as_deref()
-                        .map_or(Expectation::Absent, Expectation::Text);
-                    write_atomically(&path, &next, expected, &AtomicWrite::default())
-                        .expect("write");
-                    held = Some(next);
-                }
-            });
-        }
-    });
-    let names = names_in(root.path());
-    assert_eq!(names.len(), 8, "{names:?}");
-    assert!(names.iter().all(|name| name.ends_with(".md")), "{names:?}");
+    let stem = "n".repeat(251);
+    let (first, second) = (
+        target(&root, &format!("{stem}a")),
+        target(&root, &format!("{stem}b")),
+    );
+    let write_second = || {
+        write_atomically(
+            &second,
+            "second",
+            Expectation::Absent,
+            &AtomicWrite::default(),
+        )
+        .expect("the write inside the other");
+    };
+    let options = AtomicWrite {
+        before_commit: Some(&write_second),
+        ..AtomicWrite::default()
+    };
+    write_atomically(&first, "first", Expectation::Absent, &options).expect("the write around it");
+    for (path, text) in [(&first, "first"), (&second, "second")] {
+        assert_eq!(fs::read_to_string(path.as_path()).expect("read"), text);
+    }
+    assert_eq!(names_in(root.path()).len(), 2, "a temporary file was left");
 }

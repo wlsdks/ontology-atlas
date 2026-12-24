@@ -24,7 +24,7 @@ export function MergedWorktreesDoor({ t, vaultPath }: { t: Translator; vaultPath
   }, [vaultPath]);
   if (read === null || read.path !== vaultPath || read.merged === 0) return null;
   return (
-    <p className="git-fade-in mb-3 flex-none">
+    <p className="git-fade-in">
       <Link
         to="/$locale/work-status/"
         search={{ view: "worktrees" }}

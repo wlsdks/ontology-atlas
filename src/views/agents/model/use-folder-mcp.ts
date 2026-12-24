@@ -14,11 +14,12 @@ import {
 } from '@/entities/vault-session';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { openedProjectOf } from '@/shared/lib/vault-folder/project-vault-dir';
 
 import { useToast } from '@/shared/ui';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 
-import { projectConnectedByCommand, type AgentClient, type McpFacts } from './agent-paths';
+import { isConnectedByCommand, type AgentClient, type McpFacts } from './agent-paths';
 
 export type ConnectFeedback = 'idle' | 'busy' | 'failed' | 'copied';
 
@@ -42,13 +43,14 @@ export function useFolderMcp() {
   const { show: showToast } = useToast();
   const failureSentence = useFailureSentence();
   const vaultPath = (vault.handle && getTauriVaultRootPath(vault.handle)) || null;
-  const projectRoot = projectConnectedByCommand(vaultPath);
+  const byCommand = isConnectedByCommand(vaultPath);
+  const openedProject = vaultPath && openedProjectOf(vaultPath);
 
   const mcpFactsOf = useCallback(
     (client: AgentClient): Omit<McpFacts, 'agentPresent'> => ({
       path: client.files[0] ?? '',
       writable: WRITABLE_CLIENTS.has(client.id),
-      byCommand: projectRoot !== null && WRITABLE_CLIENTS.has(client.id),
+      byCommand: byCommand && WRITABLE_CLIENTS.has(client.id),
       file: !status
         ? null
         : client.id === 'claude-code'
@@ -59,7 +61,7 @@ export function useFolderMcp() {
       folderOpen,
       server: server.pending ? 'pending' : server.launch ? 'ready' : 'missing',
     }),
-    [folderOpen, projectRoot, server.launch, server.pending, status],
+    [byCommand, folderOpen, server.launch, server.pending, status],
   );
 
   const connect = useCallback(
@@ -110,22 +112,23 @@ export function useFolderMcp() {
    * project the command that registers it with the agent, else one entry launching
    * the app's bundled server. Inside the folder it names the folder `.`; Cursor's and Antigravity's
    * files live elsewhere, so their entry carries the folder's absolute path where the app knows it.
+   * All four name the project the app confirmed around the map, and none where it confirmed none.
    */
   const configTextOf = useCallback(
     (client: AgentClientId): string => {
       const name = vault.handle?.name ?? 'vault';
-      if (vaultPath && projectRoot && WRITABLE_CLIENTS.has(client)) {
+      if (vaultPath && byCommand && WRITABLE_CLIENTS.has(client)) {
         return client === 'codex'
-          ? buildCodexMcpAddCommandTemplate(name, vaultPath, server.launch, projectRoot)
-          : buildClaudeMcpAddCommand(vaultPath, projectRoot, server.launch);
+          ? buildCodexMcpAddCommandTemplate(name, vaultPath, server.launch, openedProject)
+          : buildClaudeMcpAddCommand(vaultPath, openedProject, server.launch);
       }
       if (client === 'codex') return buildCodexConfigTomlTemplate(name, '.', server.launch);
       // The file holds other servers: the one member to add among them, not a file inside a file.
       if (client === 'claude-code' && status?.mcpJsonLacksEntry) return buildVaultMcpEntry(server.launch);
       if (WRITABLE_CLIENTS.has(client)) return buildMcpConfigJson(name, '.', server.launch);
-      return buildMcpConfigJson(name, vaultPath, server.launch);
+      return buildMcpConfigJson(name, vaultPath, server.launch, openedProject);
     },
-    [projectRoot, server.launch, status, vault.handle, vaultPath],
+    [byCommand, openedProject, server.launch, status, vault.handle, vaultPath],
   );
 
   /* A file that did not parse is another tool's or hand-edited: Atlas never overwrites it, it hands over a corrected copy. */
@@ -142,8 +145,8 @@ export function useFolderMcp() {
     configTextOf,
     /** The entry `.mcp.json` holds now, as Disconnect takes it out; `edited` when Atlas would write another. */
     entryOnDisk: entry && { ...entry, edited: entry.shown !== shownVaultMcpEntry(server.launch) },
-    /** Where the agent is started: the project this folder maps, or the folder itself. */
-    startFolder: (projectRoot ?? vaultPath)?.split(/[\\/]+/).filter(Boolean).at(-1) ?? vault.handle?.name ?? '',
+    /** Where the agent is started: the project this folder maps, or the folder itself; null for a project Atlas does not know. */
+    startFolder: byCommand && !openedProject ? null : lastPart(byCommand ? openedProject : vaultPath) ?? vault.handle?.name ?? '',
     folderName: vault.handle?.name ?? null,
     handle: folderOpen ? vault.handle : null,
     lastReadAt: vault.lastLoadedAt,
@@ -151,6 +154,10 @@ export function useFolderMcp() {
     readAgain: vault.refresh,
     server,
   };
+}
+
+function lastPart(path: string | null): string | undefined {
+  return path?.split(/[\\/]+/).filter(Boolean).at(-1);
 }
 
 function fileState(present: boolean, valid: boolean | undefined, lacksEntry: boolean | undefined): McpFacts['file'] {

@@ -1,0 +1,58 @@
+---
+title: "One crate of the agents' program is built for size, and nothing got slower"
+doc_type: improvement
+status: current
+area: release
+date: 2026-12-24
+result: "19,182,896 bytes to 18,605,520 on macOS arm64; processor time per call the same within the noise"
+---
+
+# One crate of the agents' program is built for size, and nothing got slower
+
+## The problem
+
+The program that agents talk to may be 20 MiB. On 24 December about twenty branches were joined, and
+on Linux it was over by less than 0.05 MiB. The branches only finished what had built up: since the
+limit was set on 29 November the crates it is made of went from 74,648 to 98,588 lines of code, and the
+branches brought 745 of them.
+
+## What we did
+
+The `mcp-server` crate reads a request, calls the crate that does the work and writes the answer. Rust
+now builds that one crate for size (`[profile.release.package.mcp-server]` in `src-tauri/Cargo.toml`).
+The crates that search, hash, parse and compile the map are still built for speed. The app does not
+contain this crate.
+
+## What it saved
+
+577,376 bytes, or 0.55 MiB, on an M5 Pro in use, both programs from the same commit. Processor time per
+call in a made-up folder of 10,000 files, the mean of five runs of each program by turns, 200 calls a
+run (10 for the last row):
+
+| Call | Before | After |
+|---|---|---|
+| `list_concepts` | 13.9 ms | 12.8 ms |
+| `query_ontology` health | 45.0 ms | 45.4 ms |
+| `validate_vault` | 48.6 ms | 47.8 ms |
+
+Runs of one program differ by more than these pairs do. The size on Linux was not measured here.
+
+## What we compared it with
+
+Building everything for size was refused in August, because it halves the speed of hashing. That still
+holds, and the hashing crate is not touched. One waste stays: `tree-sitter` brings every Unicode table of
+`regex` for queries we never run, and only a changed copy of that library could leave them out.
+
+## What it can miss, and when to go back
+
+Work moved into this crate would run slower than elsewhere; it belongs in the crate of its subject.
+Cargo 1.100 forgets `strip` for a crate with its own table, and the program then grew by 1.9 MB. The
+table says it again, and `pnpm mcp:program-size:check` fails without it.
+
+## Where the idea came from
+
+Cargo, [profile overrides](https://doc.rust-lang.org/cargo/reference/profiles.html#overrides).
+
+## Commits or pull requests
+
+Pull request 5050.

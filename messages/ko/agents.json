@@ -329,6 +329,7 @@
     "entryToPaste": "복사해서 붙여 넣을 항목 · 이 폴더의 전체 경로가 들어 있어요",
     "othersNote": "목록에 없는 에이전트도 MCP를 쓴다면, Cursor의 설정 복사로 받은 항목을 그 에이전트의 MCP 설정에 넣으면 이 폴더에 닿아요.",
     "commandLede": "터미널에서 이 명령을 실행한 뒤 「{project}」 폴더에서 {agent}를 다시 시작하세요. Atlas가 대신 실행하지는 않아요.",
+    "commandLedeAnyFolder": "터미널에서 이 명령을 실행한 뒤 평소 쓰는 폴더에서 {agent}를 다시 시작하세요. Atlas가 대신 실행하지는 않아요.",
     "commandScopeClaude": "Claude Code가 자기 설정에 이 저장소용으로 저장하고, 전에 연결한 지도가 있으면 이 지도로 바꿔요.",
     "commandScopeCodex": "Codex는 이 연결을 모든 프로젝트에서 써요. 다른 폴더의 명령을 실행하면 그 폴더로 바뀌어요.",
     "fileWritten": "이 파일에 이 폴더의 MCP 서버가 적혀 있어요. 디스크에서 다시 읽어 확인했어요.",

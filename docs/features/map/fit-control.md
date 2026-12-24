@@ -21,6 +21,7 @@ routes: [/topology]
   workarounds lens move the camera for their own view. When the last of them closes, or an open
   set is deleted, the map stands again where it was; where it showed the whole map it fits it
   for the room there is now. A map the person moved meanwhile, or fitted with Fit or `0`, stays.
+  Under reduced motion it is there at once.
 - **The concept list and the chat** → opening or folding either fits the whole map again only
   while the person has not moved it. The air beside the panels is at most 23 % of the free width,
   so the map fills a small window beside the chat as it fills a wide one.

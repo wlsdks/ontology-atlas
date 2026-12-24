@@ -165,10 +165,14 @@ the entry **and** the agent is detected on this computer; a file written for an 
 absent reads "Written. Connects once <agent> is installed". Atlas neither writes nor reads back Cursor's
 `.cursor/mcp.json` or Antigravity's `.agents/mcp_config.json`, so those show the path and Copy
 config (the folder's entry with its absolute path, to paste into that file) and never turn
-connected. A map inside the project it maps (`<project>/atlas`) is different: its agents start in the
-project and never read a file one folder below, so Claude Code and Codex show a command to copy
+connected. One rule says which code folder a text names for all four agents: the project the app
+confirmed as opened around the map (`<project>/atlas`), as `OATLAS_REPO_ROOT`. It is never the home
+folder or one that holds it, and never guessed from a folder's name; for any other folder no text
+names one, and a tool that needs the code says what to set. The agents of a map in a folder named `atlas`
+start in the folder above and never read a file one folder below, so Claude Code and Codex show a command to copy
 instead (`claude mcp add`, stored for the repository in place of the entry before it; `codex mcp add`,
-stored for every project). Atlas does not run it and cannot read the result back, so nothing there
+stored for every project). For a project the app has not confirmed, Claude's command holds a place to fill in
+with the folder the agent starts in, and the sentence above says so. Atlas does not run it and cannot read the result back, so nothing there
 reads connected or counted, and the file check is not offered. On Windows such a folder keeps the
 files, because the command is written for a POSIX shell. A note under the list says an unlisted MCP agent takes the same entry. Copy config and
 Copy the corrected config hand over the entry the preview shows, never a placeholder launch. The
@@ -351,6 +355,11 @@ vault server.
   actually run (the command and its arguments, or the address), where the traffic goes,
   and that `.ontology-atlas/llm-audit.jsonl` records Atlas's own model calls only and
   does not cover it.
+- **On waits for the token, off waits for nothing** (2026-12-24). A server that needs a token
+  can be switched on, or allowed on this Mac, only once the keychain has said that the token is
+  there. Each server waits for its own references. The row says why while the keychain is asked,
+  and after five seconds says that it has not answered, since it may be asking for access; a
+  later answer still counts. A server that is on can always be switched off.
 - **The list lives in the folder**, at `.ontology-atlas/connectors.json`, which carries
   its own ignore rule. **No token is ever written there**: a credential-shaped variable
   holds a keychain reference, and the writer refuses a literal.

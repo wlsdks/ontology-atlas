@@ -473,7 +473,7 @@ mod tests {
     }
 
     #[test]
-    fn test_files_and_lint_files_are_checks_and_source_is_not() {
+    fn a_file_of_tests_or_lint_rules_is_a_check_and_source_is_not() {
         for (path, kind) in [
             ("src/a/Canvas.test.tsx", Some(CheckKind::Test)),
             ("tests/e2e/map.spec.ts", Some(CheckKind::Test)),

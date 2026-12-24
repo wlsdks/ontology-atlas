@@ -60,9 +60,9 @@ pub enum AbsorbRepository<'a> {
     /// The launcher named it, or the vault is inside it: a hidden folder in it, `.github/` or
     /// `.cursor/`, holds instruction files.
     Grounded(&'a Path),
-    /// Only the folder the server was started in. A file below it is "inside" for the consent
-    /// gate, but nothing hidden is: it may be the home folder, whose `.claude/` and `.ssh/` hold
-    /// what no repository does.
+    /// The repository the server was only started in, or the vault when none is known. A file below
+    /// it is "inside" for the consent gate, but nothing hidden is: nobody said this folder is the
+    /// code, and a hidden folder of another one may hold what no repository does.
     Guessed(&'a Path),
 }
 

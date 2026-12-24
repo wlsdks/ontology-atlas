@@ -8,6 +8,7 @@ import {
   NAV_LEADER_KEY,
   NAV_LEADER_WINDOW_MS,
 } from "@/shared/config/destinations";
+import { repositoryFiles } from "../../helpers/repository-files";
 
 /**
  * Destination shortcuts: one table (`shared/config/destinations.ts`) gives each destination its
@@ -84,17 +85,20 @@ describe("what the table feeds", () => {
     }
   });
 
-  /**
-   * Does it collide with a bare letter already in use? The leader grammar makes
-   * collisions impossible in principle (`G` then `D` ≠ `D`), but if **the leader
-   * itself** is bound as a bare letter, that feature cannot fire.
-   */
-  it("the leader letter does not collide with any other solo shortcut", () => {
-    const SINGLE_KEY_SHORTCUTS = ["d", "f", "?", "/"];
-    expect(
-      SINGLE_KEY_SHORTCUTS,
-      `the leader (${NAV_LEADER_KEY}) is already a letter used on its own`,
-    ).not.toContain(NAV_LEADER_KEY);
+  /** `G` then `D` never meets a bare `D`, but a screen that binds a bare `G` would take the leader itself. */
+  it("no screen binds the leader letter on its own", () => {
+    const bound = new Map<string, string>();
+    for (const file of repositoryFiles(["src"]).filter((name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name))) {
+      if (file === "src/shared/lib/keyboard/use-destination-shortcuts.ts") continue;
+      const source = read(file);
+      for (const [, body] of source.matchAll(/combo: \{([^}]*)\}/g)) {
+        const key = /key: ["'](.)["']/.exec(body)?.[1];
+        if (key && !/\bmeta: true/.test(body)) bound.set(key.toLowerCase(), file);
+      }
+      for (const [, letter] of source.matchAll(/\.code === ["']Key([A-Z])["']/g)) bound.set(letter.toLowerCase(), file);
+    }
+    expect(bound.size, "found no bare shortcut in the source, so the scan is broken").toBeGreaterThan(4);
+    expect(bound.get(NAV_LEADER_KEY), `the leader (${NAV_LEADER_KEY}) is bound on its own`).toBeUndefined();
   });
 
   it("the rail can scroll when it overflows, since a cap alone cannot stop scaling", () => {

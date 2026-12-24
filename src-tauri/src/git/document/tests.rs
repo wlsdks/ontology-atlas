@@ -53,7 +53,11 @@ fn a_restore_waits_for_a_merge_git_stopped_in_the_middle_of() {
             };
             let refused = restore(name, &source).unwrap_err();
             assert!(
-                refused.starts_with("restore-during-operation"),
+                refused.starts_with(if command == "merge" {
+                    "restore-during-merge"
+                } else {
+                    "restore-during-operation"
+                }),
                 "{command} {name}: {refused}"
             );
         }
@@ -291,6 +295,55 @@ fn a_discard_answers_every_place_and_gives_back_the_committed_text() {
     .unwrap();
     assert_eq!(fs::read_to_string(&file).unwrap(), text("this"));
     assert_eq!(scratch.git(&["status", "--porcelain"]), "");
+}
+
+/// The newest commit that changed a document holds the text the document already has.
+#[test]
+fn a_restore_says_whether_the_text_became_another() {
+    let scratch = crate::git::test_support::Scratch::new("restore-same-text");
+    let file = scratch.work.join("orders.md");
+    scratch.commit("orders.md", "before\n");
+    let first = scratch.git(&["rev-parse", "HEAD"]);
+    scratch.commit("orders.md", "now\n");
+    let newest = scratch.git(&["rev-parse", "HEAD"]);
+    scratch.commit("beside.md", "another document\n");
+    let restored = |source: &str| {
+        let answer = git_restore_file(
+            scratch.vault(),
+            "orders.md".into(),
+            source.into(),
+            shown(&file),
+        );
+        serde_json::to_value(answer.unwrap()).unwrap()["restored"].clone()
+    };
+    assert_eq!(restored(&newest), false);
+    assert_eq!(scratch.git(&["status", "--porcelain"]), "");
+    assert_eq!(restored(&first), true);
+    assert_eq!(fs::read_to_string(&file).unwrap(), "before\n");
+}
+
+#[test]
+fn a_restore_says_whether_the_document_is_an_uncommitted_change_after_it() {
+    let scratch = crate::git::test_support::Scratch::new("restore-uncommitted");
+    let file = scratch.work.join("orders.md");
+    scratch.commit("orders.md", "before\n");
+    let first = scratch.git(&["rev-parse", "HEAD"]);
+    scratch.commit("orders.md", "now\n");
+    let newest = scratch.git(&["rev-parse", "HEAD"]);
+    scratch.commit("beside.md", "another document\n");
+    let uncommitted = |source: &str| {
+        let answer = git_restore_file(
+            scratch.vault(),
+            "orders.md".into(),
+            source.into(),
+            shown(&file),
+        );
+        serde_json::to_value(answer.unwrap()).unwrap()["uncommitted"].clone()
+    };
+    fs::write(&file, "an edit nobody committed\n").unwrap();
+    assert_eq!(uncommitted(&newest), false);
+    assert_eq!(scratch.git(&["status", "--porcelain"]), "");
+    assert_eq!(uncommitted(&first), true);
 }
 
 #[test]
@@ -612,12 +665,7 @@ fn a_document_that_cannot_be_read_stops_the_restore() {
             String::from_utf8_lossy(&out.stderr)
         );
     };
-    git(&["init", "-q"]);
-    git(&["config", "user.email", "test@example.invalid"]);
-    git(&["config", "user.name", "atlas test"]);
-    git(&["config", "commit.gpgsign", "false"]);
-    // autocrlf would return CRLF and fail a test about identity.
-    git(&["config", "core.autocrlf", "false"]);
+    test_git_settings::repository(&dir, &test_git_settings::TESTER);
     let file = dir.join("orders.md");
     let committed = "---\nuid: 11111111\nslug: domains/orders\n---\n# Orders\n";
     fs::write(&file, committed).unwrap();
@@ -672,11 +720,7 @@ fn restoring_a_document_named_like_a_pattern_leaves_other_documents_alone() {
             String::from_utf8_lossy(&out.stderr)
         );
     };
-    git(&["init", "-q"]);
-    git(&["config", "user.email", "test@example.invalid"]);
-    git(&["config", "user.name", "atlas test"]);
-    git(&["config", "commit.gpgsign", "false"]);
-    git(&["config", "core.autocrlf", "false"]);
+    test_git_settings::repository(&dir, &test_git_settings::TESTER);
     let documents = ["*.md", "docs/mine.md", "docs/sub/deep.md"];
     let committed = |name: &str| format!("---\nuid: 11111111\nslug: {name}\n---\nsaved\n");
     let edited = |name: &str| format!("---\nuid: 11111111\nslug: {name}\n---\nunsaved\n");

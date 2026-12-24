@@ -18,7 +18,7 @@
       "on": "开",
       "off": "关"
     },
-    "status": "为了显示哪些会话在等你回复，Atlas 会读取 {tool} 自己的会话列表。工作状态页面打开期间，它每 10 秒运行一次 <code>{command}</code>，并在 {tool} 会话开始或结束 1 秒后再运行一次，不联网。Atlas 不写入任何内容。",
+    "status": "为了显示哪些会话在等你回复，Atlas 会读取 {tool} 自己的会话列表。“工作状态”“等你决定”或“Git”页面打开期间，它每 10 秒运行一次 <code>{command}</code>，并在 {tool} 会话开始或结束 1 秒后再运行一次，不联网。Atlas 不写入任何内容。",
     "off": "Atlas 不读取 {tool} 的会话列表，所以无法知道哪个会话在等你回复，哪个已经回复完。",
     "unreadable": "无法读取 {tool} 会话列表。{reason}",
     "absent": "这台电脑上没有 {tool}。",
@@ -175,6 +175,7 @@
       "notStopped": "没能停止 :{port} 上的服务器。请再试一次。",
       "stillRunning": ":{port} 仍被占用。如果服务器还在运行，请在会话 {number} 的终端里停止它。",
       "endedUnchecked": ":{port} 上的服务器已结束。Atlas 未能确认它启动的程序是否仍占用该端口。",
+      "sentUnchecked": "已请求停止 :{port} 上的服务器，但 Atlas 未能确认它是否已停止。",
       "memory": "约可收回 {memory}。",
       "step": "会话 {number} 正在运行：{command}",
       "stopping": "正在停止…",

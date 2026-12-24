@@ -110,8 +110,10 @@ export interface RecheckRecord {
   undoOf?: string;
   /** On an undo line: the documents it put back. */
   undone?: string[];
-  /** After `commit-rewritten`: documents a hook changed while Git committed them. */
+  /** After `commit-rewritten`: documents whose commit holds what someone saved meanwhile. */
   rewritten?: string[];
+  /** After `commit-rewritten`: documents whose text on disk is not the committed one. An older line names them in `rewritten`. */
+  diskDiffers?: string[];
 }
 
 const SAVED_ANSWERS = 'wiki/answers';
@@ -176,10 +178,10 @@ function parseRecheckRecord(value: unknown): RecheckRecord | undefined {
   }
   if (RECHECK_ERRORS.includes(item.error as RecheckError)) record.error = item.error as RecheckError;
   if (typeof item.restored === 'number') record.restored = count(item.restored);
-  const undone = stringList(item.undone);
-  if (undone.length > 0) record.undone = undone;
-  const rewritten = stringList(item.rewritten);
-  if (rewritten.length > 0) record.rewritten = rewritten;
+  for (const key of ['undone', 'rewritten', 'diskDiffers'] as const) {
+    const paths = stringList(item[key]);
+    if (paths.length > 0) record[key] = paths;
+  }
   return record;
 }
 

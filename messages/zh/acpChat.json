@@ -187,6 +187,8 @@
       "body": "以防智能体被要求清空文件夹，一轮中超过五次的删除会等待你的回答。",
       "allowRest": "允许本轮其余的删除"
     },
+    "pageChecking": "正在检查页面…",
+    "pageUnchecked": "无法检查此页面，但仍可以允许。",
     "pageFits": "页面结构完好：每条事实都有引用，五个部分按顺序排列。",
     "pageFails": "此页面的结构有 {count} 个问题。允许后将按原样保存，Wiki 列表会显示这些问题。",
     "pageFailsRest": "另有 {count} 个。Wiki 列表会全部显示。",
@@ -394,6 +396,7 @@
     "runningLabel": "打开对话。{agent} 仍在工作：{phase}。"
   },
   "notice": {
+    "turnFailed": "回答在完成前失败了。这里是收到的全部内容。",
     "gateOff": "在此对话中，Atlas 无法在访问此文件夹之外的文件前征求你的同意。智能体会直接按你给它的设置执行。",
     "replayCutShort": "这段对话只恢复了一部分。智能体从这里重新开始，不记得上面的内容。",
     "profileModeMoved": "智能体把此对话切换到了本地配置的权限配置文件“{mode}”。Atlas 尚未确认它是否会在编辑文件前请求批准。",

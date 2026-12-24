@@ -3,8 +3,9 @@
 
 use std::path::PathBuf;
 
+use confined_files::ScanRoots;
 use confined_files::confined_root::{VaultRootError, ensure_vault_root, resolve_path};
-use hardened_git::Repository;
+use project_source::{NoRepository, is_too_wide_to_infer, repository_to_infer};
 
 use answer_format::whitespace::trim;
 
@@ -92,16 +93,27 @@ impl Modes {
     }
 }
 
+/// What a resolution says when the root is the folder the server was started in.
+const START_FOLDER: &str = "process.cwd";
+/// What `repo_resolution` says when the start found no repository: `repo_root` is then the vault.
+const NO_REPOSITORY: &str = "none";
+
 /// Everything the process resolves once, at start.
 #[derive(Debug, Clone)]
 pub struct Config {
     pub modes: Modes,
     pub vault_root: PathBuf,
-    /// The code repository the vault belongs to, which `connection_info` reports.
+    /// The code repository the vault belongs to, which `connection_info` reports. Every tool that
+    /// takes a folder may read below it, so it is never wider than what was named or what Git
+    /// calls a repository: without either it is the vault, or the folder in it the server
+    /// started in.
     pub repo_root: PathBuf,
-    /// How each root was found: the variable that named it, `git.rev-parse`, or `process.cwd`.
+    /// How each root was found: the variable that named it, `git.rev-parse`, `process.cwd`, or
+    /// `none` for a repository nothing pointed at.
     pub vault_resolution: &'static str,
     pub repo_resolution: &'static str,
+    /// Why no repository is known; `None` when one is, named or found by Git.
+    pub no_repository: Option<NoRepository>,
     /// Whether the code at `repo_root` is the code this vault describes: the launcher named the
     /// root, or the vault is inside that repository. A repository found only from the folder the
     /// server was started in is reported but never measured: the user never pointed at its files.
@@ -116,9 +128,12 @@ fn set_variable(lookup: &impl Fn(&str) -> Option<String>, name: &str) -> Option<
         .map(PathBuf::from)
 }
 
-/// The top of the repository `folder` is in, when it is in one.
-fn repository_top(folder: &std::path::Path) -> Option<PathBuf> {
-    Repository::at(folder).top_level().ok().flatten()
+/// Whether the start folder may stand for the code: only in the vault, by the rule a scan is held
+/// to, where it widens nothing, and not when the vault is itself the home folder or holds it.
+fn start_folder_counts(vault: &std::path::Path, folder: &std::path::Path) -> bool {
+    let in_vault = ScanRoots::new(vault.to_path_buf(), vault.to_path_buf())
+        .is_ok_and(|roots| roots.allow(folder, "cwd").is_ok());
+    in_vault && !is_too_wide_to_infer(vault)
 }
 
 impl Config {
@@ -134,7 +149,7 @@ impl Config {
         let vault_resolution = if named_vault.is_some() {
             "OATLAS_VAULT"
         } else {
-            "process.cwd"
+            START_FOLDER
         };
         let vault_root = match &named_vault {
             Some(value) => resolve_path(cwd, value),
@@ -145,20 +160,34 @@ impl Config {
             root: vault_root.clone(),
         })?;
         // The repository root is the one the launcher named, else the repository the vault is in,
-        // else the one the server was started in, else the folder it was started in. It is found
-        // once, here, and never again. Only the first two are grounded.
+        // else the one the server was started in (an agent opened in its project, with the vault
+        // elsewhere). It is found once, here, and never again. Only the first two are grounded.
+        // The start folder itself is no evidence of a repository, since a host may start the server
+        // anywhere.
+        let mut no_repository = None;
         let named_repository = set_variable(&lookup, "OATLAS_REPO_ROOT");
         let (repo_root, repo_resolution, repo_grounded) = match named_repository {
             Some(named) => (named, "OATLAS_REPO_ROOT", true),
-            None => match repository_top(&vault_root) {
-                Some(found) => (found, "git.rev-parse", true),
-                None => match repository_top(cwd) {
-                    Some(found) => (found, "git.rev-parse", false),
-                    None => (cwd.to_path_buf(), "process.cwd", false),
+            None => match repository_to_infer(&vault_root) {
+                Ok(found) => (found, "git.rev-parse", true),
+                Err(around_vault) => match repository_to_infer(cwd) {
+                    Ok(found) => (found, "git.rev-parse", false),
+                    Err(around_start) => {
+                        no_repository = Some(match around_vault {
+                            NoRepository::NotInOne => around_start,
+                            told => told,
+                        });
+                        if start_folder_counts(&vault_root, cwd) {
+                            (cwd.to_path_buf(), START_FOLDER, false)
+                        } else {
+                            (vault_root.clone(), NO_REPOSITORY, false)
+                        }
+                    }
                 },
             },
         };
         Ok(Self {
+            no_repository,
             modes,
             repo_root: resolve_path(cwd, &repo_root),
             vault_root,
@@ -178,8 +207,15 @@ impl Config {
             vault_root,
             vault_resolution: "OATLAS_VAULT",
             repo_resolution: "OATLAS_REPO_ROOT",
+            no_repository: None,
             repo_grounded: true,
         }
+    }
+
+    /// Whether a scan that names no folder has one to read. Without it `repo_root` is the vault: a
+    /// tool that needs the code must say so instead of scanning the vault for it.
+    pub fn has_default_scan_root(&self) -> bool {
+        self.repo_resolution != NO_REPOSITORY
     }
 
     /// The repository `absorb_document` judges a file against: its hidden folders are allowed only
@@ -385,12 +421,31 @@ mod tests {
     }
 
     #[test]
-    fn outside_any_repository_the_root_is_the_working_folder() {
+    fn outside_any_repository_the_root_is_the_working_folder_only_inside_the_vault() {
         let folder = tempfile::tempdir().expect("a temporary folder");
-        let cwd = folder.path();
-        let config = Config::from_lookup(|_| None, cwd).expect("the folder exists");
-        assert_eq!(config.repo_resolution, "process.cwd");
-        assert_eq!(config.repo_root, cwd);
+        let vault = folder.path().join("vault");
+        let below = vault.join("notes");
+        std::fs::create_dir_all(&below).expect("the vault");
+        let started_in = |cwd: &std::path::Path| {
+            Config::from_lookup(
+                |name| (name == "OATLAS_VAULT").then(|| vault.to_string_lossy().into_owned()),
+                cwd,
+            )
+            .expect("the vault exists")
+        };
+        for inside in [&vault, &below] {
+            let config = started_in(inside);
+            assert_eq!(config.repo_resolution, "process.cwd");
+            assert_eq!(&config.repo_root, inside);
+            assert!(config.has_default_scan_root());
+            assert_eq!(config.no_repository, Some(NoRepository::NotInOne));
+            assert!(!config.repo_grounded);
+        }
+        let config = started_in(folder.path());
+        assert_eq!(config.repo_resolution, "none");
+        assert_eq!(config.repo_root, vault);
+        assert!(!config.has_default_scan_root());
+        assert_eq!(config.no_repository, Some(NoRepository::NotInOne));
         assert!(!config.repo_grounded);
     }
 
