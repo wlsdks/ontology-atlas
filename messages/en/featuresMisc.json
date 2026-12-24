@@ -4,7 +4,6 @@
     "copyPathCopied": "Path copied",
     "copyPathFailed": "Path copy failed",
     "revealPathAriaLabel": "Open local folder in Finder: {path}",
-    "openLabel": "Open a folder",
     "pickerTitle": "Open a folder"
   },
   "vaultDiffToaster": {

@@ -1,13 +1,9 @@
 {
   "title": "Connect a coding agent",
-  "subtitle": "A connected agent builds and updates the ontology.",
   "close": "Close",
-  "statusConnected": "{agent} worked on this map {ago}.",
   "claudeCode": "Claude Code: .mcp.json",
   "codex": "Codex: one command",
-  "previewLabel": "Once connected, the agent reads it like this",
   "copyHandoff": "Copy prompt",
-  "handoffCopied": "Copied",
   "step2Title": "Restart the agent",
   "step2Desc": "Quit and reopen the agent you just connected. The others can stay as they are.",
   "step3Title": "Confirm the connection",

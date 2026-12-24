@@ -24,7 +24,6 @@
   "commitOnlyNote": "커밋 메시지에는 이유·검증·한계가 빠질 수 있어요.",
   "analyse": "요약 만들기",
   "chooseModel": "모델 선택",
-  "transfer": "{destination}의 {model}에 미리 본 커밋 메시지와 연결된 PR 설명, 커밋 해시와 PR 번호, 기간을 보내요. 코드와 온톨로지 문서는 보내지 않아요.",
   "previewPacket": "보낼 내용 미리 보기",
   "modelUnavailable": "연결된 텍스트 모델이 없어요. 설정의 모델을 확인하거나 커밋·PR을 계속 읽으세요.",
   "modelLimit": "이 모델이 받을 수 있는 양을 넘었어요. 날짜를 좁히거나 연결된 다른 모델을 고르세요.",

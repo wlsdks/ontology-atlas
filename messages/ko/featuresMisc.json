@@ -4,7 +4,6 @@
     "copyPathCopied": "경로 복사됨",
     "copyPathFailed": "경로 복사 실패",
     "revealPathAriaLabel": "Finder에서 폴더 열기: {path}",
-    "openLabel": "폴더 열기",
     "pickerTitle": "폴더 열기"
   },
   "vaultDiffToaster": {
