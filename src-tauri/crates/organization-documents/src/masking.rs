@@ -37,18 +37,18 @@ const MASKS: [&str; 5] = [
 ];
 
 /// Whether `text` holds what stands where a number was.
-pub fn holds_mask(text: &str) -> bool {
+pub(crate) fn holds_mask(text: &str) -> bool {
     MASKS.iter().any(|mask| text.contains(mask))
 }
 
 /// `text`, somebody else's, with everything it finds masked. Masking twice changes nothing more.
-pub fn mask(text: &str) -> String {
+pub(crate) fn mask(text: &str) -> String {
     mask_numbers(&mask_emails(text), number_at)
 }
 
 /// `text`, typed by the person whose job it is, with only resident registration and card numbers
 /// masked.
-pub fn mask_own_words(text: &str) -> String {
+pub(crate) fn mask_own_words(text: &str) -> String {
     mask_numbers(text, |text, before| {
         let chain = Chain::read(text);
         // Banks write accounts of 14 digits, and one in ten of those has a card's check digit.

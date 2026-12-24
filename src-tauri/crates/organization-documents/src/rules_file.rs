@@ -23,7 +23,7 @@ use crate::shape::{Day, fact_name_key, visible_text};
 use crate::source_text::composed_path;
 
 /// The folder of the rules files. The organization reader skips it.
-pub const RULES_DIR: &str = "organization/rules";
+pub(crate) const RULES_DIR: &str = "organization/rules";
 /// The `type:` of a rules file.
 const RULES_TYPE: &str = "rules";
 /// The file name of a job whose name has no letter or digit.
@@ -40,7 +40,7 @@ const FIELDS: [&str; 5] = [QUESTION, DECIDED_BY, TYPED_BY, DAY, REPLACES];
 
 /// Whether the vault path `path` names a rules file: `organization/rules/<name>.md`, one segment,
 /// the name not starting with `_` (the folder's furniture) or `.`.
-pub fn is_rules_path(path: &str) -> bool {
+pub(crate) fn is_rules_path(path: &str) -> bool {
     path.strip_suffix(".md")
         .and_then(|slug| slug.strip_prefix(RULES_DIR))
         .and_then(|rest| rest.strip_prefix('/'))

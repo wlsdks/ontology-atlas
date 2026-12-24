@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use atlas_contract::{Budget, Count, Fetch, Fetches, Halt, Operation, Subject, wire};
+use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, wire};
 use organization_documents::{JobFileProblem, RulesDocument};
 
 use crate::organization::jobs::{JobFailure, jobs_of};
@@ -25,10 +25,6 @@ pub(crate) struct JobList {
 pub(crate) struct ListedJob {
     job_path: String,
     name: String,
-    /// Entries that stand.
-    rules: Count,
-    /// Parts of the file that count as no rule.
-    not_read: Count,
     /// The day of its last answer, `YYYY-MM-DD`; `null` with no entry.
     last_day: Option<String>,
 }
@@ -46,8 +42,6 @@ impl ListedJob {
         Self {
             job_path: document.path.clone(),
             name: file.title.clone(),
-            rules: Count::of(file.standing().count() as u64),
-            not_read: Count::of(file.not_read.len() as u64),
             last_day: file.entries.iter().map(|entry| entry.day.clone()).max(),
         }
     }

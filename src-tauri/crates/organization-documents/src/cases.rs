@@ -36,8 +36,6 @@ impl JobCase {
 pub struct PastedCases<'a> {
     /// The first [`CASES_MAX`], numbered from 1.
     pub taken: Vec<JobCase>,
-    /// How many the whole paste holds.
-    pub total: usize,
     /// The paste from the first case not taken, byte for byte and so not masked.
     pub rest: &'a str,
 }
@@ -70,7 +68,6 @@ pub fn read_cases(paste: &str) -> PastedCases<'_> {
             .zip(1..)
             .filter_map(|(place, number)| JobCase::again(number, text_at(place), None))
             .collect(),
-        total: places.len(),
         rest: places
             .get(CASES_MAX)
             .and_then(|place| paste.get(place.start..))
@@ -98,7 +95,7 @@ mod tests {
         );
         assert_eq!(texts("one\r\ntwo\r\n\r\nthree"), ["one\r\ntwo", "three"]);
         assert_eq!(texts("\n\nMon: a\nTue: b\n\n"), ["Mon: a\nTue: b"]);
-        assert_eq!(read_cases(" \n\n").total, 0);
+        assert_eq!(read_cases(" \n\n").taken, []);
     }
 
     #[test]
@@ -108,7 +105,7 @@ mod tests {
             .collect();
         let paste = many.join("\n\n");
         let read = read_cases(&paste);
-        assert_eq!((read.taken.len(), read.total), (CASES_MAX, 26));
+        assert_eq!(read.taken.len(), CASES_MAX);
         assert_eq!(read.taken[23].number, 24);
         assert_eq!(read.rest, format!("{}\n\n{}", many[24], many[25]));
         assert_eq!(read_cases("one").rest, "");
