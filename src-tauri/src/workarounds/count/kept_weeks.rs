@@ -1,104 +1,127 @@
-//! Each file's count in the commits the weeks were read from, kept across starts of the app. A
-//! commit never changes, so its count is made once by each release: twelve weeks of a repository of
+//! Each file's count in the commits a folder's weeks were read from, kept across starts of the app.
+//! A commit never changes, so one build of the app counts it once: twelve weeks of a repository of
 //! four thousand source files are 14,000 texts to read again otherwise.
 //!
-//! The file lies in the cache folder and holds paths and counts, no text of any file. Lost or
-//! damaged, it is counted again.
+//! One file for each folder of the list, in the cache folder: paths and counts, no text of any
+//! file. It goes with the folder's row, or two weeks after its last new week. Lost or damaged, it
+//! is counted again.
 
 use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::LazyLock;
+use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
-/// Also the name of this build's folder, so a build of another format keeps its own file.
+const FOLDER: &str = "workaround-weeks";
+/// Also the name of this build's folder, so a build of another format keeps its own files.
 const FORMAT: u32 = 1;
-/// The classifier is part of a release, so another release counts again.
-const COUNTED_BY: &str = env!("CARGO_PKG_VERSION");
-/// Four repositories of twelve weeks.
-const MOST_COMMITS: usize = 48;
+const UNUSED_AFTER: Duration = Duration::from_hours(336);
+
+/// The program that counted. The classifier is part of it, and two builds of one version may differ.
+static THIS_BUILD: LazyLock<String> = LazyLock::new(|| {
+    let program = std::env::current_exe().and_then(std::fs::metadata).ok();
+    let built = program.and_then(|program| {
+        let since = program
+            .modified()
+            .ok()?
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .ok()?;
+        Some((program.len(), since.as_nanos()))
+    });
+    format!("{} {built:?}", env!("CARGO_PKG_VERSION"))
+});
 
 /// Each counted file with at least one workaround, and how many.
 pub(in crate::workarounds) type PerFile = BTreeMap<String, u32>;
+type ByCommit = BTreeMap<String, PerFile>;
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Serialize, Deserialize)]
 struct Kept {
     format: u32,
     counted_by: String,
-    /// The last read first.
-    commits: Vec<(String, PerFile)>,
+    commits: ByCommit,
 }
 
-/// Nothing outlives the app until [`Self::keep_in`] names a folder.
+/// One folder's weeks as an earlier count left them; the default keeps nothing.
 #[derive(Debug, Default)]
 pub(in crate::workarounds) struct KeptWeeks {
-    file: OnceLock<PathBuf>,
-    kept: Mutex<Kept>,
+    file: Option<PathBuf>,
+    commits: ByCommit,
 }
 
 impl KeptWeeks {
-    /// Takes up what an earlier start left in the cache folder, once.
-    pub fn keep_in(&self, cache: &Path) {
-        self.file.get_or_init(|| {
-            let file = cache
-                .join("workaround-weeks")
-                .join(FORMAT.to_string())
-                .join("weeks.json");
-            if let Some(found) = read(&file) {
-                *self.kept() = found;
-            }
-            file
-        });
-    }
-
-    pub fn of(&self, commit: &str) -> Option<PerFile> {
-        let kept = self.kept();
-        let (_, per_file) = kept.commits.iter().find(|(id, _)| id == commit)?;
-        Some(per_file.clone())
-    }
-
-    /// Keeps the commits of one repository's weeks, writing the file when one of them is new.
-    pub fn keep(&self, weeks: Vec<(String, PerFile)>) {
-        let mut kept = self.kept();
-        let is_known = |id: &String| kept.commits.iter().any(|(known, _)| known == id);
-        if weeks.iter().all(|(id, _)| is_known(id)) {
-            return;
+    /// Of the listed folder `root`, in the app's cache folder.
+    pub fn of_folder(cache: &Path, root: &Path) -> Self {
+        let real = vault_index::canonical_vault_root(root).unwrap_or_else(|_| root.to_path_buf());
+        let file = cache
+            .join(FOLDER)
+            .join(FORMAT.to_string())
+            .join(file_name(&real));
+        Self {
+            commits: read(&file).unwrap_or_default(),
+            file: Some(file),
         }
-        let mut commits = weeks;
-        let others = std::mem::take(&mut kept.commits).into_iter();
-        let others: Vec<_> = others
-            .filter(|(id, _)| commits.iter().all(|(week, _)| week != id))
-            .collect();
-        commits.extend(others);
-        commits.truncate(MOST_COMMITS);
-        *kept = Kept {
-            format: FORMAT,
-            counted_by: COUNTED_BY.to_string(),
-            commits,
+    }
+
+    pub fn of(&self, commit: &str) -> Option<&PerFile> {
+        self.commits.get(commit)
+    }
+
+    /// Leaves `weeks` in place of what was kept.
+    pub fn replace_with(self, weeks: ByCommit) {
+        let Some(file) = self.file.filter(|_| self.commits != weeks) else {
+            return;
         };
-        if let Some(file) = self.file.get()
-            && let Err(error) = write(file, &kept)
-        {
+        if let Err(error) = write(&file, weeks) {
             log::warn!("the weeks' counts were not kept: {error}");
         }
     }
+}
 
-    fn kept(&self) -> MutexGuard<'_, Kept> {
-        self.kept.lock().unwrap_or_else(PoisonError::into_inner)
+/// Deletes what every build kept of the folder `root`.
+pub(in crate::workarounds) fn forget(cache: &Path, root: &Path) {
+    let name = file_name(root);
+    for format in entries(&cache.join(FOLDER)) {
+        let _ = std::fs::remove_file(format.join(&name));
     }
 }
 
-fn read(file: &Path) -> Option<Kept> {
-    let kept: Kept = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
-    (kept.format == FORMAT && kept.counted_by == COUNTED_BY).then_some(kept)
+fn file_name(root: &Path) -> String {
+    format!("{}.json", vault_index::vault_key(root))
 }
 
-fn write(file: &Path, kept: &Kept) -> io::Result<()> {
+fn read(file: &Path) -> Option<ByCommit> {
+    let kept: Kept = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
+    (kept.format == FORMAT && kept.counted_by == *THIS_BUILD).then_some(kept.commits)
+}
+
+fn write(file: &Path, commits: ByCommit) -> io::Result<()> {
     if let Some(folder) = file.parent() {
         std::fs::create_dir_all(folder)?;
+        delete_unused(folder);
     }
+    let kept = Kept {
+        format: FORMAT,
+        counted_by: THIS_BUILD.clone(),
+        commits,
+    };
     // Counted again if a power cut loses it, so whether the folder reached the disk is no matter.
-    let _ = confined_files::write_file_durably(file, &serde_json::to_vec(kept)?)?;
+    let _ = confined_files::write_file_durably(file, &serde_json::to_vec(&kept)?)?;
     Ok(())
+}
+
+fn delete_unused(folder: &Path) {
+    for file in entries(folder) {
+        let written = std::fs::metadata(&file).and_then(|file| file.modified());
+        if written.is_ok_and(|at| at.elapsed().is_ok_and(|age| age > UNUSED_AFTER)) {
+            let _ = std::fs::remove_file(file);
+        }
+    }
+}
+
+fn entries(folder: &Path) -> Vec<PathBuf> {
+    let found = std::fs::read_dir(folder).into_iter().flatten();
+    found.flatten().map(|entry| entry.path()).collect()
 }

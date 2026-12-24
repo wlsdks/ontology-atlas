@@ -22,8 +22,10 @@ it had counted was kept only in memory.
   it, `eslint-disable`) before it is parsed. Only 1,044 of the 14,551 versions hold one
   (`src-tauri/crates/workaround-count/src/classify/spelled.rs`).
 - A syntax tree is walked with one cursor instead of one for each node.
-- The counts of each past commit, which never change, are kept in the app's cache folder: paths and
-  numbers, no text (`src-tauri/src/workarounds/count/kept_weeks.rs`).
+- The counts of each past commit, which never change, are kept in the app's cache folder, one file for
+  each folder on the list: paths and numbers, no text
+  (`src-tauri/src/workarounds/count/kept_weeks.rs`). A week Git could not read whole is not kept, and
+  the file goes when the folder leaves the list.
 - Text is held 8 MB at a time instead of all of it.
 
 ## What it saved
@@ -47,8 +49,7 @@ would still be asked for each week's list of files.
 ## What it can miss, and when to go back
 
 A shape added to the count under a new name needs that name in the search; without it the shape's own
-test fails. Another release counts the weeks again. A build made while changing the count keeps the old
-weeks until its version changes: delete `workaround-weeks` in the cache folder.
+test fails. The first start of every new build counts the weeks again.
 
 ## Where the idea came from
 

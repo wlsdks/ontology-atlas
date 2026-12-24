@@ -23,7 +23,7 @@ use workaround_count::{
 
 pub(super) use classified::Classify;
 pub(crate) use classified::CountCache;
-use kept_weeks::PerFile;
+use kept_weeks::{KeptWeeks, PerFile};
 
 /// A file larger than this is left out as unreadable: a generated bundle, not code a person wrote.
 pub(super) const MAX_FILE_BYTES: usize = 1024 * 1024;
@@ -38,6 +38,8 @@ pub(super) struct Counted {
     pub(super) findings: Vec<WorkaroundFinding>,
     pub(super) files: u32,
     pub(super) unreadable: u32,
+    /// How many of the unreadable another count may find: not in this clone, or not given by Git.
+    pub(super) missing: u32,
 }
 
 impl Counted {
@@ -67,9 +69,6 @@ pub(crate) fn read(
 ) -> Result<WorkaroundReport, String> {
     let (vault_dir, repo_root) = crate::git::vault_and_repository(vault_root)?;
     let cache = app.state::<CountCache>();
-    if let Ok(folder) = app.path().app_cache_dir() {
-        cache.weeks.keep_in(&folder);
-    }
     let classify: &Classify = &workaround_count::classify::classify_file;
     let Some(repo_root) = repo_root else {
         let report = empty_report(ReportStatus::NoRepository, String::new());
@@ -85,14 +84,28 @@ pub(crate) fn read(
         concepts::concept_paths(&vault)?
     };
     let today = super::history::today(&repo_root);
+    let listed = Path::new(vault_root);
+    let kept = app.path().app_cache_dir();
+    let kept = kept.map_or_else(
+        |_| KeptWeeks::default(),
+        |at| KeptWeeks::of_folder(&at, listed),
+    );
     count_repository(
         &repo_root,
         &Attribution::new(&concepts),
         &cache,
+        kept,
         classify,
         today,
         progress,
     )
+}
+
+/// The listed folder `root` was taken off the list.
+pub(crate) fn forget(app: &AppHandle, root: &Path) {
+    if let Ok(cache) = app.path().app_cache_dir() {
+        kept_weeks::forget(&cache, root);
+    }
 }
 
 /// The report of the repository at `repo_root`: the working tree first, sent on `progress`, then
@@ -101,6 +114,7 @@ pub(super) fn count_repository(
     repo_root: &Path,
     attribution: &Attribution,
     cache: &CountCache,
+    kept: KeptWeeks,
     classify: &Classify,
     today: time::Date,
     progress: &dyn Fn(WorkaroundProgress),
@@ -138,7 +152,15 @@ pub(super) fn count_repository(
     if head.is_empty() {
         return Ok(report);
     }
-    let history = super::history::weeks(repo_root, attribution, cache, classify, today, progress)?;
+    let history = super::history::weeks(
+        repo_root,
+        attribution,
+        cache,
+        kept,
+        classify,
+        today,
+        progress,
+    )?;
     if let Some(eight_weeks_ago) = &history.eight_weeks_ago {
         for place in &mut report.places {
             place.count_eight_weeks_ago =
@@ -218,6 +240,7 @@ fn working_tree(
         findings,
         files,
         unreadable,
+        missing: 0,
     }))
 }
 

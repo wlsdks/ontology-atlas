@@ -38,16 +38,21 @@ fn spells_a_catch(source: &str) -> bool {
         if before.ends_with(is_in_a_name) || after.starts_with(is_in_a_name) {
             return false;
         }
-        let after = after.trim_start();
+        let after = after.trim_start_matches(is_space);
         // Both forms go on with a mark: `catch (`, `catch {`, `catch<T>(`, `catch?.(`.
         let is_prose = after.starts_with(is_in_a_name);
-        let ends_a_try = before.trim_end().ends_with('}');
-        !(is_prose || ends_a_try && opens_a_block_with_something(after))
+        let ends_a_try = before.trim_end_matches(is_space).ends_with('}');
+        !(is_prose && !ends_a_try || ends_a_try && opens_a_block_with_something(after))
     })
 }
 
 fn is_in_a_name(letter: char) -> bool {
     letter.is_alphanumeric() || matches!(letter, '_' | '$')
+}
+
+/// JavaScript's spaces and the two unseen letters its grammar here passes over like one.
+fn is_space(letter: char) -> bool {
+    letter.is_whitespace() || matches!(letter, '\u{feff}' | '\u{200b}' | '\u{2060}')
 }
 
 /// Whether `after`, what follows the `catch` of a `try`, plainly opens a block that is not empty.
@@ -56,13 +61,15 @@ fn opens_a_block_with_something(after: &str) -> bool {
         // A plain name with or without a type; anything else is read from the tree.
         Some(bound) => bound.split_once(')').and_then(|(name, block)| {
             let plain = |c: char| is_in_a_name(c) || c.is_whitespace() || c == ':';
-            name.chars().all(plain).then(|| block.trim_start())
+            name.chars()
+                .all(plain)
+                .then(|| block.trim_start_matches(is_space))
         }),
         None => Some(after),
     };
     block
         .and_then(|block| block.strip_prefix('{'))
-        .is_some_and(|inside| !inside.trim_start().starts_with('}'))
+        .is_some_and(|inside| !inside.trim_start_matches(is_space).starts_with('}'))
 }
 
 #[cfg(test)]
@@ -79,6 +86,9 @@ mod tests {
             "load().catch/* why */(() => null)",
             "try { a() } catch {}",
             "try { a() } catch (error) {\n}",
+            "try { a() } catch {\u{feff}}",
+            "try { a() }\u{200b}catch {\u{2060}}",
+            "try { a() } catch e {}",
             "try { a() } catch ({ message }) {}",
             "try { a() } catch /* why */ (error) {}",
             "try { a() } /* why */ catch (error) {}",
