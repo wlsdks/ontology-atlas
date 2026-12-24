@@ -380,7 +380,22 @@
     "seeEarlier": "See the earlier one",
     "seeNamed": "See {name}",
     "rowChanged": "Changed",
-    "gone": "{name} is no longer in sources/. You are back at the Sources home."
+    "gone": "{name} is no longer in sources/. You are back at the Sources home.",
+    "takeBack": "Undo",
+    "takeBackLast": "{count, plural, one {Undo adding # source} other {Undo adding # sources}}",
+    "takenBack": "{count, plural, one {Took back # added source} other {Took back # added sources}}",
+    "takenBackExcept": "{count, plural, one {Took back # source} other {Took back # sources}}, kept {kept, number}",
+    "takenBackNone": "Nothing was taken back. {count, plural, one {# source stays} other {# sources stay}}",
+    "takeBackBusy": "Other sources are being added. Undo again when that is done.",
+    "takeBackFailed": "Could not undo. The files are as they were.",
+    "kept": {
+      "changed": "changed since it was added",
+      "gone": "no longer where it was added",
+      "originalGone": "the file it came from is gone, so this is the only one",
+      "originalChanged": "the file it came from has changed, so this is the only copy of that version",
+      "replaced": "brought before, and updated this time",
+      "unremovable": "could not be removed"
+    }
   },
   "wiki": {
     "listAria": "Wiki pages in this folder",
@@ -656,7 +671,7 @@
         "heading": "heading: {title}",
         "sheetRow": "sheet {sheet} · row {row}",
         "page": "page {number}",
-        "unheaded": "the part with no heading",
+        "unheaded": "the opening",
         "anchor": "address {anchor}"
       }
     },
@@ -850,52 +865,66 @@
     "ask": "Ask a question",
     "empty": "Ask about your documents, then choose Save to wiki in the conversation. Your saved questions will appear here.",
     "provenance": "Source checks show changes in files. They do not verify an answer or prove which version the agent read.",
-    "state": {
-      "changed": "Cited sources changed",
-      "missing": "A cited source is missing",
-      "new-sources": "New sources need review",
-      "rewritten": "A cited source changed and this answer was rewritten from that version",
-      "unmeasured": "Can't tell whether its sources changed since it was saved",
-      "unchanged": "No change since the last source check"
-    },
     "alternatives": "{count, plural, one {# alternative revision} other {# alternative revisions}}",
     "historyProblem": "Revision history needs review",
     "evidence": "Answer evidence and earlier answers",
-    "refresh": "Ask the agent to rewrite this answer",
+    "refresh": "Have the agent rewrite it",
     "back": "Back to questions",
-    "refreshUnavailable": "Refresh needs a connected coding agent in the desktop app. You can still read the answer, sources and previous versions here.",
-    "phase": {
-      "preparing": "Checking evidence…",
-      "running": "Preparing a new answer…",
-      "saving": "Saving revision…"
-    },
-    "compareTitle": "Compare the updated answer",
-    "compareHint": "Check the sources, human notes and unresolved questions. Saving creates a new draft and keeps the previous page.",
-    "before": "Previously saved answer",
-    "after": "Proposed new draft",
-    "rawText": "Read exact Markdown",
-    "sourceDelta": "{added, plural, one {# cited source} other {# cited sources}} added · {removed} removed",
-    "sameSources": "The draft cites the same sources.",
-    "removedLines": "{count, plural, one {# earlier line} other {# earlier lines}} removed or reworded",
-    "closeCompare": "Continue reading",
-    "saveDraft": "Save as new draft",
-    "reviewDraft": "Review updated answer",
-    "saved": "New answer draft saved. The previous version is preserved.",
-    "savedNeedsReview": "Draft saved, but its comparison inputs need another check. Both versions are preserved.",
-    "refreshHint": "Sends a draft request to your connected coding agent and its provider. The agent keeps its existing folder permissions. Atlas saves the new draft when you compare and choose Save as new draft.",
+    "savedNeedsReview": "The new answer is in place, but the sources changed again meanwhile. The earlier one is still here.",
     "refreshBlockedHistory": "Revision history needs review. The link to earlier versions is not valid, so a refresh cannot be asked for. Fix answer_thread in the frontmatter at the top of the file, then reopen this answer.",
-    "refreshFailed": "The refresh draft could not be requested. Try again in a moment.",
-    "replaced": "This is an earlier answer. A newer one has replaced it.",
-    "currentSays": "The answer now: {answer}",
-    "openCurrent": "Open the current answer",
+    "refreshFailed": "The agent could not be asked to rewrite the answer.",
+    "replaced": "This is an earlier answer",
+    "currentSays": "Current answer: {answer}",
+    "openCurrent": "See the current answer",
     "earlier": "{count, plural, one {# earlier answer} other {# earlier answers}}",
     "historyMissing": "The earlier answer this one replaced is not in the folder. This answer still stands.",
     "historyBroken": "The link to the earlier answer is wrong. Check answer_previous in the frontmatter at the top of the file.",
-    "paths": {
-      "changed": "Changed sources",
-      "missing": "Missing sources",
-      "added": "New sources to review",
-      "rewritten": "Rewritten from"
+    "band": {
+      "asks": {
+        "arrived": "A new source came in since this answer",
+        "changed": "A source changed since this answer",
+        "missing": "A source this answer cites is gone",
+        "pages": "A page this answer links was rewritten",
+        "mixed": "Some sources changed since this answer"
+      },
+      "names": "{names} and {count, number} more",
+      "writing": {
+        "arrived": "Reading the new source and rewriting the answer",
+        "other": "Reading the sources and rewriting the answer"
+      },
+      "writingLine": "{elapsed} so far. The earlier answer is unchanged",
+      "stop": "Stop",
+      "busy": "You can press this once the agent finishes what it is doing",
+      "rewrote": {
+        "arrived": "The answer was rewritten after reading a new source, <strong>{name}</strong>",
+        "changed": "The answer was rewritten after reading a changed source, <strong>{name}</strong>",
+        "other": "The answer was rewritten after reading the sources"
+      },
+      "same": "Reading the sources did not change the answer",
+      "sameNew": "The new source did not change the answer",
+      "sameLine": "The first sentence is the same; only the text below was rewritten.",
+      "before": "Before",
+      "after": "Now",
+      "use": "Use the new answer",
+      "keep": "Keep the earlier one",
+      "seeBefore": "See the whole earlier answer",
+      "useNote": "The new one is saved in wiki/answers in this folder. The earlier one stays, so you can go back.",
+      "waitsLine": "New answer: {answer}",
+      "waitsSame": "Its first sentence is the same as the new answer’s",
+      "seeNew": "See the new answer",
+      "failed": "The answer could not be rewritten",
+      "failedLine": "{reason} The earlier answer is unchanged.",
+      "retry": "Try again",
+      "lost": "The connection to {agent} was lost.",
+      "unreached": "{agent} could not be reached.",
+      "stopped": "Stopped",
+      "stoppedLine": "The earlier answer is unchanged.",
+      "again": "Rewrite it",
+      "unsaved": "New answer, not saved yet",
+      "justNow": "Just now",
+      "arrived": "New answer ready",
+      "used": "The new answer is in place. The earlier one is still here.",
+      "putBack": "The earlier answer is back in place. The new one is kept here, not saved."
     }
   },
   "workspace": {
@@ -1063,26 +1092,78 @@
   },
   "progress": {
     "aria": "Wiki page progress for sources",
-    "percent": "{percent, number}%",
-    "underOne": "under 1%",
     "first": "No source has a wiki page yet",
     "noneCurrent": "No source has a current wiki page yet",
     "today": "+{count, number} today",
     "chartAria": "Sources with a wiki page, by the date each page records",
     "chartTitle": "Sources with a wiki page since {date}",
-    "point": "{date}: {count, number} of today's {total, number} ({percent, number}%)",
+    "point": "{date}: {count, number} of today's {total, number}",
     "dateBasis": "Each point uses the date its wiki page records.",
     "undated": "{count, plural, one {# has no date} other {# have no date}}",
     "continue": "{count, plural, =1 {Write a wiki page from 1 source} other {Write wiki pages for the next #}}",
-    "writing": "Writing wiki pages…",
     "batchRest": "{count, number} more besides these.",
     "writer": "<name>{agent}</name> writes the pages",
     "writerAnyAgent": "The coding agent you connected writes the pages",
     "batchReturned": "{count, plural, one {# source from the last request still has no wiki page and moved to the end of the list.} other {# sources from the last request still have no wiki page and moved to the end of the list.}}",
     "allDone": "No wiki page left to write",
-    "coveredBehind": "{compiled, number} of {total, plural, one {# source} other {# sources}} {compiled, plural, one {has} other {have}} a current wiki page. {behind, number} changed after the page was written",
-    "reading": "Reading {count, plural, one {# source} other {# sources}} to write wiki pages",
-    "writing": "{written, number} of {count, number} wiki pages written"
+    "coveredBehind": "{compiled, number} of {total, plural, one {# source} other {# sources}} {compiled, plural, one {has} other {have}} a current wiki page. {behind, number} changed after the page was written"
+  },
+  "writing": {
+    "aria": "Writing wiki pages",
+    "starting": {
+      "title": "Writing wiki pages from {count, plural, one {# source} other {# sources}}",
+      "line": "Starting the agent. {time} so far."
+    },
+    "reading": {
+      "title": "Reading {count, plural, one {# source} other {# sources}}",
+      "line": "{time} so far. Writing starts once all are read."
+    },
+    "pages": {
+      "title": "{written, number} of {total, plural, one {# page} other {# pages}} written",
+      "line": "Writing for {time}. If you stop, the written pages stay.",
+      "lineBeside": "Writing for {time}.",
+      "stray": "Writing for {time}. The page now: {path}"
+    },
+    "done": {
+      "title": "{count, plural, one {The wiki page is written} other {All # wiki pages are written}}",
+      "line": "The agent wrote {count, plural, one {this draft. Check it} other {these drafts. Check them}} as you read."
+    },
+    "some": {
+      "title": "{count, plural, =0 {No wiki page was written} one {# wiki page is written} other {# wiki pages are written}}",
+      "line": "{count, plural, one {# source still has} other {# sources still have}} no page. The written pages are drafts; check them as you read.",
+      "none": "The agent finished without writing a page. The conversation says why."
+    },
+    "covered": {
+      "title": "There was no new page to write",
+      "line": "The wiki already says this, so a page that was there now cites these sources too."
+    },
+    "stopped": "{count, plural, =0 {Stopped before the first page} one {Stopped after # page} other {Stopped after # pages}}",
+    "failed": "{count, plural, =0 {Cut off before the first page} one {Cut off after # page} other {Cut off after # pages}}",
+    "kept": "The written pages are kept.",
+    "keptNone": "No page was written to the folder.",
+    "cut": "The unfinished one was not saved.",
+    "unfinished": "{agent} could not finish.",
+    "join": " ",
+    "stop": "Stop",
+    "ask": "Ask a question",
+    "resume": "{written, plural, =0 {Write from {count, plural, one {# source} other {# sources}} again} other {Write the other {count, number}}}",
+    "more": "{count, plural, one {# more source is waiting} other {# more sources are waiting}}",
+    "asking": {
+      "title": "Waiting for your OK",
+      "reading": "The agent asked something while reading. It goes on once you answer.",
+      "writing": "{written, number} of {total, plural, one {# page} other {# pages}} written. It goes on once you answer.",
+      "open": "See the request"
+    },
+    "row": {
+      "waiting": "Waiting its turn",
+      "reading": "Reading",
+      "read": "Read",
+      "writing": "Writing",
+      "asking": "Waiting for your OK",
+      "unwritten": "Not written yet",
+      "covered": "The wiki already says this",
+      "writtenInto": "Written into “<page></page>”"
+    }
   },
   "sourcesHome": {
     "aria": "Sources grouped by folder or file type, with how many have a wiki page",
@@ -1107,11 +1188,9 @@
       "undated": "No date"
     },
     "rowAria": "{name}: {total, plural, one {# source} other {# sources}}, {withPage, number} with a wiki page, {waiting, number} with a page to write. Press to list them beside the table.",
-    "writing": "A wiki page is being written for a source here",
     "panel": {
       "nextTitle": "Order for writing wiki pages",
       "lead": "Press “{action}” and the agent reads the sources below, top first, and writes their wiki pages.",
-      "leadRunning": "{count, plural, one {# source is} other {# sources are}} still to be written. The agent works from the top, and a source leaves this list once its page is written.",
       "privacy": "Atlas sends your sources nowhere; work you give an agent goes through that agent's service.",
       "waitingTitle": "Pages to write here",
       "nextEmpty": "No wiki page left to write here.",
@@ -1125,7 +1204,6 @@
       "order": "By the date each wiki page records",
       "from": "{more, plural, =0 {from {source}} other {from {source} and # more}}",
       "empty": "No wiki page records a date yet.",
-      "none": "When a wiki page is written, it appears here with the sources it came from. A wiki page sums up sources in Markdown and notes, for each fact, where in a source it came from.",
       "steps": {
         "press": "Press “{action}”.",
         "connectThenPress": "Connect a coding agent, then press “{action}”.",

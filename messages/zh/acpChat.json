@@ -569,8 +569,8 @@
   "checkAnswerDoor": "打开检查结果",
   "checkAnswerFull": "智能体的报告（原文）",
   "inReader": {
-    "report": "报告已在左侧打开",
-    "answer": "新的回答在左侧页面中",
+    "report": "报告已在左侧打开。",
+    "answer": "新的回答在左侧页面中。",
     "seeReport": "查看报告",
     "seeAnswer": "查看新的回答"
   },

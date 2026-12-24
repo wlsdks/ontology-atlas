@@ -18,12 +18,13 @@ export async function checkReportCitations({ rootPath, citations, sources, wante
   sources: readonly LibrarySourceRow[];
   wanted: () => boolean;
 }): Promise<CitationRefusal | 'dropped' | null> {
-  const anchorsByPath = new Map<string, Set<string>>();
+  /** Null for a file of a kind the app takes no text from. */
+  const anchorsByPath = new Map<string, Set<string> | null>();
   for (const { path, anchor } of citations) {
     const listed = sources.find((source) => source.path === path);
     if (!listed || rootPath === null) return { reason: 'source' };
     let anchors = anchorsByPath.get(path);
-    if (!anchors) {
+    if (anchors === undefined) {
       let read;
       try {
         read = await readSourceUnits(rootPath, path);
@@ -32,9 +33,11 @@ export async function checkReportCitations({ rootPath, citations, sources, wante
       }
       if (!wanted()) return 'dropped';
       if (read.mtimeMs !== listed.mtime || read.byteLength !== listed.bytes) return { reason: 'changed' };
-      anchors = new Set(read.units.map((unit) => unit.anchor));
+      anchors = read.format === 'pdf' || read.format === 'binary' ? null : new Set(read.units.map((unit) => unit.anchor));
       anchorsByPath.set(path, anchors);
     }
+    // The app takes no text from a PDF, so whether its page is there is the reader's to see.
+    if (!anchors) continue;
     if (!anchors.has(anchor)) return { reason: 'anchor' };
   }
   return null;

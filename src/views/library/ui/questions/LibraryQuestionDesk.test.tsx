@@ -149,7 +149,7 @@ function Desk({ hash = currentHash, scope = folder, listedMtime = 10, includeWik
       vaultRoot="/fixture" vaultScope={scope} agentReady={agentReady} dockOpen={dockOpen}
       visible={visible}
       turnRunning={false} report={report} onSummarize={onSummarize}
-      onInvalidateReport={onInvalidateReport}
+      onInvalidateReport={onInvalidateReport} onReportShown={() => {}}
       onFileReport={onFileReport} filingReport={false} fileReportNote={null}
       onOpenWiki={onOpenWiki} onOpenSource={onOpenSource} onShowSources={() => {}} />
   </IntlProvider>;

@@ -106,6 +106,7 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'source_text.rs', fn: 'read_source_passage', because: 'reads and unpacks a source up to 100 MiB' },
   { file: 'library/file_hashing.rs', fn: 'hash_vault_files', because: 'hashes whole scans' },
   { file: 'library/source_import.rs', fn: 'import_source_files', because: 'copies and hashes whole documents' },
+  { file: 'library/import_undo.rs', fn: 'undo_source_import', because: 'hashes and removes up to every file an import copied' },
   { file: 'library/source_discovery.rs', fn: 'discover_source_candidates', because: 'walks granted roots' },
   { file: 'git/status.rs', fn: 'git_status', because: 'runs up to seven git commands' },
   { file: 'git/enclosing.rs', fn: 'git_enclosing_repository', because: 'reads the binding file and runs git' },

@@ -609,8 +609,10 @@ out.
   free `sources/notes/<date>-<n>.md` (`n` from 1). Files: the Wiki's own picker
   and copy into `sources/`, under the Wiki's line that files are copied and the
   originals are not moved or deleted. The Wiki's toasts say how many were
-  added (a note: 1 source added), already there or not copied, and for a single
-  one offer Open, which shows its text inside the app; the dialog then
+  added (a note: 1 source added), already there or not copied. A note's offers
+  Open, which shows its text inside the app; the files' offers Undo, which takes
+  the copies back as the Wiki does ([Taking an import
+  back](library/workspace.md)). The dialog then
   closes, focus returns to the button that opened it, and the folder is read
   again. Show sources in Finder stands in it as a quiet link. Escape and Close
   write nothing.

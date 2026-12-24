@@ -622,6 +622,7 @@ pub fn run() {
             library::source_import::import_source_files,
             library::source_import::import_offered_sources,
             library::running_imports::stop_source_import,
+            library::import_undo::undo_source_import,
             library::source_discovery::discover_source_candidates,
             library::reveal::reveal_vault_file,
             library::reveal::reveal_sources_folder,

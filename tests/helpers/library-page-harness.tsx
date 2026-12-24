@@ -134,7 +134,7 @@ function setWindowWidth(width: number | undefined) {
     const bounds = [...query.matchAll(/\((min|max)-width:\s*(\d+(?:\.\d+)?)px\)/g)];
     if (bounds.length === 0) return JSDOM_MATCH_MEDIA(query);
     const matches = bounds.every(([, side, value]) => (side === 'min' ? width >= Number(value) : width <= Number(value)));
-    return { ...JSDOM_MATCH_MEDIA(query), matches, media: query };
+    return { matches, media: query, addEventListener: () => {}, removeEventListener: () => {} };
   }) as typeof window.matchMedia;
 }
 

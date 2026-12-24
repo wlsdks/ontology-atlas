@@ -5,13 +5,13 @@
 use std::path::Path;
 
 use folder_answers::library::{
-    AlikeFolders, AnswerHistoryProblem, AnswerStanding, CheckFinding, CheckFindingCode, CitedPlace,
-    CitingPage, LibraryPage, LibraryQuestion, LibraryReader, LibraryReply, LibraryRows,
-    LibrarySource, LibraryWriteUp, MeasuredSource, PageVerdict, PickedGroups, RoundCheck,
-    RoundScope, SourceCompileState, SourceProgress, SourceProgressPoint, SourceProgressUnit,
-    SourcesByState, SourcesTable, TableAsked, TableColumn, TableGrouping, TablePick, TableRow,
-    TableRowKind, TableSort, WikiColumn, WikiRow, WikiRowGroup, WikiRowReason, WriteUpFreshness,
-    ZoneOffset,
+    AlikeFolders, AnswerHistoryProblem, AnswerReview, AnswerReviews, AnswerStanding, CheckFinding,
+    CheckFindingCode, CitedPlace, CitingPage, LibraryPage, LibraryQuestion, LibraryReader,
+    LibraryReply, LibraryRows, LibrarySource, LibraryWriteUp, MeasuredSource, PageVerdict,
+    PickedGroups, RoundCheck, RoundScope, SourceCompileState, SourceProgress, SourceProgressPoint,
+    SourceProgressUnit, SourcesByState, SourcesTable, TableAsked, TableColumn, TableGrouping,
+    TablePick, TableRow, TableRowKind, TableSort, WikiColumn, WikiRow, WikiRowGroup, WikiRowReason,
+    WriteUpFreshness, ZoneOffset,
 };
 use ts_rs::{Config, TS};
 
@@ -55,6 +55,8 @@ fn generated_bindings() -> String {
         declaration::<LibraryPage>(&config),
         declaration::<AnswerStanding>(&config),
         declaration::<AnswerHistoryProblem>(&config),
+        declaration::<AnswerReviews>(&config),
+        declaration::<AnswerReview>(&config),
         declaration::<PageVerdict>(&config),
         declaration::<SourceProgress>(&config),
         declaration::<SourcesByState>(&config),

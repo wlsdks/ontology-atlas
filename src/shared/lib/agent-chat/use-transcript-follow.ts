@@ -167,6 +167,9 @@ export function useTranscriptFollow({
         if (lastClientHeight === 0 || box.clientHeight < lastClientHeight) restoreRef.current = true;
         lastClientHeight = box.clientHeight;
       }
+      // Shorter rows moved the end up, and the box with it. Seen here, before the next text pushes the end
+      // away again: from then on the same move would read as the person's.
+      stateRef.current = afterScroll(stateRef.current, box);
       syncJump(box);
       run();
     });

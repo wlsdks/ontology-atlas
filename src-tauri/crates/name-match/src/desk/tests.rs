@@ -44,12 +44,22 @@ fn a_page_keeps_its_facts_and_decisions_but_not_its_questions() {
     assert_eq!(claims.claims()[0].line(), 2);
     assert_eq!(
         claims.claims()[0].citations(),
-        [("sources/refund.md", "l2")]
+        [("sources/refund.md".to_string(), "l2")]
     );
     assert_eq!(
         claims.recorded_hashes(),
         [("sources/refund.md".to_string(), "abc".to_string())]
     );
+}
+
+/// The desk looks a citation and its recorded hash up by the name the folder lists.
+#[test]
+fn a_claims_sources_are_named_composed_whatever_form_the_page_has() {
+    let decomposed = "sources/\u{1112}\u{116c}\u{110b}\u{1174}.md";
+    let claims = PageClaims::of_page(&PAGE.replace("sources/refund.md", decomposed));
+    let composed = "sources/\u{d68c}\u{c758}.md".to_string();
+    assert_eq!(claims.claims()[0].citations(), [(composed.clone(), "l2")]);
+    assert_eq!(claims.recorded_hashes(), [(composed, "abc".to_string())]);
 }
 
 #[test]

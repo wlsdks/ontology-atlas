@@ -1,5 +1,6 @@
 import { citedPathOf, isBlank, type MarkdownNode } from '@/shared/lib/library/citation-tree';
 import { parseWikilinkHref } from '@/shared/lib/library/source-citation';
+import { nameWikiSection } from '@/shared/lib/library/wiki-sections';
 
 /** Whether a link node opens a page or a concept: a wikilink that cites no source. */
 const isPageLink = (node: MarkdownNode) =>
@@ -14,9 +15,6 @@ export interface WikiSectionWords {
   empty: string;
 }
 
-const plainText = (node: MarkdownNode): string =>
-  node.type === 'text' ? node.value ?? '' : (node.children ?? []).map(plainText).join('');
-
 /**
  * A level-2 heading that is one of the fixed sections reads in the reader's language (its anchor
  * keeps the file's English slug), and one with nothing before the next heading says so. O(n) in
@@ -25,11 +23,7 @@ const plainText = (node: MarkdownNode): string =>
 function nameSections(root: MarkdownNode, words: WikiSectionWords) {
   const children = root.children ?? [];
   for (let index = children.length - 1; index >= 0; index -= 1) {
-    const node = children[index]!;
-    if (node.type !== 'heading' || node.depth !== 2) continue;
-    const label = words.labels.get(plainText(node).trim());
-    if (!label) continue;
-    node.children = [{ type: 'text', value: label }];
+    if (!nameWikiSection(children[index]!, words.labels)) continue;
     const next = children[index + 1];
     if (next === undefined || (next.type === 'heading' && (next.depth ?? 6) <= 2)) {
       children.splice(index + 1, 0, {

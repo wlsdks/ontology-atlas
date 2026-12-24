@@ -2,11 +2,13 @@ export {
   addSources,
   copyNeedsConfirm,
   dismissSourceCopy,
+  importSources,
   startSourceCopy,
   stopSourceCopy,
 } from "./lib/sources/add-sources";
 export { useSourceImportFeedback } from './model/use-source-import-feedback';
 export { reportAddedSources, reportAddSourcesFailure, reportCopiedSources } from './model/report-added-sources';
+export { useTakeBackImport, type NoticeUndo, type TakeBackImport } from './model/use-take-back-import';
 export { requestFromNoteVault, type CopyRequest } from './lib/sources/source-drop';
 export { useSourceCopy, useSourceDrop } from './model/use-source-drop';
 export { SourceCopyLine } from './ui/SourceCopyLine';
@@ -46,9 +48,8 @@ export { countDeskReadablePages, countDeskWikiPages, deskBriefEvidence, deskPage
 export type { DeskCitation, DeskClaim, DeskLead } from './lib/questions/question-desk';
 export type { AskQuestionId } from "./lib/questions/ask-brief";
 export { WIKI_TEMPLATE_SLUG } from "./lib/wiki/page-contract-line";
-export { answerSummary, buildAnswerPage, judgeAnswerPage, type AnswerPageResult } from "./lib/questions/answer-page";
-export { answerHistoryUnreadable, answerObservation, answerRefreshBrief, automaticWikiWriteAllowed, buildAnswerRevision, isRetainedAnswerPath } from './lib/questions/answer-revision';
-export type { AnswerObservation } from './lib/questions/answer-revision';
+export { buildAnswerPage, judgeAnswerPage, type AnswerPageResult } from "./lib/questions/answer-page";
+export { answerHistoryUnreadable, answerRefreshBrief, automaticWikiWriteAllowed, buildAnswerRevision, isRetainedAnswerPath } from './lib/questions/answer-revision';
 export { answerRevisionStore, prepareAnswerRefresh, saveAnswerRevision } from './lib/questions/answer-revision-store';
 export type { AnswerRefreshSnapshot } from './lib/questions/answer-revision-store';
 export { createWikiFile, deleteWikiFile, keepCopy, replaceWikiFile } from "./lib/wiki/write-wiki-file";
@@ -59,6 +60,7 @@ export {
   beginLibraryWork,
   clearLibraryWork,
   completeLibraryWork,
+  acpStepResult,
   completedAcpReadEvent,
   libraryWorkErrorEvent,
   libraryWorkEventFromAcpSnapshot,
@@ -78,8 +80,8 @@ export { useLibraryModel } from "./model/use-library-model";
 export { isReplacedAnswer } from "./model/use-library-model";
 export type { LibraryPageFacts, LibraryUiModel, RetainedAnswer } from "./model/use-library-model";
 export { useLibraryAnswer } from "./model/use-library-answer";
+export { useAnswerReviews } from "./model/use-answer-reviews";
 export { librarySourceRow } from "./model/library-feed";
-export { sectionSlices } from "./lib/wiki/section-slices";
 export {
   isWikiFolderCode,
 } from "./model/wiki-verdict";

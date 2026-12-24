@@ -129,7 +129,19 @@ test.describe("organization folder door", () => {
     const dialog = page.getByTestId("organization-add-sources-dialog");
     await expect(dialog.getByTestId("organization-copy-note")).toHaveText("Files outside the sources folder are copied in. The original files are not moved or deleted.");
     await dialog.getByTestId("organization-add-files").click();
-    await expect(page.locator("[data-sonner-toast]").first()).toContainText("1 source added");
+    const added = page.locator("[data-sonner-toast]").filter({ hasText: "1 source added" });
+    await expect(added).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+
+    // The notice takes it back, and the same file goes in again.
+    await added.getByRole("button", { name: "Undo" }).click();
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Took back 1 added source" })).toBeVisible();
+    await expect(screen).toHaveAttribute("data-organization-state", "empty");
+    expect(await listDesktopFiles(page)).not.toContain("sources/2026-11-30-kickoff.md");
+    await expect(added).toHaveCount(0);
+    await page.getByTestId("organization-add-sources-stage").click();
+    await dialog.getByTestId("organization-add-files").click();
+    await expect(added).toBeVisible();
     await expect(dialog).toHaveCount(0);
     await expect(screen).toHaveAttribute("data-organization-state", "sources");
     // With no document yet the header still holds the way to add more.

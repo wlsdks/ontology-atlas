@@ -1,7 +1,10 @@
 //! Decides where an imported file may land and which names the destination folder already holds.
 
+use std::borrow::Cow;
 use std::fs;
 use std::path::Path;
+
+use ::confined_files::{composed_name, decomposed_name};
 
 use super::file_hashing::hash_path;
 
@@ -91,9 +94,17 @@ pub(super) fn refuse_linked_folder(target: &Path) -> Result<(), String> {
     }
 }
 
+/// How the folder spells an entry of this name that is there, in the composed form or the other; a
+/// dangling link still holds its name.
+pub(super) fn spelled_in(target: &Path, name: &str) -> Option<String> {
+    [composed_name(name), decomposed_name(name)]
+        .into_iter()
+        .find(|spelled| fs::symlink_metadata(target.join(&**spelled)).is_ok())
+        .map(Cow::into_owned)
+}
+
 pub(super) fn name_taken(target: &Path, candidate: &str) -> bool {
-    // A dangling link still holds its name.
-    fs::symlink_metadata(target.join(candidate)).is_ok()
+    spelled_in(target, candidate).is_some()
 }
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
-import { act, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { IntlProvider, useTranslations } from "use-intl";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { SourceProgress } from "@/shared/lib/open-vault/library-protocol";
 
@@ -9,52 +9,30 @@ import type { ContinueBlocked } from "../../model/sources/continue-batch";
 import { SourceProgressBand } from "./SourceProgressBand";
 
 const progress: SourceProgress = {
-  total: 6, compiled: 2, blank: 0, percent: 33, underOnePercent: false, today: 2, undated: 0, unit: "day", step: 1, series: [],
+  total: 6, compiled: 2, blank: 0, today: 2, undated: 0, unit: "day", step: 1, series: [],
   byState: { "not-compiled": 4, compiled: 2, partial: 0, stale: 0, checking: 0, unreadable: 0 },
 };
 
-function Band({ next = [], blocked = null, stale = 0, running = [], written = 0 }: Partial<{ stale: number; running: string[]; written: number; next: unknown[]; blocked: ContinueBlocked | null }>) {
+function Band({ next = [], blocked = null, stale = 0 }: Partial<{ stale: number; next: unknown[]; blocked: ContinueBlocked | null }>) {
   const t = useTranslations("library");
-  return <SourceProgressBand progress={{ ...progress, byState: { ...progress.byState, stale, "not-compiled": 4 - stale } }} vaultScope="band-figures" batch={{ next, rest: 0, running: new Set(running), written, send: () => {} } as never}
+  return <SourceProgressBand progress={{ ...progress, byState: { ...progress.byState, stale, "not-compiled": 4 - stale } }} vaultScope="band-figures" batch={{ next, rest: 0, returned: 0, running: new Set(), start: () => {} } as never}
     blocked={blocked} filter={{ state: null, toggle: () => {}, clear: () => {} } as never} workLine={null} agentName={null} locale="en" t={t} />;
 }
 
-const figures = () => [
-  screen.getByTestId("library-progress-percent").textContent,
-  screen.getByTestId("library-progress-sentence").textContent,
-  screen.getByTestId("library-source-states-compiled").textContent?.match(/\d+/)?.[0],
-];
-
-afterEach(() => vi.unstubAllGlobals());
+const sentence = () => screen.getByTestId("library-progress-sentence").textContent;
 
 describe("the Sources progress band", () => {
-  it("says one count in its number, its sentence and its legend in every frame of the first draw", () => {
-    let frame: FrameRequestCallback | null = null;
-    vi.stubGlobal("requestAnimationFrame", (next: FrameRequestCallback) => { frame = next; return 1; });
+  it("says one count in its sentence and its legend, and no percent", () => {
     render(<IntlProvider locale="en" messages={en}><Band /></IntlProvider>);
-    const truth = ["33%", "2 of 6 sources have a wiki page", "2"];
-    expect(figures()).toEqual(truth);
-    for (let now = 16; frame && now < 2000; now += 16) {
-      const run: FrameRequestCallback = frame;
-      frame = null;
-      act(() => run(now));
-      expect(figures()).toEqual(truth);
-    }
+    expect(sentence()).toContain("2 of 6 sources have a wiki page");
+    expect(screen.getByTestId("library-source-states-compiled").textContent).toContain("2");
+    expect(screen.getByTestId("library-progress").textContent).not.toContain("%");
   });
 
   it("counts the changed sources as the legend does", () => {
     render(<IntlProvider locale="en" messages={en}><Band stale={1} /></IntlProvider>);
-    expect(figures()[1]).toBe("2 of 6 sources have a current wiki page. 1 changed after the page was written");
+    expect(sentence()).toContain("2 of 6 sources have a current wiki page. 1 changed after the page was written");
     expect(screen.getByTestId("library-source-states-stale").textContent).toContain("1");
-  });
-
-  it("says how many pages are being written and how many are done, with no press meanwhile", () => {
-    const running = Array.from({ length: 6 }, (_, i) => `sources/${i}.md`);
-    const { rerender } = render(<IntlProvider locale="en" messages={en}><Band running={running} /></IntlProvider>);
-    expect(screen.getByTestId("library-progress-writing")).toHaveTextContent("Reading 6 sources to write wiki pages");
-    expect(screen.queryByTestId("library-progress-continue")).toBeNull();
-    rerender(<IntlProvider locale="en" messages={en}><Band running={running} written={2} /></IntlProvider>);
-    expect(screen.getByTestId("library-progress-writing")).toHaveTextContent("2 of 6 wiki pages written");
   });
 
   it("puts the way to connect an agent in the place of a press that cannot run", () => {

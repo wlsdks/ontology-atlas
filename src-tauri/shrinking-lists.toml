@@ -258,6 +258,7 @@ commands = [
   "stop_note_vault_scan",
   "stop_source_import",
   "summary_freshness",
+  "undo_source_import",
   "update_download_package",
   "update_install_target",
   "update_required_system_version",

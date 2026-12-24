@@ -1063,7 +1063,8 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   (`source_import.rs`), one import's placing of each file (`import_run.rs`), where a copy may
   land and which names are taken (`import_destination.rs`), the confined writer
   (`source_copy.rs`), the stop flags and one-copy-per-folder claim (`running_imports.rs`),
-  and Finder reveal (`reveal.rs`). It writes nothing outside `<vault>/sources/`, and its
+  what the last import wrote and its undo (`import_undo.rs`, in memory alone), and Finder reveal
+  (`reveal.rs`). It writes nothing outside `<vault>/sources/`, and its
   discovery walk contains no writer.
 - **The Wiki and the map's Documents view (2026-12-03).**
   `src/app/library-workspace/` composes `src/views/library/` for the Wiki (its pages, and its
@@ -1129,15 +1130,17 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   draws the question desk. Opening a document replaces either and
   gives it back on close. The band derives from the library model alone
   (`deriveSourceProgress`), sends nothing, and its press starts the bounded
-  Compile request `useCompileBatch` names.
+  Compile request `useCompileBatch` names. While that request runs, and until the
+  person opens anything after it, `WritingRunList` stands in place of both; the run
+  is held for the session per folder in `views/library/lib/compile/writing-run.ts`.
 - Filed answers retain citations with `unmeasured` source receipts. Passive
   hashing describes current files, not the bytes used by an older answer. App
   writes register with the vault session's existing one-shot self-write ledger,
   so the polling toaster reports external changes without duplicating File's
   success and Undo feedback.
 - Retained answer refresh lives in `src/features/library/lib/questions/answer-revision.ts`
-  and `answer-revision-store.ts`; view hooks own the proposal and comparison
-  lifecycle. ACP returns a draft, and an explicit save exclusively creates its
+  and `answer-revision-store.ts`; `views/library/lib/questions/answer-rewrites.ts` holds
+  each folder's running rewrite and waiting drafts for the session. ACP returns a draft, and an explicit save exclusively creates its
   Markdown revision after checking previous text and observed source bytes.
   These observations are separate from source-read provenance. The record and
   concurrency limits are defined in [Retained answers](contracts/retained-answers.md).

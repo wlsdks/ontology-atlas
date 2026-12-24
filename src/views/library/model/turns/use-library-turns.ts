@@ -98,7 +98,7 @@ export function useLibraryTurns({
   latestWorkVaultScopeRef, handle, nativeVaultRootPath, setSelected, writeOnOpen, latestSelectedRef,
   skipReaderFocusRef, setTurnRunning, setCompileRunning, choose,
   docs, model, currentDeskListingVersion, latestDeskListingVersionRef, agent, captureAnswerRefresh,
-  receiveAnswerRefresh, knownSlugs, workActivity,
+  receiveAnswerRefresh, knownSlugs, workActivity, onAnswerSaved,
 }: {
   t: ReturnType<typeof useTranslations<"library">>;
   locale: string;
@@ -127,6 +127,7 @@ export function useLibraryTurns({
   receiveAnswerRefresh: ReturnType<typeof useAnswerRefresh>["receive"];
   knownSlugs: Set<string>;
   workActivity: ReturnType<typeof useLibraryWorkActivity>;
+  onAnswerSaved: (answer: RetainedLibraryAnswer, slug: string) => void;
 }) {
   const { libraryWorkActivity, setLibraryWorkActivity } = workActivity;
   const writeMode = useWikiWriteMode();
@@ -259,6 +260,7 @@ export function useLibraryTurns({
       }
       if (!created) throw new Error('Could not reserve a fresh answer filename; existing pages were preserved.');
       reservedSelfWrite = null;
+      onAnswerSaved(filed, page.slug);
       setLastAnswer((current) => clearFiledAnswer(current, filed));
       setSelected((current) =>
         answerGenerationRef.current === turnAtFileStart && current === selectionAtFileStart
@@ -291,7 +293,7 @@ export function useLibraryTurns({
     } finally {
       setFilingAnswer((current) => current === filed ? null : current);
     }
-  }, [agent.runtime, failureSentence, handle, lastAnswer, latestSelectedRef, markSelfWrite, model.sources, model.wikiPages, nativeVaultRootPath, readLastAnswer, setLastAnswer, setSelected, t, toast, unmarkSelfWrite]);
+  }, [agent.runtime, failureSentence, handle, lastAnswer, latestSelectedRef, markSelfWrite, model.sources, model.wikiPages, nativeVaultRootPath, onAnswerSaved, readLastAnswer, setLastAnswer, setSelected, t, toast, unmarkSelfWrite]);
 
   const sourceFailureReason = useSourceFailureReason();
   const handleFileReport = useCallback(async () => {
@@ -458,7 +460,7 @@ export function useLibraryTurns({
           workRuns.finishTurn(turnRunId, { outcome: completion.outcome, events: turnToolEvents(completion), vaultRoot: start.vaultRoot }, Date.now());
         }
         endLibraryTurn(workVaultScope, generation);
-        if (kind === "compile") compileTurnEnded(workVaultScope);
+        if (kind === "compile") compileTurnEnded(workVaultScope, { how: completion.outcome, stopReason: completion.stopReason });
         const page = libraryPageOf(workVaultScope, pageRef.current!);
         if (generation !== page.generation.current) return;
         page.readOnly.current = false;
@@ -470,7 +472,7 @@ export function useLibraryTurns({
           page.setLibraryWorkActivity(clearLibraryWork);
           if (refreshTurn) receiveAnswerRefresh(refreshTurn,
             [...completion.events].reverse().find((event) => event.kind === 'agent')?.text ?? null,
-            completion.outcome);
+            completion);
           return;
         }
         // A cancelled or failed turn reported nothing: reading its absence as "nothing to fix"

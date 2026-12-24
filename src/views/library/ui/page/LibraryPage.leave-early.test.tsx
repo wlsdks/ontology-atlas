@@ -35,7 +35,9 @@ function holdStarts(page: LibraryPage) {
   };
 }
 
-const pressCompile = async () => press(await screen.findByTestId('library-progress-continue'));
+/** The press that writes pages: the home's, or the one that writes what an ended run left. */
+const WRITE = /^library-(progress-continue|writing-resume)$/;
+const pressCompile = async () => press(await screen.findByTestId(WRITE));
 
 const SOURCES = '/en/library/?tab=sources';
 const WIKI = '/en/library/?tab=wiki';
@@ -48,13 +50,13 @@ afterEach(() => {
 
 describe('a request pressed after coming back to a turn', () => {
   it('is sent once that turn has ended', async () => {
-    const page = await openLibrary({ files: FILES, address: SOURCES });
+    const page = await openLibrary({ width: 1440, files: FILES, address: SOURCES });
     await pressCompile();
     await prompted(page.bridge);
     await page.away();
     await page.goTo(SOURCES);
     page.bridge.agent.answer('No page changes were needed.');
-    await waitFor(() => expect(screen.getByTestId('library-progress-continue')).not.toHaveAttribute('aria-busy'));
+    await waitFor(() => expect(screen.getByTestId(WRITE)).toBeEnabled());
     await pressCompile();
     await waitFor(() => expect(prompts(page)).toHaveLength(2));
   });
@@ -62,7 +64,7 @@ describe('a request pressed after coming back to a turn', () => {
 
 /** Opens the Library, presses `door` while no agent can start, and goes to another screen. */
 async function leaveEarly(door: (page: LibraryPage) => Promise<void> = pressCompile, address = SOURCES) {
-  const page = await openLibrary({ files: FILES, address });
+  const page = await openLibrary({ width: 1440, files: FILES, address });
   const agent = holdStarts(page);
   await door(page);
   await waitFor(() => expect(page.bridge.named('acp_prepare_adapter')).toHaveLength(1));
@@ -219,7 +221,7 @@ describe('a Library left before its agent has connected', () => {
   });
 
   it('marks the finding of a Fix that the Library opened meanwhile saw through', async () => {
-    const page = await openLibrary({ files: FILES, address: WIKI });
+    const page = await openLibrary({ width: 1440, files: FILES, address: WIKI });
     await pressCheck();
     await prompted(page.bridge);
     page.bridge.agent.answer('```json\n{"findings":[{"code":"missing-link","pages":["wiki/plan"],"summary":"No link to June"}],"nodeCandidates":[]}\n```');
@@ -255,7 +257,7 @@ describe('a Library left before its agent has connected', () => {
 
 describe('a Library that stays while its agent is starting', () => {
   async function pressEarly(door: () => Promise<void>, runtimes: LibraryOptions['runtimes'] = ['claude-acp']) {
-    const page = await openLibrary({ files: FILES, address: SOURCES, runtimes });
+    const page = await openLibrary({ width: 1440, files: FILES, address: SOURCES, runtimes });
     const agent = holdStarts(page);
     await door();
     await waitFor(() => expect(page.bridge.named('acp_prepare_adapter')).toHaveLength(1));
@@ -372,7 +374,7 @@ describe('a question the agent has taken', () => {
       await openConversation();
     }],
   ] as const)('is not asked again when %s', async (_how, move) => {
-    const page = await openLibrary({ files: FILES, address: WIKI, runtimes: ['claude-acp', 'codex-acp'] });
+    const page = await openLibrary({ width: 1440, files: FILES, address: WIKI, runtimes: ['claude-acp', 'codex-acp'] });
     await pressReport();
     await prompted(page.bridge);
     page.bridge.agent.answer('Launch in May. (sources/plan.md:3)');
@@ -386,7 +388,7 @@ describe('a question the agent has taken', () => {
 
 describe('a door behind a running turn', () => {
   async function pressBehindATurn() {
-    const page = await openLibrary({ files: FILES, address: SOURCES, runtimes: ['claude-acp', 'codex-acp'] });
+    const page = await openLibrary({ width: 1440, files: FILES, address: SOURCES, runtimes: ['claude-acp', 'codex-acp'] });
     press(await screen.findByTestId('library-open-conversation'));
     await ready();
     fireEvent.change(await composer(), { target: { value: TYPED } });
@@ -440,7 +442,7 @@ describe('a door behind a running turn', () => {
 describe('a summary asked for while the person switches agent', () => {
   const ANSWER = 'We launch in May. [[src:sources/plan.md#p1]]';
   async function askSummary() {
-    const page = await openLibrary({ files: FILES, address: WIKI, runtimes: ['claude-acp', 'codex-acp'] });
+    const page = await openLibrary({ width: 1440, files: FILES, address: WIKI, runtimes: ['claude-acp', 'codex-acp'] });
     await pressReport();
     await prompted(page.bridge);
     return page;
@@ -459,7 +461,7 @@ describe('a summary asked for while the person switches agent', () => {
   });
 
   it('is not sent to an agent whose conversation they only open, and is said not to have finished', async () => {
-    const page = await openLibrary({ files: FILES, address: SOURCES, runtimes: ['claude-acp', 'codex-acp'] });
+    const page = await openLibrary({ width: 1440, files: FILES, address: SOURCES, runtimes: ['claude-acp', 'codex-acp'] });
     await pressCompile();
     await prompted(page.bridge);
     const turnId = Number([...workRuns.read().runs.keys()][0]!.replace('turn:', ''));
@@ -526,10 +528,10 @@ describe('typed words that were not sent', () => {
 });
 
 describe('the sources a press named', () => {
-  const beingWritten = () => screen.queryByTestId('library-progress-writing');
+  const beingWritten = () => document.querySelector('[data-testid="library-writing"]:is([data-phase="starting"], [data-phase="reading"], [data-phase="writing"])');
   const waitAgain = async () => {
     await waitFor(() => expect(beingWritten()).toBeNull());
-    await waitFor(() => expect(screen.getByTestId('library-progress-continue')).not.toHaveAttribute('aria-busy'));
+    await waitFor(() => expect(screen.getByTestId(WRITE)).toBeEnabled());
   };
   const closeDock = async () => press(await screen.findByTestId('acp-dock-close'));
 
@@ -545,7 +547,6 @@ describe('the sources a press named', () => {
     await end(agent);
     await waitFor(() => expect(screen.queryByTestId('work-run-card')).toBeNull());
     await page.goTo(SOURCES);
-    await screen.findByTestId('library-progress-continue');
     await waitAgain();
   });
 
@@ -556,12 +557,11 @@ describe('the sources a press named', () => {
     page.bridge.agent.answer('No page changes were needed.');
     await waitFor(() => expect(running()).toEqual([]));
     await page.goTo(SOURCES);
-    await screen.findByTestId('library-progress-continue');
     await waitAgain();
   });
 
   it('wait again beside a stopped connection, and are being written once it is made again', async () => {
-    const page = await openLibrary({ files: FILES, address: SOURCES });
+    const page = await openLibrary({ width: 1440, files: FILES, address: SOURCES });
     const agent = holdStarts(page);
     await pressCompile();
     press(await screen.findByTestId('acp-chat-stop-connecting'));
@@ -576,7 +576,7 @@ describe('the sources a press named', () => {
   });
 
   it('wait again when the agent does not start in front of the person', async () => {
-    const page = await openLibrary({ files: FILES, address: SOURCES });
+    const page = await openLibrary({ width: 1440, files: FILES, address: SOURCES });
     const agent = holdStarts(page);
     await pressCompile();
     await agent.fail();

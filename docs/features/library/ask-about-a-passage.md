@@ -111,7 +111,7 @@ first ready frame instead of only after a turn. An adapter with no session list,
 with no past conversation, and a conversation the adapter will not reload all fall through
 to a new one, which is what happened before. *New conversation* still means new.
 
-**File the answer** (2026-09-07, ordinary conversation included 2026-09-09). After a question from the conversation or passage menu ends, a chip in the conversation,
+**File the answer** (2026-09-07, ordinary conversation included 2026-09-09; a desk report is filed on the desk). After a question from the conversation or passage menu ends, a chip in the conversation,
 directly under the answer and above the composer, writes the last answer as a page under
 `wiki/answers/`: the question is the title and summary,
 every answer line with a `[[src:…]]` citation becomes a fact, the cited files become

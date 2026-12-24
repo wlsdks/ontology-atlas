@@ -39,7 +39,7 @@ describe('the toast of an Add files that failed', () => {
 it('names each file an Add files could not copy, with its reason, and counts those past the fifth', () => {
   const failed = (pickedName: string, reason: string) => ({ pickedName, relativePath: null, sha256: null, size: null, status: 'failed' as const, reason });
   const results = [failed('회의록.pdf', 'permission-denied'), failed('b.docx', 'disk-full'), ...['c', 'd', 'e', 'f', 'g'].map((name) => failed(name, 'source-missing'))];
-  const said = shown((toasts) => reportAddedSources({ results, cancelled: false }, toasts));
+  const said = shown((toasts) => reportAddedSources({ results, importId: null, cancelled: false }, toasts));
   expect(said).toContain(`회의록.pdf: ${reasons.permission}`);
   expect(said).toContain(`b.docx: ${reasons.diskFull}`);
   expect(said).toContain(`e: ${reasons.sourceMissing}`);

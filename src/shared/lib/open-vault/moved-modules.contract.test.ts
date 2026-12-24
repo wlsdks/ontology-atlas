@@ -30,7 +30,7 @@ const onDisk = (module: MovedModule) => existsSync(join(repoRoot, module.path));
 describe('modules moving to Rust', () => {
   it('lists each module once, with its slice and verdict', () => {
     expect(new Set(modules.map((module) => module.path)).size).toBe(modules.length);
-    expect(modules.length).toBe(154);
+    expect(modules.length).toBe(153);
     for (const module of modules) {
       expect(module.path, module.path).toMatch(new RegExp(`^${SOURCES}/.+\\.ts$`));
       expect([1, 2, 3, 4, 5, 6], module.path).toContain(module.slice);
