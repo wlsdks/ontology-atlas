@@ -10,7 +10,7 @@ use futures_util::future::{Either, select};
 use tauri::ipc::Channel;
 
 use super::super::command::{Starting, TurnControl};
-use super::super::outbound::{Keys, LoggedOutbound, Network, Transport};
+use super::super::outbound::{Keys, LoggedOutbound};
 use super::super::protocol::{AgentTurnEvent, ProviderName};
 use super::super::rounds::Sink;
 use super::COMPILE_PAGES_PER_TURN;
@@ -21,6 +21,7 @@ use super::tools::Tools;
 use super::turn::{Spoken, run_turn};
 use crate::coded_error::coded;
 use crate::llm::folder_side::{FolderSide, InstalledFolderSide};
+use crate::llm::logged::{Network, Transport};
 use crate::llm::requests;
 
 /// The brief and the names the system prompt repeats. The longest brief is 64 KB

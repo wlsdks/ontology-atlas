@@ -20,7 +20,7 @@ use tauri::ipc::Channel;
 use tokio::sync::oneshot;
 
 use super::ordered_json;
-use super::outbound::{Keychain, Keys, LoggedOutbound, Network, Transport};
+use super::outbound::{Keychain, Keys, LoggedOutbound};
 use super::protocol::{
     AgentTurnEvent, AgentTurnEventBody, AgentTurnRequest, GateAnswer, ProviderName, TurnErrorCode,
 };
@@ -29,6 +29,7 @@ use super::server_tools::BridgeServer;
 use super::tool_branches::GateQuestion;
 use crate::coded_error::coded;
 use crate::llm::folder_side::{Conversation, FolderSide, InstalledFolderSide, WriteToHold};
+use crate::llm::logged::{Network, Transport};
 use crate::llm::requests;
 use crate::llm::verify::wrong_target;
 

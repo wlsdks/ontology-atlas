@@ -6,24 +6,19 @@ pub(crate) mod agent_turn;
 pub(crate) mod chat;
 mod cloud_model;
 pub(crate) mod embed;
+mod fetch;
 pub(crate) mod folder_side;
-pub(crate) mod http;
+mod http;
 mod local_endpoint;
+mod logged;
 pub(crate) mod requests;
 pub(crate) mod verify;
 
-/// Codes, not sentences, so the screen can branch and translate; matching prose
-/// would turn a vault-write failure into "check your network".
-const AUDIT_BLOCKED_PREFIX: &str = "audit-blocked:";
-
-/// Derived from the URL so the audit `host` and the screen never drift from the real target.
-fn host_of(url: &str) -> &str {
-    let without_scheme = url.split_once("://").map_or(url, |(_, rest)| rest);
-    without_scheme
-        .split(['/', '?', '#'])
-        .next()
-        .unwrap_or(without_scheme)
-}
+pub(crate) use fetch::Get;
+pub(crate) use http::{Failure, Flow, Receive, Stop, install_tls_provider};
+#[cfg(test)]
+pub(crate) use logged::answer_with_line;
+pub(crate) use logged::{LoggedPost, OutcomeWord, send_with_line};
 
 #[cfg(test)]
 mod tests;

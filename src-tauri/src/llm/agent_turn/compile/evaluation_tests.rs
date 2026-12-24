@@ -7,9 +7,9 @@ use std::time::Instant;
 
 use serde_json::{Value, json};
 
-use super::super::outbound::{Network, Transport};
 use super::turn_tests::{audit_lines, start_with};
 use crate::llm::http::{Answer, Call, Failure, Stop};
+use crate::llm::logged::{Network, Transport};
 use crate::llm_audit::AuditReservation;
 
 /// The network, with each request and answer kept for the report.

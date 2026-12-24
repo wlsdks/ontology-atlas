@@ -1,6 +1,6 @@
 use super::*;
-use crate::llm::host_of;
 use crate::llm::local_endpoint::LOCAL_PROVIDER;
+use crate::llm::logged::host_of;
 use crate::llm::verify::verify_request;
 
 fn named(provider: &str) -> ProviderName {

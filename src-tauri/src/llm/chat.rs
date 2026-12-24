@@ -15,9 +15,9 @@ use super::http::{self, Call, Stop, send_text};
 use super::local_endpoint::{
     LOCAL_PROVIDER, is_loopback_authority, is_loopback_url, normalize_base_url,
 };
+use super::logged::{AUDIT_BLOCKED_PREFIX, host_of};
 use super::requests::Request;
 use super::verify::{AUTH_DENIED_STATUSES, Target};
-use super::{AUDIT_BLOCKED_PREFIX, host_of};
 use crate::coded_error::coded;
 use crate::llm_audit::{self, AuditDraft, AuditOutcome, AuditScope, AuditToolRef};
 pub(in crate::llm) use request::RequestRefusal;

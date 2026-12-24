@@ -9,7 +9,7 @@ use super::local_endpoint::{
     LOCAL_DEFAULT_BASE_URL, LOCAL_MODELS_PATH, LOCAL_PROVIDER, is_loopback_url, local_endpoint,
     normalize_base_url,
 };
-use super::{AUDIT_BLOCKED_PREFIX, host_of};
+use super::logged::{AUDIT_BLOCKED_PREFIX, host_of};
 use crate::coded_error::coded;
 use crate::llm_audit::{self, AuditDraft, AuditOutcome, AuditScope};
 use crate::secrets;

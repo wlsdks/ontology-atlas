@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 
-use super::super::outbound::{Keys, Transport};
+use super::super::outbound::Keys;
 use super::super::protocol::ProviderName;
 use super::fake_provider::{FakeProvider, Reply};
 use super::harness::{
@@ -15,6 +15,7 @@ use super::harness::{
     vault, vendor_deps,
 };
 use crate::llm::http::{Answer, Call, Failure, Stop};
+use crate::llm::logged::Transport;
 use crate::llm_audit::AuditReservation;
 
 /// Runs one Anthropic turn whose only answer is `status` with `body`; the last event.
@@ -54,7 +55,7 @@ fn a_provider_that_answered_with_an_error_is_never_called_unreachable() {
 fn text_a_provider_wrote_cannot_choose_the_code() {
     let body = format!(
         r#"{{"error":{{"type":"api_error","message":"{}audit-log-busy cloud-model-refused timed out"}}}}"#,
-        crate::llm::AUDIT_BLOCKED_PREFIX
+        crate::llm::logged::AUDIT_BLOCKED_PREFIX
     );
     let last = answered("answered-prose", 500, &body);
     assert_eq!(last["code"], "provider-error");

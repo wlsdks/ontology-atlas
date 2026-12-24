@@ -209,7 +209,7 @@ pub fn run() {
         system_calls::environment::set_before_any_thread(WEBKIT_DMABUF_ENV, "1");
     }
     // Before the updater plugin's first check, which builds a client of its own.
-    llm::http::install_tls_provider();
+    llm::install_tls_provider();
     let verify_webview = std::env::var_os(WEBVIEW_VERIFY_ENV).is_some();
     let mut context = tauri::generate_context!();
     let isolated_window_count =

@@ -13,7 +13,6 @@ use serde_json::{Value, json};
 use tauri::ipc::{Channel, InvokeResponseBody};
 
 use super::super::command::{TurnControl, end_window, live_turns};
-use super::super::outbound::{Network, Transport};
 use super::super::protocol::TurnErrorCode;
 use super::super::tests::fake_provider::{self, FakeProvider, Received, Reply};
 use super::super::tests::harness::fake_folder_side;
@@ -22,6 +21,7 @@ use super::folder::VaultFolder;
 use super::protocol::{CompilePage, CompileSource, CompileTurnEnd, CompileTurnRequest};
 use super::tools::Surroundings;
 use crate::llm::http::{Answer, Call, Failure, Stop};
+use crate::llm::logged::{Network, Transport};
 use crate::llm::requests;
 use crate::llm_audit::AuditReservation;
 use crate::test_folder::TestFolder;

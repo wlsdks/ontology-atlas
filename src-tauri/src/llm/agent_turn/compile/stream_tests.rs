@@ -10,11 +10,11 @@ use std::time::{Duration, SystemTime};
 
 use serde_json::{Value, json};
 
-use super::super::outbound::Transport;
 use super::super::tests::fake_provider::LOCAL_MODEL_SHOWN;
 use super::protocol::{CompileTurnEnd, CompileTurnRequest};
 use super::turn_tests::{audit_lines, recount, start_with};
 use crate::llm::http::{Answer, Call, Failure, Stop};
+use crate::llm::logged::Transport;
 use crate::llm_audit::AuditReservation;
 use crate::test_folder::TestFolder;
 
