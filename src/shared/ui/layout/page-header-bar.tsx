@@ -48,6 +48,7 @@ export function PageHeaderBar({
   tabs,
   meta,
   actions,
+  door,
   tabsTestId,
   titleClassName,
   titleAs: Title = 'h1',
@@ -60,6 +61,8 @@ export function PageHeaderBar({
   /** A live fact on the title's baseline, styled by the caller; it fades in when it arrives. */
   meta?: ReactNode;
   actions?: ReactNode;
+  /** What opens a surface beside the page: at the title bar's end on every page, tabs or not. */
+  door?: ReactNode;
   tabsTestId?: string;
   titleClassName?: string;
   /** `p` where the pane below already owns the page's one h1. */
@@ -113,7 +116,12 @@ export function PageHeaderBar({
             Alone beside the title, the actions are bounded by the row, so a child that declares
             `min-w-0` gives way inside it instead of past the edge.
           */}
-          {actions && !tabs ? <div className="ml-auto flex min-w-0 items-center gap-2">{actions}</div> : null}
+          {(actions && !tabs) || door ? (
+            <div className="ml-auto flex min-w-0 items-center gap-2">
+              {tabs ? null : actions}
+              {door}
+            </div>
+          ) : null}
         </div>
       </TitleBarFrame>
       {place.below ? <div aria-hidden data-page-header-meta-space="" className="shrink-0" style={{ height: place.height }} /> : null}

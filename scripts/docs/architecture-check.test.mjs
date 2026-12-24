@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { AT_LEAST, check, countProblems, enforcedRowProblems, ID_NOT_PRINTED_YET, jointProblems, lintIds, ownerStatements, packageProblems, printedIdProblems, printedIds, ruleText, rulebookRows, unprovenScripts } from './architecture-check.mjs';
+import { AT_LEAST, check, citedBudgetProblems, countProblems, enforcedRowProblems, ID_NOT_PRINTED_YET, jointProblems, lintIds, ownerStatements, packageProblems, printedIdProblems, printedIds, ruleText, rulebookRows, unprovenScripts } from './architecture-check.mjs';
 
 const RULEBOOK = 'docs/architecture/detail/rulebook.md';
 const ERRORS = 'docs/architecture/detail/errors.md';
@@ -148,6 +148,12 @@ test('R-CHECK-1: an enforced rule is named by a check that prints it or a lint t
   only(enforcedRowProblems(rows.filter(({ id }) => id !== 'R-ERR-2'), printed, lints('"warn"'), {}), /a lint names `\[R-ERR-2\]`, which the rulebook does not hold/);
 });
 
+test('a row whose message is that of another rule is held by the check that prints that one', () => {
+  const rows = rulebookRows(rulebook(row('I1', 'errors.md', 'enforced').replace('"[I1] a \\| b"', 'that of T1: "a line is missing"')));
+  assert.deepEqual(enforcedRowProblems(rows, { 'a.rs': says('T1') }, [], {}), []);
+  only(enforcedRowProblems(rows, { 'a.rs': says('T2') }, [], {}), /I1 is enforced and no check prints its id: .* with `\[T1\] `/);
+});
+
 test('an id that waits for its tests leaves the list once it is printed or its rule is not enforced', () => {
   const rows = rulebookRows(rulebook(row('I1', 'errors.md', 'enforced'), row('I2', 'errors.md')));
   const waits = { file: 'a.rs', tests: ['quit_ends'] };
@@ -181,6 +187,13 @@ test('R-TEST-14: a walk that read nothing fails instead of passing', () => {
   const { problems } = check({}, {}, []);
   const idle = problems.filter((problem) => /^\[R-TEST-14\] check `architecture:check` read only 0 /.test(problem));
   assert.equal(idle.length, Object.keys(AT_LEAST).length);
+});
+
+test('R-NAME-18: a limit cites a budget that exists', () => {
+  const found = (text, file = 'src-tauri/crates/a/src/limits.rs') => citedBudgetProblems('| **Q3** | one listing |', { [file]: text });
+  assert.deepEqual(found('const A: u8 = 1; // Q3\nconst B: u8 = 1; // not a budget: it ends a loop'), []);
+  only(found('const A: u8 = 1; // Q3\nconst B: u8 = 1; // Q4'), /limits\.rs:2 cites Q4/);
+  assert.deepEqual(found('const A: u8 = 1; // Q4', 'src-tauri/src/other.rs'), []);
 });
 
 test('--rule prints the sentence from its owner', () => {

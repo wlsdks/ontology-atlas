@@ -60,7 +60,7 @@ impl Fixture {
     fn annotated(&self, name: &str, commit: &str) {
         git(&self.source, &["tag", "-a", "-m", "release", name, commit]);
     }
-    fn resolve(&self) -> Result<Identity, String> {
+    fn resolve(&self) -> Result<Identity, Refusal> {
         picked_identity(self.source.to_str().unwrap())
     }
     fn list(&self) -> ReleaseList {

@@ -12,6 +12,7 @@ What these files are and how to write one: [README.md](README.md).
 
 ## Checks and tests
 
+- [A check fails only for the change itself](checks/a-check-fails-only-for-the-change-itself.md): expected: the 12 red runs these two rules caused in 4.5 days no longer happen; not measured yet (2026-12-24)
 - [A change that only edits comments runs no tests](checks/a-comment-change-runs-no-tests.md): one branch's check went from 7,284 s to 193 s (2026-10-09)
 - [A documentation commit copies only what its check reads](checks/a-commit-copies-only-what-its-check-reads.md): the commit check went from 8.7-12.7 s to 3.0-6.1 s (2026-12-22)
 - [A Rust crate reruns only for the files it reads](checks/a-crate-reruns-for-the-files-it-reads.md): after a local commit of page code alone, 619 summed test seconds no longer rerun in 643 of 679 commits (2026-12-22)
@@ -24,6 +25,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A test that passed is not run again until something it read changes](checks/a-pass-is-kept-until-its-input-changes.md): second run of one crate's tests 38 s, then 4 s; of one browser spec 23 s, then 3 s; of 51 browser specs 426 s, then 329 s (2026-12-19)
 - [A passed check prints one line, a failed one its cause](checks/a-passed-step-prints-one-line.md): a run that printed 1.3 MB prints 3.6 KB when one step fails (2026-12-19)
 - [A path CI cannot place is named before the push](checks/a-path-ci-cannot-place-is-named-before-the-push.md): not measured; it would have caught the one landing train this defect failed, with a test that runs in about 5 s (2026-12-21)
+- [A pull request builds a helper program only when it changes one](checks/a-program-is-built-once-for-the-same-sources.md): expected, from replaying 301 past runs: test jobs wait 10.6 h instead of 14.8 h; not measured in CI yet (2026-12-24)
 - [A save in the source leaves a running browser test alone](checks/a-save-leaves-a-running-browser-test-alone.md): under steady saves a test failed 3 of 3 times, and now passes 3 of 3 (2026-12-22)
 - [A check that stops answering is ended and named](checks/a-silent-step-is-ended-and-named.md): a hang met 2 times in 180,000 runs became 0 in 240,000 (2026-12-19)
 - [Tests rebuild an outdated helper program before they start](checks/a-stale-helper-is-rebuilt-first.md): a run that looked hung for minutes passes in seconds (2026-12-19)
@@ -37,10 +39,12 @@ What these files are and how to write one: [README.md](README.md).
 - [Every change runs every contract test](checks/every-change-runs-every-contract-test.md): 260 test files in 24 s for any change, in place of 60 chosen by a list that missed some (2026-12-19)
 - [Comparing every screen with the app started anew was dropped](checks/every-screen-is-held-against-a-new-start.md): stopped 1 of 8 past defects for 20 to 58 s a run; found one live defect, then removed (2026-12-19, no longer in use)
 - [Every screen answers the same question about a folder alike](checks/every-surface-answers-one-folder-alike.md): stopped 1 of 7 past defects it was tried on; found one live defect on its first run (2026-12-19)
+- [Every test was read once, to see whether it can fail](checks/every-test-was-read-for-what-it-proves.md): 549 of 25,653 test cases judged unable to catch what they name; deleting tests saves almost no time (2026-12-24)
 - [The browser tests before a merge were cut and spread evenly](checks/fewer-and-better-balanced-browser-tests.md): a full run went from 19.5 to about 10.5 minutes (2026-09-27)
 - [Heavy checks take turns and share the processor](checks/heavy-steps-share-the-cores.md): two heavy steps at once, each with half the cores, in place of up to 11 at full size (2026-12-19)
 - [Programs that only help on this computer skip the shipping link](checks/helper-programs-skip-the-shipping-link.md): a helper program after a one-line edit went from 301 s to 9 s (2026-12-22)
 - [The code style check reads only files that changed](checks/lint-reads-only-changed-files.md): a repeated run went from 68 to 76 s to 1.2 to 1.3 s (2026-11-18)
+- [Pull requests do not wait for macOS](checks/macos-is-checked-hourly-on-main.md): expected: the slowest tenth of pull request Rust checks from 58 minutes to about 15; after it, too few runs yet (2026-12-24)
 - [Map motion is tested on a simulated clock, without a browser](checks/map-motion-is-played-on-a-simulated-clock.md): browser time of twelve specs fell from 737 s to 142 s, and more planted faults are caught (2026-12-19)
 - [The map's names are checked in every window](checks/map-names-are-checked-in-every-window.md): stopped 3 of 13 past defects it was tried on; found two live defects on its first run (2026-12-19)
 - [CI no longer builds for tests in comments that do not exist](checks/no-build-for-tests-in-comments.md): 48 to 66 s less in each Windows and macOS test job (2026-12-19)
@@ -65,6 +69,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Tests that measure time run only when somebody asks for them](checks/timing-tests-run-when-named.md): a test that failed two times in four with nothing wrong no longer stops a local run (2026-12-19)
 - [The build checks types with the native compiler](checks/types-are-checked-by-the-native-compiler.md): a repeated build went from 69 to 162 s to 9 to 12 s (2026-11-18)
 - [Tests that wait for a condition look every millisecond](checks/waiting-tests-look-every-millisecond.md): 128 test files went from 95.9 s to about 69 s of test time (2026-12-11)
+- [The Windows tests no longer build a program nothing starts](checks/windows-tests-build-no-unused-program.md): 34 s (median) less on each of three machines; expected, not yet measured on whole runs (2026-12-24)
 - [The Windows tests run on three machines](checks/windows-tests-run-on-three-machines.md): expected: the longest part from 1,090 s to about 620 s; not measured yet (2026-12-19)
 
 ## Speed of the app
@@ -157,7 +162,10 @@ What these files are and how to write one: [README.md](README.md).
 
 ## Reliability
 
+- [A commit made in a terminal shows on the map within three seconds](reliability/a-commit-made-elsewhere-shows-at-once.md): 2.1 and 3.0 seconds in two tries; it was up to 60 seconds before (2026-12-24)
+- [A guard reads an agent's command as the shell does](reliability/a-guard-reads-a-command-as-the-shell-does.md): 20 of 20 hidden spellings are refused; before it was none, and each guard starts in 45 ms, not 150 (2026-12-24)
 - [A change the system did not report is found within a minute](reliability/a-missed-change-is-still-found.md): not measured; changes missed by the folder watcher no longer stay hidden (2026-12-18)
+- [A password file is recognised by its Korean, Japanese or Chinese name too](reliability/a-password-file-is-known-in-the-readers-language.md): a file named with the Korean word for password is no longer offered as a source or read by an agent without asking (2026-12-24)
 - [An agent that stops reading can no longer freeze the app](reliability/a-silent-agent-cannot-stop-the-window.md): a frozen window became a message after at most 45 s (2026-12-15)
 - [A strangely written text can no longer stall the survey](reliability/a-strange-text-cannot-stall-the-survey.md): one page of 117 KB went from 4 s to under 16 ms (2026-11-19, no longer in use)
 - [A write names the version of the text it was made from](reliability/a-write-names-the-version-it-read.md): not measured; an edit in the same instant is no longer overwritten unseen (2026-12-16)
@@ -185,7 +193,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Main keeps merging while a release is being made](ways-of-working/main-keeps-merging-during-a-release.md): main had stood still about 57 minutes a release (v2.17.6 to v2.17.10); now it does not, not yet measured on a release (2026-12-20)
 - [Nothing is merged while a release is being made](ways-of-working/main-stands-still-during-a-release.md): not measured; a repeated release no longer picks up changes nobody expected (2026-12-13, replaced)
 - [After a failure only the failed jobs run again, and only if that can help](ways-of-working/only-failed-jobs-run-again.md): 5.4 of 11.3 minutes repeated, not all of them (2026-12-12)
-- [Parallel work joins in one branch before it reaches main](ways-of-working/parallel-work-joins-in-one-branch.md): one CI run for a group of changes, where there was one for each (2026-11-21)
+- [Parallel work lands in small parts, and at most four join in one branch](ways-of-working/parallel-work-joins-in-one-branch.md): not measured yet; before it, two to four joined parts reached main in 0.9 hours, five to ten in 4.3 (2026-12-24)
 - [Research opens only pages an agent may read, and keeps the terms of each](ways-of-working/research-opens-only-what-it-may-read.md): 89 sites carry a verdict a hook enforces; ten trials with a planted trap, none failed (2026-12-19)
 - [A new version of a Rust library waited seven days before we took it](ways-of-working/rust-crates-wait-seven-days.md): not measured; tried for two days, dropped because an official release is to be used at once (2026-12-21, no longer in use)
 - [The app is measured while nobody sees it](ways-of-working/the-app-is-measured-out-of-sight.md): a measuring run no longer takes the screen, with the same 120 frames a second (2026-12-18)

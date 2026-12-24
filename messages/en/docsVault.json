@@ -63,6 +63,9 @@
       "namesMore": " and {count} more"
     },
     "moveToKindFolder": "Move into {folder}",
+    "giveUid": "Give it an id",
+    "uidGiven": "The document has its own id now",
+    "uidNotGiven": "The id could not be saved. Nothing changed.",
     "validatorWarningsAriaLabel": "Folder check warnings",
     "validatorIssues": {
       "unclosedFrontmatter": "The frontmatter at the top of the file never closes, so this document does not reach the map.",
@@ -111,6 +114,7 @@
     "rootRejectedBanner": "This folder can't be used as a map. Pick a folder that holds your documents, not a system folder or your whole home folder.",
     "pathMissingBanner": "That folder is gone. It looks like it was moved or deleted. Choose it again.",
     "grantNeededBanner": "After this update, choose your ontology folder once to confirm access. Your documents are still there.",
+    "newerGrantsBanner": "A newer Atlas wrote the list of folders you chose, so this Atlas cannot read it and keeps it as it is. If your folder is still where it was, choose it again to open it until you quit. Folders you chose in the newer Atlas open there.",
     "permissionDeniedBanner": "Your Mac is not letting this app read that folder. Allow it in System Settings, or choose a folder somewhere else.",
     "unknownErrorBanner": "That folder could not be read, and no reason was given. Choose the folder again.",
     "openPicker": "Choose folder",

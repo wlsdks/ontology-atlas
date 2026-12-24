@@ -291,12 +291,34 @@ fn a_refused_commit_puts_back_what_atlas_wrote_and_leaves_a_persons_edit() {
 }
 
 #[test]
+fn a_newer_recheck_copy_is_kept_as_it_is() {
+    const NEWER_COPY: &[u8] =
+        include_bytes!("../../../tests/fixtures/format-plus-one/undone/copy.md");
+    let (scratch, vault) = vault_in_repository("recheck-newer-copy");
+    let opened = open_vault(&vault).unwrap();
+    let undone = scratch.work.join("docs/.ontology-atlas/undone/pass-3");
+    let taken = undone.join("capabilities/pay.md");
+    let unknown = undone.join("copies.json");
+    fs::create_dir_all(taken.parent().unwrap()).unwrap();
+    for file in [&taken, &unknown] {
+        fs::write(file, NEWER_COPY).unwrap();
+    }
+
+    let copy = opened.keep_undone("pass-3", "capabilities/pay.md", "this build's copy\n");
+
+    assert_eq!(copy, None);
+    for file in [&taken, &unknown] {
+        assert_eq!(fs::read(file).unwrap(), NEWER_COPY);
+    }
+}
+
+#[test]
 fn a_run_atlas_quit_before_committing_is_put_back_when_the_folder_opens() {
     let (scratch, vault) = vault_in_repository("recheck-recover");
     let opened = journaled(&scratch, &vault);
     let status_before = scratch.git(&["status", "--porcelain"]);
     opened
-        .write_pending(&PendingRun {
+        .write_pending(PendingRun {
             round_id: "round-1".into(),
             pass_id: "pass-4".into(),
             documents: vec![document("capabilities/pay.md", "pay")],
@@ -329,7 +351,7 @@ fn a_committed_run_is_left_alone_while_git_does_not_answer() {
     let (scratch, vault) = vault_in_repository("recheck-recover-unanswered");
     let opened = journaled(&scratch, &vault);
     opened
-        .write_pending(&PendingRun {
+        .write_pending(PendingRun {
             round_id: "round-1".into(),
             pass_id: "pass-4".into(),
             documents: vec![document("capabilities/pay.md", "pay")],
@@ -1113,7 +1135,7 @@ fn a_commit_past_its_deadline_is_stopped_and_put_back() {
         .and_then(|text| text.trim().parse::<u32>().ok());
     if let Some(shell) = shell {
         let deadline = std::time::Instant::now() + Duration::from_secs(4);
-        while crate::child_process::signal::process_is_signallable(shell) {
+        while machine_calls::signal::process_is_signallable(shell) {
             assert!(
                 std::time::Instant::now() < deadline,
                 "the hook outlived its commit"
@@ -1197,6 +1219,40 @@ fn a_newer_recheck_journal_is_kept_as_it_is() {
         read(&scratch, "docs/capabilities/pay.md"),
         STALE.replace("Pay", "pay")
     );
+}
+
+/// Another program holds the journal of a run Atlas quit: the reader itself fails, on every system.
+#[test]
+fn a_left_run_whose_journal_cannot_be_read_is_neither_written_over_nor_taken_for_none() {
+    let (scratch, vault) = vault_in_repository("recheck-unread-journal");
+    let opened = journaled(&scratch, &vault);
+    let journal = opened.journal.clone().unwrap();
+    let left = br#"{"roundId":"round-1","passId":"pass-4","documents":[]}"#;
+    fs::create_dir_all(journal.parent().unwrap()).unwrap();
+    fs::write(&journal, left).unwrap();
+    let head = scratch.git(&["rev-parse", "HEAD"]).trim().to_string();
+
+    let in_use = ::confined_files::fault_points::FaultRun::unreadable(&journal);
+    let refused = commit_documents(
+        &opened,
+        "round-2",
+        "pass-2",
+        &head,
+        "docs: recheck concepts against the code",
+        vec![document("capabilities/pay.md", "pay")],
+        || {},
+    );
+    assert!(refused.is_err());
+    assert!(recover_run(&opened).is_err());
+    drop(in_use);
+
+    assert_eq!(fs::read(&journal).unwrap(), left);
+    assert_eq!(
+        read(&scratch, "docs/capabilities/pay.md"),
+        STALE.replace("Pay", "pay")
+    );
+    let recovered = recover_run(&opened).unwrap().unwrap();
+    assert_eq!(recovered.round_id, "round-1");
 }
 
 #[test]
@@ -1394,7 +1450,7 @@ fn an_unfinished_run_is_put_back_in_a_document_git_assumes_unchanged() {
     assume_unchanged(&scratch, "docs/capabilities/pay.md");
     fs::write(scratch.work.join("docs/capabilities/pay.md"), &pay.after).unwrap();
     opened
-        .write_pending(&PendingRun {
+        .write_pending(PendingRun {
             round_id: "round-1".into(),
             pass_id: "pass-4".into(),
             documents: vec![pay.clone()],

@@ -300,6 +300,12 @@
     "partOfItself": "업무가 자기 자신의 단계일 수는 없으니 part_of가 상위 업무를 가리키게 해 주세요",
     "ifNotOnThen": "if는 then에만 적을 수 있으니 조건을 그 then으로 옮겨 주세요",
     "badIf": "if는 1~80자의 한 줄이어야 하니 줄이거나 채워 주세요",
+    "rulingChanged": "답을 제외하거나 제외를 푸는 일은 사람만 할 수 있어요",
+    "readingChanged": "My reading 아래는 사람만 쓸 수 있어요",
+    "mineChanged": "Mine 아래는 사람만 쓸 수 있어요",
+    "currentUnreadable": "지금 있는 파일을 읽을 수 없어서, 사람이 직접 쓴 내용이 지워지는지 확인할 수 없어요",
+    "outsideOrganization": "에이전트는 종류별 폴더 안의 문서만 쓸 수 있어요",
+    "deliverableKindKey": "산출물의 종류는 kind가 아니라 type에 적어야 해요",
     "other": "모양에 맞지 않아요"
   },
   "sourceQuote": {

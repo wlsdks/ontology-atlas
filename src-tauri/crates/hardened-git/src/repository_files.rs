@@ -195,8 +195,8 @@ struct NearestDotGit {
     is_the_only_one: bool,
 }
 
+/// `folder` is a real path, so that what lies above it is what `git` looks through.
 fn nearest_dot_git(folder: &Path) -> Option<NearestDotGit> {
-    let folder = fs::canonicalize(folder).ok()?;
     let mut consulted = Vec::new();
     let mut may_be_another = false;
     for above in folder.ancestors() {
@@ -235,22 +235,25 @@ impl RepositoryFiles {
         place: &Place,
         environment: &Environment,
     ) -> Result<Option<Self>, HardeningError> {
-        if let Place::Around(folder) = place {
-            let nearest = nearest_dot_git(folder);
+        // Before anything is found: a folder that leads elsewhere meanwhile is then another one.
+        let led_to = fs::canonicalize(place.path()).ok();
+        if let Place::Around(_) = place {
+            let nearest = led_to.as_deref().and_then(nearest_dot_git);
             if let Some(nearest) = nearest.as_ref().filter(|nearest| nearest.is_the_only_one) {
                 let consulted = nearest.consulted.clone();
-                return Ok(Some(Self::at(place, nearest.git_dir.clone(), consulted)));
+                let git_dir = nearest.git_dir.clone();
+                return Ok(Some(Self::at(place, led_to, git_dir, consulted)));
             }
             let Some(git_dir) = rev_parse_path(place, environment, &["--absolute-git-dir"])? else {
                 return Ok(None);
             };
             let mut files = match nearest {
                 Some(nearest) if is_same_folder(&git_dir, &nearest.git_dir) => {
-                    Self::at(place, git_dir, nearest.consulted)
+                    Self::at(place, led_to, git_dir, nearest.consulted)
                 }
                 _ => Self {
                     explained: false,
-                    ..Self::at(place, git_dir, Vec::new())
+                    ..Self::at(place, led_to, git_dir, Vec::new())
                 },
             };
             files.explained &= !files.is_split_for_unknown_reasons();
@@ -259,7 +262,7 @@ impl RepositoryFiles {
         if let Place::Named(..) = place {
             let git_dir = rev_parse_path(place, environment, &["--absolute-git-dir"])?;
             return Ok(git_dir.map(|git_dir| {
-                let mut files = Self::at(place, git_dir, Vec::new());
+                let mut files = Self::at(place, led_to, git_dir, Vec::new());
                 files.explained = !files.is_split_for_unknown_reasons();
                 files
             }));
@@ -289,15 +292,20 @@ impl RepositoryFiles {
             }
         };
         Ok(git_dir.map(|git_dir| {
-            let mut files = Self::at(place, git_dir, consulted);
+            let mut files = Self::at(place, led_to, git_dir, consulted);
             files.explained = !files.is_split_for_unknown_reasons();
             files
         }))
     }
 
-    fn at(place: &Place, git_dir: PathBuf, consulted: Vec<PathBuf>) -> Self {
+    /// `led_to` is where the folder of `place` led before `git_dir` was found.
+    fn at(
+        place: &Place,
+        led_to: Option<PathBuf>,
+        git_dir: PathBuf,
+        consulted: Vec<PathBuf>,
+    ) -> Self {
         let folder = place.path().to_path_buf();
-        let led_to = fs::canonicalize(&folder).ok();
         let common_dir = pointed_path(&git_dir.join("commondir"), "", &git_dir)
             .unwrap_or_else(|| git_dir.clone());
         let found_by = Watched::now(consulted.into_iter().chain([
@@ -568,6 +576,50 @@ mod tests {
                 may_enter(&inner.join(".git/refs"), true);
             }
         }
+    }
+
+    /// The folder can lead elsewhere by the time `git` has answered. What was found is then about
+    /// where it led before, and never stands for where it leads now.
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_that_leads_elsewhere_once_git_answered_is_not_still_here() {
+        use std::os::unix::fs::{PermissionsExt, symlink};
+        let base = tempfile::tempdir().expect("folder");
+        let root = fs::canonicalize(base.path()).expect("folder");
+        let (link, bin) = (root.join("link"), root.join("bin"));
+        for name in ["first", "second"] {
+            // A `.git` that is a file is one only `git` can tell about.
+            let made = std::process::Command::new("git")
+                .args(["init", "-q", "--separate-git-dir"])
+                .args([root.join(format!("{name}.git")), root.join(name)])
+                .status();
+            assert!(made.expect("git").success());
+        }
+        fs::create_dir(&bin).expect("bin");
+        let program = bin.join("git");
+        let moves_the_link = format!(
+            "#!/bin/sh\n/bin/ln -sfn '{root}/second' '{root}/link'\necho '{root}/first.git'\n",
+            root = root.display()
+        );
+        fs::write(&program, moves_the_link).expect("program");
+        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("mode");
+        // The first start of a new program can take longer than a pre-read may.
+        let started = std::process::Command::new(&program).status();
+        assert!(started.expect("program").success());
+        let lead_to_first = || {
+            fs::remove_file(&link).expect("unlink");
+            symlink(root.join("first"), &link).expect("link");
+        };
+
+        lead_to_first();
+        let environment = [("PATH".into(), bin.into_os_string())];
+        let files = RepositoryFiles::locate(&Place::Around(link.clone()), &environment)
+            .expect("git answers")
+            .expect("a repository");
+        assert_eq!(files.git_dir(), root.join("first.git"));
+        assert!(!files.is_still_here(), "the folder leads to another one");
+        lead_to_first();
+        assert!(files.is_still_here(), "it leads there again");
     }
 
     /// Some versions of `git` look past such a `.git`, so its answer does not rule one out.

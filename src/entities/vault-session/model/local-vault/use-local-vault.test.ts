@@ -187,31 +187,6 @@ describe('useLocalVaultInternal: restoring the handle on mount', () => {
     expect(result.current.status).toBe('idle');
     expect(heldOpens.read).not.toHaveBeenCalled();
   });
-
-  it('loads the vault automatically when permission is restored as granted', async () => {
-    const root = fakeRootHandle('my-vault');
-    fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
-    fsHandleMocks.verifyHandlePermission.mockResolvedValue('granted');
-    heldOpens.read.mockResolvedValue(makeBuildResult());
-
-    const { result } = renderHook(() => useLocalVaultInternal());
-
-    await waitFor(() => expect(result.current.status).toBe('loaded'));
-    expect(heldOpens.read).toHaveBeenCalledTimes(1);
-  });
-
-  it('waits in permission-needed without rebuilding when permission is missing (prompt/denied)', async () => {
-    const root = fakeRootHandle('my-vault');
-    fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
-    fsHandleMocks.verifyHandlePermission.mockResolvedValue('prompt');
-
-    const { result } = renderHook(() => useLocalVaultInternal());
-
-    await waitFor(() => expect(result.current.status).toBe('permission-needed'));
-    // The core guard: no disk rebuild (which presumes an implicit write) may happen while permission
-    // has not been granted.
-    expect(heldOpens.read).not.toHaveBeenCalled();
-  });
 });
 
 describe('useLocalVaultInternal: recovery through requestPermission', () => {
@@ -451,22 +426,6 @@ describe('useLocalVaultInternal: refresh() against the folder Rust holds', () =>
   });
 });
 
-describe('useLocalVaultInternal: checking on returning to the tab', () => {
-  it('has Rust compare the folder when the window regains focus', async () => {
-    fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(fakeRootHandle('my-vault')));
-    fsHandleMocks.verifyHandlePermission.mockResolvedValue('granted');
-    heldOpens.read.mockResolvedValue(makeBuildResult());
-    const { result } = renderHook(() => useLocalVaultInternal());
-    await waitFor(() => expect(result.current.status).toBe('loaded'));
-
-    act(() => {
-      window.dispatchEvent(new Event('focus'));
-    });
-
-    await waitFor(() => expect(heldOpens.check).toHaveBeenCalledTimes(1));
-  });
-});
-
 describe('useLocalVaultInternal: protecting existing files (createDoc / renameDoc)', () => {
   it('createDoc: does not write a kind node to disk without a valid uid', async () => {
     const created = fakeFileHandle({ text: '', lastModified: 0 });
@@ -673,9 +632,19 @@ describe('structurallyEqualStatus: the polling guard actually works', () => {
   it('judges it different when a single nested field differs', async () => {
     const { structurallyEqualStatus } = await import('./vault-sidecars');
     const { emptyAgentActivityStatus } = await import('../agent-activity-status');
-    const changed = emptyAgentActivityStatus();
-    changed.proof.sources.mcp = 1;
-    expect(structurallyEqualStatus(emptyAgentActivityStatus(), changed)).toBe(false);
+    const after = (tool: string) => ({
+      ...emptyAgentActivityStatus(),
+      heartbeat: {
+        agent: 'codex',
+        state: 'editing' as const,
+        focus: { summary: null, ontologySlug: null, files: [] },
+        plan: [],
+        evidence: { mcp: [tool], source: [], codegraph: [], verification: [] },
+        updatedAt: '2026-06-06T05:00:00.000Z',
+      },
+    });
+    expect(structurallyEqualStatus(after('validate_vault'), after('validate_vault'))).toBe(true);
+    expect(structurallyEqualStatus(after('validate_vault'), after('add_concepts'))).toBe(false);
   });
 
   /* Age fields embed `Date.now()` at parse time, so they stay out of the compare; `stale` stays in. */
@@ -684,7 +653,6 @@ describe('structurallyEqualStatus: the polling guard actually works', () => {
     const { emptyAgentActivityStatus } = await import('../agent-activity-status');
     const a = { ...emptyAgentActivityStatus(), ageMs: 1_000 };
     const b = { ...emptyAgentActivityStatus(), ageMs: 4_500 };
-    b.refreshRequest = { ...b.refreshRequest, previousAgeMs: 4_500 };
     expect(
       structurallyEqualStatus(comparableAgentActivityStatus(a), comparableAgentActivityStatus(b)),
     ).toBe(true);

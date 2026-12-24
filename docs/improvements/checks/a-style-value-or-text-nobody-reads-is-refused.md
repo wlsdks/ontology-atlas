@@ -37,6 +37,12 @@ stands somewhere. Letting the type checker know all names, refused: it cannot fo
 An unused text whose words still appear in a composed name, for example for a state that no code
 sets any more.
 
+A name read from a table, or by a function that is handed its translator, still counts for every
+part of the catalogue that has the same last word. Until 2026-12-24 every name did: `questionLabel`
+of the library also excused a dead `questionLabel` of the pull request list. Where a file says which
+part of the catalogue it reads, a name now counts for that part alone. That found 22 more unread
+texts, removed in all four languages.
+
 ## Where the idea came from
 
 [knip](https://github.com/webpro-nl/knip), ISC, does this for imports; the rest is our own.

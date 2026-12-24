@@ -304,6 +304,7 @@
       "sourceMissing": "the file is no longer there",
       "sourceUnreadable": "the file could not be read",
       "notOffered": "a later choice of files replaced this list",
+      "secretName": "the name looks like a password or key file; rename it if it is a document",
       "destination": "the sources folder could not be written",
       "permission": "permission was refused",
       "diskFull": "the disk is full",
@@ -615,7 +616,7 @@
   },
   "find": {
     "searchLabel": "Find by file name or path",
-    "searchHint": "Selections stay when you filter. Hidden results are not remembered as passed over.",
+    "searchHint": "Selections stay when you filter. Files the search hides are offered again next time.",
     "searchCount": "Showing {visible, number} of {total, number} · {selected, number} selected",
     "noMatches": "No file name or path matches this search.",
     "clearSearch": "Clear search",
@@ -843,10 +844,6 @@
     "capped": "some sources were left out: too many or too large",
     "inside": "Search inside the documents"
   },
-  "conversation": {
-    "open": "Conversation",
-    "runningLabel": "Open the conversation. {agent} is still working: {phase}."
-  },
   "answers": {
     "title": "Saved questions",
     "lede": "Keep an answer, its sources and unresolved questions together. Return when the evidence changes.",
@@ -902,7 +899,6 @@
     }
   },
   "workspace": {
-    "aria": "Wiki view",
     "title": "Wiki",
     "sources": "Sources",
     "wiki": "Wiki",

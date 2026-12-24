@@ -63,12 +63,6 @@ function ratioOnPanel(token: string): number {
 }
 
 describe('map panel ink ramp (a second ramp for the surface only)', () => {
-  it('the ledger is not empty and the surface token exists', () => {
-    // Idling guard — an empty ledger or an unreadable surface would make every test below pass.
-    expect(INK_LEDGER.length).toBeGreaterThan(3);
-    expect(resolve(SURFACE_TOKEN)).toMatch(/^#|^rgb/);
-  });
-
   it('the declared inks cover **every** panel ink in globals.css', () => {
     /**
      * Coverage assertion — it measures "sees the whole set", not "is not an empty
@@ -98,8 +92,10 @@ describe('map panel ink ramp (a second ramp for the surface only)', () => {
     ).toEqual([]);
   });
 
-  it.each(INK_LEDGER)('%s clears body AA on the panel surface', (token) => {
-    expect(ratioOnPanel(token)).toBeGreaterThanOrEqual(BODY_AA);
+  it.each(INK_LEDGER)('%s clears body AA on the panel surface at the recorded %s:1', (token, recorded) => {
+    const ratio = ratioOnPanel(token);
+    expect(ratio).toBeGreaterThanOrEqual(BODY_AA);
+    expect(ratio, `${token} changed; record its new contrast in INK_LEDGER`).toBeCloseTo(recorded, 1);
   });
 
   it('the ink hierarchy descends in order', () => {

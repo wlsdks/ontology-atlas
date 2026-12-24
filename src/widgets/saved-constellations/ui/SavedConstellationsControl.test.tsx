@@ -95,7 +95,7 @@ function renderControl(concepts: readonly ConstellationCandidate[] = candidates,
 
 async function openEditedDraft() {
   fireEvent.click(screen.getByRole('button', { name: koMessages.constellations.openLabel }));
-  fireEvent.click(await screen.findByRole('button', { name: '편집' }));
+  fireEvent.click(await screen.findByRole('button', { name: /: 편집$/ }));
   fireEvent.change(screen.getByRole('textbox', { name: '이름' }), { target: { value: '내 초안' } });
   fireEvent.click(screen.getByRole('checkbox', { name: /두 번째/ }));
   fireEvent.click(screen.getByRole('button', { name: koMessages.constellations.save }));
@@ -158,7 +158,7 @@ describe('SavedConstellationsControl — the member picker', () => {
     fireEvent.click(screen.getByRole('button', { name: koMessages.constellations.openLabel }));
     expect(labelReads).toBe(0);
 
-    fireEvent.click(await screen.findByRole('button', { name: '편집' }));
+    fireEvent.click(await screen.findByRole('button', { name: /: 편집$/ }));
     expect(labelReads).toBeGreaterThanOrEqual(counted.length);
     expect(screen.getByRole('checkbox', { name: /첫 번째/ })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: /두 번째/ })).not.toBeChecked();
@@ -240,10 +240,10 @@ describe('SavedConstellationsControl — who can answer', () => {
     );
     const { rerender } = render(control());
     fireEvent.click(screen.getByRole('button', { name: koMessages.constellations.openLabel }));
-    expect(screen.getByRole('button', { name: '편집' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: koMessages.constellations.prepare })).toBeNull();
+    expect(screen.getByRole('button', { name: /: 편집$/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /: 에이전트에게 묻기$/ })).toBeNull();
     rerender(control(vi.fn()));
-    expect(screen.getByRole('button', { name: koMessages.constellations.prepare })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /: 에이전트에게 묻기$/ })).toBeInTheDocument();
   });
 });
 
@@ -311,7 +311,7 @@ describe('SavedConstellationsControl conflict recovery', () => {
   it('asks before Cancel drops a changed draft', async () => {
     renderControl();
     fireEvent.click(screen.getByRole('button', { name: koMessages.constellations.openLabel }));
-    fireEvent.click(await screen.findByRole('button', { name: '편집' }));
+    fireEvent.click(await screen.findByRole('button', { name: /: 편집$/ }));
     fireEvent.change(screen.getByRole('textbox', { name: '이름' }), { target: { value: '내 초안' } });
     fireEvent.click(screen.getByRole('button', { name: koMessages.constellations.cancel }));
     expect(askedClose()).not.toBeNull();

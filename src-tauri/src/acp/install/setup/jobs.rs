@@ -9,7 +9,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use crate::acp::install::failure::{InstallError, Reason};
 use crate::acp::runtime::AcpInstallProgress;
-use crate::child_process::process_key::ProcessKey;
+use machine_calls::process_key::ProcessKey;
 
 pub(crate) type Outcome = Result<(), InstallError>;
 
@@ -283,9 +283,12 @@ mod tests {
     fn an_install_that_starts_while_the_app_closes_is_already_stopped() {
         let jobs = SetupJobs::default();
         jobs.stop_all();
-        let _ = jobs.run_or_join(ID, |job| {
-            assert!(job.stop.load(Ordering::SeqCst));
+        // Told outside the run, which answers a panic of its own as a failed install.
+        let told_to_stop = std::cell::Cell::new(false);
+        let ran = jobs.run_or_join(ID, |job| {
+            told_to_stop.set(job.stop.load(Ordering::SeqCst));
             Ok(())
         });
+        assert_eq!((ran, told_to_stop.get()), (Ok(()), true));
     }
 }

@@ -7,7 +7,6 @@ import {
   COMPILE_BRAIN_STORAGE_KEY,
   DEFAULT_COMPILE_BRAIN,
   forgetCompileBrain,
-  readCompileBrain,
   readStoredCompileBrain,
   useCompileBrain,
   useCompileBrainChoice,
@@ -66,11 +65,6 @@ describe("the stored compile brain", () => {
 
 describe("the compile brain as a preference", () => {
   afterEach(() => window.localStorage.clear());
-
-  it("starts on the coding agent with nothing stored", () => {
-    expect(readCompileBrain()).toBe("agent");
-    expect(renderHook(useCompileBrain).result.current).toBe("agent");
-  });
 
   it("tells the Wiki's picker at once when the settings sheet chooses, and back", () => {
     const wiki = renderHook(useCompileBrainChoice);

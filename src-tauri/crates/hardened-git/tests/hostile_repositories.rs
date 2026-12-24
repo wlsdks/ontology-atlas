@@ -215,6 +215,47 @@ mod executing_config {
         }
     }
 
+    /// A `git` that prints nothing and ends well has not said that the config names no program.
+    #[test]
+    fn an_empty_answer_about_the_config_is_not_remembered_as_nothing_found() {
+        let base = TempDir::new("empty-answer");
+        let folder = base.join("bin");
+        std::fs::create_dir(&folder).expect("bin");
+        let empty = base.join("empty");
+        let body = format!(
+            "[ -e '{}' ] && case \" $* \" in *' --get-regexp '*) exit 0 ;; esac\nexec '{}/git' \"$@\"",
+            empty.display(),
+            plain_git(base.path(), &["--exec-path"]).trim(),
+        );
+        support::write_stand_in(&folder.join("git"), &body);
+        let mut environment = isolated_environment();
+        environment.retain(|(name, _)| name != "PATH");
+        environment.push(("PATH".into(), folder.into()));
+
+        let marker = base.join("ran");
+        let repo = new_repository(&base, "repo");
+        std::fs::write(repo.join(".gitattributes"), "*.md filter=evil\n").expect("attributes");
+        commit_note(&repo);
+        let filter = format!("/usr/bin/touch {}; /bin/cat", marker.display());
+        plain_git(&repo, &["config", "filter.evil.clean", &filter]);
+        std::fs::write(repo.join("note.md"), "# two\n").expect("changed note");
+        let status = || {
+            let args = ["status".to_string(), "--porcelain".to_string()];
+            let mut invocation = GitInvocation::new(&repo, &args);
+            invocation.environment = Some(environment.clone());
+            run_git(invocation)
+        };
+
+        std::fs::write(&empty, "").expect("empty answers");
+        drop(status());
+        std::fs::remove_file(&empty).expect("whole answers");
+        let _ = std::fs::remove_file(&marker);
+        assert!(status().expect("runs").success());
+        assert!(!marker.exists(), "the filter was not turned off");
+        plain_git_lenient(&repo, &["status", "--porcelain"]);
+        assert!(marker.exists(), "git runs the filter");
+    }
+
     /// A repository whose local config binds a clean filter to `*.md`: every `git` that stages a
     /// matching file runs the filter command.
     fn clean_filter_repository(base: &TempDir, marker: &Path) -> std::path::PathBuf {
@@ -360,6 +401,74 @@ mod executing_config {
             marker.exists(),
             "the person's own pre-commit hook must run on a snapshot commit"
         );
+    }
+
+    /// A person's commit runs their hooks and their signing program. One Atlas makes by itself
+    /// runs none that the repository names, and could reach no remote for one.
+    #[test]
+    fn a_commit_atlas_makes_itself_starts_no_hook_and_no_signer_of_the_repository() {
+        const HOOKS: [&str; 6] = [
+            "commit-msg",
+            "post-commit",
+            "post-index-change",
+            "pre-commit",
+            "prepare-commit-msg",
+            "reference-transaction",
+        ];
+        let base = TempDir::new("own-commit");
+        let repo = new_repository(&base, "repo");
+        commit_note(&repo);
+        let ran = base.join("RAN");
+        let plant = |path: &Path, name: &str, then: &str| {
+            let body = format!("#!/bin/sh\necho {name} >> {}\n{then}\n", ran.display());
+            std::fs::write(path, body).expect("program");
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        };
+        for hook in HOOKS {
+            plant(&repo.join(".git/hooks").join(hook), hook, "");
+        }
+        let signer = base.join("sign");
+        plant(
+            &signer,
+            "sign",
+            "cat > /dev/null\nprintf '\\n[GNUPG:] SIG_CREATED \\n' >&2\necho signature",
+        );
+        for (key, value) in [
+            ("gpg.program", signer.to_str().expect("utf8")),
+            ("commit.gpgsign", "true"),
+            // Read since Git 2.54, whatever `core.hooksPath` says.
+            (
+                "hook.named.command",
+                &format!("echo named >> {}", ran.display()),
+            ),
+            ("hook.named.event", "post-commit"),
+        ] {
+            plain_git(&repo, &["config", key, value]);
+        }
+        let started = || {
+            let lines = std::fs::read_to_string(&ran).unwrap_or_default();
+            let names = lines.lines().map(str::to_string);
+            names.collect::<std::collections::BTreeSet<_>>()
+        };
+        // What the message says is nobody's setting.
+        let commit = ["commit", "--allow-empty", "-qm", "core.hooksPath=/dev/null"];
+        let own = hardened_git::as_own_run(&commit);
+
+        let made = hardened(&repo, &own);
+        assert!(made.success(), "{}", made.stderr_text());
+        assert_eq!(started(), std::collections::BTreeSet::new());
+        let command =
+            hardened_git::hardened_command(&repo, &own, false, Some(isolated_environment()))
+                .expect("command");
+        let no_transport = ("GIT_ALLOW_PROTOCOL".as_ref(), Some("".as_ref()));
+        assert!(command.get_envs().any(|setting| setting == no_transport));
+
+        let made = hardened(&repo, &commit);
+        assert!(made.success(), "{}", made.stderr_text());
+        let mut started = started();
+        started.remove("named");
+        let all = HOOKS.iter().chain(&["sign"]).map(ToString::to_string);
+        assert_eq!(started, all.collect());
     }
 
     fn hidden_filter_scenario(scope: &str) {
@@ -648,6 +757,38 @@ fn a_run_past_its_timeout_says_so() {
     let mut invocation = GitInvocation::new(&repo, &args);
     invocation.environment = Some(isolated_environment());
     invocation.timeout = Duration::ZERO;
+    assert!(matches!(run_git(invocation), Err(GitRunError::TimedOut)));
+}
+
+/// The runner asks Git for the repository's config before the run itself, and the caller waits for
+/// both: a `git` of one second each is over a limit of a second and a half. Git is asked only about a
+/// config that names a program.
+#[cfg(unix)]
+#[test]
+fn the_questions_before_a_run_count_against_its_timeout() {
+    let base = TempDir::new("slow-git");
+    let repo = new_repository(&base, "repo");
+    support::plain_git(&repo, &["config", "filter.x.clean", "cat"]);
+    let slow = base.join("slow");
+    std::fs::create_dir_all(&slow).expect("folder");
+    support::write_stand_in(
+        &slow.join("git"),
+        "sleep 1\nPATH=${PATH#*:} exec git \"$@\"",
+    );
+    let mut environment = isolated_environment();
+    for (name, value) in &mut environment {
+        if name == "PATH" {
+            let mut path = slow.clone().into_os_string();
+            path.push(":");
+            path.push(&*value);
+            *value = path;
+        }
+    }
+
+    let args = vec!["status".to_string()];
+    let mut invocation = GitInvocation::new(&repo, &args);
+    invocation.environment = Some(environment);
+    invocation.timeout = Duration::from_millis(1500);
     assert!(matches!(run_git(invocation), Err(GitRunError::TimedOut)));
 }
 

@@ -1,28 +1,26 @@
 import { useEffect, useState } from "react";
 import { controlClass } from "@/shared/ui";
 import { Link } from "@/shared/ui/routing/link";
+import { readUntilInTime } from "@/shared/lib/work-status/late-read";
 import { readWorkStatus } from "@/shared/lib/work-status/tauri-work-status";
 import type { Translator } from "../lib/translator";
 
 /**
  * The way from Git to Monitor's Worktrees, drawn only while worktrees whose work is already in the
- * base branch are left. Read once per folder; a read that fails or finds none draws nothing.
+ * base branch are left. Read once per folder, and again in a minute while Git was late for all or part
+ * of it; a read that fails or finds none draws nothing.
  */
 export function MergedWorktreesDoor({ t, vaultPath }: { t: Translator; vaultPath: string | null }) {
   const [read, setRead] = useState<{ path: string; merged: number } | null>(null);
   useEffect(() => {
     if (!vaultPath) return undefined;
-    let isOver = false;
-    const settle = (merged: number) => {
-      if (!isOver) setRead({ path: vaultPath, merged });
-    };
-    readWorkStatus(vaultPath).then(
-      (snapshot) => settle(snapshot?.worktrees.filter(({ standing, mainCheckout, missing }) => standing === "merged" && !mainCheckout && !missing).length ?? 0),
-      () => settle(0),
-    );
-    return () => {
-      isOver = true;
-    };
+    const settle = (merged: number) => setRead({ path: vaultPath, merged });
+    return readUntilInTime({
+      read: () => readWorkStatus(vaultPath),
+      answered: (snapshot) => settle(snapshot?.worktrees.filter(({ standing, mainCheckout, missing }) => standing === "merged" && !mainCheckout && !missing).length ?? 0),
+      failed: () => settle(0),
+      isPartial: (snapshot) => snapshot?.whole === false,
+    });
   }, [vaultPath]);
   if (read === null || read.path !== vaultPath || read.merged === 0) return null;
   return (

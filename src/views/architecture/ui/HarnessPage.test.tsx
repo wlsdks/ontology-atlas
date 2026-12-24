@@ -216,12 +216,6 @@ describe('the destination identity', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('하네스');
   });
 
-  it('opens on Context without Improve, the first of the three section tabs', async () => {
-    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
-    await mount();
-    expect(screen.getByTestId('harness-section')).toHaveAttribute('data-harness-section', 'context');
-  });
-
   it('draws the connect door and no tab bar before a repository is connected', async () => {
     state.report = { status: 'no-source', goneProject: null };
     await mount();
@@ -229,18 +223,14 @@ describe('the destination identity', () => {
     expect(screen.queryByRole('tablist')).toBeNull();
   });
 
-  it('lets the rail through, which carries ?focus=main on every link', async () => {
-    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
-    window.history.replaceState(null, '', '/ko/architecture/?focus=main');
-    await mount();
-    expect(screen.getByTestId('harness-section')).toHaveAttribute('data-harness-section', 'context');
-  });
-
   it('keeps one tab set above the panel, never inside it', async () => {
     /* One tab set in the shell above every panel: a stacked header cost the canvas a role. */
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
     await mount();
-    expect(screen.getAllByRole('tablist')).toHaveLength(1);
+    const tabs = screen.getByRole('tablist');
+    const panel = screen.getByRole('tabpanel');
+    expect(panel).not.toContainElement(tabs);
+    expect(tabs.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
 
@@ -259,12 +249,6 @@ describe('the destination identity', () => {
     expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'harness-tabpanel-context');
     expect(screen.getByTestId('harness-section')).toHaveAttribute('data-harness-section', 'context');
     expect(window.location.search).toBe('?view=context&role=views');
-  });
-
-  it('makes the tab panel the only scroller', async () => {
-    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
-    await mount();
-    expect(screen.getByRole('tabpanel')).toBe(screen.getByTestId('harness-scroll'));
   });
 });
 
@@ -547,6 +531,13 @@ describe('honest degradation', () => {
     expect(screen.getByTestId('harness-grant-pick')).toHaveTextContent('storefront');
   });
 
+  it('says a newer Atlas wrote the chosen code folders when that is why it may not read one', async () => {
+    state.report = { status: 'failed', sourceRoot: '/Users/probe/storefront', projectSlug: 'shop', code: 'source-root-not-granted', message: 'granted-by-newer-atlas' };
+    await mount();
+    expect(screen.getByTestId('harness-unread-stage')).toHaveTextContent(/더 새 버전의 Atlas/);
+    expect(screen.getByTestId('harness-grant-pick')).toHaveTextContent('storefront');
+  });
+
   it('reads again once the code folder is chosen, and names the bound folder after a pick of another', async () => {
     state.report = { status: 'failed', sourceRoot: '/Users/probe/storefront', projectSlug: 'shop', code: 'source-root-not-granted', message: '.: source-root-not-granted' };
     pickSourceDirectory.mockResolvedValue('/Users/probe/elsewhere');
@@ -603,11 +594,11 @@ describe('honest degradation', () => {
   });
 
   it.each(['harness-binding-invalid', 'harness-binding-changed', 'harness-binding-ambiguous'])(
-    'offers connecting the folder again, with no retry and no Improve, when the app refuses the connection record (%s)',
+    'offers checking the connection on the map, with no retry and no Improve, when the app refuses the connection record (%s)',
     async (code) => {
       state.app = true;
       state.improve = improveStateFixture();
-      state.report = { status: 'failed', sourceRoot: '/Users/probe/storefront', code, message: `.: ${code}` };
+      state.report = { status: 'failed', sourceRoot: '/Users/probe/storefront', projectSlug: 'shop', code, message: `.: ${code}` };
       await mount();
       const stage = screen.getByTestId('harness-unread-stage');
       expect(stage).toHaveAttribute('data-harness-unread', 'binding-refused');
@@ -617,11 +608,27 @@ describe('honest degradation', () => {
       expect(screen.queryByTestId('harness-failed-stage')).toBeNull();
       expect(screen.queryByTestId('harness-retry')).toBeNull();
       expect(screen.queryByRole('tablist')).toBeNull();
-      expect(screen.getByRole('link', { name: koMessages.codeFolder.connect })).toHaveAttribute('href', '/projects/');
+      expect(screen.getByRole('link', { name: koMessages.harness.connectionOnMap })).toHaveAttribute('href', '/topology/?p=project%3Ashop');
       expect(state.improveRoot).toBeNull();
       expect(state.conflictsRoot).toBeNull();
     },
   );
+
+  it('says the connection record was not read, never that no folder is connected or that part of one failed', async () => {
+    state.app = true;
+    state.improve = improveStateFixture();
+    state.docs = [{ slug: 'shop', title: 'Shop', excerpt: '', frontmatter: { kind: 'project' } }];
+    state.report = { status: 'failed', sourceRoot: '', projectSlug: '', code: 'harness-binding-unreadable', message: 'malformed' };
+    await mount();
+    expect(screen.getByTestId('harness-failed-reason')).toHaveTextContent(new RegExp(`^${koMessages.harness.failedRecord}$`));
+    expect(screen.queryByTestId('harness-unread-stage')).toBeNull();
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(state.improveRoot).toBeNull();
+    expect(screen.getByRole('link', { name: koMessages.harness.failedRecordReason })).toHaveAttribute('href', '/topology/?p=project%3Ashop');
+    const before = state.reloadNonce;
+    fireEvent.click(screen.getByTestId('harness-retry'));
+    expect(state.reloadNonce).toBe(before + 1);
+  });
 
   it('names the files it could not read in one line and still draws the tabs', async () => {
     const skipped = [

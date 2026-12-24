@@ -7,7 +7,6 @@ import viteConfig from './vite.config.ts';
 
 // Only these contract files render components; source/parser guards need no DOM.
 const domContracts = [
-  'tests/contract/brand/brand-asset-parity.contract.test.ts',
   'tests/contract/map/node-kind-shape-parity.contract.test.ts',
 ];
 /*
@@ -33,7 +32,6 @@ const domUnitFiles = [
   'src/features/agent-activity/model/read-at-storage.test.ts',
   'src/features/app-update/model/update-state.test.ts',
   'src/features/app-update/model/use-app-update.test.ts',
-  'src/features/first-run-starter/model/first-run-starter-dismiss.test.ts',
   'src/features/first-run-starter/model/use-build-from-code.test.ts',
   'src/features/first-run-starter/model/use-first-run-no-folder-settled.test.ts',
   'src/features/first-run-starter/model/use-first-run-starter.test.ts',
@@ -111,6 +109,7 @@ const domUnitFiles = [
   'src/shared/lib/vault-folder/vault-vectors/vault-vector-source.test.ts',
   'src/shared/lib/work-status/signals/load-history.test.ts',
   'src/shared/lib/work-status/tauri-work-status.test.ts',
+  'src/shared/lib/work-status/late-read.test.ts',
   'src/shared/lib/work-status/use-agent-sessions.test.ts',
   'src/shared/motion/shared-element.test.ts',
   'src/shared/ui/routing/stand-in-focus-handoff.test.ts',
@@ -131,6 +130,7 @@ const domUnitFiles = [
   'src/views/home/model/map-canvas/use-spotlight-fit-transition.test.ts',
   'src/views/home/model/map-readouts/use-held-flag.test.ts',
   'src/views/home/model/project-source/use-unbound-project-source.test.ts',
+  'src/views/home/model/route-state/use-map-view-sync.test.ts',
   'src/views/home/model/trail/session-trail-store.test.ts',
   'src/views/home/model/trail/use-footprint-trail.test.ts',
   'src/views/home/model/use-map-waits-for-folder.test.ts',
@@ -170,6 +170,7 @@ const domUnitFiles = [
   'src/widgets/global-search/model/use-ontology-search-page.test.ts',
   'src/widgets/new-folder/ui/focus-after-paint.test.ts',
   'src/widgets/ontology-map/board/board-paint.test.ts',
+  'src/widgets/ontology-map/dial/fit.test.ts',
   'src/widgets/ontology-map/dial/tokens.test.ts',
   'src/widgets/ontology-map/interaction/free-area.test.ts',
   'src/widgets/ontology-map/light/light-frame-stage.test.ts',
@@ -234,6 +235,7 @@ const isolatedUnitFiles = [
   'src/features/vault-vectors/model/use-vector-search.test.ts',
   'src/features/work-run/model/meaning-run-store.test.ts',
   'src/shared/lib/agent-chat/tauri-acp.test.ts',
+  'src/shared/lib/atlas-client/call.test.ts',
   'src/shared/lib/automations/tauri-map-check.test.ts',
   'src/shared/lib/connectors/connector-setup.test.ts',
   'src/shared/lib/connectors/tauri-connectors.test.ts',
@@ -278,6 +280,7 @@ const isolatedUnitFiles = [
   'src/widgets/docs-quick-drawer/lib/doc-catalog.test.ts',
   'src/widgets/docs-vault/lib/mention-relation.test.ts',
   'src/widgets/git-repository/model/next-commit.test.ts',
+  'src/widgets/library-import/model/import-flow.test.ts',
   'src/widgets/ontology-map/flat-graph/agent/agent-motion.test.ts',
   'src/widgets/ontology-map/flat-graph/flat-graph.test.ts',
   'src/widgets/ontology-map/flat-graph/selection-ends.test.ts',

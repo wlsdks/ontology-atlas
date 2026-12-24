@@ -4,10 +4,13 @@
 )]
 use super::*;
 use crate::directory_handles::{
-    entry_names, open_file_at, open_with_at, remove_file_at, try_lock_exclusive,
+    entry_facts_at, entry_names, open_file_at, open_with_at, remove_file_at, remove_folder_at,
+    try_lock_exclusive,
 };
+use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{Read, Write};
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
 
 #[cfg(test)]
@@ -16,6 +19,12 @@ thread_local! { pub(super) static WAIT_NOTICE: std::cell::RefCell<Option<std::sy
 // Called once a save has written its text and before that takes the place of the last one.
 #[cfg(test)]
 thread_local! { pub(super) static WRITTEN: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) }; }
+
+/// The format of the pair in the copies' folder. A build of a later format keeps its own in the
+/// folder there named by its number.
+const FORMAT: u8 = 1;
+const COPIES: &str = "copies.json";
+const LOCK: &str = "lock";
 
 pub(super) struct Store {
     directory: File,
@@ -37,6 +46,7 @@ fn private(file: &File, directory: bool) -> Result<(), String> {
 }
 impl Store {
     pub(super) fn open(root: &Path) -> Result<Self, String> {
+        let path = root.join("public-pr-copies");
         let root = crate::confined_files::open_absolute_directory_no_follow(root)?;
         let directory = crate::confined_files::open_or_create_relative_directory(
             &root,
@@ -67,6 +77,12 @@ impl Store {
             }
             std::thread::sleep(Duration::from_millis(10));
         }
+        ::confined_files::prune_other_formats(
+            &path,
+            FORMAT.into(),
+            &[COPIES, LOCK],
+            std::time::SystemTime::now(),
+        );
         let store = Self {
             directory,
             _lock: lock,
@@ -107,7 +123,7 @@ impl Store {
     pub(super) fn read(&self) -> Result<Envelope, String> {
         let Some(mut file) = self.file()? else {
             return Ok(Envelope {
-                version: 1,
+                version: FORMAT,
                 generation: String::new(),
                 entries: vec![],
             });
@@ -130,7 +146,7 @@ impl Store {
             return Err("unavailable".into());
         }
         let value: Envelope = serde_json::from_slice(&bytes).map_err(|_| "unavailable")?;
-        if value.version != 1 || value.generation.is_empty() || value.generation.len() > 96 {
+        if value.version != FORMAT || value.generation.is_empty() || value.generation.len() > 96 {
             return Err("unavailable".into());
         }
         Ok(value)
@@ -185,10 +201,27 @@ impl Store {
     pub(super) fn clear(&self) -> Result<(), String> {
         self.file()?;
         self.write(&Envelope {
-            version: 1,
+            version: FORMAT,
             generation: generation(),
             entries: vec![],
-        })
+        })?;
+        // The person clears every saved copy, whichever build of Atlas saved it.
+        self.remove_other_formats()
+            .map_err(|_| "unavailable".into())
+    }
+    fn remove_other_formats(&self) -> std::io::Result<()> {
+        for name in entry_names(&self.directory)? {
+            let name = name?;
+            if ::confined_files::is_another_format(
+                OsStr::from_bytes(name.to_bytes()),
+                FORMAT.into(),
+            ) && entry_facts_at(&self.directory, name.as_c_str())?.kind
+                == rustix::fs::FileType::Directory
+            {
+                remove_folder_at(&self.directory, &name)?;
+            }
+        }
+        Ok(())
     }
     #[cfg(test)]
     pub(super) fn save(
@@ -262,7 +295,7 @@ impl Store {
                 .then_with(|| a.description.number.cmp(&b.description.number))
         });
         let empty_size = serde_json::to_vec(&Envelope {
-            version: 1,
+            version: FORMAT,
             generation: envelope.generation.clone(),
             entries: vec![],
         })

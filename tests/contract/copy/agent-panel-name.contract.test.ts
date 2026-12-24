@@ -12,7 +12,6 @@ import zh from '../../../messages/zh.json';
  * aria name and the panel header all read `vaultAgentPanel.title` (`TopologyCommandChrome`).
  */
 const CATALOGS = { en, ko, ja, zh } as const;
-const CHAT = { en: 'Chat', ko: '대화', ja: 'チャット', zh: '对话' } as const;
 
 function railLabels(navRail: Record<string, unknown>): string[] {
   return Object.values(navRail).filter((value): value is string => typeof value === 'string');
@@ -22,7 +21,6 @@ describe('the map conversation is not named like a rail tile', () => {
   it.each(Object.keys(CATALOGS) as (keyof typeof CATALOGS)[])('in %s', (locale) => {
     const catalog = CATALOGS[locale] as unknown as { navRail: Record<string, unknown>; vaultAgentPanel: { title: string } };
     const title = catalog.vaultAgentPanel.title;
-    expect(title).toBe(CHAT[locale]);
     expect(railLabels(catalog.navRail).length, `${locale} navRail read nothing`).toBeGreaterThan(5);
     expect(railLabels(catalog.navRail)).not.toContain(title);
   });

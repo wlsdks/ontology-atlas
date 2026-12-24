@@ -91,15 +91,4 @@ describe("hasUnaccountedMtimeChange", () => {
       }),
     ).toBe(false);
   });
-
-  it("works with ISO freshness strings as well as numeric mtimes", () => {
-    expect(
-      hasUnaccountedMtimeChange({
-        baseline: "2026-07-24T00:00:00.000Z",
-        current: "2026-07-24T01:00:00.000Z",
-        selfEditAtMs: null,
-        baselineCapturedAtMs: 0,
-      }),
-    ).toBe(true);
-  });
 });

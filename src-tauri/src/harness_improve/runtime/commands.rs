@@ -18,6 +18,7 @@ use tauri::{AppHandle, Emitter};
 const NOT_STARTED: &str = "harness-improve-not-started";
 const NOT_GRANTED: &str = "harness-improve-not-granted";
 const NOT_WRITTEN: &str = "harness-improve-not-written";
+const NOT_READ: &str = "harness-improve-not-read";
 
 #[cfg(not(target_os = "macos"))]
 struct NoGauge;
@@ -77,7 +78,7 @@ fn runtime() -> Result<Arc<Runtime>, String> {
 }
 
 /// The repository's real path, when the person granted it.
-fn repository(runtime: &Runtime, repo_root: &str) -> Result<PathBuf, String> {
+pub(super) fn repository(runtime: &Runtime, repo_root: &str) -> Result<PathBuf, String> {
     let path = PathBuf::from(repo_root);
     if !path.is_absolute() {
         return Err(NOT_GRANTED.into());
@@ -94,7 +95,7 @@ pub(crate) fn harness_improve_state(repo_root: String) -> Result<ImproveState, S
     crate::blocking::in_place(|| {
         let runtime = runtime()?;
         let root = repository(&runtime, &repo_root)?;
-        Ok(view::build(&runtime.store, &root, runtime.env.supported))
+        view::build(&runtime.store, &root, runtime.env.supported).map_err(|_| NOT_READ.to_string())
     })
 }
 
@@ -112,7 +113,7 @@ pub(crate) fn harness_improve_check_now(repo_root: String) -> Result<(), String>
     crate::blocking::in_place(|| {
         let runtime = runtime()?;
         let root = repository(&runtime, &repo_root)?;
-        actions::check_now(&runtime, &root);
+        actions::check_now(&runtime, &root).map_err(|_| NOT_READ.to_string())?;
         Ok(())
     })
 }
@@ -207,6 +208,6 @@ pub(crate) fn harness_improve_set_retention(retention: Retention) -> Result<(), 
 pub(crate) fn harness_improve_delete_history() -> Result<(), Reason> {
     crate::blocking::in_place(|| {
         let runtime = runtime().map_err(|_| Reason::Unreadable)?;
-        actions::delete_history(&runtime)
+        actions::delete_history(&runtime).map_err(|error| Reason::from_io(&error))
     })
 }

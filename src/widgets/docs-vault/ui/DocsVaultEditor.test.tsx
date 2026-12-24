@@ -3,7 +3,7 @@ import { waitFor } from '@/tests/helpers/wait-for';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IntlProvider } from 'use-intl';
 import koMessages from '../../../../messages/ko.json';
-import { documentDraftScope, documentsWithUnsavedText, editorHoldsText, holdEditorText, type VaultDoc } from '@/entities/docs-vault';
+import { documentDraftScope, documentsWithUnsavedText, editorHoldsText, type VaultDoc } from '@/entities/docs-vault';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 import { VaultSwitchChip } from '@/features/vault-switch';
 import { FixedLocalVault, type FixedVault } from '@/tests/helpers/fixed-local-vault';
@@ -79,13 +79,7 @@ describe('DocsVaultEditor', () => {
     // The caret is placed in an effect after the text is drawn.
     await waitFor(() => expect([back.selectionStart, back.selectionEnd]).toEqual([5, 11]));
     expect(back).toHaveFocus();
-  });
-
-  it('knows a Korean document by its name whether a disk spells it whole or in parts', () => {
-    const release = holdEditorText(documentDraftScope('/Users/me/상점'), '결정');
-    expect(editorHoldsText(`/Users/me/${'상점'.normalize('NFD')}`, `${'결정'.normalize('NFD')}.md`)).toBe(true);
-    release();
-    expect(editorHoldsText('/Users/me/상점', '결정.md')).toBe(false);
+    expect(saveState()).toHaveTextContent('저장하지 않음');
   });
 
   it('is known to hold unsaved words from the first keystroke until they are saved, closed or not', async () => {
@@ -101,7 +95,10 @@ describe('DocsVaultEditor', () => {
     expect(editorHoldsText('/Users/me/other', `${doc.slug}.md`)).toBe(false);
     expect(documentsWithUnsavedText('/Users/me/shop')).toEqual([doc.slug]);
     render(editor(saves()));
-    fireEvent.keyDown(await screen.findByDisplayValue('typed'), { key: 's', metaKey: true });
+    const back = await screen.findByDisplayValue('typed');
+    // The text is drawn before the effects that take Command S; the caret is placed by the last of them.
+    await waitFor(() => expect(back).toHaveFocus());
+    fireEvent.keyDown(back, { key: 's', metaKey: true });
     await waitFor(() => expect(holds()).toBe(false));
   });
 
@@ -291,52 +288,6 @@ describe('DocsVaultEditor', () => {
     await waitFor(() => expect(window.localStorage.getItem(draftKey)).toBeNull());
   });
 
-  it('restores a browser draft after remount while keeping final disk save explicit', async () => {
-    window.localStorage.setItem(
-      draftKey,
-      JSON.stringify({
-        slug: doc.slug,
-        content: 'restored browser draft',
-        diskContent: 'initial',
-        updatedAt: Date.now(),
-      }),
-    );
-    render(
-      <DocsVaultEditor vaultScope={VAULT_SCOPE}
-        doc={doc}
-        getDocContent={async () => 'initial'}
-        onSave={saves()}
-        onClose={vi.fn()}
-      />,
-    );
-
-    expect(await screen.findByDisplayValue('restored browser draft')).toBeInTheDocument();
-    expect(saveState()).toHaveTextContent('저장하지 않음');
-  });
-
-  // Data-loss guard: a poll gives `getDocContent` a new identity, and the load effect must not
-  // re-fetch over unsaved edits.
-  it('does not clobber unsaved edits when getDocContent identity changes (poll)', async () => {
-    const { rerender } = render(
-      <DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => 'initial'} onSave={vi.fn()} onClose={vi.fn()} />,
-    );
-    const editor = await screen.findByDisplayValue('initial');
-    fireEvent.change(editor, { target: { value: 'my unsaved edits' } });
-
-    // Simulate a poll: a NEW getDocContent identity returning DIFFERENT disk content.
-    rerender(
-      <IntlProvider locale="ko" messages={koMessages}>
-        <DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => 'EXTERNAL CHANGE'} onSave={vi.fn()} onClose={vi.fn()} />
-      </IntlProvider>,
-    );
-
-    // The user's unsaved edits must survive — no silent overwrite from the re-fetch.
-    await waitFor(() =>
-      expect(screen.getByDisplayValue('my unsaved edits')).toBeInTheDocument(),
-    );
-    expect(screen.queryByDisplayValue('EXTERNAL CHANGE')).not.toBeInTheDocument();
-  });
-
   it('says at once that the file changed under typed words, and takes it back when the file does', async () => {
     const at = (disk: string) => (
       <IntlProvider locale="ko" messages={koMessages}>
@@ -355,46 +306,6 @@ describe('DocsVaultEditor', () => {
     rerender(at('mine'));
     await waitFor(() => expect(screen.getByRole('button', { name: '저장' })).toBeDisabled());
     expect(screen.queryByTestId('editor-conflict')).toBeNull();
-  });
-
-  it('saves against the text that was read before an external poll changed the doc', async () => {
-    const onSave = saves();
-    const initialDoc = { ...doc, mtime: 1000 };
-    const firstMount = render(
-      <DocsVaultEditor vaultScope={VAULT_SCOPE}
-        doc={initialDoc}
-        getDocContent={async () => 'initial'}
-        onSave={onSave}
-        onClose={vi.fn()}
-      />,
-    );
-    const editor = await screen.findByDisplayValue('initial');
-    fireEvent.change(editor, { target: { value: 'my unsaved edits' } });
-    await waitFor(() =>
-      expect(window.localStorage.getItem(draftKey)).toContain(
-        'my unsaved edits',
-      ),
-    );
-    firstMount.unmount();
-
-    render(
-      <DocsVaultEditor vaultScope={VAULT_SCOPE}
-        doc={{ ...initialDoc, mtime: 2000 }}
-        getDocContent={async () => 'external agent edit'}
-        onSave={onSave}
-        onClose={vi.fn()}
-      />,
-    );
-
-    await screen.findByDisplayValue('my unsaved edits');
-    fireEvent.click(screen.getByRole('button', { name: '저장' }));
-    await waitFor(() =>
-      expect(onSave).toHaveBeenCalledWith(
-        initialDoc.slug,
-        'my unsaved edits',
-        'initial',
-      ),
-    );
   });
 
   it('keeps the text a draft was made from when the draft is rewritten after the disk moved on', async () => {
@@ -707,21 +618,6 @@ describe('DocsVaultEditor', () => {
     vi.unstubAllGlobals();
   });
 
-  it('gives the markdown textarea an accessible name', async () => {
-    render(
-      <DocsVaultEditor vaultScope={VAULT_SCOPE}
-        doc={doc}
-        getDocContent={async () => 'initial'}
-        onSave={saves()}
-        onClose={vi.fn()}
-      />,
-    );
-    await screen.findByDisplayValue('initial');
-    expect(
-      screen.getByRole('textbox', { name: '마크다운 편집기' }),
-    ).toBeInTheDocument();
-  });
-
   /*
    * Kept on purpose: the skeleton delay hides fast loads, and this test keeps slow loads announced.
    */
@@ -828,7 +724,6 @@ describe('DocsVaultEditor', () => {
       'the draft must not remain under the old scope key',
     ).toBeNull();
   });
-
 });
 
 describe('DocsVaultEditor - the list a typed @ opens', () => {

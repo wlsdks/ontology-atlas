@@ -23,6 +23,9 @@ const FOR_TESTS: Record<string, string> = {
   'confined-files: public_code': 'the errorCode of a failed write, held to the published words',
   'folder-views: is_alike': 'the recorded lists read which rows stand for several folders',
   'folder-views: rows_under': 'the edit batches compare a patched list with one built anew',
+  'machine-calls: hide_atlas': 'a listing without Atlas itself in it, which the crate holds to be a refusal',
+  'machine-calls: end_after_the_list': 'a process that ends between the listing and a read of it, in the scripted source other crates test with',
+  'machine-calls: panic_once': 'a listing that panics, in the scripted source other crates test with',
   'map-layout: decode_reply': 'the page decodes a reply in TypeScript; Rust tests read their own answer back with it',
   'map-layout: title_bounds': 'the unit layout tests measure overlaps with the box the layout keeps clear',
   'map-layout: write_settings': 'the page writes a request in TypeScript; Rust tests write theirs with it',
@@ -45,14 +48,21 @@ interface RustFile {
   file: string;
   /** The code without comments, items built for tests alone and plain re-exports. */
   code: string;
+  /** The plain re-exports, which use a dependency when another crate reads through them. */
+  reexports: string;
 }
 
 const WITHOUT_COMMENTS = /r(#*)"[\s\S]*?"\1|"(?:\\[\s\S]|[^"\\])*"|'(?:\\.[^']*|[^'\\\n])'|\/\/[^\n]*|\/\*[\s\S]*?\*\//g;
 const TEST_ITEM = /#\[cfg\((?:(?:all|any)\()?(?:test\b|feature = "test-hooks")[^\]]*\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?(?:mod|fn|use|impl|struct|const|static)\b[^{;]*([{;])/;
+const REEXPORT = /^[ \t]*pub use [^;]*;/gm;
+const DERIVE_MACRO = /#\[proc_macro_derive\((\w+)[^\]]*\]\s*pub fn \w+/g;
 const ITEM = /^[ \t]*pub (?:const |async |unsafe |extern "C" )*(fn|struct|enum|const|trait|type|static) (\w+)/gm;
 
-/** `source` as shipped: text in quotes stays, so a brace in it is blanked before braces are counted. */
-function shipped(source: string): string {
+/**
+ * `source` as shipped: text in quotes stays, so a brace in it is blanked before braces are counted.
+ * A derive macro goes by the name it is derived by, since no code can call its function.
+ */
+function shipped(source: string): Pick<RustFile, 'code' | 'reexports'> {
   let code = source.replace(WITHOUT_COMMENTS, (found) => (found.startsWith('/') ? '' : found.replace(/[{}]/g, ' ')));
   for (let item = TEST_ITEM.exec(code); item; item = TEST_ITEM.exec(code)) {
     let end = item.index + item[0].length;
@@ -61,7 +71,11 @@ function shipped(source: string): string {
     }
     code = code.slice(0, item.index) + code.slice(end);
   }
-  return code.replace(/^[ \t]*pub use [^;]*;/gm, (reexport) => (reexport.match(/\w+ as \w+/g) ?? []).join(' '));
+  code = code.replace(DERIVE_MACRO, 'pub fn $1');
+  return {
+    code: code.replace(REEXPORT, (reexport) => (reexport.match(/\w+ as \w+/g) ?? []).join(' ')),
+    reexports: (code.match(REEXPORT) ?? []).join('\n'),
+  };
 }
 
 const isTestFile = (file: string) => /(?:^|\/)(?:tests?|[a-z_]*_tests|test_[a-z_]+)(?:\.rs$|\/)/.test(file);
@@ -75,7 +89,7 @@ function rustFiles(directory: string, crate: string): RustFile[] {
   );
   return [...files, ...(existsSync(path.join(directory, 'build.rs')) ? ['build.rs'] : [])]
     .filter((file) => file.endsWith('.rs') && !isTestFile(file))
-    .map((file) => ({ crate, file, code: shipped(readFileSync(path.join(directory, file), 'utf8')) }));
+    .map((file) => ({ crate, file, ...shipped(readFileSync(path.join(directory, file), 'utf8')) }));
 }
 
 /** The public items of the files that no code names but their own definition. O(characters). */
@@ -94,6 +108,31 @@ function dependencies(manifest: string): string[] {
   return [...sections].flatMap(([, body]) => [...body.matchAll(/^([\w-]+)(?:\.\w+)*\s*=/gm)].map(([, name]) => name));
 }
 
+const rustName = (crate: string) => crate.replaceAll('-', '_');
+
+/** The names the re-exports of `file` give to what they take from `dependency`; `*` gives none that can be followed. */
+function reexported(file: RustFile, dependency: string): string[] {
+  const from = [...file.reexports.matchAll(/pub use ([^;]*);/g)].filter(([, path]) => new RegExp(`^${rustName(dependency)}\\b`).test(path));
+  return from.flatMap(([, path]) => {
+    const group = /^(.*?)(?:::)?\{([^}]*)\}$/s.exec(path);
+    const parts = group ? group[2].split(',').map((part) => part.trim().replace(/^self\b/, group[1])) : [path];
+    return parts.flatMap((part) => part.match(/\w+$/) ?? []);
+  });
+}
+
+/** Whether `crate` names `dependency` in its code, or another crate names something it re-exports from it. */
+function uses(all: readonly RustFile[], crate: string, dependency: string): boolean {
+  const own = all.filter((file) => file.crate === crate);
+  if (own.some(({ code }) => new RegExp(`\\b${rustName(dependency)}\\b`).test(code))) return true;
+  const others = all.filter((file) => file.crate !== crate);
+  return own
+    .flatMap((file) => reexported(file, dependency))
+    .some((name) => {
+      const taken = new RegExp(`\\b${rustName(crate)}(?:::\\w+)*::(?:${name}\\b|\\{[^;]*\\b${name}\\b)`);
+      return others.some(({ code }) => taken.test(code));
+    });
+}
+
 const crates = workspaceMembers(manifestOf(WORKSPACE)).map((member: string) => path.join(WORKSPACE, member));
 const files = [WORKSPACE, ...crates].flatMap((directory) => rustFiles(directory, path.basename(directory)));
 
@@ -109,8 +148,7 @@ describe('unread Rust code', () => {
 
   it('every dependency a manifest lists is named in that crate', () => {
     const listed = [WORKSPACE, ...crates].flatMap((directory) => {
-      const code = files.filter(({ crate }) => crate === path.basename(directory)).map((file) => file.code).join('\n');
-      return dependencies(manifestOf(directory)).map((name) => ({ crate: path.basename(directory), name, isNamed: new RegExp(`\\b${name.replaceAll('-', '_')}\\b`).test(code) }));
+      return dependencies(manifestOf(directory)).map((name) => ({ crate: path.basename(directory), name, isNamed: uses(files, path.basename(directory), name) }));
     });
     expect(listed.length, 'no dependency found').toBeGreaterThan(150);
     expect(
@@ -124,9 +162,23 @@ describe('unread Rust code', () => {
     ['an item only a test names', 'pub fn tested() {}\n#[cfg(test)]\nmod tests {\n    fn t() { super::tested(); }\n}', ['a: tested']],
     ['an item only a comment and a re-export name', '/// See [`kept`].\npub fn kept() {}\npub use kept;', ['a: kept']],
     ['an item re-exported under another name', 'pub fn call() {}\npub use call as add;', []],
+    ['a derive macro nothing derives', '#[proc_macro_derive(Lone, attributes(ts))]\npub fn lone() {}', ['a: Lone']],
+    ['a derive macro by the name it is derived by', '#[proc_macro_derive(Kept, attributes(ts))]\npub fn kept() {}\n#[derive(Kept)]\nstruct Row;', []],
     ['an item another names', 'pub fn read() {}\nfn main() { read(); }', []],
     ['an item named after a test item with a brace in its text', 'pub fn read() {}\n#[cfg(test)]\nfn t() { "{" }\nfn main() { read(); }', []],
   ])('finds %s', (_, source, found) => {
-    expect(unread([{ crate: 'a', file: 'src/lib.rs', code: shipped(source) }])).toEqual(found);
+    expect(unread([{ crate: 'a', file: 'src/lib.rs', ...shipped(source) }])).toEqual(found);
+  });
+
+  it.each([
+    ['an item another crate takes from it', 'pub use wire_shape::wire;', 'use holder::{Reading, wire};', true],
+    ['an item another crate names in full', 'pub use wire_shape::{NoPageType as PageType};', '#[derive(holder::PageType)] struct Row;', true],
+    ['a crate another crate reaches through it', 'pub use wire_shape;', 'fn main() { holder::wire_shape::read(); }', true],
+    ['a crate nobody reads', 'pub use wire_shape;', 'use holder::Reading;', false],
+    ['an item nobody takes, whose name another crate has too', 'pub use wire_shape::wire;', 'use holder::Reading; fn wire() {}', false],
+    ['a name in a comment', '// wire_shape\npub fn other() {}', 'use holder::other;', false],
+  ])('counts a dependency used by a re-export only when code names something through it: %s', (_, source, reader, isUsed) => {
+    const file = (crate: string, code: string) => ({ crate, file: 'src/lib.rs', ...shipped(code) });
+    expect(uses([file('holder', source), file('reader', reader)], 'holder', 'wire-shape')).toBe(isUsed);
   });
 });

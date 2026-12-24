@@ -266,9 +266,9 @@ describe("useProjectSourceReadiness", () => {
         vaultHandle: handle,
         nodes: NODES,
         createStore: () => stubStore({ status: "malformed", bindings: [], gone: [] }),
-      }).unbound,
+      }),
     );
-    await waitFor(() => expect(result.current).toBeNull());
+    await waitFor(() => expect(result.current).toEqual({ state: "unavailable", unbound: null }));
   });
 
   it("reads nothing at all before a vault is open", () => {

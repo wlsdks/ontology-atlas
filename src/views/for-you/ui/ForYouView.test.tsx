@@ -142,9 +142,24 @@ describe('For you', () => {
     expect(screen.getByTestId('for-you-age')).toHaveTextContent('over 3 minutes');
   });
 
-  it('does not say nothing waits while a source could not be read', () => {
-    renderView({ ...calm, vault: { status: 'failed' } });
+  it.each(['sessions', 'harness', 'vault'] as const)('says %s could not be read instead of saying nothing waits', (source) => {
+    renderView({ ...calm, [source]: { status: 'failed' } });
     expect(screen.getByTestId('for-you-head')).toHaveTextContent(enMessages.forYou.head.unread);
+    expect(within(screen.getByTestId('for-you-not-read')).getByRole('listitem')).toHaveAttribute('data-source', source);
+    expect(screen.queryByTestId('for-you-calm')).toBeNull();
+  });
+
+  it.each(['sessions', 'harness'] as const)('says nothing waits only once %s have been read, and draws the rows it has meanwhile', (source) => {
+    const reading: ForYouSourceReads = { ...calm, [source]: { status: 'pending' } };
+    const { update } = renderView(reading);
+    expect(screen.queryByTestId('for-you-calm')).toBeNull();
+    expect(screen.getByTestId('for-you')).not.toHaveTextContent(enMessages.forYou.head.none);
+    expect(screen.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'reading');
+    update({ ...reading, vault: { status: 'ready', rows: [question] } });
+    expect(rowTitles()).toEqual([question.statement]);
+    update(calm);
+    expect(screen.getByTestId('for-you-calm')).toBeInTheDocument();
+    expect(screen.getByTestId('for-you-head')).toHaveTextContent(enMessages.forYou.head.none);
   });
 
   it('names three proposals by their own kind, each with its own fact, and says their shared age once', () => {
@@ -333,6 +348,22 @@ describe('For you', () => {
     expect(screen.queryByTestId('for-you-not-read')).toBeNull();
     expect(shownRows()).toHaveLength(5);
     expect(screen.getByTestId('for-you-group-harness')).toBeInTheDocument();
+  });
+
+  it('keeps the waiting sessions of a late list under a line that says it was not read', () => {
+    renderView({ ...waiting, sessions: { ...waiting.sessions, isLate: true } as ForYouSourceReads['sessions'] });
+    expect(screen.getByTestId('for-you-not-read')).toHaveTextContent('Claude Code sessions could not be read just now.');
+    expect(shownRows()).toHaveLength(5);
+  });
+
+  it.each([
+    ['none was read before', { status: 'failed', refused: true }, 4],
+    ['some are shown', { ...waiting.sessions, isLate: true, refused: true }, 5],
+  ])('says why the sessions were not read while the system refuses its processes and %s', (_, sessions, rows) => {
+    renderView({ ...waiting, sessions: sessions as ForYouSourceReads['sessions'] });
+    expect(screen.getByTestId('for-you-not-read')).toHaveTextContent('Claude Code sessions could not be read just now, because Atlas could not read which programs run. Open Monitor.');
+    expect(screen.getByRole('link', { name: 'Open Monitor' })).toHaveAttribute('href', '/work-status/');
+    expect(shownRows()).toHaveLength(rows);
   });
 
   it('moves the selection to the next row when the selected one is settled', () => {
@@ -801,6 +832,9 @@ describe('A row that arrives while an item is open', () => {
 });
 
 describe('Answering a question', () => {
+  // A failed case must not leave its clock to the next one.
+  afterEach(() => vi.restoreAllMocks());
+
   const typed = 'Yes, one cache for all.';
   const asked = { ...question, document: cacheDocument };
   const other = { ...question, slug: 'capabilities/queue', statement: 'Is the queue ordered?', document: { ...cacheDocument, slug: 'capabilities/queue' } };
@@ -1054,7 +1088,7 @@ describe('Answering a question', () => {
 
   it('clears one result for a double click or a second J, and the next once the press is a new one', () => {
     let now = NOW;
-    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
     const rows = ['capabilities/audit', asked.slug].map((slug): ForYouQuestionRow => ({ ...asked, slug, asSent: { ...asked, slug }, left: true }));
     for (const press of [
       () => fireEvent.click(within(stage()).getByTestId('for-you-done')),
@@ -1077,7 +1111,6 @@ describe('Answering a question', () => {
       cleanup();
       now += 401;
     }
-    clock.mockRestore();
   });
 
   it('clears nothing on the last row for an arrow or a held key, or while a turn or its undo runs', () => {
@@ -1189,7 +1222,6 @@ describe('Answering a question', () => {
     now += 500;
     fireEvent.click(discard, { detail: 1 });
     expect(onDiscard).toHaveBeenCalledTimes(1);
-    vi.restoreAllMocks();
   });
 
   it('keeps words typed for a question that is gone where they were typed, to finish, move or discard and never to send', () => {
@@ -1226,7 +1258,6 @@ describe('Answering a question', () => {
     expect(onDiscard).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ statement: asked.statement }));
     update(reads(reworded), answersOf());
     expect(shownRows()[0]).toHaveFocus();
-    vi.restoreAllMocks();
   });
 
   it('offers no send for a question gone after its answer was undone or came to nothing, and lets both go with the words', () => {
@@ -1275,7 +1306,6 @@ describe('Answering a question', () => {
     expect(field()).toHaveValue(typed);
     expect(field()).toHaveFocus();
     expect((field() as HTMLTextAreaElement).selectionStart).toBe(typed.length);
-    vi.restoreAllMocks();
   });
 
   it('names no question to move to where the document asks none that is free', () => {

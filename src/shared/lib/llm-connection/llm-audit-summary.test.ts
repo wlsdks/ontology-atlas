@@ -4,11 +4,18 @@ import type { NativeAuditSource } from '../vault-folder/native-vault/tauri-audit
 
 const audit = vi.hoisted(() => ({ open: vi.fn() }));
 vi.mock('../vault-folder/native-vault/tauri-audit-source', () => ({ openTauriAuditSource: audit.open }));
-import { AuditReadError, parseLlmAuditLog, readLlmAuditSummary } from './llm-audit-log';
+import { AuditReadError, readLlmAuditSummary, type LlmAuditEntry } from './llm-audit-log';
 
 afterEach(() => audit.open.mockReset());
 const vault = { rootPath: '/vault' } as unknown as FileSystemDirectoryHandle;
 const row = (n: number) => JSON.stringify({ v: 1, at: String(n), provider: 'local', question: '결제 상태', scope: { nodes: ['elements/a', 42] }, durationMs: n });
+/** What the screen gets for `row(n)`: written out, so a field let through or dropped is seen. */
+const entry = (n: number, over: Partial<LlmAuditEntry> = {}): LlmAuditEntry => ({
+  v: 1, at: String(n), provider: 'local', host: null, model: null, purpose: '', question: '결제 상태',
+  scope: { nodes: ['elements/a'], promptChars: 0, vaultChars: 0 }, tools: null, payloadSha256: '',
+  outcome: 'unknown', httpStatus: null, responseChars: null, durationMs: n, embed: null, download: null,
+  ...over,
+});
 /** The app's audit source answering with `stream`; `null` opens no log. */
 function source(stream: ReadableStream<Uint8Array> | null): NativeAuditSource {
   const opened: NativeAuditSource = stream
@@ -30,18 +37,19 @@ describe('audit count and tail reader', () => {
     const raw = Array.from({ length: 30 }, (_, n) => row(n)).join('\r\n');
     source(streamed(raw, size));
     const result = await readLlmAuditSummary(vault, { limit: 5 });
-    expect(result).toEqual({ total: 30, entries: parseLlmAuditLog(raw, { limit: 5 }) });
+    expect(result).toEqual({ total: 30, entries: [25, 26, 27, 28, 29].map((n) => entry(n)) });
   });
 
   it('matches admission, legacy fields and unknown outcomes without counting broken records', async () => {
     const raw = ['null', '[]', 'false', '{ broken', '{"v":2,"at":"x","provider":"p"}',
       '{"v":1,"at":"","provider":""}', row(1),
       '{"v":1,"at":"x","provider":"p","outcome":"future","tools":[],"scope":null}', '', row(2)].join('\n');
-    const expected = parseLlmAuditLog(raw, { limit: Number.MAX_SAFE_INTEGER });
+    // The line with two empty names, both rows and the one of a future outcome.
+    const future = entry(0, { at: 'x', provider: 'p', question: null, tools: [], durationMs: null, scope: { nodes: [], promptChars: 0, vaultChars: 0 } });
     source(streamed(raw));
-    expect(await readLlmAuditSummary(vault, { limit: 2 })).toEqual({ total: expected.length, entries: expected.slice(-2) });
+    expect(await readLlmAuditSummary(vault, { limit: 2 })).toEqual({ total: 4, entries: [future, entry(2)] });
     source(streamed(raw));
-    expect(await readLlmAuditSummary(vault, { limit: 0 })).toEqual({ total: expected.length, entries: [] });
+    expect(await readLlmAuditSummary(vault, { limit: 0 })).toEqual({ total: 4, entries: [] });
   });
 
   it('returns empty when the folder has no log or the handle is no folder of the app', async () => {
@@ -120,6 +128,19 @@ describe('audit count and tail reader', () => {
   it('drops unsupported large fields while preserving the final typed record', async () => {
     const raw = JSON.stringify({ v: 1, at: 'now', provider: 'local', response: 'x'.repeat(100000), tools: [], scope: { nodes: ['elements/a'] } });
     source(streamed(raw, 65536));
-    expect(await readLlmAuditSummary(vault)).toEqual({ total: 1, entries: parseLlmAuditLog(raw) });
+    expect(await readLlmAuditSummary(vault)).toEqual({
+      total: 1, entries: [entry(0, { at: 'now', question: null, tools: [], durationMs: null })],
+    });
+  });
+
+  it('keeps the order of the file when closing lines push the first ones out of the tail', async () => {
+    const line = (at: string, embed?: Record<string, unknown>) => JSON.stringify({ v: 1, at, provider: 'local', ...(embed ? { embed } : {}) });
+    source(streamed([
+      line('1', { run: 'a', phase: 'start' }), line('2', { run: 'a', phase: 'close' }),
+      line('3', { run: 'b', phase: 'start' }), line('4', { run: 'b', phase: 'close' }), line('5'),
+    ].join('\n')));
+    const read = await readLlmAuditSummary(vault, { limit: 4 });
+    expect(read.total).toBe(3);
+    expect(read.entries.map(({ at }) => at)).toEqual(['2', '4', '5']);
   });
 });

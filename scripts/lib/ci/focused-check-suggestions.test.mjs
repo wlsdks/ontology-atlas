@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { PROMPT_SOURCE_FILES } from '../benchmark/construction-prompts.mjs';
 import { RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand, rustCrateTestRow } from '../check-rules/desktop.mjs';
 import { rules as SECURITY_RULES } from '../check-rules/security.mjs';
+import { suiteImportingAScript } from '../import-graph/suite-importing-a-script.mjs';
 
 import {
   CHECK_RULES_DIRECTORY,
@@ -424,7 +425,6 @@ describe('focused check suggestions', () => {
 
     const commands = domainCommands(result);
     assert.ok(commands.includes('pnpm test:desktop:check'));
-    assert.doesNotMatch(commands.join(' '), /firebase|bundle:check/i);
   });
 
   it('routes installed-app WebView verifier changes to the desktop contract suite', () => {
@@ -449,29 +449,24 @@ describe('focused check suggestions', () => {
     );
   });
 
-  it('routes every ACP launch-boundary input to the registry compatibility gate', () => {
+  it('asks the outside ACP registry only for a change that refreshes it', () => {
     const subjects = [
       'scripts/registry-snapshots/build-acp-registry.mjs',
       'scripts/registry-snapshots/build-acp-registry.test.mjs',
       'src-tauri/src/acp-registry.json',
-      'src-tauri/src/acp.rs',
-      'src-tauri/src/acp/isolation.rs',
-      'src-tauri/src/acp/launch/runtime_environment/tests.rs',
-      '.github/workflows/release-macos.yml',
     ];
-    assert.ok(subjects.length > 0, 'the ACP launch-boundary subject inventory must not be empty');
     for (const subject of subjects) {
       assert.ok(
         commandNames(suggestFocusedChecks([subject])).includes('pnpm acp:registry:check'),
-        `${subject} must recommend the ACP registry compatibility gate`,
+        `${subject} must recommend the ACP registry check`,
       );
     }
-    assert.ok(
-      !commandNames(suggestFocusedChecks(['src/views/home/ui/HomePage.tsx'])).includes(
-        'pnpm acp:registry:check',
-      ),
-      'an unrelated screen must not trigger a network registry scan',
-    );
+    for (const other of ['src-tauri/src/acp.rs', 'src-tauri/src/acp/isolation.rs', '.github/workflows/release-macos.yml', 'src/views/home/ui/HomePage.tsx']) {
+      assert.ok(
+        !commandNames(suggestFocusedChecks([other])).includes('pnpm acp:registry:check'),
+        `${other} must not fail because someone else published a version`,
+      );
+    }
   });
 
   it('suggests desktop readiness checks for macOS desktop distribution files', () => {
@@ -512,7 +507,9 @@ describe('focused check suggestions', () => {
       'pnpm docs:links',
       'pnpm docs:meta && pnpm docs:move -- --check',
       'pnpm architecture:check',
-      'cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory',
+      'cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory --test structure_rules',
+      'pnpm catalogue:check',
+      'pnpm test:catalogue',
       'pnpm test:desktop:check',
       'pnpm test:desktop:runtime',
       'pnpm test:desktop:bridge',
@@ -614,8 +611,8 @@ describe('focused check suggestions', () => {
     assert.deepEqual(crateTests(['src-tauri/crates/ontology-graph/src/graph_recompiler.rs']), [
       'pnpm rust:test -p ontology-graph',
     ]);
-    assert.deepEqual(crateTests(['src-tauri/crates/vault-index/tests/index.rs', 'src-tauri/crates/answer-format/Cargo.toml']), [
-      'pnpm rust:test -p answer-format -p vault-index',
+    assert.deepEqual(crateTests(['src-tauri/crates/vault-index/tests/index.rs', 'src-tauri/crates/confined-files/Cargo.toml']), [
+      'pnpm rust:test -p confined-files -p vault-index',
     ]);
     assert.deepEqual(crateTests(['src-tauri/src/git/briefing/tests.rs']), [
       'pnpm rust:test -p ontology-atlas',
@@ -639,7 +636,7 @@ describe('focused check suggestions', () => {
   it('runs the doc-tests of a crate that has them when it or what they are written against changes', () => {
     const docTests = (path) => commandNames(suggestFocusedChecks([path])).filter((command) => command.includes('cargo test --doc'));
     const command = 'RUSTC_BOOTSTRAP=1 cargo test --doc --manifest-path src-tauri/Cargo.toml --locked -p atlas-contract --target-dir src-tauri/target/doc-tests';
-    for (const path of ['src-tauri/crates/atlas-contract/src/wrong_additions.rs', 'src-tauri/crates/atlas-contract/Cargo.toml', 'src-tauri/crates/act-door/src/caller.rs']) {
+    for (const path of ['src-tauri/crates/atlas-contract/src/wrong_additions.rs', 'src-tauri/crates/atlas-contract/Cargo.toml', 'src-tauri/crates/act-door/src/caller.rs', 'src-tauri/crates/wire-shape/src/lib.rs', 'src-tauri/crates/iso-time/src/lib.rs']) {
       assert.deepEqual(docTests(path), [command], path);
     }
     assert.ok(isRustCrateTestCommand(command), 'the planner keeps it out of the lanes without a Rust toolchain');
@@ -899,7 +896,6 @@ describe('focused check suggestions', () => {
       'pnpm docs:language',
       'pnpm docs:links',
       'pnpm test:mcp:docs',
-      'pnpm acp:registry:check',
       'pnpm test:mcp:package',
     ]);
     assert.deepEqual(result.escalations.map((row) => row.command), ['pnpm package:check']);
@@ -935,14 +931,15 @@ describe('focused check suggestions', () => {
     assert.equal(result.commands.filter((item) => item.importGraph).length, 1);
 
     // Code outside src joins the Vitest rows when a suite reaches it.
-    const script = suggestFocusedChecks(['scripts/lib/desktop-release/release-secret-env.mjs']).commands.filter((item) => item.importGraph);
-    assert.match(script[0].command, /^pnpm exec vitest related .* scripts\/lib\/desktop-release\/release-secret-env\.mjs /);
-    assert.equal(script.length, 1);
+    const example = suiteImportingAScript();
+    const related = suggestFocusedChecks([example.script]).commands.filter((item) => item.importGraph);
+    assert.equal(related.length, 1);
+    assert.match(related[0].command, /^pnpm exec vitest related /);
+    assert.ok(related[0].command.split(' ').includes(example.script));
 
     // A deleted file is gone from Vitest's graph; the suites still importing it run by name.
-    const deleted = suggestFocusedChecks([], { deletedPaths: ['scripts/lib/desktop-release/release-secret-env.mjs'] }).commands;
-    const stale = 'src/views/download/lib/release/release-facts.test.ts';
-    assert.ok(deleted.some((item) => item.importGraph && item.command.split(' ').includes(stale)));
+    const deleted = suggestFocusedChecks([], { deletedPaths: [example.script] }).commands;
+    assert.ok(deleted.some((item) => item.importGraph && item.command.split(' ').includes(example.suite)));
   });
 
   it('suggests lint, related suites and typecheck for app/source TypeScript files without sibling tests', () => {
@@ -1313,6 +1310,7 @@ describe('agent-file surface', () => {
       '.githooks/commit-msg',
       '.githooks/commit-msg-language.mjs',
       '.codex/hooks/block-secret-read.sh',
+      'scripts/lib/guards/git-verdict.mjs',
       '.gitignore',
     ]) {
       assert.ok(

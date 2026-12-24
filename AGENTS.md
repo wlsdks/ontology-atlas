@@ -85,7 +85,7 @@ media the product ships
 | Requested extraction from prose or wiki | `/ontology-extract`; a wiki page only through the user's registered third-party MCP |
 | Construction rules or MCP behavior that can change vault quality | `/ontology-field-trial`; wording-only changes that keep evidence/approval/write contracts skip it |
 | Authorized parallel work | `/delegate` to brief, `/integrate` to merge |
-| Returned or ready branches | Parallel slices: `/integrate`; one branch: `/merge`, then `pnpm pr:land` |
+| Returned or ready branches | Slices that need each other: `/integrate`; any other: `/merge`, then `pnpm pr:land` |
 
 Delegate only large, independent, parallelizable work; finish what a handful of
 tool calls can do yourself, and never delegate a check of your own
@@ -154,10 +154,10 @@ only with `pnpm pr:land <number>`. Never use `--no-verify`, force-push main,
 `git reset --hard`, or `git push --force` without explicit user authority.
 Publishing needs an explicit request and `npm pack --dry-run` first.
 
-Parallel work reaches `main` through one integration branch (`/integrate`),
-never a train or a pull request per slice: unpushed slices run
-`pnpm checks:changed -- --run --slice`, the lead merges each `--no-ff` as it
-returns, and repo-wide lanes and CI run once. Never squash, rebase or
+Keep pull requests small: a slice that works alone lands by itself. Slices that
+need each other join one integration branch (`/integrate`), at most four, landed
+that day: unpushed, each runs `pnpm checks:changed -- --run --slice`, the lead
+merges it `--no-ff`, and repo-wide lanes and CI run once. Never squash, rebase or
 cherry-pick a slice; delete a branch only once `origin/main` holds its head.
 
 ## Harness files

@@ -35,7 +35,6 @@
   },
   "state": {
     "missing": "Not at this path any more. It was renamed, moved, or is on a volume that is not mounted.",
-    "missingShort": "Folder not found",
     "unknown": "Could not check whether this folder is reachable."
   },
   "choose": {
@@ -115,6 +114,8 @@
     "createAction": "Create",
     "createChooseAction": "Choose and create"
   },
+  "forgetFailed": "Could not remove {name} from the list. Try again.",
+  "forgetNewer": "A newer Atlas keeps the list with {name} on it. Remove it there, or choose the folder again here first.",
   "door": {
     "another": "Open another folder…",
     "missing": "{count} not found",

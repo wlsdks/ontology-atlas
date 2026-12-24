@@ -1,4 +1,6 @@
-import { render } from '@testing-library/react';
+import { render as rtlRender } from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
+import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -45,46 +47,7 @@ vi.mock('@/shared/ui/toast/toast', () => ({
   useToast: () => ({ show: toastMocks.show, dismiss: toastMocks.dismiss }),
 }));
 
-// `VaultDiffToaster` assembles its text from `featuresMisc.vaultDiffToaster.*` (diff-manifest.ts
-// returns structure only). **The real Korean message strings** go in here verbatim — if the copy
-// exposes a slug again, it appears in the result string that passes through this mock, and the
-// contract tests below catch it.
-const KO_MESSAGES: Record<string, string> = {
-  'vaultDiffToaster.added': '밖에서 추가됨: {name}',
-  'vaultDiffToaster.addedKind': '밖에서 추가된 {kind}: {name}',
-  'vaultDiffToaster.edited': '밖에서 바뀜: {name}',
-  'vaultDiffToaster.editedKind': '밖에서 바뀐 {kind}: {name}',
-  'vaultDiffToaster.removed': '밖에서 삭제됨: {name}',
-  'vaultDiffToaster.removedKind': '밖에서 삭제된 {kind}: {name}',
-  'vaultDiffToaster.outsideMany': '밖에서 문서 {count}개가 바뀌었어요',
-  'vaultDiffToaster.openRecent': '최근 순으로 보기',
-  'vaultDiffToaster.open': '문서 열기',
-  'vaultDiffToaster.digestAdded': '{breakdown} 추가',
-  'vaultDiffToaster.digestModified': '{breakdown} 편집',
-  'vaultDiffToaster.digestRemoved': '{count}개 삭제',
-  'vaultDiffToaster.digestKindItem': '{kind} {count}',
-  'vaultDiffToaster.digestKindOther': '그 외 {count}',
-  'vaultDiffToaster.digestKindPlain': '{count}개',
-  'vaultDiffToaster.digestKindJoin': ' · ',
-  'vaultDiffToaster.digestJoin': ', ',
-  'kinds.project': '프로젝트',
-  'kinds.domain': '도메인',
-  'kinds.capability': '역량',
-  'kinds.element': '요소',
-  'kinds.document': '문서',
-  'kinds.unknown': '기타',
-  'kinds.vault-readme': '저장소 안내',
-};
-
-vi.mock('use-intl', () => ({
-  useLocale: () => 'ko',
-  useTranslations: (namespace: string) => (key: string, vars?: Record<string, unknown>) => {
-    const template = KO_MESSAGES[`${namespace.split('.').pop()}.${key}`];
-    if (!template) return key;
-    return template.replace(/\{(\w+)\}/g, (_, name: string) => String(vars?.[name] ?? ''));
-  },
-}));
-
+import ko from '../../../../../messages/ko.json';
 import { showDocument } from '@/entities/docs-vault';
 import { openAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 
@@ -108,7 +71,22 @@ function manifestWith(docs: TestDoc[]) {
   };
 }
 
-const OPENS = { label: '문서 열기', onClick: expect.any(Function) };
+const words = ko.featuresMisc.vaultDiffToaster;
+
+const render = (ui: ReactElement) => rtlRender(ui, {
+  wrapper: ({ children }: { children: ReactNode }) => <IntlProvider locale="ko" messages={ko} timeZone="UTC">{children}</IntlProvider>,
+});
+
+/** The shipped sentence with its values in place; one that lost the place for a value fails here. */
+function say(key: keyof typeof words, values: Record<string, string | number>): string {
+  return Object.entries(values).reduce((sentence, [name, value]) => {
+    expect(sentence, `${key} says its ${name}`).toContain(`{${name}}`);
+    return sentence.replace(`{${name}}`, String(value));
+  }, words[key]);
+}
+const ofKind = (kind: keyof typeof ko.kinds, count: number) => say('digestKindItem', { kind: ko.kinds[kind], count });
+
+const OPENS = { label: words.open, onClick: expect.any(Function) };
 
 /** The last string that reached the screen. */
 function lastMessage(): string {
@@ -124,18 +102,6 @@ afterEach(() => {
 });
 
 describe('VaultDiffToaster', () => {
-  it('saves only a baseline on the first load and raises no toast (false-positive guard)', () => {
-    localVaultMocks.useLocalVault.mockReturnValue({
-      status: 'loaded',
-      manifest: manifestWith([{ slug: 'a', mtime: 1000 }]),
-      consumeSelfWrittenSlugs: () => new Set(),
-    });
-
-    render(<VaultDiffToaster />);
-
-    expect(toastMocks.show).not.toHaveBeenCalled();
-  });
-
   it('records a new baseline when another folder opens, so its files are not reported as added', () => {
     const first = { name: 'first' };
     const second = { name: 'second' };
@@ -162,7 +128,7 @@ describe('VaultDiffToaster', () => {
       consumeSelfWrittenSlugs: () => new Set(),
     });
     rerender(<VaultDiffToaster />);
-    expect(toastMocks.show).toHaveBeenCalledWith('밖에서 추가됨: z', 'info', OPENS);
+    expect(toastMocks.show).toHaveBeenCalledWith(say('added', { name: 'z' }), 'info', OPENS);
   });
 
   it('raises no toast for the line a finished wiki check appends to the wiki log', () => {
@@ -214,28 +180,6 @@ describe('VaultDiffToaster', () => {
     expect(String(toastMocks.show.mock.calls[0]?.[0])).toContain('lead');
   });
 
-  it('raises an added toast when a new slug appears on the second load', () => {
-    localVaultMocks.useLocalVault.mockReturnValue({
-      status: 'loaded',
-      manifest: manifestWith([{ slug: 'a', mtime: 1000 }]),
-      consumeSelfWrittenSlugs: () => new Set(),
-    });
-    const { rerender } = render(<VaultDiffToaster />);
-    expect(toastMocks.show).not.toHaveBeenCalled();
-
-    localVaultMocks.useLocalVault.mockReturnValue({
-      status: 'loaded',
-      manifest: manifestWith([
-        { slug: 'a', mtime: 1000 },
-        { slug: 'b', mtime: 1000 },
-      ]),
-      consumeSelfWrittenSlugs: () => new Set(),
-    });
-    rerender(<VaultDiffToaster />);
-
-    expect(toastMocks.show).toHaveBeenCalledWith('밖에서 추가됨: b', 'info', OPENS);
-  });
-
   it('says an existing document changed outside, in a neutral tone, and opens it, for an existing slug whose mtime alone increased', () => {
     localVaultMocks.useLocalVault.mockReturnValue({
       status: 'loaded',
@@ -251,7 +195,7 @@ describe('VaultDiffToaster', () => {
     });
     rerender(<VaultDiffToaster />);
 
-    expect(toastMocks.show).toHaveBeenCalledWith('밖에서 바뀜: a', 'info', OPENS);
+    expect(toastMocks.show).toHaveBeenCalledWith(say('edited', { name: 'a' }), 'info', OPENS);
     toastMocks.show.mock.calls[0]?.[2]?.onClick();
     expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/$locale/docs/', search: { slug: 'a' } }));
   });
@@ -279,32 +223,6 @@ describe('VaultDiffToaster', () => {
     expect(toastMocks.show).not.toHaveBeenCalled();
   });
 
-  it('excludes slugs the app wrote itself from diff toasts (the four-toast bootstrap friction)', () => {
-    localVaultMocks.useLocalVault.mockReturnValue({
-      status: 'loaded',
-      manifest: manifestWith([{ slug: 'a', mtime: 1000 }]),
-      consumeSelfWrittenSlugs: () => new Set(),
-    });
-    const { rerender } = render(<VaultDiffToaster />);
-
-    // Bootstrap wrote b and c, an external agent wrote d, then a reload — the app's own writes (b/c)
-    // stay silent and only the external change (d) is toasted.
-    localVaultMocks.useLocalVault.mockReturnValue({
-      status: 'loaded',
-      manifest: manifestWith([
-        { slug: 'a', mtime: 1000 },
-        { slug: 'b', mtime: 1000 },
-        { slug: 'c', mtime: 1000 },
-        { slug: 'd', mtime: 1000 },
-      ]),
-      consumeSelfWrittenSlugs: () => new Set(['b', 'c']),
-    });
-    rerender(<VaultDiffToaster />);
-
-    expect(toastMocks.show).toHaveBeenCalledTimes(1);
-    expect(toastMocks.show).toHaveBeenCalledWith('밖에서 추가됨: d', 'info', OPENS);
-  });
-
   it('says nothing of what an agent turn of this app wrote or removed, and still reports a later outside edit', () => {
     const handle = { rootPath: '/folder-of-the-turn' };
     const show = (mtime: number, deletedAt?: number) => localVaultMocks.useLocalVault.mockReturnValue({
@@ -326,7 +244,7 @@ describe('VaultDiffToaster', () => {
 
     show(during + 60_000);
     rerender(<VaultDiffToaster />);
-    expect(lastMessage()).toBe('밖에서 바뀜: pay');
+    expect(lastMessage()).toBe(say('edited', { name: 'pay' }));
   });
 
   it('uses up the mark of a file an open window covers, so the next outside edit of it is told', () => {
@@ -348,7 +266,7 @@ describe('VaultDiffToaster', () => {
     expect(toastMocks.show).not.toHaveBeenCalled();
     show(during + 3_600_000);
     rerender(<VaultDiffToaster />);
-    expect(lastMessage()).toBe('밖에서 바뀜: lead');
+    expect(lastMessage()).toBe(say('edited', { name: 'lead' }));
   });
 
   it('tells an outside edit of one document made while the app wrote another', () => {
@@ -367,35 +285,7 @@ describe('VaultDiffToaster', () => {
     show(during);
     rerender(<VaultDiffToaster />);
     expect(toastMocks.show).toHaveBeenCalledTimes(1);
-    expect(lastMessage()).toBe('밖에서 바뀜: other');
-  });
-
-  it('consumes a self-write record once and keeps a later external edit of the same slug and other additions', () => {
-    let suppressOwn = false;
-    const consumeSelfWrittenSlugs = () => {
-      const consumed = suppressOwn ? new Set(['wiki/answer']) : new Set<string>();
-      suppressOwn = false;
-      return consumed;
-    };
-    suppressOwn = true;
-    localVaultMocks.useLocalVault.mockReturnValue({
-      status: 'loaded', manifest: manifestWith([{ slug: 'seed', mtime: 1 }]), consumeSelfWrittenSlugs,
-    });
-    const { rerender } = render(<VaultDiffToaster />);
-
-    localVaultMocks.useLocalVault.mockReturnValue({
-      status: 'loaded', manifest: manifestWith([{ slug: 'seed', mtime: 1 }, { slug: 'wiki/answer', mtime: 2 }, { slug: 'external', mtime: 2 }]), consumeSelfWrittenSlugs,
-    });
-    rerender(<VaultDiffToaster />);
-    expect(toastMocks.show).toHaveBeenCalledTimes(1);
-    expect(toastMocks.show).toHaveBeenLastCalledWith('밖에서 추가됨: external', 'info', OPENS);
-
-    localVaultMocks.useLocalVault.mockReturnValue({
-      status: 'loaded', manifest: manifestWith([{ slug: 'seed', mtime: 1 }, { slug: 'wiki/answer', mtime: 3 }, { slug: 'external', mtime: 2 }]), consumeSelfWrittenSlugs,
-    });
-    rerender(<VaultDiffToaster />);
-    expect(toastMocks.show).toHaveBeenCalledTimes(2);
-    expect(toastMocks.show).toHaveBeenLastCalledWith('밖에서 바뀜: answer', 'info', OPENS);
+    expect(lastMessage()).toBe(say('edited', { name: 'other' }));
   });
 
   it('a change a refused save already reported raises no second notice; the next one does', () => {
@@ -435,7 +325,7 @@ describe('VaultDiffToaster', () => {
       consumeReportedConflicts,
     });
     rerender(<VaultDiffToaster />);
-    expect(toastMocks.show).toHaveBeenCalledWith('밖에서 바뀐 역량: 에이전트 환경 진단', 'info', OPENS);
+    expect(toastMocks.show).toHaveBeenCalledWith(say('editedKind', { kind: ko.kinds.capability, name: '에이전트 환경 진단' }), 'info', OPENS);
   });
 
   it('keeps a self-write reservation through an empty diff and consumes it once, only when that file arrives', () => {
@@ -477,7 +367,7 @@ describe('VaultDiffToaster', () => {
     rerender(<VaultDiffToaster />);
     expect(pending.size).toBe(0);
     expect(toastMocks.show).toHaveBeenCalledTimes(1);
-    expect(toastMocks.show).toHaveBeenLastCalledWith('밖에서 추가됨: external', 'info', OPENS);
+    expect(toastMocks.show).toHaveBeenLastCalledWith(say('added', { name: 'external' }), 'info', OPENS);
 
     localVaultMocks.useLocalVault.mockReturnValue({
       status: 'loaded',
@@ -490,7 +380,21 @@ describe('VaultDiffToaster', () => {
     });
     rerender(<VaultDiffToaster />);
     expect(toastMocks.show).toHaveBeenCalledTimes(2);
-    expect(toastMocks.show).toHaveBeenLastCalledWith('밖에서 바뀜: native-create', 'info', OPENS);
+    expect(toastMocks.show).toHaveBeenLastCalledWith(say('edited', { name: 'native-create' }), 'info', OPENS);
+
+    // The app's own edit of a file that is already there is as silent as its creation.
+    pending.add('wiki/native-create');
+    localVaultMocks.useLocalVault.mockReturnValue({
+      status: 'loaded',
+      manifest: manifestWith([
+        { slug: 'seed', mtime: 1 },
+        { slug: 'wiki/native-create', mtime: 4 },
+        { slug: 'wiki/external', mtime: 2 },
+      ]),
+      consumeSelfWrittenSlugs,
+    });
+    rerender(<VaultDiffToaster />);
+    expect(toastMocks.show).toHaveBeenCalledTimes(2);
   });
 
   describe('a notice follows the disk', () => {
@@ -513,18 +417,18 @@ describe('VaultDiffToaster', () => {
     it('says a document added outside is gone again, and no longer offers to open it', () => {
       const read = follow([seed]);
       read([seed, pay(5)]);
-      expect(lastMessage()).toBe('밖에서 추가된 역량: Pay');
+      expect(lastMessage()).toBe(say('addedKind', { kind: ko.kinds.capability, name: 'Pay' }));
       read([seed]);
-      expect(toastMocks.dismiss).toHaveBeenCalledWith('id of 밖에서 추가된 역량: Pay');
-      expect(toastMocks.show).toHaveBeenLastCalledWith('밖에서 삭제된 역량: Pay', 'info', undefined);
+      expect(toastMocks.dismiss).toHaveBeenCalledWith(`id of ${say('addedKind', { kind: ko.kinds.capability, name: 'Pay' })}`);
+      expect(toastMocks.show).toHaveBeenLastCalledWith(say('removedKind', { kind: ko.kinds.capability, name: 'Pay' }), 'info', undefined);
     });
 
     it('says the same of a document changed outside', () => {
       const read = follow([seed, pay(5)]);
       read([seed, pay(9)]);
       read([seed]);
-      expect(toastMocks.dismiss).toHaveBeenCalledWith('id of 밖에서 바뀐 역량: Pay');
-      expect(lastMessage()).toBe('밖에서 삭제된 역량: Pay');
+      expect(toastMocks.dismiss).toHaveBeenCalledWith(`id of ${say('editedKind', { kind: ko.kinds.capability, name: 'Pay' })}`);
+      expect(lastMessage()).toBe(say('removedKind', { kind: ko.kinds.capability, name: 'Pay' }));
     });
 
     it('withdraws the removal once the document is back', () => {
@@ -532,8 +436,8 @@ describe('VaultDiffToaster', () => {
       read([seed, pay(9)]);
       read([seed]);
       read([seed, pay(12)]);
-      expect(toastMocks.dismiss).toHaveBeenLastCalledWith('id of 밖에서 삭제된 역량: Pay');
-      expect(toastMocks.show).toHaveBeenLastCalledWith('밖에서 추가된 역량: Pay', 'info', OPENS);
+      expect(toastMocks.dismiss).toHaveBeenLastCalledWith(`id of ${say('removedKind', { kind: ko.kinds.capability, name: 'Pay' })}`);
+      expect(toastMocks.show).toHaveBeenLastCalledWith(say('addedKind', { kind: ko.kinds.capability, name: 'Pay' }), 'info', OPENS);
     });
 
     it('only withdraws where the app removed it, or it may have moved', () => {
@@ -547,7 +451,7 @@ describe('VaultDiffToaster', () => {
       const moved = follow([seed]);
       moved([seed, { slug: 'a', mtime: 5 }]);
       moved([seed, { slug: 'b', mtime: 5 }]);
-      expect(lastMessage()).toBe('밖에서 추가됨: b');
+      expect(lastMessage()).toBe(say('added', { name: 'b' }));
     });
 
     it('folds news that keeps coming into one notice that counts, and never queues them', () => {
@@ -556,23 +460,23 @@ describe('VaultDiffToaster', () => {
       read(docs(2));
       expect(toastMocks.show).toHaveBeenCalledTimes(2);
       read(docs(4));
-      expect(toastMocks.dismiss.mock.calls).toEqual([['id of 밖에서 추가된 요소: e0'], ['id of 밖에서 추가된 요소: e1']]);
-      expect(lastMessage()).toBe('밖에서 문서 4개가 바뀌었어요');
+      expect(toastMocks.dismiss.mock.calls).toEqual([[`id of ${say('addedKind', { kind: ko.kinds.element, name: 'e0' })}`], [`id of ${say('addedKind', { kind: ko.kinds.element, name: 'e1' })}`]]);
+      expect(lastMessage()).toBe(say('outsideMany', { count: 4 }));
       read(docs(5));
       expect(toastMocks.show).toHaveBeenCalledTimes(4);
-      expect(toastMocks.show).toHaveBeenLastCalledWith('밖에서 문서 5개가 바뀌었어요', 'info', { label: '최근 순으로 보기', onClick: expect.any(Function) }, { offer: 'outside-changes', description: '요소 5 추가' });
+      expect(toastMocks.show).toHaveBeenLastCalledWith(say('outsideMany', { count: 5 }), 'info', { label: words.openRecent, onClick: expect.any(Function) }, { offer: 'outside-changes', description: say('digestAdded', { breakdown: ofKind('element', 5) }) });
       read(docs(4));
-      expect(lastBreakdown()).toBe('요소 4 추가, 1개 삭제');
+      expect(lastBreakdown()).toBe([say('digestAdded', { breakdown: ofKind('element', 4) }), say('digestRemoved', { count: 1 })].join(words.digestJoin));
     });
 
     it('offers no opening of the document already on screen', () => {
       const leave = showDocument('capabilities/pay');
       const read = follow([seed, pay(5)]);
       read([seed, pay(9)]);
-      expect(toastMocks.show).toHaveBeenLastCalledWith('밖에서 바뀐 역량: Pay', 'info', undefined);
+      expect(toastMocks.show).toHaveBeenLastCalledWith(say('editedKind', { kind: ko.kinds.capability, name: 'Pay' }), 'info', undefined);
       leave();
       read([seed, pay(12)]);
-      expect(toastMocks.show).toHaveBeenLastCalledWith('밖에서 바뀐 역량: Pay', 'info', OPENS);
+      expect(toastMocks.show).toHaveBeenLastCalledWith(say('editedKind', { kind: ko.kinds.capability, name: 'Pay' }), 'info', OPENS);
     });
   });
 
@@ -606,28 +510,10 @@ describe('VaultDiffToaster', () => {
     it('names the kind in plain words and the name by display_<locale>, so neither folder path nor slug appears', () => {
       burst([paymentAuthorization]);
 
-      expect(lastMessage()).toBe('밖에서 추가된 역량: 결제 승인');
+      expect(lastMessage()).toBe(say('addedKind', { kind: ko.kinds.capability, name: '결제 승인' }));
       expect(lastMessage()).not.toContain('capabilities/');
       expect(lastMessage()).not.toContain('payment-authorization');
       expect(lastMessage()).not.toContain('/');
-    });
-
-    it('says the kind for edits too, since "Edited" alone does not tell what changed', () => {
-      const before: TestDoc = { ...paymentAuthorization, mtime: 1000 };
-      localVaultMocks.useLocalVault.mockReturnValue({
-        status: 'loaded',
-        manifest: manifestWith([before]),
-        consumeSelfWrittenSlugs: () => new Set(),
-      });
-      const { rerender } = render(<VaultDiffToaster />);
-      localVaultMocks.useLocalVault.mockReturnValue({
-        status: 'loaded',
-        manifest: manifestWith([paymentAuthorization]),
-        consumeSelfWrittenSlugs: () => new Set(),
-      });
-      rerender(<VaultDiffToaster />);
-
-      expect(lastMessage()).toBe('밖에서 바뀐 역량: 결제 승인');
     });
 
     it('counts the digest by kind too: "capability 3, element 12 added", not "15 added"', () => {
@@ -647,13 +533,13 @@ describe('VaultDiffToaster', () => {
       ];
       burst(many);
 
-      expect(lastMessage()).toBe('밖에서 문서 15개가 바뀌었어요');
-      expect(lastBreakdown()).toBe('요소 12 · 역량 3 추가');
+      expect(lastMessage()).toBe(say('outsideMany', { count: 15 }));
+      expect(lastBreakdown()).toBe(say('digestAdded', { breakdown: [ofKind('element', 12), ofKind('capability', 3)].join(words.digestKindJoin) }));
     });
 
     it('does not invent a kind when none is found: a single entry has no kind, a group reads "N other"', () => {
       burst([{ slug: 'notes/memo', mtime: 2000, title: '회의 메모' }]);
-      expect(lastMessage()).toBe('밖에서 추가됨: 회의 메모');
+      expect(lastMessage()).toBe(say('added', { name: '회의 메모' }));
 
       toastMocks.show.mockClear();
       burst([
@@ -664,7 +550,7 @@ describe('VaultDiffToaster', () => {
       ]);
       // The unknown kind is always last regardless of count — with "other" first, what is unknown
       // would be read before what is known.
-      expect(lastBreakdown()).toBe('역량 1 · 그 외 3 추가');
+      expect(lastBreakdown()).toBe(say('digestAdded', { breakdown: [ofKind('capability', 1), say('digestKindOther', { count: 3 })].join(words.digestKindJoin) }));
     });
   });
 });

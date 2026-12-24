@@ -4,12 +4,13 @@ import { useLocale } from 'use-intl';
 import { useHarnessImprove } from '@/entities/harness-improve';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { chatWaits, type ChatWait } from '@/features/agent-attention';
-import { useHarnessRepository } from '@/features/harness-report';
+import { useBoundCodeFolder } from '@/features/harness-report';
 import { statementKey, useDraftedQuestions } from '@/features/question-answer';
 import { useSessionListReadEnabled, useSessionNamesEnabled } from '@/shared/lib/preferences/work-status-preferences';
 import { readForYouRows, type ForYouVaultRows } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { readWorkStatus, type AgentSessionRow, type WorkStatusSnapshot } from '@/shared/lib/work-status/tauri-work-status';
+import { readUntilInTime } from '@/shared/lib/work-status/late-read';
 import { useAgentSessions, type SessionListStatus } from '@/shared/lib/work-status/use-agent-sessions';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 
@@ -25,8 +26,8 @@ import type {
   HarnessImproveState,
 } from '@/shared/lib/harness-improve/tauri-harness-improve';
 
-/** One source's read: `pending` before its first answer, `failed` when it could not be read. */
-export type SourceRead<T> = { status: 'pending' } | { status: 'ready'; rows: readonly T[] } | { status: 'failed' };
+/** One source's read: `pending` before its first answer, `failed` when it could not be read. `isLate`: these rows are from before a read that gave none. `refused`: the system did not tell which programs run. */
+export type SourceRead<T> = { status: 'pending' } | { status: 'ready'; rows: readonly T[]; isLate?: boolean; refused?: boolean } | { status: 'failed'; refused?: boolean };
 
 /** What Improve already decided, for the calm page: its kept changes, its Not now and never, its last check. */
 export interface ForYouLedger {
@@ -192,8 +193,11 @@ export function sessionReadOf(status: SessionListStatus): 'none' | 'failed' | 'p
     case 'notFound':
       return 'none';
     case 'timedOut':
+    case 'late':
+    case 'atlasFailed':
     case 'failed':
     case 'unknownForm':
+    case 'refused':
       return 'failed';
     case 'pending':
       return 'pending';
@@ -244,21 +248,16 @@ export function workingWorktreesOf(rows: readonly AgentSessionRow[], worktrees: 
 export function useSessionRows(rootPath: string | null): { read: SourceRead<ForYouSessionRow>; working: readonly string[] | null } {
   const listOn = useSessionListReadEnabled();
   const namesOn = useSessionNamesEnabled();
-  const [snapshot, setSnapshot] = useState<{ rootPath: string; snapshot: WorkStatusSnapshot | null } | null>(null);
+  const [snapshot, setSnapshot] = useState<{ rootPath: string; snapshot: WorkStatusSnapshot | null; isUnread: boolean } | null>(null);
   useEffect(() => {
     if (!rootPath || !listOn) return undefined;
-    let current = true;
-    readWorkStatus(rootPath).then(
-      (answer) => {
-        if (current) setSnapshot({ rootPath, snapshot: answer });
-      },
-      () => {
-        if (current) setSnapshot({ rootPath, snapshot: null });
-      },
-    );
-    return () => {
-      current = false;
-    };
+    const unread = () => setSnapshot({ rootPath, snapshot: null, isUnread: true });
+    return readUntilInTime({
+      read: () => readWorkStatus(rootPath),
+      answered: (answer) => setSnapshot({ rootPath, snapshot: answer, isUnread: false }),
+      late: unread,
+      failed: unread,
+    });
   }, [rootPath, listOn]);
   const held = snapshot && snapshot.rootPath === rootPath ? snapshot.snapshot : null;
   const repository = held?.status === 'ready' ? held.root : null;
@@ -266,13 +265,17 @@ export function useSessionRows(rootPath: string | null): { read: SourceRead<ForY
   const worktrees = held?.status === 'ready' ? held.worktrees : null;
   const rows = useMemo(() => (worktrees ? sessionRowsOf(list.rows, worktrees, list.readAtMs) : []), [list.rows, list.readAtMs, worktrees]);
   const working = useMemo(() => (worktrees ? workingWorktreesOf(list.rows, worktrees) : []), [list.rows, worktrees]);
-  const listRead = sessionReadOf(list.status);
+  const refused = list.status === 'refused';
+  // A late or refused list leaves the sessions shown as they were.
+  const isLate = list.status === 'late' || refused;
+  const listRead = isLate && list.readAtMs > 0 ? 'read' : sessionReadOf(list.status);
   if (!listOn || listRead === 'none') return { read: { status: 'ready', rows: [] }, working: null };
+  if (snapshot && snapshot.rootPath === rootPath && (snapshot.isUnread || held?.status === 'unreadable' || held?.status === 'git-refused')) return { read: { status: 'failed' }, working: null };
   // A folder outside any repository has no sessions to wait; the shared stage says why elsewhere.
   if (snapshot && snapshot.rootPath === rootPath && held?.status !== 'ready') return { read: { status: 'ready', rows: [] }, working: null };
-  if (listRead === 'failed') return { read: { status: 'failed' }, working: null };
+  if (listRead === 'failed') return { read: { status: 'failed', ...(refused && { refused }) }, working: null };
   if (listRead === 'pending' || !worktrees) return { read: { status: 'pending' }, working: null };
-  return { read: { status: 'ready', rows }, working };
+  return { read: { status: 'ready', rows, isLate, ...(refused && { refused }) }, working };
 }
 
 /**
@@ -280,7 +283,8 @@ export function useSessionRows(rootPath: string | null): { read: SourceRead<ForY
  * every folder read, so a read that failed recovers with the next one.
  */
 export function useHarnessRows(folderStamp: unknown): { read: SourceRead<HarnessImproveProposal>; ledger: ForYouLedger | null; actions: ForYouHarnessActions } {
-  const { load, actions } = useHarnessImprove(useHarnessRepository());
+  const { root, unread, settled } = useBoundCodeFolder();
+  const { load, actions } = useHarnessImprove(root);
   const { reload, dismiss, restore, keep, undo } = actions;
   const readStamp = useRef(folderStamp);
   useEffect(() => {
@@ -303,8 +307,9 @@ export function useHarnessRows(folderStamp: unknown): { read: SourceRead<Harness
     [load],
   );
   if (load.status === 'ready') return { read: { status: 'ready', rows: load.state.proposals }, ledger, actions: harnessActions };
-  if (load.status === 'failed') return { read: { status: 'failed' }, ledger, actions: harnessActions };
-  if (load.status === 'loading') return { read: { status: 'pending' }, ledger, actions: harnessActions };
+  if (load.status === 'failed' || unread) return { read: { status: 'failed' }, ledger, actions: harnessActions };
+  // Until it is known which code folder is connected, no folder is not the answer.
+  if (load.status === 'loading' || !settled) return { read: { status: 'pending' }, ledger, actions: harnessActions };
   return { read: { status: 'ready', rows: [] }, ledger, actions: harnessActions };
 }
 

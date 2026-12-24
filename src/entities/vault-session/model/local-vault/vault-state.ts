@@ -1,5 +1,5 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
-import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
+import type { StoredAcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { ABSENT_AGENT_ACTIVITY_LOG, type AgentActivityLogRead } from '@/shared/lib/agent-activity/agent-activity-log';
 import { ABSENT_MAP_ANALYSIS_RECORD, type MapAnalysisRecordState } from '@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record';
 import type { VaultManifest } from '@/entities/docs-vault';
@@ -23,6 +23,7 @@ type Status =
 type VaultErrorCode =
   | 'path-missing'
   | 'grant-needed'
+  | 'newer-grants'
   | 'permission-denied'
   | 'access-failed'
   | 'root-rejected';
@@ -34,7 +35,7 @@ export interface State {
   agentConfigStatus: AgentConfigStatus | null;
   agentActivityStatus: AgentActivityStatus;
   agentActivityLog: AgentActivityLogRead;
-  acpWorkReceipts: AcpWorkReceipt[];
+  acpWorkReceipts: StoredAcpWorkReceipt[];
   /** `.ontology-atlas/map-analysis.jsonl`, which only the MCP server writes. */
   mapAnalysisRecord: MapAnalysisRecordState;
   fileHandles: Map<string, FileSystemFileHandle>;

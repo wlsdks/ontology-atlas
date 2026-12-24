@@ -30,23 +30,6 @@ describe('Changes page reads', () => {
     expect(screen.queryByText('No commits found in this period.')).toBeNull();
   });
 
-  it('ignores an older period response after the next scope has loaded', async () => {
-    const page = await openChanges();
-    await openOriginals();
-    fireEvent.click(screen.getByTestId('briefing-source-browser'));
-    await screen.findByTestId('briefing-ready');
-    page.bridge.probe.hold = true;
-    page.setMode('empty');
-    fireEvent.click(screen.getByRole('button', { name: 'Previous period' }));
-    await screen.findByTestId('briefing-status');
-    page.setMode('ready');
-    fireEvent.click(screen.getByRole('button', { name: 'Next period' }));
-    await screen.findByTestId('briefing-ready');
-    page.bridge.probe.release();
-    await waitFor(() => expect(page.bridge.probe.hold).toBe(false));
-    expect(screen.getByTestId('briefing-ready')).toBeInTheDocument();
-  });
-
   it('recovers an ungranted repository in one press of its named folder', async () => {
     const page = await openChanges();
     page.setMode('ungranted');
@@ -61,6 +44,16 @@ describe('Changes page reads', () => {
     fireEvent.click(within(stage).getByRole('button', { name: 'Choose storefront' }));
     await waitFor(() => expect(screen.queryByTestId('briefing-stage')).toBeNull());
     expect(range()).toBeInTheDocument();
+  });
+
+  it('says a choice lasts until Atlas quits when a newer Atlas wrote the code folders', async () => {
+    const page = await openChanges();
+    page.setMode('ungranted-newer');
+    refresh();
+    const stage = await screen.findByTestId('briefing-stage');
+    expect(stage).toHaveAttribute('data-briefing-state', 'ungranted');
+    expect(stage).toHaveTextContent('Choose storefront to read it until you quit Atlas.');
+    expect(stage).not.toHaveTextContent('every time after');
   });
 
   it('returns from another route to the same calendar range and selected comparison, until the head moves', async () => {

@@ -58,7 +58,7 @@ impl Fixture {
     fn read(&self, start: i64, end: i64) -> ChangeBriefing {
         measure_identity(|| self.identity(), start, end, || {})
     }
-    fn identity(&self) -> Result<Identity, String> {
+    fn identity(&self) -> Result<Identity, Refusal> {
         #[cfg(unix)]
         {
             identity(self.vault.to_str().unwrap(), "fixture")
@@ -524,6 +524,25 @@ fn source_root_replacement_invalidates_a_read_even_with_an_identical_head() {
     assert_eq!(result.status, "stale");
     assert!(result.commits.is_empty());
     assert!(result.net_paths.is_none());
+}
+
+#[test]
+fn a_folder_in_a_newer_atlass_list_answers_that_a_choice_lasts_until_quit() {
+    let f = Fixture::new();
+    let _scope = crate::vault::grants::EnforcedScope::beside_newer_sources(&f.root, &[&f.vault]);
+    let picked = git_source_briefing(f.source.to_string_lossy().into(), START, START + 10).unwrap();
+    assert_eq!(picked.status, "ungranted-newer");
+    assert_eq!(picked.source_root, f.source.to_string_lossy());
+    #[cfg(unix)]
+    {
+        let bound = f.read(START, START + 10);
+        assert_eq!(bound.status, "ungranted-newer");
+        assert_eq!(bound.source_root, f.source.to_string_lossy());
+    }
+    let releases = super::super::releases::git_source_releases(f.source.to_string_lossy().into());
+    let releases = serde_json::to_value(releases.unwrap()).unwrap();
+    assert_eq!(releases["status"], "ungranted-newer");
+    assert_eq!(releases["sourceRoot"], f.source.to_string_lossy().as_ref());
 }
 
 #[test]

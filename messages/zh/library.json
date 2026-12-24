@@ -304,6 +304,7 @@
       "sourceMissing": "文件已不在原处",
       "sourceUnreadable": "无法读取文件",
       "notOffered": "之后选择的文件取代了此列表",
+      "secretName": "文件名看起来像密码或密钥文件；如果是文档，请改名后重新添加",
       "destination": "无法写入 sources 文件夹",
       "permission": "权限被拒绝",
       "diskFull": "磁盘空间不足",
@@ -615,7 +616,7 @@
   },
   "find": {
     "searchLabel": "按文件名或路径筛选",
-    "searchHint": "更改搜索时保留选择。因筛选而隐藏的文档不会被记为跳过。",
+    "searchHint": "更改搜索时保留选择。被搜索隐藏的文件下次仍会推荐。",
     "searchCount": "共 {total, number} 个，显示 {visible, number} 个 · 已选 {selected, number} 个",
     "noMatches": "没有匹配的文件名或路径。",
     "clearSearch": "清除搜索",
@@ -843,10 +844,6 @@
     "capped": "部分来源因数量或大小超出上限，未搜索",
     "inside": "在文档内容中搜索"
   },
-  "conversation": {
-    "open": "对话",
-    "runningLabel": "打开对话。{agent} 仍在工作：{phase}。"
-  },
   "answers": {
     "title": "已保存的问题",
     "lede": "把答案、来源和未解决的问题放在一起保存。依据变化时再回来看。",
@@ -902,7 +899,6 @@
     }
   },
   "workspace": {
-    "aria": "Wiki 视图",
     "title": "Wiki",
     "sources": "来源",
     "wiki": "Wiki",

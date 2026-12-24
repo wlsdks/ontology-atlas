@@ -183,17 +183,27 @@ const handAssembledRoleSelectors = [
 ].map((selector) => ({ selector, message: handAssembledRoleMessage }));
 
 /*
- * A rejected promise turned into null, undefined or {} reads as "none" further on, so a screen
+ * A rejected promise, or a failed reply, turned into null, undefined or {} reads as "none" further on, so a screen
  * shows an empty or stale state for a read that failed. The failure stays a value until the
  * screen that words it.
  */
 const swallowedFailureMessage =
-  'A failure turned into null, undefined or {} reads as "none" on screen. Carry it as a failure value the screen words (a `failed` status, as useWorktreeLoad and useFilePulse do), let a call nothing waits on reject (`void call()`: WebviewErrorReporter writes it to the app log), or chain a queue with `.then(job, job)`. A site whose failure cannot matter says why: `// eslint-disable-next-line no-restricted-syntax -- <reason>`.';
+  'A failure turned into null, undefined or {} reads as "none" on screen. Carry it as a failure value the screen words (a `failed` status, as useWorktreeLoad and useFilePulse do), let a command nothing waits on reject (`void invoke()`: WebviewErrorReporter writes it to the app log; `call` never rejects, and Rust logs its failures), or chain a queue with `.then(job, job)`. A site whose failure cannot matter says why: `// eslint-disable-next-line no-restricted-syntax -- <reason>`.';
 const swallowedFailureSelectors = [
   "CallExpression[callee.property.name='catch'] > ArrowFunctionExpression[params.length=0][body.type='Literal'][body.raw='null']",
   "CallExpression[callee.property.name='catch'] > ArrowFunctionExpression[params.length=0][body.type='Identifier'][body.name='undefined']",
   "CallExpression[callee.property.name='catch'] > ArrowFunctionExpression[params.length=0][body.type='ObjectExpression'][body.properties.length=0]",
   "CallExpression[callee.property.name='catch'] > ArrowFunctionExpression[body.type='BlockStatement'][body.body.length=0]",
+  // A `Reply` or what a judge makes of one: `reply.kind === 'ok' ? reply.value : null`, and its mirrors.
+  ...[
+    ["===", "ok", "consequent", "alternate"],
+    ["!==", "ok", "alternate", "consequent"],
+    ["===", "failed", "alternate", "consequent"],
+    ["!==", "failed", "consequent", "alternate"],
+  ].flatMap(([operator, kind, kept, dropped]) => {
+    const asksKind = `ConditionalExpression[test.type='BinaryExpression'][test.operator='${operator}'][test.left.property.name='kind'][test.right.value='${kind}'][${kept}.property.name='value']`;
+    return [`${asksKind}[${dropped}.raw='null']`, `${asksKind}[${dropped}.type='Identifier'][${dropped}.name='undefined']`];
+  }),
 ].map((selector) => ({ selector, message: swallowedFailureMessage }));
 
 /*
@@ -321,8 +331,7 @@ export const colorLiteralSelectors = [
       'Design charter: no rgb()/rgba()/hsl() literals (template literal). Reference --color-* tokens via var().',
   },
   {
-    selector:
-      'JSXAttribute[name.name="style"] Property[key.name=/^(?:color|backgroundColor|background|borderColor|outlineColor|fill|stroke|caretColor|accentColor)$/] > Literal[value=/#[0-9a-fA-F]{3,8}/]',
+    selector: `Property[key.name=/^(?:color|background|backgroundColor|border(?:Top|Right|Bottom|Left)?(?:Color)?|outline|outlineColor|boxShadow|textShadow|textDecorationColor|fill|stroke|caretColor|accentColor)$/] :matches(Literal[value=/#[0-9a-fA-F]{3,8}/], TemplateElement[value.raw=/#[0-9a-fA-F]{3,8}/])`,
     message:
       'Design charter: no hex colors in an inline style; it creates no class, so the bracket-hex gate cannot see it. Reference --color-* tokens via var().',
   },
@@ -613,8 +622,8 @@ export const rampCoveredGlobs = ['src/**/*.{ts,tsx}'];
 
 /**
  * Files exempted from the ramp. The key is a file, never a directory glob, or new files beside it
- * would be exempt. tests/contract/typography/type-ramp-coverage.contract.test.ts checks the paths exist, debt
- * stays within the ledger, and the cover glob is not narrowed.
+ * would be exempt. tests/contract/typography/type-ramp-coverage.contract.test.ts checks that the list
+ * stays empty and that ESLint gives a path that does not exist yet every ramp selector.
  */
 export const rampDebtExemptions = [
   // Empty. A file put back here turns the ramp off for it; add a ramp step instead.
@@ -1022,6 +1031,7 @@ const eslintConfig = defineConfig([
           message:
             'Do not use the docs-surface decorative quarantine amber in the settings sheet (template literal). Use the --color-amber-source-* / --color-amber-source-text-* ladders.',
         },
+        ...colorLiteralSelectors,
         ...closureScopeSelectors,
         ...handAssembledRoleSelectors,
         ...swallowedFailureSelectors,

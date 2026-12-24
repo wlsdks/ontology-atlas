@@ -104,6 +104,17 @@ pub(crate) fn modified(path: &Path) -> Option<SystemTime> {
         .ok()
 }
 
+/// The Git folder of the checkout at `root` alone, where its `HEAD` and the log of it lie: the
+/// common directory in the main checkout, and a linked worktree's own record.
+pub(crate) fn checkout_dir(root: &Path) -> Option<PathBuf> {
+    let common = common_dir(root)?;
+    let Some(pointer) = read_admin_file(&root.join(".git")) else {
+        return Some(common);
+    };
+    let record = root.join(pointer.trim().strip_prefix("gitdir:")?.trim());
+    crate::verbatim::canonicalize(record).ok()
+}
+
 /// `.git` is the common directory in the main checkout; in a linked worktree it is a file naming
 /// that worktree's record, whose `commondir` leads back.
 pub(crate) fn common_dir(root: &Path) -> Option<PathBuf> {

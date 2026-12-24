@@ -1,13 +1,9 @@
 {
   "title": "コーディングエージェントを接続",
-  "subtitle": "接続したエージェントが、オントロジーを作成・更新します。",
   "close": "閉じる",
-  "statusConnected": "{agent}は{ago}にこのマップで作業しました。",
   "claudeCode": "Claude Code：「.mcp.json」",
   "codex": "Codex：コマンド1つ",
-  "previewLabel": "接続すると、エージェントはこのように読みます",
   "copyHandoff": "プロンプトをコピー",
-  "handoffCopied": "コピーしました",
   "step2Title": "エージェントを再起動",
   "step2Desc": "いま接続したエージェントを終了して、開き直してください。ほかはそのままで構いません。",
   "step3Title": "接続を確認",

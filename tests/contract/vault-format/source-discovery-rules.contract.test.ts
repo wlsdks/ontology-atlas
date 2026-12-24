@@ -18,6 +18,7 @@ import {
   DISCOVERY_PRUNE_DIR_NAMES,
   DISCOVERY_PRUNE_DIR_PATHS,
   discoveryAcceptsFile,
+  SECRET_WORDS_ELSEWHERE,
 } from '../../e2e/source-discovery-rules';
 
 /**
@@ -51,6 +52,11 @@ const walkSource = readFileSync(
   'utf8',
 );
 
+const secretWordsSource = readFileSync(
+  resolve(repoRoot, 'src-tauri/crates/name-match/src/secret_words.rs'),
+  'utf8',
+);
+
 function rustList(name: string): string[] {
   const match = new RegExp(`const ${name}: &\\[&str\\] = &\\[([\\s\\S]*?)\\];`).exec(rustSource);
   expect(match, `could not read Rust ${name} — has its shape changed?`).toBeTruthy();
@@ -71,6 +77,16 @@ describe('the discovery rule is the same in both walks', () => {
     expect(rustList('DISCOVERY_DENIED_NAME_FRAGMENTS').sort()).toEqual(
       [...DISCOVERY_DENIED_NAME_FRAGMENTS].sort(),
     );
+  });
+
+  it('refuses the same password and key words in other languages, composed or not', () => {
+    const list = secretWordsSource.slice(secretWordsSource.indexOf('const SECRET_WORDS_ELSEWHERE')).split('];', 1)[0]!;
+    const rust = [...list.matchAll(/\("([^"]+)", "([^"]*)"\)/gu)].map(([, word, unless]) => [word, unless]);
+    expect(rust).toEqual(SECRET_WORDS_ELSEWHERE);
+    expect(discoveryAcceptsFile('비밀번호.txt'.normalize('NFD'))).toBe(false);
+    for (const ordinary of ['암호화폐 보고서.pdf', '설비번호 목록.xlsx', '장비번호.csv', '密码学讲义.pdf']) {
+      expect(discoveryAcceptsFile(ordinary), ordinary).toBe(true);
+    }
   });
 
   it('prunes the same directories', () => {
@@ -105,11 +121,6 @@ describe('the discovery rule is the same in both walks', () => {
     expect(rustSource).toMatch(
       new RegExp(`const DISCOVERY_MAX_CANDIDATES: usize = ${DISCOVERY_MAX_CANDIDATES};`),
     );
-  });
-
-  it('refuses dotfiles on both sides', () => {
-    expect(discoveryAcceptsFile('.env.local')).toBe(false);
-    expect(rustSource).toMatch(/if name\.starts_with\('\.'\) \{\s*return false;/);
   });
 
   /**

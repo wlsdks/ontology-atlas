@@ -1,16 +1,23 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { useLayoutEffect } from "react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { Disclosure } from "./disclosure";
+import { RowDisclosure } from "./row-disclosure";
 
 describe("Disclosure", () => {
   it("makes closing content inert in the same commit", () => {
-    render(<Disclosure summary="Provenance" summaryTestId="toggle" open><p>Body</p></Disclosure>);
-    const toggle = screen.getByTestId("toggle");
-    act(() => fireEvent.click(toggle));
-    const box = document.getElementById(toggle.getAttribute("aria-controls") ?? "");
-    expect(box?.getAttribute("data-state")).toBe("closed");
-    expect(box?.hasAttribute("inert")).toBe(true);
+    const commits: [open: boolean, inert: boolean | undefined][] = [];
+    // A parent's layout effect runs after each commit and before any effect could correct it.
+    function Row({ open }: { open: boolean }) {
+      useLayoutEffect(() => {
+        commits.push([open, document.getElementById("row")?.hasAttribute("inert")]);
+      });
+      return <RowDisclosure id="row" open={open}><p>Body</p></RowDisclosure>;
+    }
+    const { rerender } = render(<Row open />);
+    rerender(<Row open={false} />);
+    expect(commits).toEqual([[true, false], [false, true]]);
   });
 
   it.each([false, true])("exposes and reverses the labelled state (animated: %s)", (animated) => {

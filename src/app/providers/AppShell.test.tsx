@@ -39,6 +39,7 @@ vi.mock("@/features/acp-doctor", async (importOriginal) => ({
 vi.mock("use-intl", () => ({
   useTranslations: () => Object.assign((key: string) => key, { rich: (key: string) => key, has: () => false }),
   useLocale: () => "ko",
+  useFormatter: () => ({ list: (names: string[]) => names.join(", ") }),
 }));
 
 vi.mock("@/entities/vault-session/model/use-agent-server", async (importOriginal) => ({
@@ -159,20 +160,7 @@ describe("AppShell rail utility tier", () => {
     );
 
     const tier = screen.getByTestId("app-nav-rail-utility-tier");
-    // Composition, not child count: web-only tiles may join the tier.
-    expect(screen.queryByTestId("app-nav-rail-agent-status")).not.toBeInTheDocument();
     expect(tier.querySelector("details")).not.toBeNull();
-  });
-
-  it("renders no git utility tile because git is a destination", () => {
-    render(
-      <AppShell>
-        <div>page</div>
-      </AppShell>,
-    );
-
-    // This file's `Link` mock renders children only, so the destination's test id is absent here.
-    expect(screen.queryByTestId("app-nav-rail-git-tile")).not.toBeInTheDocument();
   });
 });
 
@@ -299,15 +287,6 @@ describe("shell column owns the viewport", () => {
       slot?.className,
       "direct children must not shrink; making each page remember shrink-0 regresses on the next screen",
     ).toContain("[&>*]:shrink-0");
-  });
-
-  it("renders no built-in terminal handle", () => {
-    render(
-      <AppShell>
-        <div>page</div>
-      </AppShell>,
-    );
-    expect(screen.queryByTestId("agent-terminal-handle")).not.toBeInTheDocument();
   });
 });
 

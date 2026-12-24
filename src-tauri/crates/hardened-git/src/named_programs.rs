@@ -26,6 +26,8 @@ pub(crate) struct NamedPrograms {
     pub(crate) emptied: BTreeSet<String>,
     pub(crate) alternate_refs_command: bool,
     pub(crate) recent_objects_hook: bool,
+    /// Whether one signs commits, as `gpg.program` does.
+    pub(crate) signer: bool,
     /// The first setting that names a program for connecting, signing in, signing or moving files:
     /// people set them per repository, and without them their fetch or signature fails without a
     /// word, so this crate turns none of them off. [`crate::repository_network_program`] names the
@@ -36,8 +38,16 @@ pub(crate) struct NamedPrograms {
     /// Files `git` reads whole that the config names.
     named_texts: NamedTexts,
     pub(crate) included: Included,
-    /// A read of these came back without an answer of `git`'s, so they hold for one run only.
-    is_unanswered: bool,
+    answered: Answered,
+}
+
+/// How much of what was asked about the programs `git` answered.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum Answered {
+    #[default]
+    Whole,
+    /// A read came back without an answer of `git`'s, so they hold for one run only.
+    InPart,
 }
 
 /// Whether the config includes other files, which then have a say as well.
@@ -84,10 +94,14 @@ impl NamedPrograms {
             }
             programs.add(&entry)
         })?;
-        programs.is_unanswered = !is_answered;
+        if !is_answered {
+            programs.answered = Answered::InPart;
+        }
         for setting in names_text {
             let text = named_by(setting, place, environment)?;
-            programs.is_unanswered |= !text.is_sure;
+            if !text.is_sure {
+                programs.answered = Answered::InPart;
+            }
             if let Some(path) = text.path {
                 programs.named_texts.insert(setting, path);
             }
@@ -117,6 +131,7 @@ impl NamedPrograms {
                 return Ok(());
             }
             b"credential" | b"gpg" => {
+                self.signer |= section == b"gpg";
                 self.name_network_program(entry.key);
                 return Ok(());
             }
@@ -213,7 +228,7 @@ impl NamedPrograms {
 
     /// Whether the text of the config alone decides them.
     fn may_be_kept(&self) -> bool {
-        !self.is_unanswered && !self.include_other_files()
+        self.answered == Answered::Whole && !self.include_other_files()
     }
 
     /// Adds what `other`, the repository in `folder` inside this one, names. Its merge drivers stay

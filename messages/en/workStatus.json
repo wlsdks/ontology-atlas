@@ -25,8 +25,11 @@
     "fallback": "Until it can, Atlas cannot say which session waits for you. It tries again within 10 seconds.",
     "reason": {
       "timedOut": "{tool} did not answer within 5 seconds.",
+      "late": "this folder did not answer in time.",
       "failed": "{tool} ended with an error.",
-      "unknownForm": "The list was in a form Atlas does not know; a newer {tool} may have changed it."
+      "unknownForm": "The list was in a form Atlas does not know; a newer {tool} may have changed it.",
+      "refused": "Atlas could not read which programs run.",
+      "atlasFailed": "something went wrong inside Atlas."
     }
   },
   "reads": {
@@ -86,6 +89,7 @@
   },
   "unreadable": "{repo} was not read",
   "unreadableBody": "Choose the repository folder again so Atlas may read it on this Mac.",
+  "lateBody": "Git did not finish reading it within 30 seconds. Atlas keeps trying.",
   "noAgentHere": {
     "title": "No coding agent on this computer yet",
     "action": "Set up an agent"
@@ -170,6 +174,7 @@
       "stopped": ":{port} stopped",
       "notStopped": "Nothing was stopped on :{port}. Try again.",
       "stillRunning": "Port :{port} is still in use. If the server still runs, stop it in the terminal of session {number}.",
+      "endedUnchecked": "The server on :{port} ended. Atlas could not check whether something it started still uses the port.",
       "memory": "About {memory} comes back.",
       "step": "Session {number} is running {command} now.",
       "stopping": "Stopping…",
@@ -188,6 +193,7 @@
     "title": "See where your agents work",
     "chooseBody": "Connect your code folder to see which agent works in each worktree and what it changes.",
     "ungrantedBody": "Choose {name} once on this computer to see which agent works in each worktree and what it changes.",
+    "ungrantedNewerBody": "A newer Atlas wrote the list of code folders you chose, so this Atlas keeps it as it is. Choose {name} to read it until you quit Atlas.",
     "chooseNamed": "Choose {name}"
   },
   "cleanup": {
@@ -418,6 +424,8 @@
     "offBody": "When on, Atlas reads Claude Code's session list on this computer. It writes and sends nothing.",
     "offAction": "Turn on session status",
     "unreadTitle": "Atlas could not read which agents work",
+    "unreadBody": "Until it can, Atlas cannot say which session waits for you. It tries again within about a minute.",
+    "stoppedBody": "Atlas no longer reads the agents, so it cannot say which session waits for you. Quit Atlas and open it again.",
     "copy": "Copy command",
     "copied": "Copied",
     "copyFailed": "Not copied",

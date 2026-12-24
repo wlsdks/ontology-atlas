@@ -36,7 +36,7 @@ fn a_newer_undo_record_is_kept_as_it_is() {
     }
     assert!(matches!(
         store.changes("newer"),
-        Err(UndoError::Io(error)) if error.to_string().contains("newer Atlas")
+        Err(UndoError::WrittenByNewerAtlas)
     ));
     assert_eq!(fs::read(&newer).unwrap(), NEWER_RECORD);
 }

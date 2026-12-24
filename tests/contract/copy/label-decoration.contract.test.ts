@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -89,34 +89,22 @@ describe("label decoration — an arrow only when it carries information", () =>
     return source.slice(endIndex).replace(/^\s+/, "").startsWith("</");
   }
 
-  function collectSourceFiles(dir: string, out: string[]): void {
-    for (const entry of readdirSync(dir)) {
-      if (entry === "node_modules" || entry.startsWith(".")) continue;
-      const full = join(dir, entry);
-      if (statSync(full).isDirectory()) {
-        collectSourceFiles(full, out);
-        continue;
-      }
-      if (!full.endsWith(".tsx")) continue;
-      if (full.includes(".test.") || full.includes(".spec.")) continue;
-      out.push(full);
-    }
-  }
+  const sources = readdirSync(join(process.cwd(), "src"), { recursive: true })
+    .map(String)
+    .filter((file) => file.endsWith(".tsx") && !/\.(?:test|spec)\./.test(file))
+    .map((file) => ({ file: `src/${file}`, source: readFileSync(join(process.cwd(), "src", file), "utf8") }));
+
+  it("reads the product's screens, so a scan below cannot pass over nothing", () => {
+    expect(sources.length).toBeGreaterThan(100);
+  });
 
   it("JSX markup also has no undeclared decorative arrow", () => {
-    const files: string[] = [];
-    for (const root of ["src", "app"]) collectSourceFiles(join(process.cwd(), root), files);
-
-    // Gate liveness — a scan reading 0 files is a defect, not "no violations".
-    expect(files.length).toBeGreaterThan(100);
-
     const offences: string[] = [];
-    for (const file of files) {
-      const source = readFileSync(file, "utf8");
+    for (const { file, source } of sources) {
       for (const match of source.matchAll(DECORATIVE_GLYPH_NODE)) {
         if (match[2].includes(EXTERNAL_MARKER)) continue;
         const line = source.slice(0, match.index).split("\n").length;
-        offences.push(`  ${file.replace(process.cwd() + "/", "")}:${line} — <${match[1]}>`);
+        offences.push(`  ${file}:${line} — <${match[1]}>`);
       }
     }
 
@@ -131,19 +119,14 @@ describe("label decoration — an arrow only when it carries information", () =>
   });
 
   it("no arrow element is attached to the end of a label (a mid-text data arrow passes)", () => {
-    const files: string[] = [];
-    for (const root of ["src", "app"]) collectSourceFiles(join(process.cwd(), root), files);
-    expect(files.length).toBeGreaterThan(100);
-
     const offences: string[] = [];
-    for (const file of files) {
-      const source = readFileSync(file, "utf8");
+    for (const { file, source } of sources) {
       for (const match of source.matchAll(LONE_ARROW_NODE)) {
         if (match[2].includes(EXTERNAL_MARKER)) continue;
         if (!isTrailingArrow(source, match.index + match[0].length)) continue;
         const line = source.slice(0, match.index).split("\n").length;
         offences.push(
-          `  ${file.replace(process.cwd() + "/", "")}:${line} — <${match[1]}>${match[3]}`,
+          `  ${file}:${line} — <${match[1]}>${match[3]}`,
         );
       }
     }
@@ -157,37 +140,26 @@ describe("label decoration — an arrow only when it carries information", () =>
     ).toEqual([]);
   });
 
-  function externalMarkerSitsOnExternalLink(source: string): boolean {
-    if (!source.includes(EXTERNAL_MARKER)) return true;
-    return source.includes('target="_blank"');
+  /** Whether each marker's own link, the last `<a` or `<Link` opened before it, leaves the app. */
+  function markersOnExternalLinks(source: string): boolean {
+    return [...source.matchAll(new RegExp(EXTERNAL_MARKER, "g"))].every((marker) => {
+      const link = [...source.slice(0, marker.index).matchAll(/<(?:a|Link)\b/g)].at(-1);
+      return link !== undefined && source.slice(link.index, marker.index).includes('target="_blank"');
+    });
   }
 
   it("a declared external-link marker sits only on links that really leave the app", () => {
-    const files: string[] = [];
-    for (const root of ["src", "app"]) collectSourceFiles(join(process.cwd(), root), files);
-    // The idling guard is applied to the **scanned set** — zero users of the exception
-    // is not a defect.
-    expect(files.length).toBeGreaterThan(100);
-
-    const offences = files.filter((file) => !externalMarkerSitsOnExternalLink(readFileSync(file, "utf8")));
-    expect(
-      offences.map((f) => f.replace(process.cwd() + "/", "")),
-      `the external-link marker (${EXTERNAL_MARKER}) is attached only to target="_blank" links.`,
-    ).toEqual([]);
+    const offences = sources.filter(({ source }) => !markersOnExternalLinks(source)).map(({ file }) => file);
+    expect(offences, `${EXTERNAL_MARKER} belongs inside a target="_blank" link`).toEqual([]);
   });
 
-  it("the marker-scope gate really catches violations — the detector is alive even with zero consumers", () => {
-    // Violation — attaching the marker to an in-app link to sneak a decorative arrow
-    // through.
-    expect(
-      externalMarkerSitsOnExternalLink('<Link href="/topology"><span data-external-link-marker>↗</span>{label}</Link>'),
-    ).toBe(false);
-    // Clean — a link that leaves the app.
-    expect(
-      externalMarkerSitsOnExternalLink('<a href="https://x" target="_blank"><span data-external-link-marker>↗</span>{label}</a>'),
-    ).toBe(true);
-    // A file that never uses the marker is out of scope for this rule.
-    expect(externalMarkerSitsOnExternalLink('<Link href="/topology">{label}</Link>')).toBe(true);
+  it("the marker gate judges the link the marker is in, not the rest of the file", () => {
+    const inApp = '<Link to="/topology"><span data-external-link-marker>↗</span>{label}</Link>';
+    const leaves = '<a href="https://x" target="_blank"><span data-external-link-marker>↗</span>{label}</a>';
+    expect(markersOnExternalLinks(inApp)).toBe(false);
+    expect(markersOnExternalLinks(leaves)).toBe(true);
+    expect(markersOnExternalLinks(leaves + inApp)).toBe(false);
+    expect(markersOnExternalLinks('<Link to="/topology">{label}</Link>')).toBe(true);
   });
 
   it("the JSX gate really catches violations", () => {

@@ -1,11 +1,4 @@
-type OntologyChangeOperation =
-  | 'create'
-  | 'update'
-  | 'relate'
-  | 'remove'
-  | 'rename'
-  | 'merge'
-  | 'write';
+import { OPERATION_OF_WRITE_TOOL, type OntologyChangeOperation } from '@/shared/lib/meaning-transition/ontology-change-operation';
 
 interface OntologyChangeField {
   key: string;
@@ -129,7 +122,7 @@ export function buildOntologyChangeSet(
       const relation = { from, to, type, ...(text(rawInput.why) ? { why: text(rawInput.why)! } : {}) };
       return withItems({
         toolName,
-        operation: 'relate',
+        operation: OPERATION_OF_WRITE_TOOL[toolName],
         exact: true,
         destructive: false,
       }, [item(toolName, 0, { target: from, exact: true, relation })]);
@@ -155,7 +148,7 @@ export function buildOntologyChangeSet(
     });
     return withItems({
       toolName,
-      operation: 'relate',
+      operation: OPERATION_OF_WRITE_TOOL[toolName],
       exact: items.length > 0 && items.every((entry) => entry.exact),
       destructive: false,
     }, items);
@@ -168,7 +161,7 @@ export function buildOntologyChangeSet(
     const exact = Boolean(target && text(rawInput.kind) && text(rawInput.title));
     return withItems({
       toolName,
-      operation: 'create',
+      operation: OPERATION_OF_WRITE_TOOL[toolName],
       exact,
       destructive: false,
     }, [item(toolName, 0, { target, exact, fields })]);
@@ -188,7 +181,7 @@ export function buildOntologyChangeSet(
     });
     return withItems({
       toolName,
-      operation: 'create',
+      operation: OPERATION_OF_WRITE_TOOL[toolName],
       exact: items.length > 0 && items.every((entry) => entry.exact),
       destructive: false,
     }, items);
@@ -203,7 +196,7 @@ export function buildOntologyChangeSet(
     ];
     return withItems({
       toolName,
-      operation: 'update',
+      operation: OPERATION_OF_WRITE_TOOL[toolName],
       exact: Boolean(target),
       destructive: false,
     }, [item(toolName, 0, { target, exact: Boolean(target), fields })]);
@@ -211,13 +204,9 @@ export function buildOntologyChangeSet(
 
   const operation: OntologyChangeOperation = toolName.includes('relation')
     ? destructive ? 'remove' : 'relate'
-    : toolName === 'rename_concept'
-      ? 'rename'
-      : toolName === 'merge_concepts'
-        ? 'merge'
-        : destructive
-          ? 'remove'
-          : 'write';
+    : toolName === 'rename_concept' || toolName === 'merge_concepts'
+      ? OPERATION_OF_WRITE_TOOL[toolName]
+      : destructive ? 'remove' : 'write';
   /* The key naming the target (`slug`, `from`, `projectSlug`) is not a changed field. */
   const targetKey = (['slug', 'from', 'projectSlug'] as const).find((key) => text(rawInput[key]));
   const target = targetKey ? text(rawInput[targetKey]) : null;

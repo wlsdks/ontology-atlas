@@ -18,6 +18,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const PACKAGE = 'docs/architecture';
 const RULEBOOK = `${PACKAGE}/detail/rulebook.md`;
 const JOINTS = `${PACKAGE}/detail/joints.md`;
+const BUDGETS = `${PACKAGE}/quality-and-budgets.md`;
 
 /** Fewer than these mean the walk or a table's shape broke, not that the package is clean. */
 export const AT_LEAST = Object.freeze({ files: 25, rows: 250, joints: 16, checkFiles: 1_000 });
@@ -228,16 +229,20 @@ function goneTests(waits, checks) {
   });
 }
 
-/** R-CHECK-1's other half: each enforced rule is named by the check or the lint that holds it. */
+/**
+ * R-CHECK-1's other half: each enforced rule is named by the check or the lint that holds it. A row
+ * whose message is "that of X" is held by the check that prints X.
+ */
 export function enforcedRowProblems(rows, checks, lints, waiting = ID_NOT_PRINTED_YET) {
   const held = new Set([...Object.values(checks).flatMap((text) => printedIds(text).map(({ id }) => id)), ...lints.filter((lint) => !lint.off).map(({ id }) => id)]);
   const known = new Set(rows.map((row) => row.id));
+  const printsFor = (row) => new RegExp(`^that of (${ID})\\b`).exec(row.message)?.[1] ?? row.id;
   return [
     ...lints.filter((lint) => lint.off).map((lint) => `[R-CHECK-1] ${lint.id} is named beside a lint that holds nothing: ${lint.off} (${lint.at})`),
     ...lints.filter((lint) => !known.has(lint.id)).map((lint) => `[R-CHECK-1] a lint names \`[${lint.id}]\`, which the rulebook does not hold: ${lint.at}`),
     ...rows
-      .filter((row) => row.state === 'enforced' && !held.has(row.id) && !Object.hasOwn(waiting, row.id))
-      .map((row) => `[R-CHECK-1] ${row.id} is enforced and no check prints its id: start the failure message of the check that holds it with \`[${row.id}] \`, or correct the row's state (${RULEBOOK}:${row.line})`),
+      .filter((row) => row.state === 'enforced' && !held.has(row.id) && !held.has(printsFor(row)) && !Object.hasOwn(waiting, row.id))
+      .map((row) => `[R-CHECK-1] ${row.id} is enforced and no check prints its id: start the failure message of the check that holds it with \`[${printsFor(row)}] \`, or correct the row's state (${RULEBOOK}:${row.line})`),
     ...Object.keys(waiting)
       .filter((id) => held.has(id) || rows.find((row) => row.id === id)?.state !== 'enforced')
       .map((id) => `[R-CHECK-1] ${id} is in ID_NOT_PRINTED_YET and waits for nothing: remove its entry`),
@@ -267,6 +272,17 @@ export function printedIdProblems(rows, checks) {
     printedIds(text)
       .filter(({ id }) => !held.has(id))
       .map(({ id, line }) => `[R-CHECK-1] check prints \`[${id}]\`, which the rulebook does not hold: ${file}:${line}. Give the rule its row; where the text is data and no message, keep the bracket and the id apart in it (\`['[', '${id}] '].join('')\`)`));
+}
+
+/** The other half of R-NAME-18, whose shape a Rust test holds: the budget a crate's `limits.rs` cites exists. */
+export function citedBudgetProblems(budgets, checks) {
+  const held = new Set([...budgets.matchAll(/^\| \*\*(Q\d+)\*\* \|/gm)].map((match) => match[1]));
+  return Object.entries(checks)
+    .filter(([file]) => /^src-tauri\/crates\/[^/]+\/src\/limits\.rs$/.test(file))
+    .flatMap(([file, text]) =>
+      [...text.matchAll(/; \/\/ (Q\d+)$/gm)]
+        .filter((match) => !held.has(match[1]))
+        .map((match) => `[R-NAME-18] ${file}:${lineAt(text, match.index)} cites ${match[1]}, which ${BUDGETS} does not hold: cite its budget, or say \`// not a budget: <reason>\``));
 }
 
 function readPackage(root) {
@@ -303,7 +319,7 @@ export function check(files, checks, lints) {
   const idle = Object.entries(AT_LEAST)
     .filter(([what, least]) => counts[what] < least)
     .map(([what, least]) => `[R-TEST-14] check \`architecture:check\` read only ${counts[what]} ${what}, at least ${least} are expected: the walk or a table's shape is broken`);
-  return { counts, problems: [...idle, ...packageProblems(files), ...countProblems(files[RULEBOOK] ?? ''), ...joints.problems, ...printedIdProblems(rows, checks), ...enforcedRowProblems(rows, checks, lints), ...unprovenScripts(checks)] };
+  return { counts, problems: [...idle, ...packageProblems(files), ...countProblems(files[RULEBOOK] ?? ''), ...joints.problems, ...printedIdProblems(rows, checks), ...enforcedRowProblems(rows, checks, lints), ...unprovenScripts(checks), ...citedBudgetProblems(files[BUDGETS] ?? '', checks)] };
 }
 
 /** What `--rule` prints: the sentence as its owner states it, where, and the row's state. */

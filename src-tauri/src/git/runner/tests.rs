@@ -431,7 +431,9 @@ fn the_snapshot_commit_still_runs_a_rejecting_pre_commit_hook() {
     fs::write(repo.join("note.md"), b"# two\n").unwrap();
     plain_git(&repo, &["add", "-A"]);
 
-    let run = run_git(&repo, &["commit", "-m", "snapshot"]).unwrap();
+    // As the snapshot starts it: a commit through `run_git` is one Atlas makes by itself.
+    let minute = std::time::Duration::from_secs(60);
+    let run = run_git_with_deadline(&repo, &["commit", "-m", "snapshot"], minute).unwrap();
     assert!(
         marker.exists(),
         "the commit must run the user's pre-commit hook"

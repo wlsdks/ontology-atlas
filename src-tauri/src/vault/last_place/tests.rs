@@ -200,33 +200,38 @@ fn forgetting_a_folder_deletes_its_record_alone() {
     assert!(!path.exists());
 }
 
+/// Every folder's record is in one file: a write that read it before another one landed would save
+/// it again without that folder's place.
 #[test]
-fn the_last_of_two_writes_wins() {
+fn folders_written_at_the_same_moment_each_keep_their_place() {
     let folder = tempfile::tempdir().unwrap();
-    let (store, _) = store_in(folder.path());
-    let root = Path::new("/vault");
-    let threads: Vec<_> = (0..2_u64)
-        .map(|n| {
-            let path = folder.path().join("data").join("last-places.json");
-            std::thread::spawn(move || {
+    let store = || store_in(folder.path()).0;
+    let root = |n: usize| PathBuf::from(format!("/vault-{n}"));
+    let at_once = std::sync::Barrier::new(RECORDS_KEPT);
+    std::thread::scope(|threads| {
+        for n in 0..RECORDS_KEPT {
+            let at_once = &at_once;
+            threads.spawn(move || {
+                // Each command opens the store anew, so nothing one of them holds orders the writes.
+                let store = store();
                 let mut place = sample();
                 place.place.insert("p".into(), format!("capability:c{n}"));
-                PlacesStore::at(path)
-                    .write(Path::new("/vault"), place, 10 + n)
-                    .unwrap();
-            })
-        })
-        .collect();
-    for thread in threads {
-        thread.join().unwrap();
+                at_once.wait();
+                store.write(&root(n), place, 10).unwrap();
+            });
+        }
+    });
+    for n in 0..RECORDS_KEPT {
+        let read = store().read(&root(n));
+        assert_eq!(
+            read.as_ref()
+                .and_then(|read| read.place.get("p"))
+                .map(String::as_str),
+            Some(format!("capability:c{n}").as_str()),
+            "the place of folder {n} was lost"
+        );
+        assert_eq!(read.unwrap().cameras, sample().cameras);
     }
-    let read = store.read(root).unwrap();
-    // Whichever took the lock last is what stays, whole.
-    assert!(matches!(
-        read.place.get("p").map(String::as_str),
-        Some("capability:c0" | "capability:c1")
-    ));
-    assert_eq!(read.cameras, sample().cameras);
 }
 
 #[test]
@@ -318,10 +323,10 @@ fn another_builds_places_go_once_no_build_opened_them_for_thirty_days() {
     opened(&stale, 31);
     opened(&foreign, 31);
     opened(&shared, 31);
-    store.prune_other_formats(std::time::SystemTime::now());
+    super::initialize(shared.clone());
     assert!(recent.exists());
     assert!(!stale.parent().unwrap().exists());
     assert!(foreign.exists(), "a file no build writes is left");
-    assert!(!shared.exists());
+    assert!(shared.exists(), "no format's own folder holds it");
     assert!(store.read(Path::new("/vault")).is_some());
 }

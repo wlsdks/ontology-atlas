@@ -61,10 +61,6 @@ env:
 jobs:
   changes:
     name: E2E impact plan
-    permissions:
-      contents: read
-      checks: read
-      pull-requests: read
     runs-on: ubuntu-latest
     # budget: 35s
     timeout-minutes: 2
@@ -83,7 +79,6 @@ jobs:
       - name: Build impact plan
         id: impact
         env:
-          GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           PLAN_FROM: ${{ inputs.plan_from }}
         run: |
@@ -155,14 +150,18 @@ jobs:
 
       - name: Name what the program is built from
         id: inputs
-        run: echo "digest=$(node scripts/packaging/build-site-data.mjs --inputs-digest)" >> "$GITHUB_OUTPUT"
+        run: |
+          digest="$(node scripts/ci/program-inputs.mjs digest --program=site-data)"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
       # The key is the digest alone: a program of other sources is never restored.
       - name: Cache the program
         id: program
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: src-tauri/target/local/site-data
+          path: |
+            src-tauri/target/local/site-data
+            src-tauri/target/local/site-data.inputs
           key: site-data-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.digest }}
 
       - name: Install the pinned Rust toolchain
@@ -172,7 +171,12 @@ jobs:
 
       - name: Build the program
         if: steps.program.outputs.cache-hit != 'true'
-        run: node scripts/packaging/build-site-data.mjs
+        run: |
+          node scripts/packaging/build-site-data.mjs
+          node scripts/ci/program-inputs.mjs record --program=site-data
+
+      - name: Refuse a program of other sources
+        run: node scripts/ci/program-inputs.mjs check --program=site-data
 
       - name: Hand the program to the browser jobs
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7

@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -22,11 +25,37 @@ describe('persona-ask', () => {
     assert.match(questions, /^1\. \*\*First second\.\*\*/);
   });
 
-  it('keeps the designer intent out of the prompt and adds one extra question when asked', () => {
+  it('names the image and adds one extra question when asked', () => {
     const { questions } = readPanel(PANEL);
     const prompt = personaPrompt({ images: ['1-four.png'], questions, ask: 'Would you press Enter?' });
     assert.match(prompt, /1-four\.png/);
     assert.match(prompt, /6\. Would you press Enter\?/);
-    assert.doesNotMatch(prompt, /intended hero|intended first action|build sheet/i);
+  });
+
+  it('starts a persona that can only read the image, outside the repository', () => {
+    const folder = realpathSync(mkdtempSync(join(tmpdir(), 'persona-ask-test-')));
+    try {
+      // Stands in for `claude`: its answer is how it was started, so no model is asked.
+      writeFileSync(join(folder, 'claude'), `#!${process.execPath}
+const seen = { args: process.argv.slice(2), cwd: process.cwd(), files: require('node:fs').readdirSync('.') };
+console.log(JSON.stringify({ result: JSON.stringify(seen) }));
+`, { mode: 0o755 });
+      writeFileSync(join(folder, 'screen.png'), '');
+      const run = spawnSync(process.execPath, [fileURLToPath(new URL('persona-ask.mjs', import.meta.url)), `--image=${join(folder, 'screen.png')}`, '--persona=map-reader'], {
+        encoding: 'utf8',
+        env: { ...process.env, PATH: `${folder}${delimiter}${process.env.PATH}`, TMPDIR: folder },
+      });
+      assert.equal(run.status, 0, run.stderr);
+      const seen = JSON.parse(run.stdout.slice(run.stdout.indexOf('{')));
+      const given = (option) => seen.args[seen.args.indexOf(option) + 1];
+      assert.deepEqual(seen.files, ['1-screen.png']);
+      assert.equal(seen.cwd.startsWith(process.cwd()), false, seen.cwd);
+      assert.match(given('--system-prompt'), /^You are a /);
+      assert.equal(given('--tools'), 'Read');
+      assert.equal(given('--setting-sources'), 'project');
+      assert.ok(seen.args.includes('--strict-mcp-config'));
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 });

@@ -99,6 +99,11 @@ export function describeLintTurn(finalText: string | null): string {
   return known.map(([name, n]) => `${name} ${n}`).join(" · ");
 }
 
+/** Whether a lint line states that nothing was found. A count it leaves out is unknown, never zero. */
+export function lintLineIsClean(summary: string): boolean {
+  return summary === "disagreement 0 · superseded 0 · missing-link 0 · name-without-page 0";
+}
+
 /**
  * Appends one entry, rewriting the small file whole, since a partial stream append tears a line. The
  * log is an agent's and a person's file too: a line either wrote meanwhile is read again and kept, and

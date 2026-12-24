@@ -49,7 +49,7 @@ describe('organizationWriteDecision', () => {
     expect(reads.judge).toHaveBeenCalledWith(ROOT, PATH, 'title: Claims lead\n');
   });
 
-  it('refuses only what the crate refuses, one sentence each', async () => {
+  it('refuses only what the crate refuses, naming the file and each problem', async () => {
     const reads = judge({ judge: vi.fn(async () => ({
       refused: [
         { where: 'organization/roles/lead claim 2', code: 'ruling-changed', detail: '' },
@@ -58,8 +58,11 @@ describe('organizationWriteDecision', () => {
       setAside: [{ where: 'organization/roles/lead claim 1', code: 'quote-not-in-source', detail: 'I lead claims' }],
     })) });
     expect(await organizationWriteDecision(request(`${ROOT}/${PATH}`, { content: 'x' }), ROOT, reads)).toEqual({
-      reject: 'organization/roles/lead claim 2: do not add or remove ruled_out; only a person does.\n'
-        + "organization/roles/lead: the file on disk cannot be read as an organization document, so Atlas cannot tell whether a ruling or the person's reading would be lost; ask the person.",
+      reject: PATH,
+      because: { problems: [
+        { where: 'organization/roles/lead claim 2', code: 'ruling-changed', detail: '' },
+        { where: 'organization/roles/lead', code: 'current-unreadable', detail: 'bad yaml' },
+      ] },
     });
   });
 
@@ -82,11 +85,12 @@ describe('organizationWriteDecision', () => {
     expect(await organizationWriteDecision(request(`${ROOT}/${PATH}`, { content: 'x' }), ROOT, reads)).toEqual({ fits: PATH });
   });
 
-  it('sends a deliverable to the crate and refuses a change under ## Mine with its own advice', async () => {
+  it('sends a deliverable to the crate and refuses a change under ## Mine', async () => {
     const DELIVERABLE = 'deliverables/2026-12-04-weekly.md';
     const reads = judge({ judge: vi.fn(async () => ({ refused: [{ where: DELIVERABLE, code: 'mine-changed', detail: 'an agent never writes under ## Mine' }], setAside: [] })) });
     expect(await organizationWriteDecision(request(`${ROOT}/${DELIVERABLE}`, { content: 'x' }), ROOT, reads)).toEqual({
-      reject: `${DELIVERABLE}: do not write under ## Mine; it belongs to the person. Leave it exactly as it is on disk.`,
+      reject: DELIVERABLE,
+      because: { problems: [{ where: DELIVERABLE, code: 'mine-changed', detail: 'an agent never writes under ## Mine' }] },
     });
     expect(reads.judge).toHaveBeenCalledWith(ROOT, DELIVERABLE, 'x');
   });

@@ -54,7 +54,7 @@ fn texts() -> Texts {
 /// Monitor counts it.
 #[cfg(target_os = "macos")]
 fn footprint_of(pid: u32) -> (f64, f64) {
-    crate::system_calls::macos::processes::footprint_mib(pid)
+    machine_calls::macos::processes::footprint_mib(pid).unwrap()
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -70,7 +70,7 @@ fn footprint() -> (f64, f64) {
 #[cfg(unix)]
 fn exists(pid: u32) -> bool {
     // Signal 0 only checks that the process exists.
-    crate::child_process::signal::process_is_signallable(pid)
+    machine_calls::signal::process_is_signallable(pid)
 }
 
 #[cfg(not(unix))]

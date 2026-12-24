@@ -7,12 +7,12 @@
  * exact pin of its YAML writer), and the file itself.
  */
 export const CHECK_PROGRAMS_INPUTS = Object.freeze([
-  /^scripts\/ci\/(?:check-programs|classify-change|merge-smoke-specs|plan-base|reviewed-main-push|run-ci-lane|rust-impact|rust-test-crates|suggest-focused-checks)\.mjs$/,
-  /^scripts\/lib\/ci\/(?:check-passes|check-steps|comment-only-change|focused-check-suggestions|focused-checks-proof|package-script-files|playwright-server-owner|quarantine|reviewed-main-push|rust-named-paths|step-output|watched-step|kept-passes\/[a-z-]+)\.mjs$/,
+  /^scripts\/ci\/(?:check-programs|classify-change|merge-smoke-specs|plan-base|run-ci-lane|rust-impact|rust-macos-files|rust-test-crates|suggest-focused-checks)\.mjs$/,
+  /^scripts\/lib\/ci\/(?:check-passes|check-steps|comment-only-change|focused-check-suggestions|focused-checks-proof|package-script-files|playwright-server-owner|quarantine|rust-named-paths|step-output|watched-step|kept-passes\/[a-z-]+)\.mjs$/,
   /^scripts\/lib\/(?:heavy-slots|spawn-with-input|import-graph\/test-reach|landing\/worktree-overlap)\.mjs$/,
   /^scripts\/(?:lib\/web\/built-folders|web\/build-unless-built)\.mjs$/,
   /^scripts\/quality\/source-language\/source-paths\.mjs$/,
-  /^scripts\/packaging\/build-site-data\.mjs$/,
+  /^scripts\/(?:packaging\/build-site-data|lib\/packaging\/(?:program-inputs|rust-flags))\.mjs$/,
   /^scripts\/lib\/check-rules\//,
   /^\.githooks\/pre-push$/,
   /^\.github\/workflows\/[^/]+\.ya?ml$/,
@@ -31,9 +31,7 @@ export const BROWSER_EXECUTION_SURFACE_PATTERNS = Object.freeze([
 ]);
 
 export const CI_PLANNER_SURFACE_PATTERNS = Object.freeze([
-  /^scripts\/(?:lib\/)?ci\/reviewed-main-push(?:\.test)?\.mjs$/,
   /^scripts\/lib\/ci\/package-script-files(?:\.test)?\.mjs$/,
-  /^scripts\/fixtures\/reviewed-main-push\.json$/,
   /^scripts\/ci\/(?:classify-change|plan-base)(?:\.test)?\.mjs$/,
   /^scripts\/ci\/run-ci-lane(?:\.test)?\.mjs$/,
   /^scripts\/ci\/merge-smoke-specs\.mjs$/,

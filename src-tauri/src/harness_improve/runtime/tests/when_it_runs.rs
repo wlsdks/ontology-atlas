@@ -2,6 +2,7 @@
 //! background class.
 
 use super::*;
+use crate::harness_improve::runtime::commands::repository;
 
 #[test]
 fn no_config_home_file_opens_before_the_notice_renders() {
@@ -14,19 +15,19 @@ fn no_config_home_file_opens_before_the_notice_renders() {
     world.granted.lock().unwrap().insert(earlier.clone());
     world.session_of(&earlier, &id(2), "{}\n", T0 - 3 * HOUR_MS);
     let store = world.store();
-    store
-        .save_state(&repo_key(&earlier), &RepoState::new(&earlier))
-        .expect("earlier state");
+    let key = repo_key(&earlier);
+    let mut state = store.state_or_new(&key, &earlier).expect("none yet");
+    store.save_state(&key, &mut state).expect("earlier state");
 
     let runtime = world.runtime();
     for day in 0..3 {
         world.clock.set(T0 + day * DAY + 5 * MINUTE_MS);
         assert!(runtime.look().is_empty());
-        assert!(!actions::check_now(&runtime, &world.repo));
-        assert!(!actions::check_now(&runtime, &earlier));
+        assert!(!actions::check_now(&runtime, &world.repo).expect("asked"));
+        assert!(!actions::check_now(&runtime, &earlier).expect("asked"));
         assert!(runtime.run_pending().is_empty());
-        let _ = view::build(&store, &world.repo, true);
-        let _ = view::build(&store, &earlier, true);
+        let _ = view::build(&store, &world.repo, true).expect("state read");
+        let _ = view::build(&store, &earlier, true).expect("state read");
     }
     assert_eq!(world.fs.calls(), Vec::new(), "nothing under a config home");
     assert_eq!(world.state().status.kind, Status::Never);
@@ -112,6 +113,33 @@ fn a_check_starts_only_when_every_condition_holds() {
         "24 hours overdue, load no longer holds it"
     );
     assert_eq!(world.rows(), 3);
+}
+
+#[test]
+fn a_repository_the_person_no_longer_grants_is_never_read() {
+    let world = World::new("grant-gone");
+    world.session(&id(1), T0 - 2 * HOUR_MS);
+    let runtime = world.runtime();
+    actions::notice_shown(&runtime, &world.repo).expect("notice");
+    world.clock.set(T0 + 3 * MINUTE_MS);
+    let repo_root = world.repo.to_string_lossy();
+    assert!(repository(&runtime, &repo_root).is_ok());
+
+    let granted = std::mem::take(&mut *world.granted.lock().unwrap());
+    assert_eq!(
+        repository(&runtime, &repo_root),
+        Err("harness-improve-not-granted".into())
+    );
+    assert_eq!(runtime.look(), Vec::new(), "a check is due");
+    assert_eq!(
+        check_now_ends(&world, &runtime),
+        [(world.key(), CheckEnd::Skipped)]
+    );
+    assert_eq!(world.fs.calls(), Vec::new(), "nothing under a config home");
+    assert_eq!(world.rows(), 0);
+
+    *world.granted.lock().unwrap() = granted;
+    assert!(started(&runtime.look()), "only the grant held it");
 }
 
 #[test]
@@ -247,7 +275,7 @@ fn switched_off_nothing_under_a_config_home_is_touched() {
     for day in 0..3 {
         world.clock.set(T0 + day * DAY + 5 * MINUTE_MS);
         assert!(runtime.look().is_empty());
-        assert!(!actions::check_now(&runtime, &world.repo));
+        assert!(!actions::check_now(&runtime, &world.repo).expect("asked"));
         assert!(runtime.run_pending().is_empty());
     }
     assert_eq!(world.fs.calls(), Vec::new());
@@ -262,9 +290,9 @@ fn switched_off_nothing_under_a_config_home_is_touched() {
         let store = Store::new(&data);
         let mut settings = store.settings_or_create().expect("settings");
         settings.enabled = false;
-        store.save_settings(&settings).expect("off");
+        store.save_settings(&mut settings).expect("off");
     }));
-    assert!(actions::check_now(&runtime, &world.repo));
+    assert!(actions::check_now(&runtime, &world.repo).expect("asked"));
     let ended = runtime.run_pending();
     assert_eq!(ended, vec![(world.key(), CheckEnd::Off)]);
     assert_eq!(world.rows(), 0);
@@ -301,6 +329,7 @@ fn due_clears_when_switched_off_and_when_nothing_is_new() {
         world
             .store()
             .state(&world.key())
+            .expect("read")
             .and_then(|state| state.due_at_ms)
     };
     assert!(runtime.look().is_empty());

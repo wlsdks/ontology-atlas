@@ -74,10 +74,17 @@ at once.
 ## What it reads
 
 Every read goes through the hardened Git runner in `src-tauri/src/git/runner.rs`
-(no hooks, no fsmonitor, no lazy fetch, no transport). A read that has not
-finished in 10 seconds is ended with the program it started. A fact it was
-reading shows as unknown; if it was one of the three reads that find the
-repository, the folder shows as not read. A cleanup plan that cannot read the
+(no hooks, no fsmonitor, no lazy fetch, no transport). Each part of a read has
+a share of its deadline and is ended there with the program it started. A fact
+it was reading shows as unknown, and the page asks for the rest within about a
+minute, while what Git refuses for good is not asked for again. What Git did
+answer about a head is kept, and one it was late for has more time at the next
+ask, so a slow repository gets further each time; naming the base and the base's
+own line start again each time. New commits show though the uncommitted files are
+late, beside the files read before; a wholly late read hides the push count.
+Only when Git does not list the worktrees within 30 seconds is the repository not
+read: a board already shown stays with **read 5 min ago** beside its name, and a
+first read says it was late. A folder that answers again is read at once. A cleanup plan that cannot read the
 repository's branches or origin's refs lists nothing to remove. A read that
 stalls or panics holds no place against the worktree reads that follow:
 
@@ -123,13 +130,24 @@ stalls or panics holds no place against the worktree reads that follow:
   under an Atlas agent session counts for that session. A process of the same agent that
   locked worktrees joins that lock's session. Windows reads no processes: the
   snapshot's `agentProcessesRead` is `{ "kind": "unknown", "why": "no-source" }`
-  there, never an empty list taken for "no agent";
+  there, never an empty list taken for "no agent". Where macOS or Linux has a list
+  but does not give it, or gives one without Atlas itself in it, `why` is `refused`,
+  `late` when it takes over two seconds and `failed` when Atlas's own read breaks
+  off: a board read before that names an agent stays with its age, judged at the
+  time it was read, so nobody on it turns quiet by the clock. With none the page
+  says "Atlas could not read which agents work", that it tries again within about
+  a minute, as each miss in a row doubles the wait from two seconds up to sixty,
+  and draws only the conversations Atlas runs itself. `stopped` says that nothing
+  reads them until Atlas is opened again, and so does the page, under the toolbar
+  where a board is still shown. The board, the
+  session list and the watch for changes share one listing a second.
   Gemini CLI runs as `node` and is not named. The load read below adds memory,
   CPU time and program name for the processes under an agent, on macOS only.
 - A worktree that an Atlas agent session (ACP) works in sits under
   **Claude Agent in Atlas**; so does the main checkout while such a session
   works there. Each session is its own agent, so two conversations in one
-  worktree show as two (`acpPids` on the worktree's row).
+  worktree show as two (`acpPids` on the worktree's row). One that just ended is
+  never taken for an agent outside Atlas, though the shared listing still names it.
 
 ## Waiting for you
 
@@ -152,6 +170,11 @@ session list, and on macOS Monitor reads it:
   in ten seconds, or a second after such a process appears or ends, one read
   serving both and never two at once. With neither page visible, nothing runs.
   A state can therefore show up to ten seconds late.
+  While the processes are not read just now nothing is asked: the answer is
+  `refused`, the sessions shown stay, and the reads menu and Needs you say that
+  Atlas could not read which programs run. A switch that did not reach the app is
+  sent again before each ask, and until then the read counts as failed. Where the list is never
+  read, on Windows and Linux, the answer stays `unsupported`.
 - **What is kept.** For each session: its process id, its folder, its start,
   what it says of itself and, while **Show session names** is on, its name.
   Its ids are dropped as the list is parsed and reach nothing that is kept. A
@@ -306,7 +329,9 @@ nothing. Yes is sent once, for the server the question was drawn from: Atlas
 looks again, sends one `SIGTERM` when nothing about it changed, one port more or
 fewer included, and else says that nothing was stopped. The row then says
 stopped, still running (anything of this account still listens on one of its
-ports), or started again, for 60 seconds. Hiding the page
+ports), or started again, for 60 seconds. When the server ended and the system
+then refused its list of processes, the row says that it ended and that Atlas
+could not check whether something it started still uses the port. Hiding the page
 closes the question. Each stop adds a line to `<app data>/server-stop.log`: time,
 ports, kind and result, no path or name, the last 1,000. Why:
 [the decision](../records/decisions/2026-12-22-ports-and-programs-outside-sessions-e161d909-8221-4ae8-8873-0b795a8863bf.md).
@@ -329,7 +354,8 @@ row each for session status, session names, what each agent is doing, file
 changes, and memory, CPU, GPU and ports, each with a switch, all on by default,
 and one for the file names, which has none since it is a Git read like the
 worktree list. **How each one is read**, folded beneath, holds the full account.
-The choices are kept in the app's storage, the app holds each one too, and
+The choices are kept in the app's storage, the app holds each one too and reads
+nothing a switch covers until the page has sent it, and
 Settings › Monitor has the same switches.
 
 | Switched off | What stays |
@@ -510,6 +536,7 @@ took 1.6 s on this Mac. Spec:
 | No repository, or the open folder is in none and no code folder is connected | the preview stage with the Connect code folder offer; no toolbar |
 | Not a repository | the shared failure stage (`ReadFailedStage`): `workStatus.notRepository` naming the folder, `workStatus.notRepositoryBody`, and Choose another folder; only for a folder a person picked or connected |
 | Git refuses the repository (damaged, or owned by another user) | the shared failure stage: `workStatus.gitRefused` naming the repository, `workStatus.gitRefusedBody`, which names `git status`, and Read again |
+| A first read that Git did not finish in 30 seconds | the shared failure stage: `workStatus.unreadable` naming the repository, `workStatus.lateBody`, and Read again; Atlas asks again a minute after each late read |
 | Git missing | `atlasGit.install.*` |
 | Unreadable or not granted | the shared failure stage: `workStatus.unreadable` naming the repository, `workStatus.unreadableBody`, and Choose another folder; no native error text |
 | Reading | the tabs and labels without a figure, rows without words, and **Listing file names** on the field |
@@ -517,7 +544,7 @@ took 1.6 s on this Mac. Spec:
 | No agent at work | `workStatus.idle.title`, how to start one and what is left behind, across the whole tab; this computer alone on Timeline and Resources |
 | No agent at work, session list off or unreadable | `workStatus.idle.offTitle` or `workStatus.idle.unreadTitle` with its press; the same lists |
 | One session | its row stands open |
-| A load sample failed | **CPU not read** in the toolbar; Resources keeps the last figures dim; Timeline breaks its line; the return is spoken |
+| A load sample failed, or none came for 15 seconds | **CPU not read** in the toolbar, or the age of the last figure when none came; Resources keeps the last figures dim, with no Stop on an old port; Timeline breaks its line; the return is spoken |
 | Git listed no file names | `workStatus.field.failed`; the list stays |
 | No port | **Ports 0**, and **No port to show** |
 | Only the main checkout | **Only the main checkout is here** |

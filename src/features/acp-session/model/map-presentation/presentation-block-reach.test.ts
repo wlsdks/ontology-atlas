@@ -26,6 +26,19 @@ const underPanelGuards = (events: readonly AcpEvent[]) =>
     knownRelations: new Set<string>(),
   });
 
+type Reason = Extract<ReturnType<typeof buildAcpPresentationTrace>, { status: 'blocked' }>['reason'];
+/** Every reason but the two the panel rules out; the compiler refuses a list that misses one. */
+const REACHABLE: Record<Exclude<Reason, 'intent_inactive' | 'turn_incomplete'>, true> = {
+  no_answer: true,
+  source_hidden_unproven: true,
+  no_full_body_reads: true,
+  full_body_read_budget_exceeded: true,
+  scene_count_out_of_range: true,
+  scene_uncited: true,
+  citation_not_read: true,
+  relation_not_in_graph: true,
+};
+
 describe('the presentation block card names only reachable reasons', () => {
   it('never answers with a reason the panel has already ruled out', () => {
     const result = underPanelGuards([user(REQUEST), agent('An answer that exists.')]);
@@ -34,18 +47,14 @@ describe('the presentation block card names only reachable reasons', () => {
     );
   });
 
-  it('carries a sentence for every reason it can still give, in both catalogues', () => {
+  it('carries a sentence for every reason it can still give and for no other, in both catalogues', () => {
     // `no_answer` stays: the panel looks for an answer anywhere in the conversation, the builder
     // for one inside this turn, so a turn that answered nothing still reaches it.
     const noAnswer = underPanelGuards([agent('An older turn answered.'), user(REQUEST)]);
     expect(noAnswer).toMatchObject({ status: 'blocked', reason: 'no_answer' });
 
     for (const catalogue of [ko, en]) {
-      const reasons = catalogue.acpChat.presentation.blockReason as Record<string, string>;
-      expect(Object.keys(reasons), 'a reason the card can give has no sentence').toContain('no_answer');
-      for (const gone of ['intent_inactive', 'turn_incomplete']) {
-        expect(Object.keys(reasons), `${gone} cannot be reached and must not be written`).not.toContain(gone);
-      }
+      expect(Object.keys(catalogue.acpChat.presentation.blockReason).sort()).toEqual(Object.keys(REACHABLE).sort());
     }
   });
 });

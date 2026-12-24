@@ -59,8 +59,18 @@ function FocusOwnedSurface() {
   );
 }
 
+/** Runs a case whose claim is that focus stays: `pastArrival` goes past the settle window and the 2 s deadline. */
+async function withArrivalTimers(check: (pastArrival: () => Promise<void>) => Promise<void>) {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    await check(() => act(async () => { await vi.advanceTimersByTimeAsync(2_500); }));
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
 describe('RouteFocusManager', () => {
-  it('does not move focus on the initial surface mount', () => {
+  it('does not move focus on the initial surface mount', () => withArrivalTimers(async (pastArrival) => {
     route.pathname = '/ko/topology/';
     render(
       <>
@@ -69,8 +79,9 @@ describe('RouteFocusManager', () => {
       </>,
     );
 
+    await pastArrival();
     expect(screen.getByRole('heading', { name: '지도' })).not.toHaveFocus();
-  });
+  }));
 
   it('restores an explicit route intent after the persistent shell remounts', async () => {
     route.pathname = '/ko/topology/';
@@ -325,7 +336,7 @@ describe('RouteFocusManager', () => {
     expect(screen.getByRole('main')).not.toHaveFocus();
   });
 
-  it('does not move focus for the same pathname or a locale-only change', () => {
+  it('does not move focus for the same pathname or a locale-only change', () => withArrivalTimers(async (pastArrival) => {
     route.pathname = '/ko/docs/';
     const view = render(
       <>
@@ -340,6 +351,7 @@ describe('RouteFocusManager', () => {
         <Surface title="문서함 query 변경" />
       </>,
     );
+    await pastArrival();
     expect(screen.getByRole('heading', { name: '문서함 query 변경' })).not.toHaveFocus();
 
     route.pathname = '/en/docs/';
@@ -349,10 +361,11 @@ describe('RouteFocusManager', () => {
         <Surface title="Documents" />
       </>,
     );
+    await pastArrival();
     expect(screen.getByRole('heading', { name: 'Documents' })).not.toHaveFocus();
-  });
+  }));
 
-  it('does not override focus already owned by the destination task', () => {
+  it('does not override focus already owned by the destination task', () => withArrivalTimers(async (pastArrival) => {
     route.pathname = '/ko/topology/';
     const view = render(
       <>
@@ -369,9 +382,10 @@ describe('RouteFocusManager', () => {
       </>,
     );
 
+    await pastArrival();
     expect(screen.getByRole('button', { name: '선택 노드' })).toHaveFocus();
     expect(screen.getByRole('heading', { name: '공방' })).not.toHaveFocus();
-  });
+  }));
 
   // Focusing a loading placeholder drops focus to body when the real screen replaces it.
   it('waits past the loading placeholder and lands on the real destination', async () => {

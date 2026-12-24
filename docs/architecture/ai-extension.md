@@ -50,7 +50,7 @@ follows from the trait its file implements, and the trait decides what its code 
 | Kind | Trait | Its code is handed | Runs | Example |
 |---|---|---|---|---|
 | Query | `Query`, answered by `Answers<Q>` | a fact owner's present: plain data in memory, and nothing else | at once, on the caller's thread; it holds nothing that can wait | the agents on a worktree |
-| Fetch | `Fetch`, answered by `Fetches<F>` | one read port, a deadline, a ceiling per page, a cancel handle | on the blocking pool; a newer call of the same kind cancels an older one | Git history, a note's text, the ledger |
+| Fetch | `Fetch`, answered by `Fetches<F>` | one read port and the budget of its declared `DEADLINE`, and later a ceiling on bytes | on the blocking pool, two at once | Git history, a note's text, the ledger |
 | Act | `Act`, done by `Performs<A>` ([acts.md](acts.md)) | for `offer`, a read context; for `settled`, the owner's fresh read of the target; for `perform`, the ports of its authority class, a verified target and the proof that the log line is written | inside the act door | end one dev server |
 | Topic | a line in `topics!` | ids only | never: it is a name for signals | `Machine` |
 | Stream | `Stream` | a sink with a cap on bytes not yet acknowledged (Q27) | on its owner's actor | a conversation's turn items |
@@ -80,9 +80,7 @@ has built (`.claude/rules/surface-exceptions-workshop.md:32`).
 /// The listening TCP ports of one process and its descendants.
 pub struct ListeningPorts;
 
-#[derive(Deserialize)]
-#[cfg_attr(feature = "describe", derive(TS, JsonSchema))]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[wire(input)]
 pub struct ListeningPortsInput { pub process: ProcessKey }
 
 impl Operation for ListeningPorts {
@@ -115,6 +113,9 @@ pub fn register(catalogue: &mut CatalogueBuilder, facts: &MachineFacts) {
     catalogue.act::<DevServerEnd>(facts.acts(), facts.owner());   // the owner of its target kind
 }
 ```
+
+And one line in the domain's generator test, `.query::<ListeningPorts>()`, from which the page's
+types are walked; the test fails while its names and the catalogue's differ.
 
 Nothing else is written by hand. The page can call `listening_ports` with typed input and output, a
 browser spec can fake it with a typed reply, an agent in a turn can be offered it as a tool, and it
@@ -282,7 +283,7 @@ command macro (VERIFIED `tauri-2.11.6/src/ipc/channel.rs:163-178`).
 - Against A. Of the three acts today, one has an offer, a log line and an undo, one removes a
   worktree with force and has no log, and one checks only a session id (audit finding 2; VERIFIED
   `work_status/cleanup.rs:51,53`; `workarounds/fix_worktree.rs:5-6`; `acp/session.rs:813-819`). The
-  shared signal helper checks a bare process id (VERIFIED `child_process/signal.rs:19-44`).
+  shared signal helper checked a bare process id until S05b.
 - Against B. The core spec tried it and found that "a handler that declares 'reads Atlas state' and
   starts a program compiles", and that labels typed by hand go stale (core spec 5.9 and 12).
 - Against C. 293 lists to keep, and a new caller kind means editing every one.
@@ -502,10 +503,9 @@ the catalogue itself.
 
 | Written by hand | Generated from it, and committed | By |
 |---|---|---|
-| an operation's file | the page's types and typed names for its domain: `src/shared/contract/<domain>.ts` | a test in the domain's crate; `ATLAS_WRITE_CATALOGUE=1 cargo test -p <crate> catalogue` rewrites it |
-| | the catalogue entry with input and output schemas: `src-tauri/catalogue/<domain>.json` | the same test |
-| | no Markdown page: the catalogue is the generated JSON, one file per domain. `pnpm catalogue:find` reads it, and with no argument prints the table a page would have shown ([detail/attack-answers.md](detail/attack-answers.md), section 3.2) | nothing to build |
-| | the definition of a turn tool | nothing new: the app embeds the JSON and the turn engine reads it |
+| an operation's file | the page's types and typed names for its domain: `src/shared/contract/<domain>.ts` | a test in the domain's crate, `operations/generated_types_tests.rs`; the command at the file's head rewrites it, and `pnpm catalogue:check -- --write` rewrites them all |
+| | no second file: each operation's summary stands in the page's types, which `pnpm catalogue:find` reads; with no argument it prints the table a page would have shown ([detail/attack-answers.md](detail/attack-answers.md), section 3.2) | nothing to build |
+| | the definition of a turn tool | its input schema, from the same Rust type; how is settled by the first slice that hands an agent an operation (S16) |
 | an act's `type Authority` | its row in the authority table | the test prints the row; a person or an agent commits it (I14) |
 | an adapter's file | the page's list of agent programs | a test in `agent-programs` |
 | a provider's variant and row | the keychain allow-list and the page's provider list; the outbound line stays by hand (section 5.8) | a test in `model-providers` |
@@ -518,8 +518,9 @@ Rules that keep the generated files honest:
    the same generated file, and a domain's test rebuilds only its own crate. The repository made 7,694
    commits in the last 30 days (M12); a single generated file would be a queue.
 2. **A normal build links no generator** (core spec 9.2, kept).
-3. **An input refuses fields it does not know.** The generator test fails an input schema that allows
-   extra properties (SOURCE runtime S23). An input that silently drops a misspelled field makes the
+3. **An input refuses fields it does not know**, at every depth (SOURCE runtime S23). A test reads
+   each type an operation's input is made of, because serde does not pass the attribute to a nested
+   type, and a tagged enum's unit variant takes any field even with it. An input that silently drops a misspelled field makes the
    caller believe a setting took effect when it did not.
 4. **A name is typed in one place.** Section 6, test T2.
 
@@ -548,7 +549,7 @@ to run. Each has a test.
 
 | Command | Writes | Then says |
 |---|---|---|
-| `pnpm operation:new -- --domain=<d> --kind=query\|fetch\|act --name=<n>` | the operation's file and its test file; one line in the domain's `operations.rs` | fill in `answer`; run `cargo test -p <crate> <n>`; then `ATLAS_WRITE_CATALOGUE=1 cargo test -p <crate> catalogue` |
+| `pnpm operation:new -- --domain=<d> --kind=query\|fetch --name=<n> --summary='<one sentence>'` (S04) | the operation's file and its test file, whose two stubs fail until written; its lines in the domain's `operations.rs` and generator test; the page's types. For a domain that has no operation, its list and first reader too, and for a new one (`--belongs-to=<domain of the crate register>`) a crate the app links; with `--composition`, a composition of the app crate. A run that fails puts every file back and says so. An act is refused until S10 brings its door | the fields, the answer, the deadline and the body; for a fetch, its `subject` and the share of a part that may be late; the two tests; for a moved command, what to take off the old handler list and the page; then `pnpm catalogue:check -- --write` and `pnpm rust:test -p <crate> <n>` |
 | `pnpm agent-program:new -- --id=<id>` | the adapter file with every part set to "not supported"; its test file; one list line | fill in the parts it supports; the adapter suite names the first one that is wrong |
 | `pnpm provider:new -- --id=<id> --dialect=<d>` | one variant with its row; two golden files (a request, an answer) | paste a real answer into the golden; run the provider suite |
 | `pnpm playbook:new -- --name=<n>` | one Markdown file from the template | `pnpm playbook:check <file>` names any operation the catalogue does not hold |
@@ -558,14 +559,14 @@ Two more commands read, and write nothing:
 
 | Command | Answers |
 |---|---|
-| `pnpm catalogue:find <word>` | the operations whose name or summary holds the word, with kind, domain, authority class and file |
-| `pnpm catalogue:check` | whether every generated file is current, and the command that makes it so |
+| `pnpm catalogue:find -- <words>` | the operations whose name, summary, input or output fields hold every word, with kind, domain and file; and the commands of the old handler list whose name does |
+| `pnpm catalogue:check` | whether every operation is listed, named, closed to unknown fields and typed for the page, and the command that makes a generated file current; `-- --write` runs that command first |
 
 **The scaffold's own test is the guard against a stale template.** It runs each scaffold with
 `--dry-run`, which lists the files it would write and the line it would add, and checks that the list
-equals the count in budget Q24. A template that falls behind the traits fails the domain's ordinary
-tests the first time it is used; the template files are compiled as part of the contract crate's test
-build so that this happens before anyone uses them.
+equals the count in budget Q24. The two operation templates are real Rust, compiled and registered by a
+test of `act-door` (`tests/operation_templates.rs`), so one that falls behind the traits fails before
+anyone uses it. Those of a new crate are compiled only when they are used.
 
 ---
 
@@ -579,7 +580,7 @@ architecture does not remove it and should not.
 
 | | Today (a Running read, traced on `work_status_load`) | Target |
 |---|---|---|
-| Rust | the reader (`work_status/load.rs` and two helpers); a `mod` line and two commands (`work_status/mod.rs:19,257-290`); two names in the handler list (`lib.rs:672-673`) | `operations/<name>.rs`; its test file; one line in `operations.rs` |
+| Rust | the reader (`work_status/load.rs` and two helpers); a `mod` line and two commands (`work_status/mod.rs:19,257-290`); two names in the handler list (`lib.rs:672-673`) | `operations/<name>.rs`; its test file; its lines in `operations.rs` and the generator test, by scaffold |
 | Page types | copied by hand (`tauri-work-status.ts:352-453`) | generated |
 | How it is fetched | a hook with its own 5-second timer (`use-worktree-load.ts:9,71`) | the fact-sheet store refetches on the topic's signal; no timer |
 | Join | in the page (`WorkStatusPage.tsx:126-165`, where the board's input joins the separate reads) | in Rust, by its fact owner |
@@ -676,12 +677,12 @@ asked, and because one scaffold removes most of it.
 
 This is the one table of what each addition costs in the target; the tables above say what it
 replaces. "By hand" counts files written or edited; generated files are rebuilt by one command
-(`pnpm catalogue:write`) and committed. "Ideas" counts what a newcomer must hold to write a correct
+(`pnpm catalogue:check -- --write`) and committed. "Ideas" counts what a newcomer must hold to write a correct
 addition from the scaffold and the failing tests alone. Budget Q24 is stated against this table.
 
 | Adding | At best, by hand | True when | Otherwise, by hand | Ideas | Generated | First green check |
 |---|---|---|---|---|---|---|
-| a query or a fetch | 2 new files, 1 line | the data is in one owner's present and it has no failure code of its own | a failure code of its own: plus 4 locale files. Data no owner holds yet: plus the owner's present, its fold and their test, 5 files. A new source: plus a port line, its real implementation and scripted fake in a foundation crate, a wiring line in the root, a `topics!` line, and for a read outside the vault the exception text, the feature document and a record: 10 to 12. Two domains: a composition and its test in the app crate, a port, a wiring line: 4 more | 8; 10 when no owner holds the data; 14 with a new source | 3 files | the crate's own tests |
+| a query or a fetch | 2 new files and 6 lines in 2 files, all written by `pnpm operation:new` | the data is in one owner's present and it has no failure code of its own | a failure code of its own: plus 4 locale files. Data no owner holds yet: plus the owner's present, its fold and their test, 5 files. A new source: plus a port line, its real implementation and scripted fake in a foundation crate, a wiring line in the root, a `topics!` line, and for a read outside the vault the exception text, the feature document and a record: 10 to 12. Two domains: a composition and its test in the app crate, a port, a wiring line: 4 more | 8; 10 when no owner holds the data; 14 with a new source | 1 file | the crate's own tests |
 | an act | 2 new files, 2 lines | the target kind, the port method and the class exist, and the class needs no exception | a new effect: a port method in `act-door`, its real implementation and its scripted fake. A new target kind: a verifier. Undo: a second act. An exception: its text and a record. Always: 4 locale files, and a control on a screen that asks for it | 15, of which 3 only when they apply | 3 files and the authority table | the crate's own tests, then the authority table's |
 | an agent tool | 1 name in a playbook or a tool set | always | none | 1 | the tool definition | `pnpm playbook:check` |
 | a vault tool for outside agents | 4 | always: it changes a public contract | none | 4 | none | `pnpm docs:surface:check` |
@@ -717,7 +718,7 @@ Every one fails with a message of the form "*what is wrong*: *what to do instead
 | **T3** | one operation per file | a file under `operations/` implements two operation traits, or none | "split it: one operation, one file" |
 | **T4** | names are well formed | a name is not unique, is not lower snake case, or its summary is over 160 bytes | the two files that share the name, or the length |
 | **T5** | generated files are current | a declaration and its generated files differ | the command that rewrites them |
-| **T6** | an input refuses unknown fields | an input schema allows extra properties | "add `deny_unknown_fields` to `ListeningPortsInput`" |
+| **T6** | an input refuses unknown fields | an input takes a field it does not know | "add `deny_unknown_fields` to `ListeningPortsInput`" |
 | **T7** | the authority table is complete | an act has no row, or a row names no act, or a generated row is wider than its class cell for any caller kind | the row to add, ready to paste |
 | **T8** | a query cannot wait | a query's file names a port, an adapter, the file system or a program | "`listening_ports` reads a port, so it can wait: make it a `Fetch`, which has a deadline" |
 | **T9** | a one-call act names its targets | an act marked `OneCall` whose `offer` returns a target its input did not name | "make it two calls: the caller must see the offer" |
@@ -727,7 +728,7 @@ Every one fails with a message of the form "*what is wrong*: *what to do instead
 | **T13** | no agent program or provider is named outside its crate | a program's id, a provider's id or a field only one program sends (`claudeCode`) appears in another crate, the judge and the turn engine included | "ask the adapter: `program.conversation()`"; a ratchet until it reaches zero |
 | **T14** | a playbook names real operations | a shipped playbook names an operation the catalogue does not hold | the name and the nearest three real names |
 | **T15** | scaffolds match the budget | a scaffold's dry run lists more files than Q24 allows | the extra file |
-| **T16** | the handler list only shrinks | a name is added to the fall-through list that is not a shell command | "declare it as an operation: `pnpm operation:new`" |
+| **T16** | the handler list only shrinks | a command joins `generate_handler!`, or one joins `app_shell/`, whose commands need the window or the tray, without a line on its list | "declare it as an operation: `pnpm operation:new`" |
 | **T21** | every act can say whether it happened | an act's test file does not give the door suite its three scripted worlds, or `settled` answers wrongly in one of them, or a crash after one of the door's steps leaves a receipt that is not true, or, after that crash, the second program does not ask about the same request id, or the effect port has been called more than once across both | "fill in `after()` in `dev_server_end_tests.rs`: the world once the act has happened" |
 
 **Removing an operation.** Delete its file and its line. Then:
@@ -752,7 +753,8 @@ skipped and named (section 2.7).
 - One skill, a stub: it names the five scaffolds and `pnpm catalogue:find`. The steps themselves are
   what each scaffold prints, so the steps an agent reads are those of the checkout it works in
   (SOURCE runtime S22).
-- The catalogue is the generated JSON in `src-tauri/catalogue/`, never edited and never read whole:
+- The catalogue is the operation files and the types generated from them in `src/shared/contract/`,
+  never edited by hand and never read whole:
   `pnpm catalogue:find` answers the question an agent actually has ("is there already an operation
   for ports?").
 - For Atlas's own agents at run time the rule is the same. A turn's tools are the mandate's choice

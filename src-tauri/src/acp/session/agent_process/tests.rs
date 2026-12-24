@@ -66,7 +66,7 @@ fn wait_until_gone(pid: u32, within: std::time::Duration) -> bool {
 /// Only observes: a grandchild the test did not spawn is never signalled by its number.
 #[cfg(unix)]
 fn alive(pid: u32) -> bool {
-    crate::child_process::signal::process_is_signallable(pid)
+    machine_calls::signal::process_is_signallable(pid)
 }
 
 #[cfg(unix)]
@@ -155,7 +155,7 @@ fn terminate_tree_escalates_after_the_group_leader_is_reaped() {
     );
 
     leader_key
-        .signal_group(crate::child_process::signal::Signal::TERM)
+        .signal_group(machine_calls::signal::Signal::TERM)
         .unwrap();
     let _ = leader.wait();
     assert!(
@@ -167,7 +167,7 @@ fn terminate_tree_escalates_after_the_group_leader_is_reaped() {
     let gone_before_cleanup = wait_until_gone(grandchild, std::time::Duration::from_millis(250));
     // Clean up the whole group before failing, so a red run leaves no processes.
     if !gone_before_cleanup {
-        let _ = leader_key.signal_group(crate::child_process::signal::Signal::KILL);
+        let _ = leader_key.signal_group(machine_calls::signal::Signal::KILL);
         let _ = wait_until_gone(grandchild, std::time::Duration::from_secs(3));
     }
 
@@ -227,7 +227,7 @@ fn all_gone(key: ProcessKey, pids: &[u32]) -> bool {
         .iter()
         .all(|pid| wait_until_gone(*pid, std::time::Duration::from_secs(5)));
     if !gone {
-        let _ = key.signal_group(crate::child_process::signal::Signal::KILL);
+        let _ = key.signal_group(machine_calls::signal::Signal::KILL);
     }
     gone
 }
@@ -241,7 +241,7 @@ fn an_agent_that_is_killed_leaves_nothing_it_started_running() {
     let watcher = std::thread::spawn(move || wait_tree(agent, key));
     assert!(started.iter().all(|pid| alive(*pid)), "{started:?}");
 
-    key.signal(crate::child_process::signal::Signal::KILL)
+    key.signal(machine_calls::signal::Signal::KILL)
         .expect("the agent is killed");
 
     let exit = watcher.join().expect("the watcher ends").expect("waited");
@@ -318,7 +318,7 @@ fn a_stop_asks_what_the_agent_started_to_end_only_once() {
 #[test]
 fn a_crash_asks_what_the_agent_left_to_end() {
     assert!(saved_when(|agent, key| {
-        key.signal(crate::child_process::signal::Signal::KILL)
+        key.signal(machine_calls::signal::Signal::KILL)
             .expect("the agent is killed");
         let _ = wait_tree(agent, key);
     }));
@@ -329,7 +329,7 @@ fn a_crash_asks_what_the_agent_left_to_end() {
 #[test]
 fn a_stop_after_a_crash_does_not_ask_again() {
     assert!(saved_when(|agent, key| {
-        key.signal(crate::child_process::signal::Signal::KILL)
+        key.signal(machine_calls::signal::Signal::KILL)
             .expect("the agent is killed");
         let watcher = std::thread::spawn(move || wait_tree(agent, key));
         std::thread::sleep(std::time::Duration::from_millis(50));

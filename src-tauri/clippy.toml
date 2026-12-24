@@ -24,6 +24,10 @@ disallowed-types = [
 # compares equal to the plain `C:\…`: a path for a program, or one compared only with itself,
 # takes `confined_files::real_path`; one compared with a path already spelled the long way (a
 # vault session's folder, the edit check, a saved digest) takes `crate::verbatim::canonicalize`.
+#
+# A process is listed and signalled by `machine-calls` alone. `allow-invalid`: libc and rustix have
+# the item on one system only. `act-door/tests/structure_rules/machine_reads.rs` holds the same for
+# code of the systems this file is not read on.
 disallowed-methods = [
   { path = "ontology_atlas_lib::llm::http::send", reason = "the agent turn sends only through send_logged" },
   { path = "ontology_atlas_lib::llm::http::stream", reason = "the agent turn sends only through send_logged" },
@@ -36,4 +40,12 @@ disallowed-methods = [
   { path = "std::process::Child::wait_with_output", reason = "waits for ever: use child_process::command_output, or git::run_local for git" },
   { path = "std::fs::canonicalize", reason = "[R-VAL-5] use confined_files::real_path, or crate::verbatim::canonicalize to compare with a `\\\\?\\` path" },
   { path = "std::path::Path::canonicalize", reason = "[R-VAL-5] use confined_files::real_path, or crate::verbatim::canonicalize to compare with a `\\\\?\\` path" },
+  { path = "libc::kill", reason = "[R-LIFE-6] signal a ProcessKey through the port: a bare process id may be another program" },
+  { path = "libc::killpg", reason = "[R-LIFE-6] signal a ProcessKey through the port: a bare process id may be another program" },
+  { path = "rustix::process::kill_process", reason = "[R-LIFE-6] signal a ProcessKey through the port: a bare process id may be another program" },
+  { path = "rustix::process::kill_process_group", reason = "[R-LIFE-6] signal a ProcessKey through the port: a bare process id may be another program" },
+  { path = "rustix::process::kill_current_process_group", reason = "[R-LIFE-6] signal a ProcessKey through the port: a bare process id may be another program" },
+  { path = "rustix::process::pidfd_send_signal", allow-invalid = true, reason = "[R-LIFE-6] signal a ProcessKey through the port: a bare process id may be another program" },
+  { path = "libc::proc_listallpids", allow-invalid = true, reason = "[R4] ask machine_calls::processes, which says when the system refuses" },
+  { path = "libc::proc_listpids", allow-invalid = true, reason = "[R4] ask machine_calls::processes, which says when the system refuses" },
 ]

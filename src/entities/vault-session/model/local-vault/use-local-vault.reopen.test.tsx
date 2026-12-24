@@ -231,6 +231,19 @@ describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
     expect(heldOpens.read).not.toHaveBeenCalled();
   });
 
+  it('a folder chosen in a newer Atlas, whose list this one cannot read, says so', async () => {
+    tauri.tauriVaultPathExists.mockRejectedValue('vault-root-not-granted: granted-by-newer-atlas');
+    const hook = await mountHook();
+
+    await act(async () => {
+      await hook.result.current.openRecent(desktopRecord());
+    });
+
+    expect(hook.result.current.status).toBe('error');
+    expect(hook.result.current.errorCode).toBe('newer-grants');
+    expect(heldOpens.read).not.toHaveBeenCalled();
+  });
+
   it('keeps the cause as errorMessage when the folder exists but the build rejects with a string (Tauri Err(String))', async () => {
     tauri.tauriVaultPathExists.mockResolvedValue(true);
     heldOpens.read.mockRejectedValue(
@@ -327,6 +340,16 @@ describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
     expect(store.touchLocalFsHandle).not.toHaveBeenCalled();
   });
 
+  it('says an app start stopped by any other system error could not read the folder', async () => {
+    store.getLocalFsHandle.mockResolvedValue(desktopRecord());
+    store.verifyHandlePermission.mockRejectedValue(new Error('Input/output error (os error 5)'));
+
+    const hook = renderHook(() => useLocalVaultInternal());
+
+    await waitFor(() => expect(hook.result.current.restoreAttempted).toBe(true));
+    expect(hook.result.current.errorCode).toBe('access-failed');
+  });
+
   it('stamps the last-used time when the app start reopens a reachable folder', async () => {
     store.getLocalFsHandle.mockResolvedValue(desktopRecord());
     store.verifyHandlePermission.mockResolvedValue('granted');
@@ -349,6 +372,6 @@ describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
     const hook = renderHook(() => useLocalVaultInternal());
 
     await waitFor(() => expect(hook.result.current.restoreAttempted).toBe(true));
-    expect(hook.result.current.errorCode).not.toBe('permission-denied');
+    expect(hook.result.current.errorCode).toBe('path-missing');
   });
 });

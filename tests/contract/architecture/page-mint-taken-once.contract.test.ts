@@ -1,31 +1,14 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import path from 'node:path';
-
 import { describe, expect, it } from 'vitest';
+
+import { shippedRust, withoutComments } from '../../helpers/shipped-rust';
 
 /**
  * Only the page's transport may take the mint that makes the person's `Caller`. The mint is given
  * once for each process, so code that ran earlier could take it and call as the person. The crate
  * that defines it names it; every other shipped file that does is refused, whatever it calls it.
  */
-const WORKSPACE = path.join(process.cwd(), 'src-tauri');
 const TAKES_IT = 'src/transports/page.rs';
 const DEFINES_IT = ['crates/act-door/src/caller.rs', 'crates/act-door/src/lib.rs'];
-
-const isTestFile = (file: string) => /(?:^|\/)(?:tests?|[a-z_]*_tests|test_[a-z_]+)(?:\.rs$|\/)/.test(file);
-const withoutComments = (code: string) => code.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '');
-
-function shippedRust(): Map<string, string> {
-  const crates = readdirSync(path.join(WORKSPACE, 'crates')).map((crate) => `crates/${crate}/src`);
-  return new Map(
-    ['src', ...crates].flatMap((folder) =>
-      readdirSync(path.join(WORKSPACE, folder), { recursive: true, encoding: 'utf8' })
-        .map((file) => `${folder}/${file.split(path.sep).join('/')}`)
-        .filter((file) => file.endsWith('.rs') && !isTestFile(file))
-        .map((file) => [file, readFileSync(path.join(WORKSPACE, file), 'utf8')] as const),
-    ),
-  );
-}
 
 /** What is wrong with who names or takes the mint in `files`. */
 function offences(files: ReadonlyMap<string, string>): string[] {

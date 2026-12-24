@@ -20,7 +20,7 @@ import {
 } from '@/shared/lib/agent-activity/agent-activity-log';
 import {
   parseAcpWorkReceipts,
-  type AcpWorkReceipt,
+  type StoredAcpWorkReceipt,
 } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { bundledServerLaunch, inspectMcpServerLaunch, type McpServerLaunch } from '@/shared/config';
 import { readBundledMcpServer } from '@/shared/lib/desktop-shell/tauri-bundled-mcp-server';
@@ -195,17 +195,9 @@ async function readAgentActivityStatus(
   return parseAgentActivityStatus(await readTextFileIfPresent(handle, AGENT_ACTIVITY_RELATIVE_PATH));
 }
 
-/**
- * Blanks the volatile age fields (`ageMs`, `refreshRequest.previousAgeMs`) before a no-change
- * compare. `stale` still participates; nothing on screen reads `ageMs` directly.
- */
+/** Blanks the volatile age before a no-change compare. `stale` still participates; nothing on screen reads `ageMs` directly. */
 export function comparableAgentActivityStatus(status: AgentActivityStatus): AgentActivityStatus {
-  if (status.ageMs === null && status.refreshRequest.previousAgeMs === null) return status;
-  return {
-    ...status,
-    ageMs: null,
-    refreshRequest: { ...status.refreshRequest, previousAgeMs: null },
-  };
+  return status.ageMs === null ? status : { ...status, ageMs: null };
 }
 
 /** Leaves out the time the record was read at, which a reread of the same lines changes. */
@@ -231,7 +223,7 @@ export interface VaultSidecarStatuses {
   agentConfigStatus: AgentConfigStatus;
   agentActivityStatus: AgentActivityStatus;
   agentActivityLog: AgentActivityLogRead;
-  acpWorkReceipts: AcpWorkReceipt[];
+  acpWorkReceipts: StoredAcpWorkReceipt[];
   mapAnalysisRecord: MapAnalysisRecordState;
 }
 
@@ -299,7 +291,7 @@ async function readMapAnalysisRecord(handle: FileSystemDirectoryHandle): Promise
   }
 }
 
-async function readAcpWorkReceipts(handle: FileSystemDirectoryHandle): Promise<AcpWorkReceipt[]> {
+async function readAcpWorkReceipts(handle: FileSystemDirectoryHandle): Promise<StoredAcpWorkReceipt[]> {
   const raw = await readTextFileIfPresent(handle, ACP_WORK_RECEIPT_PATH);
   return raw ? parseAcpWorkReceipts(raw) : [];
 }

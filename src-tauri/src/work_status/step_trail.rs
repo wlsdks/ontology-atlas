@@ -23,8 +23,9 @@ pub(crate) use held::{KnownHand, KnownStep};
 #[cfg(target_os = "macos")]
 pub(crate) const WINDOW_MS: i64 = 15 * 60 * 1000;
 
-/// One hand: a session's lead (`subagent: None`) or a subagent by its number.
+/// One hand: a session's lead (no `subagent`) or a subagent by its number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct HandKey {
     pub(crate) pid: u32,
@@ -33,6 +34,7 @@ pub(crate) struct HandKey {
 
 /// A tracked file a step certainly opened.
 #[derive(Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct StepFile {
     pub(crate) worktree_id: String,
@@ -53,6 +55,7 @@ impl std::fmt::Debug for StepFile {
 
 /// `StepLine` without `full`: a trail never carries a whole command.
 #[derive(Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct TrailLine {
     pub(crate) words: Vec<String>,
@@ -73,6 +76,7 @@ impl std::fmt::Debug for TrailLine {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct TrailStep {
     /// Record order in its hand, stable; an earlier stretch read later takes lower, also negative,
@@ -88,6 +92,7 @@ pub(crate) struct TrailStep {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct StepTrailHand {
     #[serde(flatten)]
@@ -102,6 +107,7 @@ pub(crate) struct StepTrailHand {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct StepTrailRead {
     pub(crate) serial: u64,

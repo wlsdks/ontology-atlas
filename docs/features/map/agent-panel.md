@@ -190,12 +190,14 @@ not commit, since its sandbox closes Git's folders. When the check is
 prepared, Atlas ends the fix's conversations, their background jobs with them,
 commits the fix's ordinary files and links on its branch (none over 10 MB,
 50 MB in all), never following a link, and reads the fix only from that
-commit. A change to an agent's or a tool's settings (`.claude/`, `.codex/`,
-`.agents/`, `.mcp.json`, `.cursor/`, `.vscode/`, `.idea/`, `.envrc`,
-`.gitmodules`, `.gitattributes`, `.githooks/`, `.husky/`, in any letter case),
-a repository inside the fix and a name that is not UTF-8 are left out of the
-commit; the lens names them, and they stay only in the fix's worktree until
-removing it deletes them. Every `git` Atlas runs on a fix's or a check's
+commit. No hook of the repository runs for it, and it is unsigned where its
+own settings name the signing program; the person's own signing stays. A
+change to an agent's or a tool's settings (`.claude/`, `.codex/`, `.agents/`,
+`.mcp.json`, `.cursor/`, `.vscode/`, `.idea/`, `.envrc`, `.gitmodules`,
+`.gitattributes`, `.githooks/`, `.husky/`, in any letter case), a repository
+inside the fix and a name that is not UTF-8 are left out of the commit; the
+lens names them, and they stay only in the fix's worktree until removing it
+deletes them. Every `git` Atlas runs on a fix's or a check's
 worktree is pinned to that worktree's own records (`--git-dir`,
 `--work-tree`), so a link left in its place leads Git nowhere else. An edit outside the
 fix, push and merge still wait for the person. The check of a fix is a second, fresh
@@ -244,7 +246,11 @@ allowance away at once.
   (`src/features/acp-session/model/session-updates/session-replay.ts`). It returns as ordinary turns in
   their order, at once, and nothing in it is live: no card, no running line, no undo, no work record, no
   move of the map. A screen that still holds the conversation keeps its own lines. A history cut short
-  says so in one line, since the agent then starts without it.
+  says so in one line, since the agent then starts without it. A request Atlas wrote is its short line
+  again, with **See what was sent** beside it, and so is a past conversation the agent names by its
+  words (2026-12-24): the line opens what is sent, quoted, as ``Ontology Atlas: `Fix the shape` ``, so the agent's
+  own copy brings it back (`src/features/acp-session/model/conversation/request-line.ts`). A
+  conversation from before that date still shows the whole request.
 - **The conversation's last line says what is happening now (2026-12-23).** While a turn runs, one thing at its end is live. With no open call and no text arriving it is a line of its own: a ring and the heading of the agent's latest thought, or "Thinking". With a call open it is that call's row, which names the file, concept or query. While answer text arrives it is the text. The line's place keeps its height when it is empty, so words that come and go never move the answer above them. It is still while a permission card waits, after Stop and when the turn has gone silent, so nothing moves beside a decision or claims work nobody has heard about. A turn this panel watched end with an answer says how long it took, in the figure the composer last showed; a reopened conversation, a stopped turn and a failed one give no figure. The turn's thoughts open from the same line.
 - **What the turn has written stands above the composer (2026-12-23).** Beside the plan the agent reported, or the step of a first map being built, the count names the concepts and relations the turn has written, each once however often the turn rewrites it. With no plan, no build and nothing written there is no such line. The composer's own state reads "Working" with the elapsed time, and a screen reader hears that word when it changes, not each second.
 - **A stopped turn says so (2026-12-23).** After Stop, one quiet line under the turn says it: that nothing was written when nothing had come back, otherwise that what stands there is all that arrived, so a cut answer never reads as a whole one. The call the stop cut off reads **Stopped**, not **Failed**, though the agent reports it as failed.

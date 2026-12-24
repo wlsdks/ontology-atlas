@@ -232,8 +232,9 @@ pub(crate) struct ConfigEntry<'a> {
 /// repository answers "no key" and only a config `git` cannot read fails.
 ///
 /// Answers whether a `git` said this. What Apple's launcher ends with when its tools are gone is
-/// also what `git` ends with when no key matches, so the read asks as well for a setting this
-/// crate gives every run ([`BASE_HARDENING`]): a `git` that ran always has that one to print.
+/// also what `git` ends with when no key matches, and a broken helper can end well and print
+/// nothing. So the read asks as well for a setting this crate gives every run
+/// ([`BASE_HARDENING`]): a `git` that ran always has that one to print.
 pub(crate) fn read_config(
     place: &Place,
     environment: &Environment,
@@ -263,6 +264,7 @@ pub(crate) fn read_config(
     // `<scope> NUL <origin> NUL <key> LF <value> NUL`, and no line feed for a key written without a
     // value. A name holds any byte but these two.
     let mut fields = read.output.split(|byte| *byte == 0);
+    let mut is_said_by_git = false;
     while let (Some(scope), Some(origin), Some(entry)) =
         (fields.next(), fields.next(), fields.next())
     {
@@ -271,6 +273,7 @@ pub(crate) fn read_config(
         let value = parts.next().unwrap_or_default();
         // A repository's own is turned off for every run, so nobody needs to hear of it either.
         if key == b"core.fsmonitor" {
+            is_said_by_git = true;
             continue;
         }
         each(ConfigEntry {
@@ -280,7 +283,7 @@ pub(crate) fn read_config(
             value,
         })?;
     }
-    Ok(true)
+    Ok(is_said_by_git)
 }
 
 /// Reads up to `limit` bytes and reports whether more was waiting: one extra byte is read to tell
