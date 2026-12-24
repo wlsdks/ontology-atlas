@@ -257,7 +257,7 @@ export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = (
     user: 'stark',
     liveness: () => 'unknown',
     onExit: () => () => {},
-    cleanupWorktree: () => {},
+    clearLanded: (branch) => calls.push(['clearLanded', branch]),
     sharedTests: (input) => {
       calls.push(['sharedTests', input]);
       return sharedTests(input);

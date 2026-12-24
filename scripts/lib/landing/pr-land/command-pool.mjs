@@ -65,4 +65,4 @@ async function main() {
   process.stdout.write(JSON.stringify(results));
 }
 
-if (process.argv[1] === SELF) await main();
+if (import.meta.main) await main();

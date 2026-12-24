@@ -17,7 +17,7 @@ export function shippedProgramProblem(root, triple) {
   return `${path.relative(root, program)} is missing or an empty stand-in; run \`pnpm mcp:build-binary\` first`;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
   const problem = shippedProgramProblem(root, process.env.TAURI_ENV_TARGET_TRIPLE || hostProgramTriple());
   if (problem) {

@@ -8,6 +8,12 @@ set -e
 staged=$(git diff --cached --name-only --diff-filter=ACMRD)
 [ -n "$staged" ] || exit 0
 
+# Before Node 24.2 `import.meta.main` is undefined: the scripts below would check nothing and pass.
+if ! node --input-type=module -e 'process.exit(import.meta.main ? 0 : 1)' 2>/dev/null; then
+  echo "[pre-commit] needs Node 24.2 or newer on PATH; found $(node -v 2>/dev/null || echo none)." >&2
+  exit 1
+fi
+
 # Message catalogues. `messages/<locale>.json` is a generated composite; the
 # authored parts are `messages/<locale>/<Namespace>.json`, and the same under
 # `src/features/<folder>/`. A composite in the index is how an old branch resolves its

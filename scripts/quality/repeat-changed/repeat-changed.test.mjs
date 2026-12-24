@@ -90,7 +90,8 @@ test('tells every pass how many share its cores, which the hang limit is stretch
 });
 
 test('refuses a new test that needs its neighbour to run first, and only names one in an edited file', async () => {
-  const leaning = (first) => nodeTest(`let ready = ${first};\ntest('one', () => { ready += 1; });\n${Array.from({ length: 12 }, (_, index) => `test('needs one, ${index}', () => assert.ok(ready > 0));`).join('\n')}`);
+  // Each leans on the one before it, so no mixed order passes by luck.
+  const leaning = (first) => nodeTest(`let ready = ${first};\ntest('one', () => { ready += 1; });\n${Array.from({ length: 12 }, (_, index) => `test('needs one, ${index}', () => { assert.equal(ready, ${index + 1}); ready += 1; });`).join('\n')}`);
   const added = await change({ 'scripts/leaning.test.mjs': leaning(0) });
   assert.equal(added.code, 1, added.text);
   assert.match(added.text, /"needs one, \d+"[\s\S]*node --test --test-randomize --test-random-seed=\d+ scripts\/leaning/);

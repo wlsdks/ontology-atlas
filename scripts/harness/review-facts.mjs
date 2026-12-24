@@ -280,6 +280,6 @@ export function main({ argv = process.argv.slice(2), cwd = process.cwd(), env = 
   }
 }
 
-if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   process.exitCode = main();
 }

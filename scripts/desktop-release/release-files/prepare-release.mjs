@@ -11,7 +11,6 @@
  *   pnpm desktop:release-prepare -- --ref=<version branch> [--repo=owner/name]
  */
 import { spawnSync } from "node:child_process";
-import { pathToFileURL } from "node:url";
 
 import { chooseRun, readRunsOfFiles } from "./find-release-files.mjs";
 import { FILES_WORKFLOW, REPO, ghJson, parseOptions } from "./release-files.mjs";
@@ -60,7 +59,7 @@ function main(argv) {
   log("land the branch, tag the commit that merged it, and dispatch the release; main may move on after that merge, and the release takes these runs while the tree is the same.");
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (import.meta.main) {
   try {
     main(process.argv.slice(2));
   } catch (error) {

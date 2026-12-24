@@ -3,7 +3,6 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { quarantinedBrowserSpecs, readQuarantine } from '../lib/ci/quarantine.mjs';
 
@@ -193,7 +192,7 @@ export function runPlaywrightCi(argv, { spawn = spawnSync, cwd = process.cwd(), 
   return result.status ?? 1;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   try { process.exitCode = runPlaywrightCi(process.argv.slice(2)); }
   catch (error) { console.error(`[playwright-ci] ${error.message}`); process.exitCode = 1; }
 }

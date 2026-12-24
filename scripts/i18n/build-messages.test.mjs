@@ -273,10 +273,10 @@ test('the commit hook refuses a part that does not read, there or in a feature',
   try {
     git(repo, 'init', '-q');
     git(repo, 'config', 'core.hooksPath', '.githooks');
-    for (const locale of ['en', 'ko']) put(repo, `src/features/desk-lamp/messages/${locale}/deskLamp.json`, '{}\n');
+    for (const locale of ['en', 'ko']) put(repo, `src/features/planted-lamp/messages/${locale}/plantedLamp.json`, '{}\n');
     git(repo, 'add', '--all');
     git(repo, 'commit', '-qm', 'words');
-    for (const file of ['messages/ko/alpha.json', 'src/features/desk-lamp/messages/ko/deskLamp.json']) {
+    for (const file of ['messages/ko/alpha.json', 'src/features/planted-lamp/messages/ko/plantedLamp.json']) {
       put(repo, file, '{\n');
       git(repo, 'add', '--all');
       const refused = spawnSync('git', ['commit', '-qm', 'broken'], { cwd: repo, encoding: 'utf8' });
@@ -291,28 +291,28 @@ test('the commit hook refuses a part that does not read, there or in a feature',
 
 test('a feature keeps its words in its own folder, and they leave with it', () => {
   const root = fixture();
-  const own = (locale) => `src/features/desk-lamp/messages/${locale}/deskLamp.json`;
+  const own = (locale) => `src/features/planted-lamp/messages/${locale}/plantedLamp.json`;
   try {
     assert.equal(run(root).status, 0);
     const before = readFileSync(join(root, 'messages/en.json'), 'utf8');
     put(root, own('en'), '{\n  "label": "Desk lamp"\n}\n');
     const oneLocale = run(root, '--validate');
     assert.equal(oneLocale.status, 1);
-    assert.match(oneLocale.stderr, /deskLamp is missing from src\/features\/desk-lamp\/messages\/ko\//);
+    assert.match(oneLocale.stderr, /plantedLamp is missing from src\/features\/planted-lamp\/messages\/ko\//);
 
     put(root, own('ko'), '{\n  "label": "ko"\n}\n');
     assert.equal(run(root).status, 0);
-    assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(root, 'messages/en.json'), 'utf8'))), ['alpha', 'beta', 'deskLamp']);
+    assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(root, 'messages/en.json'), 'utf8'))), ['alpha', 'beta', 'plantedLamp']);
     writeFileSync(join(root, 'messages/en.json'), readFileSync(join(root, 'messages/en.json'), 'utf8').replace('Desk lamp', 'Lamp'));
     assert.equal(run(root).status, 0);
     assert.equal(JSON.parse(readFileSync(join(root, own('en')), 'utf8')).label, 'Lamp', 'a hand edit goes back to the folder it came from');
-    assert.equal(existsSync(join(root, 'messages/en/deskLamp.json')), false);
+    assert.equal(existsSync(join(root, 'messages/en/plantedLamp.json')), false);
 
-    put(root, 'messages/en/deskLamp.json', '{}\n');
-    assert.match(run(root).stderr, /deskLamp stands twice: messages\/en\/deskLamp\.json and src\/features\/desk-lamp\/messages\/en\/deskLamp\.json/);
-    rmSync(join(root, 'messages/en/deskLamp.json'));
+    put(root, 'messages/en/plantedLamp.json', '{}\n');
+    assert.match(run(root).stderr, /plantedLamp stands twice: messages\/en\/plantedLamp\.json and src\/features\/planted-lamp\/messages\/en\/plantedLamp\.json/);
+    rmSync(join(root, 'messages/en/plantedLamp.json'));
 
-    rmSync(join(root, 'src/features/desk-lamp'), { recursive: true });
+    rmSync(join(root, 'src/features/planted-lamp'), { recursive: true });
     assert.equal(run(root).status, 0);
     assert.equal(readFileSync(join(root, 'messages/en.json'), 'utf8'), before);
   } finally {
@@ -322,7 +322,7 @@ test('a feature keeps its words in its own folder, and they leave with it', () =
 
 test('a changed word of a feature is composed again', () => {
   const root = fixture();
-  const word = 'src/features/desk-lamp/messages/en/deskLamp.json';
+  const word = 'src/features/planted-lamp/messages/en/plantedLamp.json';
   const settled = () => {
     const past = new Date(Date.now() - 60_000);
     for (const file of ['messages/en/alpha.json', 'messages/en/beta.json', 'messages/ko/alpha.json', 'messages/ko/beta.json', 'messages/en.json', 'messages/ko.json', word, word.replace('/en/', '/ko/')]) utimesSync(join(root, file), past, past);
@@ -335,7 +335,7 @@ test('a changed word of a feature is composed again', () => {
     assert.equal(composeIfStale({ root }), 'current');
     put(root, word, '{ "label": "two" }\n');
     assert.equal(composeIfStale({ root }), 'composed');
-    assert.equal(JSON.parse(readFileSync(join(root, 'messages/en.json'), 'utf8')).deskLamp.label, 'two');
+    assert.equal(JSON.parse(readFileSync(join(root, 'messages/en.json'), 'utf8')).plantedLamp.label, 'two');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

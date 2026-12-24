@@ -9,7 +9,6 @@ import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 
 import { parseSha256Checksum } from "../lib/macos-artifact/macos-checksum.mjs";
 import { isReleaseTag, parseReleaseTag, updaterManifestVersion } from "../lib/release-tag.mjs";
@@ -320,7 +319,7 @@ function stage(options) {
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (import.meta.main) {
   const options = parseArgs(process.argv.slice(2));
   if (options.mode === "admit") admit(options);
   else if (options.mode === "stage") stage(options);

@@ -12,7 +12,6 @@
  */
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
 
 const minisignLines = (base64Text, what) => {
   const lines = Buffer.from(base64Text.trim(), "base64").toString("utf8").split("\n").map((line) => line.trim());
@@ -66,7 +65,7 @@ function main(argv) {
   return failed ? 1 : 0;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (import.meta.main) {
   try {
     process.exitCode = main(process.argv.slice(2));
   } catch (error) {

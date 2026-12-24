@@ -15,7 +15,6 @@
  */
 import { closeSync, openSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 export const STAND_IN_SWITCH = 'ATLAS_WINDOWS_LINT_STAND_IN';
 
@@ -63,6 +62,6 @@ function main(args, env) {
   return answer.code;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   process.exitCode = main(process.argv.slice(2), process.env);
 }

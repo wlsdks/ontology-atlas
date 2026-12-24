@@ -126,7 +126,7 @@ function build(root, { restoreSiteData, siteDataKey, siteDataStore, storeSiteDat
   if (key && siteDataKey(root) === key) storeSiteData(root, key, store);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const fail = (error) => {
     console.error(`✖ ${error instanceof Error ? error.message : String(error)}`);
     process.exit(1);
