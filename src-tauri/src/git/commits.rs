@@ -190,8 +190,13 @@ pub(super) fn read_history(
     let named: Vec<NamedCommit> = commits.iter().map(GitCommitInfo::named).collect();
     let vault_spec = vault_pathspec(repo_root, vault_dir);
     let (withheld, uncommitted) = std::thread::scope(|scope| {
-        let uncommitted =
-            scope.spawn(|| GuardedChange::uncommitted(repo_root, vault_dir, &vault_spec));
+        // The commits of a range did not leave the files that are here now, so nothing is known of
+        // those and no row takes a name from them.
+        let uncommitted = scope.spawn(|| {
+            range
+                .is_none()
+                .then(|| GuardedChange::uncommitted(repo_root, vault_dir, &vault_spec))
+        });
         let withheld = moved_by_commits(repo_root, &vault_spec, &named);
         (withheld, uncommitted.join())
     });
@@ -204,7 +209,7 @@ pub(super) fn read_history(
             names.unwrap_or_else(|| every().collect())
         })
         .collect();
-    let uncommitted = uncommitted.ok().and_then(Result::ok);
+    let uncommitted = uncommitted.ok().flatten().and_then(Result::ok);
     withhold_names(
         repo_root,
         vault_dir,
