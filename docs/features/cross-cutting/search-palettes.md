@@ -66,9 +66,10 @@ and final clusters split into the keys that type them.
 A third rule, since 2026-12-24, holds in every language: a name is found when the query puts
 its spaces elsewhere, so "mapcheck" finds "Map check" and "map check" finds "Mapcheck". Each
 word a space parts must say something of its own (two letters, one syllable or a whole word),
-so "to" does not find "project overview" and "projects" does not find "Project source". It
-costs about 0.5 ms a keystroke at 10,000 concepts. A concept's summary, id and document text
-are still matched with their spaces as written.
+so "to" does not find "project overview" and "projects" does not find "Project source"; the
+price is that "mapc" finds nothing until its next letter. It costs under 1 ms a keystroke at
+10,000 concepts. A concept's summary, id and document text, and the document rows of a project
+page's palette, are still matched with their spaces as written.
 These rank **below** every literal name tier and above a description match, so a name
 that really contains what was typed still wins. The match is marked in the row, including when it spans a
 space, and a description match now opens at the match with a leading ellipsis rather
@@ -76,7 +77,8 @@ than highlighting past the truncation — measured live: rows whose mark rendere
 outside its own box went from 1-2 per English query to 0. The WebView keeps the same
 three rules in `shared/lib/search-match/hangul-match` only to cut the mark inside a row
 already listed, and the first two to filter the fixed list of settings; both copies answer
-the parity corpus in `src-tauri/crates/name-match/tests/fixtures/parity-corpus.json`.
+`parity-corpus.json`, and `spacing-cases.json` for the third rule, in
+`src-tauri/crates/name-match/tests/fixtures/`.
 
 **Every result row says what it matched** (2026-09-19). Matching deliberately looks
 wider than the row draws — every one of a concept's names (the canonical `title` and

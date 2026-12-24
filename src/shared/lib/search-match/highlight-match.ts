@@ -106,6 +106,10 @@ export function splitHighlightSegments(
   const phraseSegments = scanSegments(text, re);
   if (phraseSegments) return phraseSegments;
 
+  // A name that says the phrase with its spaces elsewhere, as the ranking found it.
+  const acrossSegments = readsHangul ? scanFoundRanges(text, query, findAcrossSpaces) : null;
+  if (acrossSegments) return acrossSegments;
+
   // No contiguous phrase: fall back to scattered tokens, so highlighting agrees with
   // search.ts's AND-match contract and the mark + scrollIntoView still land.
   const tokens = query.trim().split(/\s+/).filter(Boolean);
@@ -114,11 +118,8 @@ export function splitHighlightSegments(
   if (tokenSegments) return tokenSegments;
 
   // Still nothing literal: the query may be Hangul the keyboard has not finished
-  // writing, or a name that puts its spaces elsewhere, which is what the matcher ranked this row on.
-  const found = readsHangul
-    ? scanFoundRanges(text, query, findHangulMatch) ?? scanFoundRanges(text, query, findAcrossSpaces)
-    : null;
-  return found ?? [{ text, match: false }];
+  // writing, which is what the matcher ranked this row on.
+  return (readsHangul ? scanFoundRanges(text, query, findHangulMatch) : null) ?? [{ text, match: false }];
 }
 
 /**

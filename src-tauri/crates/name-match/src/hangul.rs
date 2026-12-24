@@ -266,33 +266,42 @@ pub(crate) fn find_typed_syllables(text: &[u16], needle: &[u16]) -> Option<Hangu
     None
 }
 
-/// How much of a word a stretch must say past a space to count: two letters, or one syllable.
+/// What a word must say to count beside a space: two letters, or one character of a script that
+/// writes a syllable or a word in it.
 const WORD_WEIGHT: usize = 2;
 
 fn weight_of(character: char) -> usize {
-    let is_syllable = u16::try_from(u32::from(character)).is_ok_and(is_syllable_unit);
-    if is_syllable { WORD_WEIGHT } else { 1 }
+    let is_letter_of_a_word = character.is_ascii() || character.is_lowercase();
+    if is_letter_of_a_word { 1 } else { WORD_WEIGHT }
 }
 
 /// Where `name` says `query` with the spaces elsewhere; the last syllable may be in progress. The
 /// words a space parts on either side must say something of their own, so `to` is not found in
-/// `project overview`, nor `projects` in `project source`. Both are normalised for matching.
-/// O(|name| * |query|).
+/// `project overview`, nor `projects` in `project source`. Both are normalised for matching. The
+/// WebView marks the same stretch (`findAcrossSpaces`, held to it by
+/// `tests/fixtures/spacing-cases.json`). O(|name| * |query|).
 pub(crate) fn find_across_spaces(name: &str, query: &str) -> Option<usize> {
     let first = query.chars().next()?;
+    // A lone character may be a syllable in progress, which its name does not start with.
+    let is_lone = query.len() == first.len_utf8();
     let mut word_starts = std::iter::once(0)
         .chain(name.match_indices(' ').map(|(space, _)| space + 1))
         .filter(|&start| {
-            name.get(start..)
-                .is_some_and(|rest| rest.starts_with(first))
+            is_lone
+                || name
+                    .get(start..)
+                    .is_some_and(|rest| rest.starts_with(first))
         });
     let Some((first_word, _)) = query.split_once(' ') else {
         return word_starts
             .find(|&start| crossed_from(name, start, query).is_some_and(|spaces| spaces > 0));
     };
-    let found = word_starts.find(|&start| crossed_from(name, start, query).is_some());
     let weight: usize = first_word.chars().map(weight_of).sum();
-    if found.is_some() || weight < WORD_WEIGHT {
+    if weight < WORD_WEIGHT {
+        return None;
+    }
+    let found = word_starts.find(|&start| crossed_from(name, start, query).is_some());
+    if found.is_some() || weight == WORD_WEIGHT {
         return found;
     }
     name.match_indices(first)
@@ -319,23 +328,30 @@ fn crossed_from(name: &str, start: usize, query: &str) -> Option<usize> {
         }
         let target = rest.next()?;
         weight += weight_of(next_wanted);
-        if target != next_wanted {
-            let is_last = wanted.peek().is_none();
-            if !is_last || !is_syllable_in_progress(target, rest.peek().copied(), next_wanted) {
-                return None;
-            }
+        if target == next_wanted {
+            continue;
+        }
+        if wanted.peek().is_some() {
+            return None;
+        }
+        let ahead = rest.clone().take_while(|&next| next == ' ').count();
+        let next = rest.clone().nth(ahead);
+        match typed_reach(target, next, next_wanted) {
+            0 => return None,
+            1 => {}
+            _ => spaces += ahead,
         }
     }
     let ends_word = rest.peek().is_none_or(|&next| next == ' ');
     (weight >= WORD_WEIGHT || ends_word).then_some(spaces)
 }
 
-/// Whether the keys typed for `wanted` begin the ones that type `target` and `next`.
-fn is_syllable_in_progress(target: char, next: Option<char>, wanted: char) -> bool {
+/// [`prefix_reach`] over characters, 0 for one outside the basic plane.
+fn typed_reach(target: char, next: Option<char>, wanted: char) -> usize {
     let unit = |character: char| u16::try_from(u32::from(character)).ok();
     match (unit(target), unit(wanted)) {
-        (Some(target), Some(wanted)) => prefix_reach(target, next.and_then(unit), wanted) > 0,
-        _ => false,
+        (Some(target), Some(wanted)) => prefix_reach(target, next.and_then(unit), wanted),
+        _ => 0,
     }
 }
 
@@ -421,34 +437,28 @@ mod tests {
 
     #[test]
     fn a_name_is_found_whichever_side_leaves_a_space_out() {
-        const GEOMSA: &str = "\u{ac80}\u{c0ac}";
-        let spaced = format!("{HANGUK} {GEOMSA}");
-        let joined = format!("{HANGUK}{GEOMSA}");
-        assert_eq!(find_across_spaces(&spaced, &joined), Some(0));
-        assert_eq!(find_across_spaces(&joined, &spaced), Some(0));
-        assert_eq!(find_across_spaces(&joined, &joined), None);
-        assert_eq!(find_across_spaces("the map view", "mapview"), Some(4));
-        // The last syllable still being typed.
-        for (typed, found) in [
-            ("\u{ac70}", Some(0)),
-            ("\u{ac80}\u{3145}", Some(0)),
-            ("\u{ac80}\u{3131}", None),
-        ] {
-            let typing = format!("{HANGUK}{typed}");
-            assert_eq!(find_across_spaces(&spaced, &typing), found);
+        #[derive(serde::Deserialize)]
+        struct SpacingCase {
+            name: String,
+            query: String,
+            /// `[start, end)` in UTF-16 code units; the names hold none of two units before it.
+            found: Option<(usize, usize)>,
         }
-    }
-
-    #[test]
-    fn letters_that_only_meet_over_a_space_are_no_match() {
-        assert_eq!(find_across_spaces("project overview", "to"), None);
-        assert_eq!(find_across_spaces("project source", "projects"), None);
-        assert_eq!(find_across_spaces("project source", "projectso"), Some(0));
-        assert_eq!(find_across_spaces("step 1 check", "step1"), Some(0));
-        assert_eq!(find_across_spaces("web workbench", "e b"), None);
-        assert_eq!(find_across_spaces("mapview", "map v"), None);
-        assert_eq!(find_across_spaces("the mapview", "map vi"), Some(4));
-        assert_eq!(find_across_spaces("map", "mapview"), None);
+        let cases: Vec<SpacingCase> =
+            serde_json::from_str(include_str!("../tests/fixtures/spacing-cases.json"))
+                .expect("the spacing cases parse");
+        assert!(cases.len() > 20);
+        for case in cases {
+            let name = crate::text::normalize_for_match(&case.name);
+            let query = crate::text::normalize_for_match(&case.query);
+            let start = find_across_spaces(&name, &query)
+                .map(|start| name.get(..start).unwrap_or("").chars().count());
+            assert_eq!(
+                start,
+                case.found.map(|(start, _)| start),
+                "{query} in {name}"
+            );
+        }
     }
 
     #[test]
