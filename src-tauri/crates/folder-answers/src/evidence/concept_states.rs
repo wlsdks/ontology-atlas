@@ -8,8 +8,8 @@ use vault_validation::{
 };
 
 use super::{
-    AROUND, ChangedConcept, CodeFacts, CodeSource, EvidenceReply, EvidenceRows, GitFacts, MovedCode,
-    SourceChoice, StaleNote, kind_of, position,
+    AROUND, ChangedConcept, CodeFacts, CodeSource, EvidenceReply, EvidenceRows, GitFacts,
+    MovedCode, SourceChoice, StaleNote, kind_of, position,
 };
 
 /// The kinds `validate_vault` counts: a recheck takes the stale notes of all three.
@@ -158,8 +158,9 @@ impl CitingNotes {
                     ));
                 }
                 Verdict::Unknown => {
-                    if let Some(cut) = cut_history(note, source, git) {
-                        undated[cut] += 1;
+                    let cut = cut_history(note, source, git);
+                    if let Some(count) = cut.and_then(|cut| undated.get_mut(cut)) {
+                        *count += 1;
                     }
                 }
             }
@@ -171,10 +172,11 @@ impl CitingNotes {
         let sources = git
             .code
             .iter()
+            .zip(undated)
             .enumerate()
-            .map(|(source, code)| CodeSource {
+            .map(|(source, (code, undated))| CodeSource {
                 cited: is_cited(source),
-                undated: undated[source],
+                undated,
                 ..code.source.clone()
             });
         EvidenceReply::Measured {
