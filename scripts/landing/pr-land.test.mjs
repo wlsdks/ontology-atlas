@@ -240,10 +240,10 @@ describe('pnpm pr:land <n>', () => {
       }
     });
 
-    it('merges when the red is of the browser suite, the registry or a whole Rust run, which stay warnings', () => {
+    it('merges when the red is of the browser suite, the registry, a whole Rust run or CodeQL, which stay warnings', () => {
       const world = fakeWorld({ prs: [ready(56)], mainRun: (workflow, events) => (events.join() === 'repository_dispatch' && workflow !== 'acp-registry.yml' ? { conclusion: 'success', createdAt: '2026-09-26T09:30:00Z', url: 'u' } : { ...RED, url: `https://x/${workflow}`, failedJobs: ['Test'] }) });
       assert.equal(land(world, ['56']), 0);
-      assert.equal(world.out.filter((line) => line.startsWith('ERROR warning:')).length, 3);
+      assert.equal(world.out.filter((line) => line.startsWith('ERROR warning:')).length, 4);
     });
   });
 

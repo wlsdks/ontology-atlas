@@ -95,8 +95,18 @@ describe('checks on main', () => {
         : { conclusion: 'success', createdAt: new Date(world.deps.now()).toISOString(), url: 'u' };
     };
     const warnings = mainHealthWarnings(world.deps);
-    assert.deepEqual(asked.sort(), ['acp-registry.yml:repository_dispatch:false', 'checks.yml:repository_dispatch:false', 'e2e.yml:schedule+workflow_dispatch:true', 'windows-beta-check.yml:repository_dispatch:false', 'windows-beta-check.yml:schedule+workflow_dispatch:false']);
+    assert.deepEqual(asked.sort(), ['acp-registry.yml:repository_dispatch:false', 'checks.yml:repository_dispatch:false', 'codeql.yml:schedule+workflow_dispatch:false', 'e2e.yml:schedule+workflow_dispatch:true', 'windows-beta-check.yml:repository_dispatch:false', 'windows-beta-check.yml:schedule+workflow_dispatch:false']);
     assert.ok(warnings.some((line) => line.includes('https://x/browser-push')));
+  });
+
+  it('says that no CodeQL scan ran, or none for two days, since no pull request shows one', () => {
+    const scan = MAIN_RUN_CHECKS.find((check) => check.workflow === 'codeql.yml');
+    const now = Date.parse('2026-12-28T12:00:00Z');
+    const said = (rows) => describeMainRun(scan, createGithub('owner/repo', () => JSON.stringify(rows)).readMainRun(scan.workflow, scan.events), now);
+    const ran = (createdAt) => [{ conclusion: 'success', createdAt, updatedAt: createdAt, attempt: 1, url: 'u', databaseId: 1, event: 'schedule', headSha: 'a' }];
+    assert.match(said([]), /^no daily CodeQL scan is among main's latest runs, so weaknesses in the workflow files are unknown/);
+    assert.match(said(ran('2026-12-25T18:43:00Z')), /a weakness in a workflow file merged since then is unknown/);
+    assert.equal(said(ran('2026-12-27T18:43:00Z')), null);
   });
 
   it('reads the newest scheduled or dispatched run on main that really ran the whole suite, and the specs its failed jobs annotated', () => {

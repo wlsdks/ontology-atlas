@@ -223,7 +223,7 @@ export function createGithub(slug, run = ghRun) {
           }
         }
         const newest = rows.find((row) => row.conclusion && (row.conclusion !== 'cancelled' || (wholeRustRun && wasCutOff(row)))) ?? null;
-        if (wholeRustRun && !newest) return { conclusion: NO_RUN };
+        if (!newest) return { conclusion: NO_RUN };
         if (!['failure', 'timed_out', 'startup_failure', 'cancelled'].includes(newest?.conclusion)) return newest;
         const red = withUnrunJobs({ ...newest, conclusion: 'failure' });
         if (!wholeRustRun || red.unrunJobs) return red;
