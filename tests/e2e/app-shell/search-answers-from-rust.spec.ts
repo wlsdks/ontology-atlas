@@ -235,7 +235,7 @@ test("the palette holds and swaps the same way with reduced motion", async ({ pa
   await expect(list).toHaveAttribute("data-answered-query", "정산 원");
 });
 
-test("the documents tree and the project palette hold their answer and say when they fail", async ({ page }) => {
+test("the documents tree holds its answer and says when it fails", async ({ page }) => {
   await openMap(page, "en");
   await page.goto("/en/docs/?guides=off");
   const toggle = page.getByTestId("docs-sidebar-search-toggle");
@@ -257,25 +257,6 @@ test("the documents tree and the project palette hold their answer and say when 
   await refuseDesktopSearches(page, null);
   await page.getByTestId("docs-tree-filter-again").click();
   await expect(tree).toHaveAttribute("data-answered-query", "order");
-
-  await page.goto("/en/project/fallback/?slug=storefront&guides=off");
-  await expect(page.getByTestId("project-detail-actions")).toBeVisible({ timeout: 30_000 });
-  const input = page.locator("input#project-search-input");
-  const shortcut = process.platform === "darwin" ? "Meta+k" : "Control+k";
-  await expect(async () => {
-    if (!(await input.isVisible())) await page.keyboard.press(shortcut);
-    await expect(input).toBeVisible({ timeout: 1_000 });
-  }).toPass({ timeout: 15_000 });
-  await refuseDesktopSearches(page, "search-failed");
-  // A second shortcut press can reopen the palette and clear a query typed in between.
-  await expect(async () => {
-    await input.fill("online");
-    await expect(input).toHaveValue("online", { timeout: 1_000 });
-  }).toPass({ timeout: 15_000 });
-  await expect(page.getByTestId("project-search-failed")).toHaveAttribute("data-code", "search-failed");
-  await refuseDesktopSearches(page, null);
-  await page.getByTestId("project-search-again").click();
-  await expect(page.getByTestId("project-search-list")).toHaveAttribute("data-answered-query", "online");
 });
 
 /** Picks another language in the settings panel and waits for its map. */

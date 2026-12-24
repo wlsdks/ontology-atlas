@@ -38,7 +38,7 @@ async function pinCurrentDocument(page: Page) {
   await expect(palette).toHaveCount(0);
 }
 
-test('out-of-scope URLs and crosslinks use one exact Document reader and return cleanly', async ({ page }) => {
+test('a wiki page opens in the wiki, and any other document outside the ontology in the Document reader', async ({ page }) => {
   await loadVault(page, MIXED_LIBRARY_VAULT);
   await openOntology(page, 'capabilities/settlement');
   await expect(page.locator('[data-docs-viewer]')).toContainText('Schedules funds after capture');
@@ -51,11 +51,13 @@ test('out-of-scope URLs and crosslinks use one exact Document reader and return 
   ).toHaveAttribute('href', /\/docs\/.+slug=docs%2Fontology%2Fplain-note/);
 
   await page.getByRole('link', { name: 'Ordinary wiki note', exact: true }).click();
-  await expect(page).toHaveURL(/\/en\/docs\/.+slug=wiki%2Fsettlement-note/);
-  await expectReader(page, 'outside', 'Ordinary wiki note');
-  await expect(page.locator('[data-docs-viewer]')).toContainText(
-    'General knowledge must stay outside the Ontology tab',
-  );
+  await expect(page).toHaveURL(/\/en\/library\/.+page=wiki(%2F|\/)settlement-note/);
+  await page.goBack();
+  await expectReader(page, 'ontology', 'Settlement');
+
+  await page.getByRole('link', { name: 'Plain note in ontology folder', exact: true }).click();
+  await expect(page).toHaveURL(/\/en\/docs\/.+slug=docs%2Fontology%2Fplain-note/);
+  await expectReader(page, 'outside', 'Plain note in ontology folder');
   await expect(page.getByTestId('docs-sidebar-new-doc')).toHaveCount(0);
   await expect(page.locator('[data-docs-header-zone="tabs"]')).not.toContainText('Settlement');
 
@@ -70,7 +72,7 @@ test('out-of-scope URLs and crosslinks use one exact Document reader and return 
   expect(new URL(page.url()).hash).toBe('');
   await expectReader(page, 'ontology', 'Settlement');
   await expect(page.locator('[data-docs-header-zone="tabs"]')).toContainText('Settlement');
-  await expect(page.locator('[data-docs-header-zone="tabs"]')).not.toContainText('Ordinary wiki note');
+  await expect(page.locator('[data-docs-header-zone="tabs"]')).not.toContainText('Plain note in ontology folder');
 
   await page.goto('/en/library/?tab=ontology&slug=README&source=local#details');
   await expect(page).toHaveURL(/\/en\/docs\/.+slug=README/);
