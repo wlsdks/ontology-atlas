@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import type { Operations } from "../../src/shared/lib/atlas-client/call";
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
 
 import { CALM, everyKind, LOADED, longestNames, openResources, outsidePort, sessionServers, sessionPort, TWELVE_LOADED, withLoad } from "./monitor-resources-fixture";
@@ -259,9 +260,9 @@ for (const width of [1040, 1440]) {
 const disk = (page: Page) => page.getByTestId("monitor-disk");
 const diskLine = (page: Page) => page.getByTestId("monitor-disk-line");
 const diskAct = (page: Page) => page.getByTestId("monitor-disk-act");
-/** Every press of a clear that was sent, by its step. */
-const clears = async (page: Page) => (await bridgeCalls(page)).invoked.filter(({ command }) => command === "build_output_clear").map(({ args }) => JSON.parse(args) as { ask: string; input?: { step: string } });
-const diskAsks = async (page: Page) => (await bridgeCalls(page)).invoked.filter(({ command }) => command === "build_output_read").length;
+/** What the page sent under the name of an operation, in order. */
+const sentTo = async (page: Page, operation: keyof Operations) => (await bridgeCalls(page)).invoked.filter(({ command }) => command === operation).map(({ args }) => JSON.parse(args) as unknown);
+const diskAsks = async (page: Page) => (await sentTo(page, "build_output_read")).length;
 
 for (const [width, locale] of [[1440, "en"], [1440, "ko"], [1040, "en"], [1040, "ko"], [1040, "ja"], [1040, "zh"]] as const) {
   test(`every state of the disk keeps the ports in place and its words on their line at ${width} in ${locale}`, async ({ page }) => {
@@ -316,8 +317,8 @@ test("a clear pressed twice is one, goes on while another tab is open, and its r
   await setBuildOutput(page, DISK.endedWithMore);
   await expect(diskAct(page)).toHaveText(/^Clear 40 GB more/);
   await expect(disk(page).getByRole("status")).toHaveText("1 min ago · Cleared build output, 73 GB more free");
-  expect(await clears(page)).toEqual([{ ask: "offer", input: { repositoryPath: expect.any(String), step: "incremental" } }, { ask: "press", id: "offer-1" }]);
-  expect((await bridgeCalls(page)).invoked.filter(({ command }) => command === "build_output_stop")).toEqual([]);
+  expect(await sentTo(page, "build_output_clear")).toEqual([{ ask: "offer", input: { repositoryPath: expect.any(String), step: "incremental" } }, { ask: "press", id: "offer-1" }]);
+  expect(await sentTo(page, "build_output_stop")).toEqual([]);
 
   // Opened again later, the line stands and nothing is said anew.
   await page.getByTestId("monitor-tab-worktrees").click();
