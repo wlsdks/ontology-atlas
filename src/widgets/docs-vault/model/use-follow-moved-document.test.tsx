@@ -90,6 +90,18 @@ it('goes to the new name with the words typed so far, and keeps none under the o
   expect(screen.queryByTestId('editor-conflict')).toBeNull();
 });
 
+it('keeps the caret where the person was writing, not where the editor last opened', async () => {
+  await writing();
+  (await field()).setSelectionRange(4, 4);
+  folderHolds([docOf('ledger')]);
+  await opens('ledger', TYPED);
+  expect((await field()).selectionStart).toBe(4);
+  (await field()).setSelectionRange(9, 9);
+  folderHolds([docOf('receipts')]);
+  await opens('receipts', TYPED);
+  expect((await field()).selectionStart).toBe(9);
+});
+
 it('takes along what was typed while the address changed', async () => {
   await writing();
   addresses.isHeld = true;

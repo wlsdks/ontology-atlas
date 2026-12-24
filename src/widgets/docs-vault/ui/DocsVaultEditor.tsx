@@ -24,7 +24,7 @@ import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
 import { useDelayedVisible, useHeldValue } from '@/shared/lib/render-timing/use-presence';
 import { caretPoint, clampMenuToBox, scrollToOffset } from '../lib/caret-position';
-import { keepEditorPlace, keptEditorPlace, registerOpenDraft } from '../lib/editor/editor-place';
+import { keepEditorPlace, keptEditorPlace, registerOpenEditor, type EditorPlace } from '../lib/editor/editor-place';
 import {
   bodyStartOffset,
   firstEmptySectionOffset,
@@ -85,6 +85,10 @@ interface Props {
   note?: { mark?: DocumentBandMark; text: string } | null;
   /** The 1-based line of the file to open on, selected. Without it the text opens at its own start. */
   openAtLine?: number | null;
+}
+
+function placeIn(textarea: HTMLTextAreaElement | null): EditorPlace | null {
+  return textarea && { selectionStart: textarea.selectionStart, selectionEnd: textarea.selectionEnd, scrollTop: textarea.scrollTop };
 }
 
 export function DocsVaultEditor({
@@ -555,7 +559,7 @@ export function DocsVaultEditor({
     if (pending) writeEditorDraft(pending.vaultScope, pending.draft);
     pendingDraftRef.current = null;
   }, []);
-  useEffect(() => registerOpenDraft(vaultScope, doc.slug, () => heldDraftRef.current), [doc.slug, vaultScope]);
+  useEffect(() => registerOpenEditor(vaultScope, doc.slug, { draft: () => heldDraftRef.current, place: () => placeIn(taRef.current) }), [doc.slug, vaultScope]);
 
   useEffect(() => {
     if (content === null || savedContent === null || loadedSlug !== doc.slug) return;
@@ -635,8 +639,8 @@ export function DocsVaultEditor({
   }, [content, doc.slug, loadedSlug, openAtLine, savedContent, vaultScope]);
   // A layout effect, since the textarea is gone by the time an ordinary one is cleaned up.
   useLayoutEffect(() => () => {
-    const ta = taRef.current;
-    if (ta) keepEditorPlace(vaultScope, doc.slug, { selectionStart: ta.selectionStart, selectionEnd: ta.selectionEnd, scrollTop: ta.scrollTop });
+    const place = placeIn(taRef.current);
+    if (place) keepEditorPlace(vaultScope, doc.slug, place);
   }, [doc.slug, vaultScope]);
 
   const loading = loadedSlug !== doc.slug;

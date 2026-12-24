@@ -32,9 +32,9 @@ export function useFollowMovedDocument({ vaultScope, shown, movedTo, isAppMoving
       // The new name was gone again before its address came.
       takeBackEditor(vaultScope, carried);
       follow(carried.to, carried.from);
-    } else if (readEditorDraft(vaultScope, carried.from)) {
-      // The editor of the old name has just let go, with what was typed while the address changed.
-      takeBackEditor(vaultScope, carried);
+    } else {
+      // The editor of the old name has just let go: its caret, and what was typed while the address changed.
+      if (readEditorDraft(vaultScope, carried.from)) takeBackEditor(vaultScope, carried);
       carryEditor(vaultScope, carried.from, carried.to);
     }
   });

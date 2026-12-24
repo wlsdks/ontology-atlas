@@ -402,7 +402,7 @@ function DocsVaultContent({
         </div>
       ) : null}
 
-      {missingQuerySlug && !selectedIsGone ? (
+      {missingQuerySlug ? (
         <div
           className="flex flex-none items-center gap-2 border-b border-[color:var(--color-amber-source-a34)] bg-[color:var(--color-amber-source-a08)] px-4 py-2 text-body text-[color:var(--color-status-warning)]"
           role="status"

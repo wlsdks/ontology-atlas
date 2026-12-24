@@ -13,7 +13,7 @@ export function useQuerySlugVerdict({
   src: ReturnType<typeof useDocsVaultFolder>;
 }) {
   const { writeAddress } = address;
-  const { normalizedQuerySlug, docsBySlug, selectedMovedTo } = vault;
+  const { normalizedQuerySlug, docsBySlug, selectedMovedTo, selectedIsGone } = vault;
   const { recentKey, vaultScopeSettled } = src;
   const [missingQuerySlug, setMissingQuerySlug] = useState<string | null>(null);
   /**
@@ -22,7 +22,8 @@ export function useQuerySlugVerdict({
    */
   const appTouchedSlugsRef = useRef<ReadonlySet<string>>(new Set());
   useEffect(() => {
-    if (!normalizedQuerySlug || docsBySlug.size === 0 || selectedMovedTo !== null) return;
+    // A document still shown with words typed in it says itself that its file is gone, and may yet be followed.
+    if (!normalizedQuerySlug || docsBySlug.size === 0 || selectedMovedTo !== null || selectedIsGone) return;
     const touched = appTouchedSlugsRef.current;
     if (touched.size > 0 && !touched.has(normalizedQuerySlug)) {
       appTouchedSlugsRef.current = new Set();
@@ -36,7 +37,7 @@ export function useQuerySlugVerdict({
     }
     if (!vaultScopeSettled) return;
     setMissingQuerySlug((previousValue) => previousValue ?? normalizedQuerySlug);
-  }, [normalizedQuerySlug, docsBySlug, selectedMovedTo, vaultScopeSettled]);
+  }, [normalizedQuerySlug, docsBySlug, selectedIsGone, selectedMovedTo, vaultScopeSettled]);
 
   /** `?slug=` means something only inside one vault, so a vault switch clears it. */
   const vaultScope = recentKey;

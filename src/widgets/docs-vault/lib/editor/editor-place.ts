@@ -1,6 +1,5 @@
 import { carryEditorDraft, clearEditorDraft, draftStorageKey, readEditorDraft, writeEditorDraft, type EditorDraft } from '@/entities/docs-vault';
 
-
 /** Where the editor of a document stood when it was left. */
 export interface EditorPlace {
   selectionStart: number;
@@ -11,14 +10,19 @@ export interface EditorPlace {
 /* Held while the app runs, like the place of a page's scroll: after a restart a document opens to read. */
 const places = new Map<string, EditorPlace>();
 const editing = new Set<string>();
-/** By document, the words its open editor holds, whether or not the storage took them. */
-const openDrafts = new Map<string, () => EditorDraft | null>();
+/** What an open editor holds now: its words, whether or not the storage took them, and where it stands. */
+export interface OpenEditor {
+  draft: () => EditorDraft | null;
+  place: () => EditorPlace | null;
+}
 
-export function registerOpenDraft(vaultScope: string, slug: string, held: () => EditorDraft | null): () => void {
+const openEditors = new Map<string, OpenEditor>();
+
+export function registerOpenEditor(vaultScope: string, slug: string, editor: OpenEditor): () => void {
   const key = draftStorageKey(vaultScope, slug);
-  openDrafts.set(key, held);
+  openEditors.set(key, editor);
   return () => {
-    if (openDrafts.get(key) === held) openDrafts.delete(key);
+    if (openEditors.get(key) === editor) openEditors.delete(key);
   };
 }
 
@@ -36,11 +40,12 @@ export interface CarriedWords {
  */
 export function carryEditor(vaultScope: string, from: string, to: string): CarriedWords | null {
   const [fromKey, toKey] = [draftStorageKey(vaultScope, from), draftStorageKey(vaultScope, to)];
-  const draft = openDrafts.get(fromKey)?.() ?? readEditorDraft(vaultScope, from);
+  const open = openEditors.get(fromKey);
+  const draft = open?.draft() ?? readEditorDraft(vaultScope, from);
   const replaced = draft && readEditorDraft(vaultScope, to);
   if (draft && !carryEditorDraft(vaultScope, draft, to)) return null;
   if (editing.has(fromKey)) editing.add(toKey);
-  const place = places.get(fromKey);
+  const place = open?.place() ?? places.get(fromKey);
   if (place) places.set(toKey, place);
   return { from, to, draft, replaced };
 }
