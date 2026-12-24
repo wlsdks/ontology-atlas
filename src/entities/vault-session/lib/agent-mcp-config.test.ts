@@ -14,24 +14,20 @@ import {
 
 describe("buildMcpConfigJson", () => {
   it("includes the MCP server 'ontology-atlas' entry and the OATLAS_VAULT env placeholder", () => {
-    const json = buildMcpConfigJson("my-vault");
-    const parsed = JSON.parse(json);
-    expect(parsed).toEqual({
-      mcpServers: {
-        "ontology-atlas": {
-          command: "node",
-          args: ["<absolute path to your ontology-atlas checkout>/mcp/src/index.js"],
-          env: {
-            OATLAS_VAULT: "<absolute path to your my-vault folder>",
-          },
-        },
-      },
-    });
-  });
-
-  it("embeds vaultName verbatim in the placeholder", () => {
-    expect(buildMcpConfigJson("foo")).toContain("your foo folder");
-    expect(buildMcpConfigJson("한글-vault")).toContain("your 한글-vault folder");
+    expect(buildMcpConfigJson("한글-vault")).toBe(`{
+  "mcpServers": {
+    "ontology-atlas": {
+      "command": "node",
+      "args": [
+        "<absolute path to your ontology-atlas checkout>/mcp/src/index.js"
+      ],
+      "env": {
+        "OATLAS_VAULT": "<absolute path to your 한글-vault folder>"
+      }
+    }
+  }
+}
+`);
   });
 
   it("lets the installed app put the vault absolute path it knows straight into OATLAS_VAULT", () => {
@@ -42,16 +38,6 @@ describe("buildMcpConfigJson", () => {
     expect(parsed.mcpServers["ontology-atlas"].env.OATLAS_VAULT).toBe(
       "/Users/dana/Team Vault/docs/ontology",
     );
-  });
-
-  it("appends a newline at the end of the output (editor friendly)", () => {
-    expect(buildMcpConfigJson("v")).toMatch(/\n$/);
-  });
-
-  it("pretty-prints with 2-space indentation", () => {
-    const json = buildMcpConfigJson("v");
-    expect(json).toContain("  \"mcpServers\":");
-    expect(json).toContain("    \"ontology-atlas\":");
   });
 });
 
@@ -67,29 +53,17 @@ describe("buildVaultMcpConfigJson", () => {
 });
 
 describe("buildCodexConfigToml", () => {
-  it("provides the Codex repo-local MCP config as vault-relative", () => {
-    const toml = buildCodexConfigToml();
-    expect(toml).toContain("[mcp_servers.ontology-atlas]");
-    expect(toml).toContain('command = "node"');
-    expect(toml).toContain(
-      'args = ["<absolute path to your ontology-atlas checkout>/mcp/src/index.js"]',
-    );
-    expect(toml).toContain("[mcp_servers.ontology-atlas.env]");
-    expect(toml).toContain('OATLAS_VAULT = "."');
-    expect(toml).toMatch(/\n$/);
-  });
+  it.each([
+    ["the folder itself", buildCodexConfigToml(), "."],
+    ["a code folder beside it", buildCodexConfigTomlTemplate("team-vault"), "<absolute path to your team-vault folder>"],
+  ])("writes the whole Codex config for %s", (_where, toml, vault) => {
+    expect(toml).toBe(`[mcp_servers.ontology-atlas]
+command = "node"
+args = ["<absolute path to your ontology-atlas checkout>/mcp/src/index.js"]
 
-  it("provides an absolute-path placeholder in the Codex codebase-root MCP config template", () => {
-    const toml = buildCodexConfigTomlTemplate("team-vault");
-    expect(toml).toContain("[mcp_servers.ontology-atlas]");
-    expect(toml).toContain('command = "node"');
-    expect(toml).toContain(
-      'args = ["<absolute path to your ontology-atlas checkout>/mcp/src/index.js"]',
-    );
-    expect(toml).toContain(
-      'OATLAS_VAULT = "<absolute path to your team-vault folder>"',
-    );
-    expect(toml).toMatch(/\n$/);
+[mcp_servers.ontology-atlas.env]
+OATLAS_VAULT = "${vault}"
+`);
   });
 
   it("lets the Codex codebase-root MCP config template take the known vault absolute path directly", () => {

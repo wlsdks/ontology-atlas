@@ -5,10 +5,10 @@ import { CALM_SAMPLES, FULL_SAMPLES, NO_PRESSURE, nextPressure, type LoadPressur
 const MIB = 1024 * 1024;
 
 const mac = (patch: Partial<MacLoad> = {}): MacLoad => ({
-  memoryUsedBytes: 20_000 * MIB, memoryTotalBytes: 65_536 * MIB, pressure: 'normal', cpuCores: 2, coreCount: 18, gpuPercent: 31, ...patch,
+  memoryUsedBytes: 20_000 * MIB, memoryTotalBytes: 65_536 * MIB, pressure: 'normal', cpuCores: 2, coreCount: 18, gpuPercent: 31, loadAverage1: null, ...patch,
 });
-const sample = (patch: Partial<MacLoad> = {}): LoadRead => ({ status: 'read', sessions: {}, mac: mac(patch) });
-const FAILED: LoadRead = { status: 'failed', sessions: {}, mac: null };
+const sample = (patch: Partial<MacLoad> = {}): LoadRead => ({ status: 'read', sessions: {}, mac: mac(patch), ports: null, outsidePrograms: null });
+const FAILED: LoadRead = { status: 'failed', sessions: {}, mac: null, ports: null, outsidePrograms: null };
 
 const after = (samples: LoadRead[], from: LoadPressure = NO_PRESSURE) => samples.reduce(nextPressure, from);
 const repeat = (count: number, read: LoadRead) => Array.from({ length: count }, () => read);

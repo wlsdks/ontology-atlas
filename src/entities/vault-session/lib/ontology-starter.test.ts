@@ -7,16 +7,6 @@ import {
 const ONTOLOGY_STARTER_FILES = starterFilesForLocale("en");
 
 describe("ONTOLOGY_STARTER_FILES", () => {
-  it("ships 5 seed files: README, project, and 3 examples (domain/capability/element)", () => {
-    expect(ONTOLOGY_STARTER_FILES).toHaveLength(5);
-    const paths = ONTOLOGY_STARTER_FILES.map((f) => f.relPath);
-    expect(paths).toContain("README.md");
-    expect(paths).toContain("project.md");
-    expect(paths).toContain("domains/example-domain.md");
-    expect(paths).toContain("capabilities/example-capability.md");
-    expect(paths).toContain("elements/example-element.md");
-  });
-
   it("starts every file with frontmatter (---) and includes a kind key", () => {
     for (const f of ONTOLOGY_STARTER_FILES) {
       expect(f.content.startsWith("---\n")).toBe(true);
@@ -72,11 +62,10 @@ describe("ONTOLOGY_STARTER_FILES", () => {
     }
   });
 
-  it("gives each of the 3 example files exactly one line with the example slug (domain/capability/element convention)", () => {
-    const example = ONTOLOGY_STARTER_FILES.find(
-      (f) => f.relPath === "domains/example-domain.md",
-    );
-    expect(example?.content).toMatch(/^slug:\s+domains\/example-domain/m);
+  it("gives every file one slug line, the one its place in the folder says", () => {
+    for (const { relPath, content } of [...starterFilesForLocale("en"), ...starterFilesForLocale("ko")]) {
+      expect([...content.matchAll(/^slug:\s*(.+)$/gm)].map((line) => line[1])).toEqual([relPath.replace(/\.md$/, "")]);
+    }
   });
 
   it("has the starter README cover only two channels (installed app, hand merge)", () => {

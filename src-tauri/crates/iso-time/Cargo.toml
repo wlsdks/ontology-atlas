@@ -1,0 +1,18 @@
+[package]
+name = "iso-time"
+version = "0.1.0"
+description = "A moment as JavaScript writes and reads it: toISOString and Date.parse"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "shared"
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true

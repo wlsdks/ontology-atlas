@@ -16,7 +16,7 @@ import { comparableBranch, usablePushBefore } from './plan-base.mjs';
 import { verifyReviewedMainPush } from './reviewed-main-push.mjs';
 import { importClosure, readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
 import { filesNamedBy, packageScriptFiles } from '../lib/ci/package-script-files.mjs';
-import { RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
+import { CATALOGUE_CHECK_COMMAND, RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
 
 import { PLANNED_PATHS } from '../lib/check-rules/ci.mjs';
 
@@ -106,9 +106,10 @@ export const FULL_LANE_COMMANDS = Object.freeze({
     'pnpm docs:links',
     'pnpm docs:meta',
     'pnpm architecture:check',
-    // A full plan can carry Rust too, so the files the app writes are held against their list here
-    // as they are in a plan of the changed paths.
-    'cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory',
+    // A full plan can carry Rust too, so the files the app writes, its operations and its module
+    // graph are held here as they are in a plan of the changed paths.
+    'cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory --test structure_rules',
+    'pnpm test:catalogue',
     'pnpm docs:move -- --check',
     // The release MCP program stays within its size ceiling. The gates lane plans it and the
     // `MCP program size` job runs it, beside the lane (`programSizePlanned`).
@@ -293,7 +294,7 @@ function isBrowserInput(path) {
  * not a skipped gate. A changed crate's `pnpm rust:test` row (`isRustCrateTestCommand`) is routed the
  * same way: that workflow tests every changed crate and its dependents on the OS it ships on.
  */
-export const NATIVE_TOOLCHAIN_COMMANDS = Object.freeze([RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND]);
+export const NATIVE_TOOLCHAIN_COMMANDS = Object.freeze([RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, CATALOGUE_CHECK_COMMAND]);
 
 export function commandLane(command) {
   if (NATIVE_TOOLCHAIN_COMMANDS.includes(command) || isRustCrateTestCommand(command)) return 'native';

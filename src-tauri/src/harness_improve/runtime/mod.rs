@@ -23,6 +23,7 @@ use store::Store;
 
 use super::contract::Status;
 use std::collections::{HashMap, VecDeque};
+use std::io;
 use std::path::Path;
 use std::sync::{Arc, Condvar, LazyLock, Mutex};
 use std::time::Duration;
@@ -200,11 +201,11 @@ impl Runtime {
     /// Records when `key` first became due, or that it is not; false when the store refused.
     fn set_due_at(&self, key: &str, due_at_ms: Option<u64>) -> bool {
         let _guard = self.lock();
-        let Some(mut state) = self.store.state(key) else {
+        let Ok(Some(mut state)) = self.store.state(key) else {
             return false;
         };
         state.due_at_ms = due_at_ms;
-        self.store.save_state(key, &state).is_ok()
+        self.store.save_state(key, &mut state).is_ok()
     }
 
     /// Runs every queued Check now on the calling thread, as the thread would.
@@ -280,25 +281,19 @@ pub(crate) fn start(env: Env) -> Arc<Runtime> {
 
 /// A folder left the app's list: deletes the history of every repository at it, inside it or
 /// holding it. Reads and writes nothing but the store.
-pub(crate) fn forget(folder: &Path) {
-    if let Some(runtime) = installed() {
-        forget_with(&runtime, folder);
-    }
+pub(crate) fn forget(folder: &Path) -> io::Result<()> {
+    installed().map_or(Ok(()), |runtime| forget_with(&runtime, folder))
 }
 
 /// `forget` for one runtime: a check of a forgotten repository that is running discards its read.
-pub(crate) fn forget_with(runtime: &Runtime, folder: &Path) {
-    let forgotten = {
-        let _guard = runtime.lock();
-        actions::settle_every_pending_locked(runtime);
-        let forgotten = runtime.store.forget(folder);
-        for key in &forgotten {
-            runtime.bump(key);
-        }
-        forgotten
-    };
-    for key in forgotten {
+pub(crate) fn forget_with(runtime: &Runtime, folder: &Path) -> io::Result<()> {
+    let _guard = runtime.lock();
+    actions::settle_every_pending_locked(runtime);
+    for key in runtime.store.related_to(folder)? {
+        runtime.bump(&key);
+        runtime.store.remove(&key)?;
         clear_progress(&key);
         (runtime.env.changed)(&key);
     }
+    Ok(())
 }

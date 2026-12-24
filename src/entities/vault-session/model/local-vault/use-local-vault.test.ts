@@ -673,9 +673,19 @@ describe('structurallyEqualStatus: the polling guard actually works', () => {
   it('judges it different when a single nested field differs', async () => {
     const { structurallyEqualStatus } = await import('./vault-sidecars');
     const { emptyAgentActivityStatus } = await import('../agent-activity-status');
-    const changed = emptyAgentActivityStatus();
-    changed.proof.sources.mcp = 1;
-    expect(structurallyEqualStatus(emptyAgentActivityStatus(), changed)).toBe(false);
+    const after = (tool: string) => ({
+      ...emptyAgentActivityStatus(),
+      heartbeat: {
+        agent: 'codex',
+        state: 'editing' as const,
+        focus: { summary: null, ontologySlug: null, files: [] },
+        plan: [],
+        evidence: { mcp: [tool], source: [], codegraph: [], verification: [] },
+        updatedAt: '2026-06-06T05:00:00.000Z',
+      },
+    });
+    expect(structurallyEqualStatus(after('validate_vault'), after('validate_vault'))).toBe(true);
+    expect(structurallyEqualStatus(after('validate_vault'), after('add_concepts'))).toBe(false);
   });
 
   /* Age fields embed `Date.now()` at parse time, so they stay out of the compare; `stale` stays in. */
@@ -684,7 +694,6 @@ describe('structurallyEqualStatus: the polling guard actually works', () => {
     const { emptyAgentActivityStatus } = await import('../agent-activity-status');
     const a = { ...emptyAgentActivityStatus(), ageMs: 1_000 };
     const b = { ...emptyAgentActivityStatus(), ageMs: 4_500 };
-    b.refreshRequest = { ...b.refreshRequest, previousAgeMs: 4_500 };
     expect(
       structurallyEqualStatus(comparableAgentActivityStatus(a), comparableAgentActivityStatus(b)),
     ).toBe(true);

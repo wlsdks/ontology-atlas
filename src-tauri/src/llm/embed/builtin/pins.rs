@@ -11,6 +11,9 @@ pub(crate) struct PinnedFile {
 }
 
 pub(crate) const MODEL_NAME: &str = "bge-m3";
+/// Goes up with the pins or the converted form, and names the model's folder: another build's
+/// model then keeps its own.
+pub(crate) const MODEL_FORMAT: u32 = 1;
 pub(crate) const REPOSITORY: &str = "BAAI/bge-m3";
 pub(crate) const REVISION: &str = "5617a9f61b028005a4858fdac845db406aefb181";
 

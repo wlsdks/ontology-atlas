@@ -25,6 +25,10 @@ history, the list of services and the sign-in check have the same kind of type. 
 repository Git refused from a folder without one, and names the sources a search did not read.
 Each screen keeps a table with one sentence per value, so a new value does not compile without words.
 
+On 2026-12-24 the app's own files followed. A list of folders another program held for a moment was
+taken for no list and written over. Now a failed read gives nothing to write with
+(`src-tauri/crates/confined-files/src/stored_record.rs`).
+
 ## What it saved
 
 Not measured. Three screens that search documents now share one set of sentences.

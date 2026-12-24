@@ -199,7 +199,7 @@ export interface DomeRuntime {
   /** Pitch release momentum in rad/ms, the same decay. */
   pitchVel: number;
   /**
-   * The meaningful landing the release momentum is aimed at (see `ORBIT_SNAP_WINDOW_RAD`), or
+   * The yaw with a domain in front that the release momentum is aimed at (`aimOrbitLanding`), or
    * null; any new input clears it.
    */
   yawSnap: number | null;
