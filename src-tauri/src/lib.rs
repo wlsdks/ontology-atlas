@@ -292,7 +292,10 @@ pub fn run() {
         )
         .plugin(tauri_plugin_process::init())
         .plugin(app_shell::own_pages::plugin())
-        .manage(VaultWatcherState::default())
+        .manage(VaultWatcherState::telling(|app, root, batch| {
+            app.state::<open_vault::session::HeldFolders>()
+                .folder_changed(root, batch);
+        }))
         .manage(vault::index::ImproveHistory {
             forget: harness_improve::runtime::forget,
         })
