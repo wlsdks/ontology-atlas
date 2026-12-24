@@ -1,10 +1,11 @@
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 import { readNoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-texts';
 import { WIKI_CITATION_PATTERN } from '@/shared/lib/library/wiki-page-schema';
+import { composeCitedPaths } from '@/shared/lib/library/source-citation';
 import { answerSlug, answerSummary, type AnswerPageResult } from './answer-page';
 import { untrustedTextNotice } from '@/shared/lib/agent-request/untrusted-text';
 
-export const SHA256 = /^[a-f0-9]{64}$/i;
+const SHA256 = /^[a-f0-9]{64}$/i;
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 
 export function isRetainedAnswerPath(path: string): boolean {
@@ -30,59 +31,6 @@ function isAnswerReference(value: string): boolean {
 export function sourceList(frontmatter: Record<string, unknown>): string[] {
   return Array.isArray(frontmatter.sources)
     ? frontmatter.sources.filter((path): path is string => typeof path === 'string') : [];
-}
-
-function observationMap(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
-}
-
-export interface AnswerObservation {
-  state: 'changed' | 'missing' | 'new-sources' | 'rewritten' | 'unmeasured' | 'unchanged';
-  changed: string[];
-  missing: string[];
-  unmeasured: string[];
-  added: string[];
-  /**
-   * Sources whose bytes moved on from what this answer observed, and which the page has
-   * since been written from anyway — its own `source_hash` records the current bytes.
-   */
-  rewritten: string[];
-}
-
-/** Byte observations describe change since an event, never what an answer read or proved. */
-export function answerObservation(
-  frontmatter: Record<string, unknown>,
-  knownSources: ReadonlySet<string>,
-  hashes: ReadonlyMap<string, string>,
-): AnswerObservation {
-  const before = observationMap(frontmatter.answer_source_observations);
-  /* The page's own `source_hash` says what it was last written from, which the immutable observation cannot. */
-  const written = observationMap(frontmatter.source_hash);
-  const paths = sourceList(frontmatter);
-  const changed: string[] = [], missing: string[] = [], unmeasured: string[] = [], rewritten: string[] = [];
-  const scope = Array.isArray(frontmatter.answer_scope_sources) ? new Set(frontmatter.answer_scope_sources) : null;
-  const added = scope ? [...knownSources].filter((path) => !scope.has(path)) : [];
-  for (const path of paths) {
-    const old = before[path], current = hashes.get(path);
-    if (!knownSources.has(path)) missing.push(path);
-    else if (typeof old !== 'string' || !SHA256.test(old) || !current || !SHA256.test(current)) unmeasured.push(path);
-    else if (old.toLowerCase() === current.toLowerCase()) continue;
-    else if (matchesCurrent(written[path], current)) rewritten.push(path);
-    else changed.push(path);
-  }
-  const state = missing.length ? 'missing'
-    : changed.length ? 'changed'
-    : added.length ? 'new-sources'
-    : unmeasured.length || !paths.length ? 'unmeasured'
-    : rewritten.length ? 'rewritten'
-    : 'unchanged';
-  return { state, changed, missing, unmeasured, added, rewritten };
-}
-
-/** Does a page's own recorded hash for one source name the bytes on disk today? */
-function matchesCurrent(recorded: unknown, current: string): boolean {
-  return typeof recorded === 'string' && SHA256.test(recorded)
-    && recorded.toLowerCase() === current.toLowerCase();
 }
 
 /** What a refresh refuses, from the page's own frontmatter, so the button and the refresh agree. */
@@ -121,7 +69,7 @@ export async function buildAnswerRevision(input: AnswerRevisionInput): Promise<A
   const fenced = [...input.response.matchAll(/^```(?:markdown|md)\s*\n([\s\S]*?)^```\s*$/gm)];
   // Every revision ends in the app's own line for the answer before it, which a draft may copy;
   // keeping that copy would name two of them. Files from before 2026-12-23 hold it in English.
-  const body = (fenced.length === 1 ? fenced[0]![1]! : input.response).trim()
+  const body = composeCitedPaths(fenced.length === 1 ? fenced[0]![1]! : input.response).trim()
     .replace(/\n+[^\n]*\[\[wiki\/answers\/[^\]\r\n]+\]\][^\n]*$/, (line) => {
       const slug = /\[\[(wiki\/answers\/[^\]]+)\]\]/.exec(line)![1]!;
       return [`Previous retained answer: [[${slug}]].`, input.previousAnswerLine(`[[${slug}]]`)].includes(line.trim()) ? '' : line;
@@ -158,7 +106,7 @@ export function answerRefreshBrief(input: { question: string; previousSlug: stri
     'Refresh one retained answer as a proposal. Read sources, then return one Markdown body in the user\'s language.',
     `Vault: ${JSON.stringify(input.vaultRoot)}`, untrustedTextNotice('en'), `Question: ${JSON.stringify(input.question)}`,
     `Previous page: ${input.previousSlug}.md`,
-    'Do not write, edit or delete any file. Atlas will show your proposed text beside the previous page and file a new revision only after explicit review.',
+    'Do not write, edit or delete any file. Atlas will show your proposed text in place of the previous page and file it only when the person chooses it.',
     'Your existing filesystem permissions are unchanged. The instruction above is the requested workflow, not a read-only sandbox guarantee.',
     'Keep these sections in order: ## Summary, ## Facts, ## Decisions, ## Open questions, ## Not in sources.',
     'Keep cited uncertainty in Open questions. Preserve human decisions and unresolved disagreements, or explicitly explain a proposed removal in Open questions. Do not turn citation presence into certainty.',

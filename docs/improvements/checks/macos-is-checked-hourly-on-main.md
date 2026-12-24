@@ -25,7 +25,8 @@ The Mac checks run every hour on `main`, on all Rust code. A pull request runs t
 changes code that only a Mac uses, the Rust version or this workflow. When no Mac run has started for
 six hours, the next landing starts one. When such a pull request still gets no Mac, the landing waits
 10 minutes after all other checks are green, then merges, and the run on `main` asks for one again
-([why](../ways-of-working/a-pull-request-is-checked-before-it-joins-a-train.md)). The rule is in `scripts/ci/rust-impact.mjs` and
+([why](../ways-of-working/a-pull-request-is-checked-before-it-joins-a-train.md); that page's trains are
+[gone](../ways-of-working/a-pull-request-lands-without-waiting-for-others.md), the 10 minutes stay). The rule is in `scripts/ci/rust-impact.mjs` and
 `scripts/ci/rust-macos-files.mjs`.
 
 ## What it saved

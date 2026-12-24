@@ -4,8 +4,8 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use folder_views::{
-    SourceGroup, SourceGroupKey, SourceGrouping, SourceGroups, SourceRow, SourceSort,
-    SourceSortColumn, SourceState, SourceTableRow, source_table,
+    SourceGroupKey, SourceGrouping, SourceGroups, SourceRow, SourceSort, SourceSortColumn,
+    SourceState, SourceTableRow, source_table,
 };
 use open_folder::SourceFileRow;
 use serde::{Deserialize, Serialize};
@@ -86,8 +86,6 @@ pub struct TableAsked {
     /// The folder's first read has ended. A walk names one folder first, so its shape is judged only
     /// then.
     pub has_read_all: bool,
-    /// Paths an agent is writing pages from; a folder of one keeps a row of its own.
-    pub writing: Vec<String>,
     pub sort: TableSort,
     pub pick: Option<TablePick>,
     /// The most of the pick's waiting sources to name.
@@ -158,8 +156,6 @@ pub struct SourcesTable {
     pub types: u32,
     /// In the order asked for.
     pub rows: Vec<TableRow>,
-    /// The keys of the groups being written.
-    pub writing: Vec<String>,
     pub picked: Option<PickedGroups>,
 }
 
@@ -184,7 +180,7 @@ fn key_under(grouping: SourceGrouping, file: &SourceFileRow, row: &LibrarySource
     }
 }
 
-/// O(groups log groups), and O(sources) while something is written or picked.
+/// O(groups log groups), and O(sources) while something is picked.
 pub(super) fn sources_table(
     groups: &SourceGroups,
     files: &[Arc<SourceFileRow>],
@@ -196,8 +192,7 @@ pub(super) fn sources_table(
     let grouping = asked
         .grouping
         .map_or_else(|| shape.grouping(asked.has_read_all), Into::into);
-    let writing = keys_being_written(files, rows, &asked.writing, grouping);
-    let drawn = drawn_rows(groups, grouping, &writing, asked, today);
+    let drawn = drawn_rows(groups, grouping, asked, today);
     let picked = asked.pick.as_ref().map(|pick| PickedGroups {
         row: (SourceGrouping::from(pick.grouping) == grouping)
             .then(|| row_drawing(&drawn, pick))
@@ -207,8 +202,6 @@ pub(super) fn sources_table(
             .any(|group| pick.keys.contains(&group.key.text())),
         waiting: waiting_of(files, rows, pick, asked.waiting_named as usize),
     });
-    let mut writing: Vec<String> = writing.iter().map(ToString::to_string).collect();
-    writing.sort_unstable();
     SourcesTable {
         grouping: match grouping {
             SourceGrouping::Folder => TableGrouping::Folder,
@@ -217,7 +210,6 @@ pub(super) fn sources_table(
         folders: shape.folders,
         types: shape.types,
         rows: drawn.iter().map(table_row).collect(),
-        writing,
         picked,
     }
 }
@@ -225,14 +217,11 @@ pub(super) fn sources_table(
 /// The keys of the folders the row `key` stands for; empty when it is no longer drawn.
 pub(super) fn folders_alike(
     groups: &SourceGroups,
-    files: &[Arc<SourceFileRow>],
-    rows: &[Arc<LibrarySource>],
     key: &str,
     asked: &TableAsked,
     today: i32,
 ) -> Vec<String> {
-    let writing = keys_being_written(files, rows, &asked.writing, SourceGrouping::Folder);
-    drawn_rows(groups, SourceGrouping::Folder, &writing, asked, today)
+    drawn_rows(groups, SourceGrouping::Folder, asked, today)
         .iter()
         .find(|row| row.key_text() == key)
         .map_or_default(|row| row.groups.iter().map(|group| group.key.text()).collect())
@@ -241,32 +230,11 @@ pub(super) fn folders_alike(
 fn drawn_rows<'a>(
     groups: &'a SourceGroups,
     grouping: SourceGrouping,
-    writing: &HashSet<Arc<str>>,
     asked: &TableAsked,
     today: i32,
 ) -> Vec<SourceTableRow<'a>> {
-    let is_written =
-        |group: &SourceGroup| !writing.is_empty() && writing.contains(&*group.key.text());
     let today = u32::try_from(today).unwrap_or_default();
-    source_table(groups, grouping, is_written, asked.sort.into(), today)
-}
-
-fn keys_being_written(
-    files: &[Arc<SourceFileRow>],
-    rows: &[Arc<LibrarySource>],
-    writing: &[String],
-    grouping: SourceGrouping,
-) -> HashSet<Arc<str>> {
-    if writing.is_empty() {
-        return HashSet::new();
-    }
-    let writing: HashSet<&str> = writing.iter().map(String::as_str).collect();
-    files
-        .iter()
-        .zip(rows)
-        .filter(|(file, _)| writing.contains(&*file.path))
-        .map(|(file, row)| key_under(grouping, file, row))
-        .collect()
+    source_table(groups, grouping, |_| false, asked.sort.into(), today)
 }
 
 fn row_drawing(drawn: &[SourceTableRow<'_>], pick: &TablePick) -> Option<String> {

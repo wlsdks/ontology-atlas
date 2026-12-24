@@ -32,16 +32,22 @@ pub(crate) struct Listing {
 
 /// Lists the folder, O(files). An error is the folder itself refusing to be listed.
 pub(crate) fn list(root: &VaultRoot) -> io::Result<Listing> {
-    let mut sources = Vec::new();
+    let mut sources: Vec<SourceFileRow> = Vec::new();
     let mut images: Vec<Arc<str>> = Vec::new();
     // One walk lists the notes and every other file.
     let (files, outcome) = root.markdown_files_and_others(&mut |found| match found.kind {
         WalkedKind::Note => {}
         WalkedKind::Image => images.push(nfc(found.relative).into()),
-        WalkedKind::Source => sources.extend(source_row(&found).map(Arc::new)),
+        WalkedKind::Source => sources.extend(source_row(&found)),
     })?;
     sort_by_name(&mut images, |path| path);
-    sort_by_name(&mut sources, |source: &Arc<SourceFileRow>| &source.path);
+    sort_by_name(&mut sources, |source| &source.path);
+    // Two spellings of one name, which only some file systems keep apart: one row that says so.
+    sources.dedup_by(|next, kept| {
+        let is_same = next.path == kept.path;
+        kept.is_named_twice |= is_same;
+        is_same
+    });
     let mut notes: Vec<NoteFile> = files
         .into_iter()
         .filter_map(|file| {
@@ -60,7 +66,7 @@ pub(crate) fn list(root: &VaultRoot) -> io::Result<Listing> {
     let composed = |names: Vec<String>| names.iter().map(|name| nfc(name).into_owned()).collect();
     Ok(Listing {
         notes,
-        sources,
+        sources: sources.into_iter().map(Arc::new).collect(),
         images,
         notice: WalkNotice {
             walk_truncated: outcome.partial.is_some(),
@@ -92,6 +98,7 @@ pub(crate) fn source(relative: &str, bytes: u64, mtime: i64) -> SourceFileRow {
         path: path.into(),
         bytes,
         mtime,
+        is_named_twice: false,
     }
 }
 

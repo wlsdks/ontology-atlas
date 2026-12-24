@@ -8,8 +8,6 @@ export interface ContinueBatch {
   next: readonly LibrarySourceRow[];
   /** Paths the request in flight named; empty while none runs. */
   running: ReadonlySet<string>;
-  /** How many of `running` have their page already. */
-  written: number;
   /** Waiting sources after the next press, or after the request in flight while one runs. */
   rest: number;
   /** Sources the last finished request named that still have no wiki page. */

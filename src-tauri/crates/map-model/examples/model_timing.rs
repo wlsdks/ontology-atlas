@@ -2,7 +2,8 @@
 //! a capability for every four elements, two dependencies a capability and one relation in six:
 //!   cargo run --release -p map-model --example model_timing -- 2000 20000
 //! "From nothing" reads the whole folder; the three saves each change one file's rows and make the
-//! model again, the state put back between two runs.
+//! model again, the state put back between two runs. The last line is a folder of 1,000 projects of
+//! two domains with about 20,000 flows among them.
 #![allow(
     clippy::disallowed_methods,
     clippy::indexing_slicing,
@@ -72,6 +73,38 @@ fn rows(total: usize) -> (Vec<Concept>, Vec<Relation>) {
             k,
             RelationType::Contains,
         ));
+    }
+    (concepts, relations)
+}
+
+/// 1,000 projects of two domains, each domain needing the ten that follow it in steps of 7.
+fn many_projects() -> (Vec<Concept>, Vec<Relation>) {
+    const DOMAINS: usize = 2000;
+    let concept = |id: String, kind| Concept {
+        name: id.as_str().into(),
+        id: id.into(),
+        kind,
+    };
+    let concepts = (0..DOMAINS / 2)
+        .map(|k| concept(format!("projects/{k:05}"), ConceptKind::Project))
+        .chain((0..DOMAINS).map(|k| concept(format!("domains/{k:05}"), ConceptKind::Domain)))
+        .chain((0..DOMAINS).map(|k| concept(format!("abilities/{k:05}"), ConceptKind::Capability)))
+        .collect();
+    let relate = |from: String, to: String, relation_type| Relation {
+        from: from.into(),
+        to: to.into(),
+        relation_type,
+    };
+    let mut relations = Vec::new();
+    for k in 0..DOMAINS {
+        let (domain, ability) = (format!("domains/{k:05}"), format!("abilities/{k:05}"));
+        let project = format!("projects/{:05}", k / 2);
+        relations.push(relate(project, domain.clone(), RelationType::Contains));
+        relations.push(relate(domain, ability.clone(), RelationType::Contains));
+        for step in 0..10 {
+            let to = format!("abilities/{:05}", (k + 1 + 7 * step) % DOMAINS);
+            relations.push(relate(ability.clone(), to, RelationType::DependsOn));
+        }
     }
     (concepts, relations)
 }
@@ -176,4 +209,12 @@ fn main() {
             println!("  {name}: change {applied}, with the model {with_model}");
         }
     }
+    let (concepts, relations) = many_projects();
+    let graph = MapGraph::new(concepts, relations);
+    let modelled = (0..RUNS).map(|_| {
+        let from = Instant::now();
+        std::hint::black_box(graph.model());
+        from.elapsed()
+    });
+    println!("1000 projects: the model {}", median(modelled.collect()));
 }

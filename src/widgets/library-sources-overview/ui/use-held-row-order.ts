@@ -5,12 +5,12 @@ import type { TableGrouping, TableRow, TableSort } from "@/shared/lib/open-vault
 import { holdOrder, rowsInHeldOrder, type HeldOrder } from "../model/held-row-order";
 import { pollAgain } from "@/shared/lib/scheduling/delays";
 
-/** While rows are still arriving they re-order at most this often, and never while a batch runs. */
+/** While rows are still arriving they re-order at most this often. */
 const ARRIVAL_RESORT_MS = 500;
 
 /**
  * The rows in a held order. `rows` come in the order Rust sorts them by `sort`, which is taken on a
- * header press, a group switch, a batch's end, or (throttled) while rows are still arriving; rows
+ * header press, a group switch, or (throttled) while rows are still arriving; rows
  * that appear in between join at the end.
  */
 export function useHeldRowOrder({
@@ -19,7 +19,6 @@ export function useHeldRowOrder({
   grouping,
   isCurrent,
   arriving,
-  running,
 }: {
   rows: readonly TableRow[];
   /** The sort and grouping `rows` answer. */
@@ -28,7 +27,6 @@ export function useHeldRowOrder({
   /** `rows` are of the sources as they stand. */
   isCurrent: boolean;
   arriving: boolean;
-  running: boolean;
 }): readonly TableRow[] {
   const [order, setOrder] = useState<HeldOrder>({ keys: [], grouping, sort });
   const resort = useCallback(() => {
@@ -40,29 +38,26 @@ export function useHeldRowOrder({
     setOrder({ keys: rows.map((row) => row.key), grouping, sort });
   }
   const lastArrivalSort = useRef(0);
-  // A batch's end and the read's end each re-sort once, so the last rows to arrive are sorted too.
-  const wasRunning = useRef(running);
+  // The read's end re-sorts once, so the last rows to arrive are sorted too.
   const wasArriving = useRef(arriving);
   const sortWhenCurrent = useRef(false);
   useEffect(() => {
-    if (wasRunning.current && !running) sortWhenCurrent.current = true;
     if (wasArriving.current && !arriving) sortWhenCurrent.current = true;
-    wasRunning.current = running;
     wasArriving.current = arriving;
-    if (sortWhenCurrent.current && isCurrent && !running) {
+    if (sortWhenCurrent.current && isCurrent) {
       sortWhenCurrent.current = false;
       resort();
     }
-  }, [arriving, isCurrent, resort, running]);
+  }, [arriving, isCurrent, resort]);
   useEffect(() => {
-    if (!arriving || running) return undefined;
+    if (!arriving) return undefined;
     const wait = Math.max(0, lastArrivalSort.current + ARRIVAL_RESORT_MS - performance.now());
     const id = pollAgain(() => {
       lastArrivalSort.current = performance.now();
       resort();
     }, wait);
     return () => id();
-  }, [arriving, resort, running]);
+  }, [arriving, resort]);
 
   return useMemo(() => (order.keys.length === 0 ? rows : rowsInHeldOrder(rows, order.keys)), [order.keys, rows]);
 }

@@ -68,7 +68,7 @@ const recheck = buildRecheck({
 /** The press made on `scope`, by its id. */
 const pressOn = (board: ReturnType<typeof useRecheckBoard>, scope: string) => Object.entries(board.presses).find(([, press]) => press.scope === scope);
 
-const reviews = { busy: false, marks: {}, confirm: vi.fn(), release: vi.fn(), undo: vi.fn(), undoable: () => false };
+const reviews = { busy: false, marks: {}, undoing: new Set<string>(), confirm: vi.fn(), release: vi.fn(), undo: vi.fn(), undoable: () => false };
 
 describe('useRecheckBoard', () => {
   it('says the commits behind the rows could not be read, instead of rows that simply have none', async () => {

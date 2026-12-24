@@ -4,6 +4,10 @@ use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
+use ::confined_files::NamesOnDisk;
+
+use super::granted::GrantedVault;
+
 pub(crate) fn normalize_relative_path(relative_path: &str) -> Result<PathBuf, String> {
     let mut out = PathBuf::new();
     for component in Path::new(relative_path).components() {
@@ -278,12 +282,19 @@ fn ensure_inside_canonical(root_path: &str, path: &Path) -> Result<PathBuf, Stri
     Ok(canonical_path)
 }
 
+/// The file a page names below the folder, whichever Unicode form of its name the disk holds.
 pub(super) fn resolve_existing_inside(
     root_path: &str,
     relative_path: &str,
 ) -> Result<PathBuf, String> {
-    let path = resolve_inside(root_path, relative_path)?;
-    ensure_inside_canonical(root_path, &path)
+    if relative_path.is_ascii() {
+        return ensure_inside_canonical(root_path, &resolve_inside(root_path, relative_path)?);
+    }
+    resolve_named_inside(
+        root_path,
+        &GrantedVault::named(root_path)?.names()?,
+        relative_path,
+    )
 }
 
 /// Opens the file at `real`, a path [`resolve_existing_inside`] gave: a link put anywhere on it since
@@ -320,6 +331,28 @@ pub(super) fn open_real_file(real: &Path) -> Result<fs::File, String> {
     }
     Ok(file)
 }
+
+/// [`resolve_existing_inside`], with the folder's names listed once for all of a request's files.
+pub(super) fn resolve_named_inside(
+    root_path: &str,
+    names: &NamesOnDisk,
+    relative_path: &str,
+) -> Result<PathBuf, String> {
+    let spelled = names
+        .find(&slash_joined(&normalize_relative_path(relative_path)?))
+        .map_err(|twice| format!("{NAMED_TWICE}: {}", twice.name))?;
+    ensure_inside_canonical(root_path, &resolve_inside(root_path, &spelled)?)
+}
+
+/// A normalised path with `/` between its parts. A `\` left in a part is a letter of the name, as
+/// macOS and Linux allow, and never a folder's end.
+fn slash_joined(relative: &Path) -> String {
+    let parts: Vec<_> = relative.iter().map(|part| part.to_string_lossy()).collect();
+    parts.join("/")
+}
+
+/// Two files of the folder have the name, so none was opened; the detail is the name.
+const NAMED_TWICE: &str = "source-named-twice";
 
 #[cfg(not(unix))]
 pub(super) fn resolve_write_target_inside(

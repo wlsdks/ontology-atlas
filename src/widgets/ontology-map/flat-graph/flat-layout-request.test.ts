@@ -36,15 +36,15 @@ describe("toFlatLayoutRequest", () => {
     expect(request.only).toBeNull();
     expect(request.frame).toEqual(frame);
     expect(request.pins).toBeNull();
-    expect(Object.keys(request.tokens)).toHaveLength(16);
+    expect(Object.keys(request.tokens)).toHaveLength(19);
     expect(request.tokens).not.toHaveProperty("paintOnly");
   });
 
-  it("carries the session's pins and their fitted scales, and none where the pins remember none", () => {
-    const pins: RememberedPins = { positions: new Map([["domain:orders", { x: 1, y: 2 }]]), seeds: new Map(), compactTitles: true, fittedAt: { worldPerPx: 1, memberWorldPerPx: 2, areaWidthPx: 1200, areaHeightPx: 800 } };
+  it("carries the session's pins, their fitted scales and the names drawn, and none where the pins remember none", () => {
+    const pins: RememberedPins = { positions: new Map([["domain:orders", { x: 1, y: 2 }]]), seeds: new Map(), compactTitles: true, fittedAt: { worldPerPx: 1, memberWorldPerPx: 2, areaWidthPx: 1200, areaHeightPx: 800 }, names: [{ minX: 1, minY: 2, maxX: 3, maxY: 4 }] };
 
     expect(toFlatLayoutRequest(shop, LAYOUT, pins, frame).pins).toEqual(pins);
-    expect(toFlatLayoutRequest(shop, LAYOUT, { positions: pins.positions, seeds: pins.seeds, compactTitles: false }, frame).pins?.fittedAt).toBeNull();
+    expect(toFlatLayoutRequest(shop, LAYOUT, { positions: pins.positions, seeds: pins.seeds, compactTitles: false }, frame).pins).toMatchObject({ fittedAt: null, names: [] });
   });
 });
 

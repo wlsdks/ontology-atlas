@@ -29,7 +29,7 @@ export interface AgentTurnMap {
   /** Reports a call as it starts, or how one it reported ended. */
   call(id: string, title: string, input: Record<string, unknown>, status?: 'in_progress' | 'completed' | 'failed', kind?: string): Promise<void>;
   /** Writes notes as a turn does: the folder changes, and the turn's undo list names them. */
-  write(files: Record<string, string>): Promise<void>;
+  write(files: Record<string, string | null>): Promise<void>;
 }
 
 /** The map with its chat open beside it and a conversation ready, over `files`. */

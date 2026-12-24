@@ -609,7 +609,12 @@ format: string, bytes: number,
 /**
  * Whole milliseconds since 1970.
  */
-mtime: number, };
+mtime: number,
+/**
+ * Another file has this name too, spelled in the other Unicode form, so the row names no one
+ * file and nothing opens it until one is renamed.
+ */
+isNamedTwice?: boolean, };
 
 /**
  * One line of the documents tree, under the folder its list is keyed by. A note beside a folder

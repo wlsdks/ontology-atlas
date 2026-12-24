@@ -13,9 +13,9 @@ import { runningCommandOf } from './running-command';
 const DENSE_OVER = 5;
 const FIGURE_CLASS = 'flex-none w-14 text-right tabular-nums';
 
-function Figure({ value, unit, className }: { value: number | null; unit: string; className?: string }) {
+function Figure({ value, unit, isFirstRead = false, className }: { value: number | null; unit: string; isFirstRead?: boolean; className?: string }) {
   const t = useTranslations('workStatus');
-  if (value === null) return <span className={cn(FIGURE_CLASS, 'text-label leading-body text-[color:var(--color-text-tertiary)]', className)}>{t('computer.verdict.unread')}</span>;
+  if (value === null) return <span className={cn(FIGURE_CLASS, 'text-label leading-body text-[color:var(--color-text-tertiary)]', className)}>{t(isFirstRead ? 'computer.verdict.first' : 'computer.verdict.unread')}</span>;
   return (
     <span className={cn(FIGURE_CLASS, value < 0.05 ? 'text-[color:var(--color-text-tertiary)]' : 'text-[color:var(--color-text-primary)]', value >= 1 && 'font-[var(--font-weight-emphasis)]', className)}>
       {value.toFixed(1)}
@@ -24,17 +24,17 @@ function Figure({ value, unit, className }: { value: number | null; unit: string
   );
 }
 
-function Figures({ held }: { held: { cores: number | null; gb: number | null } }) {
+function Figures({ held, areCoresPending }: { held: { cores: number | null; gb: number | null }; areCoresPending: boolean }) {
   const t = useTranslations('workStatus.resources');
   return (
     <>
-      <Figure value={held.cores} unit={t('cores')} />
+      <Figure value={held.cores} unit={t('cores')} isFirstRead={areCoresPending} />
       <Figure value={held.gb} unit={t('gb')} className="ml-2" />
     </>
   );
 }
 
-function SessionRow({ row: { session, load }, form, height, wide, selected, onSelect }: { row: SessionPrograms; form: ResourceForm; height: number; wide: boolean; selected: boolean; onSelect: () => void }) {
+function SessionRow({ row: { session, load }, form, height, wide, areCoresPending, selected, onSelect }: { row: SessionPrograms; form: ResourceForm; height: number; wide: boolean; areCoresPending: boolean; selected: boolean; onSelect: () => void }) {
   const t = useTranslations('workStatus');
   const kinds = programKindsOf(load?.groups ?? [], form.kinds);
   const named = kinds.named.map(({ tool, count }) => {
@@ -52,7 +52,7 @@ function SessionRow({ row: { session, load }, form, height, wide, selected, onSe
           <SessionTile number={session.number} hue={session.hue} />
           <span className="min-w-0 truncate text-[color:var(--color-text-primary)]" title={session.name}>{session.name}</span>
         </span>
-        <Figures held={load ? { cores: load.cpuCores, gb: gigabytes(load.memoryBytes) } : { cores: null, gb: null }} />
+        <Figures held={load ? { cores: load.cpuCores, gb: gigabytes(load.memoryBytes) } : { cores: null, gb: null }} areCoresPending={areCoresPending} />
         <span className="ml-9 min-w-0 flex-1 text-[color:var(--color-text-secondary)]">
           {command ? <code className="block truncate font-mono [font-variant-ligatures:none] text-[color:var(--color-text-primary)]" title={command}>{command}</code> : null}
           <span className={cn('block truncate', command && 'text-label leading-label')} title={[...named, ...(others ? [others] : [])].join(', ')}>
@@ -65,16 +65,18 @@ function SessionRow({ row: { session, load }, form, height, wide, selected, onSe
   );
 }
 
-function PlainRow({ height, name, held }: { height: number; name: ReactNode; held: Held }) {
-  return <li className="flex items-center" style={{ height }}>{name}<Figures held={held} /></li>;
+function PlainRow({ height, name, held, areCoresPending }: { height: number; name: ReactNode; held: Held; areCoresPending: boolean }) {
+  return <li className="flex items-center" style={{ height }}>{name}<Figures held={held} areCoresPending={areCoresPending} /></li>;
 }
 
 /** Who holds what: a row a session, then the largest programs outside sessions and what is left of the computer, the larger of the two first. */
-export function ProgramList({ sample, sessions, size, selected, namesGone, dim, onSelect }: {
+export function ProgramList({ sample, sessions, size, selected, areCoresPending, namesGone, dim, onSelect }: {
   sample: LoadRead;
   sessions: readonly MonitorSession[];
   size: ResourceSize;
   selected: MonitorSession | null;
+  /** No sample has cores yet: they are a difference between two readings. */
+  areCoresPending: boolean;
   /** The page was hidden too long to keep a program's name. */
   namesGone: boolean;
   dim: boolean;
@@ -86,7 +88,7 @@ export function ProgramList({ sample, sessions, size, selected, namesGone, dim, 
   const outside = outsideRowsOf(sample, sessions, form.outsidePrograms);
   const height = sessions.length > DENSE_OVER ? form.denseSessionRow : form.sessionRow;
   const nameOf = (name: string, ink: string) => <span className={cn('flex-none truncate pl-6.5 pr-1.5', ink)} style={{ width: form.name }} title={name}>{name}</span>;
-  const system = outside.system && !namesGone ? <PlainRow height={form.outsideRow} name={nameOf(t('resources.system'), outside.isSystemLargest ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')} held={outside.system} /> : null;
+  const system = outside.system && !namesGone ? <PlainRow height={form.outsideRow} name={nameOf(t('resources.system'), outside.isSystemLargest ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')} held={outside.system} areCoresPending={areCoresPending} /> : null;
   return (
     <section data-testid="monitor-programs" aria-label={t('resources.programs')} className={cn('min-w-0 flex-1 pt-3.5 text-body leading-body', dim && 'opacity-55')}>
       <div className="mb-3 flex h-5.5 items-baseline">
@@ -95,7 +97,7 @@ export function ProgramList({ sample, sessions, size, selected, namesGone, dim, 
         <span className={cn(FIGURE_CLASS, 'ml-2 text-label leading-label text-[color:var(--color-text-tertiary)]')}>{t('resources.gb')}</span>
       </div>
       <ul>
-        {rows.map(row => <SessionRow key={row.session.key} row={row} form={form} height={height} wide={size === 'w'} selected={row.session.key === selected?.key} onSelect={() => onSelect(row.session.key)} />)}
+        {rows.map(row => <SessionRow key={row.session.key} row={row} form={form} height={height} wide={size === 'w'} areCoresPending={areCoresPending} selected={row.session.key === selected?.key} onSelect={() => onSelect(row.session.key)} />)}
         {small.length > 0 ? (
           <li data-testid="monitor-programs-small" className="flex items-center" style={{ height }}>
             <span className="flex flex-none flex-wrap gap-1" style={{ width: form.name }}>{small.map(({ key, number, hue }) => <SessionTile key={key} number={number} hue={hue} />)}</span>
@@ -111,8 +113,8 @@ export function ProgramList({ sample, sessions, size, selected, namesGone, dim, 
       </div>
       <ul>
         {outside.isSystemLargest ? system : null}
-        {namesGone ? null : outside.named?.map(({ name, ...held }) => <PlainRow key={name} height={form.outsideRow} name={nameOf(name, 'text-[color:var(--color-text-secondary)]')} held={held} />)}
-        {outside.more && !namesGone ? <PlainRow height={form.outsideRow} name={nameOf(t('resources.rest', { count: outside.more.count }), 'text-[color:var(--color-text-secondary)]')} held={outside.more} /> : null}
+        {namesGone ? null : outside.named?.map(({ name, ...held }) => <PlainRow key={name} height={form.outsideRow} name={nameOf(name, 'text-[color:var(--color-text-secondary)]')} held={held} areCoresPending={areCoresPending} />)}
+        {outside.more && !namesGone ? <PlainRow height={form.outsideRow} name={nameOf(t('resources.rest', { count: outside.more.count }), 'text-[color:var(--color-text-secondary)]')} held={outside.more} areCoresPending={areCoresPending} /> : null}
         {outside.isSystemLargest ? null : system}
       </ul>
     </section>

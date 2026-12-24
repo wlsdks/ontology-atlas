@@ -150,7 +150,7 @@ describe("CI job ceilings and required contexts", () => {
         continue;
       }
       // `pnpm pr:land` and releases read the run on each push to main, so it must finish; pull
-      // requests and trains still cancel their superseded runs.
+      // requests still cancel their superseded runs.
       if (file === "checks.yml") {
         expect(text, `${file} must cancel everything but a push to main`).toContain(
           "cancel-in-progress: ${{ github.event_name != 'push' }}",
@@ -162,7 +162,7 @@ describe("CI job ceilings and required contexts", () => {
         expect(group, `${file}: each push to main needs a group of its own`).toContain(
           "github.event_name == 'push' && format('push-{0}', github.run_id)",
         );
-        expect(group, `${file}: pull requests and trains keep the shared per-ref group`).toMatch(/\|\| 'change' \}\}$/);
+        expect(group, `${file}: pull requests keep the shared per-ref group`).toMatch(/\|\| 'change' \}\}$/);
         continue;
       }
       expect(text, `${file} has no concurrency group`).toMatch(/^concurrency:/m);

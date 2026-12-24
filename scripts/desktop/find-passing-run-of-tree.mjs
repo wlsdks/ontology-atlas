@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
  * Finds an earlier run of a workflow that passed every job on the same tree as this commit, so a push
- * to `main` reuses the verdict its pull request or train already earned on those exact files instead
- * of compiling and testing them again. A pull-request run is matched by its head's tree: a head that
- * contains `main` (as `pnpm pr:land` makes it) tests that tree.
+ * to `main` reuses the verdict its pull request already earned on those exact files instead of
+ * compiling and testing them again. A pull-request run is matched by its head's tree: a head that
+ * contains `main` tests that tree.
  *
  *   node scripts/desktop/find-passing-run-of-tree.mjs --workflow=<file> --tree=<sha> [--repo=owner/name]
  *     [--exclude-run=<id>]  [--exempt-job=<name>]... [--event=<name>]

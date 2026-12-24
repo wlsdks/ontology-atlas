@@ -29,6 +29,7 @@ pub(in super::super::super) struct DiffedFile {
     /// Git's status letter, with a likeness for a rename and for a file it read as rewritten.
     pub(in super::super::super) code: String,
     pub(super) old_mode: String,
+    pub(super) new_mode: String,
     pub(super) old_id: String,
     pub(super) new_id: String,
     pub(in super::super::super) names: Vec<String>,
@@ -59,6 +60,18 @@ impl DiffedFile {
     pub(super) fn name_left(&self) -> Option<&str> {
         let is_gone = self.code.starts_with(['D', 'R', 'M', 'T']) && self.old_mode != SUBMODULE;
         self.names.first().filter(|_| is_gone).map(String::as_str)
+    }
+
+    /// The ids of its texts, before and after; another repository's commit is none.
+    pub(super) fn texts(&self) -> impl Iterator<Item = &str> {
+        let sides = [
+            (&self.old_mode, &self.old_id),
+            (&self.new_mode, &self.new_id),
+        ];
+        let is_text = |(mode, id): &(&String, &String)| {
+            *mode != SUBMODULE && id.bytes().any(|digit| digit != b'0')
+        };
+        sides.into_iter().filter(is_text).map(|(_, id)| id.as_str())
     }
 
     /// Read by Git as the old file gone and a new one written in its place.
@@ -104,12 +117,7 @@ pub(super) fn moved_names(files: &[DiffedFile], also: &BTreeSet<String>) -> BTre
         return BTreeSet::new();
     }
     let ids: BTreeSet<&str> = gone.iter().map(|file| file.old_id.as_str()).collect();
-    let unpaired = |letter: char| {
-        files
-            .iter()
-            .filter(move |file| file.code.starts_with(letter) || file.is_rewritten())
-    };
-    let is_unread = unpaired('D').count() * unpaired('A').count() > RENAME_LIMIT * RENAME_LIMIT;
+    let is_unread = is_past_limit(files);
     let holds_it = files.iter().filter(|file| {
         ids.contains(file.new_id.as_str())
             || file
@@ -117,12 +125,41 @@ pub(super) fn moved_names(files: &[DiffedFile], also: &BTreeSet<String>) -> BTre
                 .first()
                 .is_some_and(|name| file.names.len() > 1 && is_secret(name))
     });
-    let any_new = unpaired('A').filter(|_| is_unread);
+    let is_new = |file: &&DiffedFile| file.code.starts_with('A') || file.is_rewritten();
+    let any_new = files.iter().filter(is_new).filter(|_| is_unread);
     gone.into_iter()
         .chain(holds_it)
         .chain(any_new)
         .flat_map(|file| file.names.clone())
         .collect()
+}
+
+/// The names whose text one of `names` took over among `files`: [`moved_names`] read from its end,
+/// for every file that left its name and not only for a secret one.
+pub(super) fn origins<'a>(files: &'a [DiffedFile], names: &[&str]) -> Vec<&'a str> {
+    let gone = || files.iter().filter(|file| file.name_left().is_some());
+    let is_unread = is_past_limit(files);
+    let taken = files
+        .iter()
+        .filter(|file| file.names.iter().any(|name| names.contains(&name.as_str())))
+        .flat_map(|file| {
+            let old_name = file.names.first().filter(|_| file.names.len() > 1);
+            let is_new = is_unread && (file.code.starts_with('A') || file.is_rewritten());
+            gone()
+                .filter(move |gone| is_new || gone.old_id == file.new_id)
+                .filter_map(|gone| gone.names.first())
+                .chain(old_name)
+        });
+    taken.map(String::as_str).collect()
+}
+
+/// Whether Git had too many files gone and new to compare each with each.
+fn is_past_limit(files: &[DiffedFile]) -> bool {
+    let unpaired = |letter: char| {
+        let is_one = |file: &&DiffedFile| file.code.starts_with(letter) || file.is_rewritten();
+        files.iter().filter(is_one).count()
+    };
+    unpaired('D') * unpaired('A') > RENAME_LIMIT * RENAME_LIMIT
 }
 
 /// `--raw -z` output: `:<mode> <mode> <old id> <new id> <status>`, then one name or two, each ended
@@ -142,13 +179,14 @@ fn changes_in(stdout: &str) -> Vec<Change> {
             continue;
         };
         let fields: Vec<&str> = entry.split(' ').collect();
-        let &[old_mode, _, old_id, new_id, code] = fields.as_slice() else {
+        let &[old_mode, new_mode, old_id, new_id, code] = fields.as_slice() else {
             continue;
         };
         let count = if code.starts_with(['R', 'C']) { 2 } else { 1 };
         let file = DiffedFile {
             code: code.to_string(),
             old_mode: old_mode.to_string(),
+            new_mode: new_mode.to_string(),
             old_id: old_id.to_string(),
             new_id: new_id.to_string(),
             names: tokens.by_ref().take(count).map(str::to_string).collect(),

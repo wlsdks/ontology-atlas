@@ -18,8 +18,6 @@ const PAGE_BODY_LINES = 4;
 /** A source draws 2 to 4 lines, so the last ends above the format word. */
 const SOURCE_LINES_MIN = 2;
 const SOURCE_LINES_SPREAD = 3;
-/** The scan passes over the lines and stops above the format word, so it never strikes it through. */
-const SCAN_H = FIRST_LINE_TOP + (SOURCE_LINES_MIN + SOURCE_LINES_SPREAD - 2) * LINE_STEP + LINE_H;
 /** A format longer than this is cut, so the word always fits the paper. */
 const FORMAT_CHARS = 4;
 
@@ -107,7 +105,6 @@ type SheetProps = { className?: string } & (
       /** The file name: it seeds the lines, 2 to 5, so one file always looks the same. */
       name: string;
       format: string;
-      reading?: boolean;
     }
   | {
       variant: "page";
@@ -156,11 +153,6 @@ export function Sheet(props: SheetProps) {
         ) : (
           <Lines widths={lineWidths(seed, SOURCE_LINES_MIN + (seed % SOURCE_LINES_SPREAD))} top={FIRST_LINE_TOP} ink="bg-[color:var(--color-paper-line)]" />
         )}
-        {props.variant === "source" && props.reading ? (
-          <span className="absolute inset-x-0 top-0 overflow-hidden" style={{ height: SCAN_H }}>
-            <span className="motion-sheet-scan" />
-          </span>
-        ) : null}
       </Paper>
       {format && !page ? (
         <span className="absolute inset-x-0 bottom-0 text-center text-caption leading-caption font-[var(--font-weight-strong)] whitespace-nowrap text-[color:var(--color-text-tertiary)]">

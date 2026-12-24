@@ -10,7 +10,7 @@ elements: []
 path: src/views/unknowns/ui/UnknownsPage.tsx
 created_by: "agent:ontology-atlas-scripts"
 relates: [capabilities/gray-area-discovery]
-relation_notes: { capabilities/gray-area-discovery: "Both read the Uncertainty sections of concept documents: Gray Area around one selected concept as a reason to investigate, the Unverified tab across the whole folder as rows to settle; neither calls the other." }
+relation_notes: { capabilities/gray-area-discovery: "Both are about the Uncertainty sections of concept documents: the Unverified tab shows them across the whole folder as rows to settle, and Gray Area is to give the ones around one selected concept as a reason to investigate, once the agent program fills nextReads; neither calls the other." }
 ---
 
 Gathers what the folder's concept documents record under Uncertainty into the Unverified tab of the Review screen, lets the person's coding agent settle lines by reading code, and records a person's answer to a question. The old `/unknowns` address redirects to that tab.

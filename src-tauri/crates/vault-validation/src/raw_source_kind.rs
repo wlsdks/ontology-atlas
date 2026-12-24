@@ -6,11 +6,20 @@ use confined_files::VaultRoot;
 use vault_document::schema::folder_for_kind;
 use vault_document::{Document, Issue};
 
+use crate::slug_collision::source_collision_findings;
+
 /// The kinds a node can have in a vault folder: the known kinds without the README's.
 const NODE_KINDS: [&str; 5] = ["project", "domain", "capability", "element", "document"];
 
+/// What is wrong with the files under `sources/`: one that claims a kind, then a name two files share.
+pub fn raw_source_issues(root: &VaultRoot) -> Vec<(String, Issue)> {
+    let mut found = kinds_under_sources(root);
+    found.extend(source_collision_findings(&root.raw_source_paths()));
+    found
+}
+
 /// The slug of each raw source that claims a kind, and the finding about it, in slug order.
-pub fn raw_source_kind_issues(root: &VaultRoot) -> Vec<(String, Issue)> {
+fn kinds_under_sources(root: &VaultRoot) -> Vec<(String, Issue)> {
     let mut found = Vec::new();
     for file in root.raw_source_markdown_files() {
         let Some(slug) = root.slug_of(&file) else {
@@ -63,7 +72,7 @@ mod tests {
         std::fs::write(sources.join("b.md"), "No frontmatter\n").expect("b");
         std::fs::write(sources.join("c.md"), "---\nkind: document\n---\nBody\n").expect("c");
         let root = VaultRoot::open(folder.path()).expect("root");
-        let found = raw_source_kind_issues(&root);
+        let found = raw_source_issues(&root);
         let slugs: Vec<&str> = found.iter().map(|(slug, _)| slug.as_str()).collect();
         assert_eq!(slugs, ["sources/a", "sources/c"]);
         assert!(
@@ -97,7 +106,7 @@ mod tests {
         )
         .expect("a");
         let root = VaultRoot::open(folder.path()).expect("root");
-        let found = raw_source_kind_issues(&root);
+        let found = raw_source_issues(&root);
         let slugs: Vec<&str> = found.iter().map(|(slug, _)| slug.as_str()).collect();
         assert_eq!(slugs, ["sources/a"]);
     }

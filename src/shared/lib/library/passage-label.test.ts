@@ -10,8 +10,8 @@ const place = (path: string, anchor: string) => passageLabelText(passageLabelFor
 describe('the place a citation names', () => {
   it('counts pages in a PDF only: a Word file has none, and its p1 is what stands under no heading', () => {
     expect(place('sources/plan.pdf', 'p1')).toBe('page 1');
-    expect(place('sources/policy.docx', 'p1')).toBe('the part with no heading');
-    expect(place('sources/POLICY.DOCX', 'p1')).toBe('the part with no heading');
+    expect(place('sources/policy.docx', 'p1')).toBe('the opening');
+    expect(place('sources/POLICY.DOCX', 'p1')).toBe('the opening');
   });
 });
 

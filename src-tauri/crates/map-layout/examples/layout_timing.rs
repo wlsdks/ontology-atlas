@@ -46,9 +46,9 @@ fn pins_of(case: &golden_input::Case, layout: &FlatLayout) -> Pins {
         .filter(|(id, _)| domains.contains(id.as_str()));
     Pins {
         positions: drawn_domains.chain(&layout.item_at).cloned().collect(),
-        seeds: std::collections::HashMap::new(),
         compact_titles: layout.compact_titles,
         fitted_at: layout.fitted_at,
+        ..Pins::default()
     }
 }
 

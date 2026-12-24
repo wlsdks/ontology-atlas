@@ -50,6 +50,8 @@ export function createOpenVaultBridge(folderFiles: () => Iterable<[string, Carri
     snapshot: number;
     newest: Map<string, number>;
     messages: MessageChannelEnd;
+    /** The window that opened it; none in a test without a page. */
+    page: typeof globalThis.window;
     /** What Rust was told the folder holds. */
     files: Map<string, CarriedFile>;
   } | null = null;
@@ -61,9 +63,12 @@ export function createOpenVaultBridge(folderFiles: () => Iterable<[string, Carri
     return command === 'open_vault_rank_documents' && request.bodies ? `${command}:bodies` : command;
   };
 
-  /** Hands the open's channel what Rust told, and keeps the number its names are held under. */
+  /**
+   * Hands the open's channel what Rust told, and keeps the number its names are held under. A page
+   * that has gone hears nothing: Rust can answer after the test's window is torn down.
+   */
   const tell = (told: FolderTold) => {
-    if (!open || told.openId !== open.openId) return;
+    if (!open || told.openId !== open.openId || open.page !== globalThis.window) return;
     for (const message of told.messages) open.messages.onmessage(message as FolderMessage);
     const last = told.messages.at(-1);
     if (!last) return;
@@ -91,7 +96,7 @@ export function createOpenVaultBridge(folderFiles: () => Iterable<[string, Carri
     inTurn(async () => {
       const files = walked();
       const told = okOf(await startOpenFolder([...files].map(([relativePath, file]) => ({ relativePath, mtimeMs: file.mtimeMs, content: file.bytes }))));
-      open = { openId: told.openId, revision: 1, snapshot: 0, newest: new Map(), messages: (args as { messages: MessageChannelEnd }).messages, files };
+      open = { openId: told.openId, revision: 1, snapshot: 0, newest: new Map(), messages: (args as { messages: MessageChannelEnd }).messages, page: globalThis.window, files };
       tell(told);
       return { openId: told.openId, revision: 1 };
     });

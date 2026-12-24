@@ -147,7 +147,7 @@ export function useLibraryAgent(
     labels: compileLabels,
   });
 
-  const start = useCallback(
+  const hand = useCallback(
     ({ kind, text, shown, sources }: LibraryRequest): number | null => {
       /*
        * One press, two engines. A verified coding agent still outranks the runner — it
@@ -162,11 +162,18 @@ export function useLibraryAgent(
       }
       const nonce = nextRequestNonce();
       setOpeningRequest({ kind, text, shown, nonce, ...(sources ? { sources } : {}), ...(kind === "refresh" ? { saysEnded: true } : {}) });
-      setOpen(true);
       return nonce;
     },
     [localCompile, route],
   );
+  const start = useCallback((request: LibraryRequest): number | null => {
+    const nonce = hand(request);
+    if (nonce !== null) setOpen(true);
+    return nonce;
+  }, [hand]);
+  /** Hands the request to the agent with the conversation left as it is, for one the page itself follows. */
+  const startAside = useCallback((request: LibraryRequest): number | null => hand(request), [hand]);
+  const withdraw = useCallback(() => setOpeningRequest(null), []);
 
   return {
     route,
@@ -186,6 +193,8 @@ export function useLibraryAgent(
     setOpen,
     openingRequest,
     start,
+    startAside,
+    withdraw,
   };
 }
 

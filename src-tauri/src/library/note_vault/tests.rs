@@ -6,6 +6,7 @@ use super::*;
 use crate::library::dropped::{SourceDropEvent, answer_dropped_paths};
 use crate::library::file_hashing::hash_path;
 use crate::library::fixture_folder::{HANGUL_NOTE, note_vault_fixture, take_drop_turn};
+use crate::library::import_undo::{KeptReason, undo_source_import};
 use crate::library::source_import::{ImportControl, SourceImportResult, import_sources};
 use crate::library::source_offer::take_source_offer;
 use crate::vault::EnforcedScope;
@@ -292,6 +293,53 @@ fn bringing_again_replaces_changed_copies_and_keeps_gone_notes() {
     assert_eq!(numbered_copies(&root), Vec::<String>::new());
 }
 
+/// The record beside the copies still names what a bring taken back wrote, and must not make the
+/// next bring keep or replace anything on its word.
+#[test]
+fn a_bring_taken_back_leaves_nothing_and_the_vault_can_be_brought_again() {
+    let _turn = take_drop_turn();
+    let (_temp, vault, root) = note_vault_fixture("note-vault-undone");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    let undo = || undo_source_import(root.clone(), String::new()).unwrap();
+    let everything = paths_where(&scan_for(&root, &vault), |_| true);
+    let first = bring(&root, &everything).len();
+    let before = tree_facts(&vault);
+
+    let undone = undo();
+    assert_eq!((undone.removed.len(), undone.kept.len()), (first, 0));
+    assert!(!Path::new(&root).join("sources").exists());
+    assert_eq!(tree_facts(&vault), before);
+
+    let alpha = vault.join("Projects/Project Alpha.md");
+    fs::write(&alpha, "# Changed in the vault\n").unwrap();
+    let again = scan_for(&root, &vault);
+    assert_eq!(count(&again, NoteVaultChange::New), first);
+    assert!(
+        bring(&root, &paths_where(&again, |_| true))
+            .iter()
+            .all(|result| result.status == "added")
+    );
+
+    // A copy a later bring wrote over held an earlier note, which nothing can bring back.
+    fs::write(&alpha, "# Changed once more\n").unwrap();
+    fs::write(vault.join("Projects/Project Gamma.md"), "# Gamma\n").unwrap();
+    let changed = scan_for(&root, &vault);
+    let written = paths_where(&changed, |file| file.change != NoteVaultChange::Same);
+    bring(&root, &written);
+    let undone = undo();
+    assert_eq!(
+        undone.removed,
+        [format!("{LANDING}/Projects/Project Gamma.md")]
+    );
+    assert_eq!(undone.kept.len(), 1);
+    assert_eq!(undone.kept[0].reason, KeptReason::Replaced);
+    assert!(
+        Path::new(&root)
+            .join(&undone.kept[0].relative_path)
+            .is_file()
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn a_stopped_bring_finishes_next_time_without_numbered_copies() {
@@ -307,6 +355,7 @@ fn a_stopped_bring_finishes_next_time_without_numbered_copies() {
         &root,
         &paths_where(&first, |_| true),
         &ImportControl {
+            id: "",
             stop: Some(&stop),
             progress: Some(&|done, _| {
                 if done == 3 {
@@ -743,7 +792,7 @@ fn the_git_line_shows_for_a_git_entry_in_the_open_folder_or_above() {
 }
 
 #[test]
-fn a_note_named_in_decomposed_hangul_keeps_its_name_and_bytes() {
+fn a_note_named_in_decomposed_hangul_lands_composed_and_is_known_again() {
     let _turn = take_drop_turn();
     let (_temp, vault, root) = note_vault_fixture("note-vault-nfd");
     let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
@@ -759,7 +808,7 @@ fn a_note_named_in_decomposed_hangul_keeps_its_name_and_bytes() {
         .find(|result| result.picked_name.ends_with(".md") && !result.picked_name.is_ascii())
         .unwrap();
     let relative = landed.relative_path.clone().unwrap();
-    // The page is answered the name the folder's listing gives the copy; the disk keeps its own.
+    // The page, the disk and the agents that list it have one name for the copy.
     assert_eq!(relative, format!("{LANDING}/{HANGUL_NOTE}"));
     let names: Vec<String> = fs::read_dir(Path::new(&root).join(LANDING))
         .unwrap()
@@ -767,14 +816,18 @@ fn a_note_named_in_decomposed_hangul_keeps_its_name_and_bytes() {
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
         .filter(|name| !name.is_ascii())
         .collect();
+    assert_eq!(names, [HANGUL_NOTE]);
     assert_eq!(
-        names,
-        std::slice::from_ref(&decomposed),
-        "the name's bytes changed"
-    );
-    assert_eq!(
-        fs::read(Path::new(&root).join(LANDING).join(&decomposed)).unwrap(),
+        fs::read(Path::new(&root).join(LANDING).join(HANGUL_NOTE)).unwrap(),
         body.as_bytes()
+    );
+    let again = scan_for(&root, &vault);
+    assert_eq!(again.gone, 0);
+    let changes = again.rows.iter().flat_map(|row| &row.files);
+    assert!(
+        changes
+            .into_iter()
+            .all(|file| file.change == NoteVaultChange::Same)
     );
 }
 

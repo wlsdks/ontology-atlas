@@ -82,7 +82,8 @@ export function useLeaveLibraryRequest({ vaultRoot, folder, folderName, pendingF
       });
     },
     giveReplacedBack: (replaced, by, named, reason) => {
-      if (reason) sayNotSent(named, reason);
+      // Only its own page takes a rewrite back, and it says so where the person pressed.
+      if (reason && !(replaced.kind === "refresh" && by === null)) sayNotSent(named, reason);
       if (replaced.kind === "refresh" && by?.kind !== "refresh") giveRefreshBack();
     },
   };

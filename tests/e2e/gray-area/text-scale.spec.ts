@@ -1,36 +1,39 @@
-import { expect, test } from '@playwright/test';
-import { inspectGrayArea, installGrayAreaHarness } from './harness';
+import { expect, test, type Locator } from '@playwright/test';
+
 import { waitForAnimationsDone } from '../settle';
+import { checkGrayArea, grayAreaPanel, installGrayAreaHarness, openChangedPage } from './harness';
 
 test.use({ launchOptions: { args: ['--blink-settings=defaultFontSize=32,defaultFixedFontSize=26'] } });
 
+/** The control is inside the panel, whole, and what a press at its middle hits. */
+async function expectReachable(control: Locator) {
+  await control.scrollIntoViewIfNeeded();
+  await expect.poll(() => control.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const panel = element.closest('[data-testid="gray-area-inspector"]')!.getBoundingClientRect();
+    return box.left >= panel.left && box.right <= panel.right && element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+  })).toBe(true);
+}
+
 // The app's smallest window and one wide window.
-for (const [width, height] of [[1040, 720], [2560, 1440]]) {
-  test(`enlarged text preserves result arrival, complete labels and reachable actions at ${width}px`, async ({ page }) => {
+for (const [width, height] of [[1040, 720], [2560, 1440]] as const) {
+  test(`enlarged text keeps the list, the page and every answer within reach at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await installGrayAreaHarness(page);
-    await inspectGrayArea(page);
-    const panel = page.getByTestId('gray-area-inspector');
-    await waitForAnimationsDone(panel);
+    await checkGrayArea(page);
+    const panel = grayAreaPanel(page);
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('32px');
-    await expect(panel.getByRole('group', { name: 'Find what the ontology misses' })).toBeFocused();
-    await expect.poll(() => page.getByTestId('gray-area-body').evaluate(el => el.scrollTop)).toBe(0);
-    const arrangement = await panel.evaluate(el => {
-      const r = el.getBoundingClientRect();
-      return { top: r.top, bottom: r.bottom, viewportBottom: innerHeight };
+    await expectReachable(page.getByTestId('gray-area-evidence'));
+    await expectReachable(page.getByTestId('gray-area-recorded-gap').last());
+    await openChangedPage(page);
+    await waitForAnimationsDone(panel);
+    const frame = await panel.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return { above: box.top >= 0, below: box.bottom <= innerHeight };
     });
-    expect(arrangement.top).toBeGreaterThanOrEqual(0);
-    expect(arrangement.bottom).toBeLessThanOrEqual(arrangement.viewportBottom);
-    const label = page.getByTestId('gray-area-missing-link').getByRole('button', { expanded: true }).first();
-    expect(await label.evaluate(el => [...el.querySelectorAll('span')].every(span => span.scrollWidth <= span.clientWidth + 1))).toBe(true);
-    for (const name of ['Show both concepts on map', 'Hide for now', 'Scope, limits and permissions']) {
-      const control = panel.getByRole('button', { name, exact: true }).first();
-      await control.scrollIntoViewIfNeeded();
-      await expect.poll(() => control.evaluate(el => {
-        const r = el.getBoundingClientRect();
-        const panel = el.closest('[data-testid="gray-area-inspector"]')!.getBoundingClientRect();
-        return r.left >= panel.left && r.right <= panel.right && el.scrollWidth <= el.clientWidth + 1 && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-      })).toBe(true);
+    expect(frame).toEqual({ above: true, below: true });
+    for (const name of ['Show on the map', 'Edit', 'Still right', 'Ask Claude Agent']) {
+      await expectReachable(panel.getByRole('button', { name, exact: true }));
     }
   });
 }

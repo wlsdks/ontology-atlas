@@ -134,7 +134,7 @@ export function ownPids(start = process.pid) {
   return pids;
 }
 
-function processIsAlive(pid) {
+export function processIsAlive(pid) {
   try {
     process.kill(pid, 0);
     return true;

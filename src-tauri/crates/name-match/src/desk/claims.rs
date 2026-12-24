@@ -5,6 +5,7 @@ use vault_document::Document;
 use vault_document::frontmatter::Scalar;
 
 use super::terms::{citations, searchable_words};
+use crate::text::nfc;
 
 /// A list item under Facts or Decisions that is not a question.
 #[derive(Debug, Clone)]
@@ -37,8 +38,9 @@ impl PageClaim {
         &self.words
     }
 
-    /// The sources the claim cites, as `(path, anchor)`, in order.
-    pub fn citations(&self) -> Vec<(&str, &str)> {
+    /// The sources the claim cites, as `(path, anchor)`, in order, each path composed (NFC) as the
+    /// folder lists the file.
+    pub fn citations(&self) -> Vec<(String, &str)> {
         citations(&self.text)
     }
 }
@@ -94,7 +96,7 @@ impl PageClaims {
                 members
                     .iter()
                     .filter_map(|(path, hash)| match hash {
-                        Scalar::Text(hash) => Some((path.clone(), hash.clone())),
+                        Scalar::Text(hash) => Some((nfc(path), hash.clone())),
                         Scalar::Number(_) | Scalar::Bool(_) => None,
                     })
                     .collect()
@@ -126,7 +128,7 @@ impl PageClaims {
         self.body_offset
     }
 
-    /// `source_hash` as the page wrote it, in its order.
+    /// `source_hash` in the page's order, each path composed (NFC).
     pub fn recorded_hashes(&self) -> &[(String, String)] {
         &self.recorded_hashes
     }

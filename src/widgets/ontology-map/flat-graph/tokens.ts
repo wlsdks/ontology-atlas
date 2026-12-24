@@ -5,14 +5,15 @@ const kebab = (key: string) => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}
 const LAYOUT_KEYS: readonly (keyof FlatGraphLayoutTokens)[] = [
   "capSpacing", "domainClearance", "clusterGap", "hubClearance", "aspect", "elementPitch", "elementHole", "orphanPitch",
   "flowWeight", "anchorWeight", "anchorReach", "domainIterations", "capabilityIterations", "relaxRounds", "titleDropPx", "titleHalfPx",
+  "projectChannelPx", "projectBlockAirPx", "projectHeldPx",
 ];
 
 const PAINT_KEYS: readonly (keyof FlatGraphPaintTokens)[] = [
   "projectDiscPx", "projectCorePx", "projectGlowPx", "domainDiscPx", "domainCorePx", "domainGlowPx", "domainRimPx",
   "capDiscMinPx", "capDiscGainPx", "capDiscMaxPx", "capCoreInsetPx", "capCoreMinPx", "capRimPx", "capGlowPx", "elementDotPx",
-  "growthMax", "shrinkMin", "glowAlpha", "coreAlpha", "linkDomainAlpha", "linkCapAlpha", "linkElementAlpha", "linkCapWidthPx",
+  "growthMax", "shrinkMin", "glowAlpha", "coreAlpha", "linkDomainAlpha", "linkListedAlpha", "linkCapAlpha", "linkElementAlpha", "linkCapWidthPx",
   "linkElementWidthPx", "fanSpokeAlpha", "fanSpokeMaxPx", "lightAlpha", "lightReach", "arcTrimPx", "restBudget", "restLineAlpha", "sinkInk",
-  "dotSpacingFromPx", "dotSpacingFullPx", "elementNameSpacingPx", "zoomStepsPerOctave", "projectNamePx", "domainNamePx",
+  "dotSpacingFromPx", "dotSpacingFullPx", "elementNameSpacingPx", "zoomStepsPerOctave", "projectNamePx", "projectNameAirPx", "domainNamePx",
   "captionPx", "capNamePx", "elementNamePx", "nameGapPx", "captionGapPx", "nameHaloPx", "domainNameHaloPx", "namePadPx",
   "restHue", "selectedDiscPx", "selectedRingGapPx", "selectedRingPx", "selectedNamePx", "selectedTitleGapPx", "frameMarginPx", "selectedDiscGapPx", "selectZoomMaxRatio", "pickMinPx", "hoverGrowPx", "domainApartMaxPx", "openFill", "capOpenMaxPx", "elementOpenMaxPx", "markPxPerMs", "backingRadiusPx", "backingPadXPx", "backingPadYPx", "backingAlpha", "backingFeatherPx", "nameLeaderAlpha", "lineBow", "lineAlpha", "lineTaperPx",
   "lineTaperGainPx", "lineTaperMaxPx", "lineFadePx", "lineHairPx", "lineDotPx", "lineDotGapPx", "lineDoubleGapPx",
