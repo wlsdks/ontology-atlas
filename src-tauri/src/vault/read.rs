@@ -162,7 +162,7 @@ fn read_within(reader: impl Read, max_bytes: u64, mut start: Vec<u8>) -> Result<
 }
 
 /// The text of the file `relative` names below `root`, with no link followed on the way to it.
-pub(crate) fn read_text_without_links(root: &Path, relative: &Path) -> Result<String, String> {
+pub(super) fn read_text_without_links(root: &Path, relative: &Path) -> Result<String, String> {
     if relative
         .components()
         .any(|c| !matches!(c, Component::Normal(_)))

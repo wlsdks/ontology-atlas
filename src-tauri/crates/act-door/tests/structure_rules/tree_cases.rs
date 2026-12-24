@@ -363,6 +363,30 @@ fn a_command_named_past_a_front_door_is_refused() {
             &format!("[T24] `src/jev.rs` names `{past}`: only `lib.rs` does"),
         );
     }
+    for (text, door) in [
+        (
+            "use crate::vault as folders; fn f() { folders::commands::read(x) }",
+            "vault",
+        ),
+        ("fn f() { use crate::{git as g, llm}; }", "git"),
+        ("use crate::llm::{self as model};", "llm"),
+        ("use crate::open_vault::*;", "open_vault"),
+        ("use super::super::vault as folders;", "vault"),
+    ] {
+        for place in ["src/jev.rs", "src/lib.rs"] {
+            only(
+                &of(place, text),
+                &format!("[T24] `{place}` takes `{door}` under another name or whole"),
+            );
+        }
+    }
+    assert_eq!(
+        of(
+            "src/jev.rs",
+            "use crate::vault::initialize_undo_store as begin;"
+        ),
+        NONE
+    );
     let by_the_root = "fn f() { tauri::generate_handler![git::commands::git_push_only] }";
     assert_eq!(of("src/lib.rs", by_the_root), NONE);
     let through_the_door = "use crate::git::find_repo_root; use crate::vault::vectors::commands;";
