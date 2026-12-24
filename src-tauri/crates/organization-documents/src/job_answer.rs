@@ -24,7 +24,7 @@ pub struct JobAnswer {
     /// Each thing to decide once, in the order they came up.
     pub questions: Vec<JobQuestion>,
     /// Lines that count for nothing.
-    pub refused: Vec<RefusedLine>,
+    pub refused_lines: Vec<RefusedLine>,
     /// The numbers of the cases that no line did yet. None once the job is stopped or needs more
     /// than text.
     pub missing: Vec<u32>,
@@ -212,7 +212,7 @@ pub fn judge_answer<'a>(run: &JobRun, lines: impl IntoIterator<Item = &'a str>) 
         };
         match kept {
             Ok(()) => done.extend(number),
-            Err(reason) => read.answer.refused.push(RefusedLine {
+            Err(reason) => read.answer.refused_lines.push(RefusedLine {
                 line: Count::of(at),
                 case: number.filter(|number| *number > 0),
                 reason,
@@ -355,6 +355,209 @@ impl Reading<'_> {
                 cases: vec![case],
                 disagree,
             });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cases::read_cases;
+    use crate::job_request::{cases_request, first_request};
+    use crate::rules_file::RulesFile;
+
+    const JOB: &str = r#"{"id":"m-0","name":"Quotes","stop":null,"instead":null,"needs":null}"#;
+
+    fn first() -> JobRun {
+        first_request("Writing quotes", "m").unwrap().run
+    }
+
+    /// Three cases of a job whose rules 1 and 3 stand.
+    fn given() -> JobRun {
+        let entry = |number: u32, more: &str| {
+            format!(
+                "\n## {number}. A\n\n> yes\n\n- decided by: O\n- typed by: O\n- day: 2026-12-24\n{more}"
+            )
+        };
+        let text = format!(
+            "---\ntype: rules\ntitle: Quotes\n---\n{}{}{}",
+            entry(1, ""),
+            entry(2, ""),
+            entry(3, "- replaces: 2\n")
+        );
+        let job = RulesFile::read(&text).unwrap();
+        cases_request(&job, &read_cases("a\n\nb\n\nc").taken, "m").run
+    }
+
+    fn reasons(run: &JobRun, lines: &[&str]) -> Vec<(u32, Option<u32>, LineRefusal)> {
+        let answer = judge_answer(run, lines.iter().copied());
+        let at = |line: Count| serde_json::to_string(&line).unwrap().parse().unwrap();
+        answer
+            .refused_lines
+            .into_iter()
+            .map(|refused| (at(refused.line), refused.case, refused.reason))
+            .collect()
+    }
+
+    fn case(number: u32, fields: &str) -> String {
+        format!(r#"{{"id":"m-{number}","text":"a","blanks":[],"used":[],"doubt":null{fields}}}"#)
+    }
+
+    #[test]
+    fn a_line_is_refused_whole_for_each_thing_that_was_not_given() {
+        use LineRefusal::{Blank, NotAsked, RuleNotGiven, Shape};
+        for (line, reason) in [
+            ("", Shape),
+            ("```json", Shape),
+            ("[]", Shape),
+            (r#"{"id":"m-1","text":"cut"#, Shape),
+            (r#"{"id":1,"text":"a","blanks":[]}"#, Shape),
+            (r#"{"id":"m-1","text":"a"}"#, Shape),
+            (r#"{"id":"m-1","text":"a","blanks":[],"sent":true}"#, Shape),
+            (r#"{"id":"m-1","text":" ","blanks":[]}"#, Shape),
+            (r#"{"id":"m-1","text":null,"blanks":[]}"#, Shape),
+            (
+                r#"{"id":"m-1","case":"made up","text":"a","blanks":[]}"#,
+                Shape,
+            ),
+            (r#"{"id":"m-1","text":"a","blanks":[],"used":["1"]}"#, Shape),
+            (
+                r#"{"id":"m-1","text":"[[b]]","blanks":[{"name":"b"}]}"#,
+                Shape,
+            ),
+            (
+                r#"{"id":"m-1","text":"[[b]]","blanks":[{"name":"b","end":"later"}]}"#,
+                Shape,
+            ),
+            (
+                r#"{"id":"m-1","text":"[[b]]","blanks":[{"name":"b","end":"decide","question":" "}]}"#,
+                Shape,
+            ),
+            (
+                r#"{"id":"m-1","text":"[[b]]","blanks":[{"name":"b","end":"decide","question":"q","disagree":[1]}]}"#,
+                Shape,
+            ),
+            (
+                r#"{"id":"m-1","text":"[[b]]","blanks":[{"name":"b","end":"decide","question":"q","disagree":[1,1]}]}"#,
+                Shape,
+            ),
+            (
+                r#"{"id":"m-1","text":"[[b]]","blanks":[{"name":"b","end":"fill","disagree":[1,3]}]}"#,
+                Shape,
+            ),
+            (
+                r#"{"id":"m-1","text":"[[b]]","blanks":[{"name":"b","end":"decide","question":"q","disagree":[1,2]}]}"#,
+                RuleNotGiven,
+            ),
+            (
+                r#"{"id":"m-1","text":"a","blanks":[],"used":[2]}"#,
+                RuleNotGiven,
+            ),
+            (
+                r#"{"id":"m-1","text":"a","blanks":[],"used":[0]}"#,
+                RuleNotGiven,
+            ),
+            (r#"{"id":"m-1","text":"[[b]]","blanks":[]}"#, Blank),
+            (r#"{"id":"m-1","text":"[[b","blanks":[]}"#, Blank),
+            (r#"{"id":"m-1","text":"b]]","blanks":[]}"#, Blank),
+            (
+                r#"{"id":"m-1","text":"[[b]] ]]","blanks":[{"name":"b","end":"fill"}]}"#,
+                Blank,
+            ),
+            (
+                r#"{"id":"m-1","text":"[[a [[b]]","blanks":[{"name":"b","end":"fill"}]}"#,
+                Blank,
+            ),
+            (
+                r#"{"id":"m-1","text":"a","blanks":[{"name":"b","end":"fill"}]}"#,
+                Blank,
+            ),
+            (r#"{"id":"m-4","text":"a","blanks":[]}"#, NotAsked),
+            (r#"{"id":"m-01","text":"a","blanks":[]}"#, NotAsked),
+            (r#"{"id":"m-0","text":"a","blanks":[]}"#, NotAsked),
+            (r#"{"id":"n-1","text":"a","blanks":[]}"#, NotAsked),
+            (r#"{"id":"1","text":"a","blanks":[]}"#, NotAsked),
+        ] {
+            let refused = reasons(&given(), &[line]);
+            assert_eq!(refused.len(), 1, "{line}");
+            assert_eq!(refused[0].2, reason, "{line}");
+        }
+    }
+
+    #[test]
+    fn a_refused_line_leaves_its_case_missing_and_a_kept_one_is_the_only_one() {
+        let bad = case(1, r#","more":1"#);
+        let good = case(1, "");
+        let lines = [&*bad, &good, &good];
+        assert_eq!(
+            reasons(&given(), &lines),
+            [
+                (1, Some(1), LineRefusal::Shape),
+                (3, Some(1), LineRefusal::AlreadyAnswered)
+            ]
+        );
+        assert_eq!(judge_answer(&given(), [&*bad]).missing, [1, 2, 3]);
+        let answer = judge_answer(&given(), lines);
+        assert_eq!((answer.cases.len(), answer.missing), (1, vec![2, 3]));
+    }
+
+    #[test]
+    fn one_question_serves_every_case_that_has_its_blank() {
+        let waits = |number: u32, name: &str, disagree: &str| {
+            format!(
+                r#"{{"id":"m-{number}","text":"[[{name}]] on [[Day]]","blanks":[{{"name":"{name}","end":"decide","question":"Is tax in it?","disagree":[{disagree}]}},{{"name":"Day","end":"fill","question":null}}],"used":[3,1,3],"doubt":" "}}"#
+            )
+        };
+        let lines = [waits(2, "Tax", ""), waits(1, "tax", "3,1"), case(3, "")];
+        let answer = judge_answer(&given(), lines.iter().map(String::as_str));
+        assert_eq!(
+            answer.questions,
+            [JobQuestion {
+                about: "Tax".into(),
+                question: "Is tax in it?".into(),
+                cases: vec![2, 1],
+                disagree: vec![1, 3],
+            }]
+        );
+        assert_eq!(answer.cases[0].used, [1, 3]);
+        assert_eq!(answer.cases[0].doubt, None);
+        assert!(answer.missing.is_empty() && answer.refused_lines.is_empty());
+    }
+
+    #[test]
+    fn a_first_answer_says_what_the_job_is_before_any_case_counts() {
+        let made_up = r#"{"id":"m-1","case":"200 cards","text":"15,000","blanks":[],"doubt":null}"#;
+        let bare = r#"{"id":"m-2","text":"15,000","blanks":[],"doubt":null}"#;
+        assert_eq!(
+            reasons(&first(), &[made_up, JOB, made_up, bare, JOB]),
+            [
+                (1, Some(1), LineRefusal::OutOfPlace),
+                (4, Some(2), LineRefusal::Shape),
+                (5, None, LineRefusal::AlreadyAnswered),
+            ]
+        );
+        let answer = judge_answer(&first(), [JOB, made_up]);
+        assert_eq!(answer.cases[0].made_up.as_deref(), Some("200 cards"));
+        assert_eq!(answer.missing, [2, 3, 4]);
+        assert_eq!(judge_answer(&first(), []).missing.len(), 4);
+        assert_eq!(
+            reasons(&first(), &[&JOB.replace("Quotes", " ")]),
+            [(1, None, LineRefusal::Shape)]
+        );
+        for (word, ended) in [("stop", "It picks people."), ("needs", "A photo")] {
+            let line = JOB.replace(
+                &format!(r#""{word}":null"#),
+                &format!(r#""{word}":"{ended}""#),
+            );
+            let answer = judge_answer(&first(), [&*line, made_up]);
+            assert!(
+                answer.cases.is_empty() && answer.missing.is_empty(),
+                "{word}"
+            );
+            assert_eq!(answer.refused_lines[0].reason, LineRefusal::OutOfPlace);
+            let job = answer.job.unwrap();
+            let told = job.stop.map(|stop| stop.why).or(job.needs);
+            assert_eq!(told.as_deref(), Some(ended));
         }
     }
 }

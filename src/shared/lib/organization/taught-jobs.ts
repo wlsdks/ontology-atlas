@@ -57,13 +57,31 @@ export const jobCasesRequest = (vaultPath: string, job: AskedJob, cases: AskedCa
  */
 export const readJobAnswer = (run: string, lines: readonly string[]): Told<'organization_job_answer'> => call('organization_job_answer', { run, lines });
 
-/** A person's answer to a question, or their correction of a result. */
-export interface JobAnswerToKeep {
-  job: AskedJob;
+/** What a person said: an answer to a question, or a correction. */
+export interface SaidWords {
   /** The question's `about`, or for a correction what it corrects. */
   about: string;
   question: string | null;
   words: string;
+}
+
+export interface JobAnswerToKeep {
+  job:
+    | {
+        /** Nothing is kept of the job yet, so its sentence is kept too, as rule 1. */
+        kind: 'new';
+        name: string;
+        sentence: string;
+        /** `null` keeps the sentence alone: a job with nothing to ask. */
+        answer: SaidWords | null;
+      }
+    | {
+        kind: 'kept';
+        jobPath: string;
+        answer: SaidWords;
+        /** The rule the answer corrects, which then counts no more. The job's own sentence is rule 1. */
+        replaces: number | null;
+      };
   decidedBy: string;
   typedBy: string;
 }
@@ -72,19 +90,19 @@ export interface KeptJobAnswer {
   jobPath: string;
   /** Numbered when another job already had the name. */
   name: string;
+  /** The number of the answer, or 1 when only the sentence was kept. */
   number: number;
   /** For `nativeOrganizationUndoHandWrite`. */
   receipt: HandReceipt;
 }
 
 /**
- * Keeps an answer in its job's file on the day `today`; the first one makes the file, with the job's
- * sentence as rule 1. `null` outside the app. Rejects with a code `jobKeepFailureOf` reads.
+ * Keeps what a person said in the job's file on the day `today`, and makes the file of a new job. `null` outside the app. Rejects with a code `jobKeepFailureOf` reads.
  */
-export async function keepJobAnswer(rootPath: string, answer: JobAnswerToKeep, today: string): Promise<KeptJobAnswer | null> {
+export async function keepJobAnswer(rootPath: string, keep: JobAnswerToKeep, today: string): Promise<KeptJobAnswer | null> {
   const invoke = getTauriInvoke();
   if (!invoke) return null;
-  return withOneRetry(() => invoke<KeptJobAnswer>('organization_keep_job_answer', { rootPath, answer, today }));
+  return withOneRetry(() => invoke<KeptJobAnswer>('organization_keep_job_answer', { rootPath, keep, today }));
 }
 
 const KEEP_FAILURES = [
@@ -94,6 +112,7 @@ const KEEP_FAILURES = [
   'organization-job-words',
   'organization-job-decided-by',
   'organization-job-typed-by',
+  'organization-job-replaces',
   'organization-job-no-job',
   'organization-job-not-readable',
   'organization-job-no-free-name',
