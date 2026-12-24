@@ -28,6 +28,8 @@ interface OrganizationSourcesOptions {
   onTaking?: (paths: readonly string[]) => void;
   /** Whether a drop anywhere on the window is taken here too. */
   drops?: boolean;
+  /** The sources a claim rests on now (`citedSources`). */
+  cited: ReadonlySet<string>;
 }
 
 /**
@@ -37,7 +39,7 @@ interface OrganizationSourcesOptions {
  * A dropped note vault opens the Library's note-vault confirm (`droppedNoteVault`): nothing is
  * copied until the person ticks its folders and presses Copy, and then only those notes go.
  */
-export function useOrganizationSources(rootPath: string | null, readNow: () => Promise<unknown>, { onAdded, onTaking, drops = true }: OrganizationSourcesOptions = {}) {
+export function useOrganizationSources(rootPath: string | null, readNow: () => Promise<unknown>, { onAdded, onTaking, drops = true, cited }: OrganizationSourcesOptions) {
   const tLibrary = useTranslations('library');
   const toast = useToast();
   const scope = useVaultIdentityScope();
@@ -51,7 +53,9 @@ export function useOrganizationSources(rootPath: string | null, readNow: () => P
 
   const agentTurn = useActiveTurn(scope);
   const { noticeUndo } = useTakeBackImport({
-    rootPath, copyScope: scope, canTakeBack: () => agentTurn === null, refresh: readNow, onTaking, t: tLibrary, toast,
+    rootPath, copyScope: scope, refresh: readNow, onTaking, t: tLibrary, toast,
+    // A claim quotes its source, so from then on the copy is a source like any other.
+    canTakeBack: (paths) => agentTurn === null && !paths.some((path) => cited.has(path.normalize('NFC'))),
   });
 
   const addFiles = useCallback(() => {

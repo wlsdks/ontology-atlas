@@ -102,8 +102,8 @@ export function StartStage({ testId, art, title, rootPath, agentMissing, kind, b
 }) {
   const t = useTranslations('organization');
   const { manifest } = useLocalVaultState('manifest');
-  const { waiting, readNow } = useWaitingSources(rootPath, manifest);
-  const add = useAddSources({ rootPath, readNow, drops: false });
+  const { waiting, cited, readNow } = useWaitingSources(rootPath, manifest);
+  const add = useAddSources({ rootPath, readNow, drops: false, cited });
   const bodyOf = useStartBody();
   const turn = useActiveTurn(useVaultSessionIdentityScope());
   const screen = testId.split('-')[0] ?? testId;
