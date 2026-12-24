@@ -395,15 +395,30 @@ fn a_padded_or_invisible_character_path_asks_since_the_tool_reads_another_file()
 #[cfg(windows)]
 #[test]
 fn a_share_is_looked_at_only_on_a_computer_a_root_is_on() {
-    use super::is_on_another_computer;
-    let strange = Path::new(r"\\strange\share\note.md");
+    use super::may_reach_another_computer;
     let roots = [Path::new(r"C:\map"), Path::new(r"\\?\UNC\Files\maps\shop")];
-    assert!(is_on_another_computer(strange, roots));
-    assert!(!is_on_another_computer(
+    for strange in [
+        r"\\strange\share\note.md",
+        r"\\?\UNC\strange\share\note.md",
+        r"\\.\UNC\strange\share\note.md",
+        r"\\.\UNC\files\maps\shop\note.md",
+        r"\\?\GLOBALROOT\Device\Mup\strange\share\note.md",
+        r"\\.\C:\map\note.md",
+    ] {
+        assert!(
+            may_reach_another_computer(Path::new(strange), roots),
+            "{strange}"
+        );
+    }
+    assert!(!may_reach_another_computer(
+        Path::new(r"\\?\C:\map\note.md"),
+        roots
+    ));
+    assert!(!may_reach_another_computer(
         Path::new(r"\\files\maps\shop\note.md"),
         roots
     ));
-    assert!(!is_on_another_computer(
+    assert!(!may_reach_another_computer(
         Path::new(r"C:\elsewhere\note.md"),
         roots
     ));
