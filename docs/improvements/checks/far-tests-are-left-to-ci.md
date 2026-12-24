@@ -44,7 +44,10 @@ Rust at all, refused because of macOS.
 ## What it can miss, and when to go back
 
 CI finds these one round later: a changed text that a distant test quotes, and an app module's rule
-that only another module's tests check. We planted one of each, and the local run missed both. Go back if, over 14 days,
+that only another module's tests check. We planted one of each, and the local run missed both. The
+second happened on 2026-12-24: a changed sentence of the MCP tool list, which the app compiles in from
+another crate, left four app tests failing on main (#5154). Such a data file now also brings the app
+modules that read it and their users. Go back if, over 14 days,
 first CI runs that fail on a unit or Rust test rise by more than 3 points, or more than two a week fail
 on a test the old run would have caught.
 
