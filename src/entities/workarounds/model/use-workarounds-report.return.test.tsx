@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 
 import type { WorkaroundProgress, WorkaroundReport } from '@/shared/lib/workarounds';
 
@@ -13,7 +13,13 @@ vi.mock('@/shared/lib/workarounds', () => ({
   },
 }));
 
-import { useWorkaroundsReport } from './use-workarounds-report';
+let useWorkaroundsReport: typeof import('./use-workarounds-report').useWorkaroundsReport;
+beforeEach(async () => {
+  // The module keeps the last count, so each test starts with a module that has counted nothing.
+  vi.resetModules();
+  count.asked = 0;
+  ({ useWorkaroundsReport } = await import('./use-workarounds-report'));
+});
 
 const report = (total: number) => ({ status: 'ready', total, places: [], weeks: [{ weekStart: '2026-12-21', commit: 'c', total, byPlace: {} }], head: 'c' }) as unknown as WorkaroundReport;
 
