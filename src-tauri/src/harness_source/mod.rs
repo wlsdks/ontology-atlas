@@ -61,6 +61,26 @@ pub(crate) fn authorized_source_root(
     Ok(root)
 }
 
+const CONNECTIONS_RECORD: &str = ".ontology-atlas/project-sources.json";
+
+/// The project the person opened around a map that has recorded no connection yet, as
+/// `<project>/atlas` stands in it. A record, even an empty or a damaged one, says which folder may
+/// be read, so beside one this answers nothing.
+pub(crate) fn opened_source_root(vault_path: &str) -> Result<PathBuf, String> {
+    let vault = crate::canonical_root(vault_path)?;
+    let is_unrecorded = fs::symlink_metadata(vault.join(CONNECTIONS_RECORD))
+        .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound);
+    let project = is_unrecorded
+        .then(|| crate::vault_agent_tools::project_root(&vault))
+        .flatten()
+        .ok_or("harness-no-opened-project")?;
+    if cfg!(unix) {
+        Ok(project)
+    } else {
+        Err("harness-unsupported-platform".into())
+    }
+}
+
 /// The binding file is writable by the page and by an agent, so a root it names inside a dot,
 /// `*.git` or secret-named folder below the grant would make that folder's files read as plain
 /// ones. A root the person picked there is its own grant, with nothing below it to check.

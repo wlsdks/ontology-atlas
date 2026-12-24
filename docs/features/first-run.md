@@ -175,7 +175,9 @@ Under it stand one sentence and one press, by where the first map stands:
   what leaves the computer and where the map is saved;
 - none is ready: **Set up Claude** opens the conversation's setup with its sheet, and the request can
   be copied for an agent in a terminal; where an API key or a local model answers in the conversation,
-  the press opens Claude and its sheet on Agent setup instead;
+  the press opens Claude and its sheet on Agent setup instead. For code whose project was opened, one
+  more line, "No agent yet? See what agents would read here", opens Harness, which reads the
+  project's agent files with no agent and no concept;
 - Claude is being installed or waits for the browser sign-in and the conversation does not show it: the
   screen says which, and **Show the setup** leads to where it stands; a setup started in another window, or
   before a reload, is not known here;

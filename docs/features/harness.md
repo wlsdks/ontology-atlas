@@ -77,7 +77,12 @@ Merged and Running), which names the Git repository that holds the opened folder
 binding is written to `.ontology-atlas/project-sources.json` and the tabs fill in without leaving
 the page. A failed measurement or write says so on the stage and keeps both buttons. A connected
 folder that is not on the disk any more gets this stage too, its note naming the old path
-([the rule](map/node-datasheet.md)). A folder that
+([the rule](map/node-datasheet.md)). A map that
+holds no project concept and no connection record, and stands in a project Atlas may read
+(`<project>/atlas`, where the person opened the project or it is the Git repository that holds the
+map), needs neither: the page reads that project's agent files and draws Context,
+Guardrails and Hooks & CI, and writes nothing. Improve, Conflicts, Experiments and the settings of
+the home folder wait for a connection. Any other folder that
 records no project links to Domains, where one is made; a binding this stage cannot make links to
 the project's panel on the map, which holds it. A recorded code
 folder the app may not read yet (`source-root-not-granted`, as after copying or moving the
@@ -379,7 +384,8 @@ a readable root skips only that path (a link to a file outside the allowlist or 
 one, a file too large or not text, one that changed or could not be opened while read): the scan
 carries on, the report lists each skipped path with its reason, and the result opens with one
 quiet line naming them (`harness.skipped`), three at most, then how many more. The harness commands take the opened folder and a project, never a path: they read
-that project's one recorded code folder, and only when the app already holds its read grant (the
+that project's one recorded code folder (the file scan, with no project named, the opened project around a map with no
+connection record), and only when the app already holds its read grant (the
 repository containing the opened folder, or a folder picked in the app since it last opened). Inside it they return the
 allowlisted harness files' text, configuration reduced to names, hooks and scripts, and every
 other file's name only (`.claude/rules/surface-exceptions.md`). The binding they read is macOS-only today, so on Windows the reading fails and says so.

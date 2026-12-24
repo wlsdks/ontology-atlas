@@ -8,7 +8,7 @@ import { MapStartScreen, type MapStartScreenProps, type MapStartStage } from './
 function show(change: Partial<MapStartScreenProps> = {}) {
   const act = {
     onBuild: vi.fn(), onSetUpAgent: vi.fn(), onShowSetup: vi.fn(), onOpenConversation: vi.fn(), onStop: vi.fn(), onCreateByHand: vi.fn(),
-    onChooseFolder: vi.fn(), onOpenDocuments: vi.fn(), onOpenMcp: vi.fn(), onUseAsOrganization: vi.fn(),
+    onChooseFolder: vi.fn(), onOpenDocuments: vi.fn(), onOpenMcp: vi.fn(), onOpenHarness: vi.fn(), onUseAsOrganization: vi.fn(),
   };
   render(
     <IntlProvider locale="en" messages={messages}>
@@ -46,8 +46,19 @@ describe('the Map before its first concept', () => {
     expect(screen.getByTestId('map-start-goes')).toHaveTextContent(messages.mapStart.noAgent.goesNotes);
   });
 
+  it('offers what agents would read only for code, with no agent here, where Harness can read it', () => {
+    const act = show({ stage: { kind: 'no-agent' } });
+    fireEvent.click(screen.getByTestId('map-start-open-harness'));
+    expect(act.onOpenHarness).toHaveBeenCalledOnce();
+    for (const change of [{ onOpenHarness: null }, { holds: { kind: 'notes', count: 2 } as const }]) {
+      cleanup();
+      show({ stage: { kind: 'no-agent' }, ...change });
+      expect(screen.queryByTestId('map-start-harness')).toBeNull();
+    }
+  });
+
   const STAGES: [MapStartStage, string[]][] = [
-    [{ kind: 'no-agent' }, ['Set up Claude', 'Copy prompt for your agent', 'Build it yourself']],
+    [{ kind: 'no-agent' }, ['Set up Claude', 'Copy prompt for your agent', 'Build it yourself', 'See what agents would read here']],
     [{ kind: 'setting-up' }, ['Build it yourself']],
     [{ kind: 'under-way', what: 'installing' }, ['Show the setup', 'Build it yourself']],
     [{ kind: 'under-way', what: 'signingIn' }, ['Show the setup', 'Build it yourself']],
