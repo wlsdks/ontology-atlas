@@ -8,7 +8,7 @@ use super::{
     requested_slugs, summary_freshness,
 };
 use crate::test_folder::TestFolder;
-use crate::vault::grants::EnforcedScope;
+use crate::vault::{EnforcedScope, GrantedVault};
 
 /// `base` of the table, in seconds since the epoch, as Git takes a date.
 const TABLE_BASE_S: i64 = 1_785_542_400;
@@ -330,7 +330,7 @@ fn a_superseded_read_stops_between_notes_answers_cancelled_and_keeps_nothing() {
         asked.get() > 1
     };
     assert_eq!(
-        judge(&root, &slugs, &replaced_after_one_note),
+        judge(&GrantedVault::at(&root), &slugs, &replaced_after_one_note),
         Err("cancelled".to_string())
     );
     assert_eq!(
@@ -339,7 +339,7 @@ fn a_superseded_read_stops_between_notes_answers_cancelled_and_keeps_nothing() {
         "before the first note, before the second, and after the read"
     );
 
-    let answer = judge(&root, &slugs, &|| false).unwrap();
+    let answer = judge(&GrantedVault::at(&root), &slugs, &|| false).unwrap();
     assert!(answer.unavailable.is_empty(), "{answer:?}");
     assert_eq!(answer.verdicts.len(), 1);
 }

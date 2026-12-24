@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use tokio::runtime::{Builder, Runtime};
 use tokio::time::timeout;
 
-use super::{AnswerJson, Catalogue, CatalogueBuilder, Dispatched, DuplicateOperation};
+use super::{AnswerJson, Catalogue, CatalogueBuilder, CatalogueFault, Dispatched};
 use crate::{Defect, Failure, PageMint};
 
 static MINT: LazyLock<PageMint> =
@@ -337,7 +337,7 @@ fn ask(name: &str, input: &Value) -> Result<Dispatched, Failure> {
 fn answered(name: &str, input: &Value) -> Result<String, Failure> {
     match ask(name, input)? {
         Dispatched::Answered(answer) => Ok(answer.into_string()),
-        Dispatched::Pending(_) => panic!("{name} was not answered at once"),
+        _ => panic!("{name} was not answered at once"),
     }
 }
 
@@ -357,7 +357,7 @@ fn a_cue_is_given_once_at_once_and_a_refused_one_is_not() {
         let asked = json!({ "shelfPosition": place });
         match shelf.dispatch(&MINT.caller(), "shelf_bell", &asked) {
             Ok(Dispatched::Answered(answer)) => Ok(answer.into_string()),
-            Ok(Dispatched::Pending(_)) => panic!("a cue was left waiting"),
+            Ok(_) => panic!("a cue was left waiting"),
             Err(failure) => Err(failure.code()),
         }
     };
@@ -368,8 +368,8 @@ fn a_cue_is_given_once_at_once_and_a_refused_one_is_not() {
 
 fn fetched(library: &Catalogue, name: &str, input: &Value) -> Result<String, Failure> {
     match library.dispatch(&MINT.caller(), name, input)? {
-        Dispatched::Answered(_) => panic!("{name} was answered on the thread that asked"),
         Dispatched::Pending(fetch) => RUNTIME.block_on(fetch.run()).map(AnswerJson::into_string),
+        _ => panic!("{name} was answered on the thread that asked"),
     }
 }
 
@@ -521,6 +521,7 @@ fn run_to_its_end(name: &str) -> Result<String, Failure> {
     let answer = match ask(name, &json!({}))? {
         Dispatched::Answered(answer) => answer,
         Dispatched::Pending(fetch) => RUNTIME.block_on(fetch.run())?,
+        Dispatched::Acting(_) => panic!("{name} is no act"),
     };
     Ok(answer.into_string())
 }
@@ -558,7 +559,7 @@ fn two_operations_with_one_name_do_not_make_a_catalogue() {
     builder.query::<ShelfBook>(Shelf);
     assert_eq!(
         builder.build().unwrap_err(),
-        DuplicateOperation { name: "shelf_book" }
+        CatalogueFault::NamedTwice { name: "shelf_book" }
     );
 }
 

@@ -1,31 +1,17 @@
-name: 🧑‍🌾 Onboarding friction
-description: I tried to set up Ontology Atlas (app, source checkout, or agent) and got stuck.
-title: "[onboarding] "
-labels: ["onboarding", "needs-triage"]
+name: 🧭 I got stuck while starting
+description: Installing, opening a folder, connecting an agent or building the first map.
+title: "[start] "
 body:
   - type: markdown
     attributes:
       value: |
-        These are the most valuable issues for us right now. Even tiny friction matters — describe it.
-
-  - type: dropdown
-    id: starting-point
-    attributes:
-      label: Where did you start?
-      options:
-        - "Installed macOS app — Connect agent button"
-        - "Hosted demo (wlsdks.github.io/ontology-atlas)"
-        - "Cloned the repo and ran pnpm dev"
-        - "MCP server registered into my AI agent"
-    validations:
-      required: true
+        한국어로 작성하셔도 됩니다. These reports help us most, small ones too.
 
   - type: textarea
     id: stuck
     attributes:
       label: Where did you get stuck?
-      description: |
-        The exact step that took longer than 30 seconds, or made you re-read docs, or made you give up.
+      description: The step where you waited, read something twice or gave up.
     validations:
       required: true
 
@@ -33,15 +19,13 @@ body:
     id: expected
     attributes:
       label: What did you expect to happen?
+    validations:
+      required: false
 
-  - type: textarea
-    id: env
+  - type: input
+    id: version
     attributes:
-      label: Environment
-      placeholder: macOS / Linux / Windows · Node version · which AI agent
-
-  - type: textarea
-    id: notes
-    attributes:
-      label: Anything else
-      description: Screenshots, terminal output, vague feelings — all welcome.
+      label: Atlas version, system and AI agent
+      placeholder: 2.17.13, Windows 11, Claude Code
+    validations:
+      required: false

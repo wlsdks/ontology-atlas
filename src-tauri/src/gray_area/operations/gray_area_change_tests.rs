@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use super::gray_area_change::{GrayAreaChange, GrayAreaChangeInput};
 use crate::gray_area::reads::Reads;
 use crate::test_folder::TestFolder;
-use crate::vault::asked_vault::VaultRefused;
+use crate::vault::VaultRefused;
 
 fn asked(vault_path: &str) -> Value {
     json!({
@@ -30,7 +30,7 @@ fn read(input: Value) -> Result<Value, Halt<VaultRefused>> {
 #[test]
 fn a_change_nobody_could_read_is_withheld() {
     let folder = TestFolder::canonical("change-unread");
-    let _scope = crate::vault::grants::EnforcedScope::as_the_app(&folder, &[]);
+    let _scope = crate::vault::EnforcedScope::as_the_app(&folder, &[]);
     let read = read(asked(&folder.to_string_lossy())).expect("a granted folder is answered");
     assert_eq!(read, json!({"kind": "withheld"}));
 }
@@ -38,7 +38,7 @@ fn a_change_nobody_could_read_is_withheld() {
 #[test]
 fn a_folder_nobody_granted_is_refused_before_it_is_looked_at() {
     let folder = TestFolder::canonical("change-not-granted");
-    let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&folder));
+    let _scope = crate::vault::EnforcedScope::granting(std::slice::from_ref(&folder));
     let refused = read(asked(&folder.join("..").to_string_lossy()));
     assert!(matches!(
         refused,

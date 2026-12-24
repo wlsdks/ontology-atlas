@@ -199,7 +199,7 @@ fn a_folder_in_another_letter_case_is_the_wiki_only_where_the_disk_opens_it_as_o
 fn a_folder_the_person_did_not_grant_is_refused_before_anything_is_read() {
     let vault = folder(&[("sources/plan.pdf", "pdf")]);
     let other = TestFolder::canonical("page-judgement-granted");
-    let scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&*other));
+    let scope = crate::vault::EnforcedScope::granting(std::slice::from_ref(&*other));
     let asked = request(&vault, "wiki/plan.md", &json!({ "content": GOOD }));
     assert_eq!(
         judge(&asked).unwrap_err(),

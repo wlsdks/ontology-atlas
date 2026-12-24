@@ -1,0 +1,4 @@
+# What every Git a test starts reads in place of the settings of the person at the computer. Its
+# housekeeping would be one more start after each commit, fetch and push, for a folder soon gone.
+[maintenance]
+	auto = false

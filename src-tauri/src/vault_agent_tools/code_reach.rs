@@ -9,7 +9,7 @@ use serde::Serialize;
 
 use super::vault_root;
 use crate::blocking::run_blocking;
-use crate::vault::opened_project::{is_same_folder, opened_project};
+use crate::vault::{may_look_at, opened_project};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -77,5 +77,10 @@ fn stands_in_one(vault: &Path, bindings: &[StoredBinding]) -> bool {
     };
     bindings
         .iter()
-        .any(|binding| is_same_folder(Path::new(&binding.root_path), &repository))
+        .any(|binding| leads_to(Path::new(&binding.root_path), &repository))
+}
+
+/// Whether a path the map's own file names is `folder`, by another spelling too.
+pub(super) fn leads_to(named: &Path, folder: &Path) -> bool {
+    may_look_at(named) && confined_files::is_same_folder(named, folder)
 }

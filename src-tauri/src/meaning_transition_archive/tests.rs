@@ -95,12 +95,8 @@ fn a_leftover_transition_temporary_is_removed_by_the_vault_open_sweep() {
     fs::write(&leftover, "partial").unwrap();
     let root = crate::verbatim::canonicalize(root).unwrap();
     let later = std::time::SystemTime::now()
-        + crate::vault::temporary_files::sweep::STALE_AFTER
+        + crate::vault::STALE_AFTER
         + std::time::Duration::from_secs(1);
-    let removed = crate::vault::temporary_files::sweep::sweep_stale_temporaries(
-        &root,
-        later,
-        crate::vault::temporary_files::sweep::STALE_AFTER,
-    );
+    let removed = crate::vault::sweep_stale_temporaries(&root, later, crate::vault::STALE_AFTER);
     assert_eq!(removed, 1);
 }

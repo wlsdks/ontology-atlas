@@ -563,6 +563,8 @@ mod planted_programs {
             plain_git(repo, &["repack", "-q", "-d"]);
             for (key, value) in [
                 ("fetch.unpackLimit", "1"),
+                // No test's Git cleans up unless its repository says so.
+                ("maintenance.auto", "true"),
                 ("gc.autoDetach", "false"),
                 ("maintenance.autoDetach", "false"),
                 ("maintenance.strategy", "gc"),
@@ -850,6 +852,7 @@ mod planted_programs {
                     .and_then(|file| file.set_modified(std::time::UNIX_EPOCH))
                     .expect("old object");
                 set(repo, "gc.recentObjectsHook", &touch(marker));
+                set(repo, "maintenance.auto", "true");
                 set(repo, "maintenance.strategy", "gc");
                 set(repo, "gc.autoPackLimit", "1");
                 set(repo, "gc.autoDetach", "false");

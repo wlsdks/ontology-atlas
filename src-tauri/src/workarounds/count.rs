@@ -71,7 +71,12 @@ pub(crate) fn read(
         });
         return Ok(report);
     };
-    let concepts = concepts::concept_paths(&vault_dir)?;
+    let concepts = {
+        let vault = vault_dir
+            .open()
+            .map_err(|error| crate::coded_error::coded("vault-unreadable", error))?;
+        concepts::concept_paths(&vault)?
+    };
     let today = super::history::today(&repo_root);
     count_repository(
         &repo_root,

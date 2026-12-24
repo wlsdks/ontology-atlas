@@ -78,6 +78,9 @@ export function layOver(before: ChangesRead, answer: RepositoryRead, nowMs: numb
 export const hasMoved = (before: RepositoryRead | null, after: RepositoryRead) =>
   before !== null && (before.head !== after.head || before.branch !== after.branch || before.operation !== after.operation);
 
+/** Nobody writes and nothing failed, so a change is what the next read waits for. */
+export const isSettled = (read: ChangesRead) => read.nextInMs >= EVERY_MS && read.notice?.kind !== "readFailed";
+
 /** A read that failed says nothing about the files: the last rows stay, with the time they were read. */
 export function landFailure(before: ChangesRead): ChangesRead {
   return { ...before, notice: { kind: "readFailed" }, nextInMs: EVERY_MS };

@@ -95,10 +95,10 @@ and is never lost while both ends live.
 | Engine status | a conversation's actor → `agent-facts` | at least once, in process | actor order | each carries the conversation's own counter | the inbox keeps the newest status per conversation (`Coalesce`) |
 | Signal | owner → hub → subscriber | at most once per revision; coalesced | revisions only rise | a revision not newer than the one seen is ignored | the hub keeps one slot per topic per subscriber (section 6) |
 | Query reply (fact sheet) | owner → caller | once per ask | the reply names the revisions it was built from | a reply older than what the caller has seen is dropped | the caller's ask fails; nothing is queued |
-| Act | caller → door | at least once from the caller, **effectively once** | per target: one act at a time | the request id and the receipt; the target verified again; the "will do" line | the door answers `busy`; it never queues an act |
+| Act | caller → door | at least once from the caller, **effectively once** | per target: one act at a time | the request id and the receipt; the target verified again; the "will do" line | the door answers `act-busy`; it never queues an act |
 | Stream item | owner → attachment | exactly once while the attachment lives, by position | stream order | positions | past Q27 unacknowledged the stream stops; on catch-up it resumes from the last acknowledged position, or from a snapshot when the owner no longer holds it |
 | Keeper line | keeper → engine | at least once, by sequence number | sequence order | the engine ignores a number it has acknowledged | the keeper stops reading the agent at Q18; nothing is dropped ([processes.md](processes.md) 6) |
-| Act-log line | door → the log's writer | exactly once per step, flushed before the effect (I6) | file order | "will do" and "did" share the request id | the writer's inbox is full: the door answers `busy`. The file cannot be written: [failure-modes.md](failure-modes.md), "Disk full" |
+| Act-log line | door → the log's writer | exactly once per step, flushed before the effect (I6) | file order | "will do" and "did" share the request id | the writer's inbox is full: the door answers `act-busy`. The file cannot be written: [failure-modes.md](failure-modes.md), "Disk full" |
 | Ledger line | supervisor → the vault | exactly once per reservation | file order | a reservation names the job and its due time (core spec 8.2), so one due time cannot run twice | a failed write stops the run before anything is sent |
 
 **R-EVT-1. An exit notice is never lost: on overflow the lane sends a gap and the next full read
@@ -136,7 +136,7 @@ lane's gap has three variants.
 
 
 Every inbox is made by one constructor that takes its bound and its overflow rule: `Coalesce` (keep
-the newest), `Gap` (drop and say so) or `Refuse` (the sender is told `busy`). There is no fourth
+the newest), `Gap` (drop and say so) or `Refuse` (the sender is told `act-busy`). There is no fourth
 rule and no unbounded inbox (I10).
 
 ## 5. Acts, in the message model
@@ -187,13 +187,13 @@ Nothing in Atlas waits without a bound for a slower party.
 
 | Channel | Bound | When full |
 |---|---|---|
-| an actor's inbox | Q10 | by its declared rule: an observation coalesces or becomes a gap; an act is refused with `busy` |
+| an actor's inbox | Q10 | by its declared rule: an observation coalesces or becomes a gap; an act is refused with `act-busy` |
 | a lane | one read in flight (Q26) | a due read is skipped and counted |
 | the hub, per subscriber | one slot per topic; one frame on its way | newer revisions replace older ones |
 | a stream to the page | Q27 unacknowledged | the stream stops; on catch-up it resumes from the last acknowledged position, or from a snapshot when the owner no longer holds it |
 | a keeper's buffer | Q18 | the keeper stops reading the agent; the agent waits |
-| the queue to an agent's input | 16 lines today (VERIFIED `acp/session.rs:30`) | the act is refused with `busy`; a line already being written when its deadline passes is `Unsettled`, never "failed" |
-| the act log's writer | Q10 | the door refuses with `busy` |
+| the queue to an agent's input | 16 lines today (VERIFIED `acp/session.rs:30`) | the act is refused with `act-busy`; a line already being written when its deadline passes is `Unsettled`, never "failed" |
+| the act log's writer | Q10 | the door refuses with `act-busy` |
 | the blocking pool | a fixed number of workers and a fixed queue ([concurrency.md](concurrency.md)) | a fetch waits for a slot until its deadline and is told `deadline-passed`; a lane's read is skipped |
 | Git processes | Q4 | dirty worktrees wait as a set, so a worktree is listed once however long it waits |
 | system notifications | one per agent per reason | a newer state replaces one not yet shown |

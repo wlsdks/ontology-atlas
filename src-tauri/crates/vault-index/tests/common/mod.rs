@@ -236,20 +236,28 @@ fn is_hangul(c: char) -> bool {
     matches!(c as u32, 0xAC00..=0xD7A3)
 }
 
-/// What a reader expects: a Hangul term anywhere as a substring, because particles attach to
-/// nouns; any other term as a whole word. Every term of a query must match.
-pub fn truth(root: &Path, files: &[String], query: &str) -> BTreeSet<String> {
-    let terms: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
-    files
-        .iter()
-        .filter(|file| {
-            let text = std::fs::read_to_string(root.join(file))
-                .unwrap_or_default()
-                .to_lowercase();
-            terms.iter().all(|term| term_matches(&text, term))
-        })
-        .cloned()
-        .collect()
+/// What the files hold now, read once however many words are looked for in it.
+pub struct FilesNow<'a>(Vec<(&'a String, String)>);
+
+impl<'a> FilesNow<'a> {
+    pub fn read(root: &Path, files: &'a [String]) -> Self {
+        let read = |file: &'a String| {
+            let text = std::fs::read_to_string(root.join(file)).unwrap_or_default();
+            (file, text.to_lowercase())
+        };
+        Self(files.iter().map(read).collect())
+    }
+
+    /// What a reader expects: a Hangul term anywhere as a substring, because particles attach to
+    /// nouns; any other term as a whole word. Every term of a query must match.
+    pub fn truth(&self, query: &str) -> BTreeSet<String> {
+        let terms: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+        self.0
+            .iter()
+            .filter(|(_, text)| terms.iter().all(|term| term_matches(text, term)))
+            .map(|(file, _)| (*file).clone())
+            .collect()
+    }
 }
 
 fn term_matches(text: &str, term: &str) -> bool {
@@ -341,11 +349,8 @@ pub fn assert_consistent(vault: &TempVault, files: &[String]) {
         let stamp = vault_index::Stamp::of_regular_file(&vault.root.join(&path)).unwrap();
         assert_eq!((stamp.mtime_ns, stamp.size), (mtime_ns, size), "{path}");
     }
+    let now = FilesNow::read(&vault.root, files);
     for query in PROBE_QUERIES {
-        assert_eq!(
-            found(&vault.root, query),
-            truth(&vault.root, files, query),
-            "{query}"
-        );
+        assert_eq!(found(&vault.root, query), now.truth(query), "{query}");
     }
 }

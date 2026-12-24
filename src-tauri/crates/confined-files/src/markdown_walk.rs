@@ -92,6 +92,17 @@ pub(crate) fn list_markdown_files_noting_folders(
     )
 }
 
+/// [`list_markdown_files_noting_folders`] of a root that may not be listed.
+pub(crate) fn unlisted() -> (Vec<ConfinedPath>, SourceProbes, WalkNotice) {
+    let mut folders = WalkNotes::new();
+    folders.vouch_for_nothing();
+    let notice = WalkNotice {
+        met_unreadable_folder: true,
+        ..WalkNotice::default()
+    };
+    (Vec::new(), folders.into_probes(), notice)
+}
+
 /// The absolute path of every `.md` file below the vault's `sources/` folder, for a check that
 /// asks what a raw source claims to be, walked by the vault walk's own rule.
 ///

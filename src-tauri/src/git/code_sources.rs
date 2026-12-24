@@ -9,7 +9,7 @@ use folder_answers::evidence::{AROUND, CodeSource, SourceChoice};
 use project_source::{BindingsRead, read_source_bindings};
 
 use super::repo::{RepositoryTop, find_repo_root, repository_around};
-use crate::vault::scope::canonical_source_root;
+use crate::vault::GrantedSource;
 
 /// The sources of one folder, [`AROUND`] first, and the one each project takes.
 pub(crate) struct CodeSources {
@@ -125,7 +125,9 @@ fn source(root: &Path, connected: bool, reached: bool) -> CodeSource {
 /// The granted folder `named`, when it is the top of a repository: a folder without Git dates
 /// nothing.
 fn repository_at(named: &Path) -> Option<PathBuf> {
-    let folder = canonical_source_root(&named.to_string_lossy()).ok()?;
+    let folder = GrantedSource::named(&named.to_string_lossy())
+        .ok()?
+        .into_path();
     let top = find_repo_root(&folder).ok()??;
     (top == folder).then_some(top)
 }

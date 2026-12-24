@@ -29,11 +29,12 @@ use super::runner::{
 };
 use super::unseen_edits::unseen_edits;
 use crate::code_reader::refusal::path_refusal;
-use crate::vault::save_over::Over;
-use crate::vault::scope::validate_vault_dir;
-use crate::vault::scope::{normalize_relative_path, resolve_existing_inside};
-use crate::vault::write::{ensure_vault_directory_blocking, write_vault_text_file_blocking};
 use confined_files::StoredRecord;
+
+use crate::vault::{
+    GrantedVault, Over, ensure_vault_directory_blocking, normalize_relative_path,
+    write_vault_bytes_blocking,
+};
 
 pub(super) mod causes;
 mod listed;
@@ -119,7 +120,7 @@ pub fn git_recheck_state(
 }
 
 fn recheck_state(vault_path: &str) -> Result<RecheckGitState, String> {
-    let vault_dir = validate_vault_dir(vault_path)?;
+    let vault_dir = GrantedVault::named_or_code(vault_path)?;
     let Some(repo_root) = find_repo_root(&vault_dir)? else {
         return Ok(RecheckGitState {
             repository: false,
@@ -276,7 +277,7 @@ struct CodeRoots {
 
 impl CodeRoots {
     fn of(vault_path: &str) -> Result<Self, String> {
-        let vault_dir = validate_vault_dir(vault_path)?;
+        let vault_dir = GrantedVault::named_or_code(vault_path)?;
         let top = super::repo::required_top(&vault_dir)?;
         let sources = CodeSources::beside(&vault_dir, &top);
         Ok(Self {
@@ -677,7 +678,7 @@ struct Vault {
 }
 
 fn open_vault(vault_path: &str) -> Result<Vault, String> {
-    let vault_dir = validate_vault_dir(vault_path)?;
+    let vault_dir = GrantedVault::named_or_code(vault_path)?;
     let repo_root = super::repo::require_repo_root(&vault_dir)?;
     let pathspec = vault_pathspec(&repo_root, &vault_dir);
     Ok(Vault {
@@ -747,13 +748,16 @@ impl Vault {
     }
 
     fn read(&self, relative: &str) -> Option<String> {
-        let path = resolve_existing_inside(&self.root, relative).ok()?;
-        if std::fs::metadata(&path).ok()?.len() > DOCUMENT_MAX_BYTES {
+        let file = GrantedVault::named(&self.root)
+            .ok()?
+            .open_file(relative)
+            .ok()?;
+        if file.metadata().ok()?.len() > DOCUMENT_MAX_BYTES {
             return None;
         }
-        let text = std::fs::read_to_string(path).ok();
+        let text = std::io::read_to_string(file).ok();
         #[cfg(test)]
-        crate::vault::another_writer::may_change(&self.root);
+        crate::vault::may_change(&self.root);
         text
     }
 
@@ -763,7 +767,13 @@ impl Vault {
     }
 
     fn write_over(&self, relative: &str, text: &str, over: Over<'_>) -> Result<(), String> {
-        write_vault_text_file_blocking(self.root.clone(), relative.to_string(), text, over)
+        write_vault_bytes_blocking(
+            self.root.clone(),
+            relative.to_string(),
+            text.as_bytes(),
+            None,
+            over,
+        )
     }
 
     fn committed(&self, revision: &str, repo_path: &str) -> Option<String> {
@@ -894,17 +904,15 @@ impl Vault {
     }
 
     /// Keeps `text` under `.ontology-atlas/undone/<pass>/<path>`; answers the folder.
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the vault was granted where its command began"
-    )]
     fn keep_undone(&self, pass_id: &str, relative: &str, text: &str) -> Option<String> {
         let folder = format!("{UNDONE_FOLDER}/{pass_id}");
         let target = format!("{folder}/{relative}");
         let parent = Path::new(&target)
             .parent()
             .map(|parent| parent.to_string_lossy().replace('\\', "/"))?;
-        ::confined_files::VaultSidecar::of_real_path(PathBuf::from(&self.root))
+        GrantedVault::named_or_code(&self.root)
+            .ok()?
+            .sidecar()
             .create_folder()
             .ok()?;
         ensure_vault_directory_blocking(&self.root.clone(), &parent).ok()?;
@@ -1184,7 +1192,7 @@ pub fn git_recheck_recover(
 /// The app asks this of every folder it opens. No run starts outside a repository, so there is none
 /// to put back, which is no failure. In a repository Git refuses one may wait, so that is one.
 fn recover_in(vault_path: &str, journal_dir: &Path) -> Result<Option<RecheckRecovered>, String> {
-    if find_repo_root_or_refusal(&validate_vault_dir(vault_path)?)?.is_none() {
+    if find_repo_root_or_refusal(&GrantedVault::named_or_code(vault_path)?)?.is_none() {
         return Ok(None);
     }
     recover_run(&open_vault_with_journal(vault_path, journal_dir)?)

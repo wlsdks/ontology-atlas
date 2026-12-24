@@ -22,7 +22,7 @@ const OFF: FilePulseState = { status: 'off', worktrees: NO_PULSES };
 const PENDING: FilePulseState = { status: 'pending', worktrees: NO_PULSES };
 
 const samePulse = (a: WorktreePulse, b: WorktreePulse) =>
-  a.watched === b.watched
+  a.watchedSinceMs === b.watchedSinceMs
   && a.lastChangeAtMs === b.lastChangeAtMs
   && a.steps.length === b.steps.length
   && a.steps.every((step, index) => step.atMs === b.steps[index].atMs && step.count === b.steps[index].count);
