@@ -3,6 +3,8 @@
 use std::ffi::OsString;
 use std::path::Path;
 
+use machine_calls::disk::free_space;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Volume {
     /// Equal for two folders on one disk.
@@ -13,13 +15,13 @@ pub(crate) struct Volume {
 /// The volume `path` is on, or will be once it is made.
 pub(crate) fn volume(path: &Path) -> Option<Volume> {
     let at = path.ancestors().find(|dir| dir.exists())?;
+    let free = free_space(at).ok()?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
-        let stat = rustix::fs::statvfs(at).ok()?;
         Some(Volume {
             id: std::fs::metadata(at).ok()?.dev().to_string().into(),
-            free: stat.f_bavail.saturating_mul(stat.f_frsize),
+            free,
         })
     }
     #[cfg(windows)]
@@ -27,7 +29,7 @@ pub(crate) fn volume(path: &Path) -> Option<Volume> {
         let real = std::path::absolute(at).ok()?;
         Some(Volume {
             id: real.components().next()?.as_os_str().to_ascii_lowercase(),
-            free: crate::system_calls::windows::free_disk_space(at).ok()?,
+            free,
         })
     }
 }
