@@ -1,34 +1,51 @@
 import { act, renderHook } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
-const vault = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
-vi.mock("@/entities/vault-session", () => ({ useLocalVaultState: () => vault.current }));
+const page = vi.hoisted(() => ({ own: "/en/", address: "/en/" }));
+vi.mock("@/entities/vault-session", () => ({ useLocalVaultState: () => ({ example: false, manifest: { docs: [] }, partialTotal: 0, shownHandle: {} }) }));
 vi.mock("@/shared/lib/desktop-shell/desktop-shell", () => ({ isDesktopShell: () => true }));
 vi.mock("@/shared/lib/desktop-shell/tauri-install-link", () => ({ installLinkAskedAtLaunch: async () => null }));
 vi.mock("@/shared/lib/vault-folder/native-vault/tauri-vault-runtime", () => ({ getTauriVaultRootPath: () => "/work/new/atlas" }));
-vi.mock("@/shared/lib/navigation/last-place-store", async (original) => ({
-  ...(await original<typeof import("@/shared/lib/navigation/last-place-store")>()),
+vi.mock("@/shared/lib/navigation/last-place-store", () => ({
+  addressIsOtherFolders: () => false,
+  arriveAtLastPlace: () => undefined,
+  lastPlaceStands: () => false,
   placeToOpen: async () => null,
 }));
-vi.mock("@tanstack/react-router", () => ({ useRouter: () => ({ latestLocation: { pathname: "/en/topology/", search: {} }, navigate: async () => undefined }) }));
+vi.mock("@tanstack/react-router", () => ({
+  useMatch: ({ select }: { select: (match: { pathname: string }) => unknown }) => select({ pathname: page.own }),
+  useRouterState: ({ select }: { select: (state: { location: { pathname: string } }) => unknown }) => select({ location: { pathname: page.address } }),
+  useRouter: () => ROUTER,
+}));
+const ROUTER = { get latestLocation() { return { pathname: page.address, search: {} }; }, navigate: async () => undefined };
 
 import { useLastPlaceArrival } from "./use-last-place-arrival";
 
-const opening = { example: null, manifest: null, partialTotal: null, shownHandle: {}, status: "loading" };
+beforeEach(() => Object.assign(page, { own: "/en/", address: "/en/" }));
 
-it("lets the map draw once for a folder that opens, not before anything of it is read and again after", async () => {
-  vault.current = opening;
-  const seen: boolean[] = [];
-  const page = renderHook(() => {
-    const settled = useLastPlaceArrival();
-    if (seen.at(-1) !== settled) seen.push(settled);
-  });
-  vault.current = { ...opening, manifest: { docs: [] }, status: "loaded" };
-  await act(async () => page.rerender());
-  expect(seen).toEqual([false, true]);
+async function shown() {
+  const hook = renderHook(() => useLastPlaceArrival());
+  await act(async () => undefined);
+  return hook;
+}
+
+it("lets the page at its own address draw the map once the folder's place is known", async () => {
+  expect((await shown()).result.current).toBe(true);
 });
 
-it("still draws the map for a folder that could not be read, which is where the failure is said", () => {
-  vault.current = { ...opening, status: "error" };
-  expect(renderHook(() => useLastPlaceArrival()).result.current).toBe(true);
+it("draws no map on a page already being left, which would take the next map's request with it", async () => {
+  page.address = "/en/topology/";
+  const hook = await shown();
+  expect(hook.result.current).toBe(false);
+
+  page.address = "/en/";
+  await act(async () => hook.rerender());
+  expect(hook.result.current).toBe(true);
+});
+
+it("keeps the map a page had drawn while the next page is on its way", async () => {
+  const hook = await shown();
+  page.address = "/en/topology/";
+  await act(async () => hook.rerender());
+  expect(hook.result.current).toBe(true);
 });
