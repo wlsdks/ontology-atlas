@@ -71,9 +71,9 @@ three settled:** inconclusive, run five more days.
    lines, each line is one. Phone numbers and e-mail addresses are masked in the field, and the masked text is what is sent. Names cannot be
    found by a script, so the page asks the person to remove them.
 3. [1] When they ask for replies, Atlas groups the inquiries into kinds and shows one kind's replies. A missing fact is a blank: **to
-   decide**, which nobody has settled, or **to look up**, which differs per order.
+   decide**, which nobody has settled, or **to fill in**, which differs per order.
 4. [1] When they open a blank to decide, Atlas asks its question. They answer in their own words and choose **who decided it**, or say it is
-   looked up each time, or that a person fills it each time. Copy the question is there for someone who must ask the owner first.
+   filled in each time, or that a person writes that reply. Copy the question is there for someone who must ask the owner first.
 5. [1] When they answer, Atlas keeps the words and writes that kind's replies again. The words that rest on a rule lead to it.
 6. [1] When they press Copy all rules, Atlas puts every standing rule, with who decided it, on the clipboard as plain text for any AI.
 7. [1] When the AI's answer has the wrong shape, or cites words that are in neither the rules nor the shop's notes, Atlas shows the inquiry
@@ -133,14 +133,14 @@ title: Refunds up to 30,000 won
 
 ## 2. Order status
 
-- answer: looked up each time
+- answer: filled in each time
 - where: Order program
 - decided by: Operations
 - typed by: Operations
 - day: 2026-12-24
 ```
 
-- The third answer is `a person fills it each time`. A later entry with `- replaces: 1` retires entry 1; without it both stand and both show.
+- With `filled in each time` the AI drafts and leaves that blank. The third answer, `a person writes the reply`, means the AI writes none. A later entry with `- replaces: 1` retires entry 1; without it both stand and both show.
 - A section Atlas cannot read, or a number used twice, is kept in the file and listed as not read. Typed text can never become a field.
 - Slice 2 adds two answers to the same file, `the AI drafts` (with `replies looked at`) and `a person replies`. No format change.
 - The organization reader skips `rules/`, so the folder does not count as holding typed documents. An older Atlas lists the file as an unknown type.
@@ -181,19 +181,20 @@ Website: none.
 
 ## Copy
 
-Provisional, for the content designer; the Korean lands in `messages/ko`.
+Named by the content designer after three rounds of simulated readers; no real person has read them. The Korean and the remaining states land
+in `messages/`. "Customer inquiries" lost as the page name because five of five readers expected an inbox.
 
-| Key | Where it appears | English |
-|---|---|---|
-| `count` | With the paste field | {n} inquiries read. Leave a blank line between them. |
-| `masked` | With the paste field | Phone numbers and e-mail addresses are hidden before sending. Remove names yourself. |
-| `whoDecided` | Where a blank is answered | Who decided this? |
-| `writtenFor` | With a rule | {decider} decided this, written down by {typist}. |
-| `copyQuestion` | Where a blank is answered | Copy the question |
-| `copyRules` | Page | Copy all rules |
-| `copyConfirm` | Page | Copy what to confirm with {decider} |
-| `noProof` | In place of a reply | The AI cited words that are not in your rules, so its reply is not shown. |
-| `onTrust` | With a reply, slice 3 | This promises {thing}. Only the customer has said that {claim}. |
+| Where | English |
+|---|---|
+| Page and rail | Answer rules |
+| Lists | Missing rules · Rules · Replies |
+| First press, empty folder | Find missing rules |
+| The three answers | Keep as a rule · Fill it in each time · Write the reply each time |
+| Who | Who decided this? · Decided by {decider}, written by {typist} |
+| Reply groups | Complete · To fill in · To write |
+| What is sent | Sent to {agent}. Phone numbers and email addresses are masked. Remove names yourself. |
+| Copy | Copy all rules · Copy what to ask {seat} |
+| Refused reply | This reply relied on words found in neither your rules nor your sources, so it is not shown. |
 
 ## Mistakes and edge cases
 
@@ -268,3 +269,5 @@ Can you bring one real person who answers customers, for the five-day probe? Wit
 
 - 2026-12-24: first draft, then the storage and run section from the engineering prototype. The first look was refused by the owner; a
   redraw with the app's own components is under way and this spec names functions only.
+- 2026-12-24: names settled; the two answers that are not rules are stored as `filled in each time` and `a person writes the reply`; the shop's
+  notes are cited in replies but not listed among the rules.
