@@ -66,7 +66,14 @@ function heapOf(row: RecheckRow, onlyTidied: boolean, count: CitedCount | null):
   return changedShare(count) <= SMALL_CHANGE_SHARE ? 'small' : 'large';
 }
 
-/** What stands in the place of the question `gone`: the next one of its heap, else the one before, else the next heap's. O(questions). */
+/** Whether the question `key` left the list, or stays on it with a check it did not have. O(questions). */
+export function isAnswered(key: string, stood: readonly Question[], now: readonly Question[]): boolean {
+  const before = stood.find((question) => question.key === key);
+  const after = now.find((question) => question.key === key);
+  return after === undefined || (before !== undefined && before.row.checkedOn === undefined && after.row.checkedOn !== undefined);
+}
+
+/** What follows the question `gone`: the next open one of its heap, else the one before, else the next heap's, else a checked one. O(questions). */
 export function questionAfter(gone: string, stood: readonly Heap[], now: readonly Heap[]): Question | undefined {
   const left = new Map(now.flatMap((heap) => heap.questions).map((question) => [question.key, question]));
   const at = stood.findIndex((heap) => heap.questions.some(({ key }) => key === gone));
@@ -78,6 +85,6 @@ export function questionAfter(gone: string, stood: readonly Heap[], now: readonl
     ...own.slice(0, place).reverse(),
     ...[...stood.slice(at + 1), ...stood.slice(0, at)].flatMap((heap) => heap.questions.map(({ key }) => key)),
   ];
-  const key = near.find((candidate) => left.has(candidate));
-  return key === undefined ? undefined : left.get(key);
+  const following = near.flatMap((key) => left.get(key) ?? []);
+  return following.find(({ row }) => row.checkedOn === undefined) ?? following[0];
 }

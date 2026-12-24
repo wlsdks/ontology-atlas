@@ -99,7 +99,7 @@ reads, the same Git walk the map's evidence uses, and the last finished map chec
 Chips beside the page's settings part the questions into heaps, in the order they are asked, and are absent when
 there is one heap (`model/review-queue.ts`): **To decide**, **Small change** (at most half of the cited
 lines changed), **Tidy-up commits only**, **File gone**, **Large change** and **No lines cited**. In a heap the least changed is asked first.
-Answering asks the question that followed; an Undo brings its question back. The question on screen stands
+Answering asks the question that followed, also where the answered one stays listed because its file is gone; an Undo brings its question back. The question on screen stands
 when the person leaves and returns.
 
 A concept is asked about for one of these reasons:

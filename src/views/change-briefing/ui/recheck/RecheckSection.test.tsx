@@ -170,7 +170,9 @@ describe('Review', () => {
     const undo = vi.fn();
     rerender(view({ ...reading, recheck: after }, 'en', boardFor(after, { uncheckOf: () => undo })));
     expect(screen.getByTestId('recheck-section')).toHaveAttribute('data-recheck-total', '2');
-    expect(asked(), 'the list is in another order now, the question the same').toContain('“Account closure”');
+    expect(asked(), 'it is answered, so the next one is asked').not.toContain('“Account closure”');
+    fireEvent.click(screen.getByTestId('review-next'));
+    expect(asked(), 'it stays listed, last').toContain('“Account closure”');
     const checked = screen.getByTestId('recheck-checked');
     expect(checked).toHaveTextContent('Checked Dec 17. It stays listed until its file is found.');
     fireEvent.click(within(checked).getByRole('button', { name: 'Undo' }));

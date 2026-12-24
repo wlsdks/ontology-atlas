@@ -5,7 +5,7 @@ import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import type { RecheckRow } from './recheck';
 import type { RecheckBoard } from './use-recheck-board';
 import { useCitedCounts } from './use-cited-code';
-import { questionAfter, reviewHeaps, type CitedByDocument, type Heap, type HeapName, type Question } from './review-queue';
+import { isAnswered, questionAfter, reviewHeaps, type CitedByDocument, type Heap, type HeapName, type Question } from './review-queue';
 
 export interface ReviewQueue {
   heaps: readonly Heap[];
@@ -25,7 +25,7 @@ export interface ReviewQueue {
 
 const questionsOf = (heaps: readonly Heap[]) => heaps.flatMap((heap) => heap.questions);
 
-/** Which question of the list stands on the screen; once it is settled, the one that followed it. */
+/** Which question of the list stands on the screen; once it is answered, the one that followed it. */
 export function useReviewQueue(board: RecheckBoard): ReviewQueue {
   const { triage } = board;
   const rows = useMemo<RecheckRow[]>(() => [triage.first, triage.tidy].flatMap(({ groups }) => groups.flatMap((group) => group.rows)), [triage]);
@@ -35,10 +35,10 @@ export function useReviewQueue(board: RecheckBoard): ReviewQueue {
   const [stood, setStood] = useState<{ heaps: readonly Heap[]; key: string | null }>({ heaps, key: null });
   const listed = questionsOf(heaps);
   const kept = listed.find(({ key }) => key === chosen);
-  const isLeft = stood.key !== null && !listed.some(({ key }) => key === stood.key);
-  const next = kept === undefined && isLeft ? questionAfter(stood.key!, stood.heaps, heaps) : undefined;
+  const isLeft = stood.key !== null && isAnswered(stood.key, questionsOf(stood.heaps), listed);
+  const next = isLeft && (kept === undefined || kept.key === stood.key) ? questionAfter(stood.key!, stood.heaps, heaps) : undefined;
   // A chosen one that is not listed is on its way back from an undo: the one on screen stays until it is here.
-  const question = kept ?? next ?? listed.find(({ key }) => key === stood.key) ?? listed[0] ?? null;
+  const question = next ?? kept ?? listed.find(({ key }) => key === stood.key) ?? listed[0] ?? null;
   const nextKey = next?.key;
   useLayoutEffect(() => {
     if (nextKey !== undefined) setChosen(nextKey);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CitedCode, CitedPlace } from '@/shared/contract/git';
 import type { RecheckRow } from './recheck';
 import type { RecheckTriage, TierName } from './recheck-triage';
-import { questionAfter, reviewHeaps, type Heap } from './review-queue';
+import { isAnswered, questionAfter, reviewHeaps, type Heap } from './review-queue';
 
 const row = (name: string, more: Partial<RecheckRow> = {}): RecheckRow => ({ reason: 'stale', nodeId: name, docSlug: name, name, path: `src/${name}.ts`, ...more });
 const tier = (name: TierName, rows: RecheckRow[]) => ({ tier: name, count: rows.length, groups: [{ key: name, kind: 'other' as const, rows }] });
@@ -26,5 +26,16 @@ describe('the order questions are asked in', () => {
     expect(questionAfter('c', stood, without('c'))?.key).toBe('b');
     expect(questionAfter('c', stood, without('a', 'b', 'c'))?.key).toBe('d');
     expect(questionAfter('d', stood, without('a', 'b', 'c', 'd'))).toBeUndefined();
+  });
+
+  it('goes on from a question that was checked and stays listed, and to a checked one only when no other is left', () => {
+    const asked = (name: string, checkedOn?: string) => ({ key: name, row: row(name, { pathGone: true, checkedOn }) });
+    const stood = [{ name: 'gone' as const, questions: [asked('a'), asked('b')] }];
+    const checked = [{ name: 'gone' as const, questions: [asked('a'), asked('b', '2026-12-25')] }];
+    const all = [{ name: 'gone' as const, questions: [asked('a', '2026-12-25'), asked('b', '2026-12-25')] }];
+    expect(isAnswered('b', stood[0]!.questions, checked[0]!.questions)).toBe(true);
+    expect(isAnswered('b', checked[0]!.questions, checked[0]!.questions)).toBe(false);
+    expect(questionAfter('b', stood, checked)?.key).toBe('a');
+    expect(questionAfter('a', checked, all)?.key).toBe('b');
   });
 });
