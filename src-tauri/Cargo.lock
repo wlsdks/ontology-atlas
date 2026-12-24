@@ -15,15 +15,11 @@ dependencies = [
  "actor-kit",
  "atlas-contract",
  "confined-files",
- "proc-macro2",
- "quote",
  "serde",
  "serde_json",
- "syn 2.0.119",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
- "toml",
  "ts-rs",
  "uuid",
 ]
@@ -1057,7 +1053,6 @@ dependencies = [
  "sha2",
  "tempfile",
  "thiserror 2.0.21",
- "toml",
  "windows-sys 0.101.0",
 ]
 
@@ -5762,6 +5757,19 @@ dependencies = [
  "source-scan",
  "tempfile",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "source-rules"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "serde",
+ "serde_json",
+ "syn 2.0.119",
+ "tempfile",
+ "toml",
 ]
 
 [[package]]

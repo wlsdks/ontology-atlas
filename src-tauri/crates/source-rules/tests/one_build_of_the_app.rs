@@ -3,8 +3,13 @@
 //! more switch compiles the app and all that uses the changed library again, beside the build it has.
 //! The app's tests therefore ask for every switch any crate here asks for, and share one build.
 
+#![expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "the test asks Cargo for its plan"
+)]
+
 use std::collections::{BTreeSet, VecDeque};
-use std::path::Path;
 use std::process::Command;
 
 use serde_json::{Value, json};
@@ -13,7 +18,7 @@ const APP_LIBRARY: &str = "ontology_atlas_lib";
 
 /// Cargo's own plan for building the tests of `selection`. Nothing is built.
 fn plan(selection: &[&str]) -> Value {
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Cargo.toml");
+    let manifest = source_rules::checkout().join("src-tauri/Cargo.toml");
     let output = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
         // The stable Cargo prints its plan only when told it may use an unstable option.
         .env("RUSTC_BOOTSTRAP", "1")

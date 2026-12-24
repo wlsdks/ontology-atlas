@@ -64,7 +64,7 @@ mod wire_types;
 #[path = "structure_rules/words.rs"]
 mod words;
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use app_crate::Lists;
 
@@ -83,7 +83,7 @@ fn a_service_crate_is_closed_and_a_port_has_one_fake() {
 }
 
 fn workspace() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    source_rules::checkout().join("src-tauri")
 }
 
 #[test]

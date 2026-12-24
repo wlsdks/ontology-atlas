@@ -53,7 +53,6 @@ import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { LiveAnnouncer, WidgetErrorFallback, useToast } from "@/shared/ui";
 import { ErrorBoundary } from "@/shared/ui/fallbacks/error-boundary";
 import { MapEntryLoadingVisual } from "@/shared/ui/fallbacks/map-entry-loading-visual";
-import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { RouteLoadingFallback } from "@/shared/ui/fallbacks/route-loading-fallback";
 import { TitleBarDragStrip } from "@/shared/ui/layout/title-bar-drag-strip";
 import { OPEN_SHORTCUTS_EVENT, useSurfaceRequest } from "@/shared/lib/keyboard/surface-requests";
@@ -68,6 +67,7 @@ import { letsSecondPressThrough, SECOND_PRESS_CLASS } from "../model/second-pres
 import { useWorkaroundsLens } from "../model/workarounds/use-workarounds-lens";
 import { useShownFixConversation } from "@/features/workarounds-fix";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
+import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { useHomeWorkbenchController } from "../model/use-home-workbench-controller";
 import { useNodeDatasheetModel } from "../model/inspector/use-node-datasheet-model";
 import { useConceptIndex } from "../model/index-panel/use-concept-index";
@@ -83,7 +83,8 @@ import { readStoredText, removeStoredText } from "@/shared/lib/preferences/prefe
 
 
 
-const WorkaroundsLens = lazy(() => import("@/widgets/workarounds-lens").then((m) => ({ default: m.WorkaroundsLens })));
+const WorkaroundsLens = lazy(() => import("@/widgets/workarounds-lens").then((module) => ({ default: module.WorkaroundsLens })));
+
 const NO_NODES: readonly KnowledgeGraphNode[] = [];
 const LEFT_PANEL_COLLAPSED_KEY = "demo:left-panel-collapsed:v2";
 /**
