@@ -28,6 +28,8 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 import type { AgentFileScan } from '@/shared/lib/project-source/agent-file-scan-protocol';
 
+import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
+
 import { useHarnessReport } from './use-harness-report';
 
 function deferred<T>() {
@@ -63,6 +65,31 @@ describe('useHarnessReport request identity', () => {
     mocks.list.mockReturnValue(new Promise(() => {}));
     const { result } = renderHook(() => useHarnessReport(handle('/vault'), ['project']));
     expect(result.current).toEqual({ status: 'loading', sourceRoot: '', progress: null });
+  });
+
+  it('takes in a file changed while the page stands open, and never blanks the report for it', async () => {
+    mocks.list.mockResolvedValue(binding('/repo'));
+    mocks.scan.mockResolvedValue(EMPTY_SCAN);
+    const source = handle('/vault');
+    const seen: string[] = [];
+    const { result } = renderHook(() => {
+      const state = useHarnessReport(source, ['project']);
+      seen.push(state.status);
+      return state;
+    });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    const first = result.current;
+    seen.length = 0;
+
+    act(() => { lookAtGitAgain(); });
+    await waitFor(() => expect(mocks.scan).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+    expect(result.current).toBe(first);
+
+    mocks.scan.mockResolvedValue({ ...EMPTY_SCAN, topLevelFolders: ['docs'] });
+    act(() => { lookAtGitAgain(); });
+    await waitFor(() => expect(result.current).not.toBe(first));
+    expect(new Set(seen)).toEqual(new Set(['ready']));
   });
 
   it('hides a ready result immediately when project or reload identity changes', async () => {
