@@ -18,8 +18,8 @@
    - the agent undo store: a turn's files, kept only to restore them, never
      read as the ontology, pruned to the last conversations and deleted with
      an unlisted folder's state;
-   - a line per live hosted agent session (repository, worktree, tool, start
-     time) until it ends, is dismissed, or its place is ungranted or unlisted;
+   - a started work's worktree, beside its repository, and its branch, until
+     the person removes them;
    - a fix's worktree and `atlas/fix-*` branch until Discard or Remove;
    - the act log: what each press changed;
    - what `surface-exceptions.md` names.
@@ -33,7 +33,7 @@
   be turned off; a new unasked transfer needs a decision record.
 - An LLM connection (own key or local model) is opt-in, says what leaves,
   and logs each transfer locally.
-- ACP, external MCP and hosted agents talk to their own provider; never claim
+- ACP, external MCP and agents in terminals talk to their own provider; never claim
   `.ontology-atlas/llm-audit.jsonl` covers that traffic.
 - Never send vault data without the user knowing.
 

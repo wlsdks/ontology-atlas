@@ -124,6 +124,20 @@ test('the nearest tests of a file import it, directly or through index files alo
   assert.deepEqual(reach.nearestTests(['src/graph/removed-runtime.ts']), ['src/graph/runtime-forms.test.ts'], 'a deleted file a test still imports');
 });
 
+test('a test stands as many imports away as the shortest way takes, an index file adding none', () => {
+  write('src/far/one.ts');
+  write('src/far/index.ts', "export * from './one';\n");
+  write('src/far/two.ts', "import './index';\n");
+  write('src/far/two.test.ts', "import './two';\n");
+  write('src/far/index.test.ts', "import './index';\n");
+  write('src/far/long.ts', "import './two';\n");
+  write('src/far/long.test.ts', "import './long';\nimport './index';\n");
+  const far = createTestReach(repo);
+  assert.deepEqual(Object.fromEntries(far.testSteps(['src/far/one.ts'])), { 'src/far/index.test.ts': 1, 'src/far/long.test.ts': 1, 'src/far/two.test.ts': 2 });
+  assert.deepEqual(Object.fromEntries(far.testSteps([], ['src/far/two.ts'])), { 'src/far/two.test.ts': 2, 'src/far/long.test.ts': 3 }, 'a source stands one step away');
+  assert.deepEqual([...far.testSteps(['src/far/one.ts', 'styles/named.css'], far.unseenSources(['styles/named.css'])).keys()].sort(), far.testsReaching(['src/far/one.ts', 'styles/named.css']).unit, 'it meets every test the change reaches');
+});
+
 test('a file no test imports has the tests of the first importers that have any, and no further ones', () => {
   assert.deepEqual(reach.nearestTests(['cli/src/engine/helpers.mjs']), ['src/shared/lib/format.test.ts'], 'three modules below its test');
   write('src/steps/deep.ts');

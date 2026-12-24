@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import { holdsKeptWords, holdWords, subscribeKeptWords } from './kept-words';
+import { countRunningAgain, runsSomething, subscribeRunning } from './running-things';
 
 /**
  * Which forms on screen hold text nothing else keeps. One question above every screen
@@ -47,8 +48,13 @@ export function endingLosesWords(): boolean {
   return held.size > 0 || holdsKeptWords();
 }
 
-export function subscribeEndingLosesWords(listener: () => void): () => void {
-  const stops = [subscribeUnsavedText(listener), subscribeKeptWords(listener)];
+/** Whether the app may not end without a question: words would go, or something that runs in it would stop. */
+export function endingAsks(): boolean {
+  return endingLosesWords() || runsSomething();
+}
+
+export function subscribeEndingAsks(listener: () => void): () => void {
+  const stops = [subscribeUnsavedText(listener), subscribeKeptWords(listener), subscribeRunning(listener)];
   return () => stops.forEach((stop) => stop());
 }
 
@@ -109,10 +115,11 @@ export function closeKeepingUnsavedText(close: () => void, stay?: () => void): v
   ask({ close, stay, ending: null });
 }
 
-/** Ends the app: at once with no words to lose, else once the person answers the same question. */
-export function endKeepingWords(ending: AppEnding, end: () => void, stay?: () => void): void {
-  if (endingLosesWords()) ask({ close: end, stay, ending });
-  else end();
+/** Ends the app: at once with nothing to lose or stop, else once the person answers the same question. */
+export function endAsking(ending: AppEnding, end: () => void, stay?: () => void): void {
+  const decide = () => (endingAsks() ? ask({ close: end, stay, ending }) : end());
+  if (runsSomething()) void countRunningAgain().then(decide);
+  else decide();
 }
 
 /** Whether the person lets go of unsaved text for something that replaces every screen, such as another folder. */

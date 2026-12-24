@@ -11,6 +11,8 @@ pub(crate) mod open_in_editor;
 pub(crate) mod own_pages;
 pub(crate) mod quit;
 pub(crate) mod save_text_file;
+pub(crate) mod started_work;
+pub(crate) mod terminal;
 pub(crate) mod title_bar;
 pub(crate) mod trash;
 #[cfg(target_os = "macos")]

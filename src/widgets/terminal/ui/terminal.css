@@ -1,0 +1,143 @@
+/*
+ * A syllable stands on two cells. The system's Korean face fills 72% of them, so words fell apart; D2Coding
+ * (NAVER, OFL-1.1, the unchanged web font of its own site) is drawn for two cells. 115% fills them beside
+ * JetBrains Mono without looking larger than the Latin letters.
+ */
+@font-face {
+  font-family: 'Terminal Hangul';
+  font-weight: 400;
+  src: url('./fonts/D2Coding-Regular.woff2') format('woff2');
+  unicode-range: U+3130-318F, U+AC00-D7A3;
+  size-adjust: 115%;
+}
+
+@font-face {
+  font-family: 'Terminal Hangul';
+  font-weight: 700;
+  src: url('./fonts/D2Coding-Bold.woff2') format('woff2');
+  unicode-range: U+3130-318F, U+AC00-D7A3;
+  size-adjust: 115%;
+}
+
+/*
+ * macOS writes a Korean file name in separate letters, which D2Coding cannot join; its own Korean face can.
+ * Japanese and Chinese stand on two cells too, and the system's faces fill them once enlarged.
+ */
+@font-face {
+  font-family: 'Terminal Separate Hangul';
+  font-weight: 400;
+  src: local('AppleSDGothicNeo-Regular');
+  unicode-range: U+1100-11FF, U+A960-A97F, U+D7B0-D7FF;
+  size-adjust: 130%;
+}
+
+@font-face {
+  font-family: 'Terminal Separate Hangul';
+  font-weight: 700;
+  src: local('AppleSDGothicNeo-Bold');
+  unicode-range: U+1100-11FF, U+A960-A97F, U+D7B0-D7FF;
+  size-adjust: 130%;
+}
+
+@font-face {
+  font-family: 'Terminal Japanese';
+  font-weight: 400;
+  src: local('HiraginoSans-W3');
+  unicode-range: U+3000-30FF, U+31F0-31FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FF01-FF60;
+  size-adjust: 116%;
+}
+
+@font-face {
+  font-family: 'Terminal Japanese';
+  font-weight: 700;
+  src: local('HiraginoSans-W6');
+  unicode-range: U+3000-30FF, U+31F0-31FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FF01-FF60;
+  size-adjust: 116%;
+}
+
+@font-face {
+  font-family: 'Terminal Chinese';
+  font-weight: 400;
+  src: local('PingFangSC-Regular');
+  unicode-range: U+3400-4DBF, U+4E00-9FFF;
+  size-adjust: 116%;
+}
+
+@font-face {
+  font-family: 'Terminal Chinese';
+  font-weight: 700;
+  src: local('PingFangSC-Semibold');
+  unicode-range: U+3400-4DBF, U+4E00-9FFF;
+  size-adjust: 116%;
+}
+
+/*
+ * Prompts draw icons from the private use area. The fonts that hold them carry logos nobody licensed to us,
+ * so Atlas ships none and uses the one a person has installed.
+ */
+@font-face {
+  font-family: 'Terminal Icons';
+  src:
+    local('Symbols Nerd Font Mono'), local('SymbolsNFM'), local('MesloLGS NF'), local('MesloLGS-NF-Regular'), local('MesloLGS Nerd Font Mono'),
+    local('MesloLGSNFM-Regular'), local('JetBrainsMono Nerd Font Mono'), local('JetBrainsMonoNFM-Regular'), local('Hack Nerd Font Mono'),
+    local('HackNFM-Regular'), local('FiraCode Nerd Font Mono'), local('FiraCodeNFM-Reg'), local('CaskaydiaCove Nerd Font Mono'),
+    local('CaskaydiaCoveNFM-Regular'), local('Symbols Nerd Font');
+  unicode-range: U+23FB-23FE, U+2B58, U+E000-F8FF, U+F0000-F1AF0;
+}
+
+/* The text being typed looks like the text around it, underlined; the library draws it on black. */
+.xterm .composition-view {
+  background: var(--terminal-ground);
+  color: var(--terminal-foreground);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* It stands where the end of the output would be, which older lines have taken. */
+.xterm[data-scrolled-back] .composition-view {
+  visibility: hidden;
+}
+
+/* The library's own ground is black and shows for a frame before its theme arrives. */
+.xterm .xterm-viewport {
+  background-color: var(--terminal-ground);
+}
+
+/* On the library's own box, whose padding it takes off when it counts columns and rows. */
+.xterm {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 10px 20px;
+}
+
+/*
+ * No scrollbar at rest: it shows while a person is scrolled back or points at its own strip. It stands in the
+ * padding, 4px from the edge, over the library's inline place and its own rules for showing it.
+ */
+.xterm .xterm-scrollable-element {
+  overflow: visible !important;
+}
+
+.xterm .xterm-scrollable-element > .scrollbar.vertical {
+  right: -16px !important;
+  opacity: 0;
+  pointer-events: auto;
+  /* At rest the library calls it `invisible`, which Tailwind hides, and what is hidden hears no pointer. */
+  visibility: visible;
+  transition: opacity 150ms linear;
+}
+
+.xterm[data-scrolled-back] .xterm-scrollable-element > .scrollbar.vertical,
+.xterm .xterm-scrollable-element > .scrollbar.vertical:hover {
+  opacity: 1;
+}
+
+.xterm .xterm-scrollable-element > .scrollbar.vertical > .slider {
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xterm .xterm-scrollable-element > .scrollbar.vertical {
+    transition: none;
+  }
+}
