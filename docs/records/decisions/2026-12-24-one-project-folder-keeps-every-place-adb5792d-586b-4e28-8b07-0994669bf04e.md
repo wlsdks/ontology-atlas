@@ -9,4 +9,4 @@ date: 2026-12-24
 **Decision**: once shown, everything a one-project folder still holds keeps its place, and only what is new looks for room. The old rule that laid a domain out again when its new concepts outnumbered the old ones is gone. A domain left with no free place is laid out again alone, once, after the agent's turn and while the person has not touched the map for 600 ms. The camera moves only from rest on the whole map, when the grown map would leave the window.
 **Dissent**: a map grown save by save is less even than the one the same folder opens to, so opening it again can show another arrangement.
 **Falsifier**: a save moves a concept that kept its domain, outside that one settle; or people open the folder again to tidy a map that grew.
-**Owner**: lead decision, 2026-12-24
+**Owner**: the lead agent's decision, 2026-12-24; not yet confirmed by the owner
