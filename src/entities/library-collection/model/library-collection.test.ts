@@ -56,6 +56,18 @@ describe('library collection model', () => {
     expect(parseLibraryCollections(raw)).toEqual({ status: 'unsupported', raw, reason: 'The collection file uses an unsupported schema version.' });
   });
 
+  it('carries fields it does not know through a save', () => {
+    const raw = JSON.stringify({
+      note: 'kept', schema: 'ontology-atlas/library-collections/v1',
+      folders: [{ id: '11111111-1111-4111-8111-111111111111', name: 'A', parentId: null, order: 0, colour: 'red' }],
+      items: [{ id: '22222222-2222-4222-8222-222222222222', folderId: null, order: 0, label: 'B', pinned: true, target: { kind: 'wiki', path: 'wiki/a.md', line: 3 } }],
+    });
+    const parsed = parseLibraryCollections(raw);
+    expect(parsed.status).toBe('ready');
+    if (parsed.status !== 'ready') return;
+    expect(JSON.parse(serializeLibraryCollections(parsed.value))).toEqual(JSON.parse(raw));
+  });
+
   it('refuses an oversized preferences payload without parsing it', () => {
     const raw = 'x'.repeat(1024 * 1024 + 1);
     expect(parseLibraryCollections(raw)).toMatchObject({ status: 'corrupt', raw, reason: 'The collection file exceeds the 1 MiB limit.' });

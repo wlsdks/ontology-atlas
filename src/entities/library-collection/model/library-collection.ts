@@ -103,7 +103,8 @@ function validate(value: unknown): LibraryCollections {
     if (placements.has(placement)) throw new Error('This target is already saved in the folder.');
     placements.add(placement);
   }
-  return { schema: LIBRARY_COLLECTIONS_SCHEMA, folders, items };
+  // A field this build does not know is another writer's, so a save carries it.
+  return { ...record, schema: LIBRARY_COLLECTIONS_SCHEMA, folders, items };
 }
 
 /** The schema this build writes, with a larger number. */
