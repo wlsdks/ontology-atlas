@@ -529,7 +529,17 @@ fn a_target_with_a_file_tracked_under_another_spelling_of_its_folder_stays() {
         let empty = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391";
         git(&main, &["hash-object", "-w", "/dev/null"]);
         let entry = format!("100644,{empty},{in_git}/target/debug/incremental/notes.md");
-        git(&main, &["update-index", "--add", "--cacheinfo", &entry]);
+        git(
+            &main,
+            &[
+                "-c",
+                "core.precomposeunicode=false",
+                "update-index",
+                "--add",
+                "--cacheinfo",
+                &entry,
+            ],
+        );
         let refused = desk.offer("incremental").unwrap_err();
         assert_eq!(
             refused["code"], "build-output-nothing-to-clear",
