@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { seedFirstRunSeen } from '../first-run-seed';
 import { installLibraryWorkHarness } from '../library-work-harness';
 import { openFolderFromFirstRun } from '../open-folder';
+import { waitForAnimationsDone } from '../settle';
 
 type HarnessWindow = { __atlasLibraryWorkHarness?: { snapshot: () => { calls: Array<{ method: string }> } } };
 
@@ -134,8 +135,19 @@ test('a double click on New chat leaves its question open, and picking the open 
   await harness.answer(page, 'It is running.');
   await expect(chat).toHaveAttribute('data-acp-status', 'ready');
 
-  await page.getByTestId('acp-chat-new').dblclick();
+  const button = (await page.getByTestId('acp-chat-new').boundingBox())!;
+  const press = async (clickCount: number) => {
+    await page.mouse.move(button.x + button.width / 2, button.y + button.height / 2);
+    await page.mouse.down({ clickCount });
+    await page.mouse.up({ clickCount });
+  };
+  await press(1);
   const question = page.getByRole('alertdialog');
+  await expect(question).toBeVisible();
+  // The second press of the same double click, on the question's scrim, which now covers the button.
+  await press(2);
+  await waitForAnimationsDone(page.locator('body'));
+  await expect(question, 'the second press closed the question').toHaveCount(1);
   await question.getByRole('button', { name: 'Keep this chat' }).click();
   await expect(question).toHaveCount(0);
 
