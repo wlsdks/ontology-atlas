@@ -28,22 +28,20 @@ checkout: [Connect from a source checkout](/guide/connect-agent).
 
 ## Open or create your ontology folder
 
-With no folder open, the app shows four ways to start:
+With no folder open, the app offers two ways to start: **Open** a Markdown
+folder you already have, or make a **New** one:
 
-- **Start from a code project**: choose your code folder. Atlas shows the path
-  and asks **Create the ontology folder inside this code folder?** Press
-  **Create** and it makes an `atlas` folder there. Your code stays as it is. If
-  a coding agent is ready in the app, the agent then reads the code and writes
-  a first map.
-- **Create in home folder**: creates a new folder under `Ontology Atlas` in your
-  home folder, without asking you to pick one.
-- **Open a folder**: pick an existing Markdown folder.
-- **Start in an empty folder**: pick an empty folder and Atlas adds starter
-  Markdown files and agent settings.
+- **Code**: choose your code folder. Atlas shows the path and asks before it
+  makes an `atlas` folder there. Your code stays as it is. If a coding agent is
+  ready in the app, the question names it: press **Create**, and the agent reads
+  the code and writes a first map.
+- **FDE**: a folder for work at a customer, about how their organization runs.
+  No code is read.
+- **Empty**: a folder with starter files. Choose whether it holds an ontology, a
+  wiki or both.
 
-The two "create" choices first ask **What will this folder hold?**: **A
-documents wiki**, **A map of your code**, or **Both**. You can add the other part
-later from Settings.
+FDE and Empty go under `Ontology Atlas` in your home folder, or in an empty
+folder you choose.
 
 ### What Atlas does with the folder
 

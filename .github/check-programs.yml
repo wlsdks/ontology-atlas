@@ -143,6 +143,8 @@ programs:
   - command: cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary
     checks:
       - cargo-test-manifest-path-src-tauri-cargo-toml-p-confine-e0f697c8
+  - command: node scripts/ci/build-helper-programs.mjs
+    checks: []
   - command: node scripts/ci/classify-change.mjs
     checks: []
   - command: node scripts/ci/prepush-times-record.mjs
@@ -335,8 +337,6 @@ programs:
   - command: node scripts/mcp/server-build/build-stale-server.mjs
     checks: []
   - command: node scripts/mcp/server-build/wait-for-server-build.mjs
-    checks: []
-  - command: node scripts/packaging/build-mcp-binary.mjs --skip-verify
     checks: []
   - command: node scripts/packaging/build-site-data.mjs
     checks: []

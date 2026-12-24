@@ -241,7 +241,8 @@ test('the command ends a job with the reason, and prints the digest the job keys
   const run = (...args) => spawnSync(process.execPath, [CLI, ...args], { cwd: root, encoding: 'utf8' });
   const digest = run('digest', '--program=site-data');
   assert.equal(digest.status, 0, digest.stderr);
-  assert.equal(digest.stdout.trim(), siteDataInputsDigest(root));
+  assert.equal(digest.stdout.trim(), PROGRAMS['site-data'].digest(root));
+  assert.notEqual(digest.stdout.trim(), siteDataInputsDigest(root), 'the script that builds it in CI is an input there');
   const missing = run('check', '--program=site-data');
   assert.equal(missing.status, 1);
   assert.match(missing.stderr, /^::error::.*site-data is missing$/m);

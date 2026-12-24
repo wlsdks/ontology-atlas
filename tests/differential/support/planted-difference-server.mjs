@@ -1,9 +1,9 @@
 // Test-only: a server that is the Rust server with one deliberate difference, so a test can prove
-// the harness notices it against the goldens. It starts the real program (`ATLAS_MCP_RUST`, or the
-// harness's default path) as a child, passes standard input through, and changes one thing about
-// what the child answers, writes or leaves behind.
+// the harness notices it against the goldens. It starts the real program (`--program`) as a
+// child, passes standard input through, and changes one thing about what the child answers, writes or
+// leaves behind.
 //
-//   node planted-difference-server.mjs --kind=<kind> [--id=<request id>] [--file=<path>]
+//   node planted-difference-server.mjs --program=<path> --kind=<kind> [--id=<request id>] [--file=<path>]
 //
 // Kinds, by where the difference lies:
 //   in an answer     text-byte, description-char, key-order, number-format, missing-field,
@@ -21,9 +21,6 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-import { resolveServer } from '../../../scripts/mcp/differential/servers.mjs';
 
 const options = Object.fromEntries(
   process.argv.slice(2).map((argument) => {
@@ -31,12 +28,9 @@ const options = Object.fromEntries(
     return [match[1], match[2]];
   }),
 );
-const here = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(here, '..', '..', '..');
 const targetId = options.id === undefined ? undefined : JSON.parse(options.id);
 
-const { command: program } = resolveServer('rust', { repoRoot });
-const child = spawn(program, [], { stdio: ['pipe', 'pipe', 'inherit'], env: process.env, cwd: process.cwd() });
+const child = spawn(options.program, [], { stdio: ['pipe', 'pipe', 'inherit'], env: process.env, cwd: process.cwd() });
 process.stdin.pipe(child.stdin);
 
 let lastReportedMtime = null;

@@ -171,7 +171,9 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ti
   });
   const keepPlace = useEffectEvent(() => {
     const pane = paneRef.current;
-    if (!pane || returning.current || !hasFiles) return;
+    // Until the words above the files are measured, the pane's top reads as the first file's.
+    const isMeasured = listRef.current?.offsetTop === above;
+    if (!pane || returning.current || !hasFiles || !isMeasured) return;
     const top = virtual.getVirtualItemForOffset(pane.scrollTop);
     const isInFile = top !== undefined && top.start <= pane.scrollTop;
     place.keep({ mark: startAt, path: isInFile ? (files[top.index]?.path ?? null) : null, into: pane.scrollTop - (isInFile ? top.start : 0) });

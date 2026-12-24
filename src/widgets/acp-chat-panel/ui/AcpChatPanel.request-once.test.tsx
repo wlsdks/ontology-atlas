@@ -121,3 +121,18 @@ it('does not send a request again that the person stopped, though its agent has 
   await status('ready');
   expect(sentOf('session/prompt')).toHaveLength(1);
 });
+
+it('says why Enter sends nothing while the agent answers, and keeps the words', async () => {
+  render(app('claude-acp', request()));
+  await connect(1);
+  await waitFor(() => expect(sentOf('session/prompt')).toHaveLength(1));
+  await status('thinking');
+  const field = screen.getByRole('textbox');
+  act(() => field.focus());
+  expect(screen.getByTestId('acp-chat-hint')).toHaveTextContent('composerWaits');
+  fireEvent.change(field, { target: { value: 'And then?' } });
+  fireEvent.keyDown(field, { key: 'Enter' });
+  expect(screen.getByTestId('acp-chat-send-waits')).toHaveTextContent('composerWaits');
+  expect(field).toHaveValue('And then?');
+  expect(sentOf('session/prompt')).toHaveLength(1);
+});

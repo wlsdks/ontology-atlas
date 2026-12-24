@@ -90,7 +90,9 @@ test("an Atlas agent's ask stands first, opens its conversation, and leaves once
   const first = page.getByTestId('for-you-row').first();
   await expect(first).toHaveAttribute('data-row-kind', 'ask');
   await expect(first).toContainText('wants to change');
-  await expect(first.getByTestId('for-you-age')).toHaveText(/minute/);
+  // Its first minute carries no age, only that it just stopped.
+  await expect(first.getByTestId('for-you-age')).toHaveCount(0);
+  await expect(page.getByTestId('for-you-stop-clock')).toHaveText('Stopped just now');
   await expect(page.getByTestId('for-you-fact-task')).toContainText('Write the architecture page.');
 
   await page.getByTestId('for-you-action').click();

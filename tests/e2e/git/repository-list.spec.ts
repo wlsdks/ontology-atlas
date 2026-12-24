@@ -531,7 +531,12 @@ test("a past commit left open is found where it was read, and opened again begin
   const scrolled = () => page.getByTestId("git-lines").evaluate((pane) => Math.round(pane.scrollTop));
   await page.getByTestId("git-commit-row").nth(1).getByRole("button").click();
   await expect(page.locator("[data-pane-file] [data-line]").first()).toBeAttached();
+  await page.getByTestId("app-nav-rail-item-map").click();
+  await expect(page.getByTestId("git-page")).toHaveCount(0);
+  await page.getByTestId("app-nav-rail-item-git").click();
+  await expect(page.locator("[data-pane-file] [data-line]").first()).toBeAttached();
   await page.getByTestId("git-lines").hover();
+  expect(await scrolled(), "left unread, the commit's own words still stand first").toBe(0);
   await page.mouse.wheel(0, 260);
   await expect.poll(scrolled).toBe(260);
 
