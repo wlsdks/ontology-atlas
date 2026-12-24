@@ -167,6 +167,11 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         return [];
       case "git_agents_here":
         return { readSerial: 1, sessions: [] };
+      case "work_status_open_worktree":
+        return { stamp: "still", watchedSinceAt: null, lastChangeAt: null };
+      case "work_status_set_file_pulse":
+      case "work_status_pause_file_pulse":
+        return null;
       case "git_history":
         return gitHistory(input.limit, input.path, repository);
       case "summary_freshness":
