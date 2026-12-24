@@ -8,6 +8,7 @@ use crate::confined_file_read::{ConfinedRefusal, read_confined_file};
 use crate::plain_parts::PlainParts;
 use crate::scan_root::SourceRoot;
 use crate::stable_read::FileStamp;
+use crate::vault_root::VaultRoot;
 
 /// A repository file as one version: its bytes and the stamp of the file they were read from, which
 /// a later `stat` compares to learn whether the version is still the file.
@@ -75,6 +76,21 @@ impl SourceRoot {
         max_bytes: u64,
     ) -> Result<RepositoryFile, RepositoryFileRefusal> {
         let read = read_confined_file(self.as_path(), parts, max_bytes)?;
+        Ok(RepositoryFile {
+            bytes: read.bytes,
+            stamp: read.stamp,
+        })
+    }
+}
+
+impl VaultRoot {
+    /// The same read of a file of this vault, on every system.
+    pub fn read_plain_file(
+        &self,
+        parts: &PlainParts,
+        max_bytes: u64,
+    ) -> Result<RepositoryFile, RepositoryFileRefusal> {
+        let read = read_confined_file(self.path(), parts, max_bytes)?;
         Ok(RepositoryFile {
             bytes: read.bytes,
             stamp: read.stamp,
