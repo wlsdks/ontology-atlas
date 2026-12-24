@@ -18,9 +18,10 @@ use unicode_segmentation::UnicodeSegmentation;
 use super::agent_sessions::plain_text::{PlainText, is_line_break, is_removed};
 #[cfg(target_os = "macos")]
 pub(crate) use opened_files::{NamedFile, files_opened};
+pub(crate) use secrets::mask_secrets;
 #[cfg(test)]
 use secrets::{MASK, is_secret_name};
-use secrets::{byte_at, is_name_byte, mask_secrets};
+use secrets::{byte_at, is_name_byte};
 
 /// The shown words, joined by spaces, hold at most this many characters.
 pub(crate) const WORDS_MAX_CHARS: usize = 160;

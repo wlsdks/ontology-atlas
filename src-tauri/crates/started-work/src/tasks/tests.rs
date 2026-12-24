@@ -12,10 +12,13 @@ use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
 use std::thread;
 
+use confined_files::is_same_folder;
 use tempfile::TempDir;
 
 use super::*;
 use crate::answers::{Agent, Left, SetUpEnd, StartingPoint};
+
+mod coming_back;
 
 const PATIENCE: Duration = Duration::from_secs(30);
 const SIZE: Size = Size { cols: 80, rows: 24 };
@@ -56,7 +59,9 @@ const SETTINGS: Settings = Settings {
     environment: || std::env::vars_os().collect(),
     base_line,
     have_begun: |_| Vec::new(),
+    without_secrets: |text| text.replace(TOKEN, "••••"),
 };
+const TOKEN: &str = "sk-live-0123456789abcdef";
 
 /// A repository `shop` with one commit, a home with the stand-in, and the work started in it.
 struct Desk {
@@ -85,6 +90,7 @@ impl Desk {
             root,
             work: StartedWork::new(SETTINGS, host),
         };
+        desk.work.keep_in(&desk.at("home/kept"));
         desk.write_program("home/bin/claude", STAND_IN);
         desk.repository("shop");
         desk
@@ -92,6 +98,26 @@ impl Desk {
 
     fn at(&self, name: &str) -> PathBuf {
         self.root.join(name)
+    }
+
+    /// Another run of Atlas over what the last one left on the disk, whose terminals are gone.
+    fn restart(&mut self) {
+        self.work.stop();
+        self.work.host.end_all();
+        self.work = self.another_atlas();
+    }
+
+    fn another_atlas(&self) -> StartedWork {
+        let home = self.at("home");
+        let host = Terminals::for_account("tester", &home, Path::new("/bin/zsh"));
+        let work = StartedWork::new(self.work.settings, host);
+        work.keep_in(&self.at("home/kept"));
+        work
+    }
+
+    fn kept(&self) -> Vec<PathBuf> {
+        let entries = fs::read_dir(self.at("home/kept")).into_iter().flatten();
+        entries.map(|entry| entry.unwrap().path()).collect()
     }
 
     fn write_program(&self, name: &str, script: &str) {
@@ -331,7 +357,7 @@ fn a_sentence_becomes_a_folder_beside_the_project_with_an_agent_that_received_it
     assert_eq!(task.folder, desk.at("shop-worktrees/결제-화면-고쳐-줘"));
     assert_eq!((task.set_up, task.phase), (None, Phase::Ready));
     assert_eq!(task.title, "결제 화면 \"고쳐\" 줘. $(id) `id` '\\n' $HOME");
-    assert_eq!(task.commit, fetched);
+    assert_eq!(task.commit.as_ref(), Some(&fetched));
 
     desk.wait_for_begin(task.id);
     assert_eq!(desk.message_of(task.id).unwrap(), message);
@@ -660,7 +686,7 @@ fn a_repository_of_any_shape_gets_its_folder_beside_the_main_checkout() {
         commit.starts_with(&from.name) && !from.is_remote,
         "{from:?}"
     );
-    assert_eq!(desk.start_in(&shop, "detached").commit, commit);
+    assert_eq!(desk.start_in(&shop, "detached").commit, Some(commit));
 }
 
 #[test]

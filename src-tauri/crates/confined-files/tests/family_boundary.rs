@@ -459,6 +459,7 @@ const FAMILY: [(&str, &[&str]); 42] = [
             "icu_properties",
             "machine-calls",
             "serde",
+            "serde_json",
             "terminal-host",
             "uuid",
         ],

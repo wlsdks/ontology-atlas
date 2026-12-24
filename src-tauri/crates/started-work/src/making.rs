@@ -31,9 +31,8 @@ pub(crate) enum Made {
 /// Makes `branch` at the project's starting point and its folder. `should_stop` is asked while Git
 /// and the hook run.
 ///
-/// An app that dies in here, or whose quit does not wait long enough, leaves what is made by then.
-/// Whoever keeps a line of a task has to write the repository, the branch, the folder and the
-/// starting commit before this call: with them a later run can name it, and tell it from used work.
+/// An app that dies in here, or whose quit does not wait long enough, leaves what is made by then. The
+/// work's line is written before this call, so a later run can name it.
 pub(crate) fn make(
     project: &Project,
     branch: &str,

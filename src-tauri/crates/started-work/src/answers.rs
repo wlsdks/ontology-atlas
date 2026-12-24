@@ -74,15 +74,28 @@ pub enum Refusal {
     TooManyTerminals {
         most: usize,
     },
-    /// No task of this run has this id any more.
+    /// No task has this id any more.
     Unknown,
     /// Its folder or its agent is being started.
     Busy,
     /// Claude Code still runs in one of its terminals, paused or not.
     AgentRuns,
     TerminalsRun,
-    /// Git lists no such folder any more.
+    /// The folder is not on the disk.
     FolderGone,
+    /// Git lists the work's branch in a worktree at `to`. Claude Code keeps a conversation by its
+    /// folder, so it would not find it there.
+    FolderMoved {
+        to: PathBuf,
+    },
+    /// Something else stands where the folder was.
+    FolderReplaced,
+    /// Git never finished the folder, as Atlas or the computer ended meanwhile.
+    FolderUnfinished,
+    /// The kept line of the work could not be removed, so the work stays listed.
+    LineStays {
+        reason: String,
+    },
     NoTerminal {
         reason: String,
     },
@@ -167,6 +180,10 @@ pub enum SetUpEnd {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each says one thing of its own, and any of them may hold together"
+)]
 pub struct StartedTask {
     /// The id its box was opened with.
     pub id: Uuid,
@@ -176,18 +193,27 @@ pub struct StartedTask {
     pub repository: PathBuf,
     /// The first line of what was typed.
     pub title: String,
+    /// The name the person gave the work.
+    pub name: Option<String>,
     pub branch: String,
     pub folder: PathBuf,
     /// The commit the branch began at.
-    pub commit: String,
+    /// `None` once Atlas was started again, as it is not kept.
+    pub commit: Option<String>,
     pub started_at: i64,
     pub phase: Phase,
+    /// Where its folder stands. `None` until Git made one; the list has always looked.
+    pub place: Option<Place>,
+    /// Whether the work is listed again after a restart of Atlas.
+    pub is_kept: bool,
     /// What earlier failed tries of the same box made and could not take away.
     pub left_before: Vec<Left>,
     pub set_up: Option<SetUp>,
     /// In the order they were opened. A plain shell that ended is none any more; an agent's stays,
     /// with what it last showed.
     pub terminals: Vec<TaskTerminal>,
+    /// The work's conversation that `session` is not, where it has two.
+    pub other_conversation: Option<OtherConversation>,
     /// Whether [`continue_task`](crate::StartedWork::continue_task) would start an agent now.
     pub can_continue: bool,
     /// Whether Continue would send the first message: only while it is known that it never was.
@@ -198,6 +224,60 @@ pub struct StartedTask {
     /// The whole first message where Atlas sends it no more by itself: of a failed start, and until a
     /// conversation is known to have begun, where none was found or no agent runs any more.
     pub unsent: Option<String>,
+}
+
+/// Each is what Git and the disk say now, whatever was kept.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "is", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Place {
+    There,
+    Gone {
+        /// The branch with its commits is still in the repository.
+        branch_is_there: bool,
+    },
+    /// Git lists the work's branch in a worktree at `to`.
+    Moved {
+        to: PathBuf,
+    },
+    /// Something else stands at the folder's path.
+    NotItsCheckout,
+    /// Git was cut off while it wrote the files.
+    Unfinished,
+    /// The repository is not where it was, or cannot be read: moved, removed, or on a disk that is
+    /// not there.
+    RepositoryNotFound,
+    /// The person took the repository off Atlas's folders, so nothing is asked about it.
+    NotGranted,
+}
+
+/// A conversation of the work that Continue does not go on with now. `claude --resume <session>` in
+/// the work's folder opens it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OtherConversation {
+    pub session: Uuid,
+    /// An answer was seen in it, in this run of Atlas. Without that it may be empty or never begun.
+    pub has_begun: bool,
+}
+
+/// A kept line that cannot be shown. The work's folder and branch are as they were.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LostLine {
+    /// What [`take_off`](crate::StartedWork::take_off) takes to remove a damaged one. `None` where no
+    /// line could be looked for.
+    pub id: Option<Uuid>,
+    pub why: WhyLost,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum WhyLost {
+    Damaged,
+    /// It is kept for that Atlas and removed by no other.
+    WrittenByNewerAtlas,
+    /// The system did not hand it over.
+    Unreadable,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -260,18 +340,25 @@ mod tests {
 
     use super::*;
 
-    /// The page's types are `src/shared/lib/started-work/started-work-link.ts`.
-    #[test]
-    fn the_page_reads_these_names() {
-        let task = StartedTask {
+    fn a_task() -> StartedTask {
+        StartedTask {
             id: Uuid::nil(),
             session: Uuid::max(),
             repository: "/shop".into(),
             title: "fix".into(),
+            name: Some("Login".into()),
             branch: "fix".into(),
             folder: "/shop-worktrees/fix".into(),
-            commit: "c".into(),
+            commit: None,
             started_at: 1,
+            place: Some(Place::Gone {
+                branch_is_there: true,
+            }),
+            is_kept: true,
+            other_conversation: Some(OtherConversation {
+                session: Uuid::nil(),
+                has_begun: false,
+            }),
             phase: Phase::Failed {
                 ended: SetUpEnd::Stopped,
                 said: vec!["fatal".into()],
@@ -297,42 +384,58 @@ mod tests {
             holds_message: true,
             conversation_not_found: false,
             unsent: Some("fix it".into()),
-        };
+        }
+    }
+
+    fn a_task_as_told() -> serde_json::Value {
+        json!({
+            "id": "00000000-0000-0000-0000-000000000000",
+            "session": "ffffffff-ffff-ffff-ffff-ffffffffffff",
+            "repository": "/shop",
+            "title": "fix",
+            "name": "Login",
+            "branch": "fix",
+            "folder": "/shop-worktrees/fix",
+            "commit": null,
+            "startedAt": 1,
+            "place": { "is": "gone", "branchIsThere": true },
+            "isKept": true,
+            "otherConversation": {
+                "session": "00000000-0000-0000-0000-000000000000",
+                "hasBegun": false,
+            },
+            "phase": {
+                "is": "failed",
+                "ended": "stopped",
+                "said": ["fatal"],
+                "left": { "folder": null, "branch": "fix" },
+            },
+            "leftBefore": [{ "folder": null, "branch": null }],
+            "setUp": { "ended": "timedOut", "said": ["last"] },
+            "terminals": [{
+                "id": "t",
+                "kind": "claude",
+                "isRunning": true,
+                "agent": { "is": "ended", "status": 1 },
+            }],
+            "canContinue": false,
+            "holdsMessage": true,
+            "conversationNotFound": false,
+            "unsent": "fix it",
+        })
+    }
+
+    /// The page's types are `src/shared/lib/started-work/started-work-link.ts`.
+    #[test]
+    fn the_page_reads_these_names() {
         let answer = StartAnswer::WithoutAgent {
-            task,
+            task: a_task(),
             why: UnopenedAgent::TooManyTerminals { most: 12 },
         };
         let told = json!({
             "is": "withoutAgent",
             "why": { "is": "tooManyTerminals", "most": 12 },
-            "task": {
-                "id": "00000000-0000-0000-0000-000000000000",
-                "session": "ffffffff-ffff-ffff-ffff-ffffffffffff",
-                "repository": "/shop",
-                "title": "fix",
-                "branch": "fix",
-                "folder": "/shop-worktrees/fix",
-                "commit": "c",
-                "startedAt": 1,
-                "phase": {
-                    "is": "failed",
-                    "ended": "stopped",
-                    "said": ["fatal"],
-                    "left": { "folder": null, "branch": "fix" },
-                },
-                "leftBefore": [{ "folder": null, "branch": null }],
-                "setUp": { "ended": "timedOut", "said": ["last"] },
-                "terminals": [{
-                    "id": "t",
-                    "kind": "claude",
-                    "isRunning": true,
-                    "agent": { "is": "ended", "status": 1 },
-                }],
-                "canContinue": false,
-                "holdsMessage": true,
-                "conversationNotFound": false,
-                "unsent": "fix it",
-            },
+            "task": a_task_as_told(),
         });
         assert_eq!(serde_json::to_value(answer).unwrap(), told);
 

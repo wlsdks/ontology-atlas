@@ -20,6 +20,10 @@
      an unlisted folder's state;
    - a started work's worktree, beside its repository, and its branch, until
      the person removes them;
+   - a line per started work (repository, worktree, branch, what the work was
+     in at most 80 characters, the name if the person typed one, tool,
+     conversation id, start time) until the person takes it off the list or Git
+     no longer lists its worktree;
    - a fix's worktree and `atlas/fix-*` branch until Discard or Remove;
    - what `surface-exceptions.md` names.
 4. **Single-person first.** One person's folder before any team.

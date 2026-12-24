@@ -46,6 +46,11 @@ pub(crate) struct Checkout {
 }
 
 impl Checkout {
+    /// The Git folder that every worktree of the repository shares.
+    pub(crate) fn shared(&self) -> &Path {
+        &self.shared
+    }
+
     /// The checkout `asked` is in. Its top has to be granted itself, and known to the repository it
     /// names: the one line of a `.git` file may name any repository on this computer.
     pub(crate) fn granted(asked: &Path, settings: &Settings) -> Result<Self, Refusal> {
@@ -81,12 +86,12 @@ impl Checkout {
     }
 }
 
-fn absolute(git: &Git, what: &str) -> Option<PathBuf> {
+pub(crate) fn absolute(git: &Git, what: &str) -> Option<PathBuf> {
     git.line(&["rev-parse", "--path-format=absolute", what])
         .map(PathBuf::from)
 }
 
-fn top_of(git: &Git) -> Option<PathBuf> {
+pub(crate) fn top_of(git: &Git) -> Option<PathBuf> {
     absolute(git, "--show-toplevel")
 }
 
@@ -188,7 +193,7 @@ fn beside(main: &Path) -> Option<PathBuf> {
 
 /// The checkout a linked worktree belongs to: Git lists it first. A bare repository has none, and
 /// for a submodule Git lists its Git folder there.
-fn main_checkout(folders: &[ListedFolder], settings: &Settings) -> Option<PathBuf> {
+pub(crate) fn main_checkout(folders: &[ListedFolder], settings: &Settings) -> Option<PathBuf> {
     let first = folders.first().filter(|folder| !folder.is_bare)?;
     let top = top_of(&Git::at(&first.path, (settings.environment)()))?;
     is_repository_top_of(&top, &first.path).then_some(top)

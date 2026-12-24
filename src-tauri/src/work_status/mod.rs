@@ -44,6 +44,7 @@ use crate::acp::session::{AcpSessions, HostedAgent};
 pub(crate) use agent_sessions::start_no_program;
 pub(crate) use agent_sessions::{begun_among, worktree_folders};
 use asked_repository::AskedRepository;
+pub(crate) use command_line::mask_secrets;
 pub(crate) use fingerprint::{checkout_dir, common_dir, modified};
 
 /// The pid of each running Atlas agent session, which the process reads credit to that session.

@@ -8,6 +8,8 @@ use icu_properties::props::{GeneralCategory, GeneralCategoryGroup};
 const LONGEST: usize = 24;
 /// One word alone may be this long, since a cut word reads as nothing.
 const LONGEST_WORD: usize = 39;
+/// The most that is kept of what a work was in, and of a name the person types for it.
+pub(crate) const MOST_KEPT: usize = 80;
 const SHORTEST_PHRASE: usize = 4;
 const MOST_PHRASE_WORDS: usize = 5;
 /// The name of a sentence with nothing to name a branch by.
@@ -86,6 +88,22 @@ pub(crate) fn proposed(message: &str) -> String {
         return NOTHING_LEFT.to_string();
     }
     name
+}
+
+/// The first sentence of `message` without greetings, at most [`MOST_KEPT`] characters. Its secrets have
+/// to be masked before, since a cut can take from a token what tells it apart.
+pub(crate) fn kept_words(message: &str) -> String {
+    let message = beginning_of(message);
+    let mut told = sentences(&message)
+        .into_iter()
+        .filter(|sentence| !words(sentence).is_empty());
+    let sentence = told.next().unwrap_or_default();
+    in_one_line(sentence).chars().take(MOST_KEPT).collect()
+}
+
+/// Every run of blanks as one, so a name or a sentence is one line.
+pub(crate) fn in_one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// `name` for the `number`th time: the first is `name` itself.
