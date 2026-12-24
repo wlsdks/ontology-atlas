@@ -182,7 +182,7 @@ describe('sending an answer', () => {
   /** The map's conversation at rest, whose agent left something behind. */
   const leaveCommand = (work: 'running' | 'perhaps', key = 'map:/vault:claude') => {
     keptPanels.seat(key, { runtimeId: 'claude', runtimeLabel: 'Claude Code', vaultRoot: ROOT, resumeLatest: false });
-    keptPanels.agentReporter(key)(true, { work, end: () => {}, look: () => {} });
+    keptPanels.agentReporter(key)(true, { work, commands: [], end: () => {}, look: () => {} });
     keptPanels.leave(key);
   };
 

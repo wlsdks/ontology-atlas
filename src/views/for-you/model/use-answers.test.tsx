@@ -13,7 +13,7 @@ import { useVaultRows } from './use-for-you-sources';
 
 const folder = vi.hoisted(() => ({ read: vi.fn() }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-for-you', () => ({ readForYouRows: folder.read }));
-const panel = vi.hoisted(() => ({ send: vi.fn(), forget: vi.fn(), show: vi.fn(), folder: 'free', left: null as string | null, turns: new Map<string, unknown>() }));
+const panel = vi.hoisted(() => ({ send: vi.fn(), forget: vi.fn(), show: vi.fn(), folder: 'free', left: null as { work: string } | null, turns: new Map<string, unknown>() }));
 vi.mock('@/widgets/acp-chat-panel', () => ({
   answerTurnKey: (_root: string, slug: string, statement: string) => `${slug}:${statement}`,
   answerTurns: { read: () => panel.turns, subscribe: () => () => undefined, send: panel.send, forget: panel.forget, cancel: vi.fn(), stop: vi.fn(), undo: vi.fn(), showConversation: panel.show },
@@ -143,9 +143,9 @@ describe('sending from Needs you', () => {
     const { result: page, rerender } = answers();
     await act(async () => page.current.onSend(row));
     expect(page.current.refusedOf?.(row)).toBe('running');
-    panel.left = 'running';
+    panel.left = { work: 'running' };
     rerender();
-    expect(page.current.leftCommand).toBe('running');
+    expect(page.current.leftCommand).toEqual({ work: 'running' });
     panel.left = null;
     rerender();
     expect(page.current.refusedOf?.(row)).toBeNull();

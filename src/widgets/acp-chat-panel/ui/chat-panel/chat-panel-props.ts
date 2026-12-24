@@ -24,7 +24,7 @@ import type { WikiTemplateProblem } from '@/features/library';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 
 import type { ToolLabel } from '@/features/acp-session';
-import type { WorkUnderWay } from '../../model/use-leave-conversation';
+import type { FolderBusy } from '../../model/folder-busy';
 import type { BuildStep, TurnActivityKind } from '../turn-activity';
 import type { AcpTurnEnd } from './turn/use-turn-end';
 
@@ -251,10 +251,9 @@ export interface AcpChatPanelProps {
   turnOutlivesScreen?: (turn: AcpTurnStart) => boolean;
   /**
    * Another conversation holds this folder: this one starts no agent, resumes and sends nothing, and
-   * offers that one's Stop until it lets go. `work` is what goes on there, null while Atlas still looks
-   * whether anything does; `look` asks again whether a command left there still runs.
+   * offers that one's Stop until it lets go. What the person sends here waits until then.
    */
-  folderBusy?: { work: WorkUnderWay | null; stop: () => void; look?: () => void } | null;
+  folderBusy?: FolderBusy | null;
   captureTaskBaseline?: (turn: AcpTurnStart) => Promise<TaskBaselineCaptureResult>;
   meaningTransitionContext?: MeaningTransitionContext;
   /**

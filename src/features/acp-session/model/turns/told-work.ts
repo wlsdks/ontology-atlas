@@ -1,11 +1,13 @@
 import { asRecord, textValue } from '../adapter-json';
+import type { AcpEvent } from '../conversation/acp-events';
+import { readToolCommandArgument } from '../tool-calls/tool-targets';
 
 /**
- * What an agent says of its own work beside its answers: whether it works, and how many commands it
- * left in the background and still waits for. Claude Code goes on by itself when such a command
- * ends, and the protocol has no word for a turn that no prompt opened.
+ * What an agent says of its own work beside its answers: whether it works, and the commands it left
+ * in the background and still waits for, each as its call described it. Claude Code goes on by itself
+ * when such a command ends, and the protocol has no word for a turn that no prompt opened.
  */
-export type ToldWork = { atWork: boolean } | { background: number };
+export type ToldWork = { atWork: boolean } | { background: readonly string[] };
 
 const STATE = 'session_state_changed';
 const BACKGROUND = 'background_tasks_changed';
@@ -26,5 +28,19 @@ export function readToldWork(message: Record<string, unknown>): ToldWork | null 
     const state = textValue(message.state);
     return state === null ? null : { atWork: state !== 'idle' };
   }
-  return message.subtype === BACKGROUND && Array.isArray(message.tasks) ? { background: message.tasks.length } : null;
+  return message.subtype === BACKGROUND && Array.isArray(message.tasks)
+    ? { background: message.tasks.map((task) => textValue(asRecord(task).description) ?? '') }
+    : null;
+}
+
+/** The commands behind those descriptions, as the conversation's own calls wrote them; one no call matches is left out. */
+export function commandsLeft(background: readonly string[], events: readonly AcpEvent[]): readonly string[] {
+  const calls = events.flatMap((event) => {
+    const command = event.kind === 'tool' ? readToolCommandArgument(event.rawInput) : null;
+    return event.kind === 'tool' && command ? [{ command, described: textValue(asRecord(event.rawInput).description) ?? command }] : [];
+  });
+  return background.flatMap((described) => {
+    const at = calls.findLastIndex((call) => call.described === described);
+    return at < 0 ? [] : calls.splice(at, 1).map(({ command }) => command.replace(/\s+/g, ' ').trim());
+  });
 }

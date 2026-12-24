@@ -576,10 +576,12 @@
     "seeReport": "See the report",
     "seeAnswer": "See the new answer"
   },
-  "folderBusy": "Another conversation is working in this folder. You can ask here when it finishes. Press Stop to end it now.",
-  "folderWaiting": "Another conversation in this folder is waiting for your answer. You can ask here when it finishes. Press Stop to end it now.",
-  "folderRunning": "A command that another conversation in this folder started is still running. You can ask here when it ends. Press Stop to end it now.",
-  "folderPerhaps": "Atlas cannot tell whether a command that another conversation in this folder started is still running. To ask here, press Stop. Such a command stops with it.",
+  "folderBusy": "{known, select, yes {The conversation on {screen} is working in this folder.} other {Another conversation is working in this folder.}} What you send here waits until it finishes. Press Stop to end it now.",
+  "folderWaiting": "{known, select, yes {The conversation on {screen} is waiting for your answer.} other {Another conversation in this folder is waiting for your answer.}} What you send here waits until it finishes. Press Stop to end it now.",
+  "folderRunning": "{known, select, yes {A command that the conversation on {screen} started is still running.} other {A command that another conversation in this folder started is still running.}} What you send here waits until it ends. Press Stop to end it now.",
+  "folderPerhaps": "{known, select, yes {Atlas cannot tell whether a command that the conversation on {screen} started is still running.} other {Atlas cannot tell whether a command that another conversation in this folder started is still running.}} What you send here waits until you press Stop. Such a command stops with it.",
+  "sendWhenFree": "Sent when the other conversation finishes",
+  "commandLeft": "Command running",
   "mapRun": {
     "requestLine": "Request {part, number} · {gained, plural, =0 {nothing new put on the map} one {# feature put on the map} other {# features put on the map}} · {duration}",
     "earlier": "Earlier requests · {count, number}",

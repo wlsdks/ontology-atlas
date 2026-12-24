@@ -280,6 +280,121 @@ describe('a conversation of another screen in the same folder', () => {
   });
 });
 
+describe('what the person sends in a chat that waits for the folder', () => {
+  const LIBRARY = 'library:/vault:claude-acp';
+  const panel = () => within(screen.getAllByTestId('acp-chat-panel').find((each) => !each.closest('[data-kept-agent-parking]'))!);
+  const write = (text: string) => {
+    const box = panel().getByRole('textbox');
+    expect(box.closest('[inert]'), 'the box takes no typing').toBeNull();
+    fireEvent.change(box, { target: { value: text } });
+    fireEvent.click(panel().getByTestId('acp-chat-send'));
+  };
+  const prompts = () => sentOf('session/prompt').map(({ params }) => (params as { prompt: Array<{ text: string }> }).prompt[0]?.text);
+  const agentAnswers = async (session: string) => {
+    await waitFor(() => expect(sentOf('initialize')).toHaveLength(1));
+    replyTo('initialize', { protocolVersion: 1 });
+    await waitFor(() => expect(sentOf('session/new')).toHaveLength(1));
+    replyTo('session/new', { sessionId: session });
+  };
+
+  it('waits in sight for the other conversation to end, and goes out then, once', async () => {
+    const view = await bootAtRest();
+    await startUserTurn('Run the checks.');
+    view.rerender(<App seat={LIBRARY} />);
+    await settled();
+    write('Which pages are stale?');
+    await settled();
+    expect(panel().getByTestId('acp-starting-held')).toHaveTextContent('Which pages are stale?');
+    expect(panel().getByTestId('acp-turn-tail-now')).toHaveTextContent('sendWhenFree');
+    expect(panel().getByRole('textbox')).toHaveValue('');
+    expect(bridge.starts, 'a second agent in the folder').toBe(1);
+
+    act(() => replyTo('session/prompt', { stopReason: 'end_turn' }));
+    bridge.sent = [];
+    await waitFor(() => expect(bridge.starts).toBe(2));
+    await agentAnswers('s-2');
+    await waitFor(() => expect(prompts()).toEqual(['Which pages are stale?']));
+    await settled();
+    expect(prompts()).toHaveLength(1);
+  });
+
+  it('comes back to the box for the person who takes it back', async () => {
+    const view = await bootAtRest();
+    bridge.leftRunning = true;
+    view.rerender(<App seat={LIBRARY} />);
+    await settled();
+    write('Which pages are stale?');
+    fireEvent.click(await panel().findByTestId('acp-starting-take-back'));
+    expect(panel().getByRole('textbox')).toHaveValue('Which pages are stale?');
+    expect(panel().queryByTestId('acp-starting-held')).toBeNull();
+  });
+
+  /** A check of the map, which goes on without a screen while the chat beside it has an agent of its own. */
+  const holdFolder = async () => {
+    const key = 'map-check:/vault:claude-acp';
+    act(() => {
+      keptPanels.seat(key, { runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: '/vault', resumeLatest: false, sessionEnabled: false });
+    });
+    await settled();
+    act(() => {
+      keptPanels.busyReporter(key)(true, false, true, () => {});
+      keptPanels.leave(key);
+    });
+    await settled();
+    return () => act(() => keptPanels.busyReporter(key)(false));
+  };
+
+  it('waits too where the chat has an agent of its own, and starts none beside the other', async () => {
+    await bootAtRest();
+    const letGo = await holdFolder();
+    expect(panel().getByTestId('acp-folder-busy')).toHaveTextContent('folderBusy');
+    write('Which pages are stale?');
+    await settled();
+    expect(prompts(), 'sent beside the agent that works').toEqual(['Start the dev server.']);
+    letGo();
+    await waitFor(() => expect(prompts()).toEqual(['Start the dev server.', 'Which pages are stale?']));
+    expect(bridge.starts, 'its own agent').toBe(1);
+  });
+
+  it('starts no agent for New chat until the folder is free', async () => {
+    await bootAtRest();
+    const letGo = await holdFolder();
+    fireEvent.click(panel().getByTestId('acp-chat-new'));
+    await settled();
+    expect([ended(), bridge.starts], 'a second agent in the folder').toEqual([1, 1]);
+    letGo();
+    await waitFor(() => expect(bridge.starts).toBe(2));
+  });
+});
+
+describe('the chat of an agent that left a command', () => {
+  const line = () => screen.queryByTestId('acp-command-left');
+  /** A second turn that ran a command, which goes on when `left`. */
+  const runCommand = async (left: boolean | null) => {
+    await bootAtRest();
+    await startUserTurn('Start it.');
+    ran('pnpm dev', 'execute');
+    bridge.leftRunning = left;
+    act(() => replyTo('session/prompt', { stopReason: 'end_turn' }));
+    await settled();
+  };
+
+  it('says so with a Stop where the agent itself tells nothing, until it has ended', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await runCommand(true);
+    expect(line()).toHaveTextContent('commandLeft');
+    bridge.leftRunning = false;
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(line()).toBeNull();
+  });
+
+  it.each([false, null])('says nothing where the answer is %s', async (left) => {
+    await runCommand(left);
+    expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
+    expect(line()).toBeNull();
+  });
+});
+
 describe('a double click on Stop', () => {
   it('does not press New chat, which stands under the pointer once Stop has gone', async () => {
     await bootAtRest();

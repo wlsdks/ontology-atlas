@@ -226,7 +226,7 @@ test.describe('a question answered where it is read', () => {
     await field(page).fill(LONG.typed);
     const record = stageOf(page).getByTestId('for-you-record');
     await expect(record).toBeDisabled();
-    await expect(record).toHaveAccessibleDescription('A command that another conversation started is still running. End it there to send. Your text stays.');
+    await expect(record).toHaveAccessibleDescription('A command that the conversation on Map started is still running. You can send when it ends or when you press Stop. Your text stays.');
     await field(page).press('ControlOrMeta+Enter');
     expect(await prompts(opened.harness, page), 'only the map asked something').toBe(1);
     await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(1);
@@ -234,6 +234,26 @@ test.describe('a question answered where it is read', () => {
     runs = false;
     await expect(record, 'looked at again while it is read').toBeEnabled({ timeout: 15_000 });
     await expect(field(page)).toHaveValue(LONG.typed);
+    await record.click();
+    await expect.poll(() => prompts(opened.harness, page)).toBe(2);
+  });
+
+  test("goes once the person has ended, from there, a command the map's agent left", async ({ page }) => {
+    let runs = false;
+    const opened = await openNeedsYou(page, [LONG, SHORT], { leftRunning: () => runs });
+    await leave(page);
+    await askOnMap(page, opened, 'Start the dev server.');
+    runs = true;
+    await opened.harness.answer(page, 'It is running.');
+    await expect(page.getByTestId('acp-chat-panel').filter({ visible: true })).toHaveAttribute('data-acp-status', 'ready');
+    await page.getByTestId('app-nav-rail-item-forYou').click();
+    await rowOf(page, LONG).click();
+    await field(page).fill(LONG.typed);
+    await stageOf(page).getByTestId('for-you-stop-command').click();
+    const record = stageOf(page).getByTestId('for-you-record');
+    await expect(record).toBeEnabled();
+    await expect(field(page)).toHaveValue(LONG.typed);
+    await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(0);
     await record.click();
     await expect.poll(() => prompts(opened.harness, page)).toBe(2);
   });

@@ -576,10 +576,12 @@
     "seeReport": "보고서 보기",
     "seeAnswer": "새 답 보기"
   },
-  "folderBusy": "다른 대화가 이 폴더에서 작업 중이에요. 끝나면 여기서 물어볼 수 있어요. 지금 끝내려면 「중지」를 누르세요.",
-  "folderWaiting": "이 폴더의 다른 대화가 답을 기다리고 있어요. 끝나면 여기서 물어볼 수 있어요. 지금 끝내려면 「중지」를 누르세요.",
-  "folderRunning": "이 폴더의 다른 대화가 시작한 명령이 아직 실행 중이에요. 끝나면 여기서 물어볼 수 있어요. 지금 끝내려면 「중지」를 누르세요.",
-  "folderPerhaps": "이 폴더의 다른 대화가 시작한 명령이 아직 실행 중인지 Atlas가 알 수 없어요. 여기서 물어보려면 「중지」를 누르세요. 실행 중이던 명령도 함께 멈춰요.",
+  "folderBusy": "{known, select, yes {「{screen}」 화면의 대화가 이 폴더에서 작업 중이에요.} other {다른 대화가 이 폴더에서 작업 중이에요.}} 여기에 쓴 요청은 그 대화가 끝나는 대로 보내요. 지금 끝내려면 「중지」를 누르세요.",
+  "folderWaiting": "{known, select, yes {「{screen}」 화면의 대화가 답을 기다리고 있어요.} other {이 폴더의 다른 대화가 답을 기다리고 있어요.}} 여기에 쓴 요청은 그 대화가 끝나는 대로 보내요. 지금 끝내려면 「중지」를 누르세요.",
+  "folderRunning": "{known, select, yes {「{screen}」 화면의 대화가 시작한 명령이 아직 실행 중이에요.} other {이 폴더의 다른 대화가 시작한 명령이 아직 실행 중이에요.}} 여기에 쓴 요청은 명령이 끝나는 대로 보내요. 지금 끝내려면 「중지」를 누르세요.",
+  "folderPerhaps": "{known, select, yes {「{screen}」 화면의 대화가 시작한 명령이 아직 실행 중인지 Atlas가 알 수 없어요.} other {이 폴더의 다른 대화가 시작한 명령이 아직 실행 중인지 Atlas가 알 수 없어요.}} 여기에 쓴 요청은 「중지」를 누르면 보내요. 실행 중이던 명령도 함께 멈춰요.",
+  "sendWhenFree": "다른 대화가 끝나면 보내요",
+  "commandLeft": "명령 실행 중",
   "mapRun": {
     "requestLine": "요청 {part, number}번째 · {gained, plural, =0 {지도에 새로 올린 기능 없음} other {기능 {gained, number}개를 지도에 올림}} · {duration}",
     "earlier": "이전 요청 · {count, number}개",

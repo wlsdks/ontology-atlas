@@ -127,6 +127,8 @@ interface ComposerFooterProps {
   turnElapsedLabel: string | null;
   hasHistory: boolean;
   historyOpen: boolean;
+  /** Another conversation holds the folder, so what is sent waits for it. */
+  folderHeld: boolean;
   onToggleHistory: () => void;
   sessionButtonStandDown: string | undefined;
   onNewChat: () => void;
@@ -155,6 +157,7 @@ export function ComposerFooter({
   turnElapsedLabel,
   hasHistory,
   historyOpen,
+  folderHeld,
   onToggleHistory,
   sessionButtonStandDown,
   onNewChat,
@@ -282,7 +285,7 @@ export function ComposerFooter({
         ) : null}
 
         <Tooltip
-          content={displayStatus === 'starting' ? t('sendWhenReady') : displayStatus === 'stopped' ? t('sendWhenStopped') : t('send')}
+          content={folderHeld ? t('sendWhenFree') : displayStatus === 'starting' ? t('sendWhenReady') : displayStatus === 'stopped' ? t('sendWhenStopped') : t('send')}
           side="top"
         >
           <button

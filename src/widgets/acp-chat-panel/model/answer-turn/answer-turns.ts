@@ -53,7 +53,7 @@ export interface AnswerTurn {
  * `gone`: the document was read and no longer asks the question. `unread`: it was not read, being
  * busy or missing; nothing started, and the same press may work later.
  */
-export type AnswerSendResult = 'sent' | 'gone' | 'unread' | 'working' | 'stopped' | 'noAgent' | LeftCommand;
+export type AnswerSendResult = 'sent' | 'gone' | 'unread' | 'working' | 'stopped' | 'noAgent' | LeftCommand['work'];
 
 export interface AnswerSend {
   /** `useUnverifiedConversation`'s answer: the one conversation both screens send through. */
@@ -383,7 +383,7 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
       const blocked = () => {
         const agents = folderAgents(rootPath);
         if (agents !== 'free') return agents;
-        return answering(rootPath) ? 'working' : leftCommandIn(rootPath, keepKey) ?? 'free';
+        return answering(rootPath) ? 'working' : leftCommandIn(rootPath, keepKey)?.work ?? 'free';
       };
       const first = blocked();
       if (first !== 'free') return first;

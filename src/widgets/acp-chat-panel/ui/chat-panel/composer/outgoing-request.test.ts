@@ -28,6 +28,7 @@ describe('planSubmit', () => {
 
   it('holds the request while the agent is starting', () => {
     expect(planSubmit({ ...ready, status: 'starting', connecting: true })).toEqual({ lead: 'hello', text: 'hello', hold: true });
+    expect(planSubmit({ ...ready, mustWait: true })).toEqual({ lead: 'hello', text: 'hello', hold: true });
   });
 
   it('does nothing for a blank draft or an agent that cannot take it', () => {

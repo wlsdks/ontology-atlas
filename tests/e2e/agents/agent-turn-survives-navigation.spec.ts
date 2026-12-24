@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { seedFirstRunSeen } from '../first-run-seed';
-import { installLibraryWorkHarness } from '../library-work-harness';
+import { installLibraryWorkHarness, type LibraryWorkHarness } from '../library-work-harness';
 import { openFolderFromFirstRun } from '../open-folder';
 import { waitForAnimationsDone } from '../settle';
 
@@ -80,7 +80,7 @@ test('the chat of another screen waits for an answer still being written, and st
   await expect(chat).toHaveAttribute('data-acp-status', 'thinking');
 
   await openLibraryChat(page);
-  await expect(heldCard(page)).toContainText('Another conversation is working in this folder.');
+  await expect(heldCard(page)).toContainText('The conversation on Map is working in this folder.');
   expect(await sessionStarts(page), 'the Library starts no agent over the one at work').toBe(1);
   await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(1);
 
@@ -108,7 +108,7 @@ for (const [from, to] of [['map', 'library'], ['library', 'map']] as const) {
     expect(await sessionStarts(page)).toBe(1);
 
     await open[to]();
-    await expect(heldCard(page)).toContainText('A command that another conversation in this folder started is still running.');
+    await expect(heldCard(page)).toContainText(`A command that the conversation on ${from === 'map' ? 'Map' : 'Wiki'} started is still running.`);
     expect(await sessionStarts(page), 'the command still has its agent').toBe(1);
     await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(1);
 
@@ -119,6 +119,75 @@ for (const [from, to] of [['map', 'library'], ['library', 'map']] as const) {
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
   });
 }
+
+const prompts = async (page: Page) => ((await page.evaluate(() => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.snapshot().calls ?? []))
+  .filter((call) => call.method === 'session/prompt')).length;
+
+const COMMAND = 'pnpm test --watch=false';
+
+/** The map's agent, as recorded, leaves a command it waits for and says that it will report. */
+async function leaveACommand(page: Page, harness: LibraryWorkHarness) {
+  const chat = page.getByTestId('acp-chat-panel');
+  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  await chat.getByRole('textbox').fill('Run the tests and report.');
+  await page.getByTestId('acp-chat-send').click();
+  await expect(chat).toHaveAttribute('data-acp-status', 'thinking');
+  await harness.toldWork(page, { subtype: 'session_state_changed', state: 'running' });
+  await harness.tool(page, { toolCallId: 'toolu_1', title: COMMAND, kind: 'execute', status: 'completed', rawInput: { command: COMMAND, description: 'Run the tests', run_in_background: true } });
+  await harness.toldWork(page, { subtype: 'background_tasks_changed', tasks: [{ task_id: 'b1', task_type: 'local_bash', description: 'Run the tests' }] });
+  await harness.answer(page, 'The tests run. I will report when they end.');
+  await harness.toldWork(page, { subtype: 'session_state_changed', state: 'idle' });
+  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+}
+
+test('the report an agent writes by itself once its command ends goes before what another chat has to send', async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 982 });
+  await seedFirstRunSeen(page);
+  const harness = await installLibraryWorkHarness(page, { runtimeId: 'claude-acp', leftRunning: false });
+  await openFolderFromFirstRun(page, 'en');
+  await page.goto('/en/topology/?guides=off');
+  await openMapChat(page);
+  await leaveACommand(page, harness);
+  await expect(page.getByTestId('acp-command-left'), 'the chat itself says what runs').toContainText(COMMAND);
+
+  await openLibraryChat(page);
+  await expect(heldCard(page)).toContainText('A command that the conversation on Map started is still running.');
+  await expect(heldCard(page)).toContainText(COMMAND);
+  const library = page.locator('[data-testid="acp-chat-panel"]:not([data-kept-agent-parking] *)');
+  await library.getByRole('textbox').fill('Which pages went stale?');
+  await library.getByTestId('acp-chat-send').click();
+  await expect(library.getByTestId('acp-starting-held')).toHaveText('Which pages went stale?');
+  await expect(library.getByTestId('acp-turn-tail-now')).toHaveText('Sent when the other conversation finishes');
+  await expect(library.getByRole('textbox')).toHaveValue('');
+
+  await harness.toldWork(page, { subtype: 'background_tasks_changed', tasks: [] });
+  await harness.toldWork(page, { subtype: 'session_state_changed', state: 'running' });
+  await expect(heldCard(page)).toContainText('The conversation on Map is working in this folder.');
+  expect([await sessionStarts(page), await prompts(page)], 'nothing begins beside the report').toEqual([1, 1]);
+  await harness.toldWork(page, { subtype: 'session_state_changed', state: 'idle' });
+
+  await expect.poll(() => prompts(page), { message: 'the request goes by itself' }).toBe(2);
+  expect(await sessionStarts(page)).toBe(2);
+  await expect(heldCard(page)).toHaveCount(0);
+  await expect(library).toContainText('Which pages went stale?');
+});
+
+test('Stop beside a command left running ends it and keeps the conversation', async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 982 });
+  await seedFirstRunSeen(page);
+  const harness = await installLibraryWorkHarness(page, { runtimeId: 'claude-acp', leftRunning: false, listsConversations: true });
+  await openFolderFromFirstRun(page, 'en');
+  await page.goto('/en/topology/?guides=off');
+  await openMapChat(page);
+  await leaveACommand(page, harness);
+  await page.getByTestId('acp-command-left-stop').click();
+  await expect.poll(() => sessionStarts(page), { message: 'the agent starts again' }).toBe(2);
+  const chat = page.getByTestId('acp-chat-panel');
+  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  await expect(page.getByTestId('acp-command-left')).toHaveCount(0);
+  await expect(chat).toContainText('The tests run. I will report when they end.');
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+});
 
 test('a double click on Stop does not open a new chat', async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 982 });

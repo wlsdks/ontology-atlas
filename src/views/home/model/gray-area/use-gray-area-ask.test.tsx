@@ -132,7 +132,7 @@ it('says that its question waits while another conversation of the folder holds 
   const library = `library:${basis.vaultPath}:claude`;
   act(() => {
     keptPanels.seat(library, dock);
-    keptPanels.agentReporter(library)(true, { work: 'running', end: () => {}, look: () => {} });
+    keptPanels.agentReporter(library)(true, { work: 'running', commands: [], end: () => {}, look: () => {} });
     keptPanels.leave(library);
     keptPanels.seat(`map-check:${basis.vaultPath}:/fixture/code:claude`, dock);
   });

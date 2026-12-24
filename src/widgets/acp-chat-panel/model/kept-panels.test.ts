@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AcpTurnStart } from '@/features/acp-session';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 
 import { awayProps, folderHolder, heldProps, keptAwayRuntimeId, keptPanels, leftAtRest } from './kept-panels';
 import type { AcpChatPanelProps } from '../ui/chat-panel/chat-panel-props';
@@ -90,15 +91,15 @@ describe('kept agent panels', () => {
 
   it('makes that dock wait for an agent at rest until its session has ended it, unless it has one of its own', () => {
     const [end, look] = [vi.fn(), vi.fn()];
-    keptPanels.seat('map:a', props('/a'));
+    keptPanels.seat('map:a', { ...props('/a'), askDoor: DESTINATION_ADDRESS.map });
     keptPanels.agentReporter('map:a')(true);
     keptPanels.leave('map:a');
     keptPanels.dropLeft();
     keptPanels.seat('library:a', props('/a'));
     expect(drawn('library:a'), 'nothing to say while the session looks').toMatchObject({ sessionEnabled: false, folderBusy: { work: null } });
-    keptPanels.agentReporter('map:a')(true, { work: 'running', end, look });
+    keptPanels.agentReporter('map:a')(true, { work: 'running', commands: ['pnpm dev'], end, look });
     keptPanels.update('library:a', props('/a'));
-    expect(drawn('library:a').folderBusy).toMatchObject({ work: 'running', look });
+    expect(drawn('library:a').folderBusy).toMatchObject({ work: 'running', commands: ['pnpm dev'], screen: 'map', look });
     drawn('library:a').folderBusy!.stop();
     expect(end).toHaveBeenCalledOnce();
     keptPanels.agentReporter('library:a')(true);

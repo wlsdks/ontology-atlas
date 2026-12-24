@@ -5,7 +5,7 @@ import { ANSWER_SEND_KEY, AnswerField } from '@/features/question-answer';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
-import type { AnswerSendResult, AnswerTurn, FolderAgents, LeftCommand } from '@/widgets/acp-chat-panel';
+import { LeftCommands, useScreenWords, type AnswerSendResult, type AnswerTurn, type FolderAgents, type LeftCommand } from '@/widgets/acp-chat-panel';
 
 import { addedWords, answerStageOf, canLetGo, isPaired, isQuestionClosed, isQuestionGone, isResultHeld, isUnderWay } from '../../model/answer-turn';
 import { askedAndWhy } from '../../model/asked-and-why';
@@ -117,6 +117,7 @@ const OVER_FLOOR = 'min-h-43';
 export function QuestionStage({ row, answers, wide: beside, onLeaveField, onNext, onDone, onDiscard, movesOf, onMove, leaving = false, onSeeRequest }: QuestionStageProps) {
   const t = useTranslations('forYou');
   const tAnswer = useTranslations('unknowns');
+  const tCard = useTranslations('workCard');
   const id = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
@@ -133,6 +134,8 @@ export function QuestionStage({ row, answers, wide: beside, onLeaveField, onNext
   // With no turn of its own it still takes words: a sentence under way is finished here and moved, not cut off.
   const takesWords = holdsWords || (gone && turn === null);
   const moves = useAsItStood(leaving, takesWords ? movesOf(row) : NO_ROWS, sameRows);
+  const leftCommand = answers.folder === 'free' ? answers.leftCommand ?? null : null;
+  const where = useScreenWords(leftCommand?.screen ?? null);
 
   // A sent answer leaves the field to the turn: the keys go back to the queue, and the steps come into view.
   useEffect(() => {
@@ -184,8 +187,8 @@ export function QuestionStage({ row, answers, wide: beside, onLeaveField, onNext
   const refused = answers.refusedOf?.(row) ?? null;
   let sendSays: string | null = null;
   if (answers.folder !== 'free') sendSays = t(`blocked.${answers.folder}`);
-  else if (answers.leftCommand) sendSays = t(`blocked.${answers.leftCommand}`);
-  else if (refused) sendSays = t(`blocked.${refused}`);
+  else if (leftCommand) sendSays = t(`blocked.${leftCommand.work}`, where);
+  else if (refused) sendSays = t(`blocked.${refused}`, where);
   else if (answers.agent !== null) sendSays = t('answer.does', { agent: answers.agent });
   const goOn = (does: 'next' | 'done', press: (() => void) | null, disabled = false) => (
     <Button variant="outline" size="sm" className={cn(KEYED, QUIET_BUTTON)} data-testid={`for-you-${does}`} disabled={disabled} onClick={press ?? undefined}>
@@ -237,7 +240,13 @@ export function QuestionStage({ row, answers, wide: beside, onLeaveField, onNext
           <KeyMark>{ANSWER_SEND_KEY.mark}</KeyMark>
         </Button>
         {done}
-        <Says id={`${id}-send`} live>{sendSays}</Says>
+        {leftCommand ? (
+          <Button variant="outline" size="sm" className={QUIET_BUTTON} data-testid="for-you-stop-command" onClick={leftCommand.stop}>{tCard('stop')}</Button>
+        ) : null}
+        <Says id={`${id}-send`} live>
+          {sendSays}
+          {leftCommand ? <LeftCommands commands={leftCommand.commands} className="mt-1" /> : null}
+        </Says>
       </>
     );
   }

@@ -50,7 +50,7 @@ import type { SessionReplay } from './session-updates/session-replay';
 import { turnEventsSnapshot, type AcpTurnCompletion, type AcpTurnStart, type ActiveTurn, type PastTurn } from './turns/acp-turn';
 import { noteEndedEarly, withEndedEarlyMarks } from './turns/ended-early';
 import { beginOwnTurn, endOwnTurn, sendTurn, type RequestAuthor, type TurnSendSession } from './turns/send-turn';
-import type { ToldWork } from './turns/told-work';
+import { commandsLeft, type ToldWork } from './turns/told-work';
 import { mayStartACommand } from './tool-calls/may-start-a-command';
 import { beforeTurnWrite, finishTurnUndo, noteTurnUndoTool, settleTurnUndoTool } from './turns/turn-undo';
 import { deadline, afterRest, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
@@ -100,21 +100,25 @@ export interface UseAcpSessionOptions {
    * sandbox when Atlas can start it that way (`acpFixAgentStart`); otherwise each asks.
    */
   fixId?: string | null;
+  /** Another conversation holds the folder, which has one agent: until it lets go, nothing here starts one. */
+  folderHeld?: boolean;
 }
 
 /**
  * Why the agent of a conversation left at rest stays: a command it started runs, or `perhaps` one
- * does where that cannot be told. `end` ends it for a person who was told so; `look` asks again, and
- * lets it go once nothing runs.
+ * does where that cannot be told. `commands` are the ones known by name. `end` ends the agent for a
+ * person who was told so; `look` asks again, and lets it go once nothing runs.
  */
 export interface StaysFor {
   work: 'running' | 'perhaps';
+  commands: readonly string[];
   end: () => void;
   look: () => void;
 }
 
 const PUT_AWAY_IDLE_STOP_MS = 10 * 60 * 1000;
 const NEW_AGENT = { mayHaveStartedACommand: false, wasTold: false, atWork: false, background: 0 };
+const NO_COMMANDS: readonly string[] = [];
 
 /** The crate's judge of organization documents, through the desktop bridge; without it every such write asks. */
 const NATIVE_ORGANIZATION_JUDGE: OrganizationWriteJudge = {
@@ -164,6 +168,7 @@ export function useAcpSession({
   onWorkEnded,
   rememberChoices = false,
   fixId = null,
+  folderHeld = false,
 }: UseAcpSessionOptions) {
   const locale = useLocale();
   const currentTurnScopeRef = useRef({ runtimeId, vaultRoot });
@@ -189,6 +194,7 @@ export function useAcpSession({
   /** Text that joined a row and is not drawn yet: when it came, and the timer that draws it. */
   const undrawnTextRef = useRef<{ at: number; cancel: CancelDelay } | null>(null);
   const putAwayRef = useLatestRef(putAway);
+  const folderHeldRef = useLatestRef(folderHeld);
   const drawText = useCallback(() => {
     const undrawn = undrawnTextRef.current;
     if (!undrawn) return;
@@ -308,6 +314,8 @@ export function useAcpSession({
    * told, and what it says itself, where it does: that it works, and how many commands it still waits for.
    */
   const agentRef = useRef(NEW_AGENT);
+  /** The commands the agent still waits for, where it names them. */
+  const [commands, setCommands] = useState(NO_COMMANDS);
   /** Lets a turn end that waits for the agent to rest. */
   const atRestRef = useRef<(() => void) | null>(null);
   const agentRests = useCallback(() => {
@@ -498,7 +506,7 @@ export function useAcpSession({
 
   const start = useCallback(async () => {
     // A switch can end after its panel is gone, and nothing would stop an agent started then.
-    if (!vaultRoot || disposedRef.current) return;
+    if (!vaultRoot || disposedRef.current || folderHeldRef.current) return;
     // Take the lock before the first await: `clientRef` fills only after spawn, so a second `start()`
     // (dev double invocation, a new `mcpServers` array each render) would start two adapters.
     if (clientRef.current || startingRef.current || restingRef.current) return;
@@ -524,6 +532,7 @@ export function useAcpSession({
       acpSessionRef.current = acpSessionId;
       setAgentPid(acpSessionPid(acpSessionId));
       agentRef.current = NEW_AGENT;
+      setCommands(NO_COMMANDS);
 
       let onLine: ((line: string) => void) | null = null;
       const transport: AcpTransport = {
@@ -736,6 +745,7 @@ export function useAcpSession({
     askUser,
     finishTurn,
     fixId,
+    folderHeldRef,
     keepDiagnostic,
     // A locale switch must reach a session started after it, not only the next remount.
     locale,
@@ -788,12 +798,13 @@ export function useAcpSession({
   /**
    * Ends the process and starts it again on the conversation it holds, whose rows stay on screen.
    * One that never opened, or in which nothing was said, starts as the first start would have.
+   * `asked`: the person chose to end what runs.
    */
-  const reopen = useCallback(async () => {
+  const reopen = useCallback(async (asked?: boolean) => {
     const said = eventsRef.current.some((event) => event.kind !== 'notice');
     resumeIdRef.current = (said ? sessionIdRef.current : null) ?? resumeIdRef.current;
     setStatusTracked('starting');
-    await stopRef.current?.();
+    await stopRef.current?.(asked);
     await startRef.current?.();
   }, [setStatusTracked]);
 
@@ -891,7 +902,8 @@ export function useAcpSession({
   );
   const hearOfWork = useCallback((told: ToldWork) => {
     if ('background' in told) {
-      agentRef.current = { ...agentRef.current, background: told.background };
+      agentRef.current = { ...agentRef.current, background: told.background.length };
+      setCommands(commandsLeft(told.background, eventsRef.current));
     } else if (told.atWork) {
       agentRef.current = { ...agentRef.current, atWork: true };
       beginOwnTurn(turnSession);
@@ -953,6 +965,12 @@ export function useAcpSession({
     }
     return running ?? (mayHaveStartedACommand ? null : false);
   }, []);
+
+  /** Whether the person's own chat has a command to show: nothing is read for an agent that can have started none. */
+  const commandRuns = useCallback(async () => {
+    const { background, mayHaveStartedACommand } = agentRef.current;
+    return (background > 0 || mayHaveStartedACommand) && await leftRunning() === true;
+  }, [leftRunning]);
 
   /**
    * Every ending of the agent passes here, so one that nobody was `asked` about says what else it
@@ -1045,9 +1063,10 @@ export function useAcpSession({
   }, [idleWhilePutAway, leftAtRest, leftRunning, stopIdleChain]);
   const staysFor = useMemo<StaysFor | null>(() => stays && {
     work: stays,
+    commands,
     end: () => void stop(true),
     look: () => void lookRef.current?.(),
-  }, [stays, stop]);
+  }, [commands, stays, stop]);
 
   // Updated in an effect: a ref write during render warns and can leave a mismatch where a render is discarded.
   useEffect(() => {
@@ -1106,6 +1125,8 @@ export function useAcpSession({
     stopTurn,
     stop,
     leftRunning,
+    commandRuns,
+    commands,
     switchSession,
     reopen,
     retry,

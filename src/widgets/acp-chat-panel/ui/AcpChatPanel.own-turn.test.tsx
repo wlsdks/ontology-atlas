@@ -187,6 +187,41 @@ describe('an agent that goes on by itself once its command has ended', () => {
   });
 });
 
+describe('a command the agent waits for, named by the call that started it', () => {
+  const COMMAND = 'pnpm test --watch=false';
+  const line = () => screen.queryByTestId('acp-command-left');
+
+  it('stands beside a Stop in its own chat at rest, which ends it and keeps the conversation', async () => {
+    await bootWithACommandLeft();
+    await waitFor(() => expect(line()).toHaveTextContent(COMMAND));
+    bridge.sent = [];
+    fireEvent.click(screen.getByTestId('acp-command-left-stop'));
+    await waitFor(() => expect([ended(), bridge.starts]).toEqual([1, 2]));
+    expect(line()).toBeNull();
+    expect(screen.getByTestId('acp-chat-panel')).toHaveTextContent('I will report when they end.');
+    await waitFor(() => expect(sentOf('initialize')).toHaveLength(1));
+    replyTo('initialize', { protocolVersion: 1, agentCapabilities: { loadSession: true } });
+    await waitFor(() => expect(sentOf('session/load')).toMatchObject([{ params: { sessionId: 's-1' } }]));
+    expect(screen.queryByText('leaving.ended'), 'the person ended it themselves').toBeNull();
+  });
+
+  it('is gone from there once it has ended and the agent goes on', async () => {
+    await bootWithACommandLeft();
+    await waitFor(() => expect(line()).toBeInTheDocument());
+    await commandEnds();
+    expect(line()).toBeNull();
+  });
+
+  it('is named on the card of a chat that waits for it, and in the question of New chat', async () => {
+    const view = await bootWithACommandLeft();
+    fireEvent.click(screen.getByTestId('acp-chat-new'));
+    expect(await screen.findByTestId('acp-leave-question')).toHaveTextContent(COMMAND);
+    fireEvent.click(screen.getByText('stay'));
+    view.rerender(<App seat={LIBRARY} />);
+    await waitFor(() => expect(screen.getByTestId('acp-folder-busy')).toHaveTextContent(COMMAND));
+  });
+});
+
 describe('a command that ends while the answer is written', () => {
   it('keeps the turn open until the agent rests, for it goes straight on', async () => {
     const view = render(<App seat={PROJECT} />);

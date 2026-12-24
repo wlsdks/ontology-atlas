@@ -4,6 +4,7 @@ import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import { isMappingActive, isRunActive, isScheduledActive, isTurnActive, workRuns } from '@/features/work-run';
 import { subscribeToOpenUndoTurns, undoTurnOpenIn } from '@/shared/lib/agent-undo';
 
+import type { FolderBusy } from '../folder-busy';
 import { folderBusyOf, folderHolder, keptPanels } from '../kept-panels';
 import { useLookAgain } from '../use-look-again';
 
@@ -54,19 +55,25 @@ export function useFolderAgents(rootPath: string | null): FolderAgents {
 }
 
 /** A command, or perhaps one, that another conversation of the folder started and that ends with its agent. */
-export type LeftCommand = 'running' | 'perhaps';
+export interface LeftCommand extends FolderBusy {
+  work: 'running' | 'perhaps';
+}
+
+const isLeftCommand = (busy: FolderBusy | null): busy is LeftCommand => busy?.work === 'running' || busy?.work === 'perhaps';
 
 /**
- * Whether an answer sent through the conversation `keepKey` would have to end such a command: the
- * folder has one agent. No agent works meanwhile, so everything else in the folder stays `free`.
+ * What an answer sent through the conversation `keepKey` would have to end: the folder has one agent.
+ * No agent works meanwhile, so everything else in the folder stays `free`.
  */
 export function leftCommandIn(rootPath: string | null, keepKey: string): LeftCommand | null {
-  const work = folderBusyOf(folderHolder(keepKey, rootPath))?.work;
-  return work === 'running' || work === 'perhaps' ? work : null;
+  const busy = folderBusyOf(folderHolder(keepKey, rootPath));
+  return isLeftCommand(busy) ? busy : null;
 }
 
 export function useLeftCommand(rootPath: string | null, keepKey: string): LeftCommand | null {
-  const left = useSyncExternalStore(keptPanels.subscribe, () => leftCommandIn(rootPath, keepKey), () => null);
-  useLookAgain(left && (() => folderBusyOf(folderHolder(keepKey, rootPath))?.look?.()));
+  const holder = useSyncExternalStore(keptPanels.subscribe, () => folderHolder(keepKey, rootPath), () => null);
+  const busy = folderBusyOf(holder);
+  const left = isLeftCommand(busy) ? busy : null;
+  useLookAgain(left?.look);
   return left;
 }

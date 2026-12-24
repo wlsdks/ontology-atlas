@@ -41,7 +41,7 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone, onInHan
   /** Why the last press sent nothing, by its question. */
   const [refused, setRefused] = useState<{ key: string; why: SendRefusal } | null>(null);
   // The folder now says it itself, and will say when it is over.
-  if (refused && (folder === refused.why || leftCommand === refused.why)) setRefused(null);
+  if (refused && (folder === refused.why || leftCommand?.work === refused.why)) setRefused(null);
 
   // Leaving forgets only what the person moved on from: they leave to check a result, too. By turn, with its start.
   const movedOn = useRef(new Map<string, number>());

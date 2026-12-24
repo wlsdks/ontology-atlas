@@ -17,6 +17,7 @@ import { turnRunsAway } from '../model/kept-panels';
 import { keptPanels } from '../model/kept-panels';
 import { useLeaving } from '../model/left-request';
 import { useSayNotSent, useSayWorkEnded } from '../model/say-not-sent';
+import { useCommandLeft } from '../model/use-command-left';
 import { useLeaveConversation } from '../model/use-leave-conversation';
 import { KeptPanelSeat, useUnkeptFolderBusy } from './KeptPanelSeat';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
@@ -39,7 +40,7 @@ import { splitAppRequest } from './request-parts';
 import { turnActivity, type TurnActivity } from './turn-activity';
 import { ComposerInput } from './chat-panel/composer/ComposerInput';
 import { ChoicesRow, ComposerFooter } from './chat-panel/composer/ComposerFooter';
-import { SeatedDetailDisclosure, TurnProgressLine, TurnSilentNotice } from './chat-panel/composer/composer-notices';
+import { CommandLeftLine, SeatedDetailDisclosure, TurnProgressLine, TurnSilentNotice } from './chat-panel/composer/composer-notices';
 import { SlashMenu } from './chat-panel/composer/SlashMenu';
 import { ErrorCard } from './chat-panel/ErrorCard';
 import { HistoryPopover } from './chat-panel/HistoryPopover';
@@ -259,6 +260,8 @@ export function AcpChatPanelBody({
     stopTurn: stopSessionTurn,
     stop,
     leftRunning,
+    commandRuns,
+    commands,
     switchSession,
     reopen,
     retry,
@@ -284,6 +287,7 @@ export function AcpChatPanelBody({
     systemPromptAppendix,
     rememberChoices: true,
     fixId,
+    folderHeld: folderBusy !== null,
   });
   const status = resting ? 'ready' : sessionStatus;
   useTurnEnd({ status, events, stopping: turnStopping, onTurnEnded });
@@ -450,16 +454,18 @@ export function AcpChatPanelBody({
     onOpeningRequestRejected,
     onOpeningRequestUnsent,
     onOpeningRequestStuck,
+    folderHeld: folderBusy !== null,
     heldRequest,
     sendHeldRequest,
     onOpeningTakesTurn: giveHeldUp,
   });
 
-  /** The request waits in sight while the agent that had exited starts again, and goes out when it is ready. */
-  const sendOnceBack = useCallback((request: Pick<HeldRequest, 'text' | 'lead' | 'seatedDetail'>) => {
+  /** The request waits in sight for an agent that starts, or starts again, or for another conversation of the folder to end. */
+  const holdRequest = useCallback((request: Pick<HeldRequest, 'text' | 'lead' | 'seatedDetail'>) => {
+    returnHeld();
     setHeldRequest({ ...request, runtimeId, vaultRoot });
-    void reopen();
-  }, [reopen, runtimeId, setHeldRequest, vaultRoot]);
+  }, [returnHeld, runtimeId, setHeldRequest, vaultRoot]);
+  const mustWait = resting || (folderBusy !== null && status !== 'thinking');
 
   const chooseSuggestion = (suggestion: ChatSuggestion, allowAppAction: boolean) => {
     if (allowAppAction && onSuggestionAction?.(suggestion)) return;
@@ -470,8 +476,8 @@ export function AcpChatPanelBody({
       inputRef.current?.focus();
       return;
     }
-    if (resting) {
-      sendOnceBack({ text: request, lead: request, seatedDetail: null });
+    if (mustWait) {
+      holdRequest({ text: request, lead: request, seatedDetail: null });
       return;
     }
     if (status !== 'ready') return;
@@ -521,22 +527,17 @@ export function AcpChatPanelBody({
   }, [seatedNonce, restoredDraft.prefillNonce, requestComposerFocus]);
 
   const submit = useCallback(() => {
-    const plan = planSubmit({ draft, status: sessionStatus, connecting: connecting || resting, seatedDetail });
+    const plan = planSubmit({ draft, status: sessionStatus, connecting, mustWait, seatedDetail });
     if (!plan) return;
     setDraft('');
     setSeatedDetail(null);
-    if (resting) {
-      sendOnceBack({ text: plan.text, lead: plan.lead, seatedDetail });
-      return;
-    }
     if (plan.hold) {
-      returnHeld();
-      setHeldRequest({ text: plan.text, lead: plan.lead, seatedDetail, runtimeId, vaultRoot });
+      holdRequest({ text: plan.text, lead: plan.lead, seatedDetail });
       return;
     }
     setNextStepsDismissed(false);
     sendAsPerson(plan.text);
-  }, [connecting, draft, resting, returnHeld, runtimeId, seatedDetail, sendAsPerson, sendOnceBack, sessionStatus, setHeldRequest, setNextStepsDismissed, setSeatedDetail, vaultRoot]);
+  }, [connecting, draft, holdRequest, mustWait, seatedDetail, sendAsPerson, sessionStatus, setNextStepsDismissed, setSeatedDetail]);
 
   const busy = status === 'thinking';
   const toolPickerValue = toolPickerValueOf({ runtimeId, models: choices.models, currentModelId: choices.currentModelId });
@@ -791,6 +792,13 @@ export function AcpChatPanelBody({
   const awaitingToolId = status === 'thinking' ? pending?.request.toolCallId ?? null : null;
   const emptyStage = events.length === 0 && !connecting && !connectStopped && !folderBusy;
   const mappingOnStage = emptyStage && mapping.run === null;
+  const folderWork = folderBusy?.work ? { ...folderBusy, work: folderBusy.work } : null;
+  const openingLead = openingWaiting && openingRequest ? openingRequest.shown ?? splitAppRequest(openingRequest.text).lead : null;
+  const takeBackHeld = () => {
+    returnHeld();
+    requestComposerFocus();
+  };
+  const commandLeft = useCommandLeft(agentUp && !busy && pending === null && !turnStopping && !putAway && folderBusy === null, commandRuns);
   const mappingRow = mapsTheRest && vaultRoot ? (
     <MapConversationMapping
       folder={vaultRoot}
@@ -854,8 +862,7 @@ export function AcpChatPanelBody({
             })))}
           />
         ) : null}
-        {folderBusy?.work ? <FolderBusyState t={t} work={folderBusy.work} onStop={folderBusy.stop} look={folderBusy.look} /> : null}
-        {connectStopped ? (
+        {connectStopped && !folderBusy ? (
           <ConnectStoppedState
             t={t}
             onConnectAgain={() => {
@@ -912,18 +919,17 @@ export function AcpChatPanelBody({
           </TurnTail>
         ) : null}
         {/* Under what the conversation already holds, for a stopped agent that comes back keeps its lines. */}
-        {connecting && !folderBusy?.work ? (
+        {folderWork ? (
+          <FolderBusyState t={t} busy={folderWork} openingLead={openingLead} heldLead={heldRequest?.lead ?? null} onTakeBack={takeBackHeld} />
+        ) : connecting ? (
           <StartingState
             t={t}
             download={download}
             suggestions={mapping.driving ? NO_SUGGESTIONS : offeredSuggestions}
             seatedRequestWaiting={seatedRequestWaiting}
-            openingLead={openingWaiting && openingRequest ? (openingRequest.shown ?? splitAppRequest(openingRequest.text).lead) : null}
+            openingLead={openingLead}
             heldLead={heldRequest?.lead ?? null}
-            onTakeBack={() => {
-              returnHeld();
-              requestComposerFocus();
-            }}
+            onTakeBack={takeBackHeld}
           />
         ) : null}
         <TranscriptOffers
@@ -996,7 +1002,7 @@ export function AcpChatPanelBody({
       ) : null}
       <div
         data-testid="acp-chat-composer"
-        inert={presentationVisible || folderBusy ? true : undefined}
+        inert={presentationVisible ? true : undefined}
         className={CHAT_COMPOSER_CARD_CLASS}
       >
         {composerFocused && draft.length === 0 ? (
@@ -1049,6 +1055,7 @@ export function AcpChatPanelBody({
 
         {turnSilent ? <TurnSilentNotice t={t} minutes={silentMinutes} /> : null}
         <TurnProgressLine t={t} tGray={tGray} activity={runningActivity} plan={reportedPlan} />
+        {commandLeft ? <CommandLeftLine t={t} commands={commands} onStop={() => void reopen(true)} /> : null}
         <ComposerFooter
           t={t}
           runtimeId={runtimeId}
@@ -1073,6 +1080,7 @@ export function AcpChatPanelBody({
           turnElapsedLabel={turnElapsedLabel}
           hasHistory={sessions.length > 0 || sessionsUnreadable}
           historyOpen={historyOpen}
+          folderHeld={folderBusy !== null}
           onToggleHistory={() => setHistoryOpen((open) => !open)}
           sessionButtonStandDown={sessionButtonStandDown}
           onNewChat={() => {
@@ -1114,7 +1122,7 @@ export function AcpChatPanelBody({
           onPickRun={listRunRequests}
         />
         <MappingRunRequestsDialog items={requestList} canOpen={canOpenRequest} onOpen={openRequest} onClose={() => setRequestList(null)} />
-        <LeaveConversationQuestion subject={question} onStay={stay} onLeave={leave} />
+        <LeaveConversationQuestion subject={question} commands={commands} onStay={stay} onLeave={leave} />
       </div>
 
       {historyOpen && (sessions.length > 0 || sessionsUnreadable) ? (

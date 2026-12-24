@@ -576,10 +576,12 @@
     "seeReport": "查看报告",
     "seeAnswer": "查看新的回答"
   },
-  "folderBusy": "另一个对话正在这个文件夹中工作。它结束后你可以在这里提问。要立即结束，请按“停止”。",
-  "folderWaiting": "这个文件夹中的另一个对话正在等待你的回答。它结束后你可以在这里提问。要立即结束，请按“停止”。",
-  "folderRunning": "这个文件夹中的另一个对话启动的命令仍在运行。它结束后你可以在这里提问。要立即结束，请按“停止”。",
-  "folderPerhaps": "Atlas 无法判断这个文件夹中的另一个对话启动的命令是否仍在运行。要在这里提问，请按“停止”，仍在运行的命令也会随之停止。",
+  "folderBusy": "{known, select, yes {“{screen}”页面的对话正在这个文件夹中工作。} other {另一个对话正在这个文件夹中工作。}}你在这里写的请求会在它结束后发送。要立即结束，请按“停止”。",
+  "folderWaiting": "{known, select, yes {“{screen}”页面的对话正在等待你的回答。} other {这个文件夹中的另一个对话正在等待你的回答。}}你在这里写的请求会在它结束后发送。要立即结束，请按“停止”。",
+  "folderRunning": "{known, select, yes {“{screen}”页面的对话启动的命令仍在运行。} other {这个文件夹中的另一个对话启动的命令仍在运行。}}你在这里写的请求会在命令结束后发送。要立即结束，请按“停止”。",
+  "folderPerhaps": "{known, select, yes {Atlas 无法判断“{screen}”页面的对话启动的命令是否仍在运行。} other {Atlas 无法判断这个文件夹中的另一个对话启动的命令是否仍在运行。}}你在这里写的请求会在你按“停止”后发送，仍在运行的命令也会随之停止。",
+  "sendWhenFree": "另一个对话结束后发送",
+  "commandLeft": "命令正在运行",
   "mapRun": {
     "requestLine": "第 {part, number} 个请求 · {gained, plural, =0 {没有新放到地图上的功能} other {把 {gained, number} 项功能放到地图上}} · {duration}",
     "earlier": "更早的请求 · {count, number} 个",

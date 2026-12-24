@@ -1,6 +1,7 @@
 import type { StaysFor } from '@/features/acp-session';
 
 import type { AcpChatPanelProps, HeldRequest, OpeningRequest } from '../ui/chat-panel/chat-panel-props';
+import { chatScreenOf, type FolderBusy } from './folder-busy';
 import { openingLedger } from './opening-ledger';
 import { sameDock, strayWords, type UnsentWords } from './stray-words';
 
@@ -394,13 +395,14 @@ export function folderHolder(key: string, vaultRoot: string | null): KeptPanel |
 }
 
 /** What a panel shows of the conversation that holds its folder; null when that one cannot be ended from it. */
-export function folderBusyOf(holder: KeptPanel | null): AcpChatPanelProps['folderBusy'] {
+export function folderBusyOf(holder: KeptPanel | null): FolderBusy | null {
   if (!holder) return null;
+  const screen = chatScreenOf(holder.props.askDoor);
   if (!holder.busy && holder.withdraw === null) {
     const { staysFor } = holder;
-    return { work: staysFor?.work ?? null, stop: () => staysFor?.end(), look: staysFor?.look };
+    return { work: staysFor?.work ?? null, commands: staysFor?.commands ?? [], screen, stop: () => staysFor?.end(), look: staysFor?.look };
   }
-  return holder.stop ? { work: holder.waiting ? 'waiting' : 'working', stop: holder.stop } : null;
+  return holder.stop ? { work: holder.waiting ? 'waiting' : 'working', commands: [], screen, stop: holder.stop } : null;
 }
 
 /**

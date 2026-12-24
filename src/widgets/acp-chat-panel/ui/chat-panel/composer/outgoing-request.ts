@@ -12,22 +12,24 @@ export function seatedRequestText(lead: string, seatedDetail: SeatedDetail | nul
 
 /**
  * What pressing Send does with a draft: nothing for a blank one or while the agent cannot take it,
- * otherwise send it, or hold it while the agent is still starting.
+ * otherwise send it, or hold it while the agent is still starting or it `mustWait` for something else.
  */
 export function planSubmit({
   draft,
   status,
   connecting,
+  mustWait = false,
   seatedDetail,
 }: {
   draft: string;
   status: SessionState['status'];
   connecting: boolean;
+  mustWait?: boolean;
   seatedDetail: SeatedDetail | null;
 }): { lead: string; text: string; hold: boolean } | null {
   const lead = draft.trim();
-  if (!lead || (status !== 'ready' && !connecting)) return null;
-  return { lead, text: seatedRequestText(lead, seatedDetail), hold: status !== 'ready' };
+  if (!lead || (status !== 'ready' && !connecting && !mustWait)) return null;
+  return { lead, text: seatedRequestText(lead, seatedDetail), hold: mustWait || status !== 'ready' };
 }
 
 /** A held request is sent only to the agent and folder it was written for, and only while that agent is on its way. */
