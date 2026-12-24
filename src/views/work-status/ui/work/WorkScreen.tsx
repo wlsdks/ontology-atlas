@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
@@ -20,8 +20,17 @@ import { agentDoingOf, inHeldOrder, waitsForPerson, workRowsOf, type WorkRow } f
 /** The branch's own words, for a task nobody named. */
 const branchWords = (branch: string) => (branch.split('/').at(-1) ?? branch).replaceAll('-', ' ');
 
+/** The chosen folder cannot be read, or none is chosen. A task that was started keeps its row and its terminals. */
+export interface UnusableFolder {
+  /** Why no new task can start in it. */
+  says: string;
+  /** The whole screen while no task is listed, and before the tasks are known. */
+  withoutTasks: ReactNode;
+  unknown: ReactNode;
+}
+
 /** Work: the tasks started here at the left, and the chosen one's terminals. */
-export default function WorkScreen({ monitor, notice, chooseRepository }: { monitor: Monitor; notice: ReactNode; chooseRepository: ReactNode }) {
+export default function WorkScreen({ monitor, notice, chooseRepository, unusable }: { monitor: Monitor; notice: ReactNode; chooseRepository: ReactNode; unusable?: UnusableFolder }) {
   const t = useTranslations('workStatus.startWork');
   const desk = workDesk;
   const state = useSyncExternalStore(desk.subscribe, desk.read, desk.read);
@@ -43,12 +52,17 @@ export default function WorkScreen({ monitor, notice, chooseRepository }: { moni
   useEffect(() => {
     for (const row of work.rows) if (row.kind === 'task' && row.session) desk.keepHue(row.key, row.session.hue);
   });
-  const doing = new Map(work.rows.flatMap((row) => (row.kind === 'task' ? [[row.key, agentDoingOf(row, state.begun, monitor)] as const] : [])));
+  const doing = new Map(work.rows.flatMap((row) => (row.kind === 'task' ? [[row.key, agentDoingOf(row, state.begun, monitor.sessionList)] as const] : [])));
   // Only a look of Monitor's tells it anything new: `nowMs` is its clock.
   const looked = useLatestRef(doing);
   useEffect(() => {
     if (!reading) desk.sawAgents(looked.current);
+    void desk.tidyTabs();
   }, [desk, looked, reading, nowMs]);
+  useEffect(() => {
+    // Only an answer names a model.
+    for (const row of work.rows) if (row.kind === 'task' && row.session?.agent.model != null) desk.sawAnswer(agentTerminalOf(row.task)?.id ?? '');
+  });
   const spellOf = ({ key }: WorkRow): TaskSpell => {
     const does = doing.get(key) ?? 'rests';
     return { doing: does, sinceMs: (does === 'starts' ? state.startingSinceMs : state.workingSinceMs)[key] ?? null };
@@ -92,20 +106,35 @@ export default function WorkScreen({ monitor, notice, chooseRepository }: { moni
     if (unseenKey && document.hasFocus()) onSeen(unseenKey);
   }, [unseenKey, onSeen, nowMs]);
 
+  // Whoever typed in a terminal, went to another screen and came back types on in it.
+  const shownTerminal = shown?.kind === 'task' ? (shownTerminalOf(shown.task, state.shown)?.id ?? null) : null;
+  const hasArrived = useRef(false);
+  useEffect(() => {
+    if (!isShown || hasArrived.current) return;
+    hasArrived.current = true;
+    if (shownTerminal !== null && desk.focused() === shownTerminal) desk.terminal(shownTerminal).focus();
+  }, [desk, isShown, shownTerminal]);
+  const onFocus = ({ target }: FocusEvent<HTMLElement>) => {
+    // The page's own focus on arrival stands on a heading, which nobody types in.
+    if (target.tabIndex >= 0) desk.keepFocus(target.closest<HTMLElement>('[data-terminal]')?.dataset.terminal ?? null);
+  };
+
   const select = (session: ListRow | null) => {
     if ((session?.key ?? null) !== (selected?.key ?? null)) go.select(session?.key ?? null);
   };
   const open = (row: Extract<WorkRow, { kind: 'task' }>, terminal: string | null) => {
     followed.current = row.session?.key ?? null;
     desk.openTask(row.key);
-    select(row.session);
+    // Only Monitor's own sessions have a place in the address.
+    select(monitor.sessions.some(({ key }) => key === row.session?.key) ? row.session : null);
     if (terminal === null) return;
     desk.showTerminal(row.key, terminal);
     desk.terminal(terminal).focus();
   };
 
+  if (unusable && !state.tasks?.length) return state.tasks === null ? unusable.unknown : unusable.withoutTasks;
   return (
-    <main id="main" data-work-status-surface data-work-screen aria-busy={!isKnown} className="topology-ui-scale flex h-full min-h-0 flex-col bg-[color:var(--color-elevated)] text-[color:var(--color-text-primary)]">
+    <main id="main" onFocus={onFocus} data-work-status-surface data-work-screen aria-busy={!isKnown} className="topology-ui-scale flex h-full min-h-0 flex-col bg-[color:var(--color-elevated)] text-[color:var(--color-text-primary)]">
       <PageHeaderBar frame="panes" title={t('screen')} meta={chooseRepository} />
       <div className="flex min-h-0 flex-1">
       <WorkList
@@ -148,13 +177,14 @@ export default function WorkScreen({ monitor, notice, chooseRepository }: { moni
           desk={desk}
           state={state}
           isListed={shown.session?.agent.isListed === true}
+          hasAnswered={state.answeredBack.has(agentTerminalOf(shown.task)?.id ?? '')}
           nowMs={nowMs}
           onLeave={() => list.current?.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(shown.key)}"]`)?.focus()}
         />
       ) : isShown ? (
         // With no task the box has the typing focus on arrival, as from a press; the first press on New then counts as another.
         <section aria-label={t('new')} data-testid="work-new-task" className="flex min-w-0 flex-1 flex-col items-center justify-center bg-[color:var(--color-canvas)] px-5">
-          <TaskBox boxKey={NEW_TASK} repositoryPath={monitor.root} word={t('start')} presses={presses > 0 ? presses + 1 : Number(work.rows.length === 0)} desk={desk} state={state} nowMs={nowMs} />
+          <TaskBox boxKey={NEW_TASK} repositoryPath={monitor.root} unusable={unusable?.says} word={t('start')} presses={presses > 0 ? presses + 1 : Number(work.rows.length === 0)} desk={desk} state={state} nowMs={nowMs} />
         </section>
       ) : null}
       </div>

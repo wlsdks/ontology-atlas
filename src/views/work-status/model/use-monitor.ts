@@ -23,7 +23,7 @@ import {
 import { EMPTY_SESSION_REGISTRY, forgetSessions, numbersOnly, registerSessions, withoutSessionNames, type SessionRegistry } from '@/shared/lib/work-status/signals/session-registry';
 import { whyProcessesUnread } from '@/shared/lib/work-status/processes-refused';
 import type { WorkStatusSnapshot, WorktreePulse, WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
-import { useAgentSessions } from '@/shared/lib/work-status/use-agent-sessions';
+import { STARTED_TASKS_ALONE, useAgentSessions } from '@/shared/lib/work-status/use-agent-sessions';
 import { useStepsReadEnabled, useStepsReadSwitch } from '@/shared/lib/work-status/use-steps-read';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 
@@ -35,6 +35,7 @@ import { useCommandReads } from './use-command-reads';
 import { useFilePulse } from './use-file-pulse';
 import { useRunningBoard } from './use-running-board';
 import { useStepTrail } from './use-step-trail';
+import { useTaskSessions } from './use-task-sessions';
 import { usePageVisible, useReadClock } from './use-visible-clock';
 import { useWorktreeActivity } from './use-worktree-activity';
 import { useWorktreeLoad, type LoadSampleEvent } from './use-worktree-load';
@@ -163,10 +164,12 @@ export interface MonitorRead {
   search: MonitorSearch;
   /** When the snapshot was read, while later reads of it are late or come without the processes. */
   heldSinceMs?: number | null;
+  /** `root` can be read; otherwise only the tasks Atlas started are, and nothing is said of any repository. */
+  isUsable?: boolean;
 }
 
 /** Every read, held answer and move of Monitor for one repository: what its four tabs draw from. */
-export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, heldSinceMs = null }: MonitorRead): Monitor {
+export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, heldSinceMs = null, isUsable = true }: MonitorRead): Monitor {
   const navigate = useNavigate({ from: '/$locale' });
   const address = useMemo(() => addressOf(search), [search]);
   const visible = usePageVisible();
@@ -181,7 +184,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   const loadOn = useLoadReadEnabled();
   const steps = useStepsReadEnabled();
   useStepsReadSwitch(steps);
-  const sessionList = useAgentSessions(readyRoot, list, names, undefined, steps);
+  const sessionList = useAgentSessions(isUsable ? readyRoot : STARTED_TASKS_ALONE, list, names, undefined, steps);
   const pulse = useFilePulse(readyRoot, worktreeIds, pulseOn);
   const pulseRecord = useMemo<Readonly<Record<string, WorktreePulse>> | null>(
     () => (pulse.status === 'read' ? Object.fromEntries(pulse.worktrees) : null),
@@ -197,7 +200,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   const chatWaitMap = useSyncExternalStore(chatWaits.subscribe, chatWaits.read, chatWaits.readServer);
   const chatAsks = useMemo(() => waitsOf(chatWaitMap, vaultRoot), [chatWaitMap, vaultRoot]);
   // NUL never occurs in a command, so a heredoc's own lines survive the round trip.
-  const commandsKey = commandsToRead(chatAsks, sessionList.rows).join('\0');
+  const commandsKey = commandsToRead(chatAsks, [...sessionList.rows, ...sessionList.inTasks]).join('\0');
   const commands = useMemo(() => (commandsKey ? commandsKey.split('\0') : []), [commandsKey]);
   const commandReads = useCommandReads(commands, visible);
   const seen = useSyncExternalStore(runningSeen.subscribe, runningSeen.read, runningSeen.read);
@@ -207,6 +210,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
     () => ({ nowMs: boardAtMs, worktrees, sessions: sessionList.rows, activity, pulse: pulseRecord, waits: chatAsks, commandReads, seen }),
     [boardAtMs, worktrees, sessionList.rows, activity, pulseRecord, chatAsks, commandReads, seen],
   );
+  const inTasks = useTaskSessions(sessionList.inTasks, input, list && names);
   const [loadMemory, setLoadMemory] = useState(EMPTY_RUNNING_MEMORY);
   const [held, setHeld] = useState(false);
   // The list is what a hand holds: on another tab nothing is held, however the person left it.
@@ -257,7 +261,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   const map = useMemo(() => mapOfRepository(vaultRoot, codeFolder, worktrees.map(worktree => worktree.path)), [vaultRoot, codeFolder, worktrees]);
   const gitOpensHere = useMemo(() => isInMainCheckout(vaultRoot, worktrees), [vaultRoot, worktrees]);
   const platform = platformOf(snapshot);
-  const reading = snapshot === null || (sessionList.status === 'pending' && processesUnread === null);
+  const reading = (isUsable && snapshot === null) || (sessionList.status === 'pending' && processesUnread === null);
   const [focusPort, setFocusPort] = useState<Monitor['focusPort']>(null);
   const go = useMonitorGo(address, setFocusPort);
   useAddressCorrections(address, search, { reading: reading || processesUnread !== null, sessions, platform }, go);
@@ -278,6 +282,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
     board,
     waits,
     sessions,
+    inTasks,
     address,
     selected: sessions.find(session => session.key === address.session) ?? null,
     focusPort: address.tab === 'resources' ? focusPort : null,

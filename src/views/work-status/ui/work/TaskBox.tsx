@@ -10,6 +10,8 @@ export interface TaskBoxProps {
   task?: StartedTask;
   /** Any folder of the repository the task starts in. */
   repositoryPath: string;
+  /** Why nothing can start there. */
+  unusable?: string;
   word: string;
   presses: number;
   desk: WorkDesk<OpenTerminal>;
@@ -18,7 +20,7 @@ export interface TaskBoxProps {
 }
 
 /** The box as the desk keeps it. */
-export function TaskBox({ boxKey, task, repositoryPath, word, presses, desk, state, nowMs }: TaskBoxProps) {
+export function TaskBox({ boxKey, task, repositoryPath, unusable, word, presses, desk, state, nowMs }: TaskBoxProps) {
   const start = async () => {
     const started = await desk.startBox(boxKey, repositoryPath);
     const listed = started && desk.read().open === started ? desk.read().tasks?.find(({ id }) => id === started) : null;
@@ -33,7 +35,8 @@ export function TaskBox({ boxKey, task, repositoryPath, word, presses, desk, sta
       word={word}
       presses={presses}
       onEdit={(patch) => desk.editBox(boxKey, patch)}
-      onPreview={() => desk.previewBox(boxKey, repositoryPath)}
+      unusable={unusable}
+      onPreview={async () => unusable === undefined && desk.previewBox(boxKey, repositoryPath)}
       onStart={() => void start()}
     />
   );

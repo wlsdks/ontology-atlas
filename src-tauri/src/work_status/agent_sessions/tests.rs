@@ -375,7 +375,7 @@ fn switching_names_off_drops_every_name_held() {
 fn processes_the_system_refused_are_said_apart_from_a_list_that_is_never_run() {
     let folder = std::env::temp_dir();
     super::set_reading(true);
-    let ask = || super::sessions_read(&folder, None, &folder, Some(7), false);
+    let ask = || super::sessions_read(&super::Folders::default(), None, &folder, Some(7), false);
     let answer = serde_json::to_value(ask().expect("an answer")).expect("it serializes");
     if cfg!(target_os = "macos") {
         assert_eq!(
@@ -440,7 +440,7 @@ mod with_posix_paths {
 
     use super::super::parse::{ListedSession, SessionState, parse_sessions};
     use super::super::session_files::Follower;
-    use super::super::{ReadStatus, Reader, joined, rows, worktree_folders};
+    use super::super::{AllFolders, ReadStatus, Reader, joined, rows, worktree_folders};
     use super::super::{SeenSession, SessionRow};
     use super::{PLANTED, entry};
 
@@ -520,11 +520,53 @@ mod with_posix_paths {
         );
     }
 
+    /// The page may only learn of a session outside the repository when Atlas started its task: none
+    /// beside the task's folder, and none whose path only begins like it.
+    #[test]
+    fn outside_the_repository_a_session_counts_only_in_the_folder_of_an_open_task() {
+        let task = |folder: &str, id: &str| (PathBuf::from(folder), id.to_string());
+        let folders = AllFolders::of(
+            vec![task("/repo", "main"), task("/repo/.worktrees/fix", "fix")],
+            &[
+                task("/other/.worktrees/send", "task-1"),
+                // The repository lists this folder itself.
+                task("/repo/.worktrees/fix", "task-2"),
+            ],
+        );
+        let places = [
+            "/repo",
+            "/repo/.worktrees/fix",
+            "/other/.worktrees/send",
+            "/other/.worktrees/send/src",
+            "/other",
+            "/other/.worktrees",
+            "/other/.worktrees/other",
+            "/other/.worktrees/send-again",
+            "/elsewhere",
+        ];
+        let sessions: Vec<SeenSession> = (41..50).map(|pid| (pid, Some(1_700_000_000))).collect();
+        let list = (41..).zip(places);
+        let list = list.map(|(pid, folder)| listed(pid, 1_700_000_037_000, folder));
+        let mut reader = Reader::switched_on();
+        reader.take(ReadStatus::Read, list.collect());
+        let read = reader.answer(&sessions, &folders, None, true);
+        let told = |rows: Option<Vec<SessionRow>>| -> Vec<(u32, String)> {
+            let rows = rows.into_iter().flatten();
+            rows.map(|row| (row.pid, row.worktree_id)).collect()
+        };
+        let place = |pid: u32, id: &str| (pid, id.to_string());
+        assert_eq!(told(read.rows), [place(41, "main"), place(42, "fix")]);
+        assert_eq!(
+            told(read.in_tasks),
+            [place(43, "task-1"), place(44, "task-1")]
+        );
+    }
+
     /// The page sends back the serial it holds; while nothing changed it gets no rows, so none is
     /// cloned or serialized.
     #[test]
     fn an_unchanged_answer_carries_its_serial_and_no_rows() {
-        let worktrees = [(PathBuf::from("/repo"), "main".to_string())];
+        let worktrees = AllFolders::of(vec![(PathBuf::from("/repo"), "main".to_string())], &[]);
         let sessions = [(41, Some(1_700_000_000))];
         let waiting = || vec![listed(41, 1_700_000_037_000, "/repo")];
         let mut reader = Reader::switched_on();
@@ -1339,7 +1381,7 @@ mod for_git {
 
     use super::super::for_git::{cut, worktree_at};
     use super::super::parse::parse_sessions;
-    use super::super::{ReadStatus, Reader, joined, now_ms, targets, worktree_folders};
+    use super::super::{AllFolders, ReadStatus, Reader, joined, now_ms, targets, worktree_folders};
     use super::PLANTED;
     use crate::test_folder::TestFolder;
     use crate::work_status::open_worktree;
@@ -1413,7 +1455,12 @@ mod for_git {
 
         fn answer(&mut self, top: &Path, held: Option<u64>) -> Value {
             let worktrees = worktree_folders(top);
-            let read = self.reader.answer(&self.sessions, &worktrees, held, false);
+            let read = self.reader.answer(
+                &self.sessions,
+                &AllFolders::of(worktrees.clone(), &[]),
+                held,
+                false,
+            );
             let worktree = worktree_at(top, &worktrees);
             serde_json::to_value(cut(read, worktree.as_deref())).expect("an answer")
         }
@@ -1564,9 +1611,12 @@ mod for_git {
             .follower
             .read(&targets(&followed), &[home], &worktrees, now_ms());
 
-        let monitors = planted
-            .reader
-            .answer(&planted.sessions, &worktrees, None, true);
+        let monitors = planted.reader.answer(
+            &planted.sessions,
+            &AllFolders::of(worktrees.clone(), &[]),
+            None,
+            true,
+        );
         let row = serde_json::to_value(monitors.rows).expect("rows")[0].clone();
         assert_eq!(row["name"], PLANTED);
         assert_eq!(row["model"], PLANTED);

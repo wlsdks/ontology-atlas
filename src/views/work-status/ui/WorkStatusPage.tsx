@@ -38,6 +38,7 @@ import { TimelineTab } from './timeline/TimelineTab';
 import { WorkshopPreviewStage } from './WorkshopPreviewStage';
 import { WorkStatusReads } from './WorkStatusReads';
 import { WorkStatusStage } from './WorkStatusStage';
+import type { UnusableFolder } from './work/WorkScreen';
 import { WorktreesTab } from './worktrees/WorktreesTab';
 
 const subscribe = () => () => {};
@@ -112,34 +113,41 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
     </main>
   );
 
+  /** A folder that cannot be read takes the place of a new task alone: the tasks started before stay in reach. */
+  const beside = (page: ReactNode, says: string) =>
+    WorkScreen && search.view === undefined ? <StartedTasks root={root ?? ''} vaultRoot={vaultRoot} search={search} chooseButton={chooseButton} unusable={{ says, withoutTasks: page, unknown: stagePage(null) }} /> : page;
+
   // The exported page and the first client frame hold the header alone; the bridge answers after hydration.
   if (!native || !rootKnown) return stagePage(null);
   const choose = () => void chooseRepository();
   const readAgain = () => setReadAttempt(attempt => attempt + 1);
   const status = failure === 'late' && snapshot === null ? 'late' : failure === 'failed' ? 'unreadable' : snapshot?.status;
   if (!root || isUngranted(status) || (readPending && previewHeld)) {
-    return stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} ungrantedRoot={root && isUngranted(status) ? snapshot?.root || root : undefined} newerGrants={status === 'ungranted-newer'} onChoose={choose} onChooseOther={choose} onConnected={readAgain} />);
+    return beside(
+      stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} ungrantedRoot={root && isUngranted(status) ? snapshot?.root || root : undefined} newerGrants={status === 'ungranted-newer'} onChoose={choose} onChooseOther={choose} onConnected={readAgain} />),
+      root ? t('startWork.cannot.ungranted', { folder: folderName(snapshot?.root || root) }) : t('startWork.cannot.none'),
+    );
   }
   const folder = folderName(snapshot?.root || root);
-  if (status === 'git-missing') return stagePage(<WorkStatusStage state="git-missing" title={git('install.title')} body={git('install.body')} />);
+  if (status === 'git-missing') return beside(stagePage(<WorkStatusStage state="git-missing" title={git('install.title')} body={git('install.body')} />), t('startWork.cannot.gitMissing'));
   // A read that failed and a folder that is not a repository both end in choosing the folder again.
   const chooseAgain = { label: connect('chooseOther'), onClick: choose, icon: <FolderGit2 size={ICON_SIZE.md} aria-hidden />, testId: 'work-status-choose' };
   if (status === 'unreadable') {
-    return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="unreadable" title={t('unreadable', { repo: folder })} body={t('unreadableBody')} action={chooseAgain} />);
+    return beside(stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="unreadable" title={t('unreadable', { repo: folder })} body={t('unreadableBody')} action={chooseAgain} />), t('startWork.cannot.unread', { folder }));
   }
   const againAction = { label: t('readAgain'), onClick: readAgain, icon: <RefreshCw size={ICON_SIZE.md} aria-hidden />, testId: 'work-status-read-again' };
   if (status === 'late') {
-    return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="late" title={t('unreadable', { repo: folder })} body={t('lateBody')} action={againAction} />, chooseButton);
+    return beside(stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="late" title={t('unreadable', { repo: folder })} body={t('lateBody')} action={againAction} />, chooseButton), t('startWork.cannot.unread', { folder }));
   }
   if (status === 'git-refused') {
-    return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="git-refused" title={t('gitRefused', { repo: folder })} body={t('gitRefusedBody')} action={againAction} />, chooseButton);
+    return beside(stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="git-refused" title={t('gitRefused', { repo: folder })} body={t('gitRefusedBody')} action={againAction} />, chooseButton), t('startWork.cannot.unread', { folder }));
   }
   // Nothing was connected or picked, and the open folder holds no repository: the first connection is made here.
   if (status === 'not-repository' && chosen === null && bound.root === null) {
-    return stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} onChoose={choose} onChooseOther={choose} onConnected={readAgain} />);
+    return beside(stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} onChoose={choose} onChooseOther={choose} onConnected={readAgain} />), t('startWork.cannot.none'));
   }
   if (status === 'not-repository') {
-    return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="not-repository" title={t('notRepository', { folder })} body={t('notRepositoryBody')} action={chooseAgain} />);
+    return beside(stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="not-repository" title={t('notRepository', { folder })} body={t('notRepositoryBody')} action={chooseAgain} />), t('startWork.cannot.notRepository', { folder }));
   }
 
   return (
@@ -157,6 +165,12 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
       chooseButton={chooseButton}
     />
   );
+}
+
+/** The tasks Atlas started, where no repository can be read. Nothing else is read, and none of the folder's name is said of them. */
+function StartedTasks({ unusable, chooseButton, ...read }: Pick<MonitorRead, 'root' | 'vaultRoot' | 'search'> & { unusable: UnusableFolder; chooseButton: ReactNode }) {
+  const monitor = useMonitor({ ...read, snapshot: null, codeFolder: null, isUsable: false });
+  return WorkScreen && <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={null} chooseRepository={chooseButton} unusable={unusable} /></Suspense>;
 }
 
 /** The system whose missing reads leave this tab with nothing to draw but that fact. */

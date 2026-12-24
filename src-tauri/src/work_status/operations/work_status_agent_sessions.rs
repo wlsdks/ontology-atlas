@@ -5,7 +5,7 @@ use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject};
 use serde::Deserialize;
 
 use crate::work_status::agent_processes::of_now;
-use crate::work_status::agent_sessions::{SessionsRead, list_is_on, sessions_read};
+use crate::work_status::agent_sessions::{Folders, SessionsRead, list_is_on, sessions_read};
 use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::running::Running;
 
@@ -17,7 +17,8 @@ pub(crate) struct WorkStatusAgentSessions;
 #[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct WorkStatusAgentSessionsInput {
-    pub(crate) repository_path: AskedRepository,
+    /// None asks for the started tasks alone, where the page has no repository to read.
+    pub(crate) repository_path: Option<AskedRepository>,
     /// The serial of the answer the page holds, a plain integer and nothing else: an answer that
     /// has not changed since comes without rows.
     pub(crate) read_serial: Option<u64>,
@@ -28,7 +29,7 @@ pub(crate) struct WorkStatusAgentSessionsInput {
 
 impl Operation for WorkStatusAgentSessions {
     const NAME: &'static str = "work_status_agent_sessions";
-    const SUMMARY: &'static str = "What each Claude Code session in the repository's worktrees says of itself (waiting, working or done), and how the last read of the list went.";
+    const SUMMARY: &'static str = "What each Claude Code session in the repository's worktrees, or in the folder of a task Atlas started whose terminal is open here, says of itself (waiting, working or done), and how the last read of the list went.";
 }
 
 impl Fetch for WorkStatusAgentSessions {
@@ -38,7 +39,7 @@ impl Fetch for WorkStatusAgentSessions {
     type Failure = Infallible;
 
     fn subject(input: &WorkStatusAgentSessionsInput) -> Option<Subject> {
-        Some(input.repository_path.subject())
+        input.repository_path.as_ref().map(AskedRepository::subject)
     }
 }
 
@@ -48,16 +49,22 @@ impl Fetches<WorkStatusAgentSessions> for Running {
         input: WorkStatusAgentSessionsInput,
         budget: &Budget,
     ) -> Result<Option<SessionsRead>, Halt<Infallible>> {
-        let Ok(root) = input.repository_path.granted() else {
-            return Ok(None);
+        let root = match input.repository_path.map(|asked| asked.granted()) {
+            Some(Ok(root)) => Some(root),
+            Some(Err(_)) => return Ok(None),
+            None => None,
         };
         if !list_is_on() {
             return Ok(None);
         }
         let agents = of_now(self.agents_outside(&self.agent_pids(), budget)?);
+        let folders = Folders {
+            root,
+            tasks: self.open_task_folders(),
+        };
         let read = || {
             sessions_read(
-                &root,
+                &folders,
                 agents.as_deref(),
                 self.data_folder.as_deref()?,
                 input.read_serial,

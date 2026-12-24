@@ -16,11 +16,14 @@ const [first, second] = ['first', 'second'].map((id, index): StartedTask => ({ .
 
 let listed = [first, second];
 
+const focusOf = vi.hoisted(() => new Map<string, () => void>());
+// The stage's own words and the desk are what counts here, not the drawing of a terminal.
+vi.mock('@/widgets/terminal', async (original) => ({ ...(await original<object>()), TerminalPane: () => <textarea aria-label="terminal" /> }));
 vi.mock('./desk', async () => {
   const { createWorkDesk } = await import('../../model/work/work-desk');
   const { scriptedStartedWork } = await import('@/shared/lib/started-work/started-work.fixture');
   const link = scriptedStartedWork({ list: async () => ({ is: 'done', value: listed }) });
-  return { workDesk: createWorkDesk({ link, open: () => ({ library: { cols: 1, rows: 1 }, focus: vi.fn(), close: vi.fn() }), end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => 'box' }) };
+  return { workDesk: createWorkDesk({ link, open: (id) => ({ library: { cols: 1, rows: 1 }, focus: () => focusOf.get(id)?.(), close: vi.fn() }), end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => 'box' }) };
 });
 
 afterEach(cleanup);
@@ -122,4 +125,73 @@ it('keeps the typing in the box as New is pressed on a screen without a task', a
   fireEvent.click(screen.getByTestId('work-new'));
   expect(box).toHaveFocus();
   listed = [first, second];
+});
+
+const screenOf = (monitor: Monitor = monitorOf({}), unusable?: Parameters<typeof WorkScreen>[0]['unusable']) => (
+  <IntlProvider locale="en" messages={en}>
+    <WorkScreen monitor={monitor} notice={null} chooseRepository={null} unusable={unusable} />
+  </IntlProvider>
+);
+const words = en.workStatus.startWork;
+
+it('keeps the tasks and the one in front beside a folder that cannot be used', async () => {
+  const unusable = { says: 'plain is not a Git repository', withoutTasks: <p>whole stage</p>, unknown: null };
+  listed = [first];
+  await workDesk.refresh();
+  const { unmount } = render(screenOf(monitorOf({ sessions: [] }), unusable));
+  fireEvent.click(screen.getAllByTitle('first')[0]!);
+  expect(await screen.findByTestId('work-task')).toHaveAttribute('data-task', 'first');
+  fireEvent.click(screen.getByTestId('work-new'));
+  expect(screen.getByRole('alert')).toHaveTextContent(unusable.says);
+  unmount();
+  listed = [];
+  await workDesk.refresh();
+  render(screenOf(monitorOf({}), unusable));
+  expect(screen.getByText('whole stage')).toBeInTheDocument();
+});
+
+const ended = { id: 't-ended', kind: 'claude', isRunning: true, agent: { is: 'ended', status: 0 } } as const;
+
+it.each([
+  ['was never sent', { holdsMessage: true, unsent: 'fix login' }, words.agentEndedUnsent],
+  ['may have been sent and no conversation was seen', { unsent: 'fix login' }, words.agentEndedUnseen],
+  ['began a conversation', {}, words.agentEnded],
+])('says of an agent that ended after its message %s only what is known', async (_, over, says) => {
+  listed = [{ ...first, canContinue: true, terminals: [ended], ...over }];
+  await workDesk.refresh();
+  render(screenOf());
+  fireEvent.click(screen.getAllByTitle('first')[0]!);
+  const strip = await screen.findByTestId('work-agent-ended');
+  expect(strip).toHaveTextContent(says);
+  expect(strip.textContent!.includes('fix login')).toBe(says === words.agentEndedUnseen);
+});
+
+it('stops saying the conversation was not found once the new one has an answer', async () => {
+  const running = { ...ended, id: 't-new', agent: { is: 'running' } } as const;
+  listed = [{ ...first, conversationNotFound: true, terminals: [running] }];
+  await workDesk.refresh();
+  const { rerender } = render(screenOf());
+  fireEvent.click(screen.getAllByTitle('first')[0]!);
+  expect(await screen.findByTestId('work-not-found')).toBeInTheDocument();
+  rerender(screenOf(choosing(first, { model: 'claude-opus' })));
+  expect(screen.queryByTestId('work-not-found')).toBeNull();
+});
+
+it('gives the terminal its focus back on return, and only where the person had it there', async () => {
+  const focus = vi.fn();
+  focusOf.set('t-live', focus);
+  listed = [{ ...first, terminals: [{ ...ended, id: 't-live', agent: { is: 'running' } }] }];
+  await workDesk.refresh();
+  const one = render(screenOf());
+  fireEvent.click(screen.getAllByTitle('first')[0]!);
+  (await screen.findByLabelText('terminal')).focus();
+  one.unmount();
+  focus.mockClear();
+  const two = render(screenOf());
+  expect(focus).toHaveBeenCalledOnce();
+  screen.getByTestId('work-new').focus();
+  two.unmount();
+  focus.mockClear();
+  render(screenOf());
+  expect(focus).not.toHaveBeenCalled();
 });

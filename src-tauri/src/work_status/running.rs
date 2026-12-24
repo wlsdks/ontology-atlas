@@ -8,6 +8,7 @@ use tauri::{AppHandle, Manager, Runtime};
 use atlas_contract::{Budget, Late, Reading, Why};
 use machine_calls::process_key::ProcessKey;
 use machine_facts::{Known, MachineFacts, ProcessTable};
+use started_work::StartedWork;
 
 use crate::acp::session::{AcpSessions, HostedAgent};
 
@@ -23,6 +24,8 @@ trait AtlasAgents: Send + Sync {
     fn hosted_agents(&self) -> Vec<HostedAgent>;
     /// Each one that ended so lately that a table of processes may still name it.
     fn ended_lately(&self) -> Vec<ProcessKey>;
+    /// The folder and id of each task Atlas started whose terminal it holds open now.
+    fn open_task_folders(&self) -> Vec<(PathBuf, String)>;
 }
 
 impl<R: Runtime> AtlasAgents for AppHandle<R> {
@@ -32,6 +35,19 @@ impl<R: Runtime> AtlasAgents for AppHandle<R> {
 
     fn ended_lately(&self) -> Vec<ProcessKey> {
         self.state::<AcpSessions>().ended_lately()
+    }
+
+    fn open_task_folders(&self) -> Vec<(PathBuf, String)> {
+        // A system without terminals lists no task.
+        let started = self.try_state::<StartedWork>();
+        let tasks = started
+            .and_then(|work| work.list().ok())
+            .unwrap_or_default();
+        let open = tasks
+            .into_iter()
+            .filter(|task| task.terminals.iter().any(|terminal| terminal.is_running));
+        open.map(|task| (task.folder, task.id.to_string()))
+            .collect()
     }
 }
 
@@ -56,6 +72,10 @@ impl Running {
 
     pub(super) fn hosted_agents(&self) -> Vec<HostedAgent> {
         self.agents.hosted_agents()
+    }
+
+    pub(super) fn open_task_folders(&self) -> Vec<(PathBuf, String)> {
+        self.agents.open_task_folders()
     }
 
     pub(super) fn agent_pids(&self) -> Vec<u32> {

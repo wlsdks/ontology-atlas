@@ -175,6 +175,11 @@ session list, and on macOS Monitor reads it:
   Atlas could not read which programs run. A switch that did not reach the app is
   sent again before each ask, and until then the read counts as failed. Where the list is never
   read, on Windows and Linux, the answer stays `unsupported`.
+- **Whose.** Sessions in the repository's worktrees. In a build with Work, also
+  those in the folder of a task Atlas started whose terminal is open here,
+  whichever project is shown: Work alone draws them, on the task's own row.
+  Rust takes the folders from its own list; the page sends none
+  ([the decision](../records/decisions/2026-12-25-work-reads-its-own-tasks-in-any-project-96a5599f-9c14-49cf-92c5-775b32cf7c8e.md)).
 - **What is kept.** For each session: its process id, its folder, its start,
   what it says of itself and, while **Show session names** is on, its name.
   Its ids are dropped as the list is parsed and reach nothing that is kept. A

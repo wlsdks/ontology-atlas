@@ -563,6 +563,14 @@
     "notStarted": "Did not start",
     "closeAsk": "Something may be running in this terminal. Closing it ends that too.",
     "closeNow": "Close",
-    "stillRun": "{count, plural, one {# program did not end and is} other {# programs did not end and are}} still running."
+    "stillRun": "{count, plural, one {# program did not end and is} other {# programs did not end and are}} still running.",
+    "agentEndedUnseen": "Claude Code ended, and no conversation was seen. Continue opens it again. Your first message is below to copy if you still need it.",
+    "cannot": {
+      "none": "Choose a code folder to start new work.",
+      "ungranted": "Choose {folder} again to start new work in it.",
+      "notRepository": "{folder} is not a Git repository, so no new work can start here. Choose another folder.",
+      "gitMissing": "Git is not on this computer, so no new work can start.",
+      "unread": "{folder} could not be read just now, so no new work can start. Choose another folder, or come back in a moment."
+    }
   }
 }

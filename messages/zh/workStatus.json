@@ -563,6 +563,14 @@
     "notStarted": "未能开始",
     "closeAsk": "这个终端里可能有程序正在运行。关闭后它也会结束。",
     "closeNow": "关闭",
-    "stillRun": "有 {count} 个程序没有结束，仍在运行。"
+    "stillRun": "有 {count} 个程序没有结束，仍在运行。",
+    "agentEndedUnseen": "Claude Code 已结束，但没有看到对话。点“继续”会重新打开。你最初写的消息在下面，需要的话请复制。",
+    "cannot": {
+      "none": "请选择代码文件夹来开始新工作。",
+      "ungranted": "要在 {folder} 中开始新工作，请重新选择该文件夹。",
+      "notRepository": "{folder} 不是 Git 仓库，无法在这里开始新工作。请选择其他文件夹。",
+      "gitMissing": "这台电脑上没有 Git，无法开始新工作。",
+      "unread": "现在无法读取 {folder}，不能开始新工作。请选择其他文件夹，或稍后再来。"
+    }
   }
 }

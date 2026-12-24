@@ -9,7 +9,7 @@ use serde::Serialize;
 use super::super::agent_processes::AgentProcess;
 use super::super::worktrees::normalize;
 use super::parse::SessionState;
-use super::{SessionRow, SessionsRead, read_held, worktree_folders};
+use super::{Folders, SessionRow, SessionsRead, read_held, worktree_folders};
 
 /// What a commit has to know of a session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -47,7 +47,11 @@ pub(crate) fn agents_here(
     working_folder: &Path,
     held_serial: Option<u64>,
 ) -> Option<AgentsHere> {
-    let read = read_held(top, processes, working_folder, held_serial, false, false)?;
+    let asked = Folders {
+        root: Some(top.to_path_buf()),
+        ..Folders::default()
+    };
+    let read = read_held(&asked, processes, working_folder, held_serial, false, false)?;
     let worktree = worktree_at(top, &worktree_folders(top));
     Some(cut(read, worktree.as_deref()))
 }

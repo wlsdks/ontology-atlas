@@ -78,6 +78,40 @@ describe('the desk', () => {
     expect(desk.read().refusal).toBeNull();
   });
 
+  it('closes a terminal Claude Code left for good, though Rust lists it on', async () => {
+    const left = { ...endedClaude, id: 't0', isRunning: false };
+    const { desk, link } = deskOver([{ ...startedTask, terminals: [left, claude] }]);
+    await desk.refresh();
+    await desk.closeTerminal('t0');
+    vi.mocked(link.list).mockResolvedValue({ is: 'done', value: [{ ...startedTask, terminals: [left, claude] }] });
+    await desk.refresh();
+    expect(desk.read().tasks![0]!.terminals.map(({ id }) => id)).toEqual(['t1']);
+  });
+
+  it('clears the terminals Continue left behind once the conversation is there, and none a program may run in', async () => {
+    const left = (id: string): TaskTerminal => ({ ...endedClaude, id });
+    const { desk, runsProgram } = deskOver([{ ...startedTask, terminals: [left('busy'), left('idle'), claude] }]);
+    runsProgram.mockImplementation(async (id?: string) => id === 'busy');
+    const shownIds = () => desk.read().tasks![0]!.terminals.map(({ id }) => id);
+    await desk.refresh();
+    await desk.tidyTabs();
+    expect(shownIds(), 'nothing of the new conversation was seen yet').toHaveLength(3);
+    desk.sawAgents(new Map([[startedTask.id, 'works']]));
+    await desk.tidyTabs();
+    expect(shownIds()).toEqual(['busy', 't1']);
+  });
+
+  it('drops a branch name typed for one project when another is chosen, and keeps the sentence', async () => {
+    const { desk } = deskOver([]);
+    const look = (root: string) => desk.keepLook({ root } as Parameters<typeof desk.keepLook>[0]);
+    look('/code/shop');
+    desk.editBox(NEW_TASK, { text: 'fix login', branch: 'mine' });
+    look('/code/shop');
+    expect(desk.read().boxes[NEW_TASK]).toMatchObject({ branch: 'mine' });
+    look('/code/other');
+    expect(desk.read().boxes[NEW_TASK]).toMatchObject({ text: 'fix login', branch: null });
+  });
+
   it('drops an answer that a later question overtook', async () => {
     const answers: ((tasks: StartedTask[]) => void)[] = [];
     const { desk } = deskOver([], { list: () => new Promise<Told<StartedTask[]>>((resolve) => void answers.push((value) => resolve({ is: 'done', value }))) });

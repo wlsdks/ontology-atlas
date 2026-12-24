@@ -1294,7 +1294,10 @@ mod steps_lease {
         drop(guard);
         let ask = |steps| {
             sessions_read(
-                &plants.repo,
+                &crate::work_status::agent_sessions::Folders {
+                    root: Some(plants.repo.clone()),
+                    tasks: Vec::new(),
+                },
                 Some(std::slice::from_ref(&process)),
                 &plants.repo,
                 None,
