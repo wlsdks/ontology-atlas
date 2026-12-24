@@ -98,13 +98,7 @@ use app_shell::window::{
     show_main_window,
 };
 pub(crate) use project_source::run_source_git;
-use vault::location::default_vault_parent_dir;
-pub(crate) use vault::scope::{
-    canonical_root, canonical_source_root, resolve_existing_inside, vault_root_rejection,
-};
-#[cfg(not(unix))]
-pub(crate) use vault::scope::{resolve_directory_target_inside, resolve_write_target_inside};
-use vault::watch::VaultWatcherState;
+use vault::VaultWatcherState;
 #[cfg(target_os = "macos")]
 use webview_verify::stays_out_of_sight;
 pub(crate) use webview_verify::write_verify_line;
@@ -194,7 +188,7 @@ pub fn run_embed_worker() -> i32 {
 pub fn run() {
     #[cfg(target_os = "macos")]
     raise_open_file_limit();
-    install_panic_logger(open_vault::layout::withholds_message);
+    install_panic_logger(open_vault::withholds_message);
     // Malloc read it as the process started, and git, hooks, npm and agents must not run under it.
     system_calls::environment::remove_before_any_thread(MALLOC_LARGE_CACHE_ENV);
     if let Some(path) = std::env::var_os("PATH") {
@@ -263,7 +257,7 @@ pub fn run() {
     }
 
     #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
-    let mut app = builder
+    let mut app = open_vault::manage(builder)
         // Outside the vault, at `Info`: what the app did, never vault content, prompts or secrets.
         .plugin(
             app_log_levels(tauri_plugin_log::Builder::new())
@@ -295,11 +289,8 @@ pub fn run() {
         )
         .plugin(tauri_plugin_process::init())
         .plugin(app_shell::own_pages::plugin())
-        .manage(VaultWatcherState::telling(|app, root, batch| {
-            app.state::<open_vault::session::HeldFolders>()
-                .folder_changed(root, batch);
-        }))
-        .manage(vault::index::ImproveHistory {
+        .manage(VaultWatcherState::telling(open_vault::folder_changed))
+        .manage(vault::launch::ImproveHistory {
             forget: harness_improve::runtime::forget,
         })
         .manage(app_shell::deep_link::WaitingInstallLink::default())
@@ -308,12 +299,8 @@ pub fn run() {
         .manage(acp::install::adapter::AdapterFetches::default())
         .manage(acp::install::setup::jobs::SetupJobs::default())
         .manage(AcpSessions::default())
-        .manage(open_vault::OpenVaults::default())
-        .manage(open_vault::session::HeldFolders::default())
-        .manage(open_vault::parts_in_flight::PagesTaking::default())
         .manage(git::KeptDates::default())
         .manage(source_search::SourceSearches::default())
-        .manage(open_vault::search::desk::QuestionDesks::default())
         .manage(workarounds::count::CountCache::default())
         .manage(workarounds::fix_worktree::FixStarts::default())
         .manage(workarounds::fix_worktree::FixConversations {
@@ -339,17 +326,9 @@ pub fn run() {
                     webview.label(),
                     acp::session::PageGone::Reloaded,
                 );
-                webview
-                    .state::<open_vault::session::HeldFolders>()
-                    .forget_window(webview.label());
-                webview
-                    .state::<open_vault::OpenVaults>()
-                    .forget_window(webview.label());
+                open_vault::forget_window(webview, webview.label());
                 webview
                     .state::<source_search::SourceSearches>()
-                    .forget_window(webview.label());
-                webview
-                    .state::<open_vault::search::desk::QuestionDesks>()
                     .forget_window(webview.label());
             }
         })
@@ -357,32 +336,17 @@ pub fn run() {
             // Read the grants before any command can run: choose where they persist, and re-grant
             // the app's own vault container plus every vault and code folder a prior launch recorded.
             let app_data = app.path().app_data_dir().ok();
-            vault::grants::initialize(
-                app_data
-                    .as_deref()
-                    .map(|store| vault::grants::GrantRecords {
-                        vaults: store.join("granted-vault-roots.json"),
-                        sources: store.join("granted-source-roots.json"),
-                        app_vault_container: crate::home::home_folder()
-                            .map(|home| default_vault_parent_dir(&home)),
-                    }),
-                |folder| git::find_repo_root(folder).ok().flatten(),
-            );
+            vault::launch::initialize(app_data.as_deref(), |folder| {
+                git::find_repo_root(folder).ok().flatten()
+            });
             if let Some(store) = app_data {
-                vault::last_place::initialize(store.join("last-places.json"));
-                vault::undo_store::initialize(store.join("agent-undo"));
-                // What this launch grants without the list.
-                let mut spared = webview_verify::launch_folders();
-                spared.extend(
-                    crate::home::home_folder()
-                        .map(|home| vault::grants::place_of(&default_vault_parent_dir(&home))),
-                );
+                let launched = webview_verify::launch_folders();
                 if let Some(home) = crate::home::home_folder() {
                     acp::launch::npx_cache::place::load(&store, &home);
                 }
                 let app_data = store.clone();
                 std::thread::spawn(move || {
-                    vault::undo_store::finish_removals(&spared);
+                    vault::launch::finish_removals(launched);
                     acp::install::setup::commands::delete_replaced_node(&app_data);
                 });
                 harness_improve::runtime::commands::install(app.handle(), store);
@@ -457,7 +421,7 @@ pub fn run() {
             {
                 webview_verify::spawn_webview_verify(
                     &window,
-                    vault::grants::grant_launch_vault_root,
+                    vault::launch::grant_launch_vault_root,
                 );
             }
 
@@ -494,9 +458,9 @@ pub fn run() {
             acp::session::acp_permission_verdict,
             acp::session::acp_command_verdict,
             acp::task_baseline::acp_task_baseline_capture,
-            vault::location::pick_vault_directory,
+            vault::commands::pick_vault_directory,
             app_shell::save_text_file::save_text_file,
-            project_source::access::pick_source_directory,
+            vault::commands::pick_source_directory,
             agent_files::scan_agent_files,
             agent_files::read_harness_experiments,
             agent_files::read_harness_experiment_text,
@@ -532,37 +496,37 @@ pub fn run() {
             project_source::screen::propose_project_source,
             project_source::screen::measure_project_source,
             project_source::continuity::inspect_project_source_continuity,
-            vault::walk::list_vault_directory,
-            vault::index::vault_index_status,
-            vault::index::vault_index_sync,
-            vault::index::vault_index_search,
-            vault::index::vault_index_clear,
-            vault::index::vault_index_forget,
-            vault::last_place::last_place_read,
-            vault::last_place::last_place_write,
-            vault::vectors::commands::vault_vectors_probe,
-            vault::vectors::commands::vault_vectors_status,
-            vault::vectors::commands::vault_vectors_prepare,
-            vault::vectors::commands::vault_vectors_stop,
-            vault::vectors::commands::vault_vectors_warm,
-            vault::vectors::commands::vault_vectors_search,
-            vault::vectors::commands::vault_vectors_delete,
-            vault::vectors::commands::vault_vectors_delete_model,
-            vault::vectors::commands::vault_vectors_reveal_model,
-            vault::read::read_vault_text_file,
-            vault::read::read_vault_binary_file,
+            vault::commands::list_vault_directory,
+            vault::commands::vault_index_status,
+            vault::commands::vault_index_sync,
+            vault::commands::vault_index_search,
+            vault::commands::vault_index_clear,
+            vault::commands::vault_index_forget,
+            vault::commands::last_place_read,
+            vault::commands::last_place_write,
+            vault::commands::vault_vectors_probe,
+            vault::commands::vault_vectors_status,
+            vault::commands::vault_vectors_prepare,
+            vault::commands::vault_vectors_stop,
+            vault::commands::vault_vectors_warm,
+            vault::commands::vault_vectors_search,
+            vault::commands::vault_vectors_delete,
+            vault::commands::vault_vectors_delete_model,
+            vault::commands::vault_vectors_reveal_model,
+            vault::commands::read_vault_text_file,
+            vault::commands::read_vault_binary_file,
             source_search::search_source_units,
             source_search::close_source_search,
             source_text::read_source_units,
             source_text::read_source_passage,
-            open_vault::recorded_unknowns::recorded_unknowns,
-            open_vault::recorded_unknowns::recorded_unknown_counts,
-            open_vault::recorded_unknowns::recorded_unknowns_in_texts,
-            open_vault::for_you::for_you_rows,
-            open_vault::for_you::for_you_row_count,
-            open_vault::document_answers::document_answers,
-            open_vault::map_analysis_record::read_map_analysis_record,
-            open_vault::map_analysis_record::widest_mapped_share,
+            open_vault::commands::recorded_unknowns,
+            open_vault::commands::recorded_unknown_counts,
+            open_vault::commands::recorded_unknowns_in_texts,
+            open_vault::commands::for_you_rows,
+            open_vault::commands::for_you_row_count,
+            open_vault::commands::document_answers,
+            open_vault::commands::read_map_analysis_record,
+            open_vault::commands::widest_mapped_share,
             organization::organization_overview,
             organization::organization_meeting_brief,
             organization::organization_chart,
@@ -593,7 +557,7 @@ pub fn run() {
             organization::hand::organization_add_reading,
             organization::hand::organization_set_target,
             organization::hand::organization_undo_hand_write,
-            vault::write::write_vault_text_file,
+            vault::commands::write_vault_text_file,
             vault_agent_tools::vault_agent_apply_held,
             vault_agent_tools::vault_agent_tools_close,
             agent_undo::agent_undo_begin_turn,
@@ -602,20 +566,20 @@ pub fn run() {
             agent_undo::agent_undo_end_turn,
             agent_undo::agent_undo_changes,
             agent_undo::agent_undo_undo,
-            vault::library_collections::write_library_collections,
-            vault::create::create_vault_text_file,
-            open_vault::edit::vault_edit_frontmatter,
-            open_vault::edit::vault_edit_body,
-            open_vault::edit::vault_edit_new_file,
-            open_vault::edit::vault_edit_rename,
-            open_vault::edit::vault_edit_slug,
-            open_vault::edit::vault_edit_check_text,
-            open_vault::edit::vault_edit_text,
-            open_vault::edit::vault_edit_moved_text,
-            open_vault::edit::vault_edit_description,
-            open_vault::edit::vault_edit_evidence_mark,
-            open_vault::edit::vault_edit_patch_preview,
-            vault::note_texts::read_note_texts,
+            vault::commands::write_library_collections,
+            vault::commands::create_vault_text_file,
+            open_vault::commands::vault_edit_frontmatter,
+            open_vault::commands::vault_edit_body,
+            open_vault::commands::vault_edit_new_file,
+            open_vault::commands::vault_edit_rename,
+            open_vault::commands::vault_edit_slug,
+            open_vault::commands::vault_edit_check_text,
+            open_vault::commands::vault_edit_text,
+            open_vault::commands::vault_edit_moved_text,
+            open_vault::commands::vault_edit_description,
+            open_vault::commands::vault_edit_evidence_mark,
+            open_vault::commands::vault_edit_patch_preview,
+            vault::commands::read_note_texts,
             analysis_archive::append_analysis_record,
             meaning_transition_archive::observe_meaning_transition_root,
             meaning_transition_archive::append::append_meaning_transition_bundle,
@@ -624,12 +588,12 @@ pub fn run() {
             meaning_transition_archive::record::meaning_transition_prepare,
             meaning_transition_archive::record::meaning_transition_verify,
             meaning_transition_archive::record::meaning_transition_parse,
-            vault::write::remove_vault_entry,
-            vault::write::ensure_vault_directory,
-            vault::write::vault_path_exists,
-            vault::location::open_vault_in_finder,
+            vault::commands::remove_vault_entry,
+            vault::commands::ensure_vault_directory,
+            vault::commands::vault_path_exists,
+            vault::commands::open_vault_in_finder,
             app_shell::app_log::reveal_app_log_dir,
-            vault::location::ensure_default_vault_parent_dir,
+            vault::commands::ensure_default_vault_parent_dir,
             library::file_hashing::hash_vault_files,
             library::page_write_judgement::wiki_judge_page_write,
             library::round_texts::read_round_texts,
@@ -648,32 +612,32 @@ pub fn run() {
             library::reveal::reveal_vault_file,
             library::reveal::reveal_sources_folder,
             library::dropped::arm_source_drop,
-            vault::watch::start_vault_watch,
-            open_vault::history_stamp::vault_history_stamp,
-            open_vault::listed_folder::read_listed_folder,
-            open_vault::picked_folder::read_picked_folder,
-            open_vault::picked_folder::read_project_outline,
+            vault::commands::start_vault_watch,
+            open_vault::commands::vault_history_stamp,
+            open_vault::commands::read_listed_folder,
+            open_vault::commands::read_picked_folder,
+            open_vault::commands::read_project_outline,
             vault_agent_tools::code_reach::read_code_reach,
-            open_vault::session::open_vault_start,
-            open_vault::session::open_vault_resync,
-            open_vault::session::open_vault_check,
-            open_vault::parts_in_flight::open_vault_part_taken,
-            open_vault::layout::open_vault_layout,
-            open_vault::search::open_vault_search,
-            open_vault::search::open_vault_name_filter,
-            open_vault::search::open_vault_similar_title,
-            open_vault::search::open_vault_rank_projects,
-            open_vault::search::documents::open_vault_rank_documents,
-            open_vault::search::desk::open_vault_question_desk,
-            open_vault::graph_answers::open_vault_reach,
-            open_vault::graph_answers::open_vault_health,
-            open_vault::graph_answers::open_vault_changes,
-            open_vault::validation::open_vault_validation,
-            open_vault::validation::open_vault_line_cite,
-            open_vault::library::open_vault_library,
-            open_vault::evidence::open_vault_evidence_states,
-            open_vault::evidence::open_vault_doc_dates,
-            open_vault::tree_facts::open_vault_tree_facts,
+            open_vault::commands::open_vault_start,
+            open_vault::commands::open_vault_resync,
+            open_vault::commands::open_vault_check,
+            open_vault::commands::open_vault_part_taken,
+            open_vault::commands::open_vault_layout,
+            open_vault::commands::open_vault_search,
+            open_vault::commands::open_vault_name_filter,
+            open_vault::commands::open_vault_similar_title,
+            open_vault::commands::open_vault_rank_projects,
+            open_vault::commands::open_vault_rank_documents,
+            open_vault::commands::open_vault_question_desk,
+            open_vault::commands::open_vault_reach,
+            open_vault::commands::open_vault_health,
+            open_vault::commands::open_vault_changes,
+            open_vault::commands::open_vault_validation,
+            open_vault::commands::open_vault_line_cite,
+            open_vault::commands::open_vault_library,
+            open_vault::commands::open_vault_evidence_states,
+            open_vault::commands::open_vault_doc_dates,
+            open_vault::commands::open_vault_tree_facts,
             app_shell::app_log::log_webview_error,
             secrets::secret_set,
             secrets::secret_status,
@@ -789,7 +753,7 @@ pub fn run() {
         let unfinished = shut_down(shutdown_for(&event), || {
             llm::end_requests_of(None);
             vault_agent_tools::close_window(None);
-            vault::vectors::stop_all_on_exit();
+            vault::launch::stop_all_on_exit();
             automations::map_check::stop_all_on_exit();
             terminate_all_acp_sessions(app_handle);
             if acp::isolation::stop_sign_in().is_err() {
@@ -883,17 +847,9 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
         } => {
             llm::end_requests_of(Some(&label));
             vault_agent_tools::close_window(Some(&label));
-            app_handle
-                .state::<open_vault::session::HeldFolders>()
-                .forget_window(&label);
-            app_handle
-                .state::<open_vault::OpenVaults>()
-                .forget_window(&label);
+            open_vault::forget_window(app_handle, &label);
             app_handle
                 .state::<source_search::SourceSearches>()
-                .forget_window(&label);
-            app_handle
-                .state::<open_vault::search::desk::QuestionDesks>()
                 .forget_window(&label);
             // No page returns under this label, so every coding agent it started ends.
             acp::session::page_gone(app_handle, &label, acp::session::PageGone::Closed);
@@ -1083,16 +1039,13 @@ mod startup_tests {
     fn each_hook_the_root_passes_down_is_wired_to_the_function_that_does_it() {
         let code = shipped_code();
         let hooks = [
-            "VaultWatcherState::telling(|app,root,batch|{\
-             app.state::<open_vault::session::HeldFolders>().folder_changed(root,batch);}))",
-            "vault::index::ImproveHistory{forget:harness_improve::runtime::forget,})",
+            "VaultWatcherState::telling(open_vault::folder_changed))",
+            "vault::launch::ImproveHistory{forget:harness_improve::runtime::forget,})",
             "workarounds::fix_worktree::FixConversations{\
              end_all:|app,fix_id|app.state::<AcpSessions>().end_fix(fix_id),})",
-            "|folder|git::find_repo_root(folder).ok().flatten(),);",
-            "letmutspared=webview_verify::launch_folders();spared.extend(\
-             crate::home::home_folder().map(|home|\
-             vault::grants::place_of(&default_vault_parent_dir(&home))),);",
-            "vault::undo_store::finish_removals(&spared);",
+            "|folder|{git::find_repo_root(folder).ok().flatten()});",
+            "letlaunched=webview_verify::launch_folders();",
+            "vault::launch::finish_removals(launched);",
         ];
         let unwired: Vec<_> = hooks.iter().filter(|hook| !code.contains(**hook)).collect();
         assert!(unwired.is_empty(), "wired to something else: {unwired:#?}");

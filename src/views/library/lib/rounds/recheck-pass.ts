@@ -39,7 +39,7 @@ export interface RecheckPassPorts {
   /** `codePaths` are in `source`, a connected code folder, or with `null` in the repository around the folder. */
   uncommitted(vaultPaths: readonly string[], codePaths: readonly string[], source: string | null): Promise<string[] | null>;
   readDocument(path: string): Promise<string | null>;
-  diffs(requests: readonly { commit: string; path: string; source: string | null }[], maxLines: number): Promise<RecheckDiff[] | null>;
+  diffs(requests: readonly { commit: string; path: string; earlierNames: readonly string[]; source: string | null }[], maxLines: number): Promise<RecheckDiff[] | null>;
   agentTurn(brief: string): Promise<RecheckTurn>;
   commit(input: { roundId: string; passId: string; expectedHead: string; message: string; documents: readonly RecheckDocumentWrite[] }): Promise<RecheckCommitResult | null>;
 }
@@ -296,7 +296,7 @@ async function takeCandidates(ports: RecheckPassPorts, ordered: readonly Recheck
     if (comparedFrom === null) continue;
     const found = new Map<string, RecheckDiff>();
     for (let start = 0; start < candidate.moved.length; start += DIFF_REQUEST_CAP) {
-      const requests = candidate.moved.slice(start, start + DIFF_REQUEST_CAP).map((path) => ({ commit: comparedFrom, path, source }));
+      const requests = candidate.moved.slice(start, start + DIFF_REQUEST_CAP).map((path) => ({ commit: comparedFrom, path, earlierNames: candidate.earlierNames[path] ?? [], source }));
       for (const diff of (await ports.diffs(requests, RECHECK_DIFF_MAX_LINES)) ?? []) found.set(diff.path, diff);
     }
     const refused = candidate.moved.find((path) => found.get(path)?.refused);

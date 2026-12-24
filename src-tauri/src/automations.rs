@@ -7,13 +7,10 @@ use automation_flow::{
     AUTOMATIONS_DIR, AutomationListing, FolderKind, ListedAutomation, ReadyMadeLanguage,
     read_automations, ready_made, ready_made_text,
 };
-use confined_files::VaultRoot;
 
 use crate::coded_error::coded;
-use crate::open_vault::pool::{Pool, run_on};
-use crate::vault::create::create_vault_text_file;
-use crate::vault::scope::canonical_root;
-use crate::vault::write::ensure_vault_directory;
+use crate::open_vault::{Pool, run_on};
+use crate::vault::{GrantedVault, create_vault_text_file, ensure_vault_directory};
 
 pub(crate) mod map_check;
 
@@ -30,8 +27,8 @@ pub(crate) async fn list_automations(
     root_path: String,
     folder_kind: FolderKind,
 ) -> Result<AutomationListing, String> {
-    let root = canonical_root(&root_path)?;
-    let vault = VaultRoot::open(&root).map_err(|error| error.to_string())?;
+    let root = GrantedVault::named(&root_path)?;
+    let vault = root.open().map_err(|error| error.to_string())?;
     Ok(run_on(Pool::Read, move || {
         Ok(read_automations(&vault, folder_kind))
     })
@@ -80,7 +77,7 @@ mod tests {
     use tauri::async_runtime::block_on;
 
     use super::*;
-    use crate::vault::grants::EnforcedScope;
+    use crate::vault::EnforcedScope;
 
     /// A granted empty folder, removed when dropped.
     struct Folder {

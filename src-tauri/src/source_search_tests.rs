@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::test_folder::TestFolder;
-use crate::vault::grants::EnforcedScope;
+use crate::vault::EnforcedScope;
 
 const MAIN: &str = "main";
 

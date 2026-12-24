@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use ts_rs::{Config, TS, TypeVisitor};
 
-use crate::{Cue, FailureCode, Fetch, Operation, Query};
+use crate::{Act, Cue, FailureCode, Fetch, Operation, Query};
 
 /// What a file says so far. Each part is in name order: `ts-rs` keeps what a type depends on in a
 /// set whose order changes from one build to the next.
@@ -84,6 +84,24 @@ impl PageTypes {
         self.operation::<C, C::Input, (), C::Failure>("cue")
     }
 
+    #[must_use]
+    pub fn act<A: Act<Input: TS + 'static, Shown: TS + 'static, Did: TS + 'static>>(
+        mut self,
+    ) -> Self {
+        self.reach::<A::Input>();
+        self.reach::<A::Shown>();
+        self.reach::<A::Did>();
+        let (input, shown, did) = (
+            A::Input::name(&self.config),
+            A::Shown::name(&self.config),
+            A::Did::name(&self.config),
+        );
+        let code = union_of::<A::Failure>();
+        self.row::<A>(&format!(
+            "kind: 'act'; input: {input}; shown: {shown}; did: {did}; code: {code}"
+        ))
+    }
+
     /// The names of the operations, sorted.
     pub fn names(&self) -> Vec<&'static str> {
         self.operations.keys().copied().collect()
@@ -141,19 +159,23 @@ impl PageTypes {
         mut self,
         kind: &str,
     ) -> Self {
-        let (name, summary) = (Asked::NAME, Asked::SUMMARY);
-        assert!(
-            is_one_sentence(summary),
-            "the summary of {name} is one sentence on one line that ends in a full stop, without `*/`: {summary:?}"
-        );
         self.reach::<Input>();
         self.reach::<Output>();
         let input = Input::name(&self.config);
         let output = Output::name(&self.config);
         let code = union_of::<Failure>();
-        let row = format!(
-            "  /** {summary} */\n  {name}: {{ kind: '{kind}'; input: {input}; output: {output}; code: {code} }};\n"
+        self.row::<Asked>(&format!(
+            "kind: '{kind}'; input: {input}; output: {output}; code: {code}"
+        ))
+    }
+
+    fn row<Asked: Operation>(mut self, fields: &str) -> Self {
+        let (name, summary) = (Asked::NAME, Asked::SUMMARY);
+        assert!(
+            is_one_sentence(summary),
+            "the summary of {name} is one sentence on one line that ends in a full stop, without `*/`: {summary:?}"
         );
+        let row = format!("  /** {summary} */\n  {name}: {{ {fields} }};\n");
         self.operations.insert(name, row);
         self
     }

@@ -301,7 +301,7 @@ fn a_listed_offender_passes_and_one_that_is_gone_is_named() {
         &app_crate::tree_offences(&committed, &[]),
         "[R-NAME-3] on `mod_files` and no longer an offender: src/git/mod.rs: run",
     );
-    let lowered = committed.shared_with(&holding("src/vault/mod.rs"));
+    let lowered = committed.shared_with(&holding("src/harness_source/mod.rs"));
     assert!(lowered.tree["mod_files"].is_empty(), "a list never grows");
 }
 
@@ -354,10 +354,63 @@ fn a_command_named_past_a_front_door_is_refused() {
         ),
         NONE
     );
+    for (text, past) in [
+        (
+            "fn f() { crate::vault::commands::pick_vault_directory(app) }",
+            "vault::commands",
+        ),
+        (
+            "use crate::vault::{GrantedVault, operations::register};",
+            "vault::operations",
+        ),
+        ("fn f(at: crate::vault::reads::Reads) {}", "vault::reads"),
+        (
+            "fn f() { crate::vault::launch::grant_launch_vault_root(root) }",
+            "vault::launch",
+        ),
+        (
+            "use crate::open_vault::commands::open_vault_start;",
+            "open_vault::commands",
+        ),
+    ] {
+        only(
+            &of("src/jev.rs", text),
+            &format!("[T24] `src/jev.rs` names `{past}`: only `lib.rs` does"),
+        );
+    }
+    for (text, door) in [
+        (
+            "use crate::vault as folders; fn f() { folders::commands::read(x) }",
+            "vault",
+        ),
+        ("fn f() { use crate::{git as g, llm}; }", "git"),
+        ("use crate::llm::{self as model};", "llm"),
+        ("use crate::open_vault::*;", "open_vault"),
+        ("use super::super::vault as folders;", "vault"),
+    ] {
+        for place in ["src/jev.rs", "src/lib.rs"] {
+            only(
+                &of(place, text),
+                &format!("[T24] `{place}` takes `{door}` under another name or whole"),
+            );
+        }
+    }
+    assert_eq!(
+        of(
+            "src/jev.rs",
+            "use crate::vault::initialize_undo_store as begin;"
+        ),
+        NONE
+    );
     let by_the_root = "fn f() { tauri::generate_handler![git::commands::git_push_only] }";
     assert_eq!(of("src/lib.rs", by_the_root), NONE);
     let through_the_door = "use crate::git::find_repo_root; use crate::vault::vectors::commands;";
     assert_eq!(of("src/acp.rs", through_the_door), NONE);
+    let of_its_own = "use crate::vault::reads::Reads;";
+    assert_eq!(
+        of("src/vault/operations/vault_sent_log.rs", of_its_own),
+        NONE
+    );
 }
 
 #[test]

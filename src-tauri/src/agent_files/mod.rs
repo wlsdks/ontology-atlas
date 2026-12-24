@@ -60,7 +60,7 @@ impl AgentFileSource for Repository {
 
 /// An ontology folder inside the checkout is not one of the repository's own top-level folders.
 fn folder_of_vault(root: &Path, vault_path: &str) -> Option<String> {
-    let vault = crate::canonical_root(vault_path).ok()?;
+    let vault = crate::vault::GrantedVault::named(vault_path).ok()?;
     let below = vault.strip_prefix(root).ok()?;
     crate::harness_source::relative_text(below).filter(|folder| !folder.is_empty())
 }
@@ -76,7 +76,7 @@ fn scan_repository(
         Some(project) => authorized_source_root(vault_path, project),
         None => opened_source_root(vault_path),
     }
-    .map_err(crate::vault::grants::explain_refusal)?;
+    .map_err(crate::vault::explain_refusal)?;
     let excluded = folder_of_vault(&root, vault_path);
     let repository = Repository { root };
     scan(&repository, excluded.as_deref(), report).map_err(|refusal| refusal.0)

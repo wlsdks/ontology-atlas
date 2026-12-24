@@ -22,6 +22,8 @@ export interface RecheckCandidate {
   docChangedAt: string;
   /** Cited files that moved after the document. */
   moved: readonly string[];
+  /** By a file of `moved` that commits moved: the names it had before, the cited one first. */
+  earlierNames: Readonly<Record<string, readonly string[]>>;
   /** The document's dating commit and its files' commits. */
   basis: string;
 }

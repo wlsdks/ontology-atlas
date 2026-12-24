@@ -217,7 +217,7 @@ stays allowed: the standard library sends nothing once the child is collected. T
 
 | Joint | How these rules cross it |
 |---|---|
-| the page | sees stages only as `starting` and `app-closing`, two codes of the failure class `not-now`; it holds no start logic |
+| the page | sees stages only as `starting` and `app-closing`, the codes of a call that may be made again soon (`not-now`) and of one that only a new start of Atlas helps (`outside`); it holds no start logic |
 | a run, an agent | the same two codes, with the same retry rule |
 | the door | an act that starts a program gets its process key from the port before it waits |
 | a fact owner | a lane's read is one `Start` with `End::KillGroup`; a timed-out read is a gap `TimedOut`, not a failure the page sees |

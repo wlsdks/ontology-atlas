@@ -15,10 +15,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use crate::canonical_root;
-use crate::vault::remove_entry::remove_empty_folder;
-use crate::vault::save_over::Over;
-use crate::vault::write::remove_as_person;
+use crate::vault::{GrantedVault, Over, remove_as_person};
 
 use super::running_imports::{ImportingFolder, folder_imports};
 use super::source_import::SourceImportResult;
@@ -126,23 +123,23 @@ pub fn undo_source_import(
     import_id: String,
 ) -> Result<ImportUndoReport, String> {
     crate::blocking::in_place(|| {
-        let root = canonical_root(&root_path)?;
-        let Some(_folder) = ImportingFolder::claim(root.clone()) else {
+        let root = GrantedVault::named(&root_path)?;
+        let Some(_folder) = ImportingFolder::claim(root.to_path_buf()) else {
             return Err("import-already-running".into());
         };
         let written = {
             let mut imports = folder_imports();
-            let last = imports.last.get(&root);
+            let last = imports.last.get(&*root);
             if last.is_none_or(|import| import.id != import_id) {
                 return Err("import-not-undoable".into());
             }
-            imports.last.remove(&root).map(|import| import.written)
+            imports.last.remove(&*root).map(|import| import.written)
         };
         Ok(take_back(&root_path, &root, written.unwrap_or_default()))
     })
 }
 
-fn take_back(root_path: &str, root: &Path, written: WrittenByImport) -> ImportUndoReport {
+fn take_back(root_path: &str, root: &GrantedVault, written: WrittenByImport) -> ImportUndoReport {
     let mut report = ImportUndoReport {
         removed: Vec::new(),
         kept: Vec::new(),
@@ -172,7 +169,7 @@ fn take_back(root_path: &str, root: &Path, written: WrittenByImport) -> ImportUn
         }));
     for folder in written.folders.iter().rev() {
         // One that holds anything stays, and so does the one above it.
-        if let Err(error) = remove_empty_folder(root, folder) {
+        if let Err(error) = root.remove_empty_folder(folder) {
             log::debug!("a folder the import made stays: {error}");
         }
     }

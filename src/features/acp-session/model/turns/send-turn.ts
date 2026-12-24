@@ -39,7 +39,7 @@ export interface TurnSendSession {
   setActiveTurnReadOnly: Dispatch<SetStateAction<boolean>>;
   setActiveTurnOutlivesScreen: Dispatch<SetStateAction<boolean>>;
   setReportedPlan: Dispatch<SetStateAction<ReportedPlan | null>>;
-  setLastTurnUpdateAt: Dispatch<SetStateAction<number | null>>;
+  setLastTurnUpdateAt: (at: number | null) => void;
   failTurn: (message: string) => void;
   keepDiagnostic: (line: string) => void;
   push: (event: AcpEvent) => void;

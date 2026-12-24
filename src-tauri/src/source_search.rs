@@ -355,7 +355,7 @@ impl KeptSources {
     fn read(
         &self,
         turn: &SearchTurn,
-        folder: &SourceFolder<'_>,
+        folder: &SourceFolder,
         planned: &PlannedFile<'_>,
         needle: &UnitNeedle<'_>,
         asked_at_ns: i128,

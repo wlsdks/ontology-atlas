@@ -39,11 +39,11 @@ halves too.
 
 ## What it can miss, and when to go back
 
-Two readers still lose such a record: the one for Claude Code's session files, when its steps are read,
-and the one in Harness › Improve. A small trial showed both. They are written down, not repaired.
+Two more readers lost such a record: the one for Claude Code's session files, when its steps are read,
+and the one in Harness › Improve. They are repaired since. Looking for halves in every line first cost 11
+to 13% of the reading, on 200 MiB, so there a line is mended only after it was refused.
 
-A new reader of a file that JavaScript wrote has to use the crate, and no check asks for it. If the fault
-comes back in a third place, it needs one.
+A new reader of a file that JavaScript wrote has to use the crate, and no check asks for it.
 
 ## Where the idea came from
 
@@ -51,5 +51,4 @@ A sign for an unreadable character is part of the Unicode standard.
 
 ## Commits or pull requests
 
-`07b06da822`, on a branch and not on `main` when this was written. The open readers: the S28 spec,
-"Revisions". Slice S28f.
+`07b06da822` and `2b786d9a00`, on a branch and not on `main` when this was written. Slice S28f.

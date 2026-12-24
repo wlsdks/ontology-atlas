@@ -14,7 +14,7 @@ use super::briefing::valid_hash;
 use super::repo::{find_repo_root, read_head};
 use super::runner::run_git_while;
 use crate::coded_error::coded;
-use crate::vault::scope::validate_vault_dir;
+use crate::vault::GrantedVault;
 
 pub(crate) mod opened;
 #[cfg(test)]
@@ -89,7 +89,7 @@ pub fn git_repository_history(
     query: Option<String>,
 ) -> Result<Option<GitRepositoryHistory>, String> {
     crate::blocking::in_place(|| {
-        let Some(repo_root) = find_repo_root(&validate_vault_dir(&vault_path)?)? else {
+        let Some(repo_root) = find_repo_root(&GrantedVault::named_or_code(&vault_path)?)? else {
             return Ok(None);
         };
         let from = match from.filter(|from| !from.is_empty()) {

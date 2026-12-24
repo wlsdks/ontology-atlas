@@ -60,7 +60,7 @@ lower bound (MEASURED, a Python scan over `src-tauri/src` and `src-tauri/crates`
   `isError` and "the structure that lets an agent repair it" (`answer.rs:56-75`).
 - **Unwrap is already held.** `unwrap_used`, `indexing_slicing` and `panic` are Clippy warnings for
   the workspace (VERIFIED `src-tauri/Cargo.toml:99-101`) and CI runs Clippy with `-D warnings`
-  (`.github/workflows/linux-check.yml:176`). `expect_used` is not on.
+  (`.github/workflows/windows-beta-check.yml`, after the merge). `expect_used` is not on.
 - **Panics unwind, on purpose.** `panic = "abort"` was weighed and refused: "today a panic inside one
   command fails that command and leaves the window standing" (VERIFIED `Cargo.toml:386-388`). A
   panic is written to `panic.log` by a hook that never touches the logger
@@ -161,8 +161,8 @@ pub enum Outcome<F> {
 | `not-allowed` | the person: grant something; or nobody, ever | no | never | `not-allowed` |
 | `changed` | the caller: read again, then ask anew | no | never | `target-gone`, `target-changed`, `offer-expired`, `tool-changed` |
 | `superseded` | nobody: a newer request answers instead | no | never | `superseded` |
-| `not-now` | nobody: nothing is wrong | yes, later | after `afterMs` | `busy`, `deadline-passed`, `starting`, `app-closing` |
-| `outside` | the person, perhaps: a program, the network, the disk, a provider or the keychain failed or is missing | only when the person says so | ask | `cannot-record` |
+| `not-now` | nobody: nothing is wrong | yes, later | after `afterMs` | `act-busy`, `deadline-passed`, `starting` |
+| `outside` | the person, perhaps: a program, the network, the disk, a provider or the keychain failed or is missing | only when the person says so | ask | `cannot-record`, `cannot-lock-record`, `another-atlas`, `app-closing` |
 | `defect` | Atlas's developers | no | never | `atlas-defect` |
 
 - An operation adds its own codes in these failure classes. It cannot add a failure class and cannot
@@ -204,7 +204,7 @@ impl FailureCode for RemoveWorktreeFailure {
 *Why seven and not "retryable: bool".* (a) A flag per code: authors disagree, and callers guess what
 "retryable" means for a removal. (b) Numeric statuses as in HTTP: a hundred values nobody treats
 differently. (c) Chosen: the smallest set in which every member needs a different treatment by the
-page (`page-joint.md`) or a different retry rule. `busy` and `deadline-passed` share a failure class
+page (`page-joint.md`) or a different retry rule. `act-busy` and `deadline-passed` share a failure class
 because only their sentence differs.
 *The closed set.* `#[lists_codes]` reads the words from `fn code`, where an arm says its word or hands
 on what its variant holds (`Self::Vault(refused) => refused.code()`), and refuses any other arm. So
@@ -326,7 +326,7 @@ does, and the count only falls.
 | Edge | Catches a panic in | What the caller gets | What is logged |
 |---|---|---|---|
 | the dispatcher | a query or a fetch | `atlas-defect` | one `error` log line with the request id |
-| the door's own task | an act | before its log step: `atlas-defect` (nothing happened). After it: `unsettled` | one `error` log line; the act log's outcome line says `unsettled` |
+| the door's own task | an act | before `perform`: `atlas-defect` (nothing happened). Inside it: `unknown`. The targets after it: `atlas-defect`; those before it keep their answer | the act log's last line of that target says the same word |
 | the restart guard | an actor | nothing directly: its topics say `Unknown(Restarted)`; past Q11 the actor is failed | one `error` log line per restart |
 | `run_blocking` | a blocking job | `atlas-defect` from the operation that asked | one `error` log line |
 

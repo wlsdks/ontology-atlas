@@ -17,6 +17,8 @@ import type { TranscriptThoughts } from './transcript-thoughts';
 interface TranscriptRowsProps {
   items: ReturnType<typeof groupEvents>;
   busy: boolean;
+  /** Whether a person can see the panel; text that arrives in one put away is not typed out. */
+  seen: boolean;
   knownSlugs?: ReadonlySet<string>;
   onHoverSlug?: (slug: string | null) => void;
   markdownComponents: Components;
@@ -37,6 +39,7 @@ interface TranscriptRowsProps {
 export function TranscriptRows({
   items,
   busy,
+  seen,
   knownSlugs,
   onHoverSlug,
   markdownComponents,
@@ -135,6 +138,7 @@ export function TranscriptRows({
           fold={answerFold && foldedAnswerIds.has(item.event.id) ? answerFold : null}
 
           streaming={busy && index === items.length - 1}
+          seen={seen}
           live={false}
           awaiting={false}
           declined={false}

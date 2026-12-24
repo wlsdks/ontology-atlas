@@ -266,10 +266,10 @@ fn object_keys(node: Option<&Value>) -> Vec<String> {
         .map_or_default(|set| set.into_iter().collect())
 }
 
-fn discovery_vault_root(
+fn discovery_vault_root<Folder>(
     vault_path: Option<&str>,
-    resolve: impl Fn(&str) -> Result<PathBuf, String>,
-) -> Result<Option<PathBuf>, String> {
+    resolve: impl Fn(&str) -> Result<Folder, String>,
+) -> Result<Option<Folder>, String> {
     match vault_path.map(str::trim).filter(|path| !path.is_empty()) {
         Some(path) => resolve(path).map(Some),
         None => Ok(None),
@@ -281,12 +281,18 @@ fn discovery_vault_root(
 pub fn discover_mcp_connectors(vault_path: Option<String>) -> Result<ConnectorDiscovery, String> {
     crate::blocking::in_place(|| {
         let home = home_dir();
-        let vault = discovery_vault_root(vault_path.as_deref(), crate::canonical_root)?;
-        let vault_mcp_json = vault.as_deref().and_then(|root| {
-            crate::resolve_existing_inside(&root.to_string_lossy(), ".mcp.json").ok()
-        });
+        let vault = discovery_vault_root(vault_path.as_deref(), crate::vault::GrantedVault::named)?;
+        let vault_mcp_json = vault
+            .as_ref()
+            .and_then(|vault| vault.existing(".mcp.json").ok());
         let fs = ConfigFs {
-            read_text: &|path: &Path| std::fs::read_to_string(path).ok(),
+            read_text: &|path: &Path| match &vault {
+                Some(vault) if vault_mcp_json.as_deref() == Some(path) => vault
+                    .open_file(".mcp.json")
+                    .ok()
+                    .and_then(|file| std::io::read_to_string(file).ok()),
+                _ => std::fs::read_to_string(path).ok(),
+            },
         };
         Ok(discover_with(
             home.as_deref(),

@@ -159,7 +159,7 @@ fn follow_origin(folder: &Path, branch: &str) {
 /// other reads.
 fn every_commit_arriving(asked: &Asked<'_>) -> Vec<String> {
     let copy = crate::test_folder::TestFolder::plain("sweep-incoming");
-    let vault = crate::vault::scope::validate_vault_dir(&asked.vault).unwrap();
+    let vault = crate::vault::GrantedVault::named_or_code(&asked.vault).unwrap();
     let root = crate::git::repo::find_repo_root(&vault).unwrap().unwrap();
     copy_folder(&root, &copy);
     // A clone brings no name along, and Git makes one up on macOS but not on Windows.
@@ -187,7 +187,7 @@ fn every_commit_arriving(asked: &Asked<'_>) -> Vec<String> {
 /// It changes a copy, for the other reads.
 fn discarded_and_changed_again(asked: &Asked<'_>) -> Vec<String> {
     let copy = crate::test_folder::TestFolder::plain("sweep-discard");
-    let vault = crate::vault::scope::validate_vault_dir(&asked.vault).unwrap();
+    let vault = crate::vault::GrantedVault::named_or_code(&asked.vault).unwrap();
     let root = crate::git::repo::find_repo_root(&vault).unwrap().unwrap();
     copy_folder(&root, &copy);
     let vault = copy.to_string_lossy().into_owned();
@@ -258,9 +258,13 @@ const READS: [(&str, Read); 22] = [
     }),
     ("git_file_lines", |asked| {
         let every: Vec<String> = asked.paths.iter().map(|path| (*path).to_string()).collect();
-        let files: Vec<FileAsked> =
-            serde_json::from_value(every.iter().map(|path| json!({ "path": path })).collect())
-                .unwrap();
+        let files: Vec<FileAsked> = serde_json::from_value(
+            every
+                .iter()
+                .map(|path| json!({ "path": path, "earlierNames": [] }))
+                .collect(),
+        )
+        .unwrap();
         let commits = asked.commits.iter().cloned().map(Some);
         commits
             .chain([None])
@@ -322,8 +326,10 @@ const READS: [(&str, Read); 22] = [
     }),
     ("git_recheck_diffs", |asked| {
         per_path_and_commit(asked, |path, commit| {
-            let request: RecheckDiffRequest =
-                serde_json::from_value(json!({ "commit": commit, "path": path })).unwrap();
+            let request: RecheckDiffRequest = serde_json::from_value(
+                json!({ "commit": commit, "path": path, "earlierNames": [] }),
+            )
+            .unwrap();
             answered(git_recheck_diffs(asked.vault.clone(), vec![request], 400))
         })
     }),
@@ -937,7 +943,9 @@ fn a_cited_file_that_a_secret_passed_through() {
     leaving.retain(|name| name.starts_with("git_recheck") || name.contains("briefing"));
     assert_eq!(leaving, [""; 0]);
     for path in paths {
-        let request = serde_json::from_value(json!({ "commit": first, "path": path })).unwrap();
+        let request =
+            serde_json::from_value(json!({ "commit": first, "path": path, "earlierNames": [] }))
+                .unwrap();
         let answer = answered(git_recheck_diffs(scratch.vault(), vec![request], 400));
         let answer: Value = serde_json::from_str(&answer).unwrap();
         assert_eq!(
@@ -949,7 +957,9 @@ fn a_cited_file_that_a_secret_passed_through() {
 }
 
 fn cited(scratch: &Scratch, commit: &str, path: &str) -> Value {
-    let request = serde_json::from_value(json!({ "commit": commit, "path": path })).unwrap();
+    let request =
+        serde_json::from_value(json!({ "commit": commit, "path": path, "earlierNames": [] }))
+            .unwrap();
     let answer = answered(git_recheck_diffs(scratch.vault(), vec![request], 400));
     serde_json::from_str::<Value>(&answer).unwrap()[0].clone()
 }

@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode, lazy } from "react";
-import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
 import { motion } from "framer-motion";
@@ -9,8 +8,6 @@ import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 import { BrandPortrait } from "@/shared/ui/marks/moru/brand-portrait";
 import { useLocale, useTranslations } from "use-intl";
 import { OpenVaultCta } from "@/features/docs-vault-local";
-import { useTypingShortcuts } from "@/shared/lib/keyboard/use-typing-shortcut";
-import { useClaimShellKey } from "@/shared/lib/keyboard/shell-key-claims";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import { quotedLine } from "@/shared/lib/agent-request/data-block";
 import { MOTION } from "@/shared/motion";
@@ -83,7 +80,6 @@ const NO_STALE_PATHS: ReadonlyMap<string, StaleEvidencePath> = new Map();
 /** Connected projects the menu names; the map holds the rest. */
 const CONNECTED_IN_MENU = 3;
 
-const SearchPalette = lazy(() => import("@/widgets/search-palette").then((m) => ({ default: m.SearchPalette })));
 
 interface Props {
   slug: string;
@@ -213,25 +209,6 @@ export function ProjectDetailPage({
   // One clock per visit, so every "days ago" on the page counts from the same moment.
   const [nowMs] = useState(() => Date.now());
   const buildPromptCopy = useCopyFeedback();
-
-  // Cmd+K opens this page's own palette in place; the shell's search stands aside here.
-  const [searchOpen, setSearchOpen] = useState(false);
-  useClaimShellKey("search");
-  useTypingShortcuts([
-    {
-      combo: { key: "k", meta: true },
-      inFields: true,
-      onFire: () => setSearchOpen((v) => !v),
-    },
-  ]);
-  const handleSearchSelect = useCallback(
-    (nextSlug: string) => {
-      setSearchOpen(false);
-      if (nextSlug === slug) return;
-      void navigate(projectDetailAddress(nextSlug));
-    },
-    [navigate, slug],
-  );
 
   const projectsQuery = useProjects();
   /* Read from the folder's projects as they render: a settled local source is the only truth, even
@@ -519,16 +496,6 @@ export function ProjectDetailPage({
             nowMs={nowMs}
           />
         )}
-
-        <SilentSuspense>
-          <SearchPalette
-            open={searchOpen}
-            onClose={() => setSearchOpen(false)}
-            projects={related}
-            onSelect={handleSearchSelect}
-            containerLabel={null}
-          />
-        </SilentSuspense>
       </ProjectDetailShell>
     );
   }

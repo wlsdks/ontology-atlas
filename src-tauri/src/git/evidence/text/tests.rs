@@ -2,7 +2,11 @@ use super::*;
 use crate::git::test_support::Scratch;
 
 fn request<'a>(path: &'a str, commit: &'a str) -> EvidenceRequest<'a> {
-    EvidenceRequest { path, commit }
+    EvidenceRequest {
+        path,
+        commit,
+        later_names: &[],
+    }
 }
 
 /// Each reading beside the path it was asked for.

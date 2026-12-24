@@ -357,9 +357,9 @@ sends the same call with the same request id, at most pj-8 times and never past 
 (pj-7). On `ask`, nothing repeats until the person presses. On `never`, nothing repeats. No screen,
 hook or effect contains a retry loop.
 
-**Example.** An act answers `busy` (`not-now`, `after` 1000 ms) because another act holds the claim
+**Example.** An act answers `act-busy` (`not-now`, `after` 1000 ms) because another act holds the claim
 on its target (Q32). The client asks again once a second; the pressed control stays in "doing"
-(R-PAGE-16); after the bound the control shows the sentence for `busy` with "Try again".
+(R-PAGE-16); after the bound the control shows the sentence for `act-busy` with "Try again".
 
 **Why a repeat is safe.** A query and a fetch change nothing. An act carries its request id, and
 the door answers a second call with that id by its receipt or by joining it

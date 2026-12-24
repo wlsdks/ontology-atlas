@@ -86,10 +86,6 @@ pub(crate) async fn append_analysis_record(
         .await
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the vault was granted where its command began"
-)]
 fn append_after_open(
     root_path: &str,
     file_name: String,
@@ -97,26 +93,20 @@ fn append_after_open(
     after_open: impl FnOnce(),
 ) -> Result<AppendResult, String> {
     validate_envelope(&file_name, content)?;
-    let root = super::canonical_root(root_path)?;
-    if let Some(reason) = super::vault_root_rejection(&root) {
+    let root = crate::vault::GrantedVault::named(root_path)?;
+    if let Some(reason) = crate::vault::vault_root_rejection(&root) {
         return Err(format!("vault root is not eligible: {reason}"));
     }
-    let relative = format!("{ARCHIVE_DIRECTORY}/{file_name}");
-    #[cfg_attr(
-        not(unix),
-        expect(
-            clippy::redundant_clone,
-            reason = "the Unix write below reads `root` again"
-        )
-    )]
-    let sidecar = ::confined_files::VaultSidecar::of_real_path(root.clone());
-    sidecar.create_folder().map_err(|error| error.to_string())?;
+    root.sidecar()
+        .create_folder()
+        .map_err(|error| error.to_string())?;
 
     #[cfg(unix)]
     let created = {
         use std::os::unix::fs::MetadataExt;
 
         let root_handle = crate::confined_files::open_absolute_directory_no_follow(&root)?;
+        let relative = format!("{ARCHIVE_DIRECTORY}/{file_name}");
         let (parent, name) = crate::confined_files::open_entry_parent(&root_handle, &relative)?;
         after_open();
         // The FD pins the destination. A replaced name must not be reported as
@@ -135,11 +125,8 @@ fn append_after_open(
 
     #[cfg(windows)]
     let created = {
-        let directory = super::resolve_directory_target_inside(root_path, ARCHIVE_DIRECTORY)?;
-        crate::vault::scope::create_directory_inside(root_path, &directory)?;
-        let target = super::resolve_write_target_inside(root_path, &relative)?;
-        after_open();
-        publish_held(&target, content)?
+        let (folder, place) = root.hold_folder(ARCHIVE_DIRECTORY, after_open)?;
+        publish_held(&folder, &place.join(&file_name), content)?
     };
 
     Ok(AppendResult { file_name, created })
@@ -231,8 +218,14 @@ fn temporary_name() -> String {
 /// the path was resolved carries nothing out of the vault. A taken name is read while the folder
 /// is held, so it cannot be moved away meanwhile.
 #[cfg(windows)]
-fn publish_held(target: &Path, contents: &str) -> Result<bool, String> {
-    let (folder, name) = crate::vault::scope::held_parent(target)?;
+fn publish_held(
+    folder: &::confined_files::HeldFolder,
+    target: &Path,
+    contents: &str,
+) -> Result<bool, String> {
+    let name = target
+        .file_name()
+        .ok_or("write target must include a file name")?;
     let created = folder
         .create_file_with(name, |file| file.write_all(contents.as_bytes()))
         .map_err(|error| error.to_string())?;
@@ -246,7 +239,6 @@ fn publish_held(target: &Path, contents: &str) -> Result<bool, String> {
     {
         return Err("analysis identity conflict; the existing record was preserved".into());
     }
-    drop(folder);
     Ok(false)
 }
 
@@ -268,13 +260,10 @@ mod tests {
         fs::write(&leftover, "partial").unwrap();
         let root = crate::verbatim::canonicalize(root).unwrap();
         let later = std::time::SystemTime::now()
-            + crate::vault::temporary_files::sweep::STALE_AFTER
+            + crate::vault::STALE_AFTER
             + std::time::Duration::from_secs(1);
-        let removed = crate::vault::temporary_files::sweep::sweep_stale_temporaries(
-            &root,
-            later,
-            crate::vault::temporary_files::sweep::STALE_AFTER,
-        );
+        let removed =
+            crate::vault::sweep_stale_temporaries(&root, later, crate::vault::STALE_AFTER);
         assert_eq!(removed, 1);
     }
 
