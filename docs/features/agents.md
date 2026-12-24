@@ -151,8 +151,8 @@ connected, with Check again, which reads the files again and says so, How to che
 proof packet, in one dialog) and Copy a question that tests the connection. Below it, the four config targets (Claude
 Code, Codex, Cursor, Antigravity) list beside the chosen one's detail, drawn as its file: the
 path, what Atlas does with it, one press and under it the exact entry (launching the app's bundled server). The press is Connect (which writes the folder's MCP entry into Claude Code's
-`.mcp.json` or Codex's `.codex/config.toml`), Copy the corrected config when the file is
-invalid, or Copy config. A `.mcp.json` that holds this folder's entry shows it as the file has it, `env` by
+`.mcp.json` or Codex's `.codex/config.toml`), Copy the corrected config when the file cannot
+be read, or Copy config; a file that starts another server says that it differs from Atlas's config. A `.mcp.json` that holds this folder's entry shows it as the file has it, `env` by
 name only, and offers Disconnect: one press takes out that entry, leaves every other byte (a file with
 nothing else in it is removed, which the sentence above the button says) and offers Undo, refused once
 anything else wrote the file or another folder is open. An entry unlike the one Atlas writes says so
