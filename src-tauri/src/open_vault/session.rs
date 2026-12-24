@@ -507,7 +507,8 @@ pub(super) fn granted_root(root_path: &str) -> Result<VaultRoot, OpenVaultError>
 /// Exactly one of `root_path` and `files` is given; otherwise, or for a sent path that leaves the
 /// folder, the open is refused as `read-failed`. With `keep_rows` (the page's switch for the
 /// derived index) a folder on disk keeps its rows in `rows.sqlite`, so a reopen reads only the
-/// notes that changed.
+/// notes that changed. `picked` is the folder the person chose in the picker to come here: `root_path`,
+/// or one around it.
 #[expect(
     clippy::too_many_arguments,
     reason = "a command's arguments are the fields the page names"
@@ -522,6 +523,7 @@ pub(crate) async fn open_vault_start(
     root_path: Option<String>,
     files: Option<Vec<SentFile>>,
     keep_rows: Option<bool>,
+    picked: Option<PathBuf>,
     messages: Channel<FolderMessage>,
 ) -> Result<OpenVaultIdentity, String> {
     let opening = async {
@@ -529,7 +531,7 @@ pub(crate) async fn open_vault_start(
             (Some(root_path), None) => {
                 let root = run_on(Pool::Folder, move || {
                     let root = granted_root(&root_path)?;
-                    crate::vault::location::opened(root.path());
+                    crate::vault::location::opened(root.path(), picked.as_deref());
                     Ok(root)
                 });
                 let root = root.await?;

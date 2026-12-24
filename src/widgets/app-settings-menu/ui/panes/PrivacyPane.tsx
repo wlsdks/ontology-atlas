@@ -237,15 +237,20 @@ export function PrivacyPane({
           settingId="recent-folders"
           testId="app-settings-recent-folders"
           label={t('recent.label')}
-          caption={[t('recent.count', { count: recentVaults.length }), unlisted.count > 0 ? t('recent.unlisted', { count: unlisted.count }) : null, t('recent.captionDesktop')].filter(Boolean).join(' · ')}
+          caption={[
+            t('recent.count', { count: recentVaults.length }),
+            unlisted.grants === 'untold' ? t('recent.unlistedUntold') : unlisted.grants > 0 ? t('recent.unlisted', { count: unlisted.grants }) : null,
+            unlisted.undoLeft ? t('recent.undoLeft') : null,
+            t('recent.captionDesktop'),
+          ].filter(Boolean).join(' · ')}
           control={
-            recentVaults.length > 0 || unlisted.count > 0 ? (
+            recentVaults.length > 0 || unlisted.isAny ? (
               <ArmedChip
                 label={t('recent.forgetAll')}
                 armedLabel={t('recent.forgetAllArmed')}
                 onConfirm={async () => {
                   if ((await forgetEverything(recentVaults)) === 'forgotten') forgetRememberedChoices();
-                  unlisted.countAgain();
+                  unlisted.askAgain();
                 }}
                 testId="app-settings-recent-forget-all"
               />

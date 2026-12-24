@@ -1016,4 +1016,7 @@ pass the door (S10).
     store loses every entry although one vanished.
   - Three kinds of grants no row showed can no longer pile up: a pick turned down is never recorded,
     a connected code folder goes with its last map, and Clear all empties both records.
+  - A second review found that a map which cannot say what it reads lost its code to another's
+    removal, and that opening a listed map by picking its project no longer recorded the project. The
+    first is a type now (`MapCode`), the second a value the page sends with the open.
   - `vault_index_forget` takes no folder for Clear all, as the act still has no kind in the catalogue.

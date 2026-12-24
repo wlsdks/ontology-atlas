@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use agent_undo::{MarkedStore, UndoStore};
+use agent_undo::{EveryMark, MarkedBy, MarkedStore, UndoStore};
 
 use super::scope::{canonical_root, normalize_relative_path};
 
@@ -48,6 +48,27 @@ pub(crate) fn forget_every() -> Result<(), String> {
     })
 }
 
+/// Marks every store before every folder leaves the list, so a launch can delete what
+/// [`forget_every`] could not.
+pub(crate) fn mark_every() -> Result<Option<EveryMark>, String> {
+    stores_root().map_or(Ok(None), |stores| {
+        let marks = UndoStore::mark_every(stores);
+        marks.map(Some).map_err(|error| error.to_string())
+    })
+}
+
+/// The folders are still on the list.
+pub(crate) fn unmark_every(marks: Option<EveryMark>) {
+    if let Some(Err(error)) = marks.map(EveryMark::take_back) {
+        log::warn!("the marks of a clearing that failed stay until the next launch: {error}");
+    }
+}
+
+/// Whether a store that [`forget_every`] was to delete is still there, or nobody can tell.
+pub(crate) fn is_clearing_unfinished() -> bool {
+    stores_root().is_ok_and(|stores| UndoStore::is_clearing_unfinished(stores).unwrap_or(true))
+}
+
 /// Marks the store of a folder about to leave the list, so a launch can end a removal that a crash
 /// cut short. Answers whether this call made the mark.
 pub(crate) fn mark_taken_off(root: &Path) -> Result<bool, String> {
@@ -69,16 +90,17 @@ pub(crate) fn unmark(root: &Path) {
 /// whose folder the list leaves out. A store without a mark stays, whatever the list holds, as a
 /// list can lose a folder nobody took off: one left by a crash of an earlier build, or by a turn
 /// begun after the removal, goes when the person takes its folder off the list again. `spared` are
-/// folders the launch grants that no list holds.
+/// folders the launch grants that no list holds: only clearing everything says that theirs goes.
 pub(crate) fn finish_removals(spared: &[PathBuf]) {
     let Ok(stores) = stores_root() else { return };
-    let settled = UndoStore::settle_marked(stores, |root| {
+    let settled = UndoStore::settle_marked(stores, |root, by| {
         let is_spared = spared
             .iter()
             .any(|kept| confined_files::is_within(kept, root));
-        match super::grants::is_on_the_list(root) {
-            Some(true) => MarkedStore::Keep,
-            Some(false) if !is_spared => MarkedStore::Delete,
+        match (super::grants::is_on_the_list(root), by) {
+            (Some(true), _) => MarkedStore::Keep,
+            (_, MarkedBy::Everything) => MarkedStore::Delete,
+            (Some(false), MarkedBy::Folder) if !is_spared => MarkedStore::Delete,
             _ => MarkedStore::Leave,
         }
     });

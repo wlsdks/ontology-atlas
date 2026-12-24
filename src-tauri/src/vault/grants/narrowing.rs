@@ -16,8 +16,33 @@ const LINKS_FOLLOWED: usize = 40;
 #[derive(Debug, Clone)]
 pub(crate) struct ListedFolder {
     pub(crate) place: PathBuf,
-    /// The code folders its map reads.
-    pub(crate) code: Vec<PathBuf>,
+    pub(crate) code: MapCode,
+}
+
+/// The code folders a map reads.
+#[derive(Debug, Clone)]
+pub(crate) enum MapCode {
+    Known(Vec<PathBuf>),
+    /// Its connections cannot be read now; `likely` is the project it was made in.
+    Unknown {
+        likely: Vec<PathBuf>,
+    },
+}
+
+impl MapCode {
+    pub(crate) fn likely(&self) -> &[PathBuf] {
+        match self {
+            Self::Known(code) | Self::Unknown { likely: code } => code,
+        }
+    }
+
+    fn reads_in(&self, root: &Path) -> bool {
+        self.likely().iter().any(|code| is_within(root, code))
+    }
+
+    fn may_read_in(&self, root: &Path) -> bool {
+        matches!(self, Self::Unknown { .. }) || self.reads_in(root)
+    }
 }
 
 /// Folders taken off the list, and those that stay on it. What a removal is told to take and what it
@@ -78,7 +103,8 @@ impl TakenOff<'_> {
         }
     }
 
-    /// Takes every picked code folder out of `roots` that a removed map read and no other does.
+    /// Takes every picked code folder out of `roots` that a removed map read and no other does. A map
+    /// that stays and cannot say what it reads keeps them all.
     pub(super) fn sources<'a>(&self, roots: impl IntoIterator<Item = &'a Path>) -> Narrowing {
         Narrowing {
             taken: roots
@@ -95,8 +121,11 @@ impl TakenOff<'_> {
     }
 
     fn is_code_let_go(&self, root: &Path) -> bool {
-        let reads = |folder: &ListedFolder| folder.code.iter().any(|code| is_within(root, code));
-        self.leaving().any(reads) && !self.staying.iter().any(reads)
+        self.leaving().any(|folder| folder.code.reads_in(root))
+            && !self
+                .staying
+                .iter()
+                .any(|folder| folder.code.may_read_in(root))
     }
 
     fn is_listed_still(&self, root: &Path) -> bool {

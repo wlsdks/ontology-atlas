@@ -30,7 +30,7 @@ function record(name: string, extra: Partial<LocalFsHandleRecord> = {}): LocalFs
   };
 }
 
-const takesNothing = async (removals: readonly unknown[]) => ({ removals: removals.map(() => ({ maps: [] as string[], codeFolders: [] as string[] })), unlisted: 0 });
+const takesNothing = async (removals: readonly unknown[]) => ({ removals: removals.map(() => ({ maps: [] as string[], codeFolders: [] as string[] })), unlisted: 0, undoLeft: false });
 /** The dialog offers a removal once it has said what goes with it. */
 const offered = () => waitFor(() => expect(screen.getAllByTestId('recent-vault-forget').at(-1)).toBeEnabled());
 
@@ -340,13 +340,13 @@ describe('RecentVaultList gathers missing folders at the end', () => {
     const nothing = { maps: [], codeFolders: [] };
     await act(async () => answer({
       removals: [{ maps: ['/work/shop/docs/ontology'], codeFolders: [] }, nothing, nothing, { maps: ['/work/shop/docs/ontology'], codeFolders: ['/work/code'] }],
-      unlisted: 0,
+      unlisted: 0, undoLeft: false,
     }));
     const rows = within(review).getAllByTestId('recent-vault-row');
     expect(rows[0]).toHaveTextContent('shop/docs/ontology stays on the list, but after a restart Atlas can no longer read its code');
     expect(rows[1]).not.toHaveTextContent('stays on the list');
     const together = screen.getByTestId('recent-vault-forget-missing-note');
-    expect(together).toHaveTextContent('gives up its permission to read the code in work/code');
+    expect(together).toHaveTextContent('After a restart Atlas can no longer read the code in work/code');
     expect(together).not.toHaveTextContent('stays on the list');
     expect(within(review).getAllByTestId('recent-vault-forget')[0]).toBeEnabled();
   });

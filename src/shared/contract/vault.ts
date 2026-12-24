@@ -74,9 +74,14 @@ export type RemovalsTold = {
  */
 removals: Array<Taken>,
 /**
- * Recorded permissions that would be left with every row gone.
+ * Recorded permissions that would be left with every row gone. Absent when this build cannot tell:
+ * a newer Atlas wrote one of the records.
  */
-unlisted: Count, };
+unlisted: Count | null,
+/**
+ * Whether undo history that clearing everything was to delete is still there.
+ */
+undoLeft: boolean, };
 
 export type SentEnded = "ok" | "denied" | "error" | "open" | "unknown";
 
@@ -131,7 +136,7 @@ export type Taken = {
  */
 maps: Array<string>,
 /**
- * The code folders Atlas gives up its permission for.
+ * The code folders Atlas can no longer read after a restart.
  */
 codeFolders: Array<string>, };
 

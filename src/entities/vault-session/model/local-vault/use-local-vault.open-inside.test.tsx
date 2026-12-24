@@ -27,12 +27,20 @@ const mocks = vi.hoisted(() => ({
   holdPicker: false,
   /** Every handle `createTauriVaultHandle` was asked to build, in order. */
   createdHandles: [] as string[],
+  opens: [] as Array<{ rootPath: string; picked: string | null }>,
   putRecords: [] as Array<{ name: string; desktopRootPath?: string }>,
 }));
 
 vi.mock('@/shared/lib/open-vault/tauri-open-vault-tree-facts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   readPickedFolder: async () => mocks.found,
+}));
+vi.mock('@/shared/lib/open-vault/tauri-open-vault', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  startOpenVault: async (rootPath: string, _onMessage: unknown, picked: string | null) => {
+    mocks.opens.push({ rootPath, picked });
+    throw new Error('read-failed');
+  },
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({
   tauriVaultPathExists: async () => true,
@@ -83,6 +91,7 @@ beforeEach(() => {
   mocks.releasePicker = null;
   mocks.createdHandles = [];
   mocks.putRecords = [];
+  mocks.opens = [];
 });
 
 describe('opening a folder: a person who picked a project expects the map inside it', () => {
@@ -110,6 +119,27 @@ describe('opening a folder: a person who picked a project expects the map inside
         'silently opening another folder would not do what the product was told',
       ).toBe('/Users/dana/my-product'),
     );
+  });
+
+  it('names the picked folder to the app, and none for a folder opened from the list', async () => {
+    mocks.found = { ...PLAIN, map: 'atlas', isCode: true };
+    const { result } = renderHook(() => useLocalVaultInternal());
+    await act(async () => {
+      await result.current.open();
+    });
+    await act(async () => {
+      await result.current.openRecent({
+        id: 'listed',
+        handle: { name: 'atlas', rootPath: '/Users/dana/my-product' } as unknown as FileSystemDirectoryHandle,
+        name: 'my-product',
+        createdAt: 1,
+        lastAccessedAt: 1,
+      });
+    });
+    expect(mocks.opens).toEqual([
+      { rootPath: '/Users/dana/my-product/atlas', picked: '/Users/dana/my-product' },
+      { rootPath: '/Users/dana/my-product/atlas', picked: null },
+    ]);
   });
 
   it('opens the picked folder as is and gives no notice when there is no map inside', async () => {

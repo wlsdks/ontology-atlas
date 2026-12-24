@@ -1,5 +1,5 @@
 use super::grants;
-use super::scope::{canonical_root, vault_root_rejection};
+use super::scope::{canonical_root, may_look_at, vault_root_rejection};
 use crate::blocking::run_blocking;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -37,10 +37,13 @@ pub(super) fn choose(resolved: &Path) {
     grants::grant_picked_root(resolved);
 }
 
-/// The person opened the folder at `root`. A pick that waited for it is recorded only now: one turned
-/// down, as at "Create an atlas folder?", has no row to take it back by.
-pub(crate) fn opened(root: &Path) {
-    if let Some(picked) = grants::keep_picked_root(root) {
+/// The person opened the folder at `root`, by picking `picked` when it is given. The pick is recorded
+/// only now: one turned down, as at "Create an atlas folder?", has no row to take it back by.
+pub(crate) fn opened(root: &Path, picked: Option<&Path>) {
+    let kept = picked
+        .filter(|picked| may_look_at(picked))
+        .and_then(|picked| grants::keep_picked_root(picked, root));
+    if let Some(picked) = kept {
         super::undo_store::chosen_again(&picked);
     }
 }

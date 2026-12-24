@@ -96,7 +96,7 @@ function makeVault(): MockVault {
     open: vi.fn(async () => NOT_OPENED),
     openRecent: vi.fn(async () => NOT_OPENED),
     forgetRecent: vi.fn(async () => undefined),
-    tellRemovals: vi.fn(async (removals: readonly unknown[]) => ({ removals: removals.map(() => ({ maps: [], codeFolders: [] })), unlisted: 0 })),
+    tellRemovals: vi.fn(async (removals: readonly unknown[]) => ({ removals: removals.map(() => ({ maps: [], codeFolders: [] })), unlisted: 0, undoLeft: false })),
     scaffoldOntology: vi.fn(async () => ({ created: 8, skipped: 0 })),
     recentVaults: [],
     awaitingVaultChoice: false,
@@ -196,6 +196,7 @@ describe('FirstRunPage', () => {
       await waitFor(() => {
         expect(mocks.vault.openRecent).toHaveBeenCalledWith(
           expect.objectContaining({ desktopRootPath: '/Users/me/dev/shop/atlas' }),
+          { picked: '/Users/me/dev/shop' },
         );
       });
       expect(tauriFsMocks.ensureTauriChildDirectory).toHaveBeenCalledWith('/Users/me/dev/shop', 'atlas');

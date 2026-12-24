@@ -15,7 +15,7 @@ use std::sync::{Mutex, OnceLock};
 
 use ::confined_files::{StoredError, StoredRecord};
 use narrowing::covers;
-pub(crate) use narrowing::{ListedFolder, TakenOff, place_of};
+pub(crate) use narrowing::{ListedFolder, MapCode, TakenOff, place_of};
 use record::{change_record, read_persisted, read_record};
 
 mod narrowing;
@@ -36,9 +36,9 @@ pub(crate) struct Registry {
     /// code. One the record could not take waits here for the next save.
     unrecorded_vaults: HashSet<PathBuf>,
     unrecorded_sources: HashSet<PathBuf>,
-    /// Folders the picker granted for this launch, the last one last. One is recorded once the person
-    /// opens it or a folder inside it.
-    picked: Vec<PathBuf>,
+    /// Folders the picker granted for this launch. One is recorded once the person opens it, or a
+    /// folder inside it by that pick.
+    picked: HashSet<PathBuf>,
     /// The app's own folder of vaults, which each launch grants and no record holds.
     container: Option<PathBuf>,
     /// Recorded vault roots a launch could not restore because they did not resolve: deleted, or
@@ -133,27 +133,14 @@ impl Registry {
         self.unrecorded_vaults.insert(root);
     }
 
-    /// Has the next save record the last picked folder that holds `opened`, unless a recorded one
-    /// does: a folder picked and turned down stays granted for this launch alone, whatever listed map
-    /// inside it is opened next.
-    fn keep_picked(&mut self, opened: &Path) -> Option<PathBuf> {
-        let at = self
-            .picked
-            .iter()
-            .rposition(|root| ::confined_files::is_within(root, opened))?;
-        let root = self.picked.remove(at);
-        self.picked.retain(|other| *other != root);
-        if !self.is_recorded(opened) {
-            self.unrecorded_vaults.insert(root.clone());
+    /// Has the next save record `picked` once `opened`, at it or inside it, is open. Only a folder of
+    /// this launch's picker counts, so the page can name no other.
+    fn keep_picked(&mut self, picked: &Path, opened: &Path) -> bool {
+        if !::confined_files::is_within(picked, opened) || !self.picked.remove(picked) {
+            return false;
         }
-        Some(root)
-    }
-
-    fn is_recorded(&self, path: &Path) -> bool {
-        let recorded = self.store.as_deref().map(read_record);
-        within(&self.unrecorded_vaults, path)
-            || matches!(recorded, Some(Ok(StoredRecord::Own(roots)))
-                if covers(roots.iter().map(Path::new), path))
+        self.unrecorded_vaults.insert(picked.to_path_buf());
+        true
     }
 
     /// Grants a picked code folder (already canonical and past the picker's refusals).
@@ -412,17 +399,20 @@ pub(crate) fn grant_picked_root(root: &Path) {
     let repo = repo_root_of(&canonical);
     with_registry(|registry| {
         let root = registry.admit(&canonical, repo);
-        registry.picked.push(root);
+        registry.picked.insert(root);
     });
 }
 
-/// The person opened `opened`: records the pick that granted it, so the next launch restores it, and
-/// answers that pick. `None` when no pick of this launch waited for it.
-pub(crate) fn keep_picked_root(opened: &Path) -> Option<PathBuf> {
+/// The person picked `picked` and opened `opened` by it: records the pick, so the next launch restores
+/// it, and answers its real place. `None` when no pick of this launch waited for that.
+pub(crate) fn keep_picked_root(picked: &Path, opened: &Path) -> Option<PathBuf> {
+    let picked = comparable(&confined_files::real_path(picked).ok()?).to_path_buf();
     with_registry(|registry| {
-        let kept = registry.keep_picked(opened)?;
+        if !registry.keep_picked(&picked, opened) {
+            return None;
+        }
         log_not_saved("vault", registry.persist());
-        Some(kept)
+        Some(picked)
     })
 }
 
@@ -438,7 +428,7 @@ pub(crate) fn grant_app_container(container: &Path) {
 #[cfg(test)]
 pub(crate) fn grant_vault_root(root: &Path) {
     grant_picked_root(root);
-    keep_picked_root(&confined_files::real_path(root).unwrap());
+    keep_picked_root(root, &confined_files::real_path(root).unwrap());
 }
 
 /// Grants a code folder the person picked (`project_source::access`, which applies the
@@ -1008,7 +998,7 @@ mod tests {
         assert_eq!(read_persisted(&store), recorded);
         let gone_folder = ListedFolder {
             place: gone.clone(),
-            code: Vec::new(),
+            code: MapCode::Known(Vec::new()),
         };
         let off = TakenOff {
             removed: &[gone_folder],

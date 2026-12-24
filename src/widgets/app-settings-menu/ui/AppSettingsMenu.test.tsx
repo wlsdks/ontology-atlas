@@ -125,7 +125,7 @@ vi.mock('@/features/app-update', async (importOriginal) => {
       open: vi.fn(),
       openRecent: vi.fn(),
       forgetRecent: vi.fn(),
-      tellRemovals: vi.fn(async () => ({ removals: [], unlisted: 0 })),
+      tellRemovals: vi.fn(async () => ({ removals: [], unlisted: 0, undoLeft: false })),
       close: vi.fn(),
       refresh: vi.fn(),
       requestPermission: vi.fn(),

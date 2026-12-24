@@ -221,8 +221,8 @@ export interface StubPathChange {
 export interface DesktopRuntimeOptions {
   /** What taking each folder, by its path, off the list takes with it; a folder left out takes nothing more. */
   removalTakes?: Record<string, { maps?: string[]; codeFolders?: string[] }>;
-  /** Folders the app may read that no row shows; default 0. */
-  unlistedGrants?: number;
+  /** Folders the app may read that no row shows, or `null` when it cannot tell; default 0. */
+  unlistedGrants?: number | null;
   /**
    * Milliseconds each native answer waits, 0 by default. `NATIVE_LATENCY_MS` for a spec whose
    * verdict depends on the frames between an ask and its answer; see its comment.
@@ -397,7 +397,7 @@ export async function installDesktopRailRuntime(
       folders?: Record<string, Record<string, string>>;
       ungrantedFolders?: string[];
       removalTakes?: DesktopRuntimeOptions['removalTakes'];
-      unlistedGrants?: number;
+      unlistedGrants?: number | null;
       vaultPick: string | null;
       externalFiles?: Record<string, string | { bytes: number[] }>;
       binaryFiles?: Record<string, number[]>;
@@ -1237,7 +1237,8 @@ export async function installDesktopRailRuntime(
             const unionOf = (removed: string[], field: "maps" | "codeFolders") => [...new Set(removed.flatMap((path) => takes[path]?.[field] ?? []))].filter((path) => !removed.includes(path));
             return slow({
               removals: (args.removals as string[][]).map((removed) => ({ maps: unionOf(removed, "maps"), codeFolders: unionOf(removed, "codeFolders") })),
-              unlisted: input.unlistedGrants ?? 0,
+              unlisted: input.unlistedGrants === undefined ? 0 : input.unlistedGrants,
+              undoLeft: false,
             });
           }
           case "vault_activity_log":

@@ -90,13 +90,17 @@ fn told_and_taken(desk: &Desk, listed: &[&Path], removed: &Path, code: &[&Path])
 }
 
 fn bind(map: &Path, code: &Path) {
-    let folder = map.join(".ontology-atlas");
-    std::fs::create_dir_all(&folder).unwrap();
     let state = json!({ "contractVersion": 1, "bindings": [{
         "projectSlug": "shop", "sourceId": "any", "rootPath": code, "kind": "folder",
         "boundAt": "2026-12-24T00:00:00.000Z",
     }] });
-    std::fs::write(folder.join("project-sources.json"), state.to_string()).unwrap();
+    write_state(map, &state.to_string());
+}
+
+fn write_state(map: &Path, text: &str) {
+    let folder = map.join(".ontology-atlas");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("project-sources.json"), text).unwrap();
 }
 
 fn take_off(folder: &Path, staying: &[&Path]) {
@@ -141,32 +145,126 @@ fn a_folder_picked_and_not_opened_is_granted_until_atlas_quits() {
 }
 
 #[test]
-fn a_folder_picked_and_turned_down_is_not_recorded_by_opening_a_listed_map_inside_it() {
+fn a_folder_turned_down_is_not_recorded_by_opening_a_map_inside_it() {
     let desk = Desk::new("turned-down");
     let project = desk.folder("project");
-    let map = desk.folder("project/atlas");
-    desk.granted(&[&map], &[]);
+    let listed = desk.folder("project/atlas");
+    desk.granted(&[&listed], &[]);
     {
         let _launch = desk.launch();
         crate::vault::location::choose(&project);
-        crate::vault::location::opened(&map);
+        crate::vault::location::opened(&listed, None);
     }
     let _next = desk.launch();
-    assert!(is_vault_granted(&map));
+    assert!(is_vault_granted(&listed));
     assert!(!is_vault_granted(&project));
 }
 
 #[test]
-fn a_folder_picked_for_a_new_map_is_recorded_once_that_map_opens() {
-    let desk = Desk::new("new-map");
-    let project = desk.folder("project");
+fn a_folder_picked_is_recorded_once_the_map_inside_it_opens() {
+    for (label, is_recorded) in [("new-map", false), ("listed-map", true)] {
+        let desk = Desk::new(label);
+        let project = desk.folder("project");
+        let map = desk.folder("project/atlas");
+        if is_recorded {
+            desk.granted(&[&map], &[]);
+        }
+        {
+            let _launch = desk.launch();
+            crate::vault::location::choose(&project);
+            crate::vault::location::opened(&map, Some(&project));
+        }
+        let _next = desk.launch();
+        assert!(is_vault_granted(&project), "{label}");
+    }
+}
+
+/// Its drive is detached, before the launch or during it, or its file cannot be read by this build.
+#[test]
+fn code_stays_while_a_listed_map_cannot_say_what_it_reads() {
+    type Spoil = fn(&Path);
+    let unreadable: [(&str, Spoil); 3] = [
+        ("detached", |map| std::fs::remove_dir_all(map).unwrap()),
+        ("malformed", |map| write_state(map, "{")),
+        ("newer", |map| {
+            write_state(map, r#"{ "contractVersion": 999, "bindings": [] }"#);
+        }),
+    ];
+    for (label, spoil) in unreadable {
+        let desk = Desk::new(&format!("unknown-{label}"));
+        let [one, two, code] = ["one", "two", "code"].map(|name| desk.folder(name));
+        bind(&one, &code);
+        bind(&two, &code);
+        for vaults in [vec![&*one, &*two], vec![&*one, &*two, &*code]] {
+            desk.granted(&vaults, &[&code]);
+            {
+                let _launch = desk.launch();
+                if two.exists() {
+                    spoil(&two);
+                }
+                let told = told(&[&one, &two], &[&one]);
+                assert_eq!(
+                    told["removals"][0],
+                    json!({ "maps": [], "codeFolders": [] }),
+                    "{label}"
+                );
+                take_off(&one, &[&two]);
+            }
+            let _next = desk.launch();
+            assert!(is_source_granted(&code), "{label}");
+        }
+    }
+}
+
+/// The rows leave one after another, so one still listed keeps code from the row before it.
+#[test]
+fn missing_rows_forgotten_together_lose_what_they_are_told() {
+    let desk = Desk::new("missing-together");
+    let shop = desk.folder("one");
+    let [one, two] = ["one/atlas", "two/atlas"].map(|name| desk.base.join(name));
+    desk.granted(&[&one, &two], &[&shop]);
+    let named = {
+        let _launch = desk.launch();
+        let told = told(&[&one, &two], &[&one, &two]);
+        take_off(&one, &[&two]);
+        take_off(&two, &[]);
+        told["removals"][0]["codeFolders"].as_array().unwrap().len()
+    };
+    let _next = desk.launch();
+    assert_eq!(named == 1, !is_source_granted(&shop));
+}
+
+#[test]
+fn a_store_clear_all_could_not_delete_goes_at_the_next_launch() {
+    use confined_files::fault_points::{Fault, FaultRun};
+    let desk = Desk::new("clear-store");
+    let hidden = desk.folder("hidden");
+    let store = crate::vault::undo_store::test_store_folder(&desk.base, &hidden);
+    let undo = agent_undo::UndoStore::new(store.parent().unwrap(), &hidden);
+    let turn = undo.begin_turn("talk", false).unwrap().turn_id;
+    std::fs::write(hidden.join("a.md"), "the agent's").unwrap();
+    undo.end_turn("talk", &turn, false).unwrap();
+    let ownerless = store.with_file_name("0123456789abcdef");
+    std::fs::create_dir_all(ownerless.join("conversations")).unwrap();
+    desk.granted(&[&hidden], &[]);
     {
         let _launch = desk.launch();
-        crate::vault::location::choose(&project);
-        crate::vault::location::opened(&desk.folder("project/atlas"));
+        let refused = [&store, &ownerless].map(|dir| {
+            // Past the marks, at the deletion.
+            FaultRun::under(&dir.join("conversations"), 0, Fault::Fails)
+        });
+        let why = forget_every_grant().unwrap_err();
+        assert!(why.contains("folder-traces-not-deleted"), "{why}");
+        drop(refused);
+        assert!(store.exists() && ownerless.exists());
+        assert_eq!(told(&[], &[])["undoLeft"], true);
     }
     let _next = desk.launch();
-    assert!(is_vault_granted(&project));
+    assert!(!is_vault_granted(&hidden));
+    crate::vault::undo_store::finish_removals(&[]);
+    assert!(!store.exists());
+    assert!(!ownerless.exists());
+    assert_eq!(told(&[], &[])["undoLeft"], false);
 }
 
 #[test]
@@ -324,8 +422,16 @@ fn clearing_everything_changes_neither_record_beside_a_newer_one() {
     let _launch = EnforcedScope::beside_newer_sources(&desk.base.join("records"), &[&row]);
     let kept = ["granted-vault-roots.json", "granted-source-roots.json"]
         .map(|name| std::fs::read(desk.record(name)).unwrap());
+    let store = crate::vault::undo_store::test_store_folder(&desk.base, &row);
+    std::fs::create_dir_all(&store).unwrap();
+    assert_eq!(told(&[&row], &[&row])["unlisted"], Value::Null);
     let refused = forget_every_grant().unwrap_err();
     assert!(refused.contains("folder-list-newer"), "{refused}");
+    assert_eq!(
+        told(&[&row], &[&row])["undoLeft"],
+        false,
+        "the mark is back off"
+    );
     let left = ["granted-vault-roots.json", "granted-source-roots.json"]
         .map(|name| std::fs::read(desk.record(name)).unwrap());
     assert_eq!(kept, left);

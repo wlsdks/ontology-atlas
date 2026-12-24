@@ -7,6 +7,11 @@ import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
 import { forgetEveryGrant } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
 import { useToast } from '@/shared/ui';
 
+const FORGET_EVERY_SENTENCES: Readonly<Record<string, 'forgetEveryNewer' | 'forgetEveryUndoLeft'>> = {
+  'folder-list-newer': 'forgetEveryNewer',
+  'folder-traces-not-deleted': 'forgetEveryUndoLeft',
+};
+
 type ForgetFolders = (target: LocalFsHandleRecord | readonly LocalFsHandleRecord[]) => Promise<'forgotten' | 'refused'>;
 
 /** Takes folders off the list for any screen, and names in a toast those that stayed on it or whose permission Atlas could not find. */
@@ -45,7 +50,7 @@ export function useForgetEverything(forgetRecent: LocalVaultActions['forgetRecen
         await forgetEveryGrant();
         return 'forgotten';
       } catch (error) {
-        toast.show(t(parseNativeError(error).code === 'folder-list-newer' ? 'forgetEveryNewer' : 'forgetEveryFailed'), 'warning');
+        toast.show(t(FORGET_EVERY_SENTENCES[parseNativeError(error).code ?? ''] ?? 'forgetEveryFailed'), 'warning');
         return 'refused';
       }
     },

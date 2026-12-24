@@ -25,7 +25,7 @@
   "recentForget": "一覧から削除",
   "recentForgetArmed": "もう一度押すと、エージェントの変更を元に戻す履歴も含めて削除",
   "recentForgetMapsStay": "{names}のマップは一覧に残りますが、Atlasを再起動すると、コードフォルダを選び直すまでコードを読み取れません。",
-  "recentForgetCodeToo": "{names}のコードを読み取る許可も取り消します。一覧のほかのマップはこのコードを使っていません。",
+  "recentForgetCodeToo": "Atlasを再起動すると、{names}のコードを読み取れなくなります。一覧のほかのマップはこのコードを使っていません。",
   "recentForgetChecking": "一緒に失われるものを確認中…",
   "recentForgetUnchecked": "残るマップがコードを読み取れなくなるかどうかを確認できませんでした。",
   "keywords": {

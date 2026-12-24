@@ -4,10 +4,11 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use ::project_source::ProjectSourceReadStatus;
 use atlas_contract::{Budget, Count, Late, wire};
 
-use super::grants::removal::{NotRecorded, Repositories, recorded};
-use super::grants::{ListedFolder, TakenOff, is_vault_granted, place_of};
+use super::grants::removal::{NotRecorded, Recorded, Repositories, recorded};
+use super::grants::{ListedFolder, MapCode, TakenOff, is_vault_granted, place_of};
 use super::opened_project::is_code_itself;
 use super::scope::may_look_at;
 
@@ -17,7 +18,7 @@ use super::scope::may_look_at;
 pub(crate) struct Taken {
     /// The rows that stay and whose map can no longer read its code, each as it was asked.
     maps: Vec<String>,
-    /// The code folders Atlas gives up its permission for.
+    /// The code folders Atlas can no longer read after a restart.
     code_folders: Vec<String>,
 }
 
@@ -26,8 +27,11 @@ pub(crate) struct Taken {
 pub(crate) struct RemovalsTold {
     /// In the order they were asked.
     removals: Vec<Taken>,
-    /// Recorded permissions that would be left with every row gone.
-    unlisted: Count,
+    /// Recorded permissions that would be left with every row gone. Absent when this build cannot tell:
+    /// a newer Atlas wrote one of the records.
+    unlisted: Option<Count>,
+    /// Whether undo history that clearing everything was to delete is still there.
+    undo_left: bool,
 }
 
 pub(super) enum NotTold {
@@ -57,23 +61,32 @@ fn at_its_place(path: &Path) -> PathBuf {
     }
 }
 
-/// The code folders the map at `place` is connected to; for a map connected to none, or one that
-/// cannot be read now, the project it was made in.
-fn code_of(place: &Path) -> Vec<PathBuf> {
-    if is_vault_granted(place) {
-        let bound = ::project_source::read_project_source_bindings(place, |_| false).bindings;
-        if !bound.is_empty() {
-            return bound
-                .iter()
-                .map(|binding| at_its_place(Path::new(&binding.root_path)))
-                .collect();
-        }
+/// The code folders the map at `place` is connected to; for a map connected to none, the project it
+/// was made in.
+fn code_of(place: &Path) -> MapCode {
+    // A folder that is not there has no connection file either.
+    let read = (is_vault_granted(place) && place.is_dir())
+        .then(|| ::project_source::read_project_source_bindings(place, |_| false));
+    let is_read = read.as_ref().is_some_and(|read| {
+        matches!(
+            read.status,
+            ProjectSourceReadStatus::Ok | ProjectSourceReadStatus::Missing
+        )
+    });
+    let bound = read.map_or_else(Vec::new, |read| read.bindings);
+    if !bound.is_empty() {
+        let places = bound
+            .iter()
+            .map(|binding| at_its_place(Path::new(&binding.root_path)));
+        return MapCode::Known(places.collect());
     }
-    project_around(place)
-        .filter(|_| !is_code_itself(place))
-        .map(Path::to_path_buf)
-        .into_iter()
-        .collect()
+    let project = project_around(place).filter(|_| !is_code_itself(place));
+    let likely = project.map(Path::to_path_buf).into_iter().collect();
+    if is_read {
+        MapCode::Known(likely)
+    } else {
+        MapCode::Unknown { likely }
+    }
 }
 
 /// The project of a map kept where Atlas or a person puts one: `atlas`, or `docs/ontology`.
@@ -101,7 +114,8 @@ pub(super) fn tell(
         Err(NotRecorded::Newer) => {
             return Ok(RemovalsTold {
                 removals: removals.iter().map(|_| Taken::default()).collect(),
-                unlisted: Count::of(0),
+                unlisted: None,
+                undo_left: super::undo_store::is_clearing_unfinished(),
             });
         }
         Err(NotRecorded::Starting) => return Err(NotTold::Starting),
@@ -134,14 +148,14 @@ pub(super) fn tell(
             removed: &removed,
             staying: &staying_folders,
         };
-        let after = before.after(&off);
+        let after = after_each(&before, listed, removal, folders_of);
         let mut is_lost = |code: &Path| {
             !after.lets_read(code, &mut repositories) && before.lets_read(code, &mut repositories)
         };
         let maps = staying
             .iter()
             .zip(&staying_folders)
-            .filter(|(_, folder)| folder.code.iter().any(|code| is_lost(code)))
+            .filter(|(_, folder)| folder.code.likely().iter().any(|code| is_lost(code)))
             .map(|(row, _)| (*row).clone())
             .collect();
         let mut code_folders: Vec<String> = before
@@ -160,8 +174,29 @@ pub(super) fn tell(
     });
     Ok(RemovalsTold {
         removals: told,
-        unlisted: Count::of(left.len() as u64),
+        unlisted: left.count().map(|count| Count::of(count as u64)),
+        undo_left: super::undo_store::is_clearing_unfinished(),
     })
+}
+
+/// The records once the rows of `removal` left the list one after another, as the page takes them
+/// off: a row still listed keeps code from the row before it.
+fn after_each(
+    before: &Recorded,
+    listed: &[String],
+    removal: &[String],
+    folders_of: impl Fn(&[&String]) -> Vec<ListedFolder>,
+) -> Recorded {
+    let mut after = before.clone();
+    let mut staying: Vec<&String> = listed.iter().collect();
+    for row in removal {
+        staying.retain(|left| *left != row);
+        after = after.after(&TakenOff {
+            removed: &folders_of(&[row]),
+            staying: &folders_of(&staying),
+        });
+    }
+    after
 }
 
 #[cfg(test)]

@@ -198,6 +198,8 @@ pub(crate) struct Recorded {
     vaults: HashSet<PathBuf>,
     sources: HashSet<PathBuf>,
     container: Option<PathBuf>,
+    /// Whether a newer Atlas wrote the record of code folders, which this build then leaves out.
+    is_code_newer: bool,
 }
 
 /// Why nobody can say what a launch would restore.
@@ -228,14 +230,16 @@ pub(crate) fn recorded() -> Result<Recorded, NotRecorded> {
             Ok(roots)
         };
         let vaults = read(&registry.store, &registry.unrecorded_vaults)?;
-        let sources = match read(&registry.source_store, &registry.unrecorded_sources) {
-            Err(NotRecorded::Newer) => registry.unrecorded_sources.clone(),
-            told => told?,
-        };
+        let (sources, is_code_newer) =
+            match read(&registry.source_store, &registry.unrecorded_sources) {
+                Err(NotRecorded::Newer) => (registry.unrecorded_sources.clone(), true),
+                told => (told?, false),
+            };
         Ok(Recorded {
             vaults,
             sources,
             container: registry.container.clone(),
+            is_code_newer,
         })
     })
 }
@@ -276,8 +280,9 @@ impl Recorded {
             })
     }
 
-    pub(crate) fn len(&self) -> usize {
-        self.vaults.union(&self.sources).count()
+    /// How many folders these records hold; `None` when a newer Atlas wrote one of them.
+    pub(crate) fn count(&self) -> Option<usize> {
+        (!self.is_code_newer).then(|| self.vaults.union(&self.sources).count())
     }
 }
 

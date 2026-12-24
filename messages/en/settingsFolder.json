@@ -25,7 +25,7 @@
   "recentForget": "Remove from list",
   "recentForgetArmed": "Press again to remove, with the agent's undo history",
   "recentForgetMapsStay": "{count, plural, one {{names} stays on the list, but after a restart Atlas can no longer read its code until you choose the code folder again.} other {{names} stay on the list, but after a restart Atlas can no longer read their code until you choose the code folders again.}}",
-  "recentForgetCodeToo": "Atlas also gives up its permission to read the code in {names}, which no other listed map uses.",
+  "recentForgetCodeToo": "After a restart Atlas can no longer read the code in {names}, which no other listed map uses.",
   "recentForgetChecking": "Checking what goes with it…",
   "recentForgetUnchecked": "Atlas could not check whether a map that stays loses its code.",
   "keywords": {

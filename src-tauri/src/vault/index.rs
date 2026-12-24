@@ -779,7 +779,11 @@ fn not_deleted(why: String) -> String {
 }
 
 pub(super) fn forget_every_grant() -> Result<(), String> {
-    super::grants::removal::forget_everything()?;
+    let marks = super::undo_store::mark_every().map_err(not_deleted)?;
+    if let Err(why) = super::grants::removal::forget_everything() {
+        super::undo_store::unmark_every(marks);
+        return Err(why);
+    }
     super::undo_store::forget_every().map_err(not_deleted)
 }
 
@@ -895,7 +899,7 @@ mod tests {
 
     fn chosen_and_opened(root: &Path) {
         super::super::location::choose(root);
-        super::super::location::opened(root);
+        super::super::location::opened(root, Some(root));
     }
 
     fn temp_vault(label: &str) -> crate::test_folder::TestFolder {

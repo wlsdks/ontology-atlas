@@ -175,7 +175,7 @@ export function useVaultChoice({
        * Add to the recent list only after the read succeeds: updating it first removes the
        * first-run surface, so a failed read would leave a silent sample map.
        */
-      const loaded = await load(openHandle, options);
+      const loaded = await load(openHandle, { ...options, picked: getTauriVaultRootPath(handle) });
       if (!isCurrent()) return NOT_OPENED;
       await refreshRecentVaults();
       if (!isCurrent()) return NOT_OPENED;
