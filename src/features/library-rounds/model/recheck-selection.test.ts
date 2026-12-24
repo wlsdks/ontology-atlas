@@ -5,7 +5,7 @@ import type { RoundPassEntry } from '@/entities/library-round';
 import { chooseRecheckCandidates, leftBefore, recheckBasis, type RecheckCandidate } from './recheck-selection';
 
 function candidate(slug: string, docChangedAt: string, moved: string[] = [`src/${slug}.ts`]): RecheckCandidate {
-  return { slug, path: `${slug}.md`, source: null, comparedFrom: `c-${slug}`, docChangedAt, moved, basis: recheckBasis(`c-${slug}`, moved.map((path) => ({ path, commit: 'x' }))) };
+  return { slug, path: `${slug}.md`, source: null, comparedFrom: `c-${slug}`, docChangedAt, moved, earlierNames: {}, basis: recheckBasis(`c-${slug}`, moved.map((path) => ({ path, commit: 'x' }))) };
 }
 
 function run(roundId: string, concepts: { slug: string; outcome: 'accurate' | 'outdated' | 'left'; basis?: string }[], undoOf?: string): RoundPassEntry {

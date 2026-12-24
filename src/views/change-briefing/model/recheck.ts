@@ -27,6 +27,8 @@ export interface RecheckRow {
   reviewedBy?: string;
   /** The cited file whose change made the concept stale: the one that moved last. */
   path?: string;
+  /** The name the document has `path` by, when a commit moved it since. */
+  citedAs?: string;
   pathGone?: boolean;
   /** The connected code folder `path` is in; `null` for the repository around the map. */
   source?: string | null;
@@ -64,7 +66,7 @@ export interface RecheckInput {
   nodes: readonly KnowledgeGraphNode[];
   reviewRows: readonly ReviewQueueRow[];
   /** Only a measured Git walk passes stale paths, less the concepts a person reviewed since; any other availability passes an empty map. */
-  stalePaths: ReadonlyMap<string, { path: string; gone: boolean; commit?: string | null; changedAt?: string | null; source?: Pick<CodeSource, 'root' | 'connected'>; reviewedOn?: string }>;
+  stalePaths: ReadonlyMap<string, { path: string; citedAs?: string | null; gone: boolean; commit?: string | null; changedAt?: string | null; source?: Pick<CodeSource, 'root' | 'connected'>; reviewedOn?: string }>;
   /** What the last finished map check found; null where no check belongs, as in the example folder. */
   mapCheck?: MapCheckRecheck | null;
   locale: string;
@@ -105,6 +107,7 @@ export function buildRecheck(input: RecheckInput): Recheck {
       name: nameOf(node),
       ...(node.summary ? { summary: node.summary } : {}),
       path: stale.path,
+      ...(stale.citedAs ? { citedAs: stale.citedAs } : {}),
       pathGone: stale.gone,
       source: stale.source?.connected ? stale.source.root : null,
       commit: stale.commit ?? null,

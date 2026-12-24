@@ -11,6 +11,7 @@ use std::fs;
 use std::path::Path;
 
 use confined_files::{VAULT_SOURCES_DIR, VaultRoot, WalkedKind, composed_name, vault_walk_lists};
+use folder_answers::picked_folder::is_a_build_file;
 use vault_document::LoadedVault;
 use vault_document::schema::RepeatedFixesPage;
 
@@ -19,7 +20,8 @@ use crate::vault::GrantedSource;
 use super::discovery_rules::{
     DISCOVERY_MAX_CANDIDATES, DISCOVERY_MAX_DEPTH, DISCOVERY_MIN_FILE_BYTES,
     DISCOVERY_VAULT_OWNED_DIRS, discovery_accepts_directory, discovery_accepts_file,
-    holds_a_code_roots_tests, is_a_programs_data, lower_extension, offered_only_from_open_folder,
+    holds_a_code_roots_tests, is_a_programs_data, is_below_a_documents_folder, lower_extension,
+    offered_only_from_open_folder,
 };
 use super::source_offer::{SourceOffer, remember_source_offer};
 
@@ -62,11 +64,20 @@ pub struct SourceDiscoveryReport {
     pub walked_roots: Vec<String>,
 }
 
+fn holds_a_build_file(directory: &Path) -> bool {
+    fs::read_dir(directory).is_ok_and(|entries| {
+        entries
+            .flatten()
+            .any(|entry| is_a_build_file(&entry.file_name().to_string_lossy()))
+    })
+}
+
 fn walk_candidates(
     directory: &Path,
     root: &DiscoveryRoot,
     prefix: &str,
     depth: usize,
+    in_a_package: bool,
     report: &mut SourceDiscoveryReport,
 ) {
     if depth > DISCOVERY_MAX_DEPTH || report.truncated {
@@ -75,6 +86,9 @@ fn walk_candidates(
     let Ok(entries) = fs::read_dir(directory) else {
         return;
     };
+    let in_a_package = !root.open_folder
+        && !is_below_a_documents_folder(prefix)
+        && (in_a_package || (depth > 0 && holds_a_build_file(directory)));
     for entry in entries.flatten() {
         if report.candidates.len() >= DISCOVERY_MAX_CANDIDATES {
             report.truncated = true;
@@ -112,11 +126,19 @@ fn walk_candidates(
             {
                 continue;
             }
-            walk_candidates(&entry.path(), root, &relative, depth + 1, report);
+            walk_candidates(
+                &entry.path(),
+                root,
+                &relative,
+                depth + 1,
+                in_a_package,
+                report,
+            );
         } else if file_type.is_file()
             && discovery_accepts_file(&name)
             && (root.open_folder
-                || !(offered_only_from_open_folder(&name) || is_a_programs_data(&relative)))
+                || !(offered_only_from_open_folder(&name)
+                    || is_a_programs_data(&relative, in_a_package)))
         {
             let Ok(metadata) = entry.metadata() else {
                 continue;
@@ -159,7 +181,7 @@ fn walk_roots(roots: &[DiscoveryRoot]) -> SourceDiscoveryReport {
             continue;
         }
         let start = report.candidates.len();
-        walk_candidates(&canonical, root, "", 0, &mut report);
+        walk_candidates(&canonical, root, "", 0, false, &mut report);
         for candidate in report.candidates.iter().skip(start) {
             if let Some(offer) = SourceOffer::of_file(
                 canonical.join(&candidate.relative_path),

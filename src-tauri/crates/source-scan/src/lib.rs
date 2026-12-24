@@ -51,6 +51,7 @@ mod jvm_declarations;
 mod jvm_resolution;
 mod kept_readings;
 mod module_grouping;
+mod moved_files;
 mod one_line_per_row;
 mod path_dating;
 mod path_facts;
@@ -75,6 +76,7 @@ pub use evidence_texts::{
     EvidenceFiles, EvidenceReading, EvidenceRequest, MAX_EVIDENCE_PAIRS, read_evidence_pairs,
 };
 pub use folder_placement::{FolderPlacementError, PlacedFolder, place_folder};
+pub use moved_files::{MovedFile, follow_moves};
 pub use path_dating::{
     CrowdedDates, DATING_WINDOW_COMMITS, Dating, DatingCommit, MAX_DATED_PATHS, WantedPath,
     date_crowded_folders, date_folder, date_paths,

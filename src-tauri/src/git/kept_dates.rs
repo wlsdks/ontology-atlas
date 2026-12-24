@@ -14,7 +14,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use confined_files::FileStamp;
 use hardened_git::{CommitId, GitReadError, GitRunError, HistoryState, RepoPath, Repository};
-use source_scan::{Dating, DatingCommit, MAX_DATED_PATHS, WantedPath, date_crowded_folders};
+use source_scan::{
+    DATING_WINDOW_COMMITS, Dating, DatingCommit, MAX_DATED_PATHS, MovedFile, WantedPath,
+    date_crowded_folders, follow_moves,
+};
 use vault_validation::EvidencePair;
 
 #[cfg(test)]
@@ -26,6 +29,8 @@ pub(super) const MAX_KEPT_PATHS: usize = 100_000;
 const MAX_KEPT_BYTES: usize = 32 * 1024 * 1024;
 /// Files read to tell whether more than comments, imports or layout changed, in one repository.
 const MAX_KEPT_VERDICTS: usize = 20_000;
+/// Files that left the path they are cited by, in one repository.
+const MAX_KEPT_MOVES: usize = 20_000;
 /// Repositories kept, the last few asked: a session opens one or two.
 const MAX_KEPT_REPOSITORIES: usize = 4;
 /// `git log` runs at once, so a first read of a large folder leaves cores for the screen.
@@ -55,6 +60,8 @@ struct KeptRepository {
     /// Whether a file differs only in comments, imports or layout from a commit's, as it was when
     /// it had the stamp.
     verdicts: HashMap<EvidencePair, (FileStamp, bool)>,
+    /// By the path a file left, where it went; `None` for one no commit moved.
+    moves: HashMap<RepoPath, Option<Arc<MovedFile>>>,
     bytes: usize,
 }
 
@@ -68,6 +75,7 @@ impl KeptRepository {
             code: HashMap::new(),
             commits: HashMap::new(),
             verdicts: HashMap::new(),
+            moves: HashMap::new(),
             bytes: 0,
         }
     }
@@ -183,6 +191,49 @@ impl KeptDates {
             history: finished.then_some(id),
             dates,
         }))
+    }
+
+    /// Where each of `gone` went, read under `history` and kept
+    /// beside its dates. Dates that are no longer kept answer nothing.
+    pub(super) fn moves(
+        &self,
+        history: u64,
+        repository: &Repository,
+        gone: &[RepoPath],
+    ) -> Result<HashMap<RepoPath, Arc<MovedFile>>, GitReadError> {
+        let (head, known, unread) = {
+            let repositories = self.locked();
+            let Some(kept) = repositories.iter().find(|kept| kept.id == history) else {
+                return Ok(HashMap::new());
+            };
+            let (known, unread): (Vec<&RepoPath>, Vec<&RepoPath>) =
+                gone.iter().partition(|path| kept.moves.contains_key(*path));
+            let known: Vec<_> = known
+                .into_iter()
+                .filter_map(|path| {
+                    Some((path.clone(), Arc::clone(kept.moves.get(path)?.as_ref()?)))
+                })
+                .collect();
+            let unread: Vec<RepoPath> = unread.into_iter().cloned().collect();
+            (kept.state.head().clone(), known, unread)
+        };
+        let found: HashMap<RepoPath, Arc<MovedFile>> =
+            follow_moves(repository, &head, &unread, DATING_WINDOW_COMMITS)?
+                .into_iter()
+                .map(|(path, moved)| (path, Arc::new(moved)))
+                .collect();
+        let mut repositories = self.locked();
+        let Some(kept) = repositories.iter_mut().find(|kept| kept.id == history) else {
+            return Ok(HashMap::new());
+        };
+        if kept.moves.len() + unread.len() > MAX_KEPT_MOVES {
+            kept.moves.clear();
+        }
+        for path in unread {
+            let moved = found.get(&path).map(Arc::clone);
+            kept.moves.insert(path, moved);
+        }
+        Ok(found.into_iter().chain(known).collect())
     }
 
     /// Whether the file of `pair` was found unchanged by reading it under `history`,
