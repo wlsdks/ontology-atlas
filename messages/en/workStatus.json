@@ -482,7 +482,7 @@
     "putBack": "Put back",
     "again": "Try again",
     "macOnly": "Starting work from Atlas needs a Mac for now. On this computer, start your agent in your own terminal.",
-    "reads": "Work you start here runs in your own shell. Atlas shows the terminal and saves nothing that is written in it. The first message you type in Atlas shows in this computer's list of running programs until the agent ends. The first message you type in Atlas shows in this computer's list of running programs until the agent ends. To go on after a restart, Atlas keeps one line per task on this computer: what it was, its folder and its branch.",
+    "reads": "Work you start here runs in your own shell. Atlas shows the terminal and saves nothing that is written in it. The first message you type in Atlas shows in this computer's list of running programs until the agent ends. To go on after a restart, Atlas keeps one line per task on this computer: what it was, its folder and its branch.",
     "pane": {
       "changedFiles": "Files changed in this task",
       "code": "Code",
