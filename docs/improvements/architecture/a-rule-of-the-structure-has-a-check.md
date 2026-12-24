@@ -50,5 +50,6 @@ Lists that only shrink are a common practice.
 
 ## Commits or pull requests
 
-Pull requests #4903 (`536951a531`, `d6ed3d0efe`), #5010 (`a3bc4fa485`), #5029 (`13ab6a9f8d`) and #5032
-(`e5b5371f39`), the last not merged when this was written. Slices S04 and S05e.
+Pull requests #4903 (`536951a531`, `d6ed3d0efe`), #5010 (`a3bc4fa485`), #5029 (`13ab6a9f8d`) and #5056
+(`e5b5371f39`), which contains the closed #5032 and was not merged when this was written. Slices S04 and
+S05e.
