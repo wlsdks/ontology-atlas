@@ -11,7 +11,7 @@ import { validateHostedUpdaterManifest } from "./stage-hosted-updater-manifest.m
 // The expected copy is read from the shipped message catalog, not duplicated: a hand-copied string
 // list drifts and reddens the gate while the site is fine.
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const koDownloadCopy = JSON.parse(
+const shippedCopy = JSON.parse(
   fs.readFileSync(path.join(REPO_ROOT, "messages", "ko", "download.json"), "utf8"),
 );
 
@@ -225,7 +225,7 @@ function sitemapEntryFor(entries, urlPath) {
   return entry;
 }
 
-export async function evaluateHostedSurface({ baseUrl, timeoutMs = DEFAULT_TIMEOUT_MS, copy = koDownloadCopy }) {
+export async function evaluateHostedSurface({ baseUrl, timeoutMs = DEFAULT_TIMEOUT_MS, koDownloadCopy = shippedCopy }) {
   const rootPath = "/ko/";
   const overviewPath = "/ko/overview/";
   const downloadPath = "/ko/download/";
@@ -276,22 +276,22 @@ export async function evaluateHostedSurface({ baseUrl, timeoutMs = DEFAULT_TIMEO
     // Needles must survive `renderedText()`, which collapses whitespace runs to one space; a string
     // with `\n` (the headline) never matches, so the headline is not a needle. One needle per section,
     // so a section dropping out of a deployment is caught.
-    copy.steps?.title,
-    copy.leaves?.title,
+    koDownloadCopy.steps?.title,
+    koDownloadCopy.leaves?.title,
     // The honesty facts: the trust line carries the Apple malware check (notarisation), and the
     // table's first row is the one place that says there is no Atlas backend.
-    copy.trustLine,
-    copy.leaves?.rows?.map?.where,
+    koDownloadCopy.trustLine,
+    koDownloadCopy.leaves?.rows?.map?.where,
   ]);
   // A deploy can sit on either side of the release-facts commit: published offers the real file,
   // pending offers the source.
   assertIncludesOneOf(overviewText, overviewPath, [
-    copy.primaryCtaPublished,
-    copy.githubCta,
+    koDownloadCopy.primaryCtaPublished,
+    koDownloadCopy.githubCta,
   ]);
 
   // The title and the lead render in both release states, so an empty files page fails.
-  assertIncludes(downloadText, downloadPath, [copy.files?.title, copy.files?.lead]);
+  assertIncludes(downloadText, downloadPath, [koDownloadCopy.files?.title, koDownloadCopy.files?.lead]);
   assertIncludes(download.body, downloadPath, [releasesUrl]);
   assertExcludes(
     [root, overview, download, enRoot, enOverview, enDownload].map((page) => page.body).join("\n"),

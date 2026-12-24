@@ -201,11 +201,11 @@ test("hosted download surface check rejects an overview page with no release-sta
 test("hosted download surface check rejects a renamed-away copy key instead of silently passing", async () => {
   const overview = { "/ko/overview/": { body: alignedOverview.replace(`<p>${koDownloadCopy.trustLine}</p>`, "<p>undefined</p>") } };
   await assert.rejects(
-    evaluateWith(overview, { copy: { ...koDownloadCopy, trustLine: undefined } }),
+    evaluateWith(overview, { koDownloadCopy: { ...koDownloadCopy, trustLine: undefined } }),
     /\/ko\/overview\/ check is misconfigured: 1 expected string/,
   );
   await assert.rejects(
-    evaluateWith({}, { copy: { ...koDownloadCopy, githubCta: undefined } }),
+    evaluateWith({}, { koDownloadCopy: { ...koDownloadCopy, githubCta: undefined } }),
     /\/ko\/overview\/ check is misconfigured: a release-state CTA/,
   );
 });
