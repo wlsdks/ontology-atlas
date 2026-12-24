@@ -160,7 +160,7 @@ describe('worktrees:clean keeps', () => {
     const child = spawn(process.execPath, ['-e', 'console.log(1); setInterval(() => {}, 1000)'], { cwd: late });
     try {
       await new Promise((resolve) => { child.stdout.once('data', resolve); });
-      assert.match(await clean(), /skipped, a process runs in it: node.*late/);
+      assert.match(await clean(), new RegExp(`skipped, a process runs in it: .*\\(pid ${child.pid}\\).*late`));
     } finally {
       child.kill();
       await new Promise((resolve) => { child.once('exit', resolve); });
