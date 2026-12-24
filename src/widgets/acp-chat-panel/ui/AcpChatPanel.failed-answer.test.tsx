@@ -12,6 +12,10 @@ import { AcpChatPanelKeeper } from './AcpChatPanelKeeper';
 const native = vi.hoisted(() => ({
   invoke: null as null | ((command: string, args: Record<string, unknown>) => Promise<unknown>),
 }));
+vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
+  const isScreenOnShow = () => true;
+  return { useIsScreenOnShow: () => isScreenOnShow };
+});
 vi.mock('@/shared/lib/desktop-shell/native-invoke', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/shared/lib/desktop-shell/native-invoke')>(),
   nativeInvoke: () => native.invoke,

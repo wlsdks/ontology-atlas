@@ -11,12 +11,14 @@ use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use self::listed::{ListedRow, SeenPart, Standing};
 use super::changes::{PORCELAIN_STATUS, parse_porcelain};
 use super::classify::git_error_text;
 use super::code_sources::CodeSources;
+use super::document::is_file_at;
 use super::document::withheld::{GuardedChange, SecretLines, came_from_secret};
 use super::kept_dates::KeptDates;
 use super::own_commit::has_identity;
@@ -39,6 +41,7 @@ use crate::vault::{
 };
 
 pub(super) mod causes;
+pub(super) mod cited;
 mod listed;
 mod since;
 #[cfg(test)]
@@ -110,7 +113,7 @@ pub fn git_recheck_state(
     crate::blocking::in_place(|| {
         let mut state = recheck_state(&vault_path)?;
         if let Some(rows) = listed.filter(|_| state.head.is_some()) {
-            state.standing = listed::standing(&app.state::<KeptDates>(), &vault_path, rows)
+            state.standing = listed::standing(&app.state::<Arc<KeptDates>>(), &vault_path, rows)
                 .unwrap_or_else(|error| {
                     log::warn!("how the listed parts stand could not be read: {error}");
                     None
@@ -244,7 +247,8 @@ pub struct RecheckDiff {
     /// path out of the folder), or its diff would print a file that is secret by name or holds
     /// what one held; nothing of it is sent.
     refused: bool,
-    /// `git diff -w --find-renames <commit> HEAD -- <the file's names>`, cut to `max_lines`; `None` when refused or unreadable.
+    /// `git diff -w` of the file at `commit`, under the name it had there, and at `HEAD`, cut to
+    /// `max_lines`; `None` when refused or unreadable.
     diff: Option<String>,
     /// Lines of the whole diff, before any cut.
     lines: usize,
@@ -265,7 +269,7 @@ pub fn git_recheck_diffs(
         Ok(requests
             .into_iter()
             .take(DIFF_REQUEST_MAX)
-            .map(|request| cited_diff(&code, &mut read, request, max_lines))
+            .map(|request| cited_diff(&code, &mut read, request, DiffExtent::changes(max_lines)))
             .collect())
     })
 }
@@ -278,9 +282,12 @@ struct CodeRoots {
 
 impl CodeRoots {
     fn of(vault_path: &str) -> Result<Self, String> {
-        let vault_dir = GrantedVault::named_or_code(vault_path)?;
-        let top = super::repo::required_top(&vault_dir)?;
-        let sources = CodeSources::beside(&vault_dir, &top);
+        Self::around(&GrantedVault::named_or_code(vault_path)?)
+    }
+
+    fn around(vault: &GrantedVault) -> Result<Self, String> {
+        let top = super::repo::required_top(vault)?;
+        let sources = CodeSources::beside(vault, &top);
         Ok(Self {
             around: top.into_path(),
             sources,
@@ -294,18 +301,6 @@ impl CodeRoots {
             Some(named) => self.sources.connected(named),
         }
     }
-}
-
-/// The code `document` cites, with the repository it is in: the connected folder `source`, or the
-/// one around the vault. `None` where the document or the folder is not there.
-pub(super) fn cited_code(
-    vault_path: &str,
-    document: &str,
-    source: Option<&str>,
-) -> Result<Option<(PathBuf, Vec<String>)>, String> {
-    let root = CodeRoots::of(vault_path)?.root(source);
-    let cited = listed::cited_by_document(vault_path)?.remove(document);
-    Ok(root.zip(cited))
 }
 
 /// One repository's changes up to its `HEAD`, by the commit each document is compared from. The diffs
@@ -407,11 +402,30 @@ impl CodeSince {
     }
 }
 
+/// How much of a file its diff shows.
+#[derive(Clone, Copy)]
+struct DiffExtent {
+    /// Git's own three lines around a change, or the whole file.
+    context: &'static str,
+    max_lines: usize,
+    max_bytes: usize,
+}
+
+impl DiffExtent {
+    const fn changes(max_lines: usize) -> Self {
+        Self {
+            context: "-U3",
+            max_lines,
+            max_bytes: DIFF_MAX_BYTES,
+        }
+    }
+}
+
 fn cited_diff(
     code: &CodeRoots,
     read: &mut HashMap<PathBuf, CodeSince>,
     request: RecheckDiffRequest,
-    max_lines: usize,
+    extent: DiffExtent,
 ) -> RecheckDiff {
     let mut names: Vec<String> = request
         .earlier_names
@@ -451,17 +465,28 @@ fn cited_diff(
         "diff",
         "-w",
         "--no-color",
-        "--find-renames",
-        &answer.commit,
-        &since.head,
-        "--",
+        extent.context,
     ];
-    args.extend(names.iter().map(String::as_str));
+    // Named on both sides: Git pairs a moved file by likeness, and calls one that changed much new.
+    let moved = names
+        .iter()
+        .filter(|name| **name != answer.path)
+        .find(|name| is_file_at(&repo_root, &answer.commit, name).is_ok_and(|at| at == Some(true)));
+    let ends = moved.map(|earlier| {
+        [
+            format!("{}:{earlier}", answer.commit),
+            format!("{}:{}", since.head, answer.path),
+        ]
+    });
+    match &ends {
+        Some(ends) => args.extend(ends.iter().map(String::as_str)),
+        None => args.extend([&answer.commit, &since.head, "--", &answer.path]),
+    }
     let Ok(out) = run_git_read_lines_bounded(
         &repo_root,
         &args,
-        max_lines,
-        DIFF_MAX_BYTES,
+        extent.max_lines,
+        extent.max_bytes,
         DIFF_READ_CEILING,
     ) else {
         return answer;

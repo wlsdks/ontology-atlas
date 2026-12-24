@@ -186,15 +186,7 @@ fn last_work_in(root: &Path, budget: &Budget) -> Result<LastWorkRead, Halt<Unrea
                         count.ok_or(Halt::Refused(UnreadWork::Unreadable))?,
                     )),
                 };
-                let work = told(
-                    identity,
-                    span,
-                    newest.commit,
-                    changed,
-                    passed_over,
-                    "last-work",
-                )?;
-                return Ok(LastWorkRead::Found { work });
+                return found(identity, span, newest.commit, changed, passed_over);
             }
             passed_over += 1;
         }
@@ -230,38 +222,28 @@ fn last_work_in(root: &Path, budget: &Budget) -> Result<LastWorkRead, Halt<Unrea
             branch: identity.line.clone().or(checked_out),
             commits_ahead: None,
         };
-        let work = told(
-            identity,
-            span,
-            work.commit,
-            changed,
-            passed_over,
-            "last-work",
-        )?;
-        return Ok(LastWorkRead::Found { work });
+        return found(identity, span, work.commit, changed, passed_over);
     }
     Ok(LastWorkRead::NoCode {
         passed_over: Count::of(passed_over as u64),
     })
 }
 
-pub(super) struct Span {
-    pub(super) base: Option<String>,
-    pub(super) tip: String,
-    pub(super) branch: Option<String>,
-    pub(super) commits_ahead: Option<Count>,
+struct Span {
+    base: Option<String>,
+    tip: String,
+    branch: Option<String>,
+    commits_ahead: Option<Count>,
 }
 
-/// The work as the page is told it; from here on its patches may be asked for. `asked` names the
-/// question, whose newer answer takes the place of its older one.
-pub(super) fn told(
+/// The work as the page is told it; from here on its patches may be asked for.
+fn found(
     identity: Identity,
     span: Span,
     newest: BriefingCommit,
     mut files: Vec<ChangedCode>,
     passed_over: usize,
-    asked: &str,
-) -> Result<FinishedWork, Halt<UnreadWork>> {
+) -> Result<LastWorkRead, Halt<UnreadWork>> {
     let committed_at =
         Moment::parse(&newest.committed_at).ok_or(Halt::Refused(UnreadWork::Unreadable))?;
     let size = |file: &ChangedCode| {
@@ -287,7 +269,7 @@ pub(super) fn told(
         passed_over: Count::of(passed_over as u64),
     };
     let snapshot = lower_hex(&Sha256::digest(format!(
-        "{asked}\0{}\0{}\0{:?}\0{:?}\0{}",
+        "last-work\0{}\0{}\0{:?}\0{:?}\0{}",
         work.source_root, identity.head, identity.object, span.base, span.tip
     )));
     issue(Receipt {
@@ -301,12 +283,12 @@ pub(super) fn told(
         commits: vec![],
         snapshot,
     });
-    Ok(work)
+    Ok(LastWorkRead::Found { work })
 }
 
-pub(super) struct Repository<'a> {
-    pub(super) root: &'a Path,
-    pub(super) budget: &'a Budget,
+struct Repository<'a> {
+    root: &'a Path,
+    budget: &'a Budget,
 }
 
 impl Repository<'_> {
@@ -332,7 +314,7 @@ impl Repository<'_> {
     }
 
     /// Refuses a work without the commit it is compared from, unless it began the history.
-    pub(super) fn refuse_cut(&self, base: Option<&str>) -> Result<(), Halt<UnreadWork>> {
+    fn refuse_cut(&self, base: Option<&str>) -> Result<(), Halt<UnreadWork>> {
         if base.is_none()
             && self
                 .said(&["rev-parse", "--is-shallow-repository"])?
@@ -355,7 +337,7 @@ impl Repository<'_> {
     }
 
     /// Without the files each changed.
-    pub(super) fn commits(&self, which: &[&str]) -> Result<Vec<ParsedCommit>, Halt<UnreadWork>> {
+    fn commits(&self, which: &[&str]) -> Result<Vec<ParsedCommit>, Halt<UnreadWork>> {
         self.log(&[], which).map(|(commits, _)| commits)
     }
 
@@ -407,17 +389,6 @@ impl Repository<'_> {
         base: Option<&str>,
         tip: &str,
     ) -> Result<Vec<ChangedCode>, Halt<UnreadWork>> {
-        let mut changed = self.changed_files(base, tip)?;
-        changed.retain(|file| names_written_code(&file.path));
-        Ok(changed)
-    }
-
-    /// The files that differ between two commits, with their lines.
-    pub(super) fn changed_files(
-        &self,
-        base: Option<&str>,
-        tip: &str,
-    ) -> Result<Vec<ChangedCode>, Halt<UnreadWork>> {
         let unreadable = || Halt::Refused(UnreadWork::Unreadable);
         let from = match base {
             Some(base) => base.to_string(),
@@ -436,6 +407,7 @@ impl Repository<'_> {
             .bytes
             .split(|byte| *byte == 0)
             .filter_map(|record| changed_file(std::str::from_utf8(record).ok()?))
+            .filter(|file| names_written_code(&file.path))
             .collect())
     }
 }

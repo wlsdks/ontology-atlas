@@ -9,6 +9,26 @@
     "pressure": "normal"
   },
   "outsidePrograms": {
+    "agents": [
+      {
+        "folder": [
+          "sample-warehouse"
+        ],
+        "load": {
+          "cpuCores": 1.5,
+          "groups": [
+            {
+              "count": 3,
+              "cpuCores": 1.5,
+              "memoryBytes": 2147483648,
+              "tool": "rust"
+            }
+          ],
+          "memoryBytes": 2147483648
+        },
+        "tool": "codex"
+      }
+    ],
     "programs": [
       {
         "count": 9,

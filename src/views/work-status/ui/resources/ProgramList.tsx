@@ -2,11 +2,11 @@ import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
-import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
+import type { AgentElsewhere, LoadGroup, LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 
 import type { MonitorSession } from '../../model/monitor-view';
 import { SessionTile } from '../SessionTile';
-import { outsideRowsOf, programKindsOf, sessionProgramsOf, type Held, type SessionPrograms } from './program-rows';
+import { elsewhereRowsOf, outsideRowsOf, programKindsOf, sessionProgramsOf, type Held, type SessionPrograms } from './program-rows';
 import { gigabytes, RESOURCE_FORM, type ResourceForm, type ResourceSize } from './resource-form';
 import { runningCommandOf } from './running-command';
 
@@ -34,14 +34,22 @@ function Figures({ held, areCoresPending }: { held: { cores: number | null; gb: 
   );
 }
 
-function SessionRow({ row: { session, load }, form, height, wide, areCoresPending, selected, onSelect }: { row: SessionPrograms; form: ResourceForm; height: number; wide: boolean; areCoresPending: boolean; selected: boolean; onSelect: () => void }) {
+/** The kinds of program an agent runs, the largest by name; `rest` counts the others. */
+function useKindWords() {
   const t = useTranslations('workStatus');
-  const kinds = programKindsOf(load?.groups ?? [], form.kinds);
-  const named = kinds.named.map(({ tool, count }) => {
-    const what = tool === 'agent' ? t(`tool.${session.agent.tool}`) : t(`load.tool.${tool}`);
-    return count > 1 ? `${what} ${t('resources.count', { count })}` : what;
-  });
-  const others = kinds.others === 0 || form.kinds === 1 ? null : kinds.allSmall ? t('resources.small', { count: kinds.others }) : t('resources.rest', { count: kinds.others });
+  return (groups: readonly LoadGroup[], agentTool: MonitorSession['agent']['tool'], namedAtMost: number) => {
+    const kinds = programKindsOf(groups, namedAtMost);
+    const named = kinds.named.map(({ tool, count }) => {
+      const what = tool === 'agent' ? t(`tool.${agentTool}`) : t(`load.tool.${tool}`);
+      return count > 1 ? `${what} ${t('resources.count', { count })}` : what;
+    });
+    const rest = kinds.others === 0 || namedAtMost === 1 ? null : kinds.allSmall ? t('resources.small', { count: kinds.others }) : t('resources.rest', { count: kinds.others });
+    return { named, rest };
+  };
+}
+
+function SessionRow({ row: { session, load }, form, height, wide, areCoresPending, selected, onSelect }: { row: SessionPrograms; form: ResourceForm; height: number; wide: boolean; areCoresPending: boolean; selected: boolean; onSelect: () => void }) {
+  const { named, rest: others } = useKindWords()(load?.groups ?? [], session.agent.tool, form.kinds);
   const command = wide ? runningCommandOf(session) : null;
   return (
     <li>
@@ -61,6 +69,22 @@ function SessionRow({ row: { session, load }, form, height, wide, areCoresPendin
           </span>
         </span>
       </button>
+    </li>
+  );
+}
+
+/** An agent in another folder: its folder, what it holds and what it runs. No press: its session is not on this page. */
+function ElsewhereRow({ agent: { tool, folder, load }, form, areCoresPending }: { agent: AgentElsewhere; form: ResourceForm; areCoresPending: boolean }) {
+  const t = useTranslations('workStatus');
+  const { named, rest } = useKindWords()(load.groups.filter(group => group.tool !== 'agent'), tool, form.kinds);
+  const toolName = t(`tool.${tool}`);
+  const name = folder.length > 0 ? folder.join('/') : t('resources.unnamedFolder');
+  const programs = [toolName, ...named, ...(rest ? [rest] : [])].join(', ');
+  return (
+    <li data-testid="monitor-programs-elsewhere" className="flex items-center" style={{ height: form.outsideRow }}>
+      <span className="flex-none truncate pl-6.5 pr-1.5 text-[color:var(--color-text-primary)]" style={{ width: form.name }} title={name}>{name}</span>
+      <Figures held={{ cores: load.cpuCores, gb: gigabytes(load.memoryBytes) }} areCoresPending={areCoresPending} />
+      <span className="ml-9 min-w-0 flex-1 truncate text-[color:var(--color-text-secondary)]" title={programs}>{programs}</span>
     </li>
   );
 }
@@ -85,6 +109,7 @@ export function ProgramList({ sample, sessions, size, selected, areCoresPending,
   const t = useTranslations('workStatus');
   const form = RESOURCE_FORM[size];
   const { rows, small } = sessionProgramsOf(sample, sessions);
+  const elsewhere = elsewhereRowsOf(sample, form.outsidePrograms);
   const outside = outsideRowsOf(sample, sessions, form.outsidePrograms);
   const height = sessions.length > DENSE_OVER ? form.denseSessionRow : form.sessionRow;
   const nameOf = (name: string, ink: string) => <span className={cn('flex-none truncate pl-6.5 pr-1.5', ink)} style={{ width: form.name }} title={name}>{name}</span>;
@@ -106,6 +131,19 @@ export function ProgramList({ sample, sessions, size, selected, areCoresPending,
         ) : null}
       </ul>
       {sessions.length > 0 ? <hr className={cn('border-0 border-t border-[color:var(--color-divider)]', size === 's' ? 'my-1' : 'my-1.75')} /> : null}
+      {elsewhere.named.length > 0 && !namesGone ? (
+        <>
+          <h3 className={cn('flex items-center gap-2 text-label leading-label text-[color:var(--color-text-tertiary)]', size === 's' ? 'h-6' : 'h-7')}>
+            <i aria-hidden className="size-4.5 flex-none rounded-chip bg-[color:var(--work-unheld)]" />
+            {t('resources.elsewhere')}
+          </h3>
+          <ul aria-label={t('resources.elsewhere')}>
+            {elsewhere.named.map((agent, index) => <ElsewhereRow key={index} agent={agent} form={form} areCoresPending={areCoresPending} />)}
+            {elsewhere.more ? <PlainRow height={form.outsideRow} name={nameOf(t('resources.rest', { count: elsewhere.more.count }), 'text-[color:var(--color-text-secondary)]')} held={elsewhere.more} areCoresPending={areCoresPending} /> : null}
+          </ul>
+          <hr className={cn('border-0 border-t border-[color:var(--color-divider)]', size === 's' ? 'my-1' : 'my-1.75')} />
+        </>
+      ) : null}
       <div className={cn('flex items-center gap-2 text-label leading-label text-[color:var(--color-text-tertiary)]', size === 's' ? 'h-6' : 'h-7')}>
         <i aria-hidden className="size-4.5 flex-none rounded-chip bg-[color:var(--work-unheld)]" />
         {t('resources.outsidePrograms')}

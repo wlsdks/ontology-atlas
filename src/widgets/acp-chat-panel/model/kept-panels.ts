@@ -55,7 +55,10 @@ export interface KeptPanel {
   asks: number | null;
   /** The tool the person last picked in this conversation. */
   picked: string | null;
+  /** Kept with no screen: its turn was left running, or ended while its screen was being left. */
   held: boolean;
+  /** Whether the screen that seats it is still the one a person is on. */
+  isScreenOnShow: () => boolean;
   /**
    * Takes back a request held for an agent that is still connecting; null once its turn runs. Until
    * then the panel is not busy, yet it holds the folder and stays with no screen.
@@ -342,7 +345,7 @@ function newPanel(key: string, props: AcpChatPanelProps, seated: boolean): KeptP
   node.className = 'contents';
   node.dataset.keptAgentPanel = key;
   return {
-    key, props, node, seated, busy: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, asks: asksOf(props), picked: null, held: false, withdraw: null, left: null, handed: [], carried: null,
+    key, props, node, seated, busy: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, asks: asksOf(props), picked: null, held: false, isScreenOnShow: () => true, withdraw: null, left: null, handed: [], carried: null,
     broke: null, round: 0,
   };
 }
@@ -386,7 +389,7 @@ export const keptPanels = {
     parking = element;
     if (element) for (const panel of panels) if (!panel.seated) element.appendChild(panel.node);
   },
-  seat(key: string, screenProps: AcpChatPanelProps): HTMLDivElement {
+  seat(key: string, screenProps: AcpChatPanelProps, isScreenOnShow: () => boolean = () => true): HTMLDivElement {
     settleEndedTurns(key, screenProps);
     ownRequest(key, screenProps);
     replaceCarried(key, screenProps);
@@ -398,11 +401,11 @@ export const keptPanels = {
       const own = { ...found, carried: carried ?? found.carried };
       const back = !found.left ? own
         : { ...own, left: null, ...(found.withdraw ? { withdraw: null, stop: null } : { carried: found.props.openingRequest ?? carried }) };
-      publish(rest.map((panel) => (panel === found ? { ...back, props: propsFor(back, props), asks: asksOf(screenProps), picked: null, seated: true, held: false } : panel)));
+      publish(rest.map((panel) => (panel === found ? { ...back, props: propsFor(back, props), asks: asksOf(screenProps), picked: null, seated: true, held: false, isScreenOnShow } : panel)));
       found.left?.taken();
       return found.node;
     }
-    const panel = { ...newPanel(key, props, true), asks: asksOf(screenProps), carried };
+    const panel = { ...newPanel(key, props, true), asks: asksOf(screenProps), carried, isScreenOnShow };
     publish([...rest, { ...panel, props: propsFor(panel, props) }]);
     return panel.node;
   },
@@ -516,7 +519,7 @@ export const keptPanels = {
     const panel = panels.find((candidate) => candidate.key === key);
     if (!panel) return;
     parking?.appendChild(panel.node);
-    patch(key, { seated: false, held: mayRunAway(panel) });
+    patch(key, { seated: false, held: panel.held || mayRunAway(panel) });
   },
   /**
    * Drops the panels left at rest. The keeper calls it once it has committed the panels as they now
@@ -534,9 +537,12 @@ export const keptPanels = {
     if (!reporter) {
       reporter = (busy, readOnly = false, outlives = false, stop = null, waiting = false, stopping = false) => {
         const before = panels.find((panel) => panel.key === key);
+        // Ended while its screen is being left: the person has yet to read it, and its card opens this conversation.
+        const endedLeaving = before !== undefined && !busy && mayRunAway(before) && !before.isScreenOnShow();
         patch(key, {
           broke: null,
           busy,
+          ...(before?.seated ? { held: !busy && (before.held || endedLeaving) } : {}),
           readOnly: busy && readOnly,
           outlives: busy && outlives,
           stop: busy ? stop : before?.withdraw ?? null,

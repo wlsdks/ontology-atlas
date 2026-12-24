@@ -16,7 +16,7 @@ export function NoticeLine({ notice, className }: { notice: BoardNotice | { kind
         return notice.unread.length > 0 ? t('unread', { names: notice.unread.join(', ') }) : '';
       case 'uncommitted':
       case 'unmarkable':
-        return notice.name ? `${notice.name}: ${t(notice.kind)}` : t(notice.kind);
+        return `${notice.name}: ${t(notice.kind)}`;
       case 'code-moved':
         return t('codeMoved', { names: notice.name });
       case 'read-now':

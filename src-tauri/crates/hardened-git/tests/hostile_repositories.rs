@@ -969,28 +969,21 @@ mod planted_weapons {
         );
     }
 
+    fn repository_with_textconv(base: &TempDir, marker: &Path) -> std::path::PathBuf {
+        let repo = changed_note(base);
+        std::fs::write(repo.join(".gitattributes"), "*.md diff=evil\n").expect("attributes");
+        let program = base.join("textconv.sh");
+        write_script(&program, marker);
+        let program = program.to_str().expect("utf8");
+        plain_git(&repo, &["config", "diff.evil.textconv", program]);
+        repo
+    }
+
     #[test]
-    fn a_textconv_driver_does_not_run_on_a_hardened_diff() {
-        assert_fires_then_stays_quiet(
-            "textconv",
-            |base, marker| {
-                let repo = changed_note(base);
-                std::fs::write(repo.join(".gitattributes"), "*.md diff=evil\n")
-                    .expect("attributes");
-                let program = base.join("textconv.sh");
-                write_script(&program, marker);
-                plain_git(
-                    &repo,
-                    &[
-                        "config",
-                        "diff.evil.textconv",
-                        program.to_str().expect("utf8"),
-                    ],
-                );
-                repo
-            },
-            &["diff"],
-        );
+    fn a_textconv_driver_does_not_run_on_a_hardened_diff_or_blame() {
+        let blame = ["blame", "--porcelain", "HEAD", "--", "note.md"];
+        assert_fires_then_stays_quiet("textconv", repository_with_textconv, &["diff"]);
+        assert_fires_then_stays_quiet("textconv-blame", repository_with_textconv, &blame);
     }
 
     #[test]

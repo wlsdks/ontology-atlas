@@ -1683,6 +1683,37 @@ fn a_moved_file_is_compared_with_what_it_was_under_its_earlier_name() {
     assert!(diffs[1].refused, "a secret earlier name sends nothing");
 }
 
+/// Git pairs files by likeness: it calls this one new, and with another file under the old name it
+/// would print that one too.
+#[test]
+fn a_moved_file_that_changed_much_is_still_compared_with_what_it_was() {
+    let (scratch, vault) = vault_in_repository("recheck-diff-moved-far");
+    let commit = |files: &[(&str, String)]| {
+        for (name, text) in files {
+            fs::write(scratch.work.join(name), text).unwrap();
+        }
+        scratch.git(&["add", "-A"]);
+        scratch.git(&["commit", "-qm", "code"]);
+        scratch.git(&["rev-parse", "HEAD"])
+    };
+    let lines = |word: &str| (0..20).map(|n| format!("{word} {n}\n")).collect::<String>();
+    let from = commit(&[("pay.ts", format!("kept\n{}", lines("old")))]);
+    fs::remove_file(scratch.work.join("pay.ts")).unwrap();
+    commit(&[("charge.ts", format!("kept\n{}", lines("new")))]);
+    commit(&[("pay.ts", "someone else\n".into())]);
+    let request = RecheckDiffRequest {
+        commit: from,
+        path: "charge.ts".into(),
+        earlier_names: vec!["pay.ts".into()],
+        source: None,
+    };
+    let diffs = git_recheck_diffs(vault, vec![request], 100).unwrap();
+    let diff = diffs[0].diff.as_deref().unwrap();
+    assert!(diff.contains("\n kept\n"), "{diff}");
+    assert!(diff.contains("\n-old 0\n") && diff.contains("\n+new 0\n"));
+    assert!(!diff.contains("someone else"));
+}
+
 #[test]
 fn a_name_the_file_had_before_the_compared_commit_withholds_nothing() {
     let (scratch, vault) = vault_in_repository("recheck-diff-moved-before");

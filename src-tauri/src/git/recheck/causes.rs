@@ -11,19 +11,22 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use super::{CodeRoots, is_commit_name};
+use crate::git::document::withheld::RENAMES;
 use crate::git::runner::run_git;
 
 /// Commits one call names at most: a screen asks once for the causes of every stale concept.
-const CAUSES_MAX: usize = 512;
+pub(super) const CAUSES_MAX: usize = 512;
+/// Moves of one file followed to the commit that removed it.
+const MOVES_MAX: usize = 8;
 /// Parts the fields of a record; a subject never holds a NUL, which parts the records.
 const FIELD: char = '\u{1f}';
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct RecheckCause {
-    commit: String,
-    subject: String,
-    committed_at: String,
+    pub(super) commit: String,
+    pub(super) subject: String,
+    pub(super) committed_at: String,
 }
 
 /// Subject and commit time of each named commit, from the repository around the vault or the
@@ -49,7 +52,10 @@ pub fn git_recheck_causes(
     })
 }
 
-fn commit_causes(repo_root: &Path, commits: &[String]) -> Result<Vec<RecheckCause>, String> {
+pub(super) fn commit_causes(
+    repo_root: &Path,
+    commits: &[String],
+) -> Result<Vec<RecheckCause>, String> {
     let mut seen = HashSet::new();
     let named: Vec<&str> = commits
         .iter()
@@ -73,6 +79,83 @@ fn commit_causes(repo_root: &Path, commits: &[String]) -> Result<Vec<RecheckCaus
         return Ok(Vec::new());
     }
     Ok(out.stdout.split('\0').filter_map(parse_cause).collect())
+}
+
+/// What `git` prints for these arguments; an error when it answered none of it or not all.
+type ReadGit<'a> = &'a dyn Fn(&[&str]) -> Result<String, String>;
+
+/// The commit after `from`, up to `head`, that took the file away: not one that only moved it.
+/// At most two reads for each of [`MOVES_MAX`] moves, and one.
+pub(super) fn removal_of(
+    read: ReadGit<'_>,
+    from: &str,
+    head: &str,
+    path: &str,
+) -> Result<Option<RecheckCause>, String> {
+    let Some(mut removal) = last_commit_without(read, from, head, path)? else {
+        return Ok(None);
+    };
+    let mut name = path.to_string();
+    for _ in 0..MOVES_MAX {
+        let Some(moved_to) = name_after_move(read, &removal.commit, &name)? else {
+            break;
+        };
+        let Some(later) = last_commit_without(read, &removal.commit, head, &moved_to)? else {
+            break;
+        };
+        (removal, name) = (later, moved_to);
+    }
+    Ok(Some(removal))
+}
+
+fn last_commit_without(
+    read: ReadGit<'_>,
+    from: &str,
+    head: &str,
+    path: &str,
+) -> Result<Option<RecheckCause>, String> {
+    if !is_commit_name(from) || !is_commit_name(head) {
+        return Ok(None);
+    }
+    let range = format!("{from}..{head}");
+    let args = [
+        "log",
+        "-1",
+        "--no-renames",
+        "--diff-filter=D",
+        "--format=%H%x1f%cI%x1f%s",
+        &range,
+        "--",
+        path,
+    ];
+    Ok(parse_cause(&read(&args)?))
+}
+
+/// The name `commit` gave the file it took from `path`; `None` when it moved it nowhere.
+fn name_after_move(read: ReadGit<'_>, commit: &str, path: &str) -> Result<Option<String>, String> {
+    let [renames, limit] = RENAMES;
+    let args = [
+        "show",
+        renames,
+        limit,
+        "-m",
+        "--first-parent",
+        "--diff-filter=R",
+        "--name-status",
+        "-z",
+        "--format=",
+        commit,
+    ];
+    let printed = read(&args)?;
+    let mut fields = printed.split('\0');
+    while let (Some(_likeness), Some(old), Some(new)) =
+        (fields.next(), fields.next(), fields.next())
+    {
+        if old == path {
+            return Ok(Some(new.to_string()));
+        }
+    }
+    Ok(None)
 }
 
 fn parse_cause(record: &str) -> Option<RecheckCause> {

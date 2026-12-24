@@ -299,6 +299,8 @@ analysis-archive-format = { path = "crates/analysis-archive-format" }
 # The map's summary-freshness verdicts (`src/git/summary_freshness.rs`): the rule `validate_vault`
 # answers with, so the map and an agent judge a summary alike.
 vault-validation = { path = "crates/vault-validation" }
+# The lines a document cites, read by the rule `validate_vault` reads them by (`git/recheck/cited.rs`).
+build-depth = { path = "crates/build-depth" }
 # The graph's reading of `merged_uids`, which the restore guard keeps (`src/git/document.rs`), so a
 # restore never drops a uid the graph resolves; a workspace crate whose dependencies are linked.
 ontology-graph = { path = "crates/ontology-graph" }
@@ -465,6 +467,12 @@ strip = true
 # a debugger can read whole: `CARGO_PROFILE_DEV_DEBUG=full cargo build`. `[profile.test]` follows this.
 [profile.dev]
 debug = "line-tables-only"
+
+# The app has 2,500 pieces of machine code and rustc joins them, smallest first, until 256 are left.
+# After an edit the sizes differ, so others are joined and four fifths are made again
+# (`docs/improvements/checks/an-edit-makes-only-its-own-machine-code.md`).
+[profile.dev.package.ontology-atlas]
+codegen-units = 1536
 
 # The index's tests build and kill a 10,000-file index twenty times; unoptimised SQLite makes that
 # minutes instead of seconds.

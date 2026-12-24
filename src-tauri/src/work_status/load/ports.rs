@@ -10,7 +10,7 @@ use std::path::Path;
 use serde::Serialize;
 
 use super::Observed;
-use super::attribute::{ToolGroup, deepest_worktree, group_for};
+use super::attribute::{ToolGroup, group_for};
 use super::folders::{FILE_NAME_MAX, FolderNames};
 use super::holder::{Holder, agent_of};
 use super::programs::shown_name;
@@ -145,11 +145,7 @@ impl Server<'_, '_> {
             Holder::Outside => PortHolder::Outside,
             Holder::Unsent => {
                 let agents_folder = self.unsent_agent.and_then(|agent| load.folder(agent));
-                // Without a worktree to hold it against, no folder is known to lie outside.
-                let is_outside = !names.worktrees.is_empty()
-                    && agents_folder
-                        .is_some_and(|folder| deepest_worktree(folder, names.worktrees).is_none());
-                if is_outside {
+                if agents_folder.is_some_and(|folder| names.is_outside(folder)) {
                     PortHolder::OutsideAgent
                 } else {
                     PortHolder::Agent

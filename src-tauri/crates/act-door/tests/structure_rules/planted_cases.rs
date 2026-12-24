@@ -658,7 +658,6 @@ fn a_type_crosses_by_the_attribute_or_stands_on_the_list_that_shrinks() {
         for place in [
             "atlas_contract::wire",
             "ontology_atlas::work_status::asked_repository",
-            "ontology_atlas::git::asked_commits",
         ] {
             assert!(wire_types::offences(&planted(place, by_hand)).is_empty());
         }

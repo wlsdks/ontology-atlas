@@ -47,6 +47,16 @@ export type AcpAgent = { pid: number,
  */
 tool: AgentTool | null, };
 
+/**
+ * The agents of one tool in one folder.
+ */
+export type AgentElsewhere = { tool: AgentTool,
+/**
+ * The name of the folder it works in, after that of a folder above it when two would read
+ * alike; empty when the folder has no name to show.
+ */
+folder: Array<PlainText>, load: SessionLoad, };
+
 export type AgentSessionRow = {
 /**
  * The worktree the session's own folder lies in.
@@ -463,7 +473,8 @@ watchedSinceAt: Moment | null, lastChangeAt: Moment | null, };
 export type OutsideProgram = { name: PlainText, count: number, cpuCores: number | null, memoryBytes: number, };
 
 /**
- * A program under an agent program the page did not send is left out.
+ * What runs outside the sessions the page sent. An agent of this repository that is not among them
+ * is left out.
  */
 export type OutsidePrograms = {
 /**
@@ -473,7 +484,11 @@ programs: Array<OutsideProgram>,
 /**
  * Those past 40 as one sum; none when none.
  */
-rest: ProgramSum | null, };
+rest: ProgramSum | null,
+/**
+ * Largest memory first, at most 20.
+ */
+agents: Array<AgentElsewhere>, };
 
 /**
  * Plain text from the person's own tool: shown, never parsed, linked or sent on.

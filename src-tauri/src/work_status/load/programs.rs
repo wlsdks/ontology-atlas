@@ -7,6 +7,7 @@ use std::collections::HashMap;
 
 use serde::Serialize;
 
+use super::agents_elsewhere::AgentElsewhere;
 use super::attribute::add_cpu;
 use super::holder::Holder;
 use super::{Observed, rounded};
@@ -33,7 +34,8 @@ pub(crate) struct OutsideProgram {
     pub(crate) sum: ProgramSum,
 }
 
-/// A program under an agent program the page did not send is left out.
+/// What runs outside the sessions the page sent. An agent of this repository that is not among them
+/// is left out.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -42,6 +44,8 @@ pub(crate) struct OutsidePrograms {
     pub(crate) programs: Vec<OutsideProgram>,
     /// Those past 40 as one sum; none when none.
     pub(crate) rest: Option<ProgramSum>,
+    /// Largest memory first, at most 20.
+    pub(crate) agents: Vec<AgentElsewhere>,
 }
 
 pub(super) fn shown_name(name: &str) -> Option<PlainText> {
@@ -65,8 +69,11 @@ impl ProgramSum {
     }
 }
 
-/// `None` when macOS named no program outside. O(processes + programs × log programs).
-pub(super) fn outside_programs(observed: &[Observed<'_>]) -> Option<OutsidePrograms> {
+/// `None` when macOS named no program outside and no agent works elsewhere. O(processes + programs × log programs).
+pub(super) fn outside_programs(
+    observed: &[Observed<'_>],
+    agents: Vec<AgentElsewhere>,
+) -> Option<OutsidePrograms> {
     let mut sums: HashMap<&str, ProgramSum> = HashMap::new();
     let outside = observed
         .iter()
@@ -86,7 +93,7 @@ pub(super) fn outside_programs(observed: &[Observed<'_>]) -> Option<OutsideProgr
             .and_modify(|sum| *sum = sum.plus(one))
             .or_insert(one);
     }
-    if sums.is_empty() {
+    if sums.is_empty() && agents.is_empty() {
         return None;
     }
     let mut largest_first: Vec<(&str, ProgramSum)> = sums.into_iter().collect();
@@ -110,5 +117,9 @@ pub(super) fn outside_programs(observed: &[Observed<'_>]) -> Option<OutsideProgr
             })
         })
         .collect();
-    Some(OutsidePrograms { programs, rest })
+    Some(OutsidePrograms {
+        programs,
+        rest,
+        agents,
+    })
 }
