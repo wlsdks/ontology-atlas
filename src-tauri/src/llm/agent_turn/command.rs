@@ -15,6 +15,7 @@
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
 
 use agent_writes::Asking;
 use futures_util::future::{Either, select};
@@ -28,7 +29,7 @@ use super::protocol::{
 };
 use super::rounds::{Ports, Sink, StopFlag, run_turn};
 use super::server_tools::BridgeServer;
-use super::write_gate::{AskedPage, WriteGate};
+use super::write_gate::{ANSWER_WITHIN, AskedPage, WriteGate};
 use crate::coded_error::coded;
 use crate::llm::folder_side::{Conversation, FolderSide, InstalledFolderSide, WriteToHold};
 use crate::llm::logged::{Network, Transport};
@@ -141,8 +142,10 @@ impl AskedPage for TurnControl {
         };
     }
 
-    /// Waits with no timer: silence is never taken as an answer.
-    fn wait_answer(&self, question: u32) -> Option<Asking> {
+    /// Silence is never an answer that lets a write pass, and an answer that comes late finds no
+    /// question.
+    fn wait_answer(&self, question: u32, within: Duration) -> Option<Asking> {
+        let until = Instant::now() + within;
         let mut slot = lock(&self.gate);
         loop {
             if self.is_halted() {
@@ -155,10 +158,17 @@ impl AskedPage for TurnControl {
                 slot.waiting = None;
                 return Some(asking);
             }
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                log::warn!("the page never said whether every write is asked about: this one is");
+                *slot = GateSlot::default();
+                return Some(Asking::EveryWrite);
+            }
             slot = self
                 .gate_changed
-                .wait(slot)
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
+                .wait_timeout(slot, left)
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .0;
         }
     }
 }
@@ -292,6 +302,7 @@ pub(super) struct Deps {
     pub transport: Arc<dyn Transport>,
     pub keys: Arc<dyn Keys>,
     pub folder_side: InstalledFolderSide,
+    pub answer_within: Duration,
 }
 
 impl Deps {
@@ -300,6 +311,7 @@ impl Deps {
             transport: Arc::new(Network),
             keys: Arc::new(Keychain),
             folder_side,
+            answer_within: ANSWER_WITHIN,
         }
     }
 }
@@ -418,6 +430,7 @@ fn run_in_app(
     );
     let mut gate = WriteGate::new(
         &**control,
+        deps.answer_within,
         folder_side,
         &turn.vault_path,
         &turn.conversation_id,

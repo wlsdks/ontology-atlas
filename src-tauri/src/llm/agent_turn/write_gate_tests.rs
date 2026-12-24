@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use agent_writes::{Asking, Copies, OpenedFolders};
 
@@ -111,7 +112,7 @@ struct Page {
 impl AskedPage for Page {
     fn expect_answer(&self, _: u32) {}
 
-    fn wait_answer(&self, _: u32) -> Option<Asking> {
+    fn wait_answer(&self, _: u32, _: Duration) -> Option<Asking> {
         let mut answers = self.answers.borrow_mut();
         (!answers.is_empty()).then(|| answers.remove(0))
     }
@@ -141,7 +142,7 @@ fn run(folder: &Folder, answers: &[Asking], gate: ToolGate, name: &str, args: &s
         }
         other => panic!("the gate said {other:?}"),
     };
-    let mut writes = WriteGate::new(&page, folder, VAULT, "c1");
+    let mut writes = WriteGate::new(&page, Duration::ZERO, folder, VAULT, "c1");
     writes.open(&mut tell);
     let args = ordered_json::parse(args).unwrap();
     let question = GateQuestion {

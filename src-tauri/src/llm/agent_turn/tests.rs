@@ -379,6 +379,37 @@ fn a_switch_turned_on_mid_turn_holds_from_the_next_write_on() {
 }
 
 #[test]
+fn a_page_that_never_says_whether_it_asks_costs_a_card_and_no_hang() {
+    let folder = vault("silent-page");
+    let provider = FakeProvider::start(vec![
+        Reply::ok(&anthropic_tool_use(&[(
+            "toolu_add",
+            "add_concepts",
+            json!({"concepts": [{"slug": "elements/x", "kind": "element", "title": "X"}]}),
+        )])),
+        Reply::ok(&anthropic_text("It waits on your card.")),
+    ]);
+    let deps = super::command::Deps {
+        answer_within: std::time::Duration::from_millis(50),
+        ..vendor_deps(provider.address)
+    };
+    let mut run = start(
+        "silent-page",
+        turn(ProviderName::Anthropic, &folder, "c1", None),
+        deps,
+        never_answer(),
+    );
+    assert_eq!(run.ends_with()["kind"], "done");
+    assert!(server_calls(&folder).is_empty(), "silence applied a write");
+    assert_eq!(run.held_ids().len(), 1);
+    assert!(
+        !super::command::answer_gate("silent-page", &run.request_id, 1, Asking::ByTheRule),
+        "an answer that came too late was taken"
+    );
+    close("silent-page", "c1");
+}
+
+#[test]
 fn the_only_way_to_the_network_takes_a_reservation() {
     let files = door_scan::production_files();
     assert!(files.iter().any(|(name, _)| name == "provider/openai.rs"));

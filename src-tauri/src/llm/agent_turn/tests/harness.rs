@@ -99,6 +99,7 @@ pub(super) fn local_deps() -> Deps {
         transport: Arc::new(Network),
         keys: Arc::new(NoKey),
         folder_side: fake_folder_side(),
+        answer_within: HANG,
     }
 }
 
@@ -107,6 +108,7 @@ pub(super) fn vendor_deps(provider: SocketAddr) -> Deps {
         transport: Arc::new(ToLoopback(provider)),
         keys: Arc::new(PlantedKey),
         folder_side: fake_folder_side(),
+        answer_within: HANG,
     }
 }
 

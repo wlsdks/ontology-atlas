@@ -2,6 +2,8 @@
 //! app holds. The page is asked one thing, at the moment it counts: whether the person wants to be
 //! asked before every write. Its silence lets nothing pass.
 
+use std::time::Duration;
+
 use agent_writes::{Arguments, Asking, Because, ToolCall, Undo, WriteVerdict};
 
 use super::notice::failure_code;
@@ -15,12 +17,18 @@ use crate::llm::folder_side::{FolderSide, TurnUndo};
 pub(super) trait AskedPage {
     /// Set before the question leaves, so an answer can never arrive first.
     fn expect_answer(&self, question: u32);
-    /// `None`: the turn was stopped while it waited.
-    fn wait_answer(&self, question: u32) -> Option<Asking>;
+    /// Every write is asked about when no answer came `within` this. `None`: the turn was stopped
+    /// while it waited.
+    fn wait_answer(&self, question: u32, within: Duration) -> Option<Asking>;
 }
+
+/// How long the page has to say whether the setting is on, which it holds in memory. One that hangs
+/// costs a card.
+pub(super) const ANSWER_WITHIN: Duration = Duration::from_secs(10);
 
 pub(super) struct WriteGate<'a> {
     page: &'a dyn AskedPage,
+    answer_within: Duration,
     folder_side: &'a dyn FolderSide,
     vault_path: &'a str,
     conversation: &'a str,
@@ -38,12 +46,14 @@ enum Write {
 impl<'a> WriteGate<'a> {
     pub(super) fn new(
         page: &'a dyn AskedPage,
+        answer_within: Duration,
         folder_side: &'a dyn FolderSide,
         vault_path: &'a str,
         conversation: &'a str,
     ) -> Self {
         Self {
             page,
+            answer_within,
             folder_side,
             vault_path,
             conversation,
@@ -59,7 +69,7 @@ impl<'a> WriteGate<'a> {
         tell(AgentTurnEventBody::SettingAsked {
             question: self.questions,
         });
-        self.page.wait_answer(self.questions)
+        self.page.wait_answer(self.questions, self.answer_within)
     }
 
     /// `None`: the turn was stopped.
