@@ -96,7 +96,7 @@ describe('the desk', () => {
     await desk.refresh();
     await desk.tidyTabs();
     expect(shownIds(), 'nothing of the new conversation was seen yet').toHaveLength(3);
-    desk.sawAgents(new Map([[startedTask.id, 'works']]));
+    desk.sawAnswer('t1');
     await desk.tidyTabs();
     expect(shownIds()).toEqual(['busy', 't1']);
   });

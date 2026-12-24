@@ -29,7 +29,7 @@ pub(crate) struct WorkStatusAgentSessionsInput {
 
 impl Operation for WorkStatusAgentSessions {
     const NAME: &'static str = "work_status_agent_sessions";
-    const SUMMARY: &'static str = "What each Claude Code session in the repository's worktrees, or in the folder of a task Atlas started whose terminal is open here, says of itself (waiting, working or done), and how the last read of the list went.";
+    const SUMMARY: &'static str = "What each Claude Code session in the repository's worktrees or an open started task says of itself, and how the last read of the list went.";
 }
 
 impl Fetch for WorkStatusAgentSessions {

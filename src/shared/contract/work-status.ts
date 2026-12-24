@@ -8,7 +8,7 @@ export interface WorkStatusOperations {
   work_status_activity: { kind: 'fetch'; input: WorkStatusActivityInput; output: WorktreeActivity | null; code: never };
   /** A stamp for each worktree that moves when it commits, switches branch or stages a change, when its branch is pushed and when the base moves. */
   work_status_activity_stamps: { kind: 'fetch'; input: WorkStatusActivityStampsInput; output: { [key in string]: string } | null; code: never };
-  /** What each Claude Code session in the repository's worktrees, or in the folder of a task Atlas started whose terminal is open here, says of itself (waiting, working or done), and how the last read of the list went. */
+  /** What each Claude Code session in the repository's worktrees or an open started task says of itself, and how the last read of the list went. */
   work_status_agent_sessions: { kind: 'fetch'; input: WorkStatusAgentSessionsInput; output: AgentSessionsRead | null; code: never };
   /** A command as a step shows it, with its secrets masked, its kind when that is certain, and the target of an explicit `git push`. */
   work_status_command_line: { kind: 'fetch'; input: WorkStatusCommandLineInput; output: CommandLineRead; code: never };
@@ -171,6 +171,11 @@ export type AskedRepository = string;
  * does not answer would freeze the window.
  */
 export type AskedVault = string;
+
+/**
+ * `attach` is the number that `terminal_detach` takes. What is held was drawn for `cols` and `rows`.
+ */
+export type Attached = { attach: number, cols: number, rows: number, };
 
 export type ChangedFile = {
 /**

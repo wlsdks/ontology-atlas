@@ -225,13 +225,13 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
   }
 
   /**
-   * Continue opens Claude Code in a terminal of its own, so what it left before is closed once the conversation is
-   * there again. One in whose shell the person went on stays, and so does the last one where the conversation was not
-   * found: it shows what was said.
+   * Continue opens Claude Code in a terminal of its own, so what it left before is closed once an answer
+   * stands in the conversation: before that Atlas may not know yet that it was not found. One in whose shell the
+   * person went on stays, and so does the last one where the conversation was not found: it shows what was said.
    */
   async function tidy(task: StartedTask) {
     const now = agentTerminalOf(task);
-    if (!now || !runsAgent(now) || !state.begun.has(now.id)) return;
+    if (!now || !runsAgent(now) || !state.answeredBack.has(now.id)) return;
     const left = task.terminals.filter((terminal) => terminal.kind === 'claude' && terminal !== now && !runsAgent(terminal));
     for (const { id } of task.conversationNotFound ? left.slice(0, -1) : left) {
       if (tidied.has(id) || state.shown[task.id] === id) continue;

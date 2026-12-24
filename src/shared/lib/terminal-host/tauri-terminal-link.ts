@@ -1,5 +1,6 @@
 import { Channel } from '@tauri-apps/api/core';
 
+import type { Attached } from '@/shared/contract/work-status';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
@@ -66,7 +67,7 @@ export function terminalLink(id: string): TerminalLink {
         if (early) early.push(bytes);
         else onBytes(bytes);
       });
-      const attached = call<{ attach: number; cols: number; rows: number }>('terminal_attach', { id, output });
+      const attached = call<Attached>('terminal_attach', { id, output });
       attached.then(
         ({ cols, rows }) => {
           if (listener !== own) return;

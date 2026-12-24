@@ -16,6 +16,7 @@ use crate::blocking::run_blocking;
 use crate::coded_error::coded;
 
 /// `attach` is the number that `terminal_detach` takes. What is held was drawn for `cols` and `rows`.
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Serialize)]
 pub(crate) struct Attached {
     attach: u32,

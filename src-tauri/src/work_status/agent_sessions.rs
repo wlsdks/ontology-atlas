@@ -293,7 +293,7 @@ fn read_held(
         read_list(working_folder, keep_names)
     })?;
     // Without a repository the steps held are those of the tasks alone, under a path no folder has.
-    let root = asked.root.as_deref().unwrap_or(Path::new(""));
+    let root = asked.root.as_deref().unwrap_or_else(|| Path::new(""));
     let all = asked.all();
     let worktrees = &all.folders;
     // The files follow the last list's sessions with each list read and, for a steps ask, on
