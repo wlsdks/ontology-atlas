@@ -72,8 +72,9 @@ pub(crate) use base_line::base_reference;
 
 /// Whether the folder of a refused read is a repository Git cannot read, or none.
 pub(crate) use runner::Refusal;
-/// The environment Git starts in, for a crate that starts it by itself.
-pub(crate) use runner::environment;
+/// The environment a crate that starts Git by itself hands to `hardened-git`, which it must do on
+/// every run: nothing in it is taken out yet.
+pub(crate) use runner::environment_before_hardening;
 /// Fetches `origin` and drops the branches it no longer has, on a person's press.
 #[cfg(not(windows))]
 pub(crate) use runner::fetch_prune_origin;

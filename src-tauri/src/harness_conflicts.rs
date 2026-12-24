@@ -122,7 +122,7 @@ impl Opened {
             .ok()??;
         Some(Self {
             root: crate::canonical_source_root(&top.to_string_lossy()).ok()?,
-            environment: crate::git::environment(),
+            environment: crate::git::environment_before_hardening(),
         })
     }
 

@@ -97,8 +97,8 @@ fn app_environment() -> Option<Vec<(OsString, OsString)>> {
     (!search_path.is_empty()).then(|| hardened_git::environment_with_search_path(search_path))
 }
 
-/// The environment the app's `git` starts in, for a reader that starts its own.
-pub(crate) fn environment() -> Vec<(OsString, OsString)> {
+/// What the app's `git` starts from: whoever starts one hands this to `hardened-git` first.
+pub(crate) fn environment_before_hardening() -> Vec<(OsString, OsString)> {
     app_environment().unwrap_or_else(|| std::env::vars_os().collect())
 }
 
@@ -568,7 +568,7 @@ struct GroupRun {
 
 impl GroupRun {
     fn new(cwd: &Path, args: &[&str], terms: RunTerms<'_>, given_up: Arc<AtomicBool>) -> Self {
-        let mut environment = environment();
+        let mut environment = environment_before_hardening();
         let (name, value) = untranslated(args);
         environment.retain(|(present, _)| present != name);
         environment.push((name.into(), value.into()));
