@@ -60,7 +60,8 @@ Before the first job the panel holds one field and nothing else.
   it did not settle the blank and holds the earlier words, and the next answer
   takes their place in the job's file.
   **It differs each time** keeps that sentence and any words typed with it, and
-  the blank stays in the result for the person to fill. **Copy the question** is
+  the blank stays in the result for the person to fill; an answer that says the
+  same in other words does so too, when the agent reads it that way. **Copy the question** is
   for someone who must ask another person first.
 - **Who decided, and who typed.** The first answer asks for the person's own name
   or role, which then signs every answer in this folder on this computer.

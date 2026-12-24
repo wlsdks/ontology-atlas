@@ -319,23 +319,18 @@ export const hasOpenBlank = (work: JobWork, one: TaughtCase) =>
   Object.keys(one.result?.ends ?? {}).some((key) => wordsInBlank(work, one, key) === null);
 
 /**
- * The first end a blank was given here stands, with its question: a run may call the same blank one
- * that differs each time and the next one a thing to ask.
+ * Whether a blank is settled once or filled in each time: as it was first called here, since a run may
+ * call the same blank one thing and the next one another. A rule about it that the answer was made under
+ * may have changed that: then only what was made under the same rule counts, and an end by it is believed.
  */
-function firstEnds(work: JobWork) {
-  const ends = new Map<string, 'decide' | 'fill'>();
-  const asked = new Map<string, OpenQuestion>();
-  for (const one of work.cases) {
-    for (const [key, end] of Object.entries(one.result?.ends ?? {})) if (!ends.has(key)) ends.set(key, end);
-    for (const question of one.result?.questions ?? []) if (!asked.has(question.key)) asked.set(question.key, question);
-  }
-  return { ends, asked };
+function endOf(work: JobWork, key: string, said: 'decide' | 'fill', rule: JobEntry | null): 'decide' | 'fill' {
+  if (rule && said === 'fill') return said;
+  return work.cases.find(({ result }) => result?.ends[key] && (!rule || ruleSent(work, key, result.rules)))?.result?.ends[key] ?? said;
 }
 
 /** The case `id` with its new result in place. A made-up case the page does not hold yet joins it. */
 export function withResult(work: JobWork, id: number, done: CaseResult, { questions, rules }: Pick<JobAnswer, 'questions' | 'rules'>): JobWork {
   const held = work.cases.find((one) => one.id === id) ?? newCase(id, done.madeUp ?? '');
-  const { ends: known, asked } = firstEnds(work);
   const ends: Record<string, 'decide' | 'fill'> = {};
   const open: OpenQuestion[] = [];
   for (const blank of done.blanks) {
@@ -344,10 +339,10 @@ export function withResult(work: JobWork, id: number, done: CaseResult, { questi
     const written = questions.find((question) => blankKey(question.about) === key);
     const disagree = written?.disagree ?? [];
     // Two rules that disagree are news, whatever the blank was before.
-    const end = disagree.length > 1 ? 'decide' : known.get(key) ?? blank.end;
+    const rule = disagree.length > 1 ? null : ruleSent(work, key, rules);
+    const end = disagree.length > 1 ? 'decide' : endOf(work, key, blank.end, rule);
     // One an answer did not settle is the same question again.
-    const before = disagree.length > 1 ? null : ruleSent(work, key, rules)?.question;
-    const question = before ?? written?.question ?? asked.get(key)?.question;
+    const question = rule?.question ?? written?.question ?? work.cases.flatMap((one) => one.result?.questions ?? []).find((asked) => asked.key === key)?.question;
     ends[key] = end === 'decide' && question ? 'decide' : 'fill';
     if (end === 'decide' && question) open.push({ key, about: blank.name, question, disagree });
   }

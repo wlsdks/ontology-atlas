@@ -468,6 +468,37 @@ describe('an answer that does not settle its question', () => {
     expect(blankLook(work(), work().cases[0]!, 'wrapping')).toEqual({ kind: 'fill', words: null });
   });
 
+  it('ends when the words themselves say that it differs, and asks anew once they say something else', async () => {
+    const { work, turn, keep, folder } = await unsettled();
+    await keep('We decide it for each order.');
+    const third = await turn(2);
+    third.say({ rules: [1, 3], cases: [result(1, 'x [[Wrapping]]', [], ['Wrapping'])] });
+    third.end();
+    await waitFor(() => expect(work().run).toBeNull());
+    expect(openQuestions(work())).toEqual([]);
+    expect(blankLook(work(), work().cases[0]!, 'wrapping')).toEqual({ kind: 'fill', words: null });
+
+    const rule = work().rules!.rules.at(-1)!;
+    const words = '3,000 except far away';
+    await folder.keep(work().id, { kind: 'correct', rule, words, settled: { words }, typed: words }, OWNER);
+    void folder.redoOne(work().id, 1, null);
+    const fourth = await turn(3);
+    fourth.say({ rules: [1, 4], cases: [result(1, 'x [[Wrapping]]', ['Wrapping'])] });
+    fourth.end();
+    await waitFor(() => expect(work().run).toBeNull());
+    expect(openQuestions(work())).toMatchObject([{ about: 'Wrapping' }]);
+  });
+
+  it('ends when the agent reads the same words again as something that differs', async () => {
+    const { folder, work, turn } = await unsettled();
+    void folder.redoOne(work().id, 1, null);
+    const third = await turn(2);
+    third.say({ rules: [1, 2], cases: [result(1, 'x [[Wrapping]]', [], ['Wrapping'])] });
+    third.end();
+    await waitFor(() => expect(work().run).toBeNull());
+    expect(openQuestions(work())).toEqual([]);
+  });
+
   it('is still unsettled under another name in the same words, with nothing done again', async () => {
     const { folder, work, turns, keep, failed } = await unsettled();
     const write = await keep('Delivery is 4,000.', undefined, { ...OWNER, decidedBy: 'Someone' });
