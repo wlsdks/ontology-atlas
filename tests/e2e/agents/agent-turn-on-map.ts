@@ -70,11 +70,11 @@ export async function openAgentTurnMap(page: Page, { files, locale, width, heigh
       if (command === 'agent_undo_tracks') return Promise.resolve((args.paths as string[]).map((path) => path.endsWith('.md')));
       const question = (args.question ?? args) as { ask?: string; paths?: string[] };
       if (question.ask === 'concepts-of') {
-        const concepts = question.paths!.map((path) => {
+        const answers = question.paths!.map((path) => {
           const known = Object.keys(byPath).find((own) => path === own || path.endsWith(`/${own}`));
-          return known ? { concept: byPath[known], fit: 'exact' } : null;
+          return known ? { kind: 'touches', marks: [{ concept: byPath[known], note: known.replace(/\.md$/, ''), reason: { kind: 'path' } }] } : { kind: 'no-concept' };
         });
-        return Promise.resolve({ answer: 'concepts-of', concepts });
+        return Promise.resolve({ answer: 'concepts-of', files: answers });
       }
       return invoke(command, args);
     };

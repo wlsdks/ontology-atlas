@@ -1,15 +1,16 @@
 //! Which files of a repository an import scan reads, and in what order.
 //!
 //! The walk lists a folder's names in UTF-16 order (the order the JavaScript server listed them
-//! in), skips hidden names, links and the names in the ignore set, and stops at `max_files`, so
-//! a monorepo cannot make a scan unbounded and a cap always keeps the same files.
+//! in), skips hidden names, links and the names in the ignore set, and takes at most `max_files`,
+//! so a monorepo cannot make a scan unbounded and a cap always keeps the same files. A scan counts
+//! the ones past its cap: a cut answer never reads as a whole one.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use confined_files::{EntryKind, SourceFiles};
 
-use crate::source_language::{extension_of, extension_of_file};
+use crate::source_language::{extension_of, extension_of_file, language_not_read};
 
 /// Folders that hold what a build made, a tool cached, an editor kept or a virtual environment
 /// installed, never what a person wrote. One list for every scan of a repository: the import
@@ -42,6 +43,8 @@ pub const RUST_EXTENSION: &str = ".rs";
 /// Java and Kotlin yield file edges only.
 pub const JVM_EXTENSIONS: [&str; 2] = [".java", ".kt"];
 pub const GO_EXTENSION: &str = ".go";
+/// How [`LeftUnread::by_language`] names Go, which only a module at the root lets a scan read.
+pub const GO_LANGUAGE: &str = "Go";
 
 /// Whether a file with this extension is a module of a module graph: the scripts, Python and Rust.
 pub fn is_module_extension(extension: &str) -> bool {
@@ -155,6 +158,8 @@ struct Pending {
 pub struct WalkReport {
     /// The credential-named files of the folders it listed, never opened.
     pub credential_named_files: Vec<PathBuf>,
+    /// It looked at the most names it may and stopped with names left.
+    pub is_cut: bool,
 }
 
 /// Walks the folders below `start` in name order, with a folder's names where its own name falls:
@@ -176,6 +181,7 @@ pub fn walk_sorted(
     while let Some(pending) = stack.pop() {
         looked_at += 1;
         if looked_at > limits.max_entries {
+            report.is_cut = true;
             return report;
         }
         let entry = Entry {
@@ -224,9 +230,8 @@ fn push_listing(
 }
 
 /// The files below `directory` whose extension passes `wanted`, in name order with a folder's
-/// files where its name falls, at most `max_files` in `found` altogether. Hidden names and the
-/// ignored ones are skipped. Returns the files of a wanted extension that were left unread
-/// because their name is a credential's.
+/// files where its name falls, at most `max_files` in `found` altogether: the walk ends there.
+/// Hidden names and the ignored ones are skipped.
 pub fn list_source_files(
     files: &dyn SourceFiles,
     directory: &Path,
@@ -234,7 +239,7 @@ pub fn list_source_files(
     max_files: usize,
     wanted: &dyn Fn(&str) -> bool,
     found: &mut Vec<PathBuf>,
-) -> Vec<PathBuf> {
+) {
     let admit = |entry: &Entry<'_>| {
         !ignore.has(entry.name)
             && !entry.name.starts_with('.')
@@ -243,7 +248,7 @@ pub fn list_source_files(
                 _ => true,
             }
     };
-    let report = walk_sorted(
+    walk_sorted(
         files,
         directory,
         WalkLimits::UNBOUNDED_NAMES,
@@ -261,9 +266,63 @@ pub fn list_source_files(
             Flow::Continue
         },
     );
-    report
+}
+
+/// The source files a scan came across and did not read, and why it may not have come across all.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LeftUnread {
+    /// Named like a credential.
+    pub credential_named: usize,
+    /// Past the most files the scan may read.
+    pub past_limit: usize,
+    /// Of a language the scan has no reader for here, by its name.
+    pub by_language: BTreeMap<&'static str, usize>,
+    /// Why a package the workspace declares may not have been found, a clause each.
+    pub package_gaps: Vec<String>,
+}
+
+/// The files below `directory` the import scan reads, as [`list_source_files`] orders them, at most
+/// `max_files` in `found` altogether. The walk goes on past that many, to count in `left` what the
+/// scan does not read: a name costs a listing, never a read.
+pub fn list_scanned_files(
+    files: &dyn SourceFiles,
+    directory: &Path,
+    ignore: &IgnoredNames,
+    max_files: usize,
+    found: &mut Vec<PathBuf>,
+    left: &mut LeftUnread,
+) {
+    let admit = |entry: &Entry<'_>| !ignore.has(entry.name) && !entry.name.starts_with('.');
+    let report = walk_sorted(
+        files,
+        directory,
+        WalkLimits::UNBOUNDED_NAMES,
+        &admit,
+        &mut |entry| {
+            if entry.kind != EntryKind::File {
+                return Flow::Continue;
+            }
+            let Some(extension) = extension_of(entry.name) else {
+                return Flow::Continue;
+            };
+            if !is_scanned_extension(extension) {
+                let language = (extension == GO_EXTENSION)
+                    .then_some(GO_LANGUAGE)
+                    .or_else(|| language_not_read(extension));
+                if let Some(language) = language {
+                    *left.by_language.entry(language).or_default() += 1;
+                }
+            } else if found.len() < max_files {
+                found.push(entry.path.to_path_buf());
+            } else {
+                left.past_limit += 1;
+            }
+            Flow::Continue
+        },
+    );
+    left.credential_named += report
         .credential_named_files
-        .into_iter()
-        .filter(|file| extension_of_file(file).is_some_and(wanted))
-        .collect()
+        .iter()
+        .filter(|file| extension_of_file(file).is_some_and(is_scanned_extension))
+        .count();
 }

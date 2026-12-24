@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 
 import { useGitAnswer, useOpenFolderRoot, type GitQuestion } from '@/features/vault-ontology';
 import { call } from '@/shared/lib/atlas-client/call';
-import { conceptsCitingInOpenVault } from '@/shared/lib/open-vault/tauri-open-vault-evidence';
+import { conceptsOfFilesInOpenVault } from '@/shared/lib/open-vault/tauri-open-vault-evidence';
 import { filesByCitation, type LastWork } from './last-work';
 
 const lastWorkOf = (vaultPath: string): GitQuestion<LastWork> => ({
@@ -13,8 +13,8 @@ const lastWorkOf = (vaultPath: string): GitQuestion<LastWork> => ({
     const read = reply.value;
     if (read.kind !== 'found') return { value: read };
     const { work } = read;
-    const citing = await conceptsCitingInOpenVault(at, look, work.files.map((file) => `${work.sourceRoot}/${file.path}`));
-    return { value: { kind: 'found', work, files: filesByCitation(work.files, citing) } };
+    const answers = await conceptsOfFilesInOpenVault(at, look, work.files.map((file) => file.path), work.sourceRoot);
+    return { value: { kind: 'found', work, files: filesByCitation(work.files, answers) } };
   },
   isSame: (shown, next) => JSON.stringify(shown) === JSON.stringify(next),
 });

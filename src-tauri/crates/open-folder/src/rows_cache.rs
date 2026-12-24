@@ -205,6 +205,7 @@ struct StoredRow {
     cites_read_lines: Option<bool>,
     not_mapped_areas: Option<[u64; 4]>,
     links_out: Vec<String>,
+    files_named: Vec<String>,
     mtime: i64,
 }
 
@@ -268,6 +269,7 @@ fn stored(row: &DocumentRow) -> Option<StoredRow> {
             ]
         }),
         links_out: row.links_out.iter().map(ToString::to_string).collect(),
+        files_named: row.files_named.iter().map(ToString::to_string).collect(),
         mtime: row.mtime,
     })
 }
@@ -365,6 +367,7 @@ fn restored(row: StoredRow) -> Option<DocumentRow> {
             },
         ),
         links_out: row.links_out.into_iter().map(Into::into).collect(),
+        files_named: row.files_named.into_iter().map(Into::into).collect(),
         mtime: row.mtime,
         review,
     })

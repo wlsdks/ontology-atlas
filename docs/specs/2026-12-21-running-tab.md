@@ -61,7 +61,7 @@ It should make Atlas remembered for one thing: you need no terminal to know what
 - Per worktree: up to 60 uncommitted file names, 20 commits, ahead, merged, lock (the same file); not
   "behind", not the names of files already committed on the branch.
 - Which concepts cite a path is answered in Rust
-  (`src-tauri/crates/folder-answers/src/evidence/cited_by.rs:10`).
+  (`src-tauri/crates/folder-answers/src/evidence/file_concepts.rs`).
 - Load every 5 s while the page shows: cores and memory per session and worktree by program kind, and the
   Mac's totals (`src-tauri/src/work_status/load/attribute.rs`). Agents in other repositories are found and
   dropped (`src-tauri/src/work_status/agent_sessions.rs`).

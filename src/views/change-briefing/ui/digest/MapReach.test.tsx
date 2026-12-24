@@ -55,7 +55,7 @@ it('opens a listed change in the full list and sends the outside card to every c
 });
 
 it('draws five concepts, then shows the rest on request', () => {
-  const many = { concepts: Array.from({ length: 7 }, (_, index) => ({ id: `c${index}`, changes: digest.reach.concepts[0].changes })), documents: [], offMap: [] };
+  const many = { concepts: Array.from({ length: 7 }, (_, index) => ({ id: `c${index}`, changes: digest.reach.concepts[0].changes })), documents: [], notLookedAt: [], offMap: [] };
   draw({ reach: many, conceptTitle: id => id, conceptDomain: () => null });
   expect(screen.getAllByRole('link', { name: /^reach.showOnMapLabel/ })).toHaveLength(5);
   fireEvent.click(screen.getByRole('button', { name: 'reach.showMore 2' }));
