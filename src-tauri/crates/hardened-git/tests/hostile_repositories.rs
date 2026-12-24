@@ -473,12 +473,20 @@ mod executing_config {
             names.collect::<std::collections::BTreeSet<_>>()
         };
         // What the message says is nobody's setting.
-        let commit = ["commit", "-aqm", "core.hooksPath=/dev/null"];
-        // Git writes its index, and so runs `post-index-change`, for sure only where a file changed.
-        let change = |text: &str| std::fs::write(repo.join("note.md"), text).expect("note");
+        let commit = ["commit", "--allow-empty", "-qm", "core.hooksPath=/dev/null"];
         let own = hardened_git::as_own_run(&commit);
+        // Git 2.56 writes the index, and so runs `post-index-change`, only when a file's time in it
+        // is out of date; 2.54 writes it with every commit.
+        let outdate_the_index = |seconds| {
+            let note = std::fs::File::options()
+                .write(true)
+                .open(repo.join("note.md"))
+                .expect("note");
+            let time = std::time::UNIX_EPOCH + std::time::Duration::from_secs(seconds);
+            note.set_modified(time).expect("time");
+        };
 
-        change("made by Atlas\n");
+        outdate_the_index(1_000_000_000);
         let made = hardened(&repo, &own);
         assert!(made.success(), "{}", made.stderr_text());
         assert_eq!(started(), std::collections::BTreeSet::new());
@@ -488,7 +496,7 @@ mod executing_config {
         let no_transport = ("GIT_ALLOW_PROTOCOL".as_ref(), Some("".as_ref()));
         assert!(command.get_envs().any(|setting| setting == no_transport));
 
-        change("made by a person, and longer\n");
+        outdate_the_index(1_100_000_000);
         let made = hardened(&repo, &commit);
         assert!(made.success(), "{}", made.stderr_text());
         let mut started = started();
