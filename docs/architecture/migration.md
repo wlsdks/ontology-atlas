@@ -675,9 +675,11 @@ start at once.
 
 | | **S35. A feature stands in one folder and leaves whole** |
 |---|---|
-| Does | a design note first, then one feature as the pattern: its folder declares its settings rows, stored keys, messages and where the shell shows it, and the registries read that. What others use of it moves out first (`chat-waits`, `open-where-waiting`). A key whose feature is gone is removed at the next start. The features after it follow when they are next changed; none is moved for its own sake |
-| Needs | S31, S34 |
-| Fails today | taking out the background notices edits 19 files and leaves five keys on the disk. Afterwards: delete the folder and its line, every check passes, the keys are gone after one start, and a revert brings it back whole after unrelated work |
+| Does | a design note first, then one feature as the pattern: its folder declares its settings rows, stored keys, messages and where the shell shows it, and the registries read that. What others use of it moves out first (`chat-waits`, `open-where-waiting`). A key whose feature is gone is removed 30 days after the first start without it. The features after it follow when they are next changed; none is moved for its own sake |
+| Built | parts 1 to 3, the page: the borrowed parts are in `src/shared/lib/agent-chat/`; `src/features/listed/list.ts` names a feature by one line; the shell, the settings sheet and the clearing of stored keys read it, and the background notices are the first on it. How to add and remove one is [layers.md](layers.md) 5.1 |
+| Left | part 4, the message files in the folder; part 5, the Rust side: the four window commands become operations, and a contract refuses the feature's name outside its folder |
+| Needs | S31 and S34 for part 5; nothing for the rest |
+| Fails today | taking out the background notices edits 19 files and leaves five keys on the disk. Afterwards: delete the folder and its line, every check passes, the keys are gone 30 days after the first start without it, and a revert brings it back whole after unrelated work |
 | Rollback | revert |
 | Deletes | the feature's lines in the shared lists |
 | On Linux, Windows | the same on all three |
@@ -966,3 +968,11 @@ pass the door (S10).
   - S14's test asked the published library for bytes it does not promise; it asks for meaning now.
   - S13 keeps what takes something away and leaves preferences out. S22 and S23 wait for a user.
   - Rules 11 to 13 of section 1: land within a day, finish a family, and add a check after a fault.
+- 2026-12-24: S35, parts 1 to 3, as built.
+  - One object per feature and one list, not one list per place: the notices' page side stood in five
+    shared files, and two of those five conflicted when a removal was reverted.
+  - A stored key outlives its feature by 30 days, where the plan said one start. Features go in and out,
+    and stable and beta read one storage, so clearing at once would turn muted notices on again. The count
+    starts at the first start without the feature: a month away from Atlas takes nothing.
+  - The keys start with `atlas.feature.<id>.` (R-CFG-9). The notices' five choices moved to them once.
+  - An older build does not know the moved keys: opened again, it shows the notices' defaults.

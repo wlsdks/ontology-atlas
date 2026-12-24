@@ -332,6 +332,29 @@ One table for a person or an agent, with the test that says so if it is put else
 | something that needs the window or the tray | `shell/` | R1: the fall-through list names it |
 | a new way for a caller to reach Atlas | `transports/`, and a row in [acts.md](acts.md)'s table of transports | I3 |
 | a new domain | a new service crate from the scaffold | the legacy list refuses a new module |
+| a small feature of the page | one folder under `src/features/`, by 5.1 | the type check, knip, the scope registry test |
+
+### 5.1 A feature of the page that can leave whole
+
+For a feature the shell mounts on every screen or the settings sheet shows. A feature drawn on one screen
+is imported there and needs none of this; the type check names that line when its folder goes.
+
+**To add one.**
+
+1. Export `feature = defineFeature({ id, … })` from `src/features/<folder>/feature.ts`. Name only the places
+   it uses: `shell`, a component the app mounts once; `settings`, its section, the rows the search reads
+   and the `group` that draws them with `src/shared/ui/settings/settings-rows.tsx`.
+2. Add its line to `src/features/listed/list.ts`: `export { feature as <id> } from '../<folder>/feature';`.
+3. Start every stored key with `atlas.feature.<id>.`. It takes no line in the scope registry. A key per
+   folder of the person, an approval or a draft does not belong there: these keys are cleared.
+4. Name its message files `messages/<locale>/<id>.json`, and add the id to `LAYOUT_NAMESPACES`.
+
+What other code reads of it does not live in it: move that part down to `shared` first.
+
+**To take one out.** Delete the folder and its line, its message files and its `LAYOUT_NAMESPACES` line; the
+checks name what else is left. Its stored choices stay for 30 days from the first start without it, and
+return with the feature inside that time (`retired-feature-keys.ts`). To switch it off for a while, do the
+same and revert: knip refuses a folder that is not on the list.
 
 ## 6. Size and shape rules
 
