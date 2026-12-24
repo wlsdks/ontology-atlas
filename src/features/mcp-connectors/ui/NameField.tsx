@@ -51,7 +51,7 @@ export function NameField({ connector, siblings, isAskedFor, onRename, testIdPre
           className="w-full"
         />
         <Chip onClick={save} disabled={!isChanged || isTaken} data-testid={`${testIdPrefix}-item-name-save`}>
-          {t('rename')}
+          {t('secretSave')}
         </Chip>
       </div>
       {isChanged && isTaken ? (
