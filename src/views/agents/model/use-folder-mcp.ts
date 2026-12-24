@@ -54,9 +54,9 @@ export function useFolderMcp() {
       file: !status
         ? null
         : client.id === 'claude-code'
-          ? mcpJsonState(status)
+          ? fileState(status.mcpJson, status.mcpJsonValid, status.mcpJsonLacksEntry)
           : client.id === 'codex'
-            ? fileState(status.codexConfig, status.codexConfigValid)
+            ? fileState(status.codexConfig, status.codexConfigValid, status.codexConfigLacksEntry)
             : null,
       folderOpen,
       server: server.pending ? 'pending' : server.launch ? 'ready' : 'missing',
@@ -160,11 +160,8 @@ function lastPart(path: string | null): string | undefined {
   return path?.split(/[\\/]+/).filter(Boolean).at(-1);
 }
 
-function mcpJsonState(status: { mcpJson: boolean; mcpJsonValid?: boolean; mcpJsonLacksEntry?: boolean }): McpFacts['file'] {
-  return status.mcpJsonLacksEntry ? 'noEntry' : fileState(status.mcpJson, status.mcpJsonValid);
-}
-
-function fileState(present: boolean | undefined, valid: boolean | undefined): McpFacts['file'] {
+function fileState(present: boolean, valid: boolean | undefined, lacksEntry: boolean | undefined): McpFacts['file'] {
+  if (lacksEntry) return 'noEntry';
   if (!present) return 'missing';
   return valid === false ? 'invalid' : 'ready';
 }

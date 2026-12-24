@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  codexTomlLacksEntry,
   looksLikeOmotCodexToml,
   looksLikeOmotMcpJson,
   readOmotCodexCommand,
@@ -68,6 +69,14 @@ describe('vault-local agent config validation', () => {
     expect(looksLikeOmotMcpJson(json, { expectedVault: '.' })).toBe(false);
     expect(looksLikeOmotCodexToml(toml)).toBe(true);
     expect(looksLikeOmotCodexToml(toml, { expectedVault: '.' })).toBe(false);
+  });
+
+  it("tells a Codex file of other tools' settings from one whose entry cannot be used", () => {
+    expect(codexTomlLacksEntry('model = "gpt-5"\n\n[mcp_servers.linear]\ncommand = "npx"\n')).toBe(true);
+    expect(codexTomlLacksEntry('# add ontology-atlas here later\n[features]\n')).toBe(true);
+    expect(codexTomlLacksEntry('[mcp_servers."ontology-atlas"]\ncommand = 1\n')).toBe(false);
+    expect(codexTomlLacksEntry(codexToml('node', []))).toBe(false);
+    expect(codexTomlLacksEntry(null)).toBe(false);
   });
 
   it('extracts the command without mistaking it for current-vault validity', () => {

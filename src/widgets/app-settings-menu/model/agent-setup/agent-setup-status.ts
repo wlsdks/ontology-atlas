@@ -10,7 +10,9 @@ export interface AgentConfigStatus {
   codexConfig: boolean;
   mcpExample: boolean;
   mcpJsonValid?: boolean;
+  mcpJsonLacksEntry?: boolean;
   codexConfigValid?: boolean;
+  codexConfigLacksEntry?: boolean;
   mcpExampleValid?: boolean;
 }
 
@@ -19,11 +21,13 @@ export const AGENT_SETUP_FILES = [
   {
     key: 'mcpJson',
     validKey: 'mcpJsonValid',
+    lacksEntryKey: 'mcpJsonLacksEntry',
     path: '.mcp.json',
   },
   {
     key: 'codexConfig',
     validKey: 'codexConfigValid',
+    lacksEntryKey: 'codexConfigLacksEntry',
     path: '.codex/config.toml',
   },
 ] as const;
@@ -60,7 +64,7 @@ export function summarizeAgentSetupFiles(status: AgentConfigStatus): {
     ).length,
     hasMissing: AGENT_SETUP_FILES.some((file) => !status[file.key]),
     hasInvalid: AGENT_SETUP_FILES.some(
-      (file) => status[file.key] && status[file.validKey] === false,
+      (file) => status[file.key] && status[file.validKey] === false && !status[file.lacksEntryKey],
     ),
   };
 }
