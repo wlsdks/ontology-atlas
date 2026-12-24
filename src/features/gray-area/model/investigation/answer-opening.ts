@@ -1,26 +1,48 @@
 const HEADING = /^\s*#{1,6}\s/;
+/** A line that is bold and nothing else, which stands where a heading would. */
+const BOLD_HEADING = /^\s*(\*\*|__)(?:(?!\1).)+\1\s*:?\s*$/;
 const FENCE = /^\s*(`{3,}|~{3,})/;
 const ITEM = /^\s*(?:[-*+]|\d+[.)])\s/;
-/** What ends a paragraph without an empty line before it. */
-const OTHER = [HEADING, FENCE, ITEM, /^\s*[|>]/];
+const QUOTED = /^\s*[|>]/;
+
+interface Block { kind: 'heading' | 'paragraph' | 'other'; from: number; to: number }
+
+function blocksOf(lines: readonly string[]): Block[] {
+  const blocks: Block[] = [];
+  for (let at = 0; at < lines.length; at += 1) {
+    const from = at;
+    const first = lines[from]!;
+    if (first.trim() === '') continue;
+    if (HEADING.test(first)) {
+      blocks.push({ kind: 'heading', from, to: from + 1 });
+      continue;
+    }
+    const fence = FENCE.exec(first)?.[1];
+    if (fence) {
+      while (at + 1 < lines.length && !lines[at + 1]!.trim().startsWith(fence)) at += 1;
+      at = Math.min(at + 1, lines.length - 1);
+      blocks.push({ kind: 'other', from, to: at + 1 });
+      continue;
+    }
+    const isOther = ITEM.test(first) || QUOTED.test(first);
+    const goesOn = (line: string) => line.trim() !== '' && (isOther || ![HEADING, FENCE, ITEM, QUOTED].some((kind) => kind.test(line)));
+    while (at + 1 < lines.length && goesOn(lines[at + 1]!)) at += 1;
+    blocks.push({ kind: isOther ? 'other' : at === from && BOLD_HEADING.test(first) ? 'heading' : 'paragraph', from, to: at + 1 });
+  }
+  return blocks;
+}
 
 /**
- * What an answer opens on: its first paragraph, without the headings above it. An answer that opens
- * with a list, a quotation or code opens on the first of that, whole, so nothing is cut in its middle.
+ * What an answer opens on: its first paragraph, without the headings above it. A list, a quotation or
+ * code before that paragraph says nothing alone, so it is shown with it; so is what a paragraph that
+ * ends in a colon leads to.
  */
 export function answerOpening(answer: string): { opening: string; more: boolean } {
   const lines = answer.trim().split('\n');
-  const from = lines.findIndex((line) => line.trim() !== '' && !HEADING.test(line));
-  if (from < 0) return { opening: answer.trim(), more: false };
-  const first = lines[from]!;
-  const fence = FENCE.exec(first)?.[1];
-  const ends = (line: string) => {
-    if (fence) return line.trim().startsWith(fence);
-    if (line.trim() === '') return true;
-    if (ITEM.test(first)) return ITEM.test(line);
-    return OTHER.every((kind) => !kind.test(first)) && OTHER.some((kind) => kind.test(line));
-  };
-  const length = lines.slice(from + 1).findIndex(ends);
-  const to = length < 0 ? lines.length : from + 1 + length + (fence ? 1 : 0);
-  return { opening: lines.slice(from, to).join('\n'), more: lines.slice(to).some((line) => line.trim() !== '') };
+  const blocks = blocksOf(lines);
+  const first = blocks.findIndex(({ kind }) => kind !== 'heading');
+  if (first < 0) return { opening: answer.trim(), more: false };
+  const last = blocks.findIndex(({ kind, to }, at) => at >= first && kind === 'paragraph' && !/[:：]\s*$/.test(lines[to - 1]!));
+  const end = last < 0 ? lines.length : blocks[last]!.to;
+  return { opening: lines.slice(blocks[first]!.from, end).join('\n'), more: lines.slice(end).some((line) => line.trim() !== '') };
 }

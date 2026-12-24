@@ -5,6 +5,7 @@ import { readAnalysisHistory, serializeAnalysisRecord, type AnalysisRun } from '
 import type { InvestigationPacket } from './investigation-record';
 import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
 import { buildGrayAreaInvestigation } from './investigation';
+import { improvementRequest } from './investigation/improvement-request';
 import { parseInvestigationPacket, matchInvestigationRun, latestInvestigationMatch } from './investigation-record';
 const H='sha256:'+'a'.repeat(64);
 const PROJECT='11111111-1111-4111-8111-111111111111';
@@ -93,4 +94,13 @@ test('builds the exact native investigation packet with project identity and UID
  assert.equal(parsed?.projectUid,PROJECT);assert.equal(parsed?.nodes[0].uid,IDS.a);
  assert.ok(request.includes('"uid": "'+IDS.a+'"'));assert.ok(request.includes('"body": "full"'));
  assert.equal(parsed?.execution,'explicit selected-question request; ordinary permission checkpoints');
+ // The opening is all the panel shows at first, so what matters most is asked for there.
+ const opening=request.slice(request.lastIndexOf('```\n'));
+ assert.match(opening,/another document in `nodes` contradicts the changed code, name that one first: its title, the sentence quoted/);
+ assert.match(opening,/whether this document’s own recorded sentence still holds/);
+ const fix=improvementRequest(request,run(p));
+ const proposal=fix.slice(fix.lastIndexOf('```\n'));
+ assert.match(proposal,/^```\n\nBegin with one plain sentence.*which document, by its title, and which sentence should change, the old sentence quoted, then the new one quoted/);
+ assert.match(proposal,/may be another one in `nodes`/);
+ for(const text of [request,fix]) assert.match(text,/not with shell commands.*do not recompute them/);
 });

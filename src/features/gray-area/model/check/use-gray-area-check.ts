@@ -34,7 +34,7 @@ interface Kept {
   revision: string;
   /** This panel's own reviews in the folder it describes. */
   writes: OwnWrites;
-  /** What stood before each of those reviews, newest last: Undo leaves the document as it was, so that result is right again. */
+  /** What stood before each of those reviews, newest last: Undo leaves the document as it was, so that result shows at once. */
   before: readonly Omit<Kept, 'before'>[];
 }
 
@@ -217,16 +217,16 @@ export function useGrayAreaCheck({ shown, vaultPath, selection, revision, ownWri
       const at = held.before.findLastIndex((earlier) => areSameWrites(earlier.writes, ownWrites));
       const { before, ...now } = held;
       if (at >= 0) {
-        // Undone: the reading of the review it takes back is not waited for.
+        // Undone: the reading of the review it takes back is not waited for. The file holds the same
+        // text but is a new one to the check (its inode), so this result is read again as well.
         turn.current += 1;
         settling.current = null;
-        owed.current = false;
         store({ ...before[at]!, before: before.slice(0, at) });
         setStale(false);
         setChecking(false);
-        return;
+      } else {
+        store({ ...held, writes: ownWrites, before: [...before, now].slice(-UNDONE_AT_ONCE) });
       }
-      store({ ...held, writes: ownWrites, before: [...before, now].slice(-UNDONE_AT_ONCE) });
     }
     // The person checks again themselves; what was written meanwhile is then in that reading.
     if (stale) return;

@@ -140,8 +140,8 @@ Three things answer a finding:
   the panel.
 - **Still right** writes the person's review and its time into the document,
   with no commit. The row leaves the list, and Undo restores the file byte for
-  byte and brings the row back at the press, with no new check. A review holds
-  until the code changes again.
+  byte and brings the row back at the press; the panel reads the result again by
+  itself. A review holds until the code changes again.
 - **Ask** offers the exact text and sends it once to the guarded agent. The
   conversation shows it as one short line, also when it is opened again. The
   question runs in a conversation of its own while the chat stays closed. The
@@ -161,11 +161,14 @@ ordinary permission cards and Stop remain. A saved answer belongs to its exact
 project, concepts, question and evidence, and the panel says that nobody has
 checked it. An answer that could not be saved is said to be in the conversation.
 History lookup reads at most 30 recent records and says when it was limited.
-The panel shows an answer's first paragraph and opens the rest on a press; one
+The agent is asked to open with the document the code contradicts, also when it
+is a neighbour of the checked one. The panel shows an answer up to its first
+paragraph and opens the rest on a press; one
 from before the document or the code changed is a single line until it is
 opened. **Ask for the sentence** sends a second request at one press, with the
 prior answer quoted as untrusted evidence and its text offered in the same way.
-The proposed sentence comes back in the panel and is written to no document. No
+The proposal, old sentence and new one, of this document or a neighbour, comes
+back in the panel and is written to no document. No
 answer accepts meaning or closes a finding.
 
 The panel stands under the map's toolbar and beside the open conversation. Where

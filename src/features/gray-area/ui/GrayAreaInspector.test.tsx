@@ -444,7 +444,12 @@ it.each([
   view.rerender(panel({ reviewing: true, revision: '2' }));
   expect(screen.getByTestId('gray-area-changed-source')).toBeVisible();
   await act(async () => { fail('scope_changed'); });
+  // Written back, the same text is a new file, so what stood before no longer proves itself.
+  let stands = false;
+  read = () => { stands = true; return { ...snapshot, snapshotId: 'undone' }; };
+  native({ read_gray_area_evidence: () => read(), check_gray_area_evidence: () => stands });
   view.rerender(panel({ revision: '3' }));
+  await waitFor(() => expect(calls('read_gray_area_evidence')).toHaveLength(3));
   await act(async () => {});
   expect(screen.getByTestId('gray-area-changed-source')).toBeVisible();
   expect(screen.queryByTestId('gray-area-stale')).toBeNull();

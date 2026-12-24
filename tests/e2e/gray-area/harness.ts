@@ -76,7 +76,7 @@ export async function installGrayAreaHarness(page: Page, options: GrayAreaHarnes
     const host = window as unknown as {
       __TAURI_INTERNALS__?: { invoke: Invoke };
       __gray: GrayAreaBridge;
-      __atlasLibraryWorkHarness?: { snapshot(): { files: Record<string, string> } };
+      __atlasLibraryWorkHarness?: { snapshot(): { files: Record<string, string>; writes: { relativePath: string }[] } };
     };
     const COLLECTIONS = '.ontology-atlas/library-collections.json';
     const ANALYSES = '.ontology-atlas/analyses';
@@ -86,10 +86,11 @@ export async function installGrayAreaHarness(page: Page, options: GrayAreaHarnes
       const all = host.__atlasLibraryWorkHarness?.snapshot().files ?? {};
       return Object.fromEntries(Object.entries(all).filter(([path]) => path.endsWith('.md') && !path.startsWith('.') && !gray.vanished.includes(path)));
     };
-    /** Tells two states of the folder apart, and an undone one from neither. */
+    /** Tells two states of the folder apart, an undone one too: a note written back is a new file. */
     const digestOf = (standing: Record<string, string>) => {
+      const written = (host.__atlasLibraryWorkHarness?.snapshot().writes ?? []).filter(({ relativePath }) => relativePath in standing).length;
       let hash = 5381;
-      for (const letter of JSON.stringify(standing)) hash = (hash * 33 + letter.codePointAt(0)!) % 4_294_967_291;
+      for (const letter of JSON.stringify([standing, written])) hash = (hash * 33 + letter.codePointAt(0)!) % 4_294_967_291;
       return `sha256:${hash}`;
     };
     let read = 0;

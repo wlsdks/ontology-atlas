@@ -19,7 +19,7 @@ const STORE = {
   runtimeIds: ['claude-acp' as const],
 };
 const ANSWER = '문서의 문장은 이제 맞지 않아요. 결제가 실패해도 쿠폰은 사용된 채로 남아요.\n\n**확인한 것**\n\n- coupon-wallet.ts의 되돌리는 줄이 사라졌어요.\n- 다른 호출부는 없어요.';
-const PROPOSAL = '결제가 실패하면 쿠폰은 사용된 상태로 남고, 고객 센터가 다시 발급해요.\n\n바꿀 문장: 결제가 실패하면 쿠폰을 돌려줘야 해요.';
+const PROPOSAL = '- 쿠폰 사용\n\n쿠폰 사용의 “결제가 실패하면 쿠폰을 돌려줘야 해요.”를 “결제가 실패하면 고객 센터가 다시 발급해요.”로 바꿔요.\n\n까닭은 이래요.';
 
 const press = (page: Page, name: string) => grayAreaPanel(page).getByRole('button', { name, exact: true }).click();
 
@@ -52,7 +52,8 @@ test('asks for the sentence at one press, and the conversation shows both reques
   await expect(page.getByTestId('analysis-workbench'), 'nothing leads away from the finding').toHaveCount(0);
   await work.answer(page, PROPOSAL);
   await expect(answer).toHaveAttribute('data-proposal', 'true');
-  await expect(answer).toContainText('고객 센터가 다시 발급해요.');
+  await expect(answer).toContainText('쿠폰을 돌려줘야 해요.”를 “결제가 실패하면 고객 센터가 다시 발급해요.”로 바꿔요.');
+  await expect(answer).not.toContainText('까닭은');
   await expect(answer).toContainText('문서에는 아직 쓰지 않았어요.');
   const texts = await sent(page, work);
   expect(texts[1], 'what is sent is what the panel showed').toBe(seen);
@@ -61,7 +62,7 @@ test('asks for the sentence at one press, and the conversation shows both reques
   await press(page, '대화 열기');
   const dock = page.getByTestId('analysis-workbench');
   const short = dock.locator('[data-acp-entry="user"]');
-  const lines = [/^‘.+’ 문서가 지금 코드와 맞는지 확인해 주세요\.$/, /^‘.+’ 문서에서 고칠 문장을 제안해 주세요\. 파일은 고치지 마세요\.$/];
+  const lines = [/^‘.+’ 문서가 지금 코드와 맞는지 확인해 주세요\.$/, /^‘.+’ 검사에서 본 문서 중 고칠 문장을 제안해 주세요\. 파일은 고치지 마세요\.$/];
   await expect(short).toHaveText(lines);
   await expect(page.getByRole('textbox', { name: '메시지', exact: true })).toHaveText('');
   await expect(dock).not.toContainText('bodyDigest');
