@@ -51,6 +51,8 @@ fn a_name_reads_as_the_sentence_or_its_first_noun_phrase() {
     }
     assert_eq!(proposed(&"a".repeat(5_000)), "work-1");
     assert_eq!(proposed(&"가".repeat(100_000)), "work-1");
+    let cut_at_the_limit = format!("{}abcdefgh", "! ".repeat(READ_CHARACTERS / 2 - 2));
+    assert_eq!(proposed(&cut_at_the_limit), "work-1", "half a word is none");
     assert_eq!(
         proposed(&format!("fix it. {}", "x ".repeat(50_000))),
         "fix-it"

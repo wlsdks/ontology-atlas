@@ -109,3 +109,48 @@ pub(crate) async fn started_work_take_off(
     let work = work.inner().clone();
     run_blocking(move || Ok(work.take_off(task).into())).await
 }
+
+#[cfg(test)]
+#[cfg(target_os = "macos")]
+mod tests {
+    use super::*;
+    use crate::test_folder::TestFolder;
+    use crate::vault::grants::EnforcedScope;
+
+    /// The grant, the search path and the base branch are the app's own, joined in `lib.rs`.
+    #[test]
+    fn a_granted_repository_starts_from_monitors_branch_and_another_folder_is_refused() {
+        let folder = TestFolder::canonical("started-work");
+        let (shop, other) = (folder.join("shop"), folder.join("other"));
+        for repository in [&shop, &other] {
+            test_git_settings::repository(repository, &test_git_settings::TESTER);
+            for args in [
+                &["commit", "-q", "--allow-empty", "-m", "one"][..],
+                &["update-ref", "refs/remotes/origin/main", "HEAD"],
+                &["checkout", "-q", "-b", "mine"],
+                &["commit", "-q", "--allow-empty", "-m", "two"],
+            ] {
+                let made = std::process::Command::new("git")
+                    .args(args)
+                    .current_dir(repository)
+                    .status();
+                assert!(made.unwrap().success(), "{args:?}");
+            }
+        }
+        let _scope = EnforcedScope::granting(std::slice::from_ref(&shop));
+        let work = StartedWork::new(crate::STARTED_WORK, terminal_host::Terminals::default());
+        let Preview::Would { from, folder, .. } = work.preview(&shop, "fix login", None) else {
+            panic!("it is granted")
+        };
+        assert_eq!((from.name.as_str(), from.is_remote), ("origin/main", true));
+        assert_eq!(
+            folder,
+            shop.with_file_name("shop-worktrees").join("fix-login")
+        );
+        let why = Refusal::NotGranted;
+        assert_eq!(
+            work.preview(&other, "fix login", None),
+            Preview::Refused { why }
+        );
+    }
+}
