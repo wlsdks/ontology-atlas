@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -6,6 +6,7 @@ import { useTranscriptFollow } from './use-transcript-follow';
 
 const CLIENT_HEIGHT = 600;
 let laidOut: () => void;
+let reducedMotion = true;
 let frames: FrameRequestCallback[] = [];
 
 function drawFrames() {
@@ -15,7 +16,7 @@ function drawFrames() {
 function Transcript() {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const { jumpVisible } = useTranscriptFollow({ scrollerRef, contentRef, reducedMotion: true });
+  const { jumpVisible } = useTranscriptFollow({ scrollerRef, contentRef, reducedMotion });
   return (
     <div ref={scrollerRef} data-testid="scroller">
       <div ref={contentRef}>{jumpVisible ? 'jump' : 'at the end'}</div>
@@ -34,12 +35,12 @@ function transcriptOf(scrollHeight: number) {
     scrollHeight: { get: () => height },
     scrollTop: { get: () => top, set: (next: number) => { top = Math.min(Math.max(0, next), height - CLIENT_HEIGHT); } },
   });
-  const layOut = (next: number) => {
+  const layOut = (next: number, { drawn = true } = {}) => {
     height = next;
     scroller.scrollTop = top;
     act(() => {
       laidOut();
-      drawFrames();
+      if (drawn) drawFrames();
     });
   };
   layOut(scrollHeight);
@@ -49,6 +50,7 @@ function transcriptOf(scrollHeight: number) {
 describe('useTranscriptFollow', () => {
   beforeEach(() => {
     frames = [];
+    reducedMotion = true;
     vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame));
     vi.stubGlobal('cancelAnimationFrame', () => { frames = []; });
     vi.stubGlobal('ResizeObserver', class {
@@ -65,6 +67,20 @@ describe('useTranscriptFollow', () => {
     layOut(4_960);
     expect(scroller.scrollTop).toBe(4_360);
     layOut(5_200);
+    expect(scroller.scrollTop).toBe(4_600);
+    expect(view.queryByText('jump')).toBeNull();
+  });
+
+  it('keeps following when rows fold during a glide and new text lands before the next frame', () => {
+    reducedMotion = false;
+    const { view, scroller, layOut } = transcriptOf(5_000);
+    // A glide is under way and its next frame is late, as in a window that is not on show.
+    layOut(5_100, { drawn: false });
+    expect(frames).toHaveLength(1);
+    layOut(4_900, { drawn: false });
+    layOut(5_200, { drawn: false });
+    act(() => { fireEvent.scroll(scroller); });
+    act(drawFrames);
     expect(scroller.scrollTop).toBe(4_600);
     expect(view.queryByText('jump')).toBeNull();
   });
