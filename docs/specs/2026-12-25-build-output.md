@@ -73,6 +73,10 @@ A folder goes only if all of this is true just before it goes:
 5. Only `incremental`, `build`, `deps` and `.fingerprint` go. Cargo's own notes go first, so a delete that is cut off
    leaves a slower build and never a wrong one. Installers, finished programs and a person's files stay.
 
+**Two limits.** Output that `CARGO_TARGET_DIR` puts outside `target` is not found. And where it makes two worktrees share
+one `target`, a run of doctests in the other one holds no lock and works in no folder of ours: only the time of its last
+compile keeps the folder then.
+
 ## Slices
 
 What a person gets first is **the rule with the button inside it**. The button reaches main one step earlier, as our own
@@ -206,3 +210,6 @@ None.
   step two would return 1 GB or more before any press and step one would not, the button offers step two at once.
 - 2026-12-25: the security review ran builds that moved only `deps` (Cargo 1.95) or a piece's `fingerprint` (1.100), so a
   folder built seconds ago counted as unused for three hours. Rule 2 now counts every folder a build writes in.
+- 2026-12-25: more from the security review. A folder of which only a part could be deleted is told and logged as a part
+  (`partly`), not as a failure; a read-only folder a build left is made writable and goes. What Git tracks is compared as
+  the disk compares names, without case and in one Unicode form. The log names a platform only when it reads as one.
