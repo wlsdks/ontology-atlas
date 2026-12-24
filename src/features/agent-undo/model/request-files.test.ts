@@ -1,8 +1,10 @@
 import { expect, it } from 'vitest';
 
-import type { UndoChangedFile, UndoChangedGroup } from '@/shared/lib/agent-undo';
+import type { UndoChangedGroup } from '@/shared/lib/agent-undo';
 
 import { filesOfRequest, standingFiles } from './request-files';
+
+type UndoChangedFile = UndoChangedGroup['files'][number];
 
 const file = (path: string, change: UndoChangedFile['change'], heldBack: UndoChangedFile['heldBack'] = null): UndoChangedFile => ({ path, change, heldBack });
 const group = (id: string, files: UndoChangedFile[], patch: Partial<UndoChangedGroup> = {}): UndoChangedGroup => ({ id, turn: 1, undone: false, undoUnfinished: false, mayHoldOthers: false, files, ...patch });
