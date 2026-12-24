@@ -408,12 +408,21 @@ mod tests {
         let shop = ("package.json", "{}");
         let elsewhere = |files: &[(&str, &str)]| {
             let folder = picked(files);
-            assert!(folder.map.is_none() || folder.map_elsewhere.is_none(), "{files:?}");
+            assert!(
+                folder.map.is_none() || folder.map_elsewhere.is_none(),
+                "{files:?}"
+            );
             folder.map_elsewhere
         };
         let named = |name: &str| Some(name.to_string());
-        assert_eq!(elsewhere(&[shop, ("docs-map/domains/pay.md", CONCEPT)]), named("docs-map"));
-        assert_eq!(elsewhere(&[shop, ("docs/meaning/capabilities/a/pay.md", CONCEPT)]), named("docs/meaning"));
+        assert_eq!(
+            elsewhere(&[shop, ("docs-map/domains/pay.md", CONCEPT)]),
+            named("docs-map")
+        );
+        assert_eq!(
+            elsewhere(&[shop, ("docs/meaning/capabilities/a/pay.md", CONCEPT)]),
+            named("docs/meaning")
+        );
         for none in [
             [shop, ("samples/shop/domains/pay.md", CONCEPT)],
             [shop, ("docs-map/domains/README.md", PROSE)],
@@ -423,7 +432,11 @@ mod tests {
         ] {
             assert_eq!(elsewhere(&none), None, "{none:?}");
         }
-        let project = [shop, ("web/package.json", "{}"), ("web/domains/pay.md", CONCEPT)];
+        let project = [
+            shop,
+            ("web/package.json", "{}"),
+            ("web/domains/pay.md", CONCEPT),
+        ];
         assert_eq!(elsewhere(&project), None, "a project of its own");
     }
 

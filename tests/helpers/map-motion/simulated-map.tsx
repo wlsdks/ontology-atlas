@@ -1,7 +1,7 @@
 import { act, fireEvent, render } from "@testing-library/react";
 import { createTranslator } from "use-intl";
 
-import { OntologyMap, refreshIndexDependentTokens, type DialLabels, type NeuralLabels } from "@/widgets/ontology-map";
+import { OntologyMap, refreshIndexDependentTokens, requestOntologyMapFrame, type DialLabels, type NeuralLabels } from "@/widgets/ontology-map";
 
 import messages from "../../../messages/en.json";
 import chromeRecord from "../../fixtures/map-vault/flat-map-chrome.json";
@@ -81,14 +81,14 @@ type HostState = { selected: string | null; panel: boolean; dock: boolean; fits:
 const kindOf = (id: string | null) => (id === null ? "rest" : id.startsWith("domain:") ? "domain" : "capability");
 
 /** The map as `HomePage` mounts it on Flat, beside the chrome of the state it is in. */
-function Host({ graph, neural, stored, state, folder, around, onSelect, onReplaying }: { graph: typeof FROZEN_GRAPH; neural: boolean; stored: HeldMapCamera | null; state: HostState; folder: string; around: ChromeState; onSelect: (id: string | null) => void; onReplaying: (running: boolean) => void }) {
+function Host({ graph, neural, stored, state, folder, around, panelHover, onSelect, onReplaying }: { graph: typeof FROZEN_GRAPH; neural: boolean; stored: HeldMapCamera | null; state: HostState; folder: string; around: ChromeState; panelHover: { current: string | null }; onSelect: (id: string | null) => void; onReplaying: (running: boolean) => void }) {
   return (
     <>
       <div data-map-box=""><OntologyMap
         nodes={graph.nodes} edges={graph.edges} dialLabels={DIAL_LABELS} view3d={neural} neuralLabels={NEURAL_LABELS} domeEvidence={NO_EVIDENCE} focus={{ selectedSlug: state.selected }}
         dataSourceKey={folder} assembleOnOpen={false} fitViewToken={state.fits} relayoutToken={0} canvasLabel="Map"
         growthReplayToken={state.replays} onGrowthReplayingChange={onReplaying}
-        onSelect={onSelect} onPaneClick={() => onSelect(null)} detailPanelVisible={state.panel} heldCamera={stored}
+        onSelect={onSelect} onPaneClick={() => onSelect(null)} detailPanelVisible={state.panel} heldCamera={stored} panelHoverNodeIdRef={panelHover}
       /></div>
       <Chrome boxes={around.boxes} />
     </>
@@ -134,7 +134,8 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
   const folder = nextSimulatedFolder();
   opened += 1;
   let away = false;
-  const host = () => away ? <></> : <Host graph={graph} neural={neural} stored={stored} state={state} folder={folder} around={around(state)} onSelect={(selected) => show({ selected })} onReplaying={(running) => { replaying = running; if (running) replayStarts += 1; }} />;
+  const panelHover = { current: null as string | null };
+  const host = () => away ? <></> : <Host graph={graph} neural={neural} stored={stored} state={state} folder={folder} around={around(state)} panelHover={panelHover} onSelect={(selected) => show({ selected })} onReplaying={(running) => { replaying = running; if (running) replayStarts += 1; }} />;
   const view = render(host());
   function show(next: Partial<HostState>): void {
     const { left } = around(state).lanes;
@@ -285,6 +286,11 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
       canvas = view.getByTestId("ontology-map-canvas") as HTMLCanvasElement;
       await drawFirstWorld();
       return [take(), ...record(take, () => {})];
+    },
+    /** A row of the concept panel is pointed at, or left with null. */
+    pointAtRow: (id: string | null) => {
+      panelHover.current = id;
+      requestOntologyMapFrame();
     },
     /** The pointer leaves the map for the page round it. */
     leave: () => act(() => void fireEvent.pointerLeave(canvas, { pointerId: 1, pointerType: "mouse", isPrimary: true })),

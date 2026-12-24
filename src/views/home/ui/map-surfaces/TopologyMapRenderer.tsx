@@ -387,7 +387,7 @@ export function TopologyMapRenderer({
               />,
               flatKeySlot,
             ) : null}
-            detailPanelVisible={nodePanelMounted}
+            detailPanelVisible={nodePanelMounted || relationEndRead !== null}
             footprint={footprint}
             expand={expand}
             navigationSpeed={navigationSpeed}
