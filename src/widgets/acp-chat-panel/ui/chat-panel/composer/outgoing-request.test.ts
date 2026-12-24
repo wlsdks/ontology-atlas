@@ -29,6 +29,7 @@ describe('planSubmit', () => {
 
   it('holds the request while the agent is starting', () => {
     expect(planSubmit({ ...ready, status: 'starting', connecting: true })).toEqual({ lead: 'hello', text: 'hello', hold: true });
+    expect(planSubmit({ ...ready, mustWait: true })).toEqual({ lead: 'hello', text: 'hello', hold: true });
   });
 
   it('does nothing for a blank draft or an agent that cannot take it', () => {
@@ -42,6 +43,12 @@ describe('planSubmit', () => {
     const plan = planSubmit({ ...ready, selected })!;
     expect(plan.lead).toBe('hello');
     expect(splitAppRequest(plan.text)).toEqual({ lead: 'hello', detail: 'Selected on the map: `Refund a payment` (`capabilities/refund`)' });
+  });
+
+  it('keeps the selected concept with words that wait for the folder', () => {
+    const plan = planSubmit({ ...ready, mustWait: true, selected: { slug: 'capabilities/refund', label: 'Refund a payment' } });
+    expect(plan).toMatchObject({ lead: 'hello', hold: true });
+    expect(plan?.text).toContain('capabilities/refund');
   });
 
   it('adds no selected concept to a request the app wrote or to an agent command', () => {

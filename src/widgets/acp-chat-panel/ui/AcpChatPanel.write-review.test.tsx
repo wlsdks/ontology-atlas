@@ -552,6 +552,17 @@ describe('a resumed conversation', () => {
     expect(transcript().slice(0, 3)).toEqual(CLAUDE_TRANSCRIPT.slice(0, 3));
   });
 
+  it('says a request at the end has no answer, until the next one is sent', async () => {
+    await loading();
+    await tell([...CLAUDE_HISTORY.slice(0, 5), { sessionUpdate: 'user_message_chunk', content: { type: 'text', text: 'Write it down.' }, messageId: 'cut-off' }]);
+    expect(screen.queryByTestId('acp-turn-unanswered')).toBeNull();
+    await answerLoad();
+    await waitFor(() => expect(status()).toBe('ready'));
+    expect(screen.getByTestId('acp-turn-unanswered')).toBeInTheDocument();
+    await startUserTurn('Again, please.');
+    expect(screen.queryByTestId('acp-turn-unanswered')).toBeNull();
+  });
+
   it('keeps what came of a history cut short, and says it was cut short', async () => {
     await loading();
     await tell(CLAUDE_HISTORY.slice(0, 5));

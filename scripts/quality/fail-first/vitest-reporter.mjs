@@ -9,7 +9,9 @@ export default class FailFirstReporter {
       const result = test.result();
       rows.push({ file, line: test.location?.line ?? null, title: test.fullName, state: result.state, errors: (result.errors ?? []).map(plain) });
     }
-    rows.push({ file, end: true, errors: testModule.errors().map(plain) });
+    // A `beforeAll` that fails leaves its tests skipped, and only its `describe` says why.
+    const hooks = [...testModule.children.allSuites()].flatMap((suite) => suite.errors());
+    rows.push({ file, end: true, errors: [...testModule.errors(), ...hooks].map(plain) });
     write(rows);
   }
 

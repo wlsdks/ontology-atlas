@@ -31,7 +31,9 @@ import { SOURCE_RULES, sourceRuleInputs, sourceRulePrograms } from './source-rul
 const HELPER_BUILD = fileURLToPath(new URL('./build-helper-programs.mjs', import.meta.url));
 /** What builds and places the tests of `source-rules`. */
 const SOURCE_RULES_BUILD = fileURLToPath(new URL('./source-rules.mjs', import.meta.url));
-/** What `build-helper-programs.mjs` imports to build and place the MCP program. */
+/** The manifests of the crates built beside the MCP program: a feature one asks for reaches it (`build-helper-programs.mjs`). */
+const manifestsBeside = (root) => siteDataBuildInputs(root).filter((file) => path.basename(file) === 'Cargo.toml');
+/** What it imports to build and place the MCP program. */
 const MCP_BUILD_SCRIPTS = Object.freeze(['scripts/packaging/rust-mcp-program.mjs', 'scripts/lib/packaging/mcp-binary.mjs']);
 
 /**
@@ -55,7 +57,7 @@ export const PROGRAMS = Object.freeze({
     files: serverBuildInputs,
     digest: (root) => programDigest(root, {
       crate: CARGO_PACKAGE,
-      files: serverBuildInputs(root),
+      files: [...new Set([...serverBuildInputs(root), ...manifestsBeside(root)])],
       scripts: [HELPER_BUILD, ...MCP_BUILD_SCRIPTS.map((script) => path.join(root, script))],
     }),
   },
@@ -70,7 +72,10 @@ export const PROGRAMS = Object.freeze({
 
 const recordOf = (placed) => `${placed}.inputs`;
 
-/** Cargo's messages for a build that is already done, which compiles nothing again. */
+/**
+ * Cargo's messages for a build that is already done. It compiles nothing again while the packages built
+ * beside this one ask for no feature it lacks; else it builds the program again, as it is alone.
+ */
 function cargoMessages(root, cargo) {
   const args = [...cargo, '--message-format=json', '--manifest-path', path.join(root, 'src-tauri', 'Cargo.toml')];
   const { status, stdout } = spawnSync('cargo', args, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] });

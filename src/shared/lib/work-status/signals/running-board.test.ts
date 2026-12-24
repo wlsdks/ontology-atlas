@@ -345,6 +345,7 @@ describe('asks', () => {
     key: 'session-1:request-1',
     agent: 'Claude Code',
     since: NOW - 40 * S,
+    opensHere: true,
     agentPid: 50,
     folderRoot: '/repo',
     answer: { kind: 'command', command: 'git push -u origin x', cwd: '/repo/.claude/worktrees/x/src' },
@@ -361,7 +362,7 @@ describe('asks', () => {
   it('asks the push question with what a yes leaves behind, and offers only Allow once and Deny', () => {
     const agent = only({ worktrees: tree, waits: [wait()], commandReads: new Map([['git push -u origin x', push]]), activity: files });
     expect(agent).toMatchObject({ key: 'acp:50', group: 'needsYou', state: 'asks' });
-    expect(agent.ask).toMatchObject({ kind: 'atlas', waitKey: 'session-1:request-1', question: { kind: 'push', count: 2, remote: 'origin' }, notCommitted: 3, openThere: false });
+    expect(agent.ask).toMatchObject({ kind: 'atlas', waitKey: 'session-1:request-1', question: { kind: 'push', count: 2, remote: 'origin' }, notCommitted: 3 });
     expect(agent.ask?.kind === 'atlas' && agent.ask.choices).toEqual(['allow_once', 'reject_once']);
   });
 
@@ -375,11 +376,11 @@ describe('asks', () => {
     const chained = 'git status && git push --force origin HEAD:main';
     const cut: CommandLineRead = { line: line('git status'), push: null, whole: false };
     const cutAgent = only({ worktrees: tree, waits: [wait({ answer: { kind: 'command', command: chained, cwd: null }, folderRoot: '/repo/.claude/worktrees/x' })], commandReads: new Map([[chained, cut]]), activity: files });
-    expect(cutAgent.ask).toMatchObject({ choices: [], openThere: true });
+    expect(cutAgent.ask).toMatchObject({ choices: [] });
     const unread = only({ worktrees: tree, waits: [wait()], activity: files });
-    expect(unread.ask).toMatchObject({ choices: [], openThere: true, line: null });
+    expect(unread.ask).toMatchObject({ choices: [], line: null });
     const whole = only({ worktrees: tree, waits: [wait()], commandReads: new Map([['git push -u origin x', push]]), activity: files });
-    expect(whole.ask).toMatchObject({ choices: ['allow_once', 'reject_once'], openThere: false });
+    expect(whole.ask).toMatchObject({ choices: ['allow_once', 'reject_once'] });
   });
 
   it('asks a push only with an explicit remote and the worktree\u2019s own commits', () => {
@@ -394,7 +395,13 @@ describe('asks', () => {
 
   it('opens a write there with no answer', () => {
     const agent = only({ worktrees: tree, waits: [wait({ answer: { kind: 'openThere' }, ask: { action: 'edit', target: 'notes.md' }, folderRoot: '/repo/.claude/worktrees/x' })] });
-    expect(agent.ask).toMatchObject({ question: { kind: 'card', action: 'edit', target: 'notes.md' }, choices: [], openThere: true });
+    expect(agent.ask).toMatchObject({ question: { kind: 'card', action: 'edit', target: 'notes.md' }, choices: [] });
+  });
+
+  it('names the folder of a request, and whether its own conversation opens from here', () => {
+    const asked = (opensHere: boolean) => only({ worktrees: tree, waits: [wait({ opensHere, folderRoot: '/repo/.claude/worktrees/x' })] }).ask;
+    expect(asked(false)).toMatchObject({ openThere: false, folder: '/repo/.claude/worktrees/x' });
+    expect(asked(true)).toMatchObject({ openThere: true });
   });
 
   it('shows a request on the card of the Atlas conversation that asks, beside another in the same worktree', () => {

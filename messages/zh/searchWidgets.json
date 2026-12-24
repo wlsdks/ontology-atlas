@@ -78,6 +78,8 @@
     },
     "emptyDocumentsOnly": "此文件夹中有 {count} 篇文档，但还没有可搜索的概念。",
     "openDocuments": "打开文档",
+    "emptyCustomerFolder": "这里只能按名称查找页面。笔记和文档里的文字请在 Wiki 中搜索。",
+    "openWiki": "打开 Wiki",
     "screens": {
       "heading": "页面",
       "names": {

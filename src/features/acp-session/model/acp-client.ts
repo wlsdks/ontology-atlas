@@ -1,5 +1,6 @@
 /**
- * Line-delimited JSON-RPC ACP client; only `session/request_permission` and `session/update` are implemented.
+ * Line-delimited JSON-RPC ACP client; only `session/request_permission`, `session/update` and what an
+ * agent says of its own work (`turns/told-work.ts`) are implemented.
  * Never pick `allow_always` for the user (it grants the directory); inside-vault is decided in Rust.
  */
 
@@ -15,6 +16,7 @@ import { toPermissionRequest, type AcpPermissionRequest } from './permissions/pe
 import { readSessionChoices, type AcpSessionChoices } from './session-choices/acp-session-choices';
 import { asRecord, textValue } from './adapter-json';
 import { readSessionSummaries, type AcpSessionSummary } from './session-summaries';
+import { readToldWork, TOLD_WORK_METHOD, type ToldWork } from './turns/told-work';
 import type { AcpPermissionVerdict } from '@/shared/lib/agent-chat/tauri-acp';
 import { deadline, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
@@ -49,6 +51,8 @@ export interface AcpClientHandlers {
   /** A request was refused because nothing said what it would change; the person saw no card for it. */
   onUnstatedChangeRefused?: () => void;
   onProtocolNotice?: (message: string) => void;
+  /** What the agent says of its own work, where the session asked for it (`withToldWork`). */
+  onToldWork?: (told: ToldWork, sessionId: string | null) => void;
 }
 
 interface PendingCall {
@@ -275,6 +279,10 @@ export function createAcpClient(
         const update = asRecord(params.update);
         correlation.remember(textValue(params.sessionId), update);
         handlers.onUpdate?.(update, { sessionId: textValue(params.sessionId) });
+      } else if (method === TOLD_WORK_METHOD) {
+        const params = asRecord(message.params);
+        const told = readToldWork(asRecord(params.message));
+        if (told) handlers.onToldWork?.(told, textValue(params.sessionId));
       }
       return;
     }

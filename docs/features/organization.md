@@ -740,8 +740,8 @@ one line why, beside Show in Finder: Atlas has no text for its kind (a PDF, an
 image), the file is empty, or it could not be read, with the reason when it is
 known. Escape and Close return focus to the file's name.
 
-**Copy what to ask** puts the Not known yet rows on the clipboard as a
-checklist, one heading per role to ask.
+**Copy what to ask** puts what people said differently, then the Not known yet
+rows on the clipboard as a checklist, one heading per role to ask.
 
 When the crate set claims aside, one line above the list counts them and
 names the first reason; it selects a list of every one with its reason. When
@@ -852,8 +852,9 @@ answer with its claims. Then, per seat, **Ask** (open questions naming the
 seat), **Could settle** (other places where accounts differ, each saying why:
 said one side, is one of the answers, or decides this), **Promised** and
 **Owed to them** (open commitments, past due marked), **Said about them**
-(stances others said about the seat or its unit), and **Last said** (its five
-newest standing claims and how many more). A line that reaches the seat
+(stances others said about the seat or its unit), and **Last said** (its
+standing claims, newest first; five show, then a press shows the rest, and the
+copied brief holds them all). A line that reaches the seat
 through its unit says so. A section with nothing is left out; a seat with
 nothing says so in one line. With no seat ticked the right side asks who will
 be in the room; a folder with no seat says the seats come from the sources.

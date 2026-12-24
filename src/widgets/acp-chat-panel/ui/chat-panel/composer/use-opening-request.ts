@@ -29,14 +29,17 @@ interface OpeningRequestOptions {
   onOpeningRequestRejected?: (nonce: number) => void;
   onOpeningRequestUnsent?: (nonce: number) => void;
   onOpeningRequestStuck?: (nonce: number | null) => void;
+  /** Another conversation holds the folder: nothing is sent and no agent starts until it lets go. */
+  folderHeld: boolean;
   heldRequest: HeldRequest | null;
   sendHeldRequest: (held: HeldRequest) => void;
   onOpeningTakesTurn: () => void;
 }
 
 /**
- * Requests waiting for the session: an opening request a button started, and one the person
- * pressed while the agent was starting. The opening request goes first, once the session is ready.
+ * Requests waiting for the session: an opening request a button started, and one the person pressed
+ * while the agent, or the folder, could not take it. The opening request goes first, once the session
+ * is ready. An agent at rest without its program starts again for either.
  */
 export function useOpeningRequest({
   openingRequest,
@@ -58,6 +61,7 @@ export function useOpeningRequest({
   onOpeningRequestRejected,
   onOpeningRequestUnsent,
   onOpeningRequestStuck,
+  folderHeld,
   heldRequest,
   sendHeldRequest,
   onOpeningTakesTurn,
@@ -72,8 +76,11 @@ export function useOpeningRequest({
   const openingShown = openingRequest?.shown;
   const openingInvestigation = openingRequest?.investigation;
   useEffect(() => {
+    if (folderHeld) return;
     const sendHeldWhenReady = () => {
-      if (heldRequest && status === 'ready' && pending === null) sendHeldRequest(heldRequest);
+      if (!heldRequest) return;
+      if (resting) void reopen();
+      else if (status === 'ready' && pending === null) sendHeldRequest(heldRequest);
     };
     if (openingNonce === null || !openingText || sentOpeningNonceRef.current === openingNonce) {
       sendHeldWhenReady();
@@ -128,7 +135,7 @@ export function useOpeningRequest({
       setSentOpeningNonce(openingNonce);
       if (!sent) onOpeningRequestUnsent?.(openingNonce);
     });
-  }, [openingNonce, openingText, openingShown, openingInvestigation, openingScopeMismatch, runtimeId, vaultRoot, liveOpeningRequest, status, resting, pending, send, sendInvestigation, reopen, appWritten, markConnectStopped, onOpeningRequestSent, onOpeningRequestRejected, onOpeningRequestUnsent, onOpeningRequestStuck, connectStoppedRef, setHistoryOpen, heldRequest, sendHeldRequest, onOpeningTakesTurn]);
+  }, [openingNonce, openingText, openingShown, openingInvestigation, openingScopeMismatch, runtimeId, vaultRoot, liveOpeningRequest, status, resting, pending, send, sendInvestigation, reopen, appWritten, markConnectStopped, onOpeningRequestSent, onOpeningRequestRejected, onOpeningRequestUnsent, onOpeningRequestStuck, connectStoppedRef, setHistoryOpen, folderHeld, heldRequest, sendHeldRequest, onOpeningTakesTurn]);
 
   const openingWaiting = openingNonce !== null && Boolean(openingText) && !openingScopeMismatch
     && sentOpeningNonce !== openingNonce

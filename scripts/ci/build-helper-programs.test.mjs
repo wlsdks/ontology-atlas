@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 
 import { hostProgramTriple, sidecarPath } from '../packaging/rust-mcp-program.mjs';
-import { builtMcpProgram, goldensProgram, helperBuilds, placeProgram } from './build-helper-programs.mjs';
+import { builtMcpProgram, goldensProgram, helperBuilds, placeProgram, unknownFeatures } from './build-helper-programs.mjs';
 import { inputsRefusal, recordInputs } from './program-inputs.mjs';
 
 const PLAIN = 'the MCP program';
@@ -61,4 +61,11 @@ test("a file only the goldens' program is built from is an input too", () => {
 
 test('nothing is built when nothing is asked for', () => {
   assert.deepEqual(helperBuilds({}), []);
+});
+
+test('a library feature the MCP program gets from its neighbour is refused until someone has looked at it', () => {
+  const alone = 'mcp-server v0.1.0 (/a b/mcp-server) []\nserde v1.0.230 [derive,std]\nserde_json v1.0.157 [std]\nserde_json v1.0.157 [std] (*)\n';
+  const beside = 'site-data v0.1.0 (/a b/site-data) []\nfont v1.0.0 [default]\n';
+  assert.deepEqual(unknownFeatures(alone, `${alone.replace('[derive,std]', '[derive,rc,std]')}${beside}`), []);
+  assert.deepEqual(unknownFeatures(alone, `${alone.replaceAll('1.0.157 [std]', '1.0.157 [arbitrary_precision,std]')}${beside}`), ['serde_json/arbitrary_precision']);
 });

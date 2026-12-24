@@ -1,8 +1,9 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::future::ready;
 
 use actor_kit::{Earlier, Source};
 use atlas_contract::Why;
+use machine_calls::process_key::ProcessKey;
 use machine_calls::processes::{Processes, Unlisted};
 
 use crate::listing::{
@@ -19,6 +20,28 @@ pub struct ProcessTable {
     pub listing: Listing,
     /// The parent of each `login` right above an agent's chain, which `listing` leaves out.
     pub logins: HashMap<u32, u32>,
+    /// Those of an agent's command tree that started a session of their own.
+    pub session_leaders: HashSet<u32>,
+}
+
+impl ProcessTable {
+    /// Whether a command that `agent`, or an agent program under it, started still runs. Claude Code
+    /// and Codex start each command in a session of its own (`setsid`), and it stays their child when
+    /// it outlives the turn; their MCP servers and helpers stay in the agent's session, so one that
+    /// starts a session for itself is no child of an agent program.
+    pub fn runs_a_command_of(&self, agent: ProcessKey) -> bool {
+        let by_pid = self.listing.by_pid();
+        self.listing.has(agent)
+            && self.listing.processes.iter().any(|process| {
+                let parent = by_pid.get(&process.parent);
+                let is_started_by_an_agent =
+                    parent.is_some_and(|parent| parent.tool.is_some() || parent.pid == agent.pid());
+                self.session_leaders.contains(&process.pid)
+                    && process.tool.is_none()
+                    && is_started_by_an_agent
+                    && self_and_ancestors(process, &by_pid).any(|above| above.pid == agent.pid())
+            })
+    }
 }
 
 pub(crate) struct TableOf<P>(pub(crate) P);
@@ -41,7 +64,15 @@ impl<P: Processes + Send + 'static> Source for TableOf<P> {
             }
         }
         let logins = logins_above_agents(&listing.processes, source);
-        Ok(ProcessTable { listing, logins })
+        let session_leaders = wanted
+            .into_iter()
+            .filter(|pid| source.leads_session(*pid))
+            .collect();
+        Ok(ProcessTable {
+            listing,
+            logins,
+            session_leaders,
+        })
     }
 }
 

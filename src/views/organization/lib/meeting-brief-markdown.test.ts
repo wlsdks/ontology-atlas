@@ -19,7 +19,6 @@ const WORDS: MeetingBriefWords = {
   why: (why) => ({ said: 'said one side', named: 'is one of the answers', decides: 'decides this' })[why],
   throughUnit: (unit) => `through ${unit}`,
   stance: (says, subject, speakers) => `${says === 'opposed_by' ? 'Opposed by' : 'Wanted by'} ${subject} · said by ${speakers}`,
-  more: (count) => `${count} more`,
   alsoBacks: (count) => `and ${count} more from the same words`,
   nothing: 'Nothing is on file for this seat yet.',
   sections: { betweenThem: 'They said different things', ask: 'Ask', couldSettle: 'Could settle', promised: 'Promised', owed: 'Owed to them', saidAbout: 'Said about them', lastWord: 'Last said' },
@@ -52,9 +51,8 @@ const BRIEF: MeetingBrief = {
         { slug: 'organization/roles/lead', title: 'Claims lead', says: 'held_by', answer: 'Rui', to: null, claim: said(LEAD.slug, 'I have led claims since spring.', 'sources/lead.md'), alsoBacks: 0 },
         { slug: 'organization/decisions/threshold', title: 'Refund threshold', says: 'decided_by', answer: 'Finance lead', to: FINANCE.slug, claim: said(LEAD.slug, 'Above 500 we get finance to sign.', 'sources/finance.md'), alsoBacks: 3 },
       ],
-      lastWordMore: 2,
     },
-    { seat: FINANCE, ask: [], couldSettle: [], promised: [], owed: [], saidAbout: [], lastWord: [], lastWordMore: 0 },
+    { seat: FINANCE, ask: [], couldSettle: [], promised: [], owed: [], saidAbout: [], lastWord: [] },
   ],
 };
 
@@ -94,7 +92,6 @@ describe('meetingBriefMarkdown', () => {
       '',
       '- [ ] Claims lead · Held by · Rui: “I have led claims since spring.” (Claims lead, 2026-11-12, sources/lead.md)',
       '- [ ] Refund threshold · Who decides · Finance lead: “Above 500 we get finance to sign.” (Claims lead, 2026-11-12, sources/finance.md) · and 3 more from the same words',
-      '- 2 more',
       '',
       '## Finance lead',
       '',
