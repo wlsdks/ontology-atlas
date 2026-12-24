@@ -601,7 +601,8 @@ export function DocsVaultEditor({
     heldDraftRef.current = draft;
     pendingDraftRef.current = { vaultScope, draft };
     const handle = afterRest(() => {
-      writeEditorDraft(vaultScope, draft);
+      const pending = pendingDraftRef.current;
+      if (pending) writeEditorDraft(pending.vaultScope, pending.draft);
       pendingDraftRef.current = null;
     }, 250);
     return () => handle();

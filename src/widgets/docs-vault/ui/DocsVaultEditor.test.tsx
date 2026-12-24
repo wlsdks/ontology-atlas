@@ -5,6 +5,7 @@ import { IntlProvider } from 'use-intl';
 import koMessages from '../../../../messages/ko.json';
 import { documentDraftScope, documentsWithUnsavedText, editorHoldsText, type VaultDoc } from '@/entities/docs-vault';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
+import { dropUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { VaultSwitchChip } from '@/features/vault-switch';
 import { FixedLocalVault, type FixedVault } from '@/tests/helpers/fixed-local-vault';
 import { DocsVaultEditor } from './DocsVaultEditor';
@@ -151,6 +152,23 @@ describe('DocsVaultEditor', () => {
     view.unmount();
     await act(async () => finish());
     expect(JSON.parse(window.localStorage.getItem(draftKey)!)).toMatchObject({ content: 'saved, and more', diskContent: 'saved' });
+  });
+
+  it('leaves nothing behind when the words over a gone file are discarded right after the last one', async () => {
+    render(
+      <DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => 'original'} onSave={vi.fn()} onSaveAsNew={vi.fn()} onClose={vi.fn()} />,
+    );
+    const field = await screen.findByDisplayValue('original');
+    vi.useFakeTimers();
+    try {
+      fireEvent.change(field, { target: { value: 'never saved' } });
+      act(() => dropUnsavedText());
+      // The screen that was left stays drawn while the next one fades in.
+      act(() => void vi.advanceTimersByTime(1_000));
+      expect(window.localStorage.getItem(draftKey)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('keeps the words over a file that is gone, to copy or to save as a new document', async () => {
