@@ -1,5 +1,7 @@
 use std::path::Path;
 
+use machine_calls::program_search::real_disk;
+
 use crate::acp::bounded_command::LOGIN_PROBE_TIMEOUT;
 use crate::acp::launch::runtime_environment::apply_runtime_environment;
 
@@ -118,37 +120,7 @@ fn login_probe_command(
 }
 
 pub(crate) fn real_probe() -> RealProbe {
-    let is_executable = |path: &Path| -> bool {
-        let Ok(meta) = std::fs::metadata(path) else {
-            return false;
-        };
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            meta.is_file() && meta.permissions().mode() & 0o111 != 0
-        }
-        #[cfg(not(unix))]
-        {
-            meta.is_file()
-        }
-    };
-    let list_dir = |path: &Path| -> Vec<String> {
-        let Ok(entries) = std::fs::read_dir(path) else {
-            return Vec::new();
-        };
-        entries
-            .filter_map(std::result::Result::ok)
-            .map(|e| e.file_name().to_string_lossy().to_string())
-            .collect()
-    };
-    // Reads only nvm's one-line `alias/default`, not arbitrary files.
-    let read_text = |path: &Path| -> Option<String> {
-        let meta = std::fs::metadata(path).ok()?;
-        if !meta.is_file() || meta.len() > 4096 {
-            return None;
-        }
-        std::fs::read_to_string(path).ok()
-    };
+    let (is_executable, list_dir, read_text) = real_disk();
     // Login is asked of the CLI, never read from credential files. Exit code only;
     // output is discarded. Failure or timeout is unknown, not signed out.
     let login_ok =

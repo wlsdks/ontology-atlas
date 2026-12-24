@@ -9,9 +9,10 @@ use std::time::Duration;
 
 use atlas_contract::{Budget, Halt};
 use hardened_git::{GitOutput, GitRunError, HardeningError};
+use machine_calls::program_search::{
+    Disk, path_without_relative_or_node_modules_bin, program_folders, real_disk,
+};
 
-use crate::acp::detection::command_lookup::{FsProbe, candidate_bin_dirs};
-use crate::acp::detection::search_path::path_without_relative_or_node_modules_bin;
 use crate::child_process::command_output::{self, CaptureError};
 use crate::coded_error::coded;
 
@@ -99,15 +100,13 @@ fn git_search_path() -> OsString {
 
 /// The app's own installs are left out: a hook must behave as it does in the terminal.
 fn search_path_from(home: Option<&Path>, path_env: Option<&OsStr>) -> OsString {
-    let (is_executable, list_dir, read_text, login_ok) =
-        crate::acp::detection::login_probe::real_probe();
-    let probe = FsProbe {
+    let (is_executable, list_dir, read_text) = real_disk();
+    let disk = Disk {
         is_executable: &is_executable,
         list_dir: &list_dir,
         read_text: &read_text,
-        login_ok: &login_ok,
     };
-    let dirs = candidate_bin_dirs(home, path_env, &probe, None, None);
+    let dirs = program_folders(home, path_env, &disk);
     path_without_relative_or_node_modules_bin(&dirs)
 }
 
