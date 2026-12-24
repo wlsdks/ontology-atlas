@@ -103,9 +103,9 @@ describe('textWithoutPaths', () => {
     expect(textWithoutPaths(text, '/Users/someone/dev/shop')).toBe(text);
   });
 
-  // Looking back over the whole text at each home folder took about 30 seconds here, and it now takes well under one.
-  it('answers for a very long paste in time', { timeout: 10_000 }, () => {
-    const paste = 'Read /home/probe/a.md now. '.repeat(15_000);
-    expect(textWithoutPaths(paste)).toBe('Read a.md now. '.repeat(15_000));
+  // A look back over the whole text at each home folder does not end within that limit here.
+  it('answers for a very long paste before the time limit of a test', () => {
+    const paste = 'Read /home/probe/a.md now. '.repeat(36_000);
+    expect(textWithoutPaths(paste)).toBe('Read a.md now. '.repeat(36_000));
   });
 });
