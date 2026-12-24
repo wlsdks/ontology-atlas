@@ -307,6 +307,9 @@ pub fn run() {
         .manage(open_vault::search::desk::QuestionDesks::default())
         .manage(workarounds::count::CountCache::default())
         .manage(workarounds::fix_worktree::FixStarts::default())
+        .manage(workarounds::fix_worktree::FixConversations {
+            end_all: |app, fix_id| app.state::<AcpSessions>().end_fix(fix_id),
+        })
         .manage(workarounds::fix_check::FixVerdicts::default())
         // A reload never runs the stage's cleanup, so arming would outlive the drop area.
         .on_page_load(|webview, payload| {
