@@ -72,7 +72,7 @@ impl Transport for Scripted {
             body: body.into(),
             headers: reqwest::header::HeaderMap::default(),
         };
-        if call.url.ends_with("/api/show") {
+        if call.place.as_str().ends_with("/api/show") {
             return Ok(answer(LOCAL_MODEL_SHOWN.into()));
         }
         let body = std::str::from_utf8(call.body.unwrap()).unwrap();

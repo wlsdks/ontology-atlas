@@ -25,7 +25,7 @@ impl Transport for Recorded {
     ) -> Result<Answer, Failure> {
         let started = Instant::now();
         let answer = Network.post(line, call, stop);
-        if !call.url.ends_with("/api/show") {
+        if !call.place.as_str().ends_with("/api/show") {
             let body = call.body.unwrap_or_default();
             self.0.lock().unwrap().push(json!({
                 "request": serde_json::from_slice::<Value>(body).unwrap_or_default(),

@@ -98,6 +98,7 @@ fn tree_offenders() -> (Vec<String>, Vec<tree_names::Offender>) {
     let mut misnamed = tree_names::type_name_offences(&files);
     misnamed.extend(tree_names::test_name_offences(&files));
     misnamed.extend(front_doors::offences(&files));
+    misnamed.extend(front_doors::second_clients(&files));
     let mut offenders = tree_names::offenders(&files);
     offenders.extend(files.iter().flat_map(tree_switches::lint_offenders));
     offenders.extend(tree_switches::golden_offenders(&files));

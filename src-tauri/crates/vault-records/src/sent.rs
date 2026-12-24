@@ -88,6 +88,8 @@ pub enum SentEnded {
     Ok,
     Denied,
     Error,
+    /// The app refused it after its line was written: nothing left.
+    NotSent,
     /// A run without its closing line: it is under way, or was cut off.
     Open,
     /// No line says how it ended.
@@ -347,6 +349,7 @@ fn outcome(line: &Line) -> Option<SentEnded> {
         "ok" => Some(SentEnded::Ok),
         "denied" => Some(SentEnded::Denied),
         "error" => Some(SentEnded::Error),
+        "not-sent" => Some(SentEnded::NotSent),
         _ => None,
     }
 }

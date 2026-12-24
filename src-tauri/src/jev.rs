@@ -7,8 +7,8 @@
 
 use crate::blocking::run_blocking;
 use crate::coded_error::coded;
-use crate::llm::{LoggedPost, OutcomeWord, send_with_line};
-use crate::llm_audit::{self, AuditDraft, AuditReservation, AuditScope};
+use crate::llm::{EndOfAnswer, LoggedPost, send_with_line};
+use crate::llm_audit::{self, AuditDraft, AuditEnd, AuditPurpose, AuditReservation, AuditScope};
 use crate::secrets::{CLEAR_FAILED, Step, StoredKey, is_cleared, keyring_failure};
 use serde::Serialize;
 use serde_json::Value;
@@ -220,7 +220,7 @@ fn judge_with<F>(
     send: F,
 ) -> Result<JevJudgment, String>
 where
-    F: FnOnce(AuditReservation, &LoggedPost<'_>, OutcomeWord<'_>) -> Result<(u16, String), String>,
+    F: FnOnce(AuditReservation, &LoggedPost<'_>, EndOfAnswer<'_>) -> Result<(u16, String), String>,
 {
     let (claim_chars, evidence_chars) = validate_payload(payload)?;
     let logged_at = llm_audit::now_iso();
@@ -234,7 +234,7 @@ where
             provider: "jev".into(),
             host: HOST.into(),
             model: Some(MODEL.into()),
-            purpose: "judgment".into(),
+            purpose: AuditPurpose::Judgment,
             question: None,
             scope: AuditScope {
                 nodes: vec![],
@@ -264,10 +264,14 @@ where
     let (status, _) = send(reservation, &post, &mut |status, body| match status {
         200..=299 => {
             let judgment = parsed.insert(parse_answer(body, logged_at.clone()));
-            if judgment.is_ok() { "ok" } else { "error" }
+            if judgment.is_ok() {
+                AuditEnd::Ok
+            } else {
+                AuditEnd::Error
+            }
         }
-        401 | 403 => "denied",
-        _ => "error",
+        401 | 403 => AuditEnd::Denied,
+        _ => AuditEnd::Error,
     })?;
     if !(200..300).contains(&status) {
         return Err(coded("jev-http-failed", status));

@@ -7,7 +7,7 @@
     "recordedIn": "{file}에 기록",
     "notRecorded": "기록 안 함",
     "unseen": "Atlas는 볼 수 없음",
-    "recordedNote": "기록함: 보낼 때마다 이 폴더의 <file>{file}</file>에 남아요.",
+    "recordedNote": "기록함: 글을 보낼 때마다 이 폴더의 <file>{file}</file>에 한 줄이 남아요.",
     "groups": {
       "sends-content": "폴더 내용 전송",
       "agent-sends": "에이전트 직접 전송",

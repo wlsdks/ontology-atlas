@@ -178,7 +178,7 @@ impl Fetch for HttpFetch {
         };
         #[expect(
             clippy::disallowed_methods,
-            reason = "the app's own send; only the agent turn is held to `send_logged`"
+            reason = "a send inside `llm`, whose caller answers for the line"
         )]
         let streamed = http::stream(
             &self.call(url, &range),

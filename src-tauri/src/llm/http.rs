@@ -8,6 +8,8 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use super::address::Address;
+
 /// The screen matches `timed-out:` by prefix, colon included.
 pub(crate) const TIMED_OUT_PREFIX: &str = "timed-out:";
 /// A whole answer read into memory is refused past this, not cut short.
@@ -64,11 +66,37 @@ pub(crate) enum Redirects {
     FollowHttps(usize),
 }
 
+/// Where a call goes. One with a body has an [`Address`], which is not read a second time.
+#[derive(Clone, Copy)]
+pub(crate) enum Place<'a> {
+    Text(&'a str),
+    Read(&'a reqwest::Url),
+}
+
+impl Place<'_> {
+    #[cfg(test)]
+    pub(crate) fn as_str(&self) -> &str {
+        match self {
+            Self::Text(text) => text,
+            Self::Read(url) => url.as_str(),
+        }
+    }
+
+    fn url(self) -> Result<reqwest::Url, Failure> {
+        match self {
+            Self::Text(text) => {
+                reqwest::Url::parse(text).map_err(|error| Failure::Invalid(error.to_string()))
+            }
+            Self::Read(url) => Ok(url.clone()),
+        }
+    }
+}
+
 /// One request and every bound on it. No `Debug`: its headers hold keys.
 #[derive(Clone, Copy)]
 pub(crate) struct Call<'a> {
     pub method: Method,
-    pub url: &'a str,
+    pub place: Place<'a>,
     pub headers: &'a [(String, String)],
     pub body: Option<&'a [u8]>,
     pub route: Route<'a>,
@@ -88,7 +116,7 @@ impl<'a> Call<'a> {
     pub(crate) fn get(url: &'a str) -> Self {
         Self {
             method: Method::Get,
-            url,
+            place: Place::Text(url),
             headers: &[],
             body: None,
             route: Route::for_url(url),
@@ -102,11 +130,13 @@ impl<'a> Call<'a> {
         }
     }
 
-    pub(crate) fn post(url: &'a str, body: &'a [u8]) -> Self {
+    pub(crate) fn post(address: &'a Address, body: &'a [u8]) -> Self {
+        let url = address.url();
         Self {
             method: Method::Post,
+            place: Place::Read(url),
             body: Some(body),
-            ..Self::get(url)
+            ..Self::get(url.as_str())
         }
     }
 
@@ -289,7 +319,7 @@ pub(crate) fn stream(
 pub(crate) fn send_text(call: &Call<'_>, stop: Stop<'_>) -> Result<(u16, String), String> {
     #[expect(
         clippy::disallowed_methods,
-        reason = "the app's own send; only the agent turn is held to `send_logged`"
+        reason = "a send inside `llm`, whose caller answers for the line"
     )]
     let sent = send(call, stop, None);
     sent.map(|answer| (answer.status, answer.text()))
@@ -305,7 +335,7 @@ impl Prepared {
     async fn run(self) -> Result<reqwest::Response, Failure> {
         #[expect(
             clippy::disallowed_methods,
-            reason = "the app's own send; only the agent turn is held to `send_logged`"
+            reason = "a send inside `llm`, whose caller answers for the line"
         )]
         let sent = self.client.execute(self.request).await;
         sent.map_err(classify)
@@ -313,7 +343,7 @@ impl Prepared {
 }
 
 fn prepare(call: &Call<'_>) -> Result<Prepared, Failure> {
-    let url = reqwest::Url::parse(call.url).map_err(|error| Failure::Invalid(error.to_string()))?;
+    let url = call.place.url()?;
     if !matches!(url.scheme(), "http" | "https") || (call.https_only && url.scheme() != "https") {
         return Err(Failure::Invalid("scheme-refused".into()));
     }

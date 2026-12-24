@@ -9,7 +9,7 @@ use super::super::models::{AppSources, builtin_model};
 use super::super::report::MonotonicClock;
 use super::super::types::{VectorPhase, VectorSource, VectorStatus};
 use super::super::{Emit, Vectors, lock};
-use crate::llm::{BuiltinModel, model_of_measured_store, serve_measured_store};
+use crate::llm::meaning::{BuiltinModel, model_of_measured_store, serve_measured_store};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};

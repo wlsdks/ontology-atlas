@@ -1,7 +1,7 @@
 //! When the built-in model's worker and a folder's in-memory search copy leave memory. The app
 //! decides; the worker's own idle limit only covers an app that can no longer tell it to go.
 
-use crate::llm::BuiltinModel;
+use crate::llm::meaning::BuiltinModel;
 use std::time::Duration;
 
 /// The worker leaves this long after the last question, or when a job ends and no question came

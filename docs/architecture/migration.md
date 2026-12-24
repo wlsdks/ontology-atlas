@@ -989,20 +989,32 @@ pass the door (S10).
 - 2026-12-24: S33 part 2, `llm`, as built. Its top file has four groups, and `llm::commands` is for
   `lib.rs` alone, by T24. `vault` is still open.
   - Before, others used 64 names, 63 of them past the top through seven inner modules. The top has 43
-    names now, three of them for tests, and eight commands stand behind it. It is still a long top: 18
-    names are the numbers of search by meaning.
+    names now, three of them for tests, and eight commands stand behind it. 18 of the 43 are for
+    search by meaning alone and stand in a submodule of their own, `llm::meaning`.
   - A fault came out: any module could send any body to any address with no line in the transfer log.
     A test in `jev` did, before the transport became private. Another module now sends a body only
     with `send_with_line`, which takes the reserved line and refuses another host or other bytes than
     the line names. Without a line it has a GET over https, which has no body.
+  - The first form of that check read the host as text and the transport read it again, so
+    `https:/evil.example/x://good.example/` passed for a line that names `good.example` and went to
+    `evil.example`. An address of a body is now parsed once (`llm/address.rs`), and the parsed value
+    is what is checked and what is sent to. It is https or this computer, by the one rule the
+    address of a runner follows, and holds no id or password. A refused request ends its line as
+    `not-sent`, which the list in Settings shows as "Not sent".
+  - `reqwest` is named inside `llm` alone, but for `reqwest::header`. The compiler cannot hold that
+    and Clippy knows only the sends on its list, so T24 reads every file for it.
   - The question of a source briefing is one answer. Its caller had put together the page's request,
     the folder of the log and the folder side, and so could have named another folder for the line.
-  - Three things are still the caller's. The folder a line or a build of numbers is written in is a
+  - Four things are still the caller's. The folder a line or a build of numbers is written in is a
     plain path until `vault` has its door (part 3), as `llm` stands below the grants. The address and
-    headers of a GET are its own words. The checks of a runner on this computer that name only a model
-    write no line.
-  - A new feature that asks a model has no general question to call. It writes the draft of its line,
-    reserves it and hands it over; it no longer times the send or records the end.
+    headers of a GET are its own words. So are the path, the query and the headers of a `LoggedPost`:
+    its line names the host and the bytes of the body only. The checks of a runner on this computer
+    that name only a model write no line.
+  - The first new feature that asks a model adds a question of its own to the top of `llm`, built on
+    `chat_with` as the source briefing is. `chat_with` holds what a question to a model needs: the
+    refusal of a cloud model under a local name and of a wrong target, the request form of each
+    provider, and what the line says of the tools. `send_with_line` has none of these. It is for a
+    service that is not a model, as `jev` is. No wrapper is built before that feature exists.
   - `llm` cannot leave the app crate yet. It needs seven app modules: `blocking`, `child_process`,
     `coded_error`, `lower_hex` and `system_calls`, which S32 moves, and `secrets` and `llm_audit`.
     Its commands and `http` also stand on Tauri: the window, its state and the one runtime.

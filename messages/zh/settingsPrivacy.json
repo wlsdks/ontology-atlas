@@ -7,7 +7,7 @@
     "recordedIn": "记录在 {file}",
     "notRecorded": "未记录",
     "unseen": "Atlas 看不到",
-    "recordedNote": "已记录：每次发送都会写入此文件夹中的 <file>{file}</file>。",
+    "recordedNote": "已记录：每次发送您的文本时，都会在此文件夹的 <file>{file}</file> 中写入一行。",
     "groups": {
       "sends-content": "传输文件夹内容",
       "agent-sends": "智能体直接发送",

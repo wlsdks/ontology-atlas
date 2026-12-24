@@ -125,6 +125,7 @@
     "auditOutcomeOk": "成功",
     "auditOutcomeDenied": "被拒绝",
     "auditOutcomeError": "失败",
+    "auditOutcomeNotSent": "未发送",
     "auditOutcomeUnknown": "结果未记录",
     "auditPurposeEmbedBuild": "准备语义搜索",
     "auditPurposeEmbedQuery": "语义搜索",

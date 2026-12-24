@@ -52,7 +52,7 @@ export type Count = number;
  */
 export type Moment = string;
 
-export type SentEnded = "ok" | "denied" | "error" | "open" | "unknown";
+export type SentEnded = "ok" | "denied" | "error" | "not-sent" | "open" | "unknown";
 
 /**
  * The requests of one vault's log; by default, those of a vault that sent nothing. The counts are of

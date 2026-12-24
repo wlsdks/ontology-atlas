@@ -45,14 +45,15 @@ fn endpoint(base_url: &str) -> Result<String, String> {
 }
 fn metadata(audit: &Path, base: &str, path: &str, body: Option<&str>) -> Result<Value, String> {
     let url = format!("{base}/api/{path}");
+    let address = Address::read(&url).map_err(|_| "model-unavailable")?;
     let payload = body.unwrap_or("");
     let draft = AuditDraft {
         v: 1,
         at: llm_audit::now_iso(),
         provider: LOCAL_PROVIDER.into(),
-        host: host_of(&url).into(),
+        host: host_of(&url),
         model: None,
-        purpose: "verify".into(),
+        purpose: AuditPurpose::Verify,
         question: None,
         scope: AuditScope {
             nodes: vec![],
@@ -69,13 +70,13 @@ fn metadata(audit: &Path, base: &str, path: &str, body: Option<&str>) -> Result<
         .map_err(|e| format!("{AUDIT_BLOCKED_PREFIX}{e}"))?;
     let headers = vec![("content-type".into(), "application/json".into())];
     let call = match body {
-        Some(body) => Call::post(&url, body.as_bytes()),
+        Some(body) => Call::post(&address, body.as_bytes()),
         None => Call::get(&url),
     };
     let started = Instant::now();
     #[expect(
         clippy::disallowed_methods,
-        reason = "the app's own send; only the agent turn is held to `send_logged`"
+        reason = "a send inside `llm`, whose caller answers for the line"
     )]
     let echo = send_text(&call.headers(&headers).total(METADATA_TIMEOUT), Stop::Never)
         .map_err(|_| "model-unavailable".to_string());
@@ -83,7 +84,11 @@ fn metadata(audit: &Path, base: &str, path: &str, body: Option<&str>) -> Result<
     llm_audit::record_end(
         reservation,
         &AuditOutcome {
-            outcome: if status == Some(200) { "ok" } else { "error" }.into(),
+            outcome: if status == Some(200) {
+                AuditEnd::Ok
+            } else {
+                AuditEnd::Error
+            },
             http_status: status,
             response_chars: echo
                 .as_ref()

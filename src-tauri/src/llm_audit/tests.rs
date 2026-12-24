@@ -74,7 +74,7 @@ fn verify_draft() -> AuditDraft {
         provider: "anthropic".into(),
         host: "api.anthropic.com".into(),
         model: None,
-        purpose: "verify".into(),
+        purpose: AuditPurpose::Verify,
         question: None,
         scope: AuditScope {
             nodes: vec![],
@@ -101,7 +101,7 @@ fn a_verify_line_still_has_no_tools_key_at_all() {
 fn an_agent_line_records_which_tools_rode_along() {
     let vault = temp_vault("tools");
     let mut draft = verify_draft();
-    draft.purpose = "agent".into();
+    draft.purpose = AuditPurpose::Agent;
     draft.question = Some("빠진 관계 이어줘".into());
     draft.tools = Some(vec![AuditToolRef {
         name: "get_concept".into(),
@@ -189,7 +189,7 @@ fn unsupported_native_platforms_fail_before_creating_or_sending_anything() {
 
 fn ok_outcome() -> AuditOutcome {
     AuditOutcome {
-        outcome: "ok".into(),
+        outcome: AuditEnd::Ok,
         http_status: Some(200),
         response_chars: 42,
         duration_ms: 640,
@@ -242,11 +242,11 @@ fn two_requests_in_flight_both_get_their_end_in_either_order() {
     let vault = temp_vault("in-flight");
     let first = reserve(&vault, verify_draft(), SHORT).unwrap();
     let mut agent = verify_draft();
-    agent.purpose = "agent".into();
+    agent.purpose = AuditPurpose::Agent;
     let second = reserve(&vault, agent, SHORT).unwrap();
     assert_ne!(first.id, second.id);
     let denied = AuditOutcome {
-        outcome: "denied".into(),
+        outcome: AuditEnd::Denied,
         ..ok_outcome()
     };
     record_end(second, &denied, END_WAIT).unwrap();
@@ -380,7 +380,7 @@ fn writer_matches_the_shared_reader_fixture() {
     let vault = temp_vault("fixture");
     let reservation = reserve(&vault, verify_draft(), SHORT).unwrap();
     let denied = AuditOutcome {
-        outcome: "denied".into(),
+        outcome: AuditEnd::Denied,
         http_status: Some(401),
         ..ok_outcome()
     };

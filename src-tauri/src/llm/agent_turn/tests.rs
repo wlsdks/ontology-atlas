@@ -1151,10 +1151,15 @@ fn a_body_that_differs_from_its_line_is_not_sent() {
             crate::llm_audit::START_WAIT,
         )
         .unwrap();
-        let call = crate::llm::http::Call::post(url, body.as_bytes());
+        let post = crate::llm::logged::LoggedPost {
+            url,
+            headers: &[],
+            body,
+            total: std::time::Duration::from_secs(1),
+        };
         let sent = crate::llm::logged::send_logged(
             line,
-            &call,
+            &post,
             &transport,
             crate::llm::http::Stop::Never,
             super::outbound::counted(crate::llm::chat::verify_outcome),
@@ -1177,7 +1182,8 @@ fn a_body_that_differs_from_its_line_is_not_sent() {
     }
     let lines = audit_lines(&folder);
     assert_eq!(lines.len(), 2);
-    assert!(lines.iter().all(|line| line["outcome"] == "error"));
+    assert_eq!(lines[0]["outcome"], "not-sent");
+    assert_eq!(lines[1]["outcome"], "error");
     assert!(last_line_is_an_end(&folder));
 }
 
@@ -1452,10 +1458,15 @@ fn a_call_to_another_host_than_its_line_is_not_sent() {
             crate::llm_audit::START_WAIT,
         )
         .unwrap();
-        let call = crate::llm::http::Call::post(url, body.as_bytes());
+        let post = crate::llm::logged::LoggedPost {
+            url,
+            headers: &[],
+            body,
+            total: std::time::Duration::from_secs(1),
+        };
         let sent = crate::llm::logged::send_logged(
             line,
-            &call,
+            &post,
             &transport,
             crate::llm::http::Stop::Never,
             super::outbound::counted(crate::llm::chat::verify_outcome),
@@ -1476,9 +1487,8 @@ fn a_call_to_another_host_than_its_line_is_not_sent() {
             "{url}"
         );
     }
-    assert!(
-        audit_lines(&folder)
-            .iter()
-            .all(|line| line["outcome"] == "error" && line["host"] == "127.0.0.1:11434")
-    );
+    let lines = audit_lines(&folder);
+    let ends: Vec<&Value> = lines.iter().map(|line| &line["outcome"]).collect();
+    assert_eq!(ends, ["not-sent", "not-sent", "error"]);
+    assert!(lines.iter().all(|line| line["host"] == "127.0.0.1:11434"));
 }

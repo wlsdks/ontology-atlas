@@ -176,12 +176,12 @@ fn dmabuf_renderer_needs_disabling(
 }
 
 pub fn embed_worker_requested(args: &[std::ffi::OsString]) -> bool {
-    llm::is_embed_worker(args)
+    llm::meaning::is_embed_worker(args)
 }
 
 /// Serves the built-in model on stdin and stdout; returns the exit code.
 pub fn run_embed_worker() -> i32 {
-    llm::run_embed_worker()
+    llm::meaning::run_embed_worker()
 }
 
 #[expect(

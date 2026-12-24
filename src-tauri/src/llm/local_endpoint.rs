@@ -28,20 +28,27 @@ pub(super) fn normalize_base_url(raw: &str) -> Result<String, String> {
     let (scheme, rest) = trimmed
         .split_once("://")
         .ok_or_else(|| coded("endpoint-scheme-unsupported", ""))?;
-    if scheme != "http" && scheme != "https" {
-        return Err(coded("endpoint-scheme-unsupported", ""));
-    }
     let authority = rest.split('/').next().unwrap_or("");
+    refuse_unsafe_authority(scheme, authority).map_err(|code| coded(code, ""))?;
+    Ok(trimmed.to_string())
+}
+
+/// Where the app sends anything of the person's: over https, or to this computer, and never with an
+/// id or a password in the address. `Err` is a code the page has words for.
+pub(super) fn refuse_unsafe_authority(scheme: &str, authority: &str) -> Result<(), &'static str> {
+    if scheme != "http" && scheme != "https" {
+        return Err("endpoint-scheme-unsupported");
+    }
     if authority.is_empty() {
-        return Err(coded("endpoint-host-missing", ""));
+        return Err("endpoint-host-missing");
     }
     if authority.contains('@') {
-        return Err(coded("endpoint-credentials-in-url", ""));
+        return Err("endpoint-credentials-in-url");
     }
     if scheme == "http" && !is_loopback_authority(authority) {
-        return Err(coded("endpoint-plaintext-blocked", ""));
+        return Err("endpoint-plaintext-blocked");
     }
-    Ok(trimmed.to_string())
+    Ok(())
 }
 
 pub(super) fn is_loopback_authority(authority: &str) -> bool {

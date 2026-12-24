@@ -7,7 +7,7 @@
     "recordedIn": "Recorded in {file}",
     "notRecorded": "Not recorded",
     "unseen": "Atlas does not see it",
-    "recordedNote": "Recorded: each send is written to <file>{file}</file> in this folder.",
+    "recordedNote": "Recorded: each time your text is sent, a line is added to <file>{file}</file> in this folder.",
     "groups": {
       "sends-content": "Carries folder content",
       "agent-sends": "Sent by your agent directly",

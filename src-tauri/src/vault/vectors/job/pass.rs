@@ -6,8 +6,8 @@ use super::super::models::{Builtin, SourceModel, builtin_model, model_name, read
 use super::super::types::{VectorFailure, VectorSource};
 use super::super::{Vectors, lock};
 use super::{Ended, Entry, Pass, Run, Stage};
-use crate::llm::{BuildPlan, EmbedError, RunEnd};
-use crate::llm::{ModelProgress, ModelStage};
+use crate::llm::meaning::{BuildPlan, EmbedError, RunEnd};
+use crate::llm::meaning::{ModelProgress, ModelStage};
 use std::cell::Cell;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

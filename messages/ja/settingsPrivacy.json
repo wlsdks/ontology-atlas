@@ -7,7 +7,7 @@
     "recordedIn": "「{file}」に記録されます",
     "notRecorded": "記録なし",
     "unseen": "Atlasからは見えません",
-    "recordedNote": "記録あり：送信のたびに、このフォルダの「<file>{file}</file>」に残ります。",
+    "recordedNote": "記録あり：文章を送信するたびに、このフォルダの「<file>{file}</file>」に1行残ります。",
     "groups": {
       "sends-content": "フォルダの内容を送信",
       "agent-sends": "エージェントが直接送信",

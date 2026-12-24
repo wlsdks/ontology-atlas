@@ -125,6 +125,7 @@
     "auditOutcomeOk": "Succeeded",
     "auditOutcomeDenied": "Rejected",
     "auditOutcomeError": "Failed",
+    "auditOutcomeNotSent": "Not sent",
     "auditOutcomeUnknown": "Outcome not recorded",
     "auditPurposeEmbedBuild": "Preparing search by meaning",
     "auditPurposeEmbedQuery": "Search by meaning",

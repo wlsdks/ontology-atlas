@@ -125,6 +125,7 @@
     "auditOutcomeOk": "成功",
     "auditOutcomeDenied": "拒否",
     "auditOutcomeError": "失敗",
+    "auditOutcomeNotSent": "未送信",
     "auditOutcomeUnknown": "結果は記録なし",
     "auditPurposeEmbedBuild": "意味検索の準備",
     "auditPurposeEmbedQuery": "意味検索",

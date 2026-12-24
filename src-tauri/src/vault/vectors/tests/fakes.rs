@@ -5,7 +5,7 @@ use super::super::models::{Builtin, Runner, Sources};
 use super::super::report::Clock;
 use super::super::types::VectorStatus;
 use super::super::{Emit, Vectors, lock};
-use crate::llm::{
+use crate::llm::meaning::{
     BuildPlan, BuiltinModel, EmbedError, EmbedSession, Embedder, ModelProgress, ModelRuntime,
     ModelStage, RunEnd,
 };

@@ -65,10 +65,7 @@ impl<'a> Get<'a> {
         stop: Stop<'_>,
         deadline: Option<Instant>,
     ) -> Result<Answer, Failure> {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "a GET with no body; only the agent turn is held to `send_logged`"
-        )]
+        #[expect(clippy::disallowed_methods, reason = "a GET with no body")]
         http::send(&self.0, stop, deadline)
     }
 
@@ -79,10 +76,7 @@ impl<'a> Get<'a> {
         deadline: Option<Instant>,
         receive: &mut dyn Receive,
     ) -> Result<u16, Failure> {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "a GET with no body; only the agent turn is held to `send_logged`"
-        )]
+        #[expect(clippy::disallowed_methods, reason = "a GET with no body")]
         http::stream(&self.0, stop, deadline, receive)
     }
 

@@ -5,21 +5,13 @@
 
 use std::time::{Duration, Instant};
 
+use super::address::Address;
 use super::http::{self, Answer, Call, Failure, Stop};
-use crate::llm_audit::{self, AuditOutcome, AuditReservation, EndNotRecorded};
+use crate::llm_audit::{self, AuditEnd, AuditOutcome, AuditReservation, EndNotRecorded};
 
 /// Codes, not sentences, so the screen can branch and translate; matching prose
 /// would turn a vault-write failure into "check your network".
 pub(super) const AUDIT_BLOCKED_PREFIX: &str = "audit-blocked:";
-
-/// Derived from the URL so the audit `host` and the screen never drift from the real target.
-pub(super) fn host_of(url: &str) -> &str {
-    let without_scheme = url.split_once("://").map_or(url, |(_, rest)| rest);
-    without_scheme
-        .split(['/', '?', '#'])
-        .next()
-        .unwrap_or(without_scheme)
-}
 
 /// Carries one call to its host. `line` is the call's audit line, already on disk: nothing can
 /// ask for a send without holding one.
@@ -35,7 +27,7 @@ pub(super) trait Transport: Send + Sync {
 /// The app's transport: `http::send`, which follows no redirect for a call with headers.
 pub(super) struct Network;
 
-// Called directly, `post` would skip the host and body checks; only `send_logged` calls a
+// Called directly, `post` would skip the address and body checks; only `send_logged` calls a
 // transport (`agent_turn/tests/door_scan.rs`).
 impl Transport for Network {
     #[expect(
@@ -61,29 +53,43 @@ pub(super) struct Sent {
     pub closed: Result<(), EndNotRecorded>,
 }
 
+/// One JSON request, sent with its line. No `Debug`: its headers hold a key.
+pub(crate) struct LoggedPost<'a> {
+    pub url: &'a str,
+    pub headers: &'a [(String, String)],
+    pub body: &'a str,
+    pub total: Duration,
+}
+
 /// The one function that sends. It takes the reserved line by value, so the line exists before
-/// the first byte leaves, and it records what came back whatever happened. `outcome` reads the
-/// status and the text of the answer, if one came, and how long it took in milliseconds.
+/// the first byte leaves, and it records what came back whatever happened. A request the line does
+/// not name, or one to an address no body may go to, is not sent, and the line says so. `outcome`
+/// reads the status and the text of the answer, if one came, and how long it took in milliseconds.
 pub(super) fn send_logged(
     line: AuditReservation,
-    call: &Call<'_>,
+    post: &LoggedPost<'_>,
     transport: &dyn Transport,
     stop: Stop<'_>,
     outcome: impl FnOnce(Option<(u16, &str)>, u64) -> AuditOutcome,
 ) -> Sent {
-    let started = Instant::now();
-    // The line names the host and the bytes it was written for; any others are refused, and the
-    // line says so.
-    let logged = host_of(call.url) == line.host()
-        && std::str::from_utf8(call.body.unwrap_or_default())
-            .is_ok_and(|body| llm_audit::sha256_hex(body) == line.payload_sha256());
-    let answer = if logged {
-        transport
-            .post(&line, call, stop)
-            .map(|answer| (answer.status, answer.text()))
-    } else {
-        Err(Failure::Invalid("audit-line-mismatch".into()))
+    let address = match named_by(&line, post) {
+        Ok(address) => address,
+        Err(why) => {
+            let closed =
+                llm_audit::record_end(line, &AuditOutcome::not_sent(), llm_audit::END_WAIT);
+            return Sent {
+                answer: Err(Failure::Invalid(why.into())),
+                closed,
+            };
+        }
     };
+    let call = Call::post(&address, post.body.as_bytes())
+        .headers(post.headers)
+        .total(post.total);
+    let started = Instant::now();
+    let answer = transport
+        .post(&line, &call, stop)
+        .map(|answer| (answer.status, answer.text()));
     let duration_ms = llm_audit::elapsed_ms(started);
     let read = answer
         .as_ref()
@@ -93,50 +99,43 @@ pub(super) fn send_logged(
     Sent { answer, closed }
 }
 
-/// One JSON request another module sends with its line. No `Debug`: its headers hold a key.
-pub(crate) struct LoggedPost<'a> {
-    pub url: &'a str,
-    pub headers: &'a [(String, String)],
-    pub body: &'a str,
-    pub total: Duration,
+/// The address `post` goes to when `line` names its host and its bytes; else why it stays here.
+fn named_by(line: &AuditReservation, post: &LoggedPost<'_>) -> Result<Address, &'static str> {
+    let address = Address::read(post.url)?;
+    if address.host() == line.host() && llm_audit::sha256_hex(post.body) == line.payload_sha256() {
+        Ok(address)
+    } else {
+        Err("audit-line-mismatch")
+    }
 }
 
-/// The line's word for an answer, from its status and text; no answer is an `error`.
-pub(crate) type OutcomeWord<'a> = &'a mut dyn FnMut(u16, &str) -> &'static str;
+/// The line's word for an answer, from its status and text; no answer is an [`AuditEnd::Error`].
+pub(crate) type EndOfAnswer<'a> = &'a mut dyn FnMut(u16, &str) -> AuditEnd;
 
 /// Sends `post`, once, to the host and with the bytes `line` names, and records how it ended. The
 /// status and text come back only when the end was recorded.
 pub(crate) fn send_with_line(
     line: AuditReservation,
     post: &LoggedPost<'_>,
-    word: OutcomeWord<'_>,
+    end: EndOfAnswer<'_>,
 ) -> Result<(u16, String), String> {
-    send_over(&Network, line, post, word)
+    send_over(&Network, line, post, end)
 }
 
 fn send_over(
     transport: &dyn Transport,
     line: AuditReservation,
     post: &LoggedPost<'_>,
-    word: OutcomeWord<'_>,
+    end: EndOfAnswer<'_>,
 ) -> Result<(u16, String), String> {
-    let call = Call::post(post.url, post.body.as_bytes())
-        .headers(post.headers)
-        .total(post.total);
-    let sent = send_logged(
-        line,
-        &call,
-        transport,
-        Stop::Never,
-        |answer, duration_ms| AuditOutcome {
-            outcome: answer
-                .map_or("error", |(status, text)| word(status, text))
-                .into(),
+    let sent = send_logged(line, post, transport, Stop::Never, |answer, duration_ms| {
+        AuditOutcome {
+            outcome: answer.map_or(AuditEnd::Error, |(status, text)| end(status, text)),
             http_status: answer.map(|(status, _)| status),
             response_chars: answer.map_or(0, |(_, text)| text.chars().count()),
             duration_ms,
-        },
-    );
+        }
+    });
     sent.closed?;
     sent.answer.map_err(|failure| failure.coded())
 }
@@ -146,7 +145,7 @@ fn send_over(
 pub(crate) fn answer_with_line(
     line: AuditReservation,
     post: &LoggedPost<'_>,
-    word: OutcomeWord<'_>,
+    end: EndOfAnswer<'_>,
     answer: (u16, &str),
 ) -> Result<(u16, String), String> {
     struct Planted(u16, String);
@@ -164,7 +163,7 @@ pub(crate) fn answer_with_line(
             })
         }
     }
-    send_over(&Planted(answer.0, answer.1.into()), line, post, word)
+    send_over(&Planted(answer.0, answer.1.into()), line, post, end)
 }
 
 #[cfg(test)]

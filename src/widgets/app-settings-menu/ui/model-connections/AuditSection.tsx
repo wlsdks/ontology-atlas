@@ -7,7 +7,7 @@ import { Chip } from '@/shared/ui/controls/controls';
 import { useToast } from '@/shared/ui/toast/toast';
 import { cn } from '@/shared/lib/cn';
 import { SettingsGroupHeading } from '../settings-primitives';
-import { auditPurposeLabel, auditScopeLabel, formatAuditTime } from './audit-labels';
+import { auditEndLabel, auditPurposeLabel, auditScopeLabel, formatAuditTime } from './audit-labels';
 import { ROW_CHIP } from './ModelRow';
 
 /** The sent log: its newest requests, the count of all of them, and how many lines are in neither. */
@@ -90,8 +90,8 @@ export function AuditSection({
                   {formatAuditTime(row.sentAt)}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-label text-[color:var(--color-text-tertiary)]">
-                  {row.to} · {auditPurposeLabel(row.purpose, t)} ·{' '}
-                  {auditScopeLabel(row.what, t)}
+                  {row.to} · {auditPurposeLabel(row.purpose, t)}
+                  {row.ended === 'not-sent' ? null : ` · ${auditScopeLabel(row.what, t)}`}
                 </span>
                 <span
                   className={cn(
@@ -103,15 +103,7 @@ export function AuditSection({
                         : 'text-[color:var(--color-danger-text)]',
                   )}
                 >
-                  {row.ended === 'ok'
-                    ? t('auditOutcomeOk')
-                    : row.ended === 'denied'
-                      ? t('auditOutcomeDenied')
-                      : row.ended === 'error'
-                        ? t('auditOutcomeError')
-                        : row.ended === 'open'
-                          ? t('auditOutcomeOpen')
-                          : t('auditOutcomeUnknown')}
+                  {auditEndLabel(row.ended, t)}
                 </span>
               </li>
             ))}

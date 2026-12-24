@@ -39,12 +39,16 @@ fn post<'a>(url: &'a str, body: &'a str) -> LoggedPost<'a> {
 fn another_module_sends_only_the_bytes_and_to_the_host_its_line_names() {
     let vault = super::super::tests::temp_vault("line-of-another-module");
     let (named, elsewhere) = (Listener::start(), Listener::start());
+    let hidden = format!("http:/{}/x://{}/", elsewhere.host(), named.host());
+    let third_slash = format!("http:///{}/a", elsewhere.host());
     let url = format!("http://{}/judge", named.host());
     let other_url = format!("http://{}/judge", elsewhere.host());
     let body = r#"{"claim":"logged"}"#;
 
     for refused in [
         post(&other_url, body),
+        post(&hidden, body),
+        post(&third_slash, body),
         post(&url, r#"{"claim":"a private note"}"#),
     ] {
         let line = line_for(&vault, &url, body);
@@ -54,7 +58,7 @@ fn another_module_sends_only_the_bytes_and_to_the_host_its_line_names() {
     assert!(!named.was_reached() && !elsewhere.was_reached());
 
     let log = std::fs::read_to_string(llm_audit::audit_log_path(&vault)).unwrap();
-    assert_eq!(log.matches("\"outcome\":\"error\"").count(), 2, "{log}");
+    assert_eq!(log.matches("\"outcome\":\"not-sent\"").count(), 4, "{log}");
 }
 
 #[test]
@@ -81,11 +85,34 @@ fn a_logged_body_reaches_its_host_once_the_line_is_on_disk() {
     let line = line_for(&vault, &url, body);
     let sent = send_with_line(line, &post(&url, body), &mut |status, text| {
         assert_eq!((status, text), (200, "no"));
-        "denied"
+        AuditEnd::Denied
     });
     assert_eq!(sent.unwrap(), (200, "no".to_string()));
     let at_send = seen.join().unwrap();
     assert!(at_send.contains(&llm_audit::sha256_hex(body)) && !at_send.contains("\"outcome\""));
     let log = std::fs::read_to_string(llm_audit::audit_log_path(&vault)).unwrap();
     assert!(log.contains("\"outcome\":\"denied\""), "{log}");
+}
+
+#[test]
+fn a_body_named_by_its_line_still_never_leaves_in_the_clear() {
+    let vault = super::super::tests::temp_vault("line-in-the-clear");
+    let body = r#"{"claim":"logged"}"#;
+    for (url, code) in [
+        ("http://good.example/judge", "endpoint-plaintext-blocked"),
+        (
+            "https://id:word@good.example/judge",
+            "endpoint-credentials-in-url",
+        ),
+    ] {
+        let line = line_for(&vault, url, body);
+        let sent = send_with_line(line, &post(url, body), &mut |_, _| {
+            panic!("nothing answered")
+        });
+        assert_eq!(
+            sent.unwrap_err(),
+            format!("request-failed: {code}"),
+            "{url}"
+        );
+    }
 }

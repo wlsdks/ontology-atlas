@@ -618,6 +618,13 @@ describe('sent log', () => {
     expect(gone).toHaveTextContent(`${NS}.auditOutcomeError`);
   });
 
+  it('says of a request the app refused that nothing was sent, and claims no characters for it', () => {
+    renderPanel(makeConnection({ auditLog: sent([{ ...row, what: { kind: 'pasted', chars: 41 }, ended: 'not-sent' }]) }));
+    const refused = screen.getByTestId('ai-audit-row');
+    expect(refused).toHaveTextContent(`${NS}.auditOutcomeNotSent`);
+    expect(refused).not.toHaveTextContent('41');
+  });
+
   it('says how many lines are not in the list, of a newer Atlas and damaged, and nothing when none is', () => {
     const view = renderPanel(makeConnection({ auditLog: sent([row], { newer: 2, damaged: 3 }) }));
     expect(screen.getByTestId('ai-audit-newer')).toHaveTextContent(`${NS}.auditNewer:2`);

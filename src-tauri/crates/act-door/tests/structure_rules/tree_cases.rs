@@ -305,6 +305,26 @@ fn a_listed_offender_passes_and_one_that_is_gone_is_named() {
 }
 
 #[test]
+fn a_second_http_client_is_refused_and_its_headers_are_not() {
+    let of = |place: &str, text: &str| front_doors::second_clients(&[planted_file(place, text)]);
+    for text in [
+        "fn f() { reqwest::blocking::get(url) }",
+        "use reqwest::{Client, header::HeaderMap};",
+        "use reqwest as wire;",
+        "#[cfg(test)] mod tests { fn f() { ::reqwest::Client::new() } }",
+    ] {
+        only(
+            &of("src/jev.rs", text),
+            "[T24] `src/jev.rs` names `reqwest`",
+        );
+    }
+    let headers =
+        "use reqwest::header::{HeaderMap, LOCATION}; fn f() { reqwest::header::HeaderMap::new() }";
+    assert_eq!(of("src/update_install.rs", headers), NONE);
+    assert_eq!(of("src/llm/http.rs", "use reqwest::Client;"), NONE);
+}
+
+#[test]
 fn a_command_named_past_a_front_door_is_refused() {
     let of = |place: &str, text: &str| front_doors::offences(&[planted_file(place, text)]);
     for text in [

@@ -262,6 +262,12 @@ fn each_of_two_requests_in_flight_gets_its_own_end_whichever_comes_first() {
 }
 
 #[test]
+fn a_request_the_app_refused_after_its_line_is_told_as_not_sent() {
+    let told = read(&log_of(&[sent("a.example", "a"), end("a", "not-sent")]), 9);
+    assert_eq!(ends(&told), [("a.example", "not-sent")]);
+}
+
+#[test]
 fn an_end_after_a_cut_line_still_reaches_its_request() {
     let log = format!("{}\n{{\"v\":1,\"at\n{}\n", sent("a", "1"), end("1", "ok"));
     let told = read(&log, 5);
