@@ -99,7 +99,8 @@ const sameRows = (a: readonly ForYouQuestionRow[], b: readonly ForYouQuestionRow
 const ACTS = 'flex min-h-8 flex-wrap items-center self-start gap-x-4 gap-y-2 text-body leading-body';
 const RULE = 'border-t border-[color:var(--color-border-strong)] pt-2';
 /** Halves share three rows: captions, bodies, actions, each level with the other's. */
-const HALF = 'row-span-3 grid min-w-0 grid-rows-subgrid';
+/** One column that keeps to its half: without `grid-cols-1` a line that cannot wrap, such as a command, widens it over the other. */
+const HALF = 'row-span-3 grid min-w-0 grid-cols-1 grid-rows-subgrid';
 /**
  * The bodies' row keeps one height and the actions' row holds its longest sentence, whatever is typed and through
  * every stage: a planned line that wraps, or a turn that starts, must not move the document under the

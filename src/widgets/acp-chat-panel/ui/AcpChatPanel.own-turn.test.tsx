@@ -48,6 +48,7 @@ function App({ seat }: { seat: string | null }) {
           vaultRoot="/vault"
           mcpServers={[{ name: 'atlas-vault' }]}
           resumeLatest={false}
+          suggestions={[{ kind: 'check', params: { count: 8 } }]}
         />
       ) : null}
     </ToastProvider>
@@ -199,6 +200,8 @@ describe('a command the agent waits for, named by the call that started it', () 
     await waitFor(() => expect([ended(), bridge.starts]).toEqual([1, 2]));
     expect(line()).toBeNull();
     expect(screen.getByTestId('acp-chat-panel')).toHaveTextContent('I will report when they end.');
+    expect(screen.getByTestId('acp-starting')).toBeInTheDocument();
+    expect(screen.queryByTestId('acp-starting-suggestions'), 'first requests are for a conversation without any').toBeNull();
     await waitFor(() => expect(sentOf('initialize')).toHaveLength(1));
     replyTo('initialize', { protocolVersion: 1, agentCapabilities: { loadSession: true } });
     await waitFor(() => expect(sentOf('session/load')).toMatchObject([{ params: { sessionId: 's-1' } }]));

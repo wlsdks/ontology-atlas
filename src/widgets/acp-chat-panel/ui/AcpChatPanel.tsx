@@ -925,7 +925,8 @@ export function AcpChatPanelBody({
           <StartingState
             t={t}
             download={download}
-            suggestions={mapping.driving ? NO_SUGGESTIONS : offeredSuggestions}
+            // First requests, for a conversation that has none yet; an agent that comes back goes on under its lines.
+            suggestions={mapping.driving || events.length > 0 ? NO_SUGGESTIONS : offeredSuggestions}
             seatedRequestWaiting={seatedRequestWaiting}
             openingLead={openingLead}
             heldLead={heldRequest?.lead ?? null}

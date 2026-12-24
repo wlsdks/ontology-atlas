@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { askServeProgram, documentAnswersIn } from '../../scripts/design/look/source-text-program.mjs';
 import type { ForYouVaultRows } from '../../src/shared/lib/vault-folder/native-vault/tauri-for-you';
@@ -244,11 +244,20 @@ test.describe('a question answered where it is read', () => {
     await leave(page);
     await askOnMap(page, opened, 'Start the dev server.');
     runs = true;
+    const line = `node src/server.js ${Array.from({ length: 12 }, (_, at) => `--route=/shop/page-${at}`).join(' ')}`;
+    const command = `cd /Users/someone/shop && ${line}`;
+    await opened.harness.tool(page, { toolCallId: 'toolu_1', title: command, kind: 'execute', status: 'completed', rawInput: { command, description: 'Start the shop server', run_in_background: true } });
+    await opened.harness.toldWork(page, { subtype: 'background_tasks_changed', tasks: [{ task_id: 'b1', task_type: 'local_bash', description: 'Start the shop server' }] });
     await opened.harness.answer(page, 'It is running.');
     await expect(page.getByTestId('acp-chat-panel').filter({ visible: true })).toHaveAttribute('data-acp-status', 'ready');
     await page.getByTestId('app-nav-rail-item-forYou').click();
     await rowOf(page, LONG).click();
     await field(page).fill(LONG.typed);
+    const named = stageOf(page).getByTestId('acp-left-command');
+    await expect(named).toHaveText(line);
+    await expect(named, 'whole, with its folder').toHaveAttribute('title', command);
+    const right = async (at: Locator) => { const box = (await at.boundingBox())!; return Math.round(box.x + box.width); };
+    expect(await right(field(page)), 'the answer keeps to its half').toBeLessThanOrEqual(await right(stageOf(page).getByTestId('for-you-person')));
     await stageOf(page).getByTestId('for-you-stop-command').click();
     const record = stageOf(page).getByTestId('for-you-record');
     await expect(record).toBeEnabled();
