@@ -396,10 +396,11 @@
     },
     "inUse": "{count, plural, one {# task is} other {# tasks are}} running with this account. End {count, plural, one {it} other {them}}, then try again.",
     "add": {
+      "consoleWarn": "Signing in to Anthropic Console can end your Claude subscription sign-in on this computer, in the terminal too.",
       "action": "Add account",
       "here": "Found on this computer",
       "hereWhat": "Atlas uses the signed-in folder as it is and never reads or copies the sign-in. {agent} keeps its conversations and settings there, as it does now.",
-      "elsewhere": "Another app made this folder. If that app changes the sign-in or deletes the folder, it changes here too.",
+      "elsewhere": "Another app made this folder. If that app changes the sign-in or deletes the folder, it changes here too, and the name shown can lag behind.",
       "looking": "Looking…",
       "none": "No other account found",
       "use": "Add",
@@ -413,8 +414,8 @@
       "share": "Share my skills and instructions",
       "shareWhat": "This account sees the skills and {file} of this computer's sign-in. An edit to one of them shows in both.",
       "apart": "Kept apart: conversations, memory, settings and MCP servers you added yourself. Settings and MCP servers in the repository work as usual.",
-      "signIn": "Sign in in the browser",
-      "waiting": "Finish in the browser and the account is added by itself. If the browser holds another account or shows a code, go on in the terminal below, where the link is too.",
+      "signIn": "Sign in",
+      "waiting": "Choose how to sign in below, then finish in the browser. The account is added by itself. If the browser holds another account or shows a code, go on in the terminal below, where the link is too.",
       "stop": "Stop",
       "notFinished": "The sign-in did not finish, so nothing was added.",
       "same": "The browser signed in to an account that is already on the list: {name}. Switch the account in the browser, then sign in again."
