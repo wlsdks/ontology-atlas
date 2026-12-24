@@ -14,29 +14,32 @@ import {
   useSourceCopy,
   useSourceDrop,
   useSourceImportFeedback,
+  useTakeBackImport,
   type CopyRequest,
 } from '@/features/library';
+import { useActiveTurn } from '@/features/work-run';
 import type { NoteVaultFile, NoteVaultPick, NoteVaultScan } from '@/shared/lib/vault-folder/native-vault/note-vault-protocol';
 import { useToast } from '@/shared/ui';
 
 interface OrganizationSourcesOptions {
   /** Hears that files went in, from either way. */
   onAdded?: () => void;
-  /** Offered in the toast when exactly one file went in: it opens to be read. */
-  openSource?: (path: string) => void;
+  /** Hears which copies are about to be taken back, before they go. */
+  onTaking?: (paths: readonly string[]) => void;
   /** Whether a drop anywhere on the window is taken here too. */
   drops?: boolean;
+  /** The sources a claim rests on now (`citedSources`). */
+  cited: ReadonlySet<string>;
 }
 
 /**
  * The Wiki's two ways into `sources/` on this screen: Add files, and a drop anywhere on the window.
  * Both copy as the Wiki copies and say so in its words; the folder is then read again, so the stage
- * counts the sources waiting in place.
+ * counts the sources waiting in place. The notice takes the last import back as the Wiki's does.
  * A dropped note vault opens the Library's note-vault confirm (`droppedNoteVault`): nothing is
  * copied until the person ticks its folders and presses Copy, and then only those notes go.
  */
-export function useOrganizationSources(rootPath: string | null, readNow: () => Promise<unknown>, { onAdded, openSource, drops = true }: OrganizationSourcesOptions = {}) {
-  const t = useTranslations('organization');
+export function useOrganizationSources(rootPath: string | null, readNow: () => Promise<unknown>, { onAdded, onTaking, drops = true, cited }: OrganizationSourcesOptions) {
   const tLibrary = useTranslations('library');
   const toast = useToast();
   const scope = useVaultIdentityScope();
@@ -48,6 +51,13 @@ export function useOrganizationSources(rootPath: string | null, readNow: () => P
   const [dropped, setDropped] = useState<{ rootPath: string; vault: NoteVaultPick } | null>(null);
   const droppedNoteVault = dropped && dropped.rootPath === rootPath ? dropped.vault : null;
 
+  const agentTurn = useActiveTurn(scope);
+  const { noticeUndo } = useTakeBackImport({
+    rootPath, copyScope: scope, refresh: readNow, onTaking, t: tLibrary, toast,
+    // A claim quotes its source, so from then on the copy is a source like any other.
+    canTakeBack: (paths) => agentTurn === null && !paths.some((path) => cited.has(path.normalize('NFC'))),
+  });
+
   const addFiles = useCallback(() => {
     if (!rootPath || adding) return;
     const progress = begin();
@@ -55,10 +65,7 @@ export function useOrganizationSources(rootPath: string | null, readNow: () => P
     void addSources({ vaultRootPath: rootPath, dialogTitle: tLibrary('sources.addTooltip'), onImportStart: progress.importing })
       .then(async (outcome) => {
         if (!outcome.cancelled) {
-          const [only, ...others] = outcome.results.filter((row) => row.status === 'added' || row.status === 'renamed');
-          const path = others.length === 0 ? only?.relativePath : null;
-          const open = path && openSource ? { label: t('start.openSource'), onClick: () => openSource(path) } : undefined;
-          reportAddedSources(outcome, { t: tLibrary, toast: { ...toast, show: (message, tone, action, options) => toast.show(message, tone, action ?? (tone === 'success' ? open : undefined), options) } });
+          reportAddedSources(outcome, { t: tLibrary, toast }, { undo: outcome.importId === null ? undefined : noticeUndo(rootPath, outcome.importId) });
           onAdded?.();
           await readNow();
         }
@@ -69,16 +76,16 @@ export function useOrganizationSources(rootPath: string | null, readNow: () => P
         reportAddSourcesFailure(error, { t: tLibrary, toast });
       })
       .finally(() => setAdding(false));
-  }, [adding, begin, onAdded, openSource, readNow, rootPath, t, tLibrary, toast]);
+  }, [adding, begin, onAdded, noticeUndo, readNow, rootPath, tLibrary, toast]);
 
   const startCopy = useCallback((request: CopyRequest) => {
     void startSourceCopy(scope, request.plan).then(async (job) => {
       if (!job) return;
-      reportCopiedSources(job, { t: tLibrary, toast });
+      reportCopiedSources(job, { t: tLibrary, toast }, noticeUndo(request.plan.rootPath, job.id));
       onAdded?.();
       await readNow();
     });
-  }, [onAdded, readNow, scope, tLibrary, toast]);
+  }, [noticeUndo, onAdded, readNow, scope, tLibrary, toast]);
 
   const copyDropped = useCallback((request: CopyRequest) => {
     // One import per open folder: a second would race the first for free names.

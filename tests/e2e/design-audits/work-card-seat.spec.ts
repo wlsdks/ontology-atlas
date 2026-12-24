@@ -232,4 +232,23 @@ test.describe("a mapping run in the notice seat", () => {
       expect(cut, "a door runs past the card").toEqual([]);
     });
   }
+  test("rises again when the card moves up without a glide", async ({ page }) => {
+    await page.setViewportSize({ width: 1040, height: 720 });
+    await plantMappingRun(page);
+    const card = page.getByTestId("work-run-card");
+    await waitForAnimationsDone(card);
+    await waitForBoxStill(page.getByTestId("map-start"));
+    await expect.poll(() => controlsUnderCard(card)).toEqual([]);
+    const stood = (await card.boundingBox())!;
+
+    await page.addStyleTag({ content: "[data-work-run-card] { transition: none !important; }" });
+    await page.evaluate(() => {
+      const line = document.createElement("div");
+      line.dataset.toastWall = "bottom";
+      line.style.cssText = "position:fixed;right:0;bottom:0;width:400px;height:120px;pointer-events:none";
+      document.querySelector('[data-testid="work-run-live"]')!.parentElement!.append(line);
+    });
+    await expect.poll(async () => (await card.boundingBox())!.y, { message: "the card rises above the line" }).toBeLessThan(stood.y);
+    await expect.poll(() => controlsUnderCard(card), { message: "the risen card covers a control" }).toEqual([]);
+  });
 });

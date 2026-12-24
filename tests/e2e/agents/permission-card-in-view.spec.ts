@@ -22,6 +22,9 @@ async function openCard(page: Page, ask: Ask, size: { width: number; height: num
   await harness.read(page);
   await harness.wait(page);
   const card = page.getByTestId('acp-permission-card');
+  await expect(card).toBeAttached();
+  // Beside no conversation, the list of pages being written leads to the question.
+  if (!await card.isVisible()) await page.getByTestId('library-writing-request').click();
   await expect(card).toBeVisible();
   await card.evaluate((el) => Promise.all(el.closest('[data-surface-state]')!.getAnimations({ subtree: true }).map((motion) => motion.finished)));
   return card;

@@ -42,7 +42,7 @@ whole: string | null,
 /**
  * Slugs to list whatever their group shows.
  */
-named: Array<string>, } | { "asks": "cited-places", source: string, } | { "asks": "sources-table" } & TableAsked | { "asks": "folders-alike", key: string, table: TableAsked, } | { "asks": "round",
+named: Array<string>, } | { "asks": "cited-places", source: string, } | { "asks": "answer-reviews", } | { "asks": "sources-table" } & TableAsked | { "asks": "folders-alike", key: string, table: TableAsked, } | { "asks": "round",
 /**
  * `null` for a round that judges nothing.
  */
@@ -85,11 +85,7 @@ grouping: TableGrouping | null,
  * The folder's first read has ended. A walk names one folder first, so its shape is judged only
  * then.
  */
-hasReadAll: boolean,
-/**
- * Paths an agent is writing pages from; a folder of one keeps a row of its own.
- */
-writing: Array<string>, sort: TableSort, pick: TablePick | null,
+hasReadAll: boolean, sort: TableSort, pick: TablePick | null,
 /**
  * The most of the pick's waiting sources to name.
  */
@@ -123,7 +119,7 @@ ownDocumentsOnly: boolean,
  */
 fromService: Array<string>, };
 
-export type LibraryReply = { "answers": "rows" } & LibraryRows | { "answers": "base-forgotten" } | { "answers": "wiki-column" } & WikiColumn | { "answers": "cited-places", places: Array<CitedPlace>, } | { "answers": "sources-table" } & SourcesTable | { "answers": "folders-alike", keys: Array<string>, } | { "answers": "round", check: RoundCheck | null, sources: Array<LibrarySource>,
+export type LibraryReply = { "answers": "rows" } & LibraryRows | { "answers": "base-forgotten" } | { "answers": "wiki-column" } & WikiColumn | { "answers": "cited-places", places: Array<CitedPlace>, } | { "answers": "answer-reviews" } & AnswerReviews | { "answers": "sources-table" } & SourcesTable | { "answers": "folders-alike", keys: Array<string>, } | { "answers": "round", check: RoundCheck | null, sources: Array<LibrarySource>,
 /**
  * The pages a draft may revise; empty after a check that found nothing to write again.
  */
@@ -181,6 +177,10 @@ needsCompile?: boolean,
  */
 citedBy?: Array<string>,
 /**
+ * The page about it, the newest of several; a page that only cites it is not one.
+ */
+page?: string,
+/**
  * The pages to write again because the file is not the one they recorded; saved answers are
  * reviewed elsewhere.
  */
@@ -223,8 +223,8 @@ export type LibraryPage = { slug: string, title: string,
  */
 sourcePaths: Array<string>, createdBy: string | null, compiledAt: string | null,
 /**
- * Its description, or its first paragraph.
- * Its description; a saved answer's is the line it opens with, once the page is read.
+ * The summary it records, else its description or its first paragraph; a saved answer's is the
+ * line it opens with, once the page is read.
  */
 summary: string, tags: Array<string>,
 /**
@@ -267,6 +267,39 @@ alternatives: number, historyProblem?: AnswerHistoryProblem, };
  */
 export type AnswerHistoryProblem = "invalid" | "missing" | "cycle";
 
+export type AnswerReviews = {
+/**
+ * In the folder's order, of the answers that ask for one.
+ */
+reviews: Array<AnswerReview>,
+/**
+ * Some sources are still to be read; asking again reads more of them, and until then an answer
+ * they may be about is not named for them.
+ */
+isReading: boolean, };
+
+/**
+ * What moved since a current answer was written, of what it stands on. At least one list holds
+ * something.
+ */
+export type AnswerReview = { slug: string,
+/**
+ * Sources whose text is another one now: those it cites, and those about its question.
+ */
+changed: Array<string>,
+/**
+ * Sources it cites that are gone.
+ */
+missing: Array<string>,
+/**
+ * Wiki pages it links that were written again.
+ */
+pages: Array<string>,
+/**
+ * Sources that came since and are about its question, or that words cannot judge.
+ */
+arrived: Array<string>, };
+
 /**
  * What judging a page found.
  */
@@ -286,14 +319,6 @@ export type SourceProgress = { total: number, compiled: number,
  * Sources with nothing to write a page from; `byState` counts them as `not-compiled`.
  */
 blank: number, byState: SourcesByState,
-/**
- * `compiled / total` in percent, rounded down; 100 only when every source is compiled.
- */
-percent: number,
-/**
- * Between 0 and 1 %, where `percent` alone would read 0.
- */
-underOnePercent: boolean,
 /**
  * Pages written today.
  */
@@ -398,11 +423,7 @@ folders: number, types: number,
 /**
  * In the order asked for.
  */
-rows: Array<TableRow>,
-/**
- * The keys of the groups being written.
- */
-writing: Array<string>, picked: PickedGroups | null, };
+rows: Array<TableRow>, picked: PickedGroups | null, };
 
 export type TableRow = {
 /**

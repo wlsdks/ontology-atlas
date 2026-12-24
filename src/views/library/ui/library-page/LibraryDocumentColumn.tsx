@@ -7,15 +7,15 @@ import {
   buildAskBrief,
   COMPILE_BATCH_SIZE,
   answerHistoryUnreadable,
-  answerObservation,
-  answerSummary,
   type LibraryUiModel,
   type WikiTemplateProblem,
+  type TakeBackImport,
 } from "@/features/library";
 import { DocReadingPane, useBackToTop, shouldShowOutlineRail } from "@/widgets/doc-reading-pane";
 import {
   DocsVaultEditor, DocsVaultViewer, DocumentActions, readWholeNotes, useWaitingDraft, type useDocumentEditing,
 } from "@/widgets/docs-vault";
+import type { AnswerReview } from "@/shared/lib/open-vault/library-protocol";
 import { recordedInstantMs } from "@/shared/lib/library/recorded-date";
 import { cn } from "@/shared/lib/cn";
 import { CitationPopover, type CitationPopoverHandle, type ReaderCitation } from "@/shared/ui/citation/citation-popover";
@@ -36,7 +36,11 @@ import { wikiDayText } from "../../model/index-column/wiki-day-text";
 import { changedSinceWritten } from "../../model/reader/wiki-reader-facts";
 import { landAtLine, type ReaderLanding } from "../../model/reader/reader-landing";
 import { useKeptReadingPlace } from "../../model/reader/reading-place";
-import { ReplacedAnswerContext, RetainedAnswerContext, RetainedAnswerFooter, type AnswerLink } from "../questions/RetainedAnswerContext";
+import { AnswerBand } from "../questions/AnswerBand";
+import { AnswerFoot, AnswerHistoryNote } from "../questions/AnswerFoot";
+import type { AnswerLink } from "../questions/EarlierAnswers";
+import { drawnHeadings, NO_HEADINGS, type DrawnHeading } from "../../model/questions/drawn-headings";
+import { useOpenAnswer } from "../../model/questions/use-open-answer";
 import type { LibrarySelection, LibraryHomeSurface } from "../../model/library-selection";
 import type { useLibraryReader } from "../../model/reader/use-library-reader";
 import { addedToWrite, type AddedSource } from "../../model/sources/use-just-added";
@@ -47,8 +51,8 @@ import type { useWikiTemplateProblems } from "../../model/reader/use-wiki-templa
 export function LibraryDocumentColumn({
   t, locale, nativeVaultRootPath, selected, setHomeSurface, skipReaderFocusRef,
   turnRunning, lintRunning, choose, busy, model, knownOriginalPaths, agent,
-  answerRefresh, compileSources, reader, sources, turns, agentDoor, templateProblems,
-  reducedMotion, landingRef, writing, onOpenLinkedPage, onOpenConcept, trailBack, addedBand,
+  answerRefresh, answerReviews, onUseAnswer, compileSources, reader, sources, turns, agentDoor, templateProblems,
+  reducedMotion, landingRef, writing, onOpenLinkedPage, onOpenConcept, trailBack, addedBand, importUndo, chatBeside,
 }: {
   t: ReturnType<typeof useTranslations<"library">>;
   locale: string;
@@ -64,6 +68,10 @@ export function LibraryDocumentColumn({
   knownOriginalPaths: Set<string>;
   agent: ReturnType<typeof useLibraryAgent>;
   answerRefresh: ReturnType<typeof useAnswerRefresh>;
+  /** The saved answers that ask to be looked at again, by slug. */
+  answerReviews: ReadonlyMap<string, AnswerReview>;
+  /** Puts the waiting new answer in the place of the saved one. */
+  onUseAnswer: (slug: string) => void;
   /** Sends exactly these sources: the selected source's own Write wiki page door. */
   compileSources: (rows: readonly LibrarySourceRow[]) => void;
   reader: ReturnType<typeof useLibraryReader>;
@@ -84,14 +92,18 @@ export function LibraryDocumentColumn({
   trailBack: { title: string; onPress: () => void } | null;
   /** What the last Add brought in, while its first source is the one open. */
   addedBand: readonly AddedSource[] | null;
+  importUndo: TakeBackImport | null;
+  /** The conversation stands beside the page, with the Stop of what it runs. */
+  chatBeside: boolean;
 }) {
   const {
     opened, draftScope, selectedWikiDoc, pageIsGone, selectedOriginals, selectedSource,
-    selectedAnswer, answerStanding, answerRefreshButtonRef, articleScrollRef, activeHeadingSlug,
+    selectedAnswer, answerStanding, articleScrollRef, activeHeadingSlug,
     backToTop, reportSpy, reportBackToTop, reportAdvisoryOpen, setReportAdvisoryOpen,
     handleReportHeadingNavigate, outlineHeadings, handleHeadingNavigate, vaultSlugs, getDocContent,
     resolveImage, linkTargets, neighbours, recordedHash, changedSources,
   } = reader;
+  const [nowMs] = useState(() => Date.now());
   const logScrollRef = useRef<HTMLDivElement | null>(null);
   const logBackToTop = useBackToTop(logScrollRef, opened?.kind === "log" ? "library:log" : null);
   const { revealFile, fileManager } = sources;
@@ -101,7 +113,24 @@ export function LibraryDocumentColumn({
     checkRun, checkFolder,
   } = turns;
   const { wikiProblems, wikiPageTitle, wikiProblemFix } = templateProblems;
-  const pageSlug = selectedWikiDoc?.slug ?? null;
+  const openPage = (slug: string) => choose({ kind: "wiki", slug });
+  const answerLink = (slug: string): AnswerLink => {
+    const page = model.pagesBySlug.get(slug);
+    const writtenAt = page?.compiledAt ? recordedInstantMs(page.compiledAt) : null;
+    return {
+      slug,
+      says: page?.summary || page?.title || slug,
+      when: wikiDayText(writtenAt, nowMs, locale, t),
+    };
+  };
+  const openAnswer = useOpenAnswer({
+    answer: selectedAnswer, replacedBy: answerStanding?.replacedBy ? answerLink(answerStanding.replacedBy) : null,
+    rewrites: answerRefresh.rewrites, reviews: answerReviews, sources: model.sources, articleScrollRef, landingRef,
+  });
+  const { draft } = openAnswer;
+  /** The page the reader draws: the open one, or the new answer waiting for it. */
+  const drawnDoc = draft?.doc ?? selectedWikiDoc;
+  const pageSlug = drawnDoc?.slug ?? null;
   const { canEdit, editing, setEditing, openAtLine } = writing;
   useKeptReadingPlace(nativeVaultRootPath, editing ? null : pageSlug, articleScrollRef);
   const { fileHandles } = useLocalVaultState("fileHandles");
@@ -110,10 +139,9 @@ export function LibraryDocumentColumn({
   const waitingText = useWaitingDraft(draftScope, pageSlug ?? "", !editing);
   const unsavedText = canEdit ? waitingText : null;
   /** The fault the editor was opened to mend; it stays in view until a save has mended it. */
-  const [nowMs] = useState(() => Date.now());
   const [mending, setMending] = useState<WikiTemplateProblem | null>(null);
   const isMendingStill = mending !== null && wikiProblems.some(({ code, line }) => code === mending.code && line === mending.line);
-  const band = useMemo(() => pageBandContent({ changedSources, problems: wikiProblems, t }), [changedSources, t, wikiProblems]);
+  const band = useMemo(() => pageBandContent({ changedSources: selectedAnswer ? NONE_CHANGED : changedSources, problems: wikiProblems, t }), [changedSources, selectedAnswer, t, wikiProblems]);
   const write = (problem: WikiTemplateProblem | null) => {
     // Closing the editor gives the page back where it was being read.
     if (pageSlug && articleScrollRef.current) landingRef.current = { slug: pageSlug, top: articleScrollRef.current.scrollTop };
@@ -154,10 +182,17 @@ export function LibraryDocumentColumn({
     else if (layer) undo = landAtLine(scroller, layer, landing, reducedMotion);
     landingCleanupRef.current = () => undo?.();
   }, [articleScrollRef, landingRef, pageBodyRef, pageSlug, reducedMotion]);
+  const isDraft = draft !== null;
+  // The folder answers a page's headings, and the draft is not in it.
+  const [draftHeadings, setDraftHeadings] = useState<DrawnHeading[]>(NO_HEADINGS);
+  // The saved answer's hold the outline's place until the draft is drawn.
+  const headings = isDraft && draftHeadings.length > 0 ? draftHeadings : outlineHeadings;
   const onBodyPainted = useCallback((body: { titled: boolean } | null, citations: ReadonlyMap<string, number>) => {
     painted.set(body === null ? null : citations);
-    if (body !== null) standWherePageLands();
-  }, [painted, standWherePageLands]);
+    if (body === null) return;
+    standWherePageLands();
+    setDraftHeadings(isDraft ? drawnHeadings(pageBodyRef.current) : NO_HEADINGS);
+  }, [isDraft, pageBodyRef, painted, standWherePageLands]);
   useLayoutEffect(() => {
     if (paintedBeforeScrollerRef.current) standWherePageLands();
   });
@@ -174,16 +209,9 @@ export function LibraryDocumentColumn({
     fileManager,
   });
   const changedRows = model.sources.filter((row) => changedSources.some(({ path }) => path === row.path));
-  const openPage = (slug: string) => choose({ kind: "wiki", slug });
-  const answerLink = (slug: string): AnswerLink => {
-    const page = model.pagesBySlug.get(slug);
-    const writtenAt = page?.compiledAt ? recordedInstantMs(page.compiledAt) : null;
-    return {
-      slug,
-      says: answerSummary(page?.summary ?? "") ?? page?.title ?? slug,
-      when: wikiDayText(writtenAt, nowMs, locale, t),
-    };
-  };
+  const rewriteAnswer = selectedAnswer && agent.route === "agent" && nativeVaultRootPath && !answerHistoryUnreadable(selectedAnswer.slug, selectedAnswer.frontmatter)
+    ? () => void answerRefresh.begin(selectedAnswer.slug)
+    : null;
   const reveal = selectedWikiDoc && nativeVaultRootPath ? (
     <IconButton label={t("start.reveal", { fileManager })} tone="muted" hoverInk="strong" hoverSurface="lift" data-testid="library-wiki-reveal" onClick={() => revealFile(`${selectedWikiDoc.slug}.md`)} className="size-8">
       <FolderOpen size={ICON_SIZE.lg} aria-hidden />
@@ -271,9 +299,9 @@ export function LibraryDocumentColumn({
         data-testid="library-reading-pane"
         scrollRef={articleScrollRef}
         outline={
-          shouldShowOutlineRail(outlineHeadings.length)
+          shouldShowOutlineRail(headings.length)
             ? {
-                headings: outlineHeadings,
+                headings,
                 activeHeadingSlug,
                 onHeadingClick: handleHeadingNavigate,
               }
@@ -282,8 +310,8 @@ export function LibraryDocumentColumn({
         backToTop={backToTop}
       >
         <WikiPageHeader
-          doc={selectedWikiDoc}
-          originals={selectedOriginals}
+          doc={drawnDoc ?? selectedWikiDoc}
+          originals={draft?.originals ?? selectedOriginals}
           onOpenSource={(path) => choose({ kind: "source", path })}
           onShowSources={() => {
             const sources = footSourcesRef.current;
@@ -298,9 +326,10 @@ export function LibraryDocumentColumn({
             >
               {reveal}
             </DocumentActions>
-          ) : reveal}
+          ) : draft ? null : reveal}
           trailBack={trailBack}
-          compactTop={selectedAnswer !== null}
+          isDraft={isDraft}
+          earlier={draft ? null : { answers: (answerStanding?.earlier ?? []).map(answerLink), onOpen: openPage }}
           t={t}
         />
         {selectedAnswer ? null : (
@@ -314,32 +343,47 @@ export function LibraryDocumentColumn({
             onOpenChecks={() => choose({ kind: "report" })}
           />
         )}
-        {answerStanding?.replacedBy ? <ReplacedAnswerContext current={answerLink(answerStanding.replacedBy)} onOpen={openPage} t={t} />
-        : selectedAnswer ? <RetainedAnswerContext
-          refreshButtonRef={answerRefreshButtonRef}
-          observation={answerObservation(selectedAnswer.frontmatter, knownOriginalPaths, model.hashes)}
-          phase={turnRunning ? 'running' : answerRefresh.phase}
-          historyProblem={answerStanding?.historyProblem}
-          earlier={(answerStanding?.earlier ?? []).map(answerLink)}
-          onOpen={openPage}
-          onRefresh={agent.route === 'agent' && nativeVaultRootPath ? () => { void answerRefresh.begin(selectedAnswer.slug); } : null}
-          agentDoor={agentDoor}
-          historyBlocked={answerHistoryUnreadable(selectedAnswer.slug, selectedAnswer.frontmatter)}
-          error={answerRefresh.error} t={t} /> : null}
+        {selectedAnswer ? (
+          <>
+            <AnswerBand
+              key={openAnswer.thread}
+              state={openAnswer.band}
+              bandRef={openAnswer.bandRef}
+              onRewrite={rewriteAnswer}
+              agentDoor={agentDoor}
+              busy={turnRunning || answerRefresh.running !== null}
+              onStop={chatBeside ? null : answerRefresh.stop}
+              onUse={() => onUseAnswer(selectedAnswer.slug)}
+              onKeep={() => answerRefresh.dismiss(selectedAnswer.slug)}
+              onSeeSaved={openAnswer.readSaved}
+              onSeeDraft={openAnswer.readDraft}
+              onOpenCurrent={openPage}
+              pageTitle={(slug) => model.pagesBySlug.get(slug)?.title ?? slug}
+              knownOriginalPaths={knownOriginalPaths}
+              onCitationPress={onCitationPress}
+            />
+            <AnswerHistoryNote
+              problem={answerStanding?.historyProblem ?? null}
+              isBlocked={!answerStanding?.replacedBy && answerHistoryUnreadable(selectedAnswer.slug, selectedAnswer.frontmatter)}
+              t={t}
+            />
+          </>
+        ) : null}
         <div
           ref={pageBodyRef}
           className="relative isolate mt-3 data-[selecting=true]:[&>:not([data-testid=library-selection-ask])_*]:text-[color:var(--color-text-quaternary)]"
         >
           <DocsVaultViewer
-            key={selectedWikiDoc.slug}
-            doc={selectedWikiDoc}
+            // The older text stays until the newer one is ready, so an answer never goes blank on its way to another.
+            key={openAnswer.thread ?? pageSlug}
+            doc={drawnDoc ?? selectedWikiDoc}
             vaultSlugs={vaultSlugs}
             onNavigate={onOpenLinkedPage}
             getDocContent={getDocContent}
             resolveImage={resolveImage}
             knownOriginalPaths={knownOriginalPaths}
             titleDrawnAbove
-            unsavedText={unsavedText}
+            unsavedText={draft?.reading ?? unsavedText}
             onSourceNavigate={openSourceAt}
             linkTargets={linkTargets}
             onConceptNavigate={onOpenConcept}
@@ -347,7 +391,7 @@ export function LibraryDocumentColumn({
             markSourceLines
             onBodyPainted={onBodyPainted}
           />
-          {agent.route === "agent" ? (
+          {agent.route === "agent" && !isDraft ? (
             <SelectionAsk
               containerRef={pageBodyRef}
               disabled={agent.runtime === null}
@@ -378,10 +422,10 @@ export function LibraryDocumentColumn({
           <WikiPageFoot
             painted={painted}
             sourcesRef={footSourcesRef}
-            originals={selectedOriginals}
+            originals={draft?.originals ?? selectedOriginals}
             isPresent={(path) => knownOriginalPaths.has(path)}
-            linkedFrom={neighbours.linkedFrom}
-            concepts={neighbours.concepts}
+            linkedFrom={draft ? NO_LINKS : neighbours.linkedFrom}
+            concepts={draft ? NO_LINKS : neighbours.concepts}
             onOpenSource={(path) => choose({ kind: "source", path })}
             onOpenPage={(slug) => choose({ kind: "wiki", slug })}
             onOpenConcept={onOpenConcept}
@@ -402,15 +446,21 @@ export function LibraryDocumentColumn({
           <>
             <WikiPageBand
               key={selectedWikiDoc.slug}
-              content={band}
+              content={draft ? null : band}
               onOpenSource={(path) => choose({ kind: "source", path })}
               onMend={null}
               rewrite={null}
               fix={null}
               onOpenChecks={() => choose({ kind: "report" })}
             />
-            <RetainedAnswerFooter
+            <AnswerFoot
               onHome={() => { choose(null); setHomeSurface("questions"); }}
+              onRewrite={openAnswer.band === null && rewriteAnswer ? () => {
+                // The band that follows it stands over the answer.
+                if (articleScrollRef.current) articleScrollRef.current.scrollTop = 0;
+                rewriteAnswer();
+              } : null}
+              busy={turnRunning}
               t={t}
             />
           </>
@@ -425,7 +475,7 @@ export function LibraryDocumentColumn({
           asked={model.asked}
           writeUps={selectedSource.writeUps ?? EMPTY_WRITE_UPS}
           writing={writingOf([selectedSource])}
-          added={addedBand && { files: addedBand, waiting: addedToWrite(addedBand, model.sources), writing: writingOf(addedToWrite(addedBand, model.sources).slice(0, COMPILE_BATCH_SIZE)) }}
+          added={addedBand && { files: addedBand, undo: importUndo, waiting: addedToWrite(addedBand, model.sources), writing: writingOf(addedToWrite(addedBand, model.sources).slice(0, COMPILE_BATCH_SIZE)) }}
           earlierSources={knownOriginalPaths}
           onReveal={() => revealFile(selectedSource.path)}
           revealLabel={t("start.reveal", { fileManager })}
@@ -443,3 +493,5 @@ export function LibraryDocumentColumn({
 }
 
 const EMPTY_WRITE_UPS: never[] = [];
+const NONE_CHANGED: never[] = [];
+const NO_LINKS: never[] = [];

@@ -31,7 +31,8 @@ pub enum SourceCompileState {
     Stale,
     /// A page recorded a hash, and the file is not measured yet.
     Checking,
-    /// The file could not be opened to measure it, so it is never provably compiled.
+    /// The file could not be opened to measure it, or two files have its name, so it is never
+    /// provably compiled.
     Unreadable,
 }
 
@@ -98,6 +99,10 @@ pub struct LibrarySource {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "typescript", ts(optional, as = "Option<Vec<Arc<str>>>"))]
     pub cited_by: Vec<Arc<str>>,
+    /// The page about it, the newest of several; a page that only cites it is not one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub page: Option<Arc<str>>,
     /// The pages to write again because the file is not the one they recorded; saved answers are
     /// reviewed elsewhere.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -140,7 +145,7 @@ pub(super) struct Measurements(HashMap<Box<str>, (i64, Option<Box<str>>)>);
 
 /// What is known of the bytes of a file as it is now.
 #[derive(Debug, Clone, Copy)]
-enum Bytes<'a> {
+pub(super) enum Bytes<'a> {
     Unmeasured,
     Unreadable,
     Hashed(&'a str),
@@ -175,7 +180,7 @@ impl Measurements {
             .retain(|path, (mtime, _)| held.get(&**path) == Some(mtime));
     }
 
-    fn bytes_of(&self, file: &SourceFileRow) -> Bytes<'_> {
+    pub fn bytes_of(&self, file: &SourceFileRow) -> Bytes<'_> {
         match self.0.get(&*file.path) {
             Some((mtime, hash)) if *mtime == file.mtime => {
                 hash.as_deref().map_or(Bytes::Unreadable, Bytes::Hashed)
@@ -251,7 +256,12 @@ fn source_row(
         .filter(|citation| !citation.is_answer)
         .collect();
     let its_own = its_pages(&pages, is_named);
-    let state = state_of(&pages, &its_own, bytes);
+    // Two files have the name, so what a page was written from is not known, nor what to read.
+    let state = if file.is_named_twice {
+        SourceCompileState::Unreadable
+    } else {
+        state_of(&pages, &its_own, bytes)
+    };
     let actual = bytes.hash();
     let is_current =
         |citation: &Citation| citation.hash.is_some() && citation.hash.as_deref() == actual;
@@ -276,6 +286,11 @@ fn source_row(
             _ => false,
         },
         cited_by: slugs(cited.iter()),
+        page: pages
+            .iter()
+            .filter(|citation| citation.is_subject)
+            .max_by_key(|citation| citation.compiled_day)
+            .map(|citation| Arc::clone(&citation.slug)),
         review_pages: slugs(to_review.copied()),
         compiled_day: (state == SourceCompileState::Compiled)
             .then(|| covering.filter_map(|citation| citation.compiled_day).min())

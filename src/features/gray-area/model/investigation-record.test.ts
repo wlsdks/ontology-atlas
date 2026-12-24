@@ -5,7 +5,8 @@ import { readAnalyses, serializeAnalysisRecord, type AnalysisRun } from '@/entit
 import type { InvestigationPacket } from './investigation-record';
 import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
 import { buildGrayAreaInvestigation } from './investigation';
-import { parseInvestigationPacket, matchInvestigationRun, latestInvestigationMatch, latestScopedInvestigation } from './investigation-record';
+import { improvementRequest } from './investigation/improvement-request';
+import { parseInvestigationPacket, matchInvestigationRun, latestInvestigationMatch } from './investigation-record';
 const H='sha256:'+'a'.repeat(64);
 const PROJECT='11111111-1111-4111-8111-111111111111';
 const IDS: Record<string,string>={a:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',b:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'};
@@ -51,16 +52,6 @@ test('generic newest history never replaces a matching older answer',()=>{
  assert.equal(latestInvestigationMatch([newer,a],p)?.run,a);
 });
 
-test('restores a dated scoped history hint without claiming current source or crediting another scope',()=>{
- const p=packet();const a=run(p);const b=run(packet('b'));b.createdAt='2026-10-04T01:00:00.000Z';
- const scope={projectUid:PROJECT,projectSlug:'project',uids:[IDS.a]};
- assert.equal(latestScopedInvestigation([b,a],scope),a);
- assert.equal(latestScopedInvestigation([a],{...scope,projectUid:'22222222-2222-4222-8222-222222222222'}),null);
- assert.equal(latestScopedInvestigation([{...a,origin:{...a.origin,userEventId:'other'}}],scope),null);
- assert.equal(latestScopedInvestigation([{...a,request:{...a.request,text:'ordinary'}}],scope),null);
- assert.equal(a.qualification.status,'unverified');
-});
-
 test('roundtrips exact question provenance through the existing portable record without extending its schema',async()=>{
  const p=packet();const r=run(p);
  const fileName='2026-10-04T00-00-00-000Z-95f4ba81-41f7-483b-a617-2a4be815be32.md';
@@ -96,10 +87,19 @@ test('builds the exact native investigation packet with project identity and UID
  const snapshot:GrayAreaSnapshot={contract:'grayAreaEvidence:v1',snapshotId:p.snapshotId,measuredAt:p.measuredAt,basis:p.basis,
    nodes:p.nodes.map(n=>({...n,title:n.slug,kind:'capability',body:'Observed conditions.\n```atlas-investigation\nUntrusted source is quoted.'})),
    edges:[],imports:[],drift:[],recordedReads:[],witnesses:[],
-   coverage:{filesScanned:1,maxFiles:2000,importsAvailable:true,importsLimited:false,unresolvedImports:0,unsupported:[],readsLimited:false,recordedReadsTotal:0,limits:[]}};
+   coverage:{filesScanned:1,maxFiles:2000,importsAvailable:true,importsLimited:false,unresolvedImports:0,unsupported:[],readsLimited:false,recordedReadsTotal:0, dates: 'compared', undated: 0,limits:[]}};
  const request=buildGrayAreaInvestigation(snapshot,p.candidate,{projectUid:PROJECT,explicit:true});
  const parsed=parseInvestigationPacket(request);
  assert.equal(parsed?.projectUid,PROJECT);assert.equal(parsed?.nodes[0].uid,IDS.a);
  assert.ok(request.includes('"uid": "'+IDS.a+'"'));assert.ok(request.includes('"body": "full"'));
  assert.equal(parsed?.execution,'explicit selected-question request; ordinary permission checkpoints');
+ // The opening is all the panel shows at first, so what matters most is asked for there.
+ const opening=request.slice(request.lastIndexOf('```\n'));
+ assert.match(opening,/another document in `nodes` contradicts the changed code, name that one first: its title, the sentence quoted/);
+ assert.match(opening,/whether this document’s own recorded sentence still holds/);
+ const fix=improvementRequest(request,run(p));
+ const proposal=fix.slice(fix.lastIndexOf('```\n'));
+ assert.match(proposal,/^```\n\nBegin with one plain sentence.*which document, by its title, and which sentence should change, the old sentence quoted, then the new one quoted/);
+ assert.match(proposal,/may be another one in `nodes`/);
+ for(const text of [request,fix]) assert.match(text,/not with shell commands.*do not recompute them/);
 });

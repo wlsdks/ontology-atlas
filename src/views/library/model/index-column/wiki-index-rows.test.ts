@@ -19,7 +19,7 @@ const page = (sourcePaths: string[] = [], summary?: string): LibraryWikiPage => 
 });
 
 describe("wikiRowText", () => {
-  const input = { nowMs: 0, locale: "en", t };
+  const input = { hasNewAnswer: false, nowMs: 0, locale: "en", t };
 
   it("names the sources of a page, and says so when it has none", () => {
     expect(wikiRowText({ ...input, row: row(), page: page(["docs/plan.pdf"]) }).detail).toBe("plan.pdf");
@@ -33,6 +33,12 @@ describe("wikiRowText", () => {
     expect(text.needsLook).toBe(true);
     expect(text.detail).toBe("wikiIndex.reason.stale");
     expect(text.label).toContain("report.rule.uncited-fact, made-up");
+  });
+
+  it("says a new answer waits before anything else about the page", () => {
+    const text = wikiRowText({ ...input, hasNewAnswer: true, row: row({ reasons: [{ kind: "stale" }] }), page: page(["docs/plan.pdf"]) });
+    expect(text.detail).toBe("answers.band.arrived");
+    expect(text.label).toContain("wikiIndex.reason.stale");
   });
 
   it("gives a page nobody needs to look at no attention mark, and its label drops empty parts", () => {

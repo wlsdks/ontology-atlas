@@ -4,6 +4,7 @@ use icu_normalizer::ComposingNormalizerBorrowed;
 use memchr::memmem::Finder;
 
 use crate::similar_title::is_word_character;
+use crate::text::nfc;
 
 /// Function words and question words, English and Korean: they ask, they do not say what about.
 const STOP_WORDS: &[&str] = &[
@@ -176,15 +177,15 @@ pub(super) fn citation_at(text: &str, start: usize) -> Option<(usize, &str, &str
     Some((start + consumed, path, anchor))
 }
 
-/// Every citation the text makes, in order, as `matchAll` finds them.
-pub(super) fn citations(text: &str) -> Vec<(&str, &str)> {
+/// Every citation the text makes, in order, as `matchAll` finds them, each path composed (NFC).
+pub(super) fn citations(text: &str) -> Vec<(String, &str)> {
     let mut found = Vec::new();
     let mut at = 0;
     while let Some(offset) = text.get(at..).and_then(|rest| rest.find("[[src:")) {
         let start = at + offset;
         match citation_at(text, start) {
             Some((end, path, anchor)) => {
-                found.push((path, anchor));
+                found.push((nfc(path), anchor));
                 at = end;
             }
             None => at = start + 1,
@@ -269,7 +270,7 @@ mod tests {
     fn citations_and_link_targets_are_not_a_passages_words() {
         let text = "Refund [[src:sources/a.md#l2]] see [guide](https://x.test/refund) Ⅻ";
         assert_eq!(searchable_words(text), "refund   see [guide] xii");
-        assert_eq!(citations(text), [("sources/a.md", "l2")]);
+        assert_eq!(citations(text), [("sources/a.md".to_string(), "l2")]);
         assert!(
             citations("[[src:notes/a.md#l2]] [[src:sources/#l2]] [[src:sources/a#]]").is_empty()
         );

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { pageProblemsThroughRust } from '@/tests/helpers/page-write-judge-through-rust';
 import { noteTextThroughRust } from '@/tests/helpers/text-commands';
 import type { VaultDoc } from '@/entities/docs-vault';
 import { MAX_VECTOR_PREFIX_BYTES, MAX_VECTOR_PREFIXES } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
@@ -327,6 +328,29 @@ describe('question desk evidence', () => {
     expect(page.text.split('## Not in sources\n')[1]!).toContain('두 영어 자료를 다시 읽었습니다.');
     expect(page.text.split('## Not in sources\n')[1]!).not.toContain('근거 해설 (사실로 승격하지 않음): - sources/refund.md');
     expect(page.text.split('## Not in sources\n')[1]!).toContain('로컬 단어 검색은 한국어 질문');
+  });
+
+  /*
+   * macOS tools leave Korean file names decomposed (NFD), and an agent copies what it listed: the
+   * report cites one file whichever form it writes, and what is filed names it as the folder does.
+   */
+  it.each(['NFC', 'NFD'] as const)('files a report that writes the name of its source in %s', async (form) => {
+    const listed = 'sources/회의록 12월.docx';
+    const written = `[[src:${listed.normalize(form)}#p3]]`;
+    const plan = planQuestionDeskReportFile({
+      question: '언제 열어?', generatedAt: '2026-12-24T17:00:00Z', coverage: '1/1', limits: 'none',
+      text: `## 답\n아홉 시에 열어. ${written}\n## 자료 근거\n- 아홉 시에 열어. ${written}\n## 불일치하거나 변경된 주장\n- 없음\n## 모르는 점과 검색 한계\n- 없음`,
+    }, 'ko', new Set([listed]));
+    if (!plan.ok) throw new Error(plan.reason);
+    expect(new Set(plan.citations.map(({ path }) => path))).toEqual(new Set([listed]));
+    const page = buildAnswerPage({
+      question: '언제 열어?', answer: `아홉 시에 열어. ${written}`, askedOn: null, writer: 'agent:claude', now: new Date('2026-12-24T17:00:00Z'),
+      knownSources: [listed], observations: new Map([[listed, 'a'.repeat(64)]]), words: { askedWhileReading: String, seeAlso: String },
+    });
+    expect(page.text).toContain(`sources:\n  - ${listed}\n`);
+    expect(page.text).toContain(`[[src:${listed}#p3]]`);
+    expect(page.text).toContain(`  ${listed}: ${'a'.repeat(64)}`);
+    expect(await pageProblemsThroughRust(page.path, page.text.normalize(form), [listed])).toEqual([]);
   });
 
   it('refuses freeform, duplicate/mixed headings, uncited evidence, and unavailable citations before filing', () => {

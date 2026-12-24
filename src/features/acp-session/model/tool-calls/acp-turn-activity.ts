@@ -1,5 +1,6 @@
 import { cutText } from '@/shared/lib/cut-text';
 
+import { canonicalToolTitle } from './tool-label';
 import { readToolTargets } from './tool-targets';
 import type {
   AcpEvent,
@@ -19,6 +20,8 @@ export interface AcpTurnActivity {
 /** The current, actually reported tool call; this helper does not infer a target from tool prose. */
 export interface AcpTurnToolActivity {
   id: string;
+  /** The tool's own name, `mcp__<server>__<tool>` for an MCP tool. */
+  title: string | null;
   toolKind: string | null;
   status: string;
   rawInput: unknown;
@@ -63,6 +66,7 @@ export function deriveAcpTurnToolActivity(
   if (pending) {
     return {
       id: pending.request.toolCallId ?? `permission:${pending.request.toolName ?? 'unknown'}`,
+      title: pending.request.toolName,
       toolKind: pending.request.toolKind,
       status: 'waiting-permission',
       rawInput: pending.request.rawInput,
@@ -73,6 +77,7 @@ export function deriveAcpTurnToolActivity(
   if (!tool) return null;
   return {
     id: tool.id,
+    title: canonicalToolTitle(tool.title, tool.rawInput),
     toolKind: tool.toolKind || null,
     status: tool.status,
     rawInput: tool.rawInput,

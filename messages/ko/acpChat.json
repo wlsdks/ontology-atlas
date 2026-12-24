@@ -572,8 +572,8 @@
   "checkAnswerDoor": "검사 결과 열기",
   "checkAnswerFull": "에이전트의 보고 원문",
   "inReader": {
-    "report": "보고서는 왼쪽에 펼쳐져 있어요",
-    "answer": "새 답은 왼쪽 문서에 있어요",
+    "report": "보고서는 왼쪽에 펼쳐져 있어요.",
+    "answer": "새 답은 왼쪽 문서에 있어요.",
     "seeReport": "보고서 보기",
     "seeAnswer": "새 답 보기"
   },

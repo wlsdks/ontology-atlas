@@ -38,8 +38,8 @@ export function RecentlyWritten({
   dayText: (day: number) => string;
   sourceExists: (path: string) => boolean;
   onOpenPage: (slug: string) => void;
-  /** The write button's label; null where it cannot be pressed: on the web, or while the agent writes. */
-  firstStep: string | null;
+  /** The write button's label. */
+  firstStep: string;
   /** The write button waits for a coding agent, so the first step asks for one before the press. */
   needsAgent: boolean;
   /** Keep five rows of height while pages may still arrive. */
@@ -48,7 +48,7 @@ export function RecentlyWritten({
 }) {
   const { pages, total } = recent;
   return (
-    <section aria-labelledby="sources-recent-title" data-testid="sources-recent" className="mt-6 flex-none">
+    <section aria-labelledby="sources-recent-title" data-testid="sources-recent" className="flex-none">
       <div className="flex items-baseline gap-2.5 border-b border-[color:var(--color-divider)] px-4 pb-2">
         <h3 id="sources-recent-title" className="text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
           {t("sourcesHome.recent.title")}
@@ -95,10 +95,8 @@ export function RecentlyWritten({
         </ol>
       ) : total > 0 ? (
         <p className="px-4 py-4 text-body leading-body text-[color:var(--color-text-tertiary)]">{t("sourcesHome.recent.empty")}</p>
-      ) : firstStep !== null ? (
-        <FirstPageSteps action={firstStep} needsAgent={needsAgent} t={t} />
       ) : (
-        <p className="max-w-[62ch] px-4 py-4 text-body leading-body text-[color:var(--color-text-tertiary)]">{t("sourcesHome.recent.none")}</p>
+        <FirstPageSteps action={firstStep} needsAgent={needsAgent} t={t} />
       )}
     </section>
   );

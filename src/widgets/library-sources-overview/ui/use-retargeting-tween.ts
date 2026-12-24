@@ -4,7 +4,7 @@ import { easeMotion } from "@/shared/motion/ease";
 import { MOTION } from "@/shared/motion/tokens";
 import { frameTween } from "@/shared/lib/scheduling/frame-loop";
 
-/** The bar fill and its share travel over `--motion-slow`. */
+/** The bar fill travels over `--motion-slow`. */
 export const BAR_FILL_MS = MOTION.slow.duration * 1000;
 
 /**
@@ -15,7 +15,7 @@ export const BAR_FILL_MS = MOTION.slow.duration * 1000;
 export function useRetargetingTween(
   targets: readonly number[],
   { reduced, from }: { reduced: boolean; from?: readonly number[] },
-  apply: (drawn: readonly number[], settled: boolean) => void,
+  apply: (drawn: readonly number[]) => void,
 ): void {
   const drawnRef = useRef<number[] | null>(null);
   const applyRef = useRef(apply);
@@ -29,16 +29,16 @@ export function useRetargetingTween(
     const start = drawnRef.current ?? (from ? [...from] : null);
     if (reduced || start === null || start.length !== to.length || start.every((value, i) => value === to[i])) {
       drawnRef.current = to;
-      applyRef.current(to, true);
+      applyRef.current(to);
       return undefined;
     }
     const drawn = [...start];
     drawnRef.current = drawn;
-    applyRef.current(drawn, false);
+    applyRef.current(drawn);
     return frameTween(BAR_FILL_MS, (progress) => {
       const eased = easeMotion(progress);
       for (let i = 0; i < to.length; i += 1) drawn[i] = start[i]! + (to[i]! - start[i]!) * eased;
-      applyRef.current(drawn, progress >= 1);
+      applyRef.current(drawn);
     });
     // `from` seeds only the first draw; later values move on from what is drawn.
     // eslint-disable-next-line react-hooks/exhaustive-deps

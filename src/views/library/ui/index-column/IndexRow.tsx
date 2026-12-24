@@ -5,6 +5,8 @@ export interface IndexRowProps {
   title: string;
   /** Line 2, left: where the page came from, or why it needs a look. */
   detail: string;
+  /** Line 2 says something that waits on the person, so it reads as loud as line 1. */
+  isNews?: boolean;
   /** Line 2, right; absent when the page has no date to show. */
   date: string | null;
   /** Draws the dot, for a page that needs a person. */
@@ -20,7 +22,7 @@ export interface IndexRowProps {
 }
 
 /** One index entry: 44 px and two lines whatever its copy, so every row in a column is one height. */
-export function IndexRow({ title, detail, date, attention, selected, label, onPress, rowIndex, tabIndex, onFocus, testId }: IndexRowProps) {
+export function IndexRow({ title, detail, isNews = false, date, attention, selected, label, onPress, rowIndex, tabIndex, onFocus, testId }: IndexRowProps) {
   return (
     <RowButton
       size="lg"
@@ -48,7 +50,7 @@ export function IndexRow({ title, detail, date, attention, selected, label, onPr
       >
         {title}
       </span>
-      <span className="col-start-2 row-start-2 truncate text-label text-[color:var(--color-text-tertiary)]">{detail}</span>
+      <span className={cn("col-start-2 row-start-2 truncate text-label", isNews ? "text-[color:var(--color-text-primary)]" : "text-[color:var(--color-text-tertiary)]")}>{detail}</span>
       {date ? (
         <span className="col-start-3 row-start-2 whitespace-nowrap text-label tabular-nums text-[color:var(--color-text-tertiary)]">
           {date}

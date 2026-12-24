@@ -90,6 +90,13 @@ pub(super) fn encode(
         });
     }
     to.list(&model.order);
+    to.out.count(model.grounds.len());
+    for ground in &model.grounds {
+        to.one(ground.project);
+        to.list(&ground.domains);
+        to.list(&ground.listed);
+    }
+    to.out.flag(model.first_leads);
     let mut reply = begin_reply(View::Model, number, started);
     reply.bytes.extend_from_slice(&to.out.bytes);
     reply.bytes

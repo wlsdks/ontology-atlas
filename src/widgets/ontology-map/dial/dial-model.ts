@@ -1,7 +1,12 @@
 import type { DialAttention, DialEvidence, DialEvidenceView, DialModel } from "./dial-shapes";
 
 export function dialConceptTotal(model: DialModel): number {
-  return model.domainOf.size + (model.projectId === null ? 0 : 1);
+  return model.domainOf.size + model.projects.length;
+}
+
+/** Whether `id` is a project the map draws. O(projects), and O(1) in a folder of one. */
+export function isProject(model: DialModel, id: string | null | undefined): boolean {
+  return id !== null && id !== undefined && (id === model.projectId || (model.projects.length > 1 && model.projects.some((project) => project.id === id)));
 }
 
 const evidenceViews = new WeakMap<DialModel, { evidence: ReadonlyMap<string, DialEvidence> | null; view: DialEvidenceView }>();
@@ -23,6 +28,14 @@ export function dialEvidenceView(model: DialModel, evidence: ReadonlyMap<string,
   };
   evidenceViews.set(model, { evidence, view });
   return view;
+}
+
+/** The concept that holds `id`: an element's capability, a member's domain, a domain's project. O(1). */
+export function ownerOf({ projectId, projects, projectOf, domainOf, capabilityOf }: DialModel, id: string): string | null {
+  const domain = domainOf.get(id);
+  if (domain === undefined) return null;
+  if (id === domain) return projects.length > 1 ? projectOf.get(id) ?? null : projectId;
+  return capabilityOf.get(id) ?? domain;
 }
 
 export function resolveDialAttention(model: DialModel, hoveredId: string | null, focusedId: string | null): DialAttention {

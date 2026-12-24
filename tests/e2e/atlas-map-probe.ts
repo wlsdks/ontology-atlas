@@ -34,6 +34,8 @@ export interface AtlasMapProbe {
   dial?: () => DialProbe | { owns: false };
   /** The agents' marks the last Flat frame drew. */
   agentMarks?: () => { discs: Record<string, { core: string; rim: string }>; dots: Record<string, string>; circles: { x: number; y: number; r: number; px: number; ink: string }[]; trips: { x: number; y: number }[] };
+  /** What the last Flat frame drew of the last saves: new concepts' lines and sizes, new relations, and the outlines of what left. */
+  arrivals?: () => { lines: { from: { x: number; y: number }; to: { x: number; y: number }; alpha: number }[]; relations: { key: string; reach: number; alpha: number }[]; gone: { alpha: number }[]; outlines: { at: { x: number; y: number }; alpha: number }[]; sizes: Record<string, number> };
   /** False while a Flat attention motion (wave, line draw, retract) is still running. */
   dialMotionSettled?: () => boolean;
   /**

@@ -3,7 +3,7 @@ import { quotedLine } from '@/shared/lib/agent-request/data-block';
 import { untrustedTextNotice } from '@/shared/lib/agent-request/untrusted-text';
 import type { DeskClaim, DeskSourceHit } from './question-desk';
 import { WIKI_CITATION_ANCHOR_PATTERN, WIKI_CITATION_PATTERN } from '@/shared/lib/library/wiki-page-schema';
-import { normalizeOriginalPaths, resolveSourceCitation } from '@/shared/lib/library/source-citation';
+import { composeCitedPaths, normalizeOriginalPaths, resolveSourceCitation } from '@/shared/lib/library/source-citation';
 import { localIsoDay } from '@/shared/lib/locale-text/format-date';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
@@ -270,7 +270,7 @@ export function planQuestionDeskReportFile(report: QuestionDeskReportContent, lo
     : ['Answer', 'Source-backed evidence', 'Disagreements or changed claims', 'Unknowns and search limits'];
   const sections: string[][] = [[], [], [], []];
   let section = -1;
-  for (const raw of report.text.split(/\r?\n/)) {
+  for (const raw of composeCitedPaths(report.text).split(/\r?\n/)) {
     const line = raw.trim();
     if (!line) continue;
     const heading = /^##\s+(.+)$/.exec(line);
@@ -296,7 +296,7 @@ export function planQuestionDeskReportFile(report: QuestionDeskReportContent, lo
       if (index === 1) {
         const sourceHeading = /^[-*]\s+(.+)$/.exec(line)?.[1];
         if (sourceHeading && valid.length > 0) citedFacts.push(line);
-        else if (!sourceHeading || !knownSources.has(sourceHeading)) evidenceCommentary.push(line);
+        else if (!sourceHeading || !knownSources.has(sourceHeading.normalize('NFC'))) evidenceCommentary.push(line);
       }
       for (const match of valid) {
         const path = match[1]!;

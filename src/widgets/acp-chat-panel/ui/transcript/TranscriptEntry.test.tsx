@@ -72,8 +72,8 @@ describe('an answer that stands in the reader', () => {
   );
 
   it('is its first sentence and where the rest is', () => {
-    show(null);
-    expect(screen.getByText(/Refunds wait for the warehouse\./)).toBeInTheDocument();
+    const { container } = show(null);
+    expect(container).toHaveTextContent('Refunds wait for the warehouse.a, page 6');
     expect(screen.queryByText(/A long part/)).toBeNull();
     expect(screen.getByTestId('acp-chat-answer-place')).toHaveTextContent('The report is open on the left.');
     expect(screen.queryByTestId('acp-chat-answer-door')).toBeNull();

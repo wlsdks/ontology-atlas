@@ -8,6 +8,7 @@
 //!
 //! The read itself is [`crate::confined_file_read`], shared with a repository's files.
 
+use crate::composed_name::{NamesOnDisk, SameNameTwice, composed_name};
 use crate::confined_file_read::{ConfinedRefusal, read_confined_file};
 use crate::plain_parts::{PlainParts, PlainPartsRefusal};
 use crate::private_names::{is_credential_name, is_hidden_name};
@@ -47,18 +48,18 @@ pub enum RawSourcePathRefusal {
 }
 
 /// A file below `sources/`, spelled with `/` and checked: no part is empty, `.`, `..`, hidden or
-/// named like a credential, and the name is not too long.
+/// named like a credential, and the name is not too long. It is held composed (NFC), the form every
+/// list and page names a source in, whichever form was typed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RawSourcePath {
     spelled: String,
-    plain: PlainParts,
 }
 
 impl RawSourcePath {
     /// `path` as an agent typed it: a `\` is a `/` (a Windows agent's spelling) and a leading `./`
     /// is dropped.
     pub fn parse(path: &str) -> Result<Self, RawSourcePathRefusal> {
-        let spelled = path.replace('\\', "/");
+        let spelled = composed_name(path).replace('\\', "/");
         let spelled = spelled.strip_prefix("./").unwrap_or(&spelled).to_string();
         let parts: Vec<&str> = spelled.split('/').collect();
         let below_sources = parts.first() == Some(&VAULT_SOURCES_DIR) && parts.len() > 1;
@@ -82,7 +83,7 @@ impl RawSourcePath {
         {
             return Err(RawSourcePathRefusal::HiddenOrCredential { path: spelled });
         }
-        let plain = PlainParts::new(&parts).map_err(|refusal| match refusal {
+        PlainParts::new(&parts).map_err(|refusal| match refusal {
             PlainPartsRefusal::NotAFileName { .. } => RawSourcePathRefusal::NotAFileName {
                 path: spelled.clone(),
             },
@@ -90,7 +91,7 @@ impl RawSourcePath {
                 path: spelled.clone(),
             },
         })?;
-        Ok(Self { spelled, plain })
+        Ok(Self { spelled })
     }
 
     /// The vault-relative path as the answer spells it.
@@ -100,7 +101,7 @@ impl RawSourcePath {
 
     /// The extension of the file, lower-cased, or empty.
     pub fn extension(&self) -> String {
-        let name = self.plain.file_name();
+        let name = self.spelled.rsplit('/').next().unwrap_or(&self.spelled);
         name.rsplit_once('.')
             .map_or(String::new(), |(_, extension)| extension.to_lowercase())
     }
@@ -128,6 +129,9 @@ pub enum RawSourceReadRefusal {
     /// The operating system refused to open or read it (a permission, a lock).
     #[error("the file could not be opened for reading")]
     Unreadable,
+    /// Two files have the name, spelled in the two Unicode forms: which was meant is not known.
+    #[error(transparent)]
+    SameNameTwice(#[from] SameNameTwice),
 }
 
 impl From<ConfinedRefusal> for RawSourceReadRefusal {
@@ -146,13 +150,16 @@ impl From<ConfinedRefusal> for RawSourceReadRefusal {
 
 impl VaultRoot {
     /// The bytes of the raw source `path` names, when it is a regular file of at most `max_bytes`
-    /// that no link leads to, read as one version.
+    /// that no link leads to, read as one version. It is opened by the spelling the disk has.
     pub fn read_raw_source(
         &self,
         path: &RawSourcePath,
         max_bytes: u64,
     ) -> Result<Vec<u8>, RawSourceReadRefusal> {
-        read_confined_file(self.path(), &path.plain, max_bytes)
+        let spelled = NamesOnDisk::of(self).find(&path.spelled)?;
+        let parts: Vec<&str> = spelled.split('/').collect();
+        let plain = PlainParts::new(&parts).map_err(|_| RawSourceReadRefusal::NotFound)?;
+        read_confined_file(self.path(), &plain, max_bytes)
             .map(|read| read.bytes)
             .map_err(|refusal| match refusal {
                 ConfinedRefusal::TooLarge => RawSourceReadRefusal::TooLarge { max_bytes },
@@ -231,6 +238,24 @@ mod tests {
             "sources/prn1.md",
         ] {
             assert!(RawSourcePath::parse(allowed).is_ok(), "{allowed:?}");
+        }
+    }
+
+    /// The answer names the file composed, and the bytes are those of the file the disk spells.
+    #[test]
+    fn a_source_is_read_by_either_form_of_its_name() {
+        let forms = ["sources/\u{d68c}.md", "sources/\u{1112}\u{116c}.md"];
+        for on_disk in forms {
+            let folder = tempfile::tempdir().expect("folder");
+            std::fs::create_dir(folder.path().join("sources")).expect("sources");
+            std::fs::write(folder.path().join(on_disk), "minutes").expect("source");
+            let root = VaultRoot::open(folder.path()).expect("root");
+            assert_eq!(root.raw_source_paths(), [forms[0]]);
+            for asked in forms {
+                let path = RawSourcePath::parse(asked).expect("named");
+                assert_eq!(path.as_str(), forms[0]);
+                assert_eq!(root.read_raw_source(&path, 100), Ok(b"minutes".to_vec()));
+            }
         }
     }
 

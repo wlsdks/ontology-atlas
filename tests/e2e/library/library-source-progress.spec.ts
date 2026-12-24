@@ -178,15 +178,15 @@ test.describe("source progress on the Sources home", () => {
      * beside the panel and 136px when the pane stacks, its last cell stands on the panel's edges,
      * the overview takes the rest of the pane with no canvas, and nothing overflows.
      */
-    test(`one source reads 100% with no chart, and the home is band and overview (${locale})`, async ({ page }) => {
+    test(`one source has its page, no percent and no chart, and the home is band and overview (${locale})`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await openSources(page, { vault: oneSourceVault(), locale });
       const band = page.getByTestId("library-progress");
-      await expect(band.getByTestId("library-progress-percent")).toHaveText("100%");
       // The noun follows the total and the verb the count.
-      if (locale === "en") await expect(band.getByTestId("library-progress-sentence")).toHaveText("1 of 1 source has a wiki page");
+      if (locale === "en") await expect(band.getByTestId("library-progress-sentence")).toContainText("1 of 1 source has a wiki page");
+      await expect(page.getByTestId("library-reader-landing")).not.toContainText("%");
       await expect(band.getByTestId("library-progress-chart")).toHaveCount(0);
-      // One state has no legend: the number, the sentence and the bar say it. Its row stays as a reserve.
+      // One state has no legend: the sentence says it. Its row stays as a reserve.
       await expect(band.getByTestId("library-source-states")).toHaveCount(0);
       expect((await band.getByTestId("library-source-states-reserve").boundingBox())!.height).toBe(24);
       // The app's smallest window, where the pane stacks, and one wide window.
@@ -200,7 +200,7 @@ test.describe("source progress on the Sources home", () => {
           const overflow = [...document.querySelectorAll('[data-testid="library-progress"] *, [data-testid="sources-overview"] *, [data-testid="library-doors"] *')]
             .filter((node) => (node as HTMLElement).offsetWidth > 0)
             // A page sheet's format tab sits past its paper edge by design; it is a drawing, not cut text.
-            .filter((node) => !node.closest('.sr-only, [data-testid="library-progress-bar"], [data-sheet]'))
+            .filter((node) => !node.closest('.sr-only, [data-sheet]'))
             .filter((node) => node.scrollWidth > node.clientWidth + 0.5)
             .map((node) => node.getAttribute("data-testid") ?? node.tagName);
           return {

@@ -869,6 +869,18 @@ in fault, starts that program on a private copy of the Markdown without them
 (`gray_area/left_out.rs`, removed when the check ends). The answer, or the refusal,
 names each document left out, and the inspector opens it.
 
+A chosen project, domain or capability brings in what it contains, so a capability that
+names no code is checked through its elements. The capabilities a changed element belongs
+to are read beside it for their sentence, not for their code. A choice whose documents name
+no code is refused as `scope_no_code`, one with too many documents or folders as
+`scope_limit`.
+
+The history of the connected code folder is read under its own source grant
+(`code_paths_last_change` in `git/evidence.rs`); the vault grant covers the documents
+alone. `coverage.dates` says whether the two could be compared, and if not why: no Git
+repository on one side, or a history that could not be read. `coverage.undated` counts
+concepts without a date. A list the reader program did not send is an error, not empty.
+
 Native excerpt selectors preserve literal path components (no normalization of
 repeated or dot separators) and retain the source-evidence reader's sensitive-name,
 source-type and binary refusal policy. Resolver-only inputs may be bound for
@@ -877,10 +889,26 @@ within the 500-node/edge cap; dependency traversal is O(V + E), a two-hop BFS. T
 the bottom navigation's rem breakpoint for map-sheet clearance, including enlarged
 browser text; global map tokens use pixel breakpoints.
 
-`features/gray-area` owns candidate interpretation and session folding; Home owns
-selection and the existing map path/conversation actions. An investigation action
-prepares an editable draft and does not enforce a new ACP execution mode; it is offered
-only while a coding agent, a key or a local model could answer in the chat.
+The check also asks Git, in `src-tauri/src/gray_area/changed_code.rs`. With the
+evidence it reads the last commit of each document and of the code file it names, and
+the subject of that commit; a document whose code is newer is a finding. The changed
+lines are read by an operation of their own when a finding opens (`gray_area_change`),
+from the document's commit or, when the code is another repository, from what its branch
+held at the document's time. They pass the guard of the scheduled recheck
+(`git_recheck_diffs`): the reader follows the file back through the commits to any
+secret-named file its text came from, and searches the diff for the secret files' own
+lines. Where the way back cannot tell (a name Git does not find as it was given, a text
+missing from this computer), every secret is followed forwards instead. The answer is
+lines, none, or `withheld`; of a withheld file the panel shows and sends nothing.
+
+`features/gray-area` owns candidate interpretation and the panel; Home owns selection,
+the map path and the conversation. **Send** in the panel sends the exact text on screen
+once to the guarded agent, after the evidence was checked again. Home keeps that question
+by folder, outside the map (`views/home/model/gray-area/asked-questions.ts`), and seats its
+conversation under a key of its own, so it runs while the chat is closed or the person is
+on another screen. No new ACP execution mode is enforced: the text asks for an answer
+without edits, and the ordinary permissions hold. A draft for the chat is offered only
+while a coding agent, a key or a local model could answer there.
 
 Every bridge follows one convention: `getInvoke()` returns `null` when
 `isTauri()` is false. Only a test browser without the faked app runtime
@@ -1077,7 +1105,8 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   (`source_import.rs`), one import's placing of each file (`import_run.rs`), where a copy may
   land and which names are taken (`import_destination.rs`), the confined writer
   (`source_copy.rs`), the stop flags and one-copy-per-folder claim (`running_imports.rs`),
-  and Finder reveal (`reveal.rs`). It writes nothing outside `<vault>/sources/`, and its
+  what the last import wrote and its undo (`import_undo.rs`, in memory alone), and Finder reveal
+  (`reveal.rs`). It writes nothing outside `<vault>/sources/`, and its
   discovery walk contains no writer.
 - **The Wiki and the map's Documents view (2026-12-03).**
   `src/app/library-workspace/` composes `src/views/library/` for the Wiki (its pages, and its
@@ -1144,15 +1173,17 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   draws the question desk. Opening a document replaces either and
   gives it back on close. The band derives from the library model alone
   (`deriveSourceProgress`), sends nothing, and its press starts the bounded
-  Compile request `useCompileBatch` names.
+  Compile request `useCompileBatch` names. While that request runs, and until the
+  person opens anything after it, `WritingRunList` stands in place of both; the run
+  is held for the session per folder in `views/library/lib/compile/writing-run.ts`.
 - Filed answers retain citations with `unmeasured` source receipts. Passive
   hashing describes current files, not the bytes used by an older answer. App
   writes register with the vault session's existing one-shot self-write ledger,
   so the polling toaster reports external changes without duplicating File's
   success and Undo feedback.
 - Retained answer refresh lives in `src/features/library/lib/questions/answer-revision.ts`
-  and `answer-revision-store.ts`; view hooks own the proposal and comparison
-  lifecycle. ACP returns a draft, and an explicit save exclusively creates its
+  and `answer-revision-store.ts`; `views/library/lib/questions/answer-rewrites.ts` holds
+  each folder's running rewrite and waiting drafts for the session. ACP returns a draft, and an explicit save exclusively creates its
   Markdown revision after checking previous text and observed source bytes.
   These observations are separate from source-read provenance. The record and
   concurrency limits are defined in [Retained answers](contracts/retained-answers.md).

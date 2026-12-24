@@ -55,14 +55,10 @@ const INTENTIONALLY_STILL: Readonly<Record<string, string>> = {
     "Infinite band sweep shown only while an agent tool call, work group or turn is in flight, or while the analysis brief's sums are still being counted. Reduced motion stops the travel and removes the painted gradient, leaving the words in a still, brighter ink; the running ring, the present-tense outcome word and the ticking clock beside them carry the same fact, and on the brief the counting line says it in words while the list names the core still reading.",
   "motion-work-spin":
     "Infinite arc rotation shown only while a WorkStatus step of unknown length runs. Reduced motion stops the arc in place; the step's label and the consumer's live region carry the same fact.",
-  "motion-sheet-scan":
-    "Infinite line of page ink passing down the sheet of the Next to write file a page is being written from, drawn only while that work runs. Reduced motion draws no scan; the row's page-ink tint, its soft accent name and the screen-reader words say the file is being written.",
   "motion-work-sweep":
     "Infinite travel shown only while a WorkProgress of unknown length runs. Reduced motion parks the bar left-anchored at a third of the track, claiming no scale; the consumer's label and count carry the fact.",
   "motion-progress-reveal":
-    "The source progress chart drawing left to right on a folder's first visit or first page. Under reduced motion the chart never applies the class and is whole from the first frame; the percent and the sentence beside it carry the same numbers. library-source-progress.spec.ts checks the class is absent.",
-  "motion-progress-light":
-    "One light passing along the source progress bar when it reaches 100%. Under reduced motion it is never drawn; the bar turns green and the band says every source has a wiki page. library-source-progress.spec.ts checks the class is absent.",
+    "The source progress chart drawing left to right on a folder's first visit or first page. Under reduced motion the chart never applies the class and is whole from the first frame; the sentence beside it carries the same number. library-source-progress.spec.ts checks the class is absent.",
   "motion-progress-ripple":
     "A ring leaving the chart's today dot as a page lands. Under reduced motion it is never drawn; the `+N today` count beside the chart says the same thing. library-source-progress.spec.ts checks the class is absent.",
   "motion-run-pulse":

@@ -25,19 +25,24 @@ function provenance(page: LibraryWikiPage | undefined, t: Translate): string {
   return names.length === 0 ? t("wikiIndex.row.noSource") : names.join(", ");
 }
 
-/** What one page row says: the first reason to look at it, else its sources; and when it was written. */
-export function wikiRowText({ row, page, nowMs, locale, t }: {
+/**
+ * What one page row says: that a new answer waits for it, else the first reason to look at it, else its
+ * sources; and when it was written.
+ */
+export function wikiRowText({ row, page, hasNewAnswer, nowMs, locale, t }: {
   row: WikiRow;
   /** The page the row names, for its sources and its own words; absent only while the two answers cross. */
   page: LibraryWikiPage | undefined;
+  hasNewAnswer: boolean;
   nowMs: number;
   locale: string;
   t: Translate;
 }): { needsLook: boolean; detail: string; date: string | null; label: string } {
   const reasons = row.reasons.map((reason) => reasonText(reason, t));
-  const detail = reasons[0] ?? provenance(page, t);
+  const news = hasNewAnswer ? t("answers.band.arrived") : null;
+  const detail = news ?? reasons[0] ?? provenance(page, t);
   const date = wikiDayText(row.writtenAtMs, nowMs, locale, t);
-  const label = [row.title, page?.summary, reasons.join(", "), provenance(page, t), date].filter(Boolean).join(" · ");
+  const label = [row.title, news, page?.summary, reasons.join(", "), provenance(page, t), date].filter(Boolean).join(" · ");
   return { needsLook: reasons.length > 0, detail, date, label };
 }
 
