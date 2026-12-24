@@ -22,7 +22,7 @@ const ANSI_COLOURS = [
 ] as const;
 
 export const THEME_COLOURS = [
-  'background',
+  'ground',
   'foreground',
   'cursor',
   'cursorAccent',
@@ -73,8 +73,8 @@ export function defaultLook(): TerminalLook {
 
 /** While finding, the current match is the selection, so the selection takes the match's colour. */
 function libraryTheme({ colours }: TerminalTheme, isFinding: boolean): ITheme {
-  const { find: _find, findCurrent, findCurrentInk, ...own } = colours;
-  const theme: ITheme = { ...own, overviewRulerBorder: colours.background };
+  const { ground, find: _find, findCurrent, findCurrentInk, ...own } = colours;
+  const theme: ITheme = { ...own, background: ground, overviewRulerBorder: ground };
   if (!isFinding) return theme;
   return { ...theme, selectionBackground: findCurrent, selectionInactiveBackground: findCurrent, selectionForeground: findCurrentInk };
 }

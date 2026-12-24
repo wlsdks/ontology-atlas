@@ -21,14 +21,14 @@ const ratio = (ink: string, ground: string) => contrastRatio(parseColor(ink), pa
 
 /** What is hard to read in a theme. The library lifts a program's own colours to 4.5, so these are the theme's to get right. */
 function faults({ colours }: TerminalTheme): string[] {
-  const { background, foreground, find, findCurrent, findCurrentInk, selectionBackground, selectionInactiveBackground } = colours;
-  const isDark = ratio('#ffffff', background) > ratio('#000000', background);
+  const { ground, foreground, find, findCurrent, findCurrentInk, selectionBackground, selectionInactiveBackground } = colours;
+  const isDark = ratio('#ffffff', ground) > ratio('#000000', ground);
   // Programs use the colours nearest the ground as a ground of their own, never as ink.
   const grounds = new Set(isDark ? ['black'] : ['white', 'brightWhite']);
-  const notInk = new Set(['background', 'cursorAccent', 'find', 'findCurrent', 'findCurrentInk', 'selectionBackground', 'selectionInactiveBackground', ...grounds]);
+  const notInk = new Set(['ground', 'cursorAccent', 'find', 'findCurrent', 'findCurrentInk', 'selectionBackground', 'selectionInactiveBackground', ...grounds]);
   const pairs = [
-    ...THEME_COLOURS.filter((name) => !notInk.has(name)).map((name) => [`${name} on the ground`, colours[name], background, 4.5] as const),
-    ['text on the ground', foreground, background, 11],
+    ...THEME_COLOURS.filter((name) => !notInk.has(name)).map((name) => [`${name} on the ground`, colours[name], ground, 4.5] as const),
+    ['text on the ground', foreground, ground, 11],
     ['text on a selection', foreground, selectionBackground, 4.5],
     ['text on an inactive selection', foreground, selectionInactiveBackground, 4.5],
     ['text on a match', foreground, find, 4.5],
@@ -49,7 +49,7 @@ describe('terminal colours', () => {
   });
 
   it("stands on the app's raised surface, softer than white", () => {
-    expect(ATLAS.colours.background).toBe(valueOf('--color-elevated'));
-    expect(ratio(ATLAS.colours.foreground, ATLAS.colours.background)).toBeLessThanOrEqual(14);
+    expect(ATLAS.colours.ground).toBe(valueOf('--color-elevated'));
+    expect(ratio(ATLAS.colours.foreground, ATLAS.colours.ground)).toBeLessThanOrEqual(14);
   });
 });

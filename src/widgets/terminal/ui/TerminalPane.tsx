@@ -69,7 +69,7 @@ export function TerminalPane({ terminal, name, look: givenLook, readerMode = fal
   }
 
   return (
-    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col" style={{ backgroundColor: look.theme.colours.background }}>
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col" style={{ backgroundColor: look.theme.colours.ground }}>
       <p id={hintId} hidden>
         {t('leaveHint')}
       </p>

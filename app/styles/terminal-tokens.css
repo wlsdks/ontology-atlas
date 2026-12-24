@@ -5,15 +5,15 @@
  */
 @layer base {
   :root {
-    --terminal-background: var(--color-elevated);
+    --terminal-ground: var(--color-elevated);
     --terminal-foreground: #dcdbd5;
     --terminal-cursor: var(--terminal-foreground);
-    --terminal-cursor-accent: var(--terminal-background);
+    --terminal-cursor-accent: var(--terminal-ground);
     --terminal-selection-background: #45516a;
     --terminal-selection-inactive-background: #3a3a37;
     --terminal-find: #5c4d23;
     --terminal-find-current: #e0ab45;
-    --terminal-find-current-ink: var(--terminal-background);
+    --terminal-find-current-ink: var(--terminal-ground);
     --terminal-black: #2b2b28;
     --terminal-red: #e8837c;
     --terminal-green: #8fc48a;

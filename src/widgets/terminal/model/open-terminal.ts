@@ -123,9 +123,9 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
   }
 
   function dressHolder() {
-    const { background, foreground } = look.theme.colours;
+    const { ground, foreground } = look.theme.colours;
     holder.style.padding = `${look.padding.y}px ${look.padding.x}px`;
-    holder.style.setProperty('--terminal-background', background);
+    holder.style.setProperty('--terminal-ground', ground);
     holder.style.setProperty('--terminal-foreground', foreground);
   }
 

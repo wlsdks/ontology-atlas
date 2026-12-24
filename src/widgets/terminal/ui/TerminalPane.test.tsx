@@ -2,6 +2,8 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { afterPaint } from '@/shared/lib/scheduling/after-paint';
+
 import messages from '../../../../messages/en/terminal.json';
 
 const invoke = vi.hoisted(() => vi.fn(async () => undefined));
@@ -126,9 +128,9 @@ describe('a change of look while a program runs', () => {
 
     const { options } = terminal.library;
     expect(options).toMatchObject({ fontSize: after.fontSize, lineHeight: after.lineHeight, cursorStyle: after.cursor.shape, cursorBlink: after.cursor.blinks });
-    expect(options.theme?.background).toBe(after.theme.colours.background);
-    expect(place.parentElement!.style.getPropertyValue('--terminal-background')).toBe(after.theme.colours.background);
-    expect((container.firstElementChild as HTMLElement).style.backgroundColor).toBe(rgb(after.theme.colours.background));
+    expect(options.theme?.background).toBe(after.theme.colours.ground);
+    expect(place.parentElement!.style.getPropertyValue('--terminal-ground')).toBe(after.theme.colours.ground);
+    expect((container.firstElementChild as HTMLElement).style.backgroundColor).toBe(rgb(after.theme.colours.ground));
     expect(program.heard.sizes.length - sizes, 'the program heard its new size more than once').toBe(grid === 'new grid' ? 1 : 0);
     await waitFor(() => expect(topLine()).toBe(top));
     expect(container.querySelector('.composition-view.active')?.textContent).toBe('하');
@@ -144,10 +146,9 @@ describe('a change of look while a program runs', () => {
     act(() => rerender(pane({ look: { ...before } })));
     await said('line\r\n'.repeat(300));
     terminal.library.scrollToLine(200);
-    await new Promise(requestAnimationFrame);
+    await new Promise<void>(afterPaint);
     act(() => rerender(pane({ look: { ...before, lineHeight: 1.15 } })));
-    await new Promise(requestAnimationFrame);
-    await new Promise(requestAnimationFrame);
+    await new Promise<void>(afterPaint);
     terminal.library.scrollLines(-3);
     expect(terminal.library.buffer.active.viewportY).toBe(197);
   });

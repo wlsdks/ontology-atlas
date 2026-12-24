@@ -87,7 +87,7 @@
 
 /* The text being typed looks like the text around it, underlined; the library draws it on black. */
 .xterm .composition-view {
-  background: var(--terminal-background);
+  background: var(--terminal-ground);
   color: var(--terminal-foreground);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -95,5 +95,5 @@
 
 /* The library's own ground is black and shows for a frame before its theme arrives. */
 .xterm .xterm-viewport {
-  background-color: var(--terminal-background);
+  background-color: var(--terminal-ground);
 }

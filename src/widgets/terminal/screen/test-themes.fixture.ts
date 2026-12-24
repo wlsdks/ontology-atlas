@@ -4,7 +4,7 @@ import type { TerminalTheme } from './look';
 export const DARK: TerminalTheme = {
   name: 'test dark',
   colours: {
-    background: '#101820',
+    ground: '#101820',
     foreground: '#d5dde5',
     cursor: '#d5dde5',
     cursorAccent: '#101820',
@@ -35,7 +35,7 @@ export const DARK: TerminalTheme = {
 export const LIGHT: TerminalTheme = {
   name: 'test light',
   colours: {
-    background: '#f7f5f0',
+    ground: '#f7f5f0',
     foreground: '#33322e',
     cursor: '#33322e',
     cursorAccent: '#f7f5f0',

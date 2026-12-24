@@ -1,6 +1,8 @@
 import { FitAddon } from '@xterm/addon-fit';
 import type { IMarker, Terminal } from '@xterm/xterm';
 
+import { afterPaint } from '@/shared/lib/scheduling/after-paint';
+
 /** Under this a pane is folding or not laid out yet, and wrapping every line for it would be for nothing. */
 const SMALLEST = { cols: 10, rows: 2 };
 
@@ -34,7 +36,7 @@ export function fitter(terminal: Terminal): () => void {
     if (!size || !(size.cols >= SMALLEST.cols && size.rows >= SMALLEST.rows)) return;
     top ??= markTopLine(terminal);
     if (size.cols !== terminal.cols || size.rows !== terminal.rows) terminal.resize(size.cols, size.rows);
-    if (!isWaiting) requestAnimationFrame(takePlaceAgain);
+    if (!isWaiting) afterPaint(takePlaceAgain);
     isWaiting = true;
   };
 }
