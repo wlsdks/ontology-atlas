@@ -251,7 +251,7 @@ fn each_ask_that_cannot_be_answered_says_why() {
         (
             "organization_job_request",
             json!({ "ask": { "kind": "cases", "job": new("n", "s"),
-            "cases": { "kind": "again", "cases": [{ "number": 1, "text": "a" }, { "number": 1, "text": "b" }] } } }),
+            "cases": { "kind": "again", "cases": vec![json!({ "number": 1, "text": "a" }); 25] } } }),
             "invalid-input",
         ),
     ] {

@@ -22,7 +22,7 @@ pub trait WireOutput: Serialize {}
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not read from a caller",
     label = "no value a caller sends",
-    note = "[R-VAL-2] a text is a `Text<MAX>`; a list or a 64-bit number has a type that states its limit and refuses what is over it",
+    note = "[R-VAL-2] a text is a `Text<MAX>` and a list a `List<T, MAX>`; a 64-bit number has a type that states its limit and refuses what is over it",
     note = "a number is a `u8`, a `u16` or a `u32`: none below zero and none with a fraction is read yet",
     note = "a struct or an enum of ours has `#[wire(input)]`; a folder is an `AskedVault` or an `AskedRepository`"
 )]
@@ -91,6 +91,52 @@ impl<const MAX: usize> ts_rs::TS for Text<MAX> {
 
     fn inline(config: &ts_rs::Config) -> String {
         String::inline(config)
+    }
+}
+
+/// A list a caller sends, of at most `MAX` things: a longer one is refused as it is read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct List<T, const MAX: usize>(Vec<T>);
+
+impl<T, const MAX: usize> List<T, MAX> {
+    pub fn as_slice(&self) -> &[T] {
+        &self.0
+    }
+}
+
+impl<'de, T: Deserialize<'de>, const MAX: usize> Deserialize<'de> for List<T, MAX> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let things = Vec::deserialize(deserializer)?;
+        if things.len() > MAX {
+            return Err(D::Error::custom(format!("over {MAX} in a list")));
+        }
+        Ok(Self(things))
+    }
+}
+
+impl<T: WireInput, const MAX: usize> WireInput for List<T, MAX> {}
+impl<T, const MAX: usize> Definite for List<T, MAX> {}
+
+/// To the page it is an array: the limit is Rust's to hold.
+#[cfg(feature = "typescript")]
+impl<T: ts_rs::TS + 'static, const MAX: usize> ts_rs::TS for List<T, MAX> {
+    type WithoutGenerics = Self;
+    type OptionInnerType = Self;
+
+    fn name(config: &ts_rs::Config) -> String {
+        Vec::<T>::name(config)
+    }
+
+    fn inline(config: &ts_rs::Config) -> String {
+        Vec::<T>::inline(config)
+    }
+
+    fn visit_dependencies(visitor: &mut impl ts_rs::TypeVisitor) {
+        Vec::<T>::visit_dependencies(visitor);
+    }
+
+    fn visit_generics(visitor: &mut impl ts_rs::TypeVisitor) {
+        Vec::<T>::visit_generics(visitor);
     }
 }
 

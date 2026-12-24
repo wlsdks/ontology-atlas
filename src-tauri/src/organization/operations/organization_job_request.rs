@@ -8,7 +8,7 @@ use organization_documents::{
 };
 use uuid::Uuid;
 
-use crate::organization::jobs::{AskedJob, CasesAgain, JobFailure, Typed, job_at, jobs_of};
+use crate::organization::jobs::{AskedJob, CaseAgain, CasesAgain, JobFailure, Typed, job_at, jobs_of};
 use crate::organization::reads::Reads;
 use crate::vault::asked_vault::AskedVault;
 
@@ -143,7 +143,7 @@ fn prompt_for(vault: &AskedVault, ask: &JobAsk) -> Result<JobPrompt, RequestFail
             (read.taken, read.total, read.rest)
         }
         AskedCases::Again { cases } => {
-            let cases = cases.cases();
+            let cases: Vec<_> = cases.as_slice().iter().filter_map(CaseAgain::case).collect();
             let total = cases.len();
             (cases, total, "")
         }

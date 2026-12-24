@@ -3,9 +3,7 @@
 //! `organization_documents::rules_file`; the answer is undone as every hand write is, by
 //! `organization_undo_hand_write`.
 
-use atlas_contract::{
-    Definite, FailureClass, FailureCode, PageType, Text, WireInput, lists_codes, wire,
-};
+use atlas_contract::{FailureClass, FailureCode, List, Text, lists_codes, wire};
 use confined_files::VaultRoot;
 use organization_documents::{
     CASES_MAX, HandReceipt, JobCase, KeepRefusal, RulesDocument, RulesFolder, SaidWords, Signature,
@@ -101,42 +99,15 @@ pub(crate) struct CaseAgain {
     note: Option<Typed>,
 }
 
-/// Cases to do again, each number once, and no more than one request takes.
-#[derive(Debug, Deserialize, PageType)]
-#[serde(try_from = "Vec<CaseAgain>")]
-#[ts(crate = "::atlas_contract::for_the_macro::ts_rs")]
-pub(crate) struct CasesAgain(Vec<CaseAgain>);
+/// No more than one request takes.
+pub(crate) type CasesAgain = List<CaseAgain, CASES_MAX>;
 
-impl CasesAgain {
-    pub(super) fn cases(&self) -> Vec<JobCase> {
-        self.0
-            .iter()
-            .filter_map(|case| {
-                JobCase::again(
-                    case.number,
-                    case.text.as_str(),
-                    case.note.as_ref().map(Text::as_str),
-                )
-            })
-            .collect()
+impl CaseAgain {
+    pub(super) fn case(&self) -> Option<JobCase> {
+        let note = self.note.as_ref().map(Text::as_str);
+        JobCase::again(self.number, self.text.as_str(), note)
     }
 }
-
-impl TryFrom<Vec<CaseAgain>> for CasesAgain {
-    type Error = &'static str;
-
-    fn try_from(cases: Vec<CaseAgain>) -> Result<Self, Self::Error> {
-        let numbers: std::collections::BTreeSet<u32> =
-            cases.iter().map(|case| case.number).collect();
-        if cases.len() > CASES_MAX || numbers.len() < cases.len() || numbers.contains(&0) {
-            return Err("too many cases, or two with one number");
-        }
-        Ok(Self(cases))
-    }
-}
-
-impl WireInput for CasesAgain {}
-impl Definite for CasesAgain {}
 
 /// What a person said about a job, as the page sends it.
 #[derive(Debug, Deserialize)]

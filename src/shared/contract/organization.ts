@@ -24,9 +24,7 @@ stop: JobStop | null,
  */
 needs: string | null, };
 
-export type AnswerLines = Array<string>;
-
-export type AskedCases = { "kind": "pasted", text: string, } | { "kind": "again", cases: CasesAgain, };
+export type AskedCases = { "kind": "pasted", text: string, } | { "kind": "again", cases: Array<CaseAgain>, };
 
 /**
  * The job that is asked about.
@@ -82,11 +80,6 @@ used: Array<number>,
  * What the agent thinks may be wrong with following a rule here.
  */
 doubt: string | null, };
-
-/**
- * Cases to do again, each number once, and no more than one request takes.
- */
-export type CasesAgain = Array<CaseAgain>;
 
 /**
  * What each line under a rule is called, in the reader's language.
@@ -269,7 +262,7 @@ run: string,
 /**
  * Every line of the answer so far, in the order they came.
  */
-lines: AnswerLines, };
+lines: Array<string>, };
 
 export type OrganizationJobCopyInput = { vaultPath: AskedVault, jobPath: string, labels: CopyLabels, };
 
