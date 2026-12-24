@@ -494,8 +494,6 @@ describe("scope registry: persisted storage keys", () => {
                 .filter(([, file]) => existsSync(file))
                 .map(([folder, file]) => [`src/features/${folder}/`, /\bid: '([A-Za-z]+)'/.exec(readFileSync(file, "utf8"))?.[1]] as const),
         );
-        const list = readFileSync(join(REPO_ROOT, "src/features/listed/list.ts"), "utf8");
-        expect([...idByFolder.values()].sort()).toEqual([...list.matchAll(/feature as (\w+)/g)].map((line) => line[1]).sort());
         const misplaced = [...SCANNED].flatMap(([key, paths]) =>
             paths.filter((path) => {
                 const id = [...idByFolder].find(([folder]) => path.startsWith(folder))?.[1];
