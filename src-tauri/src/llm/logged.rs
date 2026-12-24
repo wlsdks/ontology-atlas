@@ -78,7 +78,7 @@ pub(super) fn send_logged(
             let closed =
                 llm_audit::record_end(line, &AuditOutcome::not_sent(), llm_audit::END_WAIT);
             return Sent {
-                answer: Err(Failure::Invalid(why.into())),
+                answer: Err(Failure::Invalid(why)),
                 closed,
             };
         }
@@ -100,12 +100,12 @@ pub(super) fn send_logged(
 }
 
 /// The address `post` goes to when `line` names its host and its bytes; else why it stays here.
-fn named_by(line: &AuditReservation, post: &LoggedPost<'_>) -> Result<Address, &'static str> {
+fn named_by(line: &AuditReservation, post: &LoggedPost<'_>) -> Result<Address, String> {
     let address = Address::read(post.url)?;
     if address.host() == line.host() && llm_audit::sha256_hex(post.body) == line.payload_sha256() {
         Ok(address)
     } else {
-        Err("audit-line-mismatch")
+        Err("audit-line-mismatch".into())
     }
 }
 

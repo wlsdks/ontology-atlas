@@ -82,7 +82,7 @@ fn call<'a>(
 }
 
 fn address_of(request: &Request<'_>) -> Result<Address, EmbedError> {
-    Address::read(request.url).map_err(|code| EmbedError::Request(code.into()))
+    Address::read(request.url).map_err(EmbedError::Request)
 }
 
 /// Sent only with a body, as before.

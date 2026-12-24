@@ -4,16 +4,17 @@
 use reqwest::Url;
 
 use super::local_endpoint::refuse_unsafe_authority;
+use crate::coded_error::coded;
 
 /// An address a body may go to: https, or this computer, and no id or password in it.
 pub(super) struct Address(Url);
 
 impl Address {
-    /// `Err` is the code of why nothing is sent there.
-    pub(super) fn read(text: &str) -> Result<Self, &'static str> {
-        let url = Url::parse(text).map_err(|_| "address-unreadable")?;
+    /// `Err` is why, coded: nothing is sent there.
+    pub(super) fn read(text: &str) -> Result<Self, String> {
+        let url = Url::parse(text).map_err(|_| coded("endpoint-invalid-characters", ""))?;
         if !url.username().is_empty() || url.password().is_some() {
-            return Err("endpoint-credentials-in-url");
+            return Err(coded("endpoint-credentials-in-url", ""));
         }
         refuse_unsafe_authority(url.scheme(), &authority(&url))?;
         Ok(Self(url))

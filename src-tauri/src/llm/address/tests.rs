@@ -34,9 +34,13 @@ fn a_body_goes_in_the_clear_only_to_this_computer_and_never_with_a_password() {
             "https://id:word@good.example/",
             "endpoint-credentials-in-url",
         ),
-        ("good.example", "address-unreadable"),
+        ("good.example", "endpoint-invalid-characters"),
     ] {
-        assert_eq!(Address::read(address).err(), Some(code), "{address}");
+        assert_eq!(
+            Address::read(address).err(),
+            Some(code.to_string()),
+            "{address}"
+        );
     }
     for this_computer in [
         "http://localhost:11434/v1",

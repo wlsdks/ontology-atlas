@@ -82,7 +82,7 @@ fn send_chat(
     cancellation: &mut tokio::sync::oneshot::Receiver<()>,
 ) -> Result<ChatEcho, String> {
     construction_request_policy(request)?;
-    let address = Address::read(&request.url).map_err(|code| coded(code, ""))?;
+    let address = Address::read(&request.url)?;
     let call = Call::post(&address, request.body.as_bytes())
         .headers(&request.headers)
         .total(timeout);
