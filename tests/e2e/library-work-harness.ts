@@ -190,7 +190,7 @@ interface HarnessWindow extends Window {
     streamed(): LibraryWorkStreamProgress;
     think(text: string): void;
     mutateSource(path: string, text: string): void;
-    writeFiles(files: Record<string, string>): void;
+    writeFiles(files: Record<string, string | null>): void;
     tool(call: LibraryWorkToolCall): void;
     ask(call: LibraryWorkToolCall): void;
     emitVectorStatus(status: VectorStatus): void;
@@ -250,7 +250,8 @@ export interface LibraryWorkHarness {
   think(page: Page, text: string): Promise<void>;
   mutateSource(page: Page, path: string, text: string): Promise<void>;
   /** Writes every file, then sends one `vault-changed`, as the watcher reports an agent's batch of writes. */
-  writeFiles(page: Page, files: Record<string, string>): Promise<void>;
+  /** Writes the files; one given as null is deleted. */
+  writeFiles(page: Page, files: Record<string, string | null>): Promise<void>;
   /** Reports one tool call in the open turn, or a later status of one it already reported. */
   tool(page: Page, call: LibraryWorkToolCall): Promise<void>;
   /** Asks the person to allow a tool call of the open turn, as the adapter does before it runs one; any number, one after another. */
@@ -412,8 +413,11 @@ export async function installLibraryWorkHarness(
         store(path, content);
         emit("vault-changed", {});
       };
-      const writeFiles = (batch: Record<string, string>) => {
-        for (const [path, content] of Object.entries(batch)) store(path, content);
+      const writeFiles = (batch: Record<string, string | null>) => {
+        for (const [path, content] of Object.entries(batch)) {
+          if (content !== null) store(path, content);
+          else { delete files[path]; delete mtimes[path]; nextMtime += 1; }
+        }
         emit("vault-changed", {});
       };
       const emitRead = () => {

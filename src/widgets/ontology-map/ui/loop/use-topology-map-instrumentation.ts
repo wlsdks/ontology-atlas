@@ -31,6 +31,7 @@ import { describeLastDialFrame, lastDialFrame } from "../../dial/frame/frame";
 import { lastLensMarks, lastLensPlan } from "../frame-draw/lens/lens-frame";
 import type { DialProbe } from "../../dial/dial-shapes";
 import { lastAgentMarks } from "../../flat-graph/agent/agent-plan";
+import { lastArrivals } from "../../flat-graph/arrival/arrival-plan";
 import { requestOntologyMapFrame } from "../frame-loop/use-topology-frame-loop";
 import { readOntologyMapTokensOrNull } from "../../tokens/topology-read-tokens";
 import { radiusForKind } from "../world/geometry/node-radius";
@@ -462,6 +463,7 @@ export function useTopologyMapInstrumentation({
             lens: () => lastLensPlan(),
             /** The agents' marks the last Flat frame drew: each coloured concept, the circles, and the rings on their way. */
             agentMarks: () => lastAgentMarks(),
+            arrivals: () => lastArrivals(),
             /** The lens's marks the last Flat frame drew with: concept, count and rank. */
             lensMarks: () => lastLensMarks(),
             /** Whether the drawn attention motion has landed; cheap enough to poll every frame. */

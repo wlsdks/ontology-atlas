@@ -96,7 +96,7 @@ fn shown_before(part: &Part<'_>, pins: &Pins, asked: Option<&Pins>) -> Option<Sh
             positions,
             seeds: HashMap::new(),
             compact_titles: pins.compact_titles,
-            fitted_at: None,
+            ..Pins::default()
         },
     })
 }
@@ -116,13 +116,22 @@ struct Drawn {
     /// The domains, each with the clearance round its centre.
     domains: Vec<(Point, f64)>,
     boxes: Vec<Bounds>,
+    /// The names drawn beside the marks, which a new member stays off while there is other room.
+    names: Vec<Bounds>,
 }
 
 impl Drawn {
     /// The move that takes a member of the domain at `own`, a disc of radius `r` at `from`, to the
     /// nearest place clear of all of it, on the domain's side of every other one where there is such
     /// a place; `None` when it is clear where it is. O(drawn) for a clear one, else see `least_move`.
-    fn nearest_clear(&self, own: Point, from: Point, r: f64, stop: &Stop<'_>) -> Option<Point> {
+    fn nearest_clear(
+        &self,
+        own: Point,
+        from: Point,
+        r: f64,
+        names: &[Bounds],
+        stop: &Stop<'_>,
+    ) -> Option<Point> {
         let leaves = |r: f64, along: Point, gone: f64| {
             let pairs = (self.discs.iter().chain(&self.domains)).map(|&(to, other)| Pair {
                 from,
@@ -135,7 +144,7 @@ impl Drawn {
                 max_x: from.x + r,
                 max_y: from.y + r,
             };
-            (self.boxes.iter())
+            (self.boxes.iter().chain(names))
                 .filter_map(|&b| leaves_wall_at(stands, b, along, gone))
                 .chain(farthest(pairs, along, gone))
                 .reduce(f64::max)
@@ -258,6 +267,7 @@ struct Beside<'a> {
     loose: &'a Loose,
     frame: FitFrame<'a>,
     scale: Scale,
+    names: &'a [Bounds],
 }
 
 impl Beside<'_> {
@@ -347,6 +357,7 @@ impl Beside<'_> {
                 .collect(),
             domains: Vec::new(),
             boxes: Vec::new(),
+            names: self.names.to_vec(),
         };
         for (one, layout) in self.kept.iter().zip(layouts) {
             let at = one.shown.at;
@@ -404,8 +415,14 @@ impl Beside<'_> {
                 let reach = item_reach(&item, tokens);
                 let clear = self.frame.cap_disc_px * self.scale.members;
                 let r = (reach + tokens.cap_spacing / 2.0).max(clear);
-                let by = drawn
-                    .nearest_clear(own, from, r, grounds.stop)
+                let ground = layout.clusters.get(n).map_or(0.0, |c| c.footprint) + 2.0 * r;
+                let clear_of = |names| drawn.nearest_clear(own, from, r, names, grounds.stop);
+                let inside = |by: &Point| {
+                    hypot(from.x + by.x - own.x, from.y + by.y - own.y) <= ground
+                };
+                let by = clear_of(&drawn.names)
+                    .filter(inside)
+                    .or_else(|| clear_of(&[]))
                     .unwrap_or(ORIGIN);
                 drawn.discs.push((shifted(from, by), r));
                 if by != ORIGIN {
@@ -944,6 +961,7 @@ pub(super) fn as_shown(grounds: &Grounds<'_>, pins: &Pins, frame: FitFrame<'_>) 
             loose: &loose,
             frame,
             scale: s,
+            names: &pins.names,
         };
         beside.make_room(grounds, &mut layouts);
         let crowded = beside.crowded(grounds, &layouts);

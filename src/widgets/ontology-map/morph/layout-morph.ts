@@ -1,6 +1,7 @@
 import type { MapLayoutMark, MapLayoutMarkShape, MapLayoutView } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import { easeMotion } from "@/shared/motion/ease";
 import { MOTION } from "@/shared/motion/tokens";
+import { ownerOf } from "../dial/dial-model";
 import type { DialModel } from "../dial/dial-shapes";
 import { createGlideFrame, planGlide, sampleGlide, type Glide, type GlideFrame, type GlideOptions } from "./glide";
 
@@ -42,10 +43,10 @@ export function chooseLayoutSwitch({
 }
 
 /** The concept each concept sits in: a domain in the project, an element in its capability or its domain. */
-export function containmentParents({ projectId, projects, projectOf, domainOf, capabilityOf }: DialModel): ReadonlyMap<string, string> {
+export function containmentParents(model: DialModel): ReadonlyMap<string, string> {
   const parents = new Map<string, string>();
-  for (const [id, domain] of domainOf) {
-    const parent = id === domain ? (projects.length > 1 ? projectOf.get(id) ?? null : projectId) : capabilityOf.get(id) ?? domain;
+  for (const id of model.domainOf.keys()) {
+    const parent = ownerOf(model, id);
     if (parent !== null) parents.set(id, parent);
   }
   return parents;

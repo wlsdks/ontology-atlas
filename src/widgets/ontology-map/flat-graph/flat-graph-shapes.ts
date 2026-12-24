@@ -170,6 +170,8 @@ export interface FlatGraphLayout {
   clusterByDomain: ReadonlyMap<string, FlatGraphCluster>;
   orphanIds: readonly string[];
   extent: Box;
+  /** The domains without room for what is new in them, to settle once (`flatGraphPins`). */
+  crowded?: readonly string[];
   /** The captions rest: the full title blocks outgrew the area, or their name rows alone showed a clearly larger picture. */
   compactTitles: boolean;
 }
@@ -230,12 +232,12 @@ export interface FittedScales {
 
 export interface FittedLayout extends FlatGraphLayout {
   fittedAt?: FittedScales;
-  /** The domains without room for what is new in them, to settle once (`flatGraphPins`). */
-  crowded?: readonly string[];
 }
 
 /** Pins whose `fittedAt` is set cover every domain, so the rebuild places once at those scales. */
 export interface RememberedPins extends FlatGraphPins {
+  /** Where the names of its concepts stand on the map, in world units. */
+  names?: readonly Box[];
   fittedAt?: FittedScales | null;
 }
 

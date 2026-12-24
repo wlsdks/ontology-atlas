@@ -651,3 +651,37 @@ fn a_crowded_domain_is_named_and_settles_alone() {
         }
     }
 }
+
+/// A new member stays off the names on the map while its domain's ground has other room, and takes
+/// the place it would have had when it has none.
+#[test]
+fn a_new_member_stands_off_the_names_already_drawn() {
+    let mut open = Open::new(&[("main", vec![6, 6])], 0, false);
+    let was = drawn(&open.folder, None);
+    open.add_capabilities(0, 1);
+    let id = open.folder.model.capabilities.last().unwrap().id.clone();
+    let round = |at: Point, by: f64| Bounds {
+        min_x: at.x - by,
+        max_x: at.x + by,
+        min_y: at.y - 10.0,
+        max_y: at.y + 10.0,
+    };
+    let beside = |names: Vec<Bounds>| {
+        let pins = Pins {
+            names,
+            ..sent(&was)
+        };
+        places(&drawn(&open.folder, Some(&pins)))[id.as_str()]
+    };
+    let free = beside(Vec::new());
+    let name = round(free, 60.0);
+    let off = beside(vec![name]);
+    let over = (off.x - free.x).abs() < 60.0 && (off.y - free.y).abs() < 10.0;
+    assert!(!over, "{off:?} lies over the name round {free:?}");
+    let everywhere = Bounds {
+        min_y: -9e4,
+        max_y: 9e4,
+        ..round(free, 9e4)
+    };
+    assert_eq!(beside(vec![everywhere]), free);
+}

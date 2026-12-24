@@ -1,5 +1,6 @@
 import type { DialPlacementState } from "../dial/placement";
-import type { DialCluster, DialItem, DialModel, DialScene, Point } from "../dial/dial-shapes";
+import { isProject } from "../dial/dial-model";
+import type { Box, DialCluster, DialItem, DialModel, DialScene, Point } from "../dial/dial-shapes";
 import { byId } from "./id-order";
 import { directItemId, type FittedLayout, type FittedScales, type FlatGraphLayout, type FlatGraphLayoutTokens, type FlatGraphMemory, type RememberedPins } from "./flat-graph-shapes";
 
@@ -98,11 +99,11 @@ export function holdMainProject(folder: string | null, model: DialModel): DialMo
  * Positions this session already showed. Every project, domain, member and element it still has keeps
  * its place, as do the concepts outside every domain, so a save moves nothing on the map and only
  * what is new looks for room; a concept that comes back is a seed at the place it last had, which the
- * layout takes while it is clear. A domain in `settling` is a pin and a seed at once with its members
+ * layout takes while it is clear. `shownNames` are the names on the map, which a new concept stays off. A domain in `settling` is a pin and a seed at once with its members
  * left out, so the layout sets that star out again and moves it as little as it must. Names measured in another face (the product font arriving
  * after the folder settled) pin nothing, and neither does another folder. Pins are not stored yet.
  */
-export function flatGraphPins(folder: string | null, model: DialModel, face: string, settling: ReadonlySet<string> = NONE_SETTLING): RememberedPins | null {
+export function flatGraphPins(folder: string | null, model: DialModel, face: string, settling: ReadonlySet<string> = NONE_SETTLING, shownNames: ReadonlyMap<string, Box> = NO_NAMES): RememberedPins | null {
   const memory = remembered;
   if (memory === null || memory.face !== face || !isRemembered(folder)) return null;
   const positions = projectPlaces(model, memory);
@@ -130,11 +131,14 @@ export function flatGraphPins(folder: string | null, model: DialModel, face: str
     const at = positions.has(id) ? undefined : memory.gone.get(id);
     if (at) seeds.set(id, at);
   }
+  // A domain's own title is part of its star already.
+  const names = [...shownNames].filter(([id]) => positions.has(id) && !model.domainById.has(id) && !isProject(model, id)).map(([, box]) => box);
   const unchanged = model.domains.every((d) => memory.signatureByDomain.get(d.id) === domainSignature(model, d.id)) && orphans.length === model.orphanIds.length && orphans.length === memory.orphans.size;
-  return { positions, seeds, compactTitles: memory.compactTitles, fittedAt: unchanged ? memory.fittedAt : null };
+  return { positions, seeds, compactTitles: memory.compactTitles, fittedAt: unchanged ? memory.fittedAt : null, names };
 }
 
 const NONE_SETTLING: ReadonlySet<string> = new Set();
+const NO_NAMES: ReadonlyMap<string, Box> = new Map();
 
 /**
  * Remembers a graph only once its folder has settled: a provisional build mid-read never pins the

@@ -52,6 +52,7 @@ import type { MapLayoutMark } from "@/shared/lib/map-canvas/map-layout-morph-sto
 import { readOntologyMapMarks } from "../../morph/map-marks";
 import { useTopologyMapInstrumentation } from "./use-topology-map-instrumentation";
 import type { AgentMotion } from "../../flat-graph/agent/agent-motion";
+import { ArrivalMotion } from "../../flat-graph/arrival/arrival-motion";
 import { useAgentMotion } from "../../flat-graph/agent/use-agent-motion";
 import { useLensMarks } from "../frame-draw/lens/use-lens-marks";
 import { useHeldCamera } from "../camera/held-camera";
@@ -287,11 +288,14 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     domeEvidenceRef.current = domeEvidence ?? null;
     lastActiveMsRef.current = performance.now();
   }, [domeEvidence, lastActiveMsRef]);
-  const flatDialRef = useRef<FlatDialFrameProps>({ labels: null, evidence: null, impactLens: false, selectionImpact: null, lens: null, agent: null, onChange: undefined, sent: null });
+  const flatDialRef = useRef<FlatDialFrameProps>({ labels: null, evidence: null, impactLens: false, selectionImpact: null, lens: null, agent: null, arrival: null, onChange: undefined, sent: null });
   const agentMotion = useAgentMotion(agentMarksFolder, requestOntologyMapFrame);
+  const arrivalMotion = useMemo(() => new ArrivalMotion(requestOntologyMapFrame), []);
   useEffect(() => {
     flatDialRef.current.agent = agentMotion;
-  }, [agentMotion]);
+    flatDialRef.current.arrival = arrivalMotion;
+    return () => arrivalMotion.stop();
+  }, [agentMotion, arrivalMotion]);
   const lensFitIdsRef = useRef<ReadonlySet<string> | null>(null);
   useEffect(() => {
     const dial = flatDialRef.current;
@@ -392,6 +396,9 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     cameraGestureRevisionRef,
     focusLeashPxRef,
     canvasRef,
+    arrivalMotion,
+    agentMarksFolder,
+    lastInputMsRef,
   });
 
   useTopologyViewportLifecycle({

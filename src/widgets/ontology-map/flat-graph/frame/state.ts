@@ -1,3 +1,4 @@
+import type { ArrivalMotion } from "../arrival/arrival-motion";
 import type { Box, DialChordLight, DialEvidenceView, DialFrameInput, DialFrameResult, DialModel, DialPick, DialRowPick, Point } from "../../dial/dial-shapes";
 import type { GraphAttention, GraphLineKind } from "../attention";
 import { emptyArcPath, type ArcPath } from "../marks";
@@ -217,6 +218,8 @@ interface FrameState {
   /** The rooms of the star the reader left while its marks still shrink, else null. */
   closingRooms: ReadonlyMap<string, StarRoom> | null;
   lineKinds: number;
+  /** What the last saves brought, while any of it still shows; null for a frame that draws none. */
+  arrival: ArrivalMotion | null;
 }
 /** One opened star: rooms in world units (`world`) or screen px; a domain star's fixed disc is the domain's, grown with the zoom. */
 interface OpenStarSlot { rooms: ReadonlyMap<string, StarRoom>; world: boolean; domain: boolean; fixedPx: number }

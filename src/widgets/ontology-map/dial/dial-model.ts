@@ -30,6 +30,14 @@ export function dialEvidenceView(model: DialModel, evidence: ReadonlyMap<string,
   return view;
 }
 
+/** The concept that holds `id`: an element's capability, a member's domain, a domain's project. O(1). */
+export function ownerOf({ projectId, projects, projectOf, domainOf, capabilityOf }: DialModel, id: string): string | null {
+  const domain = domainOf.get(id);
+  if (domain === undefined) return null;
+  if (id === domain) return projects.length > 1 ? projectOf.get(id) ?? null : projectId;
+  return capabilityOf.get(id) ?? domain;
+}
+
 export function resolveDialAttention(model: DialModel, hoveredId: string | null, focusedId: string | null): DialAttention {
   const id = focusedId ?? hoveredId;
   const selected = focusedId !== null;

@@ -1,4 +1,5 @@
 import type { MapAnswered, MapStatedRelation } from "@/shared/lib/open-vault/view-layout/map-model-client";
+import type { ArrivalMotion } from "../flat-graph/arrival/arrival-motion";
 import type { AgentMotion } from "../flat-graph/agent/agent-motion";
 import type { NeuralImpact } from "../model/dome-view/neural/impact-spread";
 
@@ -147,6 +148,10 @@ export interface BranchDialInput { labels: DialLabels | null; tokens: DialTokens
 export interface DialWorldInput extends BranchDialInput { graph: import("../flat-graph/flat-graph-shapes").FlatGraphTokens; graphAreaPx?: { width: number; height: number } | null;
   /** Whose remembered places may pin the layout (`flat-graph/scene.ts`); `null` while the map is not told its folder. */
   folder: string | null;
+  /** The domains laid out afresh, their members with them; every other shown place is held. */
+  settling?: ReadonlySet<string>;
+  /** Where the names on the open map stand, by concept, in world units. */
+  shownNames?: ReadonlyMap<string, Box>;
   /** The layout this map already waits for; absent for a world no save can overtake. */
   runningLayout?: import("../flat-graph/running-layout").RunningLayout | null;
 }
@@ -239,6 +244,8 @@ export interface DialFrameInput {
   now: number; reducedMotion: boolean; domainAppear: number;
   /** The agents' marks and their clocks; only Flat draws them. */
   agent?: AgentMotion | null;
+  /** What the last saves brought to the open map; only Flat draws it. */
+  arrival?: ArrivalMotion | null;
 }
 export interface DialFrameResult {
   branchScene?: DialScene; branchMembersAnimating?: boolean;

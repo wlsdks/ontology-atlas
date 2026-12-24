@@ -51,9 +51,9 @@ fn shown(layout: &FlatLayout) -> Pins {
     let positions = layout.positions.iter().chain(&layout.item_at);
     Pins {
         positions: positions.cloned().collect(),
-        seeds: HashMap::new(),
         compact_titles: layout.compact_titles,
         fitted_at: layout.fitted_at,
+        ..Pins::default()
     }
 }
 

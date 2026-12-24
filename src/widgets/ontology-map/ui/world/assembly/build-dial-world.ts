@@ -40,7 +40,7 @@ export function* buildDialWorld(
   const compactTitles = domainTitleBlocks(title, "name");
   yield;
   const frame = { areaPx: input.graphAreaPx ?? null, titles, compactTitles, capDiscPx: paint.capDiscMaxPx, hubPx: hubBlockReachPx({ model, tokens: paint }) };
-  const request = toFlatLayoutRequest(model, input.graph.layout, flatGraphPins(input.folder, model, face), frame);
+  const request = toFlatLayoutRequest(model, input.graph.layout, flatGraphPins(input.folder, model, face, input.settling, input.shownNames), frame);
   const answer = input.runningLayout?.answered(request) ?? flatLayoutSource(request);
   let reply: FlatLayoutReply;
   if (answer instanceof Promise) {

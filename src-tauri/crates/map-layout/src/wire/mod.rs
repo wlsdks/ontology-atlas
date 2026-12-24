@@ -14,7 +14,8 @@
 //! cap disc px and hub px, `u32` title count, each an id and `f64` half width, top and bottom px,
 //! then an optional list of name-row titles in the same shape; then optional pins: `u32` count of
 //! positions, each an id and `f64` x, y; seeds in the same shape; a compact-titles flag; optional
-//! fitted scales. Map entries are written in id order.
+//! fitted scales; `u32` count of drawn names, each a box of `f64` min x, min y, max x, max y. Map
+//! entries are written in id order.
 //!
 //! Fitted scales: `f64` world per px, `f64` member world per px, optional `f64` area width and
 //! optional `f64` area height.

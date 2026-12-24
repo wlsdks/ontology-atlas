@@ -62,6 +62,8 @@ export interface FlatLayoutWirePins {
   seeds: ReadonlyMap<string, FlatLayoutWirePoint>;
   compactTitles: boolean;
   fittedAt?: FlatLayoutWireFittedScales | null;
+  /** The boxes of the names on the map beside its titles, which what is new stays off. */
+  names: readonly { minX: number; minY: number; maxX: number; maxY: number }[];
 }
 
 /** How a Flat map is laid out, whatever its graph. */
@@ -151,6 +153,8 @@ export function writeFlatSettings(conceptPlaces: ReadonlyMap<string, number>, { 
       points(pins.seeds);
       out.flag(pins.compactTitles);
       writeFitted(out, pins.fittedAt ?? null);
+      out.u32(pins.names.length);
+      for (const box of pins.names) for (const side of [box.minX, box.minY, box.maxX, box.maxY]) out.f64(side);
     }
   });
 }

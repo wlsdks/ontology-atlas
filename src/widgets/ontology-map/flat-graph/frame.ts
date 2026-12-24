@@ -6,6 +6,7 @@ import { restArcs, drawnGrowth } from "./marks";
 import { FLAT_MOTION, graphMotionOf, waveDelays } from "./motion";
 import type { FlatGraphLayout, FlatGraphTokens } from "./flat-graph-shapes";
 import { agentPlan } from "./agent/agent-plan";
+import { arrivalLight } from "./arrival/arrival-plan";
 import { paintPlan } from "./frame/paint";
 import { forgetSettledStars } from "./frame/place";
 import { drawnFlowKeys, buildPlan } from "./frame/plan";
@@ -97,6 +98,8 @@ export function paintFlatGraphFrame(input: DialFrameInput, tokens: FlatGraphToke
   motion.advance(attention, input.now, input.reducedMotion, (a) => wavesOf(a, layout));
   const mix = motion.settled ? 1 : Math.min(motion.progress, UNSETTLED_MIX);
   input.agent?.step({ now: input.now, reducedMotion: input.reducedMotion, free: input.freeRect, chrome: input.nameObstacles ?? [], screenOf: input.nodeScreen, homeOf: (id) => input.nodeAt?.(id) ?? layout.positions.get(id) });
+  input.arrival?.step({ now: input.now, reducedMotion: input.reducedMotion, agentChanged: (id) => input.agent?.changed(id) === true });
+  if (attention.selected) input.arrival?.dropLight();
   const built = buildPlan(input, tokens, motion);
   forgetSettledStars(input.focusedNodeId);
   const ground = input.mapTokens.canvasBgNear;
@@ -115,7 +118,7 @@ export function paintFlatGraphFrame(input: DialFrameInput, tokens: FlatGraphToke
     contextOnly: contextMode,
     drawnCount: built.plan.discs.length + built.plan.domains.length + built.plan.dots.length + built.plan.project.length,
     tier: built.tier, alphas: built.alphas, picks: built.picks, rows: built.rows, labelBoxes: built.labelBoxes,
-    light: { attentionKey: attention.key, focused: attention.selected, inkMix: mix, chords: frameChords.items },
+    light: arrivalLight(input.arrival ?? null) ?? { attentionKey: attention.key, focused: attention.selected, inkMix: mix, chords: frameChords.items },
     inkMix: mix, marks: pool, impact: attention.impact,
   };
   recordDialFrame(input, result, {

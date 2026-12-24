@@ -6,6 +6,7 @@ import {
   MOTION,
   MOTION_EASE,
   MOTION_EASE_EXIT,
+  MOTION_EASE_PLACE,
   OVERLAY_SPRING,
   OVERLAY_SPRING_REDUCED,
   STAGGER,
@@ -87,6 +88,11 @@ describe("motion token mirror: CSS ramp and JS copy", () => {
     const nums = raw.match(/[\d.]+/g)?.map(Number) ?? [];
     expect(nums).toHaveLength(4);
     expect([...MOTION_EASE_EXIT]).toEqual(nums);
+  });
+
+  it("the placing easing is a value copy of `--motion-ease-place`", () => {
+    const nums = cssVar("--motion-ease-place").match(/[\d.]+/g)?.map(Number) ?? [];
+    expect([...MOTION_EASE_PLACE]).toEqual(nums);
   });
 
   // The families differ by *direction*, not by name. A cubic-bezier whose second control

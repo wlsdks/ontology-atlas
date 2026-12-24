@@ -192,6 +192,9 @@ pub struct Pins {
     pub seeds: HashMap<String, Point>,
     pub compact_titles: bool,
     pub fitted_at: Option<FittedScales>,
+    /// The boxes of the names on the map beside its titles: a new member stays off them where its
+    /// domain's ground has other room.
+    pub names: Vec<Bounds>,
 }
 
 /// A capability, or a domain's elements outside any capability (`direct`).

@@ -15,7 +15,7 @@ const tokens: FlatLayoutSettings['tokens'] = {
 const graph: MapGraph = { nodes: [concept('domain:a', 'domain'), concept('domain:b', 'domain')], edges: [] };
 const places = conceptPlaces(graph.nodes);
 const pinned = (positions: readonly string[]) =>
-  writeFlatSettings(places, { tokens, frame: null, pins: { positions: new Map(positions.map((id) => [id, { x: id.length, y: 1 }])), seeds: new Map(), compactTitles: false } });
+  writeFlatSettings(places, { tokens, frame: null, pins: { positions: new Map(positions.map((id) => [id, { x: id.length, y: 1 }])), seeds: new Map(), compactTitles: false, names: [] } });
 
 describe('a map request', () => {
   it('writes equal pins filled in another order as equal bytes', () => {
@@ -31,7 +31,7 @@ describe('a map request', () => {
 
   it('names an id the part repeats once, after the concepts', () => {
     const part = writeFlatSettings(places, {
-      tokens, frame: null, pins: { positions: new Map([['domain:gone', { x: 0, y: 0 }]]), seeds: new Map([['domain:gone', { x: 1, y: 1 }]]), compactTitles: false },
+      tokens, frame: null, pins: { positions: new Map([['domain:gone', { x: 0, y: 0 }]]), seeds: new Map([['domain:gone', { x: 1, y: 1 }]]), compactTitles: false, names: [] },
     });
     expect(part.beside).toEqual(['domain:gone']);
   });

@@ -53,7 +53,7 @@ export function toFlatLayoutRequest(
     only: model.only,
     tokens: wireTokens(tokens),
     frame: frame && { areaPx: frame.areaPx, titles: frame.titles, compactTitles: frame.compactTitles, capDiscPx: frame.capDiscPx, hubPx: frame.hubPx },
-    pins: pins && { positions: pins.positions, seeds: pins.seeds, compactTitles: pins.compactTitles, fittedAt: pins.fittedAt ?? null },
+    pins: pins && { positions: pins.positions, seeds: pins.seeds, compactTitles: pins.compactTitles, fittedAt: pins.fittedAt ?? null, names: pins.names ?? [] },
   };
 }
 
