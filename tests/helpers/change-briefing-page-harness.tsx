@@ -15,6 +15,7 @@ import { clearArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory
 import enMessages from '../../messages/en.json';
 import { renderInAppRouter } from './app-router';
 import { createBriefingBridge, type BriefingBridge } from './change-briefing-bridge';
+import { invokeOf, type OperationFakes } from './fake-operations';
 import { FixedLocalVault, type FixedVault } from './fixed-local-vault';
 import { heldVaultThroughRust } from './held-vault-through-rust';
 
@@ -49,10 +50,9 @@ const NOTES = {
 };
 
 /** Native commands outside the briefing fake: the page's other reads answer as an idle folder would. */
-async function idleFolder(command: string): Promise<unknown> {
-  if (command === 'last_work') return { kind: 'unread', why: 'no-history' };
-  return null;
-}
+const idleFolder = async (): Promise<unknown> => null;
+
+const IDLE: OperationFakes = { last_work: () => ({ kind: 'unread', why: 'no-history' }) };
 
 export interface ChangesPage {
   bridge: BriefingBridge;
@@ -75,11 +75,13 @@ export interface ChangesOptions {
   notes?: Record<string, string>;
   /** Wraps the bridge before the first read, for an answer the browser fake does not give. */
   wrap?: (invoke: Invoke) => Invoke;
+  /** Operations of the catalogue, answered in place of Rust. */
+  operations?: OperationFakes;
   /** The Unverified tab the route hands the page; its own screen is proven beside it. */
   unverified?: UnverifiedTab;
 }
 
-export async function openChanges({ mode = 'ready', vault = {}, notes = NOTES, wrap, unverified = NO_UNVERIFIED }: ChangesOptions = {}): Promise<ChangesPage> {
+export async function openChanges({ mode = 'ready', vault = {}, notes = NOTES, wrap, operations = {}, unverified = NO_UNVERIFIED }: ChangesOptions = {}): Promise<ChangesPage> {
   localStorage.clear();
   sessionStorage.clear();
   clearArrivalMemory();
@@ -88,9 +90,10 @@ export async function openChanges({ mode = 'ready', vault = {}, notes = NOTES, w
   localStorage.setItem('ontology-atlas:local-endpoint', JSON.stringify({ baseUrl: 'http://localhost:11434', model: 'fixture-text-model' }));
   // The page's questions about the folder it holds are answered by the app's own Rust code.
   const folder = await heldVaultThroughRust(notes);
-  const bridge = createBriefingBridge((command, args) => (args && 'at' in args ? folder.invoke(command, args) : idleFolder(command)));
+  const bridge = createBriefingBridge((command, args) => (args && 'at' in args ? folder.invoke(command, args) : idleFolder()));
   bridge.probe.mode = mode;
-  if (wrap) bridge.invoke = wrap(bridge.invoke) as typeof bridge.invoke;
+  const others = wrap ? wrap(bridge.invoke) : bridge.invoke;
+  bridge.invoke = invokeOf({ ...IDLE, ...operations }, (command, args) => others(command, args as Record<string, unknown>)) as typeof bridge.invoke;
   native.bridge = bridge;
   const fixed: FixedVault = {
     ...folder.vault(),

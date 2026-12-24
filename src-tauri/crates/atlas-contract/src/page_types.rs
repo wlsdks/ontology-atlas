@@ -1,18 +1,20 @@
 //! The TypeScript file of one domain: every type its operations take or answer, and a map from
-//! each operation's name to its kind, input and output.
+//! each operation's name to its kind, input, output and own failure codes.
 
 use std::any::TypeId;
 use std::collections::BTreeMap;
 
 use ts_rs::{Config, TS, TypeVisitor};
 
-use crate::{Fetch, Operation, Query};
+use crate::{Cue, FailureCode, Fetch, Operation, Query};
 
 /// What a file says so far. Each part is in name order: `ts-rs` keeps what a type depends on in a
 /// set whose order changes from one build to the next.
 pub struct PageTypes {
     config: Config,
     operations_name: &'static str,
+    /// The page's module whose map of that name the operations join.
+    joined: Option<&'static str>,
     imports: BTreeMap<&'static str, Vec<String>>,
     seen: BTreeMap<String, TypeId>,
     declarations: BTreeMap<String, String>,
@@ -25,10 +27,20 @@ impl PageTypes {
         Self {
             config: Config::new().with_large_int("number"),
             operations_name,
+            joined: None,
             imports: BTreeMap::new(),
             seen: BTreeMap::new(),
             declarations: BTreeMap::new(),
             operations: BTreeMap::new(),
+        }
+    }
+
+    /// The operations join the map `operations_name` that `module` declares, so nothing else names this
+    /// file for the page to ask them.
+    pub fn joining(module: &'static str, operations_name: &'static str) -> Self {
+        Self {
+            joined: Some(module),
+            ..Self::new(operations_name)
         }
     }
 
@@ -48,14 +60,28 @@ impl PageTypes {
         self
     }
 
+    /// The codes of `Failure` as the type `name`, for codes that belong to no one operation.
+    #[must_use]
+    pub fn codes<Failure: FailureCode>(mut self, name: &'static str, summary: &str) -> Self {
+        let union = union_of::<Failure>();
+        let declaration = format!("/**\n * {summary}\n */\nexport type {name} = {union};\n");
+        self.declarations.insert(name.to_string(), declaration);
+        self
+    }
+
     #[must_use]
     pub fn query<Q: Query<Input: TS + 'static, Output: TS + 'static>>(self) -> Self {
-        self.operation::<Q, Q::Input, Q::Output>("query")
+        self.operation::<Q, Q::Input, Q::Output, Q::Failure>("query")
     }
 
     #[must_use]
     pub fn fetch<F: Fetch<Input: TS + 'static, Output: TS + 'static>>(self) -> Self {
-        self.operation::<F, F::Input, F::Output>("fetch")
+        self.operation::<F, F::Input, F::Output, F::Failure>("fetch")
+    }
+
+    #[must_use]
+    pub fn cue<C: Cue<Input: TS + 'static>>(self) -> Self {
+        self.operation::<C, C::Input, (), C::Failure>("cue")
     }
 
     /// The names of the operations, sorted.
@@ -68,14 +94,34 @@ impl PageTypes {
         let mut parts = vec![format!(
             "// Generated from the Rust types; do not edit. Regenerate with\n// `{command}`.\n"
         )];
+        let is_named = |name: &String| {
+            let mut texts = self.declarations.values().chain(self.operations.values());
+            texts.any(|text| words_of(text).any(|word| word == name))
+        };
         for (from, names) in &self.imports {
+            let names: Vec<_> = names
+                .iter()
+                .filter(|name| is_named(name))
+                .cloned()
+                .collect();
+            if names.is_empty() {
+                continue;
+            }
             let names = names.join(", ");
             parts.push(format!("import type {{ {names} }} from '{from}';\n"));
         }
         if !self.operations.is_empty() {
             let rows: String = self.operations.values().map(String::as_str).collect();
             let name = self.operations_name;
-            parts.push(format!("export interface {name} {{\n{rows}}}\n"));
+            parts.push(match self.joined {
+                None => format!("export interface {name} {{\n{rows}}}\n"),
+                Some(module) => {
+                    let rows = rows.replace("\n  ", "\n    ");
+                    format!(
+                        "declare module '{module}' {{\n  interface {name} {{\n  {rows}  }}\n}}\n"
+                    )
+                }
+            });
         }
         parts.extend(self.declarations.values().cloned());
         let mut text = String::new();
@@ -86,7 +132,12 @@ impl PageTypes {
         text
     }
 
-    fn operation<Asked: Operation, Input: TS + 'static, Output: TS + 'static>(
+    fn operation<
+        Asked: Operation,
+        Input: TS + 'static,
+        Output: TS + 'static,
+        Failure: FailureCode,
+    >(
         mut self,
         kind: &str,
     ) -> Self {
@@ -99,8 +150,9 @@ impl PageTypes {
         self.reach::<Output>();
         let input = Input::name(&self.config);
         let output = Output::name(&self.config);
+        let code = union_of::<Failure>();
         let row = format!(
-            "  /** {summary} */\n  {name}: {{ kind: '{kind}'; input: {input}; output: {output} }};\n"
+            "  /** {summary} */\n  {name}: {{ kind: '{kind}'; input: {input}; output: {output}; code: {code} }};\n"
         );
         self.operations.insert(name, row);
         self
@@ -127,6 +179,23 @@ impl PageTypes {
         self.declarations.insert(name, declaration);
         T::visit_dependencies(&mut Declares(self));
     }
+}
+
+/// `'log-changed' | 'log-unreadable'`, or `never` for a failure that cannot be.
+fn union_of<Failure: FailureCode>() -> String {
+    let codes: Vec<_> = Failure::codes()
+        .into_iter()
+        .map(|code| format!("'{code}'"))
+        .collect();
+    if codes.is_empty() {
+        "never".to_string()
+    } else {
+        codes.join(" | ")
+    }
+}
+
+fn words_of(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
 }
 
 fn is_one_sentence(text: &str) -> bool {

@@ -12,7 +12,6 @@
  * artifacts expire after the repository's one-day retention.
  */
 import { spawnSync } from "node:child_process";
-import { pathToFileURL } from "node:url";
 
 import { listWorkflowRuns } from "./release-run-gate.mjs";
 import { WHOLE_RUN_TITLE, fullBrowserRunKind } from "../lib/landing/pr-land/main-health.mjs";
@@ -168,6 +167,6 @@ function main() {
   );
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (import.meta.main) {
   main();
 }

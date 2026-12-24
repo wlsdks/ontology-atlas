@@ -18,40 +18,53 @@ export interface ${domain}Operations {
 ${operation}}
 ${rest}`;
 
-const list = (type, name) => `use act_door::CatalogueBuilder;
-
-use super::reads::Reads;
+const list = (type, name) => `use super::reads::Reads;
 
 #[cfg(test)]
 mod generated_types_tests;
-mod ${name};
 
-use ${name}::${type};
-
-pub(crate) fn register(catalogue: &mut CatalogueBuilder, reads: &Reads) {
-    catalogue.fetch::<${type}>(reads.clone());
+act_door::operations! {
+    pub(crate) register for Reads;
+    fetch ${name}::${type};
 }
 `;
-const types = (type) => `fn page_types() -> PageTypes {\n    PageTypes::new("Operations")\n        .fetch::<${type}>()\n}\n`;
 
 const FILES = {
   'src/shared/contract/shelf-facts.ts': contract(
     'ShelfFacts',
-    "  /** The books of one shelf, in their order. */\n  shelf_books: { kind: 'fetch'; input: ShelfBooksInput; output: Array<ShelfBook> | null };\n",
+    "  /** The books of one shelf, in their order. */\n  shelf_books: { kind: 'fetch'; input: ShelfBooksInput; output: Array<ShelfBook> | null; code: 'shelf-gone' };\n",
     '\nexport type ShelfBook = { title: string, loan: Loan | null, };\n\nexport type Loan = { dueMs: number, };\n\nexport type ShelfBooksInput = { shelfPath: string, };\n',
   ),
-  'src/shared/contract/reading-room.ts': contract('ReadingRoom', "  /** The seats beside each shelf. */\n  room_seats: { kind: 'query'; input: RoomSeatsInput; output: number };\n", '\nexport type RoomSeatsInput = Record<symbol, never>;\n'),
-  'src/shared/lib/atlas-client/call.ts': "import { invoke } from '@tauri-apps/api/core';\n\nimport type { ShelfFactsOperations } from '@/shared/contract/shelf-facts';\nimport type { ReadingRoomOperations } from '@/shared/contract/reading-room';\n\ntype Operations = ShelfFactsOperations & ReadingRoomOperations;\n",
+  'src/shared/contract/reading-room.ts': contract('ReadingRoom', "  /** The seats beside each shelf. */\n  room_seats: { kind: 'query'; input: RoomSeatsInput; output: number; code: never };\n", '\nexport type RoomSeatsInput = Record<symbol, never>;\n'),
+  'src/shared/lib/atlas-client/call.ts': "import { invoke } from '@tauri-apps/api/core';\n\nimport type { ShelfFactsOperations } from '@/shared/contract/shelf-facts';\nimport type { ReadingRoomOperations } from '@/shared/contract/reading-room';\n\nexport interface Operations extends ShelfFactsOperations, ReadingRoomOperations {}\n",
   'src-tauri/shrinking-lists.toml': 'commands = [\n  "read_shelf_text",\n]\n\nkept_names = [\n  "read_shelf_text",\n]\n',
   'src-tauri/Cargo.toml': '[workspace]\nmembers = [\n  "crates/desk-rules",\n  "crates/desk-care",\n]\n\n[workspace.package]\nedition = "2024"\n\n[dependencies]\ndesk-rules = { path = "crates/desk-rules" }\nurl = "2"\n\n[target.\'cfg(unix)\'.dependencies.libc]\nversion = "0.2"\n',
   'src-tauri/src/lib.rs': 'mod desks;\nmod shelf_facts;\n\nfn register_operations(app: &App, catalogue: &mut CatalogueBuilder) {\n    shelf_facts::operations::register(catalogue, &shelf_facts::reads::Reads);\n}\n',
   'src-tauri/src/desks.rs': 'use std::fmt;\n\nmod drawers;\n',
   'src-tauri/src/shelf_facts/operations.rs': list('ShelfBooks', 'shelf_books'),
   'src-tauri/src/shelf_facts/operations/shelf_books.rs': 'const NAME: &str = "shelf_books";\n',
-  'src-tauri/src/shelf_facts/operations/generated_types_tests.rs': types('ShelfBooks'),
+  'src-tauri/src/shelf_facts/operations/generated_types_tests.rs': 'fn the_committed_typescript_matches_the_rust_types() {}\n',
   'src-tauri/src/compositions/reading_room/operations.rs': list('RoomSeats', 'room_seats'),
   'src-tauri/src/compositions/reading_room/operations/room_seats.rs': 'const NAME: &str = "room_seats";\n',
-  'src-tauri/src/compositions/reading_room/operations/generated_types_tests.rs': types('RoomSeats'),
+  'src-tauri/src/compositions/reading_room/operations/generated_types_tests.rs': 'fn the_committed_typescript_matches_the_rust_types() {}\n',
+  'src/features/planted-lamp/feature.ts': "export const feature: Feature<'plantedLamp'> = { id: 'plantedLamp' };\n",
+  'src/features/bookmarks/contract.ts': `// Generated from the Rust types; do not edit. Regenerate with
+// \`ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types\`.
+
+declare module '@/shared/lib/atlas-client/call' {
+  interface Operations {
+    /** The kept places. */
+    kept_places: { kind: 'query'; input: KeptPlacesInput; output: Loan; code: never };
+  }
+}
+
+export type KeptPlacesInput = Record<symbol, never>;
+
+export type Loan = { page: number, };
+`,
+  'src-tauri/src/features.rs': 'features! {\n    bookmarks;\n}\n',
+  'src-tauri/src/features/bookmarks/operations.rs': 'use super::Needs;\n\nact_door::operations! {\n    pub(crate) register for Needs;\n    query kept_places::KeptPlaces;\n}\n',
+  'src-tauri/src/features/bookmarks/operations/kept_places.rs': 'const NAME: &str = "kept_places";\n',
   'src-tauri/src/compositions.rs': 'pub(crate) mod reading_room;\n',
   'src-tauri/crates/desk-rules/Cargo.toml': '[package]\nname = "desk-rules"\n\n[package.metadata.atlas]\nkind = "rule"\n',
   'src-tauri/crates/desk-care/Cargo.toml': '[package]\nname = "desk-care"\n\n[package.metadata.atlas]\nkind = "service"\ndomain = "machine"\n\n[dependencies]\nserde = { version = "1", features = ["derive"] }\n\n[lints]\nworkspace = true\n',

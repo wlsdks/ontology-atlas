@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import enMessages from "../../../../messages/en.json";
 import koMessages from "../../../../messages/ko.json";
 import type { VaultDoc } from "@/entities/docs-vault";
-import type { AgentActivityStatus } from "@/entities/vault-session";
+import { NO_HEARTBEAT, heartbeatStatus } from "@/tests/helpers/agent-heartbeat";
 import type { DocumentProblems } from "@/shared/lib/open-vault/validation-protocol";
 import type { NewNodeRequest } from "@/shared/lib/vault-folder/native-vault/tauri-vault-edit";
 import { DocFrontmatterBlock, propertyCountOf, type DocFrontmatterBlockProps } from "./DocFrontmatterBlock";
@@ -432,40 +432,6 @@ describe("DocFrontmatterBlock code location section", () => {
 });
 
 describe("DocFrontmatterBlock — last-edit provenance", () => {
-  function emptyAgentActivityStatus(): AgentActivityStatus {
-    return {
-      sourcePath: ".ontology-atlas/agent-activity.json",
-      exists: false,
-      valid: false,
-      stale: false,
-      ageMs: null,
-      heartbeat: null,
-      errorMessage: null,
-    };
-  }
-
-  function freshHeartbeatStatus(): AgentActivityStatus {
-    return {
-      ...emptyAgentActivityStatus(),
-      exists: true,
-      valid: true,
-      stale: false,
-      ageMs: 1000,
-      heartbeat: {
-        agent: "claude-code",
-        state: "editing",
-        focus: {
-          summary: "working",
-          ontologySlug: "capabilities/cli-developer-entry",
-          files: [],
-        },
-        plan: [],
-        evidence: { mcp: [], source: [], codegraph: [], verification: [] },
-        updatedAt: new Date(Date.now() - 3 * 60_000).toISOString(),
-      },
-    };
-  }
-
   it("renders no subject row when neither a heartbeat nor a self-edit record exists (no fabrication)", () => {
     render(
       <IntlProvider locale="ko" messages={koMessages}>
@@ -478,7 +444,7 @@ describe("DocFrontmatterBlock — last-edit provenance", () => {
   it("renders the AI agent subject when a fresh heartbeat names this doc", () => {
     render(
       <IntlProvider locale="ko" messages={koMessages}>
-        <Sheet doc={doc} agentActivityStatus={freshHeartbeatStatus()} />
+        <Sheet doc={doc} agentActivityStatus={heartbeatStatus({ concept: "capabilities/cli-developer-entry", updatedAt: new Date(Date.now() - 3 * 60_000).toISOString() })} />
       </IntlProvider>,
     );
     const row = screen.getByTestId("last-edit-subject-row");
@@ -492,7 +458,7 @@ describe("DocFrontmatterBlock — last-edit provenance", () => {
       <IntlProvider locale="ko" messages={koMessages}>
         <Sheet
           doc={doc}
-          agentActivityStatus={emptyAgentActivityStatus()}
+          agentActivityStatus={NO_HEARTBEAT}
           selfEditTimestamps={selfEditTimestamps}
         />
       </IntlProvider>,
@@ -506,7 +472,7 @@ describe("DocFrontmatterBlock — last-edit provenance", () => {
     const changingDoc = { ...doc, mtime: 1000 };
     const { rerender } = render(
       <IntlProvider locale="ko" messages={koMessages}>
-        <Sheet doc={changingDoc} agentActivityStatus={emptyAgentActivityStatus()} />
+        <Sheet doc={changingDoc} agentActivityStatus={NO_HEARTBEAT} />
       </IntlProvider>,
     );
     expect(screen.queryByTestId("mtime-conflict-badge")).not.toBeInTheDocument();
@@ -514,7 +480,7 @@ describe("DocFrontmatterBlock — last-edit provenance", () => {
     // Simulates the poller picking up an external edit while the panel stays mounted.
     rerender(
       <IntlProvider locale="ko" messages={koMessages}>
-        <Sheet doc={{ ...changingDoc, mtime: 2000 }} agentActivityStatus={emptyAgentActivityStatus()} />
+        <Sheet doc={{ ...changingDoc, mtime: 2000 }} agentActivityStatus={NO_HEARTBEAT} />
       </IntlProvider>,
     );
     expect(screen.getByTestId("mtime-conflict-badge")).toBeInTheDocument();
@@ -527,7 +493,7 @@ describe("DocFrontmatterBlock — last-edit provenance", () => {
       <IntlProvider locale="ko" messages={koMessages}>
         <Sheet
           doc={changingDoc}
-          agentActivityStatus={emptyAgentActivityStatus()}
+          agentActivityStatus={NO_HEARTBEAT}
           selfEditTimestamps={new Map()}
         />
       </IntlProvider>,
@@ -536,7 +502,7 @@ describe("DocFrontmatterBlock — last-edit provenance", () => {
       <IntlProvider locale="ko" messages={koMessages}>
         <Sheet
           doc={{ ...changingDoc, mtime: 2000 }}
-          agentActivityStatus={emptyAgentActivityStatus()}
+          agentActivityStatus={NO_HEARTBEAT}
           selfEditTimestamps={selfEditTimestamps}
         />
       </IntlProvider>,

@@ -1,7 +1,7 @@
 [package]
 name = "machine-calls"
 version = "0.1.0"
-description = "The only code that lists, signals or measures the processes of this computer"
+description = "The only code that lists, signals or measures the processes of this computer, and where its programs are found"
 edition.workspace = true
 rust-version.workspace = true
 license = "MIT"

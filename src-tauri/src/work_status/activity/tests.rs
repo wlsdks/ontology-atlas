@@ -406,8 +406,8 @@ impl Pair {
         argument: &str,
         limit: Duration,
     ) -> Result<super::WorktreeActivity, Late> {
-        crate::git::stand_in::git_that_never_finishes(&self.stand_ins, argument);
-        let _installed = crate::git::stand_in::install(&self.stand_ins, limit);
+        crate::test_git::stand_in::git_that_never_finishes(&self.stand_ins, argument);
+        let _installed = crate::test_git::stand_in::install(&self.stand_ins, limit);
         self.read_within(limit)
     }
 
@@ -427,7 +427,7 @@ fn a_base_git_cannot_read_hides_no_uncommitted_file() {
     let pair = Pair::new();
     commit(&pair.main, "later.md", "base moves on");
     let base = git(&pair.main, &["rev-parse", "HEAD"]);
-    let pipe = crate::git::test_support::PlantedPipe::over(&pair.main, &base);
+    let pipe = crate::test_git::PlantedPipe::over(&pair.main, &base);
     let read = pair
         .read_within(Duration::from_secs(3))
         .expect("the files are answered in time");

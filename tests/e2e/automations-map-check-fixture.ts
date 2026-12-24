@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { createTranslator } from "use-intl";
 
-import type { FinishedMapCheck, KeptMapCheckFinding } from "../../src/entities/library-round/model/map-check-result";
 import { roundFingerprint, type MapCheckSchedule } from "../../src/entities/library-round/model/round-record";
 import type { MapCheckFinding, MapCheckResult } from "../../src/shared/lib/automations/tauri-map-check";
 import { MACHINE_APPROVALS_STORAGE_KEY, serializeApprovals } from "../../src/shared/lib/connectors/machine-approvals-format";
+import type { AnswerOf, OperationFakes } from "../helpers/fake-operations";
 import { seedFirstRunSeen } from "./first-run-seed";
 import type { FinishedWork } from "../../src/shared/contract/git";
 import { installDesktopBridge } from "./rounds-desktop-bridge";
@@ -28,12 +28,6 @@ export const BILLING: MapCheckFinding = { conceptId: "domains/billing", rule: "d
 
 export function checkResult(findings: MapCheckFinding[], change: Partial<MapCheckResult> = {}): MapCheckResult {
   return { outcome: "checked", branch: "main", concepts: 84, compared: 84, notDated: 0, leftOut: [], partlyListed: false, hasCode: true, findings, totalFindings: findings.length, wallMs: 2_000, cpuMs: 6_000, ...change };
-}
-
-export function finishedCheck(findings: MapCheckFinding[], newPaths: readonly string[] = [], change: Partial<FinishedMapCheck> = {}): FinishedMapCheck {
-  const kept: KeptMapCheckFinding[] = findings.map((finding) => ({ ...finding, isNew: newPaths.includes(finding.path) }));
-  return { v: 1, id: "seeded", endedAt: "2026-12-16T18:00:02.000Z", branch: "main", otherBranch: null, concepts: 84, compared: 84, notDated: 0, leftOut: [], partlyListed: false, hasCode: true,
-    totalFindings: kept.length, tooMany: false, isFirst: false, newKnown: true, findings: kept, ...change };
 }
 
 const concept = (kind: string, title: string, extra: string[] = []) => ["---", `kind: ${kind}`, `title: ${title}`, ...extra, "---", "", `${title}.`, ""].join("\n");
@@ -95,7 +89,18 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
     const moved = { [stalePath]: dated("2026-12-10T09:00:00.000Z") };
     const history = { documents: moved, cited: moved, others: dated("2026-11-01T09:00:00.000Z") };
     const base = stub.__TAURI_INTERNALS__.invoke;
+    const reads: OperationFakes = {
+      vault_finished_check: async (input) => {
+        if (state.holdResult) await held();
+        return (await base("vault_finished_check", input)) as AnswerOf<"vault_finished_check">;
+      },
+      last_work: async () => {
+        if (!state.inGit) return { kind: "unread", why: "no-history" };
+        return lastWork ? { kind: "found", work: lastWork.work } : { kind: "no-code", passedOver: 1 };
+      },
+    };
     stub.__TAURI_INTERNALS__.invoke = async (command, args = {}) => {
+      if (Object.hasOwn(reads, command)) return (reads as Record<string, (input: unknown) => Promise<unknown>>)[command]!(args);
       switch (command) {
         case "git_recheck_state":
           return {
@@ -103,9 +108,6 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
             hold: state.inGit && branch === "main" ? { reason: "branch", detail: branch } : null,
             ...(state.inGit && args.listed ? { standing: { parts: (args.listed as { document: string; source: string | null; path: string }[]).map(({ document, source, path }) => ({ document, source, head: commit, codeHead: commit, files: [path], isListed: !stub.__roundsStubFiles[document]?.includes(`evidence_checked: ${commit}`), changes: null })) } } : {}),
           };
-        case "last_work":
-          if (!state.inGit) return { kind: "unread", why: "no-history" };
-          return lastWork ? { kind: "found", work: lastWork.work } : { kind: "no-code", passedOver: 1 };
         case "git_source_briefing_patch": {
           const patch = lastWork?.patches[String(args.path)];
           return { status: patch === undefined ? "unavailable" : "measured", patch: patch ?? "", truncated: false };
@@ -139,10 +141,6 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
           if (state.hold) await held();
           if (state.failure) throw state.failure;
           return state.answer;
-        case "read_vault_text_file":
-        case "read_vault_binary_file":
-          if (state.holdResult && args.relativePath === ".ontology-atlas/map-check-result.json") await held();
-          return base(command, args);
         case "write_vault_text_file":
           if (state.refuseResult && args.relativePath === ".ontology-atlas/map-check-result.json") throw new Error("denied");
           return base(command, args);

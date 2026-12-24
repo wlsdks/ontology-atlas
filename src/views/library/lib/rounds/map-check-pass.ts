@@ -6,9 +6,11 @@ import {
   type MapCheckRun,
   type MapCheckSchedule,
   mapCheckLedgerLine,
+  WRITTEN_BY_NEWER_ATLAS,
 } from "@/entities/library-round";
 import { finishMapCheck, mapCheckCounts, newMapCheckIdentities } from "@/features/library-rounds";
 import type { MapCheckOutcome, MapCheckResult } from "@/shared/lib/automations/tauri-map-check";
+import { parseNativeError } from "@/shared/lib/desktop-shell/native-error";
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 const FOLDER_UNREADABLE = "map-check-folder-unreadable";
@@ -41,15 +43,12 @@ export async function runMapCheckPass(pass: MapCheckPass): Promise<MapCheckLedge
   const check = ended.end === "checked" ? ended.check : null;
   const endedAt = check?.endedAt ?? new Date().toISOString();
   const run: MapCheckRun = {
-    v: 1,
     id: pass.passId,
     roundId: pass.schedule.id,
     roundName: pass.schedule.name,
-    kind: "mapCheck",
     trigger: pass.trigger,
     startedAt: pass.startedAt.toISOString(),
     endedAt,
-    outcome: check ? "checked" : "notChecked",
     end: ended.end,
     counts: check ? mapCheckCounts(check) : null,
     branch: ended.result?.branch ?? null,
@@ -87,8 +86,9 @@ async function endOfCheck({ check, stop, finished, aborted, passId }: MapCheckPa
   const next = finishMapCheck({ result, previous, id: passId, endedAt: new Date() });
   try {
     await finished.replace(next);
-  } catch {
-    return { end: "failedRecord", result };
+  } catch (error) {
+    const { code } = parseNativeError(error);
+    return code === WRITTEN_BY_NEWER_ATLAS ? { end: "failedRecord", result, detail: code } : { end: "failedRecord", result };
   }
   return { end: "checked", result, check: next };
 }

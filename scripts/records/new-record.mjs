@@ -72,7 +72,7 @@ export const usage = () => `Usage:
   node scripts/records/new-record.mjs --kind=change --date=YYYY-MM-DD --slug=<slug> --category=<category> (--body=<text>|--input=<file>)
   node scripts/records/new-record.mjs --kind=release --date=YYYY-MM-DD --version=vX.Y.Z --title=<title> --changes=<uuid,uuid>`;
 
-if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.main) {
   try {
     const argv = process.argv.slice(2);
     if (argv.includes('--help') || argv.includes('-h')) { console.log(usage()); process.exit(0); }

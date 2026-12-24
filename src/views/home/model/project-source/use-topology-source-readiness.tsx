@@ -1,3 +1,4 @@
+import { workDecisionsOf } from "@/shared/lib/agent-activity/agent-work";
 import type { useTopologyPreferences } from "../use-topology-preferences";
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
 
@@ -32,14 +33,14 @@ export function useTopologySourceReadiness({ topologyVaultReadModel, topologyPre
         bindingCardinality: projectSource.view?.bindingCardinality ?? null,
         measuredAt: projectSource.view?.measuredAt ?? null,
         proposalSettled: projectSource.proposalSettled,
-        acpWorkReceipts: vault.acpWorkReceipts,
+        workDecisions: workDecisionsOf(vault.agentWork),
       }),
     [
       sourceProjectSlug,
       projectSource.view?.bindingCardinality,
       projectSource.view?.measuredAt,
       projectSource.proposalSettled,
-      vault.acpWorkReceipts,
+      vault.agentWork,
     ],
   );
   const projectSourceReadiness = useProjectSourceReadiness({

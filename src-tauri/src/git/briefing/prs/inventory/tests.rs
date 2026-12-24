@@ -607,26 +607,20 @@ fn rejects_nonpublic_or_unidentified_repository_before_any_page_request() {
 
 #[test]
 fn transport_uses_an_explicit_anonymous_get_without_redirects_or_proxy() {
-    use crate::llm::http::{Method, Redirects, Route};
     let headers = super::response::github_headers();
-    let call = public_call(
+    let request = public_request(
         "https://api.github.com/repos/owner/repo",
         &headers,
         Duration::from_secs(15),
         2_097_152,
     );
-    assert_eq!(call.method, Method::Get);
-    assert!(call.body.is_none());
-    assert_eq!(call.route, Route::Direct);
-    assert_eq!(call.redirects, Redirects::Refuse);
-    assert!(call.https_only);
-    assert_eq!(call.max_body, 2_097_152);
+    let described = request.described();
     assert!(
-        !call
-            .headers
-            .iter()
-            .any(|(name, _)| name.eq_ignore_ascii_case("authorization"))
+        described.starts_with("Get Direct Refuse https_only=true max_body=2097152 headers=["),
+        "{described}"
     );
+    assert!(described.ends_with("body=None"), "{described}");
+    assert!(!described.to_ascii_lowercase().contains("authorization"));
 }
 
 #[test]

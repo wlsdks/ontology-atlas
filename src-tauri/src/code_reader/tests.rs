@@ -38,7 +38,7 @@ impl Fixture {
             .iter()
             .map(|(slug, root)| {
                 let root_text = root.to_string_lossy();
-                let id = crate::source_digest(&[b"folder", root_text.as_bytes()]);
+                let id = ::project_source::source_digest(&[b"folder", root_text.as_bytes()]);
                 json!({"projectSlug":slug,"sourceId":id,"rootPath":root_text,"kind":"folder","boundAt":"2026-11-24","receipt":{"projectSlug":slug,"sourceId":id,"sourceKind":"folder"}})
             })
             .collect();
@@ -316,7 +316,7 @@ fn a_binding_in_any_folder_of_the_vault_cannot_name_a_hidden_root() {
     fs::create_dir_all(decoy.join(".ontology-atlas")).unwrap();
     let root = f.repo.join(".git");
     let root_text = root.to_string_lossy();
-    let id = crate::source_digest(&[b"folder", root_text.as_bytes()]);
+    let id = ::project_source::source_digest(&[b"folder", root_text.as_bytes()]);
     fs::write(
         decoy.join(BINDINGS_FILE),
         json!({"contractVersion":1,"bindings":[{"projectSlug":"x","sourceId":id,"rootPath":root_text,"kind":"folder","boundAt":"2026-11-24","receipt":{"projectSlug":"x","sourceId":id,"sourceKind":"folder"}}]}).to_string(),

@@ -5,7 +5,6 @@ import type { RoundRecord, RoundUndone } from "@/entities/library-round";
 import { buildFailedPassEntry, buildFinishedPassEntry, buildWrittenPagesLogLine, changedSourcesOf, type PassEntryStart } from "./round-pass-entry";
 
 const start: PassEntryStart = {
-  v: 1,
   id: "pass-1",
   roundId: "round-1",
   roundName: "Nightly",

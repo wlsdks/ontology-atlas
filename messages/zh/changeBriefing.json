@@ -63,6 +63,7 @@
     "checkNone": "这个文件夹还没有完成过检查。上面的列表来自 Git；提到已删除文件的文档和落后的说明，会在第一次检查后出现。",
     "scheduleCheck": "安排每晚检查",
     "checkFailed": "无法读取上次检查的结果。请打开“自动化”并按“立即运行”。",
+    "checkNewer": "上次检查的结果由较新的 Atlas 写入，因此此 Atlas 无法读取并保留原样。更新 Atlas 后即可在这里查看。",
     "checkFrom": "{date} 的检查结果",
     "checkPartial": "那次检查中有 {count, number} 个概念无法对照。",
     "checkPartlyListed": "那次检查中有些文件夹没有读取，所以没有对照其中的概念。",

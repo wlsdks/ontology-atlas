@@ -3,7 +3,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import { auditMarkdownEntries } from './inventory.mjs';
 
@@ -118,8 +117,7 @@ export function runMarkdownLanguageCheck({ root = process.cwd(), json = false } 
   return { audit, errors, exitCode: errors.length === 0 ? 0 : 1 };
 }
 
-const invokedPath = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : null;
-if (invokedPath === import.meta.url) {
+if (import.meta.main) {
   const result = runMarkdownLanguageCheck({ json: process.argv.includes('--json') });
   process.exitCode = result.exitCode;
 }

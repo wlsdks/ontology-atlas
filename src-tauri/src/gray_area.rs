@@ -6,15 +6,18 @@ mod left_out;
 mod rpc;
 pub(crate) mod scope;
 
+use crate::git::verify_identity;
+use crate::vault::project_binding::{BoundSource, resolve_binding, resolve_binding_metadata};
+use crate::vault::read::read_text_without_links;
 use left_out::CheckedVault;
 use rpc::EvidenceReader;
 use scope::{
-    digest, excerpt_source_path, observe_scoped_source, read_text, resolve_binding,
-    safe_source_path, source_witness, vault_digest, verify_identity,
+    digest, excerpt_source_path, observe_scoped_source, safe_source_path, source_witness,
+    vault_digest,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::Path;
 
 const MAX_FILES: usize = 2000;
@@ -152,7 +155,7 @@ fn read_evidence(
     checked: &CheckedVault<'_>,
     project_slug: String,
     selected_uids: Vec<String>,
-    binding: scope::BoundSource,
+    binding: BoundSource,
     body_digest: String,
 ) -> Result<Value, String> {
     let mut reader = EvidenceReader::start(checked.folder(), &scope::SourceObservation::empty())?;
@@ -281,7 +284,7 @@ fn read_evidence(
         .iter()
         .map(|path| source_witness(&binding.root, &source, path))
         .collect();
-    let drift = read_drift(vault_path, &binding.root.to_string_lossy(), &documents);
+    let drift = read_drift(vault_path, &binding, &documents)?;
     let basis = EvidenceBasis {
         project_slug,
         selected_uids,
@@ -364,7 +367,7 @@ fn imports_limited(files_scanned: u64, inventory_files: usize) -> bool {
     files_scanned >= MAX_FILES as u64 && inventory_files > MAX_FILES
 }
 
-fn read_drift(vault: &str, source: &str, docs: &[Value]) -> Vec<Value> {
+fn read_drift(vault: &str, connected: &BoundSource, docs: &[Value]) -> Result<Vec<Value>, String> {
     let doc_paths: Vec<_> = docs
         .iter()
         .map(|n| format!("{}.md", string(n, "slug")))
@@ -374,28 +377,14 @@ fn read_drift(vault: &str, source: &str, docs: &[Value]) -> Vec<Value> {
         .map(|n| string(n, "path").to_string())
         .filter(|p| !p.is_empty())
         .collect();
-    let dates = |root: &str, repo_paths, vault_paths| -> HashMap<String, String> {
-        crate::git::evidence::git_paths_last_change(root, repo_paths, vault_paths)
-            .ok()
-            .and_then(|r| serde_json::to_value(r).ok())
-            .and_then(|r| r.as_array().cloned())
-            .unwrap_or_default()
-            .iter()
-            .filter_map(|r| {
-                r.get("lastChangedAt")
-                    .and_then(Value::as_str)
-                    .map(|date| (string(r, "path").into(), date.into()))
-            })
-            .collect()
-    };
-    let doc_dates = dates(vault, &[], &doc_paths);
-    let source_dates = dates(source, &source_paths, &[]);
-    docs.iter().filter_map(|doc| {
+    let doc_dates = crate::git::note_dates(vault, &doc_paths).map_err(|_| "vault_unavailable")?;
+    let source_dates = crate::git::code_dates(connected, &source_paths)?;
+    Ok(docs.iter().filter_map(|doc| {
         let slug = string(doc,"slug"); let path = string(doc,"path");
         let before = doc_dates.get(&format!("{slug}.md"))?; let after = source_dates.get(path)?;
         let before_date = crate::rfc3339::Timestamp::parse(before)?; let after_date = crate::rfc3339::Timestamp::parse(after)?;
         (after_date > before_date).then(|| json!({"slug":slug,"path":path,"documentChangedAt":before,"sourceChangedAt":after}))
-    }).collect()
+    }).collect())
 }
 
 fn check_basis(
@@ -427,7 +416,7 @@ fn check_basis(
         if !excerpt_source_path(Path::new(path)) {
             return Ok(false);
         }
-        let text = read_text(&binding.root, Path::new(path))?;
+        let text = read_text_without_links(&binding.root, Path::new(path))?;
         if text.as_bytes().contains(&0)
             || text.len() > 256 * 1024
             || digest(text.as_bytes()).trim_start_matches("sha256:")
@@ -456,8 +445,7 @@ pub fn preview_gray_area_scope(
 ) -> Result<Value, Value> {
     crate::blocking::in_place(|| {
         let vault = crate::canonical_root(&vault_path).map_err(Value::String)?;
-        let binding =
-            scope::resolve_binding_metadata(&vault, &project_slug).map_err(Value::String)?;
+        let binding = resolve_binding_metadata(&vault, &project_slug).map_err(Value::String)?;
         if let Some(reason) = crate::vault_root_rejection(&binding.root) {
             return Err(json!(format!("vault-root-rejected:{reason}")));
         }
@@ -529,7 +517,8 @@ mod unsupported_platform_tests {
         fs::create_dir(root.join(".ontology-atlas")).unwrap();
         let source = b"export const untouched = true;\n";
         fs::write(root.join("source.ts"), source).unwrap();
-        let source_id = crate::source_digest(&[b"folder", root.to_string_lossy().as_bytes()]);
+        let source_id =
+            ::project_source::source_digest(&[b"folder", root.to_string_lossy().as_bytes()]);
         let binding = json!({"projectSlug":"project","sourceId":source_id,"rootPath":root,"kind":"folder","boundAt":"2026-09-28","receipt":{"projectSlug":"project","sourceId":source_id,"sourceKind":"folder"}});
         let sidecar = json!({"contractVersion":1,"bindings":[binding]}).to_string();
         fs::write(root.join(".ontology-atlas/project-sources.json"), &sidecar).unwrap();
@@ -565,7 +554,9 @@ mod unsupported_platform_tests {
             Some("unsupported_platform")
         );
         assert_eq!(
-            read_text(&root, Path::new("source.ts")).err().as_deref(),
+            read_text_without_links(&root, Path::new("source.ts"))
+                .err()
+                .as_deref(),
             Some("unsupported_platform")
         );
         assert_eq!(

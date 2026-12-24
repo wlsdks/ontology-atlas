@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use crate::app_crate::{self, Lists};
 use crate::inputs;
 use crate::machine_reads;
+use crate::module_cycles;
 use crate::operations::{self, OperationFile};
 use crate::shipped_source::{Module, planted};
 use crate::{service_crates, waits, wire_types};
@@ -12,9 +13,8 @@ use crate::{service_crates, waits, wire_types};
 const LIST: &str = "ontology_atlas::shelf::operations";
 const BOOK: &str = "ontology_atlas::shelf::operations::shelf_book";
 
-const LISTED: &str = "fn register(catalogue: &mut CatalogueBuilder, shelf: &Shelf) {
-    catalogue.fetch::<ShelfBook>(shelf.clone());
-}";
+const LISTED: &str =
+    "act_door::operations! { pub(crate) register for Shelf; fetch shelf_book::ShelfBook; }";
 
 const GOOD: &str = r#"
 pub(crate) struct ShelfBook;
@@ -56,18 +56,54 @@ fn a_listed_and_well_named_operation_passes() {
 }
 
 #[test]
-fn an_operation_no_register_lists_is_named_with_its_line() {
+fn a_file_no_line_lists_is_named_with_its_line() {
     let line = "[T1] `src/shelf/operations/shelf_book.rs` is not registered: add \
-                `catalogue.fetch::<ShelfBook>(…);` to `operations.rs`";
-    only(&found("fn register() {}", GOOD, &[]), line);
-    only(&found(&LISTED.replace("fetch", "query"), GOOD, &[]), "[T1]");
+                `fetch shelf_book::ShelfBook;` to `operations.rs`";
+    let none = "act_door::operations! { register for Shelf; }";
+    only(&found(none, GOOD, &[]), line);
+    only(&found("mod shelf_book {}", GOOD, &[]), line);
     let unread = [OperationFile {
         shown: "src/shelf/operations/shelf_book.rs".into(),
         module: BOOK.into(),
     }];
     only(
-        &operations::offences(&unread, &planted(LIST, LISTED), &BTreeSet::new()).1,
+        &operations::offences(&unread, &planted(LIST, none), &BTreeSet::new()).1,
         line,
+    );
+}
+
+#[test]
+fn a_line_a_merge_brought_back_or_kept_twice_is_named() {
+    let with = |more: &str| found(&LISTED.replace(" }", &format!(" {more} }}")), GOOD, &[]);
+    only(
+        &with("query shelf_row::ShelfRow;"),
+        "[T1] `shelf_row::ShelfRow` is listed in `ontology_atlas::shelf::operations` and \
+         `operations/shelf_row.rs` is not there: take the line out",
+    );
+    only(
+        &with("fetch shelf_book::ShelfBook;"),
+        "[T1] `shelf_book::ShelfBook` is listed twice in `ontology_atlas::shelf::operations`: \
+         take one line out",
+    );
+}
+
+#[test]
+fn a_file_may_name_a_generic_operation_and_is_still_one_of_one_kind() {
+    let record = GOOD
+        .replace("struct ShelfBook;", "type ShelfBook = RecordOf<Book>;")
+        .replace("impl Fetch for ShelfBook {}", "");
+    assert_eq!(found(LISTED, &record, &[]), Vec::<String>::new());
+    only(
+        &found(LISTED, &record.replace("RecordOf", "Vec"), &[]),
+        "[T3]",
+    );
+    only(
+        &found(
+            LISTED,
+            &format!("{record}impl Query for ShelfBook {{}}"),
+            &[],
+        ),
+        "[T3]",
     );
 }
 
@@ -82,6 +118,51 @@ fn a_file_holds_one_operation_of_one_kind() {
         &found(LISTED, &format!("{GOOD}impl Query for ShelfBook {{}}"), &[]),
         "[T3]",
     );
+}
+
+#[test]
+fn what_is_answered_at_once_names_nothing_that_waits() {
+    let as_kind = |kind: &str, more: &str| {
+        let list = LISTED.replace("fetch", kind);
+        let trait_name = if kind == "cue" { "Cue" } else { "Query" };
+        let file = GOOD.replace("impl Fetch for", &format!("impl {trait_name} for"));
+        found(&list, &format!("{file}{more}"), &[])
+    };
+    let writes = "fn keep() { std::fs::write(\"shelf\", \"\"); }";
+    for kind in ["query", "cue"] {
+        assert_eq!(as_kind(kind, ""), Vec::<String>::new());
+        only(&as_kind(kind, writes), "[T8] `ShelfBook` names `fs`");
+        only(
+            &as_kind(kind, "use tokio::process::Command;"),
+            "[T8] `ShelfBook` names `process`, `tokio`",
+        );
+    }
+    let read = found(LISTED, &format!("{GOOD}{writes}"), &[]);
+    assert!(read.is_empty(), "a fetch may: {read:#?}");
+}
+
+#[test]
+fn the_reason_a_template_leaves_open_is_written_before_it_passes() {
+    let templates = [
+        include_str!("../operation_templates/new_query.rs"),
+        include_str!("../operation_templates/new_cue.rs"),
+    ];
+    for template in templates {
+        let left = "ontology_atlas::shelf::operations::new_one";
+        let offences = found(LISTED, GOOD, &[(left, template)]);
+        assert!(
+            offences
+                .iter()
+                .any(|line| line.starts_with("[T8]") && line.contains("NEVER_WAITS")),
+            "{offences:#?}"
+        );
+        let filled = template.replace(operations::UNSAID, "the lamp is a field of the feature");
+        let offences = found(LISTED, GOOD, &[(left, &filled)]);
+        assert!(
+            !offences.iter().any(|line| line.contains("NEVER_WAITS")),
+            "{offences:#?}"
+        );
+    }
 }
 
 #[test]
@@ -152,6 +233,16 @@ fn a_name_typed_by_hand_elsewhere_is_named() {
     assert!(found(LISTED, GOOD, &[("ontology_atlas::desk", in_words)]).is_empty());
 }
 
+#[test]
+fn a_module_that_names_the_features_is_a_new_edge() {
+    let vault = ("vault", "use crate::features::register;");
+    let named = app("", &[("features", ""), vault]);
+    assert!(named.now.edges.contains("vault -> features"));
+    let feature = ("features::lamp", "use crate::vault::root;");
+    let of_a_feature = app("", &[("features", ""), feature, ("vault", "")]);
+    assert!(of_a_feature.now.edges.is_empty());
+}
+
 /// An app crate of a root and the modules given.
 fn app(root: &str, modules: &[(&str, &str)]) -> app_crate::AppCrate {
     let mut read: Vec<Module> = planted("ontology_atlas", root);
@@ -212,6 +303,47 @@ fn a_new_command_module_or_edge_fails_and_a_gone_one_lowers_the_list() {
     let lowered = after.shared_with(&before);
     assert_eq!(Lists::read(&lowered.text("# head\n")), lowered);
     assert!(app_crate::list_offences(&lowered, &before).is_empty());
+}
+
+#[test]
+fn a_cycle_of_modules_is_refused_by_its_shortest_way() {
+    let edges = |lines: &[&str]| {
+        lines
+            .iter()
+            .map(ToString::to_string)
+            .collect::<BTreeSet<_>>()
+    };
+    let pair = module_cycles::offence(&edges(&["git -> vault", "vault -> git"]));
+    assert!(
+        pair.is_some_and(
+            |said| said.contains("2 modules") && said.contains("`git -> vault -> git`")
+        )
+    );
+    let long = [
+        "acp -> git",
+        "acp -> vault",
+        "git -> llm",
+        "llm -> vault",
+        "vault -> acp",
+    ];
+    let said = module_cycles::offence(&edges(&long)).expect("a cycle");
+    assert!(said.starts_with("[T23] 4 modules"), "{said}");
+    assert!(said.contains("`acp -> vault -> acp`"), "{said}");
+    let through_three = edges(&["acp -> git", "git -> vault", "home -> acp", "vault -> acp"]);
+    let said = module_cycles::offence(&through_three).expect("a cycle");
+    assert!(
+        said.contains("3 modules") && said.contains("`acp -> git -> vault -> acp`"),
+        "{said}"
+    );
+    // Two ways down to one module, and one module above all, are no cycle.
+    let near_miss = [
+        "acp -> git",
+        "acp -> vault",
+        "git -> vault",
+        "vault -> home",
+        "acp -> home",
+    ];
+    assert_eq!(module_cycles::offence(&edges(&near_miss)), None);
 }
 
 #[test]

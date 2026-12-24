@@ -7,7 +7,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 import { collectAttributionMarkers, withLicenseTexts } from "../lib/licenses/attribution-marker.mjs";
 import { collectInventories } from "../lib/licenses/third-party-inventory.mjs";
@@ -384,7 +384,7 @@ function main(argv, env = process.env) {
   return 0;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (import.meta.main) {
   try {
     process.exitCode = main(process.argv.slice(2));
   } catch (error) {

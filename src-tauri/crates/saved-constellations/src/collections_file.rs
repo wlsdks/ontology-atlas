@@ -6,16 +6,17 @@
 
 use std::path::Path;
 
-use confined_files::{SidecarError, Unsafe, VaultSidecar, sha256_hex};
+use confined_files::{SidecarError, Unsafe, VaultSidecar, json_tag_is_newer, sha256_hex};
 use serde::Serialize;
 use serde_json::Value;
 
 use crate::collections_validation::{Collections, validate};
 
+/// As much of the file as is read.
+pub const COLLECTIONS_MAX_BYTES: u64 = 1024 * 1024;
 pub const COLLECTIONS_PATH: &str = ".ontology-atlas/library-collections.json";
-const COLLECTIONS_SCHEMA: &str = "ontology-atlas/library-collections/v1";
-const FILE_NAME: &str = "library-collections.json";
-const MAX_BYTES: u64 = 1024 * 1024;
+pub const COLLECTIONS_SCHEMA: &str = "ontology-atlas/library-collections/v1";
+pub const FILE_NAME: &str = "library-collections.json";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -91,7 +92,9 @@ fn unreadable(reason: &str) -> SavedCollections {
 
 /// The collections of the vault at `vault`, or why there are none to read.
 pub fn read_saved_collections(vault: &Path) -> SavedCollections {
-    let stored = match VaultSidecar::new(vault.to_path_buf()).read_text(FILE_NAME, MAX_BYTES) {
+    let stored = match VaultSidecar::new(vault.to_path_buf())
+        .read_text(FILE_NAME, COLLECTIONS_MAX_BYTES)
+    {
         Ok(Some(stored)) => stored,
         Ok(None) | Err(SidecarError::Unsafe(Unsafe::VaultUnresolvable)) => {
             return SavedCollections::without_collections(CollectionsSource::new(
@@ -124,28 +127,47 @@ pub fn read_saved_collections(vault: &Path) -> SavedCollections {
             Some(reason.to_string()),
         ))
     };
-    let Ok(parsed) = serde_json::from_str::<Value>(&stored.text) else {
-        return described(Status::Corrupt, "The collection file is not valid JSON.");
-    };
-    let document = match &parsed {
-        Value::Object(fields)
-            if fields.get("schema").and_then(Value::as_str) == Some(COLLECTIONS_SCHEMA) =>
-        {
-            fields
-        }
-        _ => {
-            return described(
-                Status::Unsupported,
-                "The collection file uses an unsupported schema version.",
-            );
-        }
-    };
-    match validate(document) {
-        Ok(collections) => SavedCollections {
+    match judge(&stored.text) {
+        FileSays::Ready(collections) => SavedCollections {
             source: CollectionsSource::new(Status::Ready, revision, mtime, None),
             collections: Some(collections),
         },
-        Err(reason) => described(Status::Corrupt, &reason),
+        FileSays::Damaged(reason) => described(Status::Corrupt, &reason),
+        FileSays::Newer => described(
+            Status::Unsupported,
+            "A newer Atlas wrote the collection file, so this Atlas cannot read it.",
+        ),
+        FileSays::Unsupported => described(
+            Status::Unsupported,
+            "The collection file uses an unsupported schema version.",
+        ),
+    }
+}
+
+/// What the text of a collection file comes to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FileSays {
+    Ready(Collections),
+    /// The first thing wrong, in a sentence.
+    Damaged(String),
+    /// Its schema has a larger number than this build's.
+    Newer,
+    /// Another schema.
+    Unsupported,
+}
+
+pub fn judge(text: &str) -> FileSays {
+    let Ok(parsed) = serde_json::from_str::<Value>(text) else {
+        return FileSays::Damaged("The collection file is not valid JSON.".to_string());
+    };
+    let document = parsed
+        .as_object()
+        .filter(|fields| fields.get("schema").and_then(Value::as_str) == Some(COLLECTIONS_SCHEMA));
+    match document.map(validate) {
+        Some(Ok(collections)) => FileSays::Ready(collections),
+        Some(Err(reason)) => FileSays::Damaged(reason),
+        None if json_tag_is_newer(text, "schema", COLLECTIONS_SCHEMA) => FileSays::Newer,
+        None => FileSays::Unsupported,
     }
 }
 
@@ -198,5 +220,17 @@ mod tests {
             assert_eq!(read.collections.is_some(), status == Status::Ready);
             assert_eq!(read.source.revision.is_some(), file.is_some());
         }
+    }
+
+    #[test]
+    fn a_file_of_a_newer_atlas_is_told_as_one() {
+        let newer =
+            include_str!("../../../tests/fixtures/format-plus-one/library-collections.json");
+        let vault = vault_with(Some(newer));
+        let source = serde_json::to_value(read_saved_collections(vault.path()).source).unwrap();
+        assert!(
+            source.to_string().contains("A newer Atlas wrote"),
+            "{source}"
+        );
     }
 }

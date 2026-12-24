@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AgentActivityStatus } from '@/entities/vault-session';
 import type { AgentWorkSession } from '@/shared/lib/agent-activity/agent-work-session';
+import { heartbeatStatus } from '@/tests/helpers/agent-heartbeat';
 import { deriveAgentWorkProjection } from './agent-work-projection';
 
 const NOW = Date.parse('2026-08-22T00:00:00.000Z');
@@ -21,29 +21,11 @@ function session(overrides: Partial<AgentWorkSession> = {}): AgentWorkSession {
   };
 }
 
-function heartbeat(overrides: Partial<AgentActivityStatus> = {}): AgentActivityStatus {
-  return {
-    sourcePath: '.ontology-atlas/agent-activity.json',
-    exists: true,
-    valid: true,
-    stale: false,
-    ageMs: 1_000,
-    heartbeat: {
-      agent: 'codex-acp',
-      state: 'verifying',
-      focus: {
-        summary: '관계 편집 흐름을 확인해줘',
-        ontologySlug: 'capabilities/reviewed-ontology-writing',
-        files: [],
-      },
-      plan: ['변경 결과 확인'],
-      evidence: { mcp: ['validate_vault'], source: [], codegraph: [], verification: [] },
-      updatedAt: new Date(NOW - 1_000).toISOString(),
-    },
-    errorMessage: null,
-    ...overrides,
-  };
-}
+const heartbeat = (stale = false) =>
+  heartbeatStatus({
+    agent: 'codex-acp', state: 'verifying', summary: '관계 편집 흐름을 확인해줘', concept: 'capabilities/reviewed-ontology-writing',
+    nextStep: '변경 결과 확인', lastTool: 'validate_vault', updatedAt: new Date(NOW - 1_000).toISOString(),
+  }, stale);
 
 describe('deriveAgentWorkProjection', () => {
   it('lets a fresh heartbeat win over the actual live step, goal and target', () => {

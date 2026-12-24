@@ -11,6 +11,8 @@ pub trait Operation {
 
 /// A read answered at once, on the caller's thread, from facts already in memory.
 pub trait Query: Operation {
+    /// Why it never waits: the page's asks are answered on the thread that draws the window.
+    const NEVER_WAITS: &'static str;
     type Input: WireInput;
     type Output: WireOutput;
     type Failure: FailureCode;
@@ -18,6 +20,22 @@ pub trait Query: Operation {
 
 pub trait Answers<Q: Query> {
     fn answer(&self, input: Q::Input) -> Result<Q::Output, Q::Failure>;
+}
+
+/// A small effect on the person's own screen, done at once on the caller's thread: a notification, a
+/// bounce of the app's icon. It keeps nothing and takes nothing away, so there is nothing to offer
+/// first, to settle or to put back. What changes a file, a program, a repository or another computer
+/// is an act.
+pub trait Cue: Operation {
+    /// Why it never waits, as a query's.
+    const NEVER_WAITS: &'static str;
+    type Input: WireInput;
+    type Failure: FailureCode;
+}
+
+pub trait Gives<C: Cue> {
+    /// `Ok` says the system took it, which is all a cue can know.
+    fn give(&self, input: C::Input) -> Result<(), C::Failure>;
 }
 
 /// A read that may wait on a disk or a program, so it runs on the blocking pool.

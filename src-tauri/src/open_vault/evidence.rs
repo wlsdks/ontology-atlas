@@ -27,9 +27,7 @@ use self::shared_reads::{Look, SharedReads};
 use super::protocol::OpenVaultIdentity;
 use super::session::HeldFolders;
 use crate::blocking::run_blocking;
-use crate::git::code_sources::CodeSources;
-use crate::git::evidence::folder_history::{FolderHistory, folder_history, repository_around};
-use crate::git::kept_dates::KeptDates;
+use crate::git::{CodeSources, FolderHistory, KeptDates};
 
 static READS: LazyLock<SharedReads<GitRead>> = LazyLock::new(SharedReads::default);
 static DATES: LazyLock<SharedReads<DatesRead>> = LazyLock::new(SharedReads::default);
@@ -234,21 +232,19 @@ impl HeldFileConcepts {
 impl GitRead {
     /// `None` when history moved under every attempt.
     fn of(kept: &KeptDates, root: &Path, rows: &EvidenceRows) -> Option<Self> {
-        let around = repository_around(root);
-        let (sources, choice) = match &around {
-            Ok(around) => {
-                let code = CodeSources::of(root, around);
-                (code.sources, code.choice)
-            }
-            Err(_) => (Vec::new(), SourceChoice::default()),
+        let (sources, choice) = match CodeSources::of(root) {
+            Ok(code) => (Ok(code.sources), code.choice),
+            Err(cause) => (Err(cause), SourceChoice::default()),
         };
         let citing = CitingNotes::of_concepts(rows, &choice);
         let rechecked = CitingNotes::of_rechecked(rows, &choice);
         let documents: HashSet<&str> = citing.documents().chain(rechecked.documents()).collect();
         let documents: Vec<String> = documents.into_iter().map(ToString::to_string).collect();
-        let cited = sources.into_iter().enumerate();
-        let cited = cited.map(|(at, source)| (source, citing.cited_paths(at)));
-        let history = around.and_then(|_| folder_history(kept, root, &documents, cited.collect()));
+        let history = sources.and_then(|sources| {
+            let cited = sources.into_iter().enumerate();
+            let cited = cited.map(|(at, source)| (source, citing.cited_paths(at)));
+            FolderHistory::read(kept, root, &documents, cited.collect())
+        });
         Some(Self {
             citing,
             rechecked,
@@ -262,10 +258,7 @@ impl DatesRead {
     /// `None` when history moved under every attempt.
     fn of(kept: &KeptDates, root: &Path, rows: EvidenceRows) -> Option<Self> {
         let documents: Vec<String> = rows.documents().map(ToString::to_string).collect();
-        let history = repository_around(root).and_then(|around| {
-            let no_code = (CodeSources::around(&around), Vec::new());
-            folder_history(kept, root, &documents, vec![no_code])
-        });
+        let history = FolderHistory::of_notes(kept, root, &documents);
         Some(Self {
             rows,
             facts: or_dated_by_files(history)?.map(|history| history.facts),

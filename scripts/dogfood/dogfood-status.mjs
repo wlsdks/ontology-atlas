@@ -1,7 +1,5 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { closestDogfoodOption, stripLeadingPnpmSeparator } from '../lib/dogfood-walk/dogfood-args.mjs';
 
@@ -135,6 +133,6 @@ export function dogfoodStatusDiagnostic(args, result) {
   return null;
 }
 
-if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   process.exitCode = runDogfoodStatus();
 }

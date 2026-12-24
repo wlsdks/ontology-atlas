@@ -2,14 +2,14 @@ import { act, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { expect, it, vi } from 'vitest';
 
-import { lateRead } from '@/tests/helpers/late-read';
+import { lateRead, type ReadOf } from '@/tests/helpers/late-read';
 
 import en from '../../../../../../messages/en.json';
 
 import { DotName } from './DotName';
 import type { FieldGeometry } from './field-geometry';
 
-const native = vi.hoisted(() => ({ readFieldNames: vi.fn() }));
+const native = vi.hoisted(() => ({ readFieldNames: vi.fn<ReadOf<'work_status_field_names'>>() }));
 vi.mock('@/shared/lib/work-status/tauri-work-status-field', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
 
 const geometry = { generation: 1, x: Float32Array.of(20), y: Float32Array.of(20), pitch: Float32Array.of(10) } as FieldGeometry;

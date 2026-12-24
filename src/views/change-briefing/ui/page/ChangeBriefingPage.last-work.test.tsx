@@ -1,4 +1,5 @@
-import { openChanges, type ChangesOptions } from '@/tests/helpers/change-briefing-page-harness';
+import { openChanges } from '@/tests/helpers/change-briefing-page-harness';
+import type { OperationFakes } from '@/tests/helpers/fake-operations';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -15,14 +16,12 @@ const WORK: FinishedWork = {
   files: [...uncited, CITED].map((path) => ({ path, lines: { added: 2, removed: 1 } })), filesLeftOut: 0, passedOver: 2,
 };
 
-const reading = (last: LastWorkRead | 'refused'): NonNullable<ChangesOptions['wrap']> => (invoke) => async (command, args) => {
-  if (command !== 'last_work') return invoke(command, args);
-  if (last === 'refused') throw { code: 'late', class: 'late', retry: { kind: 'never' } };
-  return last;
-};
+const reading = (last: LastWorkRead | 'refused'): OperationFakes => ({
+  last_work: () => (last === 'refused' ? { refused: { code: 'deadline-passed', class: 'not-now', retry: { kind: 'after', afterMs: 1000 } } } : last),
+});
 
 async function openReview(last: LastWorkRead | 'refused') {
-  const page = await openChanges({ wrap: reading(last) });
+  const page = await openChanges({ operations: reading(last) });
   fireEvent.click(await screen.findByTestId('changes-tab-recheck'));
   return page;
 }
@@ -82,9 +81,10 @@ describe('the last work on Review', () => {
   it('asks which concepts cite the files again at each look at Git, so a code folder connected since counts', async () => {
     const looks: number[] = [];
     await openChanges({
+      operations: reading({ kind: 'found', work: WORK }),
       wrap: (invoke) => async (command, args) => {
         if ((args.question as { ask?: string } | undefined)?.ask === 'concepts-citing') looks.push(args.look as number);
-        return command === 'last_work' ? { kind: 'found', work: WORK } : invoke(command, args);
+        return invoke(command, args);
       },
     });
     await screen.findByTestId('last-work-cited');
@@ -108,7 +108,10 @@ describe('the last work on Review', () => {
     ['that is new and empty', { status: 'measured', patch: 'diff --git a/a b/a\nnew file mode 100644\n' }, 'This file is new and empty.', false],
     ['that could not be read', { status: 'unavailable', patch: '' }, "This file's changed lines could not be read.", true],
   ])('says why a file %s shows no line, with a retry only where one can help', async (_, patch, words, canRetry) => {
-    await openChanges({ wrap: (invoke) => async (command, args) => (command === 'last_work' ? { kind: 'found', work: WORK } : command === 'git_source_briefing_patch' ? { truncated: false, ...patch } : invoke(command, args)) });
+    await openChanges({
+      operations: reading({ kind: 'found', work: WORK }),
+      wrap: (invoke) => async (command, args) => (command === 'git_source_briefing_patch' ? { truncated: false, ...patch } : invoke(command, args)),
+    });
     expect(await screen.findByText(words)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Retry diff' }) !== null).toBe(canRetry);
   });
@@ -120,7 +123,7 @@ describe('the tab Review opens on', () => {
   it('is To review for a last work though nothing is to recheck, and no other tab is drawn before it', async () => {
     let answer: (read: LastWorkRead) => void = () => undefined;
     const asked = new Promise<LastWorkRead>((resolve) => { answer = resolve; });
-    await openChanges({ wrap: (invoke) => async (command, args) => (command === 'last_work' ? asked : invoke(command, args)) });
+    await openChanges({ operations: { last_work: () => asked } });
     await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(3));
     expect(selected()).toEqual([]);
     await act(async () => answer({ kind: 'found', work: WORK }));
@@ -132,8 +135,8 @@ describe('the tab Review opens on', () => {
     let read: LastWorkRead = { kind: 'unread', why: 'no-history' };
     let citationsAsked = 0;
     const page = await openChanges({
+      operations: { last_work: () => read },
       wrap: (invoke) => async (command, args) => {
-        if (command === 'last_work') return read;
         const answer = await invoke(command, args);
         if ((args.question as { ask?: string } | undefined)?.ask === 'concepts-citing') citationsAsked += 1;
         return answer;

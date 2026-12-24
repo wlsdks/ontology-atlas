@@ -2,6 +2,7 @@
 // proxy would carry vault text off the machine), and a resolved name pinned to its loopback
 // addresses. No redirect is followed, and the caller refuses any 3xx.
 
+use super::super::address::Address;
 use super::super::http::{self, Call, Failure, Flow, Receive, Route, Stop};
 use super::EmbedError;
 use super::loopback::Pin;
@@ -65,15 +66,23 @@ pub(super) fn route<'a>(request: &Request<'a>) -> Route<'a> {
     }
 }
 
-fn call<'a>(request: &Request<'a>, headers: &'a [(String, String)]) -> Call<'a> {
+fn call<'a>(
+    request: &Request<'a>,
+    address: &'a Address,
+    headers: &'a [(String, String)],
+) -> Call<'a> {
     let call = match request.body {
-        Some(body) => Call::post(request.url, body.as_bytes()).headers(headers),
+        Some(body) => Call::post(address, body.as_bytes()).headers(headers),
         None => Call::get(request.url),
     };
     Call {
         route: route(request),
         ..call
     }
+}
+
+fn address_of(request: &Request<'_>) -> Result<Address, EmbedError> {
+    Address::read(request.url).map_err(EmbedError::Request)
 }
 
 /// Sent only with a body, as before.
@@ -146,11 +155,12 @@ impl Receive for Lines<'_> {
 
 impl Transport for HttpTransport {
     fn send(&self, request: &Request<'_>) -> Result<(u16, String), EmbedError> {
+        let address = address_of(request)?;
         let headers = json_headers();
-        let call = call(request, &headers).total(request.timeout);
+        let call = call(request, &address, &headers).total(request.timeout);
         #[expect(
             clippy::disallowed_methods,
-            reason = "the app's own send; only the agent turn is held to `send_logged`"
+            reason = "a send inside `llm`, whose caller answers for the line"
         )]
         let sent = http::send(&call, Stop::Never, request.deadline);
         sent.map(|answer| (answer.status, answer.text()))
@@ -162,11 +172,12 @@ impl Transport for HttpTransport {
         request: &Request<'_>,
         cancel: &AtomicBool,
     ) -> Result<(u16, String), EmbedError> {
+        let address = address_of(request)?;
         let headers = json_headers();
-        let call = call(request, &headers).total(request.timeout);
+        let call = call(request, &address, &headers).total(request.timeout);
         #[expect(
             clippy::disallowed_methods,
-            reason = "the app's own send; only the agent turn is held to `send_logged`"
+            reason = "a send inside `llm`, whose caller answers for the line"
         )]
         let sent = http::send(&call, Stop::Flag(cancel), request.deadline);
         sent.map(|answer| (answer.status, answer.text()))
@@ -180,12 +191,13 @@ impl Transport for HttpTransport {
         cancel: &AtomicBool,
         on_line: &mut dyn FnMut(&str) -> bool,
     ) -> Result<Option<u16>, EmbedError> {
+        let address = address_of(request)?;
         let headers = json_headers();
         let call = Call {
             connect: Some(request.timeout),
             idle: Some(limits.idle),
             max_body: limits.max_bytes,
-            ..call(request, &headers).total(limits.total)
+            ..call(request, &address, &headers).total(limits.total)
         };
         let mut lines = Lines {
             partial: Vec::new(),
@@ -195,7 +207,7 @@ impl Transport for HttpTransport {
         };
         #[expect(
             clippy::disallowed_methods,
-            reason = "the app's own send; only the agent turn is held to `send_logged`"
+            reason = "a send inside `llm`, whose caller answers for the line"
         )]
         let status = http::stream(&call, Stop::Flag(cancel), request.deadline, &mut lines)
             .map_err(embed_error)?;

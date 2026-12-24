@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn cancellation_finalizes_the_reserved_audit_before_the_next_send() {
+fn cancellation_records_the_end_before_the_next_send() {
     let vault = temp_vault("cancelled-then-replaced");
     let scope = || AuditScopeInput {
         nodes: vec![],
@@ -20,6 +20,7 @@ fn cancellation_finalizes_the_reserved_audit_before_the_next_send() {
         },
         "{}",
         scope(),
+        &AgentFolder::installed(),
         |request| {
             let reserved = fs::read_to_string(llm_audit::audit_log_path(&vault)).unwrap();
             let row: serde_json::Value = serde_json::from_str(reserved.trim()).unwrap();
@@ -39,6 +40,7 @@ fn cancellation_finalizes_the_reserved_audit_before_the_next_send() {
         },
         "{}",
         scope(),
+        &AgentFolder::installed(),
         |_| {
             Ok(ChatEcho {
                 status: 200,
@@ -48,10 +50,7 @@ fn cancellation_finalizes_the_reserved_audit_before_the_next_send() {
     )
     .unwrap();
     let audit = fs::read_to_string(llm_audit::audit_log_path(&vault)).unwrap();
-    let rows: Vec<serde_json::Value> = audit
-        .lines()
-        .map(|line| serde_json::from_str(line).unwrap())
-        .collect();
+    let rows = llm_audit::tests::requests_in(&audit);
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0]["outcome"], "error");
     assert_eq!(rows[0]["httpStatus"], serde_json::Value::Null);

@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from 'use-intl';
 
 import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
 import { ontologyOfManifest, useDataSourceMode, useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
-import { useOpenWhereWaiting } from '@/features/agent-attention';
+import { useOpenWhereWaiting } from '@/shared/lib/agent-chat/open-where-waiting';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import { answerDraftKey, useAnswerDrafts } from '@/features/question-answer';
 import {

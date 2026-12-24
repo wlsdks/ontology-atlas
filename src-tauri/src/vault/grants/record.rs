@@ -11,6 +11,7 @@ use ::confined_files::{FolderFlush, StoredError, StoredRecord, read_stored, repl
 use serde::de::Error as _;
 
 use super::comparable;
+use super::narrowing::Narrowing;
 
 /// A record of granted folders is a few kilobytes; one past this is no list this build wrote.
 pub(super) const GRANT_RECORD_MAX_BYTES: usize = 1024 * 1024;
@@ -49,26 +50,20 @@ pub(super) fn read_persisted(store: &Path) -> Vec<String> {
     Vec::new()
 }
 
-/// Whether `recorded`, as the record spells it, is `root`.
-pub(super) fn is_root(recorded: &str, root: &Path) -> bool {
-    comparable(Path::new(recorded)) == comparable(root)
-}
-
-/// Adds `chosen` to what the record holds now and takes `removed` out of it, sorted. An entry this
-/// launch could not restore stays: its drive may not be attached.
+/// Changes what the record holds now as `edit` does and adds `chosen`, sorted. `edit` runs again when
+/// another writer came between. An entry this launch could not restore stays: its drive may not be
+/// attached.
 pub(super) fn change_record(
     store: &Path,
     chosen: &HashSet<PathBuf>,
-    removed: Option<&Path>,
+    mut edit: impl FnMut(&mut Vec<String>),
 ) -> Result<(), StoredError> {
     let mut attempt = 1;
     let flushed = loop {
         let mut roots = read_record(store)?.or_first(Vec::new)?;
-        roots.retain(|root| removed.is_none_or(|removed| !is_root(root, removed)));
+        edit(&mut roots);
         for root in chosen {
-            if !roots.iter().any(|recorded| is_root(recorded, root)) {
-                roots.push(root.to_string_lossy().into_owned());
-            }
+            add_root(&mut roots, root);
         }
         roots.sort();
         let json = serde_json::to_vec_pretty(&*roots).map_err(io::Error::from)?;
@@ -84,4 +79,25 @@ pub(super) fn change_record(
         );
     }
     Ok(())
+}
+
+/// Whether `recorded`, as the record spells it, is `root`.
+fn is_root(recorded: &str, root: &Path) -> bool {
+    comparable(Path::new(recorded)) == comparable(root)
+}
+
+fn add_root(roots: &mut Vec<String>, root: &Path) {
+    if !roots.iter().any(|recorded| is_root(recorded, root)) {
+        roots.push(root.to_string_lossy().into_owned());
+    }
+}
+
+impl Narrowing {
+    /// Changes a list of the record as this says.
+    pub(super) fn apply_to(&self, roots: &mut Vec<String>) {
+        roots.retain(|root| !self.taken.iter().any(|taken| is_root(root, taken)));
+        for root in &self.added {
+            add_root(roots, root);
+        }
+    }
 }

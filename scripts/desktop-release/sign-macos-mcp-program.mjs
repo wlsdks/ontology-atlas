@@ -15,7 +15,6 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 
 import { resolveNotaryAuthentication } from "../lib/desktop-release/notary-credentials.mjs";
 
@@ -74,7 +73,7 @@ function main(argv, env) {
   console.log(`[mcp-program-sign] signed and notarized ${program}`);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   try {
     main(process.argv.slice(2), process.env);
   } catch (error) {

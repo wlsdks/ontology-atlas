@@ -1,0 +1,12 @@
+[
+  {
+    "file": "src-tauri/src/features/agent_attention.rs",
+    "from": "let shown = notification.builder().title(title).body(body).show();",
+    "to": "crate::hidden_walk::note(&format!(\"notification: {title} | {body}\"));\n        let shown = Ok::<_, &str>(drop(notification));"
+  },
+  {
+    "file": "src-tauri/src/features/agent_attention.rs",
+    "from": "window.request_user_attention(Some(how)).map_err(refused)",
+    "to": "crate::hidden_walk::note(\"attention bounce\");\n        drop((window, how));\n        Ok(())"
+  }
+]

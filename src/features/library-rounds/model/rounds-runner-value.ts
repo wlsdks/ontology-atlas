@@ -29,7 +29,11 @@ export interface RoundUnrecorded {
 }
 
 /** The run ledger, once read: one that is still being read, or cannot be, never stands for an empty one. */
-export type RunHistory = { status: 'reading' } | { status: 'unread' } | { status: 'read'; entries: readonly RoundPassEntry[] };
+export type RunHistory =
+  | { status: 'reading' }
+  | { status: 'unread' }
+  /** `newer` and `damaged` count lines this Atlas could not read, of any schedule: with one, no schedule is known to have never run. */
+  | { status: 'read'; entries: readonly RoundPassEntry[]; newer: number; damaged: number };
 
 /** Whether a guarded coding agent can take a turn. `unknown`: the check failed or could not tell; only `none` says there is none. */
 export type AgentReadiness = 'checking' | 'unknown' | 'none' | 'ready';

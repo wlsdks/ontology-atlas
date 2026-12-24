@@ -300,4 +300,4 @@ function main() {
   console.log(`[seo-surface] ${count} sitemap URLs and ${pages.size} pages agree ✓`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+if (import.meta.main) main();

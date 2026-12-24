@@ -1,58 +1,121 @@
-// Git writes stay vault-scoped; bound evidence reads require the recorded source
-// binding and its source grant. Network operations run only on request.
+//! What the app asks Git. What other modules may ask stands here, and the compiler refuses them
+//! everything below but `commands`, which the structure rules leave to `lib.rs` (T24).
+//!
+//! Git writes stay in the vault; a read of connected code needs its recorded binding and its grant. A
+//! run that reaches a remote starts only on a person's press.
 
 mod asked_vault;
-pub(crate) mod base_line;
-pub(crate) mod briefing;
+mod base_line;
+mod briefing;
 mod changes;
 mod classify;
-pub(crate) mod code_sources;
-pub(crate) mod commits;
-pub(crate) mod discard;
-pub(crate) mod document;
-pub(crate) mod enclosing;
-pub(crate) mod evidence;
+mod code_sources;
+pub(crate) mod commands;
+mod commits;
+mod discard;
+mod document;
+mod enclosing;
+mod evidence;
 mod held_files;
-pub(crate) mod held_text;
-pub(crate) mod history;
-pub(crate) mod identity;
-pub(crate) mod incoming;
-pub(crate) mod kept_dates;
-pub(crate) mod merge_stop;
+mod held_text;
+mod history;
+mod identity;
+mod incoming;
+mod kept_dates;
+mod merge_stop;
 pub(crate) mod operations;
 mod own_commit;
-pub(crate) mod passages;
+mod passages;
 pub(crate) mod reads;
-pub(crate) mod recheck;
-pub(crate) mod releases;
-pub(crate) mod remote;
+mod recheck;
+mod releases;
+mod remote;
 #[cfg(test)]
 mod replaced_filter_tests;
 mod repo;
-pub(crate) mod repository_changes;
-pub(crate) mod repository_commit;
+mod repository_changes;
+mod repository_commit;
 mod repository_files;
-pub(crate) mod repository_history;
+mod repository_history;
 mod runner;
-pub(crate) mod setup;
-pub(crate) mod snapshot;
-pub(crate) mod status;
-pub(crate) mod summary_freshness;
+mod setup;
+mod snapshot;
+mod status;
+mod summary_freshness;
 #[cfg(test)]
-pub(crate) mod test_support;
+mod test_support;
 #[cfg(test)]
 mod tests;
 mod unseen_edits;
 
-pub(crate) use own_commit::{NO_IDENTITY, has_identity};
-pub(crate) use repo::{find_repo_root, trusted_root};
-#[cfg(unix)]
-pub(crate) use runner::CONDITIONAL_SETTINGS;
+// Which repository is this?
+
+/// The top of the repository a folder is in; `None` in none, and in one Git or Atlas does not read.
+pub(crate) use repo::find_repo_root;
+/// The top of the worktree around a vault, for a caller that asks every other second: it looks for
+/// `.git` on the way up and starts no Git.
+pub(crate) use repo::top_without_git;
+/// The granted vault the page names, at its real path, and the top of the repository it is in.
+pub(crate) use repo::vault_and_repository;
+/// Whether a connected code folder is still the one that was connected.
+pub(crate) use repo::verify_identity;
+/// The repository a folder is in, looked for until the caller ends it; no repository and one Atlas
+/// does not read are told apart.
+pub(crate) use repo::{RepositoryAround, locate_repository};
+
+// When did it change, and where is its code?
+
+/// The code folders a vault's notes are read against, and which of them each project takes.
+pub(crate) use code_sources::CodeSources;
+/// When a vault's notes and the code they cite last changed, and which code changed in meaning.
+pub(crate) use evidence::folder_history::FolderHistory;
+/// When each of a few notes, or of a connected folder's files, last changed, for one question.
+pub(crate) use evidence::{code_dates, note_dates};
+/// The dates read before. The app holds one and every [`FolderHistory`] is read through it.
+pub(crate) use kept_dates::KeptDates;
+
+// Which branch does work land on? Each function takes the caller's own way to read Git.
+
+/// The names tried when the remote names no base branch.
+pub(crate) use base_line::BASE_CANDIDATES;
+/// The repository's base branch and the reference it is measured at.
+pub(crate) use base_line::base_line;
+/// The reference a branch the caller names is measured at.
+pub(crate) use base_line::base_reference;
+
+// What the caller asks in Git's own words, through the one hardened way Atlas starts Git.
+
+/// Whether the folder of a refused read is a repository Git cannot read, or none.
+pub(crate) use runner::Refusal;
+/// The environment a crate that starts Git by itself hands to `hardened-git`, which it must do on
+/// every run: nothing in it is taken out yet.
+pub(crate) use runner::environment_before_hardening;
+/// Fetches `origin` and drops the branches it no longer has, on a person's press.
+#[cfg(not(windows))]
+pub(crate) use runner::fetch_prune_origin;
+/// Git not yet started, for a caller that reads what it prints as it comes.
+pub(crate) use runner::git_command;
+/// Reads objects by their type: a commit, the bytes of files.
+pub(crate) use runner::hardened_repository;
+/// One read's text, for a caller without a budget.
 #[cfg(not(windows))]
 pub(crate) use runner::lone_local_git_read;
-#[cfg(all(test, unix))]
-pub(crate) use runner::stand_in;
-pub(crate) use runner::{
-    LocalReadFailure, LocalRun, Refusal, filtered_files, git_command, hardened_repository,
-    is_refused_by_settings, local_git_read, run_local, run_local_with_input, validate_vault_dir,
-};
+/// One read's text within the caller's budget, or why there is none.
+pub(crate) use runner::{LocalReadFailure, local_git_read};
+/// One local run and all it printed, ended after the time a read or a write may take.
+pub(crate) use runner::{LocalRun, run_local, run_local_with_input};
+
+// Will Git know whose commit it is?
+
+/// The code of a refusal to commit without a name and an email, and the question before it.
+pub(crate) use own_commit::{NO_IDENTITY, has_identity};
+
+// Do the repository's own settings stop a run?
+
+/// The code of a refusal over settings that hold only under a condition.
+#[cfg(unix)]
+pub(crate) use runner::CONDITIONAL_SETTINGS;
+/// The files a program of the repository would rewrite on the way, which Atlas never runs.
+pub(crate) use runner::filtered_files;
+/// Whether a run failed over the repository's settings, which the page has words for.
+pub(crate) use runner::is_refused_by_settings;

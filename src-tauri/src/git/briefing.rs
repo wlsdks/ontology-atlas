@@ -17,12 +17,15 @@ use crate::lower_hex::lower_hex;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
-use super::runner::{self, git_command, validate_vault_dir};
-use crate::gray_area::scope::{resolve_binding_metadata, verify_identity};
+use super::repo::verify_identity;
+use super::runner::{self, git_command};
 use crate::vault::grants::SourceRefusal;
+use crate::vault::project_binding::resolve_binding_metadata;
+use crate::vault::scope::validate_vault_dir;
 
-pub(crate) mod last_work;
-pub(crate) mod prs;
+pub(super) mod last_work;
+pub(super) mod prs;
+pub(super) mod source_chat;
 
 #[cfg(test)]
 mod tests;
@@ -306,11 +309,7 @@ pub(super) fn picked_identity(source_path: &str) -> Result<Identity, Refusal> {
     })
 }
 
-pub(crate) fn verify_source_snapshot(
-    source_path: &str,
-    head: &str,
-    snapshot: &str,
-) -> Result<(), String> {
+fn verify_source_snapshot(source_path: &str, head: &str, snapshot: &str) -> Result<(), String> {
     let (_, receipt) = source_snapshot(source_path, head, snapshot)?;
     if receipt.tip.is_none() {
         return Err("stale".into());

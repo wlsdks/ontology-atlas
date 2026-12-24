@@ -1,53 +1,9 @@
 import { agentDisplayName } from '@/shared/lib/agent-activity/agent-display-name';
 import { hasWrites, type AgentWorkSession } from '@/shared/lib/agent-activity/agent-work-session';
+import type { ChatWait } from '@/shared/lib/agent-chat/chat-waits';
+import type { ObservedCheckRun, ObservedMappingRun, ObservedRuns } from '@/shared/lib/agent-runs/observed-runs';
 
 import type { AgentTaskObservation, AgentTaskState } from './attention-moments';
-import type { ChatWait } from './chat-waits';
-
-/**
- * The parts of the app session's run store this slice reads, written out here because a feature
- * may not import a sibling feature; the store's snapshot satisfies it structurally, and
- * `attention-sources.test.ts` drives the real run model through it.
- */
-interface ObservedCheckRun {
-  id: number;
-  folder: string;
-  agent: string;
-  phase: string;
-  startedAt: number;
-  endedAt: number | null;
-}
-
-interface ObservedTurnRun extends ObservedCheckRun {
-  folderName: string;
-  /** The open permission request; `since` is new for each ask, so it tells two asks of one turn apart. */
-  ask: { since: number } | null;
-}
-
-interface ObservedMappingRun extends ObservedCheckRun {
-  folderName: string;
-  stopReason: string | null;
-  requestsSent: number;
-}
-
-export type ObservedSeatRun =
-  | { kind: 'check'; run: ObservedCheckRun }
-  | { kind: 'turn'; run: ObservedTurnRun }
-  | { kind: 'mapping'; run: ObservedMappingRun }
-  | { kind: 'scheduled'; run: unknown }
-  | { kind: 'meaning'; run: unknown };
-
-export interface ObservedRuns {
-  runs: ReadonlyMap<string, ObservedSeatRun>;
-  /** The folder the session last entered; a check run of another folder was ended by the switch. */
-  folder: string | null;
-}
-
-export interface ObservedRunsStore {
-  subscribe: (listener: () => void) => () => void;
-  read: () => ObservedRuns;
-  readServer: () => ObservedRuns;
-}
 
 function turnState(phase: string): AgentTaskState {
   if (phase === 'asking') return 'waiting';

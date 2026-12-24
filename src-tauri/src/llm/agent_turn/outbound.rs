@@ -1,16 +1,13 @@
 //! The runner's only way to the network. Every send first writes and syncs its audit line
-//! (`llm_audit::reserve`), and the one function that sends, `send_logged`, takes that line by
-//! value and finalizes it on every exit, so a send with no line does not compile. The scope on
-//! the line is the runner's own count, never one the WebView declared; the key is read from the
+//! (`llm_audit::reserve`) and hands it to `logged::send_logged`. The scope on the line is the runner's own count, never one the WebView declared; the key is read from the
 //! key store for each send and leaves this module only inside the request's header.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Condvar, LazyLock, Mutex, MutexGuard};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use super::command::TurnControl;
-use super::notice::failure_code;
 use super::ordered_json::{self, Json};
 use super::protocol::ProviderName;
 use super::rounds::{Echo, Outbound, OutboundSend, SendFailure};
@@ -19,44 +16,14 @@ use crate::llm::chat::{
     RequestRefusal, SHOW_TIMEOUT, agent_draft, agent_outcome, agent_route,
     refuse_remote_local_model, verify_draft, verify_outcome,
 };
-use crate::llm::host_of;
-use crate::llm::http::{self, Answer, Call, Failure, Stop};
+use crate::llm::folder_side::FolderSide;
+use crate::llm::http::{Failure, Stop};
+use crate::llm::logged::{LoggedPost, Sent, Transport, send_logged};
 use crate::llm::verify::Target;
-use crate::llm_audit::{self, AuditOutcome, AuditReservation, AuditToolRef};
+use crate::llm_audit::{self, AuditOutcome, AuditToolRef};
 
 /// How often a send that waits for another send on its vault looks again.
 const WAIT_POLL: Duration = Duration::from_millis(20);
-
-/// Carries one call to its host. `line` is the call's audit line, already on disk: nothing can
-/// ask for a send without holding one.
-pub(super) trait Transport: Send + Sync {
-    fn post(
-        &self,
-        line: &AuditReservation,
-        call: &Call<'_>,
-        stop: Stop<'_>,
-    ) -> Result<Answer, Failure>;
-}
-
-/// The app's transport: `http::send`, which follows no redirect for a call with headers.
-pub(super) struct Network;
-
-// Called directly, `post` would skip the host and body checks; only `send_logged` calls a
-// transport (`tests/door_scan.rs`).
-impl Transport for Network {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the tree's one send; `send_logged` hands it a reserved line"
-    )]
-    fn post(
-        &self,
-        _line: &AuditReservation,
-        call: &Call<'_>,
-        stop: Stop<'_>,
-    ) -> Result<Answer, Failure> {
-        http::send(call, stop, None)
-    }
-}
 
 /// Where a vendor's key is read, once for each send. `Err` is the store's failure code.
 pub(super) trait Keys: Send + Sync {
@@ -70,15 +37,6 @@ impl Keys for Keychain {
     fn key(&self, provider: ProviderName) -> Result<String, String> {
         crate::secrets::read_secret(provider.word())
     }
-}
-
-/// What came back from one send, its status and text or why there was none, and whether its
-/// line was finished: an answer whose line could not be finished is never read.
-#[derive(Debug)]
-pub(super) struct Sent {
-    pub answer: Result<(u16, String), Failure>,
-    /// `Err` is the code the audit log's finalize gave.
-    pub closed: Result<(), String>,
 }
 
 /// What a transport failure means for the turn.
@@ -105,38 +63,17 @@ fn refused(refusal: RequestRefusal) -> SendFailure {
 /// The first characters of a key, by which an error that quotes any of it is never shown.
 const KEY_PART_CHARS: usize = 8;
 
-/// The outcome a finalized line records for a status, a response length and a duration.
-type LineOutcome = fn(Option<u16>, usize, u64) -> AuditOutcome;
-
-/// The one function that sends. It takes the reserved line by value, so the line exists before
-/// the first byte leaves, and it finalizes that line with what came back whatever happened.
-fn send_logged(
-    line: AuditReservation,
-    call: &Call<'_>,
-    transport: &dyn Transport,
-    stop: Stop<'_>,
-    outcome: LineOutcome,
-) -> Sent {
-    let started = Instant::now();
-    // The line names the host and the bytes it was written for; any others are refused, and the
-    // line says so.
-    let logged = host_of(call.url) == line.host()
-        && std::str::from_utf8(call.body.unwrap_or_default())
-            .is_ok_and(|body| llm_audit::sha256_hex(body) == line.payload_sha256());
-    let answer = if logged {
-        transport
-            .post(&line, call, stop)
-            .map(|answer| (answer.status, answer.text()))
-    } else {
-        Err(Failure::Invalid("audit-line-mismatch".into()))
-    };
-    let duration_ms = llm_audit::elapsed_ms(started);
-    let (status, response_chars) = match &answer {
-        Ok((status, text)) => (Some(*status), text.chars().count()),
-        Err(_) => (None, 0),
-    };
-    let closed = llm_audit::finalize(line, &outcome(status, response_chars, duration_ms));
-    Sent { answer, closed }
+/// The agent turn's outcomes count an answer's text and never read it.
+pub(super) fn counted(
+    outcome: fn(Option<u16>, usize, u64) -> AuditOutcome,
+) -> impl FnOnce(Option<(u16, &str)>, u64) -> AuditOutcome {
+    move |answer, duration_ms| {
+        outcome(
+            answer.map(|(status, _)| status),
+            answer.map_or(0, |(_, text)| text.chars().count()),
+            duration_ms,
+        )
+    }
 }
 
 static SENDING: LazyLock<(Mutex<HashSet<PathBuf>>, Condvar)> =
@@ -150,7 +87,7 @@ fn sending() -> MutexGuard<'static, HashSet<PathBuf>> {
 }
 
 /// One agent send at a time on a vault: a turn started right after Stop, or one in another
-/// window, waits for the line in flight instead of finding the audit file busy.
+/// window, waits for the one in flight.
 struct VaultSend(PathBuf);
 
 impl VaultSend {
@@ -221,6 +158,7 @@ pub(super) struct LoggedOutbound<'a> {
     control: &'a TurnControl,
     transport: &'a dyn Transport,
     keys: &'a dyn Keys,
+    folder_side: &'a dyn FolderSide,
 }
 
 impl<'a> LoggedOutbound<'a> {
@@ -231,6 +169,7 @@ impl<'a> LoggedOutbound<'a> {
         control: &'a TurnControl,
         transport: &'a dyn Transport,
         keys: &'a dyn Keys,
+        folder_side: &'a dyn FolderSide,
     ) -> Self {
         LoggedOutbound {
             vault,
@@ -239,6 +178,7 @@ impl<'a> LoggedOutbound<'a> {
             control,
             transport,
             keys,
+            folder_side,
         }
     }
 
@@ -252,22 +192,25 @@ impl<'a> LoggedOutbound<'a> {
     }
 
     /// The model check of a local send, logged as a `verify` line like every request to a model
-    /// server. Only the model's name goes out, so a check whose line could not be written or
-    /// finished sent nothing of the question: the audit is what blocked it.
+    /// server. Only the model's name goes out, so a check whose end could not be written is neither
+    /// blocked nor an answer to the question: it fails with the code of the end.
     fn check_model(&self, url: &str, body: &str) -> Result<(u16, String), SendFailure> {
-        let line = llm_audit::reserve(self.vault, verify_draft(url, body))
+        let line = llm_audit::reserve(self.vault, verify_draft(url, body), llm_audit::START_WAIT)
             .map_err(|_| SendFailure::AuditBlocked)?;
         let headers = [("content-type".to_string(), "application/json".to_string())];
-        let call = Call::post(url, body.as_bytes())
-            .headers(&headers)
-            .total(SHOW_TIMEOUT);
+        let post = LoggedPost {
+            url,
+            headers: &headers,
+            body,
+            total: SHOW_TIMEOUT,
+        };
         let mut stopped = self.control.arm_send();
         let sent = send_logged(
             line,
-            &call,
+            &post,
             self.transport,
             Stop::Signal(&mut stopped),
-            verify_outcome,
+            counted(verify_outcome),
         );
         match sent {
             Sent {
@@ -278,7 +221,9 @@ impl<'a> LoggedOutbound<'a> {
                 answer: Err(failure),
                 ..
             } => Err(transport_failure(&failure)),
-            Sent { closed: Err(_), .. } => Err(SendFailure::AuditBlocked),
+            Sent {
+                closed: Err(why), ..
+            } => Err(SendFailure::Failed(why.into())),
         }
     }
 
@@ -342,18 +287,29 @@ impl<'a> LoggedOutbound<'a> {
                 })
                 .collect(),
         };
-        let draft = agent_draft(provider, route, Some(send.question), scope, send.body);
-        let line = llm_audit::reserve(self.vault, draft).map_err(|_| SendFailure::AuditBlocked)?;
-        let call = Call::post(&route.url, send.body.as_bytes())
-            .headers(&route.headers)
-            .total(timeout);
+        let draft = agent_draft(
+            provider,
+            route,
+            Some(send.question),
+            scope,
+            send.body,
+            self.folder_side,
+        );
+        let line = llm_audit::reserve(self.vault, draft, llm_audit::START_WAIT)
+            .map_err(|_| SendFailure::AuditBlocked)?;
+        let post = LoggedPost {
+            url: &route.url,
+            headers: &route.headers,
+            body: send.body,
+            total: timeout,
+        };
         let mut stopped = self.control.arm_send();
         let exchange = send_logged(
             line,
-            &call,
+            &post,
             self.transport,
             Stop::Signal(&mut stopped),
-            agent_outcome,
+            counted(agent_outcome),
         );
         match exchange {
             Sent {
@@ -378,11 +334,7 @@ impl<'a> LoggedOutbound<'a> {
             Sent {
                 answer: Ok(_),
                 closed: Err(why),
-            } => Err(self.failed(SendFailure::AnswerUnrecorded(
-                failure_code(&why)
-                    .unwrap_or("audit-log-write-failed")
-                    .to_string(),
-            ))),
+            } => Err(self.failed(SendFailure::AnswerUnrecorded(why.why().to_string()))),
             // With no answer the request's own failure is what the person can act on.
             Sent {
                 answer: Err(failure),
@@ -405,13 +357,3 @@ impl Outbound for LoggedOutbound<'_> {
         }
     }
 }
-
-/// `send_logged` is the door: it can be called only with a reserved line, by value.
-#[cfg(test)]
-pub(super) const SEND_LOGGED: fn(
-    AuditReservation,
-    &Call<'_>,
-    &dyn Transport,
-    Stop<'_>,
-    LineOutcome,
-) -> Sent = send_logged;

@@ -3,7 +3,7 @@
 
 export interface GitOperations {
   /** The newest finished work that changed code in the repository a map stands for, with each code file it changed. */
-  last_work: { kind: 'fetch'; input: LastWorkInput; output: LastWorkRead };
+  last_work: { kind: 'fetch'; input: LastWorkInput; output: LastWorkRead; code: never };
 }
 
 /**

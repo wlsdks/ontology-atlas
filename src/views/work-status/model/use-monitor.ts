@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 
-import { chatWaits, type ChatWait } from '@/features/agent-attention';
+import { chatWaits, type ChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { useWaitsStage } from '@/features/work-run';
 import type { MonitorSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';

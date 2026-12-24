@@ -12,7 +12,10 @@ fn a_redirected_toplevel_is_not_a_trustworthy_repo_root() {
     fs::create_dir_all(&plain).unwrap();
 
     let repo = crate::verbatim::canonicalize(&repo).unwrap();
-    assert_eq!(trusted_root(&repo, repo.clone()), Some(repo.clone()));
+    assert_eq!(
+        trusted_root(&repo, repo.clone()),
+        Some(RepositoryTop(repo.clone()))
+    );
     assert_eq!(
         trusted_root(&repo, plain),
         None,
@@ -95,6 +98,30 @@ fn vault_pathspec_returns_relative_when_vault_nested_and_keeps_its_spelling() {
     }
 }
 
+/// Whether a `.git` lies there is not known, so neither question says that none does.
+#[cfg(unix)]
+#[test]
+fn a_folder_atlas_may_not_look_into_is_not_called_one_without_a_repository() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let base = tempfile::tempdir().expect("a temporary folder");
+    let closed = crate::verbatim::canonicalize(base.path())
+        .unwrap()
+        .join("closed");
+    fs::create_dir(&closed).unwrap();
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o000)).unwrap();
+    let located = locate_repository(&closed, || false);
+    let is_said_absent = has_no_git_entry(&closed);
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o755)).unwrap();
+
+    assert!(!is_said_absent);
+    assert!(located.is_err(), "said to be in or in no repository");
+    assert!(matches!(
+        locate_repository(&closed, || false),
+        Ok(RepositoryAround::NoRepository)
+    ));
+}
+
 /// A branch without a commit, and one whose commit cannot be read, end Git's question alike.
 #[test]
 fn a_branch_that_cannot_be_read_is_not_one_before_its_first_commit() {
@@ -131,7 +158,7 @@ fn a_question_for_the_commit_that_fails_is_an_error() {
     );
     crate::test_program::write_stand_in(&programs.join("git"), &fails);
     let wait = std::time::Duration::from_secs(60);
-    let _failing = crate::git::stand_in::install(&programs, wait);
+    let _failing = crate::test_git::stand_in::install(&programs, wait);
     let expected = "git-command-failed: error: no process".to_string();
     assert_eq!(read_head(&scratch.work), Err(expected));
 }

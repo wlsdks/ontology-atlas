@@ -21,13 +21,14 @@ retries = 1
 # no job timeout would end it.
 slow-timeout = { period = "60s", terminate-after = 10 }
 
-# These ask this computer's real process list, and one of them starts a stand-in agent the others see.
+# A test that shares something of this computer with others says so by its module: a file named
+# `one_at_a_time_tests.rs`, in any crate, or a `mod one_at_a_time_tests` in the file it stands in.
 [[profile.default.overrides]]
-filter = "test(/work_status::operations::answers_tests/)"
-test-group = "real-process-list"
+filter = "test(/(^|::)one_at_a_time_tests::/)"
+test-group = "one-at-a-time"
 
 [test-groups]
-real-process-list = { max-threads = 1 }
+one-at-a-time = { max-threads = 1 }
 
 [profile.ci]
 test-threads = "num-cpus"

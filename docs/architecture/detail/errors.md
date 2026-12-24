@@ -181,6 +181,7 @@ pub enum RemoveWorktreeFailure {
     GitFailed { what: Outside, exit: ExitStatus },
     Defect(Defect),
 }
+#[lists_codes]                                  // writes `codes()` from the words of `code`
 impl FailureCode for RemoveWorktreeFailure {
     fn code(&self) -> &'static str {
         match self {
@@ -205,6 +206,10 @@ impl FailureCode for RemoveWorktreeFailure {
 differently. (c) Chosen: the smallest set in which every member needs a different treatment by the
 page (`page-joint.md`) or a different retry rule. `busy` and `deadline-passed` share a failure class
 because only their sentence differs.
+*The closed set.* `#[lists_codes]` reads the words from `fn code`, where an arm says its word or hands
+on what its variant holds (`Self::Vault(refused) => refused.code()`), and refuses any other arm. So
+the list cannot differ from what is said. The dispatcher's own codes are the enum `DoorCode`. Both
+sets go into the page's generated types ([page-joint.md](page-joint.md), sections 3 and 5).
 *Held by.* `class` is a trait method with no default, written as a match with no wildcard arm (lint
 in failure modules). The generated suite of `testing.md` checks each code is kebab-case, unique, not
 a reserved name, and present in a committed golden, so a renamed code fails.
@@ -424,8 +429,10 @@ The form, which the 22 sentences of `failures` already follow (`messages/en.json
 - An agent reads one static English line per code from the catalogue, never built from data
   (`ai-extension.md`; systems S25: a model corrects itself from an error it can read).
 
-*Held by.* The generated suite: every code has a sentence in all four locales and an agent line. A
-contract test refuses a page string that places `outsideText` or a raw error in a sentence.
+*Held by.* `coded-failure-sentences.contract.test.ts`: every code of the catalogue, of the door and of
+the page's own list has a sentence in all four locales, or a row in
+`coded-failures-read-elsewhere.json` that says who reads it instead; a sentence no code uses is named.
+With S10: the agent line, the details, and a contract test that refuses a page string that places `outsideText` or a raw error in a sentence.
 
 ## 9. The page, by failure class
 

@@ -1,5 +1,5 @@
 use super::*;
-use crate::llm::host_of;
+use crate::llm::address::host_of;
 use crate::llm::local_endpoint::LOCAL_PROVIDER;
 use crate::llm::verify::verify_request;
 

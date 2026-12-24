@@ -142,7 +142,7 @@ fn finished_at(read: &LastWorkRead) -> Option<Moment> {
 
 /// The connected code folders that can be read, or the repository around a folder with none.
 fn code_roots(vault: &Path) -> Result<Vec<PathBuf>, UnreadWork> {
-    let code = CodeSources::of(vault, Path::new(""));
+    let code = CodeSources::of_any(vault);
     if code.sources.iter().any(|source| source.connected) {
         let reached: Vec<PathBuf> = code.reached_folders().map(Path::to_path_buf).collect();
         return if reached.is_empty() {

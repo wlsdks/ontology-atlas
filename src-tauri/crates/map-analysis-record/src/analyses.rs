@@ -6,14 +6,16 @@ use std::collections::HashMap;
 use answer_format::iso_time::to_iso_string;
 use answer_format::whitespace::trim;
 
-use crate::line::{ReadLine, parse_line};
+use crate::line::{ReadLine, is_newer_line, parse_line};
 use crate::{MapAnalysis, MapAnalysisConcepts, MapAnalysisRecordState, MappedShare};
 
-/// The analyses a record holds and how many of its non-empty lines did not parse.
+/// The analyses a record holds, how many of its non-empty lines did not parse, and how many a newer
+/// Atlas wrote.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RecordRead {
     pub analyses: Vec<MapAnalysis>,
     pub broken: usize,
+    pub newer: usize,
 }
 
 /// The last line of each session of one analysis, sessions in the order they first appear.
@@ -81,13 +83,17 @@ pub fn read_analyses(text: &str, now_ms: i64) -> RecordRead {
     let mut groups: Vec<SessionLines> = Vec::new();
     let mut group_of_analysis: HashMap<String, usize> = HashMap::new();
     let mut first_number: Option<u64> = None;
-    let mut broken = 0;
+    let (mut broken, mut newer) = (0, 0);
     for raw in text.split('\n') {
         if trim(raw).is_empty() {
             continue;
         }
         let Some(line) = parse_line(raw, now_ms) else {
-            broken += 1;
+            if is_newer_line(raw) {
+                newer += 1;
+            } else {
+                broken += 1;
+            }
             continue;
         };
         first_number.get_or_insert(line.number);
@@ -111,22 +117,27 @@ pub fn read_analyses(text: &str, now_ms: i64) -> RecordRead {
         .zip(0_u64..)
         .filter_map(|(sessions, index)| sessions.into_analysis(first_number + index))
         .collect();
-    RecordRead { analyses, broken }
+    RecordRead {
+        analyses,
+        broken,
+        newer,
+    }
 }
 
 impl MapAnalysisRecordState {
     /// The state of a record whose text is `text`, `None` when there is no file; a file in which no
-    /// line parses is unreadable. `now_ms` is the clock the lines are read at.
+    /// line parses, a newer Atlas's aside, is unreadable. `now_ms` is the clock the lines are read at.
     pub fn from_text(text: Option<&str>, now_ms: i64) -> Self {
         let Some(text) = text else {
             return Self::Absent;
         };
         let read = read_analyses(text, now_ms);
-        if read.analyses.is_empty() {
+        if read.analyses.is_empty() && read.newer == 0 {
             Self::Unreadable
         } else {
             Self::Read {
                 analyses: read.analyses,
+                newer_lines: read.newer as u64,
                 read_at_ms: now_ms,
             }
         }

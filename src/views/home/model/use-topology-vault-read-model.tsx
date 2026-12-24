@@ -44,7 +44,7 @@ export function useTopologyVaultReadModel({
   const { selectedProject } = topologyRouteControls;
   const { t } = topologyPreferences;
 
-  const vault = useLocalVault("acpWorkReceipts", "agentActivityStatus", "agentConfigStatus", "example", "fileHandles", "handle", "isReloadingSameVault", "manifest", "mapAnalysisRecord", "openedInsidePickedFolder", "partialTotal", "restoreAttempted", "selfEditTimestamps", "shownHandle", "status");
+  const vault = useLocalVault("agentWork", "agentActivityStatus", "agentConfigStatus", "example", "fileHandles", "handle", "isReloadingSameVault", "manifest", "mapAnalysisRecord", "openedInsidePickedFolder", "partialTotal", "restoreAttempted", "selfEditTimestamps", "shownHandle", "status");
   const tAgent = useTranslations("vaultAgentPanel");
   const arrivingInsight = useArrivingOntologyInsight();
   const { insight: settledInsight } = useOntologyInsight();

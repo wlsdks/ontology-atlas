@@ -5,7 +5,6 @@
 // (docs/specs/2026-11-27-ui-on-vite.md, criterion 3). It reads two folders and nothing else.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 import { routing } from '../../../src/i18n/routing.ts';
 
@@ -234,4 +233,4 @@ function main() {
   process.exit(differences.length > 0 ? 1 : 0);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (import.meta.main) main();

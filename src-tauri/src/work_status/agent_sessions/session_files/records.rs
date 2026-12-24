@@ -87,9 +87,12 @@ fn is_tool_id(text: &str) -> bool {
 /// One line read; `None` when it is not a JSON record of a form Atlas reads. `steps`: whether the
 /// steps read is on. O(line length).
 pub(crate) fn read_record(line: &[u8], steps: bool) -> Option<Record> {
-    let mut deserializer = serde_json::Deserializer::from_slice(line);
-    let line = LineSeed { steps }.deserialize(&mut deserializer).ok()?;
-    deserializer.end().ok()?;
+    let line = whole_characters::read_or_mend(line, |line| {
+        let mut deserializer = serde_json::Deserializer::from_slice(line);
+        let read = LineSeed { steps }.deserialize(&mut deserializer)?;
+        deserializer.end().map(|()| read)
+    })
+    .ok()?;
     let mut record = Record {
         at_ms: line
             .timestamp

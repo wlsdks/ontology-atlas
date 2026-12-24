@@ -12,7 +12,6 @@
  */
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, realpathSync, utimesSync, writeSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 export const USAGE =
   'Usage: pnpm harness:improve-fixture -- --out=<empty folder> [--repo=<path the sessions ran in>] [--files=274] [--total-bytes=2900000000] [--largest-bytes=603000000] [--subagents=64] [--seed=1] [--now=<ms>]';
@@ -274,7 +273,7 @@ function main() {
   console.log(`  sessions ran in: ${result.repo}`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   try {
     main();
   } catch (error) {

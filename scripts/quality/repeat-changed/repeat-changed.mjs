@@ -146,7 +146,7 @@ async function main(argv) {
   return repeatChanged(options, { root: path.resolve(path.dirname(SELF), '..', '..', '..') });
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === SELF) {
+if (import.meta.main) {
   try {
     process.exitCode = await main(process.argv.slice(2));
   } catch (error) {

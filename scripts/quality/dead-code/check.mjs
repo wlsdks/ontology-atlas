@@ -3,7 +3,6 @@ import { closeSync, existsSync, fsyncSync, lstatSync, openSync, readFileSync, re
 import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import { analyzeDeadCode } from './analyze.mjs';
 import { KNIP_VERSION, MANIFEST_ISSUES, RATCHET_TYPES, RUNTIME_BLOCKERS, VERIFICATION_BLOCKERS, parseArguments, scopesFor } from './scope-configs.mjs';
@@ -145,8 +144,7 @@ export async function runDeadCodeCheck({ root = process.cwd(), argv = process.ar
   return { ...result, lanes: report.lanes };
 }
 
-const invoked = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : null;
-if (invoked === import.meta.url) {
+if (import.meta.main) {
   const result = await runDeadCodeCheck();
   if (process.argv.includes('--json')) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   else if (result.exitCode === 0) console.log(`[dead-code] clean: ${result.lanes.length} lanes, ${result.entries} entries, ${result.processed} processed, ${result.findings.length} findings, ${result.baselineKeys.length} baseline, ${result.exceptionCount} exceptions`);

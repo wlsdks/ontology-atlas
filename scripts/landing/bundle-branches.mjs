@@ -333,7 +333,7 @@ export function applyPrune(git, actions, { apply, base = 'origin/main', io = con
   if (!apply) io.log('\nDry run. Re-run with --apply to prune the branches listed above; each head sha is printed for recovery.');
 }
 
-if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.main) {
   try {
     runBundle(process.argv.slice(2));
   } catch (error) {

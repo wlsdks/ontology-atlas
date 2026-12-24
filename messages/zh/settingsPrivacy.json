@@ -7,7 +7,7 @@
     "recordedIn": "记录在 {file}",
     "notRecorded": "未记录",
     "unseen": "Atlas 看不到",
-    "recordedNote": "已记录：每次发送都会写入此文件夹中的 <file>{file}</file>。",
+    "recordedNote": "已记录：每次发送您的文本时，都会在此文件夹的 <file>{file}</file> 中写入一行。",
     "groups": {
       "sends-content": "传输文件夹内容",
       "agent-sends": "智能体直接发送",
@@ -62,9 +62,12 @@
     "keywords": "最近 文件夹 历史 清除 列表",
     "label": "最近的文件夹",
     "count": "{count, plural, =0 {没有已保存的文件夹} other {# 个文件夹}}",
-    "captionDesktop": "保存在此应用中。清除列表不会影响文件夹本身。",
+    "unlisted": "另有 {count} 个文件夹未在列表中显示，但 Atlas 可以读取",
+    "unlistedUntold": "Atlas 无法确定是否还能读取未在列表中显示的文件夹",
+    "undoLeft": "部分智能体撤销记录尚未删除",
+    "captionDesktop": "保存在此应用中。清除列表不会影响文件夹本身，但重启 Atlas 后，在您重新选择之前无法读取它们（~/Ontology Atlas 中的文件夹除外）。智能体撤销记录也会被删除，包括已不在列表中的文件夹的记录。",
     "forgetAll": "全部清除",
-    "forgetAllArmed": "再按一次以全部清除"
+    "forgetAllArmed": "再按一次以全部清除，并删除权限和智能体撤销记录"
   },
   "storedHere": {
     "title": "保存在这台电脑上的内容",

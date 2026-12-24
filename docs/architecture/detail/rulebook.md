@@ -18,7 +18,7 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-273 rows: 93 enforced, 17 ratcheted, 149 planned, 14 withdrawn
+275 rows: 97 enforced, 17 ratcheted, 147 planned, 14 withdrawn
 
 | Area | enforced | ratcheted | planned | withdrawn | All |
 |---|---|---|---|---|---|
@@ -32,12 +32,12 @@ from its rows:
 | SER | 10 | 0 | 0 | 1 | 11 |
 | CFG | 1 | 0 | 8 | 0 | 9 |
 | TEST | 8 | 1 | 3 | 3 | 15 |
-| ERR | 5 | 2 | 6 | 0 | 13 |
+| ERR | 6 | 2 | 5 | 0 | 13 |
 | LIFE | 3 | 1 | 4 | 0 | 8 |
 | OBS | 1 | 1 | 3 | 1 | 6 |
 | PERS | 4 | 2 | 4 | 0 | 10 |
 | STATE | 1 | 0 | 5 | 0 | 6 |
-| PAGE | 0 | 6 | 15 | 1 | 22 |
+| PAGE | 1 | 6 | 14 | 1 | 22 |
 | JOINT | 1 | 0 | 2 | 0 | 3 |
 | FACT | 4 | 0 | 7 | 0 | 11 |
 | EVT | 0 | 0 | 10 | 0 | 10 |
@@ -46,7 +46,7 @@ from its rows:
 | BOT | 0 | 0 | 13 | 0 | 13 |
 | invariant | 5 | 0 | 12 | 0 | 17 |
 | concurrency | 3 | 0 | 3 | 0 | 6 |
-| test | 12 | 0 | 10 | 0 | 22 |
+| test | 14 | 0 | 10 | 0 | 24 |
 | ratchet | 1 | 4 | 9 | 2 | 16 |
 
 ---
@@ -115,9 +115,8 @@ column; a row that names two slices is listed under both.
 | S10 | R-NAME-5, R-CFG-2, R-VAL-4, R-ERR-1, R-ERR-3, R-ERR-4, R-ERR-8, R-ERR-11, R-ERR-12, R-LIFE-3, R-OBS-4, R-PERS-4, R-PERS-5, R-PERS-8, R-PERS-10, R-STATE-2, R-PAGE-4, R-PAGE-6, R-PAGE-7, R-PAGE-8, R-PAGE-10, R-PAGE-16, R-PAGE-17, R-PAGE-18, R-PAGE-19, R-PAGE-20, R-JOINT-3, R-FACT-5, R-EVT-6, R-EVT-10, R-PROC-3, I2, I5, I6, I14, C6, T7, T9, T10, T21, R5, R10, R-LIFE-1, R-LIFE-2, R-LIFE-7, R-EVT-1, R-EVT-5, R-PROC-2, I16, C2 |
 | S11 | R5 |
 | S13 | R-CFG-1, R-CFG-4, R-CFG-5, R-CFG-8, R-TURN-14 |
-| S14 | R-FLAG-3 |
 | S15 | R-SIZE-1, R-PAGE-22, R-TURN-1, R-TURN-2, R9 |
-| S16 | R-ERR-13, R-LIFE-8, R-PROC-4, R-TURN-4, R-TURN-5, R-TURN-6, R-TURN-7, R-TURN-8, R-TURN-9, R-TURN-11, R-TURN-14, R-TURN-13, I8, R6 |
+| S16 | R-FLAG-3, R-ERR-13, R-LIFE-8, R-PROC-4, R-TURN-4, R-TURN-5, R-TURN-6, R-TURN-7, R-TURN-8, R-TURN-9, R-TURN-11, R-TURN-14, R-TURN-13, I8, R6 |
 | S17 | R-NAME-15, R-SIZE-4, R-DOC-2, R-VAL-1, R-EVT-9, R-TURN-3, R-TURN-14, R-TURN-15, T11, T13, R12 |
 | S18 | I8 |
 | S19 | R-TEST-2, R-STATE-3, R-TURN-11, R-BOT-1, R-BOT-3, R-BOT-7, R-BOT-8, R-BOT-11, I15 |
@@ -196,7 +195,7 @@ commit.
 | R-NAME-13 | [conventions.md 1.2](conventions.md) | review: a lint on a first word gives too many false alarms (`read_` also names plain accessors); the five trait words are fixed by the traits themselves | none: held by review (section 4) | planned, no check can hold it | new |
 | R-NAME-14 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-14] test `test_remove`: name the behaviour and its condition as a sentence" | enforced for a `test_` prefix and a name under three words (`act-door/tests/structure_rules/tree_names.rs`); that the sentence is true is a person's reading | all |
 | R-NAME-15 | [conventions.md 1.2](conventions.md) | T13 | that of T13: "ask the adapter: `program.conversation()`"; a ratchet until it reaches zero | planned, S17; ratchet until zero | touched |
-| R-NAME-16 | [conventions.md 2](conventions.md) | T1, T3 | that of T1: "`listening_ports.rs` is not registered: add `catalogue.query::<ListeningPorts>(facts.present());` to `operations.rs`" | enforced (`act-door/tests/structure_rules.rs`) | new |
+| R-NAME-16 | [conventions.md 2](conventions.md) | T1, T3 | that of T1: "`listening_ports.rs` is not registered: add `query listening_ports::ListeningPorts;` to `operations.rs`" | enforced (`act-door/tests/structure_rules.rs`) | new |
 | R-NAME-17 | [conventions.md 2](conventions.md) | architecture test | "[R-NAME-17] `operations.rs` holds a function body: it lists operations, put the logic in `operations/<name>.rs`" | enforced (`act-door/tests/structure_rules/tree_names.rs`) | new |
 | R-NAME-18 | [conventions.md 2](conventions.md) | architecture test | "[R-NAME-18] limit `OFFER_LIFE_MS` cites no budget: add `// Q<n>`, or say `// not a budget: <reason>`" | enforced for every service crate (`act-door/tests/structure_rules/service_crates.rs`; that the cited budget exists, `pnpm architecture:check`) | new |
 | R-NAME-19 | [conventions.md 2](conventions.md) | T19 | that of T19: "make it private, or export it from lib.rs" | enforced by T19 (`act-door/tests/structure_rules/service_crates.rs`) | new |
@@ -217,8 +216,8 @@ commit.
 | R-LINT-6 | [conventions.md 5.2](conventions.md) | `family_boundary.rs` | "[R-LINT-6] crate `x` is a service crate and does not forbid `unsafe_code`: add `#![forbid(unsafe_code)]`" | enforced (`act-door/tests/structure_rules/service_crates.rs`) | new |
 | R-FLAG-1 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-1] feature `fast-path` in crate `x` is not on the list: wire the code at the root, or remove it" | enforced (`act-door/tests/structure_rules/tree_switches.rs`) | all |
 | R-FLAG-2 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-2] `std::env::var(\"X\")` in `y.rs` is not on the list: add it with its purpose, or pass the value in" | enforced (`act-door/tests/structure_rules/tree_switches.rs`); the list is `structure_rules/variables.rs` | all |
-| R-FLAG-3 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-3] switch `RustProtocolRunner` names no slice: say which slice removes it" | planned, S14 | new |
-| R-FLAG-4 | [conventions.md 6](conventions.md) | T1 | that of T1: "`listening_ports.rs` is not registered: add `catalogue.query::<ListeningPorts>(facts.present());` to `operations.rs`" | enforced (`act-door/tests/structure_rules.rs`) | new |
+| R-FLAG-3 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-3] switch `RustProtocolRunner` names no slice: say which slice removes it" | planned, S16 | new |
+| R-FLAG-4 | [conventions.md 6](conventions.md) | T1 | that of T1: "`listening_ports.rs` is not registered: add `query listening_ports::ListeningPorts;` to `operations.rs`" | enforced (`act-door/tests/structure_rules.rs`) | new |
 | R-CHECK-1 | [conventions.md 7](conventions.md) | the rulebook's test | "[R-CHECK-1] check prints `[R-NAME-40]`, which the rulebook does not hold" | enforced (`scripts/docs/architecture-check.mjs`) | new |
 | R-CHECK-2 | [conventions.md 7](conventions.md) | T15 | that of T15: the extra file | enforced for an operation (`scripts/catalogue/operation-new.test.mjs`): what its scaffold writes is what Q24 says. That a pull request used it is a person's reading; T1 to T6 refuse what a hand forgets | new |
 | R-CHECK-3 | [conventions.md 7](conventions.md) | withdrawn | withdrawn | withdrawn: stated by R-TEST-14 | none |
@@ -290,7 +289,7 @@ commit.
 | R-ERR-9 | [errors.md 6](errors.md) | lint (`let_underscore_must_use`), ratchet | "[R-ERR-9] a dropped Result needs a reason: use ignore(result, Dropped::…)" | ratcheted, er-3 | new, then touched |
 | R-ERR-10 | [errors.md 6](errors.md) | review: "logged on the way" is not a shape a lint can name; the `log_line!` macro makes the edge the short path | none: held by review (section 4) | planned, S09, with the first log line of a lane | new |
 | R-ERR-11 | [errors.md 7](errors.md) | suite (scripted run, door suite) | "[R-ERR-11] retry belongs to the caller: return the failure" | planned, S10, S22 | new |
-| R-ERR-12 | [errors.md 8](errors.md) | generated-and-compared (a sentence and an agent line per code, four locales) | "[R-ERR-12] code X has no sentence in ko: add failures.X" | planned, S10 | new |
+| R-ERR-12 | [errors.md 8](errors.md) | generated-and-compared (a sentence and an agent line per code, four locales) | "[R-ERR-12] code X has no sentence in ko: add failures.X" | enforced for the sentences (`coded-failure-sentences.contract.test.ts`); the agent line planned, S10 | new |
 | R-ERR-13 | [errors.md 10](errors.md) | suite (engine suite, the tool server's contract tests) | "[R-ERR-13] answer isError with the failure object: a protocol error is for a malformed message" | enforced for the public tools (`answer.rs`); planned for turn tools: S16 | all |
 
 ### Lifecycle ([lifecycle.md](lifecycle.md))
@@ -352,7 +351,7 @@ commit.
 | R-PAGE-3 | [page-joint.md 3](page-joint.md) | withdrawn | withdrawn | withdrawn: the generated types already refuse a wrong fake when the page compiles | none |
 | R-PAGE-4 | [page-joint.md 4](page-joint.md) | type; lint | "[R-PAGE-4] the `failed` arm of `Reply` is not handled: show it with `FailureLine` or `treatmentOf`" | planned, S10 | new |
 | R-PAGE-5 | [page-joint.md 4](page-joint.md) | architecture test; ratchet | "[R-PAGE-5] `codedFailure('x', …)` builds a failure outside the page list: return it from the operation in Rust, or add `x` to `page-failures.ts` with its failure class" | ratcheted, 40 files, pj-1 | new, then touched |
-| R-PAGE-6 | [page-joint.md 5](page-joint.md) | generated-and-compared | "[R-PAGE-6] code `<code>` has no sentence in `<locale>`: add `failures.<code>` to `messages/<locale>/failures.json`" | planned, S10 | new, then touched |
+| R-PAGE-6 | [page-joint.md 5](page-joint.md) | generated-and-compared | "[R-PAGE-6] code `<code>` has no sentence in `<locale>`: add `failures.<code>` to messages/<locale>/failures.json" | enforced for the keys (`coded-failure-sentences.contract.test.ts`); the placeholders planned, S10 | new, then touched |
 | R-PAGE-7 | [page-joint.md 5](page-joint.md) | lint | "[R-PAGE-7] the failure class is read in one place: use `treatmentOf(failure)` or `FailureLine`" | planned, S10 | new |
 | R-PAGE-8 | [page-joint.md 5](page-joint.md) | architecture test; suite | "[R-PAGE-8] a screen does not repeat a call: `retry` in the failure decides, and the client does it" | planned, S10 | new |
 | R-PAGE-9 | [page-joint.md 6](page-joint.md) | lint; type | "[R-PAGE-9] a `Known` value is read with `whenKnown` or `KnownValue`, so the unknown arm cannot be skipped" | planned, S08 | new |
@@ -382,13 +381,13 @@ commit.
 
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
-| R-FACT-1 | [facts.md 2.1](../facts.md) | suite: a counting process source; one board ask causes exactly one listing (Q3) | "[R-FACT-1] one board ask caused 3 process listings: read through the process lane, which hands one full read to every owner" | enforced for the board (`machine-facts/src/process_table/tests.rs`, `work_status/operations/answers_tests.rs`); the second owner planned, S09 | new |
+| R-FACT-1 | [facts.md 2.1](../facts.md) | suite: a counting process source; one board ask causes exactly one listing (Q3) | "[R-FACT-1] one board ask caused 3 process listings: read through the process lane, which hands one full read to every owner" | enforced for the board (`machine-facts/src/process_table/tests.rs`, `work_status/operations/one_at_a_time_tests.rs`); the second owner planned, S09 | new |
 | R-FACT-2 | [facts.md 2.2](../facts.md) | type (the lane holds one read in flight); suite with a slow scripted source (Q26) | "[R-FACT-2] lane `git` queued a second read behind a slow one: skip the due read and count it" | enforced (`actor-kit/src/lane/tests.rs`); the count of skipped reads planned, S08, with the first timer | new |
 | R-FACT-3 | [facts.md 2.2](../facts.md) | suite: a scripted source that hangs, then one that fails | "[R-FACT-3] lane `session-list` handed a value after its deadline: count a miss, rest longer, and let its age decide" | enforced (`actor-kit/src/lane/tests.rs`) | new |
 | R-FACT-4 | [facts.md 2.2](../facts.md) | suite on the 50-worktree fixture (Q4) | "[R-FACT-4] one file notice caused 5 Git processes: mark the worktree dirty and let its repository's lane read the batch" | planned, S07 | new |
 | R-FACT-5 | [facts.md 2.3](../facts.md) | suite: the door suite with counting sources sees no read after the act and a receipt that names the owner's revision | "[R-FACT-5] the receipt names no revision of the owner: verify and settle ask the owner, and the receipt carries the revision it returns" | planned, S10 | new |
 | R-FACT-6 | [facts.md 2.3](../facts.md) | suite with counting sources: no read after the run ends | "[R-FACT-6] source `session-files` was read after run `r1` was paused: drop the run's lease with its end" | planned, S22 | new |
-| R-FACT-7 | [facts.md 2.3](../facts.md) | suite: with the switch off, no holder's lease reads the source, and its facts are `Unknown(SwitchedOff)` | "[R-FACT-7] source `session-list` was read with its switch off: a switch wins over every lease" | enforced for the five switches (`work_status/operations/answers_tests.rs`, `machine-facts/src/owner/tests.rs`); the leases planned, S06 | new |
+| R-FACT-7 | [facts.md 2.3](../facts.md) | suite: with the switch off, no holder's lease reads the source, and its facts are `Unknown(SwitchedOff)` | "[R-FACT-7] source `session-list` was read with its switch off: a switch wins over every lease" | enforced for the five switches (`work_status/operations/one_at_a_time_tests.rs`, `machine-facts/src/owner/tests.rs`); the leases planned, S06 | new |
 | R-FACT-8 | [facts.md 2.3](../facts.md) | suite: after the last lease ends, zero watchers (Q6) | "[R-FACT-8] an exit notice is still registered after the last lease ended: drop it with the lease" | planned, S06 | new |
 | R-FACT-9 | [facts.md 2.4](../facts.md) | suite of the client: a reply built from an older revision does not replace the newer one | "[R-FACT-9] a reply of revision 4 replaced one of revision 6: drop a reply older than what was seen" | planned, S08 | new |
 | R-FACT-10 | [facts.md 2.4](../facts.md) | count on the fleet fixture (Q9) | "[R-FACT-10] fact sheet `tower_agents` is 300 KiB on the fixture, over Q9: cap it, or make the growing part a stream or a fetch" | planned, S08 | new |
@@ -508,8 +507,8 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
-| T1 | [ai-extension.md 6](../ai-extension.md) | architecture test | "[T1] `listening_ports.rs` is not registered: add `catalogue.query::<ListeningPorts>(facts.present());` to `operations.rs`" | enforced (`act-door/tests/structure_rules.rs`); `transports/page/tests.rs` compares the built catalogue with the page's types | all |
-| T2 | [ai-extension.md 6](../ai-extension.md) | architecture test (Rust); generator test (the page) | "[T2] `\"listening_ports\"` is typed by hand in `x.rs`: use `ListeningPorts::NAME`" | enforced for shipped code (`act-door/tests/structure_rules.rs`; the page: `page-bridges.contract.test.ts`); a test may type a name | all |
+| T1 | [ai-extension.md 6](../ai-extension.md) | architecture test | "[T1] `listening_ports.rs` is not registered: add `query listening_ports::ListeningPorts;` to `operations.rs`" | enforced (`act-door/tests/structure_rules.rs`); `transports/page/tests.rs` compares the built catalogue with the page's types | all |
+| T2 | [ai-extension.md 6](../ai-extension.md) | architecture test (Rust); generator test (the page) | "[T2] `\"listening_ports\"` is typed by hand in `x.rs`: use `ListeningPorts::NAME`" | enforced for shipped code (`act-door/tests/structure_rules.rs`; the page: `page-bridges.contract.test.ts`); a test may type a name, and answers one only through the typed fakes (the same file) | all |
 | T3 | [ai-extension.md 6](../ai-extension.md) | architecture test | "[T3] split it: one operation, one file" | enforced (`act-door/tests/structure_rules.rs`) | all |
 | T4 | [ai-extension.md 6](../ai-extension.md) | generator test | "[T4] <the two files that share the name, or the summary's length>" | enforced (`act-door/tests/structure_rules.rs`) | all |
 | T5 | [ai-extension.md 6](../ai-extension.md) | generated-and-compared | "[T5] <the command that rewrites the generated files>" | enforced (`operations/generated_types_tests.rs` of each domain, `atlas-contract/tests/generated_types.rs`) | all |
@@ -530,6 +529,8 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | T20 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T20] a new domain starts as a crate: `pnpm operation:new --domain=<new>`" | enforced (`act-door/tests/structure_rules.rs`) | all |
 | T21 | [ai-extension.md 6](../ai-extension.md) | suite (the door suite, three scripted worlds per act) | "[T21] fill in `after()` in `dev_server_end_tests.rs`: the world once the act has happened" | planned, S10 | all |
 | T22 | [quality-and-budgets.md 6](../quality-and-budgets.md) | suite (the older-build suite) | "[T22] `<path>` is a <kind>: a newer file is kept as it is; see persistence.md 2.1" | planned, S25 | all |
+| T23 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T23] 2 modules of the app crate stand in a cycle, the shortest `git -> vault -> git`: move what one of them borrows down to where its meaning is, or let the root pass it in" | enforced (`act-door/tests/structure_rules/module_cycles.rs`) | all |
+| T24 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T24] `src/project_source/screen_tests.rs` names `git::commands`: only `lib.rs` does, to register them: ask through what `src/git.rs` names" | enforced for `git` and `llm`, and for `reqwest` outside `llm` (`act-door/tests/structure_rules/front_doors.rs`); `vault` joins `DOORS` with its front door | all |
 
 ### Ratchets ([quality-and-budgets.md](../quality-and-budgets.md), section 4)
 
@@ -545,7 +546,7 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | R8 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R8] `in_place` calls; thread spawns; static locks; unbounded channels rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | enforced (`act-door/tests/structure_rules/waits.rs`), as a list of names; `in_place` is held by R1 | all |
 | R9 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R9] app-crate files over 800 lines that are not on the committed list rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S15; from 16 | all |
 | R10 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R10] logs of acts rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S10; from 3 | all |
-| R11 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | a new module: that of T20. "[R11] `acp -> vault` is a new edge between two modules of the app crate: pass the value in where the root calls, or put what both need in a crate" | ratcheted from 45; 218: `modules` and `edges` of `src-tauri/shrinking-lists.toml` (`act-door/tests/structure_rules.rs`) | all |
+| R11 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | a new module: that of T20. "[R11] `acp -> vault` is a new edge between two modules of the app crate: pass the value in where the root calls, or put what both need in a crate" | ratcheted from 45; 196: `modules` and `edges` of `src-tauri/shrinking-lists.toml` (`act-door/tests/structure_rules.rs`) | all |
 | R12 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R12] lists of agent programs outside `agent-programs` rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S17; from about 29 | all |
 | R13 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R13] lists of model providers outside `model-providers` rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S23; from 12 | all |
 | R14 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R14] places that state a tool's kind rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S23; from 5 | all |

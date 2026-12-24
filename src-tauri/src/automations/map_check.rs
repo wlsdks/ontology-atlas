@@ -6,7 +6,7 @@
 #![deny(clippy::disallowed_methods, clippy::disallowed_types)]
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -24,11 +24,11 @@ use vault_validation::{
 
 use crate::blocking::run_blocking;
 use crate::coded_error::coded;
-use crate::git::code_sources::CodeSources;
-use crate::git::{hardened_repository, trusted_root, validate_vault_dir};
+use crate::git::{CodeSources, RepositoryAround, hardened_repository, locate_repository};
 use crate::harness_improve::contract::CheckInterval;
 use crate::harness_improve::runtime::env::Gauge;
 use crate::harness_improve::runtime::{installed, schedule};
+use crate::vault::scope::validate_vault_dir;
 
 #[cfg(test)]
 mod largest_vault;
@@ -278,33 +278,6 @@ fn git_failed(detail: &str) -> String {
     coded(GIT_FAILED, plain)
 }
 
-/// The top of the repository `vault_dir` is in, `None` outside any. Git also answers with a refusal
-/// for a repository it does not trust, as on a drive another account wrote, so `None` is said only
-/// where no `.git` lies at the folder or above it.
-fn repository_root(
-    vault_dir: &Path,
-    ended: impl Fn() -> bool + Send + Sync + 'static,
-) -> Result<Option<PathBuf>, Unfinished> {
-    let has_git_above = || {
-        let mut folders = vault_dir.ancestors();
-        folders.any(|folder| std::fs::symlink_metadata(folder.join(".git")).is_ok())
-    };
-    let located = hardened_repository(vault_dir)
-        .stopping_when(ended)
-        .located_top_level();
-    match located {
-        Ok(top) => match trusted_root(vault_dir, top) {
-            Some(root) => Ok(Some(root)),
-            None if has_git_above() => Err(Unfinished::Refused(
-                "the repository around this folder is not one Atlas reads",
-            )),
-            None => Ok(None),
-        },
-        Err(GitReadError::Failed { .. }) if !has_git_above() => Ok(None),
-        Err(error) => Err(error.into()),
-    }
-}
-
 /// The check and whether a folder was missed; `None` outside a repository. `branch`
 /// takes the checked-out branch as soon as it is known, for a run that then ends early.
 fn check_repository(
@@ -312,21 +285,28 @@ fn check_repository(
     ended: impl Fn() -> bool + Clone + Send + Sync + 'static,
     branch: &mut Option<String>,
 ) -> Result<Option<(MapCheck, bool)>, Unfinished> {
-    let Some(repo_root) = repository_root(vault_dir, ended.clone())? else {
-        return Ok(None);
+    let top = match locate_repository(vault_dir, ended.clone())? {
+        RepositoryAround::At(top) => top,
+        RepositoryAround::NotRead => {
+            return Err(Unfinished::Refused(
+                "the repository around this folder is not one Atlas reads",
+            ));
+        }
+        RepositoryAround::NoRepository => return Ok(None),
     };
-    let repository = hardened_repository(&repo_root).stopping_when(ended.clone());
+    let repo_root = top.as_path();
+    let repository = hardened_repository(repo_root).stopping_when(ended.clone());
     *branch = repository.checked_out_branch()?;
-    let placed = place_folder(&repo_root, vault_dir)
+    let placed = place_folder(repo_root, vault_dir)
         .map_err(|_| Unfinished::Refused("the folder's name cannot be put to Git"))?;
     // A folder that cannot be listed would read as one without notes.
     std::fs::read_dir(vault_dir).map_err(|_| Unfinished::FolderUnreadable)?;
     let vault = VaultRoot::open(vault_dir).map_err(|_| Unfinished::FolderUnreadable)?;
     let (loaded, unreadable) = LoadedVault::load_readable(&vault, &DocumentCache::new())
         .map_err(|_| Unfinished::FolderUnreadable)?;
-    let source_root = ScanRoots::new(repo_root.clone(), repo_root.clone())
+    let source_root = ScanRoots::new(repo_root.to_path_buf(), repo_root.to_path_buf())
         .ok()
-        .and_then(|roots| roots.allow(&repo_root, "repository").ok())
+        .and_then(|roots| roots.allow(repo_root, "repository").ok())
         .ok_or(Unfinished::FolderUnreadable)?;
     let history = EvidenceHistory {
         repository: &repository,
@@ -337,7 +317,7 @@ fn check_repository(
         kept: &KeptHistory::default(),
     };
     let head = head_of(&repository, &placed.path)?;
-    let code = CodeSources::of(vault_dir, &repo_root);
+    let code = CodeSources::beside(vault_dir, &top);
     let folders: Vec<Option<CodeFolder>> = code
         .sources
         .iter()

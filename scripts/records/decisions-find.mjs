@@ -351,6 +351,6 @@ export function runDecisionsFind(argv, io = console, { cwd = process.cwd() } = {
   return 0;
 }
 
-if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.main) {
   process.exitCode = runDecisionsFind(process.argv.slice(2));
 }

@@ -300,8 +300,6 @@ programs:
     checks: []
   - command: node scripts/ci/rust-test-crates.mjs
     checks: []
-  - command: node scripts/ci/wait-for-run-artifact.mjs
-    checks: []
   - command: node scripts/desktop-release/build-updater-manifest.mjs
     checks: []
   - command: node scripts/desktop-release/check-macos-release-secrets.mjs

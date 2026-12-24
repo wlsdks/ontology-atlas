@@ -6,10 +6,9 @@ import {
 } from '@/shared/lib/preferences/work-status-preferences';
 import { stepsRead } from '@/shared/lib/work-status/use-steps-read';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
-
-import { definedSettingPreference } from '../setting-preference';
-import type { SettingsCatalogEntry } from './settings-catalog-entry';
-import { switchName } from './value-names';
+import { definedSettingPreference } from '@/shared/lib/settings/setting-preference';
+import type { SettingsCatalogEntry } from '@/shared/lib/settings/settings-entry';
+import { switchName } from '@/shared/lib/settings/value-names';
 
 const onOff = switchName('settingsGathered.on', 'settingsGathered.off');
 

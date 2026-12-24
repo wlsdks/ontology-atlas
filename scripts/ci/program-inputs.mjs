@@ -18,7 +18,6 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import { serverBuildInputs } from '../../mcp/src/index.js';
 import { lockReachesProgram, programDigest, readsWholeLock, unnamedReads } from '../lib/packaging/program-inputs.mjs';
@@ -109,7 +108,7 @@ function main(argv) {
   if (refusal) throw new Error(refusal);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.main) {
   try {
     main(process.argv.slice(2));
   } catch (error) {

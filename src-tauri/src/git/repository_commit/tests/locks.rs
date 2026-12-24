@@ -21,7 +21,7 @@ pub(super) enum LetGo {
 
 /// Until this drops, another Git takes the lock as soon as the commit gives it back.
 pub(super) struct AnotherGit {
-    _own_git: crate::git::stand_in::Guard,
+    _own_git: crate::test_git::stand_in::Guard,
     _folder: crate::test_folder::TestFolder,
 }
 
@@ -40,7 +40,7 @@ impl AnotherGit {
         );
         crate::test_program::write_stand_in(&folder.join("git"), &git);
         Self {
-            _own_git: crate::git::stand_in::install(&folder, Duration::from_mins(1)),
+            _own_git: crate::test_git::stand_in::install(&folder, Duration::from_mins(1)),
             _folder: folder,
         }
     }
@@ -78,7 +78,7 @@ fn a_lock_let_go_within_the_second_does_not_stop_a_new_file() {
         planted.vault()
     );
     crate::test_program::write_stand_in(&folder.join("git"), &git);
-    let own_git = crate::git::stand_in::install(&folder, Duration::from_mins(1));
+    let own_git = crate::test_git::stand_in::install(&folder, Duration::from_mins(1));
     let answer = planted.press(shown);
     drop(own_git);
     assert_only_what_was_chosen(&planted, &answer, 2);

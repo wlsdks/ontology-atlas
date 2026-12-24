@@ -121,7 +121,7 @@ export function MapCoverageFact({ model, onMapTheRest }: MapCoverageFactProps) {
     };
   }, [open, close]);
 
-  const { share, counted, rows, earlier, record, offMap } = model;
+  const { share, counted, rows, earlier, record, newerLines, offMap } = model;
   return (
     <div
       ref={rootRef}
@@ -200,6 +200,11 @@ export function MapCoverageFact({ model, onMapTheRest }: MapCoverageFactProps) {
                 </p>
               ) : null}
             </section>
+          ) : null}
+          {newerLines > 0 ? (
+            <p className="text-label leading-label text-[color:var(--color-text-tertiary)]" data-testid="map-analysis-newer-lines">
+              {t("panel.newerLines", { count: newerLines })}
+            </p>
           ) : null}
           {record === "absent" ? (
             <div className="flex flex-col gap-1" data-testid="map-analysis-no-record">

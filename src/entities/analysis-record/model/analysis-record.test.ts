@@ -3,10 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   analysisRecordFileName,
   compareAnalysisBasis,
-  parseAnalysisRecord,
   serializeAnalysisRecord,
-  analysisDigest,
-  verifyAnalysisEvidence,
   type AnalysisRun,
 } from './analysis-record.mts';
 
@@ -34,16 +31,17 @@ function run(): AnalysisRun {
 }
 
 describe('immutable analysis record format', () => {
-  it('roundtrips the exact raw answer, request, evidence and uncertainty without a kind', () => {
+  it('writes the exact raw answer and request without a kind', () => {
     const value = run();
     const markdown = serializeAnalysisRecord(value);
     expect(markdown).not.toMatch(/^kind:/m);
-    expect(parseAnalysisRecord(markdown)).toEqual(value);
+    expect(markdown.endsWith(`\n---\n${value.answer}`)).toBe(true);
+    expect(markdown).toContain(`request: ${JSON.stringify(value.request)}\n`);
   });
 
   it('retains an unstructured answer even when there is no qualified finding', () => {
     const value = { ...run(), answer: 'No headings or citations.\r\nA useful but unverified answer.', evidence: [], findings: [], qualification: { status: 'unverified' as const, reasons: ['no_full_body_evidence'] } };
-    expect(parseAnalysisRecord(serializeAnalysisRecord(value))).toEqual(value);
+    expect(serializeAnalysisRecord(value).endsWith(`\n---\n${value.answer}`)).toBe(true);
   });
 
   it('uses a timestamp and immutable id so same-second analyses are different files', () => {
@@ -55,49 +53,20 @@ describe('immutable analysis record format', () => {
 
   it('refuses path-shaped ids and untrusted record discriminators', () => {
     expect(() => serializeAnalysisRecord({ ...run(), id: '../other' })).toThrow();
-    const text = serializeAnalysisRecord(run()).replace('"atlas-analysis/v1"', '"future/v9"');
-    expect(() => parseAnalysisRecord(text)).toThrow();
+    expect(() => serializeAnalysisRecord({ ...run(), schema: 'future/v9' } as unknown as AnalysisRun)).toThrow();
   });
 
-  it('refuses duplicated metadata and a forged qualified unread finding', () => {
-    const text = serializeAnalysisRecord(run()).replace('---\n', '---\nanalysis_schema: "atlas-analysis/v1"\n');
-    expect(() => parseAnalysisRecord(text)).toThrow(/duplicate/i);
+  it('refuses a forged qualified unread finding', () => {
     expect(() => serializeAnalysisRecord({ ...run(), evidence: [] })).toThrow(/evidence/i);
   });
 
-  it('reads a record whose header holds a line or paragraph separator, as the Rust reader does', () => {
-    const value = { ...run(), request: { ...run().request, text: 'Line one\u2028line two\u2029line three.' } };
-    const markdown = serializeAnalysisRecord(value);
-    expect(markdown).toContain('\u2028');
-    expect(parseAnalysisRecord(markdown)).toEqual(value);
-  });
-
-  it('refuses what the Rust reader refuses: half of a surrogate pair, a value nested too deep, a line that is not JSON', () => {
-    const half = '\ud83d';
-    expect(() => serializeAnalysisRecord({ ...run(), request: { ...run().request, text: half } })).toThrow(/bounded string/);
-    const sentence = /supported JSON flow values/;
-    const text = serializeAnalysisRecord(run());
-    expect(() => parseAnalysisRecord(text.replace('"Explain this boundary.\\nKeep unknowns visible."', '"\\ud83d"'))).toThrow(sentence);
-    expect(() => parseAnalysisRecord(text.replace('mode: "meaning"', 'mode: meaning'))).toThrow(sentence);
-    const nested = (levels: number) => text.replace('mode: "meaning"', `mode: "meaning"\nnote: ${'['.repeat(levels)}${']'.repeat(levels)}`);
-    expect(() => parseAnalysisRecord(nested(128))).toThrow(sentence);
-    expect(() => parseAnalysisRecord(nested(127))).toThrow(/unsupported fields/);
+  it('refuses half of a surrogate pair, which the reader does', () => {
+    expect(() => serializeAnalysisRecord({ ...run(), request: { ...run().request, text: '\ud83d' } })).toThrow(/bounded string/);
   });
 
   it('retains a review as a separate immutable document', () => {
     const review = { schema: 'atlas-analysis/v1' as const, recordType: 'review' as const, id: '24e7bc39-013c-46e7-86b2-ff2f3aeab58c', createdAt: '2026-09-05T08:05:00.000Z', runId: run().id, findingId: 'finding-1', disposition: 'dismiss' as const, actor: 'user-action' as const, rationale: 'The policy permits this case.\nKeep the original analysis.' };
-    expect(parseAnalysisRecord(serializeAnalysisRecord(review))).toEqual(review);
-    expect(parseAnalysisRecord(serializeAnalysisRecord(run()))).toEqual(run());
-  });
-  it('detects changed embedded evidence and a mismatched basis after parsing', async () => {
-    const value = run();
-    value.evidence[0].digest = await analysisDigest({ frontmatter: value.evidence[0].frontmatter, body: value.evidence[0].body });
-    value.basis.documents[0].digest = value.evidence[0].digest;
-    expect(await verifyAnalysisEvidence(value)).toEqual([]);
-    value.evidence[0].body += 'A later assertion.';
-    expect(await verifyAnalysisEvidence(parseAnalysisRecord(serializeAnalysisRecord(value)) as AnalysisRun)).toContain('evidence_digest_mismatch:capabilities/refund');
-    value.basis.documents[0].digest = HASH;
-    expect(await verifyAnalysisEvidence(value)).toContain('evidence_basis_mismatch:capabilities/refund');
+    expect(serializeAnalysisRecord(review).endsWith(`\n---\n${review.rationale}`)).toBe(true);
   });
 });
 

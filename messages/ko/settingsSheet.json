@@ -11,5 +11,8 @@
   "changedDefault": "기본",
   "changedValueAria": "원래 {from}, 지금 {to}",
   "rowReset": "되돌리기",
-  "sectionChanged": "바꾼 설정 있음"
+  "sectionChanged": "바꾼 설정 있음",
+  "groupFailed": "이 설정을 보여 주지 못했어요.",
+  "groupFailedCaption": "{settings}. 나머지 설정은 그대로 쓸 수 있어요. 다시 시도하고, 계속 이러면 Atlas를 다시 시작하세요.",
+  "groupFailedRetry": "다시 시도"
 }

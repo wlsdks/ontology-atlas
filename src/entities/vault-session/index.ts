@@ -8,13 +8,8 @@ export { starterScaffold } from './lib/starter-scaffold';
 export { copyIntoSources, fileAt, takeBack, type WrittenFile } from './model/local-vault/copy-into-sources';
 export { isStillAsLeft, lookAtFile, textLookedAt, type FileLook } from './model/local-vault/file-look';
 export type { ReferrerListKept, ReferrerListMove, ReferrerRewriteReport } from './model/local-vault/native-edit-reply';
-export type {
-  AgentActivityFocus,
-  AgentActivityHeartbeat,
-  AgentActivityState,
-  AgentActivityStatus,
-} from './model/agent-activity-status';
-export { isAgentTurnRunning } from './model/agent-activity-status';
+export type { AgentActivityStatus } from './model/agent-activity-status';
+export { freshHeartbeat, isAgentTurnRunning } from './model/agent-activity-status';
 export { useAgentServer } from './model/use-agent-server';
 export { useSummaryFreshness } from './model/use-summary-freshness';
 export {

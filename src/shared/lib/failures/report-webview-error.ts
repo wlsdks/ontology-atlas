@@ -69,13 +69,13 @@ function describe(error: unknown): { message: string; stack: string | null } {
 /**
  * Forward a caught error — a route error boundary, the global error screen, or a
  * widget boundary's fallback. The caller keeps its own `console.error`; this adds
- * the app log the installed shell reads.
+ * the app log the installed shell reads. `from` names the part that failed.
  */
-export function reportWebviewError(kind: WebviewErrorKind, error: unknown): void {
+export function reportWebviewError(kind: WebviewErrorKind, error: unknown, from: string | null = null): void {
   const { message, stack } = describe(error);
   sendWebviewErrorReport({
     message,
-    source: null,
+    source: from,
     line: null,
     column: null,
     stack,

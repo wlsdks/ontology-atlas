@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
-import { chatWaits } from '@/features/agent-attention';
+import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import { isMappingActive, isRunActive, isScheduledActive, isTurnActive, workRuns } from '@/features/work-run';
 import { subscribeToOpenUndoTurns, undoTurnOpenIn } from '@/shared/lib/agent-undo';
 

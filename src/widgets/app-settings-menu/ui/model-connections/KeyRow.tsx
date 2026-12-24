@@ -13,7 +13,7 @@ import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { hostPlatform, storesKeysInSharedKeyring } from '@/shared/lib/desktop-shell/shared-keyring';
 import { Chip } from '@/shared/ui/controls/controls';
 import { AI_PROVIDER_LABEL_KEY } from '../../model/ai-providers';
-import { ArmedChip } from '../settings-primitives';
+import { ArmedChip } from '@/shared/ui/controls/armed-chip';
 import { DraftFoot, KeyDraftForm } from './KeyDraftForm';
 import {
   ModelRow,

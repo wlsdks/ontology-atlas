@@ -22,6 +22,13 @@ pub fn of(module: &Module) -> Words {
     words
 }
 
+/// The paths of a file, its tests included.
+pub fn paths_of(file: &syn::File) -> Vec<Vec<String>> {
+    let mut words = Words::default();
+    words.read(file.to_token_stream());
+    words.paths
+}
+
 /// Each part of `tokens` between commas, as the path it starts with.
 pub fn listed_paths(tokens: TokenStream) -> Vec<Vec<String>> {
     let trees: Vec<TokenTree> = tokens.into_iter().collect();

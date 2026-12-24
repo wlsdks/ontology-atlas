@@ -5,7 +5,6 @@
  * person or a newer push cancelled ends `cancelled` and is left alone, and so is every later attempt.
  */
 import { execFileSync } from "node:child_process";
-import { pathToFileURL } from "node:url";
 
 /** Attempts after the first that this script may start, so a lasting outage stops after one. */
 export const AUTOMATIC_RERUNS = 1;
@@ -37,4 +36,4 @@ function main() {
   execFileSync("gh", ["api", "-X", "POST", `repos/${repo}/actions/runs/${runId}/rerun-failed-jobs`], { stdio: "inherit" });
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (import.meta.main) main();

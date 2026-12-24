@@ -13,7 +13,7 @@ use crate::durable_write::write_durably;
 use crate::undo_error::UndoError;
 use crate::vault_scan::VaultScan;
 
-const ROOT_FILE: &str = "vault-root";
+pub(super) const ROOT_FILE: &str = "vault-root";
 const SCAN_FILE: &str = "vault-scan.json";
 /// The format of the vault's path as plain text. A later one must be an object whose `format` is
 /// its number: that alone reads here as a newer Atlas's.

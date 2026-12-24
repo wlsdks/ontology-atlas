@@ -16,8 +16,6 @@
  *   node scripts/verify-windows/verify-windows-app-launch.mjs --app=<ontology-atlas.exe> --vault=<folder> [--route=/en/topology/]
  */
 import { spawn, spawnSync } from "node:child_process";
-import fs from "node:fs";
-import { fileURLToPath } from "node:url";
 
 import { validateFixtureVaultGrant, validateWebviewVerifyPayload } from "../lib/verify-macos/payload-contract.mjs";
 import { parseWebviewVerifyPayload } from "../lib/verify-macos/relation-marker-validators.mjs";
@@ -100,16 +98,7 @@ function argument(argv, name) {
 }
 
 /** Whether this file is the command Node was started with: real paths, so a drive letter's case or a link does not matter. */
-function isEntryPoint() {
-  if (!process.argv[1]) return false;
-  try {
-    return fs.realpathSync.native(process.argv[1]) === fs.realpathSync.native(fileURLToPath(import.meta.url));
-  } catch {
-    return false;
-  }
-}
-
-if (isEntryPoint()) {
+if (import.meta.main) {
   const argv = process.argv.slice(2);
   const route = argument(argv, "route") ?? DEFAULT_ROUTE;
   const timeoutMs = Number(argument(argv, "timeout-ms") ?? DEFAULT_TIMEOUT_MS);

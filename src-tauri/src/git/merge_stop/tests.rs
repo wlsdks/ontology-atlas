@@ -261,12 +261,16 @@ fn fill_the_store(planted: &Planted) {
 /// A Git first in this thread's search path that says it is `version` and, before 2.38, knows no
 /// merge into a tree. `also` runs before the real one, in a shell.
 #[cfg(unix)]
-fn with_git(planted: &Planted, version: &str, also: &str) -> crate::git::stand_in::Guard {
+fn with_git(planted: &Planted, version: &str, also: &str) -> crate::test_git::stand_in::Guard {
     git_first_in_the_path(&planted.work, version, also)
 }
 
 #[cfg(unix)]
-fn git_first_in_the_path(work: &Path, version: &str, also: &str) -> crate::git::stand_in::Guard {
+fn git_first_in_the_path(
+    work: &Path,
+    version: &str,
+    also: &str,
+) -> crate::test_git::stand_in::Guard {
     let folder = work.with_file_name("programs");
     fs::create_dir_all(&folder).unwrap();
     let path = std::env::var("PATH").unwrap().replace('\'', "'\\''");
@@ -281,5 +285,5 @@ fn git_first_in_the_path(work: &Path, version: &str, also: &str) -> crate::git::
          exec git \"$@\""
     );
     crate::test_program::write_stand_in(&folder.join("git"), &script);
-    crate::git::stand_in::install(&folder, std::time::Duration::from_secs(60))
+    crate::test_git::stand_in::install(&folder, std::time::Duration::from_secs(60))
 }

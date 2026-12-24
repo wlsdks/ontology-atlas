@@ -4,7 +4,6 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { EXPECTED_TOOLS } from '../lib/dogfood-walk/server-contract/tools-list/inventory.mjs';
 
 function request(id, method, params = {}) {
@@ -285,4 +284,4 @@ async function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
+if (import.meta.main) await main();

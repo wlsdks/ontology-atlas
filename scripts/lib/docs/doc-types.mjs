@@ -68,6 +68,7 @@ export const IMPROVEMENT_GROUPS = Object.freeze({
   'agents-and-mcp': 'Agents and MCP',
   release: 'Release and website',
   reliability: 'Reliability',
+  architecture: 'Architecture',
   'ways-of-working': 'Ways of working',
 });
 

@@ -1,4 +1,4 @@
-import type { SettingsCatalogEntry } from './settings-catalog-entry';
+import type { SettingsCatalogEntry } from '@/shared/lib/settings/settings-entry';
 
 export const PRIVACY_CATALOG: readonly SettingsCatalogEntry[] = [
   {

@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use atlas_contract::{Definite, PageType, Subject, WireInput};
 use serde::Deserialize;
 
-use super::runner::validate_vault_dir;
+use crate::vault::scope::validate_vault_dir;
 
 /// The open folder a caller names, reached only through its grant, which is asked when a read runs
 /// and never while the input decodes, as `AskedRepository` is.

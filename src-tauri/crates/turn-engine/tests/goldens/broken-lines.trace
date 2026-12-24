@@ -1,0 +1,12 @@
+< stand-in 1.0.0 is listening
+= {"notice":"unparsable"}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","
+= {"notice":"unparsable"}
+< 
+< []
+< "words"
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"{{x*16777216}}"}}}}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"half \ud83d and \ud83d\ude00"}}}}
+= {"update":"agent_message_chunk","sessionId":"s1","text":"half \ud83d and 😀"}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"and it goes on"}}}}
+= {"update":"agent_message_chunk","sessionId":"s1","text":"and it goes on"}

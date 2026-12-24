@@ -519,7 +519,7 @@ describe('focused checks --slice', () => {
     for (const path of [
       'src/views/unknowns/ui/UnknownsPage.tsx',
       'src/views/unknowns/model/settle-batch.ts',
-      'src-tauri/src/vault/recorded_unknowns.rs',
+      'src-tauri/src/open_vault/recorded_unknowns.rs',
       'src-tauri/crates/vault-document/src/recorded_unknowns.rs',
     ]) {
       const ran = [];

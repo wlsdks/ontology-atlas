@@ -1,6 +1,5 @@
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import {
   analyzeAgentFiles,
@@ -159,7 +158,7 @@ export function run(root = process.cwd()) {
   return errors.length ? 1 : 0;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   try { process.exitCode = run(); }
   catch (error) { console.error(`[agent-instructions] ${error.message}`); process.exitCode = 1; }
 }

@@ -31,7 +31,7 @@
 place = "app-data"
 path = "granted-vault-roots.json"
 owner = "ontology_atlas::vault::grants"
-written_by = ["Registry::forget_recorded", "Registry::persist"]
+written_by = ["Registry::persist", "removal::Registry::forget", "removal::Registry::forget_everything", "removal::Registry::put_back"]
 kind = "record"
 consent = true
 cap = "1 MiB"
@@ -41,7 +41,7 @@ newer_case = "a_newer_vault_grants_file_is_kept_as_it_is"
 place = "app-data"
 path = "granted-source-roots.json"
 owner = "ontology_atlas::vault::grants"
-written_by = ["Registry::persist_sources"]
+written_by = ["Registry::persist_sources", "removal::Registry::forget_everything", "removal::Registry::forget_sources"]
 kind = "record"
 consent = true
 cap = "1 MiB"
@@ -101,6 +101,13 @@ owner = "agent_undo::undo_store::kept_files"
 written_by = ["RecordedRoot::write"]
 kind = "record"
 newer_case = "a_newer_undo_vault_root_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
+path = "agent-undo/<vault key>/taken-off-the-list"
+owner = "agent_undo::undo_store::removal"
+written_by = ["write_mark"]
+kind = "scratch"
 
 [[file]]
 place = "app-data"
@@ -226,10 +233,11 @@ place = "app-data"
 base = "app_local_data_dir"
 path = "source-briefing/.ontology-atlas/llm-audit.jsonl"
 owner = "ontology_atlas::llm_audit"
-written_by = ["reserve"]
+written_by = ["append"]
 kind = "log"
 format = 1
 format_field = "v"
+newer_case = "a_newer_source_briefing_log_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -428,10 +436,11 @@ cap = "4,000 lines"
 place = "vault"
 path = "llm-audit.jsonl"
 owner = "ontology_atlas::llm_audit"
-written_by = ["reserve"]
+written_by = ["append"]
 kind = "log"
 format = 1
 format_field = "v"
+newer_case = "a_newer_sent_log_is_kept_as_it_is"
 
 [[file]]
 place = "vault"
@@ -441,6 +450,7 @@ written_by = ["MapAnalysisRecorder::record"]
 kind = "log"
 format = 1
 format_field = "v"
+newer_case = "a_newer_map_analysis_line_is_kept_as_it_is"
 
 [[file]]
 place = "vault"
@@ -483,6 +493,7 @@ kind = "record"
 format = "ontology-atlas/library-collections/v1"
 format_field = "schema"
 cap = "1 MiB"
+newer_case = "a_newer_library_collections_file_is_kept_as_it_is"
 
 [[file]]
 place = "vault"
@@ -493,6 +504,7 @@ kind = "record"
 format = "atlas-analysis/v1"
 format_field = "analysis_schema"
 cap = "2,000,000 bytes"
+newer_case = "a_newer_analysis_record_is_kept_as_it_is"
 
 [[file]]
 place = "vault"
@@ -503,6 +515,7 @@ kind = "record"
 format = "atlas-meaning-transition/v2"
 format_field = "schema"
 cap = "1,000,000 bytes"
+newer_case = "a_newer_meaning_transition_record_is_kept_as_it_is"
 
 [[file]]
 place = "vault"
@@ -511,6 +524,7 @@ owner = "ontology_atlas::meaning_transition_archive::append"
 written_by = ["append_bundle_after_artifacts"]
 kind = "record"
 cap = "1,000,000 bytes"
+newer_case = "a_newer_meaning_transition_artifact_is_kept_as_it_is"
 
 [[file]]
 place = "vault"
@@ -566,6 +580,7 @@ kind = "log"
 format = 1
 format_field = "v"
 cap = "500 lines"
+newer_case = "a_newer_rounds_ledger_is_kept_as_it_is"
 
 [[file]]
 place = "vault"
@@ -574,7 +589,8 @@ owner = "src/entities/library-round/model/map-check-result.ts"
 kind = "record"
 format = 1
 format_field = "v"
-cap = "4,000,000 characters"
+cap = "4,000,000 bytes"
+newer_case = "a_newer_map_check_result_is_kept_as_it_is"
 
 [[file]]
 place = "vault"
@@ -589,7 +605,8 @@ owner = "src/shared/lib/meaning-transition/acp-work-receipt.ts"
 kind = "log"
 format = 1
 format_field = "v"
-cap = "200 lines"
+cap = "200 lines of this format, and every newer one"
+newer_case = "a_newer_acp_work_line_is_kept_as_it_is"
 
 [[file]]
 place = "cache"

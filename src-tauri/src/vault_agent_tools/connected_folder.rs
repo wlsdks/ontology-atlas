@@ -5,7 +5,8 @@ use std::path::{Path, PathBuf};
 
 use project_source::{BindingsRead, infer_source_folder, read_source_bindings};
 
-use super::{is_same_folder, opened_project, real_folder, vault_root};
+use super::vault_root;
+use crate::vault::opened_project::{is_same_folder, opened_project, real_folder};
 
 /// The project's own binding; with no binding in the map, the project the person opened, else the
 /// folder the server would infer. `None` when none of these is certain, so the model must name

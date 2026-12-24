@@ -1,6 +1,8 @@
-//! The one pass both logs are read with.
+//! The one pass every log is read with.
 
 use std::io::{self, Read};
+
+use serde::de::DeserializeOwned;
 
 /// A longer line is one no writer of Atlas's makes, and is never held whole.
 pub const LINE_MAX_BYTES: usize = 1024 * 1024;
@@ -25,6 +27,15 @@ pub enum LogLine<'a> {
 pub enum Pass<T> {
     ToTheEnd(T),
     OutOfTime,
+}
+
+impl<T> Pass<T> {
+    pub(crate) fn map<Told>(self, tell: impl FnOnce(T) -> Told) -> Pass<Told> {
+        match self {
+            Self::ToTheEnd(read) => Pass::ToTheEnd(tell(read)),
+            Self::OutOfTime => Pass::OutOfTime,
+        }
+    }
 }
 
 /// Gives `line` every line of `from` in order. O(bytes) time, O(longest line) memory.
@@ -58,6 +69,14 @@ pub fn each_line(
         line(LogLine::Unended(&begun.held));
     }
     Ok(Pass::ToTheEnd(()))
+}
+
+/// The fields of a line that is one JSON object. serde would also read them from an array, in order.
+pub(crate) fn fields_of<Line: DeserializeOwned>(line: &[u8]) -> Option<Line> {
+    if !line.trim_ascii_start().starts_with(b"{") {
+        return None;
+    }
+    serde_json::from_slice(&whole_characters::in_json(line)).ok()
 }
 
 /// The line that began in an earlier chunk.

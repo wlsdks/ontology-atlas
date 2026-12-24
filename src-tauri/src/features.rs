@@ -1,0 +1,38 @@
+//! The Rust side of each feature that can leave whole. A line is its folder here, which is named as its
+//! folder under `src/features/` of the page; `docs/architecture/small-features.md` says what one holds.
+//! The root alone names this module, and no feature names another.
+
+use act_door::CatalogueBuilder;
+use tauri::{AppHandle, Runtime};
+
+#[cfg(test)]
+mod generated_types_tests;
+
+macro_rules! features {
+    ($($feature:ident;)*) => {
+        $(mod $feature;)*
+
+        /// Adds the operations of every feature, each bound to what it needs of the app.
+        pub(crate) fn register<R: Runtime>(
+            _app: &AppHandle<R>,
+            _catalogue: &mut CatalogueBuilder,
+        ) {
+            $($feature::operations::register(_catalogue, &$feature::Needs::of(_app));)*
+        }
+
+        /// The folder of each feature, with the page's types of its operations.
+        #[cfg(test)]
+        fn page_types(
+            _of_a_feature: fn() -> atlas_contract::page_types::PageTypes,
+        ) -> Vec<(&'static str, atlas_contract::page_types::PageTypes)> {
+            vec![$((
+                stringify!($feature),
+                $feature::operations::with_listed(_of_a_feature()),
+            ),)*]
+        }
+    };
+}
+
+features! {
+    agent_attention;
+}

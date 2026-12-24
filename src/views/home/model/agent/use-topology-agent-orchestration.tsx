@@ -7,7 +7,7 @@ import type { useTopologyPreferences } from "../use-topology-preferences";
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
 
 import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
-import { useOpenWhereWaiting } from "@/features/agent-attention";
+import { useOpenWhereWaiting } from "@/shared/lib/agent-chat/open-where-waiting";
 import { buildBusinessFlowRequest, nodeIntent, screenIntentFor, sentenceForIntent, type FirstWordsLabels, type MovedEvidence, type ScreenContextSnapshot } from "@/features/vault-agent";
 import { buildFromCodePrompt, isBuildFromCodePrompt } from "@/features/first-run-starter";
 import { firstMapSource } from "@/shared/lib/vault-folder/project-vault-dir";

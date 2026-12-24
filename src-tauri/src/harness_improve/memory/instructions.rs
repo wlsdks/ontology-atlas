@@ -307,7 +307,14 @@ pub fn instruction_bytes(fs: &dyn ConfigFs, repo_root: &Path) -> Option<u64> {
     let mut files: Vec<InstructionFile> = read_root_file(fs, repo_root, "CLAUDE.md")
         .into_iter()
         .collect();
-    files.extend(read_root_file(fs, repo_root, "AGENTS.md"));
+    // A CLAUDE.md that stands but is not read here, such as a link out of the repository, still
+    // keeps Claude Code from falling back to AGENTS.md.
+    let is_claude_absent = fs
+        .metadata(&repo_root.join("CLAUDE.md"))
+        .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound);
+    if !files.is_empty() || is_claude_absent {
+        files.extend(read_root_file(fs, repo_root, "AGENTS.md"));
+    }
     files.extend(rule_files(fs, repo_root));
     instruction_bytes_of(&files)
 }

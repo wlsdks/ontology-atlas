@@ -43,7 +43,7 @@ impl StoredRecord {
 
 /// The records a prune judges, and every copy name a newer build's record holds: this build cannot
 /// read which of its strings are copies, so it keeps each one shaped like a copy's name.
-struct Records {
+pub(super) struct Records {
     readable: Vec<(PathBuf, ConversationRecord)>,
     newer_copies: HashSet<String>,
 }
@@ -84,7 +84,7 @@ impl UndoStore {
     }
 
     /// Fails when one record cannot be read: which copies it names is then not known.
-    fn records(&self) -> io::Result<Records> {
+    pub(super) fn records(&self) -> io::Result<Records> {
         let mut records = Records {
             readable: Vec::new(),
             newer_copies: HashSet::new(),
@@ -113,10 +113,8 @@ impl UndoStore {
     /// Keeps the newest record always, then each next-newest while it changed within the kept days
     /// and the copies the kept records name beyond the vault as it stands fit the byte budget.
     pub(super) fn prune(&self, state: &mut VaultState) -> Result<(), UndoError> {
-        let Records {
-            readable: mut records,
-            newer_copies,
-        } = self.records()?;
+        let mut kept_records = self.records()?;
+        let records = &mut kept_records.readable;
         records.sort_by_key(|(_, record)| std::cmp::Reverse(record.updated_at_ms));
         let content = self.content(state);
         let kept = {
@@ -155,10 +153,21 @@ impl UndoStore {
         if dropped.is_empty() && state.dropped_versions < SWEEP_AFTER_DROPPED {
             return Ok(());
         }
+        self.sweep_copies(state, &kept_records)
+    }
+
+    /// Drops every copy that neither `records` nor the vault as it stands names.
+    pub(super) fn sweep_copies(
+        &self,
+        state: &mut VaultState,
+        records: &Records,
+    ) -> Result<(), UndoError> {
+        let content = self.content(state);
         let mut keep: HashSet<&str> = records
+            .readable
             .iter()
             .flat_map(|(_, record)| record.hashes())
-            .chain(newer_copies.iter().map(String::as_str))
+            .chain(records.newer_copies.iter().map(String::as_str))
             .collect();
         if let Some(scan) = &state.scan {
             keep.extend(scan.files.values().map(|version| version.hash.as_str()));

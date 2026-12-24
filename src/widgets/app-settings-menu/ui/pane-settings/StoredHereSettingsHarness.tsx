@@ -12,7 +12,8 @@ import {
 } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 
-import { ArmedChip, SegmentSwitch, SettingsRow } from '../settings-primitives';
+import { SegmentSwitch, SettingsRow } from '../settings-primitives';
+import { ArmedChip } from '@/shared/ui/controls/armed-chip';
 import { formatStoredBytes } from './stored-bytes';
 
 type Outcome = 'deleted' | 'failed' | null;

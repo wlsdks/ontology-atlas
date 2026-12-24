@@ -33,6 +33,7 @@ const vault = vi.hoisted(() => ({
   open: vi.fn(),
   openRecent: vi.fn(),
   forgetRecent: vi.fn(async () => {}),
+  tellRemovals: vi.fn(async (): Promise<unknown> => ({ removals: [{ maps: [], codeFolders: [], unchecked: false }], unlisted: 0, undoLeft: false })),
   requestPermission: vi.fn(),
   scaffoldOntology: vi.fn(),
 }));
@@ -123,12 +124,27 @@ describe('the Ontology folder pane', () => {
     vault.recentVaults = [{ id: '1', name: 'older' }];
     mount();
     const forget = screen.getByTestId('app-settings-recent-vault-forget');
-    fireEvent.click(forget);
+    await act(async () => {
+      fireEvent.click(forget);
+    });
     expect(vault.forgetRecent).not.toHaveBeenCalled();
     await act(async () => {
       fireEvent.click(forget);
     });
     expect(vault.forgetRecent).toHaveBeenCalledWith(vault.recentVaults[0]);
+  });
+
+  it('says beforehand what else goes with the folder, as the app tells it', async () => {
+    vault.status = 'idle';
+    vault.handle = null;
+    vault.recentVaults = [{ id: '1', name: 'shop' }];
+    vault.tellRemovals.mockResolvedValueOnce({ removals: [{ maps: ['/work/shop/docs/ontology'], codeFolders: [], unchecked: false }], unlisted: 0, undoLeft: false });
+    mount();
+    const sentence = /^shop\/docs\/ontology stays on the list, but after a restart/;
+    expect(screen.queryByText(sentence)).toBeNull();
+    fireEvent.click(screen.getByTestId('app-settings-recent-vault-forget'));
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+    expect(vault.tellRemovals).toHaveBeenCalledWith([[vault.recentVaults[0]]]);
   });
 
   it('says so when a folder could not be taken off the list', async () => {
@@ -138,7 +154,9 @@ describe('the Ontology folder pane', () => {
     vault.forgetRecent.mockRejectedValueOnce(new Error('store locked'));
     mount();
     const forget = screen.getByTestId('app-settings-recent-vault-forget');
-    fireEvent.click(forget);
+    await act(async () => {
+      fireEvent.click(forget);
+    });
     await act(async () => {
       fireEvent.click(forget);
     });

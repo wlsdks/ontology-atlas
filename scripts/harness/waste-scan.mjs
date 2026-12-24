@@ -180,7 +180,7 @@ async function main() {
   for (const item of undone.filter((entry) => Date.parse(entry.undoneOn) >= middle).slice(0, 8)) console.log(`  ${item.date} ${item.title.slice(0, 90)}\n      by ${item.undoneOn} ${item.by.slice(0, 90)}`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+if (import.meta.main) {
   main().catch((error) => {
     console.error(`[waste:scan] ${error.message}`);
     process.exitCode = 1;

@@ -23,31 +23,31 @@ const NETWORK_NAMES: [&str; 11] = [
 ];
 
 /// Every item outside `agent_turn/` a production file may name, by its full path. A new name
-/// here is a reviewed change; `crate::llm::http` and the key store belong to `outbound.rs` alone.
+/// here is a reviewed change; the logged send and the key store belong to `outbound.rs` alone.
 const ALLOWED_OUTSIDE: &[(&str, &str)] = &[
     ("command.rs", "crate::coded_error::coded"),
-    ("command.rs", "crate::git::validate_vault_dir"),
     (
         "command.rs",
         "crate::llm::local_endpoint::LOCAL_DEFAULT_BASE_URL",
     ),
+    ("command.rs", "crate::llm::folder_side::Conversation"),
+    ("command.rs", "crate::llm::folder_side::FolderSide"),
+    ("command.rs", "crate::llm::folder_side::InstalledFolderSide"),
+    ("command.rs", "crate::llm::folder_side::WriteToHold"),
+    ("command.rs", "crate::llm::logged::Network"),
+    ("command.rs", "crate::llm::logged::Transport"),
     ("command.rs", "crate::llm::requests"),
     ("command.rs", "crate::llm::verify::wrong_target"),
-    ("command.rs", "crate::vault_agent_tools"),
-    ("command.rs", "crate::vault_agent_tools::Conversations"),
-    ("command.rs", "crate::vault_agent_tools::Program"),
     ("compile/command.rs", "crate::coded_error::coded"),
-    ("compile/command.rs", "crate::git::validate_vault_dir"),
+    ("compile/command.rs", "crate::llm::folder_side::FolderSide"),
+    (
+        "compile/command.rs",
+        "crate::llm::folder_side::InstalledFolderSide",
+    ),
+    ("compile/command.rs", "crate::llm::logged::Network"),
+    ("compile/command.rs", "crate::llm::logged::Transport"),
     ("compile/command.rs", "crate::llm::requests"),
-    (
-        "compile/folder.rs",
-        "crate::vault::grants::is_vault_granted",
-    ),
-    (
-        "compile/folder.rs",
-        "crate::vault::read::whole_milliseconds_since_epoch",
-    ),
-    ("outbound.rs", "crate::llm::host_of"),
+    ("compile/folder.rs", "crate::llm::folder_side::FolderSide"),
     ("outbound.rs", "crate::llm::chat::AgentRoute"),
     ("outbound.rs", "crate::llm::chat::AuditScopeInput"),
     ("outbound.rs", "crate::llm::chat::CHAT_TIMEOUT"),
@@ -61,27 +61,23 @@ const ALLOWED_OUTSIDE: &[(&str, &str)] = &[
     ("outbound.rs", "crate::llm::chat::refuse_remote_local_model"),
     ("outbound.rs", "crate::llm::chat::verify_draft"),
     ("outbound.rs", "crate::llm::chat::verify_outcome"),
-    ("outbound.rs", "crate::llm::http"),
-    ("outbound.rs", "crate::llm::http::Answer"),
-    ("outbound.rs", "crate::llm::http::Call"),
+    ("outbound.rs", "crate::llm::folder_side::FolderSide"),
     ("outbound.rs", "crate::llm::http::Failure"),
     ("outbound.rs", "crate::llm::http::Stop"),
+    ("outbound.rs", "crate::llm::logged::LoggedPost"),
+    ("outbound.rs", "crate::llm::logged::Sent"),
+    ("outbound.rs", "crate::llm::logged::Transport"),
+    ("outbound.rs", "crate::llm::logged::send_logged"),
     ("outbound.rs", "crate::llm::verify::Target"),
     ("outbound.rs", "crate::llm_audit"),
     ("outbound.rs", "crate::llm_audit::AuditOutcome"),
-    ("outbound.rs", "crate::llm_audit::AuditReservation"),
     ("outbound.rs", "crate::llm_audit::AuditToolRef"),
     ("outbound.rs", "crate::secrets::read_secret"),
     ("protocol.rs", "crate::llm::local_endpoint::LOCAL_PROVIDER"),
-    ("provider.rs", "crate::vault_agent_tools::VaultAgentTool"),
     ("server_tools.rs", "crate::coded_error::coded"),
-    ("server_tools.rs", "crate::vault_agent_tools::Conversations"),
-    ("server_tools.rs", "crate::vault_agent_tools::Program"),
-    ("server_tools.rs", "crate::vault_agent_tools::allowed_tools"),
-    (
-        "server_tools.rs",
-        "crate::vault_agent_tools::folder_to_connect",
-    ),
+    ("server_tools.rs", "crate::llm::folder_side::Conversation"),
+    ("server_tools.rs", "crate::llm::folder_side::FolderSide"),
+    ("server_tools.rs", "crate::llm::folder_side::ToolCall"),
 ];
 
 /// Production sources of `agent_turn/`; tests are left out so a test's own transport is not
@@ -262,12 +258,12 @@ pub(super) fn second_doors(files: &[Source]) -> Vec<String> {
     let mut problems = Vec::new();
     for (file, source) in files {
         for network in NETWORK_NAMES {
-            if file != "outbound.rs" && source.contains(network) {
+            if source.contains(network) {
                 problems.push(format!("{file} names {network}"));
             }
         }
         // A transport asked to post anywhere else skips the line's host and body checks.
-        if file != "outbound.rs" && transport_posts(source) > 0 {
+        if transport_posts(source) > 0 {
             problems.push(format!("{file} asks a transport to post"));
         }
         for path in named_paths(file, source) {
@@ -282,12 +278,27 @@ pub(super) fn second_doors(files: &[Source]) -> Vec<String> {
         problems.push("no outbound.rs".into());
         return problems;
     };
-    let sends = outbound.matches("http::send(").count();
-    if sends != 1 || outbound.contains("http::stream") || outbound.contains("send_text") {
-        problems.push(format!("outbound.rs sends in {sends} places"));
+    if outbound.matches("crate::secrets::read_secret(").count() != 1 {
+        problems.push("the key is read in more than one place".into());
+    }
+    problems
+}
+
+/// `logged.rs`, the one file the tree's sends go through.
+pub(super) fn logged_file() -> String {
+    let llm = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/llm");
+    std::fs::read_to_string(llm.join("logged.rs")).unwrap()
+}
+
+/// Where `logged.rs` could send without a line, or without holding the call to it.
+pub(super) fn unlogged_sends(source: &str) -> Vec<String> {
+    let mut problems = Vec::new();
+    let sends = source.matches("http::send(").count();
+    if sends != 1 || source.contains("http::stream") || source.contains("send_text") {
+        problems.push(format!("logged.rs sends in {sends} places"));
     }
     // The one `http::send` is the app transport's `post`, which needs a reserved line.
-    let network_post = outbound
+    let network_post = source
         .split("impl Transport for Network {")
         .nth(1)
         .and_then(|rest| rest.split("\n}\n").next())
@@ -296,8 +307,8 @@ pub(super) fn second_doors(files: &[Source]) -> Vec<String> {
         problems.push("http::send is not inside the transport that takes the line".into());
     }
     // Only `send_logged`, which takes the line by value, asks a transport to post.
-    let posts = transport_posts(outbound);
-    let door = outbound
+    let posts = transport_posts(source);
+    let door = source
         .split("fn send_logged(")
         .nth(1)
         .and_then(|rest| rest.split("\n}\n").next())
@@ -307,9 +318,6 @@ pub(super) fn second_doors(files: &[Source]) -> Vec<String> {
         || !door.starts_with("\n    line: AuditReservation,")
     {
         problems.push("a transport is asked to post outside send_logged".into());
-    }
-    if outbound.matches("crate::secrets::read_secret(").count() != 1 {
-        problems.push("the key is read in more than one place".into());
     }
     problems
 }

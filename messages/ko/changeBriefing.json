@@ -63,6 +63,7 @@
     "checkNone": "이 폴더에서 끝난 점검이 아직 없어요. 위 목록은 Git으로 찾은 것이고, 지워진 파일을 언급한 문서와 뒤처진 설명은 첫 점검 뒤에 나와요.",
     "scheduleCheck": "매일 밤 점검 예약하기",
     "checkFailed": "지난 점검 결과를 읽을 수 없어요. 자동화를 열고 지금 실행을 눌러 주세요.",
+    "checkNewer": "지난 점검 결과는 더 새 버전의 Atlas가 쓴 파일이라 이 Atlas는 읽지 못하고 그대로 두었어요. Atlas를 업데이트하면 여기에서 볼 수 있어요.",
     "checkFrom": "{date} 점검 결과",
     "checkPartial": "그 점검에서 개념 {count, number}개는 비교할 수 없었어요.",
     "checkPartlyListed": "그 점검에서 읽지 않은 폴더가 있어서, 그 안의 개념은 비교하지 않았어요.",

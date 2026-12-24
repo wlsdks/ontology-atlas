@@ -46,7 +46,7 @@ export function RecheckSection({ reading, board, onOpenFolder, onSeeMerged }: {
   const unmeasured = unreached.length > 0 ? undefined : UNMEASURED[availability];
   const remaining = triage.total;
   const allSettled = !busy && remaining === 0 && settled > 0;
-  const nothingIsDue = !busy && remaining === 0 && settled === 0 && !unmeasured && unreached.length === 0 && mapCheck?.found.state !== 'failed';
+  const nothingIsDue = !busy && remaining === 0 && settled === 0 && !unmeasured && unreached.length === 0 && mapCheck?.found.state !== 'failed' && mapCheck?.found.state !== 'newer';
   const [chosen, setChosen] = useArrivalMemory<string | null>(`${useVaultSessionIdentityScope()}:recheck-chosen`, null);
   const list = useRef<HTMLDivElement>(null);
   const moveOnTo = useCallback((key: string) => {
