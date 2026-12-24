@@ -297,7 +297,7 @@ commit.
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
 | R-LIFE-1 | [lifecycle.md 2](lifecycle.md) | type (stage constructors), suite (a failed stage gives the table's result) | "[R-LIFE-1] stage N needs stage M's value: pass it, do not look it up" | planned, S10 | new |
-| R-LIFE-2 | [lifecycle.md 3](lifecycle.md) | suite (a stuck part at each stage; quit still ends within the sum of bounds) | "[R-LIFE-2] this stage has no bound: give it one from quality-and-budgets.md" | enforced for the blocking drain (`lib.rs:728-741`); planned for the rest: S10 | all |
+| R-LIFE-2 | [lifecycle.md 3](lifecycle.md) | suite (a stuck part at each stage; quit still ends within the sum of bounds) | "[R-LIFE-2] this stage has no bound: give it one from quality-and-budgets.md" | enforced for acts and saves (`app_shell/act_door/tests.rs`); planned for the rest: S10 | all |
 | R-LIFE-3 | [lifecycle.md 4](lifecycle.md) | suite (one planted leftover per row), generated-and-compared against `app-files.toml` | "[R-LIFE-3] this file kind has no row in the start-cleanup suite: add one" | planned, S10 | new |
 | R-LIFE-4 | [lifecycle.md 5](lifecycle.md) | suite | "[R-LIFE-4] a second start wrote a file: do the check before stage 2" | planned, S20; the app does it today (`src-tauri/src/lib.rs:204`), and no check fails when that line goes | all |
 | R-LIFE-5 | [lifecycle.md 6](lifecycle.md) | lint (`disallowed-types`), type (`Start` has no defaults) | "[R-LIFE-5] start programs through the process port: see lifecycle.md R-LIFE-5" | ratcheted, lc-1 | new, then touched |

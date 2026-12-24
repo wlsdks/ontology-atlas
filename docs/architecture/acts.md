@@ -178,7 +178,7 @@ names a revision no owner raised and fails.
   can only make a press wait. An act that names none runs once at a time. A press that finds a claim
   taken is refused with `act-busy` at once, and its offer stands.
 - **A press that is joined holds a blocking thread** until the first one ends, one for each caller. The
-  door sets no bound on them. Slice B's rule is what does: the page has one call of a name under way.
+  door sets no bound on them; the page does, which has one press of an offer under way.
 - **What stops one target and what stops the rest.** A target that changed, or that its act refuses,
   stops no other. A line that cannot be written, a quit and a panic stop every target after them. A
   panic before the change is `atlas-defect`, because it is known that nothing was changed; one inside
@@ -188,8 +188,40 @@ names a revision no owner raised and fails.
   offer is spent and the same press gets the same answer. A press refused as a whole keeps its offer.
 - **A quit** closes the door (`Door::close`) and then waits for what runs (`Door::drain`) until a moment
   its caller names, so the door and the writers of notes can share one deadline.
+  [Quitting](#quitting-with-an-act-under-way) says how the app uses the two.
 - **After a crash** a line without an ending means one thing: Atlas has no record of how it ended.
   `Door::unended` lists such lines, and nothing is repeated.
+
+**Built by S10, slice B: from the page to the door.** Tests alone ask an act this way until Cleanup moves.
+
+- **The app holds one door** (`src-tauri/src/app_shell/act_door.rs`), made before the window opens, with
+  its log in app data. Without that folder every press is refused with `cannot-record`.
+- **An act crosses as two calls of its name** (`transports/page.rs`): `{ask:'offer',input}` and
+  `{ask:'press',id,steps}`, where `steps` is the channel that hears each target begin and end. A channel that
+  is not one refuses the press before anything changes; a window that is gone stops nothing.
+- **The page asks with `offer` and `press`** (`src/shared/lib/atlas-client/act.ts`). A second press of an
+  offer under way is the same promise, and another offer whose claim is taken hears `act-busy` at once, as a
+  silent wait behind a long removal would look like a dead button. Acts have a generated map of their own,
+  `Acts`, so `call` cannot ask one.
+- **A press whose answer was lost is `unknown`.** `bridge-broken` and `atlas-defect` leave open whether
+  anything was changed, so after a press they are no refusal; after an offer they are. No step is heard
+  after the answer.
+- **Not built: one call that offers and presses at once.** When a feature needs it, it takes only acts whose
+  `shown` is `null`, tells what became of every target, and has no queue by name: what an act touches, its
+  claims, decides what waits.
+
+### Quitting with an act under way
+
+The door closes first, before the agents are ended, so no act begins meanwhile. Ending the agents writes
+their undo, so the writers of notes close after it. Then both are waited for until one moment, 3 s later
+(N29): an act that takes long never takes the time of a note being saved. What was cut off is in the app
+log, and a change that was cut off keeps its line without an ending, which slice E says to the person.
+
+**A gap: an update in the app on Windows.** The updater plugin ends the process itself
+(`std::process::exit(0)`, 2.14.1), so no exit event comes and none of the above runs: an act or a save in
+hand is cut off, and agents are not ended. Its `on_before_exit` hook is set on each updater, and the
+page's check makes its updater inside the plugin, whose own builder offers no such hook. Closing the gap
+takes a check of our own in Rust that sets it.
 
 **Planned, for later slices.** The seven steps below are the plan this door is a part of. Where a step
 differs from the text above, the text above is what runs.
