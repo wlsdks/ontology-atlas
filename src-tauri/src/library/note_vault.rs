@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
+use ::confined_files::composed_name;
+
 use crate::vault::GrantedVault;
 
 use super::discovery_rules::SkipReason;
@@ -166,7 +168,8 @@ struct RememberedVault {
 impl RememberedVault {
     /// The name its copy folder takes when no other vault's copies hold it.
     fn copy_folder_name(&self) -> String {
-        safe_source_file_name(&self.name).unwrap_or_else(|| self.name.clone())
+        let name = safe_source_file_name(&self.name).unwrap_or_else(|| self.name.clone());
+        composed_name(&name).into_owned()
     }
 }
 
@@ -404,12 +407,15 @@ fn notes_with_a_place(walk: &mut VaultWalk) -> Vec<Note> {
         match split_destination(&file.within) {
             Some((mut parts, name)) => {
                 parts.push(name);
-                placed.push((file, parts.join("/")));
+                placed.push((file, composed_name(&parts.join("/")).into_owned()));
             }
             None => walk.skip(file.within, SkipReason::NotDocument),
         }
     }
-    placed.sort_by_cached_key(|(file, below)| (*below != file.within, file.within.clone()));
+    placed.sort_by_cached_key(|(file, below)| {
+        let lands_unchanged = *below == composed_name(&file.within);
+        (!lands_unchanged, file.within.clone())
+    });
     let mut taken = HashSet::new();
     let mut notes = Vec::with_capacity(placed.len());
     for (file, below) in placed {

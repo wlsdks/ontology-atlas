@@ -12,6 +12,7 @@ import { yieldToFrame } from "@/shared/lib/scheduling/yield-to-frame";
 import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Chip, Surface, Tooltip } from "@/shared/ui";
 import { AcpChatPanel, AcpChatResizeHandle, AcpDockHeader, CHAT_OPENED_WIKI, DOCK_SETTLE_FALLBACK_MS, useLeaving, useReplacedRequest } from "@/widgets/acp-chat-panel";
 
+import { isDockColumn } from "../../lib/agent/dock-column";
 import { LIBRARY_HANDOFF_APPENDIX } from "../../lib/agent/library-handoff";
 import type { LibraryRequestHost } from "../../lib/agent/use-leave-library-request";
 import { libraryConversationKey } from "../../lib/turns/conversation-key";
@@ -25,9 +26,6 @@ type AcpChatPanelProps = ComponentProps<typeof AcpChatPanel>;
 /** Where focus goes back to when the opener itself is gone: the Library's own conversation door. */
 const LIBRARY_CONVERSATION_DOOR = '[data-testid="library-open-conversation"]';
 
-/** From `xl` the dock is a column beside the reader; narrower, it covers it. */
-const isDockColumn = () => typeof window.matchMedia !== "function" || window.matchMedia("(min-width: 1280px)").matches;
-
 export interface LibraryAgentRuntime {
   id: string;
   label: string;
@@ -35,6 +33,7 @@ export interface LibraryAgentRuntime {
 
 export function LibraryAgentDock({
   open,
+  worksShut = false,
   runtime,
   runtimes,
   onRuntimeChange,
@@ -63,14 +62,16 @@ export function LibraryAgentDock({
   indexBeside = false,
 }: {
   open: boolean;
+  /** A request the page itself follows runs here with the dock shut: the conversation stands and its agent starts. */
+  worksShut?: boolean;
   runtime: LibraryAgentRuntime;
   runtimes: readonly LibraryAgentRuntime[];
   onRuntimeChange: (runtimeId: string) => void;
   vaultRoot: string;
   mcpServers: unknown[];
   openingRequest: LibraryAgentOpeningRequest | null;
-  /** The app-authored turn whose answer belongs on a page; see `AcpChatPanel`'s `answerFold`. */
-  answerFold?: { request: string; line: string; doorLabel: string; onOpen: () => void } | null;
+  /** The turn whose answer is read outside the conversation; see `AcpChatPanel`'s `answerFold`. */
+  answerFold?: AcpChatPanelProps["answerFold"];
   knownSlugs: ReadonlySet<string>;
   onClose: () => void;
   /** What becomes of a request the agent has not taken; see `useLeaveLibraryRequest`. */
@@ -129,12 +130,13 @@ export function LibraryAgentDock({
    * `Surface` mounted through a close: deriving it from `open` would unmount the panel, stop its ACP
    * session and kill the turn a person left running.
    */
-  const [standing, setStanding] = useState(open);
+  const wanted = open || worksShut;
+  const [standing, setStanding] = useState(wanted);
   /*
    * Adjusted during render: in an effect it would be one frame late, the first frame of the opening, so
    * the panel would mount after the width had begun moving. The condition keeps it from looping.
    */
-  if (open && !standing) setStanding(true);
+  if (wanted && !standing) setStanding(true);
   /*
    * The conversation's first mount is the opening's heaviest work, so a dock that opens draws its frame
    * and surface on time and mounts the panel after the browser's next turn, as a transition that yields
@@ -166,13 +168,9 @@ export function LibraryAgentDock({
   if (!open && settled) setSettled(false);
   useEffect(() => {
     if (!open) return;
-    const wide =
-      typeof window === "undefined" || typeof window.matchMedia !== "function"
-        ? true
-        : window.matchMedia("(min-width: 1280px)").matches;
     // Wide and not born open: the width transition's end is the handoff (below); the deadline stands
     // in when no transition runs (reduced motion, the launch cover holding the app still).
-    if (wide && !bornOpenRef.current) return deadline(() => setSettled(true), DOCK_SETTLE_FALLBACK_MS);
+    if (isDockColumn() && !bornOpenRef.current) return deadline(() => setSettled(true), DOCK_SETTLE_FALLBACK_MS);
     // No width moves: the session starts once the browser has drawn the opened dock.
     let live = true;
     void yieldToFrame().then(() => {
@@ -207,15 +205,16 @@ export function LibraryAgentDock({
         if (!wasOpenRef.current) return true;
         const surface = surfaceRef.current;
         if (!surface) return false;
-        /* The composer when it takes text; the dock itself otherwise — a composer that
-           cannot take focus yet (disabled, or not laid out) leaves focus where it was. */
-        const composer = surface.querySelector<HTMLTextAreaElement>("textarea:not([disabled])");
-        composer?.focus({ preventScroll: true });
+        /* A question that waits for the person, which may be why the dock opened; else the composer
+           when it takes text; the dock itself otherwise — a composer that cannot take focus yet
+           (disabled, or not laid out) leaves focus where it was. */
+        const target = surface.querySelector<HTMLElement>("[data-waits-for-person]") ?? surface.querySelector<HTMLElement>("textarea:not([disabled])");
+        target?.focus({ preventScroll: true });
         if (!surface.contains(document.activeElement)) surface.focus({ preventScroll: true });
-        /* The dock holds focus until its composer exists; a focus the person has since moved
+        /* The dock holds focus until one of them exists; a focus the person has since moved
            inside the dock is left alone. */
-        const waitsForComposer = composer === null && document.activeElement === surface;
-        return surface.contains(document.activeElement) && !waitsForComposer;
+        const waitsForTarget = target === null && document.activeElement === surface;
+        return surface.contains(document.activeElement) && !waitsForTarget;
       };
       const frame = frameRef.current;
       if (land() || !frame) return;
@@ -303,7 +302,7 @@ export function LibraryAgentDock({
     vaultRoot,
     askDoor: DESTINATION_ADDRESS.library,
     mcpServers,
-    sessionEnabled: open && settled,
+    sessionEnabled: worksShut || (open && settled),
     resumeLatest: true,
     putAway: !open,
     openingRequest,

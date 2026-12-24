@@ -4,7 +4,7 @@
 
 mod support;
 
-use map_model::{ConceptKind, GraphChange, MapModel};
+use map_model::{ConceptKind, GraphChange, MapGraph, MapProject};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -50,14 +50,33 @@ fn recorded_graphs() -> Vec<RecordedGraph> {
     graphs
 }
 
-/// A model as the TypeScript wrote one, which counted no capabilities apart from its list. No
-/// recorded graph has a domain inside another, where the two differ.
-fn as_recorded(model: &MapModel<'_>) -> String {
+/// A model as the TypeScript wrote one, which counted no capabilities apart from its list and knew
+/// one project, the first by id. No recorded graph has a domain inside another, where the counts
+/// differ.
+fn as_recorded(graph: &MapGraph, concepts: &[ConceptRow]) -> String {
     const COUNT: &str = "\"capabilityCount\":";
+    let mut model = graph.model();
     for domain in &model.domains {
         assert_eq!(domain.capability_count, domain.capabilities.len());
     }
-    let text = serde_json::to_string(model).expect("a model is JSON");
+    if let Some(first) = model
+        .grounds
+        .iter()
+        .map(|ground| ground.project)
+        .min_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()))
+    {
+        let row = concepts.iter().find(|row| row.0 == first);
+        model.project = row.map(|row| MapProject {
+            id: &row.0,
+            name: &row.1,
+        });
+        model.order = graph.domain_order_after(&[]);
+    }
+    let text = serde_json::to_string(&model).expect("a model is JSON");
+    let (text, _) = text
+        .split_once(",\"grounds\":")
+        .expect("the projects end a model");
+    let text = format!("{text}}}");
     let mut parts = text.split(COUNT);
     let mut recorded = parts.next().unwrap_or_default().to_string();
     for part in parts {
@@ -101,7 +120,7 @@ fn each_model_is_the_recorded_one() {
     for recorded in recorded_graphs() {
         let graph = graph(&recorded.concepts, &recorded.relations);
         let model = graph.model();
-        let made: Value = serde_json::from_str(&as_recorded(&model)).unwrap();
+        let made: Value = serde_json::from_str(&as_recorded(&graph, &recorded.concepts)).unwrap();
         assert_same(&recorded.name, &made, &recorded.model);
         let partners: Vec<_> = model
             .domains
@@ -155,7 +174,7 @@ fn a_changed_graph_is_the_one_read_again() {
             &json!(held.model()),
             &json!(again.model()),
         );
-        let digest: String = Sha256::digest(as_recorded(&held.model()))
+        let digest: String = Sha256::digest(as_recorded(&held, &concept_rows))
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect();

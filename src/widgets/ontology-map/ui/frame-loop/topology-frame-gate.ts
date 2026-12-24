@@ -91,7 +91,7 @@ interface Dependencies {
   idleDebugEnabledRef: RefObject<boolean>;
   lastActiveCausesRef: RefObject<{ t: number; causes: string[]; } | null>;
   lightActiveRef: RefObject<boolean>;
-  flatDialRef: RefObject<Pick<FlatDialFrameProps, "agent">>;
+  flatDialRef: RefObject<Pick<FlatDialFrameProps, "agent" | "arrival">>;
 }
 interface FrameResult {
   tokens: OntologyMapTokens;
@@ -389,7 +389,7 @@ export function createFrameGate({
                 // only inside the frame body.
                 spotlightSettling: Math.abs(spotlightRampRef.current - (spotlightIdsRef.current !== null ? 1 : 0)) > 0.01,
                 lightActive: lightActiveRef.current,
-                agentMotionActive: flat && flatDialRef.current.agent?.wantsFrame === true,
+                agentMotionActive: flat && (flatDialRef.current.agent?.wantsFrame === true || flatDialRef.current.arrival?.wantsFrame === true),
                 neuralSignalTravelling: neuralRampRef.current > 0 && isNeuralSignalTravelling(now, reducedMotionRef.current),
             };
             const activeBesidesLight = extendsGrace(idleFlags) ||

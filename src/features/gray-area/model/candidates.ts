@@ -1,4 +1,4 @@
-import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaNode, GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
 import { compareText } from '@/shared/lib/locale-text/text-order';
 
 export interface GrayAreaCandidate {
@@ -12,12 +12,14 @@ export interface GrayAreaCandidate {
   currency: 'observed' | 'recorded-unverified';
 }
 const DEPENDENCIES = new Set(['dependencies', 'depends_on']);
+/** Choosing one of these chooses what it contains. */
+const GROUPS = new Set(['project', 'domain', 'capability']);
 const STATIC_IMPORTS = new Set(['static', 'require', 'reexport', 'side']);
 
 function selectedPaths(snapshot: GrayAreaSnapshot): Map<string, string[]> {
   const selected = new Set(snapshot.basis.selectedUids);
   const paths = new Map(snapshot.nodes.filter(n => selected.has(n.uid)).map(n => [n.slug, [n.slug]]));
-  const groupScope = new Set(snapshot.nodes.filter(n => selected.has(n.uid) && (n.kind === 'project' || n.kind === 'domain')).map(n=>n.slug));
+  const groupScope = new Set(snapshot.nodes.filter(n => selected.has(n.uid) && (GROUPS.has(n.kind))).map(n=>n.slug));
   let grew = true;
   while (grew) {
     grew = false;
@@ -46,17 +48,7 @@ function selectedPaths(snapshot: GrayAreaSnapshot): Map<string, string[]> {
   return paths;
 }
 
-function indexDependenciesLinear(edges: GrayAreaSnapshot['edges'], paths: ReadonlyMap<string, string[]>) {
-  const declared = new Set<string>();
-  const firstDependent = new Map<string, string>();
-  for (const edge of edges) {
-    if (!DEPENDENCIES.has(edge.via)) continue;
-    declared.add(JSON.stringify([edge.from, edge.to]));
-    if (paths.has(edge.from) && !firstDependent.has(edge.to)) firstDependent.set(edge.to, edge.from);
-  }
-  return { declared, firstDependent };
-}
-
+/** Every finding of a check, one row each, in the order a person reads them. O(edges + findings log findings). */
 export function buildGrayAreaCandidates(snapshot: GrayAreaSnapshot): GrayAreaCandidate[] {
   const bySlug = new Map(snapshot.nodes.map(n => [n.slug, n]));
   const byPath = new Map<string, string[]>();
@@ -67,11 +59,13 @@ export function buildGrayAreaCandidates(snapshot: GrayAreaSnapshot): GrayAreaCan
     byPath.set(node.path, slugs);
   }
   const paths = selectedPaths(snapshot);
-  const { declared, firstDependent } = indexDependenciesLinear(snapshot.edges, paths);
+  const declared = new Set(snapshot.edges.filter(edge => DEPENDENCIES.has(edge.via)).map(edge => JSON.stringify([edge.from, edge.to])));
   const rows = new Map<string, GrayAreaCandidate>();
+  const changedAt = new Map<string, number>();
   const add = (row: Omit<GrayAreaCandidate, 'id'>) => {
     const id = JSON.stringify([snapshot.snapshotId, row.kind, row.slug, row.relatedSlug, row.statement]);
     rows.set(id, { ...row, id });
+    return id;
   };
   if (snapshot.coverage.importsAvailable) for (const edge of snapshot.imports) {
     if (edge.sourceRole !== 'production' || edge.importUsage !== 'value' || !STATIC_IMPORTS.has(edge.kind)) continue;
@@ -85,29 +79,57 @@ export function buildGrayAreaCandidates(snapshot: GrayAreaSnapshot): GrayAreaCan
   for (const drift of snapshot.drift) {
     const path = paths.get(drift.slug);
     if (!path || !bySlug.has(drift.slug)) continue;
-    const dependent = firstDependent.get(drift.slug);
-    if (!dependent) continue;
-    add({ kind: 'changed-source', slug: drift.slug, relatedSlug: dependent, path: path.length > 1 ? path : [drift.slug, dependent], statement: `${drift.documentChangedAt} → ${drift.sourceChangedAt}`, sourcePaths: [drift.path], currency: 'observed' });
+    const id = add({ kind: 'changed-source', slug: drift.slug, relatedSlug: null, path, statement: `${drift.documentChangedAt} → ${drift.sourceChangedAt}`, sourcePaths: [drift.path], currency: 'observed' });
+    changedAt.set(id, Date.parse(drift.sourceChangedAt));
   }
   for (const read of snapshot.recordedReads) {
     const path = paths.get(read.slug); const node = bySlug.get(read.slug);
     if (!path || !node || read.kind === 'other' || !node.body.includes(read.statement)) continue;
     add({ kind: 'recorded-gap', slug: read.slug, relatedSlug: null, path, statement: read.statement, sourcePaths: read.paths, currency: 'recorded-unverified' });
   }
-  const order = { 'missing-link': 0, 'changed-source': 1, 'recorded-gap': 2 };
-  return [...rows.values()].sort((a, b) => a.path.length - b.path.length || order[a.kind] - order[b.kind] || compareText(a.slug, b.slug) || compareText(a.id, b.id));
+  const order = { 'changed-source': 0, 'missing-link': 1, 'recorded-gap': 2 };
+  const joined = (row: GrayAreaCandidate) => Number(row.path.length > 1);
+  return [...rows.values()].sort((a, b) => joined(a) - joined(b)
+    || order[a.kind] - order[b.kind]
+    || (changedAt.get(b.id) ?? 0) - (changedAt.get(a.id) ?? 0)
+    || compareText(a.slug, b.slug) || compareText(a.id, b.id));
 }
 
-export function grayAreaCandidatePage(snapshot: GrayAreaSnapshot, dismissed: ReadonlySet<string> = new Set()) {
-  const all = buildGrayAreaCandidates(snapshot).filter(candidate=>!dismissed.has(candidate.id));
-  return { candidates: all.slice(0, 3), total: all.length, omitted: Math.max(0, all.length - 3) };
+/** The concept a row is reached through, when the person did not choose the row's own. */
+export function joinedTo(candidate: GrayAreaCandidate): string | null {
+  return candidate.path.length > 1 ? candidate.path.at(-2) ?? null : null;
 }
-export function formatRecordedPath(snapshot: GrayAreaSnapshot, path: string[], label:(slug:string)=>string): string {
-  return path.map((slug,index)=>{
-    if(index===0)return label(slug);
-    const previous=path[index-1];
-    const forward=snapshot.edges.some(e=>DEPENDENCIES.has(e.via)&&e.from===previous&&e.to===slug);
-    const reverse=snapshot.edges.some(e=>DEPENDENCIES.has(e.via)&&e.from===slug&&e.to===previous);
-    return `${forward?' → ':reverse?' ← ':' · '}${label(slug)}`;
-  }).join('');
+
+/** The capabilities the element `slug` belongs to, whose sentences say what it is for. O(edges + nodes). */
+export function capabilitiesOf(snapshot: GrayAreaSnapshot, slug: string): GrayAreaNode[] {
+  if (snapshot.nodes.find(node => node.slug === slug)?.kind !== 'element') return [];
+  const holders = new Set(snapshot.edges.filter(edge => (edge.via === 'elements' || edge.via === 'contains') && edge.to === slug).map(edge => edge.from));
+  return snapshot.nodes.filter(node => node.kind === 'capability' && holders.has(node.slug)).sort((a, b) => compareText(a.slug, b.slug));
+}
+
+/**
+ * The recorded concepts that lean on `slug`, each once: the capabilities it belongs to with the
+ * sentence that defines each, then what depends on it with the reason its document gives. O(edges + nodes).
+ */
+export function dependentsOf(snapshot: GrayAreaSnapshot, slug: string): { slug: string; reason: string | null }[] {
+  const holders = capabilitiesOf(snapshot, slug);
+  const held = new Set(holders.map(node => node.slug));
+  const found = new Map<string, string | null>();
+  for (const edge of snapshot.edges) {
+    if (!DEPENDENCIES.has(edge.via) || edge.to !== slug || edge.from === slug || held.has(edge.from)) continue;
+    found.set(edge.from, found.get(edge.from) ?? edge.rationale ?? null);
+  }
+  const dependents = [...found].map(([from, reason]) => ({ slug: from, reason }))
+    .sort((a, b) => Number(b.reason !== null) - Number(a.reason !== null) || compareText(a.slug, b.slug));
+  return [...holders.map(node => ({ slug: node.slug, reason: node.definition ?? null })), ...dependents];
+}
+
+/** What the document of `slug` already names as its dependencies. O(edges). */
+export function dependenciesOf(snapshot: GrayAreaSnapshot, slug: string): string[] {
+  return [...new Set(snapshot.edges.filter(edge => DEPENDENCIES.has(edge.via) && edge.from === slug).map(edge => edge.to))].sort(compareText);
+}
+
+/** One finding across two checks, whose ids differ. */
+export function findingKey(row: GrayAreaCandidate): string {
+  return JSON.stringify([row.kind, row.slug, row.relatedSlug, row.kind === 'recorded-gap' ? row.statement : null]);
 }

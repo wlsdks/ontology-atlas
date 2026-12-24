@@ -172,6 +172,7 @@ fn the_largest_folders_request_fits_the_cap_many_times_over() {
             seeds: HashMap::new(),
             compact_titles: false,
             fitted_at: None,
+            names: Vec::new(),
         }),
     };
     let largest = flat_body(1, &rows, &settings).0.len();

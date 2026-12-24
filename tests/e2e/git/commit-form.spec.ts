@@ -588,6 +588,8 @@ test("a commit is said to be pushed once its branch has nothing left to push, no
   await expect(said).toContainText("Committed 2 files.");
 
   // git reset HEAD@{1} and git push
+  // A pointer left on the files holds the next read back, as rows never move under it.
+  await page.mouse.move(0, 0);
   await nowAnswers(page, after);
   await statusNow(page, { headHash: HASH });
   await comeBackFromTerminal(page);

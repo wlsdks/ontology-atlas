@@ -89,6 +89,8 @@ struct SourceVersion {
 pub(crate) struct SourceFolder {
     granted: GrantedVault,
     vault: ::confined_files::VaultRoot,
+    /// Listed once for the request, however many files it opens.
+    names: ::confined_files::NamesOnDisk,
 }
 
 impl SourceFolder {
@@ -96,17 +98,22 @@ impl SourceFolder {
     pub(crate) fn open(root_path: &str) -> Result<Self, String> {
         let granted = GrantedVault::named(root_path)?;
         let vault = granted.open().map_err(|error| error.to_string())?;
-        Ok(Self { granted, vault })
+        let names = ::confined_files::NamesOnDisk::of(&vault);
+        Ok(Self {
+            granted,
+            vault,
+            names,
+        })
     }
 
     pub(crate) fn path(&self) -> &std::path::Path {
         self.vault.path()
     }
 
-    /// The file at `relative_path`, which no `..`, absolute path or link may lead out of the folder.
+    /// The file at `relative_path` in whichever Unicode form the disk spells it, which no `..`, absolute path or link may lead out of the folder.
     fn file(&self, relative_path: &str) -> Result<::confined_files::ConfinedPath, String> {
         self.granted
-            .existing(relative_path)?
+            .existing_among(&self.names, relative_path)?
             .strip_prefix(self.vault.path())
             .ok()
             .and_then(|relative| self.vault.confined_file(relative))

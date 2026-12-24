@@ -87,6 +87,7 @@ on:
       - "messages/en/library.json"
       - "messages/en/topology.json"
       - "samples/storefront/**"
+      - "samples/storefront.ko/**"
       - "src/**/*-protocol.ts"
       - "src/app/**"
       - "src/entities/analysis-record/model/analysis-record.mts"
@@ -144,6 +145,7 @@ on:
       - "messages/en/library.json"
       - "messages/en/topology.json"
       - "samples/storefront/**"
+      - "samples/storefront.ko/**"
       - "src/**/*-protocol.ts"
       - "src/app/**"
       - "src/entities/analysis-record/model/analysis-record.mts"
@@ -183,7 +185,7 @@ jobs:
   # no pull-request code or Cargo config runs beside the token (JS audit: dependency-audit.yml).
   audit-rust:
     name: Audit Rust dependencies
-    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     runs-on: ubuntu-latest
     # budget: 40s (the two audit steps took 10 s inside the Windows job)
     timeout-minutes: 2
@@ -221,7 +223,7 @@ jobs:
   # that would delay every Rust job to save minutes on the rare run it fails.
   format-rust:
     name: Check Rust formatting
-    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     runs-on: ubuntu-latest
     # budget: 60s (estimated: the step took 5 s inside the macOS lint job, after a checkout of 11 s and
     # a toolchain install of 10 s)
@@ -252,7 +254,7 @@ jobs:
   # (`cargo metadata` compiles nothing), so the pinned toolchain is not installed for it.
   plan:
     name: Plan Rust checks
-    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
@@ -310,7 +312,7 @@ jobs:
   every-rust-crate:
     name: Every Rust crate
     needs: plan
-    if: ${{ needs.plan.outputs.full == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    if: ${{ needs.plan.outputs.full == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
     timeout-minutes: 1
     steps:
@@ -374,7 +376,7 @@ jobs:
   test-rust-linux:
     name: Test portable Rust crates on Linux
     needs: plan
-    if: ${{ needs.plan.outputs.portable == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
+    if: ${{ needs.plan.outputs.portable == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) || github.event_name == 'push' }}
     runs-on: ubuntu-latest
     # budget: 360s (measured on 2026-12-18 and 19: 85 to 144 s warm; a Cargo.lock change compiles the
     # dependencies cold)
@@ -450,7 +452,7 @@ jobs:
   windows-differential:
     name: Compare the MCP program with the goldens on Windows
     needs: plan
-    if: ${{ needs.plan.outputs.goldens == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
+    if: ${{ needs.plan.outputs.goldens == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) || github.event_name == 'push' }}
     runs-on: windows-2022
     # budget: 600s (estimated: setup and cache 2 min, the program 2.5 min, 151 of the 364 cases whose
     # whole comparison took 5m24s; the cold path after a Cargo.lock change compiles every release
@@ -546,7 +548,7 @@ jobs:
   lint-rust-windows:
     name: Lint Rust on Windows
     needs: plan
-    if: ${{ needs.plan.outputs.windowsLint == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
+    if: ${{ needs.plan.outputs.windowsLint == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) || github.event_name == 'push' }}
     runs-on: windows-2022
     # budget: 420s (measured on 2026-12-12: 97 and 147 s on an exact cache key, 211 s cold, as after a
     # Cargo.lock change; clippy alone took 142 to 167 s inside the job it left)
@@ -618,7 +620,7 @@ jobs:
   test-rust-windows:
     name: Test Rust on Windows, part ${{ matrix.part }} of 3
     needs: plan
-    if: ${{ needs.plan.outputs.windows == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
+    if: ${{ needs.plan.outputs.windows == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) || github.event_name == 'push' }}
     runs-on: windows-2022
     # budget: 660s (estimated from run 50441913770: 150 s of setup, 230 s of test build, a third of
     # 617 s of tests; a cold build, as after a Cargo.lock change, adds about 170 s)
@@ -765,7 +767,7 @@ jobs:
   test-rust-windows-verdict:
     name: Test Rust on Windows
     needs: [plan, test-rust-windows]
-    if: ${{ needs.plan.outputs.windows == 'true' && !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    if: ${{ needs.plan.outputs.windows == 'true' && !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -784,7 +786,7 @@ jobs:
   lint-rust-macos:
     name: Lint Rust on macOS
     needs: plan
-    if: ${{ needs.plan.outputs.lint == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    if: ${{ needs.plan.outputs.lint == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     runs-on: macos-15
     # budget: 300s (estimated: clippy took 1m48s after the release sidecar)
     timeout-minutes: 7
@@ -831,7 +833,7 @@ jobs:
   test-rust-macos:
     name: Test Rust on macOS
     needs: plan
-    if: ${{ needs.plan.outputs.macos == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    if: ${{ needs.plan.outputs.macos == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     runs-on: macos-15
     # budget: 600s (measured on main 2026-11-30: the job took 10m03s, the test build 4m33s and the
     # platform crates 3m35s; a slow macOS runner ran every crate 1.5 to 2.5 times slower and ran out

@@ -4,8 +4,8 @@
 # browser spec runs here: `e2e.yml` runs the suite when a release or an author dispatches it.
 
 # A push to `main` whose tree an earlier Checks run passed in every job reuses that verdict; any
-# other push plans like a pull request against `github.event.before`. Drafts and queued pull
-# requests run nothing; a landing train runs once, on the tree that lands.
+# other push plans like a pull request against `github.event.before`. Drafts run
+# nothing; `pnpm pr:land` or `pnpm pr:ci` marks one ready, which starts its run.
 
 # `merge_group` waits for this repository to belong to an organization; until then it never fires.
 name: Checks
@@ -30,7 +30,7 @@ permissions:
   contents: read
 
 # GitHub keeps one waiting run per group, so each push to main gets its own group and finishes;
-# pull requests and trains cancel a superseded run.
+# pull requests cancel a superseded run.
 concurrency:
   group: checks-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && 'full' || github.event_name == 'push' && format('push-{0}', github.run_id) || 'change' }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
@@ -45,7 +45,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     outputs:
@@ -107,7 +107,7 @@ jobs:
   mcp-program:
     name: MCP program
     needs: plan
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -247,7 +247,7 @@ jobs:
   layout-program:
     name: Layout program
     needs: plan
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
     # budget: 30s on a hit; 210s on a miss (medians of 15 s and 189 s over 301 pull request runs,
     # 2026-12-19 to 23)
@@ -348,7 +348,7 @@ jobs:
   mcp-program-size:
     name: MCP program size
     needs: plan
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -432,7 +432,7 @@ jobs:
   gates:
     name: Types · Lint · Docs
     needs: [plan, mcp-program, layout-program]
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
@@ -549,7 +549,7 @@ jobs:
   unit:
     name: Unit · Contract ${{ matrix.shard }}/3
     needs: [plan, mcp-program, layout-program]
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     strategy:
@@ -666,7 +666,7 @@ jobs:
   perf:
     name: Perf · Ratios
     needs: [plan, layout-program]
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -746,7 +746,7 @@ jobs:
   unit-required:
     name: Unit · Contract
     needs: [plan, unit, perf]
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -766,7 +766,7 @@ jobs:
             exit 1
           fi
           # The performance ratios run on their own runner, and this required context carries
-          # their verdict so a train cannot settle before they report.
+          # their verdict so a landing cannot merge before they report.
           if [ "$PERF" != "success" ]; then
             echo "::error::Perf · Ratios reported $PERF"
             exit 1
@@ -778,7 +778,7 @@ jobs:
   required:
     name: Required checks
     needs: [plan, gates, mcp-program-size, unit-required, mcp]
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -803,7 +803,7 @@ jobs:
   mcp:
     name: MCP
     needs: [plan, mcp-program]
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
     timeout-minutes: 14
     env:

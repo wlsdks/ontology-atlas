@@ -50,6 +50,7 @@ pub struct Reply {
     pub positions: Vec<(String, f32, f32)>,
     pub clusters: Vec<ReplyCluster>,
     pub orphan_ids: Vec<String>,
+    pub crowded: Vec<String>,
 }
 
 impl Reply {
@@ -97,6 +98,7 @@ impl Reply {
                 })
                 .collect(),
             orphan_ids: layout.orphan_ids.clone(),
+            crowded: layout.crowded.clone(),
         }
     }
 
@@ -175,9 +177,11 @@ pub fn encode_reply(reply: &Reply, ids: &[String]) -> Result<Vec<u8>, WireError>
             }
         }
     }
-    out.count(reply.orphan_ids.len());
-    for id in &reply.orphan_ids {
-        out.u32(position(id)?);
+    for ids in [&reply.orphan_ids, &reply.crowded] {
+        out.count(ids.len());
+        for id in ids {
+            out.u32(position(id)?);
+        }
     }
     Ok(out.bytes)
 }
@@ -240,6 +244,7 @@ pub fn decode_reply(bytes: &[u8], ids: &[String]) -> Result<Reply, WireError> {
         });
     }
     let orphan_ids = read.ids(ids)?;
+    let crowded = read.ids(ids)?;
     read.end()?;
     Ok(Reply {
         number,
@@ -251,5 +256,6 @@ pub fn decode_reply(bytes: &[u8], ids: &[String]) -> Result<Reply, WireError> {
         positions,
         clusters,
         orphan_ids,
+        crowded,
     })
 }

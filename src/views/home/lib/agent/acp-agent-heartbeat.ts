@@ -8,6 +8,7 @@
 
 import type { AcpTurnActivity } from "@/features/acp-session";
 import { removeAppRecord, writeAppRecord } from "@/shared/lib/vault-folder/checked-save";
+import { isNotFoundError } from "@/shared/lib/vault-folder/not-found";
 import { openVaultSidecar } from "@/shared/lib/vault-folder/vault-sidecar";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 
@@ -104,6 +105,7 @@ export function createVaultAcpHeartbeatStore(
         try {
           await removeAppRecord(await dir(false), AGENT_HEARTBEAT_VAULT_FILE);
         } catch (error) {
+          if (isNotFoundError(error)) return;
           // A heartbeat left behind goes stale by its own clock; the log keeps why it stayed.
           reportWebviewError("unhandledrejection", error);
         }

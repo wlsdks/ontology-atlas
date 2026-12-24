@@ -9,6 +9,7 @@ use crate::vault::GrantedVault;
 
 use super::import_destination::{SOURCES_DIR, refuse_linked_folder};
 use super::import_run::ImportRun;
+use super::import_undo::{WrittenByImport, remember_import};
 use super::note_vault::BroughtCopies;
 use super::running_imports::{ImportingFolder, running_imports};
 use super::source_offer::{SourceOffer, take_source_offer};
@@ -31,6 +32,8 @@ pub struct SourceImportResult {
 /// only the copy it started; the flag is read between files, so a file is never cut.
 #[derive(Default)]
 pub(crate) struct ImportControl<'a> {
+    /// The page's name for this import, by which it may ask to take it back.
+    pub(crate) id: &'a str,
     pub(crate) stop: Option<&'a AtomicBool>,
     pub(crate) progress: Option<&'a dyn Fn(usize, usize)>,
 }
@@ -49,9 +52,21 @@ pub(crate) struct ImportControl<'a> {
 pub fn import_source_files(
     root_path: String,
     source_paths: Vec<String>,
+    import_id: String,
 ) -> Result<Vec<SourceImportResult>, String> {
     crate::blocking::in_place(|| {
-        import_sources(&root_path, &source_paths, &ImportControl::default())
+        let Some(_folder) = ImportingFolder::claim(GrantedVault::named(&root_path)?.into_path())
+        else {
+            return Err("import-already-running".into());
+        };
+        import_sources(
+            &root_path,
+            &source_paths,
+            &ImportControl {
+                id: &import_id,
+                ..ImportControl::default()
+            },
+        )
     })
 }
 
@@ -104,6 +119,7 @@ pub fn import_offered_sources(
             &root_path,
             &source_paths,
             &ImportControl {
+                id: &import_id,
                 stop: Some(&stop),
                 progress: Some(&report),
             },
@@ -134,7 +150,11 @@ pub(crate) fn import_sources(
     let root = GrantedVault::named(root_path)?;
     let target = root.join(folder);
     refuse_linked_folder(&target)?;
-    fs::create_dir_all(&target).map_err(|err| err.to_string())?;
+    let mut written = WrittenByImport::default();
+    if !target.exists() {
+        fs::create_dir_all(&target).map_err(|err| err.to_string())?;
+        written.made_folder(&root, &target);
+    }
     let mut run = ImportRun {
         root_path,
         folder,
@@ -144,6 +164,7 @@ pub(crate) fn import_sources(
         landed: HashMap::new(),
         folder_names: HashMap::new(),
         brought: BroughtCopies::default(),
+        written,
     };
     let total = source_paths.len();
     let mut results = Vec::with_capacity(total);
@@ -160,6 +181,7 @@ pub(crate) fn import_sources(
         }
     }
     run.brought.record(&run.root);
+    remember_import(&run.root, control.id, run.written);
     Ok(results)
 }
 

@@ -99,17 +99,3 @@ export function latestInvestigationMatch(runs: readonly RecordedAnalysis[], pack
   return runs.map((run) => matchInvestigationRun(run, packet)).filter((match): match is InvestigationMatch => match !== null)
     .sort((left, right) => compareText(right.run.createdAt, left.run.createdAt) || compareText(right.run.id, left.run.id))[0] ?? null;
 }
-
-/** Historical date only. Comparing a saved packet with itself proves association, never freshness. */
-export function latestScopedInvestigation(
-  runs: readonly RecordedAnalysis[],
-  scope: { projectUid: string; projectSlug: string; uids: readonly string[] },
-): RecordedAnalysis | null {
-  const selected = JSON.stringify(scope.uids.toSorted());
-  return runs.filter((run) => {
-    const packet = parseInvestigationPacket(run.request.text);
-    return packet?.projectUid === scope.projectUid && packet.basis.projectSlug === scope.projectSlug
-      && JSON.stringify(packet.basis.selectedUids.toSorted()) === selected
-      && matchInvestigationRun(run, packet)?.status === 'current';
-  }).sort((left, right) => compareText(right.createdAt, left.createdAt) || compareText(right.id, left.id))[0] ?? null;
-}

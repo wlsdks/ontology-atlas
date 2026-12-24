@@ -19,10 +19,3 @@ const TOAST_PANE_GUTTER_PX = 16;
 export const LIBRARY_TOAST_RIGHT_OFFSET = `calc(var(--app-toast-dock-reserve, 0px) + ${TOAST_PANE_GUTTER_PX}px)`;
 
 export const LIBRARY_TOAST_BOTTOM_OFFSET = `calc(var(--app-toast-bottom-reserve, 0px) + ${TOAST_PANE_GUTTER_PX}px)`;
-
-/**
- * While a viewport-sized Library dialog stands, the gutters grow by its inset and padding so
- * the toast stays inside the dialog instead of on its close control. `LibraryPage` decides
- * because it owns both open states.
- */
-export const LIBRARY_TOAST_DIALOG_OFFSET = `calc(var(--chrome-inset) + ${TOAST_PANE_GUTTER_PX}px * 2)`;

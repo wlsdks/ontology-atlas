@@ -4,6 +4,7 @@
 use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
 
+use crate::composed_name::composed_name;
 use crate::literal_path::{literal_path, plain_path};
 use crate::real_paths::real_path;
 use crate::slug_rules::VAULT_SOURCES_DIR;
@@ -115,12 +116,14 @@ pub(crate) fn list_raw_source_markdown(root: &Path) -> Vec<ConfinedPath> {
         .collect()
 }
 
-/// The vault-relative path (`sources/...`, `/` separators) of every file under `sources/`, in
-/// UTF-16 order, by the same walk.
+/// The vault-relative path (`sources/...`, `/` separators, composed) of every file under
+/// `sources/`, in UTF-16 order, by the same walk. Two files of one name are listed as often.
 pub(crate) fn list_raw_source_paths(root: &Path) -> Vec<String> {
     let mut paths: Vec<String> = Vec::new();
     if is_real_folder_of(root, &root.join(VAULT_SOURCES_DIR)) {
-        let _ = walk_vault_sources(root, &mut |file| paths.push(file.relative.to_string()));
+        let _ = walk_vault_sources(root, &mut |file| {
+            paths.push(composed_name(file.relative).into_owned());
+        });
     }
     paths.sort_by(|left, right| utf16_order(left, right));
     paths

@@ -5,6 +5,7 @@
 //! apart from it, so no save waits for a page to be read. Hashes are measured elsewhere and told
 //! here with each question; a source whose hash decides something and is not told is `checking`.
 
+mod answer_reviews;
 mod answers;
 mod changes;
 mod page_checks;
@@ -13,6 +14,7 @@ mod progress;
 mod reader;
 mod round_check;
 mod runs;
+mod source_words;
 mod sources;
 mod sources_table;
 mod wiki_column;
@@ -30,6 +32,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "typescript")]
 use ts_rs::TS;
 
+pub use answer_reviews::{AnswerReview, AnswerReviews};
 pub use answers::{AnswerHistoryProblem, AnswerStanding};
 pub use page_checks::{CitedPlace, CitingPage, PageVerdict};
 pub use pages::LibraryPage;
@@ -47,9 +50,11 @@ pub use wiki_column::{
     CheckFinding, CheckFindingCode, WikiColumn, WikiRow, WikiRowGroup, WikiRowReason,
 };
 
+use answer_reviews::{Reviewed, answer_reviews};
 use page_checks::PageChecks;
 use pages::{WikiNotes, is_answer};
 use runs::FinishedRuns;
+use source_words::SourceWords;
 use sources::{Measurements, SourceRows, claims, source_rows};
 use wiki_column::{Doubts, HeldColumn};
 
@@ -88,6 +93,8 @@ pub enum LibraryQuestion {
     CitedPlaces {
         source: String,
     },
+    /// The saved answers that ask to be looked at again.
+    AnswerReviews {},
     SourcesTable(TableAsked),
     /// The folders a row of alike ones stands for, of the table asked for.
     FoldersAlike {
@@ -145,6 +152,7 @@ pub enum LibraryReply {
     CitedPlaces {
         places: Vec<CitedPlace>,
     },
+    AnswerReviews(AnswerReviews),
     SourcesTable(SourcesTable),
     FoldersAlike {
         keys: Vec<String>,
@@ -239,6 +247,7 @@ struct Library {
     measured: Measurements,
     checks: PageChecks,
     runs: FinishedRuns,
+    words: SourceWords,
     wiki: Option<WikiNotes>,
     sources: Option<SourceRows>,
     /// The pages with their verdicts.
@@ -298,6 +307,7 @@ impl Library {
                     places: self.checks.cited_places(&pages, &source),
                 }
             }
+            LibraryQuestion::AnswerReviews {} => LibraryReply::AnswerReviews(self.reviews(reader)),
             LibraryQuestion::SourcesTable(asked) => {
                 let groups = self.counted(reader);
                 let (files, rows) = self.source_rows();
@@ -308,15 +318,7 @@ impl Library {
             }
             LibraryQuestion::FoldersAlike { key, table } => {
                 let groups = self.counted(reader);
-                let (files, rows) = self.source_rows();
-                let keys = sources_table::folders_alike(
-                    &groups,
-                    files,
-                    rows,
-                    &key,
-                    &table,
-                    reader.today(),
-                );
+                let keys = sources_table::folders_alike(&groups, &key, &table, reader.today());
                 self.groups = Some(groups);
                 LibraryReply::FoldersAlike { keys }
             }
@@ -397,6 +399,25 @@ impl Library {
             sources,
             pages,
         })
+    }
+
+    fn reviews(&mut self, reader: &LibraryReader) -> AnswerReviews {
+        let _ = self.parts(reader);
+        let (Some(held), Some(wiki)) = (&self.held, &self.wiki) else {
+            return AnswerReviews {
+                reviews: Vec::new(),
+                is_reading: false,
+            };
+        };
+        let given = Reviewed {
+            root: &held.root,
+            notes: &held.notes,
+            files: &held.files,
+            wiki,
+            measured: &self.measured,
+            checks: &self.checks,
+        };
+        answer_reviews(&given, &mut self.words)
     }
 
     fn counted(&mut self, reader: &LibraryReader) -> SourceGroups {

@@ -307,7 +307,7 @@ fn found_of(found: DeskSearch, pages: &[DeskPage<'_>], sources: &[DeskSource<'_>
                                 .citations()
                                 .into_iter()
                                 .map(|(path, anchor)| DeskCitation {
-                                    path: path.to_string(),
+                                    path,
                                     anchor: anchor.to_string(),
                                 })
                                 .collect(),

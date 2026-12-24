@@ -16,7 +16,7 @@ function renderedRow(list: HTMLElement | null, nodeId: string): HTMLElement | nu
 /**
  * Only the top-level rows in view are in the DOM (`useWindowedRows`): hundreds of parentless concepts
  * made the INDEX most of its page (6,497 elements at 12,000 concepts). A row outside the window is
- * scrolled in before it is focused; open branches render whole. A tuple, so the ref stays a ref to the lint.
+ * scrolled in before it is focused or shown; open branches render whole. A tuple, so the ref stays a ref to the lint.
  */
 export function useIndexRootWindow(roots: readonly OntologyTreeNode[]) {
   const [range, listRef, scrollToRoot] = useWindowedRows<HTMLDivElement>({
@@ -38,31 +38,37 @@ export function useIndexRootWindow(roots: readonly OntologyTreeNode[]) {
     });
     return index;
   }, [roots]);
-  const pendingFocusRef = useRef<string | null>(null);
+  /** A row asked for while it was not rendered, and what to do with it once it is. */
+  const pendingRef = useRef<{ nodeId: string; act: (row: HTMLElement) => void } | null>(null);
 
-  const focusRow = useCallback(
-    (nodeId: string) => {
+  /** Whether the list holds the row; one outside the window is scrolled in first. */
+  const reach = useCallback(
+    (nodeId: string, act: (row: HTMLElement) => void): boolean => {
       const row = renderedRow(listRef.current, nodeId);
       if (row) {
-        pendingFocusRef.current = null;
-        row.focus();
-        return;
+        pendingRef.current = null;
+        act(row);
+        return true;
       }
       const rootIndex = rootIndexById.get(nodeId);
-      if (rootIndex === undefined) return;
-      pendingFocusRef.current = nodeId;
+      if (rootIndex === undefined) return false;
+      pendingRef.current = { nodeId, act };
       scrollToRoot(rootIndex);
+      return true;
     },
     [listRef, rootIndexById, scrollToRoot],
   );
+  const focusRow = useCallback((nodeId: string) => void reach(nodeId, (row) => row.focus()), [reach]);
+  /** Scrolls the row into view by the least and leaves focus where it is; false when the list does not hold it. */
+  const showRow = useCallback((nodeId: string) => reach(nodeId, (row) => row.scrollIntoView?.({ block: "nearest" })), [reach]);
 
   useEffect(() => {
-    const pending = pendingFocusRef.current;
+    const pending = pendingRef.current;
     if (!pending) return;
-    const row = renderedRow(listRef.current, pending);
+    const row = renderedRow(listRef.current, pending.nodeId);
     if (!row) return;
-    pendingFocusRef.current = null;
-    row.focus();
+    pendingRef.current = null;
+    pending.act(row);
   });
 
   const tabStopFor = useCallback(
@@ -75,5 +81,5 @@ export function useIndexRootWindow(roots: readonly OntologyTreeNode[]) {
     [rootIndexById, roots, range.end, range.start],
   );
 
-  return [range, listRef, focusRow, tabStopFor] as const;
+  return [range, listRef, focusRow, tabStopFor, showRow] as const;
 }

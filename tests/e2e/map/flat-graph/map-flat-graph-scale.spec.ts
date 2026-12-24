@@ -227,8 +227,10 @@ test("a name stays drawn while its capability stays in the free map: zooming in 
   await waitForBoxStill(page.getByTestId("ontology-map-canvas"));
   await waitForMapStill(page);
   const wide = await canvasBox(page);
-  const middle = { x: wide.x + wide.width / 2, y: wide.y + wide.height / 2 };
-  const anchor = await fromCanvasMiddle(page, CANVAS, middle);
+  // On the chosen capability: the camera keeps a selection in view, so a zoom about any other place may be pulled back.
+  const chosen = discOf(await readDial(page), capabilityIds[0]!);
+  const pointer = { x: wide.x + chosen.x, y: wide.y + chosen.y };
+  const anchor = await fromCanvasMiddle(page, CANVAS, pointer);
   const wideStage = await takeMapStage(page, readAtlasMapPose);
   let before = capabilityNames(await readDial(page));
   const dropped = new Set<string>();
@@ -240,7 +242,7 @@ test("a name stays drawn while its capability stays in the free map: zooming in 
   };
   let zoomed = 0;
   for (let step = 0; step < 3; step += 1) {
-    const zoom = await wideStage.play(wheelTrace(middle, [-80, -80, -80], MOUSE_60.reportEveryMs), keepsNames);
+    const zoom = await wideStage.play(wheelTrace(pointer, [-80, -80, -80], MOUSE_60.reportEveryMs), keepsNames);
     expect(wheelZoomProblems(zoom, anchor), `wheel notch ${step + 1}`).toEqual([]);
     zoomed += changeOver(zoom, "scale");
   }

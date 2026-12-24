@@ -32,6 +32,9 @@ function wireTokens(tokens: FlatGraphLayoutTokens): FlatLayoutWireTokens {
     relaxRounds: tokens.relaxRounds,
     titleDropPx: tokens.titleDropPx,
     titleHalfPx: tokens.titleHalfPx,
+    projectChannelPx: tokens.projectChannelPx,
+    projectBlockAirPx: tokens.projectBlockAirPx,
+    projectHeldPx: tokens.projectHeldPx,
   };
 }
 
@@ -50,13 +53,13 @@ export function toFlatLayoutRequest(
     only: model.only,
     tokens: wireTokens(tokens),
     frame: frame && { areaPx: frame.areaPx, titles: frame.titles, compactTitles: frame.compactTitles, capDiscPx: frame.capDiscPx, hubPx: frame.hubPx },
-    pins: pins && { positions: pins.positions, seeds: pins.seeds, compactTitles: pins.compactTitles, fittedAt: pins.fittedAt ?? null },
+    pins: pins && { positions: pins.positions, seeds: pins.seeds, compactTitles: pins.compactTitles, fittedAt: pins.fittedAt ?? null, names: pins.names ?? [] },
   };
 }
 
 /** Every concept a layout of `model` places. */
-function* placedConcepts({ projectId, domainOf }: DialModel): Generator<string> {
-  if (projectId !== null) yield projectId;
+function* placedConcepts({ projects, domainOf }: DialModel): Generator<string> {
+  for (const { id } of projects) yield id;
   yield* domainOf.keys();
 }
 
@@ -92,6 +95,7 @@ export function fromFlatLayoutReply(reply: FlatLayoutReply, model: DialModel): F
     extent: { ...reply.extent },
     compactTitles: reply.compactTitles,
   };
+  if (reply.crowded.length > 0) layout.crowded = [...reply.crowded];
   if (reply.fittedAt) layout.fittedAt = { ...reply.fittedAt };
   return layout;
 }

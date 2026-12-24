@@ -6,8 +6,7 @@ export const CONFLICT_INSTRUCTION =
   'conflicts with main, and only its author can resolve that:\n'
   + '    git fetch origin && git merge origin/main\n'
   + '    # resolve the conflict, commit, then push the branch\n'
-  + '  Then run `pnpm pr:land <number>` again. It was not queued, so\n'
-  + '  nothing waits on it meanwhile.';
+  + '  Then run `pnpm pr:land <number>` again.';
 
 const FEATURE_TITLE = /^(feat)(\([^)]*\))?!?:/;
 const NO_CHANGE_RECORD_LINE = /^No change record: *\S/m;
@@ -29,6 +28,21 @@ export function missingChangeRecord(pr, readChangedFiles) {
     + '  Then run `pnpm pr:land <number>` again.';
 }
 
+/** The contexts `main`'s protection requires, or `null`, said to the author, when they cannot gate a landing. */
+export function readProtection(deps) {
+  const protection = deps.gh.readRequiredContexts();
+  if (protection.failure) {
+    deps.error(`could not read main's required status checks: ${protection.failure.detail}`);
+    deps.error("this says nothing about main's protection; try again once the read works");
+    return null;
+  }
+  if (protection.contexts.length === 0) {
+    deps.error('main declares no required status checks; refusing to land without a gate');
+    return null;
+  }
+  return protection.contexts;
+}
+
 /** A pull request this script refuses to touch, with the reason a person can act on. */
 export function refuseLanding(pr) {
   if (!pr || typeof pr.number !== 'number') return 'no such pull request.';
@@ -42,7 +56,6 @@ export function refuseLanding(pr) {
       + ' CONTRIBUTING.md, "Reviewing a fork pull request".';
   }
   if (pr.baseRefName && pr.baseRefName !== 'main') return `targets ${pr.baseRefName}, not main.`;
-  if (String(pr.headRefName ?? '').startsWith('train/')) return 'is a landing train; the conductor lands it.';
   if (pr.mergeStateStatus === 'DIRTY' || pr.mergeable === 'CONFLICTING') return CONFLICT_INSTRUCTION;
   return null;
 }

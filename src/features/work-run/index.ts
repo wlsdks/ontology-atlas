@@ -49,6 +49,7 @@ export {
   useWorkRunSnapshot,
   useWorkRunStage,
   workCardHoldsSeat,
+  useWaitedLabel,
 } from './model/use-work-run';
 export { useTurnDoor } from './ui/use-run-doors';
 export { useWorkRunCopy, type WorkRunMarks } from './ui/use-work-run-copy';

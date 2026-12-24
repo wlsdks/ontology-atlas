@@ -15,7 +15,7 @@ pub(crate) mod today;
 
 use std::collections::BTreeSet;
 
-use confined_files::VaultRoot;
+use confined_files::{VaultRoot, composed_name};
 use organization_documents::{
     CurrentFile, Day, Deliverables, FolderRead, MeetingBrief, OrganizationChart,
     OrganizationReport, Overview, READ_LOG_PATH, READ_LOG_SLUG, RuleOutAsk, Ruled, RulingRefusal,
@@ -471,7 +471,8 @@ pub(crate) async fn organization_log_read(
     let prepared = run_on(Pool::Folder, move || {
         let listed: BTreeSet<String> = vault.raw_source_paths().into_iter().collect();
         let sources: BTreeSet<String> = sources
-            .into_iter()
+            .iter()
+            .map(|source| composed_name(source).into_owned())
             .filter(|source| listed.contains(source) && reads_back_as_written(source))
             .collect();
         let sources: Vec<String> = sources.into_iter().collect();

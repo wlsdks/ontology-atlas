@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { serveLayoutProgram, type LayoutAnswer } from "../../scripts/design/look/layout-program.mjs";
+import { BRANCH_VIEW, FLAT_VIEW, HEX_VIEW, MODEL_VIEW, NEURAL_VIEW } from "../../src/shared/lib/open-vault/view-layout/map-wire";
 import type { FakeOpenFolderWindow } from "./fake-open-folder";
 
 /**
@@ -29,7 +30,7 @@ export interface FakeLayoutWindow {
 /** Gives every document of `page` `window.__fakeLayoutCommand`, for a fake that routes the command itself. */
 export async function serveFakeLayoutCommand(page: Page): Promise<void> {
   await serveLayoutProgram(page);
-  await page.addInitScript(installFakeLayoutCommand);
+  await page.addInitScript(installFakeLayoutCommand, VIEWS);
 }
 
 /**
@@ -50,14 +51,12 @@ export async function answerFlatLayouts(page: Page): Promise<void> {
   });
 }
 
-/** Runs in the page, so it uses nothing from this module. */
-function installFakeLayoutCommand(): void {
+/** Every view of `map_model::wire::View`; the model, and a branch or a map without a domain, are never numbered. */
+const VIEWS = { all: [FLAT_VIEW, HEX_VIEW, MODEL_VIEW, NEURAL_VIEW, BRANCH_VIEW], model: MODEL_VIEW, unnumbered: [MODEL_VIEW, BRANCH_VIEW] };
+
+/** Runs in the page, so it uses nothing from this module but what it is handed. */
+function installFakeLayoutCommand(views: typeof VIEWS): void {
   const LAYOUT_REQUEST_BYTES_MAX = 8 * 1024 * 1024;
-  /** Every view of `map_model::wire::View`. */
-  const LAYOUT_VIEWS = [4, 5, 6, 7, 8];
-  const MODEL_VIEW = 6;
-  /** The model, and a branch or a map without a domain: never numbered. */
-  const UNNUMBERED_VIEWS = [MODEL_VIEW, 8];
   /** Byte 5: 0 for a request about the folder held, whose open and revision follow. */
   const GRAPH_SOURCE_AT = 5;
   const host = window as unknown as FakeLayoutWindow &
@@ -90,17 +89,17 @@ function installFakeLayoutCommand(): void {
     // A command fails with a string, not an Error, as the native bridge delivers it.
     async layOut(args, wait = (run) => run()) {
       const body = ArrayBuffer.isView(args) ? new Uint8Array(args.buffer, args.byteOffset, args.byteLength) : null;
-      if (!body || body.byteLength > LAYOUT_REQUEST_BYTES_MAX || body.byteLength < 5 || !LAYOUT_VIEWS.includes(body[0]!)) {
+      if (!body || body.byteLength > LAYOUT_REQUEST_BYTES_MAX || body.byteLength < 5 || !views.all.includes(body[0]!)) {
         return Promise.reject("layout-malformed");
       }
       const number = new DataView(body.buffer, body.byteOffset + 1, 4).getUint32(0, true);
       const view = body[0]!;
-      const numbered = !UNNUMBERED_VIEWS.includes(view);
+      const numbered = !views.unnumbered.includes(view);
       if (numbered) {
         if (number <= (newestByView.get(view) ?? 0)) return Promise.reject("cancelled");
         newestByView.set(view, number);
       }
-      const answered = view === MODEL_VIEW
+      const answered = view === views.model
         ? await ask(body)
         : await wait(() => (refusal === null ? ask(body) : Promise.resolve({ error: refusal } as LayoutAnswer)));
       if (numbered && number !== newestByView.get(view)) return Promise.reject("cancelled");

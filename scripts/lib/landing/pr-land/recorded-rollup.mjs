@@ -1,8 +1,7 @@
 /** Recorded gh output for the landing tests: a rollup with eleven contexts (eight required), draft and green variants, and a recorded pull request. */
 
 /**
- * The landing train, driven by recorded `gh` output and a fake GitHub; no network. The recorded
- * rollup has eleven contexts, eight required, one required context red: a lander counting "ten of
+ * The recorded rollup has eleven contexts, eight required, one required context red: a lander counting "ten of
  * eleven green" would merge it. It is a recording of `main`'s protection before `Required checks`;
  * the lander reads the required list from the API, so the names here are data, not today's gate.
  */
@@ -100,7 +99,7 @@ export const red = (names, runId = 777) => REQUIRED_CONTEXTS.map((name) => ({
 }));
 
 /**
- * Train #4333's head, recorded: run 48642893325 of `Windows x64 Beta Check`. Its `Lint Rust on
+ * Pull request #4333's head, recorded: run 48642893325 of `Windows x64 Beta Check`. Its `Lint Rust on
  * macOS` job waited fifteen minutes for a hosted macOS runner that never came, and GitHub
  * cancelled it with no runner and no step; its annotation reads "The job was not acquired by
  * Runner of type hosted even after multiple attempts". `UNACQUIRED_RUN_JOBS` is
