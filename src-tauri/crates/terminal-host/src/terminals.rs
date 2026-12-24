@@ -217,15 +217,20 @@ impl Terminals {
 
     pub fn list(&self) -> Result<Vec<Listed>, Refusal> {
         let held = self.held();
-        let listed = held.terminals.iter().map(|terminal| Listed {
-            id: terminal.id.clone(),
-            kind: terminal.kind,
-            state: if terminal.has_ended() {
-                State::Ended
-            } else {
-                State::Running
-            },
-            agent: terminal.carried.flow().agent(),
+        let listed = held.terminals.iter().map(|terminal| {
+            // Taken once: a second lock in the same expression would wait for the first.
+            let flow = terminal.carried.flow();
+            Listed {
+                id: terminal.id.clone(),
+                kind: terminal.kind,
+                state: if flow.life() == Life::Ended {
+                    State::Ended
+                } else {
+                    State::Running
+                },
+                agent: flow.agent(),
+                began_anew: flow.began_anew(),
+            }
         });
         Ok(listed.collect())
     }

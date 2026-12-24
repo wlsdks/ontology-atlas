@@ -96,6 +96,10 @@ impl Flow {
         }
     }
 
+    pub(crate) fn began_anew(&self) -> bool {
+        self.marks.as_ref().is_some_and(AgentMarks::began_anew)
+    }
+
     pub(crate) fn agent(&self) -> Option<Agent> {
         self.marks.as_ref().map(AgentMarks::agent)
     }

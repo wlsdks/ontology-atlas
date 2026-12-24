@@ -725,6 +725,65 @@ fn a_continued_session_that_never_began_begins_with_its_message_and_only_then() 
 }
 
 /// Starts of the stand-in, one line each with its arguments.
+#[test]
+fn a_new_beginning_is_told_while_it_runs_and_ever_after() {
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        for (start, refuses, status) in [
+            (continued(Uuid::nil(), "M"), true, 0),
+            (continued(Uuid::nil(), ""), true, 1),
+            (continued(Uuid::nil(), ""), false, 0),
+            (first_of("M"), true, 1),
+        ] {
+            let desk = Desk::with(shell);
+            let is_first = matches!(start, ClaudeStart::First { .. });
+            let anew = refuses && !is_first;
+            let refusal = if refuses {
+                "until [ -e refuse ]; do sleep 0.02; done; exit 1"
+            } else {
+                ":"
+            };
+            desk.program(
+                "claude",
+                &format!("#!/bin/bash\n[ \"$1\" = --resume ] && {{ echo resum''ing; {refusal}; }}\necho at work\ntrap 'echo back' CONT\nuntil [ -e leave ]; do sleep 0.02; done\nexit {status}\n"),
+            );
+            let id = desk.open(Program::Claude(start));
+            let screen = desk.watch(&id);
+            let how = || {
+                let listed = desk.listed(&id);
+                (listed.agent.unwrap(), listed.began_anew)
+            };
+            let what = format!("{shell}, first {is_first}, refuses {refuses}, {status}");
+            if anew {
+                screen.wait_for("resuming");
+                assert_eq!(how(), (Agent::Running, false), "{what}: resuming");
+                fs::write(desk.work().join("refuse"), "").unwrap();
+            }
+            screen.wait_for("at work");
+            assert_eq!(how(), (Agent::Running, anew), "{what}");
+            thread::sleep(Duration::from_millis(200));
+            desk.terminals.write(&id, "\u{1a}").unwrap();
+            screen.wait_for("ready> ");
+            assert_eq!(how(), (Agent::Paused, anew), "{what}");
+            desk.run(&id, "exit");
+            screen.wait_for("back\r\n");
+            assert_eq!(how(), (Agent::Running, anew), "{what}");
+            fs::write(desk.work().join("leave"), "").unwrap();
+            until(
+                "its end",
+                || how().0 == Agent::Left(status),
+                || screen.text(),
+            );
+            assert_eq!(how().1, anew, "{what}: left");
+            assert!(!screen.text().contains("7337"), "{}", screen.text());
+            desk.terminals.end(&id).unwrap();
+            assert_eq!(how().1, anew, "{what}: ended");
+        }
+        let desk = Desk::with(shell);
+        let (id, _) = desk.shell();
+        assert!(!desk.listed(&id).began_anew);
+    }
+}
+
 fn starts(desk: &Desk) -> Vec<String> {
     let written = fs::read_to_string(desk.work().join("starts")).unwrap_or_default();
     written.lines().map(String::from).collect()
