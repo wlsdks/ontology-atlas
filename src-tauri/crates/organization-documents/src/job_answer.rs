@@ -179,6 +179,29 @@ struct Named {
     id: String,
 }
 
+/// The most characters of a question: the page shows it in a line or two, and it goes on to every
+/// later request of the job and into its file.
+const QUESTION_MAX_CHARS: usize = 300;
+
+/// The marks people put around words that are quoted.
+const QUOTES: [(char, char); 6] = [
+    ('"', '"'),
+    ('\'', '\''),
+    ('\u{201C}', '\u{201D}'),
+    ('\u{2018}', '\u{2019}'),
+    ('\u{300C}', '\u{300D}'),
+    ('\u{300E}', '\u{300F}'),
+];
+
+/// `case` without the one pair of marks an agent sometimes puts around all of a case it made up.
+fn unquoted(case: &str) -> &str {
+    let within = |(open, close): (char, char)| {
+        let held = case.strip_prefix(open)?.strip_suffix(close)?;
+        (!held.contains([open, close])).then_some(held.trim())
+    };
+    QUOTES.into_iter().find_map(within).unwrap_or(case)
+}
+
 /// `typed` on one line, `None` when nothing in it is seen.
 fn shown(typed: Option<&str>) -> Option<String> {
     typed.map(visible_text).filter(|typed| !typed.is_empty())
@@ -288,7 +311,9 @@ impl Reading<'_> {
             return Err(LineRefusal::OutOfPlace);
         }
         let written: WrittenCase = serde_json::from_str(line).map_err(|_| LineRefusal::Shape)?;
-        let made_up = shown(written.case.as_deref());
+        let made_up = shown(written.case.as_deref())
+            .map(|case| unquoted(&case).to_string())
+            .filter(|case| !case.is_empty());
         if visible_text(&written.text).is_empty() || made_up.is_some() != self.run.first {
             return Err(LineRefusal::Shape);
         }
@@ -302,7 +327,9 @@ impl Reading<'_> {
         let mut questions = Vec::new();
         for blank in written.blanks {
             let name = squash(&blank.name);
-            if visible_text(&name).is_empty() || !without_entry.remove(&name) {
+            let is_name =
+                !visible_text(&name).is_empty() && name.chars().count() <= HAND_TITLE_MAX_CHARS;
+            if !is_name || !without_entry.remove(&name) {
                 return Err(LineRefusal::Blank);
             }
             let disagree = self.given(blank.disagree.unwrap_or_default())?;
@@ -314,7 +341,9 @@ impl Reading<'_> {
             let end = match blank.end {
                 WrittenEnd::Fill => BlankEnd::Fill,
                 WrittenEnd::Decide => {
-                    let question = shown(blank.question.as_deref()).ok_or(LineRefusal::Shape)?;
+                    let question = shown(blank.question.as_deref())
+                        .filter(|question| question.chars().count() <= QUESTION_MAX_CHARS)
+                        .ok_or(LineRefusal::Shape)?;
                     questions.push((name.clone(), question, disagree));
                     BlankEnd::Decide
                 }
@@ -569,6 +598,61 @@ mod tests {
         assert_eq!(answer.cases[0].used, [1, 3]);
         assert_eq!(answer.cases[0].doubt, None);
         assert!(answer.refused_lines.is_empty());
+    }
+
+    #[test]
+    fn a_blank_s_name_and_question_are_as_long_as_the_file_and_the_page_take() {
+        let asks = |name: usize, question: usize| {
+            let (name, question) = ("n".repeat(name), "q".repeat(question));
+            format!(
+                r#"{{"id":"m-1","text":"[[{name}]]","blanks":[{{"name":"{name}","end":"decide","question":"{question}"}}]}}"#
+            )
+        };
+        for (name, question, refused) in [
+            (HAND_TITLE_MAX_CHARS, 300, None),
+            (HAND_TITLE_MAX_CHARS + 1, 300, Some(LineRefusal::Blank)),
+            (HAND_TITLE_MAX_CHARS, 301, Some(LineRefusal::Shape)),
+        ] {
+            let refusals = reasons(&given(), &[&*asks(name, question)]);
+            let expected: Vec<_> = refused
+                .map(|reason| (Some(1), reason))
+                .into_iter()
+                .collect();
+            assert_eq!(refusals, expected);
+        }
+    }
+
+    #[test]
+    fn a_made_up_case_loses_one_pair_of_marks_around_all_of_it() {
+        for (written, shown) in [
+            ("\u{201C}Two wheels, please\u{201D}", "Two wheels, please"),
+            ("\\\"Two wheels\\\"", "Two wheels"),
+            ("'Two wheels'", "Two wheels"),
+            ("\u{2018}Two wheels\u{2019}", "Two wheels"),
+            ("\u{300C}Two wheels\u{300D}", "Two wheels"),
+            (
+                "\u{300E}\u{300C}Two\u{300D} wheels\u{300E}",
+                "\u{300E}\u{300C}Two\u{300D} wheels\u{300E}",
+            ),
+            (
+                "\u{300E}\u{300C}Two wheels\u{300D}\u{300F}",
+                "\u{300C}Two wheels\u{300D}",
+            ),
+            (
+                "\u{201C}Two\u{201D} or \u{201C}three\u{201D}",
+                "\u{201C}Two\u{201D} or \u{201C}three\u{201D}",
+            ),
+            ("'Two' wheels", "'Two' wheels"),
+        ] {
+            let line = format!(r#"{{"id":"m-1","case":"{written}","text":"a","blanks":[]}}"#);
+            let answer = judge_answer(&first(), [JOB, &*line]);
+            assert_eq!(answer.cases[0].made_up.as_deref(), Some(shown));
+        }
+        let empty = r#"{"id":"m-1","case":"\"\"","text":"a","blanks":[]}"#;
+        assert_eq!(
+            reasons(&first(), &[JOB, empty]),
+            [(Some(1), LineRefusal::Shape)]
+        );
     }
 
     #[test]
