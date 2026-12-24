@@ -125,8 +125,10 @@ Each row names the concept and offers **Open document** (the Documents view) and
   conversation for the person to read and send; a branch switched there or in a terminal is seen when the
   window is focused again, or within a minute.
 - **Still right where the document changed or the cited file is gone** is the Documents view's own press
-  (`useReviewMark`): it writes the date and time of the review and does not commit. The line under each press says which of the two
-  it does. Undo puts back the file's exact text, and is refused when the file changed since the press.
+  (`useReviewMark`): it writes the date and time of the review and does not commit. The line under each press says in the same
+  words whether it commits, here, on the document's page and on the map; a tidy-up group's note says it for the
+  group's one press. Undo puts back the file's exact text, and is refused when the file changed since the press. The message that
+  offers it leaves with the screen it was pressed on, and the lists keep room under their last row for one.
 
 A review counts at once, committed or not (`src/features/vault-ontology/model/reviewed-evidence.ts`): one made
 after the cited code changed takes the concept off the list, here, on the map and in Domains alike. `reviewed_at`
@@ -135,6 +137,12 @@ holds only a day counts from the next day on. A day or time that is unreadable o
 nothing, and neither does an approval whose document changed since or that names no version of it. When the
 code of a changed document moved too, its row shows that change, because the one press answers both. A concept whose file is gone stays listed and counted, last in its group with the day
 it was checked, because nothing about the file is settled.
+
+The chosen row opens the lines behind it, under the row (`ui/recheck/EvidenceChanges.tsx`, read by
+`evidence_changes` in `src-tauri/src/git/briefing/evidence_changes.rs`): each commit since the document
+was last checked, newest first and three at a time, with only the files the document cites, a cited
+folder's included. The rows are the ones Last work has; the newest commit's first file is open. Only the
+chosen row asks Git, and only once Git has said what is behind it.
 
 A group a person opened, folded or showed whole stands that way when they come back, by Back or by the
 menu.
@@ -148,7 +156,9 @@ raised on it, lists the part again, and so does a branch without the mark: while
 settled part, Git is asked whether the mark holds. The presses are kept by the folder's path, so opening it again shows them. A mark names the
 commit the row was listed at (`src-tauri/src/git/recheck/listed.rs`): when the document or a file the
 part cites changed since, or the branch no longer holds that commit, nothing is marked, the page says so and
-the list is read again. A row Git is still being asked about cannot be marked, and a press that has to ask
+the list is read again. A document with an edit nobody has committed is said to be that, before any
+press: its row and its group take no mark, and the pane offers **See this document in Git** in the mark's
+place. A row Git is still being asked about cannot be marked, and a press that has to ask
 first only shows what it read; the next one marks. A line that only
 marks another document is no such change. When someone saved a marked document while it was committed, the
 press says so beside its Undo, and offers no Undo for a document whose text on disk is not the
@@ -189,6 +199,10 @@ The digest, under **Merged**, opens on the most recent day that has changes. Whe
 has none, it reads widening windows back from today (7, 31 and 366 days, then
 the whole history) and opens the day of the newest change it finds. The digest
 is built only from local history; it makes no agent, model or network request.
+
+The commits Atlas makes itself to record a check, a mark or an automation's recheck and the Undo of either,
+are not work anyone merged: the digest, its day and a release count none of them, and the commit list still
+shows them (`src/views/change-briefing/model/atlas-commits.ts`).
 
 The digest uses the workbench page width. It answers two questions in order. A
 person who does not read code asks what changed in the project and what it
@@ -331,6 +345,13 @@ Originals, in the header, holds the pull request, commit and file readers for
 the same period, unchanged; "Back to summary" returns to the digest and to the
 Originals control. The period controls (Day, Week, Month, Year, Custom dates,
 previous and next, the date dialog, today and Read again) stay on both views.
+
+A commit read whole and its files are steps in the address (`?commit=<hash>`, then `&files=commit`; a
+pull request's files `?files=prs`; `model/use-review-steps.ts`), so Back leaves the files, then the
+commit, and lands on the row it was opened from. The drawn ways back step over the same entries. Choosing
+a tab or another reader closes the steps. A commit the period on show does not hold is dropped from the
+address.
+
 Leaving Review and returning in the same app session restores the view left.
 
 Choose a project and a calendar period, move back or forward, or open the date
@@ -377,8 +398,10 @@ anchors are navigation context, not reconstructed historical meaning.
 Commit subjects are attributed author messages, never verified behavior claims.
 Unmapped evidence can be narrowed by literal source-area paths; these are not
 capabilities. File and message lists expand in batches of up to 40 while full
-counts remain visible. Mapping is limited to capabilities contained in the
-selected project; unknown ownership remains unmapped.
+counts remain visible. When the project's own connected repository is read, mapping is
+limited to the capabilities that project contains. A repository the folder lies in holds
+the code of every project here, so it is read against all of them; unknown ownership
+remains unmapped.
 
 A selected file group contains file navigation only. Select a file to read its
 plain-text code comparison inside Atlas. The comparison is explicitly repository-wide, independently of the selected

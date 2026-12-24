@@ -11,7 +11,7 @@ vi.mock('@/shared/ui/routing/link', () => ({
 import { LocalVaultProvider } from '@/entities/vault-session';
 import { consumeQueuedAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
 import type { MapCheckRecheck } from '@/features/library-rounds';
-import { buildRecheck, type Recheck } from '../../model/recheck';
+import { buildRecheck, type Recheck, type RecheckRow } from '../../model/recheck';
 import { rowKey, rowStand, triageRecheck, type ChangesBehind, type RecheckCauseInfo } from '../../model/recheck-triage';
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import type { RecheckReading } from '../../model/use-recheck';
@@ -32,6 +32,9 @@ const sample = buildRecheck({
   stalePaths: new Map(),
 });
 
+const evidence = vi.hoisted(() => ({ asked: vi.fn((_row: { docSlug: string | null }, _commits: readonly string[]) => ({ kind: 'reading' })) }));
+vi.mock('../../model/use-evidence-changes', () => ({ useEvidenceChanges: evidence.asked }));
+
 /** jsdom lays nothing out, so it has no such method. */
 const intoView = vi.fn();
 Element.prototype.scrollIntoView = intoView;
@@ -46,7 +49,7 @@ const allTidied = (recheck: Recheck) => new Map<string, ChangesBehind>([...every
 const NOW = new Date('2026-12-17T09:00:00Z');
 
 function boardFor(recheck: Recheck, extra: Partial<RecheckBoard> = {}, causes: ReadonlyMap<string, RecheckCauseInfo> = new Map()): RecheckBoard {
-  return { triage: triageRecheck(recheck, causes, 'en', { behind: allTidied(recheck) }), settled: 0, readingCauses: false, ungrouped: false, causesUnread: false, check: vi.fn(), uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), awaiting: new Set(), canWrite: true, hold: null, settle: vi.fn(), undo: vi.fn(), ...extra };
+  return { triage: triageRecheck(recheck, causes, 'en', { behind: allTidied(recheck) }), settled: 0, readingCauses: false, ungrouped: false, causesUnread: false, check: vi.fn(), uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', commitsBehind: () => [], presses: {}, notices: {}, busy: new Set(), awaiting: new Set(), canWrite: true, hold: null, uncommitted: new Set(), settle: vi.fn(), undo: vi.fn(), ...extra };
 }
 
 const AROUND = { root: '/work/atlas-code', connected: false, reached: true, cited: true };
@@ -171,6 +174,32 @@ describe('Recheck', () => {
     expect(screen.getByTestId('recheck-pane-still-true')).toBeEnabled();
   });
 
+  it('reads the code changes of the chosen row alone, once Git has said what is behind it', () => {
+    const recheck = stalePage();
+    const causes = new Map([[SHA, FEAT], [TIDY, STYLE]]);
+    const commitsBehind = (row: RecheckRow) => [row.commit!];
+    const page = (extra: Partial<RecheckBoard>) => view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(recheck, { commitsBehind, ...extra }, causes));
+    evidence.asked.mockClear();
+    const { rerender } = render(page({ awaiting: new Set(['capability:parser']) }));
+    expect(evidence.asked).not.toHaveBeenCalled();
+    rerender(page({}));
+    expect(new Set(evidence.asked.mock.calls.map(([row]) => row.docSlug))).toEqual(new Set(['capabilities/parser']));
+    const [chosen, ...others] = screen.getAllByTestId('recheck-row');
+    expect(within(chosen!).getByTestId('recheck-evidence')).toBeInTheDocument();
+    for (const row of others) expect(within(row).queryByTestId('recheck-evidence')).toBeNull();
+  });
+
+  it('says before any press that a document holds uncommitted edits, and opens it in Git instead', () => {
+    const recheck = stalePage();
+    render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(recheck, { uncommitted: new Set(['capabilities/parser', 'capabilities/schema']) }, new Map([[SHA, FEAT], [TIDY, STYLE]]))));
+    const pane = screen.getByTestId('recheck-pane');
+    expect(pane).toHaveTextContent('This document has edits that are not committed.');
+    expect(pane).not.toHaveTextContent('changed after the list was read');
+    expect(within(pane).queryByTestId('recheck-pane-still-true')).not.toBeInTheDocument();
+    expect(within(pane).getByRole('link', { name: 'See the document of parser in Git' }).getAttribute('href')).toMatch(/\/git\/\?document=capabilities%2Fparser$/);
+    expect(screen.getByRole('button', { name: 'All 1 still right' })).toBeInTheDocument();
+  });
+
   it('says the commits behind the changes could not be read', () => {
     render(view({ recheck: sample, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(sample, { causesUnread: true })));
     expect(screen.getByTestId('recheck-causes-unread')).toHaveTextContent(en.changeBriefing.recheck.causesUnread);
@@ -236,6 +265,7 @@ describe('Recheck', () => {
     const recheck = goneList();
     const board = boardFor(recheck);
     const { rerender } = render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', board));
+    expect(screen.getByTestId('recheck-pane')).toHaveTextContent('It does not commit.');
     fireEvent.click(screen.getByRole('button', { name: 'Mark Account closure as still right' }));
     expect(board.check).toHaveBeenCalledWith(expect.objectContaining({ docSlug: 'capabilities/account-closure' }), 'Marked as still right. It stays listed until its file is found.');
 
@@ -384,6 +414,8 @@ describe('Recheck', () => {
     const recheck = stalePage();
     const board = boardFor(recheck, {}, new Map([[SHA, FEAT], [TIDY, STYLE]]));
     const { rerender } = render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', board));
+    expect(screen.getByTestId('recheck-pane')).toHaveTextContent('and commits it.');
+    expect(screen.getByTestId('recheck-tier-tidy')).toHaveTextContent('“All still right” commits them.');
     fireEvent.click(screen.getByTestId('recheck-pane-still-true'));
     expect(board.settle).toHaveBeenCalledWith('row:capability:parser', [expect.objectContaining({ name: 'parser' })], expect.objectContaining({ tier: 'first' }));
     fireEvent.click(screen.getByRole('button', { name: 'All 2 still right' }));
@@ -392,7 +424,7 @@ describe('Recheck', () => {
     const settled = { ...board, triage: triageRecheck(recheck, new Map([[SHA, FEAT], [TIDY, STYLE]]), 'en', { behind: allTidied(recheck), hidden: standsOf(recheck, ['capability:schema', 'capability:relations']) }), settled: 2, presses: { 'press-1': press, 'press-2': { ...press, rewritten: [], rows: press.rows.slice(0, 1) } } };
     rerender(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', settled));
     expect(screen.getByTestId('recheck-progress')).toHaveTextContent('2 settled');
-    expect(screen.getAllByTestId('recheck-settled').map((line) => within(line).getByRole('status').textContent)).toEqual(['Marked 2 as still right.', 'Marked 1 as still right.']);
+    expect(screen.getAllByTestId('recheck-settled').map((line) => within(line).getByRole('status').textContent)).toEqual(['Marked 2 as still right and committed them.', 'Marked 1 as still right and committed it.']);
     expect(screen.getByTestId('recheck-notice')).toHaveTextContent('relations changed while Atlas was committing');
     fireEvent.click(screen.getAllByTestId('recheck-undo')[1]);
     expect(board.undo).toHaveBeenCalledWith('press-2');

@@ -3,7 +3,7 @@ import type { GitChangedRow } from "@/shared/lib/git/repository/changes";
 import { nameOf } from "./file-names";
 
 /** Git may spell a Korean name with its letters apart where the folder has them together. */
-const spelled = (path: string) => path.normalize("NFC");
+export const spelled = (path: string) => path.normalize("NFC");
 
 /** `names`, by path below the open folder, by path from the top of the repository. */
 export function fromTheTop(names: ReadonlyMap<string, string>, vaultPath: string, repoRoot: string | null): ReadonlyMap<string, string> {

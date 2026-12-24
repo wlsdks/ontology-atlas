@@ -1,5 +1,6 @@
 import type { ChangeBriefing } from '@/shared/lib/git/tauri-change-briefing';
 import { briefingRange, movePeriod } from './briefing-model';
+import { mergedWork } from './atlas-commits';
 import { latestChangeDay } from './change-digest';
 
 const LOOKBACK_DAYS = [7, 31, 366] as const;
@@ -17,7 +18,7 @@ export async function findLatestChangeDay(read: ReadHistory, today: string): Pro
   for (const start of starts) {
     const data = await read(start, end);
     if (!data || (data.status !== 'measured' && data.status !== 'partial')) return null;
-    const day = latestChangeDay(data.commits);
+    const day = latestChangeDay(mergedWork(data.commits));
     if (day) return day;
   }
   return null;

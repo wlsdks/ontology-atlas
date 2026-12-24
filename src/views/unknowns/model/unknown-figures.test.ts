@@ -13,12 +13,13 @@ const ROWS = [
   row('capabilities/a', 11, 'question'),
   row('capabilities/b', 4, 'needsRun'),
   row('capabilities/b', 5, 'unread'),
+  row('capabilities/b', 6, 'question'),
   row('domains/c', 7, 'unread'),
 ];
 
 describe('figureCounts', () => {
-  it('counts a question and a reserved document both as for you', () => {
-    expect(figureCounts(ROWS)).toEqual({ unread: 3, needsRun: 1, forYou: 2 });
+  it('counts questions and documents to decide apart, as Needs you does: a reserved document once, its own question with it', () => {
+    expect(figureCounts(ROWS)).toEqual({ unread: 3, needsRun: 1, question: 1, kept: 1 });
   });
 });
 
@@ -29,16 +30,18 @@ describe('figureGroups', () => {
       ['capabilities/b', [5]],
       ['domains/c', [7]],
     ]);
-    expect(figureGroups(ROWS, 'forYou').map((group) => [group.slug, group.rows.map((r) => r.state)])).toEqual([
+    expect(figureGroups(ROWS, 'kept').map((group) => [group.slug, group.rows.map((r) => r.state)])).toEqual([
       ['capabilities/a', ['raised', 'question']],
     ]);
+    expect(figureGroups(ROWS, 'question').map((group) => group.slug)).toEqual(['capabilities/b']);
   });
 });
 
 describe('listBlocks', () => {
-  it('lists For you, then Needs a run, then Not read yet, a concept per block, each section opening with its totals', () => {
+  it('lists questions, then what is to decide, then Needs a run, then Not read yet, a concept per block, each section opening with its totals', () => {
     expect(listBlocks(ROWS).map((block) => [block.figure, block.slug, block.rows.length, block.section])).toEqual([
-      ['forYou', 'capabilities/a', 2, { rows: 2, concepts: 1 }],
+      ['question', 'capabilities/b', 1, { rows: 1, concepts: 1 }],
+      ['kept', 'capabilities/a', 2, { rows: 2, concepts: 1 }],
       ['needsRun', 'capabilities/b', 1, { rows: 1, concepts: 1 }],
       ['unread', 'capabilities/a', 1, { rows: 3, concepts: 3 }],
       ['unread', 'capabilities/b', 1, null],

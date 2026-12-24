@@ -11,6 +11,7 @@ import { canMarkStillTrue, rowKey, rowScope, type TierName, type TriageGroup, ty
 import type { BoardNotice, PressPlace, ScopedPress } from '../../model/recheck-desk';
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import { shortDate, useChangeLine, useGroupTitle, useKindLabel, useRowLine } from './recheck-copy';
+import { EvidenceChanges } from './EvidenceChanges';
 import { NoticeLine } from './NoticeLine';
 
 /** Rows a group shows before Show more. */
@@ -23,6 +24,8 @@ const CARD = 'overflow-hidden rounded-card border border-[color:var(--color-bord
 const ROW_GRID = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3';
 
 const NOTICE = 'px-3 pb-2 pl-9';
+/** Why a press left a row, which its closed or shortened group says for it. */
+const LEFT_KINDS = ['uncommitted', 'unmarkable', 'code-moved', 'read-now'] as const;
 
 export interface TierProps {
   tier: TriageTier;
@@ -37,26 +40,33 @@ export function TriageTierSection({ tier, board, selectedKey, onSelect }: TierPr
   const headingId = useId();
   const groupMeta = useGroupMeta();
   const titleOf = useGroupTitle();
-  const shownKeys = new Set(tier.groups.map((group) => group.key));
   const presses = Object.entries(board.presses);
+  const isCard = (group: TriageGroup) => group.rows.length !== 1 || presses.some(([, press]) => press.place.groupKey === group.key);
+  const shownKeys = new Set(tier.groups.map((group) => group.key));
   const settledOnly = presses.filter(([, press]) => press.place.tier === tier.tier && !shownKeys.has(press.place.groupKey));
   if (tier.groups.length === 0 && settledOnly.length === 0) return null;
   const [firstLeft] = tier.groups.filter((group) => group.rows.length > 0);
+  const hasBulk = tier.groups.some((group) => isCard(group) && bulkOf(tier.tier, group, board).length > 0);
   const firstChange = tier.groups.find((group) => group.kind === 'change' && group.rows.length > 0)?.key;
   return <section aria-labelledby={headingId} data-testid={`recheck-tier-${tier.tier}`} className="space-y-2">
     <div className="space-y-1">
       <h3 id={headingId} className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
         {t(tier.tier === 'first' ? 'firstHeader' : 'tidyHeader')}
       </h3>
-      <p className="text-label text-[color:var(--color-text-tertiary)]">{t(tier.tier === 'first' ? 'firstNote' : 'tidyNote')}</p>
+      <p className="text-label text-[color:var(--color-text-tertiary)]">{t(tier.tier === 'first' ? 'firstNote' : 'tidyNote')}{hasBulk ? ` ${t('bulkNote')}` : ''}</p>
     </div>
     <div className="space-y-2">
-      {tier.groups.map((group) => group.rows.length === 1 && !presses.some(([, press]) => press.place.groupKey === group.key) ? <LoneRow key={group.key} tier={tier.tier} group={group} board={board}
+      {tier.groups.map((group) => !isCard(group) ? <LoneRow key={group.key} tier={tier.tier} group={group} board={board}
         selectedKey={selectedKey} onSelect={onSelect} title={titleOf(group)} meta={groupMeta(group)} /> : <GroupCard key={group.key} tier={tier.tier} group={group} board={board} selectedKey={selectedKey} onSelect={onSelect}
         title={titleOf(group)} meta={groupMeta(group)} defaultOpen={tier.tier === 'first' && (group.kind === 'reason' || group.key === firstChange || group === firstLeft)} />)}
       {[...new Set(settledOnly.map(([, press]) => press.scope))].map((scope) => <SettledCard key={scope} presses={settledOnly.filter(([, press]) => press.scope === scope)} board={board} />)}
     </div>
   </section>;
+}
+
+/** The rows a group's one press marks and commits together: only code that was tidied is answered in one press. */
+function bulkOf(tier: TierName, group: TriageGroup, board: RecheckBoard): RecheckRow[] {
+  return tier === 'tidy' && board.canWrite && board.hold === null ? group.rows.filter((row) => canMarkStillTrue(row) && !board.uncommitted.has(row.docSlug!)) : [];
 }
 
 type Presses = readonly (readonly [string, ScopedPress])[];
@@ -152,8 +162,7 @@ function GroupCard({ tier, group, board, selectedKey, onSelect, title, meta, def
     writeArrivalMemory<KeptFold>(memory, { open, showAll });
   }, [memory, open, openByDefault, showAll]);
   const place: PressPlace = { groupKey: group.key, tier, title, meta };
-  const markable = group.rows.filter(canMarkStillTrue);
-  const bulk = tier === 'tidy' && markable.length > 0 && board.canWrite && board.hold === null;
+  const bulk = bulkOf(tier, group, board);
   const presses = Object.entries(board.presses).filter(([, press]) => press.place.groupKey === group.key);
   if (group.rows.length === 0) return <SettledCard presses={presses} board={board} />;
   const edited = new Set(Object.values(board.notices).flatMap((notice) => (notice.kind === 'edited' ? notice.keys : [])));
@@ -161,7 +170,7 @@ function GroupCard({ tier, group, board, selectedKey, onSelect, title, meta, def
   // A row that is not drawn cannot say itself why it was left.
   const undrawn = open ? group.rows.slice(rows.length) : group.rows;
   const editedNames = namesOf(undrawn.filter((row) => edited.has(rowKey(row))));
-  const leftBy = (kind: 'code-moved' | 'read-now') => namesOf(undrawn.filter((row) => board.notices[rowScope(row)]?.kind === kind));
+  const leftBy = (kind: (typeof LEFT_KINDS)[number]) => namesOf(undrawn.filter((row) => board.notices[rowScope(row)]?.kind === kind));
   return <div data-testid="recheck-group" data-group-kind={group.kind} data-reason={group.reason} className={CARD}>
     <div className="flex min-h-10 items-center gap-2 pr-3">
       <button type="button" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)}
@@ -178,13 +187,13 @@ function GroupCard({ tier, group, board, selectedKey, onSelect, title, meta, def
         </span>
         <span className="flex-none font-mono text-label tabular-nums text-[color:var(--color-text-secondary)]">{group.rows.length}</span>
       </button>
-      {bulk ? <Chip size="sm" data-testid="recheck-all-still-true" disabled={board.busy.has(group.key)} hoverSurface="lift" hoverInk="strong"
-        onClick={() => board.settle(group.key, markable, place)}>{t('allStillTrue', { count: markable.length })}</Chip> : null}
+      {bulk.length > 0 ? <Chip size="sm" data-testid="recheck-all-still-true" disabled={board.busy.has(group.key)} hoverSurface="lift" hoverInk="strong"
+        onClick={() => board.settle(group.key, bulk, place)}>{t('allStillTrue', { count: bulk.length })}</Chip> : null}
     </div>
     <DoneLines presses={presses} board={board} under={title} />
     <PressNotices presses={presses} board={board} also={group.key} />
     {editedNames ? <p className={cn(NOTICE, 'text-label text-[color:var(--color-text-secondary)]')}>{`${editedNames}: ${t('skippedEdited')}`}</p> : null}
-    {(['code-moved', 'read-now'] as const).map((kind) => (leftBy(kind) ? <NoticeLine key={kind} notice={{ kind, name: leftBy(kind) }} className={NOTICE} /> : null))}
+    {LEFT_KINDS.map((kind) => (leftBy(kind) ? <NoticeLine key={kind} notice={{ kind, name: leftBy(kind) }} className={NOTICE} /> : null))}
     {open ? <ul id={listId} className="border-t border-[color:var(--color-border-soft)]">
       {rows.map((row) => <li key={rowKey(row)} className="border-t border-[color:var(--color-border-soft)] first:border-t-0">
         <TriageRow row={row} line={rowLine(row)} selected={selectedKey === rowKey(row)} edited={edited.has(rowKey(row))} board={board} place={place} onSelect={onSelect} />
@@ -204,7 +213,10 @@ function TriageRow({ row, line, label, isLone = false, selected, edited, board, 
 }) {
   const t = useTranslations('changeBriefing.recheck');
   const scope = rowScope(row);
-  const markable = canMarkStillTrue(row) && board.canWrite && board.hold === null;
+  const markable = canMarkStillTrue(row) && board.canWrite && board.hold === null && !board.uncommitted.has(row.docSlug!);
+  // While Git is still asked, the block waits, so it is drawn once with every commit.
+  const moved = selected && board.canWrite && !board.awaiting.has(rowKey(row)) ? [row, row.alsoMoved].find((told) => told && canMarkStillTrue(told)) : undefined;
+  const commits = moved ? board.commitsBehind(moved) : [];
   return <div data-testid="recheck-row" data-reason={row.reason} data-selected={selected || undefined}
     className={cn('group/row relative scroll-mt-32 scroll-mb-4 pr-3', selected && 'bg-[color:var(--color-indigo-a16)]')}>
     <div className={cn(ROW_GRID, 'min-h-[2.125rem]')}>
@@ -225,6 +237,7 @@ function TriageRow({ row, line, label, isLone = false, selected, edited, board, 
     </div>
     {edited ? <p className={cn('pb-2 text-label text-[color:var(--color-text-secondary)]', isLone ? 'pl-3' : 'pl-9')}>{t('skippedEdited')}</p> : null}
     <NoticeFor notice={board.notices[scope]} isLone={isLone} />
+    {moved && commits.length > 0 ? <div className={cn('pb-3', isLone ? 'pl-3' : 'pl-9')}><EvidenceChanges key={commits[0]} row={moved} commits={commits} /></div> : null}
   </div>;
 }
 

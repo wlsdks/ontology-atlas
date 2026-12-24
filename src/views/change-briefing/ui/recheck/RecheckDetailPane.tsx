@@ -1,6 +1,7 @@
 import { useLocale, useTranslations } from 'use-intl';
 import { OPENED_FROM_REVIEW, docsVaultAddress } from '@/entities/docs-vault';
 import { topologyFocusAddress } from '@/entities/project';
+import { gitDocumentAddress } from '@/shared/lib/navigation/git-address';
 import { Button, buttonVariants, Chip } from '@/shared/ui';
 import { cn } from '@/shared/lib/cn';
 import { controlClass } from '@/shared/ui/control-class';
@@ -51,7 +52,10 @@ export function RecheckDetailPane({ row, place, board, isBesideWork = false }: {
       {row.docSlug !== null && !asks ? <Link {...docsVaultAddress({ slug: row.docSlug, via: OPENED_FROM_REVIEW })} aria-label={reach('openDocumentLabel', { concept: row.name })} className={SECONDARY}>{reach('openDocument')}</Link> : null}
       {row.nodeId !== null ? <Link {...topologyFocusAddress(row.nodeId)} aria-label={reach('showOnMapLabel', { concept: row.name })} className={SECONDARY}>{reach('showOnMap')}</Link> : null}
     </div>
-    {canMarkStillTrue(row) && board.canWrite && place ? <>
+    {canMarkStillTrue(row) && board.canWrite && board.hold === null && board.uncommitted.has(row.docSlug!) ? <div data-testid="recheck-pane-uncommitted" className="mt-4">
+      <p className="text-label text-[color:var(--color-text-secondary)] [word-break:keep-all]">{t('uncommitted')}</p>
+      <Link {...gitDocumentAddress(row.docSlug!)} aria-label={t('openInGitLabel', { concept: row.name })} className={cn(buttonVariants({ variant: 'primary', size: 'md' }), 'mt-2 w-full')}>{t('openInGit')}</Link>
+    </div> : canMarkStillTrue(row) && board.canWrite && place ? <>
       <Button variant="primary" size="md" data-testid="recheck-pane-still-true" className="mt-2 w-full" busy={board.busy.has(scope)} busyLabel={tForm('saving')} disabled={board.hold !== null || !board.steady || board.awaiting.has(rowKey(row))}
         aria-label={t('stillTrueLabel', { concept: row.name })} onClick={() => board.settle(scope, [row], place)}>{t('stillTrue')}</Button>
       {board.hold === null ? <p className={NOTE}>{t(isBesideWork ? 'stillTrueWorkNote' : 'stillTrueNote')}</p> : <HoldNote hold={board.hold} />}
@@ -62,7 +66,7 @@ export function RecheckDetailPane({ row, place, board, isBesideWork = false }: {
       <p className={NOTE}>{t('decideNote')}</p>
     </> : null}
     <CheckedPart row={row} board={board} />
-    {notice ? <NoticeLine notice={notice} className="mt-2" /> : null}
+    {notice && notice.kind !== 'uncommitted' ? <NoticeLine notice={notice} className="mt-2" /> : null}
   </div>;
 }
 

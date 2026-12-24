@@ -12,6 +12,7 @@ import { useRevealFailure } from "@/shared/lib/failures/reveal-failure";
 import { useToast } from "@/shared/ui";
 
 import { documentNameOf, fromTheTop } from "../lib/document-name";
+import { rowOfDocument } from "../lib/document-row";
 import { isNarrowed, narrow, NOT_NARROWED, type Narrowing } from "../lib/narrowing";
 import { begin, isLate, isTicked, keepListed, leftOutOf, setTick, tickOnly, toggleAll, type Ticks } from "../model/ticks";
 import { commitStanding } from "../model/commit-standing";
@@ -70,13 +71,16 @@ export interface RepositoryTabHandle {
 }
 
 /** The whole repository: every changed file with its lines, the next commit, and all past ones. */
-export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status, readBar, onActed, onPull }: {
+export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status, document: askedDocument, onDocumentRead, readBar, onActed, onPull }: {
   ref?: Ref<RepositoryTabHandle>;
   vaultPath: string;
   /** What the reader calls the folder's documents, by path below the folder. */
   documentNames?: ReadonlyMap<string, string>;
   /** The repository as the bar shows it: where a push goes, and what is pushed. */
   status: GitStatusResult;
+  /** The slug of a document of the open folder to open among the changed files, once they are read. */
+  document?: string;
+  onDocumentRead: () => void;
   /** Reads the repository for the bar, which shows it when the files are shown. */
   readBar: () => Promise<ReadBeside>;
   /** An act of this tab was done. */
@@ -243,6 +247,24 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
     },
     [openFile, intent],
   );
+  const [arrivedAtMs] = useState(() => Date.now());
+  // The list kept from an earlier visit may be older than the edit, so only a new one says it is not there.
+  const isAnswered = read.shownAtMs >= arrivedAtMs || read.notice?.kind === "readFailed";
+  const askedPath = askedDocument && shown ? (rowOfDocument(rows, `${askedDocument}.md`, status.repoRoot, vaultPath)?.path ?? null) : null;
+  const openAsked = useEffectEvent((path: string | null) => {
+    if (path) {
+      if (!listed.some((row) => row.path === path)) {
+        setNarrowing(NOT_NARROWED);
+        setLeftOutOnly(null);
+      }
+      readFile(path);
+    }
+    onDocumentRead();
+  });
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- an address asks once, then gives up its document
+    if (askedDocument && (askedPath !== null || isAnswered)) openAsked(askedPath);
+  }, [askedDocument, askedPath, isAnswered]);
   const wordsOfRow = useRowWords();
   const toast = useToast();
   const revealFailure = useRevealFailure();

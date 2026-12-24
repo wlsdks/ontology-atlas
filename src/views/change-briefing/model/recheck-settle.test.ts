@@ -13,13 +13,14 @@ const target = (key: string, docSlug = `capabilities/${key}`) => ({ key, docSlug
 const text = (title: string) => `---\nkind: capability\ntitle: ${title}\npath: src/${title}.ts\n---\n\n${title} does one thing.\n`;
 
 /** The recheck's Git commands over a folder in memory: a commit writes the marked text, an undo puts the text before it back. */
-function folder(files: Record<string, string>, state: Partial<RecheckGitState> = {}, edited: string[] = []) {
+function folder(files: Record<string, string>, state: Partial<RecheckGitState> = {}, edited: string[] = [], uncommitted: string[] = []) {
   const disk = new Map(Object.entries(files));
   const committed = new Map<string, string>();
   const calls: { roundId: string; message: string; paths: string[] }[] = [];
   const bridge: SettleBridge = {
     state: async () => ({ repository: true, repoRoot: '/repo', head: HEAD, branch: 'work', remoteDefault: 'main', hold: null, ...state }),
     read: async (path) => disk.get(path) ?? null,
+    uncommitted: async (paths) => uncommitted.filter((path) => paths.includes(path)),
     commit: async ({ roundId, message, documents }) => {
       calls.push({ roundId, message, paths: documents.map((document) => document.path) });
       const taken = documents.filter((document) => !edited.includes(document.path));
@@ -68,6 +69,14 @@ describe('Still true on Recheck', () => {
     expect([...disk.values()]).toEqual(Object.values(files));
   });
 
+  it('tells a document with an edit nobody committed from one that changed since, and sends no mark for the first', async () => {
+    const files = Object.fromEntries(['a', 'b', 'c'].map((name) => [`capabilities/${name}.md`, text(name)]));
+    const { bridge, calls } = folder(files, {}, ['capabilities/b.md'], ['capabilities/c.md']);
+    const outcome = await settleStillTrue(bridge, ['a', 'b', 'c'].map((name) => target(name)), 'p');
+    expect(outcome).toMatchObject({ kind: 'settled', edited: ['b'], uncommitted: ['c'], unmarkable: [] });
+    expect(calls[0]!.paths).toEqual(['capabilities/a.md', 'capabilities/b.md']);
+  });
+
   it('writes nothing on the remote default branch or without a repository', async () => {
     const held = folder({ 'capabilities/pay.md': text('pay') }, { hold: { reason: 'branch', detail: 'main' } });
     expect(await settleStillTrue(held.bridge, [target('pay')], 'p')).toEqual({ kind: 'held', reason: 'branch', detail: 'main' });
@@ -90,7 +99,7 @@ describe('Still true on Recheck', () => {
   it('commits nothing when no document can be read, and does not call that a refusal', async () => {
     const { bridge, calls } = folder({ 'capabilities/pay.md': text('pay') });
     bridge.read = () => Promise.reject(new Error('read refused'));
-    expect(await settleStillTrue(bridge, [target('pay')], 'p')).toEqual({ kind: 'edited', edited: [], unread: ['pay'], moved: [], offBranch: [] });
+    expect(await settleStillTrue(bridge, [target('pay')], 'p')).toEqual({ kind: 'edited', edited: [], uncommitted: [], unmarkable: [], unread: ['pay'], moved: [], offBranch: [] });
     expect(calls).toHaveLength(0);
   });
 
@@ -103,7 +112,7 @@ describe('Still true on Recheck', () => {
 
   it('leaves a document whose frontmatter cannot take the line alone', async () => {
     const { bridge, calls } = folder({ 'capabilities/pay.md': 'No frontmatter here.\n' });
-    expect(await settleStillTrue(bridge, [target('pay')], 'p')).toEqual({ kind: 'edited', edited: ['pay'], unread: [], moved: [], offBranch: [] });
+    expect(await settleStillTrue(bridge, [target('pay')], 'p')).toEqual({ kind: 'edited', edited: [], uncommitted: [], unmarkable: ['pay'], unread: [], moved: [], offBranch: [] });
     expect(calls).toHaveLength(0);
   });
 

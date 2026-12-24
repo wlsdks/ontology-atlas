@@ -250,6 +250,10 @@ The tab reads the same repository through the open folder's documents. It is
 called *Documents* in a folder without concepts, and a folder without documents
 has no tabs. `/git/?tab=ontology` opens it. It commits nothing.
 
+`/git/?document=<slug>` opens Repository with that document of the open folder
+chosen among the changed files, then drops the name from the address. A document
+with nothing to commit opens the files as they are.
+
 - **Timeline.** Commits only on the remote, changes not committed, commits only
   on this computer, then those on both. Ten are read at a time, and the last row
   says whether older ones exist.

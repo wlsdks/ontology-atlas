@@ -15,8 +15,8 @@ function strip(check: Partial<CheckState> = {}, over: Partial<Parameters<typeof 
     <IntlProvider locale="en" messages={en}>
       <TooltipProvider>
         <UnknownsStrip
-          counts={{ unread: 3, needsRun: 0, forYou: 1 }}
-          figure="forYou"
+          counts={{ unread: 3, needsRun: 0, question: 1, kept: 1 }}
+          figure="question"
           onPickFigure={vi.fn()}
           unread={{ domains: [{ domain, rows: [row(1), row(2)] }, { domain: null, rows: [row(3)] }], domainName: (group) => group.domain?.title ?? 'No domain', onPick: vi.fn() }}
           check={{ ...CHECK, ...check }}
@@ -43,8 +43,14 @@ describe('the strip over the lines', () => {
 
   it('holds the menu, the check, the figures and the copy in that order, and no more stops', () => {
     strip();
-    expect(order()).toEqual(['unknowns-figure-unread', 'unknowns-settle', 'unknowns-figure-forYou', 'unknowns-figure-needsRun', 'unknowns-copy-questions']);
+    expect(order()).toEqual(['unknowns-figure-unread', 'unknowns-settle', 'unknowns-figure-question', 'unknowns-figure-kept', 'unknowns-figure-needsRun', 'unknowns-copy-questions']);
     expect(screen.queryByTestId('unknowns-settled')).not.toBeInTheDocument();
+  });
+
+  it('names questions and what is to decide with the words of Needs you', () => {
+    strip();
+    expect(screen.getByTestId('unknowns-figure-question')).toHaveTextContent(/^Questions1$/);
+    expect(screen.getByTestId('unknowns-figure-kept')).toHaveTextContent(`${en.forYou.groupKept}1`);
   });
 
   it('goes to connect an agent when there is none, and promises no transfer', () => {
@@ -71,8 +77,8 @@ describe('the strip over the lines', () => {
   });
 
   it('draws no check with nothing left, and says when every line left is reserved', () => {
-    strip({ batch: [] }, { counts: { unread: 0, needsRun: 0, forYou: 1 } });
-    expect(order()).toEqual(['unknowns-figure-unread', 'unknowns-figure-forYou', 'unknowns-figure-needsRun', 'unknowns-copy-questions']);
+    strip({ batch: [] }, { counts: { unread: 0, needsRun: 0, question: 1, kept: 1 } });
+    expect(order()).toEqual(['unknowns-figure-unread', 'unknowns-figure-question', 'unknowns-figure-kept', 'unknowns-figure-needsRun', 'unknowns-copy-questions']);
     expect(screen.queryByTestId('unknowns-settle-none')).not.toBeInTheDocument();
   });
 
