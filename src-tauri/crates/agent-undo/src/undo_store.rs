@@ -45,7 +45,7 @@ use kept_files::{RecordedRoot, prune_other_scans, read_scan, write_scan};
 use removal::{Removal, delete_store};
 use state::{
     Guard, NotedWrite, OpenTurn, PersonVersion, PersonWriteRunning, Rescanned, ScanRunning,
-    StateCell, VaultState, lock, now_ms, states,
+    StateCell, VaultState, known_under, lock, now_ms, states,
 };
 
 /// How long a conversation's record is kept after its last change. A count would not do: a mapping
@@ -263,13 +263,8 @@ impl UndoStore {
     /// gone, so no end will come. A store whose folder left the list meanwhile goes instead; fails
     /// when one of those could not be deleted.
     pub fn end_open_turns(stores_root: &Path) -> Result<(), UndoError> {
-        let known: Vec<(PathBuf, Arc<StateCell>)> = lock(states())
-            .iter()
-            .filter(|(dir, _)| dir.starts_with(stores_root))
-            .map(|(dir, state)| (dir.clone(), state.clone()))
-            .collect();
         let mut forgotten = Ok(());
-        for (dir, cell) in known {
+        for (dir, cell) in known_under(stores_root) {
             let mut state = cell.lock();
             if matches!(state.removal, Removal::Store) {
                 state.open = None;

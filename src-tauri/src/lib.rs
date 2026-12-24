@@ -354,6 +354,13 @@ pub fn run() {
             if let Some(store) = app_data {
                 vault::last_place::initialize(store.join("last-places.json"));
                 agent_undo::initialize(store.join("agent-undo"));
+                // What this launch grants without the list.
+                let mut spared = webview_verify::launch_folders();
+                spared.extend(
+                    crate::home::home_folder()
+                        .map(|home| vault::grants::place_of(&default_vault_parent_dir(&home))),
+                );
+                std::thread::spawn(move || agent_undo::delete_unlisted(&spared));
                 if let Some(home) = crate::home::home_folder() {
                     acp::launch::npx_cache::place::load(&store, &home);
                 }

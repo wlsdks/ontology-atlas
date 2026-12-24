@@ -2,7 +2,7 @@ pub(crate) mod map_entry_diagnostic;
 
 use crate::{APP_LOCALES, DEFAULT_APP_LOCALE, MAIN_WINDOW_LABEL};
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
@@ -160,6 +160,15 @@ fn verify_vault_roots(raw: &str) -> Vec<&str> {
     raw.split("::")
         .map(str::trim)
         .filter(|part| !part.is_empty())
+        .collect()
+}
+
+/// The folders this launch is given, as far as they are there.
+pub(crate) fn launch_folders() -> Vec<PathBuf> {
+    let raw = std::env::var(WEBVIEW_VERIFY_VAULT_ENV).unwrap_or_default();
+    verify_vault_roots(&raw)
+        .into_iter()
+        .filter_map(|root| ::confined_files::real_path(Path::new(root)).ok())
         .collect()
 }
 

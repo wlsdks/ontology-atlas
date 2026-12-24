@@ -1348,6 +1348,78 @@ mod tests {
     }
 
     #[test]
+    fn the_folder_picked_around_a_map_keeps_the_undo_of_its_open_turn() {
+        let records = crate::test_folder::TestFolder::plain("forget-around-records");
+        let (_base, shop) = picked_shop(&records, &["atlas"]);
+        let map = shop.join("atlas");
+        let stores = crate::agent_undo::test_store_folder(&records, &map);
+        let undo = agent_undo::UndoStore::new(stores.parent().unwrap(), &map);
+        let _launch = launch_from(&records);
+
+        let turn = undo.begin_turn("talk", false).unwrap().turn_id;
+        assert_eq!(taking_off(&map, &[]), Ok(()));
+        super::super::location::choose(&shop);
+        std::fs::write(map.join("a.md"), "the agent's").unwrap();
+        undo.end_turn("talk", &turn, false).unwrap();
+        assert_eq!(undo.changes("talk").unwrap().groups.len(), 1);
+        assert_eq!(taking_off(&map, &[]), Ok(()));
+    }
+
+    #[test]
+    fn a_launch_deletes_the_undo_only_of_a_folder_its_list_surely_leaves_out() {
+        const NEWER: &str =
+            include_str!("../../tests/fixtures/format-plus-one/grants/granted-vault-roots.json");
+        let records = crate::test_folder::TestFolder::plain("forget-sweep-records");
+        let (base, shop) = picked_shop(&records, &["atlas"]);
+        let store = records.join("granted-vault-roots.json");
+        let [off, spared, gone] = ["off", "spared", "drive"].map(|name| base.join(name));
+        for root in [&off, &spared, &gone] {
+            std::fs::create_dir_all(root).unwrap();
+        }
+        let listed = serde_json::to_string(&[&shop, &gone]).unwrap();
+        let undo_of = |root: &Path| {
+            let place = crate::agent_undo::test_store_folder(&records, root);
+            let undo = agent_undo::UndoStore::new(place.parent().unwrap(), root);
+            let turn = undo.begin_turn("talk", false).unwrap().turn_id;
+            std::fs::write(root.join("a.md"), "the agent's").unwrap();
+            undo.end_turn("talk", &turn, false).unwrap();
+            place
+        };
+        let [map, off, spared_place, gone_place] =
+            [&shop.join("atlas"), &off, &spared, &gone].map(|root| undo_of(root));
+        std::fs::remove_dir_all(&gone).unwrap();
+        let sweep = || crate::agent_undo::delete_unlisted(std::slice::from_ref(&spared));
+
+        for unsure in [Some(NEWER), Some("[\"/cut"), None] {
+            match unsure {
+                Some(text) => std::fs::write(&store, text).unwrap(),
+                None => std::fs::remove_file(&store).unwrap(),
+            }
+            let _launch = launch_from(&records);
+            sweep();
+            assert!(off.exists(), "{unsure:?}");
+        }
+        std::fs::write(&store, listed).unwrap();
+        let held = FaultRun::unreadable(&store);
+        let _launch = launch_from(&records);
+        sweep();
+        drop(held);
+        assert!(off.exists());
+        let aside = records.join("granted-vault-roots.json.damaged-1-2-3");
+        std::fs::write(&aside, "[\"/cut").unwrap();
+        sweep();
+        assert!(off.exists(), "the list was damaged once");
+        std::fs::remove_file(&aside).unwrap();
+
+        sweep();
+        assert!(!off.exists());
+        for kept in [&map, &spared_place, &gone_place] {
+            assert!(kept.exists());
+            std::fs::remove_dir_all(kept).unwrap();
+        }
+    }
+
+    #[test]
     fn a_folder_taken_off_and_chosen_again_during_a_turn_keeps_that_turns_undo() {
         let vault = temp_vault("forget-mid-turn");
         let folder = crate::verbatim::canonicalize(&*vault).unwrap();

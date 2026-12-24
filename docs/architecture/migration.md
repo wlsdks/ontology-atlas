@@ -826,3 +826,7 @@ pass the door (S10).
     which of them may go.
   - A folder chosen again during a turn keeps that turn's undo alone. What the person asked to be
     deleted before it, earlier turns and other conversations, still goes when the turn ends.
+  - After review: a removal takes the recorded root above the folder too, as Atlas opens the map inside
+    the folder picked, and records the folders that stay in its place (`vault/grants/narrowing.rs`).
+    A newer Atlas's list is searched for any path that grants the folder, whatever its shape. A
+    launch deletes the undo stores that a crash left behind.

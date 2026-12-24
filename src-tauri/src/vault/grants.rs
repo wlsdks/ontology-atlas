@@ -383,6 +383,25 @@ pub(crate) fn put_back_recorded_root(change: &Narrowing) {
     with_registry(|registry| log_not_saved("vault", registry.put_back(change)));
 }
 
+/// Whether the record as it stands now surely leaves `root` out, and this launch grants it nowhere.
+/// An absent, newer, damaged or unreadable record is sure of nothing, nor is one that stands where a
+/// damaged one was set aside.
+pub(crate) fn is_surely_off_the_list(root: &Path) -> bool {
+    let Some(store) = with_registry(|registry| registry.store.clone()) else {
+        return false;
+    };
+    if !matches!(::confined_files::has_set_aside_copy(&store), Ok(false)) {
+        return false;
+    }
+    let Ok(StoredRecord::Own(roots)) = read_record(&store) else {
+        return false;
+    };
+    let is_known = |registry: &mut Registry| {
+        registry.is_vault_granted(root) || within(&registry.missing, root)
+    };
+    !covers(roots.iter().map(Path::new), root) && !with_registry(is_known)
+}
+
 /// A grant the record does not hold lasts until Atlas quits, unless a later save takes it.
 fn log_not_saved(folders: &str, saved: Result<(), StoredError>) {
     if let Err(why) = saved {

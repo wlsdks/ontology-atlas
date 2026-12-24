@@ -124,11 +124,23 @@ history, Clear takes every saved pull request copy, and Remove from list takes t
 undo store and Improve history, a newer Atlas's among them: "deleted" is then true. What could not
 be deleted is said: the folder stays on the list. A folder the launch did not read off the list is
 looked for in the list as it stands, and one on a newer Atlas's list is refused, as this build
-cannot take it out, unless the person chose it in this launch. The removal reaches the list for a
-granted folder too, before anything is deleted; the grant itself lasts until Atlas quits. The undo
-store of a folder removed during a turn goes when that turn ends, however it ends; a crash during
-the turn leaves it. When the person chose the folder again before that end, that turn keeps its undo
-and the rest of the store goes.
+cannot take it out, unless the person chose it in this launch and that list surely leaves it out. The
+removal reaches the list for a granted folder too, before anything is deleted; the grant itself lasts
+until Atlas quits.
+
+**A removal takes every recorded root that grants the folder** (`vault/grants/narrowing.rs`). A person
+picks a project and Atlas lists the map inside it, so the root to take out is often above the folder.
+The page sends the folders that stay on its list; those that only a removed root granted are recorded
+in its place, in the same save, and one outside every such root adds nothing. A root that is itself
+still listed stays. When no root grants the folder, the answer is `folder-permission-not-found`: the
+row goes and the person is told.
+
+**An undo store goes with its folder.** One removed during a turn goes when that turn ends. When the
+person chose the folder, or one around it, again before that end, that turn keeps its undo and the
+rest of the store goes. A crash between the removal and the deletion leaves a store: the next launch
+deletes each whose recorded folder the list surely leaves out (`agent_undo::delete_unlisted`). A
+detached folder is still on the list, and a list that is absent, newer, damaged or unreadable deletes
+nothing, nor does one beside the set-aside copy of a damaged list.
 
 **The vault's own files follow the same kinds.** The page writes `library-collections.json` and
 `acp-work.jsonl` whole, so the one writer of the open folder refuses, with `written-by-newer-atlas`,

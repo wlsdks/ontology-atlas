@@ -2,7 +2,7 @@
 //! scans and a person's writes wait on.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once, OnceLock, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -143,6 +143,15 @@ pub(super) struct Rescanned {
 pub(super) fn states() -> &'static Mutex<HashMap<PathBuf, Arc<StateCell>>> {
     static STATES: OnceLock<Mutex<HashMap<PathBuf, Arc<StateCell>>>> = OnceLock::new();
     STATES.get_or_init(Default::default)
+}
+
+/// Every vault this process holds a state of, with its store under `stores_root`.
+pub(super) fn known_under(stores_root: &Path) -> Vec<(PathBuf, Arc<StateCell>)> {
+    lock(states())
+        .iter()
+        .filter(|(dir, _)| dir.starts_with(stores_root))
+        .map(|(dir, state)| (dir.clone(), state.clone()))
+        .collect()
 }
 
 pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {

@@ -46,6 +46,22 @@ pub(crate) fn forget(root: &Path) -> Result<(), String> {
     UndoStore::forget(stores, &root).map_err(|error| error.to_string())
 }
 
+/// Deletes, once per launch, the stores of folders off the app's list: a crash between the removal
+/// and the deletion leaves one that no screen could delete. `spared` are folders the launch grants
+/// that no list holds.
+pub(crate) fn delete_unlisted(spared: &[PathBuf]) {
+    let Ok(stores) = stores_root() else { return };
+    let deleted = UndoStore::delete_where(stores, |root| {
+        crate::vault::grants::is_surely_off_the_list(root)
+            && !spared
+                .iter()
+                .any(|kept| confined_files::is_within(kept, root))
+    });
+    if let Err(error) = deleted {
+        log::warn!("the undo store of a folder off the list could not be deleted: {error}");
+    }
+}
+
 /// The person chose a folder, perhaps one they took off the list during a turn still open.
 pub(crate) fn chosen_again(root: &Path) {
     if let Ok(stores) = stores_root() {
