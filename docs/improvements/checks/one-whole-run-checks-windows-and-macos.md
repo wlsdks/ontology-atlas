@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: process
 date: 2026-12-24
-result: "counted on 24 December's runs: a pull request from 71 machine minutes to 26; the first real day is not measured"
+result: "estimated from past runs: a pull request from 71 machine minutes to 26; measured: one whole run took 69; no full day is measured yet"
 ---
 
 # One run every four hours checks Windows, macOS and the app on Linux
@@ -33,9 +33,23 @@ in `.github/workflows/windows-beta-check.yml`, `scripts/ci/rust-impact.mjs` and
 
 ## What it saved
 
-Counted, not yet measured: taking those jobs out of that day's records leaves 26 minutes for a pull
-request (from 71) and 21 for a merge (from 57). A whole run adds an estimated 55 to 80 minutes, about
-three times in the 11.4 hours counted. We compare with a real day once one has passed.
+**Estimated.** Taking those jobs out of that day's records leaves 26 minutes for a pull request (from 71)
+and 21 for a merge (from 57). A whole run adds 55 to 80 minutes, about three times in the 11.4 hours
+counted.
+
+**Measured on the first evening, 24 December.**
+
+| What | Machine minutes | Source |
+|---|---|---|
+| The first whole run of `main`, green everywhere | 69 | run 51593981421 |
+| of that, the Windows tests on one machine | 22.6 | the same run |
+| The Windows tests on one machine, on the branch | 18.2 | run 51583871998 |
+| This change's own last version, which planned nearly every other test | 33.5 | #5143 |
+
+The whole run lies inside its estimate. The average of a pull request is not measured. Two small ones
+merged just after took 13.1 and 9.6 minutes (#5147, #5149), but that shows no gain: two that touched no
+Rust took 9.7 and 8.8 before the change (#5126, #5138). The gain is in changes to Rust. We compare with a
+real day once one has passed.
 
 ## What we compared it with
 
@@ -50,6 +64,9 @@ reaches `main` and is found up to four hours later, with several merges to look 
 than two whole runs a week are red from a merged change and stay red for over a day, or if one holds a
 release.
 
+GitHub gave the macOS lint of the branch's run no computer for 15 minutes, and that run ended red. Only
+the run waited, no merge.
+
 ## Where the idea came from
 
 Our own records of the day. That large projects test some systems after the merge is in
@@ -57,4 +74,4 @@ Our own records of the day. That large projects test some systems after the merg
 
 ## Commits or pull requests
 
-The commits of 2026-12-24 that remove these jobs from pull requests, and their decision record.
+#5143 and its decision record. The minutes are the summed job times of one commit, as GitHub lists them.
