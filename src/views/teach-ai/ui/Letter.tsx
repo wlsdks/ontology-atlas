@@ -10,10 +10,10 @@ import type { FocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { Button, LiveAnnouncer } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { caseState, draftKey, hasOpenBlank, isCopied, nextCase, textToCopy, unsettledBy, waitsForRedo, whoKey, withCopied, withFilled, withOpened, type JobWork, type TaughtCase } from '../model/job-work';
+import { caseState, draftKey, hasOpenBlank, isCopied, nextCase, textToCopy, unsettledBy, waitsForRedo, withCopied, withFilled, withOpened, type JobWork, type TaughtCase } from '../model/job-work';
 import { blankLabel } from '../model/result-text';
 import type { KeepRules } from '../model/use-keep-rules';
-import { AnswerPanel } from './AnswerPanel';
+import { AnswerPanel, type Signing } from './AnswerPanel';
 import type { ChangeWork } from './change-work';
 import { ResultWords } from './ResultWords';
 import { WritingSeconds } from './StateWords';
@@ -31,7 +31,7 @@ const FOOT = 'sticky bottom-0 rounded-b-[calc(var(--radius-panel)-1px)] border-t
 export interface LetterProps {
   work: JobWork;
   one: TaughtCase;
-  signs: string | null;
+  signing: Signing;
   change: ChangeWork;
   keep: KeepRules['keep'];
   /** The page's one filled press may stand here; else it stands in the field or in a rule. */
@@ -140,12 +140,11 @@ function Standing({ work, one, className }: { work: JobWork; one: TaughtCase; cl
 }
 
 /** One state at a time: a panel a person opened, the question, the redo, or what to do with a finished result. */
-function Foot({ work, one, signs, change, keep, leads, onRedo, onRedoWaiting, onGoTo, focus, isWrong, onCopy }: LetterProps & { isWrong: boolean; onCopy: () => void }) {
+function Foot({ work, one, signing, change, keep, leads, onRedo, onRedoWaiting, onGoTo, focus, isWrong, onCopy }: LetterProps & { isWrong: boolean; onCopy: () => void }) {
   const t = useTranslations('teachAi');
   const signed = useSignedLine();
   const { asked } = work;
   const setDraft = (key: string, words: string) => change((now) => ({ ...now, drafts: { ...now.drafts, [key]: words } }));
-  const sign = (key: string) => ({ signs, who: work.drafts[whoKey(key)] ?? '', onWho: (who: string) => setDraft(whoKey(key), who) });
   const PANEL = cn(FOOT, FIELD_GROUND, 'bg-[color:var(--color-elevated)] pt-4.5 pb-5');
 
   if (isWrong) {
@@ -160,8 +159,8 @@ function Foot({ work, one, signs, change, keep, leads, onRedo, onRedoWaiting, on
           placeholder={t('wrong.placeholder')}
           words={work.drafts[key] ?? ''}
           onWords={(words) => setDraft(key, words)}
-          {...sign(key)}
-          onKeep={(words, decidedBy) => keep(work.id, { kind: 'wrong', caseId: one.id, about: t('wrong.about'), words }, decidedBy)}
+          signing={signing}
+          onKeep={(words, by) => keep(work.id, { kind: 'wrong', caseId: one.id, about: t('wrong.about'), words }, by)}
           onCancel={() => {
             change((now) => ({ ...now, panel: null }));
             focus.focus('wrong');
@@ -190,9 +189,9 @@ function Foot({ work, one, signs, change, keep, leads, onRedo, onRedoWaiting, on
           standing={unsettled ?? undefined}
           refused={unsettled?.words}
           onWords={(words) => setDraft(key, words)}
-          {...sign(key)}
-          onKeep={(words, decidedBy) => keep(work.id, { kind: 'answer', words, settled: { words }, typed: words }, decidedBy)}
-          onDiffers={(words, decidedBy, typed) => keep(work.id, { kind: 'answer', words, settled: 'differs', typed }, decidedBy)}
+          signing={signing}
+          onKeep={(words, by) => keep(work.id, { kind: 'answer', words, settled: { words }, typed: words }, by)}
+          onDiffers={(words, by, typed) => keep(work.id, { kind: 'answer', words, settled: 'differs', typed }, by)}
           more={<CopyQuestion key={asked.key} question={asked.question} />}
         >
           {disagreeing.length > 1 ? (

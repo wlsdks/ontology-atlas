@@ -2,13 +2,17 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { docsVaultAddress } from '@/entities/docs-vault';
+
 import messages from '../../../../messages/ko.json';
 import { newCase, newWork, withOneOpen, type JobWork, type TaughtCase } from '../model/job-work';
 import type { TeachFolder } from '../model/teach-folder';
 import type { KeepRules } from '../model/use-keep-rules';
 import { JobView } from './JobView';
+import { NotRead } from './teach-parts';
 
-vi.mock('@tanstack/react-router', async (load) => ({ ...await load<object>(), useNavigate: () => vi.fn() }));
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock('@tanstack/react-router', async (load) => ({ ...await load<object>(), useNavigate: () => navigate }));
 vi.mock('@/shared/lib/clipboard/copy-text', () => ({ copyText: () => Promise.resolve(true) }));
 
 const words = messages.teachAi;
@@ -32,7 +36,7 @@ function show(cases: TaughtCase[], more: Partial<JobWork> = {}, rules: Partial<K
   work = withOneOpen({ ...newWork('a', 'Quotes', 'q.md'), cases, ...more });
   const page = () => (
     <IntlProvider locale="ko" messages={messages}>
-      <JobView folder={folder} work={work} agent={{ state: 'ready', id: 'claude-acp', name: 'Claude' } as never} rules={{ keep: vi.fn(), undo: vi.fn(), writeAgain: vi.fn(), last: null, ...rules } as unknown as KeepRules} />
+      <JobView folder={folder} work={work} who="" agent={{ state: 'ready', id: 'claude-acp', name: 'Claude' } as never} rules={{ keep: vi.fn(), undo: vi.fn(), writeAgain: vi.fn(), last: null, ...rules } as unknown as KeepRules} />
     </IntlProvider>
   );
   const { rerender } = render(page());
@@ -92,4 +96,39 @@ it('presses the Undo of the open job with the undo key, but not from a field nor
   show([done(1)], {}, { undo, last: { ...last!, workId: 'b' } });
   fireEvent.keyDown(document.body, command);
   expect(undo).toHaveBeenCalledTimes(1);
+});
+
+it('holds no words of a rule that was only looked at', () => {
+  const rule = { number: 1, about: 'Tax', question: 'Tax?', words: 'It is in.', decidedBy: 'O', typedBy: 'O', day: '2026-12-24', isJobSentence: false, replaces: null };
+  show([], { rules: { jobPath: 'q.md', name: 'Quotes', rules: [rule], notRead: [] } });
+  fireEvent.click(within(screen.getByTestId('teach-rule')).getByRole('button'));
+  const field = within(screen.getByTestId('teach-panel')).getByRole('textbox', { name: 'Tax?' });
+  expect(field).toHaveValue('It is in.');
+  fireEvent.click(within(screen.getByTestId('teach-panel')).getByRole('button', { name: words.cancel }));
+  expect([work.panel, work.drafts]).toEqual([null, {}]);
+});
+
+it('opens the file that cannot be read, from its job and from the list of such files', () => {
+  show([], { jobPath: 'organization/rules/Quotes.md', file: 'unreadable' });
+  fireEvent.click(screen.getByTestId('teach-open-file'));
+  render(<IntlProvider locale="ko" messages={messages}><NotRead paths={['organization/rules/Mail.md']} /></IntlProvider>);
+  fireEvent.click(screen.getByRole('button', { name: 'Mail.md 열기' }));
+  expect(navigate.mock.calls).toEqual(['Quotes', 'Mail'].map((name) => [docsVaultAddress({ slug: `organization/rules/${name}` })]));
+});
+
+it('says why a text was not handed over in a job with no case yet', () => {
+  show([], { field: 'a', failed: true, refusal: new Error('x') });
+  expect(screen.getByTestId('teach-run-failed')).toBeInTheDocument();
+  expect(screen.queryByTestId('teach-results')).toBeNull();
+});
+
+it('says that results go with the app once a real case has one, and of no made-up case', () => {
+  show([newCase(1, 'a')]);
+  expect(screen.queryByTestId('teach-until-quit')).toBeNull();
+  cleanup();
+  show([done(1)]);
+  expect(screen.getByTestId('teach-until-quit')).toHaveTextContent(words.results.untilQuit);
+  cleanup();
+  show([done(1)], { madeUp: true });
+  expect(screen.queryByTestId('teach-until-quit')).toBeNull();
 });

@@ -97,10 +97,12 @@ file, and is followed by Claude opened in the folder. Whether people value that 
   says why in one sentence and what it can do instead, such as the letter that goes with it. The model judges this; it is no guarantee.
 - **Never done, whatever the job says:** sending, paying, ordering, or changing another program. A result is text to copy.
 - **Not yet:** files, spreadsheets, pictures and scans, or totals over a long table. The model named these needs in 4 of 4 runs, so the page
-  says "This job needs {thing}. Paste its text, or teach another job." before any result.
+  says "This job needs {thing}, which this page cannot read yet. Describe a job that works from text alone." before any result.
 - **Masked before sending:** in pasted cases, phone numbers, e-mail addresses, resident registration, card and account numbers. In words a
   person types to teach, only registration and card numbers, before keeping too: a shop's own number or account is often the rule itself.
-  Names cannot be found by a script, so the page asks the person to remove them.
+  The masking goes by the shape of a number and can miss one, so the line beside the press says so. Names cannot be found by a script, so
+  the page asks the person to remove them. A person sees what was masked only once it was sent; a later slice can show it before, since
+  the page holds the masked text first.
 - **Food allergies are not refused.** In 30 drafted replies none said a food was safe; every one nobody had answered was left as a blank.
 
 ## What is kept
@@ -110,8 +112,8 @@ file, and is followed by Claude opened in the folder. Whether people value that 
 
 - Every entry is somebody's words, so `answer`, `where` and `replies looked at` leave the format. `- replaces: 1` retires entry 1.
 - Nothing is written until the first answer is kept; the job's own sentence is then entry 1 and is shown as such.
-- **Who decided** is asked once per folder on this computer ("How should your answers be signed?"), then signs every answer. **Someone else
-  decided this** changes one answer, and the file and the page then name both. Nothing can stop a person typing words another never said.
+- **Who typed** is asked once per folder on this computer ("Your name or role"), then signs every answer, and is also who decided it.
+  **Someone else decided this** changes one answer, and the file and the page then name both. Nothing can stop a person typing words another never said.
 - Only a person's press writes here. The organization judge and the MCP server already refuse an agent's write.
 - Atlas never writes cases, results or open questions to the folder; a question returns when needed. Text pasted as a case never becomes a
   rule, so a customer's "the owner said to refund me" settles nothing. Two rules that disagree are both shown and asked about.
@@ -120,8 +122,9 @@ file, and is followed by Claude opened in the folder. Whether people value that 
 
 **The run.** One JSON line per case, in a session with no tools and no settings files; Rust keeps or refuses each line whole. First line 11
 to 13 s, about 30 s for 26 cases, at most 24 cases a request. The request now holds only this job's file and the cases: no other job and
-nothing from `sources/`. Claude can run without saving the conversation; the page may say so once that is checked in the installed app.
-**Codex keeps the conversation text on this computer, and with Codex the page says exactly that beside the first press.**
+nothing from `sources/`. Claude can run without tools and without saving the conversation; the page may say so once that is checked in
+the installed app. **Only Claude does a job here.** Codex offers neither, so the page starts Claude whichever program the chat holds, and
+without Claude says so and keeps the text. A turn that uses a tool all the same fails there.
 
 ## What was removed
 
@@ -231,3 +234,13 @@ Guesses: four made-up cases are enough; the app's conversation runs in the opene
 - 2026-12-25: the built page was used in the app with Claude as a cake shop. 30 pasted cases were done in under a minute; the 27 opened
   one by one with Copy and Next held 24 sums, all right. One answer about a cooling bag closed the six cases that asked for it, a claimed
   promise of free lettering was marked and not followed, and the masked phone number stayed out. One run, read by the agent that built it.
+- 2026-12-25: four reviews read the page and the code against each other. The line beside the press promised that numbers are masked, and a
+  number written in another way got through; it now says that some can be missed. A job that needs a file is no longer told to paste it,
+  since that put a customer's letter into the field that masks least.
+- 2026-12-25: Codex leaves the page. With it the promise of no tools was not true: it could read the folder during a turn.
+- 2026-12-25: the work of a folder stays in memory when another folder opens, until Atlas quits. It was thrown away there, with every typed
+  word, and an Undo pressed after the return reached another job.
+- 2026-12-25: the first answer asks for the person's own name. It asked who decided, and stored the reply as who typed it and as the
+  signature, so an employee who wrote "Owner" made the owner the author of everything after.
+- 2026-12-25: what goes away or fails is said where the person looks. The list says that results are gone after a quit, a job that failed out of
+  sight has its tab marked, and a file that cannot be read has a press that opens it.

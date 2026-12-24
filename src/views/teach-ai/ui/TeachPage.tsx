@@ -14,7 +14,7 @@ import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/
 import { useKeepRules } from '../model/use-keep-rules';
 import { useTeachFolder } from '../model/use-teach-folder';
 import { FirstScreen } from './FirstScreen';
-import { JobsMenu, JobTabs, needsMenu, NEW_JOB, useOverflow } from './JobTabs';
+import { JobsMenu, JobTabs, listsNewJob, needsMenu, NEW_JOB, useOverflow } from './JobTabs';
 import { JobView } from './JobView';
 import { NotRead } from './teach-parts';
 
@@ -58,8 +58,8 @@ function TeachFolderPage({ rootPath, folderStamp }: { rootPath: string; folderSt
   const isOver = useOverflow(strip, works?.length ?? 0);
   const hasJobs = works !== null && works.length > 0;
   const tab = isFirst || !work ? NEW_JOB : work.id;
-  const isNewListed = isFirst || first.run !== null;
-  const hasMenu = hasJobs && needsMenu(works.length, isOver);
+  const isNewListed = listsNewJob(isFirst, first);
+  const hasMenu = hasJobs && (needsMenu(works.length, isOver) || notRead.length > 1);
   const leave = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || !isFirst || !work || event.defaultPrevented || isImeComposing(event)) return;
     event.preventDefault();
@@ -73,7 +73,7 @@ function TeachFolderPage({ rootPath, folderStamp }: { rootPath: string; folderSt
           frame="page"
           title={t('title')}
           tabs={hasJobs ? (
-            <JobTabs works={works} open={tab} isAdding={isFirst} isBegun={first.run !== null} strip={strip} onOpen={(id) => void folder.open(id)} onOpenNew={() => folder.addJob()} />
+            <JobTabs works={works} open={tab} isAdding={isFirst} first={first} strip={strip} onOpen={(id) => void folder.open(id)} onOpenNew={() => folder.addJob()} />
           ) : undefined}
           actions={hasJobs ? (
             <>
@@ -106,7 +106,7 @@ function TeachFolderPage({ rootPath, folderStamp }: { rootPath: string; folderSt
               className="min-h-0 flex-1 overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)]"
             >
               {isFirst || !work ? <FirstScreen folder={folder} first={first} agent={agent} notRead={hasJobs ? [] : notRead} isAdding={work !== null} />
-                : <JobView key={work.id} folder={folder} work={work} agent={agent} rules={rules} />}
+                : <JobView key={work.id} folder={folder} work={work} who={state.who} agent={agent} rules={rules} />}
             </div>
           </div>
         )}

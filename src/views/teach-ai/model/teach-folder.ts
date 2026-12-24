@@ -4,14 +4,16 @@ import type {
   firstJobRequest, jobCasesRequest, JobAnswerToKeep, KeptJobAnswer, readJobAnswer, SaidWords, taughtJob, taughtJobs,
 } from '@/shared/lib/organization/taught-jobs';
 import { compareText } from '@/shared/lib/locale-text/text-order';
+import { holdWords } from '@/shared/lib/navigation/kept-words';
 import { composedPath, keepSignature, noteJobSplit, noteJobUsed, readTaughtJobPreference } from '@/shared/lib/preferences/taught-job-preference';
 import type { HandReceipt } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import {
-  asBefore, draftKey, isTouched, JOB_NAME_DRAFT, latestCases, MADE_UP_CASES, newCase, newWork, openedCase, unsettledBy, withAnswer, withOneOpen, withoutDraft, without, withResult,
-  type BeforeKeep, type JobWork, type NoAnswer, type Settled, type TaughtCase, type ToDo, type Touch, type WorkRun,
+  asBefore, draftKey, isCopied, isTouched, latestCases, MADE_UP_CASES, newCase, newWork, openedCase, unsettledBy, withAnswer, withOneOpen, without, withResult,
+  type BeforeKeep, type JobWork, type NoAnswer, type Settled, type TaughtCase, type Touch, type WorkRun,
 } from './job-work';
 import { blankKey } from './result-text';
+import { underNumbers, underRules } from './rule-numbers';
 
 /** The most cases one request takes, as Rust has it. */
 const CASES_PER_REQUEST = 24;
@@ -64,6 +66,8 @@ export interface TeachState {
   /** The first screen stands over the open job. */
   adding: boolean;
   first: FirstScreen;
+  /** The person's own name as typed, while none signs in this folder yet. */
+  who: string;
 }
 
 /** What a kept answer changed, for its Undo. */
@@ -78,6 +82,8 @@ export interface KeptWrite {
   rule: number;
   /** The job's sentence before it. */
   sentence: string;
+  /** The name it was the first to sign with; `null` when one signed already. */
+  signed: string | null;
   /** What was typed, and the panel it was typed in. */
   typed: { key: string; words: string } | null;
 }
@@ -89,18 +95,24 @@ export type ToKeep =
   | { kind: 'correct'; rule: JobEntry; words: string; settled: Settled; typed: string }
   | { kind: 'sentence' };
 
+/** Whose word an answer is, and who typed it here. */
+export interface SaidBy {
+  decidedBy: string;
+  typedBy: string;
+}
+
 const NO_FIRST: FirstScreen = { text: '', run: null, trouble: null };
 
 /**
- * The jobs of one open folder and the work on them, held in memory while the folder is open: leaving
- * the page and coming back shows the same work, and a running turn goes on. Each job has at most one
- * run. `end` stops them all, when another folder opens.
+ * The jobs of one folder and the work on them, held in memory until the app quits: leaving the page
+ * and coming back shows the same work, and a running turn goes on. Each job has at most one run.
+ * `leave` stops them all, when another folder opens; what they had left waits for the return.
  */
 export class TeachFolder {
   readonly rootPath: string;
   private runtimeId: string | null = null;
   private readonly calls: TeachCalls;
-  private state: TeachState = { works: null, unread: false, notRead: [], open: null, adding: false, first: NO_FIRST };
+  private state: TeachState = { works: null, unread: false, notRead: [], open: null, adding: false, first: NO_FIRST, who: '' };
   private readonly listeners = new Set<() => void>();
   /** The controller of each job's run; the first screen's under `null`. */
   private readonly running = new Map<string | null, AbortController>();
@@ -108,14 +120,13 @@ export class TeachFolder {
   private readonly touches = new Map<string, Touch[]>();
   private ids = 0;
   private listing = 0;
-  private ended = false;
 
   constructor(rootPath: string, calls: TeachCalls) {
     this.rootPath = rootPath;
     this.calls = calls;
   }
 
-  /** The program a run is handed to, as the chat chose it; the page keeps it up to date. */
+  /** The program a run is handed to; the page keeps it up to date. */
   handTo(runtimeId: string | null): void {
     this.runtimeId = runtimeId;
   }
@@ -127,15 +138,18 @@ export class TeachFolder {
 
   readonly get = (): TeachState => this.state;
 
-  end(): void {
-    this.ended = true;
-    for (const run of this.running.values()) run.abort();
-    this.running.clear();
+  /** Another folder opens. Nothing starts here until a page hands a program over again, also not from a keep still on its way. */
+  leave(): void {
+    this.handTo(null);
+    for (const id of [...this.running.keys()]) {
+      if (id === null) this.stopFirst();
+      else this.stop(id);
+    }
   }
 
   private set(change: Partial<TeachState>): void {
-    if (this.ended) return;
     this.state = { ...this.state, ...change };
+    holdWords(`teach:${this.rootPath}`, this.state.first.text.trim() !== '' || (this.state.works ?? []).some(holdsTyped));
     for (const listener of [...this.listeners]) listener();
   }
 
@@ -164,14 +178,8 @@ export class TeachFolder {
 
   /** The page opened: the jobs in the order they were last used, which then stays while it is open. */
   async arrive(): Promise<void> {
-    const isFirst = this.state.works === null;
-    if (!isFirst) this.set({ works: this.byUse(this.state.works ?? []) });
+    if (this.state.works !== null) this.set({ works: this.byUse(this.state.works) });
     await this.reread();
-    if (!isFirst || this.state.works === null) return;
-    const works = this.byUse(this.state.works);
-    this.set({ works });
-    // A person who began to type meanwhile stays where they are.
-    if (works[0] && !this.state.first.text && this.state.open === null) await this.open(works[0].id);
   }
 
   private byUse(works: readonly JobWork[]): JobWork[] {
@@ -185,8 +193,8 @@ export class TeachFolder {
     return [...works].sort((a, b) => place(a) - place(b));
   }
 
-  /** Reads the jobs again, as after a change of the folder, and the open one's rules. */
-  async reread(): Promise<void> {
+  /** Reads the jobs, again after a change of the folder, and the open one's rules; the first list opens the job used last. `isOwn` after a change this page made and carried out. */
+  async reread(isOwn = false): Promise<void> {
     this.listing += 1;
     const listing = this.listing;
     const reply = await this.calls.jobs(this.rootPath);
@@ -195,9 +203,16 @@ export class TeachFolder {
       this.set({ unread: this.state.works === null });
       return;
     }
+    const isFirstList = this.state.works === null;
     this.takeList(reply.value);
+    if (isFirstList) {
+      const works = this.byUse(this.state.works ?? []);
+      this.set({ works });
+      // A person who began to type meanwhile stays where they are.
+      if (works[0] && !this.state.first.text && this.state.open === null) return this.open(works[0].id);
+    }
     const open = this.state.open === null ? null : this.work(this.state.open);
-    if (open?.jobPath) await this.readRules(open.id);
+    if (open?.jobPath) await this.readRules(open.id, isOwn);
   }
 
   private takeList(list: JobList): void {
@@ -233,11 +248,25 @@ export class TeachFolder {
     });
   }
 
-  private async readRules(id: string): Promise<void> {
+  /** The job `id` has its file from now on. A list read since the file was written made another job of it, which goes. */
+  private holdFile(id: string, jobPath: string): void {
+    const path = composedPath(jobPath);
+    const works = (this.state.works ?? [])
+      .filter((work) => work.id === id || work.jobPath === null || composedPath(work.jobPath) !== path)
+      .map((work): JobWork => (work.id === id ? { ...work, jobPath, file: 'there' } : work));
+    const { open } = this.state;
+    this.set({ works, open: works.some((work) => work.id === open) ? open : id });
+  }
+
+  private async readRules(id: string, isOwn = false): Promise<void> {
     const path = this.work(id)?.jobPath;
     if (!path) return;
     const reply = await this.calls.job(this.rootPath, path);
-    if (reply.kind === 'ok') this.update(id, (work) => (work.jobPath === path ? { ...work, name: reply.value.name, rules: reply.value } : work));
+    const work = this.work(id);
+    if (reply.kind === 'failed' || work?.jobPath !== path) return;
+    const { work: next, touches } = underRules(isOwn ? { ...work, rules: null } : work, reply.value);
+    this.touches.set(id, [...(this.touches.get(id) ?? []), ...touches]);
+    this.update(id, () => next);
   }
 
   async open(id: string): Promise<void> {
@@ -255,6 +284,10 @@ export class TeachFolder {
   leaveAdding(): void {
     if (this.state.open !== null) this.set({ adding: false });
   }
+
+  typeName = (who: string): void => {
+    this.set({ who });
+  };
 
   /* ---------- the first screen ---------- */
 
@@ -396,7 +429,7 @@ export class TeachFolder {
         if (since.some((touch) => isTouched(one, touch))) stale.push(one.id);
       }
       // Its turn is still to come, whatever just arrived of it.
-      next = { ...next, left: joined(next.left, next.run?.queue.map((todo) => todo.id) ?? []) };
+      next = { ...next, left: joined(next.left, next.run?.queue ?? []) };
       const refused = new Map(answer.refusedLines.flatMap(({ case: number, reason }) => (number === null || batch.done.has(number) ? [] : [[number, reason]])));
       batch.refused = new Set(refused.keys());
       if (next.run && batch.done.size + refused.size > before) next = { ...next, run: { ...next.run, caseAt: this.calls.now() } };
@@ -417,25 +450,22 @@ export class TeachFolder {
 
   /**
    * Does `ids` again, after what a run still going has to do: nothing on its way is lost. Each starts from
-   * the result it has, so only what a new rule touches changes. `single` is a person's try of one case:
-   * without a note of theirs it is done from the start, since its result would only be copied. `counted`
-   * are the cases a new run says it is through.
+   * the result it has, so only what a new rule touches changes. `counted` are the cases a new run says
+   * it is through.
    */
-  private async redo(id: string, ids: readonly number[], single: ToDo['single'] = null, counted = ids): Promise<void> {
+  private async redo(id: string, ids: readonly number[], counted = ids): Promise<void> {
     const work = this.work(id);
-    const todo = work?.cases.filter((one) => ids.includes(one.id)).map((one): ToDo => ({ id: one.id, single })) ?? [];
+    const todo = work?.cases.flatMap(({ id: number }) => (ids.includes(number) ? [number] : [])) ?? [];
     if (!work || todo.length === 0) return;
-    const left = joined(work.left, todo.map((one) => one.id));
+    const left = joined(work.left, todo);
     if (!this.runtimeId) {
       this.update(id, (now) => ({ ...now, left, failed: false }));
       return;
     }
     if (work.run) {
       const { run } = work;
-      const waiting = new Map(run.queue.map((one) => [one.id, one]));
-      // A case that waits already keeps its place, and what the person asked of it.
-      for (const one of todo) waiting.set(one.id, one.single ? one : waiting.get(one.id) ?? one);
-      this.update(id, (now) => ({ ...now, left, run: { ...run, queue: [...waiting.values()], cases: joined(run.cases, todo.map((one) => one.id)) } }));
+      // A case that waits already keeps its place.
+      this.update(id, (now) => ({ ...now, left, run: { ...run, queue: [...new Set([...run.queue, ...todo])], cases: joined(run.cases, todo) } }));
       return;
     }
     const { signal } = this.start(id);
@@ -451,10 +481,11 @@ export class TeachFolder {
       const work = this.work(id);
       const { runtimeId } = this;
       if (!work?.run || !runtimeId) return this.finish(id, isMissing, null, noAnswer);
-      const todo = new Map(work.run.queue.slice(0, CASES_PER_REQUEST).map((one) => [one.id, one]));
+      const todo = new Set(work.run.queue.slice(0, CASES_PER_REQUEST));
       if (todo.size === 0) return this.finish(id, isMissing, null, noAnswer);
       const cases = work.cases.filter((one) => todo.has(one.id)).map((one): CaseAgain => {
-        const { single } = todo.get(one.id)!;
+        const { single } = one;
+        // Without a note it is done from the start, since its result would only be copied.
         return { number: one.id, text: one.text, note: single?.note ?? null, now: single?.note === null ? null : resultNow(one) };
       });
       const batch: Batch = { done: new Set(), refused: new Set(), said: this.touches.get(id)?.length ?? 0 };
@@ -490,7 +521,7 @@ export class TeachFolder {
   /** What the last run left undone, counted on from where it stopped. */
   goOn(id: string): Promise<void> {
     const work = this.work(id);
-    return this.redo(id, work?.left ?? [], null, work ? latestCases(work).map((one) => one.id) : []);
+    return this.redo(id, work?.left ?? [], work ? latestCases(work).map((one) => one.id) : []);
   }
 
   /** Does again a case whose answer is not in its result yet. */
@@ -499,8 +530,9 @@ export class TeachFolder {
   }
 
   redoOne(id: string, caseId: number, note: string | null): Promise<void> {
-    this.update(id, (work) => closed({ ...work, cases: work.cases.map((one) => (one.id === caseId ? { ...one, was: null } : one)) }));
-    return this.redo(id, [caseId], { note: note?.trim() || null });
+    const single = { note: note?.trim() || null };
+    this.update(id, (work) => closed({ ...work, cases: work.cases.map((one) => (one.id === caseId ? { ...one, was: null, single } : one)) }));
+    return this.redo(id, [caseId]);
   }
 
   /** Whether a text with blank lines is cut there, remembered for the job on this computer. */
@@ -548,25 +580,28 @@ export class TeachFolder {
    * Keeps what a person said in the job's file and does the cases it touches again. A file that went
    * is written again first. `null` when there was nothing to keep; rejects when nothing was kept.
    */
-  async keep(id: string, asSaid: ToKeep, decidedBy: string): Promise<KeptWrite | null> {
+  async keep(id: string, asSaid: ToKeep, by: SaidBy): Promise<KeptWrite | null> {
     const numbers = await this.writeAgain(id);
     const work = this.work(id);
     if (!work || (asSaid.kind === 'sentence' && work.jobPath !== null)) return null;
     const said = asSaid.kind === 'correct' ? { ...asSaid, rule: { ...asSaid.rule, number: numbers.get(asSaid.rule.number) ?? asSaid.rule.number } } : asSaid;
     const { asked } = work;
     if (said.kind === 'answer' && !asked) return null;
-    const signed = readTaughtJobPreference(this.rootPath).signs;
     const answer = saidWords(work, said);
     const home = openedCase(work);
     // Another answer to a question the last one did not settle takes that one's place.
     const replaced = said.kind === 'correct' ? said.rule : said.kind === 'answer' && home ? unsettledBy(work, home, asked!.key) : null;
     const kept = await this.calls.keep(this.rootPath, {
       job: jobToKeep(work, said, answer, replaced),
-      decidedBy,
-      typedBy: signed ?? decidedBy,
+      ...by,
     });
     if (!kept) return null;
-    if (signed === null) keepSignature(this.rootPath, decidedBy);
+    this.holdFile(id, kept.jobPath);
+    const isFirstName = readTaughtJobPreference(this.rootPath).signs === null;
+    if (isFirstName) {
+      keepSignature(this.rootPath, by.typedBy);
+      this.typeName('');
+    }
     noteJobUsed(this.rootPath, kept.jobPath);
     if (work.split) noteJobSplit(this.rootPath, kept.jobPath, true);
     const rules = await this.calls.job(this.rootPath, kept.jobPath);
@@ -583,9 +618,6 @@ export class TeachFolder {
     this.update(id, (now) => {
       const next: JobWork = {
         ...now,
-        drafts: withoutDraft(now.drafts, JOB_NAME_DRAFT),
-        jobPath: kept.jobPath,
-        file: 'there',
         name: kept.name,
         sentence: work.jobPath === null && said.kind === 'correct' ? said.words : now.sentence,
         rules: rules.kind === 'ok' ? rules.value : now.rules,
@@ -593,7 +625,7 @@ export class TeachFolder {
       };
       if (said.kind === 'sentence') return next;
       if (said.kind === 'answer' && asked) {
-        return changesResults ? withAnswer(next, asked.key, said.settled) : { ...next, drafts: withoutDraft(next.drafts, draftKey({ kind: 'ask', key: asked.key })) };
+        return changesResults ? withAnswer(next, asked.key, said.settled) : { ...next, drafts: without(next.drafts, draftKey({ kind: 'ask', key: asked.key })) };
       }
       if (!changesResults) return closed(next);
       const clean = closed({ ...next, cases: next.cases.map((one) => (work.jobPath === null && isSentence ? underNewSentence(one) : { ...one, was: null })) });
@@ -615,6 +647,7 @@ export class TeachFolder {
       before: changesResults ? { cases: work.cases, settled: work.settled, left: work.left } : null,
       rule: kept.number,
       sentence: work.sentence,
+      signed: isFirstName ? by.typedBy : null,
       typed: typedWords(work, said),
     };
   }
@@ -649,9 +682,10 @@ export class TeachFolder {
       for (const receipt of receipts.reverse()) await this.calls.undo(this.rootPath, receipt);
       throw error;
     }
+    this.holdFile(id, kept.jobPath);
     noteJobUsed(this.rootPath, kept.jobPath);
     const rules = await this.calls.job(this.rootPath, kept.jobPath);
-    this.update(id, (now) => underNumbers({ ...now, jobPath: kept.jobPath, name: kept.name, file: 'there', rules: rules.kind === 'ok' ? rules.value : now.rules }, numbers));
+    this.update(id, (now) => underNumbers({ ...now, name: kept.name, rules: rules.kind === 'ok' ? rules.value : now.rules }, numbers));
     return numbers;
   }
 
@@ -661,21 +695,27 @@ export class TeachFolder {
    */
   async undo(write: KeptWrite): Promise<void> {
     await this.calls.undo(this.rootPath, write.receipt);
-    const { before } = write;
+    const { before, signed } = write;
+    // The name of an answer nobody gave signs nothing, unless it was chosen again since.
+    if (signed !== null && readTaughtJobPreference(this.rootPath).signs === signed) {
+      keepSignature(this.rootPath, null);
+      this.typeName(signed);
+    }
     const { run, left = [] } = this.work(write.workId) ?? {};
     const isGoing = run ? new Set(left) : null;
     if (before) this.stop(write.workId);
     this.update(write.workId, (work) => {
-      const kept: JobWork = write.madeFile ? { ...work, jobPath: null, file: 'there', rules: null, sentence: write.sentence } : work;
+      const stands = write.rule === 1 ? work : withoutRule(work, write.rule);
+      const kept: JobWork = write.madeFile ? { ...stands, jobPath: null, file: 'there', rules: null, sentence: write.sentence } : stands;
       const { typed } = write;
       // The words go back where they were typed, unless others stand there since.
       const back = typed && !kept.drafts[typed.key]?.trim() ? { ...kept, drafts: { ...kept.drafts, [typed.key]: typed.words } } : kept;
       return before ? asBefore(back, before) : back;
     });
-    await this.reread();
+    await this.reread(true);
     const work = this.work(write.workId);
     if (!work) return;
-    if (work.id !== this.state.open) await this.readRules(work.id);
+    if (work.id !== this.state.open) await this.readRules(work.id, true);
     if (!before) return;
     const stood = new Set(before.cases.filter((one) => one.result !== null).map((one) => one.id));
     const again = work.cases.filter((one) => !stood.has(one.id) && (one.result === null ? isGoing?.has(one.id) : isTouched(one, { rule: write.rule })));
@@ -685,21 +725,21 @@ export class TeachFolder {
 
 const joined = (ids: readonly number[], more: readonly number[]) => [...new Set([...ids, ...more])].sort((a, b) => a - b);
 
-/** Whether a job holds what leaving it out of the list would lose. */
-const holdsWork = (work: JobWork) =>
-  work.cases.length > 0 || work.run !== null || work.field.trim() !== '' || Object.values(work.drafts).some((words) => words.trim() !== '');
+const isTyping = (work: JobWork) => work.field.trim() !== '' || Object.values(work.drafts).some((words) => words.trim() !== '');
 
-/** What was typed about a rule and what rests on it, under the rule's number in a file written again. */
-function underNumbers(work: JobWork, numbers: ReadonlyMap<number, number>): JobWork {
-  const drafts = Object.fromEntries(Object.entries(work.drafts).map(([key, words]) => {
-    const [, before, rule] = /^((?:who:)?correct:)(\d+)$/u.exec(key) ?? [];
-    return [before ? `${before}${numbers.get(Number(rule)) ?? rule}` : key, words];
-  }));
-  const { panel } = work;
-  const renumbered = (rules: readonly number[]) => rules.flatMap((rule) => numbers.get(rule) ?? []);
-  const cases = work.cases.map((one) => ({ ...one, result: one.result && { ...one.result, used: renumbered(one.result.used), rules: renumbered(one.result.rules) } }));
-  return { ...work, resigned: {}, cases, drafts, panel: panel?.kind === 'correct' ? { ...panel, rule: numbers.get(panel.rule) ?? panel.rule } : panel };
-}
+/** Whether a job holds what leaving it out of the list would lose. */
+const holdsWork = (work: JobWork) => work.cases.length > 0 || work.run !== null || isTyping(work);
+
+/** Whether a job holds a person's words that are nowhere else yet: quitting asks about them. */
+const holdsTyped = (work: JobWork) =>
+  work.jobPath === null || isTyping(work) || work.cases.some((one) => Object.keys(one.filled).length > 0 && !isCopied(work, one));
+
+/** Without what was typed about a rule taken back: the next rule kept takes its number. */
+const withoutRule = (work: JobWork, rule: number): JobWork => ({
+  ...work,
+  panel: work.panel?.kind === 'correct' && work.panel.rule === rule ? null : work.panel,
+  drafts: without(work.drafts, draftKey({ kind: 'correct', rule })),
+});
 
 function typedWords(work: JobWork, said: ToKeep): KeptWrite['typed'] {
   switch (said.kind) {
@@ -720,13 +760,13 @@ const underNewSentence = (one: TaughtCase): TaughtCase =>
 
 /** The panel over the question gone, with what was typed in it. */
 function closed(work: JobWork): JobWork {
-  return work.panel === null ? work : { ...work, panel: null, drafts: withoutDraft(work.drafts, draftKey(work.panel)) };
+  return work.panel === null ? work : { ...work, panel: null, drafts: without(work.drafts, draftKey(work.panel)) };
 }
 
 function jobToKeep(work: JobWork, said: ToKeep, answer: SaidWords | null, replaced: JobEntry | null): JobAnswerToKeep['job'] {
   // A corrected sentence of a job nothing is kept of keeps the job, in the new words.
   if (work.jobPath === null) return { kind: 'new', name: work.name, sentence: said.kind === 'correct' ? said.words : work.sentence, answer };
-  if (replaced && said.kind !== 'sentence') return { kind: 'correction', jobPath: work.jobPath, replaces: replaced.number, words: said.words };
+  if (replaced && said.kind !== 'sentence') return { kind: 'correction', jobPath: work.jobPath, replaces: replaced.number, replacedWords: replaced.words, words: said.words };
   if (!answer) throw new Error('nothing to keep');
   return { kind: 'kept', jobPath: work.jobPath, answer };
 }

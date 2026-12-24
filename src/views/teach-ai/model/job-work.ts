@@ -37,6 +37,8 @@ export interface TaughtCase {
   was: string | null;
   /** The person's words for a blank of a result that was not redone since, by `blankKey`. */
   given: Readonly<Record<string, string>>;
+  /** A person's try of it alone, with what they ask of it, until a result made with that comes. */
+  single: { note: string | null } | null;
   /** The agent has it now. */
   redoing: boolean;
   /** Why its answer is not shown, when there is no earlier one to show. */
@@ -47,12 +49,6 @@ export interface TaughtCase {
   copied: string | null;
 }
 
-/** A case to do again. `single` is a person's try of it alone, with what they ask of it. */
-export interface ToDo {
-  id: number;
-  single: { note: string | null } | null;
-}
-
 export interface WorkRun {
   startedAt: number;
   /** When the agent began the case it has now. */
@@ -61,8 +57,8 @@ export interface WorkRun {
   downloadedMb: number | null;
   /** The cases it does, with those that joined it, each once. */
   cases: readonly number[];
-  /** What waits its turn, in order. */
-  queue: readonly ToDo[];
+  /** The cases that wait their turn, in order. */
+  queue: readonly number[];
   /** The job's first run, which makes its cases up. */
   isFirst: boolean;
 }
@@ -134,22 +130,13 @@ export const newWork = (id: string, name: string, jobPath: string | null, split 
 export const slugOfJob = (jobPath: string) => jobPath.replace(/\.md$/u, '');
 
 export const newCase = (id: number, text: string, press = 0): TaughtCase => ({
-  id, text, press, result: null, was: null, given: {}, redoing: false, held: null, filled: {}, copied: null,
+  id, text, press, result: null, was: null, given: {}, single: null, redoing: false, held: null, filled: {}, copied: null,
 });
 
 export const draftKey = (panel: OpenPanel | { kind: 'ask'; key: string }): string => {
   if (panel.kind === 'ask') return `ask:${panel.key}`;
   return panel.kind === 'wrong' ? `wrong:${panel.caseId}` : `correct:${panel.rule}`;
 };
-
-/** Among the drafts: the name typed in the panel of `key`, while no name signs yet. */
-export const whoKey = (key: string) => `who:${key}`;
-
-/** The key under which the press that keeps a whole job holds its name. */
-export const JOB_NAME_DRAFT = 'job';
-
-/** The drafts without what was typed in the panel of `key`. */
-export const withoutDraft = (drafts: JobWork['drafts'], key: string) => without(without(drafts, key), whoKey(key));
 
 /** The cases of the latest press: the ones a question, a new rule and the count of results are about. */
 export function latestCases({ cases }: Pick<JobWork, 'cases'>): readonly TaughtCase[] {
@@ -253,7 +240,7 @@ export function wordsInBlank(work: JobWork, one: TaughtCase, key: string): strin
 }
 
 /** Whether a case waits its turn behind what the agent does now. */
-export const isQueued = (work: JobWork, one: TaughtCase) => work.run?.queue.some(({ id }) => id === one.id) ?? false;
+export const isQueued = (work: JobWork, one: TaughtCase) => work.run?.queue.includes(one.id) ?? false;
 
 /** Whether a result stands that was to be done again and was not: the run stopped or failed first, or it is of an earlier press. */
 export const waitsForRedo = (work: JobWork, one: TaughtCase) =>
@@ -267,8 +254,7 @@ export type Progress = { done: number; of: number };
 /** How many of its cases a run is through; `null` while none goes. One that waits to be done again is not done. */
 export function progressOf({ run, cases }: Pick<JobWork, 'run' | 'cases'>): Progress | null {
   if (!run) return null;
-  const waiting = new Set(run.queue.map(({ id }) => id));
-  const through = cases.filter((one) => run.cases.includes(one.id) && !one.redoing && !waiting.has(one.id));
+  const through = cases.filter((one) => run.cases.includes(one.id) && !one.redoing && !run.queue.includes(one.id));
   return { done: through.length, of: run.cases.length };
 }
 
@@ -333,23 +319,18 @@ export const hasOpenBlank = (work: JobWork, one: TaughtCase) =>
   Object.keys(one.result?.ends ?? {}).some((key) => wordsInBlank(work, one, key) === null);
 
 /**
- * The first end a blank was given here stands, with its question: a run may call the same blank one
- * that differs each time and the next one a thing to ask.
+ * Whether a blank is settled once or filled in each time: as it was first called here, since a run may
+ * call the same blank one thing and the next one another. A rule about it that the answer was made under
+ * may have changed that: then only what was made under the same rule counts, and an end by it is believed.
  */
-function firstEnds(work: JobWork) {
-  const ends = new Map<string, 'decide' | 'fill'>();
-  const asked = new Map<string, OpenQuestion>();
-  for (const one of work.cases) {
-    for (const [key, end] of Object.entries(one.result?.ends ?? {})) if (!ends.has(key)) ends.set(key, end);
-    for (const question of one.result?.questions ?? []) if (!asked.has(question.key)) asked.set(question.key, question);
-  }
-  return { ends, asked };
+function endOf(work: JobWork, key: string, said: 'decide' | 'fill', rule: JobEntry | null): 'decide' | 'fill' {
+  if (rule && said === 'fill') return said;
+  return work.cases.find(({ result }) => result?.ends[key] && (!rule || ruleSent(work, key, result.rules)))?.result?.ends[key] ?? said;
 }
 
 /** The case `id` with its new result in place. A made-up case the page does not hold yet joins it. */
 export function withResult(work: JobWork, id: number, done: CaseResult, { questions, rules }: Pick<JobAnswer, 'questions' | 'rules'>): JobWork {
   const held = work.cases.find((one) => one.id === id) ?? newCase(id, done.madeUp ?? '');
-  const { ends: known, asked } = firstEnds(work);
   const ends: Record<string, 'decide' | 'fill'> = {};
   const open: OpenQuestion[] = [];
   for (const blank of done.blanks) {
@@ -358,10 +339,10 @@ export function withResult(work: JobWork, id: number, done: CaseResult, { questi
     const written = questions.find((question) => blankKey(question.about) === key);
     const disagree = written?.disagree ?? [];
     // Two rules that disagree are news, whatever the blank was before.
-    const end = disagree.length > 1 ? 'decide' : known.get(key) ?? blank.end;
+    const rule = disagree.length > 1 ? null : ruleSent(work, key, rules);
+    const end = disagree.length > 1 ? 'decide' : endOf(work, key, blank.end, rule);
     // One an answer did not settle is the same question again.
-    const before = disagree.length > 1 ? null : ruleSent(work, key, rules)?.question;
-    const question = before ?? written?.question ?? asked.get(key)?.question;
+    const question = rule?.question ?? written?.question ?? work.cases.flatMap((one) => one.result?.questions ?? []).find((asked) => asked.key === key)?.question;
     ends[key] = end === 'decide' && question ? 'decide' : 'fill';
     if (end === 'decide' && question) open.push({ key, about: blank.name, question, disagree });
   }
@@ -370,6 +351,8 @@ export function withResult(work: JobWork, id: number, done: CaseResult, { questi
     result: { text: done.text, ends, questions: open, doubt: done.doubt, used: done.used, rules },
     was: held.result?.text ?? null,
     given: {},
+    // One asked for while this was on its way is still to come.
+    single: isQueued(work, held) ? held.single : null,
     redoing: false,
     held: null,
   };
@@ -394,7 +377,7 @@ export function withAnswer(work: JobWork, key: string, settled: Settled): JobWor
   const cases = work.cases.map((one) => ({
     ...one, was: null, given: settled !== 'differs' && isTouched(one, { blank: key }) ? { ...one.given, [key]: settled.words } : one.given,
   }));
-  const drafts = withoutDraft(work.drafts, draftKey({ kind: 'ask', key }));
+  const drafts = without(work.drafts, draftKey({ kind: 'ask', key }));
   return { ...work, cases, drafts, settled: { ...work.settled, [key]: settled } };
 }
 
@@ -403,16 +386,16 @@ export type BeforeKeep = Pick<JobWork, 'cases' | 'settled' | 'left'>;
 
 /**
  * The results as they stood before a keep that was taken back, word for word. What a person typed in a
- * blank since stays, and so does every case that had no result then.
+ * blank since stays, as does what they asked of one case, and so does every case that had no result then.
  */
 export function asBefore(work: JobWork, before: BeforeKeep): JobWork {
   const stood = new Map(before.cases.filter((one) => one.result !== null).map((one) => [one.id, one]));
   const cases = work.cases.map((one) => {
     const was = stood.get(one.id);
-    return was ? { ...was, was: null, redoing: false, filled: one.filled } : one;
+    return was ? { ...was, was: null, redoing: false, filled: one.filled, single: one.single } : one;
   });
   const undone = new Set(before.left);
-  const left = cases.filter((one) => (stood.has(one.id) ? undone.has(one.id) : one.result === null && work.left.includes(one.id))).map((one) => one.id);
+  const left = cases.filter((one) => (stood.has(one.id) && one.single === null ? undone.has(one.id) : (one.result === null || one.single !== null) && work.left.includes(one.id))).map((one) => one.id);
   return { ...work, cases, left, settled: before.settled };
 }
 

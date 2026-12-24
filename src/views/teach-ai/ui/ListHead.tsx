@@ -10,7 +10,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { latestCases, progressLeft, progressOf, type JobWork, type NoAnswer } from '../model/job-work';
 import type { TeachAgent } from '../model/use-teach-folder';
 import { RunRepair } from './RunRepair';
-import { ConnectAgent, StopButton } from './teach-parts';
+import { ConnectAgent, StopButton, TERTIARY } from './teach-parts';
 import { useRunFailure } from './use-run-failure';
 
 /** Over the rows: what they are, how far a run is with its Stop, or what the last one left and the press that goes on. */
@@ -60,11 +60,15 @@ export function ListHead({ work, agent, onStop, onGoOn }: { work: JobWork; agent
     : work.madeUp ? t('made.count', { count })
       : isRunning ? t('run.progress', progressOf(work) ?? last.progress!)
         : left > 0 ? t('run.progress', progressLeft(work)) : t('results.heading', { count });
+  const isRealDone = !work.madeUp && work.cases.some((one) => one.result !== null);
   return (
-    <div ref={label} className="mt-2.5 mb-0.5 flex min-h-7 flex-none items-center gap-2.5 pr-3 pl-5">
-      {announcer}
-      <p data-testid="teach-head" className={cn('min-w-0 flex-1 text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]')}>{says}</p>
-      {isRunning ? <StopButton size="xs" onStop={onStop} /> : goOn}
+    <div className="mt-2.5 mb-0.5 flex-none pr-3 pl-5">
+      <div ref={label} className="flex min-h-7 items-center gap-2.5">
+        {announcer}
+        <p data-testid="teach-head" className={cn(TERTIARY, 'min-w-0 flex-1 tabular-nums')}>{says}</p>
+        {isRunning ? <StopButton size="xs" onStop={onStop} /> : goOn}
+      </div>
+      {isRealDone ? <p data-testid="teach-until-quit" className={cn(TERTIARY, 'motion-swap-in pb-1.5 text-pretty')}>{t('results.untilQuit')}</p> : null}
     </div>
   );
 }

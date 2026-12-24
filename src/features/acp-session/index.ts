@@ -9,7 +9,7 @@ export { isPressableSuggestion, isSendableSuggestion, nextStepsBesideCodeToMap, 
 export { useAcpSession } from "./model/use-acp-session";
 export { runQuietTurn } from "./model/quiet-turn/run-quiet-turn";
 export type { QuietTurnEnd, QuietTurnReports, QuietTurnRequest } from "./model/quiet-turn/run-quiet-turn";
-export { quietTurnSaving } from "./model/quiet-turn/quiet-session";
+export { canTakeQuietTurn } from "./model/quiet-turn/quiet-session";
 export type { InvestigationSendGuard } from './model/investigation/guard';
 export type { AcpEvent, PendingPermission } from "./model/use-acp-session";
 export type { AcpRefusalReason } from "./model/conversation/acp-events";

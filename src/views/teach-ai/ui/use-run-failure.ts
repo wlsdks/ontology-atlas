@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { authRepairOf, readAcpTrouble } from '@/features/acp-session';
+import { readAcpTrouble } from '@/features/acp-session';
 import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 
 import type { NoAnswer } from '../model/job-work';
@@ -29,9 +29,7 @@ export function useRunFailure(): (failed: { refusal: unknown; noAnswer: NoAnswer
       case 'limit': return { sentence: t('limit.title'), repair: null, raw };
       case 'network': return { sentence: t('network.title'), repair: null, raw };
       case 'launch': return { sentence: t('launch.title'), repair: { kind: 'setUp', runtimeId }, raw };
-      case 'auth': return authRepairOf(runtimeId).tool === 'claude'
-        ? { sentence: t('auth.titleClaude'), repair: { kind: 'signIn', runtimeId }, raw }
-        : { sentence: t('auth.title'), repair: { kind: 'setUp', runtimeId }, raw };
+      case 'auth': return { sentence: t('auth.titleClaude'), repair: { kind: 'signIn', runtimeId }, raw };
       case 'install':
       case 'timeout':
       case 'exited':

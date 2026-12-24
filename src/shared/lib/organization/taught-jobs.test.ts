@@ -8,7 +8,7 @@ import { jobCasesRequest, keepJobAnswer, readJobAnswer, taughtJobs, type JobAnsw
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), isTauri: () => true }));
 
 const KEEP: JobAnswerToKeep = {
-  job: { kind: 'correction', jobPath: 'organization/rules/quotes.md', replaces: 2, words: 'Extra' },
+  job: { kind: 'correction', jobPath: 'organization/rules/quotes.md', replaces: 2, replacedWords: 'Free', words: 'Extra' },
   decidedBy: 'Owner',
   typedBy: 'Kim',
 };

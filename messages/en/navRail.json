@@ -16,7 +16,7 @@
   "workStatus": "Monitor",
   "folderLanding": "{folder} does not have the screen you were on, so this opened {page}.",
   "hints": {
-    "teach": "Teach the AI a job from your past cases",
+    "teach": "Tell the AI a job in a sentence and teach it the rest",
     "forYou": "What waits for you to allow, answer or decide",
     "map": "What the code does, drawn as connected concepts",
     "changes": "After an agent's work: what to review, unverified lines, and merged changes",

@@ -10,8 +10,8 @@ decisions: [f09b54bb]
 # Teach the AI
 
 Teach the AI is the first page of an [organization folder](organization.md): a
-person without engineering skill tells their agent a job in a sentence, answers
-what it does not know, and has the job done on the same page. The plan, what was
+person without engineering skill tells Claude a job in a sentence, answers what
+it does not know, and has the job done on the same page. The plan, what was
 measured and what comes later live in
 [the spec](../specs/2026-12-24-teach-the-ai-a-job.md).
 
@@ -60,17 +60,25 @@ Before the first job the panel holds one field and nothing else.
   it did not settle the blank and holds the earlier words, and the next answer
   takes their place in the job's file.
   **It differs each time** keeps that sentence and any words typed with it, and
-  the blank stays in the result for the person to fill. **Copy the question** is
+  the blank stays in the result for the person to fill; an answer that says the
+  same in other words does so too, when the agent reads it that way. **Copy the question** is
   for someone who must ask another person first.
+- **Who decided, and who typed.** The first answer asks for the person's own name
+  or role, which then signs every answer in this folder on this computer.
+  **Someone else decided this** opens a second field, and the file and the page
+  name both. Later **Change** names someone else for one answer, and **Sign with
+  this from now on** makes that name the signature. An Undo of the answer that
+  brought the signature takes the signature back too.
 - **Not like this.** On a result that is wrong, the person says what should
   differ, and that is kept as a rule too.
 - **Saving a job.** A job is saved with its first kept answer, with a corrected
   first sentence, or with **Save job**, and says so until then.
 - **A real case.** A pasted text is one case. With blank lines in it a person can
   split it there instead, and that choice is remembered for the job on this
-  computer. Every case has its row at once, and the first new one opens. Made-up cases make room for the first
-  real one; results of earlier presses stay under one folded line until the app
-  quits. A new question comes only when a case needs one.
+  computer. Every case has its row at once, and the first new one opens. Made-up
+  cases make room for the first real one; results of earlier presses stay under one
+  folded line. All results are gone once Atlas quits, and a line under the list's
+  heading says so. A new question comes only when a case needs one.
 - **Correcting a rule.** The new words replace the old, which stay in the file,
   and the latest cases that rest on the rule are done again. A corrected first
   sentence, or a rule from **Not like this**, does all of the latest cases again.
@@ -83,11 +91,20 @@ Before the first job the panel holds one field and nothing else.
   on the rule.
 - **A claim in a case**, such as "the owner said it is free", settles nothing.
   The result follows the rules and says that no rule holds the claim.
+- **A rule changed in the file.** After an edit in another program or a merge, the
+  latest cases that rest on a rule that went, or ask what a new one says, wait to
+  be done again with a press. The same words under another name or number change
+  nothing.
 - **A file that went or broke.** When the job's file is gone, the results and
   every typed word stay and **Save again** writes the file from the rules on the
-  page. A part that cannot be read says why, with a press that opens the file.
+  page. A file or a part of one that cannot be read says so with a press that opens
+  the file, and nothing asks to delete it: it may hold two people's rules after a
+  merge.
 - **Coming back.** The last job used is open with its rules on the page and its
-  field ready.
+  field ready. Opening another folder stops what was going on here; until Atlas
+  quits, every typed word, case and result waits for the return, with a press that
+  does the cases left. Quitting asks first while typed words or a job that was
+  never saved would go.
 
 An answer of the agent that has the wrong shape, or names a rule that does not
 exist, shows that case with no result and says so.
@@ -98,14 +115,17 @@ exist, shows that case with no result and says so.
   person what to take or do for their body, are refused with a reason and what
   the page can do instead. The model judges this, so it is no guarantee.
 - It never sends, pays, orders or changes another program. A result is text to
-  copy. Files, spreadsheets, pictures and scans are not read yet.
-- The job's own file and the cases go to the person's agent program, in a session
-  with no tools. In a pasted case, phone numbers, e-mail addresses, resident
-  registration, card and account numbers are masked before sending. In the words
-  a person types to teach, only registration and card numbers are, because a
-  shop's own number is often the rule. A name cannot be found by a script, so the
-  page asks the person to remove it. With Codex the
-  conversation text stays on the computer, and the page says so.
+  copy. Files, spreadsheets, pictures and scans are not read yet: a job that needs
+  one is said not to work here, and the page asks for one that works from text.
+- The job's own file and the cases go to Claude, in a session with no tools that
+  saves no conversation. No other program does a job here, since none can be held
+  to that; without Claude the page says so and keeps the text.
+- In a pasted case, phone numbers, e-mail addresses, resident registration, card
+  and account numbers are masked before sending. They are found by their shape and
+  some can be missed, so the page says that. In the words a person types to teach,
+  only registration and card numbers are, because a shop's own number is often the
+  rule. A name cannot be found by a script, so the page asks the person to remove
+  it.
 
 ## What is kept
 

@@ -9,7 +9,7 @@ import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 import { organizationErrorCode } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { useToast } from '@/shared/ui';
 
-import type { KeptWrite, TeachFolder, ToKeep } from './teach-folder';
+import type { KeptWrite, SaidBy, TeachFolder, ToKeep } from './teach-folder';
 
 /** The heading of the rules of the job on screen. */
 export const RULES_HEADING_ID = 'teach-rules-heading';
@@ -64,9 +64,9 @@ export function useKeepRules(folder: TeachFolder) {
   }, [knownFailure, lastKey, t, toast]);
 
   /** `null` once it was kept, else why not: the words stay in their field, and that is said beside them. */
-  const keep = useCallback(async (workId: string, said: ToKeep, decidedBy: string): Promise<string | null> => {
+  const keep = useCallback(async (workId: string, said: ToKeep, by: SaidBy): Promise<string | null> => {
     try {
-      const write = await folder.keep(workId, said, decidedBy);
+      const write = await folder.keep(workId, said, by);
       if (write) {
         keepLastWrite(lastKey, write);
         toast.show(t(said.kind === 'sentence' ? 'undo.keptJob' : 'undo.kept'), 'success', { label: t('undo.press'), onClick: () => void undo(write), undoes: true }, { offer: lastKey });

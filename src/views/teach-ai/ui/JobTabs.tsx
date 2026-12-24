@@ -13,6 +13,7 @@ import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { MADE_UP_CASES, openQuestions, progressOf, type JobWork, type Progress } from '../model/job-work';
+import type { FirstScreen } from '../model/teach-folder';
 import { NotRead } from './teach-parts';
 
 /** The tab of a job that has no name yet. */
@@ -32,14 +33,16 @@ interface Job {
 
 const jobOf = (work: JobWork, open: string): Job => ({ id: work.id, name: work.name, asks: work.id !== open && openQuestions(work).length > 0, atWork: work.id === open ? null : progressOf(work) });
 
+/** Whether the job without a name has its tab: it is on screen, it works, or something is to be read about it. */
+export const listsNewJob = (isAdding: boolean, first: FirstScreen) => isAdding || first.run !== null || first.trouble !== null;
+
 /** The jobs of the folder, last used first. */
-export function JobTabs({ works, open, isAdding, isBegun, strip, onOpen, onOpenNew }: {
+export function JobTabs({ works, open, isAdding, first, strip, onOpen, onOpenNew }: {
   works: readonly JobWork[];
   /** `NEW_JOB` while the first screen stands. */
   open: string;
   isAdding: boolean;
-  /** The new job's first run goes. */
-  isBegun: boolean;
+  first: FirstScreen;
   strip: RefObject<HTMLDivElement | null>;
   onOpen: (id: string) => void;
   onOpenNew: () => void;
@@ -50,7 +53,7 @@ export function JobTabs({ works, open, isAdding, isBegun, strip, onOpen, onOpenN
     const job = jobOf(work, open);
     return { key: job.id, label: job.name, title: job.name, warning: job.asks, ...say(job.name, job.atWork) };
   });
-  if (isAdding || isBegun) items.push({ key: NEW_JOB, label: t('jobs.new'), ...say(t('jobs.new'), isBegun && !isAdding ? { done: 0, of: MADE_UP_CASES } : null) });
+  if (listsNewJob(isAdding, first)) items.push({ key: NEW_JOB, label: t('jobs.new'), warning: first.trouble !== null && !isAdding, ...say(t('jobs.new'), first.run && !isAdding ? { done: 0, of: MADE_UP_CASES } : null) });
   return (
     <div ref={strip} className="flex h-full min-w-0 items-stretch">
       <TabBar
@@ -168,7 +171,7 @@ export function JobsMenu({ works, open, notRead, onOpen }: { works: readonly Job
         {notRead.length > 0 ? (
           <>
             <div className={menuRule('app')} />
-            <NotRead paths={notRead} className="px-2.5 py-1.5" />
+            <NotRead paths={notRead} className="flex-col items-start px-2.5 py-1.5" />
           </>
         ) : null}
       </Surface>

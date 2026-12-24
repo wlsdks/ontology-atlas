@@ -12,7 +12,7 @@ import { parseStoredJson, readStoredText, writeStoredJson } from './preference-s
 const KEY = 'ontology-atlas:taught-jobs:v1';
 
 export interface TaughtJobPreference {
-  /** The name every answer is signed with; `null` until the first one. */
+  /** The person's own name, which every answer is signed with; `null` until the first one, and after its Undo. */
   signs: string | null;
   /** The jobs' paths in the folder, last used first, composed. */
   used: readonly string[];
@@ -60,7 +60,7 @@ function write(rootPath: string, change: Partial<TaughtJobPreference>): void {
   notifyPreferenceChange();
 }
 
-export function keepSignature(rootPath: string, signs: string): void {
+export function keepSignature(rootPath: string, signs: string | null): void {
   write(rootPath, { signs });
 }
 
