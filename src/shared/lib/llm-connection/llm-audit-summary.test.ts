@@ -132,4 +132,15 @@ describe('audit count and tail reader', () => {
       total: 1, entries: [entry(0, { at: 'now', question: null, tools: [], durationMs: null })],
     });
   });
+
+  it('keeps the order of the file when closing lines push the first ones out of the tail', async () => {
+    const line = (at: string, embed?: Record<string, unknown>) => JSON.stringify({ v: 1, at, provider: 'local', ...(embed ? { embed } : {}) });
+    source(streamed([
+      line('1', { run: 'a', phase: 'start' }), line('2', { run: 'a', phase: 'close' }),
+      line('3', { run: 'b', phase: 'start' }), line('4', { run: 'b', phase: 'close' }), line('5'),
+    ].join('\n')));
+    const read = await readLlmAuditSummary(vault, { limit: 4 });
+    expect(read.total).toBe(3);
+    expect(read.entries.map(({ at }) => at)).toEqual(['2', '4', '5']);
+  });
 });
