@@ -23,9 +23,15 @@ function firstUse(found: Iterable<readonly [name: string, file: string]>): Map<s
 }
 
 describe('the names the page and the app share', () => {
-  it('every command a bridge calls is one the app registers', () => {
+  it('every command a bridge calls is one the app registers or an operation it answers', () => {
     const handlers = /generate_handler!\[([\s\S]*?)\]\)/.exec(read('src-tauri/src/lib.rs'))?.[1] ?? '';
-    const registered = new Set([...handlers.replace(/\/\/.*|#\[[^\]]*\]/g, '').matchAll(/(\w+)\s*(?:,|$)/gm)].map((match) => match[1]));
+    const commands = [...handlers.replace(/\/\/.*|#\[[^\]]*\]/g, '').matchAll(/(\w+)\s*(?:,|$)/gm)].map((match) => match[1]);
+    // An operation answers under its own name; `structure_rules` holds that the catalogue lists each one.
+    const operations = repositoryFiles(['src-tauri/src'])
+      .filter((file) => /\/operations\/\w+\.rs$/.test(file))
+      .flatMap((file) => [...read(file).matchAll(/^ +const NAME: &'static str = "(\w+)";/gm)].map((match) => match[1]));
+    expect(operations.length, 'found no operation, so the scan is broken').toBeGreaterThan(5);
+    const registered = new Set([...commands, ...operations]);
     // A bridge calls `invoke`, or a wrapper of its own around it, with the command as the first argument.
     const called = firstUse(
       page
