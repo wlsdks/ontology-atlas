@@ -79,7 +79,7 @@ fn stored_in(sidecar: &VaultSidecar) -> Result<Stored, SidecarError> {
     reason = "the vault was granted where its command began"
 )]
 pub(super) fn recorded_folders(root: &Path) -> BTreeMap<String, RecordedFolder> {
-    match stored_in(&VaultSidecar::new(root.to_path_buf())) {
+    match stored_in(&VaultSidecar::of_real_path(root.to_path_buf())) {
         Ok(Stored::Own(record, _)) => record.folders,
         Ok(Stored::Absent | Stored::Newer | Stored::Damaged) => BTreeMap::new(),
         Err(error) => {
@@ -100,7 +100,7 @@ fn record_folder(
     bring: &NoteVaultBring,
     placed: &BTreeMap<String, String>,
 ) -> Result<(), String> {
-    let sidecar = VaultSidecar::new(root.to_path_buf());
+    let sidecar = VaultSidecar::of_real_path(root.to_path_buf());
     let mut attempt = 1;
     loop {
         let (mut record, replaces) = match stored_in(&sidecar).map_err(|error| error.to_string())? {

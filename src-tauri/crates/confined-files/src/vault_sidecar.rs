@@ -39,6 +39,7 @@ use std::path::{Path, PathBuf};
 
 use thiserror::Error;
 
+use crate::literal_path::plain_path;
 use crate::modified_time::ModifiedTime;
 use crate::plain_file::{self, FileFacts};
 use crate::real_paths::real_path;
@@ -60,6 +61,8 @@ pub enum Unsafe {
     NotOneName,
     #[error("the vault folder cannot be resolved safely")]
     VaultUnresolvable,
+    #[error("the vault folder was replaced by a link to another folder")]
+    VaultReplaced,
     #[error("the .ontology-atlas folder must be a real folder, not a link or junction")]
     FolderIsLink,
     #[error("the .ontology-atlas folder cannot be resolved safely")]
@@ -130,10 +133,20 @@ pub struct StoredTail {
     pub revision: Revision,
 }
 
+/// What the path a sidecar was given says of its vault.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Named {
+    /// The vault is wherever the path leads each time.
+    ByAnyPath,
+    /// The path was resolved, and the folder judged by it.
+    ByItsRealPath,
+}
+
 /// The sidecar folder of one vault, or one folder directly below it.
 #[derive(Debug, Clone)]
 pub struct VaultSidecar {
     vault: PathBuf,
+    named: Named,
     below: Option<&'static str>,
 }
 
@@ -208,7 +221,20 @@ fn plain_facts(file: &File) -> Result<FileFacts, SidecarError> {
 
 impl VaultSidecar {
     pub fn new(vault: PathBuf) -> Self {
-        Self { vault, below: None }
+        Self {
+            vault,
+            named: Named::ByAnyPath,
+            below: None,
+        }
+    }
+
+    /// The sidecar of the vault whose real path is `vault`, in either spelling Windows has: once
+    /// that path leads elsewhere, every use is refused.
+    pub fn of_real_path(vault: PathBuf) -> Self {
+        Self {
+            named: Named::ByItsRealPath,
+            ..Self::new(vault)
+        }
     }
 
     /// The folder `name` directly below `.ontology-atlas`, held to the same rules as the folder
@@ -216,8 +242,8 @@ impl VaultSidecar {
     #[must_use]
     pub fn below(&self, name: &'static str) -> Self {
         Self {
-            vault: self.vault.clone(),
             below: Some(name),
+            ..self.clone()
         }
     }
 
@@ -254,6 +280,9 @@ impl VaultSidecar {
     /// does not exist and `create` is false.
     fn folder(&self, create: bool) -> Result<Option<PathBuf>, SidecarError> {
         let root = real_path(&self.vault).map_err(|_| Unsafe::VaultUnresolvable)?;
+        if self.named == Named::ByItsRealPath && plain_path(&root) != plain_path(&self.vault) {
+            return Err(Unsafe::VaultReplaced.into());
+        }
         let Some(sidecar) = Self::checked_child(&root, SIDECAR_FOLDER, create)? else {
             return Ok(None);
         };

@@ -34,7 +34,7 @@ fn now_ms() -> i64 {
     reason = "the vault was granted where its command began"
 )]
 fn read_record(vault: &VaultRoot, now_ms: i64) -> MapAnalysisRecordState {
-    let sidecar = VaultSidecar::new(vault.path().to_path_buf());
+    let sidecar = VaultSidecar::of_real_path(vault.path().to_path_buf());
     let mut attempt = 1;
     loop {
         match sidecar.read_tail(RECORD_FILE, READ_MAX_BYTES) {

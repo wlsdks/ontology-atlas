@@ -108,7 +108,7 @@ fn write_library_collections_blocking(
     }
     // The page names the folder: only one the person granted gets a sidecar made in it.
     let root = canonical_root(&root_path)?;
-    ::confined_files::VaultSidecar::new(root)
+    ::confined_files::VaultSidecar::of_real_path(root)
         .create_folder()
         .map_err(|error| error.to_string())?;
     let over = expected_content.map_or(Over::NewFile, |text| Over::Bytes(text.as_bytes()));

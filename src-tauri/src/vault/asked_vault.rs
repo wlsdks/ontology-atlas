@@ -41,7 +41,7 @@ impl GrantedVault {
         reason = "the one place a named vault's records are opened from, once it is granted"
     )]
     pub(super) fn sidecar(&self) -> VaultSidecar {
-        VaultSidecar::new(self.0.clone())
+        VaultSidecar::of_real_path(self.0.clone())
     }
 
     /// What `read` makes of the record `name`, once more when the file was cut under it: a writer that
@@ -163,6 +163,29 @@ mod tests {
         let (told, reads) = read_with_cuts(9);
         assert!(matches!(told, Err(SidecarError::Changed(_))), "{told:?}");
         assert_eq!(reads, 2);
+    }
+
+    /// The folder is granted by its real path, so one put behind it since was never granted.
+    #[cfg(unix)]
+    #[test]
+    fn a_granted_vault_swapped_for_a_link_is_not_followed() {
+        let base = TestFolder::canonical("asked-vault-swapped");
+        let (vault, elsewhere) = (base.join("vault"), base.join("elsewhere"));
+        for folder in [&vault, &elsewhere] {
+            std::fs::create_dir_all(folder.join(".ontology-atlas")).unwrap();
+            std::fs::write(folder.join(".ontology-atlas/log.jsonl"), "x\n").unwrap();
+        }
+        let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+        let granted = asked(&vault).granted().unwrap();
+        assert_eq!(granted.sidecar().count_lines("log.jsonl").unwrap(), 1);
+
+        std::fs::rename(&vault, base.join("moved")).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, &vault).unwrap();
+        let read = granted.sidecar().count_lines("log.jsonl");
+        assert!(
+            read.is_err(),
+            "[R-VAL-5] a folder nobody granted was read: {read:?}"
+        );
     }
 
     #[test]
