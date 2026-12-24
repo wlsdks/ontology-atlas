@@ -27,7 +27,14 @@ so it is truth by Atlas's own rule). After a restart nothing is replayed: source
 
 Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and-budgets.md).
 
-## 1. What is wrong today
+**What runs today.** Queries, fetches, cues and acts, through one dispatcher and one door. No signal, topic,
+revision or hub exists (S08, refused until a number reopens it), no observation or gap (nothing folds them),
+and no stream with a bound (S16). An act's offer is its request id, its answers are kept in memory for ten
+minutes, and after a restart a line without an ending is told in Needs you
+([acts.md](acts.md), section 4): what this file says of receipts, `Unsettled` and an owner that settles an act
+is the plan beyond that.
+
+## 1. What was wrong on 2026-12-21
 
 | Fault | Evidence |
 |---|---|
@@ -36,12 +43,12 @@ Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and
 | A stream to the page has no bound. A message over 8,192 bytes waits in a map with no size limit until the page fetches it, and `send` does not wait | VERIFIED `tauri-2.11.6/src/ipc/channel.rs:37,48,71,326` (the same code at `tauri-2.13.1`: `:36,47,87,458`) |
 | A conversation pumps every line of the agent into that map, unasked, and a line may be 16 MiB | VERIFIED `acp/session.rs:595-631` (the send is `:617`); N21 |
 | A send that timed out is reported as failed while it may still arrive | VERIFIED `acp/session.rs:216-218` answers `write-timeout`; the writer skips only a line it has not started (`:63`) and may be inside `write_all` for this one (`:66-70`) |
-| Three logs of acts with three shapes | N12 |
+| Three logs of acts with three shapes | N12; the app's own became one with S10 and S11 |
 | A conversation's open card exists only in the page, so a reload loses the edge | VERIFIED `src/shared/lib/agent-chat/chat-waits.ts:13-17` ("A conversation's session lives inside its screen") |
 
-What is right today and is kept: a write names the version it was shown (`expected_mtime`,
-`patch_concept(expected_revision)`); cleanup's log writes one line before an act and one after
-(VERIFIED `work_status/cleanup/act_log.rs:1-2`); the folder watcher answers a burst it cannot follow
+What was right and is kept: a write names the version it was shown (`expected_mtime`,
+`patch_concept(expected_revision)`); cleanup's log wrote one line before an act and one after,
+as the act log does now; the folder watcher answers a burst it cannot follow
 with a `reset` instead of a partial list (`.claude/rules/surfaces.md`, "Folder watch").
 
 ## 2. The five kinds
@@ -113,9 +120,9 @@ The lane's result type and a suite.
 A lane stamps each observation with the awake clock and the wall clock as it arrives (I17). An owner
 folds it into its present. Three rules make the fold safe:
 
-1. **R-EVT-3. The same observation twice gives the same present.** Reasons, dirty marks and tracked keys are
+1. **R-EVT-3. Withdrawn until an owner folds observations: The same observation twice gives the same present.** Reasons, dirty marks and tracked keys are
    sets; full reads and lists replace.
-2. **R-EVT-4. Two observations a few milliseconds apart give the same present in either order**, except for
+2. **R-EVT-4. Withdrawn until an owner folds observations: Two observations a few milliseconds apart give the same present in either order**, except for
    pairs on a committed list with the reason each cannot swap (core spec 3.7 already keeps this list
    for hook words; it becomes the resolver's).
 3. **A lost observation gives the same present or unknown, never another definite value.** This is
@@ -151,9 +158,9 @@ rule and no unbounded inbox (I10).
   result line becomes a receipt `Unsettled`.
 - **`Unsettled` is a result.** It means Atlas cannot tell whether the effect happened. The door never
   runs such an act again. An observation or the person closes it.
-- **R-EVT-6. A signal announces the result: the owner whose fact the act changed raises its
+- **R-EVT-6. Withdrawn with S08: A signal announces the result: the owner whose fact the act changed raises its
   revision when it observes the change, never when the act returns.** So a screen redraws from what
-  is true. *Held by.* The door suite.
+  is true. *Would be held by.* The door suite.
 
 ## 6. Signals and the hub
 
@@ -175,10 +182,10 @@ The hub is a table, not a queue.
 - **Revisions restart with the app process.** A subscriber's knowledge is tied to its stream: a new
   stream starts from the present and the old numbers are forgotten.
 
-**R-EVT-7. An owner raises a topic's revision in the same step as the change; revisions only rise,
-and one not newer than the one seen is ignored.** *Held by.* The owner's type and a suite.
-**R-EVT-8. The hub keeps one slot per topic per subscriber, and at most one frame is on its way to a
-page.** *Held by.* A suite: a hundred changes while the subscriber is busy leave one slot.
+**R-EVT-7. Withdrawn with S08: An owner raises a topic's revision in the same step as the change; revisions only rise,
+and one not newer than the one seen is ignored.** *Would be held by.* The owner's type and a suite.
+**R-EVT-8. Withdrawn with S08: The hub keeps one slot per topic per subscriber, and at most one frame is on its way to a
+page.** *Would be held by.* A suite: a hundred changes while the subscriber is busy leave one slot.
 
 
 ## 7. Back-pressure, channel by channel
@@ -206,13 +213,13 @@ Nothing in Atlas waits without a bound for a slower party.
 
 | File | Where | What it is | Read when | Why it is not a second truth |
 |---|---|---|---|---|
-| **Act log** | app data, one file (Q13, R10) | a record: one line before each act, one after | by the person, in the record view; and once at start, to find acts with no result | no fact about the world is ever answered from it. A test reads the code's structure: only the record reader and the door's start step may open it |
+| **Act log** | app data, one file (Q13) | a record: one line before each act, one after | by the person, in the record view; and once at start, to find acts with no result | no fact about the world is ever answered from it. Only `act-door` reads it |
 | **Ledger** | the vault, `.ontology-atlas/` | a file of the vault: what standing jobs reserved and did | by the supervisor, to know what is due and what was reserved | it is a vault file, so it is the truth by Atlas's own rule (`surfaces.md`, "Only the vault is shared") |
 | **A line per live hosted agent** | app data | which worktrees have a hosted agent now | at start, to find keepers and to say what stopped | already one of the things `local-first.md` lets Atlas keep; a cache, for display only: keepers are found from their sockets |
 | Consent and settings | app data, keychain | the person's choices | always | choices are not facts about the world |
 
 **R-EVT-10. Only the record reader and the door's start step open the act log; no fact about the
-world is answered from it.** *Held by.* An architecture test.
+world is answered from it.** *Held by.* Review: the module that reads it is private to `act-door`.
 
 
 **Nothing else is written.** There is no log of observations and no stored status.
@@ -222,8 +229,8 @@ world is answered from it.** *Held by.* An architecture test.
 - *It would not be needed.* Every source can be read again: the process table, Git, the session
   files (which the agent tool keeps), the keeper. After a restart Atlas reads them. What cannot be read again (a hook word that already passed) is lost; the status is `Unknown(Restarted)` until a level source speaks.
 - *It would be a second store.* A log that state is rebuilt from needs replay, trimming and format
-  upgrades, and can disagree with the files. I11's test starts the app with empty app data and gets
-  the same facts.
+  upgrades, and can disagree with the files. A start with empty app data must
+  give the same facts (I11).
 
 ## 9. Where the core spec's parts went
 
@@ -239,9 +246,10 @@ world is answered from it.** *Held by.* An architecture test.
 | `Calls::InOrder` (5.4): the page sends the next call when the last one resolved | kept for one page; with two windows the order is made by the receiving actor's inbox, which is the only place two senders meet |
 | Command (0, 5.3) | split into query, fetch and act; a command that needs the window is a shell command |
 
-Today's seven event names (N20):
+The seven event names (N20), which stand on `named_events` of `shrinking-lists.toml`, and what each becomes if
+S08 is opened again:
 
-| Today | Becomes |
+| Name | Becomes |
 |---|---|
 | `vault-changed`, `vault-index-updated`, `vault-vectors-status`, `harness-improve-changed` | topics, each with a revision, as its domain joins the hub |
 | `install-link-waiting` | a topic; the link itself is already a level Rust keeps |
@@ -349,12 +357,12 @@ keep anything that could disagree with the person's files.
 
 | Alternative | Failure | Cost | Migration | Test | Speed |
 |---|---|---|---|---|---|
-| **A. Keep today's**: three logs, none read back | − a crash between "will do" and the effect leaves no trace the app uses | 0 | ++ | 0 | − each act invents its log (N12) |
+| **A. Keep the three logs of then**, none read back | − a crash between "will do" and the effect leaves no trace the app uses | 0 | ++ | 0 | − each act invents its log (N12) |
 | **B. Nothing on disk** | −− a run that restarts asks again and the act runs twice | ++ | + | + | + |
 | **C. A database of acts, runs and status** | + everything recoverable | − a store to migrate and repair | −− new dependency, new canonical store, against `local-first.md` | 0 | − |
-| **D. One act log read once at start, and the vault's ledger for runs** (chosen) | ++ an unknown result becomes `Unsettled` and is never repeated | + one file trimmed to Q13 | + cleanup's log is already this shape (`act_log.rs:1-2`) | ++ kill the door after the log line in a test; the next start must not repeat | + the door writes the lines; an act's author writes none |
+| **D. One act log read once at start, and the vault's ledger for runs** (chosen; the log is built) | ++ an unknown result becomes `Unsettled` and is never repeated | + one file trimmed to Q13 | + cleanup's log had this shape already | ++ kill the door after the log line in a test; the next start must not repeat | + the door writes the lines; an act's author writes none |
 
-**Evidence.** Cleanup already writes one line before and one after (`act_log.rs:1-2`). The ledger
+**Evidence.** Cleanup already wrote one line before and one after. The ledger
 already reserves a due time before anything is sent (record `0e82da66`; core spec 8.2). Receipts kept
 only in memory (Q12) do not survive the crash they are needed for. SOURCE runtime S2, S25 and S34 state the same rule from another product: a stop or a delivery counts once it can be
 shown, and a send that is not settled is not sent again.
