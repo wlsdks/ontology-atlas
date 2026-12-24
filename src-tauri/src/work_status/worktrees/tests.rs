@@ -21,7 +21,9 @@ use super::{
 };
 #[cfg(unix)]
 use super::{RepositoryRead, known_heads::WORKERS};
-use crate::work_status::agent_processes::{AgentProcess, credit_to_agents, remember, table_of};
+use crate::work_status::agent_processes::{AgentProcess, credit_to_agents, table_of};
+use crate::work_status::agent_roll::{Agents, Left, Program};
+use crate::work_status::fingerprint::admin_fingerprint;
 use machine_facts::{AgentTool, ProcessFacts};
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 use machine_facts::{Known, MachineFacts};
@@ -33,6 +35,13 @@ fn git_arg(path: &Path) -> String {
     text.strip_prefix(r"\\?\")
         .map(str::to_owned)
         .unwrap_or(text)
+}
+
+fn at_work(at_work: Vec<AgentProcess>) -> Agents {
+    Agents {
+        at_work,
+        left: vec![],
+    }
 }
 
 fn unhurried() -> Budget {
@@ -100,7 +109,7 @@ impl Repo {
     }
 
     fn rows(&self) -> Vec<WorktreeRow> {
-        read_repository(&self.main, &[], &[], &unhurried())
+        read_repository(&self.main, &[], &Agents::default(), &unhurried())
             .expect("repository reads")
             .rows
     }
@@ -538,7 +547,8 @@ fn every_worktree_the_listing_reports_has_a_row() {
     );
 
     let started = std::time::Instant::now();
-    let read = read_repository(&repo.main, &[], &[], &unhurried()).expect("repository reads");
+    let read = read_repository(&repo.main, &[], &Agents::default(), &unhurried())
+        .expect("repository reads");
     let elapsed = started.elapsed();
     assert_eq!(read.rows.len(), expected);
     for index in 0..12 {
@@ -618,11 +628,11 @@ fn an_agent_program_belongs_to_the_deepest_worktree_holding_its_folder() {
     let read = read_repository(
         &repo.main,
         &[],
-        &[
+        &at_work(vec![
             process(7, &inner),
             process(8, &repo.main),
             process(9, &outside),
-        ],
+        ]),
         &unhurried(),
     )
     .expect("repository reads");
@@ -664,7 +674,7 @@ fn a_running_program_named_codex_is_found_in_its_worktree() {
     let read = read_repository(
         &repo.main,
         &[],
-        &credit_to_agents(&table, &[]),
+        &at_work(credit_to_agents(&table, &[])),
         &unhurried(),
     )
     .expect("repository reads");
@@ -680,69 +690,67 @@ fn a_running_program_named_codex_is_found_in_its_worktree() {
 }
 
 #[test]
-fn a_remembered_folder_lasts_ninety_seconds_while_its_agent_runs() {
-    use std::collections::HashMap;
-    use std::time::{Duration, Instant};
-    let process = |pid, started_at, folder: &str| AgentProcess {
-        pid,
+fn an_agent_that_left_is_told_once_in_each_worktree_it_worked_in() {
+    let repo = Repo::new("process-left");
+    let nested = repo.worktree("feat/left");
+    let left = |folder: PathBuf, last_here_ms| Left {
+        agent: AgentProcess {
+            pid: 7,
+            tool: AgentTool::ClaudeCode,
+            started_at: Some(1),
+            folder,
+            terminal: None,
+        },
+        last_here_ms,
+        program: Program::Ended,
+    };
+    let outside = Agents {
+        at_work: vec![],
+        left: vec![
+            left(nested.join("src"), 30),
+            left(repo.main.clone(), 20),
+            left(nested, 10),
+        ],
+    };
+    let read = read_repository(&repo.main, &[], &outside, &unhurried()).expect("repository reads");
+    let told = |row: &WorktreeRow| serde_json::to_value(row).unwrap()["leftAgents"].clone();
+    let one = |last_here_ms| {
+        serde_json::json!([{
+            "pid": 7, "tool": "claudeCode", "startedAt": 1, "lastHereMs": last_here_ms,
+            "program": "ended",
+        }])
+    };
+    assert_eq!(told(row(&read.rows, "feat/left")), one(30));
+    let main = read.rows.iter().find(|row| row.main_checkout).unwrap();
+    assert_eq!(told(main), one(20));
+}
+
+#[test]
+fn the_fingerprint_moves_when_an_agent_leaves_and_again_when_its_program_ends() {
+    let repo = Repo::new("process-left-digest");
+    let codex = AgentProcess {
+        pid: 7,
         tool: AgentTool::Codex,
-        started_at: Some(started_at),
-        folder: PathBuf::from(folder),
+        started_at: Some(1),
+        folder: repo.main.clone(),
         terminal: None,
     };
-    let alive: HashMap<u32, Option<i64>> = [(1, Some(100)), (2, Some(999))].into();
-    let start = Instant::now();
-    let mut recent = vec![];
-    let seen = remember(
-        &mut recent,
-        vec![
-            process(1, 100, "/wt/a"),
-            process(2, 200, "/wt/b"),
-            process(1, 100, "/wt/gone"),
-        ],
-        &alive,
-        start,
-        |_| true,
-    );
-    assert_eq!(seen.len(), 3);
-    let folders = |list: Vec<AgentProcess>| {
-        list.into_iter()
-            .map(|p| p.folder.to_string_lossy().into_owned())
-            .collect::<Vec<_>>()
+    let digest = |agents: &Agents| admin_fingerprint(&repo.main, agents).expect("a digest");
+    let left = |program| {
+        digest(&Agents {
+            at_work: vec![],
+            left: vec![Left {
+                agent: codex.clone(),
+                last_here_ms: 10,
+                program,
+            }],
+        })
     };
-    // 60 s later with nothing live: the agent whose start no longer matches and the removed folder go.
-    let later = remember(
-        &mut recent,
-        vec![],
-        &alive,
-        start + Duration::from_secs(60),
-        |folder| !folder.ends_with("gone"),
-    );
-    assert_eq!(folders(later), vec!["/wt/a"]);
-    // Seen again at 80 s, it outlives the first sighting's grace.
-    remember(
-        &mut recent,
-        vec![process(1, 100, "/wt/a")],
-        &alive,
-        start + Duration::from_secs(80),
-        |_| true,
-    );
-    let held = remember(
-        &mut recent,
-        vec![],
-        &alive,
-        start + Duration::from_secs(160),
-        |_| true,
-    );
-    assert_eq!(folders(held), vec!["/wt/a"]);
-    let expired = remember(
-        &mut recent,
-        vec![],
-        &alive,
-        start + Duration::from_secs(171),
-        |_| true,
-    );
-    assert!(expired.is_empty());
+    let working = digest(&at_work(vec![codex.clone()]));
+    let running = left(Program::Running);
+    assert_eq!(running, left(Program::Running));
+    let ended = left(Program::Ended);
+    assert!(working != running && running != ended && working != ended);
 }
 
 #[test]
@@ -754,13 +762,13 @@ fn work_in_a_removed_nested_worktree_never_falls_to_the_main_checkout() {
     let read = read_repository(
         &repo.main,
         &[],
-        &[AgentProcess {
+        &at_work(vec![AgentProcess {
             pid: 5,
             tool: AgentTool::Codex,
             started_at: Some(1),
             folder: inside,
             terminal: None,
-        }],
+        }]),
         &unhurried(),
     )
     .expect("repository reads");
@@ -772,7 +780,8 @@ fn a_repository_git_refuses_is_not_called_a_folder_without_one() {
     let repo = Repo::new("refused");
     let plain = repo.dir.join("plain");
     fs::create_dir_all(&plain).unwrap();
-    let status = |folder: &Path| read_repository(folder, &[], &[], &unhurried()).err();
+    let status =
+        |folder: &Path| read_repository(folder, &[], &Agents::default(), &unhurried()).err();
     assert_eq!(status(&repo.main), None);
     assert_eq!(status(&plain), Some(Halt::Refused(Unread::NotRepository)));
     let inner = repo.main.join("inner");
@@ -784,7 +793,7 @@ fn a_repository_git_refuses_is_not_called_a_folder_without_one() {
 
 #[cfg(unix)]
 fn read_within(repo: &Repo, limit: Duration) -> RepositoryRead {
-    read_repository(&repo.main, &[], &[], &Budget::of(limit))
+    read_repository(&repo.main, &[], &Agents::default(), &Budget::of(limit))
         .expect("the rest of the board is answered in time")
 }
 
@@ -899,7 +908,7 @@ fn a_late_base_leaves_rows_unknown_and_the_counts_git_gave_kept() {
         repo.git(&repo.main, &["config", "atlas.moved", hung_on]);
         crate::test_git::stand_in::git_that_never_finishes(&stand_ins, hung_on);
         let _installed = crate::test_git::stand_in::install(&stand_ins, budget);
-        read_repository(&repo.main, &[], &[], &Budget::of(budget))
+        read_repository(&repo.main, &[], &Agents::default(), &Budget::of(budget))
     };
     let no_base = without("refs/heads/main").expect("the rows are answered");
     assert_eq!(no_base.base_branch, None);
@@ -1059,7 +1068,7 @@ fn two_conversations_in_one_worktree_both_show() {
             hosted(41, "claude-acp", held.clone()),
             hosted(43, "codex-acp", outside),
         ],
-        &[],
+        &Agents::default(),
         &unhurried(),
     )
     .expect("repository reads");
