@@ -131,7 +131,7 @@ test("a question keeps the offer it was drawn from while the list changes under 
   expect(await places(page)).toEqual(before);
   await setStop(page, { kind: "not-stopped", code: "server-changed" });
   await page.getByTestId("monitor-stop-confirm").click();
-  await expect(outcome(port(page, 3000))).toHaveAttribute("data-status", "changed");
+  await expect(outcome(port(page, 3000))).toHaveAttribute("data-status", "not-stopped");
   expect(await stops(page)).toEqual([11]);
   await expect(port(page, 1420)).toBeVisible();
 });
