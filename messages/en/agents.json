@@ -177,6 +177,8 @@
     "clearKey": "Remove key",
     "localOneAtATime": "The conversation uses one server at a time. Connecting this one disconnects {current}.",
     "auditSummary": "{count, plural, one {# transfer} other {# transfers}} recorded in this folder",
+    "auditNewer": "Not listed here: {count, plural, one {# line} other {# lines}} a newer Atlas wrote, which this Atlas cannot read.",
+    "auditDamaged": "Not listed here: {count, plural, one {# line that is} other {# lines that are}} damaged or cut short. Open the file to see what is left of {count, plural, one {it} other {them}}.",
     "auditRecent": "Latest {count}",
     "auditPurposeJudgment": "Evidence check",
     "jev": {

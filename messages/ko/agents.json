@@ -177,6 +177,8 @@
     "clearKey": "키 지우기",
     "localOneAtATime": "대화에는 서버 하나만 써요. 여기로 바꾸면 {current} 연결은 해제돼요.",
     "auditSummary": "이 폴더에 남긴 전송 기록 {count, plural, other {#건}}",
+    "auditNewer": "여기에 없는 기록: 더 새 Atlas가 쓴 {count}줄은 이 Atlas가 읽지 못해요.",
+    "auditDamaged": "여기에 없는 기록: 손상되었거나 중간에 끊긴 {count}줄은 읽지 못해요. 파일을 열면 남은 내용을 볼 수 있어요.",
     "auditRecent": "최근 {count, plural, other {#건}}",
     "auditPurposeJudgment": "근거 점검",
     "jev": {

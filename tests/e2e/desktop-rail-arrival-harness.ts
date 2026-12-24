@@ -689,8 +689,6 @@ export async function installDesktopRailRuntime(
         },
       };
       const AUDIT = ".ontology-atlas/llm-audit.jsonl";
-      const auditReads = new Map<string, { raw: string; bytes: Uint8Array; cursor: number } | null>();
-      let auditReadId = 0;
       const keys: Record<string, string> = { ...(input.models?.keys ?? {}) };
       let jevKey: string | null = input.models?.jevKey ?? null;
       if (input.models?.audit?.length) {
@@ -1167,42 +1165,6 @@ export async function installDesktopRailRuntime(
             if (!(path in target.files)) return Promise.reject(enoent(path));
             return afterHeldReads([path], () => slow({ text: target.files[path], lastModified: lastModifiedOf(target, path) }));
           }
-          case "audit_read_prepare": {
-            if (auditReads.size) return Promise.reject(new Error("audit-read-failed"));
-            const id = String(++auditReadId);
-            auditReads.set(id, null);
-            return slow(id);
-          }
-          case "audit_read_begin": {
-            const id = String(args.readerId);
-            if (!auditReads.has(id)) return Promise.reject(new Error("audit-read-expired"));
-            if (!(AUDIT in files)) { auditReads.delete(id); return slow({ missing: true, size: 0 }); }
-            const raw = files[AUDIT];
-            const bytes = new TextEncoder().encode(raw);
-            auditReads.set(id, { raw, bytes, cursor: 0 });
-            return slow({ missing: false, size: bytes.length });
-          }
-          case "audit_read_pull": {
-            const read = auditReads.get(String(args.readerId));
-            if (!read) return Promise.reject(new Error("audit-read-expired"));
-            if (files[AUDIT] !== read.raw) return Promise.reject(new Error("audit-read-changed"));
-            if (args.cursor !== read.cursor) return Promise.reject(new Error("audit-read-failed"));
-            const bytes = read.bytes.slice(read.cursor, read.cursor + 1048576);
-            read.cursor += bytes.length;
-            return slow(bytes.buffer);
-          }
-          case "audit_read_finish": {
-            const id = String(args.readerId);
-            const read = auditReads.get(id);
-            auditReads.delete(id);
-            if (!read) return Promise.reject(new Error("audit-read-expired"));
-            if (files[AUDIT] !== read.raw) return Promise.reject(new Error("audit-read-changed"));
-            if (read.cursor !== read.bytes.length) return Promise.reject(new Error("audit-read-failed"));
-            return slow(null);
-          }
-          case "audit_read_cancel":
-            auditReads.delete(String(args.readerId));
-            return slow(null);
           case "read_vault_binary_file": {
             if (!target) return gone();
             const path = relative(args.relativePath);
@@ -1264,13 +1226,14 @@ export async function installDesktopRailRuntime(
               return "ok" in answered ? slow(answered.ok) : Promise.reject(answered.error);
             });
           }
-          case "vault_activity_log": {
+          case "vault_activity_log":
+          case "vault_sent_log": {
             const vaultPath = String(args.vaultPath);
             if ((input.ungrantedFolders ?? []).includes(vaultPath)) return Promise.reject({ code: "vault-root-not-granted", class: "not-allowed", retry: { kind: "never" } });
             const vault = servedAt(vaultPath);
             if (!vault) return Promise.reject({ code: "vault-missing", class: "outside", retry: { kind: "ask" } });
-            const path = ".ontology-atlas/activity.jsonl";
-            if (!(path in vault.files)) return slow({ kind: "absent" });
+            const [path, whenAbsent] = command === "vault_sent_log" ? [AUDIT, { rows: [], total: 0, newer: 0, damaged: 0 }] : [".ontology-atlas/activity.jsonl", { kind: "absent" }];
+            if (!(path in vault.files)) return slow(whenAbsent);
             return (window as unknown as { __readSourceText: ReadSourceText })
               .__readSourceText({ command, content: vault.files[path] })
               .then((answered) => ("ok" in answered ? slow(answered.ok) : Promise.reject(answered.error)));

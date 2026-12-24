@@ -25,7 +25,6 @@ mod agent_setup;
 mod agent_undo;
 mod analysis_archive;
 mod app_shell;
-mod audit_read;
 mod automations;
 mod blocking;
 mod child_process;
@@ -566,11 +565,6 @@ pub fn run() {
             organization::hand::organization_add_reading,
             organization::hand::organization_set_target,
             organization::hand::organization_undo_hand_write,
-            audit_read::audit_read_prepare,
-            audit_read::audit_read_begin,
-            audit_read::audit_read_pull,
-            audit_read::audit_read_finish,
-            audit_read::audit_read_cancel,
             vault::write::write_vault_text_file,
             vault_agent_tools::vault_agent_apply_held,
             vault_agent_tools::vault_agent_tools_close,
@@ -747,7 +741,6 @@ pub fn run() {
     app.run(|app_handle, event| {
         let unfinished = shut_down(shutdown_for(&event), || {
             llm::agent_turn::command::end_window(None);
-            audit_read::cancel_owner(None);
             vault::vectors::stop_all_on_exit();
             automations::map_check::stop_all_on_exit();
             terminate_all_acp_sessions(app_handle);
@@ -841,7 +834,6 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             ..
         } => {
             llm::agent_turn::command::end_window(Some(&label));
-            audit_read::cancel_owner(Some(&label));
             app_handle
                 .state::<open_vault::session::HeldFolders>()
                 .forget_window(&label);

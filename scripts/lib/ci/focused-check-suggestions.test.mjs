@@ -551,7 +551,7 @@ describe('focused check suggestions', () => {
 
   it('runs the native bridge tests and the readiness check for every native vault bridge file, a security surface', () => {
     const folder = 'src/shared/lib/vault-folder/native-vault';
-    for (const name of ['tauri-vault-files', 'tauri-library-sources', 'tauri-audit-source']) {
+    for (const name of ['tauri-vault-files', 'tauri-library-sources', 'tauri-map-analysis-record']) {
       const path = `${folder}/${name}.ts`;
       assert.ok(existsSync(path), path);
       const suggested = suggestFocusedChecks([path]);

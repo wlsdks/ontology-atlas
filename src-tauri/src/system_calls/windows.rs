@@ -12,7 +12,7 @@ use windows_sys::Win32::Storage::FileSystem::{
     GetFileInformationByHandle, GetFileInformationByHandleEx, GetFinalPathNameByHandleW,
     LOCKFILE_EXCLUSIVE_LOCK, LOCKFILE_FAIL_IMMEDIATELY, LockFileEx,
 };
-use windows_sys::Win32::System::IO::{DeviceIoControl, OVERLAPPED, OVERLAPPED_0, OVERLAPPED_0_0};
+use windows_sys::Win32::System::IO::{OVERLAPPED, OVERLAPPED_0, OVERLAPPED_0_0};
 
 /// `GetFileInformationByHandle`: volume serial, file index, link count and attributes.
 /// `MetadataExt` keeps these behind an unstable feature.
@@ -111,32 +111,6 @@ pub(crate) fn try_lock_byte(file: &File, offset: u64) -> io::Result<bool> {
     } else {
         Err(error)
     }
-}
-
-/// `FSCTL_READ_FILE_USN_DATA`, spelled out to avoid a second `windows-sys` feature.
-const FSCTL_READ_FILE_USN_DATA: u32 = 0x0009_00EB;
-
-/// The file's USN record as 64 little-endian words and the number of bytes the call wrote, or
-/// `None` where the volume keeps no journal.
-pub(crate) fn usn_record(file: &File) -> Option<([u64; 64], usize)> {
-    let mut record = [0u64; 64];
-    let mut returned = 0u32;
-    let capacity = u32::try_from(std::mem::size_of_val(&record)).unwrap_or(0);
-    // SAFETY: the handle is open for the call, there is no input buffer, and the output buffer
-    // holds `capacity` bytes, the size the call is told.
-    let ok = unsafe {
-        DeviceIoControl(
-            file.as_raw_handle(),
-            FSCTL_READ_FILE_USN_DATA,
-            std::ptr::null(),
-            0,
-            record.as_mut_ptr().cast(),
-            capacity,
-            &raw mut returned,
-            std::ptr::null_mut(),
-        )
-    };
-    (ok != 0).then_some((record, returned as usize))
 }
 
 /// Puts the calling thread in background mode (lower CPU and I/O priority). False when the
