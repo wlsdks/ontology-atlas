@@ -121,7 +121,8 @@ of the three can be there without the others. S10 adds the word `act`.
 `operations.rs`, and `pnpm conflicts:resolve` writes the page's types again. Keeping both sides can
 also bring back a line the other branch took out, or keep one twice: T1 then names the line, and the
 compiler refuses it. GitHub merges on its server and may not read that attribute, so the second
-branch takes `main` in before it lands.
+branch takes `main` in before it lands. The page's list of features merges the same way, under a T1 of its
+own (`feature-list.contract.test.ts`).
 
 **To take one out**: delete its line, `operations/<name>.rs` and `operations/<name>_tests.rs`, then
 run `pnpm catalogue:check -- --write`. What still names it fails: a typed call, or a sentence for a

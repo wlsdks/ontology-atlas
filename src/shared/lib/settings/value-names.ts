@@ -1,4 +1,4 @@
-import type { SettingValueName } from './settings-catalog-entry';
+import type { SettingValueName } from './settings-entry';
 
 /** Names a string value by the message `${prefix}.${value}`; another value has no name. */
 export function choiceName(prefix: string): (value: unknown) => SettingValueName | null {

@@ -1,7 +1,7 @@
 /** Message catalogues and locale routing. */
 
-/** A part, or the composite a pre-split branch still tracks. */
-const MESSAGE_CATALOGUE = /^messages\/(?:[^/]+\/)?[^/]+\.json$/;
+/** A part, there or in a feature's own folder, or the composite a pre-split branch still tracks. */
+const MESSAGE_CATALOGUE = /^(?:src\/features\/[^/]+\/)?messages\/(?:[^/]+\/)?[^/]+\.json$/;
 
 export const rules = [
   {

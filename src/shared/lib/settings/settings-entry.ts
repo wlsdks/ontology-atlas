@@ -1,6 +1,6 @@
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 
-import type { SettingPreference } from '../setting-preference';
+import type { SettingPreference } from './setting-preference';
 
 export type SettingsScope = 'computer' | 'folder' | 'app';
 

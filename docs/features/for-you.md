@@ -168,7 +168,7 @@ Needs input), and the waiting count stays on its tile.
   holds the queue, the stage and the keys, `ui/ForYouQueue.tsx`,
   `ui/ForYouStage.tsx` and `ui/ForYouCalm.tsx` draw them, and
   `ui/harness-text.ts` reads Improve's catalogue as Improve does).
-- Atlas asks: `chatWaits` (`src/features/agent-attention/model/chat-waits.ts`),
+- Atlas asks: `chatWaits` (`src/shared/lib/agent-chat/chat-waits.ts`),
   published by each dock's conversation panel; only waits of the open folder
   are listed.
 - The answer: `answerTurns` and `useUnverifiedConversation` (`src/widgets/acp-chat-panel/`) hold the

@@ -12,7 +12,19 @@ import type { AppLocale } from '@/i18n/locales';
  */
 export type MessageCatalog = Record<string, unknown>;
 
-const namespaceFiles = import.meta.glob<MessageCatalog>('/messages/*/*.json', { import: 'default' });
+const featureFiles = import.meta.glob<MessageCatalog>('/src/features/*/messages/*/*.json', { import: 'default' });
+
+/** By `/messages/<locale>/<namespace>.json`, also where the file stands in a feature's own folder. */
+const namespaceFiles = Object.fromEntries(
+  Object.entries({ ...import.meta.glob<MessageCatalog>('/messages/*/*.json', { import: 'default' }), ...featureFiles }).map(
+    ([file, load]) => [file.slice(file.lastIndexOf('/messages/')), load],
+  ),
+);
+
+/** The words of every feature that keeps its own: the layout's, since a feature's parts stand on every screen. */
+export const FEATURE_NAMESPACES: readonly string[] = [
+  ...new Set(Object.keys(featureFiles).map((file) => file.slice(file.lastIndexOf('/') + 1, -'.json'.length))),
+];
 
 const NO_MESSAGES: MessageCatalog = {};
 const catalogs = new Map<AppLocale, MessageCatalog>();

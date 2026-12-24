@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
-import { chatWaits } from '@/features/agent-attention';
+import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import { useCommittedSearchText } from '@/shared/lib/navigation/use-committed-address';

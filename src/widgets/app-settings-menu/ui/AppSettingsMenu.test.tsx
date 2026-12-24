@@ -42,6 +42,16 @@ function reportTriggerLayout() {
   });
 }
 
+const lateGroup = vi.hoisted(() => ({ arrive: () => undefined as void }));
+vi.mock('@/features/listed', async (importOriginal) => {
+  const { lazy } = await import('react');
+  const group = lazy(() => new Promise<{ default: () => ReactNode }>((resolve) => {
+    lateGroup.arrive = () => resolve({ default: () => <button type="button" data-setting-id="late.row">late row</button> });
+  }));
+  const { FEATURES } = await importOriginal<typeof import('@/features/listed')>();
+  return { FEATURES: [...FEATURES, { id: 'late', settings: { section: 'about', rows: [{ id: 'late.row', labelKey: 'late.row' }], group } }] };
+});
+
 const replay = vi.hoisted(() => ({ asked: vi.fn() }));
 vi.mock('@/shared/lib/map-canvas/growth-replay-request', () => ({ requestGrowthReplay: replay.asked }));
 
@@ -1023,6 +1033,17 @@ describe('AppSettingsMenu changed settings and deep links', () => {
     const row = document.querySelector('[data-setting-id="frame-meter"]');
     await waitFor(() => expect(row).toHaveAttribute('data-setting-landed'));
     expect(row?.contains(document.activeElement)).toBe(true);
+  });
+
+  it('lands on the row of a feature whose group was still loading, once it is drawn', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(() => document.body);
+    render(<AppSettingsMenu mode="no-folder" />);
+    act(() => void requestSettingsOpen({ settingId: 'late.row' }));
+    expect(screen.getByTestId('app-settings-pane-about')).toBeInTheDocument();
+    expect(screen.queryByText('late row')).toBeNull();
+    await act(async () => lateGroup.arrive());
+    expect(screen.getByText('late row')).toHaveAttribute('data-setting-landed');
+    expect(document.activeElement).toBe(screen.getByText('late row'));
   });
 
   it('an unknown setting id opens the sheet on the pane it was on', () => {

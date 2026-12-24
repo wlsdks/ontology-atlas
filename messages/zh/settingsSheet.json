@@ -11,5 +11,8 @@
   "changedDefault": "默认",
   "changedValueAria": "原为 {from}，现在 {to}",
   "rowReset": "恢复",
-  "sectionChanged": "有已更改的设置"
+  "sectionChanged": "有已更改的设置",
+  "groupFailed": "无法显示这些设置。",
+  "groupFailedCaption": "{settings}。其余设置仍可使用。请重试，如果反复出现，请重启 Atlas。",
+  "groupFailedRetry": "重试"
 }

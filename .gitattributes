@@ -18,6 +18,8 @@ public/third-party-licenses.txt linguist-generated=true
 # A line this brings back or keeps twice fails T1 (`structure_rules`) and the compiler.
 src-tauri/src/**/operations.rs merge=union
 src-tauri/crates/*/src/**/operations.rs merge=union
+# So does the page's list of features; `feature-list.contract.test.ts` is its T1.
+src/features/listed/list.ts merge=union
 
 # A gzip golden is bytes with no line ends; marking it binary keeps Git from ever converting it.
 src-tauri/**/*.json.gz binary

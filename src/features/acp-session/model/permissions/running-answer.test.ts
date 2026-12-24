@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { chatWaits } from '@/features/agent-attention/model/chat-waits';
+import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 
 import type { PendingPermission } from './ask-permission';
 import type { AcpPermissionRequest } from './permission-request';

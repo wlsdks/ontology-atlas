@@ -21,7 +21,7 @@ import {
   waitFor,
 } from '@/tests/helpers/acp-chat-panel-harness';
 import { TURN_SILENCE_LIMIT_MS } from '@/features/acp-session/model/turn-liveness';
-import { chatWaits } from '@/features/agent-attention';
+import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import { AcpChatPanel } from './AcpChatPanel';
 
 afterEach(resetPanelHarness);
