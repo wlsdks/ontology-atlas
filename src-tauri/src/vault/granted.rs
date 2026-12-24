@@ -85,11 +85,13 @@ impl GrantedVault {
         relative: &str,
         after_check: impl FnOnce(),
     ) -> Result<(confined_files::HeldFolder, PathBuf), String> {
-        let inside = format!("{relative}/name");
-        let target = scope::resolve_write_target_inside(&self.0.to_string_lossy(), &inside)?;
+        let root_path = self.0.to_string_lossy();
+        let target = scope::resolve_directory_target_inside(&root_path, relative)?;
+        scope::create_directory_inside(&root_path, &target)?;
+        let place = self.existing(relative)?;
         after_check();
-        let (folder, _) = scope::held_parent(&target)?;
-        Ok((folder, target.parent().unwrap_or(&target).to_path_buf()))
+        let folder = confined_files::HeldFolder::open(&place).map_err(scope::held_refusal)?;
+        Ok((folder, place))
     }
 
     /// The files Atlas keeps beside its notes.

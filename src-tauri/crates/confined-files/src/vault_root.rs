@@ -240,8 +240,10 @@ impl VaultRoot {
     }
 
     /// The vault whose real path is `path`, in either spelling Windows has: once that path leads
-    /// elsewhere, naming a file and listing the folder are refused. A file named before is read where
-    /// its path leads, as [`ConfinedPath`] keeps no root.
+    /// elsewhere, naming a file and listing the folder are refused. A file named before is read without
+    /// asking again: a link swapped in between takes a program already running as the person, which can
+    /// read the other folder itself, and the next pass lists again. Only a program that may write in
+    /// this folder and not read elsewhere would gain by it.
     pub fn of_real_path(path: &Path) -> Result<Self, VaultRootError> {
         let root = Self {
             named: Named::ByItsRealPath,

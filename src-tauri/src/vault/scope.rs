@@ -379,7 +379,7 @@ fn create_folders_below(
 
 /// A held folder's refusal as the words every vault write answers with.
 #[cfg(windows)]
-fn held_refusal(error: ::confined_files::HeldFolderError) -> String {
+pub(super) fn held_refusal(error: ::confined_files::HeldFolderError) -> String {
     match error {
         ::confined_files::HeldFolderError::Elsewhere { .. } => {
             "resolved path must stay inside the selected vault".to_string()
