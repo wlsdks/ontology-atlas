@@ -18,7 +18,6 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import {
   formatBytes,
   formatCount,
-  formatFigure,
   formatMinutes,
   formatShare,
   formatTokens,
