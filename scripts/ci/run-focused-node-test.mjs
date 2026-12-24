@@ -45,7 +45,7 @@ export function focusedTestTargets(argv) {
   return targets;
 }
 
-export function disallowedReporterOption(argv) {
+function disallowedReporterOption(argv) {
   for (const arg of argv) {
     if (NODE_TEST_REPORTER_OPTIONS.has(arg)) return arg;
     for (const option of NODE_TEST_REPORTER_OPTIONS) {
@@ -55,7 +55,7 @@ export function disallowedReporterOption(argv) {
   return null;
 }
 
-export function disallowedReporterSource({ argv = [], env = process.env } = {}) {
+function disallowedReporterSource({ argv = [], env = process.env } = {}) {
   const argOption = disallowedReporterOption(argv);
   if (argOption) return { option: argOption, source: 'argv' };
   const nodeOptions = String(env.NODE_OPTIONS ?? '');

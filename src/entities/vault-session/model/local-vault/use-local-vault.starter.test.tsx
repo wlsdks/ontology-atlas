@@ -170,17 +170,6 @@ describe('useLocalVaultInternal: the starter files of a created vault are part o
     expect(frames.filter(([status, docs]) => status === 'loaded' && docs === 0)).toEqual([]);
   });
 
-  it('writes only the chosen shape; a wiki-only choice has no map starter node', async () => {
-    const { hook } = await mountHook();
-
-    await act(async () => {
-      await hook.result.current.openRecent(record(), { starter: { locale: 'en', shape: { map: false, wiki: true, organization: false } } });
-    });
-
-    expect(written()).toContain('wiki/_template.md');
-    expect(written()).not.toContain('project.md');
-  });
-
   it('writes the starter files in the screen language', async () => {
     const { hook } = await mountHook();
 

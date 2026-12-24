@@ -8,10 +8,7 @@ impl Repository {
     fn new() -> Self {
         let root = crate::test_folder::TestFolder::new("base-line");
         let repository = Self(root);
-        repository.git(&["init", "-q", "-b", "main"]);
-        repository.git(&["config", "user.name", "fixture"]);
-        repository.git(&["config", "user.email", "fixture@example.invalid"]);
-        repository.git(&["config", "commit.gpgsign", "false"]);
+        test_git_settings::repository(&repository.0, &test_git_settings::TESTER);
         repository.commit("base");
         repository
     }
@@ -52,6 +49,7 @@ impl Repository {
                 .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
         };
         merged_line(&read)
+            .map(|(line, _)| line)
             .unwrap()
             .map(|line| (line.branch, line.reference))
     }

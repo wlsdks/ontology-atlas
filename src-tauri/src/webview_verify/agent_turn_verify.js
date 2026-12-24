@@ -125,7 +125,6 @@
       answer: all("agent-answer", turn).map(text).join(" "),
       citations: all("agent-citation-chip", turn).map(text),
       notices: all("agent-notice", turn).map(text),
-      footer: text(all("agent-turn-footer", turn)[0]),
     };
   }
 

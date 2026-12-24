@@ -66,7 +66,7 @@ describe('whereRows', () => {
     expect(whereKindTabs('claude-code', withHome)[0]).toEqual({ kind: 'hooks', count: 7 });
   });
 
-  it('gives permission rules their counts and never their text', () => {
+  it('counts the permission rules of each file', () => {
     const project = whereRows({ tool: 'claude-code', kind: 'permissions', platform: 'macos', scopes, listed: null, repositoryWord: 'repo' })
       .find((row) => row.key === 'project');
     expect(project?.count).toEqual({ kind: 'message', message: { key: 'permissionDeny', values: { count: 3 } } });

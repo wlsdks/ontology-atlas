@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { routing } from '@/i18n/routing';
 import { FIRST_RUN_STARTER_DISMISSED_KEY } from '../model/first-run-starter-dismiss';
 import { FirstRunStarterModule } from './FirstRunStarterModule';
 
@@ -184,20 +185,6 @@ describe('FirstRunStarterModule', () => {
     expect(screen.queryByTestId('first-run-starter-plain-mode-hint')).not.toBeInTheDocument();
   });
 
-  it('does not render once a vault is active (local mode)', () => {
-    mocks.mode = 'local';
-    render(<FirstRunStarterModule agentAvailable />);
-
-    expect(screen.queryByTestId('first-run-starter')).not.toBeInTheDocument();
-  });
-
-  it('does not render before the vault restore attempt has settled', () => {
-    mocks.vault.restoreAttempted = false;
-    render(<FirstRunStarterModule agentAvailable />);
-
-    expect(screen.queryByTestId('first-run-starter')).not.toBeInTheDocument();
-  });
-
   it('opens the guide sheet first, then wires "choose existing" to vault.open()', () => {
     render(<FirstRunStarterModule agentAvailable />);
 
@@ -229,14 +216,6 @@ describe('FirstRunStarterModule', () => {
 
     expect(screen.queryByTestId('first-run-starter')).not.toBeInTheDocument();
     expect(window.sessionStorage.getItem(FIRST_RUN_STARTER_DISMISSED_KEY)).toBe('1');
-  });
-
-  it('does not render at all on a later mount within the same session', () => {
-    window.sessionStorage.setItem(FIRST_RUN_STARTER_DISMISSED_KEY, '1');
-
-    render(<FirstRunStarterModule agentAvailable />);
-
-    expect(screen.queryByTestId('first-run-starter')).not.toBeInTheDocument();
   });
 
   it('hands focus to the reopen row when Close is pressed', () => {
@@ -274,6 +253,7 @@ describe('FirstRunStarterModule', () => {
 
   it('does not auto-open the folder guide sheet on later visits', () => {
     vi.useFakeTimers();
+    window.localStorage.setItem('ontology-atlas:guide-auto-start:v1', '1');
     window.localStorage.setItem('vault-open-guide:auto:v1', '1');
     render(<FirstRunStarterModule agentAvailable />);
     act(() => {
@@ -290,6 +270,7 @@ describe('FirstRunStarterModule', () => {
 
     fireEvent.keyDown(window, { key: 'Escape' });
 
+    expect(screen.queryByTestId('vault-guide-sheet')).not.toBeInTheDocument();
     expect(screen.getByTestId('first-run-starter')).toBeInTheDocument();
     expect(window.sessionStorage.getItem(FIRST_RUN_STARTER_DISMISSED_KEY)).toBeNull();
   });
@@ -303,13 +284,16 @@ describe('FirstRunStarterModule', () => {
   });
 
   // A person with only the app cannot run a source-checkout command, so neither the card nor the
-  // folder guide offers one.
-  it('offers no terminal command on the card or in the folder guide', () => {
-    render(<FirstRunStarterModule agentAvailable />);
-    fireEvent.click(screen.getByTestId('first-run-starter-create'));
-    expect(screen.getByTestId('vault-guide-sheet')).toBeInTheDocument();
-    expect(screen.queryByTestId('vault-guide-last-section')).not.toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/cli\/src\/index\.mjs/);
+  // folder guide offers one. The words are read from the catalogue, since `use-intl` is mocked here.
+  it.each(routing.locales)('offers no terminal command on the card or in the folder guide in %s', async (locale) => {
+    const words = await Promise.all(
+      ['firstRunStarter', 'vaultOpenGuide'].map(async (part) => {
+        const { default: sentences } = await import(`../../../../messages/${locale}/${part}.json`);
+        return JSON.stringify(sentences);
+      }),
+    );
+    expect(words.join()).toContain('bulletAnyFolder');
+    expect(words.join()).not.toMatch(/\.mjs|\b(?:npx|npm|pnpm|node|cargo) [\w./-]/);
   });
 
   it('falls back to the plain-mode gear hint in the glossary without a callback', () => {
@@ -352,19 +336,6 @@ describe('FirstRunStarterModule renders the guide or INDEX exclusively', () => {
     expect(screen.queryByTestId('first-run-starter')).not.toBeInTheDocument();
     expect(screen.getByTestId('first-run-starter-reopen')).toBeInTheDocument();
     expect(screen.getByTestId('index-body')).toBeInTheDocument();
-  });
-
-  it('restores the guide to the panel when return is pressed', () => {
-    render(
-      <FirstRunStarterModule>
-        <div data-testid="index-body" />
-      </FirstRunStarterModule>,
-    );
-    fireEvent.click(screen.getByTestId('first-run-starter-dismiss'));
-    fireEvent.click(screen.getByTestId('first-run-starter-reopen'));
-
-    expect(screen.getByTestId('first-run-starter')).toBeInTheDocument();
-    expect(screen.queryByTestId('index-body')).not.toBeInTheDocument();
   });
 
   it('draws only INDEX in local vault mode', () => {

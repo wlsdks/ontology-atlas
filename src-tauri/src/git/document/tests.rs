@@ -53,7 +53,11 @@ fn a_restore_waits_for_a_merge_git_stopped_in_the_middle_of() {
             };
             let refused = restore(name, &source).unwrap_err();
             assert!(
-                refused.starts_with("restore-during-operation"),
+                refused.starts_with(if command == "merge" {
+                    "restore-during-merge"
+                } else {
+                    "restore-during-operation"
+                }),
                 "{command} {name}: {refused}"
             );
         }
@@ -661,12 +665,7 @@ fn a_document_that_cannot_be_read_stops_the_restore() {
             String::from_utf8_lossy(&out.stderr)
         );
     };
-    git(&["init", "-q"]);
-    git(&["config", "user.email", "test@example.invalid"]);
-    git(&["config", "user.name", "atlas test"]);
-    git(&["config", "commit.gpgsign", "false"]);
-    // autocrlf would return CRLF and fail a test about identity.
-    git(&["config", "core.autocrlf", "false"]);
+    test_git_settings::repository(&dir, &test_git_settings::TESTER);
     let file = dir.join("orders.md");
     let committed = "---\nuid: 11111111\nslug: domains/orders\n---\n# Orders\n";
     fs::write(&file, committed).unwrap();
@@ -721,11 +720,7 @@ fn restoring_a_document_named_like_a_pattern_leaves_other_documents_alone() {
             String::from_utf8_lossy(&out.stderr)
         );
     };
-    git(&["init", "-q"]);
-    git(&["config", "user.email", "test@example.invalid"]);
-    git(&["config", "user.name", "atlas test"]);
-    git(&["config", "commit.gpgsign", "false"]);
-    git(&["config", "core.autocrlf", "false"]);
+    test_git_settings::repository(&dir, &test_git_settings::TESTER);
     let documents = ["*.md", "docs/mine.md", "docs/sub/deep.md"];
     let committed = |name: &str| format!("---\nuid: 11111111\nslug: {name}\n---\nsaved\n");
     let edited = |name: &str| format!("---\nuid: 11111111\nslug: {name}\n---\nunsaved\n");

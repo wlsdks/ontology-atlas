@@ -12,9 +12,9 @@ fn ok_outcome() -> AuditOutcome {
     }
 }
 
-/// `reserve` canonicalizes the vault first, so a junction above the log can only
-/// appear after that, in a race. Opening through a path that still holds one
-/// stands in for that moment: only the final-path check can tell.
+/// `reserve` canonicalizes the vault first, so a junction above the log can only appear after that,
+/// in a race. A path that still holds one stands in for that moment: before the log is opened the
+/// folder is refused, and after it only the final-path check can tell.
 #[cfg(windows)]
 #[test]
 fn windows_refuses_a_log_reached_through_an_ancestor_junction() {
@@ -35,16 +35,14 @@ fn windows_refuses_a_log_reached_through_an_ancestor_junction() {
         .map(|_| ())
         .expect_err("a junction above the log must be refused");
     assert!(message.contains("audit-log-tampered"), "{message}");
-    assert!(
-        message.contains("resolves outside"),
-        "the final-path check refuses it: {message}"
-    );
+    assert!(message.contains("replaced by a link"), "{message}");
     let leaked = fs::read(real.join(SIDECAR_DIR).join(AUDIT_FILE)).unwrap_or_default();
     assert!(leaked.is_empty(), "no audit bytes may be written");
-    assert!(
-        open_audit_file(&real).is_ok(),
-        "the same folder by its real path opens"
-    );
+    let (_, file) = open_audit_file(&real).expect("the same folder by its real path opens");
+    let message = ensure_reservation_path(&audit_log_path(&through), &file)
+        .expect_err("the open log is not at the path through the junction");
+    assert!(message.contains("resolves outside"), "{message}");
+    drop(file);
 
     fs::remove_dir(&through).ok();
     fs::remove_dir_all(&parent).ok();

@@ -1,0 +1,180 @@
+[
+  {
+    "answer": {
+      "conflicted": [
+        ".env",
+        "cover.png",
+        "map/orders.md",
+        "src/both.ts",
+        "src/ours-gone.ts",
+        "src/theirs-gone.ts"
+      ],
+      "kept": [],
+      "question": "question",
+      "state": "asks"
+    },
+    "args": {},
+    "state": "every shape"
+  },
+  {
+    "answer": {
+      "conflicted": [
+        "cover.png",
+        "map/orders.md",
+        "src/both.ts",
+        "src/ours-gone.ts",
+        "src/theirs-gone.ts"
+      ],
+      "kept": [],
+      "question": "question",
+      "state": "asks"
+    },
+    "args": {},
+    "state": "some settled"
+  },
+  {
+    "answer": {
+      "conflicted": [
+        "cover.png",
+        "map/orders.md",
+        "src/both.ts",
+        "src/ours-gone.ts",
+        "src/theirs-gone.ts"
+      ],
+      "kept": [],
+      "question": "question",
+      "state": "asks"
+    },
+    "args": {},
+    "state": "all settled"
+  },
+  {
+    "answer": {
+      "conflicted": [
+        "cover.png",
+        "map/orders.md",
+        "src/both.ts",
+        "src/ours-gone.ts",
+        "src/theirs-gone.ts"
+      ],
+      "kept": [
+        "src/clean.ts"
+      ],
+      "question": "question",
+      "state": "asks"
+    },
+    "args": {},
+    "state": "an edit on top of the merge"
+  },
+  {
+    "answer": {
+      "state": "none"
+    },
+    "args": {},
+    "state": "nothing unfinished"
+  },
+  {
+    "answer": {
+      "conflicted": [
+        "a.txt"
+      ],
+      "kept": [],
+      "question": "question",
+      "state": "asks"
+    },
+    "args": {},
+    "state": "Git refuses"
+  },
+  {
+    "answer": {
+      "conflicted": [
+        "a.txt"
+      ],
+      "kept": [],
+      "question": "question",
+      "state": "asks"
+    },
+    "args": {},
+    "state": "the index cannot be put back"
+  },
+  {
+    "answer": {
+      "conflicted": [
+        "a.txt"
+      ],
+      "kept": [],
+      "question": "question",
+      "state": "asks"
+    },
+    "args": {},
+    "state": "another Git holds the lock"
+  },
+  {
+    "answer": {
+      "paths": [
+        "brought.txt"
+      ],
+      "state": "waits"
+    },
+    "args": {},
+    "state": "no room to hold it"
+  },
+  {
+    "answer": {
+      "command": "git merge --abort",
+      "state": "gitTooOld"
+    },
+    "args": {},
+    "state": "a Git before 2.38"
+  },
+  {
+    "answer": {
+      "state": "none"
+    },
+    "args": {},
+    "state": "rebase"
+  },
+  {
+    "answer": {
+      "state": "none"
+    },
+    "args": {},
+    "state": "cherry-pick"
+  },
+  {
+    "answer": {
+      "state": "none"
+    },
+    "args": {},
+    "state": "revert"
+  },
+  {
+    "answer": {
+      "state": "none"
+    },
+    "args": {},
+    "state": "bisect"
+  },
+  {
+    "answer": {
+      "state": "none"
+    },
+    "args": {},
+    "state": "only the list is left"
+  },
+  {
+    "answer": {
+      "state": "none"
+    },
+    "args": {},
+    "state": "patches"
+  },
+  {
+    "answer": {
+      "command": "git merge --abort",
+      "state": "severalHeads"
+    },
+    "args": {},
+    "state": "a merge of two branches at once"
+  }
+]

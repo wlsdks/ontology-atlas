@@ -16,7 +16,7 @@ export function useFollowVaultChanges({
   followBusy,
 }: {
   vaultPath: string | null;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<unknown>;
   followBusy: boolean;
 }) {
   /*

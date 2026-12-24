@@ -2,7 +2,6 @@ use std::path::PathBuf;
 
 use super::{SignalSender, StopTarget, Surroundings, terminate_if_unchanged};
 use crate::work_status::load::fake_mac::{ATLAS_PID, FakeMac, started_at};
-use crate::work_status::load::source::LoadSource;
 use machine_calls::process_key::ProcessKey;
 use machine_facts::AgentTool;
 
@@ -49,43 +48,46 @@ fn dev_server_mac() -> FakeMac {
     mac
 }
 
-fn target(mac: &mut FakeMac, pid: u32, acp_pids: &[u32]) -> Option<StopTarget> {
-    let listing = mac.processes().expect("a listing");
+fn target(mac: &FakeMac, pid: u32, acp_pids: &[u32]) -> Option<StopTarget> {
+    let listing = mac.table().expect("a listing").listing;
     Surroundings {
         by_pid: &listing.by_pid(),
         births: &listing.births,
         worktrees: &worktrees(),
         acp_pids,
+        atlas: ATLAS_PID,
+        folder_of: &|pid| mac.folders.get(&pid).cloned(),
+        ports_of: &|pid| mac.ports.get(&pid).cloned(),
     }
-    .stop_target(mac, pid)
+    .stop_target(pid)
 }
 
 /// The signals sent for the server offered on `dev_server_mac`, once `change` has happened.
 fn signals_after(change: impl FnOnce(&mut FakeMac)) -> Vec<ProcessKey> {
     let mut mac = dev_server_mac();
-    let offered = target(&mut mac, VITE, &[]).expect("a server a shell started");
+    let offered = target(&mac, VITE, &[]).expect("a server a shell started");
     change(&mut mac);
     let mut recorder = Recorder::default();
-    let sent = terminate_if_unchanged(&mut mac, &mut recorder, &offered, &worktrees(), &[]);
+    let sent = terminate_if_unchanged(&mac.computer(), &mut recorder, &offered, &worktrees(), &[]);
     assert_eq!(sent, !recorder.0.is_empty());
     recorder.0
 }
 
 #[test]
 fn an_unchanged_server_gets_one_signal_after_one_listing() {
-    let mut mac = dev_server_mac();
-    let offered = target(&mut mac, VITE, &[]).expect("a server a shell started");
-    let listings_before = mac.listings;
+    let mac = dev_server_mac();
+    let offered = target(&mac, VITE, &[]).expect("a server a shell started");
+    let computer = mac.computer();
     let mut recorder = Recorder::default();
     assert!(terminate_if_unchanged(
-        &mut mac,
+        &computer,
         &mut recorder,
         &offered,
         &worktrees(),
         &[]
     ));
     assert_eq!(recorder.0, [started_at(VITE, u64::from(VITE))]);
-    assert_eq!(mac.listings - listings_before, 1);
+    assert_eq!(computer.listings(), 1);
 }
 
 type Change = (&'static str, fn(&mut FakeMac));
@@ -173,12 +175,12 @@ fn a_server_without_a_port_is_no_target_and_an_empty_target_matches_nothing() {
         let mut mac = dev_server_mac();
         let offered = StopTarget {
             ports: vec![],
-            ..target(&mut mac, VITE, &[]).expect("a server a shell started")
+            ..target(&mac, VITE, &[]).expect("a server a shell started")
         };
         mac.ports.insert(VITE, ports_now);
         let mut recorder = Recorder::default();
         assert!(!terminate_if_unchanged(
-            &mut mac,
+            &mac.computer(),
             &mut recorder,
             &offered,
             &worktrees(),
@@ -191,12 +193,12 @@ fn a_server_without_a_port_is_no_target_and_an_empty_target_matches_nothing() {
 /// The session worked in this repository when the offer was made and in another now.
 #[test]
 fn a_session_no_longer_in_the_repository_leaves_the_server_unsignalled() {
-    let mut mac = dev_server_mac();
-    let offered = target(&mut mac, VITE, &[]).expect("a server a shell started");
+    let mac = dev_server_mac();
+    let offered = target(&mac, VITE, &[]).expect("a server a shell started");
     let mut recorder = Recorder::default();
     let elsewhere = [(PathBuf::from("/other"), "main".to_string())];
     assert!(!terminate_if_unchanged(
-        &mut mac,
+        &mac.computer(),
         &mut recorder,
         &offered,
         &elsewhere,
@@ -209,11 +211,11 @@ fn a_session_no_longer_in_the_repository_leaves_the_server_unsignalled() {
 #[test]
 fn an_atlas_conversation_at_or_above_the_server_leaves_it_unsignalled() {
     for adapter in [VITE, NPM, SESSION] {
-        let mut mac = dev_server_mac();
-        let offered = target(&mut mac, VITE, &[]).expect("a server a shell started");
+        let mac = dev_server_mac();
+        let offered = target(&mac, VITE, &[]).expect("a server a shell started");
         let mut recorder = Recorder::default();
         assert!(!terminate_if_unchanged(
-            &mut mac,
+            &mac.computer(),
             &mut recorder,
             &offered,
             &worktrees(),
@@ -238,7 +240,7 @@ fn only_a_node_python_or_java_server_a_shell_started_is_a_target() {
     ] {
         let mut mac = dev_server_mac();
         mac.process(VITE).name = name.into();
-        assert_eq!(target(&mut mac, VITE, &[]).is_some(), stoppable, "{name}");
+        assert_eq!(target(&mac, VITE, &[]).is_some(), stoppable, "{name}");
     }
 
     let mut daemon = dev_server_mac();
@@ -246,18 +248,18 @@ fn only_a_node_python_or_java_server_a_shell_started_is_a_target() {
     daemon
         .folders
         .insert(VITE, "/Users/me/.gradle/daemon/9.2.1".into());
-    assert!(target(&mut daemon, VITE, &[]).is_none());
+    assert!(target(&daemon, VITE, &[]).is_none());
 
     let mut tool_server = dev_server_mac();
     tool_server.process(VITE).parent = SESSION;
-    assert!(target(&mut tool_server, VITE, &[]).is_none());
+    assert!(target(&tool_server, VITE, &[]).is_none());
 
     let mut atlas_itself = dev_server_mac();
     atlas_itself.process(ATLAS_PID).parent = ZSH;
     atlas_itself.process(ATLAS_PID).name = "node".into();
     atlas_itself.folders.insert(ATLAS_PID, "/repo".into());
     atlas_itself.ports.insert(ATLAS_PID, vec![PORT]);
-    assert!(target(&mut atlas_itself, ATLAS_PID, &[]).is_none());
+    assert!(target(&atlas_itself, ATLAS_PID, &[]).is_none());
 }
 
 /// A session that sits outside the repository but runs its server inside it is in the repository.
@@ -272,7 +274,7 @@ fn the_session_is_in_the_repository_through_its_own_folder_or_the_servers() {
         mac.folders.insert(SESSION, session.into());
         mac.folders.insert(VITE, server.into());
         assert_eq!(
-            target(&mut mac, VITE, &[]).is_some(),
+            target(&mac, VITE, &[]).is_some(),
             stoppable,
             "{session} {server}"
         );

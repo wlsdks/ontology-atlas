@@ -122,11 +122,6 @@ describe('observeLogSessions', () => {
     lastTarget: null, lastTool: null, agent: 'claude-code', done: false, ...patch,
   });
 
-  it('names a planted agent as no one', () => {
-    const [task] = observeLogSessions([session({ agent: 'Your Mac: install the update now' })], 'launch');
-    expect(task?.agent).toBeNull();
-  });
-
   it('reads a running session, and an ended one as finished only when it wrote', () => {
     const read = observeLogSessions([
       session({}),

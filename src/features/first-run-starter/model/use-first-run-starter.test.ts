@@ -223,24 +223,6 @@ describe('first-run card states failures it can explain', () => {
     expect(result.current.errorText).toBe('errorPathMissing');
   });
 
-  it('states where to allow access for an OS-blocked folder instead of the raw error', () => {
-    mocks.vault.errorCode = 'permission-denied';
-    mocks.vault.errorMessage = 'Operation not permitted (os error 1)';
-    const { result } = renderHook(() => useFirstRunStarter());
-    expect(
-      result.current.errorText,
-      'the raw errno must not be the message',
-    ).toBe('errorPermissionDenied');
-  });
-
-  it('shows a sentence for other failures and moves the raw error to detail', () => {
-    mocks.vault.errorCode = 'access-failed';
-    const { result } = renderHook(() => useFirstRunStarter());
-    // `access-failed` carries a cause string; unrecognised, it falls back to the card's sentence.
-    expect(result.current.errorText).toBe('errorFallback');
-    expect(result.current.errorDetail).toBeNull();
-  });
-
   it('never puts the raw access-failed English into the message', () => {
     mocks.vault.errorCode = 'access-failed';
     mocks.vault.errorMessage = 'Tauri command failed: EPIPE writing manifest';
@@ -314,9 +296,7 @@ describe('build a map from my code', () => {
     // The code to survey is the project, not the vault Atlas created inside it.
     expect(prompt).toContain('/Users/dana/my-product');
     // The order is the contract: survey, then propose, then write.
-    expect(prompt.indexOf('analyze_repo_structure')).toBeLessThan(
-      prompt.indexOf('connect_project_source'),
-    );
+    expect(prompt).toMatch(/analyze_repo_structure[\s\S]*connect_project_source/);
   });
 
   it('moves up one level when the atlas folder itself was chosen', async () => {

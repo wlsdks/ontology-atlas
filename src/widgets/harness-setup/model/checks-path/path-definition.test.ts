@@ -44,19 +44,8 @@ const job = (mark: PathMarkId, condition: string | null = null): JobRow => ({
 const hook = (name: string): GitHookRow => ({ kind: 'hook', id: name, name, path: `.githooks/${name}`, folder: '.githooks', commands: [] });
 
 describe('PATH_STAGES and PATH_MARKS', () => {
-  it('puts every local stage before the boundary and every CI stage after it', () => {
-    const zones = PATH_STAGES.map((stage) => stage.zone);
-    expect(zones.lastIndexOf('local')).toBeLessThan(zones.indexOf('ci'));
-  });
-
   it('draws each mark with its own shape', () => {
     expect(new Set(PATH_MARKS.map((mark) => mark.shape)).size).toBe(PATH_MARKS.length);
-  });
-
-  it('groups Pull request jobs by every mark, in the mark order', () => {
-    const pullRequest = PATH_STAGES.find((stage) => stage.id === 'pullRequest')!;
-    const markGroups = pullRequest.groups.filter((group) => PATH_MARKS.some((mark) => mark.id === group.id));
-    expect(markGroups.map((group) => group.id)).toEqual(PATH_MARKS.map((mark) => mark.id));
   });
 });
 

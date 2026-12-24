@@ -283,7 +283,7 @@ export function useSessionRows(rootPath: string | null): { read: SourceRead<ForY
  * every folder read, so a read that failed recovers with the next one.
  */
 export function useHarnessRows(folderStamp: unknown): { read: SourceRead<HarnessImproveProposal>; ledger: ForYouLedger | null; actions: ForYouHarnessActions } {
-  const { root, settled } = useBoundCodeFolder();
+  const { root, unread, settled } = useBoundCodeFolder();
   const { load, actions } = useHarnessImprove(root);
   const { reload, dismiss, restore, keep, undo } = actions;
   const readStamp = useRef(folderStamp);
@@ -307,7 +307,7 @@ export function useHarnessRows(folderStamp: unknown): { read: SourceRead<Harness
     [load],
   );
   if (load.status === 'ready') return { read: { status: 'ready', rows: load.state.proposals }, ledger, actions: harnessActions };
-  if (load.status === 'failed') return { read: { status: 'failed' }, ledger, actions: harnessActions };
+  if (load.status === 'failed' || unread) return { read: { status: 'failed' }, ledger, actions: harnessActions };
   // Until it is known which code folder is connected, no folder is not the answer.
   if (load.status === 'loading' || !settled) return { read: { status: 'pending' }, ledger, actions: harnessActions };
   return { read: { status: 'ready', rows: [] }, ledger, actions: harnessActions };

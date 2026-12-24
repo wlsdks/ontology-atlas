@@ -110,15 +110,16 @@ describe('useToast follow-up action contract', () => {
     expect(ids[0]).toBe(ids[2]);
   });
 
-  it('leaves a failure up long enough to read why', () => {
-    show('저장하지 못했어요', 'error');
-    expect(sonnerToast.error).toHaveBeenCalledWith('저장하지 못했어요', { ...BOX, duration: 10_000 });
-  });
-
   it('attaches an action the same way for error and info tones', () => {
     const onClick = vi.fn();
     show('멎었어요', 'error', { label: '다시', onClick });
     expect(sonnerToast.error).toHaveBeenCalledWith('멎었어요', {
+      ...BOX,
+      action: { label: '다시', onClick: expect.any(Function) },
+      duration: 10_000,
+    });
+    show('멎었어요', 'info', { label: '다시', onClick });
+    expect(sonnerToast.info).toHaveBeenCalledWith('멎었어요', {
       ...BOX,
       action: { label: '다시', onClick: expect.any(Function) },
       duration: 10_000,

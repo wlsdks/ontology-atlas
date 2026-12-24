@@ -28,11 +28,14 @@ describe('record ledgers', () => {
   it('orders simultaneous decisions by stable id and rejects duplicate ids', () => {
     const root = repo();
     const ids = ['ffffffff-ffff-4fff-8fff-ffffffffffff', '11111111-1111-4111-8111-111111111111'];
-    for (const [index, id] of ids.entries()) writeFileSync(path.join(root, `docs/records/decisions/2026-02-02-d${index}-${id}.md`), `---\nid: ${id}\ndate: 2026-02-02\n---\n## 2026-02-02 — decision ${index}\n\n**Why**: why.\n**Prior**: none.\n**Decision**: yes.\n**Dissent**: none.\n**Falsifier**: no.\n**Owner**: owner.\n`);
+    const write = (index, id) => writeFileSync(path.join(root, `docs/records/decisions/2026-02-02-d${index}-${id}.md`), `---\nid: ${id}\ndate: 2026-02-02\n---\n## 2026-02-02 — decision ${index}\n\n**Why**: why.\n**Prior**: none.\n**Decision**: yes.\n**Dissent**: none.\n**Falsifier**: no.\n**Owner**: owner.\n`);
+    for (const [index, id] of ids.entries()) write(index, id);
     const content = readLedgerSource('docs/DECISIONS.md', { root }).content;
     assert.ok(content.indexOf('decision 1') < content.indexOf('decision 0'));
     writeFileSync(path.join(root, `docs/records/changes/2026-02-02-dup-${ids[0]}.md`), `---\nid: ${ids[0]}\ndate: 2026-02-02\ncategory: Added\n---\nduplicate only across ledger types is allowed\n`);
     assert.match(readLedgerSource('docs/DECISIONS.md', { root }).content, /decision 0/);
+    write(2, ids[0]);
+    assert.throws(() => readLedgerSource('docs/DECISIONS.md', { root }), /duplicate id ffffffff-/);
   });
   it('rejects unknown and double release assignments', () => {
     const root = repo(); const id = randomUUID();
@@ -55,10 +58,13 @@ describe('record ledgers', () => {
     assert.doesNotMatch(result.content.split('## 2026-01-01')[0], /\.; |\*\*(?:Added|Changed|Fixed|Removed)\*\*: /);
     assert.ok(result.inputs.some((p) => p.endsWith(`${b}.md`)));
   });
-  it('rejects a frozen legacy edit and fragments without policy', () => {
-    const root = repo();
+  it('rejects a frozen legacy edit, also when the policy that froze it is deleted', () => {
+    const root = repo(); const id = randomUUID();
+    writeFileSync(path.join(root, `docs/records/changes/2026-02-01-a-${id}.md`), `---\nid: ${id}\ndate: 2026-02-01\ncategory: Added\n---\nA\n`);
     writeFileSync(path.join(root, 'docs/DECISIONS.md'), 'changed');
     assert.throws(() => readLedgerSource('docs/DECISIONS.md', { root }), /changed after it was frozen/);
+    rmSync(path.join(root, 'docs/records/legacy.json'));
+    assert.throws(() => readLedgerSource('docs/DECISIONS.md', { root }), /fragments require docs\/records\/legacy\.json/);
   });
   it('uses the greatest legacy date and rejects an existing legacy release version', () => {
     const root = repo(); const id = randomUUID();

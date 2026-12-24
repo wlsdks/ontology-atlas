@@ -18,16 +18,19 @@ function resolveLaunch(launch?: McpServerLaunch | null): McpServerLaunch {
 /**
  * MCP config template to register an AI agent (Claude Code, Cursor, …) from
  * a different working directory. `OATLAS_VAULT` must be the absolute path to
- * the vault folder — the browser cannot know it.
+ * the vault folder — the browser cannot know it. `projectRoot` is the code the vault describes: a
+ * server started elsewhere cannot find code that is in no Git repository.
  */
 export function buildMcpConfigJson(
   vaultName: string,
   vaultPath?: string | null,
   launch?: McpServerLaunch | null,
+  projectRoot?: string | null,
 ): string {
   return buildMcpConfigJsonForVault(
     vaultPath ?? `<absolute path to your ${vaultName} folder>`,
     launch,
+    projectRoot,
   );
 }
 
@@ -49,16 +52,17 @@ export function shownVaultMcpEntry(launch?: McpServerLaunch | null): string {
   return shownEntryOf(vaultEntry('.', launch));
 }
 
-function vaultEntry(omotVault: string, launch?: McpServerLaunch | null) {
+function vaultEntry(omotVault: string, launch?: McpServerLaunch | null, projectRoot?: string | null) {
   const { command, args } = resolveLaunch(launch);
-  return { command, args, env: { OATLAS_VAULT: omotVault } };
+  return { command, args, env: { OATLAS_VAULT: omotVault, ...(projectRoot ? { OATLAS_REPO_ROOT: projectRoot } : {}) } };
 }
 
 function buildMcpConfigJsonForVault(
   omotVault: string,
   launch?: McpServerLaunch | null,
+  projectRoot?: string | null,
 ): string {
-  return JSON.stringify({ mcpServers: { 'ontology-atlas': vaultEntry(omotVault, launch) } }, null, 2) + '\n';
+  return JSON.stringify({ mcpServers: { 'ontology-atlas': vaultEntry(omotVault, launch, projectRoot) } }, null, 2) + '\n';
 }
 
 /**
@@ -109,20 +113,22 @@ export function buildCodexMcpAddCommandTemplate(
 /**
  * Registers the folder with Claude Code for the project it maps. Claude Code keeps the entry in its
  * own settings under the Git repository of the folder it runs in, so the command goes to the project
- * first, and refuses a name it already holds there, so the entry before it is removed.
+ * first, and refuses a name it already holds there, so the entry before it is removed. Without a
+ * `projectRoot` the person fills in that folder, and the command names no code.
  */
 export function buildClaudeMcpAddCommand(
   vaultPath: string,
-  projectRoot: string,
+  projectRoot: string | null,
   launch?: McpServerLaunch | null,
 ): string {
+  const startFolder = projectRoot ?? '<absolute path to the folder you start Claude Code in>';
   const add = addCommandOf(
     ['claude', 'mcp', 'add', 'ontology-atlas'],
     '-e',
     { OATLAS_VAULT: vaultPath, OATLAS_REPO_ROOT: projectRoot },
     launch,
   );
-  return `cd ${shellQuote(projectRoot)} && { claude mcp remove ontology-atlas -s local 2>/dev/null; ${add}; }`;
+  return `cd ${shellQuote(startFolder)} && { claude mcp remove ontology-atlas -s local 2>/dev/null; ${add}; }`;
 }
 
 function addCommandOf(

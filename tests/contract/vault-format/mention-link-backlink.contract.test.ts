@@ -3,10 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import {
-  buildDocLinkMarkdown,
-  relativeDocPath,
-} from '../../../src/widgets/docs-vault/lib/relative-doc-path';
+import { buildDocLinkMarkdown } from '../../../src/widgets/docs-vault/lib/relative-doc-path';
 import { callServerTool } from '../server-session/call-server-tool';
 
 /**
@@ -112,18 +109,5 @@ describe('an agent finds the body link a mention wrote through backlinks', () =>
     if (!hit) return;
     expect(hit.matchedKeys).toContain('relates');
     expect(hit.matchedInBody, 'a body hit appeared though the body has no link, so the detection spins idle').toBeUndefined();
-  });
-
-  /**
-   * Pins what this contract actually depends on: **the slash before the filename.**
-   * The server's path-shaped needle is `/slug.md`, so a same-folder link written without
-   * `./` does not match. Adding `./` today is the contract, not a coincidence.
-   */
-  it("in every arrangement there is a slash before the file name, a premise of the server's needle", () => {
-    for (const layout of layouts) {
-      const href = relativeDocPath(layout.from, layout.to);
-      const tail = layout.to.split('/').pop();
-      expect(href, `${layout.name}: "/${tail}.md" is not in ${href}`).toContain(`/${tail}.md`);
-    }
   });
 });

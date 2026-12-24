@@ -10,10 +10,12 @@ import type {
 } from '@/entities/library-round';
 
 export interface RecheckUndoOutcome {
-  outcome: 'undone' | 'nothing' | 'gone' | 'refused';
+  outcome: 'undone' | 'nothing' | 'gone' | 'held' | 'refused';
   undone: string[];
   skipped: string[];
   detail: string | null;
+  /** When `held`: why Git cannot commit here now. */
+  hold?: { reason: 'git' | 'branch'; detail: string } | null;
   /** The undo is committed but the run history refused its line, so the history still offers those documents. */
   unrecorded?: boolean;
 }

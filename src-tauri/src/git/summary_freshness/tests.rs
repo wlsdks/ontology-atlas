@@ -91,15 +91,7 @@ fn strings(value: &Value) -> Vec<&str> {
 /// as Git can record no other.
 fn replayed(label: &str, slug: &str, kind: &str, timeline: &[Value]) -> TestFolder {
     let root = TestFolder::canonical(label);
-    for setting in [
-        ["init", "-q", "-b", "main"].as_slice(),
-        &["config", "user.email", "test@example.invalid"],
-        &["config", "user.name", "atlas test"],
-        &["config", "commit.gpgsign", "false"],
-        &["config", "core.autocrlf", "false"],
-    ] {
-        git(&root, 0, setting);
-    }
+    test_git_settings::repository(&root, &test_git_settings::TESTER);
     let file = format!("{slug}.md");
     std::fs::create_dir_all(root.join(&file).parent().unwrap()).unwrap();
     for step in timeline {

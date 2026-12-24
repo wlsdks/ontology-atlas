@@ -98,12 +98,6 @@
       "witness": "clearOntologyMapTokensCache"
     },
     {
-      "key": "frontend:runtime:exports:src/shared/lib/llm-connection/llm-audit-log.ts:parseLlmAuditLog",
-      "reason": "The reader half of the audit log parity: Rust's writer_matches_the_shared_reader_fixture and this contract read one fixture, so the writer and the screen's reader cannot drift; test files are not runtime entries, so the lane cannot see this consumer.",
-      "consumer": "tests/contract/security/llm-audit-log.contract.test.ts",
-      "witness": "parseLlmAuditLog"
-    },
-    {
       "key": "frontend:runtime:exports:src/views/download/lib/release/release-facts.ts:RELEASE_VERSION",
       "reason": "The release tag check reads this declaration as text to prove the version still derives from package.json; tests read the value.",
       "consumer": "scripts/desktop-release/check-macos-release-tag.mjs",
@@ -216,6 +210,12 @@
       "reason": "The built-app agent-turn proof finds the verification app's pid by bundle id through the macOS Launch Services tool.",
       "consumer": "scripts/verify-macos/verify-agent-turn-in-app.mjs",
       "witness": "lsappinfo"
+    },
+    {
+      "key": "scripts:runtime:exports:scripts/brand/build-brand-assets.mjs:MASCOT_TRAY_TEMPLATES",
+      "reason": "The hand-run brand installer reads the tray template's path from the table that draws it.",
+      "consumer": "scripts/brand/install-brand-icons.mjs",
+      "witness": "MASCOT_TRAY_TEMPLATES"
     },
     {
       "key": "scripts:verification:binaries:scripts/verify-macos/verify-agent-turn-in-app.mjs:lsappinfo",

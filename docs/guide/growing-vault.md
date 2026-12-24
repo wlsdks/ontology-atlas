@@ -96,10 +96,13 @@ overwrites a change silently:
 ## Commit what changed
 
 The ontology folder is ordinary files in Git, so you review concept changes in
-the same pull request as the code. In the app, the **Git** screen lists the
-uncommitted changes by document, with the changed lines marked. The **Commit**
-button shows how many changes there are and commits them. You can also restore
-a single document to an earlier version there. An agent commits the
+the same pull request as the code. In the app, the **Repository** tab of the
+**Git** screen lists every uncommitted file in the repository, your code and
+your documents alike, with the changed lines beside it. Choose the files that
+belong together, write a subject and press **Commit**. The commit holds those
+files and no others, unless a commit hook of yours adds one, and then the screen
+names it. The **Ontology** tab reads the same changes by concept and document,
+and can restore a single document to an earlier version. An agent commits the
 ontology folder with its own Git command; no Atlas tool commits for it.
 
 How concepts and relations are shaped is covered in

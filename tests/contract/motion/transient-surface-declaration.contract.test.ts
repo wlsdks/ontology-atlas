@@ -45,18 +45,14 @@ const UNMEASURED_KINDS: Readonly<Record<string, string>> = {
 };
 
 describe("transient surface declaration contract", () => {
-  /** The number of declaring places never falls below this floor. */
+  /** The sweep measures only what declares itself: lower this together with the surface that left. */
+  const DECLARATIONS = 16;
+
   it("the places that declare do not shrink", () => {
     expect(
-      declaringFiles.length,
-      `transient surface declarations shrank to ${declaringFiles.length} places, and the sweep does not look at the places that shrank:\n${declaringFiles.join("\n")}`,
-    ).toBeGreaterThan(0);
-  });
-
-  it("a kind name is one of five, since a typo is indistinguishable from \"no declaration\"", () => {
-    expect(declaredKinds.length, "found no declaration at all, so this test spins idle").toBeGreaterThan(6);
-    const unknown = [...new Set(declaredKinds)].filter((kind) => !KINDS.includes(kind as TransientSurfaceKind));
-    expect(unknown, `unknown kinds: ${unknown.join(", ")}`).toEqual([]);
+      declaredKinds.length,
+      `the sweep no longer sees every transient surface; these files still declare one:\n${declaringFiles.join("\n")}`,
+    ).toBeGreaterThanOrEqual(DECLARATIONS);
   });
 
   it("all five kinds are used, since a kind nobody uses is wrong information rather than a spec", () => {

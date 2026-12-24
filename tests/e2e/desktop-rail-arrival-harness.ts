@@ -26,6 +26,15 @@ import { serveFakeSynthFolder, type FakeSynthFolderWindow } from "./fake-synth-f
 import { serveFakeOpenFolder, type FakeFolderFile, type FakeOpenFolderWindow } from "./fake-open-folder";
 import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-protocol";
 
+const recordedByRust = (command: string) =>
+  JSON.parse(readFileSync(path.join(process.cwd(), "tests/fixtures/git-screen", `${command}.json`), "utf8"));
+
+/** Git's answers as Rust recorded them (`src-tauri/src/git/tests/`). */
+const GIT_RECORDED = {
+  incoming: recordedByRust("git_incoming")[0].answer as Record<string, unknown>,
+  repositoryChanges: recordedByRust("git_repository_changes") as { state: string; answer: { total: number } | null }[],
+};
+
 /**
  * The faked app runtime: the installed app's native bridge (`window.__TAURI_INTERNALS__`) answered
  * from folders held in the page, so a spec runs the screens the app runs. Every native answer comes
@@ -86,8 +95,8 @@ import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-
  * answered by the app's own Rust code, through the `site-data serve` program the first such call
  * starts (`scripts/design/look/source-text-program.mjs`), and so is each file a source search
  * (`search_source_units`, `fake-source-search.ts`) looks in. Nothing here reads a source. The map
- * analysis record (`read_map_analysis_record`) is read by the same program: only a folder without
- * the file is answered here, as `absent`. Without the
+ * analysis record (`read_map_analysis_record`) and the activity log (`vault_activity_log`) are read by
+ * the same program: only a folder without the file is answered here, as `absent`. Without the
  * program, or with one older than its sources, the test fails with the command that builds it.
  *
  * The map's layouts, Flat, hex board and tree: `open_vault_layout` is answered by the app's own Rust code too, as every
@@ -380,6 +389,7 @@ export async function installDesktopRailRuntime(
       documentDiffs?: Record<string, string>;
       scopeHistoryByPath?: boolean;
       gitStatus?: Record<string, unknown>;
+      gitRecorded: typeof GIT_RECORDED;
       gitDiffSummary: { summary: string; counts: Record<string, number> };
       runtimeResponses?: { fast: unknown[]; probed: unknown[] };
       gitPathChanges?: Record<string, { exists: boolean; isDir: boolean; lastChangedAt: string | null }>;
@@ -930,6 +940,12 @@ export async function installDesktopRailRuntime(
         stagedOutsideVault: [],
         ...(input.gitStatus ?? {}),
       };
+      /** The recorded list of changed files whose repository stands as this `git_status` says. */
+      const recordedChanges = () => {
+        const { operation, detached } = status as { operation?: string | null; detached?: boolean };
+        const state = operation ?? (detached ? "no branch" : status.changedCount > 0 ? "every kind" : "nothing changed");
+        return input.gitRecorded.repositoryChanges.find((recorded) => recorded.state === state)!.answer!;
+      };
 
       /**
        * The editor's saves, made by the app's own Rust (`site-data serve`, `serve/vault_edit.rs`):
@@ -1059,6 +1075,19 @@ export async function installDesktopRailRuntime(
             return slow({ installed: true, version: "git version 2.49.0", path: "/usr/bin/git" });
           case "git_status":
             return slow(status);
+          case "git_incoming":
+            return slow({
+              ...input.gitRecorded.incoming,
+              ...(status.behind ? {} : { commits: [], shared: [] }),
+              upstream: status.upstream,
+              lastCheck: status.upstream ? Date.now() - 12 * 60_000 : null,
+              total: status.behind,
+              inFolder: status.behind,
+            });
+          case "git_changed_file_count":
+            return slow(recordedChanges().total);
+          case "git_repository_changes":
+            return slow(recordedChanges());
           case "git_history": {
             const path = typeof args.path === "string" ? args.path : null;
             if (!path || !input.scopeHistoryByPath) return slow(commits);
@@ -1266,13 +1295,16 @@ export async function installDesktopRailRuntime(
               return "ok" in answered ? slow(answered.ok) : Promise.reject(answered.error);
             });
           }
-          case "read_vault_text_tail": {
-            if (!target) return gone();
-            const path = relative(args.relativePath);
-            if (!(path in target.files)) return Promise.reject(enoent(path));
-            const lines = target.files[path].split(/\r?\n/);
-            if (lines.at(-1) === "") lines.pop();
-            return slow(lines.slice(Math.max(0, lines.length - Number(args.maxLines))).join("\n"));
+          case "vault_activity_log": {
+            const vaultPath = String(args.vaultPath);
+            if ((input.ungrantedFolders ?? []).includes(vaultPath)) return Promise.reject({ code: "vault-root-not-granted", class: "not-allowed", retry: { kind: "never" } });
+            const vault = servedAt(vaultPath);
+            if (!vault) return Promise.reject({ code: "vault-missing", class: "outside", retry: { kind: "ask" } });
+            const path = ".ontology-atlas/activity.jsonl";
+            if (!(path in vault.files)) return slow({ kind: "absent" });
+            return (window as unknown as { __readSourceText: ReadSourceText })
+              .__readSourceText({ command, content: vault.files[path] })
+              .then((answered) => ("ok" in answered ? slow(answered.ok) : Promise.reject(answered.error)));
           }
           // The native answer for a vault that never saved a constellation is `null`
           // (`read_library_collections` returns `Ok(None)` for an absent sidecar or file).
@@ -1510,6 +1542,10 @@ export async function installDesktopRailRuntime(
             }
             return slow(null);
           }
+          // No Claude Code session is seen: Git's bar then says nothing about an agent.
+          case "git_agents_here":
+          case "work_status_set_agent_sessions_read":
+            return slow(null);
           case "quit_words_held":
           case "quit_question_answered":
             quitMessages.push(args.held ?? args.answer);
@@ -1570,6 +1606,7 @@ export async function installDesktopRailRuntime(
       documentDiffs: options.documentDiffs,
       scopeHistoryByPath: options.scopeHistoryByPath,
       gitStatus: options.gitStatus,
+      gitRecorded: GIT_RECORDED,
       gitDiffSummary: options.gitDiffSummary ?? PENDING_SUMMARY,
       runtimeResponses,
       gitPathChanges: options.gitPathChanges,

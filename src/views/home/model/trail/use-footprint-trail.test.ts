@@ -144,12 +144,18 @@ describe("useFootprintTrail", () => {
   });
 
   it("keeps the lens and brush in refs so toggling never re-renders", () => {
-    const { result } = renderHook(() => useFootprintTrail(args("folder-lens")));
+    let renders = 0;
+    const { result } = renderHook(() => {
+      renders += 1;
+      return useFootprintTrail(args("folder-lens"));
+    });
+    const before = renders;
     act(() => {
       result.current.handleFootprintLens(true);
       result.current.handleFootprintBrush("capability:auth");
     });
     expect(result.current.footprintLensActiveRef.current).toBe(true);
     expect(result.current.footprintBrushNodeIdRef.current).toBe("capability:auth");
+    expect(renders).toBe(before);
   });
 });

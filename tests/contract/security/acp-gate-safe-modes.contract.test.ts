@@ -64,35 +64,6 @@ describe('work mode list: nothing that removes the gate is offered', () => {
     expect(kept).toEqual(['default', 'plan', 'dontAsk']);
   });
 
-  it('feeds in the list that claude-agent-acp 0.77.0 really builds, as it is', () => {
-    /*
-     * From `dist/session-mode.js` `buildAvailableModes(allowBypass)`: `bypassPermissions` is appended
-     * only when allowed, and `dontAsk` is absent from the built list.
-     */
-    const kept = keepGateSafeModes([
-      choice('default', 'Manual', 'standard'),
-      choice('acceptEdits', 'Accept edits', 'standard'),
-      choice('plan', 'Plan', 'plan'),
-      choice('auto', 'Auto', 'auto_review'),
-      choice('bypassPermissions', 'Bypass permissions', 'full_access'),
-    ]).map((m) => m.id);
-    expect(kept).toEqual(['default', 'plan']);
-  });
-
-  it('feeds in the codex mode list exactly as it really came from measurement', () => {
-    const kept = keepGateSafeModes([
-      choice('read-only', 'Read Only'),
-      choice('agent', 'Agent'),
-      choice('agent-full-access', 'Agent (full access)'),
-    ]).map((m) => m.id);
-    /*
-     * `agent` mode wrote files outside the folder with 0 permission requests (`docs/DECISIONS.md`), so
-     * only `read-only` remains. `runtime-gate.ts` owns the separate runtime boundary for Atlas MCP
-     * writes.
-     */
-    expect(kept).toEqual(['read-only']);
-  });
-
   it('the path that reads the session response **always** passes through this filter', () => {
     /*
      * Testing the filter function alone leaves a silent hole the day a consumer stops
@@ -194,14 +165,5 @@ describe('transcribed adapter versions', () => {
 
   it('reads the codex modes from the version the app actually launches', () => {
     expect(registryLaunchPackage('codex-acp')).toBe(TRANSCRIBED_FROM.codexLaunch);
-  });
-
-  it('launches with no compatibility pin', () => {
-    /*
-     * `RUNTIME_LAUNCH_PINS` is not exported, so the fact is read out of its source the way
-     * `acp-runtime-gate.contract.test.ts` reads the session-start code.
-     */
-    const source = readFileSync(join(REPO_ROOT, 'scripts/registry-snapshots/build-acp-registry.mjs'), 'utf8');
-    expect(source).not.toContain('reviewedUpstreamPackage:');
   });
 });

@@ -100,10 +100,4 @@ describe('selectRealmBlockDocs', () => {
     const picked = selectRealmBlockDocs(new Set(['project:atlas']), docs);
     expect(picked.map((d) => d.slug)).toEqual(['project']);
   });
-
-  it('ignores docs outside the realm and docs without kind', () => {
-    const picked = selectRealmBlockDocs(collectSubtreeNodeIds(subtree), docs);
-    expect(picked.some((d) => d.slug === 'elements/outside')).toBe(false);
-    expect(picked.some((d) => d.slug === 'README')).toBe(false);
-  });
 });

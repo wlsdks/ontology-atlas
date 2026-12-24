@@ -192,10 +192,8 @@ fn unsupported_native_platforms_fail_before_creating_or_sending_anything() {
 /// Refused for a path that does not exist, so only the registry can have answered.
 #[test]
 fn a_second_claim_on_one_path_is_refused_without_touching_the_file() {
-    let path = std::env::temp_dir()
-        .join("atlas-llm-audit-claim-only")
-        .join(SIDECAR_DIR)
-        .join(AUDIT_FILE);
+    let folder = crate::test_folder::TestFolder::new("llm-audit-claim");
+    let path = folder.join("no-vault").join(SIDECAR_DIR).join(AUDIT_FILE);
     assert!(
         !path.exists(),
         "the proof needs a path with nothing behind it"

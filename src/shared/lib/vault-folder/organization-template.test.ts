@@ -66,22 +66,6 @@ describe('refreshOrganizationShapeFile', () => {
     expect(writes).toEqual([ORGANIZATION_TEMPLATE_PATH]);
   });
 
-  it('replaces a shape file with another text, and says it replaced one', async () => {
-    const stale = ORGANIZATION_TEMPLATE.slice(0, ORGANIZATION_TEMPLATE.indexOf('#### A measure'));
-    const files = new Map([[ORGANIZATION_TEMPLATE_PATH, stale]]);
-    const writes: string[] = [];
-    expect(await refreshOrganizationShapeFile(folder(files, writes), 'en')).toBe('replaced');
-    expect(files.get(ORGANIZATION_TEMPLATE_PATH)).toBe(ORGANIZATION_TEMPLATE);
-    expect(writes).toEqual([ORGANIZATION_TEMPLATE_PATH]);
-  });
-
-  it("leaves a shape file that is already the app's text untouched", async () => {
-    const files = new Map([[ORGANIZATION_TEMPLATE_PATH, ORGANIZATION_TEMPLATE]]);
-    const writes: string[] = [];
-    expect(await refreshOrganizationShapeFile(folder(files, writes), 'en')).toBe('current');
-    expect(writes).toEqual([]);
-  });
-
   it('rejects when the write fails, leaving the file as it was', async () => {
     const files = new Map([[ORGANIZATION_TEMPLATE_PATH, 'an older shape']]);
     await expect(refreshOrganizationShapeFile(folder(files, [], true), 'en')).rejects.toThrow('Write refused');

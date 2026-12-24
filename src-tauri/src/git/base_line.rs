@@ -1,6 +1,8 @@
 //! The line merged work lands on. `read` runs one Git read in the repository and answers its
 //! output when Git exits 0.
 
+use std::collections::HashMap;
+
 /// Tried after `origin/HEAD` names none.
 pub(crate) const BASE_CANDIDATES: &[&str] = &["main", "master"];
 
@@ -29,10 +31,11 @@ pub(crate) fn base_line(read: &impl Fn(&[&str]) -> Option<String>) -> Option<Bas
 /// branch; any other checkout reads the integration branch holding the most of its history,
 /// the one with the fewest of HEAD's commits outside it, `origin/HEAD`'s first on a tie.
 /// `Err` when a read failed, so a caller never mistakes a failed read for "no branch".
-/// One `show-ref` finds every candidate, then one count per candidate when there are several.
-pub(crate) fn merged_line(
+/// One `show-ref` finds every candidate, then one count per candidate when there are several. The
+/// tips of all it found come with it, by their references.
+fn merged_line(
     read: &impl Fn(&[&str]) -> Option<String>,
-) -> Result<Option<BaseLine>, ()> {
+) -> Result<(Option<BaseLine>, HashMap<String, String>), ()> {
     let mut names: Vec<String> = remote_default(read).into_iter().collect();
     for name in INTEGRATION_CANDIDATES {
         if !names.iter().any(|known| known == name) {
@@ -53,11 +56,12 @@ pub(crate) fn merged_line(
     let mut args = vec!["show-ref", "--head"];
     args.extend(patterns.iter().map(String::as_str));
     let listing = read(&args).ok_or(())?;
-    let existing: Vec<&str> = listing
+    let tips: HashMap<String, String> = listing
         .lines()
-        .filter_map(|line| line.split_once(' ').map(|(_, name)| name.trim()))
+        .filter_map(|line| line.split_once(' '))
+        .map(|(tip, name)| (name.trim().to_string(), tip.to_string()))
         .collect();
-    let exists = |reference: &str| existing.contains(&reference);
+    let exists = |reference: &str| tips.contains_key(reference);
     let mut lines = Vec::new();
     for branch in names {
         let local = format!("refs/heads/{branch}");
@@ -73,10 +77,10 @@ pub(crate) fn merged_line(
     if let Some(index) =
         checked_out.and_then(|branch| lines.iter().position(|line| line.branch == branch))
     {
-        return Ok(lines.into_iter().nth(index));
+        return Ok((lines.into_iter().nth(index), tips));
     }
     if lines.len() <= 1 {
-        return Ok(lines.pop());
+        return Ok((lines.pop(), tips));
     }
     let mut best: Option<(u64, BaseLine)> = None;
     for line in lines {
@@ -87,7 +91,7 @@ pub(crate) fn merged_line(
             best = Some((outside, line));
         }
     }
-    Ok(best.map(|(_, line)| line))
+    Ok((best.map(|(_, line)| line), tips))
 }
 
 /// The commit history is read from and the branch it is on: the tip of `merged_line`, so a
@@ -96,12 +100,12 @@ pub(crate) fn merged_line(
 pub(crate) fn merged_line_tip(
     read: &impl Fn(&[&str]) -> Option<String>,
 ) -> Option<(String, Option<String>)> {
-    let (tip, branch) = match merged_line(read).ok()? {
-        Some(line) => (format!("{}^{{commit}}", line.reference), Some(line.branch)),
-        None => ("HEAD".to_string(), None),
-    };
-    let head = read(&["rev-parse", "--verify", &tip])?.trim().to_string();
-    (!head.is_empty()).then_some((head, branch))
+    let (line, mut tips) = merged_line(read).ok()?;
+    if let Some(BaseLine { branch, reference }) = line {
+        return Some((tips.remove(&reference)?, Some(branch)));
+    }
+    let head = read(&["rev-parse", "--verify", "HEAD"])?.trim().to_string();
+    (!head.is_empty()).then_some((head, None))
 }
 
 /// The reference the base branch is measured at (`choose_reference`).

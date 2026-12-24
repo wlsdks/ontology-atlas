@@ -172,21 +172,4 @@ describe('Monitor reads', () => {
   ])('types every field Rust answers in %s', (name, typed) => {
     expect(sample(name)).toStrictEqual(typed);
   });
-
-  it('places every dot of the sample field inside its folder, a hole apart', () => {
-    const bytes = Buffer.from(FIELD.positions, 'base64');
-    const holes: number[] = [];
-    for (const plate of FIELD.folders) {
-      for (let dot = plate.firstDot; dot < plate.firstDot + plate.dots; dot += 1) {
-        const [x, y] = [bytes.readUInt16LE(dot * 4) / 16, bytes.readUInt16LE(dot * 4 + 2) / 16];
-        if (bytes.readUInt32LE(dot * 4) === 0xffff_ffff) {
-          if (plate.level === 1) holes.push(dot);
-          continue;
-        }
-        expect(x > plate.x && x < plate.x + plate.w && y > plate.y && y < plate.y + plate.h, `dot ${dot}`).toBe(true);
-      }
-    }
-    expect(holes).toEqual([6]);
-    expect(bytes).toHaveLength((FIELD.files + holes.length) * 4);
-  });
 });

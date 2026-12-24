@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
 import test from "node:test";
+import { captureWindow } from "../lib/verify-macos/visual-evidence.mjs";
 import {
   classifyVisualEvidenceBlocker,
   collectWindowDiagnostics,
@@ -274,19 +276,24 @@ test("validateVisualEvidenceStats rejects blank or low-contrast screenshots", ()
   );
 });
 
-test("no script captures a display or a region, only a window by its id", () => {
-  const files = execFileSync("git", ["ls-files", "script", "scripts", "src-tauri", ".codex", ".claude", ".agents"], { encoding: "utf8" })
-    .split("\n")
-    .filter((file) => /\.(mjs|js|ts|sh|rs|swift|toml)$/.test(file) && !file.endsWith(".test.mjs"));
-  const captures = files.flatMap((file) =>
-    readFileSync(file, "utf8")
-      .split("\n")
-      .map((line, index) => ({ at: `${file}:${index + 1}`, line }))
-      .filter(({ line }) => /["'`]screencapture["'`]\s*,|^\s*screencapture\s|CGDisplayCreateImage|CGWindowListCreateImage/.test(line)));
-  assert.deepEqual(
-    captures.filter(({ line }) => !line.includes('["-x", "-l", String(target.id)')),
-    [],
-    "a display or a region may show whatever the person has open",
-  );
-  assert.ok(captures.length > 0, "the window capture itself was not found, so this test reads nothing");
+test("captureWindow asks for one window, and starts nothing without its id", (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "atlas-capture-"));
+  const calls = join(folder, "calls");
+  const searched = process.env.PATH;
+  t.after(() => {
+    process.env.PATH = searched;
+    rmSync(folder, { recursive: true, force: true });
+  });
+  // Stands in for the system's tool, so this test captures nothing.
+  writeFileSync(join(folder, ["screen", "capture"].join("")), `#!/bin/sh\necho "$@" >> "${calls}"\nexit 1\n`, { mode: 0o755 });
+  process.env.PATH = `${folder}${delimiter}${searched}`;
+  const kept = join(folder, "window.png");
+
+  for (const target of [{ kCGWindowNumber: 42 }, { id: 0 }, { id: Number.NaN }]) {
+    assert.throws(() => captureWindow(target, { keepPath: kept }), /No window id was given, so nothing is captured/);
+  }
+  assert.equal(existsSync(calls), false);
+
+  assert.equal(captureWindow({ id: 42 }, { keepPath: kept }).ok, false);
+  assert.equal(readFileSync(calls, "utf8"), `-x -l 42 ${kept}\n`);
 });

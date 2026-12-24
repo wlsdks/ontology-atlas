@@ -254,12 +254,6 @@
     "proposalTag": "Proposal {rank}",
     "weeklyTitle": "Your session figures, week by week · lower is better"
   },
-  "reason": {
-    "notFound": "not found",
-    "denied": "no permission",
-    "notRegular": "not a regular file",
-    "unreadable": "could not be read"
-  },
   "verdict": {
     "helped": "Helped",
     "same": "No change",

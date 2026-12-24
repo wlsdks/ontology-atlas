@@ -422,27 +422,10 @@ fn head_of(repository: &Repository, scope: &RepoPath) -> Result<Option<CommitId>
     Ok(tree.head.commit().cloned())
 }
 
-/// User and system time of this process and of the children it has waited for.
-#[cfg(target_os = "macos")]
+/// User and system time of this process and of the children it has waited for; zero on a system
+/// where Atlas measures none.
 fn cpu_time() -> Duration {
-    use machine_calls::macos::{host::timebase, processes::resource_usage_v2};
-    let Some(usage) = resource_usage_v2(std::process::id()) else {
-        return Duration::ZERO;
-    };
-    let units = [
-        usage.ri_user_time,
-        usage.ri_system_time,
-        usage.ri_child_user_time,
-        usage.ri_child_system_time,
-    ]
-    .into_iter()
-    .fold(0u128, |sum, part| sum + u128::from(part));
-    let (numer, denom) = timebase();
-    let nanoseconds = units * u128::from(numer) / u128::from(denom.max(1));
-    Duration::from_nanos(u64::try_from(nanoseconds).unwrap_or(u64::MAX))
-}
-
-#[cfg(not(target_os = "macos"))]
-fn cpu_time() -> Duration {
-    Duration::ZERO
+    machine_calls::resources::own_usage().map_or(Duration::ZERO, |usage| {
+        Duration::from_nanos(usage.cpu_ns.saturating_add(usage.children_cpu_ns))
+    })
 }

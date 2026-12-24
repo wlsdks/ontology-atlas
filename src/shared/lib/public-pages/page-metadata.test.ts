@@ -52,6 +52,13 @@ describe('buildPageMetadata', () => {
     ).toBe('ko_KR');
   });
 
+  it('says the page itself on the card: its title, its description and its canonical address', () => {
+    const meta = buildPageMetadata(base);
+    const { canonical } = meta.alternates as { canonical: string };
+    expect(meta.openGraph).toMatchObject({ title: base.title, description: base.description, url: canonical });
+    expect(meta.twitter).toMatchObject({ title: base.title, description: base.description });
+  });
+
   it('keeps the canonical and the full hreflang set intact', () => {
     const meta = buildPageMetadata(base);
     const alternates = meta.alternates as {

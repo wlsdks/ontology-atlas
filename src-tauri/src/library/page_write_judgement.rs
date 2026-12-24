@@ -7,6 +7,7 @@
 //! (`page_write_judgement/bindings_tests.rs`).
 
 use std::collections::HashSet;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
@@ -62,6 +63,9 @@ pub(crate) struct HeldPageView {
 pub(crate) enum PageJudgementError {
     /// The folder is not a vault the person granted.
     VaultRootNotGranted,
+    /// The file lies in a folder the disk keeps apart from `wiki/`, whose name differs only in letter
+    /// case, so the write is no wiki page's.
+    NotTheWikiFolder,
     /// The page is there and could not be read as text.
     PageUnreadable,
     /// The folder's documents could not be listed.
@@ -72,6 +76,7 @@ impl PageJudgementError {
     fn code(self) -> &'static str {
         match self {
             Self::VaultRootNotGranted => "vault-root-not-granted",
+            Self::NotTheWikiFolder => "not-the-wiki-folder",
             Self::PageUnreadable => "page-unreadable",
             Self::FolderUnreadable => "folder-unreadable",
         }
@@ -86,7 +91,8 @@ pub(crate) async fn wiki_judge_page_write(
         .await
 }
 
-/// The verdict, or `None` for a read, a file outside the wiki, or a write whose text cannot be known.
+/// The verdict, or `None` for a read, a path that names no wiki page, a folder the disk cannot tell
+/// from `wiki/`, or a write whose text cannot be known.
 pub(crate) fn judge(
     request: &PageWriteRequest,
 ) -> Result<Option<PageWriteVerdict>, PageJudgementError> {
@@ -113,7 +119,11 @@ pub(crate) fn judge(
         root: &root,
         held_sources: request.held.as_ref().map(|held| held.sources.as_slice()),
     };
-    judge_page_write(path, &write, now, &mut folder)
+    match path.is_in_wiki(&mut folder) {
+        Some(true) => judge_page_write(&path.page, &write, now, &mut folder),
+        Some(false) => Err(PageJudgementError::NotTheWikiFolder),
+        None => Ok(None),
+    }
 }
 
 /// A key whose value is not text is absent, and only `true` replaces every match.
@@ -127,6 +137,20 @@ fn tool_write(input: &Map<String, Value>) -> ToolWrite<'_> {
     }
 }
 
+/// What tells one folder on disk from another, whatever its name is spelled like.
+#[cfg(unix)]
+fn folder_identity(path: &Path) -> io::Result<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    let found = std::fs::metadata(path)?;
+    Ok((found.dev(), found.ino()))
+}
+
+/// The path in the disk's own spelling.
+#[cfg(not(unix))]
+fn folder_identity(path: &Path) -> io::Result<PathBuf> {
+    crate::verbatim::canonicalize(path)
+}
+
 struct DiskFolder<'a> {
     vault: &'a VaultRoot,
     root: &'a Path,
@@ -136,12 +160,24 @@ struct DiskFolder<'a> {
 impl PageFolder for DiskFolder<'_> {
     type Error = PageJudgementError;
 
+    fn is_one_folder(&mut self, name: &str, other: &str) -> Option<bool> {
+        let one = folder_identity(&self.root.join(name));
+        let two = folder_identity(&self.root.join(other));
+        match (one, two) {
+            (Ok(one), Ok(two)) => Some(one == two),
+            // One name opens a folder and the other nothing, so the disk tells them apart.
+            (Ok(_), Err(error)) | (Err(error), Ok(_)) => {
+                (error.kind() == io::ErrorKind::NotFound).then_some(false)
+            }
+            (Err(_), Err(_)) => None,
+        }
+    }
+
     fn page_text(&mut self, path: &str) -> Result<Option<String>, Self::Error> {
-        let slug = path.strip_suffix(".md").unwrap_or(path);
         let file = self
             .vault
-            .read_path(slug)
-            .map_err(|_| PageJudgementError::PageUnreadable)?;
+            .confined_file(Path::new(path))
+            .ok_or(PageJudgementError::PageUnreadable)?;
         match file.read_snapshot() {
             Ok(Some(snapshot)) => String::from_utf8(snapshot.bytes)
                 .map(Some)

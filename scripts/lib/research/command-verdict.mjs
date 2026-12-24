@@ -2,7 +2,7 @@
 // fetches the web may not name a refused host. The web-researcher's shell is `researcher-shell.mjs`.
 
 import { OVERRULE_VARIABLE, overruledPages, plain, refusedHostsIn, sourceList } from './source-verdict.mjs';
-import { simpleCommands } from './shell-words.mjs';
+import { ASSIGNMENT, SHELLS, fromProgram, programName, simpleCommands } from '../guards/shell-words.mjs';
 
 /** Programs that open a web address given on their command line. */
 const FETCHERS = new Set([
@@ -13,7 +13,6 @@ const FETCHERS = new Set([
 ]);
 
 const INTERPRETERS = /^(?:python[\d.]*|node|deno|bun|tsx|ts-node|ruby|perl|php|osascript|swift|lua)$/;
-const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish']);
 /** Programs whose own arguments start another program. */
 const WRAPPERS = new Set([
   'env', 'sudo', 'doas', 'command', 'exec', 'builtin', 'nohup', 'time', 'timeout', 'gtimeout', 'nice', 'caffeinate', 'stdbuf', 'setsid',
@@ -24,16 +23,6 @@ const CALLS_OUT = /urllib|urlopen|\b(?:import|from|require\(["'])\s*requests\b|\
 const STARTS_A_PROGRAM = /subprocess|\bsystem\s*\(|popen|child_process|\bspawn|\bexec/i;
 const NAMES_A_FETCHER = /\b(?:curl|wget|yt-dlp|youtube-dl|lynx)\b/i;
 const reachesOut = (code) => CALLS_OUT.test(code) || (STARTS_A_PROGRAM.test(code) && NAMES_A_FETCHER.test(code));
-const ASSIGNMENT = /^[A-Za-z_]\w*\+?=/;
-
-const programName = (word) => word.split('/').at(-1).replace(/@.*$/, '').toLowerCase();
-
-/** The words of a command from its program on, without leading assignments and shell keywords. */
-function fromProgram(words) {
-  let at = 0;
-  while (at < words.length && (ASSIGNMENT.test(words[at]) || /^(?:do|then|else|elif|if|while|until|!|\{|coproc)$/.test(words[at]))) at += 1;
-  return words.slice(at);
-}
 
 /** What a whole command line does that matters here: whether it fetches, the code and addresses it gives an interpreter, and every word, read through wrappers, `bash -c` and `eval`. */
 function survey(text, depth = 0) {
