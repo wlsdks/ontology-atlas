@@ -142,10 +142,13 @@ fn offered<A: Act, P: Performs<A>>(
     }
 }
 
+/// `Door::press_of` of one act.
+type PressOf = fn(&Door, OfferId, &OnStep) -> Result<Arc<[Ended]>, Failure>;
+
 /// On a thread that goes on when this is dropped.
 async fn pressed(
     door: Door,
-    press_of: fn(&Door, OfferId, &OnStep) -> Result<Arc<[Ended]>, Failure>,
+    press_of: PressOf,
     id: OfferId,
     on_step: OnStep,
 ) -> Result<AnswerJson, Failure> {

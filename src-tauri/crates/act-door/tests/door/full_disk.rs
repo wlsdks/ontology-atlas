@@ -62,6 +62,10 @@ impl Act for ProbeRemade {
 }
 
 impl Builds {
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "an effect spends its proof, so it is good for one change"
+    )]
     fn remove<Line>(&self, cleared: Cleared<'_, Folder, Number, Line>) -> Became<u8, Infallible> {
         self.world.add();
         match cleared.target().then {
