@@ -35,7 +35,7 @@
     "moreConcepts": "개념 {count, number}개가 이 파일을 더 적어 두었어요.",
     "mostChanged": "코드 파일 {total, number}개가 바뀌었어요. 많이 바뀐 {listed, number}개만 보면, {cited, number}개는 지도의 개념에 적혀 있고 {uncited, number}개는 적혀 있지 않아요.",
     "uncitedNote": "개념에는 보통 시작 파일 하나만 적어요. 새로운 동작이 생겼을 때만 지도에 더하면 돼요.",
-    "older": "쌓인 다시 볼 곳 {count, number}곳",
+    "older": "다시 볼 곳 전체 {count, number}곳",
     "historyCut": "이 저장소는 최근 기록만 받아 두었어요. 앞의 커밋이 없어서 마지막 작업이 무엇을 바꿨는지 알 수 없어요.",
     "newEmpty": "새로 만든 빈 파일이에요.",
     "goneEmpty": "빈 파일을 지웠어요."
@@ -223,7 +223,7 @@
   "patchLoading": "이 파일의 diff를 읽는 중…",
   "patchTruncated": "처음 32 KiB만 보여줘요. 전체 diff가 아니에요.",
   "patchBinary": "바이너리 파일이라 줄 단위 diff가 없어요.",
-  "patchWithheld": "이름을 보면 비밀값이 들어 있을 수 있는 파일이라, 바뀐 줄을 보여 주지 않아요.",
+  "patchWithheld": "비밀값이 들어 있을 수 있는 파일이라, 바뀐 줄을 보여 주지 않아요.",
   "patchUnavailable": "이 파일의 diff를 읽지 못했어요. 파일 목록과 커밋 메시지는 계속 볼 수 있어요.",
   "patchRetry": "diff 다시 불러오기",
   "patchNoDifference": "두 커밋에서 이 파일은 같아요. 기간 중에 바꿨다가 되돌렸을 수 있어요.",

@@ -62,6 +62,15 @@ describe('what a closed file shows of its change', () => {
   });
 });
 
+it('ends a preview before a change it would show only the removed half of', () => {
+  const texts = (patch: string, most: number) => previewLines(patch, most).map(({ kind, text }) => `${kind} ${text}`);
+  const patch = part('', '-old();', '+new();', ' kept();', '-first();', '-second();', '+both();', ' end();');
+  expect(texts(patch, 4)).toEqual(['removed old();', 'added new();']);
+  expect(texts(patch, 5)).toEqual(['removed old();', 'added new();']);
+  expect(texts(patch, 6)).toHaveLength(6);
+  expect(texts(part('', '-a();', '-b();', '-c();', '+d();'), 2)).toEqual(['removed a();', 'removed b();']);
+});
+
 it('tells a new empty file from one that was only renamed or given other permissions', () => {
   expect(changeWithoutLines('diff --git a/a.ts b/a.ts\nnew file mode 100644\nindex 0000000..e69de29\n')).toBe('added');
   expect(changeWithoutLines('diff --git a/a.ts b/a.ts\ndeleted file mode 100644\n')).toBe('removed');

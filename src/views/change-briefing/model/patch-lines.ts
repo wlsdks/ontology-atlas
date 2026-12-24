@@ -60,6 +60,21 @@ function firstChangeOutsideImports({ above, lines }: PatchPart): number {
   });
 }
 
+const isChange = ({ kind }: PatchLine) => kind === 'added' || kind === 'removed';
+
+/**
+ * The first `most` lines, less a last change cut among its removed lines: without what replaces them
+ * they read as a deletion. It stays when it is the only change there. O(length).
+ */
+function cutBetweenChanges(lines: PatchLine[], most: number): PatchLine[] {
+  const shown = lines.slice(0, most);
+  const next = lines[most];
+  if (shown.at(-1)?.kind !== 'removed' || !next || !isChange(next)) return shown;
+  const before = shown.findLastIndex((line) => line.kind !== 'removed');
+  const lastChange = shown.slice(0, before + 1).findLastIndex(isChange);
+  return lastChange < 0 ? shown : shown.slice(0, lastChange + 1);
+}
+
 /** Lines kept above the first change a preview shows. */
 const LINES_ABOVE = 2;
 
@@ -76,10 +91,10 @@ export function previewLines(patch: string, most: number): PatchLine[] {
     if (change < 0) continue;
     const from = Math.max(0, change - LINES_ABOVE);
     const rest = [{ ...part, lines: part.lines.slice(from) }, ...parts.slice(at + 1)];
-    const lines = rest.flatMap(({ lines }, next) => (next === 0 ? lines : [GAP, ...lines])).slice(0, most);
+    const lines = cutBetweenChanges(rest.flatMap(({ lines }, next) => (next === 0 ? lines : [GAP, ...lines])), most);
     return at === 0 && from === 0 ? lines : [GAP, ...lines];
   }
-  return whole.slice(0, most);
+  return cutBetweenChanges(whole, most);
 }
 
 export const shownCount = (lines: readonly PatchLine[]) => lines.filter((line) => line.kind !== 'gap').length;

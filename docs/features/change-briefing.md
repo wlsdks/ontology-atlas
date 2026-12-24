@@ -71,7 +71,7 @@ counted in the sentence under the title. With several connected code folders the
 - The pane beside the files is the one of the list below, with Still true, when that list holds the
   concept; otherwise it tells what the document says and opens the document or the map. Beside a work
   its note says that the press confirms every change since the document was last checked.
-- A link at the end of the header line counts the older places in the list below and goes to it.
+- A link at the end of the header line counts all the places in the list below and goes to it.
 - The read goes back over at most 200 works and lists at most 400 files, the most changed first, and
   says how many more there are. It writes nothing, asks no network and runs no program the repository
   names.

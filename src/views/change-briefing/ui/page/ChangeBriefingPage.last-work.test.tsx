@@ -104,7 +104,7 @@ describe('the last work on Review', () => {
   });
 
   it.each<[string, { status: string; patch: string }, string, boolean]>([
-    ['whose lines are withheld', { status: 'withheld', patch: '' }, 'Its name says this file may hold a secret, so its changed lines are not shown.', false],
+    ['whose lines are withheld', { status: 'withheld', patch: '' }, 'This file may hold a secret, so its changed lines are not shown.', false],
     ['that is new and empty', { status: 'measured', patch: 'diff --git a/a b/a\nnew file mode 100644\n' }, 'This file is new and empty.', false],
     ['that could not be read', { status: 'unavailable', patch: '' }, "This file's changed lines could not be read.", true],
   ])('says why a file %s shows no line, with a retry only where one can help', async (_, patch, words, canRetry) => {
