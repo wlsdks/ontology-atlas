@@ -99,8 +99,9 @@ const commandEnds = async () => {
 
 afterEach(async () => {
   vi.useRealTimers();
-  toast.dismiss();
   await resetPanelHarness();
+  // After the panels are gone: one that goes may say what ended with it.
+  toast.dismiss();
 });
 
 describe('an agent that goes on by itself once its command has ended', () => {

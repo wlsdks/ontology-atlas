@@ -85,8 +85,9 @@ const toldPerhaps = () => screen.queryAllByText('leaving.endedPerhaps').length;
 afterEach(async () => {
   vi.useRealTimers();
   bridge.leftRunning = false;
-  toast.dismiss();
   await resetPanelHarness();
+  // After the panels are gone: one that goes may say what ended with it.
+  toast.dismiss();
 });
 
 describe('a conversation at rest whose screen is left', () => {
