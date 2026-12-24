@@ -22,7 +22,13 @@ const PANE_HEADING = 'mt-4 mb-1.5 text-label font-[var(--font-weight-emphasis)] 
  * says, its places, and the one way to answer it: Still true where code moved, the document's own
  * review where it changed since or its file is gone, and the document itself where a question is open.
  */
-export function RecheckDetailPane({ row, place, board }: { row: RecheckRow | null; place: PressPlace | null; board: RecheckBoard }) {
+export function RecheckDetailPane({ row, place, board, isBesideWork = false }: {
+  row: RecheckRow | null;
+  place: PressPlace | null;
+  board: RecheckBoard;
+  /** The changed lines of one work stand beside it, so the note tells how much more the press settles. */
+  isBesideWork?: boolean;
+}) {
   const t = useTranslations('changeBriefing.recheck');
   const tForm = useTranslations('settings.projectForm.actions');
   const reach = useTranslations('changeDigest.reach');
@@ -35,8 +41,8 @@ export function RecheckDetailPane({ row, place, board }: { row: RecheckRow | nul
   return <div data-testid="recheck-pane" className="p-[var(--card-pad)]">
     {area ? <p className="text-label text-[color:var(--color-text-tertiary)]">{area}</p> : null}
     <h3 className="mt-0.5 text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">{row.name}</h3>
-    {row.path ? <MovedCode row={row} board={board} /> : <p className={cn('mt-3 [overflow-wrap:anywhere] [word-break:keep-all]', asks ? 'text-body leading-body text-[color:var(--color-text-primary)]' : 'text-label text-[color:var(--color-text-secondary)]')}>{rowLine(row)}</p>}
-    {row.alsoMoved ? <MovedCode row={row.alsoMoved} board={board} /> : null}
+    {isBesideWork && row.path && !row.pathGone ? null : row.path ? <MovedCode row={row} board={board} /> : <p className={cn('mt-3 [overflow-wrap:anywhere] [word-break:keep-all]', asks ? 'text-body leading-body text-[color:var(--color-text-primary)]' : 'text-label text-[color:var(--color-text-secondary)]')}>{rowLine(row)}</p>}
+    {row.alsoMoved && !isBesideWork ? <MovedCode row={row.alsoMoved} board={board} /> : null}
     {row.summary ? <>
       <p className={PANE_HEADING}>{t('documentSays')}</p>
       <p className="line-clamp-5 text-label leading-body text-[color:var(--color-text-secondary)]">{row.summary}</p>
@@ -48,7 +54,7 @@ export function RecheckDetailPane({ row, place, board }: { row: RecheckRow | nul
     {canMarkStillTrue(row) && board.canWrite && place ? <>
       <Button variant="primary" size="md" data-testid="recheck-pane-still-true" className="mt-2 w-full" busy={board.busy.has(scope)} busyLabel={tForm('saving')} disabled={board.hold !== null || !board.steady || board.awaiting.has(rowKey(row))}
         aria-label={t('stillTrueLabel', { concept: row.name })} onClick={() => board.settle(scope, [row], place)}>{t('stillTrue')}</Button>
-      {board.hold === null ? <p className={NOTE}>{t('stillTrueNote')}</p> : <HoldNote hold={board.hold} />}
+      {board.hold === null ? <p className={NOTE}>{t(isBesideWork ? 'stillTrueWorkNote' : 'stillTrueNote')}</p> : <HoldNote hold={board.hold} />}
     </> : null}
     {asks ? <>
       <Link {...docsVaultAddress({ slug: row.docSlug!, via: OPENED_FROM_REVIEW })} data-testid="recheck-pane-decide" aria-label={t('decideLabel', { concept: row.name })}

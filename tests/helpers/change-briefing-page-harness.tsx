@@ -9,6 +9,7 @@ import type { ComponentProps } from 'react';
 import { IntlProvider } from 'use-intl';
 import { expect, vi } from 'vitest';
 
+import { resetGitAnswers } from '@/features/vault-ontology/model/git-answers';
 import { clearPublicPullLedger } from '@/shared/lib/git/public-pull-ledger';
 import { clearArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import enMessages from '../../messages/en.json';
@@ -49,7 +50,7 @@ const NOTES = {
 
 /** Native commands outside the briefing fake: the page's other reads answer as an idle folder would. */
 async function idleFolder(command: string): Promise<unknown> {
-  if (command.startsWith('recorded_') || command.includes('recheck') || command.includes('review')) return null;
+  if (command === 'last_work') return { kind: 'unread', why: 'no-history' };
   return null;
 }
 
@@ -81,6 +82,8 @@ export interface ChangesOptions {
 export async function openChanges({ mode = 'ready', vault = {}, notes = NOTES, wrap, unverified = NO_UNVERIFIED }: ChangesOptions = {}): Promise<ChangesPage> {
   localStorage.clear();
   sessionStorage.clear();
+  clearArrivalMemory();
+  resetGitAnswers();
   clearPublicPullLedger();
   localStorage.setItem('ontology-atlas:local-endpoint', JSON.stringify({ baseUrl: 'http://localhost:11434', model: 'fixture-text-model' }));
   // The page's questions about the folder it holds are answered by the app's own Rust code.

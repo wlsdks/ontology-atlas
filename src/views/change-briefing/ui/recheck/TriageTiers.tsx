@@ -229,15 +229,15 @@ function TriageRow({ row, line, label, isLone = false, selected, edited, board, 
 }
 
 /** A press that settled rows here: what it marked, with the Undo that takes it back. */
-function DoneLine({ id, press, board, title, meta }: { id: string; press: ScopedPress; board: RecheckBoard; title: string; meta: string }) {
+export function DoneLine({ id, press, board, title, meta }: { id: string; press: ScopedPress; board: RecheckBoard; title: string; meta: string }) {
   const t = useTranslations('changeBriefing.recheck');
   return <div data-testid="recheck-settled" className="flex min-h-10 items-center gap-2.5 border-t border-[color:var(--color-border-soft)] px-3 first:border-t-0">
     <span aria-hidden className="flex size-3.5 flex-none items-center justify-center rounded-full bg-[color:var(--color-status-success)] text-[color:var(--color-text-on-accent)]">
       <Check size={ICON_SIZE.sm - 2} strokeWidth={3} />
     </span>
-    <span className="min-w-0 truncate text-body text-[color:var(--color-text-secondary)]">{title}</span>
+    {title ? <span className="min-w-0 truncate text-body text-[color:var(--color-text-secondary)]">{title}</span> : null}
     {meta ? <span className="flex-none text-label text-[color:var(--color-text-tertiary)]">{meta}</span> : null}
-    <span className="min-w-0 flex-1 truncate text-right text-label text-[color:var(--color-text-tertiary)]" role="status">{t('settled', { count: press.rows.length })}</span>
+    <span className={cn('min-w-0 flex-1 truncate text-label text-[color:var(--color-text-tertiary)]', title && 'text-right')} role="status">{t('settled', { count: press.rows.length })}</span>
     <Chip size="sm" data-testid="recheck-undo" disabled={board.busy.has(id)} hoverSurface="lift" hoverInk="strong" onClick={() => board.undo(id)}>{t('undo')}</Chip>
   </div>;
 }
