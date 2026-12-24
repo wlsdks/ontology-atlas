@@ -4,8 +4,9 @@ const USAGE = 'usage: pnpm pr:land <number> [--repairs-main] [--flaky=<job>] [--
 
 export function parseArgs(argv) {
   const args = { number: null, ci: false, repairsMain: false, timeoutMinutes: 180, allowFailing: [], flaky: [] };
+  // A job's own name may hold a comma and a space: "Test Rust on Windows, part 1 of 3".
   const names = (arg, flag) => {
-    const list = arg.slice(flag.length).split(',').map((name) => name.trim()).filter(Boolean);
+    const list = arg.slice(flag.length).split(/,(?! )/).map((name) => name.trim()).filter(Boolean);
     if (list.length === 0) throw new Error(`${flag.slice(0, -1)} must name at least one check context`);
     return list;
   };

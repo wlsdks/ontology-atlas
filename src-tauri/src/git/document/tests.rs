@@ -696,7 +696,10 @@ fn a_document_that_cannot_be_read_stops_the_restore() {
     )
     .unwrap();
     let done = git_restore_file(vault, "orders.md".into(), "HEAD".into(), shown(&file)).unwrap();
-    assert!(done.restored);
+    assert!(matches!(
+        done,
+        GitRestoreResult::Done { restored: true, .. }
+    ));
     assert_eq!(fs::read_to_string(&file).unwrap(), committed);
 }
 
@@ -736,7 +739,10 @@ fn restoring_a_document_named_like_a_pattern_leaves_other_documents_alone() {
     let vault = dir.to_string_lossy().into_owned();
     let over = shown(&dir.join(documents[0]));
     let done = git_restore_file(vault, documents[0].into(), "HEAD".into(), over).unwrap();
-    assert!(done.restored);
+    assert!(matches!(
+        done,
+        GitRestoreResult::Done { restored: true, .. }
+    ));
     assert_eq!(
         fs::read_to_string(dir.join(documents[0])).unwrap(),
         committed(documents[0])

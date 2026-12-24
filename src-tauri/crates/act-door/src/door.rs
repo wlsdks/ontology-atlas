@@ -4,14 +4,14 @@
 
 use std::io;
 use std::path::PathBuf;
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 use atlas_contract::{Act, Budget, DoorCode, Halt};
 use confined_files::OwnLogRefused;
 
 use crate::act_log::{ActLog, Unended};
-use crate::{Claim, Failure, Offered, Performs};
+use crate::{Claim, Drained, Failure, Offered, Performs, Turn, Turns};
 use caught::{Targets, let_go};
 use changes::{Ended, OnStep, make_changes};
 use desk::{Desk, Found, Offer};
@@ -32,34 +32,26 @@ struct Shared {
     /// Taken at the first need and held until Atlas quits.
     log: Mutex<Option<ActLog>>,
     desk: Mutex<Desk>,
-    a_press_ended: Condvar,
+    turns: Turns,
 }
 
 #[derive(Clone)]
 pub struct Door(Arc<Shared>);
 
-/// Whether the presses under way ended in time.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[must_use]
-pub enum Drained {
-    All,
-    SomeStillRun,
-}
-
-/// Ends its press when it is dropped, a panic included: whoever waits gets the answer, and its claims
-/// are free.
-struct Turn<'door> {
+/// Ends its press when it is dropped, a panic included: whoever waits gets the answer, and then its
+/// claims are free.
+struct Pressing<'door> {
     door: &'door Door,
     id: OfferId,
     answer: Result<Arc<[Ended]>, DoorCode>,
+    /// Dropped last, once the answer is there.
+    turn: Turn,
 }
 
-impl Drop for Turn<'_> {
+impl Drop for Pressing<'_> {
     fn drop(&mut self) {
-        let mut desk = self.door.desk();
-        desk.end(self.id, self.answer.clone(), Instant::now());
-        drop(desk);
-        self.door.0.a_press_ended.notify_all();
+        let answer = self.answer.clone();
+        self.door.desk().end(self.id, answer, Instant::now());
     }
 }
 
@@ -69,21 +61,27 @@ fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl Default for Door {
     fn default() -> Self {
-        Self::of(None)
+        Self::without_a_log(Turns::shared_with_nobody())
     }
 }
 
 impl Door {
-    pub fn with_log_in(folder: PathBuf) -> Self {
-        Self::of(Some(folder))
+    /// Its presses and whoever takes a turn of `turns` wait for each other.
+    pub fn with_log_in(folder: PathBuf, turns: Turns) -> Self {
+        Self::of(Some(folder), turns)
     }
 
-    fn of(log_folder: Option<PathBuf>) -> Self {
+    /// Every press is refused.
+    pub fn without_a_log(turns: Turns) -> Self {
+        Self::of(None, turns)
+    }
+
+    fn of(log_folder: Option<PathBuf>, turns: Turns) -> Self {
         Self(Arc::new(Shared {
             log_folder,
             log: Mutex::default(),
             desk: Mutex::default(),
-            a_press_ended: Condvar::new(),
+            turns,
         }))
     }
 
@@ -92,22 +90,15 @@ impl Door {
         Ok(self.with_log(|log| Ok(log.unended().to_vec()))?)
     }
 
-    /// From here on no change is begun. The one in hand goes on: [`Door::drain`] waits for it.
+    /// From here on no change is begun, and no turn is given. What is in hand goes on: [`Door::drain`]
+    /// waits for it.
     pub fn close(&self) {
-        self.desk().close();
+        self.0.turns.close();
     }
 
+    /// Waits for the presses under way and for whoever else holds a turn.
     pub fn drain(&self, until: Instant) -> Drained {
-        let mut desk = self.desk();
-        while desk.is_any_press_running() {
-            let left = until.saturating_duration_since(Instant::now());
-            if left.is_zero() {
-                return Drained::SomeStillRun;
-            }
-            let woken = self.0.a_press_ended.wait_timeout(desk, left);
-            desk = woken.unwrap_or_else(PoisonError::into_inner).0;
-        }
-        Drained::All
+        self.0.turns.drain(until)
     }
 
     /// Reads and names the targets; changes nothing.
@@ -127,10 +118,10 @@ impl Door {
         let performer = Arc::clone(performer);
         let offer = Offer {
             act: A::NAME,
-            claims,
+            claims: claims.into(),
             made_at: Instant::now(),
-            run: Box::new(move |door, on_step| {
-                make_changes::<A, P>(door, &performer, id, &targets.0, on_step)
+            run: Box::new(move |door, turn, on_step| {
+                make_changes::<A, P>(door, turn, &performer, id, &targets.0, on_step)
             }),
         };
         self.forget_the_old(offer.made_at);
@@ -138,8 +129,8 @@ impl Door {
         Ok((id, shown))
     }
 
-    /// Makes the changes offered, or waits for whoever does. It blocks for as long as they take, and
-    /// only its first caller hears each step.
+    /// Makes the changes offered once its turn comes, or waits for whoever does. It blocks for as long
+    /// as they take, and only its first caller hears each step.
     pub(crate) fn press(
         &self,
         act: &'static str,
@@ -149,24 +140,32 @@ impl Door {
         // First, so that a press which cannot be recorded leaves its offer standing. A press under way
         // is still joined: the log it took is never given back.
         self.with_log(|_| Ok(()))?;
-        let now = Instant::now();
-        self.forget_the_old(now);
-        let found = self.desk().begin(act, id, now)?;
+        let pressed_at = Instant::now();
+        self.forget_the_old(pressed_at);
+        let found = self.desk().take(act, id, pressed_at)?;
         let answer = match found {
             Found::Begun(answer) => answer,
-            Found::Begins(run, answer) => {
-                let mut turn = Turn {
-                    door: self,
-                    id,
-                    answer: Err(DoorCode::AtlasDefect),
-                };
-                turn.answer = Ok(run(self, on_step));
-                let_go(run);
-                drop(turn);
+            Found::Begins { offer, answer } => {
+                // Nobody forgets an offer that is in hand here, however long this takes.
+                match self.0.turns.wait(Arc::clone(&offer.claims)) {
+                    Ok(turn) => self.run(id, offer, turn, on_step),
+                    Err(refused) => self.desk().put_back(id, offer, refused),
+                }
                 answer
             }
         };
         Ok(answer.wait().clone()?)
+    }
+
+    fn run(&self, id: OfferId, offer: Offer, turn: Turn, on_step: &OnStep) {
+        let mut pressing = Pressing {
+            door: self,
+            id,
+            answer: Err(DoorCode::AtlasDefect),
+            turn,
+        };
+        pressing.answer = Ok((offer.run)(self, &pressing.turn, on_step));
+        let_go(offer);
     }
 
     fn forget_the_old(&self, now: Instant) {
@@ -176,7 +175,7 @@ impl Door {
 
     /// Why no change may begin now, if none may.
     fn closing(&self) -> Option<DoorCode> {
-        self.desk().closing()
+        self.0.turns.is_closed().then_some(DoorCode::AppClosing)
     }
 
     /// A copy of Atlas that could not take the log asks for it again at its next press.

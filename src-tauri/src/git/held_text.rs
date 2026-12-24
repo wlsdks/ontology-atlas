@@ -1,5 +1,5 @@
-//! The texts that a press took out of a file and that can still come back: what Discard, a chosen
-//! side or an abort replaced. They stand in this process's memory alone, 8 MB of them at most, until
+//! The texts that a press took out of a file and that can still come back: what Discard, Restore, a
+//! chosen side or an abort replaced. They stand in this process's memory alone, 8 MB of them at most, until
 //! Atlas closes or they are put back. Nothing held is dropped for a new one, and none of it is
 //! written down or logged.
 //!
@@ -40,6 +40,7 @@ pub(super) const MOST_HELD: usize = 8 * 1024 * 1024;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) enum Act {
+    /// Restore too, which discards the text it replaces.
     Discard,
     /// A side chosen for a file in conflict that somebody had edited.
     Side,

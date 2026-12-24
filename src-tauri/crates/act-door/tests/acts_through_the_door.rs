@@ -23,7 +23,9 @@ mod door {
         }
 
         pub fn page_types() -> atlas_contract::page_types::PageTypes {
-            with_listed(atlas_contract::page_types::PageTypes::new("ProbeActs"))
+            with_listed(atlas_contract::page_types::PageTypes::new(
+                "ProbeOperations",
+            ))
         }
     }
     mod changes;
@@ -39,7 +41,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-use act_door::{Catalogue, CatalogueBuilder, Dispatched, Door, Failure, OnStep, PageMint};
+use act_door::{Catalogue, CatalogueBuilder, Dispatched, Door, Failure, OnStep, PageMint, Turns};
 use serde_json::{Value, json};
 use tokio::runtime::{Builder, Runtime};
 use tokio::task::JoinHandle;
@@ -62,19 +64,22 @@ type Told = Result<Value, &'static str>;
 struct Atlas {
     catalogue: Catalogue,
     door: Door,
+    turns: Turns,
     world: World,
     data: PathBuf,
 }
 
 impl Atlas {
     fn over(data: &Path) -> Self {
-        let door = Door::with_log_in(data.join("app"));
+        let turns = Turns::shared_with_nobody();
+        let door = Door::with_log_in(data.join("app"), turns.clone());
         let world = World::new(data.to_path_buf(), door.clone());
         let mut catalogue = CatalogueBuilder::with_door(door.clone());
         acts::register(&mut catalogue, &world);
         Self {
             catalogue: catalogue.build().expect("both probes are fit"),
             door,
+            turns,
             world,
             data: data.to_path_buf(),
         }

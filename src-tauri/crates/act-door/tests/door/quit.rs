@@ -1,8 +1,11 @@
 //! What a quit lets end and what it keeps from beginning.
 
+use std::sync::mpsc;
+use std::thread;
 use std::time::{Duration, Instant};
 
-use act_door::Drained;
+use act_door::{Claim, Drained};
+use atlas_contract::DoorCode;
 use serde_json::json;
 
 use crate::{Atlas, RUNTIME, endings, not_done};
@@ -47,4 +50,29 @@ fn a_quit_asked_while_a_target_is_read_again_changes_nothing() {
     assert_eq!(atlas.effects(), 0);
     assert_eq!(atlas.log(), ["will", "app-closing"]);
     assert_eq!(atlas.door.drain(Instant::now()), Drained::All);
+}
+
+#[test]
+fn a_quit_waits_for_whoever_holds_a_turn_and_gives_no_other() {
+    let data = tempfile::tempdir().unwrap();
+    let atlas = Atlas::over(data.path());
+    let shop = || [Claim::repository(&atlas.world.place("shop"))];
+    let (has_it, it_has) = mpsc::channel();
+    let (end, ends) = mpsc::channel::<()>();
+    thread::scope(|scope| {
+        let turns = &atlas.turns;
+        let claims = shop();
+        scope.spawn(move || {
+            let _turn = turns.wait(claims).unwrap();
+            has_it.send(()).unwrap();
+            let _ = ends.recv();
+        });
+        it_has.recv().unwrap();
+        atlas.door.close();
+        assert_eq!(atlas.door.drain(Instant::now()), Drained::SomeStillRun);
+        let next = atlas.turns.wait(shop()).map(drop);
+        assert_eq!(next, Err(DoorCode::AppClosing));
+        drop(end);
+        assert_eq!(atlas.door.drain(soon()), Drained::All);
+    });
 }
