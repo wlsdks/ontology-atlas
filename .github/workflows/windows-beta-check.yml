@@ -16,8 +16,7 @@ name: Rust Checks
 # (`scripts/desktop/check-release-ci-runs.mjs`). The file keeps its older name because release tools
 # read it.
 #
-# These jobs ran on every pull request before. On 2026-12-24 they were two thirds of the 65 machine
-# minutes a pull request head used.
+# These jobs ran on pull requests before: 45 of the 71 machine minutes a head used on 2026-12-24.
 #
 # This workflow builds no installer: `build-windows` in `build-release-files.yml` builds, scans,
 # installs and opens the one a release ships. It carries no `merge_group` trigger, since it produces no
