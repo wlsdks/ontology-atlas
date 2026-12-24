@@ -3,7 +3,7 @@
 //! file names a writer spells without writing that file.
 
 /// Each writes the path it is given, so a call of it is a write call.
-pub const PASSES_ON: [&str; 76] = [
+pub const PASSES_ON: [&str; 79] = [
     "agent_undo::durable_write::write_durably",
     "agent_undo::undo_store::write_json",
     "confined_files::atomic_write::StagedFile::beside",
@@ -23,6 +23,9 @@ pub const PASSES_ON: [&str; 76] = [
     "confined_files::held_folder::open_relative",
     "confined_files::held_folder::rename_within",
     "confined_files::held_folder::set_rename",
+    "confined_files::own_log::OwnLog::lock_and_open",
+    "confined_files::own_log::lock",
+    "confined_files::own_log::open_or_create",
     "confined_files::plain_file::create_append",
     "confined_files::plain_file::create_new",
     "confined_files::plain_file::open_append",

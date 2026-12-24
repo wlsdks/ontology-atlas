@@ -22,6 +22,7 @@ pub enum Operation {
     Flush,
     Rename,
     Remove,
+    Lock,
     /// The files are written and the answer is not sent yet.
     Answer,
 }
