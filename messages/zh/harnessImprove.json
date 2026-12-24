@@ -24,7 +24,8 @@
   },
   "error": {
     "changedSince": "{file} 在检查后发生了变化，因此 Atlas 没有更改它。下一次检查会根据当前内容重新提议。",
-    "writeFailed": "无法写入 {file}：{reason}。文件没有变化。",
+    "noMemoryFolder": "这个仓库还没有 Claude Code 的记忆文件夹，所以没有地方可写。Claude Code 第一次在这里记住内容时会创建它，之后请再按一次。",
+    "writeFailed": "无法写入 {file}。文件没有变化。",
     "undoChanged": "Atlas 写入后 {file} 又发生了变化，Atlas 的更改已不在，因此没有恢复任何内容。",
     "noteEdited": "Atlas 写入后你编辑了 {note}，因此 Atlas 保留了它，只删除了其目录行。"
   },
