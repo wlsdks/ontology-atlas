@@ -157,6 +157,8 @@ icu_provider = { version = "=2.4.0", default-features = false, features = ["sync
 hardened-git = { path = "crates/hardened-git", features = ["test-hooks"] }
 vault-index = { path = "crates/vault-index", features = ["test-hooks"] }
 tokio = { version = "1.53.3", features = ["test-util"] }
+# A terminal in a throwaway home.
+terminal-host = { path = "crates/terminal-host", features = ["test-hooks"] }
 # The rows and messages of an open folder, with their TypeScript declarations.
 open-folder = { path = "crates/open-folder", features = ["typescript"] }
 folder-answers = { path = "crates/folder-answers", features = ["typescript"] }
@@ -409,6 +411,10 @@ apple-native-keyring-store = { version = "1", features = ["keychain"] }
 candle-core = { version = "=0.11.1", features = ["metal", "accelerate"] }
 candle-nn = { version = "=0.11.1", features = ["metal", "accelerate"] }
 candle-transformers = { version = "=0.11.1", features = ["metal", "accelerate"] }
+
+# The clock of the terminal's own tests, for the one build named under `[dev-dependencies]`.
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+rustix = { version = "1", default-features = false, features = ["time"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 # Credential Manager under the target name `{account}.{service}` (the default delimiters), where
