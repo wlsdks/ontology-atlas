@@ -1,6 +1,9 @@
+import { useChangedSinceReviewLine, type PastReview } from "@/features/vault-ontology";
+import { remarkSectionHeadings } from "@/shared/lib/vault-document/concept-sections";
+import { useSectionHeading } from "@/shared/lib/vault-document/use-section-heading";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
-import { Check, Clipboard, Link2, TriangleAlert } from "lucide-react";
+import { Check, Clipboard, Link2, CircleAlert, TriangleAlert } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { Link } from '@/shared/ui/routing/link';
 import ReactMarkdown from "react-markdown";
@@ -58,6 +61,8 @@ export interface FullDetailNode {
    */
   lastEditSubject?: { kind: "agent" | "human"; ageLabel: string } | null;
   mtimeConflict?: boolean;
+  /** The document left the folder while its page was open: the page keeps what it last said and offers nothing to do to it. */
+  isGone?: boolean;
 }
 
 export interface FullDetailProjectSourceLabels {
@@ -103,6 +108,8 @@ export interface FullDetailProps {
   codePath?: string | null;
   /** The cited file that changed, or left its path, after the document was written; the panel's code row says the same. */
   changedEvidence?: { path: string; gone: boolean } | null;
+  /** Who said the document was right and when, once it changed after that; the panel and the document say the same. */
+  changedSinceReview?: PastReview | null;
   /** Same public, versioned receipt the compact project inspector and agent
    * brief consume. The private binding envelope is intentionally not part of
    * this prop. */
@@ -143,6 +150,7 @@ export function FullDetail({
   codeLocations = [],
   codePath = null,
   changedEvidence = null,
+  changedSinceReview = null,
   projectSource = null,
   projectSourceLabels = null,
   projectSourceBusy = false,
@@ -180,8 +188,8 @@ export function FullDetail({
       : nodeChain;
   }, [node.agentSlug, node.slug, node.documented, node.kind, step, projectSource]);
 
-  // A concept that only other notes mention has no file to point at.
-  const filePath = node.documented === false ? null : `${node.agentSlug ?? node.slug}.md`;
+  // A concept that only other notes mention has no file to point at, and neither has a deleted one.
+  const filePath = node.isGone || node.documented === false ? null : `${node.agentSlug ?? node.slug}.md`;
   const handleCopyFilePath = useCallback(async () => {
     if (filePath === null) return;
     const copied = await copyPathFeedback.copy(filePath);
@@ -199,6 +207,8 @@ export function FullDetail({
     ? handleCopyHandoff
     : onProjectSourceAction;
   const readBody = stripDuplicateHeading(bodyMarkdown, node.title, node.fullTitle);
+  const changedLine = useChangedSinceReviewLine();
+  const sectionHeading = useSectionHeading(readBody ?? null);
   const hasBody = Boolean(readBody && readBody.trim().length > 0);
 
   return (
@@ -270,6 +280,8 @@ export function FullDetail({
         ) : null}
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-label text-[color:var(--map-panel-text-tertiary)]">
           <span className="min-w-0 max-w-full [overflow-wrap:anywhere] font-mono text-[color:var(--map-panel-text-quaternary)]">{node.slug}</span>
+          {node.isGone ? null : (
+          <>
           <span aria-hidden="true" className="text-[color:var(--map-panel-text-quaternary)]">·</span>
           <span className="inline-flex items-center gap-1.5">
             <span
@@ -285,6 +297,8 @@ export function FullDetail({
               {node.updatedAtLabel ?? (node.fresh ? t("freshOn") : t("freshOff"))}
             </span>
           </span>
+          </>
+          )}
           {node.lastEditSubject ? (
             <div className="min-w-0 ml-2">
               <LastEditSubjectRow
@@ -298,6 +312,12 @@ export function FullDetail({
             </div>
           ) : null}
         </div>
+        {changedSinceReview ? (
+          <p data-testid="full-detail-changed-since-review" className="mt-2 flex items-start gap-2 text-body leading-body text-[color:var(--map-panel-text-secondary)]">
+            <CircleAlert size={ICON_SIZE.sm} aria-hidden className="mt-1 shrink-0 text-[color:var(--color-status-warning)]" />
+            <span>{changedLine(changedSinceReview)}</span>
+          </p>
+        ) : null}
       </header>
 
       <div
@@ -310,9 +330,16 @@ export function FullDetail({
         <div className="@container">
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-10 gap-y-6 @[44rem]:grid-cols-[minmax(0,1fr)_18rem] @[44rem]:grid-rows-[auto_1fr]">
         {/* A body's own `#` heading steps down one level so it never rivals the sheet's title. */}
-        <section data-fulldetail-body className="min-w-0 @[44rem]:row-span-2 @[44rem]:-mt-1.5 [&_[data-testid=node-explanation-rendered]_h1]:text-title">
-          {node.mtimeConflict ? (
-            <p data-testid="mtime-conflict-badge" role="status" className="mb-3 flex items-start gap-2 text-body leading-body text-[color:var(--map-panel-text-secondary)]">
+        <section data-fulldetail-body className="group/body min-w-0 @[44rem]:row-span-2 @[44rem]:-mt-1.5 [&_[data-testid=node-explanation-rendered]_h1]:text-title">
+          {node.isGone ? (
+            <p data-testid="full-detail-gone" role="status" className="mb-3 flex items-start gap-2 text-body leading-body text-[color:var(--map-panel-text-secondary)]">
+              <TriangleAlert size={ICON_SIZE.md} aria-hidden className="mt-0.5 shrink-0 text-[color:var(--color-status-warning)]" />
+              <span>{t("body.gone")}{hasBody ? ` ${t("body.goneText")}` : null}</span>
+            </p>
+          ) : null}
+          {/* An open editor holds its own text and says itself that the file changed. */}
+          {node.mtimeConflict && !node.isGone ? (
+            <p data-testid="mtime-conflict-badge" role="status" className="mb-3 flex items-start gap-2 text-body leading-body group-has-[[data-testid=node-explanation-edit]]/body:hidden text-[color:var(--map-panel-text-secondary)]">
               <TriangleAlert size={ICON_SIZE.md} aria-hidden className="mt-0.5 shrink-0 text-[color:var(--color-status-warning)]" />
               <span>{tProvenance("conflictMessage")}</span>
             </p>
@@ -332,9 +359,9 @@ export function FullDetail({
                 "[&_h1]:text-title",
               )}
             >
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>{readBody}</ReactMarkdown>
+              <ReactMarkdown remarkPlugins={[remarkGfm, () => remarkSectionHeadings(sectionHeading)]}>{readBody}</ReactMarkdown>
             </div>
-          ) : (
+          ) : node.isGone ? null : (
             <p className="text-body text-[color:var(--map-panel-text-tertiary)]">{t("body.empty")}</p>
           )}
         </section>
@@ -370,6 +397,8 @@ export function FullDetail({
           </section>
         ) : null}
 
+        {/* Its relations left the map with its file, so "none yet" would be untrue. */}
+        {node.isGone ? null : (
         <FullDetailGroupsPanel
           className={cn("min-w-0 @[44rem]:col-start-2", SECTION_RULE_WHEN_STACKED)}
           groups={groups}
@@ -399,9 +428,12 @@ export function FullDetail({
             </Link>
           }
         />
+        )}
         </div>
         </div>
 
+        {node.isGone ? null : (
+        <>
         <FullDetailReachPanel
           className={SECTION_CLASS}
           reach={reach}
@@ -452,8 +484,10 @@ export function FullDetail({
             {handoffChain}
           </code>
         </section>
+        </>
+        )}
 
-        {showProjectSource ? (
+        {showProjectSource && !node.isGone ? (
           <section
             data-testid="full-detail-project-source"
             data-source-version={projectSource.contractVersion}

@@ -1,6 +1,7 @@
 import { useId, useMemo, useRef, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
+import { NOTICE_ROOM } from '../notice-room';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import type { BriefingCommit } from '@/shared/lib/git/tauri-change-briefing';
 import { FeatureStage } from '@/shared/ui';
@@ -73,7 +74,7 @@ export function ChangeDigest({ digest, range, unit, selection, onSelection, part
     groups?.scrollIntoView({ block: 'start' });
     groups?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]')?.focus({ preventScroll: true });
   }
-  return <div ref={rootRef} data-testid="change-digest" className="space-y-12">
+  return <div ref={rootRef} data-testid="change-digest" className={cn('space-y-12', NOTICE_ROOM)}>
     {partialCount !== null && <p role="status" data-testid="change-digest-partial" className="text-body text-[color:var(--color-status-warning)]">{partialCount === 'limited' ? t('partialOther') : t('partial', { count: partialCount })}</p>}
     <HeadlineBand count={digest.changes} story={<DigestStory digest={digest} conceptTitle={conceptTitle} mapless={mapless} />}>
       <p className="text-body-lg text-[color:var(--color-text-secondary)]">{t('headline', { count: digest.changes, files: digest.files })}</p>

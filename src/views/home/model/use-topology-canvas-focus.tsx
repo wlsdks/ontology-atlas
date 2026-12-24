@@ -8,11 +8,12 @@ import { expectSecondPress } from "./second-press";
 type FullDetailComponent = Awaited<ReturnType<typeof importFullDetail>>["FullDetail"];
 const importFullDetail = () => import("@/widgets/full-detail");
 interface Options {
-  topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "ontologyInsight" | "selectedOntologyNode">;
+  topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "ontologyInsight" | "selectedOntologyNode" | "fullDetailSlug" | "setFullDetailSlug">;
 }
 export function useTopologyCanvasFocus({ topologyVaultReadModel }: Options) {
-  const { ontologyInsight, selectedOntologyNode } = topologyVaultReadModel;
-
+  // A click opens the compact popover; full detail is opt-in (`docs/design/topology-focus-and-scale.md`).
+  // It renders only while its slug matches the selection.
+  const { ontologyInsight, selectedOntologyNode, fullDetailSlug, setFullDetailSlug } = topologyVaultReadModel;
 
   // The one channel for side-panel name hover (chat names, datasheet rows) to point at a map node.
   // It reuses the node's own pointer-hover mark, so there is no second highlight to learn. A ref,
@@ -29,10 +30,16 @@ export function useTopologyCanvasFocus({ topologyVaultReadModel }: Options) {
     let keys: ReadonlySet<string> | null = null;
     return { has: (key) => (keys ??= chatRelationKeys(ontologyInsight)).has(key) };
   }, [ontologyInsight]);
+  /** What the map points at while no row is pointed at: the far end of the relation being read. */
+  const readEndNodeIdRef = useRef<string | null>(null);
   const pointMapAt = useCallback((nodeId: string | null) => {
-    panelHoverNodeIdRef.current = nodeId;
+    panelHoverNodeIdRef.current = nodeId ?? readEndNodeIdRef.current;
     requestOntologyMapFrame();
   }, []);
+  const holdMapPointedAt = useCallback((nodeId: string | null) => {
+    readEndNodeIdRef.current = nodeId;
+    pointMapAt(null);
+  }, [pointMapAt]);
   // Changes only with the index; reading a ref in render breaks under concurrent rendering.
   const handleChatHoverSlug = useCallback(
     (slug: string | null) => pointMapAt(slug ? (chatNodeIndex.get(slug) ?? null) : null),
@@ -41,10 +48,6 @@ export function useTopologyCanvasFocus({ topologyVaultReadModel }: Options) {
   const handleDatasheetHoverConnection = pointMapAt;
   const handleDatasheetHoverEvidence = handleChatHoverSlug;
 
-  // A click opens the compact popover; full detail is opt-in
-  // (`docs/design/topology-focus-and-scale.md`).
-  // It renders only while this slug matches the selection.
-  const [fullDetailSlug, setFullDetailSlug] = useState<string | null>(null);
   // `slug` is the canvas node id from `use-topology-loop.ts`'s hit test; `x`/`y` are viewport
   // coordinates.
   const [contextMenuNode, setContextMenuNode] = useState<
@@ -104,7 +107,7 @@ export function useTopologyCanvasFocus({ topologyVaultReadModel }: Options) {
     interactionSelectedSlugRef, setSelectedRelationActive, contextMenuNode, fullDetailOpen, fullDetailSlug,
     selectedRelationActive, detailKeyboardTargetRef, detailCloseButtonRef, setNodePopoverDismissed,
     chatNodeIndex, closeContextMenu, handleCanvasPointerDownCapture, handleContextMenuNode,
-    panelHoverNodeIdRef, handleDatasheetHoverConnection, handleDatasheetHoverEvidence, FullDetailCard,
+    panelHoverNodeIdRef, holdMapPointedAt, handleDatasheetHoverConnection, handleDatasheetHoverEvidence, FullDetailCard,
     chatKnownSlugs, chatKnownRelations, handleChatHoverSlug
   };
 }

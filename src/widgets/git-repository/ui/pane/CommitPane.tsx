@@ -97,6 +97,8 @@ function CommitRead({ ref, vaultPath, commit, changedMeanwhile, takesBack, onEsc
         if (typeof ref === "function") ref(handle);
         else if (ref) ref.current = handle;
       }}
+      vaultPath={vaultPath}
+      commit={commit.hash}
       label={commit.subject}
       files={files}
       lines={lines}

@@ -6,6 +6,7 @@ import type { LibraryWikiPage } from "@/entities/docs-vault";
 import { humanPageSlug } from "@/features/library";
 import { cn } from "@/shared/lib/cn";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
+import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { WIKI_SECTION_MESSAGE_KEYS, WIKI_SECTION_ORDER } from "@/shared/lib/library/wiki-page-schema";
 import { Button, Dialog, IconButton } from "@/shared/ui";
 import { controlClass } from "@/shared/ui/control-class";
@@ -14,12 +15,16 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 import { existingPageFor } from "../../model/reader/existing-page";
 
-/** The "+" in the tool row and the centred dialog that starts a page a person writes, from a title. */
+/**
+ * The "+" in the tool row and the centred dialog that starts a page a person writes, from a title. A
+ * title left half-written waits for the next opening, as the map's Add concept form keeps its own.
+ */
 export function NewPageControl({
   onNewPage,
   pages,
   onOpenPage,
   busy,
+  vaultScope,
   t,
 }: {
   /** Resolves false when the page was not created, which keeps the dialog open. */
@@ -28,19 +33,21 @@ export function NewPageControl({
   pages: readonly Pick<LibraryWikiPage, "slug" | "title">[];
   onOpenPage: (slug: string) => void;
   busy: boolean;
+  vaultScope: string;
   t: ReturnType<typeof useTranslations<"library">>;
 }) {
   const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useArrivalMemory(`${vaultScope}:library-new-page`, "", (typed) => typed.trim() !== "");
   const [creating, setCreating] = useState(false);
-  const close = () => {
-    setOpen(false);
+  const close = () => setOpen(false);
+  const finish = () => {
+    close();
     setTitle("");
   };
   const existing = open ? existingPageFor(title, pages) : null;
   const opens = existing?.by === "file";
   const openExisting = (slug: string) => {
-    close();
+    finish();
     onOpenPage(slug);
   };
   const create = async () => {
@@ -53,7 +60,7 @@ export function NewPageControl({
     setCreating(true);
     try {
       const created = await onNewPage(trimmed);
-      if (created !== false) close();
+      if (created !== false) finish();
     } finally {
       setCreating(false);
     }

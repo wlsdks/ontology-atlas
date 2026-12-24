@@ -7,5 +7,6 @@ mod last_work_tests;
 
 act_door::operations! {
     pub(crate) register for Reads;
+    fetch evidence_changes::EvidenceChanges;
     fetch last_work::LastWork;
 }

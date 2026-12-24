@@ -1,4 +1,5 @@
 export { GrayAreaInspector } from './ui/GrayAreaInspector';
+export { ConnectCode } from './ui/ConnectCode';
 export type { GrayAreaSelection } from './model/check/use-gray-area-check';
 export { forgetGrayArea } from './model/check/forget';
 export type { GrayAreaRun } from './model/investigation/run';

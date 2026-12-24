@@ -11,7 +11,7 @@ import { OntologyMapKindGlyph } from '@/shared/ui/ontology-node/map-kind-glyph';
 import { Link } from '@/shared/ui/routing/link';
 import { DocumentHead } from '@/widgets/docs-vault';
 import { topologyAddressForDoc } from '../../lib/doc-addresses/topology-address-for-doc';
-import { useDayFormat } from '../../lib/use-day-format';
+import { useDayFormat } from '@/shared/lib/locale-text/use-day-format';
 
 /** Why a document is not on the map, as a message key; `null` for one that is there. */
 export function offMapReason(doc: VaultDoc, projects: readonly FolderProject[]) {

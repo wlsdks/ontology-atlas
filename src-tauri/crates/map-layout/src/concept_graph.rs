@@ -131,7 +131,7 @@ impl<'a> ConceptGraph<'a> {
 /// Where each concept sits, as the graph's `Contains` relations say. Every list is in id order.
 #[derive(Clone, Debug, Default)]
 pub struct Containment {
-    /// The first project; a view has one centre.
+    /// The only project; of several none, since a view has one centre and one would stand for all.
     pub project: Option<usize>,
     pub domains: Vec<usize>,
     pub capabilities: Vec<usize>,
@@ -140,6 +140,11 @@ pub struct Containment {
     pub owner: Vec<Option<usize>>,
     /// The elements a capability or a domain owns itself.
     pub own_elements: Vec<Vec<usize>>,
+}
+
+/// The one item, or none where there are more.
+fn only(mut items: impl Iterator<Item = usize>) -> Option<usize> {
+    items.next().filter(|_| items.next().is_none())
 }
 
 impl Containment {
@@ -169,7 +174,7 @@ impl Containment {
             }
         }
         Self {
-            project: graph.of_kind(ConceptKind::Project).next(),
+            project: only(graph.of_kind(ConceptKind::Project)),
             domains: graph.of_kind(ConceptKind::Domain).collect(),
             capabilities: graph.of_kind(ConceptKind::Capability).collect(),
             owner,

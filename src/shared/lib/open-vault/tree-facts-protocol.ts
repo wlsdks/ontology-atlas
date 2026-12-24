@@ -215,6 +215,11 @@ projectRoot: string | null,
  */
 map: string | null,
 /**
+ * A folder that is a map under a name of its own (`docs-map`, `docs/meaning`), looked for only when
+ * `map` is `null`. It may be a sample, so a person is asked before it opens.
+ */
+mapElsewhere: string | null,
+/**
  * Holds a build file, or more source files than notes.
  */
 isCode: boolean,

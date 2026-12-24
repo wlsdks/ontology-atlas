@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 
 import { productCssValue } from "../../../../../tests/helpers/map-motion/product-css";
+import { framePlan } from "../../flat-graph/frame/state";
 import { openSimulatedMap, type SimulatedMap } from "../../../../../tests/helpers/map-motion/simulated-map";
 
 const ROOM = "1410x840";
@@ -66,4 +67,31 @@ it("pointing at a domain lights its own members and sinks every other, and selec
   const domainLuma = luma(ink.get(target.domainId)!);
   expect(domainLuma, "the selected capability's domain steps back below the selection's ink").toBeLessThan(luma(PROJECT_INK));
   expect(domainLuma, "the selected capability's domain stays above the ink unrelated concepts sink to").toBeGreaterThan(Math.min(...[...ink.values()].map(luma)));
+});
+
+it("pointing at a row of the chosen concept's panel leaves the line to it and sinks the others, until the row is left", async () => {
+  map = await openSimulatedMap({ room: ROOM });
+  const farEndOf = (key: string, chosen: string) => key.slice(key.indexOf(":") + 1).split(">").find((id) => id !== chosen)!;
+  const lines = () => new Map(framePlan.focusArcs.map((arc) => [arc.key, arc.alpha]));
+  const pointAtRow = (id: string | null) => {
+    map.pointAtRow(id);
+    map.settle();
+  };
+  const chosen = map.dial().clusters.flatMap((c) => c.capabilityIds).find((id) => {
+    map.press(id);
+    map.hover(OFF_EVERY_MARK);
+    map.settle();
+    return new Set([...lines().keys()].map((key) => farEndOf(key, id))).size > 1;
+  })!;
+  const rest = lines();
+  const pointed = farEndOf([...rest.keys()][0]!, chosen);
+  pointAtRow(pointed);
+  expect(map.probe().hover!()).toBe(pointed);
+  expect([...lines().keys()], "every line stays drawn").toEqual([...rest.keys()]);
+  for (const [key, alpha] of lines()) {
+    if (farEndOf(key, chosen) === pointed) expect(alpha, `${key} stays`).toBe(rest.get(key));
+    else expect(alpha, `${key} sinks`).toBeLessThan(rest.get(key)! / 2);
+  }
+  pointAtRow(null);
+  expect(lines()).toEqual(rest);
 });

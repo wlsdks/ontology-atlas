@@ -1,11 +1,11 @@
-import { useId } from 'react';
-import { FolderGit2, MessageSquareText } from 'lucide-react';
+import { FolderGit2 } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import type { FirstWordsChip } from '@/features/vault-agent';
 import { CHAT_CHOICE_CLASS, ChatChoiceFace, followChoicePointer } from '@/shared/ui/agent-dock/chat-choice-card';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
+import { AgentFirstWords } from './AgentFirstWords';
 import { BuildFromCode, type BuildOffer } from './BuildFromCode';
 
 /**
@@ -25,34 +25,11 @@ export function AgentEmptyStage({
 }) {
   const t = useTranslations('vaultAgentPanel');
   const tChat = useTranslations('acpChat');
-  const headingId = useId();
   const connectSource = build?.code === 'none' ? build.onConnectSource : undefined;
   return (
     <div data-testid="agent-empty-stage" className="flex flex-col gap-4">
       <p className="text-body leading-body text-[color:var(--color-text-tertiary)]">{tChat('emptyHint')}</p>
-      {chips.length > 0 ? (
-        <section aria-labelledby={headingId} data-testid="agent-first-words" className="flex flex-col gap-2">
-          <p id={headingId} className="text-caption leading-caption text-[color:var(--color-text-quaternary)]">
-            {t('firstWords.heading')}
-          </p>
-          <div className="grid auto-rows-fr gap-2">
-            {chips.map((chip) => (
-              <button
-                key={chip.id}
-                type="button"
-                data-testid="agent-first-words-chip"
-                data-first-words-slot={chip.slot}
-                data-first-words-intent={chip.intent.kind}
-                onPointerMove={followChoicePointer}
-                onClick={() => onPrefill(chip.text)}
-                className={CHAT_CHOICE_CLASS}
-              >
-                <ChatChoiceFace glyph={<MessageSquareText size={ICON_SIZE.md} aria-hidden />} label={chip.text} tone="neutral" wraps />
-              </button>
-            ))}
-          </div>
-        </section>
-      ) : null}
+      <AgentFirstWords chips={chips} title={t('firstWords.heading')} onPrefill={onPrefill} />
       {build && build.code === 'connected' ? (
         <BuildFromCode build={build} />
       ) : connectSource ? (

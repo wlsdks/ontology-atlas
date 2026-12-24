@@ -54,7 +54,8 @@ pub fn offences(modules: &[Module]) -> Vec<String> {
     let mut offences = BTreeSet::new();
     let (start, starter) = OWNER_START;
     for module in modules.iter().filter(|module| !is_the_port(module)) {
-        let starts = words::of(module)
+        let words = words::of(module);
+        let starts = words
             .paths
             .iter()
             .any(|path| path.ends_with(&[start.into()]));
@@ -66,7 +67,7 @@ pub fn offences(modules: &[Module]) -> Vec<String> {
             ));
         }
         let calls = Calls::of(module);
-        let named: BTreeSet<String> = words::of(module)
+        let named: BTreeSet<String> = words
             .paths
             .into_iter()
             .filter_map(|path| {
@@ -75,16 +76,16 @@ pub fn offences(modules: &[Module]) -> Vec<String> {
                 (last != "kill" || from_libc).then_some(last)
             })
             .collect();
-        let signalling_programs: BTreeSet<String> = words::of(module)
+        let signalling_programs: BTreeSet<&String> = words
             .texts
-            .into_iter()
+            .iter()
             .filter(|text| names_a_signalling_program(text))
             .collect();
         let signals = named
             .iter()
             .filter(|name| *name == "kill" || RAW_SIGNALS.contains(&name.as_str()))
             .chain(&calls.signalling_programs)
-            .chain(&signalling_programs);
+            .chain(signalling_programs);
         offences.extend(signals.map(|call| {
             format!(
                 "[R-LIFE-6] `{}` calls `{call}`: signal a `ProcessKey` through `machine-calls`: a \
@@ -92,16 +93,16 @@ pub fn offences(modules: &[Module]) -> Vec<String> {
                 module.path
             )
         }));
-        let of_one_process: BTreeSet<String> = words::of(module)
+        let of_one_process: BTreeSet<&String> = words
             .texts
-            .into_iter()
+            .iter()
             .filter(|text| text.starts_with("/proc/{"))
             .collect();
         let listings = named
             .iter()
             .filter(|name| RAW_LISTINGS.contains(&name.as_str()))
             .chain(&calls.listings)
-            .chain(&of_one_process);
+            .chain(of_one_process);
         offences.extend(listings.map(|call| {
             format!(
                 "[R4] `{}` lists processes with `{call}`: ask `machine_calls::processes`, which \

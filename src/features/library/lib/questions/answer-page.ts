@@ -220,7 +220,7 @@ export function buildAnswerPage(input: AnswerPageInput): AnswerPageResult {
   ];
   const summary = parsed && parsed.sections.Summary.length > 0
     ? [...parsed.sections.Summary]
-    : [input.question.trim()];
+    : summaryExtras.length > 0 ? [] : [answerSummary(input.answer) ?? input.question.trim()];
   if (parsed) summary.push(...summaryExtras);
   if (context.length > 0) summary.push("", ...context);
   const facts = parsed ? parsed.sections.Facts : cited;

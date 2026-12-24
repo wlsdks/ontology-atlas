@@ -22,7 +22,7 @@ export function LastWorkFiles({ work, files, reading, nameOf, onPress, onShowAll
   const t = useTranslations('changeBriefing.lastWork');
   const uncited = reading.showsAllUncited ? files.uncited : files.uncited.slice(0, UNCITED_SHOWN);
   const undrawn = files.uncited.length - uncited.length;
-  const rowsOf = (rows: readonly WorkFile[]) => rows.map((file) => <FileRow key={file.path} work={work} file={file} nameOf={nameOf}
+  const rowsOf = (rows: readonly WorkFile[]) => rows.map((file) => <WorkFileRow key={file.path} work={work} file={file} nameOf={nameOf}
     isChosen={reading.chosen === file.path} isOpen={reading.open.includes(file.path)} onPress={() => onPress(file.path)} />);
   return <div className="min-w-0 overflow-hidden rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]">
     {files.cited.length > 0 ? <FileGroup title={t('citedHeader')} count={files.cited.length} testId="last-work-cited">{rowsOf(files.cited)}</FileGroup> : null}
@@ -49,8 +49,9 @@ function FileGroup({ title, note, count, testId, children }: { title: string; no
   </section>;
 }
 
-function FileRow({ work, file, nameOf, isChosen, isOpen, onPress }: {
-  work: FinishedWork; file: WorkFile; nameOf: (concept: string) => string; isChosen: boolean; isOpen: boolean; onPress: () => void;
+/** One changed file, whose lines open in place under it. */
+export function WorkFileRow({ work, file, nameOf, isChosen = false, isOpen, onPress }: {
+  work: FinishedWork; file: WorkFile; nameOf: (concept: string) => string; isChosen?: boolean; isOpen: boolean; onPress: () => void;
 }) {
   const t = useTranslations('changeBriefing.lastWork');
   const linesId = useId();

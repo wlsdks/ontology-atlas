@@ -50,6 +50,7 @@ import { useRecheckTabLabel } from './recheck/recheck-copy';
 import { useRecheck } from '../model/use-recheck';
 import { useLastWork } from '../model/use-last-work';
 import { useOpeningTab } from '../model/use-opening-tab';
+import { useReviewSteps, type StepAddress } from '../model/use-review-steps';
 import { useRecheckBoard } from '../model/use-recheck-board';
 import { ChangeDigest, EmptyDigest, type DigestSelection } from './digest/ChangeDigest';
 import { PublicPullInventory } from './PublicPullInventory';
@@ -81,7 +82,9 @@ interface UnverifiedTab {
   render: (frame: { title: string; tabs: ReactNode; hidden: boolean }) => ReactNode;
 }
 
-export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runner: SchedulesRunnerValue | null; addressedTab?: ReviewSearch['view']; unverified: UnverifiedTab }) {
+const NO_STEPS: StepAddress = {};
+
+export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_STEPS, unverified }: { runner: SchedulesRunnerValue | null; addressedTab?: ReviewSearch['view']; addressedStep?: StepAddress; unverified: UnverifiedTab }) {
   const t = useTranslations('changeBriefing');
   const git = useTranslations('gitBriefing');
   const review = useTranslations('prBriefing');
@@ -101,9 +104,15 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const byRelease = grouping === 'release';
   const [chosenAnchor, setAnchor] = useArrivalMemory<string | null>(memory && `${memory}:anchor:${today}`, null);
   const [latest, setLatest] = useState<{ key: string; day: string | null } | null>(null);
-  const [view, setView] = useArrivalMemory<'digest' | 'originals'>(`${memory}:view:${today}`, 'digest');
-  const [originalsStarted, setOriginalsStarted] = useArrivalMemory(`${memory}:originals-started`, false);
-  const [digestOrigin, setDigestOrigin] = useState<{ scope: string; hash: string; list: string | null } | null>(null);
+  const steps = useReviewSteps(addressedStep);
+  /** What the page shows with no step open; a step stands over it and leaves it as it is. */
+  const [viewUnder, setView] = useArrivalMemory<'digest' | 'originals'>(`${memory}:view:${today}`, 'digest');
+  const view = steps.key === null ? viewUnder : 'originals';
+  const [originalsOpened, setOriginalsStarted] = useArrivalMemory(`${memory}:originals-started`, false);
+  const originalsStarted = originalsOpened || steps.key !== null;
+  /** The digest list a commit was opened from, and the control the files were. */
+  const openedFromList = useRef<string | null>(null);
+  const filesPress = useRef<HTMLElement | null>(null);
   const originalsButtonRef = useRef<HTMLButtonElement>(null);
   const digestRef = useRef<HTMLDivElement>(null);
   const [from, setFrom] = useArrivalMemory(memory && `${memory}:from`, chosenAnchor ?? today);
@@ -112,13 +121,14 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const [projectChoice, setProjectChoice] = useArrivalMemory(memory && `${memory}:project`, '');
   const [selection, setSelection] = useArrivalMemory<{ scope: string; group: string; area: string | null; path: string | null } | null>(memory && `${memory}:selection`, null);
   const [rows, setRows] = useArrivalMemory(memory && `${memory}:rows`, { files: 40, net: 40 });
-  const [mode, setMode] = useArrivalMemory<BriefingReadingMode>(`${memory}:reading-mode`, 'summary');
-  const [section, setSection] = useArrivalMemory<BriefingSection>(`${memory}:review-section`, 'prs');
+  const [modeUnder, setMode] = useArrivalMemory<BriefingReadingMode>(`${memory}:reading-mode`, 'summary');
+  const mode = steps.files ? 'code' : modeUnder;
+  const [sectionUnder, setSection] = useArrivalMemory<BriefingSection>(`${memory}:review-section`, 'prs');
+  const section = steps.files ? 'files' : steps.commit ? 'commits' : sectionUnder;
   const [publicRead, setPublicRead] = useState<AbortController | null>(null);
   const [commitActivity, setCommitActivity] = useState<{ busy: string; stop: () => void } | null>(null);
   const [mixedActivity, setMixedActivity] = useState<{ busy: string; stop: () => void } | null>(null);
   const [returnToExplanation, setReturnToExplanation] = useState(false);
-  const [fileOrigin, setFileOrigin] = useState<{ scope: string; kind: 'prs' | 'commits'; paths: string[]; element: HTMLElement | null } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [datesOpen, setDatesOpen] = useState(false);
   const [coverageSeat, setCoverageSeat] = useState<HTMLDivElement | null>(null);
@@ -152,7 +162,8 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const replaceSearch = useReplaceSearch<ReviewSearch>();
   useEffect(() => {
     if (addressedTab) setTab(addressedTab);
-  }, [addressedTab, setTab]);
+    else if (steps.key !== null) setTab('merged');
+  }, [addressedTab, setTab, steps.key]);
   /*
    * Unverified draws the tab strip in its own title bar, so a switch into or out of it remounts the
    * strip and drops a keyboard focus to the body. A switch made in the strip keeps focus on the
@@ -161,6 +172,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   function chooseTab(next: ReviewTab) {
     const fromTabs = document.activeElement?.closest('[data-testid="changes-tabs"]') != null;
     setTab(next);
+    leaveSteps();
     if (addressedTab) replaceSearch(({ view: _addressed, ...rest }) => rest);
     if (!fromTabs) return;
     intent.step(() => {
@@ -178,11 +190,11 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
     isListRead: listRead,
     lastWork: lastWork.kind === 'found' || lastWork.kind === 'reading' ? lastWork.kind : 'none',
   } : null);
-  const tab = addressedTab ?? chosenTab ?? opening;
+  const tab = addressedTab ?? (steps.key === null ? chosenTab ?? opening : 'merged');
   const showsRecheck = hasTabs && tab === 'recheck';
   const showsUnverified = hasTabs && tab === 'unverified';
   const isOpening = hasTabs && tab === null;
-  const mainScroll = useKeptScroll<HTMLElement>(`${identity}:review:${tab}:${mode}`, mainRef);
+  const mainScroll = useKeptScroll<HTMLElement>(`${identity}:review:${tab}:${mode}:${steps.key ?? ''}`, mainRef);
   /* Once opened for a folder, the Unverified tab stays mounted behind the others (`UnverifiedTab`). */
   const [unverifiedOpenedFor, setUnverifiedOpenedFor] = useState<string | null>(null);
   if (showsUnverified && unverifiedOpenedFor !== identity) setUnverifiedOpenedFor(identity);
@@ -214,11 +226,15 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const loading = byRelease ? releases.spanLoading : dated.loading;
   const error = byRelease ? releases.spanError : dated.error;
   const refresh = byRelease ? releases.refresh : dated.refresh;
-  const { conceptGroups, conceptTitles, conceptDomains, digest } = useChangeDigest(data, sourceChoice ? NO_DOCS : docs, locale, project, vaultPath, { digest: view === 'digest', files: section === 'files' });
+  /* A read not bound to one project is of a repository every project here may lie in. */
+  const { conceptGroups, conceptTitles, conceptDomains, digest, hasWork } = useChangeDigest(data, sourceChoice ? NO_DOCS : docs, locale, readProject ? project : null, vaultPath, { digest: view === 'digest', files: section === 'files' });
   const grouped = section === 'files' ? conceptGroups : null;
   const scopeKey = JSON.stringify([root, readProject, range?.startEpoch, range?.endEpoch, data?.snapshot, data?.head, data?.base, data?.tip]);
-  const activeFileOrigin = fileOrigin?.scope === scopeKey ? fileOrigin : null;
-  const [commitExplain, setCommitExplain] = useArrivalMemory(`${scopeKey}:commit-explain`, false);
+  const openedCommit = steps.commit === undefined ? undefined : data?.commits.find(commit => commit.hash === steps.commit);
+  const originPaths = steps.files === 'prs' ? data?.commits.flatMap(commit => commit.paths) : steps.files ? openedCommit?.paths : undefined;
+  const activeFileOrigin = originPaths && { kind: steps.files === 'prs' ? 'prs' as const : 'commits' as const, paths: [...new Set(originPaths)] };
+  const [commitExplainUnder, setCommitExplain] = useArrivalMemory(`${scopeKey}:commit-explain`, false);
+  const commitExplain = commitExplainUnder && steps.commit === undefined;
   const [commitExplainStarted, setCommitExplainStarted] = useArrivalMemory(`${scopeKey}:commit-explain-started`, false);
   const [mixedStarted, setMixedStarted] = useArrivalMemory(`${scopeKey}:mixed-started`, false);
   const current = data && selection?.scope === scopeKey ? selection : null;
@@ -277,8 +293,8 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
     setDatesOpen(next === 'custom');
   }
   function changeMode(next: BriefingReadingMode) {
-    if (next === mode) return;
-    setPositions({ ...positions, [mode]: mainRef.current?.scrollTop ?? 0 });
+    if (next === modeUnder) return;
+    setPositions({ ...positions, [modeUnder]: mainRef.current?.scrollTop ?? 0 });
     setMode(next);
     intent.step(() => {
       if (mainRef.current) mainRef.current.scrollTop = positions[next] ?? 0;
@@ -286,30 +302,48 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
     });
   }
   function changeSection(next: BriefingSection) {
-    if (next !== 'files') setFileOrigin(null);
+    if (steps.key !== null) { openOriginals(); leaveSteps(); }
     setSection(next);
     if (next === 'files') { setReturnToExplanation(false); changeMode('code'); }
-    else if ((next === 'commits' || next === 'mixed') && mode === 'code') changeMode(codeOrigin.current?.mode === 'sources' ? 'sources' : 'summary');
+    else if ((next === 'commits' || next === 'mixed') && modeUnder === 'code') changeMode(codeOrigin.current?.mode === 'sources' ? 'sources' : 'summary');
   }
-  function openOriginalFiles(kind: 'prs' | 'commits', paths: string[]) {
-    setFileOrigin({ scope: scopeKey, kind, paths: [...new Set(paths)], element: document.activeElement instanceof HTMLElement ? document.activeElement : null });
-    setReturnToExplanation(false);
-    setSection('files');
-    changeMode('code');
-    intent.focus(() => mainRef.current?.querySelector<HTMLElement>('[data-origin-files-heading]'));
+  function openOriginalFiles(of: 'prs' | 'commit') {
+    filesPress.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    steps.openFiles(of);
   }
-  function returnToOriginal() {
-    const origin = activeFileOrigin;
-    if (!origin) return;
-    setFileOrigin(null);
-    setSection(origin.kind);
-    changeMode('summary');
-    intent.step(() => {
-      if (origin.element?.isConnected && !origin.element.closest('[hidden]')) origin.element.focus();
-      else modesRef.current?.querySelector<HTMLElement>(`[data-testid="briefing-${origin.kind}"]`)?.focus({ preventScroll: true });
+  /** Leaves the open steps for a place the person chose, which keeps the focus its own press gave it. */
+  function leaveSteps() {
+    if (steps.key === null) return;
+    choseElsewhere.current = true;
+    steps.leave();
+  }
+  const choseElsewhere = useRef(false);
+  /* Each step is entered and left by its own press or by Back alike, so the focus follows the address. */
+  const stood = useRef<StepAddress | null>(null);
+  useEffect(() => {
+    const before = stood.current;
+    const now = { commit: steps.commit, files: steps.files };
+    stood.current = now;
+    if (before === null || (before.commit === now.commit && before.files === now.files)) return;
+    if (choseElsewhere.current) { choseElsewhere.current = false; return; }
+    const inMain = (selector: string) => mainRef.current?.querySelector<HTMLElement>(selector);
+    if (now.files) return intent.focus(() => inMain('[data-origin-files-heading]'));
+    if (before.files) return intent.step(() => {
+      const pressed = filesPress.current;
+      const back = pressed?.isConnected && !pressed.closest('[hidden]') ? pressed : inMain(now.commit ? '[data-commit-reader]' : '[data-testid="briefing-prs"]');
+      back?.focus({ preventScroll: true });
       return true;
     });
-  }
+    if (now.commit) return intent.focus(() => inMain('[data-commit-reader]'), { preventScroll: true });
+    const hash = CSS.escape(before.commit ?? '');
+    intent.step(() => {
+      const list = openedFromList.current;
+      const row = viewUnder === 'originals' ? inMain(`[data-commit-hash="${hash}"]`) : digestRef.current?.querySelector<HTMLElement>(`${list ? `[data-digest-list="${CSS.escape(list)}"] ` : ''}[data-change-hash="${hash}"]`);
+      (row ?? originalsButtonRef.current)?.focus({ preventScroll: true });
+      row?.scrollIntoView({ block: 'nearest' });
+      return true;
+    });
+  }, [intent, steps.commit, steps.files, viewUnder]);
   function openCode() {
     codeOrigin.current = { mode, section, element: document.activeElement instanceof HTMLElement ? document.activeElement : null };
     setReturnToExplanation(true);
@@ -427,8 +461,10 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const validData = data && (data.status === 'measured' || data.status === 'partial');
   /* While the folder's work tree is asked for, the bound read's `no-source` is not the answer yet. */
   const status = resolving ? 'loading' : byRelease ? releaseStatus(root, releases) : briefingStatus({ root, hasRange: Boolean(range), error, loading, data });
+  /* The summary counts work, so a period with only Atlas's own commits is as empty there as one with none. */
+  const summaryStatus = status === null && !byRelease && data?.status === 'measured' && !hasWork ? 'empty' : status;
   const readHistory = (start: number, end: number) => !root ? Promise.resolve(null) : readProject ? gitChangeBriefing(root, readProject, start, end) : gitSourceBriefing(root, start, end);
-  const seekingLatest = !byRelease && chosenAnchor === null && period === 'day' && latestDay === undefined && status === 'empty';
+  const seekingLatest = !byRelease && chosenAnchor === null && period === 'day' && latestDay === undefined && summaryStatus === 'empty';
   useEffect(() => {
     if (!seekingLatest || !root) return;
     let cancelled = false;
@@ -463,30 +499,17 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
     setView('originals');
   }
   function backToSummary() {
-    if (activeDigestOrigin && section === 'commits') return returnToChange();
-    setDigestOrigin(null);
     setView('digest');
+    if (steps.key !== null) return steps.leave();
     intent.focus(originalsButtonRef, { preventScroll: true });
   }
   function openChange(commit: BriefingCommit) {
-    setDigestOrigin({ scope: scopeKey, hash: commit.hash, list: document.activeElement?.closest('[data-digest-list]')?.getAttribute('data-digest-list') ?? null });
-    setSection('commits');
-    setCommitExplain(false);
-    openOriginals();
-    intent.focus(() => mainRef.current?.querySelector<HTMLElement>('[data-commit-reader]'), { preventScroll: true });
+    openedFromList.current = document.activeElement?.closest('[data-digest-list]')?.getAttribute('data-digest-list') ?? null;
+    steps.openCommit(commit.hash);
   }
-  function returnToChange() {
-    const origin = digestOrigin;
-    setDigestOrigin(null);
-    setView('digest');
-    intent.step(() => {
-      const row = origin && digestRef.current?.querySelector<HTMLElement>(`${origin.list ? `[data-digest-list="${CSS.escape(origin.list)}"] ` : ''}[data-change-hash="${CSS.escape(origin.hash)}"]`);
-      (row ?? originalsButtonRef.current)?.focus({ preventScroll: true });
-      row?.scrollIntoView({ block: 'nearest' });
-      return true;
-    });
-  }
-  const activeDigestOrigin = digestOrigin?.scope === scopeKey ? digestOrigin : null;
+  const isGoneFromPeriod = steps.commit !== undefined && Boolean(validData) && !loading && !seekingLatest && openedCommit === undefined;
+  const { drop: dropSteps } = steps;
+  useEffect(() => { if (isGoneFromPeriod) dropSteps(); }, [isGoneFromPeriod, dropSteps]);
   const [digestSelection, setDigestSelection] = useArrivalMemory<DigestSelection>(`${scopeKey}:digest-selection`, { group: null, change: null, shown: {} });
   /** `ungranted` is the repository already read here: choosing it again grants it and reads it, no other change. */
   async function chooseRepository(ungranted?: string) {
@@ -569,7 +592,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
     </>}
     <IconButton label={t('refresh')} onClick={readAgain}><RefreshCw size={16} /></IconButton>
   </section>;
-  const digestStatus = byRelease ? null : seekingLatest ? 'loading' : status === 'empty' ? null : status;
+  const digestStatus = byRelease ? null : seekingLatest ? 'loading' : summaryStatus === 'empty' ? null : summaryStatus;
   const repositoryName = (sourceChoice ?? (data?.sourceRoot || (readProject ? null : root)))?.split('/').at(-1);
   /* The bar already opens with the folder's name: a repository of the same name is not said again, only the way to another. */
   const crumbRepository = repositoryName && repositoryName !== vault.handle?.name ? repositoryName : null;
@@ -614,7 +637,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
       {view === 'digest' && !sourceMissing && digestStatus && digestStatus !== 'loading' && digestStatus !== 'noCommits' && digestStatus !== 'noTags' && !isReadFailure(digestStatus) && <section role="status" data-testid="briefing-status" className="space-y-3 py-6">
         <h2 className="text-title font-[var(--font-weight-strong)]">{t(digestStatus)}</h2>
       </section>}
-      {view === 'digest' && !byRelease && !digestStatus && status === 'empty' && range && <EmptyDigest title={digestCopy('empty')}
+      {view === 'digest' && !byRelease && !digestStatus && summaryStatus === 'empty' && range && <EmptyDigest title={digestCopy('empty')}
         action={latestDay !== null && <Button size="lg" onClick={() => void goLatest()}>{digestCopy('goLatest')}</Button>} />}
       {view === 'digest' && byRelease && !sourceMissing && <ReleasesView reading={releases} digest={digest} groups={conceptGroups?.groups ?? null} showConcepts={!sourceChoice && docs.length > 0}
         selection={digestSelection} onSelection={setDigestSelection} conceptTitle={id => conceptTitles.get(id) ?? id} conceptDomain={id => conceptDomains.get(id) ?? null} formatTime={formatTime}
@@ -622,7 +645,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
       {!byRelease && !digestStatus && digest && range && <ChangeDigest digest={digest} range={range} unit={timelineUnit(period, range)} selection={digestSelection} onSelection={setDigestSelection} partialCount={digestPartialCount(data)}
         conceptTitle={id => conceptTitles.get(id) ?? id} conceptDomain={id => conceptDomains.get(id) ?? null} mapless={Boolean(sourceChoice) || docs.length === 0} formatTime={formatTime}
         pullUrl={number => githubRepository ? `https://github.com/${githubRepository}/pull/${number}` : null} onOpen={openChange} />}
-      {view === 'digest' && !byRelease && !digestStatus && data?.status === 'partial' && data.commits.length === 0 && <p role="status" className="text-body text-[color:var(--color-status-warning)]">{t('partial')}</p>}
+      {view === 'digest' && !byRelease && !digestStatus && data?.status === 'partial' && !hasWork && <p role="status" className="text-body text-[color:var(--color-status-warning)]">{t('partial')}</p>}
     </div>
     {originalsStarted && <div hidden={view !== 'originals'} className="mx-auto w-full max-w-screen-xl space-y-4 pt-5 px-8">
       <header className="space-y-4 border-b border-[color:var(--color-border-soft)] pb-5">
@@ -651,9 +674,9 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
       </section>}
       {validData && <>
         {data.status === 'partial' && section !== 'prs' && <div role="status" className="space-y-1 rounded-panel border border-[color:var(--color-border-soft)] p-[var(--card-pad)] text-[color:var(--color-status-warning)]"><p>{t('partial')}</p><p className="text-body">{t('limit', { limit: data.limit })}</p></div>}
-        <div hidden={section !== 'prs'}><PublicPullInventory data={data} memory={scopeKey} onActivity={setPublicRead} onFiles={() => openOriginalFiles('prs', data.commits.flatMap(commit => commit.paths))} /></div>
+        <div hidden={section !== 'prs'}><PublicPullInventory data={data} memory={scopeKey} onActivity={setPublicRead} onFiles={() => openOriginalFiles('prs')} /></div>
         {data.commits.length > 0 && <>
-          <div hidden={section !== 'commits' || commitExplain}><CommitInventory data={data} opened={activeDigestOrigin && { hash: activeDigestOrigin.hash, backLabel: digestCopy('backToSummary'), onBack: returnToChange }} onFiles={paths => openOriginalFiles('commits', paths)} onExplain={() => { setCommitExplainStarted(true); setCommitExplain(true); changeMode('summary'); }} /></div>
+          <div hidden={section !== 'commits' || commitExplain}><CommitInventory data={data} opened={openedCommit ?? null} backLabel={viewUnder === 'digest' ? digestCopy('backToSummary') : review('backToCommits')} onOpen={openChange} onBack={steps.leave} onFiles={() => openOriginalFiles('commit')} onExplain={() => { setCommitExplainStarted(true); setCommitExplain(true); changeMode('summary'); }} /></div>
           {commitExplainStarted && <div hidden={section !== 'commits' || !commitExplain} className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-3"><Button variant="ghost" size="sm" onClick={() => setCommitExplain(false)}>{review('backToCommits')}</Button><SegmentedControl<'summary' | 'sources'> ariaLabel={git('readingModes')} value={explanationMode === 'sources' ? 'sources' : 'summary'} onChange={changeMode} options={[{ value: 'summary', label: git('summaryMode') }, { value: 'sources', label: git('sourcesMode') }]} /></div><BriefingNarrative key={scopeKey} data={data} clearedAt={clearedAt} period={range ? `${range.start} – ${range.end}` : ''} mode={explanationMode} onMode={changeMode} repository={repository} setRepository={setRepository} onReadCode={openCode} coverageSeat={section === 'commits' && commitExplain ? coverageSeat : null} commitOnly onActivity={setCommitActivity} /></div>}
           {(mixedStarted || section === 'mixed') && <div hidden={section !== 'mixed'} className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -665,7 +688,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
         </>}
       </>}
       <div className="space-y-4 [&>.ai-row-disclosure]:overflow-clip">
-        {validData && activeFileOrigin && section === 'files' && root && <BriefingOriginFiles key={`${scopeKey}:${activeFileOrigin.kind}`} data={data} root={root} project={readProject} kind={activeFileOrigin.kind} paths={activeFileOrigin.paths} onBack={returnToOriginal} onRefresh={refreshCode} />}
+        {validData && activeFileOrigin && section === 'files' && root && <BriefingOriginFiles key={`${scopeKey}:${steps.key}`} data={data} root={root} project={readProject} kind={activeFileOrigin.kind} paths={activeFileOrigin.paths} onBack={steps.leaveFiles} onRefresh={refreshCode} />}
         {validData && <section hidden={section !== 'files' || Boolean(activeFileOrigin)} className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 ref={codeHeadingRef} tabIndex={-1} data-testid="briefing-code-heading" className="text-title font-[var(--font-weight-strong)]">{git('readPeriodCode')}</h2>

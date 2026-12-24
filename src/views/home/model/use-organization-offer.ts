@@ -71,7 +71,7 @@ export function useOrganizationOffer(shape: FolderShape | null, folderPath: stri
       toast.show(
         tTurned('done', { count: made.length }),
         'success',
-        { label: tTurned('undo'), onClick: () => void undo(handle, written) },
+        { label: tTurned('undo'), onClick: () => void undo(handle, written), undoes: true },
         unread.length > 0 ? { description: tTurned('unread', { count: unread.length }) } : undefined,
       );
     } catch (error) {

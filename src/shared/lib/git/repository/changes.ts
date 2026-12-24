@@ -43,7 +43,7 @@ export interface GitRepositoryChanges {
   /** `null` before the first commit. */
   head: string | null;
   detached: boolean;
-  /** 5,000 at most, in the order they are drawn. */
+  /** 5,000 at most, by kind and folder; the Git screen draws what was changed before what is new. */
   rows: GitChangedRow[];
   total: number;
   hooks: { commit: boolean; prePush: boolean };

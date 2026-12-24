@@ -81,6 +81,11 @@ export interface NameInput {
    * named before every other concept, off its mark with a leader where no side beside it is clear.
    */
   asked?: readonly string[] | null;
+  /**
+   * Concepts an agent just changed, the latest first: at rest each is named before its neighbours, so
+   * what was made can be read where it stands, and never over another concept's name.
+   */
+  fresh?: readonly string[] | null;
   attentionKey: string;
   /** The concept whose opened star `discRadius` grows, so names admitted beside it are kept apart from names at rest. */
   openStarId?: string | null;

@@ -25,6 +25,8 @@ import { useDialogFocusTrap } from '@/shared/lib/overlays/use-dialog-focus-trap'
 import { Button, CloseButton, Surface, Textarea, controlClass, useToast } from "@/shared/ui";
 import { josa } from '@/shared/lib/locale-text/ko-josa';
 import { fieldClass } from '@/shared/ui/control-class';
+import { OutsideChangeChoice, useSaveOverLabel } from '@/shared/ui/fields/outside-change-choice';
+import { useWordsOverFile } from '@/shared/lib/edit-provenance/words-over-file';
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
 import { useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 
@@ -168,13 +170,16 @@ export function ProjectQuickEditPanel({
   const tDetail = useTranslations("projectPages.detail");
   const failureSentence = useFailureSentence();
   const [open, setOpen] = useState(false);
-  const [values, setValues] = useState<QuickEditValues>(() =>
-    toQuickEditValues(project),
-  );
-  const [baseline, setBaseline] = useState<QuickEditValues>(() =>
-    toQuickEditValues(project),
-  );
   const [pending, setPending] = useState(false);
+  const words = useWordsOverFile(toQuickEditValues(project), pending);
+  const { values, opened: baseline, isDirty: hasChanges } = words;
+  const hasClash = words.clashes.length > 0;
+  // Another project in the same page brings its own words.
+  const [shownSlug, setShownSlug] = useState(project.slug);
+  if (shownSlug !== project.slug) {
+    setShownSlug(project.slug);
+    words.reset();
+  }
   /* Panel-written refusals have a null `detail`; a rejected patch carries the vault layer's English. */
   const [error, setError] = useState<FailureCopy | null>(null);
   const toast = useToast();
@@ -186,30 +191,10 @@ export function ProjectQuickEditPanel({
   const folder = useArrivingVaultIdentityScope() ?? sessionFolder;
   const { runManualWrite } = useManualWriteUndo({ vault, folder, expectRemoval: NOTHING_LEAVES, chooseAgain: NOTHING_CHOSEN, toast, t: useTranslations("topology") });
 
-  /*
-   * Re-seed on a real subject change only: every vault refresh rebuilds the Project, and a reset
-   * would discard typed edits. The same project re-seeds only while nothing is edited locally.
-   */
-  const [seededFrom, setSeededFrom] = useState(project);
-  if (seededFrom !== project) {
-    const next = toQuickEditValues(project);
-    const dirty =
-      project.slug === seededFrom.slug && JSON.stringify(values) !== JSON.stringify(baseline);
-    setSeededFrom(project);
-    if (!dirty) setValues(next);
-    setBaseline(next);
-  }
+  const applyLabel = useSaveOverLabel(hasClash, t("apply"));
 
   const showsLocalizedName = Boolean(displayName && displayName !== project.name);
 
-  const hasChanges = useMemo(
-    () =>
-      values.name !== baseline.name ||
-      values.description !== baseline.description ||
-      values.owner !== baseline.owner ||
-      values.tags !== baseline.tags,
-    [baseline, values],
-  );
   // Closing the drawer keeps the text; leaving the page would not. Staying with it shows it again.
   useUnsavedText(hasChanges, REPLACED_BY, () => setOpen(true));
 
@@ -223,12 +208,12 @@ export function ProjectQuickEditPanel({
   }, [baseline, t, values]);
 
   const handleChange = (key: keyof QuickEditValues, value: string) => {
-    setValues((current) => ({ ...current, [key]: value }));
+    words.set({ [key]: value });
     setError(null);
   };
 
   const handleReset = () => {
-    setValues(baseline);
+    words.reset();
     setError(null);
   };
 
@@ -251,16 +236,9 @@ export function ProjectQuickEditPanel({
         message,
         write: () => patchProject(project.slug, nextPatch),
       });
-      const nextBaseline: QuickEditValues = {
-        name: nextPatch.name,
-        description: nextPatch.description ?? "",
-        owner: nextPatch.owner ?? "",
-        tags: nextPatch.tags?.join(", ") ?? "",
-      };
-      setBaseline(nextBaseline);
-      setValues(nextBaseline);
+      words.saved(words.values);
       // The page behind already shows the new words, so the drawer goes and the way back stays.
-      setOpen(false);
+      if (words.holdsOnly(words.values)) setOpen(false);
       if (!wrote) toast.show(message, "success");
     } catch (submitError) {
       const reason = failureSentence(submitError, t("errorGeneric"));
@@ -397,7 +375,8 @@ export function ProjectQuickEditPanel({
               </label>
             </div>
 
-            {error ? (
+            <OutsideChangeChoice hasClash={hasClash} isAside={words.isAside} onShowFile={words.showFile} onBackToMine={words.backToMine} />
+            {error && !hasClash ? (
               <p
                 role="alert"
                 data-failure-detail={error.detail ?? undefined}
@@ -443,7 +422,7 @@ export function ProjectQuickEditPanel({
                 busyLabel={t("applying")}
                 disabled={!hasChanges}
               >
-                {t("apply")}
+                {applyLabel}
               </Button>
             </div>
           </div>

@@ -439,7 +439,8 @@ describe('DocsVaultEditor', () => {
     disk = 'theirs';
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
     fireEvent.click(await screen.findByRole('button', { name: words.conflictTakeFile }));
-    expect(await screen.findByDisplayValue('theirs')).toBeInTheDocument();
+    const theirs = await screen.findByDisplayValue<HTMLTextAreaElement>('theirs');
+    await waitFor(() => expect(theirs.selectionStart, 'the caret stands where the two part').toBe(0));
     fireEvent.click(screen.getByRole('button', { name: words.conflictBackToMine }));
     expect(screen.getByDisplayValue('mine')).toBeInTheDocument();
     disk = 'theirs again';

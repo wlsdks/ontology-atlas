@@ -39,7 +39,7 @@ import { buildSettleRequest } from '../lib/settle-request';
 import { conceptDomains, type DomainEntry } from '../model/concept-domains';
 import { conceptLabels, labelOf } from '../model/concept-labels';
 import { conceptSiblings } from '../model/concept-summary';
-import { questionsChecklist } from '../model/questions-checklist';
+import { askedBlocks, questionsChecklist } from '../model/questions-checklist';
 import { rowsSetAside, setRowsAside } from '../model/set-aside-rows';
 import { reservedDocuments, settleBatch, statementKey } from '../model/settle-batch';
 import { settleProgress } from '../model/settle-progress';
@@ -52,12 +52,12 @@ import { useLineArrival } from '../model/use-line-arrival';
 import { useRecordedUnknowns } from '../model/use-recorded-unknowns';
 import { useUnknownsAgent, type UnknownsRequestKind } from '../model/use-unknowns-agent';
 import { UnknownDetail, type UnreadPlace } from './UnknownDetail';
+import { FIGURE_LABEL } from './state-marks';
 import { UnknownsAgentDock } from './UnknownsAgentDock';
 import { sectionHeadingId, UnknownsList } from './UnknownsList';
 import { UnknownsStrip } from './UnknownsStrip';
 import styles from './unknowns-page.module.css';
 
-const FIGURE_LABEL = { unread: 'figureUnread', needsRun: 'figureNeedsRun', forYou: 'figureForYou' } as const;
 
 /** What the person chose here: a row, or a figure that holds none, over the row it left. */
 interface Choice {
@@ -160,6 +160,7 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
   const rows = useMemo(() => answer?.rows ?? [], [answer]);
   const labels = useMemo(() => conceptLabels(vault.manifest?.docs ?? [], locale), [vault.manifest, locale]);
   const counts = useMemo(() => figureCounts(rows), [rows]);
+  const reserved = useMemo(() => reservedDocuments(rows), [rows]);
 
   const domains = useMemo(
     () => conceptDomains(vault.manifest ? ontologyOfManifest(vault.manifest) : { nodes: [], edges: [] }),
@@ -183,7 +184,7 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
   const selected = useMemo(() => rows.find((row) => unknownKey(row) === currentKey) ?? null, [rows, currentKey]);
   // A figure with no rows can still be picked, to read why it is empty; picking a row ends it.
   const shownEmptyPick = choice?.empty && counts[choice.empty] === 0 ? choice.empty : null;
-  const figure: UnknownFigure = shownEmptyPick ?? (selected ? figureOf(selected.state) : 'unread');
+  const figure: UnknownFigure = shownEmptyPick ?? (selected ? figureOf(selected.state, reserved.has(selected.slug)) : 'unread');
   const domainTitle = useCallback(
     (domain: DomainEntry) => (domain.slug ? labelOf(labels, domain.slug).title : domain.title),
     [labels],
@@ -195,8 +196,8 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
   // Each figure's last selected row, so going back to a figure returns to where the person was.
   const lastKeyRef = useRef(new Map<UnknownFigure, string>());
   useEffect(() => {
-    if (selected && currentKey) lastKeyRef.current.set(figureOf(selected.state), currentKey);
-  }, [currentKey, selected]);
+    if (selected && currentKey) lastKeyRef.current.set(figureOf(selected.state, reserved.has(selected.slug)), currentKey);
+  }, [currentKey, reserved, selected]);
   /** What the last check or answer left, said until the person moves on. */
   const [outcome, setOutcome] = useState<{ rootPath: string | null; text: string } | null>(null);
   /** The first row of the domain picked last, shown at the list's top. */
@@ -232,7 +233,6 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
     select: setArrivedKey,
     drop: dropLine,
   });
-  const reserved = useMemo(() => reservedDocuments(rows), [rows]);
   // The set is held for the app session; the page renders again when a turn adds to it.
   const [, noteRowsSetAside] = useReducer((count: number) => count + 1, 0);
   const setAside = rowsSetAside(rootPath);
@@ -408,9 +408,11 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
     if (turnId !== null && rootPath) workRuns.observeTurnTool(turnId, event, rootPath);
   }, [owner, rootPath]);
 
+  const asked = askedBlocks(blocks);
+  const askedCount = asked.reduce((count, block) => count + block.rows.length, 0);
   const copyQuestions = async () => {
-    const text = questionsChecklist(rows, (slug) => labelOf(labels, slug).title, t('raised'));
-    if (await copyText(text)) toast.show(t('copied', { count: counts.forYou }), 'info');
+    const text = questionsChecklist(asked, (slug) => labelOf(labels, slug).title, t('raised'));
+    if (await copyText(text)) toast.show(t('copied', { count: askedCount }), 'info');
   };
 
   const dockReady = agent.route === 'agent' && Boolean(agent.runtime && rootPath);
@@ -551,7 +553,7 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
                 }}
                 settled={shownCheck ? shownCheck.settled : null}
                 outcome={shownOutcome}
-                copy={counts.forYou > 0 ? { label: t('copyQuestions', { count: counts.forYou }), onPress: () => void copyQuestions() } : null}
+                copy={askedCount > 0 ? { label: t('copyQuestions', { count: askedCount }), onPress: () => void copyQuestions() } : null}
               />
               <div data-testid="unknowns-workspace" className={styles.work}>
                 <div ref={listScroll} className={cn(styles.list, 'atlas-scroll-quiet')}>

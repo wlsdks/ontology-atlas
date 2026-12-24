@@ -13,6 +13,7 @@ import { WaitStage } from '@/shared/ui/status/wait-stage';
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_STAGE_FILL } from '@/shared/ui/tokens/page-frame';
+import { mergedWork } from '../../model/atlas-commits';
 import { isReadFailure, needsSourceChoice, type BriefingStatus } from '../../model/briefing-status';
 import { briefingRange, isOfConcept, localDate, NOT_LOOKED_AT, type ConceptGroup } from '../../model/briefing-model';
 import type { ChangeDigest as Digest } from '../../model/change-digest';
@@ -180,7 +181,7 @@ function ReleasePane({ reading, branch, formatDate, digest, groups, showConcepts
       <h3 className="text-title font-[var(--font-weight-strong)]">{briefing(status)}</h3>
       <Button variant="outline" onClick={reading.refresh}>{status === 'stale' ? briefing('refresh') : briefing('retry')}</Button>
     </section>}
-    {!reading.spanLoading && readable && data.commits.length === 0 && <p role="status" data-testid="release-nothing" className="py-6 text-body-lg text-[color:var(--color-text-secondary)]">
+    {!reading.spanLoading && readable && mergedWork(data.commits).length === 0 && <p role="status" data-testid="release-nothing" className="py-6 text-body-lg text-[color:var(--color-text-secondary)]">
       {selected === null && reading.unreleased.after ? t('nothingUnreleased', { branch, release: reading.unreleased.after.names[0] }) : briefing('empty')}
     </p>}
     {!reading.spanLoading && readable && digest && range && <div key={data.snapshot} className="motion-release-swap space-y-4">

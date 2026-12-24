@@ -8,7 +8,9 @@ import { clipBranchRelation } from "../../dial/branches/relation-ports";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import type { CameraAxes } from "@/shared/lib/map-canvas/camera/camera";
 import { computeZoomRatio, DEFAULT_TIER_REVEAL, isNodeHittable } from "../../model/visibility/tier-visibility";
-import type { EdgeHitCandidate } from "./topology-edge-hit";
+import { lastFocusLines, type DrawnFocusLine } from "../../flat-graph/frame";
+import { focusLineCandidates, pressesFocusLine } from "./focus-line-hit";
+import { EDGE_PRESS_REACH_PX, type EdgeHitCandidate } from "./topology-edge-hit";
 import {
   clusterBadgeLabel,
   clusterBadgeRect,
@@ -263,11 +265,18 @@ export function createPointerHitTests(ctx: PointerContext) {
     value: EdgeHitCandidate[];
   } | null = null;
 
+  /** The chosen concept's lines on the Flat graph. A pointed concept's leave with the pointer, so nothing reaches them. */
+  const selectionLines = (): readonly DrawnFocusLine[] => {
+    const dial = lastDialFrame();
+    return focusedSlugRef.current === null || !dial || dial.contextOnly || dial.branchScene ? [] : lastFocusLines();
+  };
+
   /** Screen projections of edges whose ends are both hittable at the current tier. */
   const buildEdgeCandidates = (): EdgeHitCandidate[] => {
     const world = worldRef.current;
     const dial = lastDialFrame();
-    if (!world || (dial && !dial.contextOnly)) return [];
+    if (!world) return [];
+    if (dial && !dial.contextOnly) return focusLineCandidates(selectionLines(), world.edges);
     const tokens = readOntologyMapTokensOrNull();
     if (!tokens) return [];
     const { width, height } = viewportRef.current;
@@ -364,5 +373,7 @@ export function createPointerHitTests(ctx: PointerContext) {
   };
 
   const hitDialAction = (x: number, y: number) => pickDialAction(lastDialFrame()?.rows ?? [], x, y);
-  return { hitDialAction, hitTestClusterChip, hitVisibleNode, buildEdgeCandidates };
+  /** A press on a drawn line is never a press on bare ground, so it never lets the selection go. */
+  const hitsFocusLine = (x: number, y: number) => pressesFocusLine(selectionLines(), x, y, EDGE_PRESS_REACH_PX);
+  return { hitDialAction, hitTestClusterChip, hitVisibleNode, buildEdgeCandidates, hitsFocusLine };
 }

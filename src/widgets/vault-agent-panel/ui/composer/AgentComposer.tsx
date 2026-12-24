@@ -103,7 +103,7 @@ export function AgentComposer({
       </div>
       <div data-testid="vault-agent-footer" className="mt-2 flex min-w-0 items-center gap-1">
         {typeof seat === 'string' ? (
-          <span data-testid="vault-agent-seat" className="min-w-0 flex-1 truncate text-label leading-label text-[color:var(--color-text-tertiary)]">
+          <span data-testid="vault-agent-seat" className="min-w-0 flex-1 text-pretty text-label leading-label text-[color:var(--color-text-tertiary)] [word-break:keep-all] [overflow-wrap:anywhere]">
             {seat}
           </span>
         ) : (

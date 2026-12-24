@@ -33,6 +33,7 @@ vi.mock('@/entities/local-fs-handle', () => ({ CURRENT_LOCAL_FS_HANDLE_ID: 'curr
 vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOriginal) =>
   (await import('@/tests/helpers/fake-held-open')).fakedHeldOpenModule(importOriginal));
 
+import { useGitLook } from '@/shared/lib/open-vault/git-look';
 import { heldOpens } from '@/tests/helpers/fake-held-open';
 import { useLocalVaultInternal } from './use-local-vault';
 import { recordAnswer } from '../../../../../scripts/design/look/source-text-program.mjs';
@@ -199,6 +200,27 @@ describe('keeping an open vault current', () => {
     tauri.tauriVaultPathExists.mockResolvedValue(true);
     await act(async () => void (await vi.advanceTimersByTimeAsync(6_000)));
     expect(hook.result.current).toMatchObject({ folderGone: false, status: 'loaded', manifest: back.manifest });
+  });
+
+  it('says within seconds that the folder was moved while the window kept the focus', async () => {
+    const hook = await openVault();
+    tauri.tauriVaultPathExists.mockResolvedValue(false);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(6_000)));
+    expect(hook.result.current.folderGone).toBe(true);
+    expect(heldOpens.check).not.toHaveBeenCalled();
+    tauri.tauriVaultPathExists.mockResolvedValue(true);
+  });
+
+  it('has Git read again when the folder is back, though not one document changed', async () => {
+    const hook = await openVault();
+    const look = renderHook(() => useGitLook());
+    tauri.tauriVaultPathExists.mockResolvedValue(false);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(6_000)));
+    const whileGone = look.result.current;
+    tauri.tauriVaultPathExists.mockResolvedValue(true);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(6_000)));
+    expect(hook.result.current.folderGone).toBe(false);
+    expect(look.result.current).toBeGreaterThan(whileGone);
   });
 
   it('notices on its own check a folder whose going no watcher told', async () => {

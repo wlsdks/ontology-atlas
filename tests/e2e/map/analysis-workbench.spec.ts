@@ -95,7 +95,7 @@ test.describe('the dock conversation by keyboard at the app minimum window', () 
       await expect(opener).toBeFocused();
       await page.keyboard.press('Enter');
       const panel = page.getByTestId('analysis-workbench');
-      await expect(page.getByTestId('analysis-workbench-close')).toBeFocused();
+      await expect(page.getByTestId('acp-chat-composer').getByRole('textbox')).toBeFocused();
       for (let i = 0; i < 5; i++) {
         await page.keyboard.press('Tab');
         expect(await page.evaluate(() => {

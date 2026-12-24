@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { GrayAreaLines, GrayAreaSnapshot } from '../../../src/shared/lib/project-source/tauri-gray-area';
+import { serveProjectSource } from '../../../scripts/design/look/project-source-program.mjs';
 import { recordFakes } from '../../helpers/record-fakes';
 import { fakeOperations } from '../fake-operations';
 import { installLibraryWorkHarness, type LibraryWorkHarness } from '../library-work-harness';
@@ -64,6 +65,8 @@ export interface GrayAreaHarnessOptions extends Pick<Runtimes, 'runtimeIds' | 'l
   snapshot?: GrayAreaSnapshot;
   change?: GrayAreaLines;
   sourcePath?: string;
+  /** The Git repository around the folder. With one, the check reads the code folder the record names. */
+  repository?: string;
 }
 
 /**
@@ -72,9 +75,9 @@ export interface GrayAreaHarnessOptions extends Pick<Runtimes, 'runtimeIds' | 'l
  * answered, and holds no longer once a document changed after it was read.
  */
 export async function installGrayAreaHarness(page: Page, options: GrayAreaHarnessOptions = {}): Promise<LibraryWorkHarness> {
-  const { locale = 'en', concept = 'elements/retry-dispatch', files = folderFiles(FIXTURE), snapshot = evidence as unknown as GrayAreaSnapshot, change = CHANGE, sourcePath = CONNECTED_CODE, ...runtimes } = options;
+  const { locale = 'en', concept = 'elements/retry-dispatch', files = folderFiles(FIXTURE), snapshot = evidence as unknown as GrayAreaSnapshot, change = CHANGE, sourcePath = CONNECTED_CODE, repository = null, ...runtimes } = options;
   const work = await installLibraryWorkHarness(page, { files, writesNow: true, ...runtimes });
-  await page.addInitScript(({ snapshot, change, sourcePath }) => {
+  await page.addInitScript(({ snapshot, change, sourcePath, repository }) => {
     type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
     const host = window as unknown as {
       __TAURI_INTERNALS__?: { invoke: Invoke };
@@ -99,10 +102,19 @@ export async function installGrayAreaHarness(page: Page, options: GrayAreaHarnes
     let read = 0;
     const release = async () => { while (gray.held) await new Promise((resolve) => setTimeout(resolve, 20)); };
     const answers: Record<string, (args: Record<string, unknown>) => Promise<unknown>> = {
-      async preview_gray_area_scope() {
+      async preview_gray_area_scope(args) {
         if (gray.refusal.preview) throw gray.refusal.preview;
-        const { projectSlug, sourceId, bindingDigest } = snapshot.basis;
-        return { projectSlug, sourcePath, sourceId, bindingDigest, maxFiles: 2000 };
+        const { sourceId, bindingDigest } = snapshot.basis;
+        const { projectSlug } = args;
+        if (!repository) return { projectSlug, sourcePath, sourceId, bindingDigest, maxFiles: 2000 };
+        const record = JSON.parse(host.__atlasLibraryWorkHarness?.snapshot().files['.ontology-atlas/project-sources.json'] ?? '{"bindings":[]}') as { bindings: { projectSlug: string; rootPath: string }[] };
+        const bound = record.bindings.filter((binding) => binding.projectSlug === projectSlug);
+        if (bound.length !== 1) throw bound.length ? 'binding_ambiguous' : 'binding_missing';
+        return { projectSlug, sourcePath: bound[0]!.rootPath, sourceId, bindingDigest, maxFiles: 2000 };
+      },
+      async inspect_project_source() {
+        if (!repository) return null;
+        return { rootPath: repository, sourceId: snapshot.basis.sourceId, kind: 'git', revision: 'a'.repeat(40), fingerprint: 'b'.repeat(64), dirty: false, truncated: false, files: ['src/coupon.ts'] };
       },
       async read_gray_area_evidence(args) {
         const standing = documents();
@@ -147,7 +159,8 @@ export async function installGrayAreaHarness(page: Page, options: GrayAreaHarnes
     let internals = host.__TAURI_INTERNALS__;
     if (internals) internals = wrap(internals);
     Object.defineProperty(host, '__TAURI_INTERNALS__', { configurable: true, get: () => internals, set: (value) => { internals = wrap(value); } });
-  }, { snapshot, change, sourcePath });
+  }, { snapshot, change, sourcePath, repository });
+  if (repository) await serveProjectSource(page);
   await fakeOperations(page, {
     vault_analyses: async (input) => {
       const { files: held } = await work.snapshot(page);
