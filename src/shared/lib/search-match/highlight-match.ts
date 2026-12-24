@@ -1,4 +1,4 @@
-import { findHangulMatch } from './hangul-match';
+import { findAcrossSpaces, findHangulMatch, type HangulMatchRange } from './hangul-match';
 
 /**
  * Whitespace between tokens matches any run, since bodies wrap mid-phrase. A scattered phrase falls
@@ -67,16 +67,20 @@ function scanSegments(text: string, re: RegExp): HighlightSegment[] | null {
 }
 
 /**
- * Every Hangul-aware occurrence, as segments. Ranges from `findHangulMatch` index the
+ * Every occurrence `find` answers, as segments. Its ranges index the
  * NFC form, so the text is normalised once and the segments are cut from that — the
  * same characters, rendered identically.
  */
-function scanHangulSegments(text: string, query: string): HighlightSegment[] | null {
+function scanFoundRanges(
+  text: string,
+  query: string,
+  find: (text: string, query: string) => HangulMatchRange | null,
+): HighlightSegment[] | null {
   const normalized = text.normalize('NFC');
   const segments: HighlightSegment[] = [];
   let cursor = 0;
   while (cursor < normalized.length) {
-    const found = findHangulMatch(normalized.slice(cursor), query);
+    const found = find(normalized.slice(cursor), query);
     if (!found) break;
     const start = cursor + found.start;
     const end = cursor + found.end;
@@ -102,6 +106,10 @@ export function splitHighlightSegments(
   const phraseSegments = scanSegments(text, re);
   if (phraseSegments) return phraseSegments;
 
+  // A name that says the phrase with its spaces elsewhere, as the ranking found it.
+  const acrossSegments = readsHangul ? scanFoundRanges(text, query, findAcrossSpaces) : null;
+  if (acrossSegments) return acrossSegments;
+
   // No contiguous phrase: fall back to scattered tokens, so highlighting agrees with
   // search.ts's AND-match contract and the mark + scrollIntoView still land.
   const tokens = query.trim().split(/\s+/).filter(Boolean);
@@ -111,7 +119,7 @@ export function splitHighlightSegments(
 
   // Still nothing literal: the query may be Hangul the keyboard has not finished
   // writing, which is what the matcher ranked this row on.
-  return (readsHangul ? scanHangulSegments(text, query) : null) ?? [{ text, match: false }];
+  return (readsHangul ? scanFoundRanges(text, query, findHangulMatch) : null) ?? [{ text, match: false }];
 }
 
 /**
