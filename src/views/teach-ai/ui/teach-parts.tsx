@@ -15,7 +15,10 @@ export const TERTIARY = 'text-label leading-label text-[color:var(--color-text-t
 export const SECTION_WORD = 'text-body leading-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-tertiary)]';
 export const FOCUS_RING = 'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
 /** A field on this page is cut into the plane it stands on. */
-export const FIELD_GROUND = '[&_textarea]:bg-[color:var(--color-overlay-recessed)] [&_input]:bg-[color:var(--color-overlay-recessed)]';
+export const FIELD_GROUND = [
+  '[&_textarea]:bg-[color:var(--color-overlay-recessed)] [&_input]:bg-[color:var(--color-overlay-recessed)]',
+  '[&_textarea:not(:focus-visible)]:border-[color:var(--color-overlay-3)] [&_input:not(:focus-visible)]:border-[color:var(--color-overlay-3)]',
+].join(' ');
 
 /** Whether something a person can see has the focus, which nothing that arrives by itself may take. */
 export function holdsFocus(): boolean {

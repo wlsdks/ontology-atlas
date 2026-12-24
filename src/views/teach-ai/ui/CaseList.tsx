@@ -77,7 +77,7 @@ export function CaseList({ folder, work, agent, fieldStands, isSettled, change, 
   );
   const Fold = work.earlierOpen ? ChevronDown : ChevronRight;
   return (
-    <div className="flex w-75 flex-none flex-col bg-[color:var(--color-frame)] xl:w-90 min-[1600px]:w-100" data-testid="teach-list">
+    <div className="flex w-75 flex-none flex-col bg-[color:var(--color-frame)] xl:w-90 min-[100rem]:w-100" data-testid="teach-list">
       <div className="flex-none px-3 pt-3">
         {fieldStands ? null : (
           <button

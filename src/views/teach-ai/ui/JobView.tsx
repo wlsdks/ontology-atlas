@@ -86,7 +86,7 @@ export function JobView({ folder, work, agent, rules }: { folder: TeachFolder; w
         onEnter={toLetter}
       />
       <div ref={scroll} className="atlas-scroll-quiet min-h-0 min-w-0 flex-1 overflow-y-auto" data-testid="teach-page">
-        <div className="grid grid-cols-[minmax(0,40rem)] gap-y-10 px-8 py-7 xl:grid-cols-[minmax(0,40rem)_15.5rem] xl:gap-x-10 xl:px-10 min-[1600px]:grid-cols-[minmax(0,45rem)_22.5rem] min-[1600px]:gap-x-12 min-[1600px]:pt-8">
+        <div className="grid grid-cols-[minmax(0,40rem)] gap-y-10 px-8 py-7 xl:grid-cols-[minmax(0,40rem)_15.5rem] xl:gap-x-10 xl:px-10 min-[100rem]:grid-cols-[minmax(0,45rem)_22.5rem] min-[100rem]:gap-x-12 min-[100rem]:pt-8">
           {one ? (
             <article key={one.id} className="motion-swap-in min-w-0">
               <div className="flex items-baseline justify-between gap-4">
