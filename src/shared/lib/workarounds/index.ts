@@ -1,10 +1,8 @@
 export {
-  discardWorkaroundFix,
   judgeWorkaroundFix,
   listWorkaroundFixes,
   prepareWorkaroundFixCheck,
   readWorkarounds,
-  removeWorkaroundFixWorktree,
   startWorkaroundFix,
   workaroundMapFolderBrief,
   type FixRecord,

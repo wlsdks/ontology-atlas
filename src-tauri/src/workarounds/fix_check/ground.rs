@@ -5,6 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
+use act_door::Turn;
 use hardened_git::GitOutput;
 
 use super::super::fix_worktree::{
@@ -84,7 +85,7 @@ fn not_committed(why: &str, path: &str) -> String {
 /// A change to an agent's or a tool's settings (`staging::is_settings_path`) stays out and is
 /// answered beside the commit. The app's hardened Git runs no hook or monitor the worktree could
 /// name.
-pub(super) fn commit(fix: &FixGround) -> Result<(String, Vec<String>), String> {
+pub(super) fn commit(_: &Turn, fix: &FixGround) -> Result<(String, Vec<String>), String> {
     let pinned = Pinned::at(&fix.repo_root, &fix.worktree)?;
     let (paths, left_out) = staging::changed_paths(&pinned.git(LocalRun::Read, &STATUS)?);
     if !paths.is_empty() && !pinned.has_identity()? {
@@ -149,15 +150,36 @@ const STATUS: [&str; 5] = [
     "--no-renames",
 ];
 
-/// Whether the fix worktree holds a change its commit would carry and has not: what the commit
-/// leaves out (`staging::changed_paths`) does not count.
-pub(crate) fn holds_work(repo_root: &Path, worktree: &Path) -> Result<bool, String> {
+/// What no commit of a fix holds, by path.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Uncommitted {
+    /// A commit of the fix would carry these.
+    pub(crate) kept: Vec<String>,
+    /// It leaves these out (`staging::changed_paths`).
+    pub(crate) left_out: Vec<String>,
+    /// Git was told to ignore these; a folder ends in `/`.
+    pub(crate) ignored: Vec<String>,
+}
+
+pub(crate) fn uncommitted(repo_root: &Path, worktree: &Path) -> Result<Uncommitted, String> {
     let pinned = Pinned::at(repo_root, worktree)?;
-    Ok(
-        !staging::changed_paths(&pinned.git(LocalRun::Read, &STATUS)?)
-            .0
-            .is_empty(),
-    )
+    let mut asked = STATUS.to_vec();
+    asked.push("--ignored=matching");
+    let status = pinned.git(LocalRun::Read, &asked)?;
+    let entries = status.split_inclusive(|byte| *byte == 0);
+    let (ignored, changed): (Vec<&[u8]>, Vec<&[u8]>) =
+        entries.partition(|entry| entry.starts_with(b"!! "));
+    let (kept, left_out) = staging::changed_paths(&changed.concat());
+    let ignored = ignored
+        .iter()
+        .filter_map(|entry| entry.strip_prefix(b"!! ")?.strip_suffix(b"\0"))
+        .map(|path| String::from_utf8_lossy(path).into_owned())
+        .collect();
+    Ok(Uncommitted {
+        kept,
+        left_out,
+        ignored,
+    })
 }
 
 /// `git` on one worktree, pinned to its verified records (`pinned_args`) and run from the
@@ -241,8 +263,8 @@ pub(super) fn tip(fix: &FixGround) -> Result<String, String> {
 /// place in the fix's folder (`new_check_place`), and its path. The last check's worktrees go
 /// first, and their places are never used again: a job a check conversation left running can
 /// still write where that conversation could.
-pub(super) fn ready_base(fix: &FixGround) -> Result<PathBuf, String> {
-    remove_check_worktrees(&fix.repo_root, &fix.worktree)?;
+pub(super) fn ready_base(turn: &Turn, fix: &FixGround) -> Result<PathBuf, String> {
+    remove_check_worktrees(turn, &fix.repo_root, &fix.worktree)?;
     let base = new_check_place(&fix.worktree)?;
     let path = base.to_string_lossy();
     git(
@@ -264,6 +286,6 @@ pub(super) fn ready_base(fix: &FixGround) -> Result<PathBuf, String> {
 }
 
 /// Removes the check worktrees once judged; a new check makes another.
-pub(super) fn drop_base(fix: &FixGround) {
-    let _ = remove_check_worktrees(&fix.repo_root, &fix.worktree);
+pub(super) fn drop_base(turn: &Turn, fix: &FixGround) {
+    let _ = remove_check_worktrees(turn, &fix.repo_root, &fix.worktree);
 }

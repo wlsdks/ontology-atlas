@@ -393,7 +393,6 @@ fn run_own(
 }
 
 /// A local change with its failure as it was, for [`super::changed`].
-#[cfg(not(windows))]
 pub(super) fn run_own_change(cwd: &Path, args: &[&str]) -> Result<GitOutput, GitRunError> {
     let args = &hardened_git::as_own_run(args);
     run_in_own_group(cwd, args, LocalRun::Write.terms()).map_err(|FailedRun(error, _)| error)

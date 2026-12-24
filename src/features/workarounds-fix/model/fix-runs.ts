@@ -2,7 +2,6 @@ import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
 import { isSettingsRefusal } from '@/shared/lib/git/settings-refusal';
 import {
-  discardWorkaroundFix,
   judgeWorkaroundFix,
   prepareWorkaroundFixCheck,
   startWorkaroundFix,
@@ -12,6 +11,7 @@ import {
 } from '@/shared/lib/workarounds';
 
 import { checkLineOf } from './check-line';
+import type { FixDeletions } from './fix-deletions';
 
 /** Which conversation of a fix: the one that fixes, or the fresh one that runs its checks. */
 export type FixStage = 'fixing' | 'checking';
@@ -50,9 +50,11 @@ const NOT_COMMITTED: Readonly<Record<string, 'notCommittedFiltered' | 'notCommit
   'no-identity': 'notCommittedNoIdentity',
 };
 
-/** A refused preparation: a gone worktree; a fix Atlas would not commit (`fix-not-committed:<why>:<path>`); or anything else. */
-function preparationFailed(error: unknown): FixVerdict {
-  if (failureCodeOf(error) === 'worktree-gone') return { kind: 'worktreeGone' };
+/** Why the check did not run: a gone worktree; a fix Atlas would not commit (`fix-not-committed:<why>:<path>`); another change under way; or anything else. */
+function checkFailed(error: unknown): FixVerdict {
+  const code = failureCodeOf(error);
+  if (code === 'worktree-gone') return { kind: 'worktreeGone' };
+  if (code === 'act-busy') return { kind: 'notRun', reason: 'busy' };
   if (typeof error === 'string' && error.startsWith('fix-not-committed:')) {
     return { kind: 'notRun', reason: NOT_COMMITTED[error.split(':')[1]] ?? 'notCommitted' };
   }
@@ -93,7 +95,7 @@ export interface FixRunsStore {
   checkAgain: (fixId: string, fix?: { placeId: PlaceId; shape: WorkaroundShape; agent: string }) => void;
   show: (fixId: string) => void;
   hide: () => void;
-  /** Forgets a fix whose worktree is gone: Discard or Remove. */
+  /** Forgets a fix whose worktree is gone. */
   forget: (fixId: string) => void;
 }
 
@@ -102,20 +104,21 @@ export interface FixBridge {
   startWorkaroundFix: typeof startWorkaroundFix;
   prepareWorkaroundFixCheck: typeof prepareWorkaroundFixCheck;
   judgeWorkaroundFix: typeof judgeWorkaroundFix;
-  discardWorkaroundFix: typeof discardWorkaroundFix;
 }
 
-const RUST_BRIDGE: FixBridge = { startWorkaroundFix, prepareWorkaroundFixCheck, judgeWorkaroundFix, discardWorkaroundFix };
+const RUST_BRIDGE: FixBridge = { startWorkaroundFix, prepareWorkaroundFixCheck, judgeWorkaroundFix };
 
 const conversationKey = (fixId: string, stage: FixStage) => `fix:${stage}:${fixId}`;
 
 export function createFixRunsStore({
   onFixesChanged,
+  deletions,
   now = Date.now,
   bridge = RUST_BRIDGE,
 }: {
   /** Git's list of fixes changed: a worktree was made or removed, or Rust holds a new verdict. */
   onFixesChanged: () => void;
+  deletions: Pick<FixDeletions, 'deleteIfEmpty' | 'dismiss'>;
   now?: () => number;
   bridge?: FixBridge;
 }): FixRunsStore {
@@ -148,11 +151,12 @@ export function createFixRunsStore({
   const judge = (fixId: string, line: string | null) => {
     bridge.judgeWorkaroundFix(fixId, line).then(
       (verdict) => result(fixId, verdict),
-      () => result(fixId, { kind: 'notRun', reason: 'failedToRun' }),
+      (error: unknown) => result(fixId, checkFailed(error)),
     );
   };
 
   const beginCheck = (fixId: string) => {
+    deletions.dismiss(fixId);
     update(fixId, (run) => ({ ...run, phase: 'checking', verdict: undefined, leftOut: undefined }));
     bridge.prepareWorkaroundFixCheck(fixId).then(
       (prepared) => {
@@ -164,7 +168,7 @@ export function createFixRunsStore({
         update(fixId, (run) => ({ ...run, check: prepared.checkFiles.join(', ') }));
         send(fixId, 'checking', prepared.baseWorktree, prepared.brief);
       },
-      (error: unknown) => result(fixId, preparationFailed(error)),
+      (error: unknown) => result(fixId, checkFailed(error)),
     );
   };
 
@@ -178,6 +182,8 @@ export function createFixRunsStore({
       const others = state.runs.filter((run) => run.placeId !== placeId || run.phase !== 'startFailed');
       try {
         const started = await bridge.startWorkaroundFix(vaultRoot, placeId, shape);
+        // A deleted fix's name can be taken again.
+        deletions.dismiss(started.fixId);
         const run: FixRun = { placeId, shape, phase: 'working', agent, branch: started.fixId, startedAt: now(), conversations: {} };
         publish({ ...state, runs: [...others.filter((other) => other.branch !== started.fixId), run] });
         send(started.fixId, 'fixing', started.worktree, started.brief);
@@ -206,9 +212,9 @@ export function createFixRunsStore({
         return;
       }
       if (end.ended === 'failed' && run.phase === 'working' && run.conversations.fixing?.request) {
-        // The agent never took the brief: the worktree holds nothing, so it goes with the run.
+        // The agent never took the brief, so the worktree should hold nothing and go with the run.
         update(fixId, (current) => ({ ...current, phase: 'startFailed', reason: 'agent-exited' }));
-        bridge.discardWorkaroundFix(fixId).then(onFixesChanged, onFixesChanged);
+        void deletions.deleteIfEmpty(fixId);
         return;
       }
       update(fixId, (current) => ({ ...current, phase: 'stopped' }));
@@ -227,6 +233,7 @@ export function createFixRunsStore({
     sendBack(fixId, sentence) {
       const conversation = runOf(fixId)?.conversations.fixing;
       if (!conversation) return;
+      deletions.dismiss(fixId);
       update(fixId, (run) => ({ ...run, phase: 'working', verdict: undefined, startedAt: now() }));
       send(fixId, 'fixing', conversation.cwd, sentence);
     },

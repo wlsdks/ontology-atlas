@@ -21,7 +21,7 @@ The catalogue and what is generated from it: [ai-extension.md](ai-extension.md).
 
 | Fault | Evidence |
 |---|---|
-| One act has the full shape; the others each have their own | Cleanup, now through the door: an offer, a log line first, Put back. A fix's worktree has its own remover with its own checks (VERIFIED `workarounds/fix_worktree.rs:334-351`): no offer, no act log line, and force only when the person chose Discard |
+| One act has the full shape; the others each have their own | Cleanup, now through the door: an offer, a log line first, Put back. A fix's worktree had its own remover with its own checks: no offer, no act log line, and force only when the person chose Discard. It is the act `fix_worktree_delete` since S12 |
 | A process is signalled by its id alone | until S05b; since then only a process key or an uncollected child is signalled (`src-tauri/crates/machine-calls/src/process_key.rs`); 61 sites signal or end a program (N11) |
 | Stopping a conversation checks only its session id | VERIFIED at `abd83933b4` `acp/session.rs:813-818,227-237` |
 | The page can send an agent any line, and Rust puts secrets into it | VERIFIED `acp/session.rs:798-810` (`acp_send(line: String)`, `resolve_secret_refs`) |
@@ -631,7 +631,7 @@ learn "Atlas may have done this", which no source outside Atlas can say.
 | `work_status/cleanup/` (plan, removal, put_back) | the door's first act family; its plan id is the offer, its log the act log | S10 |
 | `machine-calls`'s `ProcessKey::signal` | `machine-calls::signal`, which takes the door's proof of the process key; the bare-id function is gone since S05b | S03, S11 |
 | stop a dev server (built with a log and a lock of its own) | the act `server_stop` | S11 |
-| `workarounds/fix_worktree.rs` removal, by Discard and by Remove | the act `fix_worktree_delete` | S12 |
+| `workarounds/fix_worktree.rs` removal, by Discard and by Remove | the act `fix_worktree_delete` (`workarounds/fix_worktree/deletion.rs`) | S12, built |
 | Git's commands that change a repository | the same commands, each holding a turn | S36 |
 | `acp_stop`, `acp_send`, the permission answer in the page | `agent_end`, `agent_prompt`, `request_answer` | S16, S17 |
 

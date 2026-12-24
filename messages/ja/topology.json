@@ -452,10 +452,9 @@
       "merged": "マージ済み：今週{count, number}か所減りました",
       "seeChange": "変更を見る",
       "discard": "修正を捨てる",
-      "discardConfirm": "ワークツリー{path}とブランチ{branch}を削除しますか？エージェントがそこで変えた内容は失われます。今のチェックアウトには触れません。",
+      "discardConfirm": "ワークツリー{path}とブランチ{branch}を削除しますか？今のチェックアウトには触れません。",
       "discardYes": "ワークツリーとブランチを削除",
       "removeWorktree": "ワークツリーを片付ける",
-      "removeConfirm": "ワークツリー{path}を削除しますか？ブランチはすでにマージされています。Atlasが修正から除いたファイルも一緒に消えます。",
       "nothingRemoved": "数えません：変更で、数えたその場しのぎが1つも消えていません。",
       "noCheck": "数えません：検査が追加されていないため、その場しのぎが戻ってくる可能性があります。",
       "checkPassesOld": "数えません：{check}は古いコードでも通るため、その場しのぎを捕まえられません。",
@@ -468,14 +467,32 @@
         "failedToRun": "検査を実行できませんでした。確認の会話が始まらなかったか、古いコードで検査を実行できませんでした。",
         "notCommitted": "Atlasは修正をコミットしませんでした。通常のファイルとリンク以外のものがあるか、10MBを超えるファイルがあるか、合計が50MBを超えています。",
         "notCommittedFiltered": "Atlasは修正をコミットしませんでした。変更したファイルの中に、暗号化などのプログラムを先に通すものがあり、Atlasがコミットするとその処理が抜けてしまいます。ご自分のターミナルでGitを使ってコミットしてください。",
-        "notCommittedNoIdentity": "Atlasは修正をコミットしませんでした。コミットに記録する名前とメールアドレスがGitに設定されておらず、Atlasが代わりに作ることはありません。ターミナルでgit config user.nameとgit config user.emailを使って設定してから、もう一度確認してください。"
+        "notCommittedNoIdentity": "Atlasは修正をコミットしませんでした。コミットに記録する名前とメールアドレスがGitに設定されておらず、Atlasが代わりに作ることはありません。ターミナルでgit config user.nameとgit config user.emailを使って設定してから、もう一度確認してください。",
+        "busy": "Atlasはこのリポジトリでまだ別の変更を行っています。終わってから、もう一度確認してください。"
       },
       "checkAgain": "もう一度確認する",
       "sendBack": "この理由で{agent}にもう一度任せる",
       "stopped": "エージェントは終える前に止まりました。変えた内容は{branch}に残っています。",
-      "startFailed": "{agent}が起動しませんでした：{reason}。新しいワークツリーには変更がなかったため削除しました。",
+      "startFailed": "Atlasがこの修正のワークツリーを作れなかったため、{agent}は起動しませんでした。",
       "openAgents": "エージェント設定を開く",
-      "worktreeGone": "ワークツリー{path}がなくなったため、この修正を確認できません。ブランチ{branch}が残っていればそのままにします。"
+      "worktreeGone": "ワークツリー{path}がなくなったため、この修正を確認できません。ブランチ{branch}が残っていればそのままにします。",
+      "agentExited": "{agent}は作業を受け取る前に終了しました。",
+      "looking": "失われるものを確認中…",
+      "deleting": "Atlasがワークツリーとブランチを削除しています。",
+      "emptyDeleted": "新しいワークツリーには変更がなかったため削除しました。",
+      "worktreeStays": "ワークツリー{path}は残しました。ほかのどこにもない作業が入っています。",
+      "branchKept": "ワークツリーは削除しました。Gitがブランチ{branch}を削除しなかったため、ブランチは残っています。",
+      "notDeleted": "ワークツリーは削除していません。",
+      "deletionUnknown": "すべて削除されたかどうか、Atlasは確認できませんでした。ターミナルでgit worktree listとgit branchを実行し、{branch}が残っているか確認してください。",
+      "nothingLost": "失われるものはありません。このブランチにしかないコミットも、コミットしていないファイルもありません。",
+      "lost": "失われるもの",
+      "lossMore": "ほか{count, number}件",
+      "loss": {
+        "commits": "{count, plural, other {このブランチにしかないコミット#件が失われます：}}",
+        "uncommitted": "{count, plural, other {コミットしていないファイル#件が失われます：}}",
+        "leftOut": "{count, plural, other {Atlasが修正から除いたファイル#件が失われます：}}",
+        "ignored": "{count, plural, other {Gitが無視しているファイルやフォルダ#件が失われます：}}"
+      }
     },
     "empty": {
       "none": "{files, plural, other {#個}}のファイルにその場しのぎはありません。アニメーションのループと名前のある遅延は数えません。",
