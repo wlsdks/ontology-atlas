@@ -11,15 +11,17 @@ path: src-tauri/crates/analysis-archive-format/src/analysis_archive.rs
 created_by: "agent:claude-code"
 ---
 
-Keeps every analysis and inspection run as a dated immutable record that can be listed and re-read later, so a past reading of the code survives the session that produced it.
+Keeps a meaning analysis asked from the map as a dated, immutable record in the vault that can be read again by its identifier, so a past reading survives the session that produced it.
 
 ## Includes
-- Listing past runs and reading one exact record by its identifier, with paging.
-- Retained raw answers, request scope and stated uncertainty, joined to the review that judged them.
+- Saving a meaning turn of the map's agent panel, with its raw answer, request scope and stated uncertainty; a save that failed can be retried or exported.
+- Reading one exact record by its identifier through `query_ontology`'s `analysis_record`, from the record file alone, so a vault whose graph does not compile still answers (`src-tauri/crates/mcp-server/src/tools/query_ontology.rs:L303-L315`).
 
 ## Excludes
+- Listing past records, and capturing architecture inspections: neither is offered today.
 - Treating a stored record as approved ontology fact or as evidence that the source is still valid today.
 - Editing a record once written.
 
 ## Uncertainty
-- Read in the JavaScript server from the module header, its consumer in the graph tool layer, and the archive operations that tool advertises. In the Rust server the reader is `src-tauri/crates/analysis-archive-format/src/analysis_archive.rs`, and since 2026-12-24 it has two consumers: `query_ontology` (`src-tauri/crates/mcp-server/src/tools/query_ontology.rs`) and the app's own read of the newest answers (`src-tauri/src/vault/operations/vault_analyses.rs`). No records exist in this vault yet, so nothing was listed or read back during this scan.
+- The record format still describes a review that judges a run; on 2026-12-24 no screen was found that writes or shows one. No record exists in this vault, so nothing was read back.
+- The Rust reader is `src-tauri/crates/analysis-archive-format/src/analysis_archive.rs`; since 2026-12-24 both `query_ontology` and the app's own read of the newest answers use it.

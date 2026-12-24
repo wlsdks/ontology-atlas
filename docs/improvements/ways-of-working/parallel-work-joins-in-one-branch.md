@@ -42,6 +42,10 @@ the limit acts on it, because a finished part waits for at most three others.
 One pull request for each part, given up in November because landing took all day. Since then CI runs
 fewer checks for a small change.
 
+On 2026-12-24 one trial went the other way and joined 19 parts: 239 minutes to `main`, of which 138 went
+into taking in other landings and the queue. It does not settle the limit; the figures are in
+[the post](../../experiments/2026-12-24-nineteen-branches-in-one-landing.md).
+
 ## What it can miss, and when to go back
 
 More pull requests need more CI machines, and a free account runs 20 jobs at once. We measure again on

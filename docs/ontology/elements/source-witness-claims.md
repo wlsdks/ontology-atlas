@@ -14,6 +14,7 @@ Turns each explicit claim the vault makes about code into one checkable statemen
 
 ## Includes
 - One witness per node entry point, plus the evidence paths a project's competency answers cite.
+- For the app's own receipts, the elements its map draws without a note.
 - A role on each witness saying whether it came from a node's entry point or a project answer.
 
 ## Excludes
@@ -21,4 +22,4 @@ Turns each explicit claim the vault makes about code into one checkable statemen
 - Treating a landed path as proof the node's meaning is correct.
 
 ## Uncertainty
-- Read from the header of `src-tauri/crates/project-source/src/source_witnesses.rs` on 2026-11-29, and observed directly in the JavaScript server: this vault's binding currently reports 54 witnesses, all supported. How a partially-moved folder is reported was not tested.
+- Read from `src-tauri/crates/project-source/src/source_witnesses.rs`. How many witnesses this vault has changes with every node, so no count is recorded here. How a partially-moved folder is reported was not tested.

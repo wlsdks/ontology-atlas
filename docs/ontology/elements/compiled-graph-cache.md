@@ -13,7 +13,8 @@ created_by: "agent:claude-code"
 Reuses an already-compiled graph across several calls in one session, but only while no vault file has been added, removed or changed since it was compiled.
 
 ## Includes
-- One compiled graph per session, used again while every document it was compiled from is still the very read the session's document cache holds; a file that changed, appeared or went away gives the next call a new compile.
+- One compiled graph per session, used again while every document it was compiled from is still the very read the session's document cache holds; a file that changed, appeared or went away gives the next call a new compile (`same_reads`, `src-tauri/crates/mcp-server/src/tools/kept_for_reads.rs`).
+- Making that new graph out of the previous one when only a few files changed (`ontology_graph::recompile`).
 
 ## Excludes
 - Deciding whether a file changed; the vault file store owns that.
@@ -21,4 +22,4 @@ Reuses an already-compiled graph across several calls in one session, but only w
 - Persisting between processes.
 
 ## Uncertainty
-- Read in full on 2026-11-29 (`src-tauri/crates/mcp-server/src/tools/compiled_graph.rs`, 73 lines). The session holds it (`src-tauri/crates/mcp-server/src/protocol/mod.rs`), and `compile_ontology`, `query_ontology`, `infer_imports`, `finalize_project_meaning` and the write aftermath read through it. It keeps no hit or miss count, so reuse is not observable from outside.
+- Read in full on 2026-12-24 (`src-tauri/crates/mcp-server/src/tools/compiled_graph.rs`). How few changed files `recompile` still reuses the old graph for was not read.
