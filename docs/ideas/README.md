@@ -138,3 +138,11 @@ would leave out most of what happened. Look again when the map covers more.
 **[A local model without a terminal](a-local-model-without-a-terminal.md)**, for people without a coding agent. It
 stands apart because it serves someone other than Atlas's core person, so it comes after the first two ideas
 for Git. Next: 30 questions to the model that fits a 16 GB computer, an evening.
+
+### One more, 2026-12-24
+
+**[Many agents at once](many-agents-at-once.md)**: is it merged, and what does it wait for? It goes before
+everything above, because the owner meets it many times a day and the next step can end it: three days of
+counting the questions, then three days with a script that prints the list. It takes nothing from *Build the same
+thing once*, which keeps the repeated builds. *Find lost work* looks for pieces everybody forgot; this one
+follows those somebody is waiting for.
