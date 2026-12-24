@@ -41,6 +41,7 @@ mod name_key;
 mod operator_language;
 mod operator_rows;
 mod readme_purpose;
+mod rust_test_modules;
 mod setting_rows;
 mod sibling_families;
 mod source_class;

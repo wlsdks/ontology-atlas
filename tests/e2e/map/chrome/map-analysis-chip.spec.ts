@@ -134,6 +134,7 @@ test.describe("the map analysis chip", () => {
       await page.mouse.move(0, 0);
       await expect.poll(surfaceOf, { message: "the fact does not keep its open look while its panel is open" }).not.toBe(resting);
       await expect(page.getByTestId("map-analysis-share")).toContainText("62");
+      await expect(page.getByTestId("map-analysis-what-counts")).toBeInViewport({ ratio: 1 });
       await expect(page.getByTestId("map-analysis-counted")).toBeVisible();
       await expect(page.getByTestId("map-analysis-row")).toHaveCount(5);
       await expect(page.getByTestId("map-analysis-earlier")).toBeVisible();

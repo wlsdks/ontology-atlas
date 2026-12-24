@@ -17,6 +17,7 @@
     "title": "코드 분석",
     "share": "코드에서 찾은 기능 {total, number}개 중 {mapped, number}개({percent, number}%)가 지도에 있어요.",
     "shareAll": "코드에서 찾은 기능 {total, number}개가 모두 지도에 있어요.",
+    "whatCounts": "명령, 주소(route), 백그라운드 작업, 설정, 문서 제목에 나온 코드, 비슷한 함수가 모인 폴더를 세요. 도우미 함수도 들어가고, 테스트와 빌드 스크립트는 세지 않아요.",
     "counted": "{number, number}차 분석({when}) 때 센 숫자예요. 그 뒤에 바뀐 코드는 아직 세지 않았어요.",
     "listTitle": "이 폴더에서 한 분석",
     "row": "{number, number}차 분석 · {date} · {agent}",

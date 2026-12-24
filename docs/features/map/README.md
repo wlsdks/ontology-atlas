@@ -29,7 +29,9 @@ measured: there is no completeness score.
 
 Pressing the chip opens a short panel under it and keeps the chip pressed; a
 second press, Escape or a press outside closes it. The panel gives the share
-in counts, when it was counted, the five newest analyses with the share before
+in counts, what the number counts (commands, routes, background jobs, settings,
+code a document heading names, and folders of similar functions; never tests
+or build scripts), when it was counted, the five newest analyses with the share before
 and after each, and the next step: **Map the rest of the code**, offered only from the note's line,
 which that run reads. Without a record the chip says no
 analysis was recorded and the panel says where the record comes from; a record
