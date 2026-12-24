@@ -79,7 +79,7 @@ fn bound_vault(source: &str) -> Option<String> {
     }
     let source = crate::verbatim::canonicalize(source).unwrap();
     let vault = source.parent()?.join("bound");
-    let id = crate::source_digest(&[b"git", source.to_string_lossy().as_bytes()]);
+    let id = ::project_source::source_digest(&[b"git", source.to_string_lossy().as_bytes()]);
     let binding = json!({ "contractVersion": 1, "bindings": [{
         "projectSlug": "fixture", "sourceId": id, "rootPath": source, "kind": "git",
         "boundAt": "2026-01-01",
@@ -159,7 +159,7 @@ fn follow_origin(folder: &Path, branch: &str) {
 /// other reads.
 fn every_commit_arriving(asked: &Asked<'_>) -> Vec<String> {
     let copy = crate::test_folder::TestFolder::plain("sweep-incoming");
-    let vault = crate::git::runner::validate_vault_dir(&asked.vault).unwrap();
+    let vault = crate::vault::scope::validate_vault_dir(&asked.vault).unwrap();
     let root = crate::git::repo::find_repo_root(&vault).unwrap().unwrap();
     copy_folder(&root, &copy);
     // A clone brings no name along, and Git makes one up on macOS but not on Windows.
@@ -187,7 +187,7 @@ fn every_commit_arriving(asked: &Asked<'_>) -> Vec<String> {
 /// It changes a copy, for the other reads.
 fn discarded_and_changed_again(asked: &Asked<'_>) -> Vec<String> {
     let copy = crate::test_folder::TestFolder::plain("sweep-discard");
-    let vault = crate::git::runner::validate_vault_dir(&asked.vault).unwrap();
+    let vault = crate::vault::scope::validate_vault_dir(&asked.vault).unwrap();
     let root = crate::git::repo::find_repo_root(&vault).unwrap().unwrap();
     copy_folder(&root, &copy);
     let vault = copy.to_string_lossy().into_owned();
@@ -377,8 +377,8 @@ const READS: [(&str, Read); 22] = [
 const OF_A_STOP: [&str; 3] = ["git_stopped", "git_conflict_lines", "git_conflict_image"];
 
 /// Registered `git::` commands with no line above: they write, or send names, times,
-/// subjects and states and no text of a file.
-const NOT_READ_HERE: [&str; 44] = [
+/// subjects and states and no text of a file, or pass on a model's answer to what the page sent.
+const NOT_READ_HERE: [&str; 46] = [
     "git_conflict_settle",
     "git_merge_abort",
     "git_merge_abort_ask",
@@ -408,6 +408,7 @@ const NOT_READ_HERE: [&str; 44] = [
     "git_identity_undo",
     "git_init",
     "git_init_project",
+    "git_open_in_editor",
     "git_probe",
     "git_pull",
     "git_push_only",
@@ -424,6 +425,7 @@ const NOT_READ_HERE: [&str; 44] = [
     "git_source_release_walk",
     "git_source_releases",
     "git_uncommitted_paths",
+    "source_briefing_chat",
     "summary_freshness",
 ];
 

@@ -14,7 +14,6 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { closeSync, mkdtempSync, openSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { builtProgram, programPath, runningBuildLog, serverBuildInputs } from '../../../mcp/src/index.js';
 import { buildCommand } from './build-command.mjs';
@@ -54,7 +53,7 @@ export function buildStaleServer(checkout, { env = process.env, say = console.er
   return 'failed';
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const checkout = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
   process.exit(buildStaleServer(checkout) === 'failed' ? 1 : 0);
 }

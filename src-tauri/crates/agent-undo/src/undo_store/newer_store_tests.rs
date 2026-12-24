@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::fs;
 
 use confined_files::fault_points::FaultRun;
 

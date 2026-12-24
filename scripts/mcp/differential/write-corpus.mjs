@@ -69,4 +69,4 @@ function main() {
   console.log(`wrote ${files.size} cases`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (import.meta.main) main();

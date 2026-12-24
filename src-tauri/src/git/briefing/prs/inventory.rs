@@ -14,7 +14,7 @@ use std::time::Instant;
 mod transport;
 use transport::{Page, PageError, fetch, identity_until, next_page, page_path, repositories_until};
 #[cfg(test)]
-use transport::{parse_response, public_call};
+use transport::{parse_response, public_request};
 
 const PAGE_SIZES: [usize; 5] = [20, 10, 5, 2, 1];
 
@@ -601,7 +601,7 @@ pub async fn git_briefing_public_inventory(
     let transfer_deadline = deadline
         .checked_sub(Duration::from_secs(5))
         .unwrap_or(deadline);
-    let mut claimed = crate::llm::requests::registry().claim(window.label(), &request_id)?;
+    let mut claimed = crate::llm::claim_request(&window, &request_id)?;
     let owner = window.label().to_string();
     let cancelled = Arc::new(AtomicBool::new(false));
     let worker_cancelled = cancelled.clone();
@@ -680,11 +680,11 @@ pub async fn git_briefing_public_inventory(
         }
         Ok(out)
     });
-    match futures_util::future::select(Box::pin(worker), Box::pin(&mut claimed.receiver)).await {
+    match futures_util::future::select(Box::pin(worker), Box::pin(claimed.stopped())).await {
         futures_util::future::Either::Left((result, _)) => {
             result.map_err(|_| "unavailable".to_string())?
         }
-        futures_util::future::Either::Right((_, worker)) => {
+        futures_util::future::Either::Right(((), worker)) => {
             cancelled.store(true, Ordering::Release);
             worker.await.map_err(|_| "unavailable".to_string())?
         }

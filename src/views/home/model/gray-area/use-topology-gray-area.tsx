@@ -1,7 +1,7 @@
 import { resolveNodeDocument, type KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import type { VaultDoc } from '@/entities/docs-vault';
 import { findingKey, forgetGrayArea, GrayAreaInspector, useInvestigationHistory, type GrayAreaCandidate, type GrayAreaRun, type GrayAreaSelection } from '@/features/gray-area';
-import type { AnalysisRun } from '@/entities/analysis-record';
+import type { RecordedAnalysis } from '@/shared/contract/vault';
 import { withRequestLine, type InvestigationSendGuard } from '@/features/acp-session';
 import { useReviewMark } from '@/features/vault-ontology';
 import { oneLine } from '@/shared/lib/agent-request/data-block';
@@ -40,7 +40,7 @@ interface Options {
   busy?: boolean;
   run: GrayAreaRun | null;
   onOpenChat: () => void;
-  onAnalyze?: (ask: Basis & { text: string; guard: InvestigationSendGuard; label: string; shown: string; finding: string; answer?: AnalysisRun }) => void;
+  onAnalyze?: (ask: Basis & { text: string; guard: InvestigationSendGuard; label: string; shown: string; finding: string; answer?: RecordedAnalysis }) => void;
   /** `subject` names what it is about. Absent while nobody in the chat could answer. */
   onPrepare?: (text: string, subject: string, basis: Basis | undefined) => void;
   onClosed?: () => void;
@@ -164,7 +164,7 @@ export function useTopologyGrayArea({
     const subject = oneLine(subjectOf(candidate));
     return asksFix ? t('fixLine', { subject }) : t('askLine', { subject, kind: candidate.kind === 'missing-link' ? 'link' : candidate.kind === 'recorded-gap' ? 'gap' : 'code' });
   };
-  const ask = runtime && onAnalyze && active?.projectUid ? (text: string, candidate: GrayAreaCandidate, snapshot: GrayAreaSnapshot, sourceRoot: string, answer?: AnalysisRun) => {
+  const ask = runtime && onAnalyze && active?.projectUid ? (text: string, candidate: GrayAreaCandidate, snapshot: GrayAreaSnapshot, sourceRoot: string, answer?: RecordedAnalysis) => {
     if (!vaultPath || busy) return;
     // Sent, the question no longer needs the panel or what the map shows: only its folder and its evidence.
     const stands = () => currentVault.current === vaultPath;

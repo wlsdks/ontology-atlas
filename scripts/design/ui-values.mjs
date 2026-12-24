@@ -9,7 +9,6 @@
  */
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 const USAGE = "usage: pnpm ui:values -- <screenshot.png> [...] [--width=480] [--cuts=60,93]";
 
@@ -164,7 +163,7 @@ export async function readValues({ images, width, cuts }) {
   return results;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   try {
     const options = parseValuesArgs(process.argv.slice(2), { cwd: process.env.INIT_CWD ?? process.cwd() });
     for (const { image, output, summary } of await readValues(options)) console.log(formatValues(image, output, summary));

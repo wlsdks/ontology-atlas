@@ -11,7 +11,6 @@ import { createServer } from "node:http";
 import { createReadStream } from "node:fs";
 import { realpath, stat } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 const TYPES = new Map(
   Object.entries({
@@ -116,8 +115,7 @@ export function startStaticExportServer({ root, port, host = "127.0.0.1", fallba
   return server;
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (isMain) {
+if (import.meta.main) {
   const args = new Map(
     process.argv.slice(2).map((arg) => {
       const [key, value] = arg.replace(/^--/, "").split("=");

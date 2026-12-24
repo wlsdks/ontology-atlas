@@ -1,4 +1,5 @@
 use super::grants::{self, Standing};
+use crate::coded_error::coded;
 use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
@@ -30,6 +31,29 @@ pub(super) fn resolve_inside(root_path: &str, relative_path: &str) -> Result<Pat
 /// on, and every other path answers `vault-root-not-granted` alone, whether it exists or not.
 pub(crate) fn canonical_root(root_path: &str) -> Result<PathBuf, String> {
     granted_vault_folder(root_path).map_err(|refused| refused.said("vault-root-not-granted"))
+}
+
+/// The granted vault `vault_path` names, resolved: Git runs in it, and its relative pathspecs cannot
+/// reach outside. The path comes from the page; each refusal has its code.
+pub(crate) fn validate_vault_dir(vault_path: &str) -> Result<PathBuf, String> {
+    if vault_path.trim().is_empty() {
+        return Err(coded("vault-path-empty", ""));
+    }
+    let path = PathBuf::from(vault_path);
+    if !may_look_at(&path) && !grants::is_vault_granted(&path) {
+        return Err(coded("vault-root-not-granted", ""));
+    }
+    let metadata = fs::metadata(&path).map_err(|_| coded("vault-path-missing", ""))?;
+    if !metadata.is_dir() {
+        return Err(coded("vault-path-not-a-folder", ""));
+    }
+    let canonical = crate::verbatim::canonicalize(&path)
+        .map_err(|err| coded("vault-path-unresolvable", err))?;
+    // Git runs in the vault's directory; only a root the user granted may be one.
+    if !grants::is_vault_granted(&canonical) {
+        return Err(coded("vault-root-not-granted", ""));
+    }
+    Ok(canonical)
 }
 
 /// [`canonical_root`], with each refusal told apart.
@@ -448,6 +472,26 @@ mod tests {
     };
     #[cfg(unix)]
     use std::time::UNIX_EPOCH;
+
+    /// Asking Windows about a share signs the person in to its host.
+    #[test]
+    fn a_share_or_a_relative_path_is_refused_before_the_disk_is_asked() {
+        let _scope = grants::EnforcedScope::granting(&[]);
+        let share = r"\\localhost\atlas-no-such-share\vault";
+        for named in ["no-such-vault", share] {
+            let refused = validate_vault_dir(named).unwrap_err();
+            assert!(
+                refused.starts_with("vault-root-not-granted"),
+                "{named}: {refused}"
+            );
+        }
+    }
+
+    #[test]
+    fn validate_vault_dir_rejects_missing_path() {
+        let err = validate_vault_dir("/path/does/not/exist/atlas").unwrap_err();
+        assert!(!err.is_empty());
+    }
 
     #[test]
     fn normalize_relative_path_accepts_nested_vault_paths() {

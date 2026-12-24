@@ -360,7 +360,7 @@ fn a_file_has_a_stamp_once_settled_and_another_one_when_it_is_written() {
 #[cfg(unix)]
 #[test]
 fn a_link_that_leaves_the_repository_says_nothing_about_the_file_it_leads_to() {
-    use super::super::git_paths_last_change;
+    use super::super::code_changes;
     use std::os::unix::fs::symlink;
 
     let (scratch, _scope, mut folder) = shop("kept-reads-planted-link");
@@ -383,12 +383,7 @@ fn a_link_that_leaves_the_repository_says_nothing_about_the_file_it_leads_to() {
     let commit = scratch.git(&["rev-parse", "HEAD"]);
     let kept = KeptDates::default();
     let answers = || {
-        let batch = git_paths_last_change(
-            &folder.root.to_string_lossy(),
-            &folder.code.clone(),
-            &Vec::new(),
-        )
-        .unwrap();
+        let batch = code_changes(scratch.work.clone(), &folder.code).unwrap();
         let listed: Vec<Facts> = batch
             .into_iter()
             .map(|row| facts(&PathChange::from(row)))
@@ -430,7 +425,7 @@ fn a_link_that_leaves_the_repository_says_nothing_about_the_file_it_leads_to() {
 
 #[cfg(unix)]
 fn read_history(kept: &KeptDates, folder: &Folder) -> FolderHistory {
-    folder_history(
+    FolderHistory::read(
         kept,
         &folder.root,
         &folder.documents,

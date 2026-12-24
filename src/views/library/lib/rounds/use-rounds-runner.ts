@@ -216,7 +216,8 @@ export function useRoundsRunner(): SchedulesRunnerValue {
   const [storeStatus, setStoreStatus] = useState<RoundsStoreStatus>("no-vault");
   const [state, setState] = useState<RoundState | null>(null);
   const [history, setHistory] = useState<RunHistory>(HISTORY_READING);
-  const entriesRef = useLatestRef(history.status === "read" ? history.entries : NO_ENTRIES);
+  /** The passes last read; `null` while the history is not read, which never stands for one with no run. */
+  const passesRef = useRef<readonly RoundPassEntry[] | null>(null);
   const [running, setRunning] = useState<RoundsRunnerValue['running']>(null);
   const [revision, setRevision] = useState(0);
   const [inRepository, setInRepository] = useState<boolean | null>(null);
@@ -248,6 +249,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
   /** Nothing read from one folder may stand for the next one while that one is being read. */
   const forgetFolder = useCallback(() => {
     stateRef.current = null;
+    passesRef.current = null;
     mapChecksRef.current = EMPTY_MAP_CHECKS;
     heldDueRef.current = new Map();
     heldMapCheckDueRef.current = new Map();
@@ -322,7 +324,8 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     setStoreStatus(read.status);
     setState(current);
     stateRef.current = current;
-    setHistory(lines ? { status: "read", entries: lines.passes } : { status: "unread" });
+    passesRef.current = lines?.passes ?? null;
+    setHistory(lines ? { status: "read", entries: lines.passes, newer: lines.newer, damaged: lines.damaged } : { status: "unread" });
     setRevision((value) => value + 1);
   }, [isOpenFolder, ledger, mapCheckStore, rootPath, store]);
 
@@ -610,6 +613,12 @@ export function useRoundsRunner(): SchedulesRunnerValue {
 
   const runPass = useCallback(async (round: RoundRecord, trigger: RoundPassEntry["trigger"]) => {
     if (!store || !ledger || !rootPath || !handle || !isOpenFolder() || runningRef.current) return;
+    if (round.kind === "recheck" && !passesRef.current) {
+      // Without the history a recheck asks again about what it left, and cannot see its last commit was refused.
+      await refresh();
+      if (!passesRef.current || !isOpenFolder() || runningRef.current) return;
+    }
+    const previous = passesRef.current ?? NO_ENTRIES;
     if (!allowedNow(round)) return;
     const vault = handle;
     const startedAt = new Date();
@@ -623,7 +632,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     const places = roundPlaces(round);
     const watched = vaultPlace(places);
     const services = servicePlaces(places);
-    const start: PassEntryStart = { v: 1, id: passId, roundId: round.id, roundName: round.name, kind: round.kind, startedAt: startedAt.toISOString(), places: roundPlaceLabels(places), trigger };
+    const start: PassEntryStart = { id: passId, roundId: round.id, roundName: round.name, kind: round.kind, startedAt: startedAt.toISOString(), places: roundPlaceLabels(places), trigger };
     let entry: RoundPassEntry;
     let created: string[] = [];
     try {
@@ -779,7 +788,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
           vaultRoot: rootPath,
           locale,
           agentReady: Boolean(agentReady && runtimeId),
-          previous: entriesRef.current,
+          previous,
           raised: new Set(docs.filter((doc) => doc.frontmatter.review_state === "human_decides").map((doc) => doc.slug)),
         });
       } else {
@@ -852,7 +861,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         }, ended);
       }
     }
-  }, [agentReady, agentTurn, allowedNow, claimTurn, entriesRef, handle, isOpenFolder, ledger, locale, manifestRef, moveOn, readPassData, refresh, releaseTurn, revisionPast, rootPath, runtimeId, store]);
+  }, [agentReady, agentTurn, allowedNow, claimTurn, handle, isOpenFolder, ledger, locale, manifestRef, moveOn, readPassData, refresh, releaseTurn, revisionPast, rootPath, runtimeId, store]);
 
   const runSchedule = useCallback(
     (schedule: ScheduleRecord, trigger: MapCheckRun["trigger"]) =>
@@ -898,7 +907,6 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     if (!running) showWaiting(plan.waiting.map((schedule) => schedule.id));
     if (plan.asleep) {
       await ledger.append({
-        v: 1,
         id: newId(),
         startedAt: plan.asleep.from.toISOString(),
         endedAt: plan.asleep.to.toISOString(),
@@ -1042,10 +1050,11 @@ export function useRoundsRunner(): SchedulesRunnerValue {
 
   const undoRecheck = useCallback(async (runId: string, paths?: readonly string[]): Promise<RecheckUndoOutcome | null> => {
     if (!rootPath || !ledger || runningRef.current) return null;
-    const run = entriesRef.current.find((entry) => entry.id === runId);
+    const passes = passesRef.current ?? NO_ENTRIES;
+    const run = passes.find((entry) => entry.id === runId);
     const runCommit = run?.recheck?.commit;
     if (!run || !runCommit) return null;
-    const done = recheckUndonePaths(entriesRef.current, runId);
+    const done = recheckUndonePaths(passes, runId);
     const wanted = paths ? new Set(paths) : null;
     const chosen = run.recheck!.concepts.filter((concept) =>
       concept.outcome === "accurate" && !done.has(concept.path) && (!wanted || wanted.has(concept.path)));
@@ -1065,7 +1074,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       await refresh();
     }
     return { outcome: result.outcome, undone: result.undone, skipped: result.skipped, detail: result.detail, hold: result.hold, ...(unrecorded ? { unrecorded } : {}) };
-  }, [entriesRef, ledger, markSelfWrite, refresh, rootPath, unmarkSelfWrite]);
+  }, [ledger, markSelfWrite, refresh, rootPath, unmarkSelfWrite]);
 
   const runNow = useCallback((id: string) => {
     const round = findSchedule(id);

@@ -8,7 +8,7 @@ before changing a file in this directory — nothing else surfaces them.
   `src-tauri/src/**`, the capability and `tauri*.json` files, and every crate
   that opens a folder, reads source or runs Git (their `paths:` list them)
 - `.claude/rules/surface-exceptions-workshop.md` — `src-tauri/src/work_status/`,
-  `system_calls/`, `child_process/`, `git/remote.rs` and `crates/machine-calls/`
+  `system_calls/`, `child_process/`, `git/runner.rs` and `crates/machine-calls/`
 - `.claude/rules/architecture.md` — `src-tauri/src/**`, `src-tauri/crates/**` ("Code explains itself")
 
 The repository root `AGENTS.md` still applies. Pointers only: never copy a

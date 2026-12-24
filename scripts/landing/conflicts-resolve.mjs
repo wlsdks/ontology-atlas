@@ -8,7 +8,6 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import { changedPaths, createGit, splitNul } from '../lib/landing/conflicts/git.mjs';
 import { checkKept } from '../lib/landing/conflicts/keep-check.mjs';
@@ -109,7 +108,7 @@ function applyPlan(git, files) {
 function regenerate(git, files) {
   const groups = Map.groupBy(files.filter((row) => generatorOf(row.file).script), (row) => generatorOf(row.file).script);
   for (const [script, rows] of [...groups].sort(([left], [right]) => right.localeCompare(left))) {
-    const ran = spawnSync(process.execPath, [script], { cwd: git.root, encoding: 'utf8' });
+    const ran = spawnSync(process.execPath, script.split(' '), { cwd: git.root, encoding: 'utf8' });
     if (ran.status !== 0) {
       for (const row of rows) Object.assign(row, { why: `${script} failed: ${(ran.stderr || ran.stdout).trim().split('\n').at(-1)}` });
       continue;
@@ -241,6 +240,6 @@ export function runResolve(argv, { io = console, cwd = process.cwd(), env = proc
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   process.exitCode = runResolve(process.argv.slice(2));
 }

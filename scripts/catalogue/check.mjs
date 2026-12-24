@@ -4,18 +4,19 @@
 //
 //   pnpm catalogue:check
 //   pnpm catalogue:check -- --write      # rewrite the generated files first
+//   pnpm catalogue:check -- --write-only # rewrite them and check nothing, as `conflicts:resolve` does
 //
 // CI runs each of them in its own lane; this is all of them at once, for a change to an operation.
 
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 import { contractFiles } from './contract.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-/** The tests of the built catalogue: T5 of each generated file, and that each domain is registered. */
-export const BUILT = 'test(the_committed_typescript_matches_the_rust_types) | test(the_page_can_ask_every_operation) | test(the_apps_catalogue)';
+/** The tests of the built catalogue: T5 of each generated file, and that the app answers what the page may call. */
+export const BUILT = 'test(the_committed_typescript_matches_the_rust_types) | test(the_apps_catalogue)';
 
 /** The commands to run, from the command each generated file names at its head. */
 export function commands(files, isWrite) {
@@ -37,8 +38,10 @@ export function commands(files, isWrite) {
 }
 
 function main(args) {
-  if (args.some((arg) => arg !== '--write')) throw new Error('usage: pnpm catalogue:check [-- --write]');
-  const failed = commands(contractFiles(ROOT), args.includes('--write')).filter(({ program, args: given, env }) => {
+  const isOnlyWriting = args.includes('--write-only');
+  if (args.some((arg) => !['--write', '--write-only'].includes(arg))) throw new Error('usage: pnpm catalogue:check [-- --write | --write-only]');
+  const planned = commands(contractFiles(ROOT), isOnlyWriting || args.includes('--write')).filter(({ env }) => env || !isOnlyWriting);
+  const failed = planned.filter(({ program, args: given, env }) => {
     console.log(`[catalogue:check] ${program} ${given.join(' ')}`);
     const ended = spawnSync(program, given, { cwd: ROOT, env: { ...process.env, ...env }, stdio: 'inherit' });
     return ended.status !== 0;
@@ -47,7 +50,7 @@ function main(args) {
   console.log('[catalogue:check] ok');
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.main) {
   try {
     main(process.argv.slice(2).filter((arg) => arg !== '--'));
   } catch (error) {

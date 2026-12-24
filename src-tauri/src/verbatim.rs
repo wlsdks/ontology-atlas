@@ -18,3 +18,9 @@ use std::path::{Path, PathBuf};
 pub(crate) fn canonicalize(path: impl AsRef<Path>) -> io::Result<PathBuf> {
     std::fs::canonicalize(path)
 }
+
+/// `path` as `canonicalize` spelled it while it was there: what Atlas keeps of a folder is named by
+/// that spelling, so a folder that is gone is still found by it.
+pub(crate) fn as_once_canonical(path: &Path) -> PathBuf {
+    canonicalize(path).unwrap_or_else(|_| ::confined_files::verbatim_path(path).into_owned())
+}

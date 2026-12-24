@@ -81,6 +81,7 @@ pub use format_folders::{
 };
 #[cfg(windows)]
 pub use held_folder::{Created, HeldFolder, HeldFolderError};
+pub use literal_path::verbatim_path;
 pub use markdown_walk::utf16_order;
 pub use memory_folder::{MEMORY_ROOT, MemoryFileIn, MemoryFolder, MemoryFolderError};
 pub use modified_time::ModifiedTime;
@@ -123,7 +124,8 @@ pub use stable_read::{
     FileEnds, FileHash, FileSnapshot, FileStamp, HashedIf, MAX_ATTEMPTS, StableReadError,
 };
 pub use stored_format::{
-    FormatStanding, format_standing, number_standing, reads_as_newer, written_by_newer_atlas,
+    FormatStanding, format_standing, frontmatter_tag_is_newer, json_tag_is_newer, number_standing,
+    reads_as_newer, reads_as_newer_tag, tag_standing, written_by_newer_atlas,
 };
 pub use stored_record::{Kept, StoredError, StoredRecord, read_stored, replace_stored};
 pub use temporary_name::{

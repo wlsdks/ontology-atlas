@@ -122,6 +122,15 @@ checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 [[package]]
 name = "analysis-archive-format"
 version = "0.1.0"
+dependencies = [
+ "answer-format",
+ "confined-files",
+ "indexmap 2.15.0",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "android_log-sys"
@@ -3377,6 +3386,7 @@ name = "map-analysis-record"
 version = "0.1.0"
 dependencies = [
  "answer-format",
+ "confined-files",
  "serde",
  "serde_json",
  "ts-rs",
@@ -3449,6 +3459,7 @@ dependencies = [
  "vault-document",
  "vault-edit",
  "vault-validation",
+ "whole-characters",
  "wiki-pages",
 ]
 
@@ -4207,6 +4218,7 @@ dependencies = [
  "vault-index",
  "vault-records",
  "vault-validation",
+ "whole-characters",
  "wiki-pages",
  "windows-native-keyring-store",
  "windows-sys 0.101.0",
@@ -5311,6 +5323,7 @@ name = "saved-constellations"
 version = "0.1.0"
 dependencies = [
  "answer-format",
+ "atlas-contract",
  "confined-files",
  "serde",
  "serde_json",
@@ -5651,6 +5664,7 @@ name = "site-data"
 version = "0.1.0"
 dependencies = [
  "agent-file-scan",
+ "analysis-archive-format",
  "base64 0.23.1",
  "confined-files",
  "folder-answers",
@@ -6950,6 +6964,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "turn-engine"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "whole-characters",
+]
+
+[[package]]
 name = "typed-path"
 version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7146,11 +7169,14 @@ dependencies = [
 name = "vault-records"
 version = "0.1.0"
 dependencies = [
+ "analysis-archive-format",
  "atlas-contract",
  "confined-files",
  "memchr",
+ "saved-constellations",
  "serde",
  "serde_json",
+ "whole-characters",
 ]
 
 [[package]]
@@ -7506,6 +7532,13 @@ dependencies = [
  "thiserror 2.0.21",
  "windows",
  "windows-core",
+]
+
+[[package]]
+name = "whole-characters"
+version = "0.1.0"
+dependencies = [
+ "memchr",
 ]
 
 [[package]]

@@ -2,7 +2,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import { readOnOff, writeOnOff } from "./preference-storage/on-off-preference";
 import { notifyPreferenceChange, subscribeToPreferenceChange } from "./preference-storage/preference-change-event";
 import { createStoredSnapshot } from "./preference-storage/stored-snapshot";
-import { readStoredJson, removeStoredText, writeStoredJson } from "./preference-storage/browser-storage";
+import { readStoredJson, writeStoredJson } from "./preference-storage/browser-storage";
 
 /**
  * On by default, unlike the opt-in frame meter: an agent editing the folder is a fact, not a diagnostic,
@@ -71,74 +71,4 @@ export function useMutedAgentNotificationKinds(): ReadonlySet<string> {
   const getSnapshot = useCallback(() => mutedSnapshot(), []);
   const getServerSnapshot = useCallback(() => EMPTY_MUTED, []);
   return useSyncExternalStore(subscribeToPreferenceChange, getSnapshot, getServerSnapshot);
-}
-
-/**
- * What reaches the person while Atlas is in the background: which moments, and by which delivery.
- * Each is on by default, since an agent waiting on a person who looked away is the case the setting
- * exists for; the system notification still waits for the system's permission.
- */
-export type AgentAttentionSetting = "waiting" | "finished" | "failed" | "systemNotification" | "dock";
-
-export const AGENT_ATTENTION_SETTINGS: readonly AgentAttentionSetting[] = [
-  "waiting",
-  "finished",
-  "failed",
-  "systemNotification",
-  "dock",
-];
-
-const AGENT_ATTENTION_KEYS: Readonly<Record<AgentAttentionSetting, string>> = {
-  waiting: "atlas.agentAttention.waiting",
-  finished: "atlas.agentAttention.finished",
-  failed: "atlas.agentAttention.failed",
-  systemNotification: "atlas.agentAttention.systemNotification",
-  dock: "atlas.agentAttention.dock",
-};
-
-export const DEFAULT_AGENT_ATTENTION: Readonly<Record<AgentAttentionSetting, boolean>> = {
-  waiting: true,
-  finished: true,
-  failed: true,
-  systemNotification: true,
-  dock: true,
-};
-
-export function readAgentAttention(setting: AgentAttentionSetting): boolean {
-  return readOnOff(AGENT_ATTENTION_KEYS[setting], DEFAULT_AGENT_ATTENTION[setting]);
-}
-
-export function writeAgentAttention(setting: AgentAttentionSetting, value: boolean): void {
-  writeOnOff(AGENT_ATTENTION_KEYS[setting], value);
-}
-
-/** Drops the stored choice, so a later change of default reaches this person too. */
-export function resetAgentAttention(setting: AgentAttentionSetting): void {
-  removeStoredText(AGENT_ATTENTION_KEYS[setting]);
-  notifyPreferenceChange();
-}
-
-export function resetAllAgentAttention(): void {
-  for (const setting of AGENT_ATTENTION_SETTINGS) resetAgentAttention(setting);
-}
-
-export function agentAttentionChanged(values: Readonly<Record<AgentAttentionSetting, boolean>>): boolean {
-  return AGENT_ATTENTION_SETTINGS.some((setting) => values[setting] !== DEFAULT_AGENT_ATTENTION[setting]);
-}
-
-let attentionSnapshot: Readonly<Record<AgentAttentionSetting, boolean>> = DEFAULT_AGENT_ATTENTION;
-
-/** The same object until a value changes, as `useSyncExternalStore` requires. */
-function readAllAgentAttention(): Readonly<Record<AgentAttentionSetting, boolean>> {
-  const next = Object.fromEntries(
-    AGENT_ATTENTION_SETTINGS.map((setting) => [setting, readAgentAttention(setting)]),
-  ) as Record<AgentAttentionSetting, boolean>;
-  const same = AGENT_ATTENTION_SETTINGS.every((setting) => next[setting] === attentionSnapshot[setting]);
-  if (!same) attentionSnapshot = next;
-  return attentionSnapshot;
-}
-
-export function useAgentAttention(): Readonly<Record<AgentAttentionSetting, boolean>> {
-  const getServerSnapshot = useCallback(() => DEFAULT_AGENT_ATTENTION, []);
-  return useSyncExternalStore(subscribeToPreferenceChange, readAllAgentAttention, getServerSnapshot);
 }

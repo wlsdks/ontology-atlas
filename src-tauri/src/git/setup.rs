@@ -9,8 +9,9 @@ use serde::Serialize;
 use super::changes::get_porcelain_status;
 use super::classify::{classified_error_string, classify_git_error, git_error_text};
 use super::repo::{find_repo_root, get_current_branch, holds_git_data, vault_pathspec};
-use super::runner::{GitVersion, git_version, run_git_write, validate_vault_dir};
+use super::runner::{GitVersion, git_version, run_git_write};
 use crate::coded_error::coded;
+use crate::vault::scope::validate_vault_dir;
 
 #[cfg(test)]
 mod tests;

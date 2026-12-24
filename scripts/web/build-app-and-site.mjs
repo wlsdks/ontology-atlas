@@ -10,7 +10,6 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import { APP_FOLDER, APP_MANIFEST, SITE_FOLDER } from '../lib/web/built-folders.mjs';
 
@@ -116,7 +115,7 @@ export async function build({ only = null, env = process.env, repository = repos
   return 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   const only = process.argv.find((argument) => argument.startsWith('--only='))?.slice('--only='.length) ?? null;
   if (only !== null && only !== 'app' && only !== 'site') {
     console.error(`[build] --only is "${only}"; expected "app" or "site".`);

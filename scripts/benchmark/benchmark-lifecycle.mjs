@@ -6,7 +6,6 @@
 import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { buildCodexConfig, runBenchmark } from './lifecycle/codex-run.mjs';
 import { validateDefinitions, fixtureHeadings, vaultHeadings } from './lifecycle/definition-checks.mjs';
@@ -84,7 +83,7 @@ function main() {
   });
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (import.meta.main) main();
 
 export {
   CASES,

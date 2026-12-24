@@ -9,7 +9,6 @@
  */
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
 import { moruWorkGrid } from './build-moru-sprites.mjs';
 import { WORK_CLIPS } from './moru-work-clips.mjs';
 
@@ -497,7 +496,7 @@ export async function authorWorkClips({ framesDir } = {}) {
   return drawn.map(({ entry }) => entry.id);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (import.meta.main) {
   const at = process.argv.indexOf('--frames');
   const written = await authorWorkClips({ framesDir: at < 0 ? undefined : process.argv[at + 1] });
   console.log(`[moru] drew ${written.length} work clips in code: ${written.join(', ')}`);

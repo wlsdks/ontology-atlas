@@ -76,14 +76,14 @@ describe('offering a code folder', () => {
   it('names the map it creates after the project, so the rail and recent folders do not all say atlas', async () => {
     await offered('/Users/dana/shop', CODE);
     expect(ensureChild).toHaveBeenCalledWith('/Users/dana/shop', 'atlas');
-    expect(deps.openRecord).toHaveBeenCalledWith(expect.objectContaining({ name: 'shop', handle: expect.objectContaining({ name: 'shop' }), desktopRootPath: '/Users/dana/shop/atlas' }));
+    expect(deps.openRecord).toHaveBeenCalledWith(expect.objectContaining({ name: 'shop', handle: expect.objectContaining({ name: 'shop' }), desktopRootPath: '/Users/dana/shop/atlas' }), { picked: '/Users/dana/shop' });
   });
 
   it('goes on in the map the project keeps in docs/ontology and makes no second one', async () => {
     const offer = await offered('/Users/dana/shop', { ...CODE, map: 'docs/ontology' });
     expect(offer.reusesExisting).toBe(true);
     expect(ensureChild).not.toHaveBeenCalled();
-    expect(deps.openRecord).toHaveBeenCalledWith(expect.objectContaining({ name: 'shop', desktopRootPath: '/Users/dana/shop/docs/ontology' }));
+    expect(deps.openRecord).toHaveBeenCalledWith(expect.objectContaining({ name: 'shop', desktopRootPath: '/Users/dana/shop/docs/ontology' }), { picked: '/Users/dana/shop' });
   });
 
   it('reads the project around a map that was picked by itself', async () => {
@@ -107,7 +107,7 @@ it('opens the project itself, unchanged and with no agent started, when its atla
   const { result } = renderBuild();
   await act(async () => { await result.current.offerProject('/Users/dana/shop'); });
   await act(async () => { await result.current.openAsIs(); });
-  expect(deps.openRecord).toHaveBeenCalledWith(expect.objectContaining({ desktopRootPath: '/Users/dana/shop' }));
+  expect(deps.openRecord).toHaveBeenCalledWith(expect.objectContaining({ desktopRootPath: '/Users/dana/shop' }), { picked: '/Users/dana/shop' });
   expect(ensureChild).not.toHaveBeenCalled();
   expect(deps.handoff).not.toHaveBeenCalled();
 });

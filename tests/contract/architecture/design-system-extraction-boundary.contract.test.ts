@@ -38,6 +38,8 @@ const ATLAS_BOUND: ReadonlyArray<readonly [file: string, why: string]> = [
   ["citation/source-citation.tsx", "the wiki's [[src:…]] citation, worded by the library messages"],
   ["citation/citation-popover.tsx", "the cited passage of a wiki source, read from the opened folder"],
   ["status/frame-meter.tsx", "map frame measurement — an app-only instrument"],
+  ["settings/setting-change.tsx", "the settings sheet's changed mark and reset, for its panes and every feature's rows"],
+  ["settings/on-off-settings-row.tsx", "the settings sheet's switch, in the words of its On and Off"],
 ];
 
 /** What a core part must not have — this app's routing, translations, or upper layers. */

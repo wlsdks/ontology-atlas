@@ -18,7 +18,9 @@ import type { AcpPermissionVerdict } from '@/shared/lib/agent-chat/tauri-acp';
 import type { SaveOver } from '@/shared/lib/vault-folder/native-vault/vault-edit-protocol';
 
 import { askServeProgram } from '../../scripts/design/look/source-text-program.mjs';
+import { invokeOf } from './fake-operations';
 import { createOpenVaultBridge } from './open-vault-bridge';
+import { recordFakes } from './record-fakes';
 import { saveConflict } from './save-conflict';
 import { askTextCommand, TEXT_COMMANDS } from './text-commands';
 
@@ -359,6 +361,12 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
     return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
   };
 
+  const operation = invokeOf(recordFakes(text, () => files.keys()), (command, args) => {
+    if (TEXT_COMMANDS.includes(command)) return askTextCommand(command, args as JsonRecord);
+    if (openVault.answers(command)) return openVault.invoke(command, args);
+    return options.fallback?.(command, args as JsonRecord) ?? null;
+  });
+
   const invoke = async (command: string, args: JsonRecord = {}): Promise<unknown> => {
     calls.push({ command, args });
     switch (command) {
@@ -469,13 +477,6 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
         if (body === undefined) throw new Error(`missing ${path}`);
         return { text: body, lastModified: mtimes.get(path) ?? nextMtime };
       }
-      case 'vault_activity_log': {
-        const content = text('.ontology-atlas/activity.jsonl');
-        if (content === undefined) return { kind: 'absent' };
-        const answered = await askServeProgram({ command, content });
-        if ('ok' in answered) return answered.ok;
-        throw answered.error;
-      }
       case 'read_vault_binary_file': {
         const path = relative(args.relativePath);
         const body = files.get(path);
@@ -504,7 +505,6 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
         mtimes.delete(relative(args.relativePath));
         changed();
         return null;
-      case 'read_library_collections': return text('.ontology-atlas/library-collections.json') ?? null;
       case 'import_source_files': case 'import_offered_sources': {
         const copied = (args.sourcePaths as string[]).map((absolute) => importSource(absolute, 'sources'));
         const landed = copied.flatMap((row) => (row.status === 'added' || row.status === 'renamed' ? [row.relativePath!] : []));
@@ -527,9 +527,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
       case 'search_source_units': return openVault.searchSources(args, (path) => carried(relative(path)));
       case 'close_source_search': openVault.closeSourceSearch(args); return null;
       default:
-        if (TEXT_COMMANDS.includes(command)) return askTextCommand(command, args);
-        if (openVault.answers(command)) return openVault.invoke(command, args);
-        return options.fallback?.(command, args) ?? null;
+        return operation(command, args);
     }
   };
 

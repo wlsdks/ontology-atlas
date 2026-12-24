@@ -30,7 +30,7 @@ use std::sync::mpsc::{Receiver, sync_channel};
 use std::time::{Duration, Instant, SystemTime};
 
 pub use confined_files::VAULT_NOTE_MAX_BYTES;
-pub use lifecycle::Repair;
+pub use lifecycle::{Repair, named_by_key};
 pub use location::{
     INDEX_DIR_OVERRIDE_ENV, canonical_vault_root, index_dir, index_dir_override_honoured,
     indexes_root, vault_key,

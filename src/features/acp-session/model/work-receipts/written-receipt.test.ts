@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { createVaultAcpWorkReceiptStore, parseAcpWorkReceipts } from '@/shared/lib/meaning-transition/acp-work-receipt';
+import { createVaultAcpWorkReceiptStore } from '@/shared/lib/meaning-transition/acp-work-receipt';
 
+import { recordAnswer } from '../../../../../scripts/design/look/source-text-program.mjs';
 import type { AcpPermissionRequest } from '../permissions/permission-request';
 import { workReceipt } from './work-receipt';
 
@@ -19,6 +20,9 @@ function folderHolding(text: string) {
   const root = { getDirectoryHandle: async () => ({ getFileHandle: async () => file }) } as unknown as FileSystemDirectoryHandle;
   return { held, root };
 }
+
+/** What Rust reads of the file. */
+const told = (text: string) => recordAnswer('vault_agent_work', text);
 
 function writeIn(vaultRoot: string, userRequest: string, tool = 'patch_concept', rawInput?: Record<string, unknown>) {
   const request: AcpPermissionRequest = {
@@ -65,7 +69,7 @@ describe('the receipt line in the folder', () => {
     expect(held.text).not.toContain(JSON.stringify(vaultRoot).slice(1, -1));
     expect(held.text).not.toContain('vaultId');
     expect(line.request).toBe('Build a first map of `shop` (the vault sits inside it).');
-    expect(parseAcpWorkReceipts(held.text)[0]?.origin).toEqual({
+    expect(line.origin).toEqual({
       sessionGeneration: 1, sessionId: 's-1', userEventId: 'u-1', requestId: 0, toolCallId: 't-1',
     });
   });
@@ -103,7 +107,8 @@ describe('the receipt line in the folder', () => {
 
     expect(receipt).toEqual(before);
     expect(held.text).not.toContain('probe-account');
-    expect(parseAcpWorkReceipts(held.text)[0]?.items[0]).toMatchObject(item);
+    expect(JSON.parse(held.text).items[0]).toMatchObject(item);
+    expect(await told(held.text)).toMatchObject({ decisions: [{ id: 's-1:t-1', items: 1 }], damaged: 0 });
   });
 
   it('keeps the rows an older app wrote as they are and reads them beside its own', async () => {
@@ -117,10 +122,7 @@ describe('the receipt line in the folder', () => {
 
     expect(held.text.split('\n')[0]).toBe(pending);
     expect(held.text.split('\n')[1]).not.toContain('probe-account');
-    expect(parseAcpWorkReceipts(held.text).map(({ id, origin }) => [id, origin && 'vaultId' in origin])).toEqual([
-      ['s-1:older', false],
-      ['s-1:t-1', false],
-    ]);
+    expect(await told(held.text)).toMatchObject({ decisions: [{ id: 's-1:older' }, { id: 's-1:t-1' }], damaged: 0 });
   });
 
   it('closes a write an older app left pending, though only the first of its two rows names the folder', async () => {
@@ -134,6 +136,7 @@ describe('the receipt line in the folder', () => {
       writerCorrelation: { ...receipt.writerCorrelation!, terminal: 'completed' },
     });
 
-    expect(parseAcpWorkReceipts(held.text).map(({ result }) => result)).toEqual(['completed']);
+    const { decisions } = await told(held.text) as { decisions: { result: string }[] };
+    expect(decisions.map(({ result }) => result)).toEqual(['completed']);
   });
 });

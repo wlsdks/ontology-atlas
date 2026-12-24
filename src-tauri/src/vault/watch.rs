@@ -11,9 +11,8 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, UNIX_EPOCH};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, State};
 
-use crate::open_vault::session::HeldFolders;
 use vault_index::Volume;
 
 /// Past this many paths in one debounced batch, re-reading the folder is the cheaper answer.
@@ -218,10 +217,23 @@ fn batch_of(
     VaultChangeBatch::from_result(root, result)
 }
 
+/// Hands a batch of the folder at the path to the windows that hold it.
+type TellHeld = fn(&AppHandle, &Path, &VaultChangeBatch);
+
 /// Keeps the watcher alive for the app's lifetime.
-#[derive(Default)]
 pub(crate) struct VaultWatcherState {
     watch: Mutex<Option<VaultWatch>>,
+    tell_held: TellHeld,
+}
+
+impl VaultWatcherState {
+    /// The root names who holds the open folders: they stand above the vault and start this watcher.
+    pub(crate) const fn telling(tell_held: TellHeld) -> Self {
+        Self {
+            watch: Mutex::new(None),
+            tell_held,
+        }
+    }
 }
 
 /// Hands each `VaultChangeBatch`, debounced 500ms, to the windows that hold the folder, then emits
@@ -261,6 +273,7 @@ pub(crate) fn watch_folder(
         return Ok(watched);
     }
     let app_handle = app.clone();
+    let tell_held = state.tell_held;
     let watched_root = canonical.clone();
     let failed = Arc::new(AtomicBool::new(false));
     let has_failed = Arc::clone(&failed);
@@ -278,9 +291,7 @@ pub(crate) fn watch_folder(
             if let Some(batch) = batch_of(&watched_root, &has_failed, &result) {
                 // Before the event, so the pass the page asks for finds these paths.
                 super::index::note_changes(&watched_root, &batch);
-                if let Some(held) = app_handle.try_state::<HeldFolders>() {
-                    held.folder_changed(&watched_root, &batch);
-                }
+                tell_held(&app_handle, &watched_root, &batch);
                 let _ = app_handle.emit("vault-changed", batch);
             }
         },

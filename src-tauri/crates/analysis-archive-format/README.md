@@ -1,12 +1,24 @@
 # analysis-archive-format
 
-What the app that writes the analysis records and the server that reads them must agree on, written
-once: the folder the records are kept in, the most bytes a record file may hold, and the name of a
-record file. It opens no file. The app (`src-tauri/src/analysis_archive.rs`) and `mcp-server`
-(`src/analysis_records/`) both link it; the TypeScript twin in `src/entities/analysis-record/` cannot,
-so a test here holds its folder and byte limit equal to these.
+The analysis records of a vault, kept in `.ontology-atlas/analyses` as one Markdown file each. A run
+keeps one question, the nodes it was answered from and the answer; a review keeps what a person
+decided about one finding. The page writes the files (`src/entities/analysis-record/`,
+`src-tauri/src/analysis_archive.rs`); this crate is their one reader, for the app (`vault_analyses`)
+and the MCP server (`query_ontology`) alike, and refuses a record that does not match its format or
+its digests. It never writes.
 
-| File | What it gives |
+| File | What it owns |
 |---|---|
-| `src/archive_place.rs` | `ARCHIVE_DIRECTORY` (from the vault), `ARCHIVE_FOLDER` (below `.ontology-atlas`), `MAX_RECORD_BYTES` |
-| `src/record_file_name.rs` | `record_file_name`, `is_record_file_name`, `is_record_of`, `is_uuid_v4`: the moment-and-id name a record is kept under, and what finds one by its id |
+| `src/archive_place.rs` | `ARCHIVE_DIRECTORY`, `ARCHIVE_FOLDER`, `MAX_RECORD_BYTES`; a test holds the page's folder and limit equal |
+| `src/record_file_name.rs` | The moment-and-id name a record is kept under, and what finds one by its id |
+| `src/newest_files.rs` | `NewestFiles`: the newest names of a folder of any size |
+| `src/analysis_archive.rs` | `AnalysisArchive`: the newest files, one file, or one record by its id; `record_of_file`, over text someone else read |
+| `src/record_text.rs` | `parse_record`: one `name: <JSON>` line per field, then the body |
+| `src/analysis_record.rs` | `validate`: every rule of the format `atlas-analysis/v1`; `AnalysisRecord` |
+| `src/record_value.rs` | `RecordValue`: JSON with its keys in file order, which an answer writes back as a script lists them |
+| `src/field_checks.rs` | The checks a field passes and the sentence each fails with |
+| `src/evidence_digest.rs` | `evidence_problems`: the SHA-256 each piece of evidence, observation and profile was stamped with |
+| `src/record_fault.rs` | `RecordFault`: a newer Atlas's file, or the first rule a record breaks |
+
+Files are opened through `confined-files` (`VaultSidecar::below`), so a link in the folder, or at a
+record's name, reads nothing outside the vault. The crate names no `std::fs`.

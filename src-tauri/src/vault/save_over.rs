@@ -18,7 +18,8 @@ pub(crate) enum SaveOver {
     ReadAt(f64),
     /// Nothing: the save makes the file.
     NewFile,
-    /// Whatever is there, unchecked: one of [`APP_RECORDS`]. Refused for any other path.
+    /// Whatever this build or an older one left there: one of [`APP_RECORDS`]. Refused for any other
+    /// path, and for a record a newer Atlas wrote.
     UncheckedAppRecord,
 }
 

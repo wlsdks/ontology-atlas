@@ -161,7 +161,7 @@ fn fetch_and_plan(
             state: FetchState::NoRemote,
             at: None,
         }
-    } else if crate::git::remote::fetch_prune_origin(root) == Ok(true) {
+    } else if crate::git::fetch_prune_origin(root) == Ok(true) {
         FetchOutcome {
             state: FetchState::Fetched,
             at: plan::last_fetch_at(root),

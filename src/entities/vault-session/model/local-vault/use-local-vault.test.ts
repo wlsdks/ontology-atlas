@@ -68,6 +68,7 @@ import { heldOpens, type FakeFolderRead } from '@/tests/helpers/fake-held-open';
 import { useLocalVaultInternal } from './use-local-vault';
 import { VaultConflictError } from './vault-identity-guards';
 import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
+import { heartbeatStatus } from '@/tests/helpers/agent-heartbeat';
 
 function emptyManifest() {
   return {
@@ -620,41 +621,13 @@ describe('useLocalVaultInternal: protecting existing files (createDoc / renameDo
 });
 
 describe('structurallyEqualStatus: the polling guard actually works', () => {
-  it('judges nested status with identical content as equal even when rebuilt on every parse', async () => {
+  it('takes two reads of the same heartbeat for equal, and another tool or one gone stale for a change', async () => {
     const { structurallyEqualStatus } = await import('./vault-sidecars');
-    const { emptyAgentActivityStatus } = await import('../agent-activity-status');
-    expect(
-      structurallyEqualStatus(emptyAgentActivityStatus(), emptyAgentActivityStatus()),
-    ).toBe(true);
-  });
-
-  it('judges it different when a single nested field differs', async () => {
-    const { structurallyEqualStatus } = await import('./vault-sidecars');
-    const { emptyAgentActivityStatus } = await import('../agent-activity-status');
-    const after = (tool: string) => ({
-      ...emptyAgentActivityStatus(),
-      heartbeat: {
-        agent: 'codex',
-        state: 'editing' as const,
-        focus: { summary: null, ontologySlug: null, files: [] },
-        plan: [],
-        evidence: { mcp: [tool], source: [], codegraph: [], verification: [] },
-        updatedAt: '2026-06-06T05:00:00.000Z',
-      },
-    });
-    expect(structurallyEqualStatus(after('validate_vault'), after('validate_vault'))).toBe(true);
-    expect(structurallyEqualStatus(after('validate_vault'), after('add_concepts'))).toBe(false);
-  });
-
-  /* Age fields embed `Date.now()` at parse time, so they stay out of the compare; `stale` stays in. */
-  it('judges two heartbeat statuses differing only in ageMs as equal', async () => {
-    const { comparableAgentActivityStatus, structurallyEqualStatus } = await import('./vault-sidecars');
-    const { emptyAgentActivityStatus } = await import('../agent-activity-status');
-    const a = { ...emptyAgentActivityStatus(), ageMs: 1_000 };
-    const b = { ...emptyAgentActivityStatus(), ageMs: 4_500 };
-    expect(
-      structurallyEqualStatus(comparableAgentActivityStatus(a), comparableAgentActivityStatus(b)),
-    ).toBe(true);
+    const at = { updatedAt: '2026-06-06T05:00:00.000Z' };
+    const read = () => heartbeatStatus({ ...at, lastTool: 'validate_vault' });
+    expect(structurallyEqualStatus(read(), read())).toBe(true);
+    expect(structurallyEqualStatus(read(), heartbeatStatus({ ...at, lastTool: 'add_concepts' }))).toBe(false);
+    expect(structurallyEqualStatus(read(), heartbeatStatus({ ...at, lastTool: 'validate_vault' }, true))).toBe(false);
   });
 
   it('judges two reads of the same map analysis lines as equal, and a new line as a change', async () => {
@@ -675,24 +648,11 @@ describe('structurallyEqualStatus: the polling guard actually works', () => {
       sessions: 1,
     });
     const now = Date.parse('2026-11-24T09:00:00.000Z');
-    const read = (added: number, readAtMs: number) => ({ kind: 'read' as const, analyses: [analysis(added)], readAtMs });
+    const read = (added: number, readAtMs: number) => ({ kind: 'read' as const, analyses: [analysis(added)], newerLines: 0, readAtMs });
     const first = read(1, now);
     const again = read(1, now + 5_000);
     const moved = read(2, now + 5_000);
     expect(structurallyEqualStatus(comparableMapAnalysisRecord(first), comparableMapAnalysisRecord(again))).toBe(true);
     expect(structurallyEqualStatus(comparableMapAnalysisRecord(first), comparableMapAnalysisRecord(moved))).toBe(false);
-  });
-
-  it('treats a stale transition as a change still', async () => {
-    const { comparableAgentActivityStatus, structurallyEqualStatus } = await import('./vault-sidecars');
-    const { emptyAgentActivityStatus } = await import('../agent-activity-status');
-    const fresh = { ...emptyAgentActivityStatus(), ageMs: 1_000, stale: false };
-    const stale = { ...emptyAgentActivityStatus(), ageMs: 999_000, stale: true };
-    expect(
-      structurallyEqualStatus(
-        comparableAgentActivityStatus(fresh),
-        comparableAgentActivityStatus(stale),
-      ),
-    ).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 use syn::parse_quote;
 
-use super::{Way, spelled};
+use super::{Way, failure_codes, spelled};
 
 /// What the author reads, or nothing where the type compiles so far.
 fn refusal(way: &Way, item: &syn::Item) -> String {
@@ -124,5 +124,46 @@ fn a_doc_comment_cannot_close_the_comment_the_page_reads() {
         },
     ] {
         says(&Way::Output, &item, "`*/`");
+    }
+}
+
+#[test]
+fn a_code_is_a_word_or_what_the_variant_holds_says() {
+    let read = |code: syn::Expr| {
+        failure_codes::listed(parse_quote! {
+            impl FailureCode for LogFailure {
+                fn code(&self) -> &'static str {
+                    #code
+                }
+            }
+        })
+    };
+    for known in [
+        parse_quote!("log-changed"),
+        parse_quote!(match *self {}),
+        parse_quote!(match self {
+            Self::Vault(refused) => refused.code(),
+            Self::Changed | Self::Cut { .. } => "log-changed",
+        }),
+    ] {
+        assert!(read(known).is_ok());
+    }
+    for unknown in [
+        parse_quote!(self.0),
+        parse_quote!(match self {
+            Self::Changed => CHANGED,
+        }),
+        parse_quote!(match self {
+            Self::Vault(refused) => self.word(refused),
+        }),
+        parse_quote!(match self {
+            Self::Vault(refused, _) => refused.code(),
+        }),
+        parse_quote!(match self {
+            Self::Vault(_) => self.held.code(),
+        }),
+    ] {
+        let refused = read(unknown).expect_err("no code is known beforehand");
+        assert!(refused.to_string().starts_with("[R-ERR-2]"), "{refused}");
     }
 }

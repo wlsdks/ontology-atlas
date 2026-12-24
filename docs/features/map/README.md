@@ -24,7 +24,8 @@ the share of the code's abilities on the map, which analysis counted it and
 how long ago ("62% on the map · Analysis 3 · 4 days ago"). The share is the
 project note's `Not mapped yet` line, else the latest counted analysis; the analyses come from
 `.ontology-atlas/map-analysis.jsonl`, which the MCP server appends after each
-concept write (`mcp/README.md`, "The map analysis record"). Nothing else is
+concept write (`mcp/README.md`, "The map analysis record"); the panel says how
+many of its lines a newer Atlas wrote. Nothing else is
 measured: there is no completeness score.
 
 Pressing the chip opens a short panel under it and keeps the chip pressed; a

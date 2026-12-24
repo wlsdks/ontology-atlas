@@ -1,3 +1,5 @@
+import { cutText } from '@/shared/lib/cut-text';
+
 /** Which node a tool touched. Only names already in the vault survive, as in `link-slugs.ts`: a marker to a missing node goes nowhere when pressed. */
 
 /** The argument names that carry a slug, in on-screen order: `from`/`to` are a relation's direction and must not be reversed. */
@@ -92,7 +94,7 @@ function pathTail(value: string): string {
 function clamp(value: string): string {
   const compact = value.replace(/\s+/g, ' ').trim();
   if (compact.length <= FALLBACK_TARGET_LIMIT) return compact;
-  return `${compact.slice(0, FALLBACK_TARGET_LIMIT - 1).trimEnd()}…`;
+  return `${cutText(compact, FALLBACK_TARGET_LIMIT - 1).trimEnd()}…`;
 }
 
 /** The exact argument untouched, not the row's shortened tail: a tail comparison would match `wiki/architecture.md` inside an unrelated absolute path and cut a label that said something else. */

@@ -276,8 +276,7 @@ impl Census {
             .first()
             .map(|(entry, _)| normalize(&entry.path))
             .ok_or("unreadable")?;
-        let line =
-            crate::git::base_line::base_line(&|args: &[&str]| read(root, args)).ok_or("no-base")?;
+        let line = crate::git::base_line(&|args: &[&str]| read(root, args)).ok_or("no-base")?;
         let base_branch = line.branch;
         let remote_ref = format!("refs/remotes/origin/{base_branch}");
         let local_ref = format!("refs/heads/{base_branch}");

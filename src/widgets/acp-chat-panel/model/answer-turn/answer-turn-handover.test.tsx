@@ -43,7 +43,7 @@ vi.mock('@/entities/vault-session', async (original) => ({
   useGrantedVaultFiles: () => null,
 }));
 
-import { chatWaits } from '@/features/agent-attention';
+import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import { workRuns } from '@/features/work-run';
 
 import { AcpChatPanel } from '../../ui/AcpChatPanel';

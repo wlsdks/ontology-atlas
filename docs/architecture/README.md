@@ -148,6 +148,7 @@ No two files decide the same question.
 |---|---|
 | Words | glossary.md |
 | Crates, layers, who may depend on whom | layers.md |
+| Adding a small feature, and taking one out | small-features.md |
 | Message kinds, delivery, what is persisted | events.md |
 | Processes, actors, restart, the keeper, upgrade | processes.md |
 | Who reads what, when, and how it reaches a consumer | facts.md |

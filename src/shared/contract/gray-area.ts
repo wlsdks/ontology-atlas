@@ -3,7 +3,7 @@
 
 export interface GrayAreaOperations {
   /** The lines of one concept’s code that changed since its document. */
-  gray_area_change: { kind: 'fetch'; input: GrayAreaChangeInput; output: ChangeRead };
+  gray_area_change: { kind: 'fetch'; input: GrayAreaChangeInput; output: ChangeRead; code: 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
 }
 
 /**
@@ -22,15 +22,15 @@ export type ChangeRead = { "kind": "lines", parts: Array<GrayAreaChangedPart>,
  */
 isCut: boolean, } | { "kind": "no-lines" } | { "kind": "withheld" };
 
-export type GrayAreaChangeInput = { vaultPath: AskedVault, projectSlug: Text,
+export type GrayAreaChangeInput = { vaultPath: AskedVault, projectSlug: string,
 /**
  * Where the concept's code lies in the project's own code folder, which no caller names.
  */
-path: Text, documentCommit?: Text | null,
+path: string, documentCommit?: string | null,
 /**
  * The date Git gives the document, compared with the code's history alone.
  */
-documentDate: Text, };
+documentDate: string, };
 
 export type GrayAreaChangedLine = { isAdded: boolean, text: string, };
 
@@ -38,9 +38,3 @@ export type GrayAreaChangedLine = { isAdded: boolean, text: string, };
  * Changed lines of one place in a file, under the line that opens what they stand in.
  */
 export type GrayAreaChangedPart = { within: string | null, lines: Array<GrayAreaChangedLine>, };
-
-/**
- * A text a caller sends, of at most `BYTES` bytes of UTF-8. A longer one is refused as it is read, and
- * so is one with a control character other than a line feed or a tab. The refusal never quotes it.
- */
-export type Text = string;

@@ -54,7 +54,7 @@ means hidden or an opaque token, low alpha is prohibited, and unit tests enforce
 | Layer | Version | What would overturn "keep" |
 |---|---|---|
 | Module format | plain `.mjs` ESM, documented with JSDoc | A TypeScript conversion paying for the build pipeline it adds. If types are ever needed downstream, the cheaper path is `tsc --emit-declaration-only` |
-| Node | `>=24 <25` | Nothing pending. Root and MCP manifests share this one contract |
+| Node | `>=24.2 <25` | 24.2 brought `import.meta.main`, by which every script knows that it was started (still marked early development in Node 24). On an older Node a script would do nothing and pass, so pnpm (`engineStrict`) and the Git hooks refuse one. Root and MCP manifests share this one contract |
 | MCP server | The Rust `mcp-server` crate (`src-tauri/crates/mcp-server`): its own stdio JSON-RPC loop over `serde_json`, no MCP SDK; `mcp/src/index.js` only starts the built program | Stdio transport is settled. Re-check the registry and tool schemas whenever a published contract changes; an official Rust SDK that matches the answers byte for byte would be worth comparing |
 | Vitest, Playwright | 5.1.2, 1.66.1 | Nothing pending. Take major upgrades opportunistically, after reading the release notes |
 

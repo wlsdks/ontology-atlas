@@ -1,13 +1,14 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import type { WorkStatusSnapshot } from '@/shared/lib/work-status/tauri-work-status';
+import type { AgentSessionsRead, AgentStep, WorkStatusSnapshot } from '@/shared/lib/work-status/tauri-work-status';
 
 import { useMonitor } from './use-monitor';
+import type { ReadOf } from '@/tests/helpers/late-read';
 
 const NOW = 1_795_300_000_000;
 const MINUTE = 60_000;
-const native = vi.hoisted(() => ({ readAgentSessions: vi.fn() }));
+const native = vi.hoisted(() => ({ readAgentSessions: vi.fn<ReadOf<'work_status_agent_sessions'>>() }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', async original => ({
   ...(await original<object>()),
   ...(await import('@/tests/helpers/late-read')).asReplies(native),
@@ -44,7 +45,7 @@ it('draws an Atlas conversation, which Atlas knows itself, while the first list 
 });
 
 it('does not say again, on a refused list, that a session of the last visit waits, and gives it its number back', async () => {
-  const waiting = { status: 'read', readSerial: 1, rows: [{ worktreeId: 'a', pid: 42, state: 'waitingApproval' }] };
+  const waiting: AgentSessionsRead = { status: 'read', readSerial: 1, rows: [{ worktreeId: 'a', pid: 42, state: 'waitingApproval' }] };
   native.readAgentSessions.mockResolvedValue(waiting);
   const first = open('/waits', boardOf('/waits', { agents: [41, 42] }));
   await settle(0);
@@ -65,8 +66,8 @@ it('does not say again, on a refused list, that a session of the last visit wait
 });
 
 it('lets no agent of a held board turn quiet by the clock alone', async () => {
-  const step = { tool: 'Edit', startedAtMs: NOW - 2 * MINUTE, endedAtMs: NOW - MINUTE, failed: false, line: { full: null, shown: null } };
-  native.readAgentSessions.mockResolvedValue({ status: 'read', readSerial: 1, rows: [{ worktreeId: 'a', pid: 42, state: 'working', steps: { recent: [step], background: [], contextTokens: null } }] });
+  const step: AgentStep = { tool: 'Edit', startedAtMs: NOW - 2 * MINUTE, endedAtMs: NOW - MINUTE, failed: false, line: { words: [], full: null, description: null, scriptLines: null, kind: null } };
+  native.readAgentSessions.mockResolvedValue({ status: 'read', readSerial: 1, rows: [{ worktreeId: 'a', pid: 42, state: 'working', steps: { recent: [step], background: [], question: null, contextTokens: null } }] });
   const board = boardOf('/held', { agents: [42] });
   const { result, rerender } = open('/held', board);
   await settle(0);
@@ -80,8 +81,8 @@ it('lets no agent of a held board turn quiet by the clock alone', async () => {
 });
 
 it('tells of a step that failed while Git alone is late, as the list of sessions is still read', async () => {
-  const step = { tool: 'Bash', startedAtMs: NOW + 9 * MINUTE, endedAtMs: NOW + 10 * MINUTE, failed: true, line: { full: null, shown: null } };
-  native.readAgentSessions.mockResolvedValue({ status: 'read', readSerial: 1, rows: [{ worktreeId: 'a', pid: 42, state: 'working', steps: { recent: [step], background: [], contextTokens: null } }] });
+  const step: AgentStep = { tool: 'Bash', startedAtMs: NOW + 9 * MINUTE, endedAtMs: NOW + 10 * MINUTE, failed: true, line: { words: [], full: null, description: null, scriptLines: null, kind: null } };
+  native.readAgentSessions.mockResolvedValue({ status: 'read', readSerial: 1, rows: [{ worktreeId: 'a', pid: 42, state: 'working', steps: { recent: [step], background: [], question: null, contextTokens: null } }] });
   const { result } = open('/late', boardOf('/late', { agents: [42] }), NOW);
   await settle(15 * MINUTE);
   expect(result.current.sessions).toMatchObject([{ agent: { state: 'failed' } }]);

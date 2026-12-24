@@ -2,7 +2,6 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 const MAX_PROOF_LINES = 200;
 const COVERS_FLAG = '--covers=';
@@ -73,7 +72,7 @@ export function coversFromGit(rev, { cwd = process.cwd(), spawn = spawnSync } = 
   return covers({ from: treeOf(rev, { cwd, spawn }), to: treeOf('HEAD', { cwd, spawn }), proofs });
 }
 
-if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const flag = process.argv.slice(2).find((arg) => arg.startsWith(COVERS_FLAG));
   let covered = false;
   try {

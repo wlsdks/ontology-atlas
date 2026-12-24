@@ -10,10 +10,12 @@ use std::path::Path;
 use super::documents::ReadDocument;
 use super::scope::excerpt_source_path;
 use super::string;
-use crate::git::evidence::{PathLastChange, code_paths_last_change, git_paths_last_change};
-use crate::git::recheck::{RecheckDiffRequest, causes::git_recheck_causes, git_recheck_diffs};
-use crate::git::{find_repo_root, lone_local_git_read, says_no_repository};
+use crate::git::{
+    RecheckDiffRequest, code_dates, find_repo_root, git_recheck_causes, git_recheck_diffs,
+    lone_local_git_read, note_dates,
+};
 use crate::rfc3339::Timestamp;
+use crate::vault::project_binding::BoundSource;
 
 #[cfg(test)]
 mod tests;
@@ -60,11 +62,6 @@ pub(super) struct ChangedSince<'a> {
     pub document_changed_at: &'a str,
 }
 
-struct Dated {
-    at: String,
-    commit: Option<String>,
-}
-
 /// Whether the dates of the documents and of the code could be compared. Without this an empty list
 /// of changes would read as "nothing changed".
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -88,27 +85,29 @@ pub(super) struct Drift {
 
 /// One row for each concept whose code moved after its document and that no person has said still
 /// holds since. O(documents) after one walk of each history.
-pub(super) fn read_drift(vault: &str, source: &Path, documents: &[ReadDocument]) -> Drift {
+pub(super) fn read_drift(
+    vault: &str,
+    connected: &BoundSource,
+    documents: &[ReadDocument],
+) -> Drift {
     let without = |dates| Drift {
         rows: Vec::new(),
         dates,
         undated: 0,
     };
     let files = paths_of(documents, |row| Some(document_file(row)));
-    let written = match git_paths_last_change(vault, &[], &files) {
-        Ok(read) => dates(read),
-        Err(error) if says_no_repository(&error) => {
-            return without(DatesRead::DocumentsWithoutHistory);
-        }
+    let written = match note_dates(vault, &files) {
+        Ok(Some(dates)) => dates,
+        Ok(None) => return without(DatesRead::DocumentsWithoutHistory),
         Err(_) => return without(DatesRead::Unread),
     };
     let code = paths_of(documents, |row| {
         let path = string(row, "path");
         (!path.is_empty()).then(|| path.to_string())
     });
-    let moved = match code_paths_last_change(&source.to_string_lossy(), &code) {
-        Ok(read) => dates(read),
-        Err(error) if says_no_repository(&error) => return without(DatesRead::CodeWithoutHistory),
+    let moved = match code_dates(connected, &code) {
+        Ok(Some(dates)) => dates,
+        Ok(None) => return without(DatesRead::CodeWithoutHistory),
         Err(_) => return without(DatesRead::Unread),
     };
     let undated = documents
@@ -153,16 +152,6 @@ fn paths_of(documents: &[ReadDocument], path: impl Fn(&Value) -> Option<String>)
     documents
         .iter()
         .filter_map(|read| path(&read.row))
-        .collect()
-}
-
-fn dates(read: Vec<PathLastChange>) -> HashMap<String, Dated> {
-    read.into_iter()
-        .filter_map(|row| {
-            let commit = row.last_commit;
-            row.last_changed_at
-                .map(|at| (row.path, Dated { at, commit }))
-        })
         .collect()
 }
 

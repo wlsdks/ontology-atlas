@@ -88,6 +88,17 @@ fn a_repository_nobody_granted_is_not_read() {
     assert!(Opened::granted("/nowhere/at/all").is_none());
 }
 
+/// A `core.worktree` of the repository moves its top to a folder that is no repository.
+#[test]
+fn a_repository_that_names_another_top_is_not_read() {
+    let fixture = Fixture::new();
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&*fixture.folder));
+    assert!(fixture.opened().is_some());
+    let parent = fixture.folder.to_str().expect("path");
+    fixture.git("repo", &["config", "core.worktree", parent]);
+    assert_eq!(fixture.opened().map(|opened| opened.root), None);
+}
+
 #[test]
 fn a_read_names_the_secret_file_without_its_text_and_leaves_no_trial_folder() {
     let fixture = Fixture::new();

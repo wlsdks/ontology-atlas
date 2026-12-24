@@ -92,6 +92,7 @@ on:
       - "src/app/**"
       - "src/entities/analysis-record/model/analysis-record.mts"
       - "src/features/acp-doctor/model/acp-doctor.ts"
+      - "src/features/*/contract.ts"
       - "src/shared/contract/**"
       - "src/shared/lib/agent-chat/tauri-acp.ts"
       - "src/shared/lib/open-vault/*-fixture.json"
@@ -149,6 +150,7 @@ on:
       - "src/app/**"
       - "src/entities/analysis-record/model/analysis-record.mts"
       - "src/features/acp-doctor/model/acp-doctor.ts"
+      - "src/features/*/contract.ts"
       - "src/shared/contract/**"
       - "src/shared/lib/agent-chat/tauri-acp.ts"
       - "src/shared/lib/open-vault/*-fixture.json"
@@ -242,6 +244,9 @@ jobs:
 
       - name: Check Rust formatting
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --all --check
+
+      - name: Check the formatting of the operations a macro lists
+        run: rustfmt --edition 2024 $(find src-tauri/src src-tauri/crates -path '*/operations/*.rs') --check
 
   # Which crates this change can affect, and so which jobs below run; `rust-impact.mjs` says why in
   # the run summary. A push or manual run that finds an earlier passing run of this tree for every job

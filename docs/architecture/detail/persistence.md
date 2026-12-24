@@ -124,8 +124,95 @@ history, Clear takes every saved pull request copy, and Remove from list takes t
 undo store and Improve history, a newer Atlas's among them: "deleted" is then true. What could not
 be deleted is said: the folder stays on the list. A folder the launch did not read off the list is
 looked for in the list as it stands, and one on a newer Atlas's list is refused, as this build
-cannot take it out. The undo store of a folder removed during a turn goes when that turn ends,
-however it ends; a crash during the turn leaves it.
+cannot take it out, unless the person chose it in this launch and that list surely leaves it out. The
+removal reaches the list for a granted folder too, before anything is deleted; the grant itself lasts
+until Atlas quits.
+
+**A removal takes every recorded root that grants the folder** (`vault/grants/narrowing.rs`,
+`TakenOff`). A person
+picks a project and Atlas lists the map inside it, so the root to take out is often above the folder.
+The page sends the folders that stay on its list; those that only a removed root granted are recorded
+in its place, in the same save, and one outside every such root adds nothing. A root that is itself
+still listed stays. When a staying row is the same folder by another name, only the row goes. When no
+root grants the folder, its undo store goes and the answer is `folder-permission-not-found`: the row
+goes and the person is told.
+
+**What a removal takes is told before the press, by the code that takes it.** `vault_removals_told`
+(`vault/removal.rs`) applies the same `TakenOff` to a copy of both records and compares what the next
+launch would let Atlas read, so the answer and the removal cannot differ. It names each map that stays
+and loses its code: the folders it is connected to, or, for a map connected to none, the project
+around its `atlas` or `docs/ontology`. A code folder that only removed maps read loses its recorded
+grant with them, in either record, and is named too; one that is itself listed stays. Both records
+change or neither. Rows that leave together leave one after another, and are told so. A map whose
+connections cannot be read now (not there, not granted, a damaged file or a newer Atlas's) is
+`MapCode::Unknown`. While one stays, a picked code folder that holds no removed folder keeps its
+grant, and the question names none; when a root around a removed folder goes, the question says that
+Atlas could not check. The limits: of an unknown map only the project around it can be
+named, and code it kept is counted in Settings once no row reads it.
+
+**A pick is recorded when a folder is opened by it.** The page names the pick with the open
+(`open_vault_start`, `picked`), and Rust records it when its picker granted it in this launch and it
+is the opened folder or one around it, whatever the list held before. A folder turned down at "Create
+an atlas folder?" is named by no open, so its grant ends when Atlas quits. The limit: the page saves
+the row before the open starts, so a quit between the two leaves a row Atlas has no permission for; it
+asks the person to choose the folder again.
+
+**Clear all in Settings empties both records and deletes every undo store**, a row for them or not.
+A store is known by its folder's name, so one that does not say whose it is goes too; one that is a
+link stays, and when the folder of all stores is a link none goes. Every store is marked
+before the records are emptied, and unmarked when they cannot be emptied: beside a newer Atlas's record
+nothing changes. The records are emptied also when a store takes no mark. A store that could not be deleted is said as that, keeps Clear all in Settings, and
+is deleted by the next launch that can read the list, or before the next turn in it; one without a
+mark waits for Clear all, which Settings keeps until it closes. Settings counts the grants no row shows,
+and says so when it cannot tell.
+
+**An undo store goes with its folder.** One removed during a turn goes when that turn ends. When the
+person chose the folder, or one around it, again before that end, that turn keeps its undo and the
+rest of the store goes. An entry another program deletes first does not end the deletion. A removal marks the store (`taken-off-the-list`) before the list is written, and
+takes the mark off when it fails; choosing the folder again does too. So a launch can end what a crash
+cut short (`vault::undo_store::finish_removals`): it deletes each marked store whose folder no
+recorded root grants, and unmarks one whose folder is listed. The mark of Clear all says so
+(`everything`), and then a store in the app's own folder, or without a readable owner, goes too. Absence from the list alone deletes
+nothing, as a list can lose a folder nobody took off. The limit: a store without a mark, left by a crash of an earlier
+build or by a turn begun after the removal, stays until the person takes its folder off the list
+again.
+
+**The vault's own files follow the same kinds.** The page writes `library-collections.json` and
+`acp-work.jsonl` whole, so the one writer of the open folder refuses, with `written-by-newer-atlas`,
+a text that would replace a newer set file or leave out a newer line (`vault/newer_sidecars.rs`). It
+refuses the same way to replace or remove a newer `map-check-result.json`, read at the rename. The
+fold of `map-analysis.jsonl` keeps every newer line, whatever its caps. The records under `analyses/`
+and `meaning-transitions/` are made once and never replaced; a newer analysis is counted apart from
+the damaged ones, and a newer meaning transition is refused as such on read.
+An artifact names no format: its name is the digest of its bytes, so other bytes there are refused.
+
+**A list asks for a page.** A fetch of a file that grows, a log or a folder of records, answers a page
+the screen names, and never the whole file or a fixed count for every caller. The rounds ledger is not
+the pattern to copy: it gives up to 500 whole lines to a runner above every screen, which needs each
+schedule's last run, and past 16 MiB it fails. Its sentence says that the file may be too large.
+
+How such a fetch is written:
+
+- **Its input** names how many rows the screen shows and `before`, an optional cursor. Rust sets the most
+  it gives, so a page asks for no whole file.
+- **Its answer** holds the rows, the newest first, and `older`, the cursor of the next page, or `null` at the
+  beginning of the file. For a log the cursor is the byte offset of the oldest line told and a digest of that
+  line. If the line at the offset is another one, because a writer cut the log, the answer is `moved` and the
+  screen asks for its first page again. For a folder of records the cursor is the name of the oldest file told.
+- **The log is read backwards from its end**, in blocks, until the rows are full. The size of the file then
+  costs nothing and refuses nothing; only one line past its limit is damaged.
+- **A count of the whole file is a question of its own**, asked by the one screen that shows it. A page's
+  `newer` and `damaged` are those of the lines read for it.
+- **A runner above every screen asks its own question**: for the ledger, the last run of each schedule and
+  what a recheck compares with. It does not take a screen's page and search in it.
+
+`vault_analyses` is the first step of this: it reads 30 files whatever the folder holds and answers
+`hasOlder`, and no screen asks for more yet. The sent log and the ledger still give a fixed count.
+
+**Half a character is still a record.** The page and other JavaScript programs can write `\ud83d`, half
+of a UTF-16 pair, which `serde_json` refuses with the whole line. A reader of such a file, those of
+Claude Code's session files too, reads through the crate `whole-characters`, which gives U+FFFD for it,
+and the page cuts a text with `cutText`.
 
 A later format of the undo scan moves the format of `open-turn.json` with it. An older build tells
 what a turn cut short changed from both, and would else compare that turn with its own older scan.
@@ -156,9 +243,11 @@ are written; these break the kind they belong to and change in the slice named:
 | `last-places.json` | derived | another `v` reads as none, then the next save writes the whole file from that empty read (`vault/last_place.rs:183-206`) | S25 |
 | `project-meaning.json`, `project-sources.json` | record | an added key is malformed, and `repair` of the bindings drops every project's binding (`project-source/src/source_bindings.rs:253-258`) | S25 |
 | the derived index | derived | another `user_version` discards and rebuilds, so two builds rebuild on every switch (`vault-index/src/lifecycle.rs:412-414`) | S25 |
-| `llm-audit.jsonl` | log | the page skips a line of another `v` with no count, so what left the computer reads shorter (`src/shared/lib/llm-connection/llm-audit-log.ts:172`); it also rewrites its last line in place (`llm_audit.rs:293-307`), against R-PERS-2 | its reader in S28d, then its writer in S28e, since the page parses the rewritten line today |
+| `llm-audit.jsonl` | log | its reader counts the lines of another `v` and the screen says how many (S28d); its writer only appends, and a request's end is a line that names it (S28e) | met |
 | `workshop-cleanup.log` | log | today's act log has no format and no reader; the act log replaces it, and the first build with the act log reads the old file once into it as settled lines | S10 |
-| `connectors.json`, `rounds.json`, `map-check-schedule.json`, `rounds-ledger.jsonl`, `map-check-result.json`, `agent-activity.json` | record, log; the heartbeat `agent-activity.json` is scratch | written and parsed by the page, each with its own version rule (`src/shared/lib/connectors/connector-store.ts:2-5`), against "the page reads no note" | the ledger, the check result and the heartbeat S28f; `connectors.json` S30; `rounds.json` and `map-check-schedule.json` S19 |
+| `rounds-ledger.jsonl`, `map-check-result.json`, `agent-activity.json` | log, record, scratch | Rust reads them (S28f): the newer lines of the ledger are counted, a newer check or heartbeat answers `newer`, and a screen says so. The page writes them; a write or a removal over a newer check is refused | met; the writing moves with S19 and S10 |
+| `analyses/`, `library-collections.json`, `acp-work.jsonl` | record, record, log | Rust reads them (S28g): newer records and lines are counted, a newer set file answers `newer`, and a screen says so. The page writes them; a write over a newer set file, or one that leaves out a newer line, is refused | met; the writing moves with S19 and S10 |
+| `connectors.json`, `rounds.json`, `map-check-schedule.json` | record | written and parsed by the page, each with its own version rule (`src/shared/lib/connectors/connector-store.ts:2-5`), against "the page reads no note" | `connectors.json` S30; `rounds.json` and `map-check-schedule.json` S19 |
 
 A file the list does not name yet is named by S04, which writes `app-files.toml` from today's write
 calls; its inventory test fails on day one for each file this table and S04's walk find.

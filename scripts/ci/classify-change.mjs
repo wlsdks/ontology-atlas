@@ -180,6 +180,7 @@ const ROOT_ALL_LANE_INPUTS = [
 
 const ROOT_UNIT_FULL_INPUTS = [
   /^vitest\.config\.ts$/,
+  /^scripts\/ci\/vitest-isolation\.mjs$/,
   /^vitest\.setup\.ts$/,
   /^tsconfig(?:\.[^/]+)?\.json$/,
 ];
@@ -885,7 +886,7 @@ function emit(plan, base = null) {
   );
 }
 
-if (process.argv[1]?.endsWith('classify-change.mjs')) {
+if (import.meta.main) {
   const baseArg = process.argv.find((arg) => arg.startsWith('--base='))?.slice('--base='.length);
   const reusedRun = process.argv.find((arg) => arg.startsWith('--reused-run='))?.slice('--reused-run='.length) ?? '';
   const compareTo = process.argv.find((arg) => arg.startsWith('--compare-to='))?.slice('--compare-to='.length) ?? '';

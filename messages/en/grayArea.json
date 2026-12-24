@@ -138,7 +138,8 @@
     "partial": "It ended before its answer was finished. What it wrote so far is in the conversation. You can ask again.",
     "chooseScopeAction": "Choose scope",
     "refused": "This check did not start. Check the selected code and the agent's permission mode, then try again.",
-    "historyLimited": "Some history was not read or could not be verified. Missing matches do not mean no earlier analysis exists."
+    "historyLimited": "Some history was not read or could not be verified. Missing matches do not mean no earlier analysis exists.",
+    "historyNewer": "{count, plural, one {# earlier analysis was} other {# earlier analyses were}} written by a newer Atlas, so a match may be missing here."
   },
   "elapsedSeconds": "{seconds}s",
   "elapsedMinutes": "{minutes}m {seconds}s",

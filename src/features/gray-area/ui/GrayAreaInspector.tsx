@@ -2,7 +2,8 @@ import { ChevronLeft } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import type { AnalysisRun } from '@/entities/analysis-record';
+import type { AnalysesRead } from '@/entities/analysis-record';
+import type { RecordedAnalysis } from '@/shared/contract/vault';
 import { cn } from '@/shared/lib/cn';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
@@ -41,7 +42,7 @@ export interface GrayAreaInspectorProps {
   /** The reviews written in this run, and whether one is being written. */
   reviews: GrayAreaReviews;
   reviewing: boolean;
-  history: { runs: readonly AnalysisRun[]; limited: boolean; unavailable: boolean } | null;
+  history: AnalysesRead | null;
   agent: GrayAreaAgent;
   /** What a concept the check did not read is called. */
   nameOf: (slug: string) => string;
@@ -61,7 +62,7 @@ export interface GrayAreaInspectorProps {
 }
 
 /** `answer` is the one that a request for the sentence to change rests on. */
-type GrayAreaRequest = (request: string, row: GrayAreaCandidate, snapshot: GrayAreaSnapshot, sourcePath: string, answer?: AnalysisRun) => void;
+type GrayAreaRequest = (request: string, row: GrayAreaCandidate, snapshot: GrayAreaSnapshot, sourcePath: string, answer?: RecordedAnalysis) => void;
 const plain = (request: string) => request;
 
 /** What the person was looking at in the panel, kept while they are on another screen. */
@@ -173,7 +174,7 @@ function Panel({
   const { projectUid } = selection;
   const request = snapshot && page ? buildGrayAreaInvestigation(snapshot, page, projectUid ? { projectUid, explicit: true } : undefined) : null;
   const packet = request ? parseInvestigationPacket(request) : null;
-  const match = packet && history ? latestInvestigationMatch(history.runs, packet) : null;
+  const match = packet && history?.kind === 'read' ? latestInvestigationMatch(history.runs, packet) : null;
   const run = agent.run && agent.run.finding === pageKey ? agent.run : null;
   /** One question at a time: the agent is busy for this finding while it works on another one's. */
   const asked = run === null && agent.run?.state === 'running' ? { ...agent, busy: true } : agent;
@@ -275,7 +276,12 @@ function Panel({
       ) : null}
       {nothing ? null : <DatesNote coverage={snapshot.coverage} className={cn(NOTE, 'block border-t px-4 py-3', DIVIDER)} />}
       {snapshot.leftOut?.length ? <div className={cn('border-t px-4 py-3.5', DIVIDER)}><LeftOutDocuments documents={snapshot.leftOut} /></div> : null}
-      {history?.limited || history?.unavailable ? <p className={cn(NOTE, 'break-keep border-t px-4 py-3', DIVIDER)}>{t('continuation.historyLimited')}</p> : null}
+      {history?.kind === 'unreadable' || (history?.kind === 'read' && (history.hasOlder || history.damaged > 0))
+        ? <p className={cn(NOTE, 'break-keep border-t px-4 py-3', DIVIDER)}>{t('continuation.historyLimited')}</p>
+        : null}
+      {history?.kind === 'read' && history.newer > 0
+        ? <p className={cn(NOTE, 'break-keep border-t px-4 py-3', DIVIDER)}>{t('continuation.historyNewer', { count: history.newer })}</p>
+        : null}
     </>;
     foot = <CheckEvidence snapshot={snapshot} sourcePath={sourcePath} rows={rows} />;
   }

@@ -108,7 +108,7 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
   const t = useTranslations('vaultSwitch');
   const tExample = useTranslations('firstRun.example');
   const vault = useLocalVault('example', 'handle', 'recentVaults', 'status');
-  const { open: pickFolder, openRecent, forgetRecent, close: closeFolder, status: vaultStatus } = vault;
+  const { open: pickFolder, openRecent, forgetRecent, tellRemovals, close: closeFolder, status: vaultStatus } = vault;
   const navigate = useNavigate({ from: '/$locale' });
   const { open, setOpen, ref, surfaceRef } = useDismissibleMenu({ closeOnFocusAway: true });
   const headerFact = useContext(SwitcherHeaderFactContext);
@@ -466,6 +466,7 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
               onForgetAll={handleForget}
               onLocate={handlePick}
               onReviewMissing={reviewMissing}
+              tellRemovals={tellRemovals}
             />
           </>
         ) : null}
@@ -484,6 +485,7 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
         onForget={handleForget}
         onForgetAll={handleForget}
         onLocate={handlePick}
+        tellRemovals={tellRemovals}
         t={t}
       />
     </div>

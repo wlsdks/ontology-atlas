@@ -27,8 +27,9 @@ use vault_validation::{KeptHistory, StaleSummary, budget_spent};
 
 use super::history::{MAX_FRESHNESS_SLUGS, valid_slug};
 use super::repo::find_repo_root;
-use super::runner::{hardened_repository, validate_vault_dir};
+use super::runner::hardened_repository;
 use crate::coded_error::coded;
+use crate::vault::scope::validate_vault_dir;
 
 #[cfg(test)]
 mod tests;

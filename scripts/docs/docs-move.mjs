@@ -17,7 +17,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 import { isFrozenRepoPath } from '../lib/docs/doc-types.mjs';
 import {
@@ -190,7 +190,7 @@ export function run({ root = ROOT, check = false } = {}) {
   return { moved, changed, leftovers, problems };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.main) {
   const check = process.argv.includes('--check');
   const { moved, changed, leftovers, problems } = run({ check });
   for (const line of moved) console.log(`[docs-move] moved ${line}`);

@@ -8,9 +8,8 @@ import {
   writeConversationRuntimeDefault,
   type AgentDefaults,
 } from '@/shared/lib/preferences/agent-default-preferences';
-
-import { settingPreference } from '../setting-preference';
-import type { SettingsCatalogEntry } from './settings-catalog-entry';
+import { settingPreference } from '@/shared/lib/settings/setting-preference';
+import type { SettingsCatalogEntry } from '@/shared/lib/settings/settings-entry';
 
 /** One field of the stored agent defaults; `Automatic` is every field's default. */
 function agentDefaultPreference(read: (defaults: AgentDefaults) => string, reset: () => void) {

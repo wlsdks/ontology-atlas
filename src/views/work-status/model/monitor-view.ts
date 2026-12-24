@@ -1,4 +1,4 @@
-import type { ChatWaitResponse } from '@/features/agent-attention';
+import type { ChatWaitResponse } from '@/shared/lib/agent-chat/chat-waits';
 import type { ProcessesUnread } from '@/shared/lib/work-status/processes-refused';
 import type { RunningAgent, RunningBoard, RunningChoice } from '@/shared/lib/work-status/signals/running-board';
 import type { HandKey, TrailStep, WorktreeActivity, WorktreePulse, WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';

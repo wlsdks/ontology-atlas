@@ -1287,7 +1287,8 @@ when it is shaped like a runtime id such as `codex-acp`, else null),
 listed as areas counts its surveyed abilities: `offMap` is those no node
 places, names or excludes), and `concepts` (`added`,
 `changed`, `removed`) for the session so far. `null` means not measured, for
-example with no code connected.
+example with no code connected. A line whose
+`v` is larger was written by a newer Atlas: it is counted and never dropped.
 
 - The requests of one **Map the rest of the code** press share the analysis id
   the app writes, with an expiry, into the turn heartbeat

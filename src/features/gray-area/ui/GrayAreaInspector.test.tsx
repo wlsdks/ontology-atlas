@@ -1,8 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { invokeOf, type OperationFakes } from '@/tests/helpers/fake-operations';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { AnalysisRun } from '@/entities/analysis-record';
+import type { ChangeRead } from '@/shared/contract/gray-area';
+import type { RecordedAnalysis } from '@/shared/contract/vault';
 import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
 import { readArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import en from '../../../../messages/en/grayArea.json';
@@ -40,15 +42,14 @@ const change = { kind: 'lines' as const, isCut: false, parts: [{ within: 'export
 const noReviews = {};
 
 /** The native side: what each command answers, over these defaults. */
-function native(answers: Record<string, () => unknown> = {}) {
+function native(answers: Record<string, () => unknown> = {}, fakes: OperationFakes = {}) {
   const all: Record<string, () => unknown> = {
     preview_gray_area_scope: () => preview,
     read_gray_area_evidence: () => snapshot,
-    gray_area_change: () => change,
     check_gray_area_evidence: () => true,
     ...answers,
   };
-  runtime.invoke.mockImplementation((command: string) => new Promise((resolve) => { resolve(all[command]?.()); }));
+  runtime.invoke.mockImplementation(invokeOf({ gray_area_change: () => change, ...fakes }, (command) => all[command]?.()));
 }
 const refuse = (reason: unknown) => () => Promise.reject(reason);
 const calls = (command: string) => runtime.invoke.mock.calls.filter(([name]) => name === command);
@@ -181,9 +182,8 @@ it('Escape goes from a page to the list, then closes', async () => {
 });
 it('shows the code as it was read when its change has no lines to show', async () => {
   native({
-    gray_area_change: () => ({ kind: 'no-lines' }),
     read_gray_area_evidence: () => ({ ...snapshot, witnesses: [{ path: 'src/a.ts', status: 'read', text: 'lower();', actualRange: { startLine: 3, endLine: 9 } }] }),
-  });
+  }, { gray_area_change: () => ({ kind: 'no-lines' }) });
   await checked();
   fireEvent.click(await screen.findByTestId('gray-area-changed-source'));
   expect(await screen.findByText(en.codeNone)).toBeVisible();
@@ -310,17 +310,17 @@ it('says what the agent is doing about this finding, and stops it', async () => 
 });
 
 const asked = { ...snapshot, drift: [{ ...drift, change }] };
-function answerOf(over: Partial<AnalysisRun['origin']> = {}): AnalysisRun {
+function answerOf(over: Partial<RecordedAnalysis['origin']> = {}): RecordedAnalysis {
   return {
-    schema: 'atlas-analysis/v1', recordType: 'run', id: '95f4ba81-41f7-483b-a617-2a4be815be32', createdAt: '2026-12-23T00:00:00.000Z', mode: 'meaning',
-    scope: { projectSlug: 'project', projectUid, targetSlugs: ['elements/a'], profileSlug: null },
-    request: { id: 'request', text: buildGrayAreaInvestigation(asked, buildGrayAreaCandidates(asked)[0]!, { projectUid, explicit: true }), parentRunId: null },
-    origin: { surface: 'map', runtimeId: 'claude-acp', sessionId: 'session', userEventId: 'request', answerEventId: 'answer', startedAt: '2026-12-23T00:00:00.000Z', stopReason: 'end_turn', outcome: 'completed', ...over },
-    basis: { graphHash: digest, sourceFingerprint: digest, profileHash: null, documents: [] }, evidence: [], observations: [], profileSnapshot: null, toolReads: [], sourceAccess: 'unproven', findings: [], qualification: { status: 'unverified', reasons: [] },
+    id: '95f4ba81-41f7-483b-a617-2a4be815be32', createdAt: '2026-12-23T00:00:00.000Z', mode: 'meaning',
+    scope: { projectSlug: 'project', projectUid, targetSlugs: ['elements/a'] },
+    request: { id: 'request', text: buildGrayAreaInvestigation(asked, buildGrayAreaCandidates(asked)[0]!, { projectUid, explicit: true }) },
+    origin: { surface: 'map', runtimeId: 'claude-acp', sessionId: 'session', userEventId: 'request', outcome: 'completed', ...over },
+    basis: { sourceFingerprint: digest },
     answer: 'The first sentence still holds.',
   };
 }
-const history = (run: AnalysisRun) => ({ runs: [run], limited: false, unavailable: false });
+const history = (run: RecordedAnalysis) => ({ kind: 'read' as const, runs: [run], hasOlder: false, newer: 0, damaged: 0 });
 
 it('shows the answer as nobody’s yet, and sends the request for a sentence at one press', async () => {
   native();
@@ -403,7 +403,7 @@ it('shows the first paragraph of an answer, and the rest at a press', async () =
 });
 it('leaves the empty lines at the ends of a change out of the panel, not out of what is sent', async () => {
   const line = (text: string) => ({ isAdded: true, text });
-  native({ gray_area_change: () => ({ kind: 'lines', isCut: false, parts: [{ within: null, lines: [line(''), line('one();'), line(''), line('two();'), line('  ')] }, { within: null, lines: [line('')] }] }) });
+  native({}, { gray_area_change: () => ({ kind: 'lines', isCut: false, parts: [{ within: null, lines: [line(''), line('one();'), line(''), line('two();'), line('  ')] }, { within: null, lines: [line('')] }] }) });
   await openedPage({ onAnalyze: vi.fn() });
   const rows = [...screen.getByTestId('gray-area-changed-code').querySelectorAll('span.whitespace-pre-wrap')].map((row) => row.textContent);
   expect(rows).toEqual(['one();', ' ', 'two();']);
@@ -641,8 +641,8 @@ it('puts no draft in the conversation while the agent works on another finding',
   expect(screen.queryByRole('button', { name: en.prepare })).toBeNull();
 });
 it('takes no Still right before the changed lines are on screen', async () => {
-  let arrive = (_: unknown) => {};
-  native({ gray_area_change: () => new Promise((resolve) => { arrive = resolve; }) });
+  let arrive = (_: ChangeRead) => {};
+  native({}, { gray_area_change: () => new Promise((resolve) => { arrive = resolve; }) });
   const onStillRight = vi.fn();
   await checked({ onStillRight });
   fireEvent.click(await screen.findByTestId('gray-area-changed-source'));
@@ -682,9 +682,9 @@ it('once out of date, waits for the person to check again', async () => {
 it.each([
   ['withheld', () => ({ kind: 'withheld' })],
   ['unread', () => Promise.reject(new Error('git'))],
-])('shows and sends nothing of a file whose change is %s', async (_, answer) => {
+] satisfies [string, OperationFakes['gray_area_change']][])('shows and sends nothing of a file whose change is %s', async (_, answer) => {
   const witness = { path: 'src/a.ts', status: 'read' as const, text: 'const KEY = "sk-secret";', actualRange: { startLine: 1, endLine: 1 }, fullFileSha256: 'a' };
-  native({ gray_area_change: answer, read_gray_area_evidence: () => ({ ...snapshot, witnesses: [witness] }) });
+  native({ read_gray_area_evidence: () => ({ ...snapshot, witnesses: [witness] }) }, { gray_area_change: answer });
   await checked({ onAnalyze: vi.fn() });
   fireEvent.click(await screen.findByTestId('gray-area-changed-source'));
   expect(await screen.findByText(en.codeWithheld)).toBeVisible();
@@ -697,9 +697,8 @@ it.each([
 });
 it.each(['missing-link', 'recorded-gap'] as const)('reads a file\'s change before its text is shown or sent from a %s finding', async (kind) => {
   const read = (path: string, text: string) => ({ path, status: 'read' as const, text, actualRange: { startLine: 1, endLine: 1 }, fullFileSha256: path });
-  let answer = (_: unknown) => {};
+  let answer = (_: ChangeRead) => {};
   native({
-    gray_area_change: () => new Promise((resolve) => { answer = resolve; }),
     read_gray_area_evidence: () => ({
       ...snapshot,
       witnesses: [read('src/a.ts', 'const KEY = "sk-secret";')],
@@ -710,7 +709,7 @@ it.each(['missing-link', 'recorded-gap'] as const)('reads a file\'s change befor
           recordedReads: [{ slug: snapshot.nodes[0].slug, kind: 'unread-file', statement: 'src/a.ts was not read.', paths: ['src/a.ts'], ranges: [] }],
         }),
     }),
-  });
+  }, { gray_area_change: () => new Promise((resolve) => { answer = resolve; }) });
   await checked({ onAnalyze: vi.fn() });
   fireEvent.click(await screen.findByTestId(`gray-area-${kind}`));
   press('Ask Claude');
@@ -720,4 +719,16 @@ it.each(['missing-link', 'recorded-gap'] as const)('reads a file\'s change befor
   answer({ kind: 'withheld' });
   expect(await screen.findByTestId('gray-area-exact-request')).not.toHaveTextContent('sk-secret');
   expect(screen.queryByTestId('gray-area-source-excerpt')).toBeNull();
+});
+
+it.each<[number, number, string[]]>([
+  [2, 0, ['2 earlier analyses were written by a newer Atlas, so a match may be missing here.']],
+  [1, 1, [en.continuation.historyLimited, '1 earlier analysis was written by a newer Atlas, so a match may be missing here.']],
+  [0, 0, []],
+])('says what of the archive was not told: %i newer, %i damaged', async (newer, damaged, sentences) => {
+  native();
+  await checked({ history: { kind: 'read', runs: [], hasOlder: false, newer, damaged } });
+  await screen.findByTestId('gray-area-changed-source');
+  for (const sentence of sentences) expect(screen.getByText(sentence)).toBeVisible();
+  expect(screen.queryAllByText(/^Some history was not read|written by a newer Atlas/)).toHaveLength(sentences.length);
 });

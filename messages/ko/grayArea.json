@@ -138,7 +138,8 @@
     "partial": "답을 다 쓰기 전에 끝났어요. 여기까지 쓴 내용은 대화에 있어요. 다시 물을 수 있어요.",
     "chooseScopeAction": "범위 선택",
     "refused": "이번 검사는 실행되지 않았어요. 선택한 코드와 에이전트의 권한 모드를 확인한 뒤 다시 실행하세요.",
-    "historyLimited": "일부 기록을 읽지 못했거나 확인하지 못했어요. 연결된 결과가 없어도 이전 분석이 없었다는 뜻은 아니에요."
+    "historyLimited": "일부 기록을 읽지 못했거나 확인하지 못했어요. 연결된 결과가 없어도 이전 분석이 없었다는 뜻은 아니에요.",
+    "historyNewer": "이전 분석 {count, number}개는 더 새 버전의 Atlas가 쓴 것이라, 여기에 빠진 결과가 있을 수 있어요."
   },
   "elapsedSeconds": "{seconds}초",
   "elapsedMinutes": "{minutes}분 {seconds}초",

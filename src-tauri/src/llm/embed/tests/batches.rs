@@ -287,7 +287,7 @@ fn a_batch_waiting_behind_another_looks_again_only_when_rung_and_a_stop_wakes_it
             ended_rx.recv_timeout(OBSERVED).is_err(),
             "the batch took the turn another batch still held"
         );
-        turn_wait::stop(stop);
+        turn_wait::stop_embedding(stop);
         let (turn, looks) = waiting.join().unwrap();
         let rings = turn_wait::rings() - rings_before;
         assert_eq!(

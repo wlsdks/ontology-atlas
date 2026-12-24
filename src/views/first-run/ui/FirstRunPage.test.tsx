@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bundledSamples } from '@/entities/docs-vault';
 import { mapSummaryOf } from '@/tests/helpers/ontology-through-rust';
@@ -12,6 +12,7 @@ interface MockVault {
   open: ReturnType<typeof vi.fn>;
   openRecent: ReturnType<typeof vi.fn>;
   forgetRecent: ReturnType<typeof vi.fn>;
+  tellRemovals: ReturnType<typeof vi.fn>;
   scaffoldOntology: ReturnType<typeof vi.fn>;
   /** Empty by default, so the first-run cases see no launch chooser list. */
   recentVaults: unknown[];
@@ -95,6 +96,7 @@ function makeVault(): MockVault {
     open: vi.fn(async () => NOT_OPENED),
     openRecent: vi.fn(async () => NOT_OPENED),
     forgetRecent: vi.fn(async () => undefined),
+    tellRemovals: vi.fn(async (removals: readonly unknown[]) => ({ removals: removals.map(() => ({ maps: [], codeFolders: [], unchecked: false })), unlisted: 0, undoLeft: false })),
     scaffoldOntology: vi.fn(async () => ({ created: 8, skipped: 0 })),
     recentVaults: [],
     awaitingVaultChoice: false,
@@ -194,6 +196,7 @@ describe('FirstRunPage', () => {
       await waitFor(() => {
         expect(mocks.vault.openRecent).toHaveBeenCalledWith(
           expect.objectContaining({ desktopRootPath: '/Users/me/dev/shop/atlas' }),
+          { picked: '/Users/me/dev/shop' },
         );
       });
       expect(tauriFsMocks.ensureTauriChildDirectory).toHaveBeenCalledWith('/Users/me/dev/shop', 'atlas');
@@ -751,6 +754,16 @@ describe('FirstRunPage', () => {
       expect(screen.getByTestId('door-stage')).not.toHaveTextContent('stage.lastMap');
     });
 
+    let clock = 0;
+    /** The row's question takes a second press, later than a double-click. */
+    const pressForget = async (index: number) => {
+      const forget = (await screen.findAllByTestId('recent-vault-forget'))[index];
+      const now = vi.spyOn(Date, 'now').mockImplementation(() => (clock += 1000));
+      await act(async () => { fireEvent.click(forget); });
+      fireEvent.click(forget);
+      now.mockRestore();
+    };
+
     it('removing a row hands focus to the next row, and the last one to Browse', async () => {
       mocks.vault.recentVaults = [folder('atlas'), folder('atlas-old'), folder('atlas-new')];
       mocks.vault.forgetRecent = vi.fn(async (record: { name: string }) => {
@@ -758,7 +771,7 @@ describe('FirstRunPage', () => {
       });
       const { rerender } = render(<FirstRunPage />);
       const forgetRow = async (index: number) => {
-        fireEvent.click((await screen.findAllByTestId('recent-vault-forget'))[index]);
+        await pressForget(index);
         await waitFor(() => expect(mocks.vault.forgetRecent).toHaveBeenCalled());
         mocks.vault.forgetRecent.mockClear();
         rerender(<FirstRunPage />);
@@ -782,7 +795,7 @@ describe('FirstRunPage', () => {
       mocks.vault.recentVaults = [folder('atlas'), folder('atlas-old')];
       mocks.vault.forgetRecent = vi.fn(async () => Promise.reject(new Error('refused')));
       render(<FirstRunPage />);
-      fireEvent.click((await screen.findAllByTestId('recent-vault-forget'))[1]);
+      await pressForget(1);
       await waitFor(() => expect(toastMocks.show).toHaveBeenCalledWith('forgetFailed:{"name":"atlas-old"}', 'warning'));
     });
 
@@ -802,7 +815,7 @@ describe('FirstRunPage', () => {
       }));
       const { rerender } = render(<FirstRunPage />);
 
-      fireEvent.click((await screen.findAllByTestId('recent-vault-forget'))[1]);
+      await pressForget(1);
       await waitFor(() => expect(mocks.vault.forgetRecent).toHaveBeenCalled());
       // A slow folder answers that it is gone and leaves the listed rows before the removal lands.
       answerFar(false);

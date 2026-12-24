@@ -1,11 +1,15 @@
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
-use atlas_contract::{Definite, FailureClass, FailureCode, PageType, Subject, WireInput};
+use atlas_contract::{
+    Definite, FailureClass, FailureCode, PageType, Subject, WireInput, lists_codes,
+};
 use confined_files::{SidecarError, VaultSidecar};
 use serde::Deserialize;
 
 use super::scope::{FolderRefused, granted_vault_folder};
+
+pub(crate) mod folders;
 
 /// The vault a caller names. It is opened only once it is granted, which is asked when a read runs and
 /// never while the input decodes: decoding runs on the main thread, where a folder on a drive that
@@ -88,6 +92,7 @@ impl VaultRefused {
     }
 }
 
+#[lists_codes]
 impl FailureCode for VaultRefused {
     fn code(&self) -> &'static str {
         match self {
@@ -135,7 +140,7 @@ mod tests {
                 "[R-VAL-6] a path was answered before the grants were read: answer `starting`"
             );
         }
-        initialize(None);
+        initialize(None, |_| None);
         for folder in [vault.to_path_buf(), vault.join("gone")] {
             assert_eq!(asked(&folder).granted(), Err(VaultRefused::NotGranted));
         }

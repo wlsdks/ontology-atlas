@@ -415,6 +415,7 @@ function DocsVaultContent({
           onOpenDogfoodPath={handleOpenDogfoodVault}
           onOpenRecent={(record) => void localVaultActions.openRecent(record)}
           onForgetRecent={(record) => void forgetFolders(record)}
+          tellRemovals={localVaultActions.tellRemovals}
           currentVaultKey={
             localVault.storedVaultRecord
               ? recentVaultRowKey(localVault.storedVaultRecord)

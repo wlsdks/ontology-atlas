@@ -39,13 +39,13 @@ export interface HeldSource {
   fileAt(path: string): FileSystemFileHandle | null;
 }
 
-/** The granted folder `root` at `rootPath`, read and watched by Rust. */
-export function folderOnDisk(root: FileSystemDirectoryHandle, rootPath: string): HeldSource & { root: FileSystemDirectoryHandle; rootPath: string } {
+/** The granted folder `root` at `rootPath`, read and watched by Rust; `picked` as `startOpenVault` takes it. */
+export function folderOnDisk(root: FileSystemDirectoryHandle, rootPath: string, picked: string | null = null): HeldSource & { root: FileSystemDirectoryHandle; rootPath: string } {
   return {
     root,
     rootPath,
     name: root.name,
-    start: (onMessage) => startOpenVault(rootPath, onMessage),
+    start: (onMessage) => startOpenVault(rootPath, onMessage, picked),
     fileAt: (path) => tauriVaultFileHandleAt(root, path),
   };
 }

@@ -14,7 +14,7 @@ mod fake_worker;
 mod lifecycle;
 mod measure;
 mod preparation;
-mod process;
+pub(super) mod process;
 mod serving;
 mod tiny;
 mod transport;
@@ -32,11 +32,8 @@ fn no_store() -> ModelStore {
 }
 
 fn audit_lines(vault: &Path) -> Vec<serde_json::Value> {
-    fs::read_to_string(crate::llm_audit::audit_log_path(vault))
-        .unwrap_or_default()
-        .lines()
-        .map(|line| serde_json::from_str(line).unwrap())
-        .collect()
+    let log = fs::read_to_string(crate::llm_audit::audit_log_path(vault)).unwrap_or_default();
+    crate::llm_audit::tests::requests_in(&log)
 }
 
 /// An audit log that cannot be opened: a directory where the file belongs.

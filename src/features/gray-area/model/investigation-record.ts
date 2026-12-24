@@ -1,4 +1,4 @@
-import type { AnalysisRun } from '@/entities/analysis-record';
+import type { RecordedAnalysis } from '@/shared/contract/vault';
 import type { GrayAreaSnapshot, GrayAreaWitness } from '@/shared/lib/project-source/tauri-gray-area';
 import { compareText } from '@/shared/lib/locale-text/text-order';
 import type { GrayAreaCandidate } from './candidates';
@@ -76,9 +76,9 @@ function witnesses(packet: InvestigationPacket): string {
 function bodies(packet: InvestigationPacket): string {
   return JSON.stringify(packet.nodes.map(({ uid, slug, bodyDigest }) => [uid, slug, bodyDigest]).sort(([a], [b]) => compareText(a, b)));
 }
-export type InvestigationMatch = { status: 'current' | 'stale' | 'unknown'; run: AnalysisRun };
+export type InvestigationMatch = { status: 'current' | 'stale' | 'unknown'; run: RecordedAnalysis };
 
-export function matchInvestigationRun(run: AnalysisRun, current: InvestigationPacket): InvestigationMatch | null {
+export function matchInvestigationRun(run: RecordedAnalysis, current: InvestigationPacket): InvestigationMatch | null {
   const saved = parseInvestigationPacket(run.request.text);
   if (!saved || run.mode !== 'meaning' || run.origin.surface !== 'map'
     || saved.projectUid !== current.projectUid || saved.basis.projectSlug !== current.basis.projectSlug || question(saved) !== question(current)
@@ -95,7 +95,7 @@ export function matchInvestigationRun(run: AnalysisRun, current: InvestigationPa
   return { status: unchanged && witnesses(saved) === witnesses(current) ? 'current' : 'stale', run };
 }
 
-export function latestInvestigationMatch(runs: readonly AnalysisRun[], packet: InvestigationPacket): InvestigationMatch | null {
+export function latestInvestigationMatch(runs: readonly RecordedAnalysis[], packet: InvestigationPacket): InvestigationMatch | null {
   return runs.map((run) => matchInvestigationRun(run, packet)).filter((match): match is InvestigationMatch => match !== null)
     .sort((left, right) => compareText(right.run.createdAt, left.run.createdAt) || compareText(right.run.id, left.run.id))[0] ?? null;
 }

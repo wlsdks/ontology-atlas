@@ -44,25 +44,26 @@ and what keeps the structure true when agents extend it. It does not decide the 
 
 ## 1. What an operation is
 
-An operation is one declared **query**, **fetch**, **act**, **topic** or **stream**. Which one it is
-follows from the trait its file implements, and the trait decides what its code is handed.
+An operation is one declared **query**, **fetch**, **cue**, **act**, **topic** or **stream**. Which one
+it is follows from the trait its file implements, and the trait decides what its code is handed.
 
 | Kind | Trait | Its code is handed | Runs | Example |
 |---|---|---|---|---|
-| Query | `Query`, answered by `Answers<Q>` | a fact owner's present: plain data in memory, and nothing else | at once, on the caller's thread; it holds nothing that can wait | the agents on a worktree |
+| Query | `Query`, answered by `Answers<Q>` | a fact owner's present: plain data in memory, and nothing else | at once, on the caller's thread; it holds nothing that can wait, and says in `NEVER_WAITS` why | the agents on a worktree |
 | Fetch | `Fetch`, answered by `Fetches<F>` | one read port and the budget of its declared `DEADLINE`, and later a ceiling on bytes | on the blocking pool, two at once | Git history, a note's text, the ledger |
+| Cue | `Cue`, given by `Gives<C>` | what its feature needs of the app, as a port | at once, on the caller's thread; it says in `NEVER_WAITS` why it may | a notification |
 | Act | `Act`, done by `Performs<A>` ([acts.md](acts.md)) | for `offer`, a read context; for `settled`, the owner's fresh read of the target; for `perform`, the ports of its authority class, a verified target and the proof that the log line is written | inside the act door | end one dev server |
 | Topic | a line in `topics!` | ids only | never: it is a name for signals | `Machine` |
 | Stream | `Stream` | a sink with a cap on bytes not yet acknowledged (Q27) | on its owner's actor | a conversation's turn items |
 
-A command that needs the window, the tray or the app handle is not an operation. It is a **shell
+A command of the app itself that needs the window or the tray is not an operation. It is a **shell
 command**: an ordinary Tauri command that only the page can call.
 
 Every operation has the same two halves, in one file: *what it is* (a name, a one-line summary, its
 types), and *how its domain answers it*. The first half is all the catalogue, the page and an agent
 ever see.
 
-**A failure tells an agent what to do next.** Every failure code carries one plain line for the
+**A failure tells an agent what to do next.** Every failure code will carry (S10) one plain line for the
 caller: what was wrong and what to do instead. One agent runtime sends errors such as bad input or
 a missing tool back to the model as an ordinary reply, so the model corrects itself and goes on
 (SOURCE systems S25). Today a refused call gives an agent of Atlas a bare code, so it retries blindly
@@ -107,23 +108,34 @@ And one line in the domain's own list:
 
 ```rust
 // crates/machine-facts/src/operations.rs
-pub fn register(catalogue: &mut CatalogueBuilder, facts: &MachineFacts) {
-    catalogue.query::<ListeningPorts>(facts.present());  // the new line
-    catalogue.query::<ComputerLoad>(facts.present());
-    catalogue.act::<DevServerEnd>(facts.acts(), facts.owner());   // the owner of its target kind
+act_door::operations! {
+    pub register for MachinePresent;
+    query computer_load::ComputerLoad;
+    query listening_ports::ListeningPorts;  // the new line
 }
 ```
 
-And one line in the domain's generator test, `.query::<ListeningPorts>()`, from which the page's
-types are walked; the test fails while its names and the catalogue's differ.
+The line is the operation's module, its entry in the catalogue and its types for the page, so none
+of the three can be there without the others. S10 adds the word `act`.
+
+**Two branches that each add one** merge with no hand. `.gitattributes` keeps both sides of an
+`operations.rs`, and `pnpm conflicts:resolve` writes the page's types again. Keeping both sides can
+also bring back a line the other branch took out, or keep one twice: T1 then names the line, and the
+compiler refuses it. GitHub merges on its server and may not read that attribute, so the second
+branch takes `main` in before it lands. The page's list of features merges the same way, under a T1 of its
+own (`feature-list.contract.test.ts`).
+
+**To take one out**: delete its line, `operations/<name>.rs` and `operations/<name>_tests.rs`, then
+run `pnpm catalogue:check -- --write`. What still names it fails: a typed call, or a sentence for a
+code that nothing answers any more.
 
 Nothing else is written by hand. The page can call `listening_ports` with typed input and output, a
 browser spec can fake it with a typed reply, an agent in a turn can be offered it as a tool, and it
 appears in the generated catalogue, which `pnpm catalogue:find` reads, because all four are generated
 (section 3).
 
-The list is typed, so it is also a check: `catalogue.query::<Q>(present)` compiles only when that
-present implements `Answers<Q>`. An operation registered against the wrong domain does not build.
+The list is typed, so it is also a check: `query file::Q;` compiles only when the type after
+`register for` implements `Answers<Q>`. An operation registered against the wrong domain does not build.
 
 ### 1.2 An act, whole
 
@@ -524,20 +536,23 @@ Rules that keep the generated files honest:
    caller believe a setting took effect when it did not.
 4. **A name is typed in one place.** Section 6, test T2.
 
-### 3.1 Typed fakes, without a flag day
+### 3.1 Typed fakes
 
-A browser spec answers a command by name today. That keeps working, because names do not change.
+A test answers an operation from its generated row, so an answer Rust cannot give does not compile
+(built in S34).
 
-- The generated file for a domain exports one type that maps each operation name to its input, output
-  and failure.
-- One helper, written once, `fakeOperation(page, name, reply)`, is typed from that map and writes into
-  the same table of answers the existing stand-in already reads. Old answers and typed answers live
-  side by side.
-- When a command moves into the catalogue, the same slice moves that command's fakes to the helper. A
-  ratchet counts test files that name a catalogue operation outside the helper; it starts when the
-  first family moves and only falls.
+- `tests/helpers/fake-operations.ts` holds the one type, `OperationFakes`: by operation name, a
+  function from the operation's input to its output, or to `{ refused }` with one of its codes. A
+  Vitest file turns it into an `invoke` with `invokeOf`.
+- A browser spec calls `fakeOperations(page, { listening_ports: () => … })` over the stand-in it
+  installs. The functions run in the test's own file, so a new operation with a page test edits no
+  shared stand-in. The large stand-ins hold a table of the same type for what many specs share.
+- A test that replaces the page's wrappers types each read with `ReadOf`, and `asReplies` takes no
+  other.
+- T2 refuses the ways that stay untyped: a command compared with an operation's name, a table of
+  answers no fake type takes, and the page's `call` replaced.
 
-No spec has to change on the day the dispatcher lands.
+A command still on the old handler list is answered by hand until it moves.
 
 ---
 
@@ -549,7 +564,7 @@ to run. Each has a test.
 
 | Command | Writes | Then says |
 |---|---|---|
-| `pnpm operation:new -- --domain=<d> --kind=query\|fetch --name=<n> --summary='<one sentence>'` (S04) | the operation's file and its test file, whose two stubs fail until written; its lines in the domain's `operations.rs` and generator test; the page's types. For a domain that has no operation, its list and first reader too, and for a new one (`--belongs-to=<domain of the crate register>`) a crate the app links; with `--composition`, a composition of the app crate. A run that fails puts every file back and says so. An act is refused until S10 brings its door | the fields, the answer, the deadline and the body; for a fetch, its `subject` and the share of a part that may be late; the two tests; for a moved command, what to take off the old handler list and the page; then `pnpm catalogue:check -- --write` and `pnpm rust:test -p <crate> <n>` |
+| `pnpm operation:new -- --domain=<d> --kind=query\|fetch\|cue --name=<n> --summary='<one sentence>'` (S04) | the operation's file and its test file, whose two stubs fail until written; its line in the domain's `operations.rs`; the page's types. For a domain that has no operation, its list and first reader too, and for a new one (`--belongs-to=<domain of the crate register>`) a crate the app links; with `--composition`, a composition of the app crate; with `--feature`, the Rust side of a small feature ([small-features.md](small-features.md)). A run that fails puts every file back and says so. An act is refused until S10 brings its door | the fields, the answer, the deadline and the body; for a fetch, its `subject` and the share of a part that may be late; the two tests; for a moved command, what to take off the old handler list and the page; then `pnpm catalogue:check -- --write` and `pnpm rust:test -p <crate> <n>` |
 | `pnpm agent-program:new -- --id=<id>` | the adapter file with every part set to "not supported"; its test file; one list line | fill in the parts it supports; the adapter suite names the first one that is wrong |
 | `pnpm provider:new -- --id=<id> --dialect=<d>` | one variant with its row; two golden files (a request, an answer) | paste a real answer into the golden; run the provider suite |
 | `pnpm playbook:new -- --name=<n>` | one Markdown file from the template | `pnpm playbook:check <file>` names any operation the catalogue does not hold |
@@ -580,11 +595,11 @@ architecture does not remove it and should not.
 
 | | Today (a Running read, traced on `work_status_load`) | Target |
 |---|---|---|
-| Rust | the reader (`work_status/load.rs` and two helpers); a `mod` line and two commands (`work_status/mod.rs:19,257-290`); two names in the handler list (`lib.rs:672-673`) | `operations/<name>.rs`; its test file; its lines in `operations.rs` and the generator test, by scaffold |
+| Rust | the reader (`work_status/load.rs` and two helpers); a `mod` line and two commands (`work_status/mod.rs:19,257-290`); two names in the handler list (`lib.rs:672-673`) | `operations/<name>.rs`; its test file; its line in `operations.rs`, by scaffold |
 | Page types | copied by hand (`tauri-work-status.ts:352-453`) | generated |
 | How it is fetched | a hook with its own 5-second timer (`use-worktree-load.ts:9,71`) | the fact-sheet store refetches on the topic's signal; no timer |
 | Join | in the page (`WorkStatusPage.tsx:126-165`, where the board's input joins the separate reads) | in Rust, by its fact owner |
-| Fake | by hand, required (`work-status-bridge.ts:287-298`) | typed helper; the compiler checks the reply |
+| Fake | by hand, required (`work-status-bridge.ts:287-298`) | in the test's own file; the compiler checks the reply |
 | For agents | not available | available: any playbook may name it |
 | Policy | exception text, feature document, record | the same, only when it reads a new source |
 | **By hand** | **9 files at least; about 20 with its own switch** | section 5.8 |
@@ -682,7 +697,7 @@ addition from the scaffold and the failing tests alone. Budget Q24 is stated aga
 
 | Adding | At best, by hand | True when | Otherwise, by hand | Ideas | Generated | First green check |
 |---|---|---|---|---|---|---|
-| a query or a fetch | 2 new files and 6 lines in 2 files, all written by `pnpm operation:new` | the data is in one owner's present and it has no failure code of its own | a failure code of its own: plus 4 locale files. Data no owner holds yet: plus the owner's present, its fold and their test, 5 files. A new source: plus a port line, its real implementation and scripted fake in a foundation crate, a wiring line in the root, a `topics!` line, and for a read outside the vault the exception text, the feature document and a record: 10 to 12. Two domains: a composition and its test in the app crate, a port, a wiring line: 4 more | 8; 10 when no owner holds the data; 14 with a new source | 1 file | the crate's own tests |
+| a query, a fetch or a cue | 2 new files and 1 line, all written by `pnpm operation:new` | the data is in one owner's present and it has no failure code of its own | a failure code of its own: its variant with a word and a class in the operation's file, plus 4 locale files; the page's type and the check that asks for the sentences follow from the word. Data no owner holds yet: plus the owner's present, its fold and their test, 5 files. A new source: plus a port line, its real implementation and scripted fake in a foundation crate, a wiring line in the root, a `topics!` line, and for a read outside the vault the exception text, the feature document and a record: 10 to 12. Two domains: a composition and its test in the app crate, a port, a wiring line: 4 more | 8; 10 when no owner holds the data; 14 with a new source | 1 file | the crate's own tests |
 | an act | 2 new files, 2 lines | the target kind, the port method and the class exist, and the class needs no exception | a new effect: a port method in `act-door`, its real implementation and its scripted fake. A new target kind: a verifier. Undo: a second act. An exception: its text and a record. Always: 4 locale files, and a control on a screen that asks for it | 15, of which 3 only when they apply | 3 files and the authority table | the crate's own tests, then the authority table's |
 | an agent tool | 1 name in a playbook or a tool set | always | none | 1 | the tool definition | `pnpm playbook:check` |
 | a vault tool for outside agents | 4 | always: it changes a public contract | none | 4 | none | `pnpm docs:surface:check` |
@@ -713,14 +728,14 @@ Every one fails with a message of the form "*what is wrong*: *what to do instead
 
 | # | Test | Fails when | Its message says |
 |---|---|---|---|
-| **T1** | every operation file is listed | a file under a `operations/` folder is not in that domain's `operations.rs` | "`listening_ports.rs` is not registered: add `catalogue.query::<ListeningPorts>(facts.present());` to `operations.rs`" |
-| **T2** | a name is typed in one place | an operation's name appears as a string in hand-written Rust outside its own file, or in the page outside the generated names | "`\"listening_ports\"` is typed by hand in `x.rs`: use `ListeningPorts::NAME`" |
+| **T1** | every operation file is listed | a file under a `operations/` folder is not in that domain's `operations.rs`, or a line there has no file or stands twice | "`listening_ports.rs` is not registered: add `query listening_ports::ListeningPorts;` to `operations.rs`" |
+| **T2** | a name is typed in one place | an operation's name appears as a string in hand-written Rust outside its own file, or in the page outside the generated names, or a test answers one outside the typed fakes | "`\"listening_ports\"` is typed by hand in `x.rs`: use `ListeningPorts::NAME`" |
 | **T3** | one operation per file | a file under `operations/` implements two operation traits, or none | "split it: one operation, one file" |
 | **T4** | names are well formed | a name is not unique, is not lower snake case, or its summary is over 160 bytes | the two files that share the name, or the length |
 | **T5** | generated files are current | a declaration and its generated files differ | the command that rewrites them |
 | **T6** | an input refuses unknown fields | an input takes a field it does not know | "add `deny_unknown_fields` to `ListeningPortsInput`" |
 | **T7** | the authority table is complete | an act has no row, or a row names no act, or a generated row is wider than its class cell for any caller kind | the row to add, ready to paste |
-| **T8** | a query cannot wait | a query's file names a port, an adapter, the file system or a program | "`listening_ports` reads a port, so it can wait: make it a `Fetch`, which has a deadline" |
+| **T8** | a query or a cue cannot wait | its file names the file system, the network, a program, a thread or what runs them. What its reader does is not seen, so `NEVER_WAITS` says it, and the template's own words there are refused. Of a feature the whole folder is read: only a fetch and the modules below it name these, and it names no function that changes a file | "`listening_ports` names `net`, which can wait: make it a `Fetch`, which has a deadline" |
 | **T9** | a one-call act names its targets | an act marked `OneCall` whose `offer` returns a target its input did not name | "make it two calls: the caller must see the offer" |
 | **T10** | every exception slug exists | an operation names a slug with no marker in the exception files, or a marker is named by nothing | the slug and the file to add it to |
 | **T11** | every adapter passes one suite | an agent program's adapter fails any case of the shared suite | the part and the case |

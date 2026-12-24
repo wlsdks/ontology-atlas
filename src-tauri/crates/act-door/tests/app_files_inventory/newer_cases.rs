@@ -14,33 +14,13 @@ use crate::shown;
 /// The lines with no newer-build case yet, by the slice of `docs/architecture/migration.md` that
 /// gives them one. An entry goes with its case, and `the_allowance_only_shrinks` holds how many
 /// are left; none is added.
-pub const NO_CASE_YET: [(&str, &[&str]); 5] = [
+pub const NO_CASE_YET: [(&str, &[&str]); 3] = [
     ("S10", &["workshop-cleanup.log"]),
     (
         "S19",
         &[
             ".ontology-atlas/map-check-schedule.json",
             ".ontology-atlas/rounds.json",
-        ],
-    ),
-    (
-        "S28",
-        &[
-            ".ontology-atlas/llm-audit.jsonl",
-            ".ontology-atlas/map-check-result.json",
-            ".ontology-atlas/rounds-ledger.jsonl",
-        ],
-    ),
-    (
-        "S29",
-        &[
-            ".ontology-atlas/acp-work.jsonl",
-            ".ontology-atlas/analyses/<record>.md",
-            ".ontology-atlas/library-collections.json",
-            ".ontology-atlas/map-analysis.jsonl",
-            ".ontology-atlas/meaning-transitions/<record>.md",
-            ".ontology-atlas/meaning-transitions/artifacts/<sha256>.artifact",
-            "source-briefing/.ontology-atlas/llm-audit.jsonl",
         ],
     ),
     ("S30", &[".ontology-atlas/connectors.json"]),

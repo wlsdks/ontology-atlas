@@ -1,79 +1,37 @@
-import { describe, expect, it } from "vitest";
-import {
-  AGENT_ACTIVITY_RELATIVE_PATH,
-  AGENT_ACTIVITY_STALE_AFTER_MS,
-  emptyAgentActivityStatus,
-  parseAgentActivityStatus,
-} from "./agent-activity-status";
+import { describe, expect, it } from 'vitest';
 
-describe("agent activity status", () => {
-  it("reports a missing heartbeat without inventing activity", () => {
-    expect(parseAgentActivityStatus(null)).toEqual(emptyAgentActivityStatus());
+import type { HeartbeatRead } from '@/shared/contract/vault';
+import { recordAnswer } from '../../../../scripts/design/look/source-text-program.mjs';
+
+import { agentActivityStatusOf, freshHeartbeat, isAgentTurnRunning } from './agent-activity-status';
+
+const UPDATED_AT = Date.parse('2026-06-06T05:00:00.000Z');
+
+/** The status of a heartbeat file of this text, read by the app's Rust code `afterMs` after it was written. */
+async function statusOf(heartbeat: object, afterMs = 60_000) {
+  const told = (await recordAnswer('vault_agent_heartbeat', JSON.stringify({ agent: 'codex', updatedAt: new Date(UPDATED_AT).toISOString(), ...heartbeat }))) as HeartbeatRead;
+  return agentActivityStatusOf(told, UPDATED_AT + afterMs);
+}
+
+describe('what the heartbeat of a folder says', () => {
+  it('says an agent is at work for five minutes, and nothing of now after them', async () => {
+    expect(freshHeartbeat(await statusOf({ state: 'editing' }, 5 * 60_000))).toMatchObject({ agent: 'codex', state: 'editing' });
+    const late = await statusOf({ state: 'editing' }, 5 * 60_000 + 1);
+    expect(late).toMatchObject({ kind: 'written', stale: true });
+    expect(freshHeartbeat(late)).toBeNull();
+    expect(isAgentTurnRunning(late)).toBe(false);
   });
 
-  it("rejects invalid heartbeat JSON with the reserved source path", () => {
-    const status = parseAgentActivityStatus("{ nope");
-
-    expect(status.exists).toBe(true);
-    expect(status.valid).toBe(false);
-    expect(status.heartbeat).toBeNull();
-    expect(status.sourcePath).toBe(AGENT_ACTIVITY_RELATIVE_PATH);
-    expect(status.errorMessage).toBeTruthy();
+  it('counts a turn as running until its heartbeat says complete', async () => {
+    expect(isAgentTurnRunning(await statusOf({ state: 'verifying' }))).toBe(true);
+    expect(isAgentTurnRunning(await statusOf({ state: 'complete' }))).toBe(false);
   });
 
-  it("normalizes a valid heartbeat into current agent focus", () => {
-    const updatedAt = "2026-06-06T05:50:00.000Z";
-    const status = parseAgentActivityStatus(
-      JSON.stringify({
-        agent: "codex",
-        state: "editing",
-        focus: {
-          summary: "Implement live heartbeat display",
-          ontologySlug: "capabilities/agent-live-activity-contract",
-          files: ["src/views/ontology-view/ui/OntologyViewPage.tsx", ""],
-        },
-        plan: ["run focused tests", "sync ontology"],
-        evidence: {
-          mcp: ["validate_vault"],
-          source: ["serena symbols OntologyViewPage"],
-          verification: ["pnpm exec vitest run ..."],
-        },
-        updatedAt,
-      }),
-      Date.parse("2026-06-06T05:51:30.000Z"),
-    );
-
-    expect(status.exists).toBe(true);
-    expect(status.valid).toBe(true);
-    expect(status.stale).toBe(false);
-    expect(status.ageMs).toBe(90_000);
-    expect(status.heartbeat).toMatchObject({
-      agent: "codex",
-      state: "editing",
-      focus: {
-        summary: "Implement live heartbeat display",
-        ontologySlug: "capabilities/agent-live-activity-contract",
-        files: ["src/views/ontology-view/ui/OntologyViewPage.tsx"],
-      },
-      plan: ["run focused tests", "sync ontology"],
-      updatedAt,
-    });
-  });
-
-  it("marks old heartbeats stale", () => {
-    const status = parseAgentActivityStatus(
-      JSON.stringify({
-        agent: "claude-code",
-        state: "planning",
-        focus: {},
-        plan: [],
-        evidence: {},
-        updatedAt: "2026-06-06T05:00:00.000Z",
-      }),
-      Date.parse("2026-06-06T05:00:00.000Z") + AGENT_ACTIVITY_STALE_AFTER_MS + 1,
-    );
-
-    expect(status.valid).toBe(true);
-    expect(status.stale).toBe(true);
+  it('tells a newer file from a damaged one, and takes neither for an agent at work', async () => {
+    for (const [heartbeat, kind] of [[{ v: 2 }, 'newer'], [{ state: 'thinking' }, 'damaged']] as const) {
+      const status = await statusOf(heartbeat);
+      expect(status).toEqual({ kind });
+      expect(freshHeartbeat(status)).toBeNull();
+    }
   });
 });

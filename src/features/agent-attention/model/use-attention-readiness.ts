@@ -1,18 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import {
-  readAttentionReadiness,
-  requestWindowAttention,
-  sendNotification,
-  type AttentionReadiness,
-} from './attention-bridge';
+import { readAttentionReadiness, requestWindowAttention, sendNotification, type AttentionReadiness } from './attention-bridge';
 import type { AttentionNoticeCopy } from './use-agent-attention';
 
-/** `pending` until the app answers; `absent` in a browser or when the app cannot say. */
-export type AttentionReadinessState =
-  | { kind: 'pending' }
-  | { kind: 'absent' }
-  | { kind: 'ready'; readiness: AttentionReadiness };
+/** `pending` until the app answers. */
+export type AttentionReadinessState = { kind: 'pending' } | AttentionReadiness;
 
 export type AttentionTestResult = 'sent' | 'blocked' | 'nothing' | 'unavailable';
 
@@ -25,10 +17,10 @@ export async function sendAttentionTest(
   copy: AttentionNoticeCopy,
 ): Promise<AttentionTestResult> {
   if (!delivery.systemNotification && !delivery.dock) return 'nothing';
-  const readiness = await readAttentionReadiness();
-  if (!readiness) return 'unavailable';
+  const asked = await readAttentionReadiness();
+  if (asked.kind === 'absent') return 'unavailable';
   let reached = false;
-  if (delivery.systemNotification && readiness.notifications === 'available') {
+  if (delivery.systemNotification && asked.readiness.notifications === 'available') {
     if (!(await sendNotification(copy.title, copy.body))) return 'blocked';
     reached = true;
   }
@@ -42,13 +34,12 @@ export function useAttentionReadiness(): {
 } {
   const [state, setState] = useState<AttentionReadinessState>({ kind: 'pending' });
   const refresh = useCallback(async () => {
-    const readiness = await readAttentionReadiness();
-    setState(readiness ? { kind: 'ready', readiness } : { kind: 'absent' });
+    setState(await readAttentionReadiness());
   }, []);
   useEffect(() => {
     let live = true;
     void readAttentionReadiness().then((readiness) => {
-      if (live) setState(readiness ? { kind: 'ready', readiness } : { kind: 'absent' });
+      if (live) setState(readiness);
     });
     return () => {
       live = false;

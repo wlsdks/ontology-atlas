@@ -9,7 +9,8 @@ mod tests;
 
 pub(crate) use experiments::{read_experiment_records, read_experiment_text};
 
-use crate::gray_area::scope::resolve_binding_metadata;
+use crate::vault::opened_project::bound_inside_a_hidden_folder;
+use crate::vault::project_binding::resolve_binding_metadata;
 use crate::vault::scope::normalize_relative_path;
 use scope::{ReadClass, is_denied_name, list_class, read_class};
 use std::fs;
@@ -59,28 +60,6 @@ pub(crate) fn authorized_source_root(
         return Err("harness-source-root-hidden".into());
     }
     Ok(root)
-}
-
-/// The binding file is writable by the page and by an agent, so a root it names inside a dot,
-/// `*.git` or secret-named folder below the grant would make that folder's files read as plain
-/// ones. A root the person picked there is its own grant, with nothing below it to check.
-pub(crate) fn bound_inside_a_hidden_folder(root: &Path) -> bool {
-    let Some(granted) = crate::vault::grants::nearest_granted_root(root) else {
-        return false;
-    };
-    // Grants keep the plain spelling where Windows has one; `root` may carry `\\?\`.
-    let Ok(below) = crate::vault::grants::comparable(root).strip_prefix(&granted) else {
-        return true;
-    };
-    below.components().any(|component| {
-        let Some(name) = component.as_os_str().to_str() else {
-            return true;
-        };
-        !matches!(component, Component::Normal(_))
-            || name.starts_with('.')
-            || name.to_ascii_lowercase().ends_with(".git")
-            || is_denied_name(name)
-    })
 }
 
 /// `class` is the link target's class, not the request's.
