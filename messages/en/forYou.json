@@ -194,6 +194,11 @@
   "harnessFailed": "The Harness proposal could not be changed. Try again in Harness.",
   "calm": "Nothing needs you now",
   "calmBody": "When an agent leaves something for you to decide, it appears here.",
+  "toReview": {
+    "title": "{count, plural, one {# thing is} other {# things are}} waiting in Review",
+    "body": "No agent's question waits here. Review lists the concepts whose description may no longer fit the code.",
+    "open": "Open Review"
+  },
   "calmFacts": {
     "title": "What Atlas is watching",
     "working": "<b>{running}</b> Claude Code {running, plural, one {session is} other {sessions are}} working, and none is stopped",

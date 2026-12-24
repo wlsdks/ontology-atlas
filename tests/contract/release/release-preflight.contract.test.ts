@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -151,15 +151,29 @@ describe("the rehearsal covers every release job", () => {
     ]);
   });
 
-  /*
-   * `--list` really invokes all four tools; a slow first `cargo`/`rustc` call through the rustup shim
-   * can exceed vitest's 5-second default on a runner. The test asserts what is printed, not how fast.
+  /**
+   * The list as the script prints it, `cargo` and `rustc` answered by stand-ins: on a computer without
+   * the pinned toolchain the rustup shim would download the whole of it, 20 s of a CI run, to print a version
+   * no case here reads. `probeTool`'s own cases judge a tool's answer.
    */
-  it("listing without a tag explicitly says SKIP rather than pretending admission was verified", { timeout: 60_000 }, () => {
-    const rehearsal = spawnSync(process.execPath, ["scripts/desktop-release/release-rehearsal.mjs", "--list"], {
-      cwd: root,
-      encoding: "utf8",
-    });
+  const rehearse = (...args: string[]) => {
+    const tools = mkdtempSync(join(tmpdir(), "oa-rehearsal-tools-"));
+    try {
+      for (const tool of ["cargo", "rustc"]) writeFileSync(join(tools, tool), `#!/bin/sh\necho "${tool} stand-in"\n`, { mode: 0o755 });
+      const run = spawnSync(process.execPath, ["scripts/desktop-release/release-rehearsal.mjs", "--list", ...args], {
+        cwd: root,
+        encoding: "utf8",
+        env: { ...process.env, PATH: `${tools}${delimiter}${process.env.PATH}` },
+      });
+      expect(run.stdout, "the shims were asked instead of the stand-ins").toContain("cargo stand-in");
+      return run;
+    } finally {
+      rmSync(tools, { recursive: true, force: true });
+    }
+  };
+
+  it("listing without a tag explicitly says SKIP rather than pretending admission was verified", () => {
+    const rehearsal = rehearse();
 
     expect(rehearsal.status, rehearsal.stderr).toBe(0);
     expect(rehearsal.stdout).toContain("SKIP [admit-release] Verify requested release version");
@@ -167,13 +181,9 @@ describe("the rehearsal covers every release job", () => {
     expect(rehearsal.stdout).toContain("ADMISSION SKIP");
   });
 
-  it("the tag list shows the two admission checks of the workflow side by side with the current HEAD SHA", { timeout: 60_000 }, () => {
+  it("the tag list shows the two admission checks of the workflow side by side with the current HEAD SHA", () => {
     const sha = currentHeadSha(root);
-    const rehearsal = spawnSync(
-      process.execPath,
-      ["scripts/desktop-release/release-rehearsal.mjs", "--list", "--tag=v1.2.3"],
-      { cwd: root, encoding: "utf8" },
-    );
+    const rehearsal = rehearse("--tag=v1.2.3");
 
     expect(rehearsal.status, rehearsal.stderr).toBe(0);
     expect(rehearsal.stdout).toContain(

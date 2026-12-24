@@ -253,7 +253,12 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
     let best = { x: 0, y: 0, clear: 0 };
     for (let x = minX + 12; x <= maxX - 12; x += 16) {
       for (let y = minY + 12; y <= maxY - 12; y += 16) {
-        const clear = Math.min(...marks.map((m) => Math.hypot(m.x - x, m.y - y) - m.radius));
+        // A point is dropped at its first mark nearer than the best point's: most need a few marks of thousands.
+        let clear = Infinity;
+        for (const m of marks) {
+          clear = Math.min(clear, Math.hypot(m.x - x, m.y - y) - m.radius);
+          if (clear <= best.clear) break;
+        }
         if (clear > best.clear && probe().nodeAt!(x, y) === null) best = { x, y, clear };
       }
     }
@@ -321,17 +326,18 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
       const { grip } = dome()!;
       const marks = probe().nodes().filter((n) => !n.hidden);
       const under = around(state).boxes.filter((b) => b.takesPointer).map((b) => b.box).concat(around(state).boxes.flatMap((b) => b.controls));
-      const open: { x: number; y: number; reach: number }[] = [];
+      const ground: { x: number; y: number; reach: number }[] = [];
       for (let y = 24; y < canvasBox.height - 24; y += 12) {
         for (let x = 24; x < canvasBox.width - 24; x += 12) {
           const reach = Math.hypot((x - grip.x) / grip.halfWidth, (y - grip.y) / grip.halfHeight);
-          if (reach < 1 !== (zone === "grab")) continue;
-          if (under.some((b) => x + canvasBox.x >= b.x && x + canvasBox.x <= b.x + b.width && y >= b.y - canvasBox.y && y <= b.y + b.height - canvasBox.y)) continue;
-          if (marks.some((n) => Math.hypot(n.x - x, n.y - y) < n.radius + 12) || probe().nodeAt!(x, y) !== null) continue;
-          open.push({ x, y, reach });
+          if (reach < 1 === (zone === "grab")) ground.push({ x, y, reach });
         }
       }
-      const at = open.sort((a, b) => a.reach - b.reach)[0];
+      // Asked from the middle outwards and no further than the answer: each question tests every concept.
+      const at = ground.sort((a, b) => a.reach - b.reach).find(({ x, y }) =>
+        !under.some((b) => x + canvasBox.x >= b.x && x + canvasBox.x <= b.x + b.width && y >= b.y - canvasBox.y && y <= b.y + b.height - canvasBox.y)
+        && !marks.some((n) => Math.hypot(n.x - x, n.y - y) < n.radius + 12)
+        && probe().nodeAt!(x, y) === null);
       if (!at) throw new Error(`Neural leaves no bare map where a press would ${zone}`);
       return at;
     },

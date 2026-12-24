@@ -19,8 +19,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use confined_files::FileStamp;
-use hardened_git::{GitReadError, HistoryState, RepoPath, Repository};
-use source_scan::{DatingCommit, WantedPath, date_paths};
+use hardened_git::{CommitId, GitReadError, HistoryState, RepoPath, Repository};
+use source_scan::{DatingCommit, MovedFile, WantedPath, date_paths, follow_moves};
 
 use crate::node_revisions::{NodeRevisions, node_revisions};
 
@@ -40,6 +40,17 @@ struct DatingSlot {
     max_commits: usize,
     wanted: Vec<(RepoPath, source_scan::Dating)>,
     dated: Arc<Vec<Option<DatingCommit>>>,
+}
+
+/// By the path a file is cited by, where it went.
+type Moves = Arc<HashMap<RepoPath, MovedFile>>;
+
+struct MovesSlot {
+    folder: PathBuf,
+    from: CommitId,
+    max_commits: usize,
+    gone: Vec<RepoPath>,
+    moves: Moves,
 }
 
 struct RevisionSlot {
@@ -64,6 +75,7 @@ struct VerdictKey {
 #[derive(Default)]
 struct Kept {
     dating: Vec<DatingSlot>,
+    moves: Vec<MovesSlot>,
     revisions: Vec<RevisionSlot>,
     verdicts: HashMap<VerdictKey, (FileStamp, bool)>,
 }
@@ -177,6 +189,48 @@ impl KeptHistory {
             );
         }
         Ok(dated)
+    }
+
+    /// [`follow_moves`] from the commit `HEAD` names or from `from`, kept for that commit: what a
+    /// commit and those below it moved never changes. Nothing gone runs no Git.
+    pub(crate) fn moves(
+        &self,
+        repository: &Repository,
+        from: Option<&CommitId>,
+        gone: &[RepoPath],
+        max_commits: usize,
+    ) -> Result<Moves, GitReadError> {
+        if gone.is_empty() {
+            return Ok(Moves::default());
+        }
+        let from = match from {
+            Some(from) => from.clone(),
+            None => match repository.head()? {
+                Some(head) => head,
+                None => return Ok(Moves::default()),
+            },
+        };
+        let is_asked = |slot: &&MovesSlot| {
+            slot.folder == repository.folder()
+                && slot.from == from
+                && slot.max_commits == max_commits
+                && slot.gone == gone
+        };
+        if let Some(slot) = locked(&self.kept).moves.iter().find(is_asked) {
+            return Ok(Arc::clone(&slot.moves));
+        }
+        let moves = Arc::new(follow_moves(repository, &from, gone, max_commits)?);
+        push_slot(
+            &mut locked(&self.kept).moves,
+            MovesSlot {
+                folder: repository.folder().to_path_buf(),
+                from,
+                max_commits,
+                gone: gone.to_vec(),
+                moves: Arc::clone(&moves),
+            },
+        );
+        Ok(moves)
     }
 
     /// [`node_revisions`], kept under the history state when every node was read: a run that

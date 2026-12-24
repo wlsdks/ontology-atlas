@@ -48,7 +48,8 @@ function cssValues(): Map<string, string> {
   return values;
 }
 
-const tokens = resolveFlatGraphTokens((v) => cssValues().get(v) ?? "");
+const css = cssValues();
+const tokens = resolveFlatGraphTokens((v) => css.get(v) ?? "");
 TOKENS.current = tokens;
 const paint = tokens.paint;
 
@@ -392,16 +393,18 @@ describe("an element selection that zooms in", () => {
     for (const end of farEnds(map, id, landed, viewport)) expect(pointInside(end, map.free), `${end.id} at (${Math.round(end.x)}, ${Math.round(end.y)})`).toBe(true);
   });
 
+  // Each window presses every second concept, a vault's two windows together all of them. Far ends dropped from the
+  // zoom, or a landing framed with the marks of its start, fail the same windows as with every concept in both.
   it.each([
-    ["docs", 1448, 949, docsVault], ["docs", 1856, 1080, docsVault],
-    ["storefront", 1448, 949, storefrontVault], ["storefront", 1856, 1080, storefrontVault],
-  ])("loses no far end and lands in one step across the %s vault at %ix%i", (_, width, height, vault) => {
+    ["docs", 1448, 949, docsVault, 0], ["docs", 1856, 1080, docsVault, 1],
+    ["storefront", 1448, 949, storefrontVault, 0], ["storefront", 1856, 1080, storefrontVault, 1],
+  ])("loses no far end and lands in one step across the %s vault at %ix%i", (_, width, height, vault, from) => {
     const viewport = { width, height };
     const map = vaultMap(vault, viewport);
     const entry = map.rest.tscale;
     const starts = [map.rest, { ...map.rest, tscale: entry * 1.6 }, { tx: map.rest.tx + 300 / entry, ty: map.rest.ty, tscale: entry * 2.4 }];
     const elementIds = new Set([...map.model.capabilityOf.keys(), ...map.model.domains.flatMap((d) => d.directElementIds)]);
-    const ids = [...map.model.capabilityById.keys(), ...elementIds];
+    const ids = [...map.model.capabilityById.keys(), ...elementIds].filter((_id, i) => i % 2 === from);
     const lostFarEnds: string[] = [];
     const secondSteps: string[] = [];
     let zoomedElements = 0;

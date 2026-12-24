@@ -60,6 +60,7 @@ const calm: ForYouSourceReads = {
   harness: { status: 'ready', rows: [] },
   working: null,
   ledger: null,
+  toReview: 0,
   documents: null,
 };
 
@@ -404,6 +405,18 @@ describe('For you with nothing waiting', () => {
     // The figure in each sentence is the one word set stronger.
     expect(screen.getByTestId('for-you-calm-checked').querySelector('b')).toHaveTextContent('today at 11:30');
     expect(screen.queryByTestId('for-you-recent')).toBeNull();
+  });
+
+  it('points to Review, and never says nothing is left, while Review holds something', () => {
+    const { update } = renderView({ ...calm, toReview: null });
+    expect(screen.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'reading');
+    update({ ...calm, toReview: 64 });
+    expect(screen.getByTestId('for-you-calm')).toHaveTextContent('64 things are waiting in Review');
+    expect(screen.getByTestId('for-you-to-review')).toHaveTextContent('Open Review');
+    expect(screen.queryByText(enMessages.forYou.head.none)).toBeNull();
+    update(calm);
+    expect(screen.getByTestId('for-you-calm')).toHaveTextContent(enMessages.forYou.calm);
+    expect(screen.queryByTestId('for-you-to-review')).toBeNull();
   });
 
   it('says what came of each decision in a word and a sentence: judged, watched, put off', () => {

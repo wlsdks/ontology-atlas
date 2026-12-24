@@ -12,7 +12,8 @@ use serde::Serialize;
 use vault_document::{Issue, VaultWalk};
 
 use crate::evidence_drift::{
-    EvidenceCounts, EvidenceDrift, FolderOnlyConcept, MissingConcept, StaleConcept,
+    EvidenceCounts, EvidenceDrift, FolderOnlyConcept, MissingConcept, RelocatedConcept,
+    StaleConcept,
 };
 use crate::path_drift::PathDrift;
 use crate::problem_list::{CodeTally, Problem, ProblemList, ProblemSummary, TalliesByCode};
@@ -61,6 +62,8 @@ struct OmittedRows {
     missing: Option<usize>,
     #[serde(rename = "folderOnly", skip_serializing_if = "Option::is_none")]
     folder_only: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    relocated: Option<usize>,
 }
 
 /// `evidenceDrift` with each group of rows cut to the first ten.
@@ -76,6 +79,7 @@ struct EvidenceRows<'a> {
     missing: &'a [MissingConcept],
     #[serde(rename = "folderOnly")]
     folder_only: &'a [FolderOnlyConcept],
+    relocated: &'a [RelocatedConcept],
     hint: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
     omitted: Option<OmittedRows>,
@@ -92,8 +96,12 @@ fn evidence_rows(drift: &EvidenceDrift) -> EvidenceRows<'_> {
         stale: cut(drift.stale.len()),
         missing: cut(drift.missing.len()),
         folder_only: cut(drift.folder_only.len()),
+        relocated: cut(drift.relocated.len()),
     };
-    let any = omitted.stale.is_some() || omitted.missing.is_some() || omitted.folder_only.is_some();
+    let any = omitted.stale.is_some()
+        || omitted.missing.is_some()
+        || omitted.folder_only.is_some()
+        || omitted.relocated.is_some();
     EvidenceRows {
         checked: drift.checked,
         reason: &drift.reason,
@@ -102,6 +110,7 @@ fn evidence_rows(drift: &EvidenceDrift) -> EvidenceRows<'_> {
         stale: first_rows(&drift.stale),
         missing: first_rows(&drift.missing),
         folder_only: first_rows(&drift.folder_only),
+        relocated: first_rows(&drift.relocated),
         hint: &drift.hint,
         omitted: any.then_some(omitted),
     }
@@ -674,10 +683,12 @@ mod tests {
                     missing: 0,
                     unknown: 0,
                     folder_only: 0,
+                    relocated: 0,
                 },
                 stale: Vec::new(),
                 missing: Vec::new(),
                 folder_only: Vec::new(),
+                relocated: Vec::new(),
                 hint: String::new(),
             },
             path_drift: path_drift_unchecked(String::new()),

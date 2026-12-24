@@ -14,15 +14,18 @@ relation_notes: { elements/evidence-verdict-rule: You asked for element nodes na
 relates: [capabilities/project-source-binding]
 ---
 
-Notices when the file a node cites has moved, vanished, or changed after the node was last written, so a claim nobody can still open stops looking proven.
+Notices when the file a node cites has vanished, or changed after the node was last written, so a claim nobody can still open stops looking proven. A file a commit moved is followed to where it stands now and judged there.
+
+A node is judged by its own `path:` and the files it lists itself; the code of an element it uses speaks for it only when it names none (`src-tauri/crates/vault-validation/src/evidence_drift.rs:L65-L74`).
 
 ## Includes
 - Path drift, where a cited file no longer exists in the bound folder.
 - Evidence drift, where a cited file changed after the document that cites it, dating both from Git.
+- Naming where a commit moved a cited file (`src-tauri/crates/source-scan/src/moved_files.rs`).
 
 ## Excludes
-- Repairing or rewriting the affected meaning.
+- Repairing or rewriting the affected meaning, a moved file's path included.
 - Judging whether the code change actually altered what the node says; a changed file is a reason to read, not a verdict.
 
 ## Uncertainty
-- Read from the module headers of `src-tauri/crates/vault-validation/src/path_drift.rs` (path drift) and `src-tauri/crates/vault-validation/src/evidence_drift.rs` (evidence drift) plus the validator's documented drift output. No drift was observed in this scan because the vault was empty when it began.
+- A cited folder that moved is not followed, and a file mostly rewritten by the commit that moved it reads as gone.
