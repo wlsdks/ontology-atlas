@@ -495,11 +495,11 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S14. Goldens of the protocol client, and the wire types** |
 |---|---|
-| Does | records traces of the page's protocol client against the stand-in agent and two real agent programs, as goldens. First task: read the protocol's published Rust library (code, licence, releases) and decide adopt or hand-write (assumption A5). Then the wire types in Rust |
-| Owns | `turn-engine/tests/goldens/`; `turn-engine/src/protocol/wire.rs` |
+| Does | built. Fifteen goldens hold what the page's protocol client says, hears and makes of it, each Allow it gives without a card included, against the stand-in agent and scripts. The published Rust library was measured and not adopted (assumption A5); the wire types are written by hand. **Not done:** no line comes from a running agent program, as the slice was built without anyone's login. The trial runner below records them, and `src-tauri/crates/turn-engine/tests/goldens/README.md` keeps their place |
+| Owns | new crate `turn-engine`: `tests/goldens/`, `src/protocol/wire.rs`; `tests/contract/agent-chat/agent-protocol-goldens.contract.test.ts` records the goldens |
 | Keeps | nothing changes for a person |
-| Fails today | every line of every golden parses into the Rust types and means the same when it is written back and read again. Today no such types exist. Byte equality is not asked: the published library leaves out a value that is the default, so a line it reads right would fail. The engine keeps the raw line beside what it read, and an update of a kind it does not know is kept and shown as unknown, never refused |
-| First | before S15, a trial runner in Rust with no page, thrown away afterwards, against the real Claude and Codex adapters: cancel with a card open, cancel on a full pipe, a flood with a card open, a mandate narrowed between verify and write, and a kill followed by loading the session. If an adapter must be named in the judge, or a cancel cannot keep the process alive, the design changes before S15 |
+| Fails today | every line of every golden parses into the Rust types and means the same when it is written back and read again. Before, no such types existed. Byte equality is not asked: the published library leaves out a value that is the default, so a line it reads right would fail. The engine keeps the raw line beside what it read, and an update of a kind it does not know is kept and shown as unknown, never refused |
+| First | before S15, a trial runner in Rust with no page, thrown away afterwards, against the real Claude and Codex adapters: cancel with a card open, cancel on a full pipe, a flood with a card open, a mandate narrowed between verify and write, and a kill followed by loading the session. It writes what those programs send as goldens. If an adapter must be named in the judge, or a cancel cannot keep the process alive, the design changes before S15 |
 | Rollback | revert |
 | Deletes | nothing |
 | On Linux, Windows | the same on all three |
@@ -507,8 +507,8 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S15. `turn-engine` with the API runner; streams bounded by acknowledgement** |
 |---|---|
-| Does | creates `turn-engine` and `turn-judge`; the conversation actor; the API runner's loop moves in behind its four traits; the conversation stream starts with a snapshot and holds at most Q27 unacknowledged |
-| Owns | two new crates; `src-tauri/src/llm/agent_turn/` moves |
+| Does | creates `turn-judge` and fills `turn-engine`, which holds only the wire types since S14; the conversation actor; the API runner's loop moves in behind its four traits; the conversation stream starts with a snapshot and holds at most Q27 unacknowledged |
+| Owns | `turn-engine`; the new crate `turn-judge`; `src-tauri/src/llm/agent_turn/` moves |
 | Keeps | every feature of the built-in agent; its existing goldens must pass unchanged |
 | Fails today | (1) reload the page during an API-runner turn: the turn goes on and the page attaches to it again. Today the reload ends it (`lib.rs:282-303`); (2) a page that stops acknowledging: the app's memory for that stream stays under Q27 and the stream restarts from a snapshot. Today the transport holds everything (N20); clearing the key or switching the connection off cancels a request on its way out and ends an API runner turn on it as interrupted (turn-engine.md 2.3.2) |
 | Record | D2 |
@@ -523,6 +523,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | Owns | `turn-engine/src/protocol/`; `turn-judge`; `acp/session.rs` becomes the holder |
 | Needs | S10, S14, S15 |
 | Keeps | every feature: the goldens of S14 must pass on the Rust runner |
+| What cannot be read | asks, and is never allowed: a tool call that is stated and unreadable (`AskedCall::Unreadable`), and an input or any `_meta` whose read fails, as `Json::parse` does 128 levels deep or on `1e400`. An agent's `_meta` is a `Meta`, read one member at a time and without a `parse`, so nothing beside the member that decides can hide it. The runner's suite compares `allowed` against `ask` in the goldens, which S14's types leave out, and trims each word as the page's `textValue` does. For a line over 16 MiB the line reader gives its first 4 KiB to `AgentLine::too_long`: when they show a request, the runner answers that id with a refusal; when they do not, nobody can tell what waits, so the turn ends with a sentence that says the agent sent a line too long to read |
 | Fails today | the engine's suite, with no page running: a request outside the mandate is refused; a card stays open across a page reload and is answered once from either screen; the judge's automatic Allow leaves one `request_answer` line in the act log, carrying its `JudgedAllow` and with no second judge call; `get_concepts` asked on both roads (the tool server's tool behind the protocol runner's permission question, and the API runner's turn tool) gets one verdict, one judge call each; the person switches to Ask before every write in the middle of a turn, and the turn's next write gets a card, while a `JudgedAllow` made before the switch is refused at verify and its request becomes a card (today the page obeys the switch at once, `ask-permission.ts:120`, `:224`, `:234`); a narrowing between verify and do: the answer line is not written, the act settles "did not", and one card follows; a card made under the wider mandate gets no automatic answer after the narrowing; a turn after a restart starts under today's settings; Ask before every write switched on during an API runner turn narrows it at once (fixed on main by #4883, `7b27888588`, which makes each gate take a switch to on, `use-vault-agent.ts:209`; the test keeps it fixed in the engine); a conversation busy on a long write when the person narrows is narrowed at its next write and not ended; a revocation while another act holds the conversation's claim is not answered `busy`; a revocation with the act log unwritable runs, unrecorded, and its note line follows; each revocation of turn-engine.md 2.3.2 reaches every live turn before it returns (Q56); a vault write of the tool server reaches the judge on the first road only; a `request_answer` from the turn socket is refused even when the mandate names it. Thread count per conversation is 0 (Q17) |
 | Walk | each supported agent program, switch on, a full conversation with a permission card |
 | Rollback | the switch, per agent program |
@@ -996,3 +997,15 @@ pass the door (S10).
   codes otherwise conflict in four message files. `cargo fmt` does not follow a module a macro
   names, so the format check gives rustfmt those files. The register line of S10's acts, which takes
   an owner beside the reader, is S10's to add.
+- 2026-12-24: S14, as built. `turn-engine` holds the lines of the agent protocol and nothing uses it.
+  - The two directions are read in opposite ways. A line of Atlas with a member nobody planned is an
+    error. A line of an agent never is: a member of another shape reads as absent, an unknown kind is
+    kept, and the line stays beside what was read.
+  - The goldens also hold what the page made of each line, and the types must read the same. A list in
+    `wire_tests.rs` names the members they leave in the line.
+  - They found one thing the plan did not name: a text cut inside an emoji, which JavaScript writes and
+    `serde_json` refuses. The page shows such a line, so the types mend it.
+  - R-FLAG-3 moves to S16, which brings the first switch.
+  - A review before anything used the types found what the first goldens left out: the names an Allow
+    without a card rests on. They are recorded now. It also found that a member said twice erased
+    the object it was in, since `serde` refuses a struct for it where the page takes the last one.

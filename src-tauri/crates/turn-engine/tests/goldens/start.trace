@@ -1,0 +1,15 @@
+> {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{},"clientInfo":{"name":"ontology-atlas","title":"Ontology Atlas","version":"0.0.0"}}}
+< {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true,"promptCapabilities":{"image":true,"embeddedContext":true},"sessionCapabilities":{"list":{},"systemPrompt":{}}},"agentInfo":{"name":"stand-in","title":"Stand-in","version":"1.0.0"},"authMethods":[{"id":"sign-in","name":"Sign in","description":"Open the program and sign in"}]}}
+= {"answer":"initialize","takesSystemPrompt":true}
+> {"jsonrpc":"2.0","id":2,"method":"session/list","params":{"cwd":"/work/launch"}}
+< {"jsonrpc":"2.0","id":2,"result":{"sessions":[{"sessionId":"s0","cwd":"/work/launch","title":"무엇이 돈을 받나?","updatedAt":"2026-11-23T10:00:00.000Z"},{"sessionId":"s00","cwd":"/work/launch","title":null}],"nextCursor":null}}
+= {"answer":"session/list","result":[{"sessionId":"s0","cwd":"/work/launch","title":"무엇이 돈을 받나?","updatedAt":"2026-11-23T10:00:00.000Z"},{"sessionId":"s00","cwd":"/work/launch","title":null,"updatedAt":null}]}
+> {"jsonrpc":"2.0","id":3,"method":"session/new","params":{"cwd":"/work/launch","mcpServers":[{"name":"atlas-vault","command":"/opt/atlas/ontology-atlas-mcp","args":[],"env":[{"name":"OATLAS_VAULT","value":"/work/launch"},{"name":"OATLAS_WRITE_CONSENT","value":"on"}]},{"name":"tickets","command":"/opt/tickets/server","args":["--stdio"],"env":[{"name":"TICKETS_TOKEN","__atlasSecretRef":"connector:tickets:env:0"}]},{"type":"http","name":"designs","url":"https://designs.example/mcp","headers":[{"name":"X-Team","value":"atlas"}]}],"systemPrompt":{"mode":"append","content":[{"type":"text","text":"This folder is an Atlas map."}]},"_meta":{"claudeCode":{"options":{"sandbox":{"enabled":true}}}}}}
+< {"jsonrpc":"2.0","id":3,"result":{"sessionId":"s1","models":{"availableModels":[{"modelId":"large","name":"Large","description":"For long work"},{"modelId":"small","name":"Small"}],"currentModelId":"large"},"modes":{"availableModes":[{"id":"default","name":"Default","_meta":{"kind":"ask"}},{"id":"plan","name":"Plan"}],"currentModeId":"default"}}}
+= {"answer":"session/new","result":{"sessionId":"s1","choices":{"models":[{"id":"large","name":"Large","description":"For long work","metaKind":null,"meta":null},{"id":"small","name":"Small","description":null,"metaKind":null,"meta":null}],"currentModelId":"large","modes":[{"id":"default","name":"Default","description":null,"metaKind":"ask","meta":{"kind":"ask"}},{"id":"plan","name":"Plan","description":null,"metaKind":null,"meta":null}],"currentModeId":"default","unverifiedModeIds":["default"],"droppedModeCount":0}}}
+> {"jsonrpc":"2.0","id":4,"method":"session/set_model","params":{"sessionId":"s1","modelId":"small"}}
+< {"jsonrpc":"2.0","id":4,"result":{}}
+= {"answer":"session/set_model","result":true}
+> {"jsonrpc":"2.0","id":5,"method":"session/set_mode","params":{"sessionId":"s1","modeId":"plan"}}
+< {"jsonrpc":"2.0","id":5,"result":{}}
+= {"answer":"session/set_mode","result":true}
