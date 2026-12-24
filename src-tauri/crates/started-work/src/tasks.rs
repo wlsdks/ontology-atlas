@@ -8,13 +8,13 @@ use terminal_host::{Size, Terminals};
 use uuid::Uuid;
 
 use crate::answers::{
-    Left, LeftOut, Phase, Preview, Refusal, SetUp, StartAnswer, StartedTask, TaskTerminal,
-    TerminalKind, UnopenedAgent,
+    Agent, EndAnswer, LeftOut, Phase, Preview, Refusal, SetUp, StartAnswer, StartedTask,
+    TaskTerminal, TerminalKind, UnopenedAgent,
 };
 use crate::branch_name::{proposed, typed};
-use crate::git::{FindBase, Git, listed_folders};
+use crate::git::FindBase;
 use crate::making::{MOST_TIME, Made, make};
-use crate::project::{Project, granted_top, left_out};
+use crate::project::{Checkout, Project, left_out};
 use crate::terminals::{self, Conversation};
 
 /// The most a first message holds, in characters.
@@ -24,6 +24,8 @@ const LONGEST_TITLE: usize = 200;
 const PROJECT_KEPT: Duration = Duration::from_secs(5);
 /// How long an end of the app waits for a start to clear what it made.
 const STOP_WAIT: Duration = Duration::from_secs(6);
+/// How long End waits for a start to break off before it answers that it is stopping.
+const END_WAIT: Duration = Duration::from_secs(1);
 
 /// What the app knows and this crate asks.
 #[derive(Clone, Copy)]
@@ -42,6 +44,9 @@ pub struct Settings {
 /// What a person typed and pressed Start on.
 #[derive(Debug, Clone)]
 pub struct Ask {
+    /// The box it was typed in. One box starts one task, whose id this becomes, and starts again
+    /// only what failed.
+    pub id: Uuid,
     pub repository: PathBuf,
     pub message: String,
     /// The branch exactly as it was shown or typed; a taken one is refused. `None` takes the
@@ -68,6 +73,8 @@ struct Shared {
 #[derive(Default)]
 struct Held {
     tasks: Vec<Task>,
+    /// The ids of tasks that were ready once, which start nothing again.
+    taken_off: Vec<Uuid>,
     /// The project a person types a sentence for, as it was read a moment ago.
     read: Option<RecentRead>,
     is_over: bool,
@@ -81,6 +88,8 @@ struct RecentRead {
 
 struct Task {
     id: Uuid,
+    /// The id Claude Code knows its conversation by.
+    session: Uuid,
     repository: PathBuf,
     /// Tells one project from another, whichever worktree was asked in.
     shared: PathBuf,
@@ -94,8 +103,25 @@ struct Task {
     phase: Phase,
     set_up: Option<SetUp>,
     terminals: Vec<String>,
+    /// The terminal Continue opened last.
+    continued_in: Option<String>,
     /// An agent is being opened, so a second press opens none.
     is_opening: bool,
+    /// The person pressed End while the folder was made or the agent opened.
+    is_ending: bool,
+}
+
+/// Why a press on Start begins nothing.
+enum NotBegun {
+    Refused(Refusal),
+    /// Its box started a task before.
+    Started,
+}
+
+impl From<Refusal> for NotBegun {
+    fn from(why: Refusal) -> Self {
+        Self::Refused(why)
+    }
 }
 
 impl StartedWork {
@@ -168,78 +194,78 @@ impl StartedWork {
         let begun = self.begin(ask);
         let (project, making) = match begun {
             Ok(begun) => begun,
-            Err(why) => return StartAnswer::Refused { why },
+            Err(NotBegun::Refused(why)) => return StartAnswer::Refused { why },
+            Err(NotBegun::Started) => {
+                return self.answer(ask.id, |task| StartAnswer::AlreadyStarted { task });
+            }
         };
+        let id = making.id;
         let made = make(
             &project,
             &making.branch,
             self.most_time,
             (self.settings.environment)(),
-            &|| self.held().is_over,
+            &|| self.held().is_broken_off(id),
         );
         let (folder, set_up) = match made {
             Made::Ready { folder, set_up } => (folder, set_up),
-            Made::NotMade {
-                said,
-                timed_out,
-                left,
-            } => {
-                making.fail(&left);
-                return StartAnswer::Failed {
-                    said,
-                    timed_out,
-                    left,
-                };
+            Made::NotMade { ended, said, left } => {
+                making.fail(Phase::Failed { ended, said, left });
+                return self.answer(id, |task| StartAnswer::Failed { task });
             }
         };
-        let id = making.id;
         making.succeed(folder, set_up);
+        let opened = self.open_agent(id, ask.size, &Conversation::First);
         if self.held().is_over {
             return StartAnswer::Refused {
                 why: Refusal::Quitting,
             };
         }
-        let opened = self.open_agent(id, ask.size, &Conversation::First);
-        let Some(task) = self.row(id) else {
-            return StartAnswer::Refused {
-                why: Refusal::Quitting,
-            };
-        };
-        match opened {
+        self.answer(id, |task| match opened {
             Ok(_) => StartAnswer::Started { task },
             Err(why) => StartAnswer::WithoutAgent { task, why },
-        }
+        })
+    }
+
+    /// The answer about a task, unless the person took it off meanwhile.
+    fn answer(&self, id: Uuid, about: impl FnOnce(StartedTask) -> StartAnswer) -> StartAnswer {
+        let why = Refusal::Unknown;
+        self.row(id).map_or(StartAnswer::Refused { why }, about)
     }
 
     /// Everything that can be refused before anything is made, and the row that reserves the name.
-    fn begin(&self, ask: &Ask) -> Result<(Project, Making<'_>), Refusal> {
+    fn begin(&self, ask: &Ask) -> Result<(Project, Making<'_>), NotBegun> {
         let running = terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
+        self.held().check_box(ask.id)?;
         checked_message(&ask.message)?;
         if terminals::is_full(&running) {
             return Err(Refusal::TooManyTerminals {
                 most: terminal_host::MOST_TERMINALS,
-            });
+            }
+            .into());
         }
         let project = Project::read(&ask.repository, &self.settings)?;
         // A program is started with no NUL in what it is given, and a person sees none.
         let message = ask.message.replace('\0', "");
         let mut held = self.held();
         if held.is_over {
-            return Err(Refusal::Quitting);
+            return Err(Refusal::Quitting.into());
         }
+        // Another press in the same box may have come first while the project was read.
+        held.check_box(ask.id)?;
         let is_this_ask = |task: &&Task| {
             task.phase == Phase::Making
                 && task.shared == project.shared
                 && task.message.as_deref() == Some(&message)
         };
         if held.tasks.iter().any(|task| is_this_ask(&task)) {
-            return Err(Refusal::AlreadyStarting);
+            return Err(Refusal::AlreadyStarting.into());
         }
         let reserved = held.branches_being_made(&project.shared);
         let branch = chosen_branch(&project, &reserved, &message, ask.branch.as_deref())?;
-        let id = Uuid::new_v4();
-        held.tasks.push(Task {
-            id,
+        let task = Task {
+            id: ask.id,
+            session: Uuid::new_v4(),
             repository: project.top.clone(),
             shared: project.shared.clone(),
             title: title_of(&message),
@@ -251,13 +277,19 @@ impl StartedWork {
             phase: Phase::Making,
             set_up: None,
             terminals: Vec::new(),
+            continued_in: None,
             is_opening: false,
-        });
+            is_ending: false,
+        };
+        match held.find(ask.id) {
+            Some(failed) => *failed = task,
+            None => held.tasks.push(task),
+        }
         held.read = None;
         drop(held);
         let making = Making {
             work: self,
-            id,
+            id: ask.id,
             branch,
         };
         Ok((project, making))
@@ -268,8 +300,8 @@ impl StartedWork {
     pub fn continue_task(&self, id: Uuid, size: Size) -> Result<String, Refusal> {
         self.forget_sent_messages();
         self.check_folder(id)?;
-        self.claim_agent(id)?;
-        Ok(self.open_agent(id, size, &Conversation::Continue)?)
+        let conversation = self.claim_agent(id)?;
+        Ok(self.open_agent(id, size, &conversation)?)
     }
 
     /// The person's own shell in the task's folder.
@@ -281,7 +313,11 @@ impl StartedWork {
     }
 
     /// The place of the task's one agent, for the caller to fill: a second press finds it taken.
-    fn claim_agent(&self, id: Uuid) -> Result<(), Refusal> {
+    ///
+    /// A conversation cut off before Claude Code wrote anything of it can neither be resumed nor
+    /// begun: Claude Code knows no such conversation and calls its id used. So where Continue has
+    /// just failed and the message is still unsent, it begins under a new id.
+    fn claim_agent(&self, id: Uuid) -> Result<Conversation, Refusal> {
         let mut held = self.held();
         // Listed under the lock: a terminal opened since would be missing from an older list.
         let terminals = terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
@@ -293,7 +329,11 @@ impl StartedWork {
             return Err(Refusal::AgentRuns);
         }
         task.is_opening = true;
-        Ok(())
+        if !task.is_stuck(&terminals) {
+            return Ok(Conversation::Continue);
+        }
+        task.session = Uuid::new_v4();
+        Ok(Conversation::First)
     }
 
     fn open_agent(
@@ -302,25 +342,30 @@ impl StartedWork {
         size: Size,
         conversation: &Conversation,
     ) -> Result<String, UnopenedAgent> {
-        let (folder, message) = {
+        let _opening = Opening { work: self, id };
+        let (folder, session, message) = {
             let mut held = self.held();
-            let Some(task) = held.find(id) else {
-                return Err(UnopenedAgent::NoTerminal {
-                    reason: String::new(),
-                });
-            };
+            if held.is_broken_off(id) {
+                return Err(UnopenedAgent::Ended);
+            }
+            let task = held.find(id).ok_or(UnopenedAgent::Ended)?;
             let message = task.message.clone().unwrap_or_default();
-            (task.folder.clone(), message)
+            (task.folder.clone(), task.session, message)
         };
-        let opened = terminals::open_agent(&self.host, &folder, size, id, message, conversation);
+        let terminal =
+            terminals::open_agent(&self.host, &folder, size, session, message, conversation)?;
         let mut held = self.held();
-        if let Ok(terminal) = &opened {
-            held.own(id, terminal);
-        }
+        held.own(id, &terminal);
         if let Some(task) = held.find(id) {
-            task.is_opening = false;
+            let is_first = matches!(conversation, Conversation::First);
+            task.continued_in = (!is_first).then(|| terminal.clone());
         }
-        opened
+        if held.is_broken_off(id) {
+            drop(held);
+            let _ = self.host.end(&terminal);
+            return Err(UnopenedAgent::Ended);
+        }
+        Ok(terminal)
     }
 
     /// The folder of a task that can go on: still granted, still a worktree Git lists.
@@ -334,40 +379,62 @@ impl StartedWork {
                 Phase::Failed { .. } => return Err(Refusal::FolderGone),
             }
         };
-        let top = granted_top(&repository, &self.settings)?;
-        let git = Git::at(&top, (self.settings.environment)());
-        let listed = listed_folders(&git).ok_or(Refusal::NoRepository)?;
-        let is_there = listed.iter().any(|one| is_same_folder(&one.path, &folder));
+        let checkout = Checkout::granted(&repository, &self.settings)?;
+        let is_there = checkout
+            .folders
+            .iter()
+            .any(|one| is_same_folder(&one.path, &folder));
         is_there.then_some(folder).ok_or(Refusal::FolderGone)
     }
 
-    /// Ends the task's terminals and what runs in them; the folder and the branch stay. Returns how
-    /// many programs still run, `None` when the system did not say.
-    pub fn end(&self, id: Uuid) -> Result<Option<usize>, Refusal> {
-        let terminals = {
+    /// Ends the task's terminals and what runs in them; the folder and the branch stay. A start on
+    /// its way breaks off: it clears what it made of an unfinished folder and opens no agent.
+    pub fn end(&self, id: Uuid) -> Result<EndAnswer, Refusal> {
+        let (terminals, is_stopping) = {
             let mut held = self.held();
-            held.find(id).ok_or(Refusal::Unknown)?.terminals.clone()
+            let task = held.find(id).ok_or(Refusal::Unknown)?;
+            task.is_ending = task.is_on_its_way();
+            let is_on_its_way =
+                |held: &mut Held| held.find(id).is_some_and(|it| it.is_on_its_way());
+            let (mut held, _) = self
+                .held
+                .a_start_ended
+                .wait_timeout_while(held, END_WAIT, is_on_its_way)
+                .unwrap_or_else(PoisonError::into_inner);
+            let is_stopping = is_on_its_way(&mut held);
+            let task = held.find(id).ok_or(Refusal::Unknown)?;
+            (task.terminals.clone(), is_stopping)
         };
         let still_run = terminals.iter().map(|terminal| {
             // A terminal the host forgot has ended.
             self.host.end(terminal).unwrap_or(Some(0))
         });
-        Ok(still_run
+        let still_run = still_run
             .collect::<Vec<_>>()
             .into_iter()
-            .sum::<Option<usize>>())
+            .sum::<Option<usize>>();
+        if is_stopping {
+            return Ok(EndAnswer::Stopping);
+        }
+        Ok(EndAnswer::Over { still_run })
     }
 
     /// Forgets the task and its message. The folder and the branch stay.
     pub fn take_off(&self, id: Uuid) -> Result<(), Refusal> {
-        let row = self.row(id).ok_or(Refusal::Unknown)?;
-        if row.phase == Phase::Making {
+        let mut held = self.held();
+        let terminals = terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
+        let task = held.find(id).ok_or(Refusal::Unknown)?;
+        if task.is_on_its_way() {
             return Err(Refusal::Busy);
         }
+        let row = task.row(&terminals);
         if row.terminals.iter().any(|terminal| terminal.is_running) {
             return Err(Refusal::TerminalsRun);
         }
-        self.held().tasks.retain(|task| task.id != id);
+        if row.phase == Phase::Ready {
+            held.taken_off.push(id);
+        }
+        held.tasks.retain(|task| task.id != id);
         Ok(())
     }
 
@@ -392,7 +459,7 @@ impl StartedWork {
             held.tasks
                 .iter()
                 .filter(is_waiting)
-                .map(|task| task.id)
+                .map(|task| task.session)
                 .collect()
         };
         if waiting.is_empty() {
@@ -400,7 +467,7 @@ impl StartedWork {
         }
         let begun = (self.settings.have_begun)(&waiting);
         for task in &mut self.held().tasks {
-            if begun.contains(&task.id) {
+            if begun.contains(&task.session) {
                 task.message = None;
             }
         }
@@ -411,7 +478,7 @@ impl StartedWork {
     pub fn stop(&self) {
         let mut held = self.held();
         held.is_over = true;
-        let is_making = |held: &mut Held| held.tasks.iter().any(|task| task.phase == Phase::Making);
+        let is_making = |held: &mut Held| held.tasks.iter().any(Task::is_on_its_way);
         drop(
             self.held
                 .a_start_ended
@@ -477,17 +544,28 @@ impl Making<'_> {
         }
     }
 
-    /// The row stays where it names something that is still there.
-    fn fail(self, left: &Left) {
-        if let Some(task) = self
-            .work
-            .held()
-            .find(self.id)
-            .filter(|_| !left.is_nothing())
-        {
-            task.phase = Phase::Failed { left: left.clone() };
-            task.message = None;
+    /// The row stays with its message, which exists nowhere else.
+    fn fail(self, phase: Phase) {
+        if let Some(task) = self.work.held().find(self.id) {
+            task.phase = phase;
+            task.is_ending = false;
         }
+    }
+}
+
+/// The time in which an agent is opened for a task, however it ends.
+struct Opening<'a> {
+    work: &'a StartedWork,
+    id: Uuid,
+}
+
+impl Drop for Opening<'_> {
+    fn drop(&mut self) {
+        if let Some(task) = self.work.held().find(self.id) {
+            task.is_opening = false;
+            task.is_ending = false;
+        }
+        self.work.held.a_start_ended.notify_all();
     }
 }
 
@@ -507,6 +585,25 @@ impl Held {
         self.tasks.iter_mut().find(|task| task.id == id)
     }
 
+    /// One box starts one task. Only a failed one makes room for another try.
+    fn check_box(&mut self, id: Uuid) -> Result<(), NotBegun> {
+        if self.taken_off.contains(&id) {
+            return Err(Refusal::Unknown.into());
+        }
+        match self.find(id) {
+            Some(Task {
+                phase: Phase::Making | Phase::Ready,
+                ..
+            }) => Err(NotBegun::Started),
+            Some(_) | None => Ok(()),
+        }
+    }
+
+    /// Whether the start or the Continue of this task is to go no further.
+    fn is_broken_off(&mut self, id: Uuid) -> bool {
+        self.is_over || self.find(id).is_some_and(|task| task.is_ending)
+    }
+
     fn own(&mut self, id: Uuid, terminal: &str) {
         if let Some(task) = self.find(id) {
             task.terminals.push(terminal.to_string());
@@ -523,6 +620,21 @@ impl Held {
 }
 
 impl Task {
+    /// Its folder is being made or its agent opened.
+    fn is_on_its_way(&self) -> bool {
+        self.phase == Phase::Making || self.is_opening
+    }
+
+    /// Continue has just failed, by the status Claude Code gives when it refuses, and nothing shows
+    /// that the message ever arrived.
+    fn is_stuck(&self, all: &[TaskTerminal]) -> bool {
+        const REFUSED: Option<Agent> = Some(Agent::Ended { status: 1 });
+        let last = all
+            .iter()
+            .find(|one| Some(&one.id) == self.continued_in.as_ref());
+        self.message.is_some() && last.is_some_and(|last| last.agent == REFUSED)
+    }
+
     fn row(&self, all: &[TaskTerminal]) -> StartedTask {
         let own = |id: &String| {
             let terminal = all.iter().find(|terminal| terminal.id == *id)?;
@@ -532,6 +644,7 @@ impl Task {
         let terminals: Vec<TaskTerminal> = self.terminals.iter().filter_map(own).collect();
         StartedTask {
             id: self.id,
+            session: self.session,
             repository: self.repository.clone(),
             title: self.title.clone(),
             branch: self.branch.clone(),
@@ -544,6 +657,10 @@ impl Task {
                 && !self.is_opening
                 && !terminals.iter().any(terminals::holds_agent),
             holds_message: self.message.is_some(),
+            unsent: self
+                .message
+                .clone()
+                .filter(|_| matches!(self.phase, Phase::Failed { .. })),
             terminals,
         }
     }
@@ -569,6 +686,7 @@ mod elsewhere_tests {
         let work = StartedWork::new(settings, Terminals::default());
         let why = Refusal::NotSupportedHere;
         let ask = Ask {
+            id: Uuid::nil(),
             repository: PathBuf::from("/"),
             message: "work".into(),
             branch: None,

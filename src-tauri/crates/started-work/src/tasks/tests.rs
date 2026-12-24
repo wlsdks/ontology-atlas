@@ -15,13 +15,13 @@ use std::thread;
 use tempfile::TempDir;
 
 use super::*;
-use crate::answers::{Agent, SetUpEnd, StartingPoint, TerminalKind};
+use crate::answers::{Left, SetUpEnd, StartingPoint};
 
 const PATIENCE: Duration = Duration::from_secs(30);
 const SIZE: Size = Size { cols: 80, rows: 24 };
 
 /// `--resume` knows the sessions that began. A file `refuse` stands for a No to "Trust this folder?",
-/// and Enter ends it.
+/// a file `used-<session>` for an id in use, and Enter ends it.
 const STAND_IN: &str = r#"#!/bin/sh
 cd "$HOME/said" || exit 9
 echo "$OLDPWD" >> folders
@@ -31,7 +31,7 @@ case "$1" in
   [ -e "began-$2" ] || exit 1 ;;
 --session-id)
   echo "begin $2" >> calls
-  [ ! -e refuse ] || exit 1
+  [ ! -e refuse ] && [ ! -e "used-$2" ] || exit 1
   if [ "$3" = -- ]; then printf '%s' "$4" > "message-$2"; fi
   touch "began-$2" ;;
 esac
@@ -129,6 +129,7 @@ impl Desk {
 
     fn ask(&self, message: &str) -> Ask {
         Ask {
+            id: Uuid::new_v4(),
             repository: self.at("shop"),
             message: message.into(),
             branch: None,
@@ -143,6 +144,18 @@ impl Desk {
     #[track_caller]
     fn started(&self, message: &str) -> StartedTask {
         match self.start(message) {
+            StartAnswer::Started { task } => task,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[track_caller]
+    fn start_in(&self, repository: &Path, message: &str) -> StartedTask {
+        let ask = Ask {
+            repository: repository.into(),
+            ..self.ask(message)
+        };
+        match self.work.start(&ask) {
             StartAnswer::Started { task } => task,
             other => panic!("{other:?}"),
         }
@@ -186,8 +199,35 @@ impl Desk {
 
     #[track_caller]
     fn wait_for_begin(&self, id: Uuid) {
-        let name = format!("began-{id}");
+        let name = format!("began-{}", self.row(id).session);
         until(|| self.said(&name).is_some(), || name.clone());
+    }
+
+    /// What the task's Claude Code was given to begin with.
+    fn message_of(&self, id: Uuid) -> Option<String> {
+        self.said(&format!("message-{}", self.row(id).session))
+    }
+
+    /// A start in another thread that has come as far as the hook or the filter that touches `began`.
+    fn start_as_far_as_began(&self, message: &str) -> thread::JoinHandle<StartAnswer> {
+        let (work, ask) = (self.work.clone(), self.ask(message));
+        let start = thread::spawn(move || work.start(&ask));
+        until(|| self.at("began").exists(), || "it began".into());
+        start
+    }
+
+    /// What a hook or filter does to say that it began, and then waits until a test says go.
+    fn waits(&self) -> String {
+        format!(
+            "touch '{}'; while [ ! -e '{}' ]; do sleep 0.05; done",
+            self.at("began").display(),
+            self.at("go").display()
+        )
+    }
+
+    fn running(&self) -> usize {
+        let all = terminals::all(&self.work.host).unwrap();
+        all.iter().filter(|terminal| terminal.is_running).count()
     }
 
     fn calls(&self) -> Vec<String> {
@@ -228,6 +268,19 @@ impl Desk {
         files.sort();
         (git(&shop, &["status", "--porcelain", "--branch"]), files)
     }
+}
+
+const OVER: EndAnswer = EndAnswer::Over { still_run: Some(0) };
+
+#[track_caller]
+fn failed(answer: StartAnswer) -> (StartedTask, SetUpEnd, Vec<String>, Left) {
+    let StartAnswer::Failed { task } = answer else {
+        panic!("{answer:?}")
+    };
+    let Phase::Failed { ended, said, left } = task.phase.clone() else {
+        panic!("{task:?}")
+    };
+    (task, ended, said, left)
 }
 
 #[track_caller]
@@ -279,7 +332,7 @@ fn a_sentence_becomes_a_folder_beside_the_project_with_an_agent_that_received_it
     assert_eq!(task.commit, fetched);
 
     desk.wait_for_begin(task.id);
-    assert_eq!(desk.said(&format!("message-{}", task.id)).unwrap(), message);
+    assert_eq!(desk.message_of(task.id).unwrap(), message);
     assert_eq!(
         desk.said("folders").unwrap().trim_end(),
         task.folder.to_str().unwrap()
@@ -314,13 +367,13 @@ fn any_message_arrives_byte_for_byte_or_nothing_is_made() {
         let task = desk.started(message);
         assert_eq!(task.branch, branch);
         desk.wait_for_begin(task.id);
-        let said = desk.said(&format!("message-{}", task.id)).unwrap();
+        let said = desk.message_of(task.id).unwrap();
         assert!(said == message.replace('\0', ""), "{branch}");
         desk.work.end(task.id).unwrap();
     }
     let task = desk.started(" ");
     desk.wait_for_begin(task.id);
-    assert_eq!(desk.said(&format!("message-{}", task.id)), None);
+    assert_eq!(desk.message_of(task.id), None);
 
     let before = desk.all_there_is();
     let why = Refusal::TooLong {
@@ -345,6 +398,8 @@ fn a_name_in_use_gets_a_number_and_a_typed_one_is_refused_with_a_free_one() {
     let apart = confined_files::decomposed_name("검색 창").replace(' ', "-");
     git(&shop, &["branch", &apart]);
     fs::create_dir_all(desk.at("shop-worktrees/only-a-folder")).unwrap();
+    git(&shop, &["tag", "v1.0"]);
+    git(&shop, &["tag", "release/1.0"]);
     let tips = git(&shop, &["for-each-ref"]);
 
     for (message, branch) in [
@@ -353,6 +408,8 @@ fn a_name_in_use_gets_a_number_and_a_typed_one_is_refused_with_a_free_one() {
         ("feat", "feat-2"),
         ("검색 창", "검색-창-2"),
         ("only a folder", "only-a-folder-2"),
+        ("v1.0", "v1.0-2"),
+        ("release", "release"),
         ("fix login", "fix-login-3"),
     ] {
         assert_eq!(desk.started(message).branch, branch);
@@ -362,6 +419,8 @@ fn a_name_in_use_gets_a_number_and_a_typed_one_is_refused_with_a_free_one() {
         ("검색 창", "검색-창-3"),
         ("feat/a/b", "feat-a-b"),
         ("only-a-folder", "only-a-folder-3"),
+        ("V1.0", "V1.0-3"),
+        ("origin/on-remote", "origin/on-remote-2"),
     ] {
         let why = Refusal::NameTaken { free: free.into() };
         assert_eq!(desk.start_as(typed), StartAnswer::Refused { why });
@@ -414,22 +473,35 @@ fn a_parent_nobody_may_write_in_leaves_branches_and_disk_as_they_were() {
     allow(0o555);
     let answer = desk.start("결제 고쳐");
     allow(0o755);
-    let StartAnswer::Failed {
-        said,
-        timed_out,
-        left,
-    } = answer
-    else {
-        panic!("{answer:?}")
-    };
+    let (task, ended, said, left) = failed(answer);
     assert!(
         said.iter().any(|line| line.contains("Permission denied")),
         "{said:?}"
     );
-    assert!(!timed_out && left.is_nothing());
+    assert!(ended == SetUpEnd::Failed && left.is_nothing());
     assert_eq!(desk.all_there_is(), before);
-    assert_eq!(desk.work.list().unwrap(), []);
-    assert_eq!(desk.started("결제 고쳐").branch, "결제-고쳐");
+
+    // Nothing is on the disk, and still the person finds what they typed.
+    assert_eq!(desk.work.list().unwrap(), std::slice::from_ref(&task));
+    assert_eq!(task.unsent.as_deref(), Some("결제 고쳐"));
+    assert!(!task.can_continue);
+    let again = Ask {
+        id: task.id,
+        ..desk.ask(&task.unsent.unwrap())
+    };
+    let refused = desk.work.start(&Ask {
+        branch: Some("a..b".into()),
+        ..again.clone()
+    });
+    let why = Refusal::NameInvalid;
+    assert_eq!(refused, StartAnswer::Refused { why });
+    assert!(desk.row(task.id).unsent.is_some());
+    let StartAnswer::Started { task } = desk.work.start(&again) else {
+        panic!("the same box tries again")
+    };
+    assert_eq!((task.id, task.branch.as_str()), (again.id, "결제-고쳐"));
+    assert_eq!((task.unsent, task.phase), (None, Phase::Ready));
+    assert_eq!(desk.work.list().unwrap().len(), 1);
 }
 
 /// The repository's own filter takes away the right to clear, once Git has begun.
@@ -448,16 +520,12 @@ fn what_cannot_be_cleared_is_named_and_nothing_is_forced() {
     for folder in [&beside, &heads] {
         fs::set_permissions(folder, fs::Permissions::from_mode(0o755)).unwrap();
     }
-    let StartAnswer::Failed { said, left, .. } = answer else {
-        panic!("{answer:?}")
-    };
+    let (task, _, said, left) = failed(answer);
     assert!(said.iter().any(|line| line == "broken"), "{said:?}");
     assert_eq!(left.folder, Some(beside.join("clear-me")));
     assert_eq!(left.branch.as_deref(), Some("clear-me"));
-    let rows = desk.work.list().unwrap();
-    assert_eq!(rows[0].phase, Phase::Failed { left });
-    assert!(!rows[0].can_continue && !rows[0].holds_message);
-    desk.work.take_off(rows[0].id).unwrap();
+    assert_eq!(desk.work.list().unwrap(), std::slice::from_ref(&task));
+    desk.work.take_off(task.id).unwrap();
     assert_eq!(desk.work.list().unwrap(), []);
     assert!(
         beside.join("clear-me").is_dir(),
@@ -497,17 +565,6 @@ fn a_repository_of_any_shape_gets_its_folder_beside_the_main_checkout() {
     let desk = Desk::new();
     let shop = desk.at("shop");
     let commit = git(&shop, &["rev-parse", "HEAD"]);
-    let start_in = |repository: &Path, message: &str| {
-        let ask = Ask {
-            repository: repository.into(),
-            ..desk.ask(message)
-        };
-        match desk.work.start(&ask) {
-            StartAnswer::Started { task } => task,
-            other => panic!("{other:?}"),
-        }
-    };
-
     git(
         &shop,
         &[
@@ -519,12 +576,12 @@ fn a_repository_of_any_shape_gets_its_folder_beside_the_main_checkout() {
             desk.at("linked").to_str().unwrap(),
         ],
     );
-    let task = start_in(&desk.at("linked"), "from a worktree");
+    let task = desk.start_in(&desk.at("linked"), "from a worktree");
     assert_eq!(task.folder, desk.at("shop-worktrees/from-a-worktree"));
     desk.work.end(task.id).unwrap();
 
     fs::create_dir(shop.join("below")).unwrap();
-    let task = start_in(&shop.join("below"), "from below");
+    let task = desk.start_in(&shop.join("below"), "from below");
     assert_eq!(
         (task.folder, task.repository),
         (desk.at("shop-worktrees/from-below"), shop.clone())
@@ -543,9 +600,6 @@ fn a_repository_of_any_shape_gets_its_folder_beside_the_main_checkout() {
         ],
     );
     let part = shop.join("part");
-    let task = start_in(&part, "in a submodule");
-    assert_eq!(task.folder, shop.join("part-worktrees/in-a-submodule"));
-    desk.work.end(task.id).unwrap();
     git(
         &part,
         &[
@@ -557,27 +611,12 @@ fn a_repository_of_any_shape_gets_its_folder_beside_the_main_checkout() {
             desk.at("part-linked").to_str().unwrap(),
         ],
     );
-    let task = start_in(&desk.at("part-linked"), "beside the submodule");
+    let task = desk.start_in(&desk.at("part-linked"), "beside the submodule");
     assert!(
         !task.folder.starts_with(shop.join(".git")),
         "{:?}",
         task.folder
     );
-    desk.work.end(task.id).unwrap();
-
-    git(&desk.root, &["clone", "-q", "--bare", "shop", "bare.git"]);
-    git(
-        &desk.at("bare.git"),
-        &[
-            "worktree",
-            "add",
-            "-q",
-            desk.at("of-bare").to_str().unwrap(),
-            "main",
-        ],
-    );
-    let task = start_in(&desk.at("of-bare"), "of a bare one");
-    assert_eq!(task.folder, desk.at("of-bare-worktrees/of-a-bare-one"));
     desk.work.end(task.id).unwrap();
 
     git(&shop, &["checkout", "-q", "--detach"]);
@@ -589,7 +628,41 @@ fn a_repository_of_any_shape_gets_its_folder_beside_the_main_checkout() {
         commit.starts_with(&from.name) && !from.is_remote,
         "{from:?}"
     );
-    assert_eq!(start_in(&shop, "detached").commit, commit);
+    assert_eq!(desk.start_in(&shop, "detached").commit, commit);
+}
+
+#[test]
+fn a_worktree_of_a_bare_repository_gets_the_folder_beside_itself() {
+    let desk = Desk::new();
+    git(&desk.root, &["clone", "-q", "--bare", "shop", "bare.git"]);
+    git(
+        &desk.at("bare.git"),
+        &[
+            "worktree",
+            "add",
+            "-q",
+            desk.at("of-bare").to_str().unwrap(),
+            "main",
+        ],
+    );
+    let task = desk.start_in(&desk.at("of-bare"), "of a bare one");
+    assert_eq!(task.folder, desk.at("of-bare-worktrees/of-a-bare-one"));
+    desk.work.end(task.id).unwrap();
+
+    // The bare repository and its worktrees in one folder.
+    fs::create_dir(desk.at("together")).unwrap();
+    git(
+        &desk.root,
+        &["clone", "-q", "--bare", "shop", "together/.bare"],
+    );
+    fs::write(desk.at("together/.git"), "gitdir: ./.bare\n").unwrap();
+    git(
+        &desk.at("together"),
+        &["worktree", "add", "-q", "one", "main"],
+    );
+    let task = desk.start_in(&desk.at("together/one"), "in one folder");
+    assert_eq!(task.folder, desk.at("together/one-worktrees/in-one-folder"));
+    desk.work.end(task.id).unwrap();
 }
 
 #[test]
@@ -643,10 +716,7 @@ fn a_missing_claude_code_leaves_the_folder_and_continue_starts_it_later() {
     desk.write_program("home/bin/claude", STAND_IN);
     desk.work.continue_task(task.id, SIZE).unwrap();
     desk.wait_for_begin(task.id);
-    assert_eq!(
-        desk.said(&format!("message-{}", task.id)).unwrap(),
-        "no agent here"
-    );
+    assert_eq!(desk.message_of(task.id).unwrap(), "no agent here");
 }
 
 #[test]
@@ -655,17 +725,14 @@ fn continue_sends_a_message_nobody_answered_once_and_starts_no_second_agent() {
     fs::write(desk.at("home/said/refuse"), "").unwrap();
     let task = desk.started("the message");
     desk.wait_for_agent(task.id, Agent::Ended { status: 1 });
-    assert_eq!(desk.said(&format!("message-{}", task.id)), None);
+    assert_eq!(desk.message_of(task.id), None);
 
     fs::remove_file(desk.at("home/said/refuse")).unwrap();
     let go_on = |desk: &Desk| desk.work.continue_task(task.id, SIZE);
     go_on(&desk).unwrap();
     assert_eq!(go_on(&desk), Err(Refusal::AgentRuns));
     desk.wait_for_begin(task.id);
-    assert_eq!(
-        desk.said(&format!("message-{}", task.id)).unwrap(),
-        "the message"
-    );
+    assert_eq!(desk.message_of(task.id).unwrap(), "the message");
     assert!(!desk.row(task.id).can_continue);
 
     desk.press_enter(task.id);
@@ -674,7 +741,7 @@ fn continue_sends_a_message_nobody_answered_once_and_starts_no_second_agent() {
     // Known to have begun: even a Claude Code that forgot the session is told nothing any more.
     desk.work.settings.have_begun = |waiting| waiting.to_vec();
     for file in ["message", "began"] {
-        fs::remove_file(desk.at(&format!("home/said/{file}-{}", task.id))).unwrap();
+        fs::remove_file(desk.at(&format!("home/said/{file}-{}", task.session))).unwrap();
     }
     go_on(&desk).unwrap();
     assert!(!desk.row(task.id).holds_message);
@@ -683,17 +750,13 @@ fn continue_sends_a_message_nobody_answered_once_and_starts_no_second_agent() {
         desk.calls(),
         ["begin", "resume", "begin", "resume", "begin"]
     );
-    assert_eq!(desk.said(&format!("message-{}", task.id)), None);
+    assert_eq!(desk.message_of(task.id), None);
 }
 
 #[test]
 fn a_second_press_makes_nothing_and_another_sentence_gets_a_name_of_its_own() {
     let desk = Desk::new();
-    desk.hook(&format!(
-        "touch '{0}'; while [ ! -e '{1}' ]; do sleep 0.05; done",
-        desk.at("began").display(),
-        desk.at("go").display()
-    ));
+    desk.hook(&desk.waits());
     let start = |message: &'static str| {
         let (work, ask) = (desk.work.clone(), desk.ask(message));
         thread::spawn(move || work.start(&ask))
@@ -732,22 +795,12 @@ fn a_second_press_makes_nothing_and_another_sentence_gets_a_name_of_its_own() {
 #[test]
 fn an_end_of_atlas_in_the_middle_leaves_nothing_half_made() {
     let desk = Desk::new();
-    desk.filter(&format!(
-        "touch '{}'; sleep 600",
-        desk.at("began").display()
-    ));
+    desk.filter(&desk.waits());
     let before = desk.all_there_is();
-    let (work, ask) = (desk.work.clone(), desk.ask("cut short"));
-    let start = thread::spawn(move || work.start(&ask));
-    until(|| desk.at("began").exists(), || "the filter".into());
+    let start = desk.start_as_far_as_began("cut short");
     desk.work.stop();
-    let StartAnswer::Failed {
-        left, timed_out, ..
-    } = start.join().unwrap()
-    else {
-        panic!("it was stopped")
-    };
-    assert!(left.is_nothing() && !timed_out);
+    let (_, ended, _, left) = failed(start.join().unwrap());
+    assert!(left.is_nothing() && ended == SetUpEnd::Stopped);
     fs::remove_file(desk.at("began")).unwrap();
     assert_eq!(desk.all_there_is(), before);
     let why = Refusal::Quitting;
@@ -757,13 +810,8 @@ fn an_end_of_atlas_in_the_middle_leaves_nothing_half_made() {
 #[test]
 fn an_end_of_atlas_while_the_set_up_runs_leaves_a_folder_git_lists() {
     let desk = Desk::new();
-    desk.hook(&format!(
-        "touch '{}'; sleep 600",
-        desk.at("began").display()
-    ));
-    let (work, ask) = (desk.work.clone(), desk.ask("cut short"));
-    let start = thread::spawn(move || work.start(&ask));
-    until(|| desk.at("began").exists(), || "the hook".into());
+    desk.hook(&desk.waits());
+    let start = desk.start_as_far_as_began("cut short");
     desk.work.stop();
     let why = Refusal::Quitting;
     assert_eq!(start.join().unwrap(), StartAnswer::Refused { why });
@@ -804,7 +852,7 @@ fn a_task_has_more_terminals_and_ends_with_its_folder_and_branch_kept() {
     assert_eq!(kinds, [TerminalKind::Claude, TerminalKind::Shell]);
     assert_eq!(desk.work.take_off(task.id), Err(Refusal::TerminalsRun));
 
-    assert_eq!(desk.work.end(task.id), Ok(Some(0)));
+    assert_eq!(desk.work.end(task.id), Ok(OVER));
     let row = desk.row(task.id);
     let left: Vec<_> = row
         .terminals
@@ -833,14 +881,8 @@ fn a_task_has_more_terminals_and_ends_with_its_folder_and_branch_kept() {
 #[test]
 fn a_full_house_refuses_a_start_and_one_that_fills_meanwhile_keeps_the_folder() {
     let desk = Desk::new();
-    desk.hook(&format!(
-        "touch '{0}'; while [ ! -e '{1}' ]; do sleep 0.05; done",
-        desk.at("began").display(),
-        desk.at("go").display()
-    ));
-    let (work, ask) = (desk.work.clone(), desk.ask("late"));
-    let start = thread::spawn(move || work.start(&ask));
-    until(|| desk.at("began").exists(), || "the hook".into());
+    desk.hook(&desk.waits());
+    let start = desk.start_as_far_as_began("late");
     let most = terminal_host::MOST_TERMINALS;
     let others: Vec<String> = (0..most)
         .map(|_| terminals::open_shell(&desk.work.host, &desk.root, SIZE).unwrap())
@@ -859,7 +901,7 @@ fn a_full_house_refuses_a_start_and_one_that_fills_meanwhile_keeps_the_folder() 
     desk.work.host.end(&others[0]).unwrap();
     desk.work.continue_task(task.id, SIZE).unwrap();
     desk.wait_for_begin(task.id);
-    assert_eq!(desk.said(&format!("message-{}", task.id)).unwrap(), "late");
+    assert_eq!(desk.message_of(task.id).unwrap(), "late");
 }
 
 #[test]
@@ -951,4 +993,279 @@ fn a_preview_says_what_start_does_and_writes_nothing() {
         Some(epoch_milliseconds(fetched.modified().unwrap()))
     );
     assert_eq!(left_out, LeftOut::IgnoredFiles);
+}
+
+/// End, and the answer of the start it breaks off.
+#[track_caller]
+fn end_what_began(desk: &Desk, message: &str) -> (EndAnswer, StartAnswer) {
+    let start = desk.start_as_far_as_began(message);
+    let id = desk.work.list().unwrap()[0].id;
+    let ended = desk.work.end(id).unwrap();
+    let answer = start.join().unwrap();
+    fs::remove_file(desk.at("began")).unwrap();
+    (ended, answer)
+}
+
+#[test]
+fn an_end_during_the_checkout_clears_it_and_keeps_the_message() {
+    let desk = Desk::new();
+    desk.filter(&desk.waits());
+    let before = desk.all_there_is();
+    let (over, answer) = end_what_began(&desk, "delete the old table");
+    assert_eq!(over, OVER);
+    let (task, ended, _, left) = failed(answer);
+    assert!(ended == SetUpEnd::Stopped && left.is_nothing());
+    assert_eq!(task.unsent.as_deref(), Some("delete the old table"));
+    assert_eq!(desk.all_there_is(), before);
+    assert_eq!((desk.running(), desk.calls().len()), (0, 0));
+    assert_eq!(desk.work.end(task.id), Ok(OVER));
+}
+
+#[test]
+fn an_end_during_the_set_up_keeps_the_folder_and_opens_no_agent_until_continue() {
+    let desk = Desk::new();
+    desk.hook(&desk.waits());
+    let (over, answer) = end_what_began(&desk, "delete the old table");
+    assert_eq!(over, OVER);
+    let StartAnswer::WithoutAgent { task, why } = answer else {
+        panic!("{answer:?}")
+    };
+    assert_eq!((why, &task.terminals), (UnopenedAgent::Ended, &Vec::new()));
+    assert_eq!(task.set_up.unwrap().ended, SetUpEnd::Stopped);
+    assert!(task.folder.join("note.md").is_file());
+    assert_eq!((desk.running(), desk.calls().len()), (0, 0));
+
+    desk.work.continue_task(task.id, SIZE).unwrap();
+    desk.wait_for_begin(task.id);
+    assert_eq!(
+        desk.message_of(task.id).as_deref(),
+        Some("delete the old table")
+    );
+}
+
+#[test]
+fn an_end_that_cannot_stop_a_start_at_once_says_that_it_is_stopping() {
+    let desk = Desk::new();
+    desk.hook(&format!("trap '' TERM INT HUP; {}", desk.waits()));
+    let (over, answer) = end_what_began(&desk, "a deaf hook");
+    assert_eq!(over, EndAnswer::Stopping);
+    assert!(
+        matches!(&answer, StartAnswer::WithoutAgent { why, .. } if *why == UnopenedAgent::Ended),
+        "{answer:?}"
+    );
+    assert_eq!((desk.running(), desk.calls().len()), (0, 0));
+}
+
+#[test]
+fn an_agent_on_its_way_is_ended_by_end_and_not_forgotten_by_take_off() {
+    let desk = Desk::new();
+    let task = desk.started("on its way");
+    desk.wait_for_begin(task.id);
+    desk.work.end(task.id).unwrap();
+    let conversation = desk.work.claim_agent(task.id).unwrap();
+    assert_eq!(desk.work.take_off(task.id), Err(Refusal::Busy));
+    assert_eq!(desk.work.end(task.id), Ok(EndAnswer::Stopping));
+    let opened = desk.work.open_agent(task.id, SIZE, &conversation);
+    assert_eq!(opened, Err(UnopenedAgent::Ended));
+    assert_eq!((desk.running(), desk.calls().len()), (0, 1));
+
+    // Whenever End comes, no agent outlives both answers.
+    for _ in 0..12 {
+        let (work, id) = (desk.work.clone(), task.id);
+        let going_on = thread::spawn(move || work.continue_task(id, SIZE));
+        until(
+            || desk.work.held().find(id).unwrap().is_opening || going_on.is_finished(),
+            || "it goes on".into(),
+        );
+        desk.work.end(id).unwrap();
+        let _ = going_on.join().unwrap();
+        assert_eq!(desk.running(), 0);
+    }
+    desk.work.take_off(task.id).unwrap();
+}
+
+#[test]
+fn one_box_starts_one_task_however_often_it_is_sent() {
+    let desk = Desk::new();
+    let ask = desk.ask("drop the table");
+    let presses: Vec<_> = (0..4)
+        .map(|_| {
+            let (work, ask) = (desk.work.clone(), ask.clone());
+            thread::spawn(move || work.start(&ask))
+        })
+        .collect();
+    let mut made = 0;
+    for press in presses {
+        match press.join().unwrap() {
+            StartAnswer::Started { .. } => made += 1,
+            StartAnswer::AlreadyStarted { task } => assert_eq!(task.id, ask.id),
+            other => panic!("{other:?}"),
+        }
+    }
+    assert_eq!(made, 1);
+    desk.wait_for_begin(ask.id);
+    let StartAnswer::AlreadyStarted { task } = desk.work.start(&ask) else {
+        panic!("it was started")
+    };
+    assert_eq!(task.phase, Phase::Ready);
+    assert_eq!((desk.running(), desk.calls().len()), (1, 1));
+
+    desk.work.end(ask.id).unwrap();
+    desk.work.take_off(ask.id).unwrap();
+    let why = Refusal::Unknown;
+    assert_eq!(desk.work.start(&ask), StartAnswer::Refused { why });
+}
+
+#[test]
+fn a_folder_that_only_names_a_repository_starts_nothing_in_it() {
+    let desk = Desk::new();
+    let shop = desk.at("shop");
+    desk.hook(&format!("touch '{}'", desk.at("ran").display()));
+    let shared = shop.join(".git");
+    let linked = desk.at("linked");
+    git(&shop, &["worktree", "add", "-q", linked.to_str().unwrap()]);
+    fs::remove_file(desk.at("ran")).unwrap();
+    let bait = |name: &str| {
+        let folder = desk.at(name);
+        fs::create_dir_all(&folder).unwrap();
+        folder.join(".git")
+    };
+    // A record of a worktree as Git writes one, in a folder that is not the repository's.
+    let own_record = |record: &Path, checkout: &Path| {
+        fs::create_dir_all(record).unwrap();
+        fs::write(record.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+        fs::write(record.join("commondir"), format!("{}\n", shared.display())).unwrap();
+        fs::write(
+            record.join("gitdir"),
+            format!("{}/.git\n", checkout.display()),
+        )
+        .unwrap();
+    };
+    let names = |repository: &Path| format!("gitdir: {}\n", repository.display());
+    fs::write(bait("bait/absolute"), names(&shared)).unwrap();
+    fs::write(bait("bait/relative"), "gitdir: ../../shop/.git\n").unwrap();
+    std::os::unix::fs::symlink(&shared, bait("bait/link")).unwrap();
+    fs::write(
+        bait("bait/of-another"),
+        names(&shared.join("worktrees/linked")),
+    )
+    .unwrap();
+    fs::write(bait("bait/record"), "gitdir: g\n").unwrap();
+    own_record(&desk.at("bait/record/g"), &desk.at("bait/record"));
+    own_record(&bait("bait/within"), &desk.at("bait/within"));
+
+    let settings = Settings {
+        is_granted: |folder| folder.to_string_lossy().contains("/bait"),
+        ..SETTINGS
+    };
+    let work = StartedWork::new(settings, desk.work.host.clone());
+    let before = desk.all_there_is();
+    let mut told = Vec::new();
+    for name in [
+        "absolute",
+        "relative",
+        "link",
+        "of-another",
+        "record",
+        "within",
+    ] {
+        let repository = desk.at("bait").join(name);
+        let ask = Ask {
+            repository: repository.clone(),
+            ..desk.ask("from a bait")
+        };
+        let answer = work.start(&ask);
+        let StartAnswer::Refused { why } = answer else {
+            panic!("{name}: {answer:?}")
+        };
+        let preview = work.preview(&repository, "from a bait", None);
+        assert_eq!(preview, Preview::Refused { why: why.clone() }, "{name}");
+        told.push((name, why));
+    }
+    assert!(
+        told.iter().all(|(_, why)| *why == Refusal::NotItsCheckout),
+        "{told:?}"
+    );
+    assert_eq!(desk.all_there_is(), before);
+    assert!(!desk.at("ran").exists());
+}
+
+#[test]
+fn a_place_inside_another_checkout_is_refused_unless_it_is_ignored_there() {
+    let desk = Desk::new();
+    let shop = desk.at("shop");
+    desk.repository("part");
+    let part = desk.at("part");
+    git(
+        &shop,
+        &["submodule", "add", "-q", part.to_str().unwrap(), "part"],
+    );
+    git(&shop, &["commit", "-qam", "a submodule"]);
+    desk.repository("shop/deep/tools");
+    let ask = |name: &str| Ask {
+        repository: shop.join(name),
+        ..desk.ask("work inside")
+    };
+    let before = desk.own_checkout();
+    for name in ["part", "deep/tools"] {
+        let why = Refusal::InsideAnother {
+            repository: shop.clone(),
+        };
+        let preview = desk.work.preview(&shop.join(name), "work inside", None);
+        assert_eq!(preview, Preview::Refused { why: why.clone() }, "{name}");
+        let answer = desk.work.start(&ask(name));
+        assert_eq!(answer, StartAnswer::Refused { why }, "{name}");
+    }
+    assert_eq!(desk.own_checkout(), before);
+
+    fs::write(shop.join(".git/info/exclude"), "/deep/*\n").unwrap();
+    let StartAnswer::Started { task } = desk.work.start(&ask("deep/tools")) else {
+        panic!("a home folder kept in Git ignores what it does not name")
+    };
+    assert_eq!(task.folder, shop.join("deep/tools-worktrees/work-inside"));
+}
+
+/// The filter leaves a repository Git cannot read, so nothing says whether the branch is there.
+#[test]
+fn a_branch_nobody_can_ask_about_is_named_as_left() {
+    let desk = Desk::new();
+    let head = desk.at("shop/.git/HEAD");
+    desk.filter(&format!("echo broken > '{}'; exit 1", head.display()));
+    git(&desk.at("shop"), &["config", "filter.own.required", "true"]);
+    let readable = fs::read(&head).unwrap();
+    let answer = desk.start("ask me");
+    fs::write(&head, readable).unwrap();
+    let (.., left) = failed(answer);
+    assert_eq!(left.branch.as_deref(), Some("ask-me"));
+    git(&desk.at("shop"), &["rev-parse", "refs/heads/ask-me"]);
+}
+
+#[test]
+fn a_conversation_that_neither_goes_on_nor_begins_gets_a_new_id_and_the_message() {
+    let mut desk = Desk::new();
+    let task = desk.started("the message");
+    desk.wait_for_begin(task.id);
+    desk.work.end(task.id).unwrap();
+    fs::remove_file(desk.at(&format!("home/said/began-{}", task.session))).unwrap();
+    fs::write(desk.at(&format!("home/said/used-{}", task.session)), "").unwrap();
+
+    desk.work.continue_task(task.id, SIZE).unwrap();
+    desk.wait_for_agent(task.id, Agent::Ended { status: 1 });
+    assert_eq!(desk.row(task.id).session, task.session);
+    desk.work.continue_task(task.id, SIZE).unwrap();
+    let session = desk.row(task.id).session;
+    assert_ne!(session, task.session);
+    desk.wait_for_begin(task.id);
+    assert_eq!(desk.message_of(task.id).as_deref(), Some("the message"));
+
+    // Once it is known to have begun, a refusal gives its id away no more.
+    desk.work.settings.have_begun = |waiting| waiting.to_vec();
+    fs::remove_file(desk.at(&format!("home/said/began-{session}"))).unwrap();
+    fs::write(desk.at(&format!("home/said/used-{session}")), "").unwrap();
+    for _ in 0..2 {
+        desk.work.end(task.id).unwrap();
+        desk.work.continue_task(task.id, SIZE).unwrap();
+        desk.wait_for_agent(task.id, Agent::Ended { status: 1 });
+    }
+    assert_eq!(desk.row(task.id).session, session);
 }

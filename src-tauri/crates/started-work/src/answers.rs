@@ -51,6 +51,13 @@ pub enum Refusal {
     NotGranted,
     /// The folder is in no repository, or Git did not answer about it.
     NoRepository,
+    /// Its `.git` names a repository that does not know this folder as a checkout of its own.
+    NotItsCheckout,
+    /// The new folder would lie in the checkout of `repository`, which does not ignore it: there
+    /// `git add -A` takes it in and `git clean -ffd` removes it.
+    InsideAnother {
+        repository: PathBuf,
+    },
     NoCommit,
     NameTaken {
         /// A free name like it.
@@ -62,12 +69,12 @@ pub enum Refusal {
         most: usize,
         count: usize,
     },
-    /// The same words are being started in the same repository.
+    /// Another box is starting the same words in the same repository.
     AlreadyStarting,
     TooManyTerminals {
         most: usize,
     },
-    /// No task of this run has this id.
+    /// No task of this run has this id any more.
     Unknown,
     /// Its folder or its agent is being started.
     Busy,
@@ -79,6 +86,8 @@ pub enum Refusal {
     NoTerminal {
         reason: String,
     },
+    /// The person ended the task before its agent opened.
+    Ended,
     Quitting,
 }
 
@@ -93,15 +102,27 @@ pub enum StartAnswer {
         task: StartedTask,
         why: UnopenedAgent,
     },
+    /// This box was started before, as `task`, which may still be in the making.
+    AlreadyStarted {
+        task: StartedTask,
+    },
     Refused {
         why: Refusal,
     },
-    /// Git made no worktree. Where something is `left`, the list holds a row that names it.
+    /// Git made no worktree. The phase of `task` says why, and its row stays.
     Failed {
-        said: Vec<String>,
-        timed_out: bool,
-        left: Left,
+        task: StartedTask,
     },
+}
+
+/// What a press on End did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(tag = "is", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum EndAnswer {
+    /// How many programs run on, `None` when the system did not say.
+    Over { still_run: Option<usize> },
+    /// Its start is being broken off and its agent will not open.
+    Stopping,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -109,6 +130,7 @@ pub enum StartAnswer {
 pub enum UnopenedAgent {
     TooManyTerminals { most: usize },
     NoTerminal { reason: String },
+    Ended,
 }
 
 /// What a failed start made and could not take away without force.
@@ -139,13 +161,17 @@ pub struct SetUp {
 pub enum SetUpEnd {
     Failed,
     TimedOut,
+    /// By the person's End, or by the end of Atlas.
+    Stopped,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StartedTask {
-    /// Also the id of its Claude Code session.
+    /// The id its box was opened with.
     pub id: Uuid,
+    /// The id of its Claude Code session.
+    pub session: Uuid,
     /// The top of the repository it was started in.
     pub repository: PathBuf,
     /// The first line of what was typed.
@@ -164,6 +190,8 @@ pub struct StartedTask {
     pub can_continue: bool,
     /// Whether the first message is still held, to be sent if no conversation began yet.
     pub holds_message: bool,
+    /// The whole message of a failed start, for another try.
+    pub unsent: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -171,8 +199,10 @@ pub struct StartedTask {
 pub enum Phase {
     Making,
     Ready,
-    /// It failed and this is still on the disk.
+    /// Git made no worktree; `said` is the end of what it printed.
     Failed {
+        ended: SetUpEnd,
+        said: Vec<String>,
         left: Left,
     },
 }
@@ -222,6 +252,7 @@ mod tests {
     fn the_page_reads_these_names() {
         let task = StartedTask {
             id: Uuid::nil(),
+            session: Uuid::max(),
             repository: "/shop".into(),
             title: "fix".into(),
             branch: "fix".into(),
@@ -229,6 +260,8 @@ mod tests {
             commit: "c".into(),
             started_at: 1,
             phase: Phase::Failed {
+                ended: SetUpEnd::Stopped,
+                said: vec!["fatal".into()],
                 left: Left {
                     folder: None,
                     branch: Some("fix".into()),
@@ -246,6 +279,7 @@ mod tests {
             }],
             can_continue: false,
             holds_message: true,
+            unsent: Some("fix it".into()),
         };
         let answer = StartAnswer::WithoutAgent {
             task,
@@ -256,13 +290,19 @@ mod tests {
             "why": { "is": "tooManyTerminals", "most": 12 },
             "task": {
                 "id": "00000000-0000-0000-0000-000000000000",
+                "session": "ffffffff-ffff-ffff-ffff-ffffffffffff",
                 "repository": "/shop",
                 "title": "fix",
                 "branch": "fix",
                 "folder": "/shop-worktrees/fix",
                 "commit": "c",
                 "startedAt": 1,
-                "phase": { "is": "failed", "left": { "folder": null, "branch": "fix" } },
+                "phase": {
+                    "is": "failed",
+                    "ended": "stopped",
+                    "said": ["fatal"],
+                    "left": { "folder": null, "branch": "fix" },
+                },
                 "setUp": { "ended": "timedOut", "said": ["last"] },
                 "terminals": [{
                     "id": "t",
@@ -272,6 +312,7 @@ mod tests {
                 }],
                 "canContinue": false,
                 "holdsMessage": true,
+                "unsent": "fix it",
             },
         });
         assert_eq!(serde_json::to_value(answer).unwrap(), told);
@@ -303,6 +344,20 @@ mod tests {
         assert_eq!(
             refused(why),
             json!({ "is": "refused", "why": { "is": "notSupportedHere" } })
+        );
+    }
+
+    #[test]
+    fn the_page_reads_what_end_did() {
+        assert_eq!(
+            [
+                serde_json::to_value(EndAnswer::Over { still_run: Some(1) }).unwrap(),
+                serde_json::to_value(EndAnswer::Stopping).unwrap(),
+            ],
+            [
+                json!({ "is": "over", "stillRun": 1 }),
+                json!({ "is": "stopping" })
+            ]
         );
     }
 }

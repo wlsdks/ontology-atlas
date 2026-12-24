@@ -32,12 +32,15 @@ pub(crate) fn begun_among(sessions: &[Uuid]) -> Vec<Uuid> {
 }
 
 /// `answered` says that the session's own file holds an answer of a model. Claude Code lists a
-/// session once its folder is trusted, a moment before it sends the first message, so one that is
-/// only listed, or waits at some other question of Claude Code's own, proves nothing yet.
+/// session once its folder is trusted, and as busy before anything of its first message is written,
+/// so one cut off there has no conversation. A tool's question comes out of an answer.
 const fn shows_a_conversation(state: SessionState, answered: bool) -> bool {
     match state {
-        SessionState::Working | SessionState::WaitingApproval => true,
-        SessionState::WaitingAnswer | SessionState::Replied | SessionState::Failed => answered,
+        SessionState::WaitingApproval => true,
+        SessionState::Working
+        | SessionState::WaitingAnswer
+        | SessionState::Replied
+        | SessionState::Failed => answered,
     }
 }
 
@@ -46,9 +49,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn work_or_an_answer_shows_a_conversation_and_a_name_in_the_list_does_not() {
+    fn an_answer_shows_a_conversation_and_a_name_or_work_in_the_list_does_not() {
         for (state, answered, begun) in [
-            (SessionState::Working, false, true),
+            (SessionState::Working, false, false),
+            (SessionState::Working, true, true),
             (SessionState::WaitingApproval, false, true),
             (SessionState::Replied, false, false),
             (SessionState::Replied, true, true),

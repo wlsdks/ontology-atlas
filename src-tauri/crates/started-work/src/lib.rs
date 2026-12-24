@@ -20,8 +20,8 @@ mod tasks;
 mod terminals;
 
 pub use answers::{
-    Agent, Left, LeftOut, Phase, Preview, Refusal, SetUp, SetUpEnd, StartAnswer, StartedTask,
-    StartingPoint, TaskTerminal, TerminalKind, UnopenedAgent,
+    Agent, EndAnswer, Left, LeftOut, Phase, Preview, Refusal, SetUp, SetUpEnd, StartAnswer,
+    StartedTask, StartingPoint, TaskTerminal, TerminalKind, UnopenedAgent,
 };
 pub use git::{BaseLine, FindBase};
 pub use tasks::{Ask, Settings, StartedWork};
