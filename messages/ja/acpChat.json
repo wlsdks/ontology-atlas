@@ -411,6 +411,8 @@
     "appliedWithoutReview": "レビューなしで反映しました：{target}",
     "appliedWithoutReviewCount": "レビューなしで反映したファイル{count}件",
     "questionWithdrawn": "エージェントがこの確認を取り下げました：{target}。何も許可されていません。",
+    "stoppedAfterAllow": "停止の直前に許可しました：{target}。すでに書き込まれた可能性があります。",
+    "stoppedAfterAllowRun": "停止の直前に許可しました：{target}。すでに実行された可能性があります。",
     "undoNotReady": "この会話ではまだ元に戻す準備ができていないため、書き込みのたびに確認します。"
   },
   "suggest": {

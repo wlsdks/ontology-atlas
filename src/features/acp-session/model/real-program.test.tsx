@@ -20,7 +20,7 @@ const program = vi.hoisted(() => ({
   exit: null as (() => void) | null,
   prompt: null as unknown,
 }));
-const undo = vi.hoisted(() => ({ ready: true }));
+const undo = vi.hoisted(() => ({ ready: true, store: false, scans: [] as Array<{ scan: string; atWork: boolean }> }));
 
 vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
   prepareAcpAdapter: async () => 'ready',
@@ -50,9 +50,18 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
 vi.mock('@/shared/lib/agent-undo', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/shared/lib/agent-undo')>(),
   isUndoReady: () => undo.ready,
+  isAgentUndoAvailable: () => undo.store,
   isTrackedByUndo: async () => true,
 }));
+vi.mock('@/shared/lib/agent-undo/tauri-agent-undo', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/shared/lib/agent-undo/tauri-agent-undo')>(),
+  beginUndoTurnNative: async () => ({ turnId: 'undo-1' }),
+  closeUndoGroupNative: async (...args: unknown[]) => { undo.scans.push({ scan: 'group', atWork: (args[4] as { atWork: boolean }).atWork }); },
+  endUndoTurnNative: async (...args: unknown[]) => { undo.scans.push({ scan: 'end', atWork: (args[4] as { atWork: boolean }).atWork }); },
+}));
 vi.mock('use-intl', () => ({ useLocale: () => 'en', useTranslations: () => (key: string) => key }));
+
+import { subscribeToUndoChanges } from '@/shared/lib/agent-undo';
 
 import { useAcpSession, type UseAcpSessionOptions } from './use-acp-session';
 
@@ -99,6 +108,8 @@ afterEach(async () => {
   program.exit = null;
   program.prompt = null;
   undo.ready = true;
+  undo.store = false;
+  undo.scans = [];
   window.localStorage.clear();
   vi.useRealTimers();
 });
@@ -166,6 +177,93 @@ describe('the program takes its question back', () => {
     expect(answersTo(1)).toEqual([]);
     expect(receipts).toEqual([]);
     expect(chat.current.approvedOntologyWrite).toBeNull();
+  });
+});
+
+describe('a Stop on the heels of an Allow', () => {
+  it('says the write may have happened, never that it failed or that nothing was written', async () => {
+    const { chat, ask, notices } = await opened();
+    await ask();
+    await told('cancel-on-the-heels-of-allow', 2, 6);
+    await waitFor(() => expect(chat.current.pending).not.toBeNull());
+    await act(async () => { chat.current.pending?.resolve('allow-once'); });
+    await waitFor(() => expect(answersTo(2)).toHaveLength(1));
+    act(() => { chat.current.stopTurn(); });
+    await told('cancel-on-the-heels-of-allow', 9, 11);
+
+    expect(chat.current.status).toBe('ready');
+    expect(chat.current.events).toContainEqual(expect.objectContaining({ text: 'stopped-after-allow', detail: 'three.txt', may: 'written' }));
+    expect(chat.current.events).toContainEqual(expect.objectContaining({ kind: 'tool', status: 'cancelled' }));
+    await ask('And now?');
+    expect(notices()).toContain('turn-stopped');
+    expect(notices()).not.toContain('turn-stopped-before-answer');
+  });
+
+  it.each([
+    ['before', false],
+    ['after', true],
+  ])('records a map write as stopped, not failed, when the program reports it %s the turn has its answer', async (_when, isLate) => {
+    const { chat, receipts, ask } = await opened();
+    await ask();
+    await told('tool-server-calls', 2, 20);
+    await waitFor(() => expect(chat.current.pending).not.toBeNull());
+    await act(async () => { chat.current.pending?.resolve('allow-once'); });
+    await waitFor(() => expect(receipts).toHaveLength(1));
+    act(() => { chat.current.stopTurn(); });
+    expect(chat.current.events).toContainEqual(expect.objectContaining({ text: 'stopped-after-allow', detail: 'add_concept', concept: 'lamp', may: 'written' }));
+
+    const failed = () => act(async () => {
+      program.hear?.(JSON.stringify({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 'session-1', update: {
+        sessionUpdate: 'tool_call_update', toolCallId: 'tool-3', status: 'failed', _meta: { claudeCode: { nonExecutionKind: 'user-rejected' } },
+      } } }));
+    });
+    if (!isLate) await failed();
+    await told('cancel-on-the-heels-of-allow', 11);
+    if (isLate) await failed();
+    expect(receipts.map((receipt) => receipt.result)).toEqual(['pending', 'cancelled']);
+    expect(chat.current.events).toContainEqual(expect.objectContaining({ kind: 'tool', id: 'tool-3', status: 'cancelled' }));
+  });
+
+  it('closes the record of an allowed write when the program ends without a word of it', async () => {
+    const { chat, receipts, ask, notices } = await opened();
+    await ask();
+    await told('tool-server-calls', 2, 20);
+    await waitFor(() => expect(chat.current.pending).not.toBeNull());
+    await act(async () => { chat.current.pending?.resolve('allow-once'); });
+    await waitFor(() => expect(receipts).toHaveLength(1));
+    await act(async () => { program.exit?.(); });
+    expect(receipts.map((receipt) => receipt.result)).toEqual(['pending', 'cancelled']);
+    expect(notices()).toContain('stopped-after-allow');
+  });
+
+  it('still reads the folder for the undo after a call the program says failed, and shows what it found', async () => {
+    undo.store = true;
+    const moved = vi.fn();
+    const stopListening = subscribeToUndoChanges(moved);
+    const { chat, ask } = await opened({ undoableTurns: true });
+    await ask();
+    await told('cancel-on-the-heels-of-allow', 2, 6);
+    await waitFor(() => expect(chat.current.pending).not.toBeNull());
+    await act(async () => { chat.current.pending?.resolve('allow-once'); });
+    await waitFor(() => expect(answersTo(2)).toHaveLength(1));
+    undo.scans = [];
+    act(() => { chat.current.stopTurn(); });
+    await told('cancel-on-the-heels-of-allow', 9, 11);
+    await waitFor(() => expect(moved).toHaveBeenCalledWith('session-1'));
+    expect(undo.scans[0]).toEqual({ scan: 'group', atWork: true });
+    expect(undo.scans.at(-1)?.scan).toBe('end');
+    stopListening();
+  });
+
+  it('says nothing of a write that had ended, or of a read', async () => {
+    const { chat, ask, notices } = await opened();
+    await ask();
+    await told('tool-server-calls', 2, 20);
+    await waitFor(() => expect(chat.current.pending).not.toBeNull());
+    await act(async () => { chat.current.pending?.resolve('allow-once'); });
+    await told('tool-server-calls', 22, 23);
+    act(() => { chat.current.stopTurn(); });
+    expect(notices()).toEqual([]);
   });
 });
 

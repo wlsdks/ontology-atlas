@@ -411,6 +411,8 @@
     "appliedWithoutReview": "Applied without review: {target}",
     "appliedWithoutReviewCount": "{count, plural, one {# file applied without review} other {# files applied without review}}",
     "questionWithdrawn": "The agent took this question back: {target}. Nothing was allowed.",
+    "stoppedAfterAllow": "Allowed just before the stop: {target}. It may have been written.",
+    "stoppedAfterAllowRun": "Allowed just before the stop: {target}. It may have run.",
     "undoNotReady": "Undo is not ready for this conversation, so each write asks first."
   },
   "suggest": {

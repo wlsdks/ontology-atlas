@@ -90,6 +90,8 @@ export interface PermissionAskSession {
   setPending: Dispatch<SetStateAction<PendingPermission | null>>;
   /** Whether writes may apply without a card for this caller right now; undo readiness is checked apart. */
   writesWithoutCardNow: () => boolean;
+  /** An allow goes to the agent now: from here the call may happen whatever comes after. */
+  noteAllowed: (request: AcpPermissionRequest) => void;
   /** Runs before a tool is allowed, so the undo keeps what others saved until then. */
   beforeWrite: (toolCallId: string | null, toolKind: string | null) => Promise<void>;
   emitWorkReceipt: (receipt: AcpWorkReceipt) => void;
@@ -136,6 +138,7 @@ export function askPermission(
     setPending,
     writesWithoutCardNow,
     beforeWrite,
+    noteAllowed,
     emitWorkReceipt,
     push,
     setApprovedOntologyWriteTracked,
@@ -371,6 +374,7 @@ export function askPermission(
       if (request.reviewKind === 'ontology-write') setApprovedOntologyWriteTracked(null);
       return null;
     }
+    noteAllowed(request);
     whenSent?.();
     return optionId;
   };

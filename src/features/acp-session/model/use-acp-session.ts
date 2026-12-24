@@ -49,6 +49,8 @@ import type { SessionReplay } from './session-updates/session-replay';
 import { turnEventsSnapshot, type AcpTurnCompletion, type AcpTurnStart, type ActiveTurn } from './turns/acp-turn';
 import { noteEndedEarly, withEndedEarlyMarks } from './turns/ended-early';
 import { sendTurn, type RequestAuthor } from './turns/send-turn';
+import { endedReceipt } from './work-receipts/work-receipt';
+import { cutOffAllowedCalls, forgetEndedCalls, noteAllowedCall, type AllowedCalls } from './turns/allowed-calls';
 import { beforeTurnWrite, finishTurnUndo, noteTurnUndoTool, settleTurnUndoTool } from './turns/turn-undo';
 import { deadline, afterRest, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
@@ -295,6 +297,7 @@ export function useAcpSession({
     toolCallId: string | null;
     receipt: AcpWorkReceipt;
   }>());
+  const allowedCallsRef = useRef<AllowedCalls>(new Map());
   const latestUserRequestRef = useRef<string | null>(null);
   const onWorkReceiptRef = useRef(onWorkReceipt);
   const askBeforeEveryWrite = useAskBeforeEveryWrite();
@@ -327,6 +330,12 @@ export function useAcpSession({
     updateEvents((previous) => appendEvent(previous, event));
   }, [updateEvents]);
 
+  /** Ends the record of each allowed write whose end the agent never told: it may have been written. */
+  const closeOpenReceipts = useCallback(() => {
+    for (const { receipt } of approvedReceiptsRef.current.values()) emitWorkReceipt(endedReceipt(receipt, 'cancelled'));
+    approvedReceiptsRef.current.clear();
+  }, [emitWorkReceipt]);
+
   const markEndedEarly = useCallback((sessionId: string) => {
     updateEvents((previous) => withEndedEarlyMarks(sessionId, previous));
   }, [updateEvents]);
@@ -340,6 +349,7 @@ export function useAcpSession({
       noteEndedEarly(active.start.sessionId, eventsRef.current, active.start.userEventId, cutShort ? 'stopped' : 'failed');
     }
     if (outcome === 'completed') setRetriedError(null);
+    if (!cutShort) forgetEndedCalls(allowedCallsRef.current);
     finishTurnUndo(active.start.sessionId, active.undoTurnId, keepDiagnostic);
     // A card of the turn that just ended must not stay answerable: its write would be allowed after the turn is over.
     refuseOpenAsk({ permissionDecisionTimerRef, pendingResolverRef, setPending });
@@ -405,6 +415,7 @@ export function useAcpSession({
       },
       approvedOntologyWriteRef,
       approvedReceiptsRef,
+      allowedCallsRef,
       setLastTurnUpdateAt: noteTurnUpdate,
       setReportedPlan,
       setSlashCommands,
@@ -447,6 +458,7 @@ export function useAcpSession({
       const turn = activeTurnRef.current?.start;
       if (turn) await beforeTurnWrite(turn.sessionId, toolCallId, toolKind);
     },
+    noteAllowed: (allowed) => noteAllowedCall(allowedCallsRef.current, allowed, vaultRoot),
     emitWorkReceipt,
     push,
     setApprovedOntologyWriteTracked,
@@ -548,11 +560,13 @@ export function useAcpSession({
           const midAnswer = statusRef.current === 'thinking' || openAsksRef.current > 0;
           const stopAsked = activeTurnRef.current?.cancelRequested === true;
           if (midAnswer && !stopAsked) setError(AGENT_EXITED);
+          cutOffAllowedCalls(allowedCallsRef.current, push);
+          allowedCallsRef.current.clear();
           finishTurn('failed', 'process_exited');
           setStatusTracked('exited');
           refuseOpenAsk({ permissionDecisionTimerRef, pendingResolverRef, setPending });
           setApprovedOntologyWriteTracked(null);
-          approvedReceiptsRef.current.clear();
+          closeOpenReceipts();
           // Pending calls never finish otherwise, and `clientRef` would block `start()` from restarting.
           clientRef.current?.dispose();
           clientRef.current = null;
@@ -681,6 +695,7 @@ export function useAcpSession({
   }, [
     applyUpdate,
     askUser,
+    closeOpenReceipts,
     finishTurn,
     fixId,
     keepDiagnostic,
@@ -840,10 +855,11 @@ export function useAcpSession({
   const cancel = useCallback(() => {
     if (activeTurnRef.current) activeTurnRef.current.cancelRequested = true;
     refuseOpenAsk({ permissionDecisionTimerRef, pendingResolverRef, setPending });
+    cutOffAllowedCalls(allowedCallsRef.current, push);
     const client = clientRef.current;
     const sessionId = sessionIdRef.current;
     if (client && sessionId) void client.cancel(sessionId);
-  }, []);
+  }, [push]);
 
   /**
    * Stop that holds whether the agent cooperates: the waiting request closes, every later request
@@ -863,6 +879,8 @@ export function useAcpSession({
   }, [cancel]);
 
   const stop = useCallback(async () => {
+    cutOffAllowedCalls(allowedCallsRef.current, push);
+    allowedCallsRef.current.clear();
     finishTurn('cancelled', 'session_closed');
     // Bump first: closing mid-start would make `stop()` clean up nothing and `start()` create the process anyway.
     generationRef.current += 1;
@@ -870,14 +888,7 @@ export function useAcpSession({
     // Order matters: close the pending permission first, then end the process. Reversed, it tries to
     // send an answer to something already dead.
     refuseOpenAsk({ permissionDecisionTimerRef, pendingResolverRef, setPending });
-    for (const approvedReceipt of approvedReceiptsRef.current.values()) {
-      emitWorkReceipt({
-        ...approvedReceipt.receipt,
-        updatedAt: new Date().toISOString(),
-        result: 'cancelled',
-      });
-    }
-    approvedReceiptsRef.current.clear();
+    closeOpenReceipts();
     setApprovedOntologyWriteTracked(null);
     // Release the lock even if it was starting — otherwise it can never start again.
     startingRef.current = false;
@@ -893,7 +904,7 @@ export function useAcpSession({
     setReportedPlan(null);
     if (acpSessionId) await stopAcpSession(acpSessionId);
     setStatusTracked('idle');
-  }, [emitWorkReceipt, finishTurn, setApprovedOntologyWriteTracked, setResting, setStatusTracked]);
+  }, [closeOpenReceipts, finishTurn, push, setApprovedOntologyWriteTracked, setResting, setStatusTracked]);
 
   const stopIdleChain = useCallback(async () => {
     const settled = statusRef.current === 'ready' || statusRef.current === 'error';

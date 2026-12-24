@@ -325,6 +325,8 @@ export const TranscriptEntry = memo(function TranscriptEntry({
               ? t('notice.appliedWithoutReview', { target })
               : event.text === 'question-withdrawn'
                 ? t('notice.questionWithdrawn', { target })
+              : event.text === 'stopped-after-allow'
+                ? t(event.may === 'run' ? 'notice.stoppedAfterAllowRun' : 'notice.stoppedAfterAllow', { target })
               : event.text === 'fix-commands-ask'
                 ? tWorkarounds('commandsAsk')
               : event.text === 'turn-stopped'

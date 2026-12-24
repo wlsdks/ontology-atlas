@@ -1,7 +1,7 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 
 import type { UsageReport } from '@/entities/agent-usage';
-import type { AcpWorkReceipt, AcpWorkResult } from '@/shared/lib/meaning-transition/acp-work-receipt';
+import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 
 import type { AcpPermissionRequest } from '../permissions/permission-request';
 import { applyCurrentMode, type AcpSessionChoices } from '../session-choices/acp-session-choices';
@@ -10,7 +10,8 @@ import { readReportedPlan, type ReportedPlan } from '../investigation/reported-p
 import { modeKeepsGate } from '../session-choices/mode-safety';
 import { readSlashCommands, type AcpSlashCommand } from '../session-choices/slash-commands';
 import type { ActiveTurn } from '../turns/acp-turn';
-import { terminalMatchesWriter } from '../work-receipts/work-receipt';
+import type { AllowedCalls } from '../turns/allowed-calls';
+import { endedReceipt, terminalMatchesWriter } from '../work-receipts/work-receipt';
 import { isToldUpdate, type SessionReplay } from './session-replay';
 import { toolRowOf, withToolUpdate } from './tool-row';
 import { readUsageUpdate } from './usage-update';
@@ -25,6 +26,7 @@ export interface SessionUpdateTargets {
   onToolSettledRef: RefObject<((toolCallId: string, status: string) => void) | undefined>;
   approvedOntologyWriteRef: RefObject<AcpPermissionRequest | null>;
   approvedReceiptsRef: RefObject<Map<string, { toolCallId: string | null; receipt: AcpWorkReceipt }>>;
+  allowedCallsRef: RefObject<AllowedCalls>;
   setLastTurnUpdateAt: (at: number | null) => void;
   setReportedPlan: Dispatch<SetStateAction<ReportedPlan | null>>;
   setSlashCommands: Dispatch<SetStateAction<AcpSlashCommand[]>>;
@@ -52,6 +54,7 @@ export function applySessionUpdate(
     onToolSettledRef,
     approvedOntologyWriteRef,
     approvedReceiptsRef,
+    allowedCallsRef,
     setLastTurnUpdateAt,
     setReportedPlan,
     setSlashCommands,
@@ -131,14 +134,17 @@ export function applySessionUpdate(
     const id = typeof update.toolCallId === 'string' ? update.toolCallId : null;
     const nextStatus = typeof update.status === 'string' ? update.status : null;
     if (!id) return;
-    // An agent reports the call a Stop cut off as failed; the person who stopped it did not see it fail.
-    const cutOff = nextStatus === 'failed' && activeTurnRef.current?.cancelRequested === true;
+    // An agent reports the call a Stop cut off as failed, also one that wrote its file, and may do so
+    // after the turn's answer; the person who stopped it did not see it fail.
+    const cutOff = nextStatus === 'failed'
+      && (activeTurnRef.current?.cancelRequested === true || allowedCallsRef.current.get(id)?.isCutOff === true);
     const shownUpdate = cutOff ? { ...update, status: 'cancelled' } : update;
     updateEvents((previous) =>
       previous.map((event) => (event.kind === 'tool' && event.id === id ? withToolUpdate(event, shownUpdate, evidence) : event)),
     );
     if (!nextStatus || !TERMINAL_TOOL_STATES.has(nextStatus)) return;
     onToolSettledRef.current?.(id, nextStatus);
+    allowedCallsRef.current.delete(id);
     const approvedReceipt = [...approvedReceiptsRef.current.values()]
       .find((entry) => entry.toolCallId === id) ?? null;
     const trackedWrite = approvedOntologyWriteRef.current?.toolCallId === id;
@@ -149,20 +155,8 @@ export function applySessionUpdate(
       const writerMatches = !approvedReceipt?.receipt.writerCorrelation
         || terminalMatchesWriter(update, approvedReceipt.receipt);
       if (approvedReceipt && receiptMatches && originMatches && writerMatches) {
-        const result: AcpWorkResult =
-          nextStatus === 'completed'
-            ? 'completed'
-            : nextStatus === 'failed'
-              ? 'failed'
-              : 'cancelled';
-        emitWorkReceipt({
-          ...approvedReceipt.receipt,
-          updatedAt: new Date().toISOString(),
-          result,
-          ...(approvedReceipt.receipt.writerCorrelation ? {
-            writerCorrelation: { ...approvedReceipt.receipt.writerCorrelation, terminal: result as 'completed' | 'failed' | 'cancelled' },
-          } : {}),
-        });
+        const isFailed = nextStatus === 'failed' && !cutOff;
+        emitWorkReceipt(endedReceipt(approvedReceipt.receipt, nextStatus === 'completed' ? 'completed' : isFailed ? 'failed' : 'cancelled'));
         approvedReceiptsRef.current.delete(approvedReceipt.receipt.id);
       }
       // Legacy receipts have no explicit origin or correlation; the same live session and tool id still

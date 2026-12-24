@@ -411,6 +411,8 @@
     "appliedWithoutReview": "未经审阅已应用：{target}",
     "appliedWithoutReviewCount": "未经审阅已应用的文件 {count} 个",
     "questionWithdrawn": "智能体撤回了这个询问：{target}。没有批准任何操作。",
+    "stoppedAfterAllow": "停止前刚刚批准：{target}。可能已经写入。",
+    "stoppedAfterAllowRun": "停止前刚刚批准：{target}。可能已经执行。",
     "undoNotReady": "此对话的撤销尚未就绪，因此每次写入前都会先询问。"
   },
   "suggest": {
