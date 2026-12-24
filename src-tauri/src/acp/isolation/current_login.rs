@@ -155,7 +155,11 @@ const REFUSAL_COUNTS: Duration = Duration::from_mins(1);
 impl CopyOutcome {
     fn failed(
         self,
-        #[cfg_attr(not(target_os = "macos"), expect(unused_variables))] now: Instant,
+        #[cfg_attr(
+            not(target_os = "macos"),
+            expect(unused_variables, reason = "only macOS keeps a login in a keychain")
+        )]
+        now: Instant,
     ) -> bool {
         match self {
             Self::Worked => false,

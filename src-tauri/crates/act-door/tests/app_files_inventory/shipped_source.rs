@@ -25,12 +25,17 @@ pub struct ShippedSource {
 }
 
 pub fn read(workspace: &Path) -> ShippedSource {
+    read_crates(bundled_crates(workspace))
+}
+
+/// The modules of `crates` that a build outside its tests can compile.
+pub fn read_crates(crates: BTreeMap<String, PathBuf>) -> ShippedSource {
     let mut source = ShippedSource {
         modules: Vec::new(),
         files: 0,
         crates: BTreeMap::new(),
     };
-    for (name, folder) in bundled_crates(workspace) {
+    for (name, folder) in crates {
         let crate_name = name.replace('-', "_");
         source.crates.insert(crate_name.clone(), folder.clone());
         for root in ["lib.rs", "main.rs"] {
@@ -43,7 +48,7 @@ pub fn read(workspace: &Path) -> ShippedSource {
     source
 }
 
-/// Modules given as text, for a planted case.
+/// Modules given as text.
 pub fn planted(path: &str, text: &str) -> Vec<Module> {
     let parsed = syn::parse_file(text).expect("a planted module parses");
     let mut source = ShippedSource {
@@ -55,7 +60,8 @@ pub fn planted(path: &str, text: &str) -> Vec<Module> {
     source.modules
 }
 
-fn bundled_crates(workspace: &Path) -> BTreeMap<String, PathBuf> {
+/// The folder of each crate of the workspace, by its name.
+pub fn workspace_crates(workspace: &Path) -> BTreeMap<String, PathBuf> {
     let root = manifest(workspace);
     let members = root["workspace"]["members"].as_array().expect("members");
     let mut folders = BTreeMap::from([(package_name(&root), workspace.to_path_buf())]);
@@ -63,6 +69,11 @@ fn bundled_crates(workspace: &Path) -> BTreeMap<String, PathBuf> {
         let folder = workspace.join(member.as_str().expect("a member is a path"));
         folders.insert(package_name(&manifest(&folder)), folder);
     }
+    folders
+}
+
+fn bundled_crates(workspace: &Path) -> BTreeMap<String, PathBuf> {
+    let folders = workspace_crates(workspace);
     let mut bundled = BTreeMap::new();
     let mut waiting: Vec<String> = BUNDLED_PROGRAMS.map(String::from).to_vec();
     while let Some(name) = waiting.pop() {
@@ -82,7 +93,7 @@ fn bundled_crates(workspace: &Path) -> BTreeMap<String, PathBuf> {
     bundled
 }
 
-fn manifest(folder: &Path) -> toml::Table {
+pub fn manifest(folder: &Path) -> toml::Table {
     let file = folder.join("Cargo.toml");
     let text =
         fs::read_to_string(&file).unwrap_or_else(|error| panic!("{}: {error}", file.display()));
