@@ -32,13 +32,13 @@ function ArrivalPill({ waits, nowMs, small, onPress }: { waits: readonly Monitor
 }
 
 /** The list's first line when no card heads it: no session waits, one that began to wait under the hand, or why no wait can be told. */
-export function ListHead({ status, waits, nowMs, small, onShowWaits }: { status: SessionListStatus; waits: readonly MonitorSession[]; nowMs: number; small: boolean; onShowWaits: () => void }) {
+export function ListHead({ refused, status, waits, nowMs, small, onShowWaits }: { refused: boolean; status: SessionListStatus; waits: readonly MonitorSession[]; nowMs: number; small: boolean; onShowWaits: () => void }) {
   const t = useTranslations('workStatus');
   const line = sessionListLine(status);
   if (waits.length > 0) return <ArrivalPill waits={waits} nowMs={nowMs} small={small} onPress={onShowWaits} />;
   return (
     <p data-testid="monitor-list-line" className="flex h-7 items-center gap-2 pl-5 text-body leading-body text-[color:var(--color-text-secondary)]">
-      {line.kind === 'off' ? (
+      {refused ? t('idle.unreadTitle') : line.kind === 'off' ? (
         <>
           {t('sessions.chip.off')}
           <button type="button" data-testid="monitor-list-turn-on" onClick={() => writeSessionListRead(true)} className={`h-6 rounded-chip px-1.5 text-[color:var(--color-indigo-accent)] ${FOCUS_CLASS}`}>{t('reads.turnOn')}</button>

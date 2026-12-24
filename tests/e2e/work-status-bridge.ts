@@ -141,7 +141,7 @@ export interface OpenOptions {
   /** The first load sample; `{ kind: "unknown", why: "no-source" }` answers as a system without load. */
   load?: unknown;
   /** What `work_status_read` says of the agent-process read; known by default. */
-  agentProcessesRead?: { kind: "known" } | { kind: "unknown"; why: "no-source" };
+  agentProcessesRead?: { kind: "known" } | { kind: "unknown"; why: "no-source" | "refused" };
   /** What the session list says from the first read. */
   sessions?: unknown[];
   /** The repository's root, as `work_status_read` names it; `REPO_ROOT` by default. */
@@ -273,7 +273,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         { ...cleanupItem("fix/landing-train", 24), reason: { kind: "terminal" } },
       ],
     });
-    const nothingToSay = { behind: 0, unpushed: 0, committedFiles: [], committedCount: 0 };
+    const nothingToSay = { behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, whole: true };
 
     /** As Rust: everything for a page that holds nothing, nothing for the serial it holds, else what the spec set. */
     const sinceSerial = <T extends { serial: number; whole: boolean }>(held: T, since: unknown, nothing: Partial<T>): T =>

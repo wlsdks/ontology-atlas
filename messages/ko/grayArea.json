@@ -29,6 +29,7 @@
   },
   "sourceAccessRequired": "연결된 코드 폴더를 읽으려면 이 앱에 접근 권한을 허용해야 해요.",
   "sourceAccessHint": "연결된 폴더 {path}를 선택해 주세요. 검사할지는 다음 화면에서 결정해요.",
+  "sourceAccessNewerHint": "내가 고른 코드 폴더 목록은 더 새 버전의 Atlas가 저장한 것이라 이 Atlas는 읽지 못하고 그대로 두었어요. 연결한 폴더를 고르면 앱을 끌 때까지 읽어요: {path}. 살펴보기는 그다음에 확인해요.",
   "selectSourceFolder": "연결된 코드 폴더 선택",
   "sourcePickerTitle": "연결된 코드 폴더를 선택해 주세요",
   "sourceSelectionFailed": "선택한 폴더를 사용할 수 없어요. 연결된 코드 폴더를 다시 선택해 주세요.",

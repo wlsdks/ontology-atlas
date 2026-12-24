@@ -10,6 +10,13 @@ describe("reading a finished wiki check", () => {
     expect(wikiCheckOutcome(answer("Everything looks fine to me."))).toEqual({ kind: "unreadable" });
   });
 
+  it.each([
+    ["leaves out the counts", { findings: [], nodeCandidates: [] }],
+    ["counts two findings it does not list", { counts: { disagreement: 2, superseded: 0, missingLink: 0, nameWithoutPage: 0, uncertain: 0 }, findings: [], nodeCandidates: [] }],
+  ])("never reads a report that lists nothing and %s as nothing to fix", (_case, report) => {
+    expect(wikiCheckOutcome(answer(block(report)))).toEqual({ kind: "unreadable" });
+  });
+
   it("reads a report that states zero counts as clean", () => {
     const outcome = wikiCheckOutcome(answer(block({ counts: { disagreement: 0, superseded: 0, missingLink: 0, nameWithoutPage: 0, uncertain: 0 }, findings: [], nodeCandidates: [] })));
     expect(outcome).toMatchObject({ kind: "report", report: { itemCount: 0, pageCount: 0 } });

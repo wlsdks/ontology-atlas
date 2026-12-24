@@ -4,9 +4,10 @@
 
 use std::collections::HashSet;
 use std::fs;
+use std::io;
 use std::path::PathBuf;
 
-use confined_files::fault_points::{Operation, perform};
+use confined_files::fault_points::{Operation, perform, perform_read};
 use confined_files::{FormatStanding, format_standing};
 use serde_json::Value;
 
@@ -20,17 +21,6 @@ const RECORD_FORMAT: u32 = 1;
 
 /// The length of a content copy's name: a SHA-256 in lower hex.
 const COPY_NAME_HEX: usize = 64;
-
-#[derive(Debug)]
-struct WrittenByNewerAtlas;
-
-impl std::fmt::Display for WrittenByNewerAtlas {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("the record was written by a newer Atlas and is kept as it is")
-    }
-}
-
-impl std::error::Error for WrittenByNewerAtlas {}
 
 enum StoredRecord {
     Readable(ConversationRecord),
@@ -79,44 +69,45 @@ impl UndoStore {
         &self,
         conversation_id: &str,
     ) -> Result<Option<ConversationRecord>, UndoError> {
-        let text = match fs::read(self.record_path(conversation_id)) {
+        let path = self.record_path(conversation_id);
+        let text = match perform_read(&path, || fs::read(&path)) {
             Ok(text) => text,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error.into()),
         };
         let record = match StoredRecord::parse(&text) {
             StoredRecord::Readable(record) => record,
-            StoredRecord::Newer(_) => {
-                return Err(std::io::Error::other(WrittenByNewerAtlas).into());
-            }
+            StoredRecord::Newer(_) => return Err(UndoError::WrittenByNewerAtlas),
             StoredRecord::Damaged(error) => return Err(error.into()),
         };
         Ok((record.conversation_id == conversation_id).then_some(record))
     }
 
-    fn records(&self) -> Records {
+    /// Fails when one record cannot be read: which copies it names is then not known.
+    fn records(&self) -> io::Result<Records> {
         let mut records = Records {
             readable: Vec::new(),
             newer_copies: HashSet::new(),
         };
-        let Ok(entries) = fs::read_dir(self.dir.join(CONVERSATIONS_FOLDER)) else {
-            return records;
+        let folder = self.dir.join(CONVERSATIONS_FOLDER);
+        let entries = match perform_read(&folder, || fs::read_dir(&folder)) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(records),
+            Err(error) => return Err(error),
         };
-        for path in entries
-            .flatten()
-            .map(|entry| entry.path())
-            .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
-        {
-            let Ok(bytes) = fs::read(&path) else {
+        for entry in entries {
+            let path = entry?.path();
+            if path.extension().is_none_or(|ext| ext != "json") {
                 continue;
-            };
+            }
+            let bytes = perform_read(&path, || fs::read(&path))?;
             match StoredRecord::parse(&bytes) {
                 StoredRecord::Readable(record) => records.readable.push((path, record)),
                 StoredRecord::Newer(value) => copy_names(&value, &mut records.newer_copies),
                 StoredRecord::Damaged(_) => {}
             }
         }
-        records
+        Ok(records)
     }
 
     /// Keeps the newest record always, then each next-newest while it changed within the kept days
@@ -125,7 +116,7 @@ impl UndoStore {
         let Records {
             readable: mut records,
             newer_copies,
-        } = self.records();
+        } = self.records()?;
         records.sort_by_key(|(_, record)| std::cmp::Reverse(record.updated_at_ms));
         let content = self.content(state);
         let kept = {

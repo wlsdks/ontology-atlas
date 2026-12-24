@@ -47,6 +47,18 @@ here, not a stress case (M7). An update during a bot's run is the normal case (M
 end" never needs a poll. A passing check is quick (M6), so what makes an addition slow today is the
 number of places it touches (N15), not the checks.
 
+### 1.1 Adding one operation, measured on 2026-12-24
+
+The same Mac, one Cargo command at a time with four jobs. Each run's command is
+`cargo test --lib` with the operation's name; the three later runs change one line of the operation.
+
+| What | By hand, before S04 part 3b | With `pnpm operation:new` |
+|---|---|---|
+| a fetch in Running | 5 files, about 46 lines typed | 2 new files and 6 lines, none typed; what is left is the operation's fields, body and tests |
+| the scaffold itself, up to compiled and generated types | none | 24 s in the app crate, 5 s for a new crate, 1 s for the next in that crate |
+| stubs filled to a green check | not timed | 16 s in the app crate, 0.6 s in the small crate |
+| one line changed to a green check | not timed | 10 to 11 s in the app crate, 0.5 to 0.6 s in the small crate, three runs each |
+
 ## 2. Counted in the code today
 
 At commit `7cfd84fb46`. The audit read `cd01eb2bc9`; where it differs, both are given.
@@ -56,7 +68,7 @@ At commit `7cfd84fb46`. The audit read `cd01eb2bc9`; where it differs, both are 
 | **N1** | Tauri commands, in one handler list | 293 names in the list; 297 definitions, because four cleanup commands are defined once per platform | the list is `lib.rs:389-681`; `#[tauri::command]` at line starts under `src-tauri/src`. That one file changed in 198 commits in the 30 days to 2026-12-22 (`git log --since=2026-11-21 --until=2026-12-22 abd83933b4 -- src-tauri/src/lib.rs`) |
 | **N2** | crates by kind | 36 beside the app: 6 foundation, 28 rule, 2 program, **0 service**. The app crate is a third program. 26 allowed edges between rule crates | `[package.metadata.atlas]` in each manifest; `family_boundary.rs:941-973` |
 | **N3** | Rust files with generated TypeScript types | 63, none under `work_status/` | `derive(TS)` |
-| **N4** | page bridges, and types declared in them by hand | 61 files, 348 exported types; 29 of them in `tauri-work-status.ts` | `src/**/tauri-*.ts` |
+| **N4** | page bridges, and types declared by hand for what crosses between the app and the page | 61 files; 400 types, counted on 2026-12-24 by what crosses `invoke`, a channel or an event, in whichever file. Before, 348 were counted: every exported type of the bridge files, which held some that never cross and missed those declared elsewhere | `src/**/tauri-*.ts`; `scripts/catalogue/wire-types.mjs`, listed in `tests/contract/architecture/wire-types.json` |
 | **N5** | page timers, event listeners, `invoke` call sites | 18; 13; 270 in 69 files | `setInterval(`, `listen(`, `invoke(` or `invoke<` under `src`, outside tests |
 | **N6** | Running's page timers | 1 to 4 s (worktrees), 1 to 4 s (stamps), 2 s (file notices), 2 s (sessions), 5 s (load) | `src/views/work-status/model/use-*.ts`, `src/shared/lib/work-status/use-agent-sessions.ts:13` |
 | **N7** | conversation code in the page | 6,644 lines outside tests (audit: 6,753), 1,345 of them deciding permissions | `src/features/acp-session/model/` |
@@ -69,7 +81,7 @@ At commit `7cfd84fb46`. The audit read `cd01eb2bc9`; where it differs, both are 
 | **N14** | tools the tool server offers | 24: 13 queries, 11 acts. Its file holds 30 entries, 6 of them retired | `mcp-server/surface/tools.json`, `surface/registry.json:23`; the count is asserted at `mcp-server/src/surface.rs:238-241` |
 | **N15** | files touched today to add one: a tool-server tool; an agent program; a model provider; a Running read; an act; a screen; a round kind | 11 to 15; about 35; about 22; 9 to about 20; about 16; about 20; about 9 | traced file by file in [ai-extension.md](ai-extension.md), which lists them |
 | **N16** | caps on a session-file read | 256 KiB a file tail, 1 MiB a session, 64 KiB a subagent's meta | `tail.rs:13`, `session_files.rs:42`, `subagents.rs:22` |
-| **N17** | calls from the page in an idle minute with Running open | 102 | PRIOR, core spec 18.1; consistent with N6 |
+| **N17** | calls from the page in an idle minute with Running open | 114, or 126 with Sessions open | counted from the page's timers on 2026-12-24; the 102 of core spec 18.1 left some out |
 | **N20** | events and streams Rust sends the page today | 7 event names; 11 kinds of channel at 21 sites; a message over 8,192 bytes waits in a map with no bound until the page fetches it | event-name constants and `Channel<…>` under `src-tauri/src`; `tauri-2.11.6/src/ipc/channel.rs:48,71` |
 | **N21** | the largest single line an agent may send | 16 MiB | `acp/session/agent_process.rs:56` |
 | **N22** | Rust in the app crate, outside tests | 3.53 MB; largest folders `llm/` 544 KB, `vault/` 412 KB, `acp/` 330 KB, `harness_improve/` 316 KB, `git/` 303 KB, `work_status/` 260 KB | bytes per folder under `src-tauri/src` |
@@ -84,8 +96,8 @@ At commit `7cfd84fb46`. The audit read `cd01eb2bc9`; where it differs, both are 
 | **N25** | places that state whether one tool is a query or an act; places that pin the tool count | 5; at least 4 | `registry.json:4`, `tools.json`, `write_tool.rs:31`, `atlas-tool-policy.ts:2-21`, `inventory.mjs:1,17`; `surface.rs:240`, `mcp/package.json:4`, `mcp/README.md:329`, `vault_agent_tools/tests.rs:193` |
 | **N26** | the tool definitions an agent is handed today | 24 tools: 64,054 bytes of JSON, median 2,396 a tool, largest 7,312. The API runner's 16: 48,002 bytes | `mcp-server/surface/tools.json`, each entry written compactly |
 | **N27** | test files that reach the stand-in for Tauri | 188 | `grep` over `tests/` and `src/` |
-| **N18** | module edges inside the app crate | 247 between 51 top-level modules on 2026-12-21, 14 of them mutual pairs, and 260 a day later; 4 modules have no edge; no test reads them | every `crate::<module>` path in one top-level module of `src-tauri/src` naming another, counted once per ordered pair; from S04 the counting command is R11's contract test, which writes the list it compares |
-| **N19** | scaffolds for a command, a route or a feature | 0 (`doc:new`, `record:new`, `brief:new` exist for documents) | `package.json` |
+| **N18** | module edges inside the app crate | 247 between 51 top-level modules on 2026-12-21, 14 of them mutual pairs, 260 a day later, and 272 with 15 pairs on 2026-12-24 (242 and 14 without tests); 4 modules have no edge; no test reads them | every `crate::<module>` path in one top-level module of `src-tauri/src` naming another, counted once per ordered pair; R11's test counts 221 edges on 2026-12-24, with 45 modules outside the shell and the transports: shipped code only, by its syntax, against the list in `src-tauri/shrinking-lists.toml` |
+| **N19** | scaffolds for a command, a route or a feature | 0 until S04, which added `operation:new` for a query and a fetch (`doc:new`, `record:new`, `brief:new` exist for documents) | `package.json` |
 
 ## 3. Budgets
 
@@ -96,19 +108,19 @@ slice measures it first and may lower the number, never raise it without a line 
 |---|---|---|---|
 | **Q1** | page calls in an idle minute, Running visible, nothing changing | at most 6, all lease renewals (today N17) | S08 |
 | **Q2** | reads with Running hidden, no run active and no standing job allowed | 0 lane timers, 0 source reads, 0 watchers, 0 exit notices for outside agents, from the lease's expiry (Q6). With a standing job allowed and nothing else, the one timer is the sleep to its next due time; still 0 source reads | S06 |
-| **Q3** | process listings in one beat | exactly 1, shared by every owner (today up to 3 an ask) | S05 |
+| **Q3** | process listings in one beat | exactly 1, shared by every owner (up to 3 an ask until S05c; load takes its own until S05d) | S05c |
 | **Q4** | Git processes | a full board at 50 worktrees: at most 51. One batch of file notices touching one worktree: at most 2. At most 4 at once | S07 |
 | **Q5** | deadline of one local Git read | 10 s, then its process group is ended and the fact is unknown | S01 |
 | **Q6** | the lease | renewed every 10 s while its screen is visible; gone 20 s after the last renewal; dropped at once when the page hides | S06 |
 | **Q7** | freshness while a screen holds a lease | processes, load and session files every 5 s; the session list every 10 s; Git on a file notice, at most once per worktree per 2 s, and once in full when the lease opens | S06, S07 |
 | **Q8** | a signal | at most 100 bytes; ids and a revision only | S08 |
 | **Q9** | the agents fact sheet | at most 256 KiB on the fixture (*proposed*) | S08 |
-| **Q10** | an actor's inbox | 64 messages; the act log's writer 256. *Proposed*: no number exists to keep (today a bounded channel holds 1 and about 30 are unbounded); S05 measures the highest depth in the fleet fixture | S05, S10 |
-| **Q11** | the restart guard | at most 3 restarts of one actor in 60 s; then the actor is failed and its topics are unknown. A conversation's actor is never restarted: it ends as failed, and the guard's failure path sends that conversation's `agent_end` by process key, so its agent program is not left running unowned ([detail/lifecycle.md](detail/lifecycle.md) 7). *Proposed*: more than one, so one bad reading does not fail an actor; few enough that a loop stops within a minute | S05 |
+| **Q10** | an actor's inbox | 64 messages; the act log's writer 256. *Proposed*: no number exists to keep (today a bounded channel holds 1 and about 30 are unbounded); the first slice with an inbox measures the highest depth in the fleet fixture | S10 |
+| **Q11** | the restart guard | at most 3 restarts in 60 s of one actor that restarts at once; then the actor is failed and its topics are unknown. A conversation's actor is never restarted: it ends as failed, and the guard's failure path sends that conversation's `agent_end` by process key, so its agent program is not left running unowned ([detail/lifecycle.md](detail/lifecycle.md) 7). *Proposed*: more than one, so one bad reading does not fail an actor; few enough that a loop stops within a minute | the first slice with an inbox, S09 or S10 |
 | **Q12** | receipts | a person's and an agent's: at most 1,024, each for 10 minutes (the life of an offer, Q14), in memory. A run's: kept until its supervisor acknowledges it, with no time or count limit. A judged answer (an automatic Allow): none, because no caller sends it again, so it never counts here. An unsettled receipt, of any caller: kept until an observation or the person closes it, counted toward Q13, not here. At start every open line of the kept act log becomes an unsettled receipt, and every finished pair younger than 10 minutes its recorded result | S10 |
 | **Q13** | the act log | one file. When it passes 4 MiB it is trimmed back to its newest 3 MiB, about 15,000 lines of 200 bytes, carrying every open line over; never trimmed on each append, which would rewrite and flush megabytes per act (today's log trims the same way: 1,000 lines kept, trimmed past 256 KiB, `work_status/cleanup/act_log.rs`). *Proposed*: sixteen times today's one trimmed log (256 KiB, `work_status/cleanup.rs:53`), because every automatic Allow is a line too (Q55), and a day of a busy conversation's reads must not trim away the person's own acts of that day | S10 |
 | **Q14** | an offer | valid for 10 minutes, and only while its targets still verify (today's rule, `cleanup.rs:51`) | S10 |
-| **Q15** | reading a session file of any size | at most N16's caps per read; a 100 MB file costs one 256 KiB tail read | S05 (kept) |
+| **Q15** | reading a session file of any size | at most N16's caps per read; a 100 MB file costs one 256 KiB tail read | S05c (kept) |
 | **Q16** | hosted agents at once | at most 40; the 41st start is refused with a named code | S17 |
 | **Q17** | threads | 0 per outside agent; 0 dedicated threads per conversation in the app process (today N9); 3 in each keeper | S16, S20 |
 | **Q18** | what a keeper holds for the engine | at most 1 MiB of inbound lines the engine has not acknowledged, or one whole line if larger (N21); at the cap it stops reading the agent's output and drops nothing. *Proposed; only with a keeper*: one sixteenth of the longest line an agent may send | S20 |
@@ -117,38 +129,39 @@ slice measures it first and may lower the number, never raise it without a line 
 | **Q21** | admission of a task agent | refused while the computer's verdict is overloaded, or free memory is under 1.5 GB (*proposed*; one agent program held 922 MB, PRIOR) | S22 |
 | **Q22** | ending a program or an agent | settle waits at most 2 s after the signal, then answers how many ended and how many still run (core spec 7.7, unchanged) | S11 |
 | **Q23** | cost of all tower reads in real use | under 1 % of one core over 10 minutes, with lanes pacing themselves and no beat actor (record `a4745bcf`). **Evidence in the walk, not a gate** | S08's walk |
-| **Q24** | written by hand to add one (today: N15) | the best case, which [detail/attack-answers.md](detail/attack-answers.md), section 1.2, bounds with "true when": a query or a fetch: 2 new files and 1 line. An act: 2 new files and 2 lines. An agent tool: 1 name in a playbook. A vault tool for outside agents: 2 new files and 2 lines. An agent program: 2 new files and 1 line. A model provider: 1 variant with its row and 2 golden files. A playbook: 1 Markdown file. A screen: about 11 files, all written by its scaffold. The scaffold's dry run must list exactly these (test T15). Policy files a one-way change needs are outside the count | S04, then each first addition |
-| **Q26** | a lane | at most one read in flight; a due read that finds its lane busy is skipped and counted | S05 |
+| **Q24** | written by hand to add one (today: N15) | the best case, which [detail/attack-answers.md](detail/attack-answers.md), section 1.2, bounds with "true when": a query or a fetch of a domain in the catalogue: 2 new files, and 6 lines in 2 files (its two `mod` lines and the test's `#[cfg(test)]`, its `use` line, its registration, and its line in the generator test). As the first of a new domain: 8 new files, and 7 lines in 4 files, because a new domain is a crate. As the first of the first composition: 7 new files, and 4 lines in 2 files. An act: 2 new files and 2 lines. An agent tool: 1 name in a playbook. A vault tool for outside agents: 2 new files and 2 lines. An agent program: 2 new files and 1 line. A model provider: 1 variant with its row and 2 golden files. A playbook: 1 Markdown file. A screen: about 11 files, all written by its scaffold. The scaffold's dry run must list exactly these (test T15). Policy files a one-way change needs are outside the count | S04, then each first addition |
+| **Q26** | a lane | at most one read in flight; a due read that finds its lane busy is skipped and counted | S05c |
 | **Q27** | a stream to the page | at most 256 KiB not yet acknowledged per attachment; then it stops (core spec budget 5, widened from terminals to every stream). An item over the cap is sent as a marker (its id, kind and size), and the page reads its body by a fetch, in parts. After a stop the stream resumes from the last acknowledged position while the owner still holds it, and from a snapshot only when it does not | S15 |
 | **Q28** | notes of unrecorded stops held in memory while the log cannot be written | at most 64 (record D7). *Proposed*: the inbox size, so one burst fits | S10 |
 | **Q29** | the checkpoint the engine leaves in a keeper | at most 4 KiB, which the keeper cannot read. *Proposed; only with a keeper*: it holds ids and a revision, never content | S20 |
 | **Q30** | keepers | one per hosted agent. An idle keeper's resident memory at most 4 MiB (*proposed*, from M10's figure for a program of the same size); a holding keeper adds what it holds, at most Q18 or one line of at most N21. So at most 160 MiB idle at Q16. Measured in S20 with a scripted agent that sends one N21 line while the app is stopped | S20 |
 | **Q31** | a keeper whose agent has ended | waits at most 1 hour of awake time for the app to collect the result, then exits (*proposed*) | S20 |
 | **Q32** | the door's claim on a target | a second act on the same target waits at most 2 s, then is refused with `busy`, its detail naming the request id that holds the claim. *Proposed*: long enough for one signal and one listing many times over, short enough that a person sees an answer | S10 |
-| **Q33** | how a sleep is noticed | the continuous clock ran more than 5 s ahead of the awake clock within one round of the clock port's grid. *Proposed*: larger than any pause of a loaded machine within one round, smaller than any real sleep; measured in S05 on the test clock and in the walk on a real sleep | S05 |
+| **Q33** | how a sleep is noticed | the continuous clock ran more than 5 s ahead of the awake clock within one round of the clock port's grid. *Proposed*: larger than any pause of a loaded machine within one round, smaller than any real sleep; measured in S09 on the test clock and in the walk on a real sleep | S09 |
 | **Q34** | when a source counts as speaking | its last good read is younger than twice its pace (Q7), on the awake clock, and it is in no gap | S09 |
 | **Q35** | bytes the architecture adds to the instructions every agent always loads | 0 (M11 leaves 3) | S04 |
 | **Q36** | what an agent is handed | an operation's one-line summary: at most 160 bytes. One operation's whole definition: at most 4 KiB (*proposed*; N26). All definitions under one mandate: at most 48 KiB, today's figure for the API runner (N26) | S04, S17 |
-| **Q37** | generated files one operation's change rewrites | its own domain's two: types and catalogue entry | S04 |
+| **Q37** | generated files one operation's change rewrites | its own domain's one, `src/shared/contract/<domain>.ts`; the first operation of a new domain also changes `Cargo.lock` and the crate register of `docs/ARCHITECTURE.md` | S04 |
 | **Q38** | withdrawn: "adding an operation rebuilds only its own domain crate and the programs that link it" is what invariant I13 makes true by construction, so a budget would count what a dependency check already refuses | | |
 | **Q39** | when a sign of work is recent, when a row reads "no new sign", when it is quiet | not this package's: `docs/specs/2026-12-21-running-tab.md`, "Working right now" (60 s, 10 min, and 2 min for a step whose programs are gone). The resolver takes them as one committed table that cites that spec | S09 |
-| **Q40** | back-off of a lane whose read timed out | doubles each time, up to one minute, on the awake clock (*proposed*) | S05 |
-| **Q41** | a line or a tail parsed off the async tasks | larger than 256 KiB (*proposed*; the same size as one tail read, N16) | S05, S15 |
+| **Q40** | rest of a lane after a miss (a late, failed or panicked read) | 2 s, then doubled each time, up to one minute, on the awake clock; it never gives up (*proposed*) | S05c |
+| **Q41** | a line or a tail parsed off the async tasks | larger than 256 KiB (*proposed*; the same size as one tail read, N16) | S05c, S15 |
 | **Q42** | resumes of one interrupted attempt | at most 3, counted by the counter beside the allowance, never by the ledger's fold; then the attempt counts as failed (*proposed*) | S19 |
 | **Q43** | app processes that may write one act log | 1, held by an exclusive lock on the file; another process refuses every act (*proposed*) | S10 |
-| **Q44** | a query's answer, from an owner's present | no wait on any source; at most 5 ms at the 99th percentile on the fixture. *Proposed*: a query is a memory read, and anything slower is a fetch in disguise (test T8) | S04 |
+| **Q44** | a query's answer, from an owner's present | no wait on any source; at most 5 ms at the 99th percentile on the fixture. *Proposed*: a query is a memory read, and anything slower is a fetch in disguise (test T8) | S08 |
 | **Q45** | a verify or settle fresh read | the deadline of the target's source: a Git read Q5; a process-key probe 1 s; a vault file's version 2 s. *Proposed*: one system call or one program each, so a dead mount is answered `deadline-passed` rather than waited on | S10 |
 | **Q46** | an act's settle bound | every act names one Q id for it: ending a program Q22; removing a worktree Q5; answering a request, until the agent's next line and at most 10 s (*proposed*) | S10, S16 |
 | **Q47** | `turn_cancel` | the protocol's cancel, then the turn ends within 5 s; otherwise `Unsettled(TimedOut)` and End is offered. *Proposed*: Atlas does not wait out a model round trip | S17 |
 | **Q48** | a keeper's proof and greeting | 2 s from connect. *Proposed*: a local socket and one keyed hash | S20 |
 | **Q49** | the turn socket's peer check and greeting | 1 s. *Proposed*: two system calls (M5) | S17 |
-| **Q50** | a session-file or vault read on the blocking pool | 5 s, then `deadline-passed` to a fetch or the gap `TimedOut` from a lane; the pool's slot stays held until the read returns ([concurrency.md](concurrency.md), section 2.3). *Proposed*: the size cap (N16) bounds bytes, not time | S05 |
+| **Q50** | a session-file or vault read on the blocking pool | 5 s, then `deadline-passed` to a fetch or a miss in a lane; the pool's slot stays held until the read returns ([concurrency.md](concurrency.md), section 2.3). *Proposed*: the size cap (N16) bounds bytes, not time | S05c |
 | **Q51** | a due-time sleep of standing work | at most 60 s of awake time; then the clock port reads the wall clock again, so a missed start is seen within this after a wake. *Proposed*: one clock read a minute costs nothing | S22 |
 | **Q52** | flushed writes per reserved step of a run | 3: the reservation, the act log's "will do", the ledger's "started" ([detail/crash-table.md](detail/crash-table.md), section 2), plus the keychain write of Q54 | S19 |
 | **Q53** | a derived folder of another format number | removed when no build has opened it for 30 days. *Proposed*: long enough for a person who tries a beta for a month, short enough that a model or an index is not kept twice for long | S25 |
 | **Q54** | the keychain write that raises a counters file's generation, once per reserved step | under 50 ms at the median. *Proposed*, not measured: a run's step takes seconds to minutes, so this is under 5 % of the shortest; S19's suite measures it on each system and the number is replaced by the reading | S19 |
 | **Q55** | an automatic Allow | one `request_answer` act, so one fully flushed line, about 4 ms (M14), for each request that is allowed today with no card (`src/features/acp-session/model/permissions/permission-answer.ts:51-73`: Atlas's reads, and read or search tools inside the vault or a fix worktree). Paid on the conversation's task, never the page's; a turn of 100 such reads adds about 0.4 s. *Proposed*: the price of answering "what did Atlas allow without me?" from one log | S16 |
 | **Q56** | a revocation reaching a holder that cannot be narrowed | 1 s: a process holding a removed secret, or a keeper not answering by then whose agent holds one, is ended; any other unreachable keeper is narrowed at reattach. A turn or a run is narrowed by writing the cell beside its inbox, which does not wait, so it is never ended by this limit. *Proposed*: the cell write and the stored mandate's line (R-TURN-12) take milliseconds | S16 |
+| **Q57** | the table of processes | a listing that takes 2 s counts as a miss; a table is told for 10 s and dropped 10 s after the last ask. *Proposed*: a listing takes 2.4 ms (M1), so one that takes 2 s hangs; ten seconds is how long a hidden page keeps names | S05c |
 | **Q25** | turn tools offered under one mandate | at most 24, chosen by the mandate, never the whole catalogue (today's largest set is 24; the API runner is given 16) | S17 |
 
 ## 4. Counts that may only fall
@@ -157,21 +170,21 @@ Each ratchet starts in the slice that first lowers it. A count nobody has moved 
 
 | Id | Count | Today | Target | First lowered by |
 |---|---|---|---|---|
-| **R1** | command names answered by the old handler list instead of the catalogue | 293 (N1) | the shell commands only, each on a named list | S04 |
-| **R2** | types declared by hand in bridges | 348 (N4) | 0 | S04 |
+| **R1** | command names answered by the old handler list instead of the catalogue | 291: 298 names on the list on 2026-12-24, less seven shell commands, named on a list of their own (`shell_commands`) and kept in `app_shell/` | 0, the shell commands being outside the count | S04 |
+| **R2** | types declared by hand for what crosses between the app and the page | 400 (N4) | 0 | S04 |
 | **R3** | page timers that ask for facts | 18 (N5) | 1, the lease renewal | S08 |
-| **R4** | files that run a process listing, `git status` or a session-file read outside their fact owner | counted by S05 | 0 | S05 |
+| **R4** | files that run a process listing, `git status` or a session-file read outside their fact owner | 21 modules on 2026-12-24: 7 list processes, 10 run `git status`, 4 open an agent program's session folder | 0 | S05b |
 | **R5** | sites that signal a process or remove a worktree outside the act door | counted by S10 from N11 | 0 | S11 |
 | **R6** | page files that decide a permission | 11 under `permissions/`, plus `round-scope.ts`, `judge-page-write.ts` (core spec 9.3) | 0 | S16 |
 | **R7** | places that decide an agent's status | 3 in the page (audit finding 4) | 1, in Rust | S09 |
-| **R8** | `in_place` calls; thread spawns; static locks; unbounded channels | 132; 49; 78; 31 (N10) | each falls; new code adds none | S05 |
+| **R8** | static locks, thread starts and queues without a bound in the app crate, by name in `src-tauri/shrinking-lists.toml` | 72; 36; 11 on 2026-12-24, in shipped code (N10 counted tests too). The first count said 52 and missed 19 statics whose own struct holds the lock; the twentieth came with `main`. `in_place` left this count: only a command calls it, and R1 refuses a new one | each falls; new code adds none | S05c |
 | **R9** | app-crate files over 800 lines | 16 (N13) | falls as a family moves. A file may stay on a committed list for good, with one line saying why it is one job (`architecture.md` forbids splitting for length alone); what fails is a file that crosses the line without being added by name | S15 |
 | **R10** | logs of acts | 3 (N12) | 1 for the app process, 1 for the tool server, one line shape | S10 |
-| **R11** | the app crate's module graph, in one committed file: its top-level modules outside the shell, the transports and the compositions; the edges between its modules; mutual pairs | 51; 247; 14 (N18) | each falls, the first to 0; a new module outside the four places, a new edge or a new mutual pair fails at once; a listed module or edge that is gone fails until its line is removed | S04 |
+| **R11** | the app crate's module graph, in one committed file: its top-level modules outside the shell, the transports and the compositions; the edges between its modules | 45; 218 (N18; 221 before S05b) | each falls, the first to 0; a new module outside the four places or a new edge fails at once; a listed module or edge that is gone fails until its line is removed | S04 |
 | **R12** | lists of agent programs outside `agent-programs` | about 29 (N23) | 0 | S17 |
 | **R13** | lists of model providers outside `model-providers` | 12 (N24) | 0 | S23 |
 | **R14** | places that state a tool's kind | 5 (N25) | 1, its line in `tools.json` | S23 |
-| **R15** | test files that answer a catalogue operation by name outside the typed helper | counted when the first family moves | 0 | S04 |
+| **R15** | withdrawn: a count alone holds nothing, and the generated types refuse a wrong typed fake | | | |
 | **R16** | withdrawn: merged into R11, which counts the same modules in the same file | | | |
 
 **Why one ratchet for the app crate, and no rebuild budget.** *Problem:* the review asked whether
@@ -322,12 +335,12 @@ Their home is [quality-and-budgets.md](quality-and-budgets.md), section 8.
 | [acts.md](acts.md), section 4 | a done act's receipt carries the `(topic, revision)` pairs at which its owner showed the effect | R-PAGE-18 |
 | [facts.md](facts.md) | a query `pending_for_window`: the receipts not yet read and the cards open for this window | R-PAGE-20 |
 | [events.md](events.md), section 6 | the signal stream's first frame carries a stream id | R-PAGE-13 |
-| [ai-extension.md](ai-extension.md), section 3 | the generated file list gains `<domain>.examples.ts` and `reply.ts` | R-PAGE-2, R-PAGE-3 |
+| [ai-extension.md](ai-extension.md), section 3 | the generated file list gains `reply.ts` | R-PAGE-2 |
 
 **Not proven.** That a selector lint can catch every read of a `Known` (R-PAGE-9): ASSUMED until
 the first fact sheet moves; plan B is an opaque branded type whose only reader is `whenKnown`.
-That `ts-rs` writes rule-conforming unions for every wire type without an override: ASSUMED; the
-examples (R-PAGE-3) are what catches a miss. That a header reaches a command that falls through
+That `ts-rs` writes rule-conforming unions for every wire type without an override: held by the tests
+of `#[wire(…)]` in `atlas-contract`. That a header reaches a command that falls through
 to the old handler list: part of the probe of assumption A2.
 
 ### 8.3 [detail/persistence.md](detail/persistence.md)
@@ -407,7 +420,7 @@ Provisional ids; the integrator assigns final ones.
 | ts-3 | fakes of a port not named `Scripted…` | counted when the first port lands; no new one | not yet counted: today's traits are not yet ports |
 | ts-4 | switches that rewrite a golden | 21 today; to 1 | MEASURED |
 | ts-5 | compile-fail cases | 0 today; 4 with the act door | MEASURED; the sketch |
-| ts-6 | page test files that fake Rust by hand | 71 unit files and 30 browser files today; only falls (R15, N27 hold the same) | MEASURED |
+| ts-6 | page test files that fake Rust by hand | 71 unit files and 30 browser files today; N27 holds the same | MEASURED |
 | ts-7 | joints with no suite | 3 named by the review; to 0 | the review of this package |
 
 **Not settled here.** Which library runs compile-fail cases was not chosen: none is in the lock

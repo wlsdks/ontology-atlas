@@ -40,10 +40,9 @@ import {
 import path from 'node:path';
 
 import { replacePlacedProgram } from '../packaging/replace-placed-program.mjs';
+import { rustFlags } from './packaging/rust-flags.mjs';
 
 export const KEEP = 8;
-const RUST_FLAG_ENV = /^(?:RUSTFLAGS|CARGO_ENCODED_RUSTFLAGS|CARGO_PROFILE_\w+|CARGO_BUILD_\w+)$/;
-const NOT_IN_BYTES = new Set(['CARGO_BUILD_JOBS']);
 const CHECKSUM = '.sha256';
 
 export function run(command, args, cwd) {
@@ -72,8 +71,7 @@ export function buildKey(checkout, { program, inputs, parts = [], env = process.
   part('rustc', compiler);
   const toolchain = path.join(checkout, 'rust-toolchain.toml');
   if (existsSync(toolchain)) part('toolchain', readFileSync(toolchain));
-  const flags = Object.keys(env).filter((key) => RUST_FLAG_ENV.test(key) && !NOT_IN_BYTES.has(key)).sort();
-  for (const name of flags) part(`env ${name}`, env[name]);
+  for (const [name, value] of rustFlags(env)) part(`env ${name}`, value);
   for (const [label, value] of parts) part(`part ${label}`, value);
   for (const file of inputs) part(path.relative(checkout, file).split(path.sep).join('/'), readFileSync(file));
   return hash.digest('hex');

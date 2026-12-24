@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from 'use-intl';
 import { showDocument } from '@/entities/docs-vault';
 import { useDocumentDraftScope, useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
 import { useDocumentDetail } from '@/features/document-detail';
-import { recentVaultRowKey } from '@/features/vault-switch';
+import { recentVaultRowKey, useForgetFolders } from '@/features/vault-switch';
 import { plainHeadingText } from '@/shared/lib/vault-document/heading-anchor';
 import { useVaultProblemCounts } from '@/features/vault-ontology';
 import { useDocumentTitle } from '@/shared/lib/public-pages/use-document-title';
@@ -79,6 +79,7 @@ function DocsVaultContent({
   const localVault = useLocalVaultState('awaitingVaultChoice', 'errorCode', 'errorMessage', 'fileHandles', 'handle', 'recentVaults', 'status', 'storedVaultRecord');
   const localVaultActions = useLocalVaultActions();
   const openLocalVault = localVaultActions.open;
+  const forgetFolders = useForgetFolders(localVaultActions.forgetRecent);
   const address = useDocsVaultAddress(search);
   const {
     getDocAddress,
@@ -413,7 +414,7 @@ function DocsVaultContent({
           onOpen={() => void openLocalVault()}
           onOpenDogfoodPath={handleOpenDogfoodVault}
           onOpenRecent={(record) => void localVaultActions.openRecent(record)}
-          onForgetRecent={(record) => void localVaultActions.forgetRecent(record)}
+          onForgetRecent={(record) => void forgetFolders(record)}
           currentVaultKey={
             localVault.storedVaultRecord
               ? recentVaultRowKey(localVault.storedVaultRecord)

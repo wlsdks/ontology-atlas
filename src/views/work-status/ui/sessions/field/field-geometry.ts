@@ -87,9 +87,6 @@ export function dotUnder(field: FieldGeometry, point: Point): number | null {
   return Math.hypot(field.x[dot]! - point.x, field.y[dot]! - point.y) <= reach ? dot : null;
 }
 
-/** The widths of a letter in a root plate's name and in an inner one's, rounded up. */
-const NAME_LETTER_PX = { 1: 8, 2: 7 };
-
 /** How many characters wide `text` is: a Hangul, kana or Chinese letter counts two. */
 export function cellsOf(text: string): number {
   let cells = 0;
@@ -97,15 +94,16 @@ export function cellsOf(text: string): number {
   return cells;
 }
 
-export interface PlateName extends Box { name: string; level: 1 | 2; key: string }
+export interface PlateName extends Box { name: string; level: number; key: string }
 
 /** The names drawn on the plates, `other` for the pooled one, each in the box its line takes. */
 export function plateNames(field: FieldGeometry, other: string): PlateName[] {
   return field.plates.flatMap((plate, index) => {
     const name = plate.kind === 'other' && plate.h > POOLED_NAME_OVER_PX ? other : plate.name;
     if (!name) return [];
-    const [left, h] = plate.level === 1 ? [8, 20] : [7, 16];
-    const w = Math.min(plate.w - left - 4, cellsOf(name) * NAME_LETTER_PX[plate.level] + 8);
+    // `letter`: the width of one in a root plate's name and in an inner one's, rounded up.
+    const { left, h, letter } = plate.level === 1 ? { left: 8, h: 20, letter: 8 } : { left: 7, h: 16, letter: 7 };
+    const w = Math.min(plate.w - left - 4, cellsOf(name) * letter + 8);
     return [{ name, level: plate.level, key: `${index}:${name}`, x: plate.x + left, y: plate.y + 3, w, h }];
   });
 }

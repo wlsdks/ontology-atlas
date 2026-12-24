@@ -61,7 +61,6 @@ Line 15 is the pattern this file makes general. Lines 1 to 14 are what it remove
           ──► whenKnown(value, arms)    ──┘        │
                                                    │ types only
                               src/shared/contract/<domain>.ts          (generated, committed)
-                              src/shared/contract/<domain>.examples.ts (generated, committed)
                               src/shared/contract/reply.ts             (generated from `atlas-contract`)
 
  Rust ──► one signal stream ──► signal-stream.ts ──► the hooks that hold a fact of that topic ask again
@@ -128,7 +127,7 @@ transport's envelope ([joints.md](joints.md)).
 
 ```ts
 // src/shared/contract/agent-facts.ts — generated; do not edit.
-// Rewrite: ATLAS_WRITE_CATALOGUE=1 cargo test -p agent-facts catalogue
+// Rewrite: pnpm catalogue:check -- --write
 export type AgentSessionsInput = { repository: RepositoryId };
 export type AgentSessions = { read: Known<null>; sessions: AgentSession[]; from: Revisions };
 export type AgentSessionsCode = 'repository-not-granted' | DoorCode;
@@ -142,41 +141,32 @@ export interface AgentFactsOperations {
 beside the Rust type). Generation from the Rust type is the only form with one author.
 
 **Held by.** T5 (generated files are current; its message is the command that rewrites them).
-Ratchet R2 (348 hand types in bridges, to 0). An architecture test over `src/shared/contract/`:
+Ratchet R2 (400 types written by hand for what crosses, to 0). An architecture test over `src/shared/contract/`:
 "`x.ts` in `src/shared/contract/` has no generated header: this folder is written by the catalogue
 tests; put hand-written code in `src/shared/lib/atlas-client/`".
 
-### R-PAGE-3. The page trusts the types and proves them with examples, not with a runtime check
+### R-PAGE-3. Withdrawn: the generated types already refuse a wrong fake at compile time
 
-**Rule.** The page does not parse or validate a reply of its own Rust at run time. The proof that
-the TypeScript type and the bytes agree is made once, at build time: the generator test writes at
-least one real output and one value of every failure code per operation into
-`<domain>.examples.ts`, each `satisfies` its generated type, and the page's type check compiles
-them. Rust validates everything the page sends, because Rust cannot tell a press from a page script
+What stays is the choice it argued: the page does not parse or validate a reply of its own Rust at run
+time. Rust validates everything the page sends, because Rust cannot tell a press from a page script
 (`surface-exceptions-workshop.md`, ninth exception).
 
 **Why.** The page and the Rust it speaks to are one build: the app's folder is the Vite bundle
-(`AGENTS.md`, "Product and architecture"), so the two cannot be of different versions. What can
-still differ is the generator's reading of a type and what `serde` really writes, for a type with
-its own `Serialize`.
+(`AGENTS.md`, "Product and architecture"), so the two cannot be of different versions. What could
+still differ is the generator's reading of a type and what `serde` really writes; `#[wire(…)]` writes
+both spellings from one shape, and no type of an operation has a `Serialize` of its own.
 
 | Alternative | Failure | Cost | Migration | Test | Speed |
 |---|---|---|---|---|---|
 | **A. Keep today's**: hand types, no check | −− a renamed Rust field is a silent `undefined` on screen | 0 | ++ | − each bridge needs its own contract test | − 348 types to keep by hand |
 | **B. A runtime schema for every reply** (`zod` is a dependency already) | ++ a wrong reply is caught | −− a second schema per type to generate and ship; a parse of a fact sheet of up to 256 KiB (Q9) on every change | − | + | − |
-| **C. Generated types and compiled examples of real bytes** (chosen) | + the same drift is caught, at build time; a reply from a different build cannot occur | ++ no run-time work, no bytes shipped (examples are imported by tests only) | + the generator already exists for one family | ++ the examples are also every fake's default answer | ++ a new operation writes no page type |
+| **C. Generated types** (chosen) | + the same drift is caught, at build time; a reply from a different build cannot occur | ++ no run-time work, no bytes shipped | + the generator already exists for one family | ++ a fake of the wrong shape does not compile | ++ a new operation writes no page type |
 | **D. Generate at build time with a framework's binding generator** | + | − a generator linked into the normal build, which core spec 9.2 refuses | −− every command rewritten to its macro | + | + |
 
 **Switch condition.** If a page is ever served to a Rust it was not built with (a remote page, a
 second app version on one socket), B becomes necessary at that transport only.
 
-**Held by.** The page's type check over `*.examples.ts`. An architecture test: "`agent_sessions`
-has no example of code `repository-not-granted`: add it to the examples in its operation's file"
-(the function's name is [testing.md](testing.md)'s).
-
-**Across the joints.** The same examples are the default answers of the one fake, the goldens of the
-tool server's replies and the cases of the typed-against-named call test ([acts.md](../acts.md),
-section 2). One value, written once, serves four joints.
+**Held by.** The page's type check over the generated files.
 
 ---
 
@@ -185,7 +175,8 @@ section 2). One value, written once, serves four joints.
 ### R-PAGE-4. An answer is one tagged value; no screen catches an operation's rejection
 
 **Rule.** `call` resolves with a `Reply` and never rejects. A screen narrows on `kind`. The one
-`try`/`catch` around `invoke` is inside `call.ts`, and it turns a broken bridge into a failure of
+`try`/`catch` around `invoke` is inside `call.ts`: a read resolves on the wire with its bare value,
+which becomes `ok`, and rejects with its failure, which becomes `failed`; a broken bridge becomes a failure of
 the same shape.
 
 ```ts
@@ -225,8 +216,13 @@ switch (reply.kind) {
 |---|---|---|---|---|---|
 | **A. Keep today's**: a rejected promise with a string, or a bare `null` | −− the compiler cannot see a forgotten failure; 33 files read the code again (pj-1); five causes share one `null` (line 8 of section 1) | 0 | ++ | − | − |
 | **B. Reject with a typed object** | − `catch (error)` is still `unknown`; an act's "cannot tell" has no place but an exception | + | + | − | + |
-| **C. Resolve with a tagged value** (chosen) | ++ a `switch` without the failed arm does not compile; "cannot tell" is an arm, not an error | + one envelope per reply, about 20 bytes | + a family's replies change in the slice that moves it, with its fakes ([ai-extension.md](../ai-extension.md), 3.1) | ++ a fake answers a failure as plain data | ++ |
+| **C. Resolve with a tagged value** (chosen) | ++ a caller cannot use the value without asking whether it failed; "cannot tell" is an arm, not an error | + one envelope per reply, about 20 bytes | + the wire keeps a read's bare value, so no fake changes; `call` builds the envelope | ++ a fake answers a failure as plain data | ++ |
 | **D. Two calls**: one for the value, one for "what went wrong last" | −− a race between the two | + | − | − | − |
+
+**Today** a read's rejection holds `code`, `class` and `retry`, and `call` returns `ok` or `failed`;
+`details`, `requestId` and the arms of an act arrive with S10. A `Reply` holds a type parameter, which
+no wire type may, so the page writes that one type by hand around the generated failure. Until S10,
+`bridge-broken` below stands in `call.ts`, the only code the page makes.
 
 **Switch condition.** None foreseen: B is strictly weaker under TypeScript's typing of `catch`.
 
@@ -799,7 +795,6 @@ the screen's fold equals the fold of a fresh attachment. Committed frames, as fo
 | Path | Holds | Written by |
 |---|---|---|
 | `src/shared/contract/<domain>.ts` | the types and the operation map of one domain | its crate's catalogue test |
-| `src/shared/contract/<domain>.examples.ts` | real values, each `satisfies` its type | the same test |
 | `src/shared/contract/reply.ts` | `Reply`, `Failure`, `FailureClass`, `Retry`, `Known`, the reasons, `Unsettled`, `Offer`, `Receipt`, the signal frame, the door's codes | the `atlas-contract` crate's test |
 | `src/shared/lib/atlas-client/call.ts` | `call`; the one import of `invoke`; the request id | hand |
 | `src/shared/lib/atlas-client/signal-stream.ts` | the one stream, the table of questions, the lease renewal, visibility | hand |

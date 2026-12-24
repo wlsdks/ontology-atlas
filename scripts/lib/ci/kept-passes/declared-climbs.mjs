@@ -21,6 +21,11 @@ export const DECLARED_CLIMBS = {
     climbs: ['Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")'],
     reads: ['src-tauri'],
   },
+  'src-tauri/crates/act-door/tests/structure_rules.rs': {
+    why: 'reads the shipped sources and manifests of every crate, and the lists that only shrink',
+    climbs: ['Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")'],
+    reads: ['src-tauri'],
+  },
   [`${boundary}/src/absorbed_file.rs`]: {
     why: 'folds names and prints a relative link; it opens nothing by them',
     climbs: ['folders.pop()', 'parts.extend(from.iter().skip(shared).map(|_| "..".to_string()))'],

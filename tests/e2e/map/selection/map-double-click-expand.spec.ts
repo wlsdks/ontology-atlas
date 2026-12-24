@@ -48,6 +48,7 @@ test("a double-click keeps the selection and does not undo it", async ({ page })
 test("the second press reaches the map when the first opened a panel under the pointer", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1512, height: 900 });
+  await page.clock.install();
   await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, { replaceFixture: true });
   await openMapOnApp(page, "/ko/topology/?e2e=1&guides=off", { waitUntil: "domcontentloaded" });
   await page.evaluate(() => document.fonts.ready);
@@ -68,11 +69,15 @@ test("the second press reaches the map when the first opened a panel under the p
   const at = (await domains()).find((domain) => domain.id === rightmost.id)!;
   const point = { x: canvas.x + at.x, y: canvas.y + at.y };
 
+  // The page's clock waits between the presses: looking at the panel took a slow machine longer than a double click may last.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
   await page.mouse.click(point.x, point.y);
+  await page.clock.runFor(100);
   await expect(page.getByTestId("map-detail-panel")).toBeVisible();
   const box = (await page.getByTestId("map-detail-panel").boundingBox())!;
   expect(point.x, "the panel did not open under the pointer").toBeGreaterThan(box.x);
   await page.mouse.click(point.x, point.y);
+  await page.clock.resume();
   await waitForMapStill(page, { what: "camera" });
   expect(await page.evaluate(() => (window as unknown as { __atlasMap: Probe }).__atlasMap.selection().nodeId)).toBe(rightmost.id);
   await expect(page.getByRole("dialog")).toHaveCount(0);

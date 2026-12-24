@@ -7,6 +7,7 @@ const KNOWN_REASONS = {
   'copy-damaged': 'reason.copyDamaged',
   'vault-root-not-granted': 'reason.notGranted',
   'write-failed': 'reason.fileNotWritten',
+  'undo-store-newer': 'reason.newerStore',
 } as const;
 
 type UndoReasonKey = (typeof KNOWN_REASONS)[keyof typeof KNOWN_REASONS] | 'reason.storeUnavailable';

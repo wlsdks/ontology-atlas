@@ -157,6 +157,14 @@ impl VerdictBatch {
     pub(crate) fn relative_paths(&self) -> impl Iterator<Item = &str> {
         self.paths.iter().map(|(path, _)| path.as_str())
     }
+
+    fn waiting_since_ms(&self) -> Option<i64> {
+        self.paths
+            .iter()
+            .flat_map(|(_, times)| times)
+            .min()
+            .copied()
+    }
 }
 
 /// Git's answer for a batch, in the order it was asked.
@@ -171,6 +179,7 @@ pub(crate) struct Verdict {
 
 /// What reaches the page for one worktree.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorktreePulse {
     /// macOS accepted the folder; otherwise the room keeps the Git read's times.
@@ -182,6 +191,7 @@ pub(crate) struct WorktreePulse {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PulseStep {
     /// When the 10 s step began, in milliseconds since the epoch.
@@ -301,7 +311,8 @@ impl Pulse {
         }
     }
 
-    /// The waiting paths of each worktree whose last Git call is `GIT_CALL_GAP` behind, taken out.
+    /// The waiting paths of each worktree whose last Git call is `GIT_CALL_GAP` behind, taken out,
+    /// the worktree that waited longest first.
     pub(crate) fn take_due_batches(&mut self, now: Instant) -> Vec<VerdictBatch> {
         self.git_calls
             .retain(|_, last| now.saturating_duration_since(*last) < GIT_CALL_GAP);
@@ -319,8 +330,21 @@ impl Pulse {
                 paths,
             });
         }
-        batches.sort_by(|a, b| a.worktree_id.cmp(&b.worktree_id));
+        batches.sort_by_cached_key(|batch| (batch.waiting_since_ms(), batch.worktree_id.clone()));
         batches
+    }
+
+    /// Puts back a batch Git had no time for, to be asked about at the next call.
+    pub(crate) fn wait_again(&mut self, batch: VerdictBatch) {
+        let room = self.rooms.get_mut(&batch.worktree_id);
+        let Some(room) = room.filter(|room| room.folder == batch.folder) else {
+            return;
+        };
+        for (relative, times) in batch.paths {
+            for at_ms in times {
+                room.wait_for_verdict(relative.clone(), at_ms);
+            }
+        }
     }
 
     /// Git's answer for a batch, or `None` when it could not say, which counts nothing and

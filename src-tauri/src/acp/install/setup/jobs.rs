@@ -9,7 +9,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use crate::acp::install::failure::{InstallError, Reason};
 use crate::acp::runtime::AcpInstallProgress;
-use crate::child_process::process_key::ProcessKey;
+use machine_calls::process_key::ProcessKey;
 
 pub(crate) type Outcome = Result<(), InstallError>;
 

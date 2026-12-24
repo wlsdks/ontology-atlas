@@ -55,7 +55,7 @@ it('says how many statements of which document are marked, and rules out exactly
   fireEvent.click(confirm);
   await waitFor(() => expect(screen.queryByTestId('organization-map-not-so-question')).toBeNull());
   expect(says.onRuleOut.mock.calls).toEqual([[answer, { claims: ['a', 'b'], standsAgain: [] }]]);
-  expect(screen.getByTestId('organization-map-panel-title')).toHaveFocus();
+  await waitFor(() => expect(screen.getByTestId('organization-map-panel-title')).toHaveFocus());
 });
 
 it('names the other document a line arrives from, and the older answer that would stand again', async () => {
