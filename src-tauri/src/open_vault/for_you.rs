@@ -3,7 +3,7 @@
 
 use super::pool::{Pool, run_on};
 
-use crate::vault::scope::canonical_root;
+use crate::vault::GrantedVault;
 
 /// The reserved documents and open questions of the granted folder at `root_path`, each concept
 /// named in `locale`. A document that cannot be read adds no row; only a folder that is not granted
@@ -15,8 +15,8 @@ pub(crate) async fn for_you_rows(
     locale: String,
     answered: Option<Vec<String>>,
 ) -> Result<vault_document::ForYouRows, String> {
-    let root = canonical_root(&root_path)?;
-    let vault = confined_files::VaultRoot::open(&root).map_err(|error| error.to_string())?;
+    let root = GrantedVault::named(&root_path)?;
+    let vault = root.open().map_err(|error| error.to_string())?;
     Ok(run_on(Pool::Read, move || {
         Ok(vault_document::for_you_rows(
             &vault,
@@ -30,8 +30,8 @@ pub(crate) async fn for_you_rows(
 /// How many rows `for_you_rows` lists for the granted folder at `root_path`; refused as it is.
 #[tauri::command]
 pub(crate) async fn for_you_row_count(root_path: String) -> Result<usize, String> {
-    let root = canonical_root(&root_path)?;
-    let vault = confined_files::VaultRoot::open(&root).map_err(|error| error.to_string())?;
+    let root = GrantedVault::named(&root_path)?;
+    let vault = root.open().map_err(|error| error.to_string())?;
     Ok(run_on(Pool::Read, move || {
         Ok(vault_document::for_you_row_count(&vault))
     })
@@ -41,7 +41,7 @@ pub(crate) async fn for_you_row_count(root_path: String) -> Result<usize, String
 #[cfg(test)]
 mod tests {
     use super::{for_you_row_count, for_you_rows};
-    use crate::vault::grants::EnforcedScope;
+    use crate::vault::EnforcedScope;
 
     #[test]
     fn an_ungranted_folder_is_refused_and_a_granted_one_answers() {

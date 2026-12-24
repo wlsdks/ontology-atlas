@@ -30,7 +30,7 @@ Marks: VERIFIED means read at commit `7cfd84fb46`; MEASURED means counted there 
 | limits on inputs | about 40 named constants in about 25 files, each with its own failure code (`search-malformed`, `request-too-large`, `vectors-prefix-too-long`, `too-many-files`); the tool server uses `too_large` and `invalid_arguments` | MEASURED |
 | an input over its limit | refused in most places; **clamped** in search (`open_vault/search.rs:38`, `.min`); **cut short** in two (`git/recheck.rs:39,42`, `work_status/load.rs:42`) | VERIFIED |
 | the size of one page call | no ceiling found; `write_vault_text_file` takes content of any size (`vault/write.rs:232-242,246-269`; `write_vault_text_file` passes to `write_vault_text_file_checked`, neither checks the size) | VERIFIED |
-| paths | 153 of 294 commands take a path as a `String`, none as a typed path; one gate (`vault/scope.rs`, 66 uses of `canonical_root`) resolves and checks the grant | MEASURED |
+| paths | 153 of 294 commands take a path as a `String`, none as a typed path; one gate (`vault/granted.rs`) resolves and checks the grant, and answers with a `GrantedVault` or a `GrantedSource` | MEASURED |
 | the grant gate before start-up finishes | refuses everything; only a test build answers yes, to a test that sets no grants (`vault/grants.rs`, `is_granted`) | VERIFIED |
 | 64-bit numbers | 22 fields forced to a TypeScript `number` by hand, each trusting "far below 2^53" | MEASURED `ts(type = "number")` |
 | moments | two forms: 64 fields of epoch milliseconds, 38 of RFC 3339 text; two printers in `rfc3339.rs` (`Z` and `+00:00`) | MEASURED |
@@ -60,7 +60,7 @@ not the transport's.**
 
 *Why this order.* (a) Authority first: the caller would learn nothing from a bad input, but a
 refusal could not say what it was refusing, and the authority check needs a decoded target.
-(b) World first, as today's commands often do (`canonical_root` is the first line of many): a
+(b) World first, as today's commands often do (`GrantedVault::named` is the first line of many): a
 caller who is not allowed could probe which paths exist. (c) Chosen: cheapest first, nothing about
 the disk is revealed before the caller is admitted, and step 3 uses the caller's own view of the
 catalogue, so an agent cannot learn that an operation it may not call exists.
@@ -153,13 +153,14 @@ check followed by a later open can be raced. (b) Trust a lexical check: a link i
 can point out. (c) Chosen: the open is the check (`directory_handles.rs:47-69` already opens each
 part with no-follow), and a query, which has no port, cannot touch a path at all.
 *Held by.* The type: a bare text is no input, so a folder enters as an `AskedVault` or an
-`AskedRepository`, whose text is private; only the grants turn an `AskedVault` into a `GrantedVault`,
-and only that opens the vault's records. The lints: `clippy.toml` refuses `canonicalize` outside
-`verbatim` and a `VaultSidecar` made outside `GrantedVault`, and the family lint file sends every open
+`AskedRepository`, whose text is private; only the check of the grants makes a `GrantedVault`, of an
+`AskedVault` or of the text an older command takes, and only that opens the vault's records. The lints: `clippy.toml` refuses `canonicalize` outside
+`verbatim`, and a `VaultRoot` or a `VaultSidecar` opened outside `GrantedVault` and `GrantedSource`, and the family lint file sends every open
 to `confined-files`. The grant is asked before the disk: a relative path, or a share or a device outside
 every grant, is refused unlooked-at (`may_look_at` in `src-tauri/src/vault/scope.rs`), as asking about a
-share signs the person in to its host. A granted vault is held by its real path
-(`VaultSidecar::of_real_path`), so a link put in its place since is refused. `RelativePath` lands with the first operation that takes one.
+share signs the person in to its host. A granted folder is kept by its real path
+(`VaultSidecar::of_real_path`, `VaultRoot::of_real_path`), so its records, a listing and a file named in
+it are refused once a link has taken its place. A file already listed is read without asking again. `RelativePath` lands with the first operation that takes one.
 
 **R-VAL-6. Until the grants are read at start, every path is refused with `starting`.** The older
 commands answer "not granted" until then. A launch that cannot name its data folder has read them too,

@@ -6,7 +6,7 @@ use agent_file_scan::{HookStatus, ScanStage, SkipReason};
 use serde_json::json;
 
 use super::scan_repository;
-use crate::vault::grants::{EnforcedScope, grant_source_root};
+use crate::vault::{EnforcedScope, grant_source_root};
 
 #[cfg(unix)]
 const SECRET: &str = "sk-test-SECRET";

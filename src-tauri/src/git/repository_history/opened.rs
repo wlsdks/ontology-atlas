@@ -17,7 +17,7 @@ use super::super::repo::find_repo_root;
 use super::super::runner::run_git;
 use super::{COMMIT_FIELDS, COMMIT_FORMAT, GitPastCommit, read_records};
 use crate::coded_error::coded;
-use crate::vault::scope::validate_vault_dir;
+use crate::vault::GrantedVault;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -70,7 +70,7 @@ pub fn git_repository_commit(
     commit: String,
 ) -> Result<Option<GitOpenedCommit>, String> {
     crate::blocking::in_place(|| {
-        let Some(repo_root) = find_repo_root(&validate_vault_dir(&vault_path)?)? else {
+        let Some(repo_root) = find_repo_root(&GrantedVault::named_or_code(&vault_path)?)? else {
             return Ok(None);
         };
         // Arrives as an argument, so a string that looks like an option is refused.

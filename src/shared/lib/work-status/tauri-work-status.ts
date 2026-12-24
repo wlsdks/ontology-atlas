@@ -1,7 +1,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 
 import type {
-  AgentSessionsRead, CommandLineRead, FilePulseRead, LoadAnswer, ServerStopOffer, StepTrailRead, WorkStatusSnapshot, WorktreeActivity,
+  AgentSessionsRead, CommandLineRead, FilePulseRead, LoadAnswer, OpenWorktree, ServerStopOffer, StepTrailRead, WorkStatusSnapshot, WorktreeActivity,
 } from '@/shared/contract/work-status';
 
 import { call, type Reply } from '../atlas-client/call';
@@ -43,9 +43,9 @@ export async function readWorkStatusFingerprint(repositoryPath: string): Promise
   return isWorkStatusAvailable() ? call('work_status_fingerprint', { repositoryPath }) : NO_APP;
 }
 
-/** One stamp per worktree id from stats of its `HEAD`, `index` and reflog; costs no process. */
-export async function readActivityStamps(repositoryPath: string): Promise<Reply<Record<string, string> | null>> {
-  return isWorkStatusAvailable() ? call('work_status_activity_stamps', { repositoryPath }) : NO_APP;
+/** One stamp per worktree id from stats of its `HEAD`, `index` and reflog and of the refs it is measured against; costs no process. */
+export async function readActivityStamps(repositoryPath: string, baseBranch: string | null): Promise<Reply<Record<string, string> | null>> {
+  return isWorkStatusAvailable() ? call('work_status_activity_stamps', { repositoryPath, baseBranch }) : NO_APP;
 }
 
 /** One worktree's newest commit subjects and uncommitted files: two `git` processes, one read at a time. */
@@ -97,6 +97,11 @@ export async function readStepTrail(repositoryPath: string, since: number | null
  */
 export async function readFilePulse(repositoryPath: string, worktreeIds: readonly string[]): Promise<Reply<FilePulseRead | null>> {
   return isWorkStatusAvailable() ? call('work_status_file_pulse', { repositoryPath, worktreeIds }) : NO_APP;
+}
+
+/** Whether anything changed in the worktree the open folder stands in; `null` outside a repository. It starts the pulse's watcher for that worktree while the pulse is on. */
+export async function readOpenWorktree(vaultPath: string): Promise<Reply<OpenWorktree | null>> {
+  return isWorkStatusAvailable() ? call('work_status_open_worktree', { vaultPath }) : NO_APP;
 }
 
 /** The screen is hidden or closed: the watcher ends, and the counts it had stay for the hour. */

@@ -19,7 +19,6 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
-use confined_files::VaultRoot;
 use serde::Serialize;
 use source_scan::place_folder;
 use vault_document::{LoadedDocument, LoadedVault};
@@ -29,7 +28,7 @@ use super::history::{MAX_FRESHNESS_SLUGS, valid_slug};
 use super::repo::find_repo_root;
 use super::runner::hardened_repository;
 use crate::coded_error::coded;
-use crate::vault::scope::validate_vault_dir;
+use crate::vault::GrantedVault;
 
 #[cfg(test)]
 mod tests;
@@ -143,7 +142,7 @@ fn is_summary(document: &LoadedDocument) -> bool {
 /// The answer for `slugs` in the granted vault `vault_dir`, or `cancelled` once `superseded` says
 /// a newer request replaced this one.
 fn judge(
-    vault_dir: &Path,
+    vault_dir: &GrantedVault,
     slugs: &[String],
     superseded: &dyn Fn() -> bool,
 ) -> Result<SummaryFreshnessAnswer, String> {
@@ -155,7 +154,7 @@ fn judge(
     let Ok(placed) = place_folder(&repo_root, vault_dir) else {
         return Ok(SummaryFreshnessAnswer::default());
     };
-    let root = VaultRoot::open(vault_dir).map_err(|error| error.to_string())?;
+    let root = vault_dir.open().map_err(|error| error.to_string())?;
     let mut unavailable = Vec::new();
     let mut documents = Vec::new();
     for slug in requested {
@@ -204,7 +203,7 @@ pub(crate) fn summary_freshness(
     request: u64,
 ) -> Result<SummaryFreshnessAnswer, String> {
     crate::blocking::in_place(|| {
-        let vault_dir = validate_vault_dir(&vault_path)?;
+        let vault_dir = GrantedVault::named_or_code(&vault_path)?;
         if !NEWEST_REQUESTS.begin(&vault_dir, request) {
             return Err(coded("cancelled", ""));
         }

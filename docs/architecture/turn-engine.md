@@ -209,7 +209,7 @@ refused, never kept waiting and never ends work that is only busy:
   line was written (a removed connector, an unlisted folder, a withdrawn bot) against the line
   before it gives the agent back, and ends an agent that holds what was removed.
 - **A revocation claims no holder,** so an act already holding a conversation's claim cannot make it
-  wait Q32 or answer `busy`.
+  wait Q32 or answer `act-busy`.
 - **A full disk cannot stop its taking away, and cannot make it delete unrecorded.** Under record D7
   the unrecorded form of the log proof unlocks only four port functions: writing a narrowing cell,
   dropping a lease, ending a process, refusing a card. A port that writes or deletes a file takes

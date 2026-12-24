@@ -47,7 +47,7 @@ fn a_file_is_hashed_and_read_by_either_form_of_its_name() {
         });
         fs::create_dir_all(vault.join("sources")).unwrap();
         fs::write(vault.join(on_disk), b"minutes").unwrap();
-        let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&vault));
+        let _scope = crate::vault::EnforcedScope::granting(std::slice::from_ref(&vault));
         let root = vault.to_string_lossy().into_owned();
         let asked = forms.map(str::to_string).to_vec();
         let hashes = hash_vault_files(root.clone(), asked).unwrap();
@@ -68,7 +68,7 @@ fn a_backslash_in_a_name_is_a_letter_and_never_a_folder() {
     let folder = crate::test_folder::TestFolder::canonical("backslash-name");
     fs::create_dir_all(folder.join("sources/x")).unwrap();
     let vault = folder.join("");
-    let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&vault));
+    let _scope = crate::vault::EnforcedScope::granting(std::slice::from_ref(&vault));
     let root = vault.to_string_lossy().into_owned();
     let asked = ["sources/x\\a.txt", "sources/x\\\u{d68c}.txt"];
     for name in asked {
@@ -87,7 +87,7 @@ fn a_backslash_in_a_name_is_a_letter_and_never_a_folder() {
             let source = crate::source_text::SourceFolder::open(&root).unwrap();
             assert_eq!(source.snapshot(name).unwrap().bytes, b"the one asked for");
             assert_eq!(
-                crate::vault::scope::resolve_existing_inside(&root, name).unwrap(),
+                GrantedVault::named(&root).unwrap().existing(name).unwrap(),
                 folder.join(name)
             );
         }

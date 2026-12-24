@@ -7,7 +7,7 @@ use serde_json::json;
 use tempfile::TempDir;
 
 use super::*;
-use crate::vault::grants::EnforcedScope;
+use crate::vault::EnforcedScope;
 
 struct Folders {
     _temp: TempDir,
@@ -181,7 +181,7 @@ fn a_recorded_folder_not_granted_here_is_named_with_a_way_to_choose_one() {
     assert_eq!(json!(pressed)["reading"], unread);
     assert_eq!(record(&folders.vault), stored);
 
-    crate::vault::grants::grant_source_root(Path::new(&folders.code));
+    crate::vault::grant_source_root(Path::new(&folders.code));
     assert_eq!(read(&folders)["view"]["currentness"], "current");
 }
 
@@ -246,7 +246,7 @@ fn a_renamed_project_is_offered_where_it_is_now_and_one_press_moves_every_screen
     let text = |path: &Path| path.to_string_lossy().into_owned();
     {
         let _scope = EnforcedScope::granting(&[project.join("atlas")]);
-        crate::vault::grants::grant_source_root(&project);
+        crate::vault::grant_source_root(&project);
         connect(&text(&project.join("atlas")), &text(&project));
     }
 
@@ -254,12 +254,17 @@ fn a_renamed_project_is_offered_where_it_is_now_and_one_press_moves_every_screen
     fs::rename(&project, &renamed).unwrap();
     let vault = text(&renamed.join("atlas"));
     let _scope = EnforcedScope::granting(&[renamed.join("atlas")]);
-    crate::vault::grants::grant_source_root(&renamed);
+    crate::vault::grant_source_root(&renamed);
     let harness = || crate::harness_source::authorized_source_root(&vault, "shop");
     // Where the merged view reads its commits, by `git`'s own tests.
     let merged = || {
-        let bound = crate::vault::project_binding::resolve_binding(Path::new(&vault), "shop");
-        bound.map(|bound| bound.root)
+        let bound = crate::vault::resolve_binding(
+            &crate::vault::GrantedVault::at(Path::new(&vault)),
+            "shop",
+        );
+        bound
+            .and_then(|bound| bound.granted())
+            .map(crate::vault::GrantedSource::into_path)
     };
     let running = || json!(read_project_source_bindings(vault.clone()));
     let map = json!(read_project_source(vault.clone(), "shop".into(), scope()));

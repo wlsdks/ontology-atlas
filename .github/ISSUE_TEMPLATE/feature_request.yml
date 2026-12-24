@@ -1,58 +1,33 @@
 name: 💡 Feature request
-description: Suggest a new capability or improvement.
+description: Something Atlas should do, or do better.
 title: "[feat] "
-labels: ["enhancement", "needs-triage"]
+labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for your idea. To keep mission focus we ask a few questions.
-        한국어로 작성하셔도 OK 입니다.
+        한국어로 작성하셔도 됩니다.
 
   - type: textarea
     id: problem
     attributes:
-      label: What problem does this solve?
-      description: Describe the user need, not the solution.
-      placeholder: e.g. "Non-developers struggle to find which capability owns a feature when reading our markdown vault"
+      label: What were you trying to do, and what got in the way?
+      description: The situation, not the solution.
+      placeholder: Three agents worked on my repository overnight and I could not tell which one changed the payment rules.
     validations:
       required: true
 
   - type: textarea
-    id: proposal
+    id: today
     attributes:
-      label: Proposal
-      description: How would the feature work? UI? CLI? MCP tool?
-    validations:
-      required: true
-
-  - type: dropdown
-    id: surface
-    attributes:
-      label: Surface
-      description: Where does this live?
-      options:
-        - Workbench UI (/, /topology, /ontology/*, /docs)
-        - Project view (/projects, /project/*)
-        - MCP server (new tool or change to existing)
-        - Vault frontmatter convention (new key)
-        - Docs / onboarding
-        - Other
-    validations:
-      required: true
-
-  - type: textarea
-    id: mission-fit
-    attributes:
-      label: Mission v2 fit
-      description: |
-        Mission v2 = "vault frontmatter is the graph; humans + AI agents author the same vault; local-first".
-        Does this proposal align with that, or change it? Be honest. We may decline proposals that quietly re-introduce extraction workers / review queues / cloud-only flows.
+      label: What do you do today instead?
     validations:
       required: false
 
   - type: textarea
-    id: alternatives
+    id: proposal
     attributes:
-      label: Alternatives considered
-      description: Other approaches you considered and why this one is better.
+      label: What would help?
+      description: A rough idea is enough. Say if you would like to build it.
+    validations:
+      required: false

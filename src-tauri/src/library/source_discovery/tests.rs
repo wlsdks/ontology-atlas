@@ -23,8 +23,7 @@ fn offered_by_the_walk(label: &str, rows: &[serde_json::Value]) -> Vec<String> {
         fs::write(&file, vec![b'x'; bytes]).unwrap();
     }
     let project = crate::verbatim::canonicalize(&project).unwrap();
-    let _scope =
-        crate::vault::grants::EnforcedScope::granting(&[PathBuf::from(&vault), project.clone()]);
+    let _scope = crate::vault::EnforcedScope::granting(&[PathBuf::from(&vault), project.clone()]);
     let report = walk_roots(&[DiscoveryRoot {
         root_path: project.to_string_lossy().into_owned(),
         label: "project".into(),
@@ -74,7 +73,7 @@ fn a_discovered_candidate_imports_through_the_string_the_page_builds() {
     let vault = crate::verbatim::canonicalize(&vault).unwrap();
     let project = crate::verbatim::canonicalize(&project).unwrap();
 
-    let _scope = crate::vault::grants::EnforcedScope::granting(&[vault.clone(), project]);
+    let _scope = crate::vault::EnforcedScope::granting(&[vault.clone(), project]);
 
     let report = walk_roots(&[DiscoveryRoot {
         root_path: root_path.clone(),
@@ -106,7 +105,7 @@ fn discovery_refuses_a_source_root_the_vault_gate_forbids() {
     fs::write(bundle.join("plan.pdf"), b"%PDF-1.7\n").unwrap();
     let bundle = crate::verbatim::canonicalize(&bundle).unwrap();
 
-    let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&bundle));
+    let _scope = crate::vault::EnforcedScope::granting(std::slice::from_ref(&bundle));
 
     let report = walk_roots(&[DiscoveryRoot {
         root_path: bundle.to_string_lossy().to_string(),
@@ -134,7 +133,7 @@ fn found_files_keep_their_folders_and_vault_folders_are_never_walked() {
     ] {
         plant_file(&vault_path.join(name), 200);
     }
-    let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&vault_path));
+    let _scope = crate::vault::EnforcedScope::granting(std::slice::from_ref(&vault_path));
     let report = walk_roots(&[DiscoveryRoot {
         root_path: vault.clone(),
         label: "vault".into(),
@@ -194,8 +193,7 @@ fn pages_tests_and_a_programs_data_are_offered_only_from_the_open_folder() {
     plant_file(&project.join("src/contracts/lease.pdf"), 300);
     plant_file(&project.join("research/answers.csv"), 300);
     let project = crate::verbatim::canonicalize(&project).unwrap();
-    let _scope =
-        crate::vault::grants::EnforcedScope::granting(&[PathBuf::from(&vault), project.clone()]);
+    let _scope = crate::vault::EnforcedScope::granting(&[PathBuf::from(&vault), project.clone()]);
     let report = walk_roots(&[DiscoveryRoot {
         root_path: project.to_string_lossy().into_owned(),
         label: "project".into(),
@@ -226,7 +224,7 @@ fn the_open_folders_own_folders_are_skipped_in_any_letter_case() {
     for name in ["Sources/old.pdf", "WIKI/page.pdf", "notes/plan.pdf"] {
         plant_file(&vault_path.join(name), 200);
     }
-    let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&vault_path));
+    let _scope = crate::vault::EnforcedScope::granting(std::slice::from_ref(&vault_path));
     let report = walk_roots(&[DiscoveryRoot {
         root_path: vault,
         label: "vault".into(),
@@ -252,7 +250,7 @@ fn a_page_of_repeated_fixes_is_never_offered_as_a_source() {
     fs::create_dir_all(vault_path.join("findings")).unwrap();
     fs::write(vault_path.join("findings/counts.md"), page).unwrap();
     plant_file(&vault_path.join("findings/plan.md"), 300);
-    let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&vault_path));
+    let _scope = crate::vault::EnforcedScope::granting(std::slice::from_ref(&vault_path));
     let offered = discover_source_candidates(vault, "vault".into()).candidates;
     let offered: Vec<&str> = offered.iter().map(|c| c.relative_path.as_str()).collect();
     assert_eq!(offered, ["findings/plan.md"]);
@@ -303,10 +301,8 @@ fn the_open_folder_and_its_code_folder_offer_what_the_screen_offered_before() {
         Path::new(&open),
         &serde_json::json!({ ".ontology-atlas/project-sources.json": serde_json::json!({ "contractVersion": 1, "bindings": [binding("shop"), binding("till")] }).to_string() }),
     );
-    let _scope = crate::vault::grants::EnforcedScope::granting(&[
-        PathBuf::from(&open),
-        PathBuf::from(&code),
-    ]);
+    let _scope =
+        crate::vault::EnforcedScope::granting(&[PathBuf::from(&open), PathBuf::from(&code)]);
 
     let expected = |name: &str| serde_json::from_value::<Vec<String>>(recorded[name].clone());
     let before = discover_source_candidates(open.clone(), "open".into());
@@ -336,7 +332,7 @@ fn the_open_folder_and_its_code_folder_offer_what_the_screen_offered_before() {
 fn a_folder_the_person_never_granted_offers_nothing_and_is_named() {
     let (fixture, vault) = fixture_with_vault("ungranted");
     plant_file(&Path::new(&vault).join("plan.pdf"), 80);
-    let _scope = crate::vault::grants::EnforcedScope::granting(&[fixture.join("other")]);
+    let _scope = crate::vault::EnforcedScope::granting(&[fixture.join("other")]);
     let report = discover_source_candidates(vault, "vault".into());
     assert!(report.candidates.is_empty());
     assert_eq!(report.unreadable_roots, ["vault"]);

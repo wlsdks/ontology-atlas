@@ -4,7 +4,7 @@
 //! Git writes stay in the vault; a read of connected code needs its recorded binding and its grant. A
 //! run that reaches a remote starts only on a person's press.
 
-mod asked_vault;
+mod asked_commits;
 mod base_line;
 mod briefing;
 mod changes;

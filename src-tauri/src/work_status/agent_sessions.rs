@@ -45,7 +45,7 @@ use super::lease::Lease;
 use super::step_trail;
 use super::switch::Switch;
 use super::worktrees::{admin_ids_by_worktree, normalize, points_back};
-pub(super) use for_git::{AgentsHere, agents_here};
+pub(super) use for_git::{AgentsHere, agents_here, worktree_at};
 use machine_facts::AgentTool;
 use pace::{Pace, RecordsPace, STEADY_GAP, SeenSession};
 use parse::{ListedSession, SessionState};

@@ -4,7 +4,7 @@ use std::time::Duration;
 use super::*;
 use crate::git::briefing::git_source_briefing_patch;
 use crate::test_folder::TestFolder;
-use crate::vault::grants::{EnforcedScope, grant_source_root};
+use crate::vault::{EnforcedScope, grant_source_root};
 
 const DOCUMENT: &str =
     "---\nkind: capability\ntitle: Pay\npath: src/pay\nelements:\n  - elements/till\n---\n\nPay.\n";
@@ -71,7 +71,7 @@ impl Fixture {
 
     fn read(&self, commits: &[&str]) -> EvidenceChanges {
         let budget = Budget::of(Duration::from_secs(30));
-        let vault = self.root.join("atlas");
+        let vault = GrantedVault::at(&self.root.join("atlas"));
         let commits = commits.iter().map(ToString::to_string).collect::<Vec<_>>();
         let commits = AskedCommits::try_from(commits).unwrap();
         evidence_changes_of(&vault, "capabilities/pay.md", None, &commits, &budget).unwrap()

@@ -85,6 +85,10 @@ const READS = [
   "git_held_texts",
   // Whether Atlas may look which agents run here, for `git_agents_here`.
   "work_status_set_agent_sessions_read",
+  // Whether anything changed in the worktree, from stats and macOS's notices, and the watcher behind it.
+  "work_status_open_worktree",
+  "work_status_set_file_pulse",
+  "work_status_pause_file_pulse",
 ];
 /** Every other command it called, a new one too. */
 const beyondReads = () => native.invoke.mock.calls.map(([name]) => String(name)).filter((name) => !READS.includes(name));

@@ -93,7 +93,7 @@ One request, top to bottom:
 | Crate | Kind | Domain | Holds | Never holds |
 |---|---|---|---|---|
 | `atlas-contract` | foundation | shared | the words every crate shares: `Operation`, `Query`, `Fetch`, `Act`, `Stream`; `Answers`, `Fetches`; `Caller`'s kinds; the authority classes; ids and `ProcessKey`; the `topics!` list; `FailureCode` | a file, a thread, a store, `tauri`, an async runtime |
-| `act-door` | foundation | shared | the catalogue builder and `dispatch`; the door's steps; the proofs `Verified` and `Logged` and the only code that makes them; `Performs`; the effect ports' traits; the act log's writer; receipts; the authority table | any knowledge of a domain: no process rule, no Git rule |
+| `act-door` | foundation | shared | the catalogue builder and `dispatch`; the door's steps; the proof `Cleared` and the only code that makes it; `Performs`; the act log's writer; the answers kept for a second press; planned: the effect ports' traits and the authority table | any knowledge of a domain: no process rule, no Git rule |
 | `actor-kit` | foundation | shared | what every long-lived part is built from: the one function that starts an actor and the restart guard; the inbox constructor with its overflow rule; the clock port; `run_blocking` with its classes; the lease table and the lane; the signal hub ([concurrency.md](concurrency.md), [events.md](events.md)) | any knowledge of a domain or a source |
 | `machine-calls` | foundation | machine | the only code that lists processes, registers an exit notice or signals a process; it implements the process ports | which process should be signalled, or when |
 | `agent-status` | rule | machine | the resolver: observations in, status out | a clock, a file |
@@ -137,7 +137,7 @@ that makes them, and in Rust that boundary is the crate.
 
 **Evidence.**
 
-- Against B. A domain's act must name `Verified`, `Logged` and `Performs` to be written at all. If
+- Against B. A domain's act must name `Cleared` and `Performs` to be written at all. If
   those lived in a service crate, every domain crate with an act would depend on a service crate,
   which the edge rule refuses in words that already exist: "services meet through a fact, a
   composition or a port, never a dependency" (VERIFIED `family_boundary.rs:1045-1047`).
@@ -153,7 +153,7 @@ that makes them, and in Rust that boundary is the crate.
 **What follows for the two crates.** `Act` itself (a name and types) is a word and lives in
 `atlas-contract`. `Performs`, the effect ports' traits and the proofs live in `act-door`, because
 their signatures name the proofs. `machine-calls` depends on `act-door` so that its signal function
-can take `Verified<ProcessKey>` and `Logged`; an edge between two foundation crates is allowed.
+can take the door's proof; an edge between two foundation crates is allowed.
 
 **Would make us switch.** A second program needs the dispatcher without the act log. Then the
 dispatcher becomes its own foundation crate and the door depends on it.

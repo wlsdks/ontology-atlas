@@ -159,7 +159,7 @@ Today nothing bounds this: a line over 8,192 bytes waits in a map with no limit 
 
 | | |
 |---|---|
-| **The system** | One app process serves both (VERIFIED `lib.rs:205`). Each window has its own link and leases; a source is read while any window holds a lease. The transport names the window (I3). Two presses on one target: the second waits for the first act's claim at most Q32, then gets `busy`, or `target-gone` when the first already removed it. A card answered in one window: the other window's answer returns the first receipt. Typed input from two windows is ordered by the conversation's inbox |
+| **The system** | One app process serves both (VERIFIED `lib.rs:205`). Each window has its own link and leases; a source is read while any window holds a lease. The transport names the window (I3). Two presses on one target: the second waits for the first act's claim at most Q32, then gets `act-busy`, or `target-gone` when the first already removed it. A card answered in one window: the other window's answer returns the first receipt. Typed input from two windows is ordered by the conversation's inbox |
 | **The person** | Both windows show the same rows. The second press says "Already answered in another window" or "It is already gone" |
 | **Held by** | I3, I5 |
 | **Proved by** | *two callers, one target*: two links perform on one offer's target at once; the effect port is called once. *two answers, one card*: the scripted agent receives one answer |
@@ -167,8 +167,8 @@ Today nothing bounds this: a line over 8,192 bytes waits in a map with no limit 
 **Two app processes.** A second start hands its arguments to the first and exits (the single-instance
 plugin, `lib.rs:205`). Release and development builds are separate installs with separate app data
 and separate keeper channels. If two processes ever did share app data, the act log decides: its
-writer holds an exclusive lock on the file, and a process that cannot take it refuses every act with
-`cannot-record` and says why (Q43).
+writer holds an exclusive lock, and a process that finds it held refuses every act with `another-atlas`
+(Q43).
 
 ## 4. The computer
 
@@ -299,7 +299,7 @@ gate.
 
 | | |
 |---|---|
-| **The system** | Its input queue fills; a further prompt is refused with `busy`. A line already being written when its deadline passes is `Unsettled`, not "failed" ([state-and-recovery.md](state-and-recovery.md) 8). The status says a turn is open and shows the age of the last sign of work. Nothing ends the agent by itself |
+| **The system** | Its input queue fills; a further prompt is refused with `act-busy`. A line already being written when its deadline passes is `Unsettled`, not "failed" ([state-and-recovery.md](state-and-recovery.md) 8). The status says a turn is open and shows the age of the last sign of work. Nothing ends the agent by itself |
 | **The person** | "Says it is working; no sign for 12 minutes", with Cancel and End. An unsettled prompt reads "Atlas cannot tell whether this reached the agent" |
 | **Held by** | I10, I4 |
 | **Proved by** | *agent that never reads*: the scripted agent stops reading; the line after the input queue's bound (N28) is refused; the line in flight is `Unsettled`; End still works |
@@ -363,8 +363,8 @@ Today one panic under the conversation registry's lock makes every later call fa
 
 | | |
 |---|---|
-| **The system** | The file is trimmed to its newest part (Q13) by writing a new file and renaming it, so a crash during the trim leaves the old file or the new one. A "will do" line with no result is carried over however old it is. When the writer's inbox is full (Q10), the door refuses the act with `busy`; it never queues an act |
-| **The person** | Nothing for a trim. For `busy`: "Atlas is still recording the last actions. Try again" |
+| **The system** | The file is trimmed to its newest part (Q13) by writing a new file and renaming it, so a crash during the trim leaves the old file or the new one. A "will do" line with no result is carried over however old it is. When the writer's inbox is full (Q10), the door refuses the act with `act-busy`; it never queues an act |
+| **The person** | Nothing for a trim. For `act-busy`: "Atlas is still recording the last actions. Try again" |
 | **Held by** | I6, I10 |
 | **Proved by** | *trim keeps the open line*: the log is filled past its size with one open "will do" as its oldest line; after the trim and a start, one `Unsettled` receipt exists. *writer behind*: a slow log port; the act after the writer's bound (Q10) is refused and no effect port is called for it |
 

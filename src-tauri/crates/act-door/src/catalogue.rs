@@ -11,8 +11,10 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::caller::CallerKind;
-use crate::{Caller, Defect, Failure};
+use crate::{Caller, Defect, Door, Failure};
+use acts::PendingPress;
 
+pub(crate) mod acts;
 #[cfg(test)]
 mod tests;
 
@@ -60,9 +62,10 @@ impl AnswerJson {
 pub enum Dispatched {
     Answered(AnswerJson),
     Pending(PendingFetch),
+    Acting(PendingPress),
 }
 
-/// A fetch whose input is decoded and whose read has not begun.
+/// A fetch, or the offer of an act, whose input is decoded and whose read has not begun.
 pub struct PendingFetch(Pin<Box<dyn Future<Output = Result<AnswerJson, Failure>> + Send>>);
 
 impl PendingFetch {
@@ -99,16 +102,23 @@ impl Catalogue {
     }
 }
 
+/// Why no catalogue was made of the operations added.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
-#[error("two operations are named {name}")]
-pub struct DuplicateOperation {
-    name: &'static str,
+pub enum CatalogueFault {
+    #[error("two operations are named {name}")]
+    NamedTwice { name: &'static str },
+    #[error(
+        "`Target` and `Seen` of {name} are one type, so its `look` could hand back what it was given: \
+         give what it reads a type of its own"
+    )]
+    LookMayReadNothing { name: &'static str },
 }
 
 #[derive(Default)]
 pub struct CatalogueBuilder {
     operations: HashMap<&'static str, Ask>,
-    duplicate: Option<DuplicateOperation>,
+    fault: Option<CatalogueFault>,
+    door: Door,
 }
 
 impl CatalogueBuilder {
@@ -160,9 +170,9 @@ impl CatalogueBuilder {
         );
     }
 
-    pub fn build(self) -> Result<Catalogue, DuplicateOperation> {
-        match self.duplicate {
-            Some(duplicate) => Err(duplicate),
+    pub fn build(self) -> Result<Catalogue, CatalogueFault> {
+        match self.fault {
+            Some(fault) => Err(fault),
             None => Ok(Catalogue {
                 operations: self.operations,
             }),
@@ -171,7 +181,7 @@ impl CatalogueBuilder {
 
     fn add(&mut self, name: &'static str, ask: Ask) {
         if self.operations.insert(name, ask).is_some() {
-            self.duplicate = Some(DuplicateOperation { name });
+            self.fault = Some(CatalogueFault::NamedTwice { name });
         }
     }
 }

@@ -3,12 +3,11 @@ use std::time::Duration;
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wire};
 
-use crate::git::asked_vault::AskedVault;
-use crate::git::briefing::evidence_changes::{
-    AskedCommits, EvidenceChanges as Told, evidence_changes_of,
-};
+use crate::git::asked_commits::AskedCommits;
+use crate::git::briefing::evidence_changes::{EvidenceChanges as Told, evidence_changes_of};
 use crate::git::briefing::last_work::UnreadWork;
 use crate::git::reads::Reads;
+use crate::vault::AskedVault;
 
 /// Longer than any path a platform opens.
 const MOST: usize = 32_768;

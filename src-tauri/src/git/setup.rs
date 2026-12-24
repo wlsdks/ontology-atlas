@@ -11,7 +11,7 @@ use super::classify::{classified_error_string, classify_git_error, git_error_tex
 use super::repo::{find_repo_root, get_current_branch, holds_git_data, vault_pathspec};
 use super::runner::{GitVersion, git_version, run_git_write};
 use crate::coded_error::coded;
-use crate::vault::scope::validate_vault_dir;
+use crate::vault::GrantedVault;
 
 #[cfg(test)]
 mod tests;
@@ -34,7 +34,7 @@ pub struct GitInitResult {
 #[tauri::command(async)]
 pub fn git_init(vault_path: String) -> Result<GitInitResult, String> {
     crate::blocking::in_place(|| {
-        let vault_dir = validate_vault_dir(&vault_path)?;
+        let vault_dir = GrantedVault::named_or_code(&vault_path)?;
 
         // Inside a repo already: never create a nested one.
         if let Some(root) = find_repo_root(&vault_dir)? {

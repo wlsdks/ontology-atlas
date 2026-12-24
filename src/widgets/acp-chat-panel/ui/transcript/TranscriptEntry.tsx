@@ -45,6 +45,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
   markdownComponents,
   noticeActions = null,
   streaming = false,
+  seen = true,
   repeat = 1,
   fold = null,
   live,
@@ -78,6 +79,9 @@ export const TranscriptEntry = memo(function TranscriptEntry({
 
   streaming?: boolean;
 
+  /** False in a panel put away, where nothing is typed out. */
+  seen?: boolean;
+
   repeat?: number;
 
   fold?: AnswerFold | null;
@@ -89,6 +93,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
   const revealedText = useTypewriterReveal(
     event.kind === 'agent' ? event.text : '',
     streaming,
+    seen,
   );
 
   if (event.kind === 'user') {

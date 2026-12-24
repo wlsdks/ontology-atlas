@@ -840,6 +840,7 @@ export function AcpChatPanelBody({
         <TranscriptRows
           items={transcriptItems}
           busy={busy}
+          seen={!putAway}
           knownSlugs={knownSlugs}
           onHoverSlug={onHoverSlug}
           markdownComponents={markdownComponents}

@@ -15,8 +15,7 @@ use tauri::async_runtime::block_on;
 use super::protocol::{KeyUpdate, KeyValue};
 use super::*;
 use crate::organization::hand::{organization_add_document, organization_undo_hand_write};
-use crate::vault::another_writer::AnotherWriter;
-use crate::vault::library_collections::write_library_collections;
+use crate::vault::{AnotherWriter, write_library_collections};
 
 use odd_notes::{Files, Notes, files_in, lost_lines};
 
@@ -118,12 +117,13 @@ const EDITS: [Edit; 9] = [
         run: |asked| {
             let over = SaveOver::Text(asked.text.clone());
             let next = format!("{}\nOne line more.", asked.text);
-            block_on(write_vault_text_file(
+            block_on(write_vault_text_file_checked(
                 asked.root.clone(),
                 NOTE.into(),
                 next,
                 over,
             ))
+            .map_err(String::from)
             .map(|()| String::new())
         },
     },
@@ -132,13 +132,13 @@ const EDITS: [Edit; 9] = [
         others: &[MOVED],
         asked: |_, _| false,
         run: |asked| {
-            let made = write_vault_text_file(
+            let made = write_vault_text_file_checked(
                 asked.root.clone(),
                 MOVED.into(),
                 "# Made\n".into(),
                 SaveOver::NewFile,
             );
-            block_on(made).map(|()| String::new())
+            block_on(made).map_err(String::from).map(|()| String::new())
         },
     },
     Edit {
@@ -147,8 +147,13 @@ const EDITS: [Edit; 9] = [
         asked: |line, asked| asked.text.contains(line),
         run: |asked| {
             let over = SaveOver::Text(asked.text.clone());
-            block_on(remove_vault_entry(asked.root.clone(), NOTE.into(), over))
-                .map(|()| String::new())
+            block_on(remove_vault_entry_checked(
+                asked.root.clone(),
+                NOTE.into(),
+                over,
+            ))
+            .map_err(String::from)
+            .map(|()| String::new())
         },
     },
     Edit {

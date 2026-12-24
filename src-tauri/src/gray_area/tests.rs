@@ -104,7 +104,7 @@ struct Fixture {
     code: PathBuf,
     basis: EvidenceBasis,
     /// The vault granted as a vault and the code only as a source, as the app holds them.
-    _grants: crate::vault::grants::EnforcedScope,
+    _grants: crate::vault::EnforcedScope,
 }
 impl Fixture {
     fn new() -> Self {
@@ -123,14 +123,15 @@ impl Fixture {
         let vault = crate::verbatim::canonicalize(&vault).unwrap();
         let source_id =
             ::project_source::source_digest(&[b"folder", code.to_string_lossy().as_bytes()]);
-        let binding = json!({"projectSlug":"project","sourceId":source_id,"rootPath":code,"kind":"folder","boundAt":"2026-09-28","receipt":{"projectSlug":"project","sourceId":source_id,"sourceKind":"folder"}});
+        let binding = json!({"projectSlug":"project","sourceId":source_id,"rootPath":code.to_string_lossy(),"kind":"folder","boundAt":"2026-09-28","receipt":{"projectSlug":"project","sourceId":source_id,"sourceKind":"folder"}});
         fs::write(
             vault.join(".ontology-atlas/project-sources.json"),
             json!({"contractVersion":1,"bindings":[binding]}).to_string(),
         )
         .unwrap();
-        let grants = crate::vault::grants::EnforcedScope::as_the_app(&vault, &[&code]);
-        let bound = resolve_binding(&vault, "project").unwrap();
+        let grants = crate::vault::EnforcedScope::as_the_app(&vault, &[&code]);
+        let granted = crate::vault::GrantedVault::at(&vault);
+        let bound = resolve_binding(&granted, "project").unwrap();
         let basis = EvidenceBasis {
             project_slug: "project".into(),
             selected_uids: vec!["node".into()],
@@ -138,7 +139,7 @@ impl Fixture {
             source_fingerprint: observe_source(&code).unwrap().fingerprint,
             source_roots: vec![".".into()],
             graph_digest: "unchanged-graph".into(),
-            body_digest: vault_digest(&vault).unwrap(),
+            body_digest: vault_digest(&granted).unwrap(),
             binding_digest: bound.binding_digest,
         };
         Self {
@@ -239,7 +240,7 @@ fn a_picker_rejected_root_never_offers_source_recovery() {
     data["bindings"][0]["sourceId"] = json!(source_id);
     data["bindings"][0]["receipt"]["sourceId"] = json!(source_id);
     fs::write(sidecar, data.to_string()).unwrap();
-    let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&f.vault));
+    let _scope = crate::vault::EnforcedScope::granting(std::slice::from_ref(&f.vault));
     assert_eq!(
         preview_gray_area_scope(
             f.vault.to_string_lossy().into_owned(),
@@ -308,7 +309,7 @@ fn source_recovery_preserves_the_content_grant_and_binding() {
     let path = f.vault.to_string_lossy().into_owned();
     let before = fs::read(f.vault.join(".ontology-atlas/project-sources.json")).unwrap();
     {
-        let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&f.vault));
+        let _scope = crate::vault::EnforcedScope::granting(std::slice::from_ref(&f.vault));
         let error =
             preview_gray_area_scope(path.clone(), "project".into(), None, None).unwrap_err();
         assert_eq!(error["code"], "source-root-not-granted");
@@ -327,15 +328,14 @@ fn source_recovery_preserves_the_content_grant_and_binding() {
         );
     }
     {
-        let _scope =
-            crate::vault::grants::EnforcedScope::beside_newer_sources(&f.root, &[&f.vault]);
+        let _scope = crate::vault::EnforcedScope::beside_newer_sources(&f.root, &[&f.vault]);
         let error =
             preview_gray_area_scope(path.clone(), "project".into(), None, None).unwrap_err();
         assert_eq!(error["code"], "source-root-not-granted");
         assert_eq!(error["detail"], "granted-by-newer-atlas");
     }
     {
-        let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&f.code));
+        let _scope = crate::vault::EnforcedScope::granting(std::slice::from_ref(&f.code));
         assert_eq!(
             preview_gray_area_scope(path.clone(), "project".into(), None, None).unwrap_err(),
             json!("vault-root-not-granted")
@@ -343,10 +343,9 @@ fn source_recovery_preserves_the_content_grant_and_binding() {
     }
     {
         let _scope =
-            crate::vault::grants::EnforcedScope::granting(&[crate::verbatim::canonicalize(
-                &f.root,
-            )
-            .unwrap()]);
+            crate::vault::EnforcedScope::granting(&[
+                crate::verbatim::canonicalize(&f.root).unwrap()
+            ]);
         for other in [&f.root, &f.vault, &f.code.join("src")] {
             assert_eq!(
                 preview_gray_area_scope(
@@ -389,8 +388,8 @@ fn source_recovery_preserves_the_content_grant_and_binding() {
 #[test]
 fn source_only_selection_recovers_preview_without_granting_code_writes() {
     let f = Fixture::new();
-    let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&f.vault));
-    crate::vault::grants::grant_source_root(&f.code);
+    let _scope = crate::vault::EnforcedScope::granting(std::slice::from_ref(&f.vault));
+    crate::vault::grant_source_root(&f.code);
     assert!(
         preview_gray_area_scope(
             f.vault.to_string_lossy().into_owned(),
@@ -400,9 +399,9 @@ fn source_only_selection_recovers_preview_without_granting_code_writes() {
         )
         .is_ok()
     );
-    assert!(resolve_binding(&f.vault, "project").is_ok());
+    assert!(resolve_binding(&crate::vault::GrantedVault::at(&f.vault), "project").is_ok());
     assert_eq!(
-        crate::canonical_root(f.code.to_str().unwrap()).unwrap_err(),
+        crate::vault::GrantedVault::named(f.code.to_str().unwrap()).unwrap_err(),
         "vault-root-not-granted"
     );
 }
@@ -466,12 +465,16 @@ fn unavailable_import_scan_does_not_capture_or_publish_sensitive_authored_paths(
         "src/privatekey.ts",
         "src/PRIVATEKEY.ts",
     ] {
-        let witness = source_witness(&f.code, &source, path);
+        let witness = source_witness(&crate::vault::GrantedSource::at(&f.code), &source, path);
         assert_eq!(witness["status"], "refused", "{path}");
         assert!(witness.get("text").is_none());
     }
     assert_eq!(
-        source_witness(&f.code, &source, "src/a.ts")["status"],
+        source_witness(
+            &crate::vault::GrantedSource::at(&f.code),
+            &source,
+            "src/a.ts"
+        )["status"],
         "read"
     );
 }
@@ -498,7 +501,7 @@ fn source_witnesses_refuse_ambiguous_paths_unsupported_types_and_binary_bytes() 
         .into_iter()
         .chain(["src//a.ts", "src/./a.ts", "src/../src/a.ts"])
     {
-        let witness = source_witness(&f.code, &source, path);
+        let witness = source_witness(&crate::vault::GrantedSource::at(&f.code), &source, path);
         assert_eq!(witness["status"], "refused", "{path}");
         assert!(witness.get("text").is_none());
     }
@@ -527,7 +530,7 @@ fn symlinked_source_files_and_sidecars_do_not_grant_reads() {
     let sidecar = f.vault.join(".ontology-atlas/project-sources.json");
     fs::remove_file(&sidecar).unwrap();
     std::os::unix::fs::symlink(outside, sidecar).unwrap();
-    assert!(resolve_binding(&f.vault, "project").is_err());
+    assert!(resolve_binding(&crate::vault::GrantedVault::at(&f.vault), "project").is_err());
 }
 #[test]
 fn a_census_of_a_split_tsconfig_layout_resolves_alias_imports_through_the_base_config() {
@@ -604,7 +607,8 @@ fn shop() -> Fixture {
 
 /// What the MCP program does first with the folder it is started on.
 fn compiles(folder: &Path) -> bool {
-    let root = confined_files::VaultRoot::open(folder).unwrap();
+    let folder = crate::verbatim::canonicalize(folder).unwrap();
+    let root = ::confined_files::VaultRoot::open(&folder).unwrap();
     let loaded =
         vault_document::LoadedVault::load(&root, &vault_document::DocumentCache::new()).unwrap();
     ontology_graph::compile(loaded.documents()).is_ok()
@@ -613,7 +617,8 @@ fn compiles(folder: &Path) -> bool {
 #[test]
 fn a_sound_folder_is_read_where_it_is() {
     let f = shop();
-    let checked = CheckedVault::of(&f.vault).unwrap();
+    let vault = crate::vault::GrantedVault::at(&f.vault);
+    let checked = CheckedVault::of(&vault).unwrap();
     assert_eq!(checked.folder(), f.vault);
     assert!(checked.left_out().is_empty());
 }
@@ -630,7 +635,8 @@ fn a_document_without_its_uid_is_left_out_and_named_while_the_folder_keeps_it() 
     .unwrap();
     assert!(!compiles(&f.vault));
 
-    let checked = CheckedVault::of(&f.vault).unwrap();
+    let vault = crate::vault::GrantedVault::at(&f.vault);
+    let checked = CheckedVault::of(&vault).unwrap();
     assert_eq!(
         serde_json::to_value(checked.left_out()).unwrap(),
         json!([
@@ -699,7 +705,7 @@ fn what_the_documents_call_unknown_is_read_as_the_program_sends_it() {
 /// code it cites.
 struct PickedNotes {
     _folder: tempfile::TempDir,
-    _scope: crate::vault::grants::EnforcedScope,
+    _scope: crate::vault::EnforcedScope,
     vault: PathBuf,
     shop: BoundSource,
     documents: Vec<ReadDocument>,
@@ -721,19 +727,14 @@ impl PickedNotes {
         git(&shop, &["commit", "-qm", "first"], "2026-01-01T00:00:00Z");
         fs::write(shop.join("src/pay.ts"), "export const pay = 2;\n").unwrap();
         git(&shop, &["commit", "-qam", "second"], "2026-02-01T00:00:00Z");
-        let scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&vault));
-        crate::vault::grants::grant_source_root(&shop);
+        let scope = crate::vault::EnforcedScope::granting(std::slice::from_ref(&vault));
+        crate::vault::grant_source_root(&shop);
         let document = json!({"slug":"pay","body":"# Pay\n","frontmatter":{"path":"src/pay.ts"}});
         Self {
             _scope: scope,
             _folder: folder,
             vault,
-            shop: BoundSource {
-                root: shop,
-                source_id: String::new(),
-                kind: "git".into(),
-                binding_digest: String::new(),
-            },
+            shop: BoundSource::at(&shop),
             documents: vec![ReadDocument::of(&document, None).unwrap()],
         }
     }
@@ -769,25 +770,19 @@ fn code_newer_than_its_note_is_found_for_a_person_who_picked_only_the_notes() {
 fn dates_that_cannot_be_read_are_said_to_be_unread() {
     let mut picked = PickedNotes::new();
     let not_granted = tempfile::tempdir().unwrap();
-    let shop = std::mem::replace(&mut picked.shop.root, not_granted.path().to_path_buf());
+    let shop = std::mem::replace(&mut picked.shop, BoundSource::at(not_granted.path()));
     assert_eq!(picked.drift().dates, changed_code::DatesRead::Unread);
 
-    fs::write(shop.join(".git/config"), "[core\n").unwrap();
+    fs::write(Path::new(&shop.path_text()).join(".git/config"), "[core\n").unwrap();
     assert_eq!(picked.drift().dates, changed_code::DatesRead::Unread);
-    let refused = crate::git::code_dates(
-        &BoundSource {
-            root: shop,
-            ..picked.shop
-        },
-        &[],
-    );
+    let refused = crate::git::code_dates(&shop, &[]);
     assert!(refused.is_err_and(|why| why.starts_with("git-repo-missing: fatal: ")));
 }
 
 #[test]
 fn a_folder_without_git_is_said_to_have_no_history() {
     let picked = PickedNotes::new();
-    fs::remove_dir_all(picked.shop.root.join(".git")).unwrap();
+    fs::remove_dir_all(Path::new(&picked.shop.path_text()).join(".git")).unwrap();
     let drift = picked.drift();
     assert_eq!(
         drift.dates,

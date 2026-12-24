@@ -29,7 +29,7 @@ use notify_debouncer_full::notify::event::{CreateKind, ModifyKind, RemoveKind};
 use notify_debouncer_full::notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use serde::Serialize;
 
-use counts::{Pulse, Verdict, VerdictBatch, WorktreePulse};
+use counts::{Others, Pulse, Verdict, VerdictBatch, WorktreePulse};
 
 use super::switch::Switch;
 
@@ -59,6 +59,8 @@ struct State {
     switch: Switch,
     pulse: Pulse,
     last_ask: Option<Instant>,
+    /// The watcher that reported an error, so what it says is no longer everything.
+    broken_watcher: Option<u64>,
 }
 
 fn state() -> &'static Arc<Mutex<State>> {
@@ -70,8 +72,28 @@ struct Live {
     _watcher: RecommendedWatcher,
     roots: Vec<PathBuf>,
     accepted: Vec<PathBuf>,
+    /// When the last root was accepted, in milliseconds since the epoch.
+    since_ms: i64,
     /// Which watcher this is, so a lapse guard ends only its own.
     generation: u64,
+}
+
+/// What a watcher sees, and since when. The default sees nothing.
+#[derive(Default)]
+struct Watched {
+    roots: Vec<PathBuf>,
+    since_ms: i64,
+    generation: u64,
+}
+
+impl Live {
+    fn watched(&self) -> Watched {
+        Watched {
+            roots: self.accepted.clone(),
+            since_ms: self.since_ms,
+            generation: self.generation,
+        }
+    }
 }
 
 /// Held apart from `State`: dropping a watcher waits for its callback, which takes `State`.
@@ -91,7 +113,7 @@ fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
     lock.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The counts of each drawn worktree. `listed` is every worktree Git lists for the repository;
+/// The counts of each drawn worktree; those of a worktree not drawn now are dropped. `listed` is every worktree Git lists for the repository;
 /// `drawn` the ids the page draws as rooms, of which only listed ones are watched, within
 /// `soft_open_file_limit` (see `affordable_roots`). Asks Git about waiting paths through `check`
 /// with no lock held, starts or moves the watcher, and answers from memory. `None` unless
@@ -99,6 +121,37 @@ fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
 pub(crate) fn pulse_read(
     listed: Vec<(PathBuf, String)>,
     drawn: &[String],
+    soft_open_file_limit: u64,
+    check: impl FnMut(&VerdictBatch) -> Result<Option<Verdict>, Late>,
+) -> Option<PulseRead> {
+    read_rooms(
+        listed,
+        drawn,
+        Others::Forgotten,
+        soft_open_file_limit,
+        check,
+    )
+}
+
+/// What the watcher tells of the one worktree `id`, for a screen that draws no other. The counts of
+/// the others wait for the screen that draws them.
+pub(crate) fn pulse_of(
+    listed: Vec<(PathBuf, String)>,
+    id: &str,
+    soft_open_file_limit: u64,
+    check: impl FnMut(&VerdictBatch) -> Result<Option<Verdict>, Late>,
+) -> Option<WorktreePulse> {
+    let drawn = [id.to_string()];
+    let others = Others::Resting;
+    read_rooms(listed, &drawn, others, soft_open_file_limit, check)?
+        .worktrees
+        .remove(id)
+}
+
+fn read_rooms(
+    listed: Vec<(PathBuf, String)>,
+    drawn: &[String],
+    others: Others,
     soft_open_file_limit: u64,
     mut check: impl FnMut(&VerdictBatch) -> Result<Option<Verdict>, Late>,
 ) -> Option<PulseRead> {
@@ -109,7 +162,7 @@ pub(crate) fn pulse_read(
             return None;
         }
         state.last_ask = Some(Instant::now());
-        state.pulse.set_rooms(listed, drawn);
+        state.pulse.set_rooms(listed, drawn, others);
         let batches = state.pulse.take_due_batches(Instant::now());
         (outermost(state.pulse.folders()), batches)
     };
@@ -120,14 +173,16 @@ pub(crate) fn pulse_read(
             (batch, verdict)
         })
         .collect();
-    let accepted = watch(&roots, soft_open_file_limit);
+    let watched = watch(&roots, soft_open_file_limit);
     let mut state = held(state());
     if !state.switch.is_on() {
         return None;
     }
-    state
-        .pulse
-        .mark_watched(|folder| accepted.iter().any(|root| folder.starts_with(root)));
+    let is_whole = state.broken_watcher != Some(watched.generation);
+    state.pulse.mark_watched(|folder| {
+        let is_seen = is_whole && watched.roots.iter().any(|root| folder.starts_with(root));
+        is_seen.then_some(watched.since_ms)
+    });
     for (batch, verdict) in verdicts {
         match verdict {
             Ok(verdict) => state
@@ -197,46 +252,47 @@ fn affordable_roots(
     })
 }
 
-/// Watches exactly `roots`, rebuilding the watcher when they change; the roots macOS accepted
-/// among the affordable ones.
-fn watch(roots: &[PathBuf], soft_open_file_limit: u64) -> Vec<PathBuf> {
+/// Watches exactly `roots`, rebuilding the watcher when they change; it sees the roots macOS
+/// accepted among the affordable ones.
+fn watch(roots: &[PathBuf], soft_open_file_limit: u64) -> Watched {
     let mut live = held(&WATCHER);
     if !held(state()).switch.is_on() {
         *live = None;
-        return vec![];
+        return Watched::default();
     }
     if let Some(current) = live.as_ref()
         && current.roots == roots
     {
-        return current.accepted.clone();
+        return current.watched();
     }
     *live = None;
     if roots.is_empty() {
-        return vec![];
+        return Watched::default();
     }
     let shared = Arc::clone(state());
+    let generation = GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
     let Ok(mut watcher) = notify_debouncer_full::notify::recommended_watcher(
         move |event: notify_debouncer_full::notify::Result<Event>| {
-            if let Ok(event) = event {
-                take_notice(&shared, &event);
-            }
+            take_told(&shared, generation, &event);
         },
     ) else {
-        return vec![];
+        return Watched::default();
     };
     let accepted: Vec<PathBuf> = affordable_roots(roots, soft_open_file_limit)
         .filter(|root| watcher.watch(root, RecursiveMode::Recursive).is_ok())
         .cloned()
         .collect();
-    let generation = GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
-    *live = Some(Live {
+    let started = Live {
         _watcher: watcher,
         roots: roots.to_vec(),
-        accepted: accepted.clone(),
+        accepted,
+        since_ms: now_ms(),
         generation,
-    });
+    };
+    let seen = started.watched();
+    *live = Some(started);
     std::thread::spawn(move || end_when_unasked(generation));
-    accepted
+    seen
 }
 
 /// Ends watcher `generation` once no ask came for `ask_lapse`, and returns when another watcher
@@ -262,6 +318,19 @@ fn end_when_unasked(generation: u64) {
             drop(stopped);
             return;
         }
+    }
+}
+
+/// A watcher that reports an error may have lost notices, so nothing it saw counts as seen until
+/// another takes its place.
+fn take_told(
+    shared: &Mutex<State>,
+    generation: u64,
+    told: &notify_debouncer_full::notify::Result<Event>,
+) {
+    match told {
+        Ok(event) => take_notice(shared, event),
+        Err(_) => held(shared).broken_watcher = Some(generation),
     }
 }
 
