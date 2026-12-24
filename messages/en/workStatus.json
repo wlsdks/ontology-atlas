@@ -629,6 +629,7 @@
       "clear": "Clear these notes",
       "notCleared": "The damaged notes could not be cleared. Try again in a moment."
     },
-    "takenOffAlone": "Off the list."
+    "takenOffAlone": "Off the list.",
+    "notKept": "After a restart of Atlas this task is not in the list. Its folder and branch stay."
   }
 }

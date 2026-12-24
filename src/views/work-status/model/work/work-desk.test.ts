@@ -281,13 +281,18 @@ describe('ending and taking off', () => {
     expect(await desk.runsNothing(['s1', 's2'])).toBe(false);
   });
 
-  it('counts what quitting would end: open terminals, and sentences no agent was given', async () => {
+  it('counts what quitting would end: open terminals, sentences no agent was given, and works it could not keep', async () => {
     const { desk, listed } = deskOver([{ ...startedTask, terminals: [claude, shell, { ...endedClaude, id: 't0', isRunning: false }] }]);
     await desk.refresh();
-    expect(endsWithAtlas(desk.read())).toEqual({ terminals: 2, holdsWords: false });
+    expect(endsWithAtlas(desk.read())).toEqual({ terminals: 2, holdsWords: false, notKept: 0 });
     listed.tasks = [making];
     await desk.refresh();
-    expect(endsWithAtlas(desk.read())).toEqual({ terminals: 0, holdsWords: true });
+    expect(endsWithAtlas(desk.read())).toEqual({ terminals: 0, holdsWords: true, notKept: 0 });
+    listed.tasks = [{ ...startedTask, terminals: [], isKept: false }];
+    await desk.refresh();
+    expect(endsWithAtlas(desk.read()).notKept).toBe(1);
+    desk.takeOff(startedTask.id);
+    expect(endsWithAtlas(desk.read()).notKept, 'the person took it off').toBe(0);
   });
 });
 

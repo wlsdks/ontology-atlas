@@ -122,11 +122,15 @@ export function boxOf(boxes: DeskState['boxes'], key: string, task?: StartedTask
 /** Whether something of the task would end with it, so that End has something to do. */
 export const isOpen = (task: StartedTask): boolean => task.phase.is === 'making' || task.terminals.some(({ isRunning }) => isRunning);
 
-/** What would go with the app: every terminal, and every sentence that no agent was given. */
-export function endsWithAtlas({ tasks, boxes }: DeskState): { terminals: number; holdsWords: boolean } {
+/** Rust could write no note of the task, so the next run of Atlas does not list it. Where its folder is lost, that says more. */
+export const isLeftOut = ({ phase, place, isKept }: StartedTask): boolean => phase.is === 'ready' && !isKept && (place === null || place.is === 'there');
+
+/** What would go with the app: every terminal, every sentence that no agent was given, and every task it could not keep. */
+export function endsWithAtlas({ tasks, boxes, takenOffAtMs }: DeskState): { terminals: number; holdsWords: boolean; notKept: number } {
   const listed = tasks ?? [];
   return {
     terminals: listed.flatMap((task) => task.terminals).filter(({ isRunning }) => isRunning).length,
+    notKept: listed.filter((task) => isLeftOut(task) && takenOffAtMs[task.id] === undefined).length,
     holdsWords: Object.values(boxes).some(({ text }) => text.trim() !== '') || listed.some((task) => task.unsent !== null || task.phase.is === 'making'),
   };
 }

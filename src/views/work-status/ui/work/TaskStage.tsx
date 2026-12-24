@@ -11,7 +11,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { TerminalPane, type OpenTerminal } from '@/widgets/terminal';
 
 import type { SessionHue } from '../../model/monitor-view';
-import { agentTerminalOf, hasEnded, isOpen, runsAgent, shownTerminalOf, type DeskState, type WorkDesk } from '../../model/work/work-desk';
+import { agentTerminalOf, hasEnded, isLeftOut, isOpen, runsAgent, shownTerminalOf, type DeskState, type WorkDesk } from '../../model/work/work-desk';
 import { homeShort, WholePath } from '../ask/FolderPath';
 import { HeadQuestion } from './HeadQuestion';
 import { RestingStage } from './RestingStage';
@@ -144,6 +144,7 @@ export function TaskStage({ task, name, hue, desk, state, isListed, hasAnswered,
         ) : null}
       </header>
       {nameRefusal ? <StageStrip testId="work-name-refused" text={nameRefusal.is === 'tooLong' ? t('nameTooLong', { max: nameRefusal.most, count: nameRefusal.count }) : wordsOf(nameRefusal)} /> : null}
+      {isLeftOut(task) ? <StageStrip testId="work-not-kept" text={t('notKept')} /> : null}
       <StageBody key={shown?.id ?? 'none'} task={task} name={name} tab={names[terminals.findIndex(({ id }) => id === shown?.id)] ?? ''} shown={shown} idPrefix={idPrefix} desk={desk} state={state} isListed={isListed} hasAnswered={hasAnswered} nowMs={nowMs} onChooseFolder={onChooseFolder} onLeave={onLeave} />
     </section>
   );

@@ -140,6 +140,7 @@ export function LeaveQuestion() {
         {stops.terminals > 0 ? <p>{t('terminals', { count: stops.terminals })}</p> : null}
         {stops.chats > 0 ? <p>{t('chats', { count: stops.chats })}</p> : null}
         {stops.terminals > 0 ? <p>{t('staysOnDisk')}</p> : null}
+        {stops.notKept > 0 ? <p>{t('notKept', { count: stops.notKept })}</p> : null}
         {losesWords ? <p>{t(words.body)}</p> : null}
       </div>
       {/* The answer that loses nothing stands first, so the keyboard starts on it. */}

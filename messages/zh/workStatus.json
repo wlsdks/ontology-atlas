@@ -629,6 +629,7 @@
       "clear": "清除损坏的记录",
       "notCleared": "无法清除损坏的记录。请稍后再试。"
     },
-    "takenOffAlone": "已从列表中移除。"
+    "takenOffAlone": "已从列表中移除。",
+    "notKept": "重新打开 Atlas 后，这个任务不会在列表中。文件夹和分支会保留。"
   }
 }

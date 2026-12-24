@@ -315,3 +315,12 @@ it('speaks of no trust question once the terminal it was asked in has ended', as
   expect(screen.getByTestId('work-agent-ended')).toBeVisible();
   expect(screen.queryByTestId('work-trust')).toBeNull();
 });
+
+it('says that a task could not be kept, on its stage and not in its row', async () => {
+  await drawKept({ isKept: false });
+  expect(screen.getByTestId('work-not-kept')).toHaveTextContent(words.notKept);
+  expect(screen.getByTestId('work-row')).not.toHaveTextContent(words.notKept);
+  cleanup();
+  await drawKept({ isKept: false, place: { is: 'gone', branchIsThere: true }, canContinue: false });
+  expect(screen.queryByTestId('work-not-kept'), 'its folder does not stay').toBeNull();
+});
