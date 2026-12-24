@@ -113,6 +113,27 @@ fn an_untouched_repository_keeps_its_survey_and_a_rewritten_tracked_file_replace
 }
 
 #[test]
+fn after_a_commit_the_files_it_changed_are_read_again_and_the_survey_is_that_of_a_first_look() {
+    let (_base, top) = repository();
+    plant(&top, "src/a.ts", ONE_LINE);
+    plant(&top, "src/b.ts", ONE_LINE);
+    commit_all(&top);
+    let cache = SurveyCache::default();
+    survey_of(&cache, &top);
+
+    plant(&top, "src/a.ts", TWO_LINES);
+    commit_all(&top);
+    let after = survey_of(&cache, &top);
+    assert_eq!(lines_of(&after, "src/a.ts"), Some(2));
+    assert_eq!(lines_of(&after, "src/b.ts"), Some(1));
+    let anew = survey_of(&SurveyCache::default(), &top);
+    assert_eq!(
+        format!("{:?}", after.collection.files),
+        format!("{:?}", anew.collection.files)
+    );
+}
+
+#[test]
 fn a_folder_below_the_top_ignores_changes_beside_it_and_sees_those_inside_it() {
     let (_base, top) = repository();
     plant(&top, "package/src/a.ts", ONE_LINE);
