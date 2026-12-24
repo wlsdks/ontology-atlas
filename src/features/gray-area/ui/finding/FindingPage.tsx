@@ -7,7 +7,7 @@ import { josa } from '@/shared/lib/locale-text/ko-josa';
 import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
 import { Link } from '@/shared/ui/routing/link';
 
-import { shownChange, withheldFiles } from '../../model/investigation';
+import { changesBehind, isChangeUnread, shownChange, withheldFiles } from '../../model/investigation';
 import { dependenciesOf, dependentsOf, type GrayAreaCandidate } from '../../model/candidates';
 import { CODE, daysBetween, DocumentText, NOTE, PathText, PRIMARY, SECONDARY, Section, TEXT_ACT, useDays, WELL } from '../panel-parts';
 import { ChangedCode } from './ChangedCode';
@@ -20,7 +20,7 @@ interface Props {
   row: GrayAreaCandidate;
   nameOf: (slug: string) => string;
   onShowOnMap: () => void;
-  /** Reads the changed lines of the document's code, once. */
+  /** Reads the changed lines of a document's code, once. */
   onReadChange: (slug: string) => void;
 }
 
@@ -42,11 +42,10 @@ function Excerpt({ snapshot, path }: { snapshot: GrayAreaSnapshot; path: string 
   );
 }
 
-function Changed({ snapshot, row, onReadChange }: Pick<Props, 'snapshot' | 'row' | 'onReadChange'>) {
+function Changed({ snapshot, row }: Pick<Props, 'snapshot' | 'row'>) {
   const t = useTranslations('grayArea');
   const drift = snapshot.drift.find((item) => item.slug === row.slug);
   const unread = drift !== undefined && drift.change === undefined;
-  useEffect(() => { if (unread) onReadChange(row.slug); }, [onReadChange, row.slug, unread]);
   if (!drift) return null;
   const change = shownChange(drift);
   return (
@@ -90,6 +89,10 @@ export function FindingPage({ snapshot, row, nameOf, onShowOnMap, onReadChange }
   const t = useTranslations('grayArea');
   const locale = useLocale();
   const { day } = useDays();
+  const unread = isChangeUnread(snapshot, row);
+  useEffect(() => {
+    if (unread) for (const { slug, change } of changesBehind(snapshot, row)) if (change === undefined) onReadChange(slug);
+  }, [onReadChange, row, snapshot, unread]);
   const onMap = <button type="button" className={cn(TEXT_ACT, 'min-h-0')} onClick={onShowOnMap}>{t('onMap')}</button>;
   const node = snapshot.nodes.find((item) => item.slug === row.slug);
   if (row.kind === 'missing-link' && row.relatedSlug) {
@@ -110,7 +113,9 @@ export function FindingPage({ snapshot, row, nameOf, onShowOnMap, onReadChange }
     return <>
       <Section label={t('rowGap')} side={onMap}><DocumentText text={row.statement} className={PRIMARY} /></Section>
       {row.sourcePaths.length > 0 ? (
-        <Section label={t('gapCode')}><div className="space-y-3">{row.sourcePaths.map((path) => <Excerpt key={path} snapshot={snapshot} path={path} />)}</div></Section>
+        <Section label={t('gapCode')}>{unread
+          ? <p role="status" className={NOTE}>{t('codeReading')}</p>
+          : <div className="space-y-3">{row.sourcePaths.map((path) => <Excerpt key={path} snapshot={snapshot} path={path} />)}</div>}</Section>
       ) : null}
     </>;
   }
@@ -119,7 +124,7 @@ export function FindingPage({ snapshot, row, nameOf, onShowOnMap, onReadChange }
     <Section label={drift ? t('docAt', { date: day(drift.documentChangedAt) }) : null} side={onMap}>
       {node?.definition ? <DocumentText text={node.definition} className={PRIMARY} /> : <p className={SECONDARY}>{t('noDefinition', { name: `${nameOf(row.slug)}${locale === 'ko' ? josa(nameOf(row.slug), 'topic') : ''}` })}</p>}
     </Section>
-    <Changed snapshot={snapshot} row={row} onReadChange={onReadChange} />
+    <Changed snapshot={snapshot} row={row} />
     <Dependents snapshot={snapshot} slug={row.slug} nameOf={nameOf} />
   </>;
 }

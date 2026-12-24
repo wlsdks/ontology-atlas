@@ -15,6 +15,22 @@ export function withheldFiles(snapshot: GrayAreaSnapshot): ReadonlySet<string> {
   return new Set(snapshot.drift.flatMap(({ change, path }) => (change?.kind === 'withheld' ? [path] : [])));
 }
 
+/**
+ * The documents whose change must be read before any text of a finding's files may be shown or sent:
+ * the finding's own, and for each other file the one written longest ago, whose change holds the rest.
+ */
+export function changesBehind({ drift }: GrayAreaSnapshot, candidate: GrayAreaCandidate): GrayAreaDrift[] {
+  if (candidate.kind === 'changed-source') return drift.filter(({ slug }) => slug === candidate.slug).slice(0, 1);
+  return candidate.sourcePaths.flatMap((path) => {
+    const of = drift.filter((row) => row.path === path);
+    return of.length === 0 ? [] : [of.reduce((oldest, row) => (Date.parse(row.documentChangedAt) < Date.parse(oldest.documentChangedAt) ? row : oldest))];
+  });
+}
+
+/** Whether Git has yet to say if a finding's files may be shown. */
+export const isChangeUnread = (snapshot: GrayAreaSnapshot, candidate: GrayAreaCandidate) =>
+  changesBehind(snapshot, candidate).some(({ change }) => change === undefined);
+
 /** The code excerpts a request about `candidate` carries. */
 function sentWitnesses(snapshot: GrayAreaSnapshot, candidate: GrayAreaCandidate) {
   const withheld = withheldFiles(snapshot);

@@ -695,3 +695,29 @@ it.each([
   expect(screen.getByTestId('gray-area-exact-request')).not.toHaveTextContent('sk-secret');
   expect(screen.getByTestId('gray-area-exact-request')).toHaveTextContent('"linesWithheld": true');
 });
+it.each(['missing-link', 'recorded-gap'] as const)('reads a file\'s change before its text is shown or sent from a %s finding', async (kind) => {
+  const read = (path: string, text: string) => ({ path, status: 'read' as const, text, actualRange: { startLine: 1, endLine: 1 }, fullFileSha256: path });
+  let answer = (_: unknown) => {};
+  native({
+    gray_area_change: () => new Promise((resolve) => { answer = resolve; }),
+    read_gray_area_evidence: () => ({
+      ...snapshot,
+      witnesses: [read('src/a.ts', 'const KEY = "sk-secret";')],
+      ...(kind === 'missing-link'
+        ? { nodes: [...snapshot.nodes, { ...snapshot.nodes[0], uid: 'b', slug: 'elements/b', path: 'src/b.ts' }], imports: [{ from: 'src/a.ts', to: 'src/b.ts', kind: 'static', sourceRole: 'production', importUsage: 'value' }], edges: [] }
+        : {
+          nodes: snapshot.nodes.map((node, at) => at === 0 ? { ...node, body: '## Uncertainty\n- src/a.ts was not read.' } : node),
+          recordedReads: [{ slug: snapshot.nodes[0].slug, kind: 'unread-file', statement: 'src/a.ts was not read.', paths: ['src/a.ts'], ranges: [] }],
+        }),
+    }),
+  });
+  await checked({ onAnalyze: vi.fn() });
+  fireEvent.click(await screen.findByTestId(`gray-area-${kind}`));
+  press('Ask Claude');
+  expect(screen.queryByText('sk-secret', { exact: false })).toBeNull();
+  press(en.seePrompt);
+  expect(screen.queryByTestId('gray-area-exact-request')).toBeNull();
+  answer({ kind: 'withheld' });
+  expect(await screen.findByTestId('gray-area-exact-request')).not.toHaveTextContent('sk-secret');
+  expect(screen.queryByTestId('gray-area-source-excerpt')).toBeNull();
+});

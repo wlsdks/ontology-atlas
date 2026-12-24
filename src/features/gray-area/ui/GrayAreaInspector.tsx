@@ -14,7 +14,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { viewMemoryKey } from '../model/check/forget';
 import { useGrayAreaCheck, type GrayAreaSelection } from '../model/check/use-gray-area-check';
 import { buildGrayAreaCandidates, findingKey, type GrayAreaCandidate } from '../model/candidates';
-import { buildGrayAreaInvestigation, sentCode } from '../model/investigation';
+import { buildGrayAreaInvestigation, isChangeUnread, sentCode } from '../model/investigation';
 import { latestInvestigationMatch, parseInvestigationPacket } from '../model/investigation-record';
 import { improvementRequest } from '../model/investigation/improvement-request';
 import type { GrayAreaAgent } from '../model/investigation/run';
@@ -169,8 +169,7 @@ function Panel({
     }
   };
 
-  const drift = page?.kind === 'changed-source' ? snapshot?.drift.find((row) => row.slug === page.slug) : undefined;
-  const codeUnread = drift !== undefined && drift.change === undefined;
+  const codeUnread = snapshot !== null && page !== null && isChangeUnread(snapshot, page);
   const { projectUid } = selection;
   const request = snapshot && page ? buildGrayAreaInvestigation(snapshot, page, projectUid ? { projectUid, explicit: true } : undefined) : null;
   const packet = request ? parseInvestigationPacket(request) : null;
