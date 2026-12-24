@@ -1260,3 +1260,22 @@ pass the door (S10).
     `turn-engine.md` 2.3.2's row for a cleared key holds in the page until the engine takes it over.
   - The app's reload still ends the turn, the gate is still decided in the page, and events still have
     no bound.
+- 2026-12-24: what other projects learned goes into the slices that are not built yet. The sources, with
+  their licences, are in [the research](../research/2026-12-24-open-projects-for-the-unbuilt-agent-parts.md);
+  no library fits, and no code is copied.
+  - **S16.** After every `session/load` the runner sets the mode the person last saw, reads the program's
+    answer, and only then sends a prompt; without that answer it sends none. The Claude adapter Atlas pins
+    can come back in a mode that never asks. An over-long notification, or an answer whose id can be read,
+    does not end the turn.
+  - **S17.** Once a stop began, no new question is let in. Ending a group's members one by one is not
+    needed: in seven groups tried on macOS 27.2, the group signal was refused only when nobody was left.
+  - **S19.** Wait a little after the computer wakes; start missed runs of different schedules one after
+    another; report a due time that has passed from outside the scheduler; resume only when today's
+    permissions equal the saved ones.
+  - **S20 and S21** stay behind their trigger: three projects with such a program each had grave faults with
+    it. If it fires, a signed copy started by launchd is the first plan, not the fallback.
+  - **S22.** A stop works on an abandoned attempt too; the limit of agents at once is reserved in one step;
+    the base is checked before an attempt is counted.
+- 2026-12-24: the trial the plan asks for before S15 ran with the real Claude adapter (0.119.2, 22 prompts):
+  the actor, the two runners and the pure judge stand, and a cancel keeps the process alive. Codex was not
+  signed in on that computer, so all its cases are open; they are needed before S16 takes Codex.
