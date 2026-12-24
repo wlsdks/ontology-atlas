@@ -114,6 +114,29 @@ test("words over a document something else deleted stay, and are saved as a docu
   expect(await readDesktopFile(page, "capabilities/payment.md")).toBe(HEALTHY_VAULT["capabilities/payment.md"]);
 });
 
+test("news of other files stays at the foot of the document being written, off every button", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openRefund(page);
+  await typeDraft(page);
+  await writeDesktopFile(page, "capabilities/refund.md", `${REFUND}\nChanged outside.\n`);
+  for (const name of ["one", "two", "three", "four", "five"]) await writeDesktopFile(page, `capabilities/${name}.md`, REFUND.replace("Refund", name));
+  await expect(page.getByTestId("editor-conflict")).toBeVisible();
+  const toast = page.locator('[data-sonner-toast][data-front="true"]').filter({ hasText: "outside" });
+  await expect(toast).toBeVisible();
+  const covered = () => toast.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const buttons = [...document.querySelectorAll<HTMLElement>("button, a[href]")].filter((button) => !button.closest("[data-sonner-toaster]") && button.checkVisibility());
+    return {
+      isLow: box.top > window.innerHeight / 2,
+      over: buttons.filter((button) => {
+        const at = button.getBoundingClientRect();
+        return at.width > 0 && at.left < box.right && at.right > box.left && at.top < box.bottom && at.bottom > box.top;
+      }).map((button) => button.textContent),
+    };
+  });
+  await expect.poll(covered).toEqual({ isLow: true, over: [] });
+});
+
 test("words over a document copied outside and then deleted never go into the copy", async ({ page }) => {
   await openRefund(page);
   await typeDraft(page);
