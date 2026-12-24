@@ -111,7 +111,7 @@ pub fn scan_imports(
         Some(packages) => WorkspaceDiscovery {
             has_declaration: true,
             packages: packages.clone(),
-            skipped: Vec::new(),
+            gaps: Vec::new(),
         },
         None => discover_workspace_packages(&facts, &ignore),
     };
@@ -130,7 +130,10 @@ pub fn scan_imports(
     }
 
     let mut listed: Vec<PathBuf> = Vec::new();
-    let mut left = LeftUnread::default();
+    let mut left = LeftUnread {
+        package_gaps: discovery.gaps,
+        ..LeftUnread::default()
+    };
     for root in &scan_roots_list {
         list_scanned_files(files, root, &ignore, max_files, &mut listed, &mut left);
     }

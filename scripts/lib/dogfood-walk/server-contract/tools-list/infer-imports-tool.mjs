@@ -127,10 +127,7 @@ export function inferImportsToolSchemaFailure(tools) {
   if (
     importCoverageSchema?.type !== 'object' ||
     !sameArray(importCoverageSchema.properties?.contract?.enum, ['importScanCoverage:v1']) ||
-    !sameArray(
-      importCoverageSchema.properties?.detectedUnsupportedLanguages?.items?.enum,
-      ['c'],
-    ) ||
+    importCoverageSchema.properties?.detectedUnsupportedLanguages?.items?.type !== 'string' ||
     importCoverageSchema.properties?.allDetectedLanguagesSupported?.type !== 'boolean' ||
     Object.hasOwn(importCoverageSchema.properties ?? {}, 'completeForDetectedLanguages') ||
     !sameArray(importCoverageSchema.properties?.zeroEdgesMeaning?.enum, [

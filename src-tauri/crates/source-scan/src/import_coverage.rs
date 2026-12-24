@@ -1,7 +1,7 @@
 //! What an import scan can and cannot see, said in every answer so an empty result is read as
 //! "nothing observed in the supported languages" and not as "no dependencies".
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
@@ -13,13 +13,15 @@ pub struct ImportCoverage {
     pub contract: &'static str,
     pub supported_languages: [&'static str; 5],
     pub supported_extensions: [&'static str; 11],
-    pub detected_unsupported_languages: Vec<&'static str>,
+    /// Each in lower case, as [`Self::supported_languages`] are.
+    pub detected_unsupported_languages: Vec<String>,
     pub all_detected_languages_supported: bool,
     pub zero_edges_meaning: &'static str,
     pub limitations: Vec<String>,
-    /// What the sentences above say in words, for the code that reads a scan.
+    /// The limitations that leave source files of this repository unread; empty when the scan read
+    /// every one it can, in every language it met.
     #[serde(skip)]
-    pub left_unread: LeftUnread,
+    pub gaps: Vec<String>,
 }
 
 /// The extensions the scan reads, in the order of their names.
@@ -64,15 +66,33 @@ fn other_languages_sentence(by_language: &BTreeMap<&'static str, usize>) -> Stri
     )
 }
 
+/// A package that was not found was not read, and an import of it by name leads nowhere.
+fn package_gaps_sentence(gaps: &[String]) -> String {
+    format!(
+        "Not every one of the packages this workspace declares was looked for: {}. Source files of the others may be unread, and an import of one by its name may be in no edge. Every edge and importer count here is a lower bound.",
+        gaps.join("; ")
+    )
+}
+
+const AUTOTOOLS_C_SENTENCE: &str = "C include and build dependency graphs are not scanned; zero edges is not evidence that a C repository has no dependencies.";
+
 impl ImportCoverage {
     /// `left_unread` is what the scan came across and did not read; it says nothing of a kind it
     /// left none of.
     pub fn new(autotools_c: bool, jvm_files_scanned: bool, left_unread: LeftUnread) -> Self {
         let mut limitations: Vec<String> = Vec::new();
+        let mut gaps: Vec<String> = Vec::new();
         if autotools_c {
-            limitations.push(
-                "C include and build dependency graphs are not scanned; zero edges is not evidence that a C repository has no dependencies.".to_string(),
-            );
+            gaps.push(AUTOTOOLS_C_SENTENCE.to_string());
+        }
+        if !left_unread.package_gaps.is_empty() {
+            gaps.push(package_gaps_sentence(&left_unread.package_gaps));
+        }
+        if left_unread.past_limit > 0 {
+            gaps.push(past_limit_sentence(left_unread.past_limit));
+        }
+        if !left_unread.by_language.is_empty() {
+            gaps.push(other_languages_sentence(&left_unread.by_language));
         }
         if jvm_files_scanned {
             limitations.push(
@@ -85,13 +105,15 @@ impl ImportCoverage {
         if left_unread.credential_named > 0 {
             limitations.push(credential_named_sentence(left_unread.credential_named));
         }
-        if left_unread.past_limit > 0 {
-            limitations.push(past_limit_sentence(left_unread.past_limit));
+        limitations.extend(gaps.iter().cloned());
+        let mut unsupported: BTreeSet<String> = left_unread
+            .by_language
+            .keys()
+            .map(|language| language.to_lowercase())
+            .collect();
+        if autotools_c {
+            unsupported.insert("c".to_string());
         }
-        if !left_unread.by_language.is_empty() {
-            limitations.push(other_languages_sentence(&left_unread.by_language));
-        }
-        let has_c = autotools_c || left_unread.by_language.contains_key("C");
         limitations.push(
             "Observed edges are bounded static source evidence, not runtime execution or semantic depends_on approval.".to_string(),
         );
@@ -99,18 +121,17 @@ impl ImportCoverage {
             contract: "importScanCoverage:v1",
             supported_languages: ["go", "javascript", "python", "rust", "typescript"],
             supported_extensions: SUPPORTED_EXTENSIONS,
-            detected_unsupported_languages: if has_c { vec!["c"] } else { Vec::new() },
-            all_detected_languages_supported: !has_c && left_unread.by_language.is_empty(),
+            all_detected_languages_supported: unsupported.is_empty(),
+            detected_unsupported_languages: unsupported.into_iter().collect(),
             zero_edges_meaning: "no_supported_static_import_edges_observed",
             limitations,
-            left_unread,
+            gaps,
         }
     }
 
-    /// Whether the scan read every source file it came across, in every language it met: without it
-    /// a count is a lower bound, and an import that was not seen may be there.
+    /// Without it a count is a lower bound, and an import that was not seen may be there.
     pub fn is_whole(&self) -> bool {
-        self.all_detected_languages_supported && self.left_unread.past_limit == 0
+        self.gaps.is_empty()
     }
 }
 

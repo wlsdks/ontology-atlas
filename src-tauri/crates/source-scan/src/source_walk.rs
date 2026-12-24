@@ -158,6 +158,8 @@ struct Pending {
 pub struct WalkReport {
     /// The credential-named files of the folders it listed, never opened.
     pub credential_named_files: Vec<PathBuf>,
+    /// It looked at the most names it may and stopped with names left.
+    pub is_cut: bool,
 }
 
 /// Walks the folders below `start` in name order, with a folder's names where its own name falls:
@@ -179,6 +181,7 @@ pub fn walk_sorted(
     while let Some(pending) = stack.pop() {
         looked_at += 1;
         if looked_at > limits.max_entries {
+            report.is_cut = true;
             return report;
         }
         let entry = Entry {
@@ -265,7 +268,7 @@ pub fn list_source_files(
     );
 }
 
-/// The source files a scan came across and did not read.
+/// The source files a scan came across and did not read, and why it may not have come across all.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LeftUnread {
     /// Named like a credential.
@@ -274,6 +277,8 @@ pub struct LeftUnread {
     pub past_limit: usize,
     /// Of a language the scan has no reader for here, by its name.
     pub by_language: BTreeMap<&'static str, usize>,
+    /// Why a package the workspace declares may not have been found, a clause each.
+    pub package_gaps: Vec<String>,
 }
 
 /// The files below `directory` the import scan reads, as [`list_source_files`] orders them, at most
