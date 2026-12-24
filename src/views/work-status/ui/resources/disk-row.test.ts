@@ -26,7 +26,7 @@ describe('the line, the note and the button', () => {
     ['endedAndMeasuring', ['result 73', 'stays', null]],
     ['endedWithMore', ['resultShort 73', 'startsOver', 'clearMore whole-profile 40']],
     ['endedWithNothingMore', ['result 41', 'stays', null]],
-    ['freeSpaceDidNotGrow', ['noGain', 'noGain', 'clear whole-profile']],
+    ['freeSpaceDidNotGrow', ['noGain', 'startsOver', 'clearMore whole-profile 40']],
     ['failed', ['failed', 'slower', 'clear incremental']],
     ['nothingToClear', ['nothing', 'inUse', null]],
     ['noOutput', ['none', null, null]],
@@ -49,6 +49,11 @@ describe('the line, the note and the button', () => {
     expect(diskRowOf(disk, null, false)).toMatchObject({ line: { key: 'resultShort', sizeGb: 12 }, note: 'slower', button: { kind: 'clearMore', step: 'incremental', sizeGb: 75 } });
   });
 
+  it('offer step one again after a clear that freed nothing, while it still gives something', () => {
+    const disk = { ...answers.freeSpaceDidNotGrow, figure: answers.somethingToClear.figure };
+    expect(diskRowOf(disk, null, false)).toMatchObject({ note: 'noGain', button: { kind: 'clear', step: 'incremental', isPrimary: false } });
+  });
+
   it('say that the next build starts over while step two runs', () => {
     expect(diskRowOf(answers.clearing, 'whole-profile', false).note).toBe('startsOver');
   });
@@ -60,7 +65,7 @@ describe('the line, the note and the button', () => {
 });
 
 describe('under a tenth of the disk free', () => {
-  const low = (state: State) => ({ ...answers[state], diskBytes: 926 * GB, freeBytes: 61 * GB });
+  const low = (state: State) => ({ ...answers[state], figure: state === 'freeSpaceDidNotGrow' ? answers.somethingToClear.figure : answers[state].figure, diskBytes: 926 * GB, freeBytes: 61 * GB });
 
   it('the figure is amber, and red under 5 GB', () => {
     expect(diskFiguresOf(low('somethingToClear'))).toMatchObject({ totalGb: 926, freeGb: 61, tone: 'low' });

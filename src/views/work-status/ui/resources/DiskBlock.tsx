@@ -20,7 +20,6 @@ const FREE_INK: Record<DiskFigures['tone'], string> = {
   low: 'text-[color:var(--color-status-warning)]',
   full: 'text-[color:var(--workshop-act-text)]',
 };
-const BLOCK_CLASS = 'pt-3.5 text-body leading-body whitespace-nowrap tabular-nums';
 
 /** How many merged worktrees can go; none where the cleanup is not offered. */
 function useMergedCount({ worktrees, activity, sessions }: Monitor): number {
@@ -87,9 +86,6 @@ export function DiskBlock({ monitor }: { monitor: Monitor }) {
 
   // Its room is kept until the first answer, so what stands below does not move.
   if (!run.isAnswered) return <div aria-hidden data-testid="monitor-disk-pending" className="h-32.25" />;
-  if (run.read?.kind === 'not-offered' && run.read.why === 'system') {
-    return <p data-testid="monitor-disk" className={cn(BLOCK_CLASS, 'text-[color:var(--color-text-primary)]')}>{t('disk.platform')}</p>;
-  }
   if (!disk || !row) return null;
 
   const figures = diskFiguresOf(disk);
@@ -105,9 +101,9 @@ export function DiskBlock({ monitor }: { monitor: Monitor }) {
     return shown.kind === 'clearMore' ? t('disk.clearMore', { size: shown.sizeGb }) : cleanUp.label;
   };
   const isPrimary = button?.kind === 'clear' && button.isPrimary;
-  const hint = button?.kind === 'cleanUp' ? cleanUp.hint : button?.kind === 'clear' && button.hint ? t(`disk.note.${button.hint}`) : undefined;
+  const hint = button?.kind === 'cleanUp' ? cleanUp.hint : undefined;
   return (
-    <section data-testid="monitor-disk" data-line={row.line.key} aria-label={title} className={BLOCK_CLASS}>
+    <section data-testid="monitor-disk" data-line={row.line.key} aria-label={title} className="pt-3.5 text-body leading-body whitespace-nowrap tabular-nums">
       <div className="flex items-baseline justify-between gap-4">
         <h2 ref={heading} tabIndex={-1} className="flex-none text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]">{title}</h2>
         <span data-testid="monitor-disk-free" data-tone={figures.tone} className={cn('text-title leading-body-lg font-[var(--font-weight-emphasis)]', FREE_INK[figures.tone])}>

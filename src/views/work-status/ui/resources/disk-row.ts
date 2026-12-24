@@ -6,14 +6,14 @@ export type OfferedDisk = Extract<BuildOutputRead, { kind: 'offered' }>;
 
 /** One `workStatus.disk` sentence with what it names. */
 export type DiskLine =
-  | { key: 'measuring' | 'clearing' | 'noGain' | 'failed' | 'nothing' | 'none' | 'platform' }
+  | { key: 'measuring' | 'clearing' | 'noGain' | 'failed' | 'nothing' | 'none' }
   | { key: 'line'; sizeGb: number }
   | { key: 'result' | 'resultShort'; sizeGb: number; endedAt: string };
 
 export type DiskNote = 'slower' | 'startsOver' | 'stays' | 'inUse' | 'inUseMerged' | 'noGain';
 
 export type DiskButton =
-  | { kind: 'clear'; step: BuildOutputStep; isPrimary: boolean; hint: DiskNote | null }
+  | { kind: 'clear'; step: BuildOutputStep; isPrimary: boolean }
   | { kind: 'clearMore'; step: BuildOutputStep; sizeGb: number }
   | { kind: 'stop'; isStopping: boolean }
   | { kind: 'cleanUp' };
@@ -78,12 +78,14 @@ function endedRow(disk: OfferedDisk, { ending, endedAt }: LastBuildOutputClear):
   const step = next?.step ?? 'incremental';
   if (ending.kind === 'nothing-to-clear') return null;
   if (ending.kind === 'failed') {
-    return { line: { key: 'failed' }, note: costOf(step), button: { kind: 'clear', step, isPrimary: isLow(disk), hint: null } };
+    return { line: { key: 'failed' }, note: costOf(step), button: { kind: 'clear', step, isPrimary: isLow(disk) } };
   }
   const sizeGb = ending.kind === 'cleared' ? gainedGb(ending.gainedBytes) : 0;
   if (sizeGb <= 0) {
+    // Step two is never pressed without its cost and its amount in sight.
+    if (next?.step === 'whole-profile') return { line: { key: 'noGain' }, note: costOf(next.step), button: { kind: 'clearMore', ...next } };
     const isDone = disk.figure !== null && next === null;
-    return { line: { key: 'noGain' }, note: 'noGain', button: isDone ? null : { kind: 'clear', step, isPrimary: false, hint: costOf(step) } };
+    return { line: { key: 'noGain' }, note: 'noGain', button: isDone ? null : { kind: 'clear', step, isPrimary: false } };
   }
   return next
     ? { line: { key: 'resultShort', sizeGb, endedAt }, note: costOf(next.step), button: { kind: 'clearMore', ...next } }
@@ -103,9 +105,9 @@ export function diskRowOf(disk: OfferedDisk, pressedStep: BuildOutputStep | null
   if (figure !== null && !figure.hasOutput && lastClear?.ending.kind !== 'cleared') return { line: { key: 'none' }, note: null, button: null };
   const ended = lastClear && endedRow(disk, lastClear);
   if (ended) return ended;
-  if (figure === null) return { line: { key: 'measuring' }, note: 'slower', button: { kind: 'clear', step: 'incremental', isPrimary: isLow(disk), hint: null } };
+  if (figure === null) return { line: { key: 'measuring' }, note: 'slower', button: { kind: 'clear', step: 'incremental', isPrimary: isLow(disk) } };
   const next = nextStep(disk);
-  if (next) return { line: { key: 'line', sizeGb: next.sizeGb }, note: costOf(next.step), button: { kind: 'clear', step: next.step, isPrimary: isLow(disk), hint: null } };
+  if (next) return { line: { key: 'line', sizeGb: next.sizeGb }, note: costOf(next.step), button: { kind: 'clear', step: next.step, isPrimary: isLow(disk) } };
   return canCleanUp
     ? { line: { key: 'nothing' }, note: 'inUseMerged', button: { kind: 'cleanUp' } }
     : { line: { key: 'nothing' }, note: 'inUse', button: null };

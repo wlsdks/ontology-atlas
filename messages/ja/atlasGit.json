@@ -188,7 +188,7 @@
     },
     "broughtIn": "マージで取り込み"
   },
-  "monitorWorktrees": "マージ済みのワークツリーが{count}件残っています。作業状況で片付ける",
+  "monitorWorktrees": "マージ済みのワークツリーが{count}件残っています。作業状況で整理する",
   "tabs": {
     "repository": "リポジトリ",
     "ontology": "オントロジー",

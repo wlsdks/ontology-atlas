@@ -311,12 +311,14 @@ test("a clear pressed twice is one, goes on while another tab is open, and its r
   await expect(diskAct(page)).toHaveAttribute("data-act", "stop");
   await expect(disk(page).getByRole("status")).toHaveText("");
 
+  // The minutes grow while the file's other tests run.
+  const told = /^\d+ min ago · Cleared build output, 73 GB more free$/;
   await setBuildOutput(page, DISK.endedAndMeasuring);
-  await expect(diskLine(page)).toHaveText("1 min ago · Cleared build output, 73 GB more free");
-  await expect(disk(page).getByRole("status")).toHaveText("1 min ago · Cleared build output, 73 GB more free");
+  await expect(diskLine(page)).toHaveText(told);
+  await expect(disk(page).getByRole("status")).toHaveText(told);
   await setBuildOutput(page, DISK.endedWithMore);
   await expect(diskAct(page)).toHaveText(/^Clear 40 GB more/);
-  await expect(disk(page).getByRole("status")).toHaveText("1 min ago · Cleared build output, 73 GB more free");
+  await expect(disk(page).getByRole("status")).toHaveText(told);
   expect(await sentTo(page, "build_output_clear")).toEqual([{ ask: "offer", input: { repositoryPath: expect.any(String), step: "incremental" } }, { ask: "press", id: "offer-1" }]);
   expect(await sentTo(page, "build_output_stop")).toEqual([]);
 
@@ -376,8 +378,7 @@ test("with nothing left to clear, the button opens the cleanup of merged worktre
   await expect(page.getByRole("dialog")).toBeVisible();
 });
 
-test("on another system the block is one sentence", async ({ page }) => {
+test("where clearing is not offered there is no block", async ({ page }) => {
   await openResources(page, CALM);
-  await expect(disk(page)).toHaveText("Clearing build output works on macOS.");
-  await expect(diskAct(page)).toHaveCount(0);
+  await expect(disk(page)).toHaveCount(0);
 });
