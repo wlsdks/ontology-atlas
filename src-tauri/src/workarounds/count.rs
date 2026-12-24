@@ -14,7 +14,7 @@ mod tests;
 
 use std::path::{Path, PathBuf};
 
-use confined_files::{DiskSource, ScanRoots, SourceFiles, SourceReadError};
+use confined_files::{DiskSource, ScanRoots, SourceFiles, SourceReadError, now_nanoseconds};
 use tauri::{AppHandle, Manager};
 use workaround_count::attribute::{self, Attribution};
 use workaround_count::{
@@ -23,7 +23,6 @@ use workaround_count::{
 
 pub(super) use classified::Classify;
 pub(crate) use classified::CountCache;
-use classified::FileState;
 use kept_weeks::{KeptWeeks, PerFile};
 
 /// A file larger than this is left out as unreadable: a generated bundle, not code a person wrote.
@@ -219,20 +218,21 @@ fn working_tree(
         let mut texts = Vec::new();
         let mut bytes = 0;
         for path in paths.by_ref() {
-            let file = repo_root.join(&path);
-            let before = FileState::settled(&file);
-            if let Some(found) =
-                before.and_then(|now| cache.findings_on_disk(repo_root, &path, now))
-            {
+            let name = Path::new(&path);
+            let kept = disk
+                .stamp(name)
+                .and_then(|now| cache.findings_on_disk(repo_root, &path, now));
+            if let Some(found) = kept {
                 files = files.saturating_add(1);
                 findings.extend(found.iter().cloned());
                 continue;
             }
-            match disk.read_text(Path::new(&path)) {
-                Ok(text) => {
+            let read_at = now_nanoseconds();
+            match disk.read_stamped_text(name) {
+                Ok((text, stamp)) => {
                     bytes += text.len();
-                    if let Some(state) = before {
-                        cache.read_on_disk(file, state, &text);
+                    if let Some(stamp) = stamp.filter(|stamp| stamp.is_settled_at(read_at)) {
+                        cache.read_on_disk(repo_root.join(name), stamp, &text);
                     }
                     texts.push((path, text.into_owned()));
                 }
@@ -258,7 +258,7 @@ fn working_tree(
 }
 
 /// The disk below the repository's top, read only inside it and never through a hidden name.
-fn source_disk(repo_root: &Path) -> Result<DiskSource, String> {
+pub(super) fn source_disk(repo_root: &Path) -> Result<DiskSource, String> {
     let root: PathBuf = repo_root.to_path_buf();
     let source_root = ScanRoots::new(root.clone(), root.clone())
         .map_err(|error| crate::coded_error::coded("repository-unreadable", error))?

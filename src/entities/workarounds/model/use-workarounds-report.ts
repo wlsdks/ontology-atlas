@@ -25,7 +25,7 @@ interface Held {
 
 /**
  * The last finished count. A screen that is opened again shows it at once and counts behind it, and
- * draws again only when the new count differs.
+ * draws again from the moment the working tree counts differently.
  */
 let finished: Held | null = null;
 
@@ -68,9 +68,12 @@ export function useWorkaroundsReport(vaultRoot: string | null): WorkaroundsCount
     if (!usable || vaultRoot === null) return undefined;
     const run = ++latest.current;
     const current = () => run === latest.current;
-    const shown = finished?.root === vaultRoot ? finished.report : null;
+    let shown = finished?.root === vaultRoot ? finished.report : null;
+    if (shown) setHeld(finished);
     readWorkarounds(vaultRoot, (progress) => {
-      if (!current() || shown) return;
+      if (!current()) return;
+      if (shown && (progress.kind !== 'now' || isSameReport({ ...progress.report, weeks: shown.weeks }, shown))) return;
+      shown = null;
       setHeld((was) => {
         const base = was?.root === vaultRoot ? was : { root: vaultRoot, report: null, progress: null, failed: null };
         return { ...base, report: applyProgress(base.report, progress), progress, failed: null };

@@ -32,9 +32,21 @@ it('shows the last count at once on a return, and draws again only for another o
   await act(async () => count.finish(report(3)));
   expect(drawn).toBe(0);
   act(() => back.result.current.recount());
-  await act(async () => count.finish(report(5)));
+  act(() => count.tell({ kind: 'now', report: { ...report(5), weeks: [] } }));
   expect(back.result.current.report?.total).toBe(5);
+  expect(back.result.current.progress).not.toBeNull();
+  await act(async () => count.finish(report(5)));
+  expect(back.result.current.progress).toBeNull();
   expect(count.asked).toBe(3);
   back.unmount();
   expect(open('/other').result.current.report).toBeNull();
+});
+
+it('shows a folder counted before at once when it is chosen again', async () => {
+  const hook = renderHook(({ root }) => useWorkaroundsReport(root), { initialProps: { root: '/a' } });
+  await act(async () => count.finish(report(3)));
+  hook.rerender({ root: '/b' });
+  act(() => count.tell({ kind: 'now', report: report(8) }));
+  hook.rerender({ root: '/a' });
+  expect(hook.result.current.report?.total).toBe(3);
 });

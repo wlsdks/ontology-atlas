@@ -344,7 +344,8 @@ fn a_recount_and_each_week_classify_only_versions_not_seen_before() {
 #[cfg(unix)]
 #[test]
 fn a_second_count_reads_only_the_files_written_since() {
-    use crate::workarounds::count::classified::FileState;
+    use crate::workarounds::count::source_disk;
+    use confined_files::SourceFiles;
 
     let repository = Repository::new();
     let folder = &repository.root;
@@ -364,7 +365,8 @@ fn a_second_count_reads_only_the_files_written_since() {
         count.unwrap().total
     };
     let is_known = |path: &str| {
-        FileState::settled(&folder.join(path))
+        let disk = source_disk(folder).unwrap();
+        disk.stamp(Path::new(path))
             .and_then(|now| cache.findings_on_disk(folder, path, now))
             .is_some()
     };
@@ -386,6 +388,12 @@ fn a_second_count_reads_only_the_files_written_since() {
     written.set_modified(modified).unwrap();
     assert!(!is_known("src/a.ts") && is_known("src/b.ts"));
     assert_eq!(total(), 2);
+
+    // The same files, now reached through a link that leaves the repository.
+    let outside = Repository::new();
+    std::fs::rename(folder.join("src"), outside.root.join("src")).unwrap();
+    std::os::unix::fs::symlink(outside.root.join("src"), folder.join("src")).unwrap();
+    assert!(!is_known("src/b.ts"));
 }
 
 #[test]
