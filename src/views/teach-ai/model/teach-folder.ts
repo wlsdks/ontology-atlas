@@ -8,7 +8,7 @@ import { composedPath, keepSignature, noteJobUsed, readTaughtJobPreference } fro
 import type { HandReceipt } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import {
-  draftKey, newCase, newWork, withAnswer, withoutAnswer, WHO, without, withQuestion, withResult, type JobWork, type Settled,
+  asBefore, draftKey, newCase, newWork, withAnswer, WHO, without, withQuestion, withResult, type BeforeKeep, type JobWork, type Settled, type TaughtCase,
 } from './job-work';
 import { blankKey } from './result-text';
 
@@ -59,7 +59,8 @@ export interface KeptWrite {
   words: string;
   /** The keep made the job's file, so its Undo leaves the job with nothing kept. */
   madeFile: boolean;
-  about: string | null;
+  /** `null` for a keep that changes no result. */
+  before: BeforeKeep | null;
 }
 
 /** What a person keeps, and what it is said about. */
@@ -337,7 +338,7 @@ export class TeachFolder {
       for (const result of answer.cases) {
         if (done.has(result.number)) continue;
         done.add(result.number);
-        next = withResult(next, result.number, result, answer.questions);
+        next = withResult(next, result.number, result, answer);
       }
       const refused = new Map(answer.refusedLines.flatMap(({ case: number, reason }) => (number === null || done.has(number) ? [] : [[number, reason]])));
       if (refused.size === 0) return next;
@@ -354,8 +355,12 @@ export class TeachFolder {
     });
   }
 
-  /** Does `ids` again, and with them what a run still going had left. `note` is for a single case. */
-  private async redo(id: string, ids: readonly number[], note: string | null = null): Promise<void> {
+  /**
+   * Does `ids` again, and with them what a run still going had left. Each starts from the result it has,
+   * so only what a new rule touches changes. `single` is a person's try of one case: without a note of
+   * theirs it is done from the start, since its result would only be copied.
+   */
+  private async redo(id: string, ids: readonly number[], single: { note: string | null } | null = null): Promise<void> {
     const work = this.work(id);
     if (!work) return;
     this.stopRun(id);
@@ -377,7 +382,10 @@ export class TeachFolder {
     for (let at = 0; at < left.length; at += CASES_PER_REQUEST) {
       const job = this.askedJob(id);
       const numbers = new Set(left.slice(at, at + CASES_PER_REQUEST));
-      const cases = work.cases.filter((one) => numbers.has(one.id)).map((one): CaseAgain => ({ number: one.id, text: one.text, note: ids.includes(one.id) ? note : null }));
+      const cases = work.cases.filter((one) => numbers.has(one.id)).map((one): CaseAgain => {
+        const tried = single && ids.includes(one.id) ? single : null;
+        return { number: one.id, text: one.text, note: tried?.note ?? null, now: tried?.note === null ? null : resultNow(one) };
+      });
       const request = job && await this.calls.cases(this.rootPath, job, { kind: 'again', cases });
       if (signal.aborted) return;
       if (!request) return this.finish(id, true);
@@ -408,7 +416,7 @@ export class TeachFolder {
 
   redoOne(id: string, caseId: number, note: string | null): Promise<void> {
     this.update(id, (work) => closed({ ...work, cases: work.cases.map((one) => (one.id === caseId ? { ...one, was: null } : one)) }));
-    return this.redo(id, [caseId], note?.trim() || null);
+    return this.redo(id, [caseId], { note: note?.trim() || null });
   }
 
   /** Does what stands in the field, in place of the cases on screen. */
@@ -450,7 +458,7 @@ export class TeachFolder {
     const work = this.work(id);
     if (!work || (said.kind === 'sentence' && work.jobPath !== null)) return null;
     if (said.kind === 'correct' && work.jobPath === null) {
-      this.update(id, (now) => closed({ ...now, sentence: said.words, cases: now.cases.map((one) => ({ ...one, was: null })) }));
+      this.update(id, (now) => closed({ ...now, sentence: said.words, cases: now.cases.map(underNewSentence) }));
       void this.redo(id, work.cases.map((one) => one.id));
       return null;
     }
@@ -488,24 +496,36 @@ export class TeachFolder {
       receipt: kept.receipt,
       words: said.kind === 'sentence' ? work.sentence : said.words,
       madeFile: work.jobPath === null,
-      about: said.kind === 'correct' ? said.rule.about : answer?.about ?? null,
+      before: said.kind === 'sentence' ? null : { cases: work.cases, settled: work.settled, left: work.left },
     };
   }
 
-  /** Takes a kept answer back, and does the cases on screen again without it. */
+  /** Takes a kept answer back: every result stands as before it, and a case put in since is done again. */
   async undo(write: KeptWrite): Promise<void> {
     await this.calls.undo(this.rootPath, write.receipt);
+    const { before } = write;
+    if (before) this.stop(write.workId);
     this.update(write.workId, (work) => {
       const back = write.madeFile ? { ...work, jobPath: null, rules: null } : work;
-      return write.about === null ? back : withoutAnswer(back, blankKey(write.about));
+      return before ? asBefore(back, before) : back;
     });
     await this.reread();
     const work = this.work(write.workId);
     if (!work) return;
     if (work.id !== this.state.open) await this.readRules(work.id);
-    if (write.about !== null) void this.redo(work.id, work.cases.map((one) => one.id));
+    if (!before) return;
+    const since = work.cases.filter((one) => !before.cases.some((stood) => stood.id === one.id));
+    if (since.length > 0 || work.left.length > 0) void this.redo(work.id, since.map((one) => one.id));
   }
 }
+
+/** A case's result as its next one starts from it; `null` before the first. */
+const resultNow = ({ result }: TaughtCase): CaseAgain['now'] =>
+  result && { text: result.text, questions: result.questions.map(({ about, question }) => ({ about, question })), rules: [...result.rules] };
+
+/** The job's sentence is rule 1 before and after it is written anew, so a result says it was not made under it. */
+const underNewSentence = (one: TaughtCase): TaughtCase =>
+  ({ ...one, was: null, result: one.result && { ...one.result, rules: one.result.rules.filter((rule) => rule !== 1) } });
 
 /** The panel over the question gone, with what was typed in it. */
 function closed(work: JobWork): JobWork {

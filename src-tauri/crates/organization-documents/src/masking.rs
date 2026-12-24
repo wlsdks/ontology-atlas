@@ -28,6 +28,19 @@ const REGISTRATION_MASK: &str = "******-*******";
 const CARD_MASK: &str = "****-****-****-****";
 const ACCOUNT_MASK: &str = "***-***-******";
 
+const MASKS: [&str; 5] = [
+    PHONE_MASK,
+    EMAIL_MASK,
+    REGISTRATION_MASK,
+    CARD_MASK,
+    ACCOUNT_MASK,
+];
+
+/// Whether `text` holds what stands where a number was.
+pub fn holds_mask(text: &str) -> bool {
+    MASKS.iter().any(|mask| text.contains(mask))
+}
+
 /// `text`, somebody else's, with everything it finds masked. Masking twice changes nothing more.
 pub fn mask(text: &str) -> String {
     mask_numbers(&mask_emails(text), number_at)

@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use atlas_contract::{
@@ -145,12 +146,14 @@ fn prompt_for(vault: &AskedVault, ask: &JobAsk) -> Result<JobPrompt, RequestFail
             &unkept
         }
     };
+    let mut present = BTreeMap::new();
     let (cases, total, rest) = match asked {
         AskedCases::Pasted { text } => {
             let read = read_cases(text.as_str());
             (read.taken, read.total, read.rest)
         }
         AskedCases::Again { cases } => {
+            present.extend(cases.as_slice().iter().filter_map(CaseAgain::present));
             let cases: Vec<_> = cases
                 .as_slice()
                 .iter()
@@ -163,7 +166,7 @@ fn prompt_for(vault: &AskedVault, ask: &JobAsk) -> Result<JobPrompt, RequestFail
     if cases.is_empty() {
         return Err(RequestFailure::NoCases);
     }
-    let request = cases_request(file, &cases, &new_mark());
+    let request = cases_request(file, &cases, &present, &new_mark());
     Ok(JobPrompt::of(request, cases, total, rest))
 }
 

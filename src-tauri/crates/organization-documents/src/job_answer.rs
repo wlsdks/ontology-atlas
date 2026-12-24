@@ -9,6 +9,7 @@ use serde::Deserialize;
 
 use crate::hand_write::HAND_TITLE_MAX_CHARS;
 use crate::job_request::JobRun;
+use crate::masking::holds_mask;
 use crate::shape::{fact_name_key, visible_text};
 use crate::source_text::squash;
 
@@ -28,6 +29,9 @@ pub struct JobAnswer {
     /// The numbers of the cases that no line did yet. None once the job is stopped or needs more
     /// than text.
     pub missing: Vec<u32>,
+    /// The rules every result here was made under, by number. Send them back with a result that is
+    /// done again, so that Rust can tell which rule is new to it.
+    pub rules: Vec<u32>,
 }
 
 #[wire(output)]
@@ -60,7 +64,8 @@ pub struct CaseResult {
     pub blanks: Vec<ResultBlank>,
     /// The numbers of the entries it rests on.
     pub used: Vec<u32>,
-    /// What the agent thinks may be wrong with following a rule here.
+    /// What the agent thinks may be wrong with following a rule here, or what the case claims that no
+    /// rule holds.
     pub doubt: Option<String>,
 }
 
@@ -118,7 +123,9 @@ pub enum LineRefusal {
     OutOfPlace,
     /// It names an entry that was not sent.
     RuleNotGiven,
-    /// A blank of the text without its entry, an entry without its blank, or a broken mark.
+    /// A blank of the text without its entry, an entry without its blank, a broken mark, a masked
+    /// number where a blank belongs, or a blank of the result it started from gone with no rule that
+    /// settles it.
     Blank,
 }
 
@@ -142,7 +149,17 @@ struct WrittenCase {
     text: String,
     blanks: Vec<WrittenBlank>,
     used: Option<Vec<u32>>,
+    settled: Option<Vec<WrittenSettled>>,
     doubt: Option<String>,
+}
+
+/// A blank of the result a case started from that holds its value now.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WrittenSettled {
+    name: String,
+    /// `None` for the person's note on the case.
+    rule: Option<u32>,
 }
 
 #[derive(Deserialize)]
@@ -173,7 +190,7 @@ fn shown(typed: Option<&str>) -> Option<String> {
 }
 
 /// The names between `[[` and `]]` in `text`, squashed. Linear in the text.
-fn blank_names(text: &str) -> Result<BTreeSet<String>, LineRefusal> {
+pub(crate) fn blank_names(text: &str) -> Result<BTreeSet<String>, LineRefusal> {
     let mut names = BTreeSet::new();
     let mut pieces = text.split("[[");
     if pieces.next().is_some_and(|before| before.contains("]]")) {
@@ -195,7 +212,15 @@ pub fn judge_answer<'a>(run: &JobRun, lines: impl IntoIterator<Item = &'a str>) 
     let mut read = Reading {
         run,
         rules: run.rules.iter().copied().collect(),
-        answer: JobAnswer::default(),
+        answer: JobAnswer {
+            // A first request is made of the job's sentence, which its file has as rule 1.
+            rules: if run.first {
+                vec![1]
+            } else {
+                run.rules.clone()
+            },
+            ..JobAnswer::default()
+        },
         asked: BTreeMap::new(),
     };
     let mut done = BTreeSet::new();
@@ -282,8 +307,12 @@ impl Reading<'_> {
         if visible_text(&written.text).is_empty() || made_up.is_some() != self.run.first {
             return Err(LineRefusal::Shape);
         }
+        if holds_mask(&written.text) {
+            return Err(LineRefusal::Blank);
+        }
         let used = self.given(written.used.unwrap_or_default())?;
         let mut without_entry = blank_names(&written.text)?;
+        self.keeps_blanks(number, &without_entry, written.settled.unwrap_or_default())?;
         let mut blanks = Vec::with_capacity(written.blanks.len());
         let mut questions = Vec::new();
         for blank in written.blanks {
@@ -322,6 +351,34 @@ impl Reading<'_> {
             doubt: shown(written.doubt.as_deref()),
         });
         Ok(())
+    }
+
+    /// Whether `now` still has every blank the case had, but for those the line says a rule or the
+    /// person's note settled.
+    fn keeps_blanks(
+        &self,
+        number: u32,
+        now: &BTreeSet<String>,
+        settled: Vec<WrittenSettled>,
+    ) -> Result<(), LineRefusal> {
+        let settled: BTreeSet<String> = settled
+            .into_iter()
+            .map(|blank| {
+                self.given(blank.rule.into_iter().collect())?;
+                Ok(fact_name_key(&blank.name))
+            })
+            .collect::<Result<_, LineRefusal>>()?;
+        let now: BTreeSet<String> = now.iter().map(|name| fact_name_key(name)).collect();
+        let is_kept = |name: &String| {
+            let key = fact_name_key(name);
+            now.contains(&key) || settled.contains(&key)
+        };
+        let held = self.run.held.get(&number);
+        if held.is_none_or(|held| held.iter().all(is_kept)) {
+            Ok(())
+        } else {
+            Err(LineRefusal::Blank)
+        }
     }
 
     /// `numbers` in order, each once; refused when one is of no entry that was sent.
@@ -386,7 +443,13 @@ mod tests {
             entry(3, "- replaces: 2\n")
         );
         let job = RulesFile::read(&text).unwrap();
-        cases_request(&job, &read_cases("a\n\nb\n\nc").taken, "m").run
+        cases_request(
+            &job,
+            &read_cases("a\n\nb\n\nc").taken,
+            &BTreeMap::new(),
+            "m",
+        )
+        .run
     }
 
     fn reasons(run: &JobRun, lines: &[&str]) -> Vec<(u32, Option<u32>, LineRefusal)> {
