@@ -142,10 +142,12 @@ pub(super) fn evidence_states(
         EvidenceQuestion::CitedBy { paths, project } => {
             return cited_by(rows, paths, project.as_deref());
         }
+        EvidenceQuestion::ConceptsCiting { paths } => {
+            let concepts = FileConcepts::of(rows, &SourceChoice::default());
+            return concepts.citing(&code_folders(), paths);
+        }
         EvidenceQuestion::ConceptsOf { paths, from } => {
-            let mut folders = CodeFolders::default();
-            folders.add(REPOSITORY, AROUND);
-            folders.set_ontology(REPOSITORY);
+            let folders = code_folders();
             return FileConcepts::of(rows, &SourceChoice::default()).answer(
                 &folders,
                 paths,
@@ -177,4 +179,11 @@ pub(super) fn doc_dates(
 ) -> DocDatesReply {
     let facts = git.map(|git| git.facts(rows, Vec::new()));
     evidence::doc_dates(rows, facts.as_ref(), question)
+}
+
+fn code_folders() -> CodeFolders {
+    let mut folders = CodeFolders::default();
+    folders.add(REPOSITORY, AROUND);
+    folders.set_ontology(REPOSITORY);
+    folders
 }

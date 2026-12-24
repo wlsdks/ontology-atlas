@@ -7,14 +7,14 @@ import { Button } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { Link } from '@/shared/ui/routing/link';
 import { MAP_CHECK_REASONS, type RecheckGroup, type RecheckRow } from '../../model/recheck';
-import { rowKey, staleParts, toDecide, type RecheckTriage, type TierName, type TriageGroup } from '../../model/recheck-triage';
+import { rowKey, staleParts, toDecide, type RecheckTriage } from '../../model/recheck-triage';
 import type { PressPlace } from '../../model/recheck-desk';
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import type { RecheckReading } from '../../model/use-recheck';
 import { CheckGroupList } from './CheckGroupList';
 import { MapCheckFindings } from './MapCheckFindings';
 import { RecheckDetailPane } from './RecheckDetailPane';
-import { shortDate, useGroupTitle, useKindLabel } from './recheck-copy';
+import { listedRows, usePlaceOf, type Listed } from './listed-rows';
 import { TriageTierSection } from './TriageTiers';
 
 /** Why no comparison was made, for the states that have a next step; `app-only` has no Git. */
@@ -114,13 +114,6 @@ export function RecheckSection({ reading, board, onOpenFolder, onSeeMerged }: {
   </section>;
 }
 
-interface Listed { key: string; tier: TierName; group: TriageGroup; row: RecheckRow }
-
-/** Every row in the order the list draws them. O(rows). */
-function listedRows(triage: RecheckTriage): Listed[] {
-  return [triage.first, triage.tidy].flatMap(({ tier, groups }) => groups.flatMap((group) => group.rows.map((row) => ({ key: rowKey(row), tier, group, row }))));
-}
-
 /** What stands in the place of `gone`: the next row of the list as it stood, else the one before. O(rows). */
 function neighbourOf(gone: string, stood: readonly string[], listed: readonly Listed[]): Listed | undefined {
   const at = stood.indexOf(gone);
@@ -135,10 +128,7 @@ function neighbourOf(gone: string, stood: readonly string[], listed: readonly Li
  * stood, which `moveOnTo` brings in sight and makes the chosen one; else the first row.
  */
 function useSelection(board: RecheckBoard, chosen: string | null, moveOnTo: (key: string) => void): { key: string | null; row: RecheckRow | null; place: PressPlace | null } {
-  const titleOf = useGroupTitle();
-  const kind = useKindLabel();
-  const locale = useLocale();
-  const t = useTranslations('changeBriefing.recheck');
+  const placeOf = usePlaceOf();
   const { triage } = board;
   const listed = listedRows(triage);
   const [stood, setStood] = useState<{ triage: RecheckTriage; key: string | null; order: readonly string[] } | null>(null);
@@ -155,9 +145,7 @@ function useSelection(board: RecheckBoard, chosen: string | null, moveOnTo: (key
     setStood({ triage, key: found?.key ?? null, order: listed.map((entry) => entry.key) });
   }
   if (!found) return { key: null, row: null, place: null };
-  const { key, tier, group, row } = found;
-  const meta = group.kind === 'change' && group.committedAt ? t('causeMeta', { kind: kind(group.type), date: shortDate(locale, new Date(group.committedAt)) }) : '';
-  return { key, row, place: { groupKey: group.key, tier, title: titleOf(group), meta } };
+  return { key: found.key, row: found.row, place: placeOf(found) };
 }
 
 /** How far the person got. What is left stands in the tab and the headline, so only what is done is said here. */

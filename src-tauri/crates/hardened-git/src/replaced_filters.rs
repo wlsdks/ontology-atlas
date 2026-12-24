@@ -51,7 +51,7 @@ impl ReplacedFilters {
 }
 
 /// These write no file of the working tree, and store one only through a filter that stops them.
-const WRITES_NO_FILE: [&str; 28] = [
+const WRITES_NO_FILE: [&str; 29] = [
     "branch",
     "cat-file",
     "check-attr",
@@ -75,6 +75,7 @@ const WRITES_NO_FILE: [&str; 28] = [
     "rev-list",
     "rev-parse",
     "show",
+    "show-ref",
     "status",
     "symbolic-ref",
     "update-index",

@@ -6,6 +6,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 
 use crate::js_pattern::js_regex;
+use crate::unit_collection::has_source_extension;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SourceClass {
@@ -217,6 +218,16 @@ pub fn class_of(path: &str, text: &str) -> SourceClass {
     SourceClass::Product
 }
 
+/// Whether a path alone names code someone wrote for this repository: a source file that is no
+/// test, document, generated file or copy of another project.
+pub fn names_written_code(path: &str) -> bool {
+    has_source_extension(path)
+        && !matches!(
+            class_of(path, ""),
+            SourceClass::Test | SourceClass::Docs | SourceClass::Generated | SourceClass::Vendored
+        )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -276,5 +287,24 @@ mod tests {
     fn a_banner_after_the_first_kilobyte_is_not_read() {
         let text = format!("{}\n// @generated", "x".repeat(1100));
         assert_eq!(class_of("src/a.ts", &text), SourceClass::Product);
+    }
+
+    #[test]
+    fn written_code_is_no_test_document_data_or_copy() {
+        for path in ["src/order/place.ts", "scripts/build.mjs", "a.RS"] {
+            assert!(names_written_code(path), "{path}");
+        }
+        for path in [
+            "src/order/place.test.ts",
+            "src-tauri/src/git/tests/a.rs",
+            "docs/conf.py",
+            "vendor/lib/a.go",
+            "src/api.gen.ts",
+            "README.md",
+            "messages/en/home.json",
+            "Makefile",
+        ] {
+            assert!(!names_written_code(path), "{path}");
+        }
     }
 }
