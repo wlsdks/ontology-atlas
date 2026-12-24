@@ -222,9 +222,9 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
       : { file_path: targetPath, content: options.permissionText ?? ARCHITECTURE_PAGE };
     const title = patch ? 'mcp__atlas-vault__patch_concept' : options.filePermission ? `Write ${targetPath}` : 'mcp__atlas-vault__write_wiki_file';
     const tool = patch ? 'patch_concept' : 'write_wiki_file';
-    update({ sessionUpdate: 'tool_call', toolCallId: 'write-architecture', title, kind: 'edit', status: 'pending', _meta: { is_mcp_tool_call: !options.filePermission }, rawInput: options.filePermission ? rawInput : { server: 'atlas-vault', tool, arguments: rawInput } });
+    update({ sessionUpdate: 'tool_call', toolCallId: 'write-architecture', title, kind: patch ? 'other' : 'edit', status: 'pending', _meta: { is_mcp_tool_call: !options.filePermission }, rawInput: options.filePermission ? rawInput : { server: 'atlas-vault', tool, arguments: rawInput } });
     permissionId = 902;
-    acp({ jsonrpc: '2.0', id: permissionId, method: 'session/request_permission', params: { sessionId, _meta: { is_mcp_tool_approval: !options.filePermission }, options: [{ kind: 'reject_once', optionId: 'reject', name: 'Reject' }, { kind: 'allow_once', optionId: 'allow', name: 'Allow once' }], toolCall: { toolCallId: 'write-architecture', title, kind: 'edit', rawInput } } });
+    acp({ jsonrpc: '2.0', id: permissionId, method: 'session/request_permission', params: { sessionId, _meta: { is_mcp_tool_approval: !options.filePermission }, options: [{ kind: 'reject_once', optionId: 'reject', name: 'Reject' }, { kind: 'allow_once', optionId: 'allow', name: 'Allow once' }], toolCall: { toolCallId: 'write-architecture', title, kind: patch ? 'other' : 'edit', rawInput } } });
   };
   const emitWrite = () => {
     if (phase !== 'approved' || scenario !== 'successful-write') return;

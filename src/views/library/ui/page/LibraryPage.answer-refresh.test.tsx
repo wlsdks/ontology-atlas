@@ -195,6 +195,27 @@ describe('Library retained answer refresh', () => {
     expect(page.bridge.text(ANSWER)).toBe(OLD_PAGE);
   });
 
+  it.each(['refresh', 'report'])('asks before Atlas\'s own tool changes a concept during a turn that only answers (%s)', async (kind) => {
+    const page = await openLibrary({
+      files: { ...FILES, 'capabilities/task-review.md': '---\nuid: 00000000-0000-4000-8000-000000000002\nkind: capability\ntitle: Task review\nslug: capabilities/task-review\n---\n# Task review\n' },
+      permissionKind: 'ontology-patch', pathVerdict: 'allow-inside-vault',
+      storage: { 'library.wikiWriteMode': 'auto', 'atlas.agents.askBeforeEveryWrite': 'off' }, address: `/en/library/?tab=${kind === 'report' ? 'wiki' : 'sources'}`,
+    });
+    if (kind === 'refresh') {
+      press(await screen.findByTestId('library-questions-open'));
+      press(await screen.findByTestId('answer-refresh-start'));
+    } else {
+      fireEvent.change(await screen.findByTestId('question-desk-input'), { target: { value: 'How long are records kept?' } });
+      press(screen.getByTestId('question-desk-search'));
+      press(await screen.findByTestId('question-desk-summarize'));
+    }
+    await prompted(page.bridge);
+    page.bridge.agent.read();
+    page.bridge.agent.wait();
+    expect(await screen.findByTestId('acp-permission-card')).toBeInTheDocument();
+    expect(page.bridge.sent.some(({ method, message }) => method === 'response' && message.id === 902)).toBe(false);
+  });
+
   it('holds Allow on a page write until the app has checked the page, then sends the press', async () => {
     const page = await openLibrary({
       files: FILES, permissionFile: ANSWER, permissionText: OLD_PAGE, filePermission: true, address: '/en/library/?tab=sources',

@@ -363,10 +363,13 @@ export function useLibraryTurns({
 
   // Read at each request, not from this render: a turn that outlives the page keeps this callback.
   const autoDecide = useCallback(
-    async (request: { filePath: string | null; statedPaths?: readonly string[]; rawInput: Record<string, unknown>; toolKind: string | null; toolName: string | null }) => {
+    async (request: { filePath: string | null; statedPaths?: readonly string[]; rawInput: Record<string, unknown>; toolKind: string | null; toolName: string | null; reviewKind?: string }) => {
       if (!nativeVaultRootPath) return null;
       // A turn that only answers was asked for no edit, and a saved answer is always reviewed apart.
-      if (activeReadOnlyTurnRef.current || captureAnswerRefresh()) return request.toolKind === 'edit' ? { ask: true as const } : null;
+      // Atlas's own write tools come without the kind `edit`.
+      if (activeReadOnlyTurnRef.current || captureAnswerRefresh()) {
+        return request.toolKind === 'edit' || request.reviewKind === 'ontology-write' ? { ask: true as const } : null;
+      }
       return libraryAutoDecision(request, nativeVaultRootPath, readLiveLibraryFolder);
     },
     [captureAnswerRefresh, nativeVaultRootPath],
