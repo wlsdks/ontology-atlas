@@ -20,6 +20,9 @@ const RUNS: &str = "runs";
 /// Claude Code refused the conversation, and the line begins it anew.
 const ANEW: &str = "anew";
 
+/// The line goes over to the spare conversation.
+const SPARE: &str = "next";
+
 /// The two stops, by Ctrl+Z and from outside, as a shell tells them.
 const PAUSED: [u8; 2] = [146, 145];
 
@@ -31,6 +34,7 @@ pub(crate) struct AgentMarks {
     held: Vec<u8>,
     agent: Agent,
     began_anew: bool,
+    is_spare: bool,
 }
 
 impl AgentMarks {
@@ -42,6 +46,7 @@ impl AgentMarks {
             held: Vec::new(),
             agent: Agent::Starting,
             began_anew: false,
+            is_spare: false,
         }
     }
 
@@ -53,6 +58,11 @@ impl AgentMarks {
     /// What it runs as it is about to begin a refused conversation anew.
     pub(crate) fn begins_anew(&self) -> String {
         self.draw(ANEW)
+    }
+
+    /// What it runs as it is about to go over to the spare.
+    pub(crate) fn turns_to_the_spare(&self) -> String {
+        self.draw(SPARE)
     }
 
     /// What it runs when Claude Code left with `status`, which the shell reads.
@@ -74,6 +84,10 @@ impl AgentMarks {
 
     pub(crate) fn began_anew(&self) -> bool {
         self.began_anew
+    }
+
+    pub(crate) fn is_spare(&self) -> bool {
+        self.is_spare
     }
 
     /// `output` without the marks in it. The start of one waits here for its rest.
@@ -105,6 +119,10 @@ impl AgentMarks {
                     self.began_anew = true;
                     self.held.clear();
                 }
+                Step::TurnsToTheSpare => {
+                    self.is_spare = true;
+                    self.held.clear();
+                }
             }
         }
         kept
@@ -129,6 +147,7 @@ impl AgentMarks {
             None => Step::None,
             Some(step) if step == RUNS.as_bytes() => Step::Is(Agent::Running),
             Some(step) if step == ANEW.as_bytes() => Step::BeginsAnew,
+            Some(step) if step == SPARE.as_bytes() => Step::TurnsToTheSpare,
             Some(step) => match std::str::from_utf8(step)
                 .ok()
                 .and_then(|it| it.parse().ok())
@@ -146,6 +165,7 @@ enum Step {
     Unfinished,
     Is(Agent),
     BeginsAnew,
+    TurnsToTheSpare,
 }
 
 #[cfg(test)]
@@ -192,9 +212,11 @@ mod tests {
         assert!(!marks.began_anew());
         assert_eq!(marks.take_from(drawn(name, "anew").as_bytes()), b"");
         assert_eq!(marks.agent(), Agent::Running);
+        assert!(!marks.is_spare());
+        assert_eq!(marks.take_from(drawn(name, "next").as_bytes()), b"");
         for step in ["146", "runs", "1"] {
             marks.take_from(drawn(name, step).as_bytes());
-            assert!(marks.began_anew(), "{step}");
+            assert!(marks.began_anew() && marks.is_spare(), "{step}");
         }
     }
 

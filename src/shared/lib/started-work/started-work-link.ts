@@ -67,7 +67,7 @@ export interface LeftBehind {
   branch: string | null;
 }
 
-/** What Claude Code does in its terminal. Words a row and decides nothing: a program can forge it. */
+/** What Claude Code does in its terminal. A program can forge it, so nothing may start or be sent by it alone. */
 export type TaskAgent =
   /** The person's shell is still reading its own files. */
   | { is: 'starting' }
@@ -95,7 +95,7 @@ export type SetUpEnd = 'failed' | 'timedOut' | 'stopped';
 export interface StartedTask {
   /** The id its box was opened with. */
   id: string;
-  /** The id of its Claude Code session. Continue may give it a new one. */
+  /** The id of its Claude Code session. Continue may go over to a second one, and back once the first is found. */
   session: string;
   /** The top of the repository it was started in. */
   repository: string;
@@ -112,6 +112,8 @@ export interface StartedTask {
     | { is: 'ready' }
     /** Git made no folder. `said` is the end of what it printed. The row stays until it is taken off or started again. */
     | { is: 'failed'; ended: SetUpEnd; said: string[]; left: LeftBehind };
+  /** What earlier failed tries of the same box made and could not clear away; each names something. */
+  leftBefore: LeftBehind[];
   /** The repository's own set-up did not end well, with its last lines; the folder is good. */
   setUp: { ended: SetUpEnd; said: string[] } | null;
   /** In the order they were opened. A plain shell that ended is gone; an agent's terminal stays, with what it last showed. */
@@ -122,7 +124,7 @@ export interface StartedTask {
   holdsMessage: boolean;
   /**
    * Continue opened Claude Code without the first message, since that may have been sent, and Claude
-   * Code found no conversation to go on with here.
+   * Code did not go on with the task's first conversation.
    */
   conversationNotFound: boolean;
   /**

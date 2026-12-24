@@ -4,7 +4,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use confined_files::{
-    EntryKind, ProbeFolder, composed_name, folded_name, is_repository_top_of, is_same_folder,
+    EntryKind, ProbeFolder, composed_name, folded_name, has_no_git_entry, is_repository_top_of,
+    is_same_folder,
 };
 
 use crate::answers::{LeftOut, Refusal, StartingPoint};
@@ -67,7 +68,7 @@ impl Checkout {
         } else {
             holds_its_repository(&top) || is_submodule(&git, &top, &shared)
         };
-        if !is_known {
+        if !is_known || !keeps_its_own_names(&shared) {
             return Err(Refusal::NotItsCheckout);
         }
         Ok(Self {
@@ -93,6 +94,14 @@ fn top_of(git: &Git) -> Option<PathBuf> {
 fn holds_its_repository(top: &Path) -> bool {
     let kind = ProbeFolder::open(top).and_then(|top| top.facts(".git"));
     matches!(kind, Ok(Some(facts)) if facts.kind == EntryKind::Directory)
+}
+
+/// Where these are links, a new branch is written into the repository they lead to.
+fn keeps_its_own_names(shared: &Path) -> bool {
+    ["objects", "refs"].iter().all(|part| {
+        let kind = ProbeFolder::open(shared).and_then(|shared| shared.facts(part));
+        matches!(kind, Ok(Some(facts)) if facts.kind == EntryKind::Directory)
+    })
 }
 
 /// A submodule's repository lies in the outer one and names its checkout from there.
@@ -186,11 +195,19 @@ fn main_checkout(folders: &[ListedFolder], settings: &Settings) -> Option<PathBu
 }
 
 /// The top of the checkout the folder `beside` would lie in, unless it is ignored there, as in a home
-/// folder kept in Git.
+/// folder kept in Git. A bare repository takes nothing in. Where Git
+/// reads none although a `.git` is there, that one counts.
 fn repository_that_takes_in(beside: &Path, settings: &Settings) -> Option<PathBuf> {
     const ANY_FOLDER: &str = "any";
-    let git = Git::at(beside.parent()?, (settings.environment)());
-    let top = top_of(&git)?;
+    let around = beside.parent()?;
+    let git = Git::at(around, (settings.environment)());
+    let Some(top) = top_of(&git) else {
+        if absolute(&git, "--git-dir").is_some() {
+            return None;
+        }
+        let unread = around.ancestors().filter(|above| !has_no_git_entry(above));
+        return unread.last().map(Path::to_path_buf);
+    };
     let place = format!("./{}/{ANY_FOLDER}", beside.file_name()?.to_string_lossy());
     let answer = git.run(&["check-ignore", "--quiet", &place]);
     let is_ignored = answer.is_some_and(|answer| answer.success());
