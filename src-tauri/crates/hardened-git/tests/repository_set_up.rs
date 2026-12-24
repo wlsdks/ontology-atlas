@@ -38,7 +38,7 @@ impl Planted {
 
     fn hook(&self, body: &str) {
         let hooks = self.repository.join(".git/hooks");
-        fs::create_dir_all(&hooks).expect("hooks folder");
+        std::fs::create_dir_all(&hooks).expect("hooks folder");
         let hook = hooks.join("post-checkout");
         std::fs::write(&hook, format!("#!/bin/sh\n{body}\n")).expect("hook");
         std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).expect("chmod");
