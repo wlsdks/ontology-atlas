@@ -1,0 +1,52 @@
+//! The terminals Atlas runs for the person. Each holds one program in a pseudo-terminal: their own
+//! login shell, or a shell with one fixed line that starts Claude Code.
+//!
+//! Nothing a program draws or a person types is logged or written to a file: a terminal's last
+//! output is held in memory only, and read only as terminal control sequences
+//! (`.claude/rules/surface-exceptions-workshop.md`, the thirteenth exception).
+//!
+//! macOS only: elsewhere every call answers [`Refusal::NotSupportedHere`].
+
+#![deny(unsafe_code)]
+
+#[cfg(target_os = "macos")]
+#[expect(
+    unsafe_code,
+    reason = "no safe crate linked here reads the account's record"
+)]
+mod account;
+#[cfg(target_os = "macos")]
+mod agent_marks;
+#[cfg(target_os = "macos")]
+mod carrier;
+#[cfg(target_os = "macos")]
+mod claude_line;
+#[cfg(target_os = "macos")]
+mod control_sequences;
+#[cfg(target_os = "macos")]
+mod end_rule;
+#[cfg(target_os = "macos")]
+mod environment;
+#[cfg(target_os = "macos")]
+mod flow;
+#[cfg(target_os = "macos")]
+mod history;
+#[cfg(not(target_os = "macos"))]
+mod not_supported;
+mod opening;
+#[cfg(target_os = "macos")]
+#[expect(
+    unsafe_code,
+    reason = "a started program is made ready between fork and exec, which has no safe form"
+)]
+mod pseudo_terminal;
+#[cfg(target_os = "macos")]
+mod terminals;
+
+#[cfg(not(target_os = "macos"))]
+pub use not_supported::Terminals;
+pub use opening::{
+    Agent, ClaudeStart, Kind, Listed, MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State,
+};
+#[cfg(target_os = "macos")]
+pub use terminals::Terminals;

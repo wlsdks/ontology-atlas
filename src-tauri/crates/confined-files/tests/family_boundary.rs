@@ -35,13 +35,15 @@ use serde_json::{Value, json};
 /// (`vault-index/src/confine.rs`), the undo store, which reads the vault and writes only its
 /// own folder in the app's data, and the `site-data` program, which reads only its standard input
 /// and the font file its caller names, which only the site build and the tests run, and the one
-/// place that lists and signals processes.
-const OWNERS: [&str; 6] = [
+/// place that lists and signals processes, and the one that runs the person's shells, whose folder
+/// and program come from Rust.
+const OWNERS: [&str; 7] = [
     "agent-undo",
     "confined-files",
     "hardened-git",
     "machine-calls",
     "site-data",
+    "terminal-host",
     "vault-index",
 ];
 

@@ -85,7 +85,7 @@ pub const PASSES_ON: [&str; 77] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 40] = [
+pub const NO_APP_FILE: [(&str, &str); 41] = [
     (
         "ontology_atlas::acp::install::node::older::a_program_runs_from",
         "nothing: Windows refuses to open a running program for writing, and that is the question",
@@ -239,6 +239,10 @@ pub const NO_APP_FILE: [(&str, &str); 40] = [
     (
         "ontology_atlas::vault::write::write_vault_text_file",
         "the path the page names: a note, or a file whose line a page file owns",
+    ),
+    (
+        "terminal_host::pseudo_terminal::start",
+        "the system's terminal device, `/dev/ptmx`",
     ),
 ];
 

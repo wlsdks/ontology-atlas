@@ -304,6 +304,7 @@ pub fn run() {
         })
         .manage(app_shell::deep_link::WaitingInstallLink::default())
         .manage(app_shell::quit::QuitQuestion::default())
+        .manage(terminal_host::Terminals::default())
         .manage(AcpInstallProgressState::default())
         .manage(acp::install::adapter::AdapterFetches::default())
         .manage(acp::install::setup::jobs::SetupJobs::default())
@@ -328,6 +329,8 @@ pub fn run() {
                 webview
                     .state::<app_shell::quit::QuitQuestion>()
                     .forget_page();
+                // The terminals run on, and the page that comes next is sent what they drew.
+                webview.state::<terminal_host::Terminals>().detach_pages();
                 agent_undo::end_open_turns();
                 // A reload forgets its conversations: its requests and agent turns end, and
                 // their tool children go with them.
@@ -496,6 +499,13 @@ pub fn run() {
             acp::task_baseline::acp_task_baseline_capture,
             vault::location::pick_vault_directory,
             app_shell::save_text_file::save_text_file,
+            app_shell::terminal::terminal_attach,
+            app_shell::terminal::terminal_detach,
+            app_shell::terminal::terminal_write,
+            app_shell::terminal::terminal_resize,
+            app_shell::terminal::terminal_drawn,
+            app_shell::terminal::terminal_end,
+            app_shell::terminal::terminals_list,
             project_source::access::pick_source_directory,
             agent_files::scan_agent_files,
             agent_files::read_harness_experiments,
@@ -792,6 +802,7 @@ pub fn run() {
             vault::vectors::stop_all_on_exit();
             automations::map_check::stop_all_on_exit();
             terminate_all_acp_sessions(app_handle);
+            app_shell::terminal::end_all(&app_handle.state::<terminal_host::Terminals>());
             if acp::isolation::stop_sign_in().is_err() {
                 log::warn!("acp sign-in: still running at exit");
             }
@@ -1019,6 +1030,11 @@ mod shutdown_tests {
         assert!(
             code.contains(&step),
             "quitting during an agent's turn loses the undo of its last writes"
+        );
+        let step = ["app_shell::terminal::", "end_all(&app_handle"].concat();
+        assert!(
+            code.contains(&step),
+            "quitting leaves the programs of a terminal running"
         );
     }
 }

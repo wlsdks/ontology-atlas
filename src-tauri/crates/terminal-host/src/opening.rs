@@ -1,0 +1,128 @@
+use std::fmt;
+use std::io;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use uuid::Uuid;
+
+/// How many terminals may run at once.
+pub const MOST_TERMINALS: usize = 12;
+
+/// What to start, all of it named by a Rust caller: the page names a terminal by its id only.
+#[derive(Debug, Clone)]
+pub struct Opening {
+    pub folder: PathBuf,
+    pub size: Size,
+    pub program: Program,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Size {
+    pub cols: u16,
+    pub rows: u16,
+}
+
+#[derive(Clone)]
+pub enum Program {
+    Shell,
+    Claude(ClaudeStart),
+}
+
+#[derive(Clone)]
+pub enum ClaudeStart {
+    /// A new conversation under `session`. An empty `message` opens Claude Code and sends nothing.
+    First { session: Uuid, message: String },
+    /// The conversation `session`. Where Claude Code refuses it, because it never began, as after a
+    /// No to "Trust this folder?", it begins now with `message`. A caller that knows it began passes
+    /// an empty one: Claude Code refuses a conversation whose record was deleted as well, and an old
+    /// request would run again.
+    Continue { session: Uuid, message: String },
+}
+
+/// Never the message, which is the person's own words.
+impl fmt::Debug for Program {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Shell => "Shell",
+            Self::Claude(ClaudeStart::First { .. }) => "Claude(First)",
+            Self::Claude(ClaudeStart::Continue { .. }) => "Claude(Continue)",
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Shell,
+    Claude,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum State {
+    Running,
+    Ended,
+}
+
+/// How the Claude Code that Atlas's line started stands, not one the person starts later in the same
+/// shell. After [`State::Ended`] it keeps its last value. A hostile program in the terminal could
+/// forge it: it may change words or refuse a press, and never start, send or end anything.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Agent {
+    /// The line has not begun: the person's startup files run, or they kept it from running for
+    /// good. No Claude Code was started and no message was passed.
+    Starting,
+    /// It may still be asking whether to trust the folder, before any conversation.
+    Running,
+    /// The person pressed Ctrl+Z and is in a shell beside it.
+    Paused,
+    /// The person is in their shell. The status is 127 where that shell has no Claude Code.
+    Left(u8),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listed {
+    pub id: String,
+    pub kind: Kind,
+    pub state: State,
+    /// None for a plain shell.
+    pub agent: Option<Agent>,
+}
+
+/// Where a terminal's output goes: bytes to draw, then once an empty message for its end. `false`
+/// says that nobody is there any more.
+pub type Page = Arc<dyn Fn(Vec<u8>) -> bool + Send + Sync>;
+
+#[derive(Debug)]
+pub enum Refusal {
+    NotSupportedHere,
+    /// [`MOST_TERMINALS`] run already.
+    TooMany,
+    /// The folder is not there, or is no folder.
+    NoFolder,
+    /// The first message is longer than a program can be started with, or holds a NUL.
+    MessageNotCarried,
+    /// No terminal has this id.
+    Unknown,
+    /// Its program has ended, so nothing reads what is typed.
+    Ended,
+    /// The program reads nothing and more is typed than is kept for it.
+    InputFull,
+    /// The system did not start it.
+    NotStarted(io::Error),
+}
+
+impl fmt::Display for Refusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::NotSupportedHere => "terminals are not supported on this system",
+            Self::TooMany => "as many terminals run as may run at once",
+            Self::NoFolder => "the folder is not there",
+            Self::MessageNotCarried => "the first message is too long, or holds a NUL",
+            Self::Unknown => "there is no such terminal",
+            Self::Ended => "the terminal's program has ended",
+            Self::InputFull => "the program does not read what is typed",
+            Self::NotStarted(error) => return write!(f, "the program did not start: {error}"),
+        })
+    }
+}
+
+impl std::error::Error for Refusal {}

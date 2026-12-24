@@ -7,6 +7,7 @@ paths:
   - "src-tauri/capabilities/**"
   - "src-tauri/*.json"
   - "src-tauri/crates/{act-door,agent-file-scan,agent-undo,build-depth,confined-files,hardened-git,mcp-server,open-folder,project-source,repository-survey,source-reads,source-scan,vault-index,vault-validation,worktree-conflicts}/**"
+  - "src-tauri/crates/terminal-host/**"
   - "tests/e2e/web-surface-smoke.spec.ts"
   - "tests/e2e/design-audits/responsive-overflow-audit.spec.ts"
   - "src/shared/config/mcp/mcp-server-launch.ts"
@@ -76,7 +77,7 @@ fork.
 | API-key agent turn | `src/shared/lib/llm-connection/tauri-agent-turn.ts`, `src/shared/lib/llm-connection/agent-turn-protocol.ts`, `src-tauri/src/llm/agent_turn/` | runs the conversation's turn with the user's own key or local model: composes each request, sends it after its audit line and runs the tools; the page answers the gate before each tool call and draws the turn's events |
 | API-key agent tools | `src/shared/lib/llm-connection/tauri-vault-agent-tools.ts`, `src-tauri/src/vault_agent_tools.rs` | runs the bundled MCP server per conversation for a granted vault, allowlisted to the construction profile plus `get_constellation`, for the turn Rust runs; the page applies a held write by its id; each reply sent is in the local audit log |
 | Small features | `src-tauri/src/features.rs` lists them | each one's operations are in its own folder, with no row here (`docs/architecture/small-features.md`) |
-| Hosted agent sessions (specified, not built) | `src/entities/hosted-session/`, `src-tauri/src/terminal_holder/`, `src-tauri/crates/session-terminals/` | starts the person's agent tool in a terminal in a listed worktree on a press, draws it and carries what the person types; macOS only (thirteenth exception below) |
+| Hosted agent sessions (terminals built, nothing opens one yet) | `src/shared/lib/terminal-host/`, `src-tauri/src/app_shell/terminal.rs`, `src-tauri/crates/terminal-host/` | starts the person's agent tool in a terminal in a listed worktree on a press, draws it and carries what the person types; macOS only (thirteenth exception below) |
 
 Reads, runs and writes outside the vault are written exceptions, each with its
 gate and record, in `.claude/rules/surface-exceptions.md`; Workshop's in
