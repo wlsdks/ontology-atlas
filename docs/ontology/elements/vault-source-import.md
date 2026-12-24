@@ -14,11 +14,13 @@ Brings raw source documents into the open folder so later pages have originals t
 
 ## Includes
 - Choosing files and copying them into the folder's sources directory.
-- A summary of what landed and what was skipped.
+- Bringing the documents of another notes folder, such as an Obsidian vault, where a copy brought before is replaced by the newer one (`fromNoteVault`).
+- A result for the copy: what was copied, what was already the same, what was skipped and what failed; a large copy asks first and can be stopped.
 
 ## Excludes
 - Converting or parsing what it imports; the files arrive as they are.
 - Producing any page from them.
+- Changing the notes folder it copies from.
 
 ## Uncertainty
-- Read from the module header and its imports of the desktop file bridge. The copy runs in the app through the native source picker and importer; it was not run against the installed app for this revision.
+- Read from `src/features/library/lib/sources/add-sources.ts` and the desktop file bridge on 2026-12-24; it was not run against the installed app for this revision.
