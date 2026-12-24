@@ -3,25 +3,31 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
-use confined_files::{epoch_milliseconds, is_same_folder};
+use confined_files::epoch_milliseconds;
 use terminal_host::{Size, Terminals};
 use uuid::Uuid;
 
 use crate::answers::{
-    EndAnswer, Left, LeftOut, Phase, Preview, Refusal, SetUp, StartAnswer, StartedTask,
-    TaskTerminal, TerminalKind, UnopenedAgent,
+    EndAnswer, Left, LeftOut, LostLine, Phase, Place, Preview, Refusal, SetUp, StartAnswer,
+    StartedTask, TaskTerminal, TerminalKind, UnopenedAgent,
 };
-use crate::branch_name::{proposed, typed};
+use crate::branch_name::{kept_words, proposed, typed};
 use crate::git::FindBase;
+use crate::kept_lines::KeptLines;
 use crate::making::{MOST_TIME, Made, make};
-use crate::project::{Checkout, Project, left_out};
+use crate::project::{Project, left_out};
 use crate::terminals::{self, Conversation};
+
+mod coming_back;
+use coming_back::Looked;
 
 /// The most a first message holds, in characters.
 const LONGEST_MESSAGE: usize = 100_000;
 const LONGEST_TITLE: usize = 200;
 /// How long what Git said of a project answers a person who goes on typing.
 const PROJECT_KEPT: Duration = Duration::from_secs(5);
+/// How long a folder that was not there is not looked at again, unless the disk says something new.
+const FOLDER_LOOKED_AT_AGAIN: Duration = Duration::from_secs(10);
 /// How long an end of the app waits for a start to clear what it made.
 const STOP_WAIT: Duration = Duration::from_secs(6);
 /// How long End waits for a start to break off before it answers that it is stopping.
@@ -55,7 +61,7 @@ pub struct Ask {
     pub size: Size,
 }
 
-/// The tasks of this run of Atlas. A clone is the same tasks.
+/// The tasks of this run of Atlas and those kept from earlier ones. A clone is the same tasks.
 #[derive(Clone)]
 pub struct StartedWork {
     settings: Settings,
@@ -68,6 +74,8 @@ pub struct StartedWork {
 struct Shared {
     held: Mutex<Held>,
     a_start_ended: Condvar,
+    /// Where the lines are kept. Taken before `held`, never after it.
+    lines: Mutex<Option<KeptLines>>,
 }
 
 #[derive(Default)]
@@ -78,6 +86,9 @@ struct Held {
     /// The project a person types a sentence for, as it was read a moment ago.
     read: Option<RecentRead>,
     is_over: bool,
+    /// The kept lines were read.
+    is_brought_back: bool,
+    lost: Vec<LostLine>,
 }
 
 struct RecentRead {
@@ -86,6 +97,10 @@ struct RecentRead {
     project: Arc<(Project, LeftOut)>,
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each says one thing of its own, and any of them may hold together"
+)]
 struct Task {
     id: Uuid,
     /// The id Claude Code knows its conversation by.
@@ -93,17 +108,24 @@ struct Task {
     /// A second conversation, for when Claude Code neither goes on with the first nor begins it. The
     /// first is still tried before it each time: it may only have been out of reach.
     spare: Option<Uuid>,
+    /// Those of the two in which an answer was seen.
+    begun: Vec<Uuid>,
     repository: PathBuf,
     /// Tells one project from another, whichever worktree was asked in.
     shared: PathBuf,
     title: String,
+    /// The words that are kept of the message.
+    work: String,
+    name: Option<String>,
     /// Held until its conversation is known to have begun.
     message: Option<String>,
     branch: String,
     folder: PathBuf,
-    commit: String,
+    commit: Option<String>,
     started_at: i64,
     phase: Phase,
+    looked: Option<Looked>,
+    is_kept: bool,
     left_before: Vec<Left>,
     set_up: Option<SetUp>,
     terminals: Vec<String>,
@@ -217,6 +239,8 @@ impl StartedWork {
             }
         };
         let id = making.id;
+        // Before the branch is made: a start cut short by a crash is then listed by the next run.
+        self.keep(id);
         let made = make(
             &project,
             &making.branch,
@@ -232,6 +256,8 @@ impl StartedWork {
             }
         };
         making.succeed(folder, set_up);
+        // With Git's own spelling of the folder.
+        self.keep(id);
         let way = Way {
             conversation: Conversation::First,
             sends_message: true,
@@ -289,15 +315,20 @@ impl StartedWork {
             id: ask.id,
             session: Uuid::new_v4(),
             spare: None,
+            begun: Vec::new(),
             repository: project.top.clone(),
             shared: project.shared.clone(),
             title: title_of(&message),
+            work: kept_words(&message),
+            name: held.find(ask.id).and_then(|failed| failed.name.clone()),
             message: Some(message),
             folder: project.folder_of(&branch),
             branch: branch.clone(),
-            commit: project.from.commit.clone(),
+            commit: Some(project.from.commit.clone()),
             started_at: epoch_milliseconds(SystemTime::now()),
             phase: Phase::Making,
+            looked: None,
+            is_kept: false,
             left_before,
             set_up: None,
             terminals: Vec::new(),
@@ -327,6 +358,8 @@ impl StartedWork {
         self.forget_sent_messages();
         self.check_folder(id)?;
         let way = self.claim_agent(id)?;
+        // A spare is on the disk before Claude Code begins it.
+        self.keep(id);
         Ok(self.open_agent(id, size, way)?)
     }
 
@@ -357,7 +390,7 @@ impl StartedWork {
         task.is_opening = true;
         task.may_have_sent = task.may_have_sent(&terminals);
         let is_stuck = task.last_among(&terminals).is_some_and(terminals::is_stuck);
-        if is_stuck && task.message.is_some() {
+        if is_stuck && !task.begun.contains(&task.session) {
             task.spare.get_or_insert_with(Uuid::new_v4);
         }
         let conversation = task
@@ -403,23 +436,26 @@ impl StartedWork {
         Ok(terminal)
     }
 
-    /// The folder of a task that can go on: still granted, still a worktree Git lists.
+    /// The folder of a task that can go on, by what Git and the disk say now.
     fn check_folder(&self, id: Uuid) -> Result<PathBuf, Refusal> {
-        let (repository, folder) = {
-            let mut held = self.held();
-            let task = held.find(id).ok_or(Refusal::Unknown)?;
-            match task.phase {
-                Phase::Ready => (task.repository.clone(), task.folder.clone()),
-                Phase::Making => return Err(Refusal::Busy),
-                Phase::Failed { .. } => return Err(Refusal::FolderGone),
+        match self.held().find(id).ok_or(Refusal::Unknown)?.phase {
+            Phase::Ready => {}
+            Phase::Making => return Err(Refusal::Busy),
+            Phase::Failed { .. } => return Err(Refusal::FolderGone),
+        }
+        match self.place_now(id)? {
+            Place::There => {
+                let mut held = self.held();
+                Ok(held.find(id).ok_or(Refusal::Unknown)?.folder.clone())
             }
-        };
-        let checkout = Checkout::granted(&repository, &self.settings)?;
-        let is_there = checkout
-            .folders
-            .iter()
-            .any(|one| is_same_folder(&one.path, &folder));
-        is_there.then_some(folder).ok_or(Refusal::FolderGone)
+            Place::Gone { .. } => Err(Refusal::FolderGone),
+            Place::Moved { to } => Err(Refusal::FolderMoved { to }),
+            Place::NotItsCheckout => Err(Refusal::FolderReplaced),
+            Place::Unfinished => Err(Refusal::FolderUnfinished),
+            Place::Unknown => Err(Refusal::FolderUnknown),
+            Place::RepositoryNotFound => Err(Refusal::NoRepository),
+            Place::NotGranted => Err(Refusal::NotGranted),
+        }
     }
 
     /// Ends the task's terminals and what runs in them; the folder and the branch stay. A start on
@@ -454,28 +490,13 @@ impl StartedWork {
         Ok(EndAnswer::Over { still_run })
     }
 
-    /// Forgets the task and its message. The folder and the branch stay.
-    pub fn take_off(&self, id: Uuid) -> Result<(), Refusal> {
-        let mut held = self.held();
-        let terminals = terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
-        let task = held.find(id).ok_or(Refusal::Unknown)?;
-        if task.is_on_its_way() {
-            return Err(Refusal::Busy);
-        }
-        let row = task.row(&terminals);
-        if row.terminals.iter().any(|terminal| terminal.is_running) {
-            return Err(Refusal::TerminalsRun);
-        }
-        if row.phase == Phase::Ready {
-            held.taken_off.push(id);
-        }
-        held.tasks.retain(|task| task.id != id);
-        Ok(())
-    }
-
-    /// The tasks of this run, the first started first. `Err` where Atlas runs no terminals.
+    /// The tasks, the first started first, those of earlier runs as stopped. `Err` where Atlas runs no terminals.
     pub fn list(&self) -> Result<Vec<StartedTask>, Refusal> {
+        terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
+        self.bring_back();
+        self.see_what_is_kept();
         self.forget_sent_messages();
+        self.look_at_folders();
         let terminals = terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
         let held = self.held();
         Ok(held.tasks.iter().map(|task| task.row(&terminals)).collect())
@@ -488,13 +509,11 @@ impl StartedWork {
 
     /// A conversation that is known to have begun got its message, which is never sent again.
     fn forget_sent_messages(&self) {
-        let is_waiting = |task: &&Task| task.phase == Phase::Ready && task.message.is_some();
         let waiting: Vec<Uuid> = {
             let held = self.held();
-            held.tasks
-                .iter()
-                .filter(is_waiting)
-                .flat_map(Task::conversations)
+            let ready = held.tasks.iter().filter(|task| task.phase == Phase::Ready);
+            ready
+                .flat_map(|task| task.conversations().filter(|one| !task.begun.contains(one)))
                 .collect()
         };
         if waiting.is_empty() {
@@ -502,7 +521,12 @@ impl StartedWork {
         }
         let begun = (self.settings.have_begun)(&waiting);
         for task in &mut self.held().tasks {
-            if task.conversations().any(|one| begun.contains(&one)) {
+            let seen: Vec<Uuid> = task
+                .conversations()
+                .filter(|one| begun.contains(one))
+                .collect();
+            if !seen.is_empty() {
+                task.begun.extend(seen);
                 task.message = None;
             }
         }
@@ -579,8 +603,14 @@ impl Making<'_> {
         }
     }
 
-    /// The row stays with its message, which exists nowhere else.
+    /// The row stays with its message, which exists nowhere else. It names what is left, so its line
+    /// goes, unless Atlas ends before anyone can read the row.
     fn fail(self, phase: Phase) {
+        let is_told = !self.work.held().is_over
+            || matches!(&phase, Phase::Failed { left, .. } if left.is_nothing());
+        if is_told {
+            self.work.forget_line(self.id);
+        }
         if let Some(task) = self.work.held().find(self.id) {
             task.phase = phase;
             task.is_ending = false;
@@ -714,23 +744,29 @@ impl Task {
             (!is_closed).then(|| terminal.clone())
         };
         let terminals: Vec<TaskTerminal> = self.terminals.iter().filter_map(own).collect();
+        let is_elsewhere = matches!(&self.looked, Some(looked) if looked.place != Place::There);
         let conversation_not_found = self.found_no_conversation(all);
-        let is_unsent = conversation_not_found || matches!(self.phase, Phase::Failed { .. });
+        let runs_agent = self.is_opening || terminals.iter().any(terminals::holds_agent);
+        let may_be_unsent = !runs_agent && self.may_have_sent(all);
+        let is_unsent =
+            conversation_not_found || may_be_unsent || matches!(self.phase, Phase::Failed { .. });
         StartedTask {
             id: self.id,
             session: self.live_conversation(all),
             repository: self.repository.clone(),
             title: self.title.clone(),
+            name: self.name.clone(),
             branch: self.branch.clone(),
             folder: self.folder.clone(),
             commit: self.commit.clone(),
             started_at: self.started_at,
             phase: self.phase.clone(),
+            place: self.looked.as_ref().map(|looked| looked.place.clone()),
+            is_kept: self.is_kept,
             left_before: self.left_before.clone(),
             set_up: self.set_up.clone(),
-            can_continue: self.phase == Phase::Ready
-                && !self.is_opening
-                && !terminals.iter().any(terminals::holds_agent),
+            other_conversation: self.other_conversation(all),
+            can_continue: self.phase == Phase::Ready && !runs_agent && !is_elsewhere,
             holds_message: self.message.is_some() && !self.may_have_sent(all),
             conversation_not_found,
             unsent: self.message.clone().filter(|_| is_unsent),

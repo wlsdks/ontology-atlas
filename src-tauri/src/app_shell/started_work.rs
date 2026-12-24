@@ -4,7 +4,9 @@
 use std::path::Path;
 
 use serde::Serialize;
-use started_work::{Ask, EndAnswer, Preview, Refusal, Size, StartAnswer, StartedTask, StartedWork};
+use started_work::{
+    Ask, EndAnswer, LostLine, Preview, Refusal, Size, StartAnswer, StartedTask, StartedWork,
+};
 use tauri::State;
 use uuid::Uuid;
 
@@ -68,6 +70,24 @@ pub(crate) async fn started_work_list(
 ) -> Result<Told<Vec<StartedTask>>, String> {
     let work = work.inner().clone();
     run_blocking(move || Ok(work.list().into())).await
+}
+
+#[tauri::command]
+pub(crate) async fn started_work_lost(
+    work: State<'_, StartedWork>,
+) -> Result<Told<Vec<LostLine>>, String> {
+    let work = work.inner().clone();
+    run_blocking(move || Ok(work.lost().into())).await
+}
+
+#[tauri::command]
+pub(crate) async fn started_work_rename(
+    work: State<'_, StartedWork>,
+    task: Uuid,
+    name: String,
+) -> Result<Told<()>, String> {
+    let work = work.inner().clone();
+    run_blocking(move || Ok(work.rename(task, &name).into())).await
 }
 
 #[tauri::command]

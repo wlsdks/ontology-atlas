@@ -21,6 +21,8 @@ describe('startedWorkLink', () => {
     await expect(startedWorkLink.preview(request)).resolves.toBe(plannedStart);
     await startedWorkLink.start(startedTask.id, request, size);
     await startedWorkLink.list();
+    await startedWorkLink.lost();
+    await startedWorkLink.rename(startedTask.id, 'Login');
     await startedWorkLink.continueTask(startedTask.id, size);
     await startedWorkLink.openTerminal(startedTask.id, size);
     await startedWorkLink.end(startedTask.id);
@@ -30,6 +32,8 @@ describe('startedWorkLink', () => {
       ['started_work_preview', request],
       ['started_work_start', { task, ...request, ...size }],
       ['started_work_list', {}],
+      ['started_work_lost', {}],
+      ['started_work_rename', { task, name: 'Login' }],
       ['started_work_continue', { task, ...size }],
       ['started_work_open_terminal', { task, ...size }],
       ['started_work_end', { task }],

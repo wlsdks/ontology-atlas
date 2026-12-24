@@ -3,11 +3,16 @@
 use confined_files::{composed_name, folded_name};
 use icu_properties::CodePointMapData;
 use icu_properties::props::{GeneralCategory, GeneralCategoryGroup};
+use secret_text::MASK;
+
+use crate::masked_words::without_secrets;
 
 /// A longer name is cut to whole words.
 const LONGEST: usize = 24;
 /// One word alone may be this long, since a cut word reads as nothing.
 const LONGEST_WORD: usize = 39;
+/// The most that is kept of what a work was in, and of a name the person types for it.
+pub(crate) const MOST_KEPT: usize = 80;
 const SHORTEST_PHRASE: usize = 4;
 const MOST_PHRASE_WORDS: usize = 5;
 /// The name of a sentence with nothing to name a branch by.
@@ -64,11 +69,7 @@ const VERB_ENDS: [char; 7] = ['하', '되', '있', '없', '않', '할', '로'];
 /// sentence whole when it is short; else its first noun phrase; else as many words as fit.
 pub(crate) fn proposed(message: &str) -> String {
     let message = beginning_of(message);
-    let Some((sentence, said)) = sentences(&message)
-        .into_iter()
-        .map(|sentence| (sentence, words(sentence)))
-        .find(|(_, said)| !said.is_empty())
-    else {
+    let Some((sentence, said)) = first_said(&message) else {
         return NOTHING_LEFT.to_string();
     };
     let whole = said.join("-");
@@ -86,6 +87,32 @@ pub(crate) fn proposed(message: &str) -> String {
         return NOTHING_LEFT.to_string();
     }
     name
+}
+
+/// The first sentence of `message` without greetings and secrets, at most [`MOST_KEPT`] characters.
+pub(crate) fn kept_words(message: &str) -> String {
+    let message = beginning_of(message);
+    let sentence = first_said(&message).map_or("", |(sentence, _)| sentence);
+    short_line(sentence)
+}
+
+/// The first sentence with a word in it. None past one that was a secret: the next may be its end.
+fn first_said(message: &str) -> Option<(&str, Vec<String>)> {
+    let told = sentences(message)
+        .into_iter()
+        .map(|sentence| (sentence, words(sentence)));
+    let mut told = told.skip_while(|(sentence, said)| said.is_empty() && !sentence.contains(MASK));
+    told.next().filter(|(_, said)| !said.is_empty())
+}
+
+/// What is kept of a text, and read of a kept one.
+pub(crate) fn short_line(text: &str) -> String {
+    in_one_line(text).chars().take(MOST_KEPT).collect()
+}
+
+/// Every run of blanks as one, so a name or a sentence is one line.
+pub(crate) fn in_one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// `name` for the `number`th time: the first is `name` itself.
@@ -141,7 +168,7 @@ fn refused_by_git(name: &str) -> bool {
         || name.split('/').any(part)
 }
 
-/// The start of the message without pictures, greetings and a leading `/` or `-`, composed.
+/// The start of the message without pictures, secrets, greetings and a leading `/` or `-`, composed.
 fn beginning_of(message: &str) -> String {
     let message = message.trim_start();
     let mut start = message;
@@ -150,7 +177,8 @@ fn beginning_of(message: &str) -> String {
         // The word at the cut may go on.
         start = start.trim_end_matches(|character: char| !character.is_whitespace());
     }
-    let text = without_pictures(&composed_name(start));
+    // Before anything is cut: a cut can take from a token what tells it apart.
+    let text = without_secrets(&without_pictures(start));
     let mut rest = text.trim_start();
     while let Some(after) = after_greeting(rest) {
         rest = after;

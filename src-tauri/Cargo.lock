@@ -5824,6 +5824,7 @@ dependencies = [
  "icu_properties",
  "machine-calls",
  "proptest",
+ "secret-text",
  "serde",
  "serde_json",
  "tempfile",

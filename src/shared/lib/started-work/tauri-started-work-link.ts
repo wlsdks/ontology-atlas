@@ -18,6 +18,8 @@ export const startedWorkLink: StartedWorkLink = {
   start: (box, { repositoryPath, message, branch }, { cols, rows }) =>
     call('started_work_start', { task: box, repositoryPath, message, branch, cols, rows }),
   list: () => call('started_work_list'),
+  lost: () => call('started_work_lost'),
+  rename: (task, name) => call('started_work_rename', { task, name }),
   continueTask: (task, { cols, rows }) => call('started_work_continue', { task, cols, rows }),
   openTerminal: (task, { cols, rows }) => call('started_work_open_terminal', { task, cols, rows }),
   end: (task) => call('started_work_end', { task }),

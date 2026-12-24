@@ -247,7 +247,7 @@ follows at once (3b), since a person judges a look on their own work, not in a t
 | Slice | True when it lands | Checks |
 |---|---|---|
 | 1 Terminal | "The terminal" holds in the test window | While a hidden terminal prints 300,000 lines, the shown one echoes each key within 100 ms and the hidden one is whole when shown. Recorded Korean, Japanese and Chinese typing arrives byte for byte. In vim and tmux an arrow, a resize and a copy work. Ending one leaves no program of its own and touches no other |
-| 2a Folder and message | A sentence becomes a folder with an agent that received it | Criteria 1 and 2. With the real Claude Code and a scripted model, from the box: No, then Continue, sends the message once; Continue after a real turn, after Ctrl+Z, and after Claude was killed in its first turn, sends it no second time and starts no second Claude |
+| 2a Folder and message | A sentence becomes a folder with an agent that received it | Criteria 1 and 2. With the real Claude Code and a scripted model, from the box: No, then Continue, offers the words and sends nothing; Continue after a real turn, after Ctrl+Z, and after Claude was killed in its first turn, sends it no second time and starts no second Claude |
 | 2b Work screen | One list; a task's terminals in the middle | Criterion 3. Half a typed line is the same after Map and back. Each door to Sessions opens the list, and `?view=worktrees` opens Worktrees. A planted `git push` wait and a planted command wait each show the question Monitor shows today, with the command and Answer, all whole at 1040 × 720 |
 | 2c Box, End, Quit | A task starts and ends without leaving Atlas | Enter that finishes a syllable does not start. The branch shown is the branch made. End while a program runs asks, and leaves folder and branch. Quit names the right count; afterwards no listed program runs |
 | 3 Coming back, and the rail | After a restart one press goes on | Criterion 4. From a planted two-sentence message with a token in it, the kept line holds only the first sentence, 80 characters at most, the token masked, and no session name |
@@ -370,3 +370,11 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
   ten seconds.
 - 2026-12-25: the owner could not tell the screen's parts apart. The list, the task's head and the strips now stand on
   `--color-frame`, lighter than the terminal. The value fits Graphite only, so in slice 3b each theme needs its own.
+- 2026-12-25: No, then Continue, offers the words and sends nothing. Claude Code leaves with status 1 after a No and also at a
+  broken settings file while its conversation exists, so that status proves nothing. Only where no agent was started does
+  Continue still send the message by itself.
+- 2026-12-25: slice 3, the Rust side. A work may have two conversations, and its line holds both. Git leaves a worktree out of
+  its list without a word when it cannot read the entry, so a line goes by itself only when that list is whole, has no such
+  worktree, and nothing stands at the folder.
+- 2026-12-25: masking keeps fewer words when in doubt. After a word like password or token the next word goes, a secret or
+  not, and after a mask no word stays that may be the end of the secret. A name the person types is masked the same way.

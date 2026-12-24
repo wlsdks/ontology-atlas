@@ -362,6 +362,8 @@ pub fn run() {
                 git::find_repo_root(folder).ok().flatten()
             });
             if let Some(store) = app_data {
+                app.state::<started_work::StartedWork>()
+                    .keep_in(&store.join("started-work"));
                 let launched = webview_verify::launch_folders();
                 if let Some(home) = crate::home::home_folder() {
                     acp::launch::npx_cache::place::load(&store, &home);
@@ -498,6 +500,8 @@ pub fn run() {
             app_shell::started_work::started_work_open_terminal,
             app_shell::started_work::started_work_end,
             app_shell::started_work::started_work_take_off,
+            app_shell::started_work::started_work_lost,
+            app_shell::started_work::started_work_rename,
             agent_files::scan_agent_files,
             agent_files::read_harness_experiments,
             agent_files::read_harness_experiment_text,
