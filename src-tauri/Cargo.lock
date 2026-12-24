@@ -6444,6 +6444,7 @@ name = "test-git-settings"
 version = "0.1.0"
 dependencies = [
  "ctor",
+ "rustix",
  "tempfile",
 ]
 

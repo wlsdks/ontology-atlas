@@ -101,14 +101,14 @@ fn can_run(_file: &Path) -> bool {
 }
 
 /// What each side did to the files both started from.
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct Sides<'a> {
     before: &'a [(&'a str, &'a str)],
     ours: &'a [Change<'a>],
     theirs: &'a [Change<'a>],
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 enum Change<'a> {
     Write(&'a str, &'a [u8]),
     Remove(&'a str),
@@ -118,19 +118,19 @@ enum Change<'a> {
 impl Sides<'_> {
     /// `main` with `side` ready to be merged into it.
     fn commit(&self, label: &str) -> Planted {
-        let planted = Planted::unborn(label);
-        planted.write("readme.txt", "read me\n");
-        for (path, text) in self.before {
-            planted.write(path, text);
-        }
-        planted.commit_all("common");
-        planted.git(&["switch", "-qc", "side"]);
-        make(&planted, self.theirs);
-        planted.commit_all("theirs");
-        planted.git(&["switch", "-q", "main"]);
-        make(&planted, self.ours);
-        planted.commit_all("ours");
-        planted
+        Planted::made(label, &format!("{self:?}"), |planted| {
+            planted.write("readme.txt", "read me\n");
+            for (path, text) in self.before {
+                planted.write(path, text);
+            }
+            planted.commit_all("common");
+            planted.git(&["switch", "-qc", "side"]);
+            make(planted, self.theirs);
+            planted.commit_all("theirs");
+            planted.git(&["switch", "-q", "main"]);
+            make(planted, self.ours);
+            planted.commit_all("ours");
+        })
     }
 
     /// Stopped in the merge of `side`.

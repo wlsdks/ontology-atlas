@@ -42,31 +42,37 @@ struct Pair {
 impl Pair {
     /// `files` are committed and on both computers.
     fn new(name: &str, files: &[(&str, &str)]) -> Self {
-        let scratch = Scratch::new(name);
-        for (file, text) in files {
-            write(&scratch.work, file, text);
-        }
-        scratch.git(&["add", "-A"]);
-        scratch.git(&["commit", "-q", "--allow-empty", "-m", "shared"]);
-        scratch.add_origin();
-        scratch.git(&["push", "-q", "-u", "origin", "main"]);
-        let origin = scratch.git(&["remote", "get-url", "origin"]);
+        let scratch = Scratch::made(name, &format!("{files:?}"), |scratch| {
+            for (file, text) in files {
+                write(&scratch.work, file, text);
+            }
+            scratch.git(&["add", "-A"]);
+            scratch.git(&["commit", "-q", "--allow-empty", "-m", "shared"]);
+            scratch.add_origin();
+            scratch.git(&["push", "-q", "-u", "origin", "main"]);
+            let origin = scratch.git(&["remote", "get-url", "origin"]);
+            git_in(
+                scratch.work.parent().unwrap(),
+                // Before the first file is written, or Windows ends its lines another way.
+                &[
+                    "clone",
+                    "-q",
+                    "-c",
+                    "core.autocrlf=false",
+                    "--branch",
+                    "main",
+                    &origin,
+                    "other",
+                ],
+            );
+            let other = scratch.work.with_file_name("other");
+            test_git_settings::set(&other, &test_git_settings::TESTER);
+            Scratch::forget_origin(&scratch.work);
+            Scratch::forget_origin(&other);
+        });
         let other = scratch.work.with_file_name("other");
-        git_in(
-            scratch.work.parent().unwrap(),
-            // Before the first file is written, or Windows ends its lines another way.
-            &[
-                "clone",
-                "-q",
-                "-c",
-                "core.autocrlf=false",
-                "--branch",
-                "main",
-                &origin,
-                "other",
-            ],
-        );
-        test_git_settings::set(&other, &test_git_settings::TESTER);
+        scratch.follow_origin(&scratch.work);
+        scratch.follow_origin(&other);
         Self { scratch, other }
     }
 

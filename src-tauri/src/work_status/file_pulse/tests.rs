@@ -866,6 +866,7 @@ mod with_the_watcher {
         // setup writes only under `.git`, where no notice counts: the ignore rules go to
         // `info/exclude`, which every linked worktree reads, and the commit is empty.
         git(&repo, &["init", "-q", "-b", "main"]);
+        std::fs::create_dir(repo.join(".git/info")).expect("info folder");
         std::fs::write(repo.join(".git/info/exclude"), "logs/\n.worktrees/\n").expect("exclude");
         git(&repo, &["commit", "-q", "--allow-empty", "-m", "init"]);
         for index in 0..40 {
