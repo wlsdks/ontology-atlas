@@ -6,12 +6,7 @@ import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { Button, controlClass, Textarea } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 
-import { STRONG_TITLE, TERTIARY } from './teach-parts';
-
-const isField = (element: Element | null) => element instanceof HTMLTextAreaElement || element instanceof HTMLInputElement;
-
-/** Whether a person types in another field, which nothing that arrives may take the focus from. */
-const typesElsewhere = (panel: HTMLElement) => isField(document.activeElement) && !panel.contains(document.activeElement);
+import { isTyping, STRONG_TITLE, TERTIARY } from './teach-parts';
 
 export interface AnswerPanelProps {
   /** What the panel is about: the field takes the focus when it changes. */
@@ -58,7 +53,7 @@ export function AnswerPanel({
     const panel = box.current;
     const element = field.current;
     if (!panel || !element) return;
-    if (!typesElsewhere(panel)) {
+    if (panel.contains(document.activeElement) || !isTyping()) {
       element.focus({ preventScroll: true });
       element.setSelectionRange(element.value.length, element.value.length);
     }

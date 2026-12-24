@@ -174,13 +174,18 @@ function ResultRow({ one, focus, work, signs, change, keep, onRedo, mayScroll }:
               </Button>
             )}
             {work.madeUp ? null : (
-              <span className="flex w-26 justify-end">
+              <span className="grid min-w-26 items-center justify-items-end">
+                {/* Every row's slot is as wide as the longest label, so the press beside it stands in one line. */}
+                <span aria-hidden className="invisible col-start-1 row-start-1 flex h-0 items-center gap-1.5 pl-3 text-body">
+                  <Copy size={ICON_SIZE.sm} />
+                  {t('results.copyWithBlanks')}
+                </span>
                 <Button
                   size="xs"
                   variant={waits ? 'ghost' : 'outline'}
                   disabled={one.redoing}
                   onClick={() => void copy(copiedText(one.result!.text, (key) => wordsInBlank(work, one, key)))}
-                  className={cn('gap-1.5', waits && '-mr-3 text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]')}
+                  className={cn('col-start-1 row-start-1 gap-1.5', waits && '-mr-3 text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]')}
                   data-testid="teach-copy"
                 >
                   <Copy size={ICON_SIZE.sm} aria-hidden />

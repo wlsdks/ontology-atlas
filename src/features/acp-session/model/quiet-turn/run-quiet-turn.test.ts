@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-
 import { AGENT_EXITED } from '../trouble/acp-trouble';
 import { quietTurnSaving } from './quiet-session';
 import { runQuietTurn, type QuietTurnEnd } from './run-quiet-turn';

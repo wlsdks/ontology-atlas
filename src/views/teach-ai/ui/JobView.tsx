@@ -66,7 +66,7 @@ export function JobView({ folder, work, agent, isListed, rules }: { folder: Teac
             work={work}
             agent={agent}
             leads={isMade || (cases.length === 0 && work.run === null)}
-            takesFocus={work.fieldOpen || cases.length === 0}
+            takesFocus={work.fieldOpen || cases.length === 0 || (isMade && isIdle)}
             change={change}
             onRun={() => void folder.doField(work.id)}
           />

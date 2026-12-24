@@ -50,7 +50,7 @@ export function RulesList({ work, signs, change, keep, mayScroll }: {
               </p>
               <div className="flex min-w-0 items-baseline justify-between gap-6">
                 <span className={cn(BODY, 'min-w-0 whitespace-pre-line break-words')}>{rule.words}</span>
-                <span className="flex flex-none items-baseline gap-3">
+                <span className="flex flex-none items-baseline gap-1">
                   {by ? <span title={by.day} className={cn(TERTIARY, 'tabular-nums')}>{by.line}</span> : null}
                   <Button
                     ref={focus.target(`correct:${rule.number}`)}
@@ -59,7 +59,7 @@ export function RulesList({ work, signs, change, keep, mayScroll }: {
                     aria-label={t('rules.correctOne', { words: rule.words })}
                     aria-expanded={isOpen}
                     onClick={() => (isOpen ? close() : correct(rule))}
-                    className="-my-1 text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]"
+                    className="-my-1 -mr-2 text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]"
                   >
                     {t('rules.correct')}
                   </Button>

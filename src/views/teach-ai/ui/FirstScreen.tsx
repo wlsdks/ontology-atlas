@@ -9,7 +9,7 @@ import { Button, Textarea } from '@/shared/ui';
 import type { FirstScreen as FirstState, TeachFolder } from '../model/teach-folder';
 import type { TeachAgent } from '../model/use-teach-folder';
 import { RunSeconds } from './RunStatus';
-import { ConnectAgent, StopButton, TERTIARY, Trouble, useSentLine } from './teach-parts';
+import { ConnectAgent, isTyping, StopButton, TERTIARY, Trouble, useSentLine } from './teach-parts';
 
 const EXAMPLES = ['quotes', 'report', 'expenses', 'customers'] as const;
 
@@ -26,8 +26,13 @@ export function FirstScreen({ folder, first, agent }: { folder: TeachFolder; fir
   }, []);
 
   const { text, run, trouble } = first;
+  // Only other words help with these, and the press they were sent with is off.
+  const needsWords = trouble !== null && trouble.kind !== 'failed';
+  useEffect(() => {
+    if (needsWords && !isTyping()) field.current?.focus({ preventScroll: true });
+  }, [needsWords]);
   const isEmpty = !text.trim();
-  const canBegin = !isEmpty && agent.state === 'ready' && run === null && (trouble === null || trouble.kind === 'failed');
+  const canBegin = !isEmpty && agent.state === 'ready' && run === null && !needsWords;
   const begin = () => {
     if (canBegin) void folder.begin();
   };

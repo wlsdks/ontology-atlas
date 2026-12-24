@@ -138,7 +138,7 @@ export function blankLook(work: JobWork, one: TaughtCase, key: string): BlankLoo
   const given = one.given[key];
   if (given !== undefined) return { kind: 'given', words: given };
   const question = one.result?.questions.find((held) => held.key === key);
-  if (question && stands(work, one, question)) return work.asked?.key === key ? { kind: 'asked' } : { kind: 'waits', question };
+  if (question && stands(work, one, question)) return work.panel === null && work.asked?.key === key ? { kind: 'asked' } : { kind: 'waits', question };
   const settled = work.settled[key];
   if (question && settled !== undefined && settled !== 'differs') return { kind: 'given', words: settled.words };
   return { kind: 'fill', words: one.filled[key] ?? null };

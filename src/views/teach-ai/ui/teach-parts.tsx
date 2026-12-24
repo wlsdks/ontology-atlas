@@ -16,6 +16,12 @@ export const STRONG_TITLE = 'text-title leading-title font-[var(--font-weight-st
 /** One grid for the results and the rules: the case or question at the left, what became of it at the right. */
 export const TWO_PARTS = 'grid min-w-0 gap-x-10 gap-y-2 @min-[60rem]:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]';
 
+/** Whether a person is in a field, which nothing that opens or arrives may take the focus from. A closing panel's field is left already. */
+export function isTyping(): boolean {
+  const active = document.activeElement;
+  return (active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement) && active.closest('[inert]') === null;
+}
+
 /** Something is wrong, said in a sentence. */
 export function Trouble({ children }: { children: ReactNode }) {
   return (

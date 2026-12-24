@@ -341,7 +341,7 @@ export class TeachFolder {
       }
       const refused = new Map(answer.refusedLines.flatMap(({ case: number, reason }) => (number === null || done.has(number) ? [] : [[number, reason]])));
       if (refused.size === 0) return next;
-      return { ...next, cases: next.cases.map((one) => (one.result === null && refused.has(one.id) ? { ...one, held: refused.get(one.id)! } : one)) };
+      return { ...next, cases: next.cases.map((one) => (one.result === null && refused.has(one.id) ? { ...one, held: refused.get(one.id)!, redoing: false } : one)) };
     });
   }
 
