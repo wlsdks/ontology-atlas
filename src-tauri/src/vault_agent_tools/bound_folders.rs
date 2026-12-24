@@ -37,12 +37,12 @@ fn reads_bound_folders(name: &str, arguments: &Value) -> bool {
 
 /// A folder that is not there, moved or deleted since it was connected, has nothing in it to read.
 fn is_opened(vault: &Path, folder: &Path) -> bool {
-    if !crate::vault::scope::may_look_at(folder) {
+    if !crate::vault::may_look_at(folder) {
         return false;
     }
     let Ok(resolved) = crate::verbatim::canonicalize(folder) else {
         return true;
     };
-    crate::vault::grants::is_source_granted(&resolved)
+    crate::vault::is_source_granted(&resolved)
         || matches!(crate::git::find_repo_root(vault), Ok(Some(root)) if root == resolved)
 }

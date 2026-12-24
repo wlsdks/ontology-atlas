@@ -11,7 +11,7 @@ use serde::Serialize;
 use super::repo::find_repo_root;
 use super::runner::run_git;
 use crate::coded_error::coded;
-use crate::vault::scope::validate_vault_dir;
+use crate::vault::GrantedVault;
 
 mod own_config;
 mod settings;
@@ -143,7 +143,7 @@ pub fn git_identity_undo(vault_path: String, undo: u32) -> Result<Option<GitIden
 }
 
 fn repository(vault_path: &str) -> Result<Option<std::path::PathBuf>, String> {
-    find_repo_root(&validate_vault_dir(vault_path)?)
+    find_repo_root(&GrantedVault::named_or_code(vault_path)?)
 }
 
 fn read_identity(repo_root: &Path, surroundings: &Surroundings) -> Result<GitIdentity, String> {

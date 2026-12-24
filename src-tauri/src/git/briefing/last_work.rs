@@ -16,6 +16,7 @@ use super::{
 use crate::git::code_sources::CodeSources;
 use crate::git::enclosing::{Enclosing, enclosing};
 use crate::lower_hex::lower_hex;
+use crate::vault::GrantedVault;
 
 #[cfg(test)]
 mod tests;
@@ -109,7 +110,7 @@ impl From<&Refusal> for UnreadWork {
 }
 
 /// Of several connected code folders, the one whose last work is the newest.
-pub(crate) fn last_work_of(vault: &Path, budget: &Budget) -> Result<LastWorkRead, Late> {
+pub(crate) fn last_work_of(vault: &GrantedVault, budget: &Budget) -> Result<LastWorkRead, Late> {
     let roots = match code_roots(vault) {
         Ok(roots) => roots,
         Err(why) => return Ok(LastWorkRead::Unread { why }),
@@ -141,7 +142,7 @@ fn finished_at(read: &LastWorkRead) -> Option<Moment> {
 }
 
 /// The connected code folders that can be read, or the repository around a folder with none.
-fn code_roots(vault: &Path) -> Result<Vec<PathBuf>, UnreadWork> {
+fn code_roots(vault: &GrantedVault) -> Result<Vec<PathBuf>, UnreadWork> {
     let code = CodeSources::of_any(vault);
     if code.sources.iter().any(|source| source.connected) {
         let reached: Vec<PathBuf> = code.reached_folders().map(Path::to_path_buf).collect();

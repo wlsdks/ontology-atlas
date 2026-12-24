@@ -2,6 +2,7 @@
 //! names a write tool never creates, edits or deletes. A refusal is a typed reason; the sentence an
 //! agent reads is the server's to write (`crate::agent_text` holds the JavaScript server's).
 
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 use icu_normalizer::ComposingNormalizerBorrowed;
@@ -77,6 +78,11 @@ static INVISIBLE_CHARACTER: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"[\p{Cc}\p{Cf}\u{2028}\u{2029}]")
         .expect("the invisible-character pattern is a valid literal")
 });
+
+/// Without what could break a line or disguise which name is meant.
+pub fn without_invisible_characters(text: &str) -> Cow<'_, str> {
+    INVISIBLE_CHARACTER.replace_all(text, "")
+}
 
 /// A slug is a vault-relative name; the raw-source folder is not a place for nodes.
 pub fn is_vault_source_path(relative_path: &str) -> bool {

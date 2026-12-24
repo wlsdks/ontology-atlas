@@ -13,7 +13,7 @@ use super::classify::first_nonempty_line;
 use super::repo::{require_repo_root, unfinished, vault_pathspec};
 use super::runner::{filtered_files, refuse_filtered, run_git, run_git_write};
 use crate::coded_error::coded;
-use crate::vault::scope::validate_vault_dir;
+use crate::vault::GrantedVault;
 use withheld::{FileOnDisk, GuardedChange, Withheld, is_secret_name, read_without_links};
 
 #[cfg(test)]
@@ -120,7 +120,7 @@ pub fn git_document_diff(
     previous_path: Option<String>,
 ) -> Result<GitDocumentDiffResult, String> {
     crate::blocking::in_place(|| {
-        let vault_dir = validate_vault_dir(&vault_path)?;
+        let vault_dir = GrantedVault::named_or_code(&vault_path)?;
         let repo_root = require_repo_root(&vault_dir)?;
         let vault_spec = vault_pathspec(&repo_root, &vault_dir);
         let repo_rel = vault_document_path(&relative_path, &vault_spec)?;
@@ -444,7 +444,7 @@ pub fn git_restore_file(
     over: RestoreOver,
 ) -> Result<GitRestoreResult, String> {
     crate::blocking::in_place(|| {
-        let vault_dir = validate_vault_dir(&vault_path)?;
+        let vault_dir = GrantedVault::named_or_code(&vault_path)?;
         let repo_root = require_repo_root(&vault_dir)?;
         let vault_spec = vault_pathspec(&repo_root, &vault_dir);
         let repo_rel = vault_document_path(&relative_path, &vault_spec)?;

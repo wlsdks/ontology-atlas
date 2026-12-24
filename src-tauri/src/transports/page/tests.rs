@@ -190,7 +190,7 @@ fn command_list() -> impl Fn(Invoke<MockRuntime>) -> bool + Send + Sync + 'stati
     tauri::generate_handler![
         count_on_a_channel,
         named_twice,
-        crate::vault::read::read_vault_binary_file,
+        crate::vault::read_vault_binary_file,
         crate::update_offer::update_required_system_version,
     ]
 }

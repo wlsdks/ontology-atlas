@@ -638,6 +638,10 @@ pub(in super::super) enum FileOnDisk {
 }
 
 /// The file's bytes when it is a plain file of the folder that no link leads to.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a vault or its whole repository, which git was asked about under the grant"
+)]
 pub(in super::super) fn read_without_links(
     vault_dir: &Path,
     file: &Path,

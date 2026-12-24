@@ -41,7 +41,11 @@ impl<'a> VaultFolder<'a> {
         control: &'a TurnControl,
         folder_side: &'a dyn FolderSide,
     ) -> Result<Self, String> {
-        let vault = VaultRoot::open(root).map_err(|error| error.to_string())?;
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "`llm` stands below the grants and is handed the granted folder"
+        )]
+        let vault = VaultRoot::of_real_path(root).map_err(|error| error.to_string())?;
         let pages_root = ScanRoots::new(vault.path().to_path_buf(), vault.path().to_path_buf())
             .map_err(|error| error.to_string())?
             .allow(vault.path(), "vault")

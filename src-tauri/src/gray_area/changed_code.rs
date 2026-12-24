@@ -15,7 +15,7 @@ use crate::git::{
     lone_local_git_read, note_dates,
 };
 use crate::rfc3339::Timestamp;
-use crate::vault::project_binding::BoundSource;
+use crate::vault::BoundSource;
 
 #[cfg(test)]
 mod tests;

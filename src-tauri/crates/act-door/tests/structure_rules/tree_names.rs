@@ -40,6 +40,8 @@ pub struct File {
     pub place: String,
     pub marks: Marks,
     pub paths: Vec<Vec<String>>,
+    /// See [`words::renamed_in`].
+    pub renamed: Vec<Vec<String>>,
 }
 
 /// Something a rule refuses unless `line` is on the list `list` of `shrinking-lists.toml`.
@@ -69,6 +71,7 @@ pub fn planted_file(place: &str, text: &str) -> File {
         place: place.to_string(),
         marks: marks::of(&parsed),
         paths: words::paths_of(&parsed),
+        renamed: words::renamed_in(&parsed),
     }
 }
 

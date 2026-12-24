@@ -3,7 +3,6 @@
 //! with a `path` (an element no capability lists) counts for itself.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
 
 use confined_files::VaultRoot;
 use vault_document::{DocumentCache, LoadedVault};
@@ -19,11 +18,10 @@ struct Concept {
     elements: Vec<String>,
 }
 
-/// The concepts' paths in the folder at `vault_dir`. A document that cannot be read adds none;
+/// The concepts' paths in the folder `vault`. A document that cannot be read adds none;
 /// a folder that cannot be listed fails.
-pub(super) fn concept_paths(vault_dir: &Path) -> Result<Vec<ConceptPath>, String> {
-    let vault = VaultRoot::open(vault_dir).map_err(|error| coded("vault-unreadable", error))?;
-    let (loaded, _unreadable) = LoadedVault::load_readable(&vault, &DocumentCache::new())
+pub(super) fn concept_paths(vault: &VaultRoot) -> Result<Vec<ConceptPath>, String> {
+    let (loaded, _unreadable) = LoadedVault::load_readable(vault, &DocumentCache::new())
         .map_err(|error| coded("vault-unreadable", error))?;
     let concepts = loaded
         .documents()
