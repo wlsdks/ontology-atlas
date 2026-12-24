@@ -239,7 +239,7 @@ check found in all, how many of those Review's count leaves out because their co
 folders that were not read, a folder with no code, more than 5,000 findings, another branch). A
 run that was stopped, ran over five minutes, could compare no concept (with the next step under it: Link a code file, a draft in the map's
 conversation, when no concept names one, else Open Git, since only committed documents and code are
-compared), had no Git, or could not read
+compared; in a clone that holds only part of the history, that this is why, and the command that brings the rest), had no Git, or could not read
 the folder, ask Git or save its result says which, and never that nothing is due; none of these
 replaces the last finished check. A finding is new when the last finished check did not list it and
 either compared its concept or ended before its change. One in a concept that check left out, with no
