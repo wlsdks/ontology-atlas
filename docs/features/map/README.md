@@ -78,7 +78,11 @@ ranked places or fewer the strip is the lens's content.
 with the ready coding agent. Atlas makes a worktree in its own data folder on a
 new branch `atlas/fix-<shape>-<place>` from the checked-out commit, so the
 checkout's status stays as it was, and opens the agent dock there with its
-brief; what the agent may do there without a card is in
+brief: the place, each workaround of that shape the commit holds there, and what
+counts as fixed. A place whose workarounds stand only in changes that are not
+committed starts no fix, and says so. **Stop** ends the turn that runs, or takes
+back a brief no turn has taken, and leaves **Discard the fix**; during the check it
+leaves **Check again** too. **Show the running fix** opens its conversation. What the agent may do there without a card is in
 [the agent panel](agent-panel.md#fix-sessions-2026-12-20-desktop-app-only).
 When the turn ends Atlas recounts the worktree, and a second, fresh
 conversation runs the checks the fix added on the old code and on the new and
@@ -106,7 +110,8 @@ was written so far; the place can be fixed again meanwhile.
 The worktree of an agent that ended before it took the brief goes unasked, and
 only while it holds nothing. Results live only
 while Atlas runs: after a restart a fix is found again from Git and reads "Not
-counted yet" with **Check again**. A worktree moved or deleted by hand, or one
+counted yet" with **Check again** and **Discard the fix**. A fix reads as running only
+while this Atlas runs it. A worktree moved or deleted by hand, or one
 Atlas had begun to delete as it stopped, is reported with **Delete what is
 left**. Where a fix lives:
 [`ARCHITECTURE.md`](../../ARCHITECTURE.md#workarounds-lens-and-fix-worktrees-installed-app).

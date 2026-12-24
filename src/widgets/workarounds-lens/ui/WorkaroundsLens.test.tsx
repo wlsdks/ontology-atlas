@@ -64,6 +64,7 @@ function renderLens(overrides: Partial<WorkaroundsLensProps> = {}) {
     onStop: vi.fn(),
     onSeeChange: vi.fn(),
     onCheckAgain: vi.fn(),
+    onShowFix: vi.fn(),
     agentReady: true,
     agent: { name: 'Claude Code', provider: 'Anthropic' },
     conceptName: (id) => id,
@@ -223,13 +224,34 @@ describe('WorkaroundsLens states', () => {
     expect(props.onSetUpAgent).toHaveBeenCalledOnce();
   });
 
-  it('a fix already runs for this concept: says so instead of the press, and opens it', () => {
-    const onShowFix = vi.fn();
-    renderLens({ selectedPlaceId: LIBRARY_PLACE, fixes: [fixRecord()], onShowFix });
+  it('a fix this Atlas is starting: says so instead of the press', () => {
+    renderLens({ selectedPlaceId: LIBRARY_PLACE, fixes: [fixRecord({ state: 'starting' })] });
     shown('fixAlreadyRunning');
     expect(screen.queryByText('fix')).toBeNull();
+  });
+
+  it('a fix nobody is at work on: never says that it runs, and offers Check again and Discard', () => {
+    const props = renderLens({ selectedPlaceId: LIBRARY_PLACE, fixes: [fixRecord()] });
+    expect(screen.queryByText('fixAlreadyRunning')).toBeNull();
+    shown('result.notRun');
+    fireEvent.click(screen.getByText('result.checkAgain'));
+    expect(props.onCheckAgain).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace');
+    fireEvent.click(screen.getByText('result.discard'));
+    expect(props.onAskToDelete).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace');
+  });
+
+  it.each(['working', 'checking'] as const)('a fix that is %s can be opened and stopped', (phase) => {
+    const props = withFix({}, { phase });
     fireEvent.click(screen.getByText('showRunningFix'));
-    expect(onShowFix).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace');
+    expect(props.onShowFix).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace');
+    fireEvent.click(screen.getByText('run.stop'));
+    expect(props.onStop).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace');
+  });
+
+  it('failed to start since no commit holds the workarounds: says that, and blames no worktree', () => {
+    withFix(null, { phase: 'startFailed', branch: '', reason: 'nothing-to-fix' });
+    shown('result.nothingToFix');
+    expect(screen.queryByText('result.startFailed')).toBeNull();
   });
 
   it('once a fix exists its run leads the inspector and the explanation before the press goes', () => {
@@ -241,11 +263,9 @@ describe('WorkaroundsLens states', () => {
   });
 
   it('agent working: the run, the meanwhile line and Stop', () => {
-    const props = withFix({}, { phase: 'working' });
+    withFix({}, { phase: 'working' });
     shown('run.working');
     shown('run.meanwhile');
-    fireEvent.click(screen.getByText('run.stop'));
-    expect(props.onStop).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace');
   });
 
   it('checking: names the check run on the old code, then the new', () => {
@@ -368,7 +388,7 @@ describe('WorkaroundsLens states', () => {
   it('shows the fix under way, then a merged one, before one of the same place that stopped', () => {
     const [stopped, merged, open] = (['startStopped', 'merged', 'open'] as const).map((state, n) => fixRecord({ state, fixId: `atlas/fix-${n}`, branch: `atlas/fix-${n}` }));
     renderLens({ selectedPlaceId: LIBRARY_PLACE, fixes: [stopped, merged, open] });
-    shown('fixAlreadyRunning');
+    shown('result.notRun');
     cleanup();
     renderLens({ selectedPlaceId: LIBRARY_PLACE, fixes: [stopped, merged] });
     expect(screen.getByTestId('workarounds-result-merged')).toBeInTheDocument();

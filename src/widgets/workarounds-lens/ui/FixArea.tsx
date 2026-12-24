@@ -30,7 +30,7 @@ export interface FixAreaActions {
   onOpenAgents?: () => void;
   onSeeChange?: (fixId: string) => void;
   onCheckAgain?: (fixId: string) => void;
-  /** Opens the dock on a fix that runs, when the run is not this app session's. */
+  /** Opens the dock on the conversation of a fix that runs. */
   onShowFix?: (fixId: string) => void;
 }
 
@@ -89,16 +89,24 @@ export function FixArea({
 
   if (state.kind === 'run') {
     const { run } = state;
+    const ofTheRun = (
+      <Actions>
+        {actions.onShowFix ? (
+          <button type="button" className={actionClass(false)} onClick={() => actions.onShowFix?.(fixId)}>
+            {t('showRunningFix')}
+          </button>
+        ) : null}
+        <button type="button" className={actionClass(false)} onClick={() => actions.onStop(fixId)}>
+          {t('run.stop')}
+        </button>
+      </Actions>
+    );
     if (run.phase === 'working') {
       return (
         <Block testId="workarounds-run-working">
           <Line live>{t('run.working', { agent: run.agent, shape: shapeLabel(run.shape), branch: run.branch, minutes: run.minutes })}</Line>
           <Quiet>{t('run.meanwhile')}</Quiet>
-          <Actions>
-            <button type="button" className={actionClass(false)} onClick={() => actions.onStop(fixId)}>
-              {t('run.stop')}
-            </button>
-          </Actions>
+          {ofTheRun}
         </Block>
       );
     }
@@ -107,6 +115,7 @@ export function FixArea({
         <Block testId="workarounds-run-checking">
           <Line live>{t('run.checking', { check: run.check ?? '' })}</Line>
           <LeftOut paths={run.leftOut} />
+          {ofTheRun}
         </Block>
       );
     }
@@ -170,13 +179,6 @@ export function FixArea({
     return (
       <Block testId="workarounds-fix-already-running">
         <Line>{t('fixAlreadyRunning')}</Line>
-        {actions.onShowFix ? (
-          <Actions>
-            <button type="button" className={actionClass(false)} onClick={() => actions.onShowFix?.(fixId)}>
-              {t('showRunningFix')}
-            </button>
-          </Actions>
-        ) : null}
       </Block>
     );
   }
@@ -379,6 +381,8 @@ function StartFailed({ run, deletion, actions, children }: { run: FixRunView; de
         </>
       ) : isSettingsRefusal(refusal.code) ? (
         <Line>{nativeErrorMessage(run.reason, tFailure)}</Line>
+      ) : run.reason === 'nothing-to-fix' ? (
+        <Line>{t('result.nothingToFix', { agent: run.agent })}</Line>
       ) : (
         <>
           <Line>{t('result.startFailed', { agent: run.agent })}</Line>

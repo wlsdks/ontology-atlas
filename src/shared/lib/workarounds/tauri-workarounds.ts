@@ -106,15 +106,15 @@ export interface FixStarted {
   brief: string;
 }
 
-/** `merged`: the branch is an ancestor of HEAD, or every workaround it removed is gone from the checkout. */
+/** `starting`: this Atlas is writing its files. `merged`: the branch is an ancestor of HEAD, or every workaround it removed is gone from the checkout. */
 export interface FixRecord {
   fixId: string;
   branch: string;
   worktree: string;
   placeId: PlaceId;
   shape: WorkaroundShape;
-  state: 'open' | 'merged' | 'worktreeGone' | 'startStopped';
-  /** Null until judged in this run of the app. */
+  state: 'starting' | 'open' | 'merged' | 'worktreeGone' | 'startStopped';
+  /** Null unless judged in this run of the app. */
   verdict: FixVerdict | null;
 }
 
@@ -144,7 +144,7 @@ export type FixVerdict =
   | { kind: 'notRun'; reason: 'restarted' | 'noReport' | 'failedToRun' | 'busy' | 'notCommitted' | 'notCommittedFiltered' | 'notCommittedNoIdentity' }
   | { kind: 'worktreeGone' };
 
-/** Rejections carry the Rust code (`already-running`, `no-repository`, `git-identity-missing`, `worktree-failed`, `worktree-gone`). */
+/** Rejections carry the Rust code (`already-running`, `nothing-to-fix`, `no-repository`, `git-identity-missing`, `worktree-failed`, `worktree-gone`). */
 async function call<T>(command: string, args: Record<string, unknown>): Promise<T> {
   if (!isTauri()) throw codedFailure('workarounds-bridge-unavailable');
   try {

@@ -67,6 +67,14 @@ export interface FixTurnEnd {
   agentText: string;
 }
 
+/** A fix as Git lists it: enough to go on with one that this session did not start. */
+export interface ListedFix {
+  placeId: PlaceId;
+  shape: WorkaroundShape;
+  agent: string;
+  worktree: string;
+}
+
 interface FixRunsState {
   runs: readonly FixRun[];
   /** The conversation the dock seats, or null for the map's own. */
@@ -89,10 +97,10 @@ export interface FixRunsStore {
   /** The dock tells the Stop of a fix conversation's running turn, or null once none runs. */
   stopChanged: (fixId: string, stage: FixStage, stop: (() => void) | null) => void;
   requestSent: (fixId: string, stage: FixStage, nonce: number) => void;
-  sendBack: (fixId: string, sentence: string) => void;
+  sendBack: (fixId: string, sentence: string, fix?: ListedFix) => void;
+  /** Ends what runs of the fix; with no turn to stop, what waits to be sent never is. */
   stop: (fixId: string) => void;
-  /** Runs the checks again; a fix listed from Git, with no run in this session, takes `fix` to start one. */
-  checkAgain: (fixId: string, fix?: { placeId: PlaceId; shape: WorkaroundShape; agent: string }) => void;
+  checkAgain: (fixId: string, fix?: ListedFix) => void;
   show: (fixId: string) => void;
   hide: () => void;
   /** Forgets a fix whose worktree is gone. */
@@ -125,6 +133,14 @@ export function createFixRunsStore({
   let state: FixRunsState = { runs: [], shown: null };
   const listeners = new Set<Listener>();
   const stops = new Map<string, () => void>();
+  /** By conversation: the request its panel said it sent, whose turn has not begun to show a Stop. */
+  const begun = new Set<string>();
+  /** By conversation: a request withdrawn while its panel may already be sending it. */
+  const withdrawn = new Map<string, number>();
+  /** Conversations whose next turn is one that was already stopped. */
+  const endsAtOnce = new Set<string>();
+  /** The check a fix is at: a late answer of one that was stopped or begun again changes nothing. */
+  const checks = new Map<string, number>();
   let nonce = 0;
 
   const publish = (next: FixRunsState) => {
@@ -148,18 +164,58 @@ export function createFixRunsStore({
     update(fixId, (run) => ({ ...run, phase: 'result', verdict }));
     onFixesChanged();
   };
-  const judge = (fixId: string, line: string | null) => {
-    bridge.judgeWorkaroundFix(fixId, line).then(
-      (verdict) => result(fixId, verdict),
-      (error: unknown) => result(fixId, checkFailed(error)),
-    );
+  const nextCheck = (fixId: string) => {
+    const check = (checks.get(fixId) ?? 0) + 1;
+    checks.set(fixId, check);
+    return () => checks.get(fixId) === check && runOf(fixId) !== null;
   };
+  const judge = (fixId: string, line: string | null) => {
+    const isCurrent = nextCheck(fixId);
+    const land = (verdict: FixVerdict) => {
+      if (isCurrent()) result(fixId, verdict);
+    };
+    bridge.judgeWorkaroundFix(fixId, line).then(land, (error: unknown) => land(checkFailed(error)));
+  };
+  /** The run of a fix; of one this session did not start, once `fix` says what it is. */
+  const takeUp = (fixId: string, fix: ListedFix | undefined) => {
+    if (!runOf(fixId) && fix) {
+      const { placeId, shape, agent } = fix;
+      publish({ ...state, runs: [...state.runs, { placeId, shape, agent, phase: 'checking', branch: fixId, startedAt: now(), conversations: {} }] });
+    }
+    return runOf(fixId);
+  };
+  const forgetTurns = (fixId: string) => {
+    for (const stage of ['fixing', 'checking'] as const) {
+      const key = conversationKey(fixId, stage);
+      stops.delete(key);
+      begun.delete(key);
+      withdrawn.delete(key);
+      endsAtOnce.delete(key);
+    }
+    checks.delete(fixId);
+  };
+  /** Ends a conversation that has no turn to stop: what waits in it is taken back. */
+  const withdraw = (fixId: string, stage: FixStage) => {
+    const key = conversationKey(fixId, stage);
+    const request = runOf(fixId)?.conversations[stage]?.request;
+    if (begun.delete(key)) endsAtOnce.add(key);
+    if (!request) return;
+    withdrawn.set(key, request.nonce);
+    clearRequest(fixId, stage);
+  };
+  const clearRequest = (fixId: string, stage: FixStage) =>
+    update(fixId, (run) => {
+      const conversation = run.conversations[stage];
+      return conversation ? { ...run, conversations: { ...run.conversations, [stage]: { ...conversation, request: null } } } : run;
+    });
 
   const beginCheck = (fixId: string) => {
     deletions.dismiss(fixId);
     update(fixId, (run) => ({ ...run, phase: 'checking', verdict: undefined, leftOut: undefined }));
+    const isCurrent = nextCheck(fixId);
     bridge.prepareWorkaroundFixCheck(fixId).then(
       (prepared) => {
+        if (!isCurrent()) return;
         if (prepared.leftOut.length > 0) update(fixId, (run) => ({ ...run, leftOut: prepared.leftOut }));
         if (prepared.checkFiles.length === 0) {
           judge(fixId, null);
@@ -168,7 +224,9 @@ export function createFixRunsStore({
         update(fixId, (run) => ({ ...run, check: prepared.checkFiles.join(', ') }));
         send(fixId, 'checking', prepared.baseWorktree, prepared.brief);
       },
-      (error: unknown) => result(fixId, checkFailed(error)),
+      (error: unknown) => {
+        if (isCurrent()) result(fixId, checkFailed(error));
+      },
     );
   };
 
@@ -184,6 +242,7 @@ export function createFixRunsStore({
         const started = await bridge.startWorkaroundFix(vaultRoot, placeId, shape);
         // A deleted fix's name can be taken again.
         deletions.dismiss(started.fixId);
+        forgetTurns(started.fixId);
         const run: FixRun = { placeId, shape, phase: 'working', agent, branch: started.fixId, startedAt: now(), conversations: {} };
         publish({ ...state, runs: [...others.filter((other) => other.branch !== started.fixId), run] });
         send(started.fixId, 'fixing', started.worktree, started.brief);
@@ -202,7 +261,9 @@ export function createFixRunsStore({
     turnEnded(fixId, stage, end) {
       const run = runOf(fixId);
       if (!run) return;
+      begun.delete(conversationKey(fixId, stage));
       if (stage === 'checking') {
+        if (run.phase !== 'checking') return;
         if (end.ended === 'answered') judge(fixId, checkLineOf(end.agentText));
         else result(fixId, { kind: 'notRun', reason: end.ended === 'failed' ? 'failedToRun' : 'noReport' });
         return;
@@ -221,32 +282,53 @@ export function createFixRunsStore({
     },
     stopChanged(fixId, stage, stop) {
       const key = conversationKey(fixId, stage);
-      if (stop) stops.set(key, stop);
-      else stops.delete(key);
+      if (!stop) {
+        stops.delete(key);
+        return;
+      }
+      stops.set(key, stop);
+      begun.delete(key);
+      if (endsAtOnce.delete(key)) stop();
     },
     requestSent(fixId, stage, sent) {
-      const run = runOf(fixId);
-      const conversation = run?.conversations[stage];
-      if (!conversation || conversation.request?.nonce !== sent) return;
-      update(fixId, (current) => ({ ...current, conversations: { ...current.conversations, [stage]: { ...conversation, request: null } } }));
+      const key = conversationKey(fixId, stage);
+      if (withdrawn.get(key) === sent) {
+        withdrawn.delete(key);
+        const stop = stops.get(key);
+        if (stop) stop();
+        else endsAtOnce.add(key);
+        return;
+      }
+      if (runOf(fixId)?.conversations[stage]?.request?.nonce !== sent) return;
+      if (!stops.has(key)) begun.add(key);
+      clearRequest(fixId, stage);
     },
-    sendBack(fixId, sentence) {
-      const conversation = runOf(fixId)?.conversations.fixing;
-      if (!conversation) return;
+    sendBack(fixId, sentence, fix) {
+      const cwd = takeUp(fixId, fix)?.conversations.fixing?.cwd ?? fix?.worktree;
+      if (!cwd) return;
       deletions.dismiss(fixId);
       update(fixId, (run) => ({ ...run, phase: 'working', verdict: undefined, startedAt: now() }));
-      send(fixId, 'fixing', conversation.cwd, sentence);
+      send(fixId, 'fixing', cwd, sentence);
     },
     stop(fixId) {
-      stops.get(conversationKey(fixId, 'fixing'))?.();
-      stops.get(conversationKey(fixId, 'checking'))?.();
+      const phase = runOf(fixId)?.phase;
+      if (phase !== 'working' && phase !== 'checking') return;
+      const stage: FixStage = phase === 'working' ? 'fixing' : 'checking';
+      const stop = stops.get(conversationKey(fixId, stage));
+      if (stop) {
+        stop();
+        return;
+      }
+      withdraw(fixId, stage);
+      if (stage === 'fixing') {
+        update(fixId, (run) => ({ ...run, phase: 'stopped' }));
+        return;
+      }
+      nextCheck(fixId);
+      result(fixId, { kind: 'notRun', reason: 'noReport' });
     },
     checkAgain(fixId, fix) {
-      if (!runOf(fixId)) {
-        if (!fix) return;
-        publish({ ...state, runs: [...state.runs, { ...fix, phase: 'checking', branch: fixId, startedAt: now(), conversations: {} }] });
-      }
-      beginCheck(fixId);
+      if (takeUp(fixId, fix)) beginCheck(fixId);
     },
     show(fixId) {
       const run = runOf(fixId);
@@ -258,8 +340,7 @@ export function createFixRunsStore({
       if (state.shown) publish({ ...state, shown: null });
     },
     forget(fixId) {
-      stops.delete(conversationKey(fixId, 'fixing'));
-      stops.delete(conversationKey(fixId, 'checking'));
+      forgetTurns(fixId);
       publish({ runs: state.runs.filter((run) => run.branch !== fixId), shown: state.shown?.fixId === fixId ? null : state.shown });
     },
   };

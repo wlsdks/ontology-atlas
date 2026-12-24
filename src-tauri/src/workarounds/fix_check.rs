@@ -35,12 +35,18 @@ pub(crate) struct FixVerdicts {
 
 impl FixVerdicts {
     /// The fix's verdict, if it was judged since the app started.
-    #[expect(dead_code, reason = "the fix list reads it once it is built")]
     pub(crate) fn get(&self, fix_id: &str) -> Option<FixVerdict> {
         self.by_fix.lock().ok()?.get(fix_id).cloned()
     }
 
-    fn keep(&self, fix_id: &str, verdict: &FixVerdict) {
+    /// A new fix may take the name of one that is gone.
+    pub(super) fn forget(&self, fix_id: &str) {
+        if let Ok(mut by_fix) = self.by_fix.lock() {
+            by_fix.remove(fix_id);
+        }
+    }
+
+    pub(super) fn keep(&self, fix_id: &str, verdict: &FixVerdict) {
         if let Ok(mut by_fix) = self.by_fix.lock() {
             by_fix.insert(fix_id.to_string(), verdict.clone());
         }

@@ -4,10 +4,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use tempfile::TempDir;
-use workaround_count::{FixVerdict, NotRunReason, WorkaroundFinding};
+use workaround_count::{FixState, FixVerdict, NotRunReason, WorkaroundFinding};
 
 use super::super::fix_worktree::tests::turn_in;
-use super::super::fix_worktree::{FixStarts, make_in, start_in};
+use super::super::fix_worktree::{FixStarts, list_in, make_in, start_in};
 use super::{judge_at, prepare_at};
 
 const VIEW: &str = "src/map/View.tsx";
@@ -963,7 +963,7 @@ fn a_start_that_stopped_is_neither_checked_nor_committed() {
     let (starts, root, repo) = (FixStarts::default(), &fixture.fixes, &fixture.repo);
     let turn = turn_in(repo);
     let made = make_in(&turn, &starts, root, repo, "folder:cut", "focusLater").unwrap();
-    let branch = made.started().branch;
+    let branch = made.started(String::new()).branch;
     drop(made);
     let tip = git(repo, &["rev-parse", &branch]);
     let refused = |why: &str| {
@@ -975,4 +975,23 @@ fn a_start_that_stopped_is_neither_checked_nor_committed() {
     let mark = format!("branch.{branch}.atlas-fix-starting");
     git(repo, &["config", "--local", "--unset", &mark]);
     refused("fix-not-committed:no-index:");
+}
+
+/// Everything Atlas held in memory is gone; the list is what the page asks for first.
+#[test]
+fn after_a_restart_a_listed_fix_is_checked_and_judged_as_before() {
+    let mut fixture = Fixture::new();
+    fixture.remove_late_focus();
+    fixture.add_test();
+    fixture.starts = FixStarts::default();
+    let unheard = fixture.prepare().unwrap_err();
+    assert_eq!(unheard, "worktree-failed:unknown-fix");
+
+    let verdicts = super::FixVerdicts::default();
+    let listed = || list_in(&fixture.starts, &verdicts, &fixture.fixes, &fixture.repo).unwrap();
+    let record = &listed()[0];
+    assert_eq!((record.state, &record.verdict), (FixState::Open, &None));
+    assert_eq!(fixture.prepare().unwrap().check_files, [TEST]);
+    let verdict = fixture.judge(Some(&result_line("fail", "pass")));
+    assert!(matches!(verdict, FixVerdict::Fixed { .. }), "{verdict:?}");
 }

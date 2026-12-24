@@ -476,7 +476,7 @@
       "newWorkaround": "不计入：改动新增了 {count, plural, other {# 处}}临时补丁，第一处是 {file} 中的“{shape}”。",
       "notRun": "暂不计入。{reason}",
       "notRunReason": {
-        "restarted": "这次修复之后 Atlas 关闭过，检查结果只在 Atlas 打开期间保留。",
+        "restarted": "智能体的进度和检查结果只在 Atlas 打开期间保留，现在没有这次修复的记录。",
         "noReport": "检查对话结束时没有说明检查是否在旧代码上失败、在新代码上通过。",
         "failedToRun": "检查没能运行：检查对话没有启动，或者检查无法在旧代码上运行。",
         "notCommitted": "Atlas 没有提交这个修复：其中有普通文件和链接以外的东西，或有超过 10 MB 的文件，或总共超过 50 MB。",
@@ -488,6 +488,7 @@
       "sendBack": "按这个原因再次交给 {agent}",
       "stopped": "代理在完成前停止了。它的改动保留在 {branch} 中。",
       "startFailed": "Atlas 未能为这次修复创建工作树，因此 {agent} 没有启动。",
+      "nothingToFix": "当前检出的提交中没有这些临时补丁，因此 {agent} 没有启动。Atlas 统计的是现在的文件，所以它们可能只在你尚未提交的更改里。请先提交。",
       "openAgents": "打开智能体设置",
       "worktreeGone": "工作树 {path} 已不存在，无法确认这次修复。分支 {branch} 会一直保留，直到你删除它。",
       "startStopped": "Atlas 在开始这次修复时中途停止了，所以没有智能体处理过它。分支 {branch} 和已写入的文件会一直保留，直到你删除它们。",

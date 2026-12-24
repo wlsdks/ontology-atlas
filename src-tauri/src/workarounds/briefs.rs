@@ -72,10 +72,6 @@ fn finding_line(finding: &WorkaroundFinding) -> String {
 }
 
 /// The fixing conversation's first message.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the fix start sends it once it is built")
-)]
 pub(crate) fn fix(brief: &FixBrief<'_>) -> String {
     let FixBrief {
         place,

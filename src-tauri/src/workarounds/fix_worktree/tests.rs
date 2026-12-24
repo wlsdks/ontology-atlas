@@ -9,6 +9,7 @@ use act_door::{Claim, Turn, Turns};
 
 use super::{FixStarts, list_in, start_in};
 use crate::test_folder::TestFolder;
+use crate::workarounds::fix_check::FixVerdicts;
 
 pub(super) const FOLDER: &str = "folder:src/views";
 pub(super) const SHAPE: &str = "focusLater";
@@ -129,12 +130,17 @@ impl Scene {
     }
 
     pub(super) fn state_of(&self, fix_id: &str) -> FixState {
-        list_in(&self.starts, &self.fixes, &self.repo)
-            .unwrap()
-            .into_iter()
-            .find(|record| record.fix_id == fix_id)
-            .expect("listed")
-            .state
+        list_in(
+            &self.starts,
+            &FixVerdicts::default(),
+            &self.fixes,
+            &self.repo,
+        )
+        .unwrap()
+        .into_iter()
+        .find(|record| record.fix_id == fix_id)
+        .expect("listed")
+        .state
     }
 }
 
@@ -172,7 +178,13 @@ fn a_start_makes_a_worktree_and_a_branch_and_leaves_the_checkout_alone() {
     );
     assert_eq!(scene.status(), before, "the checkout's status is unchanged");
 
-    let records = list_in(&scene.starts, &scene.fixes, &scene.repo).unwrap();
+    let records = list_in(
+        &scene.starts,
+        &FixVerdicts::default(),
+        &scene.fixes,
+        &scene.repo,
+    )
+    .unwrap();
     assert_eq!(records.len(), 1);
     assert_eq!(records[0].place_id, FOLDER);
     assert_eq!(records[0].shape, SHAPE);
@@ -252,7 +264,13 @@ fn a_taken_name_gets_a_number_and_a_branch_atlas_did_not_mark_is_no_fix() {
     let started = scene.start(FOLDER, SHAPE).unwrap();
 
     assert_eq!(started.branch, "atlas/fix-focusLater-src-views-2");
-    let records = list_in(&scene.starts, &scene.fixes, &scene.repo).unwrap();
+    let records = list_in(
+        &scene.starts,
+        &FixVerdicts::default(),
+        &scene.fixes,
+        &scene.repo,
+    )
+    .unwrap();
     assert_eq!(records.len(), 1, "the person's own branch is not listed");
     assert_eq!(records[0].fix_id, started.branch);
 }
@@ -266,7 +284,13 @@ fn odd_characters_in_a_place_make_a_valid_branch_and_the_place_reads_back_whole(
 
     assert_eq!(started.branch, "atlas/fix-focusLater-src-n-code-folder-x-y");
     scene.git(&["check-ref-format", "--branch", &started.branch]);
-    let records = list_in(&scene.starts, &scene.fixes, &scene.repo).unwrap();
+    let records = list_in(
+        &scene.starts,
+        &FixVerdicts::default(),
+        &scene.fixes,
+        &scene.repo,
+    )
+    .unwrap();
     assert_eq!(records[0].place_id, odd);
 
     let concept = scene.start("concept:땜질", SHAPE).unwrap();

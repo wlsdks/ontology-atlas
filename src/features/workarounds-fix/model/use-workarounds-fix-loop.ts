@@ -97,17 +97,19 @@ export function useWorkaroundsFixLoop({
     [state.runs, nowMs],
   );
 
+  const listed = (fixId: string) => {
+    const fix = fixes.find((record) => record.fixId === fixId);
+    return fix && agent ? { placeId: fix.placeId, shape: fix.shape, worktree: fix.worktree, agent } : undefined;
+  };
+
   return {
     runs,
     start: (vaultRoot, placeId, shape) => {
       if (agent) void fixRuns.start(vaultRoot, placeId, shape, agent);
     },
-    sendBack: fixRuns.sendBack,
+    sendBack: (fixId, sentence) => fixRuns.sendBack(fixId, sentence, listed(fixId)),
     stop: fixRuns.stop,
-    checkAgain: (fixId) => {
-      const fix = fixes.find((record) => record.fixId === fixId);
-      fixRuns.checkAgain(fixId, fix && agent ? { placeId: fix.placeId, shape: fix.shape, agent } : undefined);
-    },
+    checkAgain: (fixId) => fixRuns.checkAgain(fixId, listed(fixId)),
     show: fixRuns.show,
     deletions,
     onAskToDelete: (fixId) => void fixDeletions.ask(fixId),

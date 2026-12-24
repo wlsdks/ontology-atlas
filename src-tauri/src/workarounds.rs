@@ -11,6 +11,7 @@
 pub(crate) mod briefs;
 pub(crate) mod count;
 pub(crate) mod fix_check;
+mod fix_start;
 pub(crate) mod fix_worktree;
 pub(crate) mod history;
 pub(crate) mod operations;
@@ -27,6 +28,9 @@ use workaround_count::{
 
 use crate::blocking::run_blocking;
 use crate::git::{Doing, Part, Running};
+use count::CountCache;
+use fix_check::FixVerdicts;
+use fix_start::Starter;
 use fix_worktree::FixStarts;
 
 /// Counts the repository that holds `vault_root`: the working tree first, sent on `on_progress`,
@@ -60,7 +64,8 @@ fn turn_told(turns: &Turns, repo_root: &Path) -> Result<(Running, Turn), String>
     Ok((running, turn))
 }
 
-/// Makes a worktree and an `atlas/fix-` branch from the checked-out commit for one place's shape.
+/// Makes a worktree and an `atlas/fix-` branch from the checked-out commit for one place's shape, and
+/// answers the words its agent begins with. `nothing-to-fix` where that commit holds none.
 #[tauri::command]
 pub(crate) async fn workarounds_fix_start(
     app: AppHandle,
@@ -69,17 +74,14 @@ pub(crate) async fn workarounds_fix_start(
     shape: String,
 ) -> Result<FixStarted, String> {
     run_blocking(move || {
-        let repo_root = fix_worktree::repository_of_vault(&vault_root)?;
-        let (running, turn) = turn_told(&Turns::of_the_app(), &repo_root)?;
-        let made = fix_worktree::make(&app, &turn, &repo_root, &place_id, &shape)?;
-        drop((running, turn));
-        let filled = made.fill();
-        // Without a turn it stays as a start that stopped, which the list says and offers to delete.
-        let (_running, turn) = turn_told(&Turns::of_the_app(), &repo_root)?;
-        filled
-            .and_then(|()| made.finish(&turn))
-            .inspect_err(|_| made.take_back(&turn))?;
-        Ok(made.started())
+        let starter = Starter {
+            turns: Turns::of_the_app(),
+            starts: app.state::<FixStarts>().inner(),
+            verdicts: app.state::<FixVerdicts>().inner(),
+            counted: app.state::<CountCache>().inner(),
+            fixes_root: fix_worktree::fixes_root(&app)?,
+        };
+        starter.start(&vault_root, &place_id, &shape)
     })
     .await
 }

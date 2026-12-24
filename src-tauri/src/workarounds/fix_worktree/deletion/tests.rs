@@ -710,7 +710,7 @@ fn cut_start(scene: &Scene, writes: impl FnOnce(&Path)) -> (String, PathBuf) {
         SHAPE,
     )
     .unwrap();
-    let started = made.started();
+    let started = made.started(String::new());
     let worktree = PathBuf::from(started.worktree);
     writes(&worktree);
     (started.branch, worktree)
@@ -753,8 +753,8 @@ fn a_start_under_way_is_not_deleted() {
         SHAPE,
     );
     let made = made.unwrap();
-    let branch = made.started().branch;
-    assert_eq!(fix.scene.state_of(&branch), FixState::Open);
+    let branch = made.started(String::new()).branch;
+    assert_eq!(fix.scene.state_of(&branch), FixState::Starting);
     assert_eq!(fix.offer_of(&branch), Err("fix-still-changing"));
     made.fill().unwrap();
     made.finish(&turn).unwrap();
