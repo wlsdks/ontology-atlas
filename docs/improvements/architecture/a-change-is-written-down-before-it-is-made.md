@@ -46,7 +46,11 @@ These were wrong at first, and are repaired:
 - The log promised to hold no path, and nothing checked it. A path is now cut to its last part.
 - A shortcut on the page asked and pressed at once, which hid what would change.
 
-After a crash, a line without an ending means only that Atlas does not know how it ended.
+After a crash, a line without an ending means only that Atlas does not know how it ended. The next start now
+shows each such line in Needs you: which change, on what, when, and where to look.
+
+The stop of a server says more exactly what became of it: it still listens, it closed its port and runs on,
+or another program has the port.
 
 Cleanup was the first real use. The design held, and [the review of it](../reliability/a-cleanup-keeps-work-it-cannot-see.md)
 gave three rules for the next: look only at the one thing asked for; after a failed step of Git, read again
@@ -59,6 +63,7 @@ Writing down an intention before acting on it is a common practice in databases.
 ## Commits or pull requests
 
 `0e44799aa6`, `7d0047a198`, `d4364ccc46`, `eb645fb220`, `bb0eb55144`, `f0be5a768f`, and for part B `54c38d9768`,
-`e40c71d43b`, `33b00ab329`, `6e7ad103e0`; for Cleanup `1411d585ee`, `f3a444dec5`. Part A is on `main` with
+`e40c71d43b`, `33b00ab329`, `6e7ad103e0`; for Cleanup `1411d585ee`, `f3a444dec5`; the last
+parts `d84a6c84aa`, `0da8f48ac4`; the server `6a934f5532`. Part A is on `main` with
 pull request #5136; the rest was not when this was written. Figures:
-`docs/architecture/acts.md`, section 4. Slice S10, parts A to C.
+`docs/architecture/acts.md`, section 4. Slice S10, all parts.

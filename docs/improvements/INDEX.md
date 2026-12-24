@@ -71,6 +71,7 @@ What these files are and how to write one: [README.md](README.md).
 - [The structure rules read the source fewer times](checks/structure-rules-read-the-source-less.md): the two tests that read all the Rust source take 8.5 s of processor time instead of 17 (2026-12-24)
 - [Tests that visit every screen open the folder once](checks/sweeps-walk-one-open-folder.md): five sweeps took 155 s of test time and now take 72 (2026-12-19)
 - [Test files that change nothing shared load the code once](checks/test-files-share-loaded-code.md): the contract tests went from 20.0 s to 13.5 s, with a third less processor time (2026-12-11)
+- [Our tests take their temporary folders away](checks/tests-take-their-temporary-folders-away.md): 20,154 folders of 731 MB were left in about two weeks; the causes found are repaired (2026-12-25)
 - [Tests wait for what happens, not for a fixed time](checks/tests-wait-for-the-event-not-for-a-time.md): a browser test that watched a folder for 20 s went from 21.1 s to 1.2 s (2026-12-22)
 - [Tests that need no screen run without an imitation of a browser](checks/tests-without-a-screen-skip-the-browser-imitation.md): 1,017 test files went from 108.4 s to 33.9 s (2026-12-11)
 - [The app's Rust library is built only in the form the desktop uses](checks/the-app-library-is-built-in-one-form.md): each build after an edit writes 1.2 GB in place of 4.4 (2026-12-19)
@@ -214,6 +215,7 @@ What these files are and how to write one: [README.md](README.md).
 ## Architecture
 
 - [One door is built for a change with no way back, and it writes the change down first](architecture/a-change-is-written-down-before-it-is-made.md): not measured; three changes go through the door (2026-12-24)
+- [A commit does not wait for the network](architecture/a-commit-does-not-wait-for-the-network.md): Fetch and Pull connect once in place of twice; time not measured (2026-12-25)
 - [A deleted project and a replaced text can come back](architecture/a-deleted-project-and-a-restored-file-come-back.md): not measured; the two buttons that lost a text now give it back (2026-12-24)
 - [A failed read says whether asking again can help](architecture/a-failure-says-whether-to-ask-again.md): not measured; the page no longer keeps its own list of failures that pass (2026-12-24)
 - [A new failure without a sentence fails a check](architecture/a-failure-without-a-sentence-is-refused.md): not measured; ten failures that had no sentence of their own got one (2026-12-24)
@@ -262,7 +264,7 @@ What these files are and how to write one: [README.md](README.md).
 - [We try the real agent before we build for it](ways-of-working/a-real-agent-shows-what-a-stand-in-hides.md): not measured in time; 22 prompts and an evening of reading showed three faults that no test of ours could see (2026-12-24)
 - [A step of the plan is weighed again before it is built](ways-of-working/a-step-is-weighed-again-before-it-is-built.md): one step dropped and one made smaller before any code; what the smaller one saves is not measured yet (2026-12-24)
 - [A designer, a planner and a content designer draw a screen before it is built](ways-of-working/design-trio-draws-before-the-build.md): replaced on 2026-12-22 by one led maker: preferred 14 to 8 at the same money, and both screens the trio approved were refused in the app (2026-12-20)
-- [Finished parts are checked again once they are joined](ways-of-working/finished-parts-are-checked-again-once-joined.md): not measured; six faults in one day, four of which no part could show alone (2026-12-24)
+- [Finished parts are checked again once they are joined](ways-of-working/finished-parts-are-checked-again-once-joined.md): not measured; six faults the first time, and 8 of 19,248 page tests and 1 of 6,904 Rust tests the second (2026-12-24)
 - [Finished work leaves the disk without being remembered](ways-of-working/finished-work-leaves-the-disk.md): One command lists finished worktrees, branches and build folders in 8 s; a landing clears its own (2026-12-24)
 - [A new version of a JavaScript package waited seven days before we took it](ways-of-working/javascript-packages-wait-seven-days.md): not measured; in use for a month, dropped because an official release is to be used at once (2026-11-19, no longer in use)
 - [Main keeps merging while a release is being made](ways-of-working/main-keeps-merging-during-a-release.md): main had stood still about 57 minutes a release (v2.17.6 to v2.17.10); now it does not, not yet measured on a release (2026-12-20)

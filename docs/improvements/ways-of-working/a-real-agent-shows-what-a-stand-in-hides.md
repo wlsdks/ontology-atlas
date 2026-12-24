@@ -43,10 +43,11 @@ Reading says where to look, and only a trial says whether it is so here.
 ## What it can miss, and when to go back
 
 The first two faults are repaired. For the third, Atlas sets a mode that asks and waits for the agent's
-answer before it sends anything. A review found that this does not hold in every case. **A second round of
-the repair was running** when this was written.
+answer before it sends anything. A review found that an agent could leave that mode again while its turn went
+on. Atlas now stops such a turn, after five seconds of silence at most, and says that files may have been
+written. This was tested with stand-ins only.
 
-Codex was not tried: it was not signed in on that computer. Each case ran once, with one model on one Mac.
+Codex was not tried: it was not signed in on that computer. By its source it has a mode that asks. Each case ran once, with one model on one Mac.
 
 Do it again when the agent's version changes: a recording shows only the version it came from.
 
@@ -56,5 +57,5 @@ The plan asked for a trial with real agents before this part.
 
 ## Commits or pull requests
 
-`d1c91a0b44`, `4df899029c`, `d6a362aa93`, `64687ec857`, not on `main` when this was written. The cases and what
+`d1c91a0b44`, `4df899029c`, `d6a362aa93`, `64687ec857`, `e9ae58f983`, `50be4bf8df`, not on `main` when this was written. The cases and what
 they showed: `docs/architecture/turn-engine.md`; the full report of the trial is not in the repository.

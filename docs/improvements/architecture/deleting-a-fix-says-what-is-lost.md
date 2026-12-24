@@ -51,9 +51,11 @@ Cancel the page said it was deleting, and offered no way to delete.
 The folder now gets a new name first, and only what was read is deleted. A start of a fix also gives up its
 turn sooner, so that others wait less.
 
-A second look found four more faults. The worst came from that new order: a start cut off before its files
-are written looks like an ordinary fix. **The repair was being made** when this was written. That repairs need a
-look of their own is [Cleanup's lesson](../reliability/a-cleanup-keeps-work-it-cannot-see.md).
+A second look found four more faults, now repaired. The worst came from that new order: a start cut off
+before its files were written looked like an ordinary fix. The mark that a fix is starting now goes last. A
+reviewer then cut a real checkout of 20,000 files 20 times, and the steps before it 24 times. No such start
+could be checked or committed. Three small points came out of that and are repaired. That repairs need a look
+of their own is [Cleanup's lesson](../reliability/a-cleanup-keeps-work-it-cannot-see.md).
 
 ## Where the idea came from
 
@@ -61,5 +63,5 @@ The sorting of all commands, which found this one.
 
 ## Commits or pull requests
 
-`46a6efa408`, `4092bc87a8`, `4b466072a4`; the repairs: `eff9755741`, `787a7052d0`; not on `main` when this was
-written. The cases and the times come from reports that are not in the repository. Slice S12.
+`46a6efa408`, `4092bc87a8`, `4b466072a4`; the repairs: `eff9755741`, `787a7052d0`, `4ca8cfe82f`,
+`c208ccbeff`; not on `main` when this was written. The cases and the times come from reports that are not in the repository. Slice S12.

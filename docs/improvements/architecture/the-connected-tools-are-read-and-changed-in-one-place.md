@@ -50,10 +50,12 @@ The first rule let secrets through. The second hid too much, the third the wrong
 their place: **nothing that is hidden can be allowed.** A value that looks like a secret is hidden whole, and
 Allow waits until the person has read it.
 
-A secret still in use could also be lost. Now one function deletes, and only what no row names. It does not
-see a second copy of the folder.
+A secret still in use could also be lost. Now one function deletes, and only what no row names. It keeps
+what another allowed copy of the folder on this Mac may use.
 
-**A last look was running** when this was written.
+A third look found no way around the sentence. But a long name could push what runs out of sight, and Allow
+still worked. **Our tests had read whether the text was there, and not whether it could be seen.** What runs
+now has a line of its own, and a check in a real browser asks where every character stands.
 
 The page still reads two files itself, both of the scheduled checks.
 
@@ -64,6 +66,7 @@ The plan's rule that [the page reads no file of a folder](one-more-file-read-is-
 ## Commits or pull requests
 
 `4716d93a52`, `8018ac64f6`, `dbae802771`, `97a69be119`, `1cdf938f38`; the five faults: `5b9219283f`, `7a5ba22c38`,
-`d49abce5b4`; after them `53bddf6ea1`, `1b01b0eff3`, `1ebff5ea2f`, `d3f42974a2`; not on `main` when this
+`d49abce5b4`; after them `53bddf6ea1`, `1b01b0eff3`, `1ebff5ea2f`, `d3f42974a2`,
+`7eb014298a`, `1baeec8dc4`, `64973d2fa4`; not on `main` when this
 was written. The recorded answers are in `src-tauri/crates/vault-records/src/fixtures/` (the
 commit says 63 shapes, the file holds 65). The reviews' reports are not in the repository. Slice S30.
