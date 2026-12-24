@@ -147,6 +147,7 @@
   "restoreButton": "되돌리기",
   "restoreRunning": "되돌리는 중…",
   "restoreDone": "{path}를 이 커밋 시점 내용으로 되돌렸어요. 커밋하지 않은 변경으로 남아 있어요.",
+  "restoreSame": "{path} 문서는 이미 이 커밋 시점 내용과 같아요. 바뀐 것은 없어요.",
   "restoreDoneOthers": "이 커밋이 바꾼 다른 문서 {count}개는 그대로예요.",
   "restoreFailedSafe": "문서는 바뀌지 않았어요.",
   "restoreAbsentDeleted": "이 커밋은 이 문서를 지웠어요. 되돌릴 내용은 아래 커밋들에 있어요",

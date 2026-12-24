@@ -34,7 +34,7 @@ on this repository the model picked 44 to 49% rightly.
 
 | Id | Item | Done when | State |
 |---|---|---|---|
-| A1 | Git's restore says it restored a document that already matched | With equal text it says so and offers no false success | todo |
+| A1 | Git's restore says it restored a document that already matched | With equal text it says so and offers no false success | doing |
 | A2 | Undoing an agent's turn removes words the person wrote in another editor meanwhile | Those words survive, or the person is told before the press; the turn never claims them as its own silently | todo |
 | A3 | In a 1040x720 window the permission card hides the command it asks about | The whole command can be read beside the allow button | doing |
 | A4 | A stopped or failed answer later looks like a finished one | The mark stays after the next message, a return and a restart | todo |
