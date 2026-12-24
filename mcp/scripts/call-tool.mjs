@@ -220,7 +220,7 @@ export function mcpKillGraceMs(env = process.env) {
   return Number(raw);
 }
 
-export function formatMcpCallTimeoutError(timeoutMs, { toolName, vaultRoot, stderr } = {}) {
+function formatMcpCallTimeoutError(timeoutMs, { toolName, vaultRoot, stderr } = {}) {
   const tool = toolName || '(unknown tool)';
   const vault = vaultRoot || '(unknown vault)';
   const stderrText = String(stderr || '').trim();
@@ -231,7 +231,7 @@ export function formatMcpCallTimeoutError(timeoutMs, { toolName, vaultRoot, stde
   );
 }
 
-export function formatMcpProcessExitError(
+function formatMcpProcessExitError(
   code,
   { toolName, vaultRoot, stderr } = {},
 ) {
@@ -244,7 +244,7 @@ export function formatMcpProcessExitError(
   );
 }
 
-export function formatMcpProcessSignalError(signal, { toolName, vaultRoot, stderr } = {}) {
+function formatMcpProcessSignalError(signal, { toolName, vaultRoot, stderr } = {}) {
   const tool = toolName || '(unknown tool)';
   const vault = vaultRoot || '(unknown vault)';
   const signalText = signal || '(unknown signal)';
@@ -255,7 +255,7 @@ export function formatMcpProcessSignalError(signal, { toolName, vaultRoot, stder
   );
 }
 
-export function formatMcpMissingResponseError({ toolName, vaultRoot, stdoutLines, stderr } = {}) {
+function formatMcpMissingResponseError({ toolName, vaultRoot, stdoutLines, stderr } = {}) {
   const tool = toolName || '(unknown tool)';
   const vault = vaultRoot || '(unknown vault)';
   const stdoutText = Array.isArray(stdoutLines) && stdoutLines.length > 0 ? stdoutLines.join('\n') : '(empty)';
@@ -267,7 +267,7 @@ export function formatMcpMissingResponseError({ toolName, vaultRoot, stdoutLines
   );
 }
 
-export function formatMcpSpawnError(error, { entry, toolName, vaultRoot } = {}) {
+function formatMcpSpawnError(error, { entry, toolName, vaultRoot } = {}) {
   const tool = toolName || '(unknown tool)';
   const vault = vaultRoot || '(unknown vault)';
   const entryLabel = entry || '(unknown entry)';
@@ -275,7 +275,7 @@ export function formatMcpSpawnError(error, { entry, toolName, vaultRoot } = {}) 
   return new Error(`failed to spawn MCP server while calling ${tool} (vault ${vault}, entry ${entryLabel}): ${cause}`);
 }
 
-export function formatMcpStdinError(error, { entry, toolName, vaultRoot } = {}) {
+function formatMcpStdinError(error, { entry, toolName, vaultRoot } = {}) {
   const tool = toolName || '(unknown tool)';
   const vault = vaultRoot || '(unknown vault)';
   const entryLabel = entry || '(unknown entry)';
@@ -283,7 +283,7 @@ export function formatMcpStdinError(error, { entry, toolName, vaultRoot } = {}) 
   return new Error(`failed to write MCP request while calling ${tool} (vault ${vault}, entry ${entryLabel}): ${cause}`);
 }
 
-export function formatMcpJsonRpcError(error, { toolName } = {}) {
+function formatMcpJsonRpcError(error, { toolName } = {}) {
   const toolLabel = toolName ? ` (${toolName})` : '';
   const message = typeof error?.message === 'string' && error.message ? error.message : '(no message)';
   const code = Number.isInteger(error?.code) ? ` code=${error.code}` : '';

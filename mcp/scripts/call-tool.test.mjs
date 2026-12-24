@@ -1,482 +1,151 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { fileURLToPath } from 'node:url';
 
-import {
-  callMcpTool,
-  formatMcpCallTimeoutError,
-  formatMcpJsonRpcError,
-  formatMcpMissingResponseError,
-  formatMcpProcessExitError,
-  formatMcpProcessSignalError,
-  formatMcpSpawnError,
-  formatMcpStdinError,
-  mcpCallTimeoutMs,
-  mcpKillGraceMs,
-  parseMcpToolResponse,
-} from './call-tool.mjs';
+import { callMcpTool, mcpCallTimeoutMs, mcpKillGraceMs, parseMcpToolResponse } from './call-tool.mjs';
 
-const currentDir = dirname(fileURLToPath(import.meta.url));
-const mcpCallSourcePath = join(currentDir, '../scripts/call-tool.mjs');
+/** A server that answers `initialize`, then runs `onCall` when the tool call arrives. */
+const answering = (onCall) => `
+  import readline from 'node:readline';
+  const answer = (message) => console.log(JSON.stringify({ jsonrpc: '2.0', ...message }));
+  const rl = readline.createInterface({ input: process.stdin });
+  rl.on('line', (line) => {
+    const { id } = JSON.parse(line);
+    if (id === 1) answer({ id, result: {} });
+    if (id === 2) { ${onCall}; rl.close(); }
+  });
+`;
 
-describe('mcp-call response parsing', () => {
-  it('spawns the MCP server with the current Node executable', () => {
-    const source = readFileSync(mcpCallSourcePath, 'utf-8');
+/** Runs `call(vault)` with `OATLAS_MCP_PATH` naming a fake server of this source, then restores the environment. */
+async function withServer(source, call, env = {}) {
+  const vault = mkdtempSync(join(tmpdir(), 'ontology-atlas-mcp-call-'));
+  const server = join(vault, 'server.mjs');
+  writeFileSync(server, source, 'utf-8');
+  const changed = { OATLAS_MCP_PATH: server, ...env };
+  const previous = Object.fromEntries(Object.keys(changed).map((key) => [key, process.env[key]]));
+  Object.assign(process.env, changed);
+  try {
+    return await call(vault);
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    rmSync(vault, { recursive: true, force: true });
+  }
+}
 
-    assert.match(source, /spawn\(process\.execPath, \[entry\]/);
-    assert.doesNotMatch(source, /spawn\('node', \[entry\]/);
+/** The call fails and its message holds every one of `parts`. */
+const failsNaming = (call, parts) => assert.rejects(call, ({ message }) => {
+  for (const part of parts) assert.ok(message.includes(part), `${JSON.stringify(part)} is missing from: ${message}`);
+  return true;
+});
+
+describe('one MCP call from a script', () => {
+  it('passes the stated repository root and runs the server on the current Node, whatever PATH holds', async () => {
+    const source = answering(`answer({ id, result: { structuredContent: {
+      repoRoot: process.env.OATLAS_REPO_ROOT ?? null, node: process.execPath } } })`);
+    const repoRoot = tmpdir();
+    await withServer(source, async (vault) => {
+      assert.deepEqual(await callMcpTool(vault, 'list_kinds', {}, { repoRoot }), { repoRoot, node: process.execPath });
+    }, { OATLAS_REPO_ROOT: '/ambient-repository-root', PATH: '/no-node-here' });
   });
 
-  it('handles MCP stdin write errors with an explicit stream listener', () => {
-    const source = readFileSync(mcpCallSourcePath, 'utf-8');
-
-    assert.match(source, /serverProcess\.stdin\.on\('error'/);
-    assert.match(source, /formatMcpStdinError/);
+  it('reads the whole answer when it is still arriving after the server exits', async () => {
+    // The writer starts only when the server is gone: its stdin ends with the server's life.
+    const writer = `process.stdin.resume().on('end', () => process.stdout.write(
+      JSON.stringify({ id: 2, result: { structuredContent: { text: 'x'.repeat(4_000_000) } } }) + '\\n'))`;
+    const source = `
+      import { spawn } from 'node:child_process';
+      spawn(process.execPath, ['-e', ${JSON.stringify(writer)}], { stdio: ['pipe', 'inherit', 'inherit'] })
+        .on('spawn', () => process.exit(0));
+    `;
+    await withServer(source, async (vault) => {
+      assert.equal((await callMcpTool(vault, 'list_kinds')).text.length, 4_000_000);
+    });
   });
 
-  it('parses MCP responses after stdio streams close', () => {
-    const source = readFileSync(mcpCallSourcePath, 'utf-8');
-
-    assert.match(source, /serverProcess\.on\('close'/);
-    assert.doesNotMatch(source, /serverProcess\.on\('exit'/);
+  it('rejects instead of crashing when the server stops reading its input', async () => {
+    // The server outlives its closed input until the fixture folder goes, so only the write can fail.
+    const source = `
+      import { closeSync, existsSync } from 'node:fs';
+      closeSync(0);
+      setInterval(() => { if (!existsSync(import.meta.filename)) process.exit(); }, 10);
+    `;
+    await withServer(source, (vault) => failsNaming(
+      () => callMcpTool(vault, 'list_kinds', { text: 'x'.repeat(4_000_000) }),
+      ['failed to write MCP request', 'list_kinds', vault, 'server.mjs'],
+    ));
   });
 
-  it('formats MCP spawn errors with tool, vault, and entry context', () => {
-    assert.equal(
-      formatMcpSpawnError(new Error('spawn node ENOENT'), {
-        entry: '/tmp/mcp/src/index.js',
-        toolName: 'query_ontology',
-        vaultRoot: '/tmp/vault',
-      }).message,
-      'failed to spawn MCP server while calling query_ontology (vault /tmp/vault, entry /tmp/mcp/src/index.js): spawn node ENOENT',
-    );
+  const retry = ['OATLAS_MCP_PATH', 'OATLAS_MCP_CALL_TIMEOUT_MS=N'];
+  for (const [ending, source, parts] of [
+    ['exits with a code', "process.stderr.write('server boom'); process.exitCode = 7;", (vault) => ['exited code 7', 'server boom', vault, ...retry]],
+    ['dies of a signal', "process.stderr.write('server going'); process.kill(process.pid, 'SIGTERM');", (vault) => ['terminated by SIGTERM', 'server going', vault, ...retry]],
+    ['never answers the call', answering("process.stderr.write('no answer')"), (vault) => ['response missing', '"id":1', 'no answer', vault, ...retry]],
+    ['answers with a JSON-RPC error', answering("answer({ id, error: { code: -32602, message: 'Invalid params', data: { field: 'operation' } } })"),
+      () => ['code=-32602', 'Invalid params', '{"field":"operation"}']],
+  ]) {
+    it(`names the tool and the cause when the server ${ending}`, () => withServer(source, (vault) => (
+      failsNaming(() => callMcpTool(vault, 'query_ontology'), ['query_ontology', ...parts(vault)]))));
+  }
+
+  it('names the tool, the vault and the server entry when the server cannot start', () => withServer('', (vault) => {
+    const missing = join(vault, 'gone');
+    return failsNaming(() => callMcpTool(missing, 'query_ontology'), ['failed to spawn', 'query_ontology', missing, 'server.mjs', 'ENOENT']);
+  }));
+
+  // The rejection itself is half the claim: a call that waited on this child would hang here.
+  it('times out a server that never answers and ignores SIGTERM, and says how to wait longer', () => withServer(`
+    process.on('SIGTERM', () => {});
+    process.stderr.write('silent server ready');
+    process.stdin.resume();
+    setInterval(() => {}, 1000);
+  `, (vault) => failsNaming(
+    () => callMcpTool(vault, 'list_kinds'),
+    ['timed out after 500ms', 'list_kinds', vault, 'OATLAS_MCP_CALL_TIMEOUT_MS=N', 'silent server ready'],
+  ), { OATLAS_MCP_CALL_TIMEOUT_MS: '500', OATLAS_MCP_CALL_KILL_GRACE_MS: '25' }));
+
+  it('reads its two wait windows strictly', () => {
+    for (const [read, name, fallback] of [
+      [mcpCallTimeoutMs, 'OATLAS_MCP_CALL_TIMEOUT_MS', 15_000],
+      [mcpKillGraceMs, 'OATLAS_MCP_CALL_KILL_GRACE_MS', 1_000],
+    ]) {
+      assert.equal(read({}), fallback);
+      assert.equal(read({ [name]: '25' }), 25);
+      for (const refused of ['250ms', '0']) assert.throws(() => read({ [name]: refused }), new RegExp(`${name} must be a positive integer`));
+    }
+  });
+});
+
+describe('the answer of an MCP call', () => {
+  const text = (value) => [{ text: typeof value === 'string' ? value : JSON.stringify(value) }];
+
+  it('is the structured copy, or the text when that is the only copy', () => {
+    for (const [result, answer] of [
+      [{ content: text({ b: 1, a: 2 }), structuredContent: { a: 2, b: 1 } }, { a: 2, b: 1 }],
+      [{ structuredContent: { a: 1 } }, { a: 1 }],
+      [{ content: text({ a: 1 }) }, { a: 1 }],
+      [{ content: text({ a: 1 }), structuredContent: null }, { a: 1 }],
+      [{ content: text('plain response') }, { text: 'plain response' }],
+    ]) assert.deepEqual(parseMcpToolResponse({ result }), answer, JSON.stringify(result));
   });
 
-  it('formats MCP stdin errors with tool, vault, and entry context', () => {
-    assert.equal(
-      formatMcpStdinError(new Error('write EPIPE'), {
-        entry: '/tmp/mcp/src/index.js',
-        toolName: 'query_ontology',
-        vaultRoot: '/tmp/vault',
-      }).message,
-      'failed to write MCP request while calling query_ontology (vault /tmp/vault, entry /tmp/mcp/src/index.js): write EPIPE',
-    );
-  });
-
-  it('parses MCP call timeout configuration strictly', () => {
-    assert.equal(mcpCallTimeoutMs({}), 15_000);
-    assert.equal(mcpCallTimeoutMs({ OATLAS_MCP_CALL_TIMEOUT_MS: '25' }), 25);
-    assert.throws(
-      () => mcpCallTimeoutMs({ OATLAS_MCP_CALL_TIMEOUT_MS: '1000ms' }),
-      /OATLAS_MCP_CALL_TIMEOUT_MS must be a positive integer/,
-    );
-    assert.throws(
-      () => mcpCallTimeoutMs({ OATLAS_MCP_CALL_TIMEOUT_MS: '0' }),
-      /OATLAS_MCP_CALL_TIMEOUT_MS must be a positive integer/,
-    );
-  });
-
-  it('parses MCP kill grace configuration strictly', () => {
-    assert.equal(mcpKillGraceMs({}), 1_000);
-    assert.equal(mcpKillGraceMs({ OATLAS_MCP_CALL_KILL_GRACE_MS: '25' }), 25);
-    assert.throws(
-      () => mcpKillGraceMs({ OATLAS_MCP_CALL_KILL_GRACE_MS: '250ms' }),
-      /OATLAS_MCP_CALL_KILL_GRACE_MS must be a positive integer/,
-    );
-    assert.throws(
-      () => mcpKillGraceMs({ OATLAS_MCP_CALL_KILL_GRACE_MS: '0' }),
-      /OATLAS_MCP_CALL_KILL_GRACE_MS must be a positive integer/,
-    );
-  });
-
-  it('lets a script explicitly scope the child MCP repository root', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'ontology-atlas-mcp-call-repo-root-'));
-    const repoRoot = mkdtempSync(join(tmpdir(), 'ontology-atlas-mcp-call-repository-'));
-    const server = join(root, 'repo-root-mcp.mjs');
-    const previousPath = process.env.OATLAS_MCP_PATH;
-    const previousRepoRoot = process.env.OATLAS_REPO_ROOT;
-    writeFileSync(
-      server,
-      [
-        "import readline from 'node:readline';",
-        "const rl = readline.createInterface({ input: process.stdin });",
-        "rl.on('line', (line) => {",
-        "  const msg = JSON.parse(line);",
-        "  if (msg.id === 1) console.log(JSON.stringify({ jsonrpc: '2.0', id: 1, result: {} }));",
-        "  if (msg.id === 2) {",
-        "    const payload = { repoRoot: process.env.OATLAS_REPO_ROOT ?? null };",
-        "    console.log(JSON.stringify({ jsonrpc: '2.0', id: 2, result: { content: [{ text: JSON.stringify(payload) }], structuredContent: payload } }));",
-        "    rl.close();",
-        "  }",
-        "});",
-      ].join('\n'),
-      'utf-8',
-    );
-    process.env.OATLAS_MCP_PATH = server;
-    process.env.OATLAS_REPO_ROOT = '/ambient-repository-root';
-    try {
-      assert.deepEqual(
-        await callMcpTool(root, 'list_kinds', {}, { repoRoot }),
-        { repoRoot },
-      );
-    } finally {
-      if (previousPath === undefined) delete process.env.OATLAS_MCP_PATH;
-      else process.env.OATLAS_MCP_PATH = previousPath;
-      if (previousRepoRoot === undefined) delete process.env.OATLAS_REPO_ROOT;
-      else process.env.OATLAS_REPO_ROOT = previousRepoRoot;
-      rmSync(root, { recursive: true, force: true });
-      rmSync(repoRoot, { recursive: true, force: true });
+  it('is refused, naming the tool and the place, when the two copies differ', () => {
+    for (const [content, structuredContent, reason] of [
+      [{ a: 'text' }, { a: 'structured' }, /mismatch \(query_ontology\) · \$\.a: parsed "text", structuredContent "structured"/],
+      [{ rows: [{ count: 1 }] }, { rows: [{ count: 2 }] }, /mismatch .*\$\.rows\[0\]\.count: parsed 1, structuredContent 2/],
+      [{ total: 1 }, { total: 1, extra: true }, /mismatch .*\$\.extra: parsed undefined, structuredContent true/],
+      ['plain response', { a: 1 }, /not JSON \(query_ontology\): "plain response"/],
+    ]) {
+      assert.throws(() => parseMcpToolResponse({ result: { content: text(content), structuredContent } }, { toolName: 'query_ontology' }), reason);
     }
   });
 
-  it('formats MCP call timeout errors with retry guidance and stderr context', () => {
-    assert.equal(
-      formatMcpCallTimeoutError(25, {
-        toolName: 'compile_ontology',
-        vaultRoot: '/tmp/vault',
-        stderr: 'server starting',
-      }).message,
-      'mcp call timed out after 25ms while calling compile_ontology (vault /tmp/vault). Set OATLAS_MCP_CALL_TIMEOUT_MS=N for large or slow vaults. stderr:\nserver starting',
-    );
-  });
-
-  it('formats MCP process exit errors with actionable retry guidance', () => {
-    assert.equal(
-      formatMcpProcessExitError(7, {
-        toolName: 'query_ontology',
-        vaultRoot: '/tmp/vault',
-        stderr: 'fake mcp boom',
-      }).message,
-      'mcp exited code 7 while calling query_ontology (vault /tmp/vault). Check OATLAS_MCP_PATH, or set OATLAS_MCP_CALL_TIMEOUT_MS=N for large or slow vaults. stderr:\nfake mcp boom',
-    );
-  });
-
-  it('formats MCP process signal errors with actionable retry guidance', () => {
-    assert.equal(
-      formatMcpProcessSignalError('SIGTERM', {
-        toolName: 'query_ontology',
-        vaultRoot: '/tmp/vault',
-        stderr: 'fake mcp signal',
-      }).message,
-      'mcp terminated by SIGTERM while calling query_ontology (vault /tmp/vault). Check OATLAS_MCP_PATH, or set OATLAS_MCP_CALL_TIMEOUT_MS=N for large or slow vaults. stderr:\nfake mcp signal',
-    );
-  });
-
-  it('formats missing MCP response errors with stdout and stderr context', () => {
-    assert.equal(
-      formatMcpMissingResponseError({
-        toolName: 'query_ontology',
-        vaultRoot: '/tmp/vault',
-        stdoutLines: ['{"id":1,"result":{}}'],
-        stderr: 'server never answered',
-      }).message,
-      'mcp response missing tools/call result for query_ontology (vault /tmp/vault). Check OATLAS_MCP_PATH, or set OATLAS_MCP_CALL_TIMEOUT_MS=N if the server is still starting. stdout lines:\n{"id":1,"result":{}}\nstderr:\nserver never answered',
-    );
-  });
-
-  it('formats JSON-RPC tool errors with code and data context', () => {
-    assert.equal(
-      formatMcpJsonRpcError(
-        { code: -32602, message: 'Invalid params', data: { field: 'operation', received: 'overveiw' } },
-        { toolName: 'query_ontology' },
-      ).message,
-      'mcp tool error (query_ontology): code=-32602 Invalid params data={"field":"operation","received":"overveiw"}',
-    );
-  });
-
-  it('times out one-shot MCP calls that never answer', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'ontology-atlas-mcp-call-timeout-'));
-    const server = join(root, 'silent-mcp.mjs');
-    const previousPath = process.env.OATLAS_MCP_PATH;
-    const previousTimeout = process.env.OATLAS_MCP_CALL_TIMEOUT_MS;
-    const previousKillGrace = process.env.OATLAS_MCP_CALL_KILL_GRACE_MS;
-    writeFileSync(
-      server,
-      [
-        "process.stderr.write('silent server ready\\n');",
-        'process.stdin.resume();',
-        'setInterval(() => {}, 1000);',
-      ].join('\n'),
-      'utf-8',
-    );
-    process.env.OATLAS_MCP_PATH = server;
-    process.env.OATLAS_MCP_CALL_TIMEOUT_MS = '500';
-    process.env.OATLAS_MCP_CALL_KILL_GRACE_MS = '25';
-    try {
-      await assert.rejects(
-        () => callMcpTool(root, 'list_kinds'),
-        /mcp call timed out after 500ms while calling list_kinds .*OATLAS_MCP_CALL_TIMEOUT_MS=N[\s\S]*silent server ready/,
-      );
-    } finally {
-      if (previousPath === undefined) delete process.env.OATLAS_MCP_PATH;
-      else process.env.OATLAS_MCP_PATH = previousPath;
-      if (previousTimeout === undefined) delete process.env.OATLAS_MCP_CALL_TIMEOUT_MS;
-      else process.env.OATLAS_MCP_CALL_TIMEOUT_MS = previousTimeout;
-      if (previousKillGrace === undefined) delete process.env.OATLAS_MCP_CALL_KILL_GRACE_MS;
-      else process.env.OATLAS_MCP_CALL_KILL_GRACE_MS = previousKillGrace;
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it('times out even when the MCP process ignores SIGTERM', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'ontology-atlas-mcp-call-ignore-term-'));
-    const server = join(root, 'ignore-term-mcp.mjs');
-    const previousPath = process.env.OATLAS_MCP_PATH;
-    const previousTimeout = process.env.OATLAS_MCP_CALL_TIMEOUT_MS;
-    const previousKillGrace = process.env.OATLAS_MCP_CALL_KILL_GRACE_MS;
-    writeFileSync(
-      server,
-      [
-        "process.stderr.write('ignore term server ready\\n');",
-        "process.on('SIGTERM', () => process.stderr.write('ignored sigterm\\n'));",
-        'process.stdin.resume();',
-        'setInterval(() => {}, 1000);',
-      ].join('\n'),
-      'utf-8',
-    );
-    process.env.OATLAS_MCP_PATH = server;
-    process.env.OATLAS_MCP_CALL_TIMEOUT_MS = '25';
-    process.env.OATLAS_MCP_CALL_KILL_GRACE_MS = '25';
-    try {
-      // The rejection itself is the claim: a call that waited on a SIGTERM-ignoring child
-      // would hang here. A wall-clock bar added nothing — with a 25 ms kill grace the
-      // SIGKILL path also finishes far inside any bar a slow runner could honour.
-      await assert.rejects(
-        () => callMcpTool(root, 'list_kinds'),
-        /mcp call timed out after 25ms while calling list_kinds/,
-      );
-    } finally {
-      if (previousPath === undefined) delete process.env.OATLAS_MCP_PATH;
-      else process.env.OATLAS_MCP_PATH = previousPath;
-      if (previousTimeout === undefined) delete process.env.OATLAS_MCP_CALL_TIMEOUT_MS;
-      else process.env.OATLAS_MCP_CALL_TIMEOUT_MS = previousTimeout;
-      if (previousKillGrace === undefined) delete process.env.OATLAS_MCP_CALL_KILL_GRACE_MS;
-      else process.env.OATLAS_MCP_CALL_KILL_GRACE_MS = previousKillGrace;
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it('rejects one-shot JSON-RPC tool errors instead of leaving the call unsettled', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'ontology-atlas-mcp-call-json-rpc-error-'));
-    const server = join(root, 'json-rpc-error-mcp.mjs');
-    const previousPath = process.env.OATLAS_MCP_PATH;
-    const previousTimeout = process.env.OATLAS_MCP_CALL_TIMEOUT_MS;
-    const previousKillGrace = process.env.OATLAS_MCP_CALL_KILL_GRACE_MS;
-    writeFileSync(
-      server,
-      [
-        "import readline from 'node:readline';",
-        "const rl = readline.createInterface({ input: process.stdin });",
-        "rl.on('line', (line) => {",
-        "  const msg = JSON.parse(line);",
-        "  if (msg.id === 1) console.log(JSON.stringify({ jsonrpc: '2.0', id: 1, result: {} }));",
-        "  if (msg.id === 2) {",
-        "    console.log(JSON.stringify({ jsonrpc: '2.0', id: 2, error: { code: -32602, message: 'Invalid params', data: { field: 'operation' } } }));",
-        "    rl.close();",
-        "  }",
-        "});",
-      ].join('\n'),
-      'utf-8',
-    );
-    process.env.OATLAS_MCP_PATH = server;
-    process.env.OATLAS_MCP_CALL_TIMEOUT_MS = '1000';
-    process.env.OATLAS_MCP_CALL_KILL_GRACE_MS = '25';
-    try {
-      await assert.rejects(
-        () => callMcpTool(root, 'query_ontology', { operation: 'overveiw' }),
-        /mcp tool error \(query_ontology\): code=-32602 Invalid params data=\{"field":"operation"\}/,
-      );
-    } finally {
-      if (previousPath === undefined) delete process.env.OATLAS_MCP_PATH;
-      else process.env.OATLAS_MCP_PATH = previousPath;
-      if (previousTimeout === undefined) delete process.env.OATLAS_MCP_CALL_TIMEOUT_MS;
-      else process.env.OATLAS_MCP_CALL_TIMEOUT_MS = previousTimeout;
-      if (previousKillGrace === undefined) delete process.env.OATLAS_MCP_CALL_KILL_GRACE_MS;
-      else process.env.OATLAS_MCP_CALL_KILL_GRACE_MS = previousKillGrace;
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it('rejects MCP signal exits with signal context instead of missing-response fallback', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'ontology-atlas-mcp-call-signal-'));
-    const server = join(root, 'signal-mcp.mjs');
-    const previousPath = process.env.OATLAS_MCP_PATH;
-    const previousTimeout = process.env.OATLAS_MCP_CALL_TIMEOUT_MS;
-    const previousKillGrace = process.env.OATLAS_MCP_CALL_KILL_GRACE_MS;
-    writeFileSync(
-      server,
-      [
-        "process.stderr.write('signal server exiting\\n');",
-        "process.kill(process.pid, 'SIGTERM');",
-      ].join('\n'),
-      'utf-8',
-    );
-    process.env.OATLAS_MCP_PATH = server;
-    process.env.OATLAS_MCP_CALL_TIMEOUT_MS = '1000';
-    process.env.OATLAS_MCP_CALL_KILL_GRACE_MS = '25';
-    try {
-      await assert.rejects(
-        () => callMcpTool(root, 'list_kinds'),
-        /mcp terminated by SIGTERM while calling list_kinds[\s\S]*signal server exiting/,
-      );
-    } finally {
-      if (previousPath === undefined) delete process.env.OATLAS_MCP_PATH;
-      else process.env.OATLAS_MCP_PATH = previousPath;
-      if (previousTimeout === undefined) delete process.env.OATLAS_MCP_CALL_TIMEOUT_MS;
-      else process.env.OATLAS_MCP_CALL_TIMEOUT_MS = previousTimeout;
-      if (previousKillGrace === undefined) delete process.env.OATLAS_MCP_CALL_KILL_GRACE_MS;
-      else process.env.OATLAS_MCP_CALL_KILL_GRACE_MS = previousKillGrace;
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it('returns structuredContent when text JSON matches with different key order', () => {
-    assert.deepEqual(
-      parseMcpToolResponse({
-        result: {
-          content: [{ text: JSON.stringify({ source: 'structured', ok: true }) }],
-          structuredContent: { ok: true, source: 'structured' },
-        },
-      }),
-      { ok: true, source: 'structured' },
-    );
-  });
-
-  it('rejects successful responses when structuredContent drifts from text JSON', () => {
-    assert.throws(
-      () =>
-        parseMcpToolResponse({
-          result: {
-            content: [{ text: JSON.stringify({ ok: true, source: 'text' }) }],
-            structuredContent: { ok: true, source: 'structured' },
-          },
-        }),
-      /mcp tool structuredContent mismatch · \$\.source: parsed "text", structuredContent "structured"/,
-    );
-  });
-
-  it('reports nested structuredContent mismatch paths and previews missing values', () => {
-    assert.throws(
-      () =>
-        parseMcpToolResponse({
-          result: {
-            content: [{ text: JSON.stringify({ rows: [{ slug: 'a', count: 1 }] }) }],
-            structuredContent: { rows: [{ slug: 'a', count: 2 }] },
-          },
-        }),
-      /mcp tool structuredContent mismatch · \$\.rows\[0\]\.count: parsed 1, structuredContent 2/,
-    );
-
-    assert.throws(
-      () =>
-        parseMcpToolResponse({
-          result: {
-            content: [{ text: JSON.stringify({ total: 1 }) }],
-            structuredContent: { total: 1, extra: true },
-          },
-        }),
-      /mcp tool structuredContent mismatch · \$\.extra: parsed undefined, structuredContent true/,
-    );
-  });
-
-  it('includes the MCP tool name in wrapper-level parse failures', () => {
-    assert.throws(
-      () =>
-        parseMcpToolResponse(
-          {
-            result: {
-              content: [{ text: JSON.stringify({ ok: true }) }],
-              structuredContent: { ok: false },
-            },
-          },
-          { toolName: 'query_ontology' },
-        ),
-      /mcp tool structuredContent mismatch \(query_ontology\) · \$\.ok: parsed true, structuredContent false/,
-    );
-
-    assert.throws(
-      () =>
-        parseMcpToolResponse(
-          {
-            result: {
-              content: [{ text: 'plain response' }],
-              structuredContent: { ok: true },
-            },
-          },
-          { toolName: 'query_ontology' },
-        ),
-      /mcp tool structuredContent text is not JSON \(query_ontology\): "plain response"/,
-    );
-
-    assert.throws(
-      () => parseMcpToolResponse({ error: { code: -32603, message: 'tool exploded' } }, { toolName: 'query_ontology' }),
-      /mcp tool error \(query_ontology\): code=-32603 tool exploded/,
-    );
-  });
-
-  it('rejects successful structuredContent responses with non-JSON text content', () => {
-    assert.throws(
-      () =>
-        parseMcpToolResponse({
-          result: {
-            content: [{ text: 'plain response' }],
-            structuredContent: { ok: true, source: 'structured' },
-          },
-        }),
-      /mcp tool structuredContent text is not JSON/,
-    );
-  });
-
-  it('accepts successful structuredContent responses without text content', () => {
-    assert.deepEqual(
-      parseMcpToolResponse({
-        result: {
-          structuredContent: { ok: true, source: 'structured-only' },
-        },
-      }),
-      { ok: true, source: 'structured-only' },
-    );
-  });
-
-  it('falls back to text JSON when structuredContent is absent', () => {
-    assert.deepEqual(
-      parseMcpToolResponse({
-        result: {
-          content: [{ text: JSON.stringify({ ok: true, source: 'text' }) }],
-        },
-      }),
-      { ok: true, source: 'text' },
-    );
-  });
-
-  it('falls back to text JSON when structuredContent is null', () => {
-    assert.deepEqual(
-      parseMcpToolResponse({
-        result: {
-          content: [{ text: JSON.stringify({ ok: true, source: 'text' }) }],
-          structuredContent: null,
-        },
-      }),
-      { ok: true, source: 'text' },
-    );
-  });
-
-  it('keeps plain text fallback and error handling stable', () => {
-    assert.deepEqual(
-      parseMcpToolResponse({ result: { content: [{ text: 'plain response' }] } }),
-      { text: 'plain response' },
-    );
-
-    assert.throws(
-      () => parseMcpToolResponse({ result: { isError: true, content: [{ text: 'bad input' }] } }),
-      /bad input/,
-    );
-    assert.throws(
-      () => parseMcpToolResponse({ error: { message: 'tool exploded' } }),
-      /mcp tool error: tool exploded/,
-    );
+  it('is refused with the server\'s own words when the tool failed', () => {
+    assert.throws(() => parseMcpToolResponse({ result: { isError: true, content: text('bad input') } }), /bad input/);
+    assert.throws(() => parseMcpToolResponse({ error: { message: 'tool exploded' } }), /mcp tool error: tool exploded/);
   });
 });
