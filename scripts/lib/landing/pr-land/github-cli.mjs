@@ -205,7 +205,7 @@ export function createGithub(slug, run = ghRun) {
         // Other branches' dispatches share the browser page now that it is filtered here, not by GitHub.
         // Several events are filtered here too, and the runs of pull requests crowd a short page.
         '--limit', fullBrowser || events.length > 1 ? '100' : '30',
-        '--json', fullBrowser ? 'conclusion,createdAt,updatedAt,url,databaseId,event,displayTitle,headBranch' : 'conclusion,createdAt,updatedAt,attempt,url,databaseId,event,headSha'], { allowFailure: true });
+        '--json', fullBrowser ? 'conclusion,createdAt,updatedAt,url,databaseId,event,displayTitle,headBranch' : 'conclusion,createdAt,updatedAt,attempt,url,databaseId,event,displayTitle,headSha'], { allowFailure: true });
       if (typeof out !== 'string') return null;
       let rows;
       try {
@@ -292,7 +292,7 @@ export function createGithub(slug, run = ghRun) {
     /** When main's newest whole Rust run started, in ms; 0 when none is listed, `null` when unreadable. */
     newestWholeRustRunStart: () => {
       const starts = WHOLE_RUN_EVENTS.map((event) => {
-        const out = run(['run', 'list', '--workflow', 'windows-beta-check.yml', '--branch', 'main', '--event', event, '--limit', '10', '--json', 'databaseId,event,conclusion,createdAt'], { allowFailure: true });
+        const out = run(['run', 'list', '--workflow', 'windows-beta-check.yml', '--branch', 'main', '--event', event, '--limit', '10', '--json', 'databaseId,event,displayTitle,conclusion,createdAt'], { allowFailure: true });
         if (typeof out !== 'string') return null;
         try {
           const { value } = wholeRustRuns(JSON.parse(out)).next();

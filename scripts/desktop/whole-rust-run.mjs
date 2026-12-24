@@ -6,15 +6,13 @@
 
 /** The job that tests the portable crates, by its `name:`: the one Rust test a pull request starts. */
 export const PORTABLE_JOB = "Test portable Rust crates on Linux";
-/** The jobs only a whole run starts, by their `name:`. */
-export const WHOLE_RUN_JOBS = Object.freeze([
-  "Compare the MCP program with the goldens on Windows",
-  "Lint Rust on Windows",
-  "Test Rust on Windows",
-  "Lint Rust on macOS",
-  "Test Rust on macOS",
-  "Check and lint the app on Linux",
-]);
+/** The jobs no pull request starts, by their `name:`: a whole run starts all, a run by hand those of the systems it names. */
+export const JOBS_OF_SYSTEM = Object.freeze({
+  windows: ["Compare the MCP program with the goldens on Windows", "Lint Rust on Windows", "Test Rust on Windows"],
+  macos: ["Lint Rust on macOS", "Test Rust on macOS"],
+  linux: ["Check and lint the app on Linux"],
+});
+export const WHOLE_RUN_JOBS = Object.freeze(Object.values(JOBS_OF_SYSTEM).flat());
 export const WHOLE_RUN_EVENTS = Object.freeze(["schedule", "workflow_dispatch"]);
 
 const passedEveryJob = (jobs) =>
@@ -35,6 +33,12 @@ export function wholeRunBehind(id, jobsOf) {
   return named && passedEveryJob(jobsOf(Number(named))) ? Number(named) : null;
 }
 
-/** Whether `run` speaks for a whole run: one still going or red does, a green one only with every job behind it. */
+/** How the title of a run by hand begins when it checks only some systems, or was refused (`run-name:` of the workflow). */
+export const PARTIAL_RUN_TITLE = "Rust Checks of ";
+
+/**
+ * Whether `run` speaks for a whole run: one still going or red does, a green one only with every job
+ * behind it, and one titled as partial never. The run needs its `displayTitle`.
+ */
 export const countsAsWhole = (run, jobsOf) =>
-  WHOLE_RUN_EVENTS.includes(run?.event) && (run.conclusion !== "success" || wholeRunBehind(run.databaseId, jobsOf) !== null);
+  WHOLE_RUN_EVENTS.includes(run?.event) && !run.displayTitle?.startsWith(PARTIAL_RUN_TITLE) && (run.conclusion !== "success" || wholeRunBehind(run.databaseId, jobsOf) !== null);
