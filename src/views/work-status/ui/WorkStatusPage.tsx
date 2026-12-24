@@ -153,6 +153,7 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
       conflicts={conflicts}
       heldSinceMs={failure === 'late' || failure === 'stopped' ? readAtMs : null}
       isStopped={failure === 'stopped'}
+      isChosenHere={chosen !== null}
       chooseButton={chooseButton}
     />
   );
@@ -172,7 +173,7 @@ function BoardAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
 }
 
 /** The four tabs of one repository under one toolbar. */
-function MonitorScreen({ conflicts, isStopped, chooseButton, ...read }: MonitorRead & { conflicts: number; isStopped: boolean; chooseButton: ReactNode }) {
+function MonitorScreen({ conflicts, isStopped, isChosenHere, chooseButton, ...read }: MonitorRead & { conflicts: number; isStopped: boolean; isChosenHere: boolean; chooseButton: ReactNode }) {
   const t = useTranslations('workStatus');
   const { heldSinceMs = null } = read;
   const monitor = useMonitor(read);
@@ -192,7 +193,7 @@ function MonitorScreen({ conflicts, isStopped, chooseButton, ...read }: MonitorR
         {heldSinceMs === null ? null : <BoardAge sinceMs={heldSinceMs} nowMs={monitor.nowMs} />}
       </div>
     ) : null;
-    return <Suspense fallback={<main id="main" className="h-full bg-[color:var(--color-elevated)]" />}><WorkScreen monitor={monitor} notice={notice} chooseRepository={read.root === read.codeFolder ? null : chooseButton} /></Suspense>;
+    return <Suspense fallback={<main id="main" className="h-full bg-[color:var(--color-elevated)]" />}><WorkScreen monitor={monitor} notice={notice} chooseRepository={isChosenHere ? chooseButton : null} /></Suspense>;
   }
   return (
     <main

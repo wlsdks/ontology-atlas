@@ -107,6 +107,7 @@ describe('the desk', () => {
       return desk.read().workingSinceMs[startedTask.id];
     };
     await desk.refresh();
+    expect(look(-5000, 'works'), 'the first look saw no beginning').toBeUndefined();
     expect(look(0, 'starts')).toBeUndefined();
     expect(desk.read().startingSinceMs[startedTask.id]).toBe(0);
     expect(look(5000, 'works')).toBe(5000);

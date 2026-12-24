@@ -2,6 +2,7 @@ import { useRef, useState, type KeyboardEvent } from 'react';
 import { Plus } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
+import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import type { StartedTask, TaskTerminal } from '@/shared/lib/started-work/started-work-link';
@@ -71,11 +72,12 @@ export function TaskStage({ task, name, hue, desk, state, isListed, nowMs, onLea
     <section aria-label={name} data-testid="work-task" data-task={task.id} className="flex min-h-0 min-w-0 flex-1 flex-col bg-[color:var(--color-elevated)]">
       <header className="relative flex h-[var(--page-toolbar-height)] flex-none items-center gap-2.5 pl-3 pr-3 [--page-toolbar-height:--spacing(11)]">
         <TaskMark hue={hue} />
-        <h2 title={task.title || name} className="max-w-1/2 flex-none truncate text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{name}</h2>
+        <h2 title={task.title || name} className="min-w-24 max-w-1/2 shrink-[2] truncate text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{name}</h2>
         {task.terminals.length > 0 ? (
           // A press goes on into the terminal; the arrow keys only look through the tabs.
           <div
-            className="ml-4 flex h-full min-w-0"
+            // A long name gives way before Claude Code's own tab does.
+            className={cn('ml-4 flex h-full', terminals.length > 1 ? 'min-w-56' : 'flex-none')}
             onClick={(event) => {
               if ((event.target as Element).closest('[data-tab-close]')) return;
               const id = pressed.current ?? shown?.id;

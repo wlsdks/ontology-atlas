@@ -147,7 +147,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository }: { moni
           onLeave={() => list.current?.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(shown.key)}"]`)?.focus()}
         />
       ) : isPlaced ? (
-        <section aria-label={t('new')} data-testid="work-new-task" className="flex min-w-0 flex-1 flex-col items-center justify-center bg-[color:var(--color-elevated)] px-5">
+        <section aria-label={t('new')} data-testid="work-new-task" className="flex min-w-0 flex-1 flex-col items-center justify-center bg-[color:var(--color-canvas)] px-5">
           <TaskBox boxKey={NEW_TASK} repositoryPath={monitor.root} word={t('start')} presses={presses || Number(work.rows.length === 0)} desk={desk} state={state} nowMs={nowMs} />
         </section>
       ) : null}

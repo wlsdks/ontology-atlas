@@ -359,7 +359,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
         if (does === 'starts') startingSinceMs[id] = state.startingSinceMs[id] ?? atMs;
         const before = state.workingSinceMs[id];
         if ((does === 'works' || does === 'runs') && before !== undefined) workingSinceMs[id] = before;
-        else if (does === 'works' && isContinued && wasDoing.has(id) && wasDoing.get(id) !== 'works') workingSinceMs[id] = atMs;
+        else if (does === 'works' && isContinued && wasDoing.get(id) !== 'works') workingSinceMs[id] = atMs;
       }
       if (isSame(startingSinceMs, state.startingSinceMs) && isSame(workingSinceMs, state.workingSinceMs) && begun.size === state.begun.size) return;
       set({ startingSinceMs, workingSinceMs, begun });
