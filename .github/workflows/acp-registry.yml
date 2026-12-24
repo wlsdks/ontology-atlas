@@ -1,11 +1,11 @@
 name: ACP Registry
 
-# Every merge to main rechecks the bundled registry against upstream, so an adapter that moved
-# shows on main's next push rather than at release admission. A newer push cancels the older run.
+# Main's checks (`main-checks.yml`) compare the bundled registry with upstream, so an adapter that
+# moved shows within the hour of a merge rather than at release admission. A newer run cancels the older.
 on:
-  push:
-    branches:
-      - main
+  # One start for every merge of the last hour (`main-checks.yml`).
+  repository_dispatch:
+    types: [check-main]
   workflow_dispatch:
 
 permissions:
