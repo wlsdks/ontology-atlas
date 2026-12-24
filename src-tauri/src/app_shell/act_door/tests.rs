@@ -3,7 +3,7 @@ use std::sync::mpsc;
 use std::thread::{sleep, spawn};
 use std::time::{Duration, Instant};
 
-use act_door::{Door, Drained, Turns};
+use act_door::{Claim, Door, Drained, Turns};
 use atlas_contract::DoorCode;
 use serde_json::json;
 
@@ -18,14 +18,14 @@ const SOON: Duration = Duration::from_millis(10);
 fn left_without_an_ending(data: &Path) -> usize {
     let copy = tempfile::tempdir().unwrap();
     std::fs::copy(data.join("acts.log"), copy.path().join("acts.log")).unwrap();
-    let next_start = Door::with_log_in(copy.path().to_path_buf());
+    let next_start = Door::with_log_in(copy.path().to_path_buf(), Turns::shared_with_nobody());
     next_start.unended().unwrap().len()
 }
 
 #[test]
 fn a_quit_waits_for_the_change_in_hand_and_begins_no_other() {
     let data = tempfile::tempdir().unwrap();
-    let door = Door::with_log_in(data.path().to_path_buf());
+    let door = Door::with_log_in(data.path().to_path_buf(), Turns::shared_with_nobody());
     let page = Acting::through(&door);
     let labels = page.labels();
     labels.hold(true);
@@ -50,7 +50,7 @@ fn a_quit_waits_for_the_change_in_hand_and_begins_no_other() {
 #[test]
 fn a_change_a_quit_cuts_off_costs_a_save_nothing_and_is_found_by_the_next_start() {
     let data = tempfile::tempdir().unwrap();
-    let door = Door::with_log_in(data.path().to_path_buf());
+    let door = Door::with_log_in(data.path().to_path_buf(), Turns::shared_with_nobody());
     let page = Acting::through(&door);
     page.labels().hold(true);
     let press = page.press(&page.offer("Emma", None));
@@ -82,7 +82,7 @@ fn a_quit_waits_for_a_save_when_no_act_runs() {
 #[test]
 fn an_act_and_a_save_that_both_hang_hold_a_quit_until_one_moment() {
     let data = tempfile::tempdir().unwrap();
-    let door = Door::with_log_in(data.path().to_path_buf());
+    let door = Door::with_log_in(data.path().to_path_buf(), Turns::shared_with_nobody());
     let page = Acting::through(&door);
     page.labels().hold(true);
     let press = page.press(&page.offer("Emma", None));
@@ -108,7 +108,7 @@ fn an_act_and_a_save_that_both_hang_hold_a_quit_until_one_moment() {
 #[test]
 fn a_press_after_a_quit_began_changes_nothing_and_leaves_no_line() {
     let data = tempfile::tempdir().unwrap();
-    let door = Door::with_log_in(data.path().to_path_buf());
+    let door = Door::with_log_in(data.path().to_path_buf(), Turns::shared_with_nobody());
     let page = Acting::through(&door);
     let offered = page.offer("Emma", None);
     let mut while_agents_end = None;
@@ -128,9 +128,11 @@ fn a_press_after_a_quit_began_changes_nothing_and_leaves_no_line() {
 fn a_quit_closes_and_waits_for_the_turns_of_the_whole_app() {
     let app = tauri::test::mock_app();
     let door = of(app.handle());
-    let turn = Turns::of_the_app().wait([]).unwrap();
+    let folder = tempfile::tempdir().unwrap();
+    let [held, asked] = [(); 2].map(|()| [Claim::repository(folder.path())]);
+    let turn = Turns::of_the_app().wait(held).unwrap();
     assert_eq!(finish_work(&door, SOON).changes, Drained::SomeStillRun);
-    let next = spawn(|| Turns::of_the_app().wait([]).map(drop));
+    let next = spawn(|| Turns::of_the_app().wait(asked).map(drop));
     assert_eq!(next.join().unwrap(), Err(DoorCode::AppClosing));
     drop(turn);
     assert_eq!(finish_work(&door, LIMIT), CutShort::NOTHING);

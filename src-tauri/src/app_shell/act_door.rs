@@ -12,14 +12,14 @@ use crate::blocking;
 mod tests;
 
 pub(crate) fn of<R: Runtime>(app: &AppHandle<R>) -> Door {
-    let door = match app.path().app_data_dir() {
-        Ok(folder) => Door::with_log_in(folder),
+    let turns = Turns::of_the_app();
+    match app.path().app_data_dir() {
+        Ok(folder) => Door::with_log_in(folder, turns),
         Err(error) => {
             log::warn!("no folder for the act log, so every act is refused: {error}");
-            Door::default()
+            Door::without_a_log(turns)
         }
-    };
-    door.sharing(Turns::of_the_app())
+    }
 }
 
 /// What still ran when a quit stopped waiting.

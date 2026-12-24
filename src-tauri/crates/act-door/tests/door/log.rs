@@ -120,7 +120,7 @@ fn a_door_without_a_place_for_its_log_offers_and_carries_out_nothing() {
         door: Door::default(),
         world,
         data: data.path().to_path_buf(),
-        turns: Turns::default(),
+        turns: Turns::shared_with_nobody(),
     };
     let offer = atlas.offer(1, "add");
     assert_eq!(atlas.pressed(&offer), Err("cannot-record"));

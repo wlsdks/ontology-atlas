@@ -45,7 +45,7 @@ struct Pressing<'door> {
     id: OfferId,
     answer: Result<Arc<[Ended]>, DoorCode>,
     /// Dropped last, once the answer is there.
-    _turn: Turn,
+    turn: Turn,
 }
 
 impl Drop for Pressing<'_> {
@@ -61,20 +61,19 @@ fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl Default for Door {
     fn default() -> Self {
-        Self::of(None, Turns::default())
+        Self::without_a_log(Turns::shared_with_nobody())
     }
 }
 
 impl Door {
-    pub fn with_log_in(folder: PathBuf) -> Self {
-        Self::of(Some(folder), Turns::default())
+    /// Its presses and whoever takes a turn of `turns` wait for each other.
+    pub fn with_log_in(folder: PathBuf, turns: Turns) -> Self {
+        Self::of(Some(folder), turns)
     }
 
-    /// Said before the first offer: its presses and whoever takes a turn of `turns` wait for each
-    /// other.
-    #[must_use]
-    pub fn sharing(self, turns: Turns) -> Self {
-        Self::of(self.0.log_folder.clone(), turns)
+    /// Every press is refused.
+    pub fn without_a_log(turns: Turns) -> Self {
+        Self::of(None, turns)
     }
 
     fn of(log_folder: Option<PathBuf>, turns: Turns) -> Self {
@@ -121,8 +120,8 @@ impl Door {
             act: A::NAME,
             claims: claims.into(),
             made_at: Instant::now(),
-            run: Box::new(move |door, on_step| {
-                make_changes::<A, P>(door, &performer, id, &targets.0, on_step)
+            run: Box::new(move |door, turn, on_step| {
+                make_changes::<A, P>(door, turn, &performer, id, &targets.0, on_step)
             }),
         };
         self.forget_the_old(offer.made_at);
@@ -143,25 +142,30 @@ impl Door {
         self.with_log(|_| Ok(()))?;
         let pressed_at = Instant::now();
         self.forget_the_old(pressed_at);
-        let claims = self.desk().claims_of(act, id, pressed_at);
-        let turn = claims.map(|claims| self.0.turns.wait(claims)).transpose();
-        let found = self.desk().begin(act, id, pressed_at, turn)?;
+        let found = self.desk().take(act, id, pressed_at)?;
         let answer = match found {
             Found::Begun(answer) => answer,
-            Found::Begins { run, answer, turn } => {
-                let mut pressing = Pressing {
-                    door: self,
-                    id,
-                    answer: Err(DoorCode::AtlasDefect),
-                    _turn: turn,
-                };
-                pressing.answer = Ok(run(self, on_step));
-                let_go(run);
-                drop(pressing);
+            Found::Begins { offer, answer } => {
+                // Nobody forgets an offer that is in hand here, however long this takes.
+                match self.0.turns.wait(Arc::clone(&offer.claims)) {
+                    Ok(turn) => self.run(id, offer, turn, on_step),
+                    Err(refused) => self.desk().put_back(id, offer, refused),
+                }
                 answer
             }
         };
         Ok(answer.wait().clone()?)
+    }
+
+    fn run(&self, id: OfferId, offer: Offer, turn: Turn, on_step: &OnStep) {
+        let mut pressing = Pressing {
+            door: self,
+            id,
+            answer: Err(DoorCode::AtlasDefect),
+            turn,
+        };
+        pressing.answer = Ok((offer.run)(self, &pressing.turn, on_step));
+        let_go(offer);
     }
 
     fn forget_the_old(&self, now: Instant) {
