@@ -249,4 +249,11 @@ test("a request pressed on the map takes the dock from a fix, whose door still l
 
   await page.getByText("Show the running fix").click();
   await expect(chat.getByRole("textbox")).toHaveValue(FOLLOW_UP);
+  await page.getByTestId("analysis-workbench-close").click();
+  await expect(chat).toBeHidden();
+  // The status gives its place to the inspector while the lens shows one.
+  await page.getByTestId("workarounds-chip").click();
+  await page.getByTestId("agent-activity-status-trigger").click();
+  await page.getByTestId("agent-activity-open-work").click();
+  await expect(chat.getByRole("textbox"), "the status speaks of the fix at work, not of the map's own conversation").toHaveValue(FOLLOW_UP);
 });

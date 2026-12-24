@@ -176,7 +176,7 @@ describe('a card that waits while its page is gone', () => {
 
   function arrive(over: Partial<Parameters<typeof useReturningConversation>[0]>) {
     const open = vi.fn();
-    renderHook(() => useReturningConversation({ codingAgentFolder: '/shop', builtInFolder: '/shop', open, ...over }));
+    renderHook(() => useReturningConversation({ codingAgentFolder: '/shop', builtInFolder: '/shop', isCodingDockOpen: false, open, ...over }));
     return open.mock.calls;
   }
 
@@ -189,7 +189,7 @@ describe('a card that waits while its page is gone', () => {
   it('is not closed by a coding agent whose card waits on the same screen', async () => {
     render(keeper());
     chatWaits.open('s:1', { agent: 'Claude', folderName: 'shop', folderRoot: '/shop', since: 1, door: DESTINATION_ADDRESS.map });
-    expect(arrive({})).toEqual([['coding']]);
+    expect(arrive({})).toEqual([['coding', 'waits']]);
     await leaveWithCard();
     expect(arrive({})).toEqual([['built-in']]);
   });

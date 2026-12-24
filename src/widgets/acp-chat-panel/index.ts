@@ -6,6 +6,7 @@ export { AcpChatPanelKeeper } from './ui/AcpChatPanelKeeper';
 export { useIsHeldBack } from './ui/KeptPanelSeat';
 export { LeftCommands } from './ui/LeftCommands';
 export { useScreenWords } from './model/folder-busy';
+export { useWorkingConversation } from './model/use-working-conversation';
 export { keptWaitingRuntimeId, stopConversationTurn } from './model/kept-panels';
 export { waitingRequestControl } from './model/waiting-request';
 export { nextRequestNonce } from './model/request-nonce';

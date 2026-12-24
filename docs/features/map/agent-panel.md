@@ -18,6 +18,12 @@ that button as the return target, including pointer activation on macOS WebKit.
 Closing the dock restores focus there so Enter can reopen it without navigating
 from the start of the map.
 
+The map's dock is as it was left while the app runs: open, it is open again on
+coming back from another screen or folder, with focus left where the person is;
+closed by the person, it stays closed. Then the status in the map's top row says
+that an agent works, and the row it opens leads to that conversation, a fix's
+included. For an agent at work outside this app the row is only read.
+
 #### Changed this conversation (2026-11-29, desktop app only)
 Before an agent turn starts, the app copies the folder's Markdown and its two
 binding files into its own data folder (`src-tauri/crates/agent-undo`). After

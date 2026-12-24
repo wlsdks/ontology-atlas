@@ -1,5 +1,6 @@
 export {
   seatAsker,
+  seatConversation,
   useDockForFix,
   useFixChecksUnderWay,
   useMapRequestTakesDock,

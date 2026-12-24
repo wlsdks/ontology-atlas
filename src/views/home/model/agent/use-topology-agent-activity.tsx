@@ -138,5 +138,7 @@ export function useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeCon
     },
     [acpHeartbeatStore, acpRuntimeId, gitVaultPath, holdsHeartbeatRef, refreshVault, setAcpTurnActivityFrame],
   );
-  return { acpLiveWork, acpTurnStartedAtRef, acpMcpServers, handleAcpTurnActivityChange, handleAcpWorkReceipt };
+  /** The conversation the status speaks of, by the name it tells its turn under; null between turns. */
+  const workingConversation = useCallback(() => [...turnsRef.current.keys()].at(-1) ?? null, []);
+  return { acpLiveWork, workingConversation, acpTurnStartedAtRef, acpMcpServers, handleAcpTurnActivityChange, handleAcpWorkReceipt };
 }

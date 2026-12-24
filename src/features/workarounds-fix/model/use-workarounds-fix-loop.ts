@@ -156,6 +156,13 @@ function handlers(fixId: string, stage: FixStage) {
   return held;
 }
 
+/** Before the map's dock opens to the conversation `key`: a fix's own takes it, and any other takes it from a fix. */
+export function seatConversation(key: string): void {
+  const run = fixRuns.read().runs.find(({ conversations }) => Object.values(conversations).some((held) => held.key === key));
+  if (run) fixRuns.show(run.branch);
+  else fixRuns.hide();
+}
+
 function drawn(run: FixRun, stage: FixStage): DrawnFixConversation | null {
   const conversation = run.conversations[stage];
   return conversation ? { conversation, branch: run.branch, ...handlers(run.branch, stage) } : null;
