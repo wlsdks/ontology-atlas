@@ -16,7 +16,7 @@ try {
   if (SHELL_TOOLS.has(tool)) reason = refusal(String(input?.command ?? input?.cmd ?? ''), { folder: path.resolve(cwd, input?.workdir ?? '') });
 } catch (error) {
   // A guard that cannot read its input refuses instead of letting the call through.
-  reason = `The call could not be read: ${error.message}.`;
+  reason = `The call could not be read: ${error instanceof RangeError ? 'its brackets or quotes are nested too deep' : error.message}.`;
 }
 if (reason) {
   const entry = process.env.ATLAS_HOOK_ENTRY || `.claude/hooks/${guard.hook}`;

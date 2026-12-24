@@ -5,7 +5,7 @@
 const SPACE = '[^\\S\\n]';
 const START = `(?:^|(?:&&|\\|\\||;|\\|)${SPACE}+)`;
 const GIT = `${START}git(?:${SPACE}+-[Cc]${SPACE}+[^\\s;|&]+)*${SPACE}+`;
-const ARGS = `(?:${SPACE}+[^;|&\\n]*)?`;
+const ARGS = `(?:${SPACE}[^;|&\\n]*)?`;
 const GH = `(?:^|[^A-Za-z0-9_-])gh${SPACE}+`;
 const pattern = (source) => new RegExp(source, 'm');
 

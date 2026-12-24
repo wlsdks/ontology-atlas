@@ -21,17 +21,25 @@ into words, but a comment or a loop hid six more.
 
 One reader splits a command into the programs it starts and the words each one gets. It looks through
 quotes, wrappers, `bash -c`, pipes into a shell and here-documents. All three guards and the guard
-for web pages use it. The old patterns stay beneath it, so nothing they refused can pass. The code is
-in `scripts/lib/guards/`.
+for web pages use it. For Git and merging the old patterns stay beneath it. The publish guard has no
+such floor, and a review found a line that passed only there: after `x=$((1<<2))` the reader took the
+rest for a here-document. Now what opens and never ends is read as commands. The code is in
+`scripts/lib/guards/`.
 
 The Git guard also follows `cd` and reads the folder's repository and branch. So it refuses switching
-our hooks off through Git's settings, and a plain `git push` while `main` is checked out.
+our hooks off through Git's settings, and a plain `git push` while `main` is checked out. Where a `cd`
+perhaps did not run, it judges the command for every folder it could be in.
+
+A guard that is late does not guard: the host then runs the command. So each one refuses a command
+that takes too much to read, and the hook refuses when no answer comes within 5 seconds.
 
 ## What it saved
 
-All 20 spellings are refused. On more than 57,000 commands recorded in this repository's agent sessions, none
-that was refused before passes now. 24 more are refused: 15 resets, pushes to `main` and package
-builds, and 9 that switch hooks off in a scratch repository. One guard starts in 35 to 45 ms instead of 111 to 154 (the middle of
+All 20 spellings are refused. On 215,671 commands recorded in this repository's agent sessions, none
+that was refused before passes now. 60 more are refused: 33 plain pushes that could be from `main`,
+15 resets, pushes to `main` and package builds, 11 that switch hooks off in a scratch repository, and
+one too tangled to follow. We also ran 10,000 made-up commands with a harmless program in bash, zsh
+and dash. The reader saw every one of its 34,244 starts. One guard starts in 35 to 45 ms instead of 111 to 154 (the middle of
 40 starts, twice, on a busy Mac with 18 cores), because it starts one program and not five or more.
 
 ## What we compared it with
@@ -41,8 +49,9 @@ better reader in JavaScript was already in use.
 
 ## What it can miss, and when to go back
 
-A program that starts Git itself, a command typed into another terminal, and a folder or a name only the
-shell knows. Look again if it refuses a command that only mentions one.
+A program that starts Git itself, a command typed into another terminal, a name only the shell knows,
+and an alias already in Git's settings. The bash of macOS ends `$(` at the first pattern of a `case`
+inside it; the guard reads such a line as newer shells do. Look again if it refuses a command that only mentions one.
 
 ## Where the idea came from
 
