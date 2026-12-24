@@ -16,7 +16,9 @@ or clearing removes the recoverable text. A request the app prepares goes into t
 person's own words wait in one line above it, come back once it is sent or cleared, and **Add now**
 puts them after it. The map's coding-agent and built-in panels share that box, and only the open one
 writes it. The request itself ends with its screen or folder, inside its originating review context;
-what the person wrote into it is kept as their own words. Restoring text never sends it. Opening the dock from the map Agent button records
+what the person wrote into it is kept as their own words. Restoring text never sends it. A press that
+sends, approves or starts something answers only the first press of a click, so a double click on what
+stood there before spends nothing. Opening the dock from the map Agent button records
 that button as the return target, including pointer activation on macOS WebKit.
 Closing the dock restores focus there so Enter can reopen it without navigating
 from the start of the map.

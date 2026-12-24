@@ -2,6 +2,7 @@ import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
 import type { HarnessImproveKind, HarnessImproveProposal, HarnessImproveWriteError } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { cn } from '@/shared/lib/cn';
+import { firstPress } from '@/shared/lib/first-press';
 import { Button } from '@/shared/ui';
 
 import { forYouWaitingSince, waitAge, type ForYouHarnessRow, type ForYouRow } from '../model/for-you-row';
@@ -93,9 +94,7 @@ export function ProposalStage({ row, nowMs, onOpen, onNotNow, onKeep, keepState,
                   busy={keepState.keeping !== null}
                   busyLabel={tForm('saving')}
                   // The press keeps the proposal this button was drawn for; a double click's second press keeps nothing.
-                  onClick={(event) => {
-                    if (event.detail <= 1) onKeep(proposal);
-                  }}
+                  onClick={firstPress(() => onKeep(proposal))}
                 >
                   {t('action.keep')}
                   <KeyMark>↵</KeyMark>

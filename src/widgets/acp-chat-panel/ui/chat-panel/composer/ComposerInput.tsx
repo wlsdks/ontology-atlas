@@ -97,7 +97,7 @@ export function ComposerInput({
           if (e.key !== 'Enter') return;
           if (e.shiftKey) return;
           e.preventDefault();
-          submit();
+          if (!e.repeat) submit();
         }}
       />
 

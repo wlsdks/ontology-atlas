@@ -484,6 +484,21 @@ describe('chat panel: a seated request stands as only a readable sentence, and t
     else expect(screen.queryByTestId('chat-words-aside')).toBeNull();
   });
 
+  it.each(['a double click on Send', 'Enter held down'])('sends the request alone on %s, though half a sentence takes its place at once', async (how) => {
+    const draftStore = createChatDraftStore(null);
+    draftStore.write({ box: { ...EMPTY_BOX, draft: 'Which parts of checkout' }, prefillNonce: null });
+    render(<AcpChatPanel resumeLatest={false} runtimeId="codex-acp" runtimeLabel="Codex" vaultRoot="/vault" prefillRequest={{ text: SEATED, nonce: 1 }} draftStore={draftStore} />);
+    if (how === 'Enter held down') {
+      fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+      fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter', repeat: true });
+    } else {
+      fireEvent.click(screen.getByTestId('acp-chat-send'), { detail: 1 });
+      fireEvent.click(screen.getByTestId('acp-chat-send'), { detail: 2 });
+    }
+    expect(screen.getByTestId('acp-starting-held')).toHaveTextContent(LEAD);
+    expect(screen.getByRole('textbox')).toHaveValue('Which parts of checkout');
+  });
+
   it('gives half a sentence back once the request seated over it was sent, and not to the agent with it', async () => {
     const draftStore = createChatDraftStore(null);
     draftStore.write({ box: { ...EMPTY_BOX, draft: 'Which parts of checkout' }, prefillNonce: null });
