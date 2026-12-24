@@ -67,7 +67,7 @@ reader cannot tell which test is the proof. (b) Everything through the top (brow
 and a failure names a screen, not a rule. (c) Chosen: the layer decides, so the dependency rule
 and the test style say the same thing. A rule crate cannot name a clock, so it needs no fake one.
 *Held by.* The lint files of each kind (a rule crate cannot name `Clock`; a service crate cannot
-name a file or a program), and for the page ratchet R15.
+name a file or a program).
 
 ### 2.2 Per joint
 
@@ -96,41 +96,10 @@ test: "[R-TEST-2] joint `turn socket to tool server` names no suite".
 
 ## 3. One fake of Rust for the page, and examples
 
-**R-TEST-3. Each operation commits at least one example of its output and one of every failure
-variant. The page has one fake, `fakeOperation`, and it answers the example unless a test gives
-another typed reply.**
-
-```rust
-// crates/machine-facts/src/operations/listening_ports_tests.rs
-pub(crate) fn examples() -> Examples<ListeningPorts> {
-    Examples::new()
-        .output("two-ports", vec![PortRow { port: 5173, held_by: key(500) }, PortRow { port: 3000, held_by: key(501) }])
-        .failure("process-gone", ListeningPortsFailure::ProcessGone { process: key(999) })
-}
-```
-
-```ts
-// src/shared/contract/machine-facts.examples.ts   GENERATED, never edited
-export const listeningPortsExample = {
-  "two-ports": { kind: "ok", value: [{ port: 5173, heldBy: "pk_500_…" }, { port: 3000, heldBy: "pk_501_…" }] },
-  "process-gone": { kind: "failed", failure: { code: "process-gone", class: "changed", retry: { kind: "never" }, details: { process: "pk_999_…" }, requestId: "…" } },
-} satisfies Examples<"listening_ports">;
-
-// a page test
-await fakeOperation(page, "listening_ports");                           // answers the first example
-await fakeOperation(page, "listening_ports", listeningPortsExample["process-gone"]);
-```
-
-*Why.* (a) Hand-written replies, as in about a hundred files today: nothing ties them to Rust, so a
-renamed field leaves every page test green and the screen empty. (b) A schema check of each
-hand-written reply: it proves the shape, not that serde really sends it. (c) Chosen: the example is
-serialised by the same code that answers a real call, and `satisfies` makes the generated
-TypeScript type judge it, so one file proves both directions. A failure example for every variant
-means every failure sentence can be seen on a screen in a test.
-*Held by.* The domain's generator test: "[R-TEST-3] `ListeningPortsFailure::ProcessGone` has no
-example: add `.failure(\"process-gone\", …)` to `examples()`". Ratchet R15 counts hand-written
-replies for an operation outside `fakeOperation` (N27 today's count) and only falls. An operation
-with no fake answer still fails as today: `unstubbed native command: <name>`, now the one message.
+**R-TEST-3. Withdrawn: the generated types already refuse a wrong fake when the page's tests compile, so
+a committed example of each output and failure would prove what the compiler proves.** The page has one
+fake, `fakeOperation`, whose reply has the operation's generated type. An operation with no fake answer
+still fails as today: `unstubbed native command: <name>`, now the one message.
 
 **An act's test file also gives three scripted worlds**: before, after, and "the program that
 carries the effect is still running". The door suite runs every act through a crash after each

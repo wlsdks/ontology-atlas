@@ -17,6 +17,7 @@ pub(crate) const MAX_PROGRAMS: usize = 40;
 const NAME_MAX_CHARS: usize = 40;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ProgramSum {
     pub(crate) count: u32,
@@ -25,6 +26,7 @@ pub(crate) struct ProgramSum {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct OutsideProgram {
     pub(crate) name: PlainText,
@@ -34,11 +36,12 @@ pub(crate) struct OutsideProgram {
 
 /// A program under an agent program the page did not send is left out.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct OutsidePrograms {
     /// Largest memory first, at most 40.
     pub(crate) programs: Vec<OutsideProgram>,
-    /// Those past 40 as one sum; `None` when none.
+    /// Those past 40 as one sum; none when none.
     pub(crate) rest: Option<ProgramSum>,
 }
 

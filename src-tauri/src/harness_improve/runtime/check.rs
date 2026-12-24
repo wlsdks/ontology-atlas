@@ -539,13 +539,8 @@ pub(crate) fn run_check(runtime: &Runtime, key: &str, trigger: Trigger) -> Check
     let store = &runtime.store;
     let (state, settings, generation) = {
         let _guard = runtime.lock();
-        if store
-            .state(key)
-            .is_some_and(|state| state.pending_keep.is_some())
-        {
-            super::actions::settle_pending_locked(runtime, key);
-        }
-        let Some(mut state) = store.state(key) else {
+        super::actions::settle_pending_locked(runtime, key);
+        let Ok(Some(mut state)) = store.state(key) else {
             return CheckEnd::Skipped;
         };
         if state.notice_shown_at_ms.is_none() || !(env.granted)(Path::new(&state.root)) {
@@ -564,7 +559,7 @@ pub(crate) fn run_check(runtime: &Runtime, key: &str, trigger: Trigger) -> Check
         };
         state.check_started_at_ms = Some(env.clock.now_ms());
         state.due_at_ms = None;
-        if store.save_state(key, &state).is_err() {
+        if store.save_state(key, &mut state).is_err() {
             return CheckEnd::Skipped;
         }
         (state, settings, runtime.generation(key))
@@ -601,7 +596,7 @@ fn read(
     let homes = (env.homes)(&*env.fs);
     let found = find_sessions(&*env.fs, &homes, &root);
     let mut partial = found.partial.clone();
-    let ledger = store.ledger(key);
+    let ledger = store.ledger(key).map_err(|_| CheckEnd::Skipped)?;
 
     let present: Vec<(String, &FoundFile)> = found
         .files
@@ -797,11 +792,15 @@ fn commit(runtime: &Runtime, key: &str, generation: u64, read: CheckRead) -> Che
     if runtime.generation(key) != generation {
         return CheckEnd::Skipped;
     }
-    let Some(mut state) = store.state(key) else {
+    let (Ok(Some(mut state)), Ok(mut ledger), Ok(dismissed), Ok(previous)) = (
+        store.state(key),
+        store.ledger(key),
+        store.dismissed(key),
+        store.findings(key),
+    ) else {
         return CheckEnd::Skipped;
     };
     let now = env.clock.now_ms();
-    let mut ledger = store.ledger(key);
     for row in read.rows {
         ledger.sessions.retain(|old| old.id_hash != row.id_hash);
         ledger.sessions.push(row);
@@ -818,9 +817,9 @@ fn commit(runtime: &Runtime, key: &str, generation: u64, read: CheckRead) -> Che
         now_ms: now,
         sessions: ledger.sessions.clone(),
         keeps: ledger.keeps.clone(),
-        dismissed: store.dismissed(key),
+        dismissed: dismissed.into_inner().dismissed,
         load: read.load.clone(),
-        previous: store.findings(key),
+        previous: previous.map(confined_files::Kept::into_inner),
         overlap_peak,
     });
     for proposal in &mut findings.proposals {
@@ -885,9 +884,9 @@ fn commit(runtime: &Runtime, key: &str, generation: u64, read: CheckRead) -> Che
     state.waiting = read.waiting;
     state.checked_at_ms = Some(now);
     let saved = store
-        .save_ledger(key, &ledger)
-        .and_then(|()| store.save_findings(key, &findings))
-        .and_then(|()| store.save_state(key, &state));
+        .save_ledger(key, &mut ledger)
+        .and_then(|()| store.save_findings(key, findings))
+        .and_then(|()| store.save_state(key, &mut state));
     if let Err(error) = saved {
         (env.log)(&format!(
             "harness improve: check not saved ({:?})",

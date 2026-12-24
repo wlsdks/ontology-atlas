@@ -5,8 +5,9 @@ import test from 'node:test';
 
 import '../lib/test-git/own-git-config.mjs';
 import { suggestFocusedChecks } from '../lib/ci/focused-check-suggestions.mjs';
-import { RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
+import { CATALOGUE_CHECK_COMMAND, RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
 import { commandsForLane } from './run-ci-lane.mjs';
+import { suiteImportingAScript } from '../lib/import-graph/suite-importing-a-script.mjs';
 import { importClosure, readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
 import { siteDataProgramPath } from '../packaging/build-site-data.mjs';
 import { JOB_OF_OUTPUT } from './rust-impact.mjs';
@@ -142,7 +143,7 @@ test('the sharded affected run finds what imports a changed file, and only the f
 });
 
 test('code outside app and src runs every suite its importers reach', () => {
-  assert.equal(buildImpactPlan({ files: ['scripts/lib/desktop-release/release-secret-env.mjs'] }).lanes.unit.affected, true, 'a src suite imports this release script module');
+  assert.equal(buildImpactPlan({ files: ['scripts/lib/records/record-ledgers.mjs'] }).lanes.unit.affected, true, 'a src suite imports this script module');
   assert.equal(buildImpactPlan({ files: ['cli/package.json'] }).lanes.unit.affected, false, 'no src suite imports or reads it');
 });
 
@@ -152,9 +153,9 @@ test('a message part runs the suites importing the composed catalogue as a relat
 });
 
 test('a deleted file still imported somewhere runs the suites that import it by name', () => {
-  const unit = buildImpactPlan({ files: [], deletedFiles: ['scripts/lib/desktop-release/release-secret-env.mjs'] }).lanes.unit;
-  const stale = 'src/views/download/lib/release/release-facts.test.ts';
-  assert.ok(unit.extraCommands.some((command) => command.split(' ').includes(stale)));
+  const { script, suite } = suiteImportingAScript();
+  const unit = buildImpactPlan({ files: [], deletedFiles: [script] }).lanes.unit;
+  assert.ok(unit.extraCommands.some((command) => command.split(' ').includes(suite)), `${suite} imports ${script}`);
 });
 
 test('a filesystem-scanned UI file runs affected units and mapped e2e only', () => {
@@ -254,7 +255,7 @@ test('the plan says whether the program-size job runs, and the gates lane never 
   assert.deepEqual(gatesLaneCommands(full), full.filter((command) => command !== PROGRAM_SIZE_COMMAND));
   assert.deepEqual(
     gatesLaneCommands(full).filter((command) => compilesRust([command])),
-    ['cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory'],
+    ['cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory --test structure_rules'],
     'one small test crate, and never the release program, compiles among the gates',
   );
 });
@@ -386,7 +387,7 @@ test('the Rust lint is suggested for Rust changes, left out of every Linux lane,
       }
     }
   }
-  assert.deepEqual(NATIVE_TOOLCHAIN_COMMANDS, [RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND]);
+  assert.deepEqual(NATIVE_TOOLCHAIN_COMMANDS, [RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, CATALOGUE_CHECK_COMMAND]);
   assert.ok(
     !suggestFocusedChecks(['src/features/ontology-change-review/ui/OntologyChangeReview.tsx']).commands.some(
       (row) => row.command === RUST_LINT_COMMAND,

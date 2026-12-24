@@ -173,7 +173,6 @@
     "contract-node:tests/contract/security/acp-gate-safe-modes.contract.test.ts": 0.072,
     "contract-node:tests/contract/security/acp-permission-option-choice.contract.test.ts": 2.034,
     "contract-node:tests/contract/security/acp-runtime-gate.contract.test.ts": 0.066,
-    "contract-node:tests/contract/security/acp-session-scope.contract.test.ts": 0.05,
     "contract-node:tests/contract/security/acp-standing-approval.contract.test.ts": 0.069,
     "contract-node:tests/contract/security/agent-instruction-files.contract.test.ts": 0.175,
     "contract-node:tests/contract/security/connector-runtime-narrowing.contract.test.ts": 0.074,

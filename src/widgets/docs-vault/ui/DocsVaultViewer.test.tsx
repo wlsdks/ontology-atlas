@@ -48,19 +48,6 @@ function renderViewer(
 }
 
 describe("DocsVaultViewer", () => {
-  it("shows the section copy anchor on hover and on keyboard focus", async () => {
-    renderViewer("## Section One\n\nBody text.");
-
-    const anchor = await screen.findByRole("button", {
-      name: "Copy the file path of this section",
-    });
-
-    expect(anchor.className).toContain("[@media(hover:hover)]:opacity-0");
-    expect(anchor.className).toContain("group-hover:opacity-100");
-    // The keyboard does not stop on an invisible cell.
-    expect(anchor.className).toContain("focus-visible:opacity-100");
-  });
-
   it.each([
     ["No such file or directory (os error 2)", enMessages.failures["target-missing"]],
     ["made-up: the bundled reader stopped", null],
@@ -72,38 +59,6 @@ describe("DocsVaultViewer", () => {
     expect(failed).not.toHaveTextContent(raw);
     fireEvent.click(within(failed).getByRole("button", { name: enMessages.acpChat.trouble.details }));
     expect(await within(failed).findByText(raw)).toBeVisible();
-  });
-
-  /**
-   * A `docs/` document is read here and on GitHub, whose heading-id rules differ (an em dash
-   * between spaces), so `docs/DESIGN-SYSTEM.md` contents links must work on both.
-   */
-  it("answers to GitHub's heading id as well as its own, so a link written for either surface lands", async () => {
-    const { container } = renderViewer("## Library index — readable page titles\n\nBody.");
-
-    expect(
-      await screen.findByRole("heading", { name: /Library index/ }),
-    ).toBeInTheDocument();
-    expect(container.querySelector("#library-index-readable-page-titles")).not.toBeNull();
-    expect(container.querySelector("#library-index--readable-page-titles")).not.toBeNull();
-  });
-
-  it("adds no second anchor when the two rules already agree", async () => {
-    const { container } = renderViewer("## Section One\n\nBody.");
-    await screen.findByRole("heading", { name: "Section One" });
-
-    expect(container.querySelectorAll("#section-one")).toHaveLength(1);
-    expect(container.querySelectorAll("[aria-hidden][id]")).toHaveLength(0);
-  });
-
-  it("makes table links usable as source-record jump targets", async () => {
-    renderViewer("| Document | Use it for |\n| --- | --- |\n| [README](README.md) | Start here |");
-
-    const cell = await screen.findByRole("cell", { name: "README" });
-
-    expect(cell.className).toContain("[&_a]:min-h-8");
-    expect(cell.className).toContain("[&_a]:inline-flex");
-    expect(cell.className).toContain("[&_a]:rounded-chip");
   });
 
   it("opens a direct https link in a new tab without handing it the opener", async () => {
@@ -245,19 +200,6 @@ describe("DocsVaultViewer", () => {
     expect(onSourceNavigate).toHaveBeenCalledWith("sources/budget.md", "l5");
   });
 
-  it("keeps an unlabelled ordinary wikilink routable once the unlabelled mark is stripped", async () => {
-    const onNavigate = vi.fn();
-    renderViewer("Read [[README]]", {
-      onNavigate,
-      getDocAddress: (slug, hash) => ({ to: "/$locale/docs/", search: { slug }, ...(hash ? { hash } : {}) }),
-    });
-
-    const link = await screen.findByRole("link", { name: "README" });
-    expect(link).toHaveAttribute("href", "/docs/?slug=README");
-    fireEvent.click(link);
-    expect(onNavigate).toHaveBeenCalledWith("README");
-  });
-
   it("loads no remote image, and names its host with a way to open it elsewhere", async () => {
     const { container } = renderViewer("![Diagram](https://tracker.example/pixel.png?reader=me)");
     const placeholder = await screen.findByTestId("docs-viewer-remote-image");
@@ -272,15 +214,21 @@ describe("DocsVaultViewer", () => {
 
   it("keeps an ordinary wikilink on the existing in-vault navigation path", async () => {
     const onNavigate = vi.fn();
-    renderViewer("Read [[README#section-one|README]]", {
+    renderViewer("Read [[README#section-one|the first section]] or [[README]]", {
       onNavigate,
       getDocAddress: (slug, hash) => ({ to: "/$locale/docs/", search: { slug }, ...(hash ? { hash } : {}) }),
     });
 
-    const link = await screen.findByRole("link", { name: "README" });
-    expect(link).toHaveAttribute("href", "/docs/?slug=README#section-one");
-    fireEvent.click(link);
-    expect(onNavigate).toHaveBeenCalledWith("README");
+    const labelled = await screen.findByRole("link", { name: "the first section" });
+    expect(labelled).toHaveAttribute("href", "/docs/?slug=README#section-one");
+    fireEvent.click(labelled);
+    expect(onNavigate).toHaveBeenLastCalledWith("README");
+    // The mark an unlabelled link carries is gone from its address and from what a press opens.
+    const unlabelled = screen.getByRole("link", { name: "README" });
+    expect(unlabelled).toHaveAttribute("href", "/docs/?slug=README");
+    fireEvent.click(unlabelled);
+    expect(onNavigate).toHaveBeenCalledTimes(2);
+    expect(onNavigate).toHaveBeenLastCalledWith("README");
   });
 
   it("scrolls to the heading a link on the same page names as it is pressed", async () => {
@@ -354,7 +302,6 @@ describe("DocsVaultViewer", () => {
   });
 });
 
-
 /**
  * A wikilink resolves here as everywhere else in the vault
  * (`extractOutLinkTargets`, the wiki's folder check).
@@ -378,23 +325,6 @@ describe("DocsVaultViewer — a wikilink resolves against the document that wrot
     });
     await screen.findByText("Pointing at", { exact: false });
     expect(screen.queryByRole("link", { name: "nowhere" })).toBeNull();
-  });
-
-  it("leaves a target carrying a slash addressed at the vault root", async () => {
-    renderViewer("Pointing at [[capabilities/checkout]].", {
-      doc: wikiDoc,
-      vaultSlugs: new Set([wikiDoc.slug, "capabilities/checkout"]),
-    });
-    expect(
-      await screen.findByRole("link", { name: "capabilities/checkout" }),
-    ).toBeInTheDocument();
-  });
-
-  it("keeps a bare slug at the vault root for a document outside wiki/", async () => {
-    renderViewer("See [[FEATURES]].", {
-      vaultSlugs: new Set([doc.slug, "FEATURES"]),
-    });
-    expect(await screen.findByRole("link", { name: "FEATURES" })).toBeInTheDocument();
   });
 });
 

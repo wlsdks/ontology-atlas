@@ -30,6 +30,13 @@ describe('an answer in its row', () => {
     expect(standingOutcome(running, line(2), 1)).toBeNull();
   });
 
+  it('says a server ended whose port could not be checked, until its row reads another one', () => {
+    const unchecked = answer({ status: 'endedUnchecked' });
+    expect(standingOutcome(unchecked, null, 1)).toEqual({ status: 'endedUnchecked' });
+    expect(standingOutcome(unchecked, line(1), 1)).toEqual({ status: 'endedUnchecked' });
+    expect(standingOutcome(unchecked, line(2), 1)).toBeNull();
+  });
+
   it('leaves its row after a minute', () => {
     expect(standingOutcome(stopped, null, ANSWER_STANDS_MS - 1)).not.toBeNull();
     expect(standingOutcome(stopped, null, ANSWER_STANDS_MS)).toBeNull();

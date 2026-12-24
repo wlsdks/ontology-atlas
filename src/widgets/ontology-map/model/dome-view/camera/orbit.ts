@@ -1,5 +1,5 @@
 import { MOMENTUM_TAU_MS } from '../../motion-physics';
-import { DOME_PLANE, TAU, type DomeCoord, type DomeModel, type DomeViewKind } from '../dome-shapes';
+import { TAU, type DomeCoord, type DomeModel } from '../dome-shapes';
 
 /**
  * Neural's clusters are seen from well above, so neighbours stay apart at most turns
@@ -33,13 +33,17 @@ export const DOME_POSE_MS = 750;
 export const ORBIT_YAW_PER_PX = 0.0075;
 /** Lower than yaw so horizontal stays the primary axis. */
 export const ORBIT_PITCH_PER_PX = 0.005;
-const ORBIT_VEL_DECAY_PER_MS = Math.exp(-1 / MOMENTUM_TAU_MS);
 /**
  * Release projection (Designing Fluid Interfaces, WWDC18 803): compute the natural landing
- * from the release velocity, and only if it is already near a domain meridian re-aim the
+ * from the release velocity, and only if it is already near a domain's front re-aim the
  * deceleration there. The window stays narrow, or the app moves the place the person set.
  */
-export const ORBIT_SNAP_WINDOW_RAD = 0.14;
+const ORBIT_SNAP_WINDOW_RAD = 0.14;
+/**
+ * The most of its own length a coast is stretched or cut by. A target therefore always lies ahead,
+ * the way the hand was going, and a turn let go slowly, or a tilt with no turn in it, is left alone.
+ */
+const ORBIT_SNAP_COAST_SHARE = 0.5;
 
 export const ORBIT_DECAY_TRAVEL_MS = MOMENTUM_TAU_MS;
 
@@ -58,61 +62,34 @@ export function clampOrbitReleaseVelocity(velRadPerMs: number): number {
   return Math.max(-max, Math.min(max, velRadPerMs));
 }
 
-/** Depth after rotation is `r·sin(θ + yaw)`, minimal at θ + yaw = −π/2, so yaw = −π/2 − θ. */
-export function domeFacingYaws(model: DomeModel, kind: DomeViewKind = "domain"): number[] {
-  const out: number[] = [];
-  const planeR = DOME_PLANE[kind].r;
-  for (const coord of model.coords.values()) {
-    if (Math.abs(coord.py - DOME_PLANE[kind].y) > 1e-6) continue;
-    if (planeR <= 0) continue;
-    const theta = Math.atan2(coord.pz, coord.px);
-    out.push(-Math.PI / 2 - theta);
-  }
-  return out.sort((a, b) => a - b);
-}
-
-/** Candidates are 2π-periodic, so each folds to the equivalent angle nearest the landing. */
-export function snapOrbitLanding(
-  landing: number,
-  candidates: readonly number[],
-  windowRad = ORBIT_SNAP_WINDOW_RAD,
-): number | null {
-  let best: number | null = null;
-  let bestDist = Infinity;
-  for (const c of candidates) {
-    const turns = Math.round((landing - c) / TAU);
-    const near = c + turns * TAU;
-    const dist = Math.abs(near - landing);
-    if (dist < bestDist) {
-      bestDist = dist;
-      best = near;
-    }
-  }
-  return best !== null && bestDist <= windowRad ? best : null;
+/**
+ * The yaw that brings `coord` to the front, where its depth `r·sin(θ + yaw)` is least (θ + yaw = −π/2);
+ * null on the axis, where there is no bearing.
+ */
+function facingYaw({ px, pz }: DomeCoord): number | null {
+  return Math.hypot(px, pz) < 1e-6 ? null : -Math.PI / 2 - Math.atan2(pz, px);
 }
 
 /**
- * Derived as `τ = (target − yaw)/yawVel`, so the approach starts at the release velocity; a fixed τ
- * makes speed jump when the hand lifts. Clamped: too short teleports, too long never stops.
+ * Where a turn let go at `yaw` comes to rest with one of `domainIds` in front: the one nearest its
+ * natural landing, or null when none is near enough and the turn coasts to its own rest.
  */
-export const ORBIT_SNAP_TAU_MIN_MS = 90;
-/** Short enough that the worst case falls inside `ORBIT_SNAP_ARRIVE_RAD` within 2 s. */
-export const ORBIT_SNAP_TAU_MAX_MS = 320;
-
-/**
- * On the outer ring 1 px ≈ 0.008 rad; this is half. Exponential approach never arrives, so
- * without it the loop stays awake forever.
- */
-export const ORBIT_SNAP_ARRIVE_RAD = 0.004;
-
-export function orbitSnapTauMs(delta: number, yawVel: number): number {
-  if (Math.abs(yawVel) < 1e-9) return ORBIT_SNAP_TAU_MAX_MS;
-  const tau = delta / yawVel;
-  if (!Number.isFinite(tau) || tau <= 0) return ORBIT_SNAP_TAU_MAX_MS;
-  return Math.min(ORBIT_SNAP_TAU_MAX_MS, Math.max(ORBIT_SNAP_TAU_MIN_MS, tau));
+export function aimOrbitLanding({ coords }: DomeModel, domainIds: readonly string[], yaw: number, yawVel: number): number | null {
+  const landing = projectOrbitLanding(yaw, yawVel);
+  let reach = Math.min(ORBIT_SNAP_WINDOW_RAD, Math.abs(landing - yaw) * ORBIT_SNAP_COAST_SHARE);
+  let aimed: number | null = null;
+  for (const id of domainIds) {
+    const coord = coords.get(id);
+    const facing = coord === undefined ? null : facingYaw(coord);
+    if (facing === null) continue;
+    const target = domeNearestYawTurn(facing, landing);
+    const miss = Math.abs(target - landing);
+    if (miss < reach) [reach, aimed] = [miss, target];
+  }
+  return aimed;
 }
 
-/** Below this |yawVel| (rad/ms) the coast snaps to 0, or its tail never ends. */
+/** Below this |yawVel| (rad/ms) a coast ends, or its tail never does: under 0.0015 rad short of where it was going. */
 const ORBIT_VEL_EPS = 0.000005;
 
 /** Keeps it from collapsing to edge-on or plan view. */
@@ -132,9 +109,9 @@ export function resistDomePitch(pitch: number): number {
   return pitch;
 }
 
-/** Geometric decay per ms, so the feel is dt-independent. */
-export function decayOrbitVelocity(velRadPerMs: number, dtMs: number): number {
-  const v = velRadPerMs * Math.pow(ORBIT_VEL_DECAY_PER_MS, dtMs);
+/** Exponential decay, so the feel is dt-independent. */
+export function decayOrbitVelocity(velRadPerMs: number, dtMs: number, tauMs = MOMENTUM_TAU_MS): number {
+  const v = velRadPerMs * Math.exp(-dtMs / tauMs);
   return Math.abs(v) < ORBIT_VEL_EPS ? 0 : v;
 }
 
@@ -171,13 +148,10 @@ export function domeNearestYawTurn(target: number, current: number): number {
 }
 
 /**
- * Brings the node to the front, where depth `r·sin(yaw + θ)` is minimal (yaw + θ = −π/2),
- * the short way. A far-side node would otherwise grow under zoom yet stay hidden.
+ * Brings the node to the front the short way. A far-side node would otherwise grow under zoom yet
+ * stay hidden. On the axis there is no reason to rotate.
  */
 export function domeFocusYaw(coord: DomeCoord, currentYaw: number): number {
-  const r = Math.hypot(coord.px, coord.pz);
-  // On the axis there is no bearing and no reason to rotate.
-  if (r < 1e-6) return currentYaw;
-  const theta = Math.atan2(coord.pz, coord.px);
-  return domeNearestYawTurn(-Math.PI / 2 - theta, currentYaw);
+  const facing = facingYaw(coord);
+  return facing === null ? currentYaw : domeNearestYawTurn(facing, currentYaw);
 }

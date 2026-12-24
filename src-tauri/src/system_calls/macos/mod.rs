@@ -1,13 +1,7 @@
-//! macOS calls with no safe wrapper in a crate this app links: the kernel's process records
-//! (`libproc`), the host's memory and CPU counters (Mach), `sysctl`, a thread's quality of
-//! service, the random source, IOKit's accelerator statistics, and the Objective-C pieces the
-//! typed `objc2` crates do not cover. Every function here is safe to call; the `unsafe` stays
-//! inside it.
+//! macOS calls with no safe wrapper in a crate this app links: a thread's quality of service, the
+//! random source, and the Objective-C pieces the typed `objc2` crates do not cover. Every function
+//! here is safe to call; the `unsafe` stays inside it. What reads a process is `machine-calls`.
 
-pub(crate) mod accelerator;
-pub(crate) mod host;
-pub(crate) mod processes;
-pub(crate) mod program_arguments;
 pub(crate) mod title_bar;
 pub(crate) mod unseen_window;
 pub(crate) mod webview;

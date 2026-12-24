@@ -14,19 +14,22 @@ use crate::shown;
 /// The lines with no newer-build case yet, by the slice of `docs/architecture/migration.md` that
 /// gives them one. An entry goes with its case, and `the_allowance_only_shrinks` holds how many
 /// are left; none is added.
-pub const NO_CASE_YET: [(&str, &[&str]); 3] = [
+pub const NO_CASE_YET: [(&str, &[&str]); 5] = [
     ("S10", &["workshop-cleanup.log"]),
+    (
+        "S19",
+        &[
+            ".ontology-atlas/map-check-schedule.json",
+            ".ontology-atlas/rounds.json",
+        ],
+    ),
     (
         "S28",
         &[
             ".ontology-atlas/activity.jsonl",
-            ".ontology-atlas/agent-activity.json",
-            ".ontology-atlas/connectors.json",
             ".ontology-atlas/llm-audit.jsonl",
             ".ontology-atlas/map-check-result.json",
-            ".ontology-atlas/map-check-schedule.json",
             ".ontology-atlas/rounds-ledger.jsonl",
-            ".ontology-atlas/rounds.json",
         ],
     ),
     (
@@ -38,31 +41,10 @@ pub const NO_CASE_YET: [(&str, &[&str]); 3] = [
             ".ontology-atlas/map-analysis.jsonl",
             ".ontology-atlas/meaning-transitions/<record>.md",
             ".ontology-atlas/meaning-transitions/artifacts/<sha256>.artifact",
-            ".ontology-atlas/removed/<time>/<path>",
-            ".ontology-atlas/undone/<round>/<path>",
-            ".ontology-atlas/undone/<run>/<path>",
-            "agent-config/claude-acp/.atlas-signed-in-here",
-            "agent-undo/<vault key>/content/<number>.pack",
-            "agent-undo/<vault key>/content/index.txt",
-            "agent-undo/<vault key>/open-turn.json",
-            "agent-undo/<vault key>/vault-root",
-            "agent-undo/<vault key>/vault-scan.json",
-            "bin/<program>",
-            "bin/<program>.version",
-            "granted-source-roots.json",
-            "granted-vault-roots.json",
-            "harness-improve/<repository key>/dismissed.json",
-            "harness-improve/<repository key>/findings.json",
-            "harness-improve/<repository key>/ledger.json",
-            "harness-improve/<repository key>/state.json",
-            "harness-improve/<repository key>/versions/<time>-<number>-<name>",
-            "models/bge-m3/download/open-run.json",
-            "models/bge-m3/manifest.json",
-            "public-pr-copies/copies.json",
-            "public-pr-copies/lock",
             "source-briefing/.ontology-atlas/llm-audit.jsonl",
         ],
     ),
+    ("S30", &[".ontology-atlas/connectors.json"]),
 ];
 
 /// The build-per-folder case of the derived index: two builds keep two folders, so neither meets

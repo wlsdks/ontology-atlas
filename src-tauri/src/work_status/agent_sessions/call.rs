@@ -102,10 +102,10 @@ pub(crate) fn run_capped(
             break Err(CallFailure::Failed);
         }
         // Read without collecting the child, so its group keeps its number until it is killed.
-        match crate::child_process::signal::exit_uncollected(&child) {
+        match machine_calls::signal::exit_uncollected(&child) {
             // A child the program left holding the output keeps it open: its end is awaited
             // only until the same deadline.
-            Ok(Some(crate::child_process::signal::Exit::Code(0))) => {
+            Ok(Some(machine_calls::signal::Exit::Code(0))) => {
                 let left = deadline.saturating_duration_since(Instant::now());
                 break match output.take().or_else(|| received.recv_timeout(left).ok()) {
                     Some(bytes) if bytes.len() <= output_cap => Ok(bytes),
@@ -118,11 +118,8 @@ pub(crate) fn run_capped(
             _ => break Err(CallFailure::Failed),
         }
     };
-    // The group is the one `process_group(0)` made, named by the child's own pid.
-    let _ = crate::child_process::signal::signal_group(
-        child.id(),
-        crate::child_process::signal::Signal::KILL,
-    );
+    // The group is the one `process_group(0)` made for this child.
+    machine_calls::signal::kill_group(&child);
     let _ = child.wait();
     outcome
 }

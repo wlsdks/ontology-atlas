@@ -8,8 +8,10 @@ const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
 const CASE_TITLE = /^\s*(?:it|test)(?:\.(?!skip|todo|fixme|describe|step|use|beforeEach|afterEach|beforeAll|afterAll)\w+(?:\(.*?\))?)*\(\s*(["'`])(.+?)\1/gm;
 const RUST_CASE = /#\[(?:tokio::)?test\]\s*(?:#\[[^\]]*\]\s*)*(?:pub\s+)?(?:async\s+)?fn\s+(\w+)/g;
 const SWITCHED_OFF = /\b(?:it|test|describe)\.(?:skip|todo|fixme|only)\b|#\[ignore\b/;
-const SILENCED = /eslint-disable|@ts-(?:ignore|expect-error|nocheck)|#!?\[allow\(/;
+const SILENCED = /eslint-disable|@ts-(?:ignore|expect-error|nocheck)|#!?\[(?:cfg_attr\(.*\b)?(?:allow|expect)\(/;
 const ALLOWED_LIST = /(?:exceptions?|baseline|quarantine|known-differences)[^/]*\.json$|^tests\/contract\/ratchet-raises\//;
+/** Lists of names, one to a line, that only shrink: which name joined matters, not how many lines. */
+const LIST_OF_NAMES = /^(?:tests\/contract\/architecture\/wire-types\.json|src-tauri\/shrinking-lists\.toml)$/;
 const EXPECTATION = /\bexpect\(|\bassert|\b[A-Z_]*(?:MAX|MIN|LIMIT|BUDGET|TOLERANCE)[A-Z_]*\b/;
 const NUMBER = /(?<![\w.])-?\d[\d_]*(?:\.\d+)?/g;
 const GATE = /^(?:tests\/contract\/|\.githooks\/|\.github\/workflows\/|scripts\/lib\/check-rules\/|eslint\.config\.mjs$)/;
@@ -35,6 +37,18 @@ function movedNumbers(diff) {
   });
 }
 
+/** Each name of a TOML or JSON file of lists, with the list it stands on when that has a name. */
+function listedNames(text) {
+  const names = new Set();
+  let list = '';
+  for (const line of text.split('\n')) {
+    list = /^(\w+) = \[/.exec(line)?.[1] ?? list;
+    const name = /^\s*"(.*)",?\s*$/.exec(line)?.[1];
+    if (name) names.add(list ? `${name} (${list})` : name);
+  }
+  return names;
+}
+
 const countOf = (lines, pattern) => lines.filter((line) => pattern.test(line)).length;
 const times = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
@@ -54,6 +68,12 @@ export function weakenedChecks(files) {
       const silenced = countOf(diff.added, SILENCED) - countOf(diff.removed, SILENCED);
       if (silenced > 0) lines.push(`${path}: ${times(silenced, 'rule exception')} added`);
       if (isTest(path)) for (const { was, now } of movedNumbers(diff)) lines.push(`${path}: \`${was}\` is now \`${now}\``);
+    }
+    if (LIST_OF_NAMES.test(path) && after) {
+      const [was, now] = [listedNames(before ?? ''), listedNames(after)];
+      const joined = [...now].filter((name) => !was.has(name));
+      if (before === null) lines.push(`${path}: a new list of ${times(now.size, 'allowed case')}`);
+      else if (joined.length > 0) lines.push(`${path}: new on a list that only shrinks: ${joined.join(', ')}`);
     }
     if (ALLOWED_LIST.test(path) && after && diff.added.length > diff.removed.length) {
       lines.push(`${path}: the list of allowed cases grew by ${times(diff.added.length - diff.removed.length, 'line')}`);

@@ -63,7 +63,7 @@ pub(crate) struct MacGauge;
 impl Gauge for MacGauge {
     fn pressure(&self) -> Option<Pressure> {
         // `kern.memorystatus_vm_pressure_level` in `<sys/kern_memorystatus.h>`.
-        use crate::system_calls::macos::host::sysctl_number;
+        use machine_calls::macos::host::sysctl_number;
         match sysctl_number::<i32>(c"kern.memorystatus_vm_pressure_level") {
             Some(1) => Some(Pressure::Normal),
             Some(2) => Some(Pressure::Warning),
@@ -73,14 +73,14 @@ impl Gauge for MacGauge {
     }
 
     fn load_averages(&self) -> Option<(f64, f64)> {
-        crate::system_calls::macos::host::load_averages().map(|[one, five]| (one, five))
+        machine_calls::macos::host::load_averages().map(|[one, five]| (one, five))
     }
 
     fn logical_cores(&self) -> u32 {
         use std::sync::OnceLock;
         static CORES: OnceLock<u32> = OnceLock::new();
         *CORES.get_or_init(|| {
-            crate::system_calls::macos::host::sysctl_number::<i32>(c"hw.logicalcpu")
+            machine_calls::macos::host::sysctl_number::<i32>(c"hw.logicalcpu")
                 .and_then(|count| u32::try_from(count).ok())
                 .unwrap_or(1)
         })

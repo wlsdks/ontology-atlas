@@ -24,6 +24,9 @@ Needs input), and the waiting count stays on its tile.
   by kind: stopped agents first, then questions, documents to decide and
   memory proposals, and how long ago the oldest decision began when no agent
   is stopped and a row's source says when it began.
+- Nothing needs you now is said only after the documents, the Claude Code sessions and Harness have all
+  been read. While one is still being read and no row waits, the page shows its reading mark; when one
+  could not be read, a line names it and links to the screen that shows why.
 - From a concept's panel on the map, **Answer** opens this page with that concept's question chosen
   (`?concept=<slug>`, dropped from the address once the row is open).
 - Read the queue on the left, from the title bar to the window's foot, in four groups with their
@@ -237,6 +240,8 @@ Needs input), and the waiting count stays on its tile.
   a double click or a request that replaced another, no Allow for a cut command, a failed answer.
 - The same file, "Answering a question": the keys above, one send per press and none by Enter twice,
   held or mid-composition, each outcome's words, and both sides of a partly changed document.
+- `src/views/for-you/model/use-for-you-sources.test.tsx`: a repository that could not be read is a failed
+  read, one that is not there is nothing waiting, and Harness waits for the connected folder.
 - `src/views/for-you/model/answered-rows.test.ts` and `sent-answers.test.ts`: an answered question
   keeps its row and leaves the counts, and the draft leaves the field only when the document took it.
 - `tests/e2e/for-you-answers.spec.ts`: a stand-in agent that always says it is done while the

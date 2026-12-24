@@ -6,8 +6,8 @@ import { withoutNames } from '../../model/use-worktree-load';
 /** macOS counts memory in binary gigabytes, so a 64 GB Mac reads 64. */
 const BYTES_PER_GB = 1024 ** 3;
 const GB_PER_CELL = 4;
-/** A sample older than this is from before the page was hidden: samples come every five seconds. */
-const STALE_AFTER_MS = 15_000;
+/** Samples come every five seconds: one older than this is from before the page was hidden, or later ones were late. */
+export const STALE_AFTER_MS = 15_000;
 
 export interface MeterPart {
   key: string;

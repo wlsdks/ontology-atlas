@@ -2,11 +2,12 @@ import { act, cleanup, render } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { keptPanels } from '../model/kept-panels';
+import { folderHolder, keptPanels } from '../model/kept-panels';
+import { leaveRequests } from '../model/left-request';
 import { AcpChatPanelKeeper } from './AcpChatPanelKeeper';
 
-/** A body that starts its request's turn, then throws when asked. */
-const body = vi.hoisted(() => ({ crash: () => {} }));
+/** A body that starts its request's turn unless told not to, then throws when asked. */
+const body = vi.hoisted(() => ({ crash: () => {}, sends: true }));
 vi.mock('use-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('./AcpChatPanel', () => ({
   AcpChatPanelBody: (props: { onOpeningRequestSent?: (nonce: number) => void }) => {
@@ -14,7 +15,7 @@ vi.mock('./AcpChatPanel', () => ({
     const { onOpeningRequestSent } = props;
     useEffect(() => {
       body.crash = () => setBroken(true);
-      onOpeningRequestSent?.(7);
+      if (body.sends) onOpeningRequestSent?.(7);
     }, [onOpeningRequestSent]);
     if (broken) throw new Error('render crash');
     return <p>body drawn</p>;
@@ -24,6 +25,7 @@ vi.mock('./AcpChatPanel', () => ({
 afterEach(() => {
   cleanup();
   keptPanels.reset();
+  body.sends = true;
   vi.restoreAllMocks();
 });
 
@@ -44,4 +46,24 @@ it('gives nothing back when a panel throws after its request was sent and the ho
   expect(node).not.toHaveTextContent('body drawn');
   expect(unsent).not.toHaveBeenCalled();
   node.remove();
+});
+
+it('gives back a request it had yet to send when a panel throws, begins no run for it and lets go of the folder', async () => {
+  body.sends = false;
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  render(<AcpChatPanelKeeper />);
+  const props = { runtimeId: 'claude', runtimeLabel: 'Claude', vaultRoot: '/a', resumeLatest: false, parksTurns: 'chosen' as const, openingRequest: { text: 'find', nonce: 8 } };
+  await act(async () => document.body.appendChild(keptPanels.seat('library:/a:claude', props)));
+  await vi.waitFor(() => expect(document.body).toHaveTextContent('body drawn'));
+  await act(async () => body.crash());
+  const begin = vi.fn(() => () => {});
+  const giveBack = vi.fn();
+  await act(async () => {
+    leaveRequests({ keepKey: 'library:/a:claude', request: props.openingRequest, stay: () => ({ props, begin }), giveBack });
+    keptPanels.leave('library:/a:claude');
+  });
+  expect(giveBack.mock.calls.map(([waiting, reason]) => [waiting.text, reason])).toEqual([['find', 'alone']]);
+  expect(begin).not.toHaveBeenCalled();
+  expect(folderHolder('map:/a:claude', '/a')).toBeNull();
+  expect(keptPanels.read()).toEqual([]);
 });

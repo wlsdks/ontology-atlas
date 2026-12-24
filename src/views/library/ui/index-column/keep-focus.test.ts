@@ -46,9 +46,8 @@ describe("keepFocus", () => {
     second.focus();
     keepFocus(root, held());
     expect(document.activeElement).toBe(second);
-    const connected = held({ el: second });
-    document.body.focus();
-    keepFocus(root, connected);
-    expect(document.activeElement).not.toBe(root.querySelector("button"));
+    second.blur();
+    keepFocus(root, held({ el: second }));
+    expect(document.activeElement).toBe(document.body);
   });
 });

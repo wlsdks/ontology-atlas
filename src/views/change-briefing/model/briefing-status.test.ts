@@ -28,6 +28,7 @@ describe('briefingStatus', () => {
   it.each([
     ['no-source', 'noSource'],
     ['ungranted', 'sourceUngranted'],
+    ['ungranted-newer', 'sourceUngrantedNewer'],
     ['unreadable', 'sourceUnavailable'],
     ['git-refused', 'gitRefused'],
     ['not-repository', 'notRepository'],
@@ -46,6 +47,7 @@ describe('briefingStatus', () => {
   it('offers the folder choice only for a missing, ungranted or unreadable code folder', () => {
     expect(needsSourceChoice('noSource')).toBe(true);
     expect(needsSourceChoice('sourceUngranted')).toBe(true);
+    expect(needsSourceChoice('sourceUngrantedNewer')).toBe(true);
     expect(needsSourceChoice('notRepository')).toBe(true);
     expect(needsSourceChoice('gitRefused')).toBe(false);
   });
