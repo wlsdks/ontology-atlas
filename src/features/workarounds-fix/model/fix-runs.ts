@@ -1,3 +1,4 @@
+import { forgetChatDraft } from '@/shared/lib/agent-chat/chat-drafts';
 import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
 import { isSettingsRefusal } from '@/shared/lib/git/settings-refusal';
@@ -82,9 +83,14 @@ export interface ListedFix {
 
 interface FixRunsState {
   runs: readonly FixRun[];
-  /** The conversation the dock seats, or null for the map's own. */
+  /** The conversation the dock seats, or null for the map's own. Only a press changes it, or the fix's end. */
   shown: { fixId: string; stage: FixStage } | null;
+  /** A press asked for `shown` and no map has opened its dock for it yet. */
+  opensDock: boolean;
 }
+
+/** Where a conversation Atlas briefs goes: into the dock, as a press asks, or beside it, out of sight. */
+type Seat = 'dock' | 'outOfSight';
 
 type Listener = () => void;
 
@@ -97,6 +103,8 @@ export interface FixRunsStore {
   read: () => FixRunsState;
   subscribe: (listener: Listener) => () => void;
   start: (vaultRoot: string, placeId: PlaceId, shape: WorkaroundShape, agent: string) => Promise<void>;
+  /** The dock tells that a turn began in a fix conversation, whoever wrote its words. */
+  turnStarted: (fixId: string, stage: FixStage) => void;
   /** The dock tells how a fix conversation's turn ended. */
   turnEnded: (fixId: string, stage: FixStage, end: FixTurnEnd) => void;
   /** The dock tells the Stop of a fix conversation's running turn, or null once none runs. */
@@ -109,6 +117,8 @@ export interface FixRunsStore {
   checkAgain: (fixId: string, fix?: ListedFix) => void;
   show: (fixId: string) => void;
   hide: () => void;
+  /** The map opened its dock for the press that asked. */
+  dockOpened: () => void;
   /** Forgets a fix whose worktree is gone. */
   forget: (fixId: string) => void;
 }
@@ -137,7 +147,7 @@ export function createFixRunsStore({
   now?: () => number;
   bridge?: FixBridge;
 }): FixRunsStore {
-  let state: FixRunsState = { runs: [], shown: null };
+  let state: FixRunsState = { runs: [], shown: null, opensDock: false };
   const listeners = new Set<Listener>();
   const stops = new Map<string, () => void>();
   /** By conversation: the request its panel said it sent, whose turn has not begun to show a Stop. */
@@ -159,14 +169,15 @@ export function createFixRunsStore({
   const runOf = (fixId: string) => state.runs.find((run) => run.branch === fixId) ?? null;
   const update = (fixId: string, change: (run: FixRun) => FixRun) =>
     publish({ ...state, runs: state.runs.map((run) => (run.branch === fixId ? change(run) : run)) });
-  /** Seats the conversation in the dock: a conversation runs only once the dock has mounted it. */
-  const send = (fixId: string, stage: FixStage, cwd: string, text: string) => {
+  /** A conversation runs only once the map has mounted it, in its dock or out of sight. */
+  const send = (fixId: string, stage: FixStage, cwd: string, text: string, seat: Seat) => {
     const key = conversationKey(fixId, stage);
     nonce += 1;
     const conversation: FixConversation = { fixId, stage, key, cwd, request: { text, nonce: now() * 1000 + nonce, scopeKey: key } };
     publish({
+      ...state,
       runs: state.runs.map((run) => (run.branch === fixId ? { ...run, conversations: { ...run.conversations, [stage]: conversation } } : run)),
-      shown: { fixId, stage },
+      ...(seat === 'dock' ? { shown: { fixId, stage }, opensDock: true } : {}),
     });
   };
   const result = (fixId: string, verdict: FixVerdict) => {
@@ -201,6 +212,7 @@ export function createFixRunsStore({
       withdrawn.delete(key);
       endsAtOnce.delete(key);
       endsUnheard.delete(key);
+      forgetChatDraft(key);
     }
     steps.delete(fixId);
   };
@@ -223,7 +235,7 @@ export function createFixRunsStore({
       return conversation ? { ...run, conversations: { ...run.conversations, [stage]: { ...conversation, request: null } } } : run;
     });
 
-  const beginCheck = (fixId: string) => {
+  const beginCheck = (fixId: string, seat: Seat) => {
     deletions.dismiss(fixId);
     update(fixId, (run) => ({ ...run, phase: 'checking', verdict: undefined, isTaskLost: undefined, leftOut: undefined }));
     const isCurrent = nextStep(fixId);
@@ -236,7 +248,7 @@ export function createFixRunsStore({
           return;
         }
         update(fixId, (run) => ({ ...run, check: prepared.checkFiles.join(', ') }));
-        send(fixId, 'checking', prepared.baseWorktree, prepared.brief);
+        send(fixId, 'checking', prepared.baseWorktree, prepared.brief, seat);
       },
       (error: unknown) => {
         if (isCurrent()) result(fixId, checkFailed(error));
@@ -260,7 +272,7 @@ export function createFixRunsStore({
         forgetTurns(started.fixId);
         const run: FixRun = { placeId, shape, phase: 'working', agent, branch: started.fixId, startedAt: now(), conversations: {} };
         publish({ ...state, runs: [...others().filter((other) => other.branch !== started.fixId), run] });
-        send(started.fixId, 'fixing', started.worktree, started.brief);
+        send(started.fixId, 'fixing', started.worktree, started.brief, 'dock');
       } catch (error) {
         // Another fix of this place already runs: Git lists it, and the lens says so.
         const code = failureCodeOf(error);
@@ -272,6 +284,19 @@ export function createFixRunsStore({
         publish({ ...state, runs: [...others(), ...failed] });
       }
       onFixesChanged();
+    },
+    turnStarted(fixId, stage) {
+      const phase = runOf(fixId)?.phase;
+      if (stage !== 'fixing' || !phase || phase === 'working') return;
+      // The person writes to the agent themselves, so what is being checked, or was judged, changes again.
+      if (phase === 'checking') {
+        const stop = stops.get(conversationKey(fixId, 'checking'));
+        if (stop) stopUnheard(conversationKey(fixId, 'checking'), stop);
+        else withdraw(fixId, 'checking');
+      }
+      deletions.dismiss(fixId);
+      nextStep(fixId);
+      update(fixId, (run) => ({ ...run, phase: 'working', verdict: undefined, isTaskLost: undefined, startedAt: now() }));
     },
     turnEnded(fixId, stage, end) {
       const run = runOf(fixId);
@@ -287,7 +312,7 @@ export function createFixRunsStore({
         return;
       }
       if (end.ended === 'answered') {
-        beginCheck(fixId);
+        beginCheck(fixId, 'outOfSight');
         return;
       }
       if (end.ended === 'failed' && run.phase === 'working' && run.conversations.fixing?.request) {
@@ -330,13 +355,13 @@ export function createFixRunsStore({
       const reason = plainLine(sentence);
       update(fixId, (run) => ({ ...run, phase: 'working', verdict: undefined, isTaskLost: undefined, startedAt: now() }));
       if (held) {
-        send(fixId, 'fixing', held.cwd, reason);
+        send(fixId, 'fixing', held.cwd, reason, 'dock');
         return;
       }
       if (!fix) return;
       void bridge.workaroundFixTaskAgain(fix.vaultRoot, fixId).then((reply) => {
         if (!isCurrent()) return;
-        if (reply.kind === 'ok' && reply.value) send(fixId, 'fixing', fix.worktree, `${reply.value}\n${reason}`);
+        if (reply.kind === 'ok' && reply.value) send(fixId, 'fixing', fix.worktree, `${reply.value}\n${reason}`, 'dock');
         else update(fixId, (run) => ({ ...run, phase: 'result', verdict: taken.verdict, isTaskLost: true }));
       });
     },
@@ -358,20 +383,25 @@ export function createFixRunsStore({
       result(fixId, { kind: 'notRun', reason: 'noReport' });
     },
     checkAgain(fixId, fix) {
-      if (takeUp(fixId, fix)) beginCheck(fixId);
+      if (takeUp(fixId, fix)) beginCheck(fixId, 'dock');
     },
     show(fixId) {
       const run = runOf(fixId);
       if (!run) return;
-      const stage: FixStage = run.phase === 'checking' && run.conversations.checking ? 'checking' : 'fixing';
-      if (run.conversations[stage]) publish({ ...state, shown: { fixId, stage } });
+      const { fixing, checking } = run.conversations;
+      const stage: FixStage = checking && (run.phase === 'checking' || !fixing) ? 'checking' : 'fixing';
+      if (run.conversations[stage]) publish({ ...state, shown: { fixId, stage }, opensDock: true });
     },
     hide() {
-      if (state.shown) publish({ ...state, shown: null });
+      if (state.shown) publish({ ...state, shown: null, opensDock: false });
+    },
+    dockOpened() {
+      if (state.opensDock) publish({ ...state, opensDock: false });
     },
     forget(fixId) {
       forgetTurns(fixId);
-      publish({ runs: state.runs.filter((run) => run.branch !== fixId), shown: state.shown?.fixId === fixId ? null : state.shown });
+      const isShown = state.shown?.fixId === fixId;
+      publish({ runs: state.runs.filter((run) => run.branch !== fixId), shown: isShown ? null : state.shown, opensDock: state.opensDock && !isShown });
     },
   };
 }

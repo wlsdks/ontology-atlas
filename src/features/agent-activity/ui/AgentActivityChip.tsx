@@ -7,6 +7,7 @@ import { Link } from '@/shared/ui/routing/link';
 import { topologyFocusAddress } from '@/entities/project';
 import { CHROME_SEGMENT_COUNT_CLASS, ChromeDivider, ChromeGroup, ChromeSegment } from '@/shared/ui/controls/chrome-group';
 import { controlClass } from '@/shared/ui/control-class';
+import { RowButton } from '@/shared/ui/controls/controls';
 import { Surface } from '@/shared/ui/surfaces/surface';
 import { cn } from '@/shared/lib/cn';
 import { elapsedParts } from '@/shared/lib/agent-activity/elapsed';
@@ -33,6 +34,7 @@ export function AgentActivityChip({
   onOpenChange,
   onOpenNode,
   onOpenConversation,
+  onOpenWork,
 }: {
   /**
    * The way into the conversation, in the form the group needs: `entry` (the agent's word) while no
@@ -63,6 +65,8 @@ export function AgentActivityChip({
   onOpenNode?: (slug: string) => void;
   /** The todo tab's door for a waiting request: the allow/reject callback lives in `useAcpSession` and an ontology write is reviewed against a directional diff in the permission card, so a 352px popover is the wrong place to decide it. */
   onOpenConversation?: () => void;
+  /** Opens the conversation the status speaks of; not given for an agent at work outside this app. */
+  onOpenWork?: () => void;
 } = {}) {
   const t = useTranslations('agentActivity');
   const format = useFormatter();
@@ -211,6 +215,24 @@ export function AgentActivityChip({
     setRenderedSurface(surface);
     setOpenSurface(surface);
   };
+
+  const currentWork = (
+    <>
+      <span className="flex min-w-0 items-center justify-between gap-2">
+        <span className="min-w-0 truncate text-label text-[color:var(--color-text-primary)]">
+          {feed.agentName ?? t('unknownAgent')}
+        </span>
+        <span className="min-w-0 font-mono text-caption text-[color:var(--color-text-tertiary)]">
+          <AgentWorkFact text={feed.work.mode === 'live' ? phase ?? t('writing') : t('recentWriteShort')} />
+        </span>
+      </span>
+      {feed.work.summary ? (
+        <span className="mt-1.5 block text-label leading-label text-[color:var(--color-text-secondary)]">
+          {feed.work.summary}
+        </span>
+      ) : null}
+    </>
+  );
 
   const segments = (
     <>
@@ -398,19 +420,20 @@ export function AgentActivityChip({
             data-testid="agent-activity-current-work"
             className="min-h-0 overflow-y-auto px-3 py-3"
           >
-            <div className="flex min-w-0 items-center justify-between gap-2">
-              <span className="min-w-0 truncate text-label text-[color:var(--color-text-primary)]">
-                {feed.agentName ?? t('unknownAgent')}
-              </span>
-              <span className="min-w-0 font-mono text-caption text-[color:var(--color-text-tertiary)]">
-                <AgentWorkFact text={feed.work.mode === 'live' ? phase ?? t('writing') : t('recentWriteShort')} />
-              </span>
-            </div>
-            {feed.work.summary ? (
-              <p className="mt-1.5 text-label leading-label text-[color:var(--color-text-secondary)]">
-                {feed.work.summary}
-              </p>
-            ) : null}
+            {onOpenWork ? (
+              <RowButton
+                hoverSurface="lift"
+                data-testid="agent-activity-open-work"
+                title={t('openInConversation')}
+                className="flex-col items-stretch px-2 py-1.5"
+                onClick={() => {
+                  close(false);
+                  onOpenWork();
+                }}
+              >
+                {currentWork}
+              </RowButton>
+            ) : currentWork}
             <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1 text-caption leading-label">
               {feed.lastNode ? (
                 <>

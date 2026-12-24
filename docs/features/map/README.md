@@ -85,10 +85,14 @@ brief: the place, each workaround of that shape the commit holds there, and what
 counts as fixed. A place whose workarounds stand only in changes that are not
 committed starts no fix, and says so. **Stop** ends the turn that runs, or takes
 back a brief no turn has taken, and leaves **Discard the fix**; during the check it
-leaves **Check again** too. **Show the running fix** opens its conversation. What the agent may do there without a card is in
+leaves **Check again** too. **Show the running fix** opens its conversation. The
+dock keeps that conversation, with its answer and a half-typed sentence, when the
+turn ends; nothing but a press puts another in its place, and **Open the
+conversation** on the result leads back to it while Atlas runs. A sentence sent
+there after the result is work on the fix again, and its end is checked again. What the agent may do there without a card is in
 [the agent panel](agent-panel.md#fix-sessions-2026-12-20-desktop-app-only).
 When the turn ends Atlas recounts the worktree, and a second, fresh
-conversation runs the checks the fix added on the old code and on the new and
+conversation, out of sight until **Show the running fix**, runs the checks the fix added on the old code and on the new and
 reports one result line. A fix counts only when its workarounds are gone, it
 adds none, and an added check fails on the old code and passes on the new: the
 result then shows the count before and after, strikes the removed lines and

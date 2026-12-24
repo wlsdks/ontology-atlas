@@ -544,7 +544,8 @@
     "calmHeadline": "{count, plural, =0 {None left} other {# left}}, down from {peak, number} on {date}",
     "calmWatch": "A new one shows here the week it is added.",
     "shapeGone": "{count, number} gone in the fix",
-    "showRunningFix": "Show the running fix"
+    "showRunningFix": "Show the running fix",
+    "openConversation": "Open the conversation"
   },
   "agentWork": {
     "reading": "Reading",

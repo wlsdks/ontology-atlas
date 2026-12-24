@@ -30,7 +30,7 @@ export interface FixAreaActions {
   onOpenAgents?: () => void;
   onSeeChange?: (fixId: string) => void;
   onCheckAgain?: (fixId: string) => void;
-  /** Opens the dock on the conversation of a fix that runs. */
+  /** Opens the dock on the fix's conversation, while it runs and after. */
   onShowFix?: (fixId: string) => void;
 }
 
@@ -75,6 +75,12 @@ export function FixArea({
   const seeChange = actions.onSeeChange ? (
     <button type="button" className={actionClass(false)} onClick={() => actions.onSeeChange?.(fixId)}>
       {t('result.seeChange')}
+    </button>
+  ) : null;
+
+  const openConversation = actions.onShowFix && state.kind === 'run' && state.run.hasConversation ? (
+    <button type="button" data-testid="workarounds-open-conversation" className={actionClass(false)} onClick={() => actions.onShowFix?.(fixId)}>
+      {t('openConversation')}
     </button>
   ) : null;
 
@@ -124,6 +130,7 @@ export function FixArea({
         <Block testId="workarounds-run-stopped">
           <Line>{t('result.stopped', { branch: run.branch })}</Line>
           <Actions>
+            {openConversation}
             {seeChange}
             <Delete fixId={fixId} branch={branch} label={t('result.discard')} actions={actions} />
           </Actions>
@@ -185,7 +192,7 @@ export function FixArea({
   const agentName = state.kind === 'run' ? state.run.agent : (agent?.name ?? null);
   return (
     <>
-      <Verdict verdict={verdict} fixId={fixId} branch={branch} agentName={agentName} seeChange={seeChange} actions={actions} />
+      <Verdict verdict={verdict} fixId={fixId} branch={branch} agentName={agentName} seeChange={seeChange} openConversation={openConversation} actions={actions} />
       {state.kind === 'run' && state.run.isTaskLost ? (
         <Block testId="workarounds-task-lost">
           <Line live>{t('result.taskLost', { agent: state.run.agent })}</Line>
@@ -258,6 +265,7 @@ function Verdict({
   branch,
   agentName,
   seeChange,
+  openConversation,
   actions,
 }: {
   verdict: FixVerdict;
@@ -265,6 +273,7 @@ function Verdict({
   branch: string;
   agentName: string | null;
   seeChange: ReactNode;
+  openConversation: ReactNode;
   actions: FixAreaActions;
 }) {
   const t = useTranslations('topology.workarounds');
@@ -279,6 +288,7 @@ function Verdict({
         <Line>{t('result.checkHeld', { check: verdict.check })}</Line>
         <Quiet>{t('result.waitingMerge', { branch })}</Quiet>
         <Actions>
+          {openConversation}
           {seeChange}
           {discard}
         </Actions>
@@ -296,6 +306,7 @@ function Verdict({
               {t('result.checkAgain')}
             </button>
           ) : null}
+          {openConversation}
           {discard}
         </Actions>
       </Block>
@@ -320,6 +331,7 @@ function Verdict({
             {t('result.sendBack', { agent: agentName })}
           </button>
         ) : null}
+        {openConversation}
         {discard}
       </Actions>
     </Block>
@@ -418,7 +430,7 @@ function Delete({ fixId, branch, label, actions }: { fixId: string; branch: stri
     const { loss } = deletion;
     return (
       <Confirm
-        message={<WithPath text={t(`result.confirm.${loss.stands}`, { path: loss.worktree, branch })} path={loss.worktree} />}
+        message={<WithPath text={t(`result.confirm.${loss.stands}`, { path: loss.worktree, branch })} path={loss.worktree} shown={folderName(loss.worktree)} />}
         yes={t(`result.confirmYes.${loss.stands}`)}
         onYes={() => actions.onDelete(fixId)}
         onNo={() => actions.onKeep(fixId)}
@@ -512,10 +524,10 @@ function Loss({ loss }: { loss: FixWorktreeLoss }) {
 function Confirm({ message, yes, onYes, onNo, children }: { message: ReactNode; yes: string; onYes: () => void; onNo: () => void; children: ReactNode }) {
   const tEdit = useTranslations('conceptPanel.edit');
   return (
-    <div role="group" aria-label={yes} className="flex basis-full flex-col gap-2 rounded-[var(--chrome-radius-inner)] border border-[color:var(--map-panel-divider)] p-3">
+    <div role="group" aria-label={yes} className="flex min-w-0 basis-full flex-col gap-2 rounded-[var(--chrome-radius-inner)] border border-[color:var(--map-panel-divider)] p-3">
       <p className="text-label leading-label text-[color:var(--map-panel-text-secondary)]">{message}</p>
       {children}
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={onNo} autoFocus>
           {tEdit('cancel')}
         </Button>
@@ -528,8 +540,9 @@ function Confirm({ message, yes, onYes, onNo, children }: { message: ReactNode; 
 }
 
 /**
- * A sentence with a path in it: the path set in mono and allowed to break after each `/`, never at
- * a hyphen; `shown` writes it shorter (a folder's name) with the whole path on hover.
+ * A sentence with a path in it: the path set in mono and allowed to break after each `/`, and within
+ * a name only where that name is wider than the line; `shown` writes it shorter (a folder's name) with
+ * the whole path on hover.
  */
 function WithPath({ text, path, shown = path }: { text: string; path: string; shown?: string }) {
   const at = path ? text.indexOf(path) : -1;
@@ -546,7 +559,7 @@ function WithPath({ text, path, shown = path }: { text: string; path: string; sh
                 /<wbr />
               </>
             ) : null}
-            <span className="whitespace-nowrap">{part}</span>
+            <span className="inline-block max-w-full">{part}</span>
           </Fragment>
         ))}
       </span>

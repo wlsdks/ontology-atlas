@@ -53,8 +53,6 @@ interface Options {
   agentLabel: string | null;
   /** Opens the agent dock with Atlas's text about `folder` as the conversation's first message. */
   sendToAgent: (text: string, folder: string) => void;
-  /** Opens the agent dock on a fix's conversation already seated in it. */
-  openDock: () => void;
   /** A press whose command failed: the screen says so, since nothing else on the lens changes. */
   onFailed: (error: unknown) => void;
   /** Whether a blocking surface (the create composer, a permission card) holds the keyboard. */
@@ -97,7 +95,6 @@ export function useWorkaroundsLens({
   nodes,
   agentLabel,
   sendToAgent,
-  openDock,
   onFailed,
   keysBlocked,
 }: Options): WorkaroundsLensWiring {
@@ -248,10 +245,7 @@ export function useWorkaroundsLens({
           onSendBack: fixLoop.sendBack,
           onStop: fixLoop.stop,
           onCheckAgain: fixLoop.checkAgain,
-          onShowFix: (fixId) => {
-            fixLoop.show(fixId);
-            openDock();
-          },
+          onShowFix: fixLoop.show,
           deletions: fixLoop.deletions,
           onAskToDelete: fixLoop.onAskToDelete,
           onDelete: fixLoop.onDelete,

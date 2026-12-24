@@ -66,7 +66,7 @@ import { useLastPlaceWrites } from "../model/route-state/use-last-place";
 import { letsSecondPressThrough, SECOND_PRESS_CLASS } from "../model/second-press";
 import { useWorkaroundsLens } from "../model/workarounds/use-workarounds-lens";
 import { usePlaceReplacesList } from "../model/workarounds/use-place-replaces-list";
-import { useShownFixConversation } from "@/features/workarounds-fix";
+import { useDockForFix, useMapRequestTakesDock } from "@/features/workarounds-fix";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { useHomeWorkbenchController } from "../model/use-home-workbench-controller";
@@ -448,11 +448,10 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const { setFullDetailSlug } = topologyCanvasFocus;
   const gitVaultPath = topologyVaultReadModel.gitVaultPath;
   const failureSentence = useFailureSentence();
-  // A fix's conversation seated in the dock opens the dock, as a press on a fix asks.
-  const shownFixKey = useShownFixConversation()?.conversation.key ?? null;
-  useEffect(() => {
-    if (shownFixKey) openCodingAgent();
-  }, [shownFixKey, openCodingAgent]);
+  useDockForFix(acpRuntimeController.acpRuntime && gitVaultPath ? openCodingAgent : null);
+  useMapRequestTakesDock(vaultAgentPrefill?.nonce ?? null);
+  useMapRequestTakesDock(topologyAgentOrchestration.askPrefill?.nonce ?? null);
+  useMapRequestTakesDock(acpRuntimeController.agentOpeningRequest?.nonce ?? null);
   const { resolvedRealmSlug } = topologyGraphProjection;
   const showConcept = useCallback(
     (conceptId: string) => setRouteState((current) =>
@@ -517,7 +516,6 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       acpRuntimeController.setAgentOpeningRequest({ text, shown: `${tWorkarounds('putOnMap')}: ${folder}`, nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
       openCodingAgent();
     },
-    openDock: openCodingAgent,
     onFailed: (error) => toast.show(failureSentence(error, t('widgetError.body')).sentence, "error"),
     keysBlocked: {
       createNodeOpen: topologyAuthoring.createNodeOpen,

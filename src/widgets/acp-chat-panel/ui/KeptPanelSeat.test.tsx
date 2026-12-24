@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode, type ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 
@@ -45,6 +45,22 @@ describe('KeptPanelSeat', () => {
     expect(keys()).toEqual(['map:a']);
     view.rerender(<App />);
     expect(keys()).toEqual([]);
+  });
+
+  it("gives a screen its half sentence back, also under another tool of the same dock, and no other dock", async () => {
+    const box = () => screen.findByRole('textbox');
+    const dock = (keepKey: string, runtimeId = 'claude') => (
+      <App><KeptPanelSeat key={keepKey} keepKey={keepKey} props={{ ...props, runtimeId, sessionEnabled: false }} /></App>
+    );
+    const view = render(dock('library:/a:claude'));
+    fireEvent.change(await box(), { target: { value: 'Which pages still' } });
+    view.rerender(<App />);
+    expect(keys()).toEqual([]);
+    view.rerender(dock('project:/a:claude'));
+    expect(await box()).toHaveValue('');
+    view.rerender(dock('library:/a:codex', 'codex'));
+    expect(await box()).toHaveValue('Which pages still');
+    fireEvent.change(await box(), { target: { value: '' } });
   });
 
   it('lets a turn that only reads end before its panel gives way to another conversation of the folder', () => {

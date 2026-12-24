@@ -544,7 +544,8 @@
     "calmHeadline": "{count, plural, =0 {已全部清除} other {还剩 # 处}}，{date} 时有 {peak, number} 处",
     "calmWatch": "新增的会在它出现的那一周显示在这里。",
     "shapeGone": "本次修复去掉 {count, number} 处",
-    "showRunningFix": "查看进行中的修复"
+    "showRunningFix": "查看进行中的修复",
+    "openConversation": "打开对话"
   },
   "agentWork": {
     "reading": "正在读取",
