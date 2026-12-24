@@ -147,7 +147,7 @@ fn the_first_answer_makes_the_file_with_the_sentence_and_undo_takes_it_away() {
     );
     assert_eq!(
         folder.text(PATH),
-        "---\ntype: rules\ntitle: \"Quotes\"\n---\n\n# Quotes\n\n## 1. Quotes\n\n> Writing quotes.\n> 200 cards are 15,000 won. Call 010-1234-5678.\n\n- decided by: Owner\n- typed by: Operations\n- day: 2026-12-24\n\n## 2. Tax\n\n> Extra. My card is ****-****-****-****\n\n- question: How much?\n- decided by: Owner\n- typed by: Operations\n- day: 2026-12-24\n"
+        "---\ntype: rules\ntitle: \"Quotes\"\n---\n\n# Quotes\n\n## 1. Quotes\n\n> Writing quotes.\n> 200 cards are 15,000 won. Call 010-1234-5678.\n\n- decided by: Operations\n- typed by: Operations\n- day: 2026-12-24\n\n## 2. Tax\n\n> Extra. My card is ****-****-****-****\n\n- question: How much?\n- decided by: Owner\n- typed by: Operations\n- day: 2026-12-24\n"
     );
     let second = folder.keep(new, "Tax", "yes").unwrap();
     assert_eq!(second.name, "Quotes 2", "two jobs with one name stay two");
@@ -345,7 +345,7 @@ fn typed_text_is_never_a_field_a_heading_or_another_entry() {
     assert_eq!(
         said,
         [
-            (1, "A \"job\": # x", clean, "Owner"),
+            (1, "A \"job\": # x", clean, "Operations"),
             (2, "a ## 7. b", clean, "Owner")
         ]
     );

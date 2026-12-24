@@ -25,7 +25,7 @@ export function ListHead({ work, agent, onStop, onGoOn }: { work: JobWork; agent
   const isRunning = useBusyLabel(work.run !== null, label) && last.run !== null;
   // The run whose lines a person opened: the next one that fails starts closed.
   const [read, setRead] = useState<NoAnswer | null>(null);
-  const failure = work.failed && work.run === null ? readFailure(work, t('run.failed', { agent: agent.name || 'AI' })) : null;
+  const failure = work.failed && work.run === null ? readFailure(work, t(work.cases.some((one) => one.result) ? 'run.failed' : 'first.failed', { agent: agent.name || 'AI' })) : null;
   const linesOpen = Boolean(failure?.raw) && work.noAnswer === read;
   const left = work.left.length;
   const count = latestCases(work).length;

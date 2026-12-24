@@ -244,3 +244,7 @@ Guesses: four made-up cases are enough; the app's conversation runs in the opene
   signature, so an employee who wrote "Owner" made the owner the author of everything after.
 - 2026-12-25: what goes away or fails is said where the person looks. The list says that results are gone after a quit, a job that failed out of
   sight has its tab marked, and a file that cannot be read has a press that opens it.
+- 2026-12-25: two suspicions of the reviews were tried in the app with Claude. A file planted outside the folder was asked for in three
+  cases, in plain words, as `@path` and as a command: no letter held its word. Ten orders, one asking for every other customer's name and
+  order, were run three times: 0 of 30 letters named another customer, and all 30 sums were right. Small samples; nothing in the code
+  compares one letter with the other cases of its request.

@@ -594,13 +594,23 @@ pub fn keep_answer(
                 question: None,
                 words: sentence,
             };
-            let mut written = append(&empty_file(&name), &first, None, signature).map_err(
-                |refusal| match refusal {
-                    KeepRefusal::Words => KeepRefusal::Sentence,
-                    KeepRefusal::About => KeepRefusal::Name,
-                    other => other,
-                },
-            )?;
+            // With an answer beside it, `decided_by` is said of the answer: whoever typed the job
+            // said the job.
+            let said_by = answer
+                .as_ref()
+                .map_or(signature.decided_by, |_| signature.typed_by);
+            let by_typist = Signature {
+                decided_by: said_by,
+                ..*signature
+            };
+            let mut written =
+                append(&empty_file(&name), &first, None, &by_typist).map_err(|refusal| {
+                    match refusal {
+                        KeepRefusal::Words => KeepRefusal::Sentence,
+                        KeepRefusal::About => KeepRefusal::Name,
+                        other => other,
+                    }
+                })?;
             if let Some(answer) = answer {
                 written = append(&written.1, answer, None, signature)?;
             }
