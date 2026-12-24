@@ -10,6 +10,7 @@
   "stop": "停止",
   "stoppedBeforeAnswer": "智能体回答前已停止，未写入任何内容。",
   "stoppedMidway": "已停止。你看到的就是已收到的全部内容。",
+  "unanswered": "这条请求没有留下回答。如果仍然需要，请重新发送。",
   "turnSilent": "智能体已 {minutes} 分钟没有回应",
   "turnSilentHint": "它可能仍在处理，也可能已完成但没有告知。点击“停止”后即可重新输入。",
   "status": {

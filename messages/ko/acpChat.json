@@ -10,6 +10,7 @@
   "stop": "중지",
   "stoppedBeforeAnswer": "답하기 전에 멈췄어요. 폴더에 쓴 건 없어요.",
   "stoppedMidway": "중지했어요. 여기까지가 받은 전부예요.",
+  "unanswered": "이 요청에는 답이 남아 있지 않아요. 아직 필요하면 다시 보내세요.",
   "turnSilent": "에이전트가 {minutes}분째 응답이 없어요",
   "turnSilentHint": "아직 작업 중일 수도 있지만, 답이 끝났는데 알리지 않은 것일 수도 있어요. 「중지」를 누르면 다시 입력할 수 있어요.",
   "status": {
