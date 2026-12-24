@@ -19,7 +19,7 @@ import {
 } from '@/entities/library-round';
 import { workRuns } from '@/features/work-run';
 import { forgetMachineApprovals, readMachineApprovals, recordApproval } from '@/shared/lib/connectors/machine-approvals';
-import { memoryFinishedCheck, memoryRoundLedger, writtenPasses } from '@/tests/helpers/round-files';
+import { memoryFinishedCheck, memoryRoundLedger, turnsUntilRead, writtenPasses } from '@/tests/helpers/round-files';
 
 import { askRoundLibrary } from './ask-round-library';
 import { useRoundsRunner } from './use-rounds-runner';
@@ -209,7 +209,8 @@ beforeEach(() => {
   window.localStorage.clear();
 });
 
-const flush = () => act(() => vi.advanceTimersByTimeAsync(0));
+const turn = () => vi.advanceTimersByTimeAsync(0);
+const flush = () => act(() => turnsUntilRead(turn));
 
 describe('a round the folder switched on, on a Mac that never allowed it', () => {
   it('opens no agent session on the first tick, and runs once this Mac allows it', async () => {
@@ -389,8 +390,11 @@ describe('the clock, the lock and the folder', () => {
   /** A time on this machine's wall clock, the clock an hourly round keeps to in any zone. */
   const onThisClock = (hours: number, minutes = 0) => new Date(2026, 8, 28, hours, minutes);
   const lines = () => writtenPasses((h.ledger as RoundLedger & { text(): string | null }).text());
-  const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
-  /** Files answer in memory, so a few turns of the queue settle a run. */
+  const advance = async (ms: number) => {
+    await act(() => vi.advanceTimersByTimeAsync(ms));
+    await flush();
+  };
+  /** A run asks one file after another, so it settles in a few turns of the queue. */
   const settle = async () => {
     for (let turn = 0; turn < 4; turn += 1) await flush();
   };
