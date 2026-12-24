@@ -234,6 +234,11 @@ secretRef: string | null,
  */
 value: string | null,
 /**
+ * `value` as a person who is asked to allow it may read it, only the secret in it masked. None
+ * where the whole of it is to be hidden, for its name says that it is a secret.
+ */
+shown: string | null,
+/**
  * The file holds a value in plain text under a credential's name, so its server is not started.
  */
 hasPlainSecret: boolean,

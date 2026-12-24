@@ -389,6 +389,7 @@ mod executing_config {
         // the same hooks-off decision, status included.
         let marker = base.join("POST_CHECKOUT");
         let hook = repo.join(".git/hooks/post-checkout");
+        std::fs::create_dir(repo.join(".git/hooks")).expect("hooks folder");
         std::fs::write(&hook, format!("#!/bin/sh\ntouch {}\n", marker.display())).expect("hook");
         std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).expect("chmod");
         std::fs::write(repo.join("note.md"), "# two\n").expect("edit");
@@ -412,6 +413,7 @@ mod executing_config {
         commit_note(&repo);
         let marker = base.join("PRE_COMMIT");
         let hook = repo.join(".git/hooks/pre-commit");
+        std::fs::create_dir(repo.join(".git/hooks")).expect("hooks folder");
         std::fs::write(&hook, format!("#!/bin/sh\ntouch {}\n", marker.display())).expect("hook");
         std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).expect("chmod");
         std::fs::write(repo.join("note.md"), "# two\n").expect("edit");
@@ -446,6 +448,7 @@ mod executing_config {
             std::fs::write(path, body).expect("program");
             std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).expect("chmod");
         };
+        std::fs::create_dir(repo.join(".git/hooks")).expect("hooks folder");
         for hook in HOOKS {
             plant(&repo.join(".git/hooks").join(hook), hook, "");
         }

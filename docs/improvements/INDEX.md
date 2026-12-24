@@ -49,12 +49,13 @@ What these files are and how to write one: [README.md](README.md).
 - [Heavy checks take turns and share the processor](checks/heavy-steps-share-the-cores.md): two heavy steps at once, each with half the cores, in place of up to 11 at full size (2026-12-19)
 - [Programs that only help on this computer skip the shipping link](checks/helper-programs-skip-the-shipping-link.md): a helper program after a one-line edit went from 301 s to 9 s (2026-12-22)
 - [The code style check reads only files that changed](checks/lint-reads-only-changed-files.md): a repeated run went from 68 to 76 s to 1.2 to 1.3 s (2026-11-18)
-- [Pull requests do not wait for macOS](checks/macos-is-checked-hourly-on-main.md): expected: the slowest tenth of pull request Rust checks from 58 minutes to about 15; after it, too few runs yet (2026-12-24)
+- [Pull requests do not wait for macOS](checks/macos-is-checked-hourly-on-main.md): expected: the slowest tenth of pull request Rust checks from 58 minutes to about 15; after it, too few runs yet (2026-12-24, replaced)
 - [Map motion is tested on a simulated clock, without a browser](checks/map-motion-is-played-on-a-simulated-clock.md): browser time of twelve specs fell from 737 s to 142 s, and more planted faults are caught (2026-12-19)
 - [The map's names are checked in every window](checks/map-names-are-checked-in-every-window.md): stopped 3 of 13 past defects it was tried on; found two live defects on its first run (2026-12-19)
 - [CI no longer builds for tests in comments that do not exist](checks/no-build-for-tests-in-comments.md): 48 to 66 s less in each Windows and macOS test job (2026-12-19)
 - [A program built in one worktree is used by the others](checks/one-agent-program-for-all-worktrees.md): a copy of the repository gets its program in 0.28 s, where a build took 33 s (2026-12-12)
 - [One look across a whole kind of defect beats a general check](checks/one-look-across-a-kind-beats-a-general-check.md): general checks stopped 5 of 28 past defects, none of 9 kept aside; the look itself found five live ones (2026-12-19)
+- [One run every four hours checks Windows, macOS and the app on Linux](checks/one-whole-run-checks-windows-and-macos.md): counted on 24 December's runs: a pull request from 71 machine minutes to 26; the first real day is not measured (2026-12-24)
 - [Windows and macOS test only the Rust code a change can reach](checks/only-affected-rust-crates-are-tested.md): not measured after; before it, Windows alone cost 1,160 machine minutes in 39 hours (2026-12-11)
 - [A release build in a new worktree starts with built libraries, and may build elsewhere](checks/release-builds-start-with-built-libraries.md): not measured; one local app build in a fresh worktree had pushed the load to 28 on 18 cores (2026-12-20)
 - [CI finds its stored Rust builds again](checks/rust-build-caches-are-found-again.md): the Rust jobs of one pull request went from 15 m 52 s to 7 m 42 s (2026-12-12)
@@ -68,6 +69,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Tests wait for what happens, not for a fixed time](checks/tests-wait-for-the-event-not-for-a-time.md): a browser test that watched a folder for 20 s went from 21.1 s to 1.2 s (2026-12-22)
 - [Tests that need no screen run without an imitation of a browser](checks/tests-without-a-screen-skip-the-browser-imitation.md): 1,017 test files went from 108.4 s to 33.9 s (2026-12-11)
 - [The app's Rust library is built only in the form the desktop uses](checks/the-app-library-is-built-in-one-form.md): each build after an edit writes 1.2 GB in place of 4.4 (2026-12-19)
+- [The app's tests make about half as many file changes](checks/the-app-s-tests-make-half-the-file-changes.md): by group 4,163 to 2,151 thousand file changes (-48 %); the target of 700 thousand a run was not reached (2026-12-24)
 - [The commit hook checks the message files on a Mac too](checks/the-commit-hook-reads-message-files-on-a-mac.md): from 2026-09-26 to 2026-12-24 the check passed every message file on a Mac; now it refuses a broken one (2026-12-24)
 - [The stand-in for the app answers browser tests at once](checks/the-faked-app-answers-at-once.md): 576 browser tests went from 1,608 s to 1,315 s (2026-12-12)
 - [The Mac's graphics chip draws for browser tests](checks/the-graphics-chip-draws-for-browser-tests.md): processor time of six map specs fell from 326 s to 228 and 213 s (2026-12-19)
@@ -78,7 +80,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Tests that wait for a condition look every millisecond](checks/waiting-tests-look-every-millisecond.md): 128 test files went from 95.9 s to about 69 s of test time (2026-12-11)
 - [The slowest Windows tests ask less of Git and the disk](checks/windows-tests-ask-less-of-git-and-the-disk.md): The changed tests take 0.3 to 0.8 of their time on a Mac; about 280 to 370 of 3,479 s expected on Windows (2026-12-24)
 - [The Windows tests no longer build a program nothing starts](checks/windows-tests-build-no-unused-program.md): 34 s (median) less on each of three machines; expected, not yet measured on whole runs (2026-12-24)
-- [The Windows tests run on three machines](checks/windows-tests-run-on-three-machines.md): expected: the longest part from 1,090 s to about 620 s; not measured yet (2026-12-19)
+- [The Windows tests run on three machines](checks/windows-tests-run-on-three-machines.md): expected: the longest part from 1,090 s to about 620 s; not measured yet (2026-12-19, replaced)
 
 ## Speed of the app
 
@@ -94,6 +96,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A command that waits no longer holds up the others](app-speed/a-waiting-command-hands-its-worker-on.md): in a stand-alone model with 4 threads and 4 waiting commands: other work stood still for 403 ms, now 7 ms (2026-12-21)
 - [A worktree is read when something in it changed](app-speed/a-worktree-is-read-when-something-in-it-changed.md): 96 Git programs in four quiet minutes on the Git screen before, 16 after (2026-12-24)
 - [An agent program starts directly and not through its installer](app-speed/an-agent-starts-without-its-wrapper.md): start from 2.4 to 3.9 s to 0.5 to 0.8 s, with 60 MB less memory (2026-09-28)
+- [An agent's answer is drawn a few times a second, not once for each piece](app-speed/an-answer-is-drawn-a-few-times-a-second.md): an 18 s answer: from 12.5 s of processor time to 5.7, and from 6.3 to 1.3 in a closed panel (2026-12-24)
 - [Git is asked about worktrees only when its records moved](app-speed/ask-git-only-about-heads-that-moved.md): 46 worktrees under busy agents: from about 23 Git processes a second to between 0.2 and 2.4 (2026-12-22)
 - [Asking when a file changed no longer fetches its text](app-speed/asking-for-a-date-does-not-fetch-the-text.md): one changed file among 71: from 71 file reads to 1 (2026-08-09)
 - [A year of changes is sorted into groups through a list of paths](app-speed/changes-are-sorted-through-an-index.md): from 3.7 s to 17 ms (2026-11-29)
@@ -177,6 +180,7 @@ What these files are and how to write one: [README.md](README.md).
 
 ## Reliability
 
+- [Cleanup keeps a worktree whose work it cannot see](reliability/a-cleanup-keeps-work-it-cannot-see.md): not measured; two ways to lose work are closed, and a second look found four faults that the repairs had made (2026-12-24)
 - [A commit made in a terminal shows on the map within three seconds](reliability/a-commit-made-elsewhere-shows-at-once.md): 2.1 and 3.0 seconds in two tries; it was up to 60 seconds before (2026-12-24)
 - [A guard reads an agent's command as the shell does](reliability/a-guard-reads-a-command-as-the-shell-does.md): 20 of 20 hidden spellings are refused; before it was none, and each guard starts in 45 ms, not 150 (2026-12-24)
 - [A change the system did not report is found within a minute](reliability/a-missed-change-is-still-found.md): not measured; changes missed by the folder watcher no longer stay hidden (2026-12-18)
@@ -202,7 +206,8 @@ What these files are and how to write one: [README.md](README.md).
 
 ## Architecture
 
-- [One door is built for a change with no way back, and it writes the change down first](architecture/a-change-is-written-down-before-it-is-made.md): not measured; no change of the app goes through the door yet (2026-12-24)
+- [One door is built for a change with no way back, and it writes the change down first](architecture/a-change-is-written-down-before-it-is-made.md): not measured; Cleanup and the deletion of a fix's worktree go through the door (2026-12-24)
+- [A deleted project and a replaced text can come back](architecture/a-deleted-project-and-a-restored-file-come-back.md): not measured; the two buttons that lost a text now give it back (2026-12-24)
 - [A failed read says whether asking again can help](architecture/a-failure-says-whether-to-ask-again.md): not measured; the page no longer keeps its own list of failures that pass (2026-12-24)
 - [A new failure without a sentence fails a check](architecture/a-failure-without-a-sentence-is-refused.md): not measured; ten failures that had no sentence of their own got one (2026-12-24)
 - [A folder taken off the list stays off](architecture/a-folder-off-the-list-stays-off.md): not measured; a removed folder is no longer allowed again at the next start (2026-12-24)
@@ -222,6 +227,7 @@ What these files are and how to write one: [README.md](README.md).
 - [An agent whose question no screen can show is ended](architecture/an-agent-no-screen-can-answer-is-ended.md): not measured; a reload no longer leaves agents that wait until the app quits (2026-12-22)
 - [A new operation is one line in one shared file](architecture/an-operation-is-registered-by-one-line.md): from 6 lines in 2 shared files to 1 line in 1; two branches that each add one no longer need a hand (2026-12-24)
 - [A question the page asks is described once, and one command starts it](architecture/an-operation-is-written-in-one-place.md): a new read went from 7 files and about 64 lines by hand to 5 files and about 46; the page types are generated (2026-12-24)
+- [Deleting a fix's worktree says what is lost](architecture/deleting-a-fix-says-what-is-lost.md): not measured; the question names the commits and files that exist nowhere else (2026-12-24)
 - [Half an emoji no longer costs a whole record](architecture/half-an-emoji-costs-no-record.md): not measured; a run whose text was cut inside an emoji stays in the history, with its Undo (2026-12-24)
 - [No part of the app crate depends on itself through others](architecture/no-module-of-the-app-reaches-itself.md): 19 of 45 modules in one circle, now none; links between modules from 219 to 196 (2026-12-24)
 - [One more file of a folder is read with a few lines](architecture/one-more-file-read-is-a-few-lines.md): one more such read names 8 files in 13 lines by hand, and it was 17 files in 26; its own file went from 76 lines to 11 (2026-12-24)

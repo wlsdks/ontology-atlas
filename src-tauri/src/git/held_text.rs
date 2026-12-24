@@ -33,7 +33,7 @@ mod version;
 pub(super) use aside::{Aside, is_free, is_on_the_disk_of_git, move_exclusively, on_another_disk};
 pub(super) use only_act::OnlyAct;
 pub(super) use standing::{Left, Standing};
-pub(super) use version::{Version, text_as_written};
+pub(super) use version::Version;
 
 /// All the texts held at one time, whatever the repository.
 pub(super) const MOST_HELD: usize = 8 * 1024 * 1024;
@@ -76,6 +76,8 @@ struct HeldFile {
     left: Left,
     /// Its text is in no answer, a copy of it included.
     is_withheld: bool,
+    /// The act took it out of the staged changes, where Put back does not return it.
+    is_unstaged: bool,
 }
 
 struct HeldAct {
@@ -155,8 +157,16 @@ impl Taking {
             was: Arc::new(was),
             left: Left::Unknown,
             is_withheld,
+            is_unstaged: false,
         });
         true
+    }
+
+    /// The files were staged, and are no longer.
+    pub(super) fn note_unstaged(&mut self) {
+        for file in &mut self.files {
+            file.is_unstaged = true;
+        }
     }
 
     /// The act is done, and `left` says what it left at each path. The number puts all the files
@@ -299,6 +309,10 @@ pub fn git_held_text(vault_path: String, put_back: u32) -> Result<Option<String>
     })
 }
 
+/// Back, with nothing to say of the staged changes.
+#[cfg(test)]
+pub(super) const BACK: GitPutBackAnswer = GitPutBackAnswer::Back { unstaged: false };
+
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(
     tag = "state",
@@ -306,7 +320,10 @@ pub fn git_held_text(vault_path: String, put_back: u32) -> Result<Option<String>
     rename_all_fields = "camelCase"
 )]
 pub enum GitPutBackAnswer {
-    Back,
+    Back {
+        /// It had been staged, and is so no longer.
+        unstaged: bool,
+    },
     /// `paths` hold something the act did not leave there, which stands untouched, and their texts
     /// are still held. The act's other files are back.
     ChangedSince {

@@ -94,6 +94,11 @@ export function sameTreeRuns({ runs, repo, sha, tree }) {
     }));
 }
 
+/** The jobs of run `id` on its latest attempt, each with its steps. */
+export function listRunJobs({ repo, id, fail }) {
+  return readGhJson(["run", "view", String(id), "--repo", repo, "--json", "jobs"], fail)?.jobs ?? [];
+}
+
 /** Of the runs `counts` keeps: the newest that finished with a verdict, and the newest still going. */
 export function newestCountedRuns(runs, counts) {
   const newestFirst = (Array.isArray(runs) ? runs : [])

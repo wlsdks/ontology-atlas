@@ -245,7 +245,10 @@ mod on_unix {
         assert_eq!(text(&planted, "a.txt").unwrap().as_bytes(), OURS);
         assert_eq!(text(&planted, "b.txt").unwrap().as_bytes(), OURS);
         assert!(!planted.work.join("added").exists());
-        assert_eq!(put_back(&planted, &answer), json!({"state": "back"}));
+        assert_eq!(
+            put_back(&planted, &answer),
+            json!({"state": "back", "unstaged": false})
+        );
         assert_eq!(text(&planted, "brought.txt").as_deref(), Some("edited\n"));
         assert_eq!(
             text(&planted, "added/one.txt").as_deref(),

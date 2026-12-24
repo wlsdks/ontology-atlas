@@ -48,16 +48,11 @@ impl Repo {
     fn new(name: &str) -> Self {
         let dir = crate::test_folder::TestFolder::canonical(&format!("work-status-{name}"));
         let main = dir.join("main");
-        fs::create_dir_all(&main).unwrap();
         let repo = Self { dir, main };
-        repo.git(&repo.main, &["init", "-q", "-b", "main"]);
-        repo.git(
-            &repo.main,
-            &["config", "user.email", "test@example.invalid"],
-        );
-        repo.git(&repo.main, &["config", "user.name", "atlas test"]);
-        repo.git(&repo.main, &["config", "commit.gpgsign", "false"]);
-        repo.commit(&repo.main.clone(), "one.md");
+        test_git_settings::ready("", &repo.main, |main| {
+            test_git_settings::repository(main, &test_git_settings::TESTER);
+            repo.commit(main, "one.md");
+        });
         repo
     }
 

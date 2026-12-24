@@ -1369,7 +1369,7 @@ mod for_git {
                 reader: Reader::switched_on(),
                 sessions: vec![],
             };
-            planted.git(&["init", "-q", "-b", "main"]);
+            test_git_settings::repository(&planted.repo, &[]);
             planted.git(&["add", "map"]);
             planted.git(&["commit", "-q", "-m", "first"]);
             planted.git(&["worktree", "add", "-q", "-b", "fix", ".worktrees/fix"]);

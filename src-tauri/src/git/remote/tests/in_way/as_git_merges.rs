@@ -9,15 +9,13 @@ mod drivers;
 
 impl Pair {
     fn config(&self, key: &str, value: &str) {
-        self.scratch.git(&["config", key, value]);
+        test_git_settings::set(self.here(), &[(key, value)]);
     }
 
     /// A copy of this folder in which Git itself has pulled, with the config of `with_own_config`.
     fn pulled_by_git(&self) -> PathBuf {
         let copy = self.here().with_file_name("copy");
-        let folders = [self.here(), &copy];
-        let copied = Command::new("cp").arg("-Rp").args(folders).status();
-        assert!(copied.unwrap().success());
+        test_git_settings::clone_folder(self.here(), &copy);
         let own = self.here().with_file_name(OWN_CONFIG);
         // The copied files are other files; Git must not take that for an edit.
         for args in [

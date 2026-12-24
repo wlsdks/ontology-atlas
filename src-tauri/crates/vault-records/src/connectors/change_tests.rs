@@ -123,6 +123,7 @@ fn a_saved_server_keeps_what_else_its_row_holds() {
         name: "NOTION_TOKEN".into(),
         secret_ref: Some("connector:c1:NOTION_TOKEN".into()),
         value: None,
+        shown: None,
         has_plain_secret: false,
         is_exposed: false,
         is_secret_name: true,
@@ -153,6 +154,25 @@ fn a_token_typed_by_hand_goes_when_its_own_server_is_saved() {
     assert!(after(ODD, &other).contains("planted"));
     let saved = after(ODD, &ConnectorChange::Save(c2));
     assert_eq!(saved, ODD.replace(",\"value\":\"planted\"", ""));
+}
+
+#[test]
+fn a_value_that_is_no_secret_stays_when_its_server_is_saved() {
+    const HELD: &str = r#"{"version":1,"connectors":[{"id":"c1","name":"n","transport":"stdio","command":"/bin/n","args":[],"env":[{"name":"MAX_TOKENS","value":"4096"},{"name":"TOKEN_FILE","value":"/run/t"}],"headers":[],"enabled":false}]}"#;
+    let [mut server] = <[Connector; 1]>::try_from(servers(HELD)).unwrap();
+    server.env.push(ConnectorVariable {
+        name: "AUTH".into(),
+        value: Some("none".into()),
+        ..server.env[0].clone()
+    });
+    let saved = after(HELD, &ConnectorChange::Save(server));
+    for kept in [
+        r#""value":"4096""#,
+        r#""value":"/run/t""#,
+        r#""value":"none""#,
+    ] {
+        assert!(saved.contains(kept), "{saved}");
+    }
 }
 
 #[test]

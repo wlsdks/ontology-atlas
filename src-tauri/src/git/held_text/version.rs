@@ -5,7 +5,7 @@ use std::io;
 use std::path::Path;
 
 use super::Left;
-use super::aside::Ready;
+use super::aside::{Aside, Ready};
 use crate::coded_error::coded;
 use crate::git::repository_files::{AS_SPELLED, printed};
 
@@ -36,8 +36,12 @@ impl Version {
         Ok(Some(Self { ready, left }))
     }
 
-    /// Takes the place, and says what stands there now; refused when anything does already.
-    pub(in super::super) fn place(self, place: &Path) -> io::Result<Left> {
+    /// Takes the place, and says what stands there now; refused when anything does already. The
+    /// file `aside` has it noted first, for the run of Atlas that finds it there.
+    pub(in super::super) fn place(self, place: &Path, aside: Option<&Aside>) -> io::Result<Left> {
+        if let Some(aside) = aside {
+            aside.note_written(&self.left)?;
+        }
         self.ready.place(place)?;
         Ok(self.left)
     }
@@ -49,13 +53,8 @@ impl Version {
     }
 }
 
-/// `version` is a commit, or `:0` for the index.
-pub(in super::super) fn text_as_written(
-    repo_root: &Path,
-    version: &str,
-    path: &str,
-) -> Result<Vec<u8>, String> {
-    let version = format!("{version}:{path}");
+fn text_as_written(repo_root: &Path, commit: &str, path: &str) -> Result<Vec<u8>, String> {
+    let version = format!("{commit}:{path}");
     let args = ["cat-file", "--filters", &version];
     printed(repo_root, &[&AS_SPELLED[..], &args].concat(), b"")
 }

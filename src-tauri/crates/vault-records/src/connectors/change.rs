@@ -5,7 +5,7 @@
 use std::fmt;
 
 use atlas_contract::{FailureClass, FailureCode, PageType, lists_codes};
-use secret_text::{holds_secret, is_secret_variable};
+use secret_text::{holds_secret, is_secret_value};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -199,9 +199,9 @@ fn refuse_plain_secrets(
         .into_iter()
         .flatten()
         .filter(|one| {
-            one.value
-                .as_deref()
-                .is_some_and(|value| is_secret_variable(trimmed(&one.name)) || holds_secret(value))
+            one.value.as_deref().is_some_and(|value| {
+                is_secret_value(trimmed(&one.name), value) || holds_secret(value)
+            })
         })
         .filter(is_new)
         .map(|variable| format!("{}.{}", connector.name, variable.name))

@@ -52,13 +52,10 @@ impl Repository {
             _folder: folder,
             root,
         };
-        repository.git(&["init", "-q", "-b", "main"], None);
-        repository.git(&["config", "user.email", "test@example.invalid"], None);
-        repository.git(&["config", "user.name", "atlas test"], None);
-        repository.git(&["config", "commit.gpgsign", "false"], None);
+        test_git_settings::repository(&repository.root, &test_git_settings::TESTER);
         // A checkout writes each file as committed: with Windows's `core.autocrlf` a branch switch
         // or merge would leave CR LF texts on the disk, versions the count has not seen.
-        repository.git(&["config", "core.autocrlf", "false"], None);
+        test_git_settings::set(&repository.root, &[("core.autocrlf", "false")]);
         repository
     }
 

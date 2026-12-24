@@ -3,7 +3,7 @@
 use std::process::Command;
 
 use super::*;
-use crate::git::discard::last_commit::{unstage, write};
+use crate::git::discard::last_commit::write;
 use crate::git::held_text::{Act, git_held_text, git_held_texts};
 use crate::git::repository_files::test_support::start;
 use crate::verbatim::canonicalize;
@@ -23,10 +23,9 @@ fn ends_in_the_middle() {
         "restored" => (Act::Restore, "HEAD~1"),
         _ => (Act::Discard, "HEAD"),
     };
-    let _aside = Aside::take(&work, path, act).unwrap();
+    let aside = Aside::take(&work, path, act).unwrap();
     if when != "aside" {
-        unstage(&work, Some(source), &[path]).unwrap();
-        write(&work, source, path).unwrap();
+        write(&work, source, path, Some(&aside)).unwrap();
     }
     // Drops nothing, as a process that is killed.
     std::process::exit(0);
@@ -102,22 +101,69 @@ fn a_file_that_git_had_replaced_when_atlas_ended_can_be_put_back() {
     }
 }
 
-#[test]
-fn a_file_whose_restore_was_not_over_when_atlas_ended_can_be_put_back() {
-    // Git would store these line ends otherwise now, so it calls what it wrote a change.
+/// A staged edit that a restore of the first of two commits had replaced when Atlas ended.
+fn restored_when_atlas_ended() -> Planted {
+    // Git would store these line ends otherwise now, so it calls what Atlas wrote a change.
     let planted = repository(&[("a.txt", "one\r\nold\n"), (".gitattributes", "")]);
     planted.write(".gitattributes", "a.txt text eol=crlf\n");
     planted.write("a.txt", "two\n");
     planted.commit_all("second");
     planted.write("a.txt", "mine\n");
+    planted.git(&["add", "a.txt"]);
     atlas_ends(&planted, "a.txt", "restored");
     assert_eq!(planted.text("a.txt"), "one\r\nold\r\n");
+    planted
+}
+
+#[test]
+fn a_file_whose_restore_was_not_over_when_atlas_ended_can_be_put_back() {
+    let planted = restored_when_atlas_ended();
     let listed = json!(git_held_texts(planted.vault()).unwrap());
     assert_eq!(listed[0]["act"], "restore");
     assert_eq!(planted.git(&["diff", "--cached", "--name-only"]), "");
     let number = number_of(&listed[0]["files"][0]["putBack"]);
-    assert_eq!(planted.put_back(number)["state"], "back");
+    let back = json!({ "state": "back", "unstaged": true });
+    assert_eq!(planted.put_back(number), back);
     assert_eq!(planted.text("a.txt"), "mine\n");
+}
+
+/// Both texts stand, and the staged one stays staged.
+fn is_not_replaced(planted: &Planted, theirs: &str) {
+    let staged = planted.git(&["ls-files", "--stage"]);
+    let listed = json!(git_held_texts(planted.vault()).unwrap());
+    let number = number_of(&listed[0]["files"][0]["putBack"]);
+    assert_eq!(planted.put_back(number)["state"], "changedSince");
+    assert_eq!(planted.text("a.txt"), theirs);
+    let kept = git_held_text(planted.vault(), number).unwrap();
+    assert_eq!(kept.as_deref(), Some("mine\n"));
+    assert_eq!(planted.git(&["ls-files", "--stage"]), staged);
+}
+
+#[test]
+fn a_text_written_and_staged_since_atlas_ended_is_not_taken_for_the_version() {
+    let planted = restored_when_atlas_ended();
+    planted.write("a.txt", "newer\n");
+    planted.git(&["add", "a.txt"]);
+    is_not_replaced(&planted, "newer\n");
+}
+
+/// The same after a discard, whose version is the last commit's: they committed it even.
+#[test]
+fn a_text_committed_since_atlas_ended_is_not_taken_for_the_last_commits() {
+    let planted = repository(&[("a.txt", "one\n")]);
+    planted.write("a.txt", "mine\n");
+    atlas_ends(&planted, "a.txt", "written");
+    planted.write("a.txt", "newer\n");
+    planted.commit_all("newer");
+    is_not_replaced(&planted, "newer\n");
+}
+
+/// An older Atlas left it, which did not note what it was about to write.
+#[test]
+fn a_file_aside_without_a_note_is_never_put_over_what_stands_there() {
+    let planted = restored_when_atlas_ended();
+    fs::remove_file(asides(&planted)[0].join("written")).unwrap();
+    is_not_replaced(&planted, "one\r\nold\r\n");
 }
 
 fn number_of(value: &Value) -> u32 {

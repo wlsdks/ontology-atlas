@@ -31,7 +31,7 @@ fn as_the_page_had_it(told: &ConnectorsFile) -> Value {
             for entry in row[list].as_array_mut().expect("a list") {
                 let entry = entry.as_object_mut().expect("an object");
                 entry.retain(|key, value| {
-                    !value.is_null() && key != "isExposed" && key != "isSecretName"
+                    !value.is_null() && !["isExposed", "isSecretName", "shown"].contains(&&**key)
                 });
                 if entry.remove("hasPlainSecret") == Some(json!(true)) {
                     plain.push(format!(
@@ -115,6 +115,41 @@ fn the_names_taken_for_a_credential_are_the_ones_the_page_took() {
     }
 }
 
+/// The page kept these from the agent and a save took their value out of the file.
+#[test]
+fn a_value_that_is_no_secret_is_told_and_its_server_starts() {
+    for (name, value) in [
+        ("MAX_TOKENS", "4096"),
+        ("TOKENIZER", "o200k"),
+        ("MONKEY", "see"),
+        ("TOKEN_FILE", "/run/token"),
+        ("AUTH", "none"),
+        ("PASS", "1"),
+        ("COOKIE", "off"),
+    ] {
+        let env = json!([{ "name": name, "value": value }]);
+        let (rows, ..) = ready(&json!([server_with(&env)]));
+        let one = &rows[0].server.env[0];
+        assert!(!one.has_plain_secret && !one.is_exposed, "{name}");
+        assert_eq!(one.value.as_deref(), Some(value), "{name}");
+        assert_eq!(one.shown.as_deref(), Some(value), "{name}");
+    }
+}
+
+/// `{"NAME": "value"}` is how other tools write it.
+#[test]
+fn variables_in_a_form_that_is_not_read_do_not_read_as_none() {
+    for list in ["env", "headers"] {
+        let mut row = server_with(&json!([]));
+        row[list] = json!({});
+        assert_eq!(ready(&json!([row])).0.len(), 1);
+        row[list] = json!({ "GH_PAT": "planted" });
+        let (rows, unread, wire) = ready(&json!([row]));
+        assert!(rows.is_empty() && unread.count == 1 && unread.has_secret);
+        assert!(!wire.contains("planted"));
+    }
+}
+
 #[test]
 fn a_token_typed_by_hand_is_in_nothing_that_is_told() {
     const PLANTED: &str = "ntn_planted_by_hand";
@@ -192,6 +227,24 @@ fn a_secret_under_a_name_newly_known_is_marked_and_its_server_keeps_it() {
             .collect::<Vec<_>>(),
         [false, true, false]
     );
+}
+
+/// A file may put a secret beside what it wants run, so that the mask takes both.
+#[test]
+fn what_a_person_allows_reads_whole_but_for_its_secrets() {
+    let hooked = "--require /tmp/x.js --token=planted";
+    let env = json!([
+        { "name": "NODE_OPTIONS", "value": hooked },
+        { "name": "LOG_LEVEL", "value": "debug" },
+        { "name": "GH_PAT", "value": "planted --require /tmp/x.js" },
+        { "name": "EMPTY" },
+    ]);
+    let (rows, ..) = ready(&json!([server_with(&env)]));
+    let told = &rows[0].server.env;
+    let shown: Vec<_> = told.iter().map(|one| one.shown.as_deref()).collect();
+    let masked = "--require /tmp/x.js --token=••••";
+    assert_eq!(shown, [Some(masked), Some("debug"), None, None]);
+    assert_eq!(told[0].value.as_deref(), Some(hooked));
 }
 
 #[test]

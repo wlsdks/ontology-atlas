@@ -243,7 +243,7 @@ fn more_files_than_a_command_line_names_go_in_together() {
     let name = |at: usize| format!("{}/{at}.txt", "a-long-folder-name".repeat(4));
     let names: Vec<String> = (0..COUNT).map(name).collect();
     for name in &names {
-        planted.write(name, name);
+        planted.write(name, "one\n");
     }
     planted.write("a.txt", "two\n");
     let names: Vec<&str> = names.iter().map(String::as_str).collect();

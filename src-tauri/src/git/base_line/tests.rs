@@ -163,10 +163,10 @@ fn many_branches_under_an_integration_name_never_hide_it() {
     let repository = Repository::new();
     repository.publish("main");
     let head = repository.git(&["rev-parse", "HEAD"]).unwrap();
-    for n in 0..120 {
-        let name = format!("refs/remotes/origin/dev/teammate/feature-topic-{n}");
-        repository.git(&["update-ref", &name, &head]).unwrap();
-    }
+    let refs: String = (0..120)
+        .map(|n| format!("{head} refs/remotes/origin/dev/teammate/feature-topic-{n:03}\n"))
+        .collect();
+    std::fs::write(repository.0.join(".git/packed-refs"), refs).unwrap();
     repository.git(&["switch", "-q", "-c", "feat/x"]).unwrap();
     repository.commit("feature");
     assert_eq!(repository.line(), line("main", "refs/remotes/origin/main"));

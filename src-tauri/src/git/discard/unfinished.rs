@@ -9,6 +9,7 @@ use super::last_commit::{clear, left, unstage};
 use crate::git::document::withheld::{GuardedChange, is_secret_name};
 use crate::git::held_text::{Act, Aside, Left, OnlyAct, Standing, Taking, is_free};
 use crate::git::repo::unfinished;
+use crate::git::repository_files::{AS_SPELLED, printed};
 
 /// As [`take_up_unfinished`], unless an act runs in the repository: its commit's hooks can last for
 /// minutes, and the next question finds what is left of an earlier one just as well.
@@ -18,16 +19,11 @@ pub(in super::super) fn take_up_when_idle(repo_root: &Path) {
     }
 }
 
-/// Takes up each file that an act left aside. A restore had given the index the version it wrote.
+/// Takes up each file that an act left aside.
 pub(in super::super) fn take_up_unfinished(repo_root: &Path, _only_act: &OnlyAct) {
     for aside in Aside::unfinished(repo_root) {
-        let (act, was_at) = (aside.act(), aside.was_at().to_string());
         if let Err(why) = take_up(repo_root, aside) {
             log::warn!("git: a file stays aside: {why}");
-        } else if act == Act::Restore
-            && let Err(error) = unstage(repo_root, Some("HEAD"), &[&was_at])
-        {
-            log::warn!("git: a restored document stays staged: {error}");
         }
     }
 }
@@ -55,15 +51,33 @@ fn take_up(repo_root: &Path, aside: Aside) -> Result<(), String> {
     if !is_held {
         return Err("there is no room to hold it".into());
     }
-    // What the act had written there; Git's index has a side that was chosen and a version that was
-    // restored.
     let written = match aside.act() {
-        Act::Discard | Act::Abort => "HEAD",
-        Act::Side | Act::Restore => ":0",
+        Act::Discard | Act::Restore => aside.written(),
+        Act::Abort => left(repo_root, "HEAD", &was_at),
+        // Git's index has the side that was chosen.
+        Act::Side => left(repo_root, ":0", &was_at),
     };
-    taking.finish_at(aside.taken_at(), |path| left(repo_root, written, path));
+    // The act's last step, unless the file is somebody's by now, with what they staged of it.
+    if matches!(aside.act(), Act::Discard | Act::Restore)
+        && written.is_still(&Left::read(repo_root, &was_at))
+        && unstage_what_was(repo_root, &was_at)?
+    {
+        taking.note_unstaged();
+    }
+    taking.finish_at(aside.taken_at(), |_| written.clone());
     aside.throw_away();
     Ok(())
+}
+
+/// Whether anything of the file was staged.
+fn unstage_what_was(repo_root: &Path, path: &str) -> Result<bool, String> {
+    let ask = ["diff", "--cached", "--name-only", "-z", "--", path];
+    let staged = printed(repo_root, &[&AS_SPELLED[..], &ask].concat(), b"")?;
+    if staged.is_empty() {
+        return Ok(false);
+    }
+    unstage(repo_root, Some("HEAD"), &[path])?;
+    Ok(true)
 }
 
 fn is_withheld(repo_root: &Path, path: &str) -> bool {

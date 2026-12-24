@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use super::case::{Goes, Open, Replaced};
-use super::last_commit::{clear, index_lock, unstage, write};
+use super::last_commit::{index_lock, take_away, unstage, write};
 use super::{GitDiscardAnswer, note_trashed};
 use crate::app_shell::trash::Trash;
 use crate::coded_error::coded;
@@ -74,11 +74,11 @@ fn rename(
     if !is_free(repo_root, old) {
         return Ok(GitDiscardAnswer::Changed);
     }
-    write(repo_root, head, old)?;
+    let written = write(repo_root, head, old, None)?;
     let place = match trash.take(&repo_root.join(&open.file.path)) {
         Ok(place) => place.map(note_trashed),
         Err(reason) => {
-            clear(repo_root, head, old);
+            take_away(repo_root, old, &written);
             return Ok(GitDiscardAnswer::TrashFailed { reason });
         }
     };
@@ -119,7 +119,7 @@ fn last_commit(
         }
         return Ok(GitDiscardAnswer::Changed);
     }
-    let written = match replace(repo_root, head, open) {
+    let written = match replace(repo_root, head, open, aside.as_ref()) {
         Ok(written) => written,
         Err(error) => {
             if let Some(aside) = aside {
@@ -128,6 +128,9 @@ fn last_commit(
             return Err(error);
         }
     };
+    if open.file.staged != Staged::Nothing {
+        taking.note_unstaged();
+    }
     let number = taking.finish(|_| written.clone());
     if let Some(aside) = aside {
         aside.throw_away();
@@ -140,11 +143,17 @@ fn is_the_one_asked(open: &Open, aside: &Aside) -> bool {
 }
 
 /// The last commit's version on disk and in the index, or neither.
-fn replace(repo_root: &Path, head: &str, open: &Open) -> Result<Left, String> {
+fn replace(
+    repo_root: &Path,
+    head: &str,
+    open: &Open,
+    aside: Option<&Aside>,
+) -> Result<Left, String> {
     let path = open.file.path.as_str();
-    let written = write(repo_root, head, path)?;
+    let written = write(repo_root, head, path, aside)?;
     if open.file.staged != Staged::Nothing {
-        unstage(repo_root, Some(head), &[path]).inspect_err(|_| clear(repo_root, head, path))?;
+        unstage(repo_root, Some(head), &[path])
+            .inspect_err(|_| take_away(repo_root, path, &written))?;
     }
     Ok(written)
 }
@@ -160,7 +169,7 @@ fn last_commit_over_trashed(
         Ok(trashed) => trashed,
         Err(reason) => return Ok(GitDiscardAnswer::TrashFailed { reason }),
     };
-    if let Err(error) = replace(repo_root, head, open) {
+    if let Err(error) = replace(repo_root, head, open, None) {
         // The Trash may refuse to give it up, or not tell its place, and then the person is told
         // where it is.
         let is_back = trashed.is_some_and(|trashed| move_exclusively(&trashed, &place).is_ok());

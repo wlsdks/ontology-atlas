@@ -474,7 +474,7 @@ mod tests {
 
     /// The real store on a runtime worker, as Tauri runs a key read: a store that starts its own
     /// runtime there panics. CI runs it once without a Secret Service and once with one
-    /// (`linux-check.yml`), so an error or a missing key is fine. The account is no person's key,
+    /// (`check-rust-linux` in `windows-beta-check.yml`), so an error or a missing key is fine. The account is no person's key,
     /// and nothing is written.
     #[cfg(target_os = "linux")]
     #[test]
@@ -752,8 +752,8 @@ mod tests {
 /// way keyring 3.6.3 wrote it before the move to keyring-core, which must be read, updated in
 /// place and deleted. The old item is written with the system's own tool, never with keyring 3.
 /// They write only under `PROBE_SERVICE`, which no person's key uses, and only when
-/// `ATLAS_REAL_KEY_STORE=1`, which a step of `linux-check.yml` and of `windows-beta-check.yml`
-/// sets; without it each prints why it skipped. Each prints a `ran` line the step counts.
+/// `ATLAS_REAL_KEY_STORE=1`, which a step of each of the two jobs in
+/// `windows-beta-check.yml` sets; without it each prints why it skipped. Each prints a `ran` line the step counts.
 #[cfg(all(test, any(target_os = "linux", target_os = "windows")))]
 mod real_key_store {
     use super::*;

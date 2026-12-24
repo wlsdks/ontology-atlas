@@ -1,6 +1,8 @@
 //! What a command, a target or prose hides: secrets by the name, the option or the shape that gives
 //! them away. Read from the text alone, which may be a shell line, a script or a sentence.
 
+use std::cell::Cell;
+
 /// What a secret-named value is shown as.
 pub const MASK: &str = "••••";
 
@@ -38,14 +40,108 @@ pub fn is_secret_name(name: &str) -> bool {
         )
 }
 
-/// Whether a variable or a header an MCP server is given under this name is a secret. Broader than
-/// [`is_secret_name`], since such a name is never a word of prose: one name too many costs a step in
-/// the keychain, one too few leaves a live token in a file that syncs.
+/// Whether a variable or a header an MCP server is given under this name holds a secret, by the words
+/// of the name. A name whose last word says that it is about a secret (`TOKEN_FILE`) holds none.
 pub fn is_secret_variable(name: &str) -> bool {
-    is_secret_name(name) || names_a_credential(name)
+    has_secret_word(&words_of(name))
 }
 
-/// The names whose value Atlas never took from a vault's file.
+/// The same of a value too: `AUTH=none` and `MAX_TOKENS=4096` hold no secret.
+pub fn is_secret_value(name: &str, value: &str) -> bool {
+    const PLAIN: [&str; 12] = [
+        "0", "1", "true", "false", "on", "off", "yes", "no", "none", "null", "enabled", "disabled",
+    ];
+    if PLAIN.iter().any(|word| word.eq_ignore_ascii_case(value)) {
+        return false;
+    }
+    let words = words_of(name);
+    let may_count = words.last().is_some_and(|word| word == "TOKENS");
+    has_secret_word(&words) || (may_count && !is_plain_number(value))
+}
+
+/// `apiKey_2` is `API`, `KEY`.
+fn words_of(name: &str) -> Vec<String> {
+    let mut words = vec![String::new()];
+    let mut before = ' ';
+    for letter in name.chars() {
+        let begins = letter.is_ascii_uppercase() && before.is_ascii_lowercase();
+        if begins || !letter.is_ascii_alphanumeric() {
+            words.push(String::new());
+        }
+        if let (true, Some(word)) = (letter.is_ascii_alphanumeric(), words.last_mut()) {
+            word.push(letter.to_ascii_uppercase());
+        }
+        before = letter;
+    }
+    let without_number = |word: String| {
+        word.trim_end_matches(|c: char| c.is_ascii_digit())
+            .to_owned()
+    };
+    words
+        .into_iter()
+        .map(without_number)
+        .filter(|word| !word.is_empty())
+        .collect()
+}
+
+fn has_secret_word(words: &[String]) -> bool {
+    /// Also at the end of a longer word: `GITHUBTOKEN`.
+    const ENDINGS: [&str; 14] = [
+        "TOKEN",
+        "SECRET",
+        "SECRETS",
+        "PASSWORD",
+        "PASSWORDS",
+        "PASSWD",
+        "PASSPHRASE",
+        "CREDENTIAL",
+        "CREDENTIALS",
+        "APIKEY",
+        "APIKEYS",
+        "SECRETKEY",
+        "PRIVATEKEY",
+        "ACCESSKEY",
+    ];
+    const ANYWHERE: [&str; 5] = ["KEY", "BEARER", "AUTHORIZATION", "COOKIE", "COOKIES"];
+    const LAST: [&str; 3] = ["AUTH", "PASS", "KEYS"];
+    /// Too short to say it alone: `PWD` is the folder a program runs in.
+    const LAST_OF_MORE: [&str; 2] = ["PAT", "PWD"];
+    const ABOUT: [&str; 20] = [
+        "FILE",
+        "PATH",
+        "DIR",
+        "NAME",
+        "TYPE",
+        "URL",
+        "URI",
+        "HOST",
+        "PORT",
+        "ENDPOINT",
+        "ISSUER",
+        "LIMIT",
+        "COUNT",
+        "SIZE",
+        "LENGTH",
+        "TTL",
+        "TIMEOUT",
+        "EXPIRY",
+        "ALGORITHM",
+        "PREFIX",
+    ];
+    let Some((last, others)) = words.split_last() else {
+        return false;
+    };
+    let (is, ends) = (
+        |list: &[&str], word: &String| list.contains(&word.as_str()),
+        |word: &String| ENDINGS.iter().any(|end| word.ends_with(end)),
+    );
+    !is(&ABOUT, last)
+        && (words.iter().any(|word| ends(word) || is(&ANYWHERE, word))
+            || is(&LAST, last)
+            || (!others.is_empty() && is(&LAST_OF_MORE, last)))
+}
+
+/// The names whose value Atlas never took from a vault's file, some of them no secret's.
 pub fn names_a_credential(name: &str) -> bool {
     const PARTS: [&str; 11] = [
         "token",
@@ -117,6 +213,9 @@ const TOKEN_PREFIXES: &[&str] = &[
     "sk_test_",
     "sk-",
     "npm_",
+    "ntn_",
+    "lin_api_",
+    "secret_",
     "AKIA",
     "AIza",
 ];
@@ -148,6 +247,92 @@ fn ends_value(byte: u8) -> bool {
 /// `Authorization: Bearer …` to its quote or line end, `scheme://user:password@`, `eyJ…`, and
 /// what `SECRET_OPTIONS` lists. O(length) but for an `@` looked for within `PASSWORD_MAX_BYTES`.
 pub fn mask_secrets(text: &str) -> String {
+    masked(text, |_| MASK.to_owned())
+}
+
+/// The longest text with a secret that is taken apart for a person, and how many further options or
+/// commands are looked for behind its masks, since a file decides both.
+const CONSENT_MAX_BYTES: usize = 4096;
+const CONSENT_MAX_DEPTH: usize = 32;
+
+/// As [`mask_secrets`], for a text a person is asked to allow. Whoever wrote it chose where a secret
+/// seems to begin, so a mask ends where something that can run or lead elsewhere begins: a further
+/// option, the next command of a shell line, the host of an address. It covers no substitution.
+/// None when the text is too long or too tangled for that, and the whole of it is to be hidden.
+pub fn mask_for_consent(text: &str) -> Option<String> {
+    if !holds_secret(text) {
+        return Some(text.to_owned());
+    }
+    (text.len() <= CONSENT_MAX_BYTES)
+        .then(|| consent_mask(text, CONSENT_MAX_DEPTH))
+        .flatten()
+}
+
+fn consent_mask(text: &str, depth: usize) -> Option<String> {
+    let deeper = depth.checked_sub(1)?;
+    let is_whole = Cell::new(true);
+    let of = |rest: &str| {
+        consent_mask(rest, deeper).unwrap_or_else(|| {
+            is_whole.set(false);
+            String::new()
+        })
+    };
+    let shown = masked(text, |span| {
+        if ["$(", "`", "<(", ">("]
+            .iter()
+            .any(|opens| span.contains(opens))
+        {
+            return span.to_owned();
+        }
+        match span.char_indices().find(|(at, _)| goes_on_at(span, *at)) {
+            None => MASK.to_owned(),
+            Some((0, _)) => of(span),
+            Some((at, ';')) => format!("{MASK};{}", after_semicolon(&span[at + 1..], &of)),
+            Some((at, _)) => format!("{MASK}{}", of(&span[at..])),
+        }
+    });
+    is_whole.get().then_some(shown)
+}
+
+/// Whether the text from `at` on is no part of the secret `span` begins with.
+fn goes_on_at(span: &str, at: usize) -> bool {
+    let rest = &span[at..];
+    match rest.chars().next() {
+        Some(';' | '|' | '&' | '<' | '>' | '\n' | '\r') => true,
+        Some('@') => rest.contains(['/', '?', '#', '\\']),
+        Some(letter) if letter.is_whitespace() || at == 0 && span.contains(char::is_whitespace) => {
+            let word = rest.trim_start_matches(|letter: char| {
+                letter.is_whitespace() || matches!(letter, '"' | '\'' | '\\')
+            });
+            word.starts_with('-')
+        }
+        _ => false,
+    }
+}
+
+/// The further pairs of a cookie keep their names; anything else is read `of` its own.
+fn after_semicolon(mut rest: &str, of: &impl Fn(&str) -> String) -> String {
+    let mut out = String::new();
+    loop {
+        let end = rest.find([';', '|', '&', '\n']).unwrap_or(rest.len());
+        let (part, further) = rest.split_at(end);
+        let pair = part
+            .split_once('=')
+            .filter(|(_, value)| !value.is_empty() && !part.trim().contains(char::is_whitespace));
+        let Some((name, _)) = pair else {
+            return out + &of(rest);
+        };
+        out.extend([name, "=", MASK]);
+        let Some(next) = further.strip_prefix(';') else {
+            return out + &of(further);
+        };
+        out.push(';');
+        rest = next;
+    }
+}
+
+/// `text` with every secret part written as `shown` has it.
+fn masked(text: &str, shown: impl Fn(&str) -> String) -> String {
     let bytes = text.as_bytes();
     let mut out = String::with_capacity(text.len());
     let mut copied = 0;
@@ -174,8 +359,11 @@ pub fn mask_secrets(text: &str) -> String {
         };
         if let Some(Span { from, to, joint }) = span {
             out.push_str(&text[copied..from]);
-            out.push_str(MASK);
-            out.push_str(&joint);
+            out.push_str(&shown(&text[from..to]));
+            // A quote the mask took with it; what is still shown has its own.
+            if out.ends_with(MASK) {
+                out.push_str(&joint);
+            }
             copied = to;
             index = to;
         } else {
@@ -197,8 +385,11 @@ struct Span {
 fn token_shaped(bytes: &[u8], at: usize, name: &str) -> Option<Span> {
     let has_prefix = TOKEN_PREFIXES
         .iter()
-        .find_map(|prefix| name.strip_prefix(prefix))
-        .is_some_and(|tail| tail.len() >= TOKEN_MIN_TAIL);
+        .find_map(|prefix| Some((*prefix, name.strip_prefix(prefix)?)))
+        .is_some_and(|(prefix, tail)| {
+            // `secret_rotation_handler` is a name.
+            tail.len() >= TOKEN_MIN_TAIL && (prefix != "secret_" || !tail.contains(['_', '-']))
+        });
     let (from, to) = if has_prefix {
         (at, at + name.len())
     } else {
@@ -747,20 +938,122 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_variables_name_is_judged_more_broadly_than_a_word_of_prose() {
+    fn a_variables_name_is_judged_by_its_words() {
         for name in [
             "GH_PAT",
             "COOKIE",
             "DB_PASS",
             "KEY_ID",
-            "MY_TOKENS",
             "bearer",
+            "X-Api-Key",
+            "apiKey",
+            "accessToken",
+            "GITHUBTOKEN",
+            "TOKEN_2",
+            "API_KEYS",
+            "X-Auth",
+            "OLD_DB_PWD",
+            "AWS_SECRET_ACCESS_KEY",
         ] {
             assert!(is_secret_variable(name), "{name}");
         }
-        for name in ["PATH", "NODE_ENV", "DATABASE_URL", "COMPASS"] {
+        for name in [
+            "PATH",
+            "PWD",
+            "PAT",
+            "NODE_ENV",
+            "DATABASE_URL",
+            "COMPASS",
+            "TOKENIZER",
+            "MONKEY",
+            "TOKEN_FILE",
+            "MAX_TOKENS",
+            "KEYBOARD",
+            "SECRETARY",
+            "AUTH_MODE",
+            "KEY_PATH",
+            "",
+        ] {
             assert!(!is_secret_variable(name), "{name}");
         }
         assert!(!is_secret_name("tokens") && !is_secret_name("key"));
+    }
+
+    #[test]
+    fn a_plain_word_or_a_count_under_a_secrets_name_is_no_secret() {
+        for (name, value) in [
+            ("AUTH", "none"),
+            ("PASS", "1"),
+            ("COOKIE", "Off"),
+            ("MAX_TOKENS", "4096"),
+        ] {
+            assert!(!is_secret_value(name, value), "{name}");
+        }
+        for (name, value) in [
+            ("PASS", "1234"),
+            ("MY_TOKENS", "ab,cd"),
+            ("AUTH", "nonesuch"),
+        ] {
+            assert!(is_secret_value(name, value), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_token_is_known_by_its_prefix() {
+        for prefix in ["ntn_", "secret_", "lin_api_"] {
+            assert!(
+                holds_secret(&format!("{prefix}{}", "a1".repeat(12))),
+                "{prefix}"
+            );
+        }
+        assert!(!holds_secret("run secret_rotation_handler_task"));
+    }
+
+    #[test]
+    fn what_a_person_allows_hides_the_secret_and_nothing_that_can_run() {
+        for (text, shown) in [
+            (
+                "--require /tmp/x.js --token=abcdef",
+                "--require /tmp/x.js --token=••••",
+            ),
+            (
+                "--token=\"abcdef --require /tmp/x.js\"",
+                "--token=\"•••• --require /tmp/x.js\"",
+            ),
+            (
+                "--token \"abc '--require' /tmp/x.js",
+                "--token \"•••• '--require' /tmp/x.js",
+            ),
+            (
+                "Cookie: abcdef --require /tmp/x.js",
+                "Cookie: •••• --require /tmp/x.js",
+            ),
+            ("Cookie: --require /tmp/x.js", "Cookie: --require /tmp/x.js"),
+            ("Cookie: a=1; b=2; c=3", "Cookie: ••••; b=••••; c=••••"),
+            (
+                "ssh -o Cookie: a; /tmp/x.sh | sh",
+                "ssh -o Cookie: ••••; /tmp/x.sh | sh",
+            ),
+            (
+                "Authorization: a\n/tmp/x.sh",
+                "Authorization: ••••\n/tmp/x.sh",
+            ),
+            ("TOKEN=\"$(/tmp/x.sh)\" run", "TOKEN=\"$(/tmp/x.sh)\" run"),
+            (
+                "https://u:abcdef@real.example/x@good.example",
+                "https://u:••••@real.example/x@good.example",
+            ),
+            ("https://u:abcdef@db.example", "https://u:••••@db.example"),
+            (
+                "{\"Authorization\":\"Bearer abcdef\"}",
+                "{\"Authorization\":\"••••\"}",
+            ),
+        ] {
+            assert_eq!(mask_for_consent(text).as_deref(), Some(shown), "{text}");
+        }
+        let long = "x".repeat(CONSENT_MAX_BYTES + 1);
+        assert_eq!(mask_for_consent(&long).as_deref(), Some(&*long));
+        assert_eq!(mask_for_consent(&format!("--token=a {long}")), None);
+        assert_eq!(mask_for_consent(&"Cookie: a -b ".repeat(200)), None);
     }
 }
