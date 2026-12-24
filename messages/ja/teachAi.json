@@ -117,7 +117,7 @@
     "next": "次へ",
     "notDone": "まだです",
     "none": "結果なし",
-    "notDecidedMany": "未定 {count}",
+    "notDecidedMany": "未定{count}件",
     "rewritingFor": "書き直し中、{seconds}秒経過"
   },
   "held": {
