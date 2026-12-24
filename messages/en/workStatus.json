@@ -414,8 +414,8 @@
     "none": "No Cargo build output",
     "note": {
       "slower": "Your code and finished apps stay. Only the next build is slower.",
-      "startsOver": "Your code and finished apps stay. The next build starts over.",
-      "stays": "Your code and finished apps stay.",
+      "startsOver": "Your code stays. The next build starts over.",
+      "stays": "Your code stays.",
       "inUse": "All in use or just used. Your code and finished apps stay.",
       "inUseMerged": "All in use or just used. Cleaning up worktrees keeps your code.",
       "noGain": "Space can come back late, or other files were saved."
