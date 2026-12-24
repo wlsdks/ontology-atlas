@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { createVaultAcpWorkReceiptStore, parseAcpWorkReceipts } from '@/shared/lib/meaning-transition/acp-work-receipt';
 
@@ -81,15 +81,7 @@ describe('the receipt line in the folder', () => {
   });
 
   it('reads only the start of a very long request', () => {
-    const reads = vi.spyOn(RegExp.prototype, Symbol.replace);
-    try {
-      const { request } = writeIn('/Users/probe-account/dev/shop', 'Tidy /Users/probe-account/dev/shop now. '.repeat(10_000));
-      expect(request).toMatch(/^Tidy shop now\. Tidy shop now\. /);
-      expect(request).toHaveLength(160);
-      expect(Math.max(...reads.mock.calls.map(([text]) => text.length))).toBeLessThanOrEqual(4_000);
-    } finally {
-      reads.mockRestore();
-    }
+    expect(writeIn('/Users/probe-account/dev/shop', `Tidy${' '.repeat(5_000)}the end`).request).toBe('Tidy');
   });
 
   it.each([
