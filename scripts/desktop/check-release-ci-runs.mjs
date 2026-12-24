@@ -13,7 +13,6 @@
  * requires a full-set run on the commit. The Linux lane checks the whole app crate on every run.
  * While a counted run is still going the gate waits for it, up to `--wait-minutes`.
  */
-import { pathToFileURL } from "node:url";
 
 import {
   failUnder,
@@ -117,6 +116,6 @@ async function main() {
   );
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (import.meta.main) {
   await main();
 }

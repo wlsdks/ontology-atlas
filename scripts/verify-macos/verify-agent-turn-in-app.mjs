@@ -15,7 +15,6 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 
 import { resolveMacosExecutable } from "../lib/macos-release-names.mjs";
 import {
@@ -290,7 +289,7 @@ async function runOnce(options) {
   return true;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   main().catch((error) => {
     console.error(`[agent-turn-in-app] ${error?.message ?? error}`);
     process.exitCode = 1;

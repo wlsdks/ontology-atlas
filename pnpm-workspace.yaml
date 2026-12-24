@@ -7,3 +7,6 @@
 trustPolicy: no-downgrade
 # A transitive dependency may come only from the registry, not Git or a URL.
 blockExoticSubdeps: true
+# Refuse a Node outside `engines`. Before 24.2 `import.meta.main` is undefined, so every script would do
+# nothing and pass.
+engineStrict: true

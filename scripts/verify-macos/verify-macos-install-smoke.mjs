@@ -4,7 +4,6 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
-import { pathToFileURL } from "node:url";
 import { parseSha256Checksum } from "../lib/macos-artifact/macos-checksum.mjs";
 import { parseHdiutilMountDir, verifyApplicationsSymlink } from "../lib/macos-artifact/macos-dmg-layout.mjs";
 import { readMacosReleaseNames } from "../lib/macos-release-names.mjs";
@@ -196,6 +195,6 @@ async function main() {
   );
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   await main();
 }

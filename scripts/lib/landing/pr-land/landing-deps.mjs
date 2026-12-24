@@ -1,30 +1,16 @@
-/** The real machine behind `deps`: local git, worktree removal, the clock, exit hooks, the user. */
+/** The real machine behind `deps`: local git, clearing what landed, the clock, exit hooks, the user. */
 
 import { execFileSync } from 'node:child_process';
 import { hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { isContained, makeGit, planBundle } from '../../../landing/bundle-branches.mjs';
+import { clearLanded } from '../../worktrees/finished-work.mjs';
 import { runFastChecks } from './fast-checks.mjs';
 import { createGithub, ghRun } from './github-cli.mjs';
 import { classifyHolderLiveness } from './landing-lock.mjs';
 import { appendLanding } from './landing-log.mjs';
 import { runSharedTests } from './shared-tests.mjs';
-
-/** The worktree a landing removes: `--cleanup`'s path only. `--worktree` removes nothing. */
-export function worktreeToRemove(args) {
-  return args.cleanup ?? null;
-}
-
-/**
- * What a removal says **before** it happens. `git status --porcelain` does not count ignored
- * files, so a worktree holding only gitignored captures reads clean, and the line says so.
- */
-export function describeCleanup({ path, status }) {
-  if (status === null) return `${path} is not a Git worktree; left alone`;
-  if (status !== '') return `${path} still has uncommitted work; left alone`;
-  return `removing ${path} — tracked files clean (ignored files are not counted, so anything under an ignored path goes with it)`;
-}
 
 /** The local Git side of `deps`. Reads only, apart from `fetch`. */
 function createGit(cwd) {
@@ -78,29 +64,6 @@ function createGit(cwd) {
   };
 }
 
-function worktreeStatus(path) {
-  try {
-    return execFileSync('git', ['-C', path, 'status', '--porcelain'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-  } catch {
-    return null;
-  }
-}
-
-function cleanupWorktree(path, log) {
-  const status = worktreeStatus(path);
-  log(`cleanup: ${describeCleanup({ path, status })}`);
-  if (status === null || status !== '') return;
-  const git = makeGit(process.cwd());
-  const branch = git.try('-C', path, 'rev-parse', '--abbrev-ref', 'HEAD').stdout;
-  git.try('worktree', 'remove', path);
-  if (branch && branch !== 'main' && branch !== 'HEAD') {
-    git.try('branch', '-D', branch);
-    log(`cleanup: removed ${path} and deleted local branch ${branch}`);
-  } else {
-    log(`cleanup: removed ${path}`);
-  }
-}
-
 function sleepBlocking(seconds) {
   // Blocking on purpose: the only other thing this process does is release the lock on its way
   // out, and a synchronous main line keeps that the single exit path.
@@ -144,7 +107,13 @@ export function defaultDeps(io = console) {
       exits.add(handler);
       return () => exits.delete(handler);
     },
-    cleanupWorktree: (path) => cleanupWorktree(path, (line) => io.log(`[pr-land] ${line}`)),
+    clearLanded: (branch) => {
+      try {
+        clearLanded(makeGit(process.cwd()), branch, (line) => io.log(`[pr-land] ${line}`));
+      } catch (error) {
+        io.error(`[pr-land] warning: ${branch} is merged, but could not be cleared here (${error.message}); \`pnpm worktrees:clean\` lists it`);
+      }
+    },
     sharedTests: (input) => runSharedTests({ repo: process.cwd(), ...input, log: (line) => io.log(`[pr-land] ${line}`) }),
     fastChecks: (input) => runFastChecks({ repo: process.cwd(), ...input }),
     recordLanding: (line) => {

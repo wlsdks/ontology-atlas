@@ -14,7 +14,7 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 import { DOC_TYPES, areasFor, newDocPath } from '../lib/docs/doc-types.mjs';
 
@@ -65,7 +65,7 @@ export function createDoc({ type, area, group, slug, title, date = today(), root
   return relativePath;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.main) {
   try {
     const args = parseArgs(process.argv.slice(2).filter((arg) => arg !== '--'));
     const created = createDoc(args);

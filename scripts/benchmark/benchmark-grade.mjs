@@ -244,4 +244,4 @@ function main() {
   process.stdout.write(`[grade] grades: ${join(resultRoot, `${runId}-independent-grades.json`)} (plus one file per run)\n`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (import.meta.main) main();

@@ -6,7 +6,6 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
 
 import { formatWorktreeOverlaps, worktreeOverlaps } from '../lib/landing/worktree-overlap.mjs';
 import { landedPoint, makeGit, selectBranches } from './bundle-branches.mjs';
@@ -182,6 +181,6 @@ export function runScan(argv, { io = console, cwd = process.cwd(), listPrs = lis
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   process.exitCode = runScan(process.argv.slice(2));
 }

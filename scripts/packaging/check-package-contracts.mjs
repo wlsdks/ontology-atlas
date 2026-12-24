@@ -203,6 +203,6 @@ export function checkReleasePackages(packages = DEFAULT_PACKAGES) {
   console.log('package contracts OK');
 }
 
-if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
+if (import.meta.main) {
   checkReleasePackages();
 }

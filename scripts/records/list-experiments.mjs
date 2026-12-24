@@ -7,7 +7,7 @@
 //   pnpm experiments:list
 
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 import { readExperimentPosts } from '../lib/records/experiment-posts.mjs';
 
@@ -18,7 +18,7 @@ export function listExperiments(root = ROOT) {
   return { posts, broken: posts.filter((post) => post.problems.length > 0) };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.main) {
   const extra = process.argv.slice(2).filter((arg) => arg !== '--');
   if (extra.length > 0) {
     console.error(`[experiments] unknown argument: ${extra[0]} (usage: pnpm experiments:list)`);
