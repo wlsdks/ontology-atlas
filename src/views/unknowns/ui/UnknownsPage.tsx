@@ -112,7 +112,7 @@ interface StartingRequest {
   kind: UnknownsRequestKind;
   text: string;
   /** The settle batch; empty for an answer. */
-  sent: RecordedUnknown[];
+  sent: readonly RecordedUnknown[];
   /** The answered row, whose typed answer stays in its field until the turn starts. */
   answered: RecordedUnknown | null;
 }
@@ -296,11 +296,11 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
     setSentKeys(keys);
     agent.start(request.kind, request.text, shown);
   };
-  const startSettle = () => {
-    if (!rootPath || batch.length === 0 || blockedReason) return;
-    const text = buildSettleRequest({ rows: batch, vaultRoot: rootPath, today: todayStamp(), locale });
-    setInFlight({ rootPath, rows: batch });
-    startRequest({ kind: 'settle', text, sent: batch, answered: null }, t('settle'), batch.map(unknownKey));
+  const startSettle = (lines: readonly RecordedUnknown[]) => {
+    if (!rootPath || lines.length === 0 || blockedReason) return;
+    const text = buildSettleRequest({ rows: lines, vaultRoot: rootPath, today: todayStamp(), locale });
+    setInFlight({ rootPath, rows: lines });
+    startRequest({ kind: 'settle', text, sent: lines, answered: null }, t('settle'), lines.map(unknownKey));
   };
   const startAnswer = (row: RecordedUnknown, typed: string, subject: AnswerSubject, today: string) => {
     if (!rootPath || blockedReason) return;
@@ -545,7 +545,7 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
                   batch,
                   blockedReason,
                   connect: connectAgent,
-                  onCheck: startSettle,
+                  onCheck: () => startSettle(batch),
                   progress,
                   onStop: activeTurn ? () => workRuns.stopRun(`turn:${activeTurn.id}`) : null,
                 }}
@@ -581,6 +581,7 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
                       domainOf={domainTitleOf}
                       siblings={siblings}
                       unreadPlace={unreadPlace}
+                      onCheckLine={connectAgent || blockedReason ? null : () => startSettle([selected])}
                       today={todayStamp()}
                       answer={answerDrafts[answerDraftKey(rootPath, selected)] ?? ''}
                       onAnswerChange={(text) => setAnswerDrafts((drafts) => ({ ...drafts, [answerDraftKey(rootPath, selected)]: text }))}

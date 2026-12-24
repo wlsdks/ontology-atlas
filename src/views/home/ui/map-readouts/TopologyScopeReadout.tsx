@@ -189,7 +189,8 @@ export function TopologyFlatKey({ evidence, nodes, concepts, selected, lineKinds
   // The resting lines drop for a few frames between arrival passes; their key waits that out.
   const restLines = useHeldFlag((bits & FLAT_LINE_BITS.rest) !== 0, REST_KEY_HOLD_MS, selected);
   // A key that arrives fades in at the row's end; none before it moves.
-  const key = "motion-swap-in inline-flex items-center gap-1.5";
+  // Beside an open conversation the frame can be narrower than one key, whose words then wrap in it.
+  const key = "motion-swap-in inline-flex max-w-full items-center gap-1.5 whitespace-normal";
   return (
     // A list inside the legend surface; it wraps rather than run under the camera group.
     <div data-testid="topology-flat-key" data-line-kinds={bits} className="flex min-w-0">

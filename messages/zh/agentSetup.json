@@ -90,7 +90,8 @@
   "codex": {
     "terminal": "Codex 目前只能在终端中登录。在那里登录一次后，Atlas 就会使用该登录。",
     "setUp": "准备 Codex",
-    "needsNode": "Codex 已在这台电脑上，但需要 Node.js。可在下一个页面安装。"
+    "needsNode": "Codex 已在这台电脑上，但需要 Node.js。可在下一个页面安装。",
+    "account": "需要包含 Codex 的 ChatGPT 方案，或按用量计费的 OpenAI API key。Codex 在文件夹中读取的内容会发送给 OpenAI。"
   },
   "remove": {
     "action": "删除…",
