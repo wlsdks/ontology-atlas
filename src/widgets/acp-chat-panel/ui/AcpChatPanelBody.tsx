@@ -509,7 +509,10 @@ export function AcpChatPanelBody({
     if (arrivals > 0) requestComposerFocus();
   }, [arrivals, requestComposerFocus]);
 
+  /** A second press would hold the words that came back in the place of the request the first one held. */
+  const holdsBeforeReturned = heldRequest !== null && box.isReturned;
   const submit = useCallback(() => {
+    if (holdsBeforeReturned) return;
     const plan = planSubmit({ draft, status: sessionStatus, connecting, mustWait, request: seatedRequest, selected: selectedConcept });
     if (!plan) return;
     setDraft('');
@@ -519,7 +522,7 @@ export function AcpChatPanelBody({
     }
     setNextStepsDismissed(false);
     sendAsPerson(plan.text);
-  }, [connecting, draft, holdRequest, mustWait, seatedRequest, selectedConcept, sendAsPerson, sessionStatus, setDraft, setNextStepsDismissed]);
+  }, [connecting, draft, holdRequest, holdsBeforeReturned, mustWait, seatedRequest, selectedConcept, sendAsPerson, sessionStatus, setDraft, setNextStepsDismissed]);
 
   const busy = status === 'thinking';
   const toolPickerValue = toolPickerValueOf({ runtimeId, models: choices.models, currentModelId: choices.currentModelId });
@@ -1104,7 +1107,7 @@ export function AcpChatPanelBody({
             void stop();
             requestComposerFocus();
           }}
-          sendDisabled={(!canSend && !connecting) || busy || draft.trim().length === 0}
+          sendDisabled={(!canSend && !connecting) || busy || holdsBeforeReturned || draft.trim().length === 0}
           onSend={submit}
         />
 

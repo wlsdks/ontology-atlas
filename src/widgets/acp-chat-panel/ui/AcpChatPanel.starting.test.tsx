@@ -216,6 +216,28 @@ describe('first download: a starting indicator alone is not enough (2026-08-19)'
     expect(prompts()).toHaveLength(1);
   });
 
+  it('keeps a held request while the words that came back stand as they were, until the person writes on', async () => {
+    const draftStore = createChatDraftStore(null);
+    draftStore.write({ box: { ...EMPTY_BOX, draft: 'Which parts of checkout' }, prefillNonce: null });
+    render(<AcpChatPanel resumeLatest={false} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]}
+      draftStore={draftStore} prefillRequest={{ text: 'Check the cart.', nonce: 1 }} />);
+    await waitFor(() => expect(bridge.sent.some((m) => m.method === 'initialize')).toBe(true));
+    const composer = screen.getByRole('textbox');
+    const enter = () => {
+      fireEvent.keyDown(composer, { key: 'Enter' });
+      fireEvent.keyUp(composer, { key: 'Enter' });
+    };
+    enter();
+    enter();
+    expect(screen.getByTestId('acp-starting-held')).toHaveTextContent('Check the cart.');
+    expect(composer).toHaveValue('Which parts of checkout');
+    expect(screen.getByTestId('acp-chat-send')).toBeDisabled();
+
+    fireEvent.change(composer, { target: { value: 'Which parts of checkout are tested?' } });
+    enter();
+    expect(screen.getByTestId('acp-starting-held')).toHaveTextContent('Which parts of checkout are tested?');
+  });
+
   it('holds a request pressed while the dock still opens, before the agent is asked to start', async () => {
     const panel = (sessionEnabled: boolean) => (
       <AcpChatPanel resumeLatest={false} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} sessionEnabled={sessionEnabled} />

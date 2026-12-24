@@ -11,9 +11,11 @@ export interface MessageBox {
   request: SeatedRequest | null;
   /** Never without a request: the words return as that is sent or removed. */
   aside: string;
+  /** The words came back by themselves, and the person has not written in the box since. */
+  isReturned: boolean;
 }
 
-export const EMPTY_BOX: MessageBox = { draft: '', request: null, aside: '' };
+export const EMPTY_BOX: MessageBox = { draft: '', request: null, aside: '', isReturned: false };
 
 const together = (...parts: string[]) => parts.filter((part) => part.trim() !== '').join('\n\n');
 
@@ -37,20 +39,21 @@ export function ownWords({ draft, request, aside }: MessageBox): string {
 /** Puts an app's request in the box and sets the person's own words aside; one already there stays as they left it. */
 export function seatRequest(box: MessageBox, request: SeatedRequest): MessageBox {
   if (box.request?.full === request.full) return box;
-  return { draft: request.lead, request, aside: box.draft === request.lead ? box.aside : ownWords(box) };
+  return { draft: request.lead, request, aside: box.draft === request.lead ? box.aside : ownWords(box), isReturned: false };
 }
 
 /** The box after its text changed. Once the request was sent or removed, the words set aside for it return. */
 export function writeIn(box: MessageBox, draft: string): MessageBox {
-  return draft.trim() === '' && (box.request || box.aside) ? { ...EMPTY_BOX, draft: box.aside } : { ...box, draft };
+  if (draft.trim() === '' && (box.request || box.aside)) return { ...EMPTY_BOX, draft: box.aside, isReturned: box.aside !== '' };
+  return { ...box, draft, isReturned: false };
 }
 
 /** Puts back what was sent and did not go out, before what the person has written since. */
 export function giveBack(box: MessageBox, lead: string, request: SeatedRequest | null): MessageBox {
-  return { ...box, draft: together(lead, box.draft), request: box.request ?? request };
+  return { ...box, draft: together(lead, box.draft), request: box.request ?? request, isReturned: false };
 }
 
 /** Brings the words set aside back into the box, after the request, where the person writes on. */
 export function takeWordsBack(box: MessageBox): MessageBox {
-  return { ...box, draft: together(box.draft, box.aside), aside: '' };
+  return { ...box, draft: together(box.draft, box.aside), aside: '', isReturned: false };
 }

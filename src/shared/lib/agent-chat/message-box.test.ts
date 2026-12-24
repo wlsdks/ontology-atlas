@@ -10,14 +10,15 @@ const FIND_X = asked('Find x.\nAnswer in one line.', 'Scope:\nall of it');
 describe('a request in a message box', () => {
   it('sets the person’s own words aside, and they return once it is sent or removed', () => {
     const box = seatRequest(typed(HALF), FIND_X);
-    expect(box).toEqual({ draft: FIND_X.lead, request: FIND_X, aside: HALF });
-    expect(writeIn(box, '')).toEqual(typed(HALF));
+    expect(box).toEqual({ draft: FIND_X.lead, request: FIND_X, aside: HALF, isReturned: false });
+    expect(writeIn(box, '')).toEqual({ ...typed(HALF), isReturned: true });
+    expect(writeIn(writeIn(box, ''), `${HALF}?`), 'theirs again once they write on').toEqual(typed(`${HALF}?`));
     expect(writeIn(writeIn(box, ''), ''), 'cleared by the person, they stay cleared').toEqual(EMPTY_BOX);
   });
 
   it('gives way to the next one, which the person’s words wait for too', () => {
     const next = asked('Find y.');
-    expect(seatRequest(seatRequest(EMPTY_BOX, FIND_X), next)).toEqual({ draft: next.lead, request: next, aside: '' });
+    expect(seatRequest(seatRequest(EMPTY_BOX, FIND_X), next)).toEqual({ ...EMPTY_BOX, draft: next.lead, request: next });
     const written = writeIn(seatRequest(typed(HALF), FIND_X), `${FIND_X.lead}\nAnd test it.`);
     expect(seatRequest(written, next).aside).toBe(`${HALF}\n\nAnd test it.`);
   });
@@ -37,7 +38,7 @@ describe('a request in a message box', () => {
 
   it('keeps the words after it when the person takes them back, and none are then left aside', () => {
     const both = takeWordsBack(seatRequest(typed(HALF), FIND_X));
-    expect(both).toEqual({ draft: `${FIND_X.lead}\n\n${HALF}`, request: FIND_X, aside: '' });
+    expect(both).toEqual({ ...EMPTY_BOX, draft: `${FIND_X.lead}\n\n${HALF}`, request: FIND_X });
     expect(ownWords(both)).toBe(HALF);
   });
 });
