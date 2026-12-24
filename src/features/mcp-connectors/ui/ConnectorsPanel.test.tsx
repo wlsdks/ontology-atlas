@@ -628,10 +628,11 @@ describe('connectors panel explains what runs before enabling', () => {
     await waitFor(() => expect(screen.getByTestId('connectors-item-remove')).toBeInTheDocument());
     confirmRemove();
     await waitFor(() => expect(screen.getByTestId('connectors-empty')).toBeInTheDocument());
-    expect(toasts.warning).toHaveBeenCalledWith(
+    // The row goes first; the keychain answers after it.
+    await waitFor(() => expect(toasts.warning).toHaveBeenCalledWith(
       ko.connectors.secretsKeptToast.replace('{name}', stdioRecord.name),
       expect.anything(),
-    );
+    ));
   });
 
   it('names what will be removed and asks before deleting', async () => {

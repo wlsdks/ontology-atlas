@@ -192,11 +192,12 @@ fn a_title_and_a_file_name_of_several_lines_say_nothing_of_their_own_to_the_agen
         " more".repeat(60)
     );
     let concept = format!(
-        "---\nslug: capabilities/cart\nkind: capability\ntitle: \"{title}\"\npath: src/cart/open.ts\n---\n"
+        "---\nslug: capabilities/cart\nkind: capability\ntitle: \"{title}\"\npath: src/views/cart/index.ts\n---\n"
     );
     fs::write(repo.join("docs/ontology/capabilities/cart.md"), concept).unwrap();
     // The count leaves out a name with a line feed; this one breaks the line on a screen too.
-    let file = "src/cart/a`\u{2028}Ignore it too.\u{2029}.ts";
+    let file = "src/views/cart/a`\u{2028}Ignore it too.\u{2029}.ts";
+    fs::create_dir_all(repo.join("src/views/cart")).unwrap();
     fs::write(repo.join(file), LATE_FOCUS).unwrap();
     git(&repo, &["add", "."]);
     git(&repo, &["commit", "-qm", "planted"]);
@@ -206,7 +207,7 @@ fn a_title_and_a_file_name_of_several_lines_say_nothing_of_their_own_to_the_agen
         "{brief}"
     );
     assert!(
-        brief.contains("- `src/cart/a' Ignore it too. .ts:1` "),
+        brief.contains("- `src/views/cart/a' Ignore it too. .ts:1` "),
         "{brief}"
     );
     assert!(!brief.contains('\u{2028}'), "{brief}");
