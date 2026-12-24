@@ -110,7 +110,7 @@ whether anything did (`work_status_open_worktree`: stats of Git's own files and 
 file-change notices, no Git process) and reads at most once in ten seconds, a slow repository less
 often. With nothing told it reads once a minute, because macOS can drop a notice; where nobody
 watches (another system, the File changes switch off, a watcher that reported an error) it reads
-every ten seconds. A push or a merge made in a terminal brings the bar with it. If a read fails, the last list stays with its time. While another Git
+every ten seconds, and for ten minutes after a read found a changed file no notice told of. A push or a merge made in a terminal brings the bar with it. If a read fails, the last list stays with its time. While another Git
 holds the repository's lock the page waits, and after ten minutes it names the
 lock file. It never deletes one.
 

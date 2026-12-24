@@ -7,6 +7,7 @@ import { pollAgain, type CancelDelay } from "@/shared/lib/scheduling/delays";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { readDue, type LastRead, type WorktreeNow } from "@/shared/lib/work-status/read-when-changed";
 import { setFilePulseRead } from "@/shared/lib/work-status/tauri-work-status";
+import { createWatchTrust } from "@/shared/lib/work-status/watch-trust";
 
 import { isOwnActRunning } from "./own-acts";
 import { createOpenWorktreeLook, LOOK_MS, UNTOLD } from "./open-worktree-look";
@@ -49,6 +50,7 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
   const cancelNext = useRef<CancelDelay | null>(null);
   const isPulseOn = useFilePulseEnabled();
   const worktree = useMemo(() => createOpenWorktreeLook(vaultPath, isPulseOn), [vaultPath, isPulseOn]);
+  const trust = useMemo(() => createWatchTrust(), []);
   const lastRead = useRef<LastRead>({ atMs: 0, stamp: null });
 
   const land = useCallback(
@@ -88,6 +90,7 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
         hasActed.current = isAfterAct;
         return true;
       }
+      trust.found(vaultPath, { ...lastRead.current, files: JSON.stringify(files.rows) }, worktree.known().watchedSinceMs);
       const isOwnLock = wasOwnAct || isOwnActRunning(vaultPath);
       const { next, stands } = layOver(latest.current, files, Date.now(), { isOver: isOver.current, hasActed: isAfterAct, isOwnLock });
       // Beside older rows the bar may still show what a fetch brought, but no other commit or branch.
@@ -97,7 +100,7 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
       land(next);
       return false;
     },
-    [vaultPath, land, barRead, worktree],
+    [vaultPath, land, barRead, worktree, trust],
   );
   const start = useCallback(
     (withBar: boolean): Promise<void> => {
@@ -176,7 +179,7 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
       next = pollAgain(() => void ask(), ms);
     };
     const ask = async () => {
-      const now = await worktree.look();
+      const now = trust.weigh(vaultPath, await worktree.look(), Date.now());
       if (isLeft) return;
       const { stamp } = lastRead.current;
       const isMoved = stamp !== null && now.stamp !== undefined && now.stamp !== stamp;

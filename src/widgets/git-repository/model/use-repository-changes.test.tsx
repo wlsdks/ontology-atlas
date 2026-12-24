@@ -186,6 +186,15 @@ describe("while nothing changes", () => {
     expect(read.mock.calls.length).toBeGreaterThanOrEqual(5);
   });
 
+  it("returns to ten seconds once a read finds a file the watcher never told of", async () => {
+    await open();
+    read.mockResolvedValue({ ...quiet, rows: [{ path: "lost.txt" }] } as RepositoryRead);
+    await pass(80_000);
+    read.mockClear();
+    await pass(60_000);
+    expect(read.mock.calls.length).toBeGreaterThanOrEqual(5);
+  });
+
   it("asks nothing behind another window, and has the watcher ended", async () => {
     await open();
     look.mockClear();

@@ -3,6 +3,7 @@ import { readActivityStamps, readWorktreeActivity, type WorktreeActivity, type W
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { PARTIAL_AGAIN_MS, createJudge, type Judge } from '@/shared/lib/work-status/late-read';
 import { READ_GAP_MS, readDue, type LastRead, type ReadDue } from '@/shared/lib/work-status/read-when-changed';
+import { createWatchTrust } from '@/shared/lib/work-status/watch-trust';
 
 /** How often the visible screen takes each worktree's stamp right after a read. */
 export const STAMP_INTERVAL_MS = 1000;
@@ -120,6 +121,7 @@ export function useWorktreeActivity(
       return judge;
     };
     const visits = new Map<string, Visit>();
+    const trust = createWatchTrust();
     let readsAtMs: number[] = [];
     let listsHeldAtMs: number | null = null;
     const visible = () => document.visibilityState === 'visible';
@@ -152,7 +154,8 @@ export function useWorktreeActivity(
             const pulse = told.get(candidate);
             // A read that failed or missed a part is asked again at its own pace: no notice will come for it.
             const watchedSinceMs = visit.again === null ? pulse?.watchedSinceMs ?? null : null;
-            return readDue(visit, { stamp: stamps?.[candidate], watchedSinceMs, lastChangeAtMs: pulse?.lastChangeAtMs ?? null }, dueEveryMs, nowMs);
+            const now = trust.weigh(candidate, { stamp: stamps?.[candidate], watchedSinceMs, lastChangeAtMs: pulse?.lastChangeAtMs ?? null }, nowMs);
+            return readDue(visit, now, dueEveryMs, nowMs);
           };
           const key = nextToRead(order, visits, readsAtMs, dueOf, nowMs);
           if (key === undefined) return;
@@ -168,6 +171,7 @@ export function useWorktreeActivity(
             const againMs = reply.kind === 'late' ? reply.afterMs : PARTIAL_AGAIN_MS;
             const isMissingPart = read === 'late' || !read.whole || read.uncommitted === null;
             visits.set(key, { atMs: isMissingPart ? endedAtMs : nowMs, stamp: read === 'late' ? stamps?.[key] ?? null : read.stamp, again: isMissingPart ? againMs : null });
+            if (!isMissingPart) trust.found(key, { files: JSON.stringify([read.files, read.removedFiles]), atMs: nowMs, stamp: read.stamp }, told.get(key)?.watchedSinceMs ?? null);
             // A late read was an ask too: Rust renews its lists as it ends.
             listsHeldAtMs = endedAtMs;
           }

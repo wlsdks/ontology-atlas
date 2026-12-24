@@ -253,6 +253,16 @@ describe('useWorktreeActivity', () => {
       expect(reads() - before).toBeGreaterThanOrEqual(5);
     });
 
+    it('returns to ten seconds once a read finds a file the watcher never told of', async () => {
+      watch({ watchedSinceMs: 0 });
+      await settle(30_000);
+      native.readWorktreeActivity.mockResolvedValue({ ...READ, files: [{ path: 'lost.ts', changedAt: 1, isNew: true }] });
+      await settle(60_000);
+      const before = reads();
+      await settle(60_000);
+      expect(reads() - before).toBeGreaterThanOrEqual(5);
+    });
+
     it('asks again after a failure at the pace it had, though the worktree is watched', async () => {
       native.readWorktreeActivity.mockRejectedValue(new Error('ipc closed'));
       watch({ watchedSinceMs: 0 });
