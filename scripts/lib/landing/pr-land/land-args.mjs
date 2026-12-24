@@ -1,25 +1,15 @@
 /** `pnpm pr:land`'s command line: its flags, the retired ones, and the combinations it refuses. */
 
-import { resolve } from 'node:path';
-
 const RETIRED_FLAGS = {
+  '--cleanup': '--cleanup is retired: a landing clears its own branch and worktree, and names what it keeps',
   '--parallel-ci': '--parallel-ci is retired: `pnpm pr:ci <n>` then `pnpm pr:land <n>` lets the fast path merge any disjoint green change',
   '--worktree': '--worktree is retired: a landing runs no local lanes now (each author ran `pnpm checks:changed`; the train runs CI once)',
 };
-
-/** `--cleanup`'s path made absolute against `cwd`, since the conductor runs in another folder. */
-export function absoluteCleanupArgs(argv, cwd) {
-  return argv.map((arg, index) => {
-    if (arg.startsWith('--cleanup=')) return `--cleanup=${resolve(cwd, arg.slice('--cleanup='.length))}`;
-    return argv[index - 1] === '--cleanup' ? resolve(cwd, arg) : arg;
-  });
-}
 
 export function parseArgs(argv) {
   const args = {
     numbers: [],
     number: null,
-    cleanup: null,
     queue: false,
     release: false,
     ci: false,
@@ -30,7 +20,6 @@ export function parseArgs(argv) {
     speculate: true,
     // `null` measures the size from recent trains (`chooseBatch`); `--batch=<n>` fixes it.
     batch: null,
-    worktree: null,
     timeoutMinutes: 180,
     allowFailing: [],
     flaky: [],
@@ -60,19 +49,12 @@ export function parseArgs(argv) {
       const size = Number(arg.slice('--batch='.length));
       if (!Number.isInteger(size) || size < 1) throw new Error(`--batch must be a positive integer; received ${arg}`);
       args.batch = size;
-    } else if (arg === '--cleanup') {
-      args.cleanup = argv[index + 1] ?? null;
+    } else if (arg === '--cleanup' || arg === '--worktree') {
       index += 1;
-      if (!args.cleanup) throw new Error('--cleanup needs a worktree path');
-    } else if (arg.startsWith('--cleanup=')) args.cleanup = arg.slice('--cleanup='.length);
-    else if (arg === '--worktree') {
-      args.worktree = argv[index + 1] ?? null;
-      index += 1;
-      if (!args.worktree) throw new Error('--worktree needs a path');
-      retire('--worktree');
-    } else if (arg.startsWith('--worktree=')) {
-      args.worktree = arg.slice('--worktree='.length);
-      retire('--worktree');
+      if (!argv[index]) throw new Error(`${arg} needs a path`);
+      retire(arg);
+    } else if (/^--(?:cleanup|worktree)=/.test(arg)) {
+      retire(arg.slice(0, arg.indexOf('=')));
     } else if (arg.startsWith('--timeout-minutes=')) {
       const minutes = Number(arg.slice('--timeout-minutes='.length));
       if (!Number.isFinite(minutes) || minutes <= 0) {
