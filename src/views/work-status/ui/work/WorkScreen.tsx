@@ -59,6 +59,14 @@ export default function WorkScreen({ monitor, notice }: { monitor: Monitor; noti
   const shown = elsewhere ? null : (work.rows.find((row) => row.kind === 'task' && row.key === openTask) ?? null);
   const chosen = elsewhere?.key ?? shown?.key ?? null;
 
+  // What ended in the terminal the person is looking at is seen. Asked again on Monitor's clock, for the window that comes back to the front.
+  const inView = shown?.kind === 'task' && shownTerminalOf(shown.task, state.shown)?.id === agentTerminalOf(shown.task)?.id ? shown.session : null;
+  const unseenKey = inView?.agent.state === 'finished' ? inView.agent.seenKey : null;
+  const { onSeen } = monitor.actions;
+  useEffect(() => {
+    if (unseenKey && document.hasFocus()) onSeen(unseenKey);
+  }, [unseenKey, onSeen, nowMs]);
+
   const select = (session: ListRow | null) => {
     if ((session?.key ?? null) !== (selected?.key ?? null)) go.select(session?.key ?? null);
   };
@@ -68,7 +76,6 @@ export default function WorkScreen({ monitor, notice }: { monitor: Monitor; noti
     setIsPlaced(true);
     desk.openTask(row.key);
     select(row.session);
-    if (row.session?.agent.state === 'finished' && row.session.agent.seenKey) monitor.actions.onSeen(row.session.agent.seenKey);
     if (terminal === null) return;
     desk.showTerminal(row.key, terminal);
     desk.terminal(terminal).focus();

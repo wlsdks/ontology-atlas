@@ -10,7 +10,7 @@ import type { OpenTerminal } from '../model/open-terminal';
 import { defaultLook, type TerminalLook } from '../screen/look';
 import { FindBar } from './FindBar';
 
-export interface TerminalPaneProps {
+interface TerminalPaneProps {
   terminal: OpenTerminal;
   /** What a screen reader calls it: the task and the program. */
   name: string;

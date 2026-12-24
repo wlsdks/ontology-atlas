@@ -1,9 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
+import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
 
 import en from '../../../../../messages/en.json';
 import type { Monitor } from '../../model/monitor-view';
@@ -20,11 +21,27 @@ vi.mock('./desk', async () => {
   return { workDesk: createWorkDesk({ link, open: () => ({ library: { cols: 1, rows: 1 }, focus: vi.fn(), close: vi.fn() }), end: async () => undefined, now: () => 0 }) };
 });
 
+afterEach(cleanup);
+
 /** One chosen session, read in the folder of `task`. */
-function choosing(task: StartedTask): Monitor {
-  const session = sessionOf(1, { folder: task.folder });
+function choosing(task: StartedTask, agent: Partial<RunningAgent> = {}): Monitor {
+  const session = sessionOf(1, { folder: task.folder, ...agent });
   return monitorOf({ sessions: [session], selected: session, board: { groups: [{ key: 'working', agents: [session.agent] }], counts: { agents: 1, subagents: 0, worktrees: 1 } } });
 }
+
+it.each([[true, 1], [false, 0]])('marks what ended in the shown terminal as seen only in the front window (%s)', async (isInFront, times) => {
+  vi.spyOn(document, 'hasFocus').mockReturnValue(isInFront);
+  await workDesk.refresh();
+  const monitor = choosing(first, { state: 'finished', seenKey: 'end-1' });
+  const onSeen = vi.fn();
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen monitor={{ ...monitor, actions: { ...monitor.actions, onSeen } }} notice={null} />
+    </IntlProvider>,
+  );
+  await screen.findByTestId('work-task');
+  expect(onSeen).toHaveBeenCalledTimes(times);
+});
 
 it('follows a session chosen elsewhere to its task, and moves no view when that session is later read in another folder', async () => {
   await workDesk.refresh();

@@ -18,7 +18,8 @@ export interface WorkRows {
 export const waitsForPerson = (session: ListRow | null): session is ListRow => session !== null && session.group === 'needsYou' && session.agent.ask !== null;
 
 const trimSlash = (path: string) => path.replace(/\/+$/, '');
-const waitingSince = ({ session }: WorkRow): number => (waitsForPerson(session) ? (session.agent.ask?.sinceMs ?? session.agent.lastSignAtMs ?? Number.MAX_SAFE_INTEGER) : Infinity);
+/** A wait nobody saw begin stands after those with a time: a guess would put a new one before an older. */
+const waitingSince = ({ session }: WorkRow): number => (waitsForPerson(session) ? (session.agent.ask?.sinceMs ?? Number.MAX_SAFE_INTEGER) : Infinity);
 
 /**
  * The rows of the list: who waits first, the longest wait before the others, then the tasks from the

@@ -10,10 +10,10 @@ import { FIXTURE_NOW_MS, sessionOf } from '../../model/monitor.fixture';
 import { inHeldOrder, workRowsOf } from './work-rows';
 
 const task = (id: string, sample: number, startedAt: number): StartedTask => ({ ...startedTask, id, startedAt, folder: `/sample/repo/.claude/worktrees/feat-sample-${sample}` });
-const asks = (agoMs: number): Partial<RunningAgent> => ({
+const asks = (agoMs: number | null): Partial<RunningAgent> => ({
   group: 'needsYou',
   state: 'waitingApproval',
-  ask: { kind: 'outside', tool: 'claudeCode', waitsFor: 'approval', sinceMs: FIXTURE_NOW_MS - agoMs, step: null, question: null, push: null, terminal: null, folder: '/sample/repo' } as unknown as RunningAsk,
+  ask: { kind: 'outside', tool: 'claudeCode', waitsFor: 'approval', sinceMs: agoMs === null ? null : FIXTURE_NOW_MS - agoMs, step: null, question: null, push: null, terminal: null, folder: '/sample/repo' } as unknown as RunningAsk,
 });
 const read = (sessions: MonitorSession[]) => {
   const keys = [...new Set(sessions.map(({ agent }) => agent.group))];
@@ -29,6 +29,11 @@ describe('workRowsOf', () => {
     const { rows, elsewhere } = workRowsOf([task('old', 1, 10), task('new', 2, 30), task('asks', 3, 20)], read([sessionOf(1), sessionOf(2), sessionOf(3, asks(60_000)), sessionOf(4, asks(120_000)), sessionOf(5)]));
     expect(rows.map(({ key }) => key)).toEqual(['k4', 'asks', 'new', 'old']);
     expect(elsewhere.map(({ key }) => key)).toEqual(['k5']);
+  });
+
+  it('puts a wait of unknown age after those with a time, however long ago its agent last gave a sign', () => {
+    const unknown = sessionOf(1, { ...asks(null), lastSignAtMs: FIXTURE_NOW_MS - 600_000 });
+    expect(workRowsOf([], read([unknown, sessionOf(2, asks(1000))])).rows.map(({ key }) => key)).toEqual(['k2', 'k1']);
   });
 
   it('gives a task whichever agent of its folder needs the person, and lists none of them twice', () => {
