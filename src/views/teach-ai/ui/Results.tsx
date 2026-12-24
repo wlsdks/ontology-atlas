@@ -1,0 +1,207 @@
+import { useState, type RefObject } from 'react';
+import { Copy, TriangleAlert } from 'lucide-react';
+import { useTranslations } from 'use-intl';
+
+import type { LineRefusal } from '@/shared/contract/organization';
+import { cn } from '@/shared/lib/cn';
+import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
+import { useFocusIntent, type FocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
+import { Button, RowDisclosure } from '@/shared/ui';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+
+import { askedAt, draftKey, hasOpenBlank, listedCases, WHO, wordsInBlank, type JobWork, type TaughtCase } from '../model/job-work';
+import { copiedText } from '../model/result-text';
+import type { KeepRules } from '../model/use-keep-rules';
+import { AnswerPanel } from './AnswerPanel';
+import type { ChangeWork } from './change-work';
+import { ResultWords } from './ResultWords';
+import { TERTIARY, TWO_PARTS } from './teach-parts';
+import { useSignedLine } from './use-rule-words';
+
+const COPIED_MS = 2000;
+/** A closing panel and the one that opens elsewhere change height together, over the settle step. */
+const TOGETHER = '[--motion-base:var(--motion-settle)]';
+const HELD: Record<LineRefusal, 'rule' | 'blank' | 'shape'> = {
+  'rule-not-given': 'rule', blank: 'blank', shape: 'shape', 'not-asked': 'shape', 'already-answered': 'shape', 'out-of-place': 'shape',
+};
+
+interface RowProps {
+  work: JobWork;
+  signs: string | null;
+  change: ChangeWork;
+  keep: KeepRules['keep'];
+  onRedo: (caseId: number, note: string | null) => void;
+  mayScroll: RefObject<boolean>;
+}
+
+/** Every case with its result, made-up ones in a dashed box of their own. */
+export function Results(props: RowProps) {
+  const t = useTranslations('teachAi');
+  const focus = useFocusIntent();
+  const { work } = props;
+  const cases = listedCases(work);
+  return (
+    <section aria-labelledby="teach-results" className="@container flex min-w-0 flex-col">
+      <h3 id="teach-results" className="sr-only">{t('results.heading', { count: cases.length })}</h3>
+      <ul aria-label={t('results.label')} data-testid="teach-results" className={cn('flex min-w-0 flex-col', work.madeUp && 'rounded-card border border-dashed border-[color:var(--color-border-strong)] px-5')}>
+        {cases.map((one) => <ResultRow key={one.id} one={one} focus={focus} {...props} />)}
+      </ul>
+    </section>
+  );
+}
+
+function ResultRow({ one, focus, work, signs, change, keep, onRedo, mayScroll }: RowProps & { one: TaughtCase; focus: FocusIntent }) {
+  const t = useTranslations('teachAi');
+  const signed = useSignedLine();
+  const { state: copied, copy } = useCopyFeedback(COPIED_MS);
+  const asked = work.panel === null && work.asked?.caseId === one.id ? work.asked : null;
+  // A closing panel keeps the question it had.
+  const [shown, setShown] = useState(asked);
+  if (asked && asked !== shown) setShown(asked);
+
+  const isLong = one.text.length > 200 || one.text.split('\n').length > 6;
+  const isWrong = work.panel?.kind === 'wrong' && work.panel.caseId === one.id;
+  const wrong = { kind: 'wrong', caseId: one.id } as const;
+  const setDraft = (key: string, words: string) => change((now) => ({ ...now, drafts: { ...now.drafts, [key]: words } }));
+  const sign = { signs, who: work.drafts[WHO] ?? null, onWho: (who: string | null) => setDraft(WHO, who ?? '') };
+  const closeWrong = () => {
+    change((now) => ({ ...now, panel: null }));
+    focus.focus(`wrong:${one.id}`);
+  };
+
+  const question = shown ? { kind: 'ask', key: shown.key } as const : null;
+  const disagreeing = shown?.disagree.flatMap((number) => work.rules?.rules.filter((rule) => rule.number === number) ?? []) ?? [];
+  const askPanel = (
+    <div className={TOGETHER} onTransitionEnd={(event) => {
+      const panel = event.currentTarget;
+      if (event.propertyName === 'height' && asked && panel.contains(document.activeElement)) panel.scrollIntoView({ block: 'nearest' });
+    }}>
+      <RowDisclosure open={asked !== null} id={`teach-ask-${one.id}`} className="py-2">
+        {shown && question ? (
+          <AnswerPanel
+            subject={`ask:${shown.key}`}
+            title={shown.question}
+            placeholder={t('ask.placeholder')}
+            words={work.drafts[draftKey(question)] ?? ''}
+            onWords={(words) => setDraft(draftKey(question), words)}
+            {...sign}
+            onKeep={(words, decidedBy) => keep(work.id, { kind: 'answer', words, settled: { words } }, decidedBy)}
+            onDiffers={(words, decidedBy) => keep(work.id, { kind: 'answer', words, settled: 'differs' }, decidedBy)}
+            more={<CopyQuestion key={shown.key} question={shown.question} />}
+            mayScroll={mayScroll}
+          >
+            {disagreeing.length > 1 ? (
+              <div className="flex min-w-0 flex-col gap-1 border-l border-[color:var(--color-border-strong)] pl-3" data-testid="teach-disagree">
+                {disagreeing.map((rule) => (
+                  <p key={rule.number} className="flex gap-3 text-label leading-label text-[color:var(--color-text-secondary)]">
+                    <span className="w-20 flex-none text-[color:var(--color-text-tertiary)]">{signed(rule).short}</span>
+                    <span className="min-w-0 break-words">{rule.words}</span>
+                  </p>
+                ))}
+              </div>
+            ) : null}
+          </AnswerPanel>
+        ) : null}
+      </RowDisclosure>
+    </div>
+  );
+
+  const waits = hasOpenBlank(work, one);
+  return (
+    <li data-testid="teach-result" className={cn(TWO_PARTS, 'motion-row-in border-b border-[color:var(--color-divider)] py-3 last:border-b-0', !work.madeUp && 'px-2')}>
+      <p title={isLong ? one.text : undefined} className="line-clamp-6 self-start whitespace-pre-line break-words text-body leading-body text-[color:var(--color-text-tertiary)]">{one.text}</p>
+      <div className="flex min-w-0 items-start gap-6">
+        <div className="min-w-0 flex-1">
+          {one.result ? (
+            <ResultWords
+              work={work}
+              one={one}
+              at={shown?.key ?? null}
+              panel={askPanel}
+              onAsk={(waiting) => change((now) => ({ ...now, panel: null, asked: askedAt(now, waiting) ?? now.asked }))}
+              onFill={(key, words) => change((now) => ({
+                ...now,
+                cases: now.cases.map((other) => {
+                  if (other.id !== one.id) return other;
+                  const { [key]: _before, ...filled } = other.filled;
+                  return { ...other, filled: words ? { ...filled, [key]: words } : filled };
+                }),
+              }))}
+            />
+          ) : (
+            <p className="flex min-w-0 flex-wrap items-center gap-3 text-body leading-body text-[color:var(--color-text-secondary)]">
+              <span className="min-w-0">{t(`held.${HELD[one.held ?? 'shape']}`)}</span>
+              {one.redoing ? <span className={TERTIARY}>{t('results.rewriting')}</span>
+                : <Button size="xs" variant="outline" onClick={() => onRedo(one.id, null)}>{t('tryAgain')}</Button>}
+            </p>
+          )}
+          {one.result?.doubt ? (
+            <p className={cn(TERTIARY, 'flex items-start gap-1.5 pt-2')}>
+              <TriangleAlert size={ICON_SIZE.sm} aria-hidden className="mt-0.5 flex-none text-[color:var(--color-status-warning)]" />
+              <span className="min-w-0 break-words">{t('results.doubt', { doubt: one.result.doubt })}</span>
+            </p>
+          ) : null}
+          <RowDisclosure open={isWrong} id={`teach-wrong-${one.id}`} className="pt-3">
+            <AnswerPanel
+              subject={`wrong:${one.id}`}
+              title={t('wrong.question')}
+              placeholder={t('wrong.placeholder')}
+              words={work.drafts[draftKey(wrong)] ?? ''}
+              onWords={(words) => setDraft(draftKey(wrong), words)}
+              {...sign}
+              onKeep={(words, decidedBy) => keep(work.id, { kind: 'wrong', caseId: one.id, words }, decidedBy)}
+              onCancel={closeWrong}
+              more={<Button size="sm" variant="outline" onClick={() => {
+                onRedo(one.id, work.drafts[draftKey(wrong)] ?? null);
+                focus.focus(`wrong:${one.id}`);
+              }}>{t('wrong.onlyThis')}</Button>}
+              mayScroll={mayScroll}
+            />
+          </RowDisclosure>
+        </div>
+        {one.result ? (
+          <div className="-my-1 flex h-7 flex-none items-center gap-1">
+            {one.redoing ? <span className={TERTIARY}>{t('results.rewriting')}</span> : (
+              <Button
+                ref={focus.target(`wrong:${one.id}`)}
+                size="xs"
+                variant="ghost"
+                aria-expanded={isWrong}
+                onClick={() => (isWrong ? closeWrong() : change((now) => ({ ...now, panel: wrong })))}
+                className={cn('text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]', work.madeUp && '-mr-3')}
+              >
+                {t('wrong.press')}
+              </Button>
+            )}
+            {work.madeUp ? null : (
+              <span className="flex w-26 justify-end">
+                <Button
+                  size="xs"
+                  variant={waits ? 'ghost' : 'outline'}
+                  disabled={one.redoing}
+                  onClick={() => void copy(copiedText(one.result!.text, (key) => wordsInBlank(work, one, key)))}
+                  className={cn('gap-1.5', waits && '-mr-3 text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]')}
+                  data-testid="teach-copy"
+                >
+                  <Copy size={ICON_SIZE.sm} aria-hidden />
+                  <span aria-live="polite">{t(copied === 'copied' ? 'results.copied' : waits ? 'results.copyWithBlanks' : 'results.copy')}</span>
+                </Button>
+              </span>
+            )}
+          </div>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
+function CopyQuestion({ question }: { question: string }) {
+  const t = useTranslations('teachAi');
+  const { state, copy } = useCopyFeedback(COPIED_MS);
+  return (
+    <Button size="sm" variant="ghost" className="gap-1.5" onClick={() => void copy(question)}>
+      <Copy size={ICON_SIZE.sm} aria-hidden />
+      <span aria-live="polite">{t(state === 'copied' ? 'results.copied' : 'ask.copy')}</span>
+    </Button>
+  );
+}

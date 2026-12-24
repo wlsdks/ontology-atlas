@@ -1,0 +1,104 @@
+{
+  "title": "教 AI 做事",
+  "reading": "正在读取教过的工作",
+  "readFailed": "无法读取教过的工作",
+  "jobs": {
+    "label": "工作",
+    "add": "添加工作",
+    "find": "查找工作",
+    "notRead": "有 {count} 个工作文件无法读取"
+  },
+  "first": {
+    "question": "要教它做哪项工作？",
+    "placeholder": "例如：客户询价时写报价单。200 张名片 150 元。",
+    "quotes": "写报价单",
+    "report": "写周报",
+    "expenses": "核对报销单",
+    "customers": "回复客户",
+    "begin": "找出 AI 不知道的",
+    "noAgent": "还没有可以学习工作的智能体。你写的内容会保留。",
+    "connect": "连接智能体",
+    "working": "正在编出事例并试做，已 {seconds} 秒。",
+    "refused": "这项工作不交给 AI。{reason} {instead}",
+    "needs": "这项工作需要{thing}。请把内容以文字粘贴进来，或教另一项工作。",
+    "failed": "没有收到 {agent} 的回答。你写的内容还在。"
+  },
+  "sent": "会发送给 {agent}。电话、邮箱、身份证号、银行卡和账号会被遮盖。姓名请自行删除。",
+  "sentAndKept": "会发送给 {agent}，对话内容会留在这台电脑上。号码和邮箱会被遮盖。姓名请自行删除。",
+  "downloading": "正在下载智能体，已下载 {mb} MB。",
+  "stop": "停止",
+  "tryAgain": "重试",
+  "cancel": "取消",
+  "made": {
+    "trying": "正在用 AI 编的事例试做",
+    "tried": "已用 AI 编的 {count} 个事例试做",
+    "nothingLeft": "没有要问的了。放一件真实的工作试试。",
+    "useReal": "放入真实事例",
+    "keep": "保留这项工作"
+  },
+  "rules": {
+    "count": "已定规则 {count}",
+    "first": "最初写的话",
+    "correct": "修改",
+    "correctOne": "修改：{words}",
+    "signed": "{name}，{day}",
+    "signedByTwo": "决定人 {decided}，记录人 {typed}",
+    "notRead": "有 {count} 处无法读取",
+    "notReadPart": "这一部分无法读取，所以不会使用。"
+  },
+  "ask": {
+    "left": "待回答的问题 {count}",
+    "placeholder": "像告诉新同事那样写",
+    "who": "是谁决定的？",
+    "whoExample": "是谁决定的？例如：老板",
+    "keep": "保留为规则",
+    "differs": "每次都不一样",
+    "copy": "复制问题",
+    "decidedBy": "决定人 {name}",
+    "change": "更改"
+  },
+  "wrong": {
+    "press": "不是这样",
+    "question": "应该怎么改？",
+    "placeholder": "例如：去掉问候语",
+    "onlyThis": "只重做这一件"
+  },
+  "case": {
+    "label": "事例",
+    "placeholder": "把收到的文字或笔记直接粘贴进来。有多件时，中间空一行。",
+    "run": "交给 AI",
+    "runMany": "交给 AI {count} 件"
+  },
+  "results": {
+    "heading": "结果 {count}",
+    "label": "结果",
+    "rewriting": "正在重写",
+    "copy": "复制",
+    "copyWithBlanks": "连空白一起复制",
+    "copied": "已复制",
+    "doubt": "AI 的疑虑：{doubt}"
+  },
+  "held": {
+    "rule": "未显示：它依据了没有人给过的答案。",
+    "blank": "未显示：空白标记对不上。",
+    "shape": "未显示：回答的格式不对。"
+  },
+  "run": {
+    "working": "已进行 {seconds} 秒。停止后，已有的结果会保留。",
+    "started": "正在处理",
+    "ended": "已完成",
+    "failed": "没有收到 {agent} 的回答。已有的结果都还在。",
+    "goOn": "继续剩下的 {count} 件"
+  },
+  "undo": {
+    "kept": "已保留为规则",
+    "keptJob": "已保留这项工作",
+    "press": "撤销",
+    "last": "最近保留的内容",
+    "close": "关闭",
+    "done": "已撤销",
+    "changedSince": "之后文件有变动，所以没有撤销任何内容。",
+    "failed": "无法撤销，没有更改任何内容。"
+  },
+  "keepFailed": "没有保留成功。你写的内容还在。"
+}
