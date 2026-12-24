@@ -5,9 +5,14 @@ import { brokenRuns } from './workflow-runs.mjs';
 /** Consecutive reads with no run reported before a landing asks GitHub again. */
 export const EMPTY_BEFORE_REFIRE = 4;
 
+/** GitHub sometimes leaves a finished check `IN_PROGRESS` for good; only a finished one has a conclusion. */
+function statusOf(run) {
+  return run?.conclusion ? 'COMPLETED' : String(run?.status ?? run?.state ?? '').toUpperCase();
+}
+
 /** 2 means completed with a real result, 1 still running, 0 `SKIPPED`. */
 function verdictRank(run) {
-  const status = String(run?.status ?? run?.state ?? '').toUpperCase();
+  const status = statusOf(run);
   const conclusion = String(run?.conclusion ?? run?.state ?? '').toUpperCase();
   if (status !== 'COMPLETED') return 1;
   return conclusion === 'SKIPPED' ? 0 : 2;
@@ -74,7 +79,7 @@ function latestByName(rollup = []) {
 
 /** `NEUTRAL` passes, as GitHub counts it; `withUnfinishedRuns` holds a head whose runs may still change it. */
 function isFailedRun(run) {
-  const status = String(run?.status ?? run?.state ?? '').toUpperCase();
+  const status = statusOf(run);
   if (status !== 'COMPLETED') return false;
   const conclusion = String(run?.conclusion ?? run?.state ?? '').toUpperCase();
   return !['SUCCESS', 'SKIPPED', 'NEUTRAL'].includes(conclusion);
@@ -83,7 +88,7 @@ function isFailedRun(run) {
 const RUNNING_STATUSES = new Set(['QUEUED', 'IN_PROGRESS', 'WAITING', 'PENDING', 'REQUESTED', 'EXPECTED']);
 
 function isRunningRun(run) {
-  return RUNNING_STATUSES.has(String(run?.status ?? run?.state ?? '').toUpperCase());
+  return RUNNING_STATUSES.has(statusOf(run));
 }
 
 /**
@@ -183,7 +188,7 @@ export function requiredCheckState({ rollup = [], requiredContexts = [] }) {
       missing.push(context);
       continue;
     }
-    const status = String(run.status ?? run.state ?? '').toUpperCase();
+    const status = statusOf(run);
     const conclusion = String(run.conclusion ?? run.state ?? '').toUpperCase();
     if (status !== 'COMPLETED') {
       pending.push(context);
@@ -216,7 +221,7 @@ export function ciStep({ checks, other, inFlight = false, emptyRollupObservation
 /** Does workflow run `runId` still have a job queued or running in this rollup? */
 export function runStillGoing(rollup = [], runId) {
   return rollup.some((run) => {
-    const status = String(run?.status ?? run?.state ?? '').toUpperCase();
+    const status = statusOf(run);
     return status !== 'COMPLETED' && String(run?.detailsUrl ?? run?.targetUrl ?? '').includes(`/actions/runs/${runId}/`);
   });
 }
@@ -230,7 +235,7 @@ export function unfinishedRun(deps, sha) {
 /** Is any check run for this head still queued or running? */
 export function runInFlight(pr) {
   return (pr?.statusCheckRollup ?? []).some((run) => {
-    const status = String(run?.status ?? run?.state ?? '').toUpperCase();
+    const status = statusOf(run);
     return status === 'QUEUED' || status === 'IN_PROGRESS' || status === 'WAITING' || status === 'PENDING';
   });
 }

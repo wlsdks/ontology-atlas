@@ -1,5 +1,6 @@
 import { configure } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import * as React from 'react';
 import { beforeEach } from 'vitest';
 
 import { loadStaticVaultSource } from './src/entities/docs-vault/lib/bundled-vault/load-static-vault-source';
@@ -18,6 +19,18 @@ await loadStaticVaultSource('storefront');
  * `it(...)` line. Not a budget; product timing budgets are measured (`.claude/rules/testing.md`).
  */
 configure({ asyncUtilTimeout: 15_000 });
+
+/**
+ * React's development build records the call stack of every element it makes, to say in a warning who
+ * made it, until 10,000 in a second. No test reads that, and it took a fifth of the screen tests'
+ * processor time (`docs/improvements/checks/a-test-keeps-no-record-of-who-made-an-element.md`), so the
+ * count stands at its limit here. The name is React's own and may go with an upgrade: this then fails.
+ */
+const reactInternals = (React as unknown as Record<string, object>).__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+if (!reactInternals || !('recentlyCreatedOwnerStacks' in reactInternals)) {
+  throw new Error('React no longer counts element records as `recentlyCreatedOwnerStacks`: find the new name or remove this block of vitest.setup.ts');
+}
+Object.defineProperty(reactInternals, 'recentlyCreatedOwnerStacks', { get: () => 10_000, set: () => {}, configurable: true });
 
 /** A screen whose question the missing `site-data` program refused never changes, so no wait is worth its limit. */
 (globalThis as Record<symbol, unknown>)[Symbol.for('atlas.site-data-refused')] = () => configure({ asyncUtilTimeout: 1 });

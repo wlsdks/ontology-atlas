@@ -203,7 +203,7 @@
     "buttonHint": "Fetches origin, then removes worktrees and branches whose work is already in {base}",
     "first": {
       "title": "Remove what is already in {base}?",
-      "body": "Atlas fetched origin and found {count, plural, one {# worktree or branch} other {# worktrees and branches}} whose last commit {base} already holds. It skips anything with uncommitted changes, a program open in its folder, or ignored files your main checkout does not have. Every commit stays in {base}, and Put back restores the branches and folders.",
+      "body": "It found {count, plural, one {# worktree or branch} other {# worktrees and branches}} whose last commit {base} already holds. It skips anything with uncommitted changes, a program open in its folder, or ignored files your main checkout does not have. Every commit stays in {base}, and Put back restores the branches and folders.",
       "confirm": "Remove {count}"
     },
     "title": {
@@ -246,7 +246,7 @@
       "filtered": "Holds {paths}, which only Git in your own terminal can write back. Remove it there with git worktree remove.",
       "settings": "Some of this repository's Git settings apply only in certain places, so Atlas could not check what putting it back would start. If you know these settings, remove it in a terminal with git worktree remove.",
       "originAhead": "origin has commits this branch lacks",
-      "outside": "Its folder is outside this repository's folder, so the app that made it manages it",
+      "outside": "Its folder is outside this repository's folder, so Atlas leaves it. In a terminal, git worktree remove deletes it.",
       "changed": "Changed after Atlas checked it",
       "gitStopped": "Git stopped before removing it. Running git worktree remove in a terminal shows why.",
       "morePaths": "{paths} and {more} more",

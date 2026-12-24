@@ -6,8 +6,8 @@ use std::path::Path;
 
 use folder_answers::evidence::{
     ChangedConcept, CodeSource, DatedNotes, DocDatesQuestion, DocDatesReply, EvidenceQuestion,
-    EvidenceReply, FILE_PATH_BYTES_MAX, FILES_PER_QUESTION_MAX, FileConcept, FileFit, MovedCode,
-    RecentConcept, StaleNote,
+    EvidenceReply, FILE_PATH_BYTES_MAX, FILES_PER_QUESTION_MAX, FileAnswer, FileMark, FileReason,
+    MovedCode, NotLookedAt, RecentConcept, StaleNote,
 };
 use ts_rs::{Config, TS};
 
@@ -30,8 +30,10 @@ fn generated_bindings() -> String {
         ),
         declaration::<EvidenceQuestion>(&config),
         declaration::<EvidenceReply>(&config),
-        declaration::<FileConcept>(&config),
-        declaration::<FileFit>(&config),
+        declaration::<FileAnswer>(&config),
+        declaration::<FileMark>(&config),
+        declaration::<FileReason>(&config),
+        declaration::<NotLookedAt>(&config),
         format!(
             "/** The most files one `concepts-of` question may name. */\nexport const FILES_PER_QUESTION_MAX = {FILES_PER_QUESTION_MAX};\n"
         ),
@@ -75,7 +77,7 @@ fn the_committed_typescript_bindings_match_the_rust_types() {
 /// loudly instead of arriving empty.
 #[test]
 fn a_question_reads_the_page_s_fields_and_refuses_unknown_ones() {
-    let asked = r#"{"ask":"cited-by","paths":["src/a.ts"],"project":null}"#;
+    let asked = r#"{"ask":"concepts-of","paths":["src/a.ts"],"from":null,"project":null}"#;
     assert!(serde_json::from_str::<EvidenceQuestion>(asked).is_ok());
     let renamed = asked.replace("\"project\"", "\"of\"");
     assert!(serde_json::from_str::<EvidenceQuestion>(&renamed).is_err());

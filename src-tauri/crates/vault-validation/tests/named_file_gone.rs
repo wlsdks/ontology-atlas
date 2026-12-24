@@ -81,6 +81,26 @@ fn only_a_file_git_says_was_deleted_is_a_finding_and_no_credential_name_is_repea
     assert!(!said.contains(".env") && !said.contains(".pem"), "{said}");
 }
 
+#[test]
+fn a_file_a_commit_moved_is_not_told_as_deleted_until_its_new_name_is_too() {
+    let mapped = Mapped::new();
+    let text = "export const a = 1;\nexport const b = 2;\nexport const c = 3;\n";
+    mapped.write("src/before.ts", text);
+    mapped.write(
+        "map/capabilities/names-it.md",
+        "---\nkind: capability\ntitle: names-it\n---\nRead `src/before.ts` first.\n",
+    );
+    mapped.commit("2026-01-10");
+    mapped.remove("src/before.ts");
+    mapped.write("src/after.ts", text);
+    mapped.commit("2026-01-20");
+    assert_eq!(mapped.check().findings, []);
+
+    mapped.remove("src/after.ts");
+    mapped.commit("2026-01-30");
+    assert_eq!(mapped.check().findings.len(), 1);
+}
+
 /// The newest commit that touched the path decides: one whose deletion was never committed, or
 /// that a later commit only changed, was not deleted as far as Git knows.
 #[test]

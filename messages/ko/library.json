@@ -375,6 +375,8 @@
     "filterAll": "전체 {count, number}개 보기",
     "overview": "한눈에 보기",
     "rowNoPage": "문서 없음",
+    "rowCitedOnly": "인용만 됨",
+    "rowUnsure": "확인 못 함",
     "rowJustAdded": "방금 넣음",
     "addMenu": "자료 넣기",
     "renamed": "{name}{nameJosa} 같은 이름의 자료가 이미 있어서 {new}{newJosa} 넣었어요. 먼저 있던 자료는 그대로예요.",
@@ -657,6 +659,7 @@
       "current": "지금 내용과 같아요",
       "partial": "앞부분만 읽고 썼어요",
       "behind": "자료가 그 뒤에 바뀌었어요",
+      "unhashed": "자료가 바뀌었는지 알 수 없어요",
       "unchecked": "아직 확인하지 않았어요"
     },
     "passage": {

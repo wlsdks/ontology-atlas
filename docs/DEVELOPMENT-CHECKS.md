@@ -369,7 +369,15 @@ history stay exhaustive. A unit test runs when its runtime imports reach a
 changed file, or when it reads that file from the disk: a module on the way to a
 `node:fs` import names the file or a folder above it
 (`scripts/lib/import-graph/test-reach.mjs`). A path put together from data is
-not seen, so such a test also names the folder. A script's change runs every
+not seen, so such a test also names the folder. An edited message part
+(`messages/<locale>/<namespace>.json`) runs the tests that hold that locale's
+catalogue and reach a module reading the namespace
+(`scripts/lib/import-graph/message-readers.mjs`); a module whose namespace is not
+written down reads them all, and a new or deleted part runs every test holding the
+catalogue. An edit of `src-tauri/Cargo.toml` or `Cargo.lock` that leaves the part
+the `site-data` program is built from as the base has it runs none of that
+program's tests (`scripts/lib/ci/known-against-base.mjs`). Both rules compare with
+the base, so a run given paths by hand keeps the wider choice. A script's change runs every
 script test that loads it through any chain of imports or starts it by path; no
 rule lists them. The gates lane runs all its plain `node --test` files in one
 command, beside each other. Exact default Node test files run

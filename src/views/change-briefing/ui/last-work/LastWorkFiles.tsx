@@ -33,6 +33,7 @@ export function LastWorkFiles({ work, files, reading, nameOf, onPress, onShowAll
         <RowButton size="sm" hoverInk="strong" hoverSurface="lift" data-testid="last-work-more" className="min-h-9 px-3 text-label" onClick={onShowAll}>{t('moreFiles', { count: undrawn })}</RowButton>
       </li> : null}
     </FileGroup> : null}
+    {files.notLookedAt.length > 0 ? <FileGroup title={t('notLookedAtHeader')} note={t('notLookedAtNote')} count={files.notLookedAt.length} testId="last-work-not-looked-at">{rowsOf(files.notLookedAt)}</FileGroup> : null}
     {work.filesLeftOut > 0 ? <p data-testid="last-work-left-out" className={cn(DIVIDED, 'px-3 py-2.5 text-label text-[color:var(--color-text-tertiary)]')}>{t('leftOut', { count: work.filesLeftOut })}</p> : null}
   </div>;
 }

@@ -18,7 +18,7 @@ Shows a person, after an agent's work, what to look at again: the last work and 
 The last work is every commit the checked-out branch adds to the integration branch when they change code, else the newest first-parent commit that changed a code file; work that changed none is counted and passed over (`src-tauri/src/git/briefing/last_work.rs:L160-L230`). The page opens on To review when there is such a work or a row to check, and on Merged only once it is known that there is neither (`src/views/change-briefing/model/use-opening-tab.ts:L15-L21`).
 
 ## Includes
-- Each changed file with its lines in place, those a concept cites apart from those none does.
+- Each changed file with its lines in place and the concepts that cite it by path; for a file none cites, its pane says which document names it in its text, or whose code is nearest (`src-tauri/crates/folder-answers/src/evidence/file_concepts.rs`). Merged names the same concepts.
 - Still true, which records that a person checked a document, with its undo.
 - Merged: pull requests and commits of the connected repository.
 
@@ -28,5 +28,5 @@ The last work is every commit the checked-out branch adds to the integration bra
 - Committing: `capabilities/vault-git-history`.
 
 ## Uncertainty
-- A concept is marked only when the exact file it cites changes. On 32 judged merges of this repository that found 8 of the 27 concepts one judge wanted looked at, and 11 of another judge's 25.
+- Citations by path alone, on 32 judged merges of this repository, found 8 of the 27 concepts one judge wanted looked at, and 11 of another judge's 25. Marks from text and from nearness were tried and held back: on 30 judged merges near marks were right 5 times and wrong 6. The To review list still moves only when the exact file a concept cites changes.
 - How the merged list groups pull requests was not read for this node.

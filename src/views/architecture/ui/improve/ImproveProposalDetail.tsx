@@ -18,7 +18,6 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import {
   formatBytes,
   formatCount,
-  formatFigure,
   formatMinutes,
   formatShare,
   formatTokens,
@@ -28,7 +27,7 @@ import {
   MEMORY_INDEX_FILE,
   type ImproveRuleText,
 } from '../../lib/improve-format';
-import { evidenceSessions, figureNow, proposalFacts, proposalUnit, sessionStartBytes, type ProposalFact } from './improve-board';
+import { evidenceSessions, proposalFacts, proposalUnit, sessionStartBytes, type ProposalFact } from './improve-board';
 import { ImproveDiff } from './ImproveDiff';
 import { ImproveInfo } from './ImprovePopover';
 import { dateAndTime, evidenceText, kindTitle, shortDate, writeErrorText, type ImproveT } from './improve-text';
@@ -242,7 +241,6 @@ export function ImproveProposalDetail({
     label: t(`facts.${proposal.kind}.${fact.key}`),
   }));
   const bytes = sessionStartBytes(state.loadedBytes, proposal.bytesAdded);
-  const now = figureNow(state, proposal.kind);
   const sessions = evidenceSessions(proposal);
   return (
     <section data-testid="harness-improve-detail" data-kind={proposal.kind} aria-label={kindTitle(t, proposal.kind)} className="flex min-h-0 flex-1 flex-col">
@@ -262,8 +260,7 @@ export function ImproveProposalDetail({
               </p>
             ) : null}
             <p className={NOTE}>
-              {t('proposal.scopePersonal')}
-              {now === null ? null : <> {t('detail.measure', { figure: t(`figures.${proposal.kind}.name`), value: formatFigure(proposal.kind, now, locale) })}</>}
+              {t('proposal.scopePersonal')} {t('detail.measure', { figure: t(`figures.${proposal.kind}.name`) })}
             </p>
           </div>
         }

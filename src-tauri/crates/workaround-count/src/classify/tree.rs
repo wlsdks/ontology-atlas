@@ -21,14 +21,22 @@ pub(crate) fn end_line(node: Node) -> u32 {
 /// The node and every named node under it, parents first.
 pub(crate) fn descendants(node: Node<'_>) -> Vec<Node<'_>> {
     let mut out = Vec::new();
-    let mut stack = vec![node];
-    while let Some(next) = stack.pop() {
-        out.push(next);
-        let mut cursor = next.walk();
-        let children: Vec<Node> = next.named_children(&mut cursor).collect();
-        stack.extend(children.into_iter().rev());
+    let mut cursor = node.walk();
+    loop {
+        let here = cursor.node();
+        let is_read = here.is_named() || out.is_empty();
+        if is_read {
+            out.push(here);
+        }
+        if is_read && cursor.goto_first_child() {
+            continue;
+        }
+        while !cursor.goto_next_sibling() {
+            if !cursor.goto_parent() {
+                return out;
+            }
+        }
     }
-    out
 }
 
 /// The node's named children.
