@@ -31,8 +31,8 @@ const FILES_LISTED = 3;
 /**
  * The files the conversation's latest request changed, with one Undo for the request, and the
  * earlier requests' files behind a row of their own. A request goes back write by write, the newest
- * first, and stops at a write whose file was changed since. The files are already saved: closing the
- * box confirms nothing, and the line it leaves opens it again.
+ * first, past a write whose file was changed since, which it names. The files are already saved:
+ * closing the box confirms nothing, and the line it leaves opens it again.
  */
 export function ChangedThisConversation({
   rootPath,
@@ -63,7 +63,7 @@ export function ChangedThisConversation({
   const needsWords = unrecorded || unfinished || refused.length > 0 || failure !== null;
   // A new write, or the end of a turn, makes it another list: what the person chose was for the one they saw.
   const list = `${turnRunning ? 'running' : 'idle'}:${groups.map((group) => group.id).join(',')}`;
-  const isOpen = needsWords || (chosen?.list === list ? chosen.open : cutShort !== null || (!turnRunning && latest.length > 0));
+  const isOpen = needsWords || (chosen?.list === list ? chosen.open : !turnRunning && (cutShort !== null || latest.length > 0));
 
   if (!isOpen) {
     const isAllUndone = groups.length > 0 && standing.length === 0;
