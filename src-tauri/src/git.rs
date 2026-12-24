@@ -54,8 +54,8 @@ pub(crate) use repo::{RepositoryAround, locate_repository};
 pub(crate) use code_sources::CodeSources;
 /// When a vault's notes and the code they cite last changed, and which code changed in meaning.
 pub(crate) use evidence::folder_history::FolderHistory;
-/// When each of a few paths last changed, for one question.
-pub(crate) use evidence::last_change_dates;
+/// When each of a few notes, or of a connected folder's files, last changed, for one question.
+pub(crate) use evidence::{code_dates, note_dates};
 /// The dates read before. The app holds one and every [`FolderHistory`] is read through it.
 pub(crate) use kept_dates::KeptDates;
 
