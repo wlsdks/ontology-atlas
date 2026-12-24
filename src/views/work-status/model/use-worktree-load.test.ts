@@ -118,7 +118,7 @@ describe('useWorktreeLoad', () => {
   it('drops the ports and outside names ten seconds after the page hides, and keeps the figures and the history', async () => {
     const names: Pick<LoadRead, 'ports' | 'outsidePrograms'> = {
       ports: [{ ports: [3000], holder: { kind: 'outside' }, tool: 'node', name: 'Sample', script: null, processes: 1, folder: [], startedAt: null, memoryBytes: null, stop: null }],
-      outsidePrograms: { programs: [{ name: 'Sample', count: 1, cpuCores: null, memoryBytes: 1 }], rest: null },
+      outsidePrograms: { programs: [{ name: 'Sample', count: 1, cpuCores: null, memoryBytes: 1 }], rest: null, agents: [] },
     };
     native.readLoad.mockResolvedValue({ ...SAMPLE, ...names });
     const { result } = renderHook(() => useWorktreeLoad('/hidden', true));

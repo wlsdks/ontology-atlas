@@ -2,7 +2,7 @@
 title: "A past week's workarounds are counted once"
 doc_type: improvement
 status: current
-area: speed
+area: desktop
 date: 2026-12-25
 result: "opening the app on this repository costs the app 1.6 s of processor time instead of 17.9"
 ---
