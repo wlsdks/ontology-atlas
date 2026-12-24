@@ -108,6 +108,15 @@ test('a file is reached by the tests that read it from the disk: named by the te
   assert.deepEqual(reach.unseenSources(['styles/parts/cjk.css', 'styles/named.css']), ['src/styles/named.test.ts', 'src/styles/time.perf.test.ts', 'tests/helpers/read-styles.ts']);
 });
 
+test('the tests beside a file import it, directly or through index files alone, or name it to read it', () => {
+  assert.deepEqual(reach.testsBeside(['src/views/home/ui/Home.tsx']), ['src/views/home/ui/Home.test.tsx'], 'through the index file');
+  assert.deepEqual(reach.testsBeside(['cli/src/engine.mjs']), [], 'format.ts stands between, and it is no index file');
+  assert.deepEqual(reach.testsBeside(['src/shared/lib/format.ts']), ['src/shared/lib/format.test.ts']);
+  assert.deepEqual(reach.testsBeside(['styles/named.css']), ['src/styles/named.test.ts'], 'a performance test is no unit test');
+  assert.deepEqual(reach.testsBeside(['styles/parts/cjk.css']), [], 'a helper names only the folder');
+  assert.deepEqual(reach.testsBeside(['src/graph/removed-runtime.ts']), ['src/graph/runtime-forms.test.ts'], 'a deleted file a test still imports');
+});
+
 test('a path missing on disk reaches the tests whose imports would resolve to it', () => {
   assert.deepEqual(reach.testsReaching(['src/views/home/ui/removed.tsx']).unit, ['src/views/home/ui/Home.test.tsx']);
   for (const file of ['messages/ja.json', 'messages/ja/library.json']) assert.deepEqual(reach.testsReaching([file]).unit, ['src/views/home/ui/Home.test.tsx'], file);

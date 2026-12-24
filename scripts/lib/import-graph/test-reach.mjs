@@ -6,6 +6,8 @@ import { siteDataBuildInputs } from '../../packaging/build-site-data.mjs';
 const PERF_TEST = /^(?:app|src)\/.+\.perf\.test\.tsx?$/;
 const UNIT_TEST = /^(?:app|src)\/.+\.(?:test|spec)\.tsx?$/;
 const TEST_DIRECTORIES = ['app', 'src'];
+/** A slice's public door: it passes on what other files hold, so a test of them imports it instead. */
+const INDEX_FILE = /(?:^|\/)index\.[cm]?[jt]sx?$/;
 const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/;
 const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.mjs', '.js', '.cjs', '.jsx', '.json'];
 const IMPORT_SPECIFIER = /(['"])((?:\.{1,2}\/|@\/)[^'"\s$]*)\1/g;
@@ -130,7 +132,36 @@ export function createTestReach(root = process.cwd()) {
     };
   }
 
-  return { testsReaching, unseenSources };
+  /**
+   * The unit tests one step from `paths`: those that import one, directly or through index files
+   * alone, or name one in their own text to read it. Of 3,215 source files 80 have over 50 such
+   * tests and none has 100 (2026-12-24). O(edges of the paths and of the index files above them).
+   */
+  function testsBeside(paths) {
+    const beside = new Set();
+    const seen = new Set(paths);
+    const queue = [...seen];
+    while (queue.length > 0) {
+      const path = queue.pop();
+      const named = [...(namedBy.get(path) ?? [])].filter((from) => UNIT_TEST.test(from));
+      for (const from of [...importersOf(path, graph), ...named]) {
+        if (UNIT_TEST.test(from)) beside.add(from);
+        else if (INDEX_FILE.test(from) && !seen.has(from)) {
+          seen.add(from);
+          queue.push(from);
+        }
+      }
+    }
+    return [...beside].filter((path) => !PERF_TEST.test(path)).sort();
+  }
+
+  return { testsBeside, testsReaching, unseenSources };
+}
+
+/** The modules that import `path`, or would if it were on disk. */
+function importersOf(path, { dependents, unresolved, templates }) {
+  const byTemplate = templates.filter((template) => matchesTemplate(path, template)).map(({ from }) => from);
+  return [...(dependents.get(path) ?? []), ...(unresolved.get(path) ?? []), ...byTemplate];
 }
 
 function reachable(paths, { dependents, unresolved, templates }) {

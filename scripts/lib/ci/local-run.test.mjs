@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { describe, it } from 'node:test';
+
+import { buildImpactPlan } from '../../ci/classify-change.mjs';
+import { suggestFocusedChecks } from './focused-check-suggestions.mjs';
+import { localRustRows, narrowToLocalRun } from './local-run.mjs';
+import { parseRustStep } from './kept-passes/rust-passes.mjs';
+
+const crate = (name, deps = []) => `[package]\nname = "${name}"\n[dependencies]\n${deps.map((dep) => `${dep} = { path = "../${dep}" }\n`).join('')}`;
+const TREE = {
+  'src-tauri/src/lib.rs': '#[cfg(target_os = "macos")]\nmod shell;\n',
+  'src-tauri/src/git/runner.rs': 'pub fn run() {}\n',
+  'src-tauri/src/shell/window.rs': '#[cfg(target_os = "macos")]\npub fn level() {}\n',
+  'src-tauri/src/tray.rs': 'use crate::shell::window;\n',
+  'src-tauri/src/dock.rs': 'use crate::{git, shell};\n',
+  'src-tauri/src/library.rs': 'const SAMPLE: &str = "../../samples/shop.json";\nuse mac_calls::pid;\n',
+  'src-tauri/src/git.rs': 'mod runner;\n',
+  'src-tauri/crates/mac-calls/Cargo.toml': crate('mac-calls'),
+  'src-tauri/crates/mac-calls/src/lib.rs': '#[cfg(target_os = "macos")]\npub fn pid() {}\n',
+  'src-tauri/crates/mac-calls/src/names.rs': 'pub fn name() {}\n',
+  'src-tauri/crates/upper/Cargo.toml': crate('upper', ['mac-calls']),
+  'src-tauri/crates/plain/Cargo.toml': crate('plain'),
+};
+
+function rustCommands(paths, readersOf = () => []) {
+  const root = mkdtempSync(join(tmpdir(), 'local-run-'));
+  try {
+    for (const [path, text] of Object.entries(TREE)) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), text);
+    }
+    return localRustRows(paths, { root, readersOf }).map((row) => row.command);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+describe('the Rust tests of a local run', () => {
+  it('are a changed crate whole and the changed modules of the app, each a step that keeps its passes', () => {
+    const commands = rustCommands(['src-tauri/src/git/runner.rs', 'src-tauri/crates/plain/src/lib.rs']);
+    assert.deepEqual(commands, ['pnpm rust:test -p plain', 'pnpm rust:test -p ontology-atlas git::']);
+    for (const command of commands) assert.ok(parseRustStep(command), command);
+  });
+
+  it('keep the direct users of a changed file that holds macOS code, whose pull request may see no Mac', () => {
+    assert.deepEqual(rustCommands(['src-tauri/src/shell/window.rs']), ['pnpm rust:test -p ontology-atlas dock:: shell:: tray::']);
+    assert.deepEqual(rustCommands(['src-tauri/crates/mac-calls/src/lib.rs']), ['pnpm rust:test -p mac-calls -p upper', 'pnpm rust:test -p ontology-atlas library::']);
+    assert.deepEqual(rustCommands(['src-tauri/crates/mac-calls/src/names.rs']), ['pnpm rust:test -p mac-calls'], 'a file of that crate without macOS code');
+  });
+
+  it('are the modules that name a file the app reads, and none for the crate root alone', () => {
+    assert.deepEqual(rustCommands(['samples/shop.json'], () => ['ontology-atlas']), ['pnpm rust:test -p ontology-atlas library::']);
+    assert.deepEqual(rustCommands(['src-tauri/src/lib.rs']), []);
+  });
+});
+
+describe('narrowToLocalRun', () => {
+  const reach = {
+    testsBeside: () => ['src/a.test.ts', 'src/b.test.ts', 'src/own.test.ts'],
+    testsReaching: () => ({ unit: ['src/a.test.ts', 'src/b.test.ts', 'src/far.test.ts', 'src/own.test.ts'], perf: [] }),
+  };
+  const mapped = (paths, commands) => ({ paths, deletedPaths: [], commands, escalations: [] });
+
+  it('runs the tests beside a change once, and says how many CI runs further away', () => {
+    const own = { command: 'pnpm exec vitest run src/own.test.ts', reason: '', paths: [] };
+    const sweep = { command: 'pnpm exec vitest related --run src/a.ts', reason: '', paths: ['src/a.ts'], importGraph: true };
+    const local = narrowToLocalRun(mapped(['src/a.ts', 'src/own.test.ts'], [own, sweep]), { reach });
+    assert.deepEqual(local.commands.map((row) => row.command), [own.command, 'pnpm exec vitest run src/a.test.ts src/b.test.ts']);
+    assert.match(local.leftToCi[0].what, /^1 unit test file /);
+  });
+
+  it('runs no crate a change of the native bridge is not in, and keeps the page\'s side of it', () => {
+    const bridge = ['src-tauri/src/lib.rs', 'src-tauri/src/vault/write.rs', 'src-tauri/crates/vault-index/src/lib.rs'];
+    const whole = suggestFocusedChecks(bridge).commands.map((row) => row.command);
+    assert.equal(whole.filter((command) => /^pnpm (?:rust:test|test:desktop:bridge)/.test(command)).length, 1, 'one row, which the local run replaces');
+    const local = narrowToLocalRun(suggestFocusedChecks(bridge)).commands.map((row) => row.command);
+    assert.ok(!local.some((command) => command.includes('test:desktop:bridge') || command.includes('rust-test.mjs')));
+    assert.ok(local.includes('pnpm rust:test -p vault-index'));
+    assert.ok(local.some((command) => /^pnpm rust:test -p ontology-atlas .*\bvault::/.test(command)));
+    assert.ok(local.some((command) => command.startsWith('pnpm exec vitest run src/shared/lib/vault-folder/native-vault')));
+  });
+
+  it('leaves every other check of the mapping as it is', () => {
+    const paths = ['src/shared/lib/merge-refs.ts', 'src-tauri/src/git/runner.rs', 'docs/ARCHITECTURE.md'];
+    const whole = suggestFocusedChecks(paths);
+    const local = narrowToLocalRun(whole);
+    const wide = (command) => /^pnpm (?:exec vitest |rust:test|test:desktop:bridge)/.test(command);
+    const others = ({ commands }) => commands.map((row) => row.command).filter((command) => !wide(command));
+    assert.ok(others(whole).length > 5);
+    assert.deepEqual(others(local), others(whole));
+    assert.ok(!local.commands.some((row) => / related |--workspace$/.test(row.command.split(' && ')[0]) && !row.command.startsWith('cargo clippy')));
+  });
+
+  it('leaves the plan of CI whole: every reached unit test and the native bridge', () => {
+    const source = 'src/shared/lib/merge-refs.ts';
+    const { lanes } = buildImpactPlan({ files: [source] });
+    assert.equal(lanes.unit.affected || lanes.unit.mode === 'full', true, 'the affected run follows every import');
+    const whole = suggestFocusedChecks([source, 'src-tauri/src/lib.rs']).commands.map((row) => row.command);
+    assert.ok(whole.some((command) => command.startsWith('pnpm exec vitest related ')));
+    assert.ok(whole.includes('pnpm test:desktop:bridge'));
+  });
+});
