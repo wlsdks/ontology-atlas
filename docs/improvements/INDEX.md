@@ -128,6 +128,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Search is told only which names changed](app-speed/search-is-sent-only-changed-names.md): one renamed concept among 20,000: from 12.6 MB to about 530 bytes (2026-12-16)
 - [A key typed into search matches the names once](app-speed/search-matches-once-for-each-key.md): 12,021 concepts: from 29.6 ms to 7.4 ms for each key (2026-11-29)
 - [Slow system work no longer runs on the thread that draws the window](app-speed/slow-system-calls-leave-the-window-thread.md): 15 commands for files and keys, and 26 others before them, no longer stop the window (2026-11-18)
+- [The chat panel is fetched after the first screen](app-speed/the-chat-is-fetched-after-the-first-screen.md): the Map's first load: 909 KB instead of 1,011 (compressed) (2026-12-25)
 - [The side rail stays in place while screens change](app-speed/the-side-rail-stays-in-place.md): not measured in time; the rail is no longer rebuilt and no empty frame is shown (2026-07-19)
 - [The marks that say an agent is working take no processor time](app-speed/working-marks-cost-no-cpu.md): the app at 1% of a processor core instead of 17% while an agent works (2026-12-24)
 
