@@ -81,7 +81,7 @@ const MAP_NAMESPACES = [
 export const SCREEN_NAMESPACES = {
   '/$locale/_app/agents': ['agentConnect', 'agents', 'connectors', 'docsVault', 'gitBriefing', 'metadata', 'openVaultCta', 'termHints'],
   '/$locale/_app/architecture': ['codeFolder', 'harness', 'harnessConflicts', 'harnessExperiments', 'harnessImprove', 'harnessSkipAsking', 'metadata', 'previewStage'],
-  '/$locale/_app/automations': ['automations', 'changeBriefing', 'codeFolder', 'metadata', 'openVaultCta'],
+  '/$locale/_app/automations': ['atlasGit', 'automations', 'changeBriefing', 'codeFolder', 'metadata', 'openVaultCta'],
   '/$locale/_app/changes': ['agentConnect', 'atlasGit', 'branchReview', 'changeBriefing', 'changeDigest', 'codeFolder', 'docsVault', 'fullDetail', 'gitBriefing', 'metadata', 'openVaultCta', 'prBriefing', 'releases'],
   '/$locale/_app/docs': ['agentFiles', 'conceptSections', 'constellations', 'copyFilePath', 'docsVault', 'editProvenance', 'metadata', 'ontologyRelations', 'saveTextFile', 'skillParity', 'vaultWidgets'],
   '/$locale/_app/for-you': ['forYou', 'harnessImprove', 'metadata', 'openVaultCta'],
