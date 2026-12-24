@@ -65,6 +65,10 @@ pub(crate) fn config_overrides_for<S: AsRef<str>>(
             .hooks
             .extend(hooks_of_every_scope(&place, environment)?);
     }
+    if subcommand_of(args) == Some("config") {
+        // It signs nothing, and its answer says how the person's own commits are made.
+        programs.signer = false;
+    }
     let content = ContentUse::of(cwd, args);
     let mut overrides = overrides_for(
         &place,
@@ -165,8 +169,8 @@ pub fn repository_network_program<S: AsRef<str>>(
 }
 
 /// Whether commits in `cwd` are signed but one [`as_own_run`](crate::as_own_run) marks would not be:
-/// the repository's own config names a program that signs. Asked here, since every run carries the
-/// answer no for such a repository. `environment` as for [`repository_network_program`].
+/// the repository's own config names a program that signs. `environment` as for
+/// [`repository_network_program`].
 pub fn own_commit_goes_unsigned(
     cwd: &Path,
     environment: Option<Vec<(std::ffi::OsString, std::ffi::OsString)>>,

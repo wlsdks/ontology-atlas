@@ -493,6 +493,19 @@ mod executing_config {
         assert_eq!(started, all.collect());
     }
 
+    /// The answer decides what a person reads about their own commits, which are signed.
+    #[test]
+    fn a_question_about_signing_is_answered_as_the_config_says() {
+        let base = TempDir::new("signing-asked");
+        let repo = new_repository(&base, "repo");
+        plain_git(&repo, &["config", "gpg.program", "/no/such/program"]);
+        for says in ["true", "false"] {
+            plain_git(&repo, &["config", "commit.gpgSign", says]);
+            let answer = hardened(&repo, &["config", "--get", "commit.gpgSign"]);
+            assert_eq!(answer.stdout_text().trim(), says);
+        }
+    }
+
     fn hidden_filter_scenario(scope: &str) {
         let base = TempDir::new(scope);
         let repo = new_repository(&base, "repo");

@@ -60,6 +60,19 @@ fn a_commit_that_cannot_be_signed_says_so() {
     git_works_on(&planted);
 }
 
+/// Of all runs only a commit starts such a program, so no other one may be asked as if it did not.
+#[test]
+fn a_commit_that_the_repositorys_own_program_cannot_sign_says_so() {
+    let planted = an_edit_and_a_new_file("commit-unsigned-own-program");
+    let shown = planted.shown(&["a.txt", "new.txt"]);
+    planted.git(&["config", "commit.gpgsign", "true"]);
+    planted.git(&["config", "gpg.program", "/no/such/program"]);
+    let before = planted.records();
+    let answer = planted.press(shown);
+    assert_eq!(answer["by"], "signing", "{answer}");
+    assert_eq!(planted.records(), before);
+}
+
 /// The answer of `press` where the person of this computer has no Git settings of their own.
 pub(super) fn without_own_settings(press: impl FnOnce() -> Value) -> Value {
     let folder = crate::test_folder::TestFolder::new("commit-no-own-config");

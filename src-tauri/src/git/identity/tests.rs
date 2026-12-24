@@ -634,6 +634,8 @@ fn a_key_from_another_setting_than_the_email_may_leave_a_commit_unverified() {
     set("gpg.format", "ssh");
     set("gpg.ssh.defaultKeyCommand", "ssh-add -L");
     assert!(planted.identity().may_be_unsigned);
+    planted.git(&["config", "gpg.ssh.program", "ssh-keygen"]);
+    assert!(planted.identity().may_be_unsigned, "a program of its own");
     planted.git(&["config", "commit.gpgSign", "off"]);
     assert!(!planted.identity().may_be_unsigned);
 }
