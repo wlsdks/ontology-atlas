@@ -323,6 +323,10 @@ nobody has checked, one that is not on the list and an id listed twice count as 
 Open for Codex: whether `codex-acp` tells a change of mode at all. Until it is recorded, its answer to
 `session/set_mode` counts, unless it names another mode.
 
+Read, not run (2026-12-24): [the source of `codex-acp` 2.17.0](https://github.com/agentclientprotocol/codex-acp/blob/v2.17.0/src/AgentMode.ts)
+(Apache-2.0) lists `read-only`, which asks before an edit. It leaves the mode out only where an
+organization's managed requirements refuse it; there, Codex does not run while "Ask before every write" is on.
+
 **After every `session/load` the mode is set again before a prompt goes out,** whatever the setting
 says: the mode the person last saw, or one that asks. A move the program made by itself is told to the
 person and is not kept as the mode they last saw. The adapter's maintainers saw 0.119.2 bring back
