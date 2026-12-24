@@ -517,7 +517,6 @@ edges = [
   "gray_area -> rfc3339",
   "gray_area -> system_calls",
   "gray_area -> vault",
-  "gray_area -> verbatim",
   "harness_conflicts -> blocking",
   "harness_conflicts -> git",
   "harness_conflicts -> harness_source",
