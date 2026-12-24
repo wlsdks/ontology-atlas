@@ -1,5 +1,6 @@
 use super::*;
 use crate::git::test_support::Scratch;
+use crate::git::test_support::presses::{a_turn, git_fetch, git_pull, git_push_only};
 
 mod in_way;
 
@@ -144,9 +145,7 @@ fn only_a_push_moves_the_remote_and_only_its_own_branch() {
         let vault = || scratch.vault();
         crate::git::status::git_status(vault()).unwrap();
         crate::git::commits::git_diff(vault(), Some(false)).unwrap();
-        crate::git::passages::git_passages(vault(), None).unwrap();
         crate::git::commits::git_history(vault(), Some(60), None).unwrap();
-        crate::git::passages::git_passages(vault(), Some(base.clone())).unwrap();
         serde_json::to_value(crate::git::incoming::git_incoming(vault()).unwrap()).unwrap()
     };
     assert_eq!(open_page()["total"], 0);
@@ -170,7 +169,7 @@ fn only_a_push_moves_the_remote_and_only_its_own_branch() {
     );
 
     let head = scratch.git(&["rev-parse", "HEAD"]);
-    crate::git::snapshot::git_push_only(
+    git_push_only(
         scratch.vault(),
         "main".into(),
         head.clone(),
@@ -185,7 +184,7 @@ fn only_a_push_moves_the_remote_and_only_its_own_branch() {
     };
     assert_eq!(
         (remote("refs/heads/main"), remote("refs/heads/other")),
-        (head, base.clone())
+        (head, base)
     );
     assert_eq!(
         scratch.git(&["ls-remote", "origin"]).lines().count(),
@@ -571,4 +570,38 @@ fn a_refused_ssh_key_reads_as_a_refused_sign_in() {
             assert_eq!(error, format!("remote-unreachable: {line}"));
         }
     }
+}
+
+/// Whatever comes between the two halves of a pull: another branch is merged into by nobody's word,
+/// and what was received stands, though Git collects what nothing names.
+#[test]
+fn a_pull_merges_what_it_received_into_the_branch_it_received_it_for() {
+    let scratch = Scratch::new("remote-between-halves");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    scratch.commit("theirs.md", "theirs");
+    let theirs = scratch.git(&["rev-parse", "HEAD"]);
+    scratch.git(&["push", "-q", "origin", "main"]);
+    scratch.git(&["reset", "-q", "--hard", "HEAD~1"]);
+    let ours = scratch.git(&["rev-parse", "HEAD"]);
+    let vault = GrantedVault::named_or_code(&scratch.vault()).unwrap();
+    let received = receive(&a_turn(), &vault).unwrap();
+
+    let is_refused = || {
+        let refused = merge_received(&a_turn(), &vault, &received).unwrap_err();
+        assert!(refused.starts_with("pull-branch-changed"), "{refused}");
+        assert_eq!(scratch.git(&["rev-parse", "HEAD"]), ours);
+    };
+    scratch.git(&["switch", "-q", "-c", "other", "--track", "origin/main"]);
+    scratch.git(&["reset", "-q", "--hard", &ours]);
+    is_refused();
+    scratch.git(&["switch", "-q", "main"]);
+    scratch.git(&["branch", "-q", "--set-upstream-to", "other"]);
+    is_refused();
+    scratch.git(&["branch", "-q", "--set-upstream-to", "origin/main"]);
+
+    scratch.git(&["reflog", "expire", "--expire=now", "--all"]);
+    scratch.git(&["gc", "-q", "--prune=now"]);
+    merge_received(&a_turn(), &vault, &received).unwrap();
+    assert_eq!(scratch.git(&["rev-parse", "main"]), theirs);
 }

@@ -77,13 +77,25 @@ fn every_worktree_of_a_repository_is_its_place() {
     let folder = tempfile::tempdir().unwrap();
     let [main, linked, other] = ["main", "linked", "other"].map(|name| folder.path().join(name));
     let own = main.join(".git/worktrees/linked");
-    for made in [&own, &linked, &other.join(".git"), &main.join("src")] {
+    let empty = main.join("empty/.git");
+    for made in [&own, &linked, &main.join("src"), &empty] {
         fs::create_dir_all(made).unwrap();
+    }
+    for git in [main.join(".git"), other.join(".git")] {
+        for made in ["objects", "refs"] {
+            fs::create_dir_all(git.join(made)).unwrap();
+        }
+        fs::write(git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
     }
     fs::write(own.join("commondir"), "../..\n").unwrap();
     fs::write(linked.join(".git"), format!("gitdir: {}\n", own.display())).unwrap();
     let of = Place::of_repository(&main);
-    for same in [&linked, &main.join("src"), &linked.join("gone")] {
+    for same in [
+        &linked,
+        &main.join("src"),
+        &linked.join("gone"),
+        &main.join("empty"),
+    ] {
         assert!(
             of.is_same(&Place::of_repository(same)),
             "{}",

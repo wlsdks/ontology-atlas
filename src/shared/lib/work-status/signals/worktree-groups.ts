@@ -78,12 +78,3 @@ export function worktreeGroupsOf(
     return lines ? [{ key, lines: lines.sort(byPlace) }] : [];
   });
 }
-
-const asFolder = (path: string) => `${path.replaceAll('\\', '/').replace(/\/+$/, '')}/`;
-
-/** How many of `lines` a cleanup may remove: it leaves a worktree that stands outside the main checkout's folder. O(worktrees). */
-export function cleanableCount(lines: readonly WorktreeLine[], worktrees: readonly WorktreeRow[]): number {
-  const main = worktrees.find(({ mainCheckout }) => mainCheckout);
-  if (!main) return 0;
-  return lines.filter(({ worktree }) => !worktree.mainCheckout && asFolder(worktree.path).startsWith(asFolder(main.path))).length;
-}

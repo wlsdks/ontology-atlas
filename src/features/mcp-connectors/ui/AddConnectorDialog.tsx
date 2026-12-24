@@ -6,6 +6,7 @@ import { Input } from '@/shared/ui/fields/input';
 import { EmptyState } from '@/shared/ui/status/empty-state';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import type { ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 import type { ConnectorWriteResult } from '@/shared/lib/connectors/connector-store';
 import type {
@@ -47,6 +48,7 @@ export function AddConnectorDialog({
   testIdPrefix: string;
 }) {
   const t = useTranslations('connectors');
+  const failureOf = useFailureLookup();
   const {
     query,
     setQuery,
@@ -240,7 +242,7 @@ export function AddConnectorDialog({
           data-testid={`${testIdPrefix}-add-failed`}
           className="mt-3 break-keep text-label leading-prose text-[color:var(--color-status-danger)]"
         >
-          {t('addFailed', { reason: t(`addFailReason.${failure}` as AddFailureKey) })}
+          {failureOf(failure.code ?? '') ?? t('addFailed', { reason: t(`addFailReason.${failure.reason}` as AddFailureKey) })}
         </p>
       ) : null}
       </div>

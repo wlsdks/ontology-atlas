@@ -81,8 +81,8 @@ reading takes the owner's table, so a board ask with load lists once, and names 
 repository, worktree or page. The app crate joins one reading with each ask
 (`src-tauri/src/work_status/load.rs`), so an ask never empties another's. The lane exists only while
 load is switched on; off drops it and waits until it is gone (R-FACT-7), four seconds at most, and
-no other starts before that. A table that does not come is no miss of load's own, so it adds no rest. The offers of a stop are made
-in the join and kept beside the reading, each for one repository.
+no other starts before that. A table that does not come is no miss of load's own, so it adds no rest. The join says of
+each port whether its server may be stopped; the offer is made at the press, of a listing of its own.
 
 **R-FACT-1. The process lane makes one full read per round and hands it to both owners that use
 it.** *Held by.* A suite with a counting process source (Q3).

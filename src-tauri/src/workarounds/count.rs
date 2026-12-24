@@ -14,7 +14,9 @@ mod tests;
 
 use std::path::{Path, PathBuf};
 
-use confined_files::{DiskSource, ScanRoots, SourceFiles, SourceReadError, now_nanoseconds};
+use confined_files::{
+    DiskSource, ScanRoots, SourceFiles, SourceReadError, VaultRoot, VaultRootError, now_nanoseconds,
+};
 use tauri::{AppHandle, Manager};
 use workaround_count::attribute::{self, Attribution};
 use workaround_count::{
@@ -23,6 +25,7 @@ use workaround_count::{
 
 pub(super) use classified::Classify;
 pub(crate) use classified::CountCache;
+pub(crate) use concepts::Concepts;
 use kept_weeks::{KeptWeeks, PerFile};
 
 /// A file larger than this is left out as unreadable: a generated bundle, not code a person wrote.
@@ -85,12 +88,7 @@ pub(crate) fn read(
         });
         return Ok(report);
     };
-    let concepts = {
-        let vault = vault_dir
-            .open()
-            .map_err(|error| crate::coded_error::coded("vault-unreadable", error))?;
-        concepts::concept_paths(&vault)?
-    };
+    let concepts = concepts_of(vault_dir.open())?;
     let today = super::history::today(&repo_root);
     let listed = Path::new(vault_root);
     let kept = app.path().app_cache_dir();
@@ -100,13 +98,56 @@ pub(crate) fn read(
     );
     count_repository(
         &repo_root,
-        &Attribution::new(&concepts),
+        &Attribution::new(&concepts.paths),
         &cache,
         kept,
         classify,
         today,
         progress,
     )
+}
+
+pub(super) fn concepts_of(vault: Result<VaultRoot, VaultRootError>) -> Result<Concepts, String> {
+    let vault = vault.map_err(|error| crate::coded_error::coded("vault-unreadable", error))?;
+    concepts::concepts_of(&vault)
+}
+
+/// One place's workarounds of one shape, as a commit holds them.
+pub(super) struct PlaceCount {
+    /// As the person sees the place: the concept's title, or the folder.
+    pub(super) name: String,
+    pub(super) folder: String,
+    pub(super) findings: Vec<WorkaroundFinding>,
+}
+
+/// `None` where `commit` holds none there, as when only changes that are not committed do.
+pub(super) fn place_in_commit(
+    repo_root: &Path,
+    commit: &str,
+    concepts: &Concepts,
+    cache: &CountCache,
+    place_id: &str,
+    shape: &str,
+) -> Result<Option<PlaceCount>, String> {
+    let classify: &Classify = &in_written_code;
+    let attribution = Attribution::new(&concepts.paths);
+    let mut findings = super::history::count_commit(repo_root, commit, cache, classify)?.findings;
+    findings.retain(|finding| {
+        finding.shape == shape && attribution.owner(&finding.file).place_id() == place_id
+    });
+    let place = attribute::places(&findings, &attribution).pop();
+    Ok(place.map(|place| {
+        let folder = match place.folder.as_str() {
+            "" => ".".to_string(),
+            folder => folder.to_string(),
+        };
+        let name = place.concept_id.as_deref();
+        PlaceCount {
+            name: name.map_or_else(|| folder.clone(), |id| concepts.title_of(id).to_string()),
+            folder,
+            findings,
+        }
+    }))
 }
 
 /// The listed folder `root` was taken off the list.

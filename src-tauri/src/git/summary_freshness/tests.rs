@@ -224,7 +224,7 @@ fn a_folder_outside_git_is_not_checked_and_a_note_without_history_is_unavailable
     );
 
     let unborn = TestFolder::canonical("summary-freshness-unborn");
-    git(&unborn, 0, &["init", "-q", "-b", "main"]);
+    test_git_settings::repository(&unborn, &[]);
     std::fs::create_dir_all(unborn.join("domains")).unwrap();
     std::fs::write(
         unborn.join("domains/shop.md"),

@@ -10,14 +10,13 @@ use serde_json::Value;
 
 use super::agent_sessions::plain_text::PlainText;
 use super::command_line::StepKind;
-use super::dev_server_stop::ServerStop;
 use super::field::{
     FieldFolder, FieldLeaf, FieldLight, FieldLightHand, FieldLightsRead, FieldRead, FieldStatus,
     FieldUncommitted, FolderKind,
 };
 use super::load::agents_elsewhere::AgentElsewhere;
 use super::load::attribute::{LoadGroup, SessionLoad, ToolGroup};
-use super::load::ports::{PortHolder, PortRow, ServerStopOffer};
+use super::load::ports::{PortHolder, PortRow};
 use super::load::programs::{OutsideProgram, OutsidePrograms, ProgramSum};
 use super::load::{LoadRead, LoadStatus, MacLoad, Pressure};
 use super::step_trail::{HandKey, StepFile, StepTrailHand, StepTrailRead, TrailLine, TrailStep};
@@ -378,7 +377,7 @@ fn a_load_sample_answers_ports_and_programs_as_its_sample() {
                 folder: vec![text("feat-export-csv"), text("web")],
                 started_at: Some(NOW_MS / 1000 - 2_460),
                 memory_bytes: Some(512 * MIB),
-                stop: Some(ServerStopOffer { id: 4 }),
+                stop_pid: Some(311),
             },
             PortRow {
                 ports: vec![5432, 5433],
@@ -390,7 +389,7 @@ fn a_load_sample_answers_ports_and_programs_as_its_sample() {
                 folder: vec![],
                 started_at: None,
                 memory_bytes: None,
-                stop: None,
+                stop_pid: None,
             },
             PortRow {
                 ports: vec![8080, 8081],
@@ -402,7 +401,7 @@ fn a_load_sample_answers_ports_and_programs_as_its_sample() {
                 folder: vec![text("sample-shop")],
                 started_at: Some(NOW_MS / 1000 - 4_080),
                 memory_bytes: Some(128 * MIB),
-                stop: None,
+                stop_pid: None,
             },
         ]),
         outside_programs: Some(OutsidePrograms {
@@ -433,21 +432,4 @@ fn a_load_sample_answers_ports_and_programs_as_its_sample() {
         }),
     };
     assert_answers_and_hides_names(include_str!("load-ports.json"), &answer);
-}
-
-#[test]
-fn a_stop_answers_as_its_sample() {
-    let answer = ServerStop::Stopped {
-        memory_bytes: Some(512 * MIB),
-    };
-    assert_answers(include_str!("stop-server.json"), &answer);
-    for (answer, status) in [
-        (ServerStop::StillRunning, "stillRunning"),
-        (ServerStop::Again, "again"),
-        (ServerStop::Changed, "changed"),
-        (ServerStop::EndedUnchecked, "endedUnchecked"),
-        (ServerStop::SentUnchecked, "sentUnchecked"),
-    ] {
-        assert_answers(&format!(r#"{{"status":"{status}"}}"#), &answer);
-    }
 }

@@ -111,12 +111,28 @@ pub async fn connector_secret_status(secret_ref: String) -> Result<ConnectorSecr
 }
 
 /// Absence is success; a failed delete is reported, or someone hands on a machine
-/// believing the token is gone.
+/// believing the token is gone. With `only`, a token that is another one stays and is told as stored.
 #[tauri::command]
-pub async fn connector_secret_delete(secret_ref: String) -> Result<ConnectorSecretStatus, String> {
+pub async fn connector_secret_delete(
+    secret_ref: String,
+    only: Option<String>,
+) -> Result<ConnectorSecretStatus, String> {
     run_blocking(move || {
         validate_secret_ref(&secret_ref)?;
         let handle = entry(&secret_ref)?;
+        if let Some(only) = only {
+            match handle.get_password() {
+                Ok(held) if held != only.trim() => {
+                    return Ok(ConnectorSecretStatus {
+                        secret_ref,
+                        stored: true,
+                        last4: Some(tail4(&held)),
+                    });
+                }
+                Ok(_) | Err(keyring_core::Error::NoEntry) => {}
+                Err(_) => return Err(coded(CLEAR_FAILED, "")),
+            }
+        }
         let deleted = match handle.delete_credential() {
             Ok(()) => Step::Done,
             Err(keyring_core::Error::NoEntry) => Step::Missing,
@@ -459,15 +475,27 @@ mod tests {
         assert_eq!(told(connector_secret_status(reference())), kept);
 
         assert_eq!(
-            told(connector_secret_delete(reference())),
+            told(connector_secret_delete(reference(), None)),
             Ok((false, None))
         );
         assert!(matches!(stored(), Err(keyring_core::Error::NoEntry)));
         // The screen deletes tokens before the row, so one that is already gone is no error.
         assert_eq!(
-            told(connector_secret_delete(reference())),
+            told(connector_secret_delete(reference(), None)),
             Ok((false, None))
         );
+    }
+
+    #[test]
+    fn a_token_is_deleted_only_while_it_is_the_one_meant() {
+        let reference = || String::from("connector:c-only:NOTION_TOKEN");
+        told(connector_secret_set(reference(), TOKEN.into())).unwrap();
+        let other = Some("another one".to_string());
+        assert!(told(connector_secret_delete(reference(), other)).unwrap().0);
+        assert!(told(connector_secret_status(reference())).unwrap().0);
+        let same = Some(format!(" {TOKEN}\n"));
+        assert!(!told(connector_secret_delete(reference(), same)).unwrap().0);
+        assert!(!told(connector_secret_status(reference())).unwrap().0);
     }
 
     /// The store says the token is gone and still gives it back. Someone who hands the machine on
@@ -481,7 +509,7 @@ mod tests {
             .unwrap()
             .push(reference());
         assert_eq!(
-            told(connector_secret_delete(reference())),
+            told(connector_secret_delete(reference(), None)),
             Err(CLEAR_FAILED.to_string())
         );
     }
@@ -492,14 +520,14 @@ mod tests {
         told(connector_secret_set(reference(), TOKEN.into())).unwrap();
         fail_next(&reference());
         assert_eq!(
-            told(connector_secret_delete(reference())),
+            told(connector_secret_delete(reference(), None)),
             Err(CLEAR_FAILED.to_string())
         );
         assert_eq!(
             told(connector_secret_status(reference())),
             Ok((true, Some("live".to_string())))
         );
-        told(connector_secret_delete(reference())).unwrap();
+        told(connector_secret_delete(reference(), None)).unwrap();
     }
 
     #[test]

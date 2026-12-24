@@ -71,7 +71,7 @@ export function StateWord({ row, nowMs }: { row: ListRow; nowMs: number }) {
       return endedAtMs === null ? word('') : <Since sinceMs={endedAtMs} nowMs={nowMs}>{age => word(age.words)}</Since>;
     }
     case 'working':
-      if (newest === null) return agent.line.kind === 'waitsForSubagents' ? running(agent.line.sinceMs) : null;
+      if (newest === null) return agent.line.kind === 'waitsForSubagents' || agent.line.kind === 'turn' ? running(agent.line.sinceMs) : null;
       if (newest.endedAtMs === null) return running(newest.startedAtMs);
       return (
         <Since sinceMs={newest.endedAtMs} nowMs={nowMs}>

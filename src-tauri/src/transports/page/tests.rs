@@ -5,7 +5,7 @@ use std::sync::{Arc, Condvar, LazyLock, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use act_door::{Catalogue, CatalogueBuilder, PageMint};
+use act_door::{Catalogue, CatalogueBuilder, Door, PageMint};
 use atlas_contract::{
     Answers, Budget, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, Query,
     lists_codes, wire,
@@ -17,6 +17,8 @@ use tauri::{AppHandle, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use super::{PageTransport, catalogue_of};
 use crate::acp::session::AcpSessions;
+
+pub(crate) mod acts;
 
 /// The process has one page mint, so every transport here shares it.
 pub(crate) static MINT: LazyLock<Arc<PageMint>> =
@@ -197,13 +199,13 @@ fn command_list() -> impl Fn(Invoke<MockRuntime>) -> bool + Send + Sync + 'stati
 
 /// What a page got: the reply, then each channel message with the callback and index it came with.
 #[derive(Debug, PartialEq)]
-struct Received {
-    reply: Result<Body, Value>,
+pub(crate) struct Received {
+    pub reply: Result<Body, Value>,
     channel: Vec<(CallbackFn, usize, Body)>,
 }
 
 #[derive(Debug, PartialEq)]
-enum Body {
+pub(crate) enum Body {
     Json(String),
     Raw(Vec<u8>),
 }
@@ -217,7 +219,7 @@ impl From<InvokeResponseBody> for Body {
     }
 }
 
-struct Page {
+pub(crate) struct Page {
     window: WebviewWindow<MockRuntime>,
     channel: Arc<Mutex<Vec<(CallbackFn, usize, Body)>>>,
     app: tauri::App<MockRuntime>,
@@ -225,6 +227,13 @@ struct Page {
 
 impl Page {
     fn answered_by(handler: impl Fn(Invoke<MockRuntime>) -> bool + Send + Sync + 'static) -> Self {
+        Self::through(Door::default(), handler)
+    }
+
+    fn through(
+        door: Door,
+        handler: impl Fn(Invoke<MockRuntime>) -> bool + Send + Sync + 'static,
+    ) -> Self {
         let channel = Arc::new(Mutex::new(Vec::new()));
         let sent = Arc::clone(&channel);
         let app = tauri::test::mock_builder()
@@ -236,6 +245,8 @@ impl Page {
             })
             .invoke_handler(handler)
             .manage(AcpSessions::default())
+            .manage(door)
+            .manage(acts::Labels::default())
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap();
         let window = WebviewWindowBuilder::new(&app, "main", WebviewUrl::default())

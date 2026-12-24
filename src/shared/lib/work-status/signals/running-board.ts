@@ -1,9 +1,12 @@
 import type { ChatWaitAnswer } from '../../agent-chat/chat-wait-answer';
+import type { ChatWaitCard } from '../../agent-chat/chat-waits';
+import type { RunningTurn } from '../../agent-chat/running-turns';
 import type {
   AgentSessionRow,
   AgentStep,
   AgentTool,
   CommandLineRead,
+  LeftAgent,
   LoadRead,
   LoadTool,
   StepKind,
@@ -53,8 +56,9 @@ export type RunningTool = AgentTool | 'atlas';
 
 /**
  * What an agent's row says it is: `asks` an Atlas conversation's open request; `waitingApproval`
- * and `waitingAnswer` an outside agent's own list, or one of its subagents; `endedWithWork` a session
- * that ended by itself with files not committed.
+ * and `waitingAnswer` an outside agent's own list, or one of its subagents; `endedWithWork` an agent
+ * whose program ended, as a whole list of programs told, with files not committed; one that left such
+ * files while its program runs on is `quiet`.
  */
 export type RunningAgentState = 'asks' | 'waitingApproval' | 'waitingAnswer' | 'failed' | 'quiet' | 'endedWithWork' | 'working' | 'finished' | 'idle';
 
@@ -73,6 +77,7 @@ export interface RunningStep {
  * - `waitsForSubagents`: its own step only starts subagents: `row.waitsForSubagents`.
  * - `noStep`: no step runs and no new sign: `row.noStep`.
  * - `programs`: no record to read (steps off, Codex, an Atlas conversation at work): `row.programs`.
+ * - `turn`: the turn of the agent inside the app, which has no program and no steps to read.
  * - `quiet`: no sign for ten minutes, or its programs gone: `row.quiet` with the last step.
  * - `finished` and `ended`: the time moves into the words, with the files it changed.
  */
@@ -81,6 +86,7 @@ export type RunningLeadLine =
   | { kind: 'waitsForSubagents'; count: number; sinceMs: number }
   | { kind: 'noStep'; sinceMs: number | null }
   | { kind: 'programs'; programs: LoadTool[]; sinceMs: number | null }
+  | { kind: 'turn'; sinceMs: number }
   | { kind: 'quiet'; last: RunningStep | null; sinceMs: number | null }
   | { kind: 'finished'; endedAtMs: number | null; files: CreditedFiles | null; sinceMs: null }
   | { kind: 'ended'; endedAtMs: number; files: CreditedFiles | null; sinceMs: null };
@@ -111,7 +117,7 @@ export type RunningAskQuestion =
   /** `acpChat.permission.title`: an access outside the folder. */
   | { kind: 'outsideAccess' }
   /** The card's own title for a write or a change to review, with what it names. */
-  | { kind: 'card'; action: string | null; target: string | null };
+  | { kind: 'card'; action: string | null; target: string | null; card: ChatWaitCard | null };
 
 export type RunningChoice = 'allow_once' | 'reject_once';
 const ANSWERS: readonly RunningChoice[] = ['allow_once', 'reject_once'];
@@ -209,7 +215,7 @@ export interface RunningWait {
   agent: string | null;
   since: number;
   folderRoot?: string | null;
-  ask?: { action: string; target: string | null } | null;
+  ask?: { action: string; target: string | null; card?: ChatWaitCard } | null;
   answer?: ChatWaitAnswer | null;
   /** Whether its door shows this conversation now, and not the one of the folder that is open. */
   opensHere: boolean;
@@ -230,16 +236,24 @@ export interface HandSigns {
   rustCores: number;
 }
 
-interface KnownAgent {
-  key: string;
-  startedAtMs: number | null;
-  tool: RunningTool;
-  name: string | null;
-  branch: string | null;
-  worktreeId: string | null;
-  folder: string | null;
-  lastSignAtMs: number | null;
-  toolUsesPer20s: readonly ToolUseStep[];
+/** What only the page knew of an agent, for its row once it left. */
+type Remembered = Pick<RunningAgent, 'startedAtMs' | 'name' | 'worktreeId' | 'toolUsesPer20s'>;
+
+/** What `memory` holds of this very program, not of another that had its pid. */
+function rememberedOf(memory: RunningMemory, key: string, startedAtMs: number | null): Remembered | null {
+  const known = memory.known.get(key);
+  return known?.startedAtMs === startedAtMs ? known : null;
+}
+
+/**
+ * What to remember of an agent at work. One that ends leaves the list of programs and the list of
+ * sessions at different reads: its name stands while only its program is listed, and its start,
+ * which tells it from a later program of the same pid, while only its session is.
+ */
+function rememberedAfter(memory: RunningMemory, { key, startedAtMs, name, worktreeId, toolUsesPer20s }: RunningAgent): Remembered {
+  const known = memory.known.get(key);
+  if (known && known.startedAtMs !== null && startedAtMs === null) return known;
+  return { startedAtMs, name: name ?? rememberedOf(memory, key, startedAtMs)?.name ?? null, worktreeId, toolUsesPer20s };
 }
 
 /** What Running remembers between reads, in page memory only. */
@@ -248,19 +262,17 @@ export interface RunningMemory {
   /** The order agents first arrived in, which a group keeps. */
   readonly arrival: ReadonlyMap<string, number>;
   readonly nextArrival: number;
-  readonly known: ReadonlyMap<string, KnownAgent>;
-  /** Agents that ended by themselves, by key, with when they were last seen. */
-  readonly departed: ReadonlyMap<string, { agent: KnownAgent; endedAtMs: number }>;
+  /** By key: each agent at work, and each seen at work that Atlas still tells as having left. */
+  readonly known: ReadonlyMap<string, Remembered>;
 }
 
-export const EMPTY_RUNNING_MEMORY: RunningMemory = { hands: new Map(), arrival: new Map(), nextArrival: 0, known: new Map(), departed: new Map() };
+export const EMPTY_RUNNING_MEMORY: RunningMemory = { hands: new Map(), arrival: new Map(), nextArrival: 0, known: new Map() };
 
 /** The memory with no session's name in it, for a switch of names or of the session list gone off. */
 export function withoutNames(memory: RunningMemory): RunningMemory {
   return {
     ...memory,
     known: new Map([...memory.known].map(([key, agent]) => [key, { ...agent, name: null }])),
-    departed: new Map([...memory.departed].map(([key, entry]) => [key, { ...entry, agent: { ...entry.agent, name: null } }])),
   };
 }
 
@@ -335,6 +347,8 @@ export interface RunningBoardInput {
   activity: ReadonlyMap<string, WorktreeActivity>;
   pulse: Readonly<Record<string, WorktreePulse>> | null;
   waits: readonly RunningWait[];
+  /** The turns of the agent inside the app. */
+  turns: readonly Omit<RunningTurn, 'stop'>[];
   /** Rust's reading of each waiting command, by the command as sent. */
   commandReads: ReadonlyMap<string, CommandLineRead>;
   /** Finishes already looked at (`seenKey`). */
@@ -409,7 +423,7 @@ function askOfWait(wait: RunningWait, worktree: WorktreeRow, input: RunningBoard
     };
   }
   if (answer?.kind === 'outsideAccess') return { ...base, question: { kind: 'outsideAccess' }, path: answer.path, choices: ANSWERS };
-  return { ...base, question: { kind: 'card', action: wait.ask?.action ?? null, target: wait.ask?.target ?? null }, choices: [] };
+  return { ...base, question: { kind: 'card', action: wait.ask?.action ?? null, target: wait.ask?.target ?? null, card: wait.ask?.card ?? null }, choices: [] };
 }
 
 // ---------------------------------------------------------------- signs
@@ -504,6 +518,9 @@ function waitingSubagent(session: AgentSessionRow): number | null {
 
 // ---------------------------------------------------------------- board
 
+/** The key of an agent known by its Atlas conversation alone. */
+export const conversationAgentKey = (conversation: string): string => `chat:${conversation}`;
+
 interface Candidate {
   key: string;
   tool: RunningTool;
@@ -514,6 +531,8 @@ interface Candidate {
   worktreeIds: Set<string>;
   session: AgentSessionRow | null;
   wait: RunningWait | null;
+  turnSinceMs?: number;
+  name?: string | null;
   terminal: TerminalProgram | null;
 }
 
@@ -584,6 +603,12 @@ function candidatesOf(input: RunningBoardInput): Candidate[] {
       if (!byKey.has(key)) byKey.set(key, { key, tool: 'atlas', hosted, pid, startedAtMs: null, home: worktree, worktreeIds: new Set([worktree.id]), session: null, wait: null, terminal: null });
     }
   }
+  // No start of its own: a conversation keeps its number from one turn to the next, and while its card waits.
+  for (const turn of input.turns) {
+    const home = worktreeHolding(input.worktrees, turn.folder);
+    const key = conversationAgentKey(turn.conversation);
+    if (home && !home.missing) byKey.set(key, { key, tool: 'atlas', hosted: null, pid: null, startedAtMs: null, home, worktreeIds: new Set([home.id]), session: null, wait: null, turnSinceMs: turn.startedAtMs, name: turn.agent, terminal: null });
+  }
   // One request per conversation, the oldest. It shows on the card of the Atlas agent program
   // that asks; a request that names no listed program is an agent of its own.
   const oldest = new Map<string, RunningWait>();
@@ -601,19 +626,13 @@ function candidatesOf(input: RunningBoardInput): Candidate[] {
       atlas.wait = wait;
       continue;
     }
-    const key = `chat:${conversation}`;
+    const key = conversationAgentKey(conversation);
     byKey.set(key, { key, tool: 'atlas', hosted: null, pid: null, startedAtMs: wait.since, home: worktree, worktreeIds: new Set([worktree.id]), session: null, wait, terminal: null });
   }
   return [...byKey.values()];
 }
 
-interface Built {
-  agent: RunningAgent;
-  known: KnownAgent;
-  startedAtMs: number | null;
-}
-
-function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: RunningMemory, holders: ReadonlyMap<string, readonly string[]>): Built {
+function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: RunningMemory, holders: ReadonlyMap<string, readonly string[]>): RunningAgent {
   const { nowMs } = input;
   const { session, home } = candidate;
   const hand = candidate.pid === null ? undefined : memory.hands.get(candidate.pid);
@@ -659,6 +678,7 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
   let state: RunningAgentState;
   let liftedBy: RunningSubagent | null = null;
   if (candidate.wait) state = 'asks';
+  else if (candidate.turnSinceMs !== undefined) state = 'working';
   else if (session?.state === 'waitingApproval' || session?.state === 'waitingAnswer') {
     state = session.state;
     liftedBy = lifted.find(subagent => subagent.state === 'waiting') ?? null;
@@ -671,11 +691,11 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
 
   const activityFiles = input.activity.get(home.id);
   const files = creditedFilesOf(activityFiles, sharesWith.length + 1);
-  const line = leadLineOf({ state, activity, open, last, hand, runs: allSubagents.length, lastSignAtMs, cpuAtMs, files, session });
+  const line: RunningLeadLine = candidate.turnSinceMs !== undefined && !candidate.wait ? { kind: 'turn', sinceMs: candidate.turnSinceMs } : leadLineOf({ state, activity, open, last, hand, runs: allSubagents.length, lastSignAtMs, cpuAtMs, files, session });
 
   const ask = candidate.wait ? askOfWait(candidate.wait, home, input) : outsideAskOf(candidate, state, liftedBy?.state === 'waiting' ? liftedBy.step : open ? runningStep(open, hand) : null, input);
-  const name = session ? sessionNameOf(session.name) : candidate.tool === 'atlas' ? sessionNameOf(candidate.wait?.agent) : null;
-  const agent: RunningAgent = {
+  const name = session ? sessionNameOf(session.name) : candidate.tool === 'atlas' ? sessionNameOf(candidate.wait?.agent ?? candidate.name) : null;
+  return {
     key: candidate.key,
     tool: candidate.tool,
     hosted: candidate.hosted,
@@ -701,11 +721,6 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
     contextTokens: steps?.contextTokens ?? null,
     toolUsesPer20s: toolUsesOf(session, runs),
     seenKey: state === 'finished' || state === 'idle' ? finishSeenKey(candidate.key, last?.endedAtMs ?? null) : null,
-  };
-  return {
-    agent,
-    known: { key: agent.key, startedAtMs: agent.startedAtMs, tool: agent.tool, name, branch: home.branch, worktreeId: home.id, folder: home.path, lastSignAtMs, toolUsesPer20s: agent.toolUsesPer20s },
-    startedAtMs: candidate.startedAtMs,
   };
 }
 
@@ -755,25 +770,55 @@ function outsideAskOf(candidate: Candidate, state: RunningAgentState, step: Runn
 /** The seen set's key for one finish: a later finish of the same agent shows again. */
 const finishSeenKey = (key: string, endedAtMs: number | null) => `${key}@${endedAtMs ?? 'unknown'}`;
 
-function departedAgent(entry: { agent: KnownAgent; endedAtMs: number }, files: CreditedFiles | null): RunningAgent {
-  const { agent } = entry;
+/** An agent program that left, with every worktree it was last seen at work in. */
+export interface LastLeft {
+  agent: LeftAgent;
+  startedAtMs: number | null;
+  worktrees: WorktreeRow[];
+}
+
+/** Who left, by key. A later program that took a pid stands for it. O(worktrees + left agents). */
+export function lastLeftOf(worktrees: readonly WorktreeRow[]): ReadonlyMap<string, LastLeft> {
+  const byKey = new Map<string, LastLeft>();
+  for (const worktree of worktrees) {
+    for (const agent of worktree.missing ? [] : (worktree.leftAgents ?? [])) {
+      const key = `agent:${agent.pid}`;
+      const held = byKey.get(key);
+      if (!held || agent.lastHereMs > held.agent.lastHereMs) byKey.set(key, { agent, startedAtMs: agent.startedAt === null ? null : agent.startedAt * 1000, worktrees: [worktree] });
+      else if (agent.lastHereMs === held.agent.lastHereMs) held.worktrees.push(worktree);
+    }
+  }
+  return byKey;
+}
+
+/** The worktree whose files an agent left not committed: its home where the page saw it at work, else one that surely holds some. */
+function worktreeLeft({ worktrees }: LastLeft, remembered: Remembered | null, input: RunningBoardInput): WorktreeRow | null {
+  const uncommittedIn = ({ id }: WorktreeRow) => input.activity.get(id)?.uncommitted ?? null;
+  const home = remembered && input.worktrees.find(({ id, missing }) => id === remembered.worktreeId && !missing);
+  if (home) return uncommittedIn(home) === 0 ? null : home;
+  return worktrees.find(worktree => (uncommittedIn(worktree) ?? 0) > 0) ?? null;
+}
+
+function leftAgent(key: string, { agent, startedAtMs }: LastLeft, worktree: WorktreeRow, remembered: Remembered | null, files: CreditedFiles | null): RunningAgent {
+  const { lastHereMs, program, tool } = agent;
+  const hasEnded = program === 'ended';
   return {
-    key: agent.key,
-    tool: agent.tool,
+    key,
+    tool,
     hosted: null,
     pid: null,
-    startedAtMs: agent.startedAtMs,
-    name: agent.name,
-    branch: agent.branch,
-    worktreeId: agent.worktreeId,
-    folder: agent.folder,
-    worktreeIds: agent.worktreeId ? [agent.worktreeId] : [],
+    startedAtMs,
+    name: remembered?.name ?? null,
+    branch: worktree.branch,
+    worktreeId: worktree.id,
+    folder: worktree.path,
+    worktreeIds: [worktree.id],
     group: 'trouble',
-    state: 'endedWithWork',
+    state: hasEnded ? 'endedWithWork' : 'quiet',
     liftedBy: null,
     activity: 'quiet',
-    lastSignAtMs: agent.lastSignAtMs,
-    line: { kind: 'ended', endedAtMs: entry.endedAtMs, files, sinceMs: null },
+    lastSignAtMs: lastHereMs,
+    line: hasEnded ? { kind: 'ended', endedAtMs: lastHereMs, files, sinceMs: null } : { kind: 'quiet', last: null, sinceMs: lastHereMs },
     ask: null,
     allSubagents: [],
     background: [],
@@ -781,14 +826,14 @@ function departedAgent(entry: { agent: KnownAgent; endedAtMs: number }, files: C
     model: null,
     recent: [],
     contextTokens: null,
-    toolUsesPer20s: agent.toolUsesPer20s,
-    seenKey: `${agent.key}@ended:${entry.endedAtMs}`,
+    toolUsesPer20s: remembered?.toolUsesPer20s ?? [],
+    seenKey: `${key}@${program}:${lastHereMs}`,
   };
 }
 
 /**
  * Running's list from one set of reads and what it remembers: every agent once, in its group;
- * and the memory for the next read (arrival order, agents that ended). Groups
+ * and the memory for the next read (arrival order, what it knew of who may leave). Groups
  * run Needs you, Failed or quiet, Working, Finished, Idle; inside a group, agents keep the order
  * they arrived in. O(agents * (steps + subagents) + worktrees * waits).
  */
@@ -799,36 +844,30 @@ export function runningBoardOf(input: RunningBoardInput, memory: RunningMemory):
     for (const id of candidate.worktreeIds) holders.set(id, [...(holders.get(id) ?? []), candidate.key]);
   }
   const built = candidates.map(candidate => buildAgent(candidate, input, memory, holders));
-  const live = new Set(built.map(entry => entry.agent.key));
-  const worktreeIds = new Set(input.worktrees.filter(worktree => !worktree.missing).map(worktree => worktree.id));
-
-  const departed = new Map<string, { agent: KnownAgent; endedAtMs: number }>();
-  const ended = [...memory.departed.entries(), ...[...memory.known.entries()].map(([key, agent]) => [key, { agent, endedAtMs: input.nowMs }] as const)];
-  for (const [key, entry] of ended) {
-    // Only an agent program ends by itself; an Atlas conversation's row goes once its request does.
-    if (entry.agent.tool === 'atlas' || live.has(key) || departed.has(key) || !entry.agent.worktreeId || !worktreeIds.has(entry.agent.worktreeId)) continue;
-    // Only a session that read files left behind stays; one that left none just goes.
-    const uncommitted = input.activity.get(entry.agent.worktreeId)?.uncommitted ?? null;
-    if (uncommitted === 0 || (uncommitted === null && !memory.departed.has(key))) continue;
-    departed.set(key, memory.departed.get(key) ?? entry);
-  }
-  const departedAgents = [...departed.values()]
-    .map(entry => departedAgent(entry, creditedFilesOf(input.activity.get(entry.agent.worktreeId ?? ''), (holders.get(entry.agent.worktreeId ?? '')?.length ?? 0) + 1)))
-    .filter(agent => agent.seenKey === null || !input.seen.has(agent.seenKey));
+  const live = new Set(built.map(agent => agent.key));
+  const told = lastLeftOf(input.worktrees);
+  const leftAgents = [...told].flatMap(([key, left]) => {
+    const remembered = rememberedOf(memory, key, left.startedAtMs);
+    const worktree = live.has(key) ? null : worktreeLeft(left, remembered, input);
+    if (!worktree) return [];
+    const files = creditedFilesOf(input.activity.get(worktree.id), (holders.get(worktree.id)?.length ?? 0) + 1);
+    const agent = leftAgent(key, left, worktree, remembered, files);
+    return agent.seenKey !== null && input.seen.has(agent.seenKey) ? [] : [agent];
+  });
 
   const arrival = new Map<string, number>();
   let nextArrival = memory.nextArrival;
   const newcomers = built
-    .filter(entry => !memory.arrival.has(entry.agent.key))
-    .sort((a, b) => (a.startedAtMs ?? Number.MAX_SAFE_INTEGER) - (b.startedAtMs ?? Number.MAX_SAFE_INTEGER) || compareText(a.agent.key, b.agent.key));
-  for (const entry of built) {
-    const kept = memory.arrival.get(entry.agent.key);
-    if (kept !== undefined) arrival.set(entry.agent.key, kept);
+    .filter(agent => !memory.arrival.has(agent.key))
+    .sort((a, b) => (a.startedAtMs ?? Number.MAX_SAFE_INTEGER) - (b.startedAtMs ?? Number.MAX_SAFE_INTEGER) || compareText(a.key, b.key));
+  for (const { key } of built) {
+    const kept = memory.arrival.get(key);
+    if (kept !== undefined) arrival.set(key, kept);
   }
-  for (const entry of newcomers) arrival.set(entry.agent.key, nextArrival++);
-  for (const agent of departedAgents) arrival.set(agent.key, memory.arrival.get(agent.key) ?? nextArrival++);
+  for (const { key } of newcomers) arrival.set(key, nextArrival++);
+  for (const agent of leftAgents) arrival.set(agent.key, memory.arrival.get(agent.key) ?? nextArrival++);
 
-  const agents = [...built.map(entry => entry.agent), ...departedAgents];
+  const agents = [...built, ...leftAgents];
   const order = (agent: RunningAgent) => arrival.get(agent.key) ?? Number.MAX_SAFE_INTEGER;
   const groups = RUNNING_GROUP_ORDER.map(key => ({ key, agents: agents.filter(agent => agent.group === key).sort((a, b) => order(a) - order(b)) })).filter(
     group => group.agents.length > 0,
@@ -837,7 +876,7 @@ export function runningBoardOf(input: RunningBoardInput, memory: RunningMemory):
     groups,
     counts: {
       agents: built.length,
-      subagents: built.reduce((sum, entry) => sum + entry.agent.allSubagents.length, 0),
+      subagents: built.reduce((sum, agent) => sum + agent.allSubagents.length, 0),
       worktrees: new Set(input.worktrees.map(worktree => worktree.id)).size,
     },
   };
@@ -847,8 +886,10 @@ export function runningBoardOf(input: RunningBoardInput, memory: RunningMemory):
       hands: memory.hands,
       arrival,
       nextArrival,
-      known: new Map(built.map(entry => [entry.known.key, entry.known])),
-      departed,
+      known: new Map([
+        ...[...memory.known].filter(([key]) => told.has(key)),
+        ...built.map(agent => [agent.key, rememberedAfter(memory, agent)] as const),
+      ]),
     },
   };
 }

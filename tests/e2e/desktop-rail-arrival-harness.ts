@@ -1075,6 +1075,7 @@ export async function installDesktopRailRuntime(
       const records: OperationFakes = Object.fromEntries((Object.keys(input.recordFiles) as (keyof typeof RECORD_FILES)[])
         .map((command) => [command, ({ vaultPath }: { vaultPath: string }) => readLog(command, vaultPath, input.recordFiles[command], { kind: "absent" })]));
       const operations: OperationFakes = {
+        acts_cut_off: () => [],
         last_work: () => ({ kind: "unread", why: "no-history" }),
         ...records,
         vault_analyses: async ({ vaultPath }) => {

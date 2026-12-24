@@ -252,7 +252,7 @@ fn a_folder_is_dated_from_its_first_commit_on_and_refused_once_its_repository_is
     let refused = page.read_by(&kept, &date).unwrap_err();
     assert!(refused.starts_with("git-repo-missing"), "{refused}");
 
-    case_git(&folder, 1, &["init", "-q", "-b", "main"]);
+    test_git_settings::repository(&folder, &[]);
     assert_eq!(page.read(&kept), (page.first_read(), Walks::new()));
 
     case_git(&folder, 1, &["add", "pay.md"]);
