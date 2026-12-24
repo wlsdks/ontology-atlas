@@ -48,7 +48,7 @@ on this repository the model picked 44 to 49% rightly.
 |---|---|---|---|
 | B1 | Harness says Claude Code leaves out `AGENTS.md` when there is no `CLAUDE.md` | It counts the file, as Claude Code 2.1.277 and later read it | todo |
 | B2 | "Code features on the map 7 / 90" counts helper functions, build scripts and test strings | Test code is not counted, and the words say what the number counts | todo |
-| B3 | A valid Codex config that names another server is called unreadable | It is told apart from a broken file | doing (#5062) |
+| B3 | A valid Codex config that names another server is called unreadable | It is told apart from a broken file | done (#5062) |
 | B4 | Monitor calls a Codex session "Claude Agent inside Atlas" | The label names the session's own agent | done (#5086) |
 | B5 | The first scheduled check says "new since the last check", and counts 72 where Review counts 71 | A first check makes no comparison, and both counts agree | done (#5059) |
 | B6 | Wiki offers test fixtures as sources in a code folder | Test fixtures are not offered | done (#5061) |
@@ -68,8 +68,8 @@ on this repository the model picked 44 to 49% rightly.
 
 | Id | Item | Done when | State |
 |---|---|---|---|
-| D1 | A scheduled check cannot be found again | Review and search both lead to it | doing (#5073) |
-| D2 | Search fails when the spacing differs, and stops there | Spacing does not matter; no result offers a next step | doing (#5067 done: spacing; #5073: a next step) |
+| D1 | A scheduled check cannot be found again | Review and search both lead to it | done (#5073) |
+| D2 | Search fails when the spacing differs, and stops there | Spacing does not matter; no result offers a next step | done (#5067: spacing; #5073: a next step) |
 | D3 | The chat names a changed file but not the change | Pressing the file shows the changed lines | todo; after #5056 |
 | D4 | A reopened conversation can stand above its last answer | It opens at the end, or where it was left | dropped (not reproduced: 23 tries in the hidden app all stood at the end; see Revisions) |
 | D5 | Conflict prediction and workarounds are hard to find | A person who has a conflict sees it without opening Harness | done (#5086) |
@@ -92,7 +92,7 @@ on this repository the model picked 44 to 49% rightly.
 | Id | Item | State |
 |---|---|---|
 | F1 | Domains repeats Map and Review: merge it or give it one job of its own | doing (#5108): it opens from the Map's View menu |
-| F2 | Something useful in the first minute without an agent | todo |
+| F2 | Something useful in the first minute without an agent | doing: before a map holds a project, Harness reads the project opened around it |
 | F3 | Monitor gets fixes, no new features, until C is done | todo |
 | F4 | Organization folder: shown to five people who do the work before it grows | owner |
 | F5 | No public sentence claims that agents work better with the map until E4 shows it | done: read on 2026-12-24, no such sentence, and `docs/guide/what-is-atlas.md` says it is not shown yet |
@@ -132,3 +132,7 @@ branch or is built on it: A1 meets #4977, and A2 meets the refactoring of the un
   the messages in two public repositories since 2025 gave 1 and 14 candidates, not read further. Open it
   again with 20 read pairs whose fault is in how the product
   behaves. Until then F5 stands.
+- 2026-12-24: F2 decided. Harness needs neither an agent nor a map, and was closed only because no
+  project concept held a connection. The mark set before building the Map's line was that at least 25%
+  of public repositories hold an agent file. Of 100 pushed in the two weeks before, drawn ten from each
+  of ten languages among those with 200 to 20,000 stars, 66 did.
