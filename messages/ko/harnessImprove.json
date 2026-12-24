@@ -134,7 +134,7 @@
   },
   "kept": {
     "undone": "{file} 파일을 원래대로 돌렸어요.",
-    "beforeAvg": "적용 전 세션 20개 평균",
+    "beforeAvg": "{count, plural, =0 {적용 전에 비교할 세션이 없어요} other {적용 전 세션 #개 평균}}",
     "afterAvg": "이후 세션 {count}개 평균",
     "exact": "세션 시작 때 · 정확한 값",
     "undoHint": "메모와 목차 줄을 그대로 되돌려요",
@@ -351,7 +351,7 @@
     "perSession": "세션을 시작할 때마다",
     "bytes": "+{bytes} · {from} → {to}",
     "raw": "파일 그대로 보기",
-    "measure": "적용 후 세션 15개에서 ‘{figure}’ 값을 지금(평균 {value})과 비교해요."
+    "measure": "적용 후 세션 15개의 ‘{figure}’ 값을 적용 전 세션과 비교해요. 이 문제가 드러난 주는 비교에서 빼요."
   },
   "last": {
     "kicker": "마지막 점검",

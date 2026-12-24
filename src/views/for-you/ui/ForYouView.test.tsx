@@ -392,7 +392,7 @@ describe('For you', () => {
 
 describe('For you with nothing waiting', () => {
   const kept = (overrides: Partial<HarnessImproveKeptRow>): HarnessImproveKeptRow => ({
-    keepId: 'k1', atMs: NOW - 9 * DAY, kind: 'waitTurns', file: 'atlas-wait.md', before: 6.3, after: 1.8, watching: null,
+    keepId: 'k1', atMs: NOW - 9 * DAY, kind: 'waitTurns', file: 'atlas-wait.md', before: 6.3, beforeSessions: 12, after: 1.8, watching: null,
     verdict: { kind: 'helped', low: 4, high: 8, sessions: 15 }, edited: false, bytesAdded: 120, ...overrides,
   });
 
@@ -448,7 +448,7 @@ describe('For you with nothing waiting', () => {
 
 describe("Keep from Needs you: Improve's own Keep, pressed on the stage", () => {
   const keptRow = (keepId: string): HarnessImproveKeptRow => ({
-    keepId, atMs: NOW, kind: 'longSession', file: 'atlas-long-session.md', before: null, after: null, watching: 0, verdict: null, edited: false, bytesAdded: 132,
+    keepId, atMs: NOW, kind: 'longSession', file: 'atlas-long-session.md', before: null, beforeSessions: 0, after: null, watching: 0, verdict: null, edited: false, bytesAdded: 132,
   });
   const offered = (rows: HarnessImproveProposal[], keepOffered = true): ForYouSourceReads => ({
     ...calm,

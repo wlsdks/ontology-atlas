@@ -92,6 +92,7 @@ export function keptFixture(overrides: Partial<HarnessImproveKeptRow> = {}): Har
     kind: 'wideSubagent',
     file: 'atlas-wide-subagent.md',
     before: 96,
+    beforeSessions: 12,
     after: null,
     watching: 6,
     verdict: null,

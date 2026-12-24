@@ -197,10 +197,10 @@ test.describe("the Library destination", () => {
     const reader = page.getByTestId("library-source-reader");
     await expect(reader).toContainText("quarter-plan.pdf");
     await expect(reader.getByTestId("library-source-facts")).toContainText("sources/quarter-plan.pdf");
-    // A 64-zero `source_hash` parses as a number, so the page's record cannot match the file.
+    // A 64-zero `source_hash` parses as a number, so the page recorded no hash to compare the file with.
     const writeUp = page.getByTestId("library-source-writeup-wiki/quarter-plan");
     await expect(writeUp).toContainText("Quarter plan");
-    await expect(writeUp).toContainText("The source changed later");
+    await expect(writeUp).toContainText("Can't tell whether the source changed");
     await expect(reader.getByTestId("library-source-open")).toBeVisible();
   });
 
