@@ -1012,8 +1012,7 @@ mod graphics_tests {
 
     #[test]
     fn the_nvidia_driver_disables_the_dmabuf_renderer_only_when_unset() {
-        let dir = std::env::temp_dir().join(format!("atlas-nvidia-probe-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::test_folder::TestFolder::new("nvidia-probe");
         let probe = dir.join("version");
         assert!(
             !dmabuf_renderer_needs_disabling(&probe, None),
@@ -1031,7 +1030,6 @@ mod graphics_tests {
                 "the person's value {chosen:?} was overridden"
             );
         }
-        std::fs::remove_dir_all(dir).unwrap();
     }
 }
 

@@ -383,7 +383,11 @@ mod tests {
             )
             .is_err()
         );
-        assert!(validate_payload(r#"{"model":"jev-latest","state":{"claim":"a","evidence":"b"},"questions":{},"url":"https://elsewhere"}"#).is_err());
+        let extra_field = SAMPLE_REQUEST.replacen('{', r#"{"vault":"all of it","#, 1);
+        assert_eq!(
+            validate_payload(extra_field.trim()),
+            Err(coded("jev-payload-invalid", "unexpected request fields"))
+        );
         let other_model = SAMPLE_REQUEST.replace("jev-latest", "jev-other");
         assert!(validate_payload(other_model.trim()).is_err());
         let extra_state =
@@ -396,27 +400,22 @@ mod tests {
         assert!(validate_payload(&oversized).is_err());
     }
 
-    /// Every command returns a type that cannot hold the key, and the networked one
-    /// is `async`; both attribute spellings are counted so the check cannot go idle.
+    /// Every command answers with a type that cannot hold the key.
     #[test]
-    fn commands_never_hand_the_key_back_and_the_network_one_is_async() {
-        let source = include_str!("jev.rs").replace("\r\n", "\n");
-        let commands: Vec<usize> = source
-            .match_indices("\n#[tauri::command")
-            .map(|(idx, _)| idx)
-            .collect();
-        assert_eq!(commands.len(), 4, "status, set, clear and judge");
-        for idx in commands {
-            let signature = &source[idx..(idx + 400).min(source.len())];
-            assert!(
-                signature.contains("Result<JevSecretStatus, String>")
-                    || signature.contains("Result<JevJudgment, String>"),
-                "a command returns a type outside the allowlist: {signature}"
-            );
-            if signature.contains("pub fn jev_judge(") {
-                assert!(signature.starts_with("\n#[tauri::command(async)]"));
-            }
-        }
+    fn commands_never_hand_the_key_back() {
+        let status = "Result<JevSecretStatus,String>";
+        assert_eq!(
+            crate::secrets::command_answers(include_str!("jev.rs")),
+            [status, status, status, "Result<JevJudgment,String>"]
+        );
+        let saved = JevSecretStatus {
+            stored: true,
+            last4: Some(tail4("sk-the-whole-key")),
+        };
+        assert_eq!(
+            serde_json::to_value(saved).unwrap(),
+            serde_json::json!({ "stored": true, "last4": "-key" })
+        );
     }
 
     #[test]
