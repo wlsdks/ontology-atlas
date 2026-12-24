@@ -42,6 +42,8 @@ export interface WorkRun {
   startedAt: number;
   /** The agent program's first download, in megabytes. */
   downloadedMb: number | null;
+  /** The cases it does. */
+  of: number;
   /** The job's first run, which makes its cases up. */
   isFirst: boolean;
 }
@@ -68,6 +70,8 @@ export interface JobWork {
   sentence: string;
   /** `null` until something of the job is kept. */
   jobPath: string | null;
+  /** What became of that file; the work on screen stays whatever it is. */
+  file: 'there' | 'gone' | 'unreadable';
   rules: JobRules | null;
   madeUp: boolean;
   cases: readonly TaughtCase[];
@@ -88,27 +92,38 @@ export interface JobWork {
   /** Half-typed words, by `draftKey`. */
   drafts: Readonly<Record<string, string>>;
   field: string;
+  /** A text with blank lines is cut there into cases; else it is one. */
+  split: boolean;
   /** The person opened the field over made-up cases. */
   fieldOpen: boolean;
   rulesOpen: boolean;
 }
 
-export const newWork = (id: string, name: string, jobPath: string | null): JobWork => ({
-  id, name, jobPath, sentence: '', rules: null, madeUp: false, cases: [], settled: {}, left: [], run: null, failed: false, refusal: null, noAnswer: null,
+export const newWork = (id: string, name: string, jobPath: string | null, split = false): JobWork => ({
+  id, name, jobPath, file: 'there', split, sentence: '', rules: null, madeUp: false, cases: [], settled: {}, left: [], run: null, failed: false, refusal: null, noAnswer: null,
   asked: null, panel: null, drafts: {}, field: '', fieldOpen: false, rulesOpen: jobPath !== null,
 });
+
+/** The job's file as the rest of the app names a document. */
+export const slugOfJob = (jobPath: string) => jobPath.replace(/\.md$/u, '');
 
 export const newCase = (id: number, text: string): TaughtCase => ({
   id, text, result: null, was: null, given: {}, redoing: false, held: null, filled: {},
 });
 
-/** Among the drafts: the name typed for the next answer alone. */
-export const WHO = 'who';
-
 export const draftKey = (panel: OpenPanel | { kind: 'ask'; key: string }): string => {
   if (panel.kind === 'ask') return `ask:${panel.key}`;
   return panel.kind === 'wrong' ? `wrong:${panel.caseId}` : `correct:${panel.rule}`;
 };
+
+/** Among the drafts: the name typed in the panel of `key`, while no name signs yet. */
+export const whoKey = (key: string) => `who:${key}`;
+
+/** The key under which the press that keeps a whole job holds its name. */
+export const JOB_NAME_DRAFT = 'job';
+
+/** The drafts without what was typed in the panel of `key`. */
+export const withoutDraft = (drafts: JobWork['drafts'], key: string) => without(without(drafts, key), whoKey(key));
 
 /** Whether a question still waits: rules that disagree ask again, whatever was answered before. */
 const stands = (work: Pick<JobWork, 'settled'>, one: TaughtCase, question: OpenQuestion) =>
@@ -157,10 +172,28 @@ export function blankLook(work: JobWork, one: TaughtCase, key: string): BlankLoo
   return { kind: 'fill', words: one.filled[key] ?? null };
 }
 
-/** The words that stand in a blank and go with a copy. */
+/**
+ * The words that stand in a blank and go with a copy: only those typed for this one case. An answer is
+ * words for the staff ("three orders or more"), and no part of the result until the case is done again.
+ */
 export function wordsInBlank(work: JobWork, one: TaughtCase, key: string): string | null {
   const look = blankLook(work, one, key);
-  return look.kind === 'given' || look.kind === 'fill' ? look.words : null;
+  return look.kind === 'fill' ? look.words : null;
+}
+
+/** Whether a result stands that was to be done again and was not: the run stopped or failed first. */
+export const waitsForRedo = (work: JobWork, one: TaughtCase) => one.result !== null && !one.redoing && work.left.includes(one.id);
+
+/** The made-up cases a first run answers. */
+export const MADE_UP_CASES = 4;
+
+/** How far a run is; `null` while none goes. */
+export function progressOf(work: JobWork): { done: number; of: number } | null {
+  const { run } = work;
+  if (!run) return null;
+  if (run.isFirst) return { done: Math.min(listedCases(work).length, run.of), of: run.of };
+  const waiting = work.left.filter((id) => work.cases.find((one) => one.id === id)?.held === null).length;
+  return { done: Math.max(0, run.of - waiting), of: run.of };
 }
 
 /** Whether a blank of the result still holds nothing. */
@@ -218,7 +251,7 @@ export function withAnswer(work: JobWork, key: string, settled: Settled): { work
     if (waits) again.push(one.id);
     return { ...one, was: null, given: waits && settled !== 'differs' ? { ...one.given, [key]: settled.words } : one.given };
   });
-  const drafts = without(work.drafts, draftKey({ kind: 'ask', key }));
+  const drafts = withoutDraft(work.drafts, draftKey({ kind: 'ask', key }));
   const next = { ...work, cases, drafts, settled: { ...work.settled, [key]: settled }, asked: work.asked?.key === key ? null : work.asked };
   return { work: withQuestion(next), again };
 }

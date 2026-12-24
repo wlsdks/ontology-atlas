@@ -15,14 +15,14 @@ interface Props {
   variant?: 'outline';
   /** Goes on once the person is signed in. */
   onSignedIn: () => void;
-  /** The press that only tries again. */
+  /** The press that only tries again; it is not there where signing in goes on by itself. */
   children: ReactNode;
 }
 
-/** The presses under a failed run: try again, and beside it what ends the trouble. */
+/** The presses under a failed run: what ends the trouble, with a plain new try beside it where that may help. */
 export function RunRepair({ repair, variant, onSignedIn, children }: Props) {
   const t = useTranslations('acpChat.trouble');
-  if (repair?.kind === 'signIn') return <SignIn runtimeId={repair.runtimeId} variant={variant} onSignedIn={onSignedIn}>{children}</SignIn>;
+  if (repair?.kind === 'signIn') return <SignIn runtimeId={repair.runtimeId} variant={variant} onSignedIn={onSignedIn} />;
   return (
     <>
       {children}
@@ -41,7 +41,7 @@ export function RunRepair({ repair, variant, onSignedIn, children }: Props) {
 }
 
 /** Signs in to Claude in the browser, as the chat's error card does. Until it ends, nothing else can use the sign-in. */
-function SignIn({ runtimeId, variant, onSignedIn, children }: Omit<Props, 'repair'> & { runtimeId: string }) {
+function SignIn({ runtimeId, variant, onSignedIn }: Pick<Props, 'variant' | 'onSignedIn'> & { runtimeId: string }) {
   const t = useTranslations('acpChat');
   const tSignIn = useTranslations('agentSetup.signIn');
   const toast = useToast();
@@ -66,7 +66,7 @@ function SignIn({ runtimeId, variant, onSignedIn, children }: Omit<Props, 'repai
         <Button size="sm" variant="outline" className="flex-none" disabled={endingSignIn} onClick={() => void cancelSignIn()} data-testid="teach-sign-in-stop">
           {tSignIn(endingSignIn ? 'stopping' : 'stop')}
         </Button>
-      ) : children}
+      ) : null}
       <Button size="sm" variant={variant} className="flex-none" disabled={signingIn} onClick={() => void press()} data-testid="teach-sign-in">
         {t(signingIn ? 'doctor.signingIn' : 'trouble.auth.signIn')}
       </Button>

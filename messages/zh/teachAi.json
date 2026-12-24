@@ -6,7 +6,9 @@
     "label": "工作",
     "add": "添加工作",
     "find": "查找工作",
-    "notRead": "有 {count} 个工作文件无法读取"
+    "notRead": "有 {count} 个工作文件无法读取",
+    "atWork": "{job}，{of} 件中已完成 {done} 件",
+    "progress": "{of} 件中 {done} 件"
   },
   "first": {
     "question": "要教它做哪项工作？",
@@ -36,7 +38,7 @@
     "tried": "已用 AI 编的 {count} 个事例试做",
     "nothingLeft": "没有要问的了。放一件真实的工作试试。",
     "useReal": "放入真实事例",
-    "keep": "保留这项工作"
+    "keep": "保存工作"
   },
   "rules": {
     "count": "已定规则 {count}",
@@ -46,7 +48,22 @@
     "signed": "{name}，{day}",
     "signedByTwo": "决定人 {decided}，记录人 {typed}",
     "notRead": "有 {count} 处无法读取",
-    "notReadPart": "这一部分无法读取，所以不会使用。"
+    "gone": "保存的文件不见了",
+    "openFile": "打开文件",
+    "aboveFirst": "第一个标题上方的文字",
+    "notReadWhy": {
+      "outside-section": "不使用：这段文字不属于任何规则。",
+      "no-number": "不使用：标题没有以编号开头。",
+      "number-used-twice": "不使用：上面已有相同的编号。",
+      "unknown-line": "不使用：答案没有以 > 开头，或有无法识别的行。",
+      "field-twice": "不使用：同一项写了两次。",
+      "field-missing": "不使用：缺少决定人、填写人或日期。",
+      "no-words": "不使用：没有写答案。",
+      "day": "不使用：无法读取日期。",
+      "replaces": "不使用：上面没有它要替换的规则编号。"
+    },
+    "notSaved": "尚未保存的工作",
+    "saveAgain": "重新保存"
   },
   "ask": {
     "left": "待回答的问题 {count}",
@@ -57,7 +74,8 @@
     "differs": "每次都不一样",
     "copy": "复制问题",
     "decidedBy": "决定人 {name}",
-    "change": "更改"
+    "change": "更改",
+    "keepName": "仍用 {name}"
   },
   "wrong": {
     "press": "不是这样",
@@ -68,9 +86,11 @@
   },
   "case": {
     "label": "事例",
-    "placeholder": "把收到的文字或笔记直接粘贴进来。有多件时，中间空一行。",
+    "placeholder": "把收到的内容或笔记原样粘贴到这里",
     "run": "交给 AI",
-    "runMany": "交给 AI {count} 件"
+    "split": "含空行的文字",
+    "one": "一件",
+    "many": "分成 {count} 件"
   },
   "results": {
     "heading": "结果 {count}",
@@ -79,7 +99,12 @@
     "copy": "复制",
     "copyWithBlanks": "连空白一起复制",
     "copied": "已复制",
-    "doubt": "AI 的疑虑：{doubt}"
+    "doubt": "需要确认",
+    "redo": "写入答案并重写",
+    "fillInReal": "在真实案例中填写",
+    "notDecided": "尚未决定",
+    "differs": "每次不同",
+    "fillIn": "自行填写"
   },
   "held": {
     "rule": "未显示：它依据了没有人给过的答案。",
@@ -95,7 +120,7 @@
   },
   "undo": {
     "kept": "已保留为规则",
-    "keptJob": "已保留这项工作",
+    "keptJob": "已保存这项工作",
     "press": "撤销",
     "last": "最近保留的内容",
     "close": "关闭",
@@ -103,5 +128,6 @@
     "changedSince": "之后文件有变动，所以没有撤销任何内容。",
     "failed": "无法撤销，没有更改任何内容。"
   },
-  "keepFailed": "没有保留成功。你写的内容还在。"
+  "keepFailed": "没有保留下来。你写的内容还在。{reason}",
+  "saveFailed": "没有保存。{reason}"
 }

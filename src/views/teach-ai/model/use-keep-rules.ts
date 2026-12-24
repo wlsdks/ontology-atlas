@@ -54,20 +54,34 @@ export function useKeepRules(folder: TeachFolder) {
     return true;
   }), [folder, knownFailure, lastKey, settleFocus, t, toast]);
 
-  /** Whether it was kept; the words stay in their field when it was not. */
-  const keep = useCallback(async (workId: string, said: ToKeep, decidedBy: string): Promise<boolean> => {
+  const whyNot = useCallback((key: 'keepFailed' | 'saveFailed', error: unknown) => t(key, { reason: knownFailure(error) ?? '' }).trim(), [knownFailure, t]);
+
+  /** `null` once it was kept, else why not: the words stay in their field, and that is said beside them. */
+  const keep = useCallback(async (workId: string, said: ToKeep, decidedBy: string): Promise<string | null> => {
     try {
       const write = await folder.keep(workId, said, decidedBy);
       if (write) {
         keepLastWrite(lastKey, write);
         toast.show(t(said.kind === 'sentence' ? 'undo.keptJob' : 'undo.kept'), 'success', { label: t('undo.press'), onClick: () => void undo(write) }, { offer: lastKey });
       }
-      return true;
+      // The press that kept a whole job goes with it.
+      if (said.kind === 'sentence') settleFocus();
+      return null;
     } catch (error) {
-      toast.show(t('keepFailed'), 'error', undefined, { description: knownFailure(error) });
-      return false;
+      return whyNot(said.kind === 'sentence' ? 'saveFailed' : 'keepFailed', error);
     }
-  }, [folder, knownFailure, lastKey, t, toast, undo]);
+  }, [folder, lastKey, settleFocus, t, toast, undo, whyNot]);
+
+  /** Writes the file of a job whose file went; `null` once it stands, else why not. */
+  const writeAgain = useCallback(async (workId: string): Promise<string | null> => {
+    try {
+      await folder.writeAgain(workId);
+      settleFocus();
+      return null;
+    } catch (error) {
+      return whyNot('saveFailed', error);
+    }
+  }, [folder, settleFocus, whyNot]);
 
   const letGo = useCallback(() => {
     keepLastWrite(lastKey, null);
@@ -75,7 +89,7 @@ export function useKeepRules(folder: TeachFolder) {
     settleFocus();
   }, [lastKey, settleFocus, toast]);
 
-  return { keep, undo, letGo, last };
+  return { keep, writeAgain, undo, letGo, last };
 }
 
 export type KeepRules = ReturnType<typeof useKeepRules>;

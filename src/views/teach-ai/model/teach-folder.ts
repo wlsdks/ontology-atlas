@@ -4,11 +4,11 @@ import type {
   firstJobRequest, jobCasesRequest, JobAnswerToKeep, KeptJobAnswer, readJobAnswer, SaidWords, taughtJob, taughtJobs,
 } from '@/shared/lib/organization/taught-jobs';
 import { compareText } from '@/shared/lib/locale-text/text-order';
-import { composedPath, keepSignature, noteJobUsed, readTaughtJobPreference } from '@/shared/lib/preferences/taught-job-preference';
+import { composedPath, keepSignature, noteJobSplit, noteJobUsed, readTaughtJobPreference } from '@/shared/lib/preferences/taught-job-preference';
 import type { HandReceipt } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import {
-  draftKey, newCase, newWork, withAnswer, withoutAnswer, WHO, without, withQuestion, withResult, type JobWork, type NoAnswer, type Settled,
+  draftKey, JOB_NAME_DRAFT, MADE_UP_CASES, newCase, newWork, withAnswer, withoutAnswer, withoutDraft, withQuestion, withResult, type JobWork, type NoAnswer, type Settled,
 } from './job-work';
 import { blankKey } from './result-text';
 
@@ -24,7 +24,8 @@ export interface TeachCalls {
   first: typeof firstJobRequest;
   cases: typeof jobCasesRequest;
   read: typeof readJobAnswer;
-  keep: (rootPath: string, answer: JobAnswerToKeep) => Promise<KeptJobAnswer | null>;
+  /** `day` is when it was said; today, unless a file is written again. */
+  keep: (rootPath: string, answer: JobAnswerToKeep, day?: string) => Promise<KeptJobAnswer | null>;
   undo: (rootPath: string, receipt: HandReceipt) => Promise<void>;
   turn: (request: QuietTurnRequest, reports: QuietTurnReports, signal: AbortSignal) => Promise<void>;
   now: () => number;
@@ -62,13 +63,17 @@ export interface KeptWrite {
   /** The keep made the job's file, so its Undo leaves the job with nothing kept. */
   madeFile: boolean;
   about: string | null;
+  /** The job's sentence before it. */
+  sentence: string;
+  /** What was typed, and the panel it was typed in. */
+  typed: { key: string; words: string } | null;
 }
 
 /** What a person keeps, and what it is said about. */
 export type ToKeep =
-  | { kind: 'answer'; words: string; settled: Settled }
-  | { kind: 'wrong'; about: string; words: string }
-  | { kind: 'correct'; rule: JobEntry; words: string; settled: Settled }
+  | { kind: 'answer'; words: string; settled: Settled; typed: string }
+  | { kind: 'wrong'; caseId: number; about: string; words: string }
+  | { kind: 'correct'; rule: JobEntry; words: string; settled: Settled; typed: string }
   | { kind: 'sentence' };
 
 const NO_FIRST: FirstScreen = { text: '', run: null, trouble: null };
@@ -176,15 +181,21 @@ export class TeachFolder {
   private takeList(list: JobList): void {
     const known = new Map((this.state.works ?? []).flatMap((work) => (work.jobPath === null ? [] : [[composedPath(work.jobPath), work]])));
     const listed = new Map(list.jobs.map((job) => [composedPath(job.jobPath), job]));
+    const unreadable = new Set(list.notRead.map(({ jobPath }) => composedPath(jobPath)));
+    const { split } = readTaughtJobPreference(this.rootPath);
     const kept = (this.state.works ?? []).flatMap((work) => {
       if (work.jobPath === null) return [work];
-      const job = listed.get(composedPath(work.jobPath));
-      return job ? [work.name === job.name ? work : { ...work, name: job.name }] : [];
+      const path = composedPath(work.jobPath);
+      const job = listed.get(path);
+      if (job) return [work.name === job.name && work.file === 'there' ? work : { ...work, name: job.name, file: 'there' as const }];
+      // Its file went or cannot be read: whatever a person has in front of them stays.
+      if (work.id !== this.state.open && !holdsWork(work)) return [];
+      return [{ ...work, file: unreadable.has(path) ? 'unreadable' as const : 'gone' as const }];
     });
     const found = [...list.jobs]
       .filter((job) => !known.has(composedPath(job.jobPath)))
       .sort((a, b) => compareText(b.lastDay ?? '', a.lastDay ?? '') || compareText(a.name, b.name))
-      .map((job) => newWork(this.nextId(), job.name, job.jobPath));
+      .map((job) => newWork(this.nextId(), job.name, job.jobPath, split.includes(composedPath(job.jobPath))));
     const works = [...kept, ...found];
     for (const [id, run] of this.running) {
       if (id === null || works.some((work) => work.id === id)) continue;
@@ -236,7 +247,7 @@ export class TeachFolder {
     if (!sentence || !runtimeId || this.state.first.run) return;
     const controller = this.start(null);
     const { signal } = controller;
-    this.set({ first: { text: this.state.first.text, trouble: null, run: { startedAt: this.calls.now(), downloadedMb: null, isFirst: true } } });
+    this.set({ first: { text: this.state.first.text, trouble: null, run: { startedAt: this.calls.now(), downloadedMb: null, of: MADE_UP_CASES, isFirst: true } } });
     const over = (trouble: JobTrouble | null) => {
       this.stopRun(null);
       this.set({ first: { ...this.state.first, run: null, trouble } });
@@ -257,7 +268,7 @@ export class TeachFolder {
         const run = this.state.first.run;
         this.running.delete(null);
         this.running.set(id, controller);
-        const work: JobWork = { ...newWork(id, job.name, null), sentence, madeUp: true, run };
+        const work: JobWork = { ...newWork(id, this.freeName(job.name), null), sentence, madeUp: true, run };
         // A job the person went back to meanwhile stays open.
         const isShown = this.state.adding || this.state.open === null;
         this.set({ works: [work, ...(this.state.works ?? [])], open: isShown ? id : this.state.open, adding: false, first: NO_FIRST });
@@ -268,6 +279,15 @@ export class TeachFolder {
     if (signal.aborted) return;
     if (id === null) return over({ kind: 'failed', refusal: null, noAnswer });
     this.finish(id, end.outcome === 'failed', null, noAnswer);
+  }
+
+  /** `name`, numbered as Rust numbers a second job of one name when it is kept. */
+  private freeName(name: string): string {
+    const folded = (text: string) => text.normalize('NFKC').trim().toLowerCase();
+    const used = new Set((this.state.works ?? []).map((work) => folded(work.name)));
+    let free = name;
+    for (let number = 2; used.has(folded(free)); number += 1) free = `${name} ${number}`;
+    return free;
   }
 
   stopFirst(): void {
@@ -376,7 +396,7 @@ export class TeachFolder {
       ...now,
       left,
       failed: false,
-      run: { startedAt: this.calls.now(), downloadedMb: null, isFirst: false },
+      run: { startedAt: this.calls.now(), downloadedMb: null, of: left.length, isFirst: false },
       cases: now.cases.map((one) => ({ ...one, redoing: asked.has(one.id) })),
     }));
     let last: NoAnswer | null = null;
@@ -413,9 +433,21 @@ export class TeachFolder {
     return this.redo(id, []);
   }
 
+  /** Does again a case whose answer is not in its result yet. */
+  redoWaiting(id: string, caseId: number): Promise<void> {
+    return this.redo(id, [caseId]);
+  }
+
   redoOne(id: string, caseId: number, note: string | null): Promise<void> {
     this.update(id, (work) => closed({ ...work, cases: work.cases.map((one) => (one.id === caseId ? { ...one, was: null } : one)) }));
     return this.redo(id, [caseId], note?.trim() || null);
+  }
+
+  /** Whether a text with blank lines is cut there, remembered for the job on this computer. */
+  setSplit(id: string, split: boolean): void {
+    this.update(id, (work) => ({ ...work, split }));
+    const path = this.work(id)?.jobPath;
+    if (path) noteJobSplit(this.rootPath, path, split);
   }
 
   /** Does what stands in the field, in place of the cases on screen. */
@@ -424,16 +456,18 @@ export class TeachFolder {
     const job = this.askedJob(id);
     if (!work || !job || !this.runtimeId || !work.field.trim()) return;
     const texts: string[] = [];
-    // Rust cuts and masks the text, a request's worth at a time.
+    // Rust masks the text, and cuts it when it is several cases, a request's worth at a time.
     for (let rest = work.field; rest.trim();) {
-      const reply = await this.calls.cases(this.rootPath, job, { kind: 'pasted', text: rest });
+      const reply = await this.calls.cases(this.rootPath, job, work.split
+        ? { kind: 'pasted', text: rest }
+        : { kind: 'again', cases: [{ number: 1, text: rest, note: null }] });
       if (reply.kind === 'failed') {
         this.update(id, (now) => ({ ...now, failed: true, refusal: reply.failure, noAnswer: null }));
         return;
       }
       if (reply.value.cases.length === 0) break;
       texts.push(...reply.value.cases.map(({ text }) => text));
-      rest = reply.value.rest;
+      rest = work.split ? reply.value.rest : '';
     }
     if (texts.length === 0 || this.work(id)?.field !== work.field) return;
     this.stopRun(id);
@@ -450,17 +484,14 @@ export class TeachFolder {
   /* ---------- what a person settles ---------- */
 
   /**
-   * Keeps what a person said in the job's file and does the cases it touches again. `null` when it was
-   * said of a job nothing is kept of and only its sentence changed. Rejects when nothing was kept.
+   * Keeps what a person said in the job's file and does the cases it touches again. A file that went
+   * is written again first. `null` when there was nothing to keep; rejects when nothing was kept.
    */
-  async keep(id: string, said: ToKeep, decidedBy: string): Promise<KeptWrite | null> {
+  async keep(id: string, asSaid: ToKeep, decidedBy: string): Promise<KeptWrite | null> {
+    const numbers = await this.writeAgain(id);
     const work = this.work(id);
-    if (!work || (said.kind === 'sentence' && work.jobPath !== null)) return null;
-    if (said.kind === 'correct' && work.jobPath === null) {
-      this.update(id, (now) => closed({ ...now, sentence: said.words, cases: now.cases.map((one) => ({ ...one, was: null })) }));
-      void this.redo(id, work.cases.map((one) => one.id));
-      return null;
-    }
+    if (!work || (asSaid.kind === 'sentence' && work.jobPath !== null)) return null;
+    const said = asSaid.kind === 'correct' ? { ...asSaid, rule: { ...asSaid.rule, number: numbers.get(asSaid.rule.number) ?? asSaid.rule.number } } : asSaid;
     const { asked } = work;
     if (said.kind === 'answer' && !asked) return null;
     const signed = readTaughtJobPreference(this.rootPath).signs;
@@ -473,11 +504,22 @@ export class TeachFolder {
     if (!kept) return null;
     if (signed === null) keepSignature(this.rootPath, decidedBy);
     noteJobUsed(this.rootPath, kept.jobPath);
+    if (work.split) noteJobSplit(this.rootPath, kept.jobPath, true);
     const rules = await this.calls.job(this.rootPath, kept.jobPath);
 
-    let again: readonly number[] = said.kind === 'sentence' ? [] : work.cases.map((one) => one.id);
+    // The same words under another name change no result.
+    const changesResults = said.kind !== 'sentence' && !(said.kind === 'correct' && said.words === said.rule.words);
+    let again: readonly number[] = changesResults ? work.cases.map((one) => one.id) : [];
     this.update(id, (now) => {
-      const next: JobWork = { ...now, drafts: without(now.drafts, WHO), jobPath: kept.jobPath, name: kept.name, rules: rules.kind === 'ok' ? rules.value : now.rules };
+      const next: JobWork = {
+        ...now,
+        drafts: withoutDraft(now.drafts, JOB_NAME_DRAFT),
+        jobPath: kept.jobPath,
+        file: 'there',
+        name: kept.name,
+        sentence: work.jobPath === null && said.kind === 'correct' ? said.words : now.sentence,
+        rules: rules.kind === 'ok' ? rules.value : now.rules,
+      };
       if (said.kind === 'sentence') return next;
       if (said.kind === 'answer' && asked) {
         const answered = withAnswer(next, asked.key, said.settled);
@@ -495,15 +537,56 @@ export class TeachFolder {
       receipt: kept.receipt,
       words: said.kind === 'sentence' ? work.sentence : said.words,
       madeFile: work.jobPath === null,
-      about: said.kind === 'correct' ? said.rule.about : answer?.about ?? null,
+      about: !changesResults ? null : said.kind === 'correct' ? said.rule.about : answer?.about ?? null,
+      sentence: work.sentence,
+      typed: typedWords(work, said),
     };
+  }
+
+  /**
+   * Writes the file of a job whose file went, from the rules on the page: each with who decided it, who
+   * typed it and its day. All of them or none. Answers each rule's number in the new file.
+   */
+  async writeAgain(id: string): Promise<ReadonlyMap<number, number>> {
+    const numbers = new Map<number, number>();
+    const work = this.work(id);
+    if (work?.file !== 'gone') return numbers;
+    const standing = work.rules?.rules ?? [];
+    const first = standing.find((rule) => rule.isJobSentence);
+    const name = readTaughtJobPreference(this.rootPath).signs ?? '';
+    const receipts: HandReceipt[] = [];
+    const write = async (job: JobAnswerToKeep['job'], rule: JobEntry | undefined) => {
+      const kept = await this.calls.keep(this.rootPath, { job, decidedBy: rule?.decidedBy ?? name, typedBy: rule?.typedBy ?? name }, rule?.day);
+      if (!kept) throw new Error('nothing was kept');
+      receipts.push(kept.receipt);
+      if (rule) numbers.set(rule.number, kept.number);
+      return kept;
+    };
+    let kept: KeptJobAnswer;
+    try {
+      kept = await write({ kind: 'new', name: work.name, sentence: first?.words ?? (work.sentence || work.name), answer: null }, first ?? standing[0]);
+      const { jobPath } = kept;
+      for (const rule of standing) {
+        if (rule !== first) await write({ kind: 'kept', jobPath, answer: { about: rule.about, question: rule.question, words: rule.words } }, rule);
+      }
+    } catch (error) {
+      for (const receipt of receipts.reverse()) await this.calls.undo(this.rootPath, receipt);
+      throw error;
+    }
+    noteJobUsed(this.rootPath, kept.jobPath);
+    const rules = await this.calls.job(this.rootPath, kept.jobPath);
+    this.update(id, (now) => underNumbers({ ...now, jobPath: kept.jobPath, name: kept.name, file: 'there', rules: rules.kind === 'ok' ? rules.value : now.rules }, numbers));
+    return numbers;
   }
 
   /** Takes a kept answer back, and does the cases on screen again without it. */
   async undo(write: KeptWrite): Promise<void> {
     await this.calls.undo(this.rootPath, write.receipt);
     this.update(write.workId, (work) => {
-      const back = write.madeFile ? { ...work, jobPath: null, rules: null } : work;
+      const kept: JobWork = write.madeFile ? { ...work, jobPath: null, file: 'there', rules: null, sentence: write.sentence } : work;
+      const { typed } = write;
+      // The words go back where they were typed, unless others stand there since.
+      const back = typed && !kept.drafts[typed.key]?.trim() ? { ...kept, drafts: { ...kept.drafts, [typed.key]: typed.words } } : kept;
       return write.about === null ? back : withoutAnswer(back, blankKey(write.about));
     });
     await this.reread();
@@ -514,13 +597,37 @@ export class TeachFolder {
   }
 }
 
+/** Whether a job holds what leaving it out of the list would lose. */
+const holdsWork = (work: JobWork) =>
+  work.cases.length > 0 || work.run !== null || work.field.trim() !== '' || Object.values(work.drafts).some((words) => words.trim() !== '');
+
+/** What was typed about a rule, under the rule's number in a file written again. */
+function underNumbers(work: JobWork, numbers: ReadonlyMap<number, number>): JobWork {
+  const drafts = Object.fromEntries(Object.entries(work.drafts).map(([key, words]) => {
+    const [, before, rule] = /^((?:who:)?correct:)(\d+)$/u.exec(key) ?? [];
+    return [before ? `${before}${numbers.get(Number(rule)) ?? rule}` : key, words];
+  }));
+  const { panel } = work;
+  return { ...work, drafts, panel: panel?.kind === 'correct' ? { ...panel, rule: numbers.get(panel.rule) ?? panel.rule } : panel };
+}
+
+function typedWords(work: JobWork, said: ToKeep): KeptWrite['typed'] {
+  switch (said.kind) {
+    case 'answer': return work.asked && { key: draftKey({ kind: 'ask', key: work.asked.key }), words: said.typed };
+    case 'wrong': return { key: draftKey({ kind: 'wrong', caseId: said.caseId }), words: said.words };
+    case 'correct': return { key: draftKey({ kind: 'correct', rule: said.rule.number }), words: said.typed };
+    case 'sentence': return null;
+  }
+}
+
 /** The panel over the question gone, with what was typed in it. */
 function closed(work: JobWork): JobWork {
-  return work.panel === null ? work : withQuestion({ ...work, panel: null, drafts: without(work.drafts, draftKey(work.panel)) });
+  return work.panel === null ? work : withQuestion({ ...work, panel: null, drafts: withoutDraft(work.drafts, draftKey(work.panel)) });
 }
 
 function jobToKeep(work: JobWork, said: ToKeep, answer: SaidWords | null): JobAnswerToKeep['job'] {
-  if (work.jobPath === null) return { kind: 'new', name: work.name, sentence: work.sentence, answer };
+  // A corrected sentence of a job nothing is kept of keeps the job, in the new words.
+  if (work.jobPath === null) return { kind: 'new', name: work.name, sentence: said.kind === 'correct' ? said.words : work.sentence, answer };
   if (said.kind === 'correct') return { kind: 'correction', jobPath: work.jobPath, replaces: said.rule.number, words: said.words };
   if (!answer) throw new Error('nothing to keep');
   return { kind: 'kept', jobPath: work.jobPath, answer };

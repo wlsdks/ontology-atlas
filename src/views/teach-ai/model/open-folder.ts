@@ -17,7 +17,7 @@ const CALLS: TeachCalls = {
   cases: jobCasesRequest,
   read: readJobAnswer,
   // Marked as the app's own, or the folder's change notices announce the file as changed outside.
-  keep: (rootPath, answer) => withinAppWriteWindow(rootPath, () => keepJobAnswer(rootPath, answer, todayStamp())),
+  keep: (rootPath, answer, day) => withinAppWriteWindow(rootPath, () => keepJobAnswer(rootPath, answer, day ?? todayStamp())),
   undo: (rootPath, receipt) => withinAppWriteWindow(rootPath, () => nativeOrganizationUndoHandWrite(rootPath, receipt)),
   turn: runQuietTurn,
   now: () => Date.now(),

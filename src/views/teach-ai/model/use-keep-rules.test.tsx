@@ -23,7 +23,7 @@ function Page() {
 }
 
 function show() {
-  const write: KeptWrite = { workId: 'job-1', receipt: { created: [], changed: [] }, words: 'w', madeFile: false, about: 'tax' };
+  const write: KeptWrite = { workId: 'job-1', receipt: { created: [], changed: [] }, words: 'w', madeFile: false, sentence: '', typed: null, about: 'tax' };
   keepLastWrite('/shop:teach-last-write', write);
   render(<IntlProvider locale="ko" messages={messages}><Page /></IntlProvider>);
 }

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IntlProvider } from 'use-intl';
@@ -9,14 +9,14 @@ import { AnswerPanel, type AnswerPanelProps } from './AnswerPanel';
 /** What a person's keys and focus do in the panel that writes a rule. */
 function Panel(props: Partial<AnswerPanelProps>) {
   const [words, setWords] = useState(props.words ?? '');
-  const [who, setWho] = useState<string | null>(null);
+  const [who, setWho] = useState('');
   return (
     <AnswerPanel
       subject="ask:tax"
       title="Tax?"
       placeholder=""
       signs={null}
-      onKeep={async () => true}
+      onKeep={async () => null}
       mayScroll={{ current: false }}
       {...props}
       words={words}
@@ -48,7 +48,7 @@ describe('AnswerPanel', () => {
   });
 
   it('keeps on Command+Enter only, with both fields filled and nothing being composed', () => {
-    const onKeep = vi.fn(async () => true);
+    const onKeep = vi.fn(async () => null);
     show({ onKeep });
     const [, name] = screen.getAllByRole('textbox');
     fireEvent.change(answer(), { target: { value: ' included ' } });
@@ -64,7 +64,7 @@ describe('AnswerPanel', () => {
   });
 
   it('asks who decided before it keeps that it differs', () => {
-    const onDiffers = vi.fn(async () => true);
+    const onDiffers = vi.fn(async () => null);
     show({ onDiffers });
     const [, name] = screen.getAllByRole('textbox');
     const [, differs] = screen.getAllByRole('button');
@@ -74,5 +74,47 @@ describe('AnswerPanel', () => {
     fireEvent.change(name!, { target: { value: 'Owner' } });
     fireEvent.click(differs!);
     expect(onDiffers).toHaveBeenCalledOnce();
+  });
+
+  it('says that it differs and then what was typed', () => {
+    const onDiffers = vi.fn(async () => null);
+    show({ onDiffers, signs: 'Owner', words: 'by the season' });
+    const { differs } = messages.teachAi.ask;
+    fireEvent.click(screen.getByRole('button', { name: differs }));
+    expect(onDiffers).toHaveBeenCalledExactlyOnceWith(`${differs}\nby the season`, 'Owner', 'by the season');
+  });
+
+  it('offers the present name to change, and Escape brings it back without closing the panel', async () => {
+    const onKeep = vi.fn(async () => null);
+    const onCancel = vi.fn();
+    show({ onKeep, onCancel, signs: 'Owner', words: 'Tax is in', standing: { words: 'Tax is in', decidedBy: 'Owner' } });
+    const keep = () => screen.getByTestId<HTMLButtonElement>('teach-keep');
+    const change = () => screen.getByTestId('teach-change-name');
+    expect(keep().disabled).toBe(true);
+    fireEvent.click(change());
+    const name = () => screen.getAllByRole<HTMLInputElement>('textbox')[1];
+    expect(name()).toHaveValue('Owner');
+    expect(document.activeElement).toBe(name());
+    fireEvent.change(name()!, { target: { value: 'Someone' } });
+    fireEvent.keyDown(name()!, { key: 'Escape' });
+    expect(name()).toBeUndefined();
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(change());
+    // Another name alone is something to keep.
+    fireEvent.click(change());
+    expect(keep().disabled).toBe(true);
+    fireEvent.change(name()!, { target: { value: 'Someone' } });
+    await act(async () => fireEvent.click(keep()));
+    expect(onKeep).toHaveBeenCalledExactlyOnceWith('Tax is in', 'Someone');
+  });
+
+  it('says in the panel why it was not kept, until the next keep', async () => {
+    const onKeep = vi.fn<AnswerPanelProps['onKeep']>().mockResolvedValueOnce('No room on the disk.').mockResolvedValueOnce(null);
+    show({ onKeep, signs: 'Owner', words: 'in' });
+    await act(async () => fireEvent.keyDown(answer(), commandEnter));
+    expect(screen.getByRole('alert')).toHaveTextContent('No room on the disk.');
+    expect(answer()).toHaveValue('in');
+    await act(async () => fireEvent.keyDown(answer(), commandEnter));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

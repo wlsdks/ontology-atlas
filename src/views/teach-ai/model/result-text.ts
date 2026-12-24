@@ -75,6 +75,9 @@ export function resultLines(text: string, was: string | null): Piece[][] {
   return lines;
 }
 
+/** Whether the words before a blank already name it, as in `Delivery: ` or `Regulars (`: there it says how it stands, not its name again. */
+export const isBehindLabel = (before: string, after: string) => /[:：(（]\s*$/u.test(before) && /^\s*([).,）。、，]|$)/u.test(after);
+
 /** The result as it is read, for the clipboard: `wordsIn` says what stands in a blank, or `null` for `[name]`. */
 export const copiedText = (text: string, wordsIn: (key: string) => string | null) =>
   text.replace(/\[\[(.+?)\]\]/gu, (_, name: string) => wordsIn(blankKey(name)) ?? `[${blankLabel(name)}]`);

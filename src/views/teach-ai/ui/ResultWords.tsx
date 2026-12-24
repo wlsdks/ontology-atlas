@@ -1,44 +1,67 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 
 import { blankLook, type BlankLook, type JobWork, type OpenQuestion, type TaughtCase } from '../model/job-work';
-import { blankKey, blankLabel, resultLines, type Piece } from '../model/result-text';
+import { blankKey, blankLabel, isBehindLabel, resultLines, type Piece } from '../model/result-text';
 
+/** Words the result did not have before: a rewrite's, or an answer that stands in its blank until then. */
+const MARKED = 'motion-swap-in rounded-[var(--radius-micro)] bg-[color:var(--color-indigo-a40)] text-[color:var(--color-text-primary)]';
 const SLOT = 'inline-flex max-w-full items-center rounded-[var(--radius-micro)] border px-1 align-baseline leading-label';
 
-function Blank({ name, look, isMadeUp, onAsk, onFill }: { name: string; look: BlankLook; isMadeUp: boolean; onAsk: (question: OpenQuestion) => void; onFill: (words: string) => void }) {
-  const [isTyping, setIsTyping] = useState(false);
+const textOf = (pieces: readonly Piece[]) => pieces.map(({ text }) => text).join('');
+
+/** One that differs each time: its name, underlined. Brackets stand only in copied text, or it would read as a heading. */
+const EACH_TIME = 'underline decoration-dotted underline-offset-4';
+
+function Blank({ name, look, isMadeUp, isLabelled, onAsk, onFill }: { name: string; /** The words before it name it already. */ isLabelled: boolean; look: BlankLook; isMadeUp: boolean; onAsk: (question: OpenQuestion) => void; onFill: (words: string) => void }) {
+  const t = useTranslations('teachAi');
   const label = blankLabel(name);
-  if (look.kind === 'given') {
-    return (
-      <span title={look.words} className={cn(SLOT, 'motion-swap-in border-[color:var(--color-border-soft)] text-[color:var(--color-text-primary)]')}>
-        <span className="max-w-64 truncate">{look.words}</span>
-      </span>
-    );
-  }
-  if (look.kind === 'asked') return <span className={cn(SLOT, 'border-[color:var(--color-indigo-accent)] text-[color:var(--color-indigo-accent)]')}>{label}</span>;
+  if (look.kind === 'given') return <mark title={look.words} className={MARKED}>{look.words.replace(/[.。]$/u, '')}</mark>;
+  if (look.kind === 'asked') return <span className={cn(SLOT, 'border-[color:var(--color-indigo-accent)] text-[color:var(--color-indigo-accent)]')} title={label}>{isLabelled ? t('results.notDecided') : label}</span>;
   if (look.kind === 'waits') {
     return (
-      <button type="button" title={look.question.question} onClick={() => onAsk(look.question)} className={cn(SLOT, 'border-dashed border-[color:var(--color-border-strong)] text-[color:var(--color-text-secondary)]')}>
-        {label}
+      <button type="button" title={isLabelled ? `${label}. ${look.question.question}` : look.question.question} aria-label={label} onClick={() => onAsk(look.question)} className={cn(SLOT, 'border-dashed border-[color:var(--color-border-strong)] text-[color:var(--color-text-secondary)]')}>
+        {isLabelled ? t('results.notDecided') : label}
       </button>
     );
   }
-  if (isMadeUp) return <span className="text-[color:var(--color-text-tertiary)]">[{label}]</span>;
+  if (isMadeUp) return <span title={`${label}. ${t('results.fillInReal')}`} className={cn(EACH_TIME, 'text-[color:var(--color-text-tertiary)]')}>{isLabelled ? t('results.differs') : label}</span>;
+  return <FilledBlank label={label} shown={isLabelled ? t('results.fillIn') : label} words={look.words} onFill={onFill} />;
+}
+
+/** A blank a person fills in for this case: Enter keeps the words, Escape takes the typing back, and both go back to the blank. */
+function FilledBlank({ label, shown, words, onFill }: { label: string; shown: string; words: string | null; onFill: (words: string) => void }) {
+  const [isTyping, setIsTyping] = useState(false);
+  const press = useRef<HTMLButtonElement>(null);
+  const goesBack = useRef(false);
+  const isOver = useRef(false);
+  useEffect(() => {
+    if (isTyping || !goesBack.current) return;
+    goesBack.current = false;
+    press.current?.focus({ preventScroll: true });
+  }, [isTyping]);
+  const end = (typed: string | null) => {
+    if (isOver.current) return;
+    isOver.current = true;
+    if (typed !== null) onFill(typed.trim());
+    setIsTyping(false);
+  };
   if (isTyping) {
     return (
       <input
         autoFocus
         aria-label={label}
-        defaultValue={look.words ?? ''}
-        onBlur={(event) => {
-          onFill(event.target.value.trim());
-          setIsTyping(false);
-        }}
+        defaultValue={words ?? ''}
+        onBlur={(event) => end(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && !isImeComposing(event)) event.currentTarget.blur();
+          if (isImeComposing(event) || (event.key !== 'Enter' && event.key !== 'Escape')) return;
+          event.preventDefault();
+          event.stopPropagation();
+          goesBack.current = true;
+          end(event.key === 'Enter' ? event.currentTarget.value : null);
         }}
         className="h-5 w-40 rounded-[var(--radius-micro)] border border-[color:var(--color-border-strong)] bg-transparent px-1.5 text-body outline-hidden focus-visible:border-[color:var(--color-indigo-focus-ring)]"
       />
@@ -46,11 +69,17 @@ function Blank({ name, look, isMadeUp, onAsk, onFill }: { name: string; look: Bl
   }
   return (
     <button
+      ref={press}
       type="button"
-      onClick={() => setIsTyping(true)}
-      className={cn('underline decoration-dotted underline-offset-4', look.words ? 'motion-swap-in text-[color:var(--color-text-primary)] decoration-[color:var(--color-border-strong)]' : 'text-[color:var(--color-text-tertiary)]')}
+      title={label}
+      aria-label={words ? `${label}: ${words}` : label}
+      onClick={() => {
+        isOver.current = false;
+        setIsTyping(true);
+      }}
+      className={cn(EACH_TIME, words ? 'motion-swap-in text-[color:var(--color-text-primary)] decoration-[color:var(--color-border-strong)]' : 'text-[color:var(--color-text-tertiary)]')}
     >
-      {look.words ?? `[${label}]`}
+      {words ?? shown}
     </button>
   );
 }
@@ -74,13 +103,14 @@ export function ResultWords({ work, one, at, panel, onAsk, onFill }: {
   const drawn = (line: Piece[], index: number) => (
     <p key={index} className="min-h-[var(--leading-body)] break-words">
       {line.map((piece, place) => piece.blank === null ? (
-        <span key={`${place}:${piece.text}`} className={cn(piece.changed && 'motion-swap-in rounded-[var(--radius-micro)] bg-[color:var(--color-indigo-a40)] text-[color:var(--color-text-primary)]')}>{piece.text}</span>
+        <span key={`${place}:${piece.text}`} className={cn(piece.changed && MARKED)}>{piece.text}</span>
       ) : (
         <Blank
           key={`${place}:${piece.blank}`}
           name={piece.blank}
           look={blankLook(work, one, blankKey(piece.blank))}
           isMadeUp={work.madeUp}
+          isLabelled={isBehindLabel(textOf(line.slice(0, place)), textOf(line.slice(place + 1)))}
           onAsk={onAsk}
           onFill={(words) => onFill(blankKey(piece.blank!), words)}
         />

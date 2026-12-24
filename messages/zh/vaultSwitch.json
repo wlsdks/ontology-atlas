@@ -88,7 +88,7 @@
     "codeFailed": "无法打开代码文件夹。请重试。",
     "starterFailed": "文件夹已打开，但起步文件未能写入。可在设置 › 本体文件夹中补上。",
     "failed": "无法打开文件夹，请重试。",
-    "whatOrganization": "放入来源后由智能体填写的组织文件夹。你也可以自己写。",
+    "whatOrganization": "在这里教 AI 做工作。定下的规则会以文件形式留在这个文件夹里。",
     "whatEmpty": "每种类型各含一个示例的本体文件夹。",
     "previewLabel": "将会写入",
     "previewPickedRoot": "你选的文件夹/",

@@ -61,7 +61,9 @@ function TeachFolderPage({ rootPath, folderStamp }: { rootPath: string; folderSt
   const shown = works === null ? state.unread ? 'failed' : 'reading' : isFirst ? 'first' : 'job';
   const scroll = useKeptScroll(`${rootPath}:teach:${isFirst ? 'first' : open}`);
   // One job needs no list, but the first screen over it needs the way back.
-  const isListed = works !== null && works.length > (isFirst ? 0 : 1);
+  // A job begun is listed before it has a name, unless it is the only one.
+  const begun = works !== null && works.length > 0 && first.run ? first.text.trim() : null;
+  const isListed = works !== null && (begun !== null || works.length > (isFirst ? 0 : 1));
   const leave = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || !isFirst || !work || event.defaultPrevented || isImeComposing(event)) return;
     event.preventDefault();
@@ -124,7 +126,14 @@ function TeachFolderPage({ rootPath, folderStamp }: { rootPath: string; folderSt
           {isListed ? (
             <div className={cn('grid min-w-0 grid-cols-[13rem_minmax(0,1fr)] gap-x-12', shown !== 'job' && 'flex-1')}>
               <div className="flex min-w-0 flex-col gap-3">
-                <JobsList works={works ?? []} open={open} onOpen={(id) => void folder.open(id)} />
+                <JobsList
+                  works={works ?? []}
+                  open={isFirst ? null : open}
+                  begun={begun}
+                  isBegunOpen={isFirst}
+                  onOpen={(id) => void folder.open(id)}
+                  onOpenBegun={() => folder.addJob()}
+                />
                 <JobsNotRead paths={state.notRead} />
               </div>
               {shown === 'job' ? body : <div className="flex min-w-0 flex-col">{body}</div>}

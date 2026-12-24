@@ -480,6 +480,22 @@ describe('VaultDiffToaster', () => {
     });
   });
 
+  it('says nothing of the document a screen changes with', () => {
+    const file = (mtime: number) => ({ slug: 'organization/rules/quotes', mtime, title: 'Quotes' });
+    const leave = showDocument(file(1).slug, 'follows');
+    const handle = { name: 'shop' };
+    const read = (mtime: number) => localVaultMocks.useLocalVault.mockReturnValue({ status: 'loaded', handle, manifest: manifestWith([file(mtime)]), consumeSelfWrittenSlugs: () => new Set() });
+    read(5);
+    const view = render(<VaultDiffToaster />);
+    read(9);
+    view.rerender(<VaultDiffToaster />);
+    expect(toastMocks.show).not.toHaveBeenCalled();
+    leave();
+    read(12);
+    view.rerender(<VaultDiffToaster />);
+    expect(toastMocks.show).toHaveBeenCalledOnce();
+  });
+
   describe('contract for the wording: kind plus a human name, not the slug', () => {
     function burst(second: TestDoc[], first: TestDoc[] = [{ slug: 'seed', mtime: 1 }]) {
       localVaultMocks.useLocalVault.mockReturnValue({

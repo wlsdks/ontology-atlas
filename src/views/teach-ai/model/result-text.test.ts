@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { blankKey, copiedText, countCases, resultLines } from './result-text';
+import { isBehindLabel, blankKey, copiedText, countCases, resultLines } from './result-text';
 
 const changed = (now: string, was: string) => resultLines(now, was).flat().filter((piece) => piece.changed).map((piece) => piece.text.trim());
 
@@ -27,6 +27,17 @@ it('knows one blank by its name however it is written', () => {
 
 it('copies what stands in a blank, and its name where nothing does', () => {
   expect(copiedText('[[Name]]: [[due_day]]', (key) => (key === 'name' ? 'Kim' : null))).toBe('Kim: [due day]');
+});
+
+it.each([
+  ['Delivery: ', '', true],
+  ['\uD560\uC778:', '', true],
+  ['Regulars (', ') get 10%', true],
+  ['Price:', ', tax included', true],
+  ['Hello ', '', false],
+  ['Fee: ', ' won', false],
+])('a blank behind "%s" and before "%s" is named by its label: %s', (before, after, is) => {
+  expect(isBehindLabel(before, after)).toBe(is);
 });
 
 it('counts cases by the empty lines between them', () => {

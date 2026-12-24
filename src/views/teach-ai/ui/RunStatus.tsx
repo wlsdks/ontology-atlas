@@ -10,7 +10,7 @@ import { DisclosureMark } from '@/shared/ui/controls/row-disclosure';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import type { JobWork, WorkRun } from '../model/job-work';
+import { waitsForRedo, type JobWork, type WorkRun } from '../model/job-work';
 import type { TeachAgent } from '../model/use-teach-folder';
 import { ConnectAgent, StopButton } from './teach-parts';
 import { RunRepair } from './RunRepair';
@@ -19,7 +19,8 @@ import type { RunFailure } from './use-run-failure';
 /** Where the program's own lines open, under the title bar. */
 export const LINES_ID = 'teach-run-lines';
 
-const secondsOf = (run: WorkRun) => Math.max(1, Math.floor((Date.now() - run.startedAt) / 1000));
+/** Which second of the run it is, from the first: each tick is a new number, so the next one is always waited for. */
+const secondsOf = (run: WorkRun) => Math.max(0, Math.floor((Date.now() - run.startedAt) / 1000)) + 1;
 
 /** The seconds a run has taken, told once a second; the download first, while there is one. */
 export function RunSeconds({ run, message }: { run: WorkRun; message: 'first.working' | 'run.working' }) {
@@ -46,7 +47,9 @@ export function RunStatus({ work, agent, failure, linesOpen, onLines, onStop, on
   const [last, setLast] = useState(work.run);
   if (work.run && work.run !== last) setLast(work.run);
   const isShown = useBusyLabel(work.run !== null, label);
-  const left = work.left.length;
+  // One case that already holds its own press to be done again needs no second one here.
+  const only = work.left.length === 1 ? work.cases.find((one) => one.id === work.left[0]) : undefined;
+  const left = only && waitsForRedo(work, only) ? 0 : work.left.length;
   return (
     <div ref={label} className="flex min-w-0 items-center gap-2">
       <LiveAnnouncer message={work.run ? t('run.started') : last && !work.failed ? t('run.ended') : ''} />

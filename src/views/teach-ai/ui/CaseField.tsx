@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { Button, Textarea } from '@/shared/ui';
+import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 
 import type { JobWork } from '../model/job-work';
 import { countCases } from '../model/result-text';
@@ -12,12 +13,13 @@ import type { ChangeWork } from './change-work';
 import { ConnectAgent, isTyping, TERTIARY, useSentLine } from './teach-parts';
 
 /** Where real work goes in. It leads while nothing else does: no results, or only made-up ones. */
-export function CaseField({ work, agent, leads, takesFocus, change, onRun }: {
+export function CaseField({ work, agent, leads, takesFocus, change, onSplit, onRun }: {
   work: JobWork;
   agent: TeachAgent;
   leads: boolean;
   takesFocus: boolean;
   change: ChangeWork;
+  onSplit: (split: boolean) => void;
   onRun: () => void;
 }) {
   const t = useTranslations('teachAi');
@@ -60,9 +62,19 @@ export function CaseField({ work, agent, leads, takesFocus, change, onRun }: {
         <div className="flex min-w-0 items-center justify-between gap-6">
           <p className={cn(TERTIARY, 'min-w-0')}>{count > 0 ? sent : null}</p>
           {agent.state === 'missing' && count > 0 ? <ConnectAgent /> : (
-            <Button size="sm" disabled={!canRun} onClick={run} className="flex-none tabular-nums" data-testid="teach-run">
-              {count > 0 ? t('case.runMany', { count }) : t('case.run')}
-            </Button>
+            <div className="flex flex-none items-center gap-2">
+              {count > 1 ? (
+                <SegmentedControl
+                  ariaLabel={t('case.split')}
+                  value={work.split}
+                  onChange={onSplit}
+                  options={[{ value: false, label: t('case.one') }, { value: true, label: t('case.many', { count }) }]}
+                  testId="teach-split"
+                  className="flex-none tabular-nums"
+                />
+              ) : null}
+              <Button size="sm" disabled={!canRun} onClick={run} className="flex-none" data-testid="teach-run">{t('case.run')}</Button>
+            </div>
           )}
         </div>
       ) : null}
