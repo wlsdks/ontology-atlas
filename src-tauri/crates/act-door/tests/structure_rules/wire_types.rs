@@ -17,7 +17,7 @@ const LIST: &str = "spelled_before_the_rules";
 const TRAITS: [&str; 3] = ["WireInput", "WireOutput", "Definite"];
 /// The attribute itself, and what no attribute can say: the wire's own values and the folders a
 /// caller names.
-const BY_HAND: [&str; 4] = [
+const BY_HAND: [&str; 5] = [
     "wire_shape",
     "atlas_contract",
     "ontology_atlas::vault::asked_vault",
