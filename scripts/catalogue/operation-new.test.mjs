@@ -45,9 +45,9 @@ function overBudget(made, allowed) {
 
 describe('what a scaffold writes in the repository as it is', () => {
   const quality = readFileSync(path.join(ROOT, 'docs/architecture/quality-and-budgets.md'), 'utf8');
-  const next = budget(quality, 'a query or a fetch of a domain in the catalogue');
+  const next = budget(quality, 'a query, a fetch or a cue of a domain in the catalogue');
   const cases = [
-    ...domains(ROOT).flatMap(({ id }) => ['query', 'fetch'].map((kind) => [{ ...ASK, domain: id, kind, name: 'scaffold_trial_rows' }, next])),
+    ...domains(ROOT).flatMap(({ id, contract }) => ['query', 'fetch', 'cue'].map((kind) => [{ ...ASK, domain: id, ...(contract && { feature: true }), kind, name: 'scaffold_trial_rows' }, next])),
     [{ ...NEW_DOMAIN, name: 'scaffold_trial_rows' }, budget(quality, 'the first of a new domain')],
   ];
 
@@ -106,7 +106,7 @@ describe('the scaffold', () => {
     once('src-tauri/Cargo.toml', '\n  "crates/trial-facts",');
     once('src-tauri/Cargo.toml', '\ntrial-facts = { path = "crates/trial-facts" }');
     once('src-tauri/src/lib.rs', '\n    trial_facts::register(catalogue, &trial_facts::Reads);\n}');
-    assert.match(read('src/shared/lib/atlas-client/call.ts'), /^type Operations = .* & TrialFactsOperations;$/m);
+    assert.match(read('src/shared/lib/atlas-client/call.ts'), /^export interface Operations extends .*, TrialFactsOperations \{\}$/m);
     once('src-tauri/crates/trial-facts/Cargo.toml', 'domain = "machine"');
     once('src-tauri/crates/trial-facts/src/operations.rs', '\n    pub register for Reads;\n    fetch shelf_notes::ShelfNotes;\n}');
     assert.ok(domains(root).some(({ id }) => id === 'trial-facts'));
@@ -114,6 +114,23 @@ describe('the scaffold', () => {
     assert.equal(plan({ ...ASK, ...second }, root).creates.length, 2);
     make(second);
     once('src-tauri/crates/trial-facts/src/operations.rs', '\n    fetch shelf_notes::ShelfNotes;\n    query trial_rows::TrialRows;\n}');
+  });
+
+  it('gives a feature its Rust side by one line, and refuses one with no page side', () => {
+    const { root, make, once } = planted();
+    const lamp = { domain: 'planted-lamp', feature: true, kind: 'cue', name: 'lamp_flash' };
+    assert.deepEqual(plan({ ...ASK, ...lamp }, root).edits.map(({ path: file, lines }) => [file, lines]), [['src-tauri/src/features.rs', ['    planted_lamp;']]]);
+    const allowed = budget(readFileSync(path.join(ROOT, 'docs/architecture/quality-and-budgets.md'), 'utf8'), 'the first of a feature');
+    assert.deepEqual({ files: plan({ ...ASK, ...lamp }, root).creates.length, lines: 1, lists: 1 }, allowed);
+    assert.deepEqual(plan({ ...ASK, ...lamp }, root).generated, ['src/features/planted-lamp/contract.ts']);
+    make(lamp);
+    once('src-tauri/src/features.rs', '\n    bookmarks;\n    planted_lamp;\n}');
+    once('src-tauri/src/features/planted_lamp/operations.rs', '\n    pub(crate) register for Needs;\n    cue lamp_flash::LampFlash;\n}');
+    once('src-tauri/src/features/planted_lamp/operations/lamp_flash.rs', 'use crate::features::planted_lamp::Needs;');
+    once('src-tauri/src/features/planted_lamp/operations/lamp_flash.rs', 'impl Cue for LampFlash {');
+    make({ ...lamp, kind: 'query', name: 'lamp_state' });
+    once('src-tauri/src/features.rs', 'planted_lamp;');
+    assert.throws(() => make({ ...lamp, domain: 'planted-clock' }), /src\/features\/planted-clock\/feature\.ts is not there/);
   });
 
   it('gives a module of the app its first list', () => {
@@ -228,8 +245,8 @@ describe('what the scaffold refuses', () => {
     assert.equal(nextSteps(plan(ASK, root), ASK).includes('generate_handler'), false);
     assert.match(nextSteps(plan(ASK, root), ASK), /names it in `subject`/);
     const query = { ...ASK, kind: 'query' };
-    assert.match(nextSteps(plan(query, root), query), /name `\w+` under QUERIES/);
+    assert.match(nextSteps(plan(query, root), query), /say in NEVER_WAITS why/);
     assert.doesNotMatch(nextSteps(plan(query, root), query), /subject|deadline/);
-    assert.doesNotMatch(nextSteps(plan({ ...ASK, kind: 'fetch' }, root), { ...ASK, kind: 'fetch' }), /QUERIES/);
+    assert.doesNotMatch(nextSteps(plan({ ...ASK, kind: 'fetch' }, root), { ...ASK, kind: 'fetch' }), /NEVER_WAITS/);
   });
 });

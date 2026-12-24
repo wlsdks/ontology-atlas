@@ -48,25 +48,6 @@ export const HARNESS_EDITS = [
 `,
     "    true\n",
   ),
-  edit(
-    "src-tauri/src/agent_attention.rs",
-    `        notification
-            .builder()
-            .title(title)
-            .body(body)
-            .show()
-            .map_err(|error| error.to_string())
-`,
-    '        crate::hidden_walk::note(&format!("notification: {title} | {body}"));\n        Ok(())\n',
-  ),
-  edit(
-    "src-tauri/src/agent_attention.rs",
-    `    window
-        .request_user_attention(Some(kind))
-        .map_err(|error| error.to_string())
-`,
-    '    crate::hidden_walk::note("attention bounce");\n    Ok(())\n',
-  ),
   edit("src-tauri/src/app_shell/mod.rs", 'Command::new("/usr/bin/open")', "Command::new(crate::hidden_walk::open_program())"),
   edit("src-tauri/src/app_shell/mod.rs", 'Command::new("open")', "Command::new(crate::hidden_walk::open_program())"),
   // Still a move, so that a walk can discard a file and find it again.
@@ -96,6 +77,7 @@ export const HARNESS_EDITS = [
     "rfd::FileDialog::new()\n        .set_title(&dialog_title)\n        .pick_folder()",
     "crate::hidden_walk::picked(&dialog_title)",
   ),
+  ...editsOfFeatures(),
 ];
 
 /** The driver the edits call, copied into the build's own source. */
@@ -104,6 +86,15 @@ const DRIVER_TO = "src-tauri/src/hidden_walk.rs";
 
 /** What opens a panel or another program on the person's screen, or fills their Trash; each place needs an edit above. */
 const REACHES_THE_SCREEN = /\.(?:pick_files?|pick_folders?|save_file)\(\)|\.trashItemAtURL\w*|Command::new\("(?:\/usr\/bin\/)?open"\)/g;
+
+/** What a feature that can leave whole needs changed in its own files: `walk-edits.json` in its Rust folder. */
+function editsOfFeatures() {
+  const folder = new URL("../../../src-tauri/src/features/", import.meta.url);
+  return readdirSync(folder, { recursive: true })
+    .filter((file) => path.basename(file) === "walk-edits.json")
+    .flatMap((file) => JSON.parse(readFileSync(new URL(file.replaceAll("\\", "/"), folder), "utf8")))
+    .map(({ file, from, to }) => edit(file, from, to));
+}
 
 function edit(file, from, to) {
   return { file, from, to };

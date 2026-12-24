@@ -29,7 +29,7 @@ struct CallerReadFromARequest;
 /// # #[atlas_contract::lists_codes] impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
 /// # struct ShelfBook;
 /// # impl Operation for ShelfBook { const NAME: &'static str = "shelf_book"; const SUMMARY: &'static str = "A title."; }
-/// # impl Query for ShelfBook { type Input = NoInput; type Output = bool; type Failure = Refused; }
+/// # impl Query for ShelfBook { const NEVER_WAITS: &'static str = "in memory"; type Input = NoInput; type Output = bool; type Failure = Refused; }
 /// # struct ShelfText;
 /// # impl Operation for ShelfText { const NAME: &'static str = "shelf_text"; const SUMMARY: &'static str = "A text."; }
 /// # impl Fetch for ShelfText { const DEADLINE: Duration = Duration::from_secs(1); type Input = NoInput; type Output = bool; type Failure = Refused; }
@@ -48,7 +48,7 @@ struct CallerReadFromARequest;
 /// # #[atlas_contract::lists_codes] impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
 /// # struct ShelfBook;
 /// # impl Operation for ShelfBook { const NAME: &'static str = "shelf_book"; const SUMMARY: &'static str = "A title."; }
-/// # impl Query for ShelfBook { type Input = NoInput; type Output = bool; type Failure = Refused; }
+/// # impl Query for ShelfBook { const NEVER_WAITS: &'static str = "in memory"; type Input = NoInput; type Output = bool; type Failure = Refused; }
 /// # struct ShelfText;
 /// # impl Operation for ShelfText { const NAME: &'static str = "shelf_text"; const SUMMARY: &'static str = "A text."; }
 /// # impl Fetch for ShelfText { const DEADLINE: Duration = Duration::from_secs(1); type Input = NoInput; type Output = bool; type Failure = Refused; }
@@ -69,7 +69,7 @@ struct OperationListedWithTheWrongOwner;
 /// # #[atlas_contract::lists_codes] impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
 /// # struct ShelfBook;
 /// # impl Operation for ShelfBook { const NAME: &'static str = "shelf_book"; const SUMMARY: &'static str = "A title."; }
-/// # impl Query for ShelfBook { type Input = NoInput; type Output = bool; type Failure = Refused; }
+/// # impl Query for ShelfBook { const NEVER_WAITS: &'static str = "in memory"; type Input = NoInput; type Output = bool; type Failure = Refused; }
 /// # struct ShelfText;
 /// # impl Operation for ShelfText { const NAME: &'static str = "shelf_text"; const SUMMARY: &'static str = "A text."; }
 /// # impl Fetch for ShelfText { const DEADLINE: Duration = Duration::from_secs(1); type Input = NoInput; type Output = bool; type Failure = Refused; }
@@ -88,7 +88,7 @@ struct OperationListedWithTheWrongOwner;
 /// # #[atlas_contract::lists_codes] impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
 /// # struct ShelfBook;
 /// # impl Operation for ShelfBook { const NAME: &'static str = "shelf_book"; const SUMMARY: &'static str = "A title."; }
-/// # impl Query for ShelfBook { type Input = NoInput; type Output = bool; type Failure = Refused; }
+/// # impl Query for ShelfBook { const NEVER_WAITS: &'static str = "in memory"; type Input = NoInput; type Output = bool; type Failure = Refused; }
 /// # struct ShelfText;
 /// # impl Operation for ShelfText { const NAME: &'static str = "shelf_text"; const SUMMARY: &'static str = "A text."; }
 /// # impl Fetch for ShelfText { const DEADLINE: Duration = Duration::from_secs(1); type Input = NoInput; type Output = bool; type Failure = Refused; }
@@ -108,7 +108,7 @@ struct QueryListedAsAFetch;
 /// # #[atlas_contract::lists_codes] impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
 /// # struct ShelfBook;
 /// # impl Operation for ShelfBook { const NAME: &'static str = "shelf_book"; const SUMMARY: &'static str = "A title."; }
-/// impl Query for ShelfBook { type Input = NoInput; type Output = bool; type Failure = Refused; }
+/// impl Query for ShelfBook { const NEVER_WAITS: &'static str = "in memory"; type Input = NoInput; type Output = bool; type Failure = Refused; }
 /// ```
 /// ```compile_fail,E0277
 /// # use atlas_contract::{FailureClass, FailureCode, Operation, Query};
@@ -118,7 +118,7 @@ struct QueryListedAsAFetch;
 /// # #[atlas_contract::lists_codes] impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
 /// # struct ShelfBook;
 /// # impl Operation for ShelfBook { const NAME: &'static str = "shelf_book"; const SUMMARY: &'static str = "A title."; }
-/// impl Query for ShelfBook { type Input = NoInput; type Output = bool; type Failure = String; }
+/// impl Query for ShelfBook { const NEVER_WAITS: &'static str = "in memory"; type Input = NoInput; type Output = bool; type Failure = String; }
 /// ```
 struct FailureWithNoCode;
 

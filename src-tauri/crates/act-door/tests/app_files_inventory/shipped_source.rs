@@ -108,7 +108,7 @@ fn package_name(manifest: &toml::Table) -> String {
 }
 
 /// The names under every `dependencies` table, those of one platform included.
-fn linked_by(manifest: &toml::Table) -> BTreeSet<String> {
+pub fn linked_by(manifest: &toml::Table) -> BTreeSet<String> {
     let of_platforms = manifest
         .get("target")
         .and_then(toml::Value::as_table)
@@ -148,10 +148,10 @@ fn keep_module(source: &mut ShippedSource, path: &str, items: Vec<Item>, folder:
             other => kept.push(other),
         }
     }
-    let listed: BTreeSet<String> = kept
-        .iter()
-        .flat_map(listed_operations)
+    let operations = kept.iter().flat_map(listed_operations);
+    let listed: BTreeSet<String> = operations
         .map(|line| line.segments[0].ident.to_string())
+        .chain(kept.iter().flat_map(listed_features))
         .collect();
     source.modules.push(Module {
         path: path.to_string(),
@@ -212,6 +212,20 @@ pub fn listed_operations(item: &Item) -> Vec<syn::Path> {
     };
     let listed = call.mac.parse_body_with(lines);
     listed.expect("the lines of an `operations!`")
+}
+
+/// The name on each line of the app crate's `features!`.
+pub fn listed_features(item: &Item) -> Vec<String> {
+    let Item::Macro(call) = item else {
+        return Vec::new();
+    };
+    if !call.mac.path.is_ident("features") {
+        return Vec::new();
+    }
+    let lines = Punctuated::<syn::Ident, Token![;]>::parse_terminated;
+    let listed = call.mac.parse_body_with(lines);
+    let listed = listed.expect("the lines of `features!`");
+    listed.iter().map(ToString::to_string).collect()
 }
 
 fn text_of(value: &syn::Expr) -> Option<String> {

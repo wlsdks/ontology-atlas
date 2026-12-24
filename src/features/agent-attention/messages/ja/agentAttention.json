@@ -46,7 +46,6 @@
     "testAction": "テストを送信",
     "testSending": "送信中…",
     "testSent": "{platform, select, windows {送信しました。バナーが出ない場合は、設定 › システム › 通知でAtlasを許可してください。} linux {送信しました。バナーが出ない場合は、デスクトップの通知設定を確認してください。} other {送信しました。バナーが出ない場合は、システム設定 › 通知でAtlasを許可してください。}}",
-    "testBlocked": "{platform, select, windows {Windowsが受け付けませんでした。設定 › システム › 通知でAtlasを許可してください。} linux {デスクトップが受け付けませんでした。通知の設定を確認してください。} other {macOSが受け付けませんでした。システム設定 › 通知でAtlasを許可してください。}}",
     "testNothing": "システム通知と{dock}がどちらもオフなので、送るものがありません。",
     "appOnly": "ウインドウの外へのお知らせは、インストールしたアプリでのみ使えます。"
   },
@@ -54,5 +53,8 @@
     "moments": "通知 アラート バックグラウンド 待機 許可 完了 失敗 エラー　notification alert",
     "delivery": "通知 アラート 音 サウンド バナー ドック タスクバー 点滅　Dock notification alert sound",
     "test": "通知 テスト 音　Dock notification test"
+  },
+  "failures": {
+    "attention-refused": "{platform, select, windows {Windowsが受け付けませんでした。設定 › システム › 通知でAtlasを許可してください。} linux {デスクトップが受け付けませんでした。通知の設定を確認してください。} other {macOSが受け付けませんでした。システム設定 › 通知でAtlasを許可してください。}}"
   }
 }

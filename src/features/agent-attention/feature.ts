@@ -1,10 +1,10 @@
-import { defineFeature } from '@/shared/lib/features/define-feature';
+import type { Feature } from '@/shared/lib/features/feature';
 
 import { attention } from './model/attention-switches';
 import { AgentAttentionWatcher } from './ui/AgentAttentionWatcher';
 import { AttentionSettings } from './ui/AttentionSettings';
 
-export const feature = defineFeature({
+export const feature: Feature<'agentAttention'> = {
   id: 'agentAttention',
   shell: AgentAttentionWatcher,
   settings: {
@@ -19,4 +19,4 @@ export const feature = defineFeature({
     ],
     group: AttentionSettings,
   },
-});
+};

@@ -17,7 +17,7 @@ const CONFLICT_MARK = /^(?:<{7}|>{7}) /m;
 /** `script`, with its arguments, runs once no other file is in conflict; `by` is left to the person, after the same wait. */
 const GENERATED = [
   { matches: /^messages\/[a-z]{2}\.json$/, script: 'scripts/i18n/build-messages.mjs' },
-  { matches: /^src\/shared\/contract\/[\w-]+\.ts$/, script: 'scripts/catalogue/check.mjs --write-only' },
+  { matches: /^src\/(?:shared\/contract\/[\w-]+|features\/[\w-]+\/contract)\.ts$/, script: 'scripts/catalogue/check.mjs --write-only' },
   { matches: /^docs\/improvements\/INDEX\.md$/, script: 'scripts/docs/improvements-index.mjs' },
   { matches: /^src\/app\/(?:app-)?route-tree\.gen\.ts$/, by: 'pnpm build:app' },
   { matches: /^(?:NOTICE\.md|public\/third-party-licenses\.txt)$/, by: 'pnpm notice:build' },

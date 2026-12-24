@@ -1,6 +1,6 @@
 //! What keeps the catalogue and the app crate in shape, read from the Rust the app ships
 //! (`docs/architecture/ai-extension.md` 6, `docs/architecture/quality-and-budgets.md` 4 and 6):
-//! T1 to T4, T6 and I3 of every operation, T16 to T18, T20, T23 and T24 of the app crate, R-LIFE-6 of every
+//! T1 to T4, T6, T8 and I3 of every operation, T16 to T18, T20 and T23 to T25 of the app crate, R-LIFE-6 of every
 //! shipped crate, which types cross without `#[wire(…)]` (R-SER-1), and the ratchets R1, R4 and R11,
 //! whose lists are `src-tauri/shrinking-lists.toml`. And over every crate, its tests included, the
 //! rules on names, lints, features and variables (`tree_names.rs`, `tree_switches.rs`).
@@ -21,10 +21,16 @@
 
 #[path = "structure_rules/app_crate.rs"]
 mod app_crate;
+#[path = "structure_rules/feature_cases.rs"]
+mod feature_cases;
+#[path = "structure_rules/feature_folders.rs"]
+mod feature_folders;
 #[path = "structure_rules/front_doors.rs"]
 mod front_doors;
 #[path = "structure_rules/inputs.rs"]
 mod inputs;
+#[path = "structure_rules/linked_crates.rs"]
+mod linked_crates;
 #[path = "structure_rules/machine_reads.rs"]
 mod machine_reads;
 #[path = "structure_rules/marks.rs"]
@@ -99,6 +105,8 @@ fn tree_offenders() -> (Vec<String>, Vec<tree_names::Offender>) {
     misnamed.extend(tree_names::test_name_offences(&files));
     misnamed.extend(front_doors::offences(&files));
     misnamed.extend(front_doors::second_clients(&files));
+    let linked = shipped_source::linked_by(&shipped_source::manifest(&workspace()));
+    misnamed.extend(linked_crates::offences(&linked, &files));
     let mut offenders = tree_names::offenders(&files);
     offenders.extend(files.iter().flat_map(tree_switches::lint_offenders));
     offenders.extend(tree_switches::golden_offenders(&files));
@@ -123,6 +131,7 @@ fn every_operation_is_listed_and_named_and_the_app_crate_only_shrinks() {
 
     let crates = source.crates.keys().cloned().collect();
     let mut app = app_crate::read(&source.modules, &crates);
+    offences.extend(feature_folders::offences(&source.modules, &crates));
     assert!(!app.now.shell_commands.is_empty(), "no handler list read");
     app.now.kept_names = names
         .union(&app.now.commands)

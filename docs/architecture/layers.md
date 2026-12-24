@@ -17,7 +17,7 @@ itself, which has no crate yet (N2), and any rule at all inside the app crate, w
 reach each other over 223 edges with 11 mutual pairs (N18).
 
 This file names the new crates, gives every domain crate one folder shape, and gives the app crate
-four named places and a count that only falls. With it, the question "where does this go?" has one
+five named places and a count that only falls. With it, the question "where does this go?" has one
 answer that a test can check, which is what lets an agent add code without knowing the rest.
 
 It does not decide what the crates do: [facts.md](facts.md), [acts.md](acts.md),
@@ -250,7 +250,7 @@ reason".
 **Would make us switch.** A domain whose owner cannot be one actor. Then `owner.rs` becomes a folder;
 the rest stays.
 
-### 4.4 The app crate has four named places, and everything else is on a list that only shrinks
+### 4.4 The app crate has five named places, and everything else is on a list that only shrinks
 
 **Problem.** The app crate is where rules stop today: any of its 51 modules may use any other.
 
@@ -258,7 +258,7 @@ the rest stays.
 |---|---|---|---|---|---|
 | **A. Keep today's**: no rule inside the crate | − | 0 | ++ | −− | − |
 | **B. Split the whole app crate into crates first, then build** | + | 0 | −− | + | −− |
-| **C. Four named places for new code; today's modules on a legacy list; their edges a ratchet; a family leaves when its slice needs it** (chosen) | + | 0 | + | + | + |
+| **C. Named places for new code, four at first and five since S35; today's modules on a legacy list; their edges a ratchet; a family leaves when its slice needs it** (chosen) | + | 0 | + | + | + |
 
 ```
 src-tauri/src/
@@ -266,6 +266,7 @@ src-tauri/src/
   shell/            the window, the tray, menus, the updater, and every shell command
   transports/       one file per transport: page (the invoke handler), turn socket, notice socket, deep link …
   compositions/     modules that join two domains; they do not name `tauri`
+  features/         the Rust side of each small feature, one folder and one line of `features.rs`
   <legacy>/         today's modules, each on the legacy list until its family moves to a crate
 ```
 
@@ -275,7 +276,13 @@ src-tauri/src/
 | **shell** | — | no | no | no | no | only its own shell commands' helpers |
 | **transports** | no | — | no | no | yes: they call `dispatch` and nothing else | no |
 | **compositions** | no | no | — | yes | yes | no |
+| **features** | the window's name | no | no | `atlas-contract` | yes: queries, fetches and cues | no: what only reads joins the short list `MAY_USE` with what it is for (T18) |
 | **legacy** | no | no | no | yes | yes | along today's edges only (R11) |
+
+Nothing but the root names a feature, and it does so by the list alone. No feature names another. Its whole
+folder is read: only a fetch may wait on a disk or a program, and nothing in it changes a file (T8). *Why a
+place and not a crate for each:* a small feature is mostly glue to the window, so a crate would need a port
+for it, and its manifest, its member line and its dependency line are three more places to edit and to undo.
 
 **Evidence.**
 
@@ -291,7 +298,7 @@ src-tauri/src/
 **The legacy list.** One committed file lists today's 44 modules and their 191 edges. The test fails
 on a new edge, and on a listed edge that no longer exists until its line is
 removed, as the rule-edge list does today (VERIFIED `family_boundary.rs:938-940`). A new top-level
-module that is none of the four places fails with "a new domain starts as a crate: see
+module that is none of the named places fails with "a new domain starts as a crate: see
 `pnpm operation:new`". This is ratchet R11.
 
 The graph is acyclic, and T23 refuses a cycle by its shortest path; neither it nor R11 sees through
@@ -329,43 +336,10 @@ One table for a person or an agent, with the test that says so if it is put else
 | a pure decision (a status rule, a permission rule, a plan step) | a rule crate | the lint file: it cannot read a file or the time |
 | a new way to touch the outside | a foundation crate, with its written exception | the lint file, and the exception tests |
 | an agent program, a model provider | its file in `agent-programs`, its row in `model-providers` | T11 to T13 |
-| something that needs the window or the tray | `shell/` | R1: the fall-through list names it |
+| a small feature that may leave again, with or without a Rust side | its own folders and two lines, by [small-features.md](small-features.md) | the type check, knip, T1, T8, T18, T25 and `feature-list.contract.test.ts` |
+| something of the app itself that needs the window or the tray | `shell/` | R1: the fall-through list names it |
 | a new way for a caller to reach Atlas | `transports/`, and a row in [acts.md](acts.md)'s table of transports | I3 |
 | a new domain | a new service crate from the scaffold | the legacy list refuses a new module |
-| a small feature of the page | one folder under `src/features/`, by 5.1 | the type check, knip, the scope registry test, the page's T1 (`feature-list.contract.test.ts`) |
-
-### 5.1 A feature of the page that can leave whole
-
-For a feature the shell mounts on every screen or the settings sheet shows. A feature drawn on one screen
-is imported there and needs none of this; the type check names that line when its folder goes.
-
-**To add one.**
-
-1. Export `feature = defineFeature({ id, … })` from `src/features/<folder>/feature.ts`. Name only the places
-   it uses: `shell`, a component the app mounts once; `settings`, its section and rows. An id starts with
-   the feature's: `<id>.<row>`.
-   - A plain switch is one row: `onOff: onOffPreference('atlas.feature.<id>.<name>', true)`. Settings draws
-     it, finds it, marks it as changed, names its values and resets it.
-   - Rows of another kind need a `group`, which draws every row with `src/shared/ui/settings/`. Such a row
-     carries `preference` and `valueName` as a built-in row does, else Changed only and Reset all pass over it.
-   - `available` leaves a row out of the search, and a plain switch off the sheet, where it has no use.
-2. Add its line to `src/features/listed/list.ts`: `export { feature as <id> } from '../<folder>/feature';`.
-3. Start every stored key with `atlas.feature.<id>.`. It takes no line in the scope registry. A key per
-   folder of the person, an approval or a draft does not belong there: these keys are cleared.
-4. Put its words in `src/features/<folder>/messages/<locale>/<id>.json`, one file for each language. The
-   layout loads them on every screen, by the files that exist; no list names them.
-
-What other code reads of it does not live in it: move that part down to `shared` first. A store of another
-feature that it watches is read the same way, from a small door in `shared` its owner writes to, as
-`chatWaits` is. The shell's `runs` was there first and gets no neighbour.
-
-What a part throws stays inside it: the app and the other features stand, the app log names the feature, and
-Settings says which settings it could not show. A part may be `lazy`. What `feature.ts` itself throws while it
-loads is not caught, so it holds declarations and no work.
-
-**To take one out.** Delete the folder and its line; the checks name what else is left. Its stored choices stay for 30 days from the first start without it, and
-return with the feature inside that time (`retired-feature-keys.ts`). To switch it off for a while, do the
-same and revert: knip refuses a folder that is not on the list.
 
 ## 6. Size and shape rules
 
@@ -383,7 +357,7 @@ Atlas is one service in four programs and one bundle. Each has one place in this
 
 | Part | What it is | What it may link | How it reaches the rest |
 |---|---|---|---|
-| **The app process** | the Tauri program; the root, the four named places of 4.4, every service crate | everything in section 3 | it owns the window and every fact; the other parts reach it only through a transport of [acts.md](acts.md), section 6 |
+| **The app process** | the Tauri program; the root, the five named places of 4.4, every service crate | everything in section 3 | it owns the window and every fact; the other parts reach it only through a transport of [acts.md](acts.md), section 6 |
 | **The page** | the Vite bundle the window shows | its generated types and the one client of [detail/page-joint.md](detail/page-joint.md) | `invoke` through the dispatcher; signals through one listener. It renders, holds what the person is doing (a selection, an open panel, a draft before it is sent), routes and words. It never computes a fact, reads a note or holds a second copy of an owner's present |
 | **The tool server** (`ontology-atlas-mcp`, crate `mcp-server`) | the program an agent starts for vault tools; shipped inside the app bundle beside the app (`tauri.conf.json:51-53`) | the vault crates it links today (13 of them), `confined-files`, `atlas-contract` for the turn socket's messages; no service crate | an outside agent speaks MCP to it over standard input. It writes vault files itself, through `confined-files` and R-PERS-3's expectation, because the app may not be running; inside a hosted conversation it also forwards turn tools over the turn socket (acts.md 6). `mcp/src/index.js` only starts it. It is not behind the door: I2 and I6 bind the app process. Its writes keep their own contract, already in force: the person's consent before a write, R-PERS-3's expectation, all or nothing (`confined-files`), then one line in `activity.jsonl`; the changed Markdown in Git is the record, so a crash between the write and that line loses no truth |
 | **The keeper** (`agent-keeper`, S20) | one small program per hosted agent | `atlas-contract`, `actor-kit` | the keeper wire ([processes.md](processes.md), 6.3) |

@@ -44,18 +44,19 @@ and what keeps the structure true when agents extend it. It does not decide the 
 
 ## 1. What an operation is
 
-An operation is one declared **query**, **fetch**, **act**, **topic** or **stream**. Which one it is
-follows from the trait its file implements, and the trait decides what its code is handed.
+An operation is one declared **query**, **fetch**, **cue**, **act**, **topic** or **stream**. Which one
+it is follows from the trait its file implements, and the trait decides what its code is handed.
 
 | Kind | Trait | Its code is handed | Runs | Example |
 |---|---|---|---|---|
-| Query | `Query`, answered by `Answers<Q>` | a fact owner's present: plain data in memory, and nothing else | at once, on the caller's thread; it holds nothing that can wait | the agents on a worktree |
+| Query | `Query`, answered by `Answers<Q>` | a fact owner's present: plain data in memory, and nothing else | at once, on the caller's thread; it holds nothing that can wait, and says in `NEVER_WAITS` why | the agents on a worktree |
 | Fetch | `Fetch`, answered by `Fetches<F>` | one read port and the budget of its declared `DEADLINE`, and later a ceiling on bytes | on the blocking pool, two at once | Git history, a note's text, the ledger |
+| Cue | `Cue`, given by `Gives<C>` | what its feature needs of the app, as a port | at once, on the caller's thread; it says in `NEVER_WAITS` why it may | a notification |
 | Act | `Act`, done by `Performs<A>` ([acts.md](acts.md)) | for `offer`, a read context; for `settled`, the owner's fresh read of the target; for `perform`, the ports of its authority class, a verified target and the proof that the log line is written | inside the act door | end one dev server |
 | Topic | a line in `topics!` | ids only | never: it is a name for signals | `Machine` |
 | Stream | `Stream` | a sink with a cap on bytes not yet acknowledged (Q27) | on its owner's actor | a conversation's turn items |
 
-A command that needs the window, the tray or the app handle is not an operation. It is a **shell
+A command of the app itself that needs the window or the tray is not an operation. It is a **shell
 command**: an ordinary Tauri command that only the page can call.
 
 Every operation has the same two halves, in one file: *what it is* (a name, a one-line summary, its
@@ -563,7 +564,7 @@ to run. Each has a test.
 
 | Command | Writes | Then says |
 |---|---|---|
-| `pnpm operation:new -- --domain=<d> --kind=query\|fetch --name=<n> --summary='<one sentence>'` (S04) | the operation's file and its test file, whose two stubs fail until written; its line in the domain's `operations.rs`; the page's types. For a domain that has no operation, its list and first reader too, and for a new one (`--belongs-to=<domain of the crate register>`) a crate the app links; with `--composition`, a composition of the app crate. A run that fails puts every file back and says so. An act is refused until S10 brings its door | the fields, the answer, the deadline and the body; for a fetch, its `subject` and the share of a part that may be late; the two tests; for a moved command, what to take off the old handler list and the page; then `pnpm catalogue:check -- --write` and `pnpm rust:test -p <crate> <n>` |
+| `pnpm operation:new -- --domain=<d> --kind=query\|fetch\|cue --name=<n> --summary='<one sentence>'` (S04) | the operation's file and its test file, whose two stubs fail until written; its line in the domain's `operations.rs`; the page's types. For a domain that has no operation, its list and first reader too, and for a new one (`--belongs-to=<domain of the crate register>`) a crate the app links; with `--composition`, a composition of the app crate; with `--feature`, the Rust side of a small feature ([small-features.md](small-features.md)). A run that fails puts every file back and says so. An act is refused until S10 brings its door | the fields, the answer, the deadline and the body; for a fetch, its `subject` and the share of a part that may be late; the two tests; for a moved command, what to take off the old handler list and the page; then `pnpm catalogue:check -- --write` and `pnpm rust:test -p <crate> <n>` |
 | `pnpm agent-program:new -- --id=<id>` | the adapter file with every part set to "not supported"; its test file; one list line | fill in the parts it supports; the adapter suite names the first one that is wrong |
 | `pnpm provider:new -- --id=<id> --dialect=<d>` | one variant with its row; two golden files (a request, an answer) | paste a real answer into the golden; run the provider suite |
 | `pnpm playbook:new -- --name=<n>` | one Markdown file from the template | `pnpm playbook:check <file>` names any operation the catalogue does not hold |
@@ -696,7 +697,7 @@ addition from the scaffold and the failing tests alone. Budget Q24 is stated aga
 
 | Adding | At best, by hand | True when | Otherwise, by hand | Ideas | Generated | First green check |
 |---|---|---|---|---|---|---|
-| a query or a fetch | 2 new files and 1 line, all written by `pnpm operation:new` | the data is in one owner's present and it has no failure code of its own | a failure code of its own: its variant with a word and a class in the operation's file, plus 4 locale files; the page's type and the check that asks for the sentences follow from the word. Data no owner holds yet: plus the owner's present, its fold and their test, 5 files. A new source: plus a port line, its real implementation and scripted fake in a foundation crate, a wiring line in the root, a `topics!` line, and for a read outside the vault the exception text, the feature document and a record: 10 to 12. Two domains: a composition and its test in the app crate, a port, a wiring line: 4 more | 8; 10 when no owner holds the data; 14 with a new source | 1 file | the crate's own tests |
+| a query, a fetch or a cue | 2 new files and 1 line, all written by `pnpm operation:new` | the data is in one owner's present and it has no failure code of its own | a failure code of its own: its variant with a word and a class in the operation's file, plus 4 locale files; the page's type and the check that asks for the sentences follow from the word. Data no owner holds yet: plus the owner's present, its fold and their test, 5 files. A new source: plus a port line, its real implementation and scripted fake in a foundation crate, a wiring line in the root, a `topics!` line, and for a read outside the vault the exception text, the feature document and a record: 10 to 12. Two domains: a composition and its test in the app crate, a port, a wiring line: 4 more | 8; 10 when no owner holds the data; 14 with a new source | 1 file | the crate's own tests |
 | an act | 2 new files, 2 lines | the target kind, the port method and the class exist, and the class needs no exception | a new effect: a port method in `act-door`, its real implementation and its scripted fake. A new target kind: a verifier. Undo: a second act. An exception: its text and a record. Always: 4 locale files, and a control on a screen that asks for it | 15, of which 3 only when they apply | 3 files and the authority table | the crate's own tests, then the authority table's |
 | an agent tool | 1 name in a playbook or a tool set | always | none | 1 | the tool definition | `pnpm playbook:check` |
 | a vault tool for outside agents | 4 | always: it changes a public contract | none | 4 | none | `pnpm docs:surface:check` |
@@ -734,7 +735,7 @@ Every one fails with a message of the form "*what is wrong*: *what to do instead
 | **T5** | generated files are current | a declaration and its generated files differ | the command that rewrites them |
 | **T6** | an input refuses unknown fields | an input takes a field it does not know | "add `deny_unknown_fields` to `ListeningPortsInput`" |
 | **T7** | the authority table is complete | an act has no row, or a row names no act, or a generated row is wider than its class cell for any caller kind | the row to add, ready to paste |
-| **T8** | a query cannot wait | a query's file names a port, an adapter, the file system or a program | "`listening_ports` reads a port, so it can wait: make it a `Fetch`, which has a deadline" |
+| **T8** | a query or a cue cannot wait | its file names the file system, the network, a program, a thread or what runs them. What its reader does is not seen, so `NEVER_WAITS` says it, and the template's own words there are refused. Of a feature the whole folder is read: only a fetch and the modules below it name these, and it names no function that changes a file | "`listening_ports` names `net`, which can wait: make it a `Fetch`, which has a deadline" |
 | **T9** | a one-call act names its targets | an act marked `OneCall` whose `offer` returns a target its input did not name | "make it two calls: the caller must see the offer" |
 | **T10** | every exception slug exists | an operation names a slug with no marker in the exception files, or a marker is named by nothing | the slug and the file to add it to |
 | **T11** | every adapter passes one suite | an agent program's adapter fails any case of the shared suite | the part and the case |

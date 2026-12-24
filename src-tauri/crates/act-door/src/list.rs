@@ -11,7 +11,7 @@ macro_rules! operations {
         }
 
         #[cfg(test)]
-        fn with_listed(
+        $seen fn with_listed(
             page: ::atlas_contract::page_types::PageTypes,
         ) -> ::atlas_contract::page_types::PageTypes {
             page$(.$kind::<$file::$operation>())*

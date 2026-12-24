@@ -1,5 +1,5 @@
 import { FEATURES } from '@/features/listed';
-import type { Feature } from '@/shared/lib/features/define-feature';
+import type { Feature } from '@/shared/lib/features/feature';
 import { settingPreference } from '@/shared/lib/settings/setting-preference';
 import type { SettingsCatalogEntry, SettingsSectionId } from '@/shared/lib/settings/settings-entry';
 import { switchName } from '@/shared/lib/settings/value-names';
@@ -31,7 +31,7 @@ const BUILT_IN: Readonly<Record<SettingsSectionId, readonly SettingsCatalogEntry
 
 const onOffName = switchName('nav.settingsMenu.toggleOn', 'nav.settingsMenu.toggleOff');
 
-function featureEntries({ settings }: Feature): SettingsCatalogEntry[] {
+function featureEntries({ settings }: Feature<string>): SettingsCatalogEntry[] {
   if (!settings) return [];
   const { section } = settings;
   return settings.rows.map((row) =>

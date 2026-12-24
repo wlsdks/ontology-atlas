@@ -427,7 +427,6 @@
   "WorkaroundWeek",
   "{…} of acp_repair",
   "{…} of acp_setup_plan",
-  "{…} of attention_readiness",
   "{…} of git_incoming",
   "{…} of git_repository_changes",
   "{…} of git_uncommitted_paths",

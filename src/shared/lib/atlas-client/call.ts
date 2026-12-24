@@ -5,8 +5,8 @@ import type { WorkStatusOperations } from '@/shared/contract/work-status';
 import type { VaultOperations } from '@/shared/contract/vault';
 import { endLastingFailure, reportLastingFailure } from '@/shared/lib/failures/report-webview-error';
 
-/** Each domain's generated map joins here once. */
-export type Operations = WorkStatusOperations & VaultOperations;
+/** Each domain's generated map joins here once. The map of a feature that can leave whole joins it from its own folder. */
+export interface Operations extends WorkStatusOperations, VaultOperations {}
 
 /** An input as a caller holds it: its lists may be read-only. */
 type Sent<Input> = { readonly [Field in keyof Input]: Input[Field] extends Array<infer Item> ? readonly Item[] : Input[Field] };

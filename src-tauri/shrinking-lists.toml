@@ -72,10 +72,6 @@ commands = [
   "append_analysis_record",
   "append_meaning_transition_bundle",
   "arm_source_drop",
-  "attention_notify",
-  "attention_readiness",
-  "attention_request",
-  "attention_window_focused",
   "check_gray_area_evidence",
   "close_source_search",
   "code_file_stamp",
@@ -405,7 +401,6 @@ spelled_before_the_rules = [
 
 modules = [
   "acp",
-  "agent_attention",
   "agent_files",
   "agent_setup",
   "agent_undo",

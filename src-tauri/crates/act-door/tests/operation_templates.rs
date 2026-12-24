@@ -8,6 +8,7 @@ mod operation_templates {
         pub register for TheDomain;
         fetch new_fetch::NewFetch;
         query new_query::NewQuery;
+        cue new_cue::NewCue;
     }
 
     pub fn page_types() -> atlas_contract::page_types::PageTypes {
@@ -32,7 +33,7 @@ fn each_template_is_an_operation_the_page_can_ask_and_refuses_an_unknown_field()
     let catalogue = catalogue.build().expect("no name twice");
     assert_eq!(
         operation_templates::page_types().names(),
-        ["new_fetch", "new_query"]
+        ["new_cue", "new_fetch", "new_query"]
     );
 
     let caller = PageMint::take().expect("the one mint").caller();
@@ -45,7 +46,12 @@ fn each_template_is_an_operation_the_page_can_ask_and_refuses_an_unknown_field()
         ask("new_query", json!({})),
         Ok(Dispatched::Answered(_))
     ));
+    assert!(matches!(
+        ask("new_cue", json!({})),
+        Ok(Dispatched::Answered(_))
+    ));
     for (name, input) in [
+        ("new_cue", json!({ "unknown": 1 })),
         ("new_fetch", json!({ "isBrief": true, "unknown": 1 })),
         ("new_query", json!({ "unknown": 1 })),
     ] {

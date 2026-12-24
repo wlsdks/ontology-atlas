@@ -61,6 +61,7 @@ impl Operation for ShelfBook {
 }
 
 impl Query for ShelfBook {
+    const NEVER_WAITS: &'static str = "it is in memory";
     type Input = ShelfBookInput;
     type Output = String;
     type Failure = NoBookThere;
@@ -83,6 +84,7 @@ impl Operation for NamedTwice {
 }
 
 impl Query for NamedTwice {
+    const NEVER_WAITS: &'static str = "it is in memory";
     type Input = NoInput;
     type Output = String;
     type Failure = NoBookThere;
@@ -387,15 +389,20 @@ fn names_of(catalogue: &Catalogue) -> Vec<&'static str> {
 /// The names of the generated maps, by which the page may call. Nothing stands behind one the
 /// catalogue lost: the page would read `Command … not found`.
 fn names_the_page_may_call() -> Vec<String> {
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/shared/contract");
-    let mut names: Vec<_> = std::fs::read_dir(&folder)
-        .expect("the generated contract")
-        .map(|entry| entry.expect("a generated file").path())
+    let page = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src");
+    let in_folder = |folder: &str| {
+        std::fs::read_dir(page.join(folder))
+            .expect("a folder of the page")
+            .map(|entry| entry.expect("an entry").path())
+    };
+    let of_features = in_folder("features").map(|folder| folder.join("contract.ts"));
+    let mut names: Vec<_> = in_folder("shared/contract")
         .filter(|file| file.extension().is_some_and(|ending| ending == "ts"))
+        .chain(of_features.filter(|file| file.is_file()))
         .flat_map(|file| {
             let text = std::fs::read_to_string(&file).expect("a generated file is text");
             text.lines()
-                .filter_map(|line| line.strip_prefix("  ")?.split_once(": { kind: '"))
+                .filter_map(|line| line.trim_start().split_once(": { kind: '"))
                 .map(|(name, _)| name.to_string())
                 .collect::<Vec<_>>()
         })
@@ -417,7 +424,7 @@ fn the_apps_catalogue_builds_and_shares_no_name_with_the_command_list() {
     assert!(!callable.is_empty(), "no name read from the contract");
     assert_eq!(
         operations, callable,
-        "the app's catalogue and src/shared/contract/ differ: call the domain's `register` in lib.rs"
+        "the app's catalogue and src/shared/contract/ differ: call the domain's `register` in lib.rs, or list the feature in features.rs"
     );
     let in_both: Vec<_> = commands
         .iter()
