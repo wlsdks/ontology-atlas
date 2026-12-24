@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use super::locks::take_the_lock;
+use super::locks::{AnotherGit, LetGo};
 use super::stopped::{press_and_stop, without_own_settings};
 use super::*;
 
@@ -60,11 +60,12 @@ impl Record {
             .push(json!({ "state": state, "args": args, "answer": answer }));
     }
 
-    /// The same for a press in a repository of its own, after `plant`.
-    fn state(&mut self, state: &str, plant: impl FnOnce(&Planted)) {
+    /// The same for a press in a repository of its own, after `plant`, whose answer stands until
+    /// the press has ended.
+    fn state<T>(&mut self, state: &str, plant: impl FnOnce(&Planted) -> T) {
         let planted = changed(&format!("recorded-{}", self.0.len()));
         let shown = planted.shown(&CHANGED);
-        plant(&planted);
+        let _until_answered = plant(&planted);
         self.add(state, &planted, shown, |shown| planted.press(shown));
     }
 }
@@ -87,8 +88,8 @@ fn recorded() -> Vec<Value> {
         planted.hook("pre-commit", format);
     });
     record.state("committed, and another Git holds the index", |planted| {
-        let hook = format!("{format}; {}", take_the_lock(None));
-        planted.hook("pre-commit", &hook);
+        planted.hook("pre-commit", format);
+        AnotherGit::after_the_commit(planted, LetGo::Never)
     });
     let sleep = "echo $$ > .git/hook-pid; exec sleep 600";
     for (state, hook) in [
@@ -113,8 +114,8 @@ fn recorded() -> Vec<Value> {
         planted.hook("pre-commit", refuse);
     });
     record.state("refused, and another Git holds the index", |planted| {
-        let hook = format!("{} {refuse}", take_the_lock(None));
-        planted.hook("pre-commit", &hook);
+        planted.hook("pre-commit", refuse);
+        AnotherGit::after_the_commit(planted, LetGo::Never)
     });
     record.state("refused by signing", |planted| {
         planted.git(&["config", "commit.gpgsign", "true"]);

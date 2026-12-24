@@ -523,14 +523,24 @@ fn while_locked<T>(
     step: impl Fn() -> Result<T, String>,
     is_locked: impl Fn(&Result<T, String>) -> bool,
 ) -> Result<T, String> {
+    again_for(LOCK_PATIENCE, step, is_locked)
+}
+
+/// Tries once more after `patience` too: on a busy computer the first try alone can take that long.
+fn again_for<T>(
+    patience: Duration,
+    step: impl Fn() -> Result<T, String>,
+    is_locked: impl Fn(&Result<T, String>) -> bool,
+) -> Result<T, String> {
     let started = Instant::now();
-    loop {
-        let answer = step();
-        if !is_locked(&answer) || started.elapsed() >= LOCK_PATIENCE {
-            return answer;
-        }
+    let mut answer = step();
+    let mut is_last = false;
+    while is_locked(&answer) && !is_last {
+        is_last = started.elapsed() >= patience;
         std::thread::sleep(LOCK_PAUSE);
+        answer = step();
     }
+    answer
 }
 
 fn is_locked_out(run: &GitRun) -> bool {

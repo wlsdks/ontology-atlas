@@ -1,6 +1,7 @@
 //! A merge that Git stopped, finished through [`commit_stopped_merge`].
 
 use super::hooks::wait_for;
+use super::locks::{AnotherGit, LetGo};
 use super::stopped::without_own_settings;
 use super::*;
 use crate::git::repository_commit::merge::commit_stopped_merge;
@@ -243,9 +244,10 @@ fn a_hook_that_adds_or_edits_a_file_is_named() {
 #[test]
 fn a_lock_that_stays_names_what_is_still_staged() {
     let planted = settled_merge("merge-lock-stays");
-    let take = "(while [ -e .git/index.lock ]; do :; done; : > .git/index.lock) >/dev/null 2>&1 </dev/null &";
-    planted.hook("pre-commit", &format!("{take} exit 1"));
+    planted.hook("pre-commit", "exit 1");
+    let other = AnotherGit::after_the_commit(&planted, LetGo::Never);
     let answer = planted.finish();
+    drop(other);
     assert_eq!(answer["stillStaged"], json!(["edited.txt"]), "{answer}");
     assert!(planted.work.join(".git/MERGE_HEAD").exists());
 }
