@@ -721,7 +721,7 @@ describe('the clock, the lock and the folder', () => {
     const readLines = ledger().read.bind(ledger());
     let isReadable = false;
     ledger().read = async () => {
-      if (!isReadable) throw new Error('rounds-ledger-unreadable');
+      if (!isReadable) throw new Error('vault-record-unreadable');
       return readLines();
     };
     allowHere(recheck);

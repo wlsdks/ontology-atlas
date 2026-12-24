@@ -61,6 +61,7 @@
 //! `{"error":"<code>: <detail>"}` with the text the command fails with. A line that is no request is
 //! answered `request-malformed`, and the next line is read.
 
+use std::collections::BTreeMap;
 use std::io::{self, BufRead, Write};
 use std::sync::mpsc;
 
@@ -74,6 +75,12 @@ use folder_answers::validation::{self, FolderAsked};
 use map_analysis_record::{MapAnalysisShare, widest_share};
 use raw_source_text::{read_source_passage, read_whole_source};
 use serde::{Deserialize, Serialize};
+use vault_records::activity::ActivityLog;
+use vault_records::agent_work::AgentWork;
+use vault_records::collections::CollectionsFile;
+use vault_records::finished_check::FinishedCheckRead;
+use vault_records::heartbeat::HeartbeatRead;
+use vault_records::ledger::RoundsLedger;
 
 use self::after_turn::{Pool, Pools, Reply, Written};
 use self::agent_files::{
@@ -87,8 +94,8 @@ use self::project_source::{
 };
 use self::question_desk::{QuestionDeskRequest, SentDeskFile, question_desk};
 use self::source_text::{
-    SentFile, answer_activity_log, answer_finished_check, answer_heartbeat,
-    answer_map_analysis_record, answer_read, answer_rounds_ledger, answer_search, answer_sent_log,
+    SentFile, answer_analyses, answer_map_analysis_record, answer_read, answer_record,
+    answer_search, answer_sent_log,
 };
 use crate::name_search::{
     HeldSnapshots, NameFilterRequest, RankProjectsRequest, SearchRequest, SimilarTitleRequest,
@@ -134,6 +141,15 @@ enum Request {
     MapAnalysisRecord { bytes: String },
     #[serde(rename = "vault_activity_log")]
     ActivityLog { bytes: String },
+    #[serde(rename = "vault_agent_work")]
+    AgentWork { bytes: String },
+    #[serde(rename = "vault_analyses")]
+    Analyses {
+        /// The text of each file of the archive, by its name.
+        files: BTreeMap<String, String>,
+    },
+    #[serde(rename = "vault_collections")]
+    Collections { bytes: String },
     #[serde(rename = "vault_agent_heartbeat")]
     Heartbeat { bytes: String },
     #[serde(rename = "vault_finished_check")]
@@ -211,7 +227,7 @@ enum Request {
         request: RankDocumentsRequest,
         /// By position written as text: a tagged line reads no number as a key.
         #[serde(default)]
-        files: std::collections::BTreeMap<String, String>,
+        files: BTreeMap<String, String>,
     },
     #[serde(rename = "open_vault_question_desk")]
     QuestionDesk {
@@ -219,7 +235,7 @@ enum Request {
         request: QuestionDeskRequest,
         /// By path, each page and source the app would read.
         #[serde(default)]
-        files: std::collections::BTreeMap<String, SentDeskFile>,
+        files: BTreeMap<String, SentDeskFile>,
     },
     #[serde(rename = "vault_edit_frontmatter")]
     VaultEditFrontmatter(vault_edit::FrontmatterAsked),
@@ -432,10 +448,15 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots, folders: &mut HeldFol
         }
         Ok(Request::SourceSearch { file, needle }) => Reply::Now(answer_search(&file, &needle)),
         Ok(Request::MapAnalysisRecord { bytes }) => Reply::Now(answer_map_analysis_record(&bytes)),
-        Ok(Request::ActivityLog { bytes }) => Reply::Now(answer_activity_log(&bytes)),
-        Ok(Request::Heartbeat { bytes }) => Reply::Now(answer_heartbeat(&bytes)),
-        Ok(Request::FinishedCheck { bytes }) => Reply::Now(answer_finished_check(&bytes)),
-        Ok(Request::RoundsLedger { bytes }) => Reply::Now(answer_rounds_ledger(&bytes)),
+        Ok(Request::AgentWork { bytes }) => Reply::Now(answer_record::<AgentWork>(&bytes)),
+        Ok(Request::Collections { bytes }) => Reply::Now(answer_record::<CollectionsFile>(&bytes)),
+        Ok(Request::Analyses { files }) => Reply::Now(answer_analyses(&files)),
+        Ok(Request::ActivityLog { bytes }) => Reply::Now(answer_record::<ActivityLog>(&bytes)),
+        Ok(Request::Heartbeat { bytes }) => Reply::Now(answer_record::<HeartbeatRead>(&bytes)),
+        Ok(Request::FinishedCheck { bytes }) => {
+            Reply::Now(answer_record::<FinishedCheckRead>(&bytes))
+        }
+        Ok(Request::RoundsLedger { bytes }) => Reply::Now(answer_record::<RoundsLedger>(&bytes)),
         Ok(Request::SentLog { bytes }) => Reply::Now(answer_sent_log(&bytes)),
         Ok(Request::WidestMappedShare { lines }) => answered::<_, &str>(Ok(widest_share(&lines))),
         Ok(Request::Snapshot { bytes, base }) => match STANDARD.decode(bytes) {

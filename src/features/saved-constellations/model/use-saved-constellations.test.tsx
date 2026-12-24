@@ -37,7 +37,7 @@ describe('useSavedConstellations vault scope', () => {
     });
     rerender({ current: secondHandle });
     await waitFor(() => expect(result.current.status).toBe('ready'));
-    first.resolve({ parsed: { status: 'corrupt', raw: '{bad', reason: 'old vault' }, expectedContent: '{bad' });
+    first.resolve({ parsed: { status: 'damaged' }, expectedContent: null });
     await act(async () => { await first.promise; });
     expect(result.current.status).toBe('ready');
     expect(result.current.error).toBeNull();
@@ -99,7 +99,7 @@ describe('useSavedConstellations deletion', () => {
     disk = { ...emptyLibraryCollections(), folders: [set(FIRST, 'First', 0), set(SECOND, 'Second', 1)] };
     mocks.load.mockReset().mockImplementation(async () => ({ parsed: { status: 'ready', value: disk }, expectedContent: JSON.stringify(disk) }));
     mocks.save.mockReset().mockImplementation(async (_handle, read: LibraryCollectionsSnapshot, value: LibraryCollections) => {
-      if (read.expectedContent !== JSON.stringify(disk)) throw new LibraryCollectionsConflictError(JSON.stringify(disk));
+      if (read.expectedContent !== JSON.stringify(disk)) throw new LibraryCollectionsConflictError();
       disk = value;
       return { parsed: { status: 'ready', value }, expectedContent: JSON.stringify(value) };
     });

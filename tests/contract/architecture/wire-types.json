@@ -376,7 +376,6 @@
   "TaggedCommit",
   "TauriDropOffer",
   "TauriInvoke",
-  "TauriLibraryCollectionsWriteResult",
   "TauriSourceDropEvent",
   "TauriSourceImportResult",
   "TauriTextFile",

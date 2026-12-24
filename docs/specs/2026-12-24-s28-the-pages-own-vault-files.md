@@ -511,3 +511,31 @@ failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appe
   - A recheck runs on no unread history. It reads once more, and stays due while that fails.
   - A state of a hidden file goes only forward: a reading that began before the one shown is dropped.
   - A check's result and its counts tell `isFirst`, which the map check gained on main meanwhile.
+- 2026-12-24: S28g, as built: the last files the page parsed.
+  - What was the same for every read is said once. In Rust a file is a type with the trait `VaultRecord`: its
+    path, its largest size, and what its bytes say. `RecordOf` reads it inside the vault, keeps the deadline
+    and holds the one failure code, `vault-record-unreadable`, where each of S28f's three fetches had an enum
+    with its sentences. On the page `toldRecord` gives the answer, `absent`, or `gone` or
+    `unreadable` with the failure's own code, so a screen says that the time was up and not that the file is large; and
+    `fileWord` turns a word of the wire into the file's own, so the two tables of S28f went.
+  - One more such read, counted on the finished check, outside its parser and what the page makes of it:
+    its operation file is 11 lines and was 76; 8 files name it in 13 lines by hand, and it was 17 files in 26;
+    its failure has one shared sentence in each language and had four.
+  - `vault_agent_work` reads `acp-work.jsonl`. The bell now says when that log was not read, as it does for the
+    activity log. The page still writes the log and keeps a newer line by its first bytes, so its own lines
+    begin with `v`.
+    Main took the folder's path (`vaultId`) out of the line meanwhile (`7de6d5861e`). A line with it and one without it are
+    one decision, so a write an older build left pending is ended by this one.
+  - `vault_collections` reads `library-collections.json` with the judge the MCP server has, so the two
+    cannot differ and the test that compared them is gone. Fields this build does not know cross to the page
+    and back, and stay through a save. A file past 1 MiB is damaged, where it was a failed read; the screens
+    say the same. A newer Atlas's file is told as newer past that size too.
+  - `vault_analyses` reads `analyses/` with the MCP server's reader, which moved whole into the crate
+    `analysis-archive-format`. It tells the newest 30 files, as the page did. A file a newer Atlas wrote was
+    counted among the unreadable ones and has a sentence of its own now. A record whose text holds half of
+    a character was read by the page and refused by the MCP server; both refuse it, and no writer makes one.
+  - None of the three can be overwritten when newer: the set file and the work log are guarded at the write
+    since S29, and an analysis is only ever made new.
+  - The test "the page parses no vault file" has no exception but the files of S30 and S19.
+  - How a read that can grow asks for a page is in
+    [persistence](../architecture/detail/persistence.md), "A list asks for a page".

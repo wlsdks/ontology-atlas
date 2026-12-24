@@ -11,6 +11,9 @@ act_door::operations! {
     pub(crate) register for Reads;
     fetch vault_activity_log::VaultActivityLog;
     fetch vault_agent_heartbeat::VaultAgentHeartbeat;
+    fetch vault_agent_work::VaultAgentWork;
+    fetch vault_analyses::VaultAnalyses;
+    fetch vault_collections::VaultCollections;
     fetch vault_finished_check::VaultFinishedCheck;
     fetch vault_rounds_ledger::VaultRoundsLedger;
     fetch vault_removals_told::VaultRemovalsTold;

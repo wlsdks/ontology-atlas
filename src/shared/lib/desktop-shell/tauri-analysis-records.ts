@@ -13,8 +13,3 @@ export async function appendTauriAnalysisRecord(
   if (!canAppendAnalysisRecords()) throw new Error('Analysis archival requires the installed Atlas app.');
   return invoke('append_analysis_record', { rootPath, fileName, content });
 }
-
-export async function readTauriAnalysisRecord(rootPath: string, fileName: string): Promise<string> {
-  if (!canAppendAnalysisRecords()) throw new Error('The native analysis reader is unavailable.');
-  return invoke('read_analysis_record_text', { rootPath, fileName });
-}

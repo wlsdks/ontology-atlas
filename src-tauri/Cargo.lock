@@ -122,6 +122,15 @@ checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 [[package]]
 name = "analysis-archive-format"
 version = "0.1.0"
+dependencies = [
+ "answer-format",
+ "confined-files",
+ "indexmap 2.15.0",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "android_log-sys"
@@ -5311,6 +5320,7 @@ name = "saved-constellations"
 version = "0.1.0"
 dependencies = [
  "answer-format",
+ "atlas-contract",
  "confined-files",
  "serde",
  "serde_json",
@@ -5651,6 +5661,7 @@ name = "site-data"
 version = "0.1.0"
 dependencies = [
  "agent-file-scan",
+ "analysis-archive-format",
  "base64 0.23.1",
  "confined-files",
  "folder-answers",
@@ -7155,9 +7166,11 @@ dependencies = [
 name = "vault-records"
 version = "0.1.0"
 dependencies = [
+ "analysis-archive-format",
  "atlas-contract",
  "confined-files",
  "memchr",
+ "saved-constellations",
  "serde",
  "serde_json",
  "whole-characters",

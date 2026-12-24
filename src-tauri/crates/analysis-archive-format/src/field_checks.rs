@@ -2,11 +2,11 @@
 //! sentence the way the writer names it, so an agent that reads a `problems` row knows which line of
 //! the file to look at.
 
-use analysis_archive_format::is_uuid_v4;
+use crate::record_file_name::is_uuid_v4;
 use indexmap::IndexMap;
 
-use super::record_fault::RecordFault;
-use super::record_value::RecordValue;
+use crate::record_fault::RecordFault;
+use crate::record_value::RecordValue;
 
 pub type Row = IndexMap<String, RecordValue>;
 

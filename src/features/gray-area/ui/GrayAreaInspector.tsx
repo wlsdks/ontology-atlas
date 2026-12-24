@@ -8,6 +8,7 @@ import { useHeldValue } from '@/shared/lib/render-timing/use-presence';
 import { checkGrayAreaEvidence, grayAreaSourceAccessRequired, readGrayAreaEvidence, previewGrayAreaScope, type GrayAreaScopePreview, type GrayAreaSnapshot, type GrayAreaWitness } from '@/shared/lib/project-source/tauri-gray-area';
 import { Button, Chip, CloseButton, Disclosure, RowButton, Surface, buttonVariants, controlClass } from '@/shared/ui';
 import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
+import type { RecordedAnalysis } from '@/shared/contract/vault';
 import { Link } from '@/shared/ui/routing/link';
 import { ArrowRight, Check, ChevronDown, Copy, FileSearch, RefreshCw } from 'lucide-react';
 import { useTranslations } from 'use-intl';
@@ -20,6 +21,8 @@ import { InvestigationResult } from './investigation/InvestigationResult';
 import { LeftOutDocuments } from './LeftOutDocuments';
 import styles from './GrayAreaInspector.module.css';
 import { useInspectorClearance } from './use-inspector-clearance';
+
+const NO_RUNS:readonly RecordedAnalysis[]=[];
 
 export interface GrayAreaSelection { projectSlug: string; projectUid?:string; uids: string[]; label: string; key: string }
 interface Props {
@@ -223,7 +226,7 @@ function Findings({ snapshot,sourceRoot,vaultPath,vaultHandle,onFocus,onPrepare,
             }) : <p className="text-body leading-body text-[color:var(--color-text-tertiary)]">{t('noExactPath')}</p>}
           </div>
           <SourceExcerpt source={witness?.candidateId===candidate.id?witness.source:null} measuredAt={snapshot.measuredAt} onClose={()=>setWitness(null)} onExited={()=>{if(sourceReturn.current?.isConnected)sourceReturn.current.focus();}}/>
-          {projectUid&&history?<InvestigationResult runs={history.runs} snapshot={snapshot} candidate={candidate} projectUid={projectUid} disabled={stale||busy||Boolean(busyConversation)||!onPrepareImprovement||!sourceRoot} onPrepare={(request,row)=>void guarded(()=>onPrepareImprovement?.(request,row,snapshot,sourceRoot!))}/>:null}
+          {projectUid&&history?<InvestigationResult runs={history.kind==='read'?history.runs:NO_RUNS} snapshot={snapshot} candidate={candidate} projectUid={projectUid} disabled={stale||busy||Boolean(busyConversation)||!onPrepareImprovement||!sourceRoot} onPrepare={(request,row)=>void guarded(()=>onPrepareImprovement?.(request,row,snapshot,sourceRoot!))}/>:null}
           <div className="space-y-2" data-testid="gray-area-next-analysis">
             <p className={cn(runtimeLabel||busyConversation?'text-caption text-[color:var(--color-text-secondary)]':'text-body leading-body text-[color:var(--color-text-tertiary)]')}>{busyConversation?t('continuation.busy'):runtimeLabel?t('continuation.transfer',{runtime:runtimeLabel}):t('continuation.agentUnavailable')}</p>
             {runtimeLabel?<p className="text-caption text-[color:var(--color-text-tertiary)]">{t('continuation.modelUnknown')}</p>:null}
@@ -244,7 +247,8 @@ function Findings({ snapshot,sourceRoot,vaultPath,vaultHandle,onFocus,onPrepare,
     {busy ? <p role="status" className="text-caption">{t('checking')}</p> : null}
     {dismissed.size ? <RowButton tone="secondary" hoverSurface="lift" onClick={()=>setDismissed(new Set())}>{t('restore',{count:dismissed.size})}</RowButton> : null}
     <footer className="space-y-2 border-t border-[color:var(--color-divider)] pt-3 text-caption text-[color:var(--color-text-secondary)]">
-      {history?.limited||history?.unavailable?<p role="status">{t('continuation.historyLimited')}</p>:null}
+      {history?.kind==='unreadable'||(history?.kind==='read'&&(history.hasOlder||history.damaged>0))?<p role="status">{t('continuation.historyLimited')}</p>:null}
+      {history?.kind==='read'&&history.newer>0?<p role="status">{t('continuation.historyNewer',{count:history.newer})}</p>:null}
       <p>{t('candidateCoverage',{total:page.total,omitted:page.omitted})}</p>
       <RowButton tone="secondary" hoverSurface="lift" aria-expanded={scopeOpen} onClick={()=>setScopeOpen(!scopeOpen)}><span className="min-w-0 flex-1 break-words">{t('scopeDetails')}</span><ChevronDown size={14} className="shrink-0"/></RowButton>
       <Surface open={scopeOpen} motion="overlay" className="space-y-2">

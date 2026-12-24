@@ -1,8 +1,7 @@
-import type { FindingRule, FinishedCheck, FinishedCheckRead } from '@/shared/contract/vault';
-import { call } from '@/shared/lib/atlas-client/call';
-import type { MapCheckFinding, MapCheckRule } from '@/shared/lib/automations/tauri-map-check';
+import type { FinishedCheck, FinishedCheckRead } from '@/shared/contract/vault';
+import type { MapCheckFinding } from '@/shared/lib/automations/tauri-map-check';
 import { writeAppRecord } from '@/shared/lib/vault-folder/checked-save';
-import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { fileWord, toldRecord } from '@/shared/lib/vault-folder/told-record';
 import { openVaultSidecar } from '@/shared/lib/vault-folder/vault-sidecar';
 
 /**
@@ -15,14 +14,6 @@ const MAP_CHECK_RESULT_FILE = 'map-check-result.json';
 export const MAP_CHECK_RESULT_PATH = `.ontology-atlas/${MAP_CHECK_RESULT_FILE}`;
 /** As many as Rust reads back. */
 export const MAX_KEPT_FINDINGS = 5_000;
-
-/** The rules as the check and its file name them, by the words Rust tells them in. */
-const RULE_TOLD_AS = {
-  'code-changed': 'codeChanged',
-  'cited-file-gone': 'citedFileGone',
-  'names-gone-file': 'namesGoneFile',
-  'description-behind': 'descriptionBehind',
-} as const satisfies Record<FindingRule, MapCheckRule>;
 
 export interface KeptMapCheckFinding extends MapCheckFinding {
   isNew: boolean;
@@ -46,7 +37,7 @@ export function mapCheckReadingOf(told: FinishedCheckRead): MapCheckReading {
     case 'damaged':
       return { status: 'unreadable' };
     case 'finished': {
-      const findings = told.check.findings.map(({ rule, changedAt, ...finding }) => ({ ...finding, rule: RULE_TOLD_AS[rule], date: changedAt }));
+      const findings = told.check.findings.map(({ rule, changedAt, ...finding }) => ({ ...finding, rule: fileWord(rule), date: changedAt }));
       return { status: 'ok', check: { ...told.check, findings } };
     }
   }
@@ -64,10 +55,8 @@ export interface FinishedMapCheckFile {
 export function openFinishedMapCheckFile(handle: FileSystemDirectoryHandle): FinishedMapCheckFile {
   return {
     read: async () => {
-      const vaultPath = getTauriVaultRootPath(handle);
-      if (!vaultPath) return { status: 'none' };
-      const reply = await call('vault_finished_check', { vaultPath });
-      return reply.kind === 'ok' ? mapCheckReadingOf(reply.value) : { status: 'unreadable' };
+      const told = await toldRecord('vault_finished_check', handle);
+      return told.kind === 'gone' || told.kind === 'unreadable' ? { status: 'unreadable' } : mapCheckReadingOf(told);
     },
     replace: async (check) => writeAppRecord(await openVaultSidecar(handle, { create: true }), MAP_CHECK_RESULT_FILE, finishedMapCheckText(check)),
   };

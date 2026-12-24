@@ -37,7 +37,7 @@ it('compares a failure only with the codes its operation can give', async () => 
   // @ts-expect-error a misspelt code
   expect(code === 'sent-log-chagned').toBe(false);
   // @ts-expect-error the code of another operation
-  expect(code === 'activity-log-unreadable').toBe(false);
+  expect(code === 'vault-record-unreadable').toBe(false);
 
   const status = await ask();
   if (status.kind === 'ok') throw new Error('the read was refused');

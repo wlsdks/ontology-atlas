@@ -2,9 +2,16 @@
 //! type and one parser here. None opens a file or asks the time: whoever calls does both.
 
 pub mod activity;
+pub mod agent_work;
+pub mod analyses;
+pub mod collections;
 mod fields;
 pub mod finished_check;
 pub mod heartbeat;
+mod last_lines;
 pub mod ledger;
 pub mod log;
+mod record;
 pub mod sent;
+
+pub use record::VaultRecord;

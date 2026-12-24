@@ -14,7 +14,7 @@ import {
 } from "./source-discovery-rules";
 import type { DiscoverySkipReason } from "../../src/shared/lib/vault-folder/native-vault/source-discovery-protocol";
 import type { NoteVaultPick, NoteVaultScan } from "../../src/shared/lib/vault-folder/native-vault/note-vault-protocol";
-import type { ActivityLog, HeartbeatRead, FinishedCheckRead, RoundsLedger, SentLog } from "../../src/shared/contract/vault";
+import type { Analyses, SentLog } from "../../src/shared/contract/vault";
 import type { Failed } from "../../src/shared/lib/atlas-client/call";
 import type { OperationFakes } from "../helpers/fake-operations";
 import { FIXTURE_VAULT } from "./fixture-vault";
@@ -1041,13 +1041,18 @@ export async function installDesktopRailRuntime(
         const answered = await (window as unknown as { __readSourceText: ReadSourceText }).__readSourceText({ command, content: vault.files[path] });
         return ("ok" in answered ? answered.ok : { refused: answered.error }) as Log;
       };
-      const readRecord = <Read>(command: keyof typeof RECORD_FILES, vaultPath: string) =>
-        readLog<Read | { kind: "absent" }>(command, vaultPath, input.recordFiles[command], { kind: "absent" });
+      const records: OperationFakes = Object.fromEntries((Object.keys(input.recordFiles) as (keyof typeof RECORD_FILES)[])
+        .map((command) => [command, ({ vaultPath }: { vaultPath: string }) => readLog(command, vaultPath, input.recordFiles[command], { kind: "absent" })]));
       const operations: OperationFakes = {
-        vault_activity_log: ({ vaultPath }) => readRecord<ActivityLog>("vault_activity_log", vaultPath),
-        vault_agent_heartbeat: ({ vaultPath }) => readRecord<HeartbeatRead>("vault_agent_heartbeat", vaultPath),
-        vault_finished_check: ({ vaultPath }) => readRecord<FinishedCheckRead>("vault_finished_check", vaultPath),
-        vault_rounds_ledger: ({ vaultPath }) => readRecord<RoundsLedger>("vault_rounds_ledger", vaultPath),
+        ...records,
+        vault_analyses: async ({ vaultPath }) => {
+          const vault = servedAt(vaultPath);
+          if (!vault) return { refused: { code: "vault-missing", class: "outside", retry: { kind: "ask" } } };
+          const archive = ".ontology-atlas/analyses/";
+          const files = Object.fromEntries(Object.entries(vault.files).flatMap(([path, text]) => (path.startsWith(archive) ? [[path.slice(archive.length), text]] : [])));
+          const answered = await (window as unknown as { __readSourceText: ReadSourceText }).__readSourceText({ command: "vault_analyses", files });
+          return ("ok" in answered ? answered.ok : { refused: answered.error }) as Analyses;
+        },
         vault_removals_told: ({ removals }) => {
           const takes = input.removalTakes ?? {};
           const unionOf = (removed: string[], field: "maps" | "codeFolders") => [...new Set(removed.flatMap((path) => takes[path]?.[field] ?? []))].filter((path) => !removed.includes(path));
@@ -1298,18 +1303,12 @@ export async function installDesktopRailRuntime(
               return "ok" in answered ? slow(answered.ok) : Promise.reject(answered.error);
             });
           }
-          // The native answer for a vault that never saved a constellation is `null`
-          // (`read_library_collections` returns `Ok(None)` for an absent sidecar or file).
-          // Left unstubbed it rejected, and every capture through this harness showed the
-          // map's constellation popover in its read-failure state.
-          case "read_library_collections":
-            return slow(files[".ontology-atlas/library-collections.json"] ?? null);
           case "write_library_collections": {
             const key = ".ontology-atlas/library-collections.json";
             const current = files[key] ?? null;
-            if (current !== (args.expectedContent ?? null)) return slow({ written: false, currentContent: current });
+            if (current !== (args.expectedContent ?? null)) return slow(false);
             files[key] = String(args.content);
-            return slow({ written: true, currentContent: files[key] });
+            return slow(true);
           }
           case "hash_vault_files": {
             if (!target) return gone();

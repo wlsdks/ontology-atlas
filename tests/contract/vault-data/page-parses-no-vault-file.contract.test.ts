@@ -15,16 +15,10 @@ const WAITS_FOR_ITS_SLICE: Record<string, { files: string[]; slice: 'S19' | 'S30
   'src/entities/library-round/model/round-record.ts': { files: ['rounds.json', 'map-check-schedule.json'], slice: 'S19' },
   'src/shared/lib/connectors/connector-record.ts': { files: ['connectors.json'], slice: 'S30' },
 };
-/** S29 taught these to keep a newer file; no slice moves them yet. */
-const KEPT_BY_THE_PAGE: Record<string, string> = {
-  'src/entities/analysis-record/model/analysis-record.mts': 'analyses/',
-  'src/entities/library-collection/model/library-collection.ts': 'library-collections.json',
-  'src/shared/lib/meaning-transition/acp-work-receipt.ts': 'acp-work.jsonl',
-};
 /** The agents' own configuration, no file of Atlas's. */
 const AGENT_CONFIGURATION = ['src/entities/vault-session/lib/mcp-json-entry.ts', 'src/entities/vault-session/model/local-vault/vault-sidecars.ts'];
 
-const READS_A_VAULT_FILE = /\b(?:openVaultSidecar|openSharedSidecarFile|readTextFileIfPresent|readTauriLibraryCollections)\(|getDirectoryHandle\(['"]\.ontology-atlas['"]/;
+const READS_A_VAULT_FILE = /\b(?:openVaultSidecar|openSharedSidecarFile|readTextFileIfPresent)\(|getDirectoryHandle\(['"]\.ontology-atlas['"]/;
 const PARSES = /\bJSON\.parse\(/;
 
 const code = (file: string) => blankComments(file, readFileSync(file, 'utf8'));
@@ -47,13 +41,13 @@ function parsersOf(files: readonly string[], textOf: (file: string) => string): 
 
 describe('the page parses no vault file', () => {
   it('but those whose slice is still to come', () => {
-    const named = [...Object.keys(WAITS_FOR_ITS_SLICE), ...Object.keys(KEPT_BY_THE_PAGE), ...AGENT_CONFIGURATION].sort();
+    const named = [...Object.keys(WAITS_FOR_ITS_SLICE), ...AGENT_CONFIGURATION].sort();
     expect(parsersOf(sources, code), 'read it in `src-tauri/crates/vault-records` and ask for it with `call`').toEqual(named);
   });
 
   it('and each of those is a line of the files Atlas writes', () => {
     const written = readFileSync('src-tauri/app-files.toml', 'utf8');
-    const paths = [...Object.values(WAITS_FOR_ITS_SLICE).flatMap(({ files }) => files), 'library-collections.json', 'acp-work.jsonl'];
+    const paths = Object.values(WAITS_FOR_ITS_SLICE).flatMap(({ files }) => files);
     for (const path of paths) expect(written).toContain(`path = "${path}"`);
   });
 

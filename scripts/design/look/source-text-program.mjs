@@ -111,9 +111,17 @@ export const TEXT_COMMANDS = [
 export const RECORD_FILES = {
   vault_activity_log: ".ontology-atlas/activity.jsonl",
   vault_agent_heartbeat: ".ontology-atlas/agent-activity.json",
+  vault_agent_work: ".ontology-atlas/acp-work.jsonl",
+  vault_collections: ".ontology-atlas/library-collections.json",
   vault_finished_check: ".ontology-atlas/map-check-result.json",
   vault_rounds_ledger: ".ontology-atlas/rounds-ledger.jsonl",
 };
+
+/**
+ * @param {string} command
+ * @returns {command is keyof typeof RECORD_FILES}
+ */
+export const isRecordFetch = (command) => Object.hasOwn(RECORD_FILES, command);
 
 let program = null;
 
@@ -160,6 +168,19 @@ export async function documentAnswersIn(files, slug) {
 export async function recordAnswer(command, content) {
   if (content === undefined || content === null) return { kind: "absent" };
   const answered = await askServeProgram({ command, content });
+  if ("error" in answered) throw answered.error;
+  return answered.ok;
+}
+
+export const ANALYSES = ".ontology-atlas/analyses";
+
+/**
+ * What the app answers `vault_analyses` for a folder of these files.
+ * @param {Iterable<readonly [path: string, content: string]>} files
+ */
+export async function analysesAnswer(files) {
+  const records = [...files].filter(([path]) => path.startsWith(`${ANALYSES}/`)).map(([path, content]) => [path.slice(ANALYSES.length + 1), content]);
+  const answered = await askServeProgram({ command: "vault_analyses", files: Object.fromEntries(records) });
   if ("error" in answered) throw answered.error;
   return answered.ok;
 }

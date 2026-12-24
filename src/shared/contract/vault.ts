@@ -3,15 +3,21 @@
 
 export interface VaultOperations {
   /** What agents wrote in a vault, from its activity log. */
-  vault_activity_log: { kind: 'fetch'; input: VaultActivityLogInput; output: ActivityLog; code: 'activity-log-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+  vault_activity_log: { kind: 'fetch'; input: VaultRecordAsked; output: ActivityLog; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** Whether an agent says it is at work in a vault. */
-  vault_agent_heartbeat: { kind: 'fetch'; input: VaultAgentHeartbeatInput; output: HeartbeatRead; code: 'heartbeat-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+  vault_agent_heartbeat: { kind: 'fetch'; input: VaultRecordAsked; output: HeartbeatRead; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
+  /** The writes agents in the app asked for in a vault. */
+  vault_agent_work: { kind: 'fetch'; input: VaultRecordAsked; output: AgentWork; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
+  /** The newest answers agents gave from the map of a vault. */
+  vault_analyses: { kind: 'fetch'; input: VaultRecordAsked; output: Analyses; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
+  /** The concept sets and Library folders a person saved in a vault. */
+  vault_collections: { kind: 'fetch'; input: VaultRecordAsked; output: CollectionsFile; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The last finished map check of a vault. */
-  vault_finished_check: { kind: 'fetch'; input: VaultFinishedCheckInput; output: FinishedCheckRead; code: 'finished-check-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+  vault_finished_check: { kind: 'fetch'; input: VaultRecordAsked; output: FinishedCheckRead; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** What taking folders off the folder list takes with it: which maps lose their code. */
   vault_removals_told: { kind: 'fetch'; input: VaultRemovalsToldInput; output: RemovalsTold; code: 'folder-list-not-read' | 'folder-list-unreadable' };
   /** What ran in a vault, from its rounds ledger. */
-  vault_rounds_ledger: { kind: 'fetch'; input: VaultRoundsLedgerInput; output: RoundsLedger; code: 'rounds-ledger-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+  vault_rounds_ledger: { kind: 'fetch'; input: VaultRecordAsked; output: RoundsLedger; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** What left the computer for a model, from a vault's sent log. */
   vault_sent_log: { kind: 'fetch'; input: VaultSentLogInput; output: SentLog; code: 'sent-log-changed' | 'sent-log-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
 }
@@ -42,7 +48,59 @@ newer: Count,
  */
 damaged: Count, };
 
+/**
+ * The program that runs the agent, `claude-acp`.
+ */
+export type AgentRuntimeId = string;
+
+export type AgentSessionId = string;
+
 export type AgentState = "planning" | "editing" | "verifying" | "blocked" | "complete";
+
+/**
+ * The writes the agents in the app asked for in one vault. The counts are of the whole file.
+ */
+export type AgentWork = { "kind": "absent" } | { "kind": "read",
+/**
+ * The last ones, each as its last line has it, the newest at the end.
+ */
+decisions: Array<WorkDecision>,
+/**
+ * Lines a newer Atlas wrote.
+ */
+newer: Count,
+/**
+ * Lines that do not read.
+ */
+damaged: Count, };
+
+/**
+ * The newest answers of a vault. The counts are of the files read, not of the whole archive.
+ */
+export type Analyses = { "kind": "absent" } | { "kind": "read",
+/**
+ * The newest first.
+ */
+runs: Array<RecordedAnalysis>,
+/**
+ * Whether the archive holds files older than those read.
+ */
+hasOlder: boolean,
+/**
+ * Files a newer Atlas wrote.
+ */
+newer: Count,
+/**
+ * Files that do not read, or no longer hold what they were stamped with.
+ */
+damaged: Count, };
+
+export type AnalysisMode = "meaning" | "architecture";
+
+/**
+ * Where it was asked.
+ */
+export type AnalysisSurface = "map" | "analysis" | "architecture";
 
 /**
  * Folders of the app's list, each by the path its row holds. They are looked up in the grants, and
@@ -73,7 +131,38 @@ export type ChangedSource = { path: string,
  */
 pages: Array<string>, };
 
+export type CollectionFolder = { id: CollectionId, name: string, parentId: CollectionId | null, order: Count,
+/**
+ * What a concept set has more than a folder.
+ */
+constellation: ConstellationFacts | null, other: OtherFields, };
+
+/**
+ * A lowercase UUID.
+ */
+export type CollectionId = string;
+
+export type CollectionItem = { id: CollectionId, folderId: CollectionId | null, order: Count, label: string, target: CollectionTarget, other: OtherFields, };
+
+export type CollectionTarget = { "kind": "source", path: string, other: OtherFields, } | { "kind": "wiki", path: string, other: OtherFields, } | { "kind": "ontology", uid: string, lastKnownPath: string, other: OtherFields, };
+
+export type CollectionsFile = { "kind": "absent" } | { "kind": "blank",
+/**
+ * As it stands in the file, for the save to compare.
+ */
+text: string, } | { "kind": "ready",
+/**
+ * As it stands in the file, for the save to compare.
+ */
+text: string, folders: Array<CollectionFolder>, items: Array<CollectionItem>, other: OtherFields, } | { "kind": "newer" } | { "kind": "unsupported" } | { "kind": "damaged" };
+
 export type ConceptId = string;
+
+export type ConstellationFacts = {
+/**
+ * Why the person collected it.
+ */
+purpose: string | null, createdAt: Moment, updatedAt: Moment, };
 
 /**
  * How many.
@@ -215,6 +304,12 @@ export type Millis = number;
 export type Moment = string;
 
 /**
+ * What another build wrote in a record beside the fields this one knows. The page gives it back as it
+ * is when it saves the record, and reads nothing in it.
+ */
+export type OtherFields = { [field: string]: unknown };
+
+/**
  * A page a pass left as it must not, and what Atlas did with it.
  */
 export type PageUndone = { path: string, reason: UndoReason, key: string | null, action: UndoAction,
@@ -312,6 +407,28 @@ rewritten: Array<string> | null,
  * names them in `rewritten`.
  */
 diskDiffers: Array<string> | null, };
+
+/**
+ * One question and its answer.
+ */
+export type RecordedAnalysis = { id: RecordedAnalysisId, createdAt: Moment, mode: AnalysisMode, scope: RecordedScope, request: RecordedRequest, origin: RecordedOrigin, basis: RecordedBasis,
+/**
+ * In Markdown.
+ */
+answer: string, };
+
+export type RecordedAnalysisId = string;
+
+export type RecordedBasis = { sourceFingerprint: string | null, };
+
+export type RecordedOrigin = { surface: AnalysisSurface, runtimeId: AgentRuntimeId, sessionId: AgentSessionId | null, userEventId: TurnEventId, outcome: TurnOutcome, };
+
+/**
+ * What was asked, whole.
+ */
+export type RecordedRequest = { id: TurnEventId, text: string, };
+
+export type RecordedScope = { projectSlug: string | null, projectUid: string | null, targetSlugs: Array<string>, };
 
 /**
  * What each press asked about would take.
@@ -461,15 +578,18 @@ codeFolders: Array<string>,
  */
 unchecked: boolean, };
 
+/**
+ * A message of the conversation the answer came from.
+ */
+export type TurnEventId = string;
+
+export type TurnOutcome = "completed" | "cancelled" | "failed";
+
 export type UndoAction = "restored" | "removed" | "failed" | "left";
 
 export type UndoReason = "not-draft" | "duplicate-key" | "forbidden-key" | "no-frontmatter" | "unreadable";
 
-export type VaultActivityLogInput = { vaultPath: AskedVault, };
-
-export type VaultAgentHeartbeatInput = { vaultPath: AskedVault, };
-
-export type VaultFinishedCheckInput = { vaultPath: AskedVault, };
+export type VaultRecordAsked = { vaultPath: AskedVault, };
 
 export type VaultRemovalsToldInput = {
 /**
@@ -481,6 +601,31 @@ listed: AskedFolders,
  */
 removals: AskedRemovals, };
 
-export type VaultRoundsLedgerInput = { vaultPath: AskedVault, };
-
 export type VaultSentLogInput = { vaultPath: AskedVault, };
+
+export type Verdict = "allowed" | "rejected";
+
+/**
+ * One write an agent asked for, and what was decided.
+ */
+export type WorkDecision = { id: WorkDecisionId, updatedAt: Moment,
+/**
+ * The program that runs the agent, `claude-acp`.
+ */
+agent: string,
+/**
+ * What the person had asked, cut short.
+ */
+request: string, tool: string, decision: Verdict, result: WorkResult,
+/**
+ * Concepts and relations it would write.
+ */
+items: Count,
+/**
+ * Written without a card, so no person pressed.
+ */
+appliedWithoutReview: boolean, };
+
+export type WorkDecisionId = string;
+
+export type WorkResult = "pending" | "completed" | "failed" | "cancelled" | "not-run";

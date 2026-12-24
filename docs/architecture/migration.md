@@ -199,7 +199,7 @@ make the common case cheap.
 | On Linux, Windows | the same build; the fall-through probe also runs on the Windows runner, whose webview reaches the handler by another path |
 | Size | M |
 
-**S28 is built in six parts**, each shippable alone, in this order. The design, its measurements and what
+**S28 is built in seven parts**, each shippable alone, in this order. The design, its measurements and what
 each part starts red: [the page's own vault files](../specs/2026-12-24-s28-the-pages-own-vault-files.md).
 It moves the reads and the two logs. `connectors.json` waits for S30, and `rounds.json` and
 `map-check-schedule.json` for S19: each is read, changed and written through one parse, so moving the
@@ -268,7 +268,7 @@ read alone would leave two copies of its rule.
 
 | | **S28f. The rounds ledger, the check result and the heartbeat** |
 |---|---|
-| Does | `rounds-ledger.jsonl`, `map-check-result.json` and `agent-activity.json` are read by three fetches; a write over a newer `map-check-result.json` is refused. Adds the test "the page parses no vault file", whose exceptions are the files of S30 and S19 and, listed apart, the three files S29 left with the page: `analyses/`, `library-collections.json` and `acp-work.jsonl`, which wait for a slice |
+| Does | `rounds-ledger.jsonl`, `map-check-result.json` and `agent-activity.json` are read by three fetches; a write over a newer `map-check-result.json` is refused. Adds the test "the page parses no vault file", whose exceptions are the files of S30 and S19; S28g takes the three others it found |
 | Owns | `src-tauri/crates/vault-records/`; `src-tauri/src/vault/{write,newer_sidecars,save_over}.rs`; `src/entities/library-round/model/`; `src/entities/vault-session/model/agent-activity-status.ts` |
 | Needs | S28c |
 | Keeps | each file's bytes and format; the page's writes of them, until S19 and S10 |
@@ -277,6 +277,18 @@ read alone would leave two copies of its rule.
 | Deletes | three page parsers |
 | On Linux, Windows | the same on all three |
 | Size | S |
+
+| | **S28g. The last page reads** |
+|---|---|
+| Does | says once what every read of a vault file shares: `VaultRecord` in Rust, `toldRecord` on the page, one failure code and its sentence. `analyses/`, `library-collections.json` and `acp-work.jsonl` are read by three fetches on it, and the page's parsers of them go. The exceptions of the test "the page parses no vault file" are the files of S30 and S19 |
+| Owns | `src-tauri/crates/{vault-records,analysis-archive-format}/`; `src-tauri/src/vault/record_reads.rs`; `src/shared/lib/vault-folder/told-record.ts`; `src/shared/lib/agent-activity/agent-work.ts` |
+| Needs | S28f |
+| Keeps | each file's bytes and format; the page's writes of them, until S19 and S10; what the MCP server answers |
+| Fails today | the test "the page parses no vault file", with its three exceptions taken off |
+| Rollback | revert |
+| Deletes | the page's three parsers, `read_library_collections`, `read_analysis_record_text`, `name-page.mts` and the test that compared two parsers |
+| On Linux, Windows | the same |
+| Size | M |
 
 | | **S29. A newer file is kept: the owners S25 left** |
 |---|---|
@@ -946,6 +958,8 @@ pass the door (S10).
 - 2026-12-24: S28f, as built, is in the same Revisions, and S28 is done. T22 holds for
   `rounds-ledger.jsonl`, `map-check-result.json` and the source briefing's `llm-audit.jsonl`, so S28 has
   no line in `NO_CASE_YET`. Three files the page parses belong to no slice; its test names them.
+- 2026-12-24: S28g, added after the review of S28f, as built, is in the same Revisions. It takes those three
+  files, and S28 is done with it.
 - 2026-12-24: S05e, as built. The rules stand in `structure_rules`, not in a contract test, because
   the reader of shipped code and the shrinking lists are there. The tree held 69 `mod.rs`, 111
   `#[allow]`, 8 named events and 23 golden switches. R-TEST-10 judges only a `tests/` file with a

@@ -6,13 +6,15 @@
 use std::io::{self, Read};
 
 use atlas_contract::{Millis, Moment, wire};
-use confined_files::{FormatStanding, number_standing, reads_as_newer};
+use confined_files::{FormatStanding, number_standing};
 
+use crate::VaultRecord;
 use crate::fields::{Fields, Word};
+use crate::log::Pass;
+use crate::record::{OneObject, OwnFormat};
 
-pub const HEARTBEAT: &str = "agent-activity.json";
 /// A heartbeat is a few hundred bytes; a larger file is not one.
-const FILE_MAX_BYTES: usize = 1024 * 1024;
+const FILE_MAX_BYTES: u64 = 1024 * 1024;
 const FORMAT: u32 = 1;
 /// A heartbeat nobody renewed for longer says nothing of now. `agent-work-session.ts` ends a silent
 /// session after the same time.
@@ -70,30 +72,23 @@ impl Word for AgentState {
     ];
 }
 
-impl HeartbeatRead {
-    /// Reads a whole file, holding at most [`FILE_MAX_BYTES`] of it.
-    pub fn read(mut from: impl Read) -> io::Result<Self> {
-        let mut text = Vec::new();
-        from.by_ref()
-            .take(FILE_MAX_BYTES as u64 + 1)
-            .read_to_end(&mut text)?;
-        if text.len() <= FILE_MAX_BYTES
-            && let Some(heartbeat) = parse(&text)
-        {
-            return Ok(Self::Written { heartbeat });
-        }
-        Ok(
-            if reads_as_newer(text.as_slice().chain(from), "v", FORMAT)? {
-                Self::Newer
-            } else {
-                Self::Damaged
-            },
-        )
+impl VaultRecord for HeartbeatRead {
+    const FILE: &'static str = "agent-activity.json";
+    const ABSENT: Self = Self::Absent;
+
+    fn read(from: impl Read, _: impl FnMut() -> bool) -> io::Result<Pass<Self>> {
+        let read = OneObject::read(from, FILE_MAX_BYTES, OwnFormat::Number(FORMAT), |text| {
+            Fields::read(text).and_then(parse)
+        })?;
+        Ok(Pass::ToTheEnd(match read {
+            OneObject::Read(heartbeat) => Self::Written { heartbeat },
+            OneObject::Newer => Self::Newer,
+            OneObject::Blank(_) | OneObject::Damaged => Self::Damaged,
+        }))
     }
 }
 
-fn parse(text: &[u8]) -> Option<Heartbeat> {
-    let mut file = Fields::read(text)?;
+fn parse(mut file: Fields) -> Option<Heartbeat> {
     let standing = number_standing(file.get("v"), FORMAT);
     if !matches!(standing, FormatStanding::Own | FormatStanding::Absent) {
         return None;

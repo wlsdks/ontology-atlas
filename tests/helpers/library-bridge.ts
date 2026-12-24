@@ -359,7 +359,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
     return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
   };
 
-  const operation = invokeOf(recordFakes(text), (command, args) => {
+  const operation = invokeOf(recordFakes(text, () => files.keys()), (command, args) => {
     if (TEXT_COMMANDS.includes(command)) return askTextCommand(command, args as JsonRecord);
     if (openVault.answers(command)) return openVault.invoke(command, args);
     return options.fallback?.(command, args as JsonRecord) ?? null;
@@ -503,7 +503,6 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
         mtimes.delete(relative(args.relativePath));
         changed();
         return null;
-      case 'read_library_collections': return text('.ontology-atlas/library-collections.json') ?? null;
       case 'import_source_files': case 'import_offered_sources': {
         const copied = (args.sourcePaths as string[]).map((absolute) => importSource(absolute, 'sources'));
         changed();

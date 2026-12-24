@@ -7,23 +7,18 @@ import { readMcpJson, withoutAtlasEntry, type McpEntryOnDisk } from '../../lib/m
 import { createFile, createFileUnlessThere, openToChange, removeFile, replaceFile } from '@/shared/lib/vault-folder/checked-save';
 import { listTauriVaultLinks } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { folderNameOnDisk, getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { toldRecord } from '@/shared/lib/vault-folder/told-record';
 import {
   ABSENT_MAP_ANALYSIS_RECORD,
   nativeMapAnalysisRecord,
   type MapAnalysisRecordState,
 } from '@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record';
-import { call } from '@/shared/lib/atlas-client/call';
 import { ABSENT_AGENT_ACTIVITY_LOG, type AgentActivityLogRead } from '@/shared/lib/agent-activity/agent-activity-log';
-import {
-  NO_ACP_WORK,
-  readAcpWork,
-  type AcpWork,
-} from '@/shared/lib/meaning-transition/acp-work-receipt';
+import { NO_AGENT_WORK, type AgentWorkRead } from '@/shared/lib/agent-activity/agent-work';
 import { bundledServerLaunch, inspectMcpServerLaunch, type McpServerLaunch } from '@/shared/config';
 import { readBundledMcpServer } from '@/shared/lib/desktop-shell/tauri-bundled-mcp-server';
 import { NO_AGENT_ACTIVITY, agentActivityStatusOf, type AgentActivityStatus } from '../agent-activity-status';
 import {
-  ACP_WORK_RECEIPT_PATH,
   CODEX_CONFIG_PATH,
   MCP_CONFIG_EXAMPLE_PATH,
   MCP_CONFIG_PATH,
@@ -181,11 +176,8 @@ async function readAgentConfigStatus(
 
 /** Not read, it is not known whether an agent is at work: that is no idle vault. */
 async function readAgentActivityStatus(handle: FileSystemDirectoryHandle): Promise<AgentActivityStatus> {
-  const vaultPath = getTauriVaultRootPath(handle);
-  if (!vaultPath) return NO_AGENT_ACTIVITY;
-  const reply = await call('vault_agent_heartbeat', { vaultPath });
-  if (reply.kind === 'ok') return agentActivityStatusOf(reply.value);
-  return reply.failure.code === 'vault-missing' ? NO_AGENT_ACTIVITY : { kind: 'unreadable' };
+  const told = await toldRecord('vault_agent_heartbeat', handle);
+  return told.kind === 'gone' ? NO_AGENT_ACTIVITY : agentActivityStatusOf(told);
 }
 
 /** Leaves out the time the record was read at, which a reread of the same lines changes. */
@@ -211,7 +203,7 @@ export interface VaultSidecarStatuses {
   agentConfigStatus: AgentConfigStatus;
   agentActivityStatus: AgentActivityStatus;
   agentActivityLog: AgentActivityLogRead;
-  acpWork: AcpWork;
+  agentWork: AgentWorkRead;
   mapAnalysisRecord: MapAnalysisRecordState;
 }
 
@@ -221,7 +213,7 @@ const SIDECAR_READERS: {
   agentConfigStatus: readAgentConfigStatus,
   agentActivityStatus: readAgentActivityStatus,
   agentActivityLog: readAgentActivityLog,
-  acpWork: readAcpWorkOf,
+  agentWork: readAgentWork,
   mapAnalysisRecord: readMapAnalysisRecord,
 };
 
@@ -250,11 +242,8 @@ function comparable(status: VaultSidecarStatuses[VaultSidecar] | null | undefine
  * record". The folder still opens either way.
  */
 export async function readAgentActivityLog(handle: FileSystemDirectoryHandle): Promise<AgentActivityLogRead> {
-  const vaultPath = getTauriVaultRootPath(handle);
-  if (!vaultPath) return ABSENT_AGENT_ACTIVITY_LOG;
-  const reply = await call('vault_activity_log', { vaultPath });
-  if (reply.kind === 'ok') return reply.value;
-  return reply.failure.code === 'vault-missing' ? ABSENT_AGENT_ACTIVITY_LOG : { kind: 'unreadable' };
+  const told = await toldRecord('vault_activity_log', handle);
+  return told.kind === 'gone' ? ABSENT_AGENT_ACTIVITY_LOG : told;
 }
 
 /**
@@ -272,9 +261,9 @@ async function readMapAnalysisRecord(handle: FileSystemDirectoryHandle): Promise
   }
 }
 
-async function readAcpWorkOf(handle: FileSystemDirectoryHandle): Promise<AcpWork> {
-  const raw = await readTextFileIfPresent(handle, ACP_WORK_RECEIPT_PATH);
-  return raw ? readAcpWork(raw) : NO_ACP_WORK;
+async function readAgentWork(handle: FileSystemDirectoryHandle): Promise<AgentWorkRead> {
+  const told = await toldRecord('vault_agent_work', handle);
+  return told.kind === 'gone' ? NO_AGENT_WORK : told;
 }
 
 async function writeRootFileIfMissing(

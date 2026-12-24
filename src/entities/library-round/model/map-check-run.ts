@@ -1,21 +1,10 @@
 import type { MapCheckCounts, MapCheckEnd as ToldEnd, MapCheckRun as ToldRun } from '@/shared/contract/vault';
 import { cutText } from '@/shared/lib/cut-text';
 import type { MapCheckRule } from '@/shared/lib/automations/tauri-map-check';
-
-/** The words a line in `rounds-ledger.jsonl` ends with, by the words Rust tells them in. */
-const END_TOLD_AS = {
-  checked: 'checked',
-  'nothing-compared': 'nothingCompared',
-  'no-git': 'noGit',
-  stopped: 'stopped',
-  'over-time': 'overTime',
-  'failed-folder': 'failedFolder',
-  'failed-git': 'failedGit',
-  'failed-record': 'failedRecord',
-} as const satisfies Record<ToldEnd, string>;
+import { type FileWord, fileWord } from '@/shared/lib/vault-folder/told-record';
 
 /** Only `checked` counts: any other end left the last finished check as it was. */
-export type MapCheckEnd = (typeof END_TOLD_AS)[ToldEnd];
+export type MapCheckEnd = FileWord<ToldEnd>;
 export type { MapCheckCounts };
 
 /** What a check that was not recorded has in `detail` when a newer Atlas's result file refused it. */
@@ -23,7 +12,7 @@ export const WRITTEN_BY_NEWER_ATLAS = 'written-by-newer-atlas';
 
 export type MapCheckRun = Omit<ToldRun, 'end'> & { end: MapCheckEnd };
 
-export const mapCheckRunOf = (told: ToldRun): MapCheckRun => ({ ...told, end: END_TOLD_AS[told.end] });
+export const mapCheckRunOf = (told: ToldRun): MapCheckRun => ({ ...told, end: fileWord(told.end) });
 
 /** Concept, rule and path: what makes a finding the same one in two checks. */
 export type MapCheckIdentity = [conceptId: string, rule: MapCheckRule, path: string];

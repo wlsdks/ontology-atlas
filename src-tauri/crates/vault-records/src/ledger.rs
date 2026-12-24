@@ -6,15 +6,15 @@
 use std::io::{self, Read};
 
 use atlas_contract::{ByteSize, Count, Millis, Moment, wire};
-use confined_files::{FormatStanding, number_standing};
 use serde_json::Value;
 
+use crate::VaultRecord;
 use crate::fields::{Fields, Word, unless_empty};
-use crate::log::{LastLines, LogLine, Pass, each_line};
+use crate::last_lines::{LastLines, LogFormat, Written};
+use crate::log::Pass;
 
-pub const ROUNDS_LEDGER: &str = "rounds-ledger.jsonl";
 /// As many lines as the writer keeps; a ledger merged by hand can hold more.
-pub const LINES_TOLD: usize = 500;
+const LINES_TOLD: usize = 500;
 /// The most the lines told may weigh together: 32 KB for each of them.
 const LINES_MAX_BYTES: usize = 16 * 1024 * 1024;
 /// The `v` this build writes.
@@ -445,64 +445,44 @@ enum Entry {
     MapCheck(Box<MapCheckRun>),
 }
 
-enum Parsed {
-    Entry(Entry),
-    Newer,
-    Damaged,
+impl VaultRecord for RoundsLedger {
+    const FILE: &'static str = "rounds-ledger.jsonl";
+    const ABSENT: Self = Self::Absent;
+
+    fn read(from: impl Read, is_out_of_time: impl FnMut() -> bool) -> io::Result<Pass<Self>> {
+        Self::last(from, LINES_TOLD, is_out_of_time)
+    }
 }
 
 impl RoundsLedger {
-    /// Reads a whole ledger and tells its last `most` lines, or fails when they weigh over
-    /// [`LINES_MAX_BYTES`]. O(bytes) time, O([`LINES_MAX_BYTES`] + longest line) memory.
-    pub fn read(
+    fn last(
         from: impl Read,
         most: usize,
         is_out_of_time: impl FnMut() -> bool,
     ) -> io::Result<Pass<Self>> {
-        let mut last = LastLines::of(most, LINES_MAX_BYTES);
-        let (mut newer, mut damaged) = (0_u64, 0_u64);
-        let pass = each_line(from, is_out_of_time, |line| {
-            // The writer replaces the file whole, so a last line without its newline is no line
-            // still being written.
-            let (LogLine::Whole(line) | LogLine::Unended(line)) = line else {
-                damaged += 1;
-                return;
-            };
-            match parse(line) {
-                Parsed::Entry(entry) => last.push(entry, line.len()),
-                Parsed::Newer => newer += 1,
-                Parsed::Damaged => damaged += 1,
-            }
-        })?;
-        if pass == Pass::OutOfTime {
-            return Ok(Pass::OutOfTime);
-        }
-        let (mut passes, mut map_checks) = (Vec::new(), Vec::new());
-        for entry in last.whole()? {
-            match entry {
-                Entry::Pass(pass) => passes.push(*pass),
-                Entry::MapCheck(run) => map_checks.push(*run),
-            }
-        }
-        Ok(Pass::ToTheEnd(Self::Read {
-            passes,
-            map_checks,
-            newer: Count::of(newer),
-            damaged: Count::of(damaged),
-        }))
-    }
-}
-
-fn parse(line: &[u8]) -> Parsed {
-    let Some(line) = Fields::read(line) else {
-        return Parsed::Damaged;
-    };
-    match number_standing(line.get("v"), FORMAT) {
-        FormatStanding::Own => entry(line).map_or(Parsed::Damaged, Parsed::Entry),
-        FormatStanding::Newer => Parsed::Newer,
-        FormatStanding::Absent | FormatStanding::Older | FormatStanding::NotANumber => {
-            Parsed::Damaged
-        }
+        let format = LogFormat {
+            own: FORMAT,
+            written: Written::Whole,
+            most,
+            max_bytes: LINES_MAX_BYTES,
+        };
+        Ok(
+            LastLines::read(from, format, is_out_of_time, entry)?.map(|last| {
+                let (mut passes, mut map_checks) = (Vec::new(), Vec::new());
+                for entry in last.entries {
+                    match entry {
+                        Entry::Pass(pass) => passes.push(*pass),
+                        Entry::MapCheck(run) => map_checks.push(*run),
+                    }
+                }
+                Self::Read {
+                    passes,
+                    map_checks,
+                    newer: last.newer,
+                    damaged: last.damaged,
+                }
+            }),
+        )
     }
 }
 

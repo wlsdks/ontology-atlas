@@ -161,8 +161,7 @@ const EDITS: [Edit; 9] = [
                 None,
                 "{\"mine\": true}".into(),
             ))?;
-            let answer = serde_json::to_value(&written).map_err(|error| error.to_string())?;
-            if answer["written"] == true {
+            if written {
                 Ok(String::new())
             } else {
                 Err("another list is there".into())

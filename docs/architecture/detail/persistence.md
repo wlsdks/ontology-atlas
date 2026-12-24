@@ -182,13 +182,32 @@ again.
 a text that would replace a newer set file or leave out a newer line (`vault/newer_sidecars.rs`). It
 refuses the same way to replace or remove a newer `map-check-result.json`, read at the rename. The
 fold of `map-analysis.jsonl` keeps every newer line, whatever its caps. The records under `analyses/`
-and `meaning-transitions/` are made once and never replaced; a newer one is refused as such on read.
+and `meaning-transitions/` are made once and never replaced; a newer analysis is counted apart from
+the damaged ones, and a newer meaning transition is refused as such on read.
 An artifact names no format: its name is the digest of its bytes, so other bytes there are refused.
 
 **A list asks for a page.** A fetch of a file that grows, a log or a folder of records, answers a page
 the screen names, and never the whole file or a fixed count for every caller. The rounds ledger is not
 the pattern to copy: it gives up to 500 whole lines to a runner above every screen, which needs each
 schedule's last run, and past 16 MiB it fails. Its sentence says that the file may be too large.
+
+How such a fetch is written:
+
+- **Its input** names how many rows the screen shows and `before`, an optional cursor. Rust sets the most
+  it gives, so a page asks for no whole file.
+- **Its answer** holds the rows, the newest first, and `older`, the cursor of the next page, or `null` at the
+  beginning of the file. For a log the cursor is the byte offset of the oldest line told and a digest of that
+  line. If the line at the offset is another one, because a writer cut the log, the answer is `moved` and the
+  screen asks for its first page again. For a folder of records the cursor is the name of the oldest file told.
+- **The log is read backwards from its end**, in blocks, until the rows are full. The size of the file then
+  costs nothing and refuses nothing; only one line past its limit is damaged.
+- **A count of the whole file is a question of its own**, asked by the one screen that shows it. A page's
+  `newer` and `damaged` are those of the lines read for it.
+- **A runner above every screen asks its own question**: for the ledger, the last run of each schedule and
+  what a recheck compares with. It does not take a screen's page and search in it.
+
+`vault_analyses` is the first step of this: it reads 30 files whatever the folder holds and answers
+`hasOlder`, and no screen asks for more yet. The sent log and the ledger still give a fixed count.
 
 **Half a character is still a record.** The page and other JavaScript programs can write `\ud83d`, half
 of a UTF-16 pair, which `serde_json` refuses with the whole line. A reader of such a file, those of
@@ -227,6 +246,7 @@ are written; these break the kind they belong to and change in the slice named:
 | `llm-audit.jsonl` | log | its reader counts the lines of another `v` and the screen says how many (S28d); its writer only appends, and a request's end is a line that names it (S28e) | met |
 | `workshop-cleanup.log` | log | today's act log has no format and no reader; the act log replaces it, and the first build with the act log reads the old file once into it as settled lines | S10 |
 | `rounds-ledger.jsonl`, `map-check-result.json`, `agent-activity.json` | log, record, scratch | Rust reads them (S28f): the newer lines of the ledger are counted, a newer check or heartbeat answers `newer`, and a screen says so. The page writes them; a write or a removal over a newer check is refused | met; the writing moves with S19 and S10 |
+| `analyses/`, `library-collections.json`, `acp-work.jsonl` | record, record, log | Rust reads them (S28g): newer records and lines are counted, a newer set file answers `newer`, and a screen says so. The page writes them; a write over a newer set file, or one that leaves out a newer line, is refused | met; the writing moves with S19 and S10 |
 | `connectors.json`, `rounds.json`, `map-check-schedule.json` | record | written and parsed by the page, each with its own version rule (`src/shared/lib/connectors/connector-store.ts:2-5`), against "the page reads no note" | `connectors.json` S30; `rounds.json` and `map-check-schedule.json` S19 |
 
 A file the list does not name yet is named by S04, which writes `app-files.toml` from today's write

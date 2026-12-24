@@ -4,10 +4,11 @@ use atlas_contract::{Budget, Fetches, Halt};
 use serde_json::json;
 
 use super::super::asked_page_tests::{Page, with_record};
-use super::{ActivityLogFailure, VaultActivityLog};
+use super::VaultActivityLog;
 use crate::test_folder::TestFolder;
 use crate::vault::grants::EnforcedScope;
 use crate::vault::reads::Reads;
+use crate::vault::record_reads::RecordFailure;
 
 const LOG: &str = "vault_activity_log";
 
@@ -77,7 +78,7 @@ fn each_failure_says_who_can_act_and_whether_to_ask_again() {
     std::fs::create_dir_all(vault.join(".ontology-atlas/activity.jsonl")).unwrap();
     assert_eq!(
         page.failure_of(LOG, &vault),
-        json!({ "code": "activity-log-unreadable", "class": "outside", "retry": { "kind": "ask" } })
+        json!({ "code": "vault-record-unreadable", "class": "outside", "retry": { "kind": "ask" } })
     );
     std::fs::remove_dir_all(&vault).unwrap();
     assert_eq!(
@@ -92,7 +93,7 @@ fn a_log_not_read_in_time_is_late_and_gives_no_count() {
     with_log(&vault, &format!("{OWN}\n"));
     let _scope = EnforcedScope::granting(std::slice::from_ref(&*vault));
     let input = serde_json::from_value(json!({ "vaultPath": vault.to_path_buf() })).unwrap();
-    let read: Result<_, Halt<ActivityLogFailure>> =
+    let read: Result<_, Halt<RecordFailure>> =
         Fetches::<VaultActivityLog>::fetch(&Reads, input, &Budget::of(std::time::Duration::ZERO));
     assert_eq!(read, Err(Halt::Late));
 }

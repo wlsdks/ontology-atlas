@@ -4,7 +4,7 @@ use super::{LINES_TOLD, RoundsLedger};
 use crate::log::Pass;
 
 fn read(ledger: &str) -> Value {
-    match RoundsLedger::read(ledger.as_bytes(), LINES_TOLD, || false).expect("reads") {
+    match RoundsLedger::last(ledger.as_bytes(), LINES_TOLD, || false).expect("reads") {
         Pass::ToTheEnd(ledger) => serde_json::to_value(ledger).expect("writes"),
         Pass::OutOfTime => panic!("the time was never up"),
     }
@@ -186,13 +186,13 @@ fn a_ledger_longer_than_the_writer_keeps_is_told_from_its_end_and_a_heavy_one_is
     assert_eq!(passes[0]["id"], "5");
 
     let heavy: String = (0..20).map(|id| line(id, &"a".repeat(900_000))).collect();
-    let refused = RoundsLedger::read(heavy.as_bytes(), LINES_TOLD, || false);
+    let refused = RoundsLedger::last(heavy.as_bytes(), LINES_TOLD, || false);
     assert!(refused.is_err(), "an answer of 18 MB crossed");
 }
 
 #[test]
 fn a_ledger_not_read_to_its_end_in_time_gives_no_count() {
-    let pass = RoundsLedger::read(&b"broken\n"[..], LINES_TOLD, || true).expect("reads");
+    let pass = RoundsLedger::last(&b"broken\n"[..], LINES_TOLD, || true).expect("reads");
     assert_eq!(pass, Pass::OutOfTime);
 }
 

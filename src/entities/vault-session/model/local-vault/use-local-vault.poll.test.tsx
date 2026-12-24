@@ -39,7 +39,7 @@ import { recordAnswer } from '../../../../../scripts/design/look/source-text-pro
 
 /** A folder that holds no record, but for those `told` answers. */
 const answers = (told: OperationFakes = {}) =>
-  invokeOf({ vault_activity_log: () => ({ kind: 'absent' }), vault_agent_heartbeat: () => ({ kind: 'absent' }), ...told }, () => undefined);
+  invokeOf({ vault_activity_log: () => ({ kind: 'absent' }), vault_agent_heartbeat: () => ({ kind: 'absent' }), vault_agent_work: () => ({ kind: 'absent' }), ...told }, () => undefined);
 const heartbeatOf = (written: object) => recordAnswer('vault_agent_heartbeat', JSON.stringify(written)) as Promise<HeartbeatRead>;
 
 const folder = {

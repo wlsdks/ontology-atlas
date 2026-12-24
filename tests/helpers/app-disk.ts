@@ -32,9 +32,7 @@ export interface AppDisk {
 
 const ROOT = '/vault';
 const COLLECTIONS = '.ontology-atlas/library-collections.json';
-const ANALYSES = '.ontology-atlas/analyses';
 const MIB = 1024 * 1024;
-const MAX_ANALYSIS_RECORD_BYTES = 2_000_000;
 
 /** `fakes` answers an operation in place of the record the folder holds. */
 export function openAppDisk(files: Record<string, string | Uint8Array> = {}, fakes: OperationFakes = {}): AppDisk {
@@ -105,28 +103,15 @@ export function openAppDisk(files: Record<string, string | Uint8Array> = {}, fak
         return askTextCommand(command, args);
       case 'vault_edit_check_text':
         return args.text;
-      // src-tauri/src/vault/library_collections.rs:read_library_collections
-      case 'read_library_collections': {
-        const saved = held.get(COLLECTIONS);
-        if (!saved) return null;
-        if (saved.bytes.length > MIB) throw new Error('collection preferences exceed the 1 MiB limit');
-        return new TextDecoder().decode(saved.bytes);
-      }
       // src-tauri/src/vault/library_collections.rs:write_library_collections_blocking
       case 'write_library_collections': {
         const content = String(args.content);
         if (new TextEncoder().encode(content).length > MIB) throw new Error('library collection preferences exceed the 1 MiB limit');
         const saved = held.get(COLLECTIONS);
         const current = saved ? new TextDecoder().decode(saved.bytes) : null;
-        if (current !== (args.expectedContent ?? null)) return { written: false, currentContent: current };
+        if (current !== (args.expectedContent ?? null)) return false;
         write(COLLECTIONS, content);
-        return { written: true, currentContent: content };
-      }
-      // src-tauri/src/analysis_archive.rs:read_analysis_record_text
-      case 'read_analysis_record_text': {
-        const { bytes } = find(`${ANALYSES}/${String(args.fileName)}`);
-        if (bytes.length > MAX_ANALYSIS_RECORD_BYTES) throw new Error('analysis record is not a bounded regular file');
-        return new TextDecoder().decode(bytes);
+        return true;
       }
       default:
         throw new Error(`unexpected command: ${command}`);
@@ -136,7 +121,7 @@ export function openAppDisk(files: Record<string, string | Uint8Array> = {}, fak
     const file = held.get(path);
     return file && new TextDecoder().decode(file.bytes);
   };
-  const reads = invokeOf({ ...recordFakes(recordText), ...fakes }, (command, args) => answer(command, String((args as { relativePath?: string }).relativePath ?? ''), args as Record<string, unknown>));
+  const reads = invokeOf({ ...recordFakes(recordText, () => held.keys()), ...fakes }, (command, args) => answer(command, String((args as { relativePath?: string }).relativePath ?? ''), args as Record<string, unknown>));
   const invoke = async (command: string, args: Record<string, unknown> = {}) => {
     const path = String(args.relativePath ?? '');
     hook?.({ command, path });

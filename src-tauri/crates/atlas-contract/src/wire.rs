@@ -91,6 +91,33 @@ quantity! {
     Millis
 }
 
+/// What another build wrote in a record beside the fields this one knows. The page gives it back as it
+/// is when it saves the record, and reads nothing in it.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(type = "{ [field: string]: unknown }")
+)]
+pub struct OtherFields(serde_json::Map<String, serde_json::Value>);
+
+impl OtherFields {
+    /// Those of `record` that are none of `known`.
+    pub fn beside(known: &[&str], record: &serde_json::Map<String, serde_json::Value>) -> Self {
+        let others = record
+            .iter()
+            .filter(|(name, _)| !known.contains(&name.as_str()));
+        Self(
+            others
+                .map(|(name, value)| (name.clone(), value.clone()))
+                .collect(),
+        )
+    }
+}
+
+impl WireOutput for OtherFields {}
+impl Definite for OtherFields {}
+
 /// A moment, told as RFC 3339 in UTC to the millisecond, `2026-12-24T07:13:54.567Z`; its field ends
 /// in `At`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

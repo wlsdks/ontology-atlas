@@ -4,15 +4,14 @@
 use std::io::{self, Read};
 
 use atlas_contract::{Count, Moment, wire};
-use confined_files::{FormatStanding, number_standing};
-use serde::Deserialize;
-use serde_json::Value;
 
-use crate::log::{LastLines, LogLine, Pass, each_line, fields_of};
+use crate::VaultRecord;
+use crate::fields::Fields;
+use crate::last_lines::{LastLines, LogFormat, Written};
+use crate::log::Pass;
 
-pub const ACTIVITY_LOG: &str = "activity.jsonl";
 /// As many entries as the bell's inbox and *Needs you* look back over.
-pub const ENTRIES_SHOWN: usize = 50;
+const ENTRIES_SHOWN: usize = 50;
 /// The most the lines of the entries told may weigh together. The longest line the server writes, for a
 /// batch of 50 relations with a reason of 300 characters each, is about 60 KB, so fifty of them fit.
 const ENTRIES_MAX_BYTES: usize = 4 * 1024 * 1024;
@@ -48,102 +47,55 @@ pub enum ActivityLog {
     },
 }
 
+impl VaultRecord for ActivityLog {
+    const FILE: &'static str = "activity.jsonl";
+    const ABSENT: Self = Self::Absent;
+
+    fn read(from: impl Read, is_out_of_time: impl FnMut() -> bool) -> io::Result<Pass<Self>> {
+        Self::last(from, ENTRIES_SHOWN, is_out_of_time)
+    }
+}
+
 impl ActivityLog {
-    /// Reads a whole log and keeps the last `most` entries, or fails when they weigh over
-    /// [`ENTRIES_MAX_BYTES`]: a shorter list would not say what it lacks. O(bytes) time,
-    /// O([`ENTRIES_MAX_BYTES`] + longest line) memory.
-    pub fn read(
+    fn last(
         from: impl Read,
         most: usize,
         is_out_of_time: impl FnMut() -> bool,
     ) -> io::Result<Pass<Self>> {
-        let mut last = LastLines::of(most, ENTRIES_MAX_BYTES);
-        let (mut newer, mut damaged) = (0_u64, 0_u64);
-        let pass = each_line(from, is_out_of_time, |line| {
-            let (read, weight) = match line {
-                LogLine::Whole(line) => (parse(line), line.len()),
-                LogLine::TooLong => (Parsed::Damaged, 0),
-                LogLine::Unended(line) => match parse(line) {
-                    // It is still being written, so it is no damage.
-                    Parsed::Damaged => return,
-                    whole => (whole, line.len()),
-                },
-            };
-            match read {
-                Parsed::Entry(entry) => last.push(entry, weight),
-                Parsed::Newer => newer += 1,
-                Parsed::Damaged => damaged += 1,
-            }
-        })?;
-        match pass {
-            Pass::OutOfTime => Ok(Pass::OutOfTime),
-            Pass::ToTheEnd(()) => Ok(Pass::ToTheEnd(Self::Read {
-                entries: last.whole()?.collect(),
-                newer: Count::of(newer),
-                damaged: Count::of(damaged),
-            })),
-        }
+        let format = LogFormat {
+            own: FORMAT,
+            written: Written::LineByLine,
+            most,
+            max_bytes: ENTRIES_MAX_BYTES,
+        };
+        Ok(
+            LastLines::read(from, format, is_out_of_time, entry)?.map(|last| Self::Read {
+                entries: last.entries,
+                newer: last.newer,
+                damaged: last.damaged,
+            }),
+        )
     }
 }
 
-enum Parsed {
-    Entry(ActivityEntry),
-    Newer,
-    Damaged,
-}
-
-/// The fields of a line, whatever each holds: a newer format may keep a name and change its value.
-#[derive(Deserialize)]
-#[serde(default)]
-#[derive(Default)]
-struct Line {
-    v: Option<Value>,
-    at: Value,
-    tool: Value,
-    target: Value,
-    summary: Value,
-    agent: Value,
-    why: Value,
-}
-
-fn parse(line: &[u8]) -> Parsed {
-    let Some(line) = fields_of::<Line>(line) else {
-        return Parsed::Damaged;
-    };
-    match number_standing(line.v.as_ref(), FORMAT) {
-        FormatStanding::Own => entry(line).map_or(Parsed::Damaged, Parsed::Entry),
-        FormatStanding::Newer => Parsed::Newer,
-        FormatStanding::Absent | FormatStanding::Older | FormatStanding::NotANumber => {
-            Parsed::Damaged
-        }
-    }
-}
-
-fn entry(line: Line) -> Option<ActivityEntry> {
+fn entry(mut line: Fields) -> Option<ActivityEntry> {
     Some(ActivityEntry {
-        at: line.at.as_str().and_then(Moment::parse)?,
-        tool: text(line.tool).unwrap_or_default(),
-        target: text(line.target).unwrap_or_default(),
-        summary: text(line.summary)?,
-        agent: text(line.agent),
-        why: text(line.why),
+        at: line.moment("at")?,
+        tool: line.text("tool").unwrap_or_default(),
+        target: line.text("target").unwrap_or_default(),
+        summary: line.text("summary")?,
+        agent: line.text("agent"),
+        why: line.text("why"),
     })
-}
-
-fn text(value: Value) -> Option<String> {
-    match value {
-        Value::String(text) => Some(text),
-        _ => None,
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     fn read(log: &str, most: usize) -> Value {
-        match ActivityLog::read(log.as_bytes(), most, || false).expect("reads") {
+        match ActivityLog::last(log.as_bytes(), most, || false).expect("reads") {
             Pass::ToTheEnd(log) => serde_json::to_value(log).expect("writes"),
             Pass::OutOfTime => panic!("the time was never up"),
         }
@@ -243,7 +195,7 @@ mod tests {
         );
 
         let heavy = line(&"a".repeat(900_000)).repeat(10);
-        let refused = ActivityLog::read(heavy.as_bytes(), ENTRIES_SHOWN, || false);
+        let refused = ActivityLog::last(heavy.as_bytes(), ENTRIES_SHOWN, || false);
         assert!(refused.is_err(), "an answer of 9 MB crossed");
 
         let since = heavy + &own;
@@ -261,7 +213,7 @@ mod tests {
         for cut in 0..line.len() {
             let mut log = format!("{line}\n").into_bytes();
             log.extend_from_slice(&line.as_bytes()[..cut]);
-            let told = ActivityLog::read(log.as_slice(), 50, || false).expect("reads");
+            let told = ActivityLog::last(log.as_slice(), 50, || false).expect("reads");
             let Pass::ToTheEnd(ActivityLog::Read {
                 entries,
                 newer,
@@ -282,7 +234,7 @@ mod tests {
 
     #[test]
     fn a_log_not_read_to_its_end_in_time_gives_no_count() {
-        let pass = ActivityLog::read(&b"broken\n"[..], 50, || true).expect("reads");
+        let pass = ActivityLog::last(&b"broken\n"[..], 50, || true).expect("reads");
         assert_eq!(pass, Pass::OutOfTime);
     }
 }

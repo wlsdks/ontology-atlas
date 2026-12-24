@@ -1,10 +1,14 @@
 use serde_json::{Value, json};
 
 use super::HeartbeatRead;
+use crate::VaultRecord;
+use crate::log::Pass;
 
 fn read(text: &str) -> Value {
-    let read = HeartbeatRead::read(text.as_bytes()).expect("reads");
-    serde_json::to_value(read).expect("writes")
+    match HeartbeatRead::read(text.as_bytes(), || false).expect("reads") {
+        Pass::ToTheEnd(read) => serde_json::to_value(read).expect("writes"),
+        Pass::OutOfTime => panic!("the time was never up"),
+    }
 }
 
 fn heartbeat() -> Value {

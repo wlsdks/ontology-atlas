@@ -619,7 +619,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     agentConfigStatus: state.agentConfigStatus,
     agentActivityStatus: state.agentActivityStatus,
     agentActivityLog: state.agentActivityLog,
-    acpWork: state.acpWork,
+    agentWork: state.agentWork,
     mapAnalysisRecord: state.mapAnalysisRecord,
     /** The bundled example is open, read only; see `openExample`. */
     example: state.example,

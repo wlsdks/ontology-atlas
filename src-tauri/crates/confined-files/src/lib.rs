@@ -122,7 +122,7 @@ pub use stable_read::{
 };
 pub use stored_format::{
     FormatStanding, format_standing, frontmatter_tag_is_newer, json_tag_is_newer, number_standing,
-    reads_as_newer, tag_standing, written_by_newer_atlas,
+    reads_as_newer, reads_as_newer_tag, tag_standing, written_by_newer_atlas,
 };
 pub use stored_record::{Kept, StoredError, StoredRecord, read_stored, replace_stored};
 pub use temporary_name::{

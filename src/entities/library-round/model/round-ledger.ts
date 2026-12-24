@@ -7,10 +7,9 @@ import type {
   RecheckConcept as ToldConcept,
   RecheckRecord as ToldRecord,
 } from '@/shared/contract/vault';
-import { call } from '@/shared/lib/atlas-client/call';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 import { retryOnceIfChanged } from '@/shared/lib/vault-folder/checked-save';
-import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { toldRecord } from '@/shared/lib/vault-folder/told-record';
 import { type SidecarFile, openSharedSidecarFile } from '@/shared/lib/vault-folder/sidecar-file';
 
 import { type MapCheckLedgerLine, type MapCheckRun, mapCheckRunOf } from './map-check-run';
@@ -115,10 +114,8 @@ export function createRoundLedger(file: SidecarFile, ask: () => Promise<RoundsLe
 
 export function createVaultRoundLedger(handle: FileSystemDirectoryHandle): RoundLedger {
   return createRoundLedger(openSharedSidecarFile(handle, ROUNDS_LEDGER_FILE), async () => {
-    const vaultPath = getTauriVaultRootPath(handle);
-    if (!vaultPath) return { kind: 'absent' };
-    const reply = await call('vault_rounds_ledger', { vaultPath });
-    if (reply.kind === 'ok') return reply.value;
-    throw codedFailure(reply.failure.code);
+    const told = await toldRecord('vault_rounds_ledger', handle);
+    if (told.kind === 'gone' || told.kind === 'unreadable') throw codedFailure(told.code);
+    return told;
   });
 }

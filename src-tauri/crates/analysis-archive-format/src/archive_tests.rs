@@ -1,11 +1,11 @@
 //! The archive against records the app's own writer made (`fixtures/`), and against the files a
 //! vault from Git or a sync client can hold: cut short, too large, linked, copied twice.
 
-use analysis_archive_format::{ARCHIVE_FOLDER, MAX_RECORD_BYTES};
+use crate::archive_place::{ARCHIVE_FOLDER, MAX_RECORD_BYTES};
 use serde::Serialize;
 
-use super::analysis_archive::{AnalysisArchive, ArchiveError};
-use super::record_text::parse_record;
+use crate::analysis_archive::{AnalysisArchive, ArchiveError};
+use crate::record_text::parse_record;
 
 const RUN: &str = include_str!("fixtures/run-written-by-the-app.txt");
 const REVIEW: &str = include_str!("fixtures/review-written-by-the-app.txt");
@@ -198,7 +198,7 @@ fn a_record_cut_short_or_over_the_byte_limit_is_refused_by_name_and_leaves_the_o
 
 #[test]
 fn a_record_of_a_newer_atlas_is_said_to_be_one_and_never_reads_as_damage() {
-    let newer = include_str!("../../../../tests/fixtures/format-plus-one/analysis-record.md");
+    let newer = include_str!("../../../tests/fixtures/format-plus-one/analysis-record.md");
     let id = "95f4ba81-41f7-483b-a617-2a4be815be32";
     let vault = tempfile::tempdir().expect("temp dir");
     plant(&vault, &format!("2026-09-05T08-00-00-000Z-{id}.md"), newer);
@@ -274,6 +274,10 @@ fn a_link_where_the_archive_or_a_record_belongs_reads_nothing_outside_the_vault(
 }
 
 #[cfg(unix)]
+#[expect(
+    clippy::disallowed_types,
+    reason = "a test alone makes the pipe, with the system's own mkfifo"
+)]
 #[test]
 fn a_pipe_at_a_record_name_is_refused_and_never_holds_the_call() {
     let vault = app_vault();

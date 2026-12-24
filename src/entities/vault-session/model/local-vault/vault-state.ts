@@ -1,5 +1,5 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
-import { NO_ACP_WORK, type AcpWork } from '@/shared/lib/meaning-transition/acp-work-receipt';
+import { NO_AGENT_WORK, type AgentWorkRead } from '@/shared/lib/agent-activity/agent-work';
 import { ABSENT_AGENT_ACTIVITY_LOG, type AgentActivityLogRead } from '@/shared/lib/agent-activity/agent-activity-log';
 import { ABSENT_MAP_ANALYSIS_RECORD, type MapAnalysisRecordState } from '@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record';
 import type { VaultManifest } from '@/entities/docs-vault';
@@ -36,7 +36,7 @@ export interface State {
   agentConfigStatus: AgentConfigStatus | null;
   agentActivityStatus: AgentActivityStatus;
   agentActivityLog: AgentActivityLogRead;
-  acpWork: AcpWork;
+  agentWork: AgentWorkRead;
   /** `.ontology-atlas/map-analysis.jsonl`, which only the MCP server writes. */
   mapAnalysisRecord: MapAnalysisRecordState;
   fileHandles: Map<string, FileSystemFileHandle>;
@@ -66,7 +66,7 @@ export function withArrivedPart(s: State, partialTotal: number): State {
     agentConfigStatus: null,
     agentActivityStatus: NO_AGENT_ACTIVITY,
     agentActivityLog: ABSENT_AGENT_ACTIVITY_LOG,
-    acpWork: NO_ACP_WORK,
+    agentWork: NO_AGENT_WORK,
     mapAnalysisRecord: ABSENT_MAP_ANALYSIS_RECORD,
     fileHandles: new Map(),
     imageHandles: new Map(),
@@ -82,7 +82,7 @@ export function emptyState(status: Status = 'idle'): State {
     agentConfigStatus: null,
     agentActivityStatus: NO_AGENT_ACTIVITY,
     agentActivityLog: ABSENT_AGENT_ACTIVITY_LOG,
-    acpWork: NO_ACP_WORK,
+    agentWork: NO_AGENT_WORK,
     mapAnalysisRecord: ABSENT_MAP_ANALYSIS_RECORD,
     fileHandles: new Map(),
     imageHandles: new Map(),
