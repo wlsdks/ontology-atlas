@@ -9,8 +9,6 @@ export interface OutlineHeading {
   slug: string;
   text: string;
   depth: number;
-  occurrence: number;
-  duplicate: boolean;
 }
 
 export interface DocReadingOutlineRailProps {

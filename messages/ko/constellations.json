@@ -17,7 +17,6 @@
   "missing": "확인 불가",
   "purposeUnknown": "목적을 적지 않음",
   "focus": "이 묶음만 보기",
-  "clearFocus": "개념 묶음만 보기 해제",
   "clearFocusNamed": "{name}만 보기 해제",
   "prepare": "에이전트에게 묻기",
   "prepareNamed": "{name}: 에이전트에게 묻기",

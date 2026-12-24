@@ -5,7 +5,7 @@ status: current
 area: library
 stores: wiki/answers/
 contract_version: 1
-enforced_by: [src/features/library/lib/questions/answer-revision.ts]
+enforced_by: [src/features/library/lib/questions/answer-revision.ts, src-tauri/crates/folder-answers/src/library/answer_reviews.rs]
 ---
 
 # Retained answers and explicit revisions
@@ -24,10 +24,11 @@ not approved ontology meaning or a verified statement. `source_hash` remains
 `unmeasured` when the answer has no validated source-read receipt. A passive file
 observation is stored separately and never clears that uncertainty.
 
-The screen distinguishes changed cited originals, missing cited originals, new
-originals outside the recorded scope, unmeasured versions, and no byte change
-since observation. New originals are candidates for consideration, not proven
-semantic dependencies of every question.
+A saved answer asks for a review when a source it cites changed or is gone, when
+a wiki page it links was written again, or when a source that came or changed
+since is about its question by the folder's own word search. Rust decides it
+(`answer_reviews.rs`), and a source words cannot judge counts as being about it.
+Such a source is a candidate for consideration, not a proven dependency.
 
 ## Markdown record
 
@@ -66,19 +67,20 @@ claim an in-app full-text viewer for every source format.
 2. The agent returns a proposal. Automatic wiki-write permission is suspended
    during that refresh. Retained answer paths also require review during ordinary
    source compilation; the compile brief reports affected answers separately.
-3. The person compares previous text and proposed text, source-list changes,
-   and removed/reworded lines. Narrow screens switch between the two texts.
-4. The app rechecks the previous text and observed original bytes, then exclusively
-   creates a fresh Markdown file. Existing paths are never overwritten. A failed
-   comparison stays visible for correction/retry.
+3. The band over the answer names the source that was read and puts the first
+   sentence of the earlier answer and of the new one together; the whole of
+   either opens in the same reader. The draft is on no disk: it lives until the
+   person takes or refuses it, or quits the app.
+4. On one press the app rechecks the previous text and observed original bytes,
+   then exclusively creates a fresh Markdown file. Existing paths are never
+   overwritten. A refused save stays in the band with its reason.
 5. A post-create recheck can require further review. This is not an atomic
    transaction over every original and page. The new draft is retained rather
    than deleted, and its recorded observations allow later re-evaluation.
 
-There is no unguarded deletion Undo for a revision: a later human edit must not be
-removed by a stale success notification. Original answer filing retains its
-existing behavior. Reading and comparing history does not require a new model
-call. Starting a refresh does, and the action names the agent request explicitly.
+Undo deletes the new file only while it still holds the text Atlas wrote, so a
+later edit is never removed; the earlier answer is current again and the draft
+waits as before. Reading history does not require a new model call. Starting a refresh does, and the action names the agent request explicitly.
 
 Refresh reuses the existing runtime permissions; it does not create a read-only
 filesystem sandbox. The app withholds automatic approval for permission requests

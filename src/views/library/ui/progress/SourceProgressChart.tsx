@@ -59,7 +59,7 @@ export function SourceProgressChart({
 }: {
   progress: SourceProgress;
   intro: boolean;
-  /** False while a first open's count waits to begin; the draw-in holds on its first frame with it. */
+  /** False while a first open waits for its count; the draw-in holds on its first frame with it. */
   started: boolean;
   reduced: boolean;
   locale: string;
@@ -109,7 +109,7 @@ export function SourceProgressChart({
     fillRef.current?.setAttribute("d", fill);
     if (dotRef.current) dotRef.current.style.transform = `translate(${boxWidth - INSET_RIGHT}px, ${lastY}px)`;
   }, []);
-  useBandMotion(shares, { intro: false, reduced }, (drawn) => draw(drawn, width));
+  useBandMotion(shares, reduced, (drawn) => draw(drawn, width));
   // A resize redraws what is on screen; it does not move a value.
   useLayoutEffect(() => draw(drawnRef.current, width), [draw, width]);
 
@@ -119,7 +119,6 @@ export function SourceProgressChart({
         date: pointDate(focusPoint, progress.unit, locale),
         count: focusPoint.count,
         total,
-        percent: total === 0 ? 0 : Math.floor((focusPoint.count * 100) / total),
       })
     : null;
   const plotWidth = Math.max(1, width - INSET_RIGHT);

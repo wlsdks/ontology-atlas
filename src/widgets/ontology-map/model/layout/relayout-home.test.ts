@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createHomeSpring, isHomeSpringConverged, stepHomeSpring } from "./relayout-home";
+import { createHomeGlide, createHomeSpring, isHomeSpringConverged, stepHomeGlide, stepHomeSpring } from "./relayout-home";
 
 /**
  * Auto-arrange springs each displaced node back to its `homeX`/`homeY` with the
@@ -43,5 +43,16 @@ describe("stepHomeSpring / isHomeSpringConverged", () => {
       expect(distance).toBeLessThanOrEqual(previousDistance + 1e-9);
       previousDistance = distance;
     }
+  });
+});
+
+describe("stepHomeGlide", () => {
+  it("reaches home in 360 ms and never passes it", () => {
+    const { glide } = createHomeGlide(100, 0, 1_000);
+    const xs = [1_000, 1_090, 1_180, 1_270, 1_360, 1_400].map((now) => stepHomeGlide(glide!, 0, 0, now).x.value);
+    expect(xs[0]).toBe(100);
+    expect(xs.slice(-2)).toEqual([0, 0]);
+    expect(xs).toEqual(xs.toSorted((a, b) => b - a));
+    expect(isHomeSpringConverged(stepHomeGlide(glide!, 0, 0, 1_360), 0, 0, 0.5)).toBe(true);
   });
 });

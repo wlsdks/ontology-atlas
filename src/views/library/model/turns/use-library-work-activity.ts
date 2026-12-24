@@ -10,6 +10,7 @@ import {
   clearLibraryWork,
   completeLibraryWork,
   completedAcpReadEvent,
+  acpStepResult,
   libraryWorkErrorEvent,
   libraryWorkEventFromAcpSnapshot,
   libraryWorkEventFromLocalSnapshot,
@@ -17,6 +18,7 @@ import {
   successfulLocalWriteEvents,
 } from "@/features/library";
 import type { AcpEvent, AcpTurnActivity, AcpTurnToolActivity } from "@/features/acp-session";
+import { observeWritingResult, observeWritingWork } from "../../lib/compile/writing-run";
 import { useObservedWikiWork } from "../../lib/wiki/use-observed-wiki-work";
 import { useLibraryAgent } from "../../lib/agent/use-library-agent";
 
@@ -42,11 +44,12 @@ export function useLibraryWorkActivity({
       const event = snapshot
         ? libraryWorkEventFromAcpSnapshot(snapshot, nativeVaultRootPath, Date.now())
         : null;
+      observeWritingWork(workVaultScope, event);
       setLibraryWorkActivity((current) =>
         event ? beginLibraryWork(current, event) : clearLibraryWork(current),
       );
     },
-    [nativeVaultRootPath],
+    [nativeVaultRootPath, workVaultScope],
   );
   const localToolActivity = agent.localCompile.toolActivity;
   const localWorkInScope = agent.localCompile.originVaultScope === workVaultScope;
@@ -55,7 +58,9 @@ export function useLibraryWorkActivity({
   const handleTerminalToolObservation = useCallback((event: Extract<AcpEvent, { kind: "tool" }>) => {
     const receipt = completedAcpReadEvent(event, nativeVaultRootPath, Date.now());
     if (receipt) setLibraryWorkActivity((current) => completeLibraryWork(current, receipt));
-  }, [nativeVaultRootPath]);
+    const step = acpStepResult(event, nativeVaultRootPath);
+    if (step) observeWritingResult(workVaultScope, step);
+  }, [nativeVaultRootPath, workVaultScope]);
   /*
    * The local agent reports its work only as state (`agent.localCompile`). Each report is folded into
    * the activity in the render that first reads it, React's "adjusting state when a prop changes", so

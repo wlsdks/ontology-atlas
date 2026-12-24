@@ -1,11 +1,11 @@
 import type { DialChordLight, Point } from "../../dial/dial-shapes";
+import { restingLineShare } from "../arrival/arrival-plan";
 import { FLAT_LINE_BITS } from "../attention";
 import { directItemId, type FlatGraphCluster, type FlatGraphItem } from "../flat-graph-shapes";
-import { bowPastHub } from "../line-bow";
 import { arcPathInto, graphDiscRadiusPx, litLineTrimsInto, smoothstep, sunk, type RestArc } from "../marks";
 import type { GraphMotion } from "../motion";
 import { endAtFar } from "./exit-tags";
-import { hueOf, loadMarkInk, ownerInkShare, ownerStepBack, loadGlowShare, screenOf, fanShare, alongSpoke, screenAt, onScreen, discRadius, dotRadius, segmentOnScreen, lensHidden } from "./place";
+import { hueOf, loadMarkInk, inkOf, ownerInkShare, ownerStepBack, loadGlowShare, screenOf, fanShare, alongSpoke, screenAt, onScreen, discRadius, dotRadius, segmentOnScreen, lensHidden } from "./place";
 import { crowdClear } from "./push-crowd";
 import { DOT_ALPHA, DRAWN_INK, ROOM_GONE_PX, ROOM_WHOLE_PX, type Disc, type Segment, type Arc, LINE_KINDS, REST_ARC, type Light, segments, dots, discs, glows, lights, arcMarks, chordPool, alphaCache, frameChords, shownElements, cacheFor, L, F as frameState, movedRoom, scratch } from "./state";
 
@@ -62,14 +62,15 @@ function crowdKept(d: Disc): number {
 }
 
 /** A glow under one disc of the hovered or selected set, no wider for a crowd-shrunk disc than its size carries; the rest picture draws none. */
-export function addGlow(d: Disc, isProject: boolean): void {
+export function addGlow(d: Disc, ofProject: boolean): void {
   const { P, growth } = F;
-  if (isProject) scratch[0] = F.projectShare;
+  // Of several projects the one in focus is lit with its own; one alone has no lit set, only its share.
+  if (ofProject && F.model.projects.length === 1) scratch[0] = F.projectShare;
   else loadGlowShare(d.id);
   // A domain's glow goes out while a concept of its own is selected, so the light gathers on the selection.
-  const share = scratch[0]! * (!isProject && F.model.domainById.has(d.id) ? 1 - ownerStepBack(d.id) : 1);
+  const share = scratch[0]! * (!ofProject && F.model.domainById.has(d.id) ? 1 - ownerStepBack(d.id) : 1);
   if (share <= DRAWN_INK) return;
-  const halo = isProject ? P.projectGlowPx * growth : F.model.domainById.has(d.id) ? P.domainGlowPx * growth : d.r + P.capGlowPx * growth * crowdKept(d);
+  const halo = ofProject ? P.projectGlowPx * growth : F.model.domainById.has(d.id) ? P.domainGlowPx * growth : d.r + P.capGlowPx * growth * crowdKept(d);
   const focusGain = d.focus ? FOCUS_GLOW_ALPHA / P.glowAlpha : 1;
   const alpha = Math.min(1, P.glowAlpha * focusGain) * d.ink * d.ink * share;
   const g = glows.take();
@@ -90,6 +91,7 @@ function segmentBetween(a: Point, b: Point, ink: string, toElement: boolean): Se
   s.ink = ink;
   s.toElement = toElement;
   s.spoke = false;
+  s.joins = 0;
   return s;
 }
 
@@ -121,6 +123,23 @@ export function titleState(id: string): Disc["state"] {
   return F.evidence?.stateOf(id) === "stale" ? "stale" : "current";
 }
 
+/**
+ * The line from one of several projects to a domain: `held` for one it holds, else one it lists and
+ * another project holds. It sinks with whichever end sinks. O(1).
+ */
+export function planMembership(projectId: string, domainId: string, held: boolean, share: number): void {
+  // While the folder is read its projects can stand before their domains do.
+  if (F.contextMode || share <= DRAWN_INK || !F.layout.positions.has(domainId)) return;
+  const projectAt = screenOf(projectId);
+  const at = screenOf(domainId);
+  if ( !segmentOnScreen(projectAt, at)) return;
+  const s = segmentBetween(projectAt, at, F.tokens.inks.name, false);
+  s.joins = held ? 1 : 2;
+  s.alpha = (held ? F.P.linkDomainAlpha : F.P.linkListedAlpha) * share * Math.min(inkOf(projectId), inkOf(domainId)) * restingLineShare(domainId);
+  L.segments.add(s);
+  F.lineKinds |= FLAT_LINE_BITS.projects;
+}
+
 /** One domain's disc, its capability discs and links, and any element fan that draws. O(members). */
 export function planCluster(c: FlatGraphCluster, projectAt: Point | null, projectInk: number): void {
   const { P, attention, contextMode } = F;
@@ -133,7 +152,7 @@ export function planCluster(c: FlatGraphCluster, projectAt: Point | null, projec
   const ink = scratch[0]!;
   if (projectAt && !contextMode && F.projectShare > DRAWN_INK && segmentOnScreen(projectAt, at)) {
     const s = segmentBetween(projectAt, at, F.tokens.inks.project, false);
-    const alpha = P.linkDomainAlpha * F.projectShare * Math.min(ink, projectInk);
+    const alpha = P.linkDomainAlpha * F.projectShare * Math.min(ink, projectInk) * restingLineShare(c.domainId);
     if (s.alpha !== alpha) s.alpha = alpha;
     L.segments.add(s);
   }
@@ -170,7 +189,7 @@ export function planCluster(c: FlatGraphCluster, projectAt: Point | null, projec
         s.x0 = at.x + ((itemAt.x - at.x) / apart) * rimPx;
         s.y0 = at.y + ((itemAt.y - at.y) / apart) * rimPx;
       }
-      const alpha = P.linkCapAlpha * Math.min(ink, itemInk);
+      const alpha = P.linkCapAlpha * Math.min(ink, itemInk) * restingLineShare(it.id);
       if (s.alpha !== alpha) s.alpha = alpha;
       L.segments.add(s);
     }
@@ -251,7 +270,7 @@ function planElements(it: FlatGraphItem, itemAt: Point, hue: string): void {
         s.y1 = itemAt.y + (elementAt.y - itemAt.y) * end;
       }
       const restAlpha = it.direct ? P.linkCapAlpha : P.linkElementAlpha;
-      const alpha = (restAlpha + (P.fanSpokeAlpha - restAlpha) * fanned) * Math.min(itemInk, elementInk) * shown;
+      const alpha = (restAlpha + (P.fanSpokeAlpha - restAlpha) * fanned) * Math.min(itemInk, elementInk) * shown * restingLineShare(elementId);
       if (s.alpha !== alpha) s.alpha = alpha;
       L.segments.add(s);
     }
@@ -379,7 +398,7 @@ export function focusLinks(motion: GraphMotion): void {
     const spoke = alongSpoke(line.from, line.to);
     const ring = spoke ? P.selectedRingGapPx + P.selectedRingPx : 0;
     const ownsFrom = spoke && F.model.capabilityById.has(line.from) && fanShare(line.to) > 0;
-    const mark = arcMark(a, b, spoke ? 0 : betweenDomains ? bowPastHub(a, b, 1, F.hub, P.lineBow) : P.lineBow, LINE_TRIMS[0]! + (ownsFrom ? ring : 0), LINE_TRIMS[1]! + (spoke && !ownsFrom ? ring : 0), width, P.lineAlpha * (lift ?? 1), false, 0, kind);
+    const mark = arcMark(a, b, spoke ? 0 : betweenDomains ? F.bows.of(line.key, a, b) : P.lineBow, LINE_TRIMS[0]! + (ownsFrom ? ring : 0), LINE_TRIMS[1]! + (spoke && !ownsFrom ? ring : 0), width, P.lineAlpha * (lift ?? 1), false, 0, kind);
     if (!mark) continue;
     const { a: start, b: end } = mark.path;
     if (reach * Math.hypot(end.x - start.x, end.y - start.y) * devicePxPerCss < 1) continue;
@@ -413,7 +432,7 @@ export function restLine(arc: RestArc, share: number): Arc | null {
   if (!a || !b) return null;
   litLineTrimsInto(LINE_TRIMS, "needs", discRadius(arc.from), discRadius(arc.to), P);
   const width = Math.min(P.lineTaperMaxPx, P.lineTaperPx + P.lineTaperGainPx * (arc.count - 1));
-  const mark = arcMark(a, b, bowPastHub(a, b, 1, F.hub, P.lineBow), LINE_TRIMS[0]!, LINE_TRIMS[1]!, width, P.restLineAlpha * share, false, 0, REST_ARC);
+  const mark = arcMark(a, b, F.bows.of(arc.lineKey, a, b), LINE_TRIMS[0]!, LINE_TRIMS[1]!, width, P.restLineAlpha * share, false, 0, REST_ARC);
   if (!mark) return null;
   mark.key = arc.lineKey;
   return mark;

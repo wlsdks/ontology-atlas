@@ -1,7 +1,7 @@
 import type { useTranslations } from "use-intl";
 
 import type { LibrarySourceRow } from "@/entities/docs-vault";
-import type { AnswerObservation } from "@/features/library";
+import type { AnswerReview } from "@/shared/lib/open-vault/library-protocol";
 import { citedFileName } from "@/shared/lib/library/citation-words";
 
 type LibraryT = ReturnType<typeof useTranslations<"library">>;
@@ -13,10 +13,10 @@ export function compileLine(batch: readonly LibrarySourceRow[], t: LibraryT): st
 }
 
 /** What it shows for a request to write a saved answer again: the files that made it due, or its question. */
-export function answerRefreshLine(question: string, observation: AnswerObservation | null, t: LibraryT): string {
+export function answerRefreshLine(question: string, asks: AnswerReview | null, t: LibraryT): string {
   for (const [files, one, many] of [
-    [observation?.added ?? [], "request.answerNew", "request.answerNewMany"],
-    [observation?.changed ?? [], "request.answerChanged", "request.answerChangedMany"],
+    [asks?.arrived ?? [], "request.answerNew", "request.answerNewMany"],
+    [asks?.changed ?? [], "request.answerChanged", "request.answerChangedMany"],
   ] as const) {
     if (files.length === 1) return t(one, { name: citedFileName(files[0]!, []) });
     if (files.length > 1) return t(many, { count: files.length });

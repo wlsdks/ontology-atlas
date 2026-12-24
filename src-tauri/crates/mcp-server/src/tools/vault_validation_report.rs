@@ -17,7 +17,7 @@ use vault_document::{Issue, LoadedDocument, ReferenceIndex};
 use vault_validation::{
     EvidenceDrift, EvidenceHistory, ProblemList, SummaryFreshness, ValidationFrame, collect_issues,
     evidence_drift, evidence_drift_root_missing, list_problems, path_drift,
-    path_drift_root_missing, path_drift_unchecked, raw_source_kind_issues, summary_freshness,
+    path_drift_root_missing, path_drift_unchecked, raw_source_issues, summary_freshness,
 };
 
 use super::import_scan_target::ScanTarget;
@@ -198,7 +198,7 @@ fn checks_of(
                 reads: &nothing_read,
             }),
             place,
-            raw_source_kind_issues(root),
+            raw_source_issues(root),
         )));
     }
     let survey = disk.map(|_| survey_from_disk(context, target, &[]));
@@ -211,7 +211,7 @@ fn checks_of(
             .as_ref()
             .map(|_| context.source_reads().reads_under(target.source_root())),
         survey,
-        raw_sources: raw_source_kind_issues(root),
+        raw_sources: raw_source_issues(root),
     };
     Ok(context
         .kept_checks()

@@ -8,7 +8,8 @@ import type { LibrarySourceRow } from "@/entities/docs-vault";
 import type { LibraryUiModel } from "@/features/library";
 
 import en from "../../../../messages/en.json";
-import { SourcesOverview, type SourcePick, type SourcesNextBatch } from "../index";
+import { SourcesOverview, type SourcePick } from "../index";
+import type { SourcesNextBatch } from "./SourcesOverview";
 
 /** Sources by path, and whether each has its page. */
 type Pile = Readonly<Record<string, "page" | "waiting">>;
@@ -38,8 +39,8 @@ interface Drawn {
   batch?: (sources: readonly LibrarySourceRow[]) => SourcesNextBatch;
 }
 
-const nextBatch = (sources: readonly LibrarySourceRow[], running: ReadonlySet<string> = new Set()): SourcesNextBatch =>
-  ({ next: sources.filter((source) => source.needsCompile).slice(0, 10), running, rest: 0 });
+const nextBatch = (sources: readonly LibrarySourceRow[]): SourcesNextBatch =>
+  ({ next: sources.filter((source) => source.needsCompile).slice(0, 10), rest: 0 });
 
 let renders = 0;
 
@@ -75,7 +76,7 @@ async function overview(pile: Pile, drawn: Drawn = {}) {
   const view = render(<Harness model={result.current} {...drawn} />);
   const answered = async () => {
     await waitFor(() => expect(tables()).toBeGreaterThan(0));
-    await act(async () => { await open.ask({ asks: "folders-alike", key: "", table: { grouping: null, hasReadAll: true, writing: [], sort: { column: "name", descending: false }, pick: null, waitingNamed: 0 } }); });
+    await act(async () => { await open.ask({ asks: "folders-alike", key: "", table: { grouping: null, hasReadAll: true, sort: { column: "name", descending: false }, pick: null, waitingNamed: 0 } }); });
   };
   await answered();
   return async (next: Pile, nextDrawn: Drawn = {}) => {
@@ -102,13 +103,31 @@ const rowOf = (name: string) => screen.getAllByTestId("sources-row").find((eleme
 afterEach(cleanup);
 
 describe("SourcesOverview", () => {
-  it("names the real folder on a first day with one file directly in sources/", async () => {
-    await overview({ "sources/q4-planning-notes.md": "waiting" });
+  it("groups nothing for a few sources in one folder, and does for more of them or for a second folder", async () => {
+    const update = await overview(folder("only", 2, 8));
+    expect(screen.queryByTestId("sources-meta")).toBeNull();
+    expect(screen.queryAllByTestId("sources-row")).toHaveLength(0);
+    await update({ ...folder("only", 2, 8), ...folder("other", 0, 1) });
+    await waitFor(() => expect(rowNames()).toEqual(["only", "other"]));
+    cleanup();
+    await overview(folder("only", 0, 11));
+    expect(rowNames()).toHaveLength(1);
+  });
+
+  it("says in each row how many of its sources have a page, not a percent", async () => {
+    await overview({ ...folder("a", 1, 2), ...folder("b", 2, 0) });
+    expect(rowOf("a").textContent).toContain("1");
+    expect(within(rowOf("b")).getByTestId("sources-row-pages").textContent).toBe("2");
+    expect(screen.getByTestId("sources-overview").textContent).not.toContain("%");
+  });
+
+  it("names the real folder on a first day with files directly in sources/", async () => {
+    await overview(Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`sources/note-${i}.md`, "waiting" as const])));
     expect(rowNames()).toEqual(["sources"]);
     expect(screen.queryByText(en.library.sourcesHome.topLevel)).toBeNull();
     expect(screen.getByTestId("sources-group-folder").getAttribute("aria-checked")).toBe("true");
     expect(screen.getByTestId("sources-recent-steps")).toBeTruthy();
-    expect(screen.getByTestId("sources-meta").textContent).toBe("1 folder · 1 source");
+    expect(screen.getByTestId("sources-meta").textContent).toBe("1 folder · 11 sources");
   });
 
   it("asks for a coding agent before the press while the write button waits for one", async () => {
@@ -119,12 +138,6 @@ describe("SourcesOverview", () => {
     expect(firstStep()).toContain(beforeAction(steps.connectThenPress));
     await update({ "sources/fees.csv": "waiting" });
     expect(firstStep()).not.toContain(beforeAction(steps.connectThenPress));
-  });
-
-  it("tells nobody to press while the agent writes, and says how many are still to be written", async () => {
-    await overview(folder("queue", 0, 6), { batch: (rows) => ({ next: rows, running: new Set(rows.map((row) => row.path)), rest: 0 }) });
-    expect(screen.queryByTestId("sources-recent-steps")).toBeNull();
-    expect(screen.getByTestId("sources-panel").textContent).toContain("6 sources are still to be written.");
   });
 
   it("draws no empty panel once nothing is left to write: the band says so", async () => {
@@ -190,20 +203,10 @@ describe("SourcesOverview", () => {
     expect(rowNames()).toEqual(["a", "b"]);
   });
 
-  it("keeps an alike row's key and place when a batch pulls one of its folders out", async () => {
-    const sources: Pile = Object.assign({}, ...["z1", "z2", "z3", "z4", "z5", "z6"].map((name) => folder(name, 0, 3)), ...["a1", "a2", "a3", "a4", "a5"].map((name) => folder(name, 0, 2)));
-    const update = await overview(sources);
-    const before = screen.getAllByTestId("sources-row").map((element) => `${element.getAttribute("data-key")}#${element.getAttribute("aria-rowindex")}`);
-    await update(sources, { batch: (rows) => nextBatch(rows, new Set(["sources/z1/doc-0.md"])) });
-    await waitFor(() => expect(rowNames().at(-1)).toBe("z1"));
-    const after = screen.getAllByTestId("sources-row").map((element) => `${element.getAttribute("data-key")}#${element.getAttribute("aria-rowindex")}`);
-    expect(after.slice(0, before.length)).toEqual(before);
-  });
-
   it("fades a row that leaves where it was, hidden from assistive technology", async () => {
-    const sources = { ...folder("a", 0, 2), ...folder("b", 0, 1) };
+    const sources = { ...folder("a", 0, 12), ...folder("b", 0, 1) };
     const update = await overview(sources);
-    await update(folder("a", 0, 2));
+    await update(folder("a", 0, 12));
     const leaving = await screen.findByTestId("sources-row-leaving");
     expect(leaving.getAttribute("aria-hidden")).toBe("true");
     expect(leaving.style.translate).toBe("0px 48px");
@@ -232,11 +235,11 @@ describe("SourcesOverview", () => {
   });
 
   it("says once that a picked folder left, and clears that line on the next pick", async () => {
-    const sources = { ...folder("a", 0, 2), ...folder("b", 0, 1) };
+    const sources = { ...folder("a", 0, 12), ...folder("b", 0, 1) };
     const update = await overview(sources);
     fireEvent.click(rowOf("b"));
     await waitFor(() => expect(rowOf("b").hasAttribute("data-picked")).toBe(true));
-    await update(folder("a", 0, 2));
+    await update(folder("a", 0, 12));
     expect(await screen.findByTestId("sources-pick-gone")).toBeTruthy();
     fireEvent.click(rowOf("a"));
     fireEvent.keyDown(window, { key: "Escape" });
@@ -246,20 +249,11 @@ describe("SourcesOverview", () => {
   it("lists Next to write in the batch's order and moves up by one when a file gets its page", async () => {
     const files = folder("queue", 0, 11);
     const first = Object.keys(files).sort();
-    const update = await overview(files, { batch: (rows) => ({ next: rows.slice(0, 10), running: new Set(), rest: 1 }) });
+    const update = await overview(files, { batch: (rows) => ({ next: rows.slice(0, 10), rest: 1 }) });
     const listed = () => screen.getAllByTestId("sources-panel-file").map((element) => element.getAttribute("title"));
     expect(listed()).toEqual(first.slice(0, 10));
-    await update({ ...files, [first[0]!]: "page" }, { batch: (rows) => ({ next: rows.slice(1, 11), running: new Set(), rest: 0 }) });
+    await update({ ...files, [first[0]!]: "page" }, { batch: (rows) => ({ next: rows.slice(1, 11), rest: 0 }) });
     expect(listed()).toEqual(first.slice(1, 11));
-  });
-
-  it("tints the file being written and passes a reading scan down its sheet, saying so to a screen reader", async () => {
-    await overview(folder("queue", 0, 3), { batch: (rows) => ({ next: rows, running: new Set([rows[0]!.path]), rest: 0 }) });
-    const [reading, waiting] = screen.getAllByTestId("sources-panel-file");
-    expect(reading!.getAttribute("data-writing")).toBe("true");
-    expect(reading!.querySelector(".motion-sheet-scan")).not.toBeNull();
-    expect(reading!.textContent).toContain(en.library.sourcesHome.writing);
-    expect(waiting!.querySelector(".motion-sheet-scan")).toBeNull();
   });
 
   it("shares one row among five alike folders", async () => {

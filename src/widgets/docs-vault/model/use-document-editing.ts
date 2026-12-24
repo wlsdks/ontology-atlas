@@ -1,6 +1,6 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
-import { keepEditorMode, wasLeftWriting } from '../lib/editor/editor-place';
+import { endAskToWrite, isAskedToWrite, keepEditorMode, wasLeftWriting } from '../lib/editor/editor-place';
 
 /**
  * Whether the document on screen is being read or written, for every screen that opens one. Opening
@@ -23,7 +23,7 @@ export function useDocumentEditing({ vaultScope, slug, canEdit }: {
   if (scope?.slug !== slug || scope.canEdit !== canEdit || scope.vaultScope !== vaultScope) {
     setScope({ slug, canEdit, vaultScope });
     const opensToWrite = slug !== null && canEdit &&
-      (writeOnOpen === slug || (window.location.hash === '' && wasLeftWriting(vaultScope, slug)));
+      (writeOnOpen === slug || isAskedToWrite(slug) || (window.location.hash === '' && wasLeftWriting(vaultScope, slug)));
     setEditingNow(opensToWrite);
     setOpenAtLine(null);
     if (writeOnOpen === slug) {
@@ -31,6 +31,11 @@ export function useDocumentEditing({ vaultScope, slug, canEdit }: {
       setWriteOnOpen(null);
     }
   }
+  useEffect(() => {
+    if (slug === null || (isAskedToWrite(slug) && !editing)) return;
+    if (isAskedToWrite(slug)) keepEditorMode(vaultScope, slug, true);
+    endAskToWrite();
+  }, [editing, slug, vaultScope]);
   const setEditing = useCallback((next: boolean, line: number | null = null) => {
     if (slug !== null) keepEditorMode(vaultScope, slug, next);
     setOpenAtLine(next ? line : null);

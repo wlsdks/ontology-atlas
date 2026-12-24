@@ -41,7 +41,7 @@ function stepCount(step: number): number {
 function emptyDialModel(model: DialModel): DialModel {
   return {
     ...model,
-    only: model.projectId === null ? [] : [model.projectId],
+    only: model.projects.map((project) => project.id),
     order: [],
     ownLinks: new Map(),
     domains: [],

@@ -17,7 +17,6 @@
   "missing": "未解析",
   "purposeUnknown": "未填写用途",
   "focus": "只看此集合",
-  "clearFocus": "取消只看概念集",
   "clearFocusNamed": "取消只看 {name}",
   "prepare": "询问智能体",
   "prepareNamed": "{name}：询问智能体",

@@ -18,6 +18,11 @@ pub struct SourceFileRow {
     /// Whole milliseconds since 1970.
     #[cfg_attr(feature = "typescript", ts(type = "number"))]
     pub mtime: i64,
+    /// Another file has this name too, spelled in the other Unicode form, so the row names no one
+    /// file and nothing opens it until one is renamed.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "typescript", ts(optional, as = "Option<bool>"))]
+    pub is_named_twice: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

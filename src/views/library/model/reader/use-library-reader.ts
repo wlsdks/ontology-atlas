@@ -10,7 +10,6 @@ import { vaultImageUrl } from "@/shared/lib/library/vault-image-url";
 import { WIKI_SECTION_MESSAGE_KEYS } from "@/shared/lib/library/wiki-page-schema";
 import { advisoryReportSlugs } from "../check-report/check-report-outline";
 import { useWikiReaderFacts } from "./use-wiki-reader-facts";
-import { useSavedAnswerFocus } from "./use-saved-answer-focus";
 import type { LibrarySelection } from "../library-selection";
 
 export function useLibraryReader({
@@ -45,7 +44,6 @@ export function useLibraryReader({
   }, [model.sources, opened]);
   const selectedAnswer = selectedWikiDoc && isRetainedAnswerPath(selectedWikiDoc.slug) ? selectedWikiDoc : null;
   const answerStanding = selectedAnswer ? selectedPage?.answer ?? null : null;
-  const { answerRefreshButtonRef, pendingAnswerFocus } = useSavedAnswerFocus(opened, selectedAnswer?.slug ?? null);
 
   const { articleScrollRef, activeHeadingSlug, setActiveHeadingSlug } = useDocReadingScrollSpy(
     selectedWikiDoc?.slug ?? null,
@@ -143,7 +141,7 @@ export function useLibraryReader({
 
   return {
     opened, draftScope, selectedWikiDoc, pageIsGone, selectedOriginals, selectedSource,
-    selectedAnswer, answerStanding, answerRefreshButtonRef, pendingAnswerFocus, articleScrollRef,
+    selectedAnswer, answerStanding, articleScrollRef,
     activeHeadingSlug, setActiveHeadingSlug, backToTop, reportSpy, reportBackToTop,
     reportAdvisoryOpen, setReportAdvisoryOpen, pendingReportJumpRef, jumpToReportSection,
     advisorySlugs, handleReportHeadingNavigate, outlineHeadings, handleHeadingNavigate, vaultSlugs,

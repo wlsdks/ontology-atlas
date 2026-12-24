@@ -104,6 +104,18 @@ describe('useReviewMark', () => {
     expect(Date.parse(written)).toBeLessThanOrEqual(Date.now());
   });
 
+  it('says which review is being taken back until the file is, and brings it back when that fails', async () => {
+    const { result } = renderHook(() => useReviewMark(), { wrapper });
+    await act(() => result.current.confirm(doc(), { waited: true }));
+    refuse = new Error('disk is full');
+    let taken: Promise<void>;
+    act(() => { taken = result.current.undo(SLUG); });
+    expect([...result.current.undoing]).toEqual([SLUG]);
+    await act(() => taken);
+    expect([...result.current.undoing]).toEqual([]);
+    expect(Object.keys(result.current.marks)).toEqual([SLUG]);
+  });
+
   it('counts two quick presses on one document as one', async () => {
     const { result } = renderHook(() => useReviewMark(), { wrapper });
     const pressed = doc();

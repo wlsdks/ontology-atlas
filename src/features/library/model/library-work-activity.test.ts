@@ -7,6 +7,7 @@ import {
   beginLibraryWork,
   clearLibraryWork,
   completeLibraryWork,
+  acpStepResult,
   completedAcpReadEvent,
   libraryWorkEventFromAcpSnapshot,
   libraryWorkEventFromLocalSnapshot,
@@ -52,19 +53,38 @@ describe("Library work activity", () => {
 
   it("keeps an ACP write provisional and a permission wait active", () => {
     expect(
-      libraryWorkEventFromAcpSnapshot({ id: "p1", toolKind: "write", status: "pending", rawInput: { filePath: "/vault/wiki/plan.md" }, pendingPermission: false }, "/vault", 1),
+      libraryWorkEventFromAcpSnapshot({ id: "p1", title: null, toolKind: "write", status: "pending", rawInput: { filePath: "/vault/wiki/plan.md" }, pendingPermission: false }, "/vault", 1),
     ).toMatchObject({ kind: "proposal", phase: "active", target: { kind: "wiki", ref: "wiki/plan" } });
     expect(
-      libraryWorkEventFromAcpSnapshot({ id: "p1", toolKind: "write", status: "pending", rawInput: { filePath: "/vault/wiki/plan.md" }, pendingPermission: true }, "/vault", 2),
+      libraryWorkEventFromAcpSnapshot({ id: "p1", title: null, toolKind: "write", status: "pending", rawInput: { filePath: "/vault/wiki/plan.md" }, pendingPermission: true }, "/vault", 2),
     ).toMatchObject({ kind: "waiting", phase: "active" });
     expect(
-      libraryWorkEventFromAcpSnapshot({ id: "p2", toolKind: "edit", status: "pending", rawInput: { filePath: "/vault/wiki/plan.md" }, pendingPermission: false }, "/vault", 3),
+      libraryWorkEventFromAcpSnapshot({ id: "p2", title: null, toolKind: "edit", status: "pending", rawInput: { filePath: "/vault/wiki/plan.md" }, pendingPermission: false }, "/vault", 3),
     ).toMatchObject({ id: "acp:p2:write", workId: "acp:p2", kind: "proposal", phase: "active" });
     expect(
-      libraryWorkEventFromAcpSnapshot({ id: "p2", toolKind: "edit", status: "pending", rawInput: { filePath: "/vault/wiki/plan.md" }, pendingPermission: true }, "/vault", 3),
+      libraryWorkEventFromAcpSnapshot({ id: "p2", title: null, toolKind: "edit", status: "pending", rawInput: { filePath: "/vault/wiki/plan.md" }, pendingPermission: true }, "/vault", 3),
     ).toMatchObject({ workId: "acp:p2", kind: "waiting", phase: "active" });
-    expect(libraryWorkEventFromAcpSnapshot({ id: "x", toolKind: "shell", status: "pending", rawInput: {}, pendingPermission: false }, "/vault", 3)).toBeNull();
-    expect(libraryWorkEventFromAcpSnapshot({ id: "done", toolKind: "read", status: "completed", rawInput: { path: "sources/a.txt" }, pendingPermission: false }, "/vault", 4)).toBeNull();
+    expect(libraryWorkEventFromAcpSnapshot({ id: "x", title: null, toolKind: "shell", status: "pending", rawInput: {}, pendingPermission: false }, "/vault", 3)).toBeNull();
+    expect(libraryWorkEventFromAcpSnapshot({ id: "done", title: null, toolKind: "read", status: "completed", rawInput: { path: "sources/a.txt" }, pendingPermission: false }, "/vault", 4)).toBeNull();
+  });
+
+  it("waits for the person whatever the agent asks to do, a command as much as a page", () => {
+    expect(libraryWorkEventFromAcpSnapshot({ id: "sh", title: "Bash", toolKind: "execute", status: "waiting-permission", rawInput: { command: "shasum -a 256 sources/*" }, pendingPermission: true }, "/vault", 3))
+      .toMatchObject({ kind: "waiting", phase: "active", target: null });
+  });
+
+  it("follows Atlas's own source reader as a read, whatever kind its adapter gives it and however it spells the name", () => {
+    const title = "mcp__atlas-vault__read_source";
+    const composed = "sources/회의록.docx";
+    for (const path of [composed, composed.normalize("NFD"), `/vault/${composed.normalize("NFD")}`]) {
+      const call = { id: "r", title, toolKind: "other", rawInput: { path } };
+      expect(libraryWorkEventFromAcpSnapshot({ ...call, status: "in_progress", pendingPermission: false }, "/vault", 1)).toMatchObject({ kind: "read", target: { ref: composed } });
+      expect(acpStepResult({ ...call, kind: "tool", status: "completed" }, "/vault")).toEqual({ kind: "read", ref: composed, isDone: true });
+      expect(completedAcpReadEvent({ ...call, kind: "tool", status: "completed" }, "/vault", 2)?.target?.ref).toBe(composed);
+    }
+    const codex = { kind: "tool", title: "atlas-vault: read_source", toolKind: "other", status: "completed", rawInput: { server: "atlas-vault", tool: "read_source", arguments: { path: composed } } };
+    expect(acpStepResult(codex, "/vault")?.ref).toBe(composed);
+    expect(acpStepResult({ ...codex, rawInput: { ...codex.rawInput, server: "drive" } }, "/vault")).toBeNull();
   });
 
   it("makes local reads active only while executing and turns a failed proposal into an error receipt", () => {

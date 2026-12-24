@@ -25,7 +25,10 @@ fn git(folder: &Path, args: &[&str]) -> String {
 fn git_reads_no_settings() {
     let folder = std::env::var_os(FOLDER).expect("started by the other test");
     let folder = Path::new(&folder);
-    assert_eq!(git(folder, &["config", "--list"]), "");
+    assert_eq!(
+        git(folder, &["config", "--list"]),
+        "maintenance.auto=false\n"
+    );
 
     git(folder, &["init", "-q"]);
     fs::write(folder.join(".env"), "planted").unwrap();

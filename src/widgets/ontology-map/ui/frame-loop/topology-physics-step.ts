@@ -7,12 +7,14 @@
 import { clampPointToPanBounds, stepCamera, type CameraAxes, type CameraTarget, type PanBounds } from "@/shared/lib/map-canvas/camera/camera";
 import { computeAltitudeBand, computeFarT } from "../../model/visibility/altitude";
 import { isNodeEmphasisActive, resolveEdgePulseSpeed, stepEmphasis, stepFocusRamp } from "../../model/visibility/focus-state";
+import { inkToward } from "../../flat-graph/motion";
 import { settleTierAssembly, tierAssemblyAppear } from "../../morph/tier-assembly";
 import { selectEgoContainsComets, updateParticles, type ParticleEdge } from "../../render/edge-fireflies";
 import { computeZoomRatio, DEFAULT_TIER_REVEAL, isSpineOnlyZoom, type TierRevealConfig } from "../../model/visibility/tier-visibility";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import { boundsOfBoth, computeUnfocusedPanBounds, focusPanBounds, leashReleasedTarget, panBoundsHolding, placeShowingAConcept, type FocusLeashPx, type ResizedCanvas } from "../camera/target/pan-leash";
 import { computeEffectiveCameraScaleMax, computeEffectiveCameraScaleMin, drawsFlatGraph } from "../camera/target/zoom-range";
+import { isLeaving } from "../world/lifecycle/project-exit";
 import type { TopologyWorld } from "../world/topology-world";
 
 export interface PhysicsStepInput {
@@ -343,6 +345,7 @@ export function stepTopologyPhysics(input: PhysicsStepInput): PhysicsStepResult 
     const storedAppear = appearById.get(node.id);
     const assemblyAppear = tierAssemblyAppear(world, node.kind, now, node.id);
     if (assemblyAppear !== null) appearById.set(node.id, assemblyAppear);
+    else if (isLeaving(world, node.id)) appearById.set(node.id, inkToward(storedAppear ?? 1, 0, dt * 1000));
     else if (reducedMotion) appearById.set(node.id, 1);
     else if (storedAppear !== 1) {
       appearById.set(node.id, stepEmphasis(storedAppear ?? 1, true, true, dt, tokens.egoRevealRiseTau, tokens.egoRevealRiseTau));

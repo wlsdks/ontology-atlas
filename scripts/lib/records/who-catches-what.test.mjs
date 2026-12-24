@@ -41,7 +41,7 @@ describe('which changes are fixes', () => {
     assert.equal(pullRequestNumberOf('fix: y'), null);
   });
 
-  it('names a landing train by all its pull requests and reads the kind behind it', () => {
+  it('names a merge of several pull requests by all of them and reads the kind behind it', () => {
     assert.equal(changeLabel({ sha: SHA_A, subject: 'Merge #2641 #2636: refactor(docs-vault): split' }), '#2641 #2636');
     assert.equal(changeLabel({ sha: SHA_A, subject: 'chore: direct commit' }), 'aaaaaaaaaa');
     assert.equal(changeKind('Merge #2641 #2636: refactor(docs-vault): split'), 'refactor');

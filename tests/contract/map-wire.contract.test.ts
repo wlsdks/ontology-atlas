@@ -44,7 +44,7 @@ interface FlatJson {
     titles: Row<[number, number, number]>;
     compactTitles: Row<[number, number, number]> | null;
   } | null;
-  pins: { positions: Row<[number, number]>; seeds: Row<[number, number]>; compactTitles: boolean; fittedAt: FittedJson | null } | null;
+  pins: { positions: Row<[number, number]>; seeds: Row<[number, number]>; compactTitles: boolean; fittedAt: FittedJson | null; names: { minX: number; minY: number; maxX: number; maxY: number }[] } | null;
 }
 interface HexJson { aspect: number; kept: { reg: number; seeds: Row<[number, number]>; cells: Row<[number, number]> } | null }
 type BranchJson =
@@ -80,7 +80,7 @@ function flatSettings({ tokens, frame, pins }: FlatJson): FlatLayoutSettings {
   return {
     tokens,
     frame: frame && { ...frame, titles: titles(frame.titles), compactTitles: frame.compactTitles ? titles(frame.compactTitles) : undefined },
-    pins: pins && { positions: points(pins.positions), seeds: points(pins.seeds), compactTitles: pins.compactTitles, fittedAt: fitted(pins.fittedAt) },
+    pins: pins && { positions: points(pins.positions), seeds: points(pins.seeds), compactTitles: pins.compactTitles, fittedAt: fitted(pins.fittedAt), names: pins.names },
   };
 }
 const hexSettings = ({ aspect, kept }: HexJson): HexLayoutSettings => ({

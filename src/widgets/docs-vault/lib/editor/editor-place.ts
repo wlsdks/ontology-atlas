@@ -20,6 +20,22 @@ export function keptEditorPlace(vaultScope: string, slug: string): EditorPlace |
   return places.get(draftStorageKey(vaultScope, slug)) ?? null;
 }
 
+/** The document another screen sent the person to write: it opens in its editor once. */
+let toWrite: string | null = null;
+
+export function askToWrite(slug: string): void {
+  toWrite = slug;
+}
+
+export function isAskedToWrite(slug: string): boolean {
+  return toWrite === slug;
+}
+
+/** The document opened in its editor, or another one did: the ask is spent. */
+export function endAskToWrite(): void {
+  toWrite = null;
+}
+
 /** Records the mode a person chose for a document, so leaving it is not read as closing its editor. */
 export function keepEditorMode(vaultScope: string, slug: string, isEditing: boolean): void {
   if (isEditing) editing.add(draftStorageKey(vaultScope, slug));

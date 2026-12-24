@@ -28,5 +28,11 @@
   "reachNeeds": "依赖 {count, number} 个",
   "reachNeededBy": "被 {count, number} 个依赖",
   "reachNone": "与其他领域无依赖",
-  "keyDomainLines": "依赖对象 · 越粗越多"
+  "keyDomainLines": "依赖对象 · 越粗越多",
+  "keyProject": "项目",
+  "keyDomain": "领域",
+  "keyProjectLines": "项目的领域",
+  "project": "项目",
+  "noDomains": "尚无领域",
+  "noProject": "不属于任何项目"
 }
