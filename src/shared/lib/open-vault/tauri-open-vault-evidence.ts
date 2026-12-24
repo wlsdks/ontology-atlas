@@ -2,7 +2,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 
-import type { DocDatesQuestion, DocDatesReply, EvidenceQuestion, EvidenceReply, FileConcept } from './evidence-protocol';
+import { FILES_PER_QUESTION_MAX, type DocDatesQuestion, type DocDatesReply, type EvidenceQuestion, type EvidenceReply, type FileConcept } from './evidence-protocol';
 import type { OpenVaultIdentity } from './open-vault-protocol';
 
 /** An answer, or why Git gave none: `history-moving` as in a rebase, `unreadable` outside a repository. */
@@ -58,6 +58,15 @@ export async function conceptsOfFilesInOpenVault(
 ): Promise<readonly (FileConcept | null)[]> {
   const reply = await askEvidence<Extract<EvidenceReply, { answer: 'concepts-of' }>>(at, look, { ask: 'concepts-of', paths: [...paths], from: workingFolder });
   return reply.concepts;
+}
+
+/** For each absolute path, the ids of every concept that cites it, or the nearest folder over it. Asks no Git. */
+export async function conceptsCitingInOpenVault(at: OpenVaultIdentity, paths: readonly string[]): Promise<readonly (readonly string[])[]> {
+  const questions: Promise<Extract<EvidenceReply, { answer: 'concepts-citing' }>>[] = [];
+  for (let from = 0; from < paths.length; from += FILES_PER_QUESTION_MAX) {
+    questions.push(askEvidence(at, 0, { ask: 'concepts-citing', paths: paths.slice(from, from + FILES_PER_QUESTION_MAX) }));
+  }
+  return (await Promise.all(questions)).flatMap((reply) => reply.concepts);
 }
 
 /** The notes each commit changed last; a note in no list is dated by its file. */

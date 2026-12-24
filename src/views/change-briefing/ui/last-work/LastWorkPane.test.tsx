@@ -1,0 +1,29 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { expect, it, vi } from 'vitest';
+import en from '../../../../../messages/en.json';
+
+vi.mock('@/shared/ui/routing/link', () => ({ Link: ({ children }: { children: string }) => <a href="#place">{children}</a> }));
+import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
+import { LocalVaultProvider } from '@/entities/vault-session';
+import { buildRecheck } from '../../model/recheck';
+import type { ScopedPress } from '../../model/recheck-desk';
+import { triageRecheck } from '../../model/recheck-triage';
+import type { RecheckBoard } from '../../model/use-recheck-board';
+import { LastWorkPane } from './LastWorkPane';
+
+const nodes = [{ id: 'capability:refund', title: 'Refund', kind: 'capability', projectIds: [], evidenceIds: ['capabilities/refund'] }] as unknown as KnowledgeGraphNode[];
+const row = { reason: 'stale', nodeId: 'capability:refund', docSlug: 'capabilities/refund', name: 'Refund' };
+const settled = { scope: 'row:capability:refund', names: ['Refund'], rows: [{}], listed: [row], rewritten: [], diskDiffers: [], alsoCommitted: [], place: { groupKey: 'g', tier: 'first', title: 'A change', meta: '' } } as unknown as ScopedPress;
+
+it('takes back a Still true pressed here from here, once the concept has left the list below', () => {
+  const undo = vi.fn();
+  const recheck = buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map() });
+  const board = { triage: triageRecheck(recheck, new Map(), 'en'), presses: { p1: settled }, busy: new Set(), notices: {}, undo } as unknown as RecheckBoard;
+  render(<IntlProvider locale="en" messages={en} timeZone="UTC"><LocalVaultProvider>
+    <LastWorkPane file={{ path: 'src/refund.ts', lines: null, concepts: ['capability:refund'] }} nodes={new Map(nodes.map((node) => [node.id, node]))} board={board} />
+  </LocalVaultProvider></IntlProvider>);
+  expect(screen.getByRole('heading', { name: 'Refund' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(undo).toHaveBeenCalledWith('p1');
+});

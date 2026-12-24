@@ -71,3 +71,7 @@ One section, one command and one bridge. Removing them returns the page to today
 ## Revisions
 
 - 2026-12-24: written.
+- 2026-12-24: built. The question for which concepts cite a file is new (`concepts-citing`), since
+  `concepts-of` names none when two concepts cite one file. Several files may stand open at once, since
+  closing one above a press would move the list. Generated files are passed over with documents, tests
+  and data. With several connected code folders the newest work is shown.

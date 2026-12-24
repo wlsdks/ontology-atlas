@@ -45,6 +45,7 @@ import { BriefingOverview } from './BriefingOverview';
 import { CommitInventory } from './CommitInventory';
 import { BriefingRepositoryStage } from './BriefingRepositoryStage';
 import { RecheckSection } from './recheck/RecheckSection';
+import { LastWorkSection } from './last-work/LastWorkSection';
 import { useRecheckTabLabel } from './recheck/recheck-copy';
 import { useRecheck } from '../model/use-recheck';
 import { useRecheckBoard } from '../model/use-recheck-board';
@@ -511,6 +512,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   /* The Unverified tab stands first in one fragment, so switching tabs never remounts it. */
   const withUnverified = (briefing: ReactNode) => <>{unverifiedTab}{showsUnverified ? null : briefing}</>;
   const recheckPanel = <div role="tabpanel" id="changes-tabpanel-recheck" aria-labelledby="changes-tab-recheck" className={cn(PAGE_FRAME, 'flex flex-1 flex-col pt-0 md:pt-0')}>
+    <LastWorkSection board={board} saysCodeUnreached={recheck.unreached.length > 0} />
     <RecheckSection reading={recheck} board={board} onOpenFolder={vault.example ? null : () => void openFolder()} onSeeMerged={() => chooseTab('merged')} />
   </div>;
   /* Merged's panel, named by its tab only when the page has tabs. */

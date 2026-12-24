@@ -47,6 +47,29 @@ folder** offer (`useCodeFolderOffer`): the open folder's own repository first, t
 either is recorded for every screen. A record whose folder is not on the disk any more is no record
 here: the same offer names the old path, and its press replaces it. Cancelling the picker restores focus to the action.
 
+## Last work
+
+To review opens on the last work that changed code (`src/views/change-briefing/ui/last-work/`, read by
+`last_work` in `src-tauri/src/git/briefing/last_work.rs`). On a branch ahead of the integration branch
+it is every commit the branch adds; on the integration branch, the newest first-parent commit or merge
+that changed a code file. Works of documents, tests, generated files or data alone are passed over and
+counted in the sentence under the title. With several connected code folders the newest work is shown.
+
+- The files a concept on the map cites come first, by the concept's name, then the files none cites,
+  five before Show more. A concept of any kind cites a file by its own `path:`, or by the nearest folder
+  over it (`src-tauri/crates/folder-answers/src/evidence/file_concepts.rs`). CSS, shell and SQL files
+  are not counted as code (`names_written_code` in `src-tauri/crates/repository-survey`).
+- A row opens its changed lines under itself and leaves the other rows as they are, so nothing above
+  the press moves. The first cited file starts open. What is open, and the scroll, stand on return; a
+  newer work starts afresh.
+- The pane beside the files is the one of the list below, with Still true, when that list holds the
+  concept; otherwise it tells what the document says and opens the document or the map.
+- The read goes back over at most 200 works and lists at most 400 files, the most changed first, and
+  says how many more there are. It writes nothing, asks no network and runs no program the repository
+  names.
+- Outside Git the section is absent. When Git or the connected code folder cannot be read, one line
+  says so, and the list below stands as it does without the section.
+
 ## To review
 
 To review lists, by concept, what a person should look at again

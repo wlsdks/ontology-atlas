@@ -1,0 +1,93 @@
+import { useId, useMemo } from 'react';
+import { useFormatter, useLocale, useNow, useTranslations } from 'use-intl';
+import { useVaultSessionIdentityScope } from '@/entities/vault-session';
+import { useOntologyInsight } from '@/features/vault-ontology';
+import type { FinishedWork } from '@/shared/contract/git';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { titleWithoutHead } from '../../model/change-digest';
+import { pressed, readingOf, type WorkFiles, type WorkReading } from '../../model/last-work';
+import { useLastWork } from '../../model/use-last-work';
+import type { RecheckBoard } from '../../model/use-recheck-board';
+import { LastWorkFiles } from './LastWorkFiles';
+import { LastWorkPane } from './LastWorkPane';
+
+const LINE = 'pt-6 text-body text-[color:var(--color-text-secondary)] [word-break:keep-all]';
+
+/** The last work that changed code: which of its files a concept on the map cites, which none does, and the changed lines in place. */
+export function LastWorkSection({ board, saysCodeUnreached }: {
+  board: RecheckBoard;
+  /** The list below already says that the code folder cannot be read. */
+  saysCodeUnreached: boolean;
+}) {
+  const t = useTranslations('changeBriefing.lastWork');
+  const last = useLastWork();
+  const line = (words: string) => <p role="status" data-testid="last-work-line" className={LINE}>{words}</p>;
+  switch (last.kind) {
+    case 'no-folder':
+      return null;
+    case 'reading':
+      return line(t('reading'));
+    case 'failed':
+      return line(t('unreadable'));
+    case 'no-code':
+      return last.passedOver > 0 ? line(t('noCode', { count: last.passedOver })) : null;
+    case 'unread':
+      switch (last.why) {
+        case 'no-history':
+          return null;
+        case 'code-unreached':
+          return saysCodeUnreached ? null : line(t('codeUnreached'));
+        case 'unreadable':
+          return line(t('unreadable'));
+      }
+      break;
+    case 'found':
+      return <FoundWork work={last.work} files={last.files} board={board} />;
+  }
+}
+
+function FoundWork({ work, files, board }: { work: FinishedWork; files: WorkFiles; board: RecheckBoard }) {
+  const t = useTranslations('changeBriefing.lastWork');
+  const headingId = useId();
+  const when = useMoment();
+  const { insight } = useOntologyInsight();
+  const nodes = useMemo(() => new Map((insight?.nodes ?? []).map((node) => [node.id, node])), [insight]);
+  const [kept, setKept] = useArrivalMemory<WorkReading | null>(`${useVaultSessionIdentityScope()}:last-work`, null);
+  const reading = readingOf(kept, work.tip, files);
+  const chosen = [...files.cited, ...files.uncited].find((file) => file.path === reading.chosen) ?? null;
+  const cited = files.cited.length;
+  const total = cited + files.uncited.length + work.filesLeftOut;
+  return <section aria-labelledby={headingId} data-testid="last-work" className="space-y-5 pt-6">
+    <header>
+      <p className="text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">
+        {[t('eyebrow'), when(work.committedAt), work.branch, work.commitsAhead === null ? null : t('commits', { count: work.commitsAhead })].filter(Boolean).join(' · ')} · <span className="font-mono">{work.tip.slice(0, 8)}</span>
+      </p>
+      <h2 id={headingId} data-testid="last-work-title" className="mt-1 text-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">
+        {titleWithoutHead(work.subject, work.message)}
+      </h2>
+      <p data-testid="last-work-sentence" className="mt-1.5 text-body-lg text-[color:var(--color-text-primary)] [word-break:keep-all]">
+        {cited === 0 ? t('noneCited', { total }) : cited === total ? t('allCited', { total }) : t('someCited', { total, cited })}
+        {work.passedOver > 0 ? <span data-testid="last-work-passed-over" className="text-[color:var(--color-text-tertiary)]"> {t('passedOver', { count: work.passedOver })}</span> : null}
+      </p>
+    </header>
+    <div className="grid items-start gap-6 grid-cols-[minmax(0,1fr)_18.75rem] xl:grid-cols-[minmax(0,1fr)_22.5rem]">
+      <LastWorkFiles work={work} files={files} reading={reading} nameOf={(id) => nodes.get(id)?.display ?? nodes.get(id)?.title ?? id}
+        onPress={(path) => setKept(pressed(reading, path))} onShowAll={() => setKept({ ...reading, showsAllUncited: true })} />
+      {chosen ? <LastWorkPane file={chosen} nodes={nodes} board={board} /> : null}
+    </div>
+  </section>;
+}
+
+/** "today 15:33", or the day and the time. */
+function useMoment(): (iso: string) => string {
+  const t = useTranslations('changeBriefing.lastWork');
+  const format = useFormatter();
+  const locale = useLocale();
+  const now = useNow();
+  const day = new Intl.DateTimeFormat(locale, { dateStyle: 'short' });
+  return (iso) => {
+    const at = new Date(iso);
+    const clock = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const;
+    return day.format(at) === day.format(now) ? t('today', { time: format.dateTime(at, clock) }) : format.dateTime(at, { month: 'short', day: 'numeric', ...clock });
+  };
+}
