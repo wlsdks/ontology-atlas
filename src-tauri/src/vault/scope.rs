@@ -59,7 +59,7 @@ impl FolderRefused {
 
 /// Whether the disk may be asked about a path read from a file or named by the page. A relative one names no place, and
 /// asking about a share or a device makes the computer call another one, with the person's sign-in,
-/// so those wait for a grant.
+/// so a share waits until the person chose a folder on its host, and a device for a grant.
 pub(crate) fn may_look_at(path: &Path) -> bool {
     use std::path::Prefix;
     let Some(Component::Prefix(prefix)) = path.components().next() else {
@@ -67,15 +67,8 @@ pub(crate) fn may_look_at(path: &Path) -> bool {
     };
     match prefix.kind() {
         Prefix::Disk(_) | Prefix::VerbatimDisk(_) => path.is_absolute(),
-        // A grant keeps the long spelling of a share (`verbatim`), a record the plain one.
-        Prefix::UNC(server, share) => {
-            let mut long = std::ffi::OsString::from(r"\\?\UNC\");
-            long.push(server);
-            long.push(r"\");
-            long.push(share);
-            let below = path.components().skip(1).map(Component::as_os_str);
-            grants::is_source_granted(&PathBuf::from(long).join(below.collect::<PathBuf>()))
-        }
+        // By its host alone: the picker may spell a folder in other letters than the disk does.
+        Prefix::UNC(host, _) | Prefix::VerbatimUNC(host, _) => grants::holds_a_folder_on(host),
         _ => grants::is_source_granted(path),
     }
 }
@@ -528,6 +521,22 @@ mod tests {
                 ),
                 "{named}"
             );
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_share_is_looked_at_only_on_a_host_that_holds_a_chosen_folder() {
+        let vault = PathBuf::from(r"\\?\UNC\files\work\Notes");
+        let _scope = grants::EnforcedScope::granting(std::slice::from_ref(&vault));
+        for (named, is_asked) in [
+            (r"\\FILES\Work\notes", true),
+            (r"\\?\UNC\files\work\notes", true),
+            (r"\\other\work\Notes", false),
+            (r"\\?\UNC\other\work\Notes", false),
+            (r"\\.\pipe\files", false),
+        ] {
+            assert_eq!(may_look_at(Path::new(named)), is_asked, "{named}");
         }
     }
 
