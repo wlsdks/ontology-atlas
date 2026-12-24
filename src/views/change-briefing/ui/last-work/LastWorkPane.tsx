@@ -7,19 +7,21 @@ import { pathName } from '@/shared/lib/path-name';
 import { controlClass } from '@/shared/ui/control-class';
 import { Link } from '@/shared/ui/routing/link';
 import type { WorkFile } from '../../model/last-work';
-import { rowKey } from '../../model/recheck-triage';
 import { domainTitles } from '../../model/use-change-digest';
-import type { RecheckBoard } from '../../model/use-recheck-board';
-import { listedRows, usePlaceOf } from '../recheck/listed-rows';
-import { RecheckDetailPane } from '../recheck/RecheckDetailPane';
-import { DoneLine } from '../recheck/TriageTiers';
+import { Button } from '@/shared/ui';
 
 /** Concepts of one file the pane tells of; the rest are counted. */
 const CONCEPTS_TOLD = 3;
 const OPENS = controlClass({ shape: 'chip', size: 'md', hoverSurface: 'lift', hoverInk: 'strong', className: 'justify-center border-[color:var(--color-border-soft)] text-[color:var(--color-text-primary)]' });
 
 /** What the map says of the chosen file: each concept that cites it, or that none does. */
-export function LastWorkPane({ file, nodes, board }: { file: WorkFile; nodes: ReadonlyMap<string, KnowledgeGraphNode>; board: RecheckBoard }) {
+export function LastWorkPane({ file, nodes, asked, onReview }: {
+  file: WorkFile;
+  nodes: ReadonlyMap<string, KnowledgeGraphNode>;
+  /** The concepts To review asks about. */
+  asked: ReadonlySet<string>;
+  onReview: (id: string) => void;
+}) {
   const t = useTranslations('changeBriefing.lastWork');
   const { name } = pathName(file.path);
   const told = file.concepts.slice(0, CONCEPTS_TOLD);
@@ -29,26 +31,21 @@ export function LastWorkPane({ file, nodes, board }: { file: WorkFile; nodes: Re
       <h3 className="font-mono text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">{name}</h3>
       <p className="mt-1 font-mono text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">{file.path}</p>
       <p className="mt-4 text-body leading-body text-[color:var(--color-text-secondary)] [word-break:keep-all]">{t('noConcept')}</p>
-    </div> : told.map((id) => <ConceptPart key={id} id={id} node={nodes.get(id)} board={board} />)}
+    </div> : told.map((id) => <ConceptPart key={id} id={id} node={nodes.get(id)} onReview={asked.has(id) ? () => onReview(id) : null} />)}
     {file.concepts.length > told.length ? <p className="p-[var(--card-pad)] text-label text-[color:var(--color-text-tertiary)]">{t('moreConcepts', { count: file.concepts.length - told.length })}</p> : null}
   </aside>;
 }
 
-function ConceptPart({ id, node, board }: { id: string; node: KnowledgeGraphNode | undefined; board: RecheckBoard }) {
-  const placeOf = usePlaceOf();
-  const listed = listedRows(board.triage).find((entry) => entry.key === id);
-  const presses = Object.entries(board.presses).filter(([, press]) => press.listed.some((row) => rowKey(row) === id));
-  return <div>
-    {listed ? <RecheckDetailPane row={listed.row} place={placeOf(listed)} board={board} isBesideWork /> : node ? <ConceptOnMap node={node} /> : <p className="p-[var(--card-pad)] font-mono text-label">{id}</p>}
-    {presses.map(([press, made]) => <DoneLine key={press} id={press} press={made} board={board} title={made.names.length > 1 ? made.names.join(', ') : ''} meta="" />)}
-  </div>;
+function ConceptPart({ id, node, onReview }: { id: string; node: KnowledgeGraphNode | undefined; onReview: (() => void) | null }) {
+  return node ? <ConceptOnMap node={node} onReview={onReview} /> : <p className="p-[var(--card-pad)] font-mono text-label">{id}</p>;
 }
 
-/** A concept the list below does not hold: nothing to settle, so its words and its places. */
-function ConceptOnMap({ node }: { node: KnowledgeGraphNode }) {
+/** What the concept says and where it stands; `onReview` leads to the question about it, where one is waiting. */
+function ConceptOnMap({ node, onReview }: { node: KnowledgeGraphNode; onReview: (() => void) | null }) {
   const recheck = useTranslations('changeBriefing.recheck');
   const reach = useTranslations('changeDigest.reach');
   const locale = useLocale();
+  const t = useTranslations('changeBriefing.lastWork');
   const { manifest } = useLocalVaultState('manifest');
   const concept = node.display ?? node.title;
   const slug = resolveNodeDocument(node).ownSlug;
@@ -64,5 +61,6 @@ function ConceptOnMap({ node }: { node: KnowledgeGraphNode }) {
       {slug !== null ? <Link {...docsVaultAddress({ slug, via: OPENED_FROM_REVIEW })} aria-label={reach('openDocumentLabel', { concept })} className={OPENS}>{reach('openDocument')}</Link> : null}
       <Link {...topologyFocusAddress(node.id)} aria-label={reach('showOnMapLabel', { concept })} className={OPENS}>{reach('showOnMap')}</Link>
     </div>
+    {onReview ? <Button variant="primary" size="md" data-testid="last-work-review" className="mt-2 w-full" onClick={onReview}>{t('review')}</Button> : null}
   </div>;
 }

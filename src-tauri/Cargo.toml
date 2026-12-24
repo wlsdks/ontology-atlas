@@ -298,6 +298,8 @@ analysis-archive-format = { path = "crates/analysis-archive-format" }
 # The map's summary-freshness verdicts (`src/git/summary_freshness.rs`): the rule `validate_vault`
 # answers with, so the map and an agent judge a summary alike.
 vault-validation = { path = "crates/vault-validation" }
+# The lines a document cites, read by the rule `validate_vault` reads them by (`git/recheck/cited.rs`).
+build-depth = { path = "crates/build-depth" }
 # The graph's reading of `merged_uids`, which the restore guard keeps (`src/git/document.rs`), so a
 # restore never drops a uid the graph resolves; a workspace crate whose dependencies are linked.
 ontology-graph = { path = "crates/ontology-graph" }

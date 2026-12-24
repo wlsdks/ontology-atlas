@@ -12,6 +12,10 @@ import { answerAskedClose } from '@/shared/lib/navigation/unsaved-text';
 import { AutomationsPage } from './AutomationsPage';
 
 const mocks = vi.hoisted(() => ({ push: vi.fn(), open: vi.fn(), vault: {} as Record<string, unknown> }));
+vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
+  const isScreenOnShow = () => true;
+  return { useIsScreenOnShow: () => isScreenOnShow };
+});
 vi.mock('@/entities/vault-session', () => {
  const readVault = () => ({ status: 'idle', open: mocks.open, ...mocks.vault });
  return { useLocalVault: readVault,

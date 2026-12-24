@@ -156,6 +156,7 @@ const LOAD: LoadRead = {
       { name: 'Sample Database', count: 1, cpuCores: null, memoryBytes: 256 * MIB },
     ],
     rest: { count: 31, cpuCores: 0.25, memoryBytes: GIB },
+    agents: [{ tool: 'codex', folder: ['sample-warehouse'], load: { memoryBytes: 2 * GIB, cpuCores: 1.5, groups: [{ tool: 'rust', count: 3, memoryBytes: 2 * GIB, cpuCores: 1.5 }] } }],
   },
 };
 
