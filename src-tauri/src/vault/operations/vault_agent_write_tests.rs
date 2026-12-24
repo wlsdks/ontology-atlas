@@ -94,7 +94,11 @@ fn arguments_that_are_no_object_ask() {
     for arguments in ["", "[]", "null", "{\"slug\":"] {
         let mut asked = removal(&vault, &json!({ "kind": "counted", "soFar": 0 }));
         asked["arguments"] = json!(arguments);
-        assert_eq!(answer(&vault, &asked), json!({ "kind": "asks" }), "{arguments}");
+        assert_eq!(
+            answer(&vault, &asked),
+            json!({ "kind": "asks" }),
+            "{arguments}"
+        );
     }
 }
 
