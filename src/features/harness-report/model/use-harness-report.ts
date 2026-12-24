@@ -18,9 +18,13 @@ export type HarnessReportState =
   /** `goneProject` had a code folder that is not on the disk any more. */
   | { status: 'no-source'; goneProject: string | null }
   | { status: 'loading'; sourceRoot: string; progress: HarnessScanProgress | null }
+  /** `sourceRoot` and `projectSlug` are `''` for the project opened around a map without a connection. */
   | { status: 'ready'; sourceRoot: string; projectSlug: string; report: HarnessReport }
   /** `projectSlug` is whose connection was read, `''` when none was resolved. */
   | { status: 'failed'; sourceRoot: string; projectSlug: string; code: string | null; message: string };
+
+/** The app's answer for a map that stands in no project the person opened. */
+const NO_OPENED_PROJECT = 'harness-no-opened-project';
 
 interface HarnessReportSnapshot {
   handle: FileSystemDirectoryHandle;
@@ -97,21 +101,25 @@ export function useHarnessReport(
       try {
         const slugs = slugKey ? slugKey.split('\0') : [];
         const binding = await resolveSourceBinding(handle, slugs);
-        if (!binding) {
+        if (!binding && slugs.length > 0) {
           commit({ status: 'no-source', goneProject: await goneSourceProject(handle, slugs) });
           return;
         }
-        ({ rootPath: sourceRoot, projectSlug } = binding);
+        if (binding) ({ rootPath: sourceRoot, projectSlug } = binding);
         if (cancelled) return;
         commit({ status: 'loading', sourceRoot, progress: null });
         const vaultRoot = getTauriVaultRootPath(handle) ?? '';
-        const scan = await scanAgentFiles(vaultRoot, binding.projectSlug, (progress) => {
+        const scan = await scanAgentFiles(vaultRoot, binding?.projectSlug ?? null, (progress) => {
           if (!answered) commit({ status: 'loading', sourceRoot, progress });
         });
         answered = true;
         commit({ status: 'ready', sourceRoot, projectSlug, report: harnessReportOf(scan) });
       } catch (error) {
         answered = true;
+        if (failureCodeOf(error) === NO_OPENED_PROJECT) {
+          commit({ status: 'no-source', goneProject: null });
+          return;
+        }
         commit({
           status: 'failed',
           sourceRoot,

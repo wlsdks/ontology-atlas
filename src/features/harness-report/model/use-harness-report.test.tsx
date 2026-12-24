@@ -103,6 +103,30 @@ describe('useHarnessReport request identity', () => {
     expect(result.current.status === 'ready' && result.current.sourceRoot).toBe('/new-repo');
   });
 
+  it('asks for the project opened around a map with no project concept, and names no connection', async () => {
+    mocks.scan.mockResolvedValue(EMPTY_SCAN);
+    const vault = handle('/shop/atlas');
+    const { result } = renderHook(() => useHarnessReport(vault, []));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(mocks.scan).toHaveBeenCalledWith('/shop/atlas', null, expect.any(Function));
+    expect(result.current).toMatchObject({ sourceRoot: '', projectSlug: '' });
+  });
+
+  it('has nothing to read where no project was opened around the map', async () => {
+    mocks.scan.mockRejectedValue(codedFailure('harness-no-opened-project'));
+    const vault = handle('/notes');
+    const { result } = renderHook(() => useHarnessReport(vault, []));
+    await waitFor(() => expect(result.current).toEqual({ status: 'no-source', goneProject: null }));
+  });
+
+  it('leaves a project without a connection to the connect offer', async () => {
+    mocks.list.mockResolvedValue({ status: 'ok', bindings: [] });
+    const vault = handle('/shop/atlas');
+    const { result } = renderHook(() => useHarnessReport(vault, ['shop']));
+    await waitFor(() => expect(result.current.status).toBe('no-source'));
+    expect(mocks.scan).not.toHaveBeenCalled();
+  });
+
   it('keeps the answer when a progress message lands after it', async () => {
     mocks.list.mockResolvedValue(binding('/repo'));
     let late: (progress: unknown) => void = () => {};

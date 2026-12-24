@@ -34,6 +34,8 @@
     "openMcp": "Open MCP",
     "copyFailed": "Copy failed. Try again",
     "goesCode": "Code that Claude reads goes to Anthropic. Your files stay on this computer.",
+    "harnessAsk": "No agent yet?",
+    "harnessOpen": "See what agents would read here",
     "goesNotes": "Documents that Claude reads go to Anthropic. Your files stay on this computer."
   },
   "drawing": {

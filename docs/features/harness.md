@@ -77,7 +77,11 @@ Merged and Running), which names the Git repository that holds the opened folder
 binding is written to `.ontology-atlas/project-sources.json` and the tabs fill in without leaving
 the page. A failed measurement or write says so on the stage and keeps both buttons. A connected
 folder that is not on the disk any more gets this stage too, its note naming the old path
-([the rule](map/node-datasheet.md)). A folder that
+([the rule](map/node-datasheet.md)). A map that
+holds no project concept and no connection record, and stands in a project the person opened
+(`<project>/atlas`), needs neither: the page reads that project's agent files and draws Context,
+Guardrails and Hooks & CI, and writes nothing. Improve, Conflicts, Experiments and the settings of
+the home folder wait for a connection. Any other folder that
 records no project links to Domains, where one is made; a binding this stage cannot make links to
 the project's panel on the map, which holds it. A recorded code
 folder the app may not read yet (`source-root-not-granted`, as after copying or moving the
