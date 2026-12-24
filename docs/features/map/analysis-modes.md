@@ -18,10 +18,11 @@ routes: [/topology]
     camera from before the path, unless the person moved the map meanwhile; a map opened on a path shows the whole
   - **Health** — enters via the maintenance queue count chip on the view rail; `mode=health` deep links preserved
 
-## Explore overlooked areas
+## Find what the ontology misses
 
-A selected concept's More menu or the active bookmark opens a map-linked
-inspector. Project/domain containment extends the selection scope; it does not
+What a person sees and does is in the
+[map hub](README.md#find-what-the-ontology-misses); this is the evidence contract
+under it. A selected concept's More menu or the active set opens the panel. Project/domain containment extends the selection scope; it does not
 assert impact. The app previews the bound code folder before an explicit local
 read. No Jev request, agent turn, acceptance or ontology write occurs.
 
@@ -31,16 +32,17 @@ refusal. The native re-preview checks the same binding digest and exact canonica
 root; another folder cannot replace the binding. A matching choice returns to
 the preview, and inspection still requires its separate action.
 
-Three initial signals are advisory: a production static value reference between
-uniquely mapped concept files absent from the dependency graph; a cited file
-changed after its concept document with a recorded dependent; and authored
-unread/unverified text on the selected dependency path. Existing prose may
-already explain a code reference. Historical unknowns are recorded gaps with
-unverified current status; removed statements are not reused from old results.
+Two signals are advisory: a production static value reference between
+uniquely mapped concept files absent from the dependency graph; and a cited file
+whose last commit is later than its concept document's and than a person's
+review that still describes the document. A third, authored unread/unverified text
+on the selected dependency path, waits for `nextReads` and does not appear yet. Existing prose may already explain a code
+reference. Historical unknowns are recorded gaps with unverified current status;
+removed statements are not reused from old results.
 
-The inspector presents three suggestions at a time, ordered by scope proximity
-then signal/address, with the total and omitted count. Folding is memory-only
-for this inspection/version; folding a row reveals the next available row.
+The panel lists every finding, ordered by scope proximity then signal/address.
+What a person hides stays hidden for that opening, across other screens, until
+they show it again or check again.
 Existing graph paths are highlighted without manufacturing an edge for an import.
 Comparison switches to Flat through the existing view controller so individual
 elements and recorded paths remain visible, including when inspection began in
@@ -58,8 +60,8 @@ A snapshot binds the source-content fingerprint, graph digest, full Markdown
 digest and exact project binding. Collection checks the version again; opening
 a captured source or copying/preparing a packet rechecks it. If that check finds
 changed evidence, the recovery notice is brought into view and focused, with the
-reinspection action next in the keyboard order. Each candidate controls its own
-detail region, including several observations from the same concept. Each source excerpt
+reinspection action next in the keyboard order. Each candidate has its own
+page, including several observations from the same concept. Each source excerpt
 has real lines and a full-file SHA256. Packets carry bounded current bodies and
 explicit truncation/full-read instructions. Conversation preparation only seats
 an editable draft; sending and permission decisions retain their existing rules.

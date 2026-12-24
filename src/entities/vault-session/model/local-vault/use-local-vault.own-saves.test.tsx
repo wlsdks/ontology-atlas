@@ -46,10 +46,11 @@ const folderAt = (mtime: number) => ({
   fileHandles: new Map([['elements/a', {} as FileSystemFileHandle]]),
 });
 
-/** The open vault, with `save` as Rust's `vault_edit_frontmatter`. */
+/** The open vault, with `save` as what Rust does at a changed property. */
 async function openVault(save: () => unknown) {
-  installInvokeCalls(tauriApiMock, ({ command }) => {
+  installInvokeCalls(tauriApiMock, ({ command, args }) => {
     if (command === 'vault_edit_frontmatter') return save();
+    if (command === 'vault_edit_check_text') return (args as { text: string }).text;
     return command === 'vault_path_exists' ? true : null;
   });
   heldOpens.read.mockResolvedValue(folderAt(1));
@@ -90,6 +91,30 @@ describe('a save Rust makes and tells before it answers', () => {
     expect(wasOwnOnArrival).toBe(true);
     expect(hook.result.current.selfEditTimestamps.has('elements/a')).toBe(true);
 
+    act(() => heldOpens.opens[0]!.tell(folderAt(3)));
+    expect(isOwn(hook)).toBe(false);
+  });
+
+  it('shows a note saved whole at once, with no wait for the watcher, and hides no later change', async () => {
+    const hook = await openVault(() => null);
+    // Rust finds the note by looking at the disk, so nothing in what it tells names it the app's own.
+    heldOpens.check.mockImplementation(async (open) => {
+      act(() => open.tell(folderAt(2)));
+      expect(isOwn(hook)).toBe(true);
+    });
+    const text = 'A';
+    const write = vi.fn();
+    Object.assign(hook.result.current.fileHandles.get('elements/a')!, {
+      getFile: async () => new File([text], 'a.md', { lastModified: 1 }),
+      createWritable: async () => ({ write, close: async () => undefined }),
+    });
+    let isSaved = false;
+    await act(async () => {
+      void hook.result.current.saveDoc('elements/a', 'B', { expectedText: text }).then(() => { isSaved = true; });
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    expect(write).toHaveBeenCalledExactlyOnceWith('B');
+    expect(isSaved).toBe(true);
     act(() => heldOpens.opens[0]!.tell(folderAt(3)));
     expect(isOwn(hook)).toBe(false);
   });

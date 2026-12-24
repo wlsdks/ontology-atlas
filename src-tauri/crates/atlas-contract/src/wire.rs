@@ -3,8 +3,8 @@
 
 use std::collections::BTreeMap;
 
-use serde::de::DeserializeOwned;
-use serde::{Serialize, Serializer};
+use serde::de::{DeserializeOwned, Error};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use iso_time::{parse_iso, to_iso_string};
 
@@ -129,6 +129,39 @@ impl Serialize for Moment {
 
 impl WireOutput for Moment {}
 impl Definite for Moment {}
+
+/// A text a caller sends, of at most `BYTES` bytes of UTF-8. A longer one is refused as it is read, and
+/// so is one with a control character other than a line feed or a tab. The refusal never quotes it.
+#[derive(Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(as = "String"))]
+pub struct Text<const BYTES: usize>(String);
+
+impl<const BYTES: usize> Text<BYTES> {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl<'de, const BYTES: usize> Deserialize<'de> for Text<BYTES> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        if text.len() > BYTES {
+            return Err(D::Error::custom(format_args!(
+                "a text of more than {BYTES} bytes"
+            )));
+        }
+        if text
+            .chars()
+            .any(|character| character.is_control() && !matches!(character, '\n' | '\t'))
+        {
+            return Err(D::Error::custom("a text with a control character"));
+        }
+        Ok(Self(text))
+    }
+}
+
+impl<const BYTES: usize> WireInput for Text<BYTES> {}
+impl<const BYTES: usize> Definite for Text<BYTES> {}
 
 /// The types that crossed before `#[wire(…)]`: each keeps the spelling the page knows, and what they
 /// break of the rules is not judged. `src-tauri/shrinking-lists.toml` holds their names.

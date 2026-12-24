@@ -124,8 +124,8 @@ decode enforces it, the generated JSON Schema states it to an agent, and the gen
 names it. `Name`'s rule is the tool server's `require_non_blank` (`dispatch.rs:360-392`), moved
 into a type.
 *Held by.* The type: `#[wire(input)]` bounds each field by `WireInput`, which a bare `String`, `Vec` or
-`u64` does not have, so the input does not compile. `Name`, `Text<N>`, `List` and `Ranged` land with the
-first input that takes one.
+`u64` does not have, so the input does not compile. `Text<N>` came with `gray_area_change`; `Name`, `List`
+and `Ranged` land with the first input that takes one.
 
 **R-VAL-3. Withdrawn: no input has a number to clamp yet. The first bounded text of S10 brings the rule
 back as a type, whose decode refuses what is over its limit.**

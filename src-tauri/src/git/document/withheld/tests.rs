@@ -249,6 +249,7 @@ fn a_change_too_large_to_compare_withholds_every_new_text() {
     let file = |code: &str, name: String| DiffedFile {
         code: code.to_string(),
         old_mode: "100644".to_string(),
+        new_mode: "100644".to_string(),
         old_id: "1".to_string(),
         new_id: "2".to_string(),
         names: vec![name],

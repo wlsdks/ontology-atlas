@@ -1535,3 +1535,45 @@ fn a_document_whose_name_the_disk_keeps_decomposed_is_no_file_a_hook_added() {
         STALE.replace("Pay", "pay")
     );
 }
+
+/// In a partial clone or a damaged repository a text can be missing beside a secret one that moved,
+/// so where that one went is unknown, and no file of the change is sent.
+#[test]
+fn a_text_missing_beside_a_moved_secret_withholds_every_file() {
+    let (scratch, vault) = vault_in_repository("recheck-missing-text");
+    let secret = (0..12).map(|n| format!("KEY_{n}=a value of its own {n}\n"));
+    fs::write(scratch.work.join(".env"), secret.collect::<String>()).unwrap();
+    fs::write(scratch.work.join("pay.ts"), "export const pay = 1;\n").unwrap();
+    scratch.git(&["add", "-f", ".env", "pay.ts"]);
+    scratch.git(&["commit", "-qm", "pay"]);
+    let from = scratch.git(&["rev-parse", "HEAD"]);
+    let secret = scratch.git(&["rev-parse", "HEAD:.env"]);
+    let commit = |entries: &[[&str; 3]], gone: &str| {
+        scratch.git(&["update-index", "--force-remove", gone]);
+        for [mode, id, name] in entries {
+            scratch.git(&["update-index", "--add", "--cacheinfo", mode, id, name]);
+        }
+        let tree = scratch.git(&["write-tree", "--missing-ok"]);
+        let next = scratch.git(&["commit-tree", &tree, "-p", "HEAD", "-m", "next"]);
+        scratch.git(&["update-ref", "HEAD", &next]);
+    };
+    let ask = || {
+        let request = RecheckDiffRequest {
+            commit: from.clone(),
+            path: "pay.ts".into(),
+            source: None,
+        };
+        git_recheck_diffs(vault.clone(), vec![request], 10)
+            .unwrap()
+            .remove(0)
+            .refused
+    };
+    fs::write(scratch.work.join("pay.ts"), "export const pay = 2;\n").unwrap();
+    let pay = scratch.git(&["hash-object", "-w", "pay.ts"]);
+    commit(&[["100644", &pay, "pay.ts"]], "pay.ts");
+    assert!(!ask());
+    let missing = "1".repeat(secret.len());
+    commit(&[["100644", &missing, "other.txt"]], ".env");
+    commit(&[["100644", &secret, ".env"]], "other.txt");
+    assert!(ask());
+}

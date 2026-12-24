@@ -17,10 +17,14 @@ describe("how many pieces the map's toolbar folds", () => {
     expect(foldFor(0, needed, 10)).toBe(TOOLBAR_FOLDS.length);
   });
 
-  it("lets where you have been go first, then Search, and what to review only after View's own word", () => {
-    expect(TOOLBAR_FOLDS[0]).toBe("history-word");
+  it("lets the chosen set's own pieces go first, its check before its name", () => {
+    expect(TOOLBAR_FOLDS.slice(0, 2)).toEqual(["set-check-word", "set-name"]);
+  });
+
+  it("then lets where you have been go, then Search, and what to review only after View's own word", () => {
+    expect(TOOLBAR_FOLDS[2]).toBe("history-word");
     expect(TOOLBAR_FOLDS.indexOf("search-word")).toBeLessThan(TOOLBAR_FOLDS.indexOf("view-word"));
     expect(TOOLBAR_FOLDS.indexOf("view-word")).toBeLessThan(TOOLBAR_FOLDS.indexOf("recheck-word"));
-    expect(TOOLBAR_FOLDS.at(-1)).toBe("menu-mark");
+    expect(TOOLBAR_FOLDS.at(-1)).toBe("bell-word");
   });
 });

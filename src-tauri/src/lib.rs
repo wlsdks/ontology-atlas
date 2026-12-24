@@ -117,6 +117,7 @@ fn register_operations<R: tauri::Runtime>(
     catalogue: &mut act_door::CatalogueBuilder,
 ) {
     work_status::operations::register(catalogue, &work_status::running::Running::of(app));
+    gray_area::operations::register(catalogue, &gray_area::reads::Reads);
 }
 
 fn operations_before<R: tauri::Runtime>(

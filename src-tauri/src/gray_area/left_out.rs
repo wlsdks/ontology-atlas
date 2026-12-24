@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use vault_document::{DocumentCache, LoadedVault};
+use vault_document::{DocumentCache, LoadedDocument, LoadedVault};
 
 /// One document left out, and the first fault it was left out for.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -25,11 +25,12 @@ pub(super) struct CheckedVault<'a> {
     vault: &'a Path,
     copy: Option<ReadableCopy>,
     left_out: Vec<LeftOut>,
+    documents: Vec<LoadedDocument>,
 }
 
 impl<'a> CheckedVault<'a> {
     pub(super) fn of(vault: &'a Path) -> Result<Self, String> {
-        let left_out = without_identity(vault)?;
+        let (documents, left_out) = without_identity(vault)?;
         let copy = if left_out.is_empty() {
             None
         } else {
@@ -39,6 +40,7 @@ impl<'a> CheckedVault<'a> {
             vault,
             copy,
             left_out,
+            documents,
         })
     }
 
@@ -51,11 +53,16 @@ impl<'a> CheckedVault<'a> {
     pub(super) fn left_out(&self) -> &[LeftOut] {
         &self.left_out
     }
+
+    /// The document `slug` names among those checked, as its own file has it.
+    pub(super) fn document(&self, slug: &str) -> Option<&LoadedDocument> {
+        self.documents.iter().find(|read| read.slug() == slug)
+    }
 }
 
-/// Every document the compile would refuse the folder for, by slug. Leaving one out can only bring
+/// The documents to check, and every one the compile would refuse the folder for, by slug. Leaving one out can only bring
 /// up a fault it hid, so the rest is judged again until none is left; each round drops a document.
-fn without_identity(vault: &Path) -> Result<Vec<LeftOut>, String> {
+fn without_identity(vault: &Path) -> Result<(Vec<LoadedDocument>, Vec<LeftOut>), String> {
     let root = VaultRoot::open(vault).map_err(|_| "vault_unavailable")?;
     let loaded =
         LoadedVault::load(&root, &DocumentCache::new()).map_err(|_| "vault_unavailable")?;
@@ -73,10 +80,11 @@ fn without_identity(vault: &Path) -> Result<Vec<LeftOut>, String> {
             return Err("reader_refused".into());
         }
     }
-    Ok(left_out
+    let left_out = left_out
         .into_iter()
         .map(|(slug, reason)| LeftOut { slug, reason })
-        .collect())
+        .collect();
+    Ok((documents, left_out))
 }
 
 /// The documents a fault is in. Two that share a `uid` both are: nothing says which one it names.

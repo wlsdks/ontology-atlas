@@ -32,7 +32,7 @@ pub(crate) mod test_support;
 mod tests;
 mod unseen_edits;
 
-pub(crate) use repo::{find_repo_root, trusted_root};
+pub(crate) use repo::{find_repo_root, says_no_repository, trusted_root};
 #[cfg(unix)]
 pub(crate) use runner::CONDITIONAL_SETTINGS;
 #[cfg(not(windows))]

@@ -73,12 +73,14 @@ What these files are and how to write one: [README.md](README.md).
 ## Speed of the app
 
 - [A folder of thousands of notes gets its dates in one question](app-speed/a-crowded-folder-is-dated-in-one-question.md): 5,000 notes in one folder: from no dates after two minutes to all of them in about 1 s (2026-12-22)
+- [The changed lines of a finding are checked for secrets back from the file](app-speed/a-files-past-is-read-back-from-the-file.md): opening the changed lines of one finding: 6.2 s to 0.84 s (median of 72 on this repository) (2026-12-24)
 - [A folder is read once, by Rust, and the page gets only what it shows](app-speed/a-folder-is-read-once-in-rust.md): 20,000 files: first open from 1.64 s to 1.30 s, peak memory from 1,092 to 819 MB (2026-12-18)
 - [Opening a group of 20,000 documents no longer froze the Library](app-speed/a-group-opens-without-comparing-all-names.md): from 54.6 s to 317 ms until the first picture (2026-11-20, no longer in use)
 - [A long list builds only the rows that can be seen](app-speed/a-long-list-draws-only-what-is-visible.md): 3,000 rows: from 33,000 page elements to 662 (2026-09-18)
 - [Screens ask a question once for each state of the folder](app-speed/a-question-is-asked-once-for-each-state.md): not measured as a whole; a new map layout had waited up to 19 ms behind other questions (2026-12-18)
 - [A folder opened again starts from what was worked out last time](app-speed/a-reopened-folder-starts-from-kept-rows.md): 50,000 files: from 6.5 to 7 s to 1.3 s (2026-11-19)
 - [A save updates only the files it touched](app-speed/a-save-changes-only-its-own-rows.md): 50,000 files: from 350 to 470 ms of processor time a save to 5 to 7 ms (2026-11-19, replaced)
+- [A note saved whole shows at once, without waiting for the folder watcher](app-speed/a-saved-note-is-told-to-the-open-folder.md): the last step of a save: a wait of 0.5 to 1.5 s became 4 to 22 ms (2026-12-24)
 - [A command that waits no longer holds up the others](app-speed/a-waiting-command-hands-its-worker-on.md): in a stand-alone model with 4 threads and 4 waiting commands: other work stood still for 403 ms, now 7 ms (2026-12-21)
 - [An agent program starts directly and not through its installer](app-speed/an-agent-starts-without-its-wrapper.md): start from 2.4 to 3.9 s to 0.5 to 0.8 s, with 60 MB less memory (2026-09-28)
 - [Git is asked about worktrees only when its records moved](app-speed/ask-git-only-about-heads-that-moved.md): 46 worktrees under busy agents: from about 23 Git processes a second to between 0.2 and 2.4 (2026-12-22)

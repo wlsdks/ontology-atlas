@@ -69,6 +69,12 @@ pub(super) fn require_repo_root(vault_dir: &Path) -> Result<PathBuf, String> {
     find_repo_root_or_refusal(vault_dir)?.ok_or_else(|| coded("git-repo-missing", ""))
 }
 
+/// Whether an error of [`require_repo_root`] says that no repository is there, not that Git refused
+/// one that is.
+pub(crate) fn says_no_repository(error: &str) -> bool {
+    error == coded("git-repo-missing", "")
+}
+
 /// Where the vault lies below the repository's top, as the text a pathspec argument takes: `.`
 /// when the vault is the top. A vault whose folder name is not text cannot be written in one, so
 /// its lossy spelling is used, which names nothing and therefore never widens a snapshot to the
