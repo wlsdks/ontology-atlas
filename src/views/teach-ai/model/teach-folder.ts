@@ -463,7 +463,7 @@ export class TeachFolder {
         cases: now.cases.map((one) => ({ ...one, redoing: todo.has(one.id) })),
       }));
       const job = this.askedJob(id);
-      const request = job && await this.calls.cases(this.rootPath, job, { kind: 'again', cases });
+      const request = job && await this.calls.cases(this.rootPath, job, { kind: 'again', cases }, [...this.work(id)!.named]);
       if (signal.aborted) return;
       if (!request) return this.finish(id, true);
       if (request.kind === 'failed') return this.finish(id, true, request.failure);
@@ -518,7 +518,7 @@ export class TeachFolder {
     for (let rest = work.field; rest.trim();) {
       const reply = await this.calls.cases(this.rootPath, job, work.split
         ? { kind: 'pasted', text: rest }
-        : { kind: 'again', cases: [{ number: 1, text: rest, note: null }] });
+        : { kind: 'again', cases: [{ number: 1, text: rest, note: null }] }, [...work.named]);
       if (reply.kind === 'failed') {
         this.update(id, (now) => ({ ...now, failed: true, refusal: reply.failure, noAnswer: null }));
         return;

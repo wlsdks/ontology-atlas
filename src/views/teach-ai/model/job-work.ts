@@ -1,4 +1,4 @@
-import type { CaseResult, JobAnswer, JobEntry, JobRules, LineRefusal } from '@/shared/contract/organization';
+import type { BlankQuestion, CaseResult, JobAnswer, JobEntry, JobRules, LineRefusal } from '@/shared/contract/organization';
 
 import { blankKey, copiedText } from './result-text';
 
@@ -98,6 +98,8 @@ export interface JobWork {
   cases: readonly TaughtCase[];
   /** Blanks answered here: none is asked about again before its case was done with the answer. */
   settled: Readonly<Record<string, Settled>>;
+  /** Every blank asked about here, open or answered, once and under its first name: a later request uses that name. */
+  named: readonly BlankQuestion[];
   /** Cases not done yet, or not done again. */
   left: readonly number[];
   run: WorkRun | null;
@@ -124,7 +126,7 @@ export interface JobWork {
 }
 
 export const newWork = (id: string, name: string, jobPath: string | null, split = false): JobWork => ({
-  id, name, jobPath, file: 'there', split, sentence: '', rules: null, resigned: {}, madeUp: false, cases: [], settled: {}, left: [], run: null, failed: false, refusal: null, noAnswer: null,
+  id, name, jobPath, file: 'there', split, sentence: '', rules: null, resigned: {}, madeUp: false, cases: [], settled: {}, named: [], left: [], run: null, failed: false, refusal: null, noAnswer: null,
   opened: null, asked: null, panel: null, drafts: {}, field: '', fieldOpen: false, earlierOpen: false,
 });
 
@@ -372,7 +374,9 @@ export function withResult(work: JobWork, id: number, done: CaseResult, { questi
     held: null,
   };
   const cases = [...work.cases.filter((one) => one.id !== id), now].sort((a, b) => a.id - b.id);
-  return { ...work, cases, left: work.left.filter((left) => left !== id) };
+  const names = new Set(work.named.map(({ about }) => blankKey(about)));
+  const named = [...work.named, ...open.filter(({ key }) => !names.has(key)).map(({ about, question }) => ({ about, question }))];
+  return { ...work, cases, named, left: work.left.filter((left) => left !== id) };
 }
 
 /** What was said changes a result that waits for `blank` or rests on `rule`, or every one. */

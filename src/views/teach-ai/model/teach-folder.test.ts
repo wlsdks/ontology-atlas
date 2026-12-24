@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { CaseAgain, CaseResult, JobAnswer, JobAsk, JobPrompt, JobQuestion, JobRules } from '@/shared/contract/organization';
+import type { BlankQuestion, CaseAgain, CaseResult, JobAnswer, JobAsk, JobPrompt, JobQuestion, JobRules } from '@/shared/contract/organization';
 import type { JobAnswerToKeep } from '@/shared/lib/organization/taught-jobs';
 
 import {
@@ -33,6 +33,8 @@ function stage(files: Record<string, string[]> = {}) {
   const turns: Turn[] = [];
   const kept: JobAnswerToKeep[] = [];
   const asks: Ask[] = [];
+  /** The blanks each request of cases was told of. */
+  const told: BlankQuestion[][] = [];
   const rulesOf = (jobPath: string): JobRules => ({
     jobPath, name: jobPath, notRead: [],
     rules: (files[jobPath] ?? []).map((words, at) => ({ number: at + 1, about: 'a', question: null, words, decidedBy: 'O', typedBy: 'O', day: '2026-12-24', isJobSentence: at === 0, replaces: null })),
@@ -43,8 +45,9 @@ function stage(files: Record<string, string[]> = {}) {
     jobs: () => ok({ jobs: Object.keys(files).map((jobPath) => ({ jobPath, name: jobPath, lastDay: '2026-12-24' })), notRead: [] }),
     job: (_, jobPath) => ok(rulesOf(jobPath)),
     first: () => { asks.push({ kind: 'first' }); return ok(prompt([])); },
-    cases: (_, __, cases) => {
+    cases: (_, __, cases, named) => {
       asks.push(cases);
+      told.push(named);
       if (cases.kind === 'again') return ok(prompt(cases.cases.map((one) => ({ ...one, note: one.note ?? null }))));
       const parts = cases.text.split('\n\n');
       return ok(prompt(parts.slice(0, 24).map((text, at) => ({ number: at + 1, text, note: null })), parts.slice(24).join('\n\n')));
@@ -83,7 +86,7 @@ function stage(files: Record<string, string[]> = {}) {
     return turns[at]!;
   };
   const work = () => folder.work(folder.get().open!)!;
-  return { folder, calls, turns, turn, kept, files, work };
+  return { folder, calls, turns, turn, told, kept, files, work };
 }
 
 const result = (number: number, text: string, decide: string[] = [], fill: string[] = []): CaseResult => ({
@@ -480,6 +483,30 @@ describe('an answer that does not settle its question', () => {
   });
 });
 
+it('tells every request which blanks it asked about, answered or not, each under its first name', async () => {
+  const { folder, work, turn, told, paste } = await pasted(['a', 'b']);
+  const first = await turn(0);
+  expect(told.flat()).toEqual([]);
+  first.say({ questions: [question('Tax'), question('Late fee')], cases: [result(1, '[[Tax]]', ['Tax']), result(2, '[[Late fee]]', ['Late fee'])] });
+  first.end();
+  await waitFor(() => expect(work().run).toBeNull());
+  const both = [question('Tax'), question('Late fee')].map(({ about, question: words }) => ({ about, question: words }));
+  await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, 'O');
+  const again = await turn(1);
+  expect(told.at(-1)).toEqual(both);
+  again.say({ cases: [result(1, 'a')] });
+  again.end();
+  await waitFor(() => expect(work().run).toBeNull());
+  paste(['c']);
+  const second = await turn(2);
+  expect(told.at(-1)).toEqual(both);
+  // The same blank written another way is no third one.
+  second.say({ questions: [question('late_fee')], cases: [result(3, '[[late_fee]]', ['late_fee'])] });
+  second.end();
+  await waitFor(() => expect(work().run).toBeNull());
+  expect(work().named).toEqual(both);
+});
+
 describe('the open case', () => {
   it('and its question stay where they are, whatever arrives or ends elsewhere', async () => {
     const { folder, work, turn } = await pasted(['a', 'b', 'c']);
@@ -539,7 +566,7 @@ describe('how a case stands', () => {
     first.say({
       questions: [question('Tax'), question('Price')],
       cases: [result(1, '[[Tax]] [[Price]]', ['Tax', 'Price']), { ...result(2, 'b [[Name]]', [], ['Name']), doubt: 'No rule says so.' }, result(3, '[[Name]]', [], ['Name']), result(4, 'd')],
-      refusedLines: [{ line: 5, case: 5, reason: 'blank' }],
+      refusedLines: [{ case: 5, reason: 'blank' }],
     });
     await waitFor(() => expect(work().cases[3]!.result).not.toBeNull());
     expect(kinds(work())).toEqual(['asks', 'doubt', 'fill', 'done', 'held', 'writing']);
@@ -577,7 +604,7 @@ describe('how a case stands', () => {
   it('waits for its press after a redo whose line was not taken, while the run goes on', async () => {
     const { folder, work, turn } = await tried();
     await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, 'Owner');
-    (await turn(1)).say({ refusedLines: [{ line: 1, case: 1, reason: 'blank' }] });
+    (await turn(1)).say({ refusedLines: [{ case: 1, reason: 'blank' }] });
     await waitFor(() => expect(kinds(work())).toEqual(['left', 'writing']));
   });
 });

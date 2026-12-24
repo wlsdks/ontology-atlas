@@ -36,14 +36,14 @@ describe('the calls of the taught jobs', () => {
     );
     await expect(taughtJobs('/v')).resolves.toMatchObject({ kind: 'failed', failure: { code: 'jobs-unreadable' } });
     await expect(
-      jobCasesRequest('/v', { kind: 'new', name: 'Quotes', sentence: 's' }, { kind: 'again', cases: [{ number: 3, text: 'a' }] }),
+      jobCasesRequest('/v', { kind: 'new', name: 'Quotes', sentence: 's' }, { kind: 'again', cases: [{ number: 3, text: 'a' }] }, [{ about: 'Tax', question: 'Tax?' }]),
     ).resolves.toMatchObject({ kind: 'ok', value: { run: 'r' } });
     await expect(readJobAnswer('r', ['x'])).resolves.toMatchObject({ kind: 'ok', value: { rules: [1] } });
     expect(asked.mock.calls).toEqual([
       [
         {
           vaultPath: '/v',
-          ask: { kind: 'cases', job: { kind: 'new', name: 'Quotes', sentence: 's' }, cases: { kind: 'again', cases: [{ number: 3, text: 'a' }] } },
+          ask: { kind: 'cases', job: { kind: 'new', name: 'Quotes', sentence: 's' }, cases: { kind: 'again', cases: [{ number: 3, text: 'a' }] }, asked: [{ about: 'Tax', question: 'Tax?' }] },
         },
       ],
       [{ run: 'r', lines: ['x'] }],
