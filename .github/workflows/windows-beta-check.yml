@@ -8,8 +8,9 @@ name: Rust Checks
 #   (`pnpm checks:changed -- --run`).
 # - A whole run tests and lints every crate on Windows and macOS, compares the goldens on Windows, and
 #   checks, lints and tests the app on Linux. It runs on `main` every four hours, unless a run already
-#   passed it on the same tree, and by hand: `gh workflow run windows-beta-check.yml --ref <branch>` for
-#   an author whose change needs Windows or macOS.
+#   passed it on the same tree. An author whose change needs one system starts that one by hand on the
+#   branch: `gh workflow run windows-beta-check.yml --ref <branch> -f systems=windows` (or `macos`,
+#   `linux`, two of them in quotes, or `all`).
 #
 # Nothing waits for a whole run and it holds no merge. `pnpm pr:land` and `pnpm main:health` name a red
 # one with what merged since the last green one, and a release needs a green one of its exact Git tree
@@ -51,6 +52,12 @@ on:
   schedule:
     - cron: "23 */4 * * *"
   workflow_dispatch:
+    inputs:
+      systems:
+        description: "On a branch: windows, macos, linux, two of them, or all. Empty on main and on a tag."
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -151,7 +158,9 @@ jobs:
     outputs:
       crates: ${{ steps.impact.outputs.crates }}
       portable: ${{ steps.impact.outputs.portable }}
-      whole: ${{ steps.impact.outputs.whole }}
+      windows: ${{ steps.impact.outputs.windows }}
+      macos: ${{ steps.impact.outputs.macos }}
+      linux: ${{ steps.impact.outputs.linux }}
       run: ${{ steps.impact.outputs.run }}
     steps:
       - name: Checkout
@@ -190,10 +199,12 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
           GREEN_COMMITS: ${{ steps.green.outputs.commits }}
+          SYSTEMS: ${{ inputs.systems }}
+          REF: ${{ github.ref }}
           RUSTUP_TOOLCHAIN: stable
         run: >-
           node scripts/ci/rust-impact.mjs --event="$EVENT_NAME" --base-ref="$BASE_REF" --green="$GREEN_COMMITS"
-          --repo="$GITHUB_REPOSITORY" --tree="$(git rev-parse 'HEAD^{tree}')" --exclude-run="$GITHUB_RUN_ID"
+          --systems="$SYSTEMS" --ref="$REF" --repo="$GITHUB_REPOSITORY" --tree="$(git rev-parse 'HEAD^{tree}')" --exclude-run="$GITHUB_RUN_ID"
 
       # A release and `pnpm main:health` read the reused run from this step's name (`whole-rust-run.mjs`).
       - name: Reuse run ${{ steps.impact.outputs.run }}
@@ -282,7 +293,7 @@ jobs:
   windows-differential:
     name: Compare the MCP program with the goldens on Windows
     needs: plan
-    if: github.event_name != 'pull_request' && needs.plan.outputs.whole == 'true'
+    if: github.event_name != 'pull_request' && needs.plan.outputs.windows == 'true'
     runs-on: windows-2022
     # budget: 600s (estimated: setup and cache 2 min, the program 2.5 min, 151 of the 364 cases whose
     # whole comparison took 5m24s; the cold path after a Cargo.lock change compiles every release
@@ -351,7 +362,7 @@ jobs:
   lint-rust-windows:
     name: Lint Rust on Windows
     needs: plan
-    if: github.event_name != 'pull_request' && needs.plan.outputs.whole == 'true'
+    if: github.event_name != 'pull_request' && needs.plan.outputs.windows == 'true'
     runs-on: windows-2022
     # budget: 420s (measured on 2026-12-12: 97 and 147 s on an exact cache key, 211 s cold, as after a
     # Cargo.lock change; clippy alone took 142 to 167 s inside the job it left)
@@ -397,7 +408,7 @@ jobs:
   test-rust-windows:
     name: Test Rust on Windows
     needs: plan
-    if: github.event_name != 'pull_request' && needs.plan.outputs.whole == 'true'
+    if: github.event_name != 'pull_request' && needs.plan.outputs.windows == 'true'
     runs-on: windows-2022
     # budget: 1560s (estimated: the sum above; the three parts of 2026-12-24 took 11.2 minutes each on
     # average, which sums to about 20 on one machine)
@@ -496,7 +507,7 @@ jobs:
   lint-rust-macos:
     name: Lint Rust on macOS
     needs: plan
-    if: github.event_name != 'pull_request' && needs.plan.outputs.whole == 'true'
+    if: github.event_name != 'pull_request' && needs.plan.outputs.macos == 'true'
     runs-on: macos-15
     # budget: 320s (measured on 2026-12-24: 138 to 311 s)
     timeout-minutes: 15
@@ -535,7 +546,7 @@ jobs:
   test-rust-macos:
     name: Test Rust on macOS
     needs: plan
-    if: github.event_name != 'pull_request' && needs.plan.outputs.whole == 'true'
+    if: github.event_name != 'pull_request' && needs.plan.outputs.macos == 'true'
     runs-on: macos-15
     # budget: 1280s (measured on 2026-12-24: 945 to 1279 s; a 15-minute limit cut it off twice before)
     timeout-minutes: 40
@@ -589,7 +600,7 @@ jobs:
   check-rust-linux:
     name: Check and lint the app on Linux
     needs: plan
-    if: github.event_name != 'pull_request' && needs.plan.outputs.whole == 'true'
+    if: github.event_name != 'pull_request' && needs.plan.outputs.linux == 'true'
     runs-on: ubuntu-latest
     container:
       image: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
