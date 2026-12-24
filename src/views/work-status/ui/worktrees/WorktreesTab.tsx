@@ -9,7 +9,7 @@ import { Button } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { pressCleanup, removedCount, useCleanup } from '../../model/cleanup-run';
+import { cleanupStanding, pressCleanup, putBackAsked, putBackCount, removedCount, useCleanup } from '../../model/cleanup-run';
 import type { Monitor } from '../../model/monitor-view';
 import { WorktreeLineRow } from './WorktreeLineRow';
 
@@ -17,15 +17,19 @@ const subscribe = () => () => {};
 const serverSnapshot = () => false;
 const CONFLICTS_SEARCH = { view: 'conflicts' } as const;
 
-function CleanupButton({ root, baseBranch, merged }: { root: string; baseBranch: string; merged: number }) {
+export function CleanupButton({ root, baseBranch, merged }: { root: string; baseBranch: string; merged: number }) {
   const t = useTranslations('workStatus.cleanup');
   const cleanup = useCleanup();
+  const standing = cleanupStanding(cleanup);
+  const finished = standing === 'removed' ? t('header.done', { count: removedCount(cleanup) })
+    : standing === 'puttingBack' ? t('title.puttingBack')
+      : t('putBack.done', { count: putBackCount(cleanup), total: putBackAsked(cleanup) });
   const hint = t('buttonHint', { base: baseBranch });
   return (
     <Button size="sm" variant="ghost" data-testid="work-status-cleanup" title={hint} aria-description={hint} className="bg-[color:var(--color-overlay-2)] tabular-nums" onClick={() => void pressCleanup(root)}>
       <BrushCleaning size={ICON_SIZE.md} aria-hidden />
       {!cleanup.open && cleanup.phase === 'removing' ? t('header.running', { done: removedCount(cleanup), total: cleanup.rows.length })
-        : !cleanup.open && cleanup.phase === 'done' && cleanup.root === root ? t('header.done', { count: removedCount(cleanup) })
+        : !cleanup.open && cleanup.phase === 'done' && cleanup.root === root ? finished
           : t('button', { count: merged })}
     </Button>
   );
