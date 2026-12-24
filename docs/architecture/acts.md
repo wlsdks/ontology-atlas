@@ -11,8 +11,9 @@ date: 2026-12-21
 **In one minute.** Every caller's request enters one function, the *dispatcher*: a person through
 the page, a run, an agent in a turn. It finds the operation by name and checks the caller. A query
 is answered at once and can change nothing, because it is handed nothing that changes anything. An
-*act* passes the *act door*, seven steps written once: admit the caller, offer the exact targets,
-verify them again, log, do, settle, record. An act's own code is two functions.
+*act* passes the *act door*, written once: an offer names the exact targets, a press names the offer,
+and for each target the door writes a line, reads the target again, makes the change and writes how it
+ended. An act's own code is four functions. Sections 3 and 4 say what is built and what later slices add.
 Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and-budgets.md).
 The catalogue and what is generated from it: [ai-extension.md](ai-extension.md).
 
@@ -98,27 +99,39 @@ Authority is **what the code is handed**, never a label someone types. A label c
 that says "reads only" and starts a program would compile, which is why the core spec rejected
 labels (5.9). A function that was never handed a way to start a program cannot.
 
+**Built by S10, slice A**, in `atlas-contract/src/operation.rs` and `act-door/src/performs.rs`:
+
 ```rust
-// atlas-contract: vocabulary only. Query and Fetch are in ai-extension.md.
 pub trait Act: Operation {
-    type Authority: AuthorityClass;   // Own | Vault | Repository | Process | Agent | RunRecord | Consent | Outbound
-    type Target: Target;              // ProcessKey | Worktree | Request | VaultFile | Setting | AgentRef
-    type Input; type Output; type Failure: FailureCode;
-    const NARROWS: &'static [Narrowing];   // stricter than its class for a caller kind; never looser
-    const CALLS: Calls;               // OfferThenPerform | OneCall
-    const TAKES_AWAY_ONLY: bool;      // may run unrecorded: it only stops or narrows (section 7)
-    const UNDONE_BY: Option<OperationName>;   // another act, or none
-    const EXCEPTION: Option<&'static str>;     // the written exception it acts under
+    const DEADLINE: Duration = Duration::from_secs(30);   // of the offer; a press has none
+    type Input; type Shown; type Did; type Failure: FailureCode;
 }
 
-// in the domain crate that owns the effect
-impl Performs<StopProgram> for MachineActs {
-    fn offer(&self, cx: &ReadContext, input: &Input) -> Result<Offer<ProcessKey>, Failure>;
-    fn perform(&self, ports: &ProcessPorts, target: Verified<ProcessKey>, logged: Logged)
-        -> Result<Sent<Output>, Failure>;
-    fn settled(present: &Fresh<ProcessLevel>) -> Settled;   // no receiver: it can read nothing else
+pub trait Performs<A: Act>: Send + Sync + 'static {
+    type Target: Send + 'static;             // how to find one exact thing, and what to do to it
+    type Seen: PartialEq + Send + 'static;   // every fact read from the world the choice rested on
+    fn offer(&self, input: A::Input, budget: &Budget) -> OfferOf<A, Self>;   // shown, and [(Target, Seen)]
+    fn look(&self, target: &Self::Target) -> Result<Self::Seen, A::Failure>;
+    fn recorded(target: &Self::Target, seen: &Self::Seen) -> Record;
+    fn perform(&self, cleared: Cleared<'_, Self::Target, Self::Seen>) -> Became<A::Did, A::Failure>;
+    fn word(did: &A::Did) -> &'static str { "done" }
+    fn claims(targets: &[(Self::Target, Self::Seen)]) -> Vec<Claim> { vec![Claim::act::<A>()] }
 }
 ```
+
+- **What an act names and what it saw are two types.** The door compares two `Seen`. So a `look` that
+  hands back its argument does not compile, and neither does a `Seen` that holds nothing; an act whose
+  two types are one makes no catalogue. A `look` that copies a fact out of its target still passes: a
+  review of each act looks for that.
+- **`Cleared` is the one proof** an effect function takes. It has no public constructor and no `Clone`,
+  and it cannot be kept past the call (`atlas-contract/src/wrong_acts.rs`).
+- **`Became`** is `Done`, `NotDone` or `Unknown`. Until the first act needs a settle step, each act
+  answers it itself.
+
+**Not built.** The rest of this section is the plan for later slices. An act of S10 has no authority
+class, no ports of a class and no `settled`. The authority table comes with the second kind of caller
+(S16, S17 or S19), `settled` and revisions with S08 and S19, and each as an addition: an act that is
+already written does not change.
 
 The domain crate writes *what would this touch*, *do it to a verified target*, and *how to tell
 from the owner's answer that it happened*. It is handed only the ports of its class: an act of
@@ -134,14 +147,54 @@ names a revision no owner raised and fails.
 
 ## 4. The door, step by step
 
+**Built by S10, slice A** (`act-door/src/door.rs` and `door/`), with no act listed yet:
+
+```
+ OFFER   offer(input)   → what a person is shown, and an id that stands for ten minutes (Q14)
+ PRESS   the id         → its first press begins | a later one gets the same answer | busy | offer-expired
+         for each target, in the offer's order:
+           1 LINE       "will": one line, flushed to the disk
+           2 LOOK       the target is read again; what is seen must equal what the offer saw
+           3 CHANGE     perform(Cleared)        → done | not done | unknown
+           4 LINE       how it ended, not flushed
+         Atlas closing is asked before 1 and again between 2 and 3
+```
+
+- **Why the line comes before the second look.** The plan verified first and logged after. A line takes
+  3 ms at the median and 7 ms at the worst here, and a target that changed in that time was changed all
+  the same: planted in that order, the test `what_changed_while_its_line_was_written_is_left_alone`
+  fails. Now nothing stands between the look and the change. What stays open is the change itself, so
+  an act uses a tool that refuses by itself where there is one, such as `update-ref -d <ref> <sha>`.
+- **The offer's id is the request id.** It is at once the expiry, the single use and the place of the
+  answer, so there is no id of the page's own, no hash of the input and no `request-id-reused`. An
+  answer is kept for ten minutes after its press ended. An answer that was forgotten and an offer that
+  ran out read the same, `offer-expired`, so its sentence never says that nothing was changed.
+- **A press belongs to the door, not to its caller.** It runs on a blocking thread that goes on when the
+  caller goes away (C6).
+- **Claims.** A press takes all the claims of its offer or none, and gives them back however it ends, a
+  panic included. A claim is this or another act, one repository or one file. An act that names none
+  runs once at a time. A press that finds a claim taken is refused with `busy` at once, and its offer
+  stands.
+- **What stops one target and what stops the rest.** A target that changed, or that its act refuses,
+  stops no other. A line that cannot be written, a quit and a panic stop every target after them. A
+  panic before the change is `atlas-defect`, because it is known that nothing was changed; one inside
+  the change is `unknown`. Neither costs the targets before it their answer.
+- **A quit** closes the door (`Door::close`) and then waits for what runs (`Door::drain`) until a moment
+  its caller names, so the door and the writers of notes can share one deadline.
+- **After a crash** a line without an ending means one thing: Atlas has no record of how it ended.
+  `Door::unended` lists such lines, and nothing is repeated.
+
+**Planned, for later slices.** The seven steps below are the plan this door is a part of. Where a step
+differs from the text above, the text above is what runs.
+
 ```
  1 ADMIT    the caller; its request id; its cell in the authority table. `Never` stops here, before any read
             same caller and request id: done → its receipt | still running → join it | other input → refused
  2 OFFER    the exact targets, by identity and name; an id that expires (Q14)    ◄─ shown to a person
             then the cell is applied to them: yes | after the press | the judge | ask the person
- 3 VERIFY   each target again, right now                                            who must confirm
- 4 LOG      "will do": one line, flushed to the disk         → Logged
- 5 DO       the domain's perform(ports, Verified, Logged)    → sent; a started program is logged at once
+ 3 LOG      "will do": one line, flushed to the disk
+ 4 VERIFY   each target again, right now                     → the proof
+ 5 DO       the domain's perform                             → sent; a started program is logged at once
  6 SETTLE   fresh reads from the target's owner, bounded     → Done | Failed | Unsettled
  7 RECORD   one line; the receipt is kept (Q12), with the owner's revision it settled on
 ```
@@ -212,8 +265,8 @@ names a revision no owner raised and fails.
   | a vault file | it is still at the version the caller saw (`expected_mtime`, today's rule) |
   | a hosted agent | Atlas started it and a holder or keeper still has it, by process key |
 
-- **Log, then do** (invariants I5, I6). `perform` cannot be called without both proofs, and both are
-  made only inside the door. What carries the effect is reported by the effect port, never typed by
+- **Log, verify, then do** (invariants I5, I6). `perform` cannot be called without the proof of both,
+  which is made only inside the door. What carries the effect is reported by the effect port, never typed by
   the act's author: an effect inside the app, or a program by its process key. A port that starts a
   program hands the door that key as soon as the program is started and before it waits for it, and
   the door writes a step line at once.
@@ -397,6 +450,23 @@ not under the agent are each refused ([detail/joints.md](detail/joints.md), J12)
 
 ## 7. One log
 
+**Built by S10, slice A:** `acts.log` in app data, readable by the person only. A change has two lines:
+
+```
+{"v":1,"at":1798100725247,"id":"fe13…","n":0,"act":"work_status_cleanup","will":{"branch":"feat/1"}}
+{"v":1,"at":1798100725437,"id":"fe13…","n":0,"became":"done"}
+```
+
+`id`, `n`, `will` and `became` keep their meaning in every later format, and a line of a newer Atlas is
+kept as it is. The lock is on `acts.lock`, which nothing replaces, and is held from the first press until
+Atlas quits. There is no writer task and no inbox: a mutex is enough, as a line costs 3 ms and only a
+person's presses write. A log that cannot be written (`cannot-record`), a disk that cannot lock
+(`cannot-lock-record`) and a second Atlas (`another-atlas`) are three codes, because the person has to do
+something else about each. Not built: the caller's kind on a line, step lines, and the unrecorded stop,
+which S13 brings with a proof type of its own that no act which deletes a file can take.
+
+The plan, for what is not said above:
+
 - **The act log** is one append-only file in app data. A line holds the time, the act's name, the
   request id, the caller kind, the targets by id and name, the step and a code. It never holds what
   an agent or a person said, a command's output or an environment value. It replaces
@@ -491,8 +561,8 @@ learn "Atlas may have done this", which no source outside Atlas can say.
 |---|---|---|
 | the handler list at `lib.rs:389-681` | the dispatcher in front of it; each domain lists its own operations; the old list shrinks to the shell commands (R1) | S04 onward |
 | `work_status/cleanup/` (plan, act, log) | the door's first act family; its plan id is the offer, its log the act log | S10 |
-| `machine-calls`'s `ProcessKey::signal` | `machine-calls::signal(Verified<ProcessKey>, Logged)`; the bare-id function is gone since S05b | S03, S11 |
-| stop leftovers, stop a dev server (decided in `ed30a160`, `80f8a6cb`, not built) | acts, built once on the door | S11 |
+| `machine-calls`'s `ProcessKey::signal` | `machine-calls::signal`, which takes the door's proof of the process key; the bare-id function is gone since S05b | S03, S11 |
+| stop a dev server (built with a log and a lock of its own), stop leftovers (decided in `ed30a160`, not built) | acts, built once on the door | S11 |
 | `workarounds/fix_worktree.rs` removal, worktree removal (ninth exception) | acts with a worktree target | S12 |
 | switches the page sets today (`work_status_set_*`) | Consent acts | S13 |
 | `acp_stop`, `acp_send`, the permission answer in the page | `agent_end`, `agent_prompt`, `request_answer` | S16, S17 |

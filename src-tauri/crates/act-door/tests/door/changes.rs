@@ -105,7 +105,11 @@ fn a_change_is_carried_to_its_end_when_nobody_waits_for_it_any_more() {
     waiting.abort();
     assert!(RUNTIME.block_on(waiting).unwrap_err().is_cancelled());
     atlas.world.let_through(4);
-    assert_eq!(endings(atlas.pressed(&offer)), ["done"; 4], "[C6]");
+    assert_eq!(
+        endings(atlas.pressed(&offer)),
+        ["done"; 4],
+        "[C6] a press ends with its caller: run it on a thread of the door's own"
+    );
     assert_eq!(atlas.effects(), 4);
 }
 
@@ -127,7 +131,11 @@ fn what_changed_while_its_line_was_written_is_left_alone() {
     let data = tempfile::tempdir().unwrap();
     let atlas = Atlas::over(data.path());
     let offer = atlas.offer(1, "change-the-number-in-the-line");
-    assert_eq!(endings(atlas.pressed(&offer)), ["target-changed"], "[I5]");
+    assert_eq!(
+        endings(atlas.pressed(&offer)),
+        ["target-changed"],
+        "[I5] a target that changed was changed all the same: look again after its line"
+    );
     assert_eq!(atlas.effects(), 0);
 }
 
@@ -157,7 +165,11 @@ fn a_panic_in_a_change_ends_as_unknown_and_the_next_act_runs() {
     let atlas = Atlas::over(data.path());
     let offer = atlas.offer(2, "panic-in-the-change");
     let told = endings(atlas.pressed(&offer));
-    assert_eq!(told, ["unknown", "atlas-defect"], "[R-ERR-8]");
+    assert_eq!(
+        told,
+        ["unknown", "atlas-defect"],
+        "[R-ERR-8] a panic in one change took the answer of another"
+    );
     let offer = atlas.offer(1, "add");
     assert_eq!(endings(atlas.pressed(&offer)), ["done"]);
 }

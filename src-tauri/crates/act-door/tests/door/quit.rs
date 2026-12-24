@@ -36,7 +36,11 @@ fn a_quit_asked_while_a_target_is_read_again_changes_nothing() {
     let atlas = Atlas::over(data.path());
     let offer = atlas.offer(2, "quit-in-the-look");
     let told = endings(atlas.pressed(&offer));
-    assert_eq!(told, ["app-closing", "app-closing"]);
+    assert_eq!(
+        told,
+        ["app-closing", "app-closing"],
+        "[R-LIFE-7] answer starting or app-closing: do not hold the ask"
+    );
     assert_eq!(atlas.effects(), 0);
     assert_eq!(atlas.log(), ["will", "app-closing"]);
     assert_eq!(atlas.door.drain(Instant::now()), Drained::All);

@@ -162,7 +162,7 @@ pub enum Outcome<F> {
 | `changed` | the caller: read again, then ask anew | no | never | `target-gone`, `target-changed`, `offer-expired`, `tool-changed` |
 | `superseded` | nobody: a newer request answers instead | no | never | `superseded` |
 | `not-now` | nobody: nothing is wrong | yes, later | after `afterMs` | `busy`, `deadline-passed`, `starting`, `app-closing` |
-| `outside` | the person, perhaps: a program, the network, the disk, a provider or the keychain failed or is missing | only when the person says so | ask | `cannot-record` |
+| `outside` | the person, perhaps: a program, the network, the disk, a provider or the keychain failed or is missing | only when the person says so | ask | `cannot-record`, `cannot-lock-record`, `another-atlas` |
 | `defect` | Atlas's developers | no | never | `atlas-defect` |
 
 - An operation adds its own codes in these failure classes. It cannot add a failure class and cannot
@@ -326,7 +326,7 @@ does, and the count only falls.
 | Edge | Catches a panic in | What the caller gets | What is logged |
 |---|---|---|---|
 | the dispatcher | a query or a fetch | `atlas-defect` | one `error` log line with the request id |
-| the door's own task | an act | before its log step: `atlas-defect` (nothing happened). After it: `unsettled` | one `error` log line; the act log's outcome line says `unsettled` |
+| the door's own task | an act | before `perform`: `atlas-defect` (nothing happened). Inside it: `unknown`. The targets after it: `atlas-defect`; those before it keep their answer | the act log's last line of that target says the same word |
 | the restart guard | an actor | nothing directly: its topics say `Unknown(Restarted)`; past Q11 the actor is failed | one `error` log line per restart |
 | `run_blocking` | a blocking job | `atlas-defect` from the operation that asked | one `error` log line |
 

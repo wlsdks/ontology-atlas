@@ -167,8 +167,8 @@ Today nothing bounds this: a line over 8,192 bytes waits in a map with no limit 
 **Two app processes.** A second start hands its arguments to the first and exits (the single-instance
 plugin, `lib.rs:205`). Release and development builds are separate installs with separate app data
 and separate keeper channels. If two processes ever did share app data, the act log decides: its
-writer holds an exclusive lock on the file, and a process that cannot take it refuses every act with
-`cannot-record` and says why (Q43).
+writer holds an exclusive lock, and a process that finds it held refuses every act with `another-atlas`
+(Q43).
 
 ## 4. The computer
 

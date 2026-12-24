@@ -26,7 +26,11 @@ fn no_line_no_change_and_the_offer_stands() {
     fs::write(&app, "a file where the folder would be").unwrap();
     let atlas = Atlas::over(data.path());
     let offer = atlas.offer(1, "add");
-    assert_eq!(atlas.pressed(&offer), Err("cannot-record"), "[I6]");
+    assert_eq!(
+        atlas.pressed(&offer),
+        Err("cannot-record"),
+        "[I6] a change was made without its line: write it first"
+    );
     assert_eq!(atlas.effects(), 0);
     fs::remove_file(app).unwrap();
     assert_eq!(endings(atlas.pressed(&offer)), ["done"]);
@@ -55,7 +59,11 @@ fn a_disk_that_fills_up_stops_the_changes_after_the_last_one_it_has_a_line_of() 
         let _full = FaultRun::under(&log_of(&data), STEPS_OF_A_CHANGE + 1, Fault::DiskFull);
         let offer = atlas.offer(3, "add");
         let told = endings(atlas.pressed(&offer));
-        assert_eq!(told, ["done", "cannot-record", "cannot-record"], "[I6]");
+        assert_eq!(
+            told,
+            ["done", "cannot-record", "cannot-record"],
+            "[I6] a change was made without its line: write it first"
+        );
         assert_eq!(atlas.effects(), 1);
     }
     let offer = atlas.offer(1, "add");
@@ -73,7 +81,11 @@ fn a_line_that_did_not_reach_the_disk_is_no_line() {
     {
         let _fails = FaultRun::under(&log_of(&data), 2, Fault::Fails);
         let offer = atlas.offer(1, "add");
-        assert_eq!(endings(atlas.pressed(&offer)), ["cannot-record"], "[I6]");
+        assert_eq!(
+            endings(atlas.pressed(&offer)),
+            ["cannot-record"],
+            "[I6] a change was made without its line: write it first"
+        );
     }
     assert_eq!(atlas.effects(), 0);
     drop(atlas);
