@@ -27,19 +27,19 @@ Ontology Atlas is a desktop app for work handed to AI agents. For this codebase 
 - Any backend, login, account, or hosted store holding the person's meaning.
 
 ## Uncertainty
-Not mapped yet: 48 of 56 areas, 107 of 119 abilities.
+Not mapped yet: 47 of 57 areas, 101 of 115 abilities.
 - Not mapped yet: src/views (37 of 38 abilities not on the map)
-- Not mapped yet: src-tauri/src (23 of 23 abilities not on the map)
+- Not mapped yet: src-tauri/src (20 of 20 abilities not on the map)
 - Not mapped yet: src/widgets (13 of 16 abilities not on the map)
-- Not mapped yet: src/features (6 of 8 abilities not on the map)
+- Not mapped yet: src/features (6 of 9 abilities not on the map)
 - Not mapped yet: src/shared (5 of 6 abilities not on the map)
-- Not mapped yet: src-tauri/crates/repository-survey (3 of 3 abilities not on the map)
 - Not mapped yet: src-tauri/crates/vault-index (3 of 3 abilities not on the map)
 - Not mapped yet: src-tauri/crates/mcp-server (2 of 2 abilities not on the map)
-- Not mapped yet: src/entities (2 of 2 abilities not on the map)
 - Not mapped yet: src-tauri/crates/folder-answers (2 of 2 abilities not on the map)
-- Not mapped yet: src-tauri/crates/open-folder (2 of 2 abilities not on the map)
 - Not mapped yet: src-tauri/crates/site-data (2 of 2 abilities not on the map)
+- Not mapped yet: src-tauri/crates/ontology-graph (1 of 3 abilities not on the map)
+- Not mapped yet: src/entities (1 of 1 ability not on the map)
+- Not mapped yet: src-tauri/crates/source-scan (1 of 1 ability not on the map)
 
 - First built from the root documents and a file-level reading of the four domains, often headers and imports; nothing was run then.
 - Later passes qualify only what they touched. On 2026-12-24 fourteen documents were corrected against the code and seven the map lacked were added: Review, Needs you, Harness, Monitor, Automations, agent program setup and starting a map.

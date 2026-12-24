@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use super::*;
 use crate::git::briefing::git_source_briefing_patch;
-use crate::git::test_support::connect;
+use crate::test_git::connect;
 use crate::vault::grants::{EnforcedScope, grant_source_root};
 
 const START: i64 = 1_767_225_600;

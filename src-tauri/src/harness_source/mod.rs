@@ -72,7 +72,7 @@ pub(crate) fn opened_source_root(vault_path: &str) -> Result<PathBuf, String> {
     let is_unrecorded = fs::symlink_metadata(vault.join(CONNECTIONS_RECORD))
         .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound);
     let project = is_unrecorded
-        .then(|| crate::vault_agent_tools::project_root(&vault))
+        .then(|| crate::vault::opened_project::project_root(&vault))
         .flatten()
         .ok_or("harness-no-opened-project")?;
     if cfg!(unix) {
