@@ -47,9 +47,10 @@ const READ_HARDENING: [&str; 6] = [
 ];
 
 /// Repository hooks run a repository-controlled command (`post-index-change` on `status`,
-/// `post-checkout` on `restore`, `post-merge` on `pull`), so they are disabled for every run
-/// except a person's commit, which must run their own pre-commit hook. This setting covers the
-/// hook files; a hook a config names is turned off by name (`crate::config_overrides`).
+/// `post-checkout` on `restore`, `post-merge` on `pull`), so they are disabled for every run this
+/// module builds except a person's commit, which must run their own pre-commit hook. The one run
+/// built elsewhere is the worktree a person starts work in (`crate::persons_worktree`). This setting
+/// covers the hook files; a hook a config names is turned off by name (`crate::config_overrides`).
 const HOOKS_HARDENING: [&str; 2] = ["-c", NO_HOOK_FILES];
 const NO_HOOK_FILES: &str = "core.hooksPath=/dev/null";
 
@@ -340,6 +341,18 @@ mod tests {
         assert!(status.contains(&"core.hooksPath=/dev/null".to_string()));
         let commit = strings(&built(&cwd, &["commit", "-m", "x"], false).expect("argv"));
         assert!(!commit.contains(&"core.hooksPath=/dev/null".to_string()));
+        // Every worktree but the one a person starts work in, which `crate::persons_worktree` adds.
+        let worktree = [
+            "worktree",
+            "add",
+            "--no-track",
+            "-b",
+            "a",
+            "/nowhere",
+            "HEAD",
+        ];
+        let worktree = strings(&built(&cwd, &worktree, false).expect("argv"));
+        assert!(worktree.contains(&"core.hooksPath=/dev/null".to_string()));
         // A global option before the subcommand does not make `commit` look like another verb.
         let spaced = strings(&built(&cwd, &["-c", "a=b", "commit"], false).expect("argv"));
         assert!(!spaced.contains(&"core.hooksPath=/dev/null".to_string()));
