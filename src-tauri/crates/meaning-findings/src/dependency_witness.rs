@@ -11,17 +11,16 @@
 //! never writes the file's name. Silent whenever an input would be a
 //! guess: no `path:` on either end, a path outside the repository, a source that cannot be read.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use answer_format::whitespace::{is_whitespace, trim};
 use confined_files::{EntryKind, Refusal, SourceFiles, SourceReadError};
-use vault_document::LoadedDocument;
 use vault_document::frontmatter::{Frontmatter, Scalar};
+use vault_document::{LoadedDocument, named_files};
 
 use crate::finding::Finding;
 use crate::module_specifiers::module_specifiers;
-use crate::note_paths::path_tokens_in;
 use crate::repository_path::{RepositoryPath, inside_repository};
 use crate::rust_reach::{RustReachCache, includes, reaches};
 
@@ -344,12 +343,13 @@ pub fn dependency_witness_findings(
         };
         let names = witness_names_for(&target_path.written);
         let mut reads: Vec<usize> = vec![0];
-        for token in path_tokens_in(relation_note_text(frontmatter, target)) {
-            let at = *candidates.entry(token.clone()).or_insert_with(|| {
+        let tokens: BTreeSet<&str> = named_files(relation_note_text(frontmatter, target)).collect();
+        for token in tokens {
+            let at = *candidates.entry(token.to_string()).or_insert_with(|| {
                 let tries = std::iter::once(String::new()).chain(ancestors.iter().cloned());
                 for base in tries {
                     let joined = if base.is_empty() {
-                        token.clone()
+                        token.to_string()
                     } else {
                         format!("{base}/{token}")
                     };
