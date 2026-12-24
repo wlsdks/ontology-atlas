@@ -338,6 +338,7 @@
     "entryEdited": "This entry is not the one Atlas writes now: it was edited by hand, or an earlier Atlas wrote it. Disconnect takes it out with those edits.",
     "entryOnDisk": "This folder's entry as the file has it · env values are hidden",
     "fileOthers": "This file holds other settings, so Atlas does not write over it. Add the entry below inside \"mcpServers\".",
+    "fileOthersToml": "This file holds other settings, so Atlas does not write over it. Add the entry below at the end of the file.",
     "entryToAdd": "The entry to add",
     "disconnect": "Disconnect",
     "disconnected": "Disconnected: this folder's entry is out of .mcp.json",

@@ -451,6 +451,17 @@ describe('MCP tab', () => {
     expect(within(lane).queryByRole('button', { name: /^Claude Code 연결/ })).not.toBeInTheDocument();
   });
 
+  it('says the same of a Codex config, whose entry goes at the end of the file', async () => {
+    folder.file = { codex: 'noEntry' };
+    await renderPage();
+    await openMcpTab();
+    fireEvent.click(screen.getByTestId('agents-row-codex'));
+    const lane = screen.getByTestId('agents-lane-mcp-codex');
+    expect(lane).toHaveTextContent('이 폴더의 항목 없음');
+    expect(lane).toHaveTextContent('파일 맨 끝에 넣으세요');
+    expect(lane).not.toHaveTextContent('mcpServers');
+  });
+
   it('never dates a read ahead of its own clock, and reads again when asked', async () => {
     folder.lastReadAt = Date.now() + 40_000;
     await renderPage();

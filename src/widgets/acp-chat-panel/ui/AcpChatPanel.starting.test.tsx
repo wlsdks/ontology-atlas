@@ -479,7 +479,7 @@ describe('chat panel: a seated request stands as only a readable sentence, and t
     expect(screen.getByRole('textbox')).toHaveValue(expected);
     expect(bridge.sent.some((m) => m.method === 'session/prompt')).toBe(false);
     view.rerender(<AcpChatPanel resumeLatest={false} runtimeId="codex-acp" runtimeLabel="Codex" vaultRoot="/vault" sessionEnabled={false} prefillRequest={{text:'A fresh investigation.\n\nScope:\nnew evidence',nonce:2}} draftStore={draftStore}/>);
-    expect(screen.getByRole('textbox')).toHaveValue('A fresh investigation.');
+    expect(screen.getByRole('textbox')).toHaveValue(mode === 'edited' ? 'My revised question.\n\nA fresh investigation.' : 'A fresh investigation.');
   });
 
   it('when the sentence is edited and sent, the attached instruction follows after the edited sentence unchanged', async () => {
