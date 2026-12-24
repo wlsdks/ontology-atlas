@@ -12,11 +12,9 @@ use crate::git::briefing::{
 };
 use crate::git::commits::{git_commit_diff, git_diff, git_history};
 use crate::git::document::git_document_diff;
-use crate::git::document::version_text::{git_text_at, git_text_before};
 use crate::git::held_text::git_held_text;
 use crate::git::incoming::git_incoming;
 use crate::git::merge_stop::{ConflictSide, git_conflict_image, git_conflict_lines, git_stopped};
-use crate::git::passages::git_passages;
 use crate::git::recheck::{RecheckDiffRequest, git_recheck_diffs};
 use crate::git::repository_changes::{
     FileAsked, git_changed_file_count, git_file_lines, git_repository_changes,
@@ -216,7 +214,7 @@ fn discarded_and_changed_again(asked: &Asked<'_>) -> Vec<String> {
     answers
 }
 
-const READS: [(&str, Read); 22] = [
+const READS: [(&str, Read); 19] = [
     ("git_discard_ask", |asked| {
         changed_files(&asked.vault)
             .into_iter()
@@ -244,13 +242,6 @@ const READS: [(&str, Read); 22] = [
         let of = |path: Option<String>| git_history(asked.vault.clone(), Some(20), path);
         let paths = asked.paths.iter().map(|path| Some((*path).to_string()));
         paths.chain([None]).map(|path| answered(of(path))).collect()
-    }),
-    ("git_passages", |asked| {
-        let commits = asked.commits.iter().cloned().map(Some);
-        commits
-            .chain([None])
-            .map(|commit| answered(git_passages(asked.vault.clone(), commit)))
-            .collect()
     }),
     ("git_repository_changes", |asked| {
         vec![answered(git_repository_changes(asked.vault.clone()))]
@@ -295,16 +286,6 @@ const READS: [(&str, Read); 22] = [
             );
         }
         answers
-    }),
-    ("git_text_at", |asked| {
-        per_path_and_commit(asked, |path, commit| {
-            answered(git_text_at(asked.vault.clone(), path, commit))
-        })
-    }),
-    ("git_text_before", |asked| {
-        per_path_and_commit(asked, |path, commit| {
-            answered(git_text_before(asked.vault.clone(), path, commit))
-        })
     }),
     ("git_repository_history", |asked| {
         [None, Some(PLANTED.to_string())]
