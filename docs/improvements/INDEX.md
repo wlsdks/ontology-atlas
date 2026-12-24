@@ -76,6 +76,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Tests that measure time run only when somebody asks for them](checks/timing-tests-run-when-named.md): a test that failed two times in four with nothing wrong no longer stops a local run (2026-12-19)
 - [The build checks types with the native compiler](checks/types-are-checked-by-the-native-compiler.md): a repeated build went from 69 to 162 s to 9 to 12 s (2026-11-18)
 - [Tests that wait for a condition look every millisecond](checks/waiting-tests-look-every-millisecond.md): 128 test files went from 95.9 s to about 69 s of test time (2026-12-11)
+- [The slowest Windows tests ask less of Git and the disk](checks/windows-tests-ask-less-of-git-and-the-disk.md): The changed tests take 0.3 to 0.8 of their time on a Mac; about 280 to 370 of 3,479 s expected on Windows (2026-12-24)
 - [The Windows tests no longer build a program nothing starts](checks/windows-tests-build-no-unused-program.md): 34 s (median) less on each of three machines; expected, not yet measured on whole runs (2026-12-24)
 - [The Windows tests run on three machines](checks/windows-tests-run-on-three-machines.md): expected: the longest part from 1,090 s to about 620 s; not measured yet (2026-12-19)
 

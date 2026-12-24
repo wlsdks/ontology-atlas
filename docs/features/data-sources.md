@@ -43,7 +43,7 @@ opening the concept performs no document write.
 
 Markdown without `kind:` frontmatter never becomes a map by its folders. The
 first map comes from an agent reading the code and the docs together: the
-start card's first step and the **Build ontology from code** door send the one
+start card's first step and the **Build a map from my code** door send the one
 prompt in `src/features/first-run-starter/model/build-from-code-prompt.ts`,
 which asks the agent to finish the map in one turn without stopping for
 approval. Typed documents (an ontology that already follows the Atlas spec)
