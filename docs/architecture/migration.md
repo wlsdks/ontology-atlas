@@ -122,8 +122,8 @@ a slice moves it here.
 
 | State | Slices | Rules still owed |
 |---|---|---|
-| built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S11, S12, S14, S15, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S37 | |
-| built in part | S10, S36 | S10: R-ERR-4, R-OBS-4, R-STATE-2, T21, I2; S36: I2 |
+| built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S11, S12, S14, S15, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37 | |
+| built in part | S10 | S10: R-ERR-4, R-STATE-2 |
 | not started | S16, S17, S18 | |
 | held | S20, S21, S22, S23 | |
 | refused | S07, S08 | |

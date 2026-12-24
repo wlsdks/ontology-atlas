@@ -163,6 +163,8 @@ pub enum SetUpEnd {
     TimedOut,
     /// By the person's End, or by the end of Atlas.
     Stopped,
+    /// Another change of this repository did not end in time, so nothing was begun.
+    Busy,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

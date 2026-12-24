@@ -18,7 +18,7 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-276 rows: 122 enforced, 5 ratcheted, 88 planned, 17 review, 44 withdrawn
+276 rows: 125 enforced, 5 ratcheted, 85 planned, 17 review, 44 withdrawn
 
 | Area | enforced | ratcheted | planned | review | withdrawn | All |
 |---|---|---|---|---|---|---|
@@ -34,7 +34,7 @@ from its rows:
 | TEST | 9 | 0 | 0 | 3 | 3 | 15 |
 | ERR | 8 | 0 | 3 | 1 | 1 | 13 |
 | LIFE | 4 | 0 | 2 | 2 | 0 | 8 |
-| OBS | 1 | 0 | 4 | 0 | 1 | 6 |
+| OBS | 2 | 0 | 3 | 0 | 1 | 6 |
 | PERS | 8 | 0 | 0 | 1 | 1 | 10 |
 | STATE | 1 | 0 | 5 | 0 | 0 | 6 |
 | PAGE | 6 | 1 | 3 | 3 | 9 | 22 |
@@ -44,9 +44,9 @@ from its rows:
 | PROC | 0 | 0 | 11 | 0 | 1 | 12 |
 | TURN | 0 | 0 | 15 | 0 | 0 | 15 |
 | BOT | 0 | 0 | 13 | 0 | 0 | 13 |
-| invariant | 9 | 0 | 6 | 0 | 2 | 17 |
+| invariant | 10 | 0 | 5 | 0 | 2 | 17 |
 | concurrency | 4 | 0 | 1 | 1 | 0 | 6 |
-| test | 17 | 0 | 8 | 0 | 0 | 25 |
+| test | 18 | 0 | 7 | 0 | 0 | 25 |
 | ratchet | 1 | 4 | 4 | 0 | 7 | 16 |
 
 ---
@@ -275,7 +275,7 @@ commit.
 | R-OBS-1 | [observability.md 2](observability.md) | type (`LogValue`), lint (`disallowed-macros` for the `log` macros and `println!`) | "[R-OBS-1] use log_line!: free text may carry the person's data" | planned, the first service crate that writes a log line | new, then touched |
 | R-OBS-2 | [observability.md 3](observability.md) | suite (an idle fixture writes 0 lines in 60 s; a program failing each second writes 2 lines in 10 s) | "[R-OBS-2] log line `lane-read-timed-out` is written per beat: lower it to debug or count it" | planned, the first service crate that writes a log line | new |
 | R-OBS-3 | [observability.md 4](observability.md) | withdrawn | withdrawn | withdrawn: stated by R-PERS-10; a log is a file that grows | none |
-| R-OBS-4 | [observability.md 5](observability.md) | suite (the dispatcher's suite, per operation), type (`log_line!` inside an ask takes the id from `Ask`) | "[R-OBS-4] this log line has no request id: write it through `ask.log_line!`" | planned, S10 | new |
+| R-OBS-4 | [observability.md 5](observability.md) | suite (the page transport's, for a press) | "[R-OBS-4] this log line has no request id" | enforced for the presses of the page (`src-tauri/src/transports/page/tests/acts.rs`); a read and an offer log no id | new |
 | R-OBS-5 | [observability.md 6](observability.md) | architecture test (no outbound host for counters: the outbound inventory test that exists), suite | "[R-OBS-5] counters stay on this computer: read them through diagnostics.counters" | enforced for "no export" (`outbound-inventory.contract.test.ts`); the counters and their query planned, the first slice that shows a person a count | all |
 | R-OBS-6 | [observability.md 2](observability.md) | type (no `LogValue` for text); a contract test greps the generated log-line list for a field named like text | "[R-OBS-6] this field is text: log an id Atlas made" | planned, the first service crate that writes a log line | new |
 
@@ -438,7 +438,7 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
 | I1 | [README.md 2](../README.md) | lint: the source's read functions are refused outside the owner's module; ratchet R4 | that of R4 | enforced for the process list and load, which share one source: only `machine-facts` and the listed verifiers name it (R4), only `machine-calls` implements its ports (R-TEST-4), and only `work_status::running` starts the owner | new, then touched |
-| I2 | [README.md 2](../README.md) | type: `perform` takes proofs only the door makes (I5, I6); planned, S36: a structure rule for a Git write a command reaches with no turn; ratchet R5 | that of R5; an effect without the door's proofs does not compile (that of I5, I6) | planned, S10, S36 | new, then touched |
+| I2 | [README.md 2](../README.md) | type: `perform` takes proofs only the door makes (I5, I6), and a Git command that changes a repository starts only with a `&Turn` (`hardened-git/src/purpose.rs`), which one table with a test tells from a question | "[I2] `git/x.rs` names `MayChange`: take `&act_door::Turn` instead" (`source-rules/tests/structure_rules/turns.rs`), or it does not compile | enforced | all |
 | I3 | [README.md 2](../README.md) | type: `Caller` has no public constructor and no `Deserialize`, and only three mints, one per transport, make one; a compile-fail case; a test of the source refuses an input with a caller field | "[I3] input `NoteAddInput` has a field `caller`: the transport says who is calling" | enforced (`atlas-contract/src/wrong_additions.rs`; `source-rules/tests/structure_rules.rs`) | all |
 | I4 | [README.md 2](../README.md) | property tests over random readings: only a listing that came ends a program | "[I4] only a program that ended is told as ended" | enforced for the roll of agents (`work_status/agent_roll/tests.rs`); for a session that is missing from a list, by R-EVT-2 | new |
 | I5 | [README.md 2](../README.md) | type: `perform` takes `Cleared`, which only the door makes after its second look and which cannot be stored; suite: a target that changed is left alone | "[I5] a target that changed was changed all the same: look again after its line"; the compile-fail case's name | enforced for what an act names (`atlas-contract/src/wrong_acts.rs`, `act-door/tests/door/changes.rs`), a server it stops included (`work_status/dev_server_stop/tests.rs`) | new |
@@ -490,7 +490,7 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | T18 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T18] pass what you need in as a port" | enforced (`source-rules/tests/structure_rules.rs`) | all |
 | T19 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T19] make it private, or export it from lib.rs" | enforced (`source-rules/tests/structure_rules/service_crates.rs`) | new |
 | T20 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T20] a new domain starts as a crate: `pnpm operation:new --domain=<new>`" | enforced (`source-rules/tests/structure_rules.rs`) | all |
-| T21 | [ai-extension.md 6](../ai-extension.md) | suite (the door suite, three scripted worlds per act) | "[T21] fill in `after()` in `dev_server_end_tests.rs`: the world once the act has happened" | planned, S10 | all |
+| T21 | [ai-extension.md 6](../ai-extension.md) | suite: Atlas is ended at each operation on its act log, for every act the app registers | "[T21] an act without a scene: say in `SCENES` what it can change in a test" | enforced (`src-tauri/src/act_crash_tests.rs`); an end in the middle of an effect, and `settled`, come with the act that needs them | all |
 | T22 | [quality-and-budgets.md 6](../quality-and-budgets.md) | suite (the older-build suite) | "[T22] `<path>` is a <kind>: a newer file is kept as it is; see persistence.md 2.1" | enforced (`source-rules/tests/app_files_inventory/newer_cases.rs`); the two files that wait for S16 are its `NO_CASE_YET` | all |
 | T23 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T23] 2 modules of the app crate stand in a cycle, the shortest `git -> vault -> git`: move what one of them borrows down to where its meaning is, or let the root pass it in" | enforced (`source-rules/tests/structure_rules/module_cycles.rs`) | all |
 | T24 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T24] `src/project_source/screen_tests.rs` names `git::commands`: only `lib.rs` does, to wire the app: ask through what `src/git.rs` names" | enforced for `git`, `llm`, `open_vault` and `vault`, and for `reqwest` outside `llm` (`source-rules/tests/structure_rules/front_doors.rs`) | all |

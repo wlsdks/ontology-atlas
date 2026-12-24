@@ -891,7 +891,7 @@ fn a_start_that_never_gets_its_turn_changes_nothing_and_says_why() {
     let (_, ended, said, left) = failed(answer);
     assert_eq!(
         (ended, said),
-        (SetUpEnd::Failed, vec![OTHERS_CHANGE_IT.into()])
+        (SetUpEnd::Busy, Vec::new())
     );
     assert!(left.is_nothing());
     assert_eq!(desk.all_there_is(), before);

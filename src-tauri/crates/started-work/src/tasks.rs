@@ -22,8 +22,6 @@ use crate::terminals::{self, Conversation};
 /// The most a first message holds, in characters.
 const LONGEST_MESSAGE: usize = 100_000;
 const LONGEST_TITLE: usize = 200;
-/// In place of what Git would have said.
-const OTHERS_CHANGE_IT: &str = "another change of this repository did not end in time";
 /// How long what Git said of a project answers a person who goes on typing.
 const PROJECT_KEPT: Duration = Duration::from_secs(5);
 /// How long an end of the app waits for a start to clear what it made.
@@ -234,13 +232,8 @@ impl StartedWork {
                 &is_broken_off,
             ),
             Ok(None) | Err(DoorCode::AppClosing) => Made::nothing(SetUpEnd::Stopped, Vec::new()),
-            Err(refused) => {
-                let said = match refused {
-                    DoorCode::Busy => OTHERS_CHANGE_IT,
-                    other => other.code(),
-                };
-                Made::nothing(SetUpEnd::Failed, vec![said.to_string()])
-            }
+            Err(DoorCode::Busy) => Made::nothing(SetUpEnd::Busy, Vec::new()),
+            Err(refused) => Made::nothing(SetUpEnd::Failed, vec![refused.code().to_string()]),
         };
         let (folder, set_up) = match made {
             Made::Ready { folder, set_up } => (folder, set_up),
