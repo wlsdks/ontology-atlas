@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: git
 date: 2026-12-24
-result: "FIGURES PENDING; first count: 92 Git programs before in four quiet minutes on Git, 16 after"
+result: "counted before the review's repairs: 92 Git programs before in four quiet minutes on Git, 16 after"
 ---
 
 # A worktree is read when something in it changed
@@ -24,9 +24,8 @@ loops for such facts have one home, `useLiveFact`; two moved.
 
 ## What it saved
 
-FIGURES PENDING: the counts are being made again.
-
-The first count was made before the repairs named below. Four quiet minutes in optimised builds, one waiting stand-in agent, 2,000 files, 2026-12-24, load 9
+These counts were made before the repairs named below, on a day when macOS told many file changes late;
+they have not been made again. Four quiet minutes in optimised builds, one waiting stand-in agent, 2,000 files, 2026-12-24, load 9
 to 18:
 
 | | Before | After |
