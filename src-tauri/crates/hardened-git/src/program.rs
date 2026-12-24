@@ -32,21 +32,31 @@ pub(crate) fn git_program(_environment: &Environment, _runs_hooks: bool) -> OsSt
     "git".into()
 }
 
-/// The first `git` this process may start. `None` as well where a folder on the way is not a whole
-/// path: it is then one below wherever the run starts.
+/// The first `git` this process may start. `None` as well where only the system can tell: a folder
+/// on the way that is not a whole path is one below wherever the run starts, and a file that some
+/// may start and others may not is passed over for whoever may not.
 #[cfg(unix)]
 fn first_in(folders: &std::ffi::OsStr) -> Option<std::path::PathBuf> {
     std::env::split_paths(folders)
         .take_while(|folder| folder.is_absolute())
         .map(|folder| folder.join("git"))
         .find(|program| may_start(program))
+        .filter(|program| modes(program) == 0o111)
 }
 
 #[cfg(unix)]
 fn may_start(program: &std::path::Path) -> bool {
+    modes(program) != 0
+}
+
+/// Who may start `program`: its owner, its group and everyone else, a bit each.
+#[cfg(unix)]
+fn modes(program: &std::path::Path) -> u32 {
     use std::os::unix::fs::PermissionsExt;
     std::fs::metadata(program)
-        .is_ok_and(|found| found.is_file() && found.permissions().mode() & 0o111 != 0)
+        .ok()
+        .filter(std::fs::Metadata::is_file)
+        .map_or(0, |found| found.permissions().mode() & 0o111)
 }
 
 /// Apple's stand-in for the `git` of its developer tools: it finds out where they are, then starts
@@ -106,6 +116,14 @@ mod tests {
             let said = by_name.expect("git").stdout;
             assert_eq!(String::from_utf8_lossy(&said).trim(), expected);
         }
+        // One that its owner may not start and others may: passed over for this owner.
+        let others = folder("others", Some(0o655));
+        let search_path = format!("{others}:{first}");
+        assert_eq!(program(search_path.clone()), "git");
+        let by_name = std::process::Command::new("git")
+            .env("PATH", search_path)
+            .output();
+        assert_eq!(by_name.expect("git").stdout, b"first\n");
         // Left to the system: it knows the folder a run starts in, and says that there is none.
         assert_eq!(program(format!("here:{first}")), "git");
         assert_eq!(program(format!("{none}:{text}")), "git");

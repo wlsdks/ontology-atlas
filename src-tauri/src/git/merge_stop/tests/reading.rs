@@ -47,6 +47,16 @@ fn a_conflict_has_the_stamp_of_its_row() {
     assert_eq!(row["stamp"], file(&planted, "a.txt")["stamp"]);
 }
 
+/// Git takes the id in this file and no name, so the tree of the branch it names here is not what
+/// the merge left on disk.
+#[test]
+fn a_name_where_git_notes_the_merged_tree_is_not_followed() {
+    let planted = usual("merge-noted-tree");
+    let before = stopped(&planted);
+    fs::write(planted.work.join(".git/AUTO_MERGE"), "main\n").unwrap();
+    assert_eq!(stopped(&planted), before);
+}
+
 #[test]
 fn a_text_is_ready_without_an_end_mark_whatever_heading_it_has() {
     let planted = usual("merge-marks");
