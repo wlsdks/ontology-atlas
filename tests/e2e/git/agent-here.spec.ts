@@ -157,7 +157,7 @@ test("nothing is asked while the window is hidden, or once another screen is ope
   expect(await asks(page), "asked from another screen").toHaveLength(whenLeft);
 });
 
-test("with the read switched off nothing is asked, and no switch but its own is told", async ({ page }) => {
+test("with the read switched off nothing is asked, and no other session switch is told", async ({ page }) => {
   await page.clock.install();
   await installAgents(page, recorded("working"));
   await page.addInitScript((key) => localStorage.setItem(key, "off"), SESSION_LIST_READ);
@@ -165,8 +165,9 @@ test("with the read switched off nothing is asked, and no switch but its own is 
   await page.clock.runFor(60_000);
   expect(await asks(page)).toEqual([]);
   await expect(line(page)).toHaveCount(0);
+  // The branch's line also has the open worktree watched, which is no read of sessions.
+  const told = (await switches(page)).filter(({ command }) => command !== "work_status_set_file_pulse");
   // The development server runs an effect twice, so the one switch may be told twice.
-  const told = await switches(page);
   expect(told).toContainEqual({ command: "work_status_set_agent_sessions_read", on: false });
   expect(new Set(told.map((each) => JSON.stringify(each))).size).toBe(1);
 });
