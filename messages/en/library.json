@@ -846,8 +846,8 @@
     "unseen": "new"
   },
   "search": {
-    "placeholder": "Find by name",
-    "matches": "{sources, plural, one {# source} other {# sources}} ({passages, plural, one {# passage} other {# passages}}) · {pages, plural, one {# page} other {# pages}} matched",
+    "placeholder": "Find by name or text",
+    "matches": "{sources, plural, one {# source} other {# sources}}{passages, plural, =0 {} one { (# passage)} other { (# passages)}} · {pages, plural, one {# page} other {# pages}} matched",
     "noneHere": "None in this list.",
     "nothing": "Nothing matches “{needle}” in the sources or the pages. Try another word.",
     "nothingByName": "Nothing named or described with “{needle}”.",

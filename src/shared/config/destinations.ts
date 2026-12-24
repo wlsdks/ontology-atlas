@@ -237,14 +237,14 @@ export function isWikiShape(shape: DestinationShape): boolean {
 
 /**
  * The shape comes from the files (`describeVaultShape`), never a setting, so a teammate sees the
- * same rail. Without code, Map, Architecture, Docs and Projects would be empty doors, so a folder of
- * documents has the wiki rail before its first page is written. An
+ * same rail. A folder of documents has the wiki rail before its first page is written; it keeps the
+ * Map, whose start screen offers a first map from those documents. An
  * empty folder, or a folder with any code concept, earns the codebase rail.
  */
 export function destinationsForVaultShape(shape: DestinationShape | null | undefined): ReadonlySet<DestinationId> {
   if (!shape || shape.map) return new Set(CODEBASE_DESTINATIONS);
   if (shape.organization) return new Set(ORGANIZATION_DESTINATIONS);
-  if (isWikiShape(shape)) return new Set<DestinationId>(['library', 'automations', 'agents', 'git']);
+  if (isWikiShape(shape)) return new Set<DestinationId>(['library', 'map', 'automations', 'agents', 'git']);
   return new Set(CODEBASE_DESTINATIONS);
 }
 

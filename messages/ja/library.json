@@ -846,8 +846,8 @@
     "unseen": "新規"
   },
   "search": {
-    "placeholder": "名前で探す",
-    "matches": "資料{sources, number}件（{passages, number}箇所） · ページ{pages, number}件が一致",
+    "placeholder": "名前や本文で探す",
+    "matches": "資料{sources, number}件{passages, plural, =0 {} other {（#箇所）}} · ページ{pages, number}件が一致",
     "noneHere": "この一覧にはありません。",
     "nothing": "資料にもページにも「{needle}」に一致するものはありません。別の語で探してください。",
     "nothingByName": "名前・要約・タグに「{needle}」はありません。",

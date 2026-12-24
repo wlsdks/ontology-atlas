@@ -846,8 +846,8 @@
     "unseen": "새로 나옴"
   },
   "search": {
-    "placeholder": "이름으로 찾기",
-    "matches": "자료 {sources, number}개(구절 {passages, number}개) · 문서 {pages, number}개 일치",
+    "placeholder": "이름이나 내용으로 찾기",
+    "matches": "자료 {sources, number}개{passages, plural, =0 {} other {(구절 #개)}} · 문서 {pages, number}개 일치",
     "noneHere": "이 목록에는 없어요.",
     "nothing": "「{needle}」와 맞는 자료도 문서도 없어요. 다른 말로 찾아보세요.",
     "nothingByName": "이름·요약·태그에는 「{needle}」와 맞는 것이 없어요.",

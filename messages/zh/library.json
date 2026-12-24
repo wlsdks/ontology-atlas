@@ -846,8 +846,8 @@
     "unseen": "新"
   },
   "search": {
-    "placeholder": "按名称查找",
-    "matches": "匹配 {sources, number} 份来源（{passages, number} 段）· {pages, number} 个页面",
+    "placeholder": "按名称或内容查找",
+    "matches": "匹配 {sources, number} 份来源{passages, plural, =0 {} other {（# 段）}} · {pages, number} 个页面",
     "noneHere": "此列表中没有。",
     "nothing": "来源和页面中都没有与“{needle}”匹配的内容。请换个词试试。",
     "nothingByName": "名称、摘要和标签中没有“{needle}”。",
