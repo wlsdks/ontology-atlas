@@ -221,6 +221,9 @@ pub fn run() {
     ) {
         system_calls::environment::set_before_any_thread(WEBKIT_DMABUF_ENV, "1");
     }
+    // Before the first webview, which reads these settings once.
+    #[cfg(target_os = "macos")]
+    system_calls::macos::typed_text::keep_typed_text_as_typed();
     // Before the updater plugin's first check, which builds a client of its own.
     llm::install_tls_provider();
     let verify_webview = std::env::var_os(WEBVIEW_VERIFY_ENV).is_some();

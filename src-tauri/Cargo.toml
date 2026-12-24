@@ -403,12 +403,13 @@ tauri-plugin-notification = "2.8.1"
 # floor is compared with (`NSProcessInfo`, which tao and wry already enable), the person's languages
 # for the menu-bar item (`NSLocale`, one more feature of the same crate) and the window buttons on
 # the drawn title bar (`NSView`, `NSButton`, `NSGeometry`, which tao and wry enable too). A discarded
-# file goes to the Trash through `NSFileManager`, one more feature again. The native
+# file goes to the Trash through `NSFileManager`, one more feature again, and the system's rewriting of
+# typed text is turned off through `NSUserDefaults` with `NSNumber` values (`NSValue`). The native
 # file panels come from `rfd`, which enables its own AppKit panel features.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSWindow", "NSView", "NSButton", "NSControl"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSError", "NSDictionary", "NSArray", "NSProcessInfo", "NSGeometry", "NSLocale", "NSFileManager"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSError", "NSDictionary", "NSArray", "NSProcessInfo", "NSGeometry", "NSLocale", "NSFileManager", "NSUserDefaults", "NSValue"] }
 # The file-based login keychain, where the keys earlier releases saved must stay found; the
 # `protected` store needs entitlements and is a different keychain.
 apple-native-keyring-store = { version = "1", features = ["keychain"] }
