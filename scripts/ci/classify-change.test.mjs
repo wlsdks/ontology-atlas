@@ -641,11 +641,6 @@ test('every non-test source file reaches the browser; its own tests do not', () 
   }
 });
 
-test('every change audits the vault paths', () => {
-  const unrelated = buildImpactPlan({ files: ['scripts/ci/run-with-retry.mjs'] });
-  assert.ok(unrelated.lanes.gates.commands.includes('pnpm vault:audit'));
-});
-
 test('a merge group builds every lane and says why', () => {
   // A merge group stacks pull requests on today's main, so the combination has
   // no prior evidence at all. Narrowing it to one pull request's paths would
@@ -833,9 +828,10 @@ test('CI regression-test edits run their checks without promoting unrelated prod
   }
 });
 
-test('every plan audits vault paths, because a move anywhere can break one', () => {
-  for (const files of [['scripts/landing/pr-land.mjs'], ['docs/FEATURES.md'], ['src/widgets/acp-chat-panel/ui/AcpPermissionCard.tsx']]) {
-    assert.ok(buildImpactPlan({ files }).lanes.gates.commands.includes('pnpm vault:audit'), files[0]);
+test('every plan audits vault paths and validates the notes, because a move or a rule anywhere can break one', () => {
+  for (const files of [['scripts/landing/pr-land.mjs'], ['docs/FEATURES.md'], ['src/widgets/acp-chat-panel/ui/AcpPermissionCard.tsx'], ['package.json'], ['scripts/ci/classify-change.mjs']]) {
+    const { commands } = buildImpactPlan({ files }).lanes.gates;
+    for (const command of ['pnpm vault:audit', 'pnpm vault:validate']) assert.ok(commands.includes(command), `${files[0]}: ${command}`);
   }
 });
 

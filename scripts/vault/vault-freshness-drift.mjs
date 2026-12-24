@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 // Finds vault nodes whose source files changed in a diff while their own `.md` did not. Exit 0
-// always (informational); `--json` is what the Action reads. Usage: node
+// always (informational). On GitHub it also leaves a notice on the run. Usage: node
 // scripts/vault/vault-freshness-drift.mjs --base <ref> --head <ref> [--vault dir] [--json]
 
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
-import { parseFrontmatter } from "../lib/frontmatter-codec.mjs";
+import { existsSync, statSync } from "node:fs";
+import { resolve } from "node:path";
 import {
-  buildFreshnessCommentMarkdown,
   computeVaultFreshnessDrift,
+  readVaultDocs,
+  staleNodeLines,
 } from "../lib/vault/vault-freshness-drift.mjs";
 
 function usage() {
@@ -30,23 +30,6 @@ function usage() {
     "  --json                 Machine-readable output.",
     "  -h, --help             Show this help text.",
   ].join("\n");
-}
-
-function walkMd(directory, out = []) {
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    if (entry.name.startsWith(".")) continue;
-    const full = join(directory, entry.name);
-    if (entry.isDirectory()) walkMd(full, out);
-    else if (entry.isFile() && entry.name.endsWith(".md")) out.push(full);
-  }
-  return out;
-}
-
-function readVaultDocs(vaultDir, repoRoot) {
-  return walkMd(vaultDir).map((filePath) => {
-    const { frontmatter } = parseFrontmatter(readFileSync(filePath, "utf-8"));
-    return { slug: String(frontmatter.slug ?? "").trim() || filePath, file: relative(repoRoot, filePath), frontmatter };
-  });
 }
 
 function getChangedFiles({ repoRoot, base, head }) {
@@ -103,10 +86,7 @@ if (!existsSync(repoRoot) || !statSync(repoRoot).isDirectory()) {
 
 // Vault missing — nothing to check. Silent (exit 0, empty-shaped result),
 // same "no vault → no noise" principle as the pre-commit preflight command.
-let docs = [];
-if (existsSync(vaultDir) && statSync(vaultDir).isDirectory()) {
-  docs = readVaultDocs(vaultDir, repoRoot);
-}
+const docs = readVaultDocs(vaultDir, repoRoot);
 
 let changedFiles;
 if (parsed.changedFiles !== null) {
@@ -125,7 +105,6 @@ const result = computeVaultFreshnessDrift({
   changedFiles,
   vaultDir: parsed.vault,
 });
-const commentMarkdown = buildFreshnessCommentMarkdown(result.staleNodes);
 
 const payload = {
   vaultDir: parsed.vault,
@@ -135,7 +114,6 @@ const payload = {
   staleNodes: result.staleNodes,
   touchedNodeSlugs: result.touchedNodeSlugs,
   hasDrift: result.staleNodes.length > 0,
-  commentMarkdown,
 };
 
 if (parsed.json) {
@@ -153,5 +131,9 @@ for (const node of payload.staleNodes) {
   console.log(`  ${node.kind.padEnd(11)} ${node.slug}`);
   for (const file of node.matchedFiles) console.log(`    - ${file}`);
 }
-console.log(`\nfix: update the node's .md in this PR, or it's a false positive — nothing blocks the PR.`);
+console.log(`\nfix: update the node's .md in this change if its text is no longer true — nothing blocks the change.`);
+if (process.env.GITHUB_ACTIONS === "true") {
+  const lines = staleNodeLines(payload.staleNodes).join("\n").replaceAll("%", "%25").replaceAll("\n", "%0A");
+  console.log(`::notice title=${payload.staleNodes.length} vault node(s) may go stale::${lines}`);
+}
 process.exit(0);

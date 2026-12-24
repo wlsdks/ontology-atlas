@@ -1,11 +1,10 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
 import {
-  FRESHNESS_COMMENT_MARKER,
-  buildFreshnessCommentMarkdown,
   computeTouchedNodeSlugs,
   computeVaultFreshnessDrift,
   matchChangedFilesToVaultNodes,
+  staleNodeLines,
 } from "./vault-freshness-drift.mjs";
 
 function doc(slug, frontmatter) {
@@ -94,19 +93,12 @@ test("computeVaultFreshnessDrift — the vault's own .md changes are never match
   assert.equal(result.matchedTotal, 0);
 });
 
-test("buildFreshnessCommentMarkdown — returns null for an empty stale list (no comment, no noise)", () => {
-  assert.equal(buildFreshnessCommentMarkdown([]), null);
-  assert.equal(buildFreshnessCommentMarkdown(undefined), null);
-});
-
-test("buildFreshnessCommentMarkdown — includes the stable marker, one row per stale node and the file to edit", () => {
-  const markdown = buildFreshnessCommentMarkdown([
-    { slug: "capabilities/auth", file: "docs/ontology/capabilities/auth.md", kind: "capability", matchedFiles: ["src/features/auth/token.ts"] },
-    { slug: "elements/token", file: "docs/ontology/elements/token.md", kind: "element", matchedFiles: ["src/token.ts"] },
+test("staleNodeLines — names the file to edit and what changed under it", () => {
+  assert.deepEqual(staleNodeLines([
+    { file: "docs/ontology/capabilities/auth.md", matchedFiles: ["src/features/auth/token.ts", "src/features/auth/user.ts"] },
+    { file: "docs/ontology/elements/token.md", matchedFiles: ["src/token.ts"] },
+  ]), [
+    "docs/ontology/capabilities/auth.md (src/features/auth/token.ts and 1 more)",
+    "docs/ontology/elements/token.md (src/token.ts)",
   ]);
-  assert.ok(markdown.startsWith(FRESHNESS_COMMENT_MARKER));
-  assert.match(markdown, /2 node\(s\) may go stale/);
-  assert.match(markdown, /`capabilities\/auth`/);
-  assert.match(markdown, /`src\/features\/auth\/token\.ts`/);
-  assert.match(markdown, /^- `docs\/ontology\/capabilities\/auth\.md`\n- `docs\/ontology\/elements\/token\.md`$/m);
 });
