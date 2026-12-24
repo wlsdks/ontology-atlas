@@ -46,7 +46,8 @@ A build system such as Bazel or Nx, refused: our scripts already held the keys.
 
 ## What it can miss, and when to go back
 
-An input the key does not name: a file outside the repository, or a path put together while the test
+Until 2026-12-24 a unit test's key left out two inputs: the setup files the configuration names as text,
+and the packages that are installed. An input the key does not name can still exist: a file outside the repository, or a path put together while the test
 runs. A changed source of the app changes the built app, so every browser spec runs again. CI reads and writes no such record, so a pull request runs the affected lanes whole and a
 release runs everything.
 

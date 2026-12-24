@@ -14,8 +14,6 @@
   "linksShown": "{shown, number} of {total, plural, one {# link} other {# links}} shown",
   "reading": "Reading {read, number} of {total, plural, one {# file} other {# files}}",
   "settling": "Arranging concepts as files are read",
-  "legendNeeds": "depends on",
-  "legendUsers": "used by",
   "moreMembers": "View {count, number} more",
   "lessMembers": "Collapse {count, plural, one {# revealed capability} other {# revealed capabilities}}",
   "connectionCount": "{count, plural, one {# relation} other {# relations}}",

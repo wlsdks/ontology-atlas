@@ -103,18 +103,27 @@ fn an_install_waits_until_the_removal_is_over() {
     let app = App::default();
     let over = AtomicBool::new(false);
     std::thread::scope(|scope| {
-        app.clear(|| {
-            scope.spawn(|| {
-                app.setups.run_or_join("claude-acp", |_| {
-                    assert!(over.load(Ordering::SeqCst), "installed during a removal");
-                    Ok(())
-                })
-            });
-            std::thread::sleep(Duration::from_millis(200));
-            over.store(true, Ordering::SeqCst);
-            Ok(())
-        })
-        .unwrap();
+        let (install, _) = app
+            .clear(|| {
+                let install = scope.spawn(|| {
+                    // Told outside the run, which answers a panic of its own as a failed install.
+                    let ran_after = std::cell::Cell::new(None);
+                    let ran = app.setups.run_or_join("claude-acp", |_| {
+                        ran_after.set(Some(over.load(Ordering::SeqCst)));
+                        Ok(())
+                    });
+                    ran.map(|()| ran_after.get())
+                });
+                std::thread::sleep(Duration::from_millis(200));
+                over.store(true, Ordering::SeqCst);
+                Ok(install)
+            })
+            .unwrap();
+        assert_eq!(
+            install.join().unwrap(),
+            Ok(Some(true)),
+            "installed during a removal"
+        );
     });
 }
 

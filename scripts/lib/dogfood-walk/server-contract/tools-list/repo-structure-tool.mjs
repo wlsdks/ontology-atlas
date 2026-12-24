@@ -16,7 +16,7 @@ export function repoStructureToolSchemaFailure(tools) {
     analyzeRootPathSchema?.type !== 'string' ||
     (analyzeRootPathSchema.minLength ?? 1) !== 1 ||
     !/Repository root to analyze/i.test(analyzeRootPathSchema.description || '') ||
-    !/Defaults to the MCP server cwd/i.test(analyzeRootPathSchema.description || '')
+    !/Defaults to the active repository root/i.test(analyzeRootPathSchema.description || '')
   ) {
     return 'analyze_repo_structure rootPath schema guidance drift';
   }

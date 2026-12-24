@@ -467,7 +467,8 @@
         "noReport": "The checking conversation ended without saying whether the check failed on the old code and passed on the new.",
         "failedToRun": "The check could not run: the checking conversation did not start, or the check could not run on the old code.",
         "notCommitted": "Atlas did not commit the fix: it holds something other than ordinary files and links, or a file over 10 MB, or more than 50 MB in all.",
-        "notCommittedFiltered": "Atlas did not commit the fix: Git passes a file it changed through a program first, to encrypt it for example, and Atlas would store the file without that. Commit it with Git in your own terminal."
+        "notCommittedFiltered": "Atlas did not commit the fix: Git passes a file it changed through a program first, to encrypt it for example, and Atlas would store the file without that. Commit it with Git in your own terminal.",
+        "notCommittedNoIdentity": "Atlas did not commit the fix: Git has no name or email for your commits here, and Atlas does not invent one. Set both in a terminal with git config user.name and git config user.email, then check again."
       },
       "checkAgain": "Check again",
       "sendBack": "Send this back to {agent}",

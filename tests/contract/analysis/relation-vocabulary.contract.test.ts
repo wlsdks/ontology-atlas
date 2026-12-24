@@ -1,54 +1,45 @@
+import { createElement, type ComponentProps, type ReactElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { IntlProvider } from 'use-intl';
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import ts from 'typescript';
 import koMessages from '../../../messages/ko.json';
 import enMessages from '../../../messages/en.json';
-import { KNOWLEDGE_EDGE_TYPES } from '../../../src/entities/knowledge-graph/model/knowledge-graph';
+import type { OntologyChangeSet } from '@/entities/knowledge-graph';
+import { KNOWLEDGE_EDGE_TYPES } from '@/entities/knowledge-graph/model/knowledge-graph';
+import { OntologyChangeReview } from '@/features/ontology-change-review';
+import { useTopologyPreferences } from '@/views/home/model/use-topology-preferences';
 
 /**
- * relation-vocabulary contract (persona measurement N5: four separate relation
- * vocabularies, one per surface). Before `relation-vocabulary.ts`, each surface that names a
- * `KnowledgeEdgeType` to a human picked its own wording. Two guardrails:
- *
- * 1. Source-grep — each surface file imports the shared dictionary
- *    (`useRelationVocabulary` from `@/entities/knowledge-graph`). A future
- *    edit that reverts one surface to a hand-rolled label reads as a
- *    missing import here, not just a silent copy drift.
- * 2. Dictionary completeness — both i18n registers (`edgeTypes` formal /
- *    `edgeTypesPlain` plain) define every `KnowledgeEdgeType`, in both
- *    locales, so `useRelationVocabulary` never silently falls through to a
- *    raw key for a real type.
+ * A relation is shown by its name in the one shared dictionary, never by the type a file stores
+ * (`depends_on`), and both registers name every type in both locales.
  */
 
-const ROOT = process.cwd();
-
-const SURFACE_FILES: ReadonlyArray<{ label: string; file: string }> = [
-  { label: 'change review card', file: 'src/features/ontology-change-review/ui/OntologyChangeReview.tsx' },
-  { label: 'data sheet (HomePage — nodeDatasheet labels)', file: 'src/views/home/model/use-topology-preferences.tsx' },
-];
-
-const IMPORT_MARKERS = ['useRelationVocabulary'];
+const ENGLISH = { locale: 'en', messages: enMessages, timeZone: 'UTC' } as unknown as ComponentProps<typeof IntlProvider>;
+const inEnglish = (child: ReactElement) => renderToStaticMarkup(createElement(IntlProvider, ENGLISH, child));
 
 describe('relation-vocabulary contract — a dictionary shared by 2 surfaces', () => {
-  it('the change review card and data sheet both import the shared dictionary (useRelationVocabulary)', () => {
-    const missing: string[] = [];
-    for (const surface of SURFACE_FILES) {
-      const source = readFileSync(path.join(ROOT, surface.file), 'utf8');
-      const file = ts.createSourceFile(surface.file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-      const hasMarker = file.statements.some((statement) => {
-        if (!ts.isImportDeclaration(statement) || statement.importClause?.isTypeOnly) return false;
-        const bindings = statement.importClause?.namedBindings;
-        return bindings && ts.isNamedImports(bindings)
-          && bindings.elements.some((element) => !element.isTypeOnly && IMPORT_MARKERS.includes((element.propertyName ?? element.name).text));
-      });
-      if (!hasMarker) missing.push(`${surface.label} (${surface.file})`);
+  it('the change review card names a relation in its rows and in its details', () => {
+    const items = ['a', 'b'].map((from) => ({
+      key: `add_relation:${from}`, target: from, exact: true, fields: [],
+      relation: { from, type: 'depends_on', to: 'c' },
+    }));
+    const changeSet: OntologyChangeSet = {
+      toolName: 'add_relations', operation: 'update', target: 'a', exact: true, destructive: false,
+      relation: items[0].relation, fields: [], itemCount: items.length, items,
+    };
+    const card = inEnglish(createElement(OntologyChangeReview, { changeSet, activeItemIndex: 0 }));
+    // Both rows of the batch, and the open one's details.
+    expect(card.split(enMessages.edgeTypes.depends_on)).toHaveLength(4);
+    expect(card).not.toContain('depends_on');
+  });
+
+  it('the map labels a relation from the same dictionary', () => {
+    function RelationLabel() {
+      return createElement('p', null, useTopologyPreferences().relationLabelInRegister('depends_on'));
     }
-    expect(
-      missing,
-      `These surfaces do not use the shared relation-vocabulary dictionary. Coining their own labels ` +
-        `brings back a different word family per surface (N5):\n${missing.join('\n')}`,
-    ).toEqual([]);
+    expect([enMessages.edgeTypes.depends_on, enMessages.edgeTypesPlain.depends_on]).toContain(
+      inEnglish(createElement(RelationLabel)).replace(/<\/?p>/g, ''),
+    );
   });
 
   it.each(['formal', 'plain'] as const)(

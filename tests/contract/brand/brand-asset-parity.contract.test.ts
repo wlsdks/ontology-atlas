@@ -1,5 +1,5 @@
-import { render } from '@testing-library/react';
 import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
   BRAND_MARK_ASSET,
@@ -10,7 +10,6 @@ import {
 import {
   MASCOT_MASTERS,
   MASCOT_MOTION_ROWS,
-  MASCOT_TRAY_TEMPLATES,
   mascotDetailForLogicalSize,
   readMascotMasters,
   readMascotMotionRows,
@@ -24,39 +23,19 @@ describe('pixel mascot brand parity', () => {
   it('the runtime component and source contract share the same three-tier ladder', () => {
     expect(Object.keys(MASCOT_MASTERS)).toEqual(DETAILS);
     for (const detail of DETAILS) {
-      const { container } = render(createElement(BrandMark, { detail }));
-      const image = container.querySelector('img');
-      expect(image?.getAttribute('data-brand-native-size')).toBe(
-        String(MASCOT_MASTERS[detail].width),
-      );
+      const image = renderToStaticMarkup(createElement(BrandMark, { detail }));
+      expect(image).toContain(`data-brand-native-size="${MASCOT_MASTERS[detail].width}"`);
       expect(BRAND_MARK_NATIVE_SIZE[detail]).toBe(MASCOT_MASTERS[detail].width);
       expect(BRAND_MARK_ASSET[detail]).toContain(`mascot-${detail}`);
     }
   });
 
-  it('every canonical master is the declared RGBA pixel grid', () => {
-    const masters = readMascotMasters();
-    expect(Object.keys(masters)).toEqual(DETAILS);
-    for (const detail of DETAILS) {
-      expect(masters[detail]).toMatchObject(MASCOT_MASTERS[detail]);
-      expect(masters[detail].base64.length).toBeGreaterThan(100);
-    }
-  });
-
-  it('motion is three finite twenty-four-frame rows, not an ambient animation catalogue', () => {
-    const rows = readMascotMotionRows();
-    expect(Object.keys(rows).sort()).toEqual(Object.keys(MASCOT_MOTION_ROWS).sort());
-    for (const [state, row] of Object.entries(rows)) {
-      expect(row).toMatchObject(MASCOT_MOTION_ROWS[state as keyof typeof MASCOT_MOTION_ROWS]);
-    }
-  });
-
-  it('macOS menu-bar art is a separate black/clear 1x and 2x template pair', () => {
-    const templates = readMascotTrayTemplates();
-    expect(templates.oneX).toMatchObject(MASCOT_TRAY_TEMPLATES.oneX);
-    expect(templates.twoX).toMatchObject(MASCOT_TRAY_TEMPLATES.twoX);
-    expect(templates.twoX.width).toBe(templates.oneX.width * 2);
-    expect(templates.twoX.height).toBe(templates.oneX.height * 2);
+  it('every declared master, motion row and menu-bar template reads as the RGBA grid it declares', () => {
+    // Each reader throws on a missing file, another size or a PNG without an alpha channel.
+    expect(Object.values(readMascotMasters()).every(({ base64 }) => base64.length > 100)).toBe(true);
+    expect(Object.keys(readMascotMotionRows()).sort()).toEqual(Object.keys(MASCOT_MOTION_ROWS).sort());
+    const { oneX, twoX } = readMascotTrayTemplates();
+    expect([twoX.width, twoX.height]).toEqual([oneX.width * 2, oneX.height * 2]);
   });
 
   it('logical sizes select the authored miniatures before Retina scaling', () => {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import type { AcpWorkReceipt } from "@/shared/lib/meaning-transition/acp-work-receipt";
+import type { StoredAcpWorkReceipt } from "@/shared/lib/meaning-transition/acp-work-receipt";
 import { useGitLook } from "@/shared/lib/open-vault/git-look";
 import {
   createVaultFileProjectSourceStore,
@@ -42,7 +42,7 @@ export function buildProjectSourceReadinessRefreshToken(input: {
   bindingCardinality: number | null;
   measuredAt: string | null;
   proposalSettled: boolean;
-  acpWorkReceipts: readonly AcpWorkReceipt[];
+  acpWorkReceipts: readonly StoredAcpWorkReceipt[];
 }): string {
   let sourceBindingRevision = "";
   for (let index = input.acpWorkReceipts.length - 1; index >= 0; index -= 1) {

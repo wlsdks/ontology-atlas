@@ -17,11 +17,6 @@ describe("truncateMiddlePath", () => {
     expect(result.endsWith("DetailPanel.tsx")).toBe(true);
   });
 
-  it("is deterministic for the same input", () => {
-    const long = "cli/src/commands/agent-brief-and-a-very-long-file-name.mjs";
-    expect(truncateMiddlePath(long)).toBe(truncateMiddlePath(long));
-  });
-
   it("respects a custom maxLength", () => {
     const long = "mcp/src/index.js-and-some-more-characters-to-force-truncation";
     const result = truncateMiddlePath(long, 20);

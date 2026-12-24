@@ -95,8 +95,26 @@ describe('DocsVaultEditor', () => {
     expect(editorHoldsText('/Users/me/other', `${doc.slug}.md`)).toBe(false);
     expect(documentsWithUnsavedText('/Users/me/shop')).toEqual([doc.slug]);
     render(editor(saves()));
-    fireEvent.keyDown(await screen.findByDisplayValue('typed'), { key: 's', metaKey: true });
+    const back = await screen.findByDisplayValue('typed');
+    // The text is drawn before the effects that take Command S; the caret is placed by the last of them.
+    await waitFor(() => expect(back).toHaveFocus());
+    fireEvent.keyDown(back, { key: 's', metaKey: true });
     await waitFor(() => expect(holds()).toBe(false));
+  });
+
+  it('saves the words that came back when the save is pressed the moment they show', async () => {
+    const first = render(<DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => 'original'} onSave={saves()} onClose={vi.fn()} />);
+    fireEvent.change(await screen.findByDisplayValue('original'), { target: { value: 'typed' } });
+    first.unmount();
+    const onSave = saves();
+    render(<DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => 'original'} onSave={onSave} onClose={vi.fn()} />);
+    let pressed = false;
+    await waitFor(() => {
+      const field = screen.getByDisplayValue('typed');
+      if (!pressed) field.dispatchEvent(new KeyboardEvent('keydown', { key: 's', metaKey: true, bubbles: true }));
+      pressed = true;
+    });
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(doc.slug, 'typed', 'original'));
   });
 
   it('shows the uid line a save gave a hand-written concept, keeps the caret by its word, and saves again over it', async () => {

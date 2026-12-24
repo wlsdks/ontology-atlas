@@ -217,7 +217,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const renderProjects = projects;
   const topologyRouteControls = useTopologyRouteControls({
     expandedParentSlugs, expandAllActive, setExpandAllActive, setRouteState, setFitViewToken, indexState,
-    analysisMode, selectedSlug, renderProjects, topologyPreferences
+    selectedSlug, renderProjects, topologyPreferences
   });
   const { selectedProject, indexPanelCollapsedStored, handleChangeIndexDefaultCollapsed } = topologyRouteControls;
   const topologyVaultReadModel = useTopologyVaultReadModel({
@@ -750,6 +750,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           topologyAuthoring={topologyAuthoring}
           topologyNavigationActions={topologyNavigationActions}
           topologyRouteControls={topologyRouteControls}
+          onAskAgent={agentChatUsesRuntime || directProvider ? topologyAgentOrchestration.askAgentAboutMissingName : undefined}
         />
       </div>
       {grayArea.inspector}

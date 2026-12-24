@@ -165,6 +165,10 @@ fn read_portable_record(root_path: &str, file_name: &str) -> Result<String, Stri
     Ok(text)
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the vault was granted where its command began"
+)]
 fn append_after_open(
     root_path: &str,
     file_name: String,
@@ -184,7 +188,7 @@ fn append_after_open(
             reason = "the Unix write below reads `root` again"
         )
     )]
-    let sidecar = ::confined_files::VaultSidecar::new(root.clone());
+    let sidecar = ::confined_files::VaultSidecar::of_real_path(root.clone());
     sidecar.create_folder().map_err(|error| error.to_string())?;
 
     #[cfg(unix)]
@@ -424,19 +428,25 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
+    /// The file behind the link is a record that reads, so only the link is refused.
     #[cfg(unix)]
     #[test]
-    fn portable_reader_refuses_a_linked_record_even_inside_the_vault() {
+    fn no_reader_follows_a_linked_record_even_inside_the_vault() {
         let (root, name, body) = fixture();
+        let record = root.join(ARCHIVE_DIRECTORY).join(&name);
         fs::create_dir_all(root.join(ARCHIVE_DIRECTORY)).unwrap();
-        fs::write(root.join("original.md"), body).unwrap();
-        std::os::unix::fs::symlink(
-            root.join("original.md"),
-            root.join(ARCHIVE_DIRECTORY).join(&name),
-        )
-        .unwrap();
-        assert!(read_portable_record(&root.to_string_lossy(), &name).is_err());
-        fs::remove_dir_all(root).unwrap();
+        fs::write(&record, &body).unwrap();
+        let path = root.to_string_lossy().into_owned();
+        let read = || {
+            [
+                read_analysis_record_text(path.clone(), name.clone()),
+                read_portable_record(&path, &name),
+            ]
+        };
+        assert_eq!(read(), [Ok(body.clone()), Ok(body)]);
+        fs::rename(&record, root.join("original.md")).unwrap();
+        std::os::unix::fs::symlink(root.join("original.md"), &record).unwrap();
+        assert_eq!(read().map(|text| text.is_err()), [true, true]);
     }
 
     #[test]

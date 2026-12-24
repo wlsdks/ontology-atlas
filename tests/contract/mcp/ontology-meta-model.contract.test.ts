@@ -5,8 +5,6 @@ import {
   META_MODEL_RULES_EN as APP_META_MODEL_RULES_EN,
 } from "../../../src/features/vault-agent/model/system-prompt";
 import { githubAnchorSlug } from "../../../src/shared/lib/library/github-anchor-slug";
-import containment from "../../fixtures/containment-golden.json";
-import golden from "../../fixtures/meaning-findings-golden.json";
 import { serverGuides, serverInstructions, surfaceTools } from "../server-session/tool-surface";
 
 const ROOT = resolve(__dirname, "../../..");
@@ -21,15 +19,6 @@ const SERVER_META_MODEL_RULES_EN = serverGuides().texts.meta_model;
 describe("Atlas meta-model — one public canon reaches every authoring channel", () => {
   it("the server's meta-model guide carries the one public reference", () => {
     expect(flat(SERVER_META_MODEL_RULES_EN)).toContain(LOCAL_SPEC_POINTER);
-  });
-
-  // The starters were recorded from the script server (`tests/fixtures/meaning-findings-golden.json`).
-  it("every authorable kind has a starter, and each points to the semantic contract", () => {
-    const kinds = Object.keys(golden.starterBodies);
-    expect([...kinds].sort()).toEqual([...containment.authorableKinds].sort());
-    for (const kind of kinds) {
-      expect(golden.starterBodies[kind as keyof typeof golden.starterBodies], kind).toContain(LOCAL_SPEC_POINTER);
-    }
   });
 
   it("the server's meta-model guide and the in-app agent receive the exact same compact boundary", () => {

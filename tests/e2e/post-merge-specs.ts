@@ -85,7 +85,8 @@ export const UNTIMED_SPECS = [
   "organization/organization-list-window.spec.ts",
   // Placement and geometry of single screens, read at rest
   "library/answers/library-question-desk.spec.ts",
-  "git/git-track-geometry.spec.ts",
+  "git/git-bar.spec.ts",
+  "git/git-commit-detail.spec.ts",
   "app-shell/rail-destinations.spec.ts",
   "design-audits/document-scroll-lock.spec.ts",
   "design-audits/work-card-meaning.spec.ts",

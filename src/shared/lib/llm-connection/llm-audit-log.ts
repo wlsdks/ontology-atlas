@@ -204,20 +204,6 @@ function toEntry(parsed: AuditRecord): LlmAuditEntry {
   };
 }
 
-export function parseLlmAuditLog(
-  raw: string,
-  { limit = 50 }: { limit?: number } = {},
-): LlmAuditEntry[] {
-  const entries: LlmAuditEntry[] = [];
-  for (const line of raw.split('\n')) {
-    const parsed = parseRecord(line);
-    if (parsed) {
-      try { entries.push(toEntry(parsed)); } catch { /* skip unreadable fields */ }
-    }
-  }
-  return pairRuns(entries).slice(-limit);
-}
-
 export const LLM_AUDIT_LOG_RELATIVE_PATH = '.ontology-atlas/llm-audit.jsonl';
 
 export type AuditReadFailure = 'changed' | 'expired' | 'failed';
@@ -279,9 +265,8 @@ class SummaryCollector {
     this.line(this.pending);
     this.pending = '';
     this.projectTail();
-    const entries = this.total >= this.limit
-      ? [...this.entries.slice(this.next), ...this.entries.slice(0, this.next)]
-      : this.entries;
+    // Oldest first: a tail not yet full has nothing after `next`.
+    const entries = [...this.entries.slice(this.next), ...this.entries.slice(0, this.next)];
     return { total: this.total, entries: pairRuns(entries as LlmAuditEntry[]) };
   }
 }

@@ -5,8 +5,4 @@ export {
   resolveIndexPanelState,
 } from "./lib/index-panel-state";
 export type { IndexPanelState } from "./lib/index-panel-state";
-export {
-  resolveLeftSlotOwner,
-  resolveRenderedIndexPanelState,
-} from "./lib/slot-ownership";
 export type { IndexAddConcept } from "./ui/TopologyIndexAddRow";

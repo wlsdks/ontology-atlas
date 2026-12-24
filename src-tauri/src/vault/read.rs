@@ -111,55 +111,6 @@ fn read_text_snapshot(
     Ok((text, last_modified))
 }
 
-#[tauri::command(async)]
-pub(crate) fn read_vault_text_tail(
-    root_path: String,
-    relative_path: String,
-    max_lines: usize,
-) -> Result<String, String> {
-    crate::blocking::in_place(|| {
-        let path = resolve_existing_inside(&root_path, &relative_path)?;
-        read_text_tail(&path, max_lines, MAX_TEXT_TAIL_BYTES).map_err(|err| err.to_string())
-    })
-}
-
-const MAX_TEXT_TAIL_BYTES: u64 = 1024 * 1024;
-
-#[expect(
-    clippy::naive_bytecount,
-    reason = "three newline counts do not justify the bytecount dependency"
-)]
-fn read_text_tail(path: &Path, max_lines: usize, max_bytes: u64) -> std::io::Result<String> {
-    use std::io::{Seek, SeekFrom};
-    const CHUNK_BYTES: usize = 16 * 1024;
-
-    let mut file = fs::File::open(path)?;
-    let end = file.metadata()?.len();
-    let floor = end.saturating_sub(max_bytes);
-    let mut start = end;
-    let mut newlines = 0;
-    let mut chunks: Vec<Vec<u8>> = Vec::new();
-    while start > floor && newlines <= max_lines {
-        let from = start.saturating_sub(CHUNK_BYTES as u64).max(floor);
-        let length =
-            usize::try_from(start - from).map_or(CHUNK_BYTES, |left| left.min(CHUNK_BYTES));
-        let mut chunk = vec![0_u8; length];
-        file.seek(SeekFrom::Start(from))?;
-        file.read_exact(&mut chunk)?;
-        newlines += chunk.iter().filter(|byte| **byte == b'\n').count();
-        chunks.push(chunk);
-        start = from;
-    }
-    let tail: Vec<u8> = chunks.into_iter().rev().flatten().collect();
-    let text = String::from_utf8_lossy(&tail);
-    let mut lines: Vec<&str> = text.lines().collect();
-    if start > 0 && !lines.is_empty() {
-        lines.remove(0);
-    }
-    let keep = lines.len().saturating_sub(max_lines);
-    Ok(lines.get(keep..).unwrap_or_default().join("\n"))
-}
-
 /// An i64 LE mtime (negative before 1970), then raw bytes: a serde `Vec<u8>` is one JSON number
 /// per byte.
 #[tauri::command(async)]
@@ -384,33 +335,5 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(std::fs::read_to_string(&note).unwrap(), "# saved");
-    }
-
-    #[test]
-    fn a_tail_read_returns_only_the_last_whole_lines() {
-        let dir_temp = tempfile::tempdir().expect("a temporary folder");
-        let dir = dir_temp.path().join("atlas-tail-read");
-        std::fs::create_dir_all(&dir).unwrap();
-        let log = dir.join("activity.jsonl");
-        let lines: Vec<String> = (0..1000)
-            .map(|i| format!("{{\"v\":1,\"summary\":\"entry {i:04}\"}}"))
-            .collect();
-        std::fs::write(&log, format!("{}\n", lines.join("\n"))).unwrap();
-
-        let tail = super::read_text_tail(&log, 50, super::MAX_TEXT_TAIL_BYTES).unwrap();
-        assert_eq!(tail, lines[950..].join("\n"));
-
-        let short = super::read_text_tail(&log, 50, 100).unwrap();
-        assert!(!short.is_empty() && short.lines().count() < 50);
-        assert!(
-            lines[950..].join("\n").ends_with(&short),
-            "a capped read keeps whole lines only"
-        );
-
-        std::fs::write(&log, "one\ntwo").unwrap();
-        assert_eq!(
-            super::read_text_tail(&log, 50, super::MAX_TEXT_TAIL_BYTES).unwrap(),
-            "one\ntwo"
-        );
     }
 }

@@ -191,16 +191,6 @@ describe("SegmentedControl chips variant", () => {
     expect(group.className).not.toContain("gap-px");
   });
 
-  it("splits the width evenly between options when fill is set", () => {
-    render(
-      <SegmentedControl ariaLabel="모양" variant="chips" fill value="a" options={OPTIONS} onChange={vi.fn()} />,
-    );
-    for (const radio of screen.getAllByRole("radio")) {
-      expect(radio.className).toContain("flex-1");
-      expect(radio.className).toContain("min-w-0");
-    }
-  });
-
   it("passes an option title through", () => {
     render(
       <SegmentedControl

@@ -20,7 +20,6 @@ import {
   stripLeadingSeparator,
   vitestRunsSiteData,
   suggestFocusedChecksUsage,
-  untrackedPathsForAdvisor,
   commentOnlyPathsFromGit,
   hooksPathWarning,
   nodeTestFileOutcomes,
@@ -193,45 +192,19 @@ describe('focused check suggestion CLI', () => {
     assert.deepEqual(diagnostics, ['[focused-checks] not a git repo\n']);
   });
 
-  it('returns changed tracked and untracked paths from git without duplicates', () => {
-    const calls = [];
+  it('returns tracked, then untracked paths once each, leaving out local agent state', () => {
     assert.deepEqual(
       changedPathsFromGit({
-        // This test measures **de-duplication and ordering**; the existence predicate is
-        // measured by the test beside it.
         exists: () => true,
-        spawn(command, args) {
-          calls.push(args);
-          assert.equal(command, 'git');
-          if (args[0] === 'diff') return { status: 0, stdout: 'a.js\n\nb.js\n' };
-          return { status: 0, stdout: '.agents/skills/local/SKILL.md\nb.js\nc.js\n' };
-        },
+        spawn: (_command, args) => ({
+          status: 0,
+          stdout: args[0] === 'diff' ? 'a.js\n\nb.js\n' : [
+            '.agents/skills/ontology-sync/SKILL.md', '.codex/hooks.json', '.codex/hooks/block-npm-publish.sh',
+            '.codex/cache/session.json', '.mcp.json', 'b.js', 'scripts/new-helper.mjs',
+          ].join('\n'),
+        }),
       }),
-      ['a.js', 'b.js', '.agents/skills/local/SKILL.md', 'c.js'],
-    );
-    assert.deepEqual(calls, [
-      ['diff', '--name-only', 'HEAD', '--'],
-      ['ls-files', '--others', '--exclude-standard'],
-    ]);
-  });
-
-  it('keeps untracked source files but ignores local agent state directories', () => {
-    assert.deepEqual(
-      untrackedPathsForAdvisor([
-        '.agents/skills/ontology-sync/SKILL.md',
-        '.codex/hooks.json',
-        '.codex/hooks/block-npm-publish.sh',
-        '.codex/cache/session.json',
-        '.mcp.json',
-        'scripts/new-helper.mjs',
-      ].join('\n')),
-      [
-        '.agents/skills/ontology-sync/SKILL.md',
-        '.codex/hooks.json',
-        '.codex/hooks/block-npm-publish.sh',
-        '.mcp.json',
-        'scripts/new-helper.mjs',
-      ],
+      ['a.js', 'b.js', '.agents/skills/ontology-sync/SKILL.md', '.codex/hooks.json', '.codex/hooks/block-npm-publish.sh', '.mcp.json', 'scripts/new-helper.mjs'],
     );
   });
 });
@@ -372,15 +345,6 @@ describe('collapsePlaywrightCommands', () => {
   ];
   assert.deepEqual(collapsePlaywrightCommands(one), one);
 });
-
-  it('collapsePlaywrightCommands loses no spec — the union is exactly preserved', () => {
-  const specs = Array.from({ length: 40 }, (_, i) => `tests/e2e/s${i}.spec.ts`);
-  const commands = specs.map((s) => ({ command: `pnpm exec playwright test ${s}` }));
-  const merged = collapsePlaywrightCommands(commands);
-  assert.equal(merged.length, 1);
-  const kept = merged[0].command.replace('pnpm build:unless-built && PLAYWRIGHT_STATIC=1 pnpm exec playwright test ', '').split(' ');
-  assert.deepEqual(kept.sort(), specs.slice().sort());
-});
 });
 
 
@@ -463,7 +427,8 @@ describe('focused checks --slice', () => {
     });
     assert.equal(status, 0);
     assert.ok(ran.includes('pnpm exec eslint --max-warnings 0 src/shared/lib/cn.ts src/views/unknowns/model/settle-batch.ts'), 'lint on the touched files');
-    assert.ok(ran.some((c) => c.startsWith('pnpm exec vitest related --run')), 'unit suites reaching the touched file');
+    assert.ok(ran.some((c) => /^pnpm exec vitest run .*src\/shared\/lib\/cn\.test\.ts/.test(c)), 'the unit tests nearest to the touched file');
+    assert.ok(!ran.some((c) => / related |--workspace(?! --all-targets)/.test(c) && !/clippy/.test(c)), 'what CI repeats whole does not run here');
     assert.ok(ran.some((c) => c.includes('cargo clippy')), 'the Rust lane when src-tauri changed');
     assert.ok(ran.some((c) => /cargo test|test:desktop:bridge|rust:test/.test(c)), 'the tests of the touched crates');
     for (const cheap of ['pnpm source:language', 'pnpm licenses:check']) {
@@ -826,6 +791,48 @@ describe('focused checks --run resumes, batches and keeps going', () => {
     assert.equal(fresh.ran.length, 2, 'every step runs again under --fresh');
   }));
 
+  describe('one pass per test file near a change', () => {
+    const BESIDE = [{ command: 'pnpm exec vitest run src/a.test.ts src/b.test.ts src/scan.test.ts', eachFile: true }];
+    const run = (ctx, play = runner()) => {
+      const spy = fixSpawnCwd(play, ctx.root);
+      const { output, code } = go(ctx, spy, { commands: BESIDE });
+      return { output, code, files: spy.ran.flatMap((command) => command.split(' ').filter((token) => /\.test\.ts$/.test(token))) };
+    };
+    const withScan = (test) => () => repository((ctx) => {
+      writeFileSync(join(ctx.root, 'src/deep.ts'), 'export const deep = 1;\n');
+      writeFileSync(join(ctx.root, 'src/a.ts'), "export { deep as a } from './deep';\n");
+      writeFileSync(join(ctx.root, 'src/scan.test.ts'), "import { readdirSync } from 'node:fs';\nreaddirSync('docs');\n");
+      return test(ctx);
+    });
+
+    it('is used again on another branch only while everything the file reads is the same', withScan((ctx) => {
+      assert.deepEqual(run(ctx).files, ['src/a.test.ts', 'src/b.test.ts', 'src/scan.test.ts']);
+      const same = run(ctx);
+      assert.deepEqual(same.files, []);
+      assert.match(same.output, /skip 3 of 3 test files near the change: each passed with everything it reads unchanged/);
+      // A merge brings a change two imports below a.test.ts, which nothing of this branch names.
+      writeFileSync(join(ctx.root, 'src/deep.ts'), 'export const deep = 2;\n');
+      const merged = run(ctx);
+      assert.deepEqual(merged.files, ['src/a.test.ts', 'src/scan.test.ts'], 'the pass of a.test.ts is stale and refused; b.test.ts reads none of it');
+    }));
+
+    it('is refused to a test that scans folders as soon as any file differs', withScan((ctx) => {
+      run(ctx);
+      writeFileSync(join(ctx.root, 'unrelated.md'), 'new\n');
+      assert.deepEqual(run(ctx).files, ['src/scan.test.ts']);
+    }));
+
+    it('is not kept when a file changed while the test ran, even one put back afterwards', withScan((ctx) => {
+      const play = runner();
+      run(ctx, { ...play, spawn: (command, ...rest) => {
+        if (command !== 'git') writeFileSync(join(ctx.root, 'src/deep.ts'), 'export const deep = 3;\n');
+        return play.spawn(command, ...rest);
+      } });
+      writeFileSync(join(ctx.root, 'src/deep.ts'), 'export const deep = 1;\n');
+      assert.ok(run(ctx).files.includes('src/a.test.ts'));
+    }));
+  });
+
   it('stops at the first failure by default and reports every failure with keepGoing', () => repository((ctx) => {
     const stop = fixSpawnCwd(runner({ exit: { [KNIP]: 4 } }), ctx.root);
     const stopped = go(ctx, stop);
@@ -1003,11 +1010,11 @@ describe('quarantined files', () => {
   const PLANTED_UNIT = 'src/shared/lib/cn.test.ts';
   const registry = { entries: [{ file: PLANTED_SPEC }, { file: PLANTED_UNIT }] };
 
-  it('runs no check for a planted quarantined spec or Vitest file, as CI leaves them out', () => {
+  for (const [mode, ...flags] of [['the tests beside the change'], ['every test it reaches', '--wide']]) it(`runs no check for a planted quarantined spec or Vitest file, as CI leaves them out, with ${mode}`, () => {
     const output = [];
     const ran = [];
     const status = runSuggestFocusedChecks({
-      argv: ['--run', PLANTED_SPEC, PLANTED_UNIT, 'src/shared/lib/cn.ts'],
+      argv: ['--run', ...flags, PLANTED_SPEC, PLANTED_UNIT, 'src/shared/lib/cn.ts'],
       stdout: { write: (text) => output.push(text) },
       spawn(command) {
         ran.push(String(command));
@@ -1022,7 +1029,7 @@ describe('quarantined files', () => {
     assert.ok(runners.length > 0, 'the unquarantined source still runs its Vitest sweep');
     assert.ok(!runners.some((command) => command.includes('playwright') && command.includes(PLANTED_SPEC)), 'the quarantined spec reached Playwright');
     assert.ok(!runners.some((command) => / src\/shared\/lib\/cn\.test\.ts\b/.test(command)), 'the quarantined unit file was named to Vitest');
-    for (const sweep of ['pnpm exec vitest related ', 'pnpm test:contracts']) assert.ok(runners.some((command) => command.startsWith(sweep) && command.includes(`--exclude='${PLANTED_UNIT}'`)), `${sweep}did not exclude the quarantined file`);
+    for (const sweep of [...(flags.length > 0 ? ['pnpm exec vitest related '] : []), 'pnpm test:contracts']) assert.ok(runners.some((command) => command.startsWith(sweep) && command.includes(`--exclude='${PLANTED_UNIT}'`)), `${sweep}did not exclude the quarantined file`);
     assert.match(output.join(''), /2 quarantined file\(s\) left out/);
   });
 

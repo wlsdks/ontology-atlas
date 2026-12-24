@@ -10,9 +10,10 @@ import { type Project, projectDetailAddress } from "@/entities/project";
 import { useProjects } from "@/features/project-data-source";
 import { useAdaptiveRecentChanges, useOntologyInsight, useOpenVaultRevisionState } from "@/features/vault-ontology";
 import { useLocalVaultState, useVaultSessionIdentityScope } from "@/entities/vault-session";
-import { plainDocumentCount } from "@/shared/lib/vault-folder/folder-contents";
+import { contentsOfFolder, plainDocumentCount } from "@/shared/lib/vault-folder/folder-contents";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { useGlobalSearchHotkey } from "../lib/use-global-search-hotkey";
+import { useSearchScreens } from "../model/use-search-screens";
 import { GlobalSearch } from "./GlobalSearch";
 
 // A stable fallback reference while insight loads, or GlobalSearch's useMemo invalidates every
@@ -31,6 +32,7 @@ export interface MountedGlobalSearchProps {
    */
   bindHotkey?: boolean;
   onMap?: boolean;
+  onAskAgent?: (query: string) => void;
 }
 
 export function MountedGlobalSearch({
@@ -41,6 +43,7 @@ export function MountedGlobalSearch({
   onOpenChange,
   bindHotkey = false,
   onMap = false,
+  onAskAgent,
 }: MountedGlobalSearchProps) {
   const navigate = useNavigate({ from: '/$locale' });
   const [internalOpen, setInternalOpen] = useState(false);
@@ -55,7 +58,8 @@ export function MountedGlobalSearch({
   const revisionState = useOpenVaultRevisionState(insight);
   const folderScope = useVaultSessionIdentityScope();
   const { projects } = useProjects();
-  const { handle, manifest } = useLocalVaultState("handle", "manifest");
+  const { handle, manifest, example } = useLocalVaultState("handle", "manifest", "example");
+  const screens = useSearchScreens(manifest ? contentsOfFolder(manifest).shape : null, example);
   const textSearchRoot = handle ? getTauriVaultRootPath(handle) ?? null : null;
 
   useGlobalSearchHotkey(open, setOpen, { disabled: isControlled && !bindHotkey });
@@ -74,6 +78,9 @@ export function MountedGlobalSearch({
       plainDocuments={plainDocumentCount(manifest)}
       onOpenDocuments={() => void navigate({ to: "/$locale/docs/" })}
       onOpenReview={() => void navigate({ to: "/$locale/changes/" })}
+      screens={screens}
+      onOpenScreen={(address) => void navigate(address)}
+      onAskAgent={onAskAgent}
       open={open}
       onOpenChange={setOpen}
       nodes={nodes}

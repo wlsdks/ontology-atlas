@@ -20,7 +20,7 @@ use crate::slug_rules::{
     UnwritableReason, VAULT_SOURCES_DIR, device_name_reason, unwritable_slug_reason,
 };
 use crate::source_probes::SourceProbes;
-use crate::stable_read::{FileEnds, FileSnapshot, FileStamp, HashedIf, StableReadError};
+use crate::stable_read::{FileEnds, FileHash, FileSnapshot, FileStamp, HashedIf, StableReadError};
 use crate::vault_walk::{ListedName, WalkNotice, WalkOutcome, WalkedFile};
 
 /// The most bytes of a top-level declarative file that is read: a few hundred lines of patterns.
@@ -100,8 +100,16 @@ impl ConfinedPath {
     }
 
     /// What [`ConfinedPath::read_snapshot`] would read, hashed and not held, for a file of any size.
-    /// `accepts` sees up to `length` bytes of each end of the same version first, and a file it
-    /// refuses is not read further.
+    pub fn hash_snapshot(&self) -> Result<Option<FileHash>, StableReadError> {
+        Ok(match self.hash_snapshot_if(0, &|_| true)? {
+            Some(HashedIf::Hashed(hash)) => Some(hash),
+            Some(HashedIf::Refused) | None => None,
+        })
+    }
+
+    /// [`ConfinedPath::hash_snapshot`] of a file whose ends `accepts` takes: it sees up to
+    /// `length` bytes of each end of the same version first, and a file it refuses is not read
+    /// further.
     pub fn hash_snapshot_if(
         &self,
         length: usize,
@@ -666,12 +674,11 @@ mod tests {
 
     #[test]
     fn a_dangling_link_is_judged_by_its_nearest_existing_folder() {
-        let (directory, root) = vault();
-        let outside_target = directory
-            .path()
-            .parent()
-            .expect("parent")
-            .join("planted-target-that-does-not-exist.md");
+        let (_directory, root) = vault();
+        // Its own folder: a target in the shared one, once a write did follow the link there, would
+        // turn every later run red.
+        let elsewhere = tempfile::tempdir().expect("a folder outside the vault");
+        let outside_target = elsewhere.path().join("does-not-exist.md");
         symlink(&outside_target, root.path().join("dangling.md")).expect("link");
         // The slug itself names a path inside the vault; what a write does with a link at that
         // path is the atomic write's rename, which replaces the link and never follows it.

@@ -154,7 +154,7 @@ const _: () = {
 
 /// The TCP ports a process listens on, in order, each once however many addresses it has. `None`
 /// when the kernel lists no descriptor of it: it ended, or Atlas may not ask.
-pub fn listening_tcp_ports(pid: u32) -> Option<Vec<u16>> {
+pub(crate) fn listening_tcp_ports(pid: u32) -> Option<Vec<u16>> {
     let pid = raw(pid)?;
     let mut ports: Vec<u16> = descriptors(pid)?
         .iter()
@@ -235,7 +235,7 @@ fn resource_usage<T: Copy>(pid: libc::pid_t, flavor: libc::c_int) -> Option<T> {
 }
 
 /// `RUSAGE_INFO_V2`: CPU time and physical footprint.
-pub fn resource_usage_v2(pid: u32) -> Option<libc::rusage_info_v2> {
+pub(crate) fn resource_usage_v2(pid: u32) -> Option<libc::rusage_info_v2> {
     resource_usage(raw(pid)?, libc::RUSAGE_INFO_V2)
 }
 

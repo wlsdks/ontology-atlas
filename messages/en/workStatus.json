@@ -1,7 +1,7 @@
 {
   "title": "Monitor",
   "tool": {
-    "acp": "Claude Agent in Atlas",
+    "acp": "Agent in Atlas",
     "claudeCode": "Claude Code",
     "codex": "Codex",
     "unknown": "An agent"
@@ -18,7 +18,7 @@
       "on": "On",
       "off": "Off"
     },
-    "status": "Atlas reads {tool}'s own session list to show which sessions wait for you. While Monitor is open it runs <code>{command}</code> every 10 seconds, and a second after a {tool} session starts or ends, with no network access. Atlas writes nothing.",
+    "status": "Atlas reads {tool}'s own session list to show which sessions wait for you. While Monitor, Needs you or Git is open it runs <code>{command}</code> every 10 seconds, and a second after a {tool} session starts or ends, with no network access. Atlas writes nothing.",
     "off": "Atlas does not read the {tool} session list, so it cannot say which session waits for you or has finished replying.",
     "unreadable": "Atlas could not read {tool}'s session list: {reason}",
     "absent": "{tool} is not on this computer.",
@@ -175,6 +175,7 @@
       "notStopped": "Nothing was stopped on :{port}. Try again.",
       "stillRunning": "Port :{port} is still in use. If the server still runs, stop it in the terminal of session {number}.",
       "endedUnchecked": "The server on :{port} ended. Atlas could not check whether something it started still uses the port.",
+      "sentUnchecked": "Atlas asked the server on :{port} to stop, but could not check whether it did.",
       "memory": "About {memory} comes back.",
       "step": "Session {number} is running {command} now.",
       "stopping": "Stopping…",

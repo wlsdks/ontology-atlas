@@ -137,7 +137,8 @@ describe("vault-freshness-drift end-to-end (real git repo + vault fixture)", () 
       assert.equal(driftedPayload.hasDrift, true);
       assert.equal(driftedPayload.staleNodes.length, 1);
       assert.equal(driftedPayload.staleNodes[0].slug, "capabilities/auth");
-      assert.match(driftedPayload.commentMarkdown, /capabilities\/auth/);
+      // The comment names the file to edit, as it stands in the repository.
+      assert.match(driftedPayload.commentMarkdown, /^- `docs\/ontology\/capabilities\/auth\.md`$/m);
 
       writeFileSync(
         join(directory, "docs/ontology/capabilities/auth.md"),

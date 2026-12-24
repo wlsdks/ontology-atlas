@@ -28,6 +28,10 @@ From 21 to 24 December, over 341 runs:
 
 The test jobs held machines for 28.9 hours while they waited. Six jobs in two runs failed that way.
 
+On the last day alone, 23 December 20:48 to 24 December 08:10 UTC, all CI held machines for 159 hours,
+18 of them only for this waiting. For 239 of those 684 minutes 18 or more jobs ran at once, so jobs
+queued.
+
 ## What we did
 
 The test jobs start after the building jobs, by GitHub's own `needs`, as they did before 14 December.
@@ -65,4 +69,4 @@ A failed run of pull request #5056, and
 
 ## Commits or pull requests
 
-The commits of branch `fix/ci-waits-for-the-layout-program`.
+The commit "start a job once the program it needs is built", first proposed in pull request #5082.

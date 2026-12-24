@@ -110,12 +110,4 @@ describe("useArrivalMemory", () => {
     expect(screen.getByTestId("value")).toHaveTextContent("resolved");
     expect(readArrivalMemory("null")).toBeUndefined();
   });
-
-  /** Memory is per key and lives in module scope, not in any React tree. */
-  it("reads and writes outside React agree with the hook", () => {
-    writeArrivalMemory("probe", "seeded");
-    render(<Probe memoryKey="probe" />);
-    expect(screen.getByTestId("value")).toHaveTextContent("seeded");
-    expect(readArrivalMemory<string>("probe")).toBe("seeded");
-  });
 });

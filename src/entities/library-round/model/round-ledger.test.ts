@@ -145,6 +145,7 @@ describe('round ledger', () => {
 
   it('keeps a recheck run with each concept it settled, and drops a concept or reason it cannot read', () => {
     const recheck = {
+      diskDiffers: ['capabilities/ship.md'],
       head: 'a'.repeat(40),
       commit: 'b'.repeat(40),
       concepts: [

@@ -152,12 +152,19 @@ the port (I/O)       confined-files opens each part no-follow   -> invalid-input
 check followed by a later open can be raced. (b) Trust a lexical check: a link inside the vault
 can point out. (c) Chosen: the open is the check (`directory_handles.rs:47-69` already opens each
 part with no-follow), and a query, which has no port, cannot touch a path at all.
-*Held by.* Today's lint (`clippy.toml`: `canonicalize` is refused outside `verbatim`), the family
-lint file ("open files through confined-files"), and the generator test: "[R-VAL-5] `rootPath:
-String` in an input: use `GrantedRoot` or `RelativePath`".
+*Held by.* The type: a bare text is no input, so a folder enters as an `AskedVault` or an
+`AskedRepository`, whose text is private; only the grants turn an `AskedVault` into a `GrantedVault`,
+and only that opens the vault's records. The lints: `clippy.toml` refuses `canonicalize` outside
+`verbatim` and a `VaultSidecar` made outside `GrantedVault`, and the family lint file sends every open
+to `confined-files`. The grant is asked before the disk: a relative path, or a share or a device outside
+every grant, is refused unlooked-at (`may_look_at` in `src-tauri/src/vault/scope.rs`), as asking about a
+share signs the person in to its host. A granted vault is held by its real path
+(`VaultSidecar::of_real_path`), so a link put in its place since is refused. `RelativePath` lands with the first operation that takes one.
 
-**R-VAL-6. Until the grants are read at start, every path is refused with `starting`.** Today the
-gate allows everything until then. *Held by.* A test that asks before `initialize`.
+**R-VAL-6. Until the grants are read at start, every path is refused with `starting`.** The older
+commands answer "not granted" until then. A launch that cannot name its data folder has read them too,
+and grants nothing. *Held by.* A test that asks before `initialize`
+(`src-tauri/src/vault/asked_vault.rs`).
 
 ---
 
@@ -204,7 +211,7 @@ the attribute writes the spelling, refuses any other, and bounds each field by `
 `WireOutput` of `atlas-contract`. A wrong shape does not compile, and the error names the rule, the field
 and what to write: `src-tauri/crates/atlas-contract/src/wrong_shapes.rs` holds each beside a twin that
 does. An id is a type around one value, `#[wire(output)] struct RoundId(String);`. A trait of the wire
-is implemented by hand only in `atlas-contract` and on the folder a caller names (`AskedRepository`).
+is implemented by hand only in `atlas-contract` and on the folders a caller names (`AskedVault`, `AskedRepository`).
 An enum with a variant `Unknown` or `Absent` has its word for nothing, so an `Option` of it does not
 compile either.
 

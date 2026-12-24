@@ -148,8 +148,7 @@
     "missingHeading": "見つからない依存先",
     "missingHint": "これらのプロジェクトへの参照は、もう存在しません。チップを押して1つずつ外してください。",
     "searchPlaceholder": "プロジェクトを検索：名前またはアドレス",
-    "noMatch": "一致する結果はありません",
-    "hubBadge": "ハブ"
+    "noMatch": "一致する結果はありません"
   },
   "markdown": {
     "tabWrite": "書く",

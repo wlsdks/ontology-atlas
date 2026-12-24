@@ -31,7 +31,6 @@ const SPACED = new RegExp(`${WORD_END} ${PARTICLE}(?![A-Za-z가-힣])`, "g");
  */
 const DETERMINER_EXEMPTIONS = [
   "1) 이 제품",
-  "{ago} 이 지도",
 ];
 
 function collectStrings(value: unknown, out: string[] = []): string[] {
@@ -69,7 +68,7 @@ describe("Korean particle spacing", () => {
 
   it("leaves the determiner 'i' (this) alone", () => {
     /* The determiner keeps its space; the probe uses a catalogue entry that is still live. */
-    const determiner = "{ago} 이 지도를 마지막으로 봤어요";
+    const determiner = "1) 이 제품이 무엇을 하는지";
     expect(DETERMINER_EXEMPTIONS.some((exempt) => determiner.includes(exempt))).toBe(true);
   });
 

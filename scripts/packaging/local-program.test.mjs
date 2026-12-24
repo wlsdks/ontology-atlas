@@ -65,9 +65,8 @@ test('the development app carries the program the Git hooks keep current', () =>
   assert.deepEqual(externalBin.map((name) => path.join(ROOT, 'src-tauri', `${name}-${TRIPLE}`)), [programPath(ROOT).replace(/\.exe$/, '')]);
 });
 
-test('--local refuses another target and a debug build', () => {
+test('--local refuses another target', () => {
   const run = (...args) => spawnSync(process.execPath, ['scripts/packaging/build-mcp-binary.mjs', '--local', ...args], { cwd: ROOT, encoding: 'utf8' });
   const other = TRIPLE === 'x86_64-pc-windows-msvc' ? 'aarch64-apple-darwin' : 'x86_64-pc-windows-msvc';
   assert.match(run('--target', other).stderr, /this computer only/);
-  assert.match(run('--debug').stderr, /two builds/);
 });

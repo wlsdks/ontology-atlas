@@ -340,6 +340,16 @@ describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
     expect(store.touchLocalFsHandle).not.toHaveBeenCalled();
   });
 
+  it('says an app start stopped by any other system error could not read the folder', async () => {
+    store.getLocalFsHandle.mockResolvedValue(desktopRecord());
+    store.verifyHandlePermission.mockRejectedValue(new Error('Input/output error (os error 5)'));
+
+    const hook = renderHook(() => useLocalVaultInternal());
+
+    await waitFor(() => expect(hook.result.current.restoreAttempted).toBe(true));
+    expect(hook.result.current.errorCode).toBe('access-failed');
+  });
+
   it('stamps the last-used time when the app start reopens a reachable folder', async () => {
     store.getLocalFsHandle.mockResolvedValue(desktopRecord());
     store.verifyHandlePermission.mockResolvedValue('granted');

@@ -44,11 +44,17 @@ export interface FixRun {
   conversations: Partial<Record<FixStage, FixConversation>>;
 }
 
+/** What a person can do about a fix that is not committed, by Rust's `<why>`; any other is `notCommitted`. */
+const NOT_COMMITTED: Readonly<Record<string, 'notCommittedFiltered' | 'notCommittedNoIdentity' | undefined>> = {
+  filtered: 'notCommittedFiltered',
+  'no-identity': 'notCommittedNoIdentity',
+};
+
 /** A refused preparation: a gone worktree; a fix Atlas would not commit (`fix-not-committed:<why>:<path>`); or anything else. */
 function preparationFailed(error: unknown): FixVerdict {
   if (failureCodeOf(error) === 'worktree-gone') return { kind: 'worktreeGone' };
   if (typeof error === 'string' && error.startsWith('fix-not-committed:')) {
-    return { kind: 'notRun', reason: error.startsWith('fix-not-committed:filtered:') ? 'notCommittedFiltered' : 'notCommitted' };
+    return { kind: 'notRun', reason: NOT_COMMITTED[error.split(':')[1]] ?? 'notCommitted' };
   }
   return { kind: 'notRun', reason: 'failedToRun' };
 }

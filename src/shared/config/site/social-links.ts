@@ -12,8 +12,8 @@
  */
 export const X_HANDLE = 'stark9777';
 
-export function xProfileUrl(): string | null {
-  return X_HANDLE ? `https://x.com/${X_HANDLE}` : null;
+export function xProfileUrl(handle: string = X_HANDLE): string | null {
+  return handle ? `https://x.com/${handle}` : null;
 }
 
 /** The maker's LinkedIn profile: the page's direct line to the person behind it. */

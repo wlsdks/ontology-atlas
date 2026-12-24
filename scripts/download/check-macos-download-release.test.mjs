@@ -788,18 +788,12 @@ test("updater gate refuses a release with no latest.json", async () => {
 });
 
 test("updater gate refuses a URL that no asset answers", async () => {
-  // GitHub replaces spaces in asset names with dots. A manifest that writes the
-  // spaced name 404s, and the app reports that as "no update".
-  const manifest = updaterManifest({
-    "darwin-aarch64": {
-      signature: "sig",
-      url: "https://github.com/wlsdks/ontology-atlas/releases/download/v0.1.0/Ontology%20Atlas.app.tar.gz",
-    },
-  });
-  await withServer(withUpdater({ manifest }), async (baseUrl) => {
+  // The address is right but the archive never uploaded: it 404s, and the app reports that as "no update".
+  const archives = updaterAssets().filter(({ name }) => name !== archiveNames["darwin-aarch64"]);
+  await withServer(withUpdater({ archives }), async (baseUrl) => {
     await assert.rejects(
       runVerifierWithArgs(baseUrl, ["--tag=v0.1.0", "--require-updater"]),
-      (error) => /is not pinned to v0\.1\.0 as/.test(error.stderr),
+      (error) => /aarch64\.app\.tar\.gz, which is not an asset of v0\.1\.0/.test(error.stderr),
     );
   });
 });

@@ -32,7 +32,7 @@ function folder(files: Record<string, string>, state: Partial<RecheckGitState> =
     undo: async ({ runCommit, paths }) => {
       expect(runCommit).toBe(PRESS);
       for (const path of paths) disk.set(path, committed.get(path)!);
-      return { outcome: 'undone', commit: 'd'.repeat(40), undone: [...paths], skipped: [], detail: null };
+      return { outcome: 'undone', commit: 'd'.repeat(40), undone: [...paths], skipped: [], detail: null, hold: null };
     },
   };
   return { bridge, disk, calls };
@@ -107,7 +107,7 @@ describe('Still true on Recheck', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('names a document a Git hook altered in the commit, beside the mark it kept', async () => {
+  it('names a document someone saved over while it was committed, beside the mark it kept', async () => {
     const { bridge } = folder({ 'capabilities/pay.md': text('pay') });
     const commit = bridge.commit;
     bridge.commit = async (input) => ({ ...(await commit(input))!, rewritten: ['capabilities/pay.md'] });

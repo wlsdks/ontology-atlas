@@ -15,7 +15,6 @@ import {
   type GitWorkspaceMemory,
   type GitWorkspaceRead,
 } from "./git-workspace-read";
-import { publishUncommittedCount } from "./use-uncommitted-count";
 
 /* Stable empty values, so callers' `useMemo` dependencies do not change every render. */
 const NO_CHANGES: readonly GitChangeEntry[] = [];
@@ -38,19 +37,8 @@ export function useGitWorkspace({
     null,
   );
   const status = workspace?.read.status ?? null;
-  /**
-   * `git_set_remote` just answered ok while the status read is in flight: the location line
-   * says "never sent" from the notice's frame, and the read ends it. Kept apart from the
-   * remembered read, which is one moment's facts.
-   */
-  const [originJustSaved, setOriginJustSaved] = useState(false);
-  const remoteState = describeRemoteState(
-    originJustSaved && status ? { ...status, hasOrigin: true } : status,
-  );
-  const currentBranch = status?.branch ?? "";
+  const remoteState = describeRemoteState(status);
   const changes = workspace?.read.changes ?? NO_CHANGES;
-  /* The predicted subject and the counts arrive in the list's own reply: empty until it answers. */
-  const predictedSubject = workspace?.read.summary ?? "";
   const statusCounts = workspace?.read.counts ?? NO_CHANGE_COUNTS;
   const diffText = workspace?.read.diffText ?? "";
   const diffTooLarge = workspace?.read.diffTooLarge ?? false;
@@ -73,22 +61,20 @@ export function useGitWorkspace({
     (next: GitWorkspaceRead) => {
       setLoadErrorText(null);
       rememberWorkspace({ read: next, referenceMs: Date.now() });
-      if (vaultPath) publishUncommittedCount(vaultPath, next.changes.length);
       setLoadState("ready");
     },
-    [rememberWorkspace, vaultPath],
+    [rememberWorkspace],
   );
   const reportWorkspaceReadFailure = useCallback((error: unknown) => {
     setLoadErrorText(gitErrorMessage(error, failureLookup));
     setLoadState("error");
   }, [failureLookup]);
   /*
-   * Reads overlap — the watcher, a commit and a click may each start one — and git answers
-   * in any order. Only the newest read may land: a status from before a commit arriving
-   * after the commit's own read would put the old count back.
+   * Reads overlap (the watcher, a restore and a pull may each start one) and git answers in any
+   * order. Only the newest read may land, or a status from before a pull would put the old list back.
    */
   const readSeqRef = useRef(0);
-  // Read-only queries (status/diff/history) only — a write (git_snapshot) never happens here.
+  // Read-only queries (status/diff/history) only; a write never happens here.
   const refresh = useCallback(async () => {
     if (!vaultPath) return;
     const seq = ++readSeqRef.current;
@@ -176,10 +162,7 @@ export function useGitWorkspace({
   return {
     status,
     remoteState,
-    setOriginJustSaved,
-    currentBranch,
     changes,
-    predictedSubject,
     statusCounts,
     diffText,
     diffTooLarge,

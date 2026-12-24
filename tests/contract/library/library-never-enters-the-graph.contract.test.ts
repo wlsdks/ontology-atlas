@@ -67,16 +67,15 @@ function fixtureFiles(path: string, prefix = ''): Record<string, HeldFile> {
   return files;
 }
 
-const fixtureFolder = () => heldFolderThroughRust(fixtureFiles(fixtureRoot), 'fixture');
+const folder = (await heldFolderThroughRust(fixtureFiles(fixtureRoot), 'fixture')).mirror;
 
 describe('the library never enters the graph', () => {
-  it('the manifest keeps raw sources out of docs and in their own list', async () => {
-    const build = (await fixtureFolder()).mirror;
-    const slugs = build.manifest.docs.map((doc) => doc.slug);
+  it('the manifest keeps raw sources out of docs and in their own list', () => {
+    const slugs = folder.manifest.docs.map((doc) => doc.slug);
 
     expect(slugs).not.toContain('sources/plan.pdf');
     expect(slugs).not.toContain('sources/budget.xlsx');
-    expect(build.manifest.sources?.map((source) => source.path).sort()).toEqual([
+    expect(folder.manifest.sources?.map((source) => source.path).sort()).toEqual([
       'sources/Planning/roadmap.md',
       'sources/budget.xlsx',
       'sources/plan-notes.md',
@@ -86,37 +85,17 @@ describe('the library never enters the graph', () => {
     expect(slugs).not.toContain('sources/plan-notes');
   });
 
-  it('the manifest lists a raw source by metadata only', async () => {
-    const build = (await fixtureFolder()).mirror;
-    const plan = build.manifest.sources?.find((source) => source.path === 'sources/plan.pdf');
+  it('the manifest lists a raw source by metadata only', () => {
+    const plan = folder.manifest.sources?.find((source) => source.path === 'sources/plan.pdf');
     expect(plan).toMatchObject({ name: 'plan.pdf', format: 'pdf' });
     expect(plan!.bytes).toBeGreaterThan(0);
     // There is nowhere for content to be. `VaultSourceFile` has no field for it.
     expect(Object.keys(plan!).sort()).toEqual(['bytes', 'format', 'mtime', 'name', 'path']);
   });
 
-  it('a sources/ file that carries kind: is not a node', async () => {
-    const appNodes = (await fixtureFolder()).mirror.ontology
-      .nodes.filter((node) => node.sourceSlug)
-      .map((node) => node.sourceSlug);
-
-    expect(appNodes).toEqual(['capabilities/mcp-server']);
-  });
-
-  it('a wiki page contributes no node, however much frontmatter it carries', async () => {
-    const build = (await fixtureFolder()).mirror;
-    const derived = build.ontology;
-
-    expect(derived.nodes.some((node) => node.sourceSlug === 'wiki/quarter-plan')).toBe(false);
-    expect(derived.nodes.some((node) => node.id.includes('quarter-plan'))).toBe(false);
-    // The one document that does carry `kind:` is still drawn, so this proves absence
-    // rather than an empty derivation.
-    expect(derived.nodes.some((node) => node.id === 'capability:mcp-server')).toBe(true);
-  });
-
-  it('Markdown under sources/ contributes no node either', async () => {
-    const build = (await fixtureFolder()).mirror;
-    const derived = build.ontology;
-    expect(derived.nodes.some((node) => node.sourceSlug === 'sources/plan-notes')).toBe(false);
+  it('the only node drawn from a file is the one concept, not a source or a wiki page', () => {
+    const { nodes } = folder.ontology;
+    expect(nodes.filter((node) => node.sourceSlug).map((node) => node.sourceSlug)).toEqual(['capabilities/mcp-server']);
+    expect(nodes.map((node) => node.id).filter((id) => /quarter-plan|roadmap|plan-notes/.test(id))).toEqual([]);
   });
 });

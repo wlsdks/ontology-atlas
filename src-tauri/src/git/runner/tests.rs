@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 mod ended_runs;
+mod until_stopped;
 
 #[test]
 fn a_waited_command_drains_output_larger_than_a_pipe_buffer() {
@@ -22,6 +23,20 @@ fn a_waited_command_drains_output_larger_than_a_pipe_buffer() {
     .unwrap();
     assert!(run.success);
     assert_eq!(run.stdout.len(), 200_000);
+}
+
+/// Asking Windows about a share signs the person in to its host.
+#[test]
+fn a_share_or_a_relative_path_is_refused_before_the_disk_is_asked() {
+    let _scope = crate::vault::grants::EnforcedScope::granting(&[]);
+    let share = r"\\localhost\atlas-no-such-share\vault";
+    for named in ["no-such-vault", share] {
+        let refused = validate_vault_dir(named).unwrap_err();
+        assert!(
+            refused.starts_with("vault-root-not-granted"),
+            "{named}: {refused}"
+        );
+    }
 }
 
 #[test]
@@ -147,10 +162,7 @@ fn plain_git(dir: &Path, args: &[&str]) {
 }
 
 fn seed_identity(dir: &Path) {
-    plain_git(dir, &["config", "user.email", "test@example.invalid"]);
-    plain_git(dir, &["config", "user.name", "atlas test"]);
-    plain_git(dir, &["config", "commit.gpgsign", "false"]);
-    plain_git(dir, &["config", "core.autocrlf", "false"]);
+    test_git_settings::set(dir, &test_git_settings::TESTER);
 }
 
 /// A path for a git-config value or shell command, forward-slashed so it parses
@@ -766,6 +778,11 @@ fn a_git_that_never_answers_ends_every_kind_of_local_run_with_its_own_code() {
         .err()
         .unwrap();
     assert!(lines.starts_with("git-read-timeout"), "{lines}");
+    let streamed = run_git_while(work, &["log", HUNG], |_| true).unwrap_err();
+    assert!(streamed.starts_with("git-read-timeout"), "{streamed}");
+    let on_index = run_git_on_index(work, &["ls-files", HUNG], Path::new("index"), b"");
+    let on_index = on_index.unwrap_err();
+    assert!(on_index.starts_with("git-read-timeout:"), "{on_index}");
     let write = run_git_write(work, &["add", HUNG]).unwrap_err();
     assert!(write.starts_with("git-timeout:"), "{write}");
     assert!(asked.elapsed() < Duration::from_secs(30), "one waited on");

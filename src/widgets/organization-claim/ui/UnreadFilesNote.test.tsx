@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { expect, it, vi } from 'vitest';
 
@@ -25,5 +25,7 @@ it('says nothing when only a claim is set aside', async () => {
   read.mockResolvedValue({ problems: [{ where: 'organization/roles/a claim 1', code: 'quote-missing', detail: '' }] });
   note();
   await vi.waitFor(() => expect(read).toHaveBeenCalled());
+  // The answer is drawn in the update after the read.
+  await act(async () => {});
   expect(screen.queryByTestId('organization-unread-files')).toBeNull();
 });

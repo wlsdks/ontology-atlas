@@ -222,15 +222,24 @@ fn meaning_transition_continuity_rejects_traversal_and_symlink_targets() {
         vault.join("capabilities/refund.md"),
     )
     .unwrap();
-    let source = root.to_string_lossy().to_string();
-    let vault_text = vault.to_string_lossy().to_string();
-    assert!(
-        inspect_project_source_continuity(source.clone(), vault_text.clone(), "../outside".into())
-            .is_err()
+    fs::write(vault.join("capabilities/order.md"), "order\n").unwrap();
+    committed_repository(&root);
+    let inspect = |target: &str| {
+        inspect_project_source_continuity(
+            root.to_string_lossy().into_owned(),
+            vault.to_string_lossy().into_owned(),
+            target.into(),
+        )
+        .map(|_| ())
+    };
+    assert_eq!(inspect("capabilities/order"), Ok(()));
+    assert_eq!(
+        inspect("../outside"),
+        Err("relative path must stay inside the selected vault".into())
     );
-    assert!(
-        inspect_project_source_continuity(source, vault_text, "capabilities/refund".into())
-            .is_err()
+    assert_eq!(
+        inspect("capabilities/refund"),
+        Err("continuity target must be an existing regular vault file".into())
     );
 }
 

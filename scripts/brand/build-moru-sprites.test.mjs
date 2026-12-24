@@ -52,13 +52,6 @@ for (const name of ['moru-companion', 'moru-reactions']) test(`the shipped ${nam
   }
 });
 
-test('large pending marks retain the native scene rather than enlarged low-resolution pixels', async () => {
-  const source = JSON.parse(await readFile('assets/brand/moru/moru.json', 'utf8'));
-  for (const [state, id] of Object.entries(NATIVE_ROWS)) {
-    assert.deepEqual(await readFile(`public/brand/mascot-${state}-row-128.png`), await readFile(`assets/brand/moru/${source.clips[id].sprite}`));
-  }
-});
-
 test('every native row swaps on the shared neutral pose except the laptop scene', async () => {
   const neutral = await frameOf('public/brand/mascot-waiting-row-128.png', 0, 128);
   const scenes = [];
@@ -554,11 +547,13 @@ test('a still pose of 32px or more keeps none of the dark gray that ink fades th
   }
 });
 
-test('the 64px motion rows the app plays are the rows this export wrote', async () => {
+test('the motion rows the app plays, small and large, are the rows this export wrote', async () => {
   const { runtime, clips } = JSON.parse(await readFile('assets/brand/moru/moru.json', 'utf8'));
-  for (const [state, id] of Object.entries(runtime)) {
-    const played = await readFile(`public/brand/mascot-${state}-row.png`);
-    assert.deepEqual(played, await readFile(`assets/brand/moru/${clips[id].sprite64}`), `the app still plays an older ${state} row`);
+  for (const [states, played, exported] of [[runtime, 'row', 'sprite64'], [NATIVE_ROWS, 'row-128', 'sprite']]) {
+    for (const [state, id] of Object.entries(states)) {
+      const file = `public/brand/mascot-${state}-${played}.png`;
+      assert.ok((await readFile(file)).equals(await readFile(`assets/brand/moru/${clips[id][exported]}`)), `${file} is not the exported ${id}`);
+    }
   }
 });
 

@@ -1,0 +1,28 @@
+[package]
+name = "vault-records"
+version = "0.1.0"
+description = "The records Atlas keeps beside a vault's Markdown, as the page is told them: one type and one parser for each file, over bytes someone else opened"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "rule"
+domain = "vault"
+
+[lib]
+doctest = false
+
+[dependencies]
+atlas-contract = { path = "../atlas-contract" }
+# How a line's format number compares with this build's, read as every other record's is.
+confined-files = { path = "../confined-files" }
+# Finds each line's end in a log of any size; MIT or Unlicense, already in the lock.
+memchr = "2"
+serde = { version = "1", features = ["derive"] }
+# Each line of a log is a JSON object.
+serde_json = "1.0.157"
+
+[lints]
+workspace = true

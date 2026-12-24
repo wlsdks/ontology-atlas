@@ -45,8 +45,6 @@ jobs:
     permissions:
       actions: read
       contents: read
-      checks: read
-      pull-requests: read
     if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -91,7 +89,6 @@ jobs:
       - name: Build impact plan
         id: impact
         env:
-          GH_TOKEN: ${{ github.token }}
           BASE_REF: ${{ github.base_ref }}
           EVENT_NAME: ${{ github.event_name }}
           PUSH_BEFORE: ${{ github.event.before }}

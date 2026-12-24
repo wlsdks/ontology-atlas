@@ -1,5 +1,5 @@
 //! The commands that read one sent file: its units, a passage, its outline, a search in it, and the
-//! map analysis record.
+//! map analysis record and the activity log.
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -9,6 +9,8 @@ use raw_source_text::{
     SearchableUnits, SourceFile, SourceReply, Unit, UnitNeedle, UnitsError, reply_for,
 };
 use serde::{Deserialize, Serialize};
+use vault_records::activity::{ActivityLog, ENTRIES_SHOWN};
+use vault_records::log::Pass;
 
 use super::{Answer, malformed, written};
 
@@ -76,4 +78,17 @@ pub(super) fn answer_map_analysis_record(bytes: &str) -> serde_json::Result<Vec<
     serde_json::to_vec(&Answer::<MapAnalysisRecordState>::Ok(
         MapAnalysisRecordState::from_text(Some(&text), now_ms),
     ))
+}
+
+/// The log as the app's `vault_activity_log` tells it for a file of these bytes.
+pub(super) fn answer_activity_log(bytes: &str) -> serde_json::Result<Vec<u8>> {
+    let bytes = match STANDARD.decode(bytes) {
+        Ok(bytes) => bytes,
+        Err(error) => return malformed(&error),
+    };
+    match ActivityLog::read(bytes.as_slice(), ENTRIES_SHOWN, || false) {
+        Ok(Pass::ToTheEnd(log)) => serde_json::to_vec(&Answer::Ok(log)),
+        Ok(Pass::OutOfTime) => malformed(&"no time was set"),
+        Err(error) => malformed(&error),
+    }
 }

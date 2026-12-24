@@ -53,9 +53,9 @@ export function computeTouchedNodeSlugs(changedFiles, vaultDir) {
 }
 
 /**
- * @param {Array<{slug: string, frontmatter: Record<string, unknown>}>} docs
+ * @param {Array<{slug: string, file: string, frontmatter: Record<string, unknown>}>} docs  `file` is repo-relative
  * @param {string[]} changedFiles  repo-relative changed files this PR touches
- * @returns {Array<{slug, kind, title, domain, matchedFiles: string[]}>}
+ * @returns {Array<{slug, file, kind, title, domain, matchedFiles: string[]}>}
  */
 export function matchChangedFilesToVaultNodes(docs, changedFiles) {
   const changed = (changedFiles || []).map(normalizePath).filter(Boolean);
@@ -89,6 +89,7 @@ export function matchChangedFilesToVaultNodes(docs, changedFiles) {
     if (matchedFiles.size > 0) {
       matches.push({
         slug: String(doc.slug ?? "").trim(),
+        file: normalizePath(doc.file),
         kind,
         title:
           (typeof fm.title === "string" && fm.title.trim()) ||
@@ -109,7 +110,7 @@ export function matchChangedFilesToVaultNodes(docs, changedFiles) {
  * changed in this PR, but whose own `.md` did not.
  *
  * @param {object} args
- * @param {Array<{slug, frontmatter}>} args.docs
+ * @param {Array<{slug, file, frontmatter}>} args.docs
  * @param {string[]} args.changedFiles
  * @param {string} args.vaultDir
  * @returns {{ staleNodes: Array, touchedNodeSlugs: string[], matchedTotal: number }}
@@ -156,7 +157,7 @@ export function buildFreshnessCommentMarkdown(staleNodes) {
     .join("\n");
 
   const followUps = staleNodes
-    .map((node) => `- \`ontology-atlas node ${node.slug}\``)
+    .map((node) => `- \`${node.file}\``)
     .join("\n");
 
   return [

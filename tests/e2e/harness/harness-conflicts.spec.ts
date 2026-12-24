@@ -236,8 +236,13 @@ test.describe("harness conflicts", () => {
     await expect(tab(page)).toHaveCount(0);
   });
 
-  test("Monitor's Worktrees tab counts the pairs and opens the tab", async ({ page }) => {
-    await open(page, read({ pairs: [COLLIDING] }), { path: "/en/work-status/?view=worktrees" });
+  test("Monitor marks its Worktrees tab from the first tab on, and the count there opens Conflicts", async ({ page }) => {
+    await open(page, read({ pairs: [COLLIDING] }), { path: "/en/work-status/" });
+    const worktrees = page.getByTestId("monitor-tab-worktrees");
+    await expect(worktrees).toHaveAccessibleName("Worktrees, 1 conflict", { timeout: 30_000 });
+    await expect(worktrees.locator("[data-tab-warning]")).toBeVisible();
+    await shot(page, "monitor-first-tab");
+    await worktrees.click();
     const link = page.getByTestId("work-status-conflicts");
     await expect(link).toHaveText("1 conflict", { timeout: 30_000 });
     await shot(page, "workshop");
@@ -251,6 +256,7 @@ test.describe("harness conflicts", () => {
     await expect(page.getByTestId("monitor-worktrees")).toBeVisible({ timeout: 30_000 });
     await expect.poll(async () => (await reads(page)).length).toBeGreaterThan(0);
     await expect(page.getByTestId("work-status-conflicts")).toHaveCount(0);
+    await expect(page.getByTestId("monitor-tab-worktrees")).toHaveAccessibleName("Worktrees");
   });
 
   /** Each row of the spec's States, and the strings a person must see for it. */

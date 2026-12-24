@@ -76,7 +76,37 @@
       "shortcutFilters": "Tab 筛选"
     },
     "emptyDocumentsOnly": "此文件夹中有 {count} 篇文档，但还没有可搜索的概念。",
-    "openDocuments": "打开文档"
+    "openDocuments": "打开文档",
+    "screens": {
+      "heading": "页面",
+      "names": {
+        "conflicts": "冲突",
+        "unverified": "未验证",
+        "workarounds": "临时补丁"
+      },
+      "words": {
+        "today": "本周|到期",
+        "organizationMap": "图谱",
+        "flow": "流程|步骤",
+        "organization": "人员|组织图",
+        "measures": "目标|数字",
+        "deliverables": "报告",
+        "forYou": "问题|等待|决定",
+        "map": "图谱|本体",
+        "architecture": "规则|钩子|技能|AGENTS.md|CLAUDE.md",
+        "library": "文档|资料|页面",
+        "automations": "定时|计划|地图检查|检查|每晚",
+        "projects": "区域",
+        "agents": "连接|Claude|Codex|MCP|API key|API 密钥|模型",
+        "changes": "复查|更改|合并|历史",
+        "git": "提交|分支|推送|拉取",
+        "workStatus": "会话|运行中|监视|开发服务器|工作树",
+        "conflicts": "合并冲突|重叠|工作树",
+        "unverified": "未确认|不确定",
+        "workarounds": "临时代码|技术债"
+      }
+    },
+    "askAgent": "询问智能体"
   },
   "projectSearch": {
     "matchFieldName": "名称",

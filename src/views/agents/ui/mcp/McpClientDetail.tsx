@@ -43,8 +43,8 @@ export function McpClientDetail({
   feedback: ConnectFeedback;
   /** The entry this agent's file gets; null until the app's server is found. */
   configText: string | null;
-  /** The folder the agent is started in to reach this one. */
-  startFolder: string;
+  /** The folder the agent is started in to reach this one; null where Atlas does not know it. */
+  startFolder: string | null;
   /** What Disconnect takes out; null for a file Atlas does not take its entry out of. */
   entryOnDisk: EntryOnDisk | null;
   onConnect: () => void;
@@ -96,7 +96,7 @@ export function McpClientDetail({
           className="grid min-w-0 gap-4 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] px-5 py-5"
         >
           <p className="max-w-[var(--measure-prose)] break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
-            {t('mcp.commandLede', { agent: row.label, project: startFolder })}
+            {startFolder ? t('mcp.commandLede', { agent: row.label, project: startFolder }) : t('mcp.commandLedeAnyFolder', { agent: row.label })}
           </p>
           <EntryText>{configText}</EntryText>
           <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
@@ -131,7 +131,7 @@ export function McpClientDetail({
           </div>
           <div className="grid min-w-0 gap-4 px-5 py-5">
             <p className="max-w-[var(--measure-prose)] break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
-              {lane.reason === 'noEntry' ? t('mcp.fileOthers') : !writable ? t('mcp.fileByHand') : held ? t('mcp.fileWritten') : t('mcp.fileWritable')}
+              {lane.reason === 'noEntry' ? t(client.id === 'codex' ? 'mcp.fileOthersToml' : 'mcp.fileOthers') : !writable ? t('mcp.fileByHand') : held ? t('mcp.fileWritten') : t('mcp.fileWritable')}
               {held && !held.blocked ? ` ${t(held.alone ? 'mcp.disconnectTakesFile' : 'mcp.disconnectTakesEntry')}` : null}
             </p>
             {held?.blocked || held?.edited ? (
@@ -161,7 +161,7 @@ export function McpClientDetail({
                   {t('mcp.disconnect')}
                 </Button>
               ) : null}
-              {written ? (
+              {written && startFolder ? (
                 <p className="break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
                   {present ? t('mcp.restartNote', { agent: row.label, folder: startFolder }) : t('mcp.absentNote', { agent: row.label })}
                 </p>
