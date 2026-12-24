@@ -17,11 +17,14 @@ use crate::lower_hex::lower_hex;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
-use super::runner::{self, git_command, validate_vault_dir};
-use crate::gray_area::scope::{resolve_binding_metadata, verify_identity};
+use super::repo::verify_identity;
+use super::runner::{self, git_command};
 use crate::vault::grants::SourceRefusal;
+use crate::vault::project_binding::resolve_binding_metadata;
+use crate::vault::scope::validate_vault_dir;
 
 pub(crate) mod prs;
+pub(crate) mod source_chat;
 
 #[cfg(test)]
 mod tests;

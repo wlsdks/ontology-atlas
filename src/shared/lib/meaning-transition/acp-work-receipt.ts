@@ -7,6 +7,7 @@ import { openVaultSidecar } from '../vault-folder/vault-sidecar';
  * execution facts stay in activity.jsonl.
  */
 export const ACP_WORK_RECEIPT_FILE = 'acp-work.jsonl';
+const RECEIPT_FORMAT = 1;
 const MAX_RECEIPTS = 50;
 const MAX_SNAPSHOTS = 200;
 
@@ -201,6 +202,36 @@ export function parseAcpWorkReceipts(
     .slice(-Math.max(0, limit));
 }
 
+/** Whether a newer Atlas wrote this line, in a format this build cannot read. */
+function isNewerLine(line: string): boolean {
+  try {
+    const format = (JSON.parse(line) as { v?: unknown } | null)?.v;
+    return typeof format === 'number' && Number.isInteger(format) && format > RECEIPT_FORMAT;
+  } catch {
+    return false;
+  }
+}
+
+/** The agent work log as the screens read it. */
+export interface AcpWork {
+  receipts: AcpWorkReceipt[];
+  /** Lines a newer Atlas wrote, which no receipt stands for. */
+  newerLines: number;
+}
+
+export const NO_ACP_WORK: AcpWork = Object.freeze({ receipts: [], newerLines: 0 });
+
+export function readAcpWork(raw: string): AcpWork {
+  return { receipts: parseAcpWorkReceipts(raw), newerLines: raw.split('\n').filter(isNewerLine).length };
+}
+
+/** The lines a rewrite keeps: the newest of this build's, and every one of a newer Atlas. */
+function keptLines(raw: string): string[] {
+  const lines = raw.split('\n').filter((line) => line.trim()).map((line) => ({ line, isNewer: isNewerLine(line) }));
+  let over = lines.filter(({ isNewer }) => !isNewer).length - (MAX_SNAPSHOTS - 1);
+  return lines.filter(({ isNewer }) => isNewer || over-- <= 0).map(({ line }) => line);
+}
+
 export interface AcpWorkReceiptStore {
   append(receipt: AcpWorkReceipt): Promise<void>;
 }
@@ -219,8 +250,7 @@ export function createVaultAcpWorkReceiptStore(
       return enqueue(async () => {
         const directory = await openVaultSidecar(handle, { create: true });
         const file = await openToChange(directory, ACP_WORK_RECEIPT_FILE);
-        const prior = (file.text ?? '').split('\n').filter((line) => line.trim()).slice(-(MAX_SNAPSHOTS - 1));
-        const next = [...prior, JSON.stringify(receipt)].join('\n') + '\n';
+        const next = [...keptLines(file.text ?? ''), JSON.stringify(receipt)].join('\n') + '\n';
         await file.write(next);
       });
     },

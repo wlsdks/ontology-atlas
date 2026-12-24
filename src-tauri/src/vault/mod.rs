@@ -2,25 +2,23 @@
 pub(crate) mod another_writer;
 pub(crate) mod asked_vault;
 pub(crate) mod create;
-pub(crate) mod document_answers;
-pub(crate) mod edit;
-pub(crate) mod for_you;
 pub(crate) mod grants;
-pub(crate) mod history_stamp;
 pub(crate) mod index;
 pub(crate) mod last_place;
 pub(crate) mod library_collections;
 pub(crate) mod location;
-pub(crate) mod map_analysis_record;
+mod newer_sidecars;
 pub(crate) mod note_texts;
+pub(crate) mod opened_project;
 pub(crate) mod operations;
+pub(crate) mod project_binding;
 pub(crate) mod read;
 pub(crate) mod reads;
-pub(crate) mod recorded_unknowns;
 mod remove_entry;
 pub(crate) mod save_over;
 pub(crate) mod scope;
 pub(crate) mod temporary_files;
+pub(crate) mod undo_store;
 pub(crate) mod vectors;
 pub(crate) mod walk;
 pub(crate) mod watch;
@@ -70,14 +68,14 @@ mod vault_scope_tests {
             Over::Bytes(b"fixture, not a key"),
         ));
         refused(list_vault_directory(home_path.clone(), String::new(), None, None).map(|_| ()));
-        refused(crate::git::validate_vault_dir(&home_path).map(|_| ()));
+        refused(crate::vault::scope::validate_vault_dir(&home_path).map(|_| ()));
         refused(canonical_root(&base.to_string_lossy()).map(|_| ()));
         assert!(!home.join("planted.md").exists());
         assert!(home.join(".ssh/id_rsa").exists());
 
         assert!(read_vault_text_file(vault_path.clone(), "note.md".into()).is_ok());
         assert!(canonical_root(&vault.join("nested").to_string_lossy()).is_ok());
-        assert!(crate::git::validate_vault_dir(&vault_path).is_ok());
+        assert!(crate::vault::scope::validate_vault_dir(&vault_path).is_ok());
 
         let judged = crate::jev::jev_judge(home_path.clone(), "{}".into()).unwrap_err();
         assert!(judged.contains("not-granted"), "{judged}");

@@ -57,7 +57,8 @@ routes: [/topology]
 - App ontology write allow/deny and final state remain in the vault as limited work receipts in
   `.ontology-atlas/acp-work.jsonl`. Full conversation/thought/
   tool output/absolute paths are not saved. Recent receipts can be viewed collapsed in the activity popover,
-  allowing re-check of request/agent/tool/decision/result/typed change items.
+  allowing re-check of request/agent/tool/decision/result/typed change items. Lines a newer Atlas
+  wrote there are kept past the 200-line cap, and the popover says how many there are.
 - `created_by` is queryable provenance data but not review status. Thus
   there is no human authorship INDEX lens or red review ring. `vault-readme` is read as Docs reader guide
   but excluded from topology adapter, INDEX, canonical concept census, editor target.

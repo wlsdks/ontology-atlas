@@ -20,7 +20,8 @@ import {
   type OutboundDestinationPlaceholder,
   type OutboundPath,
 } from '../../model/outbound-paths';
-import { ArmedChip, DETAIL_TOGGLE_CHIP, SettingsGroup, SettingsRow } from '../settings-primitives';
+import { DETAIL_TOGGLE_CHIP, SettingsGroup, SettingsRow } from '../settings-primitives';
+import { ArmedChip } from '@/shared/ui/controls/armed-chip';
 import { StoredHereSettings } from '../pane-settings/StoredHereSettings';
 
 const isPlaceholder = (host: string): host is OutboundDestinationPlaceholder =>

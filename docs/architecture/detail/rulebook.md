@@ -18,7 +18,7 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-273 rows: 95 enforced, 17 ratcheted, 147 planned, 14 withdrawn
+274 rows: 96 enforced, 17 ratcheted, 147 planned, 14 withdrawn
 
 | Area | enforced | ratcheted | planned | withdrawn | All |
 |---|---|---|---|---|---|
@@ -46,7 +46,7 @@ from its rows:
 | BOT | 0 | 0 | 13 | 0 | 13 |
 | invariant | 5 | 0 | 12 | 0 | 17 |
 | concurrency | 3 | 0 | 3 | 0 | 6 |
-| test | 12 | 0 | 10 | 0 | 22 |
+| test | 13 | 0 | 10 | 0 | 23 |
 | ratchet | 1 | 4 | 9 | 2 | 16 |
 
 ---
@@ -530,6 +530,7 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | T20 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T20] a new domain starts as a crate: `pnpm operation:new --domain=<new>`" | enforced (`act-door/tests/structure_rules.rs`) | all |
 | T21 | [ai-extension.md 6](../ai-extension.md) | suite (the door suite, three scripted worlds per act) | "[T21] fill in `after()` in `dev_server_end_tests.rs`: the world once the act has happened" | planned, S10 | all |
 | T22 | [quality-and-budgets.md 6](../quality-and-budgets.md) | suite (the older-build suite) | "[T22] `<path>` is a <kind>: a newer file is kept as it is; see persistence.md 2.1" | planned, S25 | all |
+| T23 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T23] 2 modules of the app crate stand in a cycle, the shortest `git -> vault -> git`: move what one of them borrows down to where its meaning is, or let the root pass it in" | enforced (`act-door/tests/structure_rules/module_cycles.rs`) | all |
 
 ### Ratchets ([quality-and-budgets.md](../quality-and-budgets.md), section 4)
 
@@ -545,7 +546,7 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | R8 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R8] `in_place` calls; thread spawns; static locks; unbounded channels rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | enforced (`act-door/tests/structure_rules/waits.rs`), as a list of names; `in_place` is held by R1 | all |
 | R9 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R9] app-crate files over 800 lines that are not on the committed list rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S15; from 16 | all |
 | R10 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R10] logs of acts rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S10; from 3 | all |
-| R11 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | a new module: that of T20. "[R11] `acp -> vault` is a new edge between two modules of the app crate: pass the value in where the root calls, or put what both need in a crate" | ratcheted from 45; 218: `modules` and `edges` of `src-tauri/shrinking-lists.toml` (`act-door/tests/structure_rules.rs`) | all |
+| R11 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | a new module: that of T20. "[R11] `acp -> vault` is a new edge between two modules of the app crate: pass the value in where the root calls, or put what both need in a crate" | ratcheted from 45; 196: `modules` and `edges` of `src-tauri/shrinking-lists.toml` (`act-door/tests/structure_rules.rs`) | all |
 | R12 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R12] lists of agent programs outside `agent-programs` rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S17; from about 29 | all |
 | R13 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R13] lists of model providers outside `model-providers` rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S23; from 12 | all |
 | R14 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R14] places that state a tool's kind rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S23; from 5 | all |

@@ -27,7 +27,7 @@ impl Fixture {
             source: crate::verbatim::canonicalize(source).unwrap(),
         };
         fs::create_dir_all(f.vault.join(".ontology-atlas")).unwrap();
-        let id = crate::source_digest(&[b"git", f.source.to_string_lossy().as_bytes()]);
+        let id = ::project_source::source_digest(&[b"git", f.source.to_string_lossy().as_bytes()]);
         fs::write(f.vault.join(".ontology-atlas/project-sources.json"), json!({"contractVersion":1,"bindings":[{
             "projectSlug":"fixture","sourceId":id,"rootPath":f.source,"kind":"git","boundAt":"2026-01-01",
             "receipt":{"projectSlug":"fixture","sourceId":id,"sourceKind":"git"}

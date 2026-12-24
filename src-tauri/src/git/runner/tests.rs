@@ -24,26 +24,6 @@ fn a_waited_command_drains_output_larger_than_a_pipe_buffer() {
     assert_eq!(run.stdout.len(), 200_000);
 }
 
-/// Asking Windows about a share signs the person in to its host.
-#[test]
-fn a_share_or_a_relative_path_is_refused_before_the_disk_is_asked() {
-    let _scope = crate::vault::grants::EnforcedScope::granting(&[]);
-    let share = r"\\localhost\atlas-no-such-share\vault";
-    for named in ["no-such-vault", share] {
-        let refused = validate_vault_dir(named).unwrap_err();
-        assert!(
-            refused.starts_with("vault-root-not-granted"),
-            "{named}: {refused}"
-        );
-    }
-}
-
-#[test]
-fn validate_vault_dir_rejects_missing_path() {
-    let err = validate_vault_dir("/path/does/not/exist/atlas").unwrap_err();
-    assert!(!err.is_empty());
-}
-
 fn envs_of(command: &Command) -> HashMap<OsString, Option<OsString>> {
     command
         .get_envs()
@@ -447,7 +427,9 @@ fn the_snapshot_commit_still_runs_a_rejecting_pre_commit_hook() {
     fs::write(repo.join("note.md"), b"# two\n").unwrap();
     plain_git(&repo, &["add", "-A"]);
 
-    let run = run_git(&repo, &["commit", "-m", "snapshot"]).unwrap();
+    // As the snapshot starts it: a commit through `run_git` is one Atlas makes by itself.
+    let minute = std::time::Duration::from_secs(60);
+    let run = run_git_with_deadline(&repo, &["commit", "-m", "snapshot"], minute).unwrap();
     assert!(
         marker.exists(),
         "the commit must run the user's pre-commit hook"

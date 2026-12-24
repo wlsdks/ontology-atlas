@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use confined_files::{SidecarError, Unsafe, VaultSidecar, sha256_hex};
+use confined_files::{SidecarError, Unsafe, VaultSidecar, json_tag_is_newer, sha256_hex};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -134,9 +134,14 @@ pub fn read_saved_collections(vault: &Path) -> SavedCollections {
             fields
         }
         _ => {
+            let is_newer = json_tag_is_newer(&stored.text, "schema", COLLECTIONS_SCHEMA);
             return described(
                 Status::Unsupported,
-                "The collection file uses an unsupported schema version.",
+                if is_newer {
+                    "A newer Atlas wrote the collection file, so this Atlas cannot read it."
+                } else {
+                    "The collection file uses an unsupported schema version."
+                },
             );
         }
     };
@@ -198,5 +203,17 @@ mod tests {
             assert_eq!(read.collections.is_some(), status == Status::Ready);
             assert_eq!(read.source.revision.is_some(), file.is_some());
         }
+    }
+
+    #[test]
+    fn a_file_of_a_newer_atlas_is_told_as_one() {
+        let newer =
+            include_str!("../../../tests/fixtures/format-plus-one/library-collections.json");
+        let vault = vault_with(Some(newer));
+        let source = serde_json::to_value(read_saved_collections(vault.path()).source).unwrap();
+        assert!(
+            source.to_string().contains("A newer Atlas wrote"),
+            "{source}"
+        );
     }
 }

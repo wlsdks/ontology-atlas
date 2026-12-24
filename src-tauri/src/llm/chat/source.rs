@@ -8,7 +8,6 @@
 )]
 use super::*;
 use serde_json::{Value, json};
-use std::path::PathBuf;
 
 #[cfg(test)]
 mod tests;
@@ -217,64 +216,64 @@ fn request_body(packet: &str, model: &str, locale: &str, limit: usize) -> Result
     }
     Ok(json!({"model":model,"stream":false,"temperature":0,"max_tokens":OUTPUT_TOKENS,"reasoning_effort":"none","response_format":{"type":"json_schema","json_schema":{"name":"git_briefing","strict":true,"schema":serde_json::from_str::<Value>(RESPONSE_SCHEMA).map_err(|_| "invalid-packet")?}},"messages":[{"role":"system","content":format!("{PROMPT} Every reason, check and limit must use the same claim object as change, never a string. JSON schema: {RESPONSE_SCHEMA}. All natural-language titles and claim text MUST be in {language}, regardless of the source language. Translate source wording. Keep JSON property names, numerical values and evidence IDs unchanged.{writing_rule}")},{"role":"user","content":packet}]}).to_string())
 }
-#[expect(
-    clippy::too_many_arguments,
-    reason = "each argument is a named field of the command the WebView sends"
-)]
-#[tauri::command]
-pub async fn source_briefing_chat(
-    app: tauri::AppHandle,
-    window: tauri::WebviewWindow,
-    request_id: String,
-    source_path: String,
-    head: String,
-    snapshot: String,
-    base_url: String,
-    model: String,
-    locale: String,
-    packet: String,
-    expected_capacity: SourceModelCapacity,
+/// What the person asked of the model on this computer about one source packet.
+pub(crate) struct SourceQuestion {
+    pub base_url: String,
+    pub model: String,
+    pub locale: String,
+    pub packet: String,
+    pub expected_capacity: SourceModelCapacity,
+}
+
+/// Asks it, logged in `audit`. `verify_snapshot` fails when the source moved from what the packet
+/// was made of; it is asked before anything is sent and again of the answer.
+pub(crate) fn answer(
+    question: &SourceQuestion,
+    ticket: &mut Request,
+    audit: &Path,
+    folder_side: &dyn FolderSide,
+    verify_snapshot: impl Fn() -> Result<(), String>,
 ) -> Result<LlmChatEcho, String> {
-    let mut owned = requests::registry().claim(window.label(), &request_id)?;
-    let audit: PathBuf = super::super::source_audit_dir(&app)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::git::briefing::verify_source_snapshot(&source_path, &head, &snapshot)?;
-        if !matches!(
-            owned.receiver.try_recv(),
-            Err(tokio::sync::oneshot::error::TryRecvError::Empty)
-        ) {
-            return Err("cancelled".into());
-        }
-        let actual_capacity = capacity(&audit, &base_url, &model)?;
-        if !matches!(
-            owned.receiver.try_recv(),
-            Err(tokio::sync::oneshot::error::TryRecvError::Empty)
-        ) {
-            return Err("cancelled".into());
-        }
-        require_same_capacity(&actual_capacity, &expected_capacity)?;
-        let body = request_body(&packet, &model, &locale, actual_capacity.input_byte_limit)?;
-        let result = chat_with(
-            ProviderName::Local,
-            &audit,
-            &model,
-            None,
-            &Target::Address {
-                base_url: &base_url,
-            },
-            &body,
-            AuditScopeInput {
-                nodes: vec![],
-                prompt_chars: body.chars().count(),
-                vault_chars: 0,
-                tools: vec![],
-            },
-            |request| send_chat(request, SOURCE_TIMEOUT, &mut owned.receiver),
-        )?;
-        crate::git::briefing::verify_source_snapshot(&source_path, &head, &snapshot)?;
-        require_same_capacity(&capacity(&audit, &base_url, &model)?, &expected_capacity)?;
-        Ok(result)
-    })
-    .await
-    .map_err(|_| "analysis-failed".to_string())?
+    let SourceQuestion {
+        base_url,
+        model,
+        locale,
+        packet,
+        expected_capacity,
+    } = question;
+    verify_snapshot()?;
+    if !matches!(
+        ticket.receiver.try_recv(),
+        Err(tokio::sync::oneshot::error::TryRecvError::Empty)
+    ) {
+        return Err("cancelled".into());
+    }
+    let actual_capacity = capacity(audit, base_url, model)?;
+    if !matches!(
+        ticket.receiver.try_recv(),
+        Err(tokio::sync::oneshot::error::TryRecvError::Empty)
+    ) {
+        return Err("cancelled".into());
+    }
+    require_same_capacity(&actual_capacity, expected_capacity)?;
+    let body = request_body(packet, model, locale, actual_capacity.input_byte_limit)?;
+    let result = chat_with(
+        ProviderName::Local,
+        audit,
+        model,
+        None,
+        &Target::Address { base_url },
+        &body,
+        AuditScopeInput {
+            nodes: vec![],
+            prompt_chars: body.chars().count(),
+            vault_chars: 0,
+            tools: vec![],
+        },
+        folder_side,
+        |request| send_chat(request, SOURCE_TIMEOUT, &mut ticket.receiver),
+    )?;
+    verify_snapshot()?;
+    require_same_capacity(&capacity(audit, base_url, model)?, expected_capacity)?;
+    Ok(result)
 }

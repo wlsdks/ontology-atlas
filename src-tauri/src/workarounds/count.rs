@@ -61,10 +61,10 @@ pub(crate) fn read(
     vault_root: &str,
     progress: &dyn Fn(WorkaroundProgress),
 ) -> Result<WorkaroundReport, String> {
-    let vault_dir = crate::git::validate_vault_dir(vault_root)?;
+    let (vault_dir, repo_root) = crate::git::vault_and_repository(vault_root)?;
     let cache = app.state::<CountCache>();
     let classify: &Classify = &workaround_count::classify::classify_file;
-    let Some(repo_root) = crate::git::find_repo_root(&vault_dir)? else {
+    let Some(repo_root) = repo_root else {
         let report = empty_report(ReportStatus::NoRepository, String::new());
         progress(WorkaroundProgress::Now {
             report: report.clone(),

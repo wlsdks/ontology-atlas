@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use crate::app_crate::{self, Lists};
 use crate::inputs;
 use crate::machine_reads;
+use crate::module_cycles;
 use crate::operations::{self, OperationFile};
 use crate::shipped_source::{Module, planted};
 use crate::{service_crates, waits, wire_types};
@@ -212,6 +213,47 @@ fn a_new_command_module_or_edge_fails_and_a_gone_one_lowers_the_list() {
     let lowered = after.shared_with(&before);
     assert_eq!(Lists::read(&lowered.text("# head\n")), lowered);
     assert!(app_crate::list_offences(&lowered, &before).is_empty());
+}
+
+#[test]
+fn a_cycle_of_modules_is_refused_by_its_shortest_way() {
+    let edges = |lines: &[&str]| {
+        lines
+            .iter()
+            .map(ToString::to_string)
+            .collect::<BTreeSet<_>>()
+    };
+    let pair = module_cycles::offence(&edges(&["git -> vault", "vault -> git"]));
+    assert!(
+        pair.is_some_and(
+            |said| said.contains("2 modules") && said.contains("`git -> vault -> git`")
+        )
+    );
+    let long = [
+        "acp -> git",
+        "acp -> vault",
+        "git -> llm",
+        "llm -> vault",
+        "vault -> acp",
+    ];
+    let said = module_cycles::offence(&edges(&long)).expect("a cycle");
+    assert!(said.starts_with("[T23] 4 modules"), "{said}");
+    assert!(said.contains("`acp -> vault -> acp`"), "{said}");
+    let through_three = edges(&["acp -> git", "git -> vault", "home -> acp", "vault -> acp"]);
+    let said = module_cycles::offence(&through_three).expect("a cycle");
+    assert!(
+        said.contains("3 modules") && said.contains("`acp -> git -> vault -> acp`"),
+        "{said}"
+    );
+    // Two ways down to one module, and one module above all, are no cycle.
+    let near_miss = [
+        "acp -> git",
+        "acp -> vault",
+        "git -> vault",
+        "vault -> home",
+        "acp -> home",
+    ];
+    assert_eq!(module_cycles::offence(&edges(&near_miss)), None);
 }
 
 #[test]

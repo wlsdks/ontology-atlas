@@ -3372,6 +3372,7 @@ name = "map-analysis-record"
 version = "0.1.0"
 dependencies = [
  "answer-format",
+ "confined-files",
  "serde",
  "serde_json",
  "ts-rs",

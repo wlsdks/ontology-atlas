@@ -57,7 +57,7 @@ export async function saveLibraryCollections(
   value: LibraryCollections,
   isCurrent: () => boolean,
 ): Promise<LibraryCollectionsSnapshot> {
-  if (snapshot.parsed.status === 'corrupt' || snapshot.parsed.status === 'unsupported') {
+  if (snapshot.parsed.status !== 'ready' && snapshot.parsed.status !== 'missing') {
     throw new Error('Reload or repair the existing collection file before saving.');
   }
   const previous = queues.get(capturedHandle) ?? Promise.resolve();

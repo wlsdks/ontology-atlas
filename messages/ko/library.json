@@ -914,6 +914,8 @@
     "loadingDescription": "이 온톨로지 폴더에 저장한 개념 묶음을 확인하고 있어요.",
     "unavailableTitle": "온톨로지 폴더를 열면 개념 묶음을 볼 수 있어요",
     "unavailableDescription": "개념 묶음은 만든 폴더 안에 함께 저장돼요.",
+    "newerTitle": "더 새 버전의 Atlas가 저장한 개념 묶음이에요",
+    "newerDescription": "이 Atlas는 읽을 수 없어서 파일을 그대로 두었어요. Atlas를 업데이트하면 보고 바꿀 수 있어요.",
     "errorTitle": "개념 묶음 파일을 확인해 주세요",
     "errorDescription": "저장한 개념 묶음 파일을 읽지 못했어요. 기존 파일은 바꾸지 않았어요.",
     "retry": "새로고침",

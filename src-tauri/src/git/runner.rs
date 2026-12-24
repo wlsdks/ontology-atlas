@@ -9,37 +9,15 @@ use std::time::Duration;
 
 use atlas_contract::{Budget, Halt};
 use hardened_git::{GitOutput, GitRunError, HardeningError};
+use machine_calls::program_search::{
+    Disk, path_without_relative_or_node_modules_bin, program_folders, real_disk,
+};
 
-use crate::acp::detection::command_lookup::{FsProbe, candidate_bin_dirs};
-use crate::acp::detection::search_path::path_without_relative_or_node_modules_bin;
 use crate::child_process::command_output::{self, CaptureError};
 use crate::coded_error::coded;
 
 #[cfg(test)]
 mod tests;
-
-// The path comes from the WebView; canonicalized as git's cwd so relative
-// pathspecs cannot reach outside the vault.
-pub(crate) fn validate_vault_dir(vault_path: &str) -> Result<PathBuf, String> {
-    if vault_path.trim().is_empty() {
-        return Err(coded("vault-path-empty", ""));
-    }
-    let path = PathBuf::from(vault_path);
-    if !crate::vault::scope::may_look_at(&path) && !crate::vault::grants::is_vault_granted(&path) {
-        return Err(coded("vault-root-not-granted", ""));
-    }
-    let metadata = fs::metadata(&path).map_err(|_| coded("vault-path-missing", ""))?;
-    if !metadata.is_dir() {
-        return Err(coded("vault-path-not-a-folder", ""));
-    }
-    let canonical = crate::verbatim::canonicalize(&path)
-        .map_err(|err| coded("vault-path-unresolvable", err))?;
-    // Git runs in the vault's directory; only a root the user granted may be one.
-    if !crate::vault::grants::is_vault_granted(&canonical) {
-        return Err(coded("vault-root-not-granted", ""));
-    }
-    Ok(canonical)
-}
 
 /// What a read Git refused says of its folder. Neither says that a repository is empty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,15 +77,13 @@ fn git_search_path() -> OsString {
 
 /// The app's own installs are left out: a hook must behave as it does in the terminal.
 fn search_path_from(home: Option<&Path>, path_env: Option<&OsStr>) -> OsString {
-    let (is_executable, list_dir, read_text, login_ok) =
-        crate::acp::detection::login_probe::real_probe();
-    let probe = FsProbe {
+    let (is_executable, list_dir, read_text) = real_disk();
+    let disk = Disk {
         is_executable: &is_executable,
         list_dir: &list_dir,
         read_text: &read_text,
-        login_ok: &login_ok,
     };
-    let dirs = candidate_bin_dirs(home, path_env, &probe, None, None);
+    let dirs = program_folders(home, path_env, &disk);
     path_without_relative_or_node_modules_bin(&dirs)
 }
 
@@ -203,8 +179,9 @@ pub(super) fn refuse_filtered(documents: &[String]) -> Result<(), String> {
 }
 
 /// Every app `git` starts here: `hardened-git`'s one table of arguments, environment and config
-/// pre-read, from the app's search path. Hooks stay off for every verb but the snapshot `commit`,
-/// which runs the user's pre-commit hook (see `classify_git_error`); a local read cannot fetch.
+/// pre-read, from the app's search path. Hooks stay off for every run but a person's `commit`, which
+/// runs their pre-commit hook (see `classify_git_error`) and never starts from [`run_local`]; a
+/// local read cannot fetch.
 /// A translations folder that cannot exist: Git finds none there and speaks English, while every
 /// other program keeps the person's locale.
 #[cfg(not(windows))]
@@ -322,7 +299,9 @@ impl LocalRun {
 }
 
 /// One `git` that reaches no remote, with all it printed, ended past the time `kind` may take.
-/// `Err` only when it could not run, was refused or was ended.
+/// `Err` only when it could not run, was refused or was ended. A commit made here is one Atlas makes
+/// by itself, over files an agent may have written: it runs no hook and no signing program of the
+/// repository (`hardened_git::as_own_run`).
 pub(crate) fn run_local(cwd: &Path, kind: LocalRun, args: &[&str]) -> Result<GitOutput, String> {
     run_local_with(cwd, kind, args, None, None)
 }
@@ -350,6 +329,7 @@ fn run_local_with(
         max_output: usize::MAX,
         ..RunTerms::within(kind.deadline())
     };
+    let args = &hardened_git::as_own_run(args);
     run_in_own_group(cwd, args, terms).map_err(|failed| failed.into_code(args, kind.timeout_code()))
 }
 

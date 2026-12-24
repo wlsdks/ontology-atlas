@@ -457,6 +457,7 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
             </p>
             <RecentVaultList
               records={alternatives}
+              leftOut={currentRecord}
               // A well in the menu, of the ground's own hue.
               className={cn('mx-1 mb-1', ground === 'map' && 'border-[color:var(--map-menu-border)] bg-[color:var(--map-panel-surface)]')}
               currentKey={currentKey}

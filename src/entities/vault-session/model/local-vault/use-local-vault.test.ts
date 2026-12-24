@@ -716,7 +716,7 @@ describe('structurallyEqualStatus: the polling guard actually works', () => {
       sessions: 1,
     });
     const now = Date.parse('2026-11-24T09:00:00.000Z');
-    const read = (added: number, readAtMs: number) => ({ kind: 'read' as const, analyses: [analysis(added)], readAtMs });
+    const read = (added: number, readAtMs: number) => ({ kind: 'read' as const, analyses: [analysis(added)], newerLines: 0, readAtMs });
     const first = read(1, now);
     const again = read(1, now + 5_000);
     const moved = read(2, now + 5_000);

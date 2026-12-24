@@ -18,7 +18,7 @@ pub(crate) async fn create_vault_text_file(
     content: String,
 ) -> Result<bool, String> {
     run_blocking(move || {
-        let written = crate::agent_undo::person_write(&root_path, &relative_path, || {
+        let written = crate::vault::undo_store::person_write(&root_path, &relative_path, || {
             match create_vault_text_file_after_validation(
                 &root_path,
                 &relative_path,

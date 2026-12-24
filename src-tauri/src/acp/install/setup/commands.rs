@@ -309,7 +309,7 @@ fn folder_signed_in(
         else {
             return Ok(Some(false));
         };
-        let path_env = acp::detection::search_path::joined_without_unjoinable(dirs.iter());
+        let path_env = machine_calls::program_search::joined_without_unjoinable(dirs.iter());
         let folder = ClaudeFolder {
             cli: &cli,
             app_data_dir: app_data,

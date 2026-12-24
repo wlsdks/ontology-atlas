@@ -11,6 +11,7 @@
   "answer-draft-invalid": "에이전트가 보낸 초안으로는 새 버전을 만들 수 없어요. 인용을 갖춘 본문 하나만 오도록 다시 요청해 주세요.",
   "answer-revision-exists": "같은 주소에 이미 문서가 있어서 아무것도 덮어쓰지 않았어요. 위키에서 그 문서를 확인해 주세요.",
   "answer-turn-incomplete": "갱신이 끝나지 않았어요. 이전 답은 그대로예요. 다시 요청해 주세요.",
+  "written-by-newer-atlas": "더 새 버전의 Atlas가 쓴 파일이라 이 Atlas는 그대로 두었어요. Atlas를 업데이트하면 바꿀 수 있어요.",
   "not-utf8": "UTF-8이 아닌 파일이라 여기서 편집할 수 없어요. 저장하면 읽지 못한 글자가 바뀌어 버려요.",
   "mcp-entry-twice": "이 파일에 Ontology Atlas가 두 번 적혀 있어 Atlas가 아무것도 빼지 않아요. 파일을 열어 둘 중 하나를 지운 뒤 다시 해 주세요.",
   "mcp-file-linked": ".mcp.json이 다른 파일을 가리키는 링크라서 Atlas가 바꾸지 않아요. 링크가 가리키는 파일에서 항목을 빼 주세요.",

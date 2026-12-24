@@ -3,6 +3,7 @@
     reason = "Tauri commands take owned arguments"
 )]
 use super::cloud_model::drop_cloud_models;
+use super::folder_side::InstalledFolderSide;
 use super::http::{Call, Stop, send_text};
 use super::local_endpoint::{
     LOCAL_DEFAULT_BASE_URL, LOCAL_MODELS_PATH, LOCAL_PROVIDER, is_loopback_url, local_endpoint,
@@ -267,12 +268,13 @@ where
 /// there; a named vendor with an address is rejected, or the key could leave.
 #[tauri::command(async)]
 pub fn secret_verify(
+    folder_side: tauri::State<'_, InstalledFolderSide>,
     provider: String,
     vault_path: String,
     base_url: Option<String>,
 ) -> Result<LlmVerifyResult, String> {
     crate::blocking::in_place(|| {
-        let vault_dir = crate::git::validate_vault_dir(&vault_path)?;
+        let vault_dir = folder_side.granted_vault(&vault_path)?;
         if provider == LOCAL_PROVIDER {
             let base_url = base_url.unwrap_or_else(|| LOCAL_DEFAULT_BASE_URL.to_string());
             return verify_with(

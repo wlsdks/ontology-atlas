@@ -32,14 +32,14 @@ export function useTopologySourceReadiness({ topologyVaultReadModel, topologyPre
         bindingCardinality: projectSource.view?.bindingCardinality ?? null,
         measuredAt: projectSource.view?.measuredAt ?? null,
         proposalSettled: projectSource.proposalSettled,
-        acpWorkReceipts: vault.acpWorkReceipts,
+        acpWorkReceipts: vault.acpWork.receipts,
       }),
     [
       sourceProjectSlug,
       projectSource.view?.bindingCardinality,
       projectSource.view?.measuredAt,
       projectSource.proposalSettled,
-      vault.acpWorkReceipts,
+      vault.acpWork.receipts,
     ],
   );
   const projectSourceReadiness = useProjectSourceReadiness({

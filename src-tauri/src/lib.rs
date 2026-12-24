@@ -14,6 +14,7 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 use std::io::Write;
+use std::sync::Arc;
 use tauri::{Manager, RunEvent};
 #[cfg(test)]
 use test_git_settings as _;
@@ -94,7 +95,7 @@ use app_shell::window::{
     fit_main_window_to_display, read_saved_window_state, schedule_show_main_window,
     show_main_window,
 };
-pub(crate) use project_source::{run_source_git, source_digest};
+pub(crate) use project_source::run_source_git;
 use vault::location::default_vault_parent_dir;
 pub(crate) use vault::scope::{
     canonical_root, canonical_source_root, resolve_existing_inside, vault_root_rejection,
@@ -188,7 +189,7 @@ pub fn run_embed_worker() -> i32 {
 pub fn run() {
     #[cfg(target_os = "macos")]
     raise_open_file_limit();
-    install_panic_logger();
+    install_panic_logger(open_vault::layout::withholds_message);
     // Malloc read it as the process started, and git, hooks, npm and agents must not run under it.
     system_calls::environment::remove_before_any_thread(MALLOC_LARGE_CACHE_ENV);
     if let Some(path) = std::env::var_os("PATH") {
@@ -291,7 +292,13 @@ pub fn run() {
         )
         .plugin(tauri_plugin_process::init())
         .plugin(app_shell::own_pages::plugin())
-        .manage(VaultWatcherState::default())
+        .manage(VaultWatcherState::telling(|app, root, batch| {
+            app.state::<open_vault::session::HeldFolders>()
+                .folder_changed(root, batch);
+        }))
+        .manage(vault::index::ImproveHistory {
+            forget: harness_improve::runtime::forget,
+        })
         .manage(app_shell::deep_link::WaitingInstallLink::default())
         .manage(app_shell::quit::QuitQuestion::default())
         .manage(AcpInstallProgressState::default())
@@ -306,6 +313,12 @@ pub fn run() {
         .manage(open_vault::search::desk::QuestionDesks::default())
         .manage(workarounds::count::CountCache::default())
         .manage(workarounds::fix_worktree::FixStarts::default())
+        .manage(workarounds::fix_worktree::FixConversations {
+            end_all: |app, fix_id| app.state::<AcpSessions>().end_fix(fix_id),
+        })
+        .manage::<llm::folder_side::InstalledFolderSide>(Arc::new(
+            vault_agent_tools::AgentFolder::installed(),
+        ))
         .manage(workarounds::fix_check::FixVerdicts::default())
         // A reload never runs the stage's cleanup, so arming would outlive the drop area.
         .on_page_load(|webview, payload| {
@@ -318,6 +331,7 @@ pub fn run() {
                 // A reload forgets its conversations: its requests and agent turns end, and
                 // their tool children go with them.
                 llm::agent_turn::command::end_window(Some(webview.label()));
+                vault_agent_tools::close_window(Some(webview.label()));
                 // Its coding agents lose their screen: one waiting on an answer or idle ends.
                 acp::session::page_gone(
                     webview.app_handle(),
@@ -342,22 +356,32 @@ pub fn run() {
             // Read the grants before any command can run: choose where they persist, and re-grant
             // the app's own vault container plus every vault and code folder a prior launch recorded.
             let app_data = app.path().app_data_dir().ok();
-            vault::grants::initialize(app_data.as_deref().map(|store| {
-                vault::grants::GrantRecords {
-                    vaults: store.join("granted-vault-roots.json"),
-                    sources: store.join("granted-source-roots.json"),
-                    app_vault_container: crate::home::home_folder()
-                        .map(|home| default_vault_parent_dir(&home)),
-                }
-            }));
+            vault::grants::initialize(
+                app_data
+                    .as_deref()
+                    .map(|store| vault::grants::GrantRecords {
+                        vaults: store.join("granted-vault-roots.json"),
+                        sources: store.join("granted-source-roots.json"),
+                        app_vault_container: crate::home::home_folder()
+                            .map(|home| default_vault_parent_dir(&home)),
+                    }),
+                |folder| git::find_repo_root(folder).ok().flatten(),
+            );
             if let Some(store) = app_data {
                 vault::last_place::initialize(store.join("last-places.json"));
-                agent_undo::initialize(store.join("agent-undo"));
+                vault::undo_store::initialize(store.join("agent-undo"));
+                // What this launch grants without the list.
+                let mut spared = webview_verify::launch_folders();
+                spared.extend(
+                    crate::home::home_folder()
+                        .map(|home| vault::grants::place_of(&default_vault_parent_dir(&home))),
+                );
                 if let Some(home) = crate::home::home_folder() {
                     acp::launch::npx_cache::place::load(&store, &home);
                 }
                 let app_data = store.clone();
                 std::thread::spawn(move || {
+                    vault::undo_store::finish_removals(&spared);
                     acp::install::setup::commands::delete_replaced_node(&app_data);
                 });
                 harness_improve::runtime::commands::install(app.handle(), store);
@@ -430,7 +454,10 @@ pub fn run() {
             if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL)
                 && std::env::var_os(WEBVIEW_VERIFY_ENV).is_some()
             {
-                webview_verify::spawn_webview_verify(&window);
+                webview_verify::spawn_webview_verify(
+                    &window,
+                    vault::grants::grant_launch_vault_root,
+                );
             }
 
             Ok(())
@@ -527,14 +554,14 @@ pub fn run() {
             source_search::close_source_search,
             source_text::read_source_units,
             source_text::read_source_passage,
-            vault::recorded_unknowns::recorded_unknowns,
-            vault::recorded_unknowns::recorded_unknown_counts,
-            vault::recorded_unknowns::recorded_unknowns_in_texts,
-            vault::for_you::for_you_rows,
-            vault::for_you::for_you_row_count,
-            vault::document_answers::document_answers,
-            vault::map_analysis_record::read_map_analysis_record,
-            vault::map_analysis_record::widest_mapped_share,
+            open_vault::recorded_unknowns::recorded_unknowns,
+            open_vault::recorded_unknowns::recorded_unknown_counts,
+            open_vault::recorded_unknowns::recorded_unknowns_in_texts,
+            open_vault::for_you::for_you_rows,
+            open_vault::for_you::for_you_row_count,
+            open_vault::document_answers::document_answers,
+            open_vault::map_analysis_record::read_map_analysis_record,
+            open_vault::map_analysis_record::widest_mapped_share,
             organization::organization_overview,
             organization::organization_meeting_brief,
             organization::organization_chart,
@@ -577,17 +604,17 @@ pub fn run() {
             vault::library_collections::read_library_collections,
             vault::library_collections::write_library_collections,
             vault::create::create_vault_text_file,
-            vault::edit::vault_edit_frontmatter,
-            vault::edit::vault_edit_body,
-            vault::edit::vault_edit_new_file,
-            vault::edit::vault_edit_rename,
-            vault::edit::vault_edit_slug,
-            vault::edit::vault_edit_check_text,
-            vault::edit::vault_edit_text,
-            vault::edit::vault_edit_moved_text,
-            vault::edit::vault_edit_description,
-            vault::edit::vault_edit_evidence_mark,
-            vault::edit::vault_edit_patch_preview,
+            open_vault::edit::vault_edit_frontmatter,
+            open_vault::edit::vault_edit_body,
+            open_vault::edit::vault_edit_new_file,
+            open_vault::edit::vault_edit_rename,
+            open_vault::edit::vault_edit_slug,
+            open_vault::edit::vault_edit_check_text,
+            open_vault::edit::vault_edit_text,
+            open_vault::edit::vault_edit_moved_text,
+            open_vault::edit::vault_edit_description,
+            open_vault::edit::vault_edit_evidence_mark,
+            open_vault::edit::vault_edit_patch_preview,
             vault::note_texts::read_note_texts,
             analysis_archive::append_analysis_record,
             analysis_archive::read_analysis_record_text,
@@ -622,7 +649,7 @@ pub fn run() {
             library::reveal::reveal_sources_folder,
             library::dropped::arm_source_drop,
             vault::watch::start_vault_watch,
-            vault::history_stamp::vault_history_stamp,
+            open_vault::history_stamp::vault_history_stamp,
             open_vault::listed_folder::read_listed_folder,
             open_vault::picked_folder::read_picked_folder,
             open_vault::picked_folder::read_project_outline,
@@ -658,7 +685,7 @@ pub fn run() {
             llm::verify::secret_verify,
             llm::verify::source_model_verify,
             llm::chat::source::source_model_capacity,
-            llm::chat::source::source_briefing_chat,
+            git::briefing::source_chat::source_briefing_chat,
             llm::agent_turn::command::agent_turn,
             llm::agent_turn::command::agent_turn_gate,
             llm::agent_turn::compile::command::compile_turn,
@@ -741,6 +768,7 @@ pub fn run() {
     app.run(|app_handle, event| {
         let unfinished = shut_down(shutdown_for(&event), || {
             llm::agent_turn::command::end_window(None);
+            vault_agent_tools::close_window(None);
             vault::vectors::stop_all_on_exit();
             automations::map_check::stop_all_on_exit();
             terminate_all_acp_sessions(app_handle);
@@ -834,6 +862,7 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             ..
         } => {
             llm::agent_turn::command::end_window(Some(&label));
+            vault_agent_tools::close_window(Some(&label));
             app_handle
                 .state::<open_vault::session::HeldFolders>()
                 .forget_window(&label);
@@ -852,7 +881,7 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
         RunEvent::WindowEvent {
             event: tauri::WindowEvent::DragDrop(drop),
             ..
-        } => app_shell::answer_drag_drop(app_handle, &drop),
+        } => library::dropped::answer_drag_drop(app_handle, &drop),
         _ => {}
     }
 }
@@ -1006,24 +1035,48 @@ mod graphics_tests {
 
 #[cfg(test)]
 mod startup_tests {
+    /// The code above the tests, without its spaces.
+    fn shipped_code() -> String {
+        let (code, _) = include_str!("lib.rs")
+            .split_once("mod log_tests {")
+            .expect("the tests follow the code they pin");
+        code.split_whitespace().collect()
+    }
+
     /// `run` needs a live event loop, so its first step is pinned in the code above the tests:
     /// the open-file limit rises before any file or FSEvents stream opens. `open_file_limit`'s
     /// own test proves what the raise does.
     #[test]
     fn the_app_raises_the_open_file_limit_before_anything_else() {
-        let file = include_str!("lib.rs");
-        let (code, _) = file
-            .split_once("mod log_tests {")
-            .expect("the tests follow the code they pin");
-        let code: String = code.split_whitespace().collect();
         let first = [
             "pubfnrun(){",
             "#[cfg(target_os=\"macos\")]",
             "raise_open_file_limit();",
         ];
         assert!(
-            code.contains(&first.concat()),
+            shipped_code().contains(&first.concat()),
             "`run` no longer raises the open-file limit first"
         );
+    }
+
+    /// A hook wired to nothing still compiles and fails no other test, while a history is kept
+    /// after it was forgotten or an agent writes on in a discarded fix.
+    #[test]
+    fn each_hook_the_root_passes_down_is_wired_to_the_function_that_does_it() {
+        let code = shipped_code();
+        let hooks = [
+            "VaultWatcherState::telling(|app,root,batch|{\
+             app.state::<open_vault::session::HeldFolders>().folder_changed(root,batch);}))",
+            "vault::index::ImproveHistory{forget:harness_improve::runtime::forget,})",
+            "workarounds::fix_worktree::FixConversations{\
+             end_all:|app,fix_id|app.state::<AcpSessions>().end_fix(fix_id),})",
+            "|folder|git::find_repo_root(folder).ok().flatten(),);",
+            "letmutspared=webview_verify::launch_folders();spared.extend(\
+             crate::home::home_folder().map(|home|\
+             vault::grants::place_of(&default_vault_parent_dir(&home))),);",
+            "vault::undo_store::finish_removals(&spared);",
+        ];
+        let unwired: Vec<_> = hooks.iter().filter(|hook| !code.contains(**hook)).collect();
+        assert!(unwired.is_empty(), "wired to something else: {unwired:#?}");
     }
 }

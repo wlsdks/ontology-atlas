@@ -887,7 +887,7 @@ fn the_code_folder_is_the_one_granted_binding_and_nothing_else() {
             .iter()
             .map(|(slug, root)| {
                 let root_text = root.to_string_lossy();
-                let id = crate::source_digest(&[b"folder", root_text.as_bytes()]);
+                let id = ::project_source::source_digest(&[b"folder", root_text.as_bytes()]);
                 serde_json::json!({"projectSlug": slug, "sourceId": id, "rootPath": root_text, "kind": "folder", "boundAt": "2026-11-24", "receipt": {"projectSlug": slug, "sourceId": id, "sourceKind": "folder"}})
             })
             .collect();

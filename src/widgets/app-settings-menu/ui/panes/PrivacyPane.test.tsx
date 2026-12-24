@@ -144,6 +144,15 @@ describe('Privacy · data says what can leave and what this computer remembers',
     expect(toast.show).toHaveBeenCalledWith('Could not remove alpha and beta from the list. Try again.', 'warning');
   });
 
+  it('says that clearing the recent list deletes the undo history too, before the press that does it', () => {
+    vault.recentVaults = [{ id: '1', name: 'alpha' }];
+    mount();
+    const row = screen.getByTestId('app-settings-recent-folders');
+    expect(row).toHaveTextContent("the agent's undo history for them is deleted too");
+    fireEvent.click(screen.getByTestId('app-settings-recent-forget-all'));
+    expect(row).toHaveTextContent("Press again to clear all, with the agent's undo history");
+  });
+
   it('draws in Korean', () => {
     mount('ko');
     expect(screen.getByTestId('app-settings-privacy-outbound-sends-content').textContent).toContain('폴더 내용 전송');

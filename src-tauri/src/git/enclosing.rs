@@ -12,11 +12,12 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::repo::{find_repo_root, has_no_git_entry};
-use super::runner::{run_git, validate_vault_dir};
+use super::runner::run_git;
 use super::setup::{GitInitResult, init_repository};
 use crate::coded_error::coded;
 use crate::vault::grants::is_source_granted;
 use crate::vault::location::just_start_container;
+use crate::vault::scope::validate_vault_dir;
 
 #[cfg(test)]
 mod tests;
@@ -98,7 +99,7 @@ fn enclosing_beside(vault: &Path, project: &str, container: Option<&Path>) -> En
         Ok(Some(root)) if container != Some(root.as_path()) && is_source_granted(&root) => {
             Enclosing::WorkTree(root)
         }
-        Ok(None) => match crate::vault_agent_tools::project_root(vault) {
+        Ok(None) => match crate::vault::opened_project::project_root(vault) {
             Some(project_folder)
                 if container != Some(project_folder.as_path())
                     && plainly_untracked(&project_folder) =>
@@ -148,14 +149,14 @@ fn binding_stands(vault: &Path, project: &str) -> bool {
 /// The binding file's text; `None` when it does not exist.
 #[cfg(unix)]
 fn read_binding_file(vault: &Path) -> Result<Option<String>, ()> {
-    match crate::gray_area::scope::read_text(vault, Path::new(BINDING_FILE)) {
+    match crate::vault::read::read_text_without_links(vault, Path::new(BINDING_FILE)) {
         Ok(text) => Ok(Some(text)),
         Err(code) if code == "source_unavailable" => Ok(None),
         Err(_) => Err(()),
     }
 }
 
-/// Windows has no confined reader (`gray_area::scope::read_text`); the file is read only when it
+/// Windows has no confined reader (`read_text_without_links`); the file is read only when it
 /// is a plain file, and only to decide whether it records the project.
 #[cfg(not(unix))]
 fn read_binding_file(vault: &Path) -> Result<Option<String>, ()> {

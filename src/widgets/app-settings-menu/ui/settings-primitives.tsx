@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { type ComponentType, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { ChevronRight, RotateCcw } from 'lucide-react';
 import { useTranslations } from 'use-intl';
@@ -8,7 +8,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { cn } from '@/shared/lib/cn';
 import { MOTION, MOTION_EASE } from '@/shared/motion';
 import { controlClass } from '@/shared/ui/control-class';
-import { Chip, IconButton } from '@/shared/ui/controls/controls';
+import { IconButton } from '@/shared/ui/controls/controls';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { withRouteFocus } from '@/shared/ui/routing/route-focus-manager';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
@@ -17,7 +17,7 @@ import { settingsEntryOf } from '../model/catalog';
 import type { SettingId } from '../model/catalog/settings-catalog-entry';
 import { useSettingChanged } from '../model/setting-preference';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
-import { deadline, holdFor, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { deadline, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 export const DETAIL_TOGGLE_CHIP =
   'justify-self-start border-[color:var(--color-border-soft)] hover:border-[color:var(--color-border-strong)] hover:text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
@@ -434,8 +434,6 @@ export function SegmentSwitch({
   );
 }
 
-const ARM_MS = 3000;
-const CONFIRM_GUARD_MS = 400;
 
 export function SettingsDoorRow({
   settingId,
@@ -489,57 +487,5 @@ export function SettingsDoorRow({
       </span>
       <ChevronRight size={16} aria-hidden className="shrink-0 text-[color:var(--color-text-quaternary)]" />
     </button>
-  );
-}
-
-export function ArmedChip({
-  label,
-  armedLabel,
-  onConfirm,
-  testId,
-  ariaLabel,
-}: {
-  label: string;
-  armedLabel: string;
-  onConfirm: () => void | Promise<void>;
-  testId: string;
-  ariaLabel?: string;
-}) {
-  const [armed, setArmed] = useState(false);
-  const timer = useRef<CancelDelay | null>(null);
-  const armedAt = useRef(0);
-  useEffect(
-    () => () => {
-      timer.current?.();
-    },
-    [],
-  );
-  return (
-    <Chip
-      size="lg"
-      tone={armed ? 'danger' : 'secondary'}
-      hoverInk={armed ? 'none' : 'strong'}
-      hoverBorder={armed ? 'none' : 'strong'}
-      data-testid={testId}
-      aria-label={ariaLabel ? `${ariaLabel} · ${armed ? armedLabel : label}` : undefined}
-      onClick={() => {
-        if (!armed) {
-          armedAt.current = Date.now();
-          setArmed(true);
-          timer.current = holdFor(() => setArmed(false), ARM_MS);
-          return;
-        }
-        if (Date.now() - armedAt.current < CONFIRM_GUARD_MS) return;
-        timer.current?.();
-        setArmed(false);
-        void onConfirm();
-      }}
-      className={cn(
-        'shrink-0 border-[color:var(--color-border-soft)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset',
-        armed ? 'border-[color:var(--color-danger-a32)] hover:bg-[color:var(--color-danger-a10)]' : null,
-      )}
-    >
-      {armed ? armedLabel : label}
-    </Chip>
   );
 }

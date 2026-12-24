@@ -11,10 +11,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
+use machine_calls::program_search::{is_node_modules_bin, joined_without_unjoinable};
+
 use super::cli::{NodeVersion, System, is_unfinished};
 use crate::acp::detection::command_lookup::{FsProbe, candidate_bin_dirs};
 use crate::acp::detection::login_probe::real_probe;
-use crate::acp::detection::search_path::{is_node_modules_bin, joined_without_unjoinable};
 use crate::acp::launch::runtime_environment::apply_runtime_environment;
 use crate::child_process::command_output::{self, CaptureError};
 

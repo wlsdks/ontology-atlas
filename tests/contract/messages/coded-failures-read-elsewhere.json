@@ -350,6 +350,16 @@
     ],
     "why": "The folder stays on the list and nothing was deleted; the toast names it."
   },
+  "folder-permission-not-found": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/features/vault-switch/model/use-forget-folders.ts",
+        "sentence": "vaultSwitch.forgetPermissionNotFound"
+      }
+    ],
+    "why": "No recorded permission holds the folder, so none was taken back; the row still leaves the list and the toast names it."
+  },
   "folder-traces-not-deleted": {
     "reader": "screen",
     "read": [
