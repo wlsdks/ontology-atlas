@@ -39,6 +39,19 @@ fn git_ok(root: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&output.stdout).trim().to_string()
 }
 
+/// A new repository at `root` that can commit.
+fn committing_repository(root: &Path) {
+    test_git_settings::repository(root, &[]);
+    for (key, value) in [
+        ("user.email", "test@example.invalid"),
+        ("user.name", "atlas test"),
+        ("commit.gpgsign", "false"),
+        ("core.autocrlf", "false"),
+    ] {
+        git_ok(root, &["config", key, value]);
+    }
+}
+
 /// A component that moves focus a frame later `count` times: the audit's commonest timer shape.
 fn deferred_focus(count: usize) -> String {
     let mut text = String::from("export function Panel({ el }: { el: HTMLElement }) {\n");
@@ -60,15 +73,7 @@ const LIBRARY_CONCEPT: &str = "---\nuid: 0b9b3d52-2f4e-4a4c-9a55-6c1f8f0e4a11\ns
 fn pinned_repository() -> (crate::test_folder::TestFolder, String) {
     let folder = crate::test_folder::TestFolder::canonical("workaround-pinned-repo");
     let root = folder.to_path_buf();
-    test_git_settings::repository(&root, &[]);
-    for (key, value) in [
-        ("user.email", "test@example.invalid"),
-        ("user.name", "atlas test"),
-        ("commit.gpgsign", "false"),
-        ("core.autocrlf", "false"),
-    ] {
-        git_ok(&root, &["config", key, value]);
-    }
+    committing_repository(&root);
     let write = |path: &str, text: &str| {
         let file = root.join(path);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -209,7 +214,7 @@ fn a_file_a_program_generated_holds_no_workaround() {
 fn a_place_is_told_without_the_files_a_program_generated() {
     let folder = crate::test_folder::TestFolder::canonical("workaround-generated-in-place");
     let root = folder.to_path_buf();
-    test_git_settings::repository(&root, &[]);
+    committing_repository(&root);
     let rows = root.join("src/views/library/lib");
     std::fs::create_dir_all(&rows).unwrap();
     std::fs::create_dir_all(root.join("docs")).unwrap();
