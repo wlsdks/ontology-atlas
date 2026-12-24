@@ -79,14 +79,15 @@ pub(crate) fn mask_own_words(text: &str) -> String {
 }
 
 /// `text` without the characters that show nothing and change nothing a reader of these languages
-/// sees: zero-width spaces, marks of direction and tags. A joiner stays, since emoji are built with
-/// it.
+/// sees: zero-width spaces, soft hyphens, marks of direction, tags and the marks that choose a rare
+/// form of a character. A joiner and U+FE0F stay, since emoji are built with them.
 fn without_hidden(text: &str) -> String {
     let is_hidden = |character: char| {
         matches!(
             character,
-            '\u{200B}' | '\u{2060}' | '\u{FEFF}' | '\u{202A}'..='\u{202E}'
-                | '\u{2066}'..='\u{2069}' | '\u{E0000}'..='\u{E007F}'
+            '\u{AD}' | '\u{34F}' | '\u{61C}' | '\u{180E}' | '\u{200B}' | '\u{200E}' | '\u{200F}'
+                | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{2069}'
+                | '\u{FEFF}' | '\u{E0000}'..='\u{E007F}' | '\u{E0100}'..='\u{E01EF}'
         )
     };
     text.replace(is_hidden, "")
@@ -1180,6 +1181,7 @@ mod tests {
             ("1\u{200B}10-123-456789", ACCOUNT_MASK),
             ("900101-12\u{200B}34567", REGISTRATION_MASK),
             ("kim\u{2060}@example.com", EMAIL_MASK),
+            ("010\u{AD}1234\u{AD}5678", PHONE_MASK),
         ] {
             assert_eq!(mask(typed), masked, "{typed:?}");
         }
@@ -1190,6 +1192,9 @@ mod tests {
             '\u{202E}',
             '\u{2066}',
             '\u{E0041}',
+            '\u{E0157}',
+            '\u{200E}',
+            '\u{2063}',
         ] {
             assert_eq!(
                 mask_own_words(&format!("pay{hidden} 8001011{hidden}234567")),

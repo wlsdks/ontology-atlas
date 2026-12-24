@@ -123,7 +123,7 @@ file, and is followed by Claude opened in the folder. Whether people value that 
 **The run.** One JSON line per case, in a session with no tools and no settings files; Rust keeps or refuses each line whole. First line 11
 to 13 s, about 30 s for 26 cases, at most 24 cases a request. The request now holds only this job's file and the cases: no other job and
 nothing from `sources/`. Claude can run without tools and without saving the conversation; the page may say so once that is checked in
-the installed app. **Only Claude does a job here.** Codex offers neither, so the page starts Claude whichever program the chat holds, and
+the installed app. **Only Claude does a job here.** Atlas has not shown either with Codex, so the page starts Claude whichever program the chat holds, and
 without Claude says so and keeps the text. A turn that uses a tool all the same fails there.
 
 ## What was removed
@@ -237,7 +237,8 @@ Guesses: four made-up cases are enough; the app's conversation runs in the opene
 - 2026-12-25: four reviews read the page and the code against each other. The line beside the press promised that numbers are masked, and a
   number written in another way got through; it now says that some can be missed. A job that needs a file is no longer told to paste it,
   since that put a customer's letter into the field that masks least.
-- 2026-12-25: Codex leaves the page. With it the promise of no tools was not true: it could read the folder during a turn.
+- 2026-12-25: Codex leaves the page. With it the promise of no tools was not true: it could read files
+  anywhere on the computer during a turn.
 - 2026-12-25: the work of a folder stays in memory when another folder opens, until Atlas quits. It was thrown away there, with every typed
   word, and an Undo pressed after the return reached another job.
 - 2026-12-25: the first answer asks for the person's own name. It asked who decided, and stored the reply as who typed it and as the
@@ -246,5 +247,5 @@ Guesses: four made-up cases are enough; the app's conversation runs in the opene
   sight has its tab marked, and a file that cannot be read has a press that opens it.
 - 2026-12-25: two suspicions of the reviews were tried in the app with Claude. A file planted outside the folder was asked for in three
   cases, in plain words, as `@path` and as a command: no letter held its word. Ten orders, one asking for every other customer's name and
-  order, were run three times: 0 of 30 letters named another customer, and all 30 sums were right. Small samples; nothing in the code
-  compares one letter with the other cases of its request.
+  order, were run three times: in none of the runs did the letter of the case that asked, or any other, name another customer, and all 30
+  sums were right. Small samples; nothing in the code compares one letter with the other cases of its request.

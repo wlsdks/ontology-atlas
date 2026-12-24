@@ -584,7 +584,7 @@ export class TeachFolder {
     const numbers = await this.writeAgain(id);
     const work = this.work(id);
     if (!work || (asSaid.kind === 'sentence' && work.jobPath !== null)) return null;
-    const said = asSaid.kind === 'correct' ? { ...asSaid, rule: { ...asSaid.rule, number: numbers.get(asSaid.rule.number) ?? asSaid.rule.number } } : asSaid;
+    const said = asSaid.kind === 'correct' ? { ...asSaid, rule: work.rules?.rules.find(({ number }) => number === numbers.get(asSaid.rule.number)) ?? asSaid.rule } : asSaid;
     const { asked } = work;
     if (said.kind === 'answer' && !asked) return null;
     const answer = saidWords(work, said);

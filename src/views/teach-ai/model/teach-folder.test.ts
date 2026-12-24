@@ -740,6 +740,21 @@ describe('a job whose file went or broke', () => {
     expect(one()).toMatchObject({ file: 'there', rules: { rules: [{}, {}, {}] } });
   });
 
+  it('takes a correction of a rule whose line was written by hand', async () => {
+    const { folder, calls, files, kept, id, one } = await atWork();
+    const { keep } = calls;
+    // The file is written with every line trimmed, as the native side does.
+    calls.keep = (root, answer, day) => keep(root, answer.job.kind === 'kept' ? { ...answer, job: { ...answer.job, answer: { ...answer.job.answer, words: answer.job.answer.words.trim() } } } : answer, day);
+    files.quotes[1] = 'Tax is included  ';
+    await folder.open(id);
+    const rule = one()!.rules!.rules.find(({ words }) => words === 'Tax is included  ')!;
+    await folder.open(folder.get().works!.find(({ name }) => name === 'other')!.id);
+    delete files.quotes;
+    await folder.reread();
+    await folder.keep(id, { kind: 'correct', rule, words: 'Tax is extra', settled: { words: 'Tax is extra' }, typed: 'Tax is extra' }, OWNER);
+    expect(kept.at(-1)!.job).toMatchObject({ kind: 'correction', replacedWords: 'Tax is included', words: 'Tax is extra' });
+  });
+
   it('leaves no half of itself when it cannot be written again', async () => {
     const { folder, calls, files, id, one } = await atWork();
     const { keep, undo } = calls;
