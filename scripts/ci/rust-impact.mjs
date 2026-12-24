@@ -4,10 +4,11 @@
  *
  *   node scripts/ci/rust-impact.mjs --base=origin/main         # what this checkout's change selects
  *   node scripts/ci/rust-impact.mjs --base=<rev> --head=<rev>  # what a past change selected
- *   node scripts/ci/rust-impact.mjs --event=push --before=<sha> --tree=<sha> --exclude-run=<id>
+ *   node scripts/ci/rust-impact.mjs --event=repository_dispatch --green='<sha> <sha>' --tree=<sha> --exclude-run=<id>
  *
- * A pull request or a push to main tests the portable crates its change selects, on Linux, and starts
- * none of `WHOLE_RUN_JOBS`. A scheduled or manual run is a whole run: it starts every one of them and
+ * A pull request or main's hourly run tests the portable crates its change selects, on Linux, and starts
+ * none of `WHOLE_RUN_JOBS`. The hourly run's change is everything since the last commit of main whose
+ * own run was green (`--green`, newest first). A scheduled or manual run is a whole run: it starts every one of them and
  * tests every crate.
  *
  * A changed file selects its crate (the deepest workspace member whose folder holds it; any other
@@ -21,7 +22,7 @@
  * tests every crate. The workflow's `paths:` filter has to let each file that selects a portable
  * crate start it, which `rust-impact.test.mjs` holds.
  *
- * Every crate is selected by a push with no earlier commit, a planner that cannot
+ * Every crate is selected by a run with no earlier commit to compare with, a planner that cannot
  * read the change, and a change to the toolchain, Cargo configuration, the workspace manifest or
  * lockfile (beyond version fields), `.gitattributes`, this workflow, its nextest install action or the
  * crate-selection scripts.
@@ -30,8 +31,9 @@
  * version, a JSON `"version"`, the MCP surface's `serverVersion`, and the ACP registry snapshot's
  * pinned package versions and cutoff) selects nothing.
  *
- * On a push or a whole run, an earlier run of the same tree that passed every job this plan
- * would run (`scripts/desktop/find-passing-run-of-tree.mjs`) is reused and nothing runs.
+ * On a run of main, an earlier run of the same tree that passed every job this plan would run
+ * (`scripts/desktop/find-passing-run-of-tree.mjs`) is reused and nothing runs. The hourly run reuses
+ * one only when the commit before it was green: a pull request's run judged its own change alone.
  *
  * Prints `key=value` lines and appends them to `$GITHUB_OUTPUT` when that is set.
  */
@@ -41,6 +43,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { PORTABLE_JOB, WHOLE_RUN_JOBS } from '../desktop/whole-rust-run.mjs';
+import { MAIN_EVENT, lastGreenCommit } from './plan-base.mjs';
 import { rustTestCrates } from './rust-test-crates.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -440,8 +443,8 @@ function git(args) {
 }
 
 function parseArgs(argv) {
-  const options = { event: 'pull_request', base: '', head: 'HEAD', baseRef: '', before: '', metadata: '', repo: '', tree: '', excludeRun: '' };
-  const keys = { '--event=': 'event', '--base=': 'base', '--head=': 'head', '--base-ref=': 'baseRef', '--before=': 'before', '--metadata=': 'metadata', '--repo=': 'repo', '--tree=': 'tree', '--exclude-run=': 'excludeRun' };
+  const options = { event: 'pull_request', base: '', head: 'HEAD', baseRef: '', green: '', metadata: '', repo: '', tree: '', excludeRun: '' };
+  const keys = { '--event=': 'event', '--base=': 'base', '--head=': 'head', '--base-ref=': 'baseRef', '--green=': 'green', '--metadata=': 'metadata', '--repo=': 'repo', '--tree=': 'tree', '--exclude-run=': 'excludeRun' };
   for (const arg of argv) {
     if (arg === '--') continue;
     const prefix = Object.keys(keys).find((key) => arg.startsWith(key));
@@ -451,10 +454,21 @@ function parseArgs(argv) {
   return options;
 }
 
+/** Whether `commit` lies under HEAD, so that a run of HEAD covers what came after it. */
+function underHead(commit) {
+  return spawnSync('git', ['merge-base', '--is-ancestor', commit, 'HEAD^'], { cwd: ROOT, stdio: 'ignore' }).status === 0;
+}
+
+/** Whether a plan may take over an earlier run's verdict on the same tree: main's hourly one only over a green commit. */
+export function mayReuse(options) {
+  if (options.event !== MAIN_EVENT) return options.event !== 'pull_request';
+  return lastGreenCommit(options.green, underHead) === git(['rev-parse', 'HEAD^']).trim();
+}
+
 /** The revision to compare with, or a reason every crate runs. */
 function baseFor(options) {
-  const base = options.base || (options.event === 'push' ? options.before : options.baseRef && `origin/${options.baseRef}`);
-  if (!base || /^0+$/.test(base)) return { every: 'no earlier commit to compare with' };
+  const base = options.base || (options.event === MAIN_EVENT ? lastGreenCommit(options.green, underHead) : options.baseRef && `origin/${options.baseRef}`);
+  if (!base) return { every: 'no earlier commit to compare with' };
   try {
     return { base: git(['merge-base', base, options.head]).trim() };
   } catch {
@@ -489,7 +503,7 @@ function changesSince(base, head, graph) {
   });
 }
 
-/** What a run this plan may reuse has passed: a whole run for a whole run, the portable tests for a push. */
+/** What a run this plan may reuse has passed: a whole run for a whole run, the portable tests for the hourly one. */
 const reuseArgs = (outputs) => (outputs.whole ? ['--whole-rust-run'] : [`--require-job=${PORTABLE_JOB}`]);
 
 function passingRunOfTree(options, outputs) {
@@ -503,7 +517,7 @@ function passingRunOfTree(options, outputs) {
   return /^run=(\d+)$/m.exec(result.stdout ?? '')?.[1] ?? null;
 }
 
-/** What one event checks: a whole run every crate, a pull request or push what its change selects. */
+/** What one event checks: a whole run every crate, a pull request or main's hourly run what its change selects. */
 export function planFor(options, graph) {
   if (options.event === 'schedule' || options.event === 'workflow_dispatch') {
     return everyCratePlan(graph, `a ${options.event} run checks every crate`, 'whole');
@@ -527,7 +541,7 @@ function main() {
   );
   const graph = withSourceReads(workspaceGraph(metadata, ROOT), rustFilesOf(ROOT));
   let outputs = { ...planOutputs(planFor(options, graph), rustTestCrates(workspace).portable), run: '' };
-  if (options.event !== 'pull_request' && options.tree && outputs.portable) {
+  if (options.tree && outputs.portable && mayReuse(options)) {
     const run = passingRunOfTree(options, outputs);
     if (run) outputs = { ...outputs, mode: 'reused', reason: `run ${run} passed every job this plan would run on this tree`, portable: false, whole: false, run };
   }

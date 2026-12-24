@@ -2,15 +2,17 @@
 
 import { ownVerdict, readChecks } from './check-state.mjs';
 import { CONFLICT_INSTRUCTION, refuseLanding } from './landing-refusals.mjs';
-import { redOnMain, startWholeRunIfDue, startWholeRustRunIfDue } from './main-health.mjs';
+import { redOnMain, startMainChecks, startWholeRunIfDue, startWholeRustRunIfDue } from './main-health.mjs';
 
 /** GitHub refuses a merge while another one is moving `main`, or while it still tries this one. */
 const MERGE_ATTEMPTS = 6;
 const MERGE_RETRY_SECONDS = 10;
+/** The branches `pnpm desktop:release-run` puts a release's download facts on. */
+const DOWNLOAD_FACTS_BRANCH = 'chore/download-facts-';
 
 const short = (sha) => String(sha).slice(0, 9);
 
-/** `main` failed a check a push there runs: nothing merges but the repair. `again` leaves out what the first read said. */
+/** `main` failed one of its own hourly checks: nothing merges but the repair. `again` leaves out what the first read said. */
 function heldByRedMain({ pr, deps, args, again = false }) {
   const { red, unread } = redOnMain(deps);
   if (!again) for (const name of unread) deps.error(`warning: the ${name} on main could not be read; merging without its verdict`);
@@ -25,7 +27,7 @@ function heldByRedMain({ pr, deps, args, again = false }) {
   deps.error('  `pnpm pr:land <number> --repairs-main` merges the pull request that repairs it.');
   const ended = red.filter(({ rerunning }) => !rerunning);
   if (ended.length > 0) deps.error(`  When the runner failed and not the code, \`${ended.map(({ databaseId }) => `gh run rerun ${databaseId} --failed`).join(' && ')}\` runs it again.`);
-  deps.error(`  Once that run, or one of a later merge, is green, \`pnpm pr:land ${pr.number}\` again: its own run still counts.`);
+  deps.error(`  Once that run, or a later one of main, is green, \`pnpm pr:land ${pr.number}\` again: its own run still counts.`);
   return true;
 }
 
@@ -40,7 +42,7 @@ function trialRefusal(deps, main, head) {
  * Why the merge of `pr` onto today's `main` must not happen, or `null`. A head that contains `main`
  * was tested by its own run on the tree that lands. For one behind it, the contracts and the tests
  * that reach both sides run here on the trial merge. `main` moving meanwhile is not chased: the
- * trial merge must still be clean, and `main`'s own run checks the rest.
+ * trial merge must still be clean, and `main`'s next run checks the rest.
  */
 function refusedOnMain({ pr, deps }) {
   const { git, log } = deps;
@@ -85,7 +87,7 @@ function refusedOnMain({ pr, deps }) {
   const now = git.revParse('origin/main');
   if (now === main) return null;
   const moved = trialRefusal(deps, now, head);
-  if (!moved) log(`main moved to ${short(now)} during those tests; PR #${number} still merges cleanly onto it, and main's own run checks the rest`);
+  if (!moved) log(`main moved to ${short(now)} during those tests; PR #${number} still merges cleanly onto it, and main's next run checks the rest`);
   return moved;
 }
 
@@ -138,9 +140,12 @@ export function mergeGreen({ pr, deps, args, requiredContexts }) {
   const merged = mergeHead({ pr: fresh, deps });
   if (merged.state === 'refused') return refused(merged.why);
   if (merged.state === 'changed') return merged;
-  log(`PR #${pr.number} is merged at ${short(fresh.headRefOid)}; main's own run checks it next`);
+  log(`PR #${pr.number} is merged at ${short(fresh.headRefOid)}; main's next run, at most an hour apart, covers it`);
   const kept = deps.git.deleteBranch(fresh.headRefName, fresh.headRefOid);
   if (kept) log(`kept ${fresh.headRefName} on GitHub: ${kept}`);
+  startMainChecks(deps, { repair: args.repairsMain });
+  // The website names a new release as soon as its facts are on main (`refreshDownloadPage`).
+  if (fresh.headRefName.startsWith(DOWNLOAD_FACTS_BRANCH) && deps.gh.startOnMain('deploy-pages.yml')) log('started the website, which names the new release');
   startWholeRunIfDue(deps);
   startWholeRustRunIfDue(deps);
   deps.git.prune();

@@ -2,7 +2,7 @@
 /**
  * What main's own runs say about its health, the lines `pnpm pr:land` prints as warnings: a red or
  * stale whole browser run with its failing specs, a red post-merge ACP registry check, a red
- * post-merge Checks or Rust run, and a red or missing whole Rust run with what merged since the last
+ * post-merge Checks or Rust run, a head no run has checked for two hours, and a red or missing whole Rust run with what merged since the last
  * green one. Those lines reached only a landing log, so a red whole run went unread until a release
  * needed a green one.
  *

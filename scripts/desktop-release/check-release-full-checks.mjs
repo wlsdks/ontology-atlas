@@ -49,7 +49,7 @@ export function judgeFullChecksRuns({ runs }) {
       ok: false,
       state: "absent",
       run: null,
-      message: "no finished full-set Checks run exists on this commit; push runs test only what their change affects.",
+      message: "no finished full-set Checks run exists on this commit; main's own runs test only what changed.",
     };
   }
   const where = finished.url ? ` (${finished.url})` : "";
