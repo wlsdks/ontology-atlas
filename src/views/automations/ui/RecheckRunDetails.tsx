@@ -34,6 +34,7 @@ interface RecheckLine {
 export function useRecheckLead(): (entry: RoundPassEntry, recheck: RecheckRecord) => RecheckLine {
   const t = useTranslations('automations.recheck');
   const tRun = useTranslations('automations');
+  const tPress = useTranslations('changeBriefing.recheck');
   const gitHold = useGitHoldSentence();
   const failureSentence = useFailureSentence();
   return (entry, recheck) => {
@@ -43,7 +44,12 @@ export function useRecheckLead(): (entry: RoundPassEntry, recheck: RecheckRecord
       return { text: t('commitHeldGit', { reason: gitHold(hold?.detail) }), warning: true };
     }
     if (recheck.error === 'commit-rewritten') {
-      return { text: t('commitRewritten', { files: (recheck.rewritten ?? []).join(', ') }), warning: true };
+      const [rewritten, diskDiffers] = [recheck.rewritten ?? [], recheck.diskDiffers ?? []];
+      const lines = [
+        rewritten.length > 0 ? t('commitRewritten', { files: rewritten.join(', ') }) : null,
+        diskDiffers.length > 0 ? tPress('diskDiffers', { names: diskDiffers.join(', ') }) : null,
+      ];
+      return { text: lines.filter(Boolean).join(' '), warning: true };
     }
     if (recheck.hold) {
       const detail = recheck.hold.detail;
@@ -107,6 +113,7 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
   const t = useTranslations('automations.recheck');
   const close = useTranslations('automations');
   const tFailure = useTranslations('acpChat.trouble');
+  const gitHold = useGitHoldSentence();
   const locale = useLocale();
   const vault = useLocalVaultState('manifest');
   const titleId = useId();
@@ -145,6 +152,10 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
     if (!result || result.outcome === 'nothing') return null;
     const skipped = result.skipped.map((path) => t('undo.skipped', { document: path })).join(' ');
     if (result.outcome === 'gone') return { text: t('undo.gone'), warning: true };
+    if (result.outcome === 'held') {
+      const text = result.hold?.reason === 'branch' ? t('undo.heldBranch', { branch: result.hold.detail }) : t('undo.heldGit', { reason: gitHold(result.hold?.detail) });
+      return { text: [text, skipped].filter(Boolean).join(' '), warning: true };
+    }
     if (result.outcome === 'refused') return { text: [t('undo.failed'), skipped].filter(Boolean).join(' '), warning: true, raw: result.detail };
     const unrecorded = result.unrecorded ? t('undo.unrecorded') : '';
     return { text: [t('undo.done', { count: result.undone.length }), skipped, unrecorded].filter(Boolean).join(' '), warning: result.skipped.length > 0 || unrecorded !== '' };

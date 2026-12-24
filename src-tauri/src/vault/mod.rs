@@ -15,6 +15,7 @@ pub(crate) mod project_binding;
 pub(crate) mod read;
 pub(crate) mod reads;
 mod record_reads;
+mod removal;
 mod remove_entry;
 pub(crate) mod save_over;
 pub(crate) mod scope;

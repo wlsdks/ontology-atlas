@@ -332,6 +332,11 @@ fn array_index(key: &str) -> Option<u32> {
     key.parse::<u32>().ok().filter(|index| *index != u32::MAX)
 }
 
+/// A tool's input schema as the page held it: written by `serde_json` and read by `JSON.parse`.
+pub(crate) fn tool_schema(schema: &serde_json::Value) -> Json {
+    js_normalized(&from_serde(schema))
+}
+
 /// The value as `JSON.parse` holds it (see the module comment).
 pub(crate) fn js_normalized(value: &Json) -> Json {
     match value {

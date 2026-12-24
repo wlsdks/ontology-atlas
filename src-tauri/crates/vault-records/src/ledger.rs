@@ -252,8 +252,11 @@ pub struct RecheckRecord {
     pub undo_of: Option<RunId>,
     /// On an undo line: the documents it put back.
     pub undone: Option<Vec<String>>,
-    /// After `commit-rewritten`: documents a hook changed while Git committed them.
+    /// After `commit-rewritten`: documents whose commit holds what someone saved meanwhile.
     pub rewritten: Option<Vec<String>>,
+    /// After `commit-rewritten`: documents whose text on disk is not the committed one. An older line
+    /// names them in `rewritten`.
+    pub disk_differs: Option<Vec<String>>,
 }
 
 #[wire(output)]
@@ -560,6 +563,7 @@ fn recheck(mut run: Fields) -> RecheckRecord {
         undo_of: run.text("undoOf").map(RunId),
         undone: unless_empty(run.texts("undone")),
         rewritten: unless_empty(run.texts("rewritten")),
+        disk_differs: unless_empty(run.texts("diskDiffers")),
     }
 }
 

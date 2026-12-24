@@ -1,4 +1,4 @@
-use super::host_of;
+use super::address::host_of;
 use std::fs;
 use std::path::Path;
 

@@ -18,7 +18,7 @@
       "on": "On",
       "off": "Off"
     },
-    "status": "Atlas reads {tool}'s own session list to show which sessions wait for you. While Monitor is open it runs <code>{command}</code> every 10 seconds, and a second after a {tool} session starts or ends, with no network access. Atlas writes nothing.",
+    "status": "Atlas reads {tool}'s own session list to show which sessions wait for you. While Monitor, Needs you or Git is open it runs <code>{command}</code> every 10 seconds, and a second after a {tool} session starts or ends, with no network access. Atlas writes nothing.",
     "off": "Atlas does not read the {tool} session list, so it cannot say which session waits for you or has finished replying.",
     "unreadable": "Atlas could not read {tool}'s session list: {reason}",
     "absent": "{tool} is not on this computer.",

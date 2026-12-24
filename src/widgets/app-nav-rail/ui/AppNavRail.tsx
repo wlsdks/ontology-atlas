@@ -42,6 +42,8 @@ const RAIL_HINT_IDS: ReadonlySet<AppNavRailItemId> = new Set([
 
 /** Long enough that a pointer crossing the rail raises no hint; moving along it then shows each at once. */
 const RAIL_HINT_DELAY_MS = 500;
+/** The largest count a tile spells out; more reads `99+`. */
+const BADGE_CAP = 99;
 
 export interface AppNavRailProps {
   settingsSlot?: ReactNode;
@@ -325,14 +327,15 @@ export function AppNavRail({
                         className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border border-[color:var(--color-amber-source-a30)] bg-[color:var(--color-status-warning)]"
                       />
                     ) : badgeCount ? (
-                      // Warning tone for unrecorded changes; caps at `9+` to keep the tile
-                      // geometry.
+                      // Warning tone for unrecorded changes. `99+` is the widest it draws, so the pill
+                      // stays off the label; the spoken name keeps the whole number. The ground is opaque,
+                      // or the icon's strokes run through a wide count.
                       <span
                         data-testid={`app-nav-rail-badge-${id}`}
-                        aria-hidden={badgeSpoken ? true : undefined}
-                        className="absolute -right-1 -top-0.5 grid h-[15px] min-w-[15px] place-items-center rounded-full border border-[color:var(--color-amber-source-a30)] bg-[color:var(--color-amber-source-a14)] px-[3px] text-caption font-[var(--font-weight-strong)] leading-display-tight tabular-nums text-[color:var(--color-status-warning)]"
+                        aria-hidden
+                        className="absolute -right-1 -top-0.5 grid h-[15px] min-w-[15px] place-items-center rounded-full border border-[color:var(--color-amber-source-a30)] bg-[color:color-mix(in_srgb,var(--color-status-warning)_14%,var(--color-canvas))] px-[3px] text-caption font-[var(--font-weight-strong)] leading-display-tight tabular-nums text-[color:var(--color-status-warning)]"
                       >
-                        {badgeCount > 9 ? "9+" : badgeCount}
+                        {badgeCount > BADGE_CAP ? `${BADGE_CAP}+` : badgeCount}
                       </span>
                     ) : null}
                   </span>
@@ -348,7 +351,7 @@ export function AppNavRail({
                   >
                     {label}
                   </span>
-                  {badgeCount && badgeSpoken ? <span className="sr-only">{`, ${badgeSpoken}`}</span> : null}
+                  {badgeCount ? <span className="sr-only">{`, ${badgeSpoken ?? badgeCount}`}</span> : null}
                 </Link>
             );
             const opensGroup = groupStarts.has(index);

@@ -1,4 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { Analyses } from '@/shared/contract/vault';
+import { invokeOf } from '@/tests/helpers/fake-operations';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -212,12 +214,12 @@ it('offers a draft for the chat only while somebody there could answer',async()=
  expect(screen.getByRole('button',{name:messages.prepare})).toBeVisible();
 });
 
-it.each([
+it.each<[Analyses,string[]]>([
  [{kind:'read',runs:[],hasOlder:false,newer:2,damaged:0},['2 earlier analyses were written by a newer Atlas, so a match may be missing here.']],
  [{kind:'read',runs:[],hasOlder:false,newer:1,damaged:1},[messages.continuation.historyLimited,'1 earlier analysis was written by a newer Atlas, so a match may be missing here.']],
  [{kind:'read',runs:[],hasOlder:false,newer:0,damaged:0},[]],
 ])('says what of the archive was not told: %o',async(told,sentences)=>{
- runtime.invoke.mockImplementation((command:string)=>Promise.resolve(command==='vault_analyses'?told:command==='preview_gray_area_scope'?preview:snapshot));
+ runtime.invoke.mockImplementation(invokeOf({vault_analyses:()=>told},(command)=>Promise.resolve(command==='preview_gray_area_scope'?preview:snapshot)));
  render(<IntlProvider locale="en" messages={{grayArea:messages}}><GrayAreaInspector open vaultPath="/fixture/vault" vaultHandle={createTauriVaultHandle('/fixture/vault')} selection={{projectSlug:'project',projectUid,uids:[nodeUid],label:'A',key:'A'}} onClose={()=>{}} onFocus={()=>{}} onPrepare={()=>{}}/></IntlProvider>);
  fireEvent.click(await screen.findByRole('button',{name:messages.inspectFolder}));
  await screen.findByTestId('gray-area-recorded-gap');

@@ -148,8 +148,7 @@
     "missingHeading": "없어진 참조",
     "missingHint": "더 이상 존재하지 않는 프로젝트 참조예요. 칩을 눌러 하나씩 제거하세요.",
     "searchPlaceholder": "프로젝트 검색: 이름 또는 주소",
-    "noMatch": "일치하는 결과 없음",
-    "hubBadge": "허브"
+    "noMatch": "일치하는 결과 없음"
   },
   "markdown": {
     "tabWrite": "쓰기",

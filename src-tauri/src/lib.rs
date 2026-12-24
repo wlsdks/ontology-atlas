@@ -176,12 +176,12 @@ fn dmabuf_renderer_needs_disabling(
 }
 
 pub fn embed_worker_requested(args: &[std::ffi::OsString]) -> bool {
-    llm::embed::builtin::worker::requested(args)
+    llm::meaning::is_embed_worker(args)
 }
 
 /// Serves the built-in model on stdin and stdout; returns the exit code.
 pub fn run_embed_worker() -> i32 {
-    llm::embed::builtin::worker::run()
+    llm::meaning::run_embed_worker()
 }
 
 #[expect(
@@ -209,7 +209,7 @@ pub fn run() {
         system_calls::environment::set_before_any_thread(WEBKIT_DMABUF_ENV, "1");
     }
     // Before the updater plugin's first check, which builds a client of its own.
-    llm::http::install_tls_provider();
+    llm::install_tls_provider();
     let verify_webview = std::env::var_os(WEBVIEW_VERIFY_ENV).is_some();
     let mut context = tauri::generate_context!();
     let isolated_window_count =
@@ -318,9 +318,7 @@ pub fn run() {
         .manage(workarounds::fix_worktree::FixConversations {
             end_all: |app, fix_id| app.state::<AcpSessions>().end_fix(fix_id),
         })
-        .manage::<llm::folder_side::InstalledFolderSide>(Arc::new(
-            vault_agent_tools::AgentFolder::installed(),
-        ))
+        .manage::<llm::InstalledFolderSide>(Arc::new(vault_agent_tools::AgentFolder::installed()))
         .manage(workarounds::fix_check::FixVerdicts::default())
         // A reload never runs the stage's cleanup, so arming would outlive the drop area.
         .on_page_load(|webview, payload| {
@@ -332,7 +330,7 @@ pub fn run() {
                 agent_undo::end_open_turns();
                 // A reload forgets its conversations: its requests and agent turns end, and
                 // their tool children go with them.
-                llm::agent_turn::command::end_window(Some(webview.label()));
+                llm::end_requests_of(Some(webview.label()));
                 vault_agent_tools::close_window(Some(webview.label()));
                 // Its coding agents lose their screen: one waiting on an answer or idle ends.
                 acp::session::page_gone(
@@ -682,22 +680,21 @@ pub fn run() {
             jev::jev_secret_status,
             jev::jev_secret_clear,
             jev::jev_judge,
-            llm::verify::secret_verify,
-            llm::verify::source_model_verify,
-            llm::chat::source::source_model_capacity,
+            llm::commands::secret_verify,
+            llm::commands::source_model_verify,
+            llm::commands::source_model_capacity,
             git::commands::source_briefing_chat,
-            llm::agent_turn::command::agent_turn,
-            llm::agent_turn::command::agent_turn_gate,
-            llm::agent_turn::compile::command::compile_turn,
-            llm::requests::llm_chat_prepare,
-            llm::requests::llm_chat_cancel,
+            llm::commands::agent_turn,
+            llm::commands::agent_turn_gate,
+            llm::commands::compile_turn,
+            llm::commands::llm_chat_prepare,
+            llm::commands::llm_chat_cancel,
             git::commands::git_status,
             git::commands::git_enclosing_repository,
             git::commands::git_init_project,
             git::commands::git_probe,
             git::commands::git_init,
             git::commands::git_set_remote,
-            git::commands::git_snapshot,
             git::commands::git_push_only,
             git::commands::git_history,
             git::commands::git_change_briefing,
@@ -728,7 +725,31 @@ pub fn run() {
             git::commands::git_diff,
             git::commands::git_commit_diff,
             git::commands::git_passages,
+            git::commands::git_repository_changes,
+            git::commands::git_file_lines,
+            git::commands::git_changed_file_count,
+            git::commands::git_commit_chosen,
+            git::commands::git_commit_stop,
+            git::commands::git_open_in_editor,
+            git::commands::git_held_texts,
+            git::commands::git_held_text,
+            git::commands::git_put_back,
+            git::commands::git_discard_ask,
+            git::commands::git_discard,
+            git::commands::git_show_trashed,
+            git::commands::git_stopped,
+            git::commands::git_conflict_lines,
+            git::commands::git_conflict_image,
+            git::commands::git_conflict_settle,
+            git::commands::git_merge_finish,
+            git::commands::git_merge_abort_ask,
+            git::commands::git_merge_abort,
             git::commands::git_incoming,
+            git::commands::git_identity,
+            git::commands::git_identity_set,
+            git::commands::git_identity_undo,
+            git::commands::git_repository_history,
+            git::commands::git_repository_commit,
             git::commands::git_pull,
             git::commands::git_fetch,
             git::commands::git_restore_file,
@@ -741,6 +762,7 @@ pub fn run() {
             connectors::secrets::connector_secret_set,
             connectors::secrets::connector_secret_status,
             connectors::secrets::connector_secret_delete,
+            work_status::git_agents_here,
             work_status::work_status_set_agent_sessions_read,
             work_status::work_status_set_session_names,
             work_status::work_status_set_steps_read,
@@ -767,7 +789,7 @@ pub fn run() {
     }
     app.run(|app_handle, event| {
         let unfinished = shut_down(shutdown_for(&event), || {
-            llm::agent_turn::command::end_window(None);
+            llm::end_requests_of(None);
             vault_agent_tools::close_window(None);
             vault::vectors::stop_all_on_exit();
             automations::map_check::stop_all_on_exit();
@@ -861,7 +883,7 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             event: tauri::WindowEvent::Destroyed,
             ..
         } => {
-            llm::agent_turn::command::end_window(Some(&label));
+            llm::end_requests_of(Some(&label));
             vault_agent_tools::close_window(Some(&label));
             app_handle
                 .state::<open_vault::session::HeldFolders>()
@@ -1010,8 +1032,7 @@ mod graphics_tests {
 
     #[test]
     fn the_nvidia_driver_disables_the_dmabuf_renderer_only_when_unset() {
-        let dir = std::env::temp_dir().join(format!("atlas-nvidia-probe-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::test_folder::TestFolder::new("nvidia-probe");
         let probe = dir.join("version");
         assert!(
             !dmabuf_renderer_needs_disabling(&probe, None),
@@ -1029,7 +1050,6 @@ mod graphics_tests {
                 "the person's value {chosen:?} was overridden"
             );
         }
-        std::fs::remove_dir_all(dir).unwrap();
     }
 }
 

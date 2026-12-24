@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
@@ -9,7 +9,7 @@ import { VaultSwitchChip } from './VaultSwitchChip';
 const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }));
 const vault = vi.hoisted(() => ({
   example: false, status: 'loaded', handle: { kind: 'directory', name: 'shop' } as { kind: string; name: string; rootPath?: string }, manifest: { docs: [] }, recentVaults: [] as unknown[],
-  open: vi.fn(), openRecent: vi.fn(), forgetRecent: vi.fn(), close: vi.fn(),
+  open: vi.fn(), openRecent: vi.fn(), forgetRecent: vi.fn(), tellRemovals: vi.fn(), close: vi.fn(),
 }));
 
 vi.mock('@/shared/ui/toast/toast', async (importOriginal) => ({
@@ -33,12 +33,12 @@ const atlas: LocalFsHandleRecord = {
   lastAccessedAt: 1,
 };
 
-function pressForget() {
+async function pressForget() {
   vault.recentVaults = [atlas];
   render(<IntlProvider locale="en" messages={enMessages} timeZone="UTC"><VaultSwitchChip place="map" /></IntlProvider>);
   fireEvent.click(screen.getByTestId('vault-switch-chip'));
   const forget = screen.getByTestId('recent-vault-forget');
-  fireEvent.click(forget);
+  await act(async () => { fireEvent.click(forget); });
   expect(vault.forgetRecent).not.toHaveBeenCalled();
   expect(screen.getByTestId('recent-vault-forget-question')).toHaveTextContent(enMessages.settingsFolder.recentForgetArmed);
   expect(forget).toHaveAccessibleName(expect.stringContaining(enMessages.settingsFolder.recentForgetArmed));
@@ -50,13 +50,14 @@ beforeEach(() => {
   vi.spyOn(Date, 'now').mockImplementation(() => (clock += 1000));
   toast.show.mockReset();
   vault.forgetRecent.mockReset();
+  vault.tellRemovals.mockReset().mockResolvedValue({ removals: [{ maps: [], codeFolders: [], unchecked: false }], unlisted: 0, undoLeft: false });
   vault.handle = { kind: 'directory', name: 'shop' };
 });
 
 describe('a folder the switcher could not take off the list', () => {
   it('names the newer Atlas that keeps the list', async () => {
     vault.forgetRecent.mockRejectedValue(new FoldersNotForgotten({ onNewerList: [atlas], others: [] }));
-    pressForget();
+    await pressForget();
     await waitFor(() => expect(toast.show).toHaveBeenCalledWith(
       'A newer Atlas saved the folder list, so this Atlas cannot take atlas off it. Take it off in that Atlas.', 'warning',
     ));
@@ -64,62 +65,59 @@ describe('a folder the switcher could not take off the list', () => {
 
   it('says when a folder left the list without its permission being found', async () => {
     vault.forgetRecent.mockRejectedValue(new FoldersNotForgotten({ onNewerList: [], others: [], permissionNotFound: [atlas] }));
-    pressForget();
+    await pressForget();
     await waitFor(() => expect(toast.show).toHaveBeenCalledWith(
       'atlas is off the list, but Atlas could not find the permission it had for it, so it took none back.', 'warning',
     ));
   });
 
-  it('says beforehand that a map inside the folder stays and may lose its code', () => {
-    const folder = { ...atlas, desktopRootPath: '/work/shop' };
-    const inside = { ...atlas, id: 'inside', name: 'notes', desktopRootPath: '/work/shop/notes' };
-    const beside = { ...atlas, id: 'beside', name: 'other', desktopRootPath: '/work/shop-2' };
-    vault.recentVaults = [folder, inside, beside];
+  const openMenu = () => {
+    vault.recentVaults = [atlas];
     render(<IntlProvider locale="en" messages={enMessages} timeZone="UTC"><VaultSwitchChip place="map" /></IntlProvider>);
     fireEvent.click(screen.getByTestId('vault-switch-chip'));
-    const [first, second] = screen.getAllByTestId('recent-vault-forget');
-    fireEvent.click(first);
-    expect(screen.getByTestId('recent-vault-forget-question')).toHaveTextContent(
-      'shop/notes stays, but you may have to choose its code folder again for Atlas to read the code.',
-    );
-    fireEvent.click(second);
-    expect(screen.getAllByTestId('recent-vault-forget-question')[1]).not.toHaveTextContent('code folder');
+    return screen.getByTestId('recent-vault-forget');
+  };
+
+  it('takes no second press until the app has said what goes with the folder', async () => {
+    let answer: (told: unknown) => void = () => undefined;
+    vault.tellRemovals.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const forget = openMenu();
+    fireEvent.click(forget);
+    expect(screen.getByTestId('recent-vault-forget-question')).toHaveTextContent(enMessages.settingsFolder.recentForgetChecking);
+    fireEvent.click(forget);
+    expect(vault.forgetRecent).not.toHaveBeenCalled();
+
+    await act(async () => answer({ removals: [{ maps: ['/work/shop/docs/ontology'], codeFolders: ['/work/code'], unchecked: true }], unlisted: 0, undoLeft: false }));
+    expect(vault.tellRemovals).toHaveBeenCalledExactlyOnceWith([[atlas]]);
+    const question = screen.getByTestId('recent-vault-forget-question');
+    expect(question).toHaveTextContent('shop/docs/ontology stays on the list, but after a restart Atlas can no longer read its code');
+    expect(question).toHaveTextContent('After a restart Atlas can no longer read the code in work/code');
+    expect(question).toHaveTextContent(enMessages.settingsFolder.recentForgetUnchecked);
+    fireEvent.click(forget);
+    expect(vault.forgetRecent).toHaveBeenCalledOnce();
   });
 
-  it('counts the open map, which the menu leaves out, and names it apart from its project', () => {
-    vault.recentVaults = [
-      { ...atlas, name: 'shop', desktopRootPath: '/work/shop' },
-      { ...atlas, id: 'open', name: 'shop', desktopRootPath: '/work/shop/atlas' },
-    ];
-    vault.handle = { kind: 'directory', name: 'shop', rootPath: '/work/shop/atlas' };
-    render(<IntlProvider locale="en" messages={enMessages} timeZone="UTC"><VaultSwitchChip place="map" /></IntlProvider>);
-    fireEvent.click(screen.getByTestId('vault-switch-chip'));
-    fireEvent.click(screen.getByTestId('recent-vault-forget'));
-    expect(screen.getByTestId('recent-vault-forget-question')).toHaveTextContent('shop/atlas stays, but you may have to choose');
+  it.each([
+    ['could not tell', () => vault.tellRemovals.mockResolvedValue('untold')],
+    ['failed', () => vault.tellRemovals.mockRejectedValue(new Error('store locked'))],
+  ])('says it could not check when the app %s', async (_, answer) => {
+    answer();
+    const forget = openMenu();
+    await act(async () => { fireEvent.click(forget); });
+    expect(screen.getByTestId('recent-vault-forget-question')).toHaveTextContent(enMessages.settingsFolder.recentForgetUnchecked);
   });
 
-  it('names the map of a project around the folder, unless that project stays listed too', () => {
-    const around = '/work';
-    const removed = { ...atlas, desktopRootPath: `${around}/shop/atlas` };
-    const map = { ...atlas, id: 'map', name: 'work map', desktopRootPath: `${around}/atlas` };
-    const notes = { ...atlas, id: 'notes', name: 'notes', desktopRootPath: `${around}/notes` };
-    const project = { ...atlas, id: 'project', name: 'work', desktopRootPath: around };
-    const question = (recent: typeof vault.recentVaults) => {
-      vault.recentVaults = recent;
-      const { unmount } = render(<IntlProvider locale="en" messages={enMessages} timeZone="UTC"><VaultSwitchChip place="map" /></IntlProvider>);
-      fireEvent.click(screen.getByTestId('vault-switch-chip'));
-      fireEvent.click(screen.getAllByTestId('recent-vault-forget')[0]);
-      const text = screen.getByTestId('recent-vault-forget-question').textContent;
-      unmount();
-      return text;
-    };
-    expect(question([removed, map, notes])).toContain('work/atlas stays, but you may have to choose its code folder again');
-    expect(question([removed, map, project])).not.toContain('code folder');
+  it('asks under the row, never over what the row says', async () => {
+    const forget = openMenu();
+    await act(async () => { fireEvent.click(forget); });
+    const question = screen.getByTestId('recent-vault-forget-question');
+    expect(question.className).not.toMatch(/absolute/);
+    expect(screen.getByTestId('recent-vault-open').compareDocumentPosition(question)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('says it is still listed for any other reason', async () => {
     vault.forgetRecent.mockRejectedValue(new Error('store locked'));
-    pressForget();
+    await pressForget();
     await waitFor(() => expect(toast.show).toHaveBeenCalledWith('Could not remove atlas from the list. Try again.', 'warning'));
   });
 });

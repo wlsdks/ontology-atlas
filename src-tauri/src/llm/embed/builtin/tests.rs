@@ -14,7 +14,7 @@ mod fake_worker;
 mod lifecycle;
 mod measure;
 mod preparation;
-mod process;
+pub(super) mod process;
 mod serving;
 mod tiny;
 mod transport;
@@ -25,9 +25,10 @@ fn temp_dir(tag: &str) -> crate::test_folder::TestFolder {
     dir
 }
 
-/// A store nothing prepared; a fake worker never reads it, so it is never created.
+/// A store nothing prepared, below a folder already removed: a fake worker never reads it, so it is
+/// never created, and one that did would leave nothing where another test looks.
 fn no_store() -> ModelStore {
-    ModelStore::at(std::env::temp_dir().join("atlas-builtin-no-store"))
+    ModelStore::at(crate::test_folder::TestFolder::new("builtin-no-store").join("models"))
 }
 
 fn audit_lines(vault: &Path) -> Vec<serde_json::Value> {

@@ -97,6 +97,18 @@ describe('meaning transition decision coordinator', () => {
     expect(terminal.record.receipts).toEqual({ codeChecks: 'unknown', merge: 'unknown', deployment: 'unknown' });
   });
 
+  it('rejects a receipt of another folder, and one read back from a folder, which names none', async () => {
+    const { coordinator } = harness();
+    const decision = await coordinator.recordDecision(await fixture());
+    if (decision.status !== 'archived') throw new Error('decision expected');
+    const refuse = (sent: AcpWorkReceipt) => expect(coordinator.recordTerminal({
+      decisionId: decision.record.decisionId, receipt: sent, isCurrent: () => true })).rejects.toThrow(/origin/);
+    await refuse(receipt({ origin: { ...receipt().origin!, vaultId: '/other-vault' } }));
+    const { vaultId: _named, ...origin } = receipt().origin!;
+    // @ts-expect-error -- the type already refuses a stored row; a caller that casts is refused here.
+    await refuse({ ...receipt({ id: 'receipt-2' }), origin });
+  });
+
   it('rejects wrong identity and receipts synthesized without explicit origin or writer correlation', async () => {
     const { coordinator } = harness();
     const decision = await coordinator.recordDecision(await fixture());

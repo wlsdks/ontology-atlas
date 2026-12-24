@@ -9,6 +9,8 @@ use serde::Deserialize;
 
 use super::scope::{FolderRefused, granted_vault_folder};
 
+pub(crate) mod folders;
+
 /// The vault a caller names. It is opened only once it is granted, which is asked when a read runs and
 /// never while the input decodes: decoding runs on the main thread, where a folder on a drive that
 /// does not answer would freeze the window.

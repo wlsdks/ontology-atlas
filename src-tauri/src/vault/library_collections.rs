@@ -100,6 +100,35 @@ mod library_collections_write_tests {
         std::fs::remove_dir_all(root).unwrap();
     }
 
+    /// A save made from the text on disk lands, and one made from a text that is no longer there
+    /// is refused and leaves what another program wrote meanwhile.
+    #[test]
+    fn a_save_lands_over_the_text_it_was_made_from_and_over_no_other() {
+        let root = vault("over-earlier-text");
+        let root_path = root.to_string_lossy().to_string();
+        let file = root.join(".ontology-atlas/library-collections.json");
+        let save = |over: Option<&str>, text: &str| {
+            let over = over.map(str::to_owned);
+            write_library_collections(root_path.clone(), over.as_ref(), text).unwrap()
+        };
+        assert!(save(None, "first\n"));
+        assert!(
+            save(Some("first\n"), "second\n"),
+            "over the text it was made from"
+        );
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "second\n");
+
+        std::fs::write(&file, "another program's\n").unwrap();
+        assert!(
+            !save(Some("second\n"), "third\n"),
+            "over a text it never saw"
+        );
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            "another program's\n"
+        );
+    }
+
     #[test]
     fn a_write_is_refused_content_beyond_the_preferences_budget() {
         let root = vault("oversize");

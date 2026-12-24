@@ -7,15 +7,9 @@
  *   node scripts/packaging/build-mcp-binary.mjs --target x86_64-apple-darwin
  *   node scripts/packaging/build-mcp-binary.mjs --skip-verify       # build only
  *   node scripts/packaging/build-mcp-binary.mjs --local             # `pnpm mcp:build-local`
- *   node scripts/packaging/build-mcp-binary.mjs --debug             # CI test jobs only, see below
  *
  * `--local` builds the program agents and tests start from a checkout, without the shipping link
  * (`[profile.local]` in `src-tauri/Cargo.toml`), and places it apart from the one the app is packaged from.
- *
- * `--debug` places a debug build instead. A CI job that only runs the Rust tests or `cargo clippy`
- * needs the file to exist, because Tauri's `externalBin` makes every cargo call on the app check for
- * it, and a debug build reuses the dependencies the test build compiles anyway where a release build
- * (one codegen unit, fat LTO) compiles all of them a second time. Nothing ships a debug program.
  *
  * Fail-closed: right after the build, the placed program is spawned for an `initialize`,
  * `tools/list` and `get_concepts` round trip, so a program that cannot boot is caught here.
@@ -63,12 +57,11 @@ function flagValue(name) {
 if (argv.includes('--help') || argv.includes('-h')) {
   console.log(
     [
-      'Usage: node scripts/packaging/build-mcp-binary.mjs [--target <triple>] [--skip-verify] [--local | --debug]',
+      'Usage: node scripts/packaging/build-mcp-binary.mjs [--target <triple>] [--skip-verify] [--local]',
       '',
       `  --target        ${PROGRAM_TARGET_TRIPLES.join(' | ')} (default: host)`,
       '  --skip-verify   build without spawning the result',
       '  --local         build for this computer only, without the shipping link',
-      '  --debug         place a debug build, for CI jobs that only run the Rust tests or clippy',
     ].join('\n'),
   );
   process.exit(0);
@@ -95,8 +88,7 @@ const notice = toolchainNotice(
 if (notice) console.warn(`⚠ ${notice}`);
 
 const local = argv.includes('--local');
-if (local && argv.includes('--debug')) fail('--local and --debug are two builds; choose one');
-const profile = local ? 'local' : argv.includes('--debug') ? 'debug' : 'release';
+const profile = local ? 'local' : 'release';
 if (local && triple !== hostTriple) fail('--local builds for this computer only; drop --target');
 const placed = local ? programPath(root) : sidecarPath(root, triple);
 const usesStore = local && !process.env.CI && process.env.OATLAS_MCP_PROGRAM_STORE !== '0';
@@ -107,7 +99,7 @@ if (storeKey && restoreProgram(root, { key: storeKey }) === 'restored') {
 }
 const cargoArgs = [
   'build',
-  ...{ release: ['--release'], local: ['--profile', 'local'], debug: [] }[profile],
+  ...(local ? ['--profile', 'local'] : ['--release']),
   '--locked',
   '-p',
   CARGO_PACKAGE,

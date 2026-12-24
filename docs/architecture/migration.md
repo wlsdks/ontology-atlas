@@ -98,7 +98,7 @@ and is already split as far as it can ship.
        the keeper       bots for people; the fleet gate
 ```
 
-S31 to S35 come before S06, and S36 and S37 after S10 (section 3, "The app crate, and small
+S31 and S33 to S35 come before S06, and S36 and S37 after S10 (section 3, "The app crate, and small
 features"). S06, S07 and S08 land one after another with nothing between them: leases without signals
 leave both the page's polling and the leases to look after. S22 and S23 wait for a person who would use
 a bot, named with what they do today; the structure is complete without them.
@@ -391,13 +391,13 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | Keeps | every command, wire answer and the words of every log line; the lines of a moved file carry its new module as their target |
 | Fails today | T23 on the tree: 19 modules stand in one cycle, the shortest `acp -> connectors -> acp` |
 | Rollback | revert |
-| Deletes | 23 of 219 module edges, and nothing a person can see |
+| Deletes | 23 of 219 module edges, and nothing a person can see. Its measure is the edges between domains, 103 before and 79 now; an edge to a leaf helper makes no cycle, so R11 counts it and no slice cites it |
 | On Linux, Windows | the same on all three |
 | Size | M |
 
 | | **S06. Leases** |
 |---|---|
-| Does | adds the lease table to `actor-kit`, and the `topics!` list to `atlas-contract` with its compile-fail test (I7), since a lease is the first reader of a topic; the page renews one lease per visible screen; the root also drops a window's leases on the framework's own minimize and hide events, so "nothing is read while hidden" does not rest on the webview; lanes read only under a lease: a lane asks the lease table, and an architecture test holds that only a lane calls a source |
+| Does | adds the lease table to `actor-kit`, and the `topics!` list to `atlas-contract` with its compile-fail test (I7), since a lease is the first reader of a topic; the page renews one lease per visible screen; the root also drops a window's leases on the framework's own minimize and hide events, so "nothing is read while hidden" does not rest on the webview; lanes read only under a lease: a lane asks the lease table, and an architecture test holds that only a lane calls a source. It also builds `run_blocking(class, deadline, work)` in `actor-kit` (C4), which takes over the app's `blocking` with its one count of running work that a quit waits for. If the design of S06 finds S07 the better place, that slice moves this sentence |
 | Owns | `actor-kit`; `src/views/work-status/model/` (one renewal in place of "keep asking") |
 | Needs | S05 |
 | Keeps | "nothing is read while hidden", now with a test |
@@ -652,20 +652,30 @@ asked for its sentence. These slices close that.
 | a failure code misspelt or left without a sentence | nothing notices | the page's type check and a contract test |
 | a whole small feature taken out | 18 files deleted, 19 edited, 5 stored keys left on the disk | its folder and one line; nothing left |
 | app modules in one dependency cycle | 19 of 45 | 0 (S31) |
+| edges between the app's domains, without those that end in a leaf helper | 103 before S31, 79 after it | each falls as a domain leaves |
 | references past another module's front door | 175 of 652 | 0 for the modules of S33 |
 
-S31, which unties the cycle, comes first. S32 to S35 follow it before S06; S34 needs nothing and may
-start at once.
+S31, which unties the cycle, comes first. S33 to S35 follow it before S06; S34 needs nothing and may
+start at once. S32 was dropped.
 
-| | **S32. The modules that need no other become foundation crates** |
+| | **S32. Dropped on 2026-12-24: foundation crates for the modules that need no other** |
 |---|---|
-| Does | moves the app modules that depend on no other (`blocking`, `verbatim`, `directory_handles`, `coded_error`, `home`, `system_calls`, `child_process` and their like) into foundation crates, by what each is about; no crate of odds and ends. Lands one or a few modules at a time |
-| Needs | S31 |
-| Fails today | the legacy list holds them and about 116 of its 219 edges; afterwards it holds neither |
-| Rollback | revert |
-| Deletes | the modules and their edges |
-| On Linux, Windows | the same on all three; each platform's lint builds the moved code |
-| Size | M |
+| Was to | move the app's leaf modules (`blocking`, `verbatim`, `home` and their like) into foundation crates in one slice |
+| Dropped because | it frees no slice: S33 needs private modules, not crates, and each later slice needs two or three of the helpers. They are 1% of the app crate's lines, so a compile saves about as much, and `verbatim`, `directory_handles`, `home` and `lower_hex` alone are named in 142 files. A crate is created by its first user (section 1, rule 6) |
+| In its place | the slice that takes a domain out of the app crate first moves the helpers that domain needs, one commit for each, to the place below. No new crate is needed |
+| Would change this | a second crate copies a helper because it cannot reach the app's; or `llm` is to leave the app crate next, and then its helpers move in that slice's first commits |
+
+| Module | Place | Slice |
+|---|---|---|
+| `verbatim`, `directory_handles`, the app's `confined_files` | `confined-files` | the first crate that needs one |
+| `lower_hex` | `hex_digest` of `confined-files`, widened to any length | with the row above |
+| `home` | `machine-calls` | S07 or S09 |
+| `rfc3339` | `iso-time` | S09 |
+| `child_process` | `machine-calls` | S07, with the Git runner |
+| `blocking` | `actor-kit`, as `run_blocking` of C4 | S06 |
+| `terminal_profiles` | `agent-facts` | S09 |
+| `system_calls` | each part to what it is about: the window, `llm`, `confined-files`, `machine-calls` | with its user |
+| `coded_error` | stays: a crate returns a typed error, and the app names the code | none |
 
 | | **S33. One front door for each module others use** |
 |---|---|
@@ -688,9 +698,12 @@ start at once.
 
 | | **S35. A feature stands in one folder and leaves whole** |
 |---|---|
-| Does | a design note first, then one feature as the pattern: its folder declares its settings rows, stored keys, messages and where the shell shows it, and the registries read that. What others use of it moves out first (`chat-waits`, `open-where-waiting`). A key whose feature is gone is removed at the next start. The features after it follow when they are next changed; none is moved for its own sake |
-| Needs | S31, S34 |
-| Fails today | taking out the background notices edits 19 files and leaves five keys on the disk. Afterwards: delete the folder and its line, every check passes, the keys are gone after one start, and a revert brings it back whole after unrelated work |
+| Does | a design note first, then one feature as the pattern: its folder declares its settings rows, stored keys, messages and where the shell shows it, and the registries read that. What others use of it moves out first (`chat-waits`, `open-where-waiting`). A key whose feature is gone is removed 30 days after the first start without it. The features after it follow when they are next changed; none is moved for its own sake |
+| Built | parts 1 to 4, the page: the borrowed parts are in `src/shared/lib/agent-chat/`; `src/features/listed/list.ts` names a feature by one line; the shell, the settings sheet and the clearing of stored keys read it, each feature's words are in its folder, and the background notices are the first on it. How to add and remove one is [layers.md](layers.md) 5.1 |
+| Accepted | a clock set 30 days ahead clears a retired feature's keys early; an older build does not know a moved key and shows the default. Two builds of one version number that list different features count as the same build |
+| Left | part 5, the Rust side: the four window commands become operations, and a contract refuses the feature's name outside its folder. Each feature's words are one more small file read at every start: when a start shows it, join them into one file for each language |
+| Needs | S31 and S34 for part 5; nothing for the rest |
+| Fails today | taking out the background notices edits 19 files and leaves five keys on the disk. Afterwards: delete the folder and its line, every check passes, the keys are gone 30 days after the first start without it, and a revert brings it back whole after unrelated work |
 | Rollback | revert |
 | Deletes | the feature's lines in the shared lists |
 | On Linux, Windows | the same on all three |
@@ -972,7 +985,7 @@ pass the door (S10).
     that answer for the folder a window holds moved from `vault` up to `open_vault`.
   - The root passes in what runs rather than what is: Git's lookup for the grants, the listener of the
     folder watcher, the Improve history to forget, the end of a fix's chat, the smoke test's grant and
-    what a panic may not quote. `llm::folder_side::FolderSide` is the one trait: a turn takes the
+    what a panic may not quote. `llm::FolderSide` is the one trait: a turn takes the
     folder and seven answers of its tools, and tests give it a stand-in child.
   - One log line changed its target: "a rename that stopped left its new file" is now from
     `open_vault::edit`, and was from `vault::edit`. Its words are the same.
@@ -986,9 +999,32 @@ pass the door (S10).
   - S14's test asked the published library for bytes it does not promise; it asks for meaning now.
   - S13 keeps what takes something away and leaves preferences out. S22 and S23 wait for a user.
   - Rules 11 to 13 of section 1: land within a day, finish a family, and add a check after a fault.
+- 2026-12-24: S35, parts 1 to 3, as built.
+  - One object per feature and one list, not one list per place: the notices' page side stood in five
+    shared files, and two of those five conflicted when a removal was reverted.
+  - A stored key outlives its feature by 30 days, where the plan said one start. Features go in and out,
+    and stable and beta read one storage, so clearing at once would turn muted notices on again. The count
+    starts at the first start without the feature: a month away from Atlas takes nothing.
+  - The keys start with `atlas.feature.<id>.` (R-CFG-9). The notices' five choices moved to them once.
+  - An older build does not know the moved keys: opened again, it shows the notices' defaults.
+- 2026-12-24: S35, closed before a second feature joins.
+  - A feature that threw took the whole app down at every start. Each part has its own boundary now.
+  - A feature's row says that its value was changed, which it could not. A plain switch is one line, and the
+    notices' 84 lines of reading and writing five of them are gone.
+  - The list merges by `merge=union` under a T1 of the page's own, since T1 reads Rust alone. In a scratch
+    clone, two branches that each added a feature met in `list.ts` before and not after.
+  - A build older than the newest that has started neither counts nor clears: it may never have known the
+    feature. The types a declaration needs stand in `shared`, and `runs` is an interface there.
+- 2026-12-24: S35, part 4, as built. The composer and the page read `src/features/*/messages/` beside
+  `messages/`, so a feature needs no line in `LAYOUT_NAMESPACES` and no file in four shared folders. In a
+  scratch clone, two branches that each added a feature with a setting and its words merged with no
+  conflict; before, they met in `LAYOUT_NAMESPACES`.
+  - Taking the notices' page side out leaves three lines, each named by a check but the last: the old
+    keys in the scope registry, one hand-written wire type (part 5) and a test's line in `vitest.config.ts`.
+  - The commit hook's check of message files had never run on macOS. It does now.
 - 2026-12-24: S33 part 1, `git`, as built. Its top file names what other modules may ask, in five
   groups with a line for each; every inner module is private, so `crate::git::status::…` from
-  another module no longer compiles. `vault` and `llm` are still open.
+  another module no longer compiles.
   - Before, others used 26 names, 10 of them past the top through seven inner modules. The top has 27
     now, so it is no shorter; what changed is that none is a part. Four answers replace what callers
     put together: the repository of a folder with a search that can be stopped, a vault's code folders
@@ -998,11 +1034,44 @@ pass the door (S10).
     `BoundSource`'s files, and a repository's top is a type that only the trust check makes.
   - `git::commands` is the one inner name left, for `lib.rs` alone. A command is a function and two
     macros of Tauri's, so it takes whole files, and the shapes of the answers come with them. The
-    compiler lets every module name one, so T24 refuses it; `vault` and `llm` join its list.
+    compiler lets every module name one, so T24 refuses it. The other two modules join its list.
   - The stand-in for Git is `src/test_git.rs`, beside `test_program.rs`, and no part of `git`.
   - `git` cannot leave the app crate yet. It asks `vault` for grants, bindings and guarded writes,
     `llm` for the chat of a source briefing and the reads of a public pull request, and
-    `code_reader` for which files and lines stay hidden. The other nine modules are S32's.
+    `code_reader` for which files and lines stay hidden. The other nine modules are helpers,
+    which move with the slice that takes `git` out (S32).
+- 2026-12-24: S33 part 2, `llm`, as built. Its top file has four groups, and `llm::commands` is for
+  `lib.rs` alone, by T24. `vault` is still open.
+  - Before, others used 64 names, 63 of them past the top through seven inner modules. The top has 43
+    names now, three of them for tests, and eight commands stand behind it. 18 of the 43 are for
+    search by meaning alone and stand in a submodule of their own, `llm::meaning`.
+  - A fault came out: any module could send any body to any address with no line in the transfer log.
+    A test in `jev` did, before the transport became private. Another module now sends a body only
+    with `send_with_line`, which takes the reserved line and refuses another host or other bytes than
+    the line names. Without a line it has a GET over https, which has no body.
+  - The first form of that check read the host as text and the transport read it again, so
+    `https:/evil.example/x://good.example/` passed for a line that names `good.example` and went to
+    `evil.example`. An address of a body is now parsed once (`llm/address.rs`), and the parsed value
+    is what is checked and what is sent to. It is https or this computer, by the one rule the
+    address of a runner follows, and holds no id or password. A refused request ends its line as
+    `not-sent`, which the list in Settings shows as "Not sent" and no total counts.
+  - `reqwest` is named inside `llm` alone, but for `reqwest::header`. The compiler cannot hold that
+    and Clippy knows only the sends on its list, so T24 reads every file for it.
+  - The question of a source briefing is one answer. Its caller had put together the page's request,
+    the folder of the log and the folder side, and so could have named another folder for the line.
+  - Four things are still the caller's. The folder a line or a build of numbers is written in is a
+    plain path until `vault` has its door (part 3), as `llm` stands below the grants. The address and
+    headers of a GET are its own words. So are the path, the query and the headers of a `LoggedPost`:
+    its line names the host and the bytes of the body only. The checks of a runner on this computer
+    that name only a model write no line.
+  - The first new feature that asks a model adds a question of its own to the top of `llm`, built on
+    `chat_with` as the source briefing is. `chat_with` holds what a question to a model needs: the
+    refusal of a cloud model under a local name and of a wrong target, the request form of each
+    provider, and what the line says of the tools. `send_with_line` has none of these. It is for a
+    service that is not a model, as `jev` is. No wrapper is built before that feature exists.
+  - `llm` cannot leave the app crate yet. It needs seven app modules: `blocking`, `child_process`,
+    `coded_error`, `lower_hex` and `system_calls`, whose places S32 names, and `secrets` and `llm_audit`.
+    Its commands and `http` also stand on Tauri: the window, its state and the one runtime.
 - 2026-12-24: S34, part 1, as built. The sentences of R-ERR-12 and the keys of R-PAGE-6 are held from
   now on, not from S10: a trial that day found that a new code passed every check without a sentence.
   Each operation's codes are in its generated type, from `#[lists_codes]`. S10 still brings the details
@@ -1026,3 +1095,24 @@ pass the door (S10).
   - A review before anything used the types found what the first goldens left out: the names an Allow
     without a card rests on. They are recorded now. It also found that a member said twice erased
     the object it was in, since `serde` refuses a struct for it where the page takes the last one.
+- 2026-12-24: S34, parts 4 and 5, as built. A test answers an operation through `OperationFakes`, whose
+  answers have the generated type; every fake of a catalogue operation moved, and T2 refuses a new one
+  by hand. The compiler then refused 43 lines of the Vitest files, among them boards without `loadRead`,
+  `whole` or a worktree's own fields. One stand-in stays untyped, the gateway's capture script, which is
+  JavaScript. A Vitest file runs alone because of what its text does, or because it says
+  `// @runs-alone: <why>`; the three lists of `vitest.config.ts` are gone. A Rust test that shares
+  something of the computer stands in a module `one_at_a_time_tests`. The list of `.ts` tests that need
+  a DOM, `domUnitFiles`, stays: it says what a file needs, not that it runs alone.
+- 2026-12-24: S32 is dropped, after a reading of it against the code. The places it had for the leaf
+  modules stand in its entry, and the slice that needs one moves it. C4 had no slice; it is S06's now.
+- 2026-12-24: S29 part 3, as built. One operation, `vault_removals_told`, says what taking folders off
+  the list takes, by the code that takes it; the page's guess from the text of the paths is gone.
+  - The review's three faults have tests: the dialog of missing folders says what goes, a map at
+    `docs/ontology` is named and one whose nearer code folder or repository stays is not, and an undo
+    store loses every entry although one vanished.
+  - Three kinds of grants no row showed can no longer pile up: a pick turned down is never recorded,
+    a connected code folder goes with its last map, and Clear all empties both records.
+  - A second review found that a map which cannot say what it reads lost its code to another's
+    removal, and that opening a listed map by picking its project no longer recorded the project. The
+    first is a type now (`MapCode`), the second a value the page sends with the open.
+  - `vault_index_forget` takes no folder for Clear all, as the act still has no kind in the catalogue.

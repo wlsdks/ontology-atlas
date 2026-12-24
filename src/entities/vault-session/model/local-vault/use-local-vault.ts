@@ -145,6 +145,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     handle: FileSystemDirectoryHandle,
     isCurrent: () => boolean,
     onArrived: (() => void) | null,
+    picked: string | null,
   ): Promise<HeldFolderState> => {
     const rootPath = getTauriVaultRootPath(handle);
     if (!rootPath) return Promise.reject(codedFailure('no-runtime'));
@@ -154,7 +155,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     const opened = new Promise<HeldFolderState>((resolve, reject) => {
       first = { resolve, reject };
     });
-    const open = new HeldOpen(folderOnDisk(handle, rootPath), {
+    const open = new HeldOpen(folderOnDisk(handle, rootPath, picked), {
       progress: (progress) => {
         total = progress.total;
         if (first && isCurrent()) loadProgressStore.set(progress);
@@ -296,7 +297,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
         (reading) => ({ reading }),
         (error: unknown) => ({ error }),
       );
-      let result = await readFolder(handle, isCurrent, onArrived);
+      let result = await readFolder(handle, isCurrent, onArrived, options.picked ?? null);
       if (!isCurrent()) return null;
       /*
        * A creation door's starter is written here, as part of the open, so the map is never drawn
@@ -323,7 +324,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
         }
         if (!isCurrent()) return null;
         // Read again what actually landed, a partial starter included: the screen shows the disk.
-        result = await readFolder(handle, isCurrent, null);
+        result = await readFolder(handle, isCurrent, null, null);
         if (!isCurrent()) return null;
       }
       const sidecars = sidecarsDuringRead ? await sidecarsDuringRead : { reading: await sidecarReadings.read(handle, VAULT_SIDECARS) };
@@ -601,6 +602,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     readListedPictures,
     open,
     openRecent,
+    tellRemovals,
     forgetRecent,
     close,
   } = useVaultChoice({ ...core, pickerTitle });
@@ -649,6 +651,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     openRecent,
     openExample,
     readListedPictures,
+    tellRemovals,
     forgetRecent,
     close,
     refresh,

@@ -339,9 +339,8 @@ jobs:
   # - Clippy stays per OS: it can lint only the `cfg` branches the host compiles. Linting Windows or
   #   macOS from Linux with `--target` would need the MSVC or macOS SDK for the C build scripts
   #   (bundled SQLite, Tauri's Windows resources), which the runner does not have.
-  # - Test and lint jobs place a debug sidecar (`--debug`): Tauri's `externalBin` needs the file to
-  #   exist, no test starts it (the MCP tests start the binary Cargo builds for them), and a debug
-  #   build reuses the dependencies the test build compiles anyway.
+  # - Test and lint jobs place an empty stand-in for the sidecar: Tauri's `externalBin` needs the file
+  #   to exist, and no test starts it (the MCP tests start the binary Cargo builds for them).
   # - The goldens are compared in a job of their own, which builds the one program they need. The
   #   Windows tests run in three, whose one verdict is `Test Rust on Windows`.
   # - The release sidecar, the installer, the Defender scan and the install smoke are in
@@ -588,8 +587,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # Tauri's build script requires the `externalBin` file to exist; clippy never runs it, so an
-      # empty stand-in saves building the MCP program, as `linux-check.yml` does. The test job below
-      # still builds and places the real debug sidecar.
+      # empty stand-in saves building the MCP program, as `linux-check.yml` does.
       - name: Place a stand-in MCP sidecar for cargo
         if: env.PLANNED == 'true'
         shell: bash
@@ -696,13 +694,17 @@ jobs:
         if: env.PLANNED == 'true' && matrix.part == 1
         run: pnpm desktop:check
 
-      # Only the app's build script needs the sidecar file (Tauri's `externalBin`).
-      - name: Place a debug MCP sidecar for cargo
+      # Only the app's build script needs the sidecar file (Tauri's `externalBin`), and no test starts
+      # it, so an empty stand-in replaces a debug build of the MCP program: 34 s on each of the three
+      # machines (median of 243, 2026-12-21 to 23), after which the test build compiled 20 of its 22
+      # crates again with the tests' features.
+      - name: Place a stand-in MCP sidecar for cargo
         if: env.PLANNED == 'true' && (needs.plan.outputs.app == 'true')
-        run: pnpm mcp:build-binary -- --debug --skip-verify
+        shell: bash
+        run: mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-x86_64-pc-windows-msvc.exe
 
       # `pnpm test:desktop:bridge` in three parts: its cargo call runs the platform crates only (the
-      # portable ones run on Linux), and its release sidecar build is the one the step above replaces.
+      # portable ones run on Linux), and the stand-in above replaces its release sidecar build.
       - name: Native vault bridge unit tests on Windows
         if: env.PLANNED == 'true' && matrix.part == 1
         run: pnpm exec vitest run src/shared/lib/vault-folder/native-vault src/entities/local-fs-handle/api/store.test.ts src/entities/vault-session/model/local-vault/agent-config-status.test.ts
@@ -751,7 +753,7 @@ jobs:
         if: env.PLANNED != 'true' && steps.rust-cache-lookup.outputs.cache-hit != 'true'
         shell: bash
         run: |
-          node scripts/packaging/build-mcp-binary.mjs --debug --skip-verify
+          mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-x86_64-pc-windows-msvc.exe
           cargo test --manifest-path src-tauri/Cargo.toml --locked --no-run $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
 
   # The one verdict of the parts above, under the name a reused run, `pnpm pr:land` and

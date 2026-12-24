@@ -176,7 +176,7 @@ function slotsFor(
 
 /**
  * Split a raw retelling on its placeholders. `t.raw`, not `t`, so a title is never re-found in
- * prose by substring; `icu-message-tags.contract.test.ts` keeps the placeholders simple.
+ * prose by substring.
  */
 function segmentsOf(
   template: string,

@@ -139,7 +139,7 @@ function uniqueLines(output) {
   return [...new Set(String(output || '').split(/\r?\n/).filter(Boolean))];
 }
 
-export function untrackedPathsForAdvisor(output) {
+function untrackedPathsForAdvisor(output) {
   return uniqueLines(output).filter(
     (path) =>
       SHARED_AGENT_CONFIG_PATTERNS.some((pattern) => pattern.test(path)) ||

@@ -1,16 +1,18 @@
 /**
  * Composes `messages/<locale>/<Namespace>.json` into the Git-ignored composite
- * `messages/<locale>.json`; one file per namespace avoids merge conflicts. Modes: (none) write;
+ * `messages/<locale>.json`; one file per namespace avoids merge conflicts. A feature that can leave
+ * whole keeps its namespace in `src/features/<folder>/messages/<locale>/` instead. Modes: (none) write;
  * --check; --validate parts only (pre-commit has no composite); --watch; --adopt.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, watch, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, watch, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const NAMESPACE_FILE = /^[A-Za-z][A-Za-z0-9_-]*\.json$/;
+const PART = /\/messages\/[^/]+\/[^/]+\.json$/;
 const TOP_LEVEL_KEY = /^ {2}("(?:[^"\\]|\\.)+"): (.*)$/;
 
 export class MessagesError extends Error {
@@ -21,10 +23,25 @@ export class MessagesError extends Error {
 }
 
 const codeUnitCompare = (left, right) => (left === right ? 0 : left < right ? -1 : 1);
+const slashed = (file) => file.split(path.sep).join('/');
 const normalizeLf = (text) => String(text).replace(/\r\n?/g, '\n');
 
 export function messagesDir(root = ROOT) {
   return path.join(root, 'messages');
+}
+
+const featuresDir = (root) => path.join(root, 'src/features');
+
+/** Every folder with one directory of namespace files per locale: `messages/`, then each feature's own. */
+function partFolders(root) {
+  const features = existsSync(featuresDir(root)) ? readdirSync(featuresDir(root)).sort(codeUnitCompare) : [];
+  return [messagesDir(root), ...features.map((name) => path.join(featuresDir(root), name, 'messages')).filter((folder) => existsSync(folder))];
+}
+
+/** Where a namespace's file stands for `locale`; a namespace no folder has yet belongs in `messages/`. */
+function partFile(root, locale, namespace) {
+  const files = partFolders(root).map((folder) => path.join(folder, locale, `${namespace}.json`));
+  return files.find((file) => existsSync(file)) ?? files[0];
 }
 
 /** Locales are the directories under `messages/`; each holds that locale's namespaces. */
@@ -51,20 +68,25 @@ function parseObject(text, label) {
 
 /** One locale's parts, sorted by namespace name, validated and LF-normalized. */
 export function readLocaleParts(locale, root = ROOT) {
-  const directory = path.join(messagesDir(root), locale);
-  const parts = [];
-  for (const file of readdirSync(directory).sort(codeUnitCompare)) {
-    if (file.startsWith('.')) continue;
-    const label = `messages/${locale}/${file}`;
-    if (!NAMESPACE_FILE.test(file)) {
-      throw new MessagesError(`${label}: a namespace file is named <Namespace>.json (letters, digits, _ or -)`);
+  const parts = new Map();
+  for (const folder of partFolders(root)) {
+    const directory = path.join(folder, locale);
+    if (!existsSync(directory)) continue;
+    for (const file of readdirSync(directory)) {
+      if (file.startsWith('.')) continue;
+      const label = slashed(path.relative(root, path.join(directory, file)));
+      if (!NAMESPACE_FILE.test(file)) {
+        throw new MessagesError(`${label}: a namespace file is named <Namespace>.json (letters, digits, _ or -)`);
+      }
+      const namespace = file.slice(0, -'.json'.length);
+      if (parts.has(namespace)) throw new MessagesError(`namespace ${namespace} stands twice: ${parts.get(namespace).label} and ${label}`);
+      const text = normalizeLf(readFileSync(path.join(directory, file), 'utf8'));
+      parseObject(text, label);
+      parts.set(namespace, { namespace, text, label });
     }
-    const text = normalizeLf(readFileSync(path.join(directory, file), 'utf8'));
-    parseObject(text, label);
-    parts.push({ namespace: file.slice(0, -'.json'.length), text });
   }
-  if (parts.length === 0) throw new MessagesError(`messages/${locale}/: no namespace files`);
-  return parts;
+  if (parts.size === 0) throw new MessagesError(`messages/${locale}/: no namespace files`);
+  return [...parts.values()].sort((left, right) => codeUnitCompare(left.namespace, right.namespace));
 }
 
 /**
@@ -129,7 +151,9 @@ export function composeAll(root = ROOT) {
   for (const namespace of [...all].sort(codeUnitCompare)) {
     const missing = locales.filter((locale) => !byLocale.get(locale).some((part) => part.namespace === namespace));
     if (missing.length > 0) {
-      problems.push(`namespace ${namespace} is missing from ${missing.map((locale) => `messages/${locale}/`).join(', ')}`);
+      const { label } = [...byLocale.values()].flat().find((part) => part.namespace === namespace);
+      const folder = label.slice(0, label.lastIndexOf('messages/'));
+      problems.push(`namespace ${namespace} is missing from ${missing.map((locale) => `${folder}messages/${locale}/`).join(', ')}`);
     }
   }
   return {
@@ -175,17 +199,16 @@ function carryHandEdit({ root, locale, onDisk, composed, recorded, log }) {
       `${label} differs from its last composition and its parts changed too. Move the edit into messages/${locale}/<Namespace>.json and delete ${label}; while merging a pre-split branch, run pnpm messages:adopt instead.`,
     );
   }
-  const directory = path.join(messagesDir(root), locale);
   const edited = splitComposite(onDisk, `${label} (hand edit)`);
   const keep = new Set(edited.map((part) => part.namespace));
   for (const part of readLocaleParts(locale, root)) {
-    if (!keep.has(part.namespace)) rmSync(path.join(directory, `${part.namespace}.json`));
+    if (!keep.has(part.namespace)) rmSync(partFile(root, locale, part.namespace));
   }
   for (const part of edited) {
-    const file = path.join(directory, `${part.namespace}.json`);
+    const file = partFile(root, locale, part.namespace);
     if (!existsSync(file) || normalizeLf(readFileSync(file, 'utf8')) !== part.text) {
       writeFileSync(file, part.text, 'utf8');
-      log(`[messages] carried a hand edit of ${label} into messages/${locale}/${part.namespace}.json`);
+      log(`[messages] carried a hand edit of ${label} into ${slashed(path.relative(root, file))}`);
     }
   }
 }
@@ -241,8 +264,11 @@ function inputStamp(root) {
   const stamp = { script: entry(fileURLToPath(import.meta.url)) };
   for (const locale of listLocales(root)) {
     stamp[`${locale}.json`] = entry(compositePath(locale, root));
-    const directory = path.join(messagesDir(root), locale);
-    for (const file of readdirSync(directory).sort(codeUnitCompare)) stamp[`${locale}/${file}`] = entry(path.join(directory, file));
+    for (const folder of partFolders(root)) {
+      const directory = path.join(folder, locale);
+      if (!existsSync(directory)) continue;
+      for (const file of readdirSync(directory).sort(codeUnitCompare)) stamp[path.relative(root, path.join(directory, file))] = entry(path.join(directory, file));
+    }
   }
   return { text: JSON.stringify(stamp), newestMs };
 }
@@ -311,18 +337,17 @@ export function adoptBranchCatalogue({ root = ROOT, ours = 'HEAD', base, log = c
     if (ourText === null || baseText === null) continue;
     const ourParts = new Map(splitComposite(ourText, `${ours}:${file}`).map((part) => [part.namespace, part.text]));
     const baseParts = new Map(splitComposite(baseText, `${mergeBase}:${file}`).map((part) => [part.namespace, part.text]));
-    const directory = path.join(messagesDir(root), locale);
     for (const namespace of new Set([...ourParts.keys(), ...baseParts.keys()])) {
       const mine = ourParts.get(namespace);
       const old = baseParts.get(namespace);
       if (mine === old) continue;
-      const partFile = path.join(directory, `${namespace}.json`);
-      const theirs = existsSync(partFile) ? normalizeLf(readFileSync(partFile, 'utf8')) : undefined;
+      const part = partFile(root, locale, namespace);
+      const theirs = existsSync(part) ? normalizeLf(readFileSync(part, 'utf8')) : undefined;
       if (theirs === old || theirs === mine) {
         if (mine === undefined) {
-          rmSync(partFile, { force: true });
+          rmSync(part, { force: true });
         } else {
-          writeFileSync(partFile, mine, 'utf8');
+          writeFileSync(part, mine, 'utf8');
         }
         log(`[messages] adopted ${locale}/${namespace} from ${ours}`);
         continue;
@@ -331,13 +356,13 @@ export function adoptBranchCatalogue({ root = ROOT, ours = 'HEAD', base, log = c
         conflicts.push(`messages/${locale}/${namespace}.json (added or removed on one side, edited on the other)`);
         continue;
       }
-      const scratch = path.join(directory, `.${namespace}.adopt`);
+      const scratch = path.join(path.dirname(part), `.${namespace}.adopt`);
       writeFileSync(`${scratch}.mine`, mine);
       writeFileSync(`${scratch}.base`, old);
-      writeFileSync(partFile, theirs);
+      writeFileSync(part, theirs);
       try {
         // merge-file writes the result into its first path, the upstream part.
-        execFileSync('git', ['merge-file', '-L', 'upstream', '-L', 'base', '-L', ours, partFile, `${scratch}.base`, `${scratch}.mine`], { cwd: root, stdio: 'pipe' });
+        execFileSync('git', ['merge-file', '-L', 'upstream', '-L', 'base', '-L', ours, part, `${scratch}.base`, `${scratch}.mine`], { cwd: root, stdio: 'pipe' });
       } catch {
         conflicts.push(`messages/${locale}/${namespace}.json (conflict markers written)`);
       } finally {
@@ -364,18 +389,20 @@ export function watchMessages({ root = ROOT, log = console.log } = {}) {
   rebuild();
   let timer = null;
   // Only parts (`<locale>/<Namespace>.json`); the composite's own write is ignored.
-  const watcher = watch(messagesDir(root), { recursive: true }, (_event, name) => {
-    if (!name || !String(name).includes(path.sep) || !String(name).endsWith('.json')) return;
-    clearTimeout(timer);
-    timer = setTimeout(rebuild, 50);
-  });
-  return watcher;
+  for (const folder of [messagesDir(root), featuresDir(root)].filter((one) => existsSync(one))) {
+    watch(folder, { recursive: true }, (_event, name) => {
+      if (!name || !PART.test(slashed(path.join(folder, String(name))))) return;
+      clearTimeout(timer);
+      timer = setTimeout(rebuild, 50);
+    });
+  }
 }
 
 const USAGE = [
   'Usage: node scripts/i18n/build-messages.mjs [--check | --validate | --watch | --adopt [--base=<ref>]]',
   '',
-  '  (none)      Compose messages/<locale>.json from messages/<locale>/<Namespace>.json.',
+  '  (none)      Compose messages/<locale>.json from messages/<locale>/<Namespace>.json and',
+  '              src/features/<folder>/messages/<locale>/<Namespace>.json.',
   '  --check     Fail if a composite is missing or stale, or a namespace exists in one locale only.',
   '  --validate  Check the parts only (JSON objects, file names, namespace parity).',
   '  --watch     Compose, then recompose whenever a part changes.',
@@ -423,7 +450,8 @@ function main(argv) {
   return 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// By the real path: the commit hook runs a copy in the temporary folder, which macOS reaches through a link.
+if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
   try {
     const code = main(process.argv.slice(2));
     if (code !== undefined) process.exitCode = code;

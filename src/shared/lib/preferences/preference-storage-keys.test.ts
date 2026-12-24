@@ -2,15 +2,12 @@ import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
-  readAgentAttention,
   useAgentActivityStatusEnabled,
   useAgentNotificationsEnabled,
   useMutedAgentNotificationKinds,
   writeAgentActivityStatus,
-  writeAgentAttention,
   writeAgentNotificationsEnabled,
   writeMutedAgentNotificationKinds,
-  type AgentAttentionSetting,
 } from "./agent-activity-preferences";
 import {
   useCanvasBackground,
@@ -50,7 +47,6 @@ import {
 import {
   useHexBoard,
   useHexRelief,
-  useMapView,
   writeHexRelief,
   writeMapView,
 } from "./map-view-preferences";
@@ -79,20 +75,6 @@ const readHook =
     renderHook(use).result.current;
 
 const readMutedKinds = () => [...renderHook(() => useMutedAgentNotificationKinds()).result.current];
-
-const agentAttentionPreference = (
-  setting: AgentAttentionSetting,
-  key: string,
-): StoredPreference => ({
-  name: `agent attention ${setting}`,
-  key,
-  defaultValue: true,
-  savedRaw: "off",
-  savedValue: false,
-  read: () => readAgentAttention(setting),
-  write: () => writeAgentAttention(setting, false),
-  writtenRaw: "off",
-});
 
 const storedPreferences: StoredPreference[] = [
   {
@@ -255,11 +237,6 @@ const storedPreferences: StoredPreference[] = [
     write: () => writeMutedAgentNotificationKinds(new Set(["write", "edit"])),
     writtenRaw: '["edit","write"]',
   },
-  agentAttentionPreference("waiting", "atlas.agentAttention.waiting"),
-  agentAttentionPreference("finished", "atlas.agentAttention.finished"),
-  agentAttentionPreference("failed", "atlas.agentAttention.failed"),
-  agentAttentionPreference("systemNotification", "atlas.agentAttention.systemNotification"),
-  agentAttentionPreference("dock", "atlas.agentAttention.dock"),
   {
     name: "footprint",
     key: "ontology-atlas:footprint:v1",
@@ -349,13 +326,5 @@ describe("stored appearance, agent, workshop and library preferences", () => {
       window.localStorage.getItem(preference.key),
       "[R-CFG-9] a stored key keeps its name and form: a rename loses every saved choice",
     ).toBe(preference.writtenRaw);
-  });
-
-  it("the Neural view still reads from the 3D flag and the coupling arrangement key", () => {
-    window.localStorage.setItem("atlas.appearance.view3d", "on");
-    window.localStorage.setItem("atlas.appearance.map-arrangement", "coupling");
-    expect(renderHook(() => useMapView()).result.current).toBe("neural");
-    window.localStorage.setItem("atlas.appearance.map-arrangement", "strata");
-    expect(renderHook(() => useMapView()).result.current).toBe("flat");
   });
 });

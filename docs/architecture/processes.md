@@ -32,7 +32,7 @@ Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and
 | Fault | Evidence |
 |---|---|
 | A conversation lives in the page. Rust holds a process id, a folder and a sender | VERIFIED `acp/session.rs:36-46`; N7 |
-| A page reload ends the API runner's turns but not the protocol agents. They run on with nothing to answer them until the app quits | VERIFIED `lib.rs:282-301` calls `llm::agent_turn::command::end_window` and never touches `AcpSessions`; they end only at `lib.rs:697` |
+| A page reload ends the API runner's turns but not the protocol agents. They run on with nothing to answer them until the app quits | VERIFIED `lib.rs:282-301` calls `llm::end_requests_of` and never touches `AcpSessions`; they end only at `lib.rs:697` |
 | Each conversation costs four threads | N9; VERIFIED `acp/session.rs:74,494,602` (writer, exit watcher, line pump) |
 | One panic while the registry's lock is held makes every later call answer `session-registry-poisoned` | VERIFIED `acp/session.rs:105,122,136` |
 | State is spread over static locks, with no owner that can be restarted | N10 |

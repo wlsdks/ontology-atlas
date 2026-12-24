@@ -14,6 +14,8 @@ export interface VaultOperations {
   vault_collections: { kind: 'fetch'; input: VaultRecordAsked; output: CollectionsFile; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The last finished map check of a vault. */
   vault_finished_check: { kind: 'fetch'; input: VaultRecordAsked; output: FinishedCheckRead; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
+  /** What taking folders off the folder list takes with it: which maps lose their code. */
+  vault_removals_told: { kind: 'fetch'; input: VaultRemovalsToldInput; output: RemovalsTold; code: 'folder-list-not-read' | 'folder-list-unreadable' };
   /** What ran in a vault, from its rounds ledger. */
   vault_rounds_ledger: { kind: 'fetch'; input: VaultRecordAsked; output: RoundsLedger; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** What left the computer for a model, from a vault's sent log. */
@@ -99,6 +101,17 @@ export type AnalysisMode = "meaning" | "architecture";
  * Where it was asked.
  */
 export type AnalysisSurface = "map" | "analysis" | "architecture";
+
+/**
+ * Folders of the app's list, each by the path its row holds. They are looked up in the grants, and
+ * nothing of one is read but the code folders a granted one names.
+ */
+export type AskedFolders = Array<string>;
+
+/**
+ * Folders asked about together, once for each press that would take them off.
+ */
+export type AskedRemovals = Array<AskedFolders>;
 
 /**
  * The vault a caller names. It is opened only once it is granted, which is asked when a read runs and
@@ -386,9 +399,14 @@ undoOf: RunId | null,
  */
 undone: Array<string> | null,
 /**
- * After `commit-rewritten`: documents a hook changed while Git committed them.
+ * After `commit-rewritten`: documents whose commit holds what someone saved meanwhile.
  */
-rewritten: Array<string> | null, };
+rewritten: Array<string> | null,
+/**
+ * After `commit-rewritten`: documents whose text on disk is not the committed one. An older line
+ * names them in `rewritten`.
+ */
+diskDiffers: Array<string> | null, };
 
 /**
  * One question and its answer.
@@ -411,6 +429,24 @@ export type RecordedOrigin = { surface: AnalysisSurface, runtimeId: AgentRuntime
 export type RecordedRequest = { id: TurnEventId, text: string, };
 
 export type RecordedScope = { projectSlug: string | null, projectUid: string | null, targetSlugs: Array<string>, };
+
+/**
+ * What each press asked about would take.
+ */
+export type RemovalsTold = {
+/**
+ * In the order they were asked.
+ */
+removals: Array<Taken>,
+/**
+ * Recorded permissions that would be left with every row gone. Absent when this build cannot tell:
+ * a newer Atlas wrote one of the records.
+ */
+unlisted: Count | null,
+/**
+ * Whether undo history that clearing everything was to delete is still there.
+ */
+undoLeft: boolean, };
 
 /**
  * One pass of a schedule, or a gap.
@@ -479,7 +515,7 @@ export type RunId = string;
 
 export type ScheduleId = string;
 
-export type SentEnded = "ok" | "denied" | "error" | "open" | "unknown";
+export type SentEnded = "ok" | "denied" | "error" | "not-sent" | "open" | "unknown";
 
 /**
  * The requests of one vault's log; by default, those of a vault that sent nothing. The counts are of
@@ -491,7 +527,8 @@ export type SentLog = {
  */
 rows: Array<SentRow>,
 /**
- * Every request, also one of which only the end is in the file; a run of many counts once.
+ * Every request that left, also one of which only the end is in the file; a run of many counts
+ * once.
  */
 total: Count,
 /**
@@ -524,6 +561,24 @@ to: string, purpose: SentPurpose, what: SentWhat, ended: SentEnded, };
 export type SentWhat = { "kind": "vault", chars: Count, } | { "kind": "passages", passages: Count, chars: Count, } | { "kind": "question", chars: Count, } | { "kind": "pasted", chars: Count, } | { "kind": "download", model: string, } | { "kind": "unknown" };
 
 /**
+ * What one press would take besides the folders it names.
+ */
+export type Taken = {
+/**
+ * The rows that stay and whose map can no longer read its code, each as it was asked.
+ */
+maps: Array<string>,
+/**
+ * The code folders Atlas can no longer read after a restart.
+ */
+codeFolders: Array<string>,
+/**
+ * Whether a map that stays, whose connections cannot be read now, may lose code that lay in a
+ * folder taken off.
+ */
+unchecked: boolean, };
+
+/**
  * A message of the conversation the answer came from.
  */
 export type TurnEventId = string;
@@ -535,6 +590,16 @@ export type UndoAction = "restored" | "removed" | "failed" | "left";
 export type UndoReason = "not-draft" | "duplicate-key" | "forbidden-key" | "no-frontmatter" | "unreadable";
 
 export type VaultRecordAsked = { vaultPath: AskedVault, };
+
+export type VaultRemovalsToldInput = {
+/**
+ * Every folder on the list, the open one too.
+ */
+listed: AskedFolders,
+/**
+ * The folders each press would take off.
+ */
+removals: AskedRemovals, };
 
 export type VaultSentLogInput = { vaultPath: AskedVault, };
 

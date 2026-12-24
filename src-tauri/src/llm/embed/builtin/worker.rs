@@ -2,7 +2,7 @@
 // store's files, and exits on `exit`, when stdin closes or when idle, so the
 // model's memory leaves with the process.
 
-use super::infer::{Encoder, Runtime};
+use super::infer::{Encoder, ModelRuntime};
 use super::protocol::{
     MAX_REQUEST_BYTES, PROTOCOL, Reply, Request, decode_request, encode_reply, encode_vectors,
     read_frame, write_frame,
@@ -30,7 +30,7 @@ const EXIT_NO_DATA_DIR: i32 = 3;
 
 pub(crate) trait Model {
     fn embed(&self, texts: &[&str], stop: &AtomicBool) -> Result<Vec<Vec<f32>>, EmbedError>;
-    fn runtime(&self) -> Runtime;
+    fn runtime(&self) -> ModelRuntime;
 }
 
 impl Model for Encoder {
@@ -38,7 +38,7 @@ impl Model for Encoder {
         self.embed_until(texts, stop)
     }
 
-    fn runtime(&self) -> Runtime {
+    fn runtime(&self) -> ModelRuntime {
         Self::runtime(self)
     }
 }
@@ -88,12 +88,12 @@ pub(crate) fn app_store() -> Option<ModelStore> {
 }
 
 /// `main`'s branch: true only for exactly `<exe> --embed-worker`.
-pub fn requested(args: &[std::ffi::OsString]) -> bool {
+pub(crate) fn is_embed_worker(args: &[std::ffi::OsString]) -> bool {
     matches!(args, [_, flag] if flag == WORKER_FLAG)
 }
 
 /// The process entry; returns the exit code.
-pub fn run() -> i32 {
+pub(crate) fn run_embed_worker() -> i32 {
     let Some(store) = app_store() else {
         return EXIT_NO_DATA_DIR;
     };

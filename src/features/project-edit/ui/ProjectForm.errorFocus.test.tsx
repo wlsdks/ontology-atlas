@@ -145,11 +145,13 @@ describe("ProjectForm save rejection focus", () => {
     renderEdit(onSubmit);
 
     const save = screen.getByTestId("project-save-return-top");
+    save.focus();
     await act(async () => {
       fireEvent.click(save);
     });
 
     expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(save).toHaveFocus();
     expect(screen.queryByTestId("project-error-banner")).toBeNull();
   });
 });

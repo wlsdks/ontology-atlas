@@ -2,7 +2,7 @@
 //! error happened.
 
 use super::types::VectorFailure;
-use crate::llm::embed::EmbedError;
+use crate::llm::meaning::EmbedError;
 
 /// Where an embedding error happened decides which failure the person sees.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

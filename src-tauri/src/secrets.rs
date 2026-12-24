@@ -77,6 +77,13 @@ impl<'a> StoredKey<'a> {
     }
 
     pub(crate) fn delete_credential(&self) -> keyring_core::Result<()> {
+        #[cfg(test)]
+        if KEPT_ON_DELETE
+            .lock()
+            .is_ok_and(|kept| kept.iter().any(|account| account == self.account))
+        {
+            return Ok(());
+        }
         self.entry()?.delete_credential()
     }
 }
@@ -116,10 +123,41 @@ fn key_store() -> keyring_core::Result<Arc<CredentialStore>> {
     Ok(MOCK.clone())
 }
 
+/// The accounts a test build's store keeps while it answers that it deleted them, for a test of what
+/// a person is told of a key that is still there.
+#[cfg(test)]
+pub(crate) static KEPT_ON_DELETE: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
 /// The in-memory store a test build reads, for a test that makes its next read fail.
 #[cfg(test)]
 pub(crate) fn test_key_store() -> Arc<CredentialStore> {
     key_store().expect("the mock store always builds")
+}
+
+/// What each command in `source` answers the page with, spaces left out. Both key files keep one
+/// answer, a status that cannot hold a key, and a test of each reads its own file through this. A
+/// command is every function under Tauri's attribute, however its path is spelled, with or without
+/// arguments of its own.
+#[cfg(test)]
+pub(crate) fn command_answers(source: &str) -> Vec<String> {
+    source
+        .split_inclusive('\n')
+        .scan(0usize, |offset, line| {
+            let start = *offset;
+            *offset += line.len();
+            Some((start, line))
+        })
+        .filter(|(_, line)| {
+            ["#[tauri::command", "#[::tauri::command", "#[command"]
+                .iter()
+                .any(|attribute| line.trim_start().starts_with(attribute))
+        })
+        .map(|(start, _)| {
+            let signature = source[start..].split_once('{').expect("a command's body").0;
+            let answer = signature.rsplit_once("->").map_or("", |(_, answer)| answer);
+            answer.split_whitespace().collect()
+        })
+        .collect()
 }
 
 /// On Linux the store is the Secret Service, which a session may lack or hold locked; the
@@ -701,28 +739,10 @@ mod tests {
 
     #[test]
     fn there_is_no_command_that_returns_the_whole_secret() {
-        let source = include_str!("secrets.rs");
-        let signatures: Vec<_> = source
-            .split_inclusive('\n')
-            .scan(0usize, |offset, line| {
-                let start = *offset;
-                *offset += line.len();
-                Some((start, line))
-            })
-            .filter(|(_, line)| line.trim_start().starts_with("#[tauri::command"))
-            .map(|(start, _)| source[start..].split_once('{').unwrap().0)
-            .collect();
-        for signature in &signatures {
-            let compact: String = signature.chars().filter(|c| !c.is_whitespace()).collect();
-            assert!(
-                compact.ends_with("->Result<SecretStatus,String>"),
-                "a command returns a type outside SecretStatus: {signature}"
-            );
-        }
         assert_eq!(
-            signatures.len(),
-            3,
-            "set, status and clear must be inventoried"
+            command_answers(include_str!("secrets.rs")),
+            ["Result<SecretStatus,String>"; 3],
+            "set, status and clear answer with a status alone"
         );
     }
 }

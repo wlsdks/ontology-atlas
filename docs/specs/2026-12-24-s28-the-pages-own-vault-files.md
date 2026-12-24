@@ -505,7 +505,7 @@ failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appe
     took the place of the copies in `turn-engine` and `mcp-server`; the MCP server's own read of the heartbeat
     had the fault too. The page cuts on whole characters through `cutText`. Two readers of files another
     program writes still lose such a line, each shown by a probe: Claude Code's session records with the steps
-    read on, and Improve's reader of the same files.
+    read on, and Improve's reader of the same files. (Both read through the crate since S33 part 2.)
   - The history says how many lines a newer Atlas wrote and how many are damaged, lines of the folder and not
     runs of a schedule. A schedule with no run to show says that one may be missing while either is above none.
   - A recheck runs on no unread history. It reads once more, and stays due while that fails.
@@ -523,6 +523,8 @@ failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appe
   - `vault_agent_work` reads `acp-work.jsonl`. The bell now says when that log was not read, as it does for the
     activity log. The page still writes the log and keeps a newer line by its first bytes, so its own lines
     begin with `v`.
+    Main took the folder's path (`vaultId`) out of the line meanwhile (`7de6d5861e`). A line with it and one without it are
+    one decision, so a write an older build left pending is ended by this one.
   - `vault_collections` reads `library-collections.json` with the judge the MCP server has, so the two
     cannot differ and the test that compared them is gone. Fields this build does not know cross to the page
     and back, and stay through a save. A file past 1 MiB is damaged, where it was a failed read; the screens

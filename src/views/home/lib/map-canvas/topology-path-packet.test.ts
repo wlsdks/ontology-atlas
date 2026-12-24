@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   buildTopologyHealthRepairHref,
   formatTopologyPathAgentPacket,
-  formatTopologyPathMcpCheck,
 } from "./topology-path-packet";
 
 describe("buildTopologyHealthRepairHref", () => {
@@ -12,16 +11,6 @@ describe("buildTopologyHealthRepairHref", () => {
     );
     expect(buildTopologyHealthRepairHref("capabilities/topology-analysis-modes")).toBe(
       "/topology/?p=capability%3Atopology-analysis-modes&workbench=edit",
-    );
-  });
-});
-
-describe("formatTopologyPathMcpCheck", () => {
-  it("formats the single agent-facing path MCP check the path chip copies", () => {
-    expect(
-      formatTopologyPathMcpCheck("domains/views", "capability:topology-analysis-modes"),
-    ).toBe(
-      'query_ontology({"operation":"path","from":"domains/views","to":"capability:topology-analysis-modes","maxHops":5})',
     );
   });
 });

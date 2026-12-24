@@ -22,7 +22,7 @@ import {
   type RailWorkRun,
 } from "@/widgets/app-nav-rail";
 import { AppSettingsMenu } from "@/widgets/app-settings-menu";
-import { useUncommittedCount } from "@/widgets/atlas-git-panel";
+import { useChangedFileCount } from "@/widgets/git-repository";
 import { useArrivingManifest, useDataSourceMode, useLocalVault, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import {
   folderMappingRun,
@@ -38,10 +38,8 @@ import {
   useMeaningProgress,
   useWorkRunSnapshot,
   workCardHoldsSeat,
-  workRuns as workRunStore,
   WorkRunSeat,
 } from "@/features/work-run";
-import { AgentAttentionWatcher } from "@/features/agent-attention";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { contentsOfFolder } from "@/shared/lib/vault-folder/folder-contents";
 import { DESTINATION_ADDRESS, destinationsForVaultShape, EXAMPLE_DESTINATIONS, FOLDER_OPTIONAL_DESTINATIONS, FOLDER_OPTIONAL_RAIL_DESTINATIONS, railDestinationsForVaultShape, type DestinationId } from "@/shared/config/destinations";
@@ -52,6 +50,7 @@ import { VaultSwitchChip } from "@/features/vault-switch";
 import { PickedCodeProjectDialog } from "@/views/first-run";
 import { NewFolderDialog } from "@/widgets/new-folder";
 import { useProjectsDoorAddress } from "@/features/project-data-source";
+import { FeatureSeats } from "./FeatureSeats";
 import { FolderGoneNotice } from "./FolderGoneNotice";
 import { ShellFrame, useShellSetup } from "./ShellFrame";
 import { MapNavigationOverlay } from "./MapNavigationOverlay";
@@ -134,7 +133,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
           <FolderGoneNotice />
           <MeaningRunSeat />
           <WorkRunSeat />
-          <AgentAttentionWatcher runs={workRunStore} />
+          <FeatureSeats />
           <AppUpdateSurface />
         </>
       }
@@ -301,8 +300,8 @@ function AppNavRailSlot() {
   // Only the codebase rail draws Needs you, so only there is its count read.
   const forYouShown = Boolean(vault.manifest) && railDestinations.has("forYou");
   const forYouCount = useForYouCount(forYouShown ? rootPath : null, vault.manifest);
-  // The count the Git screen shows beside Commit, so the tile never counts what git has recorded.
-  const gitDirtyCount = useUncommittedCount(rootPath, vault.manifest);
+  // The whole repository's changed files, which the Git screen's bar and lists count too.
+  const gitDirtyCount = useChangedFileCount(rootPath, vault.manifest);
 
   useOffersLeaveWith(rootPath);
   const toast = useToast();

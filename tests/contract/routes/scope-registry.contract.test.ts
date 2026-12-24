@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -17,7 +17,8 @@ const EXACT_SCOPE_PROVIDERS = [
     "vaultIdentityScope",
     "useVaultIdentityScope",
     "setChangeBaselineScope",
-    "growthProjectKey"
+    "growthProjectKey",
+    "documentDraftScope"
 ] as const;
 /**
  * ⚠️ **`vaultScopeKey()` alone is not a scope.**
@@ -118,11 +119,9 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "atlas.agentActivity.notifications", kind: "storage", scope: "global", note: "notification inbox on/off preference" },
   { key: "atlas.agentActivity.kinds", kind: "storage", scope: "global", note: "muted notification kinds" },
   { key: "atlas.agentActivity.tab", kind: "storage", scope: "global", note: "The bell panel's last tab — a reading preference of this machine, not a fact about any folder" },
-  { key: "atlas.agentAttention.waiting", kind: "storage", scope: "global", file: "src/shared/lib/preferences/agent-activity-preferences.ts", note: "alert when an agent waits for a reply while Atlas is in the background" },
-  { key: "atlas.agentAttention.finished", kind: "storage", scope: "global", file: "src/shared/lib/preferences/agent-activity-preferences.ts", note: "alert when an agent finishes while Atlas is in the background" },
-  { key: "atlas.agentAttention.failed", kind: "storage", scope: "global", file: "src/shared/lib/preferences/agent-activity-preferences.ts", note: "alert when an agent stops on an error while Atlas is in the background" },
-  { key: "atlas.agentAttention.systemNotification", kind: "storage", scope: "global", file: "src/shared/lib/preferences/agent-activity-preferences.ts", note: "deliver background alerts as a system notification" },
-  { key: "atlas.agentAttention.dock", kind: "storage", scope: "global", file: "src/shared/lib/preferences/agent-activity-preferences.ts", note: "deliver background alerts on the Dock or taskbar icon" },
+  { key: "atlas.agentAttention.${setting}", kind: "legacy", scope: "global", file: "src/features/agent-attention/model/attention-switches.ts", note: "The background notices' five choices before the feature had its folder; moved to atlas.feature.agentAttention. at the next start" },
+  { key: "atlas.features.newestVersion", kind: "storage", scope: "global", file: "src/shared/lib/features/retired-feature-keys.ts", note: "The newest app version that has started here; an older one clears no feature's stored choices" },
+  { key: "atlas.features.unlistedSince", kind: "storage", scope: "global", file: "src/shared/lib/features/retired-feature-keys.ts", note: "When each feature that left the list was first missed; its stored choices go 30 days later" },
   { key: "ontology-atlas:agent-defaults:v1", kind: "storage", scope: "global", file: "src/shared/lib/preferences/agent-default-preferences.ts", note: "default agent and model for new conversations and automations on this computer; a folder's last choice still wins" },
   { key: "ontology-atlas:dock-answerer", kind: "storage", scope: "global", file: "src/shared/lib/llm-connection/dock-answerer.ts", note: "who answers in the map's agent dock (coding agent, a vendor key or the local model), chosen in its picker; keys and the local model belong to this computer, not to a folder" },
   { key: "ontology-atlas:agent-defaults-change", kind: "event", scope: "global", file: "src/shared/lib/preferences/agent-default-preferences.ts", note: "Same-tab change of the agent defaults" },
@@ -299,14 +298,17 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
     note: "active tab; same as above",
   },
 
-  // Per-vault content that is **not protected** (see KNOWN_UNPROTECTED below)
   {
     key: "ontology-atlas:docs-vault-editor-draft:",
     kind: "storage",
     scope: "vault-scoped",
+    scopedBy: "documentDraftScope",
     file: "src/entities/docs-vault/lib/editor-text.ts",
-    note: "editor draft; a data-loss path, being fixed by PR #827",
+    provenBy: "src/entities/docs-vault/lib/editor-draft.test.ts",
+    note: "editor draft, by the folder's full path; a shared one would save one project's words into another's file",
   },
+
+  // Per-vault content that is **not protected** (see KNOWN_UNPROTECTED below)
   {
     key: "demo:recent-search-slugs:v1",
     kind: "storage",
@@ -366,12 +368,12 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
  * fails immediately.
  */
 const KNOWN_UNPROTECTED: Record<string, string> = {
-  "ontology-atlas:docs-vault-editor-draft:":
-    "PR #827 is adding the vault scope; it is not yet in the base of this branch (origin/main)",
   "demo:recent-search-slugs:v1":
     "the consumer filters by intersection with the current node, so nothing false shows on screen; low repair priority",
 };
 
+/** A feature in a folder of its own needs no row here: its keys start with this and its id. */
+const FEATURE_KEYS = "atlas.feature.";
 const REPO_ROOT = join(__dirname, "..", "..", "..");
 
 /**
@@ -483,9 +485,25 @@ describe("scope registry: URL query keys", () => {
 describe("scope registry: persisted storage keys", () => {
     it("no key literal in code is missing from the registry", () => {
         const unregistered = [...SCANNED.entries()]
-            .filter(([key]) => !REGISTERED.has(key))
+            .filter(([key]) => !REGISTERED.has(key) && !key.startsWith(FEATURE_KEYS))
             .map(([key, paths]) => `${key}  (${paths.join(", ")})`);
         expect(unregistered, "if you made a new storage key/event, add one line to STORAGE_KEY_REGISTRY").toEqual([]);
+    });
+    /** `clearRetiredFeatureKeys` finds a feature's keys by this start alone, so any other key stays on the disk for good. */
+    it("a feature that stands in one folder stores under its own id there, and nowhere else", () => {
+        const idByFolder = new Map(
+            readdirSync(join(REPO_ROOT, "src/features"))
+                .map((folder) => [folder, join(REPO_ROOT, "src/features", folder, "feature.ts")] as const)
+                .filter(([, file]) => existsSync(file))
+                .map(([folder, file]) => [`src/features/${folder}/`, /\bid: '([A-Za-z]+)'/.exec(readFileSync(file, "utf8"))?.[1]] as const),
+        );
+        const misplaced = [...SCANNED].flatMap(([key, paths]) =>
+            paths.filter((path) => {
+                const id = [...idByFolder].find(([folder]) => path.startsWith(folder))?.[1];
+                const own = id !== undefined && key.startsWith(`${FEATURE_KEYS}${id}.`);
+                return key.startsWith(FEATURE_KEYS) ? !own : id !== undefined && REGISTERED.get(key)?.kind === "storage";
+            }).map((path) => `${key}  (${path})`));
+        expect(misplaced, `name it ${FEATURE_KEYS}<the feature's id>.<name>, in that feature's folder`).toEqual([]);
     });
     it("the registry has no dead line", () => {
         const dead = STORAGE_KEY_REGISTRY.filter((entry) => !SCANNED.has(entry.key)).map((entry) => entry.key);
@@ -562,8 +580,9 @@ describe("scope registry: persisted storage keys", () => {
         }).map((entry) => `${entry.key} (scopedBy=${entry.scopedBy})`);
         expect(wrong).toEqual([]);
     });
-    it("each known but unfixed case is a registered vault-scoped key with a reason", () => {
+    it("each known but unfixed case is a registered vault-scoped key that still has no room for a scope", () => {
         for (const key of Object.keys(KNOWN_UNPROTECTED)) {
+            expect(key.endsWith(":"), `${key} takes a scope now; name its proof in the registry and drop it here`).toBe(false);
             expect(REGISTERED.get(key)?.scope, `${key} must be in the registry as vault-scoped`).toBe("vault-scoped");
             expect(KNOWN_UNPROTECTED[key].length, `${key} has no reason`).toBeGreaterThan(10);
         }

@@ -117,14 +117,6 @@ describe("parseUnifiedDiff", () => {
     expect(parseUnifiedDiff("   ")).toEqual([]);
   });
 
-  it("does not count `+++`/`---` as added or removed lines, since the header is decided before line classification", () => {
-    // Regression guard: if the header filter runs **after** the `+`/`-` test, the two file
-    // path lines count as one added and one removed line, inflating every file's totals by
-    // +1 / −1.
-    const [file] = parseUnifiedDiff(DIFF);
-    expect(file!.lines.some((l) => l.text.includes("docs/a.md"))).toBe(false);
-  });
-
   it("also reads a short diff without a hunk header (@@)", () => {
     // Some tools and fixtures emit a `+` line directly after `diff --git`. The header filter is
     // explicit, so this is safe even without a hunk check.

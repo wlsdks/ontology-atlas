@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { serializeConnectorState } from '@/shared/lib/connectors/connector-record';
+import { createConnectorSetup } from '@/shared/lib/connectors/connector-setup';
+import { createConnectorStore } from '@/shared/lib/connectors/connector-store';
+import { connectorSecretRef } from '@/shared/lib/connectors/tauri-connector-secrets';
 
 import {
   DEFAULT_IMPORT_LIMIT,
@@ -17,6 +19,19 @@ import {
   type ConnectStepState,
   type ImportServiceId,
 } from './import-flow';
+
+/** What the keychain was handed, by its reference; it answers as the native side does. */
+const keychain = vi.hoisted(() => new Map<string, string>());
+vi.mock('@/shared/lib/connectors/tauri-connector-secrets', async (original) => ({
+  ...(await original<typeof import('@/shared/lib/connectors/tauri-connector-secrets')>()),
+  connectorSecretSet: async (secretRef: string, value: string) => {
+    keychain.set(secretRef, value);
+    return { secretRef, stored: true, last4: null };
+  },
+  connectorSecretStatus: async (secretRef: string) => ({ secretRef, stored: keychain.has(secretRef), last4: null }),
+}));
+
+beforeEach(() => keychain.clear());
 
 /** The tile the picker shows for `id`. */
 const importService = (id: ImportServiceId) => IMPORT_SERVICES.find((service) => service.id === id)!;
@@ -70,32 +85,38 @@ describe('the tiles', () => {
 });
 
 describe('what it writes into the folder', () => {
-  it('writes the same descriptor the MCP screen would, switched on', () => {
+  it('writes the same descriptor the MCP screen would, switched off until the token is confirmed', () => {
     const record = importConnector(importService('notion'), { id: 'c1', secretRef })!;
     expect(record).toMatchObject({ transport: 'stdio' });
     expect(record.args.join(' ')).toContain('@notionhq/notion-mcp-server');
     expect(record.env).toEqual([{ name: 'NOTION_TOKEN', secretRef: 'c1:NOTION_TOKEN' }]);
-    /*
-     * Switched on, unlike other connector paths: the person asked to bring documents in, so off
-     * would silently find nothing.
-     */
     expect(record.enabled).toBe(false);
     // And the row still says where it came from, so the folder can be read back later.
     expect(record.origin).toBe('library-import:notion');
   });
 
-  it('never puts a credential in the folder, on any tile', () => {
-    for (const service of IMPORT_SERVICES) {
-      const record = importConnector(service, { id: 'c1', secretRef });
-      if (!record) continue;
-      // The writer is the last place a token can be stopped, and it throws rather than write one.
-      const text = serializeConnectorState({ connectors: [record] });
-      expect(text).not.toMatch(/ntn_|ghp_|github_pat_/);
-      for (const entry of [...record.env, ...record.headers]) {
-        if (entry.secretRef) expect(entry.value).toBeUndefined();
-      }
-    }
-  });
+  it.each(IMPORT_SERVICES.filter((service) => service.connect === 'token').map((service) => service.id))(
+    'keeps the token typed for %s in the keychain and out of every write to the folder',
+    async (id) => {
+      const service = importService(id);
+      const ask = serviceAsk(service);
+      if (ask.kind !== 'token') throw new Error(`${id} asks for no token`);
+      const token = `typed-for-${id}-0123456789`;
+      const writes: string[] = [];
+      const setup = createConnectorSetup(
+        createConnectorStore({ read: async () => writes.at(-1) ?? null, write: async (text) => { writes.push(text); } }),
+        { current: () => true, approved: () => false, approve: () => true },
+      );
+      const inspection = await setup.inspect((draft) => importConnector(service, { id: draft, secretRef: connectorSecretRef })!, ask.name, () => true);
+      if (typeof inspection === 'string') throw new Error(inspection);
+      expect(await setup.save(inspection, ask.name, token, () => true, () => {})).toMatchObject({ ok: true });
+
+      const secretRef = connectorSecretRef(inspection.record.id, ask.name);
+      expect([...keychain]).toEqual([[secretRef, token]]);
+      expect(writes.join('')).not.toContain(token);
+      expect(JSON.parse(writes.at(-1)!).connectors[0].env).toEqual([{ name: ask.name, secretRef }]);
+    },
+  );
 
   it('has nothing to write for the escape hatch', () => {
     expect(importConnector(importService('other'), { id: 'c1', secretRef })).toBeNull();

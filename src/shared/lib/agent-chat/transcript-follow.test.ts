@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  FOLLOWING,
   afterScroll,
   afterUpwardIntent,
   afterWrite,
@@ -144,9 +143,5 @@ describe('showsJump', () => {
     expect(showsJump(reading(3_000), box(3_000))).toBe(true);
     expect(showsJump(following(3_000), box(3_000))).toBe(false);
     expect(showsJump(reading(END), box(END))).toBe(false);
-  });
-
-  it('starts out following', () => {
-    expect(FOLLOWING.following).toBe(true);
   });
 });

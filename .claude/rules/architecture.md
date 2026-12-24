@@ -35,6 +35,9 @@ remaining edges only fall (`same-layer-cross-import-ratchet.contract.test.ts`).
   option or work-order labels (`a1`, `option-b`, `new`, `old`, `v2`) and no
   kind names (`utils`, `helpers`, `common`); a version belongs in a name only
   when it is the version of a data format the code reads or writes.
+- A small feature the shell mounts or Settings shows stands in one folder and
+  one line of `src/features/listed/list.ts`, so it can leave whole: how is
+  `docs/architecture/layers.md` 5.1.
 - Spelling: folders and modules are kebab-case (`acp-session/`,
   `use-acp-session.ts`); a file holding one React component is PascalCase and
   named after it (`AcpChatPanel.tsx`), while `shared/ui` primitives keep
@@ -63,8 +66,7 @@ a vault is chosen, and a selected vault always wins. Server-runtime bans:
   installed app, and the shell chrome and the content must always agree on
   which (`src/shared/lib/navigation/nav-destination.ts`). Never make `/` the
   gateway inside the app: it would tell an app user to download the app.
-- Every link that promises the map points to `/topology`
-  (`map-destination-route.contract.test.ts`).
+- Every link that promises the map points to `/topology`.
 - In-app navigation uses TanStack Router's typed addresses: `Link` from
   `src/shared/ui/routing/link.tsx` (the router's `Link` written from
   `/$locale`, a page load in a plain browser, a pane crossfade) and the

@@ -7,13 +7,13 @@
 
 use crate::blocking::run_blocking;
 use crate::coded_error::coded;
-use crate::llm::http::{Call, Stop, send_text};
-use crate::llm_audit::{self, AuditDraft, AuditOutcome, AuditScope};
+use crate::llm::{EndOfAnswer, LoggedPost, send_with_line};
+use crate::llm_audit::{self, AuditDraft, AuditEnd, AuditPurpose, AuditReservation, AuditScope};
 use crate::secrets::{CLEAR_FAILED, Step, StoredKey, is_cleared, keyring_failure};
 use serde::Serialize;
 use serde_json::Value;
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const SERVICE: &str = "Ontology Atlas";
 const ACCOUNT: &str = "jev-judgment";
@@ -220,7 +220,7 @@ fn judge_with<F>(
     send: F,
 ) -> Result<JevJudgment, String>
 where
-    F: FnOnce(&Call<'_>) -> Result<(u16, String), String>,
+    F: FnOnce(AuditReservation, &LoggedPost<'_>, EndOfAnswer<'_>) -> Result<(u16, String), String>,
 {
     let (claim_chars, evidence_chars) = validate_payload(payload)?;
     let logged_at = llm_audit::now_iso();
@@ -234,7 +234,7 @@ where
             provider: "jev".into(),
             host: HOST.into(),
             model: Some(MODEL.into()),
-            purpose: "judgment".into(),
+            purpose: AuditPurpose::Judgment,
             question: None,
             scope: AuditScope {
                 nodes: vec![],
@@ -254,39 +254,25 @@ where
         ("authorization".to_string(), format!("Bearer {secret}")),
         ("content-type".to_string(), "application/json".to_string()),
     ];
-    let call = Call::post(URL, payload.as_bytes())
-        .headers(&headers)
-        .total(JUDGE_TIMEOUT);
-    let started = Instant::now();
-    let echo = send(&call);
-    let duration_ms = llm_audit::elapsed_ms(started);
-    let (status, body) = match &echo {
-        Ok((status, body)) => (Some(*status), body.as_str()),
-        Err(_) => (None, ""),
+    let post = LoggedPost {
+        url: URL,
+        headers: &headers,
+        body: payload,
+        total: JUDGE_TIMEOUT,
     };
-    let parsed = if status.is_some_and(|s| (200..300).contains(&s)) {
-        Some(parse_answer(body, logged_at))
-    } else {
-        None
-    };
-    llm_audit::record_end(
-        reservation,
-        &AuditOutcome {
-            outcome: if parsed.as_ref().is_some_and(Result::is_ok) {
-                "ok"
-            } else if status.is_some_and(|s| s == 401 || s == 403) {
-                "denied"
+    let mut parsed = None;
+    let (status, _) = send(reservation, &post, &mut |status, body| match status {
+        200..=299 => {
+            let judgment = parsed.insert(parse_answer(body, logged_at.clone()));
+            if judgment.is_ok() {
+                AuditEnd::Ok
             } else {
-                "error"
+                AuditEnd::Error
             }
-            .into(),
-            http_status: status,
-            response_chars: body.chars().count(),
-            duration_ms,
-        },
-        llm_audit::END_WAIT,
-    )?;
-    let (status, _) = echo?;
+        }
+        401 | 403 => AuditEnd::Denied,
+        _ => AuditEnd::Error,
+    })?;
     if !(200..300).contains(&status) {
         return Err(coded("jev-http-failed", status));
     }
@@ -308,22 +294,14 @@ pub fn jev_judge(vault_path: String, payload: String) -> Result<JevJudgment, Str
         if secret.contains(['\r', '\n']) {
             return Err(coded("secret-has-newline", ""));
         }
-        judge_with(&vault, &payload, &secret, send_judgment)
+        judge_with(&vault, &payload, &secret, send_with_line)
     })
-}
-
-/// The judgment's one send.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the app's own send; only the agent turn is held to `send_logged`"
-)]
-fn send_judgment(call: &Call<'_>) -> Result<(u16, String), String> {
-    send_text(call, Stop::Never)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::llm::answer_with_line;
     use std::cell::Cell;
     use std::fs;
 
@@ -385,7 +363,11 @@ mod tests {
             )
             .is_err()
         );
-        assert!(validate_payload(r#"{"model":"jev-latest","state":{"claim":"a","evidence":"b"},"questions":{},"url":"https://elsewhere"}"#).is_err());
+        let extra_field = SAMPLE_REQUEST.replacen('{', r#"{"vault":"all of it","#, 1);
+        assert_eq!(
+            validate_payload(extra_field.trim()),
+            Err(coded("jev-payload-invalid", "unexpected request fields"))
+        );
         let other_model = SAMPLE_REQUEST.replace("jev-latest", "jev-other");
         assert!(validate_payload(other_model.trim()).is_err());
         let extra_state =
@@ -398,27 +380,22 @@ mod tests {
         assert!(validate_payload(&oversized).is_err());
     }
 
-    /// Every command returns a type that cannot hold the key, and the networked one
-    /// is `async`; both attribute spellings are counted so the check cannot go idle.
+    /// Every command answers with a type that cannot hold the key.
     #[test]
-    fn commands_never_hand_the_key_back_and_the_network_one_is_async() {
-        let source = include_str!("jev.rs").replace("\r\n", "\n");
-        let commands: Vec<usize> = source
-            .match_indices("\n#[tauri::command")
-            .map(|(idx, _)| idx)
-            .collect();
-        assert_eq!(commands.len(), 4, "status, set, clear and judge");
-        for idx in commands {
-            let signature = &source[idx..(idx + 400).min(source.len())];
-            assert!(
-                signature.contains("Result<JevSecretStatus, String>")
-                    || signature.contains("Result<JevJudgment, String>"),
-                "a command returns a type outside the allowlist: {signature}"
-            );
-            if signature.contains("pub fn jev_judge(") {
-                assert!(signature.starts_with("\n#[tauri::command(async)]"));
-            }
-        }
+    fn commands_never_hand_the_key_back() {
+        let status = "Result<JevSecretStatus,String>";
+        assert_eq!(
+            crate::secrets::command_answers(include_str!("jev.rs")),
+            [status, status, status, "Result<JevJudgment,String>"]
+        );
+        let saved = JevSecretStatus {
+            stored: true,
+            last4: Some(tail4("sk-the-whole-key")),
+        };
+        assert_eq!(
+            serde_json::to_value(saved).unwrap(),
+            serde_json::json!({ "stored": true, "last4": "-key" })
+        );
     }
 
     #[test]
@@ -444,18 +421,23 @@ mod tests {
         let vault = temp_vault("ok");
         let audit_path = crate::llm_audit::audit_log_path(&vault);
         let sent = Cell::new(false);
-        let judgment = judge_with(&vault, SAMPLE_REQUEST.trim(), "sample-secret", |call| {
-            let reserved = fs::read_to_string(&audit_path).unwrap();
-            assert!(reserved.contains("\"provider\":\"jev\""));
-            assert!(!reserved.contains("\"outcome\""));
-            assert_eq!(call.url, URL);
-            assert!(
-                call.headers
-                    .contains(&("authorization".into(), "Bearer sample-secret".into()))
-            );
-            sent.set(true);
-            Ok((200, OK_ANSWER.into()))
-        })
+        let judgment = judge_with(
+            &vault,
+            SAMPLE_REQUEST.trim(),
+            "sample-secret",
+            |line, post, word| {
+                let reserved = fs::read_to_string(&audit_path).unwrap();
+                assert!(reserved.contains("\"provider\":\"jev\""));
+                assert!(!reserved.contains("\"outcome\""));
+                assert_eq!(post.url, URL);
+                assert!(
+                    post.headers
+                        .contains(&("authorization".into(), "Bearer sample-secret".into()))
+                );
+                sent.set(true);
+                answer_with_line(line, post, word, (200, OK_ANSWER))
+            },
+        )
         .unwrap();
         assert!(sent.get());
         assert_eq!(judgment.choice, "contradicted");
@@ -482,9 +464,12 @@ mod tests {
     #[test]
     fn a_refused_key_is_recorded_as_denied_and_returns_no_judgment() {
         let vault = temp_vault("denied");
-        let result = judge_with(&vault, SAMPLE_REQUEST.trim(), "sample-secret", |_| {
-            Ok((401, "{}".into()))
-        });
+        let result = judge_with(
+            &vault,
+            SAMPLE_REQUEST.trim(),
+            "sample-secret",
+            |line, post, word| answer_with_line(line, post, word, (401, "{}")),
+        );
         assert!(result.unwrap_err().starts_with("jev-http-failed"));
         let line = fs::read_to_string(crate::llm_audit::audit_log_path(&vault)).unwrap();
         assert!(line.contains("\"outcome\":\"denied\""));
@@ -495,10 +480,15 @@ mod tests {
     #[test]
     fn a_sent_judgment_whose_end_is_not_recorded_is_not_called_unsent() {
         let vault = temp_vault("end-lost");
-        let result = judge_with(&vault, SAMPLE_REQUEST.trim(), "sample-secret", |_| {
-            crate::llm_audit::tests::block_the_end(&vault);
-            Ok((200, OK_ANSWER.into()))
-        });
+        let result = judge_with(
+            &vault,
+            SAMPLE_REQUEST.trim(),
+            "sample-secret",
+            |line, post, word| {
+                crate::llm_audit::tests::block_the_end(&vault);
+                answer_with_line(line, post, word, (200, OK_ANSWER))
+            },
+        );
         let failure = result.unwrap_err();
         assert!(failure.starts_with("audit-end-failed: "), "{failure}");
     }
@@ -509,10 +499,15 @@ mod tests {
         // A file where the log's folder must go blocks the record on every platform.
         fs::write(vault.join(".ontology-atlas"), b"not a folder").unwrap();
         let sent = Cell::new(false);
-        let result = judge_with(&vault, SAMPLE_REQUEST.trim(), "sample-secret", |_| {
-            sent.set(true);
-            Ok((200, OK_ANSWER.into()))
-        });
+        let result = judge_with(
+            &vault,
+            SAMPLE_REQUEST.trim(),
+            "sample-secret",
+            |line, post, word| {
+                sent.set(true);
+                answer_with_line(line, post, word, (200, OK_ANSWER))
+            },
+        );
         assert!(result.unwrap_err().starts_with("audit-blocked:"));
         assert!(!sent.get());
         fs::remove_dir_all(&vault).ok();
@@ -522,9 +517,9 @@ mod tests {
     fn an_invalid_request_sends_nothing_and_records_nothing() {
         let vault = temp_vault("invalid");
         let sent = Cell::new(false);
-        let result = judge_with(&vault, "{}", "sample-secret", |_| {
+        let result = judge_with(&vault, "{}", "sample-secret", |line, post, word| {
             sent.set(true);
-            Ok((200, OK_ANSWER.into()))
+            answer_with_line(line, post, word, (200, OK_ANSWER))
         });
         assert!(result.unwrap_err().starts_with("jev-payload-invalid"));
         assert!(!sent.get());

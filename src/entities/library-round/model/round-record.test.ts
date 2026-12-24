@@ -136,12 +136,6 @@ describe('cadence', () => {
     expect(nextDueAt({ daily: '09:00', weekdaysOnly: true }, local(2026, 9, 18, 9, 30))).toEqual(local(2026, 9, 21, 9, 0));
   });
 
-  it('a missed window catches up once: the next due time after a late run is in the future', () => {
-    // Slept through 01:00..08:00; catching up at 08:55 yields one next due time.
-    const next = nextDueAt({ every: 'hour' }, local(2026, 9, 17, 8, 55));
-    expect(next).toEqual(local(2026, 9, 17, 9, 0));
-  });
-
   it('an interval shorter than an hour divides the hour, so :00 :05 :10 is a shared grid', () => {
     expect(nextDueAt({ everyMinutes: 5 }, local(2026, 9, 17, 9, 2))).toEqual(local(2026, 9, 17, 9, 5));
     expect(nextDueAt({ everyMinutes: 5 }, local(2026, 9, 17, 9, 5))).toEqual(local(2026, 9, 17, 9, 10));

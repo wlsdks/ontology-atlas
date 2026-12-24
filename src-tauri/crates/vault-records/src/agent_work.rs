@@ -192,7 +192,6 @@ fn applied_without_review(line: &Fields) -> Option<bool> {
 
 #[derive(PartialEq, Eq, Hash)]
 struct Origin {
-    vault: String,
     session_generation: u64,
     session: String,
     turn: String,
@@ -201,13 +200,17 @@ struct Origin {
     tool_call: String,
 }
 
+/// A line written before 2026-12-24 names the path of its folder in `vaultId`. A decision can have one
+/// such line and one without, so the path is checked and is no part of which decision it is.
 fn origin(mut origin: Fields) -> Option<Origin> {
+    if origin.get("vaultId").is_some() {
+        origin.trimmed("vaultId")?;
+    }
     let request = match origin.get("requestId")? {
         request @ (Value::String(_) | Value::Number(_)) => request.to_string(),
         _ => return None,
     };
     Some(Origin {
-        vault: origin.trimmed("vaultId")?,
         session_generation: origin.whole_number("sessionGeneration")?,
         session: origin.trimmed("sessionId")?,
         turn: origin.trimmed("userEventId")?,

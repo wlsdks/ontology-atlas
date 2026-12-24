@@ -1,6 +1,8 @@
 import { answerSourceText } from "./answer-source-text";
 import { type CompileTurnName, installCompileTurnPlayer } from "../helpers/compile-turn-player";
+import { boardAnswer } from "../helpers/work-status-answers";
 import { answerFlatLayouts } from "./fake-layout-command";
+import { fakeOperations } from "./fake-operations";
 import { serveOpenFolderFromReads } from "./fake-open-folder";
 import { answerNameSearchCommands } from "./fake-name-search-commands";
 import type { Page } from "@playwright/test";
@@ -291,6 +293,8 @@ export async function installLibraryWorkHarness(
      * drive the permission card, which an in-vault Markdown write skips once undo is ready.
      */
     askBeforeEveryWrite?: boolean;
+    /** Where Rust places a file the agent asks for; `ask`, as for one outside the folder, unless a spec says otherwise. */
+    pathVerdict?: 'allow-inside-vault' | 'ask';
     runtimeId?: LibraryWorkRuntimeId;
     /**
      * Detect every one of these runtimes instead of the one `runtimeId` names. Two or more turn
@@ -337,7 +341,7 @@ export async function installLibraryWorkHarness(
   const modes = options.modes ?? [{ id: "default", name: "Default" }];
   const currentModeId = options.currentModeId ?? modes[0]?.id ?? "default";
   await page.addInitScript(
-    ({ initialFiles, initialScenario, vaultRoot, runtimes, modes, currentModeId, architecturePage, permissionFile, permissionText, permissionInput, permissionKind, permissionCommand, permissionNamesFolder, writeMode, filePermission, writesNow, askBeforeEveryWrite, mcpBinary, localTurn, storedKeys, pastSessions, listsConversations, slashCommands, startError, vectors }) => {
+    ({ initialFiles, initialScenario, vaultRoot, runtimes, modes, currentModeId, architecturePage, permissionFile, permissionText, permissionInput, permissionKind, permissionCommand, permissionNamesFolder, writeMode, filePermission, writesNow, askBeforeEveryWrite, pathVerdict, mcpBinary, localTurn, storedKeys, pastSessions, listsConversations, slashCommands, startError, vectors }) => {
       const fixtureWindow = window as unknown as HarnessWindow;
       const record = (value: unknown): JsonRecord | null => typeof value === "object" && value !== null && !Array.isArray(value)
         ? value as JsonRecord
@@ -581,7 +585,7 @@ export async function installLibraryWorkHarness(
         if (command === "agent_undo_tracks") return Promise.resolve((args.paths as unknown[]).map(() => true));
         if (command === "agent_undo_changes") return Promise.resolve({ conversationId: args.conversationId, groups: [], unrecorded: false });
         if (command === "acp_send") { try { const message: unknown = JSON.parse(String(args.line ?? "")); const parsed = record(message); if (parsed) handleClientMessage(parsed); } catch {} return Promise.resolve(null); }
-        if (command === "acp_permission_verdict") return Promise.resolve("ask");
+        if (command === "acp_permission_verdict") return Promise.resolve(pathVerdict);
         if (command.startsWith("vault_vectors_") && vectors.refuse.includes(command)) return Promise.reject(new Error(`${command} refused`));
         if (command === "vault_vectors_probe") return new Promise((resolve) => window.setTimeout(() => resolve(currentProbe), vectors.probeDelayMs));
         const stopRunning = () => {
@@ -672,8 +676,6 @@ export async function installLibraryWorkHarness(
           emit("vault-changed", {});
           return Promise.resolve(null);
         }
-        // The folder is in no Git repository, so it has no sessions to list.
-        if (command === "work_status_read") return Promise.resolve({ status: "not-repository", root: "", repository: "", host: null, baseBranch: null, agentProcessesRead: { kind: "known" }, loadRead: { kind: "known" }, worktrees: [] });
         return Promise.reject(new Error(`no stub for ${command}`));
       };
       fixtureWindow.isTauri = true;
@@ -696,8 +698,10 @@ export async function installLibraryWorkHarness(
         window.setTimeout(tick, 0);
       }, vectorStream: () => ({ ...vectorStreamProgress }), setVectorFound: (found: VectorFound) => { currentFound = found; }, snapshot: () => ({ files: { ...files }, writes: [...writes], calls: [...calls], rustReads: [...rustReads], events: [...events], scenario: initialScenario }) };
     },
-    { initialFiles: options.files ?? VAULT_FILES, initialScenario: scenario, vaultRoot: VAULT_ROOT, runtimes, modes, currentModeId, architecturePage: ARCHITECTURE_PAGE, permissionFile: options.permissionFile, permissionText: options.permissionText, permissionInput: options.permissionInput, permissionKind: options.permissionKind ?? 'wiki', permissionCommand: options.permissionCommand, permissionNamesFolder: options.permissionNamesFolder ?? true, writeMode: options.writeMode ?? 'ask', filePermission: options.filePermission ?? false, writesNow: options.writesNow ?? false, askBeforeEveryWrite: options.askBeforeEveryWrite ?? true, mcpBinary: LIBRARY_WORK_MCP_BINARY, localTurn: options.localTurn, storedKeys: [...(options.storedKeys ?? [])], pastSessions: options.pastSessions ?? [], listsConversations: options.listsConversations ?? false, slashCommands: options.slashCommands ?? [], startError: options.startError, vectors: { probe: options.vectors?.probe ?? { ...LIBRARY_VECTOR_PROBE, runner: null }, status: options.vectors?.status ?? LIBRARY_VECTOR_SCRIPT.notSetUp, found: options.vectors?.found ?? { ...LIBRARY_VECTOR_FOUND, state: "notReady", hits: [], staleDropped: 0, filesReady: 0, filesTotal: 0 }, refuse: [...(options.vectors?.refuse ?? [])], probeDelayMs: options.vectors?.probeDelayMs ?? 0, foundByQuestion: options.vectors?.foundByQuestion ?? {}, searchDelayMs: options.vectors?.searchDelayMs ?? 0, modelReady: options.vectors?.modelReady ?? ((options.vectors?.probe?.builtin.onDisk ?? false) || ((options.vectors?.status?.filesDone ?? 0) > 0 && options.vectors?.status?.failure !== "modelGone")) } },
+    { initialFiles: options.files ?? VAULT_FILES, initialScenario: scenario, vaultRoot: VAULT_ROOT, runtimes, modes, currentModeId, architecturePage: ARCHITECTURE_PAGE, permissionFile: options.permissionFile, permissionText: options.permissionText, permissionInput: options.permissionInput, permissionKind: options.permissionKind ?? 'wiki', permissionCommand: options.permissionCommand, permissionNamesFolder: options.permissionNamesFolder ?? true, writeMode: options.writeMode ?? 'ask', filePermission: options.filePermission ?? false, writesNow: options.writesNow ?? false, askBeforeEveryWrite: options.askBeforeEveryWrite ?? true, pathVerdict: options.pathVerdict ?? 'ask', mcpBinary: LIBRARY_WORK_MCP_BINARY, localTurn: options.localTurn, storedKeys: [...(options.storedKeys ?? [])], pastSessions: options.pastSessions ?? [], listsConversations: options.listsConversations ?? false, slashCommands: options.slashCommands ?? [], startError: options.startError, vectors: { probe: options.vectors?.probe ?? { ...LIBRARY_VECTOR_PROBE, runner: null }, status: options.vectors?.status ?? LIBRARY_VECTOR_SCRIPT.notSetUp, found: options.vectors?.found ?? { ...LIBRARY_VECTOR_FOUND, state: "notReady", hits: [], staleDropped: 0, filesReady: 0, filesTotal: 0 }, refuse: [...(options.vectors?.refuse ?? [])], probeDelayMs: options.vectors?.probeDelayMs ?? 0, foundByQuestion: options.vectors?.foundByQuestion ?? {}, searchDelayMs: options.vectors?.searchDelayMs ?? 0, modelReady: options.vectors?.modelReady ?? ((options.vectors?.probe?.builtin.onDisk ?? false) || ((options.vectors?.status?.filesDone ?? 0) > 0 && options.vectors?.status?.failure !== "modelGone")) } },
   );
+  // The folder is in no Git repository, so it has no sessions to list.
+  await fakeOperations(page, { work_status_read: () => boardAnswer({ status: "not-repository", root: "", repository: "", baseBranch: null }) });
   if (options.localTurn) await installCompileTurnPlayer(page, options.localTurn);
   await answerSourceText(page);
   await answerFlatLayouts(page);

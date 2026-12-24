@@ -378,5 +378,25 @@
       }
     ],
     "why": "It never reaches the page: the page's transport hands a name the catalogue does not hold to the old command list, and a name neither knows becomes `bridge-broken`."
+  },
+  "folder-list-not-read": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/features/vault-switch/model/use-removal-notes.ts",
+        "sentence": "settingsFolder.recentForgetUnchecked"
+      }
+    ],
+    "why": "The launch still reads its folder permissions, and the question cannot say what goes; the removal stays the person's choice and says its own failure."
+  },
+  "folder-list-unreadable": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/features/vault-switch/model/use-removal-notes.ts",
+        "sentence": "settingsFolder.recentForgetUnchecked"
+      }
+    ],
+    "why": "The saved folder permissions could not be read, so the question cannot say what goes; the removal reads them again and says its own failure."
   }
 }

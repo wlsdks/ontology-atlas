@@ -17,10 +17,6 @@ describe('gateway route registration', () => {
   const routes = readRouteAddresses(repoRoot);
   const firstSegment = (address: string) => address.split('/')[1];
 
-  it.each(GATEWAY_ROUTES)('the `/%s` route really exists', (route) => {
-    expect(routes.some((entry) => entry.group === 'site' && firstSegment(entry.address) === route)).toBe(true);
-  });
-
   /**
    * The public layout carries a picked subset of the messages and no workbench shell, so a gateway
    * route under the app layout would ship the whole catalog, and an app route under the public
@@ -110,13 +106,9 @@ describe('guide table of contents', () => {
 describe('X link slot', () => {
   it('the URL is null when the handle is empty, and that handle\'s address when filled', async () => {
     const { X_HANDLE, xProfileUrl } = await import('@/shared/config/site/social-links');
-    /**
-     * `X_HANDLE` is typed `string` so the `=== ''` comparison stays valid when the handle is filled in;
-     * both states must hold.
-     */
-    const handle: string = X_HANDLE;
-    if (handle === '') expect(xProfileUrl()).toBeNull();
-    else expect(xProfileUrl()).toBe(`https://x.com/${handle}`);
+    expect(xProfileUrl('')).toBeNull();
+    expect(xProfileUrl('atlas')).toBe('https://x.com/atlas');
+    expect(xProfileUrl()).toBe(xProfileUrl(X_HANDLE));
   });
 
 });

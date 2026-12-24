@@ -27,8 +27,9 @@ written over it from memory.
 
 ## What it saved
 
-Not measured. When Atlas's files were first listed, 38 had no test with a newer version. With the
-last pull request below, seven are left, each waiting for a named slice.
+Not measured. When Atlas's files were first listed, 38 had no test with a newer version. With
+pull request #5056 seven were left, and [three reads](the-run-history-is-read-in-rust.md) later four are, each
+waiting for a named slice.
 
 ## What we compared it with
 

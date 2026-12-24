@@ -5,6 +5,7 @@ import { createTranslator } from "use-intl";
 import { roundFingerprint, type MapCheckSchedule } from "../../src/entities/library-round/model/round-record";
 import type { MapCheckFinding, MapCheckResult } from "../../src/shared/lib/automations/tauri-map-check";
 import { MACHINE_APPROVALS_STORAGE_KEY, serializeApprovals } from "../../src/shared/lib/connectors/machine-approvals-format";
+import type { AnswerOf, OperationFakes } from "../helpers/fake-operations";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { installDesktopBridge } from "./rounds-desktop-bridge";
 
@@ -83,7 +84,14 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
     const moved = { [stalePath]: dated("2026-12-10T09:00:00.000Z") };
     const history = { documents: moved, cited: moved, others: dated("2026-11-01T09:00:00.000Z") };
     const base = stub.__TAURI_INTERNALS__.invoke;
+    const reads: OperationFakes = {
+      vault_finished_check: async (input) => {
+        if (state.holdResult) await held();
+        return (await base("vault_finished_check", input)) as AnswerOf<"vault_finished_check">;
+      },
+    };
     stub.__TAURI_INTERNALS__.invoke = async (command, args = {}) => {
+      if (Object.hasOwn(reads, command)) return (reads as Record<string, (input: unknown) => Promise<unknown>>)[command]!(args);
       switch (command) {
         case "git_recheck_state":
           return {
@@ -119,9 +127,6 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
           if (state.hold) await held();
           if (state.failure) throw state.failure;
           return state.answer;
-        case "vault_finished_check":
-          if (state.holdResult) await held();
-          return base(command, args);
         case "write_vault_text_file":
           if (state.refuseResult && args.relativePath === ".ontology-atlas/map-check-result.json") throw new Error("denied");
           return base(command, args);

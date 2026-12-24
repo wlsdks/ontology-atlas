@@ -39,11 +39,7 @@ fn a_status_runs_no_filter_a_submodule_names_nor_one_named_since_the_last_status
             .unwrap();
         assert!(out.status.success(), "git {args:?}");
     };
-    git_in_nested(&["init", "-q", "-b", "main"]);
-    git_in_nested(&["config", "user.email", "test@example.invalid"]);
-    git_in_nested(&["config", "user.name", "atlas test"]);
-    git_in_nested(&["config", "commit.gpgsign", "false"]);
-    git_in_nested(&["config", "core.autocrlf", "false"]);
+    test_git_settings::repository(&nested, &test_git_settings::TESTER);
     fs::write(nested.join(".gitattributes"), "*.md filter=evil\n").unwrap();
     fs::write(nested.join("note.md"), "note\n").unwrap();
     git_in_nested(&["add", "."]);
@@ -105,16 +101,26 @@ fn status_tells_no_remote_from_a_branch_never_sent_from_a_detached_head() {
     assert_eq!(status.head_short_hash.as_deref(), Some(head.as_str()));
 }
 
-/// Each of these would otherwise be shown as an answer: no branch to follow, no remote, no merge
-/// left open.
+/// Each of these would otherwise be shown as an answer: no branch to follow, nothing to push or pull,
+/// no remote, no merge left open.
 #[cfg(unix)]
 #[test]
 fn a_status_git_never_finishes_answering_is_an_error_and_not_an_empty_answer() {
     let scratch = Scratch::new("status-unanswered");
     scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    // What Atlas reads off a branch's own file it does not ask of Git.
+    scratch.git(&["pack-refs", "--all"]);
     let programs = scratch.work.join(".git/stand-ins");
     std::fs::create_dir_all(&programs).unwrap();
-    for argument in ["@{u}", "get-url", "MERGE_HEAD", "symbolic-ref"] {
+    for argument in [
+        // First, as its answer is kept once Git gave it.
+        "--absolute-git-dir",
+        "@{u}",
+        "HEAD...@{upstream}",
+        "get-url",
+        "symbolic-ref",
+    ] {
         crate::test_git::stand_in::git_that_never_finishes(&programs, argument);
         let _installed =
             crate::test_git::stand_in::install(&programs, std::time::Duration::from_secs(2));
@@ -152,6 +158,49 @@ fn status_names_a_merge_git_stopped_in_the_middle_of() {
 
     scratch.git(&["merge", "--abort"]);
     assert_eq!(git_status(scratch.vault()).unwrap().operation, None);
+}
+
+#[test]
+fn status_names_every_other_act_git_stops_in() {
+    let scratch = Scratch::new("status-stopped");
+    scratch.git(&["checkout", "-q", "-b", "side"]);
+    scratch.commit("one.md", "side");
+    let mailed = scratch.git(&["format-patch", "-1", "--output-directory", ".git/mailed"]);
+    scratch.git(&["checkout", "-q", "main"]);
+    scratch.commit("one.md", "main");
+    scratch.commit("one.md", "main again");
+
+    let acts: [(&str, &[&str], &[&str]); 5] = [
+        (
+            "cherry-pick",
+            &["cherry-pick", "side"],
+            &["cherry-pick", "--abort"],
+        ),
+        (
+            "revert",
+            &["revert", "--no-edit", "HEAD~1"],
+            &["revert", "--abort"],
+        ),
+        ("rebase", &["rebase", "side"], &["rebase", "--abort"]),
+        ("patches", &["am", "-3", &mailed], &["am", "--abort"]),
+        ("bisect", &["bisect", "start"], &["bisect", "reset"]),
+    ];
+    for (name, stop, end) in acts {
+        // Every act but the bisect stops on the conflict, which Git answers with a failure.
+        std::process::Command::new("git")
+            .args(stop)
+            .current_dir(&scratch.work)
+            .output()
+            .unwrap();
+        assert_eq!(
+            git_status(scratch.vault()).unwrap().operation,
+            Some(name),
+            "git {}",
+            stop.join(" ")
+        );
+        scratch.git(end);
+        assert_eq!(git_status(scratch.vault()).unwrap().operation, None);
+    }
 }
 
 #[test]

@@ -3,7 +3,8 @@ import { vi } from 'vitest';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import type { SaveOver } from '@/shared/lib/vault-folder/native-vault/vault-edit-protocol';
 
-import { analysesAnswer, isRecordFetch, RECORD_FILES, recordAnswer } from '../../scripts/design/look/source-text-program.mjs';
+import { invokeOf, type OperationFakes } from './fake-operations';
+import { recordFakes } from './record-fakes';
 import { saveConflict } from './save-conflict';
 import { askTextCommand } from './text-commands';
 
@@ -33,7 +34,8 @@ const ROOT = '/vault';
 const COLLECTIONS = '.ontology-atlas/library-collections.json';
 const MIB = 1024 * 1024;
 
-export function openAppDisk(files: Record<string, string | Uint8Array> = {}): AppDisk {
+/** `fakes` answers an operation in place of the record the folder holds. */
+export function openAppDisk(files: Record<string, string | Uint8Array> = {}, fakes: OperationFakes = {}): AppDisk {
   const held = new Map<string, { bytes: Uint8Array; modifiedMs: number }>();
   let clock = 1_790_000_000_000;
   const write = (path: string, content: string | Uint8Array, sameTick = false) => {
@@ -55,11 +57,6 @@ export function openAppDisk(files: Record<string, string | Uint8Array> = {}): Ap
 
   const answer = (command: string, path: string, args: Record<string, unknown>): unknown => {
     const file = held.get(path) ?? null;
-    if (isRecordFetch(command)) {
-      const record = held.get(RECORD_FILES[command]);
-      return recordAnswer(command, record && new TextDecoder().decode(record.bytes));
-    }
-    if (command === 'vault_analyses') return analysesAnswer([...held].map(([held, { bytes }]) => [held, new TextDecoder().decode(bytes)]));
     switch (command) {
       case 'vault_path_exists':
         return args.kind === 'directory' ? isFolder(path) : file !== null;
@@ -120,11 +117,16 @@ export function openAppDisk(files: Record<string, string | Uint8Array> = {}): Ap
         throw new Error(`unexpected command: ${command}`);
     }
   };
+  const recordText = (path: string) => {
+    const file = held.get(path);
+    return file && new TextDecoder().decode(file.bytes);
+  };
+  const reads = invokeOf({ ...recordFakes(recordText, () => held.keys()), ...fakes }, (command, args) => answer(command, String((args as { relativePath?: string }).relativePath ?? ''), args as Record<string, unknown>));
   const invoke = async (command: string, args: Record<string, unknown> = {}) => {
     const path = String(args.relativePath ?? '');
     hook?.({ command, path });
     calls.push({ command, path, args });
-    return answer(command, path, args);
+    return reads(command, args);
   };
   if (typeof window === 'undefined') vi.stubGlobal('window', globalThis);
   vi.stubGlobal('isTauri', true);

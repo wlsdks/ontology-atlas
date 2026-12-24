@@ -29,7 +29,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use crate::coded_error::coded;
-use crate::llm::agent_turn::protocol::ApplyHeldReply;
+use crate::llm::ApplyHeldReply;
 use crate::llm_audit::{AuditToolReply, sha256_hex};
 use crate::vault::opened_project::{plainly_spelled, project_root};
 

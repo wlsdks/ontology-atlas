@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bundledSamples } from '@/entities/docs-vault';
 import { mapSummaryOf } from '@/tests/helpers/ontology-through-rust';
@@ -12,6 +12,7 @@ interface MockVault {
   open: ReturnType<typeof vi.fn>;
   openRecent: ReturnType<typeof vi.fn>;
   forgetRecent: ReturnType<typeof vi.fn>;
+  tellRemovals: ReturnType<typeof vi.fn>;
   scaffoldOntology: ReturnType<typeof vi.fn>;
   /** Empty by default, so the first-run cases see no launch chooser list. */
   recentVaults: unknown[];
@@ -95,6 +96,7 @@ function makeVault(): MockVault {
     open: vi.fn(async () => NOT_OPENED),
     openRecent: vi.fn(async () => NOT_OPENED),
     forgetRecent: vi.fn(async () => undefined),
+    tellRemovals: vi.fn(async (removals: readonly unknown[]) => ({ removals: removals.map(() => ({ maps: [], codeFolders: [], unchecked: false })), unlisted: 0, undoLeft: false })),
     scaffoldOntology: vi.fn(async () => ({ created: 8, skipped: 0 })),
     recentVaults: [],
     awaitingVaultChoice: false,
@@ -194,6 +196,7 @@ describe('FirstRunPage', () => {
       await waitFor(() => {
         expect(mocks.vault.openRecent).toHaveBeenCalledWith(
           expect.objectContaining({ desktopRootPath: '/Users/me/dev/shop/atlas' }),
+          { picked: '/Users/me/dev/shop' },
         );
       });
       expect(tauriFsMocks.ensureTauriChildDirectory).toHaveBeenCalledWith('/Users/me/dev/shop', 'atlas');
@@ -756,7 +759,7 @@ describe('FirstRunPage', () => {
     const pressForget = async (index: number) => {
       const forget = (await screen.findAllByTestId('recent-vault-forget'))[index];
       const now = vi.spyOn(Date, 'now').mockImplementation(() => (clock += 1000));
-      fireEvent.click(forget);
+      await act(async () => { fireEvent.click(forget); });
       fireEvent.click(forget);
       now.mockRestore();
     };

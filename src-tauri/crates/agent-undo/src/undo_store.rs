@@ -42,7 +42,7 @@ pub use answers::{
     TurnBegun, UndoOutcome,
 };
 use kept_files::{RecordedRoot, prune_other_scans, read_scan, write_scan};
-pub use removal::MarkedStore;
+pub use removal::{EveryMark, MarkedBy, MarkedStore};
 use removal::{Removal, delete_store};
 use state::{
     Guard, NotedWrite, OpenTurn, PersonVersion, PersonWriteRunning, Rescanned, ScanRunning,
@@ -423,7 +423,7 @@ impl UndoStore {
             .open
             .as_ref()
             .is_none_or(|open| open.conversation_id == conversation_id);
-        if matches!(state.removal, Removal::Store) && is_ended {
+        if is_ended && (matches!(state.removal, Removal::Store) || self.is_cleared()?) {
             delete_store(&self.dir, &cell, state)?;
             return self.begin_turn(conversation_id, writes_through_app);
         }

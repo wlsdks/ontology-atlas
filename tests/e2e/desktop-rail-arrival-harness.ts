@@ -14,6 +14,9 @@ import {
 } from "./source-discovery-rules";
 import type { DiscoverySkipReason } from "../../src/shared/lib/vault-folder/native-vault/source-discovery-protocol";
 import type { NoteVaultPick, NoteVaultScan } from "../../src/shared/lib/vault-folder/native-vault/note-vault-protocol";
+import type { Analyses, SentLog } from "../../src/shared/contract/vault";
+import type { Failed } from "../../src/shared/lib/atlas-client/call";
+import type { OperationFakes } from "../helpers/fake-operations";
 import { FIXTURE_VAULT } from "./fixture-vault";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
@@ -25,6 +28,15 @@ import { NAME_SEARCH_COMMANDS, serveFakeNameSearch, type FakeNameSearchWindow } 
 import { serveFakeSynthFolder, type FakeSynthFolderWindow } from "./fake-synth-folder";
 import { serveFakeOpenFolder, type FakeFolderFile, type FakeOpenFolderWindow } from "./fake-open-folder";
 import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-protocol";
+
+const recordedByRust = (command: string) =>
+  JSON.parse(readFileSync(path.join(process.cwd(), "tests/fixtures/git-screen", `${command}.json`), "utf8"));
+
+/** Git's answers as Rust recorded them (`src-tauri/src/git/tests/`). */
+const GIT_RECORDED = {
+  incoming: recordedByRust("git_incoming")[0].answer as Record<string, unknown>,
+  repositoryChanges: recordedByRust("git_repository_changes") as { state: string; answer: { total: number } | null }[],
+};
 
 /**
  * The faked app runtime: the installed app's native bridge (`window.__TAURI_INTERNALS__`) answered
@@ -219,6 +231,10 @@ export interface StubPathChange {
 }
 
 export interface DesktopRuntimeOptions {
+  /** What taking each folder, by its path, off the list takes with it; a folder left out takes nothing more. */
+  removalTakes?: Record<string, { maps?: string[]; codeFolders?: string[] }>;
+  /** Folders the app may read that no row shows, or `null` when it cannot tell; default 0. */
+  unlistedGrants?: number | null;
   /**
    * Milliseconds each native answer waits, 0 by default. `NATIVE_LATENCY_MS` for a spec whose
    * verdict depends on the frames between an ask and its answer; see its comment.
@@ -372,7 +388,7 @@ export async function installDesktopRailRuntime(
   await page.addInitScript(
     (input: {
       root: string;
-      recordFiles: Record<string, string>;
+      recordFiles: typeof RECORD_FILES;
       latency: number;
       files: Record<string, string>;
       commits: unknown[];
@@ -381,6 +397,7 @@ export async function installDesktopRailRuntime(
       documentDiffs?: Record<string, string>;
       scopeHistoryByPath?: boolean;
       gitStatus?: Record<string, unknown>;
+      gitRecorded: typeof GIT_RECORDED;
       gitDiffSummary: { summary: string; counts: Record<string, number> };
       runtimeResponses?: { fast: unknown[]; probed: unknown[] };
       gitPathChanges?: Record<string, { exists: boolean; isDir: boolean; lastChangedAt: string | null }>;
@@ -393,6 +410,8 @@ export async function installDesktopRailRuntime(
       writable?: boolean;
       folders?: Record<string, Record<string, string>>;
       ungrantedFolders?: string[];
+      removalTakes?: DesktopRuntimeOptions['removalTakes'];
+      unlistedGrants?: number | null;
       vaultPick: string | null;
       externalFiles?: Record<string, string | { bytes: number[] }>;
       binaryFiles?: Record<string, number[]>;
@@ -929,6 +948,12 @@ export async function installDesktopRailRuntime(
         stagedOutsideVault: [],
         ...(input.gitStatus ?? {}),
       };
+      /** The recorded list of changed files whose repository stands as this `git_status` says. */
+      const recordedChanges = () => {
+        const { operation, detached } = status as { operation?: string | null; detached?: boolean };
+        const state = operation ?? (detached ? "no branch" : status.changedCount > 0 ? "every kind" : "nothing changed");
+        return input.gitRecorded.repositoryChanges.find((recorded) => recorded.state === state)!.answer!;
+      };
 
       /**
        * The editor's saves, made by the app's own Rust (`site-data serve`, `serve/vault_edit.rs`):
@@ -1007,7 +1032,44 @@ export async function installDesktopRailRuntime(
         });
       };
 
+      /** One log of a vault, read by the app's own Rust code from the file this page holds. */
+      const readLog = async <Log>(command: keyof OperationFakes, vaultPath: string, path: string, whenAbsent: Log): Promise<Log | { refused: Failed<"vault-root-not-granted" | "vault-missing"> }> => {
+        if ((input.ungrantedFolders ?? []).includes(vaultPath)) return { refused: { code: "vault-root-not-granted", class: "not-allowed", retry: { kind: "never" } } };
+        const vault = servedAt(vaultPath);
+        if (!vault) return { refused: { code: "vault-missing", class: "outside", retry: { kind: "ask" } } };
+        if (!(path in vault.files)) return whenAbsent;
+        const answered = await (window as unknown as { __readSourceText: ReadSourceText }).__readSourceText({ command, content: vault.files[path] });
+        return ("ok" in answered ? answered.ok : { refused: answered.error }) as Log;
+      };
+      const records: OperationFakes = Object.fromEntries((Object.keys(input.recordFiles) as (keyof typeof RECORD_FILES)[])
+        .map((command) => [command, ({ vaultPath }: { vaultPath: string }) => readLog(command, vaultPath, input.recordFiles[command], { kind: "absent" })]));
+      const operations: OperationFakes = {
+        ...records,
+        vault_analyses: async ({ vaultPath }) => {
+          const vault = servedAt(vaultPath);
+          if (!vault) return { refused: { code: "vault-missing", class: "outside", retry: { kind: "ask" } } };
+          const archive = ".ontology-atlas/analyses/";
+          const files = Object.fromEntries(Object.entries(vault.files).flatMap(([path, text]) => (path.startsWith(archive) ? [[path.slice(archive.length), text]] : [])));
+          const answered = await (window as unknown as { __readSourceText: ReadSourceText }).__readSourceText({ command: "vault_analyses", files });
+          return ("ok" in answered ? answered.ok : { refused: answered.error }) as Analyses;
+        },
+        vault_removals_told: ({ removals }) => {
+          const takes = input.removalTakes ?? {};
+          const unionOf = (removed: string[], field: "maps" | "codeFolders") => [...new Set(removed.flatMap((path) => takes[path]?.[field] ?? []))].filter((path) => !removed.includes(path));
+          return {
+            removals: removals.map((removed) => ({ maps: unionOf(removed, "maps"), codeFolders: unionOf(removed, "codeFolders"), unchecked: false })),
+            unlisted: input.unlistedGrants === undefined ? 0 : input.unlistedGrants,
+            undoLeft: false,
+          };
+        },
+        vault_sent_log: ({ vaultPath }) => readLog<SentLog>("vault_sent_log", vaultPath, AUDIT, { rows: [], total: 0, newer: 0, damaged: 0 }),
+      };
+
       const answer = (command: string, args: Record<string, unknown>): Promise<unknown> | null => {
+        if (Object.hasOwn(operations, command)) {
+          return (operations as Record<string, (input: unknown) => Promise<object>>)[command]!(args)
+            .then((said) => ("refused" in said ? Promise.reject(said.refused) : slow(said)));
+        }
         /** The folder a command works in; `null` when it names one that is not served (strict mode). */
         const target: Folder | null =
           folders.get(folderRootOf(args)) ?? (strictRoots && typeof args.rootPath === "string" ? null : (folders.get(root) as Folder));
@@ -1056,6 +1118,19 @@ export async function installDesktopRailRuntime(
             return slow({ installed: true, version: "git version 2.49.0", path: "/usr/bin/git" });
           case "git_status":
             return slow(status);
+          case "git_incoming":
+            return slow({
+              ...input.gitRecorded.incoming,
+              ...(status.behind ? {} : { commits: [], shared: [] }),
+              upstream: status.upstream,
+              lastCheck: status.upstream ? Date.now() - 12 * 60_000 : null,
+              total: status.behind,
+              inFolder: status.behind,
+            });
+          case "git_changed_file_count":
+            return slow(recordedChanges().total);
+          case "git_repository_changes":
+            return slow(recordedChanges());
           case "git_history": {
             const path = typeof args.path === "string" ? args.path : null;
             if (!path || !input.scopeHistoryByPath) return slow(commits);
@@ -1226,26 +1301,6 @@ export async function installDesktopRailRuntime(
               });
               return "ok" in answered ? slow(answered.ok) : Promise.reject(answered.error);
             });
-          }
-          case "vault_analyses": {
-            const vault = servedAt(String(args.vaultPath));
-            if (!vault) return Promise.reject({ code: "vault-missing", class: "outside", retry: { kind: "ask" } });
-            const archive = ".ontology-atlas/analyses/";
-            const files = Object.fromEntries(Object.entries(vault.files).flatMap(([path, text]) => (path.startsWith(archive) ? [[path.slice(archive.length), text]] : [])));
-            return (window as unknown as { __readSourceText: ReadSourceText })
-              .__readSourceText({ command, files })
-              .then((answered) => ("ok" in answered ? slow(answered.ok) : Promise.reject(answered.error)));
-          }
-          case command in input.recordFiles ? command : "vault_sent_log": {
-            const vaultPath = String(args.vaultPath);
-            if ((input.ungrantedFolders ?? []).includes(vaultPath)) return Promise.reject({ code: "vault-root-not-granted", class: "not-allowed", retry: { kind: "never" } });
-            const vault = servedAt(vaultPath);
-            if (!vault) return Promise.reject({ code: "vault-missing", class: "outside", retry: { kind: "ask" } });
-            const [path, whenAbsent] = command === "vault_sent_log" ? [AUDIT, { rows: [], total: 0, newer: 0, damaged: 0 }] : [input.recordFiles[command]!, { kind: "absent" }];
-            if (!(path in vault.files)) return slow(whenAbsent);
-            return (window as unknown as { __readSourceText: ReadSourceText })
-              .__readSourceText({ command, content: vault.files[path] })
-              .then((answered) => ("ok" in answered ? slow(answered.ok) : Promise.reject(answered.error)));
           }
           case "write_library_collections": {
             const key = ".ontology-atlas/library-collections.json";
@@ -1477,6 +1532,10 @@ export async function installDesktopRailRuntime(
             }
             return slow(null);
           }
+          // No Claude Code session is seen: Git's bar then says nothing about an agent.
+          case "git_agents_here":
+          case "work_status_set_agent_sessions_read":
+            return slow(null);
           case "quit_words_held":
           case "quit_question_answered":
             quitMessages.push(args.held ?? args.answer);
@@ -1538,12 +1597,15 @@ export async function installDesktopRailRuntime(
       documentDiffs: options.documentDiffs,
       scopeHistoryByPath: options.scopeHistoryByPath,
       gitStatus: options.gitStatus,
+      gitRecorded: GIT_RECORDED,
       gitDiffSummary: options.gitDiffSummary ?? PENDING_SUMMARY,
       runtimeResponses,
       gitPathChanges: options.gitPathChanges,
       models: options.models,
       writable: options.writable,
       folders: options.folders,
+      removalTakes: options.removalTakes,
+      unlistedGrants: options.unlistedGrants,
       ungrantedFolders: options.ungrantedFolders ? [...options.ungrantedFolders] : undefined,
       vaultPick: options.vaultPick === undefined ? DESKTOP_VAULT_ROOT : options.vaultPick,
       externalFiles,

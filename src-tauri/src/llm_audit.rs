@@ -55,6 +55,33 @@ pub struct AuditToolReply {
     pub sha256: String,
 }
 
+/// Why a request was made. A new one is read as a question by a build that does not know it, so it
+/// does not raise `v`; `vault_records::sent` reads them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AuditPurpose {
+    /// A check of a key, an address or a model.
+    Verify,
+    /// The agent's turn, and any other question to a model.
+    Agent,
+    Judgment,
+    EmbedBuild,
+    EmbedQuery,
+    ModelDownload,
+}
+
+/// How a request ended. A build that does not know the word says the end is not recorded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AuditEnd {
+    Ok,
+    /// The other side refused the key.
+    Denied,
+    Error,
+    /// The app refused it after its line was written: nothing left this computer.
+    NotSent,
+}
+
 /// Committed before transmission; this and an `id` are the whole line of a request.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -66,8 +93,7 @@ pub struct AuditDraft {
     /// already on user disks unreadable.
     pub host: String,
     pub model: Option<String>,
-    /// Extensions add values without raising `v`.
-    pub purpose: String,
+    pub purpose: AuditPurpose,
     /// Only the user's own words; `null` for connection checks.
     pub question: Option<String>,
     pub scope: AuditScope,
@@ -133,11 +159,21 @@ pub struct AuditEmbedRun {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AuditOutcome {
-    /// Absent until the request ended.
-    pub outcome: String,
+    pub outcome: AuditEnd,
     pub http_status: Option<u16>,
     pub response_chars: usize,
     pub duration_ms: u64,
+}
+
+impl AuditOutcome {
+    pub(crate) fn not_sent() -> Self {
+        Self {
+            outcome: AuditEnd::NotSent,
+            http_status: None,
+            response_chars: 0,
+            duration_ms: 0,
+        }
+    }
 }
 
 /// `duration_ms` of a send begun at `started`, in whole milliseconds.

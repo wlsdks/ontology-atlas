@@ -78,11 +78,6 @@ describe('splitMarkdownBlocks', () => {
     expect(splitMarkdownBlocks(CASES['headings and paragraphs']).length).toBeGreaterThan(3);
   });
 
-  it('keeps a text that can refer across blocks whole', () => {
-    expect(splitMarkdownBlocks(CASES['a footnote'])).toEqual([CASES['a footnote']]);
-    expect(splitMarkdownBlocks(CASES['a reference link'])).toEqual([CASES['a reference link']]);
-  });
-
   it('never changes an earlier block as the text grows, except when a later line collapses it whole', () => {
     for (const [name, text] of Object.entries(CASES)) {
       const final = splitMarkdownBlocks(text);

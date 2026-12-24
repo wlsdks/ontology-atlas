@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { openAppDisk } from '@/tests/helpers/app-disk';
+import type { OperationFakes } from '@/tests/helpers/fake-operations';
 
 import { type MapCheckRun, mapCheckLedgerLine } from './map-check-run';
 import { ROUNDS_LEDGER_CAP, type RoundPassEntry, appendToLedgerText, createVaultRoundLedger } from './round-ledger';
@@ -49,7 +50,7 @@ const FULL = {
     copy: '.ontology-atlas/undone/p1/',
     undoOf: 'p0',
     undone: ['capabilities/pay.md'],
-    rewritten: ['capabilities/ship.md'],
+    rewritten: ['capabilities/ship.md'], diskDiffers: ['capabilities/ship.md'],
   },
 } satisfies Whole<RoundPassEntry>;
 
@@ -95,10 +96,8 @@ describe('the rounds ledger of a folder', () => {
   });
 
   it('says a ledger that cannot be read was not read, never that nothing ran', async () => {
-    const disk = openAppDisk();
-    disk.before(({ command }) => {
-      if (command === 'vault_rounds_ledger') throw { code: 'vault-record-unreadable', class: 'outside', retry: { kind: 'ask' } };
-    });
+    const unreadable: OperationFakes = { vault_rounds_ledger: () => ({ refused: { code: 'vault-record-unreadable', class: 'outside', retry: { kind: 'ask' } } }) };
+    const disk = openAppDisk({}, unreadable);
     await expect(createVaultRoundLedger(disk.folder).read()).rejects.toMatchObject({ code: 'vault-record-unreadable' });
   });
 });

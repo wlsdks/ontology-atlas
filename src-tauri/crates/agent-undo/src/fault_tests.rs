@@ -607,7 +607,7 @@ fn a_removed_store_whose_deletion_was_cut_short_is_ended_by_the_next_launch() {
             }
             cases += 1;
             place.relaunched();
-            UndoStore::settle_marked(&place.stores, |_| MarkedStore::Delete).unwrap();
+            UndoStore::settle_marked(&place.stores, |_, _| MarkedStore::Delete).unwrap();
             let mut left = Folder::new();
             collect(&place.stores, &place.stores, &mut left);
             assert!(left.is_empty(), "{name} at {at}: left {:?}", left.keys());

@@ -31,12 +31,6 @@ interface Ref<T> {
 }
 
 export interface PointerHandlerRefs {
-  /**
-   * Who owns the wheel. `zoom` (workbench): the map is the whole screen, every wheel zooms.
-   * `page-scroll` (gateway): the map is a band in a scrolling page, so a plain wheel yields to the page
-   * and only an explicit pinch (`ctrlKey` wheel) zooms.
-   */
-  wheelIntent?: "zoom" | "page-scroll";
   navigationSpeedRef?: Ref<MapNavigationSpeed>;
   zoomEaseRef?: Ref<ZoomEase | null>;
   worldRef: Ref<TopologyWorld | null>;

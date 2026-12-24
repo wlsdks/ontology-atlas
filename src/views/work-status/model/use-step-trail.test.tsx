@@ -2,11 +2,11 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { StepTrailRead } from '@/shared/lib/work-status/tauri-work-status';
-import { lateAfter } from '@/tests/helpers/late-read';
+import { lateAfter, type ReadOf } from '@/tests/helpers/late-read';
 import { FIRST_TRAIL_ASK_MS, TRAIL_ASK_MS, useStepTrail } from './use-step-trail';
 import { HIDDEN_KEEP_MS } from '@/shared/lib/work-status/use-agent-sessions';
 
-const native = vi.hoisted(() => ({ readStepTrail: vi.fn(), isWorkStatusAvailable: vi.fn() }));
+const native = vi.hoisted(() => ({ readStepTrail: vi.fn<ReadOf<'work_status_step_trail'>>(), isWorkStatusAvailable: vi.fn() }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
 
 const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));

@@ -360,17 +360,21 @@ fn an_answer_of_the_other_kind_applies_nothing() {
 
 #[test]
 fn the_only_way_to_the_network_takes_a_reservation() {
-    // The type: the only function that sends takes a line `llm_audit::reserve` already wrote.
-    #[expect(
-        clippy::no_effect_underscore_binding,
-        reason = "naming the constant makes the test fail to build if the one sending door is renamed"
-    )]
-    let _door = super::outbound::SEND_LOGGED;
     let files = door_scan::production_files();
     assert!(files.iter().any(|(name, _)| name == "provider/openai.rs"));
     assert_eq!(door_scan::second_doors(&files), Vec::<String>::new());
 
-    // Planted: a send from the runner, a second send in outbound.rs, and a post with no line.
+    let logged = door_scan::logged_file();
+    assert_eq!(door_scan::unlogged_sends(&logged), Vec::<String>::new());
+    for door in [
+        "fn unlogged(call: &Call<'_>) { let _ = http::send(call, Stop::Never, None); }",
+        "fn direct(line: &AuditReservation, call: &Call<'_>) { let _ = Transport::post(&Network, line, call, Stop::Never); }",
+    ] {
+        let found = door_scan::unlogged_sends(&format!("{logged}\n{door}\n"));
+        assert!(!found.is_empty(), "the scan missed {door}");
+    }
+
+    // Planted: a send from the runner, a send in outbound.rs, and a post with no line.
     let planted = |file: &str, from: &str, to: &str| {
         let mut planted = files.clone();
         let entry = planted.iter_mut().find(|(name, _)| name == file).unwrap();
@@ -613,7 +617,7 @@ fn a_closed_window_sends_nothing_more() {
     wait_until("the provider holds the request", || {
         provider.chats().len() == 1
     });
-    super::command::end_window(Some("closed-window"));
+    super::command::end_requests_of(Some("closed-window"));
     assert_eq!(run.ends_with()["kind"], "cancelled");
     assert!(last_line_is_an_end(&folder));
     wait_until("the provider saw the hang-up", || {
@@ -662,7 +666,7 @@ fn a_reload_cancels_only_that_windows_requests() {
         run_a.has_event("toolCall") && run_b.has_event("toolCall")
     });
 
-    super::command::end_window(Some("reload-a"));
+    super::command::end_requests_of(Some("reload-a"));
 
     assert_eq!(run_a.ends_with()["kind"], "cancelled");
     assert_eq!(
@@ -1079,7 +1083,7 @@ fn a_reload_ends_a_turn_waiting_for_its_stopped_predecessor() {
         crate::llm::requests::registry().is_claimed(window, &waiting.request_id)
     });
 
-    super::command::end_window(Some(window));
+    super::command::end_requests_of(Some(window));
 
     let (result, last) = waiting.finish();
     assert_eq!(result, Err("cancelled".to_string()));
@@ -1100,7 +1104,7 @@ fn a_reload_ends_a_turn_waiting_for_its_stopped_predecessor() {
 
 #[test]
 fn stop_and_a_reload_reach_a_turn_that_has_not_started() {
-    use super::command::{Starting, TurnControl, end_window, stop_turn};
+    use super::command::{Starting, TurnControl, end_requests_of, stop_turn};
     let window = "not-started";
     let stopped = std::sync::Arc::new(TurnControl::new(window, "t1", "c1"));
     let reloaded = std::sync::Arc::new(TurnControl::new(window, "t2", "c2"));
@@ -1110,7 +1114,7 @@ fn stop_and_a_reload_reach_a_turn_that_has_not_started() {
 
     assert!(stop_turn(window, "t1"));
     assert!(stopped.is_halted() && !reloaded.is_halted());
-    end_window(Some(window));
+    end_requests_of(Some(window));
     assert!(reloaded.is_halted());
     assert!(
         !elsewhere.is_halted(),
@@ -1121,7 +1125,7 @@ fn stop_and_a_reload_reach_a_turn_that_has_not_started() {
 /// A transport that counts what it was asked to post and never reaches a network.
 struct CountingTransport(std::sync::atomic::AtomicUsize);
 
-impl super::outbound::Transport for CountingTransport {
+impl crate::llm::logged::Transport for CountingTransport {
     fn post(
         &self,
         _line: &crate::llm_audit::AuditReservation,
@@ -1147,18 +1151,23 @@ fn a_body_that_differs_from_its_line_is_not_sent() {
             crate::llm_audit::START_WAIT,
         )
         .unwrap();
-        let call = crate::llm::http::Call::post(url, body.as_bytes());
-        let sent = super::outbound::SEND_LOGGED(
+        let post = crate::llm::logged::LoggedPost {
+            url,
+            headers: &[],
+            body,
+            total: std::time::Duration::from_secs(1),
+        };
+        let sent = crate::llm::logged::send_logged(
             line,
-            &call,
+            &post,
             &transport,
             crate::llm::http::Stop::Never,
-            crate::llm::chat::verify_outcome,
+            super::outbound::counted(crate::llm::chat::verify_outcome),
         );
         assert!(
             matches!(
                 sent,
-                super::outbound::Sent {
+                crate::llm::logged::Sent {
                     answer: Err(_),
                     closed: Ok(())
                 }
@@ -1173,7 +1182,8 @@ fn a_body_that_differs_from_its_line_is_not_sent() {
     }
     let lines = audit_lines(&folder);
     assert_eq!(lines.len(), 2);
-    assert!(lines.iter().all(|line| line["outcome"] == "error"));
+    assert_eq!(lines[0]["outcome"], "not-sent");
+    assert_eq!(lines[1]["outcome"], "error");
     assert!(last_line_is_an_end(&folder));
 }
 
@@ -1448,18 +1458,23 @@ fn a_call_to_another_host_than_its_line_is_not_sent() {
             crate::llm_audit::START_WAIT,
         )
         .unwrap();
-        let call = crate::llm::http::Call::post(url, body.as_bytes());
-        let sent = super::outbound::SEND_LOGGED(
+        let post = crate::llm::logged::LoggedPost {
+            url,
+            headers: &[],
+            body,
+            total: std::time::Duration::from_secs(1),
+        };
+        let sent = crate::llm::logged::send_logged(
             line,
-            &call,
+            &post,
             &transport,
             crate::llm::http::Stop::Never,
-            crate::llm::chat::verify_outcome,
+            super::outbound::counted(crate::llm::chat::verify_outcome),
         );
         assert!(
             matches!(
                 sent,
-                super::outbound::Sent {
+                crate::llm::logged::Sent {
                     answer: Err(_),
                     closed: Ok(())
                 }
@@ -1472,9 +1487,8 @@ fn a_call_to_another_host_than_its_line_is_not_sent() {
             "{url}"
         );
     }
-    assert!(
-        audit_lines(&folder)
-            .iter()
-            .all(|line| line["outcome"] == "error" && line["host"] == "127.0.0.1:11434")
-    );
+    let lines = audit_lines(&folder);
+    let ends: Vec<&Value> = lines.iter().map(|line| &line["outcome"]).collect();
+    assert_eq!(ends, ["not-sent", "not-sent", "error"]);
+    assert!(lines.iter().all(|line| line["host"] == "127.0.0.1:11434"));
 }

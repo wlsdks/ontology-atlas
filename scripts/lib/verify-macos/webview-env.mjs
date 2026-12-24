@@ -38,11 +38,6 @@ export const VISUAL_EVIDENCE_MIN_NON_DARK_RATIO = 0.001;
 
 export const VISUAL_EVIDENCE_MIN_LUMA_SPREAD = 8;
 
-export const WEBVIEW_WORKBENCH_MARKERS = [
-  /온톨로지|Ontology|Atlas/,
-  /Workspace|작업공간|저장소|문서함|Source Vault|Documents|Relief|Concept map|개념/,
-];
-
 const WEBVIEW_AGENTS_WORKBENCH_MARKERS = [
   /에이전트|Agents/,
   /이 컴퓨터의 에이전트|MCP 연결|Agents on this computer|MCP connection/,
@@ -96,6 +91,9 @@ const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const anyLocale = (namespace, keyPath) =>
   catalogueLocales().map((locale) => escapeRegExp(catalogueText(locale, namespace, keyPath))).join("|");
+
+/** What every screen with the rail draws, for a route without markers of its own: its map and wiki labels. */
+export const WEBVIEW_WORKBENCH_MARKERS = [new RegExp(anyLocale("navRail", "map")), new RegExp(anyLocale("navRail", "library"))];
 
 /*
  * Read from the catalogue the screen renders, so a reworded label moves the gate with it. The probe

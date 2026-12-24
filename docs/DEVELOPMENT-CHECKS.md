@@ -198,7 +198,9 @@ the platform crates; `pnpm rust:lint:windows` runs the Windows one locally. Rust
 runs it once on Linux beside the plan, and a formatting slip fails the run
 within a minute while the other jobs go on. The test jobs run `cargo nextest run --profile ci`
 (`src-tauri/.config/nextest.toml`): each test in a process of its own and the
-test binaries side by side, where `cargo test` ran one binary after another
+test binaries side by side (a test that shares something of the computer with
+others stands in a module `one_at_a_time_tests`, and those run one after another),
+where `cargo test` ran one binary after another
 (279 s against 91 s for the whole workspace on an M-series laptop at six at a
 time). Only the libraries in `DOC_TESTED`
 (`scripts/lib/check-rules/rust-doc-tests.mjs`) build doc-tests, which nextest
@@ -220,7 +222,7 @@ Windows tests run on three machines: each builds every test program and runs
 the third nextest gives it by the hash of the test's name, with temporary files
 on the D: drive the checkout is on, and `Test Rust on Windows` is the one
 verdict of the three. Test
-and lint jobs place a debug sidecar (`pnpm mcp:build-binary -- --debug`) for
+and lint jobs place an empty stand-in for
 Tauri's `externalBin`, so no pull-request job compiles the release profile it
 does not ship. A push reuses a run that passed every job its plan would run on the same tree (the train's or the pull request's,
 `scripts/desktop/find-passing-run-of-tree.mjs`) and tests only a tree nothing
@@ -276,15 +278,15 @@ split by measured seconds (`scripts/data/vitest-file-durations.json`, refreshed
 with `pnpm unit:durations`). `src` `.ts` tests run in the `unit-node` project
 without a DOM; one that needs `window` or `document` joins `domUnitFiles` in
 `vitest.config.ts`. `unit-node` shares one module graph per worker thread, so a
-file that mocks a module or changes a global, the environment or the clock
-joins `isolatedUnitFiles` (project `unit-node-isolated`); `contract-node`
-shares one the same way, and such a contract joins `isolatedContractFiles`
-(project `contract-node-isolated`); a DOM test that changes the time zone joins
-`forkedDomFiles` (project `jsdom-forks`), since the `jsdom` project runs in
-worker threads. Every Vitest run formats dates in UTC, the runners' zone:
+file that mocks a module or changes a global, the environment or the clock runs
+alone, in `unit-node-isolated`; `contract-node` shares one the same way, beside
+`contract-node-isolated`; a DOM test that changes the time zone runs in
+`jsdom-forks`, since the `jsdom` project runs in worker threads. No list names
+these files: `scripts/ci/vitest-isolation.mjs` reads it in their text, and a file
+that must run alone for what its text does not show says `// @runs-alone: <why>`. Every Vitest run formats dates in UTC, the runners' zone:
 `vitest.config.ts` sets `TZ` before any worker starts, so a test that builds a
 time in the machine's zone fails on a contributor's machine as it does in CI.
-`vitest-shared-context.contract.test.ts` finds a missing entry. The
+The
 `contract-node` project builds a missing or stale MCP
 program before it runs (`tests/contract/support/mcp-program.global-setup.mjs`). Every Vitest run
 likewise rebuilds a `site-data` program older than its sources first
@@ -535,7 +537,7 @@ What each contributor command answers, sorted by command.
 | `pnpm e2e:durations -- <timings dir>` | Rebalances the browser shards from downloaded `playwright-timings-*` reports and drops the weights of specs that are gone; with no folder it only drops them |
 | `pnpm e2e:sleeps:check` | Refuses a new fixed `waitForTimeout` without a `// measurement window:` note |
 | `pnpm exec vitest run tests/contract/ci-gates/unit-test-load-safety.contract.test.ts` | Refuses a unit or contract test outside `*.perf.test.*` that reads an elapsed wall time, sleeps on the real clock, or gives a case its own time limit beyond the recorded few, and any test that walks a folder holding build output or installed packages; it reads sources, so its verdict is the same on a busy machine |
-| `pnpm exec vitest run tests/contract/ci-gates/vitest-shared-context.contract.test.ts` | Names a unit or contract test that replaces a module, a global, the environment or the clock and is missing from the lists in `vitest.config.ts` that run it alone; unlisted, it passes by itself and fails beside other files |
+| `pnpm exec vitest run tests/contract/ci-gates/vitest-shared-context.contract.test.ts` | Holds that each test file runs in one Vitest project, that one which replaces a module, a global, the environment or the clock runs alone, and that every worker formats dates in UTC |
 | `pnpm experiments:env` · `pnpm experiments:env --sample 2 -- <command>` | The `environment` map an experiment post carries, read from this machine and repository, as YAML ready to paste; with `--sample` it runs the command, reads the 1-minute load every 2 s, and reports the command's wall seconds and exit code |
 | `pnpm experiments:list` | Every experiment post's `id`, `date`, `area`, `subjects`, `method`, `metrics`, `environment`, `verdict` and `links` as one JSON array, the data a Harness view reads; fails on no post or a post whose frontmatter breaks the schema in `docs/experiments/README.md` |
 | `pnpm experiments:publish-check -- [--base=<ref>] [<post>...]` | Before an experiment post's commit, the writer's check that it may be published: secrets (key blocks, prefixed tokens, signed URLs, assigned secrets), personal data (home-directory paths, emails, `@handles`, internal host names, IP addresses), blockquotes, quotations over six words, images from another site, Node.js, Tauri or Git named without a trademark notice line, and a missing `## What it does not show`; each finding with its line. Default: the posts added or changed against `origin/main`, committed or not; fails when there are none. An added or named post is checked whole; a changed post only on its added lines (its Follow-up), without the limits rule. Company and person names are the writer's rule, not a pattern. Not a CI gate |
@@ -561,7 +563,7 @@ What each contributor command answers, sorted by command.
 | `pnpm mcp:differential:freeze-vault -- --name=<fixture> --folder=<path> --from=<commit>` | Writes `tests/differential/fixtures/<fixture>.json.gz`, the vault folder as that commit's Git objects hold it, which the harness replays instead of the live folder; the same commit writes the same bytes. Freeze a vault only from the commit its cases' goldens were recorded on |
 | `pnpm mcp:program-size:check` | Its verdict test, then, after a release build of the `mcp-server` package (`src-tauri/target/release/ontology-atlas-mcp-rust`, or `--rust=<path>`), fails when the Rust program is larger than 20 MiB with the grammars; prints the goal of 10 MiB without them (the grammars' compiled objects, read with `size`), never gated. `pnpm checks:changed` runs it, behind `cargo build --release --locked -p mcp-server`, when the gate or the crates of the Rust program change |
 | `pnpm mcp:tools-list-bytes` | What `tools/list` costs a connected agent, read from the booted stdio server for the full and the construction profile: per tool, the model-read bytes (name, description and input schema), the output schema and the whole entry, then the totals and the whole `tools/list` response; `-- --json` prints the same as JSON. The tool list is the crate's `surface/` folder, edited by hand; `pnpm docs:surface:check` is red when the documents stop matching what the program lists |
-| `pnpm messages:build` · `pnpm messages:check` · `pnpm messages:adopt` | Compose `messages/<locale>.json` from one file per namespace, prove it current, and carry an old branch's edits |
+| `pnpm messages:build` · `pnpm messages:check` · `pnpm messages:adopt` | Compose `messages/<locale>.json` from one file per namespace, in `messages/` or a feature's folder, prove it current, and carry an old branch's edits |
 | `pnpm messages:coverage -- --locale <code>` | Checks one locale's strings against `en`: arguments, plurals, script, keep-terms and typography |
 | `pnpm mistakes:count [-- --path=<path,...>] [--since=<date>]` · `pnpm mistakes:count -- --update` | What the fixes on main put right: when each mistake showed, why it happened and what it did, over the whole repository or in the given files, where a thin history widens to the folder. Reads the labels in `scripts/data/mistakes.tsv`. `--update` labels the fixes that have none yet with Sonnet 5.6, which spends tokens (about $0.24 per hundred on 2026-12-22) |
 | `pnpm og:build` | Re-render the 1200×630 link-preview card for each locale into `public/og/` and `public/og-image.png` from the download headline; macOS for the Japanese and Chinese faces |

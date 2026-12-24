@@ -1,8 +1,7 @@
 import { updateAutoCheckPreference } from '@/features/app-update';
-
-import { definedSettingPreference } from '../setting-preference';
-import type { SettingsCatalogEntry } from './settings-catalog-entry';
-import { tableName } from './value-names';
+import { definedSettingPreference } from '@/shared/lib/settings/setting-preference';
+import type { SettingsCatalogEntry } from '@/shared/lib/settings/settings-entry';
+import { tableName } from '@/shared/lib/settings/value-names';
 
 export const ABOUT_CATALOG: readonly SettingsCatalogEntry[] = [
   { id: 'version', section: 'about', labelKey: 'settingsAbout.rows.version', keywordsKey: 'settingsAbout.keywords.version' },

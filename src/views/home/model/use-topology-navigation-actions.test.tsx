@@ -80,14 +80,6 @@ describe('what the agent reads moves the map only when a person steps to it', ()
     expect(setRouteState).not.toHaveBeenCalled();
   });
 
-  it("leaves the route and the inspected relation alone for the agent's path read", () => {
-    const { options, setRouteState, setSelectedEdge } = mapIntentOptions(false);
-    const { result } = renderHook(() => useTopologyNavigationActions(options));
-    act(() => result.current.handleAcpMapIntent({ kind: 'path', from: 'projects/framo', to: 'capabilities/cart', toolCallId: 'read-path' }));
-    expect(setRouteState).not.toHaveBeenCalled();
-    expect(setSelectedEdge).not.toHaveBeenCalled();
-  });
-
   it('selects the concept of the scene a person steps to in the open flow presentation', () => {
     const { options, setRouteState } = mapIntentOptions(true);
     const { result } = renderHook(() => useTopologyNavigationActions(options));

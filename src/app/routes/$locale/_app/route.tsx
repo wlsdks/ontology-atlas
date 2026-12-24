@@ -15,8 +15,8 @@ export const Route = createFileRoute('/$locale/_app')({
   beforeLoad: async ({ params, matches }) => {
     // Imported here, not at the top: the map of every locale's namespace files then rides with the layout's
     // own chunk, which the router fetches beside this, instead of with the first script.
-    const { loadWorkbenchMessages } = await import('@/i18n/workbench-catalog');
-    await loadWorkbenchMessages(params.locale, workbenchNamespacesFor(matches.map((match) => match.routeId)));
+    const { FEATURE_NAMESPACES, loadWorkbenchMessages } = await import('@/i18n/workbench-catalog');
+    await loadWorkbenchMessages(params.locale, [...workbenchNamespacesFor(matches.map((match) => match.routeId)), ...FEATURE_NAMESPACES]);
   },
   component: AppRoute,
   // TanStack renders this in the screen's place, outside the layout and its messages, so it carries

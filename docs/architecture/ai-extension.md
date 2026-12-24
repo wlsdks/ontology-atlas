@@ -121,7 +121,8 @@ of the three can be there without the others. S10 adds the word `act`.
 `operations.rs`, and `pnpm conflicts:resolve` writes the page's types again. Keeping both sides can
 also bring back a line the other branch took out, or keep one twice: T1 then names the line, and the
 compiler refuses it. GitHub merges on its server and may not read that attribute, so the second
-branch takes `main` in before it lands.
+branch takes `main` in before it lands. The page's list of features merges the same way, under a T1 of its
+own (`feature-list.contract.test.ts`).
 
 **To take one out**: delete its line, `operations/<name>.rs` and `operations/<name>_tests.rs`, then
 run `pnpm catalogue:check -- --write`. What still names it fails: a typed call, or a sentence for a
@@ -534,20 +535,23 @@ Rules that keep the generated files honest:
    caller believe a setting took effect when it did not.
 4. **A name is typed in one place.** Section 6, test T2.
 
-### 3.1 Typed fakes, without a flag day
+### 3.1 Typed fakes
 
-A browser spec answers a command by name today. That keeps working, because names do not change.
+A test answers an operation from its generated row, so an answer Rust cannot give does not compile
+(built in S34).
 
-- The generated file for a domain exports one type that maps each operation name to its input, output
-  and failure codes (since S34).
-- One helper, written once, `fakeOperation(page, name, reply)`, is typed from that map and writes into
-  the same table of answers the existing stand-in already reads. Old answers and typed answers live
-  side by side.
-- When a command moves into the catalogue, the same slice moves that command's fakes to the helper. A
-  ratchet counts test files that name a catalogue operation outside the helper; it starts when the
-  first family moves and only falls.
+- `tests/helpers/fake-operations.ts` holds the one type, `OperationFakes`: by operation name, a
+  function from the operation's input to its output, or to `{ refused }` with one of its codes. A
+  Vitest file turns it into an `invoke` with `invokeOf`.
+- A browser spec calls `fakeOperations(page, { listening_ports: () => … })` over the stand-in it
+  installs. The functions run in the test's own file, so a new operation with a page test edits no
+  shared stand-in. The large stand-ins hold a table of the same type for what many specs share.
+- A test that replaces the page's wrappers types each read with `ReadOf`, and `asReplies` takes no
+  other.
+- T2 refuses the ways that stay untyped: a command compared with an operation's name, a table of
+  answers no fake type takes, and the page's `call` replaced.
 
-No spec has to change on the day the dispatcher lands.
+A command still on the old handler list is answered by hand until it moves.
 
 ---
 
@@ -594,7 +598,7 @@ architecture does not remove it and should not.
 | Page types | copied by hand (`tauri-work-status.ts:352-453`) | generated |
 | How it is fetched | a hook with its own 5-second timer (`use-worktree-load.ts:9,71`) | the fact-sheet store refetches on the topic's signal; no timer |
 | Join | in the page (`WorkStatusPage.tsx:126-165`, where the board's input joins the separate reads) | in Rust, by its fact owner |
-| Fake | by hand, required (`work-status-bridge.ts:287-298`) | typed helper; the compiler checks the reply |
+| Fake | by hand, required (`work-status-bridge.ts:287-298`) | in the test's own file; the compiler checks the reply |
 | For agents | not available | available: any playbook may name it |
 | Policy | exception text, feature document, record | the same, only when it reads a new source |
 | **By hand** | **9 files at least; about 20 with its own switch** | section 5.8 |
@@ -724,7 +728,7 @@ Every one fails with a message of the form "*what is wrong*: *what to do instead
 | # | Test | Fails when | Its message says |
 |---|---|---|---|
 | **T1** | every operation file is listed | a file under a `operations/` folder is not in that domain's `operations.rs`, or a line there has no file or stands twice | "`listening_ports.rs` is not registered: add `query listening_ports::ListeningPorts;` to `operations.rs`" |
-| **T2** | a name is typed in one place | an operation's name appears as a string in hand-written Rust outside its own file, or in the page outside the generated names | "`\"listening_ports\"` is typed by hand in `x.rs`: use `ListeningPorts::NAME`" |
+| **T2** | a name is typed in one place | an operation's name appears as a string in hand-written Rust outside its own file, or in the page outside the generated names, or a test answers one outside the typed fakes | "`\"listening_ports\"` is typed by hand in `x.rs`: use `ListeningPorts::NAME`" |
 | **T3** | one operation per file | a file under `operations/` implements two operation traits, or none | "split it: one operation, one file" |
 | **T4** | names are well formed | a name is not unique, is not lower snake case, or its summary is over 160 bytes | the two files that share the name, or the length |
 | **T5** | generated files are current | a declaration and its generated files differ | the command that rewrites them |

@@ -45,7 +45,8 @@ describe('useSavedConstellations vault scope', () => {
 
   it('does not apply a failed save from the previous vault after switching', async () => {
     const save = deferred<LibraryCollectionsSnapshot>();
-    mocks.load.mockResolvedValue(snapshot());
+    const secondLoad = deferred<LibraryCollectionsSnapshot>();
+    mocks.load.mockResolvedValueOnce(snapshot()).mockReturnValueOnce(secondLoad.promise);
     mocks.save.mockReturnValueOnce(save.promise);
     const firstHandle = handle('first');
     const secondHandle = handle('second');
@@ -60,11 +61,12 @@ describe('useSavedConstellations vault scope', () => {
       });
     });
     rerender({ current: secondHandle });
-    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.status).toBe('loading');
     save.reject(new Error('old save failed'));
     await act(async () => { await expect(pending).rejects.toThrow('old save failed'); });
+    expect(result.current.status, 'the old folder ended the wait for the new one').toBe('loading');
+    await act(async () => secondLoad.resolve(snapshot()));
     expect(result.current.status).toBe('ready');
-    expect(result.current.error).toBeNull();
   });
 
   it('keeps the list readable when a save fails, so the popover never reports a read failure for it', async () => {

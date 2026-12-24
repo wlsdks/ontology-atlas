@@ -25,6 +25,15 @@ pub fn in_json_text(json: &str) -> Cow<'_, str> {
     }
 }
 
+/// What `read` makes of `json`, mended only after `read` refused it. For large files, where looking
+/// for halves in every line is a tenth of the time it takes to read them.
+pub fn read_or_mend<T, E>(json: &[u8], read: impl Fn(&[u8]) -> Result<T, E>) -> Result<T, E> {
+    read(json).or_else(|refused| match in_json(json) {
+        Cow::Borrowed(_) => Err(refused),
+        Cow::Owned(mended) => read(&mended),
+    })
+}
+
 /// Where each escape of half a pair without its other half begins.
 fn lone_halves(json: &[u8]) -> impl Iterator<Item = usize> + '_ {
     let mut at = if may_hold_a_half(json) { 0 } else { json.len() };
@@ -86,6 +95,27 @@ mod tests {
         ] {
             assert_eq!(in_json_text(written), read, "{written}");
         }
+    }
+
+    #[test]
+    fn a_text_is_mended_only_when_it_was_refused() {
+        let read = |json: &str, is_refused: fn(&[u8]) -> bool| {
+            let tries = std::cell::Cell::new(0);
+            let read = read_or_mend(json.as_bytes(), |json| {
+                tries.set(tries.get() + 1);
+                if is_refused(json) {
+                    Err(())
+                } else {
+                    Ok(json.to_vec())
+                }
+            });
+            (read, tries.get())
+        };
+        let half = r"\ud83d";
+        assert_eq!(read(half, |_| false), (Ok(half.into()), 1));
+        let holds_half = |json: &[u8]| json.ends_with(b"d83d");
+        assert_eq!(read(half, holds_half), (Ok(br"\ufffd".to_vec()), 2));
+        assert_eq!(read("cut {", |_| true), (Err(()), 1));
     }
 
     #[test]

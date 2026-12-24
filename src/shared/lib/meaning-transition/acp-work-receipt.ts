@@ -1,10 +1,12 @@
 import { openToChange } from '../vault-folder/checked-save';
 import { openVaultSidecar } from '../vault-folder/vault-sidecar';
+import { textWithoutPaths } from './text-without-paths';
 
 /**
  * A bounded, local receipt for one write decision in the in-app ACP workbench, a person's or the
- * write rules': request, reviewed shape, allow/reject, result. It excludes chat transcripts, thoughts, tool output and absolute paths;
- * execution facts stay in activity.jsonl. Rust reads it back (`src-tauri/crates/vault-records/src/agent_work.rs`).
+ * write rules': request, reviewed shape, allow/reject, result. The line excludes chat transcripts,
+ * thoughts, tool output and absolute paths; execution facts stay in activity.jsonl. Rust reads it
+ * back (`src-tauri/crates/vault-records/src/agent_work.rs`).
  */
 export const ACP_WORK_RECEIPT_FILE = 'acp-work.jsonl';
 const MAX_SNAPSHOTS = 200;
@@ -12,6 +14,7 @@ const MAX_SNAPSHOTS = 200;
 export type AcpWorkDecision = 'allowed' | 'rejected';
 export type AcpWorkResult = 'pending' | 'completed' | 'failed' | 'cancelled' | 'not-run';
 interface AcpWorkReceiptOrigin {
+  /** The open folder's absolute path. Held in memory only: the line lies in the folder it would name. */
   vaultId: string;
   sessionGeneration: number;
   sessionId: string;
@@ -57,6 +60,9 @@ export interface AcpWorkReceipt {
   appliedWithoutReview?: true;
 }
 
+/** A receipt as its line holds it: of the folder the file lies in, so without that folder's path. */
+type StoredAcpWorkReceipt = Omit<AcpWorkReceipt, 'origin'> & { origin?: Omit<AcpWorkReceiptOrigin, 'vaultId'> };
+
 const FORMAT = { v: 1 } as const;
 /** How a line of this build begins. */
 const OWN_LINE = '{"v":1,';
@@ -66,6 +72,22 @@ function keptLines(raw: string): string[] {
   const lines = raw.split('\n').filter((line) => line.trim()).map((line) => ({ line, isOwn: line.startsWith(OWN_LINE) }));
   let over = lines.filter(({ isOwn }) => isOwn).length - (MAX_SNAPSHOTS - 1);
   return lines.filter(({ isOwn }) => !isOwn || over-- <= 0).map(({ line }) => line);
+}
+
+/** The agent chose the names in `items`, so one may be a path; in memory they stay what the check compares. */
+function toStored({ origin, ...receipt }: AcpWorkReceipt): StoredAcpWorkReceipt {
+  const { vaultId = null, ...kept } = origin ?? {};
+  const named = (value: string) => textWithoutPaths(value, vaultId);
+  return {
+    ...receipt,
+    items: receipt.items.map((item) => ({
+      ...item,
+      target: item.target === null ? null : named(item.target),
+      relation: item.relation && { ...item.relation, from: named(item.relation.from), to: named(item.relation.to) },
+      fields: item.fields.map(named),
+    })),
+    ...(origin ? { origin: kept as StoredAcpWorkReceipt['origin'] } : {}),
+  };
 }
 
 export interface AcpWorkReceiptStore {
@@ -86,7 +108,7 @@ export function createVaultAcpWorkReceiptStore(
       return enqueue(async () => {
         const directory = await openVaultSidecar(handle, { create: true });
         const file = await openToChange(directory, ACP_WORK_RECEIPT_FILE);
-        const next = [...keptLines(file.text ?? ''), JSON.stringify({ ...FORMAT, ...receipt })].join('\n') + '\n';
+        const next = [...keptLines(file.text ?? ''), JSON.stringify({ ...FORMAT, ...toStored(receipt) })].join('\n') + '\n';
         await file.write(next);
       });
     },

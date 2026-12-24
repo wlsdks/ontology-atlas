@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { globSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import '../lib/test-git/own-git-config.mjs';
@@ -34,35 +34,15 @@ import {
   gatesUseCargo,
   packageScriptChange,
   PACKAGE_SCRIPT_CHECKS,
-  reuseReviewedMainPlan,
   reuseTreeVerdict,
-  fullBrowserAfterMerge,
   validatePlan,
 } from './classify-change.mjs';
 
-test('only a proven main push reuses every lane while retaining changed-path evidence', () => {
-  const base = 'a'.repeat(40); const head = 'b'.repeat(40);
-  const plan = buildImpactPlan({ files: ['scripts/ci/classify-change.mjs'] });
-  const proof = { skip: true, commit: head, tree: 'c'.repeat(40), reviewedHead: 'd'.repeat(40), pullRequest: 12 };
-  const reused = reuseReviewedMainPlan(plan, proof, { eventName: 'push', base, head });
-  const decoded = decodePlan(encodePlan(reused));
-  assert.equal(decoded.full, false);
-  assert.deepEqual(decoded.paths, plan.paths);
-  assert.equal(decoded.lanes.gates.run, false);
-  for (const lane of ['unit', 'perf', 'mcp', 'e2e']) assert.equal(decoded.lanes[lane].mode, 'skip');
-  assert.equal(decoded.reusedFrom.tree, proof.tree);
-  assert.equal(plan.full, true, 'reuse must not mutate the original fallback plan');
-  for (const options of [
-    { eventName: 'pull_request', base, head }, { eventName: 'schedule', base, head },
-    { eventName: 'workflow_dispatch', base, head }, { eventName: 'merge_group', base, head },
-    { eventName: 'push', base: null, head }, { eventName: 'push', base, head: 'e'.repeat(40) },
-  ]) assert.equal(reuseReviewedMainPlan(plan, proof, options), plan);
-  for (const invalid of [undefined, { ...proof, skip: false }, { ...proof, tree: '' }, { ...proof, pullRequest: 0 }]) {
-    assert.equal(reuseReviewedMainPlan(plan, invalid, { eventName: 'push', base, head }), plan);
-  }
-  const unknown = buildImpactPlan({ files: ['unknown-system/input'] });
-  assert.equal(reuseReviewedMainPlan(unknown, proof, { eventName: 'push', base, head }), unknown);
-});
+/** A product file a case plans. A path that is gone shows how an unknown path is planned, not a screen. */
+const real = (path) => {
+  assert.ok(existsSync(path), `${path} is gone: plan a file that exists`);
+  return path;
+};
 
 test('scheduled runs and missing comparisons run every exhaustive lane', () => {
   for (const input of [
@@ -143,8 +123,8 @@ test('the sharded affected run finds what imports a changed file, and only the f
 });
 
 test('code outside app and src runs every suite its importers reach', () => {
-  assert.equal(buildImpactPlan({ files: ['scripts/lib/records/record-ledgers.mjs'] }).lanes.unit.affected, true, 'a src suite imports this script module');
-  assert.equal(buildImpactPlan({ files: ['cli/package.json'] }).lanes.unit.affected, false, 'no src suite imports or reads it');
+  assert.equal(buildImpactPlan({ files: [real('scripts/lib/records/record-ledgers.mjs')] }).lanes.unit.affected, true, 'a src suite imports this script module');
+  assert.equal(buildImpactPlan({ files: [real('examples/external-judgment/probe.mjs')] }).lanes.unit.affected, false, 'no src suite imports or reads it');
 });
 
 test('a message part runs the suites importing the composed catalogue as a related sweep', () => {
@@ -174,12 +154,11 @@ test('a filesystem-scanned UI file runs affected units and mapped e2e only', () 
 });
 
 test('an unmapped rendered dependency fails closed to the smoke suite', () => {
-  const plan = buildImpactPlan({ files: ['src/views/guide/ui/GuidePage.tsx'] });
+  const file = real('src/views/app-only/ui/AppOnlyPage.tsx');
+  const plan = buildImpactPlan({ files: [file] });
 
   assert.equal(plan.lanes.e2e.mode, 'smoke');
-  assert.deepEqual(plan.lanes.e2e.unmappedPaths, [
-    'src/views/guide/ui/GuidePage.tsx',
-  ]);
+  assert.deepEqual(plan.lanes.e2e.unmappedPaths, [file]);
 });
 
 test('unmapped pure TypeScript runs its affected units and the merge smoke set', () => {
@@ -508,22 +487,16 @@ test('the serialized workflow plan is versioned and round-trips exactly', () => 
   );
 });
 
-test('gate inventories are non-empty so exhaustive mode cannot pass vacuously', () => {
-  assert.ok(FULL_LANE_COMMANDS.gates.length > 0);
-  assert.ok(FULL_LANE_COMMANDS.unit.length > 0);
-  assert.ok(FULL_LANE_COMMANDS.mcp.length > 0);
-});
-
-test('dependency patches are known and run every exhaustive lane', () => {
-  for (const file of ['patches/three@0.185.1.patch', 'patches/future-package@2.0.0.patch']) {
+test('a dependency, its lock or a patch of one runs every exhaustive lane', () => {
+  for (const file of ['package.json', 'pnpm-lock.yaml', 'patches/three@0.185.1.patch', 'patches/future-package@2.0.0.patch']) {
     const plan = buildImpactPlan({ files: [file] });
-    assert.deepEqual(plan.unknownPaths, []);
-    assert.equal(plan.full, true);
-    assert.equal(plan.lanes.gates.run, true);
+    assert.deepEqual(plan.unknownPaths, [], file);
+    assert.equal(plan.full, true, file);
+    assert.equal(plan.lanes.gates.run, true, file);
     // A dependency can move any screen: the whole browser suite runs before merge.
-    for (const lane of ['unit', 'perf', 'mcp', 'e2e']) assert.equal(plan.lanes[lane].mode, 'full');
-    assert.equal(plan.lanes.e2e.staticExport, true);
-    assert.equal(plan.lanes.e2e.webSurface, true);
+    for (const lane of ['unit', 'perf', 'mcp', 'e2e']) assert.equal(plan.lanes[lane].mode, 'full', `${file}: ${lane}`);
+    assert.equal(plan.lanes.e2e.staticExport, true, file);
+    assert.equal(plan.lanes.e2e.webSurface, true, file);
   }
 });
 
@@ -582,12 +555,13 @@ test('every non-test source file reaches the browser; its own tests do not', () 
     // A model module can break first run or sending as surely as a component.
     'src/entities/vault-session/model/local-vault/vault-starter.ts',
     'src/widgets/acp-chat-panel/model/use-vault-agent-runtime.ts',
-    'app/[locale]/layout.tsx',
+    // No spec is mapped to it and the browser build does not import it: only this rule reaches it.
+    'src/app/routes/-site/MenuScreen.tsx',
   ]) {
-    assert.ok(['smoke', 'targeted'].includes(buildImpactPlan({ files: [file] }).lanes.e2e.mode), file);
+    assert.ok(['smoke', 'targeted'].includes(buildImpactPlan({ files: [real(file)] }).lanes.e2e.mode), file);
   }
-  for (const file of ['src/shared/lib/cn.test.ts', 'src/widgets/acp-chat-panel/ui/AcpChatPanel.test.tsx']) {
-    assert.equal(buildImpactPlan({ files: [file] }).lanes.e2e.mode, 'skip', file);
+  for (const file of ['src/shared/lib/cn.test.ts', 'src/widgets/acp-chat-panel/model/use-remembered-tool.test.tsx']) {
+    assert.equal(buildImpactPlan({ files: [real(file)] }).lanes.e2e.mode, 'skip', file);
   }
 });
 
@@ -621,25 +595,18 @@ test('a merge group builds every lane and says why', () => {
   assert.equal(plan.lanes.e2e.webSurface, true);
 });
 
- test('push with a verified comparison uses the same scope as a PR', () => {
-  const plan = decide({base:'before', head:'after', files:['README.md'], eventName:'push'});
-  assert.equal(plan.full, false);
-  assert.notEqual(plan.lanes.unit.mode, 'full');
-  assert.equal(plan.lanes.e2e.mode, 'skip');
-  assert.equal(decide({base:null, head:'after', eventName:'push'}).full, true);
-});
-
-test('a push with no passing run of its tree plans the affected lanes; a compared manual run too', () => {
-  const pushed = decide({base:'before', head:'after', files:['src/shared/lib/cn.ts'], eventName:'push'});
-  assert.equal(pushed.full, false);
-  assert.match(pushed.reason, /affected evidence only/);
-  assert.equal(pushed.lanes.unit.mode, 'affected');
-  assert.equal(pushed.lanes.unit.knip, false, 'the whole-graph analyzer waits for the nightly run');
-  assert.notEqual(pushed.lanes.unit.contract, 'full');
-  assert.equal(pushed.lanes.mcp.mode, 'skip');
-  const compared = decide({base:'before', head:'after', files:['README.md'], eventName:'workflow_dispatch'});
-  assert.equal(compared.full, false);
-  assert.equal(decide({base:null, head:'after', eventName:'workflow_dispatch'}).full, true);
+test('a push or a manual run given a base plans what changed since it, and without one every lane', () => {
+  for (const eventName of ['push', 'workflow_dispatch']) {
+    const plan = (base, files) => decide({ base, head: 'after', files, eventName });
+    const code = plan('before', ['src/shared/lib/cn.ts']);
+    assert.equal(code.full, false, eventName);
+    assert.match(code.reason, /affected evidence only/, eventName);
+    assert.equal(code.lanes.unit.mode, 'affected', eventName);
+    assert.equal(code.lanes.unit.knip, false, 'the whole-graph analyzer waits for a full run');
+    assert.equal(code.lanes.mcp.mode, 'skip', eventName);
+    assert.equal(plan('before', ['README.md']).lanes.e2e.mode, 'skip', eventName);
+    assert.equal(plan(null, ['README.md']).full, true, eventName);
+  }
 });
 
 test('push entrypoint uses the exact ancestor and fails closed for missing or unrelated history', async () => {
@@ -741,21 +708,21 @@ test('exhaustive architecture coverage is owned once across the three lanes', ()
  * import graph, which Vitest then resolves with `--changed`.
  */
 test('the perf lane starts only for code a measurement could import, and on every full plan', () => {
-  const mode = (options) => buildImpactPlan(options).lanes.perf.mode;
+  const mode = ({ files = [], ...options }) => buildImpactPlan({ files: files.map(real), ...options }).lanes.perf.mode;
   assert.equal(mode({ files: ['src/shared/lib/open-vault/validation-protocol.ts'] }), 'affected');
-  assert.equal(mode({ files: ['src/widgets/ontology-map/model/dome-view/dome-view.perf.test.ts'] }), 'affected');
+  assert.equal(mode({ files: ['src/views/project-detail/model/project-lead.perf.test.ts'] }), 'affected');
   // The import graph decides, wherever the imported code lives.
   assert.equal(mode({ files: ['tests/helpers/work-clock.ts'] }), 'affected');
   // No measurement imports the MCP launcher: the server answers over stdio, and a contract starts it.
   assert.equal(mode({ files: ['mcp/src/index.js'] }), 'skip');
-  assert.equal(mode({ files: ['app/[locale]/page.tsx'] }), 'skip');
+  assert.equal(mode({ files: ['src/app/routes/$locale/_app/index.tsx'] }), 'skip');
   assert.equal(mode({ files: ['src/shared/lib/cn.test.ts'] }), 'skip');
   assert.equal(mode({ files: ['docs/DESIGN-SYSTEM.md'] }), 'skip');
   assert.equal(mode({ files: ['tests/contract/ci-gates/workflow-budgets.contract.test.ts'] }), 'skip');
   // A vanished module is in nobody's import graph, so `--changed` could not find its users.
   assert.equal(mode({ files: [], deletedFiles: ['src/shared/lib/open-vault/validation-protocol.ts'] }), 'full');
   // The Vitest configuration decides what the perf project is.
-  assert.equal(mode({ files: ['vitest.config.ts'] }), 'full');
+  for (const file of ['vitest.config.ts', 'scripts/ci/vitest-isolation.mjs']) assert.equal(mode({ files: [file] }), 'full');
   assert.equal(mode({ files: [], forceFull: true }), 'full');
   // The plan survives the encode/validate round trip the workflow performs.
   const plan = buildImpactPlan({ files: ['src/shared/lib/open-vault/validation-protocol.ts'] });
@@ -789,35 +756,10 @@ test('CI regression-test edits run their checks without promoting unrelated prod
   }
 });
 
-test('every push to main runs the browser suite in full, even over a reused reviewed tree', () => {
-  const reused = reuseReviewedMainPlan(buildImpactPlan({ files: ['src/views/x/ui/view.tsx'] }), {
-    skip: true, commit: 'a'.repeat(40), tree: 'b'.repeat(40), reviewedHead: 'c'.repeat(40), pullRequest: 7,
-  }, { eventName: 'push', base: 'd'.repeat(40), head: 'a'.repeat(40) });
-  assert.equal(reused.lanes.e2e.mode, 'skip');
-  const after = fullBrowserAfterMerge(reused, { eventName: 'push' });
-  assert.deepEqual(after.lanes.e2e, { mode: 'full', specs: [], unmappedPaths: [], staticExport: true, webSurface: true });
-  assert.equal(after.lanes.unit.mode, 'skip', 'only the browser lane runs again');
-  assert.doesNotThrow(() => validatePlan(after));
-  const pr = buildImpactPlan({ files: ['src/views/x/ui/view.tsx'] });
-  assert.equal(fullBrowserAfterMerge(pr, { eventName: 'pull_request' }), pr, 'a pull request keeps its narrow plan');
-});
-
-test('root dependencies plan the whole browser suite before merge', () => {
-  for (const file of ['package.json', 'pnpm-lock.yaml', 'patches/three@0.185.1.patch']) {
-    const plan = buildImpactPlan({ files: [file] });
-    assert.equal(plan.lanes.e2e.mode, 'full', file);
-    assert.equal(plan.lanes.e2e.staticExport, true, file);
-    assert.equal(plan.lanes.e2e.webSurface, true, file);
-  }
-});
-
 test('every plan audits vault paths, because a move anywhere can break one', () => {
   for (const files of [['scripts/landing/pr-land.mjs'], ['docs/FEATURES.md'], ['src/widgets/acp-chat-panel/ui/AcpPermissionCard.tsx']]) {
     assert.ok(buildImpactPlan({ files }).lanes.gates.commands.includes('pnpm vault:audit'), files[0]);
   }
-  assert.deepEqual(reuseReviewedMainPlan(buildImpactPlan({ files: ['README.md'] }), {
-    skip: true, commit: 'c'.repeat(40), tree: 'd'.repeat(40), reviewedHead: 'e'.repeat(40), pullRequest: 1,
-  }, { eventName: 'push', base: 'b'.repeat(40), head: 'c'.repeat(40) }).lanes.gates.commands, [], 'a reused tree runs nothing again');
 });
 
 test('tsconfig and every script the browser build runs are broad browser inputs', () => {
@@ -853,7 +795,10 @@ test('a push reuses the verdict of a run that passed every job on its exact tree
     { eventName: 'push', run: '1', head, tree: 'short' },
   ]) assert.equal(reuseTreeVerdict(plan, options), plan, JSON.stringify(options));
   assert.throws(() => validatePlan({ ...reused, reusedFrom: { run: 0, commit: head, tree } }), /provenance/);
-  assert.throws(() => validatePlan({ ...reused, lanes: plan.lanes }), /unverified lane work/);
+  const { lanes } = buildImpactPlan({ forceFull: true });
+  for (const lane of Object.keys(lanes)) {
+    assert.throws(() => validatePlan({ ...reused, lanes: { ...reused.lanes, [lane]: lanes[lane] } }), /unverified lane work/, lane);
+  }
 });
 
 test('a package.json change confined to scripts runs the checks for what those scripts name', () => {

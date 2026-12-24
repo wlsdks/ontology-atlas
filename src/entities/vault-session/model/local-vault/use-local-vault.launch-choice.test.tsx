@@ -46,7 +46,8 @@ vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOri
 vi.mock('@/shared/lib/open-vault/tauri-open-vault-tree-facts', async (importOriginal) =>
   (await import('@/tests/helpers/fake-held-open')).fakedMapSummaryModule(importOriginal));
 const forgetVaultIndex = vi.hoisted(() => vi.fn(async (_rootPath: string, _staying: readonly string[]) => {}));
-vi.mock('@/shared/lib/vault-folder/vault-index/tauri-vault-index', () => ({ forgetVaultIndex }));
+const askRemovals = vi.hoisted(() => vi.fn(async (_listed: readonly string[], _removals: readonly string[][]) => 'untold' as const));
+vi.mock('@/shared/lib/vault-folder/vault-index/tauri-vault-index', () => ({ forgetVaultIndex, askRemovals }));
 
 import { heldOpens, type FakeFolderRead } from '@/tests/helpers/fake-held-open';
 import { useLocalVaultInternal } from './use-local-vault';
@@ -301,6 +302,16 @@ describe('taking a folder off the list', () => {
       ['/Users/dana/vaults/archive', '/Users/dana/vaults/kept'],
       ['/Users/dana/vaults/kept'],
     ]);
+  });
+
+  it('asks what a removal takes by the same list the removal goes by', async () => {
+    store.listRecentLocalFsHandles.mockResolvedValue(['old-notes', 'kept'].map((name) => record(name)));
+    const hook = renderHook(() => useLocalVaultInternal());
+    await waitFor(() => expect(hook.result.current.status).not.toBe('restoring'));
+    await act(() => hook.result.current.tellRemovals([[record('old-notes')]]));
+    await act(() => hook.result.current.forgetRecent(record('old-notes')));
+    expect(askRemovals.mock.calls).toEqual([[['/Users/dana/vaults/old-notes', '/Users/dana/vaults/kept'], [['/Users/dana/vaults/old-notes']]]]);
+    expect(forgetVaultIndex).toHaveBeenCalledExactlyOnceWith('/Users/dana/vaults/old-notes', ['/Users/dana/vaults/kept']);
   });
 
   it('takes the row off but says so when no permission of the folder is found', async () => {

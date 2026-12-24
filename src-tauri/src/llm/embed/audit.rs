@@ -3,18 +3,15 @@
 // download opens and closes the same way. A line that finds the log held by
 // another send waits for it, within a bound, instead of being lost.
 
-use super::super::AUDIT_BLOCKED_PREFIX;
 use super::super::local_endpoint::LOCAL_PROVIDER;
+use super::super::logged::AUDIT_BLOCKED_PREFIX;
 use super::{BuildPlan, EmbedError, LocalRunner, Sent};
 use crate::llm_audit::{
-    self, AuditDownload, AuditDraft, AuditEmbedRun, AuditOutcome, AuditReservation, AuditScope,
+    self, AuditDownload, AuditDraft, AuditEmbedRun, AuditEnd, AuditOutcome, AuditPurpose,
+    AuditReservation, AuditScope,
 };
 use std::path::Path;
 use std::time::{Duration, Instant};
-
-pub(super) const BUILD_PURPOSE: &str = "embed-build";
-pub(super) const QUERY_PURPOSE: &str = "embed-query";
-pub(super) const DOWNLOAD_PURPOSE: &str = "model-download";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RunEnd {
@@ -32,10 +29,10 @@ impl RunEnd {
         }
     }
 
-    fn outcome(self) -> &'static str {
+    fn outcome(self) -> AuditEnd {
         match self {
-            Self::Failed => "error",
-            Self::Complete | Self::Stopped => "ok",
+            Self::Failed => AuditEnd::Error,
+            Self::Complete | Self::Stopped => AuditEnd::Ok,
         }
     }
 }
@@ -89,7 +86,7 @@ pub(super) struct Download<'a> {
 }
 
 struct Line<'a> {
-    purpose: &'a str,
+    purpose: AuditPurpose,
     model: &'a str,
     question: Option<&'a str>,
     vault_chars: usize,
@@ -105,7 +102,7 @@ fn draft(source: &dyn Source, line: &Line<'_>) -> AuditDraft {
         provider: source.provider().into(),
         host: source.host().to_string(),
         model: Some(line.model.to_string()),
-        purpose: line.purpose.into(),
+        purpose: line.purpose,
         question: line.question.map(str::to_string),
         scope: AuditScope {
             nodes: vec![],
@@ -155,7 +152,7 @@ pub(super) fn write_start(
 ) -> Result<String, EmbedError> {
     let run = uuid::Uuid::new_v4().to_string();
     let line = Line {
-        purpose: BUILD_PURPOSE,
+        purpose: AuditPurpose::EmbedBuild,
         model: source.model(),
         question: None,
         vault_chars: plan.chars,
@@ -184,7 +181,7 @@ pub(super) fn write_close(
     close: &Close<'_>,
 ) -> Result<(), EmbedError> {
     let line = Line {
-        purpose: BUILD_PURPOSE,
+        purpose: AuditPurpose::EmbedBuild,
         model: source.model(),
         question: None,
         vault_chars: close.chars_sent,
@@ -206,7 +203,7 @@ pub(super) fn write_close(
         source,
         &line,
         &AuditOutcome {
-            outcome: close.ended.outcome().into(),
+            outcome: close.ended.outcome(),
             http_status: None,
             response_chars: 0,
             duration_ms: close.duration_ms,
@@ -224,7 +221,7 @@ pub(super) fn reserve_query(
     wait: Duration,
 ) -> Result<AuditReservation, EmbedError> {
     let line = Line {
-        purpose: QUERY_PURPOSE,
+        purpose: AuditPurpose::EmbedQuery,
         model: source.model(),
         question: Some(question),
         vault_chars: 0,
@@ -245,14 +242,14 @@ pub(super) fn finish_query(
     wait: Duration,
 ) {
     let (outcome, http_status, response_chars) = match sent {
-        Ok(sent) => ("ok", Some(sent.status), sent.response_chars),
+        Ok(sent) => (AuditEnd::Ok, Some(sent.status), sent.response_chars),
         Err(EmbedError::Http(status) | EmbedError::Redirected(status)) => {
-            ("error", Some(*status), 0)
+            (AuditEnd::Error, Some(*status), 0)
         }
-        Err(_) => ("error", None, 0),
+        Err(_) => (AuditEnd::Error, None, 0),
     };
     let outcome = AuditOutcome {
-        outcome: outcome.into(),
+        outcome,
         http_status,
         response_chars,
         duration_ms: llm_audit::elapsed_ms(started),
@@ -264,7 +261,7 @@ pub(super) fn finish_query(
 
 fn download_line<'a>(download: &'a Download<'a>, hosts: &[String]) -> Line<'a> {
     Line {
-        purpose: DOWNLOAD_PURPOSE,
+        purpose: AuditPurpose::ModelDownload,
         model: download.model,
         question: None,
         vault_chars: 0,
@@ -320,7 +317,7 @@ pub(super) fn write_download_close_naming(
         source,
         &line,
         &AuditOutcome {
-            outcome: outcome.into(),
+            outcome,
             http_status: None,
             response_chars: 0,
             duration_ms,

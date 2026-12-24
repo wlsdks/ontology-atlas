@@ -88,6 +88,7 @@ fn what_a_line_says_that_this_build_does_not_know_is_left_out() {
         ],
         "recheck": {
             "head": "a", "sentBytes": 2048, "waiting": -3, "hold": { "reason": "weather" }, "error": "sunspots",
+            "rewritten": ["wiki/plan.md", 4], "diskDiffers": ["capabilities/ship.md"],
             "concepts": [
                 { "slug": "capabilities/keys", "path": "capabilities/keys.md", "outcome": "left", "leftReason": "refused-path", "leftPath": ".env.local" },
                 { "slug": "x", "path": "x.md", "outcome": "perfect" },
@@ -114,7 +115,8 @@ fn what_a_line_says_that_this_build_does_not_know_is_left_out() {
         json!({
             "head": "a", "commit": null, "sentBytes": 2048, "waiting": 0, "skippedUncommitted": 0,
             "ignored": 0, "hold": null, "error": null, "detail": null, "restored": null, "copy": null,
-            "undoOf": null, "undone": null, "rewritten": null,
+            "undoOf": null, "undone": null, "rewritten": ["wiki/plan.md"],
+            "diskDiffers": ["capabilities/ship.md"],
             "concepts": [{
                 "slug": "capabilities/keys", "path": "capabilities/keys.md", "outcome": "left",
                 "files": [], "reason": null, "passage": null, "leftReason": "refused-path",

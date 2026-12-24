@@ -26,7 +26,7 @@ fn line(change: &Value) -> Value {
 
 fn origin(change: &Value) -> Value {
     let mut origin = json!({
-        "vaultId": "/vault", "sessionGeneration": 2, "sessionId": "s-1", "userEventId": "u-1",
+        "sessionGeneration": 2, "sessionId": "s-1", "userEventId": "u-1",
         "requestId": 0, "toolCallId": "t-1",
     });
     for (name, value) in change.as_object().expect("fields") {
@@ -88,6 +88,9 @@ fn a_line_that_contradicts_itself_tells_nothing() {
         json!({ "decision": "rejected", "result": "not-run", "approvedBy": "auto-approve" }),
         json!({ "origin": origin(&json!({ "sessionGeneration": -1 })) }),
         json!({ "origin": null }),
+        json!({ "origin": origin(&json!({ "vaultId": " " })) }),
+        json!({ "origin": origin(&json!({ "vaultId": null })) }),
+        json!({ "origin": origin(&json!({ "vaultId": 7 })) }),
         json!({ "writerCorrelation": writer("pending") }),
         json!({ "origin": origin(&json!({})), "result": "completed", "writerCorrelation": writer("pending") }),
         json!({ "origin": origin(&json!({})), "writerCorrelation": { "status": "verified" } }),
@@ -126,6 +129,21 @@ fn the_same_id_from_two_sessions_or_two_requests_is_two_decisions() {
     ];
     let lines = origins.map(|change| json!({ "origin": origin(&change) }));
     assert_eq!(told(&lines).len(), 4);
+}
+
+/// An older build left the write pending with the folder's path in the line; this one ended it.
+#[test]
+fn a_line_that_names_its_folder_and_one_that_does_not_are_one_decision() {
+    let pending = json!({
+        "origin": origin(&json!({ "vaultId": "/vault" })), "writerCorrelation": writer("pending"),
+        "result": "pending",
+    });
+    let ended = json!({
+        "origin": origin(&json!({})), "writerCorrelation": writer("completed"), "result": "completed",
+    });
+    let told = told(&[pending, ended]);
+    assert_eq!(told.len(), 1);
+    assert_eq!(told[0]["result"], "completed");
 }
 
 #[test]

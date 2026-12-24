@@ -11,13 +11,18 @@ mod classify;
 mod code_sources;
 pub(crate) mod commands;
 mod commits;
+mod discard;
 mod document;
 mod enclosing;
 mod evidence;
 mod held_files;
+mod held_text;
 mod history;
+mod identity;
 mod incoming;
 mod kept_dates;
+mod merge_stop;
+mod own_commit;
 mod passages;
 mod recheck;
 mod releases;
@@ -25,6 +30,10 @@ mod remote;
 #[cfg(test)]
 mod replaced_filter_tests;
 mod repo;
+mod repository_changes;
+mod repository_commit;
+mod repository_files;
+mod repository_history;
 mod runner;
 mod setup;
 mod snapshot;
@@ -40,6 +49,9 @@ mod unseen_edits;
 
 /// The top of the repository a folder is in; `None` in none, and in one Git or Atlas does not read.
 pub(crate) use repo::find_repo_root;
+/// The top of the worktree around a vault, for a caller that asks every other second: it looks for
+/// `.git` on the way up and starts no Git.
+pub(crate) use repo::top_without_git;
 /// The granted vault the page names, at its real path, and the top of the repository it is in.
 pub(crate) use repo::vault_and_repository;
 /// Whether a connected code folder is still the one that was connected.
@@ -89,6 +101,11 @@ pub(crate) use runner::lone_local_git_read;
 pub(crate) use runner::{LocalReadFailure, local_git_read};
 /// One local run and all it printed, ended after the time a read or a write may take.
 pub(crate) use runner::{LocalRun, run_local, run_local_with_input};
+
+// Will Git know whose commit it is?
+
+/// The code of a refusal to commit without a name and an email, and the question before it.
+pub(crate) use own_commit::{NO_IDENTITY, has_identity};
 
 // Do the repository's own settings stop a run?
 

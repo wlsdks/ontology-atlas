@@ -15,7 +15,7 @@ function optionsOf({ folder = "/work/a", selected = false, creating = false, ask
     topologyAuthoring: { canCreateNode: true, createNodeOpen: creating, selectedEdge: null },
     homeWorkbenchController: { acpDockFrameOpen: false, vaultAgentOpen: false },
     topologyVaultReadModel: { ontologyInsight: { nodes: [{}] }, placeRoot: folder },
-    topologyRouteControls: { setIndexPreference: nothing, setIndexManualExpandWhileEmpty: nothing, baseRenderedIndexState: "expanded", indexManualExpandWhileEmpty: false },
+    topologyRouteControls: { setIndexPreference: nothing, setIndexManualExpandWhileEmpty: nothing, indexPreference: "expanded", indexManualExpandWhileEmpty: false },
     topologyCanvasFocus: { nodePopoverDismissed: false, nodePopoverPositionerRef: { current: null }, lastCanvasPointerRef: { current: null } },
     codeReaderRoom: { state: "none", withdraw: nothing },
   } as unknown as Options;

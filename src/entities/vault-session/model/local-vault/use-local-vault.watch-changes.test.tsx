@@ -1,4 +1,3 @@
-import { RECORD_FILES } from '@/scripts/design/look/source-text-program.mjs';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
@@ -36,11 +35,22 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record', () =
   ABSENT_MAP_ANALYSIS_RECORD: { kind: 'absent' },
   nativeMapAnalysisRecord: tauri.nativeMapAnalysisRecord,
 }));
-vi.mock('@/shared/lib/atlas-client/call', () => ({
-  call: async (name: keyof typeof RECORD_FILES) => {
-    opened.paths.push(RECORD_FILES[name]);
-    return { kind: 'ok', value: { kind: 'absent' } };
-  },
+vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  invoke: (await import('@/tests/helpers/fake-operations')).invokeOf({
+    vault_activity_log: () => {
+      opened.paths.push('.ontology-atlas/activity.jsonl');
+      return { kind: 'absent' };
+    },
+    vault_agent_heartbeat: () => {
+      opened.paths.push('.ontology-atlas/agent-activity.json');
+      return { kind: 'absent' };
+    },
+    vault_agent_work: () => {
+      opened.paths.push('.ontology-atlas/acp-work.jsonl');
+      return { kind: 'absent' };
+    },
+  }),
 }));
 vi.mock('@/entities/local-fs-handle', () => ({ CURRENT_LOCAL_FS_HANDLE_ID: 'current', ...store }));
 vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOriginal) =>

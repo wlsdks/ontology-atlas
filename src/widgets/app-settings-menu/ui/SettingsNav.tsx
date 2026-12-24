@@ -8,11 +8,11 @@ import type { AtlasIconName } from '@/shared/ui/atlas-icon/atlas-glyphs';
 import { DESTINATION_ICON } from '@/shared/config/destination-icon';
 
 import { SETTINGS_CATALOG } from '../model/catalog';
-import { SETTINGS_SECTION_SCOPE, type SettingsSectionId } from '../model/catalog/settings-catalog-entry';
 import { SETTINGS_NAV_GROUPS } from '../model/settings-sections';
 import type { SettingsSearchItem } from '../model/settings-search';
 import { screenPathOf } from '@/shared/lib/navigation/app-address';
 import { subscribeToPreferenceChange } from '@/shared/lib/preferences/preference-storage/preference-change-event';
+import { SETTINGS_SECTION_SCOPE, type SettingsSectionId } from '@/shared/lib/settings/settings-entry';
 
 /** The Map, Workshop, Wiki and Agents sections set up those destinations, so they carry their drawings. */
 const SECTION_ICON: Record<SettingsSectionId, LucideIcon | AtlasIconName> = {

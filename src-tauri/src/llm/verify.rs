@@ -2,6 +2,7 @@
     clippy::needless_pass_by_value,
     reason = "Tauri commands take owned arguments"
 )]
+use super::address::host_of;
 use super::cloud_model::drop_cloud_models;
 use super::folder_side::InstalledFolderSide;
 use super::http::{Call, Stop, send_text};
@@ -9,9 +10,9 @@ use super::local_endpoint::{
     LOCAL_DEFAULT_BASE_URL, LOCAL_MODELS_PATH, LOCAL_PROVIDER, is_loopback_url, local_endpoint,
     normalize_base_url,
 };
-use super::{AUDIT_BLOCKED_PREFIX, host_of};
+use super::logged::AUDIT_BLOCKED_PREFIX;
 use crate::coded_error::coded;
-use crate::llm_audit::{self, AuditDraft, AuditOutcome, AuditScope};
+use crate::llm_audit::{self, AuditDraft, AuditEnd, AuditOutcome, AuditPurpose, AuditScope};
 use crate::secrets;
 use serde::Serialize;
 use std::path::Path;
@@ -149,7 +150,7 @@ fn send_over_http(request: &VerifyRequest) -> Result<HttpEcho, String> {
         .total(VERIFY_TIMEOUT);
     #[expect(
         clippy::disallowed_methods,
-        reason = "the app's own send; only the agent turn is held to `send_logged`"
+        reason = "a send inside `llm`, whose caller answers for the line"
     )]
     let (status, body) = send_text(&call, Stop::Never)?;
     Ok(HttpEcho {
@@ -192,9 +193,9 @@ where
         at: logged_at.clone(),
         provider: provider.to_string(),
         // Records the host, not the provider label: where the request really went.
-        host: host_of(&request.url).to_string(),
+        host: host_of(&request.url),
         model: None,
-        purpose: "verify".into(),
+        purpose: AuditPurpose::Verify,
         question: None,
         scope: AuditScope {
             nodes: vec![],
@@ -224,11 +225,11 @@ where
             let ok = (200..300).contains(&status);
             let denied = !ok && request.denied_statuses.contains(&status);
             let label = if ok {
-                "ok"
+                AuditEnd::Ok
             } else if denied {
-                "denied"
+                AuditEnd::Denied
             } else {
-                "error"
+                AuditEnd::Error
             };
             // Only successful bodies reach the UI; a failure body could be misread as a list.
             let body = if ok && request.returns_body {
@@ -238,14 +239,14 @@ where
             };
             (label, ok, denied, Some(status), body_chars, None, body)
         }
-        Err(err) => ("error", false, false, None, 0, Some(err), None),
+        Err(err) => (AuditEnd::Error, false, false, None, 0, Some(err), None),
     };
 
     // An end that cannot be written leaves the request's line but must not report success.
     llm_audit::record_end(
         reservation,
         &AuditOutcome {
-            outcome: outcome.to_string(),
+            outcome,
             http_status,
             response_chars,
             duration_ms,
@@ -307,7 +308,7 @@ pub fn source_model_verify(
     base_url: String,
 ) -> Result<LlmVerifyResult, String> {
     crate::blocking::in_place(|| {
-        let audit_dir = super::source_audit_dir(&app)?;
+        let audit_dir = super::chat::source::source_audit_dir(&app)?;
         verify_with(
             LOCAL_PROVIDER,
             &audit_dir,
