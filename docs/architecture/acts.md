@@ -115,6 +115,7 @@ pub trait Performs<A: Act>: Send + Sync + 'static {
     fn recorded(target: &Self::Target, seen: &Self::Seen) -> Record;
     fn perform(&self, cleared: Cleared<'_, Self::Target, Self::Seen>) -> Became<A::Did, A::Failure>;
     fn word(did: &A::Did) -> &'static str { "done" }
+    fn recorded_after(did: &A::Did) -> Record { Record::default() }          // a fact there was none of before
     fn claims(targets: &[(Self::Target, Self::Seen)]) -> Vec<Claim> { vec![Claim::act::<A>()] }
     const REMOVES_REMADE: Option<EffectOf<A, Self, LineFollows>> = None;     // section 7, "A full disk"
 }
@@ -152,7 +153,7 @@ names a revision no owner raised and fails.
 
 ## 4. The door, step by step
 
-**Built by S10, slice A** (`act-door/src/door.rs` and `door/`), with no act listed yet:
+**Built by S10, slice A** (`act-door/src/door.rs` and `door/`). The app lists one act, `build_output_clear`:
 
 ```
  OFFER   offer(input)   → what a person is shown, and an id that stands for ten minutes (Q14)
@@ -473,10 +474,13 @@ not under the agent are each refused ([detail/joints.md](detail/joints.md), J12)
 {"v":1,"at":1798100725437,"id":"fe13…","n":0,"became":"done"}
 ```
 
+The second line also holds `after`, where the act has a fact to add that there was none of before its change:
+free space, for build output.
+
 `id`, `n`, `will` and `became` keep their meaning in every later format, and a line of a newer Atlas is
 kept as it is. The lock is on `acts.lock`, which nothing replaces, and is held from the first call of
-`Door::unended` or the first press until Atlas quits. Atlas is to call `Door::unended` as it starts, so that a
-press on a disk that filled up since finds the log open; no code of the app does yet. There is no writer task and no inbox: a mutex is enough, as a line costs 3 ms and only a
+`Door::unended` or the first press until Atlas quits. Atlas calls `Door::unended` as it starts, so that a
+press on a disk that filled up since finds the log open (`src-tauri/src/lib.rs`). There is no writer task and no inbox: a mutex is enough, as a line costs 3 ms and only a
 person's presses write. A log that cannot be written (`cannot-record`), a disk that cannot lock
 (`cannot-lock-record`) and a second Atlas (`another-atlas`) are three codes, because the person has to do
 something else about each. What the disk answered goes to the app's own log as an error kind and number,
@@ -508,8 +512,8 @@ tool that made it. For such an act alone:
 It is safe because the worst a missing record hides is output that was made again: no source, no setting and no
 work of a person or an agent. The types keep every other act out, but they cannot check the declaration
 itself: a review of an act that sets `REMOVES_REMADE` asks whether each thing it removes is made again. Decided in
-[the build output spec](../specs/2026-12-25-build-output.md), whose first decision record comes with the
-act that uses it. It is apart from the unrecorded stop of record D7 below, which still deletes nothing.
+[the build output spec](../specs/2026-12-25-build-output.md) and its first decision
+record, `031362b2`. `build_output_clear` is the one act that declares it. It is apart from the unrecorded stop of record D7 below, which still deletes nothing.
 
 The plan, for what is not said above:
 

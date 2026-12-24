@@ -83,10 +83,10 @@ before its engine. The days are an order, not a pace.
 | 1. The rule as pure code | What may go, what goes next, free space. No delete | `crates/build-output`, `crates/machine-calls` | Each check taken out turns a test red | 1 |
 | 2. The delete | Locks, order, no link followed. Nothing calls it yet | `crates/confined-files` | Criteria 1 and 2, with a real Cargo build | 1 |
 | 3. The act door on a full disk | The line may come after the first delete, for output that is made again only | `crates/act-door` | A first press with a full disk works | 1 |
-| 4. The app can clear | Finding the folders, the figure, the press. **First decision record. Security review**, reading 2 and 3 with it | `src-tauri/src/build_output/`, `surface-exceptions-workshop.md` | Criterion 3 | 2 |
+| 4. The app can clear | Finding the folders, the figure, the press. **First decision record. Security review**, reading 2 and 3 with it | `src-tauri/src/work_status/build_output/`, `surface-exceptions-workshop.md` | Criterion 3 | 2 |
 | 5. The Disk block | Bar, figure, Clear; one name for Clean up merged | `src/views/work-status/ui/resources/`, `messages/` | Two real presses in the built app on the owner's Mac, and the builds after them pass | 2 |
-| 6. The rule | Timer, amount, list, notice; a caller of its own in the log, allowed this act and no other. **Second decision record** | `src-tauri/src/build_output/watch.rs`, `crates/act-door`, the Disk block | Criteria 4 and 5; the caller has had its own security review | 3, once the probe is read |
-| 7. While Atlas is closed | The same rule every 10 minutes. **Third decision record**: `docs/architecture/processes.md` 8.2 marks programs started at login down | `src-tauri/src/build_output/` | Atlas closed, space short, folders gone, line written | Next |
+| 6. The rule | Timer, amount, list, notice; a caller of its own in the log, allowed this act and no other. **Second decision record** | `src-tauri/src/work_status/build_output/watch.rs`, `crates/act-door`, the Disk block | Criteria 4 and 5; the caller has had its own security review | 3, once the probe is read |
+| 7. While Atlas is closed | The same rule every 10 minutes. **Third decision record**: `docs/architecture/processes.md` 8.2 marks programs started at login down | `src-tauri/src/work_status/build_output/` | Atlas closed, space short, folders gone, line written | Next |
 
 - **First record:** a delete in place of `01b5d13d`'s Trash, every listed worktree and not only hosted ones, and the
   line written afterwards on a full disk. A press is still needed, so `ed30a160` stands.
@@ -198,3 +198,7 @@ None.
 - 2026-12-25: a rule in place of a tick list; two steps and no promised amount, because whole folders gave back too
   little; the line names the GB a press returns, because every reader asked; the rule with the button inside it is what
   people get first. Switching `incremental` off was dropped: an edited build took 117 and 232 s in place of 18 to 33.
+- 2026-12-25: the app's part lives in `src-tauri/src/work_status/build_output/`, beside the reads it uses: the structure
+  test takes no new top-level module of the app. **Stop** is an operation of its own, `build_output_stop`. On a disk that
+  is not APFS the read answers that clearing is not offered, because nothing there says what a file holds alone. When
+  step two would return 1 GB or more before any press and step one would not, the button offers step two at once.
