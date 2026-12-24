@@ -70,7 +70,7 @@ describe('two branches that each add a feature', () => {
     const list = join(root, LIST);
     const read = () => readFileSync(list, 'utf8');
     const before = readFileSync(join(ROOT, LIST), 'utf8');
-    const added = [lineOf('desk-lamp', 'deskLamp'), lineOf('wall-clock', 'wallClock')];
+    const added = [lineOf('probe-one', 'probeOne'), lineOf('probe-two', 'probeTwo')];
 
     mkdirSync(dirname(list), { recursive: true });
     writeFileSync(join(root, '.gitattributes'), readFileSync(join(ROOT, '.gitattributes')));
