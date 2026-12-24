@@ -53,7 +53,7 @@ export function useRunLead(): (entry: RoundPassEntry) => RunLead & { undone: str
     }
     const noteText = entry.note === 'no-agent'
       ? entry.kind === 'ontology' ? t('noAgentReview') : ledgerText('noAgent')
-      : entry.note === 'stopped' ? t('runStopped') : null;
+      : entry.note === 'stopped' ? t('runStopped') : entry.note === 'cut-short' ? t('runCutShort') : null;
     const undoneLines = (entry.undone ?? []).map((item) =>
       `${item.action === 'left' ? t('leftAsIs', { page: item.path }) : t(`undone.${item.action}`, { page: item.path })} ${ledgerText(`undoneReason.${undoneReasonKey(item.reason)}`, { key: item.key ?? '' })}${item.copy ? ` ${ledgerText('undoneCopy', { copy: item.copy })}` : ''}`);
     const undone = undoneLines.length > 0 ? undoneLines.join(' ') : null;

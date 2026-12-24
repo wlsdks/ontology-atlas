@@ -86,6 +86,19 @@ describe('round store', () => {
     expect(removed.state.rounds).toEqual([]);
   });
 
+  it('keeps a schedule of a kind it does not know as it was, whatever it saves beside it', async () => {
+    const newer = { id: 'n', name: 'Nightly tidy', kind: 'tidy', cadence: { moon: 'full' }, steps: [{ do: 'tidy', depth: null }] };
+    const store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [newer, round()] }));
+    await store.patch('r1', { enabled: false });
+    await store.upsert(round({ id: 'r2' }));
+    await store.markAway('2026-09-16T18:30:00.000Z');
+    await store.markBack('2026-09-17T09:02:00.000Z');
+    await store.remove('r1');
+    const saved = JSON.parse(store.text()!).rounds as { id: string }[];
+    expect(saved.map((entry) => entry.id).toSorted()).toEqual(['n', 'r2']);
+    expect(saved.find((entry) => entry.id === 'n')).toEqual(newer);
+  });
+
   it('refuses to write over a file it could not read', async () => {
     const store = createMemoryRoundStore('{ not json');
     const result = await store.upsert(round());

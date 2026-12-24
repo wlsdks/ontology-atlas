@@ -467,7 +467,7 @@ copy: string | null, };
 
 export type PassKind = "consistency" | "service" | "ontology" | "recheck";
 
-export type PassNote = "no-agent" | "stopped";
+export type PassNote = "no-agent" | "stopped" | "cut-short";
 
 export type PassOutcome = "rechecked" | "held" | "reviewed" | "stale" | "redrafted" | "refused" | "failed" | "asleep";
 

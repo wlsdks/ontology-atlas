@@ -81,6 +81,8 @@ file is written, and it moves back if the save fails. A pass checks the allowanc
 before its agent turn, and does not start the turn for a version this Mac no longer allows.
 
 A missing schedule file is a valid empty collection and offers the rows of an empty lane.
+A schedule in `rounds.json` of a kind only a newer Atlas knows is neither shown nor run: the others run,
+every save keeps its record as it was, and both tabs say how many such schedules the folder holds.
 Unreadable or malformed files remain protected from overwrite; when Atlas cannot read
 `.ontology-atlas/rounds.json`, as after the folder moved, the screen names that file and asks
 to check the folder is where Atlas opened it, instead of asking for the file to be fixed.
@@ -132,7 +134,8 @@ cadence's grid, and a next run computed in another time zone moves to this one's
 saved there. When the clocks go forward, a time the clock skips runs at the first minute after
 the jump, so a 24-hour schedule still runs on the day whose midnight does not exist. When they
 go back, a time the clock shows twice runs both times, so an hourly schedule runs at both
-01:00s. A missed run catches up once, never before the folder has been read. Resuming a
+01:00s. A missed run catches up once, never before the folder has been read, and one that may ask an
+agent never before Atlas has checked which agents are signed in. Resuming a
 schedule whose time passed while it was paused runs it at the next boundary, not as a
 catch-up. A round paused or removed while it waited behind another pass does not run.
 While an answer is on its way into one of the folder's documents, the clock starts no
@@ -141,8 +144,16 @@ starts as the answer ends and is not named a missed run; Run now does not wait.
 
 Every running schedule, the map check included, stops when it is paused or removed, when its
 permission on this Mac is taken back, and when its folder is left. Its history line says stopped, in
-its own folder; a run stopped by leaving the folder stays due there and runs when the folder is next
-open, and the next folder's schedules start as soon as the turn is free. `rounds.json`, the map
+its own folder; a run stopped by leaving the folder before its agent was asked stays due there and
+runs when the folder is next open, and the next folder's schedules start as soon as the turn is free.
+
+A run is paid for once. Right before its agent is asked, the run's id and the schedule's next due time
+go to `rounds.json` in one write, and no agent is asked when that write is refused or another copy of
+Atlas made it first. From then on the run is spent: closing Atlas, reloading it or leaving the folder
+does not run it again by itself. A run that Atlas closed in the middle of gets one line when the
+folder next opens, at the time it started: Atlas closed before it finished, the pages it may already
+have changed stand as they are, and Run now runs it again. A run that asks no agent takes no mark, so
+it stays due (`src/views/library/lib/rounds/run-claim.ts`). `rounds.json`, the map
 check's schedule and the run history are each written over the version they were read from, so two
 copies of the app on one folder keep each other's changes.
 
