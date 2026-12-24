@@ -318,8 +318,8 @@ fn finalize_preserves_an_unexpected_appended_tail() {
 #[cfg(any(unix, windows))]
 #[test]
 fn writer_matches_the_shared_reader_fixture() {
-    // Writer and reader (`llm-audit-log.ts`) share this fixture; update the TS
-    // contract with it. Only the first two lines are writer output.
+    // Writer and reader (`vault-records/src/sent.rs`) share this fixture; update the
+    // reader's test with it. Only the first two lines are writer output.
     let fixture = include_str!("../../../tests/fixtures/llm-audit-log.sample.jsonl");
     let lines: Vec<&str> = fixture.lines().filter(|l| !l.trim().is_empty()).collect();
     let expected_final: Value = serde_json::from_str(lines[0]).unwrap();

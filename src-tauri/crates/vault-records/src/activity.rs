@@ -9,7 +9,7 @@ use confined_files::{FormatStanding, number_standing};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::log::{LogLine, Pass, each_line};
+use crate::log::{LogLine, Pass, each_line, fields_of};
 
 pub const ACTIVITY_LOG: &str = "activity.jsonl";
 /// As many entries as the bell's inbox and *Needs you* look back over.
@@ -150,11 +150,7 @@ struct Line {
 }
 
 fn parse(line: &[u8]) -> Parsed {
-    // serde would also read the fields from an array, in order.
-    if !line.trim_ascii_start().starts_with(b"{") {
-        return Parsed::Damaged;
-    }
-    let Ok(line) = serde_json::from_slice::<Line>(line) else {
+    let Some(line) = fields_of::<Line>(line) else {
         return Parsed::Damaged;
     };
     match number_standing(line.v.as_ref(), FORMAT) {

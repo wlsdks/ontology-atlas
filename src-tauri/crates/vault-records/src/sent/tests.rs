@@ -1,0 +1,232 @@
+use super::*;
+use serde_json::{Value, json};
+
+/// Lines the app's own writer wrote (`llm_audit/tests.rs`, `llm/chat/tests.rs` and
+/// `llm/embed/tests/shared_reader.rs` hold it to them).
+const FIXTURE: &str = include_str!("../../../../../tests/fixtures/llm-audit-log.sample.jsonl");
+
+fn read_with_its_end(log: &[u8], most: usize) -> (Value, LastLine) {
+    match SentLog::read(log, most, || false).expect("reads") {
+        Pass::ToTheEnd((log, end)) => (serde_json::to_value(log).expect("writes"), end),
+        Pass::OutOfTime => panic!("the time was never up"),
+    }
+}
+
+fn read(log: &str, most: usize) -> Value {
+    read_with_its_end(log.as_bytes(), most).0
+}
+
+fn rows(told: &Value) -> &Vec<Value> {
+    told["rows"].as_array().expect("a list")
+}
+
+fn hosts(told: &Value) -> Vec<&str> {
+    rows(told)
+        .iter()
+        .map(|row| row["to"].as_str().expect("a text"))
+        .collect()
+}
+
+fn counts(told: &Value) -> [u64; 3] {
+    ["total", "newer", "damaged"].map(|name| told[name].as_u64().expect("a number"))
+}
+
+/// A question sent to `to`.
+fn line(to: &str) -> Value {
+    json!({ "v": 1, "at": "2026-12-24T07:00:00.000Z", "provider": "local", "host": to, "purpose": "agent", "scope": { "vaultChars": 7 }, "outcome": "ok" })
+}
+
+fn with(mut line: Value, fields: Value) -> Value {
+    let into = line.as_object_mut().expect("an object");
+    let Value::Object(fields) = fields else {
+        panic!("an object");
+    };
+    into.extend(fields);
+    line
+}
+
+fn run(to: &str, id: &str, phase: &str) -> Value {
+    with(
+        line(to),
+        json!({ "purpose": "embed-build", "embed": { "run": id, "phase": phase, "passagesPlanned": 9, "charsPlanned": 90, "passagesSent": 4, "charsSent": 40 }, "outcome": if phase == "close" { json!("error") } else { Value::Null } }),
+    )
+}
+
+fn log_of(lines: &[Value]) -> String {
+    lines.iter().map(|line| format!("{line}\n")).collect()
+}
+
+#[test]
+fn the_lines_the_writer_writes_are_eight_requests() {
+    let told = read(FIXTURE, 50);
+    assert_eq!(counts(&told), [8, 0, 0]);
+    let row = |to: &str, purpose: &str, what: Value, ended: &str| json!({ "to": to, "purpose": purpose, "what": what, "ended": ended });
+    let vault = |chars: u64| json!({ "kind": "vault", "chars": chars });
+    let mut seen = rows(&told).clone();
+    let moments: Vec<_> = seen
+        .iter_mut()
+        .map(|row| row.as_object_mut().expect("a row").remove("sentAt"))
+        .collect();
+    assert_eq!(moments[0], Some(json!("2026-07-26T09:12:33.120Z")));
+    assert_eq!(
+        seen,
+        [
+            row("api.anthropic.com", "verify", vault(0), "ok"),
+            // Written before the send, and nothing after it.
+            row("api.anthropic.com", "verify", vault(0), "unknown"),
+            // From before hosts were written: the provider's name, and no host made up from it.
+            row("openai", "verify", vault(0), "ok"),
+            row(
+                "generativelanguage.googleapis.com",
+                "verify",
+                vault(0),
+                "denied"
+            ),
+            row("api.anthropic.com", "ask", vault(1020), "ok"),
+            row(
+                "127.0.0.1:11434",
+                "embed-build",
+                json!({ "kind": "passages", "passages": 2, "chars": 10 }),
+                "ok"
+            ),
+            row(
+                "127.0.0.1:11434",
+                "embed-query",
+                json!({ "kind": "question", "chars": 17 }),
+                "ok"
+            ),
+            row(
+                "127.0.0.1:11434",
+                "model-download",
+                json!({ "kind": "download", "model": "bge-m3" }),
+                "ok"
+            ),
+        ]
+    );
+}
+
+#[test]
+fn a_line_of_a_newer_format_and_one_that_does_not_read_are_counted_apart() {
+    let own = line("host");
+    let lines = [
+        json!({ "v": 2, "when": 7 }).to_string(),
+        "{ broken".into(),
+        json!({ "at": "2026-12-24T07:00:00Z", "provider": "p" }).to_string(),
+        json!([1, "2026-12-24T07:00:00Z", "p"]).to_string(),
+        with(own.clone(), json!({ "at": "yesterday" })).to_string(),
+        with(own.clone(), json!({ "provider": null })).to_string(),
+        String::new(),
+        own.to_string(),
+    ];
+    let told = read(&(lines.join("\r\n") + "\r\n"), 5);
+    assert_eq!(counts(&told), [1, 1, 5]);
+    assert_eq!(hosts(&told), ["host"]);
+}
+
+#[test]
+fn fields_this_build_does_not_expect_cost_no_row() {
+    let odd = with(
+        line(""),
+        json!({ "purpose": "a-later-one", "scope": null, "outcome": "a-later-one", "embed": 3, "download": { "phase": "start" }, "tools": 1, "new": {} }),
+    );
+    assert_eq!(
+        read(&log_of(&[odd]), 5),
+        json!({
+            "rows": [{ "sentAt": "2026-12-24T07:00:00.000Z", "to": "local", "purpose": "ask", "what": { "kind": "vault", "chars": 0 }, "ended": "unknown" }],
+            "total": 1, "newer": 0, "damaged": 0,
+        })
+    );
+    let pasted = with(
+        line("jev"),
+        json!({ "purpose": "judgment", "scope": { "promptChars": 400, "vaultChars": 57 } }),
+    );
+    assert_eq!(
+        read(&log_of(&[pasted]), 5)["rows"][0]["what"],
+        json!({ "kind": "pasted", "chars": 400 })
+    );
+}
+
+#[test]
+fn a_run_is_one_row_that_says_what_it_planned_until_it_closes() {
+    let open = read(&log_of(&[run("a", "1", "start"), line("b")]), 5);
+    assert_eq!(counts(&open), [2, 0, 0]);
+    assert_eq!(rows(&open)[0]["ended"], "open");
+    assert_eq!(
+        rows(&open)[0]["what"],
+        json!({ "kind": "passages", "passages": 9, "chars": 90 })
+    );
+
+    let closed = [
+        run("a", "1", "start"),
+        run("other", "2", "start"),
+        run("a", "1", "close"),
+    ];
+    let told = read(&log_of(&closed), 5);
+    assert_eq!(counts(&told), [2, 0, 0]);
+    assert_eq!(hosts(&told), ["other", "a"], "an end closes its own run");
+    assert_eq!(rows(&told)[1]["ended"], "error");
+    assert_eq!(
+        rows(&told)[1]["what"],
+        json!({ "kind": "passages", "passages": 4, "chars": 40 })
+    );
+}
+
+#[test]
+fn the_last_rows_are_kept_and_the_whole_file_is_counted() {
+    let mut lines: Vec<_> = (0..30).map(|index| line(&index.to_string())).collect();
+    let told = read(&log_of(&lines), 3);
+    assert_eq!(
+        (counts(&told), hosts(&told)),
+        ([30, 0, 0], vec!["27", "28", "29"])
+    );
+
+    // The start is no longer among the rows, and is not counted again.
+    lines.insert(0, run("run", "1", "start"));
+    lines.push(run("run", "1", "close"));
+    let told = read(&log_of(&lines), 3);
+    assert_eq!(
+        (counts(&told), hosts(&told)),
+        ([31, 0, 0], vec!["28", "29", "run"])
+    );
+}
+
+/// The app writes a line whole before it sends, so one that stays cut is a request whose line was being
+/// written again. It must not be missing without a word.
+#[test]
+fn a_last_line_cut_at_any_byte_is_told_as_cut_and_counted_as_damaged() {
+    let whole = line("é").to_string();
+    for cut in 1..whole.len() {
+        let mut log = format!("{whole}\n").into_bytes();
+        log.extend_from_slice(&whole.as_bytes()[..cut]);
+        let (told, end) = read_with_its_end(&log, 5);
+        assert_eq!(
+            (counts(&told), end),
+            ([1, 0, 1], LastLine::Cut),
+            "cut at {cut}"
+        );
+    }
+    let (told, end) = read_with_its_end(whole.as_bytes(), 5);
+    assert_eq!((counts(&told), end), ([1, 0, 0], LastLine::Whole));
+}
+
+#[test]
+fn a_name_longer_than_any_the_app_sends_is_damage_so_the_answer_stays_small() {
+    let longest = "m".repeat(NAME_MAX_BYTES);
+    let download = |model: &str| {
+        with(
+            line("host"),
+            json!({ "purpose": "model-download", "model": model }),
+        )
+    };
+    let told = read(&log_of(&[download(&longest), line(&longest)]), 5);
+    assert_eq!(counts(&told), [2, 0, 0]);
+    let over = longest + "m";
+    let told = read(&log_of(&[download(&over), line(&over)]), 5);
+    assert_eq!(counts(&told), [0, 0, 2]);
+}
+
+#[test]
+fn a_log_not_read_to_its_end_in_time_gives_no_count() {
+    let pass = SentLog::read(&b"broken\n"[..], 5, || true).expect("reads");
+    assert_eq!(pass, Pass::OutOfTime);
+}

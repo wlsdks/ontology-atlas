@@ -1,64 +1,18 @@
 use std::path::Path;
 
-use act_door::{Catalogue, CatalogueBuilder, Dispatched, Failure};
 use atlas_contract::{Budget, Fetches, Halt};
-use serde_json::{Value, json};
-use tokio::runtime::{Builder, Runtime};
+use serde_json::json;
 
-use super::register;
+use super::asked_page::{Page, with_record};
 use super::vault_activity_log::{ActivityLogFailure, VaultActivityLog};
 use crate::test_folder::TestFolder;
-use crate::transports::page::tests::MINT;
 use crate::vault::grants::EnforcedScope;
 use crate::vault::reads::Reads;
 
-/// The catalogue over a pool whose threads hold the grants `scope` sets.
-struct Page {
-    catalogue: Catalogue,
-    pool: Runtime,
-}
-
-impl Page {
-    fn with(scope: impl Fn() -> EnforcedScope + Send + Sync + 'static) -> Self {
-        let mut catalogue = CatalogueBuilder::default();
-        register(&mut catalogue, &Reads);
-        Self {
-            catalogue: catalogue.build().expect("no name twice"),
-            pool: Builder::new_multi_thread()
-                .enable_time()
-                .on_thread_start(move || std::mem::forget(scope()))
-                .build()
-                .expect("a pool"),
-        }
-    }
-
-    fn granting(vault: &Path) -> Self {
-        let vault = vault.to_path_buf();
-        Self::with(move || EnforcedScope::granting(std::slice::from_ref(&vault)))
-    }
-
-    fn log_of(&self, vault: &Path) -> Result<Value, Failure> {
-        let input = json!({ "vaultPath": vault });
-        let asked = self
-            .catalogue
-            .dispatch(&MINT.caller(), "vault_activity_log", &input)?;
-        let Dispatched::Pending(fetch) = asked else {
-            panic!("the log is read on the thread that asks");
-        };
-        let answer = self.pool.block_on(fetch.run())?;
-        Ok(serde_json::from_str(&answer.into_string()).expect("JSON"))
-    }
-
-    fn told(&self, vault: &Path) -> Value {
-        let failure = self.log_of(vault).expect_err("a failure");
-        serde_json::to_value(failure.told()).expect("writes")
-    }
-}
+const LOG: &str = "vault_activity_log";
 
 fn with_log(vault: &Path, log: &str) {
-    let folder = vault.join(".ontology-atlas");
-    std::fs::create_dir_all(&folder).unwrap();
-    std::fs::write(folder.join("activity.jsonl"), log).unwrap();
+    with_record(vault, "activity.jsonl", log);
 }
 
 const OWN: &str = r#"{"v":1,"at":"2026-12-24T07:00:00.000Z","tool":"add_concept","target":"domains/shop","summary":"add shop","agent":"claude-code","why":null}"#;
@@ -67,14 +21,17 @@ const OWN: &str = r#"{"v":1,"at":"2026-12-24T07:00:00.000Z","tool":"add_concept"
 fn a_vault_no_agent_wrote_in_has_no_log_and_one_with_a_log_tells_it() {
     let vault = TestFolder::canonical("activity-log");
     let page = Page::granting(&vault);
-    assert_eq!(page.log_of(&vault).unwrap(), json!({ "kind": "absent" }));
+    assert_eq!(
+        page.answer_of(LOG, &vault).unwrap(),
+        json!({ "kind": "absent" })
+    );
     with_log(&vault, "");
     assert_eq!(
-        page.log_of(&vault).unwrap(),
+        page.answer_of(LOG, &vault).unwrap(),
         json!({ "kind": "read", "entries": [], "newer": 0, "damaged": 0 })
     );
     with_log(&vault, &format!("{OWN}\n").repeat(60));
-    let told = page.log_of(&vault).unwrap();
+    let told = page.answer_of(LOG, &vault).unwrap();
     assert_eq!(told["entries"].as_array().map(Vec::len), Some(50));
     assert_eq!(told["entries"][0]["summary"], "add shop");
 }
@@ -85,7 +42,7 @@ fn a_newer_activity_log_is_kept_as_it_is() {
     let vault = TestFolder::canonical("activity-log-newer");
     let log = format!("{OWN}\n{{\"v\":2,\"when\":\"2027\"}}\nbroken\n");
     with_log(&vault, &log);
-    let told = Page::granting(&vault).log_of(&vault).unwrap();
+    let told = Page::granting(&vault).answer_of(LOG, &vault).unwrap();
     assert_eq!(told["entries"].as_array().map(Vec::len), Some(1));
     assert_eq!(
         (&told["newer"], &told["damaged"]),
@@ -106,25 +63,25 @@ fn each_failure_says_who_can_act_and_whether_to_ask_again() {
 
     let starting = Page::with(EnforcedScope::before_the_records_are_read);
     assert_eq!(
-        starting.told(&vault),
+        starting.failure_of(LOG, &vault),
         json!({ "code": "starting", "class": "not-now", "retry": { "kind": "after", "afterMs": 250 } }),
         "[R-LIFE-7] answer starting: do not hold the ask"
     );
 
     let page = Page::granting(&vault);
     assert_eq!(
-        page.told(&base),
+        page.failure_of(LOG, &base),
         json!({ "code": "vault-root-not-granted", "class": "not-allowed", "retry": { "kind": "never" } })
     );
     // A folder where the log belongs, on every system.
     std::fs::create_dir_all(vault.join(".ontology-atlas/activity.jsonl")).unwrap();
     assert_eq!(
-        page.told(&vault),
+        page.failure_of(LOG, &vault),
         json!({ "code": "activity-log-unreadable", "class": "outside", "retry": { "kind": "ask" } })
     );
     std::fs::remove_dir_all(&vault).unwrap();
     assert_eq!(
-        page.told(&vault),
+        page.failure_of(LOG, &vault),
         json!({ "code": "vault-missing", "class": "outside", "retry": { "kind": "ask" } })
     );
 }

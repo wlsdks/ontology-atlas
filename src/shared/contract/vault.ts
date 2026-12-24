@@ -4,6 +4,8 @@
 export interface VaultOperations {
   /** What agents wrote in a vault, from its activity log. */
   vault_activity_log: { kind: 'fetch'; input: VaultActivityLogInput; output: ActivityLog };
+  /** What left the computer for a model, from a vault's sent log. */
+  vault_sent_log: { kind: 'fetch'; input: VaultSentLogInput; output: SentLog };
 }
 
 /**
@@ -50,4 +52,46 @@ export type Count = number;
  */
 export type Moment = string;
 
+export type SentEnded = "ok" | "denied" | "error" | "open" | "unknown";
+
+/**
+ * The requests of one vault's log; by default, those of a vault that sent nothing. The counts are of
+ * the whole file, not of the rows alone.
+ */
+export type SentLog = {
+/**
+ * The last ones, the newest at the end.
+ */
+rows: Array<SentRow>,
+/**
+ * Every request; a run of many counts once.
+ */
+total: Count,
+/**
+ * Lines a newer Atlas wrote. They are in no other number here.
+ */
+newer: Count,
+/**
+ * Lines that do not read. They are in no other number here.
+ */
+damaged: Count, };
+
+export type SentPurpose = "verify" | "ask" | "judgment" | "embed-build" | "embed-query" | "model-download";
+
+/**
+ * One request, or one run of them.
+ */
+export type SentRow = { sentAt: Moment,
+/**
+ * The host, or the provider's name on a line from before hosts were written.
+ */
+to: string, purpose: SentPurpose, what: SentWhat, ended: SentEnded, };
+
+/**
+ * What left.
+ */
+export type SentWhat = { "kind": "vault", chars: Count, } | { "kind": "passages", passages: Count, chars: Count, } | { "kind": "question", chars: Count, } | { "kind": "pasted", chars: Count, } | { "kind": "download", model: string, };
+
 export type VaultActivityLogInput = { vaultPath: AskedVault, };
+
+export type VaultSentLogInput = { vaultPath: AskedVault, };
