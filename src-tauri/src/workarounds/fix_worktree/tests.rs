@@ -372,3 +372,29 @@ fn a_worktree_git_prints_with_slashes_reads_back_with_the_platforms_separator() 
     let unix = super::repository::parse_worktree_list("worktree /srv/a\\b/fix-1\0\0", '/');
     assert_eq!(unix[0].path, PathBuf::from("/srv/a\\b/fix-1"));
 }
+
+/// Its files are written while others change the repository, and one that fails goes whole.
+#[test]
+fn a_start_that_cannot_write_its_files_is_taken_back() {
+    let scene = Scene::new();
+    let turn = turn_in(&scene.repo);
+    let (starts, fixes) = (&scene.starts, &scene.fixes);
+    let made = super::make_in(&turn, starts, fixes, &scene.repo, FOLDER, SHAPE).unwrap();
+    assert!(!made.worktree.join("a.ts").exists());
+    let index_lock =
+        super::pinned_args(&scene.repo, &made.worktree).unwrap()[0].replace("--git-dir=", "");
+    let index_lock = Path::new(&index_lock).join("index.lock");
+    fs::write(&index_lock, "").unwrap();
+    assert!(made.fill().is_err());
+    fs::remove_file(index_lock).unwrap();
+    made.fill().unwrap();
+    assert_eq!(
+        fs::read_to_string(made.worktree.join("a.ts")).unwrap(),
+        "one\n"
+    );
+    assert_eq!(scene.git_in(&made.worktree, &["status", "--porcelain"]), "");
+
+    super::take_back_in(&turn, starts, &made);
+    assert!(!made.worktree.exists() && !scene.has_branch(&made.branch));
+    assert!(starts.known_repository_of(&made.branch).is_err());
+}

@@ -188,7 +188,6 @@
   "cleanup-branch-taken": "现在已有另一个同名分支，因此没有放回原来的分支。请重命名新分支，然后再放回一次。",
   "cleanup-folder-taken": "此文件夹原来的位置现在有别的内容，因此没有放回。请移走后再放回一次。",
   "fix-unknown": "这次修复已不存在。",
-  "fix-worktree-gone": "这次修复的工作树已不在 Atlas 创建它的位置，因此没有删除任何内容。",
   "fix-operation-open": "这个工作树中有变基、合并等 Git 操作停在半途，因此 Atlas 保持原样。请在其中完成或取消该操作，然后重试。",
   "fix-head-elsewhere": "这个工作树已不在这次修复的分支上，在其中创建的提交可能会丢失，因此 Atlas 保持原样。请切换回该分支，然后重试。",
   "fix-branch-in-use": "另一个工作树正在使用这次修复的分支，因此 Atlas 让两者都保持原样。请将那个工作树切换到其他分支，然后重试。",
@@ -197,5 +196,8 @@
   "fix-unreadable": "Atlas 未能读取这个工作树中的全部内容，因此没有删除任何内容。",
   "fix-agent-still-running": "Atlas 未能停止在这个工作树中工作的代理，因此没有删除任何内容。请停止该代理，然后重试。",
   "fix-changed-since": "在向你显示会丢失的内容之后，这个工作树发生了变化，因此 Atlas 没有删除任何内容。请重新查看。",
-  "fix-worktree-partly-deleted": "工作树只删除了一部分，其余内容和分支都还在。请关闭正在使用其中文件的程序，然后重试。"
+  "fix-worktree-partly-deleted": "工作树只删除了一部分，其余内容和分支都还在。请关闭正在使用其中文件的程序，然后重试。",
+  "fix-worktree-locked": "这个工作树在 Git 中已被锁定，因此 Atlas 保持原样。请用 git worktree unlock 解锁，然后重试。",
+  "fix-worktree-in-use": "Atlas 未能在删除前将这个工作树移到一旁，因此没有删除任何内容。请关闭正在使用其中文件的程序，然后重试。",
+  "fix-new-files-kept": "在 Atlas 删除这个工作树期间，有新内容保存到其中。Atlas 保留了这些内容和分支，其余已删除。请重新查看还剩下什么。"
 }

@@ -1,14 +1,18 @@
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record, Turn};
 use atlas_contract::{Budget, Halt};
 use tauri::{AppHandle, Manager, Runtime};
 
-use super::holdings::Holdings;
-use super::repository::{atlas_branches, common_dir, recorded_admin, remove_check_worktrees};
+use super::files::{Files, Left};
+use super::holdings::{Folder, Holdings};
+use super::repository::{
+    atlas_branches, fix_folder, forget_deleted, is_being_deleted, put_back, remove_check_worktrees,
+    set_aside,
+};
 use super::{FixStarts, end_fix_conversations, fixes_root, group_of};
 use crate::git::{Changed, changed};
 use crate::workarounds::operations::{
@@ -94,12 +98,16 @@ impl Performs<FixWorktreeDelete> for Fixes {
         let holdings = place.read().map_err(Halt::Refused)?;
         let (commits, more_commits) = named(&holdings.commits);
         let shown = FixWorktreeLoss {
+            stands: holdings.stands,
             worktree: holdings.worktree.to_string_lossy().into_owned(),
             commits,
             more_commits,
+            unnamed_commits: holdings.unnamed_commits,
             uncommitted: lost(&holdings.changes.kept),
             left_out: lost(&holdings.changes.left_out),
             ignored: lost(&holdings.changes.ignored),
+            checked: lost(&holdings.checked),
+            deleted: u32::try_from(holdings.changes.deleted).unwrap_or(u32::MAX),
         };
         Ok(Offered {
             shown,
@@ -145,33 +153,47 @@ impl Performs<FixWorktreeDelete> for Fixes {
             Ok(_) => return Became::NotDone(FixDeleteFailure::ChangedSince),
             Err(failure) => return Became::NotDone(failure),
         }
-        let Ok(common) = common_dir(&place.repo_root) else {
-            return Became::NotDone(FixDeleteFailure::Unreadable);
-        };
-        let record = recorded_admin(&common, &seen.worktree);
-        if remove_check_worktrees(cleared.turn(), &place.repo_root, &seen.worktree).is_err()
-            || delete_worktree(&seen.worktree).is_err()
-        {
-            return Became::NotDone(FixDeleteFailure::PartlyDeleted);
+        let mut aside = Vec::new();
+        for folder in &seen.folders {
+            match Aside::of(cleared.turn(), folder) {
+                Ok(folder) => aside.push(folder),
+                Err(error) => {
+                    log::warn!("a fix's folder kept its name: {}", error.kind());
+                    aside.iter().for_each(Aside::put_back);
+                    return Became::NotDone(FixDeleteFailure::InUse);
+                }
+            }
         }
-        let is_forgotten = record.is_none_or(|record| fs::remove_dir_all(record).is_ok());
-        let went = if is_forgotten {
+        // From here on nobody finds the folders by the names they had.
+        let (went, cleared) = cleared.out_of_turn(|| delete(&aside));
+        if let Err(kept) = went {
+            return Became::NotDone(kept);
+        }
+        let Ok(cleared) = cleared else {
+            return Became::Done(FixWorktreeDeleted::BranchKept);
+        };
+        let folder = fix_folder(&place.group, &place.branch);
+        let are_forgotten = aside.iter().all(Aside::forget)
+            && forget_deleted(cleared.turn(), &place.repo_root, &folder).is_ok()
+            && remove_check_worktrees(cleared.turn(), &place.repo_root, &seen.worktree).is_ok();
+        // Each goes once it is empty.
+        let _ = fs::remove_dir(&folder);
+        let _ = fs::remove_dir(&place.group);
+        // Others had their turn meanwhile, and may use the branch now.
+        let is_as_seen = || place.read().is_ok_and(|now| now.has_the_branch_of(seen));
+        let went = if are_forgotten && is_as_seen() {
             delete_branch(cleared.turn(), place, &seen.tip)
         } else {
             Became::NotDone(())
         };
-        let did = match went {
-            Became::Done(()) => FixWorktreeDeleted::Whole,
-            Became::NotDone(()) => FixWorktreeDeleted::BranchKept,
-            Became::Unknown => return Became::Unknown,
-        };
-        self.0.starts().forget(&place.branch);
-        // Each goes once it is empty.
-        if let Some(folder) = seen.worktree.parent() {
-            let _ = fs::remove_dir(folder);
-            let _ = fs::remove_dir(&place.group);
+        match went {
+            Became::Done(()) => {
+                self.0.starts().forget(&place.branch);
+                Became::Done(FixWorktreeDeleted::Whole)
+            }
+            Became::NotDone(()) => Became::Done(FixWorktreeDeleted::BranchKept),
+            Became::Unknown => Became::Unknown,
         }
-        Became::Done(did)
     }
 
     fn claims(targets: &[(FixPlace, Holdings)]) -> Vec<Claim> {
@@ -182,21 +204,67 @@ impl Performs<FixWorktreeDelete> for Fixes {
     }
 }
 
-/// Without Git, which would walk what a job of the agent may still change. The `.git` file goes
-/// last: a folder half deleted is still the fix's worktree, so it can be asked for again.
-fn delete_worktree(worktree: &Path) -> io::Result<()> {
-    for entry in fs::read_dir(worktree)? {
-        let entry = entry?;
-        if entry.file_name() == ".git" {
-            continue;
-        }
-        if entry.file_type()?.is_dir() {
-            fs::remove_dir_all(entry.path())?;
+/// A folder under the name of one that is being deleted.
+struct Aside<'seen> {
+    path: PathBuf,
+    record: Option<PathBuf>,
+    files: &'seen Files,
+    /// It had the name before, from a deletion that stopped on the way.
+    had_the_name: bool,
+}
+
+impl<'seen> Aside<'seen> {
+    fn of(turn: &Turn, folder: &'seen Folder) -> io::Result<Self> {
+        let had_the_name = is_being_deleted(&folder.path);
+        let path = if had_the_name {
+            folder.path.clone()
         } else {
-            fs::remove_file(entry.path())?;
+            set_aside(turn, &folder.path, folder.record.as_deref())?
+        };
+        Ok(Self {
+            path,
+            record: folder.record.clone(),
+            files: &folder.files,
+            had_the_name,
+        })
+    }
+
+    /// Its record, which `git worktree list` may name by the name it had.
+    fn forget(&self) -> bool {
+        let record = self.record.as_ref();
+        record.is_none_or(|record| match fs::remove_dir_all(record) {
+            Ok(()) => true,
+            Err(error) => error.kind() == io::ErrorKind::NotFound,
+        })
+    }
+
+    fn put_back(&self) {
+        if !self.had_the_name && put_back(&self.path, self.record.as_deref()).is_err() {
+            log::warn!("a fix's folder kept the name of one that is being deleted");
         }
     }
-    fs::remove_dir_all(worktree)
+}
+
+/// All of it or nothing, where something was saved before the folders had their new names. What is
+/// saved after that stays.
+fn delete(folders: &[Aside<'_>]) -> Result<(), FixDeleteFailure> {
+    let is_as_seen = |folder: &Aside| Files::of(&folder.path).is_ok_and(|now| now == *folder.files);
+    if !folders.iter().all(is_as_seen) {
+        folders.iter().for_each(Aside::put_back);
+        return Err(FixDeleteFailure::ChangedSince);
+    }
+    let left = folders
+        .iter()
+        .map(|folder| folder.files.delete(&folder.path));
+    let left = left.fold(Left::default(), |all, one| Left {
+        new: all.new || one.new,
+        refused: all.refused || one.refused,
+    });
+    match left {
+        Left { refused: true, .. } => Err(FixDeleteFailure::PartlyDeleted),
+        Left { new: true, .. } => Err(FixDeleteFailure::NewFilesKept),
+        _ => Ok(()),
+    }
 }
 
 /// Only while it still points at the commit that was looked at.
