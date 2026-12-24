@@ -107,8 +107,9 @@ export async function runTurn({ folder, connection, text, construction, system, 
   };
   const undo = noteAppKeptUndoTurn(folder, conversationId);
   const held: WaitingToolCall[] = [];
-  /** The writes the app may have sent, by call; one that waits leaves. */
+  /** The writes the app may have sent and not answered yet, by call; a provider may use an id again in its next reply. */
   const writesOut = new Set<string>();
+  let mayHaveWritten = false;
   const waitingFiles = new Map<string, string[] | null>();
   let reason: AgentToolApproval['reason'] = 'policy';
 
@@ -146,6 +147,7 @@ export async function runTurn({ folder, connection, text, construction, system, 
           case 'toolCall':
             askEveryWrite ||= readAskBeforeEveryWrite();
             if (event.gate === 'write') writesOut.add(event.callId);
+            waitingFiles.delete(event.callId);
             break;
           case 'writeWaits':
             writesOut.delete(event.callId);
@@ -156,7 +158,10 @@ export async function runTurn({ folder, connection, text, construction, system, 
             held.push(waitingCall(event, waitingFiles.get(event.callId) ?? null));
             break;
           case 'toolResult':
-            if (writesOut.has(event.callId) && event.applied && event.outcome !== 'error') addToSummary(folder, conversationId, countWrite(event.name, event.args as Record<string, unknown>));
+            if (writesOut.delete(event.callId)) {
+              mayHaveWritten = true;
+              if (event.applied && event.outcome !== 'error') addToSummary(folder, conversationId, countWrite(event.name, event.args as Record<string, unknown>));
+            }
             if (event.name === FINALIZE_TOOL && event.outcome === 'ok') noteFinalized(folder);
         }
         // A turn's words and totals are drawn with the tool row that follows them, as they always were.
@@ -190,7 +195,7 @@ export async function runTurn({ folder, connection, text, construction, system, 
     conversations.end(folder, running);
   }
   // The folder watch follows too; this makes the map current before the next question.
-  if (writesOut.size > 0) readWrittenFolder();
+  if (mayHaveWritten || writesOut.size > 0) readWrittenFolder();
 }
 
 /** Sends the card's writes, in order, exactly as the app held them, as one undo turn of their own. */

@@ -288,6 +288,16 @@ for (const retirement of ['stop', 'connection', 'coding agent'] as const) {
   });
 }
 
+it('reads the folder again after a turn that wrote, though a later write of the same call id waits', async () => {
+  // Gemini numbers its calls anew in each reply.
+  const [sent, call, row] = writeTurn('patch_concept', PATCH_ARGS, 'applied');
+  runner.streams = [[sent!, call!, row!, ...writeTurn('patch_concept', PATCH_ARGS, 'held').slice(1)]];
+  const { result } = openPage(() => useVaultAgent(args()));
+  await act(async () => { await result.current.send('edit both'); });
+  expect(result.current.approval?.calls).toHaveLength(1);
+  expect(writes.refresh).toHaveBeenCalledOnce();
+});
+
 describe('useVaultAgent: leaving the page', () => {
   const [sent, call, row] = writeTurn('patch_concept', PATCH_ARGS, 'applied');
   const [, , waits, heldWrite, waitingRow] = writeTurn('patch_concept', PATCH_ARGS, 'held');

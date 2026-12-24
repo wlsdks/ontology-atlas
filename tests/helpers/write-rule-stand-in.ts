@@ -4,8 +4,9 @@ import { invokeOf, type OperationFakes } from './fake-operations';
 
 /**
  * Answers `vault_agent_write` where no app runs. It lets through what a screen's test sends as an
- * ordinary write and decides nothing else: which requests the rule holds is tested in Rust
- * (`src-tauri/crates/agent-writes`), so a test about a held one says so with `writeRule.answer`.
+ * ordinary write, and holds a removal past the fifth as the rule does. Which requests the rule holds,
+ * that number included, is tested in Rust (`src-tauri/crates/agent-writes`); a test about another held
+ * one says so with `writeRule.answer`.
  */
 export function letsOrdinaryWritesThrough(asked: VaultAgentWriteInput): HostedVerdict {
   const prefix = `mcp__${asked.atlasServer}__`;

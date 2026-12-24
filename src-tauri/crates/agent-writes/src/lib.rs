@@ -1,7 +1,10 @@
-//! Whether one read or write an agent asks for in a vault goes without a card: the whole rule, for
-//! the built-in agent and the hosted ones. It reads no disk and fails closed: a field it cannot read,
-//! a tool or a kind it does not know, and the person is asked. [`tool_table`] has the one line of
-//! each tool.
+//! Whether one read or write an agent asks for in a vault goes without a card, for the built-in agent
+//! and the hosted ones. It reads no disk and fails closed: a field it cannot read, a tool or a kind it
+//! does not know, and the person is asked. [`tool_table`] has the one line of each tool.
+//!
+//! The page still lets three requests of a hosted agent through by itself: a read in the vault
+//! (`permission-answer.ts`), a lookup in the code folder (`code-folder-read.ts`) and an edit in a fix's
+//! own worktree (`fix-worktree-edit.ts`).
 
 #![forbid(unsafe_code)]
 #![deny(unreachable_pub)]
