@@ -143,8 +143,12 @@ export function useWorkaroundsLens({
     if (pathShown) setSelectedPlaceId(null);
   }
   // A merge since the last count lowers it: opening the lens counts the checkout and lists Git's fixes again.
+  const wasOpen = useRef(open);
   useEffect(() => {
-    if (!open) return;
+    // A map that starts with the lens open has just asked for both.
+    const opens = open && !wasOpen.current;
+    wasOpen.current = open;
+    if (!opens) return;
     recount();
     reloadFixes();
   }, [open, recount, reloadFixes]);
