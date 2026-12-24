@@ -7,7 +7,7 @@ import { Button } from '@/shared/ui';
 
 import type { MonitorActions } from '../../model/monitor-view';
 import { askTarget, useAnswerSaid, useAskQuestion, useAskWhere, type AtlasAsk, type OutsideAsk } from './ask-words';
-import { FolderPath } from './FolderPath';
+import { FolderPath, homeShort } from './FolderPath';
 import { useAnswerGuard } from './use-answer-guard';
 import { useHidesPart } from './use-hides-part';
 
@@ -99,7 +99,7 @@ function TerminalAnswer({ ask, onAnswerThere, seeCommits }: { ask: OutsideAsk; o
 }
 
 /** An agent started outside Atlas: its command, and where to answer it. No button, and nothing is sent to it. */
-function OutsideAnswer({ ask, question }: { ask: OutsideAsk; question: string }) {
+function OutsideAnswer({ ask, question, narrow }: { ask: OutsideAsk; question: string; narrow: boolean }) {
   const where = useAskWhere()(ask);
   const shown = ask.step?.step.line.words.join(' ') ?? '';
   return (
@@ -107,7 +107,8 @@ function OutsideAnswer({ ask, question }: { ask: OutsideAsk; question: string })
       {shown ? <code data-testid="running-ask-command" className={`line-clamp-2 ${COMMAND_CLASS}`} title={ask.step?.step.line.full ?? shown}><Breakable text={shown} /></code> : null}
       <div data-testid="running-ask-where" className="mt-1.5 grid text-body leading-body text-[color:var(--color-text-secondary)]">
         {question === where ? null : <p className="truncate">{where}</p>}
-        <FolderPath path={ask.folder} className="text-[color:var(--color-text-tertiary)]" />
+        {/* No room for its last two folders in one line, so all of it stands on several. */}
+        {narrow ? <p className="break-all font-mono text-[color:var(--color-text-tertiary)]">{homeShort(ask.folder)}</p> : <FolderPath path={ask.folder} className="text-[color:var(--color-text-tertiary)]" />}
       </div>
     </>
   );
@@ -134,7 +135,7 @@ export function WaitCard({ ask, actions, seeCommits, narrow = false, onAnswerThe
       ) : onAnswerThere ? (
         <TerminalAnswer ask={ask} onAnswerThere={onAnswerThere} seeCommits={seeCommits} />
       ) : (
-        <OutsideAnswer ask={ask} question={question} />
+        <OutsideAnswer ask={ask} question={question} narrow={narrow} />
       )}
     </div>
   );

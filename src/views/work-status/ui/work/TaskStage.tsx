@@ -14,13 +14,11 @@ import { TaskMark } from './TaskMark';
 import { useSecondsSince } from './use-seconds-since';
 
 /** Terminals of one kind share a name, so from the second on each says which it is. */
-function useTabNames(terminals: readonly TaskTerminal[]): string[] {
+function useTabNames(terminals: readonly TaskTerminal[], numberOf: (terminal: string) => number): string[] {
   const t = useTranslations('workStatus');
-  const seen = { claude: 0, shell: 0 };
-  return terminals.map(({ kind }) => {
-    const place = (seen[kind] += 1);
-    const name = kind === 'claude' ? t('tool.claudeCode') : t('startWork.terminal');
-    return place === 1 ? name : `${name} ${place}`;
+  return terminals.map(({ id, kind }) => {
+    const [name, number] = [kind === 'claude' ? t('tool.claudeCode') : t('startWork.terminal'), numberOf(id)];
+    return number === 1 ? name : `${name} ${number}`;
   });
 }
 
@@ -39,7 +37,7 @@ export interface TaskStageProps {
 /** One task: its name, its terminals as tabs, and the one that is shown. */
 export function TaskStage({ task, name, hue, desk, state, isListed, onLeave }: TaskStageProps) {
   const t = useTranslations('workStatus.startWork');
-  const names = useTabNames(task.terminals);
+  const names = useTabNames(task.terminals, desk.numberOf);
   const shown = shownTerminalOf(task, state.shown);
   const idPrefix = `work-${task.id}`;
   const pressed = useRef<string | null>(null);

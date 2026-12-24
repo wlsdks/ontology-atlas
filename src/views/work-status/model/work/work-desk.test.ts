@@ -37,6 +37,14 @@ describe('the desk', () => {
     expect(opened.get('t1')!.close).not.toHaveBeenCalled();
   });
 
+  it('renames no terminal when another is closed', async () => {
+    const shells = ['s1', 's2', 's3'].map((id) => ({ ...shell, id }));
+    const { desk } = deskOver([{ ...startedTask, terminals: [claude, ...shells] }]);
+    await desk.refresh();
+    await desk.closeTerminal('s2');
+    expect([desk.numberOf('t1'), desk.numberOf('s1'), desk.numberOf('s3')]).toEqual([1, 1, 3]);
+  });
+
   it('shows and focuses a terminal the person opened, at the size of the one on show', async () => {
     const { desk, link, listed, opened } = deskOver([startedTask]);
     await desk.refresh();

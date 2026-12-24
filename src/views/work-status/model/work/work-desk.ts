@@ -62,6 +62,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, no
   const listeners = new Set<() => void>();
   const terminals = new Map<string, Shown>();
   const hues = new Map<string, SessionHue>();
+  const numbers = new Map<string, number>();
   let asked = 0;
 
   function set(next: Partial<DeskState>) {
@@ -85,6 +86,15 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, no
       terminals.delete(id);
     }
     listed.forEach(terminal);
+    // Closing one renames none of the others: a number is given once, past the highest of its kind that is open.
+    for (const id of numbers.keys()) if (!listed.has(id)) numbers.delete(id);
+    for (const task of tasks) {
+      for (const { id, kind } of task.terminals) {
+        if (numbers.has(id)) continue;
+        const highest = Math.max(0, ...task.terminals.filter((other) => other.kind === kind).map((other) => numbers.get(other.id) ?? 0));
+        numbers.set(id, highest + 1);
+      }
+    }
     const endedAtMs = Object.fromEntries(
       tasks.filter(hasEnded).flatMap(({ id }) => {
         // A task that had already ended at the first answer ended at a time nobody saw.
@@ -145,6 +155,8 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, no
     enterPressed(id: string) {
       if (!state.answered.has(id)) set({ answered: new Set(state.answered).add(id) });
     },
+    /** Which of its task's terminals of one kind it is. */
+    numberOf: (terminal: string): number => numbers.get(terminal) ?? 1,
     /** A task keeps its colour after its session has left Monitor's list. */
     hueOf: (task: string): SessionHue => hues.get(task) ?? null,
     keepHue(task: string, hue: SessionHue) {

@@ -11,9 +11,9 @@ import { SessionTile } from '../SessionTile';
 import type { ListRow } from '../sessions/list-layout';
 import { StateWord } from '../sessions/StateWord';
 import { useFrozen } from '../sessions/use-frozen';
-import { useListHold } from '../sessions/use-list-hold';
 import { useRowGlide } from '../sessions/use-row-glide';
 import { ComputerLine } from './ComputerLine';
+import { useHandHold } from './use-hand-hold';
 import { FOCUS_CLASS, FOOT_CLASS } from './work-classes';
 import { inHeldOrder, waitsForPerson, type WorkRow, type WorkRows } from './work-rows';
 import { WorkRowItem } from './WorkRowItem';
@@ -41,7 +41,7 @@ export function WorkList({ monitor, list, chosen, isNewShown, endedAtMs, nameOf,
   const t = useTranslations('workStatus.startWork');
   const { nowMs, activity } = monitor;
   const pane = useRef<HTMLDivElement>(null);
-  const { held, handlers } = useListHold(pane, monitor.actions.hold);
+  const held = useHandHold(pane, monitor.actions.hold);
   const [keys] = useFrozen(list.rows.map((row) => row.key), held);
   const rows = inHeldOrder(list.rows, keys);
   const firstWait = rows.find((row) => waitsForPerson(row.session))?.key ?? null;
@@ -66,7 +66,7 @@ export function WorkList({ monitor, list, chosen, isNewShown, endedAtMs, nameOf,
           {t('new')}
         </button>
       </div>
-      <div ref={pane} {...handlers} data-testid="work-rows" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1.5 [scrollbar-width:none]">
+      <div ref={pane} data-testid="work-rows" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1.5 [scrollbar-width:none]">
         <ul>
           {rows.map((row) => (
             <WorkRowItem
