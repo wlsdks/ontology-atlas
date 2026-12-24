@@ -132,6 +132,19 @@ describe('useTranscriptFollow', () => {
     expect(view.queryByText('jump')).toBeNull();
   });
 
+  it('follows again when text lands between the return to the end and its scroll event', () => {
+    const { view, scroller, layOut } = transcriptOf(5_000);
+    fireEvent.wheel(scroller, { deltaY: -900 });
+    fireEvent.scroll(scroller);
+    expect(view.queryByText('jump')).not.toBeNull();
+    scroller.scrollTop = 4_400;
+    layOut(5_200);
+    fireEvent.scroll(scroller);
+    act(drawFrames);
+    expect(scroller.scrollTop).toBe(4_600);
+    expect(view.queryByText('jump')).toBeNull();
+  });
+
   it('leaves a person who dragged the bar up where they are', () => {
     const { scroller, layOut } = transcriptOf(5_000);
     scroller.scrollTop = 4_000;
