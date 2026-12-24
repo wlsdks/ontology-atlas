@@ -354,6 +354,10 @@ fn a_command_named_past_a_front_door_is_refused() {
         ),
         ("fn f(at: crate::vault::reads::Reads) {}", "vault::reads"),
         (
+            "fn f() { crate::vault::launch::grant_launch_vault_root(root) }",
+            "vault::launch",
+        ),
+        (
             "use crate::open_vault::commands::open_vault_start;",
             "open_vault::commands",
         ),

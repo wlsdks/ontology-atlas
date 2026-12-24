@@ -442,8 +442,8 @@ pub(crate) fn grant_vault_root(root: &Path) {
     keep_picked_root(root, &confined_files::real_path(root).unwrap());
 }
 
-/// Grants a code folder the person picked (`project_source::access`, which applies the
-/// picker's refusals first) and persists it so the next launch restores it.
+/// Grants a code folder the person picked (`location`, which applies the picker's refusals first) and
+/// persists it so the next launch restores it.
 pub(crate) fn grant_source_root(root: &Path) {
     let Ok(canonical) = confined_files::real_path(root) else {
         return;

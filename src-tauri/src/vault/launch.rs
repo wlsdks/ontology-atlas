@@ -1,10 +1,15 @@
-//! What a launch reads of the last one, before any command runs.
+//! What the app alone asks as it starts and ends. The structure rules leave it to `lib.rs` (T24), as
+//! one of its names grants a folder no person picked.
 
 use std::path::{Path, PathBuf};
 
 use super::grants::{self, GrantRecords, RepositoryOf};
 use super::location::default_vault_parent_dir;
 use super::{last_place, undo_store};
+
+pub(crate) use super::grants::grant_launch_vault_root;
+pub(crate) use super::index::ImproveHistory;
+pub(crate) use super::vectors::stop_all_on_exit;
 
 /// Reads the person's grants from `app_data` and grants the app's own folder of vaults. Every launch
 /// calls it: one that cannot name its data folder grants nothing, and says so to each ask.

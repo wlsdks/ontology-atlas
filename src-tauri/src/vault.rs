@@ -1,6 +1,6 @@
 //! The folders a person opened to Atlas, and every read and write of a file in one. What other
 //! modules may ask stands here, and the compiler refuses them everything below but `commands`,
-//! `operations` and `reads`, which the structure rules leave to `lib.rs` (T24).
+//! `launch`, `operations` and `reads`, which the structure rules leave to `lib.rs` (T24).
 //!
 //! A read starts from a [`GrantedVault`] or a [`GrantedSource`], which only the check of the person's
 //! grants makes. A write takes the path the page named and asks the grant itself, at each call.
@@ -16,6 +16,7 @@ mod granted;
 mod grants;
 mod index;
 mod last_place;
+pub(crate) mod launch;
 mod library_collections;
 mod location;
 mod newer_sidecars;
@@ -30,7 +31,6 @@ mod removal;
 mod remove_entry;
 mod save_over;
 mod scope;
-mod start;
 mod temporary_files;
 mod undo_store;
 mod vectors;
@@ -46,8 +46,6 @@ pub(crate) use granted::{GrantedSource, GrantedVault};
 pub(crate) use grants::holds_a_vault_root;
 /// Why a code folder was refused, with the newer Atlas that keeps its grant when one does.
 pub(crate) use grants::{SourceRefusal, explain_refusal};
-/// Takes the code folder a person picked, or the one a verified launch names.
-pub(crate) use grants::{grant_launch_vault_root, grant_source_root};
 /// Whether a path the caller already resolved lies in a granted folder. It opens nothing.
 pub(crate) use grants::{is_source_granted, is_vault_granted};
 /// Whether the disk may be asked about a path that a file or the page names.
@@ -109,18 +107,12 @@ pub(crate) use undo_store::{store_key, store_of, stores_root};
 pub(crate) use location::opened;
 pub(crate) use watch::{VaultChangeBatch, VaultWatcherState, watch_folder};
 
-// The app starts and ends.
-
-pub(crate) use index::ImproveHistory;
-pub(crate) use start::{finish_removals, initialize};
-pub(crate) use vectors::stop_all_on_exit;
-
 // What a test of another module sets up.
 
 #[cfg(test)]
 pub(crate) use another_writer::{AnotherWriter, may_change};
 #[cfg(test)]
-pub(crate) use grants::EnforcedScope;
+pub(crate) use grants::{EnforcedScope, grant_launch_vault_root, grant_source_root};
 #[cfg(test)]
 pub(crate) use library_collections::write_library_collections;
 /// A command of the app for the handler a test of the page's door builds.

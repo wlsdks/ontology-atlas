@@ -288,7 +288,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(app_shell::own_pages::plugin())
         .manage(VaultWatcherState::telling(open_vault::folder_changed))
-        .manage(vault::ImproveHistory {
+        .manage(vault::launch::ImproveHistory {
             forget: harness_improve::runtime::forget,
         })
         .manage(app_shell::deep_link::WaitingInstallLink::default())
@@ -334,7 +334,7 @@ pub fn run() {
             // Read the grants before any command can run: choose where they persist, and re-grant
             // the app's own vault container plus every vault and code folder a prior launch recorded.
             let app_data = app.path().app_data_dir().ok();
-            vault::initialize(app_data.as_deref(), |folder| {
+            vault::launch::initialize(app_data.as_deref(), |folder| {
                 git::find_repo_root(folder).ok().flatten()
             });
             if let Some(store) = app_data {
@@ -344,7 +344,7 @@ pub fn run() {
                 }
                 let app_data = store.clone();
                 std::thread::spawn(move || {
-                    vault::finish_removals(launched);
+                    vault::launch::finish_removals(launched);
                     acp::install::setup::commands::delete_replaced_node(&app_data);
                 });
                 harness_improve::runtime::commands::install(app.handle(), store);
@@ -417,7 +417,10 @@ pub fn run() {
             if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL)
                 && std::env::var_os(WEBVIEW_VERIFY_ENV).is_some()
             {
-                webview_verify::spawn_webview_verify(&window, vault::grant_launch_vault_root);
+                webview_verify::spawn_webview_verify(
+                    &window,
+                    vault::launch::grant_launch_vault_root,
+                );
             }
 
             Ok(())
@@ -455,7 +458,7 @@ pub fn run() {
             acp::task_baseline::acp_task_baseline_capture,
             vault::commands::pick_vault_directory,
             app_shell::save_text_file::save_text_file,
-            project_source::access::pick_source_directory,
+            vault::commands::pick_source_directory,
             agent_files::scan_agent_files,
             agent_files::read_harness_experiments,
             agent_files::read_harness_experiment_text,
@@ -747,7 +750,7 @@ pub fn run() {
         let unfinished = shut_down(shutdown_for(&event), || {
             llm::end_requests_of(None);
             vault_agent_tools::close_window(None);
-            vault::stop_all_on_exit();
+            vault::launch::stop_all_on_exit();
             automations::map_check::stop_all_on_exit();
             terminate_all_acp_sessions(app_handle);
             if acp::isolation::stop_sign_in().is_err() {
@@ -1034,12 +1037,12 @@ mod startup_tests {
         let code = shipped_code();
         let hooks = [
             "VaultWatcherState::telling(open_vault::folder_changed))",
-            "vault::ImproveHistory{forget:harness_improve::runtime::forget,})",
+            "vault::launch::ImproveHistory{forget:harness_improve::runtime::forget,})",
             "workarounds::fix_worktree::FixConversations{\
              end_all:|app,fix_id|app.state::<AcpSessions>().end_fix(fix_id),})",
             "|folder|{git::find_repo_root(folder).ok().flatten()});",
             "letlaunched=webview_verify::launch_folders();",
-            "vault::finish_removals(launched);",
+            "vault::launch::finish_removals(launched);",
         ];
         let unwired: Vec<_> = hooks.iter().filter(|hook| !code.contains(**hook)).collect();
         assert!(unwired.is_empty(), "wired to something else: {unwired:#?}");

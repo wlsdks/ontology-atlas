@@ -2,7 +2,6 @@
     clippy::needless_pass_by_value,
     reason = "Tauri commands take owned arguments"
 )]
-pub(crate) mod access;
 pub(crate) mod continuity;
 pub(crate) mod screen;
 
