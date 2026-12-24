@@ -44,7 +44,7 @@ function stage(files: Record<string, string[]> = {}) {
       const parts = cases.text.split('\n\n');
       return ok(prompt(parts.slice(0, 24).map((text, at) => ({ number: at + 1, text, note: null })), parts.slice(24).join('\n\n')));
     },
-    read: (_, lines) => ok({ job: null, cases: [], questions: [], refusedLines: [], missing: [], ...JSON.parse(lines.at(-1)!) }),
+    read: (_, lines) => ok({ job: null, cases: [], questions: [], refusedLines: [], missing: [], rules: [1], ...JSON.parse(lines.at(-1)!) }),
     keep: async (_, answer) => {
       kept.push(answer);
       const { job } = answer;
@@ -85,6 +85,7 @@ const result = (number: number, text: string, decide: string[] = [], fill: strin
 });
 const question = (about: string, disagree: number[] = []): JobQuestion => ({ about, question: `${about}?`, cases: [], disagree });
 const JOB = { name: 'Quotes', stop: null, needs: null };
+const againOf = (turn: Turn, number: number) => (turn.ask.kind === 'again' ? turn.ask.cases.find((one) => one.number === number) : undefined);
 const numbersOf = (turn: Turn) => (turn.ask.kind === 'again' ? turn.ask.cases.map((one: CaseAgain) => one.number) : []);
 
 /** A new job whose first run did two cases: both wait for the tax, the second for the price too. */
@@ -158,6 +159,11 @@ describe('an answer', () => {
     expect(work().asked?.about).toBe('Price');
     const again = await turn(1);
     expect(numbersOf(again)).toEqual([1, 2]);
+    // Each starts from what stands there, with every question still open.
+    expect(againOf(again, 2)).toMatchObject({
+      note: null,
+      now: { text: '[[Price]] [[Tax]]', questions: [{ about: 'Price', question: 'Price?' }, { about: 'Tax', question: 'Tax?' }], rules: [1] },
+    });
 
     // A half-typed answer stays, its question open, whatever arrives.
     folder.update(work().id, (now) => ({ ...now, drafts: { 'ask:price': '15,0' } }));
@@ -207,14 +213,43 @@ describe('an answer', () => {
     await waitFor(() => expect(openQuestions(work()).some(({ disagree }) => disagree.length === 2)).toBe(true));
   });
 
-  it('taken back leaves the job with nothing kept and its question open', async () => {
-    const { folder, work, turn, files } = await begun();
+  it('taken back leaves the job with nothing kept, its question open and every result as it stood', async () => {
+    const { folder, work, turn, turns, files, first } = await begun();
+    first.end();
+    await waitFor(() => expect(work().run).toBeNull());
+    const stood = work().cases.map(({ result }) => result);
     const write = await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' } }, 'Owner');
+    const again = await turn(1);
+    again.say({ cases: [result(1, 'Included')], rules: [1, 2] });
+    await waitFor(() => expect(work().cases[0]!.result?.text).toBe('Included'));
     await folder.undo(write!);
+    expect(again.signal.aborted).toBe(true);
+    expect(work().cases.map(({ result }) => result)).toEqual(stood);
+    expect(work()).toMatchObject({ run: null, left: [], failed: false, settled: {} });
+    expect(turns).toHaveLength(2);
     expect(files).toEqual({});
     expect(work()).toMatchObject({ jobPath: null, rules: null, sentence: 'Write quotes' });
     expect(openQuestions(work()).map(({ about }) => about)).toContain('Tax');
-    expect(numbersOf(await turn(2))).toEqual([1, 2]);
+  });
+
+  it('taken back does again only a case put in since', async () => {
+    const { folder, work, turn, first } = await begun();
+    first.end();
+    await waitFor(() => expect(work().run).toBeNull());
+    const write = await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' } }, 'Owner');
+    folder.update(work().id, (now) => ({ ...now, field: 'pasted' }));
+    void folder.doField(work().id);
+    await turn(2);
+    await folder.undo(write!);
+    expect(work().cases.map(({ text }) => text)).toEqual(['pasted']);
+    expect(numbersOf(await turn(3))).toEqual([3]);
+  });
+
+  it('to a job nothing is kept of writes its sentence anew, which every result was not made under', async () => {
+    const { folder, work, turn } = await begun();
+    const rule = { number: 1, about: 'Quotes', question: null, words: 'Write quotes', decidedBy: '', typedBy: '', day: '', isJobSentence: true, replaces: null };
+    await folder.keep(work().id, { kind: 'correct', rule, words: 'Write short quotes', settled: { words: '' } }, 'Owner');
+    expect(againOf(await turn(1), 1)?.now?.rules).toEqual([]);
   });
 });
 
@@ -261,11 +296,13 @@ describe('a job in use', () => {
     await waitFor(() => expect(nothingLeftToAsk(work())).toBe(true));
     void folder.redoOne(work().id, 2, 'shorter');
     const single = await turn(1);
-    expect(single.ask).toEqual({ kind: 'again', cases: [{ number: 2, text: 'second', note: 'shorter' }] });
+    expect(single.ask).toEqual({ kind: 'again', cases: [{ number: 2, text: 'second', note: 'shorter', now: { text: 'b', questions: [], rules: [1] } }] });
+    void folder.redoOne(work().id, 2, ' ');
+    expect(againOf(await turn(2), 2)).toEqual({ number: 2, text: 'second', note: null, now: null });
     expect(kept).toEqual([]);
     await folder.keep(work().id, { kind: 'wrong', about: 'Corrected after a result', words: 'no greeting' }, 'Owner');
     expect(kept[0]!.job).toMatchObject({ kind: 'kept', answer: { about: 'Corrected after a result', question: null, words: 'no greeting' } });
-    expect(numbersOf(await turn(2))).toEqual([1, 2]);
+    expect(numbersOf(await turn(3))).toEqual([1, 2]);
   });
 
   it('corrects a rule in place of the old one and does every case again', async () => {

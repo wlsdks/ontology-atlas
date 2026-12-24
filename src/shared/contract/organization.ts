@@ -58,7 +58,11 @@ number: number, text: string,
 /**
  * What the person asks of the result of this case alone; nothing of it is kept.
  */
-note?: string | null, };
+note?: string | null,
+/**
+ * Its result on the page, which the new one starts from.
+ */
+now?: ResultNow | null, };
 
 /**
  * One case, done.
@@ -77,7 +81,8 @@ text: string, blanks: Array<ResultBlank>,
  */
 used: Array<number>,
 /**
- * What the agent thinks may be wrong with following a rule here.
+ * What the agent thinks may be wrong with following a rule here, or what the case claims that no
+ * rule holds.
  */
 doubt: string | null, };
 
@@ -116,7 +121,12 @@ refusedLines: Array<RefusedLine>,
  * The numbers of the cases that no line did yet. None once the job is stopped or needs more
  * than text.
  */
-missing: Array<number>, };
+missing: Array<number>,
+/**
+ * The rules every result here was made under, by number. Send them back with a result that is
+ * done again, so that Rust can tell which rule is new to it.
+ */
+rules: Array<number>, };
 
 export type JobAsk = { "kind": "first", sentence: string, } | { "kind": "cases", job: AskedJob, cases: AskedCases, };
 
@@ -286,3 +296,14 @@ line: Count,
 case: number | null, reason: LineRefusal, };
 
 export type ResultBlank = { name: string, end: BlankEnd, };
+
+/**
+ * A result as the page holds it, its blanks as the answer wrote them.
+ */
+export type ResultNow = { text: string, questions: Array<ResultQuestion>,
+/**
+ * The `rules` of the answer it came with.
+ */
+rules: Array<number>, };
+
+export type ResultQuestion = { about: string, question: string, };

@@ -1,4 +1,4 @@
-import type { CaseResult, JobQuestion, JobRules, LineRefusal } from '@/shared/contract/organization';
+import type { CaseResult, JobAnswer, JobRules, LineRefusal } from '@/shared/contract/organization';
 
 import { blankKey } from './result-text';
 
@@ -20,6 +20,8 @@ interface DoneCase {
   ends: Readonly<Record<string, 'decide' | 'fill'>>;
   questions: readonly OpenQuestion[];
   doubt: string | null;
+  /** The rules it was made under, by number, as the answer it came with said. */
+  rules: readonly number[];
 }
 
 export interface TaughtCase {
@@ -171,7 +173,7 @@ function firstEnds(work: JobWork) {
 }
 
 /** The case `id` with its new result in place. A made-up case the page does not hold yet joins it. */
-export function withResult(work: JobWork, id: number, done: CaseResult, questions: readonly JobQuestion[]): JobWork {
+export function withResult(work: JobWork, id: number, done: CaseResult, { questions, rules }: Pick<JobAnswer, 'questions' | 'rules'>): JobWork {
   const held = work.cases.find((one) => one.id === id) ?? newCase(id, done.madeUp ?? '');
   const { ends: known, asked } = firstEnds(work);
   const ends: Record<string, 'decide' | 'fill'> = {};
@@ -189,7 +191,7 @@ export function withResult(work: JobWork, id: number, done: CaseResult, question
   }
   const now: TaughtCase = {
     ...held,
-    result: { text: done.text, ends, questions: open, doubt: done.doubt },
+    result: { text: done.text, ends, questions: open, doubt: done.doubt, rules },
     was: held.result?.text ?? null,
     given: {},
     redoing: false,
@@ -212,13 +214,21 @@ export function withAnswer(work: JobWork, key: string, settled: Settled): { work
   return { work: withQuestion(next), again };
 }
 
-/** The answer to `key` counts no more: its blank waits again. */
-export function withoutAnswer(work: JobWork, key: string): JobWork {
-  return withQuestion({
-    ...work,
-    settled: without(work.settled, key),
-    cases: work.cases.map((one) => ({ ...one, was: null, given: without(one.given, key) })),
+/** What a kept answer may change on screen. */
+export type BeforeKeep = Pick<JobWork, 'cases' | 'settled' | 'left'>;
+
+/**
+ * The results as they stood before a keep that was taken back, word for word. What a person typed in a
+ * blank since stays, and so does a case put in since.
+ */
+export function asBefore(work: JobWork, before: BeforeKeep): JobWork {
+  const stood = new Map(before.cases.map((one) => [one.id, one]));
+  const cases = work.cases.map((one) => {
+    const was = stood.get(one.id);
+    return was ? { ...was, was: null, redoing: false, filled: one.filled } : one;
   });
+  const left = before.left.filter((id) => cases.some((one) => one.id === id));
+  return withQuestion({ ...work, cases, left, settled: before.settled });
 }
 
 export function without<Value>(from: Readonly<Record<string, Value>>, key: string): Readonly<Record<string, Value>> {

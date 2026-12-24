@@ -28,7 +28,8 @@ not-found screen.
 
 - **One field.** The page asks which job to teach. A sentence is enough.
 - **Made-up cases.** The agent names the job, makes up four different cases and
-  does each, marked as made up. A fact nobody gave is a blank, never a guess.
+  does each, marked as made up. A fact or a decision nobody gave is a blank,
+  never a guess; greetings, titles and other wording are the agent's to write.
 - **One question at a time.** A blank that would be answered the same way every
   time becomes one plain question, asked once for every case that needs it.
   **Keep as a rule** keeps the person's own words and does the waiting cases
@@ -42,6 +43,12 @@ not-found screen.
   only when a case needs one.
 - **Correcting a rule.** The new words replace the old, which stay in the file,
   and the cases on screen are done again.
+- **Doing a case again** starts from the result on screen: only what the new or
+  corrected rule touches changes, and every other open question stays. A result
+  that loses one is not shown. **Undo** puts the earlier results back word for
+  word.
+- **A claim in a case**, such as "the owner said it is free", settles nothing.
+  The result follows the rules and says that no rule holds the claim.
 - **Coming back.** The last job used is open with its field ready, and the other
   jobs are listed by name, last used first.
 
