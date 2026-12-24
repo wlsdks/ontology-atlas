@@ -90,6 +90,10 @@ Before the first job the panel holds one field and nothing else.
   on the rule.
 - **A claim in a case**, such as "the owner said it is free", settles nothing.
   The result follows the rules and says that no rule holds the claim.
+- **A rule changed in the file.** After an edit in another program or a merge, the
+  latest cases that rest on a rule that went, or ask what a new one says, wait to
+  be done again with a press. The same words under another name or number change
+  nothing.
 - **A file that went or broke.** When the job's file is gone, the results and
   every typed word stay and **Save again** writes the file from the rules on the
   page. A file or a part of one that cannot be read says so with a press that opens

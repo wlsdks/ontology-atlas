@@ -13,6 +13,7 @@ import {
   type BeforeKeep, type JobWork, type NoAnswer, type Settled, type TaughtCase, type Touch, type WorkRun,
 } from './job-work';
 import { blankKey } from './result-text';
+import { underNumbers, underRules } from './rule-numbers';
 
 /** The most cases one request takes, as Rust has it. */
 const CASES_PER_REQUEST = 24;
@@ -198,8 +199,8 @@ export class TeachFolder {
     return [...works].sort((a, b) => place(a) - place(b));
   }
 
-  /** Reads the jobs again, as after a change of the folder, and the open one's rules. */
-  async reread(): Promise<void> {
+  /** Reads the jobs again, as after a change of the folder, and the open one's rules. `isOwn` after a change this page made and carried out. */
+  async reread(isOwn = false): Promise<void> {
     this.listing += 1;
     const listing = this.listing;
     const reply = await this.calls.jobs(this.rootPath);
@@ -210,7 +211,7 @@ export class TeachFolder {
     }
     this.takeList(reply.value);
     const open = this.state.open === null ? null : this.work(this.state.open);
-    if (open?.jobPath) await this.readRules(open.id);
+    if (open?.jobPath) await this.readRules(open.id, isOwn);
   }
 
   private takeList(list: JobList): void {
@@ -246,11 +247,15 @@ export class TeachFolder {
     });
   }
 
-  private async readRules(id: string): Promise<void> {
+  private async readRules(id: string, isOwn = false): Promise<void> {
     const path = this.work(id)?.jobPath;
     if (!path) return;
     const reply = await this.calls.job(this.rootPath, path);
-    if (reply.kind === 'ok') this.update(id, (work) => (work.jobPath === path ? { ...work, name: reply.value.name, rules: reply.value } : work));
+    const work = this.work(id);
+    if (reply.kind === 'failed' || work?.jobPath !== path) return;
+    const { work: next, touches } = underRules(isOwn ? { ...work, rules: null } : work, reply.value);
+    this.touches.set(id, [...(this.touches.get(id) ?? []), ...touches]);
+    this.update(id, () => next);
   }
 
   async open(id: string): Promise<void> {
@@ -696,10 +701,10 @@ export class TeachFolder {
       const back = typed && !kept.drafts[typed.key]?.trim() ? { ...kept, drafts: { ...kept.drafts, [typed.key]: typed.words } } : kept;
       return before ? asBefore(back, before) : back;
     });
-    await this.reread();
+    await this.reread(true);
     const work = this.work(write.workId);
     if (!work) return;
-    if (work.id !== this.state.open) await this.readRules(work.id);
+    if (work.id !== this.state.open) await this.readRules(work.id, true);
     if (!before) return;
     const stood = new Set(before.cases.filter((one) => one.result !== null).map((one) => one.id));
     const again = work.cases.filter((one) => !stood.has(one.id) && (one.result === null ? isGoing?.has(one.id) : isTouched(one, { rule: write.rule })));
@@ -717,18 +722,6 @@ const holdsWork = (work: JobWork) => work.cases.length > 0 || work.run !== null 
 /** Whether a job holds a person's words that are nowhere else yet: quitting asks about them. */
 const holdsTyped = (work: JobWork) =>
   work.jobPath === null || isTyping(work) || work.cases.some((one) => Object.keys(one.filled).length > 0 && !isCopied(work, one));
-
-/** What was typed about a rule and what rests on it, under the rule's number in a file written again. */
-function underNumbers(work: JobWork, numbers: ReadonlyMap<number, number>): JobWork {
-  const drafts = Object.fromEntries(Object.entries(work.drafts).map(([key, words]) => {
-    const [, before, rule] = /^(correct:)(\d+)$/u.exec(key) ?? [];
-    return [before ? `${before}${numbers.get(Number(rule)) ?? rule}` : key, words];
-  }));
-  const { panel } = work;
-  const renumbered = (rules: readonly number[]) => rules.flatMap((rule) => numbers.get(rule) ?? []);
-  const cases = work.cases.map((one) => ({ ...one, result: one.result && { ...one.result, used: renumbered(one.result.used), rules: renumbered(one.result.rules) } }));
-  return { ...work, resigned: {}, cases, drafts, panel: panel?.kind === 'correct' ? { ...panel, rule: numbers.get(panel.rule) ?? panel.rule } : panel };
-}
 
 /** Without what was typed about a rule taken back: the next rule kept takes its number. */
 const withoutRule = (work: JobWork, rule: number): JobWork => ({

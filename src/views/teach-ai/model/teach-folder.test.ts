@@ -432,6 +432,15 @@ describe('an answer that does not settle its question', () => {
     return { ...set, keep, failed: () => unsettledBy(set.work(), set.work().cases[0]!, 'wrapping') };
   }
 
+  it('is asked for as before once the next answer is taken back, with nothing waiting', async () => {
+    const { folder, work, turn, keep } = await unsettled();
+    const next = await keep('Wrapping is 2,000.');
+    await turn(2);
+    await folder.undo(next!);
+    expect(openQuestions(work())).toMatchObject([{ about: 'Wrapping' }]);
+    expect(work()).toMatchObject({ run: null, left: [] });
+  });
+
   it('is asked for again in the same words, and the next answer takes its place', async () => {
     const { work, turn, kept, keep, failed } = await unsettled();
     expect(work()).toMatchObject({ opened: 1, asked: { about: 'Wrapping', question: 'Wrapping?' } });
@@ -961,6 +970,47 @@ describe('a job in use', () => {
     folder.handTo('claude-acp');
     void folder.goOn(work().id);
     expect(numbersOf(await turn(2))).toEqual([1]);
+  });
+
+  /** Three real cases, done: the first rests on the tax, the second on the delivery, the third asks about the wrapping. */
+  async function ruled() {
+    const set = await pasted(['a', 'b', 'c']);
+    const rule = (number: number, about: string, words: string) =>
+      ({ number, about, question: `${about}?`, words, decidedBy: 'O', typedBy: 'O', day: '2026-12-24', isJobSentence: number === 1, replaces: null });
+    const write = async (...rules: JobRules['rules']) => {
+      set.calls.job = (_, jobPath) => ok({ jobPath, name: jobPath, rules: [rule(1, 'Quotes', 'Write quotes'), ...rules], notRead: [] });
+      await set.folder.reread();
+    };
+    await write(rule(2, 'Tax', 'Tax is in.'), rule(3, 'Delivery', '3,000'));
+    const first = await set.turn(0);
+    first.say({ rules: [1, 2, 3], questions: [question('Wrapping')], cases: [{ ...result(1, 'a'), used: [2] }, { ...result(2, 'b'), used: [3] }, result(3, '[[Wrapping]]', ['Wrapping'])] });
+    first.end();
+    await waitFor(() => expect(set.work().run).toBeNull());
+    expect(set.work().left).toEqual([]);
+    return { ...set, rule, write };
+  }
+
+  it('has what rests on a rule changed outside waiting, and starts nothing', async () => {
+    const { folder, work, turns, turn, rule, write } = await ruled();
+    await write(rule(3, 'Delivery', '3,000'), rule(4, 'Tax', 'Tax is out.'));
+    expect(work().left).toEqual([1]);
+    expect(caseState(work(), work().cases[0]!).kind).toBe('left');
+    // A rule that answers what a case asks, and one that is gone.
+    await write(rule(4, 'Tax', 'Tax is out.'), rule(5, 'Wrapping', 'Paper'));
+    expect(work()).toMatchObject({ left: [1, 2, 3], run: null });
+    expect(openQuestions(work())).toEqual([]);
+    expect(turns).toHaveLength(1);
+    void folder.goOn(work().id);
+    expect(numbersOf(await turn(1))).toEqual([1, 2, 3]);
+  });
+
+  it('leaves the results alone when the same words only stand under another name or number', async () => {
+    const { work, rule, write } = await ruled();
+    await write({ ...rule(2, 'Delivery', '3,000') }, { ...rule(4, 'Tax', 'Tax is in.'), decidedBy: 'Someone', replaces: 2 });
+    expect(work().left).toEqual([]);
+    expect(work().cases.map((one) => one.result!.used)).toEqual([[4], [2], []]);
+    await write({ ...rule(2, 'Delivery', '4,000') }, rule(4, 'Tax', 'Tax is in.'));
+    expect(work().left).toEqual([2]);
   });
 
   it('starts nothing for a keep that ends after its folder was left', async () => {
