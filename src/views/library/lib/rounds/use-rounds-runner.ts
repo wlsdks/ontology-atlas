@@ -320,7 +320,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     setStoreStatus(read.status);
     setState(current);
     stateRef.current = current;
-    setHistory(lines ? { status: "read", entries: lines.passes, newer: lines.newer } : { status: "unread" });
+    setHistory(lines ? { status: "read", entries: lines.passes, newer: lines.newer, damaged: lines.damaged } : { status: "unread" });
     setRevision((value) => value + 1);
   }, [isOpenFolder, ledger, mapCheckStore, rootPath, store]);
 

@@ -863,7 +863,7 @@ describe('the clock, the lock and the folder', () => {
     h.ledger = {
       read: async () => {
         missing();
-        return { passes: writtenPasses(disk.ledger), mapChecks: [], newer: 0 };
+        return { passes: writtenPasses(disk.ledger), mapChecks: [], newer: 0, damaged: 0 };
       },
       append: async (entry: RoundPassEntry) => {
         missing();
@@ -1137,7 +1137,7 @@ describe('the clock, the lock and the folder', () => {
     expect(writtenPasses(leftLedger.text()).map((line) => [line.roundId, line.note])).toEqual([['r', 'stopped']]);
     expect((await leftStore.read()).state.rounds[0]).toEqual(review);
     expect(result.current.rounds.map((round) => round.id)).toEqual(['new-folder-check']);
-    expect(result.current.ledger).toEqual({ status: 'read', newer: 0, entries: expect.not.arrayContaining([expect.objectContaining({ roundId: 'r' })]) });
+    expect(result.current.ledger).toEqual({ status: 'read', newer: 0, damaged: 0, entries: expect.not.arrayContaining([expect.objectContaining({ roundId: 'r' })]) });
     await advance(2_100);
     expect(lines().map((line) => line.roundId)).toEqual(['new-folder-check']);
     expect(result.current.running).toBeNull();

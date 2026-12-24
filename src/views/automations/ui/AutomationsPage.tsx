@@ -181,12 +181,14 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
         {selected && "query" in selected && selected.query ? <p className="break-words text-body text-[color:var(--color-text-secondary)]">
           <span className="text-[color:var(--color-text-tertiary)]">{t("scopeLabel")} · </span>{selected.query}</p> : null}
         <AutomationUnrecorded unrecorded={history.unrecorded} />
-        {history.ran || (history.unrecorded.length === 0 && history.newer === 0) ? <AutomationRunHistory key={selected?.id ?? ""} entries={history.runs} named={!selected} landedRunId={landedRunId}
+        {history.ran || (history.unrecorded.length === 0 && history.newer + history.damaged === 0) ? <AutomationRunHistory key={selected?.id ?? ""} entries={history.runs} named={!selected} landedRunId={landedRunId}
           ledger={linesOf(runner.ledger)} onUndoRecheck={runner.undoRecheck} /> : null}
       </>
     )}
     {history.newer > 0 ? <p role="status" data-testid="automations-history-newer" className="break-words text-body text-[color:var(--color-text-tertiary)]">
       {t("historyNewer", { count: history.newer })}</p> : null}
+    {history.damaged > 0 ? <p role="status" data-testid="automations-history-damaged" className="break-words text-body text-[color:var(--color-text-tertiary)]">
+      {t("historyDamaged", { count: history.damaged })}</p> : null}
   </section> : null;
 
   return (
@@ -293,6 +295,8 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
   );
 }
 
+const NO_LINES_LEFT_OUT = { newer: 0, damaged: 0 };
+
 function lastRunFailed({ ledger, mapCheck }: SchedulesRunnerValue, roundId: string): boolean {
   const lastCheck = runsNewestFirst(mapCheck.runs.filter((run) => run.roundId === roundId))[0];
   if (lastCheck) return lastCheck.end.startsWith("failed");
@@ -302,7 +306,7 @@ function lastRunFailed({ ledger, mapCheck }: SchedulesRunnerValue, roundId: stri
 function useLaneHistory(runner: SchedulesRunnerValue | null, lane: AutomationLane, rounds: readonly ScheduleRecord[], selected: ScheduleRecord | null) {
   const vault = useLocalVaultState("manifest");
   const ledger = linesOf(runner?.ledger);
-  const newer = runner?.ledger.status === "read" ? runner.ledger.newer : 0;
+  const { newer, damaged } = runner?.ledger.status === "read" ? runner.ledger : NO_LINES_LEFT_OUT;
   // An undo line belongs to the run it undid, which shows it; it is not a run of its own.
   const laneEntries = useMemo(() => ledger.filter((entry) => (lane === "ontology") === isOntologyRoundKind(entry.kind ?? undefined) && !entry.recheck?.undoOf), [ledger, lane]);
   const checks = lane === "ontology" ? runner?.mapCheck.runs ?? NO_MAP_CHECK_RUNS : NO_MAP_CHECK_RUNS;
@@ -315,12 +319,13 @@ function useLaneHistory(runner: SchedulesRunnerValue | null, lane: AutomationLan
     const unrecorded = heldCheck ? { endedAt: heldCheck.run.endedAt, files: heldCheck.files } : runner?.unrecorded.get(round.id);
     return unrecorded ? [{ roundId: round.id, unrecorded }] : [];
   });
-  if (!laneEntries.some((entry) => entry.outcome !== "asleep") && checks.length === 0 && laneUnrecorded.length === 0 && newer === 0) return null;
+  if (!laneEntries.some((entry) => entry.outcome !== "asleep") && checks.length === 0 && laneUnrecorded.length === 0 && newer + damaged === 0) return null;
   const titleFor = (slug: string) => pageTitles.get(slug.replace(/\.md$/, "")) || slug.replace(/^wiki\//, "").replace(/\.md$/, "");
   return {
     passes,
     runs,
     newer,
+    damaged,
     ran: runs.some((entry) => !isGap(entry)),
     unrecorded: laneUnrecorded.filter((item) => !selected || item.roundId === selected.id).map((item) => item.unrecorded),
     titleFor,

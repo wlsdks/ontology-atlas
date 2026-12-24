@@ -30,14 +30,14 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: mocks.push }) };
 });
 
-const ran = (...entries: RoundPassEntry[]) => ({ status: 'read' as const, entries, newer: 0 });
+const ran = (...entries: RoundPassEntry[]) => ({ status: 'read' as const, entries, newer: 0, damaged: 0 });
 
 function runner(overrides: Partial<SchedulesRunnerValue> = {}): SchedulesRunnerValue {
   return {
     storeStatus: 'ok',
     state: { v: 1, rounds: [] },
     rounds: [],
-    ledger: { status: 'read', entries: [], newer: 0 },
+    ledger: { status: 'read', entries: [], newer: 0, damaged: 0 },
     running: null,
     agent: 'ready',
     agentLabel: 'Claude',
@@ -358,14 +358,17 @@ describe('Automations manager', () => {
     expect(within(history).getByTestId('round-ledger-pass-p-second')).toBeInTheDocument();
   });
 
-  it('says how many runs a newer Atlas wrote, and never that nothing ran', () => {
+  it.each([
+    ['a newer Atlas wrote', { newer: 2, damaged: 0 }, 'automations-history-newer', "2 lines of this folder's run history were written by a newer Atlas"],
+    ['are damaged', { newer: 0, damaged: 1 }, 'automations-history-damaged', "1 line of this folder's run history is damaged or cut short"],
+  ])('says how many lines of the history %s, and never that nothing ran', (_, counts, testId, sentence) => {
     search = 'kind=documents';
     const docs: RoundRecord = { id: 'docs', kind: 'consistency', name: 'Pages match sources', enabled: true, onStale: 'mark',
       cadence: { every: 'hour' }, createdAt: '2026-09-25T00:00:00Z', nextDueAt: '2026-09-26T01:00:00Z' };
-    renderPage(runner({ rounds: [docs], ledger: { status: 'read', entries: [], newer: 2 } }));
-    const history = screen.getByTestId('automations-run-ledger');
-    expect(within(history).getByTestId('automations-history-newer')).toHaveTextContent('2 runs were written by a newer Atlas');
-    expect(history).not.toHaveTextContent(en.automations.noRuns);
+    renderPage(runner({ rounds: [docs], ledger: { status: 'read', entries: [], ...counts } }));
+    expect(within(screen.getByTestId('automations-run-ledger')).getByTestId(testId)).toHaveTextContent(sentence);
+    expect(screen.getByTestId('automation-docs')).toHaveTextContent(en.automations.runsPartlyRead);
+    expect(document.body).not.toHaveTextContent(en.automations.noRuns);
   });
 
   it('draws the documents run history only once a document pass has run', () => {
