@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { WorktreeActivity, WorktreeRow } from '../tauri-work-status';
 import type { RegisteredSession } from './session-registry';
-import { worktreeGroupsOf } from './worktree-groups';
+import { cleanableCount, worktreeGroupsOf } from './worktree-groups';
 
 const tree = (id: string, over: Partial<WorktreeRow> = {}): WorktreeRow => ({
   id, path: `/sample/${id}`, branch: `feat/${id}`, head: 'abc1234', mainCheckout: false, missing: false, standing: 'noCommits', ahead: 0,
@@ -44,4 +44,12 @@ describe('worktreeGroupsOf', () => {
     expect(order([1, 2, 3])).toEqual({ unfinished: ['a:files', 'b:files', 'c:files'] });
     expect(order([30, 20, 1])).toEqual(order([1, 2, 3]));
   });
+});
+
+it('counts for a cleanup only the merged worktrees inside the main checkout\'s folder, which are all it removes', () => {
+  const merged = (id: string, path: string) => tree(id, { path, standing: 'merged' });
+  const trees = [tree('main', { path: '/code/shop', mainCheckout: true, standing: 'merged' }), merged('in', '/code/shop/.worktrees/in'), merged('beside', '/code/shop-in')];
+  const lines = worktreeGroupsOf(trees, new Map(trees.map(({ id }) => [id, files(0)])), []).flatMap((group) => group.lines);
+  expect(lines).toHaveLength(3);
+  expect(cleanableCount(lines, trees)).toBe(1);
 });
