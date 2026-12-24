@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { atlasSampleFiles, installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
+import { atlasSampleFiles, installDesktopRailRuntime, storefrontFiles } from "../../desktop-rail-arrival-harness";
 import { openMapOnApp } from "../open-map-on-app";
 
 /**
@@ -47,8 +47,8 @@ async function comeBackBothWays(page: Page, what: string) {
 
 test("the Hex board stands as it was left, by the menu and by Back, at rest, with a concept chosen, and zoomed", async ({ page }) => {
   test.setTimeout(90_000);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await installDesktopRailRuntime(page, atlasSampleFiles(), undefined, { replaceFixture: true });
+  await page.setViewportSize({ width: 1200, height: 760 });
+  await installDesktopRailRuntime(page, storefrontFiles(), undefined, { replaceFixture: true });
   await openMapOnApp(page, "/ko/topology/?view=hex&guides=off&e2e=1");
   await comeBackBothWays(page, "at rest");
 

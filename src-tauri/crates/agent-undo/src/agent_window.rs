@@ -37,7 +37,7 @@ impl AgentWindow {
 
     /// Splits `changed` into the agent's files and the paths someone else changed since the scan that
     /// began at `last_scan_ms`. A file that is gone, one whose time of change the disk does not keep
-    /// and one last changed before that scan (moved in with its folder, which leaves the file's own
+    /// and one not changed after that scan began (moved in with its folder, which leaves the file's own
     /// time alone) say nothing of when: they are the agent's while a tool was at work.
     pub(crate) fn split(
         self,
@@ -54,7 +54,7 @@ impl AgentWindow {
             scan.files
                 .get(&file.path)
                 .and_then(FileVersion::changed_at_ms)
-                .filter(|changed_ms| *changed_ms >= last_scan_ms)
+                .filter(|changed_ms| *changed_ms > last_scan_ms)
                 .map_or(was_at_work, |changed_ms| changed_ms >= began_ms)
         };
         let (agents, others): (Vec<_>, Vec<_>) = changed.into_iter().partition(is_agents);
