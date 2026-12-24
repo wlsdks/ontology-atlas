@@ -131,7 +131,7 @@ file. What can be checked is the shape.
 |---|---|---|---|
 | **R-SIZE-1** | A file over 800 lines is on a committed list by name, with one line saying why it is one job. The count only falls | Splitting for length produces files that must be read together anyway. A named list makes each long file a decision someone made. Rejected: a hard cap (it would force exactly the split the rule file forbids); no rule (16 files in the app crate are over the line and nothing notes a seventeenth) | ratchet R9: "`x.rs` crossed 800 lines: split it by job (`architecture.md`, 'When to split a file'), or add it to the list with its one-sentence job" |
 | **R-SIZE-2** | Withdrawn: stated by R-NAME-16 (one operation, wholly in one file) | | |
-| **R-SIZE-3** | A function takes at most seven arguments | More than seven is a missing type. This is clippy's own default, on today because CI denies warnings | `clippy::too_many_arguments` (enforced; VERIFIED `linux-check.yml:176`, `-D warnings`) |
+| **R-SIZE-3** | A function takes at most seven arguments | More than seven is a missing type. This is clippy's own default, on today because CI denies warnings | `clippy::too_many_arguments` (enforced; VERIFIED `windows-beta-check.yml`, the clippy steps, `-D warnings`) |
 | **R-SIZE-4** | An operation's definition, as an agent receives it, stays under its byte budget | A long tool definition is paid for by every turn that is offered it | the generator test, against Q36 |
 
 Rejected for functions: a line cap (`clippy::too_many_lines`) and a complexity score. Both invite
@@ -172,7 +172,7 @@ pub struct PortRow {
 
 Five lints for the whole workspace: `unwrap_used`, `indexing_slicing` and `panic` as warnings,
 `undocumented_unsafe_blocks` and `unsafe_op_in_unsafe_fn` as errors; CI turns every warning into an
-error (VERIFIED `src-tauri/Cargo.toml:99-108`; `linux-check.yml:176`). Thirty crates carry one shared
+error (VERIFIED `src-tauri/Cargo.toml:99-108`; `windows-beta-check.yml`, the clippy steps). Thirty crates carry one shared
 lint file that forbids naming a file or a program, held equal by a test (VERIFIED
 `family_boundary.rs:577-593`). There is no `rustfmt.toml`: the default format is the format, and CI
 checks it.
@@ -184,7 +184,7 @@ checks it.
 | **R-LINT-1** | A crate has no lint table of its own. Its lints are the workspace's, plus the one lint file of its kind | Thirty-six of 36 crates do this today. A crate with its own exceptions is a crate with its own rules. Rejected: per-crate tuning | `family_boundary.rs` (enforced for the shared file); extended: "crate `x` has its own `[lints]`: use `workspace = true`" |
 | **R-LINT-2** | Opting out of a lint is `#[expect(lint, reason = "…")]` on the smallest item. Never `#[allow]`, never without a reason | `expect` fails when the lint no longer fires, so an opt-out cannot outlive its cause; `allow` stays forever. On 2026-12-24 111 `allow` stand on a list. Rejected: `allow` with a reason (still immortal) | architecture test (`act-door/tests/structure_rules/tree_switches.rs`), which reads the code of every system in one run, where clippy reads one: "use `#[expect(…, reason = \"…\")]`". A new one fails; the old ones are on a list that only shrinks |
 | **R-LINT-3** | Withdrawn: held by R-LINT-1 (a crate inherits the workspace table) and R-ERR-7 (the error lints); printing is R-OBS-1's | | |
-| **R-LINT-4** | Formatting is `cargo fmt` with no configuration, and ESLint with no warnings allowed | No format is ever discussed in review. Today's rule (VERIFIED `windows-beta-check.yml:224`; `pnpm lint` runs with `--max-warnings 0`) | CI, enforced; `cargo fmt` cannot see a module a macro names, so CI also gives rustfmt the files of each `operations/` folder |
+| **R-LINT-4** | Formatting is `cargo fmt` with no configuration, and ESLint with no warnings allowed | No format is ever discussed in review. Today's rule (VERIFIED `windows-beta-check.yml`, `format-rust`; `pnpm lint` runs with `--max-warnings 0`) | CI, enforced; `cargo fmt` cannot see a module a macro names, so CI also gives rustfmt the files of each `operations/` folder |
 | **R-LINT-5** | A service crate carries the service lint file, which adds to the shared one: no thread spawn, no unbounded channel, no blocking in place, no clock read | These are invariants I10 and I17 and rules C1 to C5 of `concurrency.md`, switched on in one file | `family_boundary.rs` holds the copies equal and proves each line can fail, as it does today for the shared file |
 | **R-LINT-6** | Every service and rule crate starts with `#![forbid(unsafe_code)]`; `unsafe` lives only in the foundation crates that wrap system calls, each block under the existing `undocumented_unsafe_blocks` rule | The door's proofs are types an act cannot build, and `unsafe` is the one way around a private field: `mem::zeroed()` makes a `Logged` that never touched the log ([detail/joints.md](joints.md), J2). Rejected: `deny`, which an item can lift with `allow` | `family_boundary.rs`: "crate `x` is a service crate and does not forbid `unsafe_code`" |
 

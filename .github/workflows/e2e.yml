@@ -17,7 +17,7 @@
 # The specs run on `macos-15`, the system the app ships on and authors run specs on, so a red run
 # reproduces locally. The built folders are built once on Linux, the source text program once on
 # macOS, and both are downloaded. A free account runs five macOS jobs at once: three shards and the
-# surfaces, which take about 80 s, so a pull request's macOS lint and test find two slots. The
+# surfaces, which take about 80 s, so the macOS lint and test of a whole Rust run find two. The
 # quarantined specs take one of them when any are listed.
 #
 # A whole run runs the journeys alone. The measurement specs (`tests/e2e/post-merge-specs.ts`)

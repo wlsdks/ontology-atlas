@@ -448,26 +448,6 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       showConceptRouteState(current, conceptId, resolvedRealmSlug, resolveContainsParents(ontologyMapGraph.edges))),
     [ontologyMapGraph, resolvedRealmSlug, setRouteState],
   );
-  const workaroundsLens = useWorkaroundsLens({
-    routeLens: routeState.lens,
-    pathShown: analysisMode === "path",
-    showConcept,
-    setRouteState,
-    vaultRoot: gitVaultPath,
-    nodes: ontologyInsight?.nodes ?? NO_NODES,
-    agentLabel: acpRuntime?.label ?? null,
-    sendToAgent: (text, folder) => {
-      if (!gitVaultPath) return;
-      acpRuntimeController.setAgentOpeningRequest({ text, shown: `${tWorkarounds('putOnMap')}: ${folder}`, nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
-      openCodingAgent();
-    },
-    openDock: openCodingAgent,
-    onFailed: (error) => toast.show(failureSentence(error, t('widgetError.body')).sentence, "error"),
-    keysBlocked: {
-      createNodeOpen: topologyAuthoring.createNodeOpen,
-      agentAwaitingDecision: topologyAuthoring.acpTurnActivityFrame?.activity.state === "blocked",
-    },
-  });
   const mapAnalysis = useMapAnalysisChip(topologyVaultReadModel.vault, gitVaultPath);
   // The legend reports whether the coverage fact stands; when it does not, the folder popover carries it.
   const [coverageShown, setCoverageShown] = useState(true);
@@ -509,6 +489,28 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     setExpandAllActive, setRouteState, topologyCanvasFocus, topologyPreferences,
     topologyAuthoring, topologyGraphProjection, topologyIndexPresentation, topologySourceReadiness,
     topologyAgentOrchestration, topologyInspectorState, acpRuntimeController
+  });
+  const workaroundsLens = useWorkaroundsLens({
+    routeLens: routeState.lens,
+    pathShown: analysisMode === "path",
+    showConcept,
+    openConceptId: topologyVaultReadModel.selectedOntologyNode?.id ?? null,
+    closeConcept: topologyNavigationActions.handleClose,
+    setRouteState,
+    vaultRoot: gitVaultPath,
+    nodes: ontologyInsight?.nodes ?? NO_NODES,
+    agentLabel: acpRuntime?.label ?? null,
+    sendToAgent: (text, folder) => {
+      if (!gitVaultPath) return;
+      acpRuntimeController.setAgentOpeningRequest({ text, shown: `${tWorkarounds('putOnMap')}: ${folder}`, nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
+      openCodingAgent();
+    },
+    openDock: openCodingAgent,
+    onFailed: (error) => toast.show(failureSentence(error, t('widgetError.body')).sentence, "error"),
+    keysBlocked: {
+      createNodeOpen: topologyAuthoring.createNodeOpen,
+      agentAwaitingDecision: topologyAuthoring.acpTurnActivityFrame?.activity.state === "blocked",
+    },
   });
   // With the lens open, a counted concept picked on the canvas opens its place, not the concept panel.
   const { selectConcept: selectLensConcept } = workaroundsLens;

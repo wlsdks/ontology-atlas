@@ -78,15 +78,13 @@ test("public journeys A1, A2 and A5 in one flow", async ({ page }) => {
     findings.push(`A2 took ${landingTtfb}ms to the root map product mark (over 5s)`);
   }
 
-  // A5. Cmd+K on the detail page → the search palette, in place
-  // Cmd+K on a detail page opens the SearchPalette inside that page rather than
-  // bouncing to `/`. The URL stays put, Escape closes it, and Cmd+K toggles it
-  // again.
+  // A5. Cmd+K on the detail page → the folder's search, in place: it finds a concept, not only a
+  // related project, and the URL stays put.
   await page.goto("/en/project/fallback/?slug=ontology-atlas", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading").first()).toBeVisible({ timeout: 10_000 });
   const isMac = process.platform === "darwin";
   const detailPathBefore = new URL(page.url()).pathname;
-  const paletteInput = page.locator("input#project-search-input");
+  const paletteInput = page.getByRole("dialog").getByRole("combobox");
   // The shortcut is bound once the page has hydrated, which exposes no signal of its own:
   // press until the palette answers, never pressing again once it is open.
   await expect(async () => {
@@ -95,6 +93,8 @@ test("public journeys A1, A2 and A5 in one flow", async ({ page }) => {
   }).toPass({ timeout: 10_000 });
   // The URL must not leave the detail page.
   expect(new URL(page.url()).pathname).toBe(detailPathBefore);
+  await paletteInput.fill("map");
+  await expect(page.getByRole("dialog").getByRole("option").first()).toBeVisible({ timeout: 10_000 });
   await page.keyboard.press("Escape");
   await expect(paletteInput).toHaveCount(0, { timeout: 3_000 });
 
