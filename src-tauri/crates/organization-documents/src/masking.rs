@@ -1,29 +1,41 @@
 //! What a script can find of a person in a text, masked before the text is sent or kept.
 //!
-//! A pasted case is somebody else's words, so [`mask`] takes every phone number, e-mail address and
-//! resident registration, card and account number out of it. What a person types about their own job
-//! holds the numbers they teach on purpose ("Call us at", "Pay to"), so [`mask_own_words`] takes
-//! only resident registration and card numbers, which no job needs.
+//! A pasted case is somebody else's words, so [`mask`] takes every number and address below out of
+//! it. What a person types about their own job holds the numbers they teach on purpose ("Call us
+//! at", "Pay to"), so [`mask_own_words`] takes only identity and card numbers, which no job needs.
+//! Both first drop the characters nobody sees, which could stand inside a number and hide it.
 //!
 //! - Phone: Korean mobile, landline and `070`/`080`/`050x` numbers starting with 0, the same after
-//!   `+82`, `0082` or a mobile's bare `82`, and a number of another country written with `+`.
-//! - Resident registration: six digits that are a day and seven more, together or with a dash.
+//!   `+82`, `0082` or a mobile's bare `82`; a Japanese `090`; a British mobile (`07911 123456`); a
+//!   Chinese mobile, 11 digits together from 13 to 19; a number of North America with its area code
+//!   in brackets; and one of any other country written with `+`.
+//! - Identity: a Korean resident registration number, six digits that are a day and seven more,
+//!   together, with a dash, or with a space behind the word for it; a Chinese one of 18 characters
+//!   when its check digit is right or the word for it stands before; a Japanese one of 12 digits
+//!   behind its name; a number of the United States in groups of 3, 2 and 4 with dashes, in a
+//!   person's own words only behind "SSN" or "social security".
 //! - Card: 16 digits in fours with dashes, or 14 to 16 together or in groups when their check digit
-//!   is right.
+//!   is right. With dots, or in groups of 4, 6 and 5 with spaces, only in a case.
 //! - Account: 10 to 16 digits in three or more groups with dashes; with a word for a bank or an
-//!   account just before, also in two groups or none.
+//!   account just before, also in two groups, in none, or in groups with spaces; and an IBAN whose
+//!   check digits are right.
 //!
 //! Amounts, dates, times, counts and sizes stay. What a script cannot tell apart, and so masks
 //! though it need not: an order, serial or book number written like an account (`100-200-300400`),
-//! and a barcode that is also a valid registration number. What it leaves though it is someone's: an
-//! account number without dashes and without such a word, one in groups of 3, 2 and 5, which is how
-//! a business registration number is written, a representative number (`1588-1234`), a local number
-//! without its area code, digits spelled as words, and any name. In a person's own words an account
-//! number of 13 digits without dashes that is also a valid registration number is masked too.
+//! like a Chinese mobile or, in groups of 3, 2 and 4, like an identity number, and a barcode that is
+//! also a valid registration number. What it leaves though it is someone's: an account number
+//! without dashes and without such a word (the words are Korean and English), one in groups of 3, 2
+//! and 5, which is how a business registration number is written, a phone number of another country
+//! without its `+` in any other form than those above (`06 12 34 56 78` is also a list of hours), a
+//! representative number (`1588-1234`), a local number without its area code, an identity number in
+//! another form (`900101 1234567` alone), digits spelled as words, and any name. In a person's own
+//! words an account number of 13 digits without dashes that is also a valid registration number is
+//! masked too.
 
 /// What stands where a number was. The same in every language, and never masked again.
 const PHONE_MASK: &str = "***-****-****";
 const EMAIL_MASK: &str = "***@***";
+/// For an identity number of any country.
 const REGISTRATION_MASK: &str = "******-*******";
 const CARD_MASK: &str = "****-****-****-****";
 const ACCOUNT_MASK: &str = "***-***-******";
@@ -43,21 +55,38 @@ pub(crate) fn holds_mask(text: &str) -> bool {
 
 /// `text`, somebody else's, with everything it finds masked. Masking twice changes nothing more.
 pub(crate) fn mask(text: &str) -> String {
-    mask_numbers(&mask_emails(text), number_at)
+    let text = mask_ibans(&mask_emails(&without_hidden(text)));
+    mask_numbers(&text, number_at)
 }
 
-/// `text`, typed by the person whose job it is, with only resident registration and card numbers
-/// masked.
+/// `text`, typed by the person whose job it is, with only identity and card numbers masked.
 pub(crate) fn mask_own_words(text: &str) -> String {
-    mask_numbers(text, |text, before| {
+    mask_numbers(&without_hidden(text), |text, before| {
         let chain = Chain::read(text);
         // Banks write accounts of 14 digits, and one in ten of those has a card's check digit.
         let is_account = chain.groups == [14] && names_an_account(before);
         if is_account {
             return None;
         }
-        chain.registration().or_else(|| card(text, &chain))
+        let is_named = chain.groups == [3, 2, 4] && names_any(before, &US_IDENTITY_WORDS);
+        identity(text, before, &chain)
+            .or_else(|| is_named.then_some((chain.length, REGISTRATION_MASK)))
+            .or_else(|| card(text, &chain))
     })
+}
+
+/// `text` without the characters that show nothing and change nothing a reader of these languages
+/// sees: zero-width spaces, marks of direction and tags. A joiner stays, since emoji are built with
+/// it.
+fn without_hidden(text: &str) -> String {
+    let is_hidden = |character: char| {
+        matches!(
+            character,
+            '\u{200B}' | '\u{2060}' | '\u{FEFF}' | '\u{202A}'..='\u{202E}'
+                | '\u{2066}'..='\u{2069}' | '\u{E0000}'..='\u{E007F}'
+        )
+    };
+    text.replace(is_hidden, "")
 }
 
 /// Whether a character may stand in an address written in ASCII.
@@ -116,6 +145,74 @@ fn domain_length(after: &str, belongs: impl Fn(char) -> bool) -> Option<usize> {
     domain.contains(char::is_alphabetic).then_some(domain.len())
 }
 
+/// Linear in the text: a number is tried only where a word starts, and each try reads a bounded
+/// number of characters.
+fn mask_ibans(text: &str) -> String {
+    let mut masked = String::with_capacity(text.len());
+    let mut rest = text;
+    let mut in_word = false;
+    while let Some(character) = rest.chars().next() {
+        let found = if in_word { None } else { iban_length(rest) };
+        let length = found.unwrap_or_else(|| character.len_utf8());
+        masked.push_str(if found.is_some() {
+            ACCOUNT_MASK
+        } else {
+            &rest[..length]
+        });
+        rest = &rest[length..];
+        in_word = character.is_ascii_alphanumeric();
+    }
+    masked
+}
+
+/// The length of the IBAN `text` starts with: a country's two letters, two check digits and 11 to 30
+/// letters and digits, together or in fours with a space between. Its check digits decide, so a word
+/// behind it is not taken for a part of it.
+fn iban_length(text: &str) -> Option<usize> {
+    let [a, b, c, d, ..] = text.as_bytes() else {
+        return None;
+    };
+    let is_start = [a, b].into_iter().all(u8::is_ascii_alphabetic)
+        && [c, d].into_iter().all(u8::is_ascii_digit);
+    if !is_start {
+        return None;
+    }
+    let mut written: Vec<u8> = Vec::with_capacity(IBAN_LENGTH_MAX);
+    let (mut rest, mut found) = (text.as_bytes(), None);
+    loop {
+        let word = rest
+            .iter()
+            .take(IBAN_LENGTH_MAX + 1)
+            .take_while(|byte| byte.is_ascii_alphanumeric())
+            .count();
+        let (word, after) = rest.split_at(word);
+        let is_whole = written.is_empty() && word.len() > 4;
+        written.extend(word);
+        if word.is_empty() || written.len() > IBAN_LENGTH_MAX {
+            return found;
+        }
+        if written.len() >= 15 && has_iban_check(&written) {
+            found = Some(text.len() - after.len());
+        }
+        rest = match after {
+            [b' ', next @ ..] if !is_whole && word.len() == 4 => next,
+            _ => return found,
+        };
+    }
+}
+
+const IBAN_LENGTH_MAX: usize = 34;
+
+/// Whether the check digits of `iban`, letters and digits, are right (ISO 7064, 97-10).
+fn has_iban_check(iban: &[u8]) -> bool {
+    let (head, body) = iban.split_at(4);
+    let rest = body.iter().chain(head).fold(0, |rest, byte| {
+        let value = char::from(*byte).to_digit(36).unwrap_or_default();
+        (rest * if value > 9 { 100 } else { 10 } + value) % 97
+    });
+    rest == 1
+}
+
 /// Linear in the text: a number is looked for only where a run of digits starts, and each look
 /// reads a bounded number of characters.
 fn mask_numbers(text: &str, number_at: impl Fn(&str, &str) -> Option<Found>) -> String {
@@ -148,15 +245,68 @@ type Found = (usize, &'static str);
 /// The number of any kind that `text` starts with. `before` is the text up to it.
 fn number_at(text: &str, before: &str) -> Option<Found> {
     let chain = Chain::read(text);
-    chain
-        .registration()
+    let is_us_identity = chain.groups == [3, 2, 4]
+        && (!goes_on_a_code(before) || names_any(before, &US_IDENTITY_WORDS));
+    identity(text, before, &chain)
+        .or_else(|| is_us_identity.then_some((chain.length, REGISTRATION_MASK)))
         .or_else(|| Some((phone_length(text)?, PHONE_MASK)))
         .or_else(|| card(text, &chain))
         .or_else(|| {
-            chain
-                .is_account(before, &text[chain.length..])
-                .then_some((chain.length, ACCOUNT_MASK))
+            let is_card = |(digits, _): &(Vec<u32>, usize)| is_card_number(digits);
+            let (_, length) = joined(text, &[4; 4], |character| character == '.')
+                .filter(is_card)
+                .or_else(|| joined(text, &[4, 6, 5], is_space).filter(is_card))?;
+            Some((length, CARD_MASK))
         })
+        .or_else(|| {
+            let length = if chain.is_account(before, &text[chain.length..]) {
+                chain.length
+            } else {
+                spaced_account_length(text).filter(|_| names_a_bank(before))?
+            };
+            Some((length, ACCOUNT_MASK))
+        })
+}
+
+/// The identity number `text` starts with, whose first digits are `chain`, of the kinds that are
+/// told by the number itself or by the word for it.
+fn identity(text: &str, before: &str, chain: &Chain) -> Option<Found> {
+    let length = if chain.is_registration() {
+        chain.length
+    } else if let Some(length) = chinese_identity_length(text, before, chain) {
+        length
+    } else if names_any(before, &KOREAN_IDENTITY_WORDS) {
+        let (digits, length) = joined(text, &[6, 7], is_space)?;
+        is_registration(&digits).then_some(length)?
+    } else if names_any(before, &JAPANESE_IDENTITY_WORDS) {
+        let is_join = |character| is_space(character) || is_dash(character);
+        joined(text, &[12], is_join)
+            .or_else(|| joined(text, &[4; 3], is_join))?
+            .1
+    } else {
+        return None;
+    };
+    Some((length, REGISTRATION_MASK))
+}
+
+/// 17 digits, of which the seventh to the fourteenth are a day, and a check digit that can be an `X`.
+fn chinese_identity_length(text: &str, before: &str, chain: &Chain) -> Option<usize> {
+    const WEIGHTS: [u32; 17] = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2];
+    let (body, last, length) = match (&chain.digits[..], &chain.groups[..]) {
+        ([body @ .., last], [18]) => (body, *last, chain.length),
+        (body, [17]) if text[chain.length..].starts_with(['X', 'x']) => {
+            (body, 10, chain.length + 1)
+        }
+        _ => return None,
+    };
+    let sum: u32 = body
+        .iter()
+        .zip(WEIGHTS)
+        .map(|(digit, weight)| digit * weight)
+        .sum();
+    let is_checked = (sum + last) % 11 == 1;
+    let is_day = body.get(10..14).is_some_and(is_month_and_day);
+    (is_day && (is_checked || names_any(before, &CHINESE_IDENTITY_WORDS))).then_some(length)
 }
 
 /// The card number `text` starts with, whose first digits are `chain`.
@@ -164,7 +314,79 @@ fn card(text: &str, chain: &Chain) -> Option<Found> {
     if chain.is_card() {
         return Some((chain.length, CARD_MASK));
     }
-    Some((spaced_card_length(text)?, CARD_MASK))
+    // Four quantities can stand in fours too, so the check digit decides.
+    let (digits, length) = joined(text, &[4; 4], is_space)?;
+    is_card_number(&digits).then_some((length, CARD_MASK))
+}
+
+/// The digits `text` starts with and their length, when they stand in groups of these `sizes`, one
+/// join between, and no digit follows.
+fn joined(
+    text: &str,
+    sizes: &[usize],
+    is_join: impl Fn(char) -> bool,
+) -> Option<(Vec<u32>, usize)> {
+    let mut digits = Vec::with_capacity(16);
+    let mut rest = Reader(text);
+    for (group, size) in sizes.iter().enumerate() {
+        if group > 0 {
+            rest = Reader(rest.0.strip_prefix(&is_join)?);
+        }
+        for _ in 0..*size {
+            let (digit, next) = rest.digit()?;
+            digits.push(digit);
+            rest = next;
+        }
+    }
+    let length = text.len() - rest.0.len();
+    rest.digit().is_none().then_some((digits, length))
+}
+
+/// The length of the account number `text` starts with, its groups joined by spaces, which only a
+/// word for a bank before it tells from quantities. It ends at the first group that makes ten
+/// digits; a further group is taken only while no counter follows it, so an amount, a count or a day
+/// behind the number is left.
+fn spaced_account_length(text: &str) -> Option<usize> {
+    let mut digits: Vec<u32> = Vec::with_capacity(16);
+    let mut rest = Reader(text);
+    let mut length = None;
+    loop {
+        while let Some((digit, next)) = rest.digit() {
+            digits.push(digit);
+            rest = next;
+        }
+        let after = rest.0;
+        let is_more = after.starts_with(|sign| is_dash(sign) || ".,:/".contains(sign))
+            && after
+                .chars()
+                .nth(1)
+                .is_some_and(|next| digit(next).is_some());
+        let is_last = after.chars().next().is_none_or(|next| {
+            next.is_whitespace() || ".,)".contains(next) || AFTER_A_NUMBER.contains(&next)
+        });
+        let ends = !is_more && !is_amount(after) && (length.is_none() || is_last);
+        if digits.len() > 16 || !ends {
+            break;
+        }
+        if digits.len() >= 10 {
+            length = Some(text.len() - after.len());
+        }
+        let next = after.strip_prefix(is_space).map(Reader);
+        match next.filter(|next| next.digit().is_some()) {
+            Some(next) => rest = next,
+            None => break,
+        }
+    }
+    let is_day = matches!(digits[..], [2, 0, _, _, a, b, c, d, ..] | [1, 9, _, _, a, b, c, d, ..]
+        if is_month_and_day(&[a, b, c, d]));
+    length.filter(|_| !is_day)
+}
+
+/// How the endings Korean writes onto a number start ("to", "is"), and no word that counts does.
+const AFTER_A_NUMBER: [char; 5] = ['\u{B85C}', '\u{C73C}', '\u{C785}', '\u{C774}', '\u{C608}'];
+
+fn is_space(character: char) -> bool {
+    matches!(character, ' ' | '\u{A0}' | '\u{3000}')
 }
 
 fn is_dash(character: char) -> bool {
@@ -175,17 +397,18 @@ fn is_dash(character: char) -> bool {
 }
 
 /// The most digits a [`Chain`] reads: one more than any number looked for has.
-const CHAIN_DIGITS_MAX: usize = 17;
+const CHAIN_DIGITS_MAX: usize = 19;
 
 /// Groups of digits joined by single dashes, spaces around them allowed.
 struct Chain {
     digits: Vec<u32>,
     groups: Vec<usize>,
-    /// In bytes, to the end of the last group; 0 for more digits than any number has.
+    /// In bytes, to the end of the last group.
     length: usize,
 }
 
 impl Chain {
+    /// Nothing for more digits than any number has.
     fn read(text: &str) -> Self {
         let mut chain = Self {
             digits: Vec::new(),
@@ -199,6 +422,8 @@ impl Chain {
                 chain.digits.push(digit);
                 rest = next;
                 if chain.digits.len() >= CHAIN_DIGITS_MAX {
+                    // Its first groups alone could still look like a number.
+                    chain.groups.clear();
                     chain.length = 0;
                     return chain;
                 }
@@ -219,19 +444,8 @@ impl Chain {
         }
     }
 
-    /// Six digits that are a day and seven whose first says a century.
     fn is_registration(&self) -> bool {
-        matches!(self.groups[..], [13] | [6, 7])
-            && self.digits.get(2..6).is_some_and(is_month_and_day)
-            && self
-                .digits
-                .get(6)
-                .is_some_and(|digit| (1..=8).contains(digit))
-    }
-
-    fn registration(&self) -> Option<Found> {
-        self.is_registration()
-            .then_some((self.length, REGISTRATION_MASK))
+        matches!(self.groups[..], [13] | [6, 7]) && is_registration(&self.digits)
     }
 
     fn is_card(&self) -> bool {
@@ -244,17 +458,14 @@ impl Chain {
 
     /// Not one that goes on from a letter or a dash: the rest of a day or of a code.
     fn is_account(&self, before: &str, after: &str) -> bool {
-        let is_code = before.ends_with(|character: char| {
-            character.is_ascii_alphabetic() || is_dash(character) || "_#".contains(character)
-        });
-        if !(10..=16).contains(&self.digits.len()) || self.starts_with_day() || is_code {
+        if !(10..=16).contains(&self.digits.len())
+            || self.starts_with_day()
+            || goes_on_a_code(before)
+        {
             return false;
         }
         match self.groups.len() {
-            // An amount in words of a bank: `1000000000` and then the word for won.
-            1 | 2 => {
-                names_a_bank(before) && !after.trim_start().starts_with(['\u{C6D0}', '\u{B9CC}'])
-            }
+            1 | 2 => names_a_bank(before) && !is_amount(after),
             _ => self.groups != [3, 2, 5],
         }
     }
@@ -267,6 +478,35 @@ impl Chain {
             && matches!(self.digits.get(..2), Some([2, 0] | [1, 9]))
             && self.digits.get(4..8).is_some_and(is_month_and_day)
     }
+}
+
+/// Whether `before` ends in a letter, a dash or a sign that the digits after it go on from.
+fn goes_on_a_code(before: &str) -> bool {
+    before.ends_with(|character: char| {
+        character.is_ascii_alphabetic() || is_dash(character) || "_#".contains(character)
+    })
+}
+
+/// Whether what follows a number makes it an amount: a currency of these languages, or the word for
+/// ten thousand.
+fn is_amount(after: &str) -> bool {
+    let after = after.trim_start();
+    let word = after
+        .find(|character: char| !character.is_alphabetic() && character != '\'')
+        .map_or(after, |end| &after[..end]);
+    after.starts_with([
+        '\u{C6D0}', '\u{B9CC}', '\u{5186}', '\u{5143}', '\u{4E07}', '\u{5757}', '\u{20AC}', '$',
+    ]) || [
+        "won", "krw", "yen", "jpy", "yuan", "rmb", "cny", "usd", "dollars", "euros",
+    ]
+    .iter()
+    .any(|currency| word.eq_ignore_ascii_case(currency))
+}
+
+/// Six digits that are a day and seven whose first says a century.
+fn is_registration(digits: &[u32]) -> bool {
+    digits.get(2..6).is_some_and(is_month_and_day)
+        && digits.get(6).is_some_and(|digit| (1..=8).contains(digit))
 }
 
 fn is_month_and_day(digits: &[u32]) -> bool {
@@ -291,27 +531,9 @@ fn is_card_number(digits: &[u32]) -> bool {
     matches!(digits.first(), Some(3..=6 | 9)) && sum.is_multiple_of(10)
 }
 
-/// The length of a card number in four groups of four with a space between, which four quantities
-/// can also be, so its check digit decides.
-fn spaced_card_length(text: &str) -> Option<usize> {
-    let mut digits = Vec::with_capacity(16);
-    let mut rest = Reader(text);
-    for group in 0..4 {
-        if group > 0 {
-            rest = Reader(rest.0.strip_prefix([' ', '\u{A0}'])?);
-        }
-        for _ in 0..4 {
-            let (digit, next) = rest.digit()?;
-            digits.push(digit);
-            rest = next;
-        }
-    }
-    (rest.digit().is_none() && is_card_number(&digits)).then(|| text.len() - rest.0.len())
-}
-
 /// Words that say a number after them is an account: the word for account, for a bank as every
 /// bank's name ends, and names of banks written without it.
-const BANK_WORDS: [&str; 12] = [
+const BANK_WORDS: [&str; 13] = [
     "account",
     "bank",
     "iban",
@@ -324,29 +546,58 @@ const BANK_WORDS: [&str; 12] = [
     "\u{C6B0}\u{CCB4}\u{AD6D}",
     "\u{AD6D}\u{BBFC}",
     "\u{C2E0}\u{D55C}",
+    "\u{CE74}\u{BC45}",
 ];
 
-/// Whether one of [`BANK_WORDS`] stands in the last few characters of `before`, on the same line.
+/// Names of banks that also start the names of other things (a messenger, bread), so they count
+/// only right before the number.
+const BANK_NAMES_BEFORE_A_NUMBER: [&str; 2] = ["\u{CE74}\u{CE74}\u{C624}", "\u{D1A0}\u{C2A4}"];
+
+const KOREAN_IDENTITY_WORDS: [&str; 1] = ["\u{C8FC}\u{BBFC}"];
+const JAPANESE_IDENTITY_WORDS: [&str; 2] = [
+    "\u{500B}\u{4EBA}\u{756A}\u{53F7}",
+    "\u{30DE}\u{30A4}\u{30CA}\u{30F3}\u{30D0}\u{30FC}",
+];
+const CHINESE_IDENTITY_WORDS: [&str; 2] = ["\u{8EAB}\u{4EFD}\u{8BC1}", "\u{8EAB}\u{4EFD}\u{8B49}"];
+const US_IDENTITY_WORDS: [&str; 2] = ["ssn", "social security"];
+
+/// How many characters before a number are searched for a word that says what it is.
+const NEAR_A_BANK: usize = 16;
+/// Enough for "social security number is: ".
+const NEAR_AN_IDENTITY: usize = 32;
+
+/// Whether one of the words for a bank or an account stands in the last few characters of `before`,
+/// on the same line.
 fn names_a_bank(before: &str) -> bool {
-    let near = just_before(before);
+    let near = just_before(before, NEAR_A_BANK);
+    let up_to_number = near.trim_end_matches([' ', ':', '(']);
     BANK_WORDS.iter().any(|word| near.contains(word))
+        || BANK_NAMES_BEFORE_A_NUMBER
+            .iter()
+            .any(|name| up_to_number.ends_with(name))
 }
 
 /// [`names_a_bank`], and no word for a card: a bank's card carries the bank's name too.
 fn names_an_account(before: &str) -> bool {
-    let near = just_before(before);
+    let near = just_before(before, NEAR_A_BANK);
     names_a_bank(before)
         && !["card", "\u{CE74}\u{B4DC}"]
             .iter()
             .any(|word| near.contains(word))
 }
 
-/// The last few characters of `before` on its line, in lower case.
-fn just_before(before: &str) -> String {
+/// Whether one of `words`, each a word for an identity number, stands shortly before the number.
+fn names_any(before: &str, words: &[&str]) -> bool {
+    let near = just_before(before, NEAR_AN_IDENTITY);
+    words.iter().any(|word| near.contains(word))
+}
+
+/// The last `count` characters of `before` on its line, in lower case.
+fn just_before(before: &str, count: usize) -> String {
     let near: String = before
         .chars()
         .rev()
-        .take(16)
+        .take(count)
         .take_while(|character| *character != '\n')
         .collect();
     near.chars().rev().collect::<String>().to_lowercase()
@@ -365,8 +616,17 @@ fn digit(character: char) -> Option<u32> {
 fn is_gap(character: char) -> bool {
     matches!(
         character,
-        ' ' | '\t' | '\u{A0}' | '\u{3000}' | '-' | '.' | '_' | '/' | '(' | ')' | '\u{B7}'
-            | '\u{2010}'..='\u{2015}' | '\u{2212}' | '\u{FF0D}' | '\u{200B}'..='\u{200D}' | '\u{2060}'
+        ' ' | '\t'
+            | '\u{A0}'
+            | '\u{3000}'
+            | '-'
+            | '.'
+            | '_'
+            | '/'
+            | '('
+            | ')'
+            | '\u{B7}'
+            | '\u{2010}'..='\u{2015}' | '\u{2212}' | '\u{FF0D}' | '\u{200C}' | '\u{200D}'
     )
 }
 
@@ -426,7 +686,10 @@ fn phone_length(text: &str) -> Option<usize> {
             .or_else(|| abroad(number))
     } else {
         let opened = text.strip_prefix('(').map_or(start, Reader);
-        national(opened)
+        north_american(text)
+            .or_else(|| british_mobile(opened))
+            .or_else(|| chinese_mobile(start))
+            .or_else(|| national(opened))
             .or_else(|| after_country(opened.exactly(&[0, 0, 8, 2])?, false))
             .or_else(|| after_country(opened.exactly(&[8, 2])?, true))
     }?;
@@ -438,6 +701,34 @@ fn after_country(number: Reader<'_>, only_mobile: bool) -> Option<Reader<'_>> {
     let number = number.gap();
     let number = number.exactly(&[0]).map_or(number, Reader::gap);
     area(number, only_mobile)
+}
+
+/// `(415) 555-2671`: neither its area code nor the three digits after it start with 0 or 1.
+fn north_american(text: &str) -> Option<Reader<'_>> {
+    let from_two = |number: Reader<'_>| (number.digit()?.0 > 1).then_some(());
+    let area = Reader(text.strip_prefix('(')?);
+    from_two(area)?;
+    let number = Reader(area.digits(3)?.0.strip_prefix(')')?).gap();
+    from_two(number)?;
+    let end = number.digits(3)?.gap().digits(4)?;
+    end.digit().is_none().then_some(end)
+}
+
+/// `07911 123456`, but `070`, which is a Korean or Japanese number.
+fn british_mobile(number: Reader<'_>) -> Option<Reader<'_>> {
+    let number = number.exactly(&[0, 7])?;
+    if number.digit()?.0 == 0 {
+        return None;
+    }
+    let end = number.digits(3)?.gap().digits(3)?.gap().digits(3)?;
+    end.digit().is_none().then_some(end)
+}
+
+/// 11 digits together from 13 to 19, unless they are an amount.
+fn chinese_mobile(number: Reader<'_>) -> Option<Reader<'_>> {
+    let end = number.digits(11)?;
+    let (second, _) = number.exactly(&[1])?.digit()?;
+    (second >= 3 && end.digit().is_none() && !is_amount(end.0)).then_some(end)
 }
 
 fn national(number: Reader<'_>) -> Option<Reader<'_>> {
@@ -467,7 +758,7 @@ fn area(number: Reader<'_>, only_mobile: bool) -> Option<Reader<'_>> {
             return Some(end);
         }
     }
-    let is_area = matches!(first, 3..=6) || (matches!(first, 7 | 8) && second == Some(0));
+    let is_area = matches!(first, 3..=6) || (matches!(first, 7..=9) && second == Some(0));
     if is_area {
         after_second?.subscriber()
     } else {
@@ -695,5 +986,179 @@ mod tests {
             mask_own_words("Bank account 30569309025904"),
             "Bank account 30569309025904"
         );
+    }
+
+    #[test]
+    fn a_number_is_masked_as_each_language_writes_it_and_the_words_around_it_stay() {
+        for (word, number, mask_of) in [
+            (
+                "\u{500B}\u{4EBA}\u{756A}\u{53F7} ",
+                "123456789018",
+                REGISTRATION_MASK,
+            ),
+            (
+                "\u{500B}\u{4EBA}\u{756A}\u{53F7}: ",
+                "1234 5678 9018",
+                REGISTRATION_MASK,
+            ),
+            (
+                "\u{30DE}\u{30A4}\u{30CA}\u{30F3}\u{30D0}\u{30FC}\u{306F}",
+                "1234-5678-9018",
+                REGISTRATION_MASK,
+            ),
+            (
+                "\u{8EAB}\u{4EFD}\u{8BC1}\u{53F7} ",
+                "110101199003071234",
+                REGISTRATION_MASK,
+            ),
+            ("", "110101199003071233", REGISTRATION_MASK),
+            ("", "11010119900307002X", REGISTRATION_MASK),
+            ("", "11010119900307002x", REGISTRATION_MASK),
+            ("", "13812345678", PHONE_MASK),
+            ("\u{624B}\u{673A}", "19912345678", PHONE_MASK),
+            ("SSN ", "123-45-6789", REGISTRATION_MASK),
+            ("", "123-45-6789", REGISTRATION_MASK),
+            ("", "(415) 555-2671", PHONE_MASK),
+            ("", "(212)555-0123", PHONE_MASK),
+            ("", "07911 123456", PHONE_MASK),
+            ("", "07911123456", PHONE_MASK),
+            ("", "090 1234 5678", PHONE_MASK),
+            ("", "09012345678", PHONE_MASK),
+            ("", "080 1234 5678", PHONE_MASK),
+            ("", "05012345678", PHONE_MASK),
+            (
+                "\u{C8FC}\u{BBFC}\u{BC88}\u{D638} ",
+                "900101 1234567",
+                REGISTRATION_MASK,
+            ),
+            (
+                "\u{C8FC}\u{BBFC}\u{B4F1}\u{B85D}\u{BC88}\u{D638}\u{B294} ",
+                "900101\u{A0}1234567",
+                REGISTRATION_MASK,
+            ),
+            ("\u{ACC4}\u{C88C} ", "110 123 456789", ACCOUNT_MASK),
+            ("\u{AD6D}\u{BBFC} ", "123456 01 012345", ACCOUNT_MASK),
+            ("\u{ACC4}\u{C88C} ", "301 1234 5678 91", ACCOUNT_MASK),
+            ("IBAN ", "DE89 3704 0044 0532 0130 00", ACCOUNT_MASK),
+            ("", "GB29NWBK60161331926819", ACCOUNT_MASK),
+            ("", "3782 822463 10005", CARD_MASK),
+            ("", "4111.1111.1111.1111", CARD_MASK),
+            ("\u{CE74}\u{CE74}\u{C624} ", "3333011234567", ACCOUNT_MASK),
+            ("\u{D1A0}\u{C2A4}: ", "100012345678", ACCOUNT_MASK),
+            ("\u{CE74}\u{BC45} ", "3333011234567", ACCOUNT_MASK),
+        ] {
+            for after in [
+                "",
+                "\u{B85C} 18,000\u{C6D0}",
+                " 40\u{AC1C}",
+                " 2026-12-24 10:30",
+                ".",
+            ] {
+                let around = |held: &str| format!("2026-12-24 {word}{held}{after}");
+                assert_eq!(mask(&around(number)), around(mask_of));
+                assert_eq!(mask(&around(mask_of)), around(mask_of));
+            }
+        }
+    }
+
+    #[test]
+    fn an_order_a_count_or_an_amount_beside_such_a_word_stays() {
+        for kept in [
+            "\u{CE74}\u{CE74}\u{C624}\u{D1A1} \u{C8FC}\u{BB38} 1234567890 \u{D655}\u{C778}",
+            "\u{D1A0}\u{C2A4}\u{D2B8} \u{C7AC}\u{ACE0}\u{CF54}\u{B4DC} 1234567890",
+            "\u{CE74}\u{CE74}\u{C624} \u{C120}\u{BB3C} \u{C8FC}\u{BB38}\u{BC88}\u{D638} 9876543210",
+            "\u{D1A0}\u{C2A4} 1000000000\u{C6D0}",
+            "13812345678\u{5143}",
+            "13812345678 won",
+            "110101199003071234",
+            "110101199013071233",
+            "123456789012",
+            "1234 5678 9018",
+            "900101 1234567",
+            "06 12 34 56 78",
+            "(100) 200-3000",
+            "\u{C740}\u{D589} 100 200 300 4000\u{C6D0}",
+            "\u{C740}\u{D589} 2026 12 24 10 30",
+            "\u{C740}\u{D589} 3000 2026-12-24 1000",
+            "DE89 3704 0044 0532 0130 01",
+            "AB12 3456 7890 1234",
+            "3782 822463 10006",
+            "4111.1111.1111.1112",
+            "order 1234-5678-9012-3456-7",
+            "1-23-456-7890-12-34567",
+        ] {
+            assert_eq!(mask(kept), kept);
+        }
+        // Longer than any number, though its first four groups look like a card's.
+        assert_eq!(
+            mask("1234-5678-9012-3456-7890"),
+            format!("1234-{CARD_MASK}")
+        );
+    }
+
+    #[test]
+    fn a_character_nobody_sees_hides_no_number_and_is_gone() {
+        for (typed, masked) in [
+            ("010-12\u{FEFF}34-5678", PHONE_MASK),
+            ("010-12\u{E0001}34-5678", PHONE_MASK),
+            ("1\u{200B}10-123-456789", ACCOUNT_MASK),
+            ("900101-12\u{200B}34567", REGISTRATION_MASK),
+            ("kim\u{2060}@example.com", EMAIL_MASK),
+        ] {
+            assert_eq!(mask(typed), masked, "{typed:?}");
+        }
+        for hidden in [
+            '\u{200B}',
+            '\u{2060}',
+            '\u{FEFF}',
+            '\u{202E}',
+            '\u{2066}',
+            '\u{E0041}',
+        ] {
+            assert_eq!(
+                mask_own_words(&format!("pay{hidden} 8001011{hidden}234567")),
+                "pay ******-*******"
+            );
+        }
+        // Emoji of several characters.
+        let shown = "\u{1F469}\u{200D}\u{1F373} \u{2764}\u{FE0F} \u{1F1F0}\u{1F1F7}";
+        assert_eq!(mask(shown), shown);
+    }
+
+    #[test]
+    fn a_person_s_own_words_lose_every_identity_number_and_keep_other_countries_phones() {
+        for (word, number) in [
+            ("\u{500B}\u{4EBA}\u{756A}\u{53F7} ", "123456789018"),
+            ("\u{500B}\u{4EBA}\u{756A}\u{53F7}: ", "1234 5678 9018"),
+            (
+                "\u{30DE}\u{30A4}\u{30CA}\u{30F3}\u{30D0}\u{30FC}\u{306F}",
+                "1234-5678-9018",
+            ),
+            ("\u{8EAB}\u{4EFD}\u{8BC1}\u{53F7} ", "110101199003071234"),
+            ("", "110101199003071233"),
+            ("", "11010119900307002X"),
+            ("", "11010119900307002x"),
+            ("SSN ", "123-45-6789"),
+            ("\u{C8FC}\u{BBFC}\u{BC88}\u{D638} ", "900101 1234567"),
+            (
+                "\u{C8FC}\u{BBFC}\u{B4F1}\u{B85D}\u{BC88}\u{D638}\u{B294} ",
+                "900101\u{A0}1234567",
+            ),
+            ("Social Security number is ", "123-45-6789"),
+        ] {
+            let around = |held: &str| format!("{word}{held}, 15,000");
+            assert_eq!(mask_own_words(&around(number)), around(REGISTRATION_MASK));
+        }
+        for kept in [
+            "Part 123-45-6789",
+            "(415) 555-2671",
+            "13812345678",
+            "090 1234 5678",
+            "\u{ACC4}\u{C88C} 110 123 456789",
+            "IBAN DE89 3704 0044 0532 0130 00",
+            "\u{CE74}\u{CE74}\u{C624} 3333011234567",
+        ] {
+            assert_eq!(mask_own_words(kept), kept);
+        }
     }
 }
