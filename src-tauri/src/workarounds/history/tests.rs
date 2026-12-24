@@ -3,15 +3,16 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 use time::{Date, Month};
 use workaround_count::attribute::{Attribution, ConceptPath};
-use workaround_count::{ReportStatus, WorkaroundFinding, WorkaroundProgress};
+use workaround_count::{ReportStatus, WorkaroundFinding, WorkaroundProgress, WorkaroundReport};
 
 use super::{WEEKS, day_text, week_snapshots};
 use crate::workarounds::count::git::LineCommit;
+use crate::workarounds::count::kept_weeks::{self, KeptWeeks};
 use crate::workarounds::count::{CountCache, count_repository, is_counted};
 
 /// One workaround per line that says so: the real classifier's rules are not this test's subject.
@@ -180,6 +181,7 @@ fn each_week_is_the_classifier_on_that_weeks_last_first_parent_commit() {
         &repository.root,
         &library(),
         &CountCache::default(),
+        KeptWeeks::default(),
         &marked,
         wednesday(),
         &|progress| sent.lock().unwrap().push(progress),
@@ -266,6 +268,7 @@ fn the_count_now_is_the_working_tree_and_places_compare_with_eight_weeks_ago() {
         &repository.root,
         &library(),
         &CountCache::default(),
+        KeptWeeks::default(),
         &marked,
         wednesday(),
         &|_| {},
@@ -322,6 +325,7 @@ fn a_recount_and_each_week_classify_only_versions_not_seen_before() {
             &repository.root,
             &library(),
             &cache,
+            KeptWeeks::default(),
             &counting,
             wednesday(),
             &|_| {},
@@ -344,6 +348,7 @@ fn a_folder_without_typescript_or_commits_says_so() {
             root,
             &library(),
             &CountCache::default(),
+            KeptWeeks::default(),
             &marked,
             wednesday(),
             &|_| {},
@@ -360,6 +365,121 @@ fn a_folder_without_typescript_or_commits_says_so() {
     std::fs::remove_file(repository.root.join("src/a.ts")).unwrap();
     repository.commit("2026-12-15", &[("README.md", "words\n")]);
     assert_eq!(none(&repository.root).status, ReportStatus::NoLanguage);
+}
+
+/// A start of the app over `repository`, its weeks kept in `cache`: the report, and how many texts
+/// were read.
+fn count_after_a_start(repository: &Path, cache: &Path) -> (WorkaroundReport, usize) {
+    let read = Arc::new(AtomicUsize::new(0));
+    let so_far = Arc::clone(&read);
+    let counting = move |path: &str, text: &str| {
+        so_far.fetch_add(1, Ordering::SeqCst);
+        marked(path, text)
+    };
+    let report = count_repository(
+        repository,
+        &library(),
+        &CountCache::default(),
+        KeptWeeks::of_folder(cache, repository),
+        &counting,
+        wednesday(),
+        &|_| {},
+    )
+    .unwrap();
+    (report, read.load(Ordering::SeqCst))
+}
+
+fn kept_files(cache: &Path) -> Vec<PathBuf> {
+    let folder = std::fs::read_dir(cache.join("workaround-weeks/1"));
+    let files = folder.into_iter().flatten().flatten();
+    files.map(|entry| entry.path()).collect()
+}
+
+#[test]
+fn the_weeks_outlive_the_app_and_only_the_files_on_the_disk_are_read_again() {
+    let Made { repository, .. } = made();
+    let cache = crate::test_folder::TestFolder::new("workaround-weeks-kept");
+    let (first, read_first) = count_after_a_start(&repository.root, &cache);
+    let (second, read_second) = count_after_a_start(&repository.root, &cache);
+    assert_eq!(first, second);
+    let on_the_disk = usize::try_from(first.files_counted).unwrap();
+    assert!(read_first > on_the_disk, "the weeks add no version");
+    assert_eq!(read_second, on_the_disk);
+
+    let [file] = &kept_files(&cache)[..] else {
+        panic!("one folder keeps one file");
+    };
+    let text = std::fs::read_to_string(file).unwrap();
+    let by_another_build = text.replace(env!("CARGO_PKG_VERSION"), "0.0.0");
+    assert_ne!(by_another_build, text);
+    for unusable in ["{ damaged", &by_another_build] {
+        std::fs::write(file, unusable).unwrap();
+        let again = count_after_a_start(&repository.root, &cache);
+        assert_eq!(again, (first.clone(), read_first));
+    }
+}
+
+#[test]
+fn a_week_that_lacks_a_file_is_counted_again() {
+    let Made { repository, .. } = made();
+    let cache = crate::test_folder::TestFolder::new("workaround-weeks-partial");
+    let (whole, _) = count_after_a_start(&repository.root, &cache);
+    std::fs::remove_dir_all(cache.join("workaround-weeks")).unwrap();
+
+    let blob = repository.git(
+        &["rev-parse", &format!("{}:src/a.ts", whole.weeks[0].commit)],
+        None,
+    );
+    let (folder, name) = blob.trim().split_at(2);
+    let object = repository.root.join(".git/objects").join(folder).join(name);
+    let aside = object.with_extension("aside");
+    std::fs::rename(&object, &aside).unwrap();
+    let (partial, _) = count_after_a_start(&repository.root, &cache);
+    assert_ne!(partial.weeks, whole.weeks);
+    std::fs::rename(&aside, &object).unwrap();
+    assert_eq!(count_after_a_start(&repository.root, &cache).0, whole);
+}
+
+#[test]
+fn a_folder_taken_off_the_list_leaves_no_weeks_of_any_build() {
+    let Made { repository, .. } = made();
+    let other = made().repository;
+    let cache = crate::test_folder::TestFolder::new("workaround-weeks-forgotten");
+    count_after_a_start(&repository.root, &cache);
+    let file = kept_files(&cache).remove(0);
+    let newer = cache
+        .join("workaround-weeks/2")
+        .join(file.file_name().unwrap());
+    std::fs::create_dir_all(newer.parent().unwrap()).unwrap();
+    std::fs::write(&newer, "{}").unwrap();
+    count_after_a_start(&other.root, &cache);
+
+    let place = crate::verbatim::canonicalize(&repository.root).unwrap();
+    kept_weeks::forget(&cache, &place);
+    assert!(!file.exists() && !newer.exists());
+    assert_eq!(
+        kept_files(&cache).len(),
+        1,
+        "the other folder keeps its weeks"
+    );
+}
+
+#[test]
+fn a_newer_workaround_weeks_file_is_kept_as_it_is() {
+    let Made { repository, .. } = made();
+    let cache = crate::test_folder::TestFolder::new("workaround-weeks-newer");
+    count_after_a_start(&repository.root, &cache);
+    let file = kept_files(&cache).remove(0);
+    let newer = cache
+        .join("workaround-weeks/2")
+        .join(file.file_name().unwrap());
+    std::fs::create_dir_all(newer.parent().unwrap()).unwrap();
+    std::fs::write(&newer, r#"{"format":2}"#).unwrap();
+    std::fs::remove_file(&file).unwrap();
+
+    count_after_a_start(&repository.root, &cache);
+    assert_eq!(std::fs::read_to_string(&newer).unwrap(), r#"{"format":2}"#);
+    assert!(file.exists());
 }
 
 #[test]

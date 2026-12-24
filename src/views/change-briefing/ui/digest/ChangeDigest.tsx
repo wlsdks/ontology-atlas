@@ -94,21 +94,22 @@ const STORY_NAMES = 3;
 function DigestStory({ digest, conceptTitle, mapless }: { digest: Digest; conceptTitle: (id: string) => string; mapless: boolean }) {
   const t = useTranslations('changeDigest');
   const locale = useLocale();
-  const { concepts, documents, offMap } = digest.reach;
-  const onMap = digest.changes - offMap.length - documents.length;
+  const { concepts, documents, notLookedAt, offMap } = digest.reach;
+  const onMap = digest.changes - offMap.length - notLookedAt.length - documents.length;
   const edited = documents.length > 0 ? t('story.documents', { count: documents.length }) : null;
   const [first, second, third] = concepts.map(concept => conceptTitle(concept.id));
   // Up to three concepts are all named; past that the sentence names three and says how many there are.
   const names = concepts.length > STORY_NAMES
     ? t('reach.named', { first, second, third, count: concepts.length })
     : new Intl.ListFormat(locale, { type: 'conjunction' }).format(concepts.map(concept => conceptTitle(concept.id)));
-  const lead = mapless ? null : onMap > 0 ? t('story.onMap', { count: onMap, names }) : edited ?? t('story.mapUnchanged');
+  const lead = mapless ? null : onMap > 0 ? t('story.onMap', { count: onMap, names }) : edited ?? (notLookedAt.length > 0 ? null : t('story.mapUnchanged'));
   const rest = [
     mapless && t('story.mapless'),
     // The check is about the concepts the headline names, so it follows them and not the off-map count.
     !mapless && onMap > 0 && t('story.check', { count: concepts.length }),
     !mapless && onMap > 0 && edited,
     !mapless && (onMap > 0 || edited) && offMap.length > 0 && t('story.offMap', { count: offMap.length }),
+    !mapless && notLookedAt.length > 0 && t('story.notLookedAt', { count: notLookedAt.length }),
     digest.notable.length > 0 && t('story.notable', { count: digest.notable.length }),
   ].filter(Boolean);
   return <>

@@ -24,7 +24,8 @@
   },
   "error": {
     "changedSince": "点検の後に{file}が変更されたため、Atlasは変更しませんでした。次の点検が現在の行をもとに改めて提案します。",
-    "writeFailed": "{file}に書き込めませんでした：{reason}。ファイルは変わっていません。",
+    "noMemoryFolder": "このリポジトリにはまだClaude Codeのメモリフォルダーがないため、書き込む場所がありません。Claude Codeがここで初めて何かを記憶するとフォルダーができるので、その後にもう一度押してください。",
+    "writeFailed": "{file}に書き込めませんでした。ファイルは変わっていません。",
     "undoChanged": "Atlasが書き込んだ後に{file}が変更され、Atlasの変更がもう残っていないため、何も元に戻していません。",
     "noteEdited": "Atlasが書き込んだ後に{note}が編集されたため、Atlasはそのファイルを残し、目次の行だけを削除しました。"
   },

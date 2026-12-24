@@ -4,9 +4,9 @@
 # `scripts/ci/classify-change.mjs`. No browser spec runs here: `e2e.yml` runs the suite when a
 # release or an author dispatches it.
 
-# A push to `main` plans what changed since the last commit whose own push run was green. When that is
-# the commit before it, a run that passed every job on the same tree lends its verdict. Drafts run
-# nothing; `pnpm pr:land` or `pnpm pr:ci` marks one ready, which starts its run.
+# Main is checked at most once an hour (`main-checks.yml`): that run plans what changed since the last
+# commit whose own run was green. When that is the commit before it, a run that passed every job on the
+# same tree lends its verdict. Drafts run nothing; `pnpm pr:land` or `pnpm pr:ci` marks one ready, which starts its run.
 
 # `merge_group` waits for this repository to belong to an organization; until then it never fires.
 name: Checks
@@ -23,20 +23,20 @@ on:
         required: false
         type: string
         default: ""
-  push:
-    branches:
-      - main
+  # One start for every merge of the last hour (`main-checks.yml`).
+  repository_dispatch:
+    types: [check-main]
 
 permissions:
   contents: read
 
-# A pull request's newer run cancels the older one. Pushes to main share a group that cancels nothing:
+# A pull request's newer run cancels the older one. Main's runs share a group that cancels nothing:
 # a run that began finishes, and GitHub keeps one waiting run, the newest, whose plan reaches back to
 # the last green commit and so covers the ones it replaced. A replaced run ends `cancelled` with no job.
-# A rerun of a push waits in a group of its own, or an older commit would replace the newest one.
+# A rerun of one waits in a group of its own, or an older commit would replace the newest one.
 concurrency:
-  group: checks-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && 'full' || github.event_name == 'push' && (github.run_attempt > 1 && github.run_id || 'push') || 'change' }}
-  cancel-in-progress: ${{ github.event_name != 'push' }}
+  group: checks-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && 'full' || github.event_name == 'repository_dispatch' && (github.run_attempt > 1 && github.run_id || 'main') || 'change' }}
+  cancel-in-progress: ${{ github.event_name != 'repository_dispatch' }}
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -56,8 +56,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # Only main saves what other runs restore.
-      SAVE: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
+      # Only main's hourly run saves what other runs restore. Until it does, a pull request on top of a
+      # merge that changed a program builds that program itself, about 2.5 minutes: 3 merges and 7 pull
+      # request runs in 12 hours of 2026-12-24. A save after each such merge would cost as much.
+      SAVE: ${{ github.ref == 'refs/heads/main' && github.event_name == 'repository_dispatch' }}
       # A pull request keeps what it built for its own later runs. GitHub shows the entry to no other
       # pull request and never to main, which does not ask for its key name either.
       KEEP: ${{ github.event_name == 'pull_request' }}
@@ -70,14 +72,13 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
-          # The planner reads commits and trees only. The machines keep the full clone: `prepare` builds
-          # the docs vault, whose rename-aware history pass would fetch old contents one by one.
+          # The planner reads commits and trees only.
           filter: blob:none
 
       # A pull request's run skips the canary job, so that job alone is exempt from "every job passed".
       - name: Find a passing run of this tree
         id: tree
-        if: github.event_name == 'push'
+        if: github.event_name == 'repository_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
@@ -87,14 +88,14 @@ jobs:
           --exempt-job="Windows install canary" --dispatch-title="Checks: full set"
 
       # On a line of its own, so a list GitHub does not give ends the job: with an empty one the ratchets
-      # would compare with the commit before the push alone.
+      # would compare with the commit before this one alone.
       - name: Read which commits of main passed
         id: green
-        if: github.event_name == 'push'
+        if: github.event_name == 'repository_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          commits="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow checks.yml --branch main --event push --status success --limit 50 --json headSha --jq 'map(.headSha) | join(" ")')"
+          commits="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow checks.yml --branch main --event repository_dispatch --status success --limit 50 --json headSha --jq 'map(.headSha) | join(" ")')"
           echo "commits=$commits" >> "$GITHUB_OUTPUT"
 
       - name: Build impact plan
@@ -102,7 +103,6 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
           EVENT_NAME: ${{ github.event_name }}
-          PUSH_BEFORE: ${{ github.event.before }}
           GREEN_COMMITS: ${{ steps.green.outputs.commits }}
           # A merge group has no base branch ref; its SHAs are minted by GitHub, not chosen by anyone.
           MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
@@ -140,7 +140,7 @@ jobs:
           key: pull-request-mcp-program-${{ runner.os }}-${{ runner.arch }}-lto-false-cgu-16-${{ steps.inputs.outputs.mcp }}
 
       # The program's key covers what reaches the program, not this cache's whole key (the rest of
-      # Cargo.lock, other environment variables) nor its eviction. So a push to main whose program is
+      # Cargo.lock, other environment variables) nor its eviction. So a run of main whose program is
       # cached still asks whether main holds the Rust cache's exact key, and builds the program again
       # to save it when it does not; the machines restore the same `shared-key`.
       - name: Look up the shared Rust cache on main
@@ -273,14 +273,23 @@ jobs:
       CI_LANE_REPORT: ci-lane-report.jsonl
       CI_IMPACT_PLAN: ${{ needs.plan.outputs.plan }}
       VITEST_TIMINGS_FILE: ${{ github.workspace }}/vitest-timings.jsonl
-      # Ratchets compare with this commit. On a push to main the merge base with origin/main is
+      # Ratchets compare with this commit. On main the merge base with origin/main is
       # HEAD itself, which would let any count pass, so the plan names the commit it compared with.
       DECISION_BASE_REF: ${{ needs.plan.outputs.base }}
     steps:
+      # Every commit and tree, so a question about history gets its whole answer, and no old file
+      # contents: Git fetches one that is asked for, where a clone with less history would answer less.
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
+          filter: blob:none
+
+      # The ratchets and the checks of added lines read the files as they were there. One comparison
+      # fetches them together, before any test could ask for them one by one, and its failure is red.
+      - name: Fetch the files the change is compared with
+        if: env.DECISION_BASE_REF != ''
+        run: git diff --no-renames --shortstat "$DECISION_BASE_REF" HEAD
 
       - name: Setup Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
@@ -334,10 +343,10 @@ jobs:
           --attempts=3 --timeout-ms=30000 --label="mcp catalogue live check"
           -- node scripts/registry-snapshots/build-mcp-catalogue.mjs --check-online
 
-      # The Vitest files in tests/quarantine.json, which the lane above leaves out, run after each
-      # merge and print passed or failed per file without failing the run.
+      # The Vitest files in tests/quarantine.json, which the lane above leaves out, run with
+      # main's checks and print passed or failed per file without failing the run.
       - name: Run the quarantined unit files
-        if: ${{ !cancelled() && github.event_name == 'push' && startsWith(matrix.machine.part, '1/') }}
+        if: ${{ !cancelled() && github.event_name == 'repository_dispatch' && startsWith(matrix.machine.part, '1/') }}
         timeout-minutes: 11
         continue-on-error: true
         run: node scripts/ci/quarantine.mjs run-unit
@@ -386,11 +395,11 @@ jobs:
           echo "every planned check passed"
 
   # Any change can break `pnpm install` on Windows (a CRLF checkout of hashed ledgers once did), so
-  # this non-required canary runs on every push without a path filter. The draft clause is vacuous
+  # this non-required canary runs with main's checks, whatever changed. The draft clause is vacuous
   # here and satisfies the every-job draft guard of `workflow-security.contract.test.ts`.
   install-windows-canary:
     name: Windows install canary
-    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.event.pull_request.draft == false }}
+    if: ${{ (github.event_name == 'repository_dispatch' || github.event_name == 'workflow_dispatch') && github.event.pull_request.draft == false }}
     runs-on: windows-2022
     timeout-minutes: 2
     steps:

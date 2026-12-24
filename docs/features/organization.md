@@ -1604,7 +1604,7 @@ that will show without Today.
 | `blocked` | an open promise past its due day, or due within two days (today counts as zero) | its standing promisers |
 | `differingOnPath` | a decision some work `needs` or a system some work `uses` where accounts differ, its decider is not known, or no access grant stands | the speakers behind the differing answers and the seats those answers name; where nothing stands, the seats its open questions ask |
 | `opposed` | a goal with a standing `opposed_by`, or two goals one of which `pulls_against` the other | those that oppose and those that want |
-| `oneSeat` | a role that is the standing decider of three or more decisions, or the only access grant of a system some work uses | none |
+| `oneSeat` | a role that alone decides three or more decisions, or is the only access grant of a system some work uses; it names everything that role alone decides or grants | none |
 | `thinLoadBearing` | a thin answer on a document four or more other documents link to, on a relation those documents act through (`LOAD_BEARING_RELATIONS`: who owns, grants access, does, decides or promises; what is used, needed, due or decided; who wants or opposes a goal) | whose word there would be own ground: the role itself, a unit's roles, or the document's doers, owners, deciders and promisers |
 
 The state words hold no step between `promised` and `done`, so every open

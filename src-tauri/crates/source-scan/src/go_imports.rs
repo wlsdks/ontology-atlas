@@ -25,7 +25,7 @@ use crate::import_rollup::{EdgeStats, EvidenceRow, evidence_priority};
 use crate::path_facts::{PathFacts, resolve_below};
 use crate::source_language::{extension_of, extension_of_file};
 use crate::source_walk::{
-    Entry, Flow, GO_EXTENSION, IgnoredNames, WalkLimits, list_sorted, walk_sorted,
+    Entry, Flow, GO_EXTENSION, IgnoredNames, LeftUnread, WalkLimits, list_sorted, walk_sorted,
 };
 
 pub const GO_FILE_MAX_BYTES: usize = 256 * 1024;
@@ -277,17 +277,16 @@ impl GoLayout<'_, '_> {
     }
 }
 
-/// The Go files of the module in name order, a folder's files where its name falls, and whether
-/// more than `max_files` were found, and how many Go files were left unread for a credential's
-/// name. Nested modules, `vendor`, `testdata` and the folders a Go tool skips (`_` and `.`) are
+/// The Go files of the module in name order, a folder's files where its name falls, at most
+/// `max_files`, and what was left unread. Nested modules, `vendor`, `testdata` and the folders a Go tool skips (`_` and `.`) are
 /// not entered.
 fn list_go_files(
     layout: &GoLayout<'_, '_>,
     ignore: &IgnoredNames,
     max_files: usize,
     scoped_folders: Option<&[String]>,
-) -> (Vec<PathBuf>, bool, usize) {
-    let detection_limit = max_files + 1;
+) -> (Vec<PathBuf>, LeftUnread) {
+    let mut left = LeftUnread::default();
     let mut files: Vec<PathBuf> = Vec::new();
     let scopes: Option<Vec<PathBuf>> = scoped_folders.map(|folders| {
         folders
@@ -322,28 +321,27 @@ fn list_go_files(
         &admit,
         &mut |entry| {
             if entry.kind == EntryKind::File {
-                files.push(entry.path.to_path_buf());
-                if files.len() >= detection_limit {
-                    return Flow::Stop;
+                if files.len() < max_files {
+                    files.push(entry.path.to_path_buf());
+                } else {
+                    left.past_limit += 1;
                 }
             }
             Flow::Continue
         },
     );
-    let limited = files.len() > max_files;
-    files.truncate(max_files);
-    let credential_named = report
+    left.credential_named = report
         .credential_named_files
         .iter()
         .filter(|file| extension_of_file(file) == Some(GO_EXTENSION))
         .count();
-    (files, limited, credential_named)
+    (files, left)
 }
 
-/// The Go evidence of a module, and how many of its Go files were not read.
+/// The Go evidence of a module, and the Go files of it that were not read.
 pub struct GoScan {
     pub evidence: GoPackageEvidence,
-    pub credential_named_files: usize,
+    pub left: LeftUnread,
 }
 
 #[expect(
@@ -377,21 +375,13 @@ pub fn scan_go_packages(
         package_imports: Vec::new(),
         module_edges: Vec::new(),
     };
-    if max_files == 0 {
-        evidence.file_scan_limited = true;
-        return Some(GoScan {
-            evidence,
-            credential_named_files: 0,
-        });
-    }
     let layout = GoLayout {
         facts,
         nested_module: RefCell::default(),
     };
-    let (files, limited, credential_named_files) =
-        list_go_files(&layout, ignore, max_files, scoped_folders);
+    let (files, left) = list_go_files(&layout, ignore, max_files, scoped_folders);
     evidence.files_scanned = files.len();
-    evidence.file_scan_limited = limited;
+    evidence.file_scan_limited = left.past_limit > 0;
     let mut targets: HashMap<String, Option<String>> = HashMap::new();
     read_in_batches(facts.files(), facts, &files, |batched| {
         let (pending, reading) = match batched {
@@ -472,10 +462,7 @@ pub fn scan_go_packages(
         .package_imports
         .sort_by(super::import_rollup::EvidenceRow::compare);
     evidence.module_edges = collapse(&evidence.package_imports);
-    Some(GoScan {
-        evidence,
-        credential_named_files,
-    })
+    Some(GoScan { evidence, left })
 }
 
 fn collapse(imports: &[GoPackageImport]) -> Vec<GoModuleEdge> {

@@ -26,7 +26,7 @@ interface MapReachProps {
 /**
  * The period's changes by what they touched on the map: one card per recorded concept, busiest
  * first, with its newest changes and the two next steps (the concept on the map, its document),
- * then one card for the changes no concept records. Nothing is drawn when only documents changed.
+ * then one card for the changes no concept cites. Nothing is drawn when only documents changed.
  */
 export function MapReach({ reach, conceptTitle, conceptDomain, formatTime, onReveal, onSeeAll }: MapReachProps) {
   const t = useTranslations('changeDigest');

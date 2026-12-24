@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Builds one fail-closed CI impact plan from a Git diff. Pull requests and pushes to `main` pay for
- * affected evidence, and a push whose tree already passed every Checks job reuses that verdict;
+ * Builds one fail-closed CI impact plan from a Git diff. Pull requests and main's own runs pay for
+ * affected evidence, and a run of main whose tree already passed every Checks job reuses that verdict;
  * a manual run, a dependency and a path nobody placed run every lane. A change to this planner runs
  * every gate and MCP check, one to the test configuration every test. `machinesFor` says how many
  * machines the plan takes.
@@ -14,7 +14,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
-import { comparableBranch, lastGreenCommit, usablePushBefore } from './plan-base.mjs';
+import { MAIN_EVENT, comparableBranch, lastGreenCommit } from './plan-base.mjs';
 import { readDurations } from './vitest-weights.mjs';
 import { importClosure, readTestReach } from '../lib/import-graph/test-reach.mjs';
 import { filesNamedBy, packageScriptFiles } from '../lib/ci/package-script-files.mjs';
@@ -63,6 +63,7 @@ export const FULL_LANE_COMMANDS = Object.freeze({
     'pnpm test:guide-examples',
     'pnpm agents:check',
     'pnpm vault:audit',
+    'pnpm vault:validate',
     'pnpm test:claude:hooks',
     'pnpm test:pr:land',
     'pnpm test:review:facts && pnpm test:brief:new',
@@ -488,8 +489,10 @@ function gatesPlan({ suggestions, full }) {
   // every comparable PR keeps this required lane alive even with no mapping.
   // `vault:audit` is standing too: a vault `path:` breaks when any file it names is moved or
   // deleted, and the rename-aware diff above names only a moved file's new path. It asks the
-  // compiled MCP program's `validate_vault` for that drift.
-  return { run: true, commands: unique([...commands, 'pnpm vault:audit']) };
+  // compiled MCP program's `validate_vault` for that drift and fails on nothing else, so
+  // `vault:validate`, under a second, reads the notes' own errors: a changed rule can find one in a
+  // vault nobody edited.
+  return { run: true, commands: unique([...commands, 'pnpm vault:audit', 'pnpm vault:validate']) };
 }
 
 /** The suggestions for the files the changed scripts name, plus the package-script guards. */
@@ -596,7 +599,7 @@ export function decide({ base, head, files = [], deletedFiles = [], eventName = 
   // A manual run given a branch to compare with plans like a pull request against it.
   const comparedDispatch = eventName === 'workflow_dispatch' && Boolean(base);
   const forceFull = mergeGroup ||
-    (!['pull_request', 'push'].includes(eventName) && !comparedDispatch) || !base || (head && base === head);
+    (!['pull_request', MAIN_EVENT].includes(eventName) && !comparedDispatch) || !base || (head && base === head);
   const fullReason = mergeGroup ? 'merge group: this combination has never been built — exhaustive lanes' : null;
   return buildImpactPlan({ files, deletedFiles, forceFull, fullReason, packageScripts });
 }
@@ -609,12 +612,12 @@ function idleLanes() {
 }
 
 /**
- * A push to `main` whose tree an earlier Checks run passed in every job (a pull request's or
+ * A run of main whose tree an earlier Checks run passed in every job (a pull request's or
  * a nightly run's, found by `find-passing-run-of-tree.mjs`) runs no lane again.
  */
 export function reuseTreeVerdict(plan, { eventName, run, head, tree } = {}) {
   const id = Number(run);
-  if (eventName !== 'push' || !/^[1-9]\d*$/.test(String(run ?? '')) || !Number.isSafeInteger(id) ||
+  if (eventName !== MAIN_EVENT || !/^[1-9]\d*$/.test(String(run ?? '')) || !Number.isSafeInteger(id) ||
       !/^[a-f0-9]{40}$/.test(head ?? '') || !/^[a-f0-9]{40}$/.test(tree ?? '') || plan.unknownPaths.length > 0) return plan;
   return {
     ...plan,
@@ -933,14 +936,14 @@ if (import.meta.main) {
     'pull_request';
   let base;
   let tip = null;
-  if (eventName === 'push') {
-    // A push compares with the last commit of main whose own run was green, so what a red or a
-    // replaced run left unchecked is in it. origin/main is already HEAD; without a green commit the
+  if (eventName === MAIN_EVENT) {
+    // Main's run compares with the last commit whose own run was green, so every merge since, and what
+    // a red or a replaced run left unchecked, is in it. origin/main is already HEAD; without a green commit the
     // plan runs every lane.
     const isAncestor = (commit) => {
       try { git(['merge-base', '--is-ancestor', commit, 'HEAD^']); return true; } catch { return false; }
     };
-    tip = usablePushBefore(process.env.PUSH_BEFORE);
+    try { tip = git(['rev-parse', '--verify', 'HEAD^']); } catch { /* a first commit has none */ }
     base = lastGreenCommit(process.env.GREEN_COMMITS, isAncestor);
   } else if (eventName === 'workflow_dispatch') {
     // Only an explicit, plain branch name compares; anything else stays an exhaustive run.
@@ -963,11 +966,11 @@ if (import.meta.main) {
   const packageScripts = files.includes('package.json') ? scriptsOnlyChangeSince(base) : null;
   const plan = withMovedTests(decide({ base, head, files, deletedFiles, eventName, packageScripts }), moved);
   const tree = head ? git(['rev-parse', 'HEAD^{tree}']) : null;
-  // The run that passed on this tree judged its own difference from the commit before this push, so
+  // The run that passed on this tree judged its own difference from the commit before this one, so
   // its verdict stands for the whole only when that commit was green.
   const treeVerdict = reuseTreeVerdict(plan, { eventName, run: base !== null && base === tip ? reusedRun : '', head, tree });
   if (treeVerdict !== plan) {
-    console.log(`[ci-impact] main-push reuse: run ${reusedRun} passed every job on tree ${tree}`);
+    console.log(`[ci-impact] main reuse: run ${reusedRun} passed every job on tree ${tree}`);
   }
   emit(treeVerdict, base ?? tip);
 }

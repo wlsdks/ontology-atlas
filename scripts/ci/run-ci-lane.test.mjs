@@ -8,13 +8,13 @@ import { changedFiles, relatedArguments } from './vitest-related-changed.mjs';
 
 test('verified main reuse emits no duplicate commands in any required lane', () => {
   const full = buildImpactPlan({ files: ['scripts/ci/classify-change.mjs'] });
-  const plan = reuseTreeVerdict(full, { eventName: 'push', run: '12', head: 'b'.repeat(40), tree: 'c'.repeat(40) });
+  const plan = reuseTreeVerdict(full, { eventName: 'repository_dispatch', run: '12', head: 'b'.repeat(40), tree: 'c'.repeat(40) });
   for (const lane of ['change', 'gates', 'unit', 'mcp', 'e2e', 'static', 'web']) {
     for (const shard of ['1/3', '2/3', '3/3']) {
-      assert.deepEqual(commandsForLane({ lane, plan, shard, eventName: 'push' }), [], `${lane} ${shard}`);
+      assert.deepEqual(commandsForLane({ lane, plan, shard, eventName: 'repository_dispatch' }), [], `${lane} ${shard}`);
     }
   }
-  assert.ok(commandsForLane({ lane: 'gates', plan: full, eventName: 'push' }).length > 0);
+  assert.ok(commandsForLane({ lane: 'gates', plan: full, eventName: 'repository_dispatch' }).length > 0);
 });
 
 /** The plan of a change nothing reads from the disk, or whose sweep joins no affected run. */
@@ -136,7 +136,7 @@ test('every shard repeats its share of the changed tests on a pull request, and 
     for (const shard of ['1/3', '2/3', '3/3']) {
       assert.deepEqual(repeats({ plan, base: 'origin/main', shard }), [`pnpm tests:repeat-changed --base='origin/main' --shard=${shard}`]);
     }
-    assert.deepEqual(repeats({ plan, base: 'origin/main', shard: '1/3', eventName: 'push' }), []);
+    assert.deepEqual(repeats({ plan, base: 'origin/main', shard: '1/3', eventName: 'repository_dispatch' }), []);
     // A full run started by hand has no base, and the workflow then passes a bare `origin/`.
     assert.deepEqual(repeats({ plan, base: 'origin/', shard: '1/3', eventName: 'workflow_dispatch' }), []);
   }
@@ -240,6 +240,14 @@ test('main plan retains the exhaustive Playwright sweep', () => {
   assert.deepEqual(commandsForLane({ lane: 'e2e', plan, shard: '3/3' }), [
     'pnpm build && PLAYWRIGHT_STATIC=1 node scripts/ci/run-playwright-ci.mjs --shard=3/3 --exclude=contextual-meaning-editor.spec.ts --exclude=web-surface-smoke.spec.ts',
   ]);
+});
+
+test('a pull request, focused or full, names the vault nodes its change may leave stale', () => {
+  for (const file of ['src/shared/lib/cn.ts', 'package.json']) {
+    const at = (eventName, base) => commandsForLane({ lane: 'gates', plan: buildImpactPlan({ files: [file] }), base, eventName });
+    assert.ok(at('pull_request', 'abc').includes("pnpm vault:freshness -- --base='abc'"), file);
+    assert.ok(!at('repository_dispatch', 'abc').some((command) => command.startsWith('pnpm vault:freshness')), file);
+  }
 });
 
 test('a full self-verifying PR still runs the decision ledger gate', () => {
@@ -384,8 +392,8 @@ test('one machine runs what rewrites the tree first, the measurements last, and 
 
 test('a machine that runs every lane runs every command of the plan', () => {
   const plan = buildImpactPlan({ files: ['src-tauri/crates/map-layout/src/fit.rs', 'messages/en/library.json'] });
-  const machine = (shard) => commandsForLane({ lane: 'change', plan, base: 'abc123', shard, eventName: 'push' });
-  const lanes = (shard) => ['gates', 'mcp', 'unit', 'perf'].flatMap((lane) => commandsForLane({ lane, plan, base: 'abc123', shard, eventName: 'push' }));
+  const machine = (shard) => commandsForLane({ lane: 'change', plan, base: 'abc123', shard, eventName: 'repository_dispatch' });
+  const lanes = (shard) => ['gates', 'mcp', 'unit', 'perf'].flatMap((lane) => commandsForLane({ lane, plan, base: 'abc123', shard, eventName: 'repository_dispatch' }));
   assert.deepEqual([...machine('1/1')].sort(), lanes('1/1').sort());
   const whole = new Set(['1/3', '2/3', '3/3'].flatMap(machine));
   for (const shard of ['1/3', '2/3', '3/3']) for (const command of lanes(shard)) assert.ok(whole.has(command), command);

@@ -188,6 +188,12 @@ fn holds_tests_of_a_sort(folders: &[String]) -> bool {
     })
 }
 
+/// Whether a program wrote the file, by its name or the banner in its first bytes.
+pub fn is_generated(path: &str, text: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    GENERATED_FILE.is_match(name) || has_generated_header(text)
+}
+
 /// One file's class from its path alone, or from its first bytes when the name is silent.
 pub fn class_of(path: &str, text: &str) -> SourceClass {
     let mut parts: Vec<&str> = path.split('/').collect();
@@ -196,7 +202,7 @@ pub fn class_of(path: &str, text: &str) -> SourceClass {
     if holds(&folders, &VENDORED) {
         return SourceClass::Vendored;
     }
-    if GENERATED_FILE.is_match(name) || has_generated_header(text) {
+    if is_generated(path, text) {
         return SourceClass::Generated;
     }
     if holds(&folders, &TESTS)

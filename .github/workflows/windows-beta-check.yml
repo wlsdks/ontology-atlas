@@ -2,7 +2,7 @@ name: Rust Checks
 
 # Two kinds of run (2026-12-24):
 #
-# - A pull request or a push to `main` audits the lockfile, checks formatting and tests the portable
+# - A pull request, or main's run at most once an hour (`main-checks.yml`), audits the lockfile, checks formatting and tests the portable
 #   crates its change reaches, all on Linux. It starts no Windows or macOS job and no check of the app,
 #   so before a merge the app's own Rust tests run only on the author's computer
 #   (`pnpm checks:changed -- --run`).
@@ -44,29 +44,9 @@ on:
       - "templates/organization/**"
       - "tests/e2e/organization/fixture-map.json"
       - "tests/fixtures/**"
-  push:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/build-release-files.yml"
-      - ".github/workflows/windows-beta-check.yml"
-      - ".github/actions/install-cargo-nextest/**"
-      - ".gitattributes"
-      - "scripts/ci/rust-impact.mjs"
-      - "scripts/ci/rust-impact.test.mjs"
-      - "scripts/ci/rust-test-crates.mjs"
-      - "scripts/ci/rust-test-crates.test.mjs"
-      - "scripts/desktop/whole-rust-run.mjs"
-      - "src-tauri/**"
-      - "rust-toolchain.toml"
-      - ".cargo/**"
-      # What selects a portable crate outside `src-tauri/`, held by `scripts/ci/rust-impact.test.mjs`.
-      - "messages/en/topology.json"
-      - "src/shared/contract/**"
-      - "src/widgets/organization-map/ui/*.map.json"
-      - "templates/organization/**"
-      - "tests/e2e/organization/fixture-map.json"
-      - "tests/fixtures/**"
+  # One start for every merge of the last hour (`main-checks.yml`).
+  repository_dispatch:
+    types: [check-main]
   # GitHub starts a schedule best-effort; `pnpm pr:land` starts a run when none did for six hours.
   schedule:
     - cron: "23 */4 * * *"
@@ -75,12 +55,12 @@ on:
 permissions:
   contents: read
 
-# Each push to main keeps a group of its own, so the next merge never cancels the run `pnpm pr:land`
-# reads, and a push never cancels a manual run on main; pull requests and manual runs still cancel
+# Each `check-main` run keeps a group of its own, so the next never cancels the one `pnpm pr:land`
+# reads, and it never cancels a manual run on main; pull requests and manual runs still cancel
 # their superseded runs. A running scheduled run is never cancelled, or slow runners would leave main
 # without a verdict. One still waiting gives way to the next.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'push' && format('push-{0}', github.run_id) || github.event_name == 'schedule' && 'whole' || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'repository_dispatch' && format('main-{0}', github.run_id) || github.event_name == 'schedule' && 'whole' || github.ref }}
   cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 env:
@@ -141,6 +121,8 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+          # Every file rustfmt judges, and the root files, which name the compiler.
+          sparse-checkout: src-tauri
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
@@ -155,7 +137,7 @@ jobs:
         run: rustfmt --edition 2024 $(find src-tauri/src src-tauri/crates -path '*/operations/*.rs') --check
 
   # Which crates this change can affect, or that this is a whole run; `rust-impact.mjs` says why in the
-  # run summary. A push or whole run that finds an earlier passing run of this tree for every job its
+  # run summary. A run of main that finds an earlier passing run of this tree for every job its
   # plan would run reuses that verdict and runs none. The runner's own Cargo reads the workspace
   # (`cargo metadata` compiles nothing), so the pinned toolchain is not installed for it.
   plan:
@@ -191,16 +173,26 @@ jobs:
           RUSTUP_TOOLCHAIN: stable
         run: node --test scripts/ci/rust-test-crates.test.mjs scripts/ci/rust-impact.test.mjs
 
+      # On a line of its own, so a list GitHub does not give ends the job.
+      - name: Read which commits of main passed
+        id: green
+        if: github.event_name == 'repository_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          commits="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow windows-beta-check.yml --branch main --event repository_dispatch --status success --limit 50 --json headSha --jq 'map(.headSha) | join(" ")')"
+          echo "commits=$commits" >> "$GITHUB_OUTPUT"
+
       - name: Plan which Rust crates to check
         id: impact
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
-          PUSH_BEFORE: ${{ github.event.before }}
+          GREEN_COMMITS: ${{ steps.green.outputs.commits }}
           RUSTUP_TOOLCHAIN: stable
         run: >-
-          node scripts/ci/rust-impact.mjs --event="$EVENT_NAME" --base-ref="$BASE_REF" --before="$PUSH_BEFORE"
+          node scripts/ci/rust-impact.mjs --event="$EVENT_NAME" --base-ref="$BASE_REF" --green="$GREEN_COMMITS"
           --repo="$GITHUB_REPOSITORY" --tree="$(git rev-parse 'HEAD^{tree}')" --exclude-run="$GITHUB_RUN_ID"
 
       # A release and `pnpm main:health` read the reused run from this step's name (`whole-rust-run.mjs`).

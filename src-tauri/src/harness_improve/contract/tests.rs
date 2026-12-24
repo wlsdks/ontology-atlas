@@ -52,6 +52,7 @@ fn enums_use_the_contracts_camel_case_strings() {
             WriteError::NoteEdited,
             WriteError::Managed,
             WriteError::Held,
+            WriteError::NoMemoryFolder,
         ],
         json!([
             "changedSince",
@@ -59,7 +60,8 @@ fn enums_use_the_contracts_camel_case_strings() {
             "undoChanged",
             "noteEdited",
             "managed",
-            "held"
+            "held",
+            "noMemoryFolder"
         ]),
     );
     round_trip(
