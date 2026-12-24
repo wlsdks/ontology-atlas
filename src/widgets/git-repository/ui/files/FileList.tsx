@@ -2,6 +2,7 @@ import { useMemo, type Ref, type RefObject } from "react";
 
 import type { GitChangedRow } from "@/shared/lib/git/repository/changes";
 
+import { documentNameOf } from "../../lib/document-name";
 import { nameOf } from "../../lib/file-names";
 import { folderBesideName, groupByFolder } from "../../lib/folder-groups";
 import { fileItems } from "../../lib/list-items";
@@ -12,10 +13,12 @@ import { useFileRows, type ListHandle } from "./use-file-rows";
 import { useLeavingRows } from "./use-leaving-rows";
 
 /** Every changed file under its folder; only those near the screen are drawn. */
-export function FileList({ ref, label, rows, ticks, stalePaths, inView, isActing, room, floor, scrollRef, goesIn, onTick, onOpen, onRead }: {
+export function FileList({ ref, label, rows, names, ticks, stalePaths, inView, isActing, room, floor, scrollRef, goesIn, onTick, onOpen, onRead }: {
   ref?: Ref<ListHandle>;
   label: string;
   rows: readonly GitChangedRow[];
+  /** What the reader calls the open folder's documents, by path. */
+  names: ReadonlyMap<string, string>;
   /** `null` while no file can be chosen: rows to read, without a tick. */
   ticks: Ticks | null;
   stalePaths: ReadonlySet<string>;
@@ -79,6 +82,7 @@ export function FileList({ ref, label, rows, ticks, stalePaths, inView, isActing
             top={top}
             height={item.height}
             folder={folder}
+            documentName={documentNameOf(row, names)}
             isNameUnique={timesNamed.get(nameOf(row.path)) === 1}
             hasTick={ticks !== null}
             ticked={ticks === null ? goesIn?.(row) !== false : isTicked(ticks, row)}
@@ -106,6 +110,7 @@ export function FileList({ ref, label, rows, ticks, stalePaths, inView, isActing
             top={top}
             height={item.height}
             folder={folder}
+            documentName={documentNameOf(row, names)}
             isNameUnique
             hasTick
             ticked

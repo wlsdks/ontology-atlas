@@ -21,7 +21,7 @@ export function folderOf(path: string): string {
 }
 
 /**
- * Cuts the rows, whose order is Rust's and stays, into runs under folder headings. A folder with few
+ * Cuts the rows, whose order stays, into runs under folder headings. A folder with few
  * changes below it is one group, and a folder with many is split into its folders. A top folder such as
  * `src` says nothing about files deep below it, so it heads only files at most one folder down. A
  * document always stands under its own folder, which names its kind. A folder whose rows are not

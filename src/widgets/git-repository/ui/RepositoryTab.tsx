@@ -11,7 +11,9 @@ import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
 import { useRevealFailure } from "@/shared/lib/failures/reveal-failure";
 import { useToast } from "@/shared/ui";
 
-import { begin, isLate, isTicked, keepListed, leftOutOf, setTick, toggleAll, type Ticks } from "../model/ticks";
+import { documentNameOf, fromTheTop } from "../lib/document-name";
+import { isNarrowed, narrow, NOT_NARROWED, type Narrowing } from "../lib/narrowing";
+import { begin, isLate, isTicked, keepListed, leftOutOf, setTick, tickOnly, toggleAll, type Ticks } from "../model/ticks";
 import { commitStanding } from "../model/commit-standing";
 import { commit, pushCommitted, stopCommit, type PushWay } from "../model/commit-press";
 import { isStale } from "../model/file-lines";
@@ -48,6 +50,9 @@ import { useDiscards } from "./use-discards";
 /** The past commits' heading at the foot of the files. */
 const FLOOR = 44;
 const DAY_MS = 86_400_000;
+/** More files than stand in view under the form in the shortest window: the list can then be narrowed. */
+const SEEN_AT_A_LOOK = 8;
+const NO_NAMES: ReadonlyMap<string, string> = new Map();
 /** What a question on the page is not about. */
 const STEPS_BACK = "opacity-(--opacity-stepped-back)";
 
@@ -64,9 +69,11 @@ export interface RepositoryTabHandle {
 }
 
 /** The whole repository: every changed file with its lines, the next commit, and all past ones. */
-export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull }: {
+export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status, readBar, onActed, onPull }: {
   ref?: Ref<RepositoryTabHandle>;
   vaultPath: string;
+  /** What the reader calls the folder's documents, by path below the folder. */
+  documentNames?: ReadonlyMap<string, string>;
   /** The repository as the bar shows it: where a push goes, and what is pushed. */
   status: GitStatusResult;
   /** Reads the repository for the bar, which shows it when the files are shown. */
@@ -114,10 +121,21 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
   /** The files that did not go in when the person asked for only those; one ticked since stays in view. */
   const [leftOutOnly, setLeftOutOnly] = useState<ReadonlySet<string> | null>(null);
   const ticked = useMemo(() => rows.reduce((count, row) => count + (isTicked(ticks, row) ? 1 : 0), 0), [rows, ticks]);
+  const [narrowing, setNarrowing] = useArrivalMemory<Narrowing>(`${vaultPath}:git-narrowing`, NOT_NARROWED);
+  const names = useMemo(() => fromTheTop(documentNames, vaultPath, status.repoRoot), [documentNames, vaultPath, status.repoRoot]);
+  const kept = useMemo(() => narrow(rows, narrowing, (row) => documentNameOf(row, names)), [rows, narrowing, names]);
   const listed = useMemo(
-    () => (leftOutOnly ? rows.filter((row) => leftOutOnly.has(row.path) || !isTicked(ticks, row)) : rows),
-    [rows, leftOutOnly, ticks],
+    () => (leftOutOnly ? kept.filter((row) => leftOutOnly.has(row.path) || !isTicked(ticks, row)) : kept),
+    [kept, leftOutOnly, ticks],
   );
+  const tickedInView = kept.reduce((count, row) => count + (isTicked(ticks, row) ? 1 : 0), 0);
+  const canNarrow = rows.length > SEEN_AT_A_LOOK || isNarrowed(narrowing);
+  const onNarrow = (next: Narrowing) => {
+    setNarrowing(next);
+    scrollRef.current?.scrollTo({ top: 0 });
+  };
+  /** The choice of exactly the files in view, made with one press. */
+  const only = isNarrowed(narrowing) ? tickOnly(ticks, rows, kept) : null;
   const showLeftOutOnly = (only: boolean) => {
     setLeftOutOnly(only ? new Set(rows.filter((row) => !isTicked(ticks, row)).map((row) => row.path)) : null);
     scrollRef.current?.scrollTo({ top: 0 });
@@ -258,6 +276,7 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
     if (outcome?.kind !== "answered" || outcome.answer.state !== "committed" || run?.of === "push") return;
     setJustMade(outcome.answer.hash);
     setLeftOutOnly(null);
+    setNarrowing(NOT_NARROWED);
     if (hadFocus) intent.focus(() => titleRef.current ?? placeRef.current?.querySelector<HTMLElement>("button"), { preventScroll: true });
   });
   useEffect(() => {
@@ -430,11 +449,14 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
               onChooseFiles={() => placeRef.current?.querySelector<HTMLElement>('[data-testid="git-tick-all"]')?.focus()}
             />
             <FilesHeading
-              ticked={ticked}
-              leftOut={rows.length - ticked}
+              ticked={tickedInView}
+              leftOut={kept.length - tickedInView}
               isLeftOutOnly={leftOutOnly !== null}
-              onToggleAll={() => chooseFiles((before) => toggleAll(before, rows))}
+              onToggleAll={() => chooseFiles((before) => toggleAll(before, rows, kept))}
               onLeftOutOnly={showLeftOutOnly}
+              only={only && { count: only.count, onPress: () => chooseFiles((before) => tickOnly(before, rows, kept)?.ticks ?? before) }}
+              narrowing={canNarrow ? { ...narrowing, hasOthers: narrowing.documentsOnly || (rows.some((row) => row.document) && rows.some((row) => !row.document)) } : null}
+              onNarrow={onNarrow}
             />
           </div>
         ) : isClean ? (
@@ -471,6 +493,9 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
           ) : null}
           {unsettled.some(hasMarks) ? <ListNotice><MarkedWords says="files.conflictNoAct" /></ListNotice> : null}
           {unsettled.some((row) => !hasMarks(row)) ? <ListNotice>{t("files.conflictNoActTerminal")}</ListNotice> : null}
+          {operation === null && rows.length > 0 && listed.length === 0 && isNarrowed(narrowing) ? (
+            <ListNotice live press={{ label: t("files.showAll"), run: () => onNarrow(NOT_NARROWED) }}>{t("files.noMatch")}</ListNotice>
+          ) : null}
           {shown && !isClean ? (
             <>
               <div ref={listRef}>
@@ -481,6 +506,7 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
                       restRef={restRef}
                       ownRef={ownRef}
                       stopped={stopped}
+                      names={names}
                       rest={atStop.rest}
                       isRestOpen={atStop.isRestOpen}
                       onRestOpen={atStop.setRestOpen}
@@ -500,6 +526,7 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
                     ref={filesRef}
                     label={t("files.title")}
                     rows={listed}
+                    names={names}
                     ticks={ticks}
                     stalePaths={stalePaths}
                     inView={commitShown === null ? inView : null}

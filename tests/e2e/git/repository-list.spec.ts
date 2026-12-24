@@ -157,7 +157,7 @@ test("before the first commit only the files that go in are counted", async ({ p
 test("the list is one stop of the keyboard: arrows move, Space ticks", async ({ page }) => {
   const rows = manyRows(300);
   await openRepository(page, { changes: [changesWith(rows)] });
-  await page.getByTestId("git-tick-all").focus();
+  await page.getByRole("searchbox", { name: "File or document name" }).focus();
   await page.keyboard.press("Tab");
   await expect(fileRow(page, rows[0]!.path).getByRole("button")).toBeFocused();
   await page.keyboard.press("Space");
@@ -440,4 +440,48 @@ test("an opened commit stays open while a bisect stands on an older one", async 
   await comeToFront(page);
   await expect(page.getByTestId("git-commit-row")).toHaveCount(2);
   await expect(heading).toContainText("change 3");
+});
+
+test("two documents among many new files are found, chosen alone and committed in a few presses", async ({ page }) => {
+  const note = (path: string, title: string | null, more = {}) => rowLike("map/orders.md", path, { document: { title, kind: "capability" }, ...more });
+  const asNew = { change: "added" as const };
+  // As Rust lists them: the documents first, then the rest by folder; an agent's new files stand over what was edited.
+  const rows = [
+    ...Array.from({ length: 20 }, (_, i) => note(`capabilities/draft-${i}.md`, `Draft ${i}`, asNew)),
+    note("domains/orders.md", null),
+    note("domains/refund-record.md", "환불 기록"),
+    ...Array.from({ length: 30 }, (_, i) => rowLike("src/app.ts", `src/made-${i}.ts`, asNew)),
+  ];
+  await openRepository(page, { changes: [changesWith(rows)] });
+  const paths = () => page.getByTestId("git-file-row").evaluateAll((all) => all.map((row) => (row as HTMLElement).dataset.path));
+  expect((await paths()).slice(0, 2)).toEqual(["domains/orders.md", "domains/refund-record.md"]);
+  await expect(fileRow(page, "domains/refund-record.md").getByTestId("git-document-name")).toHaveText("환불 기록");
+  await expect(fileRow(page, "domains/refund-record.md").getByTestId("git-file-name")).toHaveText("refund-record.md");
+  await expect(fileRow(page, "domains/orders.md").getByTestId("git-document-name"), "as the map calls it, without a title from Git").toHaveText("주문");
+  await expect(commit(page), "nothing is chosen by itself that was not before").toHaveText("Commit 52 files");
+
+  const search = page.getByRole("searchbox", { name: "File or document name" });
+  await page.getByTestId("git-documents-only").click();
+  await expect(page.getByTestId("git-tick-only")).toHaveText("Select only these 22");
+  await search.fill("환불");
+  await expect(page.getByTestId("git-file-row")).toHaveCount(1);
+  await expect(commit(page), "narrowing changes no choice").toHaveText("Commit 52 files");
+  await search.fill("domains/");
+  await expect(page.getByTestId("git-file-row")).toHaveCount(2);
+  await page.getByTestId("git-tick-only").click();
+  await expect(commit(page)).toHaveText("Commit 2 files");
+  await expect(page.getByTestId("git-tick-only")).toHaveCount(0);
+
+  // Another screen and back: still the two files, and the choice.
+  await page.getByTestId("app-nav-rail-item-map").click();
+  await page.getByTestId("app-nav-rail-item-git").click();
+  await expect(search).toHaveValue("domains/");
+  await expect(commit(page)).toHaveText("Commit 2 files");
+
+  await search.fill("nowhere");
+  await expect(page.getByText("No file matches")).toBeVisible();
+  await page.getByRole("button", { name: "Show all" }).click();
+  await expect(search).toHaveValue("");
+  await expect(tickOf(page, "domains/orders.md")).toBeChecked();
+  await expect(tickOf(page, "capabilities/draft-0.md")).not.toBeChecked();
 });
