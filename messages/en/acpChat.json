@@ -603,11 +603,14 @@
   },
   "leaving": {
     "title": "End this conversation's work?",
+    "titlePerhaps": "Leave this conversation?",
     "working": "The agent is still working here. If you leave this conversation, the work stops unfinished.",
     "waiting": "The agent is waiting for your answer here. If you leave this conversation, its request closes unanswered.",
     "running": "A command this agent started is still running. If you leave this conversation, the command stops.",
+    "perhaps": "Atlas cannot tell whether a command this agent started is still running. If you leave this conversation, such a command stops.",
     "stay": "Keep this chat",
     "leave": "Stop and leave",
-    "ended": "This agent closed, and a command it was running stopped with it. Ask again if you still need it."
+    "ended": "This agent closed, and a command it was running stopped with it. Ask again if you still need it.",
+    "endedPerhaps": "This agent closed. If a command it started was still running, it stopped too. Ask again if you still need it."
   }
 }

@@ -4,11 +4,11 @@ import { useToast } from '@/shared/ui';
 
 import type { NotSentReason } from './kept-panels';
 
-/** Says on whatever screen is open that an agent closed, and that a command it had started stopped with it. */
-export function useSayWorkEnded(): () => void {
+/** Says on whatever screen is open that an agent closed, and that a command it had started stopped with it, or may have. */
+export function useSayWorkEnded(): (known: boolean) => void {
   const t = useTranslations('acpChat');
   const toast = useToast();
-  return () => toast.show(t('leaving.ended'), 'error');
+  return (known) => toast.show(t(known ? 'leaving.ended' : 'leaving.endedPerhaps'), 'error');
 }
 
 /** Says on whatever screen is open that a request was not sent, or was cut off; `named` tells which one. */

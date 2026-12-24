@@ -62,9 +62,19 @@ async function bootAtRest() {
   return view;
 }
 
+/** One finished tool call of the turn at hand. */
+const ran = (title: string, kind: string) => act(() => emit({
+  jsonrpc: '2.0', method: 'session/update',
+  params: { update: { sessionUpdate: 'tool_call', toolCallId: `t-${title}`, title, kind, status: 'completed', rawInput: { command: title } } },
+}));
+
+/** Under fake timers a message is drawn on the clock's next beat. */
+const messageDrawn = () => act(() => vi.advanceTimersByTimeAsync(100));
+
 const TEN_MINUTES = 10 * 60_000;
 const ended = () => bridge.stopped.length;
 const toldEnded = () => screen.queryAllByText('leaving.ended').length;
+const toldPerhaps = () => screen.queryAllByText('leaving.endedPerhaps').length;
 
 afterEach(async () => {
   vi.useRealTimers();
@@ -110,8 +120,36 @@ describe('a conversation at rest whose screen is left', () => {
     expect(keptPanels.read()).toEqual([]);
   });
 
-  it('ends its agent after ten minutes where the app cannot tell what runs', async () => {
+  it('keeps asking about a command it knew to run when one read fails', async () => {
     const view = await bootAtRest();
+    bridge.leftRunning = true;
+    vi.useFakeTimers();
+    view.rerender(<App seat={null} />);
+    await settled();
+    bridge.leftRunning = null;
+    await act(() => vi.advanceTimersByTimeAsync(2 * TEN_MINUTES));
+    expect(ended(), 'a failed read ended a server known to run').toBe(0);
+    bridge.leftRunning = false;
+    await act(() => vi.advanceTimersByTimeAsync(TEN_MINUTES));
+    expect(ended()).toBe(1);
+    await messageDrawn();
+    expect(toldEnded() + toldPerhaps()).toBe(0);
+  });
+
+  it('ends its agent at once where the app cannot tell what runs, when that agent ran no command', async () => {
+    const view = await bootAtRest();
+    ran('mcp__atlas-vault__add_concept', 'other');
+    ran('Read notes.md', 'read');
+    bridge.leftRunning = null;
+    view.rerender(<App seat={null} />);
+    await settled();
+    expect(ended()).toBe(1);
+    expect(toldPerhaps()).toBe(0);
+  });
+
+  it('ends its agent after ten minutes where the app cannot tell what runs, and says what may have ended', async () => {
+    const view = await bootAtRest();
+    ran('pnpm dev', 'execute');
     bridge.leftRunning = null;
     vi.useFakeTimers();
     view.rerender(<App seat={null} />);
@@ -120,6 +158,8 @@ describe('a conversation at rest whose screen is left', () => {
     expect(ended()).toBe(0);
     await act(() => vi.advanceTimersByTimeAsync(1));
     expect(ended()).toBe(1);
+    await messageDrawn();
+    expect(toldPerhaps()).toBe(1);
   });
 
   it('leaves nothing behind when its agent died in the middle of a turn', async () => {
@@ -147,6 +187,16 @@ describe('a conversation at rest whose screen is left', () => {
     view.rerender(<App seat="library:/vault:claude-acp" />);
     await waitFor(() => expect(ended()).toBe(1));
     expect(toldEnded()).toBe(1);
+  });
+
+  it('ends for a conversation of its own folder, and says what may have ended where the app cannot tell', async () => {
+    const view = await bootAtRest();
+    ran('pnpm dev', 'execute');
+    bridge.leftRunning = null;
+    view.rerender(<App seat="library:/vault:claude-acp" />);
+    await waitFor(() => expect(ended()).toBe(1));
+    expect(toldEnded()).toBe(0);
+    expect(toldPerhaps()).toBe(1);
   });
 });
 
@@ -192,6 +242,27 @@ describe('leaving a conversation for another one', () => {
     fireEvent.click(screen.getByText('leave'));
     await waitFor(() => expect(bridge.starts).toBe(2));
     expect(toldEnded()).toBe(0);
+  });
+
+  it('asks where the app cannot tell what runs, without saying that something does', async () => {
+    await bootAtRest();
+    ran('pnpm dev', 'execute');
+    bridge.leftRunning = null;
+    await pressNewChat();
+    expect(ended(), 'the agent ended at the press').toBe(0);
+    expect(asked()).toHaveTextContent('perhaps');
+    fireEvent.click(screen.getByText('leave'));
+    await waitFor(() => expect(bridge.starts).toBe(2));
+    expect(toldEnded() + toldPerhaps()).toBe(0);
+  });
+
+  it('starts the new conversation at the press where the app cannot tell, when that agent ran no command', async () => {
+    await bootAtRest();
+    ran('Read notes.md', 'read');
+    bridge.leftRunning = null;
+    await pressNewChat();
+    expect(asked()).toBeNull();
+    await waitFor(() => expect(bridge.starts).toBe(2));
   });
 
   it('starts the new conversation at the press when nothing would end with the old one', async () => {

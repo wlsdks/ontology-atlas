@@ -156,12 +156,20 @@ asking.
 Leaving a screen with its conversation at rest ends the agent at once, unless a
 command the agent started, such as a dev server, still runs. Then the
 conversation goes on out of sight, comes back as it was, and is asked about
-again every ten minutes. On Windows, where Atlas cannot tell, the agent ends
-after ten minutes out of sight. **New chat**, a past chat and a request of a
+again every ten minutes. **New chat**, a past chat and a request of a
 mapping run ask once, **Keep this chat** or **Stop and leave**, while the agent
 works, waits for an answer or left a command running. When a dock of another
 screen starts an agent in the same folder, the earlier one still ends, and a
 message says that a command stopped with it.
+
+Where Atlas cannot tell what runs, on Windows always and elsewhere when a read
+fails, that matters only for an agent that called a tool able to start a
+command. Such an agent ends after ten minutes out of sight, or is asked about
+again if Atlas could tell before; New chat asks in words that claim nothing runs
+or does not; and an ending nobody was asked about says what may have stopped.
+
+A dock opens with the tool of the conversation its own folder keeps out of
+sight, the one that asks first, whatever another folder keeps.
 
 #### Choosing who answers (2026-12-15)
 One picker in the composer's seat lists everyone who can answer in either

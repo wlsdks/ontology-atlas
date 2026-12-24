@@ -2,8 +2,8 @@ import { useCallback, useState } from 'react';
 
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 
-/** What a conversation has under way, which ends with its agent. */
-export type WorkUnderWay = 'working' | 'waiting' | 'running';
+/** What a conversation has under way, which ends with its agent; `perhaps`: a command, where that cannot be told. */
+export type WorkUnderWay = 'working' | 'waiting' | 'running' | 'perhaps';
 
 interface LeaveQuestion {
   work: WorkUnderWay;
@@ -12,7 +12,7 @@ interface LeaveQuestion {
 
 interface LeaveConversationOptions {
   /** The turn under way, or null while the conversation rests. */
-  work: WorkUnderWay | null;
+  work: 'working' | 'waiting' | null;
   leftRunning: () => Promise<boolean | null>;
   putAway: boolean;
 }
@@ -26,9 +26,9 @@ export function useLeaveConversation({ work, leftRunning, putAway }: LeaveConver
   if (putAway && question) setQuestion(null);
   const now = useLatestRef({ work, putAway });
   const leaveConversation = useCallback(async (go: (asked: boolean) => void) => {
-    const running = now.current.work ?? (await leftRunning() ? 'running' as const : null);
+    const running = now.current.work === null && await leftRunning();
     if (now.current.putAway) return;
-    const underWay = now.current.work ?? running;
+    const underWay = now.current.work ?? (running === null ? 'perhaps' : running ? 'running' : null);
     if (underWay === null) go(false);
     else setQuestion({ work: underWay, leave: () => go(true) });
   }, [leftRunning, now]);

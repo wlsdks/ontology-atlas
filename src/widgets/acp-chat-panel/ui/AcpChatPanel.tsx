@@ -106,8 +106,8 @@ interface AcpChatPanelBodyProps extends AcpChatPanelProps {
   mapsTheRest?: boolean;
   /** Its screen was left with nothing to wait for, so its agent ends unless a command it started runs. */
   leftAtRest?: boolean;
-  /** Its agent ended unasked, and a command that agent had started ended with it. */
-  onWorkEnded?: () => void;
+  /** Its agent ended unasked, and a command that agent had started ended with it or, where that is not `known`, may have. */
+  onWorkEnded?: (known: boolean) => void;
   /** Hears the agent program start and end. */
   onAgentUpChange?: (up: boolean) => void;
   /** The opening request a failed or stopped start left unsent on screen; null once the agent is starting again. */

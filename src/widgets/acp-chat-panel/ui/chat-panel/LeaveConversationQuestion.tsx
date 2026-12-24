@@ -19,7 +19,7 @@ export function LeaveConversationQuestion({ work, onStay, onLeave }: {
   const shown = useHeldValue(work) ?? 'working';
   return (
     <Dialog open={work !== null} onClose={onStay} role="alertdialog" labelledBy={titleId} size="sm" testId="acp-leave-question">
-      <h2 id={titleId} className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('title')}</h2>
+      <h2 id={titleId} className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t(shown === 'perhaps' ? 'titlePerhaps' : 'title')}</h2>
       <p className="mt-3 text-body text-[color:var(--color-text-secondary)]">{t(shown)}</p>
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         <Button variant="ghost" onClick={onStay}>{t('stay')}</Button>
