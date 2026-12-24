@@ -34,6 +34,9 @@
   "ask": {
     "execute": "{agent} wants to run a command",
     "edit": "{agent} wants to change {target}",
+    "files": "{agent} wants to change {count} files",
+    "changes": "{agent} wants to make {count, plural, one {# change} other {# changes}}",
+    "filesUnsaid": "Not every change names its file. The card shows each change.",
     "delete": "{agent} wants to delete {target}",
     "read": "{agent} wants to read outside this folder",
     "other": "{agent} asks before it goes on",
@@ -128,6 +131,8 @@
     "harness": "{title}: add this note to Claude Code's memory?",
     "execute": "May it run this command?",
     "edit": "May it change this file?",
+    "files": "May it change these {count} files?",
+    "changes": "May it make {count, plural, one {this change} other {these # changes}}?",
     "delete": "May it delete this?",
     "read": "May it read outside this folder?",
     "other": "May it go on?"
@@ -149,6 +154,14 @@
       "then": "{agent} does not do this.",
       "command": "{agent} does not run this command."
     },
+    "apply": {
+      "when": "Apply it",
+      "then": "Atlas writes what the card shows. {agent} has already ended its turn and does nothing more."
+    },
+    "cancel": {
+      "when": "Cancel it",
+      "then": "Nothing is written."
+    },
     "workshop": "Opens Monitor. Answer in the terminal or app this session runs in."
   },
   "document": {
@@ -161,6 +174,7 @@
     "task": "The task",
     "branch": "Branch",
     "folder": "Folder",
+    "files": "Files",
     "asks": "What it asks",
     "also": "Also changes",
     "bytes": "every session start reads {bytes} more"
@@ -174,6 +188,7 @@
     "subagents": "{count} of {total, plural, one {# subagent} other {# subagents}}"
   },
   "askInCard": "Allow or deny it on the conversation's permission card",
+  "applyInCard": "Apply or cancel it on the card in the conversation",
   "askNotWhole": "Only one short, plain command can be allowed here. Answer this one in the conversation.",
   "action": {
     "conversation": "Open the conversation",

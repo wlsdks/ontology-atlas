@@ -1,3 +1,4 @@
+import type { ChatWaitCard } from '@/shared/lib/agent-chat/chat-waits';
 import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { compareText } from '@/shared/lib/locale-text/text-order';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
@@ -22,6 +23,8 @@ export interface ForYouAskRow {
   command: string | null;
   /** The folder the agent says a command runs in, whether or not it reads whole; `null` when it does not say. */
   cwd: string | null;
+  /** What the card holds when its turn has already ended, so that a press writes it; `null` for any other ask. */
+  card: ChatWaitCard | null;
   /** The whole path a read outside the folder asks for; `null` for any other ask. */
   path: string | null;
   /**

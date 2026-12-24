@@ -73,11 +73,12 @@ pub(crate) async fn workarounds_fix_start(
         let (running, turn) = turn_told(&Turns::of_the_app(), &repo_root)?;
         let made = fix_worktree::make(&app, &turn, &repo_root, &place_id, &shape)?;
         drop((running, turn));
-        made.fill().inspect_err(|_| {
-            if let Ok(turn) = turn_in(&Turns::of_the_app(), &repo_root) {
-                fix_worktree::take_back(&app, &turn, &made);
-            }
-        })?;
+        let filled = made.fill();
+        // Without a turn it stays as a start that stopped, which the list says and offers to delete.
+        let (_running, turn) = turn_told(&Turns::of_the_app(), &repo_root)?;
+        filled
+            .and_then(|()| made.finish(&turn))
+            .inspect_err(|_| made.take_back(&turn))?;
         Ok(made.started())
     })
     .await

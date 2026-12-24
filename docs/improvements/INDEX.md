@@ -209,7 +209,7 @@ What these files are and how to write one: [README.md](README.md).
 
 ## Architecture
 
-- [One door is built for a change with no way back, and it writes the change down first](architecture/a-change-is-written-down-before-it-is-made.md): not measured; Cleanup and the deletion of a fix's worktree go through the door (2026-12-24)
+- [One door is built for a change with no way back, and it writes the change down first](architecture/a-change-is-written-down-before-it-is-made.md): not measured; three changes go through the door (2026-12-24)
 - [A deleted project and a replaced text can come back](architecture/a-deleted-project-and-a-restored-file-come-back.md): not measured; the two buttons that lost a text now give it back (2026-12-24)
 - [A failed read says whether asking again can help](architecture/a-failure-says-whether-to-ask-again.md): not measured; the page no longer keeps its own list of failures that pass (2026-12-24)
 - [A new failure without a sentence fails a check](architecture/a-failure-without-a-sentence-is-refused.md): not measured; ten failures that had no sentence of their own got one (2026-12-24)
@@ -219,6 +219,7 @@ What these files are and how to write one: [README.md](README.md).
 - [An older Atlas leaves the files of a newer one alone](architecture/a-newer-file-is-left-alone.md): not measured; 38 kinds of files had no answer for a newer version, and three are left (2026-12-24)
 - [A program is stopped only while it is still the same program](architecture/a-program-is-stopped-only-if-it-is-the-same-one.md): not measured; a program is no longer stopped by its number alone (2026-12-22)
 - [A read of a person's folder starts from its permission](architecture/a-read-of-a-folder-starts-from-its-permission.md): 65 names were taken from inside the module, now none (36 at its top); no time measured (2026-12-24)
+- [A read that failed ends no agent](architecture/a-read-that-failed-ends-no-agent.md): in a model of 2,000 random scripts, lost waits 12,450 to 0 and false ends 6,695 to 0; not measured in the app (2026-12-24)
 - [Before a folder leaves the list, Atlas says what goes with it, by the code that takes it](architecture/a-removal-says-what-goes-with-it.md): not measured; the page no longer guesses, and an answer that could not be found is said (2026-12-24)
 - [A request to a model and its end are two lines of the log](architecture/a-request-and-its-end-are-two-lines.md): not measured; a second request of a folder is no longer refused while the first one runs (2026-12-24)
 - [A rule about the structure is held by a check, and old offenders can only get fewer](architecture/a-rule-of-the-structure-has-a-check.md): not measured in time; rules held by a check went from 25 to 44 in one slice, and a later slice added eleven (2026-12-24)
@@ -226,11 +227,12 @@ What these files are and how to write one: [README.md](README.md).
 - [A small feature leaves whole, with its Rust side](architecture/a-small-feature-leaves-with-its-rust-side.md): taking the notices out as a trial deleted 30 files and edited 7; before, 19 files had to be edited (2026-12-24)
 - [A test cannot give an answer that Rust never gives](architecture/a-test-cannot-answer-what-rust-never-says.md): not measured in time; the type check refused 43 lines of tests, and a rule names seven test files of the next slice (2026-12-24)
 - [A text leaves for a model only with its line in the log](architecture/a-text-leaves-only-with-its-line-in-the-log.md): 63 names were taken from inside the module, now none (43 at its top); sending a body without its line no longer compiles elsewhere (2026-12-24)
+- [The built-in agent goes on when its screen is left](architecture/a-turn-goes-on-when-its-screen-is-left.md): not measured; leaving the map no longer ends a turn of up to 24 requests (2026-12-24)
 - [A message the page could misread does not compile](architecture/a-wrong-message-does-not-compile.md): 23 wrong shapes are refused by the compiler; nineteen of them compiled before (2026-12-24)
 - [An agent whose question no screen can show is ended](architecture/an-agent-no-screen-can-answer-is-ended.md): not measured; a reload no longer leaves agents that wait until the app quits (2026-12-22)
 - [A new operation is one line in one shared file](architecture/an-operation-is-registered-by-one-line.md): from 6 lines in 2 shared files to 1 line in 1; two branches that each add one no longer need a hand (2026-12-24)
 - [A question the page asks is described once, and one command starts it](architecture/an-operation-is-written-in-one-place.md): a new read went from 7 files and about 64 lines by hand to 5 files and about 46; the page types are generated (2026-12-24)
-- [Deleting a fix's worktree says what is lost](architecture/deleting-a-fix-says-what-is-lost.md): not measured; the question names the commits and files that exist nowhere else (2026-12-24)
+- [Deleting a fix's worktree says what is lost](architecture/deleting-a-fix-says-what-is-lost.md): the question names what exists nowhere else; for 138,000 files the press went from 15.8 to 10.4 s, one run each (2026-12-24)
 - [Half an emoji no longer costs a whole record](architecture/half-an-emoji-costs-no-record.md): not measured; a run whose text was cut inside an emoji stays in the history, with its Undo (2026-12-24)
 - [No part of the app crate depends on itself through others](architecture/no-module-of-the-app-reaches-itself.md): 19 of 45 modules in one circle, now none; links between modules from 219 to 196 (2026-12-24)
 - [One more file of a folder is read with a few lines](architecture/one-more-file-read-is-a-few-lines.md): one more such read names 8 files in 13 lines by hand, and it was 17 files in 26; its own file went from 76 lines to 11 (2026-12-24)
@@ -253,6 +255,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A plan is read against the code again before its large steps](ways-of-working/a-plan-is-read-against-the-code.md): one review found a circle of 19 modules and 288 of 291 old commands that no step had named (2026-12-24)
 - [A pull request is checked by itself before it joins a train](ways-of-working/a-pull-request-is-checked-before-it-joins-a-train.md): replayed: 45 of 64 lost trains would not have been lost; not measured after the change (2026-12-24, replaced)
 - [A pull request lands without waiting for the others](ways-of-working/a-pull-request-lands-without-waiting-for-others.md): expected, not measured: 85 machine hours for a day that took 159, and no wait in a line (2026-12-24)
+- [We try the real agent before we build for it](ways-of-working/a-real-agent-shows-what-a-stand-in-hides.md): not measured in time; 22 prompts and an evening of reading showed three faults that no test of ours could see (2026-12-24)
 - [A step of the plan is weighed again before it is built](ways-of-working/a-step-is-weighed-again-before-it-is-built.md): one step dropped and one made smaller before any code; what the smaller one saves is not measured yet (2026-12-24)
 - [A designer, a planner and a content designer draw a screen before it is built](ways-of-working/design-trio-draws-before-the-build.md): replaced on 2026-12-22 by one led maker: preferred 14 to 8 at the same money, and both screens the trio approved were refused in the app (2026-12-20)
 - [Finished parts are checked again once they are joined](ways-of-working/finished-parts-are-checked-again-once-joined.md): not measured; six faults in one day, four of which no part could show alone (2026-12-24)

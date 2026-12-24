@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: architecture
 date: 2026-12-24
-result: "not measured; Cleanup and the deletion of a fix's worktree go through the door"
+result: "not measured; three changes go through the door"
 ---
 
 # One door is built for a change with no way back, and it writes the change down first
@@ -18,8 +18,8 @@ crash nobody could say whether the last change was made.
 ## What we did
 
 One door now stands for all of them (`src-tauri/crates/act-door/src/door.rs`). The app holds
-it, the page asks at it, and a quit waits for a change in hand. Cleanup and
-[the deletion of a fix's worktree](deleting-a-fix-says-what-is-lost.md) go through it.
+it, the page asks at it, and a quit waits for a change in hand. Cleanup,
+[the deletion of a fix's worktree](deleting-a-fix-says-what-is-lost.md) and the stop of a server go through it.
 
 The person is shown what will change. After the press the door does four things for each target. It writes
 a line to the disk. It looks at the target again. It makes the change only if the target is still what

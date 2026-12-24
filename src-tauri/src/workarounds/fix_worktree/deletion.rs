@@ -10,8 +10,7 @@ use tauri::{AppHandle, Manager, Runtime};
 use super::files::{Files, Left};
 use super::holdings::{Folder, Holdings};
 use super::repository::{
-    atlas_branches, fix_folder, forget_deleted, is_being_deleted, put_back, remove_check_worktrees,
-    set_aside,
+    atlas_branches, fix_folder, forget_gone, is_being_deleted, put_back, set_aside,
 };
 use super::{FixStarts, end_fix_conversations, fixes_root, group_of};
 use crate::git::{Changed, changed};
@@ -95,7 +94,7 @@ impl Performs<FixWorktreeDelete> for Fixes {
             repo_root,
             branch,
         };
-        let holdings = place.read().map_err(Halt::Refused)?;
+        let holdings = self.look(&place).map_err(Halt::Refused)?;
         let (commits, more_commits) = named(&holdings.commits);
         let shown = FixWorktreeLoss {
             stands: holdings.stands,
@@ -116,6 +115,10 @@ impl Performs<FixWorktreeDelete> for Fixes {
     }
 
     fn look(&self, place: &FixPlace) -> Result<Holdings, FixDeleteFailure> {
+        // Its start is still writing the files.
+        if self.0.starts().is_filling(&place.branch) {
+            return Err(FixDeleteFailure::StillChanging);
+        }
         place.read()
     }
 
@@ -174,8 +177,12 @@ impl Performs<FixWorktreeDelete> for Fixes {
         };
         let folder = fix_folder(&place.group, &place.branch);
         let are_forgotten = aside.iter().all(Aside::forget)
-            && forget_deleted(cleared.turn(), &place.repo_root, &folder).is_ok()
-            && remove_check_worktrees(cleared.turn(), &place.repo_root, &seen.worktree).is_ok();
+            && forget_gone(cleared.turn(), &place.repo_root, &folder).is_ok();
+        for link in &seen.links {
+            if fs::symlink_metadata(link).is_ok_and(|facts| facts.is_symlink()) {
+                let _ = fs::remove_file(link);
+            }
+        }
         // Each goes once it is empty.
         let _ = fs::remove_dir(&folder);
         let _ = fs::remove_dir(&place.group);

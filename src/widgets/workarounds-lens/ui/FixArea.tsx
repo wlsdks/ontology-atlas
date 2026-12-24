@@ -154,6 +154,18 @@ export function FixArea({
     );
   }
 
+  if (fix?.state === 'startStopped') {
+    return (
+      <Block testId="workarounds-start-stopped">
+        <Line>{t('result.startStopped', { branch })}</Line>
+        <Actions>
+          <Delete fixId={fixId} branch={branch} label={t('result.deleteRest')} actions={actions} />
+        </Actions>
+        {press}
+      </Block>
+    );
+  }
+
   if (!verdict) {
     return (
       <Block testId="workarounds-fix-already-running">

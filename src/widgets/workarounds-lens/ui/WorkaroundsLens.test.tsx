@@ -355,6 +355,23 @@ describe('WorkaroundsLens states', () => {
     expect(props.onFix).toHaveBeenCalledWith(LIBRARY_PLACE, 'stateLater');
   });
 
+  it('a start that stopped on the way: says so, offers to delete it, and the place can be fixed again', () => {
+    const props = withFix({ state: 'startStopped' });
+    shown('result.startStopped');
+    expect(screen.queryByText('fixAlreadyRunning')).toBeNull();
+    fireEvent.click(screen.getByText('result.deleteRest'));
+    expect(props.onAskToDelete).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace');
+    fireEvent.click(screen.getByText('fix'));
+    expect(props.onFix).toHaveBeenCalledWith(LIBRARY_PLACE, 'stateLater');
+  });
+
+  it('shows the fix under way before one of the same place that stopped', () => {
+    const stopped = fixRecord({ state: 'startStopped' });
+    const open = fixRecord({ fixId: `${stopped.fixId}-2`, branch: `${stopped.branch}-2` });
+    renderLens({ selectedPlaceId: LIBRARY_PLACE, fixes: [stopped, open] });
+    expect(screen.queryByText('result.startStopped')).toBeNull();
+  });
+
   const FIX = 'atlas/fix-stateLater-library-workspace';
   const none = { paths: [], more: 0 };
   const nothing: FixWorktreeLoss = { stands: 'whole', worktree: '/w/fix', commits: [], moreCommits: 0, unnamedCommits: 0, uncommitted: none, leftOut: none, ignored: none, checked: none, deleted: 0 };
@@ -395,7 +412,7 @@ describe('WorkaroundsLens states', () => {
     expect(asked.onDelete).toHaveBeenCalledWith(FIX);
   });
 
-  it.each(['half-deleted', 'branch-only'] as const)('the question about a %s fix says what is left', (stands) => {
+  it.each(['half-deleted', 'half-started', 'left-over', 'branch-only'] as const)('the question about a %s fix says what is left', (stands) => {
     deleting({ step: 'asking', loss: { ...nothing, stands } }, { state: 'worktreeGone' });
     shown(`result.confirm.${stands}`);
     shown(`result.confirmYes.${stands}`);

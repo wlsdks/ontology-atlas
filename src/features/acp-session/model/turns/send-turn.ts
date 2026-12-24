@@ -9,8 +9,6 @@ import { investigationPermissionVerified, type InvestigationSendGuard } from '..
 import type { ReportedPlan } from '../investigation/reported-plan';
 import { unavailableTaskBaseline, type TaskBaselineCaptureResult } from '../tauri-task-baseline';
 import type { AcpTurnCompletion, AcpTurnStart, ActiveTurn } from './acp-turn';
-import { askingModeOf } from '../session-choices/mode-safety';
-import { MODE_FAILED } from '../trouble/acp-trouble';
 import { startTurnUndo, turnTakesUndo } from './turn-undo';
 
 /** Who wrote a request: only the person's own goes back to their box when it fails. */
@@ -50,6 +48,12 @@ export interface TurnSendSession {
   finishTurn: (outcome: AcpTurnCompletion['outcome'], stopReason: string | null) => void;
   /** False when every write must ask and the agent did not take a mode that asks: then nothing is sent. */
   holdAskingMode: () => true | Promise<boolean>;
+  /** False when every write must ask and the mode the agent last told may not. */
+  isAskingNow: () => boolean;
+  /** The error of a request that was not sent because `holdAskingMode` failed. */
+  modeFailure: () => string;
+  /** The request is about to go to the agent. */
+  onPrompted: () => void;
   setStatusTracked: (next: AcpSessionStatus) => void;
   setApprovedOntologyWriteTracked: (request: AcpPermissionRequest | null) => void;
 }
@@ -98,6 +102,9 @@ export async function sendTurn(
     markEndedEarly,
     finishTurn,
     holdAskingMode,
+    isAskingNow,
+    modeFailure,
+    onPrompted,
     setStatusTracked,
     setApprovedOntologyWriteTracked,
   } = session;
@@ -119,7 +126,7 @@ export async function sendTurn(
   const readOnly = turnReadOnlyRef.current?.(start) === true;
   const outlivesScreen = turnOutlivesScreenRef.current?.(start) === true;
   activeTurnRef.current = {
-    start, observer, cancelRequested: false, taskBaseline: null, investigation: Boolean(guard), readOnly, outlivesScreen, stopping: false,
+    start, observer, cancelRequested: false, taskBaseline: null, investigation: Boolean(guard), readOnly, outlivesScreen, isPrompted: false, stopping: false,
     removedConcepts: [], removalsAllowed: false, undoNoticeShown: false, undoTurnId: null,
   };
   setActiveTurnReadOnly(readOnly);
@@ -181,13 +188,16 @@ export async function sendTurn(
     }
     return false;
   }
-  if (!isAskingHeld) {
+  // The agent may have moved again since it was held.
+  if (!isAskingHeld || !isAskingNow()) {
     finishTurn('failed', null);
     setLastTurnUpdateAt(null);
-    failTurn(MODE_FAILED + (askingModeOf(runtimeId) ?? ''));
+    failTurn(modeFailure());
     setStatusTracked('error');
     return true;
   }
+  active.isPrompted = true;
+  onPrompted();
   try {
     const result = await client.prompt(sessionId, [{ type: 'text', text: withRequestLine(text, shown) }]);
     if (generationRef.current !== generation) return true;

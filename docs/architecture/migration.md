@@ -1237,8 +1237,20 @@ pass the door (S10).
   - The folder is renamed to `deleting-<name>` before it is deleted, and the slow part runs without the
     turn (`Cleared::out_of_turn`). Only what was read is deleted, so a file saved meanwhile stays. The next
     question finds that folder after a stop, or the branch alone, and offers to delete the rest.
+  - A fix is marked as starting (`atlas-fix-starting`) until its last file is written. The start lets the
+    turn go while it writes, and one cut off there was listed as a fix, whose check committed each file
+    not yet written as deleted: 17,367 in the reviewer's trial. The mark goes last, and the commit refuses
+    a worktree without an index.
   - *Wrong if* reading every file's stamp makes the question of an ordinary fix take longer than a person
     waits: then ignored folders need a cheaper mark.
+- 2026-12-24: S10's slice D is built: a small feature may write.
+  - `pnpm operation:new -- --kind=act` asks what becomes of what is changed, and writes an act, a command
+    that takes a repository's turn, or a checked save of a person's file.
+  - T8 and T18 hold a feature to those three: a fetch changes nothing, and an act changes a file only where
+    it performs. They see the names a feature spells, not what a program it starts changes.
+  - Walked once with a feature made for it: an act and its page part take 11 new files, 4 of them words,
+    and one line in each of two lists. Two deletes and those two lines take it out, with nothing left.
+  - `act_door::FileNow` is not built: no act changes a file of the person's own.
 - 2026-12-24: S30, as built. Its change is no act and does not wait for S10.
   - By the narrower I2 above: a server taken off the list can be added again.
   - So the change crosses as the vault's other checked saves do, by a command on the handler list,

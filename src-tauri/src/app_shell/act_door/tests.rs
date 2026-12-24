@@ -12,6 +12,10 @@ use super::{CutShort, finish_work, of};
 use crate::transports::page::tests::acts::Acting;
 use crate::{Shutdown, blocking, shut_down};
 
+/// What `pnpm operation:new` writes a change of a repository from, compiled as the app stands.
+#[path = "../../../crates/act-door/tests/operation_templates/new_turn.rs"]
+mod new_turn;
+
 const LIMIT: Duration = Duration::from_secs(1);
 const SOON: Duration = Duration::from_millis(10);
 
@@ -143,4 +147,12 @@ fn a_quit_closes_and_waits_for_the_turns_of_the_whole_app() {
     assert_eq!(next.join().unwrap(), Err(DoorCode::AppClosing));
     drop(turn);
     assert_eq!(finish_work(&door, LIMIT, empty()), CutShort::NOTHING);
+}
+
+#[test]
+fn a_new_change_of_a_repository_waits_for_its_turn_and_changes_nothing_until_it_is_written() {
+    let folder = tempfile::tempdir().unwrap();
+    let vault = crate::vault::AskedVault::from(folder.path());
+    let answer = tauri::async_runtime::block_on(new_turn::new_turn(vault));
+    assert_eq!(answer.unwrap_err(), "new-turn-not-written");
 }

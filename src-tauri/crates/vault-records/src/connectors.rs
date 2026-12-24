@@ -7,13 +7,12 @@
 mod asked;
 mod change;
 
+use std::collections::BTreeSet;
 use std::io::{self, Read};
 
 use atlas_contract::wire;
 use confined_files::{FormatStanding, number_standing, sha256_hex};
-use secret_text::{
-    holds_secret, is_secret_value, is_secret_variable, mask_for_consent, names_a_credential,
-};
+use secret_text::{holds_secret, is_secret_value, is_secret_variable, names_a_credential};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -30,6 +29,7 @@ pub const FILE_MAX_BYTES: u64 = 1024 * 1024;
 const VERSION_KEY: &str = "version";
 const VERSION: u32 = 1;
 const LIST_KEY: &str = "connectors";
+const PLACES_MAX_DEPTH: usize = 8;
 
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,6 +40,8 @@ pub enum ConnectorsFile {
         /// The rows that read, in their order.
         rows: Vec<ConnectorRow>,
         unread: UnreadRows,
+        /// Every keychain place a row names, one that does not read too: none of them may be emptied.
+        places: Vec<String>,
         /// Which bytes these were, for a change made on them. It says nothing else of them.
         version: String,
     },
@@ -115,9 +117,6 @@ pub struct ConnectorVariable {
     /// As the file holds it. None beside a keychain place, which wins over it, and none under a
     /// credential's name.
     pub value: Option<String>,
-    /// `value` as a person who is asked to allow it may read it, only the secret in it masked. None
-    /// where the whole of it is to be hidden, for its name says that it is a secret.
-    pub shown: Option<String>,
     /// The file holds a value in plain text under a credential's name, so its server is not started.
     pub has_plain_secret: bool,
     /// The file holds a secret in plain text and its server still starts: the page may hand `value` on,
@@ -155,7 +154,9 @@ impl VaultRecord for ConnectorsFile {
             let text = std::str::from_utf8(held).ok()?;
             let file = of_this_version(text.trim_matches(WHITE_SPACE))?;
             let (mut rows, mut unread) = (Vec::new(), UnreadRows::default());
+            let mut places = BTreeSet::new();
             for row in rows_of(&file)?.values() {
+                add_places(row, PLACES_MAX_DEPTH, &mut places);
                 match Connector::read(row) {
                     Some(server) => rows.push(ConnectorRow::of(server, row)),
                     None => unread.add(row),
@@ -164,6 +165,7 @@ impl VaultRecord for ConnectorsFile {
             Some(Self::Ready {
                 rows,
                 unread,
+                places: places.into_iter().collect(),
                 version: version_of(held),
             })
         })?;
@@ -202,6 +204,20 @@ impl UnreadRows {
         self.count += 1;
         self.has_secret |= serde_json::from_str(row)
             .map_or_else(|_| holds_secret(row), |row| shows_a_secret(&row));
+    }
+}
+
+/// The keychain places an item names, by its text: a row that `serde_json` has no value for names them
+/// too. A server's own stand three levels in.
+fn add_places(item: &str, depth: usize, places: &mut BTreeSet<String>) {
+    let Some(depth) = depth.checked_sub(1) else {
+        return;
+    };
+    let object = Layout::object(item, "");
+    places.extend(object.as_ref().and_then(|entry| entry.text("secretRef")));
+    let held = object.or_else(|| Layout::list(item, ""));
+    for item in held.iter().flat_map(Layout::values) {
+        add_places(item, depth, places);
     }
 }
 
@@ -342,12 +358,9 @@ impl ConnectorVariable {
             && value.as_deref().is_some_and(|value| {
                 !value.is_empty() && (secret_ref.is_some() || is_secret || holds_secret(value))
             });
-        let value = value.filter(|_| !has_plain_secret && secret_ref.is_none());
-        let shown = value.as_deref().filter(|_| !is_secret);
         (!name.is_empty()).then_some(Self {
             name,
-            shown: shown.and_then(mask_for_consent),
-            value,
+            value: value.filter(|_| !has_plain_secret && secret_ref.is_none()),
             secret_ref,
             has_plain_secret,
             is_exposed,

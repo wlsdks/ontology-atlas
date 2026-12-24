@@ -15,7 +15,9 @@ dependencies: [elements/agent-tool-catalog, elements/llm-provider-adapter]
 
 Atlas's own conversation over the open vault, calling a model with the person's key or a local model, and working the vault through the bundled MCP server's tools.
 
-An in-vault Markdown write applies at once when the turn's undo copy exists and Ask before every write is off; any other write waits on one card showing the server's preview or the exact arguments (`src/widgets/vault-agent-panel/model/use-vault-agent.ts:L195-L199`).
+An in-vault Markdown write applies at once when the turn's undo copy exists and Ask before every write is off; any other write waits on one card showing the server's preview or the exact arguments (`src/widgets/vault-agent-panel/model/write-gate.ts:L35-L42`).
+
+A running turn goes on when the person leaves the map; leaving or unlisting the folder, clearing the key or pressing Stop ends it.
 
 ## Includes
 - The turn loop, its required citations, and the tool replies sent to the provider, each recorded in the sent log.

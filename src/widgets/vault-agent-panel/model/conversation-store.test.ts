@@ -4,6 +4,8 @@ vi.mock('@/shared/lib/llm-connection/tauri-vault-agent-tools', () => ({ closeVau
 
 import type { AgentToolApproval, AgentTurn } from '@/features/vault-agent';
 
+import { runningTurns } from '@/shared/lib/agent-chat/running-turns';
+
 import { connectionKey, conversations, type AgentConnection } from './conversation-store';
 
 const FOLDER = '/vault';
@@ -45,6 +47,22 @@ describe('the consent of a conversation', () => {
     accept(ANTHROPIC);
     expect(accepted()).toBe(false);
   });
+});
+
+it('tells the other screens of the turn that runs, with its Stop, until it ends', () => {
+  const told: number[] = [];
+  const quiet = runningTurns.subscribe(() => told.push(runningTurns.read().length));
+  conversations.connect(FOLDER, local('llama3.2'));
+  accept(local('llama3.2'));
+  const running = conversations.begin(FOLDER, TURN)!;
+  conversations.leaveOpen(FOLDER, true);
+  const { id, runStartedAt } = conversations.read(FOLDER);
+  const [turn] = runningTurns.read();
+  expect(turn).toMatchObject({ conversation: `built-in:${id}`, agent: 'llama3.2', folder: FOLDER, startedAtMs: runStartedAt });
+  turn!.stop();
+  expect(running.signal.aborted).toBe(true);
+  expect(told).toEqual([1, 0]);
+  quiet();
 });
 
 it('starts no turn before the person has consented', () => {

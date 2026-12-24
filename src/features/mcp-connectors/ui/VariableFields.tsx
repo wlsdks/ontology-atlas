@@ -7,26 +7,35 @@ import { hostPlatform, storesKeysInSharedKeyring } from '@/shared/lib/desktop-sh
 import type { ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 import { connectorSecretSet } from '@/shared/lib/connectors/tauri-connector-secrets';
 
+import { inTurn } from '../model/connector-secrets';
+import { isCovered } from '../model/connector-summary';
 import type { KeychainAnswer } from '../model/use-connector-secret-presence';
 import {
   keepInKeychain,
   letGoOfKeychain,
+  namesTwice,
   withVariable,
   type KeychainNote,
   type MovesToken,
 } from '../model/variable-keychain';
+import { CoveredValue } from './CoveredValue';
 import { KeychainWait } from './KeychainWait';
+import { WholeText } from './WholeText';
 
 /** The person chooses per variable, because a name does not reveal a credential (`OPENAPI_MCP_HEADERS` carries a bearer token). A value the file already holds moves into the keychain with the tick. */
 export function VariableFields({
   connector,
   keychain,
+  isAllowed,
   isShown,
+  placesNamed,
   onUpsert,
   testIdPrefix,
 }: {
   connector: ConnectorRecord;
   keychain: ReadonlyMap<string, KeychainAnswer>;
+  /** This computer already allowed it as it stands. */
+  isAllowed: boolean;
   testIdPrefix: string;
 } & MovesToken) {
   const t = useTranslations('connectors');
@@ -34,12 +43,26 @@ export function VariableFields({
   // What came of a variable's last keychain write or delete, keyed like `drafts`.
   const [notes, setNotes] = useState<Record<string, KeychainNote>>({});
   const moving = useRef(new Set<string>());
+  const [readVersion, setReadVersion] = useState<string | null>(null);
+  const isRead = readVersion !== null && readVersion === connector.rowVersion;
 
   const slots = [
     { slot: 'env' as const, entries: connector.env },
     { slot: 'headers' as const, entries: connector.headers },
   ].filter(({ entries }) => entries.length > 0);
   if (slots.length === 0) return null;
+  const twice = namesTwice(connector);
+  if (twice.length > 0) {
+    return (
+      <p
+        role="status"
+        data-testid={`${testIdPrefix}-item-names-twice`}
+        className="mt-2 break-keep text-label leading-prose text-[color:var(--color-status-warning)]"
+      >
+        {t('nameTwice', { names: twice.join(', ') })}
+      </p>
+    );
+  }
 
   return (
     <div className="mt-2 flex flex-col gap-2">
@@ -61,11 +84,13 @@ export function VariableFields({
                 data-testid={`${testIdPrefix}-item-variable-keychain`}
                 label={t(storesKeysInSharedKeyring(hostPlatform()) ? 'keepInKeychainLinux' : 'keepInKeychain', { name: entry.name })}
                 checked={inKeychain}
+                /* In the keychain nobody can read it any more, so what this computer has not allowed is read first. */
+                disabled={isCovered(entry) && !isAllowed && !isRead}
                 onChange={(event) => {
                   if (moving.current.has(draftKey)) return;
                   moving.current.add(draftKey);
                   const move = event.target.checked ? keepInKeychain : letGoOfKeychain;
-                  void move(connector, slot, entry, { isShown, onUpsert })
+                  void move(connector, slot, entry, { isShown, placesNamed, onUpsert })
                     .then((note) => setNotes((previous) => ({ ...previous, [draftKey]: note })))
                     .finally(() => moving.current.delete(draftKey));
                 }}
@@ -110,7 +135,8 @@ export function VariableFields({
                       onClick={() => {
                         const value = (drafts[draftKey] ?? '').trim();
                         if (!value || !entry.secretRef) return;
-                        void connectorSecretSet(entry.secretRef, value).then(
+                        const { secretRef } = entry;
+                        void inTurn(secretRef, () => connectorSecretSet(secretRef, value)).then(
                           () => {
                             // Cleared once stored; the keychain has no read path back.
                             setDrafts((previous) => ({ ...previous, [draftKey]: '' }));
@@ -140,6 +166,15 @@ export function VariableFields({
                   <p className="break-keep text-label leading-prose text-[color:var(--color-status-warning)]">
                     {t(inKeychain ? 'exposedBesideKeychain' : 'exposedValue')}
                   </p>
+                  {!isCovered(entry) ? null : isRead ? (
+                    <WholeText name={entry.name} text={entry.value ?? ''} className="text-[color:var(--color-text-secondary)]" />
+                  ) : (
+                    <CoveredValue
+                      name={entry.name}
+                      onShow={() => setReadVersion(connector.rowVersion ?? null)}
+                      testIdPrefix={`${testIdPrefix}-variable`}
+                    />
+                  )}
                   {/* A save writes the variable without the value the file still holds. */}
                   {inKeychain ? <Chip onClick={() => void onUpsert(connector)}>{t('exposedDrop')}</Chip> : null}
                 </div>

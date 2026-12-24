@@ -90,6 +90,7 @@ export function askRowsOf(waits: ReadonlyMap<string, ChatWait>, rootPath: string
           target: wait.ask.target,
           command: wait.answer?.kind === 'command' ? wait.answer.command : null,
           cwd: wait.ask.cwd ?? null,
+          card: wait.ask.card ?? null,
           path: wait.answer?.kind === 'outsideAccess' ? wait.answer.path : null,
           answer: wait.answer?.kind === 'command' ? 'reading' as const : wait.answer?.kind === 'outsideAccess' ? 'here' as const : 'there' as const,
           request: wait.request ?? null,

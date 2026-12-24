@@ -11,6 +11,7 @@ import { connectorDestination, markSubject, whatRuns } from '../model/connector-
 import type { KeychainAnswer } from '../model/use-connector-secret-presence';
 import type { MovesToken } from '../model/variable-keychain';
 import { VariableFields } from './VariableFields';
+import { WholeText } from './WholeText';
 
 /** A blocking `Dialog` because it holds credential fields and only it owns focus trap, Escape and restoration (`.claude/rules/design.md`). */
 export function ConnectorDetailDialog({
@@ -18,7 +19,9 @@ export function ConnectorDetailDialog({
   on,
   keychain,
   onClose,
+  isAllowed,
   isShown,
+  placesNamed,
   onUpsert,
   onRemove,
   testIdPrefix,
@@ -27,7 +30,9 @@ export function ConnectorDetailDialog({
   on: boolean;
   keychain: ReadonlyMap<string, KeychainAnswer>;
   onClose: () => void;
+  isAllowed: boolean;
   isShown: MovesToken['isShown'];
+  placesNamed: MovesToken['placesNamed'];
   onUpsert: MovesToken['onUpsert'];
   /** The whole record, not an id: what must be forgotten is written on it. */
   onRemove: (connector: ConnectorRecord) => void;
@@ -83,9 +88,7 @@ export function ConnectorDetailDialog({
             <p className="text-label leading-label text-[color:var(--color-text-quaternary)]">
               {t('whatRunsLabel')}
             </p>
-            <code className="mt-1 block break-all font-mono text-label leading-label text-[color:var(--color-text-primary)]">
-              {whatRuns(connector)}
-            </code>
+            <WholeText text={whatRuns(connector)} className="mt-1 block text-[color:var(--color-text-primary)]" />
             <p className="mt-2 break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">
               {connector.transport === 'http'
                 ? t('rowTransfer', { destination: connectorDestination(connector) })
@@ -104,7 +107,9 @@ export function ConnectorDetailDialog({
           <VariableFields
             connector={connector}
             keychain={keychain}
+            isAllowed={isAllowed}
             isShown={isShown}
+            placesNamed={placesNamed}
             onUpsert={onUpsert}
             testIdPrefix={testIdPrefix}
           />

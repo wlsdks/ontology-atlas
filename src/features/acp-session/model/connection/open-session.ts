@@ -6,13 +6,13 @@ import { nextEventId, type AcpEvent } from '../conversation/acp-events';
 import { GATED_SESSION_MODE } from '../runtime-wiring/runtime-gate';
 import { sessionSystemPrompt } from '../runtime-wiring/vault-handoff-prompt';
 import { vaultWriteConsentOn } from '../runtime-wiring/vault-mcp-server';
-import { applyCurrentMode, isInAskingMode, type AcpSessionChoices } from '../session-choices/acp-session-choices';
-import { askingModeOf, modeKeepsGate, modeSurelyAsks } from '../session-choices/mode-safety';
+import { applyCurrentMode, isInAskingMode, modeAsks, type AcpSessionChoices } from '../session-choices/acp-session-choices';
+import { askingModeOf, modeKeepsGate } from '../session-choices/mode-safety';
 import { lastSeenMode, rememberOfferedModels, rememberSeenMode, rememberedModel } from '../session-choices/remembered-choices';
 import { preferredConversationModel, readAgentDefaults } from '@/shared/lib/preferences/agent-default-preferences';
 import { latestSession, orderSessionsByRecency } from '../session-recency';
 import type { AcpSessionSummary } from '../session-summaries';
-import { MODE_FAILED } from '../trouble/acp-trouble';
+import { MODE_FAILED, NEW_CHAT_MODE_FAILED } from '../trouble/acp-trouble';
 import { withEndedEarlyMarks } from '../turns/ended-early';
 import { createSessionReplay, type SessionReplay } from '../session-updates/session-replay';
 
@@ -52,6 +52,10 @@ export interface SessionOpening {
 
 export interface OpenedSession {
   choices: AcpSessionChoices;
+  /** False for a conversation nobody has said anything in. */
+  isLoaded: boolean;
+  /** The mode the person last saw this conversation in, when it did not open in that one. */
+  leftMode: string | null;
   /** The mode the session opened in when that mode removes the permission gate; null when the gate stands. */
   gateRemovedMode: string | null;
   /** Whether a fix session opened new with its agent's sandbox and mode; otherwise each command asks. */
@@ -79,7 +83,7 @@ function modeToHold(choices: AcpSessionChoices, { runtimeId, isLoaded, seenModeI
   const isAsking = isInAskingMode(choices);
   if (!isLoaded) return asksEveryWrite && !isAsking ? askingModeOf(runtimeId) : null;
   const seen = choices.modes.find((mode) => mode.id === seenModeId);
-  if (seen && (!asksEveryWrite || modeSurelyAsks(seen))) return seen.id;
+  if (seen && (!asksEveryWrite || modeAsks(choices, seen.id))) return seen.id;
   return isAsking ? choices.currentModeId : askingModeOf(runtimeId);
 }
 
@@ -203,18 +207,19 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
   // (`runtime-gate.ts`). Another agent's mode is set where it may not be the one the person expects.
   // Without the agent's word that it is in that mode the conversation is not opened, so no prompt goes out.
   const gatedMode = GATED_SESSION_MODE[runtimeId];
-  const isUnderFixMode = fixStart !== null && (!asksEveryWrite() || modeSurelyAsks({ id: fixStart.mode }));
+  const isUnderFixMode = fixStart !== null && (!asksEveryWrite() || modeAsks(choices, fixStart.mode));
+  const seenModeId = isLoaded && rememberChoices ? lastSeenMode(session.sessionId) : null;
   const heldMode = gatedMode ?? (isUnderFixMode ? null : modeToHold(choices, {
     runtimeId,
     isLoaded,
-    seenModeId: rememberChoices ? lastSeenMode(session.sessionId) : null,
+    seenModeId,
     asksEveryWrite: asksEveryWrite(),
   }));
   if (heldMode) {
     const isHeld = await client.setMode(session.sessionId, heldMode);
     if (isStale()) return null;
-    if (!isHeld) {
-      const failure = `${MODE_FAILED}${heldMode}`;
+    if (!isHeld || (!gatedMode && asksEveryWrite() && !modeAsks(choices, heldMode))) {
+      const failure = `${isLoaded || gatedMode ? MODE_FAILED : NEW_CHAT_MODE_FAILED}${heldMode}`;
       keepDiagnostic(failure);
       throw new Error(failure);
     }
@@ -239,9 +244,10 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
 
   // A resumed `session/load` can start in a mode the filter hides. Runs after the gate: the
   // applied mode is where the session is. The fix's own mode is Atlas's choice, said apart.
-  const openingMode = client.toldMode() ?? choices.currentModeId;
+  const openingMode = client.modeOf(session.sessionId) ?? choices.currentModeId;
   const openedWithoutGate = openingMode !== null && !modeKeepsGate(openingMode) && !fixSandboxed;
   if (openingMode !== null) choices = applyCurrentMode(choices, openingMode);
+  const leftMode = seenModeId !== null && seenModeId !== openingMode ? seenModeId : null;
   if (rememberChoices && openingMode !== null && modeKeepsGate(openingMode)) rememberSeenMode(session.sessionId, openingMode);
-  return { choices, gateRemovedMode: openedWithoutGate ? openingMode : null, fixSandboxed };
+  return { choices, isLoaded, leftMode, gateRemovedMode: openedWithoutGate ? openingMode : null, fixSandboxed };
 }

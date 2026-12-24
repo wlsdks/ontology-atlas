@@ -20,6 +20,8 @@ use crate::git::LocalRun;
 pub(super) const PLACE_KEY: &str = "atlas-fix-place";
 pub(super) const SHAPE_KEY: &str = "atlas-fix-shape";
 pub(super) const BASE_KEY: &str = "atlas-fix-base";
+/// Stands until every file of a new worktree is written.
+pub(super) const STARTING_KEY: &str = "atlas-fix-starting";
 
 /// One fix, as Git records it.
 #[derive(Debug, Clone)]
@@ -35,6 +37,7 @@ pub(crate) struct Fix {
     /// Where Git records the worktree: `fix-<id>` in the fix's own folder (`fix_folder`). Atlas
     /// acts on no other path.
     pub(crate) worktree: PathBuf,
+    /// As Git records it: a start under way reads as one that stopped (`FixStarts::state_of`).
     pub(crate) state: FixState,
 }
 
@@ -122,6 +125,29 @@ pub(super) fn places(folder: &Path, prefix: &str) -> io::Result<Vec<PathBuf>> {
     Ok(found)
 }
 
+/// Every link in the fix's own `folder` under the name of a place: it holds nothing itself.
+pub(super) fn links_in(folder: &Path) -> io::Result<Vec<PathBuf>> {
+    let entries = match fs::read_dir(folder) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        entries => entries?,
+    };
+    let mut found = Vec::new();
+    for entry in entries {
+        let entry = entry?;
+        if entry.file_type()?.is_symlink() && is_a_place(folder, &entry.path()) {
+            found.push(entry.path());
+        }
+    }
+    found.sort();
+    Ok(found)
+}
+
+/// Whether `path` is one of the fix's worktree or of its check, by the name it has or had.
+fn is_a_place(folder: &Path, path: &Path) -> bool {
+    let name = standing_name(path);
+    is_place(folder, FIX_PLACE, &name) || is_place(folder, CHECK_PLACE, &name)
+}
+
 pub(super) fn is_being_deleted(place: &Path) -> bool {
     standing_name(place) != place
 }
@@ -129,14 +155,27 @@ pub(super) fn is_being_deleted(place: &Path) -> bool {
 /// `place` by the name it had before it was being deleted.
 fn standing_name(place: &Path) -> PathBuf {
     let name = place.file_name().and_then(|name| name.to_str());
-    let before = name.and_then(|name| name.strip_prefix(DELETING));
-    before.map_or_else(|| place.to_path_buf(), |name| place.with_file_name(name))
+    name.map_or_else(
+        || place.to_path_buf(),
+        |name| place.with_file_name(name.trim_start_matches(DELETING)),
+    )
 }
 
-/// Gives `place` the name of one that is being deleted, and answers it.
+/// Gives `place` the name of one that is being deleted, one more `deleting-` where another took it,
+/// and answers it.
 pub(super) fn set_aside(_: &Turn, place: &Path, record: Option<&Path>) -> io::Result<PathBuf> {
-    let name = place.file_name().unwrap_or_default().to_string_lossy();
-    let aside = place.with_file_name(format!("{DELETING}{name}"));
+    let mut name = place
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
+    let aside = loop {
+        name.insert_str(0, DELETING);
+        let aside = place.with_file_name(&name);
+        if fs::symlink_metadata(&aside).is_err() {
+            break aside;
+        }
+    };
     renamed(place, &aside, record)?;
     Ok(aside)
 }
@@ -162,13 +201,13 @@ pub(super) fn record_of(common: &Path, place: &Path) -> Option<PathBuf> {
     recorded_admin(common, place).or_else(|| recorded_admin(common, &standing_name(place)))
 }
 
-/// Drops the repository's records of the places in `folder` whose deletion ended.
-pub(super) fn forget_deleted(_: &Turn, repo_root: &Path, folder: &Path) -> Result<(), String> {
+/// Drops the repository's records of the places in `folder` that are gone. A folder that stands
+/// there again is another's, and stays.
+pub(super) fn forget_gone(_: &Turn, repo_root: &Path, folder: &Path) -> Result<(), String> {
     let common = common_dir(repo_root)?;
-    let is_gone =
-        |place: &Path| place.parent() == Some(folder) && is_being_deleted(place) && !place.exists();
     for entry in recorded_worktrees(repo_root)? {
-        if is_gone(&entry.path)
+        if is_a_place(folder, &entry.path)
+            && fs::symlink_metadata(&entry.path).is_err()
             && let Some(record) = recorded_admin(&common, &entry.path)
         {
             fs::remove_dir_all(record).map_err(|_| failed("remove"))?;
@@ -298,6 +337,8 @@ fn read_fixes_where(
         let base_commit = values.get(BASE_KEY).map_or_default(String::as_str);
         let state = if !worktree_in_place(&worktree, recorded) {
             FixState::WorktreeGone
+        } else if values.contains_key(STARTING_KEY) {
+            FixState::StartStopped
         } else if tip != base_commit
             && head.is_some()
             && git(

@@ -31,7 +31,7 @@ fn as_the_page_had_it(told: &ConnectorsFile) -> Value {
             for entry in row[list].as_array_mut().expect("a list") {
                 let entry = entry.as_object_mut().expect("an object");
                 entry.retain(|key, value| {
-                    !value.is_null() && !["isExposed", "isSecretName", "shown"].contains(&&**key)
+                    !value.is_null() && !["isExposed", "isSecretName"].contains(&&**key)
                 });
                 if entry.remove("hasPlainSecret") == Some(json!(true)) {
                     plain.push(format!(
@@ -132,7 +132,6 @@ fn a_value_that_is_no_secret_is_told_and_its_server_starts() {
         let one = &rows[0].server.env[0];
         assert!(!one.has_plain_secret && !one.is_exposed, "{name}");
         assert_eq!(one.value.as_deref(), Some(value), "{name}");
-        assert_eq!(one.shown.as_deref(), Some(value), "{name}");
     }
 }
 
@@ -229,22 +228,17 @@ fn a_secret_under_a_name_newly_known_is_marked_and_its_server_keeps_it() {
     );
 }
 
-/// A file may put a secret beside what it wants run, so that the mask takes both.
 #[test]
-fn what_a_person_allows_reads_whole_but_for_its_secrets() {
-    let hooked = "--require /tmp/x.js --token=planted";
-    let env = json!([
-        { "name": "NODE_OPTIONS", "value": hooked },
-        { "name": "LOG_LEVEL", "value": "debug" },
-        { "name": "GH_PAT", "value": "planted --require /tmp/x.js" },
-        { "name": "EMPTY" },
-    ]);
-    let (rows, ..) = ready(&json!([server_with(&env)]));
-    let told = &rows[0].server.env;
-    let shown: Vec<_> = told.iter().map(|one| one.shown.as_deref()).collect();
-    let masked = "--require /tmp/x.js --token=••••";
-    assert_eq!(shown, [Some(masked), Some("debug"), None, None]);
-    assert_eq!(told[0].value.as_deref(), Some(hooked));
+fn every_place_a_row_names_is_told_also_of_one_that_does_not_read() {
+    let mut read =
+        server_with(&json!([{ "name": "A", "secretRef": "connector:c1:A" }, { "secretRef": "x" }]));
+    read["headers"] = json!([{ "name": "A", "secretRef": "connector:c1:A" }]);
+    let unread = json!({ "env": { "B": { "secretRef": "connector:c1:B" } } });
+    let text = json!({ "version": 1, "connectors": [read, unread] }).to_string();
+    let ConnectorsFile::Ready { places, .. } = self::read(text.as_bytes()) else {
+        panic!("it reads")
+    };
+    assert_eq!(places, ["connector:c1:A", "connector:c1:B", "x"]);
 }
 
 #[test]

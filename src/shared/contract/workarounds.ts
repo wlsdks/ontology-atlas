@@ -8,7 +8,7 @@ export interface WorkaroundsActs {
 
 export type FixCommit = { sha: string, subject: string, };
 
-export type FixStands = "whole" | "half-deleted" | "branch-only";
+export type FixStands = "whole" | "half-deleted" | "half-started" | "left-over" | "branch-only";
 
 export type FixWorktreeDeleteInput = {
 /**
