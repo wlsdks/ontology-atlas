@@ -40,7 +40,9 @@ export function gitLastCommitDays(rootDir, scopeDir) {
         '[docs-vault] shallow git clone: every document date collapses to the same day. Check out full history (CI: fetch-depth: 0).',
       );
     }
-    const log = execSync(`git log --format=%x01%cs --name-only -- "${scope}"`, {
+    // `--no-renames`: matching a moved file reads both contents, which CI's clone without old file
+    // contents (`checks.yml`) would fetch one by one. The path a document has now is listed either way.
+    const log = execSync(`git log --format=%x01%cs --name-only --no-renames -- "${scope}"`, {
       cwd: rootDir,
       encoding: 'utf-8',
       maxBuffer: 64 * 1024 * 1024,
