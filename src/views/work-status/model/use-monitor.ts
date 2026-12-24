@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 
 import { chatWaits, type ChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { useWaitsStage } from '@/features/work-run';
+import { seatAsker } from '@/features/workarounds-fix';
 import type { MonitorSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { withoutRouteFocus } from '@/shared/ui/routing/route-focus-manager';
@@ -42,12 +43,20 @@ const NO_WAITS: readonly RunningWait[] = [];
 const NO_WAIT_KEYS: readonly string[] = [];
 const NO_WORKTREES: readonly WorktreeRow[] = [];
 
-const waitsOf = (waits: ReadonlyMap<string, ChatWait>): readonly RunningWait[] =>
+const trimSlash = (path: string) => path.replace(/[\\/]+$/, '');
+
+/** A door shows the conversation of the open folder, or the fix seated there: never one of another folder. */
+const opensHere = (wait: ChatWait, vaultRoot: string | null): boolean =>
+  Boolean(wait.door) && (Boolean(wait.fixId) || (Boolean(vaultRoot && wait.folderRoot) && trimSlash(wait.folderRoot!) === trimSlash(vaultRoot!)));
+
+const waitsOf = (waits: ReadonlyMap<string, ChatWait>, vaultRoot: string | null): readonly RunningWait[] =>
   waits.size === 0
     ? NO_WAITS
-    : [...waits].map(([key, wait]) => ({ key, agent: wait.agent, since: wait.since, folderRoot: wait.folderRoot ?? null, ask: wait.ask ?? null, answer: wait.answer ?? null, agentPid: wait.agentPid ?? null }));
+    : [...waits].map(([key, wait]) => ({
+        key, agent: wait.agent, since: wait.since, folderRoot: wait.folderRoot ?? null, ask: wait.ask ?? null, answer: wait.answer ?? null,
+        opensHere: opensHere(wait, vaultRoot), agentPid: wait.agentPid ?? null,
+      }));
 
-const trimSlash = (path: string) => path.replace(/[\\/]+$/, '');
 /** Whether the open map is of this repository: the open folder, or the code folder connected to it, lies in one of its worktrees. */
 export function mapOfRepository(vaultRoot: string | null, codeFolder: string | null, worktreePaths: readonly string[]): MapOfRepository {
   if (!vaultRoot) return 'none';
@@ -190,7 +199,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   const trail = useStepTrail(readyRoot, steps && list);
 
   const chatWaitMap = useSyncExternalStore(chatWaits.subscribe, chatWaits.read, chatWaits.readServer);
-  const chatAsks = useMemo(() => waitsOf(chatWaitMap), [chatWaitMap]);
+  const chatAsks = useMemo(() => waitsOf(chatWaitMap, vaultRoot), [chatWaitMap, vaultRoot]);
   // NUL never occurs in a command, so a heredoc's own lines survive the round trip.
   const commandsKey = commandsToRead(chatAsks, sessionList.rows).join('\0');
   const commands = useMemo(() => (commandsKey ? commandsKey.split('\0') : []), [commandsKey]);
@@ -242,12 +251,12 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
       setAnswers(current => new Map(current).set(waitKey, { choice, response }));
     },
     onOpenThere: (waitKey: string) => {
-      const door = chatWaits.read().get(waitKey)?.door;
-      if (door) void navigate(door);
+      const wait = chatWaits.read().get(waitKey);
+      if (wait?.door && opensHere(wait, vaultRoot) && seatAsker(wait.door, wait.fixId ?? null)) void navigate(wait.door);
     },
     onSeen: runningSeen.mark,
     hold: setHeld,
-  }), [answers, claimFocus, navigate]);
+  }), [answers, claimFocus, navigate, vaultRoot]);
 
   const map = useMemo(() => mapOfRepository(vaultRoot, codeFolder, worktrees.map(worktree => worktree.path)), [vaultRoot, codeFolder, worktrees]);
   const gitOpensHere = useMemo(() => isInMainCheckout(vaultRoot, worktrees), [vaultRoot, worktrees]);

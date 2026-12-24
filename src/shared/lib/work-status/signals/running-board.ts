@@ -118,7 +118,7 @@ const ANSWERS: readonly RunningChoice[] = ['allow_once', 'reject_once'];
 
 /**
  * A waiting row's request. `atlas`: an Atlas conversation's, answered in place with exactly
- * `choices`, or opened there when `choices` is empty. `outside`: an agent started elsewhere, which
+ * `choices`, or in its own conversation when `choices` is empty. `outside`: an agent started elsewhere, which
  * Running never answers; it says where to: the terminal program and the folder.
  */
 export type RunningAsk =
@@ -135,7 +135,9 @@ export type RunningAsk =
       /** `ask.notPushed`: files not committed, which the push leaves behind. */
       notCommitted: number | null;
       choices: readonly RunningChoice[];
+      /** Whether its own conversation opens from here; otherwise the card names `folder`, to open first. */
       openThere: boolean;
+      folder: string | null;
       sinceMs: number;
     }
   | {
@@ -209,6 +211,8 @@ export interface RunningWait {
   folderRoot?: string | null;
   ask?: { action: string; target: string | null } | null;
   answer?: ChatWaitAnswer | null;
+  /** Whether its door shows this conversation now, and not the one of the folder that is open. */
+  opensHere: boolean;
   /** The pid of the Atlas agent program that asks; without one the request is its own agent. */
   agentPid?: number | null;
 }
@@ -388,7 +392,7 @@ function pushOf(command: string | null | undefined, worktree: WorktreeRow, input
 function askOfWait(wait: RunningWait, worktree: WorktreeRow, input: RunningBoardInput): RunningAsk {
   const answer = wait.answer ?? null;
   const activity = input.activity.get(worktree.id);
-  const base = { kind: 'atlas' as const, waitKey: wait.key, sinceMs: wait.since, line: null, command: null, path: null, notCommitted: null };
+  const base = { kind: 'atlas' as const, waitKey: wait.key, sinceMs: wait.since, line: null, command: null, path: null, notCommitted: null, openThere: wait.opensHere, folder: wait.folderRoot ?? null };
   if (answer?.kind === 'command') {
     const read = input.commandReads.get(answer.command);
     const push = pushOf(answer.command, worktree, input);
@@ -402,11 +406,10 @@ function askOfWait(wait: RunningWait, worktree: WorktreeRow, input: RunningBoard
       command: answer.command,
       notCommitted: push && notCommitted !== null && notCommitted > 0 ? notCommitted : null,
       choices: whole ? ANSWERS : [],
-      openThere: !whole,
     };
   }
-  if (answer?.kind === 'outsideAccess') return { ...base, question: { kind: 'outsideAccess' }, path: answer.path, choices: ANSWERS, openThere: false };
-  return { ...base, question: { kind: 'card', action: wait.ask?.action ?? null, target: wait.ask?.target ?? null }, choices: [], openThere: true };
+  if (answer?.kind === 'outsideAccess') return { ...base, question: { kind: 'outsideAccess' }, path: answer.path, choices: ANSWERS };
+  return { ...base, question: { kind: 'card', action: wait.ask?.action ?? null, target: wait.ask?.target ?? null }, choices: [] };
 }
 
 // ---------------------------------------------------------------- signs

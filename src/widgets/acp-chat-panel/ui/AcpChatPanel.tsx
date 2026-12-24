@@ -572,6 +572,7 @@ export function AcpChatPanelBody({
     ask: { action: askSummary.action, target: askSummary.target, cwd: askSummary.cwd },
     request: askSummary.request,
     door: askDoor ?? null,
+    fixId,
     answer: runningAnswer,
     agentPid,
   } : null, pending && runningAnswer && runningAnswer.kind !== 'openThere'
