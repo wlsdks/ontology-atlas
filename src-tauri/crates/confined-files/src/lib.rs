@@ -38,6 +38,7 @@ mod markdown_walk;
 mod memory_folder;
 mod modified_time;
 mod os_error;
+mod own_log;
 mod plain_file;
 mod plain_parts;
 mod private_names;
@@ -84,6 +85,7 @@ pub use markdown_walk::utf16_order;
 pub use memory_folder::{MEMORY_ROOT, MemoryFileIn, MemoryFolder, MemoryFolderError};
 pub use modified_time::ModifiedTime;
 pub use os_error::{IoFailure, OsErrorCode};
+pub use own_log::{Durable, OwnLog, OwnLogRefused};
 pub use plain_file::FileIdentity;
 pub use plain_parts::{PlainParts, PlainPartsRefusal};
 pub use private_names::{
