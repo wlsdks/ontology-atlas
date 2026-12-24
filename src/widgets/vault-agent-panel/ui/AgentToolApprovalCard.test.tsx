@@ -17,7 +17,7 @@ const LABELS: AgentToolApprovalLabels = {
   applying: 'applying',
   cancel: 'cancel',
   applied: 'applied',
-  cancelled: 'cancelled',
+  cancelled: { person: 'cancelled', answerer: 'another agent chosen', permission: 'connection gone', stopped: 'stopped elsewhere' },
   failed: (count) => `${count} failed`,
   unconfirmed: (count) => `${count} unconfirmed`,
   rowNotWritten: 'not written',
@@ -48,6 +48,13 @@ function approval(overrides: Partial<AgentToolApproval> = {}): AgentToolApproval
 }
 
 describe('AgentToolApprovalCard', () => {
+  it.each([
+    [undefined, 'cancelled'], ['answerer', 'another agent chosen'], ['permission', 'connection gone'], ['stopped', 'stopped elsewhere'],
+  ] as const)('says why a card is gone (%s)', (wentBecause, said) => {
+    render(<Card state={approval({ status: 'cancelled', wentBecause })} />);
+    expect(screen.getByTestId('agent-tool-approval-settled')).toHaveTextContent(said);
+  });
+
   it('shows each call\'s text exactly as the server or the model gave it, and why it waits', () => {
     render(<Card state={approval()} />);
     const shown = screen.getAllByTestId('agent-tool-approval-shown');

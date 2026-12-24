@@ -139,6 +139,7 @@ import { applyHeldWrite } from '@/shared/lib/llm-connection/tauri-vault-agent-to
 import { runAgentTurn } from '@/shared/lib/llm-connection/tauri-agent-turn';
 import { conversations } from '../model/conversation-store';
 import { AGENTS_PAGE_SELECTION_KEY } from '@/shared/lib/agent-chat/agents-page-selection';
+import { folderHolds } from '@/shared/lib/agent-chat/folder-holds';
 import { onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { readArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
@@ -277,6 +278,30 @@ describe('VaultAgentPanel', () => {
 
     fireEvent.click(screen.getByTestId('agent-scope-accept'));
     fireEvent.click(await screen.findByTestId('construction-action'));
+    await waitFor(() => expect(runAgentTurn).toHaveBeenCalledTimes(1));
+  });
+
+  it('says that another conversation works in the folder, offers its Stop, and keeps what was typed for after it', async () => {
+    vi.mocked(runAgentTurn).mockClear();
+    renderPanel();
+    fireEvent.click(await screen.findByTestId('agent-scope-accept'));
+    const input = await screen.findByTestId('vault-agent-input');
+    const stop = vi.fn();
+    const hold = { key: 'library:/vault:claude', folder: '/vault', waiting: false, stop, yields: true };
+    act(() => folderHolds.tell('kept-panels', [hold]));
+    fireEvent.change(input, { target: { value: 'Tighten the payment note.' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(screen.getByTestId('acp-folder-busy')).toHaveTextContent(messages.acpChat.folderBusy);
+    expect(input).toHaveValue('Tighten the payment note.');
+    fireEvent.click(screen.getByTestId('acp-folder-busy-stop'));
+    expect(stop).toHaveBeenCalledTimes(1);
+    act(() => folderHolds.tell('kept-panels', [{ ...hold, waiting: true }]));
+    expect(screen.getByTestId('acp-folder-busy')).toHaveTextContent(messages.acpChat.folderWaiting);
+    expect(runAgentTurn).not.toHaveBeenCalled();
+
+    act(() => folderHolds.tell('kept-panels', []));
+    expect(screen.queryByTestId('acp-folder-busy')).toBeNull();
+    fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() => expect(runAgentTurn).toHaveBeenCalledTimes(1));
   });
 

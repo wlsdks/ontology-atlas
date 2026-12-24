@@ -127,10 +127,25 @@ Monitor and the notification tell of it as of a coding agent's, and it is
 answered only in the panel. The turn, its tool server and its consent end, on
 whatever screen it happens, when another folder is opened or the folder closed,
 the folder or every folder leaves the list, the key is cleared, the local
-address or model is removed or changed, or another answerer is chosen on the
-map; a waiting card is then cancelled, since the app no longer holds its write.
+address or model is removed or changed, or the person chooses another answerer
+on the map; a waiting card is then cancelled, since the app no longer holds its
+write, and says which of these it was. Nothing else changes who answers: while
+the turn runs or the card waits, the map keeps the connection it began with,
+though a local address was added, a coding agent became ready or a fix wants the
+dock, and a coding agent asked for opens once the built-in agent is at rest.
 Stop and closing the panel end the turn as before. The tool server rests while
 nobody looks, no turn runs and no card waits.
+
+It takes part in the folder's hold of 2026-12-22
+(`docs/records/decisions/2026-12-22-waiting-conversation-holds-its-folder-96e77b50-2747-41c6-9807-c3ae2c196b74.md`,
+`src/shared/lib/agent-chat/folder-holds.ts`). While its turn runs, until its last
+write has landed, and while its card waits or is being applied, a coding agent
+opened in the folder starts nothing, says why and offers its Stop. The card
+holds after its turn has ended because the app keeps its write, and one press
+can still land it over what another agent wrote since. The other way round, the
+built-in agent sends nothing while any coding agent's turn that may write runs
+in the folder, one that never waited included, since it ends nobody's turn; the
+words typed stay in the box. A turn that only reads holds nothing.
 
 #### One conversation surface, and who answers (2026-12-15)
 Both docks begin with an identity block under the title: a circle tile for a

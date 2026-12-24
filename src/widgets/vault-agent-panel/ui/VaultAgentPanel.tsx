@@ -214,7 +214,7 @@ export function VaultAgentPanel({
 
   const applying = agent.approval?.status === 'applying';
   const stage = agentPanelStage({ vaultPath: readableVaultPath, provider, scopeAccepted });
-  const canSend = canSendDraft({ stage, running: agent.running, applying, draft });
+  const canSend = canSendDraft({ stage, running: agent.running, applying, folderBusy: agent.folderBusy !== null, draft });
 
   // Computed locally, with the To-do queue's judgement; no model is called.
   const firstWordsChips = useMemo(
