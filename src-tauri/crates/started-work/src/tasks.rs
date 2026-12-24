@@ -8,8 +8,8 @@ use terminal_host::{Size, Terminals};
 use uuid::Uuid;
 
 use crate::answers::{
-    Agent, EndAnswer, LeftOut, Phase, Preview, Refusal, SetUp, StartAnswer, StartedTask,
-    TaskTerminal, TerminalKind, UnopenedAgent,
+    EndAnswer, LeftOut, Phase, Preview, Refusal, SetUp, StartAnswer, StartedTask, TaskTerminal,
+    TerminalKind, UnopenedAgent,
 };
 use crate::branch_name::{proposed, typed};
 use crate::git::FindBase;
@@ -103,12 +103,25 @@ struct Task {
     phase: Phase,
     set_up: Option<SetUp>,
     terminals: Vec<String>,
-    /// The terminal Continue opened last.
-    continued_in: Option<String>,
+    last_agent: Option<LastAgent>,
+    /// An agent before the last one may have sent the message.
+    may_have_sent: bool,
     /// An agent is being opened, so a second press opens none.
     is_opening: bool,
     /// The person pressed End while the folder was made or the agent opened.
     is_ending: bool,
+}
+
+struct LastAgent {
+    terminal: String,
+    way: Way,
+}
+
+/// How an agent is opened.
+#[derive(Clone, Copy)]
+struct Way {
+    conversation: Conversation,
+    sends_message: bool,
 }
 
 /// Why a press on Start begins nothing.
@@ -215,7 +228,11 @@ impl StartedWork {
             }
         };
         making.succeed(folder, set_up);
-        let opened = self.open_agent(id, ask.size, &Conversation::First);
+        let way = Way {
+            conversation: Conversation::First,
+            sends_message: true,
+        };
+        let opened = self.open_agent(id, ask.size, way);
         if self.held().is_over {
             return StartAnswer::Refused {
                 why: Refusal::Quitting,
@@ -277,7 +294,8 @@ impl StartedWork {
             phase: Phase::Making,
             set_up: None,
             terminals: Vec::new(),
-            continued_in: None,
+            last_agent: None,
+            may_have_sent: false,
             is_opening: false,
             is_ending: false,
         };
@@ -295,13 +313,14 @@ impl StartedWork {
         Ok((project, making))
     }
 
-    /// Claude Code again, in a new terminal of the task: its conversation where one began, else a
-    /// first one with the message. Returns the terminal's id.
+    /// Claude Code again, in a new terminal of the task: its conversation where one is found, else a
+    /// new one. That gets the message only where it is known that it was never sent: the person may
+    /// have changed the folder Claude Code keeps its conversations in. Returns the terminal's id.
     pub fn continue_task(&self, id: Uuid, size: Size) -> Result<String, Refusal> {
         self.forget_sent_messages();
         self.check_folder(id)?;
-        let conversation = self.claim_agent(id)?;
-        Ok(self.open_agent(id, size, &conversation)?)
+        let way = self.claim_agent(id)?;
+        Ok(self.open_agent(id, size, way)?)
     }
 
     /// The person's own shell in the task's folder.
@@ -316,8 +335,8 @@ impl StartedWork {
     ///
     /// A conversation cut off before Claude Code wrote anything of it can neither be resumed nor
     /// begun: Claude Code knows no such conversation and calls its id used. So where Continue has
-    /// just failed and the message is still unsent, it begins under a new id.
-    fn claim_agent(&self, id: Uuid) -> Result<Conversation, Refusal> {
+    /// just failed so and no conversation is known, it begins under a new id.
+    fn claim_agent(&self, id: Uuid) -> Result<Way, Refusal> {
         let mut held = self.held();
         // Listed under the lock: a terminal opened since would be missing from an older list.
         let terminals = terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
@@ -329,19 +348,21 @@ impl StartedWork {
             return Err(Refusal::AgentRuns);
         }
         task.is_opening = true;
-        if !task.is_stuck(&terminals) {
-            return Ok(Conversation::Continue);
-        }
-        task.session = Uuid::new_v4();
-        Ok(Conversation::First)
+        task.may_have_sent = task.may_have_sent(&terminals);
+        let is_stuck = task.last_among(&terminals).is_some_and(terminals::is_stuck);
+        let conversation = if is_stuck && task.message.is_some() {
+            task.session = Uuid::new_v4();
+            Conversation::First
+        } else {
+            Conversation::Continue
+        };
+        Ok(Way {
+            conversation,
+            sends_message: task.message.is_some() && !task.may_have_sent,
+        })
     }
 
-    fn open_agent(
-        &self,
-        id: Uuid,
-        size: Size,
-        conversation: &Conversation,
-    ) -> Result<String, UnopenedAgent> {
+    fn open_agent(&self, id: Uuid, size: Size, way: Way) -> Result<String, UnopenedAgent> {
         let _opening = Opening { work: self, id };
         let (folder, session, message) = {
             let mut held = self.held();
@@ -349,16 +370,23 @@ impl StartedWork {
                 return Err(UnopenedAgent::Ended);
             }
             let task = held.find(id).ok_or(UnopenedAgent::Ended)?;
-            let message = task.message.clone().unwrap_or_default();
+            let message = task.message.clone().filter(|_| way.sends_message);
             (task.folder.clone(), task.session, message)
         };
-        let terminal =
-            terminals::open_agent(&self.host, &folder, size, session, message, conversation)?;
+        let message = message.unwrap_or_default();
+        let terminal = terminals::open_agent(
+            &self.host,
+            &folder,
+            size,
+            session,
+            message,
+            way.conversation,
+        )?;
         let mut held = self.held();
         held.own(id, &terminal);
         if let Some(task) = held.find(id) {
-            let is_first = matches!(conversation, Conversation::First);
-            task.continued_in = (!is_first).then(|| terminal.clone());
+            let terminal = terminal.clone();
+            task.last_agent = Some(LastAgent { terminal, way });
         }
         if held.is_broken_off(id) {
             drop(held);
@@ -625,14 +653,29 @@ impl Task {
         self.phase == Phase::Making || self.is_opening
     }
 
-    /// Continue has just failed, by the status Claude Code gives when it refuses, and nothing shows
-    /// that the message ever arrived.
-    fn is_stuck(&self, all: &[TaskTerminal]) -> bool {
-        const REFUSED: Option<Agent> = Some(Agent::Ended { status: 1 });
-        let last = all
-            .iter()
-            .find(|one| Some(&one.id) == self.continued_in.as_ref());
-        self.message.is_some() && last.is_some_and(|last| last.agent == REFUSED)
+    /// The terminal of the last agent, unless the host forgot it.
+    fn last_among<'a>(&self, all: &'a [TaskTerminal]) -> Option<&'a TaskTerminal> {
+        let last = self.last_agent.as_ref()?;
+        all.iter().find(|one| one.id == last.terminal)
+    }
+
+    /// Unless it is known that no agent ever sent the message, one may have.
+    fn may_have_sent(&self, all: &[TaskTerminal]) -> bool {
+        let last_was_given_it = self
+            .last_agent
+            .as_ref()
+            .is_some_and(|it| it.way.sends_message);
+        let last_sent_nothing = self.last_among(all).is_some_and(terminals::sent_nothing);
+        self.may_have_sent || (last_was_given_it && !last_sent_nothing)
+    }
+
+    /// Continue was given no message, and Claude Code found nothing to go on with.
+    fn found_no_conversation(&self, all: &[TaskTerminal]) -> bool {
+        let began_anew = self.last_among(all).is_some_and(|last| last.began_anew);
+        self.last_agent.as_ref().is_some_and(|last| {
+            let has_new_id = matches!(last.way.conversation, Conversation::First);
+            !last.way.sends_message && (has_new_id || began_anew)
+        })
     }
 
     fn row(&self, all: &[TaskTerminal]) -> StartedTask {
@@ -642,6 +685,8 @@ impl Task {
             (!is_closed).then(|| terminal.clone())
         };
         let terminals: Vec<TaskTerminal> = self.terminals.iter().filter_map(own).collect();
+        let conversation_not_found = self.found_no_conversation(all);
+        let is_unsent = conversation_not_found || matches!(self.phase, Phase::Failed { .. });
         StartedTask {
             id: self.id,
             session: self.session,
@@ -656,11 +701,9 @@ impl Task {
             can_continue: self.phase == Phase::Ready
                 && !self.is_opening
                 && !terminals.iter().any(terminals::holds_agent),
-            holds_message: self.message.is_some(),
-            unsent: self
-                .message
-                .clone()
-                .filter(|_| matches!(self.phase, Phase::Failed { .. })),
+            holds_message: self.message.is_some() && !self.may_have_sent(all),
+            conversation_not_found,
+            unsent: self.message.clone().filter(|_| is_unsent),
             terminals,
         }
     }
