@@ -1,5 +1,5 @@
 import { ANALYSIS_FINDINGS_INSTRUCTION } from '@/features/acp-session';
-import { quotedLine } from '@/shared/lib/agent-request/data-block';
+import { SELECTED_CONCEPT } from '@/shared/lib/agent-request/selected-concept';
 
 /**
  * A turn the app composed opens on the readable sentence; the full text stays one press away.
@@ -8,18 +8,6 @@ import { quotedLine } from '@/shared/lib/agent-request/data-block';
 export interface RequestParts {
   lead: string;
   detail: string | null;
-}
-
-const SELECTED_CONCEPT = 'Selected on the map:';
-
-/** The concept the message box names, told to the agent after the person's own words. */
-export interface SelectedConcept {
-  slug: string;
-  label: string;
-}
-
-export function selectedConceptLine({ slug, label }: SelectedConcept): string {
-  return `${SELECTED_CONCEPT} ${quotedLine(label)} (${quotedLine(slug)})`;
 }
 
 /**

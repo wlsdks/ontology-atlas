@@ -1,4 +1,4 @@
-import { selectedConceptLine, type SelectedConcept } from '../../request-parts';
+import { selectedConceptLine, type SelectedConcept } from '@/shared/lib/agent-request/selected-concept';
 import type { HeldRequest, SeatedDetail, SessionState } from '../chat-panel-props';
 
 /**
