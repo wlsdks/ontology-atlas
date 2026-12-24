@@ -61,10 +61,10 @@ export async function conceptsOfFilesInOpenVault(
 }
 
 /** For each absolute path, the ids of every concept that cites it, or the nearest folder over it. Asks no Git. */
-export async function conceptsCitingInOpenVault(at: OpenVaultIdentity, paths: readonly string[]): Promise<readonly (readonly string[])[]> {
+export async function conceptsCitingInOpenVault(at: OpenVaultIdentity, look: number, paths: readonly string[]): Promise<readonly (readonly string[])[]> {
   const questions: Promise<Extract<EvidenceReply, { answer: 'concepts-citing' }>>[] = [];
   for (let from = 0; from < paths.length; from += FILES_PER_QUESTION_MAX) {
-    questions.push(askEvidence(at, 0, { ask: 'concepts-citing', paths: paths.slice(from, from + FILES_PER_QUESTION_MAX) }));
+    questions.push(askEvidence(at, look, { ask: 'concepts-citing', paths: paths.slice(from, from + FILES_PER_QUESTION_MAX) }));
   }
   return (await Promise.all(questions)).flatMap((reply) => reply.concepts);
 }

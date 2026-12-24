@@ -7,13 +7,13 @@ import { filesByCitation, type LastWork } from './last-work';
 
 const lastWorkOf = (vaultPath: string): GitQuestion<LastWork> => ({
   key: 'last-work',
-  async ask(at) {
+  async ask(at, look) {
     const reply = await call('last_work', { vaultPath });
     if (reply.kind === 'failed') throw new Error(reply.failure.code);
     const read = reply.value;
     if (read.kind !== 'found') return { value: read };
     const { work } = read;
-    const citing = await conceptsCitingInOpenVault(at, work.files.map((file) => `${work.sourceRoot}/${file.path}`));
+    const citing = await conceptsCitingInOpenVault(at, look, work.files.map((file) => `${work.sourceRoot}/${file.path}`));
     return { value: { kind: 'found', work, files: filesByCitation(work.files, citing) } };
   },
   isSame: (shown, next) => JSON.stringify(shown) === JSON.stringify(next),
