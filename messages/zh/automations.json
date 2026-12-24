@@ -338,6 +338,7 @@
       "record": "无法把结果保存到 {file}，所以这次检查不计入。请确认文件夹可以写入，然后按“立即运行”。",
       "recordNewer": "{file} 由较新的 Atlas 写入，因此此 Atlas 保留原样，这次检查不计入。更新 Atlas 后即可保存新的检查。"
     },
+    "notInReviewCount": "其中 {count, number} 个并非代码有变动，而是提到了已不存在的文件或说明已过时，因此不计入审查的数量。可在审查的检查结果中查看。",
     "firstFound": "已对照 {checked, number} 个概念，首次检查发现 {listed, number} 项待审阅。从下一次检查起，Atlas 会标出哪些是新出现的。",
     "newUnknown": "已对照 {checked, number} 个概念，这次检查发现 {listed, number} 项待审阅。上次检查无法读取或有遗漏，所以 Atlas 无法判断哪些是新出现的。",
     "manyFound": "已对照 {checked, number} 个概念，这次检查发现 {listed, number} 项待审阅。",

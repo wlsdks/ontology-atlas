@@ -20,6 +20,8 @@ export interface MapCheckFigures {
   newFindings: number;
   /** Distinct concepts with any finding, before what a person raised is added; `null` when `tooMany`. */
   foundConcepts: number | null;
+  /** Those of `foundConcepts` that Review's count leaves out; 0 when it is not known. */
+  notInReviewCount: number;
   totalFindings: number;
   /** False when which findings are new cannot be told, so "nothing new" is not known. */
   newKnown: boolean;
@@ -42,10 +44,11 @@ export function selectMapCheckOutcome(run: MapCheckRun): MapCheckOutcomeFacts {
 }
 
 function outcomeOfCounts(counts: MapCheckCounts, otherBranch: string | null): MapCheckOutcomeFacts {
-  const { compared, newConcepts, newFindings, foundConcepts, totalFindings, newKnown, notDated, partlyListed, hasCode, tooMany, isFirst } = counts;
+  const { compared, newConcepts, newFindings, foundConcepts, changedConcepts, totalFindings, newKnown, notDated, partlyListed, hasCode, tooMany, isFirst } = counts;
   return {
     kind: totalFindings === 0 ? 'nothingFound' : isFirst ? 'firstFound' : newFindings > 0 ? 'somethingNew' : 'nothingNew',
     compared, newConcepts, newFindings, foundConcepts, totalFindings, newKnown,
+    notInReviewCount: foundConcepts === null || changedConcepts === null ? 0 : foundConcepts - changedConcepts,
     notes: { notDated, partlyListed, noCode: !hasCode, tooMany, otherBranch },
   };
 }

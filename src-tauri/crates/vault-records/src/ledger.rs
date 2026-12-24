@@ -432,6 +432,8 @@ pub struct MapCheckCounts {
     pub new_findings: Count,
     /// Distinct concepts with a finding; none when `tooMany`.
     pub found_concepts: Option<Count>,
+    /// Those whose code changed, which Review counts; none when `tooMany` or not written.
+    pub changed_concepts: Option<Count>,
     /// Distinct concepts with a new one.
     pub new_concepts: Count,
     pub too_many: bool,
@@ -617,6 +619,10 @@ fn map_check_counts(counts: &Fields) -> MapCheckCounts {
         found_concepts: match counts.get("foundConcepts") {
             Some(Value::Null) => None,
             _ => Some(counts.count("foundConcepts")),
+        },
+        changed_concepts: match counts.get("changedConcepts") {
+            None | Some(Value::Null) => None,
+            _ => Some(counts.count("changedConcepts")),
         },
         new_concepts: counts.count("newConcepts"),
         too_many: counts.is_true("tooMany"),

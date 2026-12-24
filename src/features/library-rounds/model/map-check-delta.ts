@@ -99,6 +99,7 @@ export function mapCheckCounts(check: FinishedMapCheck): MapCheckCounts {
     totalFindings: check.totalFindings,
     newFindings: newFindings.length,
     foundConcepts: check.tooMany ? null : distinctConcepts(check.findings),
+    changedConcepts: check.tooMany ? null : distinctConcepts(check.findings.filter((finding) => finding.rule === 'codeChanged')),
     newConcepts: distinctConcepts(newFindings),
     tooMany: check.tooMany,
     isFirst: check.isFirst,

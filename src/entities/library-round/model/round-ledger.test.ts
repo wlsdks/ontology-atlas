@@ -62,7 +62,7 @@ const gap = (id: string): RoundPassEntry => ({
 const run: MapCheckRun = {
   id: 'm1', roundId: 'nightly', roundName: 'Check the map', trigger: 'clock',
   startedAt: '2026-12-17T03:00:00.000Z', endedAt: '2026-12-17T03:00:02.000Z', end: 'checked',
-  counts: { concepts: 87, compared: 84, notDated: 3, partlyListed: true, hasCode: true, totalFindings: 59, newFindings: 2, foundConcepts: 55, newConcepts: 2, tooMany: false, isFirst: false, newKnown: true },
+  counts: { concepts: 87, compared: 84, notDated: 3, partlyListed: true, hasCode: true, totalFindings: 59, newFindings: 2, foundConcepts: 55, changedConcepts: 51, newConcepts: 2, tooMany: false, isFirst: false, newKnown: true },
   branch: 'main', otherBranch: null, detail: null, wallMs: 2_000, cpuMs: 6_600,
 };
 const ENDS = ['nothingCompared', 'noGit', 'stopped', 'overTime', 'failedFolder', 'failedGit', 'failedRecord'] as const satisfies readonly MapCheckRun['end'][];
