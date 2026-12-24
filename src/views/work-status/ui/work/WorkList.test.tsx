@@ -12,7 +12,7 @@ import { WorkList } from './WorkList';
 import type { WorkRow } from './work-rows';
 
 const outside: RunningAsk = { kind: 'outside', tool: 'claudeCode', waitsFor: 'approval', terminal: null, folder: '/sample/repo', question: 'Go on?', push: null, step: null, sinceMs: 0 };
-const atlas: RunningAsk = { kind: 'atlas', waitKey: 's:1', question: { kind: 'command' }, line: null, command: 'ls', path: null, notCommitted: null, choices: ['allow_once', 'reject_once'], openThere: false, sinceMs: 0 };
+const atlas: RunningAsk = { kind: 'atlas', waitKey: 's:1', question: { kind: 'command' }, line: null, command: 'ls', path: null, notCommitted: null, choices: ['allow_once', 'reject_once'], openThere: false, folder: null, sinceMs: 0 };
 const waiting = (number: number, ask: RunningAsk): ListRow => ({ ...sessionOf(number, { group: 'needsYou', state: ask.kind === 'atlas' ? 'asks' : 'waitingApproval', ask } satisfies Partial<RunningAgent>), group: 'needsYou' });
 const taskRow = (session: ListRow | null): WorkRow => ({ kind: 'task', key: startedTask.id, task: startedTask, session });
 

@@ -120,6 +120,8 @@ export function commandsForLane({
     const commands = [...plan.lanes.gates.commands];
     if (eventName === 'pull_request' && base) {
       commands.unshift(`pnpm decisions:check -- --base=${shellArgument(base)}`);
+      // Names the vault nodes whose source this change edits, as a notice on the run. It never fails the lane.
+      commands.push(`pnpm vault:freshness -- --base=${shellArgument(base)}`);
     }
     return inOneNodeTestRun(collapseCoveredNodeTests(unique(
       platform === 'darwin'

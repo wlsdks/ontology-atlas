@@ -14,6 +14,7 @@ import { useRecheckLines } from '../../model/use-recheck-lines';
 import type { ReviewQueue } from '../../model/use-review-queue';
 import { AnswerColumn } from './AnswerColumn';
 import { CitedEvidence, WhatChanged } from './CitedEvidence';
+import { NewSinceCheck } from './NewSinceCheck';
 import { useRowLine } from './recheck-copy';
 
 /** Past this a description is a paragraph to read, not a headline. */
@@ -41,6 +42,7 @@ export function QuestionView({ queue, board }: { queue: ReviewQueue; board: Rech
         {says ? <blockquote data-testid="review-says" className={cn('mt-2.5 max-w-[58rem] space-y-2 whitespace-pre-line text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]',
           says.length > HEADLINE_CHARS ? 'line-clamp-[8] text-body-lg' : 'text-display font-[var(--font-weight-signature)]')}>{says.replaceAll('\n\n', ' ')}</blockquote> : null}
         <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-label text-[color:var(--color-text-tertiary)]">
+          {row.isNew ? <NewSinceCheck /> : null}
           {area ? <span>{area}</span> : null}
           {row.docSlug !== null ? <Link {...docsVaultAddress({ slug: row.docSlug, via: OPENED_FROM_REVIEW })} aria-label={reach('openDocumentLabel', { concept: row.name })} className={PLACE_LINK}>{reach('openDocument')}</Link> : null}
           {row.nodeId !== null ? <Link {...topologyFocusAddress(row.nodeId)} aria-label={reach('showOnMapLabel', { concept: row.name })} className={PLACE_LINK}>{reach('showOnMap')}</Link> : null}

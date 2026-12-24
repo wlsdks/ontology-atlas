@@ -1,9 +1,12 @@
+import type { StaysFor } from '@/features/acp-session';
+
 import type { AcpChatPanelProps, HeldRequest, OpeningRequest } from '../ui/chat-panel/chat-panel-props';
+import { chatScreenOf, type FolderBusy } from './folder-busy';
 import { openingLedger } from './opening-ledger';
 import { sameDock, strayWords, type UnsentWords } from './stray-words';
 
-/** Why a turn ended before its answer: the switch to another tool, another conversation in its folder, or its own closing. */
-type CutOffReason = 'cutOff' | 'displaced' | 'closed';
+/** Why a turn ended before its answer: the switch to another tool, or its own closing. */
+type CutOffReason = 'cutOff' | 'closed';
 
 /** Whether anything else of the conversation goes on, which the words given back must not deny; or why a sent one ended. */
 export type NotSentReason = 'alone' | 'beside' | 'replaced' | CutOffReason;
@@ -40,6 +43,10 @@ export interface KeptPanel {
   node: HTMLDivElement;
   seated: boolean;
   busy: boolean;
+  /** Its agent program runs, so what it started may too; its session ends it (`leftAtRest`). */
+  agentUp: boolean;
+  /** Why that agent stays though its screen was left at rest; null while the session still looks. */
+  staysFor: StaysFor | null;
   readOnly: boolean;
   outlives: boolean;
   stop: (() => void) | null;
@@ -96,6 +103,7 @@ let panels: readonly KeptPanel[] = NONE;
 let parking: HTMLElement | null = null;
 const listeners = new Set<() => void>();
 const busyReporters = new Map<string, BusyReporter>();
+const agentReporters = new Map<string, (up: boolean, staysFor?: StaysFor | null) => void>();
 const sentReporters = new Map<string, (nonce: number) => void>();
 const typedReporters = new Map<string, (held: HeldRequest | null, takeBack?: () => void) => void>();
 const typedSettledReporters = new Map<string, () => void>();
@@ -137,7 +145,7 @@ function publish(next: readonly KeptPanel[]) {
     strayWords.add(panel.key, panel.props.runtimeId, typed ? [...panel.handed, { held: typed.held, told: false }] : panel.handed);
   }
   panels = next.map(withStrayWords);
-  for (const map of [busyReporters, sentReporters, typedReporters, typedSettledReporters, handedTakers, stopReporters, stuckReporters, unsentReporters, toolPickers, turnReporters, typedRequests]) {
+  for (const map of [busyReporters, agentReporters, sentReporters, typedReporters, typedSettledReporters, handedTakers, stopReporters, stuckReporters, unsentReporters, toolPickers, turnReporters, typedRequests]) {
     for (const key of map.keys()) if (!next.some((panel) => panel.key === key)) map.delete(key);
   }
   announce();
@@ -204,11 +212,30 @@ function holdsFolder(panel: KeptPanel): boolean {
 }
 
 /**
+ * Whether the conversation `key` would end something by taking the folder from this one, which no
+ * screen shows: an answer it still writes, or its agent at rest, whose commands end with it. The
+ * switch to another tool of one dock ends a turn all the same: the person made it there.
+ */
+function goesOnAway(panel: KeptPanel, key: string): boolean {
+  if (panel.seated || panel.readOnly) return false;
+  return panel.busy ? keptAway(panel) && !sameDock(panel.key, panel.props.runtimeId, key) : panel.agentUp;
+}
+
+/**
  * Whether a panel stays once its screen is gone. A turn waiting on its card runs nothing until the
- * person answers it, so it waits whatever `parksTurns` says.
+ * person answers it, so it waits whatever `parksTurns` says. One at rest stays until its session has
+ * ended its agent, which it does at once unless a command the agent started still runs.
  */
 function keptAway(panel: KeptPanel): boolean {
-  return panel.held || panel.withdraw !== null || mayRunAway(panel) || (panel.busy && panel.waiting);
+  return panel.held || panel.withdraw !== null || mayRunAway(panel) || (panel.busy ? panel.waiting : panel.agentUp);
+}
+
+/** Drops a panel no screen shows once nothing keeps it. */
+function dropUnkept(key: string) {
+  const panel = panels.find((candidate) => candidate.key === key);
+  if (!panel || panel.seated || keptAway(panel)) return;
+  panel.node.remove();
+  publish(panels.filter((candidate) => candidate !== panel));
 }
 
 function prune() {
@@ -226,15 +253,22 @@ function readsOnly(panel: KeptPanel): boolean {
 
 /** Whether the panel ends as the conversation `key` starts its session. */
 function isRival(panel: KeptPanel, key: string, props: AcpChatPanelProps): boolean {
-  return props.sessionEnabled !== false && panel.key !== key && !panel.seated && !readsOnly(panel) && !holdsFolder(panel)
-    && (!panel.busy || panel.props.vaultRoot === props.vaultRoot);
+  return props.sessionEnabled !== false && panel.key !== key && !panel.seated && !readsOnly(panel) && !holdsFolder(panel) && !goesOnAway(panel, key)
+    && (panel.props.vaultRoot === props.vaultRoot || !panel.busy);
 }
 
-function withoutRivals(key: string, props: AcpChatPanelProps): readonly KeptPanel[] {
-  const rest = panels.filter((panel) => !isRival(panel, key, props));
-  if (rest.length === panels.length) return panels;
-  for (const panel of panels) if (!rest.includes(panel)) panel.node.remove();
-  return rest;
+/** An answer that finished out of sight waits for the person no longer, once they open another conversation. */
+function letGo(panel: KeptPanel, key: string): KeptPanel {
+  const lets = panel.key !== key && !panel.seated && panel.held && !panel.busy && panel.withdraw === null;
+  return lets ? { ...panel, held: false } : panel;
+}
+
+/** `opened`: the person opened the conversation, though it may have to wait for the folder. */
+function withoutRivals(key: string, props: AcpChatPanelProps, opened = props.sessionEnabled !== false): readonly KeptPanel[] {
+  const gone = panels.filter((panel) => isRival(panel, key, props));
+  for (const panel of gone) panel.node.remove();
+  const rest = panels.filter((panel) => !gone.includes(panel));
+  return opened ? rest.map((panel) => letGo(panel, key)) : rest;
 }
 
 const asksOf = (props: AcpChatPanelProps) => props.openingRequest?.nonce ?? null;
@@ -251,7 +285,7 @@ function handOver({ answering, picked }: KeptPanel, runtimeId: string | null, as
   else if (!request?.saysEnded) sayNotSent?.(named, 'cutOff');
 }
 
-/** The turns that end as this conversation starts are handed over within its dock, and said to have ended elsewhere. */
+/** The turns that end as this conversation starts are handed over within its dock, and said to have closed elsewhere. */
 function settleEndedTurns(key: string, props: AcpChatPanelProps) {
   const ended = panels.filter((panel) => panel.key !== key && !panel.seated && panel.busy && panel.answering !== null
     && (isRival(panel, key, props) || (!keptAway(panel) && sameDock(panel.key, panel.props.runtimeId, key))));
@@ -259,7 +293,7 @@ function settleEndedTurns(key: string, props: AcpChatPanelProps) {
   publish(panels.map((panel) => (ended.includes(panel) ? { ...panel, answering: null } : panel)));
   for (const panel of ended) {
     if (sameDock(panel.key, panel.props.runtimeId, key)) handOver(panel, props.runtimeId, asksOf(props));
-    else if (panel.answering) sayNotSent?.(panel.answering.named, keptAway(panel) ? 'displaced' : 'closed');
+    else if (panel.answering) sayNotSent?.(panel.answering.named, 'closed');
   }
 }
 
@@ -335,9 +369,14 @@ function newPanel(key: string, props: AcpChatPanelProps, seated: boolean): KeptP
   node.className = 'contents';
   node.dataset.keptAgentPanel = key;
   return {
-    key, props, node, seated, busy: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, asks: asksOf(props), picked: null, held: false, isScreenOnShow: () => true, withdraw: null, left: null, handed: [], carried: null,
+    key, props, node, seated, busy: false, agentUp: false, staysFor: null, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, asks: asksOf(props), picked: null, held: false, isScreenOnShow: () => true, withdraw: null, left: null, handed: [], carried: null,
     broke: null, round: 0,
   };
+}
+
+/** Whether its screen was left with the conversation at rest: nothing there waits to be read or sent. */
+export function leftAtRest(panel: KeptPanel): boolean {
+  return !panel.seated && !panel.held && !panel.busy;
 }
 
 export function awayProps(props: AcpChatPanelProps): AcpChatPanelProps {
@@ -346,14 +385,43 @@ export function awayProps(props: AcpChatPanelProps): AcpChatPanelProps {
   return away;
 }
 
-/** Another conversation's turn holding this folder; a newcomer for it starts nothing until it ends. */
+/**
+ * Another conversation that holds this folder; a newcomer for it starts nothing until it lets go. One
+ * at rest holds it only against a newcomer with no agent of its own yet. An empty `key` names a panel
+ * the keeper does not hold, which runs beside what goes on out of sight.
+ */
 export function folderHolder(key: string, vaultRoot: string | null): KeptPanel | null {
   if (!vaultRoot) return null;
-  return panels.find((panel) => panel.key !== key && holdsFolder(panel) && panel.props.vaultRoot === vaultRoot) ?? null;
+  const started = panels.some((panel) => panel.key === key && panel.agentUp);
+  return panels.find((panel) => panel.key !== key && panel.props.vaultRoot === vaultRoot
+    && (holdsFolder(panel) || (key !== '' && goesOnAway(panel, key) && (panel.busy || !started)))) ?? null;
 }
 
-export function keptAwayRuntimeId(): string | null {
-  return panels.find((panel) => !panel.seated)?.props.runtimeId ?? null;
+/** What a panel shows of the conversation that holds its folder; null when that one cannot be ended from it. */
+export function folderBusyOf(holder: KeptPanel | null): FolderBusy | null {
+  if (!holder) return null;
+  const screen = chatScreenOf(holder.props.askDoor);
+  if (!holder.busy && holder.withdraw === null) {
+    const { staysFor } = holder;
+    return { work: staysFor?.work ?? null, commands: staysFor?.commands ?? [], screen, stop: () => staysFor?.end(), look: staysFor?.look };
+  }
+  return holder.stop ? { work: holder.waiting ? 'waiting' : 'working', commands: [], screen, stop: holder.stop } : null;
+}
+
+/**
+ * The props of a panel as the folder now stands: while another conversation holds that, it starts
+ * nothing and its Stop is that one's. Asked for at each draw and never kept, so no panel waits on.
+ */
+export function heldProps(key: string, props: AcpChatPanelProps): AcpChatPanelProps {
+  const folderBusy = folderBusyOf(folderHolder(key, props.vaultRoot));
+  return folderBusy ? { ...props, sessionEnabled: false, folderBusy } : props;
+}
+
+/** The tool of the conversation `folder` keeps out of sight: the one that asks, before one at work, before one at rest. */
+export function keptAwayRuntimeId(folder: string): string | null {
+  const away = panels.filter((panel) => !panel.seated && panel.props.vaultRoot === folder);
+  const kept = away.find((panel) => panel.waiting) ?? away.find((panel) => panel.busy) ?? away[0];
+  return kept?.props.runtimeId ?? null;
 }
 
 /** Presses the Stop of the turn the conversation runs, on screen or away. */
@@ -386,12 +454,13 @@ export const keptPanels = {
     if (element) for (const panel of panels) if (!panel.seated) element.appendChild(panel.node);
   },
   seat(key: string, screenProps: AcpChatPanelProps, isScreenOnShow: () => boolean = () => true): HTMLDivElement {
-    settleEndedTurns(key, screenProps);
+    const heldNow = heldProps(key, screenProps);
+    settleEndedTurns(key, heldNow);
     ownRequest(key, screenProps);
     replaceCarried(key, screenProps);
     const props = withoutSpent(screenProps);
     const carried = carriedOver(key, props);
-    const rest = withoutRivals(key, props);
+    const rest = withoutRivals(key, heldNow, screenProps.sessionEnabled !== false);
     const found = rest.find((panel) => panel.key === key);
     if (found) {
       const own = { ...found, carried: carried ?? found.carried };
@@ -504,10 +573,11 @@ export const keptPanels = {
     publish(panels.filter((candidate) => candidate !== panel));
   },
   update(key: string, screenProps: AcpChatPanelProps) {
-    settleEndedTurns(key, screenProps);
+    const heldNow = heldProps(key, screenProps);
+    settleEndedTurns(key, heldNow);
     replaceCarried(key, screenProps);
     const props = withoutSpent(screenProps);
-    const rest = withoutRivals(key, props);
+    const rest = withoutRivals(key, heldNow, screenProps.sessionEnabled !== false);
     publish(rest.map((panel) => (panel.key === key ? { ...panel, ...rebuiltFor(panel, props), props: propsFor(panel, props), asks: asksOf(screenProps) } : panel)));
   },
   leave(key: string) {
@@ -560,6 +630,18 @@ export const keptPanels = {
         }
       };
       busyReporters.set(key, reporter);
+    }
+    return reporter;
+  },
+  /** Hears the conversation's agent program start and end, and why it stays once its screen was left. */
+  agentReporter(key: string) {
+    let reporter = agentReporters.get(key);
+    if (!reporter) {
+      reporter = (agentUp, staysFor = null) => {
+        patch(key, { agentUp, staysFor });
+        dropUnkept(key);
+      };
+      agentReporters.set(key, reporter);
     }
     return reporter;
   },
@@ -729,7 +811,7 @@ export const keptPanels = {
     } else if (request && !openingLedger.isSpent(request.nonce)) {
       panel.props.onOpeningRequestUnsent?.(request.nonce, true);
     }
-    patch(key, { broke: { nonce: request?.nonce ?? null }, busy: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, held: false, withdraw: null, left: null,
+    patch(key, { broke: { nonce: request?.nonce ?? null }, busy: false, agentUp: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, held: false, withdraw: null, left: null,
       handed: typed && !panel.left ? [...panel.handed, { held: typed.held, told: false }] : panel.handed });
     if (panel.left && request) openingLedger.spend(request.nonce);
     prune();

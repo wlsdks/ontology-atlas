@@ -14,6 +14,7 @@ What these files are and how to write one: [README.md](README.md).
 
 - [A change takes as few CI machines as its work needs](checks/a-change-takes-as-few-machines-as-it-needs.md): estimated over 21 past runs: 17 machine minutes instead of 26 (median); measured on runs of nearly every test: 22 to 25 instead of 28 to 31, and a longer wait (2026-12-24)
 - [A changed test must give the same answer three times](checks/a-changed-test-gives-one-answer-three-times.md): in 44 merged pull requests it would have stopped 3; of 11 known unsteady tests, run as they stood before their repair, it stops 1 and names 4 more (2026-12-24)
+- [A changed text starts the tests that show it](checks/a-changed-text-starts-the-tests-that-show-it.md): calculated: one edited text file in English starts 1.2 machine minutes of tests on average instead of 4.7 (2026-12-25)
 - [A check fails only for the change itself](checks/a-check-fails-only-for-the-change-itself.md): expected: the 12 red runs these two rules caused in 4.5 days no longer happen; not measured yet (2026-12-24)
 - [A change that only edits comments runs no tests](checks/a-comment-change-runs-no-tests.md): one branch's check went from 7,284 s to 193 s (2026-10-09)
 - [A documentation commit copies only what its check reads](checks/a-commit-copies-only-what-its-check-reads.md): the commit check went from 8.7-12.7 s to 3.0-6.1 s (2026-12-22)
@@ -29,6 +30,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A passed check prints one line, a failed one its cause](checks/a-passed-step-prints-one-line.md): a run that printed 1.3 MB prints 3.6 KB when one step fails (2026-12-19)
 - [A path CI cannot place is named before the push](checks/a-path-ci-cannot-place-is-named-before-the-push.md): not measured; it would have caught the one landing train this defect failed, with a test that runs in about 5 s (2026-12-21)
 - [A pull request builds a helper program only when it changes one](checks/a-program-is-built-once-for-the-same-sources.md): expected, from replaying 301 past runs: test jobs wait 10.6 h instead of 14.8 h; not measured in CI yet (2026-12-24)
+- [A pull request builds its helper program once and copies less history](checks/a-pull-request-prepares-once.md): estimated from 15 pull request heads: 159 s of machine time less for each; not measured after the change (2026-12-25)
 - [A save in the source leaves a running browser test alone](checks/a-save-leaves-a-running-browser-test-alone.md): under steady saves a test failed 3 of 3 times, and now passes 3 of 3 (2026-12-22)
 - [A screen test gets a new page, not a new worker](checks/a-screen-test-gets-a-page-not-a-new-worker.md): screen tests take about half the processor work: 1,658 before and 825 after, in thousand million instructions, on 158 files (2026-12-25)
 - [A check that stops answering is ended and named](checks/a-silent-step-is-ended-and-named.md): a hang met 2 times in 180,000 runs became 0 in 240,000 (2026-12-19)
@@ -82,6 +84,7 @@ What these files are and how to write one: [README.md](README.md).
 - [The stand-in for the app answers browser tests at once](checks/the-faked-app-answers-at-once.md): 576 browser tests went from 1,608 s to 1,315 s (2026-12-12)
 - [The Mac's graphics chip draws for browser tests](checks/the-graphics-chip-draws-for-browser-tests.md): processor time of six map specs fell from 326 s to 228 and 213 s (2026-12-19)
 - [A new worktree no longer floods the Mac's file notices](checks/the-mac-s-file-notices-fell-behind.md): a new worktree makes 156 to 211 thousand file changes, from 1,155 to 1,431 thousand; why the service grew to 47 GB is not known (2026-12-24)
+- [A change that leaves the helper program as it was starts none of its tests](checks/the-same-helper-program-starts-no-tests.md): calculated: a setting for development builds starts under a second of tests instead of 5.1 machine minutes (2026-12-25)
 - [A browser test run builds the site only when something in it changed](checks/the-website-is-built-once-for-many-tests.md): a repeated build went from 47 s to 0.5 s (2026-10-09)
 - [Tests that measure time run only when somebody asks for them](checks/timing-tests-run-when-named.md): a test that failed two times in four with nothing wrong no longer stops a local run (2026-12-19)
 - [The build checks types with the native compiler](checks/types-are-checked-by-the-native-compiler.md): a repeated build went from 69 to 162 s to 9 to 12 s (2026-11-18)

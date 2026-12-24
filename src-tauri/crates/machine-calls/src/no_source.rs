@@ -32,3 +32,7 @@ pub(crate) const fn on_terminal(_: u32) -> Vec<u32> {
 pub(crate) const fn login_parent(_pid: u32) -> Option<u32> {
     None
 }
+
+pub(crate) const fn leads_session(_pid: u32) -> bool {
+    false
+}

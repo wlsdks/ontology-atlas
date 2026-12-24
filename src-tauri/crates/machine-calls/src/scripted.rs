@@ -54,6 +54,7 @@ struct Script {
     answer: Result<Vec<Scripted>, Unlisted>,
     gone: Vec<ProcessKey>,
     uncollected: Vec<ProcessKey>,
+    session_leaders: Vec<u32>,
     uses: HashMap<u32, ScriptedUse>,
     terminals: Vec<(u32, u32)>,
     computer: Result<ComputerUse, Unmeasured>,
@@ -110,6 +111,7 @@ impl ScriptedProcesses {
             answer,
             gone: Vec::new(),
             uncollected: Vec::new(),
+            session_leaders: Vec::new(),
             uses: HashMap::new(),
             terminals: Vec::new(),
             computer: Ok(Self::AT_REST),
@@ -135,6 +137,11 @@ impl ScriptedProcesses {
     /// `process` ends and its parent has not waited for it.
     pub fn exit_uncollected(&self, process: ProcessKey) {
         self.script().uncollected.push(process);
+    }
+
+    /// `pid` started a session of its own.
+    pub fn starts_a_session(&self, pid: u32) {
+        self.script().session_leaders.push(pid);
     }
 
     pub fn end(&self, process: ProcessKey) {
@@ -287,6 +294,11 @@ impl Processes for ScriptedProcesses {
         let script = self.script();
         let on = script.terminals.iter().filter(|(_, on)| *on == device);
         on.map(|(pid, _)| *pid).collect()
+    }
+
+    fn leads_session(&self, pid: u32) -> bool {
+        let script = self.script();
+        script.still_running(pid).is_some() && script.session_leaders.contains(&pid)
     }
 
     fn is_there(&self, process: ProcessKey) -> bool {

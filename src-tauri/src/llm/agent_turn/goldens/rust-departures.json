@@ -1001,6 +1001,12 @@
       "reason": "The folder the server starts in is no longer its repository, so `rootPath` names the default the other tools name.",
       "from": "Repository root to analyze. Defaults to the MCP server cwd.",
       "to": "Repository root to analyze. Defaults to the active repository root."
+    },
+    {
+      "tool": "infer_imports",
+      "reason": "An import scan reads up to its limit by default and counts the source files past it.",
+      "from": "Default 5000, to avoid pathological monorepos.",
+      "to": "Default 50000, to avoid pathological monorepos; coverage.limitations counts files past it."
     }
   ],
   "toolSchemas": [

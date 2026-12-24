@@ -160,7 +160,7 @@ beforeEach(async () => {
   native.answer = answer;
 });
 afterEach(async () => {
-  resetPanelHarness();
+  await resetPanelHarness();
   await rm(root, { recursive: true, force: true });
 });
 

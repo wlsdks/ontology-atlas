@@ -35,6 +35,9 @@ const CONFIRM_ROWS: Record<string, { row: string }> = {
   "src/views/work-status/ui/work/HeadQuestion.tsx": {
     row: "End a task or close its terminal while a program runs there — the question over the task's head, beside Keep working.",
   },
+  "src/widgets/acp-chat-panel/ui/chat-panel/LeaveConversationQuestion.tsx": {
+    row: "End an agent's work — the question New chat, a past chat or a run's request opens while it works, waits or left a command running, beside Keep this chat.",
+  },
   "src/widgets/git-repository/ui/pane/DiscardQuestion.tsx": {
     row: "Discard a change nothing can keep — the question under the file's heading, opened by its Discard, beside Cancel.",
   },

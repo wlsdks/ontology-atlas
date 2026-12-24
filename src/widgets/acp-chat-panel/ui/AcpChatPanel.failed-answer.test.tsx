@@ -33,8 +33,8 @@ function answerNative(signIn: () => Promise<string>, repair: () => Promise<unkno
   };
 }
 
-afterEach(() => {
-  resetPanelHarness();
+afterEach(async () => {
+  await resetPanelHarness();
   keptPanels.reset();
   native.invoke = null;
   calls.length = 0;

@@ -24,7 +24,19 @@ function Breakable({ text }: { text: string }) {
   ));
 }
 
-function AtlasAnswer({ ask, question, actions, seeCommits }: { ask: AtlasAsk; question: string; actions: MonitorActions; seeCommits: ReactNode }) {
+/** Where a request is answered that this page has no button for, and the folder it is about. */
+function AnswerWhere({ where, folder, narrow }: { where: string | null; folder: string | null; narrow: boolean }) {
+  return (
+    <div data-testid="running-ask-where" className="mt-1.5 grid text-body leading-body text-[color:var(--color-text-secondary)]">
+      {where ? <p className="truncate">{where}</p> : null}
+      {/* A narrow list has no room for its last two folders in one line, so all of it stands on several. */}
+      {folder && narrow ? <p className="break-all font-mono">{homeShort(folder)}</p> : null}
+      {folder && !narrow ? <FolderPath path={folder} className="text-[color:var(--color-text-tertiary)]" /> : null}
+    </div>
+  );
+}
+
+function AtlasAnswer({ ask, question, actions, narrow, seeCommits }: { ask: AtlasAsk; question: string; actions: MonitorActions; narrow: boolean; seeCommits: ReactNode }) {
   const t = useTranslations('workStatus.ask');
   const card = useTranslations('acpChat.permission');
   const answerSaid = useAnswerSaid();
@@ -40,6 +52,7 @@ function AtlasAnswer({ ask, question, actions, seeCommits }: { ask: AtlasAsk; qu
   const unanswered = ask.choices.length > 0 && (answer === null || answer.response === 'failed');
   // Allow approves only what the card shows whole; what it cannot fit is answered there.
   const canAnswer = unanswered && !hidesPart;
+  const answeredThere = !canAnswer && (answer === null || answer.response === 'failed');
   const { ref, press, restart } = useAnswerGuard(JSON.stringify([ask.waitKey, question, shown, consequence]));
   useEffect(() => {
     if (!canAnswer || !claimFocus(ask.waitKey)) return;
@@ -53,7 +66,8 @@ function AtlasAnswer({ ask, question, actions, seeCommits }: { ask: AtlasAsk; qu
         <Breakable text={shown} />
       </code>
       {consequence ? <p data-testid="running-ask-consequence" className="mt-1.5 truncate text-body leading-body text-[color:var(--color-text-secondary)]">{consequence}</p> : null}
-      <div ref={ref} className="mt-3.5 flex h-8 items-center gap-2 text-body leading-body">
+      {answeredThere && !ask.openThere ? <AnswerWhere where={t('openFolder')} folder={ask.folder} narrow={narrow} /> : null}
+      <div ref={ref} className="mt-3.5 flex h-8 items-center gap-2 text-body leading-body empty:hidden">
         {canAnswer ? (
           <>
             <Button size="sm" variant="primary" data-testid="running-ask-allow" className={BUTTON_CLASS} {...press(() => actions.onAnswer(ask.waitKey, 'allow_once'))}>
@@ -63,7 +77,7 @@ function AtlasAnswer({ ask, question, actions, seeCommits }: { ask: AtlasAsk; qu
               {card('reject')}
             </Button>
           </>
-        ) : answer === null || answer.response === 'failed' ? (
+        ) : answeredThere && ask.openThere ? (
           <>
             <Button size="sm" variant="ghost" data-testid="running-ask-open-there" className={`flex-none ${BUTTON_CLASS} bg-[color:var(--color-overlay-3)]`} onClick={() => actions.onOpenThere(ask.waitKey)}>
               {t('openThere')}
@@ -105,11 +119,7 @@ function OutsideAnswer({ ask, question, narrow }: { ask: OutsideAsk; question: s
   return (
     <>
       {shown ? <code data-testid="running-ask-command" className={`line-clamp-2 ${COMMAND_CLASS}`} title={ask.step?.step.line.full ?? shown}><Breakable text={shown} /></code> : null}
-      <div data-testid="running-ask-where" className="mt-1.5 grid text-body leading-body text-[color:var(--color-text-secondary)]">
-        {question === where ? null : <p className="truncate">{where}</p>}
-        {/* No room for its last two folders in one line, so all of it stands on several. */}
-        {narrow ? <p className="break-all font-mono">{homeShort(ask.folder)}</p> : <FolderPath path={ask.folder} className="text-[color:var(--color-text-tertiary)]" />}
-      </div>
+      <AnswerWhere where={question === where ? null : where} folder={ask.folder} narrow={narrow} />
     </>
   );
 }
@@ -133,7 +143,7 @@ export function WaitCard({ ask, actions, seeCommits, narrow = false, onAnswerThe
     <div className={cn('pb-4.5 pl-3', isKnown && 'pt-2.5', narrow ? 'pr-1.5' : 'pr-3')}>
       {isKnown ? <p data-testid="running-ask-question" className={cn('font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]', narrow ? 'line-clamp-4 text-body-lg leading-body-lg' : 'line-clamp-2 text-title leading-title tracking-title')} title={question}>{question}</p> : null}
       {ask.kind === 'atlas' ? (
-        <AtlasAnswer ask={ask} question={question} actions={actions} seeCommits={seeCommits} />
+        <AtlasAnswer narrow={narrow} ask={ask} question={question} actions={actions} seeCommits={seeCommits} />
       ) : onAnswerThere ? (
         <TerminalAnswer ask={ask} onAnswerThere={onAnswerThere} seeCommits={seeCommits} />
       ) : (

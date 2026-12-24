@@ -6,13 +6,16 @@ export const AGENT_ACTIVITY_RELATIVE_PATH = '.ontology-atlas/agent-activity.json
 export type AgentActivityStatus =
   | Exclude<HeartbeatRead, { kind: 'written' }>
   | { kind: 'unreadable' }
-  /** `stale`: its time was up when it was read, so it says nothing of now. */
+  /** `stale`: its time was up when it was read, or the app that wrote it has closed, so it says nothing of now. */
   | { kind: 'written'; heartbeat: Heartbeat; stale: boolean };
 
 export const NO_AGENT_ACTIVITY: AgentActivityStatus = Object.freeze({ kind: 'absent' });
 
-export function agentActivityStatusOf(told: HeartbeatRead | { kind: 'unreadable' }, nowMs = Date.now()): AgentActivityStatus {
-  return told.kind === 'written' ? { ...told, stale: nowMs > Date.parse(told.heartbeat.staleAt) } : told;
+export function agentActivityStatusOf(told: HeartbeatRead | { kind: 'unreadable' }, nowMs = Date.now(), appStartedMs = performance.timeOrigin): AgentActivityStatus {
+  if (told.kind !== 'written') return told;
+  const { byAtlas, updatedAt, staleAt } = told.heartbeat;
+  const writtenByClosedApp = byAtlas && Date.parse(updatedAt) < appStartedMs;
+  return { ...told, stale: writtenByClosedApp || nowMs > Date.parse(staleAt) };
 }
 
 /** The heartbeat while it says something of now. */

@@ -242,6 +242,14 @@ test('main plan retains the exhaustive Playwright sweep', () => {
   ]);
 });
 
+test('a pull request, focused or full, names the vault nodes its change may leave stale', () => {
+  for (const file of ['src/shared/lib/cn.ts', 'package.json']) {
+    const at = (eventName, base) => commandsForLane({ lane: 'gates', plan: buildImpactPlan({ files: [file] }), base, eventName });
+    assert.ok(at('pull_request', 'abc').includes("pnpm vault:freshness -- --base='abc'"), file);
+    assert.ok(!at('repository_dispatch', 'abc').some((command) => command.startsWith('pnpm vault:freshness')), file);
+  }
+});
+
 test('a full self-verifying PR still runs the decision ledger gate', () => {
   const plan = buildImpactPlan({ files: ['scripts/ci/run-ci-lane.mjs'] });
   const commands = commandsForLane({

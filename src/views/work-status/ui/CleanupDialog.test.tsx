@@ -62,8 +62,8 @@ describe('CleanupDialog', () => {
   it('the first press shows the plan, its kept groups, and Cancel holds the focus', () => {
     const planned = plan(3);
     const dialog = show({ ...IDLE_CLEANUP, phase: 'confirm', open: true, plan: planned, rows: rowsOf(planned) });
-    expect(dialog).toHaveTextContent('Remove what is already in main?');
-    expect(dialog).toHaveTextContent('found 3 worktrees and branches whose last commit main already holds');
+    expect(dialog).toHaveTextContent('Remove what is already in origin/main?');
+    expect(dialog).toHaveTextContent('found 3 worktrees and branches whose last commit origin/main already holds');
     expect(screen.getByTestId('cleanup-confirm')).toHaveTextContent('Remove 3');
     expect(screen.getByTestId('cleanup-cancel')).toHaveFocus();
     expect(within(screen.getByTestId('cleanup-rows')).getAllByText('Waiting')).toHaveLength(3);
@@ -117,7 +117,7 @@ describe('CleanupDialog', () => {
     expect(screen.getByTestId('cleanup-rows')).toHaveTextContent('Changed after Atlas checked it');
     const groups = screen.getByTestId('cleanup-kept');
     expect(groups.querySelectorAll('[data-kept-group]')).toHaveLength(3);
-    expect(groups).toHaveTextContent('In integration/lens, which is not in main yet2');
+    expect(groups).toHaveTextContent('In integration/lens, which is not in origin/main yet2');
     expect(groups).toHaveTextContent('A terminal is open in its folder. Close it, then clean up again.');
     expect(groups).toHaveTextContent('Holds ignored files your main checkout does not have: notes');
     expect(screen.getByTestId('cleanup-put-back')).toBeInTheDocument();

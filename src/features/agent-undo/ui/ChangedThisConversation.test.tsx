@@ -100,7 +100,7 @@ describe('Changed this conversation', () => {
     expect(screen.getAllByTestId('agent-undo-file').map((row) => row.textContent)).toEqual(['Addedwiki/a.md', 'Addedwiki/b.md', 'Addedwiki/c.md', 'Addedwiki/d.md']);
   });
 
-  it('undoes this request newest first, stops at the first refusal and counts what still stands', async () => {
+  it('undoes this request newest first, past the file the person edited, and names only that one', async () => {
     const first = group('0', 1, ['wiki/before.md']);
     const own = [group('1', 2, ['wiki/a.md']), group('2', 2, ['wiki/b.md']), group('3', 2, ['wiki/c.md'])];
     const { store, undo } = await afterRequest([first], [first, ...own]);
@@ -111,14 +111,14 @@ describe('Changed this conversation', () => {
     });
     fireEvent.click(await screen.findByTestId('agent-undo-request-button'));
     expect(await screen.findByTestId('agent-undo-refused')).toHaveTextContent('Not undone: wiki/b.md.');
-    expect(undo.mock.calls).toEqual([['3'], ['2']]);
-    expect(screen.getByTestId('agent-undo-saved')).toHaveTextContent('2 files, saved');
-    expect(screen.getByTestId('agent-undo-request-button')).toHaveTextContent('Undo 2');
-    expect(screen.getAllByTestId('agent-undo-file').map((row) => row.dataset.undone)).toEqual(['false', 'false', 'true']);
+    expect(undo.mock.calls).toEqual([['3'], ['2'], ['1']]);
+    expect(screen.getByTestId('agent-undo-saved')).toHaveTextContent('1 file, saved');
+    expect(screen.getByTestId('agent-undo-request-button')).toHaveTextContent('Undo 1');
+    expect(screen.getAllByTestId('agent-undo-file').map((row) => row.dataset.undone)).toEqual(['true', 'false', 'true']);
 
     // The box closes although the refusal was not answered: closing confirms nothing.
     fireEvent.click(screen.getByTestId('agent-undo-fold'));
-    expect(screen.getByTestId('agent-undo-saved-line')).toHaveTextContent('3 files saved');
+    expect(screen.getByTestId('agent-undo-saved-line')).toHaveTextContent('2 files saved');
   });
 
   it('offers the rest of a refused request when no earlier request has a row for it', async () => {
@@ -274,6 +274,14 @@ describe('Changed this conversation', () => {
     expect((await screen.findByTestId('agent-undo-cut-short')).textContent).toBe(en.agentUndo.cutShort);
     expect(screen.getAllByTestId('agent-undo-group')).toHaveLength(2);
     expect(screen.getByTestId('agent-undo-all')).toBeEnabled();
+  });
+
+  it('leaves the room to a running request, and says the app closed once it ends', async () => {
+    tauri.invoke.mockResolvedValue({ ...rename, cutShort: { changed: [] } });
+    const view = show(true);
+    expect(await screen.findByTestId('agent-undo-saved-line')).toBeInTheDocument();
+    view.rerender(box(false));
+    expect(await screen.findByTestId('agent-undo-cut-short')).toBeInTheDocument();
   });
 
   it('says what holds a write back, and never calls a later write or a letter case the person\'s edit', async () => {

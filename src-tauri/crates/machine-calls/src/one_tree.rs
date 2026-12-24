@@ -58,6 +58,10 @@ impl Processes for OneTree {
         KernelProcesses.on_terminal(device)
     }
 
+    fn leads_session(&self, pid: u32) -> bool {
+        KernelProcesses.leads_session(pid)
+    }
+
     fn is_there(&self, process: ProcessKey) -> bool {
         KernelProcesses.is_there(process)
     }
