@@ -39,6 +39,19 @@ describe('stepInputs', () => {
     });
   }));
 
+  it('holds the setup files the Vitest configuration names as text, and what they import', () => fixture({
+    ...BASE,
+    'vitest.config.ts': "export default { test: { globalSetup: ['./scripts/compose.mjs'], setupFiles: [] } };\n",
+    'scripts/compose.mjs': "import { join } from './join.mjs';\njoin();\n",
+    'scripts/join.mjs': 'export const join = () => {};\n',
+  }, (root) => {
+    const inputs = stepInputs('pnpm exec vitest run src/a.test.ts', { root });
+    assert.equal(inputs.scope, 'files');
+    for (const path of ['scripts/compose.mjs', 'scripts/join.mjs']) assert.ok(inputs.files.includes(path), path);
+    rmSync(join(root, 'scripts/compose.mjs'));
+    assert.deepEqual(stepInputs('pnpm exec vitest run src/a.test.ts', { root }), { cache: true, scope: 'tree' }, 'a setup file that is gone leaves the shape untold');
+  }));
+
   it('falls back to the whole tree when a source reaches the file system or an import does not resolve', () => fixture(BASE, (root) => {
     for (const command of ['pnpm exec vitest run src/fs.test.ts', 'pnpm exec vitest run src/lost.test.ts',
       'pnpm exec vitest run tests/contract/x.contract.test.ts', 'pnpm exec vitest related --run src/a.ts',
@@ -76,6 +89,14 @@ describe('stepKey', () => {
     assert.notEqual(key({ version: 'v25' }), first);
     writeFileSync(join(root, 'src/a.ts'), 'export const a = 2;\n');
     assert.notEqual(key(), first);
+  }));
+
+  it('changes with the packages that are installed, which a merge leaves behind the lockfile', () => fixture({ ...BASE, 'node_modules/.pnpm/lock.yaml': 'one\n' }, (root) => {
+    const command = 'pnpm exec vitest run src/a.test.ts';
+    const key = () => stepKey(command, stepInputs(command, { root }), { root });
+    const before = key();
+    writeFileSync(join(root, 'node_modules/.pnpm/lock.yaml'), 'two\n');
+    assert.notEqual(key(), before);
   }));
 
   it('keys a tree-scoped step on the tree and refuses one without it', () => fixture(BASE, (root) => {
