@@ -1,26 +1,17 @@
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { BaseSequencer } from 'vitest/node';
+
+import { readDurations } from './vitest-weights.mjs';
 
 /**
  * Splits a sharded Vitest sweep by measured seconds instead of file count: Vitest's own `--shard`
  * cuts equal counts by path hash, so shard times differ widely. Every shard sees the same file list
  * and weights, so each computes the same assignment and keeps only its own part.
  */
-export const DURATIONS = new URL('../data/vitest-file-durations.json', import.meta.url);
-
 /** `project:path` for a file, the key the durations file uses. */
 export function specKey(project, root, moduleId) {
   return `${project}:${relative(root, moduleId).replaceAll('\\', '/')}`;
-}
-
-function readDurations(url = DURATIONS) {
-  try {
-    const parsed = JSON.parse(readFileSync(url, 'utf8'));
-    return parsed && typeof parsed.files === 'object' && parsed.files ? parsed.files : {};
-  } catch {
-    return {};
-  }
 }
 
 /**

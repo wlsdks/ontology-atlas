@@ -41,7 +41,7 @@ function onePass({ runner, files, seed, index, passes, workers, root, env, deadl
   return new Promise((resolve) => {
     // A process group of its own, so the deadline also ends what a test started.
     const child = spawn(process.execPath, passCommand({ runner, files, seed, workers, results }), {
-      cwd: root, env: { ...env, FAIL_FIRST_RESULTS: results, ATLAS_PASSES_AT_ONCE: String(passes) }, stdio: ['ignore', 'pipe', 'pipe'], detached: true,
+      cwd: root, env: { ...env, FAIL_FIRST_RESULTS: results, ATLAS_RUNS_AT_ONCE: String(passes * (Number(env.ATLAS_RUNS_AT_ONCE) || 1)) }, stdio: ['ignore', 'pipe', 'pipe'], detached: true,
     });
     running.add(child);
     let output = '';

@@ -122,6 +122,14 @@ doctest = false
 # phone app loads, would triple what every build writes; there is no phone app.
 crate-type = ["rlib"]
 
+# The program only hands over to the library and holds no test. Its own test build would compile the
+# library a second time beside the library's tests, and so would a file in `tests/`: a test that needs
+# no part of the app lives in the crate it tests.
+[[bin]]
+name = "ontology-atlas"
+path = "src/main.rs"
+test = false
+
 [build-dependencies]
 tauri-build = { version = "2.8.1", features = [] }
 

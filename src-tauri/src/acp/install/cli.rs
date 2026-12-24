@@ -12,8 +12,8 @@ const INSTALLABLE_CLI: &[(&str, &str)] = &[
     ("codex-acp", "@openai/codex@0.148.0"),
     ("gemini", "@google/gemini-cli@0.74.1"),
     ("github-copilot-cli", "@github/copilot@1.0.129"),
-    ("grok-build", "@xai-official/grok@1.0.118"),
-    ("qwen-code", "@qwen-code/qwen-code@0.30.9"),
+    ("grok-build", "@xai-official/grok@1.0.119"),
+    ("qwen-code", "@qwen-code/qwen-code@0.31.1"),
 ];
 
 pub(crate) fn installable_package(runtime_id: &str) -> Option<&'static str> {
