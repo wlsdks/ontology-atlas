@@ -64,7 +64,7 @@ pub(crate) fn plainly_spelled(folder: PathBuf) -> PathBuf {
 }
 
 /// A repository that is itself called `atlas`, opened as it is: the folder above is not its code.
-fn is_code_itself(vault: &Path) -> bool {
+pub(super) fn is_code_itself(vault: &Path) -> bool {
     confined_files::VaultRoot::open(vault)
         .is_ok_and(|root| folder_answers::picked_folder::read_picked_folder(&root).is_code)
 }

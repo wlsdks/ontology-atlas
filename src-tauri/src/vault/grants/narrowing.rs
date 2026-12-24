@@ -12,6 +12,47 @@ use super::comparable;
 /// Links followed for one path, so a ring of them ends.
 const LINKS_FOLLOWED: usize = 40;
 
+/// A folder on the app's list, at its real place.
+#[derive(Debug, Clone)]
+pub(crate) struct ListedFolder {
+    pub(crate) place: PathBuf,
+    pub(crate) code: MapCode,
+}
+
+/// The code folders a map reads.
+#[derive(Debug, Clone)]
+pub(crate) enum MapCode {
+    Known(Vec<PathBuf>),
+    /// Its connections cannot be read now; `likely` is the project it was made in.
+    Unknown {
+        likely: Vec<PathBuf>,
+    },
+}
+
+impl MapCode {
+    pub(crate) fn likely(&self) -> &[PathBuf] {
+        match self {
+            Self::Known(code) | Self::Unknown { likely: code } => code,
+        }
+    }
+
+    fn reads_in(&self, root: &Path) -> bool {
+        self.likely().iter().any(|code| is_within(root, code))
+    }
+
+    fn may_read_in(&self, root: &Path) -> bool {
+        matches!(self, Self::Unknown { .. }) || self.reads_in(root)
+    }
+}
+
+/// Folders taken off the list, and those that stay on it. What a removal is told to take and what it
+/// takes are both answered here.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct TakenOff<'a> {
+    pub(crate) removed: &'a [ListedFolder],
+    pub(crate) staying: &'a [ListedFolder],
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct Narrowing {
     pub(super) taken: Vec<PathBuf>,
@@ -25,6 +66,14 @@ impl Narrowing {
         roots.retain(|root| !self.taken.contains(root));
         roots.extend(self.added.iter().cloned());
     }
+
+    /// What puts back what this changed.
+    pub(super) fn reversed(&self) -> Self {
+        Self {
+            taken: self.added.clone(),
+            added: self.taken.clone(),
+        }
+    }
 }
 
 /// Whether a root of `roots` grants `path`.
@@ -32,24 +81,64 @@ pub(super) fn covers<'a>(roots: impl IntoIterator<Item = &'a Path>, path: &Path)
     roots.into_iter().any(|root| is_within(root, path))
 }
 
-/// Takes every root above `removed` or at it out of `roots`, but one the person still lists.
-pub(super) fn narrowing<'a>(
-    roots: impl IntoIterator<Item = &'a Path>,
-    removed: &Path,
-    staying: &[PathBuf],
-) -> Narrowing {
-    let is_same = |one: &Path, other: &Path| comparable(one) == comparable(other);
-    let (taken, left): (Vec<&Path>, Vec<&Path>) = roots.into_iter().partition(|root| {
-        is_within(root, removed) && !staying.iter().any(|listed| is_same(listed, root))
-    });
-    let added = staying
-        .iter()
-        .filter(|root| covers(taken.iter().copied(), root) && !covers(left.iter().copied(), root))
-        .map(|root| comparable(root).to_path_buf())
-        .collect();
-    Narrowing {
-        taken: taken.into_iter().map(Path::to_path_buf).collect(),
-        added,
+impl TakenOff<'_> {
+    /// Takes every root out of `roots` that is above a removed folder or at it, or that only its map
+    /// read code from; but none the person still lists.
+    pub(super) fn vaults<'a>(&self, roots: impl IntoIterator<Item = &'a Path>) -> Narrowing {
+        let (taken, left): (Vec<&Path>, Vec<&Path>) = roots.into_iter().partition(|root| {
+            !self.is_listed_still(root) && (self.holds_a_removed(root) || self.is_code_let_go(root))
+        });
+        let added = self
+            .staying
+            .iter()
+            .map(|folder| comparable(&folder.place))
+            .filter(|place| {
+                covers(taken.iter().copied(), place) && !covers(left.iter().copied(), place)
+            })
+            .map(Path::to_path_buf)
+            .collect();
+        Narrowing {
+            taken: taken.into_iter().map(Path::to_path_buf).collect(),
+            added,
+        }
+    }
+
+    /// Takes every picked code folder out of `roots` that a removed map read and no other does. A map
+    /// that stays and cannot say what it reads keeps them all.
+    pub(super) fn sources<'a>(&self, roots: impl IntoIterator<Item = &'a Path>) -> Narrowing {
+        Narrowing {
+            taken: roots
+                .into_iter()
+                .filter(|root| !self.is_listed_still(root) && self.is_code_let_go(root))
+                .map(Path::to_path_buf)
+                .collect(),
+            added: Vec::new(),
+        }
+    }
+
+    pub(super) fn holds_a_removed(&self, root: &Path) -> bool {
+        self.leaving().any(|folder| is_within(root, &folder.place))
+    }
+
+    fn is_code_let_go(&self, root: &Path) -> bool {
+        self.leaving().any(|folder| folder.code.reads_in(root))
+            && !self
+                .staying
+                .iter()
+                .any(|folder| folder.code.may_read_in(root))
+    }
+
+    fn is_listed_still(&self, root: &Path) -> bool {
+        self.staying
+            .iter()
+            .any(|folder| comparable(&folder.place) == comparable(root))
+    }
+
+    /// The removed folders, but one that another row lists by another name.
+    fn leaving(&self) -> impl Iterator<Item = &ListedFolder> {
+        self.removed
+            .iter()
+            .filter(|folder| !self.is_listed_still(&folder.place))
     }
 }
 

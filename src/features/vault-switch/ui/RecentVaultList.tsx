@@ -18,11 +18,12 @@ import { useRecentVaultReachability } from '../model/use-recent-vault-reachabili
 import { useFoldedFolders } from '../model/use-folded-folders';
 import { folderCountsLabel } from './folder-counts-label';
 import { FolderPathLine } from './FolderPathLine';
-import { ForgetFolderButton } from './ForgetFolderButton';
+import { ForgetFolderButton, ForgetFolderQuestion } from './ForgetFolderButton';
 import { MissingFolderGroup } from './MissingFolderGroup';
 import { ShowAllFolders } from './ShowAllFolders';
 import { useForgetMissing } from './use-forget-missing';
-import { useStayingMapsNote } from '../model/use-staying-maps-note';
+import { useRemovalNote, type TellRemovals } from '../model/use-removal-notes';
+import { useArmedPress } from '@/shared/ui/controls/armed-chip';
 
 /**
  * The known folders, each stating what it holds and whether it opens: the first five, then Show all.
@@ -31,21 +32,19 @@ import { useStayingMapsNote } from '../model/use-staying-maps-note';
  */
 export function RecentVaultList({
   records,
-  leftOut,
   currentKey,
   busy,
   onOpen,
   onForget,
   onForgetAll,
   onLocate,
+  tellRemovals,
   emphasis = false,
   onReviewMissing,
   footnote,
   className,
 }: {
   records: ReadonlyArray<LocalFsHandleRecord>;
-  /** The open folder when `records` leaves it out: what a removal says beforehand counts it. */
-  leftOut?: LocalFsHandleRecord;
   /** Key of the folder the last session had open, so one row can be marked as such. */
   currentKey: string | null;
   busy: boolean;
@@ -55,6 +54,7 @@ export function RecentVaultList({
   onForgetAll?: (records: readonly LocalFsHandleRecord[]) => void;
   /** Opens the folder picker, so a row that cannot be pressed is still not a dead end. */
   onLocate?: () => void;
+  tellRemovals: TellRemovals;
   /** The chooser's one accent stroke; the rail switcher leaves it off. */
   emphasis?: boolean;
   /** Opens the review of the folders that are gone in a dialog the caller owns; without it the list owns one. */
@@ -73,7 +73,7 @@ export function RecentVaultList({
   const listRef = useRef<HTMLDivElement | null>(null);
   const rows = reachability ? buildRecentVaultRows({ records, reachability, currentKey }) : [];
   const { listed, missing } = partitionRecentVaultRows(rows);
-  const forgetNote = useStayingMapsNote(leftOut ? [...records, leftOut] : records);
+  const removalNote = useRemovalNote(tellRemovals);
   const { forgetMissing, forgetAllMissing } = useForgetMissing({ listRef, missingKeys: missing.map((row) => row.key), onForget, onForgetAll });
 
   const { scrollerRef, scrollerStyle, shown, fold } = useFoldedFolders(listed);
@@ -104,7 +104,7 @@ export function RecentVaultList({
               divided={index > 0}
               onOpen={onOpen}
               onForget={onForget}
-              forgetNote={forgetNote}
+              removalNote={removalNote}
               t={t}
             />
           ))}
@@ -127,6 +127,7 @@ export function RecentVaultList({
           onForget={forgetMissing}
           onForgetAll={forgetAllMissing}
           onLocate={onLocate}
+          tellRemovals={tellRemovals}
           t={t}
         />
       </div>
@@ -161,7 +162,7 @@ function RecentVaultRowView({
   divided,
   onOpen,
   onForget,
-  forgetNote,
+  removalNote,
   t,
 }: {
   row: RecentVaultRow;
@@ -172,7 +173,7 @@ function RecentVaultRowView({
   divided: boolean;
   onOpen: (record: LocalFsHandleRecord) => void;
   onForget: (record: LocalFsHandleRecord) => void;
-  forgetNote: (record: LocalFsHandleRecord) => string | null;
+  removalNote: ReturnType<typeof useRemovalNote>;
   t: ReturnType<typeof useTranslations>;
 }) {
   const age = computeEditAge(row.lastAccessedAt, nowMs);
@@ -184,6 +185,7 @@ function RecentVaultRowView({
     : null;
   const notice = noticeFor(row.reachability, t);
   const openable = canOpenReachability(row.reachability);
+  const forget = useArmedPress(() => onForget(row.record), () => removalNote(row.record));
   const KindIcon = row.kind ? KIND_ICON[row.kind] : HardDrive;
   /* The accessible name carries the facts, or a screen reader hears only the bare name. */
   const openAriaLabel = [
@@ -314,9 +316,10 @@ function RecentVaultRowView({
       {/* No forget on the current folder; laid over the corner so rows keep equal height, clear of the name via the row's action reserve. */}
       {row.isCurrent && openable ? null : (
       <div className="absolute right-2 top-2">
-        <ForgetFolderButton name={row.name} path={row.path} busy={busy} note={forgetNote(row.record)} onForget={() => onForget(row.record)} />
+        <ForgetFolderButton name={row.name} path={row.path} busy={busy} forget={forget} />
       </div>
       )}
+      <ForgetFolderQuestion forget={forget} className="pl-[3.25rem] pr-3" />
     </div>
   );
 }

@@ -131,6 +131,12 @@ describe('outside the app', () => {
 });
 
 describe('startOpenVault', () => {
+  it('names the pick that led to the folder', async () => {
+    const calls = installInvoke(() => ({ openId: 3, revision: 1 }));
+    await startOpenVault('/shop/atlas', () => undefined, '/shop');
+    expect(calls[0]).toMatchObject({ args: { rootPath: '/shop/atlas', picked: '/shop' } });
+  });
+
   it('names the folder and hands Rust the channel its messages arrive on', async () => {
     const calls = installInvoke(() => ({ openId: 3, revision: 1 }));
     const received: unknown[] = [];

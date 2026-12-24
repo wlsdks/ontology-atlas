@@ -1091,3 +1091,14 @@ pass the door (S10).
   a DOM, `domUnitFiles`, stays: it says what a file needs, not that it runs alone.
 - 2026-12-24: S32 is dropped, after a reading of it against the code. The places it had for the leaf
   modules stand in its entry, and the slice that needs one moves it. C4 had no slice; it is S06's now.
+- 2026-12-24: S29 part 3, as built. One operation, `vault_removals_told`, says what taking folders off
+  the list takes, by the code that takes it; the page's guess from the text of the paths is gone.
+  - The review's three faults have tests: the dialog of missing folders says what goes, a map at
+    `docs/ontology` is named and one whose nearer code folder or repository stays is not, and an undo
+    store loses every entry although one vanished.
+  - Three kinds of grants no row showed can no longer pile up: a pick turned down is never recorded,
+    a connected code folder goes with its last map, and Clear all empties both records.
+  - A second review found that a map which cannot say what it reads lost its code to another's
+    removal, and that opening a listed map by picking its project no longer recorded the project. The
+    first is a type now (`MapCode`), the second a value the page sends with the open.
+  - `vault_index_forget` takes no folder for Clear all, as the act still has no kind in the catalogue.

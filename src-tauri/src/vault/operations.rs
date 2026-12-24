@@ -13,5 +13,6 @@ act_door::operations! {
     fetch vault_agent_heartbeat::VaultAgentHeartbeat;
     fetch vault_finished_check::VaultFinishedCheck;
     fetch vault_rounds_ledger::VaultRoundsLedger;
+    fetch vault_removals_told::VaultRemovalsTold;
     fetch vault_sent_log::VaultSentLog;
 }

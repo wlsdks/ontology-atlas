@@ -231,6 +231,10 @@ export interface StubPathChange {
 }
 
 export interface DesktopRuntimeOptions {
+  /** What taking each folder, by its path, off the list takes with it; a folder left out takes nothing more. */
+  removalTakes?: Record<string, { maps?: string[]; codeFolders?: string[] }>;
+  /** Folders the app may read that no row shows, or `null` when it cannot tell; default 0. */
+  unlistedGrants?: number | null;
   /**
    * Milliseconds each native answer waits, 0 by default. `NATIVE_LATENCY_MS` for a spec whose
    * verdict depends on the frames between an ask and its answer; see its comment.
@@ -406,6 +410,8 @@ export async function installDesktopRailRuntime(
       writable?: boolean;
       folders?: Record<string, Record<string, string>>;
       ungrantedFolders?: string[];
+      removalTakes?: DesktopRuntimeOptions['removalTakes'];
+      unlistedGrants?: number | null;
       vaultPick: string | null;
       externalFiles?: Record<string, string | { bytes: number[] }>;
       binaryFiles?: Record<string, number[]>;
@@ -1042,6 +1048,15 @@ export async function installDesktopRailRuntime(
         vault_agent_heartbeat: ({ vaultPath }) => readRecord<HeartbeatRead>("vault_agent_heartbeat", vaultPath),
         vault_finished_check: ({ vaultPath }) => readRecord<FinishedCheckRead>("vault_finished_check", vaultPath),
         vault_rounds_ledger: ({ vaultPath }) => readRecord<RoundsLedger>("vault_rounds_ledger", vaultPath),
+        vault_removals_told: ({ removals }) => {
+          const takes = input.removalTakes ?? {};
+          const unionOf = (removed: string[], field: "maps" | "codeFolders") => [...new Set(removed.flatMap((path) => takes[path]?.[field] ?? []))].filter((path) => !removed.includes(path));
+          return {
+            removals: removals.map((removed) => ({ maps: unionOf(removed, "maps"), codeFolders: unionOf(removed, "codeFolders"), unchecked: false })),
+            unlisted: input.unlistedGrants === undefined ? 0 : input.unlistedGrants,
+            undoLeft: false,
+          };
+        },
         vault_sent_log: ({ vaultPath }) => readLog<SentLog>("vault_sent_log", vaultPath, AUDIT, { rows: [], total: 0, newer: 0, damaged: 0 }),
       };
 
@@ -1590,6 +1605,8 @@ export async function installDesktopRailRuntime(
       models: options.models,
       writable: options.writable,
       folders: options.folders,
+      removalTakes: options.removalTakes,
+      unlistedGrants: options.unlistedGrants,
       ungrantedFolders: options.ungrantedFolders ? [...options.ungrantedFolders] : undefined,
       vaultPick: options.vaultPick === undefined ? DESKTOP_VAULT_ROOT : options.vaultPick,
       externalFiles,

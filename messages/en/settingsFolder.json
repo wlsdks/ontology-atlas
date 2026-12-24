@@ -24,7 +24,10 @@
   "documentsCtaStatic": "Get started",
   "recentForget": "Remove from list",
   "recentForgetArmed": "Press again to remove, with the agent's undo history",
-  "recentForgetMapsStay": "{count, plural, one {{names} stays, but you may have to choose its code folder again for Atlas to read the code.} other {{names} stay, but you may have to choose their code folders again for Atlas to read the code.}}",
+  "recentForgetMapsStay": "{count, plural, one {{names} stays on the list, but after a restart Atlas can no longer read its code until you choose the code folder again.} other {{names} stay on the list, but after a restart Atlas can no longer read their code until you choose the code folders again.}}",
+  "recentForgetCodeToo": "After a restart Atlas can no longer read the code in {names}, which no other listed map uses.",
+  "recentForgetChecking": "Checking what goes with it…",
+  "recentForgetUnchecked": "Atlas could not check whether a map that stays loses its code.",
   "keywords": {
     "folder": "folder open change switch location",
     "path": "path location finder copy",

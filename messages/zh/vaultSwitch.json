@@ -117,6 +117,9 @@
   "forgetFailed": "无法将 {name} 从列表中移除，请重试。",
   "forgetNewer": "文件夹列表由较新的 Atlas 保存，此 Atlas 无法从中移除 {name}。请在那个 Atlas 中移除。",
   "forgetPermissionNotFound": "{name} 已从列表中移除，但 Atlas 找不到它的权限记录，因此没有收回权限。",
+  "forgetEveryNewer": "权限由较新的 Atlas 保存，此 Atlas 无法收回。请在那个 Atlas 中清除列表。",
+  "forgetEveryFailed": "列表已清除，但 Atlas 未能收回全部权限。请重试。",
+  "forgetEveryUndoLeft": "Atlas 未能删除全部智能体撤销记录。请再次清除列表以重试。",
   "door": {
     "another": "打开其他文件夹…",
     "missing": "{count} 个找不到",

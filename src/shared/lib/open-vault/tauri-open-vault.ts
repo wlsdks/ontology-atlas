@@ -48,15 +48,17 @@ function takingParts(onMessage: (message: FolderMessage) => void): (message: Fol
  * Opens the granted folder at `rootPath` in this window, in place of the one it had, and resolves
  * with the open's identity. Rust reads the folder and sends its rows to `onMessage` in order, which
  * may hear the first of them before this resolves; then every change the folder's watcher sees.
+ * `picked` is the folder the person chose in the picker to come here, which Rust then records.
  */
 export async function startOpenVault(
   rootPath: string,
   onMessage: (message: FolderMessage) => void,
+  picked: string | null = null,
 ): Promise<OpenVaultIdentity> {
   if (!isTauri()) throw codedFailure('no-runtime');
   // Rust keeps each note's row for the next open only while the derived index is on.
   const keepRows = vaultIndexPreference.read() === 'on';
-  return invoke<OpenVaultIdentity>('open_vault_start', { rootPath, keepRows, messages: new Channel<FolderMessage>(takingParts(onMessage)) });
+  return invoke<OpenVaultIdentity>('open_vault_start', { rootPath, keepRows, picked, messages: new Channel<FolderMessage>(takingParts(onMessage)) });
 }
 
 /** A file of a folder with no place on disk, sent whole: its time and its bytes as base64. */

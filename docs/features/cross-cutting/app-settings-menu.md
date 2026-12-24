@@ -39,7 +39,7 @@ routes: []
   keys with the Keychain key count, and MCP); Privacy · data (what can leave this computer
   as aligned columns: when it happens, whether it carries folder content, whether Atlas records
   it, and every destination host as a chip, with the audit log path once below the list;
-  allowances on this computer (MCP servers and automations per folder), recent folders, each forget behind a two-press `ArmedChip`);
+  allowances on this computer (MCP servers and automations per folder), recent folders with the count of folders Atlas may read that no list shows, or that it cannot tell, whose Clear all takes back every permission and deletes every undo store, and stays while either is left; each forget behind a two-press `ArmedChip`);
   Ontology folder (folder, path, shape, documents, import from another folder with its Undo, which removes only the files it made and
   keeps one changed since, last the one row that empties the concepts, and what the folder keeps: agent
   connections (MCP), every automation the Automations screen lists, Git, project sources); About (current app or website version,
