@@ -31,9 +31,8 @@ No policy brief was read, only `pnpm decisions:find`. Outside facts:
 `docs/research/2026-12-25-agent-accounts-without-credentials.md`.
 
 A terminal of Work gets none of the variables Atlas was started with, so `claude` opens on `~/.claude` unless the person's
-shell files say otherwise. On `main`, chats copy a terminal's sign-in between keychain items
-(`src-tauri/src/acp/isolation/credential_mirror.rs`), and Atlas ends its own sign-in questions after 5 seconds
-(`LOGIN_PROBE_TIMEOUT`, `src-tauri/src/acp/bounded_command.rs`). A question ended halfway has signed people out, says Claude
+shell files say otherwise. Until slice 1, chats copied a terminal's sign-in between keychain items
+(record `e0c8ea7b`), and Atlas ended its own sign-in questions after 5 seconds. A question ended halfway has signed people out, says Claude
 Code's changelog.
 
 Tried with Claude Code 2.1.358, a throwaway home and made-up sign-ins. The default folder named in `CLAUDE_CONFIG_DIR` is
@@ -196,3 +195,8 @@ Guessed: that deleting Atlas's copy leaves the terminal signed in, since no real
 
 - 2026-12-25: after the research, the end of copied sign-ins became slice 1 and Codex kept one account. Then approved, and
   brought to the accepted pictures: rows with a radio, no name asked first, `repick`.
+- 2026-12-25: slice 1 built (`cbd5ffbb`). The three rows are flags of `claude auth login`, which has none for Bedrock, Vertex or
+  Foundry: an organization that sets one for the whole computer gets no card. Two things the plan had not listed: the
+  Settings line on what stays on this computer (`settingsMenu.runtimes.diskNote`) also said that chats use the terminal's
+  sign-in, and automations did not look again after a sign-in until Atlas restarted. A Claude never used in Atlas keeps the
+  setup card, whose install now ends at the same three rows.

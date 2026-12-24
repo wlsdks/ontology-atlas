@@ -312,7 +312,7 @@ read alone would leave two copies of its rule.
 | `public-pr-copies/copies.json`, `lock` | reads as unavailable and is kept; Clear writes over it (`prs/cache/confined.rs:129-131,174-181`) | derived: a later format's pair lives under its number |
 | `models/bge-m3/manifest.json`, `download/open-run.json` | another manifest reads as a mismatch and the next prepare replaces the model (`llm/embed/builtin.rs:288-293`); a run marker that does not parse is deleted, and its transfer line is never closed (`builtin/download.rs:246-257`) | the model's folder is named by its format, so two builds keep two; an unread marker stays, and its transfer reads as not closed |
 | `bin/<program>`, `<program>.version` | a newer copy is kept; one whose version does not parse is replaced (`agent_setup/stable_copy.rs:28-39`) | a version this build cannot read is kept too |
-| `.atlas-signed-in-here`; the source briefing's `llm-audit.jsonl` | kept: only its presence is read; only appended to | the same, with a test; the log as S28 leaves the vault's |
+| `.atlas-signed-in-here`, `.atlas-copies-no-sign-in`; the source briefing's `llm-audit.jsonl` | kept: only their presence is read; only appended to | the same, with a test; the log as S28 leaves the vault's |
 | `map-analysis.jsonl`, `acp-work.jsonl` | a line of another `v` is skipped with no count, and goes once it is past the newest 200 (`map_analysis_fold.rs:14`, `acp-work-receipt.ts:128,222`) | log: such a line is kept and counted, "N lines from a newer Atlas" |
 | `library-collections.json`, `analyses/`, `meaning-transitions/`, `artifacts/` | kept: a save over another schema is refused, and a record is made once and never replaced (`library-collection.ts:116`, `analysis_archive.rs:247-280`) | the same, with a test |
 

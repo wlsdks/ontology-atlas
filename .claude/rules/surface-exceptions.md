@@ -23,7 +23,8 @@ needs a decision record and a section here.
 Seven of Workshop's (the third, fifth, sixth, ninth, thirteenth, fourteenth
 and twentieth) live in `surface-exceptions-workshop.md`, in the same order and
 numbering; a folder a Workshop slice creates adds its path to that file in the
-same commit.
+same commit. The fifteenth, a terminal profile's Claude login, is gone
+(`cbd5ffbb`): no code reads a Claude sign-in.
 
 ## Reading the person's agent config files
 
@@ -142,11 +143,6 @@ model (`babe4baa`):
 | Record | every remembered reply a request body carries, as `toolReplies` (tool, characters, SHA-256; never the text) in `.ontology-atlas/llm-audit.jsonl` |
 
 Another tool, folder, recipient or record needs a record.
-
-## Agents: a terminal profile's Claude login
-
-The fifteenth, built: the Claude login mirror reads terminal profile
-logins. Scope and gate: record `e0c8ea7b`.
 
 ## Harness › Conflicts: lines two worktrees both changed
 
