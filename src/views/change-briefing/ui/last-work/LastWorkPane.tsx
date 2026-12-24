@@ -40,7 +40,7 @@ function ConceptPart({ id, node, board }: { id: string; node: KnowledgeGraphNode
   const presses = Object.entries(board.presses).filter(([, press]) => press.listed.some((row) => rowKey(row) === id));
   return <div>
     {listed ? <RecheckDetailPane row={listed.row} place={placeOf(listed)} board={board} isBesideWork /> : node ? <ConceptOnMap node={node} /> : <p className="p-[var(--card-pad)] font-mono text-label">{id}</p>}
-    {presses.map(([press, made]) => <DoneLine key={press} id={press} press={made} board={board} title={made.names.join(', ')} meta="" />)}
+    {presses.map(([press, made]) => <DoneLine key={press} id={press} press={made} board={board} title={made.names.length > 1 ? made.names.join(', ') : ''} meta="" />)}
   </div>;
 }
 
