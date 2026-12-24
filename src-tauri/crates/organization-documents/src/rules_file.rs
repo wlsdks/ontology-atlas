@@ -65,6 +65,8 @@ pub struct JobEntry {
     pub day: String,
     /// The earlier entry this one retires.
     pub replaces: Option<u32>,
+    /// The sentence the job was named with: the first entry, or a correction of it.
+    pub is_job_sentence: bool,
 }
 
 /// Why a section is not read.
@@ -136,6 +138,7 @@ impl RulesFile {
                 typed_by: String::new(),
                 day: String::new(),
                 replaces: None,
+                is_job_sentence: true,
             }],
             title,
             not_read: Vec::new(),
@@ -193,7 +196,8 @@ impl RulesFile {
                 None => Err(NotReadReason::NoNumber),
                 Some((number, _)) if seen.contains(&number) => Err(NotReadReason::NumberUsedTwice),
                 Some((number, about)) => read_section(number, about, &lines, &seen),
-            };
+            }
+            .map(|entry| self.told_as_sentence(entry));
             // A number counts as used even when the rest of its section is not read.
             seen.extend(numbered.map(|(number, _)| number));
             match read {
@@ -208,6 +212,18 @@ impl RulesFile {
             }
         }
         self.highest = seen.last().copied().unwrap_or_default();
+    }
+
+    /// `entry`, the next of the file, told whether it is the job's sentence.
+    fn told_as_sentence(&self, entry: JobEntry) -> JobEntry {
+        let corrects_it = |replaced| {
+            let of_it = |held: &JobEntry| held.number == replaced && held.is_job_sentence;
+            self.entries.iter().any(of_it)
+        };
+        JobEntry {
+            is_job_sentence: entry.number == 1 || entry.replaces.is_some_and(corrects_it),
+            ..entry
+        }
     }
 
     /// Every standing entry with who decided and who typed it, in the words of the file, for the
@@ -273,6 +289,7 @@ fn read_section(
             .as_str()
             .to_string(),
         replaces,
+        is_job_sentence: false,
     })
 }
 
@@ -368,6 +385,14 @@ pub struct RulesDocument {
     pub file: RulesFile,
 }
 
+impl RulesDocument {
+    /// Its path, its name, its text and what is to be `written` in its place.
+    fn with(&self, written: (u32, String)) -> (String, String, Option<String>, (u32, String)) {
+        let name = self.file.title.clone();
+        (self.path.clone(), name, Some(self.text.clone()), written)
+    }
+}
+
 /// Every job of a folder, in path order.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RulesFolder {
@@ -454,11 +479,16 @@ pub enum ToKeep<'a> {
         sentence: &'a str,
         answer: Option<SaidWords<'a>>,
     },
-    /// One more answer about the job at `path`, in place of the standing entry `replaces`.
+    /// One more answer about the job at `path`.
     Rule {
         path: &'a str,
         answer: SaidWords<'a>,
-        replaces: Option<u32>,
+    },
+    /// New words for the standing entry `replaces` of the job at `path`, about the same thing.
+    Correction {
+        path: &'a str,
+        replaces: u32,
+        words: &'a str,
     },
 }
 
@@ -533,15 +563,28 @@ pub fn keep_answer(
     taken: impl Fn(&str) -> bool,
 ) -> Result<KeptAnswer, KeepRefusal> {
     let (path, name, before, (number, after)) = match keep {
-        ToKeep::Rule {
+        ToKeep::Rule { path, answer } => {
+            let held = folder.document(path)?;
+            let written = append(&held.text, answer, None, signature)?;
+            held.with(written)
+        }
+        ToKeep::Correction {
             path,
-            answer,
             replaces,
+            words,
         } => {
             let held = folder.document(path)?;
-            let written = append(&held.text, answer, *replaces, signature)?;
-            let before = Some(held.text.clone());
-            (held.path.clone(), held.file.title.clone(), before, written)
+            let retired = held
+                .file
+                .standing()
+                .find(|entry| entry.number == *replaces)
+                .ok_or(KeepRefusal::Replaces)?;
+            let answer = SaidWords {
+                about: &retired.about,
+                question: retired.question.as_deref(),
+                words,
+            };
+            held.with(append(&held.text, &answer, Some(*replaces), signature)?)
         }
         ToKeep::NewJob {
             name,
@@ -666,11 +709,6 @@ fn append(
     signature: &Signature<'_>,
 ) -> Result<(u32, String), KeepRefusal> {
     let was = RulesFile::read(text).map_err(|_| KeepRefusal::NotReadable)?;
-    if let Some(replaced) = replaces
-        && !was.standing().any(|entry| entry.number == replaced)
-    {
-        return Err(KeepRefusal::Replaces);
-    }
     let line_of = |typed: &str| Some(mask(&visible_text(typed))).filter(|typed| !typed.is_empty());
     let entry = JobEntry {
         number: was.highest.checked_add(1).ok_or(KeepRefusal::NoFreeName)?,
@@ -683,7 +721,9 @@ fn append(
         typed_by: line_of(signature.typed_by).ok_or(KeepRefusal::TypedBy)?,
         day: signature.today.as_str().to_string(),
         replaces,
+        is_job_sentence: false,
     };
+    let entry = was.told_as_sentence(entry);
     let line_ending = Document::from_text(text).line_ending();
     let mut after = text.to_string();
     if !text.ends_with('\n') {

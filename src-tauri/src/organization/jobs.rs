@@ -165,8 +165,12 @@ enum JobForm {
     Kept {
         job_path: JobPath,
         answer: SaidForm,
-        /// The number of the standing entry the answer corrects.
-        replaces: Option<u32>,
+    },
+    /// New words for a standing entry of a kept job, about the same thing.
+    Correction {
+        job_path: JobPath,
+        replaces: u32,
+        words: Typed,
     },
 }
 
@@ -200,14 +204,18 @@ impl JobForm {
                 sentence: sentence.as_str(),
                 answer: answer.as_ref().map(SaidForm::words),
             },
-            Self::Kept {
-                job_path,
-                answer,
-                replaces,
-            } => ToKeep::Rule {
+            Self::Kept { job_path, answer } => ToKeep::Rule {
                 path: job_path.as_str(),
                 answer: answer.words(),
+            },
+            Self::Correction {
+                job_path,
+                replaces,
+                words,
+            } => ToKeep::Correction {
+                path: job_path.as_str(),
                 replaces: *replaces,
+                words: words.as_str(),
             },
         }
     }

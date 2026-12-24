@@ -152,7 +152,11 @@ day: string,
 /**
  * The earlier entry this one retires.
  */
-replaces: number | null, };
+replaces: number | null,
+/**
+ * The sentence the job was named with: the first entry, or a correction of it.
+ */
+isJobSentence: boolean, };
 
 /**
  * Why a whole file is not read as a job.

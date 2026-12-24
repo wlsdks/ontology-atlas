@@ -57,9 +57,9 @@ export const jobCasesRequest = (vaultPath: string, job: AskedJob, cases: AskedCa
  */
 export const readJobAnswer = (run: string, lines: readonly string[]): Told<'organization_job_answer'> => call('organization_job_answer', { run, lines });
 
-/** What a person said: an answer to a question, or a correction. */
+/** What a person said: an answer to a question, or how a result should differ. */
 export interface SaidWords {
-  /** The question's `about`, or for a correction what it corrects. */
+  /** The question's `about`, or else what the words are about. */
   about: string;
   question: string | null;
   words: string;
@@ -79,8 +79,13 @@ export interface JobAnswerToKeep {
         kind: 'kept';
         jobPath: string;
         answer: SaidWords;
-        /** The rule the answer corrects, which then counts no more. The job's own sentence is rule 1. */
-        replaces: number | null;
+      }
+    | {
+        /** New words for the standing rule `replaces`, about the same thing; the old ones then count no more. */
+        kind: 'correction';
+        jobPath: string;
+        replaces: number;
+        words: string;
       };
   decidedBy: string;
   typedBy: string;
