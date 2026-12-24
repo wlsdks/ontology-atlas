@@ -131,3 +131,24 @@ fn more_than_twenty_folders_keep_the_largest() {
     assert_eq!(read.len(), MAX_AGENTS_ELSEWHERE);
     assert_eq!(told(&read).first(), Some(&("project-21".into(), 22, 1)));
 }
+
+#[test]
+fn an_agent_a_session_started_in_another_folder_stays_in_that_sessions_figure_alone() {
+    let mut mac = FakeMac::with_cpu();
+    mac.add(20, 1, "claude", Some(AgentTool::ClaudeCode), "/repo", 300);
+    mac.add(30, 20, "codex", Some(AgentTool::Codex), "/work/shop", 70);
+    mac.add(31, 30, "rustc", None, "/work/shop", 400);
+    let worktrees = worktrees();
+    let asked = Asked::new(&worktrees, &[], &[20]);
+    let (read, _) = sample(
+        &mut mac,
+        asked,
+        None,
+        &mut Offers::default(),
+        Instant::now(),
+    )
+    .expect("a sample");
+    assert_eq!(read.sessions[&20].memory_bytes, 770 * MIB);
+    let elsewhere = read.outside_programs.map(|outside| outside.agents);
+    assert_eq!(told(&elsewhere.unwrap_or_default()), []);
+}

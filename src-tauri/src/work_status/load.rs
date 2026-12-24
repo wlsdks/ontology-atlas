@@ -4,7 +4,8 @@
 //! `machine-facts` reads it and knows only processes. Here one reading of it is joined with what one
 //! ask knows: the granted repository's worktrees, the sessions the page shows and Atlas's own. The
 //! join reads nothing, so it is made anew for each ask, and whatever names a folder, a session or a
-//! stop is made in it. No path reaches the page, and a session's figure goes only to a pid it sent.
+//! stop is made in it. No path reaches the page, and a session's figure goes only to a pid it sent;
+//! an agent of another folder is told by its folder's name alone.
 //!
 //! For a session whose step start the page sends, the cores of the programs that step started
 //! are summed apart, the agent programs left out (`236a2b21`): a hung agent's spinner and a dev
@@ -321,11 +322,19 @@ pub(crate) fn joined(load: &Load, asked: Asked<'_>, offers: &mut Offers, now: In
             Some(offers.offer(asked.root, target, now))
         })
     });
-    let elsewhere = agents_elsewhere(&observed, &by_pid, asked.acp_pids, &names);
+    let measured = measure(&observed, &by_pid, asked);
+    let credited_to_sessions = measured.iter().map(|process| process.pid).collect();
+    let elsewhere = agents_elsewhere(
+        &observed,
+        &by_pid,
+        asked.acp_pids,
+        &names,
+        &credited_to_sessions,
+    );
     let computer = load.computer;
     LoadRead {
         status: LoadStatus::Read,
-        sessions: session_loads(&measure(&observed, &by_pid, asked), asked, load.has_rates),
+        sessions: session_loads(&measured, asked, load.has_rates),
         mac: Some(MacLoad {
             memory_used_bytes: computer.memory.used_bytes,
             memory_total_bytes: computer.memory.total_bytes,

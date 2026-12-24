@@ -387,7 +387,7 @@
     "rest": "ほか{count}個",
     "small": "小さなプログラム{count}個",
     "elsewhere": "ほかのフォルダで動くエージェント",
-    "unnamedFolder": "ホームまたは一時フォルダ",
+    "unnamedFolder": "名前を表示できないフォルダ",
     "outsidePrograms": "セッション外のプログラム",
     "under": "{value}未満",
     "outsideAgent": "このリポジトリ外のエージェント",

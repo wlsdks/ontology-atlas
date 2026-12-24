@@ -4,7 +4,7 @@
 mod tests;
 
 use std::cmp::Reverse;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use serde::Serialize;
@@ -31,17 +31,21 @@ pub(crate) struct AgentElsewhere {
     pub(crate) load: SessionLoad,
 }
 
+/// A process a session the page sent already holds is in that session's figure alone.
 /// O(processes × (ancestor chain + worktrees)).
 pub(super) fn agents_elsewhere(
     observed: &[Observed<'_>],
     by_pid: &HashMap<u32, &ProcessFacts>,
     acp_pids: &[u32],
     names: &FolderNames<'_>,
+    credited_to_sessions: &HashSet<u32>,
 ) -> Vec<AgentElsewhere> {
     let mut first_of: HashMap<(AgentTool, &Path), u32> = HashMap::new();
     let measured: Vec<Measured> = observed
         .iter()
-        .filter(|process| process.holder == Holder::Unsent)
+        .filter(|process| {
+            process.holder == Holder::Unsent && !credited_to_sessions.contains(&process.fact.pid)
+        })
         .filter_map(|process| {
             let agent = *by_pid.get(&agent_of(process.fact, by_pid, acp_pids)?)?;
             let folder = agent.folder.as_deref()?;

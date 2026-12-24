@@ -1,4 +1,5 @@
-//! The one or two names the page is told of the working folder of a program that listens.
+//! The one or two names the page is told of the working folder of a program that listens, or of an
+//! agent that works in another folder.
 
 #[cfg(test)]
 mod tests;
@@ -78,8 +79,10 @@ impl FolderNames<'_> {
     /// The name of a folder or file as the page may be told it. `None` when it tells the home
     /// folder or holds what the shared mask hides.
     pub(super) fn shown(&self, name: &str, max_chars: usize) -> Option<PlainText> {
-        (!would_mask(name) && !self.tells_the_home_folder(name))
-            .then(|| PlainText::line(name, max_chars))?
+        (!would_mask(name)
+            && !tells_a_path_or_an_address(name)
+            && !self.tells_the_home_folder(name))
+        .then(|| PlainText::line(name, max_chars))?
     }
 
     /// The root, any account's home folder, or a folder of temporary files itself.
@@ -109,6 +112,15 @@ impl FolderNames<'_> {
             })
         })
     }
+}
+
+/// A whole path written as one name (`-Volumes-Work-shop`), or a cloud folder named by its account
+/// (`Drive-me@example.com`).
+fn tells_a_path_or_an_address(name: &str) -> bool {
+    name.starts_with('-')
+        || name
+            .split_once('@')
+            .is_some_and(|(account, host)| !account.is_empty() && host.contains('.'))
 }
 
 fn as_one_name(text: &str) -> String {
