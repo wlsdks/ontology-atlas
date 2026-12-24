@@ -1,12 +1,10 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 
-import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import { cn } from "@/shared/lib/cn";
 import { failureCodeOf } from "@/shared/lib/failures/failure-code";
-import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import { useFailureLookup } from "@/shared/lib/failures/use-failure-sentence";
-import { gitHeldText } from "@/shared/lib/git/repository/discard";
+import { useHeldTextCopy } from "@/shared/lib/git/repository/use-held-text-copy";
 import { gitErrorMessage } from "@/shared/lib/git/tauri-git";
 import { controlClass } from "@/shared/ui";
 
@@ -41,7 +39,7 @@ export function RestoreResultLine({ vaultPath, said, busy, onPutBack }: {
   const wasDeleted = said.kind === "done" && said.wasDeleted;
   const press =
     said.kind === "notBack" && said.why.state === "changedSince" && !isWithheld ? (
-      said.why.canCopy ? <CopyKept t={t} vaultPath={vaultPath} putBack={said.putBack} /> : null
+      said.why.canCopy ? <CopyKept vaultPath={vaultPath} putBack={said.putBack} /> : null
     ) : putBackOf(said) !== null ? (
       <Press disabled={busy} data-testid="atlas-git-put-back" onClick={onPutBack}>
         {t(wasDeleted ? "held.deleteAgain" : "discard.putBack")}
@@ -77,7 +75,7 @@ function wordsOf(said: RestoreSaid, t: Translator, sentenceOf: (error: unknown) 
       return LEFT_ELSEWHERE.has(failureCodeOf(said.error) ?? "") ? sentence : `${sentence} ${t("restoreFailedSafe")}`;
     }
     case "back":
-      return t("held.back", { name: nameOf(said.path) });
+      return t(said.wasStaged ? "held.backUnstaged" : "held.back", { name: nameOf(said.path) });
     case "notBack": {
       const name = nameOf(said.path);
       if (said.why.state === "gone") return t("held.gone");
@@ -88,7 +86,12 @@ function wordsOf(said: RestoreSaid, t: Translator, sentenceOf: (error: unknown) 
   }
 }
 
-function doneWords({ path, isDiscard, wasDeleted, others, result }: Extract<RestoreSaid, { kind: "done" }>, t: Translator): string {
+function doneWords(done: Extract<RestoreSaid, { kind: "done" }>, t: Translator): string {
+  const words = whatWasDone(done, t);
+  return done.result.stillStaged ? `${words} ${t("commit.stillStaged", { names: nameOf(done.path) })}` : words;
+}
+
+function whatWasDone({ path, isDiscard, wasDeleted, others, result }: Extract<RestoreSaid, { kind: "done" }>, t: Translator): string {
   const isKept = result.putBack !== null && !wasDeleted;
   if (isDiscard) {
     const done = wasDeleted
@@ -108,19 +111,9 @@ function doneWords({ path, isDiscard, wasDeleted, others, result }: Extract<Rest
   return sentences.join(" ");
 }
 
-function CopyKept({ t, vaultPath, putBack }: { t: Translator; vaultPath: string; putBack: number }) {
-  const { state, copy, fail } = useCopyFeedback();
-  const onCopy = async () => {
-    try {
-      const text = await gitHeldText(vaultPath, putBack);
-      if (text === null) fail();
-      else await copy(text);
-    } catch (error) {
-      reportWebviewError("unhandledrejection", error);
-      fail();
-    }
-  };
-  return <Press onClick={() => void onCopy()}>{state === "copied" ? t("copied") : state === "failed" ? t("copyFailed") : t("held.copyText")}</Press>;
+function CopyKept({ vaultPath, putBack }: { vaultPath: string; putBack: number }) {
+  const { words, onCopy } = useHeldTextCopy(vaultPath, putBack);
+  return <Press onClick={onCopy}>{words}</Press>;
 }
 
 function Press({ children, ...rest }: Omit<React.ComponentProps<"button">, "type" | "className"> & { children: ReactNode }) {

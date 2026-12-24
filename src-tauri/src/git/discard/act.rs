@@ -3,12 +3,12 @@
 use std::path::Path;
 
 use super::case::{Goes, Open, Replaced};
-use super::last_commit::{clear, index_lock, left, unstage, write};
+use super::last_commit::{clear, index_lock, unstage, write};
 use super::{GitDiscardAnswer, note_trashed};
 use crate::app_shell::trash::Trash;
 use crate::coded_error::coded;
 use crate::git::held_text::{
-    Act, Aside, Standing, Taking, is_free, move_exclusively, on_another_disk,
+    Act, Aside, Left, Standing, Taking, is_free, move_exclusively, on_another_disk,
 };
 use crate::git::repository_files::{Staged, look_at};
 
@@ -74,7 +74,7 @@ fn rename(
     if !is_free(repo_root, old) {
         return Ok(GitDiscardAnswer::Changed);
     }
-    write(repo_root, head, old, false)?;
+    write(repo_root, head, old)?;
     let place = match trash.take(&repo_root.join(&open.file.path)) {
         Ok(place) => place.map(note_trashed),
         Err(reason) => {
@@ -119,13 +119,16 @@ fn last_commit(
         }
         return Ok(GitDiscardAnswer::Changed);
     }
-    if let Err(error) = replace(repo_root, head, open) {
-        if let Some(aside) = aside {
-            aside.give_back()?;
+    let written = match replace(repo_root, head, open) {
+        Ok(written) => written,
+        Err(error) => {
+            if let Some(aside) = aside {
+                aside.give_back()?;
+            }
+            return Err(error);
         }
-        return Err(error);
-    }
-    let number = taking.finish(|path| left(repo_root, head, path));
+    };
+    let number = taking.finish(|_| written.clone());
     if let Some(aside) = aside {
         aside.throw_away();
     }
@@ -137,14 +140,13 @@ fn is_the_one_asked(open: &Open, aside: &Aside) -> bool {
 }
 
 /// The last commit's version on disk and in the index, or neither.
-fn replace(repo_root: &Path, head: &str, open: &Open) -> Result<(), String> {
+fn replace(repo_root: &Path, head: &str, open: &Open) -> Result<Left, String> {
     let path = open.file.path.as_str();
-    let is_index_as_committed = open.file.staged == Staged::Nothing;
-    write(repo_root, head, path, is_index_as_committed)?;
-    if is_index_as_committed {
-        return Ok(());
+    let written = write(repo_root, head, path)?;
+    if open.file.staged != Staged::Nothing {
+        unstage(repo_root, Some(head), &[path]).inspect_err(|_| clear(repo_root, head, path))?;
     }
-    unstage(repo_root, Some(head), &[path]).inspect_err(|_| clear(repo_root, head, path))
+    Ok(written)
 }
 
 fn last_commit_over_trashed(

@@ -1,6 +1,7 @@
 //! Taking a file out of its place and putting one in, so that what is replaced is exactly what was
-//! looked at: a rename takes the file whole, whatever was written to it until then, and nothing is
-//! ever written over a file that appeared in the meantime.
+//! looked at: a rename takes the file whole, whatever was written to it until then, and what Atlas
+//! puts in is never written over a file that appeared in the meantime. Git is not so careful where
+//! it still writes itself: a link that Discard brings back, a chosen side and an abort.
 
 use std::fs;
 use std::io::{self, Write};
@@ -196,6 +197,30 @@ pub(in super::super) fn on_another_disk(error: &io::Error) -> Option<String> {
     (error.kind() == io::ErrorKind::CrossesDevices).then(|| coded("git-other-disk", ""))
 }
 
+/// Whether the files of the repository lie on the disk of its Git folder, where [`Aside::take`] can
+/// move them.
+pub(in super::super) fn is_on_the_disk_of_git(repo_root: &Path) -> bool {
+    let Ok(git_dir) = found::git_dir(repo_root) else {
+        return true;
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let disk = |folder: &Path| fs::metadata(folder).map(|about| about.dev()).ok();
+        disk(&git_dir) == disk(repo_root)
+    }
+    #[cfg(not(unix))]
+    {
+        let disk = |folder: &Path| {
+            let real = crate::verbatim::canonicalize(folder).ok()?;
+            real.components()
+                .next()
+                .map(|part| part.as_os_str().to_owned())
+        };
+        disk(&git_dir) == disk(repo_root)
+    }
+}
+
 fn lock_folder(folder: &Path, repo_root: &Path) -> io::Result<fs::File> {
     let mut in_use = fs::File::create_new(folder.join(IN_USE))?;
     in_use.write_all(&bytes_of(repo_root.as_os_str()))?;
@@ -240,6 +265,42 @@ impl Ready {
             }
         }
         Ok(Some(ready))
+    }
+
+    /// Holds `bytes`, with the permissions that a new file gets here, as Git gives them.
+    pub(super) fn with_text(place: &Path, bytes: &[u8], can_run: bool) -> io::Result<Self> {
+        let name = place.file_name().unwrap_or_default().to_string_lossy();
+        let ready = Self {
+            file: place.with_file_name(next_unguessable_temporary_name(&name)),
+            is_placed: false,
+        };
+        if let Some(folder) = place.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        let mut options = fs::File::options();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, if can_run { 0o777 } else { 0o666 });
+        #[cfg(not(unix))]
+        let _ = can_run;
+        let mut file = options.open(&ready.file)?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        Ok(ready)
+    }
+
+    /// What it will be in its place.
+    pub(super) fn left(&self, repo_root: &Path) -> Left {
+        let path = self.file.strip_prefix(repo_root).ok();
+        path.and_then(Path::to_str)
+            .map_or(Left::Unknown, |path| Left::read(repo_root, path))
+    }
+
+    /// Over the file that stands there, in one step.
+    pub(super) fn replace(mut self, place: &Path) -> io::Result<()> {
+        fs::rename(&self.file, place)?;
+        self.is_placed = true;
+        Ok(())
     }
 
     pub(super) fn place(mut self, place: &Path) -> io::Result<()> {
