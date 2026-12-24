@@ -9,8 +9,8 @@ import { useFocusIntent, type FocusIntent } from '@/shared/lib/focus-intent/use-
 import { Button, RowDisclosure } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { askedAt, draftKey, hasOpenBlank, isQueued, waitsForRedo, whoKey, wordsInBlank, type JobWork, type TaughtCase } from '../model/job-work';
-import { copiedText } from '../model/result-text';
+import { askedAt, draftKey, hasOpenBlank, isQueued, unsettledBy, waitsForRedo, whoKey, wordsInBlank, type JobWork, type TaughtCase } from '../model/job-work';
+import { blankLabel, copiedText } from '../model/result-text';
 import type { KeepRules } from '../model/use-keep-rules';
 import { AnswerPanel } from './AnswerPanel';
 import type { ChangeWork } from './change-work';
@@ -65,6 +65,10 @@ function ResultRow({ one, isWriting, isEarlier, focus, work, signs, change, keep
   const [shown, setShown] = useState(asked);
   if (asked && asked !== shown) setShown(asked);
 
+  const failed = asked ? unsettledBy(work, one, asked.key) : null;
+  const [unsettled, setUnsettled] = useState(failed);
+  if (asked && failed !== unsettled) setUnsettled(failed);
+
   const isLong = one.text.length > 200 || one.text.split('\n').length > 6;
   const isWrong = work.panel?.kind === 'wrong' && work.panel.caseId === one.id;
   const wrong = { kind: 'wrong', caseId: one.id } as const;
@@ -88,7 +92,8 @@ function ResultRow({ one, isWriting, isEarlier, focus, work, signs, change, keep
             subject={`ask:${shown.key}`}
             title={shown.question}
             placeholder={t('ask.placeholder')}
-            words={work.drafts[draftKey(question)] ?? ''}
+            words={work.drafts[draftKey(question)] ?? unsettled?.words ?? ''}
+            standing={unsettled ?? undefined}
             onWords={(words) => setDraft(draftKey(question), words)}
             {...sign(draftKey(question))}
             onKeep={(words, decidedBy) => keep(work.id, { kind: 'answer', words, settled: { words }, typed: words }, decidedBy)}
@@ -96,6 +101,7 @@ function ResultRow({ one, isWriting, isEarlier, focus, work, signs, change, keep
             more={<CopyQuestion key={shown.key} question={shown.question} />}
             mayScroll={mayScroll}
           >
+            {unsettled ? <p className="break-words text-label leading-label text-[color:var(--color-text-secondary)]" data-testid="teach-unsettled">{t('ask.unsettled', { name: blankLabel(shown.about) })}</p> : null}
             {disagreeing.length > 1 ? (
               <div className="flex min-w-0 flex-col gap-1 border-l border-[color:var(--color-border-strong)] pl-3" data-testid="teach-disagree">
                 {disagreeing.map((rule) => (
@@ -118,7 +124,7 @@ function ResultRow({ one, isWriting, isEarlier, focus, work, signs, change, keep
   return (
     <li data-testid="teach-result" className={cn(TWO_PARTS, 'group/row motion-row-in border-b border-[color:var(--color-divider)] py-3 last:border-b-0', !work.madeUp && 'px-2')}>
       <p title={isLong ? one.text : undefined} className="line-clamp-6 self-start whitespace-pre-line break-words text-body leading-body text-[color:var(--color-text-tertiary)]">{one.text}</p>
-      <div className={cn('flex min-w-0 items-start gap-6', isEmpty && 'hidden')}>
+      <div className={cn('flex min-w-0 items-start gap-2', isEmpty && 'hidden')}>
         <div className="min-w-0 flex-1">
           {one.result?.doubt ? (
             // Read before the text is copied, and no part of it.
@@ -172,22 +178,28 @@ function ResultRow({ one, isWriting, isEarlier, focus, work, signs, change, keep
         </div>
         {one.result ? (
           <div className="-my-1 flex h-7 flex-none items-center gap-1">
-            {one.redoing || isQueued(work, one) ? <span className={cn(TERTIARY, !work.madeUp && 'px-3')}>{t(one.redoing ? 'results.rewriting' : 'results.waiting')}</span> : waitsForRedo(work, one) ? (
-              <Button size="xs" variant="ghost" onClick={() => onRedoWaiting(one.id)} className={cn(ASKING_PRESS, work.madeUp && '-mr-3')} data-testid="teach-redo">
-                {t('results.redo')}
-              </Button>
-            ) : (
-              <Button
-                ref={focus.target(`wrong:${one.id}`)}
-                size="xs"
-                variant="ghost"
-                aria-expanded={isWrong}
-                onClick={() => (isWrong ? closeWrong() : change((now) => ({ ...now, panel: wrong })))}
-                className={cn(ROW_PRESS, work.madeUp && '-mr-3')}
-              >
-                {t('wrong.press')}
-              </Button>
-            )}
+            <span className="grid items-center justify-items-end">
+              {/* As wide as the longest of what can stand here, so the text and a panel in it keep their width. */}
+              {[t('wrong.press'), t('results.redo'), t('results.rewriting'), t('results.waiting')].map((label) => (
+                <span key={label} aria-hidden className={cn('invisible col-start-1 row-start-1 h-0 border-x border-transparent pl-3 text-body font-[var(--font-weight-signature)]', !work.madeUp && 'pr-3')}>{label}</span>
+              ))}
+              {one.redoing || isQueued(work, one) ? <span className={cn(TERTIARY, 'col-start-1 row-start-1', !work.madeUp && 'px-3')}>{t(one.redoing ? 'results.rewriting' : 'results.waiting')}</span> : waitsForRedo(work, one) ? (
+                <Button size="xs" variant="ghost" onClick={() => onRedoWaiting(one.id)} className={cn(ASKING_PRESS, 'col-start-1 row-start-1', work.madeUp && '-mr-3')} data-testid="teach-redo">
+                  {t('results.redo')}
+                </Button>
+              ) : (
+                <Button
+                  ref={focus.target(`wrong:${one.id}`)}
+                  size="xs"
+                  variant="ghost"
+                  aria-expanded={isWrong}
+                  onClick={() => (isWrong ? closeWrong() : change((now) => ({ ...now, panel: wrong })))}
+                  className={cn(ROW_PRESS, 'col-start-1 row-start-1', work.madeUp && '-mr-3')}
+                >
+                  {t('wrong.press')}
+                </Button>
+              )}
+            </span>
             {work.madeUp ? null : (
               <span className="grid min-w-26 items-center justify-items-end">
                 {/* Every row's slot is as wide as the longest label, so the press beside it stands in one line. */}

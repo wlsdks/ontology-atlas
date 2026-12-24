@@ -81,7 +81,10 @@ export function AnswerPanel({
     }
   };
   const keep = () => {
-    if (canKeep) void act(() => onKeep(words.trim(), decidedBy));
+    if (!canKeep) return;
+    // Typed by hand it is the same rule as pressed.
+    if (onDiffers && words !== standing?.words && words.trim().startsWith(t('ask.differs'))) differs();
+    else void act(() => onKeep(words.trim(), decidedBy));
   };
   const differs = () => {
     if (!decidedBy) {

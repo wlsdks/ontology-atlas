@@ -18,11 +18,14 @@ import type { ChangeWork } from './change-work';
 import { useSignedLine } from './use-rule-words';
 
 /** The rules that stand, in the person's words, each with who settled it and a press to correct it. */
-export function RulesList({ work, signs, change, keep, mayScroll }: {
+export function RulesList({ work, signs, change, keep, last, onUndo, mayScroll }: {
   work: JobWork;
   signs: string | null;
   change: ChangeWork;
   keep: KeepRules['keep'];
+  /** The number of the rule kept last, while it can be taken back. */
+  last: number | null;
+  onUndo: () => void;
   mayScroll: RefObject<boolean>;
 }) {
   const t = useTranslations('teachAi');
@@ -54,6 +57,7 @@ export function RulesList({ work, signs, change, keep, mayScroll }: {
                 <span className={cn(BODY, 'min-w-0 whitespace-pre-line break-words')}>{rule.words}</span>
                 <span className="flex flex-none items-baseline gap-1">
                   {by ? <span className={cn(TERTIARY, 'tabular-nums')}>{by.line}</span> : null}
+                  {rule.number === last ? <Button size="xs" variant="ghost" onClick={onUndo} className={cn(ASKING_PRESS, '-my-1 -mr-2')} data-testid="teach-undo">{t('undo.press')}</Button> : null}
                   <Button
                     ref={focus.target(`correct:${rule.number}`)}
                     size="xs"

@@ -1,4 +1,4 @@
-import type { CaseResult, JobAnswer, JobRules, LineRefusal } from '@/shared/contract/organization';
+import type { CaseResult, JobAnswer, JobEntry, JobRules, LineRefusal } from '@/shared/contract/organization';
 
 import { blankKey } from './result-text';
 
@@ -89,9 +89,11 @@ export interface JobWork {
   /** What became of that file; the work on screen stays whatever it is. */
   file: 'there' | 'gone' | 'unreadable';
   rules: JobRules | null;
+  /** A rule kept again under another name, in the same words: its number, and the one it had. */
+  resigned: Readonly<Record<number, number>>;
   madeUp: boolean;
   cases: readonly TaughtCase[];
-  /** Blanks answered here, so a run that asks again is not asked again. */
+  /** Blanks answered here: none is asked about again before its case was done with the answer. */
   settled: Readonly<Record<string, Settled>>;
   /** Cases not done yet, or not done again. */
   left: readonly number[];
@@ -118,7 +120,7 @@ export interface JobWork {
 }
 
 export const newWork = (id: string, name: string, jobPath: string | null, split = false): JobWork => ({
-  id, name, jobPath, file: 'there', split, sentence: '', rules: null, madeUp: false, cases: [], settled: {}, left: [], run: null, failed: false, refusal: null, noAnswer: null,
+  id, name, jobPath, file: 'there', split, sentence: '', rules: null, resigned: {}, madeUp: false, cases: [], settled: {}, left: [], run: null, failed: false, refusal: null, noAnswer: null,
   asked: null, panel: null, drafts: {}, field: '', fieldOpen: false, earlierOpen: false, rulesOpen: jobPath !== null,
 });
 
@@ -155,12 +157,30 @@ export function earlierCases({ cases }: Pick<JobWork, 'cases'>): readonly Taught
   return cases.filter((one) => one.press !== press).sort((a, b) => b.press - a.press || a.id - b.id);
 }
 
-/** Whether a question still waits: rules that disagree ask again, whatever was answered before. */
-const stands = (work: Pick<JobWork, 'settled'>, one: TaughtCase, question: OpenQuestion) =>
-  one.given[question.key] === undefined && (work.settled[question.key] === undefined || question.disagree.length > 1);
+/** The rule about the blank `key` that a result made under the rules `sent` had. */
+function ruleSent({ rules, resigned }: Pick<JobWork, 'rules' | 'resigned'>, key: string, sent: readonly number[]): JobEntry | null {
+  const rule = rules?.rules.findLast((entry) => !entry.isJobSentence && blankKey(entry.about) === key);
+  for (let number = rule?.number; number !== undefined; number = resigned[number]) if (sent.includes(number)) return rule!;
+  return null;
+}
+
+/** The rule that was to settle the blank `key` and did not: the result was made under it and asks still. */
+export function unsettledBy(work: Pick<JobWork, 'rules' | 'resigned' | 'settled'>, one: TaughtCase, key: string): JobEntry | null {
+  const question = one.result?.questions.find((held) => held.key === key);
+  // Rules that disagree are asked about by themselves.
+  if (!question || question.disagree.length > 1 || work.settled[key] === 'differs') return null;
+  return ruleSent(work, key, one.result!.rules);
+}
+
+type Asking = Pick<JobWork, 'cases' | 'settled' | 'rules' | 'resigned'>;
+
+/** Whether a question still waits: also after an answer, when rules disagree or the answer did not settle it. */
+const stands = (work: Asking, one: TaughtCase, question: OpenQuestion) =>
+  one.given[question.key] === undefined
+  && (work.settled[question.key] === undefined || question.disagree.length > 1 || unsettledBy(work, one, question.key) !== null);
 
 /** Every question that waits, the one of the most cases first, then by where it stands. */
-export function openQuestions(work: Pick<JobWork, 'cases' | 'settled'>): OpenQuestion[] {
+export function openQuestions(work: Asking): OpenQuestion[] {
   const found = new Map<string, { question: OpenQuestion; cases: number }>();
   for (const one of latestCases(work)) {
     for (const question of one.result?.questions ?? []) {
@@ -262,7 +282,9 @@ export function withResult(work: JobWork, id: number, done: CaseResult, { questi
     const disagree = written?.disagree ?? [];
     // Two rules that disagree are news, whatever the blank was before.
     const end = disagree.length > 1 ? 'decide' : known.get(key) ?? blank.end;
-    const question = written?.question ?? asked.get(key)?.question;
+    // One an answer did not settle is the same question again.
+    const before = disagree.length > 1 ? null : ruleSent(work, key, rules)?.question;
+    const question = before ?? written?.question ?? asked.get(key)?.question;
     ends[key] = end === 'decide' && question ? 'decide' : 'fill';
     if (end === 'decide' && question) open.push({ key, about: blank.name, question, disagree });
   }

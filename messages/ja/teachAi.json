@@ -66,6 +66,7 @@
     "saveAgain": "もう一度保存"
   },
   "ask": {
+    "unsettled": "この答えでは{name}が分かりませんでした",
     "left": "答える質問{count}件",
     "placeholder": "新しい同僚に話すように書いてください",
     "who": "誰が決めましたか？",

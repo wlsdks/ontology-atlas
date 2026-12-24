@@ -76,12 +76,17 @@ export function useKeepRules(folder: TeachFolder) {
   const writeAgain = useCallback(async (workId: string): Promise<string | null> => {
     try {
       await folder.writeAgain(workId);
+      // The last keep went into the file that is gone.
+      if (lastWriteKept<KeptWrite>(lastKey)?.workId === workId) {
+        keepLastWrite(lastKey, null);
+        toast.dismiss(lastKey);
+      }
       settleFocus();
       return null;
     } catch (error) {
       return whyNot('saveFailed', error);
     }
-  }, [folder, settleFocus, whyNot]);
+  }, [folder, lastKey, settleFocus, toast, whyNot]);
 
   const letGo = useCallback(() => {
     keepLastWrite(lastKey, null);

@@ -45,6 +45,8 @@ export function JobView({ folder, work, agent, isListed, rules }: { folder: Teac
     : work.run?.isFirst ? t('made.trying')
       : isIdle ? t('made.nothingLeft') : t('made.tried', { count: cases.length });
   const last = rules.last?.workId === work.id ? rules.last : null;
+  /** Its Undo stands on the rule's own row. */
+  const hasRow = work.rules?.rules.some(({ number }) => number === last?.rule) ?? false;
 
   const results = {
     work,
@@ -95,8 +97,8 @@ export function JobView({ folder, work, agent, isListed, rules }: { folder: Teac
       <RulesLine work={work} signs={signs} change={change} rules={rules} />
       <RowDisclosure open={work.rulesOpen} id="teach-rules">
         <div className="flex flex-col gap-3 pt-1 pb-6">
-          <RulesList work={work} signs={signs} change={change} keep={rules.keep} mayScroll={mayScroll} />
-          {last ? (
+          <RulesList work={work} signs={signs} change={change} keep={rules.keep} last={last?.rule ?? null} onUndo={() => last && void rules.undo(last)} mayScroll={mayScroll} />
+          {last && !hasRow ? (
             <LastHandWriteLine
               className="px-2"
               label={t('undo.last')}
