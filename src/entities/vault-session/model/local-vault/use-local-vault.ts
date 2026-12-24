@@ -68,6 +68,12 @@ interface WindowOpen {
 }
 
 /** @internal — mount through `LocalVaultProvider`, read through `useLocalVaultState` and `useLocalVaultActions`; one instance keeps IDB rehydration, the open Rust holds and sidecar reads from running per consumer. */
+/** Waits for a comparison with the disk; one that fails goes to the app's log once, until one succeeds. */
+function folderCheck(handle: FileSystemDirectoryHandle, reading: Promise<void>): Promise<void> {
+  const subject = `folder-check:${getTauriVaultRootPath(handle) ?? handle.name}`;
+  return reading.then(() => endLastingFailure(subject), (error: unknown) => reportLastingFailure(subject, error));
+}
+
 /** `pickerTitle` heads the system window of `open`; `LocalVaultProvider` gives it in the reader's language. */
 export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: string } = {}) {
   // Start 'idle' on both server and client, so hydration matches.
@@ -255,7 +261,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
 
   const load = useCallback(async (
     handle: FileSystemDirectoryHandle,
-    options: VaultOpenOptions & { before?: OpenVaultIdentity | null } = {},
+    options: VaultOpenOptions & { before?: OpenVaultIdentity | null; isWrittenHere?: boolean } = {},
   ): Promise<Omit<VaultOpenResult, 'opened'> | null> => {
     const session = vaultReadSessionRef.current;
     if (!mountedRef.current || session.handle !== handle) return null;
@@ -270,9 +276,11 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     /*
      * Re-reading the folder Rust holds is not opening it: Rust tells what changed, so this waits
      * for that revision, which a save made in Rust sent before it answered, and the screen keeps
-     * its frame meanwhile.
+     * its frame meanwhile. A note the page wrote whole is told by nobody before the watcher, so
+     * Rust is asked to look; an ask that fails leaves the wait for the watcher.
      */
     if (held && held.handle === handle && held.open.held() && live.manifestHandle === handle && !options.starter) {
+      if (options.isWrittenHere) await folderCheck(handle, held.open.check(NEXT_REVISION_WAIT_MS));
       await held.open.pastRevision(options.before === undefined ? heldIdentity() : options.before, NEXT_REVISION_WAIT_MS);
       if (!isCurrent()) return null;
       const sidecars = await readVaultSidecarStatuses(handle);
@@ -394,14 +402,13 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     const held = windowOpenRef.current;
     // A check that fails leaves the revision as it was, which the compare below reads as unchanged.
     if (held?.handle === handle) {
-      const subject = `folder-check:${getTauriVaultRootPath(handle) ?? handle.name}`;
       const reading = held.lost
         ? held.open.readAgain(NEXT_REVISION_WAIT_MS).then(() => {
             // No revision after the one before: the read failed again, or is not through yet.
             held.lost = heldIdentity()?.revision === before?.revision;
           })
         : held.open.check(NEXT_REVISION_WAIT_MS);
-      await reading.then(() => endLastingFailure(subject), (error: unknown) => reportLastingFailure(subject, error));
+      await folderCheck(handle, reading);
     }
     if (!isCurrent()) return false;
     const changed = heldIdentity()?.revision !== before?.revision;

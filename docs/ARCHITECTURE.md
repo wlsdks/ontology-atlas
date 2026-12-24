@@ -877,7 +877,7 @@ browser text; global map tokens use pixel breakpoints.
 The check also asks Git, in `src-tauri/src/gray_area/changed_code.rs`. With the
 evidence it reads the last commit of each document and of the code file it names, and
 the subject of that commit; a document whose code is newer is a finding. The changed
-lines are read by a command of their own when a finding opens (`read_gray_area_change`),
+lines are read by an operation of their own when a finding opens (`gray_area_change`),
 from the document's commit or, when the code is another repository, from what its branch
 held at the document's time. They pass the guard of the scheduled recheck
 (`git_recheck_diffs`): the reader follows the file back through the commits to any

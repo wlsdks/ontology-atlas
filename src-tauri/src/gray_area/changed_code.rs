@@ -1,6 +1,7 @@
 //! The code that changed after its document: which concepts it holds for, the commit behind it, and
 //! the lines themselves. Dates and lines are Git's; whether the document is wrong is not said.
 
+use atlas_contract::wire;
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -21,17 +22,42 @@ mod tests;
 const DIFF_LINES: usize = 240;
 
 /// Changed lines of one place in a file, under the line that opens what they stand in.
-#[derive(Debug, PartialEq, Eq, Serialize)]
-struct ChangedPart {
-    #[serde(skip_serializing_if = "Option::is_none")]
+#[wire(output)]
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct GrayAreaChangedPart {
     within: Option<String>,
-    lines: Vec<ChangedLine>,
+    lines: Vec<GrayAreaChangedLine>,
 }
 
-#[derive(Debug, PartialEq, Eq, Serialize)]
-struct ChangedLine {
-    added: bool,
+#[wire(output)]
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct GrayAreaChangedLine {
+    is_added: bool,
     text: String,
+}
+
+/// What a person may see of one change.
+#[wire(output)]
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum ChangeRead {
+    Lines {
+        parts: Vec<GrayAreaChangedPart>,
+        /// More lines changed than are shown.
+        is_cut: bool,
+    },
+    /// Git has read the change and it has no line to show.
+    NoLines,
+    /// The lines, or the file they came from, may hold a secret, or that could not be told: no other
+    /// text of the file is then shown or sent either.
+    Withheld,
+}
+
+/// The code of one row of [`read_drift`], and when its document was written.
+#[derive(Clone, Copy)]
+pub(super) struct ChangedSince<'a> {
+    pub path: &'a str,
+    pub document_commit: Option<&'a str>,
+    pub document_changed_at: &'a str,
 }
 
 struct Dated {
@@ -165,28 +191,29 @@ fn name_commits(vault: &str, rows: &mut [Value]) {
     }
 }
 
-/// The lines of one row of [`read_drift`] that changed since its document. `None` when Git has read
-/// the change and it has no line to show. `withheld` when the lines, or the file they came from, may
-/// hold a secret or that could not be told: no other text of the file is then shown or sent either.
-pub(super) fn read_change(vault: &str, source: &Path, row: &Value) -> Option<Value> {
-    let Some((diff, cut)) = shown_diff(vault, source, row) else {
-        return Some(json!({"withheld":true}));
+/// The lines of one row of [`read_drift`] that changed since its document.
+pub(super) fn read_change(vault: &str, source: &Path, since: ChangedSince<'_>) -> ChangeRead {
+    let Some((diff, is_cut)) = shown_diff(vault, source, since) else {
+        return ChangeRead::Withheld;
     };
-    let show = format!("HEAD:{}", string(row, "path"));
+    let show = format!("HEAD:{}", since.path);
     let now = lone_local_git_read(source, &["show", &show]).unwrap_or_default();
     let parts = changed_parts(&diff, &now);
-    (!parts.is_empty()).then(|| json!({"parts":parts,"cut":cut}))
+    if parts.is_empty() {
+        return ChangeRead::NoLines;
+    }
+    ChangeRead::Lines { parts, is_cut }
 }
 
 /// The diff Git's reader lets a person see, and whether it is cut.
-fn shown_diff(vault: &str, source: &Path, row: &Value) -> Option<(String, bool)> {
-    let path = string(row, "path");
+fn shown_diff(vault: &str, source: &Path, since: ChangedSince<'_>) -> Option<(String, bool)> {
+    let path = since.path;
     excerpt_source_path(Path::new(path)).then_some(())?;
     let around = find_repo_root(Path::new(vault)).ok().flatten();
     let connected = (around.as_deref() != Some(source)).then_some(source);
     let commit = match connected {
-        None => string(row, "documentCommit").to_string(),
-        Some(_) => code_at(source, string(row, "documentChangedAt"))?,
+        None => since.document_commit.unwrap_or_default().to_string(),
+        Some(_) => code_at(source, since.document_changed_at)?,
     };
     let request: RecheckDiffRequest =
         serde_json::from_value(json!({"commit":commit,"path":path,"source":connected})).ok()?;
@@ -214,9 +241,9 @@ fn code_at(source: &Path, at: &str) -> Option<String> {
 }
 
 /// The changed lines of a diff in order, a new part wherever they stop standing in the same thing.
-fn changed_parts(diff: &str, now: &str) -> Vec<ChangedPart> {
+fn changed_parts(diff: &str, now: &str) -> Vec<GrayAreaChangedPart> {
     let file: Vec<&str> = now.lines().collect();
-    let mut parts: Vec<ChangedPart> = Vec::new();
+    let mut parts: Vec<GrayAreaChangedPart> = Vec::new();
     let mut hunk: Option<Hunk<'_>> = None;
     for line in diff.lines() {
         if let Some(opened) = Hunk::of(line) {
@@ -236,23 +263,27 @@ fn changed_parts(diff: &str, now: &str) -> Vec<ChangedPart> {
         if !matches!(sign, '+' | '-') {
             continue;
         }
-        let changed = ChangedLine {
-            added: sign == '+',
+        let changed = GrayAreaChangedLine {
+            is_added: sign == '+',
             text: text.to_string(),
         };
         // A line that is new itself already stands there, above what it opens.
         let is_new = |opener: &String| {
             let lines = parts.last().filter(|_| hunk.begun).map(|part| &part.lines);
-            lines.is_some_and(|lines| lines.iter().any(|line| line.added && line.text == *opener))
+            lines.is_some_and(|lines| {
+                lines
+                    .iter()
+                    .any(|line| line.is_added && line.text == *opener)
+            })
         };
         let within = hunk.within(&file, text).filter(|opener| !is_new(opener));
-        if changed.added {
+        if changed.is_added {
             hunk.shown.push(text);
             hunk.next += 1;
         }
         match parts.last_mut() {
             Some(part) if hunk.begun && part.within == within => part.lines.push(changed),
-            _ => parts.push(ChangedPart {
+            _ => parts.push(GrayAreaChangedPart {
                 within,
                 lines: vec![changed],
             }),

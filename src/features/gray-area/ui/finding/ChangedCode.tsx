@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
-import type { GrayAreaChange, GrayAreaChangedPart } from '@/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaChangedPart } from '@/shared/contract/gray-area';
+import type { GrayAreaLines } from '@/shared/lib/project-source/tauri-gray-area';
 
 import { CODE, NOTE, TEXT_ACT, WELL } from '../panel-parts';
 
@@ -48,7 +49,7 @@ function firstLines(parts: readonly GrayAreaChangedPart[], count: number): GrayA
 }
 
 /** The changed lines of one file, each run under the line that opens what it stands in. */
-export function ChangedCode({ change }: { change: GrayAreaChange }) {
+export function ChangedCode({ change }: { change: GrayAreaLines }) {
   const t = useTranslations('grayArea');
   const [whole, setWhole] = useState(false);
   const all = useMemo(() => withoutEmptyEnds(change.parts), [change.parts]);
@@ -60,12 +61,12 @@ export function ChangedCode({ change }: { change: GrayAreaChange }) {
         {parts.map((part, index) => (
           <span key={index} className="block">
             {part.within ? <Line kind="within" text={part.within} /> : null}
-            {part.lines.map((line, at) => <Line key={at} kind={line.added ? 'added' : 'removed'} text={line.text} />)}
+            {part.lines.map((line, at) => <Line key={at} kind={line.isAdded ? 'added' : 'removed'} text={line.text} />)}
           </span>
         ))}
       </code>
       {count > SHOWN && !whole ? <button type="button" className={TEXT_ACT} onClick={() => setWhole(true)}>{t('moreLines', { count })}</button> : null}
-      {change.cut && (whole || count <= SHOWN) ? <p className={NOTE}>{t('codeCut')}</p> : null}
+      {change.isCut && (whole || count <= SHOWN) ? <p className={NOTE}>{t('codeCut')}</p> : null}
     </div>
   );
 }

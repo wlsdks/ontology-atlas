@@ -117,6 +117,7 @@ fn register_operations<R: tauri::Runtime>(
     catalogue: &mut act_door::CatalogueBuilder,
 ) {
     work_status::operations::register(catalogue, &work_status::running::Running::of(app));
+    gray_area::operations::register(catalogue, &gray_area::reads::Reads);
 }
 
 fn operations_before<R: tauri::Runtime>(
@@ -588,7 +589,6 @@ pub fn run() {
             vault::edit::vault_edit_rename,
             vault::edit::vault_edit_slug,
             vault::edit::vault_edit_check_text,
-            vault::edit::vault_edit_note_saved,
             vault::edit::vault_edit_text,
             vault::edit::vault_edit_moved_text,
             vault::edit::vault_edit_description,
@@ -614,7 +614,6 @@ pub fn run() {
             library::page_write_judgement::wiki_judge_page_write,
             library::round_texts::read_round_texts,
             gray_area::read_gray_area_evidence,
-            gray_area::read_gray_area_change,
             gray_area::preview_gray_area_scope,
             gray_area::check_gray_area_evidence,
             library::source_picker::pick_source_files,

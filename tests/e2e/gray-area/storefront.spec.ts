@@ -2,7 +2,7 @@ import { join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-import type { GrayAreaChange, GrayAreaSnapshot } from '../../../src/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaLines, GrayAreaSnapshot } from '../../../src/shared/lib/project-source/tauri-gray-area';
 import evidence from './fixtures/storefront-evidence.json' with { type: 'json' };
 import { checkGrayArea, folderFiles, grayAreaCalls, grayAreaPanel, installGrayAreaHarness, openChangedPage, openGrayAreaPreview, setGrayArea } from './harness';
 
@@ -16,7 +16,7 @@ const STORE = {
   concept: 'capabilities/coupon-redeem',
   files: folderFiles(join(process.cwd(), 'samples/storefront')),
   snapshot: snapshot as unknown as GrayAreaSnapshot,
-  change: changes[0] as GrayAreaChange,
+  change: changes[0] as GrayAreaLines,
 };
 const BROKEN_SENTENCE = 'a failed payment must hand it back';
 

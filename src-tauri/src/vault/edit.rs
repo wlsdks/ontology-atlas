@@ -696,18 +696,6 @@ async fn tell_held(folders: &HeldFolders, root_path: &str, slugs: &[String]) {
     folders.note_written(&root, &paths).await;
 }
 
-/// Tells them of a note the page wrote whole through `write_vault_text_file`, so that save waits on no
-/// watcher either.
-#[tauri::command]
-pub(crate) async fn vault_edit_note_saved(
-    folders: tauri::State<'_, HeldFolders>,
-    root_path: String,
-    slug: String,
-) -> Result<(), String> {
-    tell_held(&folders, &root_path, &[slug]).await;
-    Ok(())
-}
-
 /// `text` as it is saved whole at `slug` over `before`, the text it was made from (null for a new
 /// note): with the note's `uid:` where it has none, in the line endings and with the byte order mark of
 /// `before`, and refused for a changed, malformed or claimed identity, as a key edit would be; with

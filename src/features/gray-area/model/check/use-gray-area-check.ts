@@ -249,11 +249,10 @@ export function useGrayAreaCheck({ shown, vaultPath, selection, revision, ownWri
     const key = JSON.stringify([slug, drift.documentCommit, drift.sourceCommit]);
     if (reading.current.has(key)) return;
     reading.current.add(key);
-    // A read that failed told nothing of a secret, so the page treats the file as one that may hold it.
-    const change = await readGrayAreaChange(vaultPath, projectSlug, drift).catch(() => ({ withheld: true as const }));
+    const change = await readGrayAreaChange(vaultPath, projectSlug, drift);
     reading.current.delete(key);
     const held = latest.current;
-    if (!held || change === undefined) return;
+    if (!held) return;
     store({
       ...held,
       snapshot: {

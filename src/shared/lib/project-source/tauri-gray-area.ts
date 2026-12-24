@@ -1,5 +1,10 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 
+import type { ChangeRead } from '@/shared/contract/gray-area';
+import { call } from '@/shared/lib/atlas-client/call';
+
+const WITHHELD: ChangeRead = { kind: 'withheld' };
+
 export interface GrayAreaNode {
   uid: string;
   slug: string;
@@ -15,23 +20,10 @@ export interface GrayAreaNode {
 }
 /** `rationale` is the reason the document gives for the relation. */
 interface GrayAreaEdge { from: string; to: string; via: string; rationale?: string }
-/** Changed lines of one place, under the unindented line that opens what they stand in. */
-export interface GrayAreaChangedPart { within?: string; lines: { added: boolean; text: string }[] }
+/** The changed lines a person may see. */
+export type GrayAreaLines = Extract<ChangeRead, { kind: 'lines' }>;
 /** Code whose last commit is later than its document's, by Git's dates alone. */
-export interface GrayAreaDrift {
-  slug: string;
-  path: string;
-  documentChangedAt: string;
-  documentCommit?: string | null;
-  sourceChangedAt: string;
-  sourceCommit?: string | null;
-  subject?: string | null;
-  /** Read when its page opens; null when the change has no lines to show. */
-  change?: GrayAreaChange | GrayAreaWithheld | null;
-}
-export interface GrayAreaChange { parts: GrayAreaChangedPart[]; cut: boolean }
-/** The lines may hold a secret, or that could not be told: nothing of the file is shown or sent. */
-export interface GrayAreaWithheld { withheld: true }
+export type GrayAreaDrift = GrayAreaSnapshot['drift'][number];
 export interface GrayAreaWitness {
   path: string;
   status: 'read' | 'refused' | 'omitted';
@@ -65,7 +57,17 @@ export interface GrayAreaSnapshot {
   nodes: GrayAreaNode[];
   edges: GrayAreaEdge[];
   imports: { from: string; to: string; kind: string; sourceRole: string; importUsage: string }[];
-  drift: GrayAreaDrift[];
+  drift: {
+    slug: string;
+    path: string;
+    documentChangedAt: string;
+    documentCommit?: string | null;
+    sourceChangedAt: string;
+    sourceCommit?: string | null;
+    subject?: string | null;
+    /** Read when its page opens. */
+    change?: ChangeRead;
+  }[];
   recordedReads: { slug: string; kind: string; statement: string; paths: string[]; ranges: { path: string; from: number; to: number }[] }[];
   witnesses: GrayAreaWitness[];
   /** Absent on a check made before documents could be left out. */
@@ -92,10 +94,12 @@ export async function readGrayAreaEvidence(vaultPath: string, projectSlug: strin
   return invoke<GrayAreaSnapshot>('read_gray_area_evidence', { vaultPath, projectSlug, selectedUids, expectedBindingDigest });
 }
 
-/** The lines that changed since the document of `drift` was written. */
-export async function readGrayAreaChange(vaultPath: string, projectSlug: string, drift: GrayAreaDrift): Promise<GrayAreaDrift['change']> {
-  if (!isTauri()) return null;
-  return invoke<GrayAreaChange | GrayAreaWithheld | null>('read_gray_area_change', { vaultPath, projectSlug, drift });
+/** The lines that changed since the document of `drift` was written; withheld when nothing could tell. */
+export async function readGrayAreaChange(vaultPath: string, projectSlug: string, { path, documentCommit, documentChangedAt }: GrayAreaDrift): Promise<ChangeRead> {
+  if (!isTauri()) return WITHHELD;
+  const reply = await call('gray_area_change', { vaultPath, projectSlug, path, documentCommit: documentCommit ?? null, documentDate: documentChangedAt });
+  // An answer that never came told nothing of a secret, so the file is treated as one that may hold it.
+  return reply.kind === 'ok' ? reply.value : WITHHELD;
 }
 
 export async function checkGrayAreaEvidence(vaultPath: string, snapshot: GrayAreaSnapshot): Promise<boolean> {

@@ -45,7 +45,7 @@ test('reads no code before the press, then shows the sentence beside the code th
   const row = page.getByTestId('gray-area-changed-source').first();
   await expect(row).toContainText('Passes the request to the local write-policy decision.');
   await expect(row).toContainText('Retry requests through one policy check');
-  expect(await grayAreaCalls(page, 'read_gray_area_change')).toBe(0);
+  expect(await grayAreaCalls(page, 'gray_area_change')).toBe(0);
 
   await openChangedPage(page);
   await expect(title(page)).toHaveText('Retry dispatch');

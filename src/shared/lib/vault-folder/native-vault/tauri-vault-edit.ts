@@ -183,16 +183,3 @@ export function previewPatch(
 export function noteTextToSave(rootPath: string, slug: string, text: string, before: string | null, asOwnNote = false): Promise<string> {
   return invokeOrRefuse()<string>('vault_edit_check_text', { rootPath, slug, text, before, asOwnNote });
 }
-
-/**
- * Has Rust read the note a whole save just wrote and send its revision, named the app's own, so the
- * screen need not wait for the folder's watcher. The save has landed whatever this answers: without an
- * answer the watcher brings the revision, later.
- */
-export async function tellNoteSaved(rootPath: string, slug: string): Promise<void> {
-  try {
-    await invokeOrRefuse()('vault_edit_note_saved', { rootPath, slug });
-  } catch (error) {
-    console.warn('[vault] the saved note is shown once the folder watcher tells of it', error);
-  }
-}

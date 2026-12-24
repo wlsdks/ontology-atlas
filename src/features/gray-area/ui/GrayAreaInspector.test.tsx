@@ -35,7 +35,7 @@ const snapshot: GrayAreaSnapshot = {
   edges: [], imports: [], drift: [drift], recordedReads: [], witnesses: [],
   coverage: { filesScanned: 1, maxFiles: 2000, importsAvailable: true, importsLimited: false, unresolvedImports: 0, unsupported: [], readsLimited: false, recordedReadsTotal: 0, dates: 'compared', undated: 0, limits: [] },
 };
-const change = { cut: false, parts: [{ within: 'export function redeem() {', lines: [{ added: false, text: '  trim();' }, { added: true, text: '  lower();' }] }] };
+const change = { kind: 'lines' as const, isCut: false, parts: [{ within: 'export function redeem() {', lines: [{ isAdded: false, text: '  trim();' }, { isAdded: true, text: '  lower();' }] }] };
 
 const noReviews = {};
 
@@ -44,7 +44,7 @@ function native(answers: Record<string, () => unknown> = {}) {
   const all: Record<string, () => unknown> = {
     preview_gray_area_scope: () => preview,
     read_gray_area_evidence: () => snapshot,
-    read_gray_area_change: () => change,
+    gray_area_change: () => change,
     check_gray_area_evidence: () => true,
     ...answers,
   };
@@ -156,7 +156,7 @@ it('puts the sentence beside the code that changed after it, and goes back to th
   expect(row).toHaveTextContent('Cuts the spaces.');
   expect(row).not.toHaveTextContent('Nothing else.');
   expect(row).toHaveTextContent('feat: lower case');
-  expect(calls('read_gray_area_change')).toHaveLength(0);
+  expect(calls('gray_area_change')).toHaveLength(0);
   fireEvent.click(row);
   const back = screen.getByRole('button', { name: en.back });
   expect(back).toHaveFocus();
@@ -167,7 +167,7 @@ it('puts the sentence beside the code that changed after it, and goes back to th
   expect(screen.getByTestId('gray-area-changed-source')).toHaveFocus();
   fireEvent.click(screen.getByTestId('gray-area-changed-source'));
   await screen.findByTestId('gray-area-changed-code');
-  expect(calls('read_gray_area_change')).toHaveLength(1);
+  expect(calls('gray_area_change')).toHaveLength(1);
 });
 it('Escape goes from a page to the list, then closes', async () => {
   native();
@@ -181,7 +181,7 @@ it('Escape goes from a page to the list, then closes', async () => {
 });
 it('shows the code as it was read when its change has no lines to show', async () => {
   native({
-    read_gray_area_change: () => null,
+    gray_area_change: () => ({ kind: 'no-lines' }),
     read_gray_area_evidence: () => ({ ...snapshot, witnesses: [{ path: 'src/a.ts', status: 'read', text: 'lower();', actualRange: { startLine: 3, endLine: 9 } }] }),
   });
   await checked();
@@ -402,8 +402,8 @@ it('shows the first paragraph of an answer, and the rest at a press', async () =
   expect(answer).toHaveTextContent('src/b.ts');
 });
 it('leaves the empty lines at the ends of a change out of the panel, not out of what is sent', async () => {
-  const line = (text: string) => ({ added: true, text });
-  native({ read_gray_area_change: () => ({ cut: false, parts: [{ within: null, lines: [line(''), line('one();'), line(''), line('two();'), line('  ')] }, { within: null, lines: [line('')] }] }) });
+  const line = (text: string) => ({ isAdded: true, text });
+  native({ gray_area_change: () => ({ kind: 'lines', isCut: false, parts: [{ within: null, lines: [line(''), line('one();'), line(''), line('two();'), line('  ')] }, { within: null, lines: [line('')] }] }) });
   await openedPage({ onAnalyze: vi.fn() });
   const rows = [...screen.getByTestId('gray-area-changed-code').querySelectorAll('span.whitespace-pre-wrap')].map((row) => row.textContent);
   expect(rows).toEqual(['one();', ' ', 'two();']);
@@ -642,7 +642,7 @@ it('puts no draft in the conversation while the agent works on another finding',
 });
 it('takes no Still right before the changed lines are on screen', async () => {
   let arrive = (_: unknown) => {};
-  native({ read_gray_area_change: () => new Promise((resolve) => { arrive = resolve; }) });
+  native({ gray_area_change: () => new Promise((resolve) => { arrive = resolve; }) });
   const onStillRight = vi.fn();
   await checked({ onStillRight });
   fireEvent.click(await screen.findByTestId('gray-area-changed-source'));
@@ -651,7 +651,7 @@ it('takes no Still right before the changed lines are on screen', async () => {
   expect(screen.getByText('a.ts')).toBeVisible();
   expect(screen.getByText(en.codeReading)).toBeVisible();
   expect(screen.getByRole('button', { name: en.right })).toBeDisabled();
-  await act(async () => { arrive(null); });
+  await act(async () => { arrive({ kind: 'no-lines' }); });
   press(en.right);
   await waitFor(() => expect(onStillRight).toHaveBeenCalledOnce());
 });
@@ -680,11 +680,11 @@ it('once out of date, waits for the person to check again', async () => {
   expect(calls('check_gray_area_evidence')).toHaveLength(asked);
 });
 it.each([
-  ['withheld', () => ({ withheld: true })],
+  ['withheld', () => ({ kind: 'withheld' })],
   ['unread', () => Promise.reject(new Error('git'))],
 ])('shows and sends nothing of a file whose change is %s', async (_, answer) => {
   const witness = { path: 'src/a.ts', status: 'read' as const, text: 'const KEY = "sk-secret";', actualRange: { startLine: 1, endLine: 1 }, fullFileSha256: 'a' };
-  native({ read_gray_area_change: answer, read_gray_area_evidence: () => ({ ...snapshot, witnesses: [witness] }) });
+  native({ gray_area_change: answer, read_gray_area_evidence: () => ({ ...snapshot, witnesses: [witness] }) });
   await checked({ onAnalyze: vi.fn() });
   fireEvent.click(await screen.findByTestId('gray-area-changed-source'));
   expect(await screen.findByText(en.codeWithheld)).toBeVisible();

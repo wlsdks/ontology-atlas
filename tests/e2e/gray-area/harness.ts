@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { GrayAreaChange, GrayAreaSnapshot } from '../../../src/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaLines, GrayAreaSnapshot } from '../../../src/shared/lib/project-source/tauri-gray-area';
 import { installLibraryWorkHarness, type LibraryWorkHarness } from '../library-work-harness';
 import { openFolderFromFirstRun } from '../open-folder';
 import { waitForAnimationsDone } from '../settle';
@@ -12,13 +12,14 @@ const FIXTURE = join(process.cwd(), 'tests/e2e/gray-area/fixtures/vault');
 export const CONNECTED_CODE = '/fixture/connected-code';
 
 /** What changed in the fixture's code after its document. */
-const CHANGE: GrayAreaChange = {
-  cut: false,
+const CHANGE: GrayAreaLines = {
+  kind: 'lines',
+  isCut: false,
   parts: [{
     within: 'export function retryRequest(request: Request) {',
     lines: [
-      { added: false, text: '  return { canWrite: true, request };' },
-      { added: true, text: '  return { canWrite: canWrite(request), request };' },
+      { isAdded: false, text: '  return { canWrite: true, request };' },
+      { isAdded: true, text: '  return { canWrite: canWrite(request), request };' },
     ],
   }],
 };
@@ -42,7 +43,7 @@ export interface GrayAreaBridge {
   refusal: { preview?: unknown; read?: unknown; record?: unknown };
   /** Notes gone from the folder that the watcher has not told the page of. */
   vanished: string[];
-  change: GrayAreaChange | null;
+  change: GrayAreaLines;
   calls: { command: string; args: unknown }[];
 }
 type GrayAreaWindow = Window & { __gray: GrayAreaBridge };
@@ -59,7 +60,7 @@ export interface GrayAreaHarnessOptions extends Pick<Runtimes, 'runtimeIds' | 'l
   concept?: string | null;
   files?: Record<string, string>;
   snapshot?: GrayAreaSnapshot;
-  change?: GrayAreaChange;
+  change?: GrayAreaLines;
   sourcePath?: string;
 }
 
@@ -134,7 +135,7 @@ export async function installGrayAreaHarness(page: Page, options: GrayAreaHarnes
         await host.__TAURI_INTERNALS__!.invoke('write_vault_text_file', { relativePath: COLLECTIONS, content, over: 'uncheckedAppRecord' });
         return { written: true, currentContent: content };
       },
-      async read_gray_area_change() { await release(); return gray.change; },
+      async gray_area_change() { await release(); return gray.change; },
     };
     const wrap = (internals: { invoke: Invoke }) => {
       const { invoke } = internals;

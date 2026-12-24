@@ -5,10 +5,12 @@
 mod changed_code;
 mod documents;
 mod left_out;
+pub(crate) mod operations;
+pub(crate) mod reads;
 mod rpc;
 pub(crate) mod scope;
 
-use changed_code::{read_change, read_drift};
+use changed_code::read_drift;
 use documents::ReadDocument;
 use left_out::CheckedVault;
 use rpc::EvidenceReader;
@@ -416,23 +418,6 @@ pub fn read_gray_area_evidence(
                 json!({"code":code,"leftOut":checked.left_out()})
             }
         })
-    })
-}
-
-/// The changed lines behind one `drift` row of a check, read when its page opens: null when there are
-/// none, `withheld` when Atlas may not show them. The code folder is the project's own binding, never
-/// one the page names.
-#[tauri::command(async)]
-pub fn read_gray_area_change(
-    vault_path: String,
-    project_slug: String,
-    drift: Value,
-) -> Result<Option<Value>, String> {
-    crate::blocking::in_place(|| {
-        let vault = crate::canonical_root(&vault_path)?;
-        let binding = resolve_binding(&vault, &project_slug)?;
-        verify_identity(&binding)?;
-        Ok(read_change(&vault_path, &binding.root, &drift))
     })
 }
 

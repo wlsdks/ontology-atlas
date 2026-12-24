@@ -164,20 +164,6 @@ fn a_save_sends_the_note_s_new_row_to_the_open_folder_before_it_answers() {
         rows.contains("\"A one\""),
         "the row carries the saved title: {rows}"
     );
-
-    // A note the page wrote whole is told the same way, once it is on disk.
-    let whole = folder.text("elements/a.md").replace("A one", "A two");
-    std::fs::write(folder.root.join("elements/a.md"), whole).expect("writes");
-    block_on(tell_held(&folders, &folder.path(), &["elements/a".into()]));
-    let told = inbox
-        .try_recv()
-        .expect("the new row was sent before the page was answered");
-    let rows = serde_json::to_string(&told).expect("a message");
-    assert!(rows.contains("\"A two\""), "{rows}");
-    assert!(
-        rows.contains("\"ownWrites\":[\"elements/a\"]"),
-        "it is named the app's own: {rows}"
-    );
 }
 
 #[test]

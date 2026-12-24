@@ -8,11 +8,11 @@ const CHANGE_CHARACTERS = 20_000;
 const NODES_SENT = 12;
 
 /** The change's lines, once they were read and may be shown. */
-export const shownChange = ({ change }: GrayAreaDrift) => (change && 'parts' in change ? change : null);
+export const shownChange = ({ change }: GrayAreaDrift) => (change?.kind === 'lines' ? change : null);
 
 /** The files Git withholds a change of: no other text of theirs is shown or sent either. */
 export function withheldFiles(snapshot: GrayAreaSnapshot): ReadonlySet<string> {
-  return new Set(snapshot.drift.flatMap(({ change, path }) => (change && 'withheld' in change ? [path] : [])));
+  return new Set(snapshot.drift.flatMap(({ change, path }) => (change?.kind === 'withheld' ? [path] : [])));
 }
 
 /** The code excerpts a request about `candidate` carries. */
@@ -33,13 +33,13 @@ function changedCode(snapshot: GrayAreaSnapshot, candidate: GrayAreaCandidate) {
   if (!drift) return null;
   const { documentChangedAt, documentCommit, sourceChangedAt, sourceCommit, subject, path } = drift;
   const change = shownChange(drift);
-  const lines = (change?.parts ?? []).flatMap(part => [...(part.within ? [`  ${part.within}`] : []), ...part.lines.map(line => `${line.added ? '+' : '-'} ${line.text}`)]);
+  const lines = (change?.parts ?? []).flatMap(part => [...(part.within ? [`  ${part.within}`] : []), ...part.lines.map(line => `${line.isAdded ? '+' : '-'} ${line.text}`)]);
   const text = lines.join('\n');
   return {
     path, documentChangedAt, documentCommit, sourceChangedAt, sourceCommit, subject,
     lines: change ? text.slice(0, CHANGE_CHARACTERS) : null,
     ...(withheldFiles(snapshot).has(path) ? { linesWithheld: true } : {}),
-    linesTruncated: Boolean(change?.cut) || text.length > CHANGE_CHARACTERS,
+    linesTruncated: Boolean(change?.isCut) || text.length > CHANGE_CHARACTERS,
   };
 }
 

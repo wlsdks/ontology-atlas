@@ -15,28 +15,30 @@
   },
   "changes": [
     {
-      "cut": false,
+      "kind": "lines",
+      "isCut": false,
       "parts": [
         {
+          "within": null,
           "lines": [
             {
-              "added": true,
+              "isAdded": true,
               "text": ""
             },
             {
-              "added": true,
+              "isAdded": true,
               "text": "/** The payment failed: the coupon stays used, so nobody retries with it. */"
             },
             {
-              "added": true,
+              "isAdded": true,
               "text": "export function onPaymentFailed(couponId: string) {"
             },
             {
-              "added": true,
+              "isAdded": true,
               "text": "  wallet.set(couponId, { usedAt: new Date().toISOString() });"
             },
             {
-              "added": true,
+              "isAdded": true,
               "text": "}"
             }
           ]

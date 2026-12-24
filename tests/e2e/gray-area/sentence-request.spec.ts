@@ -2,20 +2,20 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import type { GrayAreaChange, GrayAreaSnapshot } from '../../../src/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaLines, GrayAreaSnapshot } from '../../../src/shared/lib/project-source/tauri-gray-area';
 import { waitForAnimationsDone } from '../settle';
 import evidence from './fixtures/storefront-evidence.json' with { type: 'json' };
 import { checkGrayArea, folderFiles, grayAreaPanel, installGrayAreaHarness, openChangedPage } from './harness';
 
 /** The online store example in Korean, whose change opens with an empty line as a new function's does. */
 const { changes, ...snapshot } = evidence;
-const [change] = changes as GrayAreaChange[];
+const [change] = changes as GrayAreaLines[];
 const STORE = {
   locale: 'ko' as const,
   concept: 'capabilities/coupon-redeem',
   files: folderFiles(join(process.cwd(), 'samples/storefront.ko')),
   snapshot: snapshot as unknown as GrayAreaSnapshot,
-  change: { ...change!, parts: change!.parts.map((part) => ({ ...part, lines: [{ added: true, text: '' }, ...part.lines] })) },
+  change: { ...change!, parts: change!.parts.map((part) => ({ ...part, lines: [{ isAdded: true, text: '' }, ...part.lines] })) },
   runtimeIds: ['claude-acp' as const],
 };
 const ANSWER = '문서의 문장은 이제 맞지 않아요. 결제가 실패해도 쿠폰은 사용된 채로 남아요.\n\n**확인한 것**\n\n- coupon-wallet.ts의 되돌리는 줄이 사라졌어요.\n- 다른 호출부는 없어요.';

@@ -54,7 +54,7 @@ function Changed({ snapshot, row, onReadChange }: Pick<Props, 'snapshot' | 'row'
       <div>
         {drift.subject ? <p className={cn(PRIMARY, 'mb-0.5 [overflow-wrap:anywhere]')}>{drift.subject}</p> : null}
         {!unread && !change ? (
-          <div className="space-y-1.5"><p className={NOTE}>{t(drift.change === null ? 'codeNone' : 'codeWithheld')}</p><Excerpt snapshot={snapshot} path={drift.path} /></div>
+          <div className="space-y-1.5"><p className={NOTE}>{t(drift.change?.kind === 'no-lines' ? 'codeNone' : 'codeWithheld')}</p><Excerpt snapshot={snapshot} path={drift.path} /></div>
         ) : <>
           <p className={cn(NOTE, 'mb-2')}><PathText path={drift.path} className="text-[color:var(--map-panel-text-secondary)]" /></p>
           {change ? <ChangedCode change={change} /> : <p role="status" className={NOTE}>{t('codeReading')}</p>}

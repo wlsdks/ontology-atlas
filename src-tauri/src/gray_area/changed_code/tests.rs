@@ -104,8 +104,14 @@ impl<'a> Opened<'a> {
         drift.rows
     }
 
-    fn change(&self, row: &Value) -> Option<Value> {
-        read_change(self.vault.to_str().unwrap(), self.code, row)
+    /// As the page is answered.
+    fn change(&self, row: &Value) -> Value {
+        let since = ChangedSince {
+            path: string(row, "path"),
+            document_commit: row["documentCommit"].as_str(),
+            document_changed_at: string(row, "documentChangedAt"),
+        };
+        serde_json::to_value(read_change(self.vault.to_str().unwrap(), self.code, since)).unwrap()
     }
 }
 
@@ -144,10 +150,10 @@ fn a_change_after_the_document_is_told_with_its_commit_and_its_lines() {
     assert_eq!(rows[0]["subject"], "feat: lower case");
     assert_eq!(rows[0]["documentChangedAt"], "2026-11-13T00:00:00+09:00");
     assert_eq!(
-        app.change(&rows[0]).unwrap(),
-        json!({"cut":false,"parts":[{"within":"export function redeem(input: string) {","lines":[
-            {"added":false,"text":"  return input.trim();"},
-            {"added":true,"text":"  return input.trim().toLowerCase();"},
+        app.change(&rows[0]),
+        json!({"kind":"lines","isCut":false,"parts":[{"within":"export function redeem(input: string) {","lines":[
+            {"isAdded":false,"text":"  return input.trim();"},
+            {"isAdded":true,"text":"  return input.trim().toLowerCase();"},
         ]}]})
     );
 }
@@ -189,12 +195,12 @@ fn a_branch_merged_after_the_document_is_no_place_to_compare_from() {
     on("2026-12-22T00:00:00+09:00", &lower, "feat: lower case");
 
     let app = Opened::new(&vault, &code);
-    let change = app.change(&app.rows()[0]).unwrap();
+    let change = app.change(&app.rows()[0]);
     assert_eq!(
         change["parts"][0]["lines"],
         json!([
-            {"added":false,"text":"  return input.trim().normalize();"},
-            {"added":true,"text":"  return input.trim().normalize().toLowerCase();"},
+            {"isAdded":false,"text":"  return input.trim().normalize();"},
+            {"isAdded":true,"text":"  return input.trim().normalize().toLowerCase();"},
         ])
     );
 }
@@ -202,7 +208,7 @@ fn a_branch_merged_after_the_document_is_no_place_to_compare_from() {
 /// The panel shows and sends the code as it stands where a change has no lines, so it must be told
 /// when the file itself has to stay unread.
 #[test]
-fn a_change_with_a_secret_in_it_is_withheld_and_one_without_lines_is_none() {
+fn a_change_with_a_secret_in_it_is_withheld_and_one_without_lines_says_so() {
     let root = TestFolder::new("withheld");
     let (vault, code) = (repo(&root, "vault"), repo(&root, "code"));
     let on = |at: &str, file: &str, text: &str| commit(&code, at, file, text, "feat: change");
@@ -223,10 +229,10 @@ fn a_change_with_a_secret_in_it_is_withheld_and_one_without_lines_is_none() {
     let change = || app.change(&app.rows()[0]);
     let spaced = COUPON.replace("  return", "      return");
     on("2026-12-21T00:00:00+09:00", "src/coupon.ts", &spaced);
-    assert_eq!(change(), None);
+    assert_eq!(change(), json!({"kind":"no-lines"}));
     let pasted = format!("{COUPON}// TOKEN=never-shown-abcdef\n");
     on("2026-12-22T00:00:00+09:00", "src/coupon.ts", &pasted);
-    assert_eq!(change(), Some(json!({"withheld":true})));
+    assert_eq!(change(), json!({"kind":"withheld"}));
 }
 
 /// One repository holds both, so the diff starts from the document's own commit.
@@ -260,7 +266,7 @@ fn a_document_beside_its_code_is_compared_from_its_own_commit() {
     let rows = app.rows();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0]["subject"], "feat: lower case");
-    let change = app.change(&rows[0]).unwrap();
+    let change = app.change(&rows[0]);
     assert_eq!(change["parts"][0]["lines"].as_array().unwrap().len(), 2);
 }
 
