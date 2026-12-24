@@ -51,8 +51,9 @@ async function deliver(
 ): Promise<void> {
   if (await windowFocused()) return;
   const readiness = delivery.systemNotification ? await readAttentionReadiness() : null;
+  const canNotify = readiness?.kind === 'ready' && readiness.readiness.notifications === 'available';
   for (const alert of alerts) {
-    if (readiness?.notifications === 'available') {
+    if (canNotify) {
       const { title, body } = copyOf(alert);
       await sendNotification(title, body);
     }

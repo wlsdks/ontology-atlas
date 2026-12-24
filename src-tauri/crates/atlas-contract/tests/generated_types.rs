@@ -72,6 +72,7 @@ fn a_summary_is_one_sentence() {
     }
 
     impl Query for ShelfBook {
+        const NEVER_WAITS: &'static str = "in memory";
         type Input = Option<bool>;
         type Output = String;
         type Failure = Infallible;
@@ -129,6 +130,7 @@ fn an_operation_names_its_own_codes_and_those_of_what_its_failure_holds() {
     }
 
     impl Query for ShelfBook {
+        const NEVER_WAITS: &'static str = "in memory";
         type Input = Option<bool>;
         type Output = String;
         type Failure = ShelfFailure;

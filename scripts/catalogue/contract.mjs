@@ -9,22 +9,25 @@ import path from 'node:path';
 import ts from 'typescript';
 
 export const CONTRACT = 'src/shared/contract';
+/** Of a feature that can leave whole, whose folder in the page is `folder`. */
+const featureContract = (folder) => `src/features/${folder}/contract.ts`;
 
 const APP = 'src-tauri/src';
 const CRATES = 'src-tauri/crates';
 
-/** The three homes a domain can have. `module` is what an operation's file writes before a name of it. */
+/** The four homes a domain can have. `module` is what an operation's file writes before a name of it. */
 export const appModule = (id) => ({ id, crate: 'ontology-atlas', module: `crate::${id.replaceAll('-', '_')}::`, ...filesIn(`${APP}/${id.replaceAll('-', '_')}`) });
 export const composition = (id) => ({ id, crate: 'ontology-atlas', module: `crate::compositions::${id.replaceAll('-', '_')}::`, ...filesIn(`${APP}/compositions/${id.replaceAll('-', '_')}`) });
+export const feature = (id) => ({ id, crate: 'ontology-atlas', module: `crate::features::${id.replaceAll('-', '_')}::`, contract: featureContract(id), ...filesIn(`${APP}/features/${id.replaceAll('-', '_')}`) });
 export const ownCrate = (id) => ({ id, crate: id, module: 'crate::', ...filesIn(`${CRATES}/${id}/src`) });
 
 const filesIn = (folder) => ({ folder, list: `${folder}/operations.rs`, operations: `${folder}/operations` });
 
-/** Where the code of each domain with an operation is: a module or a composition of the app crate, or a crate. */
+/** Where the code of each domain with an operation is: a module, a composition or a feature of the app crate, or a crate. */
 export function domains(root) {
   const folders = (parent) =>
     existsSync(path.join(root, parent)) ? readdirSync(path.join(root, parent), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name.replaceAll('_', '-')) : [];
-  return [...folders(APP).map(appModule), ...folders(`${APP}/compositions`).map(composition), ...folders(CRATES).map(ownCrate)].filter((domain) => existsSync(path.join(root, domain.list)));
+  return [...folders(APP).map(appModule), ...folders(`${APP}/compositions`).map(composition), ...folders(`${APP}/features`).map(feature), ...folders(CRATES).map(ownCrate)].filter((domain) => existsSync(path.join(root, domain.list)));
 }
 
 /** The words of a union of words: `'a' | 'b'`, `'a'` alone, or none in `never`. */
@@ -35,7 +38,9 @@ function readFile(text) {
   const source = ts.createSourceFile('contract.ts', text, ts.ScriptTarget.Latest, true);
   const types = new Map();
   const operations = [];
-  for (const statement of source.statements) {
+  // A feature's file declares its operations inside the module they join.
+  const statements = source.statements.flatMap((one) => (ts.isModuleDeclaration(one) ? [...one.body.statements] : [one]));
+  for (const statement of statements) {
     if (ts.isTypeAliasDeclaration(statement)) types.set(statement.name.text, statement.type);
     if (!ts.isInterfaceDeclaration(statement)) continue;
     for (const member of statement.members) {
@@ -74,18 +79,20 @@ function fieldsUnder(node, types) {
 
 /** The generated files, each with the command its head names. */
 export function contractFiles(root) {
-  return readdirSync(path.join(root, CONTRACT))
-    .filter((file) => file.endsWith('.ts'))
-    .sort()
-    .map((file) => ({ file: `${CONTRACT}/${file}`, id: path.basename(file, '.ts'), ...readFile(readFileSync(path.join(root, CONTRACT, file), 'utf8')) }));
+  const shared = readdirSync(path.join(root, CONTRACT)).filter((file) => file.endsWith('.ts')).map((file) => ({ file: `${CONTRACT}/${file}`, id: path.basename(file, '.ts') }));
+  const pageFeatures = path.join(root, 'src/features');
+  const ofFeatures = (existsSync(pageFeatures) ? readdirSync(pageFeatures) : []).map((id) => ({ file: featureContract(id), id })).filter(({ file }) => existsSync(path.join(root, file)));
+  return [...shared, ...ofFeatures].sort((one, other) => (one.file < other.file ? -1 : 1)).map((one) => ({ ...one, ...readFile(readFileSync(path.join(root, one.file), 'utf8')) }));
 }
 
 /** Every operation with the fields it takes and answers and the file it is written in. */
 export function operationsOf(root) {
   const files = contractFiles(root);
-  const types = new Map(files.flatMap((file) => [...file.types]));
+  const everyType = files.flatMap((file) => [...file.types]);
   const places = new Map(domains(root).map((domain) => [domain.id, domain]));
-  return files.flatMap(({ file: contract, id, operations }) => {
+  return files.flatMap(({ file: contract, id, operations, types: own }) => {
+    // Two files may each have a type of one name; a file's own is the one it means.
+    const types = new Map([...everyType, ...own]);
     const place = places.get(id);
     if (operations.length > 0 && !place) throw new Error(`${contract} has operations and no domain \`${id}\` lists any: delete the file, or name it for its domain`);
     return operations.map(({ name, summary, kind, input, output }) => ({

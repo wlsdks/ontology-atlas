@@ -35,10 +35,10 @@ The reasons are not repeated here. Each record points at the Why block that argu
 
 ### D1. One dispatcher for every caller; acts pass one door
 
-**Decided.** Every query, fetch and act is declared once in the catalogue and reached through one
+**Decided.** Every query, fetch, cue and act is declared once in the catalogue and reached through one
 dispatcher by every caller: the page, a run, an agent in a turn. The page keeps calling commands by
 their names. An act passes seven steps written once: admit, offer, verify, log, do, settle, record.
-A command that needs the window, the tray or the app itself stays an ordinary command and is never
+A command of the app itself that needs the window or the tray stays an ordinary command and is never
 an operation.
 
 **Replaces.** Core spec 5.11, "no dispatcher in front of commands until a second caller exists".

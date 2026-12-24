@@ -119,7 +119,6 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "atlas.agentActivity.notifications", kind: "storage", scope: "global", note: "notification inbox on/off preference" },
   { key: "atlas.agentActivity.kinds", kind: "storage", scope: "global", note: "muted notification kinds" },
   { key: "atlas.agentActivity.tab", kind: "storage", scope: "global", note: "The bell panel's last tab — a reading preference of this machine, not a fact about any folder" },
-  { key: "atlas.agentAttention.${setting}", kind: "legacy", scope: "global", file: "src/features/agent-attention/model/attention-switches.ts", note: "The background notices' five choices before the feature had its folder; moved to atlas.feature.agentAttention. at the next start" },
   { key: "atlas.features.newestVersion", kind: "storage", scope: "global", file: "src/shared/lib/features/retired-feature-keys.ts", note: "The newest app version that has started here; an older one clears no feature's stored choices" },
   { key: "atlas.features.unlistedSince", kind: "storage", scope: "global", file: "src/shared/lib/features/retired-feature-keys.ts", note: "When each feature that left the list was first missed; its stored choices go 30 days later" },
   { key: "ontology-atlas:agent-defaults:v1", kind: "storage", scope: "global", file: "src/shared/lib/preferences/agent-default-preferences.ts", note: "default agent and model for new conversations and automations on this computer; a folder's last choice still wins" },
@@ -433,6 +432,18 @@ function scanKeyLiterals(): Map<string, string[]> {
 }
 
 const SCANNED = scanKeyLiterals();
+const FEATURE_ID_BY_FOLDER = new Map(
+  readdirSync(join(REPO_ROOT, "src/features"))
+    .map((folder) => [folder, join(REPO_ROOT, "src/features", folder, "feature.ts")] as const)
+    .filter(([, file]) => existsSync(file))
+    .map(([folder, file]) => [`src/features/${folder}/`, /\bid: '([A-Za-z]+)'/.exec(readFileSync(file, "utf8"))?.[1]] as const),
+);
+const featureOf = (path: string) => [...FEATURE_ID_BY_FOLDER].find(([folder]) => path.startsWith(folder))?.[1];
+
+/** A key from before its feature had a folder of its own, in the file there that takes it off the disk. */
+const isFormerFeatureKey = (key: string, paths: readonly string[]) =>
+  paths.every((path) => key.startsWith(`atlas.${featureOf(path)}.`) && readFileSync(join(REPO_ROOT, path), "utf8").includes("removeStoredText("));
+
 const REGISTERED = new Map(STORAGE_KEY_REGISTRY.map((entry) => [entry.key, entry]));
 
 describe("scope registry: URL query keys", () => {
@@ -485,21 +496,15 @@ describe("scope registry: URL query keys", () => {
 describe("scope registry: persisted storage keys", () => {
     it("no key literal in code is missing from the registry", () => {
         const unregistered = [...SCANNED.entries()]
-            .filter(([key]) => !REGISTERED.has(key) && !key.startsWith(FEATURE_KEYS))
+            .filter(([key, paths]) => !REGISTERED.has(key) && !key.startsWith(FEATURE_KEYS) && !isFormerFeatureKey(key, paths))
             .map(([key, paths]) => `${key}  (${paths.join(", ")})`);
         expect(unregistered, "if you made a new storage key/event, add one line to STORAGE_KEY_REGISTRY").toEqual([]);
     });
     /** `clearRetiredFeatureKeys` finds a feature's keys by this start alone, so any other key stays on the disk for good. */
     it("a feature that stands in one folder stores under its own id there, and nowhere else", () => {
-        const idByFolder = new Map(
-            readdirSync(join(REPO_ROOT, "src/features"))
-                .map((folder) => [folder, join(REPO_ROOT, "src/features", folder, "feature.ts")] as const)
-                .filter(([, file]) => existsSync(file))
-                .map(([folder, file]) => [`src/features/${folder}/`, /\bid: '([A-Za-z]+)'/.exec(readFileSync(file, "utf8"))?.[1]] as const),
-        );
         const misplaced = [...SCANNED].flatMap(([key, paths]) =>
             paths.filter((path) => {
-                const id = [...idByFolder].find(([folder]) => path.startsWith(folder))?.[1];
+                const id = featureOf(path);
                 const own = id !== undefined && key.startsWith(`${FEATURE_KEYS}${id}.`);
                 return key.startsWith(FEATURE_KEYS) ? !own : id !== undefined && REGISTERED.get(key)?.kind === "storage";
             }).map((path) => `${key}  (${path})`));

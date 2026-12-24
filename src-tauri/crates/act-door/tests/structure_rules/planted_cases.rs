@@ -121,6 +121,51 @@ fn a_file_holds_one_operation_of_one_kind() {
 }
 
 #[test]
+fn what_is_answered_at_once_names_nothing_that_waits() {
+    let as_kind = |kind: &str, more: &str| {
+        let list = LISTED.replace("fetch", kind);
+        let trait_name = if kind == "cue" { "Cue" } else { "Query" };
+        let file = GOOD.replace("impl Fetch for", &format!("impl {trait_name} for"));
+        found(&list, &format!("{file}{more}"), &[])
+    };
+    let writes = "fn keep() { std::fs::write(\"shelf\", \"\"); }";
+    for kind in ["query", "cue"] {
+        assert_eq!(as_kind(kind, ""), Vec::<String>::new());
+        only(&as_kind(kind, writes), "[T8] `ShelfBook` names `fs`");
+        only(
+            &as_kind(kind, "use tokio::process::Command;"),
+            "[T8] `ShelfBook` names `process`, `tokio`",
+        );
+    }
+    let read = found(LISTED, &format!("{GOOD}{writes}"), &[]);
+    assert!(read.is_empty(), "a fetch may: {read:#?}");
+}
+
+#[test]
+fn the_reason_a_template_leaves_open_is_written_before_it_passes() {
+    let templates = [
+        include_str!("../operation_templates/new_query.rs"),
+        include_str!("../operation_templates/new_cue.rs"),
+    ];
+    for template in templates {
+        let left = "ontology_atlas::shelf::operations::new_one";
+        let offences = found(LISTED, GOOD, &[(left, template)]);
+        assert!(
+            offences
+                .iter()
+                .any(|line| line.starts_with("[T8]") && line.contains("NEVER_WAITS")),
+            "{offences:#?}"
+        );
+        let filled = template.replace(operations::UNSAID, "the lamp is a field of the feature");
+        let offences = found(LISTED, GOOD, &[(left, &filled)]);
+        assert!(
+            !offences.iter().any(|line| line.contains("NEVER_WAITS")),
+            "{offences:#?}"
+        );
+    }
+}
+
+#[test]
 fn a_name_is_one_operations_in_lower_snake_case_with_a_short_summary() {
     let elsewhere = "ontology_atlas::desk::operations::shelf_book";
     let shared = found(LISTED, GOOD, &[(elsewhere, GOOD)]);
@@ -186,6 +231,16 @@ fn a_name_typed_by_hand_elsewhere_is_named() {
     }
     let in_words = "fn ask() { say(\"the shelf_book is gone\"); }";
     assert!(found(LISTED, GOOD, &[("ontology_atlas::desk", in_words)]).is_empty());
+}
+
+#[test]
+fn a_module_that_names_the_features_is_a_new_edge() {
+    let vault = ("vault", "use crate::features::register;");
+    let named = app("", &[("features", ""), vault]);
+    assert!(named.now.edges.contains("vault -> features"));
+    let feature = ("features::lamp", "use crate::vault::root;");
+    let of_a_feature = app("", &[("features", ""), feature, ("vault", "")]);
+    assert!(of_a_feature.now.edges.is_empty());
 }
 
 /// An app crate of a root and the modules given.

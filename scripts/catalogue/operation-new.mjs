@@ -1,15 +1,17 @@
 #!/usr/bin/env node
-// Adds a read to the app's catalogue: its file, its tests, its line on its domain's list and its
+// Adds a read, or a small effect on the person's screen, to the app's catalogue: its file, its tests, its line on its domain's list and its
 // types for the page.
 //
 //   pnpm operation:new -- --domain=work-status --kind=fetch --name=worktree_notes --summary='…'
 //   pnpm operation:new -- --domain=machine-facts --belongs-to=machine --kind=query --name=… --summary='…'
 //   pnpm operation:new -- --domain=running-board --composition --kind=fetch --name=… --summary='…'
+//   pnpm operation:new -- --domain=desk-lamp --feature --kind=cue --name=lamp_flash --summary='…'
 //   … --dry-run      # list what it would write, and write nothing
 //
 // `--domain` is a service crate, or a module or a composition of the app crate. One that is none of
 // them starts as a crate, once `--belongs-to` says which domain of the architecture it serves, or as
-// a composition when it joins two domains. A run that fails puts back what it wrote. The templates
+// a composition when it joins two domains. With `--feature` it is the folder of a feature that can leave
+// whole, `src/features/<domain>/` (docs/architecture/small-features.md). A run that fails puts back what it wrote. The templates
 // are compiled with `act-door` (`tests/operation_templates.rs`), so they follow the traits.
 
 import { spawnSync } from 'node:child_process';
@@ -18,13 +20,14 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { spawnWithInput } from '../lib/spawn-with-input.mjs';
-import { CONTRACT, appModule, composition, domains, operationsOf, ownCrate } from './contract.mjs';
+import { CONTRACT, appModule, composition, domains, feature, operationsOf, ownCrate } from './contract.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const TEMPLATES = 'src-tauri/crates/act-door/tests/operation_templates';
 const FAMILY = 'src-tauri/crates/confined-files/tests/family_boundary.rs';
 const APP = 'src-tauri/src';
 const CLIENT = 'src/shared/lib/atlas-client/call.ts';
+const FEATURES = `${APP}/features.rs`;
 const MAIN_THREAD = 'tests/contract/desktop/command-main-thread.contract.test.ts';
 const LISTS = 'src-tauri/shrinking-lists.toml';
 const MANIFEST = 'src-tauri/Cargo.toml';
@@ -53,8 +56,8 @@ function afterLast(text, pattern, lines, otherwise = pattern) {
 }
 
 function checkAsk(root, { domain, kind, name, summary }) {
-  if (kind === 'act') throw new Error('an act needs the act door, which slice S10 brings (docs/architecture/migration.md): until then write it as today, a command of the handler list');
-  if (!['query', 'fetch'].includes(kind)) throw new Error('--kind must be query (answered from memory at once) or fetch (may wait on a disk or a program, within its deadline)');
+  if (kind === 'act') throw new Error('an act needs the act door, which slice S10 brings (docs/architecture/migration.md): until then write it as today, a command of the handler list. A small effect on the person\'s own screen that keeps nothing, as a notification, is a cue');
+  if (!['query', 'fetch', 'cue'].includes(kind)) throw new Error('--kind must be query (answered from memory at once), fetch (may wait on a disk or a program, within its deadline) or cue (a small effect on the person\'s screen that keeps nothing)');
   if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(domain ?? '')) throw new Error('--domain must be lowercase-kebab, as `work-status`');
   if (!/^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/.test(name ?? '')) throw new Error('--name must be snake_case of two words or more, its subject first, as `worktree_notes`');
   if (/_tests?$/.test(name)) throw new Error('--name must not end in _test or _tests, as the file of an operation\'s tests does');
@@ -76,8 +79,12 @@ function statedDomains(root) {
 }
 
 /** Where the domain is, or will be: `first` says what its first operation needs, when nothing lists one yet. */
-function place(root, { domain, composition: isComposition, 'belongs-to': belongsTo }) {
+function place(root, { domain, feature: isFeature, composition: isComposition, 'belongs-to': belongsTo }) {
   const has = (file) => existsSync(path.join(root, file));
+  if (isFeature) {
+    if (!has(`src/features/${domain}/feature.ts`)) throw new Error(`src/features/${domain}/feature.ts is not there: write the feature's page side first (docs/architecture/small-features.md)`);
+    return { ...feature(domain), ...(has(feature(domain).list) ? {} : { first: firstOfFeature }) };
+  }
   const known = domains(root).find((one) => one.id === domain);
   const module = appModule(domain);
   const moduleFile = [`${module.folder}.rs`, `${module.folder}/mod.rs`].find(has);
@@ -142,8 +149,12 @@ function firstOfAny(root, at, { registered, isInApp }) {
       { path: `${APP}/lib.rs`, lines: [registered], into: (text) => insideFunction(text, 'fn register_operations', [registered]) },
       {
         path: CLIENT,
-        lines: [imported, `type Operations = … & ${type};`],
-        into: (text) => afterLast(text, /^import type .*$/gm, [imported]).replace(/^type Operations = (.*);$/m, `type Operations = $1 & ${type};`),
+        lines: [imported, `export interface Operations extends …, ${type} {}`],
+        into: (text) => {
+          const joined = text.replace(/^(export interface Operations extends .*) \{\}$/m, `$1, ${type} {}`);
+          if (joined === text) throw new Error(`${CLIENT} has no \`export interface Operations extends … {}\` to join`);
+          return afterLast(joined, /^import type .*$/gm, [imported]);
+        },
       },
     ],
     generated: [],
@@ -153,6 +164,19 @@ function firstOfAny(root, at, { registered, isInApp }) {
 const registeredInApp = (at) => ({ isInApp: true, registered: `    ${at.module.replace(/^crate::/, '')}operations::register(catalogue, &${at.module.replace(/^crate::/, '')}reads::Reads);` });
 const registeredByCrate = (at) => ({ isInApp: false, registered: `    ${snake(at.id)}::register(catalogue, &${snake(at.id)}::Reads);` });
 const APP_MODULES = ['pub(crate) mod operations;', 'pub(crate) mod reads;'];
+
+/** A feature's first operation: its module, and its one line. Its page types join the map from its own folder. */
+function firstOfFeature(root, at) {
+  const line = `    ${snake(at.id)};`;
+  return {
+    creates: [
+      { path: `${at.folder}.rs`, text: inRoot(root)(`${TEMPLATES}/new_feature.rs`) },
+      { path: at.list, text: 'use super::Needs;\n\nact_door::operations! {\n    pub(crate) register for Needs;\n}\n' },
+    ],
+    edits: [{ path: FEATURES, lines: [line], into: (text) => insideFunction(text, 'features! {', [line]) }],
+    generated: [],
+  };
+}
 
 const firstOfModule = (moduleFile) => (root, at) => {
   const first = firstOfAny(root, at, registeredInApp(at));
@@ -288,9 +312,9 @@ export function plan(ask, root = ROOT) {
   return {
     creates: [written, tests, ...made],
     edits: byFile([...edits.filter((edit) => !isMade(edit.path)), ...first.edits]),
-    generated: [`${CONTRACT}/${at.id}.ts`, ...first.generated],
+    generated: [at.contract ?? `${CONTRACT}/${at.id}.ts`, ...first.generated],
     crate: at.crate,
-    typesTest: `${at.module.replace(/^crate::/, '')}operations::generated_types_tests`,
+    typesTest: ask.feature ? 'features::generated_types_tests' : `${at.module.replace(/^crate::/, '')}operations::generated_types_tests`,
     isNewCrate: Boolean(first.isNewCrate),
     isMoved,
     type,
@@ -365,9 +389,9 @@ export function nextSteps(made, ask) {
     'pnpm typecheck names each page file that still imports a type you deleted.',
   ];
   return [
-    `${operation.path}: the fields it takes and answers, on \`#[wire(…)]\` types${ask.kind === 'fetch' ? ', its deadline, a share of that for each part the answer can do without,' : ''}, and its body.${ask.kind === 'fetch' ? ' A read of one vault or repository takes it as `AskedVault` or `AskedRepository` and names it in `subject`, so one that hangs costs the others nothing.' : ''} A failure of its own is an enum with \`#[lists_codes] impl FailureCode\`, and each code has a sentence in every messages/<locale>/failures.json.`,
+    `${operation.path}: the fields it takes and answers, on \`#[wire(…)]\` types${ask.kind === 'fetch' ? ', its deadline, a share of that for each part the answer can do without' : ''}, and its body.${ask.kind === 'fetch' && !ask.feature ? ' A read of one vault or repository takes it as `AskedVault` or `AskedRepository` and names it in `subject`, so one that hangs costs the others nothing.' : ''} A failure of its own is an enum with \`#[lists_codes] impl FailureCode\`, and each code has a sentence in every ${ask.feature ? 'language of its own words, under failures.<code>' : 'messages/<locale>/failures.json'}.`,
     `${tests.path}: two stubs that fail until you write them.`,
-    ...(ask.kind === 'query' ? [`${MAIN_THREAD}: name \`${pascal(ask.name)}\` under QUERIES with why it never waits; if it can wait, it is a fetch.`] : []),
+    ...(ask.kind === 'fetch' ? [] : [`${operation.path}: say in NEVER_WAITS why it never waits. ${ask.kind === 'query' ? 'If it can wait, it is a fetch.' : 'What changes a file, a program or another computer is an act.'}`]),
     ...(made.isMoved ? moved : ['pnpm catalogue:check -- --write']),
     `pnpm rust:test -p ${made.crate} ${ask.name}`,
   ].map((step, at) => `  ${at + 1}. ${step}`).join('\n');
@@ -376,8 +400,8 @@ export function nextSteps(made, ask) {
 function main(argv) {
   const ask = {};
   for (const arg of argv) {
-    const [, key, value] = /^--(domain|kind|name|summary|belongs-to|composition|dry-run)(?:=(.*))?$/s.exec(arg) ?? [];
-    if (!key || ['composition', 'dry-run'].includes(key) !== (value === undefined)) throw new Error(`unknown argument: ${arg}. Usage: pnpm operation:new -- --domain=<domain> --kind=query|fetch --name=<name> --summary='<one sentence.>' [--belongs-to=<domain of the architecture> | --composition] [--dry-run]`);
+    const [, key, value] = /^--(domain|kind|name|summary|belongs-to|composition|feature|dry-run)(?:=(.*))?$/s.exec(arg) ?? [];
+    if (!key || ['composition', 'feature', 'dry-run'].includes(key) !== (value === undefined)) throw new Error(`unknown argument: ${arg}. Usage: pnpm operation:new -- --domain=<domain> --kind=query|fetch|cue --name=<name> --summary='<one sentence.>' [--feature | --belongs-to=<domain of the architecture> | --composition] [--dry-run]`);
     ask[key] = value ?? true;
   }
   const made = plan(ask);

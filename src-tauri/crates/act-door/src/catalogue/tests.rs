@@ -1,11 +1,11 @@
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
-use std::sync::{Condvar, LazyLock, Mutex};
+use std::sync::{Arc, Condvar, LazyLock, Mutex};
 use std::thread;
 use std::time::Duration;
 
 use atlas_contract::{
-    Answers, Budget, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, Query, Subject,
-    WireInput, WireOutput, lists_codes, wire,
+    Answers, Budget, Cue, FailureClass, FailureCode, Fetch, Fetches, Gives, Halt, Operation, Query,
+    Subject, WireInput, WireOutput, lists_codes, wire,
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Value, json};
@@ -66,6 +66,7 @@ impl Operation for ShelfBook {
 }
 
 impl Query for ShelfBook {
+    const NEVER_WAITS: &'static str = "it is in memory";
     type Input = ShelfBookInput;
     type Output = String;
     type Failure = ShelfBookFailure;
@@ -77,6 +78,32 @@ impl Answers<ShelfBook> for Shelf {
             .get(usize::from(input.shelf_position))
             .map(ToString::to_string)
             .ok_or(ShelfBookFailure::NoBookThere)
+    }
+}
+
+struct ShelfBell;
+
+impl Operation for ShelfBell {
+    const NAME: &'static str = "shelf_bell";
+    const SUMMARY: &'static str = "Rings for one place of the shelf.";
+}
+
+impl Cue for ShelfBell {
+    const NEVER_WAITS: &'static str = "it adds to a list in memory";
+    type Input = ShelfBookInput;
+    type Failure = ShelfBookFailure;
+}
+
+/// The places it was rung for.
+struct Bell(Arc<Mutex<Vec<u8>>>);
+
+impl Gives<ShelfBell> for Bell {
+    fn give(&self, input: ShelfBookInput) -> Result<(), ShelfBookFailure> {
+        if input.shelf_position > 1 {
+            return Err(ShelfBookFailure::NoBookThere);
+        }
+        self.0.lock().unwrap().push(input.shelf_position);
+        Ok(())
     }
 }
 
@@ -108,6 +135,7 @@ impl Operation for FallenShelf {
 }
 
 impl Query for FallenShelf {
+    const NEVER_WAITS: &'static str = "it is in memory";
     type Input = NoInput;
     type Output = bool;
     type Failure = ShelfBookFailure;
@@ -137,6 +165,7 @@ impl Operation for TornPage {
 }
 
 impl Query for TornPage {
+    const NEVER_WAITS: &'static str = "it is in memory";
     type Input = NoInput;
     type Output = Unwritable;
     type Failure = ShelfBookFailure;
@@ -166,6 +195,7 @@ impl Operation for CursedQuery {
 }
 
 impl Query for CursedQuery {
+    const NEVER_WAITS: &'static str = "it is in memory";
     type Input = CursedInput;
     type Output = bool;
     type Failure = ShelfBookFailure;
@@ -315,6 +345,25 @@ fn answered(name: &str, input: &Value) -> Result<String, Failure> {
 fn a_query_is_answered_at_once_as_the_json_of_its_output() {
     let answer = answered("shelf_book", &json!({ "shelfPosition": 1 }));
     assert_eq!(answer.expect("a book stands there"), r#""Emma""#);
+}
+
+#[test]
+fn a_cue_is_given_once_at_once_and_a_refused_one_is_not() {
+    let bell_book = Arc::default();
+    let mut builder = CatalogueBuilder::default();
+    builder.cue::<ShelfBell>(Bell(Arc::clone(&bell_book)));
+    let shelf = builder.build().expect("no name twice");
+    let ring = |place: u8| {
+        let asked = json!({ "shelfPosition": place });
+        match shelf.dispatch(&MINT.caller(), "shelf_bell", &asked) {
+            Ok(Dispatched::Answered(answer)) => Ok(answer.into_string()),
+            Ok(Dispatched::Pending(_)) => panic!("a cue was left waiting"),
+            Err(failure) => Err(failure.code()),
+        }
+    };
+    assert_eq!(ring(1), Ok("null".to_string()));
+    assert_eq!(ring(9), Err("no-book-there"));
+    assert_eq!(*bell_book.lock().unwrap(), [1]);
 }
 
 fn fetched(library: &Catalogue, name: &str, input: &Value) -> Result<String, Failure> {

@@ -4,19 +4,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
 import ja from '../../../../messages/ja.json';
+import { invokeOf, type OperationFakes } from '../../../../tests/helpers/fake-operations';
+import type { Readiness } from '../contract';
 import { feature } from '../feature';
 import { AttentionSettings } from './AttentionSettings';
 
 const tauri = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => tauri);
 
-function desktop(readiness: { platform: string; notifications: string }, notify: () => unknown = () => null) {
+function desktop(readiness: Readiness, notify: OperationFakes['attention_notify'] = () => null) {
   tauri.isTauri.mockReturnValue(true);
-  tauri.invoke.mockImplementation((command: string) => {
-    if (command === 'attention_readiness') return Promise.resolve(readiness);
-    if (command === 'attention_notify') return Promise.resolve().then(notify);
-    return Promise.resolve(null);
-  });
+  tauri.invoke.mockImplementation(invokeOf({
+    attention_readiness: () => readiness,
+    attention_notify: notify,
+    attention_request: () => null,
+  }));
 }
 
 function renderSettings() {
@@ -52,7 +54,7 @@ describe('AttentionSettings', () => {
     renderSettings();
     fireEvent.click(within(row('agentAttention.system')).getByRole('radio', { name: 'On' }));
     expect(window.localStorage.getItem('atlas.feature.agentAttention.systemNotification')).toBe('on');
-    await vi.waitFor(() => expect(tauri.invoke).toHaveBeenCalledWith('attention_readiness'));
+    await vi.waitFor(() => expect(tauri.invoke).toHaveBeenCalledWith('attention_readiness', {}));
     expect(tauri.invoke.mock.calls.map(([command]) => command)).toEqual(['attention_readiness']);
   });
 
@@ -97,9 +99,9 @@ describe('AttentionSettings', () => {
   });
 
   it('reports a refused test without throwing', async () => {
-    desktop({ platform: 'macos', notifications: 'available' }, () => {
-      throw new Error('plugin missing');
-    });
+    desktop({ platform: 'macos', notifications: 'available' }, () => ({
+      refused: { code: 'attention-refused', class: 'outside', retry: { kind: 'never' } },
+    }));
     renderSettings();
     fireEvent.click(screen.getByTestId('app-settings-agentAttention.test-send'));
     await vi.waitFor(() => expect(screen.getByTestId('app-settings-agentAttention.test-status')).toHaveTextContent(/did not accept it/));

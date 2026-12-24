@@ -2,6 +2,7 @@ import { act, render } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { invokeOf } from '../../../../tests/helpers/fake-operations';
 import en from '../../../../messages/en.json';
 import type { ActivityEntry } from '@/shared/contract/vault';
 import type { ObservedRuns, ObservedSeatRun } from '@/shared/lib/agent-runs/observed-runs';
@@ -45,11 +46,12 @@ beforeEach(() => {
   snapshot = { runs: new Map(), folder: 'local:launch' };
   vault.log = [];
   tauri.isTauri.mockReturnValue(true);
-  tauri.invoke.mockImplementation((command: string) => {
-    if (command === 'attention_window_focused') return Promise.resolve(focused);
-    if (command === 'attention_readiness') return Promise.resolve({ platform: 'macos', notifications: 'available' });
-    return Promise.resolve(null);
-  });
+  tauri.invoke.mockImplementation(invokeOf({
+    attention_window_focused: () => focused,
+    attention_readiness: () => ({ platform: 'macos', notifications: 'available' }),
+    attention_notify: () => null,
+    attention_request: () => null,
+  }));
   vi.spyOn(document, 'hasFocus').mockImplementation(() => focused);
 });
 
@@ -62,7 +64,8 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-const sent = () => tauri.invoke.mock.calls.filter(([command]) => command === 'attention_notify' || command === 'attention_request');
+const READS = new Set(['attention_window_focused', 'attention_readiness']);
+const sent = () => tauri.invoke.mock.calls.filter(([command]) => !READS.has(command));
 
 function mount() {
   render(
@@ -82,7 +85,7 @@ describe('the attention watcher', () => {
     await vi.waitFor(() => expect(sent()).toHaveLength(2));
     expect(sent()).toEqual([
       ['attention_notify', { title: 'Codex is waiting for you', body: 'It needs your answer in launch.' }],
-      ['attention_request', { waiting: true }],
+      ['attention_request', { isWaiting: true }],
     ]);
   });
 
@@ -125,10 +128,9 @@ describe('the attention watcher', () => {
     act(() => chatWaits.close('s-1:7'));
     act(() => chatWaits.open('s-1:8', { agent: 'Claude Agent', folderName: 'launch', since: 2_000 }));
     await vi.waitFor(() => expect(sent()).toHaveLength(4));
-    expect(sent().filter(([command]) => command === 'attention_notify')).toEqual([
-      ['attention_notify', { title: 'Claude Agent is waiting for you', body: 'It needs your answer in launch.' }],
-      ['attention_notify', { title: 'Claude Agent is waiting for you', body: 'It needs your answer in launch.' }],
-    ]);
+    const told = ['attention_notify', { title: 'Claude Agent is waiting for you', body: 'It needs your answer in launch.' }];
+    const asked = ['attention_request', { isWaiting: true }];
+    expect(sent()).toEqual([told, asked, told, asked]);
   });
 
   it('signs a planted log agent as no one, and says only that it stopped writing', async () => {
