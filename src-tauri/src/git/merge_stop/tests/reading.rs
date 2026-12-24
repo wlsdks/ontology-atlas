@@ -195,11 +195,13 @@ fn a_picture_of_nine_megabytes_or_of_a_secret_name_is_not_shown() {
         shown["sides"],
         json!({"ours": 5, "theirs": 9 * 1024 * 1024})
     );
-    let secret = file(&planted, ".env");
-    assert_eq!(secret["image"], false);
-    assert_eq!(secret["sides"], json!({"ours": null, "theirs": null}));
+    for path in [".env", "id_rsa.png"] {
+        let secret = file(&planted, path);
+        assert_eq!(secret["image"], false, "{path}");
+        assert_eq!(secret["sides"], json!({"ours": null, "theirs": null}));
+    }
     let vault = planted.vault();
-    for path in ["large.png", ".env"] {
+    for path in ["large.png", ".env", "id_rsa.png"] {
         assert!(picture(&vault, path, ConflictSide::Theirs).is_err());
     }
 }

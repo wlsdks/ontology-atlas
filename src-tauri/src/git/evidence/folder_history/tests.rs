@@ -163,16 +163,7 @@ fn a_shallow_clone_dates_what_its_history_holds() {
         &[],
     );
     assert!(history.facts.documents["late.md"].last_changed_at.is_some());
-    assert_eq!(
-        history.facts.documents["pay.md"].last_changed_at,
-        super::super::git_paths_last_change(
-            &clone.join("docs").to_string_lossy(),
-            &Vec::new(),
-            &["pay.md".to_string()],
-        )
-        .unwrap()[0]
-            .last_changed_at
-    );
+    assert_eq!(history.facts.documents["pay.md"].last_changed_at, None);
 }
 
 #[test]

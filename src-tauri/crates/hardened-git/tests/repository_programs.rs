@@ -320,8 +320,10 @@ mod planted_programs {
     use std::os::unix::fs::PermissionsExt;
     use support::commit_note;
 
-    /// Whether the installed `git` is this version or later, for a key it did not always read.
-    fn git_is_at_least(major: u32, minor: u32) -> bool {
+    /// Whether the installed `git` is this version or later, for a key it did not always read. A
+    /// test that is skipped for it says so, and every CI computer this crate is tested on has to
+    /// have it, or nobody would run the test.
+    fn has_git(major: u32, minor: u32) -> bool {
         let printed = plain_git(&std::env::temp_dir(), &["--version"]);
         let mut numbers = printed
             .split_whitespace()
@@ -330,7 +332,15 @@ mod planted_programs {
             .split('.')
             .map(|part| part.parse::<u32>().unwrap_or(0));
         let version = (numbers.next().unwrap_or(0), numbers.next().unwrap_or(0));
-        version >= (major, minor)
+        let has = version >= (major, minor);
+        if !has {
+            assert!(
+                std::env::var_os("CI").is_none(),
+                "a CI computer needs git {major}.{minor}, and has {printed}"
+            );
+            eprintln!("skipped: it needs git {major}.{minor}, and this is {printed}");
+        }
+        has
     }
 
     /// `repo`, whose `origin` has a commit it lacks and which has one of its own.
@@ -656,7 +666,7 @@ mod planted_programs {
     /// Git 2.54 reads hooks from the config too, and `core.hooksPath` says nothing about those.
     #[test]
     fn a_hook_the_config_names_runs_only_on_the_snapshot_commit() {
-        if !git_is_at_least(2, 54) {
+        if !has_git(2, 54) {
             return;
         }
         let pulled = assert_fires_then_stays_quiet(
@@ -694,7 +704,7 @@ mod planted_programs {
     #[test]
     fn an_alias_does_not_stand_in_for_a_missing_credential_helper() {
         // `http.proactiveAuth` asks for a credential before any connection is made.
-        if !git_is_at_least(2, 46) {
+        if !has_git(2, 46) {
             return;
         }
         assert_fires_then_stays_quiet(
@@ -752,7 +762,7 @@ mod planted_programs {
     /// The clean-up a fetch starts asks this hook about each old object nothing refers to.
     #[test]
     fn the_recent_objects_hook_does_not_start_with_the_clean_up_after_a_fetch() {
-        if !git_is_at_least(2, 42) {
+        if !has_git(2, 42) {
             return;
         }
         let fetched = assert_fires_then_stays_quiet(

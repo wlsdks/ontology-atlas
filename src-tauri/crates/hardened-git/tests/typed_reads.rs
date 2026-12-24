@@ -470,6 +470,17 @@ mod hostile_config {
         reader
             .blob_sizes(std::slice::from_ref(&blob))
             .expect("sizes");
+        let first = blob.commit.clone();
+        reader
+            .blobs_by_id(std::slice::from_ref(&first))
+            .expect("objects");
+        reader.holds(&blob).expect("holds");
+        reader.branch_commits(&first, 5).expect("branch commits");
+        reader.ignored_paths().expect("ignored paths");
+        reader.checked_out_branch().expect("branch");
+        reader.located_top_level().expect("top");
+        reader.history_state().expect("history state");
+        reader.shallow_commits().expect("shallow commits");
         assert!(
             !marker.exists(),
             "a typed read must never run a program the repository's config names"

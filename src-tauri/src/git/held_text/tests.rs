@@ -66,7 +66,8 @@ fn a_file_comes_back_with_its_bytes_and_its_permissions() {
     #[cfg(unix)]
     let private = {
         use std::os::unix::fs::PermissionsExt;
-        let private = fs::Permissions::from_mode(0o600);
+        // Not the mode a file is made with before it has its own.
+        let private = fs::Permissions::from_mode(0o640);
         fs::set_permissions(planted.work.join("a.txt"), private.clone()).unwrap();
         private
     };

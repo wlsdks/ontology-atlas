@@ -423,12 +423,22 @@ fn reads_its_config_from_a_tracked_file(name: &str, settings: &str) -> Scratch {
     scratch
 }
 
-/// Whether this computer's own config names a filter program, as Git LFS does. One may read the
-/// config late, so such a pull is refused here.
-fn has_filters_of_its_own(scratch: &Scratch) -> bool {
-    scratch
-        .git(&["config", "--name-only", "--get-regexp", "."])
-        .contains("filter.")
+/// Until the guard drops, the person's own config names a filter program, as Git LFS does.
+#[cfg(unix)]
+fn with_git_lfs(scratch: &Scratch) -> crate::git::stand_in::Guard {
+    let own = scratch.work.with_file_name("own-config");
+    std::fs::write(&own, "[filter \"lfs\"]\n\tclean = git-lfs clean -- %f\n").unwrap();
+    let folder = scratch.work.with_file_name("programs");
+    std::fs::create_dir_all(&folder).unwrap();
+    crate::test_program::write_stand_in(
+        &folder.join("git"),
+        &format!(
+            "export GIT_CONFIG_GLOBAL='{}'\nPATH='{}' exec git \"$@\"",
+            own.display(),
+            std::env::var("PATH").unwrap()
+        ),
+    );
+    crate::git::stand_in::install(&folder, std::time::Duration::from_secs(60))
 }
 
 /// The pull brings the name of a filter, and a stash of unsaved edits would put them through it.
@@ -441,14 +451,20 @@ fn a_pull_puts_no_unsaved_edit_through_a_filter_it_brings() {
     let edited = scratch.work.join("late.md");
     std::fs::write(&edited, "unsaved\n").unwrap();
 
-    let refused = has_filters_of_its_own(&scratch);
-    let pulled = git_pull(scratch.vault()).map(|_| ());
+    let brought = || std::fs::read_to_string(scratch.work.join("settings.conf")).unwrap();
 
-    assert_eq!(pulled.is_err(), refused, "{pulled:?}");
-    assert_eq!(
-        std::fs::read_to_string(scratch.work.join("settings.conf")).unwrap() == settings,
-        !refused
-    );
+    // Git LFS reads the config while the pull writes files, so beside it the pull is refused.
+    #[cfg(unix)]
+    {
+        let _own = with_git_lfs(&scratch);
+        let refused = git_pull(scratch.vault()).map(|_| ()).unwrap_err();
+        assert_eq!(refused, "network-local-command-config: include.path");
+        assert_ne!(brought(), settings, "nothing arrived");
+        assert_eq!(std::fs::read_to_string(&edited).unwrap(), "unsaved\n");
+    }
+
+    git_pull(scratch.vault()).expect("the pull");
+    assert_eq!(brought(), settings);
     assert_eq!(std::fs::read_to_string(&edited).unwrap(), "unsaved\n");
 }
 
@@ -494,12 +510,7 @@ fn a_pull_whose_merge_would_read_the_config_it_brings_is_refused() {
     git_fetch(scratch.vault()).expect("a fetch writes no file");
 
     scratch.git(&["config", "--unset", "pull.twohead"]);
-    let pulled = git_pull(scratch.vault()).map(|_| ());
-    assert_eq!(
-        pulled.is_err(),
-        has_filters_of_its_own(&scratch),
-        "the merge `git` does itself reads the config once: {pulled:?}"
-    );
+    git_pull(scratch.vault()).expect("the merge `git` does itself reads the config once");
 }
 
 /// "Keep our version of this file", said the usual way.

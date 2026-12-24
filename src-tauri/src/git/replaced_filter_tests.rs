@@ -272,7 +272,7 @@ fn a_new_deleted_or_staged_document_the_repository_filters_is_still_a_change() {
 }
 
 #[test]
-fn a_restore_or_discard_never_writes_what_the_filter_would_have_decrypted() {
+fn a_restore_never_writes_what_the_filter_would_have_decrypted() {
     let planted = Encrypted::new("filter-restore");
     let first = planted.scratch.git(&["rev-parse", "HEAD"]);
     planted

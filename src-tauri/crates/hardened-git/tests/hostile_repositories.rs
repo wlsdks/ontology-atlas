@@ -641,7 +641,7 @@ fn a_run_past_its_output_bound_is_an_error_not_a_truncated_answer() {
 }
 
 #[test]
-fn a_run_past_its_timeout_is_killed() {
+fn a_run_past_its_timeout_says_so() {
     let base = TempDir::new("timeout");
     let repo = new_repository(&base, "repo");
     let args = vec!["status".to_string()];

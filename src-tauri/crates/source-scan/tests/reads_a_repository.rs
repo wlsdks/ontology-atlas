@@ -170,3 +170,42 @@ fn a_package_below_the_top_reads_its_committed_file_by_the_full_name_and_its_wor
     assert_eq!(readings[0].before.as_deref(), Some("export const a = 1;\n"));
     assert_eq!(readings[0].after.as_deref(), Some("a.ts"));
 }
+
+/// Answers with how often it was asked.
+struct CountsReads(std::cell::Cell<usize>);
+
+impl EvidenceFiles for CountsReads {
+    fn refuses(&self, _path: &RepoPath) -> bool {
+        false
+    }
+
+    fn working_text(&self, _path: &RepoPath, _budget: &mut ReadBudget) -> Option<String> {
+        self.0.set(self.0.get() + 1);
+        Some(self.0.get().to_string())
+    }
+}
+
+#[test]
+fn one_read_of_a_working_file_serves_every_pair_that_names_it() {
+    let scratch = Scratch::new("one-read");
+    let repo = scratch.repository("repo");
+    write(&repo, "a.ts", "one\n");
+    let commits = ["one\n", "two\n"].map(|text| {
+        write(&repo, "b.ts", text);
+        commit_all(&repo, "another commit")
+    });
+    let asked = commits.each_ref().map(|commit| EvidenceRequest {
+        path: "a.ts",
+        commit,
+    });
+
+    let files = CountsReads(std::cell::Cell::new(0));
+    let top = RepoPath::new(".").expect("a path");
+    let readings = read_evidence_pairs(&Repository::at(&repo), &top, &files, &asked);
+
+    assert!(
+        readings
+            .iter()
+            .all(|pair| pair.after.as_deref() == Some("1"))
+    );
+}

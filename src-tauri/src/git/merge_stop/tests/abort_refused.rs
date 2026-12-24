@@ -364,11 +364,17 @@ mod on_unix {
     #[test]
     fn a_repository_whose_filter_is_replaced_is_refused_before_anything_changes() {
         let planted = everything("abort-filter");
+        let question = asked(&planted)["question"].as_str().unwrap().to_string();
         planted.git(&["config", "filter.own.clean", "touch ran; cat"]);
         planted.git(&["config", "filter.own.smudge", "touch ran; cat"]);
         planted.write(".git/info/attributes", "*.txt filter=own\n");
         let before = Whole::of(&planted);
+        // A file that is taken aside and put back leaves the folder with another time.
+        let folder_time = || fs::metadata(&planted.work).unwrap().modified().unwrap();
+        let untouched = folder_time();
         assert!(git_merge_abort_ask(planted.vault()).is_err());
+        assert!(git_merge_abort(planted.vault(), question).is_err());
+        assert_eq!(folder_time(), untouched, "no file was taken aside");
         assert_eq!(Whole::of(&planted), before);
         assert!(!planted.work.join("ran").exists());
     }
