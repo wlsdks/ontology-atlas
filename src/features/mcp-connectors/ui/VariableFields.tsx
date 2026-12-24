@@ -133,6 +133,7 @@ export function VariableFields({
                     />
                     <Chip
                       data-testid={`${testIdPrefix}-item-secret-save`}
+                      className="shrink-0"
                       disabled={!(drafts[draftKey] ?? '').trim()}
                       onClick={() => {
                         const value = (drafts[draftKey] ?? '').trim();

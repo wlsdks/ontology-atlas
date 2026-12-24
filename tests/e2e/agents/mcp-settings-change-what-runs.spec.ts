@@ -36,6 +36,10 @@ for (const locale of ['ko', 'en', 'ja', 'zh'] as const) {
     await expect(command).toBeFocused();
     await expect(page.getByTestId('connectors-item-line-problem')).toBeVisible();
 
+    const saves = [page.getByTestId('connectors-item-name-save'), page.getByTestId('connectors-item-line-save'), page.getByTestId('connectors-item-secret-save')];
+    const boxes = await Promise.all(saves.map(async (save) => (await save.boundingBox())!));
+    expect(new Set(boxes.map((box) => Math.round(box.height))), 'every Save keeps its word on one line').toEqual(new Set([32]));
+
     await command.fill('/opt/homebrew/bin/npx');
     await command.press('Enter');
     await expect(page.getByTestId('connectors-item-line-problem')).toHaveCount(0);
