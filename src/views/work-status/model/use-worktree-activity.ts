@@ -1,19 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { readActivityStamps, readWorktreeActivity, type WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
+import { readActivityStamps, readWorktreeActivity, type WorktreeActivity, type WorktreePulse } from '@/shared/lib/work-status/tauri-work-status';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { PARTIAL_AGAIN_MS, createJudge, type Judge } from '@/shared/lib/work-status/late-read';
+import { READ_GAP_MS, readDue, type LastRead, type ReadDue } from '@/shared/lib/work-status/read-when-changed';
 
-/** How often the visible screen stats each worktree's `HEAD`, `index` and reflog right after a read. */
+/** How often the visible screen takes each worktree's stamp right after a read. */
 export const STAMP_INTERVAL_MS = 1000;
 /** While no worktree is due the interval doubles up to this. */
 const STAMP_SLOWEST_MS = 4000;
-/** A worktree is read at most this often, however often its stamp moves. */
-export const ACTIVITY_MIN_GAP_MS = 10_000;
 /** Every worktree is read once at once; after that they share this many reads a minute. */
 export const READS_A_MINUTE = 6;
 const MINUTE_MS = 60_000;
 /**
- * A worktree an agent works in is read this often even when nothing was staged, so an edit shows
+ * A worktree an agent works in is read this often where no watcher tells of its edits, so one shows
  * within it. A read costs about 0.4 s of `git` CPU on a repository of 22,000 files.
  */
 export const ACTIVITY_BEAT_MS = MINUTE_MS / READS_A_MINUTE;
@@ -28,9 +27,7 @@ export function beatFor(runningCount: number): number {
   return ACTIVITY_BEAT_MS * Math.max(1, runningCount);
 }
 
-interface Visit {
-  atMs: number;
-  stamp: string | null;
+interface Visit extends LastRead {
   /**
    * When to read again though nothing changed and no agent runs there: on the beat after no answer
    * (it failed, or Rust was busy with another), after this many ms when Git ran out of time or left a part out.
@@ -62,19 +59,6 @@ function withoutOldCounts(activity: ReadonlyMap<string, WorktreeActivity>, stamp
   return new Map([...activity].map(entry => [entry[0], isOld(entry) ? { ...entry[1], unpushed: null } : entry[1]]));
 }
 
-type ActivityDue = 'changed' | 'beat';
-
-/**
- * Why a worktree read before is due again: its stamp moved or a file change was counted since, or
- * its beat came; `null` when it is not, and always within ten seconds of its last read.
- */
-export function activityDue(visit: Visit, stamp: string | undefined, beatMs: number | null, nowMs: number, changedAtMs: number | null = null): ActivityDue | null {
-  if (nowMs - visit.atMs < ACTIVITY_MIN_GAP_MS) return null;
-  if (stamp !== undefined && stamp !== visit.stamp) return 'changed';
-  if (changedAtMs !== null && changedAtMs > visit.atMs) return 'changed';
-  return beatMs !== null && nowMs - visit.atMs >= beatMs ? 'beat' : null;
-}
-
 /**
  * The worktree to read next: one never read, in the order given; else, while this minute has reads
  * left, one that changed; else one whose beat came. Among equals the one read longest ago.
@@ -83,13 +67,13 @@ export function nextToRead(
   order: readonly string[],
   visits: ReadonlyMap<string, Visit>,
   readsAtMs: readonly number[],
-  dueOf: (key: string, visit: Visit) => ActivityDue | null,
+  dueOf: (key: string, visit: Visit) => ReadDue | null,
   nowMs: number,
 ): string | undefined {
   const unread = order.find(key => !visits.has(key));
   if (unread !== undefined) return unread;
   if (readsAtMs.filter(atMs => nowMs - atMs < MINUTE_MS).length >= READS_A_MINUTE) return undefined;
-  let next: { key: string; due: ActivityDue; atMs: number } | undefined;
+  let next: { key: string; due: ReadDue; atMs: number } | undefined;
   for (const key of order) {
     const visit = visits.get(key);
     const due = visit && dueOf(key, visit);
@@ -103,7 +87,8 @@ export function nextToRead(
 /**
  * Each shown worktree's newest commit subjects and uncommitted files. While the screen is visible
  * it stats the worktrees every one to four seconds (slower while none is due) and reads, one at a
- * time, the one `nextToRead` names. A worktree nobody works in costs nothing after its first read;
+ * time, the one `nextToRead` names. A worktree nobody works in costs nothing after its first read,
+ * and a watched one that an agent works in is read when it changed and once a minute;
  * a hidden screen asks nothing, and after a pause that outlived Rust's lists each is read again.
  */
 export function useWorktreeActivity(
@@ -112,14 +97,14 @@ export function useWorktreeActivity(
   /** The worktrees shown as rooms, the stage first. */
   keys: readonly string[],
   running: ReadonlySet<string>,
-  /** When the pulse last counted a file change in each worktree, in milliseconds. */
-  changedAt: ReadonlyMap<string, number> = NO_CHANGES,
+  /** What the watcher tells of each worktree; one it does not name is not watched. */
+  pulses: ReadonlyMap<string, Pick<WorktreePulse, 'watchedSinceMs' | 'lastChangeAtMs'>> = NO_PULSES,
 ): ReadonlyMap<string, WorktreeActivity> {
   const [state, setState] = useState<{ root: string | null; activity: ReadonlyMap<string, WorktreeActivity> }>({ root: null, activity: new Map() });
-  const wanted = useRef({ keys, running, baseBranch, changedAt });
+  const wanted = useRef({ keys, running, baseBranch, pulses });
   useEffect(() => {
-    wanted.current = { keys, running, baseBranch, changedAt };
-  }, [keys, running, baseBranch, changedAt]);
+    wanted.current = { keys, running, baseBranch, pulses };
+  }, [keys, running, baseBranch, pulses]);
 
   useEffect(() => {
     if (!root) return;
@@ -130,7 +115,7 @@ export function useWorktreeActivity(
     let wait = STAMP_INTERVAL_MS;
     const judges = new Map<string, Judge>();
     const judgeOf = (key: string) => {
-      const judge = judges.get(key) ?? createJudge(ACTIVITY_MIN_GAP_MS);
+      const judge = judges.get(key) ?? createJudge(READ_GAP_MS);
       judges.set(key, judge);
       return judge;
     };
@@ -151,20 +136,23 @@ export function useWorktreeActivity(
         const askedAtMs = Date.now();
         if (listsHeldAtMs !== null && askedAtMs - listsHeldAtMs >= LISTS_SURELY_HELD_MS) visits.clear();
         listsHeldAtMs = askedAtMs;
-        const stampsRead = await readActivityStamps(root);
+        const stampsRead = await readActivityStamps(root, wanted.current.baseBranch);
         // eslint-disable-next-line no-restricted-syntax -- unread, every worktree is read on its beat instead of when its stamp moves
         const stamps = stampsRead.kind === 'ok' ? stampsRead.value : null;
         if (cancelled) return;
         setState(current => (current.root === root ? { root, activity: withoutOldCounts(current.activity, stamps) } : current));
         for (;;) {
           if (cancelled || !visible()) return;
-          const { keys: order, running: live, baseBranch: base, changedAt: changed } = wanted.current;
+          const { keys: order, running: live, baseBranch: base, pulses: told } = wanted.current;
           const nowMs = Date.now();
           const beatMs = beatFor(live.size);
           const dueOf = (candidate: string, visit: Visit) => {
             const onBeat = live.has(candidate) || visit.again === 'onBeat';
             const dueEveryMs = typeof visit.again === 'number' ? Math.max(beatMs, visit.again) : onBeat ? beatMs : null;
-            return activityDue(visit, stamps?.[candidate], dueEveryMs, nowMs, changed.get(candidate) ?? null);
+            const pulse = told.get(candidate);
+            // A read that failed or missed a part is asked again at its own pace: no notice will come for it.
+            const watchedSinceMs = visit.again === null ? pulse?.watchedSinceMs ?? null : null;
+            return readDue(visit, { stamp: stamps?.[candidate], watchedSinceMs, lastChangeAtMs: pulse?.lastChangeAtMs ?? null }, dueEveryMs, nowMs);
           };
           const key = nextToRead(order, visits, readsAtMs, dueOf, nowMs);
           if (key === undefined) return;
@@ -216,4 +204,4 @@ export function useWorktreeActivity(
 }
 
 const EMPTY: ReadonlyMap<string, WorktreeActivity> = new Map();
-const NO_CHANGES: ReadonlyMap<string, number> = new Map();
+const NO_PULSES: ReadonlyMap<string, WorktreePulse> = new Map();

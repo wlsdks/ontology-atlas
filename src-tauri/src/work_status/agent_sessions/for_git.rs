@@ -53,7 +53,10 @@ pub(crate) fn agents_here(
 }
 
 /// The worktree whose top is `top`. One that only lies around it is another checkout.
-pub(super) fn worktree_at(top: &Path, worktrees: &[(PathBuf, String)]) -> Option<String> {
+pub(in crate::work_status) fn worktree_at(
+    top: &Path,
+    worktrees: &[(PathBuf, String)],
+) -> Option<String> {
     let top = normalize(&top.to_string_lossy());
     let (_, id) = worktrees.iter().find(|(folder, _)| *folder == top)?;
     Some(id.clone())

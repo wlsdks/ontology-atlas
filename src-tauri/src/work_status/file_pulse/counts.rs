@@ -79,7 +79,9 @@ struct Step {
 pub(crate) struct Room {
     id: String,
     folder: PathBuf,
-    watched: bool,
+    /// Not asked for now: nothing is watched or counted, and what it had stays.
+    is_resting: bool,
+    watched_since_ms: Option<i64>,
     steps: BTreeMap<i64, Step>,
     last_change_ms: Option<i64>,
     /// Whether Git ignores the path, by hash.
@@ -92,7 +94,8 @@ impl Room {
         Self {
             id,
             folder,
-            watched: false,
+            is_resting: false,
+            watched_since_ms: None,
             steps: BTreeMap::new(),
             last_change_ms: None,
             judged: HashMap::new(),
@@ -182,8 +185,9 @@ pub(crate) struct Verdict {
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorktreePulse {
-    /// macOS accepted the folder; otherwise the room keeps the Git read's times.
-    pub(crate) watched: bool,
+    /// Every change after this is told, in milliseconds since the epoch: macOS accepted the folder
+    /// and has reported no error since. None: the room keeps the Git read's times.
+    pub(crate) watched_since_ms: Option<i64>,
     /// Milliseconds since the epoch.
     pub(crate) last_change_at_ms: Option<i64>,
     /// Steps of the last hour that had a change, oldest first.
@@ -197,6 +201,15 @@ pub(crate) struct PulseStep {
     /// When the 10 s step began, in milliseconds since the epoch.
     pub(crate) at_ms: i64,
     pub(crate) count: u8,
+}
+
+/// What becomes of the worktrees an ask does not name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Others {
+    /// Their screen draws them no longer, so their counts go.
+    Forgotten,
+    /// Another screen asks, for one worktree: the counts wait for the screen that draws them.
+    Resting,
 }
 
 /// Every worktree Git lists, for placing a path, and the drawn ones, which alone count.
@@ -224,12 +237,18 @@ impl Pulse {
         }
     }
 
-    /// The worktrees Git lists and the ids the page draws; a room no longer drawn, moved or listed
-    /// is dropped with its counts.
-    pub(crate) fn set_rooms(&mut self, mut listed: Vec<(PathBuf, String)>, drawn: &[String]) {
+    /// The worktrees Git lists and the ids the page draws; a room that moved or is no longer listed
+    /// is dropped with its counts, and one no longer drawn as `others` says.
+    pub(crate) fn set_rooms(
+        &mut self,
+        mut listed: Vec<(PathBuf, String)>,
+        drawn: &[String],
+        others: Others,
+    ) {
         listed.sort_by_key(|(folder, _)| std::cmp::Reverse(folder.components().count()));
         self.rooms.retain(|id, room| {
-            drawn.contains(id)
+            room.is_resting = !drawn.contains(id);
+            (!room.is_resting || others == Others::Resting)
                 && listed
                     .iter()
                     .any(|(folder, listed_id)| listed_id == id && *folder == room.folder)
@@ -248,15 +267,16 @@ impl Pulse {
         let mut folders: Vec<PathBuf> = self
             .rooms
             .values()
+            .filter(|room| !room.is_resting)
             .map(|room| room.folder.clone())
             .collect();
         folders.sort();
         folders
     }
 
-    pub(crate) fn mark_watched(&mut self, watched: impl Fn(&Path) -> bool) {
+    pub(crate) fn mark_watched(&mut self, since_ms: impl Fn(&Path) -> Option<i64>) {
         for room in self.rooms.values_mut() {
-            room.watched = watched(&room.folder);
+            room.watched_since_ms = since_ms(&room.folder);
         }
     }
 
@@ -266,7 +286,7 @@ impl Pulse {
             .iter()
             .find(|(folder, _)| path.starts_with(folder))?;
         let relative = path.strip_prefix(folder).ok()?.to_path_buf();
-        let room = self.rooms.get_mut(id)?;
+        let room = self.rooms.get_mut(id).filter(|room| !room.is_resting)?;
         Some((room, relative))
     }
 
@@ -305,7 +325,7 @@ impl Pulse {
         for room in self.rooms.values_mut() {
             let may_hold = path.is_none_or(|path| room.folder.starts_with(path))
                 || holder.as_ref() == Some(&room.id);
-            if may_hold {
+            if may_hold && !room.is_resting {
                 room.count(RESCAN_HASH, at_ms, at_ms);
             }
         }
@@ -318,7 +338,7 @@ impl Pulse {
             .retain(|_, last| now.saturating_duration_since(*last) < GIT_CALL_GAP);
         let mut batches = Vec::new();
         for room in self.rooms.values_mut() {
-            if room.pending.is_empty() || self.git_calls.contains_key(&room.id) {
+            if room.is_resting || room.pending.is_empty() || self.git_calls.contains_key(&room.id) {
                 continue;
             }
             self.git_calls.insert(room.id.clone(), now);
@@ -392,10 +412,11 @@ impl Pulse {
     pub(crate) fn read(&mut self, now_ms: i64) -> BTreeMap<String, WorktreePulse> {
         self.rooms
             .values_mut()
+            .filter(|room| !room.is_resting)
             .map(|room| {
                 room.forget_old(now_ms);
                 let pulse = WorktreePulse {
-                    watched: room.watched,
+                    watched_since_ms: room.watched_since_ms,
                     last_change_at_ms: room.last_change_ms,
                     steps: room
                         .steps

@@ -9,9 +9,10 @@ use std::time::Instant;
 use atlas_contract::Late;
 use atlas_contract::{Budget, Halt};
 
+use super::stamps::activity_stamps;
 use super::{
-    COMMIT_READS, Change, Reading, SUBJECT_MAX_CHARS, Uncommitted, activity_stamps, clean_subject,
-    exclusively, join_git_path, last_changed_first, parse_log, parse_status, uncommitted,
+    COMMIT_READS, Change, Reading, SUBJECT_MAX_CHARS, Uncommitted, clean_subject, exclusively,
+    join_git_path, last_changed_first, parse_log, parse_status, uncommitted,
 };
 
 /// One read runs at a time across the app, and the commit reads are counted: the tests that
@@ -233,7 +234,7 @@ fn a_worktree_reads_its_subjects_beyond_the_base_and_its_newest_uncommitted_file
     );
     assert!(0 < fresh.read_at_ms && fresh.read_at_ms < read.read_at_ms);
 
-    let stamps = activity_stamps(&main).expect("stamps read");
+    let stamps = activity_stamps(&main, Some("main")).expect("stamps read");
     assert_eq!(stamps.get("feat-lines"), Some(&read.stamp));
     assert!(stamps.contains_key("main"));
 
@@ -326,6 +327,76 @@ fn a_worktree_reads_behind_unpushed_and_committed_files_only_when_its_commits_mo
     for key in ["behind", "unpushed", "committedFiles", "committedCount"] {
         assert!(sent.get(key).is_some(), "{key}");
     }
+}
+
+/// Running asks "Push 3 commits" beside a waiting agent until the read that follows the push, so the
+/// stamp has to tell of a push made in a terminal, and of a base somebody else moved.
+#[test]
+fn a_push_a_moved_base_and_packed_refs_move_the_stamp_and_an_empty_fetch_does_not() {
+    let _turn = READS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir_temp = tempfile::tempdir().expect("a temporary folder");
+    let dir = crate::verbatim::canonicalize(dir_temp.path()).unwrap();
+    let remote = dir.join("origin.git");
+    let main = dir.join("main");
+    fs::create_dir_all(&main).unwrap();
+    git(
+        &dir,
+        &["init", "-q", "--bare", "-b", "main", &git_arg(&remote)],
+    );
+    git(&main, &["init", "-q", "-b", "main"]);
+    for (name, value) in [
+        ("user.email", "test@example.invalid"),
+        ("user.name", "atlas test"),
+        ("commit.gpgsign", "false"),
+    ] {
+        git(&main, &["config", name, value]);
+    }
+    git(&main, &["remote", "add", "origin", &git_arg(&remote)]);
+    commit(&main, "base.md", "base");
+    git(&main, &["push", "-q", "origin", "main"]);
+    let folder = dir.join("feat");
+    git(
+        &main,
+        &["worktree", "add", "-q", "-b", "feat/x", &git_arg(&folder)],
+    );
+    commit(&folder, "two.md", "feat: two");
+    let stamp = || {
+        let stamps = activity_stamps(&main, Some("main")).expect("stamps");
+        stamps.get("feat").cloned().expect("the worktree's stamp")
+    };
+    let read = || read_activity(&main, "feat", Some("main")).expect("the worktree reads");
+
+    assert_eq!((read().unpushed, read().behind), (Some(1), Some(0)));
+
+    let before = stamp();
+    git(&folder, &["push", "-q", "origin", "feat/x"]);
+    let pushed = stamp();
+    assert_ne!(pushed, before, "a push from outside");
+    assert_eq!(read().unpushed, Some(0));
+    assert_eq!(read().stamp, pushed);
+
+    git(&main, &["fetch", "-q", "origin"]);
+    assert_eq!(stamp(), pushed, "a fetch that brings nothing");
+
+    let elsewhere = dir.join("elsewhere");
+    git(&dir, &["clone", "-q", &git_arg(&remote), "elsewhere"]);
+    git(
+        &elsewhere,
+        &["config", "user.email", "test@example.invalid"],
+    );
+    git(&elsewhere, &["config", "user.name", "atlas test"]);
+    commit(&elsewhere, "later.md", "the base moves on");
+    git(&elsewhere, &["push", "-q", "origin", "HEAD:main"]);
+    git(&main, &["fetch", "-q", "origin"]);
+    let fetched = stamp();
+    assert_ne!(fetched, pushed, "a fetch that moved the base");
+    assert_eq!(read().behind, Some(1), "the base moved outside Atlas");
+
+    git(&main, &["pack-refs", "--all"]);
+    assert_ne!(stamp(), fetched, "packed refs");
+    assert_eq!((read().unpushed, read().behind), (Some(0), Some(1)));
 }
 
 /// Git may run longer than the lists stay after the last ask.

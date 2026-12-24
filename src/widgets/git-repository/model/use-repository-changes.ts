@@ -1,12 +1,16 @@
-import { useCallback, useEffect, useEffectEvent, useRef } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef } from "react";
 
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
-import { pollAgain } from "@/shared/lib/scheduling/delays";
+import { useFilePulseEnabled } from "@/shared/lib/preferences/work-status-preferences";
+import { pollAgain, type CancelDelay } from "@/shared/lib/scheduling/delays";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
+import { readDue, type LastRead, type WorktreeNow } from "@/shared/lib/work-status/read-when-changed";
+import { setFilePulseRead } from "@/shared/lib/work-status/tauri-work-status";
 
 import { isOwnActRunning } from "./own-acts";
-import { hasMoved, landFailure, landRead, layOver, NOTHING_READ, type ChangesRead, type RepositoryRead } from "./read-changes";
+import { createOpenWorktreeLook, LOOK_MS, UNTOLD } from "./open-worktree-look";
+import { hasMoved, isSettled, landFailure, landRead, layOver, NOTHING_READ, type ChangesRead, type RepositoryRead } from "./read-changes";
 import { readRepository } from "./read-repository";
 import { refreshChangedFileCount, useKnownChangedFileCount } from "./use-changed-file-count";
 
@@ -18,11 +22,12 @@ export interface ReadBeside {
 }
 
 /**
- * The repository's changed files: read on arrival, on `refresh`, and again on the clock of `landRead`
- * while the window is in front. One read runs at a time, with the bar's own by `readBar` beside it, and
+ * The repository's changed files: read on arrival, on `refresh`, and while the window is in front again
+ * when the worktree changed (`readDue`), or on the clock of `landRead` where nothing tells of a change. One read runs at a time, with the bar's own by `readBar` beside it, and
  * `layOver` says whether the files are shown; the bar never tells of another commit than they do. An
  * answer held for the pointer is shown when that leaves the list of `listRef`, but for the first one of
- * a visit. The clock leaves the bar out until something moved.
+ * a visit. The clock leaves the bar out until something moved; a moved stamp brings it, since a push made
+ * elsewhere moves no file.
  */
 export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<ReadBeside>) {
   const [read, setRead] = useArrivalMemory<ChangesRead>(`${vaultPath}:git-changes`, NOTHING_READ);
@@ -41,7 +46,10 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
   /** An act ended since the read under way began, so another follows before that settles. */
   const isOvertaken = useRef(false);
   const barRead = useLatestRef(readBar);
-  const cancelNext = useRef<(() => void) | null>(null);
+  const cancelNext = useRef<CancelDelay | null>(null);
+  const isPulseOn = useFilePulseEnabled();
+  const worktree = useMemo(() => createOpenWorktreeLook(vaultPath, isPulseOn), [vaultPath, isPulseOn]);
+  const lastRead = useRef<LastRead>({ atMs: 0, stamp: null });
 
   const land = useCallback(
     (next: ChangesRead) => {
@@ -60,6 +68,7 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
       const isAfterAct = hasActed.current;
       hasActed.current = false;
       isOvertaken.current = false;
+      lastRead.current = { atMs: Date.now(), stamp: worktree.known().stamp ?? null };
       // The act may end while this read is under way, or begin.
       const wasOwnAct = isOwnActRunning(vaultPath);
       const failed = (error: unknown) => {
@@ -88,7 +97,7 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
       land(next);
       return false;
     },
-    [vaultPath, land, barRead],
+    [vaultPath, land, barRead, worktree],
   );
   const start = useCallback(
     (withBar: boolean): Promise<void> => {
@@ -127,8 +136,8 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
   );
 
   /** Nothing is known to have happened, so a read under way is enough. */
-  const look = useEffectEvent(() => {
-    if (!running.current && !following.current) void start(false);
+  const look = useEffectEvent((withBar = false) => {
+    if (!running.current && !following.current) void start(withBar);
   });
   /** The pointer left the list, or cannot be told to rest on it. */
   const leave = useCallback(() => {
@@ -143,6 +152,7 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
     look();
     const behind = () => {
       cancelNext.current?.();
+      worktree.rest();
       // Whoever comes back by the keyboard has no pointer to wait for; one that moves counts again.
       leave();
     };
@@ -150,15 +160,44 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
     return () => {
       window.removeEventListener("blur", behind);
       cancelNext.current?.();
+      worktree.rest();
     };
-  }, [vaultPath, leave]);
+  }, [vaultPath, leave, worktree]);
+  useEffect(() => {
+    if (!isPulseOn) void setFilePulseRead(false);
+  }, [isPulseOn]);
 
+  /** Asks whether the worktree changed until it is due to be read; the read lands and this starts anew. */
+  const lookUntilDue = useEffectEvent((settled: ChangesRead): CancelDelay => {
+    const paceMs = settled.nextInMs + (settled.shown?.tookMs ?? 0);
+    let isLeft = false;
+    let next: CancelDelay | undefined;
+    const askIn = (ms: number) => {
+      next = pollAgain(() => void ask(), ms);
+    };
+    const ask = async () => {
+      const now = await worktree.look();
+      if (isLeft) return;
+      const { stamp } = lastRead.current;
+      const isMoved = stamp !== null && now.stamp !== undefined && now.stamp !== stamp;
+      if (readDue(lastRead.current, now, paceMs, Date.now(), paceMs) !== null) look(isMoved);
+      askIn(untilNext(now));
+    };
+    const untilNext = (told: WorktreeNow) =>
+      told.watchedSinceMs === null ? Math.max(LOOK_MS, lastRead.current.atMs + paceMs - Date.now()) : LOOK_MS;
+    const told = worktree.known();
+    askIn(told === UNTOLD ? 0 : untilNext(told));
+    return () => {
+      isLeft = true;
+      next?.();
+    };
+  });
   useEffect(() => {
     if (!isInFront()) return undefined;
-    const cancel = pollAgain(() => look(), read.nextInMs);
+    const cancel = isSettled(read) ? lookUntilDue(read) : pollAgain(() => look(), read.nextInMs);
     cancelNext.current = cancel;
     return cancel;
-  }, [read]);
+  }, [read, worktree]);
 
   /** The bar and the rail count the same files: whoever learns first tells the other. */
   const known = useKnownChangedFileCount(vaultPath);

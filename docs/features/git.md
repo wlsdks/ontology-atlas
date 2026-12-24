@@ -105,8 +105,12 @@ folder. The list and the reading follow each other. Up and Down move through
 the list, Enter goes to a file's lines, Escape comes back.
 
 The page reads again on arrival, when the window comes to the front, after each
-act and every ten seconds while it is in front; a slow repository is asked less
-often. If a read fails, the last list stays with its time. While another Git
+act, and while it is in front when something in the worktree changed. It asks every two seconds
+whether anything did (`work_status_open_worktree`: stats of Git's own files and macOS's
+file-change notices, no Git process) and reads at most once in ten seconds, a slow repository less
+often. With nothing told it reads once a minute, because macOS can drop a notice; where nobody
+watches (another system, the File changes switch off, a watcher that reported an error) it reads
+every ten seconds. A push or a merge made in a terminal brings the bar with it. If a read fails, the last list stays with its time. While another Git
 holds the repository's lock the page waits, and after ten minutes it names the
 lock file. It never deletes one.
 

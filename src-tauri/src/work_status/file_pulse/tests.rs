@@ -4,7 +4,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use super::counts::{
-    GIT_CALL_GAP, Pulse, STEP_COUNT_CAP, STEP_MS, Verdict, VerdictBatch, is_skipped,
+    GIT_CALL_GAP, Others, Pulse, STEP_COUNT_CAP, STEP_MS, Verdict, VerdictBatch, is_skipped,
 };
 use super::{affordable_roots, is_counted_kind, watch_cost};
 
@@ -32,7 +32,7 @@ fn forty_worktrees() -> (Pulse, Vec<String>) {
     let listed = forty_listed();
     let drawn: Vec<String> = listed.iter().map(|(_, id)| id.clone()).collect();
     let mut pulse = Pulse::default();
-    pulse.set_rooms(listed, &drawn);
+    pulse.set_rooms(listed, &drawn, Others::Forgotten);
     (pulse, drawn)
 }
 
@@ -304,14 +304,14 @@ fn a_room_that_leaves_and_returns_or_a_switch_toggled_makes_no_second_git_call_i
     judge(&mut pulse, start, &[], &mut calls);
 
     let without_w2: Vec<String> = drawn.iter().filter(|id| *id != "w2").cloned().collect();
-    pulse.set_rooms(forty_listed(), &without_w2);
-    pulse.set_rooms(forty_listed(), &drawn);
+    pulse.set_rooms(forty_listed(), &without_w2, Others::Forgotten);
+    pulse.set_rooms(forty_listed(), &drawn, Others::Forgotten);
     pulse.notice(Path::new("/repo/.worktrees/w2/b.rs"), NOW_MS);
     judge(&mut pulse, start + Duration::from_secs(2), &[], &mut calls);
     assert_eq!(calls, 1, "the room returned within the gap");
 
     pulse.forget_counts();
-    pulse.set_rooms(forty_listed(), &drawn);
+    pulse.set_rooms(forty_listed(), &drawn, Others::Forgotten);
     pulse.notice(Path::new("/repo/.worktrees/w2/c.rs"), NOW_MS);
     judge(&mut pulse, start + Duration::from_secs(4), &[], &mut calls);
     assert_eq!(calls, 1, "the switch was turned off and on within the gap");
@@ -335,12 +335,31 @@ fn a_room_no_longer_drawn_loses_its_counts_and_an_hour_old_step_is_dropped() {
             format!("w{index}"),
         )
     }));
-    pulse.set_rooms(rebuilt.clone(), &fewer);
+    pulse.set_rooms(rebuilt.clone(), &fewer, Others::Forgotten);
     assert_eq!(counts(&mut pulse), []);
     // Drawn again, it starts from nothing.
     let all: Vec<String> = rebuilt.iter().map(|(_, id)| id.clone()).collect();
-    pulse.set_rooms(rebuilt, &all);
+    pulse.set_rooms(rebuilt, &all, Others::Forgotten);
     assert_eq!(counts(&mut pulse), []);
+}
+
+/// The Git screen asks for the open folder's worktree alone, and Monitor's hour stays.
+#[test]
+fn a_screen_that_asks_for_one_worktree_leaves_the_counts_of_the_others() {
+    let (mut pulse, drawn) = forty_worktrees();
+    let saved = |pulse: &mut Pulse, id: &str| {
+        pulse.dropped_notices(Some(Path::new(&format!("/repo/.worktrees/{id}"))), NOW_MS);
+    };
+    saved(&mut pulse, "w8");
+    pulse.set_rooms(forty_listed(), &["w9".to_string()], Others::Resting);
+    assert_eq!(pulse.folders(), [PathBuf::from("/repo/.worktrees/w9")]);
+    saved(&mut pulse, "w8");
+    saved(&mut pulse, "w9");
+    assert_eq!(counts(&mut pulse), [("w9".to_string(), 1)]);
+
+    pulse.set_rooms(forty_listed(), &drawn, Others::Forgotten);
+    let both = [("w8".to_string(), 1), ("w9".to_string(), 1)];
+    assert_eq!(counts(&mut pulse), both);
 }
 
 #[test]
@@ -352,6 +371,7 @@ fn a_shelf_worktree_and_a_folder_git_does_not_list_are_not_counted() {
             (PathBuf::from("/repo/.worktrees/shelf"), "shelf".to_string()),
         ],
         &["main".to_string(), "elsewhere".to_string()],
+        Others::Forgotten,
     );
     pulse.notice(Path::new("/repo/.worktrees/shelf/a.rs"), NOW_MS);
     pulse.notice(Path::new("/elsewhere/a.rs"), NOW_MS);
@@ -426,6 +446,7 @@ fn roots_are_watched_until_the_next_would_pass_half_the_open_file_limit() {
 mod with_the_watcher {
     use std::path::{Path, PathBuf};
     use std::process::Command;
+    use std::sync::atomic::Ordering;
     use std::sync::{Mutex, PoisonError};
     use std::time::{Duration, Instant};
 
@@ -435,8 +456,9 @@ mod with_the_watcher {
 
     use super::super::ignore_check::TIME_LIMIT;
     use super::super::{
-        PulseRead, git_check, git_checks, pulse_read, set_ask_lapse, set_watching, state,
-        stop_watching, take_notice, waiting_paths, watcher_is_alive,
+        GENERATION, PulseRead, git_check, git_checks, now_ms, pulse_read, set_ask_lapse,
+        set_watching, state, stop_watching, take_notice, take_told, waiting_paths,
+        watcher_is_alive,
     };
     use super::PLANTED;
     use crate::app_shell::open_file_limit::soft_open_file_limit;
@@ -699,6 +721,41 @@ mod with_the_watcher {
         assert!(ended, "the watcher outlived the lapse");
     }
 
+    #[test]
+    fn a_watcher_that_reported_an_error_watches_nothing_until_another_takes_its_place() {
+        let _turn = super::ONE_WATCHER_AT_A_TIME
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let repo = crate::verbatim::canonicalize(folder.path()).expect("canonical");
+        git(&repo, &["init", "-q", "-b", "main"]);
+        let drawn = ["main".to_string()];
+        let since = || {
+            let read = ask(&repo, &drawn).expect("a read");
+            read.worktrees
+                .get("main")
+                .and_then(|room| room.watched_since_ms)
+        };
+        set_watching(true);
+        let started_ms = now_ms();
+        let first = since().expect("watched");
+        assert!((started_ms..=now_ms()).contains(&first));
+        assert_eq!(since(), Some(first), "the same watcher");
+
+        let generation = GENERATION.load(Ordering::Relaxed);
+        let told = Err(notify_debouncer_full::notify::Error::generic("planted"));
+        take_told(state(), generation, &told);
+        assert_eq!(since(), None, "a watcher with an error is still believed");
+        stop_watching();
+        assert!(since() >= Some(first), "another watcher starts afresh");
+        take_told(state(), generation, &told);
+        assert!(
+            since().is_some(),
+            "an ended watcher's error is of no moment"
+        );
+        set_watching(false);
+    }
+
     /// A room past half the soft limit on open files is not watched, so FSEvents never runs out of
     /// them: notify 9 answers that by freeing the stream's context twice.
     #[test]
@@ -726,7 +783,7 @@ mod with_the_watcher {
         let watched = |id: &str| {
             read.as_ref()
                 .and_then(|read| read.worktrees.get(id))
-                .map(|room| room.watched)
+                .map(|room| room.watched_since_ms.is_some())
         };
         assert_eq!(watched("first"), Some(true));
         assert_eq!(watched("second"), Some(false));
@@ -856,7 +913,12 @@ mod with_the_watcher {
             let added = total(&after, id) - total(&before, id);
             assert_eq!(added, u32::from(*id == a_id), "worktree {id}");
         }
-        assert!(after.worktrees.values().all(|room| room.watched));
+        assert!(
+            after
+                .worktrees
+                .values()
+                .all(|room| room.watched_since_ms.is_some())
+        );
         // One Git call, for w7: the build folders, `.git` and the folders cost none.
         assert_eq!(git_calls()[calls_before..], *std::slice::from_ref(&a_id));
         let sent = serde_json::to_string(&after).expect("serializes");
