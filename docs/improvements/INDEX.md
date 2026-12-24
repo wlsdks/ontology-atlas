@@ -159,6 +159,7 @@ What these files are and how to write one: [README.md](README.md).
 - [The files of a release are built before it and taken with proof](release/release-files-are-built-before-the-release.md): expected: 10 to 13 minutes in place of 80; no release has used it yet (2026-12-19)
 - [Signing the app runs on a machine of its own](release/signing-runs-on-its-own-machine.md): a failed signing repeats about 4 minutes of work, not 25; a good release waits longer (2026-11-18)
 - [The app no longer carries the website inside it](release/the-app-carries-only-what-it-can-open.md): the program went from 45.4 to 29.4 MB, an update from 66.4 to 50.5 MB (2026-11-19)
+- [One crate of the agents' program is built for size, and nothing got slower](release/the-server-crate-is-built-for-size.md): 19,182,896 bytes to 18,605,520 on macOS arm64; processor time per call the same within the noise (2026-12-24)
 - [The screens are built with Vite, not with Next.js](release/vite-replaced-nextjs.md): first build from 17.5 to 8.8 s; peak memory from 6.3 to 2.8 GB (2026-11-28)
 
 ## Reliability

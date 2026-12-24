@@ -426,6 +426,13 @@ debug = "line-tables-only"
 split-debuginfo = "packed"
 strip = true
 
+# The MCP program's own crate reads requests, calls the crates that do the work and writes answers, so
+# it alone is built for size (`docs/improvements/release/the-server-crate-is-built-for-size.md`). Cargo
+# 1.100 leaves `strip` out for a package with a table of its own, so it is said again.
+[profile.release.package.mcp-server]
+opt-level = "s"
+strip = true
+
 # A local build and a test keep the file and line of each function, which a backtrace shows, and leave
 # out the types and variables only a debugger reads: the files a build of the app leaves are a fifth
 # smaller, and a build after one edit writes a quarter to a third less in the same time. For one build
