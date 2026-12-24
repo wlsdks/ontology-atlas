@@ -1,103 +1,31 @@
-//! The past inquiries a person pastes: split one by one, and phone numbers and e-mail addresses
-//! masked before anything is sent. An [`Inquiry`] is made only here, so what a request is built
-//! from is always masked.
+//! What a script can find of a person in a text, masked before the text is sent or kept: phone
+//! numbers, e-mail addresses, and resident registration, card and account numbers.
 //!
-//! Masked: Korean mobile, landline and `070`/`080`/`050x` numbers starting with 0, the same after
-//! `+82`, `0082` or a mobile's bare `82`, and a number of another country written with `+`. Not
-//! masked: a representative number (`1588-1234`), which is a company's and reads like a price
-//! range, a local number without its area code, digits spelled as words, and account, card and
-//! resident numbers. A name is not found by any script.
+//! - Phone: Korean mobile, landline and `070`/`080`/`050x` numbers starting with 0, the same after
+//!   `+82`, `0082` or a mobile's bare `82`, and a number of another country written with `+`.
+//! - Resident registration: six digits that are a day and seven more, together or with a dash.
+//! - Card: 16 digits in fours with dashes, or 14 to 16 together or in groups when their check digit
+//!   is right.
+//! - Account: 10 to 16 digits in three or more groups with dashes; with a word for a bank or an
+//!   account just before, also in two groups or none.
+//!
+//! Amounts, dates, times, counts and sizes stay. What a script cannot tell apart, and so masks
+//! though it need not: an order, serial or book number written like an account (`100-200-300400`),
+//! and a barcode that is also a valid registration number. What it leaves though it is someone's: an
+//! account number without dashes and without such a word, one in groups of 3, 2 and 5, which is how
+//! a business registration number is written, a representative number (`1588-1234`), a local number
+//! without its area code, digits spelled as words, and any name.
 
-use std::ops::Range;
-
-use serde::Serialize;
-
-use crate::shape::visible_text;
-
-/// The most inquiries one request takes: the largest number measured.
-pub const INQUIRIES_MAX: usize = 24;
-
-/// What stands where a phone number was. The same in every language, and never masked again.
+/// What stands where a number was. The same in every language, and never masked again.
 const PHONE_MASK: &str = "***-****-****";
-/// What stands where an e-mail address was.
 const EMAIL_MASK: &str = "***@***";
+const REGISTRATION_MASK: &str = "******-*******";
+const CARD_MASK: &str = "****-****-****-****";
+const ACCOUNT_MASK: &str = "***-***-******";
 
-/// One pasted inquiry, masked.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Inquiry {
-    number: u32,
-    text: String,
-}
-
-impl Inquiry {
-    /// Its place in the paste, from 1.
-    pub fn number(&self) -> u32 {
-        self.number
-    }
-
-    pub fn text(&self) -> &str {
-        &self.text
-    }
-}
-
-/// A paste, read.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Inquiries<'a> {
-    /// The first [`INQUIRIES_MAX`].
-    pub taken: Vec<Inquiry>,
-    /// How many the whole paste holds.
-    pub total: usize,
-    /// The paste from the first inquiry not taken, byte for byte and so not masked.
-    pub rest: &'a str,
-}
-
-/// Splits `paste`: empty lines separate inquiries; with none between them, each line is one.
-/// Linear in the paste.
-pub fn read_inquiries(paste: &str) -> Inquiries<'_> {
-    let mut blocks: Vec<Range<usize>> = Vec::new();
-    let mut lines: Vec<Range<usize>> = Vec::new();
-    let mut after_empty = true;
-    let mut at = 0;
-    for line in paste.split_inclusive(['\n', '\r']) {
-        let place = at..at + line.len();
-        at = place.end;
-        if visible_text(line).is_empty() {
-            // The `\n` of a `\r\n` ends its line and is no empty line.
-            let ends_line = line == "\n" && paste[..place.start].ends_with('\r');
-            after_empty |= !ends_line;
-            continue;
-        }
-        match blocks.last_mut() {
-            Some(block) if !after_empty => block.end = place.end,
-            _ => blocks.push(place.clone()),
-        }
-        lines.push(place);
-        after_empty = false;
-    }
-    let places = if blocks.len() > 1 { blocks } else { lines };
-    let text_at = |place: &Range<usize>| paste.get(place.clone()).unwrap_or_default();
-    Inquiries {
-        taken: places
-            .iter()
-            .take(INQUIRIES_MAX)
-            .zip(1..)
-            .map(|(place, number)| Inquiry {
-                number,
-                text: mask(text_at(place).trim()),
-            })
-            .collect(),
-        total: places.len(),
-        rest: places
-            .get(INQUIRIES_MAX)
-            .and_then(|place| paste.get(place.start..))
-            .unwrap_or_default(),
-    }
-}
-
-/// `text` with every phone number and e-mail address it finds masked. Masking twice changes
-/// nothing more.
+/// `text` with everything it finds masked. Masking twice changes nothing more.
 pub fn mask(text: &str) -> String {
-    mask_phones(&mask_emails(text))
+    mask_numbers(&mask_emails(text))
 }
 
 /// Whether a character may stand in an address written in ASCII.
@@ -158,21 +86,21 @@ fn domain_length(after: &str, belongs: impl Fn(char) -> bool) -> Option<usize> {
 
 /// Linear in the text: a number is looked for only where a run of digits starts, and each look
 /// reads a bounded number of characters.
-fn mask_phones(text: &str) -> String {
+fn mask_numbers(text: &str) -> String {
     let mut masked = String::with_capacity(text.len());
     let mut rest = text;
     let mut last: Option<char> = None;
     while let Some(character) = rest.chars().next() {
         let starts = digit(character).is_some() || "+\u{FF0B}(".contains(character);
-        let length = if starts && last.is_none_or(|last| digit(last).is_none()) {
-            phone_length(rest)
+        let found = if starts && last.is_none_or(|last| digit(last).is_none()) {
+            number_at(rest, &masked)
         } else {
             None
         };
-        if let Some(length) = length {
-            masked.push_str(PHONE_MASK);
-            rest = &rest[length..];
+        if let Some((length, mask)) = found {
+            masked.push_str(mask);
             last = Some('*');
+            rest = &rest[length..];
         } else {
             masked.push(character);
             rest = &rest[character.len_utf8()..];
@@ -180,6 +108,192 @@ fn mask_phones(text: &str) -> String {
         }
     }
     masked
+}
+
+/// The length of the number `text` starts with, and its mask. `before` is the text up to it.
+fn number_at(text: &str, before: &str) -> Option<(usize, &'static str)> {
+    let chain = Chain::read(text);
+    if chain.is_registration() {
+        return Some((chain.length, REGISTRATION_MASK));
+    }
+    if let Some(length) = phone_length(text) {
+        return Some((length, PHONE_MASK));
+    }
+    if chain.is_card() {
+        return Some((chain.length, CARD_MASK));
+    }
+    if let Some(length) = spaced_card_length(text) {
+        return Some((length, CARD_MASK));
+    }
+    chain
+        .is_account(before, &text[chain.length..])
+        .then_some((chain.length, ACCOUNT_MASK))
+}
+
+fn is_dash(character: char) -> bool {
+    matches!(
+        character,
+        '-' | '\u{2010}'..='\u{2015}' | '\u{2212}' | '\u{FF0D}'
+    )
+}
+
+/// The most digits a [`Chain`] reads: one more than any number looked for has.
+const CHAIN_DIGITS_MAX: usize = 17;
+
+/// Groups of digits joined by single dashes, spaces around them allowed.
+struct Chain {
+    digits: Vec<u32>,
+    groups: Vec<usize>,
+    /// In bytes, to the end of the last group; 0 for more digits than any number has.
+    length: usize,
+}
+
+impl Chain {
+    fn read(text: &str) -> Self {
+        let mut chain = Self {
+            digits: Vec::new(),
+            groups: Vec::new(),
+            length: 0,
+        };
+        let mut rest = Reader(text);
+        loop {
+            let before = chain.digits.len();
+            while let Some((digit, next)) = rest.digit() {
+                chain.digits.push(digit);
+                rest = next;
+                if chain.digits.len() >= CHAIN_DIGITS_MAX {
+                    chain.length = 0;
+                    return chain;
+                }
+            }
+            if chain.digits.len() == before {
+                return chain;
+            }
+            chain.groups.push(chain.digits.len() - before);
+            chain.length = text.len() - rest.0.len();
+            let dash = rest.0.trim_start_matches(' ');
+            if rest.0.len() - dash.len() > 1 {
+                return chain;
+            }
+            let Some(after) = dash.strip_prefix(is_dash) else {
+                return chain;
+            };
+            rest = Reader(after.strip_prefix(' ').unwrap_or(after));
+        }
+    }
+
+    /// Six digits that are a day and seven whose first says a century.
+    fn is_registration(&self) -> bool {
+        matches!(self.groups[..], [13] | [6, 7])
+            && self.digits.get(2..6).is_some_and(is_month_and_day)
+            && self
+                .digits
+                .get(6)
+                .is_some_and(|digit| (1..=8).contains(digit))
+    }
+
+    fn is_card(&self) -> bool {
+        match self.groups[..] {
+            [4, 4, 4, 4] => !self.starts_with_day(),
+            [14..=16] | [4, 6, 5] => is_card_number(&self.digits),
+            _ => false,
+        }
+    }
+
+    /// Not one that goes on from a letter or a dash: the rest of a day or of a code.
+    fn is_account(&self, before: &str, after: &str) -> bool {
+        let is_code = before.ends_with(|character: char| {
+            character.is_ascii_alphabetic() || is_dash(character) || "_#".contains(character)
+        });
+        if !(10..=16).contains(&self.digits.len()) || self.starts_with_day() || is_code {
+            return false;
+        }
+        match self.groups.len() {
+            // An amount in words of a bank: `1000000000` and then the word for won.
+            1 | 2 => {
+                names_a_bank(before) && !after.trim_start().starts_with(['\u{C6D0}', '\u{B9CC}'])
+            }
+            _ => self.groups != [3, 2, 5],
+        }
+    }
+
+    /// `2026-12-24`, `20261224` or `2026-12-24-2026-12-25`, and an order number that starts so.
+    fn starts_with_day(&self) -> bool {
+        let is_whole = matches!(self.groups[..], [4, 2, 2, ..] | [8, ..] | [4, 4, ..])
+            || self.groups.first() > Some(&8);
+        is_whole
+            && matches!(self.digits.get(..2), Some([2, 0] | [1, 9]))
+            && self.digits.get(4..8).is_some_and(is_month_and_day)
+    }
+}
+
+fn is_month_and_day(digits: &[u32]) -> bool {
+    let [a, b, c, d] = digits else {
+        return false;
+    };
+    (1..=12).contains(&(a * 10 + b)) && (1..=31).contains(&(c * 10 + d))
+}
+
+/// Whether the digits could be a card's: a first digit cards have, and the check digit (Luhn).
+fn is_card_number(digits: &[u32]) -> bool {
+    let sum: u32 = digits
+        .iter()
+        .rev()
+        .enumerate()
+        .map(|(at, digit)| match (at % 2, digit * 2) {
+            (0, _) => *digit,
+            (_, doubled) if doubled > 9 => doubled - 9,
+            (_, doubled) => doubled,
+        })
+        .sum();
+    matches!(digits.first(), Some(3..=6 | 9)) && sum.is_multiple_of(10)
+}
+
+/// The length of a card number in four groups of four with a space between, which four quantities
+/// can also be, so its check digit decides.
+fn spaced_card_length(text: &str) -> Option<usize> {
+    let mut digits = Vec::with_capacity(16);
+    let mut rest = Reader(text);
+    for group in 0..4 {
+        if group > 0 {
+            rest = Reader(rest.0.strip_prefix([' ', '\u{A0}'])?);
+        }
+        for _ in 0..4 {
+            let (digit, next) = rest.digit()?;
+            digits.push(digit);
+            rest = next;
+        }
+    }
+    (rest.digit().is_none() && is_card_number(&digits)).then(|| text.len() - rest.0.len())
+}
+
+/// Words that say a number after them is an account: the word for account, for a bank as every
+/// bank's name ends, and names of banks written without it.
+const BANK_WORDS: [&str; 12] = [
+    "account",
+    "bank",
+    "iban",
+    "\u{ACC4}\u{C88C}",
+    "\u{C740}\u{D589}",
+    "\u{BC45}\u{D06C}",
+    "\u{B18D}\u{D611}",
+    "\u{C218}\u{D611}",
+    "\u{C2E0}\u{D611}",
+    "\u{C6B0}\u{CCB4}\u{AD6D}",
+    "\u{AD6D}\u{BBFC}",
+    "\u{C2E0}\u{D55C}",
+];
+
+/// Whether one of [`BANK_WORDS`] stands in the last few characters of `before`, on the same line.
+fn names_a_bank(before: &str) -> bool {
+    let near: String = before
+        .chars()
+        .rev()
+        .take(16)
+        .take_while(|character| *character != '\n')
+        .collect();
+    let near: String = near.chars().rev().collect::<String>().to_lowercase();
+    BANK_WORDS.iter().any(|word| near.contains(word))
 }
 
 /// A digit, plain or fullwidth.
@@ -429,42 +543,62 @@ mod tests {
             "3@1,000",
             "0.05",
             "1588-1234",
+            "210-297",
+            "90-60-90",
+            "100-200-300",
+            "2026-12-24-2026-12-25",
+            "2026-12-24 - 2026-12-25",
+            "2026-1224-1030-0001",
+            "20261224-0001-0002",
+            "1000 2000 3000 4000",
+            "261224 1000000",
+            "ORD-110-123-456789",
+            "123-45-67890",
         ] {
             assert_eq!(mask(kept), kept);
         }
     }
 
-    fn texts(paste: &str) -> Vec<String> {
-        read_inquiries(paste)
-            .taken
-            .iter()
-            .map(|inquiry| inquiry.text().to_string())
-            .collect()
-    }
-
     #[test]
-    fn empty_lines_separate_inquiries_and_without_one_each_line_is_one() {
-        assert_eq!(
-            texts("one\ntwo\nthree\n\n\nfour\n \t\u{200B}\ncall 010-1234-5678\n\nfive"),
-            ["one\ntwo\nthree", "four", "call ***-****-****", "five"]
-        );
-        assert_eq!(texts("one\r\ntwo\r\n\r\nthree"), ["one\r\ntwo", "three"]);
-        for lines in ["one\ntwo", "one\r\ntwo\r\n", "\n\none\rtwo\n\n"] {
-            assert_eq!(texts(lines), ["one", "two"], "{lines:?}");
+    fn registration_card_and_account_numbers_are_masked_and_the_words_around_them_stay() {
+        for (number, mask_of) in [
+            ("900101-1234567", REGISTRATION_MASK),
+            ("9001011234567", REGISTRATION_MASK),
+            ("900101 - 1234567", REGISTRATION_MASK),
+            ("010203\u{2013}3234567", REGISTRATION_MASK),
+            ("4111-1111-1111-1111", CARD_MASK),
+            ("9410-1234-5678-9012", CARD_MASK),
+            ("4111 1111 1111 1111", CARD_MASK),
+            ("4111111111111111", CARD_MASK),
+            ("3782-822463-10005", CARD_MASK),
+            ("110-123-456789", ACCOUNT_MASK),
+            ("123456-78-901234", ACCOUNT_MASK),
+            ("1002-123-456789", ACCOUNT_MASK),
+            ("123-456789-01-012", ACCOUNT_MASK),
+            ("301-1234-5678-91", ACCOUNT_MASK),
+            ("3333-01-1234567", ACCOUNT_MASK),
+            ("1000-1234-5678", ACCOUNT_MASK),
+        ] {
+            let around =
+                |held: &str| format!("2026-12-24 {held}\u{B85C} 18,000\u{C6D0} 40\u{AC1C}");
+            assert_eq!(mask(&around(number)), around(mask_of), "{number}");
+            assert_eq!(mask(mask_of), mask_of, "masking twice changes nothing");
         }
-        assert_eq!(read_inquiries(" \n\n").total, 0);
-    }
-
-    #[test]
-    fn what_is_past_the_limit_comes_back_as_it_was() {
-        let many: Vec<String> = (1..=26)
-            .map(|at| format!("  {at} 010-1234-5678 "))
-            .collect();
-        let paste = many.join("\n\n");
-        let read = read_inquiries(&paste);
-        assert_eq!((read.taken.len(), read.total), (INQUIRIES_MAX, 26));
-        assert_eq!(read.taken[23].number(), 24);
-        assert_eq!(read.rest, format!("{}\n\n{}", many[24], many[25]));
-        assert_eq!(read_inquiries("one").rest, "");
+        for (typed, masked) in [
+            (
+                "\u{ACC4}\u{C88C}: 110123456789",
+                "\u{ACC4}\u{C88C}: ***-***-******",
+            ),
+            ("Bank 110123-456789", "Bank ***-***-******"),
+            (
+                "\u{C740}\u{D589} 1000000000\u{C6D0}",
+                "\u{C740}\u{D589} 1000000000\u{C6D0}",
+            ),
+            ("2026-12-24 - 010-1234-5678", "2026-12-24 - ***-****-****"),
+            ("bank 20261224-0001", "bank 20261224-0001"),
+            ("bank\n110123456789", "bank\n110123456789"),
+        ] {
+            assert_eq!(mask(typed), masked, "{typed}");
+        }
     }
 }
