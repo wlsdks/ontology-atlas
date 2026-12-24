@@ -1,6 +1,6 @@
 //! The page's copy of the ways to sign in is generated from [`SignInWay`] by `ts-rs` and committed;
 //! this test fails while the two differ. Regenerate with
-//! `SIGN_IN_WAY_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml sign_in::bindings`.
+//! `ATLAS_WRITE_GOLDENS=1 cargo test --manifest-path src-tauri/Cargo.toml sign_in::bindings`.
 
 use std::path::Path;
 
@@ -9,7 +9,7 @@ use ts_rs::{Config, TS};
 use super::SignInWay;
 
 const BINDINGS: &str = "src/shared/lib/agent-chat/sign-in-way.ts";
-const WRITE_ENV: &str = "SIGN_IN_WAY_WRITE_BINDINGS";
+const WRITE_ENV: &str = "ATLAS_WRITE_GOLDENS";
 const COMMAND: &str = "cargo test --manifest-path src-tauri/Cargo.toml sign_in::bindings";
 
 #[test]
