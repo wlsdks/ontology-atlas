@@ -35,9 +35,11 @@ impl Fetch for BuildOutputRead {
 
 impl Fetches<BuildOutputRead> for Running {
     fn fetch(&self, input: BuildOutputReadInput, _: &Budget) -> Result<Told, Halt<Infallible>> {
-        let _ = (input.repository_path, input.reads_figure);
-        Ok(Told::NotOffered {
-            why: WhyNotOffered::System,
+        Ok(match input.repository_path.granted() {
+            Ok(root) => self.build_output.read(&root, input.reads_figure),
+            Err(_) => Told::NotOffered {
+                why: WhyNotOffered::Unread,
+            },
         })
     }
 }

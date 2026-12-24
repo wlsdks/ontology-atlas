@@ -1,0 +1,247 @@
+//! The profile folders of a repository, and the checks each must pass.
+
+use std::collections::HashSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+use atlas_contract::{Budget, Halt, Late};
+use build_output::{Kept, Step};
+use confined_files::real_path;
+use machine_calls::processes::{Listed, Processes};
+
+use super::super::git_read::git_read;
+use super::super::load::attribute::deepest_worktree;
+use super::super::worktree_folders;
+use super::computer::Computer;
+
+/// One profile folder, `target/debug` for example. Every path is real: no part of it is a link.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Place {
+    pub(super) worktree: PathBuf,
+    /// The folder of the `Cargo.toml` that `target` lies beside.
+    pub(super) package: PathBuf,
+    pub(super) profile: PathBuf,
+}
+
+impl Place {
+    /// The folders that go. `confined_files::HeldProfile` alone deletes them.
+    pub(super) fn parts(&self, step: Step) -> Vec<PathBuf> {
+        let parts: &[&str] = match step {
+            Step::Incremental => &["incremental"],
+            Step::WholeProfile => &["incremental", ".fingerprint", "build", "deps"],
+        };
+        parts.iter().map(|part| self.profile.join(part)).collect()
+    }
+
+    pub(super) fn target(&self) -> PathBuf {
+        self.package.join("target")
+    }
+}
+
+/// What the checks of every folder of `root` share, as read just now.
+pub(super) struct Surroundings {
+    device: Option<u64>,
+    /// Each with its id.
+    worktrees: Vec<(PathBuf, String)>,
+    /// `None` where the list of programs could not be read.
+    programs: Option<Listed<PathBuf>>,
+    /// The worktrees a build program works in; `None` where one could not be told.
+    builds_in: Option<Vec<PathBuf>>,
+}
+
+impl Surroundings {
+    pub(super) fn of(root: &Path, computer: &dyn Computer) -> Self {
+        let worktrees = worktree_folders(root).into_iter();
+        let worktrees: Vec<_> = worktrees
+            .filter_map(|(folder, id)| Some((real_path(&folder).ok()?, id)))
+            .collect();
+        let processes = computer.processes();
+        let volume = computer.volume(root).ok();
+        Self {
+            device: volume
+                .filter(|volume| volume.is_local_apfs)
+                .map(|volume| volume.device),
+            programs: processes.programs().ok(),
+            builds_in: worktrees_built_in(processes, &worktrees),
+            worktrees,
+        }
+    }
+
+    pub(super) fn worktrees(&self) -> impl Iterator<Item = &Path> {
+        self.worktrees.iter().map(|(folder, _)| folder.as_path())
+    }
+
+    /// Every check that needs no lock, and when the folder was last used.
+    pub(super) fn check(
+        &self,
+        place: &Place,
+        step: Step,
+        computer: &dyn Computer,
+    ) -> Result<SystemTime, Kept> {
+        if !self.worktrees().any(|folder| folder == place.worktree) {
+            return Err(Kept::Unlisted);
+        }
+        if !is_own_folder(&place.profile) {
+            return Err(Kept::Link);
+        }
+        if !has_lock_file(&place.profile) {
+            return Err(Kept::NoLockFile);
+        }
+        let volume = computer.volume(&place.profile).ok();
+        if self.device.is_none() || volume.map(|volume| volume.device) != self.device {
+            return Err(Kept::OtherVolume);
+        }
+        let programs = self.programs.as_ref();
+        if programs.is_none_or(|programs| programs.any_under(&place.profile)) {
+            return Err(Kept::ProgramRunning);
+        }
+        let builds_in = self.builds_in.as_ref();
+        if builds_in.is_none_or(|worktrees| worktrees.contains(&place.worktree)) {
+            return Err(Kept::CargoAtWork);
+        }
+        let last_used = last_used(&place.profile).ok_or(Kept::RecentlyUsed)?;
+        step.unused(last_used, SystemTime::now())?;
+        Ok(last_used)
+    }
+}
+
+/// Everything a folder must pass before it goes, read now: what [`places_of`] and
+/// [`Surroundings::check`] ask when the folders are looked for.
+pub(super) fn checked_again(
+    root: &Path,
+    place: &Place,
+    step: Step,
+    computer: &dyn Computer,
+) -> Result<SystemTime, Kept> {
+    const GIT: Duration = Duration::from_secs(15);
+    let packages = packages_with_output(&place.worktree, &Budget::of(GIT));
+    if !packages.is_ok_and(|packages| packages.contains(&place.package)) {
+        return Err(Kept::Tracked);
+    }
+    Surroundings::of(root, computer).check(place, step, computer)
+}
+
+/// The folders Cargo built in, in the `worktree` whose path is real.
+pub(super) fn places_of(worktree: &Path, budget: &Budget) -> Result<Vec<Place>, Late> {
+    let packages = packages_with_output(worktree, budget)?;
+    let places = packages.into_iter().flat_map(|package| {
+        let target = package.join("target");
+        // `target/debug`, and `target/aarch64-apple-darwin/debug` of a build for a named platform.
+        let near = folders_in(&target);
+        let below = near.iter().flat_map(|folder| folders_in(folder));
+        let all: Vec<_> = near.iter().cloned().chain(below).collect();
+        all.into_iter().map(move |profile| Place {
+            worktree: worktree.to_path_buf(),
+            package: package.clone(),
+            profile,
+        })
+    });
+    Ok(places
+        .filter(|place| has_lock_file(&place.profile))
+        .collect())
+}
+
+/// The folders of `worktree` with a `Cargo.toml` Git tracks and a `target` beside it that is a folder of
+/// its own, in which Git tracks nothing and which it ignores.
+fn packages_with_output(worktree: &Path, budget: &Budget) -> Result<Vec<PathBuf>, Late> {
+    let ask = |args: &[&str]| match git_read(worktree, args, budget) {
+        Ok(answer) => Ok(Some(answer)),
+        Err(Halt::Late) => Err(Late),
+        // Not a repository any more, or nothing is ignored: either way no folder may go.
+        Err(Halt::Refused(_)) => Ok(None),
+    };
+    // The whole list: the hardened runner takes no pattern.
+    let Some(tracked) = ask(&["ls-files", "-z", "--cached"])? else {
+        return Ok(Vec::new());
+    };
+    let tracked: Vec<&Path> = tracked.split_terminator('\0').map(Path::new).collect();
+    let holds_tracked: HashSet<&Path> = tracked
+        .iter()
+        .flat_map(|file| file.ancestors())
+        .filter(|folder| folder.ends_with("target"))
+        .collect();
+    let packages = tracked.iter().filter(|file| file.ends_with("Cargo.toml"));
+    let targets: Vec<PathBuf> = packages
+        .filter_map(|manifest| Some(manifest.parent()?.join("target")))
+        .filter(|target| {
+            !holds_tracked.contains(target.as_path()) && is_own_folder(&worktree.join(target))
+        })
+        // So that no name reads as an option or as Git's `:` words.
+        .map(|target| Path::new(".").join(target))
+        .collect();
+    if targets.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut args = vec!["-c", "core.quotePath=false", "check-ignore", "--"];
+    args.extend(targets.iter().filter_map(|target| target.to_str()));
+    let ignored = ask(&args)?.unwrap_or_default();
+    Ok(ignored
+        .lines()
+        .map(Path::new)
+        .filter(|line| targets.iter().any(|target| target == line))
+        .filter_map(|target| Some(worktree.join(target.strip_prefix(".").ok()?.parent()?)))
+        .collect())
+}
+
+/// Every worktree with a program of Cargo in it. A build program whose folder the system does not tell
+/// could be in any.
+fn worktrees_built_in(
+    processes: &dyn Processes,
+    worktrees: &[(PathBuf, String)],
+) -> Option<Vec<PathBuf>> {
+    let mut found = Vec::new();
+    for process in &processes.own().ok()? {
+        let is_a_build = process.name.starts_with("cargo")
+            || matches!(process.name.as_str(), "rustc" | "rustdoc" | "clippy-driver");
+        if !is_a_build {
+            continue;
+        }
+        match processes.working_folder(process.key.pid()) {
+            Some(folder) => {
+                found.extend(deepest_worktree(&folder, worktrees).map(Path::to_path_buf));
+            }
+            None if processes.is_there(process.key) => return None,
+            // It ended since the list was read.
+            None => {}
+        }
+    }
+    Some(found)
+}
+
+fn has_lock_file(profile: &Path) -> bool {
+    let lock = fs::symlink_metadata(profile.join(".cargo-lock"));
+    lock.is_ok_and(|lock| lock.is_file())
+}
+
+/// Whether `path` is a folder and no part of it is a link.
+fn is_own_folder(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|found| found.is_dir())
+        && real_path(path).is_ok_and(|real| real == path)
+}
+
+fn folders_in(folder: &Path) -> Vec<PathBuf> {
+    let entries = fs::read_dir(folder).into_iter().flatten().flatten();
+    entries
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .map(|entry| entry.path())
+        .collect()
+}
+
+/// The newest time of the profile folder, `build`, `incremental` and each folder directly in it.
+fn last_used(profile: &Path) -> Option<SystemTime> {
+    let incremental = profile.join("incremental");
+    let mut newest = time_of(profile)?;
+    let sessions = folders_in(&incremental);
+    for folder in sessions
+        .iter()
+        .chain([&incremental, &profile.join("build")])
+    {
+        newest = newest.max(time_of(folder).unwrap_or(newest));
+    }
+    Some(newest)
+}
+
+fn time_of(path: &Path) -> Option<SystemTime> {
+    fs::symlink_metadata(path).ok()?.modified().ok()
+}

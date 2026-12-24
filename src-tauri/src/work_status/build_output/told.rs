@@ -1,5 +1,6 @@
 //! What the page asks with and is told.
 
+use act_door::Record;
 use atlas_contract::{ByteSize, FailureClass, FailureCode, Moment, lists_codes, wire};
 
 /// How much a press clears.
@@ -28,7 +29,7 @@ pub(crate) enum BuildOutputRead {
         /// A figure is being read now: ask again in a second.
         is_measuring: bool,
         /// `null` while no clear is under way.
-        clearing: Option<ClearPhase>,
+        clearing: Option<BuildOutputClearing>,
         /// The last clear since Atlas started, `null` before the first.
         last_clear: Option<LastBuildOutputClear>,
     },
@@ -41,7 +42,7 @@ pub(crate) enum WhyNotOffered {
     System,
     /// The repository is on a disk that cannot say how much a file holds alone.
     Volume,
-    /// The folder is not granted, not there or no repository.
+    /// The folder is not granted or not there.
     Unread,
 }
 
@@ -56,6 +57,23 @@ pub(crate) struct BuildOutputFigure {
     /// False where Cargo built in no worktree of the repository.
     pub(super) has_output: bool,
     pub(super) read_at: Moment,
+}
+
+/// A clear under way.
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct BuildOutputClearing {
+    pub(super) phase: ClearPhase,
+    /// What was pressed, for a page that opened meanwhile.
+    pub(super) step: ClearingStep,
+}
+
+/// A [`BuildOutputStep`], as the page is told it.
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ClearingStep {
+    Incremental,
+    WholeProfile,
 }
 
 #[wire(output)]
@@ -99,6 +117,19 @@ pub(crate) struct ClearedFolder {
     pub(super) free_bytes: Option<ByteSize>,
     /// Atlas quit before the whole folder was gone.
     pub(super) is_cut_short: bool,
+}
+
+impl ClearedFolder {
+    pub(crate) fn is_cut_short(&self) -> bool {
+        self.is_cut_short
+    }
+
+    pub(crate) fn recorded(&self) -> Record {
+        let free = self.free_bytes.map(ByteSize::get);
+        free.map_or_else(Record::default, |free| {
+            Record::default().number("free-bytes", free)
+        })
+    }
 }
 
 /// Why nothing, or one folder, was not cleared. A folder that stays never ends the press.

@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Instant;
 
 use act_door::{
-    AnswerJson, Catalogue, CatalogueBuilder, CatalogueFault, Dispatched, Failure, PageMint,
+    AnswerJson, Catalogue, CatalogueBuilder, CatalogueFault, Dispatched, Door, Failure, PageMint,
     PendingFetch, PendingPress, Step,
 };
 use atlas_contract::FailureClass;
@@ -30,11 +30,14 @@ pub(crate) fn handler<R: Runtime>(
     PageTransport::new(Arc::new(mint), register).before(command_list)
 }
 
-fn catalogue_of<R: Runtime>(
+pub(crate) fn catalogue_of<R: Runtime>(
     app: &AppHandle<R>,
     register: Register<R>,
 ) -> Result<Catalogue, CatalogueFault> {
-    let mut catalogue = CatalogueBuilder::default();
+    // Without a log folder there is no door in the app's state, and every press is refused.
+    let door = app.try_state::<Door>();
+    let door = door.map_or_else(Door::default, |door| door.inner().clone());
+    let mut catalogue = CatalogueBuilder::with_door(door);
     register(app, &mut catalogue);
     catalogue.build()
 }

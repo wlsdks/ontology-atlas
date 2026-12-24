@@ -1,0 +1,389 @@
+use std::io::Read;
+use std::path::Path;
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant, SystemTime};
+
+use act_door::{Became, Offered, Record};
+use atlas_contract::{Budget, ByteSize, Halt};
+use build_output::{Step, next_of};
+use confined_files::{ClearEnd, ClearStep, HeldProfile, HeldProfileError};
+use sha2::{Digest, Sha256};
+
+use super::super::git_read::open_regular_no_follow;
+use super::computer::Computer;
+use super::find::{Place, Surroundings, checked_again, places_of};
+use super::measuring::Sizes;
+use super::{
+    BuildOutput, BuildOutputClearing, BuildOutputStep, ClearEnding, ClearPhase, ClearedFolder,
+    ClearingStep, LastBuildOutputClear, NotCleared, this_moment,
+};
+
+/// Of `Cargo.lock` and Cargo's note about the compiler: the largest seen are under a tenth of it.
+const NOTE_CAP_BYTES: u64 = 8 * 1024 * 1024;
+
+/// One profile folder of a press.
+pub(crate) struct Folder {
+    place: Place,
+    press: Arc<Press>,
+}
+
+/// One press, held by each of its folders: it ends when the last of them is let go.
+struct Press {
+    of: BuildOutput,
+    computer: Arc<dyn Computer>,
+    root: std::path::PathBuf,
+    step: Step,
+    tally: Mutex<Tally>,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Tally {
+    /// Which press it is and what was free, once the first folder had its turn.
+    begun: Option<(u64, u64)>,
+    cleared: u64,
+    failed: u64,
+    /// Bytes the disk should have gained.
+    returned: u64,
+}
+
+impl From<BuildOutputStep> for Step {
+    fn from(step: BuildOutputStep) -> Self {
+        match step {
+            BuildOutputStep::Incremental => Self::Incremental,
+            BuildOutputStep::WholeProfile => Self::WholeProfile,
+        }
+    }
+}
+
+impl From<Step> for ClearingStep {
+    fn from(step: Step) -> Self {
+        match step {
+            Step::Incremental => Self::Incremental,
+            Step::WholeProfile => Self::WholeProfile,
+        }
+    }
+}
+
+type Folders = Offered<(), Folder, SystemTime>;
+
+impl BuildOutput {
+    /// Every folder that `step` may clear now, the longest unused first. How much each returns is read
+    /// at its turn.
+    pub(crate) fn offer(
+        &self,
+        root: &Path,
+        step: BuildOutputStep,
+        budget: &Budget,
+    ) -> Result<Folders, Halt<NotCleared>> {
+        let not_offered = Halt::Refused(NotCleared::NotOffered);
+        let computer = self.0.computer.clone().ok_or(not_offered)?;
+        let volume = computer.volume(root);
+        if !volume.is_ok_and(|volume| volume.is_local_apfs) {
+            return Err(Halt::Refused(NotCleared::NotOffered));
+        }
+        let step = Step::from(step);
+        let surroundings = Surroundings::of(root, &*computer);
+        let mut found = Vec::new();
+        for worktree in surroundings.worktrees() {
+            found.extend(
+                places_of(worktree, budget)?
+                    .into_iter()
+                    .filter_map(|place| {
+                        let mut parts = place.parts(step).into_iter();
+                        parts.find(|part| part.exists())?;
+                        let last_used = surroundings.check(&place, step, &*computer).ok()?;
+                        Some((place, last_used))
+                    }),
+            );
+        }
+        if found.is_empty() {
+            self.told_as_ended(root, ClearEnding::NothingToClear);
+            return Err(Halt::Refused(NotCleared::NothingToClear));
+        }
+        found.sort_by_key(|(_, last_used)| *last_used);
+        let press = Arc::new(Press {
+            of: self.clone(),
+            computer,
+            root: root.to_path_buf(),
+            step,
+            tally: Mutex::default(),
+        });
+        let folder = |(place, last_used)| {
+            let press = Arc::clone(&press);
+            (Folder { place, press }, last_used)
+        };
+        Ok(Offered {
+            shown: (),
+            targets: found.into_iter().map(folder).collect(),
+        })
+    }
+
+    fn told_as_ended(&self, root: &Path, ending: ClearEnding) {
+        let mut now = self.now();
+        let told = now.repositories.entry(root.to_path_buf()).or_default();
+        told.last_clear = Some(LastBuildOutputClear {
+            ended_at: this_moment(),
+            ending,
+        });
+    }
+}
+
+impl Folder {
+    /// Repeats every check of the rule, and says when the folder was last used.
+    pub(crate) fn look(&self) -> Result<SystemTime, NotCleared> {
+        self.press.begin();
+        if self.press.of.phase() != Some(ClearPhase::Clearing) {
+            return Err(NotCleared::Stopped);
+        }
+        self.check()
+    }
+
+    fn check(&self) -> Result<SystemTime, NotCleared> {
+        let Press {
+            root,
+            step,
+            computer,
+            ..
+        } = &*self.press;
+        checked_again(root, &self.place, *step, &**computer).map_err(|_| NotCleared::Stays)
+    }
+
+    /// No path, and no name of a repository or a branch.
+    pub(crate) fn recorded(&self, last_used: SystemTime) -> Record {
+        let place = &self.place;
+        let unused = SystemTime::now().duration_since(last_used);
+        let mut record = Record::default()
+            .name("tool", "cargo")
+            .name(
+                "step",
+                match self.press.step {
+                    Step::Incremental => "incremental",
+                    Step::WholeProfile => "whole-profile",
+                },
+            )
+            .place("profile", &place.profile)
+            .number("unused-min", unused.unwrap_or_default().as_secs() / 60);
+        let below = place.profile.strip_prefix(place.target()).ok();
+        let platform = below.and_then(Path::parent);
+        record = match platform.filter(|platform| platform.file_name().is_some()) {
+            Some(platform) => record.place("platform", platform),
+            None => record.name("platform", "host"),
+        };
+        if let Some(free) = self.press.free() {
+            record = record.number("free-bytes", free);
+        }
+        if let Some(compiler) = compiler_of(&place.target()) {
+            record = record.name("compiler", &compiler);
+        }
+        if let Some(lock) = read_note(&place.package.join("Cargo.lock")) {
+            let digest: [u8; 32] = Sha256::digest(&lock).into();
+            let first = digest.first_chunk().copied().map_or(0, u64::from_be_bytes);
+            record = record.name("cargo-lock", &format!("{first:016x}"));
+        }
+        record
+    }
+
+    /// Deletes what the step names, with Cargo's locks held. A folder that a build or a program took
+    /// since the look stays.
+    pub(crate) fn clear(&self, seen: SystemTime) -> Became<ClearedFolder, NotCleared> {
+        match self.cleared(seen) {
+            Ok((end, returned)) => {
+                self.press.count(|tally| {
+                    tally.cleared += 1;
+                    tally.returned = tally.returned.saturating_add(returned);
+                });
+                Became::Done(ClearedFolder {
+                    free_bytes: self.press.free().map(ByteSize::of),
+                    is_cut_short: end == ClearEnd::Stopped,
+                })
+            }
+            Err(refused) => {
+                if refused == NotCleared::DeleteFailed {
+                    self.press.count(|tally| tally.failed += 1);
+                }
+                Became::NotDone(refused)
+            }
+        }
+    }
+
+    fn cleared(&self, seen: SystemTime) -> Result<(ClearEnd, u64), NotCleared> {
+        let Press {
+            of, computer, step, ..
+        } = &*self.press;
+        let should_stop = || of.is_quitting();
+        // Before the locks: it reads every file, and a build waits for them.
+        let sizes = Sizes::of(&self.place, *step, &**computer, &should_stop)
+            .map_err(|_| NotCleared::DeleteFailed)?
+            .ok_or(NotCleared::Stopped)?;
+        let held = HeldProfile::hold(&self.place.profile).map_err(|refused| told(&refused))?;
+        // A build that ended meanwhile let go of its locks, and its program may run now.
+        if self.check()? != seen {
+            return Err(NotCleared::Stays);
+        }
+        let candidates = [sizes.candidate(self.place.clone(), seen)];
+        let clear = next_of(*step, &candidates, SystemTime::now()).ok_or(NotCleared::Stays)?;
+        let step = match step {
+            Step::Incremental => ClearStep::Incremental { last_used: seen },
+            Step::WholeProfile => ClearStep::WholeProfile,
+        };
+        let end = held
+            .clear(step, &should_stop)
+            .map_err(|refused| told(&refused))?;
+        Ok((end, clear.returned))
+    }
+}
+
+fn told(refused: &HeldProfileError) -> NotCleared {
+    match refused {
+        HeldProfileError::NoLockFile
+        | HeldProfileError::HeldByBuild
+        | HeldProfileError::Replaced(_) => NotCleared::Stays,
+        HeldProfileError::StorageFull | HeldProfileError::Io(_) => NotCleared::DeleteFailed,
+        HeldProfileError::NotOffered => NotCleared::NotOffered,
+    }
+}
+
+impl Press {
+    fn free(&self) -> Option<u64> {
+        let volume = self.computer.volume(&self.root).ok()?;
+        Some(volume.free)
+    }
+
+    fn count(&self, count: impl FnOnce(&mut Tally)) {
+        count(&mut self.tally());
+    }
+
+    fn tally(&self) -> MutexGuard<'_, Tally> {
+        self.tally.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// At the first folder's turn: an offer nobody presses clears nothing and ends nothing.
+    fn begin(&self) {
+        let mut tally = self.tally();
+        if tally.begun.is_some() {
+            return;
+        }
+        let free = self.free().unwrap_or_default();
+        let mut now = self.of.now();
+        now.presses += 1;
+        now.clearing = Some(BuildOutputClearing {
+            phase: ClearPhase::Clearing,
+            step: self.step.into(),
+        });
+        if let Some((_, measuring)) = now.measuring.take() {
+            measuring.store(true, Ordering::Relaxed);
+        }
+        tally.begun = Some((now.presses, free));
+    }
+}
+
+/// The folders are done with, a panic included: from here the page is told how it went.
+impl Drop for Press {
+    fn drop(&mut self) {
+        let tally = *self.tally();
+        let Some((press, free_before)) = tally.begun else {
+            return;
+        };
+        let ends = Ends {
+            of: self.of.clone(),
+            computer: Arc::clone(&self.computer),
+            root: self.root.clone(),
+            press,
+            free_before,
+            tally,
+        };
+        if tally.cleared == 0 {
+            ends.tell(match tally.failed {
+                0 if ends.was_stopped() => None,
+                0 => Some(ClearEnding::NothingToClear),
+                _ => Some(ClearEnding::Failed),
+            });
+            return;
+        }
+        let mut now = self.of.now();
+        if now.presses == press
+            && let Some(clearing) = &mut now.clearing
+        {
+            clearing.phase = ClearPhase::AwaitingSpace;
+        }
+        now.repositories
+            .entry(self.root.clone())
+            .or_default()
+            .figure = None;
+        drop(now);
+        tauri::async_runtime::spawn_blocking(move || {
+            let ending = ends.once_space_shows();
+            ends.tell(Some(ending));
+        });
+    }
+}
+
+/// A press whose folders are done with.
+struct Ends {
+    of: BuildOutput,
+    computer: Arc<dyn Computer>,
+    root: std::path::PathBuf,
+    press: u64,
+    free_before: u64,
+    tally: Tally,
+}
+
+impl Ends {
+    fn was_stopped(&self) -> bool {
+        self.of.phase() == Some(ClearPhase::Stopping)
+    }
+
+    /// Space comes back a little after the delete, and other programs write meanwhile.
+    fn once_space_shows(&self) -> ClearEnding {
+        let settles_for = self.of.0.settles_for;
+        let since = Instant::now();
+        loop {
+            let volume = self.computer.volume(&self.root);
+            let free = volume.map_or(self.free_before, |volume| volume.free);
+            let gained = free.saturating_sub(self.free_before);
+            if gained >= self.tally.returned / 10 {
+                return ClearEnding::Cleared {
+                    gained_bytes: ByteSize::of(gained),
+                };
+            }
+            let is_overtaken = self.of.now().presses != self.press;
+            if since.elapsed() >= settles_for || is_overtaken || self.of.is_quitting() {
+                return ClearEnding::FreeSpaceDidNotGrow;
+            }
+            std::thread::sleep((settles_for / 30).min(Duration::from_secs(1)));
+        }
+    }
+
+    /// `None` for a press that was stopped before it cleared anything: there is nothing to say of it.
+    fn tell(&self, ending: Option<ClearEnding>) {
+        if let Some(ending) = ending {
+            self.of.told_as_ended(&self.root, ending);
+        }
+        let mut now = self.of.now();
+        if now.presses == self.press {
+            now.clearing = None;
+            drop(now);
+            self.of.measure(&self.root);
+        }
+    }
+}
+
+fn read_note(path: &Path) -> Option<Vec<u8>> {
+    let mut held = Vec::new();
+    let file = open_regular_no_follow(path)?;
+    file.take(NOTE_CAP_BYTES).read_to_end(&mut held).ok()?;
+    Some(held)
+}
+
+/// The version of the compiler that built last, from the note Cargo keeps in `target`: what
+/// `rustc -vV` printed, `rustc 1.97.0 (…)` and more lines.
+fn compiler_of(target: &Path) -> Option<String> {
+    let note: serde_json::Value =
+        serde_json::from_slice(&read_note(&target.join(".rustc_info.json"))?).ok()?;
+    let printed = note.get("outputs")?.as_object()?.values();
+    let mut said = printed.filter_map(|output| output.get("stdout")?.as_str());
+    let version = said.find_map(|text| text.strip_prefix("rustc ")?.split(' ').next())?;
+    let is_version = |sign: char| sign.is_ascii_alphanumeric() || matches!(sign, '.' | '-');
+    (!version.is_empty() && version.chars().all(is_version)).then(|| version.to_string())
+}

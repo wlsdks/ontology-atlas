@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 import type {
-  AgentSessionRow, AgentSessionState, AgentSessionsReadStatus, AgentSteps, AgentStep, BuildOutputRead, CommandLineRead, FieldLightsRead, FieldRead, FilePulseRead, LoadAnswer, LoadGroup, LoadRead, StepKind, SnapshotStatus, StepTrailRead, SubagentRun, TerminalProgram,
+  AgentSessionRow, AgentSessionState, AgentSessionsReadStatus, AgentSteps, AgentStep, BuildOutputRead, BuildOutputStep, CommandLineRead, FieldLightsRead, FieldRead, FilePulseRead, LoadAnswer, LoadGroup, LoadRead, StepKind, SnapshotStatus, StepTrailRead, SubagentRun, TerminalProgram,
   WorktreeActivity, WorktreeLock, WorktreeProcess, WorktreeRow,
 } from "../../src/shared/contract/work-status";
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
@@ -278,16 +278,22 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       since === held.serial ? { ...held, whole: false, ...nothing } : since == null ? { ...held, whole: true } : held;
 
     /** The clear goes on, or is stopped, until the spec says how it ended. */
-    const clearing = (phase: "clearing" | "stopping") => {
-      if (state.buildOutput.kind === "offered") state.buildOutput = { ...state.buildOutput, clearing: phase };
+    let pressedStep: BuildOutputStep = "incremental";
+    const clearing = (phase: "clearing" | "stopping", step?: BuildOutputStep) => {
+      if (state.buildOutput.kind !== "offered") return;
+      const pressed = step ?? state.buildOutput.clearing?.step;
+      if (pressed) state.buildOutput = { ...state.buildOutput, clearing: { phase, step: pressed } };
     };
 
     /** What Rust answers a read with, for the rows and figures the spec set. */
     const operations: OperationFakes = {
       build_output_read: () => structuredClone(state.buildOutput),
       build_output_clear: (asked) => {
-        if (asked.ask === "offer") return { act: "build_output_clear", id: "offer-1", shown: null };
-        clearing("clearing");
+        if (asked.ask === "offer") {
+          pressedStep = asked.input.step;
+          return { act: "build_output_clear", id: "offer-1", shown: null };
+        }
+        clearing("clearing", pressedStep);
         return [{ kind: "done", did: { freeBytes: null, isCutShort: false } }];
       },
       build_output_stop: () => {

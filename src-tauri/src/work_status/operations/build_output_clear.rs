@@ -1,8 +1,10 @@
-use act_door::{Became, Cleared, OfferOf, Performs, Record};
+use std::time::SystemTime;
+
+use act_door::{Became, Cleared, EffectOf, LineFollows, OfferOf, Performs, Record};
 use atlas_contract::{Act, Budget, Halt, Operation, wire};
 
 use crate::work_status::asked_repository::AskedRepository;
-use crate::work_status::build_output::{BuildOutputStep, ClearedFolder, NotCleared};
+use crate::work_status::build_output::{BuildOutputStep, ClearedFolder, Folder, NotCleared};
 use crate::work_status::running::Running;
 
 pub(crate) struct BuildOutputClear;
@@ -26,24 +28,59 @@ impl Act for BuildOutputClear {
     type Failure = NotCleared;
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "an effect spends its proof, so it is good for one change"
+)]
+fn clear<Line>(
+    cleared: Cleared<'_, Folder, SystemTime, Line>,
+) -> Became<ClearedFolder, NotCleared> {
+    cleared.target().clear(*cleared.seen())
+}
+
 impl Performs<BuildOutputClear> for Running {
-    type Target = ();
-    type Seen = bool;
+    type Target = Folder;
+    /// When the folder was last used. What else the rule asks is a refusal of `look`.
+    type Seen = SystemTime;
 
-    fn offer(&self, input: BuildOutputClearInput, _: &Budget) -> OfferOf<BuildOutputClear, Self> {
-        let _ = (input.repository_path, input.step);
-        Err(Halt::Refused(NotCleared::NotOffered))
+    /// The next build makes all of it again. The one act that says so.
+    const REMOVES_REMADE: Option<EffectOf<BuildOutputClear, Self, LineFollows>> =
+        Some(|_, cleared| clear(cleared));
+
+    fn offer(
+        &self,
+        input: BuildOutputClearInput,
+        budget: &Budget,
+    ) -> OfferOf<BuildOutputClear, Self> {
+        let root = input.repository_path.granted();
+        let root = root.map_err(|_| Halt::Refused(NotCleared::NotOffered))?;
+        self.build_output.offer(&root, input.step, budget)
     }
 
-    fn look(&self, (): &()) -> Result<bool, NotCleared> {
-        Err(NotCleared::NotOffered)
+    fn look(&self, folder: &Folder) -> Result<SystemTime, NotCleared> {
+        folder.look()
     }
 
-    fn recorded((): &(), _: &bool) -> Record {
-        Record::default()
+    fn recorded(folder: &Folder, seen: &SystemTime) -> Record {
+        folder.recorded(*seen)
     }
 
-    fn perform(&self, _: Cleared<'_, (), bool>) -> Became<ClearedFolder, NotCleared> {
-        Became::NotDone(NotCleared::NotOffered)
+    fn perform(
+        &self,
+        cleared: Cleared<'_, Folder, SystemTime>,
+    ) -> Became<ClearedFolder, NotCleared> {
+        clear(cleared)
+    }
+
+    fn word(did: &ClearedFolder) -> &'static str {
+        if did.is_cut_short() {
+            "cut-short"
+        } else {
+            "done"
+        }
+    }
+
+    fn recorded_after(did: &ClearedFolder) -> Record {
+        did.recorded()
     }
 }

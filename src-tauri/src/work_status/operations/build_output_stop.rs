@@ -25,6 +25,7 @@ impl Cue for BuildOutputStop {
 
 impl Gives<BuildOutputStop> for Running {
     fn give(&self, _: BuildOutputStopInput) -> Result<(), Infallible> {
+        self.build_output.stop();
         Ok(())
     }
 }

@@ -35,6 +35,10 @@ const NAME_CHARACTERS: usize = 120;
 pub struct Record(serde_json::Map<String, Value>);
 
 impl Record {
+    fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     #[must_use]
     pub fn name(mut self, key: &'static str, name: &str) -> Self {
         let visible = without_invisible_characters(name);
@@ -108,11 +112,15 @@ enum Says<'a> {
     },
     Became {
         became: &'a str,
+        #[serde(skip_serializing_if = "Record::is_empty")]
+        after: &'a Record,
     },
     Afterwards {
         act: &'static str,
         will: &'a Record,
         became: &'a str,
+        #[serde(skip_serializing_if = "Record::is_empty")]
+        after: &'a Record,
         written: &'static str,
     },
 }
@@ -168,19 +176,26 @@ impl ActLog {
         act: &'static str,
         will: &Record,
         became: &str,
+        after: &Record,
     ) -> io::Result<()> {
         let says = Says::Afterwards {
             act,
             will,
             became,
+            after,
             written: "afterwards",
         };
         self.add(change, says, Durable::Yes)
     }
 
     /// Not flushed: a power cut that takes it leaves the line without an ending, which is true.
-    pub(crate) fn became(&mut self, change: Change, became: &str) -> io::Result<()> {
-        self.add(change, Says::Became { became }, Durable::No)
+    pub(crate) fn became(
+        &mut self,
+        change: Change,
+        became: &str,
+        after: &Record,
+    ) -> io::Result<()> {
+        self.add(change, Says::Became { became, after }, Durable::No)
     }
 
     fn add(&mut self, change: Change, says: Says<'_>, durable: Durable) -> io::Result<()> {

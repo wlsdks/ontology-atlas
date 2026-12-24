@@ -9,7 +9,7 @@
 //! - [`resources`]: what a process and the whole computer use now. Read on macOS alone; any other
 //!   system answers that it has no source.
 //! - [`program_search`]: the folders a program is looked for in, and the one that has it.
-//! - [`disk`]: the bytes this user may still write where a path is.
+//! - [`disk`]: the bytes this user may still write where a path is, and what a folder would give back.
 //! - `macos`: the kernel's records behind both.
 //!
 //! It decides nothing: which process is signalled, and when, is its caller's.

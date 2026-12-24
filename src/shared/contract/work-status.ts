@@ -174,6 +174,15 @@ export type AskedVault = string;
 export type BuildOutputClearInput = { repositoryPath: AskedRepository, step: BuildOutputStep, };
 
 /**
+ * A clear under way.
+ */
+export type BuildOutputClearing = { phase: ClearPhase,
+/**
+ * What was pressed, for a page that opened meanwhile.
+ */
+step: ClearingStep, };
+
+/**
  * What a clear would give back: files nothing else holds, in folders that no build and no program
  * uses. A folder that would give back under 1 GB counts for nothing. Exact: the page rounds.
  */
@@ -203,7 +212,7 @@ isMeasuring: boolean,
 /**
  * `null` while no clear is under way.
  */
-clearing: ClearPhase | null,
+clearing: BuildOutputClearing | null,
 /**
  * The last clear since Atlas started, `null` before the first.
  */
@@ -262,6 +271,11 @@ freeBytes: ByteSize | null,
  * Atlas quit before the whole folder was gone.
  */
 isCutShort: boolean, };
+
+/**
+ * A [`BuildOutputStep`], as the page is told it.
+ */
+export type ClearingStep = "incremental" | "whole-profile";
 
 export type CommandLineRead = { line: StepLine, push: PushTarget | null,
 /**

@@ -4158,6 +4158,7 @@ dependencies = [
  "automation-flow",
  "base64 0.23.1",
  "build-depth",
+ "build-output",
  "candle-core",
  "candle-nn",
  "candle-transformers",

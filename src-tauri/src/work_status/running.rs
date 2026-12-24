@@ -12,6 +12,7 @@ use machine_facts::{Known, MachineFacts, ProcessTable};
 use crate::acp::session::{AcpSessions, HostedAgent};
 
 use super::agent_processes::{AgentProcess, agents_at_work};
+use super::build_output::BuildOutput;
 use super::load::offers::HeldOffers;
 use super::load::script_name::script_name;
 use super::load::{Asked, LoadAnswer, LoadRead, joined, source_reading};
@@ -41,6 +42,7 @@ pub(crate) struct Running {
     agents: Arc<dyn AtlasAgents>,
     machine: MachineFacts,
     offers: HeldOffers,
+    pub(super) build_output: BuildOutput,
     pub(super) data_folder: Option<PathBuf>,
 }
 
@@ -50,6 +52,7 @@ impl Running {
             agents: Arc::new(app.clone()),
             machine: machine_of(app),
             offers: offers_of(app),
+            build_output: BuildOutput::of(app),
             data_folder: app.path().app_data_dir().ok(),
         }
     }

@@ -345,7 +345,10 @@ pub fn run() {
                     acp::launch::npx_cache::place::load(&store, &home);
                 }
                 let app_data = store.clone();
+                let door = act_door::Door::with_log_in(store.clone());
+                app.manage(door.clone());
                 std::thread::spawn(move || {
+                    take_the_act_log(&door);
                     vault::launch::finish_removals(launched);
                     acp::install::setup::commands::delete_replaced_node(&app_data);
                 });
@@ -751,6 +754,7 @@ pub fn run() {
     }
     app.run(|app_handle, event| {
         let unfinished = shut_down(shutdown_for(&event), || {
+            end_presses(app_handle);
             llm::end_requests_of(None);
             vault_agent_tools::close_window(None);
             vault::launch::stop_all_on_exit();
@@ -773,6 +777,31 @@ pub fn run() {
         }
         on_run_event(app_handle, event);
     });
+}
+
+/// Before a press can come: on a disk that filled up since, the log could not be opened any more.
+fn take_the_act_log(door: &act_door::Door) {
+    match door.unended() {
+        Ok(unended) if unended.is_empty() => {}
+        Ok(unended) => log::warn!(
+            "act log: how {} change(s) of an earlier start ended is unknown",
+            unended.len()
+        ),
+        Err(refused) => log::warn!("act log: not taken at start: {}", refused.code()),
+    }
+}
+
+/// No change begins from here on, and the one in hand ends: a clear of build output before its next file.
+fn end_presses(app_handle: &tauri::AppHandle) {
+    work_status::build_output::stop_on_exit(app_handle);
+    let Some(door) = app_handle.try_state::<act_door::Door>() else {
+        return;
+    };
+    door.close();
+    if door.drain(std::time::Instant::now() + blocking::EXIT_DRAIN_LIMIT) != act_door::Drained::All
+    {
+        log::warn!("exit cut a change short; the act log holds its line without an ending");
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -916,6 +945,20 @@ mod shutdown_tests {
         );
         assert!(!stopped);
         assert!(!crate::blocking::is_closing());
+    }
+
+    /// The door's own tests prove what closing and draining do, and those of build output what a quit
+    /// does to a delete under way.
+    #[test]
+    fn a_quit_ends_a_press_before_anything_else_ends() {
+        let (code, _) = include_str!("lib.rs")
+            .split_once("mod shutdown_tests {")
+            .expect("the shutdown tests follow the code they pin");
+        let code: String = code.split_whitespace().collect();
+        let first = ["shutdown_for(&event),||{", "end_presses(app_handle);"].concat();
+        assert!(code.contains(&first), "a quit leaves a press running");
+        let taken = ["std::thread::spawn(move||{", "take_the_act_log(&door);"].concat();
+        assert!(code.contains(&taken), "a start leaves the act log untaken");
     }
 
     /// The three commands that install need the running app, so their hold on a quit is pinned in
