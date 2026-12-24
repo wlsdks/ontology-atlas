@@ -19,6 +19,10 @@ const HOLDS = {
   'no name or email for commits': 'git-identity-missing',
 } as const;
 
+/** Whether Git refused only for want of a name and email, which the page can ask for itself. */
+export const isForWantOfName = (hold: { reason: 'branch' | 'git'; detail: string } | null): boolean =>
+  hold?.reason === 'git' && isKnown(hold.detail) && HOLDS[hold.detail] === 'git-identity-missing';
+
 const isKnown = (detail: string): detail is keyof typeof HOLDS => Object.hasOwn(HOLDS, detail);
 
 /** The reader's sentence for a hold; words nothing here knows never reach the screen. */

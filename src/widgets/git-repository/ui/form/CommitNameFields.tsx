@@ -56,7 +56,8 @@ export function CommitNameFields({ name, onCancel, onSet }: { name: CommitName; 
       className="flex flex-col gap-3"
     >
       {isMissing ? <FormSentence>{t("identity.missing")}</FormSentence> : null}
-      <div className="grid grid-cols-2 gap-3">
+      {/* Side by side in the commit form, one under the other in a column too narrow for an address. */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-3">
         {field("name")}
         {field("email")}
       </div>

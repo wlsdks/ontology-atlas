@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../../messages/en.json';
@@ -30,6 +31,9 @@ const cited = vi.hoisted(() => ({ counts: vi.fn(), lines: vi.fn() }));
 vi.mock('../../model/use-cited-code', () => ({ useCitedCounts: () => ({ cited: cited.counts(), isRead: true }), useCitedLines: (row: { docSlug: string } | null) => cited.lines(row) }));
 vi.mock('../../model/use-recheck-lines', () => ({ useRecheckLines: (changes: unknown) => (changes === null ? { lines: null, isRead: true } : git.read(changes)) }));
 vi.mock('@/shared/lib/open-vault/git-look', async (actual) => ({ ...(await actual<object>()), lookAtGitAgain: git.look }));
+const identity = vi.hoisted(() => ({ read: vi.fn(), set: vi.fn() }));
+vi.mock('@/shared/lib/git/repository/identity', () => ({ gitIdentity: identity.read, gitIdentitySet: identity.set, gitIdentityUndo: vi.fn() }));
+vi.mock('@/features/vault-ontology', async (actual) => ({ ...(await actual<object>()), useOpenFolderRoot: () => '/vault' }));
 import { useRecheckTabLabel } from './recheck-copy';
 
 const nodes = [
@@ -380,6 +384,61 @@ describe('Review', () => {
     rerender(page([], { settle }));
     fireEvent.click(still());
     expect(settle).toHaveBeenCalledWith('row:capability:p0', [recheck.groups[0]!.rows.find((row) => row.name === 'part 0')], expect.objectContaining({ tier: 'first' }));
+  });
+
+  describe('without a name for the commit', () => {
+    const NAMELESS = { reason: 'git' as const, detail: 'no name or email for commits' };
+    const nobody = { name: null, email: null, source: null, sourceName: null, draw: true, setTwice: false, mayBeUnsigned: false, settingsElsewhere: null };
+    const fill = () => {
+      fireEvent.change(screen.getByTestId('git-name-name'), { target: { value: 'Dana' } });
+      fireEvent.change(screen.getByTestId('git-name-email'), { target: { value: 'dana@example.com' } });
+      fireEvent.click(screen.getByTestId('git-name-set'));
+    };
+    beforeEach(() => {
+      identity.read.mockResolvedValue(nobody);
+      identity.set.mockResolvedValue({ state: 'set', undo: 1, identity: { ...nobody, name: 'Dana', email: 'dana@example.com', source: 'repository' } });
+      git.look.mockClear();
+    });
+
+    it('asks for it under the answer that needs it, and gives that answer once it is set', async () => {
+      const { page, recheck } = parts(2);
+      const settle = vi.fn();
+      render(page([], { hold: NAMELESS, settle }));
+      expect(screen.getByTestId('review-question')).not.toHaveTextContent('git config');
+      expect(screen.queryByTestId('git-name-fields')).toBeNull();
+      fireEvent.click(still());
+      await waitFor(() => expect(screen.getByTestId('git-name-name')).toHaveFocus());
+      expect(settle, 'nothing is written before there is a name').not.toHaveBeenCalled();
+      const question = asked();
+      fill();
+      await waitFor(() => expect(settle).toHaveBeenCalledTimes(1));
+      expect(identity.set).toHaveBeenCalledWith('/vault', { name: 'Dana', email: 'dana@example.com' });
+      expect(settle).toHaveBeenCalledWith('row:capability:p0', [recheck.groups[0]!.rows.find((row) => row.name === 'part 0')], expect.objectContaining({ tier: 'first' }));
+      expect(git.look, 'Git is asked again whether it still refuses').toHaveBeenCalled();
+      expect(asked()).toBe(question);
+    });
+
+    it('gives no answer when the name could not be set, and says why there', async () => {
+      identity.set.mockResolvedValue({ state: 'elsewhere', file: '/etc/shared.config', why: 'outside' });
+      const { page } = parts(1);
+      const settle = vi.fn();
+      render(page([], { hold: NAMELESS, settle }));
+      fireEvent.click(still());
+      await screen.findByTestId('git-name-name');
+      fill();
+      expect(await screen.findByText(/Nothing was written.*shared\.config/)).toBeInTheDocument();
+      expect(settle).not.toHaveBeenCalled();
+    });
+
+    it('opens the fields for a press Git refused only then, in place of a word about it, and closes them with the question', async () => {
+      const { page } = parts(2);
+      const held = { hold: NAMELESS, notices: { 'row:capability:p0': { kind: 'held' as const, ...NAMELESS } } };
+      render(page([], held));
+      expect(await screen.findByTestId('git-name-fields')).toBeInTheDocument();
+      expect(screen.queryByTestId('recheck-notice')).toBeNull();
+      fireEvent.click(screen.getByTestId('review-next'));
+      expect(screen.queryByTestId('git-name-fields')).toBeNull();
+    });
   });
 
   it('says before any press why it cannot be marked on the default branch, and drafts the request that changes it', () => {
