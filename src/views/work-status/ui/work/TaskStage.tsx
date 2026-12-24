@@ -153,7 +153,7 @@ export function TaskStage({ task, name, hue, desk, state, isListed, hasAnswered,
 function TaskName({ task, name, desk, onRefused }: { task: StartedTask; name: string; desk: TaskStageProps['desk']; onRefused: (why: StartedWorkRefusal | null) => void }) {
   const t = useTranslations('workStatus.startWork');
   return (
-    <div title={task.title || name} className="min-w-24 max-w-1/2 shrink-[2] has-[input]:w-90 has-[input]:shrink-0" onKeyDown={({ key }) => { if (key === 'Escape') onRefused(null); }}>
+    <div title={task.title || name} className="min-w-24 max-w-1/2 shrink-[2] has-[input]:w-90" onKeyDown={({ key }) => { if (key === 'Escape') onRefused(null); }}>
       <InlineEditable
         as="h2"
         value={name}
