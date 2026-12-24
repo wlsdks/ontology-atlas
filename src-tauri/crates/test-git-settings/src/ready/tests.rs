@@ -70,7 +70,9 @@ fn a_program_built_anew_never_gets_the_folder_of_the_old_one() {
     let old = bin.of_this();
     assert_eq!(bin.text(&old, "a", "old"), "old");
     let later = SystemTime::now() + Duration::from_secs(1);
-    File::open(&bin.program)
+    File::options()
+        .write(true)
+        .open(&bin.program)
         .and_then(|file| file.set_modified(later))
         .unwrap();
     let new = bin.of_this();
@@ -109,10 +111,14 @@ fn a_half_built_folder_is_never_given() {
     fs::create_dir(killed.join("folder")).unwrap();
     assert_eq!(bin.text(&of_this, "a", "whole"), "whole");
     assert!(killed.exists(), "another process may still build there");
-    let file = File::open(&killed).unwrap();
-    file.set_modified(SystemTime::now() - HOUR).unwrap();
-    sweep_older(of_this.parent().unwrap(), &of_this);
-    assert!(!killed.exists());
+    // Windows opens no folder as a file, so its time cannot be set there.
+    #[cfg(unix)]
+    {
+        let file = File::open(&killed).unwrap();
+        file.set_modified(SystemTime::now() - HOUR).unwrap();
+        sweep_older(of_this.parent().unwrap(), &of_this);
+        assert!(!killed.exists());
+    }
 }
 
 #[test]

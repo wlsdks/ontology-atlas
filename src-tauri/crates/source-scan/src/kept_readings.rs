@@ -162,6 +162,8 @@ mod tests {
         );
     }
 
+    /// No stamp on Windows proves the bytes, so there each file is read.
+    #[cfg(not(windows))]
     #[test]
     fn a_file_is_known_by_its_stamp_until_it_is_written_again() {
         let text = "import b.C; class A {}";

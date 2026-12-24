@@ -192,10 +192,21 @@ pub(super) fn put_back(aside: &Path, record: Option<&Path>) -> io::Result<()> {
 fn renamed(from: &Path, to: &Path, record: Option<&Path>) -> io::Result<()> {
     fs::rename(from, to)?;
     if let Some(record) = record {
-        let line = format!("{}\n", to.join(".git").display());
+        let line = format!("{}\n", as_git_records(&to.join(".git")));
         let _ = fs::write(record.join("gitdir"), line);
     }
     Ok(())
+}
+
+/// Git finds the worktree by the `/.git` at the end of the line: with a backslash there it takes
+/// the `.git` file for the worktree itself.
+fn as_git_records(path: &Path) -> String {
+    let text = path.to_string_lossy();
+    if !cfg!(windows) {
+        return text.into_owned();
+    }
+    let plain = text.strip_prefix(r"\\?\").unwrap_or(&text);
+    plain.replace('\\', "/")
 }
 
 /// The repository's record of `place`, by its name or the one it had.
