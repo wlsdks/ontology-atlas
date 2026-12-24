@@ -1,2 +1,2 @@
 export { TeachPage } from './ui/TeachPage';
-export { TeachFolderFollower } from './model/open-folder';
+export { TeachFolderFollower } from './model/folder-follower';

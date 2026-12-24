@@ -1,7 +1,8 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { TeachFolderFollower, teachFolderAt } from './open-folder';
+import { TeachFolderFollower } from './folder-follower';
+import { teachFolderAt } from './open-folder';
 
 const vault = vi.hoisted(() => ({ handle: null as string | null }));
 const undone = vi.hoisted(() => vi.fn());
