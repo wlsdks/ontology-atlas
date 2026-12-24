@@ -364,7 +364,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | Does | moves what a module borrowed from one above it to where its meaning is, and passes the rest in from the root, until no module reaches itself; adds T23, which refuses a cycle by its shortest path |
 | Owns | `src-tauri/src/lib.rs`, the modules at each cut edge, `act-door/tests/structure_rules/module_cycles.rs` |
 | Needs | nothing; it goes before S06, so that a family can leave the app crate without the others |
-| Keeps | every command, wire answer and log line |
+| Keeps | every command, wire answer and the words of every log line; the lines of a moved file carry its new module as their target |
 | Fails today | T23 on the tree: 19 modules stand in one cycle, the shortest `acp -> connectors -> acp` |
 | Rollback | revert |
 | Deletes | 23 of 219 module edges, and nothing a person can see |
@@ -842,3 +842,5 @@ pass the door (S10).
     folder watcher, the Improve history to forget, the end of a fix's chat, the smoke test's grant and
     what a panic may not quote. `llm::folder_side::FolderSide` is the one trait: a turn takes the
     folder and seven answers of its tools, and tests give it a stand-in child.
+  - One log line changed its target: "a rename that stopped left its new file" is now from
+    `open_vault::edit`, and was from `vault::edit`. Its words are the same.

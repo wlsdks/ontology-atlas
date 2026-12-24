@@ -1,5 +1,6 @@
 //! T23: no module of the app crate reaches itself through others, so each can leave for a crate once
-//! those below it have.
+//! those below it have. A function that `lib.rs` defines itself and a module calls as `crate::name()`
+//! hides the edge behind it from this rule and from R11; none does today.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
