@@ -188,6 +188,30 @@ export function createTestReach(root = process.cwd()) {
     return [...nearest].sort();
   }
 
+  /**
+   * How many imports each unit test is from the nearest of `paths`, with `sources`, which no import of theirs
+   * shows, one step away. An index file only passes names on, so it is no step. O(files + edges).
+   */
+  function testSteps(paths, sources = []) {
+    const steps = new Map(paths.map((path) => [path, 0]));
+    let step = [...steps.keys()];
+    let next = sources.filter((path) => !steps.has(path));
+    for (const path of next) steps.set(path, 1);
+    for (let far = 0; step.length + next.length > 0; far += 1) {
+      for (let at = 0; at < step.length; at += 1) {
+        for (const from of importersOf(step[at], graph)) {
+          const passes = INDEX_FILE.test(from);
+          if (steps.has(from) && !(passes && steps.get(from) > far)) continue;
+          steps.set(from, passes ? far : far + 1);
+          (passes ? step : next).push(from);
+        }
+      }
+      step = next;
+      next = [];
+    }
+    return new Map([...steps].filter(([path]) => UNIT_TEST.test(path) && !PERF_TEST.test(path)));
+  }
+
   function nearestTo(path, { sameProgram = [] }) {
     const seen = new Set([path]);
     for (let step = [path]; step.length > 0;) {
@@ -215,7 +239,7 @@ export function createTestReach(root = process.cwd()) {
     unseenSources: (paths) => unseenSources(paths, known),
   });
 
-  return { ...forChange(), forChange };
+  return { ...forChange(), forChange, testSteps };
 }
 
 /** The modules that import `path`, or would if it were on disk. */

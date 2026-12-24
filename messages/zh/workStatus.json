@@ -173,8 +173,11 @@
       "ask": "要停止 :{port} 上的服务器吗？",
       "result": ":{port} 已停止 · 收回 {memory}",
       "stopped": ":{port} 已停止",
-      "notStopped": "没能停止 :{port} 上的服务器。请再试一次。",
-      "stillRunning": ":{port} 仍被占用。如果服务器还在运行，请在会话 {number} 的终端里停止它。",
+      "notStopped": "没有停止 :{port} 上的服务器。",
+      "stillRunning": ":{port} 上的服务器仍在运行。请在会话 {number} 的终端里停止它。",
+      "portClosed": "服务器已关闭 :{port}，但仍在运行。如果一直不结束，请在会话 {number} 的终端里停止它。",
+      "portClosedHolds": "服务器已关闭 :{port}，但仍在运行，占用 {memory}。如果一直不结束，请在会话 {number} 的终端里停止它。",
+      "portHeld": "服务器已停止，但另一个程序正在使用 :{port}。",
       "endedUnchecked": ":{port} 上的服务器已结束。Atlas 未能确认它启动的程序是否仍占用该端口。",
       "sentUnchecked": "已请求停止 :{port} 上的服务器，但 Atlas 未能确认它是否已停止。",
       "memory": "约可收回 {memory}。",
@@ -184,8 +187,7 @@
       "body": "会话 {number} 在 :{port} 启动的服务器会停止。会话继续工作，也可能重新启动它。",
       "bodyShort": "会话 {number} 会继续工作。"
     },
-    "cancel": "取消",
-    "changed": "没有停止任何服务器。服务器可能已经变化，请查看列表后重试。"
+    "cancel": "取消"
   },
   "live": {
     "status": "工作状态页面打开时，Atlas 每 5 秒从这台电脑上 {tool} 自己的会话文件读取智能体和子智能体最近 15 分钟的步骤：命令或工具及其对象、它在这个仓库中打开或修改的文件、开始和结束时间、是否失败、提出的问题、子智能体的任务、脚本说明和上下文大小。只保存在内存中，从不记录或发送，关闭此项后立即丢弃。",
@@ -199,7 +201,7 @@
     "chooseNamed": "选择 {name}"
   },
   "cleanup": {
-    "button": "{count, plural, =0 {查找已合并的} other {清理 # 个已合并}}",
+    "button": "清理已合并的",
     "buttonHint": "先获取 origin,再删除工作已在 {base} 中的工作树和分支",
     "first": {
       "title": "删除已在 {base} 中的内容？",
@@ -209,6 +211,9 @@
     "title": {
       "running": "正在清理已合并的工作",
       "done": "已清理",
+      "puttingBack": "正在放回",
+      "partlyBack": "已放回一部分",
+      "back": "已放回",
       "nothing": "暂时没有可清理的内容"
     },
     "fetch": {
@@ -229,7 +234,12 @@
       "gone": "已不存在",
       "branchOnly": "仅分支",
       "puttingBack": "正在放回…",
-      "putBack": "已放回"
+      "putBack": "已放回",
+      "branchLeft": "文件夹已删除，但 Git 保留了分支。删除分支之前请先确认。",
+      "unknown": "Atlas 无法判断此文件夹是否已删除。请查看仓库中的 {place}，然后再清理一次。",
+      "unknownBranch": "Atlas 无法判断此分支是否已删除。请在终端运行 git branch 查看，然后再清理一次。",
+      "folderLeft": "Git 已取消登记此工作树，但没能删除整个文件夹，因此保留了分支。请查看仓库中的 {place}，并删除不需要的内容。",
+      "stillStands": "它仍在原处，没有删除任何内容"
     },
     "freed": "释放了约 {size} 的磁盘空间",
     "kept": {
@@ -253,17 +263,28 @@
       "main": "这是主检出，不会清理",
       "base": "它就在 {base} 分支上",
       "noWork": "没有自己的提交：还没有提交过，或 {base} 已直接推进到它。",
+      "putBack": "这是 Atlas 放回的，因此保持不动。如不需要，请手动删除。",
       "folderGone": "文件夹已不在，但 Git 仍列着它。请在终端运行 git worktree prune。",
-      "unmatched": "无法与 Git 自己的记录对应"
+      "unmatched": "无法与 Git 自己的记录对应",
+      "holdsWorktree": "其中还有另一个工作树：{paths}。请先移动或删除它。",
+      "unchecked": "其中被忽略的文件太多，或有 Atlas 无法读取的文件夹，因此无法全部检查。请自行查看后，在终端运行 git worktree remove 删除。",
+      "inProgress": "变基、合并等 Git 操作尚未完成。请完成或取消后再清理一次。",
+      "submodule": "其中有子模块，Git 拒绝删除这样的工作树。请自行删除文件夹，然后在终端运行 git worktree prune。"
     },
     "putBack": {
       "button": "放回",
       "note": "「放回」会重建分支和文件夹。node_modules、target 等构建文件夹会在下次安装或构建时回来。",
-      "done": "已放回 {count} 个",
-      "partly": "未能放回：现在已有名为 {name} 的分支或文件夹。"
+      "done": "{total} 个中有 {count} 个已回到原处",
+      "partly": "未能放回：现在已有名为 {name} 的分支或文件夹。",
+      "folderTaken": "分支已恢复，但文件夹没有：{place} 处现在有别的内容。请移走后再放回一次。",
+      "folderStopped": "分支已恢复，但 Git 没能重建文件夹。请再放回一次，或在终端运行 git worktree add 查看原因。",
+      "unknown": "Atlas 无法判断它是否已放回。请查看仓库中的 {place}。",
+      "unknownBranch": "Atlas 无法判断此分支是否已放回。请在终端运行 git branch 查看。",
+      "settingsStopped": "已放回，但 Git 没能恢复该分支的全部设置，例如它跟踪的分支。请再放回一次，或在终端用 git config 设置。"
     },
     "header": {
-      "running": "正在清理 · {done} / {total}"
+      "running": "正在清理 · {done} / {total}",
+      "done": "清理结果 · {count} 个"
     },
     "cancel": "取消",
     "failed": "Atlas 无法读取此仓库的工作树。请再清理一次。"
@@ -273,6 +294,8 @@
   },
   "ask": {
     "push": "要把 {count} 个提交推送到 {remote} 吗？",
+    "files": "它想修改这个文件夹中的 {count} 个文件",
+    "changes": "它想做 {count} 处更改",
     "answeredThere": "已在对话中回答。没有发送任何内容。",
     "reviewThere": "改动显示在对话中。请在那里回答。",
     "openThere": "在那里打开",

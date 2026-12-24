@@ -15,15 +15,11 @@ dependencies = [
  "actor-kit",
  "atlas-contract",
  "confined-files",
- "proc-macro2",
- "quote",
  "serde",
  "serde_json",
- "syn 2.0.119",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
- "toml",
  "ts-rs",
  "uuid",
 ]
@@ -1057,7 +1053,6 @@ dependencies = [
  "sha2",
  "tempfile",
  "thiserror 2.0.21",
- "toml",
  "windows-sys 0.101.0",
 ]
 
@@ -4196,6 +4191,7 @@ dependencies = [
  "rustix",
  "rustls",
  "safetensors",
+ "secret-text",
  "semver",
  "serde",
  "serde_json",
@@ -5405,6 +5401,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "secret-text"
+version = "0.1.0"
+
+[[package]]
 name = "security-framework"
 version = "3.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5757,6 +5757,19 @@ dependencies = [
  "source-scan",
  "tempfile",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "source-rules"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "serde",
+ "serde_json",
+ "syn 2.0.119",
+ "tempfile",
+ "toml",
 ]
 
 [[package]]
@@ -6480,6 +6493,7 @@ name = "test-git-settings"
 version = "0.1.0"
 dependencies = [
  "ctor",
+ "rustix",
  "tempfile",
 ]
 
@@ -7211,6 +7225,7 @@ dependencies = [
  "confined-files",
  "memchr",
  "saved-constellations",
+ "secret-text",
  "serde",
  "serde_json",
  "whole-characters",

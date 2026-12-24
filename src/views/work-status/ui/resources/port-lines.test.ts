@@ -5,9 +5,9 @@ import type { PortHolder, PortRow } from '@/shared/lib/work-status/tauri-work-st
 import { sessionOf } from '../../model/monitor.fixture';
 import { portLinesOf, portsText, serversLeftOn, withKeptLines } from './port-lines';
 
-const row = (port: number, holder: PortHolder, patch: Partial<PortRow> = {}): PortRow => ({ ports: [port], holder, tool: 'node', name: null, script: null, processes: 1, folder: [], startedAt: null, memoryBytes: null, stop: null, ...patch });
-const held = (port: number, pid: number, patch: Partial<PortRow> = {}) => row(port, { kind: 'session', pid }, { stop: { id: 1 }, ...patch });
-const outside = (port: number, name: string | null) => row(port, { kind: 'outside' }, { tool: 'other', name, stop: { id: 9 } });
+const row = (port: number, holder: PortHolder, patch: Partial<PortRow> = {}): PortRow => ({ ports: [port], holder, tool: 'node', name: null, script: null, processes: 1, folder: [], startedAt: null, memoryBytes: null, stopPid: null, ...patch });
+const held = (port: number, pid: number, patch: Partial<PortRow> = {}) => row(port, { kind: 'session', pid }, { stopPid: 1, startedAt: 41, ...patch });
+const outside = (port: number, name: string | null) => row(port, { kind: 'outside' }, { tool: 'other', name, stopPid: 9, startedAt: 41 });
 const sessions = [sessionOf(1), sessionOf(2)];
 
 describe('port lines', () => {
@@ -52,8 +52,10 @@ describe('port lines', () => {
     expect(portsText(after!)).toBe('5173, :24678');
   });
 
-  it('offer no stop outside sessions, whatever the read says', () => {
-    expect(portLinesOf([outside(80, 'Sample')], sessions)[0]!.offer).toBeNull();
+  it('name the server as its row shows it, and none outside sessions, whatever the read says', () => {
+    expect(portLinesOf([held(5173, 301)], sessions)[0]!.server).toEqual({ pid: 1, startSecond: 41, ports: [5173], sessionPid: 301 });
+    expect(portLinesOf([held(5173, 301, { startedAt: null })], sessions)[0]!.server).toBeNull();
+    expect(portLinesOf([outside(80, 'Sample')], sessions)[0]!.server).toBeNull();
   });
 
   it('leave out a session the page no longer lists, rather than call it outside', () => {

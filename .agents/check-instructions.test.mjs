@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { globSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import * as rules from '../scripts/lib/check-rules/agents.mjs';
 import { partitionFindings, inspectTree } from './check-instructions.mjs';
 
 test('permits independent harness resources without suppressing integrity failures', () => {
@@ -68,4 +69,13 @@ test('checks actual discovery and references, including newly added phase docume
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('a module that a skill script imports from a checkout starts the tests of the skills', () => {
+  const root = join(import.meta.dirname, '..');
+  const check = Object.values(rules).flat().find(({ command }) => command === 'pnpm agents:check');
+  const named = globSync('.claude/skills/*/scripts/*.mjs', { cwd: root }).filter((file) => !file.endsWith('.test.mjs'))
+    .flatMap((file) => [...readFileSync(join(root, file), 'utf8').matchAll(/(?:importFrom\(checkout, |import\(pathToFileURL\(join\(checkout, )'([^']+)'/g)].map(([, module]) => module));
+  assert.ok(new Set(named).size >= 5, `the scripts name ${named.length} modules`);
+  assert.deepEqual(named.filter((module) => !check.matches.some((pattern) => pattern.test(module))), []);
 });

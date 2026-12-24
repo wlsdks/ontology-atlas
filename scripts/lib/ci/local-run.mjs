@@ -147,7 +147,7 @@ export function narrowToLocalRun(suggestions, { root = process.cwd(), reach = re
       eachFile: true,
     }];
     commands = commands.flatMap((row) => (row === sweeps[0] ? near : isUnitSweep(row) ? [] : [row]));
-    if (further > 0) leftToCi.push({ what: `${further} unit test ${further === 1 ? 'file' : 'files'} further along the imports`, where: 'Checks' });
+    if (further > 0) leftToCi.push({ what: `${further} unit test ${further === 1 ? 'file' : 'files'} further along the imports`, where: 'Checks, or main' });
   }
 
   // The mapping plans one row of Rust tests at most: the bridge stands in for the crates' own.

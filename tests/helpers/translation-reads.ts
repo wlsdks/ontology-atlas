@@ -3,6 +3,8 @@ import path from 'node:path';
 
 import ts from 'typescript';
 
+import { eachNode } from './parsed-source';
+
 /**
  * Walks the import graph from some modules the way the bundler would and collects the message
  * namespaces the modules reached read. A named import follows only the re-exports it names, so a
@@ -138,8 +140,8 @@ function factsOf(file: string): ModuleFacts {
     facts.ownCode = true;
   }
 
-  const visit = (node: ts.Node) => {
-    if (ts.isCallExpression(node)) {
+  const readers = new Map<ts.SyntaxKind, (node: never) => void>([
+    [ts.SyntaxKind.CallExpression, (node: ts.CallExpression) => {
       const at = () => `${path.relative(ROOT, file)}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}`;
       if (node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments[0] && ts.isStringLiteralLike(node.arguments[0])) {
         facts.imports.push({ specifier: node.arguments[0].text, names: 'all' });
@@ -153,18 +155,15 @@ function factsOf(file: string): ModuleFacts {
       if (ts.isIdentifier(node.expression) && messageReaders.has(node.expression.text)) {
         facts.unreadable.push(`${at()} useMessages() reads the whole catalog`);
       }
-    }
-    if (
-      ts.isPropertyAssignment(node) &&
-      ts.isIdentifier(node.name) &&
-      node.name.text === 'namespace' &&
-      ts.isStringLiteralLike(node.initializer)
-    ) {
-      facts.headNamespaces.push(node.initializer.text);
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
+    }],
+    [ts.SyntaxKind.PropertyAssignment, (node: ts.PropertyAssignment) => {
+      if (ts.isIdentifier(node.name) && node.name.text === 'namespace' && ts.isStringLiteralLike(node.initializer)) {
+        facts.headNamespaces.push(node.initializer.text);
+      }
+    }],
+  ]);
+  // Below its statements a module says nothing here but a lazy import, a read of messages or a head's namespace.
+  if (translators.size > 0 || messageReaders.size > 0 || /\bimport\b[^'"]*\(|\bnamespace\b/.test(text)) eachNode(source, readers);
   factsCache.set(file, facts);
   return facts;
 }

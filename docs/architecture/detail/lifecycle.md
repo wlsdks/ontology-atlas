@@ -30,7 +30,7 @@ Words: `glossary.md`. Failure shape: `errors.md`. Files: `persistence.md`. Budge
 |---|---|
 | Single instance by a plugin | VERIFIED `src-tauri/src/lib.rs:205` |
 | Grants are seeded "before any command can run" | VERIFIED `lib.rs:303-316` |
-| At quit, blocking work is drained for a bounded time | `lib.rs:728-741` (N29) |
+| At quit, acts and blocking work are drained until one deadline | `shut_down` in `lib.rs`, `app_shell/act_door.rs` (N29) |
 | A helper program runs in its own process group, with stdin and stderr closed, a deadline and a byte cap; the group is killed at the deadline | VERIFIED at `abd83933b4` `src-tauri/src/child_process/command_output.rs:12-60` (unchanged: stdin and stderr closed); a Git run keeps stdin closed but pipes both streams under a 64 MiB cap: `git/runner.rs:166-248`, `crates/hardened-git/src/runner.rs:179-188,217-293` |
 | Git runs with a hardened, rebuilt environment | VERIFIED `crates/hardened-git/src/environment.rs:9-49,85-107` |
 | An agent program and the tool server start from a cleared environment | VERIFIED `acp/launch/runtime_environment.rs:127-142`; `vault_agent_tools.rs:276-284` |
@@ -210,7 +210,7 @@ stake.
 *Held by.* The type: `End` is a closed enum chosen in `Start`, and the function that signals takes
 a `ProcessKey`, never an integer, or the uncollected `Child`, whose number is its own until it is
 waited for. Clippy `disallowed-methods` for `libc::kill` and `killpg` and `rustix`'s own outside
-`machine-calls`, and `act-door/tests/structure_rules.rs` for the code of every system. `Child::kill`
+`machine-calls`, and `source-rules/tests/structure_rules.rs` for the code of every system. `Child::kill`
 stays allowed: the standard library sends nothing once the child is collected. The test of each row uses a scripted program that ignores TERM.
 
 ## 8. Across the joints

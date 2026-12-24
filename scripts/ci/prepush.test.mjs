@@ -177,7 +177,7 @@ describe('the pre-push hook', { concurrency: 4 }, () => {
     assert.deepEqual(withSource.commands()[0], ['docs-vault:build']);
   });
 
-  const FAMILY_BOUNDARY = 'cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary';
+  const FAMILY_BOUNDARY = 'cargo test --manifest-path src-tauri/Cargo.toml -p source-rules --test family_boundary';
 
   function cargoShim(fixture) {
     const log = join(fixture.cwd, 'cargo.jsonl');

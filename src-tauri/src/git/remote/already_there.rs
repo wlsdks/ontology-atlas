@@ -6,7 +6,7 @@ use std::fs;
 use std::path::Path;
 
 use crate::git::held_files::{HeldFiles, bytes_of};
-use crate::git::runner::{run_git_with_input, run_network_git_bytes};
+use crate::git::runner::{NetworkQuestion, ask_with_network, run_git_with_input};
 
 /// A file or link that Git does not hold, where the merge would write another.
 pub(super) struct Met<'a> {
@@ -27,7 +27,7 @@ pub(super) fn already_there(
 ) -> BTreeSet<Vec<u8>> {
     let is_same_link = |it: &&Met<'_>| {
         let target = fs::read_link(held.path(it.name));
-        let written = printed(repo_root, &["cat-file", "blob", it.id]);
+        let written = printed(repo_root, &["blob", it.id]);
         target.is_ok_and(|target| Some(bytes_of(&target.into_os_string())) == written)
     };
     let links = met.iter().filter(|it| it.is_link && it.writes_a_link);
@@ -49,7 +49,7 @@ pub(super) fn already_there(
             return false;
         };
         let path = format!("--path={name}");
-        let written = printed(repo_root, &["cat-file", "--filters", &path, it.id]);
+        let written = printed(repo_root, &["--filters", &path, it.id]);
         fs::read(held.path(it.name)).is_ok_and(|there| Some(there) == written)
     };
     let as_written = stored_alike.into_iter().filter(is_as_written);
@@ -110,6 +110,6 @@ fn ignored(repo_root: &Path, names: &BTreeSet<&[u8]>) -> BTreeSet<Vec<u8>> {
 }
 
 fn printed(repo_root: &Path, args: &[&str]) -> Option<Vec<u8>> {
-    let out = run_network_git_bytes(repo_root, args).ok()?;
+    let out = ask_with_network(repo_root, NetworkQuestion::CatFile, args).ok()?;
     out.success().then_some(out.stdout)
 }

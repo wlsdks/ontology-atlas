@@ -44,8 +44,8 @@ export function heldBoardOf(held: RunningBoard, fresh: RunningBoard): RunningBoa
 }
 
 /**
- * Running's board from one set of reads, with what it remembers between them (arrival order, the
- * agents that ended, and the load samples' signs in `hands`), in page memory only. `held` keeps
+ * Running's board from one set of reads, with what it remembers between them (arrival order, what
+ * it knew of an agent that left, and the load samples' signs in `hands`), in page memory only. `held` keeps
  * every row of `board` where it is (`heldBoardOf`); `fresh` is never held. With `namesOn` false
  * the memory keeps no name either.
  */

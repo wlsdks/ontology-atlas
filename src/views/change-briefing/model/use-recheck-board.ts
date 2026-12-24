@@ -14,6 +14,7 @@ import type { Recheck, RecheckRow } from './recheck';
 import { movedPartOf, rowChanges, type RowChanges } from './recheck-changes';
 import { canMarkStillTrue, changesBehind, commitsBehind, rowKey, rowScope, rowStand, triageRecheck, withReturned, type RecheckCauseInfo, type RecheckTriage } from './recheck-triage';
 import { detailOf, documentPath, settleStillTrue, undoStillTrue, type SettleBridge } from './recheck-settle';
+import { useTurnWait } from '@/shared/lib/git/repository/turn-wait';
 import { useRecheckDesk, type BoardNotice, type DeskState, type PressPlace, type RecheckDesk, type StandingRow } from './recheck-desk';
 import { domainTitles } from './use-change-digest';
 import { useStaleNotes } from './use-stale-notes';
@@ -365,7 +366,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       if (!press) return;
       const outcome = await undoStillTrue(bridge, press);
       if (outcome.kind !== 'undone') {
-        tell(desk, id, outcome.kind === 'held' ? { ...outcome, kind: 'undo-held' } : { ...outcome, kind: 'undo-refused' });
+        tell(desk, id, outcome.kind === 'held' ? { ...outcome, kind: 'undo-held' } : outcome.kind === 'refused' ? { ...outcome, kind: 'undo-refused' } : outcome);
         return;
       }
       const undone = new Set(outcome.keys);
@@ -402,5 +403,11 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   }, [settledRows, triage]);
   const reviewedAway = Object.entries(marks).filter(([slug, mark]) => mark.settled && !listed.has(slug)).length;
 
-  return { triage, settled: settledAway + reviewedAway, check, uncheckOf, checking: reviews.busy, readingCauses: readingCauses || readingStanding, ungrouped: (readingCauses && causeMap.size === 0) || (readingStanding && listedParts.size + unanswered.size === 0), causesUnread, areaOf, changesOf, presses, notices, busy, awaiting, canWrite: bridge !== null, hold, uncommitted, steady, settle, undo };
+  const wait = useTurnWait(rootPath);
+  const shownNotices = useMemo<DeskState['notices']>(() => {
+    if (!wait?.waiting.includes('recheck')) return notices;
+    return { ...notices, ...Object.fromEntries([...busy].map((scope) => [scope, { kind: 'waits', behind: wait.behind } as const])) };
+  }, [busy, notices, wait]);
+
+  return { triage, settled: settledAway + reviewedAway, check, uncheckOf, checking: reviews.busy, readingCauses: readingCauses || readingStanding, ungrouped: (readingCauses && causeMap.size === 0) || (readingStanding && listedParts.size + unanswered.size === 0), causesUnread, areaOf, changesOf, presses, notices: shownNotices, busy, awaiting, canWrite: bridge !== null, hold, uncommitted, steady, settle, undo };
 }

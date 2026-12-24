@@ -1,0 +1,37 @@
+[package]
+name = "source-rules"
+version = "0.1.0"
+description = "The tests that hold rules to the source text and manifests of every crate, and to nothing they compile"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "shared"
+
+[lib]
+doctest = false
+
+# No crate of this workspace: CI keeps the built tests under a digest of what they are built from
+# (`scripts/ci/program-inputs.mjs`), and one here would build them again for each change of that crate.
+[dev-dependencies]
+# Parses the shipped Rust: modules, `cfg` and the function around a call. Tauri's macros already bring
+# this version; MIT OR Apache-2.0. The app ships without it.
+syn = { version = "2.0.119", features = ["full", "visit"] }
+# Reads `app-files.toml` and the workspace's manifests. Tauri already brings this version; MIT OR
+# Apache-2.0.
+toml = "1.2.3"
+# Read a module as its tokens, so a path in a macro or an attribute counts too. `syn` already brings
+# both; MIT OR Apache-2.0.
+proc-macro2 = "1"
+quote = "1"
+# The lines of `app-files.toml`, and the answers of `cargo metadata` and of Cargo's own plan.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+# The planted crates Clippy judges.
+tempfile = "3"
+
+[lints]
+workspace = true

@@ -20,6 +20,7 @@ const env = vi.hoisted(() => ({
   connectors: {
     status: 'ready' as string,
     connectors: [] as { id: string }[],
+    unread: { count: 0, hasSecret: false },
     allowedHere: (connector: { id: string }) => connector.id === 'c1',
   },
 }));

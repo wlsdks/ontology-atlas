@@ -28,7 +28,7 @@ export function ElsewhereStage({ monitor, session }: { monitor: Monitor; session
       <span ref={bodyProbe} aria-hidden className={cn(PROBE_CLASS, 'text-body')}>{PROBE}</span>
       <span ref={labelProbe} aria-hidden className={cn(PROBE_CLASS, 'text-label')}>{PROBE}</span>
       <ul style={{ maxWidth: form.list.width }}>
-        <SessionRow row={session} form={form} nowMs={nowMs} held={false} open card={false} divider={false} activity={own} actions={actions} onSelect={() => undefined} onSeeCommits={() => setCommitsAsked((times) => times + 1)}>
+        <SessionRow row={session} form={form} nowMs={nowMs} held={false} open card={false} divider={false} activity={own} actions={actions} onStop={actions.stops.get(session.agent.key) ?? null} onSelect={() => undefined} onSeeCommits={() => setCommitsAsked((times) => times + 1)}>
           <OpenedSession row={session} form={form} nowMs={nowMs} alone held={false} scrolled={isScrolled} activity={own} worktreePath={worktrees.find((each) => each.id === session.agent.worktreeId)?.path ?? null} trail={trail} pointing={pointing} map={map} sharedWith={session.agent.sharesWith.map((key) => names.get(key) ?? key)} commitsAsked={commitsAsked} />
         </SessionRow>
       </ul>

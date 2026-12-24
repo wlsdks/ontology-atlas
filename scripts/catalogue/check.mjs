@@ -31,7 +31,8 @@ export function commands(files, isWrite) {
   const once = new Map(writers.map(({ args }) => [args.join(' '), args]));
   return [
     ...(isWrite ? [...once.values()].map((args) => ({ program: 'cargo', args, env: { ATLAS_WRITE_CONTRACT: '1' } })) : []),
-    { program: 'cargo', args: ['test', '--manifest-path', 'src-tauri/Cargo.toml', '-p', 'act-door', '--test', 'structure_rules', '--test', 'operation_templates'] },
+    { program: 'cargo', args: ['test', '--manifest-path', 'src-tauri/Cargo.toml', '-p', 'source-rules', '--test', 'structure_rules'] },
+    { program: 'cargo', args: ['test', '--manifest-path', 'src-tauri/Cargo.toml', '-p', 'act-door', '--test', 'operation_templates'] },
     { program: 'pnpm', args: ['exec', 'vitest', 'run', 'tests/contract/architecture/page-bridges.contract.test.ts'] },
     { program: 'node', args: ['scripts/ci/rust-test.mjs', ...crates.flatMap((crate) => ['-p', crate]), '-E', BUILT] },
   ];

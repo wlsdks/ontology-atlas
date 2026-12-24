@@ -57,9 +57,11 @@ members = [
   "crates/actor-kit",
   "crates/wire-shape",
   "crates/iso-time",
+  "crates/secret-text",
   "crates/whole-characters",
   "crates/machine-calls",
   "crates/machine-facts",
+  "crates/source-rules",
   "crates/test-git-settings",
   "crates/turn-engine",
   "crates/terminal-host",
@@ -325,6 +327,9 @@ repository-survey = { path = "crates/repository-survey" }
 map-analysis-record = { path = "crates/map-analysis-record" }
 # Half an emoji in a line Claude Code wrote (`session_files/records.rs`, `harness_improve/analysis/reader.rs`).
 whole-characters = { path = "crates/whole-characters" }
+# What a secret looks like: masked in a shown command (`src/work_status/command_line.rs`), and named to
+# the MCP server list (`src/connectors.rs`).
+secret-text = { path = "crates/secret-text" }
 # The records of a vault as the page is told them (`src/vault/operations/`).
 vault-records = { path = "crates/vault-records" }
 # The meaning-transition record's rules (`src/meaning_transition_archive/record.rs`).

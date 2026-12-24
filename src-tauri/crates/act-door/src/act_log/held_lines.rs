@@ -93,6 +93,7 @@ impl HeldLine<'_> {
                 .to_string(),
             at: self.says("at").and_then(Value::as_i64).unwrap_or_default(),
             will: self.says("will")?.clone(),
+            is_of_a_newer_atlas: self.is_of_a_newer_atlas(),
         })
     }
 }

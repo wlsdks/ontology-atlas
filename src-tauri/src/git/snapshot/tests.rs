@@ -1,7 +1,7 @@
 use super::*;
-use crate::git::remote::git_set_remote;
 use crate::git::status::git_status;
 use crate::git::test_support::Scratch;
+use crate::git::test_support::presses::{git_push_only, git_set_remote};
 use std::fs;
 
 /// Presses Push for the branch that is checked out, as the screen shows it now.
@@ -507,6 +507,7 @@ fn push_only_refuses_repository_remote_helper_path() {
     )
     .unwrap();
     fs::set_permissions(&helper, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::create_dir(scratch.work.join(".git/info")).unwrap();
     fs::write(scratch.work.join(".git/info/exclude"), "git-remote-..\n").unwrap();
     scratch.git(&["config", "remote.origin.vcs", "../pwn"]);
     let result = git_push_only(
@@ -652,6 +653,7 @@ fn a_push_starts_no_hook_of_a_folder_that_came_with_the_repository() {
             &folder.to_string_lossy(),
         ]);
         let hook = folder.join("hooks").join("post-receive");
+        fs::create_dir(folder.join("hooks")).unwrap();
         fs::write(&hook, format!("#!/bin/sh\ntouch '{}'\n", mark.display())).unwrap();
         fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
     }

@@ -173,8 +173,11 @@
       "ask": "Stop the server on :{port}?",
       "result": ":{port} stopped · {memory} came back",
       "stopped": ":{port} stopped",
-      "notStopped": "Nothing was stopped on :{port}. Try again.",
-      "stillRunning": "Port :{port} is still in use. If the server still runs, stop it in the terminal of session {number}.",
+      "notStopped": "Nothing was stopped on :{port}.",
+      "stillRunning": "The server on :{port} is still running. Stop it in the terminal of session {number}.",
+      "portClosed": "The server closed :{port} but is still running. If it stays, stop it in the terminal of session {number}.",
+      "portClosedHolds": "The server closed :{port} but is still running, with {memory}. If it stays, stop it in the terminal of session {number}.",
+      "portHeld": "The server stopped, but another program uses :{port}.",
       "endedUnchecked": "The server on :{port} ended. Atlas could not check whether something it started still uses the port.",
       "sentUnchecked": "Atlas asked the server on :{port} to stop, but could not check whether it did.",
       "memory": "About {memory} comes back.",
@@ -184,8 +187,7 @@
       "body": "The server session {number} started on :{port} stops. The session keeps working and may start it again.",
       "bodyShort": "Session {number} keeps working."
     },
-    "cancel": "Cancel",
-    "changed": "Nothing was stopped. The server may have changed; check the list and try again."
+    "cancel": "Cancel"
   },
   "live": {
     "status": "Every 5 seconds while Monitor is open, Atlas reads from {tool}'s own session files on this computer the last 15 minutes of each agent's and subagent's steps: the command or tool, what it works on and which of this repository's files it opened or changed, when each started and ended, whether it failed, the question it asks, a subagent's task, a script's description and the context size. It keeps all of this in memory only, never writes it down or sends it, and drops it when you switch this off.",
@@ -199,7 +201,7 @@
     "chooseNamed": "Choose {name}"
   },
   "cleanup": {
-    "button": "{count, plural, =0 {Find merged} other {Clean up # merged}}",
+    "button": "Clean up merged",
     "buttonHint": "Fetches origin, then removes worktrees and branches whose work is already in {base}",
     "first": {
       "title": "Remove what is already in {base}?",
@@ -209,6 +211,9 @@
     "title": {
       "running": "Cleaning up merged work",
       "done": "Cleaned up",
+      "puttingBack": "Putting back",
+      "partlyBack": "Partly put back",
+      "back": "Put back",
       "nothing": "Nothing to clean up yet"
     },
     "fetch": {
@@ -229,7 +234,12 @@
       "gone": "Already gone",
       "branchOnly": "Branch only",
       "puttingBack": "Putting back…",
-      "putBack": "Put back"
+      "putBack": "Put back",
+      "branchLeft": "The folder is removed. Git kept the branch, so check it before you delete it.",
+      "unknown": "Atlas could not tell whether this folder was removed. Look at {place} in your repository, then clean up again.",
+      "unknownBranch": "Atlas could not tell whether this branch was removed. Run git branch in a terminal to see, then clean up again.",
+      "folderLeft": "Git dropped this worktree but could not delete all of its folder, so its branch is kept. Look at {place} in your repository and delete what you do not need.",
+      "stillStands": "It still stands: nothing had been removed"
     },
     "freed": "About {size} of disk space freed",
     "kept": {
@@ -253,17 +263,28 @@
       "main": "The main checkout, which cleaning up never removes",
       "base": "It is on {base} itself",
       "noWork": "No commit of its own: nothing was committed there yet, or {base} already moved onto it",
+      "putBack": "Atlas put it back, so it leaves it alone. Delete it by hand if it should go.",
       "folderGone": "Its folder is gone, and Git still lists it. Run git worktree prune in a terminal.",
-      "unmatched": "Atlas could not match it to Git's own record"
+      "unmatched": "Atlas could not match it to Git's own record",
+      "holdsWorktree": "Another worktree is inside it: {paths}. Move or remove that one first.",
+      "unchecked": "It holds more ignored files than Atlas can look through, or a folder Atlas cannot read. Look through it yourself, then remove it with git worktree remove in a terminal.",
+      "inProgress": "A rebase, merge or other Git operation is not finished here. Finish it or cancel it, then clean up again.",
+      "submodule": "It has a submodule, and Git refuses to remove such a worktree. Remove its folder yourself, then run git worktree prune in a terminal."
     },
     "putBack": {
       "button": "Put back",
       "note": "Put back restores the branches and folders. Build folders such as node_modules and target return with your next install or build.",
-      "done": "Put back {count}",
-      "partly": "Not put back: a branch or folder named {name} exists now."
+      "done": "{count, plural, one {# of {total} is back in place.} other {# of {total} are back in place.}}",
+      "partly": "Not put back: a branch or folder named {name} exists now.",
+      "folderTaken": "The branch is back, but its folder is not: something is at {place} now. Move it away, then put back again.",
+      "folderStopped": "The branch is back, but Git did not make its folder again. Put back again, or run git worktree add in a terminal to see why.",
+      "unknown": "Atlas could not tell whether this was put back. Look at {place} in your repository.",
+      "unknownBranch": "Atlas could not tell whether this branch was put back. Run git branch in a terminal to see.",
+      "settingsStopped": "It is back, but Git did not restore all of the branch's settings, such as the branch it follows. Put back again, or set them with git config in a terminal."
     },
     "header": {
-      "running": "Cleaning up · {done} of {total}"
+      "running": "Cleaning up · {done} of {total}",
+      "done": "Cleaned up · {count}"
     },
     "cancel": "Cancel",
     "failed": "Atlas could not read this repository's worktrees. Try cleaning up again."
@@ -273,6 +294,8 @@
   },
   "ask": {
     "push": "Push {count, plural, one {# commit} other {# commits}} to {remote}?",
+    "files": "It wants to change {count} files in this folder",
+    "changes": "It wants to make {count, plural, one {# change} other {# changes}}",
     "answeredThere": "Already answered in its conversation. Nothing was sent.",
     "reviewThere": "Its change shows in the conversation. Answer it there.",
     "openThere": "Open there",

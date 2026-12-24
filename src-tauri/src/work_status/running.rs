@@ -1,10 +1,11 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Instant;
 
 use tauri::{AppHandle, Manager, Runtime};
 
+#[cfg(not(windows))]
+use act_door::Turns;
 use atlas_contract::{Budget, Late, Reading, Why};
 use machine_calls::process_key::ProcessKey;
 use machine_facts::{Known, MachineFacts, ProcessTable};
@@ -12,14 +13,17 @@ use started_work::StartedWork;
 
 use crate::acp::session::{AcpSessions, HostedAgent};
 
-use super::agent_processes::{AgentProcess, agents_at_work};
-use super::load::offers::HeldOffers;
+use super::agent_processes::agents_told;
+use super::agent_roll::Agents;
+#[cfg(not(windows))]
+use super::cleanup::removed::{LastRemoval, last_removal_of};
 use super::load::script_name::script_name;
 use super::load::{Asked, LoadAnswer, LoadRead, joined, source_reading};
+use super::process_signal::Stops;
 use super::{pids_of, worktree_folders};
 
 /// The agent sessions Atlas itself started.
-trait AtlasAgents: Send + Sync {
+pub(super) trait AtlasAgents: Send + Sync {
     /// Each one running now.
     fn hosted_agents(&self) -> Vec<HostedAgent>;
     /// Each one that ended so lately that a table of processes may still name it.
@@ -43,12 +47,27 @@ impl<R: Runtime> AtlasAgents for AppHandle<R> {
         let tasks = started
             .and_then(|work| work.list().ok())
             .unwrap_or_default();
-        let open = tasks
-            .into_iter()
-            .filter(|task| task.terminals.iter().any(|terminal| terminal.is_running));
-        open.map(|task| (task.folder, task.id.to_string()))
-            .collect()
+        folders_of_open(tasks.into_iter().map(|task| TaskHeld {
+            terminals_run: task.terminals.iter().map(|one| one.is_running).collect(),
+            folder: task.folder,
+            id: task.id.to_string(),
+        }))
     }
+}
+
+/// What decides whether a started task's folder is looked at for sessions.
+pub(super) struct TaskHeld {
+    pub(super) folder: PathBuf,
+    pub(super) id: String,
+    /// Whether each of its terminals still runs.
+    pub(super) terminals_run: Vec<bool>,
+}
+
+/// A task whose terminals have all ended, or that has none, is still listed; its folder is left alone.
+pub(super) fn folders_of_open(tasks: impl IntoIterator<Item = TaskHeld>) -> Vec<(PathBuf, String)> {
+    let is_open = |task: &TaskHeld| task.terminals_run.contains(&true);
+    let open = tasks.into_iter().filter(is_open);
+    open.map(|task| (task.folder, task.id)).collect()
 }
 
 /// What Running's reads need of the app, so none of them names it.
@@ -56,8 +75,13 @@ impl<R: Runtime> AtlasAgents for AppHandle<R> {
 pub(crate) struct Running {
     agents: Arc<dyn AtlasAgents>,
     machine: MachineFacts,
-    offers: HeldOffers,
+    pub(super) stops: Stops,
     pub(super) data_folder: Option<PathBuf>,
+    #[cfg(not(windows))]
+    pub(super) last_removal: LastRemoval,
+    /// For the fetch of Cleanup's offer, which the door gives no turn.
+    #[cfg(not(windows))]
+    pub(super) turns: Turns,
 }
 
 impl Running {
@@ -65,8 +89,12 @@ impl Running {
         Self {
             agents: Arc::new(app.clone()),
             machine: machine_of(app),
-            offers: offers_of(app),
+            stops: Stops::on_this_computer(),
             data_folder: app.path().app_data_dir().ok(),
+            #[cfg(not(windows))]
+            last_removal: last_removal_of(app),
+            #[cfg(not(windows))]
+            turns: crate::app_shell::act_door::turns_of_an_offer(),
         }
     }
 
@@ -82,17 +110,19 @@ impl Running {
         pids_of(&self.hosted_agents())
     }
 
-    /// The agent programs outside Atlas at work now. The caller's thread waits, so it is a
+    /// The agent programs outside Atlas, at work and gone. The caller's thread waits, so it is a
     /// blocking one.
     pub(super) fn agents_outside(
         &self,
         acp_pids: &[u32],
         budget: &Budget,
-    ) -> Result<Known<Vec<AgentProcess>>, Late> {
+    ) -> Result<Known<Agents>, Late> {
         // Read after `acp_pids`, so a session that ends between the two is in one of them.
         let ended = self.agents.ended_lately();
         let table = tauri::async_runtime::block_on(self.machine.processes(budget.left()?));
-        Ok(table.map(|table| agents_at_work(&table, &of_atlas(&table, acp_pids, &ended))))
+        Ok(agents_told(table, |table| {
+            of_atlas(table, acp_pids, &ended)
+        }))
     }
 }
 
@@ -143,7 +173,6 @@ impl Running {
         let Some(told) = told else {
             return Ok(None);
         };
-        self.offers.keep_for(root);
         let load = match told {
             Known::Yes(load) => load,
             Known::AsOf(_, why) | Known::Unknown(why) => {
@@ -156,17 +185,13 @@ impl Running {
         };
         let home = crate::home::home_folder();
         let asked = Asked {
-            root,
             worktrees: &worktrees,
             home: home.as_deref(),
             acp_pids: &of_atlas(&load.table, &running, &ended),
             session_pids: &shown.session_pids,
             step_starts_ms: shown.step_starts_ms.as_ref(),
         };
-        // `load` is held until the offers are made, and switching off waits for it to be let go.
-        let read = joined(&load, asked, &mut self.offers.lock(), Instant::now());
-        drop(load);
-        Ok(Some(LoadAnswer::Read(Box::new(read))))
+        Ok(Some(LoadAnswer::Read(Box::new(joined(&load, asked)))))
     }
 }
 
@@ -190,21 +215,21 @@ fn machine_of<R: Runtime>(app: &AppHandle<R>) -> MachineFacts {
     app.state::<MachineFacts>().inner().clone()
 }
 
-/// The stops the page was offered, which leave memory with the load they were made from.
-pub(super) fn offers_of<R: Runtime>(app: &AppHandle<R>) -> HeldOffers {
-    if app.try_state::<HeldOffers>().is_none() {
-        app.manage(HeldOffers::default());
-    }
-    app.state::<HeldOffers>().inner().clone()
+/// Off holds here, so no ask starts a read; it ends once a read in flight did and every figure is
+/// gone.
+pub(super) async fn switch_load<R: Runtime>(app: &AppHandle<R>, on: bool) {
+    machine_of(app).switch_load(on).await;
 }
 
-/// Off holds here, so no ask starts a read; it ends once a read in flight did and every figure and
-/// offer is gone.
-pub(super) async fn switch_load<R: Runtime>(app: &AppHandle<R>, on: bool) {
-    let (machine, offers) = (machine_of(app), offers_of(app));
-    machine.switch_load(on).await;
-    if !on {
-        offers.lock().clear();
+#[cfg(all(test, unix))]
+impl Running {
+    /// With the conversations of `agents` and what a stop works on.
+    pub(super) fn stopping_on(self, agents: Arc<dyn AtlasAgents>, stops: Stops) -> Self {
+        Self {
+            agents,
+            stops,
+            ..self
+        }
     }
 }
 

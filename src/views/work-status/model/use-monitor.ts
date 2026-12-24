@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useNavigate } from '@tanstack/react-router';
 
 import { chatWaits, type ChatWait } from '@/shared/lib/agent-chat/chat-waits';
+import { runningTurns } from '@/shared/lib/agent-chat/running-turns';
 import { useWaitsStage } from '@/features/work-run';
 import { seatAsker } from '@/features/workarounds-fix';
 import type { MonitorSearch } from '@/shared/lib/navigation/screen-searches';
@@ -11,7 +12,9 @@ import { useFilePulseEnabled, useLoadReadEnabled, useSessionListReadEnabled, use
 import {
   boardAgents,
   commandsToRead,
+  conversationAgentKey,
   EMPTY_RUNNING_MEMORY,
+  lastLeftOf,
   rememberLoad,
   runningSeen,
   stepStartsOf,
@@ -106,11 +109,11 @@ let keptSessions: { root: string | null; registry: SessionRegistry } = { root: n
  * A list the system `refused` ends no session, since it does not tell which still run: each keeps its number, and only
  * those that `agents` names are given.
  */
-function useSessionRegistry(root: string, agents: readonly RunningAgent[], { read, refused }: { read: boolean; refused: boolean }, nowMs: number, namesOn: boolean): readonly MonitorSession[] {
+function useSessionRegistry(root: string, agents: readonly RunningAgent[], worktrees: readonly WorktreeRow[], { read, refused }: { read: boolean; refused: boolean }, nowMs: number, namesOn: boolean): readonly MonitorSession[] {
   const [registry, setRegistry] = useState(() => (keptSessions.root === root ? keptSessions.registry : forgetSessions(keptSessions.registry)));
   const held = namesOn ? registry : withoutSessionNames(registry);
   const unseen = refused ? held.sessions.filter(session => session.endedAtMs === null && !agents.some(agent => agent.key === session.agent.key)).map(session => session.agent) : [];
-  const current = read ? registerSessions(held, [...agents, ...unseen], nowMs) : held;
+  const current = read ? registerSessions(held, [...agents, ...unseen], nowMs, lastLeftOf(worktrees)) : held;
   if (current !== registry) setRegistry(current);
   useEffect(() => {
     keptSessions = { root, registry: numbersOnly(current) };
@@ -199,6 +202,8 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
 
   const chatWaitMap = useSyncExternalStore(chatWaits.subscribe, chatWaits.read, chatWaits.readServer);
   const chatAsks = useMemo(() => waitsOf(chatWaitMap, vaultRoot), [chatWaitMap, vaultRoot]);
+  const turns = useSyncExternalStore(runningTurns.subscribe, runningTurns.read, runningTurns.read);
+  const stops = useMemo(() => new Map(turns.map(turn => [conversationAgentKey(turn.conversation), turn.stop])), [turns]);
   // NUL never occurs in a command, so a heredoc's own lines survive the round trip.
   const commandsKey = commandsToRead(chatAsks, [...sessionList.rows, ...sessionList.inTasks]).join('\0');
   const commands = useMemo(() => (commandsKey ? commandsKey.split('\0') : []), [commandsKey]);
@@ -207,8 +212,8 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   // While no session is read, a board is judged at the time of its read: minutes that nobody read make no agent quiet.
   const boardAtMs = sessionList.status === 'refused' && heldSinceMs !== null ? heldSinceMs : nowMs;
   const input = useMemo<RunningBoardInput>(
-    () => ({ nowMs: boardAtMs, worktrees, sessions: sessionList.rows, activity, pulse: pulseRecord, waits: chatAsks, commandReads, seen }),
-    [boardAtMs, worktrees, sessionList.rows, activity, pulseRecord, chatAsks, commandReads, seen],
+    () => ({ nowMs: boardAtMs, worktrees, sessions: sessionList.rows, activity, pulse: pulseRecord, waits: chatAsks, turns, commandReads, seen }),
+    [boardAtMs, worktrees, sessionList.rows, activity, pulseRecord, chatAsks, turns, commandReads, seen],
   );
   const inTasks = useTaskSessions(sessionList.inTasks, input, list && names);
   const [loadMemory, setLoadMemory] = useState(EMPTY_RUNNING_MEMORY);
@@ -218,7 +223,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   const { board, fresh } = useRunningBoard(input, loadMemory.hands, held && visible, list && names);
   const agents = useMemo(() => boardAgents(fresh), [fresh]);
   const processesUnread = whyProcessesUnread(snapshot);
-  const sessions = useSessionRegistry(root, agents, { read: snapshot !== null, refused: processesUnread !== null }, nowMs, list && names);
+  const sessions = useSessionRegistry(root, agents, worktrees, { read: snapshot !== null, refused: processesUnread !== null }, nowMs, list && names);
   const waits = useMemo(() => waitingSessions(sessions), [sessions]);
 
   // A request drawn in the list is answered there: the work card asking the same steps aside.
@@ -245,6 +250,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   }, []);
   const actions = useMemo<MonitorActions>(() => ({
     answers,
+    stops,
     claimFocus,
     onAnswer: (waitKey: string, choice: RunningChoice) => {
       const response = chatWaits.respond(waitKey, choice);
@@ -256,7 +262,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
     },
     onSeen: runningSeen.mark,
     hold: setHeld,
-  }), [answers, claimFocus, navigate, vaultRoot]);
+  }), [answers, stops, claimFocus, navigate, vaultRoot]);
 
   const map = useMemo(() => mapOfRepository(vaultRoot, codeFolder, worktrees.map(worktree => worktree.path)), [vaultRoot, codeFolder, worktrees]);
   const gitOpensHere = useMemo(() => isInMainCheckout(vaultRoot, worktrees), [vaultRoot, worktrees]);

@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: desktop
 date: 2026-12-24
-result: "not measured; 38 kinds of files had no answer for a newer version, and seven are left"
+result: "not measured; 38 kinds of files had no answer for a newer version, and three are left"
 ---
 
 # An older Atlas leaves the files of a newer one alone
@@ -28,8 +28,9 @@ written over it from memory.
 ## What it saved
 
 Not measured. When Atlas's files were first listed, 38 had no test with a newer version. With
-pull request #5056 seven were left, and [three reads](the-run-history-is-read-in-rust.md) later four are, each
-waiting for a named slice.
+pull request #5056 seven were left, and [three reads](the-run-history-is-read-in-rust.md) later four. With
+[the connected tools](the-connected-tools-are-read-and-changed-in-one-place.md) three are left, each waiting
+for a named slice.
 
 ## What we compared it with
 

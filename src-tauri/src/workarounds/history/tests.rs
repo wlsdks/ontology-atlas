@@ -53,13 +53,10 @@ impl Repository {
             _folder: folder,
             root,
         };
-        repository.git(&["init", "-q", "-b", "main"], None);
-        repository.git(&["config", "user.email", "test@example.invalid"], None);
-        repository.git(&["config", "user.name", "atlas test"], None);
-        repository.git(&["config", "commit.gpgsign", "false"], None);
+        test_git_settings::repository(&repository.root, &test_git_settings::TESTER);
         // A checkout writes each file as committed: with Windows's `core.autocrlf` a branch switch
         // or merge would leave CR LF texts on the disk, versions the count has not seen.
-        repository.git(&["config", "core.autocrlf", "false"], None);
+        test_git_settings::set(&repository.root, &[("core.autocrlf", "false")]);
         repository
     }
 
@@ -338,6 +335,62 @@ fn a_recount_and_each_week_classify_only_versions_not_seen_before() {
     let second = count();
     assert_eq!(CALLS.load(Ordering::SeqCst), 5);
     assert_eq!(first, second);
+}
+
+/// The state a file's text was read in stands for the text, so a write must always move it.
+#[cfg(unix)]
+#[test]
+fn a_second_count_reads_only_the_files_written_since() {
+    use crate::workarounds::count::source_disk;
+    use confined_files::SourceFiles;
+
+    let repository = Repository::new();
+    let folder = &repository.root;
+    repository.write("src/a.ts", &marks(1));
+    repository.write("src/b.ts", &marks(2));
+    let cache = CountCache::default();
+    let total = || {
+        let count = count_repository(
+            folder,
+            &library(),
+            &cache,
+            KeptWeeks::default(),
+            &marked,
+            wednesday(),
+            &|_| {},
+        );
+        count.unwrap().total
+    };
+    let is_known = |path: &str| {
+        let disk = source_disk(folder).unwrap();
+        disk.stamp(Path::new(path))
+            .and_then(|now| cache.findings_on_disk(folder, path, now))
+            .is_some()
+    };
+    assert_eq!(total(), 3);
+    assert!(
+        !is_known("src/a.ts"),
+        "a file just written may change again unseen"
+    );
+    std::thread::sleep(std::time::Duration::from_millis(2_100));
+    assert_eq!(total(), 3);
+    assert!(is_known("src/a.ts") && is_known("src/b.ts"));
+
+    // The same length and the old modification time: only the change time tells.
+    let file = folder.join("src/a.ts");
+    let modified = std::fs::metadata(&file).unwrap().modified().unwrap();
+    let hidden = marks(1).replace("WORKAROUND", "workaround");
+    std::fs::write(&file, hidden).unwrap();
+    let written = std::fs::File::options().write(true).open(&file).unwrap();
+    written.set_modified(modified).unwrap();
+    assert!(!is_known("src/a.ts") && is_known("src/b.ts"));
+    assert_eq!(total(), 2);
+
+    // The same files, now reached through a link that leaves the repository.
+    let outside = Repository::new();
+    std::fs::rename(folder.join("src"), outside.root.join("src")).unwrap();
+    std::os::unix::fs::symlink(outside.root.join("src"), folder.join("src")).unwrap();
+    assert!(!is_known("src/b.ts"));
 }
 
 #[test]

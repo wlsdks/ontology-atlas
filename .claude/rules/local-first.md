@@ -21,6 +21,7 @@
    - a started work's worktree, beside its repository, and its branch, until
      the person removes them;
    - a fix's worktree and `atlas/fix-*` branch until Discard or Remove;
+   - the act log: what each press changed;
    - what `surface-exceptions.md` names.
 4. **Single-person first.** One person's folder before any team.
 

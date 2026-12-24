@@ -3,6 +3,11 @@
 
 use super::hooks::wait_for;
 use super::*;
+use crate::git::repo::find_repo_root;
+use crate::git::repository_commit::running::{Doing, Part};
+use crate::git::test_support::Scratch;
+use crate::git::test_support::presses::a_turn;
+use tauri::async_runtime::block_on;
 
 pub(super) fn an_edit_and_a_new_file(label: &str) -> Planted {
     let planted = Planted::with_a_name(label, &[("a.txt", "one\n"), ("b.txt", "one\n")]);
@@ -106,7 +111,7 @@ pub(super) fn press_and_stop(planted: &Planted, shown: Vec<FileChosen>, ready: &
     std::thread::scope(|scope| {
         scope.spawn(|| {
             wait_for(&ready);
-            assert_eq!(git_commit_stop(vault), Ok(true));
+            assert_eq!(block_on(git_commit_stop(vault)), Ok(true));
         });
         planted.press(shown)
     })
@@ -116,14 +121,14 @@ pub(super) fn press_and_stop(planted: &Planted, shown: Vec<FileChosen>, ready: &
 fn a_commit_stopped_in_a_hook_is_not_made_and_the_hook_ends() {
     let planted = an_edit_and_a_new_file("commit-stopped");
     let shown = planted.shown(&["a.txt", "new.txt"]);
-    planted.hook("pre-commit", "echo $$ > .git/hook-pid; exec sleep 600");
+    planted.hook("pre-commit", "echo $$ > .git/hook-pid; exec sleep 60");
     let before = planted.records();
     let answer = press_and_stop(&planted, shown, ".git/hook-pid");
     assert_eq!(answer, json!({ "state": "stopped", "stillStaged": [] }));
     assert_eq!(planted.records(), before);
     git_works_on(&planted);
     assert_eq!(
-        git_commit_stop(planted.vault()),
+        block_on(git_commit_stop(planted.vault())),
         Ok(false),
         "nothing runs any more"
     );
@@ -133,7 +138,7 @@ fn a_commit_stopped_in_a_hook_is_not_made_and_the_hook_ends() {
 fn a_commit_stopped_after_it_was_made_says_that_it_stands() {
     let planted = an_edit_and_a_new_file("commit-stopped-late");
     let shown = planted.shown(&["a.txt", "new.txt"]);
-    planted.hook("post-commit", "echo $$ > .git/hook-pid; exec sleep 600");
+    planted.hook("post-commit", "echo $$ > .git/hook-pid; exec sleep 60");
     let answer = press_and_stop(&planted, shown, ".git/hook-pid");
     assert_eq!(answer["state"], "committed", "{answer}");
     assert_eq!(answer["stopped"], true);
@@ -147,41 +152,41 @@ fn a_commit_stopped_after_it_was_made_says_that_it_stands() {
 fn a_second_press_while_one_runs_makes_no_second_commit() {
     let planted = an_edit_and_a_new_file("commit-twice");
     let shown = planted.shown(&["a.txt"]);
-    let hook = "touch .git/hook-runs; while [ ! -e .git/go-on ]; do sleep 0.02; done";
-    planted.hook("pre-commit", hook);
+    let hook = format!("touch .git/hook-runs; {}", Scratch::until(".git/go-on"));
+    planted.hook("pre-commit", &hook);
     let (work, vault) = (planted.work.as_path(), planted.vault());
     let (first, second) = std::thread::scope(|scope| {
         let second = scope.spawn(|| {
             wait_for(&work.join(".git/hook-runs"));
-            let second = press_in(vault, Some("main"), "again", shown.clone());
+            press_in(vault, Some("main"), "again", shown.clone())
+        });
+        scope.spawn(|| {
+            wait_for(&work.join(".git/hook-runs"));
             fs::write(work.join(".git/go-on"), "").unwrap();
-            second
         });
         let first = planted.press(shown.clone());
         (first, second.join().unwrap())
     });
     assert_only_what_was_chosen(&planted, &first, 1);
-    assert_eq!(second["state"], "locked");
+    assert_eq!(second, json!({ "state": "changed", "paths": ["a.txt"] }));
     assert_eq!(planted.git(&["rev-list", "--count", "HEAD"]), "2");
 }
 
-/// Git itself holds a second one back by now, but Stop has to reach the first all the same.
 #[test]
-fn stop_still_ends_the_first_commit_after_a_second_press() {
-    let planted = an_edit_and_a_new_file("commit-twice-stopped");
+fn stop_ends_a_commit_that_still_waits_for_its_turn() {
+    let planted = an_edit_and_a_new_file("commit-stopped-in-line");
     let shown = planted.shown(&["a.txt"]);
-    planted.hook("pre-commit", "touch .git/hook-runs; exec sleep 20");
-    let (work, vault) = (planted.work.as_path(), planted.vault());
-    let first = std::thread::scope(|scope| {
-        scope.spawn(|| {
-            wait_for(&work.join(".git/hook-runs"));
-            let second = press_in(vault.clone(), Some("main"), "again", shown.clone());
-            assert_eq!(second["state"], "locked");
-            assert_eq!(git_commit_stop(vault.clone()), Ok(true));
-        });
-        planted.press(shown.clone())
-    });
-    assert_eq!(first, json!({ "state": "stopped", "stillStaged": [] }));
+    let before = planted.records();
+    let waiting = Running::start(
+        Doing::Commit,
+        Part::Work,
+        find_repo_root(&planted.work).unwrap().unwrap(),
+    );
+    assert_eq!(block_on(git_commit_stop(planted.vault())), Ok(true));
+    let written = ("Say what changed", None);
+    let answer = commit_chosen(&a_turn(), &waiting, written, Some("main"), &shown);
+    assert_eq!(answer, Ok(stopped(Vec::new())));
+    assert_eq!(planted.records(), before);
 }
 
 /// The first of two names is known by the time Git fails at the second.

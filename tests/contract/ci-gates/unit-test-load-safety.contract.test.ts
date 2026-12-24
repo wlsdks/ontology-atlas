@@ -4,6 +4,7 @@ import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
+import { everyNode as walkNodes } from "../../helpers/parsed-source";
 import { repositoryFiles } from "../../helpers/repository-files";
 import { MAY_WALK, verdictOn, walksIn } from "./repository-walks";
 
@@ -43,15 +44,18 @@ const TEST_ROOTS: ReadonlyArray<readonly [string, RegExp]> = [
 ];
 const PERF_FILE = /\.perf\.test\.(?:tsx?|mjs)$/;
 
-const TEST_FILES = TEST_ROOTS.flatMap(([root, testFile]) => repositoryFiles(root).filter((path) => testFile.test(path) && !PERF_FILE.test(path))).sort();
+/* Git is asked once, for all three lists below. */
+const FILES = repositoryFiles([...TEST_ROOTS.map(([root]) => root), "tests", "package.json", ":(glob)*/package.json", ":(glob)**/Cargo.lock"]);
+
+const TEST_FILES = FILES.filter((path) => TEST_ROOTS.some(([root, testFile]) => path.startsWith(`${root}/`) && testFile.test(path)) && !PERF_FILE.test(path));
 
 /** Every file whose walk runs in a test: the above, the measurements, the browser specs and what they share. */
-const WALKERS = [...new Set([...TEST_FILES, ...repositoryFiles(["src", "tests"]).filter((path) => PERF_FILE.test(path) || /^tests\/(?!fixtures\/).*\.(?:ts|mjs)$/.test(path))])];
+const WALKERS = [...new Set([...TEST_FILES, ...FILES.filter((path) => /^(?:src|tests)\//.test(path) && PERF_FILE.test(path) || /^tests\/(?!fixtures\/).*\.(?:ts|mjs)$/.test(path))])];
 
 /** What the computer builds or installs inside the repository: beside each package and the Rust workspace. */
 const OUTPUTS = [
-  ...repositoryFiles(["package.json", ":(glob)*/package.json"]).map((path) => path.replace("package.json", "node_modules")),
-  ...repositoryFiles(":(glob)**/Cargo.lock").map((path) => path.replace("Cargo.lock", "target")),
+  ...FILES.filter((path) => /^(?:[^/]+\/)?package\.json$/.test(path)).map((path) => path.replace("package.json", "node_modules")),
+  ...FILES.filter((path) => /(?:^|\/)Cargo\.lock$/.test(path)).map((path) => path.replace("Cargo.lock", "target")),
 ];
 
 export interface Finding {
@@ -78,14 +82,6 @@ function finding(path: string, file: ts.SourceFile, node: ts.Node): Finding {
     line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1,
     text: node.getText(file).replace(/\s+/g, " ").slice(0, 120),
   };
-}
-
-function walkNodes(file: ts.SourceFile, visit: (node: ts.Node) => void) {
-  const step = (node: ts.Node) => {
-    visit(node);
-    ts.forEachChild(node, step);
-  };
-  step(file);
 }
 
 /** `new Date()` with no argument: the clock's present moment, not a fixture's date. */
@@ -265,7 +261,7 @@ function endsOnAbort(call: ts.CallExpression, file: ts.SourceFile): boolean {
  * `setTimeout(n)` that no abort signal ends. Exempt where the clock is fake (`fakedAt`).
  */
 export function realSleeps(path: string, text: string): Finding[] {
-  if (!/setTimeout/.test(text)) return [];
+  if (!/setTimeout/.test(text) || !/\bPromise\b|timers\/promises/.test(text)) return [];
   const file = parse(path, text);
   const { sleeps: sleepNames, modules } = promiseTimerNames(file);
   const out: Finding[] = [];
@@ -341,7 +337,7 @@ const CONDITION_WAIT = /^(?:waitFor|waitUntil|poll|find(?:All)?By\w+)$/;
 
 /** A condition wait (`waitFor`, `vi.waitUntil`, `findBy*`, `expect.poll`) given its own `timeout`. */
 export function ownWaitLimits(path: string, text: string): Finding[] {
-  if (!/timeout/.test(text)) return [];
+  if (!/timeout/.test(text) || !/waitFor|waitUntil|poll|find(?:All)?By/.test(text)) return [];
   const file = parse(path, text);
   const out: Finding[] = [];
   walkNodes(file, (node) => {

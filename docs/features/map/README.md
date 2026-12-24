@@ -81,7 +81,11 @@ ranked places or fewer the strip is the lens's content.
 with the ready coding agent. Atlas makes a worktree in its own data folder on a
 new branch `atlas/fix-<shape>-<place>` from the checked-out commit, so the
 checkout's status stays as it was, and opens the agent dock there with its
-brief; what the agent may do there without a card is in
+brief: the place, each workaround of that shape the commit holds there, and what
+counts as fixed. A place whose workarounds stand only in changes that are not
+committed starts no fix, and says so. **Stop** ends the turn that runs, or takes
+back a brief no turn has taken, and leaves **Discard the fix**; during the check it
+leaves **Check again** too. **Show the running fix** opens its conversation. What the agent may do there without a card is in
 [the agent panel](agent-panel.md#fix-sessions-2026-12-20-desktop-app-only).
 When the turn ends Atlas recounts the worktree, and a second, fresh
 conversation runs the checks the fix added on the old code and on the new and
@@ -91,12 +95,30 @@ result then shows the count before and after, strikes the removed lines and
 waits for the merge, since the map counts the checkout. Otherwise it names why
 (nothing removed, no check, a check that passes on the old code or fails on the
 new, a new workaround) and offers **Send this back** to the same conversation.
+After a restart that conversation is gone: a new one gets the whole task again and
+then the reason.
 Once the removed lines leave the checked-out files (merge, squash or rebase),
-the counts step down once and **Remove the worktree** is offered. **Discard the
-fix** deletes the worktree and branch after a confirmation. Results live only
+the counts step down once and **Delete the worktree and branch** is offered. It
+and **Discard the fix** ask the same question first: how much of each kind would
+be lost, that it cannot be undone, and then each by name. It counts commits on no
+other branch (a stash is no branch), commits made there that are on no branch any
+more, files not committed (new ones first, and those Git was told not to look
+at), what Atlas left out of the fix, what Git ignores, and what the check of the
+fix changed. Files already gone that a commit still has are counted apart. Atlas then
+ends the fix's conversations, looks once more, and deletes the worktree and last
+its branch. If anything changed since the question it deletes nothing; what is
+saved while it deletes stays, with the branch, and is said. It keeps a worktree
+that is locked, that holds another repository or an unfinished Git operation, or
+whose branch is in use elsewhere, and says why. If Atlas closed while it was
+starting a fix, the place says that no agent worked on it, and offers to delete what
+was written so far; the place can be fixed again meanwhile.
+The worktree of an agent that ended before it took the brief goes unasked, and
+only while it holds nothing. Results live only
 while Atlas runs: after a restart a fix is found again from Git and reads "Not
-counted yet" with **Check again**. A worktree moved or deleted by hand is
-reported and nothing else is deleted. Where a fix lives:
+counted yet" with **Check again** and **Discard the fix**. A fix reads as running only
+while this Atlas runs it. A worktree moved or deleted by hand, or one
+Atlas had begun to delete as it stopped, is reported with **Delete what is
+left**. Where a fix lives:
 [`ARCHITECTURE.md`](../../ARCHITECTURE.md#workarounds-lens-and-fix-worktrees-installed-app).
 
 ### Find what the ontology misses

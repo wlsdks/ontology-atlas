@@ -26,7 +26,7 @@ const placeOf = (id: string): WorktreeRow => ({
  */
 export function useTaskSessions(rows: readonly AgentSessionRow[], { nowMs, commandReads, seen }: Pick<RunningBoardInput, 'nowMs' | 'commandReads' | 'seen'>, namesOn: boolean): TaskSessions {
   const input = useMemo<RunningBoardInput>(
-    () => ({ nowMs, commandReads, seen, sessions: rows, worktrees: [...new Set(rows.map(row => row.worktreeId))].map(placeOf), activity: NO_ACTIVITY, pulse: null, waits: [] }),
+    () => ({ nowMs, commandReads, seen, sessions: rows, worktrees: [...new Set(rows.map(row => row.worktreeId))].map(placeOf), activity: NO_ACTIVITY, pulse: null, waits: [], turns: [] }),
     [nowMs, commandReads, seen, rows],
   );
   const { board } = useRunningBoard(input, NO_HANDS, false, namesOn);

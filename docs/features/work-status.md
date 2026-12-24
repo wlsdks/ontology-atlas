@@ -239,6 +239,13 @@ count. Past five sessions a row is two lines with a count.
 - **quiet**: no sign for ten minutes (a step, its programs' CPU, or a file change
   when it is alone in its worktree), or the running command's programs gone for
   two minutes. An agent whose steps are not read is not called quiet for its age.
+  One that has not worked in the worktree for 90 seconds, whose program runs on and
+  which left files not committed, is quiet since it was last seen there.
+- **ended**: a whole list of this computer's programs no longer names it and it left
+  files not committed. The row says when it was last seen at work, also when it ended
+  while another page was open, and goes once it is opened or nothing is left to
+  commit. A list that was late or refused ends nobody. Atlas remembers who left in
+  memory, the last 64, since it started.
 - **finished**: it lists the files it left; opening the row makes it idle.
 
 No row moves, enters or grows while the pointer or focus is in the list, and for
@@ -340,16 +347,20 @@ stops, that the session goes on and may start it again, its running step and the
 memory when read, with the focus on Cancel; a press in its first half second does
 nothing. Yes is sent once, for the server the question was drawn from: Atlas
 looks again, sends one `SIGTERM` when nothing about it changed, one port more or
-fewer included, and else says that nothing was stopped. The row then says
-stopped, still running (anything of this account still listens on one of its
-ports), or started again, for 60 seconds. When the server ended and the system
+fewer included, and else says that nothing was stopped and why. A server that shares a
+port with another of its session has no Stop. After 5 seconds the row says one of these, for
+60 seconds, and names only the ports still held: stopped; still running; still running with its
+port closed, as a server that waits for its last visitor, with its memory; stopped while another
+program uses the port; or started again, by one that did not listen there before. Memory below
+0.1 GB is left out. When the server ended and the system
 then refused its list of processes, the row says that it ended and that Atlas
 could not check whether something it started still uses the port. When the system refused
 every such list after the signal, the row says that Atlas asked the server to stop and could
 not check whether it did, until a sample that began later lists the server or 60 seconds
 pass. When only the later ones were refused, the last one answered counts. Hiding the page
-closes the question. Each stop adds a line to `<app data>/server-stop.log`: time,
-ports, kind and result, no path or name, the last 1,000. Why:
+closes the question. Each stop is a line in `<app data>/acts.log`, written before the signal:
+time, program, up to eight ports, the repository's mark and the result, no path. The `server-stop.log` of an older
+Atlas stays on disk unread. Why:
 [the decision](../records/decisions/2026-12-22-ports-and-programs-outside-sessions-e161d909-8221-4ae8-8873-0b795a8863bf.md).
 
 ## Worktrees
@@ -358,8 +369,8 @@ Unfinished (files not committed, or commits not merged), No changes, and Merged.
 A line gives the branch, its sessions, the files not committed as a count and a
 square each with the newest brightest, or its commits, then how far it is behind
 and its last commit, and how old the read is.
-**Clean up merged** stands at Merged, and reads **Find merged** while Git knows of
-none, since the press asks origin first; the Git screen's Ontology tab leads here when a
+**Clean up merged** stands at Merged with no count, since the press asks origin first and
+can find more, a branch without a worktree among them; the question counts what goes. The Git screen's Ontology tab leads here when a
 worktree is merged. A pair of branches that collides shows as **1 conflict**, a
 link that opens Harness › Conflicts, while the repository is the one Harness reads.
 Until it is opened, a dot on the Worktrees tab says so from every other tab.
@@ -385,7 +396,9 @@ Settings › Monitor has the same switches.
 
 A session list that could not be read says why there: Claude Code was not found
 in the three folders, did not answer within five seconds, ended with an error, or
-printed a form Atlas does not know. Limits: Claude Code only and macOS only; a
+printed a form Atlas does not know. Until a list is read again, each session keeps
+the last thing it said of itself, so one that waits for you still waits: for ten
+minutes at most, and no longer than until it uses a tool. Limits: Claude Code only and macOS only; a
 session missing from the list is not counted or named.
 
 ## Steps and file names
@@ -527,28 +540,44 @@ base's own line), has uncommitted or untracked
 changes, a live lock, any of the person's processes working inside (an idle
 terminal shell included), a folder outside the repository folder, an
 `origin/<branch>` with commits it lacks, a nested `.git`, a secret name, or an
-ignored path the main checkout does not also have, ignored, at the same place.
+ignored path the main checkout does not also have, ignored, at the same place. It keeps one
+that holds another worktree or a `.git` at any depth, one with a secret name at any depth of an ignored folder (`node_modules` and a build cache
+marked with `CACHEDIR.TAG` aside), one with more ignored files than it
+looks through (a million entries) or a folder it cannot read, one with a submodule, which Git refuses to remove, and a
+worktree and its branch while a rebase, merge, pick, revert, `git am` or bisect is unfinished.
 A failed fetch judges from the last fetched `origin/<base>` and says when that
 was; a repository without `origin` judges from the local base. Every worktree has
 an answer: what is not removed is named with why, the main checkout and one whose
-folder is gone included; a branch without a worktree that never moved is left out.
+folder is gone included; a branch without a worktree that never moved is left out. A
+branch Put back made is left alone, with its worktree, until it moves, and its row says
+so; Git keeps no such mark for a detached worktree, which reads as having no commit of
+its own.
 
 The cleanup dialog opens in the centre. Only the first press on this Mac shows
-the plan with **Remove N** and Cancel (Cancel holds the focus); the plan lasts
-ten minutes. Later presses remove at once, one item at a time, oldest last
-commit first, on a thread of their own with each step sent over a channel.
-Before each act Rust writes a line (time, action, branch, head sha, result; no
-path; the last 1,000 in `<app data>/workshop-cleanup.log`), reads the item
-again (a change keeps it as `kept.changed`), unlocks a stale lock, runs
+the plan with **Remove N** and Cancel (Cancel holds the focus), and each press after a
+cleanup of this repository that Atlas closed on (or of a branch of that name in a folder that may have been moved), until its Remove or the row's Dismiss
+in Needs you; the plan lasts ten minutes. Other presses remove at once, one item at a time, oldest last
+commit first, and each step reaches the page as it happens. Cleaning up and Put back
+are acts of the door ([acts](../architecture/acts.md)): before each item Rust writes a line
+(time, branch or the last name of a detached worktree's folder, head sha, number of
+worktrees, the repository's mark; no path) in `<app data>/acts.log` and its
+result after, and an item whose line cannot be written is not touched. It reads the item
+again (a change keeps it as `kept.changed`), once more right before Git deletes it, unlocks a stale lock, runs
 `git worktree remove` without `--force`, and deletes the branch only while it
 still points at the checked sha; no branch on origin is deleted. Rows read
 Waiting, Removing… and Removed · sha; the removing row wears the run-stage
 pulse, still under Reduce Motion, and the count and the time left (from the
 items that finished) count up. **Hide** closes the dialog and the button reads
-`cleanup.header.running`; pressing it reopens the dialog. At the end the dialog
-shows the disk space this disk gained, every kept item by name under its reason,
-and **Put back**, which recreates each branch at its sha and each worktree at
-its path until **Close**; a name taken meanwhile is skipped and named. Ignored
+`cleanup.header.running`, then `cleanup.header.done`; pressing it reopens the dialog
+with the run or its result, never a second removal. When Atlas cannot tell whether an item
+was removed, or the answer of the press was lost, its row says so and names the folder to
+look at; the next removal starts from a new plan. An item that was not removed says why.
+At the end the dialog shows the disk space this disk gained, every kept item by name under
+its reason, and **Put back**, which recreates each branch at its sha and each worktree at
+its path, with the branch's own settings. An item comes back whole, or in part (its folder's
+place is taken, or Git stopped at the folder or the settings), and Put back is offered again until every item is
+whole or the dialog is closed with **Close**. Once anything came back, the title and
+the line under it say how much is back, and the disk space is no longer claimed. Ignored
 build folders are not put back. Removing a worktree with a 5.1 GB `target`
 took 1.6 s on this Mac. Spec:
 [one-press cleanup](../specs/2026-12-20-workshop-one-press-cleanup.md).

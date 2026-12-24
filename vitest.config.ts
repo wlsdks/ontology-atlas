@@ -5,7 +5,7 @@ import { parseCLI } from 'vitest/node';
 
 import { shareOfMachine } from './scripts/lib/heavy-slots.mjs';
 import { PAGE_RISKS, SHARED_CONTEXT_RISKS, filesWith } from './scripts/ci/vitest-isolation.mjs';
-import { DurationShardSequencer, VitestTimingsReporter } from './scripts/ci/vitest-shard-sequencer.mjs';
+import { DurationShardSequencer, VitestFailedFilesReporter, VitestTimingsReporter } from './scripts/ci/vitest-shard-sequencer.mjs';
 import viteConfig from './vite.config.ts';
 
 // Only these contract files render components; source/parser guards need no DOM.
@@ -48,6 +48,15 @@ const measures = Boolean(process.env.CI) || cli.filter.some((name) => name.inclu
  */
 process.env.TZ = 'UTC';
 
+/*
+ * A hang detector, not a budget: the 5,000 ms default has no headroom on starved runners. One value
+ * for every invocation including CI; no test narrows it, and product timing claims belong in a
+ * measured budget (`.claude/rules/testing.md`). What runs at once shares the cores, so a CI machine
+ * with several lanes and `pnpm tests:repeat-changed` stretch it by their number. A hook that prepares
+ * a file's tests may take as long as one of them.
+ */
+const HANG_LIMIT = 30_000 * (Number(process.env.ATLAS_RUNS_AT_ONCE) || 1);
+
 // The Vite config supplies the transform, the path aliases and the build's variables, so a test reads the code as the build does.
 export default defineConfig((env) => mergeConfig(viteConfig(env), {
   test: {
@@ -56,19 +65,17 @@ export default defineConfig((env) => mergeConfig(viteConfig(env), {
     globals: true,
     // Vitest reads this from the root alone: a `jsdom` worker whose heap passes it makes way for a new one.
     vmMemoryLimit: '1GB',
-    /*
-     * A hang detector, not a budget: the 5,000 ms default has no headroom on starved runners. One value
-     * for every invocation including CI; no test narrows it, and product timing claims belong in a
-     * measured budget (`.claude/rules/testing.md`). What runs at once shares the cores, so a CI machine
-     * with several lanes and `pnpm tests:repeat-changed` stretch it by their number.
-     */
-    testTimeout: 30_000 * (Number(process.env.ATLAS_RUNS_AT_ONCE) || 1),
+    testTimeout: HANG_LIMIT,
+    hookTimeout: HANG_LIMIT,
     // `--shard` splits by measured seconds (`scripts/data/vitest-file-durations.json`), not count.
     sequence: { sequencer: DurationShardSequencer },
-    // CI sets the file to collect per-file costs for the next rebalance (`pnpm unit:durations`).
-    ...(process.env.VITEST_TIMINGS_FILE
-      ? { reporters: ['default', new VitestTimingsReporter()] }
-      : {}),
+    // CI sets the first to collect per-file costs for the next rebalance (`pnpm unit:durations`), and
+    // `scripts/ci/failed-once.mjs` the second to learn which files failed.
+    reporters: [
+      'default',
+      ...(process.env.VITEST_TIMINGS_FILE ? [new VitestTimingsReporter()] : []),
+      ...(process.env.VITEST_FAILED_FILE ? [new VitestFailedFilesReporter()] : []),
+    ],
     // Composes messages/<locale>.json from its parts before any test imports it.
     globalSetup: ['./scripts/i18n/build-messages.mjs', './scripts/packaging/site-data.global-setup.mjs'],
     projects: [

@@ -15,8 +15,6 @@ const WORKSPACE = path.join(process.cwd(), 'src-tauri');
 
 /** Public only for tests, each with what it lets them do; an entry goes when shipped code reads it or its item does. */
 const FOR_TESTS: Record<string, string> = {
-  'act-door: with_door': 'an act of a test passes a door of its own; the app passes one when its first act is listed (S10, slice B)',
-  'act-door: with_log_in': 'the door of a test keeps its log in a folder of the test; the app names its own folder in slice B of S10',
   'automation-flow: write_automation': 'the automation editor of a draft spec writes the file with it (docs/specs/2026-12-05-block-automations.md)',
   'confined-files: check_current_text': 'the rule of a changed text, which the planted writes hold to real files',
   'confined-files: check_modified_time': 'the rule of a changed time, which the planted writes hold to its millisecond',
@@ -48,7 +46,7 @@ const FOR_TESTS: Record<string, string> = {
   'turn-engine: SessionRows': 'the answer to session/list, held to the goldens until the protocol runner reads it (S16)',
   'turn-engine: TurnEnded': 'the answer to session/prompt, held to the goldens until the protocol runner reads it (S16)',
   'turn-engine: takes_system_prompt': 'what an agent says of itself, held to the goldens until the protocol runner reads it (S16)',
-  'test-git-settings: TESTER': 'who commits in the plain repository that a test makes; the crate is only ever a dev-dependency',
+  'test-git-settings: forget_addresses': 'takes the addresses out of a made repository before a test copies it to another place; the crate is only ever a dev-dependency',
   'vault-document: body_reads': 'counts the bodies read, so a test holds that a query opens none',
 };
 

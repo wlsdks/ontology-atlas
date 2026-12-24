@@ -29,18 +29,21 @@ const consequenceKeyOf = (row: ForYouAskRow) => (row.command === null ? 'then' :
  */
 export function AskStage({ row, onOpen, requests }: { row: ForYouAskRow; onOpen: (row: ForYouRow) => void; requests: RequestAnswers }) {
   const t = useTranslations('forYou');
-  const subject = row.command ?? row.path ?? row.target;
+  const { card } = row;
+  const subject = row.command ?? row.path ?? (card?.files.join('\n') || row.target);
+  const decide = card && !card.isWhole ? t('decide.changes', { count: card.changes }) : card && card.files.length > 1 ? t('decide.files', { count: card.files.length }) : t(`decide.${row.action}`);
   const there = row.answer === 'there';
   const does = consequenceKeyOf(row);
   const folder = row.cwd ? <span title={row.cwd} className="font-mono">{displayFolderPath(row.cwd)}</span> : t('ask.folderUnsaid');
   const runsIn = row.action === 'execute' ? folder : undefined;
   const facts: Fact[] = [
     ...(runsIn && !subject ? [{ id: 'folder', label: t('fact.folder'), value: runsIn }] : []),
+    ...(card && !card.isWhole ? [{ id: 'files', label: t('fact.files'), value: t('ask.filesUnsaid') }] : []),
     ...(row.request ? [{ id: 'task', label: t('fact.task'), value: row.request }] : []),
     ...(there
       ? [
-          { id: 'allow', label: t('consequence.allow.when'), value: t(`consequence.allow.${does}`, { agent: row.agent }) },
-          { id: 'reject', label: t('consequence.reject.when'), value: t(`consequence.reject.${does}`, { agent: row.agent }) },
+          { id: 'allow', label: t(card ? 'consequence.apply.when' : 'consequence.allow.when'), value: t(card ? 'consequence.apply.then' : `consequence.allow.${does}`, { agent: row.agent }) },
+          { id: 'reject', label: t(card ? 'consequence.cancel.when' : 'consequence.reject.when'), value: t(card ? 'consequence.cancel.then' : `consequence.reject.${does}`, { agent: row.agent }) },
         ]
       : []),
   ];
@@ -61,7 +64,7 @@ export function AskStage({ row, onOpen, requests }: { row: ForYouAskRow; onOpen:
           <StopClock since={row.since} />
         </StageHead>
       }
-      ask={t(`decide.${row.action}`)}
+      ask={decide}
       about={subject ? (
         <StageInset label={runsIn}>
           <p className={cn('flex font-mono text-title leading-title', PRIMARY)}>
@@ -80,7 +83,7 @@ export function AskStage({ row, onOpen, requests }: { row: ForYouAskRow; onOpen:
               </Button>
             }
           >
-            {t(row.command === null ? 'askInCard' : 'askNotWhole')}
+            {t(card ? 'applyInCard' : row.command === null ? 'askInCard' : 'askNotWhole')}
           </StageAct>
         ) : (
           <Answers row={row} requests={requests} />

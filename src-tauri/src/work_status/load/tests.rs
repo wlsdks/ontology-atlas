@@ -3,7 +3,6 @@ use std::time::{Duration, Instant};
 
 use super::attribute::ToolGroup;
 use super::fake_mac::{ATLAS_PID, FakeMac, MIB, sample};
-use super::offers::Offers;
 use super::{Asked, LoadAnswer, LoadRead, LoadStatus, MAX_SESSION_PIDS, Pressure, joined};
 use machine_calls::resources::CpuTicks;
 use machine_facts::AgentTool;
@@ -38,7 +37,6 @@ fn sessions_sent(mac: &mut FakeMac, acp_pids: &[u32], sent: &[u32]) -> LoadRead 
         mac,
         Asked::new(&worktrees(), acp_pids, sent),
         None,
-        &mut Offers::default(),
         Instant::now(),
     )
     .expect("a sample")
@@ -183,7 +181,6 @@ fn the_second_sample_gives_cores_and_a_rate_after_a_pause_is_withheld() {
         &mut mac,
         Asked::new(&worktrees(), &[], &[AGENT]),
         None,
-        &mut Offers::default(),
         start,
     )
     .expect("first");
@@ -203,7 +200,6 @@ fn the_second_sample_gives_cores_and_a_rate_after_a_pause_is_withheld() {
         &mut mac,
         Asked::new(&worktrees(), &[], &[AGENT]),
         Some(&first),
-        &mut Offers::default(),
         later,
     )
     .expect("second");
@@ -215,7 +211,6 @@ fn the_second_sample_gives_cores_and_a_rate_after_a_pause_is_withheld() {
         &mut mac,
         Asked::new(&worktrees(), &[], &[AGENT]),
         Some(&first),
-        &mut Offers::default(),
         paused,
     )
     .expect("third");
@@ -247,7 +242,6 @@ fn no_gpu_figure_leaves_the_rest_and_a_failed_read_fails_the_sample_only() {
                 &mut mac,
                 Asked::new(&worktrees(), &[], &[]),
                 None,
-                &mut Offers::default(),
                 Instant::now(),
             )
             .is_err()
@@ -349,7 +343,6 @@ mod on_this_mac {
 
     use super::super::Asked;
     use super::super::attribute::SessionLoad;
-    use super::super::offers::Offers;
     use super::super::stand_ins::read_of;
     use super::{MIB, PLANTED};
     use machine_calls::one_tree::OneTree;
@@ -480,7 +473,6 @@ mod on_this_mac {
                     keeps_beside: |process| process.name == "sleep",
                 },
                 Asked::new(&worktrees, &[], &[session]),
-                &mut Offers::default(),
             )
             .expect("this Mac");
             let enough = read
@@ -543,18 +535,13 @@ fn another_ask_of_the_same_reading_gets_its_own_sessions_and_the_same_rate() {
     let mut mac = FakeMac::with_cpu();
     agent_tree(&mut mac);
     mac.add(30, 1, "codex", Some(AgentTool::Codex), "/other", 200);
-    let mut offers = Offers::default();
     let start = Instant::now();
     let of_a = Asked::new(&[], &[], &[AGENT]);
-    let (_, first) = sample(&mut mac, of_a, None, &mut offers, start).expect("first");
+    let (_, first) = sample(&mut mac, of_a, None, start).expect("first");
     mac.usage.get_mut(&30).expect("its usage").cpu_ns += 2_500_000_000;
     let later = start + Duration::from_secs(5);
-    let (_, second) = sample(&mut mac, of_a, Some(&first), &mut offers, later).expect("second");
-    let of_b = Asked {
-        root: Path::new("/other"),
-        ..Asked::new(&[], &[], &[30])
-    };
-    let read = joined(&second.load, of_b, &mut offers, later);
+    let (_, second) = sample(&mut mac, of_a, Some(&first), later).expect("second");
+    let read = joined(&second.load, Asked::new(&[], &[], &[30]));
     let pids: Vec<u32> = read.sessions.keys().copied().collect();
     assert_eq!(pids, [30]);
     assert_eq!(
@@ -562,69 +549,6 @@ fn another_ask_of_the_same_reading_gets_its_own_sessions_and_the_same_rate() {
         Some(0.5),
         "the first figure of another repository had no rate"
     );
-}
-
-/// A dev server under a session the page sent: agent 20 > zsh 21 > node 22 on port 5173.
-fn dev_server() -> FakeMac {
-    let mut mac = FakeMac::with_cpu();
-    mac.add(20, 1, "2.1.330", Some(AgentTool::ClaudeCode), "/repo", 300);
-    mac.add(21, 20, "zsh", None, "/repo", 1);
-    mac.add(22, 21, "node", None, "/repo", 200);
-    mac.ports.insert(22, vec![5173]);
-    mac
-}
-
-fn offered(mac: &mut FakeMac, root: &str, offers: &mut Offers, now: Instant) -> u64 {
-    let worktrees = worktrees();
-    let asked = Asked {
-        root: Path::new(root),
-        ..Asked::new(&worktrees, &[], &[20])
-    };
-    let read = sample(mac, asked, None, offers, now).expect("a sample").0;
-    let ports = read.ports.expect("the ports");
-    let [row] = ports.as_slice() else {
-        panic!("one row, not {}", ports.len())
-    };
-    row.stop.expect("a server that may be stopped").id
-}
-
-/// The question was drawn from the first sample. Three samples later the port is held by another
-/// server, in the same row: the first number still names the first process.
-#[test]
-fn a_yes_three_samples_later_names_the_process_its_question_named() {
-    let mut mac = dev_server();
-    let mut offers = Offers::default();
-    let start = Instant::now();
-    let mut ask = |mac: &mut FakeMac, sample: u32| {
-        let at = start + Duration::from_secs(5) * sample;
-        offered(mac, "/repo", &mut offers, at)
-    };
-    let asked_about = ask(&mut mac, 0);
-    assert_eq!(ask(&mut mac, 1), asked_about);
-    mac.end(22);
-    mac.add(23, 21, "node", None, "/repo", 90);
-    mac.ports.insert(23, vec![5173]);
-    let of_the_next_server = ask(&mut mac, 2);
-    assert_ne!(of_the_next_server, asked_about);
-    assert_eq!(ask(&mut mac, 3), of_the_next_server);
-
-    let now = start + Duration::from_secs(16);
-    let named = |id| Some(offers.find(Path::new("/repo"), id, now)?.pid);
-    assert_eq!(named(asked_about), Some(22));
-    assert_eq!(named(of_the_next_server), Some(23));
-}
-
-/// Two boards may show one server; a stop pressed in one is never found for the other.
-#[test]
-fn an_offer_made_for_one_repository_is_never_found_for_another() {
-    let mut mac = dev_server();
-    let mut offers = Offers::default();
-    let now = Instant::now();
-    let of_a = offered(&mut mac, "/repo", &mut offers, now);
-    let of_b = offered(&mut mac, "/other", &mut offers, now);
-    let is_found = |root: &str, id| offers.find(Path::new(root), id, now).is_some();
-    assert!(is_found("/repo", of_a) && is_found("/other", of_b));
-    assert!(!is_found("/other", of_a) && !is_found("/repo", of_b));
 }
 
 /// Acceptance criterion 4, in Rust: on a counted clock, a step's figure counts only the programs
@@ -636,7 +560,6 @@ mod step_cpu {
 
     use super::super::Asked;
     use super::super::fake_mac::{EPOCH_SECONDS, FakeMac, Sample, sample};
-    use super::super::offers::Offers;
     use super::worktrees;
     use machine_facts::AgentTool;
 
@@ -712,13 +635,11 @@ mod step_cpu {
                 Asked {
                     home: None,
                     worktrees: &worktrees(),
-                    root: std::path::Path::new("/repo"),
                     acp_pids: &[],
                     session_pids: &[AGENT],
                     step_starts_ms: Some(&starts),
                 },
                 self.previous.as_ref(),
-                &mut Offers::default(),
                 at,
             )
             .expect("a sample");
@@ -784,13 +705,11 @@ mod step_cpu {
             Asked {
                 home: None,
                 worktrees: &worktrees(),
-                root: std::path::Path::new("/repo"),
                 acp_pids: &[],
                 session_pids: &[AGENT],
                 step_starts_ms: Some(&starts),
             },
             clock.previous.as_ref(),
-            &mut Offers::default(),
             clock.start + GAP,
         )
         .expect("a sample");
@@ -809,7 +728,6 @@ mod step_cpu {
             &mut clock.mac,
             Asked::new(&worktrees(), &[], &[AGENT]),
             None,
-            &mut Offers::default(),
             clock.start,
         )
         .expect("a sample");
