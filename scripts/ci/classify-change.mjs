@@ -63,6 +63,7 @@ export const FULL_LANE_COMMANDS = Object.freeze({
     'pnpm test:guide-examples',
     'pnpm agents:check',
     'pnpm vault:audit',
+    'pnpm vault:validate',
     'pnpm test:claude:hooks',
     'pnpm test:pr:land',
     'pnpm test:review:facts && pnpm test:brief:new',
@@ -488,8 +489,10 @@ function gatesPlan({ suggestions, full }) {
   // every comparable PR keeps this required lane alive even with no mapping.
   // `vault:audit` is standing too: a vault `path:` breaks when any file it names is moved or
   // deleted, and the rename-aware diff above names only a moved file's new path. It asks the
-  // compiled MCP program's `validate_vault` for that drift.
-  return { run: true, commands: unique([...commands, 'pnpm vault:audit']) };
+  // compiled MCP program's `validate_vault` for that drift and fails on nothing else, so
+  // `vault:validate`, under a second, reads the notes' own errors: a changed rule can find one in a
+  // vault nobody edited.
+  return { run: true, commands: unique([...commands, 'pnpm vault:audit', 'pnpm vault:validate']) };
 }
 
 /** The suggestions for the files the changed scripts name, plus the package-script guards. */

@@ -413,8 +413,8 @@ describe('undo', () => {
     await written('Who approves?', 'one', 'two');
     native.store.refuse.add('two');
     await turns.undo(KEY);
-    expect(native.store.undoCalls).toEqual(['two']);
-    expect(turnNow()).toMatchObject({ phase: 'settled', undo: { refused: 'laterWrite', file: 'a.md', some: false } });
+    expect(native.store.undoCalls).toEqual(['two', 'one']);
+    expect(turnNow()).toMatchObject({ phase: 'settled', undo: { refused: 'laterWrite', file: 'a.md', some: true } });
     native.store.refuse.clear();
     await turns.undo(KEY);
     expect(turnNow()!.phase).toBe('undone');

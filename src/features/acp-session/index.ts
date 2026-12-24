@@ -49,9 +49,11 @@ export { permissionLocality } from "./model/permissions/permission-locality";
 export {
   chatWaitKeyOf,
   permissionShapeOf,
+  type PermissionShape,
   runningAnswerOf,
   runningResponder,
 } from "./model/permissions/running-answer";
+export { proposedEditOf, type ProposedChange, type ProposedEdit } from "./model/permissions/proposed-change";
 export { commandShownOf, otherArgumentsOf, spelledOut, titleIsCommand, type ShownPart } from "./model/permissions/command-shown";
 export { atlasToolMode } from "./model/permissions/atlas-tool-policy";
 export { organizationPathOf, problemAdvice } from "./model/permissions/organization-write-judge";

@@ -177,6 +177,7 @@ export function AcpChatPanelBody({
   presentationRequest = null,
   contextLabel = null,
   composerSubject = null,
+  selectedConcept = null,
   onDraftPresenceChange,
   onPresentationOpenMap,
   onPresentationVisibilityChange,
@@ -527,7 +528,7 @@ export function AcpChatPanelBody({
   }, [seatedNonce, restoredDraft.prefillNonce, requestComposerFocus]);
 
   const submit = useCallback(() => {
-    const plan = planSubmit({ draft, status: sessionStatus, connecting, mustWait, seatedDetail });
+    const plan = planSubmit({ draft, status: sessionStatus, connecting, mustWait, seatedDetail, selected: selectedConcept });
     if (!plan) return;
     setDraft('');
     setSeatedDetail(null);
@@ -537,7 +538,7 @@ export function AcpChatPanelBody({
     }
     setNextStepsDismissed(false);
     sendAsPerson(plan.text);
-  }, [connecting, draft, holdRequest, mustWait, seatedDetail, sendAsPerson, sessionStatus, setNextStepsDismissed, setSeatedDetail]);
+  }, [connecting, draft, holdRequest, mustWait, seatedDetail, selectedConcept, sendAsPerson, sessionStatus, setNextStepsDismissed, setSeatedDetail]);
 
   const busy = status === 'thinking';
   const toolPickerValue = toolPickerValueOf({ runtimeId, models: choices.models, currentModelId: choices.currentModelId });

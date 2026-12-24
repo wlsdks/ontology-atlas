@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { allowEffect, answeredKey, permissionBodyKey, permissionTitleKey } from './permission-wording';
 
 describe('permissionTitleKey', () => {
-  const base = { ontologyWrite: false, serverConsent: false, locality: 'elsewhere' } as const;
+  const base = { ontologyWrite: false, serverConsent: false, locality: 'elsewhere', intent: 'read' } as const;
 
   it('puts an ontology write first, then a server consent, then where the file lies', () => {
     expect(permissionTitleKey({ ...base, ontologyWrite: true, serverConsent: true, locality: 'inside-folder' })).toBe('ontologyWriteTitle');
@@ -20,6 +20,13 @@ describe('permissionTitleKey', () => {
     expect(permissionTitleKey({ ...base, command: true, serverConsent: true })).toBe('consentTitle');
     expect(permissionTitleKey({ ...base, command: true, locality: 'inside-folder' })).toBe('insideFolderTitle');
     expect(permissionTitleKey({ ...base, command: true, locality: 'inside-project' })).toBe('insideProjectTitle');
+  });
+
+  it('says a write to the project\'s code changes it, never that it looks at it', () => {
+    const inside = { ...base, locality: 'inside-project' } as const;
+    expect(permissionTitleKey({ ...inside, intent: 'edit' })).toBe('changeInsideProjectTitle');
+    expect(permissionTitleKey({ ...inside, intent: 'delete' })).toBe('changeInsideProjectTitle');
+    expect(permissionTitleKey({ ...inside, intent: 'unknown' })).toBe('reachInsideProjectTitle');
   });
 });
 

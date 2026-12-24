@@ -5,6 +5,8 @@ import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secre
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import type { DirectAnswerer } from '@/shared/ui/agent-dock/answerer-picker';
 
+import type { SelectedConcept } from '@/shared/lib/agent-request/selected-concept';
+
 import type {
   AcpAutoDecision,
   AcpEvent,
@@ -217,6 +219,8 @@ export interface AcpChatPanelProps {
   presentationRequest?: string | null;
   contextLabel?: string | null;
   composerSubject?: string | null;
+  /** The concept a typed message is about, sent with it; `composerSubject` names it on screen. */
+  selectedConcept?: SelectedConcept | null;
   onDraftPresenceChange?: (present: boolean) => void;
   onPresentationOpenMap?: (slug: string, toolCallId: string) => void;
   onPresentationVisibilityChange?: (visible: boolean) => void;
