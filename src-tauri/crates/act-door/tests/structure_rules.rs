@@ -1,6 +1,6 @@
 //! What keeps the catalogue and the app crate in shape, read from the Rust the app ships
 //! (`docs/architecture/ai-extension.md` 6, `docs/architecture/quality-and-budgets.md` 4 and 6):
-//! T1 to T4, T6 and I3 of every operation, T16 to T18, T20 and T23 of the app crate, R-LIFE-6 of every
+//! T1 to T4, T6 and I3 of every operation, T16 to T18, T20, T23 and T24 of the app crate, R-LIFE-6 of every
 //! shipped crate, which types cross without `#[wire(…)]` (R-SER-1), and the ratchets R1, R4 and R11,
 //! whose lists are `src-tauri/shrinking-lists.toml`. And over every crate, its tests included, the
 //! rules on names, lints, features and variables (`tree_names.rs`, `tree_switches.rs`).
@@ -8,6 +8,7 @@
 //! It does not see:
 //! - an operation's name in a test: a wrong one fails that test;
 //! - an edge that only a test makes, or one through a `*` the root passes on;
+//! - a command behind a front door named through `use crate::git as other` or `use crate::git::*`;
 //! - an edge spelled by a macro another module defines;
 //! - `Child::kill`: the standard library sends nothing once the child is collected.
 
@@ -20,6 +21,8 @@
 
 #[path = "structure_rules/app_crate.rs"]
 mod app_crate;
+#[path = "structure_rules/front_doors.rs"]
+mod front_doors;
 #[path = "structure_rules/inputs.rs"]
 mod inputs;
 #[path = "structure_rules/machine_reads.rs"]
@@ -94,6 +97,7 @@ fn tree_offenders() -> (Vec<String>, Vec<tree_names::Offender>) {
     let files = tree_names::files(&workspace());
     let mut misnamed = tree_names::type_name_offences(&files);
     misnamed.extend(tree_names::test_name_offences(&files));
+    misnamed.extend(front_doors::offences(&files));
     let mut offenders = tree_names::offenders(&files);
     offenders.extend(files.iter().flat_map(tree_switches::lint_offenders));
     offenders.extend(tree_switches::golden_offenders(&files));

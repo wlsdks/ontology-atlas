@@ -53,5 +53,5 @@ Our own reading of the code, written down as faults in the S05 spec.
 
 ## Commits or pull requests
 
-Pull request #5032 (`7a55f23460`, `4607b3de7c`, `d00716c42d`, `973600a866`), not merged when this was
-written. Slice S05d.
+Pull request #5056, which contains the closed #5032 and was not merged when this was written:
+`7a55f23460`, `4607b3de7c`, `d00716c42d`, `973600a866`. Slice S05d.

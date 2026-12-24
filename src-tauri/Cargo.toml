@@ -60,6 +60,7 @@ members = [
   "crates/machine-calls",
   "crates/machine-facts",
   "crates/test-git-settings",
+  "crates/turn-engine",
 ]
 
 [workspace.package]

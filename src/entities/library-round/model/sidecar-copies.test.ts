@@ -72,7 +72,7 @@ describe('a file two copies of the app write', () => {
     const file = openFinishedMapCheckFile(disk.folder);
     const check: FinishedMapCheck = {
       id: 'own', endedAt: '2026-12-17T03:00:02.000Z', branch: 'main', otherBranch: null, concepts: 1, compared: 1, notDated: 0, leftOut: [], partlyListed: false, hasCode: true,
-      totalFindings: 0, tooMany: false, newKnown: true, findings: [],
+      totalFindings: 0, tooMany: false, isFirst: false, newKnown: true, findings: [],
     };
     await file.replace(check);
     await file.read();

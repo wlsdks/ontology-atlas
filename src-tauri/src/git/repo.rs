@@ -13,10 +13,26 @@ use crate::vault::scope::validate_vault_dir;
 #[cfg(test)]
 mod tests;
 
+/// The top of a repository Atlas reads, which only [`trusted_root`] makes: a folder the caller holds
+/// cannot be passed in its place.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RepositoryTop(PathBuf);
+
+impl RepositoryTop {
+    pub(crate) fn as_path(&self) -> &Path {
+        &self.0
+    }
+
+    pub(crate) fn into_path(self) -> PathBuf {
+        self.0
+    }
+}
+
 /// `Ok(None)` outside a git repo, and also in one Git refuses: [`find_repo_root_or_refusal`] tells
 /// the two apart.
 pub(crate) fn find_repo_root(vault_dir: &Path) -> Result<Option<PathBuf>, String> {
-    Ok(printed_root(vault_dir, &ask_root(vault_dir)?))
+    let found = printed_root(vault_dir, &ask_root(vault_dir)?);
+    Ok(found.map(RepositoryTop::into_path))
 }
 
 /// The granted vault the page names, resolved, and the repository that holds it, by the rule of
@@ -28,8 +44,8 @@ pub(crate) fn vault_and_repository(vault_path: &str) -> Result<(PathBuf, Option<
 }
 
 /// The repository around the granted folder `root`, by the rule of [`require_repo_root`].
-pub(super) fn repository_around(root: &Path) -> Result<PathBuf, String> {
-    require_repo_root(&validate_vault_dir(text_of(root)?)?)
+pub(super) fn repository_around(root: &Path) -> Result<RepositoryTop, String> {
+    required_top(&validate_vault_dir(text_of(root)?)?)
 }
 
 pub(super) fn text_of(root: &Path) -> Result<&str, String> {
@@ -42,6 +58,10 @@ pub(super) fn text_of(root: &Path) -> Result<&str, String> {
 /// reads is there, so a caller may take it as an answer. A top Atlas never reads, such as a home
 /// folder kept in Git, is that too: every plain folder below it answers so.
 pub(super) fn find_repo_root_or_refusal(vault_dir: &Path) -> Result<Option<PathBuf>, String> {
+    Ok(top_or_refusal(vault_dir)?.map(RepositoryTop::into_path))
+}
+
+fn top_or_refusal(vault_dir: &Path) -> Result<Option<RepositoryTop>, String> {
     let out = ask_root(vault_dir)?;
     if !out.success && !has_no_git_entry(vault_dir) {
         let reason = first_nonempty_line(&out.stderr);
@@ -54,7 +74,7 @@ fn ask_root(vault_dir: &Path) -> Result<GitRun, String> {
     run_git(vault_dir, &["rev-parse", "--show-toplevel"])
 }
 
-fn printed_root(vault_dir: &Path, out: &GitRun) -> Option<PathBuf> {
+fn printed_root(vault_dir: &Path, out: &GitRun) -> Option<RepositoryTop> {
     let printed = out.stdout.trim();
     (out.success && !printed.is_empty())
         .then(|| trusted_root(vault_dir, PathBuf::from(printed)))
@@ -73,7 +93,7 @@ pub(super) fn has_no_git_entry(folder: &Path) -> bool {
 
 /// What stands around a folder, for a caller that stops the search and reads why it failed.
 pub(crate) enum RepositoryAround {
-    At(PathBuf),
+    At(RepositoryTop),
     /// One whose top Atlas never reads, such as a home folder kept in Git.
     NotRead,
     /// No `.git` lies at the folder or above it.
@@ -87,31 +107,29 @@ pub(crate) fn locate_repository(
     folder: &Path,
     ended: impl Fn() -> bool + Send + Sync + 'static,
 ) -> Result<RepositoryAround, GitReadError> {
-    let has_git_above = || {
-        let mut folders = folder.ancestors();
-        folders.any(|folder| std::fs::symlink_metadata(folder.join(".git")).is_ok())
-    };
     let located = hardened_repository(folder)
         .stopping_when(ended)
         .located_top_level();
     match located {
         Ok(top) => Ok(match trusted_root(folder, top) {
             Some(root) => RepositoryAround::At(root),
-            None if has_git_above() => RepositoryAround::NotRead,
-            None => RepositoryAround::NoRepository,
+            None if has_no_git_entry(folder) => RepositoryAround::NoRepository,
+            None => RepositoryAround::NotRead,
         }),
-        Err(GitReadError::Failed { .. }) if !has_git_above() => Ok(RepositoryAround::NoRepository),
+        Err(GitReadError::Failed { .. }) if has_no_git_entry(folder) => {
+            Ok(RepositoryAround::NoRepository)
+        }
         Err(error) => Err(error),
     }
 }
 
 /// The top Git printed for `vault_dir`, when the app may read the repository there.
-fn trusted_root(vault_dir: &Path, printed: PathBuf) -> Option<PathBuf> {
+fn trusted_root(vault_dir: &Path, printed: PathBuf) -> Option<RepositoryTop> {
     // Canonicalized to match vault_dir's pathspec base (for example /var vs /private/var).
     let canonical = crate::verbatim::canonicalize(&printed).unwrap_or(printed);
     // On Windows the top is now spelled `\\?\C:\…` and `vault_dir` may be plain, as grants keep it.
     (repo_toplevel_is_trustworthy(&canonical) && confined_files::is_within(&canonical, vault_dir))
-        .then_some(canonical)
+        .then_some(RepositoryTop(canonical))
 }
 
 /// Whether the bound folder is still what it was connected as: the top of its own repository, or a
@@ -138,7 +156,11 @@ pub(super) fn repo_toplevel_is_trustworthy(toplevel: &Path) -> bool {
 /// explicit path. The bare code means that there is no repository; one Git refuses has its reason
 /// after it, which no reader takes as "none".
 pub(super) fn require_repo_root(vault_dir: &Path) -> Result<PathBuf, String> {
-    find_repo_root_or_refusal(vault_dir)?.ok_or_else(|| coded("git-repo-missing", ""))
+    required_top(vault_dir).map(RepositoryTop::into_path)
+}
+
+pub(super) fn required_top(vault_dir: &Path) -> Result<RepositoryTop, String> {
+    top_or_refusal(vault_dir)?.ok_or_else(|| coded("git-repo-missing", ""))
 }
 
 /// Where the vault lies below the repository's top, as the text a pathspec argument takes: `.`

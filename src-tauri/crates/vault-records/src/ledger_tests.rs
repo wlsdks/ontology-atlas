@@ -141,7 +141,7 @@ fn the_summary_older_builds_wrote_for_an_ontology_review_that_had_none_is_none()
 fn a_map_check_that_counts_has_its_counts_and_one_without_them_is_damaged() {
     let check = |change: Value| {
         let mut line = pass(
-            &json!({ "kind": "mapCheck", "outcome": "checked", "end": "checked", "counts": { "concepts": 87, "foundConcepts": null, "tooMany": true } }),
+            &json!({ "kind": "mapCheck", "outcome": "checked", "end": "checked", "counts": { "concepts": 87, "foundConcepts": null, "tooMany": true, "isFirst": true } }),
         );
         for (name, value) in change.as_object().expect("fields") {
             line[name] = value.clone();
@@ -155,9 +155,10 @@ fn a_map_check_that_counts_has_its_counts_and_one_without_them_is_damaged() {
         (
             &counts["concepts"],
             &counts["foundConcepts"],
-            &counts["newConcepts"]
+            &counts["newConcepts"],
+            &counts["isFirst"]
         ),
-        (&json!(87), &json!(null), &json!(0))
+        (&json!(87), &json!(null), &json!(0), &json!(true))
     );
     let failed = check(json!({ "end": "failedGit", "detail": "fatal: bad object" }));
     assert_eq!(failed["mapChecks"][0]["end"], "failed-git");

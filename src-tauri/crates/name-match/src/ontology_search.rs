@@ -1,5 +1,6 @@
 //! Ontology node search, the palette's ranking. Scores: 7 exact name, 6 name prefix, 5 name
-//! substring, 4 Hangul-aware prefix, 3 Hangul-aware substring, 2 summary, 1 id slug. Equal scores
+//! substring, 4 Hangul-aware prefix, 3 Hangul-aware substring (both also a name that spaces the
+//! query otherwise), 2 summary, 1 id slug. Equal scores
 //! keep the input order; an empty query returns the first nodes in input order; filters apply
 //! before scoring.
 

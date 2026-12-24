@@ -525,7 +525,7 @@ describe('the clock, the lock and the folder', () => {
       expect([...result.current.notAllowedHere]).toEqual(['nightly']);
     });
 
-    it('leaves the tile something to read only when a check finds something new', async () => {
+    it('leaves the tile something to read only when a first check finds something or a later one something new', async () => {
       const result = await openFolder(nightly({ nextDueAt: '2099-01-01T00:00:00.000Z' }));
       act(() => result.current.runNow('nightly'));
       await flush();
@@ -534,7 +534,8 @@ describe('the clock, the lock and the folder', () => {
       act(() => result.current.runNow('nightly'));
       await flush();
       await flush();
-      expect((await checks()).map((run) => run.counts?.newFindings)).toEqual([1, 0]);
+      expect((await checks()).map((run) => run.counts?.newFindings)).toEqual([0, 0]);
+      expect((await checks()).map((run) => run.counts?.isFirst)).toEqual([true, false]);
       expect(lastCard().unseen).toBe(false);
       expect(await result.current.mapCheck.readFinished()).toMatchObject({ status: 'ok', check: { findings: [{ isNew: false }] } });
     });

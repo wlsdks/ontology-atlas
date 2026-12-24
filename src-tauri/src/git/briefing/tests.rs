@@ -27,12 +27,16 @@ impl Fixture {
             source: crate::verbatim::canonicalize(source).unwrap(),
         };
         fs::create_dir_all(f.vault.join(".ontology-atlas")).unwrap();
-        let id = ::project_source::source_digest(&[b"git", f.source.to_string_lossy().as_bytes()]);
-        fs::write(f.vault.join(".ontology-atlas/project-sources.json"), json!({"contractVersion":1,"bindings":[{
-            "projectSlug":"fixture","sourceId":id,"rootPath":f.source,"kind":"git","boundAt":"2026-01-01",
+        f.connect();
+        f
+    }
+    fn connect(&self) {
+        let id =
+            ::project_source::source_digest(&[b"git", self.source.to_string_lossy().as_bytes()]);
+        fs::write(self.vault.join(".ontology-atlas/project-sources.json"), json!({"contractVersion":1,"bindings":[{
+            "projectSlug":"fixture","sourceId":id,"rootPath":self.source,"kind":"git","boundAt":"2026-01-01",
             "receipt":{"projectSlug":"fixture","sourceId":id,"sourceKind":"git"}
         }]}).to_string()).unwrap();
-        f
     }
     fn write(&self, path: &str, text: impl AsRef<[u8]>) {
         let file = self.source.join(path);
@@ -237,6 +241,26 @@ fn denies_ungranted_sources_and_missing_bindings_without_using_vault_git() {
         .status,
         "no-source"
     );
+}
+#[cfg(unix)]
+#[test]
+fn a_renamed_source_has_no_history_until_it_is_connected_where_it_is_now() {
+    let mut f = Fixture::new();
+    f.write("file.ts", "body");
+    f.commit(START, "first");
+    let renamed = f.root.join("renamed");
+    fs::rename(&f.source, &renamed).unwrap();
+    f.source = renamed;
+    let _scope = f.grant();
+    let asked = || {
+        let vault = f.vault.to_string_lossy().into_owned();
+        git_change_briefing(vault, "fixture".into(), START, START + 10).unwrap()
+    };
+    assert_eq!(asked().status, "no-source");
+    f.connect();
+    let briefing = asked();
+    assert_eq!(briefing.source_root, f.source.to_string_lossy());
+    assert_eq!(briefing.commits[0].subject, "first");
 }
 #[test]
 fn rejects_changed_head_during_read() {

@@ -90,3 +90,27 @@ fn vault_pathspec_returns_relative_when_vault_nested_and_keeps_its_spelling() {
         assert_eq!(vault_pathspec(root, Path::new(vault)), spelled, "{vault}");
     }
 }
+
+/// Whether a `.git` lies there is not known, so neither question says that none does.
+#[cfg(unix)]
+#[test]
+fn a_folder_atlas_may_not_look_into_is_not_called_one_without_a_repository() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let base = tempfile::tempdir().expect("a temporary folder");
+    let closed = crate::verbatim::canonicalize(base.path())
+        .unwrap()
+        .join("closed");
+    fs::create_dir(&closed).unwrap();
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o000)).unwrap();
+    let located = locate_repository(&closed, || false);
+    let is_said_absent = has_no_git_entry(&closed);
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o755)).unwrap();
+
+    assert!(!is_said_absent);
+    assert!(located.is_err(), "said to be in or in no repository");
+    assert!(matches!(
+        locate_repository(&closed, || false),
+        Ok(RepositoryAround::NoRepository)
+    ));
+}

@@ -26,7 +26,8 @@ The old list still answers whatever has not moved, so the two stand side by side
 ## What it saved
 
 For Monitor's twelve reads, 49 types written by hand are gone. A new read took 7 files and about 64
-lines by hand, and then 5 and about 46. The command now writes 2 files and 6 lines in 2 others.
+lines by hand, and then 5 and about 46. The command then wrote 2 files and 6 lines in 2 others, and
+now [2 files and one line](an-operation-is-registered-by-one-line.md).
 
 One changed line reaches a green check in 0.6 s in a small crate and 11 s in the app crate.
 
