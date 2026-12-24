@@ -1699,6 +1699,28 @@ fn a_moved_file_is_compared_with_what_it_was_under_its_earlier_name() {
     assert!(diffs[1].refused, "a secret earlier name sends nothing");
 }
 
+#[test]
+fn a_name_the_file_had_before_the_compared_commit_withholds_nothing() {
+    let (scratch, vault) = vault_in_repository("recheck-diff-moved-before");
+    let commit = |text: &str| {
+        fs::write(scratch.work.join("pay.ts"), text).unwrap();
+        scratch.git(&["add", "-A"]);
+        scratch.git(&["commit", "-qm", "code"]);
+        scratch.git(&["rev-parse", "HEAD"])
+    };
+    let from = commit("once\n");
+    commit("twice\n");
+    let request = RecheckDiffRequest {
+        commit: from,
+        path: "pay.ts".into(),
+        earlier_names: vec!["départ.ts".into()],
+        source: None,
+    };
+    let diffs = git_recheck_diffs(vault, vec![request], 50).unwrap();
+    assert!(!diffs[0].refused);
+    assert!(diffs[0].diff.as_deref().unwrap().contains("+twice"));
+}
+
 /// In a partial clone or a damaged repository a text can be missing beside a secret one that moved,
 /// so where that one went is unknown, and no file of the change is sent.
 #[test]

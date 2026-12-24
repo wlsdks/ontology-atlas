@@ -107,7 +107,7 @@ fn removals(
         .collect();
     let mut ended_by = HashMap::new();
     for page in last_names.chunks(MAX_DATED_PATHS) {
-        for commit in repository.touch_history(Some(from), page, max_commits)? {
+        for commit in repository.touch_history_of_every_side(Some(from), page, max_commits)? {
             for touch in commit.touches.iter().filter(|touch| touch.is_removal()) {
                 if let Some(path) = RepoPath::new(&touch.path) {
                     ended_by

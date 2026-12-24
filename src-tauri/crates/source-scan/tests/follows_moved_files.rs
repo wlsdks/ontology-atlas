@@ -111,3 +111,19 @@ fn a_file_moved_on_a_merged_branch_is_followed() {
     let found = follow(&repo, "src/pay.ts").expect("found");
     assert_eq!(later_names(&found), ["lib/pay.ts"]);
 }
+
+#[test]
+fn a_file_added_and_moved_on_main_is_followed_from_a_branch_that_never_had_it() {
+    let scratch = Scratch::new("moved-before-the-merge");
+    let repo = repository(&scratch);
+    git(&repo, &["branch", "feature"]);
+    write(&repo, "src/tax.ts", &TEXT.replace("one", "tax"));
+    commit_all(&repo, "added");
+    moved(&repo, "src/tax.ts", "lib/tax.ts");
+    git(&repo, &["switch", "-q", "feature"]);
+    write(&repo, "src/other.ts", "changed meanwhile\n");
+    commit_all(&repo, "meanwhile");
+    git(&repo, &["merge", "-q", "--no-ff", "-m", "merge", "main"]);
+    let found = follow(&repo, "src/tax.ts").expect("found");
+    assert_eq!(later_names(&found), ["lib/tax.ts"]);
+}
