@@ -8,12 +8,10 @@
 //!
 //! The mapping share is not compared here: the app computes it from no Rust row yet, and the
 //! slice that moves it compares it with `build-depth`'s.
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
-    clippy::expect_used,
     clippy::indexing_slicing,
-    clippy::panic,
     clippy::unwrap_used,
     reason = "a test file: it makes the folder it opens, and a bad case should fail loudly"
 )]
@@ -311,12 +309,12 @@ fn agree_after_fifty_batches(sample: &Path, seed: u32) {
 
 #[test]
 fn after_each_of_fifty_saved_batches_the_app_and_an_agent_answer_from_one_graph() {
-    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../samples/storefront");
+    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../samples/storefront");
     agree_after_fifty_batches(&sample, 0x2026_1217);
 }
 
 #[test]
 fn on_this_repositorys_vault_the_app_and_an_agent_answer_alike_after_fifty_batches() {
-    let vault = Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/ontology");
+    let vault = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../docs/ontology");
     agree_after_fifty_batches(&vault, 0x2026_1218);
 }
