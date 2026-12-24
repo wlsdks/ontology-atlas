@@ -20,8 +20,7 @@ pub(crate) struct WorkStatusActivityStampsInput {
 
 impl Operation for WorkStatusActivityStamps {
     const NAME: &'static str = "work_status_activity_stamps";
-    const SUMMARY: &'static str =
-        "A stamp for each worktree that moves when it commits, switches branch or stages a change, when its branch is pushed and when the base moves.";
+    const SUMMARY: &'static str = "A stamp for each worktree that moves when it commits, switches branch or stages a change, when its branch is pushed and when the base moves.";
 }
 
 impl Fetch for WorkStatusActivityStamps {
