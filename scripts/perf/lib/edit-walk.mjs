@@ -154,8 +154,8 @@ export function installEditProbe({ dayMs, startedAt, paths, frameMs }) {
   };
   internals.invoke = (command, args = {}, options) => {
     const into = counts;
-    // A map request names its view in byte 0; view 6 is the model a layout is made from.
-    const called = command === 'open_vault_layout' && ArrayBuffer.isView(args) && args[0] === 6 ? 'open_vault_layout model' : command;
+    // A map request names its view in byte 0; view 10 is the model a layout is made from.
+    const called = command === 'open_vault_layout' && ArrayBuffer.isView(args) && args[0] === 10 ? 'open_vault_layout model' : command;
     into.calls[called] = (into.calls[called] ?? 0) + 1;
     into.bytes[command] = (into.bytes[command] ?? 0) + sizeOf(args);
     if (command === 'git_paths_last_change' || command === 'git_dates_since') {

@@ -9,7 +9,7 @@ import { FLAT_VIEW, ReplyReader, writeViewPart, type RequestWriter, type ViewPar
 /** The id a reply writes for a domain's item holding its elements outside any capability. */
 const DIRECT_ITEM = 0xffff_ffff;
 
-/** The 16 layout tokens, written as `f64` in this order. */
+/** The 19 layout tokens, written as `f64` in this order. */
 export interface FlatLayoutWireTokens {
   capSpacing: number;
   domainClearance: number;
@@ -27,12 +27,15 @@ export interface FlatLayoutWireTokens {
   relaxRounds: number;
   titleDropPx: number;
   titleHalfPx: number;
+  projectChannelPx: number;
+  projectBlockAirPx: number;
+  projectHeldPx: number;
 }
 
 const TOKEN_ORDER: readonly (keyof FlatLayoutWireTokens)[] = [
   'capSpacing', 'domainClearance', 'clusterGap', 'hubClearance', 'aspect', 'elementPitch', 'elementHole', 'orphanPitch',
   'flowWeight', 'anchorWeight', 'anchorReach', 'domainIterations', 'capabilityIterations', 'relaxRounds', 'titleDropPx',
-  'titleHalfPx',
+  'titleHalfPx', 'projectChannelPx', 'projectBlockAirPx', 'projectHeldPx',
 ];
 
 export interface FlatLayoutWirePoint { x: number; y: number }

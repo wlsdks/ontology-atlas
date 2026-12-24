@@ -100,6 +100,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A large map settles in well under a second](map/a-large-map-settles-in-under-a-second.md): 20,000 concepts: from about 12 s to 430 to 480 ms of layout (2026-12-16)
 - [Saving a note in a folder without domains no longer stalls the map](map/a-map-without-domains-saves-without-a-stall.md): 20,000 files: from 0.5 to 1.1 s a save to about 80 to 125 ms (2026-12-19)
 - [A map that does not move draws nothing](map/a-resting-map-draws-nothing.md): 12,000 concepts at rest: from 120 frames a second to 0 (2026-09-28)
+- [A save that touches many projects asks a grid what is near](map/a-save-over-many-projects-asks-a-grid.md): a new domain in each of 200 projects: from 2,315 to 255 ms (2026-12-24)
 - [A save that changes nothing drawn leaves the map alone](map/a-save-that-changes-no-picture-redraws-nothing.md): all but one of 12,021 concepts keep their object across a save, where none did (2026-12-16)
 - [A plane too full to read was drawn as dust](map/dense-planes-become-dust.md): 10,000 concepts in 3D: from 15 to 91 frames a second (2026-10-01, no longer in use)
 - [Far concepts push each other as a group from 800 concepts on](map/far-concepts-push-as-a-group.md): 20,000 concepts in one domain: from 14.4 to 10.3 s (2026-11-29, replaced)

@@ -10,6 +10,37 @@ export function zoomGrowth(zoomRatio: number, tokens: Pick<FlatGraphPaintTokens,
   return Math.min(tokens.growthMax, Math.max(tokens.shrinkMin, Math.sqrt(Math.max(0, zoomRatio))));
 }
 
+const projectRoomCache = new WeakMap<FlatGraphLayout, number>();
+
+/** The median world distance from a project's centre to the nearest project or domain beside it. O(projects × marks), once per layout. */
+function projectRoom(layout: FlatGraphLayout, projects: DialModel["projects"]): number {
+  let room = projectRoomCache.get(layout);
+  if (room === undefined) {
+    const own = projects.flatMap(({ id }) => layout.positions.get(id) ?? []);
+    const marks = [...own, ...layout.clusters.flatMap(({ domainId }) => layout.positions.get(domainId) ?? [])];
+    const nearest = own.map((p) => marks.reduce((least, q) => (q === p ? least : Math.min(least, Math.hypot(q.x - p.x, q.y - p.y))), Infinity)).sort((a, b) => a - b);
+    room = nearest[nearest.length >> 1] ?? Infinity;
+    projectRoomCache.set(layout, room);
+  }
+  return room;
+}
+
+/**
+ * The growth every mark draws at: `zoomGrowth`, or less in a folder of several projects whose
+ * overview has no room for a project's name between its mark and the nearest one, down to
+ * `shrinkMin`, the scale the map draws its marks at when it is zoomed far out. From there a mark
+ * keeps its size on the map as the zoom grows, until it draws at the usual one, so a name clear of
+ * every mark in the overview stays clear. The zoom step that holds the overview may round to a scale
+ * under it, which is never drawn, so nothing is smaller there than in the overview.
+ */
+export function drawnGrowth(model: Pick<DialModel, "projects">, layout: FlatGraphLayout, tokens: FlatGraphPaintTokens, zoomRatio: number, scale: number): number {
+  if (model.projects.length < 2 || zoomRatio <= 0) return zoomGrowth(zoomRatio, tokens);
+  const drawn = Math.max(1, zoomRatio);
+  const nameRow = tokens.nameGapPx + tokens.projectNamePx + tokens.namePadPx;
+  const fits = (projectRoom(layout, model.projects) * (scale / zoomRatio) - nameRow) / (tokens.projectDiscPx + tokens.domainDiscPx);
+  return Math.max(tokens.shrinkMin, Math.min(zoomGrowth(drawn, tokens), Math.min(1, Math.max(tokens.shrinkMin, fits)) * drawn));
+}
+
 /** Capability radius follows the square root of its element count. */
 export function graphDiscRadiusPx(kind: GraphKind, elementCount: number, tokens: FlatGraphPaintTokens, growth: number): number {
   if (kind === "project") return tokens.projectDiscPx * growth;

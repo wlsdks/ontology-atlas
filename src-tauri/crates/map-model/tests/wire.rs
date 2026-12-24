@@ -134,6 +134,9 @@ fn tokens_of(v: &Value) -> LayoutTokens {
         relax_rounds: whole(&v["relaxRounds"]),
         title_drop_px: number(&v["titleDropPx"]),
         title_half_px: number(&v["titleHalfPx"]),
+        project_channel_px: number(&v["projectChannelPx"]),
+        project_block_air_px: number(&v["projectBlockAirPx"]),
+        project_held_px: number(&v["projectHeldPx"]),
     }
 }
 
@@ -684,7 +687,7 @@ fn malformed_requests(table: &Value) -> Vec<Value> {
     // The empty request: the view, the number, the graph and its two counts, no scope, no ids.
     let (source, concepts, relations, scope, beside, tokens) = (5, 6, 10, 14, 15, 19);
     // The empty request's head, with a dial's part after it.
-    let nothing = [&[8][..], &empty[1..tokens], &dial[shape..]].concat();
+    let nothing = [&[11][..], &empty[1..tokens], &dial[shape..]].concat();
     let token = |k: usize, value: f64| spliced(&empty, tokens + 8 * k, 8, &value.to_le_bytes());
     let max = u32::MAX.to_le_bytes();
     let one = 1_u32.to_le_bytes();
@@ -693,7 +696,7 @@ fn malformed_requests(table: &Value) -> Vec<Value> {
     let same = [&one[..], b"a", &[0; 4], &[0]].concat();
     let same = [&2_u32.to_le_bytes()[..], &same, &same].concat();
     let cases = [
-        ("a view of a retired format", spliced(&empty, 0, 1, &[1])),
+        ("a view of a retired format", spliced(&empty, 0, 1, &[4])),
         ("a view no format names", spliced(&empty, 0, 1, &[0xff])),
         ("a graph no format names", spliced(&empty, source, 1, &[2])),
         (
@@ -729,7 +732,7 @@ fn malformed_requests(table: &Value) -> Vec<Value> {
         ("a negative round count", token(13, -1.0)),
         (
             "a frame flag of 2",
-            spliced(&empty, tokens + 16 * 8, 1, &[2]),
+            spliced(&empty, tokens + 19 * 8, 1, &[2]),
         ),
         ("a byte after the end", [&empty[..], &[0]].concat()),
         (

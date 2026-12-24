@@ -27,6 +27,9 @@ export interface MapModelReply {
   loose: string[];
   relations: MapStatedRelation[];
   order: string[];
+  /** Every project of a folder that holds several, the fullest first; empty for one or none. */
+  grounds: { project: string; domains: string[]; listed: string[] }[];
+  firstLeads: boolean;
 }
 
 /** The graph one answer is about. A layout of it is asked with this and never with its relations. */
@@ -64,6 +67,8 @@ export function decodeMapModelReply(bytes: Uint8Array, ids: readonly string[]): 
     loose: named(),
     relations: list(9, () => ({ from: id(), to: id(), kind: read.named(RELATION_KINDS) })),
     order: named(),
+    grounds: list(12, () => ({ project: id(), domains: named(), listed: named() })),
+    firstLeads: read.flag(),
   };
   read.end();
   return reply;

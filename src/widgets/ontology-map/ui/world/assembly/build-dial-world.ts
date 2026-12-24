@@ -2,7 +2,7 @@ import type { MapModelSource } from "../../../model/map-model";
 import type { DialModel, DialWorld, DialWorldInput } from "../../../dial/dial-shapes";
 import { domainTitleBlocks, hubBlockReachPx } from "../../../flat-graph/names/titles";
 import { fromFlatLayoutReply, toFlatLayoutRequest } from "../../../flat-graph/flat-layout-request";
-import { flatGraphPins, flatGraphScene, settleFlatGraph } from "../../../flat-graph/scene";
+import { flatGraphPins, flatGraphScene, holdMainProject, settleFlatGraph } from "../../../flat-graph/scene";
 import { awaitStep, type LayoutSteps } from "../lifecycle/run-steps-sliced";
 import { labelFontFamily } from "../../../render/labels";
 import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
@@ -28,7 +28,7 @@ export function* buildDialWorld(
   const answered = mapModelSource(nodes, edges);
   const built = answered instanceof Promise ? yield* awaitStep(answered) : answered;
   yield;
-  const model = placeDial ? placeDial(built) : built;
+  const model = holdMainProject(input.folder, placeDial ? placeDial(built) : built);
   const overtaken = input.runningLayout?.ended();
   if (overtaken) yield* awaitStep(overtaken);
   else yield;

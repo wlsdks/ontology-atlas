@@ -13,6 +13,7 @@ import { codedFailure } from "@/shared/lib/failures/failure-code";
 import type { FlatLayoutRequest, FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
 import type { FlatLayoutReply } from "@/shared/lib/open-vault/flat-layout-wire";
 import { useTopologyWorldLifecycle, type ArrangeFailure } from "./use-topology-world-lifecycle";
+import { isLeaving } from "./project-exit";
 import { isWorldBuilding } from "./world-swap";
 
 const builds = vi.hoisted(() => ({
@@ -115,7 +116,7 @@ function fixedRefs(worldRef: { current: TopologyWorld | null }) {
     cameraAngularFreqRef: ref(null), pendingSpotlightFitRef: ref(false), runSpotlightFitRef: ref(null), containerRef: ref(null),
     expand: { structure: "disc" }, previousNodeIdsRef: ref(new Set()), appearRef: ref(new Map()), bornNodeIdsRef: ref(new Set()),
     hasDependsEdgesRef: ref(false), hasContainsEdgesRef: ref(false), lastActiveMsRef: ref(0), simRef: ref(null),
-    nodeDragRef: ref(null), pointerMachineRef: ref({ pressedNodeId: null }), realmDataRef: ref(null), heatRef: ref(0), dragAffectedSetRef: ref(null), dragStartPosRef: ref(null), dragTugOffsetsRef: ref(new Map()),
+    nodeDragRef: ref(null), pointerMachineRef: ref({ pressedNodeId: null }), realmDataRef: ref(null), view3dRef: ref(false), heatRef: ref(0), dragAffectedSetRef: ref(null), dragStartPosRef: ref(null), dragTugOffsetsRef: ref(new Map()),
     homeSpringsRef: ref(new Map()), homingActiveRef: ref(false), homeTargetOverrideRef: ref(null), previousPinnedNodeIdRef: ref(null),
     assembleOnOpen: true, arrivingDocuments: 0, fittedDataSourceKeyRef: ref(null), pendingFlatCameraRef: ref(null),
     dialLabels: null, loadProgress: null, placingTierRead: false,
@@ -458,7 +459,7 @@ describe("useTopologyWorldLifecycle while a large folder is still read", () => {
   const TOTAL = 50_000;
   const BATCHES = 9;
   const LABELS = { reading: (read: number, total: number) => `${read} of ${total}`, settling: () => "settling" } as unknown as DialLabels;
-  const DIAL_MODEL = { domains: [], dependents: new Map() };
+  const DIAL_MODEL = { projects: [], domains: [], dependents: new Map() };
   // One array for every render: a new one is a new graph, which rebuilds the world.
   const EDGES: never[] = [];
   type Live = { nodes: never[]; loadProgress: { read: number; total: number } | null; arrivingDocuments: number; placingTierRead: boolean };
@@ -732,6 +733,38 @@ describe("useTopologyWorldLifecycle when the open folder is saved", () => {
     turn();
     expect(places()).toEqual({ a: [0, 0], b: [150, 300], c: [100, 100], d: [200, 200] });
     expect(springs().get("b")!.x).toEqual({ value: 150, velocity: 300 });
+    hook.unmount();
+  });
+
+  it("keeps the drawn world while a project taken out of it fades, then swaps; one concept that leaves goes at once", async () => {
+    const project = (id: string) => concept(id, id, { kind: "project" });
+    const [shop, ops, a, b] = [project("shop"), project("ops"), domain("a"), domain("b")];
+    const opened = graphOf([shop, a, concept("c"), ops, b]);
+    const { hook, worldRef } = openFolder(opened.nodes);
+
+    const smaller = graphOf([shop, a, ops, b]);
+    hook.rerender({ nodes: smaller.nodes });
+    turn();
+    expect(worldRef.current, "no project left").toBe(smaller.world);
+
+    const alone = graphOf([shop, a]);
+    hook.rerender({ nodes: alone.nodes });
+    turn();
+    expect(worldRef.current, "ops is still fading").toBe(smaller.world);
+    expect(["shop", "a", "ops", "b"].filter((id) => isLeaving(smaller.world, id))).toEqual(["ops", "b"]);
+    expect(isWorldBuilding(worldRef)).toBe(true);
+    // A save that brings the project back while it fades leaves nothing fading.
+    const back = graphOf([shop, a, ops, b, concept("d")]);
+    hook.rerender({ nodes: back.nodes });
+    expect(isLeaving(smaller.world, "ops")).toBe(false);
+    turn();
+    expect(worldRef.current).toBe(back.world);
+
+    const gone = graphOf([shop, a, concept("e")]);
+    hook.rerender({ nodes: gone.nodes });
+    turn();
+    expect(worldRef.current).toBe(back.world);
+    await vi.waitFor(() => expect(worldRef.current).toBe(gone.world));
     hook.unmount();
   });
 

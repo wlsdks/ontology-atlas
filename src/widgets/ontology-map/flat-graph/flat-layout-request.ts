@@ -32,6 +32,9 @@ function wireTokens(tokens: FlatGraphLayoutTokens): FlatLayoutWireTokens {
     relaxRounds: tokens.relaxRounds,
     titleDropPx: tokens.titleDropPx,
     titleHalfPx: tokens.titleHalfPx,
+    projectChannelPx: tokens.projectChannelPx,
+    projectBlockAirPx: tokens.projectBlockAirPx,
+    projectHeldPx: tokens.projectHeldPx,
   };
 }
 
@@ -55,8 +58,8 @@ export function toFlatLayoutRequest(
 }
 
 /** Every concept a layout of `model` places. */
-function* placedConcepts({ projectId, domainOf }: DialModel): Generator<string> {
-  if (projectId !== null) yield projectId;
+function* placedConcepts({ projects, domainOf }: DialModel): Generator<string> {
+  for (const { id } of projects) yield id;
   yield* domainOf.keys();
 }
 

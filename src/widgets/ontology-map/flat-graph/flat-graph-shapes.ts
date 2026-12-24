@@ -17,6 +17,12 @@ export interface FlatGraphLayoutTokens {
   relaxRounds: number;
   titleDropPx: number;
   titleHalfPx: number;
+  /** The empty strip between two projects, at most a tenth of the free map's width. */
+  projectChannelPx: number;
+  /** The air between two small projects that stand together. */
+  projectBlockAirPx: number;
+  /** The least distance from a small project's mark to its domains' marks. */
+  projectHeldPx: number;
 }
 
 export interface FlatGraphPaintTokens {
@@ -40,6 +46,8 @@ export interface FlatGraphPaintTokens {
   glowAlpha: number;
   coreAlpha: number;
   linkDomainAlpha: number;
+  /** The line from a project to a domain it lists and another project holds. */
+  linkListedAlpha: number;
   linkCapAlpha: number;
   linkElementAlpha: number;
   linkCapWidthPx: number;
@@ -57,6 +65,8 @@ export interface FlatGraphPaintTokens {
   elementNameSpacingPx: number;
   zoomStepsPerOctave: number;
   projectNamePx: number;
+  /** Air a project's name keeps from a domain's name above it, where the folder holds several projects. */
+  projectNameAirPx: number;
   domainNamePx: number;
   captionPx: number;
   capNamePx: number;
@@ -189,10 +199,18 @@ export interface FlatGraphMemory {
   /** The font family the titles were measured in; a layout fitted to one face never pins another. */
   face: string;
   positions: ReadonlyMap<string, Point>;
+  /** Where concepts that have left the map since the folder was opened last stood, the latest left last. */
+  gone: ReadonlyMap<string, Point>;
   compactTitles: boolean;
   signatureByDomain: ReadonlyMap<string, string>;
-  /** The items each domain held, which keep their places while they stay in it, and how many elements each had. */
-  itemsByDomain: ReadonlyMap<string, ReadonlyMap<string, number>>;
+  /** The project each domain was in, none left out. */
+  projectByDomain: ReadonlyMap<string, string>;
+  /** The folder's projects, the one the map took as its main one, and whether that one led the others. */
+  projects: ReadonlySet<string>;
+  mainProjectId: string | null;
+  firstLeads: boolean;
+  /** The items each domain held, which keep their places while they stay in it, and the elements of each. */
+  itemsByDomain: ReadonlyMap<string, ReadonlyMap<string, ReadonlySet<string>>>;
 }
 
 export interface FlatGraphPins {

@@ -13,11 +13,12 @@ vi.mock('@tauri-apps/api/core', () => ({
 }));
 
 import type { FlatLayoutRequest, FlatLayoutSource } from './flat-layout-client';
+import { FLAT_VIEW } from './view-layout/map-wire';
 
 const tokens: FlatLayoutRequest['tokens'] = {
   capSpacing: 36, domainClearance: 58, clusterGap: 56, hubClearance: 110, aspect: 1.6, elementPitch: 13, elementHole: 22,
   orphanPitch: 22, flowWeight: 0.6, anchorWeight: 0.12, anchorReach: 3, domainIterations: 400, capabilityIterations: 240,
-  relaxRounds: 60, titleDropPx: 46, titleHalfPx: 84,
+  relaxRounds: 60, titleDropPx: 46, titleHalfPx: 84, projectChannelPx: 96, projectBlockAirPx: 56, projectHeldPx: 64,
 };
 
 const about: FlatLayoutRequest['about'] = { graph: { nodes: [], edges: [] }, places: new Map(), picture: {} };
@@ -32,7 +33,7 @@ const SEEDED = 1;
 function replyBytes(number: number, outcome = SETTLED): ArrayBuffer {
   const bytes = new Uint8Array(1 + 4 + 1 + 4 + 1 + 1 + 4 * 8 + 4 + 4 + 4);
   const view = new DataView(bytes.buffer);
-  view.setUint8(0, 4);
+  view.setUint8(0, FLAT_VIEW);
   view.setUint32(1, number, true);
   view.setUint8(5, outcome);
   return bytes.buffer;

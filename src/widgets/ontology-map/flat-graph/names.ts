@@ -1,7 +1,8 @@
+import { isProject } from "../dial/dial-model";
 import type { Box } from "../dial/dial-shapes";
 import type { FlatGraphLayout, FlatGraphPaintTokens } from "./flat-graph-shapes";
 import { admit } from "./names/admit";
-import { zoomStep } from "./names/zoom-step";
+import { stepScale, zoomStep } from "./names/zoom-step";
 import type { NameAdmission, NameInput, PlacedName } from "./names/placed-name";
 
 /** Whether a screen box overlaps any of `obstacles`. O(obstacles). */
@@ -85,9 +86,36 @@ export function selectedDiscRadius(base: number, tokens: Pick<FlatGraphPaintToke
 
 function withSelectedRadius(input: NameInput): NameInput {
   const focus = input.focusId;
-  if (!input.selected || focus === null || input.model.domainById.has(focus) || focus === input.model.projectId) return input;
+  if (!input.selected || focus === null || input.model.domainById.has(focus) || isProject(input.model, focus)) return input;
   const own = input.discRadius;
   return { ...input, discRadius: (id) => (id === focus ? selectedDiscRadius(own(id), input.tokens, input.growth) : own(id)) };
+}
+
+/**
+ * Steps over the overview where a folder of several projects is admitted first: 8 times its scale,
+ * past every step in which a name was found to go and come back.
+ */
+const CLOSEST_STEPS = 12;
+
+/**
+ * A step of several projects at rest, admitted after every closer one up to `closest`, and naming only
+ * what those name: a name keeps its size as the map grows, so it draws in towards its mark and may run
+ * onto one beside it a step later, and a name that went then would come back. So zooming in only adds
+ * names. Each keeps the side it has at the closer step while that is clear. O(steps not held × one admission).
+ */
+function admitOutwards(input: NameInput, sizesAt: NonNullable<NameInput["sizesAt"]>, step: number, closest: number, rest: Map<number, NameAdmission>): NameAdmission {
+  let above = nearest(rest, closest, false);
+  for (let k = closest; k >= step; k -= 1) {
+    let made = rest.get(k);
+    if (!made) {
+      // The overview's step may centre below the overview, where no mark is ever drawn that small.
+      const scale = Math.max(input.zoomFloorScale ?? 0, stepScale(k, input.tokens.zoomStepsPerOctave));
+      made = admit({ ...input, ...sizesAt(scale), scale }, k, null, above?.ids ?? null, above?.sides ?? null, above);
+      rest.set(k, made);
+    }
+    above = made;
+  }
+  return above!;
 }
 
 /** One admission at the input's zoom, outside the per-step cache: a camera weighing a zoom it has not shown yet. */
@@ -99,7 +127,8 @@ export function admitNamesAt(input: NameInput): NameAdmission {
  * Names admitted at the camera's quantised zoom step, cached per step so pan and drag never
  * re-run admission. Without attention, a step's names include every name of the nearest admitted
  * step below that still has a side clear of other names, and only names the nearest admitted step
- * above also holds, so zooming in adds names and drops one only where another name takes its place.
+ * above also holds, so zooming in adds names and drops one only where another name takes its place;
+ * of several projects it drops none (`admitOutwards`).
  */
 export function admittedNames(input: NameInput): NameAdmission {
   const step = zoomStep(input.scale, input.tokens.zoomStepsPerOctave);
@@ -134,14 +163,19 @@ export function admittedNames(input: NameInput): NameAdmission {
     // Under attention a step names what the attention asks, each name on the side it took at the
     // nearest step shown, so a camera zooming across steps does not swing a name to another side and back.
     const beside = nearest(steps, step, true) ?? nearest(steps, step, false);
-    const made = admit(withSelectedRadius(input), step, null, null, beside?.sides ?? null);
+    // The titles of several projects stay as they stand at rest, but for what the attention needs.
+    const made = admit(withSelectedRadius(input), step, null, null, beside?.sides ?? null, beside ?? held.rest.get(step) ?? null);
     steps.set(step, made);
     return made;
   }
   const hit = held.rest.get(step);
   if (hit) return hit;
   const restInput = { ...input, lit: null, focusId: null, selected: false, named: NO_NAMES, reach: null, lines: [] };
-  const made = admit(restInput, step, nearest(held.rest, step, true), nearest(held.rest, step, false)?.ids ?? null);
+  const closest = zoomStep(floor > 0 ? floor : input.scale, input.tokens.zoomStepsPerOctave) + CLOSEST_STEPS;
+  if (input.model.projects.length > 1 && input.sizesAt && step <= closest) return admitOutwards(restInput, input.sizesAt, step, closest, held.rest);
+  const below = nearest(held.rest, step, true);
+  const above = nearest(held.rest, step, false);
+  const made = admit(restInput, step, below, above?.ids ?? null, undefined, below ?? above);
   held.rest.set(step, made);
   return made;
 }

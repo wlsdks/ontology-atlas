@@ -1,4 +1,5 @@
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
+import { isProject } from "../../dial/dial-model";
 import type { Point } from "../../dial/dial-shapes";
 import { sunk } from "../marks";
 import { discRadius, dotRadius, inkOf, lensHidden, onScreen, ownerInkShare, screenOf } from "../frame/place";
@@ -88,7 +89,7 @@ export function planAgentMarks(motion: AgentMotion, now: number, tokens: Ontolog
   for (const dot of framePlan.dots) drawnDots.set(dot.id, dot);
   motion.eachInk(now, (concept, ink) => {
     const { model } = F;
-    const isElement = !model.capabilityById.has(concept) && !model.domainById.has(concept) && concept !== model.projectId && !F.orphans.has(concept);
+    const isElement = !model.capabilityById.has(concept) && !model.domainById.has(concept) && !isProject(model, concept) && !F.orphans.has(concept);
     if (!isElement) return lend(concept, ink, 1, false);
     // What of the element the zoom hides, its capability shows for it; an element the domain holds itself, the domain.
     const shown = Math.min(1, (drawnDots.get(concept)?.alpha ?? 0) / DOT_ALPHA);
@@ -156,7 +157,7 @@ export function tintAgentNames(names: readonly Name[], tokens: OntologyMapTokens
 /** The drawn radius of a concept's mark this frame, whichever kind it is. */
 function markRadius(concept: string): number {
   const { model } = F;
-  const isDisc = concept === model.projectId || model.domainById.has(concept) || model.capabilityById.has(concept) || F.orphans.has(concept);
+  const isDisc = isProject(model, concept) || model.domainById.has(concept) || model.capabilityById.has(concept) || F.orphans.has(concept);
   return isDisc ? discRadius(concept) : dotRadius(concept);
 }
 
@@ -164,7 +165,7 @@ function markRadius(concept: string): number {
 function standIn(concept: string): string | null {
   if (!isOnMap(concept)) return null;
   const { model } = F;
-  const hidden = !model.capabilityById.has(concept) && !model.domainById.has(concept) && concept !== model.projectId && !F.orphans.has(concept) && !framePlan.dots.some((dot) => dot.id === concept);
+  const hidden = !model.capabilityById.has(concept) && !model.domainById.has(concept) && !isProject(model, concept) && !F.orphans.has(concept) && !framePlan.dots.some((dot) => dot.id === concept);
   const place = hidden ? model.capabilityOf.get(concept) ?? model.domainOf.get(concept) ?? null : concept;
   return place !== null && isOnMap(place) ? place : null;
 }
