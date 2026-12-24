@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { on, once } from 'node:events';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { after, before, test } from 'node:test';
-import { setTimeout } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 import { giveOwnGitHome } from '../../lib/test-git/own-git-config.mjs';
@@ -27,6 +27,15 @@ function write(files) {
     mkdirSync(dirname(join(root, file)), { recursive: true });
     writeFileSync(join(root, file), body);
   }
+}
+
+/** What a socket said by the time it closed, however it closed. */
+async function lastWords(socket) {
+  let said = '';
+  socket.on('data', (chunk) => { said += chunk; });
+  socket.on('error', () => { /* An ended process may reset it. */ });
+  await once(socket, 'close');
+  return said;
 }
 
 before(() => {
@@ -128,22 +137,21 @@ test('says when time was up instead of calling a cut pass green or red, and refu
   assert.equal((await change(slow, { files: ['scripts/slow.test.mjs'] }, { limitSeconds: 1 })).code, 1);
 });
 
-test('ends its passes when it is stopped, so none runs on without it', async () => {
-  const pids = join(root, '.git', 'pids');
-  write({ 'scripts/endless.test.mjs': `import { appendFileSync } from 'node:fs';\n${nodeTest(`test('waits', () => { appendFileSync(${JSON.stringify(pids)}, process.pid + '\\n'); return new Promise((done) => setTimeout(done, 60_000)); });`)}` });
-  const started = () => (existsSync(pids) ? readFileSync(pids, 'utf8').split('\n').filter(Boolean).map(Number) : []);
-  const alive = (pid) => { try { return process.kill(pid, 0); } catch { return false; } };
+test('ends its passes when it is stopped, so none runs on without it', async (t) => {
+  // Each pass holds a socket, which closes with it; one that is left alone says so before it ends.
+  const server = createServer().listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await once(server, 'listening');
+  write({ 'scripts/endless.test.mjs': `import { connect } from 'node:net';\n${nodeTest(`test('waits', () => new Promise((done) => { const held = connect(${server.address().port}, '127.0.0.1'); setTimeout(() => held.end('ran on', done), 5_000); }));`)}` });
   const run = spawn(process.execPath, ['--input-type=module', '-e', `
     import { runPasses } from ${JSON.stringify(new URL('./run-passes.mjs', import.meta.url).href)};
     await runPasses({ runner: 'node', files: ['scripts/endless.test.mjs'], seeds: [null, null], root: ${JSON.stringify(root)} });`]);
-  while (started().length < 2) await setTimeout(20);
+  const passes = [];
+  for await (const [socket] of on(server, 'connection')) if (passes.push(lastWords(socket)) === 2) break;
   run.kill('SIGTERM');
   const [code] = await once(run, 'exit');
-  const left = async () => { for (let look = 0; look < 100 && started().some(alive); look += 1) await setTimeout(20); return started().filter(alive); };
-  const survivors = await left();
-  for (const pid of survivors) process.kill(pid, 'SIGKILL');
+  assert.deepEqual([code, ...await Promise.all(passes)], [143, '', '']);
   rmSync(join(root, 'scripts/endless.test.mjs'));
-  assert.deepEqual([code, survivors], [143, []]);
 });
 
 test('fails a changed file in which nothing ran', async () => {
