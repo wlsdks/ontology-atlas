@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { readActivityStamps, readWorktreeActivity, type WorktreeActivity, type WorktreePulse } from '@/shared/lib/work-status/tauri-work-status';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { PARTIAL_AGAIN_MS, createJudge, type Judge } from '@/shared/lib/work-status/late-read';
@@ -53,12 +53,26 @@ function shownAfter(read: WorktreeActivity | 'late', held: WorktreeActivity | un
   return { ...read, uncommitted, latestFile, files, removedFiles, readAtMs };
 }
 
+type Stamps = Readonly<Record<string, string>>;
+
+interface Held {
+  root: string | null;
+  activity: ReadonlyMap<string, WorktreeActivity>;
+  /** The stamps last taken; `null` when they could not be. */
+  stamps: Stamps | null;
+}
+
 /** Without the push counts of worktrees whose stamp moved since, or cannot be read. */
-function withoutOldCounts(activity: ReadonlyMap<string, WorktreeActivity>, stamps: Readonly<Record<string, string>> | null): ReadonlyMap<string, WorktreeActivity> {
+function withoutOldCounts(activity: ReadonlyMap<string, WorktreeActivity>, stamps: Stamps | null): ReadonlyMap<string, WorktreeActivity> {
   const isOld = ([key, held]: [string, WorktreeActivity]) => held.unpushed !== null && stamps?.[key] !== held.stamp;
   if (![...activity].some(isOld)) return activity;
   return new Map([...activity].map(entry => [entry[0], isOld(entry) ? { ...entry[1], unpushed: null } : entry[1]]));
 }
+
+const isSame = (one: Stamps | null, other: Stamps | null) => JSON.stringify(one) === JSON.stringify(other);
+
+/** One dated after now is from before the clock was set back, and would count for as long as it went back. */
+const readsOfLastMinute = (readsAtMs: readonly number[], nowMs: number) => readsAtMs.filter(atMs => atMs <= nowMs && nowMs - atMs < MINUTE_MS);
 
 /**
  * The worktree to read next: one never read, in the order given; else, while this minute has reads
@@ -73,7 +87,7 @@ export function nextToRead(
 ): string | undefined {
   const unread = order.find(key => !visits.has(key));
   if (unread !== undefined) return unread;
-  if (readsAtMs.filter(atMs => nowMs - atMs < MINUTE_MS).length >= READS_A_MINUTE) return undefined;
+  if (readsOfLastMinute(readsAtMs, nowMs).length >= READS_A_MINUTE) return undefined;
   let next: { key: string; due: ReadDue; atMs: number } | undefined;
   for (const key of order) {
     const visit = visits.get(key);
@@ -101,7 +115,7 @@ export function useWorktreeActivity(
   /** What the watcher tells of each worktree; one it does not name is not watched. */
   pulses: ReadonlyMap<string, Pick<WorktreePulse, 'watchedSinceMs' | 'lastChangeAtMs'>> = NO_PULSES,
 ): ReadonlyMap<string, WorktreeActivity> {
-  const [state, setState] = useState<{ root: string | null; activity: ReadonlyMap<string, WorktreeActivity> }>({ root: null, activity: new Map() });
+  const [state, setState] = useState<Held>({ root: null, activity: EMPTY, stamps: null });
   const wanted = useRef({ keys, running, baseBranch, pulses });
   useEffect(() => {
     wanted.current = { keys, running, baseBranch, pulses };
@@ -142,7 +156,7 @@ export function useWorktreeActivity(
         // eslint-disable-next-line no-restricted-syntax -- unread, every worktree is read on its beat instead of when its stamp moves
         const stamps = stampsRead.kind === 'ok' ? stampsRead.value : null;
         if (cancelled) return;
-        setState(current => (current.root === root ? { root, activity: withoutOldCounts(current.activity, stamps) } : current));
+        setState(current => (current.root !== root || isSame(current.stamps, stamps) ? current : { ...current, stamps }));
         for (;;) {
           if (cancelled || !visible()) return;
           const { keys: order, running: live, baseBranch: base, pulses: told } = wanted.current;
@@ -161,7 +175,7 @@ export function useWorktreeActivity(
           if (key === undefined) return;
           didRead = true;
           visits.set(key, { atMs: nowMs, stamp: stamps?.[key] ?? null, again: 'onBeat' });
-          readsAtMs = [...readsAtMs.filter(atMs => nowMs - atMs < MINUTE_MS), nowMs];
+          readsAtMs = [...readsOfLastMinute(readsAtMs, nowMs), nowMs];
           const reply = judgeOf(key)(await readWorktreeActivity(root, key, base));
           if (cancelled) return;
           const read = reply.kind === 'ok' ? reply.value : reply.kind === 'late' ? 'late' : ACTIVITY_NOT_READ;
@@ -176,8 +190,10 @@ export function useWorktreeActivity(
             listsHeldAtMs = endedAtMs;
           }
           setState(current => {
-            const held = current.root === root ? current.activity : EMPTY;
-            return { root, activity: new Map(held).set(key, shownAfter(read, held.get(key))) };
+            const held = current.root === root ? current : { activity: EMPTY, stamps };
+            const shown = shownAfter(read, held.activity.get(key));
+            // A read takes its own stamp, which may be newer than the last look's.
+            return { root, activity: new Map(held.activity).set(key, shown), stamps: { ...held.stamps, [key]: shown.stamp } };
           });
         }
       } finally {
@@ -204,7 +220,8 @@ export function useWorktreeActivity(
     };
   }, [root]);
 
-  return state.root === root ? state.activity : EMPTY;
+  const shown = useMemo(() => withoutOldCounts(state.activity, state.stamps), [state.activity, state.stamps]);
+  return state.root === root ? shown : EMPTY;
 }
 
 const EMPTY: ReadonlyMap<string, WorktreeActivity> = new Map();

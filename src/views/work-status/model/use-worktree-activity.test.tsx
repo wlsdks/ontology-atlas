@@ -214,8 +214,8 @@ describe('useWorktreeActivity', () => {
   describe('beside a waiting agent', () => {
     const AGENT = new Set(KEYS);
     const pulse = (told: { watchedSinceMs: number | null; lastChangeAtMs?: number }) => new Map([['feat-a', { lastChangeAtMs: null, ...told }]]);
-    const watch = (told: Parameters<typeof pulse>[0]) =>
-      renderHook(({ pulses }) => useWorktreeActivity('/repo', 'main', KEYS, AGENT, pulses), { initialProps: { pulses: pulse(told) } });
+    const watch = (told: Parameters<typeof pulse>[0], root = '/repo') =>
+      renderHook(({ pulses }) => useWorktreeActivity(root, 'main', KEYS, AGENT, pulses), { initialProps: { pulses: pulse(told) } });
     const reads = () => native.readWorktreeActivity.mock.calls.length;
 
     it('reads a watched worktree ten times in ten idle minutes, and sixty where nobody watches', async () => {
@@ -254,13 +254,60 @@ describe('useWorktreeActivity', () => {
     });
 
     it('returns to ten seconds once a read finds a file the watcher never told of', async () => {
-      watch({ watchedSinceMs: 0 });
+      watch({ watchedSinceMs: 0 }, '/lost');
       await settle(30_000);
       native.readWorktreeActivity.mockResolvedValue({ ...READ, files: [{ path: 'lost.ts', changedAt: 1, isNew: true }] });
       await settle(60_000);
       const before = reads();
       await settle(60_000);
       expect(reads() - before).toBeGreaterThanOrEqual(5);
+    });
+
+    it('goes on believing the watcher after a file changed while the screen was hidden', async () => {
+      const { rerender } = watch({ watchedSinceMs: 0 });
+      await settle(30_000);
+      const show = async (state: DocumentVisibilityState) => {
+        vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+        document.dispatchEvent(new Event('visibilitychange'));
+        await settle(0);
+      };
+      await show('hidden');
+      await settle(60_000);
+      native.readWorktreeActivity.mockResolvedValue({ ...READ, files: [{ path: 'meanwhile.ts', changedAt: 1, isNew: true }] });
+      await show('visible');
+      rerender({ pulses: pulse({ watchedSinceMs: Date.now() }) });
+      await settle(30_000);
+      const before = reads();
+      await settle(5 * 60_000);
+      expect(reads() - before).toBeLessThanOrEqual(6);
+    });
+
+    it('hides the count a push would send while a stamp cannot be read, and shows it again after', async () => {
+      native.readWorktreeActivity.mockResolvedValue({ ...READ, unpushed: 3 });
+      const { result } = watch({ watchedSinceMs: 0 });
+      await settle(3_500);
+      native.readActivityStamps.mockRejectedValueOnce(new Error('ipc closed'));
+      await settle(4_000);
+      expect(result.current.get('feat-a')?.unpushed).toBeNull();
+      await settle(4_000);
+      expect(result.current.get('feat-a')?.unpushed).toBe(3);
+      expect(reads()).toBe(1);
+    });
+
+    it('shows the count of a read at once though a commit fell between the look and the read', async () => {
+      native.readWorktreeActivity.mockResolvedValue({ ...READ, stamp: 's2', unpushed: 3 });
+      const { result } = watch({ watchedSinceMs: 0 });
+      await settle(0);
+      expect(result.current.get('feat-a')?.unpushed).toBe(3);
+    });
+
+    it('reads on after the clock was set back, however many reads the minute held', async () => {
+      watch({ watchedSinceMs: null });
+      await settle(60_000);
+      vi.setSystemTime(Date.now() - 24 * 60 * 60_000);
+      const before = reads();
+      await settle(60_000);
+      expect(reads() - before).toBeGreaterThanOrEqual(4);
     });
 
     it('asks again after a failure at the pace it had, though the worktree is watched', async () => {
