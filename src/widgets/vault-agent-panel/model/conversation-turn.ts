@@ -157,6 +157,13 @@ export async function runTurn({ folder, connection, text, construction, system, 
         if (decision.answer.kind === 'write' && decision.answer.apply) {
           await setAsideOthersChanges(conversationId, event.callId);
           if (!active()) return refuseGate(event);
+          askEveryWrite ||= readAskBeforeEveryWrite();
+          if (askEveryWrite) {
+            reason = 'ask-every-write';
+            noteUndoToolSettled(conversationId, event.callId, true);
+            closeUndoGroup(conversationId);
+            return { ...decision.answer, apply: false };
+          }
           writesSent += 1;
           writeOut = true;
         }

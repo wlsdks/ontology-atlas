@@ -127,8 +127,12 @@ Monitor and the notification tell of it as of a coding agent's, and it is
 answered only in the panel. The turn, its tool server and its consent end, on
 whatever screen it happens, when another folder is opened or the folder closed,
 the folder or every folder leaves the list, the key is cleared, the local
-address or model is removed or changed, or another answerer is chosen on the
-map; a waiting card is then cancelled, since the app no longer holds its write.
+address or model is removed or changed, or the person chooses another answerer
+on the map; a waiting card is then cancelled, since the app no longer holds its
+write, and says which of these it was. Nothing else changes who answers: while
+the turn runs or the card waits, the map keeps the connection it began with,
+though a local address was added, a coding agent became ready or a fix wants the
+dock, and a coding agent asked for opens once the built-in agent is at rest.
 Stop and closing the panel end the turn as before. The tool server rests while
 nobody looks, no turn runs and no card waits.
 

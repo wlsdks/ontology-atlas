@@ -154,7 +154,12 @@ export function AgentStageBody({
                 applying: t('approval.applying'),
                 cancel: t('approval.cancel'),
                 applied: t('approval.applied'),
-                cancelled: t('approval.cancelled'),
+                cancelled: {
+                  person: t('approval.cancelled'),
+                  answerer: t('approval.wentAnswerer'),
+                  permission: t('approval.wentPermission'),
+                  stopped: t('approval.wentStopped'),
+                },
                 failed: (count) => t('approval.failed', { count }),
                 unconfirmed: (count) => t('approval.unconfirmed', { count }),
                 rowNotWritten: t('approval.rowNotWritten'),

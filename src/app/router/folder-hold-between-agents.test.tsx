@@ -82,6 +82,7 @@ const sentOf = (method: string) => bridge.sent.filter((message) => message.metho
 /** The built-in agent is asked on the map, and the person goes to a screen with a coding agent. */
 async function askBuiltInAndLeave() {
   const view = render(<App map />);
+  act(() => builtIn.acceptScope());
   act(() => { void builtIn.send('Fill in payment'); });
   await waitFor(() => expect(app.turns).toHaveLength(1));
   view.rerender(<App coding />);
@@ -188,6 +189,7 @@ describe('the built-in agent asked while a coding agent works in its folder', ()
   ])('sends nothing until the turn of %s ends', async (_which, kept) => {
     const view = await askCodingAgent({ kept });
     view.rerender(<App coding map kept={kept} />);
+    act(() => builtIn.acceptScope());
     expect(builtIn.folderBusy).toMatchObject({ waiting: false });
     await act(async () => { await builtIn.send('Fill in payment'); });
     expect([app.turns.length, builtIn.turns.length]).toEqual([0, 0]);

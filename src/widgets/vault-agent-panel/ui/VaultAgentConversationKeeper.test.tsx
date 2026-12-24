@@ -97,6 +97,8 @@ describe('a permission taken back on another screen', () => {
     ['the folder is taken off the list', 'anthropic', () => forgetVaultIndex('/shop', [])],
     ['every folder is taken off the list', 'anthropic', () => forgetEveryGrant()],
     ['the key is cleared', 'anthropic', () => secretClear('anthropic')],
+    ['the key is cleared and another set at once', 'anthropic', () => Promise.all([secretClear('anthropic'), secretSet('anthropic', 'sk-other')])],
+    ['the key is cleared while the keychain cannot be read', 'anthropic', () => { app.locked = true; return secretClear('anthropic'); }],
     ['the local connection is removed', 'local', async () => clearLocalEndpoint()],
     ['another local model is chosen', 'local', async () => writeLocalEndpoint({ ...LOCAL, model: 'qwen3' })],
     ['the app leaves its screens', 'anthropic', async (view) => view.unmount()],
@@ -126,7 +128,7 @@ describe('a permission taken back on another screen', () => {
     ['the key is replaced', () => secretSet('anthropic', 'sk-other')],
     ['another folder leaves the list', () => forgetVaultIndex('/other', ['/shop'])],
     ['the local address, which this turn does not use, is removed', async () => clearLocalEndpoint()],
-    ['the keychain cannot be read', () => { app.locked = true; return secretSet('openai', 'sk-other'); }],
+    ['another key is cleared', () => secretClear('openai')],
   ])('keeps the turn when %s', async (_what, change) => {
     writeLocalEndpoint(LOCAL);
     render(keeper());

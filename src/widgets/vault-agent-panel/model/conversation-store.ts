@@ -93,8 +93,10 @@ function show(entry: Kept, change: Partial<Conversation>): void {
   for (const listener of listeners) listener();
 }
 
-const withoutPendingCard = (approval: AgentToolApproval | null): AgentToolApproval | null =>
-  approval?.status === 'pending' ? { ...approval, status: 'cancelled' } : approval;
+type WentBecause = AgentToolApproval['wentBecause'];
+
+const withoutPendingCard = (approval: AgentToolApproval | null, wentBecause?: WentBecause): AgentToolApproval | null =>
+  approval?.status === 'pending' ? { ...approval, status: 'cancelled', wentBecause } : approval;
 
 /** Ends the conversation's tool server, which also forgets the writes a card holds. */
 function closeTools(entry: Kept): void {
@@ -118,10 +120,10 @@ function stopTurn(entry: Kept): void {
   show(entry, { runStartedAt: null });
 }
 
-function takeBack(entry: Kept): void {
+function takeBack(entry: Kept, because: WentBecause): void {
   stopTurn(entry);
   closeTools(entry);
-  show(entry, { accepted: false, approval: withoutPendingCard(entry.shown.approval) });
+  show(entry, { accepted: false, approval: withoutPendingCard(entry.shown.approval, because) });
 }
 
 /** The connection as one string; a turn and a consent are for exactly one. */
@@ -153,7 +155,7 @@ export const conversations = {
   connect(folder: string, connection: AgentConnection | null): void {
     const entry = keptIn(folder);
     if (connectionKey(entry.shown.connection) === connectionKey(connection)) return;
-    takeBack(entry);
+    takeBack(entry, 'answerer');
     show(entry, { connection });
   },
   /** Takes the connection the sheet named, so a press that lands after a switch accepts nothing. */
@@ -164,10 +166,10 @@ export const conversations = {
   leaveOpen(folder: string, leftOpen: boolean): void {
     show(keptIn(folder), { leftOpen });
   },
-  /** Starts `turn`; null while another turn or an Apply runs, here or in another conversation of the folder. */
+  /** Starts `turn`; null without the person's consent, and while a turn or an Apply runs, here or in another conversation of the folder. */
   begin(folder: string, turn: AgentTurn): AbortController | null {
     const entry = keptIn(folder);
-    if (entry.running || entry.applying || folderWriter(holdKey(folder), folder)) return null;
+    if (!entry.shown.accepted || entry.running || entry.applying || folderWriter(holdKey(folder), folder)) return null;
     entry.running = new AbortController();
     entry.unsettled.add(entry.running);
     entry.hasTools = true;
@@ -204,15 +206,15 @@ export const conversations = {
     }
     restUnseen(entry);
   },
-  cancelCard(folder: string): void {
+  cancelCard(folder: string, because?: WentBecause): void {
     const entry = keptIn(folder);
-    show(entry, { approval: withoutPendingCard(entry.shown.approval) });
+    show(entry, { approval: withoutPendingCard(entry.shown.approval, because) });
     restUnseen(entry);
   },
   /** The Stop another conversation of the folder offers: nothing of this one may write any more. */
   endForFolder(folder: string): void {
     conversations.stop(folder);
-    conversations.cancelCard(folder);
+    conversations.cancelCard(folder, 'stopped');
   },
   /** The person's Stop: the turn ends, and a card that already waits stays. */
   stop(folder: string): void {
@@ -220,18 +222,18 @@ export const conversations = {
     if (entry) stopTurn(entry);
   },
   /** The folder or connection may no longer be used: the turn ends, its card is cancelled, consent is asked again. */
-  withdraw(folder: string): void {
+  withdraw(folder: string, because: WentBecause = 'permission'): void {
     const entry = kept.get(folder);
-    if (entry) takeBack(entry);
+    if (entry) takeBack(entry, because);
   },
   withdrawAllBut(folder: string | null): void {
-    for (const [other, entry] of kept) if (other !== folder) takeBack(entry);
+    for (const [other, entry] of kept) if (other !== folder) takeBack(entry, 'permission');
   },
   /** Withdraws the folder's conversation, or every one, and leaves nothing of what was said. */
   forget(folder: string | null): void {
     for (const [name, entry] of kept) {
       if (folder !== null && name !== folder) continue;
-      takeBack(entry);
+      takeBack(entry, 'permission');
       show(entry, blank(crypto.randomUUID()));
     }
   },

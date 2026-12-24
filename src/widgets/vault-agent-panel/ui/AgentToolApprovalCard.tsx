@@ -22,7 +22,7 @@ export interface AgentToolApprovalLabels {
   applying: string;
   cancel: string;
   applied: string;
-  cancelled: string;
+  cancelled: Record<NonNullable<AgentToolApproval['wentBecause']> | 'person', string>;
   failed: (count: number) => string;
   unconfirmed: (count: number) => string;
   rowNotWritten: string;
@@ -71,7 +71,7 @@ export function AgentToolApprovalCard({
             ) : approval.status === 'applied' ? (
               labels.applied
             ) : (
-              labels.cancelled
+              labels.cancelled[approval.wentBecause ?? 'person']
             )}
           </p>
           {failed

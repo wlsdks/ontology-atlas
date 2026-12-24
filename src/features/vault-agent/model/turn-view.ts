@@ -72,6 +72,8 @@ export interface AgentToolApproval {
    * for the agent; `app` is the app's coded rejection, which the card reads as a failure.
    */
   failures?: { id: string; text: string; from: 'tool' | 'app' }[];
+  /** Why it was cancelled, when the person did not press Cancel on it. */
+  wentBecause?: 'answerer' | 'permission' | 'stopped';
 }
 
 export interface ScreenContextSnapshot {
