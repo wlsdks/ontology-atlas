@@ -87,7 +87,6 @@
   "previousCombinedScope": "コミットメッセージと紐づくPRの説明を一緒に読みます。すべてのPRの一覧ではありません。",
   "combinedRunning": "コミットとPRの要約を実行中です。",
   "backToPrs": "PR一覧に戻る",
-  "copyFailed": "コピーできませんでした。下のテキストを選んで、手動でコピーしてください。",
   "omittedList": "取得できなかったPRを見る",
   "nativeOmittedOversized": "読み込みサイズの上限を超えています",
   "nativeOmittedLimit": "読み取り上限に到達",

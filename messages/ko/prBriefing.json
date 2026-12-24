@@ -87,7 +87,6 @@
   "previousCombinedScope": "커밋 메시지와 연결된 PR 설명을 함께 읽어요. 전체 PR 목록은 아니에요.",
   "combinedRunning": "커밋·PR 요약을 진행 중이에요.",
   "backToPrs": "PR 목록으로",
-  "copyFailed": "복사하지 못했어요. 아래 내용을 직접 선택해 복사하세요.",
   "omittedList": "빠진 PR 보기",
   "nativeOmittedOversized": "읽기 크기 한도 초과",
   "nativeOmittedLimit": "읽기 한도 도달",
