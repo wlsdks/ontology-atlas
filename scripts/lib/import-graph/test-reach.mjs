@@ -10,6 +10,7 @@ const TEST_DIRECTORIES = ['app', 'src'];
 const INDEX_FILE = /(?:^|\/)index\.[cm]?[jt]sx?$/;
 const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/;
 const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.mjs', '.js', '.cjs', '.jsx', '.json'];
+const IMPORT_STATEMENT = /\b(?:from|import)\s*\(?\s*(['"])((?:\.{1,2}\/|@\/)[^'"\s$]*)\1/g;
 const IMPORT_SPECIFIER = /(['"])((?:\.{1,2}\/|@\/)[^'"\s$]*)\1/g;
 // A dynamic import or require whose template literal has placeholders, such as
 // import(`../messages/${locale}/metadata.json`): the text before the first placeholder and after
@@ -272,9 +273,10 @@ function typeOnlySpecifierAt(tokens, start) {
 /**
  * Every repository file the given files load through relative imports, themselves included.
  * O(source bytes of the closure). A gates command whose closure enters `mcp/` gets the MCP server
- * built for its lane, as every command that starts the server does.
+ * built for its lane, as every command that starts the server does. `statementsOnly` leaves out a path
+ * that only stands in a string, as a bundler does.
  */
-export function importClosure(files, root = process.cwd()) {
+export function importClosure(files, root = process.cwd(), { statementsOnly = false } = {}) {
   const isFile = (path) => statSync(join(root, path), { throwIfNoEntry: false })?.isFile() === true;
   const reached = new Set(files.filter(isFile));
   const queue = [...reached];
@@ -282,7 +284,7 @@ export function importClosure(files, root = process.cwd()) {
     const from = queue.pop();
     if (!CODE_FILE.test(from)) continue;
     const source = readFileSync(join(root, from), 'utf8').replace(COMMENT_LINE, (comment) => ' '.repeat(comment.length));
-    for (const match of source.matchAll(IMPORT_SPECIFIER)) {
+    for (const match of source.matchAll(statementsOnly ? IMPORT_STATEMENT : IMPORT_SPECIFIER)) {
       const base = specifierBase(from, match[2], []);
       const target = base === null ? undefined : moduleCandidates(base).find(isFile);
       if (target && !reached.has(target)) {

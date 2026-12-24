@@ -22,8 +22,8 @@ export const CHECK_PROGRAMS_INPUTS = Object.freeze([
 ]);
 
 /**
- * The one list of files that ARE the CI planner. `classify-change.mjs` imports it as its full-plan
- * trigger (PLANNER_SURFACE), so that promise and the `test:ci:impact` rule cannot drift apart. The
+ * The one list of files that ARE the CI planner. `classify-change.mjs` imports it as what runs every
+ * gate, MCP check and browser spec (PLANNER_SURFACE), so that promise and the `test:ci:impact` rule cannot drift apart. The
  * rule files here are planner surface too.
  */
 export const BROWSER_EXECUTION_SURFACE_PATTERNS = Object.freeze([

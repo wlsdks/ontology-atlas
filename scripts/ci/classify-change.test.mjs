@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
@@ -231,6 +231,24 @@ test('a small change takes one machine and a larger one a machine for each four 
   assert.deepEqual(whole.map(({ rust }) => rust), whole.map((_, at) => at < 2), 'the gates and the goldens start cargo, the tests do not');
 });
 
+test('a file the Vitest configuration is loaded from takes the machines of the whole suite, which Vitest runs for it', () => {
+  const machines = (file) => machinesFor(buildImpactPlan({ files: [file] })).length;
+  const whole = machinesFor(buildImpactPlan({ forceFull: true })).length;
+  for (const file of ['scripts/lib/heavy-slots.mjs', 'scripts/lib/frontmatter-codec.mjs', 'scripts/ci/vitest-shard-sequencer.mjs', 'scripts/vite/atlas-index-html.ts', 'src/i18n/routing.ts', 'src/i18n/locales.ts', 'vite.config.ts', 'vitest.config.ts']) {
+    assert.equal(machines(file), whole, file);
+    assert.notEqual(buildImpactPlan({ files: [file] }).lanes.unit.mode, 'focused', `${file} plans no unit test`);
+  }
+  // Named in a string the configuration holds, not imported by it.
+  for (const file of ['src/app/route-tree.gen.ts', 'scripts/data/vitest-file-durations.json']) assert.equal(testConfigFiles().has(file), false, file);
+  assert.equal(machines('src/app/route-tree.gen.ts'), 1);
+});
+
+test('the Vite configuration, whose transform every test uses, runs every unit test', () => {
+  const { unit, gates } = buildImpactPlan({ files: ['vite.config.ts'] }).lanes;
+  assert.equal(unit.mode, 'full');
+  assert.notDeepEqual(gates.commands, FULL_LANE_COMMANDS.gates, 'it does not run every gate');
+});
+
 test('every lane runs whole over the machines, whatever their number', () => {
   for (const count of [1, 2, 3, 5]) {
     const lanes = Array.from({ length: count }, (_, at) => lanesOn(at + 1, count));
@@ -452,6 +470,9 @@ test('a test moved into or out of the list of those that need a DOM joins the on
   const plan = buildImpactPlan({ files: ['scripts/data/vitest-dom-files.json', 'src/shared/lib/cn.test.ts'] });
   const commands = commandsForLane({ lane: 'unit', plan: withMovedTests(plan, ['src/shared/lib/cn.test.ts']), base: 'abc123' });
   assert.equal(commands.filter((command) => command.includes(' src/shared/lib/cn.test.ts ') && command.includes('--changed=')).length, 1, commands.join('\n'));
+  const route = 'src/app/routes/$locale/probe.test.tsx';
+  const quoted = commandsForLane({ lane: 'unit', plan: withMovedTests(plan, [route]), base: 'abc123' });
+  assert.ok(quoted[0].includes(` '${route}' `), 'a shell would read an empty name: ' + quoted[0]);
   assert.equal(withMovedTests(plan, []), plan);
   const full = buildImpactPlan({ forceFull: true });
   assert.equal(withMovedTests(full, ['src/shared/lib/cn.test.ts']), full);
@@ -664,6 +685,11 @@ test('the Checks push hands its planner the green commits and the passing run of
   assert.match(checks, /REUSED_RUN: \$\{\{ steps\.tree\.outputs\.run \}\}/);
   const green = /- name: Read which commits of main passed\n([\s\S]*?)\n\n/.exec(checks)?.[1] ?? '';
   for (const part of ["if: github.event_name == 'push'", '--workflow checks.yml', '--branch main', '--event push', '--status success']) assert.ok(green.includes(part), part);
+  // GitHub runs a step with `bash -e`; `gh` stands in as a shell function.
+  const body = green.split('run: |\n')[1];
+  const read = (gh) => spawnSync('bash', ['-e', '-c', `gh() { ${gh}; }\n${body}`], { encoding: 'utf8', env: { ...process.env, GITHUB_REPOSITORY: 'o/r', GITHUB_OUTPUT: '/dev/stdout' } });
+  assert.match(read('echo abc def').stdout, /^commits=abc def$/m);
+  assert.notEqual(read('return 1').status, 0, 'a list GitHub does not give must not read as no green commit');
   assert.match(checks, /GREEN_COMMITS: \$\{\{ steps\.green\.outputs\.commits \}\}/);
   assert.match(checks, /^      DECISION_BASE_REF: \$\{\{ needs\.plan\.outputs\.base \}\}$/m);
 });

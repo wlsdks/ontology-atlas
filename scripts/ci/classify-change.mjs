@@ -2,7 +2,9 @@
 /**
  * Builds one fail-closed CI impact plan from a Git diff. Pull requests and pushes to `main` pay for
  * affected evidence, and a push whose tree already passed every Checks job reuses that verdict;
- * manual runs, shared test configuration and changes to this planner run the exhaustive lanes.
+ * a manual run, a dependency and a path nobody placed run every lane. A change to this planner runs
+ * every gate and MCP check, one to the test configuration every test. `machinesFor` says how many
+ * machines the plan takes.
  * The browser lane runs the mapped specs plus the merge smoke set (`merge-smoke-specs.mjs`), and the
  * full suite only when this planner, the browser executor or a root dependency changed.
  * `checks:changed` stays the path -> check authority; the import graph says which test projects a
@@ -24,7 +26,9 @@ import {
   CI_PLANNER_SURFACE_PATTERNS,
   BROWSER_EXECUTION_SURFACE_PATTERNS,
   normalizeChangedPath,
+  shellPath,
   suggestFocusedChecks,
+  testConfigFiles,
 } from '../lib/ci/focused-check-suggestions.mjs';
 
 /**
@@ -179,7 +183,7 @@ const ROOT_ALL_LANE_INPUTS = [
 ];
 
 const ROOT_UNIT_FULL_INPUTS = [
-  /^vitest\.config\.ts$/,
+  /^vite(?:st)?\.config\.ts$/,
   /^scripts\/ci\/vitest-isolation\.mjs$/,
   /^vitest\.setup\.ts$/,
   /^tsconfig(?:\.[^/]+)?\.json$/,
@@ -292,7 +296,7 @@ function isBrowserInput(path) {
  * Commands that need a Tauri toolchain, which no Linux lane has (no GTK/WebKitGTK headers).
  * `windows-beta-check.yml` lints Rust on Windows and macOS, so leaving them out here is routing,
  * not a skipped gate. A changed crate's `pnpm rust:test` row (`isRustCrateTestCommand`) is routed the
- * same way: that workflow tests every changed crate and its dependents on the OS it ships on.
+ * same way: `rust-impact.mjs` says which crates that workflow tests before a merge, and where.
  */
 export const NATIVE_TOOLCHAIN_COMMANDS = Object.freeze([RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, CATALOGUE_CHECK_COMMAND]);
 
@@ -665,7 +669,7 @@ function movedDomTests(base) {
 export function withMovedTests(plan, tests) {
   const { unit } = plan.lanes;
   if (tests.length === 0 || unit.mode === 'full') return plan;
-  const command = `pnpm exec vitest related --run --passWithNoTests --exclude='tests/contract/**' ${tests.join(' ')}`;
+  const command = `pnpm exec vitest related --run --passWithNoTests --exclude='tests/contract/**' ${tests.map(shellPath).join(' ')}`;
   return { ...plan, lanes: { ...plan.lanes, unit: { ...unit, extraCommands: [...unit.extraCommands, command] } } };
 }
 
@@ -799,7 +803,9 @@ function testSeconds(plan) {
   const { unit } = plan.lanes;
   if (unit.mode === 'skip') return 0;
   const weights = Object.entries(readDurations());
-  const reached = unit.mode === 'full' ? null : new Set(readTestReach().testsReaching(plan.paths).unit);
+  // Vitest answers a file its configuration is loaded from with every test.
+  const everyTest = unit.mode === 'full' || plan.paths.some((path) => testConfigFiles().has(path));
+  const reached = everyTest ? null : new Set(readTestReach().testsReaching(plan.paths).unit);
   const seconds = weights.reduce((sum, [key, weight]) => {
     const path = key.slice(key.indexOf(':') + 1);
     return reached === null || path.startsWith('tests/contract/') || reached.has(path) ? sum + weight : sum;

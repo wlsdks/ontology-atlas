@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 
 import { isSupportedSourcePath } from '../../quality/source-language/source-paths.mjs';
 import { importClosure, readTestReach } from '../import-graph/test-reach.mjs';
@@ -173,13 +173,13 @@ function directSourceLanguageSuggestions(paths) {
 
 let configFiles;
 /**
- * What `vitest.config.ts` is loaded from: its imports, not the setup files it names. `vitest related`
- * answers any of them with every test, so one that only reads a changed file
+ * The configuration of Vitest and what it is loaded from: its imports, not the setup files it names.
+ * `vitest related` answers any of them with every test, so one that only reads a changed file
  * (`scripts/vite/atlas-index-html.ts` reads the message parts) is replaced by the suites that import it.
+ * A `package.json` never reaches Vitest (`vitest-related-changed.mjs`).
  */
 export function testConfigFiles() {
-  const config = 'vitest.config.ts';
-  configFiles ??= !existsSync(config) ? new Set() : importClosure([...readFileSync(config, 'utf8').matchAll(/ from '\.\/([^']+)'/g)].map(([, file]) => file));
+  configFiles ??= new Set([...importClosure(['vitest.config.ts'], process.cwd(), { statementsOnly: true })].filter((path) => path !== 'package.json'));
   return configFiles;
 }
 
@@ -289,7 +289,7 @@ function directPlaywrightTestSuggestions(paths) {
  * parentheses are syntax; a path of ordinary characters stays bare so the printed command reads
  * as typed. Brackets stay bare too: an unmatched `[locale]` pattern is passed through literally.
  */
-function shellPath(path) {
+export function shellPath(path) {
   return /^[A-Za-z0-9_@%+=:,./[\]-]+$/.test(path) ? path : `'${path.replace(/'/g, `'\\''`)}'`;
 }
 

@@ -33,8 +33,9 @@ permissions:
 # A pull request's newer run cancels the older one. Pushes to main share a group that cancels nothing:
 # a run that began finishes, and GitHub keeps one waiting run, the newest, whose plan reaches back to
 # the last green commit and so covers the ones it replaced. A replaced run ends `cancelled` with no job.
+# A rerun of a push waits in a group of its own, or an older commit would replace the newest one.
 concurrency:
-  group: checks-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && 'full' || github.event_name == 'push' && 'push' || 'change' }}
+  group: checks-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && 'full' || github.event_name == 'push' && (github.run_attempt > 1 && github.run_id || 'push') || 'change' }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
 env:
@@ -85,14 +86,16 @@ jobs:
           --tree="$(git rev-parse 'HEAD^{tree}')" --exclude-run="$GITHUB_RUN_ID"
           --exempt-job="Windows install canary" --dispatch-title="Checks: full set"
 
-      # An unreadable list is empty, and a push without a green commit to compare with runs every lane.
+      # On a line of its own, so a list GitHub does not give ends the job: with an empty one the ratchets
+      # would compare with the commit before the push alone.
       - name: Read which commits of main passed
         id: green
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          echo "commits=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow checks.yml --branch main --event push --status success --limit 50 --json headSha --jq 'map(.headSha) | join(" ")')" >> "$GITHUB_OUTPUT"
+          commits="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow checks.yml --branch main --event push --status success --limit 50 --json headSha --jq 'map(.headSha) | join(" ")')"
+          echo "commits=$commits" >> "$GITHUB_OUTPUT"
 
       - name: Build impact plan
         id: impact

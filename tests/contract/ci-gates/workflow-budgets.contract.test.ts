@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 
 import { describe, expect, it } from "vitest";
 
@@ -144,7 +145,14 @@ describe("CI job ceilings and required contexts", () => {
         // Pushes share one group, in which GitHub keeps one waiting run, the newest: its plan reaches
         // back to the last green commit, so it covers the merges whose waiting runs it replaced.
         const group = /^  group: (.*)$/m.exec(text)?.[1] ?? "";
-        expect(group, `${file}: pushes to main share a group of their own`).toContain("github.event_name == 'push' && 'push' ||");
+        const groupOf = (event: string, attempt: string, run: string) => String(vm.runInNewContext(
+          `[${[...group.matchAll(/\$\{\{(.*?)\}\}/g)].map(([, expression]) => expression).join(",")}].join()`,
+          { github: { event_name: event, run_attempt: attempt, run_id: run, ref: "refs/heads/main", workflow: "w" } },
+        ));
+        expect(groupOf("push", "1", "7"), `${file}: pushes to main share a group of their own`).toBe(groupOf("push", "1", "8"));
+        expect(groupOf("push", "1", "7")).not.toBe(groupOf("workflow_dispatch", "1", "7"));
+        // A rerun of an older push in the shared group would replace the newest one that waits.
+        expect(groupOf("push", "2", "7"), `${file}: a rerun takes the place of a waiting push`).not.toBe(groupOf("push", "1", "8"));
         expect(group, `${file}: pull requests keep the shared per-ref group`).toMatch(/\|\| 'change' \}\}$/);
         continue;
       }
