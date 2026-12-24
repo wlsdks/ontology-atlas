@@ -23,7 +23,7 @@ import {
   type SettingsSearchItem,
 } from '../model/settings-search';
 import { AgentActivitySettings } from './agent-setup/AgentActivitySettings';
-import { FeatureSettings } from './FeatureSettings';
+import { FeatureSettings, SETTINGS_ARRIVING_ATTRIBUTE } from './FeatureSettings';
 import { AboutPane } from './panes/AboutPane';
 import { AgentsPane } from './panes/AgentsPane';
 import { LibraryPane } from './panes/LibraryPane';
@@ -151,6 +151,7 @@ export function AppSettingsMenu({
   const pendingSettingRef = useRef<SettingId | null>(null);
   // A landing on the pane already shown changes no section, so the tick re-runs the landing.
   const [landingTick, setLandingTick] = useState(0);
+  const landAgain = useCallback(() => setLandingTick((tick) => tick + 1), []);
   const reducedMotion = usePrefersReducedMotion();
   const detailsRef = useRef<HTMLDetailsElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
@@ -228,7 +229,7 @@ export function AppSettingsMenu({
       setQuery('');
       setChangedOnly(false);
       setSection(entry.section);
-      setLandingTick((tick) => tick + 1);
+      landAgain();
       if (!open) setOpen(true);
       return true;
     }
@@ -254,9 +255,11 @@ export function AppSettingsMenu({
   useEffect(() => {
     const id = pendingSettingRef.current;
     if (!id || listing || !open) return undefined;
-    pendingSettingRef.current = null;
     const pane = paneRef.current;
     const row = pane?.querySelector<HTMLElement>(`[data-setting-id="${id}"]`);
+    // The row may stand in a group that still loads; its arrival runs this again.
+    if (!row && pane?.querySelector(`[${SETTINGS_ARRIVING_ATTRIBUTE}]`)) return undefined;
+    pendingSettingRef.current = null;
     if (!pane || !row) {
       pane?.scrollTo?.({ top: 0 });
       return undefined;
@@ -285,7 +288,7 @@ export function AppSettingsMenu({
       return;
     }
     pendingSettingRef.current = item.id;
-    setLandingTick((tick) => tick + 1);
+    landAgain();
     showSection(item.section);
   };
 
@@ -500,7 +503,7 @@ export function AppSettingsMenu({
                         ) : (
                           <AboutPane onLeave={leave} />
                         )}
-                        <FeatureSettings section={section} />
+                        <FeatureSettings section={section} onArrive={landAgain} />
                       </>
                     )}
                   </div>

@@ -11,5 +11,8 @@
   "changedDefault": "Default",
   "changedValueAria": "Was {from}, now {to}",
   "rowReset": "Reset",
-  "sectionChanged": "Has changed settings"
+  "sectionChanged": "Has changed settings",
+  "groupFailed": "These settings could not be shown.",
+  "groupFailedCaption": "{settings}. The rest of Settings still works. Try again, and restart Atlas if it keeps happening.",
+  "groupFailedRetry": "Try again"
 }
