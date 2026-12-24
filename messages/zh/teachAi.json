@@ -8,7 +8,9 @@
     "find": "查找工作",
     "notRead": "有 {count} 个工作文件无法读取",
     "atWork": "{job}，{of} 件中已完成 {done} 件",
-    "progress": "{of} 件中 {done} 件"
+    "progress": "{of} 件中 {done} 件",
+    "new": "新工作",
+    "all": "工作 {count}"
   },
   "first": {
     "question": "要教它做哪项工作？",
@@ -34,11 +36,9 @@
   "tryAgain": "重试",
   "cancel": "取消",
   "made": {
-    "trying": "正在用 AI 编的事例试做",
-    "tried": "已用 AI 编的 {count} 个事例试做",
     "nothingLeft": "没有要问的了。放一件真实的工作试试。",
-    "useReal": "放入真实事例",
-    "keep": "保存工作"
+    "keep": "保存工作",
+    "count": "AI 编的事例 {count}"
   },
   "rules": {
     "count": "已定规则 {count}",
@@ -63,11 +63,11 @@
       "replaces": "不使用：上面没有它要替换的规则编号。"
     },
     "notSaved": "尚未保存的工作",
-    "saveAgain": "重新保存"
+    "saveAgain": "重新保存",
+    "heading": "已定规则"
   },
   "ask": {
     "unsettled": "这个答案没有说明 {name}",
-    "left": "待回答的问题 {count}",
     "placeholder": "像告诉新同事那样写",
     "who": "是谁决定的？",
     "whoExample": "是谁决定的？例如：老板",
@@ -91,7 +91,11 @@
     "run": "交给 AI",
     "split": "含空行的文字",
     "one": "一件",
-    "many": "分成 {count} 件"
+    "many": "分成 {count} 件",
+    "paste": "粘贴收到的内容",
+    "pasteReal": "粘贴真实内容",
+    "received": "收到的内容",
+    "madeUp": "编的事例"
   },
   "results": {
     "heading": "结果 {count}",
@@ -107,9 +111,14 @@
     "notDecided": "尚未决定",
     "differs": "每次不同",
     "fillIn": "自行填写",
-    "writing": "正在写",
     "waiting": "等待中",
-    "earlier": "之前交办的结果 {count}"
+    "earlier": "之前交办的结果 {count}",
+    "answer": "AI 写的回答",
+    "next": "下一个",
+    "notDone": "尚未处理",
+    "none": "无结果",
+    "notDecidedMany": "尚未决定 {count}",
+    "rewritingFor": "正在重写，已 {seconds} 秒"
   },
   "held": {
     "rule": "未显示：它依据了没有人给过的答案。",
@@ -117,19 +126,17 @@
     "shape": "未显示：回答的格式不对。"
   },
   "run": {
-    "working": "{of} 件中已完成 {done} 件，已 {seconds} 秒",
     "started": "正在处理",
     "ended": "已完成",
     "failed": "没有收到 {agent} 的回答。已有的结果都还在。",
     "goOn": "继续剩下的 {count} 件",
-    "workingOne": "正在写，已 {seconds} 秒"
+    "workingOne": "正在写，已 {seconds} 秒",
+    "progress": "{of} 件中已完成 {done} 件"
   },
   "undo": {
     "kept": "已保留为规则",
     "keptJob": "已保存这项工作",
     "press": "撤销",
-    "last": "最近保留的内容",
-    "close": "关闭",
     "done": "已撤销",
     "changedSince": "之后文件有变动，所以没有撤销任何内容。",
     "failed": "无法撤销，没有更改任何内容。"

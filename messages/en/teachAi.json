@@ -8,7 +8,9 @@
     "find": "Find a job",
     "notRead": "{count, plural, one {# job file could not be read} other {# job files could not be read}}",
     "atWork": "{job}, {done} of {of} done",
-    "progress": "{done} of {of}"
+    "progress": "{done} of {of}",
+    "new": "New job",
+    "all": "Jobs {count}"
   },
   "first": {
     "question": "Which job should it learn?",
@@ -34,11 +36,9 @@
   "tryAgain": "Try again",
   "cancel": "Cancel",
   "made": {
-    "trying": "Trying cases the AI made up",
-    "tried": "{count, plural, one {Tried on # case the AI made up} other {Tried on # cases the AI made up}}",
     "nothingLeft": "Nothing left to ask. Put in a real case.",
-    "useReal": "Use real cases",
-    "keep": "Save job"
+    "keep": "Save job",
+    "count": "Cases the AI made up {count}"
   },
   "rules": {
     "count": "Rules {count}",
@@ -63,11 +63,11 @@
       "replaces": "Not used: the rule it replaces is not above it."
     },
     "notSaved": "Job not saved yet",
-    "saveAgain": "Save again"
+    "saveAgain": "Save again",
+    "heading": "Rules"
   },
   "ask": {
     "unsettled": "This answer did not settle {name}",
-    "left": "Questions to answer {count}",
     "placeholder": "Write it as you would tell a new colleague",
     "who": "Who decided?",
     "whoExample": "Who decided? E.g. Owner",
@@ -91,7 +91,11 @@
     "run": "Run",
     "split": "Text with blank lines",
     "one": "One case",
-    "many": "Split into {count}"
+    "many": "Split into {count}",
+    "paste": "Paste what you received",
+    "pasteReal": "Paste a real one",
+    "received": "Received",
+    "madeUp": "Made-up case"
   },
   "results": {
     "heading": "Results {count}",
@@ -107,9 +111,14 @@
     "notDecided": "Not decided yet",
     "differs": "Differs each time",
     "fillIn": "Fill in",
-    "writing": "Writing",
     "waiting": "Waiting",
-    "earlier": "Earlier results {count}"
+    "earlier": "Earlier results {count}",
+    "answer": "The AI's answer",
+    "next": "Next",
+    "notDone": "Not done yet",
+    "none": "No result",
+    "notDecidedMany": "Not decided yet {count}",
+    "rewritingFor": "Rewriting, {seconds} s"
   },
   "held": {
     "rule": "Not shown: it relied on an answer nobody gave.",
@@ -117,19 +126,17 @@
     "shape": "Not shown: the answer came in the wrong shape."
   },
   "run": {
-    "working": "{done} of {of} done, {seconds} s",
     "started": "Working",
     "ended": "Finished",
     "failed": "No answer came from {agent}. Results so far are kept.",
     "goOn": "Continue the other {count}",
-    "workingOne": "Writing, {seconds} s"
+    "workingOne": "Writing, {seconds} s",
+    "progress": "{done} of {of} done"
   },
   "undo": {
     "kept": "Kept as a rule",
     "keptJob": "Job saved",
     "press": "Undo",
-    "last": "Last kept",
-    "close": "Close",
     "done": "Undone",
     "changedSince": "The file changed since, so nothing was undone.",
     "failed": "It could not be undone, and nothing was changed."

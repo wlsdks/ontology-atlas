@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Plug, Square, TriangleAlert } from 'lucide-react';
+import { Plug, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
@@ -11,37 +11,42 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { TeachAgent } from '../model/use-teach-folder';
 
 export const TERTIARY = 'text-label leading-label text-[color:var(--color-text-tertiary)]';
-export const BODY = 'text-body leading-body text-[color:var(--color-text-primary)]';
-export const STRONG_TITLE = 'text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]';
-/** One grid for the results and the rules: the case or question at the left, what became of it at the right. */
-export const TWO_PARTS = 'grid min-w-0 gap-x-10 gap-y-2 @min-[60rem]:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]';
+/** The name of a part of the page. */
+export const SECTION_WORD = 'text-body leading-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-tertiary)]';
+export const FOCUS_RING = 'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
+/** A field on this page is cut into the plane it stands on. */
+export const FIELD_GROUND = [
+  '[&_textarea]:bg-[color:var(--color-overlay-recessed)] [&_input]:bg-[color:var(--color-overlay-recessed)]',
+  '[&_textarea:not(:focus-visible)]:border-[color:var(--color-overlay-3)] [&_input:not(:focus-visible)]:border-[color:var(--color-overlay-3)]',
+].join(' ');
 
-/** Whether a person is in a field, which nothing that opens or arrives may take the focus from. A closing panel's field is left already. */
-export function isTyping(): boolean {
+/** Whether something a person can see has the focus, which nothing that arrives by itself may take. */
+export function holdsFocus(): boolean {
   const active = document.activeElement;
-  return (active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement) && active.closest('[inert]') === null;
+  return active !== null && active !== document.body && active.closest('[inert]') === null;
 }
 
-/** Something is wrong, said in a sentence. */
-export function Trouble({ children }: { children: ReactNode }) {
+/** Something to look at, said in a sentence. */
+export function Warning({ children, label, role, testId, className }: { children: ReactNode; /** What the mark says to one who does not see it. */ label?: string; role?: 'alert' | 'status'; testId?: string; className?: string }) {
   return (
-    <p role="alert" className={cn(BODY, 'flex items-start gap-2')}>
-      <TriangleAlert size={ICON_SIZE.sm} aria-hidden className="mt-1 flex-none text-[color:var(--color-status-warning)]" />
+    <p role={role} data-testid={testId} className={cn('flex min-w-0 items-start gap-3 text-body leading-body text-[color:var(--color-text-secondary)]', className)}>
+      <TriangleAlert size={ICON_SIZE.md} {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })} className="mt-0.75 flex-none text-[color:var(--color-status-warning)]" />
       <span className="min-w-0 break-words">{children}</span>
     </p>
   );
 }
 
-/** A press that waits on its row, `group/row`: quiet until the pointer is on the row or the keyboard on the press. */
-export const ROW_PRESS =
-  'text-[color:var(--color-text-tertiary)] group-hover/row:text-[color:var(--color-text-secondary)] focus-visible:text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)] group-hover/row:hover:text-[color:var(--color-text-primary)]';
-/** One that asks for something. */
-export const ASKING_PRESS = 'text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]';
+/** Files among the jobs that do not read as one: their jobs are missing from the list. */
+export function NotRead({ paths, className }: { paths: readonly string[]; className?: string }) {
+  const t = useTranslations('teachAi');
+  if (paths.length === 0) return null;
+  return <p title={paths.join('\n')} data-testid="teach-not-read" className={cn(TERTIARY, className)}>{t('jobs.notRead', { count: paths.length })}</p>;
+}
 
 /** Why nothing was kept, whole, where the person pressed keep. */
 export function KeepFailure({ why }: { why: string }) {
   return (
-    <p role="alert" data-testid="teach-keep-failed" className={cn(BODY, 'motion-swap-in flex items-start gap-2')}>
+    <p role="alert" data-testid="teach-keep-failed" className="motion-swap-in flex items-start gap-2 text-body leading-body text-[color:var(--color-text-primary)]">
       <TriangleAlert size={ICON_SIZE.sm} aria-hidden className="mt-1 flex-none text-[color:var(--color-status-danger)]" />
       <span className="min-w-0 break-words">{why}</span>
     </p>
@@ -51,7 +56,7 @@ export function KeepFailure({ why }: { why: string }) {
 /** A second press of what began the run lands here: it stands where that press stood. */
 const STOP_DEAF_MS = 600;
 
-export function StopButton({ onStop }: { onStop: () => void }) {
+export function StopButton({ onStop, size = 'sm' }: { onStop: () => void; size?: 'xs' | 'sm' }) {
   const t = useTranslations('teachAi');
   const shownAt = useRef(0);
   useEffect(() => {
@@ -61,18 +66,18 @@ export function StopButton({ onStop }: { onStop: () => void }) {
     if (performance.now() - shownAt.current >= STOP_DEAF_MS) onStop();
   };
   return (
-    <Button size="sm" variant="outline" className="flex-none gap-1.5" onClick={press} data-testid="teach-stop">
-      <Square size={ICON_SIZE.sm} aria-hidden />
+    <Button size={size} variant="outline" className="flex-none" onClick={press} data-testid="teach-stop">
+      <span aria-hidden className="size-[9px] bg-current" />
       {t('stop')}
     </Button>
   );
 }
 
 /** Stands where the press that would send stands, while no program can take it. */
-export function ConnectAgent() {
+export function ConnectAgent({ size = 'sm', variant }: { size?: 'xs' | 'sm'; variant?: 'outline' }) {
   const t = useTranslations('teachAi');
   return (
-    <Link {...AGENTS_CHAT_ADDRESS} data-testid="teach-connect-agent" className={cn(buttonVariants({ size: 'sm' }), 'flex-none gap-1.5')}>
+    <Link {...AGENTS_CHAT_ADDRESS} data-testid="teach-connect-agent" className={cn(buttonVariants({ size, variant }), 'flex-none')}>
       <Plug size={ICON_SIZE.sm} aria-hidden />
       {t('first.connect')}
     </Link>

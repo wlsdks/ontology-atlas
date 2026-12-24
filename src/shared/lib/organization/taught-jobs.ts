@@ -3,7 +3,7 @@
  * for them. Every rule is Rust's (`src-tauri/crates/organization-documents`): the page sends what was
  * typed, hands a prompt to the agent program, and shows what the answer's lines are read as.
  */
-import type { AskedCases, AskedJob, JobAsk } from '@/shared/contract/organization';
+import type { AskedCases, AskedJob, BlankQuestion, JobAsk } from '@/shared/contract/organization';
 import { call } from '@/shared/lib/atlas-client/call';
 import type { HandReceipt } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { getTauriInvoke } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -21,8 +21,12 @@ const requestOf = (vaultPath: string, ask: JobAsk) => call('organization_job_req
 /** Asks what the job of `sentence` is, and for four made-up cases of it done. */
 export const firstJobRequest = (vaultPath: string, sentence: string) => requestOf(vaultPath, { kind: 'first', sentence });
 
-/** Asks for cases done: what a person pasted, or cases of the page again under their numbers. */
-export const jobCasesRequest = (vaultPath: string, job: AskedJob, cases: AskedCases) => requestOf(vaultPath, { kind: 'cases', job, cases });
+/**
+ * Asks for cases done: what a person pasted, or cases of the page again under their numbers. `asked` is
+ * every blank of the job asked about so far, so that one thing keeps one name.
+ */
+export const jobCasesRequest = (vaultPath: string, job: AskedJob, cases: AskedCases, asked: BlankQuestion[]) =>
+  requestOf(vaultPath, { kind: 'cases', job, cases, asked });
 
 /**
  * What every line of one answer so far is read as. `run` is the one its own prompt came with, so a

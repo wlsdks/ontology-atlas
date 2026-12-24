@@ -13,6 +13,7 @@ const ENTER_KEY_CODE = 13;
 
 const NOT_TEXT_ENTRY: ReadonlyArray<readonly [file: string, sites: number, target: string]> = [
   ['src/features/vault-switch/ui/DoorRecentVaultList.tsx', 1, 'the page itself, only while nothing on it has the focus'],
+  ['src/views/teach-ai/ui/CaseList.tsx', 1, 'the button of a row'],
   ['src/shared/ui/fields/inline-editable.tsx', 1, 'the read-mode element Enter switches into editing'],
   ['src/shared/ui/fields/select.tsx', 2, 'listbox trigger and options'],
   ['src/views/work-status/ui/ask/use-answer-guard.ts', 1, 'the Allow and Deny buttons'],

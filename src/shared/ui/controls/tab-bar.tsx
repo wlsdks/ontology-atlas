@@ -14,6 +14,8 @@ export interface TabBarItem {
   key: string;
   label: string;
   testId?: string;
+  /** The whole label on hover, for one a person named: the toolbar row cuts a long one. */
+  title?: string;
   count?: string | number;
   /** Names the count's unit through `title` only, so it costs no ink. */
   countTitle?: string;
@@ -303,7 +305,7 @@ export function TabBar({
              * separator (`Connectors0`). `countTitle` still carries the unit through `title`.
              */
             aria-label={item.ariaLabel ?? (item.count === undefined ? undefined : `${item.label}, ${item.count}`)}
-            title={item.count !== undefined ? item.countTitle : undefined}
+            title={item.title ?? (item.count !== undefined ? item.countTitle : undefined)}
             onClick={() => {
               if (item.key === activeKey) onReselect?.(item.key);
               activateTab(item.key);
@@ -349,7 +351,7 @@ export function TabBar({
               * count stay aligned whichever script a tab holds.
               */}
             <TabContent toolbar={toolbar} selfPainted={selfPainted} indicatorRef={toolbar ? itemRef(item.key) : undefined}>
-            <span className={reading || toolbar ? 'text-body-lg leading-body-lg' : 'text-body leading-body'}>{item.label}</span>
+            <span className={toolbar ? 'max-w-50 truncate text-body-lg leading-body-lg' : reading ? 'text-body-lg leading-body-lg' : 'text-body leading-body'}>{item.label}</span>
             {item.count !== undefined ? ' ' : null}
             {item.count !== undefined ? (
               // The number is already in the `aria-label`; hiding it here stops a second

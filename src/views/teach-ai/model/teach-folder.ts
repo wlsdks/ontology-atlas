@@ -8,7 +8,7 @@ import { composedPath, keepSignature, noteJobSplit, noteJobUsed, readTaughtJobPr
 import type { HandReceipt } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import {
-  asBefore, draftKey, isTouched, JOB_NAME_DRAFT, latestCases, MADE_UP_CASES, newCase, newWork, unsettledBy, withAnswer, withoutDraft, withQuestion, without, withResult,
+  asBefore, draftKey, isTouched, JOB_NAME_DRAFT, latestCases, MADE_UP_CASES, newCase, newWork, openedCase, unsettledBy, withAnswer, withOneOpen, withoutDraft, without, withResult,
   type BeforeKeep, type JobWork, type NoAnswer, type Settled, type TaughtCase, type ToDo, type Touch, type WorkRun,
 } from './job-work';
 import { blankKey } from './result-text';
@@ -24,7 +24,7 @@ interface Batch {
   said: number;
 }
 
-const newRun = (startedAt: number, cases: readonly number[], over: Partial<WorkRun> = {}): WorkRun => ({ startedAt, downloadedMb: null, cases, queue: [], isFirst: false, ...over });
+const newRun = (startedAt: number, cases: readonly number[], over: Partial<WorkRun> = {}): WorkRun => ({ startedAt, caseAt: startedAt, downloadedMb: null, cases, queue: [], isFirst: false, ...over });
 
 /** The most of a program's own lines kept with a failed run: the last ones say why it ended. */
 const LINES_KEPT = 40;
@@ -70,8 +70,6 @@ export interface TeachState {
 export interface KeptWrite {
   workId: string;
   receipt: HandReceipt;
-  /** The words the page's line names it by. */
-  words: string;
   /** The keep made the job's file, so its Undo leaves the job with nothing kept. */
   madeFile: boolean;
   /** The results before it; `null` for a keep that changes none. */
@@ -147,7 +145,14 @@ export class TeachFolder {
 
   update(id: string, change: (work: JobWork) => JobWork): void {
     const { works } = this.state;
-    if (works) this.set({ works: works.map((work) => (work.id === id ? change(work) : work)) });
+    if (!works) return;
+    this.set({ works: works.map((work) => {
+      if (work.id !== id) return work;
+      const next = change(work);
+      // Typing alone moves nothing, also not when the words are taken out again.
+      const isMoved = next.cases !== work.cases || next.settled !== work.settled || next.rules !== work.rules || next.opened !== work.opened || next.asked !== work.asked;
+      return isMoved ? withOneOpen(next) : next;
+    }) });
   }
 
   private nextId(): string {
@@ -232,7 +237,7 @@ export class TeachFolder {
     const path = this.work(id)?.jobPath;
     if (!path) return;
     const reply = await this.calls.job(this.rootPath, path);
-    if (reply.kind === 'ok') this.update(id, (work) => (work.jobPath === path ? withQuestion({ ...work, name: reply.value.name, rules: reply.value }) : work));
+    if (reply.kind === 'ok') this.update(id, (work) => (work.jobPath === path ? { ...work, name: reply.value.name, rules: reply.value } : work));
   }
 
   async open(id: string): Promise<void> {
@@ -382,6 +387,7 @@ export class TeachFolder {
     const stale: number[] = [];
     this.update(id, (work) => {
       let next = work;
+      const before = batch.done.size + batch.refused.size;
       for (const result of answer.cases) {
         if (batch.done.has(result.number)) continue;
         batch.done.add(result.number);
@@ -393,8 +399,9 @@ export class TeachFolder {
       next = { ...next, left: joined(next.left, next.run?.queue.map((todo) => todo.id) ?? []) };
       const refused = new Map(answer.refusedLines.flatMap(({ case: number, reason }) => (number === null || batch.done.has(number) ? [] : [[number, reason]])));
       batch.refused = new Set(refused.keys());
+      if (next.run && batch.done.size + refused.size > before) next = { ...next, run: { ...next.run, caseAt: this.calls.now() } };
       if (refused.size === 0) return next;
-      return { ...next, cases: next.cases.map((one) => (one.result === null && refused.has(one.id) ? { ...one, held: refused.get(one.id)!, redoing: false } : one)) };
+      return { ...next, cases: next.cases.map((one) => (refused.has(one.id) ? { ...one, held: one.result ? null : refused.get(one.id)!, redoing: false } : one)) };
     });
     if (stale.length > 0) void this.redo(id, stale);
   }
@@ -404,7 +411,7 @@ export class TeachFolder {
     this.update(id, (work) => {
       // A case whose answer is not shown has its own way to try again.
       const left = work.left.filter((number) => work.cases.find((one) => one.id === number)?.held === null);
-      return withQuestion({ ...work, run: null, left, failed, refusal, noAnswer, cases: work.cases.map((one) => ({ ...one, redoing: false })) });
+      return { ...work, run: null, left, failed, refusal, noAnswer, cases: work.cases.map((one) => ({ ...one, redoing: false })) };
     });
   }
 
@@ -452,11 +459,11 @@ export class TeachFolder {
       const batch: Batch = { done: new Set(), refused: new Set(), said: this.touches.get(id)?.length ?? 0 };
       this.update(id, (now) => ({
         ...now,
-        run: now.run && { ...now.run, queue: now.run.queue.slice(CASES_PER_REQUEST) },
+        run: now.run && { ...now.run, caseAt: this.calls.now(), queue: now.run.queue.slice(CASES_PER_REQUEST) },
         cases: now.cases.map((one) => ({ ...one, redoing: todo.has(one.id) })),
       }));
       const job = this.askedJob(id);
-      const request = job && await this.calls.cases(this.rootPath, job, { kind: 'again', cases });
+      const request = job && await this.calls.cases(this.rootPath, job, { kind: 'again', cases }, [...this.work(id)!.named]);
       if (signal.aborted) return;
       if (!request) return this.finish(id, true);
       if (request.kind === 'failed') return this.finish(id, true, request.failure);
@@ -511,7 +518,7 @@ export class TeachFolder {
     for (let rest = work.field; rest.trim();) {
       const reply = await this.calls.cases(this.rootPath, job, work.split
         ? { kind: 'pasted', text: rest }
-        : { kind: 'again', cases: [{ number: 1, text: rest, note: null }] });
+        : { kind: 'again', cases: [{ number: 1, text: rest, note: null }] }, [...work.named]);
       if (reply.kind === 'failed') {
         this.update(id, (now) => ({ ...now, failed: true, refusal: reply.failure, noAnswer: null }));
         return;
@@ -528,7 +535,7 @@ export class TeachFolder {
     this.update(id, (now) => {
       const earlier = now.madeUp ? [] : now.cases;
       const left = now.left.filter((number) => earlier.some((one) => one.id === number));
-      return { ...now, madeUp: false, asked: null, panel: null, left, field: '', fieldOpen: false, rulesOpen: false, earlierOpen: false, cases: [...earlier, ...pasted] };
+      return { ...now, madeUp: false, opened: pasted[0]!.id, asked: null, panel: null, left, field: '', fieldOpen: false, earlierOpen: false, cases: [...earlier, ...pasted] };
     });
     await this.redo(id, pasted.map((one) => one.id));
   }
@@ -548,7 +555,7 @@ export class TeachFolder {
     if (said.kind === 'answer' && !asked) return null;
     const signed = readTaughtJobPreference(this.rootPath).signs;
     const answer = saidWords(work, said);
-    const home = work.cases.find((one) => one.id === asked?.caseId);
+    const home = openedCase(work);
     // Another answer to a question the last one did not settle takes that one's place.
     const replaced = said.kind === 'correct' ? said.rule : said.kind === 'answer' && home ? unsettledBy(work, home, asked!.key) : null;
     const kept = await this.calls.keep(this.rootPath, {
@@ -589,7 +596,7 @@ export class TeachFolder {
       if (!changesResults) return closed(next);
       const clean = closed({ ...next, cases: next.cases.map((one) => (work.jobPath === null && isSentence ? underNewSentence(one) : { ...one, was: null })) });
       if (said.kind !== 'correct' || said.rule.question === null) return clean;
-      return withQuestion({ ...clean, settled: { ...clean.settled, [blankKey(said.rule.about)]: said.settled } });
+      return { ...clean, settled: { ...clean.settled, [blankKey(said.rule.about)]: said.settled } };
     });
     if (changesResults) {
       this.touches.set(id, [...(this.touches.get(id) ?? []), touch]);
@@ -602,7 +609,6 @@ export class TeachFolder {
     return {
       workId: id,
       receipt: kept.receipt,
-      words: said.kind === 'sentence' ? work.sentence : said.words,
       madeFile: work.jobPath === null,
       before: changesResults ? { cases: work.cases, settled: work.settled, left: work.left } : null,
       rule: kept.number,
@@ -712,7 +718,7 @@ const underNewSentence = (one: TaughtCase): TaughtCase =>
 
 /** The panel over the question gone, with what was typed in it. */
 function closed(work: JobWork): JobWork {
-  return work.panel === null ? work : withQuestion({ ...work, panel: null, drafts: withoutDraft(work.drafts, draftKey(work.panel)) });
+  return work.panel === null ? work : { ...work, panel: null, drafts: withoutDraft(work.drafts, draftKey(work.panel)) };
 }
 
 function jobToKeep(work: JobWork, said: ToKeep, answer: SaidWords | null, replaced: JobEntry | null): JobAnswerToKeep['job'] {

@@ -8,7 +8,9 @@
     "find": "업무 찾기",
     "notRead": "읽지 못한 업무 파일 {count}개",
     "atWork": "{job}, {of}건 중 {done}건 했어요",
-    "progress": "{of}건 중 {done}건"
+    "progress": "{of}건 중 {done}건",
+    "new": "새 업무",
+    "all": "업무 {count}"
   },
   "first": {
     "question": "어떤 업무를 가르칠까요?",
@@ -34,11 +36,9 @@
   "tryAgain": "다시 하기",
   "cancel": "취소",
   "made": {
-    "trying": "AI가 지어낸 사례로 해 보고 있어요",
-    "tried": "AI가 지어낸 사례 {count}건으로 해 봤어요",
     "nothingLeft": "더 물어볼 것이 없어요. 실제 일을 넣어 보세요.",
-    "useReal": "실제 사례 넣기",
-    "keep": "업무 저장"
+    "keep": "업무 저장",
+    "count": "AI가 지어낸 사례 {count}"
   },
   "rules": {
     "count": "정한 규칙 {count}",
@@ -63,11 +63,11 @@
       "replaces": "바꾸려는 규칙의 번호가 위에 없어서 쓰지 않아요."
     },
     "notSaved": "아직 저장하지 않은 업무",
-    "saveAgain": "다시 저장"
+    "saveAgain": "다시 저장",
+    "heading": "정한 규칙"
   },
   "ask": {
     "unsettled": "이 답으로는 {name} 칸을 채울 수 없었어요",
-    "left": "답할 질문 {count}",
     "placeholder": "새로 온 직원에게 말하듯 적으세요",
     "who": "누가 정했나요?",
     "whoExample": "누가 정했나요? 예: 대표",
@@ -91,7 +91,11 @@
     "run": "맡기기",
     "split": "빈 줄이 있는 글",
     "one": "한 건",
-    "many": "{count}건으로 나누기"
+    "many": "{count}건으로 나누기",
+    "paste": "받은 글 붙여넣기",
+    "pasteReal": "실제 받은 글 붙여넣기",
+    "received": "받은 글",
+    "madeUp": "지어낸 사례"
   },
   "results": {
     "heading": "결과 {count}",
@@ -107,9 +111,14 @@
     "notDecided": "아직 안 정함",
     "differs": "그때그때 다름",
     "fillIn": "직접 채우기",
-    "writing": "쓰는 중",
     "waiting": "기다리는 중",
-    "earlier": "앞서 맡긴 결과 {count}"
+    "earlier": "앞서 맡긴 결과 {count}",
+    "answer": "AI가 쓴 답",
+    "next": "다음",
+    "notDone": "아직 안 했어요",
+    "none": "결과 없음",
+    "notDecidedMany": "아직 안 정함 {count}",
+    "rewritingFor": "다시 쓰는 중, {seconds}초째"
   },
   "held": {
     "rule": "정한 규칙에 없는 답을 근거로 써서 결과를 보여 주지 않아요.",
@@ -117,19 +126,17 @@
     "shape": "답의 모양이 맞지 않아 결과를 보여 주지 않아요."
   },
   "run": {
-    "working": "{of}건 중 {done}건 했어요, {seconds}초째",
     "started": "하고 있어요",
     "ended": "끝났어요",
     "failed": "{agent}에서 답을 받지 못했어요. 나온 결과는 그대로 있어요.",
     "goOn": "남은 {count}건 이어서 하기",
-    "workingOne": "쓰는 중, {seconds}초째"
+    "workingOne": "쓰는 중, {seconds}초째",
+    "progress": "{of}건 중 {done}건 했어요"
   },
   "undo": {
     "kept": "규칙으로 남겼어요",
     "keptJob": "업무를 저장했어요",
     "press": "되돌리기",
-    "last": "마지막으로 남긴 말",
-    "close": "닫기",
     "done": "되돌렸어요",
     "changedSince": "그 뒤에 파일이 바뀌어서 아무것도 되돌리지 않았어요.",
     "failed": "되돌리지 못했어요. 아무것도 바꾸지 않았어요."

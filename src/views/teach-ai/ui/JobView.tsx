@@ -1,140 +1,124 @@
 import { useEffect, useRef } from 'react';
-import { ClipboardPaste } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { showDocument } from '@/entities/docs-vault';
 import { cn } from '@/shared/lib/cn';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
+import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { useSignature } from '@/shared/lib/preferences/taught-job-preference';
-import { Button, controlClass, RowDisclosure } from '@/shared/ui';
-import { DisclosureMark } from '@/shared/ui/controls/row-disclosure';
-import { LastHandWriteLine } from '@/shared/ui/status/last-hand-write-line';
-import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { controlClass } from '@/shared/ui';
 
-import { earlierCases, latestCases, nothingLeftToAsk, withQuestion, slugOfJob, type JobWork } from '../model/job-work';
-import type { TeachFolder } from '../model/teach-folder';
-import type { KeepRules } from '../model/use-keep-rules';
+import { nothingLeftToAsk, openedCase, slugOfJob, withOpened, type JobWork } from '../model/job-work';
+import type { TeachFolder, ToKeep } from '../model/teach-folder';
+import { RULES_HEADING_ID, type KeepRules } from '../model/use-keep-rules';
 import type { TeachAgent } from '../model/use-teach-folder';
-import { CaseField } from './CaseField';
+import { CaseList } from './CaseList';
 import type { ChangeWork } from './change-work';
-import { Results } from './Results';
-import { RulesLine } from './RulesLine';
-import { RulesList } from './RulesList';
-import { STRONG_TITLE } from './teach-parts';
+import { Letter } from './Letter';
+import { RulesColumn, useRulesHeading } from './RulesColumn';
+import { holdsFocus, SECTION_WORD } from './teach-parts';
 
-/** One job: the field for real work, the rules, and every case on screen with its result. */
-export function JobView({ folder, work, agent, isListed, rules }: { folder: TeachFolder; work: JobWork; agent: TeachAgent; isListed: boolean; rules: KeepRules }) {
+/** One job, as mail is read: its cases at the left, the open one whole beside them, its rules at the right. */
+export function JobView({ folder, work, agent, rules }: { folder: TeachFolder; work: JobWork; agent: TeachAgent; rules: KeepRules }) {
   const t = useTranslations('teachAi');
   const signs = useSignature(folder.rootPath);
-  // The first commit is an arrival, not a change: a question already open scrolls nothing.
-  const mayScroll = useRef(false);
-  useEffect(() => {
-    mayScroll.current = true;
-  }, []);
+  const focus = useFocusIntent();
+  const heading = useRulesHeading(work);
+  const one = openedCase(work);
+  const scroll = useKeptScroll(`${folder.rootPath}:teach:${work.id}:${one?.id ?? 'rules'}`);
 
   // The page itself changes with the job's file, so no notice repeats it.
   const { jobPath } = work;
   useEffect(() => (jobPath === null ? undefined : showDocument(slugOfJob(jobPath))), [jobPath]);
 
   const change: ChangeWork = (next) => folder.update(work.id, next);
-  const cases = latestCases(work);
-  const earlier = earlierCases(work);
-  const isIdle = nothingLeftToAsk(work);
-  const isMade = work.madeUp && cases.length > 0;
-  const fieldStands = !isMade || isIdle || work.fieldOpen;
-  const head = !isMade ? null
-    : work.run?.isFirst ? t('made.trying')
-      : isIdle ? t('made.nothingLeft') : t('made.tried', { count: cases.length });
-  const last = rules.last?.workId === work.id ? rules.last : null;
-  /** Its Undo stands on the rule's own row. */
-  const hasRow = work.rules?.rules.some(({ number }) => number === last?.rule) ?? false;
+  const isSettled = work.madeUp && nothingLeftToAsk(work);
+  const fieldStands = work.fieldOpen || isSettled || (work.cases.length === 0 && work.run === null);
+  const isFilled = fieldStands && work.field.trim() !== '';
 
-  const results = {
-    work,
-    signs,
-    change,
-    keep: rules.keep,
-    onRedo: (caseId: number, note: string | null) => void folder.redoOne(work.id, caseId, note),
-    onRedoWaiting: (caseId: number) => void folder.redoWaiting(work.id, caseId),
-    mayScroll,
+  /** The letter of the case `id`, at its question when it asks one. */
+  const toLetter = (id: number | null) => focus.focus(() => {
+    const letter = document.querySelector<HTMLElement>(id === null ? '[data-letter]' : `[data-letter="${id}"]`);
+    return letter?.querySelector<HTMLElement>('[data-testid=teach-ask] textarea') ?? letter;
+  }, { preventScroll: true });
+  const keep = async (id: string, said: ToKeep, decidedBy: string) => {
+    const why = await rules.keep(id, said, decidedBy);
+    // The panel it was typed in is gone, unless the next question took its place.
+    if (why === null && said.kind !== 'sentence') focus.step(() => {
+      if (holdsFocus()) return true;
+      if (said.kind === 'correct') document.getElementById(RULES_HEADING_ID)?.focus({ preventScroll: true });
+      else toLetter(null);
+      return true;
+    });
+    return why;
   };
-  // A question that was open in a result that folds goes with it.
-  const foldEarlier = () => change((now) => {
-    const asked = earlier.some((one) => one.id === now.asked?.caseId) ? null : now.asked;
-    return withQuestion({ ...now, asked, earlierOpen: !now.earlierOpen });
-  });
+  // What stood here before took the focus with it, as the first screen does when its job arrives.
+  useEffect(() => {
+    if (!holdsFocus()) document.querySelector<HTMLElement>('[data-letter]')?.focus({ preventScroll: true });
+  }, []);
+  const last = useRef(0);
+  useEffect(() => {
+    last.current = Math.max(0, ...work.cases.map((held) => held.id));
+  }, [work.cases]);
+  const run = () => {
+    const first = last.current + 1;
+    void folder.doField(work.id);
+    focus.focus(() => document.querySelector<HTMLElement>(`[data-case="${first}"]`), { preventScroll: true });
+  };
+  const toRules = () => {
+    const element = document.getElementById(RULES_HEADING_ID);
+    element?.focus({ preventScroll: true });
+    element?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
 
   return (
-    <div className="flex min-w-0 flex-col" data-testid="teach-job">
-      {!isListed || head ? (
-        <div className="flex min-w-0 items-center justify-between gap-6 pb-3">
-          <div className="flex min-w-0 items-baseline gap-4">
-            <h2 title={work.name} className={isListed ? 'sr-only' : cn(STRONG_TITLE, 'min-w-0 truncate')}>{work.name}</h2>
-            {head ? <p className="flex-none text-body leading-body text-[color:var(--color-text-secondary)]" data-testid="teach-made">{head}</p> : null}
+    <div className="flex h-full min-h-0" data-testid="teach-job">
+      <h2 className="sr-only">{work.name}</h2>
+      <CaseList
+        folder={folder}
+        work={work}
+        agent={agent}
+        fieldStands={fieldStands}
+        isSettled={isSettled}
+        change={change}
+        focus={focus}
+        onRun={run}
+        onEnter={toLetter}
+      />
+      <div ref={scroll} className="atlas-scroll-quiet min-h-0 min-w-0 flex-1 overflow-y-auto" data-testid="teach-page">
+        <div className="grid grid-cols-[minmax(0,40rem)] gap-y-10 px-8 py-7 xl:grid-cols-[minmax(0,40rem)_15.5rem] xl:gap-x-10 xl:px-10 min-[100rem]:grid-cols-[minmax(0,45rem)_22.5rem] min-[100rem]:gap-x-12 min-[100rem]:pt-8">
+          {one ? (
+            <article key={one.id} className="motion-swap-in min-w-0">
+              <div className="flex items-baseline justify-between gap-4">
+                <h3 className={SECTION_WORD}>{t(work.madeUp ? 'case.madeUp' : 'case.received')}</h3>
+                <button type="button" onClick={toRules} data-testid="teach-to-rules" className={cn(controlClass({ shape: 'link', size: 'lg', tone: 'secondary', hoverInk: 'strong' }), '-my-1 leading-label tabular-nums xl:hidden')}>{heading}</button>
+              </div>
+              <p className="mt-1.5 whitespace-pre-line text-pretty text-body-lg leading-[1.4375rem] text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]" data-testid="teach-received">{one.text}</p>
+              <Letter
+                work={work}
+                one={one}
+                signs={signs}
+                change={change}
+                keep={keep}
+                leads={!isFilled && work.panel === null}
+                onRedo={(id, note) => void folder.redoOne(work.id, id, note)}
+                onRedoWaiting={(id) => {
+                  void folder.redoWaiting(work.id, id);
+                  toLetter(id);
+                }}
+                onGoTo={(id) => {
+                  change((now) => withOpened(now, id));
+                  toLetter(id);
+                }}
+                focus={focus}
+              />
+            </article>
+          ) : null}
+          <div className={cn('min-w-0', one && 'max-xl:border-t max-xl:border-[color:var(--color-divider)] max-xl:pt-5')}>
+            <RulesColumn work={work} signs={signs} change={change} rules={{ ...rules, keep }} isAlone={one === null} focus={focus} />
           </div>
-          {isMade && !fieldStands ? (
-            <Button size="sm" variant="outline" className="flex-none gap-1.5" onClick={() => change((now) => ({ ...now, fieldOpen: true }))} data-testid="teach-use-real">
-              <ClipboardPaste size={ICON_SIZE.sm} aria-hidden />
-              {t('made.useReal')}
-            </Button>
-          ) : null}
         </div>
-      ) : <h2 className="sr-only">{work.name}</h2>}
-
-      {fieldStands ? (
-        <div className="pb-4">
-          <CaseField
-            work={work}
-            agent={agent}
-            leads={isMade || (cases.length === 0 && work.run === null)}
-            takesFocus={work.fieldOpen || cases.length === 0 || (isMade && isIdle)}
-            change={change}
-            onSplit={(split) => folder.setSplit(work.id, split)}
-            onRun={() => void folder.doField(work.id)}
-          />
-        </div>
-      ) : null}
-
-      <RulesLine work={work} signs={signs} change={change} rules={rules} />
-      <RowDisclosure open={work.rulesOpen} id="teach-rules">
-        <div className="flex flex-col gap-3 pt-1 pb-6">
-          <RulesList work={work} signs={signs} change={change} keep={rules.keep} last={last?.rule ?? null} onUndo={() => last && void rules.undo(last)} mayScroll={mayScroll} />
-          {last && !hasRow ? (
-            <LastHandWriteLine
-              className="px-2"
-              label={t('undo.last')}
-              what={last.words}
-              undoLabel={t('undo.press')}
-              closeLabel={t('undo.close')}
-              onUndo={() => void rules.undo(last)}
-              onLetGo={rules.letGo}
-            />
-          ) : null}
-        </div>
-      </RowDisclosure>
-
-      {cases.length > 0 ? (
-        <div className={cn('flex flex-col', isMade && 'pt-2')}>
-          <Results cases={cases} {...results} />
-        </div>
-      ) : null}
-      {earlier.length > 0 ? (
-        <>
-          <button
-            type="button"
-            aria-expanded={work.earlierOpen}
-            aria-controls="teach-earlier"
-            onClick={foldEarlier}
-            className={cn(controlClass({ shape: 'link', size: 'sm', tone: 'secondary', hoverInk: 'strong' }), 'mt-6 h-7 self-start gap-2 px-2')}
-            data-testid="teach-earlier"
-          >
-            <span className="tabular-nums">{t('results.earlier', { count: earlier.length })}</span>
-            <DisclosureMark open={work.earlierOpen} />
-          </button>
-          <RowDisclosure open={work.earlierOpen} id="teach-earlier" className="pt-1">
-            <Results cases={earlier} isEarlier {...results} />
-          </RowDisclosure>
-        </>
-      ) : null}
+      </div>
     </div>
   );
 }
