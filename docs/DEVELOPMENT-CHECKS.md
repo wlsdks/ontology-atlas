@@ -373,17 +373,32 @@ intermittent failure, not evidence that its cause was fixed.
 
 `pnpm pr:land <number>` merges a reviewed pull request and keeps its original
 commits; `.claude/rules/git.md` owns the rest of the merge workflow. A pull
-request carrying the `landing-queue` label runs no workflow of its own: the
-train it joins runs the same checks on the tree that lands, so a queued push
-would pay for them twice. While
-`main`'s newest whole browser run is red, or older than 48 hours, it prints
-one line naming that run and its failing spec files, and the pull request body
+request's own CI judges it first: a draft is marked ready, its run is awaited,
+and a red one goes back to its author. A green one merges directly when it can;
+otherwise it gets the `landing-queue` label, so its place in the queue counts
+from its green run. A train carries only labelled pull requests whose own CI is
+green on their head; one still running keeps its place until it ends. A push to
+a labelled one starts no workflow, so the queue hands it back: a `pnpm pr:land`
+still waiting runs its CI and queues it again, and a comment tells anyone else
+to. The same happens to a label an older `pnpm pr:land` put on without a run.
+`--no-wait` queues once the run has started, and leaves.
+
+When every other check is green and a macOS Rust job still has no runner, the
+landing waits 10 minutes from the last green one, then merges and says in the
+log and on the pull request that macOS was not checked. The push to `main`
+plans the same macOS jobs, and `pnpm main:health` names one that failed or that
+no runner took there either; the hourly run is behind it. A macOS job that
+started is awaited, its failure refuses, and no job of another system is ever
+left out.
+
+While `main`'s newest whole browser run is red, or older than 48 hours, it
+prints one line naming that run and its failing spec files, and the train's body
 carries the same line. It still merges: whoever cuts the next stable release
 owns the red, because the release browser gate refuses it until the spec is
 fixed or quarantined with that run as evidence.
 
-Before a landing marks a draft ready or queues a pull request for a train, it
-runs the checks that take seconds on the trial merge with today's `main`, in a
+Before a landing marks a draft ready, and again before it queues one, it runs
+the checks that take seconds on the trial merge with today's `main`, in a
 temporary worktree of its own: `pnpm knip`, judged as Linux judges it, and the
 lanes CI's own plan selects that are only `node --test`. It leaves out the
 lanes that take 10 seconds or more or start a Rust program (`SLOW_LANES`,
@@ -407,7 +422,7 @@ toolchain, dependency install, cache, a handed-over artifact) or at no step at
 all. A lane that stopped at a test, lint or build step is handed back without a
 rerun, since the same commit is judged the same way; `--flaky=<job>` names a
 lane known to flake, which then reruns once without naming the aggregate. A
-job no runner took reruns up to twice, as before.
+job no runner took reruns up to twice, but for the macOS jobs above.
 
 Each `pnpm pr:land <number>` appends one JSON line to `atlas/landings.jsonl` in
 the repository's common Git folder: the pull request, its start and end, its
@@ -585,7 +600,7 @@ What each contributor command answers, sorted by command.
 | `pnpm persona:ask -- --image=<png>[,<png>] [--persona=<id,...>\|all] [--ask=<question>] [--model=sonnet] [--budget=0.5] [--out=<dir>]` | Asks the persona panel of `docs/design/persona-panel.md` about screen images: one fresh headless `claude -p` per card, given only its card, the images and the panel's five questions, in a scratch folder outside the repository, with only `Read`. Prints each persona's answers and cost; `--out` also writes them to that folder. The product-designer runs it on its mockups and on the built captures; the answers are evidence about first contact, never the owner's verdict. About $0.03 and 15 s a persona with Sonnet (2026-12-20) |
 | `pnpm pr:ci <n>` | Mark a finished draft ready so its CI runs before `pnpm pr:land`, once the fast checks pass on the trial merge |
 | `pnpm pr:land --plan <n...>` | Dry-run a merge |
-| `pnpm pr:land <n>` | Merge a pull request on its own CI run. Before it fires that run or opens a train, `pnpm knip` and the plan's quick `node --test` lanes run on the trial merge (about 20 s, 45 s at most), and a failure refuses that pull request alone. A head behind `main` also merges directly when it shares no file with `main` and every contract and the tests reaching both sides pass on the trial merge; otherwise it takes the train. While `main`'s newest whole browser run is red it names the failing specs and still merges |
+| `pnpm pr:land <n>` | Merge a pull request on its own CI run. Before it fires that run or opens a train, `pnpm knip` and the plan's quick `node --test` lanes run on the trial merge (about 20 s, 45 s at most), and a failure refuses that pull request alone. A head behind `main` also merges directly when it shares no file with `main` and every contract and the tests reaching both sides pass on the trial merge; otherwise it takes the train, green. A macOS job no runner takes holds it 10 minutes at most. While `main`'s newest whole browser run is red it names the failing specs and still merges |
 | `pnpm record:collation` | Writes `src-tauri/crates/answer-format/tests/fixtures/order-<language>.json`: names in the order `Intl.Collator` gives them per app language, which `tests/ko_collation_parity.rs` asks of the Rust collators. |
 | `pnpm record:folder-views:timing-input -- <count> <file>` | Writes a generated folder of `<count>` notes as the input of `cargo run --release -p folder-views --example list_timing -- <file>`. |
 | `pnpm research:check [-- <file>...]` | The files of `docs/research/` (or a draft) against their rules: every source with its terms, none read against them, quotations short and recorded; `pnpm docs:meta` runs it too |
