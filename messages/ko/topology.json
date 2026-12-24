@@ -501,6 +501,7 @@
       "worktreeStays": "워크트리를 그대로 두었어요. 다른 곳에 없는 작업이 들어 있어요: {path}",
       "branchKept": "워크트리는 없어졌어요. Atlas가 브랜치 {branch}를 지우지 못해서 브랜치는 남아 있어요.",
       "notDeleted": "워크트리를 지우지 않았어요.",
+      "changedSince": "물어본 뒤에 내용이 바뀌어서 아무것도 지우지 않았어요. 지금 상태는 이래요.",
       "deletionUnknown": "모두 지워졌는지 Atlas가 확인하지 못했어요. 터미널에서 git worktree list와 git branch로 {branch}가 남아 있는지 확인해 주세요.",
       "nothingLost": "사라지는 것이 없어요. 이 브랜치에만 있는 커밋도, 커밋하지 않은 파일도 없어요.",
       "lost": "사라지는 것",

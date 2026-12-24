@@ -435,6 +435,7 @@ function Delete({ fixId, branch, label, actions }: { fixId: string; branch: stri
         onYes={() => actions.onDelete(fixId)}
         onNo={() => actions.onKeep(fixId)}
       >
+        {deletion.isChanged ? <Line>{t('result.changedSince')}</Line> : null}
         <Loss loss={loss} />
       </Confirm>
     );

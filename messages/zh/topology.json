@@ -501,6 +501,7 @@
       "worktreeStays": "工作树 {path} 已保留：其中有别处没有的工作。",
       "branchKept": "工作树已不存在。Atlas 未能删除分支 {branch}，所以它还在。",
       "notDeleted": "工作树没有被删除。",
+      "changedSince": "询问之后内容有变化，所以什么都没有删除。现在的状态如下。",
       "deletionUnknown": "Atlas 无法确认是否已全部删除。请在终端中运行 git worktree list 和 git branch，查看 {branch} 是否还在。",
       "nothingLost": "不会丢失任何内容：没有只在这个分支上的提交，也没有未提交的文件。",
       "lost": "会丢失的内容",

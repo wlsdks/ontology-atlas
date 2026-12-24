@@ -430,7 +430,7 @@ describe('WorkaroundsLens states', () => {
     cleanup();
 
     const asked = deleting({
-      step: 'asking',
+      step: 'asking', isChanged: false,
       loss: {
         ...nothing,
         commits: [{ sha: '1234567890', subject: 'Keep the cart' }],
@@ -457,7 +457,7 @@ describe('WorkaroundsLens states', () => {
   });
 
   it.each(['half-deleted', 'half-started', 'left-over', 'branch-only'] as const)('the question about a %s fix says what is left', (stands) => {
-    deleting({ step: 'asking', loss: { ...nothing, stands } }, { state: 'worktreeGone' });
+    deleting({ step: 'asking', isChanged: true, loss: { ...nothing, stands } }, { state: 'worktreeGone' });
     shown(`result.confirm.${stands}`);
     shown(`result.confirmYes.${stands}`);
   });
@@ -471,7 +471,7 @@ describe('WorkaroundsLens states', () => {
   });
 
   it('a question with nothing to lose says so', () => {
-    deleting({ step: 'asking', loss: nothing }, { state: 'merged' });
+    deleting({ step: 'asking', isChanged: false, loss: nothing }, { state: 'merged' });
     shown('result.nothingLost');
     expect(screen.queryByTestId('workarounds-loss')).toBeNull();
   });
