@@ -7,15 +7,18 @@
 //!
 //! - Phone: Korean mobile, landline and `070`/`080`/`050x` numbers starting with 0, the same after
 //!   `+82`, `0082` or a mobile's bare `82`; a Japanese `090`; a British mobile (`07911 123456`); a
-//!   Chinese mobile, 11 digits together from 13 to 19; a number of North America with its area code
-//!   in brackets; and one of any other country written with `+`.
+//!   Chinese mobile, 11 digits from 13 to 19, together or in groups of 3, 4 and 4 with spaces; any
+//!   other of 9 to 11 digits in three groups with spaces that starts with 0 (`03 1234 5678`), which
+//!   no quantity does; a number of North America with its area code in brackets; and one of any
+//!   other country written with `+`.
 //! - Identity: a Korean resident registration number, six digits that are a day and seven more,
 //!   together, with a dash, or with a space behind the word for it; a Chinese one of 18 characters
 //!   when its check digit is right or the word for it stands before; a Japanese one of 12 digits
 //!   behind its name; a number of the United States in groups of 3, 2 and 4 with dashes, in a
 //!   person's own words only behind "SSN" or "social security".
 //! - Card: 16 digits in fours with dashes, or 14 to 16 together or in groups when their check digit
-//!   is right. With dots, or in groups of 4, 6 and 5 with spaces, only in a case.
+//!   is right. Only in a case: with dots, in groups of 4, 6 and 5 with spaces, and a Chinese bank
+//!   card of 17 to 19 digits that starts with 62.
 //! - Account: 10 to 16 digits in three or more groups with dashes; with a word for a bank or an
 //!   account just before, also in two groups, in none, or in groups with spaces; and an IBAN whose
 //!   check digits are right.
@@ -26,7 +29,7 @@
 //! also a valid registration number. What it leaves though it is someone's: an account number
 //! without dashes and without such a word (the words are Korean and English), one in groups of 3, 2
 //! and 5, which is how a business registration number is written, a phone number of another country
-//! without its `+` in any other form than those above (`06 12 34 56 78` is also a list of hours), a
+//! without its `+` in any other form than those above (`06 12 34 56 78` is also a list of hours, `415 555 2671` three quantities), a
 //! representative number (`1588-1234`), a local number without its area code, an identity number in
 //! another form (`900101 1234567` alone), digits spelled as words, and any name. In a person's own
 //! words an account number of 13 digits without dashes that is also a valid registration number is
@@ -250,6 +253,7 @@ fn number_at(text: &str, before: &str) -> Option<Found> {
     identity(text, before, &chain)
         .or_else(|| is_us_identity.then_some((chain.length, REGISTRATION_MASK)))
         .or_else(|| Some((phone_length(text)?, PHONE_MASK)))
+        .or_else(|| Some((long_card_length(text, &chain)?, CARD_MASK)))
         .or_else(|| card(text, &chain))
         .or_else(|| {
             let is_card = |(digits, _): &(Vec<u32>, usize)| is_card_number(digits);
@@ -319,6 +323,19 @@ fn card(text: &str, chain: &Chain) -> Option<Found> {
     is_card_number(&digits).then_some((length, CARD_MASK))
 }
 
+/// The length of the Chinese bank card `text` starts with, when it has more digits than any other
+/// card: 17 to 19, together or in fours with spaces or dashes.
+fn long_card_length(text: &str, chain: &Chain) -> Option<usize> {
+    let is_card = |digits: &[u32]| digits.starts_with(&[6, 2]) && is_card_number(digits);
+    if matches!(chain.groups[..], [17..=19] | [4, 4, 4, 4, 1..=3]) {
+        return is_card(&chain.digits).then_some(chain.length);
+    }
+    (1..=3).rev().find_map(|last| {
+        let (digits, length) = joined(text, &[4, 4, 4, 4, last], is_space)?;
+        is_card(&digits).then_some(length)
+    })
+}
+
 /// The digits `text` starts with and their length, when they stand in groups of these `sizes`, one
 /// join between, and no digit follows.
 fn joined(
@@ -356,15 +373,10 @@ fn spaced_account_length(text: &str) -> Option<usize> {
             rest = next;
         }
         let after = rest.0;
-        let is_more = after.starts_with(|sign| is_dash(sign) || ".,:/".contains(sign))
-            && after
-                .chars()
-                .nth(1)
-                .is_some_and(|next| digit(next).is_some());
         let is_last = after.chars().next().is_none_or(|next| {
             next.is_whitespace() || ".,)".contains(next) || AFTER_A_NUMBER.contains(&next)
         });
-        let ends = !is_more && !is_amount(after) && (length.is_none() || is_last);
+        let ends = !goes_on(after) && !is_amount(after) && (length.is_none() || is_last);
         if digits.len() > 16 || !ends {
             break;
         }
@@ -397,7 +409,7 @@ fn is_dash(character: char) -> bool {
 }
 
 /// The most digits a [`Chain`] reads: one more than any number looked for has.
-const CHAIN_DIGITS_MAX: usize = 19;
+const CHAIN_DIGITS_MAX: usize = 20;
 
 /// Groups of digits joined by single dashes, spaces around them allowed.
 struct Chain {
@@ -485,6 +497,15 @@ fn goes_on_a_code(before: &str) -> bool {
     before.ends_with(|character: char| {
         character.is_ascii_alphabetic() || is_dash(character) || "_#".contains(character)
     })
+}
+
+/// Whether the last group of a number is the start of a day, a time, an amount or a longer code.
+fn goes_on(after: &str) -> bool {
+    after.starts_with(|sign| is_dash(sign) || ".,:/".contains(sign))
+        && after
+            .chars()
+            .nth(1)
+            .is_some_and(|next| digit(next).is_some())
 }
 
 /// Whether what follows a number makes it an amount: a currency of these languages, or the word for
@@ -690,6 +711,7 @@ fn phone_length(text: &str) -> Option<usize> {
             .or_else(|| british_mobile(opened))
             .or_else(|| chinese_mobile(start))
             .or_else(|| national(opened))
+            .or_else(|| spaced_phone(text))
             .or_else(|| after_country(opened.exactly(&[0, 0, 8, 2])?, false))
             .or_else(|| after_country(opened.exactly(&[8, 2])?, true))
     }?;
@@ -727,8 +749,31 @@ fn british_mobile(number: Reader<'_>) -> Option<Reader<'_>> {
 /// 11 digits together from 13 to 19, unless they are an amount.
 fn chinese_mobile(number: Reader<'_>) -> Option<Reader<'_>> {
     let end = number.digits(11)?;
-    let (second, _) = number.exactly(&[1])?.digit()?;
-    (second >= 3 && end.digit().is_none() && !is_amount(end.0)).then_some(end)
+    (is_chinese_mobile(number) && end.digit().is_none() && !is_amount(end.0)).then_some(end)
+}
+
+fn is_chinese_mobile(number: Reader<'_>) -> bool {
+    let second = number.exactly(&[1]).and_then(Reader::digit);
+    second.is_some_and(|(second, _)| second >= 3)
+}
+
+/// Three groups with a space between: a Chinese mobile, or 9 to 11 digits that start with 0. An
+/// amount or a day in the place of the last group makes it none.
+fn spaced_phone(text: &str) -> Option<Reader<'_>> {
+    const CHINESE: [[usize; 3]; 1] = [[3, 4, 4]];
+    const FROM_ZERO: [[usize; 3]; 5] = [[2, 3, 4], [2, 4, 4], [3, 3, 4], [3, 4, 4], [4, 3, 4]];
+    let sizes: &[[usize; 3]] = if is_chinese_mobile(Reader(text)) {
+        &CHINESE
+    } else if Reader(text).exactly(&[0]).is_some() {
+        &FROM_ZERO
+    } else {
+        return None;
+    };
+    let (_, length) = sizes
+        .iter()
+        .find_map(|sizes| joined(text, sizes, is_space))?;
+    let after = text.get(length..)?;
+    (!goes_on(after) && !is_amount(after)).then_some(Reader(after))
 }
 
 fn national(number: Reader<'_>) -> Option<Reader<'_>> {
@@ -1046,6 +1091,22 @@ mod tests {
             ("\u{CE74}\u{CE74}\u{C624} ", "3333011234567", ACCOUNT_MASK),
             ("\u{D1A0}\u{C2A4}: ", "100012345678", ACCOUNT_MASK),
             ("\u{CE74}\u{BC45} ", "3333011234567", ACCOUNT_MASK),
+            ("", "138 1234 5678", PHONE_MASK),
+            ("", "199\u{A0}1234\u{A0}5678", PHONE_MASK),
+            ("", "03 1234 5678", PHONE_MASK),
+            ("", "06 6345 1234", PHONE_MASK),
+            ("", "02 312 3456", PHONE_MASK),
+            ("", "045 123 4567", PHONE_MASK),
+            ("", "0161 496 0000", PHONE_MASK),
+            ("", "098 1234 5678", PHONE_MASK),
+            ("", "6222021234567890128", CARD_MASK),
+            ("", "622848040256489017", CARD_MASK),
+            ("", "62284804025648900", CARD_MASK),
+            ("", "6222021234567894", CARD_MASK),
+            ("", "6222 0212 3456 7890 128", CARD_MASK),
+            ("", "6222-0212-3456-7890-128", CARD_MASK),
+            ("", "6228 4804 0256 4890 0", CARD_MASK),
+            ("", "6222 0212 3456 7894", CARD_MASK),
         ] {
             for after in [
                 "",
@@ -1086,6 +1147,21 @@ mod tests {
             "4111.1111.1111.1112",
             "order 1234-5678-9012-3456-7",
             "1-23-456-7890-12-34567",
+            "138 1000 2000\u{5143}",
+            "150 1000 2026-12-24",
+            "128 1234 5678",
+            "100 2000 3000",
+            "415 555 2671",
+            "0900 1800",
+            "09 10 1800",
+            "0900 1800 2000",
+            "01 1000 2026-12-24",
+            "03 1000 2000\u{C6D0}",
+            "6222021234567890129",
+            "6222 0212 3456 7890 129",
+            "6222-0212-3456-7890-129",
+            "7123456789012345674",
+            "6934567890128",
         ] {
             assert_eq!(mask(kept), kept);
         }
@@ -1152,6 +1228,9 @@ mod tests {
         for kept in [
             "Part 123-45-6789",
             "(415) 555-2671",
+            "138 1234 5678",
+            "03 1234 5678",
+            "6222021234567890128",
             "13812345678",
             "090 1234 5678",
             "\u{ACC4}\u{C88C} 110 123 456789",
