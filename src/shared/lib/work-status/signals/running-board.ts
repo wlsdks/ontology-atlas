@@ -757,6 +757,7 @@ function departedAgent(entry: { agent: KnownAgent; endedAtMs: number }, files: C
   return {
     key: agent.key,
     tool: agent.tool,
+    hosted: null,
     pid: null,
     startedAtMs: agent.startedAtMs,
     name: agent.name,
