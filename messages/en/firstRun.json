@@ -1,6 +1,6 @@
 {
   "title": "Start with a folder",
-  "subtitle": "Make one for your code, for a customer's organization or from scratch, or open one you have. Atlas draws its documents as a map.",
+  "subtitle": "Turn your code or a customer's organization into a map: see what depends on what, and ask an AI agent about it.",
   "newTitle": "New",
   "openShortTitle": "Open",
   "mergedBody": "Concepts to check again and merged changes.",
@@ -27,7 +27,7 @@
   },
   "example": {
     "title": "How files become a map",
-    "body": "The kind in the frontmatter at the top of a file sets its shape",
+    "body": "The kind written at the top of a file sets its shape",
     "badge": "Example",
     "row": "Open the example map",
     "hint": "An online store · read only, so nothing is created on this computer",

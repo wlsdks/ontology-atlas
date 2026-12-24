@@ -47,23 +47,27 @@ pub(crate) fn opened_project(vault_path: &str) -> Option<String> {
 }
 
 /// Whether two paths, however they are spelled, lead to one folder.
-pub(crate) fn is_same_folder(one: &Path, other: &Path) -> bool {
+fn is_same_folder(one: &Path, other: &Path) -> bool {
     real_folder(one).is_some_and(|folder| real_folder(other) == Some(folder))
 }
 
 /// Where a path leads; `None` when nothing is there, or the disk may not be asked about it.
-pub(crate) fn real_folder(path: &Path) -> Option<PathBuf> {
+fn real_folder(path: &Path) -> Option<PathBuf> {
     may_look_at(path)
         .then(|| confined_files::real_path(path).ok())
         .flatten()
 }
 
 /// A folder as another program and the page take it: without the `\\?\` Windows may put before it.
-pub(crate) fn plainly_spelled(folder: PathBuf) -> PathBuf {
+fn plainly_spelled(folder: PathBuf) -> PathBuf {
     confined_files::real_path(&folder).unwrap_or(folder)
 }
 
 /// A repository that is itself called `atlas`, opened as it is: the folder above is not its code.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "told of a vault that is open or being taken off the list, and answers only yes or no"
+)]
 pub(super) fn is_code_itself(vault: &Path) -> bool {
     confined_files::VaultRoot::open(vault)
         .is_ok_and(|root| folder_answers::picked_folder::read_picked_folder(&root).is_code)
@@ -72,7 +76,7 @@ pub(super) fn is_code_itself(vault: &Path) -> bool {
 /// The binding file is writable by the page and by an agent, so a root it names inside a dot,
 /// `*.git` or secret-named folder below the grant would make that folder's files read as plain
 /// ones. A root the person picked there is its own grant, with nothing below it to check.
-pub(crate) fn bound_inside_a_hidden_folder(root: &Path) -> bool {
+pub(super) fn bound_inside_a_hidden_folder(root: &Path) -> bool {
     let Some(granted) = grants::nearest_granted_root(root) else {
         return false;
     };

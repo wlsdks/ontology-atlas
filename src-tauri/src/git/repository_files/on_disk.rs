@@ -162,6 +162,7 @@ fn read(
     keep: u64,
 ) -> Option<(Facts, Option<Vec<u8>>)> {
     let place = repo_root.join(&file.path);
+    #[expect(clippy::disallowed_methods, reason = "the repository around the vault")]
     let root = VaultRoot::open(repo_root).ok()?;
     let confined = root.confined_file(Path::new(&file.path))?;
     let size = found.len();

@@ -157,7 +157,7 @@ hand.
 | per inbox: the high-water mark, drops by overflow rule | is a bound too small |
 | per actor: restarts | is something failing repeatedly |
 | per operation: calls, failures by failure class, time in four buckets | what is slow, what fails |
-| the blocking pool, per work class: in use, the high-water mark, `busy` refusals | is the pool starved |
+| the blocking pool, per work class: in use, the high-water mark, `act-busy` refusals | is the pool starved |
 | the hub: slots held, frames sent | |
 | streams: stops for a slow page, resumes | |
 | the door: acts by outcome, open unsettled, receipts held | |

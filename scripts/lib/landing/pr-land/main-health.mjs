@@ -1,11 +1,9 @@
 /** What main's own runs say about its health: its post-merge checks, two of which hold every merge, and its whole browser runs. */
 
-import { PLAN_JOB } from '../../../ci/rust-impact.mjs';
-import { MACOS_JOBS } from './check-state.mjs';
 import { neverAcquiredRunner, readsOtherJobs } from './workflow-runs.mjs';
 
-/** How old main's newest macOS verdict may grow: GitHub started no schedule from 2026-10-30 to 2026-12-08. */
-const MACOS_RUN_STALE_HOURS = 6;
+/** How old main's newest whole Rust run may grow: GitHub started no schedule from 2026-10-30 to 2026-12-08. */
+const WHOLE_RUST_RUN_STALE_HOURS = 6;
 
 export const MAIN_RUN_CHECKS = [
   {
@@ -31,45 +29,40 @@ export const MAIN_RUN_CHECKS = [
     workflow: 'checks.yml',
     events: ['push'],
     name: 'post-merge Checks run',
+    // It plans from the last green commit when it starts, which can be long after it was created.
+    planJob: 'Check impact plan',
     red: 'nothing merges until it is repaired (`pnpm pr:land <n> --repairs-main`) or a run started after it failed is green',
     idle: null,
     holdsMerges: true,
   },
   {
-    // It runs only after a merge that touches what the Windows build is made from, so an old green
-    // run is not a stall. A release reads this verdict on its commit instead of testing the Rust again.
+    // The audit, the formatting and the portable crates, after a merge that touches Rust.
     workflow: 'windows-beta-check.yml',
     events: ['push'],
-    name: 'post-merge Windows x64 Beta Check',
-    // On a push every Rust job starts; one its plan leaves idle only refreshes main's Rust cache.
-    planJob: PLAN_JOB,
-    red: 'the Rust tests or lint on Windows or macOS are red on main, and a release of that commit is refused until they pass, and so is every merge but the repair (`pnpm pr:land <n> --repairs-main`)',
+    name: 'post-merge Rust run',
+    red: 'nothing merges until it is repaired (`pnpm pr:land <n> --repairs-main`) or a run started after it failed is green',
     idle: null,
     holdsMerges: true,
   },
   {
-    // Pull requests and pushes leave the macOS Rust jobs to this run (`rust-impact.mjs`). A manual
-    // run tests every crate on every system, so it speaks for macOS too.
+    // Windows, macOS and the app on Linux: no pull request or push starts them (`rust-impact.mjs`).
     workflow: 'windows-beta-check.yml',
     events: ['schedule', 'workflow_dispatch'],
-    name: 'hourly macOS Rust run',
-    planJob: PLAN_JOB,
-    red: 'main is red on macOS or in its dependency audit, and pull requests do not check macOS, so fix it before other work',
-    idle: 'a macOS defect merged since then is unknown',
-    unread: 'what macOS makes of main is unknown',
-    staleHours: MACOS_RUN_STALE_HOURS,
-    macosRun: true,
+    name: 'whole Rust run',
+    red: 'merging continues, but a release is refused until a whole run of its tree is green, and no pull request checks what it does, so repair it before other work',
+    idle: 'a defect of Windows, macOS or the app on Linux merged since then is unknown',
+    unread: 'what Windows and macOS make of main is unknown',
+    staleHours: WHOLE_RUST_RUN_STALE_HOURS,
+    wholeRustRun: true,
   },
   {
-    // A push starts a macOS job only for a change that needs one, so a later green push may have
-    // checked none, or other crates: only a run of every crate, or this one rerun, settles it. The
-    // merge that waived a macOS job no runner took leaves it to this push.
-    workflow: 'windows-beta-check.yml',
-    events: ['push', 'schedule', 'workflow_dispatch'],
-    name: 'macOS part of a merge',
-    red: 'no run of every Rust crate has passed since, so main may still be red on macOS; fix it, then `gh workflow run windows-beta-check.yml --ref main` settles it',
-    idle: null,
-    macosDebt: true,
+    // Once a day; no pull request or push starts it. It is red while the code scanning page lists a finding.
+    workflow: 'codeql.yml',
+    events: ['schedule', 'workflow_dispatch'],
+    name: 'daily CodeQL scan',
+    red: 'merging continues, but a finding is open or the scan did not finish: open the run, then the code scanning page',
+    idle: 'a weakness in a workflow file merged since then is unknown (`gh workflow run codeql.yml` looks now)',
+    unread: 'weaknesses in the workflow files are unknown (`gh workflow run codeql.yml` looks now)',
   },
 ];
 const MAIN_RUN_STALE_HOURS = 48;
@@ -80,30 +73,49 @@ export const NO_FULL_RUN = 'no-full-run';
 export const NO_RUN = 'no-run';
 
 /**
- * The jobs of a red run that never ran because no runner took them, when those are all of its red:
- * the names of the ones with something to check, so `[]` when its plan (`idleJobs`) left each of
- * them idle. Null when a job that ran failed, or when no job explains the red. A job that only reads
- * the others' results, as `Required checks` does, is no red of its own.
+ * The names of a red run's jobs that never ran because no runner took them, when those are all of its
+ * red. Null when a job that ran failed, or when no job explains the red. A job that only reads the
+ * others' results, as `Required checks` does, is no red of its own.
  *
- * @param {{ jobs: Array<{ name: string, status: string, conclusion: string | null, runner_name?: string | null, steps?: number }>, idleJobs?: string[] }} input
+ * @param {{ jobs: Array<{ name: string, status: string, conclusion: string | null, runner_name?: string | null, steps?: number }> }} input
  */
-export function unrunJobs({ jobs, idleJobs = [] }) {
+export function unrunJobs({ jobs }) {
   const red = jobs.filter((job) => job.conclusion !== 'success' && job.conclusion !== 'skipped' && !readsOtherJobs(job));
-  if (red.length === 0 || !red.every(neverAcquiredRunner)) return null;
-  const idle = new Set(idleJobs);
-  return red.map((job) => job.name).filter((name) => !idle.has(name));
+  return red.length > 0 && red.every(neverAcquiredRunner) ? red.map((job) => job.name) : null;
+}
+
+/** How many merges a red whole Rust run names before it counts the rest. */
+const NAMED_MERGES = 8;
+
+/** What merged between main's last green whole Rust run and the red one; `''` for a run that carries neither. */
+function sinceLastGreen({ lastGreen, merges }) {
+  if (lastGreen === undefined) return '';
+  if (lastGreen === null) return '; no green one is among main\'s latest runs';
+  const range = `${lastGreen.slice(0, 9)}, the last green one`;
+  if (!merges) return `; what merged since ${range}, could not be read`;
+  if (merges.length === 0) return `; nothing merged since ${range}, so look at the runner before the code`;
+  const more = merges.length > NAMED_MERGES ? ` and ${merges.length - NAMED_MERGES} more` : '';
+  return `; merged since ${range}: ${merges.slice(-NAMED_MERGES).reverse().join('; ')}${more}`;
 }
 
 /**
  * The run that says whether `main` holds merges, among push `rows`, newest first. A red run counts
  * until its own rerun passes or a push run created after its first attempt ended does: a run created
- * earlier may have planned only its own difference, and a later failed rerun undoes no repair. Red
+ * earlier may have planned only its own difference, and a later failed rerun undoes no repair. With
+ * `planJob`, the job in which a push plans from the last green commit, a later push also lifts it when
+ * that job started after the red ended, however long the run had waited. Red
  * is a job that failed on any attempt, or was cut off; not one that no runner took or that a person
  * cancelled (`cancelledByPerson`), nor one that only read others. Without a red run it is the newest
  * one with a verdict, and `null` when none has one that can be read.
  */
-export function holdingRun({ rows, jobsOf, cancelledByPerson }) {
-  const liftedAfter = (end) => rows.some((row) => row.conclusion === 'success' && Date.parse(row.createdAt) > end);
+export function holdingRun({ rows, jobsOf, cancelledByPerson, planJob = null }) {
+  const planned = new Map();
+  const plannedAt = (row) => {
+    if (!planned.has(row)) planned.set(row, Date.parse(jobsOf(row.databaseId)?.find((job) => job.name === planJob)?.started_at));
+    return planned.get(row);
+  };
+  const liftedAfter = (end, red) => rows.some((row) => row.conclusion === 'success' && (Date.parse(row.createdAt) > end
+    || (planJob !== null && Date.parse(row.createdAt) > Date.parse(red.createdAt) && plannedAt(row) > end)));
   let verdict = null;
   let unread = null;
   for (const row of rows) {
@@ -112,13 +124,13 @@ export function holdingRun({ rows, jobsOf, cancelledByPerson }) {
       continue;
     }
     const rerun = row.attempt > 1;
-    if (!rerun && (!row.conclusion || liftedAfter(Date.parse(row.updatedAt)))) continue;
+    if (!rerun && (!row.conclusion || liftedAfter(Date.parse(row.updatedAt), row))) continue;
     const jobs = jobsOf(row.databaseId, { everyAttempt: rerun });
     if (!jobs) {
       unread ??= row;
       continue;
     }
-    if (rerun && liftedAfter(Math.max(...jobs.filter((job) => job.run_attempt === 1).map((job) => Date.parse(job.completed_at))))) continue;
+    if (rerun && liftedAfter(Math.max(...jobs.filter((job) => job.run_attempt === 1).map((job) => Date.parse(job.completed_at))), row)) continue;
     const failed = jobs.filter((job) => job.status === 'completed' && !['success', 'skipped'].includes(job.conclusion)
       && !neverAcquiredRunner(job) && !readsOtherJobs(job) && !(job.conclusion === 'cancelled' && cancelledByPerson(job.id)));
     const ended = row.conclusion && row.conclusion !== 'cancelled';
@@ -132,27 +144,6 @@ export function holdingRun({ rows, jobsOf, cancelledByPerson }) {
   return unread.conclusion && unread.conclusion !== 'cancelled' ? unread : null;
 }
 
-/**
- * The newest push run whose macOS jobs failed or never got a runner, with those that only never ran
- * as `unrunJobs`; `null` once a newer hourly or manual run, which checks every crate, passed, and
- * when a run's jobs cannot be read. `rows` are finished and unfinished runs, newest first.
- */
-export function macosDebt({ rows, jobsOf }) {
-  for (const row of rows) {
-    if (row.event !== 'push') {
-      if (row.conclusion === 'success') return null;
-      continue;
-    }
-    if (!['failure', 'cancelled'].includes(row.conclusion)) continue;
-    const jobs = jobsOf(row.databaseId);
-    if (!jobs) return null;
-    const red = jobs.filter((job) => MACOS_JOBS.has(job.name) && !['success', 'skipped'].includes(job.conclusion));
-    if (red.length === 0) continue;
-    return { ...row, conclusion: 'failure', ...(red.every(neverAcquiredRunner) ? { unrunJobs: red.map((job) => job.name) } : {}) };
-  }
-  return null;
-}
-
 export function describeMainRun(check, run, nowMs = Date.now()) {
   if (!run) return null;
   if (run.conclusion === NO_RUN) return check.unread ? `no ${check.name} is among main's latest runs, so ${check.unread}` : null;
@@ -160,16 +151,16 @@ export function describeMainRun(check, run, nowMs = Date.now()) {
   if (run.conclusion === NO_FULL_RUN) {
     return `main's latest ${run.examined} browser suite runs did not run the whole suite (newest: ${run.url}), so a red spec would not show here`;
   }
-  if (run.conclusion === 'failure' && run.unrunJobs?.length > 0) {
+  if (run.conclusion === 'failure' && run.unrunJobs) {
     const them = run.unrunJobs.length === 1 ? 'it' : 'them';
     return `the ${check.name} on main did not run ${run.unrunJobs.join(', ')} on ${day} (${run.url}): no runner took ${them}, so nothing there passed or failed; rerun ${them} with \`gh run rerun ${run.databaseId} --failed\``;
   }
-  // `unrunJobs` empty: every job no runner took was idle, so each check its plan asked for passed.
-  if (run.conclusion === 'failure' && !Array.isArray(run.unrunJobs)) {
+  if (run.conclusion === 'failure') {
     const specs = Array.isArray(run.failingSpecs) && run.failingSpecs.length > 0
       ? `: ${run.failingSpecs.length > 6 ? `${run.failingSpecs.slice(0, 6).join(', ')} and ${run.failingSpecs.length - 6} more` : run.failingSpecs.join(', ')}`
-      : check.wholeBrowserRun ? ', with no failing spec annotated (open the run)' : '';
-    return `the ${check.name} on main failed on ${day} (${run.url})${specs}; ${check.red}`;
+      : check.wholeBrowserRun ? ', with no failing spec annotated (open the run)'
+        : check.wholeRustRun && run.failedJobs?.length > 0 ? ` in ${run.failedJobs.join(', ')}` : '';
+    return `the ${check.name} on main failed on ${day} (${run.url})${specs}; ${check.red}${sinceLastGreen(run)}`;
   }
   const ageHours = (nowMs - Date.parse(run.createdAt)) / 3_600_000;
   if (check.idle && ageHours > (check.staleHours ?? MAIN_RUN_STALE_HOURS)) return `the last ${check.name} on main is from ${day}; ${check.idle}`;
@@ -211,20 +202,12 @@ export function redOnMain(deps) {
 
 /** One line per red or stalled check on main. */
 export function mainHealthWarnings(deps) {
-  const named = new Set();
-  return MAIN_RUN_CHECKS.flatMap((check) => {
-    const run = readCheckRun(deps, check);
-    const line = describeMainRun(check, run, deps.now());
-    // The newest push run and its macOS part may be one red run: one line names it.
-    if (!line || (run.url && named.has(run.url))) return [];
-    named.add(run.url);
-    return [line];
-  });
+  return MAIN_RUN_CHECKS.map((check) => describeMainRun(check, readCheckRun(deps, check), deps.now())).filter(Boolean);
 }
 
 /** One reader for every check on main, limited to the events whose runs speak for it. */
 function readCheckRun(deps, check) {
-  return deps.gh.readMainRun?.(check.workflow, check.events, { fullBrowser: Boolean(check.wholeBrowserRun), planJob: check.planJob, macosRun: Boolean(check.macosRun), macosDebt: Boolean(check.macosDebt), holdsMerges: Boolean(check.holdsMerges) }) ?? null;
+  return deps.gh.readMainRun?.(check.workflow, check.events, { fullBrowser: Boolean(check.wholeBrowserRun), wholeRustRun: Boolean(check.wholeRustRun), holdsMerges: Boolean(check.holdsMerges), planJob: check.planJob ?? null }) ?? null;
 }
 
 /** How old main's newest whole browser run may grow before a landing starts one: GitHub may skip a nightly schedule. */
@@ -237,17 +220,16 @@ export function wholeRunDue({ newest, inFlight, nowMs }) {
 }
 
 /**
- * Starts a run of every Rust crate on main when no hourly or manual run started there for hours. It
- * reads when runs started, not how they ended: a run that hangs or is cut off must not make every
- * landing start another.
+ * Starts a whole Rust run on main when none started there for hours. It reads when runs started, not
+ * how they ended: a run that hangs or is cut off must not make every landing start another.
  */
-export function startMacosRunIfDue(deps) {
-  const { staleHours } = MAIN_RUN_CHECKS.find((row) => row.macosRun);
-  const startedAt = deps.gh.newestMacosRunStart?.();
+export function startWholeRustRunIfDue(deps) {
+  const { staleHours } = MAIN_RUN_CHECKS.find((row) => row.wholeRustRun);
+  const startedAt = deps.gh.newestWholeRustRunStart?.();
   if (startedAt === null || startedAt === undefined) return false;
   if (deps.now() - startedAt < staleHours * 3_600_000) return false;
-  if (!deps.gh.startMacosRun?.()) return false;
-  deps.log(`started a run of every Rust crate on main: no hourly run started there for ${staleHours} hours`);
+  if (!deps.gh.startWholeRustRun?.()) return false;
+  deps.log(`started a whole Rust run on main: none started there for ${staleHours} hours`);
   return true;
 }
 

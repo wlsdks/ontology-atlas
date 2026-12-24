@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { cn } from '@/shared/lib/cn';
-import { workingShimmer } from '@/shared/lib/agent-chat/working-ink';
+import { WorkingText } from '@/shared/ui/agent-dock/working-text';
 import { RunningRing } from '@/shared/ui/agent-dock/chat-tool-row';
 
 /**
@@ -15,12 +14,7 @@ export function TurnTail({ live, state, children }: { live: string | null; state
       {live === null ? null : (
         <>
           <RunningRing />
-          <span
-            data-testid="acp-turn-tail-now"
-            className={cn('min-w-0 truncate text-body leading-body text-[color:var(--color-text-secondary)]', workingShimmer(true))}
-          >
-            {live}
-          </span>
+          <WorkingText data-testid="acp-turn-tail-now" className="min-w-0 truncate text-body leading-body" working words={live} />
         </>
       )}
       {children}

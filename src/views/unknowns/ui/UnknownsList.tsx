@@ -8,9 +8,9 @@ import { OntologyMapKindGlyph } from '@/shared/ui';
 import { listboxOptionId } from '@/shared/lib/list-rows/listbox-option-id';
 import { AuthoredText } from '@/shared/ui/authored-text/authored-text';
 import { labelOf, type ConceptLabel } from '../model/concept-labels';
-import { figureOf, unknownKey, type ListBlock, type UnknownFigure } from '../model/unknown-figures';
+import { unknownKey, type ListBlock, type UnknownFigure } from '../model/unknown-figures';
 import { adjacentKey, type UnknownsListIndex } from '../model/unknowns-list-index';
-import { FigureMark } from './state-marks';
+import { FIGURE_LABEL, FigureMark } from './state-marks';
 
 /**
  * A concept group before it is measured: its title, then the figure's average rows per concept at
@@ -29,7 +29,6 @@ function renderedOption(list: HTMLElement | null, key: string): HTMLElement | nu
   return option && list?.contains(option) ? option : null;
 }
 
-const FIGURE_LABEL = { unread: 'figureUnread', needsRun: 'figureNeedsRun', forYou: 'figureForYou' } as const;
 
 /** The DOM id of a section's heading, so a figure's step can bring its section into view. */
 export function sectionHeadingId(figure: UnknownFigure): string {
@@ -174,7 +173,7 @@ export function UnknownsList({
                       : 'hover:bg-[color:var(--color-overlay-1)]',
                   )}
                 >
-                  <FigureMark figure={figureOf(row.state)} size={12} className="mt-1" />
+                  <FigureMark figure={group.figure} size={12} className="mt-1" />
                   <span className={cn('line-clamp-2 break-words text-body leading-body', selected ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>
                     {row.statement.trim() ? <AuthoredText text={row.statement} codeClassName="font-mono text-label text-[color:var(--color-text-secondary)]" /> : t('raised')}
                   </span>

@@ -379,7 +379,7 @@ export function LibrarySection({
     );
   }
 
-  const searchField = searchFieldWith(onNewPage ? <NewPageControl onNewPage={onNewPage} pages={model.wikiPages} onOpenPage={onSelect} busy={busy} t={t} /> : null);
+  const searchField = searchFieldWith(onNewPage ? <NewPageControl onNewPage={onNewPage} pages={model.wikiPages} onOpenPage={onSelect} busy={busy} vaultScope={vaultScope} t={t} /> : null);
   const { checkValue, logValue } = wikiViewValues({
     lastCompileAt: model.log.lastCompile?.at,
     lastCheckAt: model.log.lastLint?.at,

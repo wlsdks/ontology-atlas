@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 
 import { useOpenFolderManifest } from '@/entities/vault-session';
+import { useGitLook } from '@/shared/lib/open-vault/git-look';
 import type { OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-protocol';
 import { capabilitiesCitingInOpenVault } from '@/shared/lib/open-vault/tauri-open-vault-evidence';
 import { useFolderAnswerState } from './use-folder-answer';
@@ -18,14 +19,15 @@ const NONE: CitingCapabilities = new Map();
 export function useCitingCapabilities(paths: readonly string[], project: string | null): CitingCapabilities | null {
   // The documents of the revision asked, which the reply's positions point into.
   const { docs } = useOpenFolderManifest();
+  const look = useGitLook();
   const input = useMemo(() => (paths.length > 0 ? JSON.stringify([project, paths]) : null), [project, paths]);
   const ask = useCallback(
     async (at: OpenVaultIdentity): Promise<CitingCapabilities> => {
-      const found = await capabilitiesCitingInOpenVault(at, paths, project);
+      const found = await capabilitiesCitingInOpenVault(at, look, paths, project);
       const named = found.map((notes, path) => [paths[path]!, notes.flatMap((note) => docs[note]?.slug ?? [])] as const);
       return new Map(named.filter(([, slugs]) => slugs.length > 0));
     },
-    [docs, paths, project],
+    [docs, look, paths, project],
   );
   const { value, waiting } = useFolderAnswerState(input, ask);
   if (value) return value;

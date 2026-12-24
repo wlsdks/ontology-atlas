@@ -83,7 +83,68 @@ function readHistory(root, prefix, files) {
       return path ? [{ change, path }] : [];
     })];
   }));
-  return { changes, since, subjects, head: git(root, ["rev-parse", "HEAD"]).trim(), branch: checkedOut(root) };
+  const uncommitted = git(root, ["diff", "--name-only", "HEAD", "--", ...documents.map((entry) => entry.repoPath)]).split("\n").filter(Boolean).map((name) => name.slice(prefix.length));
+  return { changes, uncommitted, since, subjects, cited: readCitedCode(root, files, changes.documents), diffs: readDiffs(root, since, changes.documents), head: git(root, ["rev-parse", "HEAD"]).trim(), branch: checkedOut(root) };
+}
+
+const LINE_CITE = /([\w./@$+-]+\.\w+):L(\d+)(?:-L?(\d+))?/g;
+
+/** One hunk of `patch`, which holds the whole file, cut to the lines `start` to `end` of its old side. O(lines). */
+function cutToLines(patch, start, end) {
+  const body = patch.slice(patch.indexOf("\n@@") + 1).split("\n").slice(1, -1);
+  let before = 1;
+  let now = 1;
+  let nowStart = null;
+  const kept = [];
+  for (const line of body) {
+    const isAdded = line.startsWith("+");
+    if (before >= start && (before <= end || (isAdded && before === end + 1 && kept.at(-1)?.[0] !== " "))) {
+      nowStart ??= now;
+      kept.push(line);
+    }
+    if (!isAdded) before += 1;
+    if (!line.startsWith("-")) now += 1;
+  }
+  const count = (mark) => kept.filter((line) => line.startsWith(mark)).length;
+  const [removed, added] = [count("-"), count("+")];
+  return { patch: `@@ -${start},${kept.length - added} +${nowStart ?? now},${kept.length - removed} @@\n${kept.join("\n")}\n`, changed: removed, added: Math.max(0, added - removed) };
+}
+
+/** A stand-in for the app's `cited_code` (`src-tauri/src/git/recheck/cited.rs`) that follows no renamed file: each cited line range at the document's last commit beside the same lines now. */
+function readCitedCode(root, files, documents) {
+  const patches = new Map();
+  const patchSince = (commit, file) => {
+    const key = `${commit}:${file}`;
+    if (!patches.has(key)) patches.set(key, git(root, ["diff", "-w", "--no-ext-diff", "--no-textconv", "-U1000000", commit, "HEAD", "--", file]));
+    return patches.get(key);
+  };
+  return Object.fromEntries(Object.entries(files).map(([document, text]) => {
+    const { lastCommit, lastChangedAt } = documents[document];
+    const body = text.replace(/^---\n[\s\S]*?\n---\n/, "");
+    const cites = lastCommit === null ? [] : [...new Map([...body.matchAll(LINE_CITE)].map((cite) => [cite[0], cite])).values()];
+    const places = cites.map(([, file, start, end = start]) => {
+      const lines = { path: file, start: Number(start), end: Number(end), pathNow: existsSync(path.join(root, file)) ? file : null, refused: false };
+      const patch = patchSince(lastCommit, file);
+      return { ...lines, removedBy: null, ...(patch === "" ? { changed: 0, added: 0, patch: sameLines(root, file, lines) } : cutToLines(patch, lines.start, lines.end)) };
+    });
+    const says = body.replace(/^\s*#.*\n+/, "").split(/^#/m)[0].replace(/\s*\([^()]*:L\d+[^()]*\)/g, "").replace(/\*\*|`/g, "").trim();
+    return [document, { document, says: says || null, comparedAt: lastChangedAt, places }];
+  }));
+}
+
+/** The cited lines of a file nobody changed, as a hunk that changes nothing. */
+function sameLines(root, file, { start, end }) {
+  const kept = readFileSync(path.join(root, file), "utf8").split("\n").slice(start - 1, end);
+  return `@@ -${start},${kept.length} +${start},${kept.length} @@\n${kept.map((line) => ` ${line}\n`).join("")}`;
+}
+
+/** Lines of one file's change a look keeps. */
+const DIFF_LINES = 400;
+
+/** What each file a document names went through since that document's last commit, by that commit and file. */
+function readDiffs(root, since, documents) {
+  const wanted = Object.entries(since).flatMap(([document, listed]) => [...new Set(listed.map(({ path: file }) => file))].map((file) => [documents[document].lastCommit, file]));
+  return Object.fromEntries(wanted.map(([commit, file]) => [`${commit}:${file}`, git(root, ["diff", "--no-ext-diff", "--no-textconv", commit, "HEAD", "--", file]).split("\n").slice(0, DIFF_LINES).join("\n")]));
 }
 
 const CODE_FILE = /\.(?:[cm]?[jt]sx?|rs|py|go|java|kt|swift|rb|cs|cpp|c|h)$/;
@@ -136,6 +197,16 @@ function answerFromHistory(history) {
           ...(args.listed ? { standing: { changes, parts: args.listed.map(({ document, source, path }) => ({ document, source, head: history.head, codeHead: history.head, files: [path], isListed: !settled.has(document), changes: placed(document) })) } } : {}),
         };
       }
+      case "cited_code":
+        return args.documents.flatMap(({ document }) => {
+          const cited = history.cited[document];
+          return cited ? [args.withLines ? cited : { ...cited, says: null, places: cited.places.map((place) => ({ ...place, patch: null })) }] : [];
+        });
+      case "git_recheck_diffs":
+        return args.requests.map(({ commit, path }) => {
+          const diff = history.diffs[`${commit}:${path}`] ?? null;
+          return { commit, path, refused: false, diff, lines: diff === null ? 0 : diff.split("\n").length, cut: false };
+        });
       case "git_recheck_commit":
         for (const { path, before, after } of args.documents) {
           await write(path, after);
@@ -150,6 +221,8 @@ function answerFromHistory(history) {
       }
       case "last_work":
         return history.last.read;
+      case "git_uncommitted_paths":
+        return { changed: args.vaultPaths.filter((file) => history.uncommitted.includes(file)), unchecked: [] };
       case "git_source_briefing_patch":
         return args.path in history.last.patches ? { status: "measured", patch: history.last.patches[args.path], truncated: false } : fallback(command, args);
       case "git_recheck_marks_hold":

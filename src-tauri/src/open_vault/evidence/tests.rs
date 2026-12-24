@@ -2,7 +2,6 @@
 
 use std::path::Path;
 
-use confined_files::VaultRoot;
 use folder_answers::evidence::{DocDatesQuestion, DocDatesReply, EvidenceReply};
 use open_folder::{Cancellation, FolderMessage, OpenFolder};
 
@@ -41,7 +40,7 @@ const PAY: &str = "---\nkind: capability\ntitle: Pay\npath: src/pay.ts\n---\n";
 const SHIP: &str = "---\nkind: capability\ntitle: Ship\npath: src/ship.ts\n---\n";
 
 fn rows(vault: &Path) -> EvidenceRows {
-    let mut folder = OpenFolder::new(VaultRoot::open(vault).unwrap(), 1);
+    let mut folder = OpenFolder::new(crate::vault::GrantedVault::at(vault).open().unwrap(), 1);
     folder.open(&Cancellation::default(), &mut |_: FolderMessage| {});
     EvidenceRows::of(&folder)
 }
@@ -95,6 +94,27 @@ fn a_screen_learns_which_notes_fell_behind_their_code() {
         panic!("stale notes");
     };
     assert_eq!(notes[0].path, "pay.md");
+}
+
+/// The page lists a project whose README moved, though no scheduled recheck takes one.
+#[test]
+fn moved_code_is_told_of_a_project_too() {
+    let root = crate::test_folder::TestFolder::canonical("evidence-moved-code");
+    git(&root, 0, &["init", "-q", "-b", "main"]);
+    commit(&root, 1, &[("README.md", "# Shop\n")]);
+    let shop = "---\nkind: project\ntitle: Shop\npath: README.md\n---\n";
+    commit(&root, 2, &[("docs/shop.md", shop)]);
+    commit(&root, 3, &[("README.md", "# The shop\n")]);
+    let kept = KeptDates::default();
+    let read = read(&kept, &root.join("docs"));
+    let slugs = |question| {
+        let EvidenceReply::StaleNotes { notes } = evidence(&kept, &read, &question) else {
+            panic!("stale notes");
+        };
+        notes.into_iter().map(|note| note.slug).collect::<Vec<_>>()
+    };
+    assert_eq!(slugs(GitEvidence::MovedCode), ["shop"]);
+    assert!(slugs(GitEvidence::StaleNotes).is_empty());
 }
 
 /// A folder of thousands of plain notes must not hold back what the map says of its few concepts.
@@ -202,7 +222,7 @@ fn cited_code_is_looked_for_in_the_connected_folder_s_repository() {
     plant_map_beside_code(&map, &code);
     let vault = map.join("docs");
     let kept = KeptDates::default();
-    let mut folder = OpenFolder::new(VaultRoot::open(&vault).unwrap(), 1);
+    let mut folder = OpenFolder::new(crate::vault::GrantedVault::at(&vault).open().unwrap(), 1);
     folder.open(&Cancellation::default(), &mut |_: FolderMessage| {});
     let title_at = |at: u32| folder.concepts()[at as usize].title.to_string();
     let measured = || {
@@ -331,7 +351,7 @@ fn code_changed_marks_what_the_recheck_line_lists_from_the_same_read() {
     commit(&root, 3, &[("src/pay.ts", "pay(2)\n")]);
     let kept = KeptDates::default();
     let vault = root.join("docs");
-    let mut folder = OpenFolder::new(VaultRoot::open(&vault).unwrap(), 1);
+    let mut folder = OpenFolder::new(crate::vault::GrantedVault::at(&vault).open().unwrap(), 1);
     folder.open(&Cancellation::default(), &mut |_: FolderMessage| {});
     let sources: Vec<Option<Arc<str>>> = folder
         .concepts()
@@ -521,7 +541,7 @@ fn a_folder_the_window_let_go_is_not_answered_for_from_what_was_kept() {
     let folders = HeldFolders::default();
     let window = "file-concepts-let-go";
     let open = |open_id: u32| {
-        let vault = VaultRoot::open(&root).unwrap();
+        let vault = crate::vault::GrantedVault::at(&root).open().unwrap();
         let hears = Box::new(|_: FolderMessage| {});
         let going = Arc::new(Cancellation::default());
         folders.start(window, vault, open_id, going, hears).unwrap()

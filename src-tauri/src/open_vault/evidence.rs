@@ -15,8 +15,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 
 use folder_answers::evidence::{
-    CitingNotes, DocDatesQuestion, DocDatesReply, EvidenceQuestion, EvidenceReply, EvidenceRows,
-    FileConcepts, GitFacts, SourceChoice, cited_by, doc_dates,
+    CitingNotes, CodeFacts, DocDatesQuestion, DocDatesReply, EvidenceQuestion, EvidenceReply,
+    EvidenceRows, FileConcepts, GitFacts, SourceChoice, cited_by, doc_dates,
 };
 use name_match::narrowing::{ChangedWindow, GitMarks, GitUnknown};
 use tauri::Manager as _;
@@ -49,6 +49,7 @@ struct GitRead {
 enum GitEvidence {
     States,
     StaleNotes,
+    MovedCode,
 }
 
 /// One folder at one revision: which concept holds a file, and the code folders files lie in.
@@ -78,7 +79,13 @@ pub(crate) async fn open_vault_evidence_states(
     let question = match question {
         EvidenceQuestion::CitedBy { paths, project } => {
             let (_, rows) = taken(&folders, webview.label(), at).await?;
-            return run_blocking(move || Ok(cited_by(&rows, &paths, project.as_deref()))).await;
+            // Without the read, as while history moves, a file is found by its written name alone.
+            let read = read_git(&webview, &folders, at, look).await?;
+            return run_blocking(move || {
+                let code = code_facts(read.as_deref());
+                Ok(cited_by(&rows, code, &paths, project.as_deref()))
+            })
+            .await;
         }
         EvidenceQuestion::ConceptsOf { paths, from } => {
             let held = file_concepts(&folders, webview.label(), at, look).await?;
@@ -86,16 +93,19 @@ pub(crate) async fn open_vault_evidence_states(
         }
         EvidenceQuestion::ConceptsCiting { paths } => {
             let held = file_concepts(&folders, webview.label(), at, look).await?;
-            return run_blocking(move || Ok(held.citing(&paths))).await;
+            // Without the read, as while history moves, a file is found by its name now alone.
+            let read = read_git(&webview, &folders, at, look).await?;
+            return run_blocking(move || Ok(held.citing(read.as_deref(), &paths))).await;
         }
         EvidenceQuestion::States => GitEvidence::States,
         EvidenceQuestion::StaleNotes => GitEvidence::StaleNotes,
+        EvidenceQuestion::MovedCode => GitEvidence::MovedCode,
     };
     let Some(read) = read_git(&webview, &folders, at, look).await? else {
         return Ok(EvidenceReply::HistoryMoving);
     };
     let app = webview.app_handle().clone();
-    run_blocking(move || Ok(evidence(&app.state::<KeptDates>(), &read, &question))).await
+    run_blocking(move || Ok(evidence(&app.state::<Arc<KeptDates>>(), &read, &question))).await
 }
 
 /// Answers when the notes of the folder held at `at` last changed. `look` as above.
@@ -159,7 +169,7 @@ async fn read_git(
     let app = webview.app_handle().clone();
     let reading = async {
         let (root, rows) = taken(folders, webview.label(), at).await?;
-        run_blocking(move || Ok(GitRead::of(&app.state::<KeptDates>(), &root, &rows))).await
+        run_blocking(move || Ok(GitRead::of(&app.state::<Arc<KeptDates>>(), &root, &rows))).await
     };
     let look = Look {
         open_id: at.open_id,
@@ -186,7 +196,7 @@ async fn read_dates(
     let reading = async {
         READS.wait_for_running(webview.label(), look).await;
         let (root, rows) = taken(folders, webview.label(), at).await?;
-        run_blocking(move || Ok(DatesRead::of(&app.state::<KeptDates>(), &root, rows))).await
+        run_blocking(move || Ok(DatesRead::of(&app.state::<Arc<KeptDates>>(), &root, rows))).await
     };
     DATES.read(webview.label(), look, reading).await
 }
@@ -223,10 +233,18 @@ impl HeldFileConcepts {
     }
 
     /// The files are of a code folder itself, never of a worktree not read yet.
-    fn citing(&self, paths: &[String]) -> EvidenceReply {
-        self.folders
-            .with_current(|folders| self.concepts.citing(folders, paths), |_| true)
+    fn citing(&self, read: Option<&GitRead>, paths: &[String]) -> EvidenceReply {
+        let code = code_facts(read);
+        self.folders.with_current(
+            |folders| self.concepts.citing(folders, code, paths),
+            |_| true,
+        )
     }
+}
+
+fn code_facts(read: Option<&GitRead>) -> &[CodeFacts] {
+    let history = read.and_then(|read| read.history.as_ref());
+    history.map_or(&[], |history| &history.facts.code)
 }
 
 impl GitRead {
@@ -342,9 +360,15 @@ async fn code_changed_marks(
             };
             let app = webview.app_handle().clone();
             let read = Arc::clone(&read);
-            run_blocking(move || Ok(code_changed(&app.state::<KeptDates>(), &read, &sources)))
-                .await
-                .unwrap_or(Err(GitUnknown::Reading))
+            run_blocking(move || {
+                Ok(code_changed(
+                    &app.state::<Arc<KeptDates>>(),
+                    &read,
+                    &sources,
+                ))
+            })
+            .await
+            .unwrap_or(Err(GitUnknown::Reading))
         })
         .await
         .clone();
@@ -408,7 +432,7 @@ fn code_changed(
 fn evidence(kept: &KeptDates, read: &GitRead, question: &GitEvidence) -> EvidenceReply {
     let citing = match question {
         GitEvidence::States if !read.citing.cite_code() => return EvidenceReply::NoPaths,
-        GitEvidence::States => &read.citing,
+        GitEvidence::States | GitEvidence::MovedCode => &read.citing,
         GitEvidence::StaleNotes => &read.rechecked,
     };
     let Some(history) = &read.history else {
@@ -416,7 +440,9 @@ fn evidence(kept: &KeptDates, read: &GitRead, question: &GitEvidence) -> Evidenc
     };
     let unchanged = history.unchanged(kept, citing.moved_pairs(&history.facts));
     match question {
-        GitEvidence::StaleNotes => citing.stale_notes(&history.facts, &unchanged),
+        GitEvidence::StaleNotes | GitEvidence::MovedCode => {
+            citing.stale_notes(&history.facts, &unchanged)
+        }
         GitEvidence::States => citing.states(&history.facts, &unchanged),
     }
 }

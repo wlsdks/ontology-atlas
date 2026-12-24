@@ -182,7 +182,7 @@ describe("useTopologyAuthoring — a concept only other documents name", () => {
 });
 
 describe("useTopologyAuthoring — the body editor's refusal (D3)", () => {
-  const NAMED = { description: "capabilities/doctor.md" };
+  const NAMED = { offer: "document:capabilities/doctor", description: "capabilities/doctor.md" };
 
   it("names a conflict as a conflict and rejects, so the editor keeps the draft", async () => {
     const saveDocBody = vi.fn(async () => {
@@ -214,7 +214,7 @@ describe("useTopologyAuthoring — the body editor's refusal (D3)", () => {
     });
 
     expect(saveDocBody.mock.calls).toEqual([["capabilities/doctor", "New body.\n", { expectedText: RAW }]]);
-    expect(toast.show).toHaveBeenCalledWith("explanationEdit.saved", "success", expect.objectContaining({ label: "manualWrite.undo" }));
+    expect(toast.show).toHaveBeenCalledWith("explanationEdit.saved", "success", expect.objectContaining({ label: "manualWrite.undo" }), { offer: "document:capabilities/doctor" });
     expect(saveDoc.mock.calls.map((call) => (call as unknown[])[2])).toEqual([{ expectedMtime: 1000, expectedText: RAW }]);
   });
 
@@ -308,7 +308,7 @@ describe("useTopologyAuthoring — a domain made inside a project", () => {
     });
     await act(async () => void (await result.current.addConceptInGroup(project, "domain", "Billing")));
     expect(deleteDoc).not.toHaveBeenCalled();
-    expect(toast.show).toHaveBeenLastCalledWith("createNode.toastUnlinked", "success", expect.anything());
+    expect(toast.show).toHaveBeenLastCalledWith("createNode.toastUnlinked", "success", expect.anything(), { offer: "document:capabilities/billing" });
   });
 });
 

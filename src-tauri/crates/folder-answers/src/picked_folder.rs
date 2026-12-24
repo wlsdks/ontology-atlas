@@ -83,6 +83,9 @@ pub struct PickedFolder {
     /// Where the map stands below the folder: empty for the folder itself, `null` when no note
     /// anywhere it is looked for says it is one.
     pub map: Option<String>,
+    /// A folder that is a map under a name of its own (`docs-map`, `docs/meaning`), looked for only when
+    /// `map` is `null`. It may be a sample, so a person is asked before it opens.
+    pub map_elsewhere: Option<String>,
     /// Holds a build file, or more source files than notes.
     pub is_code: bool,
     /// Something else stands where the map would be made, or what stands there cannot be read.
@@ -102,6 +105,7 @@ pub fn read_picked_folder(root: &VaultRoot) -> PickedFolder {
     });
     PickedFolder {
         is_code,
+        map_elsewhere: map.is_none().then(|| map_elsewhere(root, &top)).flatten(),
         atlas_taken: map.as_deref() != Some(MAP_PLACES[0]) && atlas == NewMapFolder::Taken,
         map,
     }
@@ -145,6 +149,31 @@ fn map_place(root: &VaultRoot, top: &[ListedName]) -> Option<String> {
         .copied()
         .or_else(|| holds_records(root, "").then_some(""))
         .map(str::to_string)
+}
+
+/// The first folder, in name order, that files a map's notes as a map does: in `domains`,
+/// `capabilities` and the like right below it. One with a build of its own is a project instead.
+/// Looks directly below the picked folder, then in its `docs`.
+fn map_elsewhere(root: &VaultRoot, top: &[ListedName]) -> Option<String> {
+    let beside = top.iter().map(|entry| (entry, String::new()));
+    let documents = names_in(root, DOCUMENT_FOLDERS[0]);
+    let in_documents = documents
+        .iter()
+        .map(|entry| (entry, DOCUMENT_FOLDERS[0].to_string()));
+    beside
+        .chain(in_documents)
+        .filter(|(entry, _)| entry.is_folder && !is_borrowed(&entry.name))
+        .map(|(entry, above)| below(&above, &entry.name))
+        .find(|folder| {
+            let names = names_in(root, folder);
+            let filed: Vec<String> = names
+                .iter()
+                .filter(|entry| entry.is_folder && NOTE_FOLDERS.contains(&entry.name.as_str()))
+                .map(|entry| below(folder, &entry.name))
+                .collect();
+            !holds_build_file(&names)
+                && holds_map_notes(root, filed.iter().map(|path| (path.as_str(), true)))
+        })
 }
 
 /// A map with no concept yet, once opened, holds only the app's records.
@@ -203,9 +232,12 @@ fn is_map_place_of_another(path: &str) -> bool {
 }
 
 fn holds_build_file(names: &[ListedName]) -> bool {
-    names.iter().any(|entry| {
-        BUILD_FILES.contains(&entry.name.as_str()) || has_extension(&entry.name, &BUILD_EXTENSIONS)
-    })
+    names.iter().any(|entry| is_a_build_file(&entry.name))
+}
+
+/// Whether a file of this name says its folder is built as a program.
+pub fn is_a_build_file(name: &str) -> bool {
+    BUILD_FILES.contains(&name) || has_extension(name, &BUILD_EXTENSIONS)
 }
 
 /// A concept, the map's own README, or an organization document: what the note's own frontmatter says.
@@ -372,6 +404,43 @@ mod tests {
         ] {
             assert_eq!(map_of(&no_map), None, "{no_map:?}");
         }
+    }
+
+    #[test]
+    fn a_map_under_a_name_of_its_own_is_named_apart_from_the_map_that_opens() {
+        let shop = ("package.json", "{}");
+        let elsewhere = |files: &[(&str, &str)]| {
+            let folder = picked(files);
+            assert!(
+                folder.map.is_none() || folder.map_elsewhere.is_none(),
+                "{files:?}"
+            );
+            folder.map_elsewhere
+        };
+        let named = |name: &str| Some(name.to_string());
+        assert_eq!(
+            elsewhere(&[shop, ("docs-map/domains/pay.md", CONCEPT)]),
+            named("docs-map")
+        );
+        assert_eq!(
+            elsewhere(&[shop, ("docs/meaning/capabilities/a/pay.md", CONCEPT)]),
+            named("docs/meaning")
+        );
+        for none in [
+            [shop, ("samples/shop/domains/pay.md", CONCEPT)],
+            [shop, ("docs-map/domains/README.md", PROSE)],
+            [shop, ("notes/pay.md", CONCEPT)],
+            [shop, ("vendor/domains/pay.md", CONCEPT)],
+            [shop, ("atlas/domains/pay.md", CONCEPT)],
+        ] {
+            assert_eq!(elsewhere(&none), None, "{none:?}");
+        }
+        let project = [
+            shop,
+            ("web/package.json", "{}"),
+            ("web/domains/pay.md", CONCEPT),
+        ];
+        assert_eq!(elsewhere(&project), None, "a project of its own");
     }
 
     #[test]

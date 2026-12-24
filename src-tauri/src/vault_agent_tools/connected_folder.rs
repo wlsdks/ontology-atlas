@@ -5,8 +5,9 @@ use std::path::{Path, PathBuf};
 
 use project_source::{BindingsRead, infer_source_folder, read_source_bindings};
 
+use super::code_reach::leads_to;
 use super::vault_root;
-use crate::vault::opened_project::{is_same_folder, opened_project, real_folder};
+use crate::vault::{may_look_at, opened_project};
 
 /// The project's own binding; with no binding in the map, the project the person opened, else the
 /// folder the server would infer. `None` when none of these is certain, so the model must name
@@ -20,7 +21,7 @@ pub(crate) fn folder_to_connect(vault_path: &str, project: Option<&str>) -> Opti
         BindingsRead::Missing => unbound_folder(vault_path, &vault),
         BindingsRead::Ok(all) if all.is_empty() => unbound_folder(vault_path, &vault),
         BindingsRead::Ok(_) => match bindings.bound_to(project?.trim()).as_slice() {
-            [only] if real_folder(Path::new(&only.root_path)).is_some() => {
+            [only] if is_there(Path::new(&only.root_path)) => {
                 Some(as_the_page_spells_it(vault_path, &only.root_path))
             }
             _ => None,
@@ -32,7 +33,7 @@ pub(crate) fn folder_to_connect(vault_path: &str, project: Option<&str>) -> Opti
 /// A binding of the opened project takes the spelling that project is known by.
 fn as_the_page_spells_it(vault_path: &str, bound: &str) -> String {
     opened_project(vault_path)
-        .filter(|project| is_same_folder(Path::new(bound), Path::new(project)))
+        .filter(|project| leads_to(Path::new(bound), Path::new(project)))
         .unwrap_or_else(|| bound.to_string())
 }
 
@@ -44,5 +45,9 @@ fn unbound_folder(vault_path: &str, vault: &Path) -> Option<String> {
 fn inferred_folder(vault: &Path) -> Option<PathBuf> {
     infer_source_folder(vault)
         .map(|found| found.root)
-        .filter(|root| crate::vault_root_rejection(root).is_none())
+        .filter(|root| crate::vault::vault_root_rejection(root).is_none())
+}
+
+fn is_there(folder: &Path) -> bool {
+    may_look_at(folder) && folder.exists()
 }

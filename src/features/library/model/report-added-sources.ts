@@ -11,8 +11,16 @@ interface SourceToasts {
   toast: ReturnType<typeof useToast>;
 }
 
-/** A failed Add files names this many files, then counts the rest. */
-const FAILED_NAMES_SHOWN = 5;
+/** A notice names this many files, then counts the rest. */
+const NAMES_SHOWN = 5;
+
+const named = (names: readonly string[]) =>
+  [...names.slice(0, NAMES_SHOWN), ...(names.length > NAMES_SHOWN ? [`+${names.length - NAMES_SHOWN}`] : [])].join(' · ');
+
+const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1).normalize('NFC');
+
+/** What the last Add files could not copy: the next one's own outcome takes its place. */
+const COPY_FAILURE = 'sources-copy-failure';
 
 /** One press fits a notice, and it is Undo: the one that runs out. */
 function showAdded(count: number, importId: string | null, undo: (() => void) | undefined, { t, toast }: SourceToasts): void {
@@ -25,20 +33,23 @@ export function reportAddedSources(outcome: AddSourcesOutcome, { t, toast }: Sou
   const { added, duplicate, failed } = summarizeAddSources(outcome);
   if (added > 0 && !isAddedShown) showAdded(added, outcome.importId, undo, { t, toast });
   if (duplicate > 0) {
-    const first = outcome.results.find((row) => row.status === 'duplicate');
-    toast.show(t('sources.duplicate', { count: duplicate, path: first?.relativePath ?? '' }), 'info');
+    const pairs = outcome.results
+      .filter((row) => row.status === 'duplicate')
+      .map((row) => ({ file: row.pickedName.normalize('NFC'), same: fileName(row.relativePath ?? row.pickedName) }));
+    if (pairs.length === 1) toast.show(t('sources.duplicateOne', pairs[0]!), 'info');
+    else toast.show(t('sources.duplicate', { count: duplicate }), 'info', undefined, { description: named(pairs.map(({ file, same }) => (file === same ? file : `${file} = ${same}`))) });
   }
-  if (failed > 0) {
+  if (failed === 0) toast.dismiss(COPY_FAILURE);
+  else {
     const rows = outcome.results.filter((row) => row.status === 'failed');
-    const named = rows.slice(0, FAILED_NAMES_SHOWN).map((row) => `${row.pickedName.normalize('NFC')}: ${t(`drop.failureReasons.${copyFailureWord(row.reason)}`)}`);
-    const more = rows.length - named.length;
-    toast.show(t('sources.failed', { count: failed }), 'error', undefined, { description: [...named, ...(more > 0 ? [`+${more}`] : [])].join(' · ') });
+    const lines = rows.map((row) => `${row.pickedName.normalize('NFC')}: ${t(`drop.failureReasons.${copyFailureWord(row.reason)}`)}`);
+    toast.show(t('sources.failed', { count: failed }), 'error', undefined, { offer: COPY_FAILURE, description: named(lines) });
   }
 }
 
 /** An Add files that failed as a whole, with the reason in the words a failed copy's line uses. */
 export function reportAddSourcesFailure(error: unknown, { t, toast }: SourceToasts): void {
-  toast.show(t('sources.failedReason', { reason: t(`drop.failureReasons.${copyFailureWord(error)}`) }), 'error');
+  toast.show(t('sources.failedReason', { reason: t(`drop.failureReasons.${copyFailureWord(error)}`) }), 'error', undefined, { offer: COPY_FAILURE });
 }
 
 /** What a finished drop or Copy all says once its last file lands, with the way to take it back; skips and failures stay on its line. */

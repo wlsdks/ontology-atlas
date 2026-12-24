@@ -126,7 +126,7 @@ export function ForYouPage() {
   const loading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
   const state: ForYouState = loading ? 'reading' : mode === 'no-folder' ? 'no-folder' : reads.vault.status === 'pending' && rootPath ? 'reading' : 'ready';
   const askedRow = concept === undefined || reads.vault.status !== 'ready' ? undefined : reads.vault.rows.find((row) => row.slug === concept);
-  const initialKey = askedRow ? { key: forYouRowKey(askedRow), index: 0 } : lastSelection && lastSelection.rootPath === rootPath ? { key: lastSelection.key, index: lastSelection.index } : null;
+  const initialKey = askedRow ? { key: forYouRowKey(askedRow), index: 0, toAnswer: true } : lastSelection && lastSelection.rootPath === rootPath ? { key: lastSelection.key, index: lastSelection.index } : null;
 
   return (
     <ForYouView

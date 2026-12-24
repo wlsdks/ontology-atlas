@@ -20,7 +20,7 @@ use serde::Serialize;
 
 use super::discard::take_up_when_idle;
 use super::repo::find_repo_root;
-use crate::vault::scope::validate_vault_dir;
+use crate::vault::GrantedVault;
 
 mod aside;
 mod only_act;
@@ -326,5 +326,5 @@ pub fn git_put_back(vault_path: String, put_back: u32) -> Result<Option<GitPutBa
 }
 
 fn repository_of(vault_path: &str) -> Result<Option<PathBuf>, String> {
-    find_repo_root(&validate_vault_dir(vault_path)?)
+    find_repo_root(&GrantedVault::named_or_code(vault_path)?)
 }

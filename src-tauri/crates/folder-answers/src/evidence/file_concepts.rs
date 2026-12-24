@@ -30,7 +30,7 @@ use vault_document::nfc;
 use vault_document::schema::MAP_KINDS;
 
 use super::cited_by::folders_over;
-use super::{EvidenceReply, EvidenceRows, SourceChoice};
+use super::{CodeFacts, EvidenceReply, EvidenceRows, SourceChoice};
 
 /// The most files one question may name; a tool call that names more is answered for the first ones.
 pub const FILES_PER_QUESTION_MAX: usize = 200;
@@ -284,17 +284,46 @@ impl FileConcepts {
     }
 
     /// For each of `paths`, whole paths in `folders`, every concept that cites it: where
-    /// [`Self::answer`] gives none because two cite one file, this gives both.
-    pub fn citing(&self, folders: &CodeFolders, paths: &[String]) -> EvidenceReply {
+    /// [`Self::answer`] gives none because two cite one file, this gives both. `code` holds, by
+    /// source, the cited files commits moved: a concept that cites one by its earlier name cites it.
+    /// O(cited files + paths × path length).
+    pub fn citing(
+        &self,
+        folders: &CodeFolders,
+        code: &[CodeFacts],
+        paths: &[String],
+    ) -> EvidenceReply {
+        let mut earlier_names: HashMap<(usize, &str), Vec<&str>> = HashMap::new();
+        for (source, facts) in code.iter().enumerate() {
+            for path in facts.cited.keys() {
+                if let Some(now) = facts.moved_to(path) {
+                    earlier_names.entry((source, now)).or_default().push(path);
+                }
+            }
+        }
         let citing = |path: &String| {
             let Some(Named::Absolute(path)) = Named::of(path) else {
                 return Vec::new();
             };
-            let concepts = folders
-                .place(&path)
-                .and_then(|(source, path)| Some(self.by_source.get(&source)?.citing(path)));
-            let concepts = concepts.unwrap_or_default().iter();
-            concepts.map(|held| held.id.to_string()).collect()
+            let Some((source, path)) = folders.place(&path) else {
+                return Vec::new();
+            };
+            let Some(concepts) = self.by_source.get(&source) else {
+                return Vec::new();
+            };
+            let earlier = earlier_names.get(&(source, path)).into_iter().flatten();
+            let by_name = earlier.copied().chain(std::iter::once(path));
+            let mut named: Vec<&Held> = by_name
+                .filter_map(|name| concepts.named.at(name))
+                .flatten()
+                .collect();
+            if named.is_empty() {
+                named.extend(concepts.citing(path));
+            }
+            let mut ids: Vec<String> = named.iter().map(|held| held.id.to_string()).collect();
+            ids.sort_unstable();
+            ids.dedup();
+            ids
         };
         let answered = paths.iter().take(FILES_PER_QUESTION_MAX).map(citing);
         let mut concepts: Vec<Vec<String>> = answered.collect();

@@ -38,7 +38,7 @@ export function useImportUndo() {
   const undo = useCallback(
     async function takeBack(files: readonly ImportedFile[]): Promise<void> {
       if (undoing.has(files)) return;
-      const again = { label: t("undo"), onClick: () => void takeBack(files) };
+      const again = { label: t("undo"), onClick: () => void takeBack(files), undoes: true };
       if (hasUnsavedText() || (handle && files.some(({ slug }) => editorHoldsText(folderNameOnDisk(handle), slug)))) {
         toast.show(t("undoUnsaved"), "warning", again, { offer: IMPORTED_OFFER });
         return;
@@ -64,7 +64,7 @@ export function useImportUndo() {
       undoing.delete(files);
       if (left.length > 0) {
         setLast({ handle, files: left });
-        toast.show(t("undoFailed", { count: left.length }), "error", { label: t("undo"), onClick: () => void takeBack(left) }, { offer: IMPORTED_OFFER });
+        toast.show(t("undoFailed", { count: left.length }), "error", { label: t("undo"), onClick: () => void takeBack(left), undoes: true }, { offer: IMPORTED_OFFER });
         return;
       }
       setLast(null);
@@ -77,7 +77,7 @@ export function useImportUndo() {
   const offer = useCallback(
     (files: readonly ImportedFile[]) => {
       setLast({ handle, files });
-      toast.show(t("importDone", { count: files.length }), "success", { label: t("undo"), onClick: () => void undo(files) }, { offer: IMPORTED_OFFER });
+      toast.show(t("importDone", { count: files.length }), "success", { label: t("undo"), onClick: () => void undo(files), undoes: true }, { offer: IMPORTED_OFFER });
     },
     [handle, t, toast, undo],
   );

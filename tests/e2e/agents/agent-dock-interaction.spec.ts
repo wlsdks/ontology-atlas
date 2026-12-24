@@ -167,7 +167,7 @@ test('returns to the map agent door when a pointer press does not focus buttons'
   await expect(chip).toBeFocused();
   await chip.press('Enter');
   await expect(chip).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByTestId('analysis-workbench-close')).toBeFocused();
+  await expect(page.getByTestId('acp-chat-composer').getByRole('textbox')).toBeFocused();
 });
 
 test.describe("agent destination chat", () => {

@@ -21,7 +21,7 @@ use source_scan::{DEFAULT_IGNORE, Entry, Flow, WalkLimits, place_folder, walk_so
 use crate::breadth_map::{Survey, SurveyRequest, build_breadth_map};
 use crate::git_ignored_paths::{ignored_paths_listing, nfc};
 use crate::survey_files::SurveyFiles;
-use crate::unit_collection::SurveyedFile;
+use crate::unit_collection::{EarlierFile, SurveyedFile};
 
 const SLOTS: usize = 4;
 /// A folder without Git with more files than this is not kept: it is read again each call.
@@ -245,9 +245,16 @@ fn folder_state(source: &dyn SourceFiles, root: &SourceRoot) -> Option<Repositor
     Some(RepositoryState::Folder { files })
 }
 
-/// The files whose readings a rebuilt survey may not reuse: those that differed from the commit
-/// when the old survey was built or differ now. Only when the commit is the same, because a new
-/// commit may have changed any file.
+/// The survey a rebuilt one starts from.
+struct Earlier {
+    survey: Arc<Survey>,
+    /// The files that may have changed since; `None` when any may have.
+    may_differ: Option<HashSet<String>>,
+}
+
+/// The files a rebuilt survey has to open: those that differed from the commit when the old survey
+/// was built or differ now. Only when the commit is the same, because a new commit may have changed
+/// any file.
 fn files_to_read_again(old: &RepositoryState, new: &RepositoryState) -> Option<HashSet<String>> {
     match (old, new) {
         (
@@ -320,18 +327,18 @@ impl SurveyCache {
         {
             return Arc::clone(survey);
         }
-        let reuse = match (&kept, &now) {
-            (Some((before, survey)), Some(now)) => {
-                files_to_read_again(before, now).map(|changed| (Arc::clone(survey), changed))
-            }
-            _ => None,
-        };
+        let earlier = kept.as_ref().map(|(before, survey)| Earlier {
+            survey: Arc::clone(survey),
+            may_differ: now
+                .as_ref()
+                .and_then(|now| files_to_read_again(before, now)),
+        });
         let ignored = listing(root.as_path());
         let complete = ignored.is_some();
         let survey = Arc::new(build(
             files,
             asked,
-            reuse.as_ref(),
+            earlier.as_ref(),
             &ignored.unwrap_or_default(),
         ));
         if let Some(now) = now.filter(|_| complete) {
@@ -354,16 +361,20 @@ impl SurveyCache {
 fn build(
     files: &SurveyFiles<'_>,
     asked: &SurveyAsked,
-    reuse: Option<&(Arc<Survey>, HashSet<String>)>,
+    earlier: Option<&Earlier>,
     git_ignored: &HashSet<String>,
 ) -> Survey {
-    let kept: HashMap<&str, &SurveyedFile> = reuse.as_ref().map_or_default(|(survey, changed)| {
-        survey
-            .collection
-            .files
-            .iter()
-            .filter(|file| !changed.contains(&file.path))
-            .map(|file| (file.path.as_str(), file))
+    let earlier_files: HashMap<&str, EarlierFile<'_>> = earlier.map_or_default(|earlier| {
+        let is_unchanged = |file: &SurveyedFile| {
+            let may_differ = earlier.may_differ.as_ref();
+            may_differ.is_some_and(|paths| !paths.contains(&file.path))
+        };
+        let files = earlier.survey.collection.files.iter();
+        files
+            .map(|file| {
+                let is_unchanged = is_unchanged(file);
+                (file.path.as_str(), EarlierFile { file, is_unchanged })
+            })
             .collect()
     });
     build_breadth_map(
@@ -373,7 +384,7 @@ fn build(
             ignore: &asked.ignore,
             vault_exclusion: asked.vault_exclusion.clone(),
             git_ignored,
-            kept_files: &kept,
+            earlier_files: &earlier_files,
             import_files: None,
         },
     )

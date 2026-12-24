@@ -1,0 +1,64 @@
+use atlas_contract::{Act, Budget, Halt};
+
+use crate::{Claim, Cleared, Record};
+
+/// What an act would change, and what a person is shown of it.
+pub struct Offered<Shown, Target, Seen> {
+    pub shown: Shown,
+    /// In the order the changes are made, each with what the offer rested on.
+    pub targets: Vec<(Target, Seen)>,
+}
+
+/// What the offer of the act `A` by the domain `P` answers.
+pub type OfferOf<A, P> = Result<
+    Offered<<A as Act>::Shown, <P as Performs<A>>::Target, <P as Performs<A>>::Seen>,
+    Halt<<A as Act>::Failure>,
+>;
+
+/// How the change of one target ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Became<Did, Failure> {
+    Done(Did),
+    /// It did not happen.
+    NotDone(Failure),
+    /// Atlas cannot tell whether it happened.
+    Unknown,
+}
+
+/// What the domain of an act writes. The door calls it and nothing else does.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` does not perform the act `{A}`",
+    note = "its line in `operations!` names the act's file, and that file holds `impl Performs<{A}> for {Self}`"
+)]
+pub trait Performs<A: Act>: Send + Sync + 'static {
+    /// How to find one exact thing, and what to do to it.
+    type Target: Send + 'static;
+    /// Every fact read from the world that the choice of this target rested on. It is a type of its
+    /// own, so a `look` that hands back what it was given does not compile.
+    type Seen: PartialEq + Send + 'static;
+
+    /// Reads what would change, and changes nothing.
+    fn offer(&self, input: A::Input, budget: &Budget) -> OfferOf<A, Self>
+    where
+        Self: Sized;
+
+    /// Reads the target again. The change is made only while the answer equals what the offer saw.
+    fn look(&self, target: &Self::Target) -> Result<Self::Seen, A::Failure>;
+
+    /// What the log says of the change before it is made.
+    fn recorded(target: &Self::Target, seen: &Self::Seen) -> Record;
+
+    /// Every wait in it has a deadline of its own: nothing outside ends it.
+    fn perform(&self, cleared: Cleared<'_, Self::Target, Self::Seen>)
+    -> Became<A::Did, A::Failure>;
+
+    /// The log's word for a change that was made, where there is more than one.
+    fn word(_did: &A::Did) -> &'static str {
+        "done"
+    }
+
+    /// What no other press may hold while this one runs. None said is this act alone.
+    fn claims(_targets: &[(Self::Target, Self::Seen)]) -> Vec<Claim> {
+        vec![Claim::act::<A>()]
+    }
+}

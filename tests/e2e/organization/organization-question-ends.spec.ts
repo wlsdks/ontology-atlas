@@ -164,6 +164,52 @@ test("a reader who left the end of the conversation comes back to the line they 
   await expect(chat(page).getByText(ANSWER)).toBeInViewport();
 });
 
+/**
+ * Ends the turn from inside the page while its screen is being left: at the `press`, while the screen
+ * fades out, or at the `address`, once the router names the next screen and the old one still stands.
+ */
+async function answerWhileLeaving(page: Page, moment: "press" | "address", text: string) {
+  await page.evaluate(({ moment, text }) => {
+    const probe = window as unknown as { __answeredOver?: boolean; __atlasLibraryWorkHarness: { answer(text: string): void } };
+    const answer = () => {
+      probe.__answeredOver = document.querySelector('[data-testid="organization-agent-dock"]') !== null;
+      probe.__atlasLibraryWorkHarness.answer(text);
+    };
+    if (moment === "press") {
+      // Bubbling to the document, so the rail's own handler has begun the navigation first.
+      document.addEventListener("click", () => queueMicrotask(answer), { once: true });
+      return;
+    }
+    const push = window.history.pushState;
+    window.history.pushState = function (...args: Parameters<History["pushState"]>) {
+      push.apply(window.history, args);
+      window.history.pushState = push;
+      queueMicrotask(answer);
+    };
+  }, { moment, text });
+}
+
+for (const moment of ["press", "address"] as const) {
+  test(`an answer that lands as its screen is left, at the ${moment}, has its card and brings the reader back to their line`, async ({ page }) => {
+    const harness = await openWithAgent(page, OVERVIEW);
+    await openConversation(page, harness, readSources);
+    await ask(page, harness, QUESTION);
+    await page.getByTestId("acp-chat-transcript").hover();
+    await page.mouse.wheel(0, -200);
+    await expect(page.getByTestId("acp-chat-jump-latest")).toBeVisible();
+    const line = await transcriptTop(page);
+    expect(line, "the reader is between the start and the end").toBeGreaterThan(100);
+
+    await answerWhileLeaving(page, moment, ANSWER);
+    await go(page, "flow");
+    expect(await page.evaluate(() => (window as unknown as { __answeredOver?: boolean }).__answeredOver), "the answer missed the moment its screen still stood").toBe(true);
+    await expect(card(page).getByTestId("work-run-title")).toHaveText("The answer is ready");
+    await card(page).getByTestId("work-run-open-conversation").click();
+    await expect(chat(page).getByText(ANSWER)).toBeAttached();
+    await expect.poll(() => transcriptTop(page)).toBe(line);
+  });
+}
+
 test("an empty screen says the sources are being read only while they are, not while a question runs", async ({ page }) => {
   const harness = await openWithAgent(page, OVERVIEW, { flow: { ...FIXTURE_FLOW, processes: [], withoutSteps: [] } });
   const reading = page.locator("[data-organization-reading]");

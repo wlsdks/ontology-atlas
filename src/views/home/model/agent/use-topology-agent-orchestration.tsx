@@ -233,6 +233,7 @@ export function useTopologyAgentOrchestration({
       missingDefinition: (title) => tAgent("firstWords.missingDefinition", { title }),
       missingDomain: (title) => tAgent("firstWords.missingDomain", { title }),
       missingRelations: (title) => tAgent("firstWords.missingRelations", { title }),
+      impact: (title) => tAgent("firstWords.impact", { title }),
       codeChanged: (title, path) => tAgent("firstWords.codeChanged", { title, path }),
       codeGone: (title, path) => tAgent("firstWords.codeGone", { title, path }),
       mapReview: tAgent("firstWords.mapReview"),

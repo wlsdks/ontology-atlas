@@ -86,8 +86,7 @@ describe("hasDocMtimeConflict", () => {
       hasDocMtimeConflict({
         doc,
         baselineMtime: 1000,
-        baselineCapturedAtMs: 50,
-        selfEditTimestamps: new Map([["capabilities/foo", 100]]),
+        selfEditTimestamps: new Map([["capabilities/foo", 2010]]),
       }),
     ).toBe(false);
   });

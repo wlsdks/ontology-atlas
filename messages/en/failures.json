@@ -1,4 +1,5 @@
 {
+  "act-busy": "Atlas is still making another change. Try again when it ends.",
   "permission-denied": "Access to this file or folder was refused. Check that your account can open and change it, and on a Mac also allow Ontology Atlas in System Settings, under Privacy & Security. Then try again.",
   "target-missing": "That folder or file is no longer there. It may have moved or been deleted, so open the folder again and retry.",
   "already-exists": "A file of that name is already there, so nothing was overwritten. Check the existing file or use another name, then try again.",
@@ -77,6 +78,12 @@
   "sent-log-unreadable": "Could not read .ontology-atlas/llm-audit.jsonl. Check access to this folder, then try again.",
   "deadline-passed": "The answer did not come in time, so Atlas stopped waiting. Try again. If this folder is on a slow or disconnected drive, reconnect it first.",
   "invalid-input": "Atlas does not accept this request, so nothing was done. If you typed something long, shorten it, then try again.",
+  "offer-expired": "This list is out of date. Look again.",
+  "target-changed": "This changed after Atlas looked at it, so Atlas left it alone. Look again to see it as it is now.",
+  "cannot-record": "Atlas could not write its record of changes, so it did not make this change. Check that the disk with Atlas's own data has room and can be written to, then try again.",
+  "cannot-lock-record": "Atlas could not lock its record of changes, so it did not make this change. This happens when the folder with Atlas's own data is a network folder or a shared folder. That folder has to be on this computer's own disk: move it there, then try again.",
+  "another-atlas": "Another copy of Atlas is running and keeps the record of changes, so this one did not make this change. Quit the other copy, then try again.",
+  "app-closing": "Atlas is closing, so it did not start this change. Open Atlas again, then retry.",
   "atlas-defect": "Atlas hit a fault of its own, so this did not finish. Restart the app, then try again.",
   "bridge-broken": "The app's screen could not reach the rest of Atlas, so this did not finish. Restart the app, then try again.",
   "vault-path-not-a-folder": "That path is a file, not a folder. Choose the folder that holds the notes.",

@@ -10,6 +10,8 @@ pub enum VaultRootError {
     NotFound(PathBuf),
     #[error("Vault root is not a directory: {}", .0.display())]
     NotADirectory(PathBuf),
+    #[error("Vault root was replaced by a link to another folder: {}", .0.display())]
+    Replaced(PathBuf),
 }
 
 /// Requires an existing directory; a folder with no frontmatter is an empty vault. A symbolic

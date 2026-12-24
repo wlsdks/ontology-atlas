@@ -1,7 +1,7 @@
-import { atlasCallIntent, parseAtlasToolCall, readToolCommandArgument, readToolFallbackTarget, type AcpEvent } from '@/features/acp-session';
+import { atlasCallIntent, parseAtlasToolCall, readToolCommandArgument, readToolFallbackTarget, readToolPathArgument, type AcpEvent } from '@/features/acp-session';
 import { isBuildFromCodePrompt } from '@/features/first-run-starter';
 
-import { canonicalToolTitle, commandRowWords, isToolLookup, toolLabel, withKindFallback, type ToolLabel } from '@/features/acp-session';
+import { canonicalToolTitle, commandRowWords, isToolLookup, labelWithoutRepeatedPath, toolLabel, withActInWords, withKindFallback, type ToolLabel } from '@/features/acp-session';
 import { ownValue } from '@/shared/lib/own-value';
 
 /**
@@ -109,19 +109,30 @@ function writtenIdentities(result: Record<string, unknown>, callId: string): str
   });
 }
 
-interface WrittenSets {
-  concepts: Set<string>;
-  relations: Set<string>;
+interface CallWrites {
+  kind: keyof TurnWrites;
+  identities: readonly string[];
 }
 
-function collectWrites(written: WrittenSets, event: ToolEvent, callId: string): void {
-  if (event.status !== 'completed') return;
+/** What each finished call wrote. A call that changes is a new event object, so an entry never goes stale. */
+const writesOfCall = new WeakMap<ToolEvent, CallWrites | null>();
+
+function readCallWrites(event: ToolEvent): CallWrites | null {
   const call = parseAtlasToolCall(event.title, event.rawInput);
   const name = call ? atlasCallIntent(call.name, event.rawInput) : undefined;
-  const target = name && CONCEPT_WRITE_TOOLS.has(name) ? written.concepts : name && RELATION_WRITE_TOOLS.has(name) ? written.relations : null;
-  if (!target) return;
-  const result = vaultWriteResult(event.rawOutput);
-  if (result) for (const identity of writtenIdentities(result, callId)) target.add(identity);
+  const kind = name && CONCEPT_WRITE_TOOLS.has(name) ? 'concepts' : name && RELATION_WRITE_TOOLS.has(name) ? 'relations' : null;
+  const result = kind && vaultWriteResult(event.rawOutput);
+  return kind && result ? { kind, identities: writtenIdentities(result, event.id) } : null;
+}
+
+function callWrites(event: ToolEvent): CallWrites | null {
+  if (event.status !== 'completed') return null;
+  let writes = writesOfCall.get(event);
+  if (writes === undefined) {
+    writes = readCallWrites(event);
+    writesOfCall.set(event, writes);
+  }
+  return writes;
 }
 
 function kindOf(event: ToolEvent, label: ToolLabel): TurnActivityKind {
@@ -140,7 +151,7 @@ export function turnActivity(
    */
   textArriving: boolean,
 ): TurnActivity {
-  const writtenSets: WrittenSets = { concepts: new Set(), relations: new Set() };
+  const writtenSets = { concepts: new Set<string>(), relations: new Set<string>() };
   let open: ToolEvent | null = null;
   let last: AcpEvent | null = null;
   let finishing = false;
@@ -148,7 +159,8 @@ export function turnActivity(
     const event = events[index];
     last = event;
     if (event.kind !== 'tool') continue;
-    collectWrites(writtenSets, event, String(index));
+    const writes = callWrites(event);
+    if (writes) for (const identity of writes.identities) writtenSets[writes.kind].add(identity);
     if (!finishing && FINISHING_TOOLS.has(parseAtlasToolCall(event.title, event.rawInput)?.name ?? '')) finishing = true;
     if (!SETTLED.has(event.status)) open = event;
   }
@@ -163,7 +175,9 @@ export function turnActivity(
     const label = withKindFallback(toolLabel(title, vaultServerName, open.rawInput), title, vaultServerName, open.toolKind);
     const command = commandRowWords(label, readToolCommandArgument(open.rawInput));
     if (command) return result({ kind: kindOf(open, command.label), label: command.label, target: command.target, written });
-    return result({ kind: kindOf(open, label), label, target: isToolLookup(label) ? null : readToolFallbackTarget(open.rawInput)?.value ?? null, written });
+    const target = isToolLookup(label) ? null : readToolFallbackTarget(open.rawInput);
+    const act = target?.kind === 'path' ? labelWithoutRepeatedPath(label, readToolPathArgument(open.rawInput)) : label;
+    return result({ kind: kindOf(open, label), label: withActInWords(act, open.toolKind), target: target?.value ?? null, written });
   }
   const answering = textArriving && last?.kind === 'agent' && last.text.trim().length > 0;
   return result({ kind: answering ? 'answering' : 'thinking', label: null, target: null, written });

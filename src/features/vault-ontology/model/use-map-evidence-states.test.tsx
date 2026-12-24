@@ -73,18 +73,18 @@ describe('how the open folder stands on the code it cites', () => {
     expect(shown()).toBe('reading');
     await waitFor(() => expect(shown()).toBe('measured list:current pay:stale ship:stale'));
     const { stalePaths, movedPaths } = drawn.at(-1)!;
-    expect(stalePaths.get('capability:pay')).toEqual({ path: 'src/pay.ts', gone: false, changedAt: CODE_TIME, documentChangedAt: DOC_TIME, commit: 'a'.repeat(40), source: AROUND, docSlug: 'capabilities/pay' });
-    expect(stalePaths.get('capability:ship')).toEqual({ path: 'src/ship.ts', gone: true, changedAt: null, documentChangedAt: DOC_TIME, commit: null, source: AROUND, docSlug: 'capabilities/ship' });
+    expect(stalePaths.get('capability:pay')).toEqual({ path: 'src/pay.ts', citedAs: null, gone: false, changedAt: CODE_TIME, documentChangedAt: DOC_TIME, commit: 'a'.repeat(40), source: AROUND, docSlug: 'capabilities/pay' });
+    expect(stalePaths.get('capability:ship')).toEqual({ path: 'src/ship.ts', citedAs: null, gone: true, changedAt: null, documentChangedAt: DOC_TIME, commit: null, source: AROUND, docSlug: 'capabilities/ship' });
     expect(movedPaths).toEqual(new Map([['capability:pay', 'src/pay.ts'], ['capability:ship', 'src/ship.ts']]));
   });
 
   it('names the cited file that moved last as the cause, and the first listed one that moved beside it', async () => {
-    await folder.save({ 'capabilities/pay.md': capability('Pay', 'path: src/pay.ts', 'elements: [elements/ledger]'), 'elements/ledger.md': '---\nkind: element\ntitle: Ledger\npath: src/ledger.ts\n---\n' });
+    await folder.save({ 'capabilities/pay.md': capability('Pay', 'path: src/pay.ts', 'elements: [src/ledger.ts]') });
     history = { others: written, cited: { 'src/pay.ts': moved(CODE_TIME, 'a'.repeat(40)), 'src/ledger.ts': moved(LATER, 'b'.repeat(40)) } };
     render(page());
     await waitFor(() => expect(shown()).toContain('pay:stale'));
     const { stalePaths, movedPaths } = drawn.at(-1)!;
-    expect(stalePaths.get('capability:pay')).toEqual({ path: 'src/ledger.ts', gone: false, changedAt: LATER, documentChangedAt: DOC_TIME, commit: 'b'.repeat(40), source: AROUND, docSlug: 'capabilities/pay' });
+    expect(stalePaths.get('capability:pay')).toEqual({ path: 'src/ledger.ts', citedAs: null, gone: false, changedAt: LATER, documentChangedAt: DOC_TIME, commit: 'b'.repeat(40), source: AROUND, docSlug: 'capabilities/pay' });
     expect(movedPaths.get('capability:pay')).toBe('src/pay.ts');
   });
 

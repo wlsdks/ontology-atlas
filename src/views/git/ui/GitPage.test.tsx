@@ -85,6 +85,10 @@ const READS = [
   "git_held_texts",
   // Whether Atlas may look which agents run here, for `git_agents_here`.
   "work_status_set_agent_sessions_read",
+  // Whether anything changed in the worktree, from stats and macOS's notices, and the watcher behind it.
+  "work_status_open_worktree",
+  "work_status_set_file_pulse",
+  "work_status_pause_file_pulse",
 ];
 /** Every other command it called, a new one too. */
 const beyondReads = () => native.invoke.mock.calls.map(([name]) => String(name)).filter((name) => !READS.includes(name));
@@ -692,6 +696,24 @@ describe("the two tabs", () => {
     fireEvent.click(screen.getByTestId("git-tab-repository"));
     await waitFor(() => expect(addressOf(again.router)).toBe("/ko/git/"));
     expect(screen.getByTestId("git-repository")).toBeInTheDocument();
+  });
+
+  it("opens the document an address names over the tab left open, though the list kept from before lacks it, and drops the name", async () => {
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(800);
+    folder.vaultPath = "/repo/map";
+    const clean = await openPage();
+    await screen.findByTestId("git-repository");
+    await waitFor(() => expect(called("git_repository_changes")).not.toHaveLength(0));
+    fireEvent.click(screen.getByTestId("git-tab-ontology"));
+    await waitFor(() => expect(addressOf(clean.router)).toBe("/ko/git/?tab=ontology"));
+    clean.unmount();
+
+    answerWith({ git_repository_changes: recordedChanges.find((each) => each.state === "every kind")!.answer! });
+    const { router } = await openPage("/ko/git/?document=orders");
+    const files = await screen.findByTestId("git-files");
+    expect(await within(files).findByRole("button", { current: true })).toHaveTextContent("map/orders.md");
+    await waitFor(() => expect(addressOf(router)).toBe("/ko/git/"));
   });
 
   it("ties each panel to its tab", async () => {

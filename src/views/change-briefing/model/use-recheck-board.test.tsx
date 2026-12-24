@@ -5,7 +5,7 @@ import { clearArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory
 import { buildRecheck, type Recheck } from './recheck';
 import { useRecheckBoard } from './use-recheck-board';
 
-const git = vi.hoisted(() => ({ causes: vi.fn(), commit: vi.fn(), undo: vi.fn(), state: vi.fn(), look: vi.fn() }));
+const git = vi.hoisted(() => ({ causes: vi.fn(), commit: vi.fn(), undo: vi.fn(), state: vi.fn(), look: vi.fn(), uncommitted: vi.fn() }));
 /** The documents marked on the branch checked out, and how often Git was looked at. */
 const branch = vi.hoisted(() => ({ marks: new Set<string>(), look: 0 }));
 const own = vi.hoisted(() => ({ marked: new Set<string>(), session: 'vault#1' }));
@@ -28,6 +28,7 @@ vi.mock('@/shared/lib/git/tauri-recheck', () => ({
     return answer;
   },
   gitRecheckState: git.state,
+  gitUncommittedPaths: git.uncommitted,
   gitRecheckUndo: async (input: unknown) => {
     const answer = await git.undo(input);
     for (const path of answer.undone) branch.marks.delete(path);
@@ -35,6 +36,8 @@ vi.mock('@/shared/lib/git/tauri-recheck', () => ({
   },
 }));
 
+const stale = vi.hoisted(() => ({ notes: new Map<string, object>(), isRead: true }));
+vi.mock('./use-stale-notes', () => ({ useStaleNotes: (isNeeded: boolean) => (isNeeded ? stale : { notes: null, isRead: false }) }));
 vi.mock('@/shared/lib/open-vault/git-look', () => ({ lookAtGitAgain: git.look, useGitLook: () => branch.look }));
 
 const disk = vi.hoisted(() => ({ read: vi.fn(async (_root: string, _path: string) => '# note') }));
@@ -55,6 +58,7 @@ beforeEach(() => {
   own.session = 'vault#1';
   git.causes.mockReset();
   git.state.mockResolvedValue(null);
+  git.uncommitted.mockReset().mockResolvedValue({ changed: [], unchecked: [] });
 });
 
 const SHA = 'a'.repeat(40);
@@ -78,6 +82,23 @@ describe('useRecheckBoard', () => {
     expect(result.current.causesUnread).toBe(true);
   });
 
+  it('gives a row every commit since its last check and each file that changed, the one it is told by first', async () => {
+    git.causes.mockResolvedValue([]);
+    git.state.mockImplementation(async (_root: string, listed?: readonly ListedRow[]) => stateAt('d'.repeat(40), listed, [{ subject: 'feat: one' }, { subject: 'fix: two' }]));
+    const file = (path: string, earlierNames: string[] = []) => ({ path, earlierNames, commit: SHA });
+    stale.notes = new Map([['capabilities/parser', { slug: 'capabilities/parser', source: null, comparedFrom: 'e'.repeat(40), moved: [file('src/a.rs'), file('src/older.rs', ['src/old.rs'])] }]]);
+    const { result } = renderHook(() => useRecheckBoard(recheck, reviews, true));
+    const [row] = recheck.groups[0]!.rows;
+    await waitFor(() => expect(result.current.changesOf(row!)?.areCommitsRead).toBe(true));
+    const told = result.current.triage.first.groups[0]!.rows[0]!;
+    const changes = result.current.changesOf(told)!;
+    expect(changes.commits?.map(({ subject }) => subject)).toEqual(['feat: one', 'fix: two']);
+    expect(changes.files.map(({ path }) => path)).toEqual(['src/older.rs', 'src/a.rs']);
+    expect(changes.comparedFrom).toBe('e'.repeat(40));
+    expect(result.current.changesOf({ ...told, pathGone: true })).toBeNull();
+    stale.notes = new Map();
+  });
+
   it('knows before a press that the default branch is checked out, and sees it switched at the next look', async () => {
     git.causes.mockResolvedValue([]);
     git.state.mockResolvedValue({ ...stateAt('d'.repeat(40)), hold: { reason: 'branch', detail: 'main' } });
@@ -88,6 +109,18 @@ describe('useRecheckBoard', () => {
     branch.look += 1;
     rerender();
     await waitFor(() => expect(result.current.hold).toBeNull());
+  });
+
+  it('knows before a press which document holds an edit nobody committed, and sees it committed at the next look', async () => {
+    git.causes.mockResolvedValue([]);
+    git.uncommitted.mockResolvedValue({ changed: ['capabilities/parser.md'], unchecked: [] });
+    const { result, rerender } = renderHook(() => useRecheckBoard(recheck, reviews, true));
+    await waitFor(() => expect([...result.current.uncommitted]).toEqual(['capabilities/parser']));
+    expect(git.uncommitted).toHaveBeenCalledWith('/vault', ['capabilities/parser.md'], [], null);
+    git.uncommitted.mockResolvedValue({ changed: [], unchecked: [] });
+    branch.look += 1;
+    rerender();
+    await waitFor(() => expect(result.current.uncommitted.size).toBe(0));
   });
 
   it('reads as known once Git answers', async () => {

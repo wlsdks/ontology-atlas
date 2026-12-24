@@ -125,7 +125,7 @@ fn a_fix_session_starts_only_in_one_of_its_folders() {
 /// app records them, whatever spelling the screen hands over.
 #[test]
 fn a_fix_session_starts_only_from_a_granted_checkout() {
-    use crate::vault::grants::EnforcedScope;
+    use crate::vault::EnforcedScope;
     let fix = FixFixture::new();
     let session = fix.session();
     let cwd = fix.started_worktree.to_str().unwrap();

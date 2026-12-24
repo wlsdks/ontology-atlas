@@ -118,13 +118,17 @@ export function useMappingStage(folder: string, shown: boolean) {
   }, [folder, shown]);
 }
 
-/** Registers a conversation as the stage of the turn it runs while it is on screen. */
+/**
+ * Registers a conversation as the stage of the turn it runs while it is on screen; a turn that ends
+ * while a navigation is leaving that screen keeps its card for the next one.
+ */
 export function useTurnStage(owner: string, shown: boolean) {
+  const isScreenOnShow = useIsScreenOnShow();
   useEffect(() => {
     if (!shown) return;
-    workRuns.enterTurnStage(owner);
+    workRuns.enterTurnStage(owner, isScreenOnShow);
     return () => workRuns.leaveTurnStage(owner);
-  }, [owner, shown]);
+  }, [isScreenOnShow, owner, shown]);
 }
 
 /** The open folder's scheduled runs, oldest first; another folder's never show here. */
@@ -137,13 +141,17 @@ export function useScheduledRuns(): ScheduledRun[] {
   return runs;
 }
 
-/** Registers Automations as the stage of every scheduled run while it is mounted. */
+/**
+ * Registers Automations as the stage of every scheduled run while it is mounted; a run that ends
+ * while a navigation is leaving Automations keeps its card for the next screen.
+ */
 export function useAutomationsStage(shown: boolean) {
+  const isScreenOnShow = useIsScreenOnShow();
   useEffect(() => {
     if (!shown) return;
-    workRuns.enterAutomations();
+    workRuns.enterAutomations(isScreenOnShow);
     return () => workRuns.leaveAutomations();
-  }, [shown]);
+  }, [isScreenOnShow, shown]);
 }
 
 /** Registers Running as the stage of the requests its board shows, by `chatWaits` key, while it is on screen. */

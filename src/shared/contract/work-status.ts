@@ -6,7 +6,7 @@ import type { Reading } from './reading';
 export interface WorkStatusOperations {
   /** What one worktree is doing: its newest commits beyond the base branch, its uncommitted files, and how far it stands from the base and from its remotes. */
   work_status_activity: { kind: 'fetch'; input: WorkStatusActivityInput; output: WorktreeActivity | null; code: never };
-  /** A stamp for each worktree that moves when it commits, switches branch or stages a change. */
+  /** A stamp for each worktree that moves when it commits, switches branch or stages a change, when its branch is pushed and when the base moves. */
   work_status_activity_stamps: { kind: 'fetch'; input: WorkStatusActivityStampsInput; output: { [key in string]: string } | null; code: never };
   /** What each Claude Code session in the repository's worktrees says of itself (waiting, working or done), and how the last read of the list went. */
   work_status_agent_sessions: { kind: 'fetch'; input: WorkStatusAgentSessionsInput; output: AgentSessionsRead | null; code: never };
@@ -24,6 +24,8 @@ export interface WorkStatusOperations {
   work_status_fingerprint: { kind: 'fetch'; input: WorkStatusFingerprintInput; output: string | null; code: never };
   /** The memory and CPU of each asked session by tool, the ports its programs listen on, and this Mac's memory, CPU and GPU. */
   work_status_load: { kind: 'fetch'; input: WorkStatusLoadInput; output: LoadAnswer | null; code: never };
+  /** Whether anything changed in the worktree the open folder stands in, without reading it. */
+  work_status_open_worktree: { kind: 'fetch'; input: WorkStatusOpenWorktreeInput; output: OpenWorktree | null; code: never };
   /** Which agent session holds which worktree of a repository, and how each worktree stands against the base branch. */
   work_status_read: { kind: 'fetch'; input: WorkStatusReadInput; output: WorkStatusSnapshot; code: never };
   /** The steps of the last 15 minutes that started or changed since the answer the page holds, for every session and subagent. */
@@ -134,11 +136,24 @@ unknown: number, };
 export type AgentTool = "claudeCode" | "codex";
 
 /**
+ * The base branch a caller names, unchecked: whoever hands it to Git refuses one that could be read
+ * as an option or a path.
+ */
+export type AskedBranch = string;
+
+/**
  * The repository a caller names. Its folder is reached only through its grant, which is asked
  * when a read runs and never while the input decodes: decoding runs on the main thread, where a
  * folder on a drive that does not answer would freeze the window.
  */
 export type AskedRepository = string;
+
+/**
+ * The vault a caller names. It is opened only once it is granted, which is asked when a read runs and
+ * never while the input decodes: decoding runs on the main thread, where a folder on a drive that
+ * does not answer would freeze the window.
+ */
+export type AskedVault = string;
 
 export type ChangedFile = {
 /**
@@ -215,7 +230,7 @@ hands: Array<FieldLightHand>, uncommitted: Array<FieldUncommitted>,
  */
 isNew: boolean,
 /**
- * An untracked folder, drawn as one dot.
+ * A new folder that is a repository of its own, drawn as one dot.
  */
 isFolder: boolean, };
 
@@ -339,6 +354,23 @@ loadAverage1: number | null, };
  * macOS's own reading of memory pressure.
  */
 export type MemoryPressure = "normal" | "warning" | "critical";
+
+/**
+ * A moment, told as RFC 3339 in UTC to the millisecond, `2026-12-24T07:13:54.567Z`; its field ends
+ * in `At`.
+ */
+export type Moment = string;
+
+export type OpenWorktree = {
+/**
+ * Moves with a commit, a switch, a staged change, a push, and a merge or a rebase that stops.
+ */
+stamp: string,
+/**
+ * Every changed file after this is told; `None` while the person has the pulse off and where
+ * the system has none.
+ */
+watchedSinceAt: Moment | null, lastChangeAt: Moment | null, };
 
 export type OutsideProgram = { name: PlainText, count: number, cpuCores: number | null, memoryBytes: number, };
 
@@ -564,7 +596,7 @@ export type Unread = "ungranted" | "ungranted-newer" | "unreadable" | "not-repos
 
 export type WorkStatusActivityInput = { repositoryPath: AskedRepository, worktreeId: string, baseBranch?: string | null, };
 
-export type WorkStatusActivityStampsInput = { repositoryPath: AskedRepository, };
+export type WorkStatusActivityStampsInput = { repositoryPath: AskedRepository, baseBranch?: AskedBranch | null, };
 
 export type WorkStatusAgentSessionsInput = { repositoryPath: AskedRepository,
 /**
@@ -609,6 +641,8 @@ export type WorkStatusLoadInput = { repositoryPath: AskedRepository, sessionPids
  */
 stepStartsMs?: { [key in number]: number } | null, };
 
+export type WorkStatusOpenWorktreeInput = { vaultPath: AskedVault, };
+
 export type WorkStatusReadInput = { repositoryPath: AskedRepository, };
 
 export type WorkStatusSnapshot = { status: SnapshotStatus,
@@ -651,7 +685,7 @@ since?: number | null, };
 
 export type WorktreeActivity = {
 /**
- * The stamp of `HEAD`, `index` and the reflog this read followed.
+ * The worktree's stamp as this read began.
  */
 stamp: string,
 /**
@@ -664,7 +698,7 @@ commits: Array<CommitLine> | null,
  */
 onBase: boolean,
 /**
- * Tracked files changed and untracked entries (an untracked folder counts once).
+ * The changed files, each new one by itself, as the badge on Git's tile counts them.
  */
 uncommitted: number | null,
 /**
@@ -731,9 +765,10 @@ terminal: TerminalProgram | null, };
  */
 export type WorktreePulse = {
 /**
- * macOS accepted the folder; otherwise the room keeps the Git read's times.
+ * Every change after this is told, in milliseconds since the epoch: macOS accepted the folder
+ * and has reported no error since. None: the room keeps the Git read's times.
  */
-watched: boolean,
+watchedSinceMs: number | null,
 /**
  * Milliseconds since the epoch.
  */

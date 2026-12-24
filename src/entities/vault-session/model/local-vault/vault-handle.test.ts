@@ -26,7 +26,7 @@ const picked = (rootPath: string, found: Partial<OpenedFolder>) => {
     if (command !== 'read_picked_folder') return null;
     // Asked of the folder the person granted, never of one inside it.
     if ((args as { rootPath: string }).rootPath !== rootPath) throw new Error('vault-root-not-granted');
-    return { map: null, isCode: false, atlasTaken: false, projectRoot: null, ...found };
+    return { map: null, mapElsewhere: null, isCode: false, atlasTaken: false, projectRoot: null, ...found };
   });
   return resolveVaultHandle(createTauriVaultHandle(rootPath), { detectCodeProject: true });
 };

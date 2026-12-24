@@ -24,7 +24,7 @@ use crate::survey_areas::{Area, AreaLocator, abilities_by_area, survey_areas};
 use crate::survey_files::SurveyFiles;
 use crate::survey_text::{format_count, repo_text};
 use crate::unit_collection::{
-    CollectOptions, Collection, MAX_INDEXED_BYTES, SurveyedFile, UnitScope, collect_source_units,
+    CollectOptions, Collection, EarlierFile, MAX_INDEXED_BYTES, UnitScope, collect_source_units,
 };
 use crate::unit_exports::{EXPORTS_PER_UNIT, exports_of_text};
 use crate::unit_imports::{IMPORTS_PER_UNIT, unit_imports};
@@ -118,7 +118,7 @@ pub struct SurveyRequest<'a> {
     pub vault_exclusion: Option<String>,
     pub git_ignored: &'a HashSet<String>,
     /// Files of an earlier survey that cannot have changed, by path; they are not read again.
-    pub kept_files: &'a HashMap<&'a str, &'a SurveyedFile>,
+    pub earlier_files: &'a HashMap<&'a str, EarlierFile<'a>>,
     /// The files the import scan reads when they are not the survey's own: a census run gives the
     /// scan a run of its own, so a refusal there blanks the import edges and nothing else.
     pub import_files: Option<&'a dyn SourceFiles>,
@@ -722,7 +722,7 @@ pub fn build_breadth_map(files: &SurveyFiles<'_>, request: &SurveyRequest<'_>) -
             ignore: request.ignore,
             vault_exclusion: request.vault_exclusion.clone(),
             git_ignored: request.git_ignored,
-            kept_files: request.kept_files,
+            earlier_files: request.earlier_files,
         },
     );
     let ignore_set: HashSet<&str> = request.ignore.iter().map(String::as_str).collect();

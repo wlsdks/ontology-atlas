@@ -41,6 +41,8 @@
   "buildFromCodeAtlasTaken": "다른 파일이 들어 있어서 Atlas가 쓰지 않아요. 이름을 바꾼 뒤 다시 고르세요.",
   "buildFromCodeSafety": "지도는 이 폴더에 쌓여요. 코드는 바뀌지 않아요.",
   "buildFromCodeSafetyReuse": "새로 만들지 않고 이 폴더를 이어서 써요.",
+  "buildFromCodeSafetyFound": "새로 만들지 않고, 이 폴더에 있는 지도를 그대로 열어요.",
+  "buildFromCodeFoundGo": "지도 열기",
   "buildFromCodeChooseAnother": "다른 폴더 고르기",
   "buildFromCodeAgentReads": "{agent}가 바로 코드를 읽기 시작해요. 읽은 코드는 {provider}에 보내고, 파일은 이 컴퓨터에 남아요.",
   "buildFromCodeUnknownProvider": "{agent}가 쓰는 AI 서비스"

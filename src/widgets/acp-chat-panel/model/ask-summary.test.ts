@@ -41,6 +41,13 @@ describe('askSummaryOf', () => {
     expect(askSummaryOf(card({ toolKind: 'execute', rawInput: { command: 'pnpm test', cwd: '/repo', env: {} } }), ROOT)).toMatchObject({ cwd: '/repo' });
   });
 
+  it('carries a request the app wrote as the line its conversation shows, never the brief sent with it', () => {
+    const brief = card({ toolKind: 'read', filePath: '/etc/hosts' });
+    brief.origin!.turn!.text = 'Record the answer.\n\nFolder: `/Users/me/launch`\n1. Write it where it belongs.';
+    expect(askSummaryOf(brief, ROOT, 'Yes, only for the returned item.').request).toBe('Yes, only for the returned item.');
+    expect(askSummaryOf(brief, ROOT).request).toBe('Record the answer.');
+  });
+
   it('names a file edit and a read by their place in the folder, or the full path outside it', () => {
     expect(askSummaryOf(card({ toolKind: 'edit', filePath: `${ROOT}/notes/a.md` }), ROOT)).toMatchObject({ action: 'edit', target: 'notes/a.md' });
     expect(askSummaryOf(card({ toolKind: 'read', filePath: '/etc/hosts' }), ROOT)).toMatchObject({ action: 'read', target: '/etc/hosts' });

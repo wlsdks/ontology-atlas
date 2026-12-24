@@ -305,57 +305,76 @@
   }
 
   /*
-   * `linear`, at twice the period of the other work sweeps: the band crosses words being read and a
-   * shorter period flickered. `src/widgets/acp-chat-panel/ui/working-ink.ts` owns which states wear
-   * it.
+   * Words of work still arriving (`WorkingText`). The light crosses words being read, so it takes
+   * twice the period of the other work sweeps; shorter flickered. The window travels from one half
+   * of the line before it to one half past it, and the bright copy inside it moves back as far, so
+   * the copy stays on the words. Both only move: painting a gradient into the text took 9% of a
+   * processor core for as long as an agent worked. The copy is added to the words under it, a third
+   * of the primary ink on the tertiary one, so its edges are no bolder than one print of the text.
    */
-  @keyframes acpWorkingShimmer {
-    from { background-position: 100% 0; }
-    to { background-position: 0% 0; }
+  @keyframes workingInkTravel {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(200%); }
   }
 
-  .acp-working-shimmer {
-    background-image: linear-gradient(
-      90deg,
-      var(--color-text-tertiary) 0%,
-      var(--color-text-tertiary) 40%,
-      var(--color-text-primary) 50%,
-      var(--color-text-tertiary) 60%,
-      var(--color-text-tertiary) 100%
-    );
-    /* 250% puts the band (the gradient's middle) outside the text at both ends of the loop,
-       so every pass enters from the left edge and leaves past the right one. */
-    background-size: 250% 100%;
-    background-position: 100% 0;
-    background-repeat: no-repeat;
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    animation: acpWorkingShimmer calc(var(--motion-settle) * 8) linear infinite;
+  @keyframes workingInkHold {
+    from { transform: translateX(50%); }
+    to { transform: translateX(-100%); }
+  }
+
+  .working-ink {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    -webkit-text-fill-color: var(--color-text-tertiary);
+  }
+
+  .working-ink-light {
+    position: absolute;
+    inset: 0 50% 0 0;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 50%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 50%, transparent);
+    mix-blend-mode: plus-lighter;
+    pointer-events: none;
+    animation: workingInkTravel calc(var(--motion-settle) * 8) linear infinite;
+  }
+
+  .working-ink-light::after {
+    content: attr(data-words);
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 200%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    -webkit-text-fill-color: color-mix(in srgb, var(--color-text-primary) 33%, black);
+    animation: workingInkHold calc(var(--motion-settle) * 8) linear infinite;
   }
 
   /*
-   * **Reduced motion: no sweep, a brighter still ink.** The global rule stops the travel; this
-   * takes the painted gradient away so the words are ordinary text again, one step brighter
-   * (`--color-text-secondary`) than a finished row's tertiary. Beside it the running row keeps
-   * its hollow indigo ring and its 「running」 word, the work group keeps its accent dot and
-   * 「working」, and the composer keeps its ticking clock — each already says the same fact in a
-   * form that does not move. None of these properties is one the global rule marks `!important`,
-   * so nothing here fights it.
+   * **Reduced motion: no light, a brighter still ink.** One step brighter (`--color-text-secondary`)
+   * than a finished row's tertiary. Beside it the running row keeps its hollow indigo ring and its
+   * 「running」 word, the work group keeps its accent dot and 「working」, and the composer keeps its
+   * ticking clock: each already says the same fact in a form that does not move.
    */
   @media (prefers-reduced-motion: reduce) {
-    .acp-working-shimmer {
-      background-image: none;
-      -webkit-text-fill-color: currentColor;
-      color: var(--color-text-secondary);
+    .working-ink {
+      -webkit-text-fill-color: var(--color-text-secondary);
+    }
+
+    .working-ink-light {
+      display: none;
     }
   }
 
-  /* A forced palette cannot paint text through a gradient; give the glyphs back their colour. */
   @media (forced-colors: active) {
-    .acp-working-shimmer {
-      background-image: none;
+    .working-ink {
       -webkit-text-fill-color: currentColor;
+    }
+
+    .working-ink-light {
+      display: none;
     }
   }
 }

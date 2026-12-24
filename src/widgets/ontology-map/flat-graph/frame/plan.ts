@@ -400,6 +400,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     lit: contextMode ? null : a.lit, focusId: a.focusId, attentionKey: contextMode ? `context|${a.key}` : a.key, openStarId: F.starNow ? input.focusedNodeId : null,
     selected: a.selected, named: a.named, reach: a.reach, lines: contextMode ? NO_LINES : a.lines,
     discRadius: stepRadius, sizesAt: restSizesAt, elementSpacingPx, hubCaption: null, zoomFloorScale, tails: input.lensTails ?? null, asked: contextMode ? input.askedIds ?? null : null,
+    fresh: agent?.changedItself ?? null,
   });
   collectGrownMarks();
   collectLeavingNames();

@@ -2,34 +2,14 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 import { lateAfter, lateRead, type ReadOf } from '@/tests/helpers/late-read';
-import { ACTIVITY_BEAT_MS, ACTIVITY_MIN_GAP_MS, READS_A_MINUTE, activityDue, beatFor, nextToRead, useWorktreeActivity } from './use-worktree-activity';
+import { READ_GAP_MS } from '@/shared/lib/work-status/read-when-changed';
+import { READS_A_MINUTE, beatFor, nextToRead, useWorktreeActivity } from './use-worktree-activity';
 
 const native = vi.hoisted(() => ({ readActivityStamps: vi.fn<ReadOf<'work_status_activity_stamps'>>(), readWorktreeActivity: vi.fn<ReadOf<'work_status_activity'>>() }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
 
-describe('activityDue', () => {
-  const read = { atMs: 0, stamp: 's1', again: null };
-
-  it('is due again only when its stamp moves or its beat comes', () => {
-    expect(activityDue(read, 's1', null, ACTIVITY_BEAT_MS * 10)).toBeNull();
-    expect(activityDue(read, 's2', null, ACTIVITY_MIN_GAP_MS)).toBe('changed');
-    expect(activityDue(read, 's1', beatFor(2), beatFor(2))).toBe('beat');
-    expect(activityDue(read, 's1', beatFor(2), beatFor(2) - 1)).toBeNull();
-  });
-
-  it('never reads one worktree twice within ten seconds, however its stamp moves', () => {
-    expect(activityDue(read, 's2', ACTIVITY_BEAT_MS, ACTIVITY_MIN_GAP_MS - 1)).toBeNull();
-  });
-
-  it('is due once a file change is counted after its last read, still not within ten seconds', () => {
-    expect(activityDue(read, 's1', null, ACTIVITY_MIN_GAP_MS, 1)).toBe('changed');
-    expect(activityDue(read, 's1', null, ACTIVITY_MIN_GAP_MS, 0)).toBeNull();
-    expect(activityDue(read, 's1', null, ACTIVITY_MIN_GAP_MS - 1, 1)).toBeNull();
-  });
-
-  it('gives every running worktree its beat within six reads a minute', () => {
-    for (const running of [1, 6, 12, 40]) expect(running * (60_000 / beatFor(running))).toBeLessThanOrEqual(READS_A_MINUTE);
-  });
+it('gives every running worktree its beat within six reads a minute', () => {
+  for (const running of [1, 6, 12, 40]) expect(running * (60_000 / beatFor(running))).toBeLessThanOrEqual(READS_A_MINUTE);
 });
 
 describe('nextToRead', () => {
@@ -217,7 +197,7 @@ describe('useWorktreeActivity', () => {
     await settle(0);
     native.readActivityStamps.mockResolvedValue({ 'feat-a': 's2' });
     native.readWorktreeActivity.mockResolvedValue({ ...READ, stamp: 's2', uncommitted: null, unpushed: 3, whole });
-    await settle(ACTIVITY_MIN_GAP_MS * 2);
+    await settle(READ_GAP_MS * 2);
     expect(result.current.get('feat-a')).toMatchObject({ uncommitted: null, unpushed: 3 });
   });
 
@@ -229,5 +209,112 @@ describe('useWorktreeActivity', () => {
     await settle(60_000);
     expect(native.readWorktreeActivity).toHaveBeenCalledTimes(2);
     expect(result.current.get('feat-a')).toEqual({ ...READ, unpushed: null });
+  });
+
+  describe('beside a waiting agent', () => {
+    const AGENT = new Set(KEYS);
+    const pulse = (told: { watchedSinceMs: number | null; lastChangeAtMs?: number }) => new Map([['feat-a', { lastChangeAtMs: null, ...told }]]);
+    const watch = (told: Parameters<typeof pulse>[0], root = '/repo') =>
+      renderHook(({ pulses }) => useWorktreeActivity(root, 'main', KEYS, AGENT, pulses), { initialProps: { pulses: pulse(told) } });
+    const reads = () => native.readWorktreeActivity.mock.calls.length;
+
+    it('reads a watched worktree ten times in ten idle minutes, and sixty where nobody watches', async () => {
+      watch({ watchedSinceMs: 0 });
+      await settle(10 * 60_000);
+      expect(reads()).toBeGreaterThanOrEqual(9);
+      expect(reads()).toBeLessThanOrEqual(11);
+      native.readWorktreeActivity.mockClear();
+      watch({ watchedSinceMs: null });
+      const both = reads();
+      await settle(10 * 60_000);
+      expect(reads() - both).toBeGreaterThan(50);
+    });
+
+    it('sees a push made in a terminal at the next stamp', async () => {
+      native.readWorktreeActivity.mockResolvedValue({ ...READ, unpushed: 3 });
+      const { result } = watch({ watchedSinceMs: 0 });
+      await settle(20_000);
+      expect(reads()).toBe(1);
+      native.readWorktreeActivity.mockResolvedValue({ ...READ, stamp: 's2', unpushed: 0 });
+      native.readActivityStamps.mockResolvedValue({ 'feat-a': 's2' });
+      await settle(5_000);
+      expect(reads()).toBe(2);
+      expect(result.current.get('feat-a')).toMatchObject({ stamp: 's2', unpushed: 0 });
+      expect(native.readActivityStamps).toHaveBeenLastCalledWith('/repo', 'main');
+    });
+
+    it('returns to ten seconds when the watcher reports an error', async () => {
+      const { rerender } = watch({ watchedSinceMs: 0 });
+      await settle(50_000);
+      expect(reads()).toBe(1);
+      rerender({ pulses: pulse({ watchedSinceMs: null }) });
+      const before = reads();
+      await settle(60_000);
+      expect(reads() - before).toBeGreaterThanOrEqual(5);
+    });
+
+    it('returns to ten seconds once a read finds a file the watcher never told of', async () => {
+      watch({ watchedSinceMs: 0 }, '/lost');
+      await settle(30_000);
+      native.readWorktreeActivity.mockResolvedValue({ ...READ, files: [{ path: 'lost.ts', changedAt: 1, isNew: true }] });
+      await settle(60_000);
+      const before = reads();
+      await settle(60_000);
+      expect(reads() - before).toBeGreaterThanOrEqual(5);
+    });
+
+    it('goes on believing the watcher after a file changed while the screen was hidden', async () => {
+      const { rerender } = watch({ watchedSinceMs: 0 });
+      await settle(30_000);
+      const show = async (state: DocumentVisibilityState) => {
+        vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+        document.dispatchEvent(new Event('visibilitychange'));
+        await settle(0);
+      };
+      await show('hidden');
+      await settle(60_000);
+      native.readWorktreeActivity.mockResolvedValue({ ...READ, files: [{ path: 'meanwhile.ts', changedAt: 1, isNew: true }] });
+      await show('visible');
+      rerender({ pulses: pulse({ watchedSinceMs: Date.now() }) });
+      await settle(30_000);
+      const before = reads();
+      await settle(5 * 60_000);
+      expect(reads() - before).toBeLessThanOrEqual(6);
+    });
+
+    it('hides the count a push would send while a stamp cannot be read, and shows it again after', async () => {
+      native.readWorktreeActivity.mockResolvedValue({ ...READ, unpushed: 3 });
+      const { result } = watch({ watchedSinceMs: 0 });
+      await settle(3_500);
+      native.readActivityStamps.mockRejectedValueOnce(new Error('ipc closed'));
+      await settle(4_000);
+      expect(result.current.get('feat-a')?.unpushed).toBeNull();
+      await settle(4_000);
+      expect(result.current.get('feat-a')?.unpushed).toBe(3);
+      expect(reads()).toBe(1);
+    });
+
+    it('shows the count of a read at once though a commit fell between the look and the read', async () => {
+      native.readWorktreeActivity.mockResolvedValue({ ...READ, stamp: 's2', unpushed: 3 });
+      const { result } = watch({ watchedSinceMs: 0 });
+      await settle(0);
+      expect(result.current.get('feat-a')?.unpushed).toBe(3);
+    });
+
+    it('reads on after the clock was set back, however many reads the minute held', async () => {
+      watch({ watchedSinceMs: null });
+      await settle(60_000);
+      vi.setSystemTime(Date.now() - 24 * 60 * 60_000);
+      const before = reads();
+      await settle(60_000);
+      expect(reads() - before).toBeGreaterThanOrEqual(4);
+    });
+
+    it('asks again after a failure at the pace it had, though the worktree is watched', async () => {
+      native.readWorktreeActivity.mockRejectedValue(new Error('ipc closed'));
+      watch({ watchedSinceMs: 0 });
+      await settle(60_000);
+      expect(reads()).toBeGreaterThanOrEqual(5);
+    });
   });
 });

@@ -13,6 +13,10 @@ const disk = vi.hoisted(() => ({ document: null as unknown }));
 /** Makes the body of the panel that has the folder throw as it renders. */
 const body = vi.hoisted(() => ({ crash: () => {} }));
 
+vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
+  const isScreenOnShow = () => true;
+  return { useIsScreenOnShow: () => isScreenOnShow };
+});
 vi.mock('../../ui/AcpChatPanel', async (original) => {
   const real = await original<typeof import('../../ui/AcpChatPanel')>();
   const AcpChatPanelBody: typeof real.AcpChatPanelBody = (props) => {

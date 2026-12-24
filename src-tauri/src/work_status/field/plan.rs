@@ -93,7 +93,7 @@ impl<'a> Folder<'a> {
     }
 }
 
-/// The folder a file or an untracked folder (`notes/`) lies in; empty at the repository's top.
+/// The folder a file or a repository of its own (`notes/`) lies in; empty at the repository's top.
 fn folder_of(path: &str) -> &str {
     path.trim_end_matches('/')
         .rsplit_once('/')

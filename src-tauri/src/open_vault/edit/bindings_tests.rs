@@ -12,7 +12,7 @@ use super::protocol::{
     RelationRequest, RelationSide,
 };
 
-use crate::vault::save_over::{EditOf, SaveOver};
+use crate::vault::{EditOf, SaveOver};
 
 const BINDINGS: &str = "src/shared/lib/vault-folder/native-vault/vault-edit-protocol.ts";
 const WRITE_ENV: &str = "VAULT_EDIT_WRITE_BINDINGS";

@@ -12,9 +12,10 @@ import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { checkGrayAreaEvidence, type GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { useLocale, useTranslations } from 'use-intl';
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { selectTopologyPathRouteState, type HomeRouteState } from '../route-state/url-state';
 import { applyMapView } from '../route-state/use-map-view-sync';
+import { ConnectCheckedCode } from './connect-checked-code';
 
 interface Basis { snapshot: GrayAreaSnapshot; projectUid: string; sourceRoot: string }
 
@@ -32,6 +33,8 @@ interface Options {
   setRouteState: (updater: Partial<HomeRouteState> | ((current: HomeRouteState) => HomeRouteState)) => void;
   onOpen: () => void;
   onChooseScope?: () => void;
+  /** The search that chooses a scope stands open; one left without a choice chooses nothing later. */
+  scopeSearchOpen?: boolean;
   onEdit: (slug: string) => void;
   /** Opens the relation editor on the two concepts, by the map's own ids. */
   onAddRelation?: (fromId: string, toId: string) => void;
@@ -51,7 +54,7 @@ const routeKey = (route: HomeRouteState) => JSON.stringify([route.selectedSlug, 
 /** The check of what the ontology misses, for the concepts chosen on the map. */
 export function useTopologyGrayArea({
   docs, nodes, selectedSlug, memberSlugs, memberSetName = null, vaultPath, vaultHandle, vaultLoaded = true, routeState, setRouteState,
-  onOpen, onChooseScope, onEdit, onAddRelation, runtime, busy = false, run, onOpenChat, onAnalyze, onPrepare, onClosed,
+  onOpen, onChooseScope, scopeSearchOpen = false, onEdit, onAddRelation, runtime, busy = false, run, onOpenChat, onAnalyze, onPrepare, onClosed,
 }: Options) {
   const t = useTranslations('grayArea');
   const locale = useLocale();
@@ -82,8 +85,8 @@ export function useTopologyGrayArea({
   }, [docs, idBySlug, memberSlugs]);
   const scopeKey = JSON.stringify([routeState.constellationIntent, memberIdentities]);
   const revision = docs.map((doc) => `${doc.slug}:${doc.mtime ?? doc.updatedAt}`).join('|');
-  const selected = useMemo((): Omit<GrayAreaSelection, 'key'> | null => {
-    const slugs = memberSlugs?.size ? memberSlugs : new Set(selectedSlug ? [selectedSlug] : []);
+  /** The check of these concepts, by document or by the map's own ids; `setName` names a saved set. */
+  const checkOf = useCallback((slugs: ReadonlySet<string>, setName: string | null): Omit<GrayAreaSelection, 'key'> | null => {
     const projects = docs.filter((doc) => doc.frontmatter.kind === 'project');
     const matches = docs.filter((doc) => (slugs.has(doc.slug) || slugs.has(idBySlug.get(doc.slug) ?? '')) && typeof doc.frontmatter.uid === 'string');
     if (!matches.length) return null;
@@ -96,11 +99,16 @@ export function useTopologyGrayArea({
     return {
       projectSlug: project.slug,
       projectUid: typeof project.frontmatter.uid === 'string' ? project.frontmatter.uid : undefined,
+      projectName: nameOf(project.slug),
       uids: matches.map((doc) => String(doc.frontmatter.uid)).sort(),
       names,
-      label: memberSlugs?.size && memberSetName ? memberSetName : names.length === 1 ? names[0]! : null,
+      label: setName ?? (names.length === 1 ? names[0]! : null),
     };
-  }, [docs, idBySlug, memberSetName, memberSlugs, nameOf, selectedSlug]);
+  }, [docs, idBySlug, nameOf]);
+  const selected = useMemo(
+    () => memberSlugs?.size ? checkOf(memberSlugs, memberSetName) : checkOf(new Set(selectedSlug ? [selectedSlug] : []), null),
+    [checkOf, memberSetName, memberSlugs, selectedSlug],
+  );
 
   // An open panel is still open when the person comes back from the document it sent them to.
   const [kept, setKept] = useArrivalMemory<GrayAreaSelection | null>(vaultPath ? `gray-area-open:${vaultPath}` : null, null);
@@ -119,6 +127,21 @@ export function useTopologyGrayArea({
     setOpen(false);
     onClosed?.();
   }, [active, onClosed, setKept]);
+  const begin = useCallback((selection: Omit<GrayAreaSelection, 'key'>) => {
+    const opening = { ...selection, key: crypto.randomUUID() };
+    setActive(opening);
+    setKept(opening);
+    setOpen(true);
+  }, [setKept]);
+  /** Choosing another scope for the check that stands open: the folder agreed to, then the choice on its way to the map. */
+  const choosing = useRef<{ agreed: string | null; isChosen: boolean } | null>(null);
+  const scopeChosen = useCallback((id: string) => {
+    if (choosing.current && id !== selectedSlug) choosing.current = { ...choosing.current, isChosen: true };
+  }, [selectedSlug]);
+  useEffect(() => {
+    if (!scopeSearchOpen) return;
+    return () => { if (!choosing.current?.isChosen) choosing.current = null; };
+  }, [scopeSearchOpen]);
   const prior = useRef<{ vault: string | null; scope: string; route: string } | null>(null);
   useLayoutEffect(() => {
     // Until the folder is read, what the map shows is still arriving: no choice of the person's.
@@ -129,17 +152,26 @@ export function useTopologyGrayArea({
     const asked = expectedFocus.current;
     expectedFocus.current = null;
     if (!before) return;
-    if (before.vault !== next.vault || before.scope !== next.scope || (before.route !== next.route && asked !== next.route)) close();
-  }, [close, docs.length, routeState, scopeKey, vaultLoaded, vaultPath]);
+    if (before.vault === next.vault && before.scope === next.scope && (before.route === next.route || asked === next.route)) return;
+    const again = choosing.current;
+    choosing.current = null;
+    const chosen = open && again?.isChosen && before.vault === next.vault && selectedSlug ? checkOf(new Set([selectedSlug]), null) : null;
+    if (!chosen) {
+      close();
+      return;
+    }
+    // The person chose this for the check: it goes on here, over the folder they already let it read.
+    if (active) forgetGrayArea(active);
+    onClosed?.();
+    begin({ ...chosen, agreed: again!.agreed });
+  }, [active, begin, checkOf, close, docs.length, onClosed, open, routeState, scopeKey, selectedSlug, vaultLoaded, vaultPath]);
   const launch = useCallback(() => {
     if (!selected) return;
     trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const opening = { ...selected, key: crypto.randomUUID() };
-    setActive(opening);
-    setKept(opening);
-    setOpen(true);
+    choosing.current = null;
+    begin(selected);
     onOpen();
-  }, [onOpen, selected, setKept]);
+  }, [begin, onOpen, selected]);
   const focus = useCallback((candidate: GrayAreaCandidate) => {
     armMapLayoutMorph();
     applyMapView(null);
@@ -177,6 +209,8 @@ export function useTopologyGrayArea({
 
   return {
     open,
+    /** Hears a concept picked in the search, on its way to the map. */
+    scopeChosen,
     action: selected ? { label: t('entry'), onOpen: launch } : undefined,
     inspector: active ? (
       <GrayAreaInspector
@@ -186,7 +220,12 @@ export function useTopologyGrayArea({
         nameOf={nameOf}
         onClose={close}
         onFocus={focus}
-        onNarrowScope={() => { close(); onChooseScope?.(); }}
+        onNarrowScope={(agreed) => { choosing.current = { agreed, isChosen: false }; onChooseScope?.(); }}
+        // A failure has nothing to come back to: the concept's own panel stands there instead.
+        onStands={(stands) => setKept(stands ? active : null)}
+        connectCode={vaultHandle ? ({ isChecking, onConnected }) => (
+          <ConnectCheckedCode vaultHandle={vaultHandle} projectSlug={active.projectSlug} docs={docs} nodes={nodes} isChecking={isChecking} onConnected={onConnected} />
+        ) : undefined}
         onEdit={onEdit}
         onStillRight={(slug, name) => {
           // The files were read again since the press; another folder may have been opened meanwhile.

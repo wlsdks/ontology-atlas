@@ -1,7 +1,7 @@
 {
   "ariaLabel": "{runtime}との会話",
   "emptyHint": "エージェントはこのフォルダのファイルをもとに答えます。",
-  "emptySeatedHint": "おすすめの質問を入力欄に入れました。編集するか、そのまま送信できます。",
+  "emptySeatedHint": "送る文を入力欄に入れました。編集するか、そのまま送信できます。",
   "codeCopy": "コピー",
   "codeCopied": "コピーしました",
   "jumpToLatest": "最新へ移動",
@@ -61,6 +61,14 @@
     "body": "許可するまで何も実行されません。アクセス先を下で確認してください。",
     "commandTitle": "コマンドを実行しようとしています",
     "commandBody": "許可するまで実行されません。コマンドはこのフォルダの外にも届くことがあるので、下で内容を読んでください。",
+    "commandGoesOn": "コマンドは下に続いています。最後までスクロールして読んでください。",
+    "shown": {
+      "blankLines": "[空行{count}行]",
+      "blanks": "[連続する空白{count}文字]",
+      "unreadable": "[Atlasはこの部分を読み取れませんでした]"
+    },
+    "unstatedFilesTitle": "どのファイルを変更するのか、エージェントが示していません",
+    "unstatedFilesBody": "許可すると、このフォルダの外のファイルも変わる可能性があります。許可するまで何も変わりません。",
     "ontologyWriteTitle": "変更案を確認してください",
     "ontologyWriteBody": "許可すると、このフォルダのMarkdownファイルに書き込まれます。それまでは何も変わりません。",
     "consentTitle": "このフォルダのファイルを変更しようとしています",
@@ -410,7 +418,8 @@
     "onlyDeliverables": "この依頼でエージェントが書けるのは、deliverablesフォルダの、日付と種類を名前にしたファイルだけです",
     "appliedWithoutReview": "レビューなしで反映しました：{target}",
     "appliedWithoutReviewCount": "レビューなしで反映したファイル{count}件",
-    "undoNotReady": "この会話ではまだ元に戻す準備ができていないため、書き込みのたびに確認します。"
+    "undoNotReady": "この会話ではまだ元に戻す準備ができていないため、書き込みのたびに確認します。",
+    "unstatedChange": "この依頼が何を変更するのか確認できなかったため、Atlasが拒否しました。現在の状態を確認してからもう一度行うよう、エージェントに伝えてください。"
   },
   "suggest": {
     "heading": "次の作業 · 押すとすぐエージェントに送ります",

@@ -24,7 +24,7 @@ import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
 import { useDelayedVisible, useHeldValue } from '@/shared/lib/render-timing/use-presence';
 import { caretPoint, clampMenuToBox, scrollToOffset } from '../lib/caret-position';
-import { keepEditorPlace, keptEditorPlace } from '../lib/editor/editor-place';
+import { keepEditorPlace, keptEditorPlace, registerOpenEditor, type EditorPlace } from '../lib/editor/editor-place';
 import {
   bodyStartOffset,
   firstEmptySectionOffset,
@@ -87,6 +87,10 @@ interface Props {
   openAtLine?: number | null;
 }
 
+function placeIn(textarea: HTMLTextAreaElement | null): EditorPlace | null {
+  return textarea && { selectionStart: textarea.selectionStart, selectionEnd: textarea.selectionEnd, scrollTop: textarea.scrollTop };
+}
+
 export function DocsVaultEditor({
   doc,
   getDocContent,
@@ -144,6 +148,7 @@ export function DocsVaultEditor({
   const loadedMtimeRef = useRef<number | undefined>(doc.mtime);
   // The file's exact text, line endings and all; what is on screen is its words in line feeds.
   const baseTextRef = useRef<string | undefined>(undefined);
+  const heldDraftRef = useRef<EditorDraft | null>(null);
   const pendingDraftRef = useRef<{ vaultScope: string; draft: EditorDraft } | null>(null);
 
   const [autocomplete, setAutocomplete] = useState<{
@@ -393,13 +398,29 @@ export function DocsVaultEditor({
     }
   }, [aside, content, dirty, doc.slug, failureSentence, getDocContent, isGone, legacyDraftConflict, onSave, onSaveAsNew, saving, showWritten, t, vaultScope]);
 
+  /** Puts another text of the same document on screen, at the place the two part when that is out of sight. */
+  const showOtherText = useCallback((shown: string, next: string) => {
+    const scrollTop = taRef.current?.scrollTop ?? 0;
+    const parts = firstDifference(shown, next);
+    setContent(next);
+    placeCaret(parts, parts);
+    intent.step(() => {
+      const ta = taRef.current;
+      if (!ta) return false;
+      ta.scrollTop = scrollTop;
+      const { top, lineHeight } = caretPoint(ta, parts);
+      if (top < 0 || top + lineHeight > ta.clientHeight) scrollToOffset(ta, parts, 'middle');
+      return true;
+    });
+  }, [intent, placeCaret]);
+
   const showFileText = useCallback(async () => {
     const mine = content;
     try {
       const text = await getDocContent(doc.slug);
       if (mine !== null && dirty) setAside((texts) => [mine, ...texts.filter((other) => other !== mine)]);
       const shown = inLineFeeds(text);
-      setContent(shown);
+      showOtherText(mine ?? '', shown);
       setSavedContent(shown);
       baseTextRef.current = text;
       setLegacyDraftConflict(false);
@@ -408,13 +429,13 @@ export function DocsVaultEditor({
     } catch (caughtError) {
       setError(failureSentence(caughtError, t('loadFailed')));
     }
-  }, [content, dirty, doc.slug, failureSentence, getDocContent, t]);
+  }, [content, dirty, doc.slug, failureSentence, getDocContent, showOtherText, t]);
   // Made from the text on screen until now, so it saves over that and nothing newer. Words typed over
   // that text take the place of the one that comes back.
   const showAside = () => {
     const [back, ...rest] = aside;
     if (back === undefined || content === null) return;
-    setContent(back);
+    showOtherText(content, back);
     setAside(dirty ? [...rest, content] : rest);
   };
   const discardAside = () => {
@@ -486,9 +507,20 @@ export function DocsVaultEditor({
       .catch((caughtError) => {
         // With words held, a file that cannot be read is told at the save.
         if (cancelled || holdsWordsRef.current) return;
+        const draft = readEditorDraft(vaultScope, doc.slug);
+        setLoadedSlug(doc.slug);
+        // The file left before it was read: the words that waited for it are still the person's.
+        if (draft) {
+          setContent(inLineFeeds(draft.content));
+          setAside((draft.aside ?? []).map(inLineFeeds));
+          setSavedContent(inLineFeeds(draft.diskContent));
+          setDebounced(draft.content);
+          loadedMtimeRef.current = draft.diskMtime;
+          baseTextRef.current = draft.diskContent;
+          return;
+        }
         setContent(null);
         setSavedContent(null);
-        setLoadedSlug(doc.slug);
         setLegacyDraftConflict(false);
         setError(failureSentence(caughtError, t('loadFailed')));
       });
@@ -527,10 +559,12 @@ export function DocsVaultEditor({
     if (pending) writeEditorDraft(pending.vaultScope, pending.draft);
     pendingDraftRef.current = null;
   }, []);
+  useEffect(() => registerOpenEditor(vaultScope, doc.slug, { draft: () => heldDraftRef.current, place: () => placeIn(taRef.current) }), [doc.slug, vaultScope]);
 
   useEffect(() => {
     if (content === null || savedContent === null || loadedSlug !== doc.slug) return;
     if (!holdsWords) {
+      heldDraftRef.current = null;
       pendingDraftRef.current = null;
       clearEditorDraft(vaultScope, doc.slug);
       return;
@@ -544,6 +578,7 @@ export function DocsVaultEditor({
         updatedAt: Date.now(),
         ...(aside.length > 0 ? { aside } : {}),
     };
+    heldDraftRef.current = draft;
     pendingDraftRef.current = { vaultScope, draft };
     const handle = afterRest(() => {
       writeEditorDraft(vaultScope, draft);
@@ -604,8 +639,8 @@ export function DocsVaultEditor({
   }, [content, doc.slug, loadedSlug, openAtLine, savedContent, vaultScope]);
   // A layout effect, since the textarea is gone by the time an ordinary one is cleaned up.
   useLayoutEffect(() => () => {
-    const ta = taRef.current;
-    if (ta) keepEditorPlace(vaultScope, doc.slug, { selectionStart: ta.selectionStart, selectionEnd: ta.selectionEnd, scrollTop: ta.scrollTop });
+    const place = placeIn(taRef.current);
+    if (place) keepEditorPlace(vaultScope, doc.slug, place);
   }, [doc.slug, vaultScope]);
 
   const loading = loadedSlug !== doc.slug;

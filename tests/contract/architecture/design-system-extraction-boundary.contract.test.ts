@@ -32,6 +32,7 @@ const ATLAS_BOUND: ReadonlyArray<readonly [file: string, why: string]> = [
   ["marks/service-marks/x-mark.tsx", "external service mark — this app's link asset"],
   ["ontology-node/map-kind-glyph.tsx", "ontology kind data mark"],
   ["ontology-node/last-edit-subject-row.tsx", "agent | human type union — a proposition of product identity"],
+  ["fields/outside-change-choice.tsx", "a vault document changed on disk under a form — worded once for every form that writes one"],
   ["ontology-node/mtime-conflict-badge.tsx", "expected_mtime concurrency contract of patch_concept"],
   ["ontology-node/node-explanation-edit.tsx", "node body = the node's explanation"],
   ["ontology-node/similar-node-warning.tsx", "duplicate node warning — vault vocabulary"],

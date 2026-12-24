@@ -9,6 +9,8 @@ import { computeUpdatedAgo } from "../../lib/inspector/format-updated-ago";
 import { resolveTopologyNodeEditTarget } from "../../lib/authoring/topology-node-edit";
 
 export interface SelectedTopologyEdge {
+  /** The concept whose line was pressed; closing the relation returns to it. */
+  openedFromId?: string;
   sourceId: string;
   targetId: string;
   relationType: string;

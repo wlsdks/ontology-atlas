@@ -12,7 +12,7 @@ use super::tests::around;
 use super::*;
 use crate::git::test_support::Scratch;
 use crate::test_folder::TestFolder;
-use crate::vault::grants::EnforcedScope;
+use crate::vault::EnforcedScope;
 
 type Dates = Result<Vec<Option<DatingCommit>>, GitReadError>;
 /// What each `git log` was started for.

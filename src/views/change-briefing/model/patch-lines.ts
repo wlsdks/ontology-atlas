@@ -1,5 +1,5 @@
 export interface PatchLine {
-  /** `gap` stands for lines left out between two shown ones. */
+  /** `gap` stands for lines left out before a shown one; its text is the heading the next lines stand under, or ''. */
   kind: 'same' | 'added' | 'removed' | 'gap';
   text: string;
 }
@@ -13,7 +13,7 @@ interface PatchPart {
 
 const KINDS: Readonly<Record<string, PatchLine['kind']>> = { ' ': 'same', '+': 'added', '-': 'removed' };
 const PART_START = /^@@ .*? @@ ?(.*)$/;
-const GAP: PatchLine = { kind: 'gap', text: '' };
+const gap = (heading: string): PatchLine => ({ kind: 'gap', text: heading.trim() });
 
 /** The parts of a unified diff of one file, without its headers. O(length). */
 function patchParts(patch: string): PatchPart[] {
@@ -32,7 +32,7 @@ function patchParts(patch: string): PatchPart[] {
 
 /** Every line of the diff in order, a gap between two parts. */
 export function patchLines(patch: string): PatchLine[] {
-  return patchParts(patch).flatMap((part, at) => (at === 0 ? part.lines : [GAP, ...part.lines]));
+  return patchParts(patch).flatMap((part, at) => (at === 0 ? part.lines : [gap(part.above), ...part.lines]));
 }
 
 /** What a diff without a changed line did to the file. */
@@ -42,7 +42,7 @@ export function changeWithoutLines(patch: string): 'added' | 'removed' | 'other'
 }
 
 /** A line that brings names in from another file; one that passes them on (`export … from`, `pub use`) is what the file offers. */
-const IMPORT = /^\s*(?:import\b(?!\()|from\s+\S+\s+import\b|use\s+[\w:{]|#\s*include\b|using\s+(?:static\s+)?[\w.]+\s*;|(?:const|let|var)\s+[^=]+=\s*require\()/;
+const IMPORT = /^\s*(?:import\b(?!\()|from\s+\S+\s+import\b|use\s+[\w:{]|#\s*include\b|using\s+(?:static\s+)?[\w.]+\s*;|package\s+[\w.]+\s*;?\s*$|(?:const|let|var)\s+[^=]+=\s*require\()/;
 const opened = (text: string) => (text.match(/[({]/g)?.length ?? 0) - (text.match(/[)}]/g)?.length ?? 0);
 
 /** Where the first change outside the part's imports is, or -1. O(length). */
@@ -64,7 +64,8 @@ const isChange = ({ kind }: PatchLine) => kind === 'added' || kind === 'removed'
 
 /**
  * The first `most` lines, less a last change cut among its removed lines: without what replaces them
- * they read as a deletion. It stays when it is the only change there. O(length).
+ * they read as a deletion. It stays when it is the only change there, or when so little would be left
+ * that the preview said nothing. O(length).
  */
 function cutBetweenChanges(lines: PatchLine[], most: number): PatchLine[] {
   const shown = lines.slice(0, most);
@@ -72,7 +73,7 @@ function cutBetweenChanges(lines: PatchLine[], most: number): PatchLine[] {
   if (shown.at(-1)?.kind !== 'removed' || !next || !isChange(next)) return shown;
   const before = shown.findLastIndex((line) => line.kind !== 'removed');
   const lastChange = shown.slice(0, before + 1).findLastIndex(isChange);
-  return lastChange < 0 ? shown : shown.slice(0, lastChange + 1);
+  return lastChange + 1 < most / 3 ? shown : shown.slice(0, lastChange + 1);
 }
 
 /** Lines kept above the first change a preview shows. */
@@ -91,8 +92,10 @@ export function previewLines(patch: string, most: number): PatchLine[] {
     if (change < 0) continue;
     const from = Math.max(0, change - LINES_ABOVE);
     const rest = [{ ...part, lines: part.lines.slice(from) }, ...parts.slice(at + 1)];
-    const lines = cutBetweenChanges(rest.flatMap(({ lines }, next) => (next === 0 ? lines : [GAP, ...lines])), most);
-    return at === 0 && from === 0 ? lines : [GAP, ...lines];
+    const lines = cutBetweenChanges(rest.flatMap(({ above, lines }, next) => (next === 0 ? lines : [gap(above), ...lines])), most);
+    if (at === 0 && from === 0) return lines;
+    // Past the part's start another heading may stand between it and the first line shown.
+    return [gap(from === 0 ? part.above : ''), ...lines];
   }
   return cutBetweenChanges(whole, most);
 }

@@ -265,11 +265,7 @@
       "newDocButtonLabel": "新建文档",
       "newDocDisabledHint": "要创建文档，请先打开本体文件夹：点击选择",
       "review": {
-        "raisedHeader": "待决定 · {count}",
-        "changedHeader": "确认后有改动 · {count}",
-        "changedPlain": "确认过一次，之后又有改动",
         "docChipRaised": "待决定",
-        "unverifiableHeader": "无法检查 · {count}",
         "unverifiablePlain": "无法读取此文件，不知道它是否有改动",
         "reviewedOn": "{date} 检查",
         "reviewedOnTitle": "有人读过这篇文档并认定语义正确的那一天",

@@ -78,6 +78,7 @@ impl From<SentChange> for PathChange {
             is_dir: sent.is_dir,
             last_changed_at: sent.last_changed_at,
             last_commit: sent.last_commit,
+            later_names: Vec::new(),
         }
     }
 }
@@ -140,11 +141,11 @@ pub(super) fn evidence_states(
 ) -> EvidenceReply {
     let citing = match question {
         EvidenceQuestion::CitedBy { paths, project } => {
-            return cited_by(rows, paths, project.as_deref());
+            return cited_by(rows, &[], paths, project.as_deref());
         }
         EvidenceQuestion::ConceptsCiting { paths } => {
             let concepts = FileConcepts::of(rows, &SourceChoice::default());
-            return concepts.citing(&code_folders(), paths);
+            return concepts.citing(&code_folders(), &[], paths);
         }
         EvidenceQuestion::ConceptsOf { paths, from } => {
             let folders = code_folders();
@@ -154,7 +155,9 @@ pub(super) fn evidence_states(
                 from.as_deref(),
             );
         }
-        EvidenceQuestion::States => CitingNotes::of_concepts(rows, &SourceChoice::default()),
+        EvidenceQuestion::States | EvidenceQuestion::MovedCode => {
+            CitingNotes::of_concepts(rows, &SourceChoice::default())
+        }
         EvidenceQuestion::StaleNotes => CitingNotes::of_rechecked(rows, &SourceChoice::default()),
     };
     let cited = citing.cited_paths(AROUND);
@@ -165,10 +168,10 @@ pub(super) fn evidence_states(
         return EvidenceReply::Unreadable;
     };
     let (facts, unchanged) = (git.facts(rows, cited), [git.unchanged()]);
-    if *question == EvidenceQuestion::StaleNotes {
-        citing.stale_notes(&facts, &unchanged)
-    } else {
+    if *question == EvidenceQuestion::States {
         citing.states(&facts, &unchanged)
+    } else {
+        citing.stale_notes(&facts, &unchanged)
     }
 }
 

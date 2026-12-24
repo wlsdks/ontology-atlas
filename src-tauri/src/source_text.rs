@@ -8,8 +8,7 @@ use raw_source_text::{
 };
 
 use crate::blocking::run_blocking;
-use crate::canonical_root;
-use crate::vault::scope::resolve_named_inside;
+use crate::vault::GrantedVault;
 
 /// The file was written to during every attempt to read it.
 const CHANGING: &str = "source-changing";
@@ -87,22 +86,23 @@ struct SourceVersion {
 }
 
 /// A granted folder whose sources are read; each file is checked against it as it is asked for.
-pub(crate) struct SourceFolder<'a> {
-    root_path: &'a str,
+pub(crate) struct SourceFolder {
+    granted: GrantedVault,
     vault: ::confined_files::VaultRoot,
     /// Listed once for the request, however many files it opens.
     names: ::confined_files::NamesOnDisk,
 }
 
-impl<'a> SourceFolder<'a> {
+impl SourceFolder {
     /// Refuses a folder the person did not grant.
-    pub(crate) fn open(root_path: &'a str) -> Result<Self, String> {
-        let vault = ::confined_files::VaultRoot::open(&canonical_root(root_path)?)
-            .map_err(|error| error.to_string())?;
+    pub(crate) fn open(root_path: &str) -> Result<Self, String> {
+        let granted = GrantedVault::named(root_path)?;
+        let vault = granted.open().map_err(|error| error.to_string())?;
+        let names = ::confined_files::NamesOnDisk::of(&vault);
         Ok(Self {
-            root_path,
-            names: ::confined_files::NamesOnDisk::of(&vault),
+            granted,
             vault,
+            names,
         })
     }
 
@@ -112,7 +112,8 @@ impl<'a> SourceFolder<'a> {
 
     /// The file at `relative_path` in whichever Unicode form the disk spells it, which no `..`, absolute path or link may lead out of the folder.
     fn file(&self, relative_path: &str) -> Result<::confined_files::ConfinedPath, String> {
-        resolve_named_inside(self.root_path, &self.names, relative_path)?
+        self.granted
+            .existing_among(&self.names, relative_path)?
             .strip_prefix(self.vault.path())
             .ok()
             .and_then(|relative| self.vault.confined_file(relative))
@@ -193,7 +194,7 @@ mod tests {
 
     use super::*;
     use crate::test_folder::TestFolder;
-    use crate::vault::grants::EnforcedScope;
+    use crate::vault::EnforcedScope;
 
     const NOTES: &str = "# Fees\n\nCards settle on T+2.\nTransfers settle the same day.\n";
 

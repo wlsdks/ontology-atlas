@@ -96,6 +96,19 @@ describe('when each note of the open folder last changed', () => {
     expect(drawn.join()).not.toContain('file');
   });
 
+  it('keeps what Git said while the folder is not where it was, and asks again once it is back', async () => {
+    const at = (folderGone: boolean) => <FixedLocalVault vault={{ ...folder.vault(), folderGone }}><Dates /></FixedLocalVault>;
+    const { rerender } = render(at(false));
+    await waitFor(() => expect(dates()).toBe(`a:${COMMITTED} b:${COMMITTED}`));
+    rerender(at(true));
+    history = null;
+    await act(async () => void lookAtGitAgain());
+    expect(dates()).toBe(`a:${COMMITTED} b:${COMMITTED}`);
+    history = { documents: { 'a.md': committed(RECOMMITTED), 'b.md': committed(COMMITTED) } };
+    rerender(at(false));
+    await waitFor(() => expect(dates()).toBe(`a:${RECOMMITTED} b:${COMMITTED}`));
+  });
+
   it('dates every note by its file in a folder Git cannot read', async () => {
     history = null;
     render(page());

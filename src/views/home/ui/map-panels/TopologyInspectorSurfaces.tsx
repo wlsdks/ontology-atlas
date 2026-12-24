@@ -106,7 +106,7 @@ interface TopologyInspectorSurfacesProps {
     | "heldFullDetailModel"
     | "fullDetailModel"
   >;
-  topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleClose" | "handleSelect" | "handleDatasheetClose">;
+  topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleClose" | "handleSelect" | "handleDatasheetClose" | "closeRelation">;
   topologyKeyboard: Pick<ReturnType<typeof useTopologyKeyboard>, "handleSelectImpactMode">;
   topologyAuthoring: Pick<
     ReturnType<typeof useTopologyAuthoring>,
@@ -181,7 +181,7 @@ export function TopologyInspectorSurfaces({
   };
   const closeFullDetail = () => closeKeepingUnsavedText(() => setFullDetailSlug(null));
   const { handleSelectImpactMode } = topologyKeyboard;
-  const { handleClose, handleSelect, handleDatasheetClose } = topologyNavigationActions;
+  const { handleClose, handleSelect, handleDatasheetClose, closeRelation } = topologyNavigationActions;
   const {
     nodePanelMounted, panelDatasheetModel, panelOpen, meaningEditorOpen, setNodePanelMounted, heldContextMenu,
     contextMenuModel, handleSetPathSource, heldFullDetailModel, fullDetailModel
@@ -255,7 +255,8 @@ export function TopologyInspectorSurfaces({
   }, [closeConceptCode, intent, nodePopoverPositionerRef]);
   const letGoOfAskedEdit = useCallback(() => setAskedEdit(null), []);
   const askToFindPath = conceptCode.target?.path ?? null;
-  const onlyProjectSlug = renderProjects.length === 1 ? renderProjects[0]!.slug : null;
+  const projectNodes = ontologyInsight?.nodes.filter((node) => node.kind === "project") ?? [];
+  const onlyProjectNodeId = projectNodes.length === 1 ? projectNodes[0]!.id : null;
   const codeReaderSurface = conceptCode.target && readerPlacement && panelDatasheetModel ? (
     <CodeReader
       key={`${panelDatasheetModel.slug}\0${conceptCode.target.path}`}
@@ -268,7 +269,7 @@ export function TopologyInspectorSurfaces({
       documentModifiedMs={conceptCode.documentModifiedMs}
       nextSteps={{
         askToFind: askToFindPath ? () => askAgentAboutSelectedNode({ path: askToFindPath, gone: true }) : undefined,
-        openCodeFolder: onlyProjectSlug ? () => handleSelect(onlyProjectSlug) : undefined,
+        openCodeFolder: onlyProjectNodeId ? () => handleSelect(onlyProjectNodeId) : undefined,
       }}
       onClose={closeReaderToCodeRow}
     />
@@ -659,7 +660,7 @@ export function TopologyInspectorSurfaces({
             setSelectedEdge(null);
             handleSelect(id);
           }}
-          onClose={() => setSelectedEdge(null)}
+          onClose={closeRelation}
           className="pointer-events-auto"
         />
       </Surface>
@@ -720,6 +721,7 @@ export function TopologyInspectorSurfaces({
           codeLocations={heldFullDetailModel.codeLocations}
           codePath={heldFullDetailModel.codePath}
           changedEvidence={changedEvidenceOf(heldFullDetailModel.node.id)}
+          changedSinceReview={heldFullDetailModel.node.id === panelDatasheetModel?.nodeId ? conceptReview.changedSinceReview : null}
           projectSource={projectSource.view}
           projectSourceLabels={projectSourceLabels}
           projectSourceBusy={projectSource.busy}

@@ -9,9 +9,10 @@ use std::time::Instant;
 use atlas_contract::Late;
 use atlas_contract::{Budget, Halt};
 
+use super::{BASE_READS, stamps::activity_stamps};
 use super::{
-    COMMIT_READS, Change, Reading, SUBJECT_MAX_CHARS, Uncommitted, activity_stamps, clean_subject,
-    exclusively, join_git_path, last_changed_first, parse_log, parse_status, uncommitted,
+    COMMIT_READS, Change, Reading, SUBJECT_MAX_CHARS, Uncommitted, clean_subject, exclusively,
+    join_git_path, last_changed_first, parse_log, parse_status, uncommitted,
 };
 
 /// One read runs at a time across the app, and the commit reads are counted: the tests that
@@ -233,7 +234,7 @@ fn a_worktree_reads_its_subjects_beyond_the_base_and_its_newest_uncommitted_file
     );
     assert!(0 < fresh.read_at_ms && fresh.read_at_ms < read.read_at_ms);
 
-    let stamps = activity_stamps(&main).expect("stamps read");
+    let stamps = activity_stamps(&main, Some("main")).expect("stamps read");
     assert_eq!(stamps.get("feat-lines"), Some(&read.stamp));
     assert!(stamps.contains_key("main"));
 
@@ -254,6 +255,66 @@ fn a_worktree_reads_its_subjects_beyond_the_base_and_its_newest_uncommitted_file
     let planted = main.join("planted");
     fs::create_dir_all(planted.join(".git")).unwrap();
     assert_eq!(read_activity(&planted, "main", Some("main")), None);
+}
+
+/// The badge on Git's tile and Monitor stand in one menu, so they tell one number.
+#[test]
+fn a_worktree_counts_the_files_that_gits_own_badge_counts() {
+    let _turn = READS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let main = crate::verbatim::canonicalize(dir.path()).unwrap();
+    git(&main, &["init", "-q", "-b", "main"]);
+    git(&main, &["config", "user.email", "test@example.invalid"]);
+    git(&main, &["config", "user.name", "atlas test"]);
+    git(&main, &["config", "commit.gpgsign", "false"]);
+    let library = main.join("library");
+    fs::create_dir_all(&library).unwrap();
+    git(&library, &["init", "-q", "-b", "main"]);
+    git(&library, &["config", "user.email", "test@example.invalid"]);
+    git(&library, &["config", "user.name", "atlas test"]);
+    git(&library, &["config", "commit.gpgsign", "false"]);
+    commit(&library, "inside.md", "inside");
+    git(&main, &["add", "library"]);
+    commit(&main, "kept.md", "kept");
+    fs::write(main.join("before.md"), "one line that Git knows again\n").unwrap();
+    git(&main, &["add", "before.md"]);
+    commit(&main, "edited.md", "edited");
+    let counted = || {
+        let read = read_activity(&main, "main", Some("main")).expect("the checkout reads");
+        (read.uncommitted, read.files, read.removed_files)
+    };
+    let badge = || crate::git::git_changed_file_count(git_arg(&main));
+    assert_eq!((counted().0, badge()), (Some(0), Some(0)));
+
+    fs::write(main.join("edited.md"), "another text").unwrap();
+    fs::create_dir_all(main.join("new").join("deep")).unwrap();
+    for name in ["a.md", "b.md", "deep/c.md"] {
+        fs::write(main.join("new").join(name), "x").unwrap();
+    }
+    git(&main, &["mv", "before.md", "after.md"]);
+    git(&main, &["rm", "-q", "--cached", "kept.md"]);
+    commit(&library, "more.md", "more");
+
+    let (uncommitted, files, removed) = counted();
+    let mut paths: Vec<_> = files.iter().map(|file| file.path.as_str()).collect();
+    paths.sort_unstable();
+    assert_eq!(
+        paths,
+        [
+            "after.md",
+            "edited.md",
+            "kept.md",
+            "library",
+            "new/a.md",
+            "new/b.md",
+            "new/deep/c.md"
+        ]
+    );
+    assert!(removed.is_empty(), "a file on the disk is not gone");
+    assert_eq!(uncommitted, Some(7));
+    assert_eq!(badge(), Some(7));
 }
 
 /// Running's push question and worktree list: commits behind the base, commits on no remote, the
@@ -326,6 +387,83 @@ fn a_worktree_reads_behind_unpushed_and_committed_files_only_when_its_commits_mo
     for key in ["behind", "unpushed", "committedFiles", "committedCount"] {
         assert!(sent.get(key).is_some(), "{key}");
     }
+}
+
+/// Running asks "Push 3 commits" beside a waiting agent until the read that follows the push, so the
+/// stamp has to tell of a push made in a terminal, and of a base somebody else moved.
+#[test]
+fn a_push_a_moved_base_and_packed_refs_move_the_stamp_and_an_empty_fetch_does_not() {
+    use std::sync::atomic::Ordering;
+    let _turn = READS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir_temp = tempfile::tempdir().expect("a temporary folder");
+    let dir = crate::verbatim::canonicalize(dir_temp.path()).unwrap();
+    let remote = dir.join("origin.git");
+    let main = dir.join("main");
+    fs::create_dir_all(&main).unwrap();
+    git(
+        &dir,
+        &["init", "-q", "--bare", "-b", "main", &git_arg(&remote)],
+    );
+    git(&main, &["init", "-q", "-b", "main"]);
+    for (name, value) in [
+        ("user.email", "test@example.invalid"),
+        ("user.name", "atlas test"),
+        ("commit.gpgsign", "false"),
+    ] {
+        git(&main, &["config", name, value]);
+    }
+    git(&main, &["remote", "add", "origin", &git_arg(&remote)]);
+    commit(&main, "base.md", "base");
+    git(&main, &["push", "-q", "origin", "main"]);
+    let folder = dir.join("feat");
+    git(
+        &main,
+        &["worktree", "add", "-q", "-b", "feat/x", &git_arg(&folder)],
+    );
+    commit(&folder, "two.md", "feat: two");
+    let stamp = || {
+        let stamps = activity_stamps(&main, Some("main")).expect("stamps");
+        stamps.get("feat").cloned().expect("the worktree's stamp")
+    };
+    let read = || read_activity(&main, "feat", Some("main")).expect("the worktree reads");
+
+    let bases = BASE_READS.load(Ordering::SeqCst);
+    let bases_read = || BASE_READS.load(Ordering::SeqCst) - bases;
+    assert_eq!((read().unpushed, read().behind), (Some(1), Some(0)));
+    read_activity(&main, "main", Some("main")).expect("the main checkout reads");
+    assert_eq!(bases_read(), 1, "one repository has one base");
+
+    let before = stamp();
+    git(&folder, &["push", "-q", "origin", "feat/x"]);
+    let pushed = stamp();
+    assert_ne!(pushed, before, "a push from outside");
+    assert_eq!(read().unpushed, Some(0));
+    assert_eq!(read().stamp, pushed);
+    assert_eq!(bases_read(), 1, "a push of another branch leaves the base");
+
+    git(&main, &["fetch", "-q", "origin"]);
+    assert_eq!(stamp(), pushed, "a fetch that brings nothing");
+
+    let elsewhere = dir.join("elsewhere");
+    git(&dir, &["clone", "-q", &git_arg(&remote), "elsewhere"]);
+    git(
+        &elsewhere,
+        &["config", "user.email", "test@example.invalid"],
+    );
+    git(&elsewhere, &["config", "user.name", "atlas test"]);
+    commit(&elsewhere, "later.md", "the base moves on");
+    git(&elsewhere, &["push", "-q", "origin", "HEAD:main"]);
+    git(&main, &["fetch", "-q", "origin"]);
+    let fetched = stamp();
+    assert_ne!(fetched, pushed, "a fetch that moved the base");
+    assert_eq!(read().behind, Some(1), "the base moved outside Atlas");
+    assert_eq!(bases_read(), 2);
+
+    git(&main, &["pack-refs", "--all"]);
+    assert_ne!(stamp(), fetched, "packed refs");
+    assert_eq!((read().unpushed, read().behind), (Some(0), Some(1)));
 }
 
 /// Git may run longer than the lists stay after the last ask.

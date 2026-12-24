@@ -33,13 +33,19 @@ export function staleNotesOfOpenVault(at: OpenVaultIdentity, look: number): Prom
   return askEvidence(at, look, { ask: 'stale-notes' });
 }
 
-/** For each path, the positions of the capability notes that cite it or a folder it lies in. Asks no Git. */
+/** Every concept of the page whose cited code moved after its note, a project too, with each file that did. */
+export function movedCodeOfOpenVault(at: OpenVaultIdentity, look: number): Promise<EvidenceAnswer<'stale-notes'>> {
+  return askEvidence(at, look, { ask: 'moved-code' });
+}
+
+/** For each path, the positions of the capability notes that cite it, by any name commits gave it, or a folder it lies in. */
 export async function capabilitiesCitingInOpenVault(
   at: OpenVaultIdentity,
+  look: number,
   paths: readonly string[],
   project: string | null,
 ): Promise<readonly (readonly number[])[]> {
-  const reply = await askEvidence<Extract<EvidenceReply, { answer: 'cited-by' }>>(at, 0, { ask: 'cited-by', paths: [...paths], project });
+  const reply = await askEvidence<Extract<EvidenceReply, { answer: 'cited-by' }>>(at, look, { ask: 'cited-by', paths: [...paths], project });
   return reply.capabilities;
 }
 

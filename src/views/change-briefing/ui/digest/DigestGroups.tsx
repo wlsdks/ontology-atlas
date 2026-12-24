@@ -121,18 +121,19 @@ export function KindsLine({ kinds, counts, className, label }: { kinds: WorkKind
     {entries.filter(entry => entry.count > 0).map(entry => <li key={entry.type ?? ''} data-digest-kind={entry.type ?? 'other'} className="flex items-center gap-1.5 whitespace-nowrap">
       <span className="text-[color:var(--color-text-secondary)]">{kindWord(t, entry.type, entry.count)}</span>
       <span data-kind-count className="font-mono tabular-nums text-[color:var(--color-text-primary)]">{entry.count.toLocaleString()}</span>
-      {entry.type && kindHasWord(t, entry.type) && <KindTag type={entry.type} />}
+      {entry.type && kindHasWord(entry.type) && <KindTag type={entry.type} />}
     </li>)}
   </ul>;
 }
 
 type DigestCopy = ReturnType<typeof useTranslations<'changeDigest'>>;
 const kindKey = (type: string) => `kind.${type.toLowerCase()}` as 'kind.feat';
-const kindHasWord = (t: DigestCopy, type: string) => t.has(kindKey(type));
+const KINDS_WITH_WORDS: ReadonlySet<string> = new Set(['feat', 'fix', 'docs', 'chore', 'refactor', 'perf', 'test', 'style', 'design', 'build', 'ci', 'revert']);
+const kindHasWord = (type: string) => KINDS_WITH_WORDS.has(type.toLowerCase());
 /** A known commit type reads as plain words; any other type stays as its author wrote it. */
 export function kindWord(t: DigestCopy, type: string | null, count: number) {
   if (type === null) return t('kind.other');
-  return kindHasWord(t, type) ? t(kindKey(type), { count }) : type;
+  return kindHasWord(type) ? t(kindKey(type), { count }) : type;
 }
 
 function KindTag({ type }: { type: string }) {

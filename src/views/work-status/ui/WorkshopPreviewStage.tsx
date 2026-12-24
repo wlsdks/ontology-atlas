@@ -33,7 +33,7 @@ export function WorkshopPreviewStage({ goneProject, ungrantedRoot, newerGrants =
   const { insight } = useOntologyInsight();
   const { offer, loading } = useCodeFolderOffer({
     vaultHandle: vault.handle ?? null,
-    projectSlug: ungrantedRoot ? null : goneProject ?? projectSlugsOfDocs(docs)[0] ?? null,
+    projectSlugs: ungrantedRoot ? [] : goneProject ? [goneProject] : projectSlugsOfDocs(docs),
     docs,
     nodes: insight?.nodes ?? NO_NODES,
     onConnected,

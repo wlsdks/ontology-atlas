@@ -42,5 +42,6 @@ pub use finalize_depth::{
     BuildDepth, BuildDepthInput, FinalizeBlock, competency_depth_refusals, finalize_gate,
     measure_build_depth, not_mapped_lines_refusal,
 };
+pub use line_cites::{Cite, cites_in};
 pub use remedies::{REMEDIES, remedy};
 pub use rule_without_read_lines::rule_cite_findings;

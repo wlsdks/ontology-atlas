@@ -1,5 +1,6 @@
 import { readToolFallbackTarget, type PendingPermission } from '@/features/acp-session';
 
+import { splitAppRequest } from '../ui/request-parts';
 import { turnRequestOf } from './turn-request';
 
 export type AskAction = 'execute' | 'edit' | 'delete' | 'read' | 'other';
@@ -11,17 +12,18 @@ export interface AskSummary {
   target: string | null;
   /** The folder the agent says a command runs in; null when it does not say, or the card asks for no command. */
   cwd: string | null;
-  /** The person's request that started the turn the card stopped. */
+  /** What started the turn the card stopped, in the words its conversation shows for it. */
   request: string | null;
 }
 
 /**
  * Reads what a card asks from the request it holds. A card over the turn's removal budget asks to
  * remove; an Atlas tool's write changes the concept or file it names; any other request goes by its
- * tool kind, and one of no known kind is `other`.
+ * tool kind, and one of no known kind is `other`. `shown` is the line the conversation shows for a
+ * request the app wrote.
  */
-export function askSummaryOf(pending: Pick<PendingPermission, 'request' | 'origin' | 'removals'>, vaultRoot: string | null): AskSummary {
-  const request = pending.origin?.turn?.text.trim() || null;
+export function askSummaryOf(pending: Pick<PendingPermission, 'request' | 'origin' | 'removals'>, vaultRoot: string | null, shown?: string): AskSummary {
+  const request = shown ?? (splitAppRequest(pending.origin?.turn?.text.trim() ?? '').lead || null);
   if (pending.removals) return { action: 'delete', target: pending.removals.slugs.at(-1) ?? null, cwd: null, request };
   const turnRequest = turnRequestOf(pending.request, vaultRoot);
   switch (turnRequest.action) {

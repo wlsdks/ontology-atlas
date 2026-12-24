@@ -6,7 +6,7 @@ import { FIT_LOCALES } from "./locales";
 import { navigateInApp } from "./navigate-in-app";
 import { openFolderFromFirstRun } from "./open-folder";
 
-/** Review's first section: the last work that changed code, the files of it, and the pane that settles one. */
+/** Merged's first section: the last work that changed code, the files of it, and the way to a question about one. */
 
 const BRANCH = "feat/charge-in-two-steps";
 const UNCITED = Array.from({ length: 5 }, (_, at) => `src/ledger/step-${at}.ts`);
@@ -26,10 +26,8 @@ for (const locale of FIT_LOCALES) {
     await installMapCheckBridge(page, { branch: BRANCH, lastWork: { work: work(BRANCH), patches } });
     await openFolderFromFirstRun(page, locale);
     await navigateInApp(page, `/${locale}/changes/`);
+    await page.getByTestId("changes-tab-merged").click({ timeout: 30_000 });
     await expect(page.getByTestId("last-work-sentence")).toHaveText(t("someCited", { total: 6, cited: 1, uncited: 5 }), { timeout: 30_000 });
-    await expect(page.getByTestId("last-work-older")).toHaveText(t("older", { count: 1 }));
-    await expect(page.getByTestId("last-work-pane").getByTestId("recheck-pane-still-true")).toBeEnabled();
-    await expect(page.getByTestId("recheck-hold")).toHaveCount(0);
     await expectToFit(page, '[data-testid="last-work"]', `the last work in ${locale}`);
 
     const opened = page.locator(`[data-testid="last-work-file"][data-path="${UNCITED[2]}"]`);
@@ -50,18 +48,20 @@ for (const locale of FIT_LOCALES) {
     await expect(opened).toContainText("const step0 = 0;");
     await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBe(240);
 
-    await page.getByTestId("last-work-older").click();
-    await expect(page.getByTestId("recheck-section")).toBeInViewport();
+    await page.locator(`[data-testid="last-work-file"][data-path="${PAY.path}"]`).getByRole("button").first().click();
+    await page.getByTestId("last-work-review").click();
+    await expect(page.getByTestId("changes-tab-recheck")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("review-asked")).toContainText("Pay an invoice");
   });
 }
 
-test("on the default branch the press is held and the pane offers to ask the agent for a branch", async ({ page }) => {
+test("on the default branch the press is held and the question offers to ask the agent for a branch", async ({ page }) => {
   const t = words("ko", "changeBriefing.recheck");
   await installMapCheckBridge(page, { branch: "main", lastWork: { work: work("main"), patches } });
   await openFolderFromFirstRun(page, "ko");
   await navigateInApp(page, "/ko/changes/");
-  const pane = page.getByTestId("last-work-pane");
+  const pane = page.getByTestId("review-question");
   await expect(pane.getByTestId("recheck-hold")).toContainText(t("holdBranch", { branch: "main" }), { timeout: 30_000 });
   await expect(pane.getByRole("link", { name: t("holdBranchAsk") })).toBeVisible();
-  await expect(pane.getByTestId("recheck-pane-still-true")).toBeDisabled();
+  await expect(pane.getByTestId("review-still-right")).toBeDisabled();
 });

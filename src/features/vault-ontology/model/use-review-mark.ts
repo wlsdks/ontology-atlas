@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { VaultDoc } from '@/entities/docs-vault';
@@ -35,6 +35,8 @@ type ReviewedDocument = Pick<VaultDoc, 'slug' | 'title' | 'mtime' | 'frontmatter
 
 const NO_MARKS: ReviewMarks = {};
 const NONE: ReadonlySet<string> = new Set();
+
+const offerOf = (identity: string | null, slug: string) => `review:${identity}:${slug}`;
 
 function reviewKeysOf(doc: ReviewedDocument): ReviewPatch {
   const read = (key: keyof ReviewPatch) => (typeof doc.frontmatter[key] === 'string' ? (doc.frontmatter[key] as string) : null);
@@ -89,6 +91,15 @@ export function useReviewMark() {
     }
   }, [toast, t]);
 
+  /** The notices made here, which leave with the screen they speak of: the next one has rows of its own under them. */
+  const offers = useRef(new Set<string>());
+  const dismiss = useRef(toast.dismiss);
+  useEffect(() => {
+    const made = offers.current;
+    const close = dismiss.current;
+    return () => made.forEach((offer) => close(offer));
+  }, []);
+
   const undo = useCallback(async (slug: string) => {
     const mark = written.current[slug];
     if (!mark) return;
@@ -101,9 +112,10 @@ export function useReviewMark() {
     if (isBack) {
       const { [slug]: _undone, ...rest } = written.current;
       keep(rest);
+      dismiss.current(offerOf(identity, slug));
     }
     setUndoing((now) => new Set([...now].filter((other) => other !== slug)));
-  }, [keep, saveDoc, saving]);
+  }, [identity, keep, saveDoc, saving]);
 
   /** `keysOf` gives the review keys to write; a second press waits for nothing it asks. */
   const press = useCallback(async (doc: ReviewedDocument, keysOf: () => Promise<ReviewPatch>, settled: boolean, message: string, name = doc.title) => {
@@ -121,8 +133,10 @@ export function useReviewMark() {
     });
     if (!mark) return;
     keep({ ...written.current, [doc.slug]: mark });
-    toast.show(message, 'success', { label: t('undo'), onClick: () => void undo(doc.slug) }, { description: name });
-  }, [fileHandles, keep, saveDoc, saving, t, toast, undo]);
+    const offer = offerOf(identity, doc.slug);
+    offers.current.add(offer);
+    toast.show(message, 'success', { label: t('undo'), onClick: () => void undo(doc.slug), undoes: true }, { description: name, offer });
+  }, [fileHandles, identity, keep, saveDoc, saving, t, toast, undo]);
 
   /** `waited`: the document was listed for this review. `message` says what the press did when it is more than that, `name` what the pressed row calls the concept. */
   const confirm = useCallback(async (doc: ReviewedDocument, { waited, message, name }: { waited: boolean; message?: string; name?: string }) => {

@@ -5,7 +5,7 @@ use std::fs;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::canonical_root;
+use crate::vault::GrantedVault;
 
 use super::import_destination::{SOURCES_DIR, refuse_linked_folder};
 use super::import_run::ImportRun;
@@ -55,7 +55,8 @@ pub fn import_source_files(
     import_id: String,
 ) -> Result<Vec<SourceImportResult>, String> {
     crate::blocking::in_place(|| {
-        let Some(_folder) = ImportingFolder::claim(canonical_root(&root_path)?) else {
+        let Some(_folder) = ImportingFolder::claim(GrantedVault::named(&root_path)?.into_path())
+        else {
             return Err("import-already-running".into());
         };
         import_sources(
@@ -93,7 +94,8 @@ pub fn import_offered_sources(
     progress: tauri::ipc::Channel<SourceImportProgress>,
 ) -> Result<Vec<SourceImportResult>, String> {
     crate::blocking::in_place(|| {
-        let Some(_folder) = ImportingFolder::claim(canonical_root(&root_path)?) else {
+        let Some(_folder) = ImportingFolder::claim(GrantedVault::named(&root_path)?.into_path())
+        else {
             return Err("import-already-running".into());
         };
         let stop = Arc::new(AtomicBool::new(false));
@@ -145,7 +147,7 @@ pub(crate) fn import_sources(
             resolved.insert(source_path.clone(), offer);
         }
     }
-    let root = canonical_root(root_path)?;
+    let root = GrantedVault::named(root_path)?;
     let target = root.join(folder);
     refuse_linked_folder(&target)?;
     let mut written = WrittenByImport::default();

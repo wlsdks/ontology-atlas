@@ -9,9 +9,7 @@ mod tests;
 
 pub(crate) use experiments::{read_experiment_records, read_experiment_text};
 
-use crate::vault::opened_project::bound_inside_a_hidden_folder;
-use crate::vault::project_binding::resolve_binding_metadata;
-use crate::vault::scope::normalize_relative_path;
+use crate::vault::{normalize_relative_path, resolve_binding_metadata};
 use scope::{ReadClass, is_denied_name, list_class, read_class};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -36,7 +34,7 @@ pub(crate) fn authorized_source_root(
     vault_path: &str,
     project_slug: &str,
 ) -> Result<PathBuf, String> {
-    let vault = crate::canonical_root(vault_path)?;
+    let vault = crate::vault::GrantedVault::named(vault_path)?;
     if project_slug.is_empty()
         || project_slug.len() > PROJECT_SLUG_MAX_BYTES
         || project_slug.contains('\0')
@@ -45,21 +43,26 @@ pub(crate) fn authorized_source_root(
     }
     let binding =
         resolve_binding_metadata(&vault, project_slug).map_err(|code| match code.as_str() {
-            "binding_invalid" | "unsafe_path" => "harness-binding-invalid",
-            "binding_ambiguous" => "harness-binding-ambiguous",
+            "binding_invalid" | "binding_record_invalid" | "binding_record_newer" => {
+                "harness-binding-invalid"
+            }
+            // The page asks only for a project it saw connected, so a record gone since is one that
+            // names no single folder any more.
+            "binding_missing" | "binding_ambiguous" => "harness-binding-ambiguous",
             "binding_identity_changed" => "harness-binding-changed",
-            "source_unavailable" => "harness-source-missing",
+            "source_missing" | "source_unavailable" => "harness-source-missing",
             "unsupported_platform" => "harness-unsupported-platform",
             _ => "harness-binding-unreadable",
         })?;
-    if let Some(reason) = crate::vault_root_rejection(&binding.root) {
+    if let Some(reason) = binding.rejection() {
         return Err(format!("source-root-rejected: {reason}"));
     }
-    let root = crate::canonical_source_root(&binding.root.to_string_lossy())?;
-    if bound_inside_a_hidden_folder(&root) {
+    if binding.is_hidden_below_its_grant() {
         return Err("harness-source-root-hidden".into());
     }
-    Ok(root)
+    binding
+        .granted()
+        .map(crate::vault::GrantedSource::into_path)
 }
 
 const CONNECTIONS_RECORD: &str = ".ontology-atlas/project-sources.json";
@@ -68,11 +71,11 @@ const CONNECTIONS_RECORD: &str = ".ontology-atlas/project-sources.json";
 /// `<project>/atlas` stands in it. A record, even an empty or a damaged one, says which folder may
 /// be read, so beside one this answers nothing.
 pub(crate) fn opened_source_root(vault_path: &str) -> Result<PathBuf, String> {
-    let vault = crate::canonical_root(vault_path)?;
+    let vault = crate::vault::GrantedVault::named(vault_path)?;
     let is_unrecorded = fs::symlink_metadata(vault.join(CONNECTIONS_RECORD))
         .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound);
     let project = is_unrecorded
-        .then(|| crate::vault::opened_project::project_root(&vault))
+        .then(|| crate::vault::project_root(&vault))
         .flatten()
         .ok_or("harness-no-opened-project")?;
     if cfg!(unix) {

@@ -63,6 +63,12 @@ describe('readerTree', () => {
       expect(root.children![1]!.children).toEqual([text('아직 없어요')]);
     });
 
+    it('leaves an empty section out of a page that owes no word on it, and keeps the ones with text', () => {
+      const root: MarkdownNode = { type: 'root', children: [heading(2, 'Summary'), paragraph(text('Body.')), heading(2, 'Decisions'), heading(2, 'Not in sources')] };
+      readerTree(() => {}, { ...words, empty: null })(root);
+      expect(root.children!.map((node) => node.type)).toEqual(['heading', 'paragraph']);
+    });
+
     it('leaves other headings, deeper headings and a sub-headed section untouched', () => {
       const own = heading(2, 'Background');
       const deep = heading(3, 'Summary');

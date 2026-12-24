@@ -1,6 +1,7 @@
 use super::*;
-use crate::vault::grants::EnforcedScope;
 use std::cell::Cell;
+
+use crate::vault::EnforcedScope;
 
 const FAKE_SERVER_TEST: &str = "vault_agent_tools::tests::fake_mcp_server";
 const SLEEPER_TEST: &str =
@@ -556,7 +557,7 @@ fn the_child_is_told_the_project_root_of_an_atlas_vault_only_while_it_is_granted
         Value::Null,
         "an ungranted project is not handed over"
     );
-    crate::vault::grants::grant_source_root(&project);
+    crate::vault::grant_source_root(&project);
     let spelled = confined_files::real_path(&project).unwrap();
     assert_eq!(root_seen("c2"), json!(spelled.to_string_lossy()));
     conversations.close_window(None);
@@ -1041,7 +1042,7 @@ fn a_project_connected_after_its_map_was_opened_is_readable_at_once() {
     let _scope = EnforcedScope::granting(std::slice::from_ref(&map));
     let code = || code_reach(&map.to_string_lossy()).unwrap().code;
     assert_eq!(code(), ConnectedCode::None);
-    crate::vault::grants::grant_source_root(&project);
+    crate::vault::grant_source_root(&project);
     bind_projects(&map, &[&project.to_string_lossy()]);
     assert_eq!(code(), ConnectedCode::Connected);
 }

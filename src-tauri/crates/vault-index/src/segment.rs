@@ -76,8 +76,9 @@ fn query_head(query: &str) -> &str {
     &query[..query.floor_char_boundary(MAX_QUERY_BYTES)]
 }
 
-/// Each whitespace-separated term becomes a phrase of its tokens, and every term must match. A
-/// lone Hangul, kana or CJK character matches as a prefix, because it is only indexed inside pairs.
+/// Each whitespace-separated term becomes a phrase of its tokens, and every term must match. A term
+/// that ends in a lone Hangul, kana or CJK character matches as a prefix there, because
+/// inside a longer run that character is only indexed as the start of a pair.
 pub(crate) fn match_expression(query: &str) -> Option<String> {
     let mut phrases = Vec::new();
     for term in query_head(query).split_whitespace().take(MAX_QUERY_TERMS) {
@@ -86,10 +87,12 @@ pub(crate) fn match_expression(query: &str) -> Option<String> {
         if tokens.is_empty() {
             continue;
         }
-        let mut chars = tokens.chars();
-        let lone_paired =
-            matches!((chars.next(), chars.next()), (Some(c), None) if is_paired_script(c));
-        phrases.push(if lone_paired {
+        let mut last_token = tokens.rsplit(' ').next().unwrap_or_default().chars();
+        let ends_in_lone_paired = matches!(
+            (last_token.next(), last_token.next()),
+            (Some(c), None) if is_paired_script(c)
+        );
+        phrases.push(if ends_in_lone_paired {
             format!("\"{tokens}\"*")
         } else {
             format!("\"{tokens}\"")
@@ -137,6 +140,8 @@ mod tests {
             Some("\"온톨 톨로 로지\" AND \"mcp 서버\"")
         );
         assert_eq!(match_expression("값").as_deref(), Some("\"값\"*"));
+        assert_eq!(match_expression("30일").as_deref(), Some("\"30 일\"*"));
+        assert_eq!(match_expression("30일로").as_deref(), Some("\"30 일로\""));
         assert_eq!(match_expression(" \"-- ").as_deref(), None);
     }
 

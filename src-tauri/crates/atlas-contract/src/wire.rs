@@ -22,7 +22,7 @@ pub trait WireOutput: Serialize {}
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not read from a caller",
     label = "no value a caller sends",
-    note = "[R-VAL-2] a text is a `Text<MAX>`; a list or a 64-bit number has a type that states its limit and refuses what is over it",
+    note = "[R-VAL-2] a text is a `Text<MAX>` and a list a `List<T, MAX>`; a 64-bit number has a type that states its limit and refuses what is over it",
     note = "a number is a `u8`, a `u16` or a `u32`: none below zero and none with a fraction is read yet",
     note = "a struct or an enum of ours has `#[wire(input)]`; a folder is an `AskedVault` or an `AskedRepository`"
 )]
@@ -48,6 +48,9 @@ crosses! {
 /// A text of the program itself, such as a failure's code: what a person wrote cannot be one.
 impl WireOutput for &'static str {}
 impl Definite for &'static str {}
+
+/// `null`: an act that was made and has no more to tell. Not `Definite`, so no `Option` holds it.
+impl WireOutput for () {}
 
 impl<T: WireOutput + Definite> WireOutput for Option<T> {}
 impl<T: WireOutput> WireOutput for Vec<T> {}
@@ -91,6 +94,58 @@ impl<const MAX: usize> ts_rs::TS for Text<MAX> {
 
     fn inline(config: &ts_rs::Config) -> String {
         String::inline(config)
+    }
+}
+
+/// A list a caller sends, of at most `MAX` items: a longer one is refused as it is read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct List<T, const MAX: usize>(Vec<T>);
+
+impl<T, const MAX: usize> List<T, MAX> {
+    pub fn into_vec(self) -> Vec<T> {
+        self.0
+    }
+}
+
+impl<'de, T: Deserialize<'de>, const MAX: usize> Deserialize<'de> for List<T, MAX> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let items = Vec::deserialize(deserializer)?;
+        if items.len() > MAX {
+            return Err(D::Error::custom(format!("over {MAX} items")));
+        }
+        Ok(Self(items))
+    }
+}
+
+impl<T: WireInput, const MAX: usize> WireInput for List<T, MAX> {}
+impl<T, const MAX: usize> Definite for List<T, MAX> {}
+
+/// To the page it is an array: the limit is Rust's to hold.
+#[cfg(feature = "typescript")]
+impl<T: ts_rs::TS, const MAX: usize> ts_rs::TS for List<T, MAX> {
+    type WithoutGenerics = Self;
+    type OptionInnerType = Self;
+
+    fn name(config: &ts_rs::Config) -> String {
+        Vec::<T>::name(config)
+    }
+
+    fn inline(config: &ts_rs::Config) -> String {
+        Vec::<T>::inline(config)
+    }
+
+    fn visit_dependencies(visitor: &mut impl ts_rs::TypeVisitor)
+    where
+        Self: 'static,
+    {
+        Vec::<T>::visit_dependencies(visitor);
+    }
+
+    fn visit_generics(visitor: &mut impl ts_rs::TypeVisitor)
+    where
+        Self: 'static,
+    {
+        Vec::<T>::visit_generics(visitor);
     }
 }
 
@@ -175,6 +230,11 @@ impl Moment {
         parse_iso(text)
             .filter(|at| says_its_offset && Self::YEARS.contains(at))
             .map(Self)
+    }
+
+    /// The moment that many milliseconds from 1970, or nothing outside the years RFC 3339 can write.
+    pub fn at_epoch_ms(at_ms: i64) -> Option<Self> {
+        Self::YEARS.contains(&at_ms).then_some(Self(at_ms))
     }
 
     /// The moment `later` than this one, or nothing past the last that can be written.

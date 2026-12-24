@@ -16,6 +16,7 @@ const labels: FirstWordsLabels = {
   missingDefinition: (title) => `def:${title}`,
   missingDomain: (title) => `domain:${title}`,
   missingRelations: (title) => `rel:${title}`,
+  impact: (title) => `impact:${title}`,
   codeChanged: (title, path) => `changed:${title}:${path}`,
   codeGone: (title, path) => `gone:${title}:${path}`,
   mapReview: 'map',
@@ -69,7 +70,7 @@ describe('buildFirstWords', () => {
     expect(chips.map((chip) => chip.text)).toEqual(['documents:7']);
   });
 
-  it('puts the screen slot first with the largest gap of the focused concept', () => {
+  it('asks only about the concept on screen, its blank first, then what a change to it reaches', () => {
     const chips = buildFirstWords(
       {
         nodes: [node({ title: 'pay' }), node({ title: 'refund' })],
@@ -81,10 +82,8 @@ describe('buildFirstWords', () => {
       },
       labels,
     );
-    expect(chips.map((chip) => chip.slot)).toEqual(['screen', 'queue', 'standing']);
-    expect(chips[0].text).toBe('def:pay');
-    expect(chips[1].text).toBe('domain:refund');
-    expect(chips[2].text).toBe('map');
+    expect(chips.map((chip) => chip.slot)).toEqual(['screen', 'screen', 'standing']);
+    expect(chips.map((chip) => chip.text)).toEqual(['def:pay', 'impact:pay', 'map']);
   });
 
   it('creates no screen slot without a focus', () => {
@@ -112,16 +111,16 @@ describe('buildFirstWords', () => {
     expect(chips[0].slot).toBe('standing');
   });
 
-  it('skips in the queue the concept the screen slot already named', () => {
+  it('leads with what a change reaches when the concept on screen lacks nothing', () => {
     const chips = buildFirstWords(
       {
         nodes: [node({ title: 'pay' })],
-        conceptGaps: facts({ 'capabilities/pay': { findings: ['definition-missing'] } }),
+        conceptGaps: facts({ 'capabilities/pay': {} }),
         focusedRef: 'capabilities/pay', documentCount: 0, hasCode: false,
       },
       labels,
     );
-    expect(chips.map((chip) => chip.slot)).toEqual(['screen', 'standing']);
+    expect(chips.map((chip) => chip.text)).toEqual(['impact:pay', 'rel:pay', 'map']);
   });
 
   it('does not name a derived concept without its own document', () => {

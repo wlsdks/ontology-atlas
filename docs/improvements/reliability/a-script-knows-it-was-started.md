@@ -48,10 +48,13 @@ Comparing real paths in each script: right too, but every new script has to reme
 Node 24 still marks `import.meta.main` as early development. Go back to real paths if Node drops it. A
 script that someone starts directly with an old Node, not through pnpm or a hook, still does nothing.
 
+While this waited to land, `main` gained a new script with the old comparison, and another that used a
+helper this had removed. Both were repaired when the two met.
+
 ## Where the idea came from
 
 [Node's description of `import.meta.main`](https://nodejs.org/docs/latest-v24.x/api/esm.html#importmetamain).
 
 ## Commits or pull requests
 
-The commits of branch `fix/scripts-know-they-were-started`.
+`b4af52e489` and `8687306ec1`, first in pull request #5081; in #5112, not merged yet when this was written.

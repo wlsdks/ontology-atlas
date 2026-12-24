@@ -1,6 +1,7 @@
 use crate::lower_hex::lower_hex;
-use crate::vault::read::read_text_without_links;
 use serde_json::Value;
+
+use crate::vault::{GrantedSource, GrantedVault};
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -9,7 +10,7 @@ pub(crate) fn digest(bytes: &[u8]) -> String {
     format!("sha256:{}", lower_hex(&Sha256::digest(bytes)))
 }
 
-pub(crate) fn vault_digest(vault: &Path) -> Result<String, String> {
+pub(crate) fn vault_digest(vault: &GrantedVault) -> Result<String, String> {
     let mut files = Vec::new();
     collect_markdown(vault, vault, 0, &mut files)?;
     files.sort();
@@ -19,7 +20,7 @@ pub(crate) fn vault_digest(vault: &Path) -> Result<String, String> {
     let mut hash = Sha256::new();
     let mut total = 0;
     for path in files {
-        let text = read_text_without_links(vault, &path)?;
+        let text = note_text(vault, &path)?;
         total += text.len();
         if total > 8 * 1024 * 1024 {
             return Err("vault_limit".into());
@@ -29,10 +30,33 @@ pub(crate) fn vault_digest(vault: &Path) -> Result<String, String> {
         hash.update(text.as_bytes());
         hash.update([0]);
     }
-    if let Some(root) = crate::git::find_repo_root(vault)? {
-        hash.update(crate::run_source_git(&root, &["rev-parse", "HEAD"])?);
+    if let Some(head) = head_commit(vault)? {
+        hash.update(head);
     }
     Ok(format!("sha256:{}", lower_hex(&hash.finalize())))
+}
+
+/// The commit the repository around `folder` stands at, `None` outside Git.
+fn head_commit(folder: &Path) -> Result<Option<Vec<u8>>, String> {
+    let unread = |_| "git_unavailable".to_string();
+    let Some(root) = crate::git::find_repo_root(folder).map_err(unread)? else {
+        return Ok(None);
+    };
+    crate::run_source_git(&root, &["rev-parse", "HEAD"])
+        .map(Some)
+        .map_err(unread)
+}
+
+/// One note of the vault. One gone since it was listed changed under the check.
+pub(super) fn note_text(vault: &GrantedVault, path: &Path) -> Result<String, String> {
+    vault.read_text(path).map_err(|code| {
+        match code.as_str() {
+            "source_unavailable" => "changed_during_read",
+            "unsupported_platform" => "unsupported_platform",
+            _ => "vault_unavailable",
+        }
+        .into()
+    })
 }
 pub(super) fn collect_markdown(
     root: &Path,
@@ -55,7 +79,7 @@ pub(super) fn collect_markdown(
         }
         let kind = item.file_type().map_err(|_| "vault_unavailable")?;
         if kind.is_symlink() {
-            return Err("unsafe_path".into());
+            return Err("vault_link".into());
         }
         if kind.is_dir() {
             collect_markdown(root, &item.path(), depth + 1, out)?;
@@ -63,7 +87,7 @@ pub(super) fn collect_markdown(
             out.push(
                 item.path()
                     .strip_prefix(root)
-                    .map_err(|_| "unsafe_path")?
+                    .map_err(|_| "vault_unavailable")?
                     .to_path_buf(),
             );
         }
@@ -197,7 +221,8 @@ fn observe_with_exclusions(
         excluded_roots,
         limits,
     };
-    let handle = crate::confined_files::open_absolute_directory_no_follow(root)?;
+    let handle = crate::confined_files::open_absolute_directory_no_follow(root)
+        .map_err(|_| "source_unavailable")?;
     capture_directory(&handle, Path::new(""), 0, &mut result)?;
     result.entries.sort_by(|a, b| a.path.cmp(&b.path));
     result.files.sort();
@@ -210,8 +235,8 @@ fn observe_with_exclusions(
         hash.update(serde_json::to_vec(entry).map_err(|_| "source_unavailable")?);
         hash.update([0]);
     }
-    if include_git_revision && let Some(repo) = crate::git::find_repo_root(root)? {
-        hash.update(crate::run_source_git(&repo, &["rev-parse", "HEAD"])?);
+    if include_git_revision && let Some(head) = head_commit(root)? {
+        hash.update(head);
     }
     hash.update(serde_json::to_vec(&result.excluded).map_err(|_| "source_unavailable")?);
     hash.update([u8::from(result.limited)]);
@@ -342,7 +367,7 @@ fn capture_directory(
             result.limited = true;
             break;
         }
-        let name_c = std::ffi::CString::new(name.as_bytes()).map_err(|_| "unsafe_path")?;
+        let name_c = std::ffi::CString::new(name.as_bytes()).map_err(|_| "source_unavailable")?;
         let info = crate::directory_handles::entry_facts_at(handle, name_c.as_c_str())
             .map_err(|_| "source_changed_during_read")?;
         let kind = match info.kind {
@@ -442,7 +467,11 @@ fn capture_directory(
     }
     Ok(())
 }
-pub(crate) fn source_witness(root: &Path, source: &SourceObservation, path: &str) -> Value {
+pub(crate) fn source_witness(
+    root: &GrantedSource,
+    source: &SourceObservation,
+    path: &str,
+) -> Value {
     use serde_json::json;
     if !excerpt_source_path(Path::new(path)) {
         return json!({"path":path,"status":"refused","reason":"source_path_refused"});
@@ -453,7 +482,7 @@ pub(crate) fn source_witness(root: &Path, source: &SourceObservation, path: &str
     }
     let captured = entry
         .and_then(|e| e.text.clone())
-        .or_else(|| read_text_without_links(root, Path::new(path)).ok());
+        .or_else(|| root.read_text(Path::new(path)).ok());
     let Some(text) = captured else {
         return json!({"path":path,"status":"refused","reason":"source_bytes_unavailable"});
     };

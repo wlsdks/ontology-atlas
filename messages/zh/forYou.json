@@ -176,6 +176,7 @@
   "askInCard": "在对话的许可卡片上允许或拒绝",
   "askNotWhole": "这里只能允许一条简短的普通命令。请在对话中回答这条命令。",
   "action": {
+    "answerInDocument": "在文档中回答",
     "conversation": "打开对话",
     "workshop": "在工作状态页面中查看",
     "document": "打开文档",
@@ -193,6 +194,11 @@
   "harnessFailed": "无法更改 Harness 提议。请在 Harness 中重试。",
   "calm": "现在没有等你决定的事",
   "calmBody": "智能体留下需要你决定的事时，会立刻出现在这里。",
+  "toReview": {
+    "title": "审阅中有 {count, number} 项待看",
+    "body": "这里没有等你回答的问题。代码变更后需要核对说明的概念都在审阅里。",
+    "open": "打开审阅"
+  },
   "calmFacts": {
     "title": "正在关注的内容",
     "working": "<b>{running}</b> 个 Claude Code 会话在工作，没有停下的",

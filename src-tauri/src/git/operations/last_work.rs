@@ -3,9 +3,9 @@ use std::time::Duration;
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, wire};
 
-use crate::git::asked_vault::AskedVault;
 use crate::git::briefing::last_work::{LastWorkRead, UnreadWork, last_work_of};
 use crate::git::reads::Reads;
+use crate::vault::AskedVault;
 
 pub(crate) struct LastWork;
 

@@ -2,7 +2,7 @@
   "prefix": "Last edited",
   "subjectAgent": "AI agent",
   "subjectHuman": "me",
-  "conflictMessage": "This document changed outside: look before you overwrite it",
+  "conflictMessage": "This document changed outside Atlas. What you see is the new text",
   "age": {
     "justNow": "just now",
     "minutesAgo": "{count}m ago",

@@ -22,6 +22,7 @@ const ARTIFACT_LIMIT: usize = 1_000_000;
 #[cfg(not(unix))]
 const UNAVAILABLE: &str = "meaning transition archival is unavailable on this platform because stable vault identity is not implemented";
 
+use crate::vault::GrantedVault;
 const DIRECTORY: &str = ".ontology-atlas/meaning-transitions";
 const ARTIFACT_DIRECTORY: &str = ".ontology-atlas/meaning-transitions/artifacts";
 
@@ -39,19 +40,24 @@ pub(crate) struct MeaningTransitionRootIdentity {
 pub(crate) fn observe_meaning_transition_root(
     root_path: String,
 ) -> Result<MeaningTransitionRootIdentity, String> {
-    let root = super::canonical_root(&root_path)?;
-    if let Some(reason) = super::vault_root_rejection(&root) {
+    observed(&root_path).map(|(_, identity)| identity)
+}
+
+fn observed(root_path: &str) -> Result<(GrantedVault, MeaningTransitionRootIdentity), String> {
+    let root = GrantedVault::named(root_path)?;
+    if let Some(reason) = crate::vault::vault_root_rejection(&root) {
         return Err(format!("vault root is not eligible: {reason}"));
     }
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
         let metadata = fs::metadata(&root).map_err(|error| error.to_string())?;
-        Ok(MeaningTransitionRootIdentity {
+        let identity = MeaningTransitionRootIdentity {
             canonical_path: root.to_string_lossy().into_owned(),
             device: metadata.dev(),
             inode: metadata.ino(),
-        })
+        };
+        Ok((root, identity))
     }
     #[cfg(not(unix))]
     {
@@ -63,12 +69,12 @@ pub(crate) fn observe_meaning_transition_root(
 fn checked_root(
     root_path: &str,
     expected: &MeaningTransitionRootIdentity,
-) -> Result<std::path::PathBuf, String> {
-    let observed = observe_meaning_transition_root(root_path.to_string())?;
-    if &observed != expected {
+) -> Result<GrantedVault, String> {
+    let (root, identity) = observed(root_path)?;
+    if &identity != expected {
         return Err("selected vault identity changed".into());
     }
-    Ok(std::path::PathBuf::from(observed.canonical_path))
+    Ok(root)
 }
 
 #[cfg(test)]

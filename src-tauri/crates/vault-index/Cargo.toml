@@ -30,8 +30,8 @@ miniz_oxide = "0.9.1"
 icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 
 [target.'cfg(unix)'.dependencies]
-# `statfs`, which names the file system a vault sits on; the app already links 0.2, and a caret
-# requirement unifies with it.
+# `mmap` of the vectors file, and the benchmark's memory figures; the app already links 0.2, and a
+# caret requirement unifies with it.
 libc = "0.2.186"
 
 [target.'cfg(windows)'.dependencies]

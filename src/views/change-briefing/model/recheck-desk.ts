@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
-import type { ListedPart } from '@/shared/lib/git/tauri-recheck';
+import type { ChangeSince, ListedPart } from '@/shared/lib/git/tauri-recheck';
 import type { RecheckRow } from './recheck';
 import type { ChangesBehind, TierName } from './recheck-triage';
 import type { SavedMeanwhile, SettledPress } from './recheck-settle';
@@ -28,6 +28,8 @@ export interface ScopedPress extends SettledPress, SavedMeanwhile {
 /** What the last press or Undo from a row or group could not do. */
 export type BoardNotice =
   | { kind: 'edited'; keys: string[]; unread: string[] }
+  /** Its document holds an edit Git has not committed, or takes no mark. */
+  | { kind: 'uncommitted' | 'unmarkable'; name: string }
   /** Told on the row itself, which may stand under another change by then. */
   | { kind: 'code-moved'; name: string }
   /** What is behind the row was read by the press itself, so it marked nothing. */
@@ -57,6 +59,8 @@ export interface DeskState {
 
 export interface StandingRow extends ChangesBehind {
   part: ListedPart;
+  /** Every change behind the part, newest first; `null` when Git could not say. */
+  commits: readonly ChangeSince[] | null;
 }
 
 export interface RecheckDesk {

@@ -2,8 +2,9 @@
 /**
  * What main's own runs say about its health, the lines `pnpm pr:land` prints as warnings: a red or
  * stale whole browser run with its failing specs, a red post-merge ACP registry check, a red
- * post-merge Checks run. Those lines reached only a landing log, so a red whole run
- * went unread until a release needed a green one.
+ * post-merge Checks or Rust run, and a red or missing whole Rust run with what merged since the last
+ * green one. Those lines reached only a landing log, so a red whole run went unread until a release
+ * needed a green one.
  *
  * `pnpm main:health` prints them. `--session-start` is the SessionStart hooks' form: the answer is
  * kept for an hour in the repository's shared Git folder, so parallel sessions ask GitHub once; all
@@ -29,7 +30,7 @@ export function sessionStartText(warnings) {
     '',
     ...warnings.map((warning) => `- ${warning}`),
     '',
-    'A red whole browser run blocks the next stable release; fix or quarantine its specs before new work piles onto them.',
+    'A red whole browser or Rust run blocks the next release; repair it before new work piles onto it.',
     '',
   ].join('\n');
 }
@@ -98,7 +99,7 @@ if (import.meta.main) {
     sessionStart();
   } else {
     const warnings = readWarnings();
-    console.log(warnings.length === 0 ? "main's whole browser run and post-merge runs are green and current." : warnings.map((warning) => `- ${warning}`).join('\n'));
+    console.log(warnings.length === 0 ? "main's whole browser run, whole Rust run and post-merge runs are green and current." : warnings.map((warning) => `- ${warning}`).join('\n'));
     process.exitCode = warnings.length === 0 ? 0 : 1;
   }
 }

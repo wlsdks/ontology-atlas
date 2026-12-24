@@ -74,7 +74,7 @@ export function DocumentPanel({
   /** Picking the other end of a way from this document. */
   findingWay?: boolean;
   /** Writes the document's description; absent outside the app. A failed write rejects, so the words stay. */
-  onDescribe?: (text: string) => Promise<void>;
+  onDescribe?: (text: string, shown: string) => Promise<void>;
   /** Why the description cannot be written, nor the document removed, now, or `null`. */
   writeBlocked?: string | null;
   /**
