@@ -4,7 +4,7 @@ use act_door::{Became, Cleared, EffectOf, LineFollows, OfferOf, Performs, Record
 use atlas_contract::{Act, Budget, Halt, Operation, wire};
 
 use crate::work_status::asked_repository::AskedRepository;
-use crate::work_status::build_output::{BuildOutputStep, ClearedFolder, Folder, NotCleared};
+use crate::work_status::build_output::{BuildOutputStep, ClearedFolder, Folder, FolderNotCleared};
 use crate::work_status::running::Running;
 
 pub(crate) struct BuildOutputClear;
@@ -25,7 +25,7 @@ impl Act for BuildOutputClear {
     /// The button says it all.
     type Shown = ();
     type Did = ClearedFolder;
-    type Failure = NotCleared;
+    type Failure = FolderNotCleared;
 }
 
 #[expect(
@@ -34,7 +34,7 @@ impl Act for BuildOutputClear {
 )]
 fn clear<Line>(
     cleared: Cleared<'_, Folder, SystemTime, Line>,
-) -> Became<ClearedFolder, NotCleared> {
+) -> Became<ClearedFolder, FolderNotCleared> {
     cleared.target().clear(*cleared.seen())
 }
 
@@ -53,11 +53,11 @@ impl Performs<BuildOutputClear> for Running {
         budget: &Budget,
     ) -> OfferOf<BuildOutputClear, Self> {
         let root = input.repository_path.granted();
-        let root = root.map_err(|_| Halt::Refused(NotCleared::NotOffered))?;
+        let root = root.map_err(|_| Halt::Refused(FolderNotCleared::NotOffered))?;
         self.build_output.offer(&root, input.step, budget)
     }
 
-    fn look(&self, folder: &Folder) -> Result<SystemTime, NotCleared> {
+    fn look(&self, folder: &Folder) -> Result<SystemTime, FolderNotCleared> {
         folder.look()
     }
 
@@ -68,16 +68,12 @@ impl Performs<BuildOutputClear> for Running {
     fn perform(
         &self,
         cleared: Cleared<'_, Folder, SystemTime>,
-    ) -> Became<ClearedFolder, NotCleared> {
+    ) -> Became<ClearedFolder, FolderNotCleared> {
         clear(cleared)
     }
 
     fn word(did: &ClearedFolder) -> &'static str {
-        if did.is_cut_short() {
-            "cut-short"
-        } else {
-            "done"
-        }
+        did.word()
     }
 
     fn recorded_after(did: &ClearedFolder) -> Record {

@@ -219,7 +219,7 @@ describe('a scaffold that fails', () => {
 describe('what the scaffold refuses', () => {
   const { root } = planted();
   for (const [what, change, says] of [
-    ['an act', { kind: 'act' }, /S10 brings/],
+    ['an act', { kind: 'act' }, /build_output_clear\.rs/],
     ['a kind there is none of', { kind: 'topic' }, /--kind must be query/],
     ['a verb first', { name: 'read_shelf_notes' }, /`shelf_notes`, not/],
     ['one word', { name: 'notes' }, /two words or more/],

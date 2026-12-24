@@ -15,8 +15,8 @@ pub(super) trait Computer: Send + Sync {
         should_stop: &dyn Fn() -> bool,
     ) -> io::Result<Option<Vec<u64>>>;
     fn processes(&self) -> &dyn Processes;
-    /// Runs `work` behind everything else that runs.
-    fn in_the_background(&self, work: &mut dyn FnMut());
+    /// Runs `work` on each of so many threads, behind what a person waits for, until all are done.
+    fn on_utility_threads(&self, threads: usize, work: &(dyn Fn() + Sync));
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -52,7 +52,7 @@ impl<P: Processes + Send + Sync> Computer for ThisMac<P> {
         &self.0
     }
 
-    fn in_the_background(&self, work: &mut dyn FnMut()) {
-        machine_calls::disk::in_the_background(work);
+    fn on_utility_threads(&self, threads: usize, work: &(dyn Fn() + Sync)) {
+        machine_calls::disk::on_utility_threads(threads, work);
     }
 }

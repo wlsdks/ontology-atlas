@@ -1,6 +1,6 @@
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, PoisonError};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use atlas_contract::{Budget, ByteSize};
@@ -12,6 +12,8 @@ use super::{BuildOutput, BuildOutputFigure, this_moment};
 
 /// A figure nobody asks after for this long is given up: it reads every file of every build.
 const ASKED_WITHIN: Duration = Duration::from_secs(15);
+/// 14 `target` folders with 1.5 million files, warm, at load 4: 32 s one at a time, 8 s four at once.
+const READS_AT_ONCE: usize = 4;
 const GIT: Duration = Duration::from_mins(2);
 
 /// The mark that ends one reading.
@@ -52,22 +54,21 @@ impl BuildOutput {
             let Some(computer) = this.0.computer.clone() else {
                 return;
             };
-            computer.in_the_background(&mut || {
-                let reading = Reading {
-                    of: &this,
-                    given_up: Arc::clone(&given_up),
-                };
-                let one = &this.0.reads_one;
-                let _one = one.lock().unwrap_or_else(PoisonError::into_inner);
-                let figure = figure_of(&root, &*computer, &|| this.is_given_up(&given_up));
-                let mut now = this.now();
-                // Asked with the lock held: a clear that began meanwhile made the figure untrue.
-                if figure.is_some() && !given_up.load(Ordering::Relaxed) {
-                    now.repositories.entry(root.clone()).or_default().figure = figure;
-                }
-                drop(now);
-                drop(reading);
-            });
+            let reading = Reading {
+                of: &this,
+                given_up: Arc::clone(&given_up),
+            };
+            let one = &this.0.reads_one;
+            let _one = one.lock().unwrap_or_else(PoisonError::into_inner);
+            let should_stop = || this.is_given_up(&given_up);
+            let figure = figure_of(&root, &*computer, READS_AT_ONCE, &should_stop);
+            let mut now = this.now();
+            // Asked with the lock held: a clear that began meanwhile made the figure untrue.
+            if figure.is_some() && !given_up.load(Ordering::Relaxed) {
+                now.repositories.entry(root).or_default().figure = figure;
+            }
+            drop(now);
+            drop(reading);
         });
     }
 
@@ -79,34 +80,51 @@ impl BuildOutput {
     }
 }
 
-/// `None` when it was stopped, or Git took too long.
-fn figure_of(
+/// `None` when it was stopped, or Git took too long. The same whatever `threads` is: a file with names in
+/// two folders is counted in neither.
+pub(super) fn figure_of(
     root: &Path,
     computer: &dyn Computer,
-    should_stop: &dyn Fn() -> bool,
+    threads: usize,
+    should_stop: &(dyn Fn() -> bool + Sync),
 ) -> Option<BuildOutputFigure> {
     let budget = Budget::of(GIT);
     let surroundings = Surroundings::of(root, computer);
-    let mut candidates = Vec::new();
+    let mut quiet = Vec::new();
     let mut has_output = false;
     for worktree in surroundings.worktrees() {
+        if should_stop() {
+            return None;
+        }
         for place in places_of(worktree, &budget).ok()? {
             has_output = true;
-            if should_stop() {
-                return None;
-            }
             // What is unused long enough for the first step may be for the second.
             let checked = surroundings.check(&place, Step::Incremental, computer);
-            let Ok(last_used) = checked else {
-                continue;
-            };
-            let sizes = Sizes::of(&place, Step::WholeProfile, computer, should_stop);
-            // One that cannot be read, or that spans two volumes, is not cleared either.
-            if let Ok(sizes) = sizes {
-                candidates.push(sizes?.candidate(place, last_used));
-            }
+            quiet.extend(checked.ok().map(|last_used| (place, last_used)));
         }
     }
+    let candidates = Mutex::new(Vec::new());
+    let was_stopped = AtomicBool::new(false);
+    let next = AtomicUsize::new(0);
+    computer.on_utility_threads(threads.min(quiet.len()), &|| {
+        while let Some((place, last_used)) = quiet.get(next.fetch_add(1, Ordering::Relaxed)) {
+            match Sizes::of(place, Step::WholeProfile, computer, should_stop) {
+                Ok(Some(sizes)) => {
+                    let candidate = sizes.candidate(place.clone(), *last_used);
+                    let mut all = candidates.lock().unwrap_or_else(PoisonError::into_inner);
+                    all.push(candidate);
+                }
+                Ok(None) => return was_stopped.store(true, Ordering::Relaxed),
+                // One that cannot be read, or that spans two volumes, is not cleared either.
+                Err(_) => {}
+            }
+        }
+    });
+    if was_stopped.into_inner() {
+        return None;
+    }
+    let candidates = candidates.into_inner();
+    let candidates = candidates.unwrap_or_else(PoisonError::into_inner);
     let now = SystemTime::now();
     let returned = |step| {
         let folders = clearable(step, &candidates, now).map(|clear| clear.returned);

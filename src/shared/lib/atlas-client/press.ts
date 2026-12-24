@@ -1,6 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
-
-import { replyOf, type ActName, type Failed, type Operations, type Reply, type Sent, type SharedCode } from './call';
+import { sendAct, type ActName, type Failed, type Operations, type Reply, type Sent, type SharedCode } from './call';
 
 /** What an act's domain or the door refuses a target with. */
 type ActCode<Name extends ActName> = Operations[Name]['code'] | SharedCode;
@@ -23,7 +21,7 @@ export type ActAsk<Name extends ActName> = { ask: 'offer'; input: Operations[Nam
  * between. It answers once the last target ended; a target that was left alone fails nothing else.
  */
 export async function pressAtOnce<Name extends ActName>(name: Name, input: Sent<Operations[Name]['input']>): Promise<Reply<Ended<Name>[], ActCode<Name>>> {
-  const offer = await replyOf<Offer<Name>, Operations[Name]['code']>(invoke(name, { ask: 'offer', input }));
+  const offer = await sendAct<Offer<Name>, Operations[Name]['code']>(name, { ask: 'offer', input });
   if (offer.kind === 'failed') return offer;
-  return replyOf<Ended<Name>[], Operations[Name]['code']>(invoke(name, { ask: 'press', id: offer.value.id }));
+  return sendAct<Ended<Name>[], Operations[Name]['code']>(name, { ask: 'press', id: offer.value.id });
 }

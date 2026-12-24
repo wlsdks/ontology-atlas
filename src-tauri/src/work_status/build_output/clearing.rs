@@ -15,8 +15,8 @@ use super::computer::Computer;
 use super::find::{Place, Surroundings, checked_again, places_of};
 use super::measuring::Sizes;
 use super::{
-    BuildOutput, BuildOutputClearing, BuildOutputStep, ClearEnding, ClearPhase, ClearedFolder,
-    ClearingStep, LastBuildOutputClear, NotCleared, this_moment,
+    BuildOutput, BuildOutputClearing, BuildOutputStep, ClearEnding, ClearPhase, ClearedExtent,
+    ClearedFolder, ClearingStep, FolderNotCleared, LastBuildOutputClear, this_moment,
 };
 
 /// Of `Cargo.lock` and Cargo's note about the compiler: the largest seen are under a tenth of it.
@@ -75,12 +75,12 @@ impl BuildOutput {
         root: &Path,
         step: BuildOutputStep,
         budget: &Budget,
-    ) -> Result<Folders, Halt<NotCleared>> {
-        let not_offered = Halt::Refused(NotCleared::NotOffered);
+    ) -> Result<Folders, Halt<FolderNotCleared>> {
+        let not_offered = Halt::Refused(FolderNotCleared::NotOffered);
         let computer = self.0.computer.clone().ok_or(not_offered)?;
         let volume = computer.volume(root);
         if !volume.is_ok_and(|volume| volume.is_local_apfs) {
-            return Err(Halt::Refused(NotCleared::NotOffered));
+            return Err(Halt::Refused(FolderNotCleared::NotOffered));
         }
         let step = Step::from(step);
         let surroundings = Surroundings::of(root, &*computer);
@@ -99,7 +99,7 @@ impl BuildOutput {
         }
         if found.is_empty() {
             self.told_as_ended(root, ClearEnding::NothingToClear);
-            return Err(Halt::Refused(NotCleared::NothingToClear));
+            return Err(Halt::Refused(FolderNotCleared::NothingToClear));
         }
         found.sort_by_key(|(_, last_used)| *last_used);
         let press = Arc::new(Press {
@@ -131,22 +131,22 @@ impl BuildOutput {
 
 impl Folder {
     /// Repeats every check of the rule, and says when the folder was last used.
-    pub(crate) fn look(&self) -> Result<SystemTime, NotCleared> {
+    pub(crate) fn look(&self) -> Result<SystemTime, FolderNotCleared> {
         self.press.begin();
         if self.press.of.phase() != Some(ClearPhase::Clearing) {
-            return Err(NotCleared::Stopped);
+            return Err(FolderNotCleared::Stopped);
         }
         self.check()
     }
 
-    fn check(&self) -> Result<SystemTime, NotCleared> {
+    fn check(&self) -> Result<SystemTime, FolderNotCleared> {
         let Press {
             root,
             step,
             computer,
             ..
         } = &*self.press;
-        checked_again(root, &self.place, *step, &**computer).map_err(|_| NotCleared::Stays)
+        checked_again(root, &self.place, *step, &**computer).map_err(|_| FolderNotCleared::Stays)
     }
 
     /// No path, and no name of a repository or a branch.
@@ -166,10 +166,16 @@ impl Folder {
             .number("unused-min", unused.unwrap_or_default().as_secs() / 60);
         let below = place.profile.strip_prefix(place.target()).ok();
         let platform = below.and_then(Path::parent);
-        record = match platform.filter(|platform| platform.file_name().is_some()) {
-            Some(platform) => record.place("platform", platform),
-            None => record.name("platform", "host"),
-        };
+        let platform = platform.and_then(Path::to_str).unwrap_or("?");
+        record = record.name(
+            "platform",
+            match platform {
+                "" => "host",
+                named if is_platform(named) => named,
+                // A name the person gave: `CARGO_TARGET_DIR=target/acme` ends up here.
+                _ => "other",
+            },
+        );
         if let Some(free) = self.press.free() {
             record = record.number("free-bytes", free);
         }
@@ -186,20 +192,20 @@ impl Folder {
 
     /// Deletes what the step names, with Cargo's locks held. A folder that a build or a program took
     /// since the look stays.
-    pub(crate) fn clear(&self, seen: SystemTime) -> Became<ClearedFolder, NotCleared> {
+    pub(crate) fn clear(&self, seen: SystemTime) -> Became<ClearedFolder, FolderNotCleared> {
         match self.cleared(seen) {
-            Ok((end, returned)) => {
+            Ok((extent, returned)) => {
                 self.press.count(|tally| {
                     tally.cleared += 1;
                     tally.returned = tally.returned.saturating_add(returned);
                 });
                 Became::Done(ClearedFolder {
                     free_bytes: self.press.free().map(ByteSize::of),
-                    is_cut_short: end == ClearEnd::Stopped,
+                    extent,
                 })
             }
             Err(refused) => {
-                if refused == NotCleared::DeleteFailed {
+                if refused == FolderNotCleared::DeleteFailed {
                     self.press.count(|tally| tally.failed += 1);
                 }
                 Became::NotDone(refused)
@@ -207,22 +213,30 @@ impl Folder {
         }
     }
 
-    fn cleared(&self, seen: SystemTime) -> Result<(ClearEnd, u64), NotCleared> {
+    /// Bytes the disk gains when the step's folders go now.
+    fn returned_by(&self, should_stop: &dyn Fn() -> bool) -> Option<u64> {
+        let folders = self.place.parts(self.press.step);
+        let sizes = self.press.computer.held_alone(&folders, should_stop);
+        sizes.ok()??.last().copied()
+    }
+
+    fn cleared(&self, seen: SystemTime) -> Result<(ClearedExtent, u64), FolderNotCleared> {
         let Press {
             of, computer, step, ..
         } = &*self.press;
         let should_stop = || of.is_quitting();
         // Before the locks: it reads every file, and a build waits for them.
         let sizes = Sizes::of(&self.place, *step, &**computer, &should_stop)
-            .map_err(|_| NotCleared::DeleteFailed)?
-            .ok_or(NotCleared::Stopped)?;
+            .map_err(|_| FolderNotCleared::DeleteFailed)?
+            .ok_or(FolderNotCleared::Stopped)?;
         let held = HeldProfile::hold(&self.place.profile).map_err(|refused| told(&refused))?;
         // A build that ended meanwhile let go of its locks, and its program may run now.
         if self.check()? != seen {
-            return Err(NotCleared::Stays);
+            return Err(FolderNotCleared::Stays);
         }
         let candidates = [sizes.candidate(self.place.clone(), seen)];
-        let clear = next_of(*step, &candidates, SystemTime::now()).ok_or(NotCleared::Stays)?;
+        let clear =
+            next_of(*step, &candidates, SystemTime::now()).ok_or(FolderNotCleared::Stays)?;
         let step = match step {
             Step::Incremental => ClearStep::Incremental { last_used: seen },
             Step::WholeProfile => ClearStep::WholeProfile,
@@ -230,17 +244,26 @@ impl Folder {
         let end = held
             .clear(step, &should_stop)
             .map_err(|refused| told(&refused))?;
-        Ok((end, clear.returned))
+        let extent = match end {
+            ClearEnd::Done => ClearedExtent::Whole,
+            ClearEnd::Stopped => ClearedExtent::CutShort,
+            ClearEnd::Partly => ClearedExtent::Partly,
+        };
+        let left = match extent {
+            ClearedExtent::Whole => 0,
+            _ => self.returned_by(&should_stop).unwrap_or(clear.returned),
+        };
+        Ok((extent, clear.returned.saturating_sub(left)))
     }
 }
 
-fn told(refused: &HeldProfileError) -> NotCleared {
+fn told(refused: &HeldProfileError) -> FolderNotCleared {
     match refused {
         HeldProfileError::NoLockFile
         | HeldProfileError::HeldByBuild
-        | HeldProfileError::Replaced(_) => NotCleared::Stays,
-        HeldProfileError::StorageFull | HeldProfileError::Io(_) => NotCleared::DeleteFailed,
-        HeldProfileError::NotOffered => NotCleared::NotOffered,
+        | HeldProfileError::Replaced(_) => FolderNotCleared::Stays,
+        HeldProfileError::StorageFull | HeldProfileError::Io(_) => FolderNotCleared::DeleteFailed,
+        HeldProfileError::NotOffered => FolderNotCleared::NotOffered,
     }
 }
 
@@ -367,6 +390,56 @@ impl Ends {
             self.of.measure(&self.root);
         }
     }
+}
+
+/// Whether each word of `name` is one that Rust builds its platform names of, `aarch64-apple-darwin`.
+fn is_platform(name: &str) -> bool {
+    const PROCESSORS: [&str; 14] = [
+        "aarch64",
+        "arm",
+        "arm64e",
+        "armv7",
+        "i586",
+        "i686",
+        "riscv32imac",
+        "riscv64gc",
+        "thumbv6m",
+        "thumbv7em",
+        "wasm32",
+        "wasm32v1",
+        "x86_64",
+        "x86_64h",
+    ];
+    const OTHERS: [&str; 22] = [
+        "android",
+        "androideabi",
+        "apple",
+        "darwin",
+        "eabi",
+        "eabihf",
+        "gnu",
+        "gnueabihf",
+        "ios",
+        "linux",
+        "macabi",
+        "msvc",
+        "musl",
+        "none",
+        "pc",
+        "sim",
+        "unknown",
+        "wasip1",
+        "wasip2",
+        "windows",
+        "elf",
+        "freebsd",
+    ];
+    let mut words = name.split('-');
+    words
+        .next()
+        .is_some_and(|first| PROCESSORS.contains(&first))
+        && words.all(|word| OTHERS.contains(&word))
+        && name.contains('-')
 }
 
 fn read_note(path: &Path) -> Option<Vec<u8>> {

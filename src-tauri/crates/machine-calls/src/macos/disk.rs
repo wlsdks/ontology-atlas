@@ -54,24 +54,21 @@ pub fn held_alone(
     Ok(Some(so_far))
 }
 
-/// Runs `work` as macOS runs what nobody waits for: its reads and its turns on the processor come after
-/// everyone else's.
-pub fn in_the_background<T>(work: impl FnOnce() -> T) -> T {
-    struct Background;
-    impl Drop for Background {
-        fn drop(&mut self) {
-            set_background(0);
+/// Runs `work` on each of `threads` threads at the utility quality of service, behind what a person waits
+/// for, and returns once all are done. A thread keeps that quality for its whole life, so they are made for
+/// this and end with it.
+pub fn on_utility_threads(threads: usize, work: &(dyn Fn() + Sync)) {
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(|| {
+                let utility = libc::qos_class_t::QOS_CLASS_UTILITY;
+                // SAFETY: it takes a class and a number and touches this thread alone. Where it fails, the
+                // work runs at the usual quality.
+                unsafe { libc::pthread_set_qos_class_self_np(utility, 0) };
+                work();
+            });
         }
-    }
-    set_background(libc::PRIO_DARWIN_BG);
-    let _until_it_ends = Background;
-    work()
-}
-
-fn set_background(priority: libc::c_int) {
-    // SAFETY: it takes three integers and touches this thread's own priority alone. Where it fails, the
-    // work runs at the usual one.
-    unsafe { libc::setpriority(libc::PRIO_DARWIN_THREAD, 0, priority) };
+    });
 }
 
 const FOLDER: OFlags = OFlags::RDONLY
@@ -340,9 +337,24 @@ mod tests {
     }
 
     #[test]
-    fn what_runs_in_the_background_leaves_its_thread_as_it_was() {
-        // SAFETY: it reads this thread's own priority.
-        let now = || unsafe { libc::getpriority(libc::PRIO_DARWIN_THREAD, 0) };
-        assert_eq!((in_the_background(now), now()), (1, 0));
+    fn work_runs_on_as_many_threads_as_asked_and_leaves_its_caller_as_it_was() {
+        let class = || {
+            let mut class = libc::qos_class_t::QOS_CLASS_UNSPECIFIED;
+            // SAFETY: it reads this thread's own class into the place given.
+            unsafe {
+                libc::pthread_get_qos_class_np(
+                    libc::pthread_self(),
+                    &raw mut class,
+                    std::ptr::null_mut(),
+                )
+            };
+            class as u32
+        };
+        let before = class();
+        let seen = std::sync::Mutex::new(Vec::new());
+        on_utility_threads(4, &|| seen.lock().unwrap().push(class()));
+        let utility = libc::qos_class_t::QOS_CLASS_UTILITY as u32;
+        assert_eq!(*seen.lock().unwrap(), [utility; 4]);
+        assert_eq!(class(), before);
     }
 }

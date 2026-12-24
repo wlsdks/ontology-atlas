@@ -192,7 +192,8 @@ export type BuildOutputFigure = { incrementalBytes: ByteSize,
  */
 wholeProfileBytes: ByteSize,
 /**
- * False where Cargo built in no worktree of the repository.
+ * False where no worktree has a `target` Cargo built in; output that `CARGO_TARGET_DIR` puts
+ * elsewhere is not looked for.
  */
 hasOutput: boolean, readAt: Moment, };
 
@@ -260,17 +261,18 @@ gainedBytes: ByteSize, } | { "kind": "free-space-did-not-grow" } | { "kind": "no
 export type ClearPhase = "clearing" | "stopping" | "awaiting-space";
 
 /**
+ * How much of a folder's build parts went. What is left is built upon.
+ */
+export type ClearedExtent = "whole" | "cut-short" | "partly";
+
+/**
  * One folder that was cleared.
  */
 export type ClearedFolder = {
 /**
  * Free space right after it; `null` where the disk did not say.
  */
-freeBytes: ByteSize | null,
-/**
- * Atlas quit before the whole folder was gone.
- */
-isCutShort: boolean, };
+freeBytes: ByteSize | null, extent: ClearedExtent, };
 
 /**
  * A [`BuildOutputStep`], as the page is told it.

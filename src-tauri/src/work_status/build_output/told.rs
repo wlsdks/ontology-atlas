@@ -54,7 +54,8 @@ pub(crate) struct BuildOutputFigure {
     pub(super) incremental_bytes: ByteSize,
     /// `incremental` among it.
     pub(super) whole_profile_bytes: ByteSize,
-    /// False where Cargo built in no worktree of the repository.
+    /// False where no worktree has a `target` Cargo built in; output that `CARGO_TARGET_DIR` puts
+    /// elsewhere is not looked for.
     pub(super) has_output: bool,
     pub(super) read_at: Moment,
 }
@@ -115,13 +116,28 @@ pub(crate) enum ClearEnding {
 pub(crate) struct ClearedFolder {
     /// Free space right after it; `null` where the disk did not say.
     pub(super) free_bytes: Option<ByteSize>,
-    /// Atlas quit before the whole folder was gone.
-    pub(super) is_cut_short: bool,
+    pub(super) extent: ClearedExtent,
+}
+
+/// How much of a folder's build parts went. What is left is built upon.
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ClearedExtent {
+    Whole,
+    /// Atlas quit before the rest.
+    CutShort,
+    /// Something in it could not be deleted.
+    Partly,
 }
 
 impl ClearedFolder {
-    pub(crate) fn is_cut_short(&self) -> bool {
-        self.is_cut_short
+    /// The act log's word.
+    pub(crate) fn word(&self) -> &'static str {
+        match self.extent {
+            ClearedExtent::Whole => "done",
+            ClearedExtent::CutShort => "cut-short",
+            ClearedExtent::Partly => "partly",
+        }
     }
 
     pub(crate) fn recorded(&self) -> Record {
@@ -134,7 +150,7 @@ impl ClearedFolder {
 
 /// Why nothing, or one folder, was not cleared. A folder that stays never ends the press.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum NotCleared {
+pub(crate) enum FolderNotCleared {
     /// The repository could not be read, or clearing is not offered for it.
     NotOffered,
     /// No folder qualifies now.
@@ -143,12 +159,12 @@ pub(crate) enum NotCleared {
     Stays,
     /// The person stopped before its turn.
     Stopped,
-    /// The folder could not be read or deleted.
+    /// The folder could not be read, or nothing in it could be deleted.
     DeleteFailed,
 }
 
 #[lists_codes]
-impl FailureCode for NotCleared {
+impl FailureCode for FolderNotCleared {
     fn code(&self) -> &'static str {
         match self {
             Self::NotOffered => "build-output-not-offered",

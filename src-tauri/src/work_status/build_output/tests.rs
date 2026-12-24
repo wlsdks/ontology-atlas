@@ -22,6 +22,7 @@ use tauri::Manager;
 
 use super::BuildOutput;
 use super::computer::Computer;
+use super::measuring::figure_of;
 use crate::test_folder::TestFolder;
 use crate::transports::page::catalogue_of;
 use crate::transports::page::tests::MINT;
@@ -106,8 +107,8 @@ impl Computer for StandIn {
         &self.processes
     }
 
-    fn in_the_background(&self, work: &mut dyn FnMut()) {
-        work();
+    fn on_utility_threads(&self, threads: usize, work: &(dyn Fn() + Sync)) {
+        machine_calls::disk::on_utility_threads(threads, work);
     }
 }
 
@@ -389,7 +390,7 @@ type Obstacle = fn(&Ground, &Path) -> Option<File>;
 const OBSTACLES: [(&str, Obstacle); 9] = [
     ("a build holds its lock", |_, profile| {
         let lock = File::open(profile.join(".cargo-lock")).unwrap();
-        lock.lock().unwrap();
+        lock.try_lock().unwrap();
         Some(lock)
     }),
     ("a program from inside runs", |ground, profile| {
@@ -418,6 +419,12 @@ const OBSTACLES: [(&str, Obstacle); 9] = [
         let elsewhere = ground.folder.join("elsewhere");
         fs::rename(profile, &elsewhere).unwrap();
         std::os::unix::fs::symlink(&elsewhere, profile).unwrap();
+        // As old as what it stands for, so that its time does not give it away.
+        let aged = Command::new("touch")
+            .args(["-h", "-t", "202001010000"])
+            .arg(profile)
+            .status();
+        assert!(aged.unwrap().success());
         None
     }),
     ("another volume is mounted there", |ground, profile| {
@@ -503,6 +510,45 @@ fn a_folder_taken_between_the_look_and_the_locks_stays() {
     }
 }
 
+/// Git's own answer goes by the letters, and the disk does not: one folder has both names.
+#[test]
+fn a_target_with_a_file_tracked_under_another_spelling_of_its_folder_stays() {
+    // The second is one word in both, composed on the disk and decomposed for Git.
+    for (on_disk, in_git) in [("Pkg", "pkg"), ("caf\u{e9}", "cafe\u{301}")] {
+        let desk = desk();
+        let main = desk.main();
+        let package = main.join(on_disk);
+        fs::create_dir(&package).unwrap();
+        fs::write(package.join("Cargo.toml"), "[package]\n").unwrap();
+        git(&main, &["add", "."]);
+        built(&package.join("target/debug"), 3 * HOUR);
+        assert_eq!(
+            desk.offer("incremental").unwrap()["act"],
+            "build_output_clear"
+        );
+
+        let empty = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391";
+        git(&main, &["hash-object", "-w", "/dev/null"]);
+        let entry = format!("100644,{empty},{in_git}/target/debug/incremental/notes.md");
+        git(
+            &main,
+            &[
+                "-c",
+                "core.precomposeunicode=false",
+                "update-index",
+                "--add",
+                "--cacheinfo",
+                &entry,
+            ],
+        );
+        let refused = desk.offer("incremental").unwrap_err();
+        assert_eq!(
+            refused["code"], "build-output-nothing-to-clear",
+            "{on_disk}"
+        );
+    }
+}
+
 /// The folder of a worktree Git listed at the offer, by now a repository of its own.
 #[test]
 fn a_folder_of_a_worktree_git_no_longer_lists_stays() {
@@ -514,6 +560,98 @@ fn a_folder_of_a_worktree_git_no_longer_lists_stays() {
     git(&desk.other(), &["add", "."]);
     assert_eq!(end_of(&desk.press(&offer)[0]), STAYS);
     assert!(other.join("incremental").exists());
+}
+
+/// Not used just now, and yet not as it was.
+#[test]
+fn a_folder_that_became_another_since_it_was_seen_stays() {
+    for is_after_the_look in [false, true] {
+        let desk = desk();
+        let main = built(&desk.main().join("target/debug"), 3 * HOUR);
+        let offer = desk.offer("incremental").unwrap();
+        if is_after_the_look {
+            let profile = main.clone();
+            *desk.computer.at_size.lock().unwrap() = Some(Box::new(move |_| {
+                age(&profile, 2 * HOUR);
+            }));
+        } else {
+            age(&main, 2 * HOUR);
+        }
+        let end = end_of(&desk.press(&offer)[0]);
+        *desk.computer.at_size.lock().unwrap() = None;
+        let expected = if is_after_the_look {
+            STAYS
+        } else {
+            "target-changed"
+        };
+        assert_eq!(end, expected);
+        assert!(main.join("incremental").exists());
+    }
+}
+
+/// Each is all that some build moved: `deps` with Cargo 1.95 and the piece's `fingerprint` with 1.100,
+/// after an edit and without `incremental`.
+#[test]
+fn a_folder_compiled_in_just_now_stays_whichever_folder_tells() {
+    for written in [
+        "deps",
+        ".fingerprint/app-1",
+        "build/app/1/fingerprint",
+        "build",
+        "incremental",
+        "incremental/app-1",
+    ] {
+        let desk = desk();
+        let profile = built(&desk.main().join("target/debug"), 3 * HOUR);
+        fs::create_dir_all(profile.join(written)).unwrap();
+        age(&profile, 3 * HOUR);
+        let folder = File::open(profile.join(written)).unwrap();
+        folder.set_modified(SystemTime::now()).unwrap();
+        let refused = desk.offer("whole-profile").unwrap_err();
+        assert_eq!(
+            refused["code"], "build-output-nothing-to-clear",
+            "{written}"
+        );
+        let figure = &desk.at_rest(true)["figure"];
+        assert_eq!(figure["wholeProfileBytes"], 0, "{written}");
+    }
+}
+
+/// The Cargo of this computer, asked the way that moves the least.
+#[test]
+fn a_real_build_after_an_edit_is_seen() {
+    let desk = desk();
+    let main = desk.main();
+    let manifest = "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2024\"\n";
+    fs::write(main.join("Cargo.toml"), manifest).unwrap();
+    fs::create_dir(main.join("src")).unwrap();
+    let check = |source: &str| {
+        fs::write(main.join("src/lib.rs"), source).unwrap();
+        let ran = Command::new("cargo")
+            .args(["check", "--offline", "--quiet"])
+            .env("CARGO_INCREMENTAL", "0")
+            .env_remove("CARGO_TARGET_DIR")
+            .current_dir(&main)
+            .output()
+            .unwrap();
+        assert!(
+            ran.status.success(),
+            "{}",
+            String::from_utf8_lossy(&ran.stderr)
+        );
+    };
+    check("pub fn one() {}");
+    let profile = main.join("target/debug");
+    age(&profile, 3 * HOUR);
+    assert_eq!(
+        desk.offer("whole-profile").unwrap()["act"],
+        "build_output_clear"
+    );
+    check("pub fn two() -> u8 { 2 }");
+    assert!(
+        desk.offer("whole-profile").is_err(),
+        "it was built in just now"
+    );
 }
 
 #[test]
@@ -617,6 +755,25 @@ fn the_log_says_what_went_and_nothing_of_where() {
 }
 
 #[test]
+fn a_folder_the_person_named_is_no_platform_in_the_log() {
+    for (named, told) in [
+        ("acme-login", "other"),
+        ("aarch64-acme-login", "other"),
+        ("x86_64", "other"),
+        ("wasm32-wasip1", "wasm32-wasip1"),
+        ("", "host"),
+    ] {
+        let desk = desk();
+        built(
+            &desk.main().join("target").join(named).join("debug"),
+            3 * HOUR,
+        );
+        assert_eq!(desk.clear("incremental"), ["done"]);
+        assert_eq!(desk.log()[0]["will"]["platform"], told, "{named}");
+    }
+}
+
+#[test]
 fn a_stop_ends_the_press_after_the_folder_that_goes() {
     let desk = desk();
     let main = built(&desk.main().join("target/debug"), 3 * HOUR);
@@ -716,6 +873,26 @@ fn a_folder_that_cannot_be_deleted_is_a_failure_and_the_next_one_goes() {
 }
 
 #[test]
+fn a_folder_of_which_a_part_went_is_told_as_cleared_in_part() {
+    let desk = desk();
+    let main = built(&desk.main().join("target/debug"), 3 * HOUR);
+    desk.at_rest(true);
+    let offer = desk.offer("whole-profile").unwrap();
+    let ends = {
+        // Past `incremental`: its five files and folders went.
+        let _refused = FaultRun::under(&main, 5, Fault::Fails);
+        desk.press(&offer)
+    };
+    assert_eq!(ends[0]["did"]["extent"], "partly", "{ends:?}");
+    assert_eq!(desk.log()[1]["became"], "partly");
+    assert!(main.join("deps/libapp.rlib").exists());
+    let told = desk.at_rest(false);
+    let gained = json!({ "kind": "cleared", "gainedBytes": 2 * FILE_BYTES });
+    assert_eq!(told["lastClear"]["ending"], gained);
+    assert_eq!(told["figure"]["incrementalBytes"], 0, "read again");
+}
+
+#[test]
 fn a_quit_cuts_the_delete_short_and_says_so_in_the_log() {
     let desk = desk();
     let main = built(&desk.main().join("target/debug"), 3 * HOUR);
@@ -730,7 +907,7 @@ fn a_quit_cuts_the_delete_short_and_says_so_in_the_log() {
         }
     });
     let ends = desk.press(&offer);
-    assert_eq!(ends[0]["did"]["isCutShort"], true, "{ends:?}");
+    assert_eq!(ends[0]["did"]["extent"], "cut-short", "{ends:?}");
     assert_eq!(desk.log()[1]["became"], "cut-short");
     assert!(main.join("deps/libapp.rlib").exists());
 }
@@ -753,6 +930,39 @@ fn it_is_offered_on_a_mac_s_own_disk_alone() {
     let elsewhere = BuildOutput::on(None, Duration::ZERO).read(&desk.main(), true);
     let told = serde_json::to_value(elsewhere).unwrap();
     assert_eq!(told, json!({ "kind": "not-offered", "why": "system" }));
+}
+
+#[test]
+fn the_figure_is_the_same_however_many_folders_are_read_at_once() {
+    let desk = desk();
+    let mut profiles = Vec::new();
+    for worktree in [desk.main(), desk.other()] {
+        for name in ["debug", "release", "test"] {
+            profiles.push(built(&worktree.join("target").join(name), 3 * HOUR));
+        }
+    }
+    let [first, second, ..] = &profiles[..] else {
+        panic!("{profiles:?}");
+    };
+    // One file in two folders: neither returns it.
+    fs::hard_link(first.join("deps/libapp.rlib"), second.join("deps/shared")).unwrap();
+    age(first, 3 * HOUR);
+    age(second, 3 * HOUR);
+    for threads in [1, 2, 4, 9] {
+        let read = figure_of(&desk.main(), &*desk.computer, threads, &|| false);
+        let figure = serde_json::to_value(read.unwrap()).unwrap();
+        assert_eq!(figure["incrementalBytes"], 12 * FILE_BYTES, "{threads}");
+        assert_eq!(figure["wholeProfileBytes"], 17 * FILE_BYTES, "{threads}");
+
+        // Past the listing of the two worktrees, among the folders.
+        let asked = AtomicU64::new(0);
+        let should_stop = || asked.fetch_add(1, SeqCst) > 12;
+        let stopped = figure_of(&desk.main(), &*desk.computer, threads, &should_stop);
+        assert!(
+            stopped.is_none(),
+            "a sum of some folders alone, on {threads}"
+        );
+    }
 }
 
 #[test]

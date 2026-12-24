@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime};
 
 use atlas_contract::{Budget, Halt, Late};
 use build_output::{Kept, Step};
-use confined_files::real_path;
+use confined_files::{folded_name, real_path};
 use machine_calls::processes::{Listed, Processes};
 
 use super::super::git_read::git_read;
@@ -72,7 +72,9 @@ impl Surroundings {
         self.worktrees.iter().map(|(folder, _)| folder.as_path())
     }
 
-    /// Every check that needs no lock, and when the folder was last used.
+    /// Every check that needs no lock, and when Cargo last compiled in the folder. A profile that is a link
+    /// or has no `.cargo-lock` is not found, and `confined_files::HeldProfile` refuses one that became so
+    /// since.
     pub(super) fn check(
         &self,
         place: &Place,
@@ -81,12 +83,6 @@ impl Surroundings {
     ) -> Result<SystemTime, Kept> {
         if !self.worktrees().any(|folder| folder == place.worktree) {
             return Err(Kept::Unlisted);
-        }
-        if !is_own_folder(&place.profile) {
-            return Err(Kept::Link);
-        }
-        if !has_lock_file(&place.profile) {
-            return Err(Kept::NoLockFile);
         }
         let volume = computer.volume(&place.profile).ok();
         if self.device.is_none() || volume.map(|volume| volume.device) != self.device {
@@ -155,18 +151,15 @@ fn packages_with_output(worktree: &Path, budget: &Budget) -> Result<Vec<PathBuf>
     let Some(tracked) = ask(&["ls-files", "-z", "--cached"])? else {
         return Ok(Vec::new());
     };
-    let tracked: Vec<&Path> = tracked.split_terminator('\0').map(Path::new).collect();
-    let holds_tracked: HashSet<&Path> = tracked
-        .iter()
-        .flat_map(|file| file.ancestors())
-        .filter(|folder| folder.ends_with("target"))
-        .collect();
-    let packages = tracked.iter().filter(|file| file.ends_with("Cargo.toml"));
+    let holds_tracked = targets_with_tracked(&tracked);
+    let packages = tracked
+        .split_terminator('\0')
+        .map(Path::new)
+        .filter(|file| file.ends_with("Cargo.toml"));
     let targets: Vec<PathBuf> = packages
         .filter_map(|manifest| Some(manifest.parent()?.join("target")))
-        .filter(|target| {
-            !holds_tracked.contains(target.as_path()) && is_own_folder(&worktree.join(target))
-        })
+        .filter(|target| !holds_tracked.contains(&folded_name(&target.to_string_lossy())))
+        .filter(|target| is_own_folder(&worktree.join(target)))
         // So that no name reads as an option or as Git's `:` words.
         .map(|target| Path::new(".").join(target))
         .collect();
@@ -182,6 +175,20 @@ fn packages_with_output(worktree: &Path, budget: &Budget) -> Result<Vec<PathBuf>
         .filter(|line| targets.iter().any(|target| target == line))
         .filter_map(|target| Some(worktree.join(target.strip_prefix(".").ok()?.parent()?)))
         .collect())
+}
+
+/// Every folder called `target` that holds something of `tracked`, spelled as the disk compares names: Git
+/// may hold `pkg/target/notes.md` beside `Pkg/Cargo.toml`, which are one folder on a Mac's disk.
+fn targets_with_tracked(tracked: &str) -> HashSet<String> {
+    let mut found = HashSet::new();
+    for file in tracked.split_terminator('\0').map(folded_name) {
+        for (at, _) in file.match_indices("target/") {
+            if at == 0 || file[..at].ends_with('/') {
+                found.insert(file[..at + "target".len()].to_string());
+            }
+        }
+    }
+    found
 }
 
 /// Every worktree with a program of Cargo in it. A build program whose folder the system does not tell
@@ -228,18 +235,27 @@ fn folders_in(folder: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// The newest time of the profile folder, `build`, `incremental` and each folder directly in it.
+/// When Cargo last compiled here: the newest time of the profile folder and of the folders it writes in.
+/// Some builds move one of them alone: with no `incremental`, Cargo 1.95 moves `deps` and 1.100 the
+/// `fingerprint` of the piece it compiled. A run that compiles nothing moves none.
 fn last_used(profile: &Path) -> Option<SystemTime> {
-    let incremental = profile.join("incremental");
-    let mut newest = time_of(profile)?;
-    let sessions = folders_in(&incremental);
-    for folder in sessions
-        .iter()
-        .chain([&incremental, &profile.join("build")])
-    {
-        newest = newest.max(time_of(folder).unwrap_or(newest));
-    }
-    Some(newest)
+    let [incremental, fingerprints, build, deps] =
+        ["incremental", ".fingerprint", "build", "deps"].map(|part| profile.join(part));
+    let pieces = folders_in(&build)
+        .into_iter()
+        .flat_map(|package| folders_in(&package));
+    let notes = pieces.map(|piece| piece.join("fingerprint"));
+    let written = folders_in(&incremental)
+        .into_iter()
+        .chain(folders_in(&fingerprints))
+        .chain(notes)
+        .chain([incremental, build, deps]);
+    let newest = time_of(profile)?;
+    Some(
+        written
+            .filter_map(|folder| time_of(&folder))
+            .fold(newest, SystemTime::max),
+    )
 }
 
 fn time_of(path: &Path) -> Option<SystemTime> {
