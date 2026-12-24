@@ -6,13 +6,15 @@
     "waiting": "{parts} 在等待",
     "waitingToo": "{parts} 也在等待",
     "part": {
+      "cutOff": "{count} 项待检查的更改",
       "questions": "{count} 个问题",
       "harness": "{count} 个记忆提议",
       "kept": "{count} 项待决定"
     },
     "join": {
       "two": "{a} 和 {b}",
-      "three": "{a}、{b} 和 {c}"
+      "three": "{a}、{b} 和 {c}",
+      "four": "{a}、{b}、{c} 和 {d}"
     },
     "oldest": "最早的是 {age} 前",
     "none": "没有在等待的",
@@ -20,6 +22,7 @@
   },
   "watch": "{running} 个 Claude Code 会话在工作 · 没有停下的",
   "groupStopped": "停下来等你的智能体",
+  "groupCutOff": "待检查的更改",
   "groupQuestions": "等你回答的问题",
   "groupAnswered": "已回答的问题",
   "groupCheck": "需要确认的问题",
@@ -35,6 +38,9 @@
   "ask": {
     "execute": "{agent} 想运行一条命令",
     "edit": "{agent} 想修改 {target}",
+    "files": "{agent} 想修改 {count} 个文件",
+    "changes": "{agent} 想做 {count} 处更改",
+    "filesUnsaid": "有的更改没有说明涉及哪个文件。卡片上会逐条显示更改。",
     "delete": "{agent} 想删除 {target}",
     "read": "{agent} 想读取这个文件夹之外的内容",
     "other": "{agent} 在继续之前先问你",
@@ -54,6 +60,37 @@
     "does": "把决定写进文档，再按“标记为已决定”，{open, select, yes {仍写在文档里的问题会留在此列表。} other {它就会离开此列表。}}",
     "nothing": "文档没有写明要决定什么",
     "unread": "无法读取该文档。打开文档可查看原因。"
+  },
+  "cutOff": {
+    "title": "Atlas 在记录一项更改的结果之前就关闭了",
+    "look": "请查看这项更改涉及的内容，如果没有完成，请重新操作。Atlas 不会自动重复。",
+    "elsewhere": "这项更改发生在另一个文件夹，或者发生在移动现在这个文件夹之前。请在当时的文件夹中查看，或将它移出列表。",
+    "unknown": "Atlas 没有记录这项更改发生在哪个文件夹，可能不是现在打开的这个。请打开当时的文件夹查看。",
+    "newer": {
+      "title": "较新版本的 Atlas 在记录一项更改的结果之前就关闭了",
+      "look": "请打开较新版本的 Atlas 查看。此版本可能无法读懂全部记录。"
+    },
+    "act": {
+      "work_status_cleanup": {
+        "title": "Atlas 在记录删除 {on} 的结果之前就关闭了",
+        "look": "请在那里按“清理已合并的”。它会先列出还要删除什么，再询问你。"
+      },
+      "fix_worktree_delete": {
+        "title": "Atlas 在记录删除修复 {on} 的结果之前就关闭了",
+        "look": "如果还有剩余，它所在的位置会有“放弃这次修复”、“删除工作树和分支”或“删除剩余部分”按钮。按下后会先显示要删除什么，再询问你。"
+      },
+      "server_stop": {
+        "title": "Atlas 在记录停止 {on} 上的服务器的结果之前就关闭了",
+        "look": "它可能已停止，也可能仍在运行。如果仍占用端口，会显示在工作状态的“资源”中。"
+      }
+    },
+    "about": "对象",
+    "when": "时间",
+    "recordedAs": "记录名称",
+    "dismiss": "从列表中移除",
+    "dismissDoes": "只会从这个列表中移除，其他内容不变。",
+    "notDismissed": "Atlas 未能记录，因此保留了这一项。",
+    "notRead": "Atlas 未能读取自己的更改记录，因此这里可能缺少结果不明的更改。"
   },
   "questionLine": "第 {line} 行",
   "answer": {
@@ -131,6 +168,8 @@
     "harness": "{title}：把这条备注放进 Claude Code 的记忆吗？",
     "execute": "可以运行这条命令吗？",
     "edit": "可以修改这个文件吗？",
+    "files": "可以修改这 {count} 个文件吗？",
+    "changes": "可以做{count, plural, =1 {这处更改} other {这 # 处更改}}吗？",
     "delete": "可以删除它吗？",
     "read": "可以读取这个文件夹之外的内容吗？",
     "other": "可以继续吗？"
@@ -152,6 +191,14 @@
       "then": "{agent} 不会做这件事。",
       "command": "{agent} 不会运行这条命令。"
     },
+    "apply": {
+      "when": "应用后",
+      "then": "Atlas 会写入卡片上显示的内容。{agent} 这一轮已经结束，不会再做别的事。"
+    },
+    "cancel": {
+      "when": "取消后",
+      "then": "不会写入任何内容。"
+    },
     "workshop": "会打开工作状态页面。请在运行这个会话的终端或应用中回答。"
   },
   "document": {
@@ -164,6 +211,7 @@
     "task": "交代的工作",
     "branch": "分支",
     "folder": "文件夹",
+    "files": "文件",
     "asks": "询问内容",
     "also": "一并更改",
     "bytes": "每次开始会话时多读 {bytes}"
@@ -177,6 +225,7 @@
     "subagents": "{total} 个子智能体中的 {count} 个"
   },
   "askInCard": "在对话的许可卡片上允许或拒绝",
+  "applyInCard": "在对话中的卡片上应用或取消",
   "askNotWhole": "这里只能允许一条简短的普通命令。请在对话中回答这条命令。",
   "action": {
     "answerInDocument": "在文档中回答",

@@ -39,8 +39,9 @@ they left out the names on which an automatic Allow rests. It also found that a 
 around it, and a second look that one unreadable number could hide the server a request came from. A
 judge would then have allowed what the page asks about.
 
-No recording comes from a real agent program: they are scripts and made-up transcripts. Real ones are
-to be made before the conversation moves. If our types cannot match them, look at the library again.
+Those recordings are scripts and made-up transcripts. Since then [22 prompts to a real agent](../ways-of-working/a-real-agent-shows-what-a-stand-in-hides.md)
+gave 21 real ones, and four kinds of line that the types did not know and now read. If the types cannot match a
+later recording, look at the library again.
 
 ## Where the idea came from
 

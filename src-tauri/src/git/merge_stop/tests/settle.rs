@@ -119,14 +119,20 @@ fn an_edit_is_held_and_put_back_with_the_file_open_again() {
     planted.write("gone.txt", "one\nedited here\r\n");
     let answer = choose(&planted, "gone.txt", Choice::Delete);
     assert!(!planted.work.join("gone.txt").exists());
-    assert_eq!(put_back(&planted, &answer), json!({"state": "back"}));
+    assert_eq!(
+        put_back(&planted, &answer),
+        json!({"state": "back", "unstaged": false})
+    );
     assert_eq!(bytes(&planted, "gone.txt"), b"one\nedited here\r\n");
     assert_eq!(settled(&planted, "gone.txt"), Value::Null);
 
     planted.write("a.png", b"\0by hand");
     let answer = choose(&planted, "a.png", Choice::Theirs);
     assert_eq!(bytes(&planted, "a.png"), b"\0theirs");
-    assert_eq!(put_back(&planted, &answer), json!({"state": "back"}));
+    assert_eq!(
+        put_back(&planted, &answer),
+        json!({"state": "back", "unstaged": false})
+    );
     assert_eq!(bytes(&planted, "a.png"), b"\0by hand");
     assert_eq!(settled(&planted, "a.png"), Value::Null);
     assert_eq!(stopped(&planted)["ready"], false);
@@ -163,7 +169,10 @@ fn an_edit_on_the_line_of_a_mark_is_held() {
         assert_ne!(noted, text);
         planted.write("a.txt", &noted);
         let answer = choose(&planted, "a.txt", Choice::Theirs);
-        assert_eq!(put_back(&planted, &answer), json!({"state": "back"}));
+        assert_eq!(
+            put_back(&planted, &answer),
+            json!({"state": "back", "unstaged": false})
+        );
         assert_eq!(bytes(&planted, "a.txt"), noted.as_bytes(), "{what}");
     }
 }
@@ -349,7 +358,10 @@ mod on_unix {
         fs::set_permissions(&picture, fs::Permissions::from_mode(0o755)).unwrap();
         let answer = choose(&planted, "a.png", Choice::Theirs);
         assert!(!can_run(&picture));
-        assert_eq!(put_back(&planted, &answer), json!({"state": "back"}));
+        assert_eq!(
+            put_back(&planted, &answer),
+            json!({"state": "back", "unstaged": false})
+        );
         assert_eq!(bytes(&planted, "a.png"), b"\0ours");
         assert!(can_run(&picture));
     }
@@ -425,7 +437,7 @@ mod on_unix {
     }
 
     fn held(planted: &Planted) -> usize {
-        let held = crate::git::held_text::git_held_texts(planted.vault());
+        let held = crate::git::test_support::presses::git_held_texts(planted.vault());
         held.unwrap().unwrap().len()
     }
 

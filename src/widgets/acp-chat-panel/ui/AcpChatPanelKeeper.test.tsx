@@ -2,14 +2,16 @@ import { act, cleanup, render } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { folderHolder, keptPanels } from '../model/kept-panels';
+import { folderHolder } from '@/shared/lib/agent-chat/folder-holds';
+
+import { keptPanels } from '../model/kept-panels';
 import { leaveRequests } from '../model/left-request';
 import { AcpChatPanelKeeper } from './AcpChatPanelKeeper';
 
 /** A body that starts its request's turn unless told not to, then throws when asked. */
 const body = vi.hoisted(() => ({ crash: () => {}, sends: true }));
 vi.mock('use-intl', () => ({ useTranslations: () => (key: string) => key }));
-vi.mock('./AcpChatPanel', () => ({
+vi.mock('./AcpChatPanelBody', () => ({
   AcpChatPanelBody: (props: { onOpeningRequestSent?: (nonce: number) => void }) => {
     const [broken, setBroken] = useState(false);
     const { onOpeningRequestSent } = props;

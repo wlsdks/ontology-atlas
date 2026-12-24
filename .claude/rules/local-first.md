@@ -25,6 +25,7 @@
      conversation id, start time) until the person takes it off the list or Git
      no longer lists its worktree;
    - a fix's worktree and `atlas/fix-*` branch until Discard or Remove;
+   - the act log: what each press changed;
    - what `surface-exceptions.md` names.
 4. **Single-person first.** One person's folder before any team.
 

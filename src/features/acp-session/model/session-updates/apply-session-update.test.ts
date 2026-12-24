@@ -13,6 +13,7 @@ function rowAfterFailure(cancelRequested: boolean): AcpEvent {
     onToolSettledRef: { current: settled },
     approvedOntologyWriteRef: { current: null },
     approvedReceiptsRef: { current: new Map() },
+    allowedCallsRef: { current: new Map() },
     setLastTurnUpdateAt: vi.fn(),
     updateEvents: (update: (previous: AcpEvent[]) => AcpEvent[]) => { events = update(events); },
   } as unknown as SessionUpdateTargets);

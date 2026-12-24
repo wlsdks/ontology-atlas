@@ -1,15 +1,14 @@
-#![expect(
-    clippy::needless_pass_by_value,
-    reason = "Tauri commands take owned arguments"
-)]
 use std::path::Path;
 
+use act_door::Turn;
 use serde::Serialize;
 
 use super::changes::get_porcelain_status;
 use super::classify::{classified_error_string, classify_git_error, git_error_text};
 use super::repo::{find_repo_root, get_current_branch, holds_git_data, vault_pathspec};
+use super::repository_commit::running::Doing;
 use super::runner::{GitVersion, git_version, run_git_write};
+use super::turn::in_turn;
 use crate::coded_error::coded;
 use crate::vault::GrantedVault;
 
@@ -31,36 +30,40 @@ pub struct GitInitResult {
 
 /// Only on a direct user press. It only inits: no add, commit, push, remote or
 /// user setup, and an existing repository is left alone (`reason: "already"`).
-#[tauri::command(async)]
-pub fn git_init(vault_path: String) -> Result<GitInitResult, String> {
-    crate::blocking::in_place(|| {
-        let vault_dir = GrantedVault::named_or_code(&vault_path)?;
+#[tauri::command]
+pub async fn git_init(vault_path: String) -> Result<GitInitResult, String> {
+    in_turn(vault_path, Doing::Settings, init).await
+}
 
-        // Inside a repo already: never create a nested one.
-        if let Some(root) = find_repo_root(&vault_dir)? {
-            let pathspec = vault_pathspec(&root, &vault_dir);
-            let changed = get_porcelain_status(&root, &pathspec)?.len();
-            return Ok(GitInitResult {
-                initialized: false,
-                reason: Some("already".into()),
-                repo_root: root.to_string_lossy().into_owned(),
-                branch: get_current_branch(&root)?,
-                changed_count: changed,
-            });
-        }
+pub(super) fn init(turn: &Turn, vault: &GrantedVault) -> Result<GitInitResult, String> {
+    // Inside a repo already: never create a nested one.
+    if let Some(root) = find_repo_root(vault)? {
+        let pathspec = vault_pathspec(&root, vault);
+        let changed = get_porcelain_status(&root, &pathspec)?.len();
+        return Ok(GitInitResult {
+            initialized: false,
+            reason: Some("already".into()),
+            repo_root: root.to_string_lossy().into_owned(),
+            branch: get_current_branch(&root)?,
+            changed_count: changed,
+        });
+    }
 
-        init_repository(&vault_dir, &vault_dir)
-    })
+    init_repository(turn, vault, vault)
 }
 
 /// Runs `git init` in `folder` and nothing else, then reads the new repository as the vault sees
 /// it. The caller has already refused a folder inside a work tree; one that holds Git's own data is
 /// refused here, for every caller.
-pub(super) fn init_repository(folder: &Path, vault_dir: &Path) -> Result<GitInitResult, String> {
+pub(super) fn init_repository(
+    turn: &Turn,
+    folder: &Path,
+    vault_dir: &Path,
+) -> Result<GitInitResult, String> {
     if holds_git_data(folder)? {
         return Err(coded("git-holds-its-data", ""));
     }
-    let out = run_git_write(folder, &["init"])?;
+    let out = run_git_write(turn, folder, &["init"])?;
     if !out.success {
         let info = classify_git_error(&git_error_text(&out), "init");
         return Err(classified_error_string(&info));

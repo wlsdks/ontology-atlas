@@ -2,7 +2,7 @@ import { act, render } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
 import { vi } from "vitest";
 
-import { askLayoutProgramSync } from "../../../scripts/design/look/layout-program.mjs";
+import { askLayoutOnce } from "../remembered-layout";
 import { armMapLayoutMorph } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import { MODEL_VIEW } from "@/shared/lib/open-vault/view-layout/map-wire";
 import { writeHexRelief, writeMapView } from "@/shared/lib/preferences/map-view-preferences";
@@ -92,7 +92,7 @@ export async function openSimulatedSwitch({ graph, from, relief = false, reduced
         // As the app's command refuses a layout it cut off: with the bare code.
         if (refused) throw "cancelled";
       }
-      return askLayoutProgramSync(body);
+      return askLayoutOnce(body);
     },
   });
 

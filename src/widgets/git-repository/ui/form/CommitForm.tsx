@@ -22,6 +22,8 @@ type Waits = "run" | "branch" | "files" | "stale" | "name";
 
 export interface CommitFormProps {
   next: NextCommit;
+  /** Its run waits for another change of the repository. */
+  isWaiting: boolean;
   onChange: (change: Partial<NextCommit>) => void;
   branch: string | null;
   isDetached: boolean;
@@ -45,7 +47,7 @@ export interface CommitFormProps {
 
 /** Where the next commit is written, and what the press came to, right under it. */
 export function CommitForm({
-  next, onChange, branch, isDetached, ticked, stalePaths, canPush, skipsPushHook, name, titleRef, made, onCommit, onStop, onReadAgain, onChooseFiles,
+  next, isWaiting, onChange, branch, isDetached, ticked, stalePaths, canPush, skipsPushHook, name, titleRef, made, onCommit, onStop, onReadAgain, onChooseFiles,
 }: CommitFormProps) {
   const t = useTranslations("atlasGit");
   const { title, description, run, said } = next;
@@ -142,7 +144,7 @@ export function CommitForm({
       {t("commit.addBody")}
     </SentencePress>
   );
-  const running = showsRun ? <CommitRunning run={run} /> : null;
+  const running = showsRun ? <CommitRunning run={run} isWaiting={isWaiting} /> : null;
   const offersBody = description === null && !showsRun;
   return (
     <div

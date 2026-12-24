@@ -8,7 +8,6 @@
 
 #[cfg(any(target_os = "macos", test))]
 mod opened_files;
-mod secrets;
 #[cfg(test)]
 mod tests;
 
@@ -18,10 +17,9 @@ use unicode_segmentation::UnicodeSegmentation;
 use super::agent_sessions::plain_text::{PlainText, is_line_break, is_removed};
 #[cfg(target_os = "macos")]
 pub(crate) use opened_files::{NamedFile, files_opened};
-pub(crate) use secrets::mask_secrets;
 #[cfg(test)]
-use secrets::{MASK, is_secret_name};
-use secrets::{byte_at, is_name_byte};
+use secret_text::{MASK, is_secret_name};
+use secret_text::{byte_at, holds_secret, is_name_byte, mask_secrets, substitution_end};
 
 /// The shown words, joined by spaces, hold at most this many characters.
 pub(crate) const WORDS_MAX_CHARS: usize = 160;
@@ -138,7 +136,7 @@ pub(crate) fn masked_line(text: &str, max_chars: usize) -> Option<PlainText> {
 
 /// Whether the rule hides any of `text`.
 pub(crate) fn would_mask(text: &str) -> bool {
-    mask_secrets(text) != text
+    holds_secret(text)
 }
 
 /// `text` with each run of white space one space: how the shown words are held against what was
@@ -536,37 +534,6 @@ fn read_word(text: &str, from: usize) -> (String, String, usize) {
         }
     }
     (text[from..at].to_string(), value, at)
-}
-
-/// Where a `(…)` opened at `open` closes, past nested parentheses and quotes; the text's end if
-/// it never does.
-fn substitution_end(bytes: &[u8], open: usize) -> usize {
-    let mut depth = 0usize;
-    let mut at = open;
-    while at < bytes.len() {
-        match byte_at(bytes, at) {
-            b'(' => depth += 1,
-            b')' => {
-                depth = depth.saturating_sub(1);
-                if depth == 0 {
-                    return at + 1;
-                }
-            }
-            b'\\' => at += 1,
-            quote @ (b'\'' | b'"') => {
-                at += 1;
-                while at < bytes.len() && byte_at(bytes, at) != quote {
-                    if quote == b'"' && byte_at(bytes, at) == b'\\' {
-                        at += 1;
-                    }
-                    at += 1;
-                }
-            }
-            _ => {}
-        }
-        at += 1;
-    }
-    bytes.len()
 }
 
 /// One simple command: its arguments and redirections, between operators or line ends.

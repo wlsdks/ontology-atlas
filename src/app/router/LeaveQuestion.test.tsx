@@ -20,6 +20,7 @@ import { holdWords } from '@/shared/lib/navigation/kept-words';
 import { followRunning, holdRunning } from '@/shared/lib/navigation/running-things';
 import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { Dialog, ToastProvider } from '@/shared/ui';
+import { FixedLocalVault } from '@/tests/helpers/fixed-local-vault';
 import { ProjectEditorPage } from '@/views/project-editor';
 
 import { InstallLinkArrivals } from './InstallLinkArrivals';
@@ -120,7 +121,7 @@ async function openApp(address: string) {
     stringifySearch,
     trailingSlash: 'always',
   });
-  await act(async () => void render(<RouterProvider router={router} />));
+  await act(async () => void render(<FixedLocalVault vault={{ manifest: null, fileHandles: new Map() }}><RouterProvider router={router} /></FixedLocalVault>));
   return router;
 }
 

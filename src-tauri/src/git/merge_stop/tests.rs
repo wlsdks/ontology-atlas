@@ -9,8 +9,10 @@ use std::time::SystemTime;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::git::held_text::git_put_back;
 use crate::git::repository_files::test_support::Planted;
+use crate::git::test_support::presses::{
+    git_conflict_settle, git_merge_abort, git_merge_abort_ask, git_merge_finish, git_put_back,
+};
 
 mod abort;
 mod abort_refused;
@@ -101,14 +103,14 @@ fn can_run(_file: &Path) -> bool {
 }
 
 /// What each side did to the files both started from.
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct Sides<'a> {
     before: &'a [(&'a str, &'a str)],
     ours: &'a [Change<'a>],
     theirs: &'a [Change<'a>],
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 enum Change<'a> {
     Write(&'a str, &'a [u8]),
     Remove(&'a str),
@@ -118,26 +120,31 @@ enum Change<'a> {
 impl Sides<'_> {
     /// `main` with `side` ready to be merged into it.
     fn commit(&self, label: &str) -> Planted {
-        let planted = Planted::unborn(label);
+        Planted::made(label, &format!("{self:?}"), |planted| {
+            self.commit_in(planted);
+        })
+    }
+
+    /// Stopped in the merge of `side`.
+    fn stop(&self, label: &str) -> Planted {
+        Planted::made(label, &format!("{self:?}"), |planted| {
+            self.commit_in(planted);
+            assert!(!planted.tries(&["merge", "side"]), "the merge stops");
+        })
+    }
+
+    fn commit_in(&self, planted: &Planted) {
         planted.write("readme.txt", "read me\n");
         for (path, text) in self.before {
             planted.write(path, text);
         }
         planted.commit_all("common");
         planted.git(&["switch", "-qc", "side"]);
-        make(&planted, self.theirs);
+        make(planted, self.theirs);
         planted.commit_all("theirs");
         planted.git(&["switch", "-q", "main"]);
-        make(&planted, self.ours);
+        make(planted, self.ours);
         planted.commit_all("ours");
-        planted
-    }
-
-    /// Stopped in the merge of `side`.
-    fn stop(&self, label: &str) -> Planted {
-        let planted = self.commit(label);
-        assert!(!planted.tries(&["merge", "side"]), "the merge stops");
-        planted
     }
 }
 

@@ -78,7 +78,11 @@ mod tests {
         raise_open_file_limit();
         let roots: Vec<PathBuf> = (0..ROOTS)
             .map(|index| {
-                let mut root = base.join(format!("r{index}"));
+                let [first, top] = [0, index].map(|index| base.join(format!("r{index}")));
+                if index > 0 {
+                    test_git_settings::clone_folder(&first, &top);
+                }
+                let mut root = top;
                 root.extend(std::iter::repeat_n("x", DEPTH));
                 std::fs::create_dir_all(&root).unwrap();
                 crate::verbatim::canonicalize(root).unwrap()

@@ -91,7 +91,7 @@ pub use memory_folder::{MEMORY_ROOT, MemoryFileIn, MemoryFolder, MemoryFolderErr
 pub use modified_time::ModifiedTime;
 pub use os_error::{IoFailure, OsErrorCode};
 pub use own_log::{Durable, OwnLog, OwnLogRefused};
-pub use place::Place;
+pub use place::{Place, repository_folder};
 pub use plain_file::FileIdentity;
 #[cfg(windows)]
 pub use plain_file::open_at_real_path;

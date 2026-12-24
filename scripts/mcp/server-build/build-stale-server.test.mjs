@@ -55,7 +55,9 @@ test('a program older than a source is stale, and a failed build stops the push 
   const said = [];
   assert.equal(buildStaleServer(root, { env: env({ STUB_FAILS: '1' }), say: (line) => said.push(line) }), 'failed');
   assert.equal(runs(), 1);
-  assert.match(said.at(-1), /run `pnpm mcp:build-local` and push again \(log: .+\)/);
+  const [, log] = /run `pnpm mcp:build-local` and push again \(log: (.+)\)/.exec(said.at(-1));
+  t.after(() => rmSync(path.dirname(log), { recursive: true, force: true }));
+  assert.ok(existsSync(log), 'a failed build keeps its log');
 });
 
 test('a build after a pull that is still running is waited for elsewhere, never raced', (t) => {

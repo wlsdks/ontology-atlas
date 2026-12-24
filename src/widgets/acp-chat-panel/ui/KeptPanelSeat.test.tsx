@@ -6,8 +6,9 @@ import en from '../../../../messages/en.json';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AcpTurnStart } from '@/features/acp-session';
+import { folderHolds } from '@/shared/lib/agent-chat/folder-holds';
 
-import { keptPanels } from '../model/kept-panels';
+import { heldProps, keptPanels } from '../model/kept-panels';
 import type { AcpChatPanelProps } from './chat-panel/chat-panel-props';
 import { AcpChatPanelKeeper } from './AcpChatPanelKeeper';
 import { KeptPanelSeat } from './KeptPanelSeat';
@@ -44,6 +45,20 @@ describe('KeptPanelSeat', () => {
     expect(keys()).toEqual(['map:a']);
     view.rerender(<App />);
     expect(keys()).toEqual([]);
+  });
+
+  it('lets a turn that only reads end before its panel gives way to another conversation of the folder', () => {
+    const session = () => heldProps('map:a', keptPanels.read()[0]!.props).sessionEnabled;
+    render(<App><KeptPanelSeat keepKey="map:a" props={props} /></App>);
+    act(() => {
+      keptPanels.busyReporter('map:a')(true, true);
+      folderHolds.tell('built-in', [{ key: 'built-in:/a', folder: '/a', waiting: false, stop: () => {}, yields: false }]);
+    });
+    expect(session()).not.toBe(false);
+    act(() => keptPanels.busyReporter('map:a')(false));
+    expect(session()).toBe(false);
+    act(() => folderHolds.tell('built-in', []));
+    expect(session()).not.toBe(false);
   });
 
   it.each([

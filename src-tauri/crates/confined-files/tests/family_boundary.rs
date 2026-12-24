@@ -52,12 +52,13 @@ const APP: &str = "ontology-atlas";
 
 /// The family crates and the only dependencies each may have outside tests. Anything that wraps
 /// the disk or a process is absent on purpose.
-const FAMILY: [(&str, &[&str]); 42] = [
+const FAMILY: [(&str, &[&str]); 43] = [
     (
         "atlas-contract",
         &["iso-time", "serde", "serde_json", "ts-rs", "wire-shape"],
     ),
     ("iso-time", &[]),
+    ("secret-text", &[]),
     ("whole-characters", &["memchr"]),
     ("wire-shape", &["proc-macro2", "quote", "syn"]),
     ("actor-kit", &["atlas-contract", "tokio"]),
@@ -441,6 +442,7 @@ const FAMILY: [(&str, &[&str]); 42] = [
             "confined-files",
             "memchr",
             "saved-constellations",
+            "secret-text",
             "serde",
             "serde_json",
             "whole-characters",
@@ -478,7 +480,7 @@ const FAMILY: [(&str, &[&str]); 42] = [
         ],
     ),
     // Changes the environment of a test program, and no shipped program links it.
-    ("test-git-settings", &["ctor"]),
+    ("test-git-settings", &["ctor", "rustix", "tempfile"]),
 ];
 
 const CANONICAL_CLIPPY: &str = include_str!("family_clippy.toml");

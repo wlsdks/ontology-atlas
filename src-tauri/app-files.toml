@@ -199,14 +199,6 @@ newer_case = "a_newer_recheck_journal_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
-path = "workshop-cleanup.log"
-owner = "ontology_atlas::work_status::cleanup::act_log"
-written_by = ["ActLog::trim", "ActLog::write"]
-kind = "log"
-cap = "1,000 lines, cut once past 256 KiB"
-
-[[file]]
-place = "app-data"
 path = "acts.log"
 owner = "act_door::act_log"
 written_by = ["ActLog::take"]
@@ -222,15 +214,6 @@ path = "acts.lock"
 owner = "act_door::act_log"
 written_by = ["ActLog::take"]
 kind = "scratch"
-
-[[file]]
-place = "app-data"
-path = "server-stop.log"
-owner = "ontology_atlas::work_status::dev_server_stop::stop_log"
-written_by = ["StopLog::write"]
-kind = "log"
-cap = "1,000 lines"
-newer_case = "a_newer_server_stop_log_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -579,10 +562,13 @@ newer_case = "a_newer_removed_document_is_kept_as_it_is"
 [[file]]
 place = "vault"
 path = "connectors.json"
-owner = "src/shared/lib/connectors/connector-store.ts"
+owner = "ontology_atlas::vault::connectors_change"
+written_by = ["change_connectors"]
 kind = "record"
 format = 1
 format_field = "version"
+cap = "1 MiB"
+newer_case = "a_newer_connectors_file_is_kept_as_it_is"
 
 [[file]]
 place = "vault"

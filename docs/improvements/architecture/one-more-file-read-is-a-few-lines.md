@@ -43,7 +43,8 @@ or the folder was not allowed. The reason now reaches the screen.
 While this was built, `main` took one member, the folder's path, out of the lines of the agents' log. Our
 reader demanded it, so every new line would have read as damaged. Both forms are read now.
 
-The page still reads three files itself, and each has its slice. A saved analysis with half an emoji is
+The page still read three files itself. [One](the-connected-tools-are-read-and-changed-in-one-place.md) has
+moved since, and slice S19 takes the other two. A saved analysis with half an emoji is
 refused, where the page used to read it; no program of ours writes one.
 
 ## Where the idea came from

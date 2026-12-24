@@ -17,7 +17,7 @@ use super::{SessionRow, SessionsRead, read_held, worktree_folders};
 enum StateHere {
     Working,
     Waiting,
-    /// It replied or failed, and its program still runs.
+    /// It replied, failed or has no word that still stands, and its program still runs.
     Open,
 }
 
@@ -32,8 +32,8 @@ struct AgentHere {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct AgentsHere {
     read_serial: u64,
-    /// Absent when the ask already held `read_serial`. Empty also when the read failed: the page
-    /// says nothing then, never that nobody is here.
+    /// Absent when the ask already held `read_serial`. Empty also when no read went well yet: the
+    /// page says nothing then, never that nobody is here.
     #[serde(skip_serializing_if = "Option::is_none")]
     sessions: Option<Vec<AgentHere>>,
 }
@@ -78,10 +78,10 @@ pub(super) fn cut(read: SessionsRead, worktree: Option<&str>) -> AgentsHere {
     }
 }
 
-const fn state_here(state: SessionState) -> StateHere {
+const fn state_here(state: Option<SessionState>) -> StateHere {
     match state {
-        SessionState::Working => StateHere::Working,
-        SessionState::WaitingApproval | SessionState::WaitingAnswer => StateHere::Waiting,
-        SessionState::Replied | SessionState::Failed => StateHere::Open,
+        Some(SessionState::Working) => StateHere::Working,
+        Some(SessionState::WaitingApproval | SessionState::WaitingAnswer) => StateHere::Waiting,
+        Some(SessionState::Replied | SessionState::Failed) | None => StateHere::Open,
     }
 }

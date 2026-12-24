@@ -5,6 +5,8 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use act_door::Turn;
+
 use crate::coded_error::coded;
 use crate::git::held_files::readable;
 use crate::git::repository_files::{printed, printed_by_write};
@@ -163,16 +165,25 @@ fn read_row(row: &[u8]) -> Result<([String; 3], String), String> {
 
 /// Gives the index each of `entries` in place of all it has under that name, or takes the name out.
 /// Entries it does not name keep every mark.
-pub(super) fn put(repo_root: &Path, entries: &[(&str, Option<&Entry>)]) -> Result<(), String> {
+pub(super) fn put(
+    turn: &Turn,
+    repo_root: &Path,
+    entries: &[(&str, Option<&Entry>)],
+) -> Result<(), String> {
     let lines = entries.iter().flat_map(|(path, entry)| {
         let entry = entry.map(|entry| entry.line("0", path));
         [Some(nothing_at(path)), entry]
     });
-    feed(repo_root, &lines.flatten().collect::<String>())
+    feed(turn, repo_root, &lines.flatten().collect::<String>())
 }
 
 /// Gives the index what `from` has under each of `paths`, both sides of a conflict too.
-pub(super) fn put_as_in(repo_root: &Path, paths: &[&str], from: &Index) -> Result<(), String> {
+pub(super) fn put_as_in(
+    turn: &Turn,
+    repo_root: &Path,
+    paths: &[&str],
+    from: &Index,
+) -> Result<(), String> {
     let mut lines = String::new();
     for path in paths {
         lines.push_str(&nothing_at(path));
@@ -189,7 +200,7 @@ pub(super) fn put_as_in(repo_root: &Path, paths: &[&str], from: &Index) -> Resul
             lines.extend(stages);
         }
     }
-    feed(repo_root, &lines)
+    feed(turn, repo_root, &lines)
 }
 
 /// The line that takes every entry of `path` out. Git reads no more of the id than that it is one.
@@ -197,12 +208,12 @@ fn nothing_at(path: &str) -> String {
     format!("0 {} 0\t{path}\0", "0".repeat(40))
 }
 
-fn feed(repo_root: &Path, lines: &str) -> Result<(), String> {
+fn feed(turn: &Turn, repo_root: &Path, lines: &str) -> Result<(), String> {
     if lines.is_empty() {
         return Ok(());
     }
     let update = ["update-index", "-z", "--index-info"];
-    when_free(|| printed_by_write(repo_root, &update, lines.as_bytes())).map(|_| ())
+    when_free(|| printed_by_write(turn, repo_root, &update, lines.as_bytes())).map(|_| ())
 }
 
 /// `step`, again for [`LOCK_WAIT`] while another Git holds the index. Its lock is never deleted.

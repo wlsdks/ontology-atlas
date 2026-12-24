@@ -53,12 +53,13 @@ import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { LiveAnnouncer, WidgetErrorFallback, useToast } from "@/shared/ui";
 import { ErrorBoundary } from "@/shared/ui/fallbacks/error-boundary";
 import { MapEntryLoadingVisual } from "@/shared/ui/fallbacks/map-entry-loading-visual";
+import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { RouteLoadingFallback } from "@/shared/ui/fallbacks/route-loading-fallback";
 import { TitleBarDragStrip } from "@/shared/ui/layout/title-bar-drag-strip";
 import { OPEN_SHORTCUTS_EVENT, useSurfaceRequest } from "@/shared/lib/keyboard/surface-requests";
 import { useNavRailSettingsSlot } from "@/widgets/app-nav-rail";
 import { useTranslations } from "use-intl";
-import { startTransition, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { lazy, startTransition, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useAcpRuntimeController } from "../model/agent/use-acp-runtime-controller";
 import { useHomeRouteState } from "../model/route-state/use-home-route-state";
 import { useMapViewSync } from "../model/route-state/use-map-view-sync";
@@ -67,7 +68,6 @@ import { letsSecondPressThrough, SECOND_PRESS_CLASS } from "../model/second-pres
 import { useWorkaroundsLens } from "../model/workarounds/use-workarounds-lens";
 import { useShownFixConversation } from "@/features/workarounds-fix";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
-import { WorkaroundsLens } from "@/widgets/workarounds-lens";
 import { useHomeWorkbenchController } from "../model/use-home-workbench-controller";
 import { useNodeDatasheetModel } from "../model/inspector/use-node-datasheet-model";
 import { useConceptIndex } from "../model/index-panel/use-concept-index";
@@ -83,6 +83,7 @@ import { readStoredText, removeStoredText } from "@/shared/lib/preferences/prefe
 
 
 
+const WorkaroundsLens = lazy(() => import("@/widgets/workarounds-lens").then((m) => ({ default: m.WorkaroundsLens })));
 const NO_NODES: readonly KnowledgeGraphNode[] = [];
 const LEFT_PANEL_COLLAPSED_KEY = "demo:left-panel-collapsed:v2";
 /**
@@ -730,7 +731,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         />
         {/* Every panel a press on the map can open: the second press of a double click passes through them. */}
         <div ref={letsSecondPressThrough} className={`contents ${SECOND_PRESS_CLASS}`}>
-        {workaroundsLens.lensProps ? <WorkaroundsLens {...workaroundsLens.lensProps} /> : null}
+        {workaroundsLens.lensProps ? <SilentSuspense><WorkaroundsLens {...workaroundsLens.lensProps} /></SilentSuspense> : null}
         {/* The band over the ground moves the window, as every page's title bar does; the map pans
            from below it. Right after the ground, so the chrome stays above it. */}
         <TitleBarDragStrip place="map" />

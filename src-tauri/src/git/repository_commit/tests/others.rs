@@ -5,6 +5,8 @@ use super::hooks::three_edits;
 use super::merge::{SETTLED, settled_merge};
 use super::*;
 use crate::git::repository_commit::merge::commit_stopped_merge;
+use crate::git::repository_commit::running::{Doing, Part};
+use crate::git::test_support::presses::a_turn;
 
 /// `press`, with another program that runs `before` as the commit is about to start and `after` once
 /// it ended.
@@ -173,7 +175,13 @@ fn a_commit_whose_index_could_not_be_written_is_said_to_be_made() {
 fn finish(planted: &Planted) -> Value {
     let repo_root = crate::verbatim::canonicalize(&planted.work).unwrap();
     let message = Some(("Finish it", None));
-    let answer = commit_stopped_merge(&repo_root, message, &SETTLED, || Ok(Vec::new()));
+    let answer = commit_stopped_merge(
+        &a_turn(),
+        &Running::start(Doing::Commit, Part::Work, repo_root),
+        message,
+        &SETTLED,
+        || Ok(Vec::new()),
+    );
     serde_json::to_value(answer.unwrap()).unwrap()
 }
 

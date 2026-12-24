@@ -199,6 +199,10 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(
+        windows,
+        ignore = "no stamp proves the bytes there, so each file is read"
+    )]
     fn a_file_is_known_by_its_stamp_until_it_is_written_again() {
         let text = "import b.C; class A {}";
         let tree = PlantedTree::new(&[("A.java", text), ("B.java", "class B {}")]);

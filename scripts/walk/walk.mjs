@@ -115,6 +115,12 @@ function runningPid(folder) {
   return shown.includes(`WALK_DIR=${path.join(folder, "control")} `) ? pid : null;
 }
 
+/** What macOS sets for the app when a person opens it; a program started directly gets none of it. */
+export function bundleEnvironment(plist) {
+  const read = spawnSync("/usr/bin/plutil", ["-extract", "LSEnvironment", "json", "-o", "-", plist], { encoding: "utf8" });
+  return read.status === 0 ? JSON.parse(read.stdout) : {};
+}
+
 async function start({ dir, walker, lang, countGit }) {
   const folder = path.join(dir, "walkers", walker);
   const [control, home] = [path.join(folder, "control"), path.join(folder, "home")];
@@ -137,6 +143,7 @@ async function start({ dir, walker, lang, countGit }) {
     detached: true,
     stdio: ["ignore", log, log],
     env: {
+      ...bundleEnvironment(path.join(dir, APP, "Contents/Info.plist")),
       WALK_DIR: control, HOME: home, CFFIXED_USER_HOME: home, CLAUDE_CONFIG_DIR: path.join(home, ".claude"), CODEX_HOME: path.join(home, ".codex"),
       PATH: `${countGit ? `${programs}:` : ""}/usr/bin:/bin:/usr/sbin:/sbin`, LANG: `${lang}.UTF-8`, TMPDIR: process.env.TMPDIR, USER: process.env.USER,
     },

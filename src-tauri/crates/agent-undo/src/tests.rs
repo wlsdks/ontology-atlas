@@ -568,6 +568,38 @@ fn another_editor_s_save_between_the_agent_s_writes_survives_the_undo() {
     assert_eq!(fixture.read("mine.md").unwrap(), "mine by the person\n");
 }
 
+/// Two agents in turn in one folder: the undo of the first keeps all that the second wrote, also in
+/// a file both changed.
+#[test]
+fn another_conversation_s_later_writes_survive_the_undo() {
+    let fixture = Fixture::new(&[("both.md", "before\n"), ("own.md", "own before\n")]);
+    let store = fixture.store();
+    let first = store.begin_turn("built-in", false).unwrap().turn_id;
+    write(&fixture.vault, "both.md", "by the first\n");
+    store
+        .close_group("built-in", &first, false, AgentWindow::Unknown)
+        .unwrap();
+    write(&fixture.vault, "own.md", "own by the first\n");
+    store
+        .end_turn("built-in", &first, false, AgentWindow::Unknown)
+        .unwrap();
+    let second = store.begin_turn("hosted", false).unwrap().turn_id;
+    write(&fixture.vault, "both.md", "by the second\n");
+    write(&fixture.vault, "new.md", "new by the second\n");
+    store
+        .end_turn("hosted", &second, false, AgentWindow::Unknown)
+        .unwrap();
+
+    let outcome = store.undo("built-in", None, &fixture.writer()).unwrap();
+    assert_eq!(
+        refused_files(&outcome),
+        [("both.md".to_string(), HeldBack::Edited)]
+    );
+    assert_eq!(fixture.read("both.md").unwrap(), "by the second\n");
+    assert_eq!(fixture.read("new.md").unwrap(), "new by the second\n");
+    assert_eq!(fixture.read("own.md").unwrap(), "own before\n");
+}
+
 /// One scan finds both: the disk's own time of change tells the earlier save from the agent's.
 #[test]
 fn a_file_changed_before_the_agent_s_tool_began_is_not_the_agent_s() {

@@ -58,6 +58,8 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
     bridge.stopped.push(id);
     await bridge.stopping;
   },
+  /** A fix's agent starts in a mode of its own; none here. */
+  acpFixAgentStart: async () => null,
   acpPermissionVerdict: async (sessionId: string, filePath: string | null) => {
     bridge.verdictCalls.push({ sessionId, filePath });
     return bridge.verdict;
@@ -76,6 +78,8 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
     bridge.notice = handlers.onNotice ?? null;
     bridge.stderr = handlers.onStderr ?? null;
     return () => {
+      // The next panel may listen already.
+      if (bridge.listener !== (handlers.onMessage ?? null)) return;
       bridge.listener = null;
       bridge.exit = null;
       bridge.notice = null;
@@ -90,13 +94,16 @@ vi.mock('@/shared/lib/work-status/agent-left-running', () => ({
 
 vi.mock('use-intl', () => ({
   useLocale: () => 'en',
-  useTranslations: () => (key: string, values?: Record<string, unknown>) =>
-    values ? `${key}:${JSON.stringify(values)}` : key,
+  useTranslations: () => Object.assign(
+    (key: string, values?: Record<string, unknown>) => (values ? `${key}:${JSON.stringify(values)}` : key),
+    { has: () => false },
+  ),
   // The permission card reads a write guard's epoch through the locale's own date format. A mock
   // missing this throws inside the card, so every case that renders one fails on a blank body
   // rather than on what it was asserting.
   useFormatter: () => ({
     dateTime: (value: Date) => value.toISOString(),
+    number: (value: number) => String(value),
   }),
 }));
 

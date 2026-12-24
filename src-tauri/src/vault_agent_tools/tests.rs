@@ -29,6 +29,9 @@ pub(crate) const SCRIPTED_REPLIES: &str = "fake-mcp-replies.json";
 pub(crate) const RECEIVED_CALLS: &str = "fake-mcp-calls.jsonl";
 /// In a vault, makes the fake server end on `initialize` without an answer.
 const ENDS_ON_START: &str = "fake-mcp-ends-on-start";
+/// In a vault, makes the fake server leave `STARTED` and never answer `initialize`.
+const HANGS_ON_START: &str = "fake-mcp-hangs-on-start";
+const STARTED: &str = "fake-mcp-started";
 
 /// This test binary, started again to run only `fake_mcp_server`: a stand-in for the bundled
 /// program on every platform, with no other program to build.
@@ -78,6 +81,10 @@ fn fake_mcp_server() {
         let result = match request.get("method").and_then(Value::as_str) {
             Some("initialize") if vault_dir.join(ENDS_ON_START).exists() => {
                 std::process::exit(0);
+            }
+            Some("initialize") if vault_dir.join(HANGS_ON_START).exists() => {
+                std::fs::write(vault_dir.join(STARTED), "").unwrap();
+                continue;
             }
             Some("initialize") => {
                 client = request
@@ -616,6 +623,112 @@ fn a_json_rpc_error_keeps_the_child_and_a_close_does_not_wait_on_a_program_it_st
         "close waited {:?}",
         started.elapsed()
     );
+}
+
+/// The close comes while the server starts: the program is named between the two.
+#[test]
+fn a_write_whose_conversation_closed_during_the_start_is_not_sent() {
+    let vault = temp_dir("closed-in-start");
+    let conversations = Conversations::default();
+    let vault_path = vault.to_string_lossy().into_owned();
+    let closing = || {
+        conversations.close("main", "c1");
+        fake_program()
+    };
+    let called = conversations.call(
+        closing,
+        "main",
+        "c1",
+        &vault_path,
+        "patch_concept",
+        &json!({}),
+    );
+    conversations.hold("main", "c1", &vault, "h", "patch_concept", "{}".into());
+    let applied = conversations.apply_held(closing, "main", "c1", &vault_path, "h");
+    for refused in [called, applied] {
+        assert_eq!(
+            refused.map(|reply| reply.text),
+            Err("tools-unavailable: the conversation was closed".to_string())
+        );
+    }
+    assert!(!vault.join(RECEIVED_CALLS).exists());
+}
+
+/// The close comes between the start and the send, when the server is up and the call holds its slot.
+#[test]
+fn a_write_whose_conversation_closed_after_the_start_is_known_as_not_sent() {
+    let vault = temp_dir("closed-after-start");
+    let conversations = Conversations::default();
+    let key = conversation_key("main", "c1");
+    let slot = conversations.slot(&key);
+    let send = |arguments| {
+        conversations.call_in(
+            &slot,
+            fake_program,
+            &key,
+            &vault,
+            "patch_concept",
+            &arguments,
+        )
+    };
+    send(json!({"slug": "first"})).unwrap();
+    conversations.close("main", "c1");
+    assert_eq!(
+        send(json!({"slug": "second"})).map(|reply| reply.text),
+        Err("tools-unavailable: the conversation was closed".to_string())
+    );
+}
+
+#[test]
+fn a_close_ends_a_server_that_never_finishes_starting() {
+    let vault = temp_dir("hangs-in-start");
+    std::fs::write(vault.join(HANGS_ON_START), "").unwrap();
+    let conversations = Conversations::default();
+    let vault_path = vault.to_string_lossy().into_owned();
+    std::thread::scope(|scope| {
+        let call = scope.spawn(|| {
+            conversations.call(
+                fake_program,
+                "main",
+                "c1",
+                &vault_path,
+                "patch_concept",
+                &json!({}),
+            )
+        });
+        while !vault.join(STARTED).exists() {
+            std::thread::yield_now();
+        }
+        conversations.close("main", "c1");
+        assert_eq!(
+            call.join().unwrap().map(|reply| reply.text),
+            Err("tools-unavailable: the server ended".to_string())
+        );
+    });
+}
+
+#[test]
+fn a_write_whose_folder_left_the_list_during_the_start_is_not_sent() {
+    let vault = temp_dir("unlisted-in-start");
+    let _listed = EnforcedScope::granting(std::slice::from_ref(&vault));
+    let conversations = Conversations::default();
+    let mut unlisted = None;
+    let refused = conversations.call(
+        || {
+            unlisted = Some(EnforcedScope::granting(&[]));
+            fake_program()
+        },
+        "main",
+        "c1",
+        &vault.to_string_lossy(),
+        "patch_concept",
+        &json!({}),
+    );
+    assert_eq!(
+        refused.map(|reply| reply.text),
+        Err("vault-root-not-granted".to_string())
+    );
+    assert!(!vault.join(RECEIVED_CALLS).exists());
 }
 
 #[test]

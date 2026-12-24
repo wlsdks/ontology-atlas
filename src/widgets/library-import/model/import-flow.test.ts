@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createConnectorSetup } from '@/shared/lib/connectors/connector-setup';
+import { connectorsText } from '@/tests/helpers/fake-connectors-vault';
 import { createConnectorStore } from '@/shared/lib/connectors/connector-store';
 import { connectorSecretRef } from '@/shared/lib/connectors/tauri-connector-secrets';
 
@@ -104,7 +105,7 @@ describe('what it writes into the folder', () => {
       const token = `typed-for-${id}-0123456789`;
       const writes: string[] = [];
       const setup = createConnectorSetup(
-        createConnectorStore({ read: async () => writes.at(-1) ?? null, write: async (text) => { writes.push(text); } }),
+        createConnectorStore(connectorsText(() => writes.at(-1) ?? null, (text) => { writes.push(text); })),
         { current: () => true, approved: () => false, approve: () => true },
       );
       const inspection = await setup.inspect((draft) => importConnector(service, { id: draft, secretRef: connectorSecretRef })!, ask.name, () => true);

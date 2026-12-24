@@ -83,6 +83,7 @@ export function monitorOf(overrides: Partial<Monitor> = {}): Monitor {
     go: { openTab: () => undefined, select: () => undefined, setTimeline: () => undefined },
     actions: {
       answers: new Map(),
+      stops: new Map(),
       onAnswer: () => undefined,
       onOpenThere: () => undefined,
       claimFocus: () => false,
