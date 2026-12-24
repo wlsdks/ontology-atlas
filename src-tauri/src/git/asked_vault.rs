@@ -5,6 +5,8 @@ use serde::Deserialize;
 
 use crate::vault::scope::validate_vault_dir;
 
+pub(crate) mod commits;
+
 /// The open folder a caller names, reached only through its grant, which is asked when a read runs
 /// and never while the input decodes, as `AskedRepository` is.
 #[derive(Deserialize, PageType)]

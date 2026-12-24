@@ -3,42 +3,16 @@
 
 use std::path::Path;
 
-use atlas_contract::{Budget, Definite, Halt, Late, PageType, WireInput, wire};
+use atlas_contract::{Budget, Halt, Late, wire};
 use hardened_git::RepoPath;
-use serde::Deserialize;
 
 use super::last_work::{ChangedCode, FinishedWork, Repository, Span, UnreadWork, told};
-use super::{picked_identity, valid_hash};
+use super::picked_identity;
+use crate::git::asked_vault::commits::AskedCommits;
 use crate::git::recheck::cited_code;
 
 #[cfg(test)]
 mod tests;
-
-/// Commits one read tells of.
-const MOST_COMMITS: usize = 12;
-
-/// Commits asked about together, each by its full name, so none reads as an option or a range.
-#[derive(Debug, Deserialize, PageType)]
-#[serde(try_from = "Vec<String>")]
-#[ts(crate = "::atlas_contract::for_the_macro::ts_rs")]
-pub(crate) struct AskedCommits(Vec<String>);
-
-impl TryFrom<Vec<String>> for AskedCommits {
-    type Error = String;
-
-    fn try_from(names: Vec<String>) -> Result<Self, Self::Error> {
-        if names.len() > MOST_COMMITS {
-            return Err(format!("more than {MOST_COMMITS} commits"));
-        }
-        if !names.iter().all(|name| valid_hash(name)) {
-            return Err("not a full commit name".into());
-        }
-        Ok(Self(names))
-    }
-}
-
-impl WireInput for AskedCommits {}
-impl Definite for AskedCommits {}
 
 #[wire(output)]
 #[derive(Debug, PartialEq, Eq)]
@@ -85,7 +59,7 @@ fn read(
         .filter_map(|path| RepoPath::new(path))
         .collect();
     let mut changes = Vec::new();
-    for commit in &commits.0 {
+    for commit in commits.names() {
         let identity = picked_identity(&root.to_string_lossy())
             .map_err(|refusal| Halt::Refused(UnreadWork::from(&refusal)))?;
         let repository = Repository {
