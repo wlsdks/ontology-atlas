@@ -125,6 +125,35 @@ fn the_words_of_a_press_reach_the_program_of_the_agent() {
 }
 
 #[test]
+fn a_conversation_that_goes_on_with_a_fix_after_a_restart_is_told_the_whole_task() {
+    let shop = Shop::new();
+    let started = shop.start(PLACE, SHAPE).unwrap();
+    let after = FixStarts::default();
+    let (fixes, repo) = (shop.at("fixes"), shop.at("shop"));
+    let vault = repo.join("docs/ontology");
+    let again = || {
+        let vault = vault.to_str().unwrap();
+        task_again(
+            &after,
+            &CountCache::default(),
+            &fixes,
+            vault,
+            &started.branch,
+        )
+    };
+    assert!(again().is_err(), "a branch nobody listed");
+    list_in(&after, &FixVerdicts::default(), &fixes, &repo).unwrap();
+    // The fix is under way, and the task still names what its commit held.
+    fs::write(Path::new(&started.worktree).join("src/cart/open.ts"), "").unwrap();
+    let again = again().unwrap();
+    assert!(again.starts_with(&started.brief), "{again}");
+    assert!(
+        again.contains("An earlier conversation worked on this"),
+        "{again}"
+    );
+}
+
+#[test]
 fn a_place_whose_workarounds_no_commit_holds_starts_no_fix_and_leaves_nothing() {
     let shop = Shop::new();
     fs::create_dir(shop.at("shop/src/mail")).unwrap();

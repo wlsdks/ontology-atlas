@@ -318,6 +318,13 @@ describe('WorkaroundsLens states', () => {
     expect(props.onSendBack).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace', key);
   });
 
+  it('says under the verdict that nothing was sent back when Atlas could not write the task again', () => {
+    withFix(null, { phase: 'result', verdict: { kind: 'nothingRemoved' }, isTaskLost: true });
+    shown('result.taskLost');
+    shown('result.sendBack');
+    shown('result.discard');
+  });
+
   it.each(['restarted', 'noReport', 'failedToRun'] as const)('check not run (%s): the reason and Check again', (reason) => {
     const props = withFix({ verdict: { kind: 'notRun', reason } });
     shown('result.notRun');

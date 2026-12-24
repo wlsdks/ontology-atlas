@@ -1,3 +1,4 @@
+export { workaroundFixTaskAgain } from './fix-task-again';
 export {
   judgeWorkaroundFix,
   listWorkaroundFixes,

@@ -92,6 +92,8 @@ result then shows the count before and after, strikes the removed lines and
 waits for the merge, since the map counts the checkout. Otherwise it names why
 (nothing removed, no check, a check that passes on the old code or fails on the
 new, a new workaround) and offers **Send this back** to the same conversation.
+After a restart that conversation is gone: a new one gets the whole task again and
+then the reason.
 Once the removed lines leave the checked-out files (merge, squash or rebase),
 the counts step down once and **Delete the worktree and branch** is offered. It
 and **Discard the fix** ask the same question first: how much of each kind would

@@ -9,7 +9,7 @@ use workaround_count::FixStarted;
 use super::briefs::{self, FixBrief};
 use super::count::{self, Concepts, CountCache};
 use super::fix_check::FixVerdicts;
-use super::fix_worktree::{self, FixStarts, Made};
+use super::fix_worktree::{self, FixStarts};
 use super::turn_told;
 
 /// The checked-out commit holds none of them: they stand only in changes that are not committed.
@@ -44,7 +44,15 @@ impl Starter<'_> {
             shape,
         )?;
         drop((running, turn));
-        let brief = self.brief_of(&repo_root, &made, &concepts, place_id, shape);
+        let fix = Task {
+            repo_root: &repo_root,
+            commit: made.base_commit(),
+            place_id,
+            shape,
+            worktree: made.worktree(),
+            branch: made.branch(),
+        };
+        let brief = fix.told_by(briefs::fix, &concepts, self.counted);
         let filled = brief.and_then(|brief| made.fill().map(|()| brief));
         // Without a turn it stays as a start that stopped, which the list says and offers to delete.
         let (_running, turn) = turn_told(&self.turns, &repo_root)?;
@@ -55,26 +63,70 @@ impl Starter<'_> {
         self.verdicts.forget(&started.fix_id);
         Ok(started)
     }
+}
 
-    fn brief_of(
+/// The task of a fix that stands already, for a conversation that knows nothing of it.
+pub(super) fn task_again(
+    starts: &FixStarts,
+    counted: &CountCache,
+    fixes_root: &Path,
+    vault_root: &str,
+    fix_id: &str,
+) -> Result<String, String> {
+    let (vault, repo_root) = crate::git::vault_and_repository(vault_root)?;
+    let fix = fix_worktree::located(starts, fixes_root, fix_id)?;
+    if repo_root.as_ref() != Some(&fix.repo_root) {
+        return Err(fix_worktree::NO_REPOSITORY.to_string());
+    }
+    let task = Task {
+        repo_root: &fix.repo_root,
+        commit: &fix.base_commit,
+        place_id: &fix.place_id,
+        shape: &fix.shape,
+        worktree: &fix.worktree,
+        branch: &fix.branch,
+    };
+    task.told_by(
+        briefs::fix_again,
+        &count::concepts_of(vault.open())?,
+        counted,
+    )
+}
+
+/// What a fix is to end: the workarounds of one shape its commit holds in one place.
+struct Task<'fix> {
+    repo_root: &'fix Path,
+    commit: &'fix str,
+    place_id: &'fix str,
+    shape: &'fix str,
+    worktree: &'fix Path,
+    branch: &'fix str,
+}
+
+impl Task<'_> {
+    fn told_by(
         &self,
-        repo_root: &Path,
-        made: &Made<'_>,
+        words: fn(&FixBrief<'_>) -> String,
         concepts: &Concepts,
-        place_id: &str,
-        shape: &str,
+        counted: &CountCache,
     ) -> Result<String, String> {
-        let commit = made.base_commit();
-        let place =
-            count::place_in_commit(repo_root, commit, concepts, self.counted, place_id, shape)?
-                .ok_or(NOTHING_TO_FIX)?;
-        Ok(briefs::fix(&FixBrief {
+        let &Self {
+            repo_root,
+            commit,
+            place_id,
+            shape,
+            worktree,
+            branch,
+        } = self;
+        let place = count::place_in_commit(repo_root, commit, concepts, counted, place_id, shape)?
+            .ok_or(NOTHING_TO_FIX)?;
+        Ok(words(&FixBrief {
             place: &place.name,
             folder: &place.folder,
             shape,
             findings: &place.findings,
-            worktree: &made.worktree().to_string_lossy(),
-            branch: made.branch(),
+            worktree: &worktree.to_string_lossy(),
+            branch,
         }))
     }
 }

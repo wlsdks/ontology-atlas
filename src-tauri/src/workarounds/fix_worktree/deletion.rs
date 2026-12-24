@@ -14,6 +14,7 @@ use super::repository::{
 };
 use super::{FixStarts, end_fix_conversations, fixes_root, group_of};
 use crate::git::{Changed, Part, changed, claims_of};
+use crate::workarounds::count::CountCache;
 use crate::workarounds::fix_check::commits_of_no_branch;
 use crate::workarounds::operations::{
     FixDeleteFailure, FixWorktreeDelete, FixWorktreeDeleteInput, FixWorktreeDeleted,
@@ -23,12 +24,13 @@ use crate::workarounds::operations::{
 /// How many of each kind the question can name.
 const NAMED: usize = 100;
 
-/// What deleting a fix needs of the app.
+/// What the operations on a fix need of the app.
 #[derive(Clone)]
 pub(crate) struct Fixes(Arc<dyn FixesOfTheApp>);
 
-pub(super) trait FixesOfTheApp: Send + Sync {
+pub(in crate::workarounds) trait FixesOfTheApp: Send + Sync {
     fn starts(&self) -> &FixStarts;
+    fn counted(&self) -> &CountCache;
     fn root(&self) -> Result<PathBuf, String>;
     /// Returns once no agent can change the fix's files.
     fn end_conversations(&self, branch: &str) -> Result<(), String>;
@@ -37,6 +39,10 @@ pub(super) trait FixesOfTheApp: Send + Sync {
 impl<R: Runtime> FixesOfTheApp for AppHandle<R> {
     fn starts(&self) -> &FixStarts {
         self.state::<FixStarts>().inner()
+    }
+
+    fn counted(&self) -> &CountCache {
+        self.state::<CountCache>().inner()
     }
 
     fn root(&self) -> Result<PathBuf, String> {
@@ -51,6 +57,10 @@ impl<R: Runtime> FixesOfTheApp for AppHandle<R> {
 impl Fixes {
     pub(crate) fn of<R: Runtime>(app: &AppHandle<R>) -> Self {
         Self(Arc::new(app.clone()))
+    }
+
+    pub(in crate::workarounds) fn app(&self) -> &dyn FixesOfTheApp {
+        self.0.as_ref()
     }
 }
 

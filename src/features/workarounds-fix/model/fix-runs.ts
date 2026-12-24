@@ -5,6 +5,7 @@ import {
   judgeWorkaroundFix,
   prepareWorkaroundFixCheck,
   startWorkaroundFix,
+  workaroundFixTaskAgain,
   type FixVerdict,
   type PlaceId,
   type WorkaroundShape,
@@ -13,7 +14,7 @@ import {
 import { checkLineOf } from './check-line';
 import type { FixDeletions } from './fix-deletions';
 
-/** Which conversation of a fix: the one that fixes, or the fresh one that runs its checks. */
+/** Which conversation of a fix: the one that fixes, or the fresh one that runs its steps. */
 export type FixStage = 'fixing' | 'checking';
 
 /** A conversation the agent dock runs for a fix: where it starts and what Atlas sends it next. */
@@ -41,6 +42,8 @@ export interface FixRun {
   leftOut?: readonly string[];
   reason?: string;
   verdict?: FixVerdict;
+  /** The last press to send it back found no task to give a new conversation. */
+  isTaskLost?: boolean;
   conversations: Partial<Record<FixStage, FixConversation>>;
 }
 
@@ -73,6 +76,7 @@ export interface ListedFix {
   shape: WorkaroundShape;
   agent: string;
   worktree: string;
+  vaultRoot: string;
 }
 
 interface FixRunsState {
@@ -97,6 +101,7 @@ export interface FixRunsStore {
   /** The dock tells the Stop of a fix conversation's running turn, or null once none runs. */
   stopChanged: (fixId: string, stage: FixStage, stop: (() => void) | null) => void;
   requestSent: (fixId: string, stage: FixStage, nonce: number) => void;
+  /** A fix without a conversation of this session begins a new one, which is told the whole task first. */
   sendBack: (fixId: string, sentence: string, fix?: ListedFix) => void;
   /** Ends what runs of the fix; with no turn to stop, what waits to be sent never is. */
   stop: (fixId: string) => void;
@@ -112,9 +117,10 @@ export interface FixBridge {
   startWorkaroundFix: typeof startWorkaroundFix;
   prepareWorkaroundFixCheck: typeof prepareWorkaroundFixCheck;
   judgeWorkaroundFix: typeof judgeWorkaroundFix;
+  workaroundFixTaskAgain: typeof workaroundFixTaskAgain;
 }
 
-const RUST_BRIDGE: FixBridge = { startWorkaroundFix, prepareWorkaroundFixCheck, judgeWorkaroundFix };
+const RUST_BRIDGE: FixBridge = { startWorkaroundFix, prepareWorkaroundFixCheck, judgeWorkaroundFix, workaroundFixTaskAgain };
 
 const conversationKey = (fixId: string, stage: FixStage) => `fix:${stage}:${fixId}`;
 
@@ -139,8 +145,8 @@ export function createFixRunsStore({
   const withdrawn = new Map<string, number>();
   /** Conversations whose next turn is one that was already stopped. */
   const endsAtOnce = new Set<string>();
-  /** The check a fix is at: a late answer of one that was stopped or begun again changes nothing. */
-  const checks = new Map<string, number>();
+  /** The step a fix is at: a late answer of one that was stopped or begun again changes nothing. */
+  const steps = new Map<string, number>();
   let nonce = 0;
 
   const publish = (next: FixRunsState) => {
@@ -164,13 +170,13 @@ export function createFixRunsStore({
     update(fixId, (run) => ({ ...run, phase: 'result', verdict }));
     onFixesChanged();
   };
-  const nextCheck = (fixId: string) => {
-    const check = (checks.get(fixId) ?? 0) + 1;
-    checks.set(fixId, check);
-    return () => checks.get(fixId) === check && runOf(fixId) !== null;
+  const nextStep = (fixId: string) => {
+    const step = (steps.get(fixId) ?? 0) + 1;
+    steps.set(fixId, step);
+    return () => steps.get(fixId) === step && runOf(fixId) !== null;
   };
   const judge = (fixId: string, line: string | null) => {
-    const isCurrent = nextCheck(fixId);
+    const isCurrent = nextStep(fixId);
     const land = (verdict: FixVerdict) => {
       if (isCurrent()) result(fixId, verdict);
     };
@@ -192,7 +198,7 @@ export function createFixRunsStore({
       withdrawn.delete(key);
       endsAtOnce.delete(key);
     }
-    checks.delete(fixId);
+    steps.delete(fixId);
   };
   /** Ends a conversation that has no turn to stop: what waits in it is taken back. */
   const withdraw = (fixId: string, stage: FixStage) => {
@@ -211,8 +217,8 @@ export function createFixRunsStore({
 
   const beginCheck = (fixId: string) => {
     deletions.dismiss(fixId);
-    update(fixId, (run) => ({ ...run, phase: 'checking', verdict: undefined, leftOut: undefined }));
-    const isCurrent = nextCheck(fixId);
+    update(fixId, (run) => ({ ...run, phase: 'checking', verdict: undefined, isTaskLost: undefined, leftOut: undefined }));
+    const isCurrent = nextStep(fixId);
     bridge.prepareWorkaroundFixCheck(fixId).then(
       (prepared) => {
         if (!isCurrent()) return;
@@ -304,11 +310,22 @@ export function createFixRunsStore({
       clearRequest(fixId, stage);
     },
     sendBack(fixId, sentence, fix) {
-      const cwd = takeUp(fixId, fix)?.conversations.fixing?.cwd ?? fix?.worktree;
-      if (!cwd) return;
+      const taken = takeUp(fixId, fix);
+      const held = taken?.conversations.fixing;
+      if (!taken || (!held && !fix)) return;
       deletions.dismiss(fixId);
-      update(fixId, (run) => ({ ...run, phase: 'working', verdict: undefined, startedAt: now() }));
-      send(fixId, 'fixing', cwd, sentence);
+      const isCurrent = nextStep(fixId);
+      update(fixId, (run) => ({ ...run, phase: 'working', verdict: undefined, isTaskLost: undefined, startedAt: now() }));
+      if (held) {
+        send(fixId, 'fixing', held.cwd, sentence);
+        return;
+      }
+      if (!fix) return;
+      void bridge.workaroundFixTaskAgain(fix.vaultRoot, fixId).then((reply) => {
+        if (!isCurrent()) return;
+        if (reply.kind === 'ok' && reply.value) send(fixId, 'fixing', fix.worktree, `${reply.value}\n${sentence}`);
+        else update(fixId, (run) => ({ ...run, phase: 'result', verdict: taken.verdict, isTaskLost: true }));
+      });
     },
     stop(fixId) {
       const phase = runOf(fixId)?.phase;
@@ -320,11 +337,11 @@ export function createFixRunsStore({
         return;
       }
       withdraw(fixId, stage);
+      nextStep(fixId);
       if (stage === 'fixing') {
         update(fixId, (run) => ({ ...run, phase: 'stopped' }));
         return;
       }
-      nextCheck(fixId);
       result(fixId, { kind: 'notRun', reason: 'noReport' });
     },
     checkAgain(fixId, fix) {

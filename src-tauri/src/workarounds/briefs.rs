@@ -120,6 +120,16 @@ pub(crate) fn fix(brief: &FixBrief<'_>) -> String {
     text
 }
 
+/// The first message of a conversation that goes on with the fix of an earlier one; what Atlas said
+/// of that fix comes after it.
+pub(crate) fn fix_again(brief: &FixBrief<'_>) -> String {
+    format!(
+        "{}\nAn earlier conversation worked on this, and what it changed is in this worktree. Atlas \
+         has judged it, and it does not count yet:\n",
+        fix(brief)
+    )
+}
+
 /// The checking conversation's first message.
 pub(crate) fn check(brief: &CheckBrief<'_>) -> String {
     let CheckBrief {

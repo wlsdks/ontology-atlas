@@ -61,11 +61,13 @@ const MINUTE_MS = 60_000;
  * `onFixesChanged` reads Git's list of fixes again.
  */
 export function useWorkaroundsFixLoop({
+  vaultRoot,
   agent,
   fixes,
   onFixesChanged,
   onWorktreeGone,
 }: {
+  vaultRoot: string | null;
   agent: string | null;
   fixes: readonly FixRecord[];
   onFixesChanged: () => void;
@@ -99,7 +101,7 @@ export function useWorkaroundsFixLoop({
 
   const listed = (fixId: string) => {
     const fix = fixes.find((record) => record.fixId === fixId);
-    return fix && agent ? { placeId: fix.placeId, shape: fix.shape, worktree: fix.worktree, agent } : undefined;
+    return fix && agent && vaultRoot ? { placeId: fix.placeId, shape: fix.shape, worktree: fix.worktree, agent, vaultRoot } : undefined;
   };
 
   return {

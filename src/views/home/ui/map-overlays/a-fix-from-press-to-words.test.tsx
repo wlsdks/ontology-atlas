@@ -30,6 +30,7 @@ type DockProps = ComponentProps<typeof TopologyAgentDock>;
 const VAULT = '/vault';
 const BRIEF = 'Remove the cause of these workarounds in Library.';
 const CHECK_BRIEF = 'Run the check on the old code, then on the new.';
+const TASK_AGAIN = 'The whole task again, for whoever goes on.';
 const noop = () => {};
 /** The page's store lives as long as the module, so each test has a place and a fix it never heard of. */
 const place = () => manyReport.places[fixes]!;
@@ -69,7 +70,7 @@ const dock = {
 
 function MapWithLens() {
   const [shown, setShown] = useState(listed);
-  const loop = useWorkaroundsFixLoop({ agent: 'Claude', fixes: shown, onFixesChanged: () => setShown([...listed]), onWorktreeGone: noop });
+  const loop = useWorkaroundsFixLoop({ vaultRoot: VAULT, agent: 'Claude', fixes: shown, onFixesChanged: () => setShown([...listed]), onWorktreeGone: noop });
   return (
     <>
       <WorkaroundsLens
@@ -150,7 +151,7 @@ beforeEach(() => {
     if (command === 'workarounds_fix_check_prepare') return { fixId, baseWorktree: `/fixes/${fixes}/check`, worktree, checkFiles: ['a.test.ts'], brief: CHECK_BRIEF, leftOut: [] };
     return null;
   };
-  const answers = invokeOf({ fix_worktree_delete: { offer: () => ({ refused: { code: 'fix-operation-open', class: 'changed', retry: { kind: 'never' } } as const }), press: () => [] } }, rustHalf);
+  const answers = invokeOf({ fix_task_again: () => TASK_AGAIN, fix_worktree_delete: { offer: () => ({ refused: { code: 'fix-operation-open', class: 'changed', retry: { kind: 'never' } } as const }), press: () => [] } }, rustHalf);
   rust.invoke.mockImplementation((command: string, args: unknown) => {
     asked.push(command);
     return answers(command, args);
@@ -199,4 +200,13 @@ it('goes on with a fix that only Git still knows, as after a restart: it is chec
   await agentAnswers(`/fixes/${fixes}/check`);
   await waitFor(() => expect(prompts()).toHaveLength(1));
   expect(prompts()[0]).toContain(CHECK_BRIEF);
+});
+
+it('tells the agent the whole task when a fix is sent back after a restart', async () => {
+  listed = [fixOf({ state: 'open', verdict: { kind: 'nothingRemoved' } })];
+  await openMap();
+  await pressNamed('result.sendBack:{"agent":"Claude"}');
+  await agentAnswers(`/fixes/${fixes}/worktree`);
+  await waitFor(() => expect(prompts()).toHaveLength(1));
+  expect(prompts()[0]).toContain(`${TASK_AGAIN}\nresult.nothingRemoved`);
 });

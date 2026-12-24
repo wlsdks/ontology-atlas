@@ -23,6 +23,7 @@ type AsItEnds = Box<dyn FnMut() -> Result<(), String> + Send>;
 struct App {
     starts: Arc<FixStarts>,
     fixes: PathBuf,
+    counted: CountCache,
     /// What an agent does until its conversation is over.
     as_it_ends: Mutex<AsItEnds>,
 }
@@ -30,6 +31,10 @@ struct App {
 impl FixesOfTheApp for App {
     fn starts(&self) -> &FixStarts {
         &self.starts
+    }
+
+    fn counted(&self) -> &CountCache {
+        &self.counted
     }
 
     fn root(&self) -> Result<PathBuf, String> {
@@ -68,6 +73,7 @@ impl Fix {
         scene.git(&["commit", "-qm", "ignore"]);
         let started = scene.start(FOLDER, SHAPE).unwrap();
         let app = Arc::new(App {
+            counted: CountCache::default(),
             starts: Arc::clone(&scene.starts),
             fixes: scene.fixes.clone(),
             as_it_ends: Mutex::new(Box::new(|| Ok(()))),

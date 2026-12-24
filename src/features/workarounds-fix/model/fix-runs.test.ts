@@ -8,13 +8,14 @@ const bridge = {
   startWorkaroundFix: vi.fn(),
   prepareWorkaroundFixCheck: vi.fn(),
   judgeWorkaroundFix: vi.fn(),
+  workaroundFixTaskAgain: vi.fn(),
 };
 
 const deletions = { deleteIfEmpty: vi.fn(async () => {}), dismiss: vi.fn() };
 
 const FIX = 'atlas/fix-focusLater-cart';
 const LINE = 'ATLAS-CHECK-RESULT {"check":"pnpm vitest run a.test.ts","old":"fail","new":"pass"}';
-const LISTED = { placeId: 'concept:cart', shape: 'focusLater', agent: 'Agent', worktree: '/w/fix' } as const;
+const LISTED = { placeId: 'concept:cart', shape: 'focusLater', agent: 'Agent', worktree: '/w/fix', vaultRoot: '/vault' } as const;
 const FIXED: FixVerdict = { kind: 'fixed', before: 21, after: 9, removed: [], check: 'pnpm vitest run a.test.ts' };
 
 function started() {
@@ -179,11 +180,39 @@ describe('a fix run', () => {
     expect(store.read()).toEqual({ runs: [], shown: null });
   });
 
-  it('sends a sentence back to a fix Git listed, in a conversation in its worktree', () => {
-    const { store, run } = started();
-    store.sendBack(FIX, 'Keep the API.', LISTED);
-    expect(run()).toMatchObject({ phase: 'working', branch: FIX, conversations: { fixing: { cwd: '/w/fix', request: { text: 'Keep the API.' } } } });
-    expect(store.read().shown).toEqual({ fixId: FIX, stage: 'fixing' });
+  describe('sent back, a fix Git listed whose conversation is gone', () => {
+    it('is told the whole task before the sentence, in its worktree', async () => {
+      const { store, run } = started();
+      bridge.workaroundFixTaskAgain.mockResolvedValue({ kind: 'ok', value: 'Fix the cause.' });
+      store.sendBack(FIX, 'Keep the API.', LISTED);
+      await settle();
+      expect(bridge.workaroundFixTaskAgain).toHaveBeenCalledWith('/vault', FIX);
+      expect(run()).toMatchObject({ phase: 'working', branch: FIX, conversations: { fixing: { cwd: '/w/fix', request: { text: 'Fix the cause.\nKeep the API.' } } } });
+      expect(store.read().shown).toEqual({ fixId: FIX, stage: 'fixing' });
+    });
+
+    it('sends nothing when Atlas cannot write the task, says so, and keeps its verdict', async () => {
+      const { store, run } = started();
+      store.checkAgain(FIX, LISTED);
+      await settle();
+      store.turnEnded(FIX, 'checking', { ended: 'answered', agentText: LINE });
+      await settle();
+      bridge.workaroundFixTaskAgain.mockResolvedValue({ kind: 'ok', value: null });
+      store.sendBack(FIX, 'Keep the API.', LISTED);
+      await settle();
+      expect(run()).toMatchObject({ phase: 'result', verdict: FIXED, isTaskLost: true });
+      expect(run().conversations.fixing).toBeUndefined();
+    });
+
+    it('sends nothing once Stop was pressed while Atlas wrote the task', async () => {
+      const { store, run } = started();
+      bridge.workaroundFixTaskAgain.mockResolvedValue({ kind: 'ok', value: 'Fix the cause.' });
+      store.sendBack(FIX, 'Keep the API.', LISTED);
+      store.stop(FIX);
+      await settle();
+      expect(run().phase).toBe('stopped');
+      expect(run().conversations.fixing).toBeUndefined();
+    });
   });
 
   describe('Stop', () => {

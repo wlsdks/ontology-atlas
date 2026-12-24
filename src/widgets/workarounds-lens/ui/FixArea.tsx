@@ -186,6 +186,11 @@ export function FixArea({
   return (
     <>
       <Verdict verdict={verdict} fixId={fixId} branch={branch} agentName={agentName} seeChange={seeChange} actions={actions} />
+      {state.kind === 'run' && state.run.isTaskLost ? (
+        <Block testId="workarounds-task-lost">
+          <Line live>{t('result.taskLost', { agent: state.run.agent })}</Line>
+        </Block>
+      ) : null}
       {state.kind === 'run' ? <LeftOut paths={state.run.leftOut} /> : null}
     </>
   );
