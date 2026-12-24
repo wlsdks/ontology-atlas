@@ -21,8 +21,13 @@ fn parents(planted: &Planted) -> usize {
 
 /// The commits are Mina's on every computer, whatever its settings are.
 pub(super) fn with_a_name(planted: &Planted) {
-    planted.git(&["config", "user.name", "Mina"]);
-    planted.git(&["config", "user.email", "mina@example.invalid"]);
+    test_git_settings::set(
+        &planted.work,
+        &[
+            ("user.name", "Mina"),
+            ("user.email", "mina@example.invalid"),
+        ],
+    );
 }
 
 fn picture_and_text(label: &str) -> Planted {

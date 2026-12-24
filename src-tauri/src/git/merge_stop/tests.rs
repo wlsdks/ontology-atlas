@@ -227,7 +227,8 @@ fn text(planted: &Planted, path: &str) -> Option<String> {
 }
 
 fn put_back(planted: &Planted, answer: &Value) -> Value {
-    let number = answer["putBack"].as_u64().expect("something is held");
+    let number = answer["putBack"].as_u64();
+    let number = number.unwrap_or_else(|| panic!("something is held: {answer}"));
     let number = u32::try_from(number).unwrap();
     json!(git_put_back(planted.vault(), number).unwrap())
 }

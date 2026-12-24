@@ -21,18 +21,16 @@ pub(in crate::git) struct Planted {
 }
 
 impl Planted {
-    /// A repository with no commit. Its own settings outweigh whatever the person set for all.
+    /// A repository with no commit.
     pub(in crate::git) fn unborn(label: &str) -> Self {
         let dir = crate::test_folder::TestFolder::plain(label);
         let work = dir.join("work");
-        fs::create_dir_all(&work).unwrap();
-        let planted = Self {
+        start(&work);
+        Self {
             dir,
             work,
             hours: Cell::new(0),
-        };
-        planted.start(&planted.work);
-        planted
+        }
     }
 
     /// One with a first commit of `files`.
@@ -43,26 +41,6 @@ impl Planted {
         }
         planted.commit_all("first");
         planted
-    }
-
-    /// Makes `folder` a repository.
-    pub(in crate::git) fn start(&self, folder: &Path) {
-        fs::create_dir_all(folder).unwrap();
-        self.git_in(
-            folder,
-            &["init", "-q", "--object-format=sha1", "-b", "main"],
-        );
-        for (key, value) in [
-            ("core.autocrlf", "false"),
-            ("core.hooksPath", ".git/hooks"),
-            ("core.excludesFile", ""),
-            ("core.attributesFile", ""),
-            ("commit.gpgsign", "false"),
-            ("merge.conflictStyle", "merge"),
-            ("advice.mergeConflict", "false"),
-        ] {
-            self.git_in(folder, &["config", key, value]);
-        }
     }
 
     fn run(&self, folder: &Path, args: &[&str]) -> Output {
@@ -154,13 +132,27 @@ impl Planted {
         self.hours.set(self.hours.get() + 1);
         self.git(&["add", "-f", "--all"]);
         self.git(&["commit", "-qm", message]);
-        self.git(&["rev-parse", "HEAD"])
+        self.head()
+    }
+
+    /// The commit checked out, read off the branch's own file where it has one.
+    fn head(&self) -> String {
+        let folder = self.work.join(".git");
+        let head = fs::read_to_string(folder.join("HEAD")).unwrap();
+        let commit = match head.strip_prefix("ref: ") {
+            Some(branch) => fs::read_to_string(folder.join(branch.trim_end())),
+            None => Ok(head),
+        };
+        commit.map_or_else(
+            |_| self.git(&["rev-parse", "HEAD"]),
+            |commit| commit.trim_end().to_string(),
+        )
     }
 
     /// Another repository at `path`, with one commit.
     pub(in crate::git) fn nested(&self, path: &str) -> PathBuf {
         let folder = self.work.join(path);
-        self.start(&folder);
+        start(&folder);
         fs::write(folder.join("inner.txt"), "one\n").unwrap();
         self.commit_in(&folder);
         folder
@@ -187,6 +179,11 @@ impl Planted {
     pub(in crate::git) fn vault(&self) -> String {
         self.work.to_string_lossy().into_owned()
     }
+}
+
+/// Makes `folder` a repository that prints no advice on a conflict.
+pub(in crate::git) fn start(folder: &Path) {
+    test_git_settings::repository(folder, &[("advice.mergeConflict", "false")]);
 }
 
 /// `count` lines, each its number.

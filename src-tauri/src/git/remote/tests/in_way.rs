@@ -66,13 +66,7 @@ impl Pair {
                 "other",
             ],
         );
-        for (key, value) in [
-            ("user.email", "test@example.invalid"),
-            ("user.name", "atlas test"),
-            ("commit.gpgsign", "false"),
-        ] {
-            git_in(&other, &["config", key, value]);
-        }
+        test_git_settings::set(&other, &test_git_settings::TESTER);
         Self { scratch, other }
     }
 
@@ -584,14 +578,8 @@ fn a_pull_with_nothing_in_the_way_does_what_git_pull_does() {
         &["clone", "-q", &pair.here().to_string_lossy(), "twin"],
     );
     let origin = pair.scratch.git(&["remote", "get-url", "origin"]);
-    for (key, value) in [
-        ("remote.origin.url", origin.as_str()),
-        ("user.email", "test@example.invalid"),
-        ("user.name", "atlas test"),
-        ("commit.gpgsign", "false"),
-    ] {
-        git_in(&twin, &["config", key, value]);
-    }
+    git_in(&twin, &["config", "remote.origin.url", &origin]);
+    test_git_settings::set(&twin, &test_git_settings::TESTER);
     git_in(&twin, &["pull", "-q", "--no-rebase"]);
 
     pair.brings(1);

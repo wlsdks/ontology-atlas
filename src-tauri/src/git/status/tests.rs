@@ -39,11 +39,7 @@ fn a_status_runs_no_filter_a_submodule_names_nor_one_named_since_the_last_status
             .unwrap();
         assert!(out.status.success(), "git {args:?}");
     };
-    git_in_nested(&["init", "-q", "-b", "main"]);
-    git_in_nested(&["config", "user.email", "test@example.invalid"]);
-    git_in_nested(&["config", "user.name", "atlas test"]);
-    git_in_nested(&["config", "commit.gpgsign", "false"]);
-    git_in_nested(&["config", "core.autocrlf", "false"]);
+    test_git_settings::repository(&nested, &test_git_settings::TESTER);
     fs::write(nested.join(".gitattributes"), "*.md filter=evil\n").unwrap();
     fs::write(nested.join("note.md"), "note\n").unwrap();
     git_in_nested(&["add", "."]);
@@ -111,13 +107,16 @@ fn a_status_git_never_finishes_answering_is_an_error_and_not_an_empty_answer() {
     let scratch = Scratch::new("status-unanswered");
     scratch.add_origin();
     scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    // What Atlas reads off a branch's own file it does not ask of Git.
+    scratch.git(&["pack-refs", "--all"]);
     let programs = scratch.work.join(".git/stand-ins");
     std::fs::create_dir_all(&programs).unwrap();
     for argument in [
+        // First, as its answer is kept once Git gave it.
+        "--absolute-git-dir",
         "@{u}",
         "HEAD...@{upstream}",
         "get-url",
-        "--absolute-git-dir",
         "symbolic-ref",
     ] {
         crate::git::stand_in::git_that_never_finishes(&programs, argument);

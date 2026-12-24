@@ -148,10 +148,7 @@ fn plain_git(dir: &Path, args: &[&str]) {
 }
 
 fn seed_identity(dir: &Path) {
-    plain_git(dir, &["config", "user.email", "test@example.invalid"]);
-    plain_git(dir, &["config", "user.name", "atlas test"]);
-    plain_git(dir, &["config", "commit.gpgsign", "false"]);
-    plain_git(dir, &["config", "core.autocrlf", "false"]);
+    test_git_settings::set(dir, &test_git_settings::TESTER);
 }
 
 /// A path for a git-config value or shell command, forward-slashed so it parses

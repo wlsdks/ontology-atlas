@@ -5,6 +5,7 @@ use std::process::Command;
 use super::*;
 use crate::git::discard::last_commit::write;
 use crate::git::held_text::{Act, git_held_text, git_held_texts};
+use crate::git::repository_files::test_support::start;
 use crate::verbatim::canonicalize;
 
 const PLANTED: &str = "ATLAS_TEST_ENDS_IN";
@@ -244,7 +245,7 @@ fn a_file_aside_goes_back_after_its_folder_was_moved() {
         fs::rename(&planted.work, &moved).unwrap();
         match old_place {
             "a folder" => fs::create_dir(&planted.work).unwrap(),
-            "another repository" => planted.start(&planted.work),
+            "another repository" => start(&planted.work),
             _ => {}
         }
         assert_eq!(taken_up(&moved), ["a.txt"], "{old_place}");

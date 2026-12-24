@@ -38,9 +38,182 @@ fn assert_filter_refused(cwd: &Path, args: &[&str], files: &[&str]) {
 
 #[cfg(unix)]
 mod executing_config {
-    use super::support::{plain_git, seed_identity};
+    use super::support::plain_git;
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+
+    /// Runs `git status` in `folder` twice and does `between` after the first. The filter planted
+    /// around it, which makes `marker`, runs for `git` alone and for neither of these.
+    fn quiet_after(folder: &Path, marker: &Path, between: impl FnOnce()) {
+        let status = || {
+            let args = ["status".to_string(), "--porcelain".to_string()];
+            let mut invocation = GitInvocation::new(folder, &args);
+            invocation.environment = Some(isolated_environment());
+            run_git(invocation).expect("hardened git runs")
+        };
+        drop(status());
+        assert!(!marker.exists(), "the filter ran at once");
+        between();
+        drop(status());
+        assert!(!marker.exists(), "the filter ran later");
+        plain_git_lenient(folder, &["status", "--porcelain"]);
+        assert!(marker.exists(), "fixture precondition: git runs the filter");
+        std::fs::remove_file(marker).expect("marker");
+    }
+
+    /// A filtered repository whose note is as long as it was, so that `git status` has to read it.
+    fn same_length_note(base: &TempDir, marker: &Path) -> std::path::PathBuf {
+        let repo = clean_filter_repository(base, marker);
+        std::fs::write(repo.join("note.md"), "# two\n").expect("changed note");
+        repo
+    }
+
+    /// `git` looks past a `.git` whose `HEAD` is a link to somewhere else, so its config is not the
+    /// one that counts.
+    #[test]
+    fn a_repository_git_looks_past_does_not_hide_the_filter_of_the_one_around_it() {
+        for is_there_at_first in [true, false] {
+            let base = TempDir::new("looked-past");
+            let marker = base.join("ran");
+            let repo = same_length_note(&base, &marker);
+            let below = repo.join("below");
+            plain_git(&repo, &["init", "-q", "below"]);
+            let hide = || {
+                let head = below.join(".git/HEAD");
+                std::fs::rename(&head, below.join(".git/where")).expect("rename");
+                std::os::unix::fs::symlink("where", head).expect("link");
+            };
+            if is_there_at_first {
+                hide();
+                quiet_after(&below, &marker, || {});
+            } else {
+                quiet_after(&below, &marker, hide);
+            }
+        }
+    }
+
+    #[test]
+    fn a_folder_that_leads_to_another_repository_later_is_read_anew() {
+        let base = TempDir::new("led-elsewhere");
+        let marker = base.join("ran");
+        let repo = same_length_note(&base, &marker);
+        let quiet = new_repository(&base, "quiet");
+        let link = base.join("link");
+        let below = quiet.join("below");
+        std::fs::create_dir(&below).expect("folder");
+        std::os::unix::fs::symlink(&quiet, &link).expect("link");
+        quiet_after(&link, &marker, || {
+            std::fs::remove_file(&link).expect("unlink");
+            std::os::unix::fs::symlink(&repo, &link).expect("link");
+        });
+        quiet_after(&below, &marker, || {
+            std::fs::remove_dir(&below).expect("remove");
+            std::os::unix::fs::symlink(&repo, &below).expect("link");
+        });
+    }
+
+    /// Apple's launcher ends with 1 when its tools are gone, as `git config` does when no key
+    /// matches. Whichever start before a run came to nothing, the next run is guarded.
+    #[test]
+    fn a_read_no_git_answered_is_not_remembered_as_nothing_found() {
+        /// What is planted, and whether the guarded run is refused for it.
+        type Plant<'a> = (&'a str, bool, &'a dyn Fn(&Path));
+        let base = TempDir::new("no-answer");
+        let folder = base.join("bin");
+        std::fs::create_dir(&folder).expect("bin");
+        std::os::unix::fs::symlink("/bin/cat", folder.join("cat")).expect("link");
+        let program = folder.join("git");
+        let real = plain_git(base.path(), &["--exec-path"]);
+        let count = base.join("count");
+        let body = format!(
+            "read -r left < '{count}'\necho $((left - 1)) > '{count}'\n\
+             [ \"$left\" = 0 ] && exit 1\nexec '{}/git' \"$@\"",
+            real.trim(),
+            count = count.display(),
+        );
+        support::write_stand_in(&program, &body);
+        let mut environment = isolated_environment();
+        environment.retain(|(name, _)| name != "PATH");
+        environment.push(("PATH".into(), folder.into()));
+        let status = |repo: &Path| {
+            let args = ["status".to_string(), "--porcelain".to_string()];
+            let mut invocation = GitInvocation::new(repo, &args);
+            invocation.environment = Some(environment.clone());
+            run_git(invocation)
+        };
+        let marker = base.join("ran");
+        let filter = format!("/usr/bin/touch {}; /bin/cat", marker.display());
+        let filtered = |repo: &Path| {
+            std::fs::write(repo.join(".gitattributes"), "*.md filter=evil\n").expect("attributes");
+            commit_note(repo);
+            plain_git(repo, &["config", "filter.evil.clean", &filter]);
+            std::fs::write(repo.join("note.md"), "# two\n").expect("changed note");
+        };
+        let names_list = |repo: &Path, list: &Path| {
+            let long = std::fs::File::create(repo.join("list")).expect("list");
+            long.set_len(17 * 1024 * 1024).expect("list");
+            plain_git(
+                repo,
+                &["config", "core.excludesFile", &list.to_string_lossy()],
+            );
+        };
+        let plants: [Plant<'_>; 4] = [
+            ("a filter", false, &filtered),
+            ("a filter further in", false, &|repo| {
+                let below = repo.join("below");
+                test_git_settings::repository(&below, &test_git_settings::TESTER);
+                filtered(&below);
+                plain_git(repo, &["add", "below"]);
+            }),
+            ("a list by its whole path", true, &|repo| {
+                names_list(repo, &repo.join("list"));
+            }),
+            ("a list by its name", true, &|repo| {
+                names_list(repo, Path::new("list"));
+            }),
+        ];
+        for (plant, is_refused, planted) in plants {
+            let mut answered = -1_i32;
+            loop {
+                let repo = new_repository(&base, &format!("{plant} {answered}"));
+                planted(&repo);
+                // What an index records is kept once it and the config are a moment old.
+                for file in ["config", "index"] {
+                    let file = std::fs::File::options()
+                        .append(true)
+                        .open(repo.join(".git").join(file));
+                    if let Ok(file) = file {
+                        let old = std::time::SystemTime::now() - Duration::from_secs(60);
+                        file.set_modified(old).expect("time");
+                    }
+                }
+                // First with no `git` at all, then with one start of it that comes to nothing.
+                if answered < 0 {
+                    let aside = base.join("aside");
+                    std::fs::rename(&program, &aside).expect("aside");
+                    drop(status(&repo));
+                    std::fs::rename(&aside, &program).expect("back");
+                } else {
+                    std::fs::write(&count, format!("{answered}\n")).expect("count");
+                    drop(status(&repo));
+                }
+                let left = std::fs::read_to_string(&count).unwrap_or_default();
+                let all_answered = answered >= 0 && !left.starts_with('-');
+                let _ = std::fs::remove_file(&marker);
+                std::fs::write(&count, "1000\n").expect("count");
+                let then = status(&repo);
+                assert!(!marker.exists(), "{plant}, start {answered}");
+                assert_eq!(then.is_err(), is_refused, "{plant}, start {answered}");
+                if all_answered {
+                    plain_git_lenient(&repo, &["status", "--porcelain"]);
+                    assert_eq!(marker.exists(), !is_refused, "{plant}: git runs the filter");
+                    break;
+                }
+                answered += 1;
+            }
+            assert!(answered > 0, "{plant}: no start was counted");
+        }
+    }
 
     /// A repository whose local config binds a clean filter to `*.md`: every `git` that stages a
     /// matching file runs the filter command.
@@ -82,7 +255,7 @@ mod executing_config {
         )
         .expect("config");
         plain_git(&upstream, &["init", "-q"]);
-        seed_identity(&upstream);
+        test_git_settings::set(&upstream, &test_git_settings::TESTER);
         plain_git(&upstream, &["add", "-A"]);
         plain_git(&upstream, &["commit", "-qm", "seed"]);
         let clone = base.join("clone");

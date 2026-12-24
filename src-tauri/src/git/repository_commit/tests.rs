@@ -43,8 +43,13 @@ impl Planted {
     }
 
     fn set_a_name(&self) {
-        self.git(&["config", "user.name", "Mina"]);
-        self.git(&["config", "user.email", "mina@example.invalid"]);
+        test_git_settings::set(
+            &self.work,
+            &[
+                ("user.name", "Mina"),
+                ("user.email", "mina@example.invalid"),
+            ],
+        );
     }
 
     /// The files `paths` as the page has them from its rows.

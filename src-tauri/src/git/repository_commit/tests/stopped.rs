@@ -80,7 +80,7 @@ fn a_commit_without_a_whole_name_is_not_made_up() {
     let shown = planted.shown(&["a.txt", "new.txt"]);
     for missing in ["user.email", "user.name"] {
         planted.set_a_name();
-        planted.git(&["config", "--unset", missing]);
+        planted.git(&["config", "--unset-all", missing]);
         planted.refuses(json!({ "state": "noIdentity" }), || {
             without_own_settings(|| planted.press(shown.clone()))
         });

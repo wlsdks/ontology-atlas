@@ -15,15 +15,13 @@ impl Fixture {
     fn new() -> Self {
         let root = crate::test_folder::TestFolder::canonical("releases");
         let source = root.join("source");
-        fs::create_dir_all(&source).unwrap();
-        git(&source, &["init", "-q", "-b", "main"]);
-        git(&source, &["config", "user.name", "fixture"]);
-        git(
+        test_git_settings::repository(
             &source,
-            &["config", "user.email", "fixture@example.invalid"],
+            &[
+                ("user.name", "fixture"),
+                ("user.email", "fixture@example.invalid"),
+            ],
         );
-        git(&source, &["config", "commit.gpgsign", "false"]);
-        git(&source, &["config", "tag.gpgsign", "false"]);
         let f = Self {
             _root: root,
             source: crate::verbatim::canonicalize(&source).unwrap(),

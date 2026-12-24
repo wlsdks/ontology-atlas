@@ -13,8 +13,8 @@ use serde_json::{Value, json};
 use super::settings::Surroundings;
 use crate::test_folder::TestFolder;
 
-/// 2026-12-20T09:00:00+09:00, when the first commit is made.
-const START: usize = 1_797_724_800;
+/// 2026-12-20T09:03:00+09:00, when the first commit is made.
+const START: usize = 1_797_724_980;
 
 pub(in crate::git) struct Planted {
     pub(in crate::git) top: TestFolder,
@@ -40,13 +40,7 @@ impl Planted {
 
     pub(in crate::git) fn init(&self, name: &str) -> PathBuf {
         let folder = self.top.join(name);
-        fs::create_dir_all(&folder).unwrap();
-        self.git_in(
-            &folder,
-            &["init", "-q", "--object-format=sha1", "-b", "main"],
-        );
-        self.git_in(&folder, &["config", "core.abbrev", "7"]);
-        self.git_in(&folder, &["config", "core.autocrlf", "false"]);
+        test_git_settings::repository(&folder, &[("core.abbrev", "7")]);
         folder
     }
 

@@ -770,10 +770,10 @@ fn a_conflict_in_a_file_that_a_secret_was_renamed_to() {
             // Of a mailed patch nobody can say which file holds the secret text, so none is shown.
             continue;
         }
-        // The sweep finds what an ordinary file beside it says.
+        // What an ordinary file beside it says is sent.
         let scratch = stopped_beside_a_renamed_secret(act, "The key is hunter2.\n");
-        let found = leaking(&asked(&scratch, &["a.md"], &[]));
-        assert!(found.contains(&"git_conflict_lines"), "{act}: {found:?}");
+        let sent = answered(git_conflict_lines(scratch.vault(), "a.md".to_string()));
+        assert!(sent.contains(PLANTED), "{act}: {sent}");
     }
 }
 

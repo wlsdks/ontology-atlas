@@ -397,12 +397,12 @@ pub(in super::super) fn moved_by_commits(
 
 /// The commits that a merge which has not ended brings in.
 fn branches_being_merged(repo_root: &Path) -> Result<Vec<String>, String> {
-    let place = run_git(repo_root, &["rev-parse", "--git-path", "MERGE_HEAD"])?;
+    let place = run_git(repo_root, &["rev-parse", "--absolute-git-dir"])?;
     if !place.success {
         return Err(coded("git-command-failed", place.stderr));
     }
-    let file = repo_root.join(place.stdout.trim_end_matches(['\r', '\n']));
-    match fs::read_to_string(file) {
+    let git_dir = Path::new(place.stdout.trim_end_matches(['\r', '\n']));
+    match fs::read_to_string(git_dir.join("MERGE_HEAD")) {
         Ok(branches) => {
             let named = branches.lines().filter(|branch| valid_hash(branch));
             Ok(named.map(str::to_string).collect())

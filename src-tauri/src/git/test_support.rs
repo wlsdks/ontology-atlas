@@ -14,24 +14,13 @@ impl Scratch {
         let dir = crate::test_folder::TestFolder::new(&format!("remote-state-{name}"));
         let work = dir.join("work");
         let origin = dir.join("origin.git");
-        fs::create_dir_all(&work).unwrap();
+        test_git_settings::repository(&work, &test_git_settings::TESTER);
         let scratch = Self {
             _dir: dir,
             work,
             origin,
         };
-        scratch.git(&["init", "-q", "-b", "main"]);
-        scratch.git(&["config", "user.email", "test@example.invalid"]);
-        scratch.git(&["config", "user.name", "atlas test"]);
-        scratch.git(&["config", "commit.gpgsign", "false"]);
-        scratch.git(&["config", "core.autocrlf", "false"]);
         scratch.commit("one.md", "one");
-        let out = Command::new("git")
-            .args(["init", "-q", "--bare", "-b", "main"])
-            .arg(&scratch.origin)
-            .output()
-            .unwrap();
-        assert!(out.status.success(), "git init --bare");
         scratch
     }
 
@@ -78,8 +67,10 @@ impl Scratch {
             .collect()
     }
 
+    /// Makes the bare repository and names it `origin`.
     pub(super) fn add_origin(&self) {
         let origin = self.origin.to_string_lossy().into_owned();
+        self.git(&["init", "-q", "--bare", "-b", "main", &origin]);
         self.git(&["remote", "add", "origin", &origin]);
     }
 

@@ -28,8 +28,9 @@ pub(super) struct Hooks {
 
 impl Hooks {
     pub(super) fn read(repo_root: &Path) -> Result<Self, String> {
-        let folder = folder(repo_root)?;
-        let configured = configured(repo_root)?;
+        let settings = settings(repo_root)?;
+        let folder = folder(repo_root, &settings)?;
+        let configured = configured(&settings);
         let runs = |event: &str| {
             let named = configured.iter().any(|named| named == event);
             named || std::fs::metadata(folder.join(event)).is_ok_and(|file| is_run(&file))
@@ -53,22 +54,45 @@ fn is_run(file: &Metadata) -> bool {
     file.is_file()
 }
 
-/// Where the hook files are. The setting is read from the person's and the repository's own config:
-/// Atlas's runs carry another value for themselves, under the `command` scope.
-fn folder(repo_root: &Path) -> Result<PathBuf, String> {
+const FOLDER: &str = "core.hookspath";
+
+/// The keys and values about hooks in the person's and the repository's own config, in the order Git
+/// reads them. Atlas's runs carry other values for themselves, under the `command` scope.
+fn settings(repo_root: &Path) -> Result<Vec<(String, String)>, String> {
     let ask = [
         "config",
-        "--type=path",
         "--show-scope",
         "-z",
-        "--get-all",
-        "core.hooksPath",
+        "--get-regexp",
+        r"^(core\.hookspath|hook\..*\.(event|enabled))$",
     ];
-    // It ends with an error, too, when the setting is nowhere.
+    // It ends with an error, too, when no such setting is anywhere.
     let answer = run_git_with_input(repo_root, &ask, b"")?;
     let own = pairs(&answer.stdout).filter(|(scope, _)| scope != "command");
-    if let Some((_, folder)) = own.last() {
-        return Ok(repo_root.join(folder));
+    let settings = own.map(|(_, line)| {
+        let (key, value) = line.split_once('\n').unwrap_or((&line, "true"));
+        (key.to_string(), value.to_string())
+    });
+    Ok(settings.collect())
+}
+
+/// Where the hook files are.
+fn folder(repo_root: &Path, settings: &[(String, String)]) -> Result<PathBuf, String> {
+    if settings.iter().any(|(key, _)| key == FOLDER) {
+        // Asked for again, as only Git spells out a `~` in it.
+        let ask = [
+            "config",
+            "--type=path",
+            "--show-scope",
+            "-z",
+            "--get-all",
+            FOLDER,
+        ];
+        let answer = run_git_with_input(repo_root, &ask, b"")?;
+        let own = pairs(&answer.stdout).filter(|(scope, _)| scope != "command");
+        if let Some((_, folder)) = own.last() {
+            return Ok(repo_root.join(folder));
+        }
     }
     let common = run_git(repo_root, &["rev-parse", "--git-common-dir"])?;
     if !common.success {
@@ -79,36 +103,24 @@ fn folder(repo_root: &Path) -> Result<PathBuf, String> {
 }
 
 /// The events of the hooks that a config names (`hook.<name>.event`), as newer Gits run them.
-fn configured(repo_root: &Path) -> Result<Vec<String>, String> {
-    let ask = [
-        "config",
-        "--show-scope",
-        "-z",
-        "--get-regexp",
-        r"^hook\..*\.(event|enabled)$",
-    ];
-    let answer = run_git_with_input(repo_root, &ask, b"")?;
-    let mut by_name: BTreeMap<String, (Vec<String>, bool)> = BTreeMap::new();
-    for (scope, line) in pairs(&answer.stdout) {
-        let (key, value) = line.split_once('\n').unwrap_or((&line, "true"));
+fn configured(settings: &[(String, String)]) -> Vec<String> {
+    let mut by_name: BTreeMap<&str, (Vec<&str>, bool)> = BTreeMap::new();
+    for (key, value) in settings.iter().filter(|(key, _)| key != FOLDER) {
         let Some((name, variable)) = key.rsplit_once('.') else {
             continue;
         };
-        if scope == "command" {
-            continue;
-        }
-        let (events, enabled) = by_name
-            .entry(name.to_string())
-            .or_insert_with(|| (Vec::new(), true));
+        let (events, enabled) = by_name.entry(name).or_insert_with(|| (Vec::new(), true));
         match variable {
             // An empty value takes back the ones before it.
             "event" if value.is_empty() => events.clear(),
-            "event" => events.push(value.to_string()),
-            _ => *enabled = !matches!(value, "false" | "no" | "off" | "0"),
+            "event" => events.push(value),
+            _ => *enabled = !matches!(value.as_str(), "false" | "no" | "off" | "0"),
         }
     }
     let run = by_name.into_values().filter(|(_, enabled)| *enabled);
-    Ok(run.flat_map(|(events, _)| events).collect())
+    run.flat_map(|(events, _)| events)
+        .map(str::to_string)
+        .collect()
 }
 
 /// The scope and the value of each line of `--show-scope -z`.

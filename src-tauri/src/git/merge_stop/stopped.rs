@@ -8,7 +8,7 @@ use std::sync::{Mutex, PoisonError};
 
 use hardened_git::OperationInProgress;
 
-use super::entries::{Entries, Entry, Index, Sides, rows, tree};
+use super::entries::{Entries, Entry, Index, Sides, is_whole_id, rows, tree};
 use super::left_marks::with_marks_of_no_side;
 use crate::coded_error::coded;
 use crate::git::briefing::valid_hash;
@@ -16,11 +16,8 @@ use crate::git::classify::first_nonempty_line;
 use crate::git::held_files::{HeldFiles, readable};
 use crate::git::repo::{read_head, read_plain_file, unfinished};
 use crate::git::repository_files::{joined, printed};
-use crate::git::runner::{git_version_numbers, run_git_with_input};
-use crate::git::unseen_edits::unseen_edits;
-
-/// The first Git that merges into a tree (`merge-tree --write-tree`).
-const MERGES_INTO_A_TREE: (u32, u32) = (2, 38);
+use crate::git::runner::run_git_with_input;
+use crate::git::unseen_edits::unseen_among;
 
 /// How the index has a file that was in conflict.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -66,11 +63,12 @@ pub(super) struct Stopped {
     pub(super) heads: Vec<String>,
     pub(super) made: Made,
     pub(super) index: Index,
+    /// The [`marked_names`](crate::git::unseen_edits::marked_names) and the files among them that
+    /// hold an edit Git was told not to look at.
+    pub(super) marked: (Vec<Vec<u8>>, Vec<Vec<u8>>),
     /// The names whose file on disk is not what the index has, an edit Git was told not to look at
     /// among them. A name the index has nothing of is not here.
     pub(super) edited: BTreeSet<String>,
-    /// Whether Git takes the mode of a file on disk for a change.
-    pub(super) reads_modes: bool,
     pub(super) conflicts: BTreeMap<String, Conflict>,
 }
 
@@ -100,15 +98,18 @@ impl Stopped {
         } else {
             Named::default()
         };
-        let (index, edited, unseen, made) = std::thread::scope(|scope| {
-            let index = scope.spawn(|| Index::read(repo_root));
+        let (index, edited, made) = std::thread::scope(|scope| {
+            let index = scope.spawn(|| {
+                let (index, marked) = Index::read_with_marks(repo_root)?;
+                let unseen = unseen_among(repo_root, ".", &marked)?;
+                Ok::<_, String>((index, (marked, unseen)))
+            });
             let edited = scope.spawn(|| edited(repo_root));
-            let unseen = scope.spawn(|| unseen_edits(repo_root, "."));
             let made = Made::again(repo_root, &heads, &named.names);
-            (joined(index), joined(edited), joined(unseen), made)
+            (joined(index), joined(edited), made)
         });
-        let (index, mut edited, made) = (index??, edited??, made?);
-        edited.extend(unseen??.iter().map(|name| readable(name)));
+        let ((index, marked), mut edited, made) = (index??, edited??, made?);
+        edited.extend(marked.1.iter().map(|name| readable(name)));
         let mut stopped = Self {
             operation,
             git_dir,
@@ -116,8 +117,8 @@ impl Stopped {
             heads,
             made,
             index,
+            marked,
             edited,
-            reads_modes: reads_modes(repo_root)?,
             conflicts: BTreeMap::new(),
         };
         stopped.conflicts = stopped.in_conflict(repo_root, &named)?;
@@ -139,7 +140,11 @@ impl Stopped {
         let as_left = if self.index.unmerged.is_empty() {
             Entries::default()
         } else {
-            tree(repo_root, "AUTO_MERGE").unwrap_or_default()
+            let written = read_plain_file(&self.git_dir.join("AUTO_MERGE"));
+            let text = written.map_or_else(|_| String::new(), |text| readable(&text));
+            // What stands there and is no id is for Git to follow, as it follows any name.
+            let id = Some(text.trim_end()).filter(|text| is_whole_id(text));
+            tree(repo_root, id.unwrap_or("AUTO_MERGE")).unwrap_or_default()
         };
         let mut found: BTreeMap<String, Conflict> = BTreeMap::new();
         for (path, sides) in &self.index.unmerged {
@@ -241,9 +246,6 @@ impl Made {
         let [theirs] = heads else {
             return Ok(Self::Unknown);
         };
-        if git_version_numbers()? < MERGES_INTO_A_TREE {
-            return Ok(Self::GitTooOld);
-        }
         let merge = [
             "merge-tree",
             "--write-tree",
@@ -254,6 +256,7 @@ impl Made {
             theirs,
         ];
         let run = run_git_with_input(repo_root, &merge, b"")?;
+        // What Git says to words it does not know: before 2.38 it merged into no tree.
         if run.code == Some(129) {
             return Ok(Self::GitTooOld);
         }
@@ -338,7 +341,8 @@ pub(super) fn prepared_message(git_dir: &Path) -> (String, Named) {
     (message, named)
 }
 
-fn reads_modes(repo_root: &Path) -> Result<bool, String> {
+/// Whether Git takes the mode of a file on disk for a change.
+pub(super) fn reads_modes(repo_root: &Path) -> Result<bool, String> {
     let ask = ["config", "--type=bool", "--get", "core.fileMode"];
     let set = run_git_with_input(repo_root, &ask, b"")?;
     Ok(cfg!(unix) && readable(&set.stdout).trim() != "false")
