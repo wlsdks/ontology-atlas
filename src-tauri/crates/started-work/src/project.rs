@@ -3,7 +3,9 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use confined_files::{ProbeFolder, composed_name, folded_name, is_repository_top_of};
+use confined_files::{
+    EntryKind, ProbeFolder, composed_name, folded_name, is_repository_top_of, is_same_folder,
+};
 
 use crate::answers::{LeftOut, Refusal, StartingPoint};
 use crate::branch_name::{collide, folder_name, holds, numbered};
@@ -29,48 +31,95 @@ pub(crate) struct Project {
     folders: Vec<ListedFolder>,
 }
 
-/// The top of the repository `asked` is in, which has to be granted itself: a folder may name
-/// another repository's as its own.
-pub(crate) fn granted_top(asked: &Path, settings: &Settings) -> Result<PathBuf, Refusal> {
-    if !(settings.is_granted)(asked) {
-        return Err(Refusal::NotGranted);
+/// A checkout the person granted, and the repository it belongs to.
+pub(crate) struct Checkout {
+    top: PathBuf,
+    shared: PathBuf,
+    is_linked: bool,
+    pub(crate) git: Git,
+    pub(crate) folders: Vec<ListedFolder>,
+}
+
+impl Checkout {
+    /// The checkout `asked` is in. Its top has to be granted itself, and known to the repository it
+    /// names: the one line of a `.git` file may name any repository on this computer.
+    pub(crate) fn granted(asked: &Path, settings: &Settings) -> Result<Self, Refusal> {
+        if !(settings.is_granted)(asked) {
+            return Err(Refusal::NotGranted);
+        }
+        let top = top_of(&Git::at(asked, (settings.environment)()))
+            .filter(|top| is_repository_top_of(top, asked))
+            .ok_or(Refusal::NoRepository)?;
+        if !(settings.is_granted)(&top) {
+            return Err(Refusal::NotGranted);
+        }
+        let git = Git::at(&top, (settings.environment)());
+        let own = absolute(&git, "--git-dir").ok_or(Refusal::NoRepository)?;
+        let shared = absolute(&git, "--git-common-dir").ok_or(Refusal::NoRepository)?;
+        let folders = listed_folders(&git).ok_or(Refusal::NoRepository)?;
+        let is_linked = own != shared;
+        let is_known = if is_linked {
+            folders.iter().any(|one| is_same_folder(&one.path, &top))
+        } else {
+            holds_its_repository(&top) || is_submodule(&git, &top, &shared)
+        };
+        if !is_known {
+            return Err(Refusal::NotItsCheckout);
+        }
+        Ok(Self {
+            top,
+            shared,
+            is_linked,
+            git,
+            folders,
+        })
     }
-    let git = Git::at(asked, (settings.environment)());
-    let top = git
-        .line(&["rev-parse", "--path-format=absolute", "--show-toplevel"])
+}
+
+fn absolute(git: &Git, what: &str) -> Option<PathBuf> {
+    git.line(&["rev-parse", "--path-format=absolute", what])
         .map(PathBuf::from)
-        .filter(|top| is_repository_top_of(top, asked))
-        .ok_or(Refusal::NoRepository)?;
-    if !(settings.is_granted)(&top) {
-        return Err(Refusal::NotGranted);
-    }
-    Ok(top)
+}
+
+fn top_of(git: &Git) -> Option<PathBuf> {
+    absolute(git, "--show-toplevel")
+}
+
+/// The repository is a folder in the checkout itself, and no link to another one's.
+fn holds_its_repository(top: &Path) -> bool {
+    let kind = ProbeFolder::open(top).and_then(|top| top.facts(".git"));
+    matches!(kind, Ok(Some(facts)) if facts.kind == EntryKind::Directory)
+}
+
+/// A submodule's repository lies in the outer one and names its checkout from there.
+fn is_submodule(git: &Git, top: &Path, shared: &Path) -> bool {
+    git.line(&["config", "--get", "core.worktree"])
+        .is_some_and(|checkout| is_same_folder(&shared.join(checkout), top))
 }
 
 impl Project {
     pub(crate) fn read(asked: &Path, settings: &Settings) -> Result<Self, Refusal> {
-        let top = granted_top(asked, settings)?;
-        let git = Git::at(&top, (settings.environment)());
-        let folder_of = |name: &str| {
-            git.line(&["rev-parse", "--path-format=absolute", name])
-                .map(PathBuf::from)
-                .ok_or(Refusal::NoRepository)
-        };
-        let own = folder_of("--git-dir")?;
-        let shared = folder_of("--git-common-dir")?;
-        let folders = listed_folders(&git).ok_or(Refusal::NoRepository)?;
-        let main = if own == shared {
-            top.clone()
-        } else {
-            main_checkout(&folders, settings).unwrap_or_else(|| top.clone())
-        };
-        let from = starting_point(&git, &shared, settings.base_line).ok_or(Refusal::NoCommit)?;
-        Ok(Self {
-            beside: beside(&main).ok_or(Refusal::NoRepository)?,
-            branches: branches(&git).ok_or(Refusal::NoRepository)?,
+        let Checkout {
             top,
             shared,
+            is_linked,
+            git,
+            folders,
+        } = Checkout::granted(asked, settings)?;
+        let main = is_linked.then(|| main_checkout(&folders, settings));
+        let main = main.flatten().unwrap_or_else(|| top.clone());
+        let beside = beside(&main).ok_or(Refusal::NoRepository)?;
+        if let Some(repository) = repository_that_takes_in(&beside, settings) {
+            return Err(Refusal::InsideAnother { repository });
+        }
+        let from = starting_point(&git, &shared, settings.base_line).ok_or(Refusal::NoCommit)?;
+        let branches = branches(&git).ok_or(Refusal::NoRepository)?;
+        Ok(Self {
+            top,
+            shared,
+            beside,
             from,
+            branches,
             folders,
         })
     }
@@ -125,13 +174,20 @@ fn beside(main: &Path) -> Option<PathBuf> {
 /// for a submodule Git lists its Git folder there.
 fn main_checkout(folders: &[ListedFolder], settings: &Settings) -> Option<PathBuf> {
     let first = folders.first().filter(|folder| !folder.is_bare)?;
-    let top = Git::at(&first.path, (settings.environment)()).line(&[
-        "rev-parse",
-        "--path-format=absolute",
-        "--show-toplevel",
-    ])?;
-    let top = PathBuf::from(top);
+    let top = top_of(&Git::at(&first.path, (settings.environment)()))?;
     is_repository_top_of(&top, &first.path).then_some(top)
+}
+
+/// The top of the checkout the folder `beside` would lie in, unless it is ignored there, as in a home
+/// folder kept in Git.
+fn repository_that_takes_in(beside: &Path, settings: &Settings) -> Option<PathBuf> {
+    const ANY_FOLDER: &str = "any";
+    let git = Git::at(beside.parent()?, (settings.environment)());
+    let top = top_of(&git)?;
+    let place = format!("./{}/{ANY_FOLDER}", beside.file_name()?.to_string_lossy());
+    let answer = git.run(&["check-ignore", "--quiet", &place]);
+    let is_ignored = answer.is_some_and(|answer| answer.success());
+    (!is_ignored).then_some(top)
 }
 
 /// Whether the path names anything, a broken link too. A folder that cannot be looked into holds

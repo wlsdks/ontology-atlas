@@ -148,6 +148,18 @@ impl Desk {
         }
     }
 
+    #[track_caller]
+    fn start_in(&self, repository: &Path, message: &str) -> StartedTask {
+        let ask = Ask {
+            repository: repository.into(),
+            ..self.ask(message)
+        };
+        match self.work.start(&ask) {
+            StartAnswer::Started { task } => task,
+            other => panic!("{other:?}"),
+        }
+    }
+
     fn start_as(&self, branch: &str) -> StartAnswer {
         self.work.start(&Ask {
             branch: Some(branch.into()),
@@ -497,17 +509,6 @@ fn a_repository_of_any_shape_gets_its_folder_beside_the_main_checkout() {
     let desk = Desk::new();
     let shop = desk.at("shop");
     let commit = git(&shop, &["rev-parse", "HEAD"]);
-    let start_in = |repository: &Path, message: &str| {
-        let ask = Ask {
-            repository: repository.into(),
-            ..desk.ask(message)
-        };
-        match desk.work.start(&ask) {
-            StartAnswer::Started { task } => task,
-            other => panic!("{other:?}"),
-        }
-    };
-
     git(
         &shop,
         &[
@@ -519,12 +520,12 @@ fn a_repository_of_any_shape_gets_its_folder_beside_the_main_checkout() {
             desk.at("linked").to_str().unwrap(),
         ],
     );
-    let task = start_in(&desk.at("linked"), "from a worktree");
+    let task = desk.start_in(&desk.at("linked"), "from a worktree");
     assert_eq!(task.folder, desk.at("shop-worktrees/from-a-worktree"));
     desk.work.end(task.id).unwrap();
 
     fs::create_dir(shop.join("below")).unwrap();
-    let task = start_in(&shop.join("below"), "from below");
+    let task = desk.start_in(&shop.join("below"), "from below");
     assert_eq!(
         (task.folder, task.repository),
         (desk.at("shop-worktrees/from-below"), shop.clone())
@@ -543,9 +544,6 @@ fn a_repository_of_any_shape_gets_its_folder_beside_the_main_checkout() {
         ],
     );
     let part = shop.join("part");
-    let task = start_in(&part, "in a submodule");
-    assert_eq!(task.folder, shop.join("part-worktrees/in-a-submodule"));
-    desk.work.end(task.id).unwrap();
     git(
         &part,
         &[
@@ -557,27 +555,12 @@ fn a_repository_of_any_shape_gets_its_folder_beside_the_main_checkout() {
             desk.at("part-linked").to_str().unwrap(),
         ],
     );
-    let task = start_in(&desk.at("part-linked"), "beside the submodule");
+    let task = desk.start_in(&desk.at("part-linked"), "beside the submodule");
     assert!(
         !task.folder.starts_with(shop.join(".git")),
         "{:?}",
         task.folder
     );
-    desk.work.end(task.id).unwrap();
-
-    git(&desk.root, &["clone", "-q", "--bare", "shop", "bare.git"]);
-    git(
-        &desk.at("bare.git"),
-        &[
-            "worktree",
-            "add",
-            "-q",
-            desk.at("of-bare").to_str().unwrap(),
-            "main",
-        ],
-    );
-    let task = start_in(&desk.at("of-bare"), "of a bare one");
-    assert_eq!(task.folder, desk.at("of-bare-worktrees/of-a-bare-one"));
     desk.work.end(task.id).unwrap();
 
     git(&shop, &["checkout", "-q", "--detach"]);
@@ -589,7 +572,41 @@ fn a_repository_of_any_shape_gets_its_folder_beside_the_main_checkout() {
         commit.starts_with(&from.name) && !from.is_remote,
         "{from:?}"
     );
-    assert_eq!(start_in(&shop, "detached").commit, commit);
+    assert_eq!(desk.start_in(&shop, "detached").commit, commit);
+}
+
+#[test]
+fn a_worktree_of_a_bare_repository_gets_the_folder_beside_itself() {
+    let desk = Desk::new();
+    git(&desk.root, &["clone", "-q", "--bare", "shop", "bare.git"]);
+    git(
+        &desk.at("bare.git"),
+        &[
+            "worktree",
+            "add",
+            "-q",
+            desk.at("of-bare").to_str().unwrap(),
+            "main",
+        ],
+    );
+    let task = desk.start_in(&desk.at("of-bare"), "of a bare one");
+    assert_eq!(task.folder, desk.at("of-bare-worktrees/of-a-bare-one"));
+    desk.work.end(task.id).unwrap();
+
+    // The bare repository and its worktrees in one folder.
+    fs::create_dir(desk.at("together")).unwrap();
+    git(
+        &desk.root,
+        &["clone", "-q", "--bare", "shop", "together/.bare"],
+    );
+    fs::write(desk.at("together/.git"), "gitdir: ./.bare\n").unwrap();
+    git(
+        &desk.at("together"),
+        &["worktree", "add", "-q", "one", "main"],
+    );
+    let task = desk.start_in(&desk.at("together/one"), "in one folder");
+    assert_eq!(task.folder, desk.at("together/one-worktrees/in-one-folder"));
+    desk.work.end(task.id).unwrap();
 }
 
 #[test]
@@ -951,4 +968,113 @@ fn a_preview_says_what_start_does_and_writes_nothing() {
         Some(epoch_milliseconds(fetched.modified().unwrap()))
     );
     assert_eq!(left_out, LeftOut::IgnoredFiles);
+}
+
+#[test]
+fn a_folder_that_only_names_a_repository_starts_nothing_in_it() {
+    let desk = Desk::new();
+    let shop = desk.at("shop");
+    desk.hook(&format!("touch '{}'", desk.at("ran").display()));
+    let shared = shop.join(".git");
+    let linked = desk.at("linked");
+    git(&shop, &["worktree", "add", "-q", linked.to_str().unwrap()]);
+    fs::remove_file(desk.at("ran")).unwrap();
+    let bait = |name: &str| {
+        let folder = desk.at(name);
+        fs::create_dir_all(&folder).unwrap();
+        folder.join(".git")
+    };
+    // A record of a worktree as Git writes one, in a folder that is not the repository's.
+    let own_record = |record: &Path, checkout: &Path| {
+        fs::create_dir_all(record).unwrap();
+        fs::write(record.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+        fs::write(record.join("commondir"), format!("{}\n", shared.display())).unwrap();
+        fs::write(
+            record.join("gitdir"),
+            format!("{}/.git\n", checkout.display()),
+        )
+        .unwrap();
+    };
+    let names = |repository: &Path| format!("gitdir: {}\n", repository.display());
+    fs::write(bait("bait/absolute"), names(&shared)).unwrap();
+    fs::write(bait("bait/relative"), "gitdir: ../../shop/.git\n").unwrap();
+    std::os::unix::fs::symlink(&shared, bait("bait/link")).unwrap();
+    fs::write(
+        bait("bait/of-another"),
+        names(&shared.join("worktrees/linked")),
+    )
+    .unwrap();
+    fs::write(bait("bait/record"), "gitdir: g\n").unwrap();
+    own_record(&desk.at("bait/record/g"), &desk.at("bait/record"));
+    own_record(&bait("bait/within"), &desk.at("bait/within"));
+
+    let settings = Settings {
+        is_granted: |folder| folder.to_string_lossy().contains("/bait"),
+        ..SETTINGS
+    };
+    let work = StartedWork::new(settings, desk.work.host.clone());
+    let before = desk.all_there_is();
+    let mut told = Vec::new();
+    for name in [
+        "absolute",
+        "relative",
+        "link",
+        "of-another",
+        "record",
+        "within",
+    ] {
+        let repository = desk.at("bait").join(name);
+        let ask = Ask {
+            repository: repository.clone(),
+            ..desk.ask("from a bait")
+        };
+        let answer = work.start(&ask);
+        let StartAnswer::Refused { why } = answer else {
+            panic!("{name}: {answer:?}")
+        };
+        let preview = work.preview(&repository, "from a bait", None);
+        assert_eq!(preview, Preview::Refused { why: why.clone() }, "{name}");
+        told.push((name, why));
+    }
+    assert!(
+        told.iter().all(|(_, why)| *why == Refusal::NotItsCheckout),
+        "{told:?}"
+    );
+    assert_eq!(desk.all_there_is(), before);
+    assert!(!desk.at("ran").exists());
+}
+
+#[test]
+fn a_place_inside_another_checkout_is_refused_unless_it_is_ignored_there() {
+    let desk = Desk::new();
+    let shop = desk.at("shop");
+    desk.repository("part");
+    let part = desk.at("part");
+    git(
+        &shop,
+        &["submodule", "add", "-q", part.to_str().unwrap(), "part"],
+    );
+    git(&shop, &["commit", "-qam", "a submodule"]);
+    desk.repository("shop/deep/tools");
+    let ask = |name: &str| Ask {
+        repository: shop.join(name),
+        ..desk.ask("work inside")
+    };
+    let before = desk.own_checkout();
+    for name in ["part", "deep/tools"] {
+        let why = Refusal::InsideAnother {
+            repository: shop.clone(),
+        };
+        let preview = desk.work.preview(&shop.join(name), "work inside", None);
+        assert_eq!(preview, Preview::Refused { why: why.clone() }, "{name}");
+        let answer = desk.work.start(&ask(name));
+        assert_eq!(answer, StartAnswer::Refused { why }, "{name}");
+    }
+    assert_eq!(desk.own_checkout(), before);
+
+    fs::write(shop.join(".git/info/exclude"), "/deep/*\n").unwrap();
+    let StartAnswer::Started { task } = desk.work.start(&ask("deep/tools")) else {
+        panic!("a home folder kept in Git ignores what it does not name")
+    };
+    assert_eq!(task.folder, shop.join("deep/tools-worktrees/work-inside"));
 }

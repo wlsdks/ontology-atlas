@@ -12,9 +12,9 @@ use crate::answers::{
     TerminalKind, UnopenedAgent,
 };
 use crate::branch_name::{proposed, typed};
-use crate::git::{FindBase, Git, listed_folders};
+use crate::git::FindBase;
 use crate::making::{MOST_TIME, Made, make};
-use crate::project::{Project, granted_top, left_out};
+use crate::project::{Checkout, Project, left_out};
 use crate::terminals::{self, Conversation};
 
 /// The most a first message holds, in characters.
@@ -334,10 +334,11 @@ impl StartedWork {
                 Phase::Failed { .. } => return Err(Refusal::FolderGone),
             }
         };
-        let top = granted_top(&repository, &self.settings)?;
-        let git = Git::at(&top, (self.settings.environment)());
-        let listed = listed_folders(&git).ok_or(Refusal::NoRepository)?;
-        let is_there = listed.iter().any(|one| is_same_folder(&one.path, &folder));
+        let checkout = Checkout::granted(&repository, &self.settings)?;
+        let is_there = checkout
+            .folders
+            .iter()
+            .any(|one| is_same_folder(&one.path, &folder));
         is_there.then_some(folder).ok_or(Refusal::FolderGone)
     }
 

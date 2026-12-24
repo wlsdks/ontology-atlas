@@ -51,6 +51,13 @@ pub enum Refusal {
     NotGranted,
     /// The folder is in no repository, or Git did not answer about it.
     NoRepository,
+    /// Its `.git` names a repository that does not know this folder as a checkout of its own.
+    NotItsCheckout,
+    /// The new folder would lie in the checkout of `repository`, which does not ignore it: there
+    /// `git add -A` takes it in and `git clean -ffd` removes it.
+    InsideAnother {
+        repository: PathBuf,
+    },
     NoCommit,
     NameTaken {
         /// A free name like it.
