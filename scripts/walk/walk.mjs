@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 
 import { APP_FOLDER } from "../lib/web/built-folders.mjs";
 import { Drive, STEPS, parseWalkStep } from "./drive.mjs";
+import { countedGit, GIT_LOG } from "./idle.mjs";
 import { applyNativeHarness, applyPageHarness, assertPageKeepsCopies } from "./harness/edits.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -23,6 +24,7 @@ const APP = "Atlas Walk.app";
 const USAGE = `usage: pnpm walk -- <command> [--dir=<folder>]
   build [--ref=<commit>]        build the hidden app from a commit (HEAD); 3 to 5 minutes
   start <walker> [--lang=ko]    start this walker's app, with an empty home the first time
+        [--count-git]           have the step idle:<seconds> count the Git programs too
   do <walker> <step> ...        take steps in order: ${Object.keys(STEPS).join(", ")}
   stop <walker>                 end this walker's app and no other
   clean                         stop every walker and remove the folder`;
@@ -45,12 +47,13 @@ export function walkConfig(product) {
 }
 
 export function parseWalkArgs(argv) {
-  const options = { dir: path.join(tmpdir(), "atlas-walk"), ref: "HEAD", lang: "ko" };
+  const options = { dir: path.join(tmpdir(), "atlas-walk"), ref: "HEAD", lang: "ko", countGit: false };
   const words = [];
   for (const arg of argv) {
     if (arg === "--") continue;
     const flag = /^--(dir|ref|lang)=(.+)$/s.exec(arg);
-    if (flag) options[flag[1]] = flag[2];
+    if (arg === "--count-git") options.countGit = true;
+    else if (flag) options[flag[1]] = flag[2];
     else if (arg.startsWith("--")) throw new Error(`unknown argument: ${arg}\n${USAGE}`);
     else words.push(arg);
   }
@@ -112,7 +115,7 @@ function runningPid(folder) {
   return shown.includes(`WALK_DIR=${path.join(folder, "control")} `) ? pid : null;
 }
 
-async function start({ dir, walker, lang }) {
+async function start({ dir, walker, lang, countGit }) {
   const folder = path.join(dir, "walkers", walker);
   const [control, home] = [path.join(folder, "control"), path.join(folder, "home")];
   for (const made of [control, home, path.join(folder, "shots"), path.join(folder, "projects")]) mkdirSync(made, { recursive: true });
@@ -121,6 +124,12 @@ async function start({ dir, walker, lang }) {
   const opener = path.join(control, "open");
   writeFileSync(opener, `#!/bin/sh\necho "open $*" >> '${control}/open.log'\n`);
   chmodSync(opener, 0o755);
+  const programs = path.join(control, "bin");
+  rmSync(programs, { recursive: true, force: true });
+  if (countGit) {
+    mkdirSync(programs);
+    writeFileSync(path.join(programs, "git"), countedGit(path.join(control, GIT_LOG)), { mode: 0o755 });
+  }
   rmSync(path.join(control, "cmd.json"), { force: true });
   const log = openSync(path.join(control, "app.log"), "a");
   const app = spawn(path.join(dir, APP, "Contents/MacOS/ontology-atlas"), [], {
@@ -129,7 +138,7 @@ async function start({ dir, walker, lang }) {
     stdio: ["ignore", log, log],
     env: {
       WALK_DIR: control, HOME: home, CFFIXED_USER_HOME: home, CLAUDE_CONFIG_DIR: path.join(home, ".claude"), CODEX_HOME: path.join(home, ".codex"),
-      PATH: "/usr/bin:/bin:/usr/sbin:/sbin", LANG: `${lang}.UTF-8`, TMPDIR: process.env.TMPDIR, USER: process.env.USER,
+      PATH: `${countGit ? `${programs}:` : ""}/usr/bin:/bin:/usr/sbin:/sbin`, LANG: `${lang}.UTF-8`, TMPDIR: process.env.TMPDIR, USER: process.env.USER,
     },
   });
   app.unref();
