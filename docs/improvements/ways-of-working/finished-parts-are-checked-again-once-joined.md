@@ -59,5 +59,5 @@ Our own work.
 ## Commits or pull requests
 
 In pull request #5112, not merged yet when this was written: `55f69b5317`, `9009248ed0`, `a52637ecde`,
-`21b064fce9`, `ea5ea68f45`, `52c07aab40`. The failure `late`: `f1ffa2a270`, on a branch outside that pull
-request.
+`21b064fce9`, `ea5ea68f45`, `52c07aab40`. The failure `late` was seen on a trial
+merge with pull request #5084, which was not merged yet either; that trial's commit is not kept.
