@@ -77,7 +77,7 @@ fn runtime() -> Result<Arc<Runtime>, String> {
 }
 
 /// The repository's real path, when the person granted it.
-fn repository(runtime: &Runtime, repo_root: &str) -> Result<PathBuf, String> {
+pub(super) fn repository(runtime: &Runtime, repo_root: &str) -> Result<PathBuf, String> {
     let path = PathBuf::from(repo_root);
     if !path.is_absolute() {
         return Err(NOT_GRANTED.into());
