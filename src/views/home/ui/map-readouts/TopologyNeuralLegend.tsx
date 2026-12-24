@@ -2,11 +2,10 @@ import { useMemo } from "react";
 import { useTranslations } from "use-intl";
 import type { NeuralLabels } from "@/widgets/ontology-map";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import { useToReviewCounts, type MapEvidence, type MapEvidenceAvailability } from "@/features/vault-ontology";
+import { dueOf, useToReviewCounts, useUntoldPhrase, type MapEvidence, type MapEvidenceAvailability } from "@/features/vault-ontology";
 import { ArcSwatch, KindDot } from "./map-legend-swatches";
 import { drawsAmber, markedCounts } from "./marked-evidence";
 
-const NONE_DUE: ReadonlySet<string> = new Set();
 
 /**
  * Neural's key: capability, element and to-review cells, and with a focus the two arc inks. What is
@@ -36,8 +35,10 @@ export function TopologyNeuralLegend({
   const tKinds = useTranslations("kinds");
   const measured = evidence.availability === "measured";
   const counts = useToReviewCounts(concepts, evidence);
-  const whole = counts?.total ?? 0;
-  const { marked: stale } = markedCounts(evidence, counts?.due ?? NONE_DUE, nodes, true);
+  const untoldPhrase = useUntoldPhrase();
+  const whole = counts?.kind === "due" ? counts.total : 0;
+  const untold = counts === null || counts.kind === "none" ? 0 : counts.untold;
+  const { marked: stale } = markedCounts(evidence, dueOf(counts), nodes, true);
   const note: Record<Exclude<MapEvidenceAvailability, "measured">, string> = {
     reading: tHex("evidenceReading"),
     "app-only": t("evidenceNeedsFolder"),
@@ -66,11 +67,14 @@ export function TopologyNeuralLegend({
           <KindDot radius={2.2} ink="var(--map-graph-name-strong)" />
           {tKinds("element")}
         </span>
-        {(counts ? measured || whole > 0 : drawsAmber(evidence, nodes, true)) ? (
+        {(counts ? whole > 0 || (measured && untold === 0) : drawsAmber(evidence, nodes, true)) ? (
           <span data-legend-key data-testid="topology-neural-legend-stale" className={key}>
             <KindDot radius={3} ink="var(--color-status-warning)" />
             {counts === null ? tDial("keyStale") : whole > stale ? tDial("stalePart", { count: stale, total: whole }) : tDial("stale", { count: stale })}
           </span>
+        ) : null}
+        {untold > 0 ? (
+          <span data-legend-key data-testid="topology-neural-legend-untold" className={key}>{untoldPhrase(untold)}</span>
         ) : null}
         {focused ? (
           <>

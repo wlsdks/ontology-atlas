@@ -70,11 +70,12 @@ pub enum EvidenceQuestion {
     rename_all_fields = "camelCase"
 )]
 pub enum EvidenceReply {
-    /// Every concept in neither list is unknown: it cites nothing, or Git cannot date it.
+    /// Every concept in no list has nothing to compare: it cites no file, or one never committed.
     /// Positions are those of the folder's concepts.
     Measured {
         current: Vec<u32>,
         changed: Vec<ChangedConcept>,
+        untold: Vec<UntoldConcept>,
         /// Where the cited code was looked for. The first is the repository around the folder.
         sources: Vec<CodeSource>,
     },
@@ -109,9 +110,17 @@ pub struct CodeSource {
     pub reached: bool,
     /// Whether any concept cites code in it.
     pub cited: bool,
-    /// How many concepts nothing is told of because this repository's history is cut short, as in a
-    /// shallow clone: the note or a file it cites last changed before the history begins.
-    pub undated: u32,
+}
+
+/// A concept that cites code and that nothing is told of: the connected folder its code is in cannot
+/// be read, or a history is cut short, as in a shallow clone, before its note or that code last changed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typescript", derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct UntoldConcept {
+    pub concept: u32,
+    /// The place in `sources` of the repository that is not reached or whose history is cut.
+    pub source: u32,
 }
 
 /// A concept whose cited code moved after its note, or is gone.

@@ -63,7 +63,7 @@ const calm: ForYouSourceReads = {
   cutOff: { status: 'ready', rows: [], project: { openFolder: null, codeFolder: null } },
   working: null,
   ledger: null,
-  toReview: 0,
+  toReview: { kind: 'none' },
   documents: null,
 };
 
@@ -424,13 +424,23 @@ describe('For you with nothing waiting', () => {
   it('points to Review, and never says nothing is left, while Review holds something', () => {
     const { update } = renderView({ ...calm, toReview: null });
     expect(screen.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'reading');
-    update({ ...calm, toReview: 64 });
+    update({ ...calm, toReview: { kind: 'due', total: 64, changed: 0, raised: 0, due: new Set(), untold: 0 } });
     expect(screen.getByTestId('for-you-calm')).toHaveTextContent('64 things are waiting in Review');
     expect(screen.getByTestId('for-you-to-review')).toHaveTextContent('Open Review');
     expect(screen.queryByText(enMessages.forYou.head.none)).toBeNull();
     update(calm);
     expect(screen.getByTestId('for-you-calm')).toHaveTextContent(enMessages.forYou.calm);
     expect(screen.queryByTestId('for-you-to-review')).toBeNull();
+  });
+
+  it('never says nothing needs the person while concepts could not be compared, and leads to Review', () => {
+    const { update } = renderView({ ...calm, toReview: { kind: 'untold', untold: 65 } });
+    expect(screen.getByTestId('for-you-calm')).toHaveTextContent('65 concepts could not be compared with the code');
+    expect(screen.getByTestId('for-you-to-review')).toHaveTextContent('Open Review');
+    expect(screen.queryByText(enMessages.forYou.head.none)).toBeNull();
+    update({ ...calm, toReview: { kind: 'due', total: 13, changed: 0, raised: 0, due: new Set(), untold: 46 } });
+    expect(screen.getByTestId('for-you-calm')).toHaveTextContent('13 things are waiting in Review');
+    expect(screen.getByTestId('for-you-untold')).toHaveTextContent('46 not compared with code');
   });
 
   it('says what came of each decision in a word and a sentence: judged, watched, put off', () => {

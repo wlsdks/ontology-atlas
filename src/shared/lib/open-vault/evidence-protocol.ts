@@ -19,7 +19,7 @@ from: string | null,
  */
 project: string | null, };
 
-export type EvidenceReply = { "answer": "measured", current: Array<number>, changed: Array<ChangedConcept>,
+export type EvidenceReply = { "answer": "measured", current: Array<number>, changed: Array<ChangedConcept>, untold: Array<UntoldConcept>,
 /**
  * Where the cited code was looked for. The first is the repository around the folder.
  */
@@ -79,12 +79,7 @@ reached: boolean,
 /**
  * Whether any concept cites code in it.
  */
-cited: boolean,
-/**
- * How many concepts nothing is told of because this repository's history is cut short, as in a
- * shallow clone: the note or a file it cites last changed before the history begins.
- */
-undated: number, };
+cited: boolean, };
 
 /**
  * A concept whose cited code moved after its note, or is gone.
@@ -118,6 +113,16 @@ commit: string | null,
  * When the note itself last changed.
  */
 documentChangedAt: string | null, };
+
+/**
+ * A concept that cites code and that nothing is told of: the connected folder its code is in cannot
+ * be read, or a history is cut short, as in a shallow clone, before its note or that code last changed.
+ */
+export type UntoldConcept = { concept: number,
+/**
+ * The place in `sources` of the repository that is not reached or whose history is cut.
+ */
+source: number, };
 
 /**
  * A note whose cited code moved after it.

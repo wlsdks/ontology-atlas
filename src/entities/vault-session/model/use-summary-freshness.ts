@@ -11,6 +11,7 @@ export interface SummaryCandidate {
 export interface SummaryFreshnessResult {
   verdicts: Map<string, GitSummaryVerdict>;
   unavailable: Set<string>;
+  cutShort: Set<string>;
 }
 
 /** The kinds whose body summarises their members; Rust filters again, so a wrong list asks less. */
@@ -19,7 +20,7 @@ const SUMMARY_KINDS: readonly string[] = ["project", "domain"];
 const MAX_SUMMARY_SLUGS = 64;
 
 function emptyResult(): SummaryFreshnessResult {
-  return { verdicts: new Map(), unavailable: new Set() };
+  return { verdicts: new Map(), unavailable: new Set(), cutShort: new Set() };
 }
 
 /** Rises with each read, so Rust can stop a read a newer one for the same folder replaced. */
@@ -41,10 +42,11 @@ export async function readSummaryFreshness(
     return {
       verdicts: new Map(answer.verdicts.map((verdict) => [verdict.slug, verdict])),
       unavailable: new Set(answer.unavailable),
+      cutShort: new Set(answer.cutShort),
     };
   } catch (error) {
     if (parseNativeError(error).code === "cancelled") return null;
-    return { verdicts: new Map(), unavailable: new Set(asked) };
+    return { ...emptyResult(), unavailable: new Set(asked) };
   }
 }
 

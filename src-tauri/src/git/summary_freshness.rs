@@ -71,13 +71,15 @@ impl NewestRequests {
 }
 
 /// The answer: whether Git could be asked at all, a verdict for each named summary whose
-/// description is behind its membership, and the slugs whose history could not be read.
+/// description is behind its membership, the slugs whose history could not be read, and those whose
+/// history is cut short, as in a shallow clone, before it says which of the two moved last.
 #[derive(Debug, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SummaryFreshnessAnswer {
     checked: bool,
     verdicts: Vec<SummaryVerdict>,
     unavailable: Vec<String>,
+    cut_short: Vec<String>,
 }
 
 /// One summary note whose membership moved after its description; `days_behind` is
@@ -110,7 +112,8 @@ fn days_behind(behind_by_ms: i64) -> i64 {
     ((behind_by_ms + DAY_MS / 2).div_euclid(DAY_MS)).max(1)
 }
 
-fn verdict_of(row: StaleSummary) -> Option<SummaryVerdict> {
+/// The verdict a row gives, or the slug of a summary its history says too little of.
+fn verdict_of(row: StaleSummary) -> Result<SummaryVerdict, String> {
     match row {
         StaleSummary::Behind {
             slug,
@@ -119,7 +122,7 @@ fn verdict_of(row: StaleSummary) -> Option<SummaryVerdict> {
             membership_changed_at,
             behind_by_ms,
             ..
-        } => Some(SummaryVerdict {
+        } => Ok(SummaryVerdict {
             slug,
             body_changed_at,
             membership_changed_at,
@@ -127,8 +130,7 @@ fn verdict_of(row: StaleSummary) -> Option<SummaryVerdict> {
             days_behind: days_behind(behind_by_ms),
             child_count,
         }),
-        // A history too short to tell which clock moved last is not drawn on the map.
-        StaleSummary::ShortHistory { .. } => None,
+        StaleSummary::ShortHistory { slug, .. } => Err(slug),
     }
 }
 
@@ -167,8 +169,8 @@ fn judge(
     if documents.is_empty() {
         return Ok(SummaryFreshnessAnswer {
             checked: true,
-            verdicts: Vec::new(),
             unavailable,
+            ..SummaryFreshnessAnswer::default()
         });
     }
     let repository = hardened_repository(&repo_root);
@@ -184,10 +186,19 @@ fn judge(
     let this_read = KeptHistory::answering(&repository, &scope, &summaries, Arc::clone(&revisions));
     let freshness =
         vault_validation::summary_freshness(&documents, Ok((&repository, &scope)), &this_read);
+    let mut verdicts = Vec::new();
+    let mut cut_short = Vec::new();
+    for row in freshness.stale {
+        match verdict_of(row) {
+            Ok(verdict) => verdicts.push(verdict),
+            Err(slug) => cut_short.push(slug),
+        }
+    }
     Ok(SummaryFreshnessAnswer {
         checked: freshness.checked,
-        verdicts: freshness.stale.into_iter().filter_map(verdict_of).collect(),
+        verdicts,
         unavailable,
+        cut_short,
     })
 }
 

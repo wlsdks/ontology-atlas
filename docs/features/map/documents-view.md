@@ -74,7 +74,7 @@ On every screen (`src/app/providers/FolderGoneNotice.tsx`): once nothing stands 
 - Three sections always visible (2026-07-18 — previously Pinned/Recent were tucked inside a collapsible "filter & saved" disclosure; an Obsidian-style vault workspace uses pinned/recent as often as the tree itself):
   - **Pinned** — pinned docs, unpin action
   - **Vault** (`DocsVaultTree`) — full folder hierarchy, kind glyphs + per-folder engraved counts, click to select, local search, tag-filter auto-expands folders. A document opened from anywhere else opens its folders and, when its row is out of sight, scrolls the list to it. A folder named for a kind (`domains`, `capabilities`, `elements`) reads as the kind name the map uses, then the folder name in code type (`docsVault.tree.kindFolder`, "{kind} {folder}"); any other folder keeps its name
-- The review queue (`ReviewQueueSection`) is one counted row, "{n} to review · open in Review", which opens Review on To review (2026-12-14); the rows themselves live there ([`change-briefing.md`](../change-briefing.md))
+- The review queue (`ReviewQueueSection`) is one counted row, "{n} to review · open in Review", which opens Review on To review (2026-12-14), or with none "{n} not compared with code" while a concept could not be compared; the rows themselves live there ([`change-briefing.md`](../change-briefing.md))
   - **Recent** — recently opened docs
 - **List order** (2026-07-26, icon-row menu next to search) — two independent axes, both carried in the URL so a link and an agent handoff reproduce the same list:
   - `?sort=` — `name` (default, omitted) · `recent` (most recently edited first; a folder inherits the newest edit inside it)

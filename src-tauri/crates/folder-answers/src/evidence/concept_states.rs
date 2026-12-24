@@ -9,7 +9,7 @@ use vault_validation::{
 
 use super::{
     AROUND, ChangedConcept, CodeFacts, CodeSource, EvidenceReply, EvidenceRows, GitFacts,
-    MovedCode, SourceChoice, StaleNote, kind_of, position,
+    MovedCode, SourceChoice, StaleNote, UntoldConcept, kind_of, position,
 };
 
 /// The kinds `validate_vault` counts: a recheck takes the stale notes of all three.
@@ -144,7 +144,7 @@ impl CitingNotes {
     pub fn states(&self, git: &GitFacts, unchanged: &UnchangedPairs) -> EvidenceReply {
         let mut current = Vec::new();
         let mut changed = Vec::new();
-        let mut undated = vec![0; git.code.len()];
+        let mut untold = Vec::new();
         for (note, at, source, code, judged) in self.judged(git, unchanged) {
             match judged.verdict {
                 Verdict::Current => current.push(at),
@@ -158,10 +158,10 @@ impl CitingNotes {
                     ));
                 }
                 Verdict::Unknown => {
-                    let cut = cut_history(note, source, git);
-                    if let Some(count) = cut.and_then(|cut| undated.get_mut(cut)) {
-                        *count += 1;
-                    }
+                    untold.extend(untold_by(note, source, git).map(|by| UntoldConcept {
+                        concept: at,
+                        source: position(by),
+                    }));
                 }
             }
         }
@@ -172,16 +172,15 @@ impl CitingNotes {
         let sources = git
             .code
             .iter()
-            .zip(undated)
             .enumerate()
-            .map(|(source, (code, undated))| CodeSource {
+            .map(|(source, code)| CodeSource {
                 cited: is_cited(source),
-                undated,
                 ..code.source.clone()
             });
         EvidenceReply::Measured {
             current,
             changed,
+            untold,
             sources: sources.collect(),
         }
     }
@@ -215,10 +214,14 @@ impl CitingNotes {
     }
 }
 
-/// The source whose cut history leaves `note` without a date to judge it by, its own first; `None`
-/// when what is missing was never committed. A note written since and not committed counts too:
-/// nothing here tells it from an old one.
-fn cut_history(note: &EvidenceConcept, source: usize, git: &GitFacts) -> Option<usize> {
+/// The source that leaves `note` untold: its own when that is out of reach, else the one whose
+/// history is cut short before the note or its code last changed; `None` when what is missing was
+/// never committed. A note written since and not committed counts too: nothing here tells it from an
+/// old one.
+fn untold_by(note: &EvidenceConcept, source: usize, git: &GitFacts) -> Option<usize> {
+    if !git.code.get(source)?.source.reached {
+        return (!note.evidence_paths.is_empty()).then_some(source);
+    }
     let is_undated = |change: Option<&PathChange>| {
         change.is_some_and(|change| change.exists && change.last_commit.is_none())
     };

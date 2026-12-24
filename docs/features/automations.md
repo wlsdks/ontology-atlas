@@ -179,7 +179,8 @@ moved `HEAD`, Stop, or no ready agent changes no document. The commit and its un
 own, so neither starts a Git hook, the person's or the repository's, nor a signing program only
 the repository names. Where Git has no name or email for the commit, or commits are signed and
 the repository names the program, the run is held before any agent turn and the page says what
-is missing. When Git refuses the commit (the person's signing program, for example), Atlas puts
+is missing; a missing name and email are asked for under the newest run they held, and under an
+undo they held, which then goes on. When Git refuses the commit (the person's signing program, for example), Atlas puts
 back each document that still holds what it wrote, names one a person changed since, keeps the
 new text under `.ontology-atlas/undone/<run>/`, and holds the schedule's clock runs until a
 **Run now** commits. A run interrupted between writing and

@@ -250,7 +250,11 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md). A folder of sever
     word and the count every legend and domain title on the map uses, and opens
     Review on To review; while no code was compared it reads "Connect code
     folder" and selects the project whose code folder is not connected, where the source
-    picker sits; with nothing due and the code compared it is hidden. Realm, path,
+    picker sits. With nothing due but concepts that could not be compared (a
+    history cut short, a connected folder out of reach) it says how many, "3 not
+    compared with code", and still opens Review, which says why; beside a count
+    of what is due the tooltip says it. With nothing due and every one compared
+    it is hidden. Realm, path,
     workarounds and History chips follow the bar. The workarounds chip keeps
     its folder's last count while a later visit counts again;
   - the toolbar keeps **one row at every width** (2026-12-22,
@@ -293,7 +297,8 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md). A folder of sever
   the same rule and Git walk as the MCP server's `validate_vault`; a capability
   whose agent recheck still stands reads as matching. The key is one row: it counts
   each state a tile is in, which sum to the capability tiles, and says how many of the folder's
-  concepts to review those capabilities are. The five changed tiles with the most
+  concepts to review those capabilities are. Under a domain's name "no caps to review" is said only
+  where every capability of it was compared, else how many were not. The five changed tiles with the most
   direct dependents (ties by name) carry the numbers 1 to 5, "check first", and a
   full amber rim; the legend names number 1, or, with none changed, says every code
   feature matches its code. Hex alone rests coloured, in amber for that one fact
@@ -455,7 +460,8 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md). A folder of sever
   reduced motion shows none and the fly-to arrives at once. Arrange again, Fit Map
   and `0` glide a turned cloud back to its rest pose and fit it; under reduced
   motion it arrives at once. The legend
-  at the bottom centre names capability, element and to review, the two arc keys
+  at the bottom centre names capability, element and to review, how many concepts could not be
+  compared in place of a 0 to review, the two arc keys
   with a focus, and the indirect key with a selection that has indirect dependents. Pitch stays between 0.15 and 0.95 rad. After closing the detail
   panel, Fit Map leaves the retained selection and returns to the whole map. Gates:
   `tests/e2e/map/neural/`.

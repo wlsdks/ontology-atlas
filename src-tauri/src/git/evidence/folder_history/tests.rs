@@ -16,7 +16,6 @@ pub(super) fn around() -> CodeSource {
         connected: false,
         reached: true,
         cited: false,
-        undated: 0,
     }
 }
 

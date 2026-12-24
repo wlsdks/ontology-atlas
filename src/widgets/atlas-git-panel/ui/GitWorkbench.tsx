@@ -15,6 +15,7 @@ import type { GitRemoteState, RemoteAction } from "../lib/remote-state";
 import { shownPendingPath } from "../lib/shown-pending-path";
 import { humanizeStepSubject, stripConventionalPrefix } from "../lib/step-title";
 import type { Translator } from "../lib/translator";
+import type { ConceptCodeState } from "../model/use-concept-code-states";
 import type { ConceptEgo } from "../model/build-concept-ego";
 import { readCommitScope } from "../model/commit-scope";
 import { buildTimeline, type CommitSplit } from "../model/timeline-model";
@@ -111,7 +112,7 @@ export interface GitWorkbenchProps {
   lastFetchMs: number | null;
   concepts: ReadonlyMap<string, readonly { id: string; label: string; kind: string }[]>;
   /** Concepts whose code changed after their document (the map's verdict). */
-  staleIds: ReadonlySet<string>;
+  codeStates: ReadonlyMap<string, ConceptCodeState>;
   egoFor: (nodeId: string) => ConceptEgo | null;
   kindLabel: (kind: string) => string;
   focusedConceptId: string | null;
@@ -157,7 +158,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
     remoteState,
     remoteBusy,
     concepts,
-    staleIds,
+    codeStates,
     selectedPath,
     setSelectedPath,
   } = props;
@@ -226,7 +227,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
       ),
     [allDocuments, deltaByPath],
   );
-  const isStale = useCallback((document: ChangedDocument) => Boolean(document.id && staleIds.has(document.id)), [staleIds]);
+  const codeStateOf = useCallback((document: ChangedDocument) => (document.id ? codeStates.get(document.id) ?? null : null), [codeStates]);
   const pendingRows = useMemo<PendingRow[]>(
     () =>
       allDocuments.map((document) => ({
@@ -235,9 +236,9 @@ export function GitWorkbench(props: GitWorkbenchProps) {
         kind: document.kind,
         status: document.entry.status,
         delta: deltaByPath.get(document.entry.path) ?? null,
-        stale: isStale(document),
+        stale: codeStateOf(document) === "stale",
       })),
-    [allDocuments, deltaByPath, isStale],
+    [allDocuments, deltaByPath, codeStateOf],
   );
 
   const items = useMemo(
@@ -334,7 +335,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
               moreBusy={props.historyMoreBusy}
               onMore={props.onMoreHistory}
               concepts={concepts}
-              staleIds={staleIds}
+              codeStates={codeStates}
               pendingRows={pendingRows}
               shownPendingPath={shownPath}
               onSelectPending={(path) => {
@@ -361,7 +362,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
               vaultPath={vaultPath}
               document={shownDocument}
               kindLabel={props.kindLabel}
-              stale={shownDocument ? isStale(shownDocument) : false}
+              codeState={shownDocument ? codeStateOf(shownDocument) : null}
               hunks={diffFiles}
               hunksTooLarge={diffTooLarge}
               stagedOutsideCount={status.stagedOutsideVault.length}

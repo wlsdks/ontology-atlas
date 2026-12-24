@@ -15,7 +15,7 @@ vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
   invoke: api.invoke,
 }));
 vi.mock('use-intl', () => ({ useLocale: () => 'ko', useTranslations: () => (key: string) => key }));
-const evidence = vi.hoisted(() => ({ stalePaths: new Map<string, unknown>() }));
+const evidence = vi.hoisted(() => ({ stalePaths: new Map<string, unknown>(), untold: new Map<string, unknown>() }));
 vi.mock('@/features/vault-ontology/model/use-map-evidence-states', () => ({ useMapEvidenceStates: () => evidence }));
 
 const concept = (title: string, review: string) =>
@@ -37,5 +37,5 @@ it('counts what Review lists in the whole folder: raised questions and code that
   evidence.stalePaths = new Map([['capability:checkout', {}], ['capability:refund', {}]]);
   const wrapper = ({ children }: { children: ReactNode }) => <FixedLocalVault vault={folder.vault()}>{children}</FixedLocalVault>;
   const { result } = renderHook(() => useDocReview({ scopedDocs: folder.vault().manifest!.docs, selectedSlug: null, selectedDoc: null }), { wrapper });
-  await waitFor(() => expect(result.current.reviewCount).toBe(2));
+  await waitFor(() => expect(result.current.toReview).toMatchObject({ kind: 'due', total: 2 }));
 });

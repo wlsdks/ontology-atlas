@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useLocale } from 'use-intl';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { useMapCheckRecheck, type MapCheckRecheck, type SchedulesRunnerValue } from '@/features/library-rounds';
-import { useMapEvidenceStates, useOntologyInsight, useReviewRows, type MapEvidenceAvailability } from '@/features/vault-ontology';
+import { useMapEvidenceStates, useOntologyInsight, useReviewRows, type MapEvidence, type MapEvidenceAvailability } from '@/features/vault-ontology';
 import type { CodeSource } from '@/shared/lib/open-vault/evidence-protocol';
 import { buildRecheck, type Recheck } from './recheck';
 
@@ -20,8 +20,8 @@ export interface RecheckReading {
   searched: readonly CodeSource[];
   /** Connected code folders that cannot be read now. */
   unreached: readonly CodeSource[];
-  /** Repositories whose history is cut short: what changed before it begins is not known. */
-  cutShort: readonly CodeSource[];
+  /** Concepts whose cited code could not be compared, each with the repository that keeps it so. */
+  untold: MapEvidence['untold'];
   /** Concepts whose cited files were all found and unmoved. */
   intact: number;
   /** The rows are not known yet: the folder is still opening, or its reviews or its Git were never answered. */
@@ -33,8 +33,8 @@ export interface RecheckReading {
 }
 
 /** Whether every concept with cited code was judged, so that a list without rows says nothing changed. */
-export function isWholeReading({ availability, unreached, cutShort }: Pick<RecheckReading, 'availability' | 'unreached' | 'cutShort'>): boolean {
-  return availability !== 'unreadable' && unreached.length === 0 && cutShort.length === 0;
+export function isWholeReading({ availability, untold }: Pick<RecheckReading, 'availability' | 'untold'>): boolean {
+  return availability !== 'unreadable' && untold.size === 0;
 }
 
 /**
@@ -74,5 +74,5 @@ export function useRecheck(runner: SchedulesRunnerValue | null): RecheckReading 
   // Until the folder has opened it seems to hold no concepts, which reads as nothing to review.
   const isOpening = !vault.isReloadingSameVault && (vault.status === 'loading' || (vault.status === 'opening' && vault.manifest === null));
   const unread = isOpening || review.reading || evidence.availability === 'reading';
-  return { recheck, availability: evidence.availability, searched, unreached: evidence.unreached, cutShort: evidence.cutShort, intact, unread, reading: unread || mapCheck?.found.state === 'reading', mapCheck };
+  return { recheck, availability: evidence.availability, searched, unreached: evidence.unreached, untold: evidence.untold, intact, unread, reading: unread || mapCheck?.found.state === 'reading', mapCheck };
 }

@@ -39,6 +39,7 @@ function keptBits(query: string): NameFilterReply["bits"] {
 // The real state changes only with the insight, so the fake keeps one object per document list.
 const revisionStates = new WeakMap<object, unknown>();
 vi.mock("@/features/vault-ontology", () => ({
+  useUntoldPhrase: () => () => "",
   useOntologyInsight: () => ({ insight: null }),
   useRecentNotes: () => answering.recentNotes,
   useFolderAnswerState: (_input: string, _ask: unknown, exact: string) => {
@@ -154,7 +155,7 @@ function renderSidebar(
   const ui = () => (
     <IntlProvider locale="ko" messages={koMessages}>
       <DocsSidebarBody
-        reviewCount={0}
+        toReview={null}
         pinnedSlugs={[]}
         recentSlugs={[]}
         selectedSlug={null}

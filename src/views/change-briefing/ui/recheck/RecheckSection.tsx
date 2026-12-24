@@ -37,7 +37,7 @@ export function RecheckSection({ reading, board, queue, onOpenFolder, onSeeMerge
   const codeFolder = useTranslations('codeFolder');
   const locale = useLocale();
   const headingId = useId();
-  const { recheck, availability, mapCheck, searched, unreached, cutShort } = reading;
+  const { recheck, availability, mapCheck, searched, unreached, untold } = reading;
   const { triage, settled } = board;
   const busy = reading.reading || board.readingCauses;
   const unmeasured = unreached.length > 0 ? undefined : UNMEASURED[availability];
@@ -73,7 +73,7 @@ export function RecheckSection({ reading, board, queue, onOpenFolder, onSeeMerge
       </p>
       <Button variant="outline" size="md" className="flex-none" onClick={onSeeMerged}>{codeFolder('connect')}</Button>
     </div> : null}
-    {cutShort.length > 0 ? <HistoryCutNote sources={cutShort} className="max-w-[72ch] text-body text-[color:var(--color-text-secondary)] [word-break:keep-all]" /> : null}
+    <HistoryCutNote untold={untold} className="max-w-[72ch] text-body text-[color:var(--color-text-secondary)] [word-break:keep-all]" />
     {unmeasured ? <div data-testid="recheck-unmeasured" className="flex items-center gap-6">
       <p className="min-w-0 max-w-[72ch] text-body text-[color:var(--color-text-secondary)] [word-break:keep-all]">{t(unmeasured)}</p>
       {unmeasured === 'unmeasured' ? <Link to="/$locale/topology/" className={OPEN_MAP}>{t('openMap')}</Link>

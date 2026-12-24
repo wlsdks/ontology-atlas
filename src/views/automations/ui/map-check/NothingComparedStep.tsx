@@ -1,7 +1,7 @@
 import { useTranslations } from 'use-intl';
 
 import { useLocalVaultState } from '@/entities/vault-session';
-import { HistoryCutNote, useMapEvidenceStates, useOntologyInsight } from '@/features/vault-ontology';
+import { cutHistories, HistoryCutNote, useMapEvidenceStates, useOntologyInsight } from '@/features/vault-ontology';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { queueAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { cn } from '@/shared/lib/cn';
@@ -14,8 +14,8 @@ const NOTE = 'min-w-0 break-words text-pretty text-body text-[color:var(--color-
 /** Why a check left concepts out, where the history that would date them is not on this computer. */
 export function LeftOutByHistory() {
   const { insight } = useOntologyInsight();
-  const { cutShort } = useMapEvidenceStates({ nodes: insight?.nodes, enabled: Boolean(insight) });
-  return cutShort.length > 0 ? <HistoryCutNote sources={cutShort} className={NOTE} /> : null;
+  const { untold } = useMapEvidenceStates({ nodes: insight?.nodes, enabled: Boolean(insight) });
+  return <HistoryCutNote untold={untold} className={NOTE} />;
 }
 
 /**
@@ -28,9 +28,9 @@ export function NothingComparedStep() {
   const t = useTranslations('automations.mapCheck.next');
   const { handle } = useLocalVaultState('handle');
   const { insight } = useOntologyInsight();
-  const { availability, states, stalePaths, cutShort } = useMapEvidenceStates({ nodes: insight?.nodes, enabled: Boolean(insight) });
+  const { availability, states, stalePaths, untold } = useMapEvidenceStates({ nodes: insight?.nodes, enabled: Boolean(insight) });
   if (availability === 'reading' || availability === 'app-only') return null;
-  if (cutShort.length > 0) return <HistoryCutNote sources={cutShort} className={NOTE} />;
+  if (cutHistories(untold).length > 0) return <HistoryCutNote untold={untold} className={NOTE} />;
   // A file that is gone is told of without any commit.
   if ([...states.keys()].some((id) => !stalePaths.get(id)?.gone)) return null;
   const step = availability === 'no-paths' ? 'link' : 'commit';
