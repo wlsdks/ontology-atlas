@@ -17,6 +17,7 @@ use self::turn::Turn;
 use super::changes::{PORCELAIN_STATUS, parse_porcelain};
 use super::classify::git_error_text;
 use super::code_sources::CodeSources;
+use super::document::is_file_at;
 use super::document::withheld::{GuardedChange, SecretLines, came_from_secret};
 use super::kept_dates::KeptDates;
 use super::own_commit::has_identity;
@@ -242,7 +243,8 @@ pub struct RecheckDiff {
     /// path out of the folder), or its diff would print a file that is secret by name or holds
     /// what one held; nothing of it is sent.
     refused: bool,
-    /// `git diff -w --find-renames <commit> HEAD -- <the file's names>`, cut to `max_lines`; `None` when refused or unreadable.
+    /// `git diff -w` of the file at `commit`, under the name it had there, and at `HEAD`, cut to
+    /// `max_lines`; `None` when refused or unreadable.
     diff: Option<String>,
     /// Lines of the whole diff, before any cut.
     lines: usize,
@@ -431,18 +433,22 @@ fn cited_diff(
         answer.refused = true;
         return answer;
     }
-    let mut args = vec![
-        "-c",
-        "core.quotepath=false",
-        "diff",
-        "-w",
-        "--no-color",
-        "--find-renames",
-        &answer.commit,
-        &since.head,
-        "--",
-    ];
-    args.extend(names.iter().map(String::as_str));
+    let mut args = vec!["-c", "core.quotepath=false", "diff", "-w", "--no-color"];
+    // Named on both sides: Git pairs a moved file by likeness, and calls one that changed much new.
+    let moved = names
+        .iter()
+        .filter(|name| **name != answer.path)
+        .find(|name| is_file_at(&repo_root, &answer.commit, name).is_ok_and(|at| at == Some(true)));
+    let ends = moved.map(|earlier| {
+        [
+            format!("{}:{earlier}", answer.commit),
+            format!("{}:{}", since.head, answer.path),
+        ]
+    });
+    match &ends {
+        Some(ends) => args.extend(ends.iter().map(String::as_str)),
+        None => args.extend([&answer.commit, &since.head, "--", &answer.path]),
+    }
     let Ok(out) = run_git_read_lines_bounded(
         &repo_root,
         &args,

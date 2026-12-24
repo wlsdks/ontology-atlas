@@ -1,10 +1,12 @@
 import { useId, useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { ChangeSince, RecheckDiff } from '@/shared/lib/git/tauri-recheck';
 import { cn } from '@/shared/lib/cn';
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { Button, RowButton } from '@/shared/ui';
 import { RowDisclosure } from '@/shared/ui/controls/row-disclosure';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { changeWithoutLines, patchLines } from '../../model/patch-lines';
 import type { ChangedFile, RowChanges } from '../../model/recheck-changes';
 import { useRecheckLines } from '../../model/use-recheck-lines';
@@ -69,6 +71,7 @@ function FileLines({ file, read, isOpen = true, onToggle }: { file: ChangedFile;
   const linesId = useId();
   const counts = useMemo(() => countsOf(read), [read]);
   const [citedAs] = file.earlierNames;
+  const Mark = isOpen ? ChevronDown : ChevronRight;
   const head = <>
     <span data-testid="recheck-changed-path" className="min-w-0 flex-1 font-mono text-label text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">{file.path}</span>
     <LineCounts lines={counts} />
@@ -81,7 +84,7 @@ function FileLines({ file, read, isOpen = true, onToggle }: { file: ChangedFile;
   </>;
   if (!onToggle) return <div className={cn(DIVIDED, 'mt-2')}><div className="flex min-h-9 items-center gap-3 px-3 py-1.5">{head}</div>{body}</div>;
   return <div className={DIVIDED}>
-    <RowButton aria-expanded={isOpen} aria-controls={linesId} hoverSurface="lift" onClick={onToggle} className="flex min-h-9 items-center gap-3 rounded-none px-3 py-1.5 text-left outline-offset-[-2px]">{head}</RowButton>
+    <RowButton aria-expanded={isOpen} aria-controls={linesId} hoverSurface="lift" onClick={onToggle} className="flex min-h-9 items-center gap-3 rounded-none px-3 py-1.5 text-left outline-offset-[-2px]"><Mark size={ICON_SIZE.sm} aria-hidden className="flex-none text-[color:var(--color-text-quaternary)]" />{head}</RowButton>
     <RowDisclosure open={isOpen} id={linesId}>{body}</RowDisclosure>
   </div>;
 }
@@ -96,7 +99,7 @@ function Lines({ read }: { read: RecheckDiff | null }) {
   </div>;
   if (/^Binary files /m.test(read.diff)) return <p className={NOTE}>{t('patchBinary')}</p>;
   if (patchLines(read.diff).length === 0) return <p className={NOTE}>{t(changeWithoutLines(read.diff) === 'added' ? 'lastWork.newEmpty' : 'recheck.linesSame')}</p>;
-  return <PatchBody patch={read.diff} previewed={LINES_SHOWN} showsAll={showsAll} onShowAll={() => setShowsAll(true)}
+  return <PatchBody patch={read.diff} previewed={LINES_SHOWN} showsAll={showsAll} onShowsAll={setShowsAll}
     cutNote={read.cut ? (count) => t('recheck.linesCut', { count }) : undefined} testId="recheck-lines" />;
 }
 

@@ -28,6 +28,7 @@
     "moreFiles": "再显示 {count, number} 个文件",
     "leftOut": "还有 {count, number} 个代码文件有改动。这里先列出改动最多的文件。",
     "moreLines": "再显示 {count, number} 行",
+    "fewerLines": "收起",
     "linesUnread": "无法读取此文件改动的行。",
     "noLines": "没有改动任何行，只改了名称或权限。",
     "paneLabel": "地图上关于 {file} 的内容",

@@ -19,7 +19,7 @@ it('tells the lines of a patch without its headers, a change that looks like a h
     { kind: 'same', text: 'keep' },
     { kind: 'removed', text: '-- a comment that was removed' },
     { kind: 'added', text: '++ added' },
-    { kind: 'gap', text: '' },
+    { kind: 'gap', text: 'context' },
     { kind: 'removed', text: 'last' },
   ]);
 });

@@ -514,19 +514,17 @@ describe('Recheck', () => {
       expect(within(body).getByText(/1 lines? added, 1 (?:lines? )?removed/)).toBeInTheDocument();
     });
 
-    it('stay open when another row is chosen, and close on a second press of the chosen one', () => {
+    it('stand under the chosen row alone, which closes on a second press', () => {
       git.read.mockReturnValue({ lines: [diff('src/refund.ts')], isRead: true });
       show(changed());
       expect(row(/^Account closure/)).toHaveAttribute('aria-expanded', 'true');
       fireEvent.click(row(/^Refund/));
-      expect(row(/^Account closure/)).toHaveAttribute('aria-expanded', 'true');
+      expect(row(/^Account closure/), 'the pane is about another concept now').toHaveAttribute('aria-expanded', 'false');
       expect(row(/^Refund/)).toHaveAttribute('aria-expanded', 'true');
       expect(screen.getByTestId('recheck-pane')).toHaveTextContent('Refund');
-      fireEvent.click(row(/^Account closure/));
-      expect(row(/^Account closure/), 'choosing an open row leaves it open').toHaveAttribute('aria-expanded', 'true');
-      fireEvent.click(row(/^Account closure/));
-      expect(row(/^Account closure/)).toHaveAttribute('aria-expanded', 'false');
-      expect(row(/^Refund/)).toHaveAttribute('aria-expanded', 'true');
+      fireEvent.click(row(/^Refund/));
+      expect(row(/^Refund/)).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getByTestId('recheck-pane')).toHaveTextContent('Refund');
     });
 
     it('take no press while they are read, and one once Git could not say', () => {

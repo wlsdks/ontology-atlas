@@ -28,6 +28,7 @@
     "moreFiles": "さらに{count, number}件のファイルを表示",
     "leftOut": "ほかにコードファイル{count, number}件が変わりました。変更の多いファイルから表示しています。",
     "moreLines": "さらに{count, number}行を表示",
+    "fewerLines": "折りたたむ",
     "linesUnread": "このファイルの変わった行を読み取れませんでした。",
     "noLines": "変わった行はありません。名前か権限だけが変わりました。",
     "paneLabel": "{file}について地図に書かれていること",

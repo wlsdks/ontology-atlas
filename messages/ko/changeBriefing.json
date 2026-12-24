@@ -28,6 +28,7 @@
     "moreFiles": "{count, number}개 더 보기",
     "leftOut": "코드 파일이 {count, number}개 더 바뀌었어요. 많이 바뀐 파일부터 보여 줘요.",
     "moreLines": "{count, number}줄 더 보기",
+    "fewerLines": "접기",
     "linesUnread": "이 파일에서 바뀐 줄을 읽지 못했어요.",
     "noLines": "바뀐 줄이 없어요. 이름이나 권한만 바뀌었어요.",
     "paneLabel": "{file}에 대해 지도에 적힌 것",

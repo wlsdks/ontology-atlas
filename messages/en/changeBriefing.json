@@ -28,6 +28,7 @@
     "moreFiles": "Show {count, plural, one {# more file} other {# more files}}",
     "leftOut": "{count, plural, one {# more code file} other {# more code files}} changed. The most changed files are listed.",
     "moreLines": "Show {count, plural, one {# more line} other {# more lines}}",
+    "fewerLines": "Show fewer lines",
     "linesUnread": "This file's changed lines could not be read.",
     "noLines": "No line changed. Only its name or permissions did.",
     "paneLabel": "What the map says about {file}",

@@ -1,5 +1,5 @@
 export interface PatchLine {
-  /** `gap` stands for lines left out between two shown ones. */
+  /** `gap` stands for lines left out before a shown one; its text is the heading the next lines stand under, or ''. */
   kind: 'same' | 'added' | 'removed' | 'gap';
   text: string;
 }
@@ -13,7 +13,7 @@ interface PatchPart {
 
 const KINDS: Readonly<Record<string, PatchLine['kind']>> = { ' ': 'same', '+': 'added', '-': 'removed' };
 const PART_START = /^@@ .*? @@ ?(.*)$/;
-const GAP: PatchLine = { kind: 'gap', text: '' };
+const gap = (heading: string): PatchLine => ({ kind: 'gap', text: heading.trim() });
 
 /** The parts of a unified diff of one file, without its headers. O(length). */
 function patchParts(patch: string): PatchPart[] {
@@ -32,7 +32,7 @@ function patchParts(patch: string): PatchPart[] {
 
 /** Every line of the diff in order, a gap between two parts. */
 export function patchLines(patch: string): PatchLine[] {
-  return patchParts(patch).flatMap((part, at) => (at === 0 ? part.lines : [GAP, ...part.lines]));
+  return patchParts(patch).flatMap((part, at) => (at === 0 ? part.lines : [gap(part.above), ...part.lines]));
 }
 
 /** What a diff without a changed line did to the file. */
@@ -92,8 +92,10 @@ export function previewLines(patch: string, most: number): PatchLine[] {
     if (change < 0) continue;
     const from = Math.max(0, change - LINES_ABOVE);
     const rest = [{ ...part, lines: part.lines.slice(from) }, ...parts.slice(at + 1)];
-    const lines = cutBetweenChanges(rest.flatMap(({ lines }, next) => (next === 0 ? lines : [GAP, ...lines])), most);
-    return at === 0 && from === 0 ? lines : [GAP, ...lines];
+    const lines = cutBetweenChanges(rest.flatMap(({ above, lines }, next) => (next === 0 ? lines : [gap(above), ...lines])), most);
+    if (at === 0 && from === 0) return lines;
+    // Past the part's start another heading may stand between it and the first line shown.
+    return [gap(from === 0 ? part.above : ''), ...lines];
   }
   return cutBetweenChanges(whole, most);
 }

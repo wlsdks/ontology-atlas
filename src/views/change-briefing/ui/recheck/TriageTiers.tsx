@@ -33,7 +33,7 @@ export interface TierProps {
   /** The lines behind the chosen row are being read, so no press can answer it yet. */
   isReadingLines: boolean;
   isOpen: (key: string) => boolean;
-  onPress: (key: string) => void;
+  onPress: (key: string, row: HTMLElement) => void;
 }
 
 /** What a row needs beside its own facts. */
@@ -223,7 +223,7 @@ function TriageRow({ row, line, label, isLone = false, edited, context, place }:
   const markable = canMarkStillTrue(row) && board.canWrite && board.hold === null && (selected || place.tier === 'tidy');
   return <div data-testid="recheck-row" data-reason={row.reason} data-selected={selected || undefined} className="group/row relative">
     <div data-row-head className={cn(ROW_GRID, 'min-h-[2.125rem] scroll-mt-32 scroll-mb-4 pr-3', selected && 'bg-[color:var(--color-overlay-3)]')}>
-      <RowButton {...(changes ? { 'aria-expanded': isOpen, 'aria-controls': changesId } : { 'aria-pressed': selected })} hoverSurface="lift" onClick={() => onPress(key)}
+      <RowButton {...(changes ? { 'aria-expanded': isOpen, 'aria-controls': changesId } : { 'aria-pressed': selected })} hoverSurface="lift" onClick={(event) => onPress(key, event.currentTarget)}
         className={cn('block min-h-[2.125rem] py-2 text-left', isLone ? 'pl-3' : 'pl-9')}>
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]" title={row.name}>{row.name}</span>

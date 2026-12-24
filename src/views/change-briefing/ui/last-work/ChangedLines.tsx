@@ -25,6 +25,6 @@ export function ChangedLines({ work, path }: { work: FinishedWork; path: string 
   if (patch.status === 'withheld') return <p className={NOTE}>{t('patchWithheld')}</p>;
   if (patch.status === 'binary') return <p className={NOTE}>{t('patchBinary')}</p>;
   if (patchLines(text).length === 0) return <p className={NOTE}>{t(`lastWork.${NO_LINES[changeWithoutLines(text)]}`)}</p>;
-  return <PatchBody patch={text} previewed={LINES_SHOWN} showsAll={showsAll} onShowAll={() => setShowsAll(true)}
+  return <PatchBody patch={text} previewed={LINES_SHOWN} showsAll={showsAll} onShowsAll={setShowsAll}
     cutNote={patch.truncated ? () => t('patchTruncated') : undefined} testId="last-work-lines" />;
 }

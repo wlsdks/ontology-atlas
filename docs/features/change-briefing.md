@@ -123,9 +123,10 @@ cites since its document was last checked, five and then the rest, and the lines
 from the commit it is compared from to `HEAD`, spacing ignored (`git_recheck_diffs`), under every name the file
 had. 24 lines show, starting at the first change outside the imports, and the rest at a press; of several files
 the first stands open. A file that may hold a secret, one with no line of its own changed, a binary one and one
-Git could not read each say so, and a change past 1,000 lines says that it is cut. The chosen row is open when
-the page opens and after each press; a row opened before stays open, and a second press on the chosen one
-closes it. Only open rows are read.
+Git could not read each say so, and a change past 1,000 lines says that it is cut. Of one that moved, the text it had under
+its old name is compared with its text now, however much of it changed. The chosen row alone is open, so the
+lines beside the pane are always those of the concept the pane judges; choosing another closes it and keeps
+the pressed row where it stood on the screen, and a second press closes the chosen one. Only the open row is read.
 
 The pane beside the list holds what the document says, **Open document** (the Documents view), **Show on map**
 (the map focused on that concept with its compact panel), and the missing file's path where there is one. Its one
