@@ -16,7 +16,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::Command;
 
-const NULL_DEVICE: &str = if cfg!(windows) { "NUL" } else { "/dev/null" };
+const TEST_SETTINGS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/git-config");
 
 /// A folder nobody makes. Git takes an ignore and an attributes file from the settings folder also
 /// when it is given another global config.
@@ -32,7 +32,7 @@ ctor::declarative::ctor! {
             unsafe { std::env::remove_var(name) };
         }
         for (name, value) in [
-            ("GIT_CONFIG_GLOBAL", NULL_DEVICE),
+            ("GIT_CONFIG_GLOBAL", TEST_SETTINGS),
             ("GIT_CONFIG_NOSYSTEM", "1"),
             ("XDG_CONFIG_HOME", NO_FOLDER),
         ] {

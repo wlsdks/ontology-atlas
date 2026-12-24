@@ -31,7 +31,7 @@ a dependency.
 
 The desktop app offers three ways to start.
 
-**Build ontology from code.** On the start card, this button asks you to pick
+**Build a map from my code.** On the start card, this button asks you to pick
 your code folder. Atlas shows the path of the `atlas` folder it will create
 inside that code folder (or reuses an existing one) and waits for you to press
 **Create**. It then opens an agent chat with your coding agent, which reads the
