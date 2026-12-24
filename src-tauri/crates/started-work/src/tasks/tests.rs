@@ -889,17 +889,14 @@ fn a_start_that_never_gets_its_turn_changes_nothing_and_says_why() {
         start.join().unwrap()
     });
     let (_, ended, said, left) = failed(answer);
-    assert_eq!(
-        (ended, said),
-        (SetUpEnd::Busy, Vec::new())
-    );
+    assert_eq!((ended, said), (SetUpEnd::Busy, Vec::new()));
     assert!(left.is_nothing());
     assert_eq!(desk.all_there_is(), before);
 }
 
 /// The hook of a project can install its packages, which takes minutes.
 #[test]
-fn others_change_the_repository_while_a_hook_runs_but_not_the_folder_it_runs_in() {
+fn others_change_the_repository_while_a_hook_runs_and_cleanup_waits_for_its_folder() {
     let desk = Desk::new();
     desk.hook(&desk.waits());
     let turns = Turns::shared_with_nobody();
@@ -909,6 +906,7 @@ fn others_change_the_repository_while_a_hook_runs_but_not_the_folder_it_runs_in(
     };
     until(|| desk.at("began").exists(), || "the hook".into());
     assert!(turns.now([Claim::repository(&desk.at("shop"))]).is_ok());
+    // As a removal by Cleanup claims it. A commit in the new worktree claims the repository alone.
     let folder = [Claim::file(&desk.at("shop-worktrees/long"))];
     assert_eq!(turns.now(folder).err(), Some(DoorCode::Busy));
     fs::write(desk.at("go"), "").unwrap();

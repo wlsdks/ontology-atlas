@@ -182,11 +182,13 @@ function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, no
 /** Each folder and branch once: two tries of one sentence can leave the same one. */
 const namesOf = (left: readonly LeftBehind[]) => [...new Set(left.flatMap(({ folder, branch }) => [folder, branch]).filter((part) => part !== null))];
 
+const WHY_NO_FOLDER = { failed: 'fail.folder', timedOut: 'fail.timedOut', stopped: 'fail.stopped', busy: 'fail.repositoryBusy' } as const;
+
 /** A start that made nothing: why, what Git said and what is left, over the box with the sentence in it. */
 function Failed({ task, phase, refused, desk, state, nowMs }: { task: StartedTask; phase: Extract<StartedTask['phase'], { is: 'failed' }>; refused: string | null; desk: TaskStageProps['desk']; state: DeskState; nowMs: number }) {
   const t = useTranslations('workStatus.startWork');
   const left = namesOf([phase.left, ...task.leftBefore]);
-  const why = left.length > 0 ? 'fail.leftover' : phase.ended === 'failed' ? 'fail.folder' : `fail.${phase.ended}` as const;
+  const why = left.length > 0 ? 'fail.leftover' : WHY_NO_FOLDER[phase.ended];
   return (
     <div data-testid="work-failed" className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-5 py-10">
       <div className="my-auto grid w-full max-w-170 gap-3 pb-5 text-body leading-body text-[color:var(--color-text-primary)]">
