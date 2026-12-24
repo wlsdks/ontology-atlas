@@ -93,6 +93,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A folder is read once, by Rust, and the page gets only what it shows](app-speed/a-folder-is-read-once-in-rust.md): 20,000 files: first open from 1.64 s to 1.30 s, peak memory from 1,092 to 819 MB (2026-12-18)
 - [Opening a group of 20,000 documents no longer froze the Library](app-speed/a-group-opens-without-comparing-all-names.md): from 54.6 s to 317 ms until the first picture (2026-11-20, no longer in use)
 - [A long list builds only the rows that can be seen](app-speed/a-long-list-draws-only-what-is-visible.md): 3,000 rows: from 33,000 page elements to 662 (2026-09-18)
+- [A past week's workarounds are counted once](app-speed/a-past-week-is-counted-once.md): opening the app on this repository costs the app 1.6 s of processor time instead of 17.9 (2026-12-25)
 - [Screens ask a question once for each state of the folder](app-speed/a-question-is-asked-once-for-each-state.md): not measured as a whole; a new map layout had waited up to 19 ms behind other questions (2026-12-18)
 - [A folder opened again starts from what was worked out last time](app-speed/a-reopened-folder-starts-from-kept-rows.md): 50,000 files: from 6.5 to 7 s to 1.3 s (2026-11-19)
 - [A save updates only the files it touched](app-speed/a-save-changes-only-its-own-rows.md): 50,000 files: from 350 to 470 ms of processor time a save to 5 to 7 ms (2026-11-19, replaced)

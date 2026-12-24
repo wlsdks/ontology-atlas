@@ -550,6 +550,10 @@ open folder's job into the long-work store (`src/features/work-run/`) as a
 `work-run` never imports `vault-vectors` and the card and rail ring redraw at
 most four times a second.
 
+Beside it, `workaround-weeks/1/weeks.json` keeps how many workarounds each file
+of a past week's commit held: paths and counts, no text, of 48 commits at most.
+Another release of the app, or a damaged file, counts them again.
+
 ### Agent undo store (installed app)
 
 `src-tauri/crates/agent-undo` keeps, per vault, copies of the user's own files
