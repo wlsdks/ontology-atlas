@@ -1,7 +1,6 @@
 //! `activity.jsonl`: one line for each write an agent made. The MCP server writes it
 //! (`mcp-server/src/audit/activity_log.rs`).
 
-use std::collections::VecDeque;
 use std::io::{self, Read};
 
 use atlas_contract::{Count, Moment, wire};
@@ -9,7 +8,7 @@ use confined_files::{FormatStanding, number_standing};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::log::{LogLine, Pass, each_line, fields_of};
+use crate::log::{LastLines, LogLine, Pass, each_line, fields_of};
 
 pub const ACTIVITY_LOG: &str = "activity.jsonl";
 /// As many entries as the bell's inbox and *Needs you* look back over.
@@ -58,7 +57,7 @@ impl ActivityLog {
         most: usize,
         is_out_of_time: impl FnMut() -> bool,
     ) -> io::Result<Pass<Self>> {
-        let mut last = LastEntries::of(most);
+        let mut last = LastLines::of(most, ENTRIES_MAX_BYTES);
         let (mut newer, mut damaged) = (0_u64, 0_u64);
         let pass = each_line(from, is_out_of_time, |line| {
             let (read, weight) = match line {
@@ -79,53 +78,11 @@ impl ActivityLog {
         match pass {
             Pass::OutOfTime => Ok(Pass::OutOfTime),
             Pass::ToTheEnd(()) => Ok(Pass::ToTheEnd(Self::Read {
-                entries: last.whole()?,
+                entries: last.whole()?.collect(),
                 newer: Count::of(newer),
                 damaged: Count::of(damaged),
             })),
         }
-    }
-}
-
-/// The last `most` entries of a pass, each with the bytes of its line.
-struct LastEntries {
-    kept: VecDeque<(ActivityEntry, usize)>,
-    most: usize,
-    weight: usize,
-    has_let_go: bool,
-}
-
-impl LastEntries {
-    fn of(most: usize) -> Self {
-        Self {
-            kept: VecDeque::with_capacity(most),
-            most,
-            weight: 0,
-            has_let_go: false,
-        }
-    }
-
-    fn push(&mut self, entry: ActivityEntry, weight: usize) {
-        self.kept.push_back((entry, weight));
-        self.weight += weight;
-        while self.kept.len() > self.most || self.weight > ENTRIES_MAX_BYTES {
-            let Some((_, weight)) = self.kept.pop_front() else {
-                return;
-            };
-            self.weight -= weight;
-            self.has_let_go = true;
-        }
-    }
-
-    fn whole(self) -> io::Result<Vec<ActivityEntry>> {
-        // Fewer than asked for: one of them was let go for its weight.
-        if self.has_let_go && self.kept.len() < self.most {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                "the last entries of the log are over the size an answer may have",
-            ));
-        }
-        Ok(self.kept.into_iter().map(|(entry, _)| entry).collect())
     }
 }
 

@@ -2,5 +2,9 @@
 //! type and one parser here. None opens a file or asks the time: whoever calls does both.
 
 pub mod activity;
+mod fields;
+pub mod finished_check;
+pub mod heartbeat;
+pub mod ledger;
 pub mod log;
 pub mod sent;

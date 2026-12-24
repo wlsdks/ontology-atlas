@@ -237,6 +237,7 @@ written_by = ["append"]
 kind = "log"
 format = 1
 format_field = "v"
+newer_case = "a_newer_source_briefing_log_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -579,6 +580,7 @@ kind = "log"
 format = 1
 format_field = "v"
 cap = "500 lines"
+newer_case = "a_newer_rounds_ledger_is_kept_as_it_is"
 
 [[file]]
 place = "vault"
@@ -587,7 +589,8 @@ owner = "src/entities/library-round/model/map-check-result.ts"
 kind = "record"
 format = 1
 format_field = "v"
-cap = "4,000,000 characters"
+cap = "4,000,000 bytes"
+newer_case = "a_newer_map_check_result_is_kept_as_it_is"
 
 [[file]]
 place = "vault"
