@@ -17,8 +17,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use folder_answers::evidence::{CodeFolders, SourceChoice};
 
-use crate::git::code_sources::CodeSources;
-use crate::git::evidence::folder_history::repository_around;
+use crate::git::CodeSources;
 use crate::work_status::{common_dir, modified, worktree_folders};
 
 const READ_WAIT: Duration = Duration::from_millis(500);
@@ -78,8 +77,7 @@ impl HeldCodeFolders {
     }
 
     fn reading(root: &Path, read: Box<ReadRecords>) -> Self {
-        let around = repository_around(root).unwrap_or_else(|_| root.to_path_buf());
-        let code = CodeSources::of(root, &around);
+        let code = CodeSources::of_any(root);
         let mut folders = CodeFolders::default();
         let mut repositories = Vec::new();
         for (source, folder) in code.sources.iter().enumerate() {

@@ -227,7 +227,7 @@ fn cited_code_is_looked_for_in_the_connected_folder_s_repository() {
         "with none connected, the map's own repository"
     );
 
-    crate::git::test_support::connect(&vault, &[("shop", &code)]);
+    crate::test_git::connect(&vault, &[("shop", &code)]);
     let (mut current, changed, sources) = measured();
     current.sort();
     assert_eq!(current, ["Ship", "Still"], "only a comment changed in Ship");
@@ -292,7 +292,7 @@ fn a_connected_folder_out_of_reach_leaves_its_concepts_unknown() {
             .map(|source| (source.root, source.reached))
             .collect::<Vec<_>>()
     };
-    crate::git::test_support::connect(&vault, &[("shop", Path::new("/no/such/folder"))]);
+    crate::test_git::connect(&vault, &[("shop", Path::new("/no/such/folder"))]);
     assert_eq!(sources(), [("/no/such/folder".to_string(), false)]);
     let record = vault.join(project_source::SOURCE_STATE_RELATIVE_PATH);
     std::fs::write(record, "{").unwrap();
@@ -502,7 +502,7 @@ fn a_worktree_folder_used_again_by_another_repository_is_that_one_s() {
     std::fs::create_dir_all(&code).unwrap();
     git(&code, 0, &["init", "-q", "-b", "main"]);
     commit(&code, 1, &[("src/pay.ts", "pay(1)\n")]);
-    crate::git::test_support::connect(&repo.join("map"), &[("projects/shop", &code)]);
+    crate::test_git::connect(&repo.join("map"), &[("projects/shop", &code)]);
 
     git(&repo, 3, &["worktree", "add", "-q", "-b", "one", "../one"]);
     let held = held_file_concepts(&repo.join("map"));

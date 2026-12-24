@@ -966,3 +966,16 @@ pass the door (S10).
   - S14's test asked the published library for bytes it does not promise; it asks for meaning now.
   - S13 keeps what takes something away and leaves preferences out. S22 and S23 wait for a user.
   - Rules 11 to 13 of section 1: land within a day, finish a family, and add a check after a fault.
+- 2026-12-24: S33 part 1, `git`, as built. Its top file names what other modules may ask, in five
+  groups with a line for each; every inner module is private, so `crate::git::status::…` from
+  another module no longer compiles. `vault` and `llm` are still open.
+  - Before, others used 26 names, 10 of them past the top through seven inner modules. The top has 26
+    now, so it is no shorter; what changed is that none is a part. Four answers replace what callers
+    put together: the repository of a folder with a search that can be stopped, a vault's code folders
+    with the repository around it, the dates of a few paths, and the environment Git starts in.
+  - `git::commands` is the one inner name left, for `lib.rs` alone. A command is a function and two
+    macros of Tauri's, so it takes whole files, and the shapes of the answers come with them.
+  - The stand-in for Git is `src/test_git.rs`, beside `test_program.rs`, and no part of `git`.
+  - `git` cannot leave the app crate yet. It asks `vault` for grants, bindings and guarded writes,
+    `llm` for the chat of a source briefing and the reads of a public pull request, and
+    `code_reader` for which files and lines stay hidden. The other nine modules are S32's.

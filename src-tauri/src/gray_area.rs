@@ -17,7 +17,7 @@ use scope::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::Path;
 
 const MAX_FILES: usize = 2000;
@@ -377,19 +377,8 @@ fn read_drift(vault: &str, source: &str, docs: &[Value]) -> Vec<Value> {
         .map(|n| string(n, "path").to_string())
         .filter(|p| !p.is_empty())
         .collect();
-    let dates = |root: &str, repo_paths, vault_paths| -> HashMap<String, String> {
-        crate::git::evidence::git_paths_last_change(root, repo_paths, vault_paths)
-            .ok()
-            .and_then(|r| serde_json::to_value(r).ok())
-            .and_then(|r| r.as_array().cloned())
-            .unwrap_or_default()
-            .iter()
-            .filter_map(|r| {
-                r.get("lastChangedAt")
-                    .and_then(Value::as_str)
-                    .map(|date| (string(r, "path").into(), date.into()))
-            })
-            .collect()
+    let dates = |root: &str, repo_paths, vault_paths| {
+        crate::git::last_change_dates(root, repo_paths, vault_paths).unwrap_or_default()
     };
     let doc_dates = dates(vault, &[], &doc_paths);
     let source_dates = dates(source, &source_paths, &[]);

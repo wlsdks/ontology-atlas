@@ -267,13 +267,6 @@ pub fn git_fetch(vault_path: String) -> Result<GitFetchResult, String> {
     })
 }
 
-/// `git fetch --prune origin` for Workshop's cleanup, on the person's press, through the hardened
-/// network runner (the `git-remote` outbound row). `Ok(false)` when Git ran and failed.
-#[cfg(not(windows))]
-pub(crate) fn fetch_prune_origin(repo_root: &Path) -> Result<bool, String> {
-    run_network_git(repo_root, &["fetch", "--prune", "origin"]).map(|out| out.success)
-}
-
 /// Argument arrays already prevent shell injection; this refuses empty,
 /// whitespace-bearing and flag-like values.
 fn validate_remote_url(url: &str) -> Result<String, String> {

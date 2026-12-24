@@ -430,7 +430,7 @@ fn a_link_that_leaves_the_repository_says_nothing_about_the_file_it_leads_to() {
 
 #[cfg(unix)]
 fn read_history(kept: &KeptDates, folder: &Folder) -> FolderHistory {
-    folder_history(
+    FolderHistory::read(
         kept,
         &folder.root,
         &folder.documents,

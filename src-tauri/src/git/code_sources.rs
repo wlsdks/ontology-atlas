@@ -8,24 +8,39 @@ use std::path::{Path, PathBuf};
 use folder_answers::evidence::{AROUND, CodeSource, SourceChoice};
 use project_source::{BindingsRead, read_source_bindings};
 
-use super::repo::find_repo_root;
+use super::repo::{find_repo_root, repository_around};
 use crate::vault::scope::canonical_source_root;
 
 /// The sources of one folder, [`AROUND`] first, and the one each project takes.
 pub(crate) struct CodeSources {
     pub(crate) sources: Vec<CodeSource>,
     pub(crate) choice: SourceChoice,
+    /// Whether the first source is a repository, and not the folder itself for want of one.
+    is_in_repository: bool,
 }
 
 impl CodeSources {
     /// The repository around a folder, whose top is `root`.
-    pub(crate) fn around(root: &Path) -> CodeSource {
+    pub(super) fn around(root: &Path) -> CodeSource {
         source(root, false, true)
+    }
+
+    /// The sources of `vault`; fails when it is in no repository, or on a computer without Git.
+    pub(crate) fn of(vault: &Path) -> Result<Self, String> {
+        Ok(Self::beside(vault, &repository_around(vault)?))
+    }
+
+    /// [`Self::of`], where a folder in no repository is its own first source.
+    pub(crate) fn of_any(vault: &Path) -> Self {
+        Self::of(vault).unwrap_or_else(|_| Self {
+            is_in_repository: false,
+            ..Self::beside(vault, vault)
+        })
     }
 
     /// `around` is the top of the repository `vault` is in. O(the binding file) and one short Git
     /// run for each connected folder.
-    pub(crate) fn of(vault: &Path, around: &Path) -> Self {
+    pub(crate) fn beside(vault: &Path, around: &Path) -> Self {
         let mut sources = vec![Self::around(around)];
         let bindings = match read_source_bindings(vault) {
             BindingsRead::Missing => Vec::new(),
@@ -35,6 +50,7 @@ impl CodeSources {
                 return Self {
                     sources,
                     choice: SourceChoice::new(HashMap::new(), AROUND + 1),
+                    is_in_repository: true,
                 };
             }
         };
@@ -64,19 +80,29 @@ impl CodeSources {
         Self {
             sources,
             choice: SourceChoice::new(by_project, AROUND),
+            is_in_repository: true,
         }
     }
 
     /// The top of the repository `named` is, when it is one of the connected folders and can be
     /// read; the page names a folder, and only the record admits it.
-    pub(crate) fn connected(&self, named: &str) -> Option<PathBuf> {
+    pub(super) fn connected(&self, named: &str) -> Option<PathBuf> {
         self.reached_folders()
             .find(|root| *root == Path::new(named))
             .map(Path::to_path_buf)
     }
 
+    /// The top of each repository that can be read now: the one around the folder, if any, and the
+    /// connected ones.
+    pub(crate) fn repositories(&self) -> impl Iterator<Item = &Path> {
+        let around = self.sources.iter().take(usize::from(self.is_in_repository));
+        around
+            .map(|source| Path::new(&source.root))
+            .chain(self.reached_folders())
+    }
+
     /// The connected folders that can be read now.
-    pub(crate) fn reached_folders(&self) -> impl Iterator<Item = &Path> {
+    pub(super) fn reached_folders(&self) -> impl Iterator<Item = &Path> {
         self.sources
             .iter()
             .filter(|source| source.connected && source.reached)

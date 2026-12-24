@@ -1,10 +1,11 @@
 use std::path::{Path, PathBuf};
 
 use ::project_source::source_digest;
+use hardened_git::GitReadError;
 use source_scan::{FolderPlacementError, place_folder};
 
 use super::classify::first_nonempty_line;
-use super::runner::{GitRun, run_git};
+use super::runner::{GitRun, hardened_repository, run_git};
 use crate::coded_error::coded;
 use crate::vault::project_binding::BoundSource;
 use crate::vault::scope::validate_vault_dir;
@@ -24,6 +25,16 @@ pub(crate) fn vault_and_repository(vault_path: &str) -> Result<(PathBuf, Option<
     let vault = validate_vault_dir(vault_path)?;
     let repository = find_repo_root(&vault)?;
     Ok((vault, repository))
+}
+
+/// The repository around the granted folder `root`, by the rule of [`require_repo_root`].
+pub(super) fn repository_around(root: &Path) -> Result<PathBuf, String> {
+    require_repo_root(&validate_vault_dir(text_of(root)?)?)
+}
+
+pub(super) fn text_of(root: &Path) -> Result<&str, String> {
+    root.to_str()
+        .ok_or_else(|| coded("vault-path-unresolvable", ""))
 }
 
 /// [`find_repo_root`], where a repository Git refuses (dubious ownership, a config damaged since the last
@@ -60,8 +71,42 @@ pub(super) fn has_no_git_entry(folder: &Path) -> bool {
     })
 }
 
+/// What stands around a folder, for a caller that stops the search and reads why it failed.
+pub(crate) enum RepositoryAround {
+    At(PathBuf),
+    /// One whose top Atlas never reads, such as a home folder kept in Git.
+    NotRead,
+    /// No `.git` lies at the folder or above it.
+    NoRepository,
+}
+
+/// The repository `folder` is in, looked for until `ended`. Git also answers with a refusal for a
+/// repository it does not trust, as on a drive another account wrote, so none is said only where no
+/// `.git` lies at the folder or above it.
+pub(crate) fn locate_repository(
+    folder: &Path,
+    ended: impl Fn() -> bool + Send + Sync + 'static,
+) -> Result<RepositoryAround, GitReadError> {
+    let has_git_above = || {
+        let mut folders = folder.ancestors();
+        folders.any(|folder| std::fs::symlink_metadata(folder.join(".git")).is_ok())
+    };
+    let located = hardened_repository(folder)
+        .stopping_when(ended)
+        .located_top_level();
+    match located {
+        Ok(top) => Ok(match trusted_root(folder, top) {
+            Some(root) => RepositoryAround::At(root),
+            None if has_git_above() => RepositoryAround::NotRead,
+            None => RepositoryAround::NoRepository,
+        }),
+        Err(GitReadError::Failed { .. }) if !has_git_above() => Ok(RepositoryAround::NoRepository),
+        Err(error) => Err(error),
+    }
+}
+
 /// The top Git printed for `vault_dir`, when the app may read the repository there.
-pub(crate) fn trusted_root(vault_dir: &Path, printed: PathBuf) -> Option<PathBuf> {
+fn trusted_root(vault_dir: &Path, printed: PathBuf) -> Option<PathBuf> {
     // Canonicalized to match vault_dir's pathspec base (for example /var vs /private/var).
     let canonical = crate::verbatim::canonicalize(&printed).unwrap_or(printed);
     // On Windows the top is now spelled `\\?\C:\…` and `vault_dir` may be plain, as grants keep it.
