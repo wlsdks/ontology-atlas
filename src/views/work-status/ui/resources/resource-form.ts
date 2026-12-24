@@ -25,3 +25,6 @@ export const RESOURCE_FORM: Record<ResourceSize, ResourceForm> = {
 
 const BYTES_PER_GB = 1024 ** 3;
 export const gigabytes = (bytes: number): number => bytes / BYTES_PER_GB;
+
+/** `null` below 0.1 GB, which one decimal cannot tell. */
+export const memoryText = (bytes: number | null): string | null => (bytes === null || gigabytes(bytes) < 0.1 ? null : `${gigabytes(bytes).toFixed(1)} GB`);

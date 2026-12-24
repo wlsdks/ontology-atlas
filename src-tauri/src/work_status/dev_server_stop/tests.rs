@@ -258,6 +258,7 @@ fn the_line_is_written_before_the_signal_and_completed_with_what_became_of_the_s
 fn a_server_that_stays_is_still_running_after_the_whole_wait() {
     let stopped = stop(|_, _| ());
     assert_eq!(stopped.end, "still-running");
+    assert_eq!(stopped.answer["did"]["ports"], json!([PORT, HMR_PORT]));
     assert_eq!(stopped.waits, LOOKS_FOR_ITS_END);
     assert_eq!(stopped.signals, 1);
 }
@@ -274,14 +275,125 @@ fn another_server_of_the_session_on_either_port_reads_again() {
         }
     });
     assert_eq!(again.end, "again");
+    assert_eq!(again.answer["did"]["ports"], json!([HMR_PORT]));
+}
+
+/// A server shutting down in good order takes no more visitors and ends once the last has left.
+#[test]
+fn a_server_that_closed_its_port_and_goes_on_running_is_told_as_that() {
+    for (ports, did) in [
+        (
+            vec![],
+            json!({ "kind": "port-closed", "memoryBytes": 200 * MIB }),
+        ),
+        (
+            vec![HMR_PORT],
+            json!({ "kind": "still-running", "ports": [HMR_PORT] }),
+        ),
+    ] {
+        let stopped = stop(move |mac, listing| {
+            if listing > LISTINGS_UP_TO_THE_SIGNAL {
+                mac.ports.insert(SERVER, ports.clone());
+            }
+        });
+        assert_eq!(stopped.answer["did"], did);
+        assert_eq!(became(&stopped.log).as_deref(), did["kind"].as_str());
+    }
+}
+
+/// That it closed one is not known, and that it runs is.
+#[test]
+fn a_running_server_whose_ports_are_refused_is_not_said_to_have_closed_them() {
+    let stopped = stop(|mac, listing| {
+        mac.refuse_ports = listing > LISTINGS_UP_TO_THE_SIGNAL;
+    });
+    let did = json!({ "kind": "still-running", "ports": [PORT, HMR_PORT] });
+    assert_eq!(stopped.answer["did"], did);
+}
+
+/// Its successor listens already, so the port is not the old one's any more.
+#[test]
+fn a_server_that_goes_on_running_after_another_took_its_port_has_closed_it() {
+    let stopped = stop(|mac, listing| {
+        if listing > LISTINGS_UP_TO_THE_SIGNAL {
+            mac.ports.insert(SERVER, vec![]);
+            mac.add(NEXT_SERVER, SHELL, "node", None, "/repo", 90);
+            mac.ports.insert(NEXT_SERVER, vec![PORT, HMR_PORT]);
+        }
+    });
+    assert_eq!(stopped.end, "port-closed");
+}
+
+/// It ended between the last look of the wait and the read of its ports.
+#[test]
+fn a_server_that_ends_as_the_wait_does_is_told_as_ended() {
+    let stopped = stop(|mac, listing| {
+        if listing > LISTINGS_UP_TO_THE_SIGNAL + LOOKS_FOR_ITS_END {
+            mac.end(SERVER);
+        }
+    });
+    assert_eq!(stopped.end, "stopped");
+}
+
+/// Its row has no Stop: ending it would leave the port to the other.
+#[test]
+fn a_server_that_shares_a_port_in_its_session_gets_no_signal() {
+    for shared_at in 1..=LISTINGS_UP_TO_THE_SIGNAL {
+        let refused = stop(move |mac, listing| {
+            if listing == shared_at {
+                mac.add(NEXT_SERVER, SHELL, "node", None, "/repo", 90);
+                mac.ports.insert(NEXT_SERVER, vec![PORT]);
+            }
+        });
+        assert_eq!((&*refused.end, refused.signals), ("server-changed", 0));
+    }
+}
+
+/// A worker below the server shares its port and has no row, and the agent's own port is no server.
+#[test]
+fn a_listener_that_was_there_before_the_signal_did_not_start_again() {
+    for (listener, parent) in [(NEXT_SERVER, SERVER), (SESSION, 1)] {
+        let stopped = stop(move |mac, listing| {
+            if listing == 1 {
+                if parent == SERVER {
+                    mac.add(listener, parent, "node", None, "/repo", 90);
+                }
+                mac.ports.insert(listener, vec![PORT]);
+            }
+            if listing == LISTINGS_UP_TO_THE_SIGNAL + 1 {
+                mac.end(SERVER);
+                if parent == SERVER {
+                    mac.process(listener).parent = SHELL;
+                }
+            }
+        });
+        let did = json!({ "kind": "port-held", "ports": [PORT] });
+        assert_eq!(stopped.answer["did"], did, "{listener}");
+    }
+}
+
+/// The server closed its own port, and its worker still answers on it.
+#[test]
+fn a_port_its_worker_still_holds_is_not_closed() {
+    let stopped = stop(|mac, listing| {
+        if listing == 1 {
+            mac.add(NEXT_SERVER, SERVER, "node", None, "/repo", 90);
+            mac.ports.insert(NEXT_SERVER, vec![PORT]);
+        }
+        if listing > LISTINGS_UP_TO_THE_SIGNAL {
+            mac.ports.insert(SERVER, vec![]);
+        }
+    });
+    let did = json!({ "kind": "still-running", "ports": [PORT] });
+    assert_eq!(stopped.answer["did"], did);
 }
 
 /// The server ended, and a program it left behind outside the session keeps the port.
 #[test]
-fn a_port_kept_open_outside_the_session_is_still_running() {
+fn a_port_kept_open_outside_the_session_is_told_apart_from_a_server_that_runs() {
     for (port, end) in [
-        (PORT, "still-running"),
-        (HMR_PORT, "still-running"),
+        (PORT, "port-held"),
+        (HMR_PORT, "port-held"),
         (PORT + 1, "stopped"),
     ] {
         let stopped = stop(move |mac, listing| {
@@ -292,6 +404,8 @@ fn a_port_kept_open_outside_the_session_is_still_running() {
             }
         });
         assert_eq!(stopped.end, end, "{port}");
+        let held = &stopped.answer["did"]["ports"];
+        assert!(end == "stopped" || *held == json!([port]), "{held}");
     }
 }
 

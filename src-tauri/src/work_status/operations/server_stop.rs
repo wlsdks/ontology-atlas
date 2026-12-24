@@ -22,18 +22,24 @@ pub(crate) struct ServerStopInput {
 
 /// What became of a server that got the signal.
 #[wire(output)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ServerStopped {
     /// It ended and nothing of this account listens on a port it held.
     Stopped {
         /// What it held just before the signal.
         memory_bytes: Option<ByteSize>,
     },
-    /// A port still listens: the server did not end in time, or a process outside its session
-    /// keeps one, such as a child the server left behind.
-    StillRunning,
-    /// Another process under the same session listens on a port it held.
-    Again,
+    /// It did not end in time, and these of its ports still listen, its own or a worker's below it.
+    StillRunning { ports: Vec<u16> },
+    /// It closed every port and had not ended in time, as one that waits for its last visitor.
+    PortClosed {
+        /// What it holds then.
+        memory_bytes: Option<ByteSize>,
+    },
+    /// It ended, and its session started another that listens on these of its ports.
+    Again { ports: Vec<u16> },
+    /// It ended, and another program listens on these of its ports, such as a child it left behind.
+    PortHeld { ports: Vec<u16> },
     /// It ended, and the system refused the listing that tells who holds its ports now.
     EndedUnchecked,
 }

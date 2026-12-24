@@ -96,14 +96,14 @@ for (const [width, locale] of [[1440, "en"], [1440, "ko"], [1040, "en"], [1040, 
   });
 }
 
-for (const answer of [{ kind: "stopped", memoryBytes: null }, { kind: "still-running" }, { kind: "again" }, { kind: "not-stopped", code: "server-changed" }, { kind: "ended-unchecked" }, { kind: "unknown" }] satisfies ServerStop[]) {
+for (const answer of [{ kind: "stopped", memoryBytes: null }, { kind: "still-running", ports: [3000] }, { kind: "port-closed", memoryBytes: null }, { kind: "port-held", ports: [3000] }, { kind: "again", ports: [3000] }, { kind: "not-stopped", code: "server-changed" }, { kind: "ended-unchecked" }, { kind: "unknown" }] satisfies ServerStop[]) {
   test(`a stop answered "${answer.kind}" says so in its row`, async ({ page }) => {
     await openResources(page, CALM);
     const before = await places(page);
     await sayYes(page, 3000, answer);
     await expect(outcome(port(page, 3000))).toHaveAttribute("data-status", answer.kind);
     await expect(outcome(port(page, 3000))).not.toContainText("GB");
-    await expect(stopButton(port(page, 3000))).toHaveCount(["stopped", "ended-unchecked"].includes(answer.kind) ? 0 : 1);
+    await expect(stopButton(port(page, 3000))).toHaveCount(["stopped", "port-closed", "port-held", "ended-unchecked"].includes(answer.kind) ? 0 : 1);
     await expect(stopButton(port(page, 5173))).toBeEnabled();
     expect(await places(page)).toEqual(before);
   });
@@ -112,7 +112,7 @@ for (const answer of [{ kind: "stopped", memoryBytes: null }, { kind: "still-run
 test("a stop that was not taken up asks again, and a second yes is a new decision", async ({ page }) => {
   await openResources(page, CALM);
   await sayYes(page, 3000, { kind: "not-stopped", code: "processes-unread" });
-  await expect(question(page)).toContainText("Nothing was stopped on :3000.");
+  await expect(question(page)).toContainText("Nothing was stopped on :3000.Atlas could not read which programs are running, so it changed nothing.");
   await expect(page.getByTestId("monitor-stop-cancel")).toBeFocused();
   expect(await stops(page)).toEqual([11]);
   await setStop(page, { kind: "stopped", memoryBytes: null });

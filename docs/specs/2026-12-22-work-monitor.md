@@ -226,7 +226,7 @@ safety review of 2026-12-22 is worked into R1, R4 and R7 to R9. All run only whi
 | **R6 Uncommitted files** | `work_status_activity`, `files` up to 500 (today 60) | six activity reads a minute across all worktrees, changed ones first; `trees.read` says an old one | — | *measured* 150 ms of Git CPU at 8,000 files; about 0.4 s here, so under 4 % of one core; 12 worktrees are each read every 2 min |
 | **R7 Ports** | in `work_status_load`: port, holder (a session's pid, or outside), program, and, where Stop may stand, the pid it names | listening TCP of this account's processes; one row per port and holder; under an Atlas conversation's session, no Stop; left out with no row, count or hint: an agent program's own ports, and every port under an agent program the page did not send | addresses, connected sockets, other descriptors, pids the page does not hold | *measured* 1.6 ms for 729 processes, 7,569 descriptors |
 | **R8 Programs outside** | in `work_status_load`: name, count, cores, GB, 40 at most, then a rest | one usage read of every process of this account a sample; a program under an agent the page did not send is not named or in the rest, so the page's own remainder holds it; the name is the outermost app's, else the program file's, cleaned like a session name, 40 characters; same names sum | the path, arguments, folder, pid | *measured* 1.2 ms of usage and 1.6 ms of paths: with R7 about 0.1 % of one core |
-| **R9 Stop one server** | the act `server_stop` (pid, second of its start, ports, session pid) → stopped, still running, again, ended unchecked, unknown, or why nothing was sent | the rules below | the path and the folder | one listing, one signal |
+| **R9 Stop one server** | the act `server_stop` (pid, second of its start, ports, session pid) → stopped, still running, port closed, port held, again, ended unchecked, unknown, or why nothing was sent | the rules below | the path and the folder | one listing, one signal |
 
 In TypeScript these are typed in `src/shared/lib/work-status/tauri-work-status.ts` (R1, R3, R6 to R9) and a new
 `tauri-work-status-field.ts` (R4, R5). R1 to R3 follow the steps switch, R7 and R8 the computer switch, R4 none: it is a
@@ -473,3 +473,6 @@ place of the picture's "can be removed", and one number from which colour stops 
 - 2026-12-24: R9 is the act `server_stop`. The offer numbers of each sample, their limits and the stop's own log are gone: the
   page names the server its question was drawn from, pid and start included, and Rust reads it anew before it makes the offer
   and again before it signals.
+- 2026-12-24: after a review of R9, a server that closes its port and goes on running, as one that waits for its last visitor,
+  is told apart from one that still listens and from a port another program holds. The offer applies the row's rule that a
+  server shares no port in its session, and "started again" needs a listener that was not there before the signal.

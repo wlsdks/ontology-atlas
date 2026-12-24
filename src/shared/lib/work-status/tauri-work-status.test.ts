@@ -87,7 +87,7 @@ describe('Work status bridge', () => {
       tauri.invoke.mockImplementation(invokeOf({ server_stop: act }));
       return stopServer('/repo', shown);
     };
-    expect(await stops({ press: () => [{ kind: 'done', did: { kind: 'still-running' } }] })).toEqual({ kind: 'still-running' });
+    expect(await stops({ press: () => [{ kind: 'done', did: { kind: 'still-running', ports: [5173] } }] })).toEqual({ kind: 'still-running', ports: [5173] });
     expect(asked.mock.calls).toEqual([[{ repositoryPath: '/repo', ...shown }]]);
     expect(await stops({ offer: () => ({ refused: refusal }) })).toEqual({ kind: 'not-stopped', code: 'server-changed' });
     expect(await stops({ press: () => [{ kind: 'not-done', failure: refusal }] })).toEqual({ kind: 'not-stopped', code: 'server-changed' });
