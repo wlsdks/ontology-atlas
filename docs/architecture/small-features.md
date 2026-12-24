@@ -52,7 +52,7 @@ Below, `desk-lamp` is the folder, `deskLamp` the id and `desk_lamp` the Rust mod
      (`@/shared/ui/features/feature-part`).
 2. `messages/<locale>/deskLamp.json` holds its words, one file for each folder of `messages/`:
    `{ "label": "Desk lamp", "caption": "…" }`. Read them with `useTranslations('deskLamp')`. Korean is polite
-   and never formal (`…해요`), and Japanese uses full-width punctuation.
+   and never formal (the `-haeyo` ending), and Japanese uses full-width punctuation.
 3. Every key it stores starts with `atlas.feature.deskLamp.`. Keep only preferences there, since the keys are cleared.
 4. Add its line to `src/features/listed/list.ts`:
    `export { feature as deskLamp } from '../desk-lamp/feature';`
