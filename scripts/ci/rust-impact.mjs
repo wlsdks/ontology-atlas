@@ -504,7 +504,7 @@ function passingRunOfTree(options, outputs) {
 }
 
 /** What one event checks: a whole run every crate, a pull request or push what its change selects. */
-function planFor(options, graph) {
+export function planFor(options, graph) {
   if (options.event === 'schedule' || options.event === 'workflow_dispatch') {
     return everyCratePlan(graph, `a ${options.event} run checks every crate`, 'whole');
   }
