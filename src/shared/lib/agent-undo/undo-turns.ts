@@ -47,6 +47,8 @@ const listeners = new Set<(conversationId: string) => void>();
 /** The folder of every undo turn from the ask for its snapshot until its record closed, by conversation. */
 const openRoots = new Map<string, string>();
 const openListeners = new Set<() => void>();
+/** The conversations whose open turn the app keeps the undo of, each with that turn. */
+const appKeptTurns = new Map<string, symbol>();
 
 function reasonOf(error: unknown): string {
   return failureCodeOf(error) ?? 'store-unavailable';
@@ -132,6 +134,35 @@ export async function beginUndoTurn(
     setOpenRoot(conversationId, null);
     return { ready: false, reason: reasonOf(error) };
   }
+}
+
+/**
+ * A turn of the built-in agent, whose undo record the app opens and closes by itself. `opened` says
+ * whether it was taken; `ended` comes once the app closed it.
+ */
+export function noteAppKeptUndoTurn(rootPath: string, conversationId: string): { opened: (isTaken: boolean) => void; ended: () => void } {
+  let closeWriteWindow: (() => void) | null = null;
+  const turn = Symbol(conversationId);
+  appKeptTurns.set(conversationId, turn);
+  setOpenRoot(conversationId, rootPath);
+  // A stopped turn may end after the conversation's next one began; that one's folder stays open.
+  const leaveFolder = () => {
+    if (appKeptTurns.get(conversationId) !== turn) return;
+    appKeptTurns.delete(conversationId);
+    setOpenRoot(conversationId, null);
+  };
+  return {
+    opened(isTaken) {
+      if (isTaken) closeWriteWindow ??= openAppWriteWindow(rootPath);
+      else leaveFolder();
+    },
+    ended() {
+      leaveFolder();
+      if (!closeWriteWindow) return;
+      closeWriteWindow();
+      announce(conversationId);
+    },
+  };
 }
 
 /**

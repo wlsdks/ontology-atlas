@@ -1,4 +1,4 @@
-import { HIDDEN_OR_CONTROL_CHARACTER } from '@/shared/lib/agent-writes/plain-vault-markdown';
+import { HIDDEN_OR_CONTROL_CHARACTER } from '@/shared/lib/agent-writes/hidden-character';
 import type { AcpPermissionVerdict } from '@/shared/lib/agent-chat/tauri-acp';
 
 import { asPlainRecord, asRecord } from '../adapter-json';

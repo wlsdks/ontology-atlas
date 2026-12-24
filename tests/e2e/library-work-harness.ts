@@ -1,6 +1,7 @@
 import { answerSourceText } from "./answer-source-text";
 import { type CompileTurnName, installCompileTurnPlayer } from "../helpers/compile-turn-player";
 import { boardAnswer } from "../helpers/work-status-answers";
+import { writeRuleFakes } from "../helpers/write-rule-stand-in";
 import { answerFlatLayouts } from "./fake-layout-command";
 import { fakeOperations } from "./fake-operations";
 import { serveOpenFolderFromReads } from "./fake-open-folder";
@@ -730,6 +731,7 @@ export async function installLibraryWorkHarness(
   );
   // The folder is in no Git repository, so it has no sessions to list.
   await fakeOperations(page, {
+    ...writeRuleFakes,
     acts_cut_off: () => [],
     work_status_read: () => boardAnswer({ status: "not-repository", root: "", repository: "", baseBranch: null }),
     work_status_left_running: () => (typeof options.leftRunning === 'function' ? options.leftRunning() : options.leftRunning ?? null),

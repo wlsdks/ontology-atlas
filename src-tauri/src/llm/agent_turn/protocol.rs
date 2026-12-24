@@ -62,23 +62,8 @@ pub(crate) struct AgentTurnArgs {
     pub turn: AgentTurnRequest,
 }
 
-/// The panel's answer to a `toolCall` event that carries a gate.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
-#[serde(
-    tag = "kind",
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase"
-)]
-pub(crate) enum GateAnswer {
-    /// Send the read; `false` refuses it unsent (a path outside the opened folders).
-    Read { send: bool },
-    /// `apply`: the write goes now without a card. `may_preview`: a `confirm: false` preview of
-    /// these arguments may run before the person decides.
-    Write { apply: bool, may_preview: bool },
-}
-
-/// `agent_turn_gate`'s arguments; it answers `false` when no such call is waiting.
+/// `agent_turn_gate`'s arguments: the answer to one `settingAsked`; it answers `false` when that
+/// question no longer waits.
 // Only the bindings read it: the command takes these as its own parameters.
 #[cfg(test)]
 #[derive(Debug, Clone, Deserialize)]
@@ -86,8 +71,9 @@ pub(crate) enum GateAnswer {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct AgentTurnGateArgs {
     pub request_id: String,
-    pub call_id: String,
-    pub answer: GateAnswer,
+    pub question: u32,
+    /// Whether Ask before every write is on, or was at any moment of this turn.
+    pub asks_every_write: bool,
 }
 
 /// `vault_agent_apply_held`'s arguments: Apply names a held write, and Rust sends what it held.
@@ -172,6 +158,17 @@ pub(crate) enum ShownKind {
     Arguments,
 }
 
+/// Why a write does not go at once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum WaitsBecause {
+    /// The write rule holds it.
+    Policy,
+    AskEveryWrite,
+    UndoNotReady,
+}
+
 /// A quiet notice the turn ends with before `done`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(TS))]
@@ -233,6 +230,11 @@ pub(crate) struct ToolArgs(pub Json);
     rename_all_fields = "camelCase"
 )]
 pub(crate) enum AgentTurnEventBody {
+    /// The first event: whether an undo can restore what the turn will write, or the code of why not,
+    /// and then every write waits.
+    UndoOpened {
+        unavailable: Option<String>,
+    },
     /// One send finished and its audit line is final; running totals.
     Sent {
         rounds_used: u32,
@@ -247,8 +249,7 @@ pub(crate) enum AgentTurnEventBody {
         sources: Vec<String>,
         next_step: Option<String>,
     },
-    /// A known tool with valid arguments is about to run; with a gate, Rust waits for
-    /// `agent_turn_gate`.
+    /// A known tool with valid arguments is about to run; the gate says which rule judges it.
     ToolCall {
         call_id: String,
         name: String,
@@ -256,6 +257,18 @@ pub(crate) enum AgentTurnEventBody {
         gate: Option<ToolGate>,
         /// The tool takes `confirm`, so `confirm: false` answers with a preview.
         previews: bool,
+    },
+    /// A write would go without a card if Ask before every write is off: Rust waits for
+    /// `agent_turn_gate`.
+    SettingAsked {
+        question: u32,
+    },
+    /// The write of this call does not go at once: it is only previewed, or held.
+    WriteWaits {
+        call_id: String,
+        because: WaitsBecause,
+        /// The vault files it touches; null when its arguments do not name them all.
+        files: Option<Vec<String>>,
     },
     /// The call is over; `applied` is true for a write sent without a card that the server
     /// answered.

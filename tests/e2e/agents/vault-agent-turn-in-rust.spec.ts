@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import type { AgentTurnEvent, GateAnswer } from "../../../src/shared/lib/llm-connection/agent-turn-protocol";
+import type { AgentTurnEvent } from "../../../src/shared/lib/llm-connection/agent-turn-protocol";
 import { agentTurnPlayerState, installAgentTurnPlayer, releaseAgentTurn } from "../../helpers/agent-turn-player";
 import { CODE_CONCEPTS, installCodeReaderRuntime, openConceptOnMap } from "../code-reader-fixture";
 import { HARNESS_VAULT_ROOT } from "../harness-tab-fixture";
@@ -16,7 +16,7 @@ import { installWorkStatusBridge } from "../work-status-bridge";
  * move of the turn to Rust is held to. Each scenario replays the events the Rust runner emits for a
  * turn the TypeScript loop recorded (`src-tauri/src/llm/agent_turn/goldens/event-streams.json`)
  * through the faked app runtime, with one event held so the middle of the turn can be seen, and
- * asserts the rows and gate answers the recording holds.
+ * asserts the rows and answers the recording holds.
  * `AGENT_PANEL_CAPTURES=<folder>` and `AGENT_PANEL_CAPTURE_LABEL=<label>` keep the pictures there.
  */
 
@@ -41,9 +41,9 @@ interface Scenario {
   holdBeforeSeq: number;
   /** Stop is pressed in the middle of the turn. */
   stops?: boolean;
-  /** How each row the recorded turn draws ends, and the panel's answer at each gate. */
+  /** How each row the recorded turn draws ends, and what the panel says when a write asks for the setting. */
   rows: string[];
-  gateAnswers: GateAnswer[];
+  asksEveryWrite: boolean[];
   /** What the end of the turn shows once it has settled. */
   ended: (page: Page) => Promise<void>;
 }
@@ -54,7 +54,7 @@ const SCENARIOS: Scenario[] = [
     askBeforeEveryWrite: false,
     holdBeforeSeq: 5,
     rows: ["done"],
-    gateAnswers: [{ kind: "read", send: true }],
+    asksEveryWrite: [],
     ended: async (page) => {
       await expect(page.getByTestId("agent-next-step-chip")).toBeVisible();
       await expect(page.getByTestId("agent-citation-chip").first()).toBeVisible();
@@ -66,7 +66,7 @@ const SCENARIOS: Scenario[] = [
     askBeforeEveryWrite: true,
     holdBeforeSeq: 5,
     rows: ["waits"],
-    gateAnswers: [{ kind: "write", apply: false, mayPreview: true }],
+    asksEveryWrite: [true],
     ended: async (page) => {
       await expect(page.getByTestId("agent-tool-approval")).toHaveAttribute("data-approval-status", "pending");
     },
@@ -76,7 +76,7 @@ const SCENARIOS: Scenario[] = [
     askBeforeEveryWrite: false,
     holdBeforeSeq: 1,
     rows: [],
-    gateAnswers: [],
+    asksEveryWrite: [],
     ended: async (page) => {
       await expect(page.getByTestId("agent-error")).toHaveAttribute("data-error-code", "rate-limited");
       await page.getByTestId("agent-error-ask-again").click();
@@ -89,7 +89,7 @@ const SCENARIOS: Scenario[] = [
     holdBeforeSeq: 3,
     stops: true,
     rows: ["done"],
-    gateAnswers: [{ kind: "read", send: true }],
+    asksEveryWrite: [],
     ended: async (page) => {
       await expect(page.getByTestId("agent-turn")).toHaveAttribute("data-turn-status", "aborted");
       await expect(page.getByTestId("agent-stopped")).toBeVisible();
@@ -138,7 +138,7 @@ test.describe("the agent panel draws a recorded turn", () => {
         await expect(rows).toHaveCount(scenario.rows.length);
         for (const [index, outcome] of scenario.rows.entries()) await expect(rows.nth(index)).toHaveAttribute("data-tool-outcome", outcome);
         await expect(page.getByTestId("vault-agent-panel")).not.toContainText("slugs");
-        expect((await agentTurnPlayerState(page)).gateAnswers.map((gate) => gate.answer)).toEqual(scenario.gateAnswers);
+        expect((await agentTurnPlayerState(page)).asksEveryWrite).toEqual(scenario.asksEveryWrite);
         await capture(page, scenario.name, "after", locale);
       });
     }

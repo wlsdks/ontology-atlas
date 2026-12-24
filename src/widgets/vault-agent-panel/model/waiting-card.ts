@@ -4,12 +4,10 @@ import type { ChatWaitAsk, PublishedChatWait } from '@/shared/lib/agent-chat/cha
 
 import { agentName } from './agent-name';
 import { conversationKey, type Conversation } from './conversation-store';
-import { writeTouchedPaths } from './write-touched-paths';
 
 function askOf(calls: readonly WaitingToolCall[]): ChatWaitAsk {
-  const named = calls.map((call) => writeTouchedPaths(call.name, call.args));
-  const files = [...new Set(named.flatMap((paths) => paths ?? []))];
-  return { action: 'edit', target: files.join(', ') || null, card: { changes: calls.length, files, isWhole: !named.includes(null) } };
+  const files = [...new Set(calls.flatMap((call) => call.files ?? []))];
+  return { action: 'edit', target: files.join(', ') || null, card: { changes: calls.length, files, isWhole: calls.every((call) => call.files !== null) } };
 }
 
 /** The conversation's open card as other screens list it; it is answered only in the panel. */

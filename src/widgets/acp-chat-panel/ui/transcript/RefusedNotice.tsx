@@ -1,7 +1,7 @@
 import { useTranslations } from 'use-intl';
 
 import type { AcpRefusalReason } from '@/features/acp-session';
-import { HIDDEN_OR_CONTROL_CHARACTER } from '@/shared/lib/agent-writes/plain-vault-markdown';
+import { HIDDEN_OR_CONTROL_CHARACTER } from '@/shared/lib/agent-writes/hidden-character';
 import { problemReasonKey } from '@/shared/lib/organization/problem-reason';
 
 /** A write refused without a card: what it named and, when a rule of its own refused it, that rule in words. */

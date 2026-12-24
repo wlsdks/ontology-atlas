@@ -1321,3 +1321,10 @@ pass the door (S10).
     `turn-engine.md` 2.3.2's row for a cleared key holds in the page until the engine takes it over.
   - The app's reload still ends the turn, the gate is still decided in the page, and events still have
     no bound.
+- 2026-12-25: the second slice of S15 is built: whether an agent's write waits for a card is one rule in the
+  new crate `agent-writes`. The built-in agent's turn asks it directly, so the first slice's "the gate is still
+  decided in the page" no longer holds; for a hosted agent the page asks through the query `vault_agent_write`.
+  It differs from the plan: the crate is not `turn-judge` and knows no mandate, and hosted agents get the
+  rule before S16. The page still lets three requests of a hosted agent through by itself (the crate's header
+  names them) and still reads the setting and the undo state. Not built: `turn-judge`, the actor, the
+  loop's move into `turn-engine`, a turn that outlives a reload, the bound on events.

@@ -40,8 +40,8 @@ function approval(overrides: Partial<AgentToolApproval> = {}): AgentToolApproval
     status: 'pending',
     reason: 'policy',
     calls: [
-      { id: 'c1', name: 'connect_project_source', args: { confirm: true }, shown: PREVIEW, shownKind: 'preview' },
-      { id: 'c2', name: 'patch_concept', args: { slug: 'x' }, shown: '{\n  "slug": "x"\n}', shownKind: 'arguments' },
+      { id: 'c1', name: 'connect_project_source', args: { confirm: true }, shown: PREVIEW, shownKind: 'preview', files: null },
+      { id: 'c2', name: 'patch_concept', args: { slug: 'x' }, shown: '{\n  "slug": "x"\n}', shownKind: 'arguments', files: ['x.md'] },
     ],
     ...overrides,
   };
@@ -100,7 +100,7 @@ describe('AgentToolApprovalCard', () => {
   });
 
   it('says which writes were not written and which are unconfirmed, with no code or detail on any line', () => {
-    const calls = ['h1', 'h2', 'h3', 'h4'].map((id) => ({ id, name: 'patch_concept', args: {}, shown: '{}', shownKind: 'arguments' as const }));
+    const calls = ['h1', 'h2', 'h3', 'h4'].map((id) => ({ id, name: 'patch_concept', args: {}, shown: '{}', shownKind: 'arguments' as const, files: null }));
     const rejected = ['held-write-unknown', 'tools-refused: {"code":-32602,"message":"refused"}', 'tools-timed-out: tools/call', 'tools-ended: the server ended'];
     render(<Card state={approval({ status: 'failed', calls, failures: calls.map(({ id }, at) => ({ id, text: rejected[at]!, from: 'app' as const })) })} />);
 
