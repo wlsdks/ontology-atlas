@@ -4,7 +4,7 @@
 /**
  * What a screen asks about evidence.
  */
-export type EvidenceQuestion = { "ask": "states" } | { "ask": "stale-notes" } | { "ask": "cited-by", paths: Array<string>,
+export type EvidenceQuestion = { "ask": "states" } | { "ask": "stale-notes" } | { "ask": "moved-code" } | { "ask": "cited-by", paths: Array<string>,
 /**
  * Only capabilities this project's note names, by its slug.
  */

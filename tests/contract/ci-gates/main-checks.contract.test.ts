@@ -109,6 +109,11 @@ describe("the one start of main's checks", () => {
     expect(count([run(HEAD, 1, "failure")], now)).toBe(1);
   });
 
+  it("starts one run for all the landings a red main holds, which each ask for it now", () => {
+    expect(count([run(OLDER, 5, "failure")], now, now, now)).toBe(1);
+    expect(count([run(HEAD, 1, null)], now)).toBe(0);
+  });
+
   it("fails when GitHub does not answer, and warns when it lists no run for the event", () => {
     const unread = starts([run(OLDER, 61)], [schedule], { answers: false });
     expect([unread.status, unread.started]).toEqual([1, []]);

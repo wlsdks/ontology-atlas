@@ -41,6 +41,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A landing names the test that failed once](checks/a-test-that-failed-once-is-named.md): not measured; an unsteady test met while landing can now be found and repaired (2026-12-24)
 - [A change that makes a check weaker is named to its reviewer](checks/a-weakened-check-is-named.md): 46 places named in a change of 334 files (2026-12-19)
 - [All tests run in one time zone, like the CI machines](checks/all-tests-run-in-one-time-zone.md): a fault that only CI could see now shows on the own machine (2026-12-15)
+- [An edit makes only its own machine code again](checks/an-edit-makes-only-its-own-machine-code.md): building the app's tests after a small edit takes 35 to 48% fewer instructions (2026-12-25)
 - [An unsteady test is set aside for at most 14 days, with a named owner](checks/an-unsteady-test-is-set-aside-with-an-owner.md): not measured; one unsteady file no longer stops every merge (2026-11-22)
 - [A run of the app's Rust tests builds the app library once](checks/app-tests-build-the-library-once.md): building the tests after an edit: from 32 s of processor time to 20 (2026-12-24)
 - [Old build output goes when nothing uses it, not when it is old](checks/build-output-goes-when-nothing-uses-it.md): 19.4 GB listed as removable, and the next build compiles nothing again (2026-12-19)

@@ -95,7 +95,7 @@ describe('checks on main', () => {
         : { conclusion: 'success', createdAt: new Date(world.deps.now()).toISOString(), url: 'u' };
     };
     const warnings = mainHealthWarnings(world.deps);
-    assert.deepEqual(asked.sort(), ['acp-registry.yml:repository_dispatch:false', 'checks.yml:repository_dispatch:false', 'codeql.yml:schedule+workflow_dispatch:false', 'e2e.yml:schedule+workflow_dispatch:true', 'windows-beta-check.yml:repository_dispatch:false', 'windows-beta-check.yml:schedule+workflow_dispatch:false']);
+    assert.deepEqual(asked.sort(), ['acp-registry.yml:repository_dispatch:false', 'checks.yml:repository_dispatch:false', 'codeql.yml:schedule+workflow_dispatch:false', 'dependency-audit.yml:repository_dispatch:false', 'deploy-pages.yml:repository_dispatch+workflow_dispatch:false', 'e2e.yml:schedule+workflow_dispatch:true', 'windows-beta-check.yml:repository_dispatch:false', 'windows-beta-check.yml:schedule+workflow_dispatch:false']);
     assert.ok(warnings.some((line) => line.includes('https://x/browser-push')));
   });
 
@@ -107,6 +107,16 @@ describe('checks on main', () => {
     assert.match(said([]), /^no daily CodeQL scan is among main's latest runs, so weaknesses in the workflow files are unknown/);
     assert.match(said(ran('2026-12-25T18:43:00Z')), /a weakness in a workflow file merged since then is unknown/);
     assert.equal(said(ran('2026-12-27T18:43:00Z')), null);
+  });
+
+  it('names a failed audit or website deploy, whose mail reaches nobody since a bot starts them', () => {
+    const world = fakeWorld();
+    world.deps.gh.readMainRun = (workflow) => ({ conclusion: /audit|pages/.test(workflow) ? 'failure' : 'success', createdAt: new Date(world.deps.now()).toISOString(), url: `https://x/${workflow}` });
+    const warnings = mainHealthWarnings(world.deps);
+    assert.equal(warnings.length, 2);
+    assert.match(warnings[0], /^the hourly dependency audit on main failed on 2026-09-26 \(https:\/\/x\/dependency-audit\.yml\); merging continues/);
+    assert.match(warnings[1], /^the website deploy on main failed on 2026-09-26 \(https:\/\/x\/deploy-pages\.yml\); merging continues/);
+    assert.deepEqual([redOnMain(world.deps).red, redOnMain(world.deps).unread], [[], []]);
   });
 
   it('reads the newest scheduled or dispatched run on main that really ran the whole suite, and the specs its failed jobs annotated', () => {
@@ -225,12 +235,14 @@ describe('what holds every merge', () => {
   const failed = (name) => ({ id: 8, name, status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 9, stopped_steps: ['Run the tests'] });
   const at = (minute) => `2026-12-24T10:${String(minute).padStart(2, '0')}:00Z`;
   /** A run of main created at minute `from` and last changed at `to`. */
-  const row = (databaseId, conclusion, from = databaseId * 5, to = from + 4, attempt = 1) => ({ databaseId, conclusion, createdAt: at(from), updatedAt: at(to), attempt, url: `https://x/${databaseId}`, event: 'repository_dispatch' });
+  const row = (databaseId, conclusion, from = databaseId * 5, to = from + 4, attempt = 1) => ({ databaseId, conclusion, createdAt: at(from), updatedAt: at(to), attempt, url: `https://x/${databaseId}`, event: 'repository_dispatch', headSha: String(databaseId).padStart(40, '0') });
   const onAttempt = (run_attempt, completed, listed) => ({ ...listed, run_attempt, completed_at: at(completed) });
   /** `redOnMain` over these Checks runs, newest first, with a green Windows workflow; `jobs` by run id, or for every run. */
-  const read = (rows, jobs, { annotations = {} } = {}) => redOnMain({
+  const read = (rows, jobs, { annotations = {}, contained = true } = {}) => redOnMain({
     gh: createGithub('owner/repo', (args) => {
-      if (args[0] === 'run') return JSON.stringify(args.includes('checks.yml') ? rows : [row(1, 'success')]);
+      if (args[0] === 'run') return JSON.stringify(args.includes('checks.yml') ? rows : [row(4, 'success')]);
+      const compared = /\/compare\/(\d{40})\.\.\.(\d{40})\?/.exec(args[1]);
+      if (compared) return contained ? JSON.stringify({ status: compared[1] < compared[2] ? 'ahead' : 'behind' }) : undefined;
       const [, kind, id] = /\/(runs|check-runs)\/(\d+)\/(?:jobs|annotations)/.exec(args[1]);
       if (kind === 'check-runs') return JSON.stringify(annotations[id] ?? []);
       const listed = Array.isArray(jobs) || jobs === null ? jobs : jobs[id] ?? null;
@@ -243,25 +255,18 @@ describe('what holds every merge', () => {
   it('is a finished run of main, with the lanes that failed and not the aggregate over them', () => {
     const { red, unread, green } = read([row(7, ''), row(5, 'failure'), row(4, 'success')], [failed('MCP'), AGGREGATE]);
     assert.deepEqual(red.map(({ name, url, failedJobs }) => [name, url, failedJobs]), [['post-merge Checks run', 'https://x/5', ['MCP']]]);
-    assert.deepEqual([unread, green], [[], false]);
-    assert.equal(read([row(4, 'success')], []).green, true);
+    assert.deepEqual([unread, green], [[], null]);
+    assert.equal(read([row(4, 'success')], []).green, row(4).headSha);
+    assert.equal(read([row(7, 'success')], []).green, null, 'the Rust run passed on an older commit');
   });
 
-  it('is lifted by a green run created after it ended, and by none created before, however new', () => {
+  it('is lifted by a later green run whose commit contains its commit, also one created before it ended', () => {
     const red = row(3, 'failure', 10, 20);
     assert.deepEqual(holds([row(4, 'success', 21), red], [failed('MCP')]), []);
-    assert.deepEqual(holds([row(5, 'success', 19), row(4, 'success', 11), red], [failed('MCP')]), [[3, 'MCP']], 'both may have planned their own difference alone');
-  });
-
-  it('is lifted by a green run that waited, when it planned after the red ended', () => {
-    const red = row(3, 'failure', 10, 20);
-    const plannedAt = (minute) => [{ id: 7, name: 'Check impact plan', status: 'completed', conclusion: 'success', steps: 9, started_at: at(minute) }];
-    const waited = row(5, 'success', 12, 30);
-    assert.deepEqual(holds([waited, red], { 3: [failed('MCP')], 5: plannedAt(21) }), []);
-    assert.deepEqual(holds([waited, red], { 3: [failed('MCP')], 5: plannedAt(19) }), [[3, 'MCP']], 'the red had not ended, so its commit may be the base');
-    assert.deepEqual(holds([waited, red], { 3: [failed('MCP')] }), [[3, 'MCP']], 'its jobs cannot be read');
-    const rerunOfOlder = row(2, 'success', 5, 40, 2);
-    assert.deepEqual(holds([red, rerunOfOlder], { 3: [failed('MCP')], 2: plannedAt(35) }), [[3, 'MCP']], 'an older run does not hold the red commit');
+    assert.deepEqual(holds([row(4, 'success', 12, 15), red], [failed('MCP')]), [], 'it planned from the last green commit, so it covered the red one');
+    assert.deepEqual(holds([{ ...row(4, 'success', 21), headSha: red.headSha }, red], [failed('MCP')]), [], 'main started again on the same commit');
+    assert.deepEqual(holds([row(4, 'success', 21), red], [failed('MCP')], { contained: false }), [[3, 'MCP']], 'its commit does not contain the red one, or GitHub cannot tell');
+    assert.deepEqual(holds([red, row(2, 'success', 5, 40, 2)], [failed('MCP')]), [[3, 'MCP']], 'an older run was rerun');
   });
 
   it('stays red while it is run again, though an older run is green, and while the rerun has no better end', () => {
@@ -278,7 +283,6 @@ describe('what holds every merge', () => {
   it('does not come back when its rerun fails after a repair landed', () => {
     const jobs = [onAttempt(1, 20, failed('MCP')), onAttempt(2, 40, failed('MCP'))];
     for (const conclusion of ['failure', '']) assert.deepEqual(holds([row(4, 'success', 25), row(3, conclusion, 10, 40, 2)], jobs), []);
-    assert.deepEqual(holds([row(4, 'success', 19), row(3, 'failure', 10, 40, 2)], jobs), [[3, 'MCP']]);
   });
 
   it('is a run cut off by a time limit, or cancelled after a job failed, but not one a person cancelled', () => {
@@ -288,14 +292,14 @@ describe('what holds every merge', () => {
     const byPerson = { annotations: { 8: ['The run was canceled by @someone.', 'The operation was canceled.'] } };
     assert.deepEqual(holds(rows, [cut], byPerson), []);
     assert.deepEqual(holds(rows, [cut, { ...failed('MCP'), id: 7 }], byPerson), [[3, 'MCP']]);
-    assert.deepEqual(read([rows[0]], [cut], byPerson), { red: [], unread: ['post-merge Checks run'], green: false });
+    assert.deepEqual(read([rows[0]], [cut], byPerson), { red: [], unread: ['post-merge Checks run'], green: null });
   });
 
   it('is not a run red only for want of a runner, though what reads its jobs failed for it', () => {
     const untaken = (name) => job(8, name, 'cancelled', 0);
     const noPlan = { ...failed('MCP'), stopped_steps: ['Require impact plan'] };
     for (const jobs of [[untaken('MCP'), AGGREGATE], [untaken('Check impact plan'), noPlan, AGGREGATE]]) {
-      assert.deepEqual(read([row(5, 'failure')], jobs), { red: [], unread: [], green: false });
+      assert.deepEqual(read([row(5, 'failure')], jobs), { red: [], unread: [], green: null });
     }
     assert.deepEqual(holds([row(5, 'failure')], [untaken('MCP'), failed('Unit'), AGGREGATE]), [[5, 'Unit']]);
   });
@@ -349,7 +353,7 @@ describe("main's whole Rust run", () => {
   it('holds no merge, red or not', () => {
     const rows = [run(9, 'schedule', 'failure', red)];
     const deps = { gh: createGithub('owner/repo', (args) => (args[0] === 'run' ? JSON.stringify(args.includes('repository_dispatch') ? [run(1, 'repository_dispatch', 'success', main)] : rows) : JSON.stringify([]))) };
-    assert.deepEqual(redOnMain(deps), { red: [], unread: [], green: true });
+    assert.deepEqual(redOnMain(deps), { red: [], unread: [], green: main });
   });
 
   it('is read past the hourly runs between two of them, and a red one is told with its jobs and what merged since the last green one', () => {
@@ -428,24 +432,32 @@ describe("main's whole Rust run", () => {
 describe("a head of main that no run has checked", () => {
   const now = Date.parse('2026-12-25T12:00:00Z');
   const [head, older] = ['a', 'b'].map((letter) => letter.repeat(40));
-  const said = (newest, mergedAt = '2026-12-25T09:30:00Z') => mainHealthWarnings({
+  const run = (headSha, minutesAgo, conclusion = 'success') => ({ headSha, conclusion, createdAt: new Date(now - minutesAgo * 60_000).toISOString() });
+  /** What is said of a head merged `merged` minutes ago over these newest runs of Checks, and of Rust when it differs. */
+  const said = (checks, { merged = 20, rust = checks } = {}) => mainHealthWarnings({
     now: () => now,
     gh: createGithub('owner/repo', (args) => {
-      if (args[1].endsWith('/commits/main')) return JSON.stringify({ sha: head, at: mergedAt });
-      return args.includes('checks.yml') && args.includes('conclusion,createdAt,headSha') ? newest && JSON.stringify(newest) : undefined;
+      if (args[1].endsWith('/commits/main')) return JSON.stringify({ sha: head, at: new Date(now - merged * 60_000).toISOString() });
+      if (!args.includes('conclusion,createdAt,headSha')) return undefined;
+      const rows = args.includes('checks.yml') ? checks : rust;
+      return rows && JSON.stringify(rows);
     }),
   }).filter((line) => line.startsWith("main's head"));
-  const run = (headSha, conclusion = 'success') => ({ headSha, conclusion, createdAt: '2026-12-25T09:00:00Z' });
 
-  it('is named with its age and the command, once it waited two hours', () => {
-    assert.deepEqual(said([run(older)]), ["main's head aaaaaaaaa merged 2 hours ago and no run has checked it; the next landing starts one, or `gh workflow run main-checks.yml --ref main -f now=true`"]);
-    assert.equal(said([]).length, 1, 'main has no run at all');
-    assert.equal(said([run(head, 'cancelled'), run(older)]).length, 1, 'a cancelled run gave no verdict');
-    assert.deepEqual(said([run(older)], '2026-12-25T10:30:00Z'), []);
+  it('is named with the command once the newest start is two hours old, however new the head is', () => {
+    assert.deepEqual(said([run(older, 130)]), ["main's head aaaaaaaaa has no post-merge Checks run and no post-merge Rust run, and the newest started 2 hours ago; start them: `gh workflow run main-checks.yml --ref main -f now=true`"]);
+    assert.match(said([])[0], /and none is listed for any commit; start them/);
+    assert.equal(said([run(head, 10, 'cancelled'), run(older, 130)]).length, 1, 'a cancelled run gave no verdict');
+    assert.deepEqual(said([run(older, 110)]), [], 'a start is not long due');
+    assert.deepEqual(said([run(older, 600)], { merged: 5 }), [], 'its landing is starting them');
+  });
+
+  it('is named when only its Rust run is missing', () => {
+    assert.match(said([run(head, 15)], { rust: [run(older, 180)] })[0], /^main's head aaaaaaaaa has no post-merge Rust run, and the newest started 3 hours ago/);
   });
 
   it('is not one with a run, whatever it ended in, nor one GitHub cannot tell of', () => {
-    for (const conclusion of ['success', 'failure', '']) assert.deepEqual(said([run(head, conclusion), run(older)]), []);
+    for (const conclusion of ['success', 'failure', '']) assert.deepEqual(said([run(head, 300, conclusion), run(older, 400)]), []);
     assert.deepEqual(said(undefined), []);
   });
 });

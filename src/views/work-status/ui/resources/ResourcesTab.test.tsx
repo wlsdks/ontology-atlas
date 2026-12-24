@@ -47,3 +47,16 @@ it('says figures no later sample came for were not read again, and offers no sto
   expect(screen.getByText(en.workStatus.tower.failed)).toBeTruthy();
   expect(screen.getByTestId('monitor-stop-server')).toBeDisabled();
 });
+
+it('names each agent of another folder with what it runs, offers nothing on it, and drops it with every other name', () => {
+  const load = { memoryBytes: 6 * GB, cpuCores: 4, groups: [{ tool: 'agent' as const, count: 1, memoryBytes: GB, cpuCores: 0 }, { tool: 'rust' as const, count: 3, memoryBytes: 5 * GB, cpuCores: 4 }] };
+  const agents = [{ tool: 'codex' as const, folder: ['shop', 'web'], load }, { tool: 'claudeCode' as const, folder: [], load }];
+  const sample: LoadRead = { ...SAMPLE, outsidePrograms: { programs: [], rest: null, agents } };
+  const { rerender } = render(tab({ status: 'read', sample }));
+  const rows = screen.getAllByTestId('monitor-programs-elsewhere');
+  expect(rows[0]).toHaveTextContent(/^shop\/web.*Codex, /);
+  expect(rows[1]).toHaveTextContent(new RegExp(`^${en.workStatus.resources.unnamedFolder}.*Claude Code, `));
+  expect(rows[0]!.querySelector('button')).toBeNull();
+  rerender(tab({ status: 'failed', sample: null, namesGone: true }));
+  expect(screen.queryByTestId('monitor-programs-elsewhere')).toBeNull();
+});

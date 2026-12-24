@@ -42,8 +42,8 @@ export const MACOS_ONLY_GATE_COMMANDS = Object.freeze(['pnpm test:desktop:bridge
 const QUARANTINE_LANES = Object.freeze(['unit', 'perf']);
 
 /**
- * A Vitest sweep with every quarantined file excluded, so none of them blocks a merge; each
- * push to main runs them through `node scripts/ci/quarantine.mjs run-unit`. Package scripts that
+ * A Vitest sweep with every quarantined file excluded, so none of them blocks a merge; main's
+ * hourly run runs them through `node scripts/ci/quarantine.mjs run-unit`. Package scripts that
  * name their own files are left as written.
  */
 function withoutQuarantined(command, quarantinedVitest) {
@@ -68,7 +68,7 @@ function relatedSources(command) {
 
 /**
  * The test files the change adds or edits, three times at once with no retry, so an unsteady test is
- * red on the change that brings it. A push to main and a full run have no such change to judge.
+ * red on the change that brings it. Main's own run and a full run have no such change to judge.
  */
 function repeatOfChangedTests({ base, shard, eventName }) {
   // A full run has no branch to compare with, and `checks.yml` then passes a bare `origin/`.
