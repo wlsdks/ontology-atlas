@@ -118,10 +118,8 @@ function answerFromHistory(history) {
   const internals = window.__TAURI_INTERNALS__;
   const fallback = internals.invoke.bind(internals);
   const settled = new Map();
-  const write = async (rootPath, relativePath, content) => {
-    const { text } = await fallback("read_vault_text_file", { rootPath, relativePath });
-    await fallback("write_vault_text_file", { rootPath, relativePath, content, over: { text } });
-  };
+  /** The served folder writes no file, so the page is told of the document as the app's watcher tells it. */
+  const write = (path, content) => window.__fakeOpenFolder.saved({ [path]: { mtimeMs: Date.now(), content } }, true);
   internals.invoke = async (command, args = {}) => {
     switch (command) {
       case "open_vault_evidence_states":
@@ -140,13 +138,13 @@ function answerFromHistory(history) {
       }
       case "git_recheck_commit":
         for (const { path, before, after } of args.documents) {
-          await write(args.vaultPath, path, after);
+          await write(path, after);
           settled.set(path, before);
         }
         return { outcome: "committed", commit: "e".repeat(40), written: args.documents.map(({ path }) => path), changedMeanwhile: [], detail: null, hold: null, restored: [], left: [], copy: null, rewritten: [] };
       case "git_recheck_undo": {
         const undone = [...settled.keys()];
-        for (const [path, before] of settled) await write(args.vaultPath, path, before);
+        for (const [path, before] of settled) await write(path, before);
         settled.clear();
         return { outcome: "undone", commit: "f".repeat(40), undone, skipped: [], detail: null };
       }
