@@ -37,14 +37,12 @@ function isAbout({ concept, files }: Heartbeat, doc: { slug: string; path: strin
 export function hasDocMtimeConflict(params: {
   doc: { slug: string; mtime?: number };
   baselineMtime: number | undefined;
-  baselineCapturedAtMs: number;
   selfEditTimestamps: ReadonlyMap<string, number>;
 }): boolean {
-  const { doc, baselineMtime, baselineCapturedAtMs, selfEditTimestamps } = params;
+  const { doc, baselineMtime, selfEditTimestamps } = params;
   return hasUnaccountedMtimeChange({
     baseline: baselineMtime,
     current: doc.mtime,
     selfEditAtMs: selfEditTimestamps.get(doc.slug) ?? null,
-    baselineCapturedAtMs,
   });
 }

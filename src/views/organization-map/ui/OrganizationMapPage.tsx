@@ -554,7 +554,7 @@ export function OrganizationMapPage() {
               drawing={picking === selectedDocument.slug}
               onFindWay={canWrite ? () => (way.pickingFrom ? way.leavePicking() : startWayPicking(selectedDocument.slug)) : undefined}
               findingWay={way.pickingFrom === selectedDocument.slug}
-              onDescribe={canWrite ? (text) => describe(selectedDocument.slug, selectedDocument.title, text) : undefined}
+              onDescribe={canWrite ? (text, shown) => describe(selectedDocument.slug, selectedDocument.title, text, shown) : undefined}
               writeBlocked={turnRunning ? t('turnRunning') : null}
               removal={canWrite ? { namedBy, look: () => lookAt(selectedDocument.slug), onRemove: (seen) => removeDocument(selectedDocument, seen) } : undefined}
               ruling={canWrite ? { detailOf: (slug) => read.value?.details.get(slug) ?? null, ask: askRuleOut, onRuleOut: ruleOut } : undefined}

@@ -6,6 +6,7 @@ import { useOntologyKindLabel } from "@/entities/ontology-class";
 import { VaultConflictError, type AgentActivityStatus } from "@/entities/vault-session";
 import { useDocumentProblems } from "@/features/vault-ontology";
 import { computeEditAge } from "@/shared/lib/edit-provenance/edit-age";
+import { useWordsOverFile } from "@/shared/lib/edit-provenance/words-over-file";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import { useFailureSentence, type FailureCopy } from "@/shared/lib/failures/use-failure-sentence";
 import { useHeldAnswer } from "@/shared/lib/open-vault/use-held-answer";
@@ -13,6 +14,7 @@ import { useDebounced } from "@/shared/lib/scheduling/use-debounced";
 import type { DocumentDraft, DocumentProblems } from "@/shared/lib/open-vault/validation-protocol";
 import { previewNodeFile } from "@/shared/lib/vault-folder/native-vault/tauri-vault-edit";
 import { CloseButton, Dialog, LastEditSubjectRow, MtimeConflictBadge } from "@/shared/ui";
+import { OutsideChangeChoice } from "@/shared/ui/fields/outside-change-choice";
 import { reclassifyMoveTarget } from "../lib/doc-actions/kind-folder-move";
 import { hasDocMtimeConflict, resolveDocLastEditSubject } from "../lib/doc-actions/resolve-doc-edit-subject";
 import { collectCodeLocations, graphFieldKeys, REFERENCE_KEYS, toRefTokens, formatValue } from "../lib/doc-frontmatter/fields";
@@ -56,6 +58,11 @@ const NO_DOMAINS: Array<{ slug: string; title: string }> = [];
 export function propertyCountOf(doc: VaultDoc): number {
   return graphFieldKeys(doc.frontmatter).filter((key) => formatValue(doc.frontmatter?.[key], key) !== null).length;
 }
+
+type HeaderWords = { kind: string; domain: string; title: string } & Record<`name:${string}`, string>;
+
+const namedWords = (names: Record<string, string>) =>
+  Object.fromEntries(Object.entries(names).map(([code, name]) => [`name:${code}`, name]));
 
 /** A document's properties: every field the map reads, the facts about the file, and the form that changes them. */
 export function DocFrontmatterBlock({
@@ -110,7 +117,6 @@ export function DocFrontmatterBlock({
   const mtimeConflict = hasDocMtimeConflict({
     doc: { slug: doc.slug, mtime: doc.mtime },
     baselineMtime: openedMtime,
-    baselineCapturedAtMs: viewOpenedAtMs,
     selfEditTimestamps: resolvedSelfEditTimestamps,
   });
   const currentKind = formatValue(doc.frontmatter?.kind);
@@ -121,10 +127,9 @@ export function DocFrontmatterBlock({
   const currentNames = Object.fromEntries(
     nameLocales.map((code) => [code, formatValue(doc.frontmatter?.[`display_${code}`]) ?? ""]),
   );
-  const [draftKind, setDraftKind] = useState(currentKind ?? "");
-  const [draftDomain, setDraftDomain] = useState(currentDomain);
-  const [draftTitle, setDraftTitle] = useState(currentTitle);
-  const [draftNames, setDraftNames] = useState<Record<string, string>>(currentNames);
+  const words = useWordsOverFile<HeaderWords>({ ...namedWords(currentNames), kind: currentKind ?? "", domain: currentDomain, title: currentTitle }, saving);
+  const { kind: draftKind, domain: draftDomain, title: draftTitle } = words.values;
+  const draftNames = Object.fromEntries(nameLocales.map((code) => [code, words.values[`name:${code}`] ?? ""]));
   const moveTarget = editing ? reclassifyMoveTarget(doc.slug, currentKind, draftKind) : null;
   const kindChangeTarget = moveTarget ?? doc.slug;
   const asksKindChange = Boolean(editing && currentKind && draftKind && draftKind !== currentKind && kindChangeReferrers);
@@ -197,10 +202,7 @@ export function DocFrontmatterBlock({
     canEdit && Boolean(onPatch) && (kindValue == null || isEditableKind(kindValue));
 
   function resetDraft() {
-    setDraftKind(currentKind ?? "");
-    setDraftDomain(currentDomain);
-    setDraftTitle(currentTitle);
-    setDraftNames(currentNames);
+    words.reset();
     setError(null);
   }
 
@@ -228,7 +230,8 @@ export function DocFrontmatterBlock({
       if (Object.keys(patch).length > 0) {
         await onPatch(patch);
       }
-      closeForm();
+      if (words.isAside) words.saved();
+      else closeForm();
     } catch (caughtError) {
       setError(
         caughtError instanceof VaultConflictError
@@ -247,13 +250,15 @@ export function DocFrontmatterBlock({
       saving={saving}
       error={error}
       draftKind={draftKind}
-      onDraftKind={setDraftKind}
+      onDraftKind={(kind) => words.set({ kind })}
       draftDomain={draftDomain}
-      onDraftDomain={setDraftDomain}
+      onDraftDomain={(domain) => words.set({ domain })}
       draftTitle={draftTitle}
-      onDraftTitle={setDraftTitle}
+      onDraftTitle={(title) => words.set({ title })}
       draftNames={draftNames}
-      onDraftNames={setDraftNames}
+      onDraftName={(code, name) => words.set({ [`name:${code}`]: name })}
+      hasClash={words.clashes.length > 0}
+      outsideChange={<OutsideChangeChoice hasClash={words.clashes.length > 0} isAside={words.isAside} onShowFile={words.showFile} onBackToMine={words.backToMine} />}
       nameLocales={nameLocales}
       domainOptions={domainOptions}
       moveTarget={moveTarget}

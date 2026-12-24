@@ -21,11 +21,13 @@ import { useTranslations } from "use-intl";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useHeldValue } from "@/shared/lib/render-timing/use-presence";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
+import { useWordsOverFile } from "@/shared/lib/edit-provenance/words-over-file";
 import { closeKeepingUnsavedText, useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { useRowDisclosure } from "@/shared/lib/list-rows/use-row-disclosure";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { Button, Surface, SummaryFreshnessRow, Textarea } from "@/shared/ui";
 import { Input } from "@/shared/ui/fields/input";
+import { OutsideChangeChoice, useSaveOverLabel } from "@/shared/ui/fields/outside-change-choice";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
 import { CodeRow } from "./detail-panel/CodeRow";
 import { type DetailActionItem, DetailActionMenu } from "./detail-panel/DetailActionMenu";
@@ -205,7 +207,7 @@ export function OntologyMapDetailPanel({
       : []),
     ...(review?.unverifiable ? [{ id: "unverifiable" as const, line: tReview("unverifiablePlain") }] : []),
     ...(reasonsMissing > 0 ? [{ id: "reasons-missing" as const, line: tPanel("reasonsMissing", { count: reasonsMissing }) }] : []),
-    ...(mtimeConflict ? [{ id: "edit-conflict" as const, line: <span role="status">{labels.editConflictMessage}</span>, action: openDocument }] : []),
+    ...(mtimeConflict && editMode !== "rename" && editMode !== "describe" ? [{ id: "edit-conflict" as const, line: <span role="status">{labels.editConflictMessage}</span>, action: openDocument }] : []),
     ...(summaryLine ? [{ id: "summary" as const, line: summaryLine }] : []),
   ];
   const lead = judgmentItems[0];
@@ -578,18 +580,21 @@ function InPlaceEditor({
   onDone: () => void;
 }) {
   const t = useTranslations("conceptPanel.edit");
-  // Null until something is typed: an untouched field follows a change from outside instead of writing the old words back.
-  const [typed, setValue] = useState<string | null>(null);
-  const value = typed ?? initial;
   const [saving, setSaving] = useState(false);
-  const releaseUnsaved = useUnsavedText(value !== initial, REPLACED_BY);
+  const words = useWordsOverFile({ text: initial }, saving);
+  const value = words.values.text;
+  const setValue = (text: string) => words.set({ text });
+  const hasClash = words.clashes.length > 0;
+  const releaseUnsaved = useUnsavedText(words.isDirty, REPLACED_BY);
+  const saveLabel = useSaveOverLabel(hasClash, t("save"));
   const save = async () => {
     if (saving || (!multiline && !value.trim())) return;
     setSaving(true);
     try {
       await onSave(value);
-      releaseUnsaved();
-      onDone();
+      // Words put aside are in no file, so closing on them asks first.
+      if (!words.isAside) releaseUnsaved();
+      closeKeepingUnsavedText(onDone, () => setSaving(false));
     } catch {
       setSaving(false);
     }
@@ -603,7 +608,8 @@ function InPlaceEditor({
     }
     if (event.key === "Enter" && !event.shiftKey && !isImeComposing(event)) {
       event.preventDefault();
-      void save();
+      // Over a text the person has not seen, only the button that says so saves.
+      if (!hasClash) void save();
     }
   };
   const fieldProps = {
@@ -628,12 +634,13 @@ function InPlaceEditor({
       ) : (
         <Input {...fieldProps} autoComplete="off" onChange={(event) => setValue(event.target.value)} />
       )}
+      <OutsideChangeChoice hasClash={hasClash} isAside={words.isAside} onShowFile={words.showFile} onBackToMine={words.backToMine} />
       <div className="flex items-center justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={onDone} disabled={saving}>
           {t("cancel")}
         </Button>
         <Button variant="primary" size="sm" onClick={() => void save()} busy={saving} busyLabel={t("saving")} data-testid={`${testId}-save`}>
-          {t("save")}
+          {saveLabel}
         </Button>
       </div>
     </div>

@@ -310,9 +310,10 @@ export function FullDetail({
         <div className="@container">
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-10 gap-y-6 @[44rem]:grid-cols-[minmax(0,1fr)_18rem] @[44rem]:grid-rows-[auto_1fr]">
         {/* A body's own `#` heading steps down one level so it never rivals the sheet's title. */}
-        <section data-fulldetail-body className="min-w-0 @[44rem]:row-span-2 @[44rem]:-mt-1.5 [&_[data-testid=node-explanation-rendered]_h1]:text-title">
+        <section data-fulldetail-body className="group/body min-w-0 @[44rem]:row-span-2 @[44rem]:-mt-1.5 [&_[data-testid=node-explanation-rendered]_h1]:text-title">
+          {/* An open editor holds its own text and says itself that the file changed. */}
           {node.mtimeConflict ? (
-            <p data-testid="mtime-conflict-badge" role="status" className="mb-3 flex items-start gap-2 text-body leading-body text-[color:var(--map-panel-text-secondary)]">
+            <p data-testid="mtime-conflict-badge" role="status" className="mb-3 flex items-start gap-2 text-body leading-body group-has-[[data-testid=node-explanation-edit]]/body:hidden text-[color:var(--map-panel-text-secondary)]">
               <TriangleAlert size={ICON_SIZE.md} aria-hidden className="mt-0.5 shrink-0 text-[color:var(--color-status-warning)]" />
               <span>{tProvenance("conflictMessage")}</span>
             </p>

@@ -1,6 +1,6 @@
 import { Pencil } from "lucide-react";
 import { useTranslations } from "use-intl";
-import type { Dispatch, SetStateAction } from "react";
+import type { ReactNode } from "react";
 import { CONTAINMENT_LISTS } from "@/shared/lib/open-vault/validation-protocol";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useOntologyKindLabel } from "@/entities/ontology-class";
@@ -8,6 +8,7 @@ import type { ReferrerListKept, ReferrerListMove } from "@/entities/vault-sessio
 import { LOCALE_NAME_KEY } from "@/i18n/locales";
 import { Select, controlClass } from "@/shared/ui";
 import { Input } from "@/shared/ui/fields/input";
+import { useSaveOverLabel } from "@/shared/ui/fields/outside-change-choice";
 import { fieldClass, fieldLabel } from "@/shared/ui/control-class";
 import { EDITABLE_KINDS } from "../../lib/doc-frontmatter/quick-patch";
 import { useReferrerListName } from "../../model/use-doc-write-actions";
@@ -29,13 +30,16 @@ interface Props {
   saving: boolean;
   error: FailureCopy | null;
   draftKind: string;
-  onDraftKind: Dispatch<SetStateAction<string>>;
+  onDraftKind: (kind: string) => void;
   draftDomain: string;
-  onDraftDomain: Dispatch<SetStateAction<string>>;
+  onDraftDomain: (domain: string) => void;
   draftTitle: string;
-  onDraftTitle: Dispatch<SetStateAction<string>>;
+  onDraftTitle: (title: string) => void;
   draftNames: Record<string, string>;
-  onDraftNames: Dispatch<SetStateAction<Record<string, string>>>;
+  onDraftName: (code: string, name: string) => void;
+  /** The file changed a field the person was writing in. */
+  hasClash: boolean;
+  outsideChange: ReactNode;
   nameLocales: readonly string[];
   domainOptions: Array<{ slug: string; title: string }>;
   /** Where a kind change moves the document, or null when it stays. */
@@ -59,7 +63,9 @@ export function QuickPatchSection({
   draftTitle,
   onDraftTitle,
   draftNames,
-  onDraftNames,
+  onDraftName,
+  hasClash,
+  outsideChange,
   nameLocales,
   domainOptions,
   moveTarget,
@@ -71,6 +77,7 @@ export function QuickPatchSection({
   const t = useTranslations("docsVault.frontmatterBlock");
   const tLocale = useTranslations("locale");
   const kindLabel = useOntologyKindLabel();
+  const saveLabel = useSaveOverLabel(hasClash, t("editSave"));
   const listName = useReferrerListName();
   const localeNameOf = (code: string): string => {
     const nameKey = (LOCALE_NAME_KEY as Record<string, string>)[code];
@@ -200,15 +207,14 @@ export function QuickPatchSection({
             language: localeNameOf(code),
           })}
           value={draftNames[code] ?? ""}
-          onChange={(event) =>
-            onDraftNames((previous) => ({ ...previous, [code]: event.target.value }))
-          }
+          onChange={(event) => onDraftName(code, event.target.value)}
           disabled={saving}
           data-testid={`doc-frontmatter-display-name-${code}`}
           hint={index === nameLocales.length - 1 ? t("editDisplayNameHint") : undefined}
         />
       ))}
-      {error ? (
+      {outsideChange}
+      {error && !hasClash ? (
         <p
           role="alert"
           data-testid="doc-frontmatter-save-error"
@@ -229,7 +235,7 @@ export function QuickPatchSection({
             className: "hover:bg-[color:var(--color-indigo-a16)]",
           })}
         >
-          {saving ? t("editSaving") : t("editSave")}
+          {saving ? t("editSaving") : saveLabel}
         </button>
         <button
           type="button"
