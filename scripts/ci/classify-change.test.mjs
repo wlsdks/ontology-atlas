@@ -29,6 +29,7 @@ import {
   PACKAGE_SCRIPT_CHECKS,
   reuseTreeVerdict,
   usesCargo,
+  withMovedTests,
   validatePlan,
 } from './classify-change.mjs';
 
@@ -445,6 +446,15 @@ test('a changed message part never names a file of the Vitest configuration, whi
   const [sweep] = sweeps(['messages/en/common.json']);
   assert.deepEqual(sweep.split(' ').filter((path) => configuration.has(path)), []);
   for (const suite of readTestReach().testsReaching(readers).unit) assert.ok(sweep.includes(suite), `${suite} reads the messages through it`);
+});
+
+test('a test moved into or out of the list of those that need a DOM joins the one sweep of its change', () => {
+  const plan = buildImpactPlan({ files: ['scripts/data/vitest-dom-files.json', 'src/shared/lib/cn.test.ts'] });
+  const commands = commandsForLane({ lane: 'unit', plan: withMovedTests(plan, ['src/shared/lib/cn.test.ts']), base: 'abc123' });
+  assert.equal(commands.filter((command) => command.includes(' src/shared/lib/cn.test.ts ') && command.includes('--changed=')).length, 1, commands.join('\n'));
+  assert.equal(withMovedTests(plan, []), plan);
+  const full = buildImpactPlan({ forceFull: true });
+  assert.equal(withMovedTests(full, ['src/shared/lib/cn.test.ts']), full);
 });
 
 test('knip runs before merge only when the analyzer itself changed', () => {

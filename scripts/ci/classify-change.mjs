@@ -661,6 +661,14 @@ function movedDomTests(base) {
   return [...was.symmetricDifference(is)].filter((path) => existsSync(path));
 }
 
+/** The plan with `tests` added to its sweep: no change of theirs, so the graph of the changed files misses them. */
+export function withMovedTests(plan, tests) {
+  const { unit } = plan.lanes;
+  if (tests.length === 0 || unit.mode === 'full') return plan;
+  const command = `pnpm exec vitest related --run --passWithNoTests --exclude='tests/contract/**' ${tests.join(' ')}`;
+  return { ...plan, lanes: { ...plan.lanes, unit: { ...unit, extraCommands: [...unit.extraCommands, command] } } };
+}
+
 function changedFiles(base, filter) {
   if (!base) return [];
   // -z keeps a non-ASCII path verbatim; without it Git quotes and escapes it.
@@ -886,10 +894,11 @@ if (import.meta.main) {
     // `decide` treats a missing comparison as exhaustive.
   }
   const changed = changedFiles(base, 'ACMRTUXB');
-  const files = changed.includes('scripts/data/vitest-dom-files.json') ? unique([...changed, ...movedDomTests(base)]) : changed;
+  const moved = changed.includes('scripts/data/vitest-dom-files.json') ? movedDomTests(base) : [];
+  const files = unique([...changed, ...moved]);
   const deletedFiles = changedFiles(base, 'D');
   const packageScripts = files.includes('package.json') ? scriptsOnlyChangeSince(base) : null;
-  const plan = decide({ base, head, files, deletedFiles, eventName, packageScripts });
+  const plan = withMovedTests(decide({ base, head, files, deletedFiles, eventName, packageScripts }), moved);
   const tree = head ? git(['rev-parse', 'HEAD^{tree}']) : null;
   // The run that passed on this tree judged its own difference from the commit before this push, so
   // its verdict stands for the whole only when that commit was green.
