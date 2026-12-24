@@ -7,7 +7,7 @@ use std::collections::{BTreeSet, VecDeque};
 use std::path::Path;
 use std::process::Command;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 const APP_LIBRARY: &str = "ontology_atlas_lib";
 
@@ -33,36 +33,41 @@ fn plan(selection: &[&str]) -> Value {
 
 /// One line for each thing the app's own tests are built from, with all that decides its build.
 fn parts_of_the_app(plan: &Value) -> BTreeSet<String> {
-    let units = plan["units"].as_array().expect("units");
+    let units = plan.get("units").and_then(Value::as_array).expect("units");
     let app = units
         .iter()
-        .position(|unit| unit["mode"] == "test" && unit["target"]["name"] == APP_LIBRARY)
+        .position(|unit| {
+            unit.pointer("/mode") == Some(&json!("test"))
+                && unit.pointer("/target/name") == Some(&json!(APP_LIBRARY))
+        })
         .expect("the app's tests are planned");
     let mut seen = BTreeSet::from([app]);
     let mut waiting = VecDeque::from([app]);
-    while let Some(index) = waiting.pop_front() {
-        for dependency in units[index]["dependencies"]
-            .as_array()
-            .into_iter()
-            .flatten()
-        {
-            let next = dependency["index"].as_u64().expect("an index") as usize;
+    while let Some(unit) = waiting.pop_front().and_then(|index| units.get(index)) {
+        let needs = unit.get("dependencies").and_then(Value::as_array);
+        for need in needs.into_iter().flatten() {
+            let next = need
+                .get("index")
+                .and_then(Value::as_u64)
+                .and_then(|index| usize::try_from(index).ok())
+                .expect("an index");
             if seen.insert(next) {
                 waiting.push_back(next);
             }
         }
     }
     seen.into_iter()
-        .map(|index| {
-            let unit = &units[index];
+        .filter_map(|index| units.get(index))
+        .map(|unit| {
+            let said = |place: &str| unit.pointer(place).unwrap_or(&Value::Null).to_string();
             format!(
                 "{} {} {} for {}: features {}, debug information {}",
-                unit["pkg_id"],
-                unit["target"]["name"],
-                unit["mode"],
-                unit["platform"],
-                unit["features"],
-                unit["profile"]["debuginfo"],
+                said("/pkg_id"),
+                said("/target/name"),
+                said("/mode"),
+                said("/platform"),
+                said("/features"),
+                said("/profile/debuginfo"),
             )
         })
         .collect()
