@@ -58,6 +58,13 @@ impl Shop {
         dunce::canonicalize(self.dir.path()).unwrap().join(path)
     }
 
+    /// The repository as the app spells it, which names the folder of its fixes.
+    fn repository(&self) -> PathBuf {
+        let vault = self.at("shop/docs/ontology");
+        let (_, repository) = crate::git::vault_and_repository(vault.to_str().unwrap()).unwrap();
+        repository.unwrap()
+    }
+
     fn start(&self, place: &str, shape: &str) -> Result<FixStarted, String> {
         let starter = Starter {
             turns: Turns::shared_with_nobody(),
@@ -129,8 +136,8 @@ fn a_conversation_that_goes_on_with_a_fix_after_a_restart_is_told_the_whole_task
     let shop = Shop::new();
     let started = shop.start(PLACE, SHAPE).unwrap();
     let after = FixStarts::default();
-    let (fixes, repo) = (shop.at("fixes"), shop.at("shop"));
-    let vault = repo.join("docs/ontology");
+    let (fixes, repo) = (shop.at("fixes"), shop.repository());
+    let vault = shop.at("shop/docs/ontology");
     let again = || {
         let vault = vault.to_str().unwrap();
         task_again(
@@ -174,7 +181,13 @@ fn a_fix_that_takes_the_name_of_one_that_is_gone_has_no_verdict() {
     shop.verdicts.keep(branch, &FixVerdict::NoCheck);
     assert_eq!(shop.start(PLACE, SHAPE).unwrap().fix_id, branch);
     let listed = |verdicts| {
-        let listed = list_in(&shop.starts, verdicts, &shop.at("fixes"), &shop.at("shop")).unwrap();
+        let listed = list_in(
+            &shop.starts,
+            verdicts,
+            &shop.at("fixes"),
+            &shop.repository(),
+        )
+        .unwrap();
         (listed[0].state, listed[0].verdict.clone())
     };
     assert_eq!(listed(&shop.verdicts), (FixState::Open, None));
