@@ -288,6 +288,28 @@ test('a crate that names another member folder depends on it, and dependents fol
   assert.deepEqual([...withDependents(['mcp-server'], GRAPH)].sort(), ['mcp-server', APP_PACKAGE]);
 });
 
+test('what only a crate\'s tests use selects that crate and none of its dependents, and a comment names nothing', () => {
+  const member = (name, normal, forTests = []) => {
+    const entry = pkg(name, `src-tauri/crates/${name}`, normal);
+    entry.dependencies.push(...forTests.map((dep) => ({ name: dep, kind: 'dev', path: `/repo/src-tauri/crates/${dep}` })));
+    return entry;
+  };
+  const packages = [member('kit', []), member('reader', [], ['kit']), member('screen', ['reader']), member('both', ['kit'], ['kit']), member('drawing', []), member('sheet', ['drawing']), member('quoted', [])];
+  const files = {
+    drawing: [
+      { file: 'tests/cases.rs', text: '/// Sizes as in `src-tauri/crates/reader/src/lib.rs`.\nconst CASES: &str = include_str!("../../kit/../../crates/kit/cases.json");' },
+      { file: 'src/lib.rs', text: '//! See crates/screen/ for the caller.\n/* crates/both/ */ fn f() {}' },
+    ],
+    quoted: [{ file: 'src/lib.rs', text: `const A: char = '"'; const B: &str = "https://x"; const C: &str = r#"a "quoted" // "#; const D: &str = include_str!("../../crates/screen/a.json"); // crates/both/` }],
+  };
+  const graph = withSourceReads(workspaceGraph({ workspace_members: packages.map(({ id }) => id), packages }, '/repo'), ({ name }) => files[name] ?? []);
+  const selected = (name) => [...withDependents([name], graph)].sort();
+  assert.deepEqual(selected('kit'), ['both', 'drawing', 'kit', 'reader'], 'screen is built from reader, whose tests alone use kit');
+  assert.deepEqual(selected('reader'), ['reader', 'screen'].concat('quoted').sort(), 'a doc comment that names reader is no use of it');
+  assert.deepEqual(selected('screen'), ['quoted', 'screen'], 'a comment mark inside a string hides nothing after it');
+  assert.deepEqual(selected('both'), ['both']);
+});
+
 test('a change starts the portable tests when it reaches a portable crate, and never a job of the whole run', () => {
   const plan = (file) => planOutputs(planChanges([{ path: file, versionOnly: false }], GRAPH), PORTABLE);
   const layout = plan('src-tauri/crates/layout/src/lib.rs');
@@ -339,6 +361,7 @@ test('this workspace: literals and member folders the crates read are found', ()
   assert.ok(of(APP_PACKAGE).reads.includes('app/styles/tokens.css'));
   assert.ok(of(APP_PACKAGE).deps.includes('mcp-server'), 'the app includes the MCP surface registry');
   assert.ok(of(APP_PACKAGE).deps.includes('organization-documents'), 'the app reads its fixture folder');
+  assert.equal(withDependents(['organization-documents'], read).has('map-layout'), false, 'a comment in the layout tests names its folder');
   assert.deepEqual(new Set(read.packages.map((entry) => entry.name)), new Set(Object.values(rustTestCrates(path.join(root, 'src-tauri'))).flat()));
 });
 

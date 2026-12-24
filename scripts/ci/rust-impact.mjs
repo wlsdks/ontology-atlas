@@ -12,9 +12,11 @@
  * tests every crate.
  *
  * A changed file selects its crate (the deepest workspace member whose folder holds it; any other
- * `src-tauri/` file is the app's), and every crate that depends on a selected one, through any path
+ * `src-tauri/` file is the app's), and every crate that depends on a selected one, through a path
  * dependency `cargo metadata` lists or a Rust file that names another member's folder
- * (`crates/<name>/`), is selected too. `rust-test-crates.mjs` says which of them are portable.
+ * (`crates/<name>/`), is selected too. One that needs it only for its tests, as a dev-dependency or in
+ * a test file, is selected without its own dependents, whose programs cannot differ. A comment names
+ * nothing. `rust-test-crates.mjs` says which of them are portable.
  *
  * A file outside `src-tauri/` selects the crates whose Rust files name it or a folder above it
  * (`pathsReadBy`). One that only a crate's tests name selects that crate without its dependents, whose
@@ -238,20 +240,26 @@ function rustFiles(directory, skip = new Set()) {
 }
 
 /**
- * `{ packages: [{ name, dir, deps }] }` from `cargo metadata --no-deps`: each workspace member with
- * its folder relative to `root` and the members it depends on in any dependency kind.
+ * `{ packages: [{ name, dir, deps, testDeps }] }` from `cargo metadata --no-deps`: each workspace
+ * member with its folder relative to `root`, the members it is built from and those only its tests use.
  */
 export function workspaceGraph(metadata, root) {
   const members = new Set(metadata.workspace_members);
   const own = metadata.packages.filter((pkg) => members.has(pkg.id));
   const names = new Set(own.map((pkg) => pkg.name));
   return {
-    packages: own.map((pkg) => ({
-      name: pkg.name,
-      dir: path.relative(root, path.dirname(pkg.manifest_path)).split(path.sep).join('/'),
-      deps: [...new Set(pkg.dependencies.filter((dep) => dep.path && names.has(dep.name)).map((dep) => dep.name))]
-        .filter((name) => name !== pkg.name),
-    })),
+    packages: own.map((pkg) => {
+      const members = (isTest) => new Set(pkg.dependencies
+        .filter((dep) => dep.path && names.has(dep.name) && dep.name !== pkg.name && (dep.kind === 'dev') === isTest)
+        .map((dep) => dep.name));
+      const deps = members(false);
+      return {
+        name: pkg.name,
+        dir: path.relative(root, path.dirname(pkg.manifest_path)).split(path.sep).join('/'),
+        deps: [...deps],
+        testDeps: [...members(true)].filter((name) => !deps.has(name)),
+      };
+    }),
   };
 }
 
@@ -287,10 +295,18 @@ export function pathsReadBy(text) {
   });
 }
 
+/** Rust text without its comments. A string or character stays whole, so a `//` inside one is no comment. */
+export function withoutComments(text) {
+  return text.replace(
+    /\br(#*)"[\s\S]*?"\1|"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\\n]|\\[^\n']+|\\')'|\/\/[^\n]*|\/\*[\s\S]*?\*\//g,
+    (part) => (part.startsWith('//') || part.startsWith('/*') ? ' ' : part),
+  );
+}
+
 /**
- * Each package with the members whose folder (`crates/<name>/`) its Rust names added to its `deps`,
- * the repository paths its sources read as `reads` and those only its tests read as `testReads`.
- * `filesOf` gives a package's Rust as `[{ file, text }]`.
+ * Each package with the members whose folder (`crates/<name>/`) its Rust names added to its `deps`, or
+ * to its `testDeps` when only its tests name it, the repository paths its sources read as `reads` and
+ * those only its tests read as `testReads`. `filesOf` gives a package's Rust as `[{ file, text }]`.
  */
 export function withSourceReads(graph, filesOf) {
   const folders = graph.packages
@@ -298,12 +314,16 @@ export function withSourceReads(graph, filesOf) {
     .map((pkg) => ({ name: pkg.name, marker: `crates/${path.posix.basename(pkg.dir)}/` }));
   return {
     packages: graph.packages.map((pkg) => {
-      const files = filesOf(pkg);
-      const folderReads = folders.filter(({ name, marker }) => name !== pkg.name && files.some(({ text }) => text.includes(marker))).map(({ name }) => name);
-      const readIn = (isTest) => new Set(files.filter(({ file }) => TEST_FILE.test(file) === isTest).flatMap(({ text }) => pathsReadBy(text)));
+      const files = filesOf(pkg).map(({ file, text }) => ({ isTest: TEST_FILE.test(file), text: withoutComments(text) }));
+      const foldersIn = (isTest) => folders
+        .filter(({ name, marker }) => name !== pkg.name && files.some((each) => each.isTest === isTest && each.text.includes(marker)))
+        .map(({ name }) => name);
+      const deps = new Set([...pkg.deps, ...foldersIn(false)]);
+      const testDeps = new Set([...(pkg.testDeps ?? []), ...foldersIn(true)].filter((name) => !deps.has(name)));
+      const readIn = (isTest) => new Set(files.filter((each) => each.isTest === isTest).flatMap(({ text }) => pathsReadBy(text)));
       const reads = readIn(false);
       const testReads = [...readIn(true)].filter((read) => !reads.has(read));
-      return { ...pkg, deps: [...new Set([...pkg.deps, ...folderReads])], reads: [...reads].sort(), testReads: testReads.sort() };
+      return { ...pkg, deps: [...deps], testDeps: [...testDeps], reads: [...reads].sort(), testReads: testReads.sort() };
     }),
   };
 }
@@ -376,7 +396,10 @@ export function gitattributesSelection(diff, graph) {
   return { crates: [...crates] };
 }
 
-/** The selected crates and every crate that depends on one of them, transitively. */
+/**
+ * The selected crates, every crate built from one of them, transitively, and every crate whose tests
+ * alone use one of those.
+ */
 export function withDependents(selected, graph) {
   const result = new Set(selected);
   let grew = true;
@@ -389,7 +412,8 @@ export function withDependents(selected, graph) {
       }
     }
   }
-  return result;
+  const testing = graph.packages.filter((pkg) => (pkg.testDeps ?? []).some((dep) => result.has(dep)));
+  return new Set([...result, ...testing.map((pkg) => pkg.name)]);
 }
 
 /**
