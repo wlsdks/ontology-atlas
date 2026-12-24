@@ -23,7 +23,7 @@
   "documentsCtaLocal": "Open",
   "documentsCtaStatic": "Get started",
   "recentForget": "Remove from list",
-  "recentForgetArmed": "Press again to remove",
+  "recentForgetArmed": "Press again to remove, with the agent's undo history",
   "keywords": {
     "folder": "folder open change switch location",
     "path": "path location finder copy",

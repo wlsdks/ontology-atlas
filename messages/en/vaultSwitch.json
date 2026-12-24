@@ -54,7 +54,7 @@
   "missing": {
     "summary": "{count, plural, one {# folder} other {# folders}} not found",
     "review": "Review",
-    "body": "The folder is no longer at the path Atlas remembers: it was renamed, moved, or is on a volume that is not mounted. Forgetting drops a folder from this list only; nothing on disk changes.",
+    "body": "The folder is no longer at the path Atlas remembers: it was renamed, moved, or is on a volume that is not mounted. Forgetting drops a folder from this list only; nothing on disk changes, but the agent's undo history for that folder is deleted too.",
     "forgetAll": "Forget all {count}",
     "locate": "Find a moved folder",
     "locateLabel": "Find a moved folder through the folder picker",
