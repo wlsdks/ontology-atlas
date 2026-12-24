@@ -1,0 +1,40 @@
+import { act, renderHook } from '@testing-library/react';
+import { expect, it, vi } from 'vitest';
+
+import type { WorkaroundProgress, WorkaroundReport } from '@/shared/lib/workarounds';
+
+const count = vi.hoisted(() => ({ asked: 0, finish: (_: unknown) => {}, tell: (_: unknown) => {} }));
+vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => true }));
+vi.mock('@/shared/lib/workarounds', () => ({
+  readWorkarounds: (_root: string, tell: (progress: WorkaroundProgress) => void) => {
+    count.asked += 1;
+    count.tell = tell as (_: unknown) => void;
+    return new Promise((resolve) => { count.finish = resolve; });
+  },
+}));
+
+import { useWorkaroundsReport } from './use-workarounds-report';
+
+const report = (total: number) => ({ status: 'ready', total, places: [], weeks: [{ weekStart: '2026-12-21', commit: 'c', total, byPlace: {} }], head: 'c' }) as unknown as WorkaroundReport;
+
+it('shows the last count at once on a return, and draws again only for another one', async () => {
+  let drawn = 0;
+  const open = (root: string) => renderHook(() => { drawn += 1; return useWorkaroundsReport(root); });
+  const first = open('/shop');
+  expect(first.result.current.report).toBeNull();
+  await act(async () => count.finish(report(3)));
+  first.unmount();
+
+  const back = open('/shop');
+  expect(back.result.current.report?.total).toBe(3);
+  drawn = 0;
+  act(() => count.tell({ kind: 'week', index: 1, week: report(3).weeks[0] }));
+  await act(async () => count.finish(report(3)));
+  expect(drawn).toBe(0);
+  act(() => back.result.current.recount());
+  await act(async () => count.finish(report(5)));
+  expect(back.result.current.report?.total).toBe(5);
+  expect(count.asked).toBe(3);
+  back.unmount();
+  expect(open('/other').result.current.report).toBeNull();
+});
