@@ -86,12 +86,35 @@ impl Turns {
     /// a thread, and waits out the 30 seconds if its starter waits for it.
     pub fn wait(&self, claims: impl Into<Arc<[Claim]>>) -> Result<Turn, DoorCode> {
         let until = Instant::now() + LONGEST_WAIT;
-        self.wait_until(claims.into(), until, SystemTime::now())
+        self.unstopped(claims.into(), until)
+    }
+
+    /// [`Self::wait`] for a change its person may stop: `None`, and its place in the line is free, once
+    /// `is_stopped` is true. Whoever makes it true calls [`Self::look_again`].
+    pub fn wait_unless(
+        &self,
+        claims: impl Into<Arc<[Claim]>>,
+        is_stopped: &dyn Fn() -> bool,
+    ) -> Result<Option<Turn>, DoorCode> {
+        let until = Instant::now() + LONGEST_WAIT;
+        self.wait_until(claims.into(), until, SystemTime::now(), is_stopped)
+    }
+
+    /// Has everyone who waits ask whether they were stopped.
+    pub fn look_again(&self) {
+        // Under the lock, so that nobody asks before the stop and sleeps after this.
+        drop(self.line());
+        self.0.moved.notify_all();
     }
 
     /// For what is only done while nothing else runs: `act-busy` at once where [`Self::wait`] waits.
     pub fn now(&self, claims: impl Into<Arc<[Claim]>>) -> Result<Turn, DoorCode> {
-        self.wait_until(claims.into(), Instant::now(), SystemTime::now())
+        self.unstopped(claims.into(), Instant::now())
+    }
+
+    fn unstopped(&self, claims: Arc<[Claim]>, until: Instant) -> Result<Turn, DoorCode> {
+        let turn = self.wait_until(claims, until, SystemTime::now(), &|| false)?;
+        turn.ok_or(DoorCode::AtlasDefect)
     }
 
     /// `Instant` stands still while a computer sleeps, so `asked_at` tells the wait that lasted
@@ -101,7 +124,8 @@ impl Turns {
         claims: Arc<[Claim]>,
         until: Instant,
         asked_at: SystemTime,
-    ) -> Result<Turn, DoorCode> {
+        is_stopped: &dyn Fn() -> bool,
+    ) -> Result<Option<Turn>, DoorCode> {
         if claims.is_empty() {
             return Err(DoorCode::AtlasDefect);
         }
@@ -118,34 +142,37 @@ impl Turns {
             claims,
             held_by: None,
         });
-        let refused = loop {
+        let ended = loop {
+            if is_stopped() {
+                break Ok(None);
+            }
             if line.is_closed {
-                break DoorCode::AppClosing;
+                break Err(DoorCode::AppClosing);
             }
             let waited = asked_at.elapsed().unwrap_or_default();
             if waited > LONGEST_WAIT {
-                break DoorCode::Busy;
+                break Err(DoorCode::Busy);
             }
             if line.is_next(number) {
                 line.hold(number, me);
-                return Ok(Turn {
+                return Ok(Some(Turn {
                     turns: self.clone(),
                     number,
                     stays: PhantomData,
-                });
+                }));
             }
             let left = until.saturating_duration_since(Instant::now());
             if left.is_zero() {
-                break DoorCode::Busy;
+                break Err(DoorCode::Busy);
             }
             let woken = self.0.moved.wait_timeout(line, left);
             line = woken.unwrap_or_else(PoisonError::into_inner).0;
         };
-        // Under the lock it was refused in, so nobody finds the place of one who is gone.
+        // Under the lock it ended in, so nobody finds the place of one who is gone.
         line.leave(number);
         drop(line);
         self.0.moved.notify_all();
-        Err(refused)
+        ended
     }
 
     /// Whoever waits is told that Atlas closes; whoever changes something goes on.

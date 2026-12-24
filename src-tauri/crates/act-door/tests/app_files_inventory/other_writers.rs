@@ -87,7 +87,7 @@ pub const PASSES_ON: [&str; 79] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 47] = [
+pub const NO_APP_FILE: [(&str, &str); 48] = [
     (
         "ontology_atlas::acp::install::node::older::a_program_runs_from",
         "nothing: Windows refuses to open a running program for writing, and that is the question",
@@ -171,6 +171,10 @@ pub const NO_APP_FILE: [(&str, &str); 47] = [
     (
         "ontology_atlas::git::merge_stop::way_back::IndexBefore::write",
         "Git's own index as it was before the press, when Git refused to abort",
+    ),
+    (
+        "ontology_atlas::git::remote::Fetched::note_again",
+        "Git's own note of the last fetch, after a pull from the repository itself wrote over it",
     ),
     (
         "ontology_atlas::git::merge_stop::way_back::Lock::becomes",

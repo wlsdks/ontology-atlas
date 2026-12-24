@@ -18,13 +18,14 @@ use crate::git::merge_stop::{
     self, Choice, FileShown, GitAbortAnswer, GitAbortQuestion, GitFinishAnswer, GitSettleAnswer,
 };
 use crate::git::remote::{
-    GitFetchResult, GitPullResult, GitSetRemoteResult, fetch, pull, set_remote,
+    GitFetchResult, GitPullResult, GitSetRemoteResult, fetch, merge_received, receive, set_remote,
 };
 use crate::git::repo::find_repo_root;
-use crate::git::repository_commit::running::{Doing, Running};
+use crate::git::repository_commit::running::{Doing, Part, Running};
 use crate::git::repository_commit::{FileChosen, GitCommitAnswer, commit_chosen};
 use crate::git::setup::{GitInitResult, init};
 use crate::git::snapshot::{PushOnlyOutcome, push_only};
+use crate::git::turn::with_turn;
 use crate::vault::GrantedVault;
 
 type Answer<T> = Result<T, String>;
@@ -43,7 +44,7 @@ fn press_commit<T>(
     let Some(repo_root) = find_repo_root(&vault)? else {
         return Ok(None);
     };
-    let running = Running::start(Doing::Commit, repo_root);
+    let running = Running::start(Doing::Commit, Part::Work, repo_root);
     press(vault_path, |turn, _| commit(turn, &running)).map(Some)
 }
 
@@ -65,7 +66,17 @@ pub(in crate::git) fn a_turn() -> Turn {
 }
 
 pub(in crate::git) fn git_pull(vault_path: String) -> Answer<GitPullResult> {
-    press(&vault_path, pull)
+    let vault = GrantedVault::named_or_code(&vault_path)?;
+    let received = with_turn(
+        &Turns::of_the_app(),
+        &vault,
+        Doing::Pull,
+        Part::Remote,
+        receive,
+    )?;
+    press(&vault_path, |turn, vault| {
+        merge_received(turn, vault, &received)
+    })
 }
 
 pub(in crate::git) fn git_fetch(vault_path: String) -> Answer<GitFetchResult> {

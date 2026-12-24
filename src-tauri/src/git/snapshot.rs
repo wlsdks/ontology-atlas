@@ -9,9 +9,9 @@ use super::repo::{
     get_current_branch, get_remote_url, get_upstream_ref, is_head_detached, read_head,
     require_repo_root,
 };
-use super::repository_commit::running::Doing;
+use super::repository_commit::running::{Doing, Part};
 use super::runner::{GitRun, run_git, run_git_write, run_network_git};
-use super::turn::in_turn;
+use super::turn::in_turn_on;
 use crate::coded_error::coded;
 use crate::vault::GrantedVault;
 
@@ -29,7 +29,8 @@ pub struct PushOnlyOutcome {
 }
 
 /// Push exactly the displayed commit to its displayed branch destination. Files that no commit holds
-/// are neither recorded nor sent, and do not stop it.
+/// are neither recorded nor sent, and do not stop it. A commit does not wait for it, nor it for a
+/// commit: what is sent is named by its hash, and the only setting written is what the branch follows.
 #[tauri::command]
 pub async fn git_push_only(
     vault_path: String,
@@ -38,7 +39,7 @@ pub async fn git_push_only(
     expected_upstream: Option<String>,
     set_upstream: bool,
 ) -> Result<PushOnlyOutcome, String> {
-    in_turn(vault_path, Doing::Push, move |turn, vault| {
+    in_turn_on(Part::Remote, vault_path, Doing::Push, move |turn, vault| {
         push_only(
             turn,
             vault,

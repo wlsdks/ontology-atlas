@@ -1,6 +1,6 @@
 use super::*;
 use crate::git::test_support::Scratch;
-use crate::git::test_support::presses::{git_fetch, git_pull, git_push_only};
+use crate::git::test_support::presses::{a_turn, git_fetch, git_pull, git_push_only};
 
 mod in_way;
 
@@ -570,4 +570,31 @@ fn a_refused_ssh_key_reads_as_a_refused_sign_in() {
             assert_eq!(error, format!("remote-unreachable: {line}"));
         }
     }
+}
+
+/// Whatever comes between the two halves of a pull: another branch is merged into by nobody's word,
+/// and what was received stands, though Git collects what nothing names.
+#[test]
+fn a_pull_merges_what_it_received_into_the_branch_it_received_it_for() {
+    let scratch = Scratch::new("remote-between-halves");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    scratch.commit("theirs.md", "theirs");
+    let theirs = scratch.git(&["rev-parse", "HEAD"]);
+    scratch.git(&["push", "-q", "origin", "main"]);
+    scratch.git(&["reset", "-q", "--hard", "HEAD~1"]);
+    let ours = scratch.git(&["rev-parse", "HEAD"]);
+    let vault = GrantedVault::named_or_code(&scratch.vault()).unwrap();
+    let received = receive(&a_turn(), &vault).unwrap();
+
+    scratch.git(&["switch", "-q", "-c", "other"]);
+    let refused = merge_received(&a_turn(), &vault, &received).unwrap_err();
+    assert!(refused.starts_with("pull-branch-changed"), "{refused}");
+    assert_eq!(scratch.git(&["rev-parse", "other"]), ours);
+
+    scratch.git(&["switch", "-q", "main"]);
+    scratch.git(&["reflog", "expire", "--expire=now", "--all"]);
+    scratch.git(&["gc", "-q", "--prune=now"]);
+    merge_received(&a_turn(), &vault, &received).unwrap();
+    assert_eq!(scratch.git(&["rev-parse", "main"]), theirs);
 }

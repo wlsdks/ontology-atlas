@@ -562,6 +562,9 @@ fn a_pull_into_a_branch_without_commits_keeps_gits_own_answer() {
     let answer = pair.pull().unwrap();
     assert_eq!(answer["ok"], true, "{answer}");
     assert_eq!(answer["changedFiles"], Value::Null, "{answer}");
+    let incoming = crate::git::incoming::git_incoming(pair.scratch.vault()).unwrap();
+    let incoming = serde_json::to_value(incoming).unwrap();
+    assert!(incoming["lastCheck"].is_number(), "{incoming}");
 }
 
 /// What a pull says and records where nothing is in the way, compared with `git pull` itself.

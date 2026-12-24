@@ -453,9 +453,31 @@ pub(crate) fn fetch_prune_origin(repo_root: &Path) -> Result<bool, String> {
     run_network_git_bytes(repo_root, &["fetch", "--prune", "origin"]).map(|out| out.success())
 }
 
+/// What a pull asks without a turn, each a read of Git's.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum NetworkQuestion {
+    CatFile,
+    Diff,
+    /// It keeps the merge it tries as objects that nothing names.
+    MergeTree,
+}
+
 /// A question that may have to fetch what a clone without all its content lacks, answered as `git`
 /// printed it: a file's name is any bytes.
-pub(super) fn run_network_git_bytes(cwd: &Path, args: &[&str]) -> Result<GitOutput, String> {
+pub(super) fn ask_with_network(
+    cwd: &Path,
+    question: NetworkQuestion,
+    args: &[&str],
+) -> Result<GitOutput, String> {
+    let verb = match question {
+        NetworkQuestion::CatFile => "cat-file",
+        NetworkQuestion::Diff => "diff",
+        NetworkQuestion::MergeTree => "merge-tree",
+    };
+    run_network_git_bytes(cwd, &[&[verb], args].concat())
+}
+
+fn run_network_git_bytes(cwd: &Path, args: &[&str]) -> Result<GitOutput, String> {
     refuse_named_program(cwd, args)?;
     run_with_network(cwd, args)
 }

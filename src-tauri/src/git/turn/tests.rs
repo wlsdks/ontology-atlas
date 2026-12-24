@@ -4,24 +4,29 @@
 
 use std::fs;
 use std::future::Future;
-use std::net::TcpListener;
+use std::io::Read;
+use std::net::{TcpListener, TcpStream};
+use std::os::fd::OwnedFd;
 use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::task::{Context, Poll, Waker};
 use std::time::{Duration, Instant};
 
+use act_door::{Claim, Turns};
 use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::async_runtime::{block_on, spawn};
 
 use super::git_commit_stop;
 use crate::blocking;
-use crate::git::remote::{git_fetch, git_pull};
+use crate::git::remote::{git_fetch, git_pull, git_set_remote};
 use crate::git::repository_changes::git_repository_changes;
 use crate::git::repository_commit::git_commit_chosen;
-use crate::git::repository_commit::running::{Doing, Wait, wait_around};
+use crate::git::repository_commit::running::{Doing, Wait, Waiting, wait_around};
+use crate::git::snapshot::git_push_only;
 use crate::git::test_support::Scratch;
-use act_door::{Claim, Turns};
 
 /// Longer than a pull of one file here takes.
 const LONG_ENOUGH_TO_PULL: Duration = Duration::from_secs(2);
@@ -41,8 +46,8 @@ fn behind_with_an_edit(name: &str) -> Scratch {
 
 /// The hook runs until [`go_on`].
 fn hold_in_a_hook(scratch: &Scratch) {
-    let hook = "touch .git/hook-runs; while [ ! -e .git/go-on ]; do sleep 0.02; done";
-    scratch.hook("pre-commit", hook);
+    let hook = format!("touch .git/hook-runs; {}", Scratch::until(".git/go-on"));
+    scratch.hook("pre-commit", &hook);
 }
 
 fn go_on(scratch: &Scratch) {
@@ -79,6 +84,13 @@ fn answered<T: Send + 'static>(work: impl Future<Output = T> + Send + 'static) -
     receiver
 }
 
+fn one(doing: Doing, behind: Doing) -> Wait {
+    let behind = Some(behind);
+    Wait {
+        waiting: vec![Waiting { doing, behind }],
+    }
+}
+
 /// A commit that is held in its hook, and a pull that was pressed meanwhile.
 fn a_pull_behind_a_commit(scratch: &Scratch) -> (Receiver<Value>, Receiver<Result<Value, String>>) {
     hold_in_a_hook(scratch);
@@ -87,11 +99,7 @@ fn a_pull_behind_a_commit(scratch: &Scratch) -> (Receiver<Value>, Receiver<Resul
     let pulled = answered(async_answer(git_pull(scratch.vault())));
     let early = pulled.recv_timeout(LONG_ENOUGH_TO_PULL);
     assert!(early.is_err(), "it ran beside the commit: {early:?}");
-    let told = Wait {
-        waiting: vec![Doing::Pull],
-        behind: Some(Doing::Commit),
-    };
-    assert_eq!(wait_around(&scratch.work), told);
+    assert_eq!(wait_around(&scratch.work), one(Doing::Pull, Doing::Commit));
     (committed, pulled)
 }
 
@@ -112,10 +120,36 @@ fn a_pull_pressed_during_a_commit_runs_after_it() {
 fn stop_ends_the_commit_that_a_pull_waits_for() {
     let scratch = behind_with_an_edit("turn-stop-before-pull");
     let (committed, pulled) = a_pull_behind_a_commit(&scratch);
-    assert_eq!(git_commit_stop(scratch.vault()), Ok(true));
+    assert_eq!(block_on(git_commit_stop(scratch.vault())), Ok(true));
     assert_eq!(committed.recv_timeout(HUNG).unwrap()["state"], "stopped");
     pulled.recv_timeout(HUNG).unwrap().unwrap();
     assert_eq!(scratch.git(&["log", "-1", "--format=%s"]), "theirs");
+}
+
+#[test]
+fn a_commit_stopped_while_it_waits_answers_before_the_turn_is_free() {
+    let scratch = behind_with_an_edit("turn-stop-waiting");
+    let held = Turns::of_the_app()
+        .wait([Claim::repository(&scratch.work)])
+        .unwrap();
+    let committed = answered(commit(&scratch));
+    let until = Instant::now() + HUNG;
+    let waits = Wait {
+        waiting: vec![Waiting {
+            doing: Doing::Commit,
+            behind: None,
+        }],
+    };
+    while wait_around(&scratch.work) != waits {
+        assert!(Instant::now() < until, "the commit never waited");
+        std::thread::yield_now();
+    }
+    assert_eq!(block_on(git_commit_stop(scratch.vault())), Ok(true));
+    let stopped = committed.recv_timeout(HUNG).unwrap();
+    assert_eq!(stopped, json!({ "state": "stopped", "stillStaged": [] }));
+    assert_eq!(wait_around(&scratch.work), Wait::NONE);
+    assert_eq!(scratch.git(&["log", "-1", "--format=%s"]), "one");
+    drop(held);
 }
 
 #[test]
@@ -140,19 +174,108 @@ fn a_quit_waits_for_the_commit_and_begins_no_pull() {
     assert_eq!(scratch.git(&["log", "-1", "--format=%s"]), "Mine");
 }
 
-/// Nobody waits for a remote that does not answer, neither behind a Fetch nor behind a Pull.
+fn push(scratch: &Scratch) -> impl Future<Output = Result<Value, String>> + use<> {
+    let head = scratch.git(&["rev-parse", "HEAD"]);
+    let follows = Some("origin/main".to_string());
+    async_answer(git_push_only(
+        scratch.vault(),
+        "main".to_string(),
+        head,
+        follows,
+        false,
+    ))
+}
+
+/// No commit waits for a remote that does not answer, whatever asked it; what else asks the remote
+/// or names another one does.
 #[test]
-fn a_remote_that_does_not_answer_holds_no_turn() {
+fn a_commit_goes_through_beside_a_remote_that_does_not_answer() {
     let scratch = behind_with_an_edit("turn-silent-remote");
+    let file = scratch.work.join("one.md");
+    for doing in [Doing::Fetch, Doing::Pull, Doing::Push] {
+        let remote = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("git://{}/silent.git", remote.local_addr().unwrap());
+        scratch.git(&["remote", "set-url", "origin", &address]);
+        let asked = match doing {
+            Doing::Fetch => answered(async_answer(git_fetch(scratch.vault()))),
+            Doing::Pull => answered(async_answer(git_pull(scratch.vault()))),
+            _ => answered(push(&scratch)),
+        };
+        let asking = remote.accept().unwrap();
+
+        fs::write(&file, format!("beside {doing:?}\n")).unwrap();
+        let committed = answered(commit(&scratch)).recv_timeout(HUNG);
+        assert_eq!(committed.unwrap()["state"], "committed", "{doing:?}");
+
+        let elsewhere = scratch.vault();
+        let named = answered(async_answer(git_set_remote(elsewhere, address)));
+        let until = Instant::now() + HUNG;
+        while wait_around(&scratch.work) != one(Doing::Settings, doing) {
+            assert!(Instant::now() < until, "{:?}", wait_around(&scratch.work));
+            std::thread::yield_now();
+        }
+        drop((asking, remote));
+        let failed = asked.recv_timeout(HUNG).unwrap();
+        assert!(failed.is_err() || failed.unwrap()["pushed"] == false);
+        named.recv_timeout(HUNG).unwrap().unwrap();
+    }
+}
+
+/// `origin` over a connection, each of which it counts: a person may have to sign in for every one.
+fn counted_origin(scratch: &Scratch) -> Arc<AtomicUsize> {
+    let folder = scratch.git(&["remote", "get-url", "origin"]);
     let remote = TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = format!("git://{}/silent.git", remote.local_addr().unwrap());
+    let address = format!("git://{}/origin.git", remote.local_addr().unwrap());
     scratch.git(&["remote", "set-url", "origin", &address]);
-    let fetched = answered(async_answer(git_fetch(scratch.vault())));
-    let pulled = answered(async_answer(git_pull(scratch.vault())));
-    let asking = [(); 2].map(|()| remote.accept().unwrap());
-    let turn = Turns::of_the_app().now([Claim::repository(&scratch.work)]);
-    assert!(turn.is_ok(), "{:?}", turn.err());
-    drop((asking, remote, turn));
-    assert!(fetched.recv_timeout(HUNG).unwrap().is_err());
-    assert!(pulled.recv_timeout(HUNG).unwrap().is_err());
+    let connections = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&connections);
+    std::thread::spawn(move || {
+        for connection in remote.incoming() {
+            count.fetch_add(1, Ordering::Relaxed);
+            serve(connection.unwrap(), &folder);
+        }
+    });
+    connections
+}
+
+/// `git daemon` for one connection: `<length>git-<service> <path>\0host=<host>\0\0<protocol>\0`.
+fn serve(mut connection: TcpStream, folder: &str) {
+    let mut length = [0; 4];
+    connection.read_exact(&mut length).unwrap();
+    let length = usize::from_str_radix(std::str::from_utf8(&length).unwrap(), 16).unwrap();
+    let mut asked = vec![0; length - 4];
+    connection.read_exact(&mut asked).unwrap();
+    let asked = String::from_utf8(asked).unwrap();
+    let service = asked.split(' ').next().unwrap();
+    let protocol = asked.split('\0').find(|word| word.starts_with("version="));
+    let answers = OwnedFd::from(connection.try_clone().unwrap());
+    let served = std::process::Command::new("git")
+        .args([service.strip_prefix("git-").unwrap(), folder])
+        .env("GIT_PROTOCOL", protocol.unwrap_or_default())
+        .stdin(OwnedFd::from(connection))
+        .stdout(answers)
+        .status();
+    served.unwrap();
+}
+
+#[test]
+fn a_fetch_a_pull_and_a_push_connect_once_each() {
+    let scratch = behind_with_an_edit("turn-one-connection");
+    let connections = counted_origin(&scratch);
+    let count = || connections.swap(0, Ordering::Relaxed);
+    let theirs = scratch.git(&["rev-parse", "origin/main"]);
+    scratch.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+
+    block_on(git_fetch(scratch.vault())).unwrap();
+    assert_eq!(count(), 1, "fetch");
+    assert_eq!(scratch.git(&["rev-parse", "origin/main"]), theirs);
+
+    scratch.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    block_on(git_pull(scratch.vault())).unwrap();
+    assert_eq!(count(), 1, "pull");
+    assert_eq!(scratch.git(&["rev-parse", "HEAD"]), theirs);
+
+    scratch.commit("two.md", "mine");
+    assert_eq!(block_on(push(&scratch)).unwrap()["pushed"], true);
+    assert_eq!(count(), 1, "push");
 }

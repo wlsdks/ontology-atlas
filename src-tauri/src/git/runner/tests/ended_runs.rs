@@ -33,7 +33,7 @@ fn a_run_git_refuses_is_an_answer_and_not_an_error() {
 #[track_caller]
 fn ends_in(hook: &str, records: bool) {
     let scratch = Scratch::new(&format!("ended-in-{hook}"));
-    scratch.hook(hook, "echo $$ > .git/hook-pid\nexec sleep 600");
+    scratch.hook(hook, "echo $$ > .git/hook-pid\nexec sleep 60");
     std::fs::write(scratch.work.join("one.md"), "changed").unwrap();
     let before = scratch.git(&["rev-parse", "HEAD"]);
 

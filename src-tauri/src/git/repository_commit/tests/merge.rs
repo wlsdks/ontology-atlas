@@ -5,8 +5,9 @@ use super::locks::{AnotherGit, LetGo};
 use super::stopped::without_own_settings;
 use super::*;
 use crate::git::repository_commit::merge::commit_stopped_merge;
-use crate::git::repository_commit::running::Doing;
+use crate::git::repository_commit::running::{Doing, Part};
 use crate::git::test_support::presses::a_turn;
+use tauri::async_runtime::block_on;
 
 /// The files that were in conflict, each settled in its own way.
 pub(super) const SETTLED: [&str; 3] = ["edited.txt", "gone.txt", "ours.txt"];
@@ -69,7 +70,7 @@ impl Planted {
         let repo_root = crate::verbatim::canonicalize(&self.work).unwrap();
         let answer = commit_stopped_merge(
             &a_turn(),
-            &Running::start(Doing::Commit, repo_root),
+            &Running::start(Doing::Commit, Part::Work, repo_root),
             None,
             &SETTLED,
             changed,
@@ -144,7 +145,7 @@ fn a_merge_takes_the_message_it_is_given() {
         let message = Some((subject, Some("# Why.\n")));
         let answer = commit_stopped_merge(
             &a_turn(),
-            &Running::start(Doing::Commit, repo_root.clone()),
+            &Running::start(Doing::Commit, Part::Work, repo_root.clone()),
             message,
             &SETTLED,
             || Ok(Vec::new()),
@@ -221,7 +222,7 @@ fn finish_and_stop(planted: &Planted) -> Value {
     std::thread::scope(|scope| {
         scope.spawn(|| {
             wait_for(&ready);
-            assert_eq!(git_commit_stop(vault), Ok(true));
+            assert_eq!(block_on(git_commit_stop(vault)), Ok(true));
         });
         planted.finish()
     })
@@ -230,13 +231,13 @@ fn finish_and_stop(planted: &Planted) -> Value {
 #[test]
 fn a_merge_stopped_in_a_hook_is_not_finished_or_says_that_it_is() {
     let planted = settled_merge("merge-stop-pressed");
-    planted.hook("pre-commit", "echo $$ > .git/hook-pid; exec sleep 600");
+    planted.hook("pre-commit", "echo $$ > .git/hook-pid; exec sleep 60");
     let stopped = json!({ "state": "stopped", "stillStaged": [] });
     planted.stays_stopped(&stopped, || finish_and_stop(&planted));
 
     planted.hook("pre-commit", "exit 0");
     planted.remove(".git/hook-pid");
-    planted.hook("post-commit", "echo $$ > .git/hook-pid; exec sleep 600");
+    planted.hook("post-commit", "echo $$ > .git/hook-pid; exec sleep 60");
     let answer = finish_and_stop(&planted);
     assert_finished(&planted, &answer, &json!([]));
     assert_eq!(answer["stopped"], true);
@@ -274,7 +275,7 @@ fn a_conflict_that_was_not_given_keeps_the_merge_stopped() {
     let repo_root = crate::verbatim::canonicalize(&planted.work).unwrap();
     let answer = commit_stopped_merge(
         &a_turn(),
-        &Running::start(Doing::Commit, repo_root),
+        &Running::start(Doing::Commit, Part::Work, repo_root),
         None,
         &["gone.txt"],
         || Ok(Vec::new()),
@@ -325,7 +326,7 @@ fn a_merge_of_two_branches_at_once_names_them_all() {
         let repo_root = crate::verbatim::canonicalize(&planted.work).unwrap();
         let answer = commit_stopped_merge(
             &a_turn(),
-            &Running::start(Doing::Commit, repo_root),
+            &Running::start(Doing::Commit, Part::Work, repo_root),
             None,
             &[],
             || Ok(Vec::new()),
