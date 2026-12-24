@@ -786,7 +786,7 @@ fn delete_traces(
     forget_history: impl FnOnce(&Path) -> std::io::Result<()>,
 ) -> Result<(), String> {
     forget_history(root).map_err(|error| error.to_string())?;
-    crate::agent_undo::forget(root)
+    crate::vault::undo_store::forget(root)
 }
 
 fn is_spelled_plainly(root: &Path) -> bool {
@@ -1132,7 +1132,7 @@ mod tests {
         let recorded = serde_json::to_vec_pretty(&[dunce::simplified(&folder)]).unwrap();
         std::fs::write(&store, &recorded).unwrap();
         let _scope = EnforcedScope::restoring(&store, &records.join("granted-source-roots.json"));
-        let undo = crate::agent_undo::test_store_folder(&records, &folder);
+        let undo = crate::vault::undo_store::test_store_folder(&records, &folder);
         std::fs::create_dir_all(&undo).unwrap();
 
         let held = FaultRun::under(&undo, 0, Fault::Fails);
@@ -1154,7 +1154,7 @@ mod tests {
         let folder = temp_vault("forget-untold");
         let stores = crate::test_folder::TestFolder::plain("forget-untold-stores");
         let real = crate::verbatim::canonicalize(&*folder).unwrap();
-        let undo = crate::agent_undo::test_store_folder(&stores, &real);
+        let undo = crate::vault::undo_store::test_store_folder(&stores, &real);
         std::fs::create_dir_all(&undo).unwrap();
 
         delete_traces(&real, |_| Err(std::io::ErrorKind::PermissionDenied.into())).unwrap_err();

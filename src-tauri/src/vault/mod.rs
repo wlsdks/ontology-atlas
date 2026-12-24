@@ -23,6 +23,7 @@ mod remove_entry;
 pub(crate) mod save_over;
 pub(crate) mod scope;
 pub(crate) mod temporary_files;
+pub(crate) mod undo_store;
 pub(crate) mod vectors;
 pub(crate) mod walk;
 pub(crate) mod watch;

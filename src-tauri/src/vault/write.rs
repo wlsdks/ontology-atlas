@@ -246,7 +246,7 @@ pub(crate) async fn write_vault_text_file_checked(
     over: SaveOver,
 ) -> Result<(), CheckedWriteError> {
     run_blocking(move || {
-        Ok(crate::agent_undo::person_write(
+        Ok(crate::vault::undo_store::person_write(
             &root_path,
             &relative_path,
             || {
@@ -555,7 +555,7 @@ pub(crate) async fn remove_vault_entry_checked(
     over: SaveOver,
 ) -> Result<(), CheckedWriteError> {
     run_blocking(move || {
-        Ok(crate::agent_undo::person_write(
+        Ok(crate::vault::undo_store::person_write(
             &root_path,
             &relative_path,
             || {

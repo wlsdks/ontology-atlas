@@ -356,7 +356,7 @@ pub fn run() {
             }));
             if let Some(store) = app_data {
                 vault::last_place::initialize(store.join("last-places.json"));
-                agent_undo::initialize(store.join("agent-undo"));
+                vault::undo_store::initialize(store.join("agent-undo"));
                 if let Some(home) = crate::home::home_folder() {
                     acp::launch::npx_cache::place::load(&store, &home);
                 }
