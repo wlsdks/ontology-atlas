@@ -25,7 +25,7 @@ pub(crate) enum Change {
 
 #[derive(Clone, PartialEq, Eq)]
 pub(in crate::work_status) struct UncommittedFile {
-    /// Relative to the worktree, in Git's `/` spelling; an untracked folder ends in `/`.
+    /// Relative to the worktree, in Git's `/` spelling; a new folder that is a repository of its own ends in `/`.
     pub(in crate::work_status) path: String,
     pub(in crate::work_status) change: Change,
     /// `None` when it was removed or no longer stats.
