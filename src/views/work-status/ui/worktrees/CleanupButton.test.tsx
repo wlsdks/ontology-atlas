@@ -30,6 +30,7 @@ afterEach(() => act(() => closeCleanupDialog()));
 it('says what came back once Put back ran, not that it cleaned up', async () => {
   cleanupPlanSeen.write('seen');
   native.invoke.mockImplementation(invokeOf({
+    acts_cut_off: () => [],
     work_status_cleanup: { offer: () => ({ shown: plan }), press: () => remove.map(() => ({ kind: 'done', did: { left: 'nothing', freeBeforeBytes: null, freeAfterBytes: null } })) },
     work_status_cleanup_put_back: { offer: () => ({ shown: { keys: remove.map(item => item.key) } }), press: () => remove.map(() => ({ kind: 'done', did: 'whole' })) },
   }));
