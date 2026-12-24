@@ -284,7 +284,7 @@ fn a_worktree_counts_the_files_that_gits_own_badge_counts() {
         let read = read_activity(&main, "main", Some("main")).expect("the checkout reads");
         (read.uncommitted, read.files, read.removed_files)
     };
-    let badge = || crate::git::commands::git_changed_file_count(git_arg(&main));
+    let badge = || crate::git::git_changed_file_count(git_arg(&main));
     assert_eq!((counted().0, badge()), (Some(0), Some(0)));
 
     fs::write(main.join("edited.md"), "another text").unwrap();

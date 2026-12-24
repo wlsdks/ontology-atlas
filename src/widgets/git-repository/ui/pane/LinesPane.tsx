@@ -160,7 +160,7 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ti
   useLayoutEffect(() => {
     if (hasFiles) begin();
   }, [hasFiles]);
-  // After every render: the file's place is told by the heights above it, which are corrected as their lines land
+  // After every render: the file's place is told by the heights above it, which are corrected as their lines land.
   useLayoutEffect(() => {
     const pane = paneRef.current;
     const left = returning.current;
