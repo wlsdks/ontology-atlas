@@ -19,7 +19,7 @@ export function textWithoutPaths(text: string, folder: string | null = null): st
     if (parts.length > 1 && parts.length !== homeEnd) line = line.replace(spellingsOf(parts), () => parts.at(-1)!);
     if (homeEnd) line = line.replace(spellingsOf(parts.slice(0, homeEnd), String.raw`(?![\p{L}\p{N}_-])`), HOME);
     return line
-      .replace(ANY_HOME, (whole: string, offset: number) => (RELATIVE.test(line.slice(0, offset)) && whole.includes('home') ? whole : HOME))
+      .replace(ANY_HOME, (whole: string, offset: number) => (whole.includes('home') && RELATIVE.test(line.slice(Math.max(0, offset - RELATIVE_REACH), offset)) ? whole : HOME))
       .replace(QUOTED, (_whole, quote: string, path: string) => quote + nameOf(path))
       .replace(BARE, (_whole, before: string, path: string) => before + nameOf(path))
       .replaceAll(HOME, '~');
@@ -43,21 +43,24 @@ const WEB_ADDRESS = /(https?:\/\/[^\s"'`<>]+)/i;
 const NAME = String.raw`(?:\\ |(?!${SEPARATOR})[^\s"'\x60()\[\]<>,;:!?|*\uE000」』”’])`;
 /**
  * `/Users/<name>` and `/home/<name>` as macOS and Linux spell them, so `/users/login` stays, and a
- * drive's `Users` in any case. A name may hold two spaces when a separator follows it.
+ * drive's `Users` in any case. A name may hold two spaces when a separator or a closing quote follows it.
  */
 const ANY_HOME = new RegExp(
-  String.raw`(?:${ADDRESS}|(?<![:\\/])[\\/]{2}[^\s\\/]+)?(?:(?:${SEPARATOR}{0,2}${DRIVE})?${BETWEEN}(?:Users|home)|${SEPARATOR}{0,2}${DRIVE}${BETWEEN}[Uu][Ss][Ee][Rr][Ss])${BETWEEN}`
-  + String.raw`${NAME}*(?!\.)${NAME}(?:(?: [\p{L}\p{N}_.-]+){1,2}(?=${SEPARATOR}))?`,
+  String.raw`${ADDRESS}?(?:(?:${SEPARATOR}{0,2}${DRIVE})?${BETWEEN}(?:Users|home)|${SEPARATOR}{0,2}${DRIVE}${BETWEEN}[Uu][Ss][Ee][Rr][Ss])${BETWEEN}`
+  + String.raw`${NAME}+(?:(?: [\p{L}\p{N}_.-]+){1,2}(?=${SEPARATOR}|["'\x60」』”’]))?`,
   'gu',
 );
 /** Before `/home/`, the start of a path below the folder, as in `src/home/index.ts`. */
 const RELATIVE = /(?:^|[\s"'`()[\]<>,=:])[A-Za-z0-9_.@][\w.@-]*(?:[\\/][\w.@-]+)*$/;
+/** How far before a home folder `RELATIVE` looks: reading all of a long paste at each one took seconds. */
+const RELATIVE_REACH = 200;
 
 /** Where a computer's own folders start, so that `/foo/bar` and `/api/users` do not. */
 const TOP = 'Users|Volumes|Applications|Library|System|private|home|root|mnt|media|run|opt|srv|var|tmp|usr|etc';
 const START = String.raw`${ADDRESS}?(?:${HOME}${SEPARATOR}|\/(?:${TOP})\/|\/?${DRIVE}${SEPARATOR}|(?:\\\\|(?<!:)\/\/)[^\s\\/]+[\\/])`;
 const QUOTED = new RegExp(String.raw`(["'\x60])(${START}(?:(?!\1)[^\n])*)`, 'g');
-const BARE = new RegExp(String.raw`(^|[\s(\[<=:,「『“‘])(${START}(?:\\ |[^\s"'\x60()\[\]<>,」』”’])*)`, 'g');
+/** Any character may stand before a path but one that continues a word, a relative path or `~`. */
+const BARE = new RegExp(String.raw`(^|[^\p{L}\p{N}_.~\\/\uE000-])(${START}(?:\\ |[^\s"'\x60()\[\]<>,」』”’])*)`, 'gu');
 
 function partsOf(path: string): string[] {
   return path.replace(new RegExp(`^${ADDRESS}`), '')

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { textWithoutPaths } from './text-without-paths';
 
@@ -29,6 +29,12 @@ describe('textWithoutPaths', () => {
     ['a path after a bracket', 'The folder (/Users/probe/dev/shop) is it', 'The folder (shop) is it'],
     ['a path after an equals sign', 'cwd=/Users/probe/dev/shop', 'cwd=shop'],
     ['a path after a colon', '폴더:/Users/probe/dev/shop', '폴더:shop'],
+    ['a share after an at sign', '@//nas/home/probe/shop', '@shop'],
+    ['a path after an at sign', 'Read @/Volumes/Work/client', 'Read @client'],
+    ['a path after a full-width colon', '경로：D:\\client\\plan', '경로：plan'],
+    ['a path in bold', 'Read **/opt/client**', 'Read **client**'],
+    ['another folder that holds a home', 'x|/mnt/c/Users/probe/shop', 'x|shop'],
+    ['a path after a semicolon', 'PATH=/bin;C:\\Users\\probe\\bin', 'PATH=/bin;bin'],
     ['a path cut before its closing quote', 'Build a first map of `/Users/probe/dev/sh', 'Build a first map of `sh'],
   ])('gives %s by its name', (_what, text, expected) => {
     expect(textWithoutPaths(text)).toBe(expected);
@@ -44,19 +50,19 @@ describe('textWithoutPaths', () => {
     expect(textWithoutPaths(`List ${home}`, home)).toBe('List ~');
   });
 
-  it.each(['「」', '『』', '“”', '‘’'])('ends a path at the closing quote of %s', (quotes) => {
+  it.each(['「」', '『』', '“”', '‘’', '""', "''", '``'])('ends a path at the closing quote of %s', (quotes) => {
     const [open, close] = [...quotes];
     expect(textWithoutPaths(`${open}/Users/probe/shop${close}·docs/a.md`)).toBe(`${open}shop${close}·docs/a.md`);
     expect(textWithoutPaths(`${open}/Users/probe${close} 폴더`)).toBe(`${open}~${close} 폴더`);
+    expect(textWithoutPaths(`${open}C:\\Users\\probe middle name${close} 폴더`)).toBe(`${open}~${close} 폴더`);
   });
 
   it.each([
     ['a compiler flag', '-I/home/probe/include', '-I~/include'],
     ['a Korean word', '폴더/Users/probe/shop', '폴더~/shop'],
     ['a letter', 'at/Users/probe/shop', 'at~/shop'],
-    ['another folder', 'x|/mnt/c/Users/probe/shop', 'x|/mnt/c~/shop'],
     ['the address of another computer', 'smb://nas/home/probe/shop', 'smb://nas~/shop'],
-    ['a semicolon', 'PATH=/bin;C:\\Users\\probe\\bin', 'PATH=/bin;~\\bin'],
+    ['a share after an at sign', '@//nas/home/probe', '@//nas~'],
   ])('leaves no account name behind %s', (_what, text, expected) => {
     expect(textWithoutPaths(text)).toBe(expected);
   });
@@ -90,9 +96,22 @@ describe('textWithoutPaths', () => {
     'Is 1/2 of capabilities/checkout done?',
     'Copy s3://bucket/reports/may there',
     'Tidy the folder.',
+    'Compare ./tmp/a, ../opt/b and ~/Library/c with -I/opt/include',
   ])('leaves text that names no path alone: %s', (text) => {
     expect(textWithoutPaths(text)).toBe(text);
     expect(textWithoutPaths(text, '/')).toBe(text);
     expect(textWithoutPaths(text, '/Users/someone/dev/shop')).toBe(text);
+  });
+
+  it('reads a long paste once, looking only a little way back from each home folder', () => {
+    const paste = 'src/home/probe/a.md and /home/probe/b.md, '.repeat(2_000);
+    const looks = vi.spyOn(RegExp.prototype, 'test');
+    try {
+      textWithoutPaths(paste);
+      expect(looks.mock.calls.length).toBeGreaterThan(2_000);
+      expect(Math.max(...looks.mock.calls.map(([text]) => text.length))).toBeLessThanOrEqual(200);
+    } finally {
+      looks.mockRestore();
+    }
   });
 });

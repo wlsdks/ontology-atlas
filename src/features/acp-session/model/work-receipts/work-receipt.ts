@@ -10,10 +10,12 @@ import type { AcpPermissionRequest } from '../permissions/permission-request';
 import type { PendingPermission } from '../permissions/ask-permission';
 
 const RECEIPT_REQUEST_LIMIT = 160;
+/** What is read of a request for that line: paths shorten well above the cut, and a long paste costs no more. */
+const RECEIPT_REQUEST_READ = 4_000;
 
 function receiptRequestSummary(value: string | null, vaultRoot: string | null): string {
   // Before the cut, or a path the limit cuts through would no longer be known whole.
-  const oneLine = textWithoutPaths(value ?? '', vaultRoot).replace(/\s+/g, ' ').trim();
+  const oneLine = textWithoutPaths((value ?? '').slice(0, RECEIPT_REQUEST_READ), vaultRoot).replace(/\s+/g, ' ').trim();
   return oneLine ? oneLine.slice(0, RECEIPT_REQUEST_LIMIT) : 'Ontology write request';
 }
 
