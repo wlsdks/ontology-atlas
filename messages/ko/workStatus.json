@@ -2,6 +2,7 @@
   "title": "작업 현황",
   "tool": {
     "acp": "Atlas 안의 에이전트",
+    "hosted": "Atlas 안의 {agent}",
     "claudeCode": "Claude Code",
     "codex": "Codex",
     "unknown": "에이전트"
@@ -441,7 +442,7 @@
     "elsewhere": "{branch} {count}개",
     "servers": "켜져 있는 개발 서버",
     "inResources": "리소스에서 보기",
-    "nothing": "커밋 안 한 파일도, 켜져 있는 개발 서버도 없어요.",
+    "nothing": "커밋 안 한 파일도, 켜져 있는 Node.js·Python·Java 서버도 없어요.",
     "noFiles": "커밋 안 한 파일이 없어요."
   }
 }

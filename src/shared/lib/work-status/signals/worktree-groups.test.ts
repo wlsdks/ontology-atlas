@@ -6,7 +6,7 @@ import { worktreeGroupsOf } from './worktree-groups';
 
 const tree = (id: string, over: Partial<WorktreeRow> = {}): WorktreeRow => ({
   id, path: `/sample/${id}`, branch: `feat/${id}`, head: 'abc1234', mainCheckout: false, missing: false, standing: 'noCommits', ahead: 0,
-  lastCommitAt: null, lastCommitAuthor: null, lock: null, acpPids: [], agentProcesses: [], ...over,
+  lastCommitAt: null, lastCommitAuthor: null, lock: null, acpAgents: [], agentProcesses: [], ...over,
 });
 const files = (uncommitted: number | null) => ({ uncommitted }) as WorktreeActivity;
 const session = (number: number, worktreeId: string, worktreeIds: string[] = [worktreeId], endedAtMs: number | null = null) =>

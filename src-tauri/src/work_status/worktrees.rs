@@ -17,8 +17,8 @@ use std::time::{Duration, Instant};
 use atlas_contract::{Budget, Halt};
 use serde::Serialize;
 
+use crate::acp::session::HostedAgent;
 use crate::git::{LocalReadFailure, Refusal};
-use machine_calls::process_key::ProcessKey;
 
 use super::agent_processes::{AgentProcess, TerminalProgram};
 use super::fingerprint::{modified, repository_stamp};
@@ -85,10 +85,19 @@ pub(crate) struct WorktreeRow {
     last_commit_at: Option<i64>,
     last_commit_author: Option<String>,
     lock: Option<WorktreeLock>,
-    /// The pid of each Atlas agent session whose folder lies in this worktree, ascending.
-    acp_pids: Vec<u32>,
+    /// The agent of each Atlas conversation whose folder lies in this worktree, by ascending pid.
+    acp_agents: Vec<AcpAgent>,
     /// Agent programs whose own working folder lies in this worktree and in no deeper one.
     agent_processes: Vec<WorktreeProcess>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct AcpAgent {
+    pid: u32,
+    /// None for an agent this list has no name for.
+    tool: Option<AgentTool>,
 }
 
 /// The agent program a process is.
@@ -98,6 +107,16 @@ pub(crate) struct WorktreeRow {
 pub(crate) enum AgentTool {
     ClaudeCode,
     Codex,
+}
+
+impl AgentTool {
+    fn of_runtime(runtime_id: &str) -> Option<Self> {
+        match runtime_id {
+            "claude-acp" => Some(Self::ClaudeCode),
+            "codex-acp" => Some(Self::Codex),
+            _ => None,
+        }
+    }
 }
 
 impl From<machine_facts::AgentTool> for AgentTool {
@@ -223,7 +242,7 @@ fn unread_after(failure: LocalReadFailure, folder: &Path) -> Unread {
 
 pub(super) fn read_repository(
     chosen: &Path,
-    acp_roots: &[(ProcessKey, PathBuf)],
+    hosted: &[HostedAgent],
     processes: &[AgentProcess],
     budget: &Budget,
 ) -> Result<RepositoryRead, Halt<Unread>> {
@@ -235,7 +254,7 @@ pub(super) fn read_repository(
         listing
     };
     let mut read = listing.read.clone();
-    attach_acp_sessions(&mut read.rows, acp_roots);
+    attach_acp_sessions(&mut read.rows, hosted);
     attach_agent_processes(&mut read.rows, processes);
     Ok(read)
 }
@@ -434,7 +453,7 @@ fn base_row(
         last_commit_at: None,
         last_commit_author: None,
         lock,
-        acp_pids: vec![],
+        acp_agents: vec![],
         agent_processes: vec![],
     }
 }
@@ -586,18 +605,21 @@ fn normalized_paths(rows: &[WorktreeRow]) -> Vec<PathBuf> {
     rows.iter().map(|row| normalize(&row.path)).collect()
 }
 
-fn attach_acp_sessions(rows: &mut [WorktreeRow], acp_roots: &[(ProcessKey, PathBuf)]) {
+fn attach_acp_sessions(rows: &mut [WorktreeRow], hosted: &[HostedAgent]) {
     let paths = normalized_paths(rows);
-    for (key, folder) in acp_roots {
-        if let Some(row) = deepest_row(&paths, folder).and_then(|index| rows.get_mut(index))
+    for agent in hosted {
+        if let Some(row) = deepest_row(&paths, &agent.folder).and_then(|index| rows.get_mut(index))
             && !row.missing
         {
-            row.acp_pids.push(key.pid());
+            row.acp_agents.push(AcpAgent {
+                pid: agent.key.pid(),
+                tool: AgentTool::of_runtime(&agent.runtime_id),
+            });
         }
     }
     for row in rows {
-        row.acp_pids.sort_unstable();
-        row.acp_pids.dedup();
+        row.acp_agents.sort_unstable_by_key(|agent| agent.pid);
+        row.acp_agents.dedup_by_key(|agent| agent.pid);
     }
 }
 

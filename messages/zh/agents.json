@@ -34,6 +34,7 @@
     "mcp": {
       "connected": "已连接",
       "missing": "不存在",
+      "different": "与 Atlas 的配置不同",
       "invalid": "无法读取",
       "noFolder": "打开文件夹后即可连接",
       "noServer": "未找到 MCP 服务器",

@@ -17,10 +17,12 @@ describe('port lines', () => {
       outside(11434, 'Sample Models'),
       row(9000, { kind: 'outside' }, { folder: ['base'] }),
       row(3500, { kind: 'outsideAgent' }, { script: 'vite.js' }),
+      row(8000, { kind: 'outside' }, { tool: 'python', folder: ['api'] }),
+      row(32222, { kind: 'outside' }, { tool: 'other', name: 'Sample Containers', folder: ['base'] }),
       row(3600, { kind: 'outsideAgent' }, { tool: 'agent', folder: ['base'] }),
       held(5173, 301, { script: 'vite.js' }),
     ], sessions);
-    expect(serversLeftOn(lines).map(line => line.ports[0])).toEqual([3500, 9000]);
+    expect(serversLeftOn(lines).map(line => line.ports[0])).toEqual([3500, 8000, 9000]);
   });
 
   it('stand by whose they are, then by lowest port', () => {

@@ -20,7 +20,7 @@ const COMMITTED_S = FIXTURE_NOW_MS / 1000 - 26 * 3600;
 const found = (...ids: string[]) => ['claude-acp', 'codex-acp', 'gemini'].map(id => ({ id, cliPath: ids.includes(id) ? `/bin/${id}` : null }));
 const main: WorktreeRow = {
   id: 'main', path: '/Users/me/dev/shop', branch: 'main', head: 'abc', mainCheckout: true, missing: false, standing: 'base', ahead: 0,
-  lastCommitAt: COMMITTED_S, lastCommitAuthor: null, lock: null, acpPids: [], agentProcesses: [],
+  lastCommitAt: COMMITTED_S, lastCommitAuthor: null, lock: null, acpAgents: [], agentProcesses: [],
 };
 const read = (patch: Partial<WorktreeActivity> = {}): WorktreeActivity => ({
   stamp: 's', commits: [{ hash: 'a', subject: 'feat: read coupons', at: COMMITTED_S }], onBase: true, uncommitted: 0, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, whole: true, ...patch,
