@@ -33,7 +33,7 @@ Remembered for: *the right account opens, and I can see which.*
 
 ## Today
 
-No policy brief was read, only `pnpm decisions:find`. Outside facts come from the research of 2026-12-25.
+No policy brief was read, only `pnpm decisions:find`. Outside facts come from the [research of 2026-12-25](../research/2026-12-25-agent-accounts-without-credentials.md).
 
 - `/agents` shows one agent's chat steps and its MCP path (`src/views/agents/ui/chat/ChatAgentDetail.tsx`), nothing on
   terminals. A terminal of Work gets none of the variables Atlas was started with, so `claude` opens on `~/.claude` unless the
