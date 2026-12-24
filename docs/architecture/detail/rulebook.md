@@ -112,7 +112,8 @@ column; a row that names two slices is listed under both.
 | S07 | R-FACT-4, R-FACT-11 |
 | S08 | R-PAGE-9, R-PAGE-12, R-PAGE-15, R-PAGE-21, R-FACT-9, R-FACT-10, R-EVT-7, R-EVT-8, R3, R-OBS-5, T8, R-FACT-2, R-PROC-1 |
 | S09 | R-EVT-2, R-EVT-4, I4, R7, R-EVT-1, R-EVT-5, R-PROC-2, I16, C2, R-TEST-1, R-ERR-10, R-OBS-2, R-OBS-6, R-FACT-1, R-EVT-3, I17 |
-| S10 | R-NAME-5, R-CFG-2, R-VAL-4, R-ERR-1, R-ERR-3, R-ERR-4, R-ERR-8, R-ERR-11, R-ERR-12, R-LIFE-3, R-OBS-4, R-PERS-4, R-PERS-5, R-PERS-8, R-PERS-10, R-STATE-2, R-PAGE-4, R-PAGE-6, R-PAGE-7, R-PAGE-8, R-PAGE-10, R-PAGE-16, R-PAGE-17, R-PAGE-18, R-PAGE-19, R-PAGE-20, R-JOINT-3, R-FACT-5, R-EVT-6, R-EVT-10, R-PROC-3, I2, I5, I6, I14, C6, T7, T9, T10, T21, R5, R10, R-LIFE-1, R-LIFE-2, R-LIFE-7, R-EVT-1, R-EVT-5, R-PROC-2, I16, C2 |
+| S10 | R-NAME-5, R-CFG-2, R-VAL-4, R-ERR-1, R-ERR-3, R-ERR-4, R-ERR-8, R-ERR-11, R-LIFE-3, R-OBS-4, R-PERS-4, R-PERS-5, R-PERS-8, R-PERS-10, R-STATE-2, R-PAGE-4, R-PAGE-7, R-PAGE-8, R-PAGE-10, R-PAGE-16, R-PAGE-17, R-PAGE-18, R-PAGE-19, R-PAGE-20, R-JOINT-3, R-FACT-5, R-EVT-6, R-EVT-10, R-PROC-3, I2, I5, I6, I14, C6, T7, T9, T10, T21, R5, R10, R-LIFE-1, R-LIFE-2, R-LIFE-7, R-EVT-1, R-EVT-5, R-PROC-2, I16, C2 |
+| S34 | R-ERR-12, R-PAGE-6 |
 | S11 | R5 |
 | S13 | R-CFG-1, R-CFG-4, R-CFG-5, R-CFG-8, R-TURN-14 |
 | S14 | R-FLAG-3 |
@@ -290,7 +291,7 @@ commit.
 | R-ERR-9 | [errors.md 6](errors.md) | lint (`let_underscore_must_use`), ratchet | "[R-ERR-9] a dropped Result needs a reason: use ignore(result, Dropped::…)" | ratcheted, er-3 | new, then touched |
 | R-ERR-10 | [errors.md 6](errors.md) | review: "logged on the way" is not a shape a lint can name; the `log_line!` macro makes the edge the short path | none: held by review (section 4) | planned, S09, with the first log line of a lane | new |
 | R-ERR-11 | [errors.md 7](errors.md) | suite (scripted run, door suite) | "[R-ERR-11] retry belongs to the caller: return the failure" | planned, S10, S22 | new |
-| R-ERR-12 | [errors.md 8](errors.md) | generated-and-compared (a sentence and an agent line per code, four locales) | "[R-ERR-12] code X has no sentence in ko: add failures.X" | planned, S10 | new |
+| R-ERR-12 | [errors.md 8](errors.md) | generated-and-compared (a sentence and an agent line per code, four locales) | "[R-ERR-12] code X has no sentence in ko: add failures.X" | planned, S34 | new |
 | R-ERR-13 | [errors.md 10](errors.md) | suite (engine suite, the tool server's contract tests) | "[R-ERR-13] answer isError with the failure object: a protocol error is for a malformed message" | enforced for the public tools (`answer.rs`); planned for turn tools: S16 | all |
 
 ### Lifecycle ([lifecycle.md](lifecycle.md))
@@ -352,7 +353,7 @@ commit.
 | R-PAGE-3 | [page-joint.md 3](page-joint.md) | withdrawn | withdrawn | withdrawn: the generated types already refuse a wrong fake when the page compiles | none |
 | R-PAGE-4 | [page-joint.md 4](page-joint.md) | type; lint | "[R-PAGE-4] the `failed` arm of `Reply` is not handled: show it with `FailureLine` or `treatmentOf`" | planned, S10 | new |
 | R-PAGE-5 | [page-joint.md 4](page-joint.md) | architecture test; ratchet | "[R-PAGE-5] `codedFailure('x', …)` builds a failure outside the page list: return it from the operation in Rust, or add `x` to `page-failures.ts` with its failure class" | ratcheted, 40 files, pj-1 | new, then touched |
-| R-PAGE-6 | [page-joint.md 5](page-joint.md) | generated-and-compared | "[R-PAGE-6] code `<code>` has no sentence in `<locale>`: add `failures.<code>` to `messages/<locale>/failures.json`" | planned, S10 | new, then touched |
+| R-PAGE-6 | [page-joint.md 5](page-joint.md) | generated-and-compared | "[R-PAGE-6] code `<code>` has no sentence in `<locale>`: add `failures.<code>` to `messages/<locale>/failures.json`" | planned, S34 | new, then touched |
 | R-PAGE-7 | [page-joint.md 5](page-joint.md) | lint | "[R-PAGE-7] the failure class is read in one place: use `treatmentOf(failure)` or `FailureLine`" | planned, S10 | new |
 | R-PAGE-8 | [page-joint.md 5](page-joint.md) | architecture test; suite | "[R-PAGE-8] a screen does not repeat a call: `retry` in the failure decides, and the client does it" | planned, S10 | new |
 | R-PAGE-9 | [page-joint.md 6](page-joint.md) | lint; type | "[R-PAGE-9] a `Known` value is read with `whenKnown` or `KnownValue`, so the unknown arm cannot be skipped" | planned, S08 | new |
