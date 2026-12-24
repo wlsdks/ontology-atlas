@@ -14,7 +14,6 @@ function map({ reducedMotion = false, agentChanged = (): boolean => false, frame
   let requested = false;
   let frames = 0;
   const motion = new ArrivalMotion(() => { requested = true; });
-  const start = performance.now();
   const run = (ms: number) => {
     const painted = frames;
     for (let left = ms; left > 0; left -= frameMs) {
@@ -27,7 +26,7 @@ function map({ reducedMotion = false, agentChanged = (): boolean => false, frame
     }
     return frames - painted;
   };
-  return { motion, run, save: (change: Partial<MapChange>) => motion.arrive({ ...NOTHING, ...change }, performance.now()), since: () => performance.now() - start };
+  return { motion, run, save: (change: Partial<MapChange>) => motion.arrive({ ...NOTHING, ...change }, performance.now()) };
 }
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance", "Date"] }); });
