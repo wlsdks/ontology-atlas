@@ -28,9 +28,9 @@ describe("resolveActiveNavRailItem", () => {
     expect(resolveActiveNavRailItem("/git/")).toBe("git");
   });
 
-  it("matches /projects and /project/[slug] to projects", () => {
-    expect(resolveActiveNavRailItem("/projects/")).toBe("projects");
-    expect(resolveActiveNavRailItem("/project/foo")).toBe("projects");
+  it("lights Map on /projects and /project/[slug], which open from its View menu", () => {
+    expect(resolveActiveNavRailItem("/projects/")).toBe("map");
+    expect(resolveActiveNavRailItem("/project/foo")).toBe("map");
   });
 
   it("does not treat the bare /ontology redirect page as any rail item (it thin-redirects to /topology)", () => {

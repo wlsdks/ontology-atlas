@@ -1487,8 +1487,8 @@ in a test browser that installs the faked app runtime). The bundled
                            key of the chosen session, never a pid, name or id; `unit=`, `span=`
                            and `at=` hold Timeline's picture. A key from before a restart is
                            dropped. The Git screen links to `?view=worktrees`
-/projects                  Domains: the project list (cards); the rail's door opens the
-                           selected project's page, its domains as a board
+/projects                  Domains: the project list (cards); the Map's View menu opens
+                           the selected project's page, its domains as a board
 /project/new               new project form
 /project/fallback          the one project address: ?slug= is project detail (inline edit when
                            a vault is loaded) and &mode=edit the full editor, both read from

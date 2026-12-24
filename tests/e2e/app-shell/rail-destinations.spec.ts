@@ -11,7 +11,7 @@ import { waitForPageSettled } from "../settle";
 const DESTINATIONS = [
   { id: "library", url: /\/library\// },
   { id: "changes", url: /\/changes\// },
-  { id: "projects", url: /\/project\/fallback\/\?slug=/ },
+  { id: "architecture", url: /\/architecture\// },
   { id: "map", url: /\/topology\// },
 ] as const;
 

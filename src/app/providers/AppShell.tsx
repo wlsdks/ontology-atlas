@@ -44,7 +44,7 @@ import {
 import { AgentAttentionWatcher } from "@/features/agent-attention";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { contentsOfFolder } from "@/shared/lib/vault-folder/folder-contents";
-import { DESTINATION_ADDRESS, destinationsForVaultShape, EXAMPLE_DESTINATIONS, FOLDER_OPTIONAL_DESTINATIONS, FOLDER_OPTIONAL_RAIL_DESTINATIONS, railDestinationsForVaultShape, type DestinationId } from "@/shared/config/destinations";
+import { DESTINATION_ADDRESS, destinationsForVaultShape, EXAMPLE_DESTINATIONS, EXAMPLE_RAIL_DESTINATIONS, FOLDER_OPTIONAL_DESTINATIONS, FOLDER_OPTIONAL_RAIL_DESTINATIONS, railDestinationsForVaultShape, type DestinationId } from "@/shared/config/destinations";
 import { AppUpdateProvider, UpdateToast, useAppUpdateContext } from "@/features/app-update";
 import { isMapCanvasRoute, resolveActiveNavDestination, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
 import { useInstallNotice } from "@/features/acp-doctor";
@@ -289,13 +289,13 @@ function AppNavRailSlot() {
   const { rail: workRuns, meaningRunId } = useRailWorkRuns();
 
   // The `G` keys reach every destination the folder earns; the rail draws fewer tiles
-  // (`railDestinationsForVaultShape`), so a codebase folder's Automations has a key and no tile.
+  // (`railDestinationsForVaultShape`), so a codebase folder's Automations and Domains have a key and no tile.
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const vaultShape = useSteadyFolderShape(rootPath, vault.manifest ? contentsOfFolder(vault.manifest).shape : null, Boolean(vault.manifest) && !vault.partialTotal);
   const visibleDestinations = useMemo(() => (vault.example ? EXAMPLE_DESTINATIONS : destinationsForVaultShape(vaultShape)), [vault.example, vaultShape]);
   const automationsBusy = workRuns.some((run) => run.destination === "automations");
   const railDestinations = useMemo(
-    () => (vault.example ? EXAMPLE_DESTINATIONS : railDestinationsForVaultShape(vaultShape, automationsBusy ? AUTOMATIONS_BUSY : undefined)),
+    () => (vault.example ? EXAMPLE_RAIL_DESTINATIONS : railDestinationsForVaultShape(vaultShape, automationsBusy ? AUTOMATIONS_BUSY : undefined)),
     [vault.example, vaultShape, automationsBusy],
   );
   // Only the codebase rail draws Needs you, so only there is its count read.
@@ -323,7 +323,7 @@ function AppNavRailSlot() {
     onBlockedByOverlay: () => {
       toast.show(tShortcutRows("navBlockedByOverlay"), "info");
     },
-    addressOverrides: { map: mapReturnAddress },
+    addressOverrides: { map: mapReturnAddress, ...(projectsDoorAddress ? { projects: projectsDoorAddress } : {}) },
     visible: desktopWithoutVault ? FOLDER_OPTIONAL_DESTINATIONS : visibleDestinations,
   });
 
@@ -343,7 +343,7 @@ function AppNavRailSlot() {
         settingsSlot={utilityTier}
         hidden={railHidden}
         contextAddresses={
-          { map: mapReturnAddress, ...(projectsDoorAddress ? { projects: projectsDoorAddress } : {}) }
+          { map: mapReturnAddress }
         }
         gitDirtyCount={gitDirtyCount}
         agentsNoticeCount={installNotice.count}

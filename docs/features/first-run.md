@@ -38,7 +38,7 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
   which holds them in memory and reads them as any folder; nothing is written to the computer:
   not to disk, IndexedDB or the recent-folder list. While it is open the folder
   chip reads "Example · Online store" with **Open my folder** (⌘O), Back leads out of it to the
-  start screen (`use-back-leaves-example.ts`), the rail shows Map, Domains
+  start screen (`use-back-leaves-example.ts`), the rail shows Map
   and Review, an edit shows the sample notice, and answers on Review's Unverified tab are disabled
   with the reason. A failed fetch keeps the door and says so, with Try again;
 - **New**: three cards of one height, Code, FDE and Empty, pressed by 1, 2 and
