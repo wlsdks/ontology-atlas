@@ -111,8 +111,9 @@ pub(crate) async fn started_work_take_off(
 }
 
 #[cfg(test)]
-#[cfg(target_os = "macos")]
 mod tests {
+    #![cfg(target_os = "macos")]
+
     use super::*;
     use crate::test_folder::TestFolder;
     use crate::vault::grants::EnforcedScope;

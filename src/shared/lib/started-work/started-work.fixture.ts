@@ -19,6 +19,7 @@ export const plannedStart: Extract<StartPreview, { is: 'would' }> = {
 
 export const startedTask: StartedTask = {
   id: '3f1c9d1e-0f55-4d3c-9a3b-0d6c5e0a7b11',
+  session: '9a5b6c0e-4a0b-4f0e-8d53-2f6a1f0c7e42',
   repository: '/code/shop',
   title: 'fix login',
   branch: plannedStart.branch,
@@ -30,6 +31,7 @@ export const startedTask: StartedTask = {
   terminals: [{ id: 't1', kind: 'claude', isRunning: true, agent: { is: 'running' } }],
   canContinue: false,
   holdsMessage: true,
+  unsent: null,
 };
 
 /** Answers as Rust does for one started task; a test gives the calls it is about their own answer. */
@@ -40,7 +42,7 @@ export function scriptedStartedWork(calls: Partial<StartedWorkLink> = {}) {
     list: vi.fn<StartedWorkLink['list']>(async () => ({ is: 'done', value: [startedTask] })),
     continueTask: vi.fn<StartedWorkLink['continueTask']>(async () => ({ is: 'done', value: 't2' })),
     openTerminal: vi.fn<StartedWorkLink['openTerminal']>(async () => ({ is: 'done', value: 't2' })),
-    end: vi.fn<StartedWorkLink['end']>(async () => ({ is: 'done', value: 0 })),
+    end: vi.fn<StartedWorkLink['end']>(async () => ({ is: 'done', value: { is: 'over', stillRun: 0 } })),
     takeOff: vi.fn<StartedWorkLink['takeOff']>(async () => ({ is: 'done', value: null })),
     ...calls,
   };

@@ -15,8 +15,8 @@ async function call<T>(command: string, args: Record<string, unknown> = {}): Pro
 
 export const startedWorkLink: StartedWorkLink = {
   preview: ({ repositoryPath, message, branch }) => call('started_work_preview', { repositoryPath, message, branch }),
-  start: ({ repositoryPath, message, branch }, { cols, rows }) =>
-    call('started_work_start', { repositoryPath, message, branch, cols, rows }),
+  start: (box, { repositoryPath, message, branch }, { cols, rows }) =>
+    call('started_work_start', { task: box, repositoryPath, message, branch, cols, rows }),
   list: () => call('started_work_list'),
   continueTask: (task, { cols, rows }) => call('started_work_continue', { task, cols, rows }),
   openTerminal: (task, { cols, rows }) => call('started_work_open_terminal', { task, cols, rows }),

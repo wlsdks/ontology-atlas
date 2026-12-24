@@ -321,7 +321,7 @@ fn words_that_fit(said: &[String]) -> String {
     name.join("-")
 }
 
-/// A last word of one syllable, such as `안`, belongs to the word that did not fit.
+/// A last word of one syllable, such as a Korean "not", belongs to the word that did not fit.
 fn drop_short_end(words: &mut Vec<String>) {
     while words.len() > 1 && words.last().is_some_and(|word| length(word) < 2) {
         words.pop();
