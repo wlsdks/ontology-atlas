@@ -108,13 +108,6 @@ impl StartedWork {
         }
     }
 
-    /// For a test that waits for the limit.
-    #[cfg(test)]
-    pub(crate) fn with_most_time(mut self, most_time: Duration) -> Self {
-        self.most_time = most_time;
-        self
-    }
-
     fn held(&self) -> MutexGuard<'_, Held> {
         self.held
             .held

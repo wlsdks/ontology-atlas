@@ -482,7 +482,7 @@ fn a_set_up_that_fails_floods_or_hangs_leaves_a_folder_the_agent_starts_in() {
     assert_eq!((said.len(), said.last().unwrap().as_str()), (20, "last"));
 
     desk.hook("echo waiting; sleep 600");
-    desk.work = desk.work.clone().with_most_time(Duration::from_secs(5));
+    desk.work.most_time = Duration::from_secs(5);
     let task = desk.started("it hangs");
     let set_up = task.set_up.unwrap();
     assert_eq!(
