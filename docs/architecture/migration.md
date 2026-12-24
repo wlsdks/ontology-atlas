@@ -1013,15 +1013,21 @@ pass the door (S10).
   - A cue is new: a small effect on the person's screen that keeps nothing. As acts, the notices would have
     waited for S10; as fetches, two of them would have been called reads. S10 owes the cue its row in the
     table of who may ask what.
-  - The notices' Rust was named in eight shared files. Left are its line in the list, its row in
-    `surfaces.md` and the crate only it uses. Its page types join the typed `call` from its own folder, its
+  - The notices' Rust was named in eight shared files. Left are its line in the list and the
+    crate only it uses. Its page types join the typed `call` from its own folder, its
     failure has its sentence there, and it brings its own plugin. Why a query or a cue never waits stands in
     its file, where one list for all of them was.
   - In a scratch clone the notices went out with their folders, two lines and what three checks named: the
-    crate only they used (T25), its licence texts, and their row in `surfaces.md`. Every check passed, and
+    crate only they used (T25), its licence texts, and the row they then had in `surfaces.md`. Every check passed, and
     the revert after another feature had joined had no conflict and gave the files back unchanged.
   - Two branches that each added a feature with a Rust side changed two shared files by one line each and
     merged without a hand.
+  - Its review found that a cue's own file was read and what stands behind its `Needs` was not, so a cue could
+    remove a file. The feature's whole folder is read now, and of the app it uses a list of three names.
+  - The notices' row left `surfaces.md`. A row for each feature would be read by every agent that opens
+    a Rust file, and `features.rs` and the generated types say the same.
+  - A feature drawn on one screen may be imported by that one file, inside a `FeaturePart`. Before, the page
+    told a person to import it and the test refused it once it had a setting.
   - A `feature.ts` that throws while it loads is still not caught. The list is read before the first screen;
     catching it would make the shell and the settings search wait for each feature, and the tests
     load every one before it lands. What throws only in the app's own web view still takes the app down.

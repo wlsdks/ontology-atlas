@@ -82,30 +82,64 @@ describe('the list of features', () => {
 /** A list that has one line for a feature, a rule that says what it reaches, and what a command writes. */
 const MAY_NAME_A_FEATURE = [LIST, RUST_LIST, '.claude/rules/', 'docs/', 'scripts/data/'];
 
-/** The files outside a feature's own folders that name it: by its folder, its Rust module or its stored keys. */
-function namedOutside(texts: ReadonlyMap<string, string>, folder: string, id: string): string[] {
+/** A feature as others would name it: by its folder, its Rust module, its stored keys or its operations. */
+interface Named {
+  folder: string;
+  id: string;
+  hasShell: boolean;
+  operations: readonly string[];
+}
+
+function named(folder: string, id: string): Named {
+  const read = (file: string) => (existsSync(join(ROOT, FEATURES, folder, file)) ? readFileSync(join(ROOT, FEATURES, folder, file), 'utf8') : '');
+  return { folder, id, hasShell: /^ {2}shell\b/m.test(read('feature.ts')), operations: [...read('contract.ts').matchAll(/^ {4}(\w+): \{ kind: /gm)].map((match) => match[1]!) };
+}
+
+/**
+ * The files outside a feature's own folders that name it. One without a `shell` may be drawn by one screen: a file
+ * of `views` or `widgets` that imports its `index.ts` and draws it in a `FeaturePart`.
+ */
+function namedOutside(texts: ReadonlyMap<string, string>, { folder, id, hasShell, operations }: Named): string[] {
   const snake = folder.replaceAll('-', '_');
-  const names = new RegExp(`\\bfeatures/(?:${folder}|${snake})\\b(?!-)|\\bfeatures::${snake}\\b|\\batlas\\.feature\\.${id}\\b`);
+  const names = new RegExp([`\\bfeatures/(?:${folder}|${snake})\\b(?!-)`, `\\bfeatures::${snake}\\b`, `\\batlas\\.feature\\.${id}\\b`, ...operations.map((name) => `(['"\`])${name}\\b`)].join('|'));
   const own = [`${FEATURES}/${folder}/`, `${RUST}/${snake}/`, `${RUST}/${snake}.rs`];
-  return [...texts].filter(([file, text]) => ![...own, ...MAY_NAME_A_FEATURE].some((place) => file.startsWith(place)) && names.test(text)).map(([file]) => file);
+  const files = [...texts].filter(([file, text]) => ![...own, ...MAY_NAME_A_FEATURE].some((place) => file.startsWith(place)) && names.test(text));
+  const isScreen = ([file, text]: [string, string]) => /^src\/(?:views|widgets)\//.test(file) && text.includes('<FeaturePart') && !names.test(text.replace(`from '@/features/${folder}'`, ''));
+  return (!hasShell && files.length === 1 && isScreen(files[0]!) ? [] : files).map(([file]) => file);
 }
 
 describe('a feature that can leave whole', () => {
-  it('is named by no file outside its own folders, so deleting them breaks nothing', () => {
+  it('is named by no file outside its own folders but its one screen, so deleting them breaks nothing else', () => {
     const files = repositoryFiles().filter((file) => /\.(?:tsx?|mjs|js|json|rs|toml|ya?ml|sh|css|html)$/.test(file) && !/(?:^|\/)fixtures\//.test(file));
     expect(files.length).toBeGreaterThan(3_000);
     const texts = new Map(files.map((file) => [file, readFileSync(join(ROOT, file), 'utf8')]));
-    const named = [...featureFolders()].flatMap(([folder, id]) => namedOutside(texts, folder, id).map((file) => `${file} names the feature ${folder}: move what needs it into ${FEATURES}/${folder}/`));
-    expect(named).toEqual([]);
+    const features = [...featureFolders()].map(([folder, id]) => named(folder, id));
+    expect(features.filter(({ folder, operations }) => existsSync(join(ROOT, FEATURES, folder, 'contract.ts')) && operations.length === 0), 'no operation read from its contract.ts').toEqual([]);
+    expect(
+      features.flatMap((feature) => namedOutside(texts, feature).map((file) => `${file} names the feature ${feature.folder}: move what needs it into ${FEATURES}/${feature.folder}/; one screen may draw a feature without a shell, imported from '@/features/${feature.folder}' and inside <FeaturePart>`)),
+    ).toEqual([]);
   });
 
+  const lamp: Named = { folder: 'planted-lamp', id: 'plantedLamp', hasShell: false, operations: ['lamp_flash'] };
+  const DESK = 'src/views/desk/ui/Desk.tsx';
+
   it('is found in a planted file by each of its names, and not by a longer one', () => {
-    const texts = (text: string) => new Map([['src/views/desk/ui/Desk.tsx', text]]);
-    for (const text of ["import { Lamp } from '@/features/planted-lamp/ui/Lamp';", 'crate::features::planted_lamp::Needs', "'atlas.feature.plantedLamp.on'", 'src-tauri/src/features/planted_lamp.rs']) {
-      expect(namedOutside(texts(text), 'planted-lamp', 'plantedLamp'), text).toHaveLength(1);
+    for (const text of ["import { Lamp } from '@/features/planted-lamp/ui/Lamp';", 'crate::features::planted_lamp::Needs', "'atlas.feature.plantedLamp.on'", 'src-tauri/src/features/planted_lamp.rs', "call('lamp_flash', {})"]) {
+      expect(namedOutside(new Map([[DESK, text]]), lamp), text).toEqual([DESK]);
     }
-    expect(namedOutside(texts("'@/features/planted-lamp-shade' atlas.feature.plantedLampShade.on"), 'planted-lamp', 'plantedLamp')).toEqual([]);
-    expect(namedOutside(new Map([[`${FEATURES}/planted-lamp/ui/Lamp.tsx`, "'atlas.feature.plantedLamp.on'"]]), 'planted-lamp', 'plantedLamp')).toEqual([]);
+    expect(namedOutside(new Map([[DESK, "'@/features/planted-lamp-shade' atlas.feature.plantedLampShade.on 'lamp_flashes'"]]), lamp)).toEqual([]);
+    expect(namedOutside(new Map([[`${FEATURES}/planted-lamp/ui/Lamp.tsx`, "'atlas.feature.plantedLamp.on'"]]), lamp)).toEqual([]);
+  });
+
+  it('is drawn by one screen, in a part that holds what it throws, and by none when it has a shell', () => {
+    const drawn = "import { Lamp } from '@/features/planted-lamp';\n<FeaturePart id=\"plantedLamp\"><Lamp /></FeaturePart>";
+    const one = new Map([[DESK, drawn]]);
+    expect(namedOutside(one, lamp)).toEqual([]);
+    expect(namedOutside(one, { ...lamp, hasShell: true })).toEqual([DESK]);
+    expect(namedOutside(new Map([[DESK, drawn.replaceAll('FeaturePart', 'div')]]), lamp)).toEqual([DESK]);
+    expect(namedOutside(new Map([[DESK, `${drawn} call('lamp_flash', {})`]]), lamp)).toEqual([DESK]);
+    expect(namedOutside(new Map([[DESK, drawn], ['src/widgets/desk/ui/Drawer.tsx', drawn]]), lamp)).toHaveLength(2);
+    expect(namedOutside(new Map([['src/shared/lib/desk.tsx', drawn]]), lamp)).toHaveLength(1);
   });
 });
 
