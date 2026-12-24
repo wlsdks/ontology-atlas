@@ -279,9 +279,8 @@ class SummaryCollector {
     this.line(this.pending);
     this.pending = '';
     this.projectTail();
-    const entries = this.total >= this.limit
-      ? [...this.entries.slice(this.next), ...this.entries.slice(0, this.next)]
-      : this.entries;
+    // Oldest first: a tail not yet full has nothing after `next`.
+    const entries = [...this.entries.slice(this.next), ...this.entries.slice(0, this.next)];
     return { total: this.total, entries: pairRuns(entries as LlmAuditEntry[]) };
   }
 }
