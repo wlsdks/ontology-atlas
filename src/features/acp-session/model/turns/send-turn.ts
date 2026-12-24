@@ -43,6 +43,8 @@ export interface TurnSendSession {
   failTurn: (message: string) => void;
   keepDiagnostic: (line: string) => void;
   push: (event: AcpEvent) => void;
+  /** Puts the line under an earlier answer that ended early, before a new request takes its place as the last. */
+  markEndedEarly: (sessionId: string) => void;
   finishTurn: (outcome: AcpTurnCompletion['outcome'], stopReason: string | null) => void;
   setStatusTracked: (next: AcpSessionStatus) => void;
   setApprovedOntologyWriteTracked: (request: AcpPermissionRequest | null) => void;
@@ -89,6 +91,7 @@ export async function sendTurn(
     failTurn,
     keepDiagnostic,
     push,
+    markEndedEarly,
     finishTurn,
     setStatusTracked,
     setApprovedOntologyWriteTracked,
@@ -118,6 +121,7 @@ export async function sendTurn(
   setActiveTurnOutlivesScreen(outlivesScreen);
   setReportedPlan(null);
   latestUserRequestRef.current = text.trim();
+  markEndedEarly(sessionId);
   push({
     kind: 'user',
     id: userEventId,
