@@ -6,7 +6,10 @@ vi.mock('@tauri-apps/api/core', () => ({
   invoke: native.invoke,
   isTauri: () => native.tauri,
   Channel: class {
-    constructor(readonly onmessage: (message: ArrayBuffer) => void) {}
+    onmessage: (message: ArrayBuffer) => void;
+    constructor(onmessage: (message: ArrayBuffer) => void) {
+      this.onmessage = onmessage;
+    }
   },
 }));
 
@@ -40,6 +43,7 @@ function host(answer: (command: string) => Promise<void> = async () => {}): Host
 }
 
 const text = (seen: Uint8Array[]) => seen.map((bytes) => new TextDecoder().decode(bytes));
+const never = () => expect.unreachable('nothing was to be told');
 const settled = () => new Promise((resolve) => setTimeout(resolve));
 
 describe('terminalLink', () => {
@@ -52,7 +56,7 @@ describe('terminalLink', () => {
     const rust = host();
     const link = terminalLink('t1');
     const seen: Uint8Array[] = [];
-    link.listen((bytes) => seen.push(bytes), expect.unreachable);
+    link.listen((bytes) => seen.push(bytes), never);
     await settled();
     rust.shown!.send('한글');
     rust.shown!.send('');
@@ -87,7 +91,7 @@ describe('terminalLink', () => {
 
   it('detaches at the stop, whether or not the attach was answered by then', async () => {
     const rust = host();
-    const stop = terminalLink('t1').listen(expect.unreachable, expect.unreachable);
+    const stop = terminalLink('t1').listen(never, never);
     stop();
     await settled();
     expect(rust.shown).toBeNull();
@@ -98,9 +102,9 @@ describe('terminalLink', () => {
     const rust = host();
     const link = terminalLink('t1');
     const seen: Uint8Array[] = [];
-    const stopFirst = link.listen(expect.unreachable, expect.unreachable);
+    const stopFirst = link.listen(never, never);
     stopFirst();
-    link.listen((bytes) => seen.push(bytes), expect.unreachable);
+    link.listen((bytes) => seen.push(bytes), never);
     await settled();
     expect(rust.calls.map(([command]) => command)).toEqual(['terminal_attach', 'terminal_attach', 'terminal_detach']);
     stopFirst();
@@ -114,11 +118,11 @@ describe('terminalLink', () => {
       throw 'terminal-unknown';
     });
     const problems: unknown[] = [];
-    terminalLink('gone').listen(expect.unreachable, (problem) => problems.push(problem));
+    terminalLink('gone').listen(never, (problem) => problems.push(problem));
     await settled();
     native.tauri = false;
     const link = terminalLink('t1');
-    link.listen(expect.unreachable, (problem) => problems.push(problem));
+    link.listen(never, (problem) => problems.push(problem));
     await settled();
     expect(problems).toMatchObject([{ code: 'terminal-unknown' }, { code: 'terminal-not-supported' }]);
     await expect(link.write('a')).rejects.toMatchObject({ code: 'terminal-not-supported' });
