@@ -7,6 +7,7 @@ import { roundFingerprint, type MapCheckSchedule } from "../../src/entities/libr
 import type { MapCheckFinding, MapCheckResult } from "../../src/shared/lib/automations/tauri-map-check";
 import { MACHINE_APPROVALS_STORAGE_KEY, serializeApprovals } from "../../src/shared/lib/connectors/machine-approvals-format";
 import { seedFirstRunSeen } from "./first-run-seed";
+import type { FinishedWork } from "../../src/shared/contract/git";
 import { installDesktopBridge } from "./rounds-desktop-bridge";
 
 /** The Rust side of a map check and of To recheck's own Git walk, answered in the page. */
@@ -59,6 +60,10 @@ export interface MapCheckFixture {
   result?: string;
   inGit?: boolean;
   computerFree?: boolean;
+  /** The branch checked out; on `main`, the default one, a press is held as the app holds it. */
+  branch?: string;
+  /** The last work that changed code, and the patch of each of its files that has one. */
+  lastWork?: { work: FinishedWork; patches: Record<string, string> };
   docs?: Record<string, string>;
 }
 
@@ -72,13 +77,13 @@ type Stub = {
   };
 };
 
-export async function installMapCheckBridge(page: Page, { schedules = [], result, inGit = true, computerFree = true, docs = {} }: MapCheckFixture = {}) {
+export async function installMapCheckBridge(page: Page, { schedules = [], result, inGit = true, computerFree = true, branch = "feat/charge-in-two-steps", lastWork, docs = {} }: MapCheckFixture = {}) {
   const files: Record<string, string> = { ...DOCS, ...docs };
   if (schedules.length > 0) files[".ontology-atlas/map-check-schedule.json"] = `${JSON.stringify({ v: 1, rounds: schedules }, null, 2)}\n`;
   if (result !== undefined) files[".ontology-atlas/map-check-result.json"] = result;
   await seedFirstRunSeen(page);
   await installDesktopBridge(page, { seedRounds: false, allowedHere: false });
-  await page.addInitScript(({ files, approvals, inGit, computerFree, commit, stalePath }) => {
+  await page.addInitScript(({ files, approvals, inGit, computerFree, branch, lastWork, commit, stalePath }) => {
     const stub = window as unknown as Stub;
     Object.assign(stub.__roundsStubFiles, files);
     if (window.localStorage.getItem(approvals.key) === null) window.localStorage.setItem(approvals.key, approvals.value);
@@ -94,9 +99,17 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
       switch (command) {
         case "git_recheck_state":
           return {
-            repository: state.inGit, head: state.inGit ? commit : null, branch: "main", remoteDefault: "main", hold: null,
+            repository: state.inGit, head: state.inGit ? commit : null, branch: state.inGit ? branch : null, remoteDefault: state.inGit ? "main" : null,
+            hold: state.inGit && branch === "main" ? { reason: "branch", detail: branch } : null,
             ...(state.inGit && args.listed ? { standing: { parts: (args.listed as { document: string; source: string | null; path: string }[]).map(({ document, source, path }) => ({ document, source, head: commit, codeHead: commit, files: [path], isListed: !stub.__roundsStubFiles[document]?.includes(`evidence_checked: ${commit}`), changes: null })) } } : {}),
           };
+        case "last_work":
+          if (!state.inGit) return { kind: "unread", why: "no-history" };
+          return lastWork ? { kind: "found", work: lastWork.work } : { kind: "no-code", passedOver: 1 };
+        case "git_source_briefing_patch": {
+          const patch = lastWork?.patches[String(args.path)];
+          return { status: patch === undefined ? "unavailable" : "measured", patch: patch ?? "", truncated: false };
+        }
         case "git_recheck_recover":
           return null;
         case "git_recheck_causes":
@@ -143,7 +156,7 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
       key: MACHINE_APPROVALS_STORAGE_KEY,
       value: serializeApprovals(schedules.filter((schedule) => schedule.id !== FROM_CLONE.id).map((schedule) => ["round", VAULT_ROOT, schedule.id, roundFingerprint(schedule)])),
     },
-    inGit, computerFree, commit: DOCUMENT_COMMIT, stalePath: PAY.path,
+    inGit, computerFree, branch, lastWork, commit: DOCUMENT_COMMIT, stalePath: PAY.path,
   });
 }
 

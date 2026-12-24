@@ -27,6 +27,21 @@ function repositoryOf(directory) {
   }
 }
 
+const DEFAULT_BRANCH = "main";
+
+/** The branch the repository stands on; a detached one is answered as a work branch, so a press can be looked at. */
+const checkedOut = (root) => git(root, ["branch", "--show-current"]).trim() || "look";
+
+/** Where the checkout left the default branch, or `null` where it adds no commit to it. */
+function leftDefaultAt(root) {
+  try {
+    const base = git(root, ["merge-base", DEFAULT_BRANCH, "HEAD"]).trim();
+    return base === git(root, ["rev-parse", "HEAD"]).trim() ? null : base;
+  } catch {
+    return null;
+  }
+}
+
 /** The newest commit in the window that touched each path, a folder by any file below it. O(commits × files × folders). */
 function readHistory(root, prefix, files) {
   const documents = Object.keys(files).map((relative) => ({ key: relative, repoPath: `${prefix}${relative}`, document: true }));
@@ -68,7 +83,7 @@ function readHistory(root, prefix, files) {
       return path ? [{ change, path }] : [];
     })];
   }));
-  return { changes, since, subjects, head: git(root, ["rev-parse", "HEAD"]).trim() };
+  return { changes, since, subjects, head: git(root, ["rev-parse", "HEAD"]).trim(), branch: checkedOut(root) };
 }
 
 const CODE_FILE = /\.(?:[cm]?[jt]sx?|rs|py|go|java|kt|swift|rb|cs|cpp|c|h)$/;
@@ -76,11 +91,13 @@ const NOT_PRODUCT_CODE = /(?:^|\/)(?:tests?|docs|__tests__)\/|\.(?:test|spec)\./
 /** Works on the line of merges a look goes back over. */
 const WORKS_READ = 50;
 
-/** A stand-in for the app's `last_work` (`src-tauri/src/git/briefing/last_work.rs`): the newest first-parent commit that changed a code file, by name alone. */
+/** A stand-in for the app's `last_work` (`src-tauri/src/git/briefing/last_work.rs`): the commits the branch adds, else the newest first-parent commit that changed a code file, by name alone. */
 function readLastWork(root) {
+  const left = leftDefaultAt(root);
   const works = git(root, ["log", "--first-parent", `--max-count=${WORKS_READ}`, "--format=%H"]).split("\n").filter(Boolean);
   for (const [passedOver, tip] of works.entries()) {
-    const [base] = git(root, ["rev-list", "--parents", "-n", "1", tip]).trim().split(" ").slice(1);
+    const isAhead = left !== null && passedOver === 0;
+    const base = isAhead ? left : git(root, ["rev-list", "--parents", "-n", "1", tip]).trim().split(" ")[1];
     if (!base) break;
     const files = git(root, ["diff", "--numstat", "--no-renames", base, tip]).split("\n").filter(Boolean).map((line) => {
       const [added, removed, name] = line.split("\t");
@@ -91,7 +108,7 @@ function readLastWork(root) {
     const [committedAt, subject, message] = git(root, ["log", "-1", `--format=%cI${FIELD}%s${FIELD}%B`, tip]).split(FIELD);
     const patches = Object.fromEntries(files.map((file) => [file.path, git(root, ["diff", "--no-ext-diff", "--no-textconv", base, tip, "--", file.path])]));
     // The served folder lies in this repository (`site-data serve`).
-    return { patches, read: { kind: "found", work: { sourceRoot: "/repository", head: tip, base, tip, branch: "main", commitsAhead: null, subject, message, committedAt: new Date(committedAt).toISOString(), files, filesLeftOut: 0, passedOver } } };
+    return { patches, read: { kind: "found", work: { sourceRoot: "/repository", head: tip, base, tip, branch: isAhead ? checkedOut(root) : DEFAULT_BRANCH, commitsAhead: isAhead ? Number(git(root, ["rev-list", "--count", "--no-merges", `${left}..${tip}`])) : null, subject, message, committedAt: new Date(committedAt).toISOString(), files, filesLeftOut: 0, passedOver } } };
   }
   return { patches: {}, read: { kind: "no-code", passedOver: works.length } };
 }
@@ -100,6 +117,11 @@ function readLastWork(root) {
 function answerFromHistory(history) {
   const internals = window.__TAURI_INTERNALS__;
   const fallback = internals.invoke.bind(internals);
+  const settled = new Map();
+  const write = async (rootPath, relativePath, content) => {
+    const { text } = await fallback("read_vault_text_file", { rootPath, relativePath });
+    await fallback("write_vault_text_file", { rootPath, relativePath, content, over: { text } });
+  };
   internals.invoke = async (command, args = {}) => {
     switch (command) {
       case "open_vault_evidence_states":
@@ -111,9 +133,22 @@ function answerFromHistory(history) {
         const changes = [];
         const placed = (document) => (history.since[document] ?? []).map(({ change, path }) => ({ change: changes.push(change) - 1, path }));
         return {
-          repository: true, repoRoot: "/look", head: history.head, branch: "look", remoteDefault: "main", hold: null,
-          ...(args.listed ? { standing: { changes, parts: args.listed.map(({ document, source, path }) => ({ document, source, head: history.head, codeHead: history.head, files: [path], isListed: true, changes: placed(document) })) } } : {}),
+          repository: true, repoRoot: "/look", head: history.head, branch: history.branch, remoteDefault: "main",
+          hold: history.branch === "main" ? { reason: "branch", detail: "main" } : null,
+          ...(args.listed ? { standing: { changes, parts: args.listed.map(({ document, source, path }) => ({ document, source, head: history.head, codeHead: history.head, files: [path], isListed: !settled.has(document), changes: placed(document) })) } } : {}),
         };
+      }
+      case "git_recheck_commit":
+        for (const { path, before, after } of args.documents) {
+          await write(args.vaultPath, path, after);
+          settled.set(path, before);
+        }
+        return { outcome: "committed", commit: "e".repeat(40), written: args.documents.map(({ path }) => path), changedMeanwhile: [], detail: null, hold: null, restored: [], left: [], copy: null, rewritten: [] };
+      case "git_recheck_undo": {
+        const undone = [...settled.keys()];
+        for (const [path, before] of settled) await write(args.vaultPath, path, before);
+        settled.clear();
+        return { outcome: "undone", commit: "f".repeat(40), undone, skipped: [], detail: null };
       }
       case "last_work":
         return history.last.read;
