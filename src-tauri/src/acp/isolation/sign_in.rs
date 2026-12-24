@@ -310,6 +310,7 @@ fn end_and_wait(attempt: Option<Arc<Attempt>>) -> Result<(), StillRunning> {
 /// Every way `claude auth login --help` offers (2.1.358). The person picks one; none is the default
 /// here, since only they know which account pays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum SignInWay {
     /// A Claude subscription.
@@ -396,3 +397,6 @@ pub(crate) static TEST_ATTEMPTS: Mutex<()> = Mutex::new(());
 
 #[cfg(all(test, unix))]
 pub(crate) mod tests;
+
+#[cfg(test)]
+mod bindings_tests;
