@@ -8,6 +8,7 @@ import {
 import { cn } from "@/shared/lib/cn";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
+import { caretAfterText } from "@/shared/lib/focus-intent/caret-after-text";
 import { useWordsOverFile } from "@/shared/lib/edit-provenance/words-over-file";
 import { closeKeepingUnsavedText, useTypedWords, useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { fieldClass } from '@/shared/ui/control-class';
@@ -21,7 +22,7 @@ interface Props {
   onSave: (next: string, shown: string) => void | Promise<void>;
   /** Keeps view mode at the same block level as the edit field it swaps in. */
   as?: "h1" | "h2" | "h3" | "p" | "span" | "div";
-  /** A paragraph: the field grows with its words and opens with the caret at its start. */
+  /** A paragraph: the field grows with its words and opens with the caret after them. */
   multiline?: boolean;
   /** What view mode draws for a value that is not shown raw. */
   view?: ReactNode;
@@ -65,10 +66,10 @@ export function InlineEditable({
 
   useEffect(() => {
     if (!editing) return;
-    // A name is retyped; a paragraph is amended, and one keystroke over a selected one replaces it all.
+    // A name is retyped; a paragraph is written on, and one keystroke over a selected one replaces it all.
     if (multiline) {
       textareaRef.current?.focus();
-      textareaRef.current?.setSelectionRange(0, 0);
+      caretAfterText(textareaRef.current);
     } else {
       inputRef.current?.focus();
       inputRef.current?.select();

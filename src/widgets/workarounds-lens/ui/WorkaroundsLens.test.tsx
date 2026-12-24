@@ -618,12 +618,82 @@ describe('WorkaroundsLens replay', () => {
   });
 });
 
+const listedPlaces = () => screen.getAllByTestId('workarounds-row').map((row) => row.dataset.place);
+const RANKED_PLACES = manyReport.places.filter((place) => place.rank !== null).map((place) => place.id);
+const AFTER_THEM = manyReport.places.find((place) => place.rank === null)!.id;
+
+describe('the places after the five', () => {
+  it('says how many there are, and a press lists them without a number', () => {
+    const props = renderLens();
+    expect(listedPlaces()).toEqual(RANKED_PLACES);
+    expect(translated.values.get('morePlaces')).toEqual({ count: 1 });
+    fireEvent.click(screen.getByTestId('workarounds-more'));
+    expect(listedPlaces()).toEqual([...RANKED_PLACES, AFTER_THEM]);
+    const row = screen.getAllByTestId('workarounds-row').at(-1)!;
+    expect(row.hasAttribute('data-rank')).toBe(false);
+    fireEvent.click(row);
+    expect(props.onSelect).toHaveBeenCalledWith(AFTER_THEM);
+  });
+
+  it('says nothing of more where every place has a number', () => {
+    renderLens({ report: calmReport });
+    expect(screen.queryByTestId('workarounds-more')).toBeNull();
+  });
+
+  it('are listed when one of them is the place the person comes back to', () => {
+    renderLens({ selectedPlaceId: AFTER_THEM });
+    expect(listedPlaces()).toContain(AFTER_THEM);
+  });
+});
+
+describe('the mark of a place whose fix is under way or done', () => {
+  const markOn = (placeId: string) => screen.getAllByTestId('workarounds-row').find((row) => row.dataset.place === placeId)?.querySelector<HTMLElement>('[data-testid="workarounds-row-fix"]')?.dataset.mark;
+  const verdict = (kind: 'noCheck' | 'worktreeGone'): FixVerdict => ({ kind });
+
+  it.each([
+    ['working', null, { phase: 'working' }, 'workarounds-run-working'],
+    ['checking', {}, { phase: 'checking' }, 'workarounds-run-checking'],
+    ['stopped', {}, { phase: 'stopped' }, 'workarounds-run-stopped'],
+    ['notStarted', null, { phase: 'startFailed' }, 'workarounds-run-start-failed'],
+    ['waitingMerge', {}, { phase: 'result', verdict: fixedVerdict }, 'workarounds-result-fixed'],
+    ['notCounted', {}, { phase: 'result', verdict: verdict('noCheck') }, 'workarounds-result-not-counted'],
+    ['waitingMerge', { verdict: fixedVerdict }, undefined, 'workarounds-result-fixed'],
+    ['notCountedYet', {}, undefined, 'workarounds-result-not-run'],
+    ['working', { state: 'starting' }, undefined, 'workarounds-fix-already-running'],
+    ['merged', { state: 'merged', verdict: fixedVerdict }, undefined, 'workarounds-result-merged'],
+    ['worktreeGone', { state: 'worktreeGone' }, undefined, 'workarounds-result-worktree-gone'],
+    ['worktreeGone', { verdict: verdict('worktreeGone') }, undefined, 'workarounds-result-worktree-gone'],
+    ['notStarted', { state: 'startStopped' }, undefined, 'workarounds-start-stopped'],
+  ] as const)('%s, as the inspector says it (%o, %o)', (mark, fix, run, inspector) => {
+    withFix(fix as Partial<FixRecord> | null, run as Partial<FixRunView> | undefined);
+    expect(screen.getByTestId(inspector)).toBeTruthy();
+    expect(markOn(LIBRARY_PLACE)).toBe(mark);
+    shown(`rowFix.${mark}`);
+    expect(screen.getAllByTestId('workarounds-row-fix')).toHaveLength(1);
+  });
+
+  it('brings a place after the five into the list, and leaves a past week as it was counted', () => {
+    renderLens({ runs: [fixRun({ placeId: AFTER_THEM })] });
+    expect(listedPlaces()).toEqual([...RANKED_PLACES, AFTER_THEM]);
+    expect(markOn(AFTER_THEM)).toBe('working');
+    expect(screen.queryByTestId('workarounds-more')).toBeNull();
+    fireEvent.click(screen.getAllByTestId('workarounds-week')[0]!);
+    expect(screen.queryByTestId('workarounds-row-fix')).toBeNull();
+  });
+});
+
 describe('equal counts and short histories', () => {
   it('numbers no place and names no most when every count is equal', () => {
     const places = manyReport.places.map((place) => ({ ...place, count: 2 }));
     renderLens({ report: { ...manyReport, places } });
     shown('listTitleEqual');
     for (const row of screen.getAllByTestId('workarounds-row')) expect(row.hasAttribute('data-rank')).toBe(false);
+  });
+
+  it('numbers none of five equal counts when a place after them holds fewer', () => {
+    const places = manyReport.places.map((place) => ({ ...place, count: place.rank === null ? 1 : 2 }));
+    renderLens({ report: { ...manyReport, places } });
+    shown('listTitleEqual');
   });
 
   it('stands a short history under its last label', () => {

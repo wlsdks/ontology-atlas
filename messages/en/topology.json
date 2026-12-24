@@ -414,6 +414,18 @@
     "listTitle": "Most workarounds",
     "listTitleEqual": "Where the workarounds are",
     "rowGrowth": "+{count, number} in 8 weeks",
+    "morePlaces": "{count, plural, one {# more place} other {# more places}}",
+    "rowFix": {
+      "working": "Being fixed",
+      "checking": "Checking the fix",
+      "waitingMerge": "Fixed, not merged yet",
+      "merged": "Fix merged",
+      "notCounted": "Fix not counted",
+      "notCountedYet": "Fix not counted yet",
+      "stopped": "Fix stopped before the end",
+      "notStarted": "Fix did not start",
+      "worktreeGone": "The fix's worktree is gone"
+    },
     "offMapRow": "Not on the map: {folder}",
     "offMapHint": "No concept covers this folder, so nothing says what its code should not do.",
     "putOnMap": "Put this folder on the map",

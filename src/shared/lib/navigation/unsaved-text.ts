@@ -14,6 +14,8 @@ interface UnsavedText {
   replacedBy: readonly string[];
   /** Shows the form again when it is out of sight; called once the person chose to stay with its text. */
   resume?: () => void;
+  /** Drops the copy of this text that outlives the app; null when none was kept. */
+  letGo: () => (() => void) | null;
 }
 
 const held = new Set<UnsavedText>();
@@ -35,7 +37,9 @@ export function hasUnsavedText(): boolean {
 
 /** The person chose to leave it: the move they chose, and what it redirects to, asks nothing more. */
 export function dropUnsavedText(): void {
+  const dropped = [...held];
   changed(() => held.clear());
+  for (const { letGo } of dropped) letGo()?.();
 }
 
 /** The person stayed with the text a move would have dropped: a form out of sight comes back. */
@@ -45,7 +49,7 @@ export function resumeUnsavedText(): void {
 
 /** Whether ending the app loses words: unsaved text on screen, or words kept only until the app ends. */
 export function endingLosesWords(): boolean {
-  return held.size > 0 || holdsKeptWords();
+  return [...held].some(({ letGo }) => letGo() === null) || holdsKeptWords();
 }
 
 /** Whether the app may not end without a question: words would go, or something that runs in it would stop. */
@@ -148,14 +152,15 @@ const NO_KEYS: readonly string[] = [];
 /**
  * Says while `unsaved` that this form holds text a move would drop. Returns a function for the form to
  * call once its text is written, so the move that follows a save is not asked about. `replacedBy` must
- * be a constant outside the component, and `resume` is for a form that can hold text while closed.
+ * be a constant outside the component. `resume` is for a form that can hold text while closed, and
+ * `letGo` for one whose text is stored: the app may end without a question, and leaving drops the copy.
  */
-export function useUnsavedText(unsaved: boolean, replacedBy: readonly string[] = NO_KEYS, resume?: () => void): () => void {
+export function useUnsavedText(unsaved: boolean, replacedBy: readonly string[] = NO_KEYS, { resume, letGo }: { resume?: () => void; letGo?: () => void } = {}): () => void {
   const entry = useRef<UnsavedText | null>(null);
-  const resumeNow = useRef(resume);
+  const now = useRef({ resume, letGo });
   useEffect(() => {
-    resumeNow.current = resume;
-  }, [resume]);
+    now.current = { resume, letGo };
+  }, [letGo, resume]);
   const release = useCallback(() => {
     const mine = entry.current;
     entry.current = null;
@@ -163,7 +168,7 @@ export function useUnsavedText(unsaved: boolean, replacedBy: readonly string[] =
   }, []);
   useEffect(() => {
     if (!unsaved) return undefined;
-    const mine: UnsavedText = { replacedBy, resume: () => resumeNow.current?.() };
+    const mine: UnsavedText = { replacedBy, resume: () => now.current.resume?.(), letGo: () => now.current.letGo ?? null };
     entry.current = mine;
     changed(() => held.add(mine));
     return release;

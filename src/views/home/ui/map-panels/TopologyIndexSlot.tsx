@@ -11,7 +11,7 @@ import type { useTopologySceneControls } from "../../model/map-canvas/use-topolo
 import type { useTopologySourceReadiness } from "../../model/project-source/use-topology-source-readiness";
 import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-read-model";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { filterTreeExcludeKind } from "@/entities/knowledge-graph";
 import { useVaultLoadProgress } from "@/entities/vault-session";
@@ -81,8 +81,7 @@ export function TopologyIndexSlot({
   const agentNotes = useAgentNotes(gitVaultPath);
   const intent = useFocusIntent();
   const tConceptIndex = useTranslations("conceptIndex");
-  const { query, search, select } = useMapReadingContext(vault.handle);
-  useEffect(() => { select(canvasSelectedSlug); }, [canvasSelectedSlug, select]);
+  const { query, search } = useMapReadingContext(vault.handle);
 
   // A broken `kind` drops a node and a bad frontmatter line loses a field, so the open panel says so.
   // It reads the same count as settings so the two agree; errors only, since warnings are advice.

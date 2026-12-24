@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
-import { useFollowMovedDocument } from "@/widgets/docs-vault";
+import { StrandedDocumentRows, useFollowMovedDocument } from "@/widgets/docs-vault";
 import { useTranslations } from "use-intl";
 import { useVaultSessionIdentityScope, type LocalVaultState } from "@/entities/vault-session";
 import type { LibraryIndexSegment } from "@/shared/lib/preferences/library-preferences";
@@ -7,7 +7,7 @@ import { cn } from "@/shared/lib/cn";
 import { useToast } from "@/shared/ui/toast/toast";
 import { LibrarySection, type SourceGroupFilter } from "../index-column/LibrarySection";
 import type { LibraryUiModel, TakeBackImport } from "@/features/library";
-import type { LibrarySourceRow } from "@/entities/docs-vault";
+import { docsVaultAddress, type LibrarySourceRow, type StrandedDocument } from "@/entities/docs-vault";
 import type { LibrarySelection } from "../../model/library-selection";
 import { useOpenedGone } from "../../model/reader/use-opened-gone";
 import type { useLibraryReader } from "../../model/reader/use-library-reader";
@@ -26,12 +26,14 @@ const INDEX_FOLD_TRANSITION = {
 /** The rows fade with the slide, so no frame of a fold leaves half-cut rows readable at the edge. */
 const INDEX_ROWS_FADE = { ...INDEX_FOLD_TRANSITION, transitionProperty: "opacity" } as const;
 
+const addressOfPage = (slug: string) => docsVaultAddress({ slug });
+
 export function LibraryIndexColumn({
   onSegmentChange, onAskInside, t, localVault, workVaultScope, handle, nativeVaultRootPath,
   searchHost,
   setSearchHost, runningSources, homeTellsSources, newAnswers, justAdded, importUndo, lintRunning, reportUnseen,
   choose, busy, model, openImport,
-  reader, sources, home, turns, indexColumn, stateFilter, groupFilter,
+  reader, stranded, sources, home, turns, indexColumn, stateFilter, groupFilter,
 }: {
   onSegmentChange: (segment: LibraryIndexSegment) => void;
   onAskInside: (question: string) => void;
@@ -58,6 +60,8 @@ export function LibraryIndexColumn({
   model: LibraryUiModel;
   openImport: () => void;
   reader: ReturnType<typeof useLibraryReader>;
+  /** The pages that left the folder while words never saved wait for them. */
+  stranded: readonly StrandedDocument[];
   sources: ReturnType<typeof useLibrarySources>;
   home: ReturnType<typeof useLibraryHome>;
   turns: ReturnType<typeof useLibraryTurns>;
@@ -127,6 +131,7 @@ export function LibraryIndexColumn({
           style={indexMask ? { maskImage: indexMask, WebkitMaskImage: indexMask } : undefined}
           className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto"
         >
+          {indexSegment === "wiki" ? <StrandedDocumentRows documents={stranded} selectedSlug={opened?.kind === "wiki" ? opened.slug : null} addressOf={addressOfPage} className="border-b-0 px-2 pt-1.5 pb-0" /> : null}
           <LibrarySection
             model={model}
             searchHost={searchHost}

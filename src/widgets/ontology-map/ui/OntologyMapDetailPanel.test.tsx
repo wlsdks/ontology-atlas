@@ -107,6 +107,7 @@ function renderPanel(
     onCreateLinked?: () => void;
     onRename?: OntologyMapDetailPanelProps["onRename"];
     onSaveDescription?: OntologyMapDetailPanelProps["onSaveDescription"];
+    documentLost?: boolean;
     deleteConcept?: OntologyMapDetailPanelProps["deleteConcept"];
     askedEdit?: OntologyMapDetailPanelProps["askedEdit"];
     onAskedEditTaken?: () => void;
@@ -172,6 +173,7 @@ function panelElement(
       onCreateLinked={overrides.onCreateLinked}
       onRename={overrides.onRename}
       onSaveDescription={overrides.onSaveDescription}
+      documentLost={overrides.documentLost}
       deleteConcept={overrides.deleteConcept}
       askedEdit={overrides.askedEdit}
       onAskedEditTaken={overrides.onAskedEditTaken}
@@ -1275,6 +1277,52 @@ describe("OntologyMapDetailPanel — changing the concept in place", () => {
     again.rerender(panelElement(undefined, { ...props, ...(what === "name" ? { title: "Theirs" } : { definition: "Theirs" }) }));
     fireEvent.click(screen.getByRole("button", { name: conflictKeepMine }));
     await waitFor(() => expect(save.mock.calls).toEqual([["Mine"]]));
+  });
+
+  it.each([
+    ["description", "map-detail-panel-action-describe", "map-detail-panel-describe"],
+    ["name", "map-detail-panel-action-rename", "map-detail-panel-rename"],
+  ])("says for as long as it is so that the file of a typed %s is gone, and copies it where Save stood", async (_what, action, testId) => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+    const { gone } = enMessages.vaultWidgets.editor;
+    const save = vi.fn().mockResolvedValue(undefined);
+    const props = { onRename: save, onSaveDescription: save };
+    const { rerender } = renderPanel(undefined, props);
+    openEditMenuItem(action);
+    fireEvent.change(screen.getByTestId(testId), { target: { value: "Half a thought" } });
+    expect(screen.queryByText(gone.cannotSave)).toBeNull();
+    rerender(panelElement(undefined, { ...props, documentLost: true }));
+    expect(await screen.findByText(gone.cannotSave)).toBeVisible();
+    expect(screen.queryByTestId(`${testId}-save`)).toBeNull();
+    fireEvent.keyDown(screen.getByTestId(testId), { key: "Enter" });
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: gone.copy }));
+    expect(await screen.findByRole("button", { name: gone.copied })).toBeVisible();
+    expect(writeText).toHaveBeenCalledWith("Half a thought");
+    expect(screen.getByTestId(testId)).toHaveValue("Half a thought");
+    rerender(panelElement(undefined, { ...props, documentLost: false }));
+    expect(await screen.findByTestId(`${testId}-save`)).toBeVisible();
+    vi.unstubAllGlobals();
+  });
+
+  it("opens a paragraph with the caret after it and a name selected, and moves neither when the window comes back", () => {
+    renderPanel(undefined, { onRename: vi.fn(), onSaveDescription: vi.fn() });
+    const caretOf = (testId: string) => {
+      const field = screen.getByTestId<HTMLTextAreaElement>(testId);
+      const opened = [field.selectionStart, field.selectionEnd];
+      field.setSelectionRange(3, 3);
+      field.blur();
+      field.focus();
+      return { opened, length: field.value.length, back: field.selectionStart };
+    };
+    openEditMenuItem("map-detail-panel-action-describe");
+    const paragraph = caretOf("map-detail-panel-describe");
+    expect(paragraph).toEqual({ opened: [paragraph.length, paragraph.length], length: paragraph.length, back: 3 });
+    fireEvent.keyDown(screen.getByTestId("map-detail-panel-describe"), { key: "Escape" });
+    openEditMenuItem("map-detail-panel-action-rename");
+    const name = caretOf("map-detail-panel-rename");
+    expect(name).toEqual({ opened: [0, name.length], length: name.length, back: 3 });
   });
 
   it("opens the edit the map's menu asked for, once", () => {

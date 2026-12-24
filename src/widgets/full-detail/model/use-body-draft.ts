@@ -18,10 +18,11 @@ import type { NodeExplanationDrafts } from "@/shared/ui/ontology-node/node-expla
 export interface BodyDocument {
   vaultScope: string;
   slug: string;
+  title: string;
   raw: string;
   body: string;
   mtime: number | undefined;
-  /** The file left the folder: no screen would lead back to a draft of it. */
+  /** The file left the folder, so the words written over it cannot be saved. */
   isGone: boolean;
 }
 
@@ -43,7 +44,7 @@ interface Read {
  * `reading` until a waiting draft is read; `isElsewhere` when it changes more than the body, so only
  * Documents can go on with it.
  */
-export function useBodyDraft({ vaultScope, slug, raw, body, mtime, isGone }: BodyDocument): {
+export function useBodyDraft({ vaultScope, slug, title, raw, body, mtime, isGone }: BodyDocument): {
   reading: boolean;
   isElsewhere: boolean;
   drafts: NodeExplanationDrafts;
@@ -68,12 +69,12 @@ export function useBodyDraft({ vaultScope, slug, raw, body, mtime, isGone }: Bod
   const keep = useCallback((words: BodyDraft): boolean => {
     const stored = storedDraftOf({ raw, body }, words);
     if (!stored) return false;
-    writeEditorDraft(vaultScope, { slug, ...stored, diskMtime: mtime, updatedAt: Date.now() });
+    writeEditorDraft(vaultScope, { slug, title, ...stored, diskMtime: mtime, updatedAt: Date.now() });
     // A full storage refuses the draft without a word.
     if (readEditorDraft(vaultScope, slug)?.content !== stored.content) return false;
     setRead({ stamp: stampOf(vaultScope, slug)!, draft: words });
     return true;
-  }, [body, mtime, raw, slug, vaultScope]);
+  }, [body, mtime, raw, slug, title, vaultScope]);
   const forget = useCallback(() => clearEditorDraft(vaultScope, slug), [slug, vaultScope]);
   const settle = useCallback((saved: string) => {
     // The kept file text may end in blanks its body, as it was offered, does not.

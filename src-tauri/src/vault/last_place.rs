@@ -38,8 +38,18 @@ const EXPANDED_PARENTS: &str = "open";
 /// The address keys a place may hold, as `LAST_PLACE_KEYS` in `src/shared/lib/navigation/last-place.ts`
 /// lists them (`scope-registry.contract.test.ts` holds the two lists equal). Any other key, such as a
 /// one-time act that opens the agent panel or the editor, is no record the page wrote.
-const PLACE_KEYS: [&str; 10] = [
-    "p", "open", "realm", "c", "pathFrom", "pathTo", "mode", "impact", "recent", "lens",
+const PLACE_KEYS: [&str; 11] = [
+    "p",
+    "open",
+    "realm",
+    "c",
+    "pathFrom",
+    "pathTo",
+    "mode",
+    "impact",
+    "recent",
+    "lens",
+    "lensPlace",
 ];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -11,6 +11,7 @@ import {
 } from "@/shared/lib/navigation/screen-searches";
 import type { FirstWordsNodeIntentKind } from "@/features/vault-agent";
 import type { IndexPanelState } from "@/widgets/topology-index-panel";
+import type { PlaceId } from "@/shared/lib/workarounds";
 
 export type { HomeSearch } from "@/shared/lib/navigation/screen-searches";
 
@@ -53,6 +54,8 @@ export interface HomeRouteState {
   mapView: HomeMapView | null;
   /** `?lens=`: a lens over the flat map, which the map switches to when one opens. */
   lens: HomeLens | null;
+  /** `?lensPlace=`: the place chosen in the lens. Its details stand where a concept's card does, so an open card has none beside it. */
+  lensPlaceId: PlaceId | null;
 }
 
 export type HomeMapView = (typeof HOME_MAP_VIEWS)[number];
@@ -86,6 +89,7 @@ export function clearVaultScopedRouteState(current: HomeRouteState): HomeRouteSt
     expandedParents: [],
     realmSlug: null,
     constellationIntent: null,
+    lensPlaceId: null,
     meaningEditorIntent: false,
     meaningEditParam: null,
     analysisMode: current.analysisMode === "path" ? "overview" : current.analysisMode,
@@ -102,6 +106,7 @@ export function isDeeplinkRouteState(state: HomeRouteState): boolean {
       state.expandedParents.length > 0 ||
       state.realmSlug ||
       state.constellationIntent ||
+      state.lensPlaceId ||
       state.meaningEditParam,
   );
 }
@@ -127,6 +132,7 @@ export const DEFAULT_HOME_ROUTE_STATE: HomeRouteState = {
   constellationIntent: null,
   mapView: null,
   lens: null,
+  lensPlaceId: null,
 };
 
 function parseRecentWindowParam(raw: HomeSearch["recent"]): RecentSpotlightWindow | null {
@@ -294,9 +300,11 @@ export function parseHomeRouteState(search: HomeSearch): HomeRouteState {
   const workbench = search[HOME_QUERY_KEYS.workbench];
   const meaningEditorIntent = workbench === "edit";
   const ask = search[HOME_QUERY_KEYS.ask];
+  const selectedSlug = pathResultComplete ? null : rawSelectedSlug;
+  const lens = search[HOME_QUERY_KEYS.lens] ?? null;
 
   return {
-    selectedSlug: pathResultComplete ? null : rawSelectedSlug,
+    selectedSlug,
     activeCategory: search[HOME_QUERY_KEYS.category] ?? null,
     focusedHubSlug: pathResultComplete
       ? null
@@ -322,8 +330,34 @@ export function parseHomeRouteState(search: HomeSearch): HomeRouteState {
     recentWindow: parseRecentWindowParam(search[HOME_QUERY_KEYS.recent]),
     constellationIntent: search[HOME_QUERY_KEYS.constellation] || null,
     mapView: mapViewOf(search[HOME_QUERY_KEYS.view]),
-    lens: search[HOME_QUERY_KEYS.lens] ?? null,
+    lens,
+    lensPlaceId: standingLensPlace({ lens, selectedSlug, lensPlaceId: search[HOME_QUERY_KEYS.lensPlace] ?? null }),
   };
+}
+
+/** The chosen place while its details can stand: with the lens closed or a concept's card open, none is chosen. */
+function standingLensPlace({ lens, selectedSlug, lensPlaceId }: Pick<HomeRouteState, "lens" | "selectedSlug" | "lensPlaceId">): PlaceId | null {
+  return lens === null || selectedSlug ? null : lensPlaceId;
+}
+
+/** The map with the open concept let go: a background click, Escape or the card's own close. */
+export function closeConceptRouteState(current: HomeRouteState): HomeRouteState {
+  return {
+    ...current,
+    selectedSlug: null,
+    focusedHubSlug: null,
+    impactMode: "none",
+    meaningEditorIntent: false,
+    meaningEditParam: null,
+    // Click selects, badge expands, close collapses.
+    analysisMode: current.analysisMode === "focus" ? "overview" : current.analysisMode,
+  };
+}
+
+/** The lens with `placeId` chosen, in the seat an open concept's card gives up for it; null chooses none. */
+export function selectLensPlaceRouteState(current: HomeRouteState, placeId: PlaceId | null): HomeRouteState {
+  const seated = placeId !== null && current.selectedSlug !== null ? closeConceptRouteState(current) : current;
+  return { ...seated, lensPlaceId: placeId };
 }
 
 export function selectTopologyNodeRouteState(
@@ -359,6 +393,8 @@ export function selectTopologyPathRouteState(
     impactMode: hasCompletePath ? "none" : current.impactMode,
     pathSourceSlug: selection.sourceSlug,
     pathTargetSlug: selection.targetSlug,
+    // A path opened over the lens lets its place go; one chosen while the path is shown stays.
+    lensPlaceId: current.analysisMode === "path" ? current.lensPlaceId : null,
     meaningEditorIntent: false,
     meaningEditParam: null,
   };
@@ -446,6 +482,7 @@ export function applyHomeRouteState(search: HomeSearch, state: HomeRouteState): 
     [HOME_QUERY_KEYS.constellation]: text(state.constellationIntent),
     [HOME_QUERY_KEYS.view]: state.mapView ?? undefined,
     [HOME_QUERY_KEYS.lens]: state.lens ?? undefined,
+    [HOME_QUERY_KEYS.lensPlace]: standingLensPlace(state) ?? undefined,
     [HOME_QUERY_KEYS.ask]: state.askBusinessFlow ? BUSINESS_FLOW_ASK_VALUE : state.askIntent ?? undefined,
   };
 }

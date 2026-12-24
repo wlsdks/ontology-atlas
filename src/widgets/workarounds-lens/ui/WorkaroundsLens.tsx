@@ -6,6 +6,7 @@ import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { weekEndDay, type FixRecord, type PlaceId, type WorkaroundProgress, type WorkaroundReport, type WorkaroundWeek } from '@/shared/lib/workarounds';
 
 import {
+  fixMarkOf,
   fixStateOf,
   fixedWaiting,
   isCalm,
@@ -85,6 +86,8 @@ export function WorkaroundsLens(props: WorkaroundsLensProps) {
           report={report}
           countingWeek={countingWeek}
           rows={rows}
+          // A past week is counted as it was, before any fix of today.
+          markOf={(placeId) => (shownWeek ? null : fixMarkOf(fixStateOf(placeId, fixes, runs)))}
           shownWeek={shownWeek}
           totalLine={ready && !calm && !counting ? { now: report.total, eightWeeksAgo, since } : null}
           selectedPlaceId={selectedPlaceId}

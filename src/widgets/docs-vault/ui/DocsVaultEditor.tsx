@@ -3,6 +3,7 @@ import { useLocale, useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
+import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
@@ -56,6 +57,9 @@ import { MentionRelationMenu } from './editor/MentionRelationMenu';
 import { MentionTargetMenu } from './editor/MentionTargetMenu';
 import { holdFor, afterRest } from '@/shared/lib/scheduling/delays';
 
+
+/** What names another document on the screens that open one: Documents' own key, and the Wiki's. */
+const REPLACED_BY = ['slug', 'page', 'source', 'view'];
 
 interface Props {
   doc: VaultDoc;
@@ -445,22 +449,37 @@ export function DocsVaultEditor({
 
   const requestClose = useCallback(() => {
     if (saving) return;
-    if (dirty) {
+    if (dirty || (isGone && aside.length > 0)) {
       setDiscardOpen('close');
       return;
     }
     onClose();
-  }, [dirty, onClose, saving]);
+  }, [aside.length, dirty, isGone, onClose, saving]);
 
+  const letGo = useCallback(() => {
+    heldDraftRef.current = null;
+    pendingDraftRef.current = null;
+    clearEditorDraft(vaultScope, doc.slug);
+  }, [doc.slug, vaultScope]);
+  // A document in the folder keeps its draft in reach; one that is gone is asked about, as any form is.
+  useUnsavedText(isGone && holdsWords, REPLACED_BY, { letGo });
   const discardChanges = useCallback(() => {
+    const [other, ...rest] = aside;
+    if (isGone && other !== undefined) {
+      // No screen would lead back to the other text, so it takes the place of the one discarded.
+      setContent(other);
+      setAside(rest);
+      setDiscardOpen(null);
+      return;
+    }
     pendingDraftRef.current = null;
     // Only what is on screen was asked about: a text put aside waits for the next opening.
     if (aside.length > 0 && savedContent !== null) {
-      writeEditorDraft(vaultScope, { slug: doc.slug, content: savedContent, diskContent: savedContent, diskMtime: loadedMtimeRef.current, updatedAt: Date.now(), aside });
+      writeEditorDraft(vaultScope, { slug: doc.slug, title: doc.title, content: savedContent, diskContent: savedContent, diskMtime: loadedMtimeRef.current, updatedAt: Date.now(), aside });
     } else clearEditorDraft(vaultScope, doc.slug);
     setDiscardOpen(null);
     onClose();
-  }, [aside, doc.slug, onClose, savedContent, vaultScope]);
+  }, [aside, doc.slug, doc.title, isGone, onClose, savedContent, vaultScope]);
 
   /** The file read again while words are held: its change is told now, not at the save, and the words stay. */
   const onFileRead = useEffectEvent((text: string) => {
@@ -572,6 +591,7 @@ export function DocsVaultEditor({
     // The draft records the text the edit was made from, not the disk shown beside a conflict.
     const draft: EditorDraft = {
         slug: doc.slug,
+        title: doc.title,
         content,
         diskContent: baseTextRef.current ?? savedContent,
         diskMtime: loadedMtimeRef.current,
@@ -581,11 +601,12 @@ export function DocsVaultEditor({
     heldDraftRef.current = draft;
     pendingDraftRef.current = { vaultScope, draft };
     const handle = afterRest(() => {
-      writeEditorDraft(vaultScope, draft);
+      const pending = pendingDraftRef.current;
+      if (pending) writeEditorDraft(pending.vaultScope, pending.draft);
       pendingDraftRef.current = null;
     }, 250);
     return () => handle();
-  }, [aside, content, doc.slug, holdsWords, loadedSlug, savedContent, vaultScope]);
+  }, [aside, content, doc.slug, doc.title, holdsWords, loadedSlug, savedContent, vaultScope]);
 
   const onShortcut = useEffectEvent((e: KeyboardEvent) => {
     if (discardOpen !== null) return;
@@ -697,6 +718,7 @@ export function DocsVaultEditor({
         state={saveStateOf({ saving, dirty, failed: saveFailed })}
         preview={preview}
         onTogglePreview={() => setPreview((v) => !v)}
+        goneText={showGone ? content : null}
         onSave={() => void doSave()}
         onClose={requestClose}
         onWrapSelection={wrapSelection}
@@ -712,7 +734,7 @@ export function DocsVaultEditor({
           {error.sentence}
         </div>
       ) : null}
-      {showGone ? <EditorGoneBar text={content} canSave={dirty && !saving} onSaveAsNew={() => void doSave()} /> : null}
+      {showGone ? <EditorGoneBar /> : null}
       <EditorConflictBar
         conflict={conflict && !isGone}
         dirty={dirty}

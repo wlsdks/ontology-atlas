@@ -11,7 +11,7 @@ fn record(value: serde_json::Value) -> LastPlace {
 fn sample() -> LastPlace {
     record(json!({
         "v": 1,
-        "place": { "p": "capability:카탈로그", "open": "domain:catalog,domain:order", "lens": "workarounds" },
+        "place": { "p": "capability:카탈로그", "open": "domain:catalog,domain:order", "lens": "workarounds", "lensPlace": "folder:src/legacy" },
         "cameras": {
             "flat": { "x": 12.5, "y": -40.0, "scale": 1.75 },
             "hex": { "bx": 3.25, "by": -1.5, "zoom": 1.4 },

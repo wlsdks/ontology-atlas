@@ -145,7 +145,7 @@ export function useDocWriteActions({
   closePopovers: () => void;
 }) {
   const { writeAddress, generalDocsAddress } = address;
-  const { manifest, docsBySlug, selectedSlug, selectedDoc } = vault;
+  const { manifest, docsBySlug, selectedSlug, selectedDoc, takeSelected } = vault;
   const { rememberRecent, replaceInLists, stored } = src;
   const { canEditCurrent, setWriteOnOpen } = access;
   const draftScope = useDocumentDraftScope();
@@ -207,6 +207,7 @@ export function useDocWriteActions({
         throw codedFailure('already-exists', `${toSlug}.md`);
       }
       setMoving(true);
+      if (fromSlug === selectedSlug) takeSelected('move');
       try {
         const report = await writeTouching([fromSlug, toSlug], () =>
           localVault.renameDoc(fromSlug, toSlug, { rewriteBacklinks: true, ...options }),
@@ -218,11 +219,14 @@ export function useDocWriteActions({
         writeAddress({ slug: toSlug });
         replaceInLists(fromSlug, toSlug);
         return report;
+      } catch (error) {
+        takeSelected(null);
+        throw error;
       } finally {
         setMoving(false);
       }
     },
-    [manifest, localVault, draftScope, writeAddress, replaceInLists, writeTouching],
+    [manifest, localVault, draftScope, selectedSlug, takeSelected, writeAddress, replaceInLists, writeTouching],
   );
 
   // The map's own notice and Undo for a concept a person makes or deletes.
@@ -270,19 +274,25 @@ export function useDocWriteActions({
     if (!deleteTarget) return;
     const slug = deleteTarget.slug;
     const expectedMtime = manifest.docs.find((d) => d.slug === slug)?.mtime;
-    await writeTouching([slug], () =>
-      runManualWrite({
-        slug,
-        name: deleteTarget.title,
-        write: () => localVault.deleteDoc(slug, { expectedMtime }).then(() => null),
-        chosen: { slug },
-        message: tMap('conceptEdit.deleted', { name: deleteTarget.title }),
-      }),
-    );
+    if (slug === selectedSlug) takeSelected('delete');
+    try {
+      await writeTouching([slug], () =>
+        runManualWrite({
+          slug,
+          name: deleteTarget.title,
+          write: () => localVault.deleteDoc(slug, { expectedMtime }).then(() => null),
+          chosen: { slug },
+          message: tMap('conceptEdit.deleted', { name: deleteTarget.title }),
+        }),
+      );
+    } catch (error) {
+      takeSelected(null);
+      throw error;
+    }
     setDeleteTarget(null);
     writeAddress({ slug: null });
     replaceInLists(slug, null);
-  }, [deleteTarget, manifest, localVault, writeAddress, replaceInLists, writeTouching, runManualWrite, tMap]);
+  }, [deleteTarget, manifest, localVault, selectedSlug, takeSelected, writeAddress, replaceInLists, writeTouching, runManualWrite, tMap]);
 
   const [renameTarget, setRenameTarget] = useState<RenameDocTarget | null>(null);
   const handleRenameCurrent = useCallback(() => {

@@ -14,7 +14,7 @@ vi.mock("@/shared/lib/vault-folder/native-vault/tauri-note-texts", () => ({
 }));
 
 const HEAD = "---\nkind: capability\n---\n\n";
-const at = { vaultScope: documentDraftScope("/Users/me/shop"), slug: "capabilities/refund" };
+const at = { vaultScope: documentDraftScope("/Users/me/shop"), slug: "capabilities/refund", title: "Refund" };
 const open = (onSave: () => void | Promise<void> = () => {}, raw = `${HEAD}Old.\n`) =>
   render(
     <IntlProvider locale="en" messages={en}>

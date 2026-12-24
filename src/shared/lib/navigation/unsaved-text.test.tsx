@@ -7,8 +7,8 @@ import { answerAskedClose, askedClose, askedEnding, closeKeepingUnsavedText, dro
 const REPLACED_BY = ['slug'];
 const at = (pathname: string, search: object = {}) => ({ pathname, search });
 
-function Form({ unsaved, replacedBy }: { unsaved: boolean; replacedBy?: string[] }) {
-  const saved = useUnsavedText(unsaved, replacedBy);
+function Form({ unsaved, replacedBy, letGo }: { unsaved: boolean; replacedBy?: string[]; letGo?: () => void }) {
+  const saved = useUnsavedText(unsaved, replacedBy, { letGo });
   return <button type="button" onClick={saved}>Saved</button>;
 }
 
@@ -43,6 +43,23 @@ describe('unsaved text on screen', () => {
     expect(hasUnsavedText()).toBe(true);
     act(() => dropUnsavedText());
     expect(moveDropsUnsavedText(at('/en/a/'), at('/en/b/'))).toBe(false);
+  });
+});
+
+describe('unsaved text that is stored', () => {
+  it('is asked about on leaving, which drops the stored copy, and outlives the end of the app', () => {
+    const letGo = vi.fn();
+    render(<Form unsaved letGo={letGo} />);
+    expect(hasUnsavedText()).toBe(true);
+    expect(endingLosesWords()).toBe(false);
+    const leave = vi.fn();
+    act(() => closeKeepingUnsavedText(leave));
+    act(() => answerAskedClose(false));
+    expect(letGo).not.toHaveBeenCalled();
+    act(() => closeKeepingUnsavedText(leave));
+    act(() => answerAskedClose(true));
+    expect(letGo).toHaveBeenCalledTimes(1);
+    expect(leave).toHaveBeenCalledTimes(1);
   });
 });
 

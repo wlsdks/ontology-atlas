@@ -4,7 +4,7 @@ import { waitFor } from '@/tests/helpers/wait-for';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import en from '../../../messages/en.json';
-import { documentDraftScope, draftStorageKey } from '@/entities/docs-vault';
+import { documentDraftScope, draftStorageKey, holdEditorText } from '@/entities/docs-vault';
 import { ToastProvider } from '@/shared/ui';
 import { FixedLocalVault, type FixedVault } from '@/tests/helpers/fixed-local-vault';
 import { WaitingDraftNotice } from './WaitingDraftNotice';
@@ -49,11 +49,39 @@ it('names the document with words never saved, once a folder, and leads to it', 
   await waitFor(() => expect(screen.queryByText('Unsaved writing: Refund')).toBeNull());
 });
 
-it('says nothing on the document itself, nor of a draft whose document is gone', async () => {
+it('names a document whose file is gone by the name its words kept, and leads to them', async () => {
+  localStorage.setItem(draftStorageKey(documentDraftScope('/work/theirs'), 'wiki/deleted'), JSON.stringify({ slug: 'wiki/deleted', title: 'Deleted page', content: 'mine', diskContent: 'file', updatedAt: 1 }));
+  render(page(folder('theirs')));
+  await screen.findByText('Unsaved writing: Deleted page');
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Go on writing' })));
+  expect(router.navigate).toHaveBeenCalledWith(expect.objectContaining({ search: { tab: 'wiki', page: 'wiki/deleted' } }));
+});
+
+it('says nothing on the document itself', async () => {
   keep('mine', 'domains/refund');
-  keep('mine', 'domains/deleted');
   router.latestLocation.search = { slug: 'domains/refund' };
   render(page(folder('mine')));
   await act(async () => undefined);
   expect(screen.queryByText(/Unsaved writing/)).toBeNull();
+});
+
+it('says nothing on the page of the Wiki itself', async () => {
+  localStorage.setItem(draftStorageKey(documentDraftScope('/work/wiki'), 'wiki/deleted'), JSON.stringify({ slug: 'wiki/deleted', title: 'Deleted page', content: 'mine', diskContent: 'file', updatedAt: 1 }));
+  router.latestLocation.search = { tab: 'wiki', page: 'wiki/deleted' };
+  render(page(folder('wiki')));
+  await act(async () => undefined);
+  expect(screen.queryByText(/Unsaved writing/)).toBeNull();
+});
+
+it('goes as soon as the words are on screen, by whatever door', async () => {
+  keep('door', 'domains/refund');
+  render(page(folder('door')));
+  await screen.findByText('Unsaved writing: Refund');
+  let letGo = () => {};
+  act(() => void (letGo = holdEditorText(documentDraftScope('/work/door'), 'domains/order')));
+  expect(screen.getByText('Unsaved writing: Refund')).toBeVisible();
+  act(() => letGo());
+  act(() => void (letGo = holdEditorText(documentDraftScope('/work/door'), 'domains/refund')));
+  await waitFor(() => expect(screen.queryByText('Unsaved writing: Refund')).toBeNull());
+  act(() => letGo());
 });

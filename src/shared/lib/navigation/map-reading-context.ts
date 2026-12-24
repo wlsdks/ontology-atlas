@@ -1,6 +1,9 @@
 import { useMemo, useSyncExternalStore } from 'react';
 
-const EMPTY_CONTEXT = { selectedId: null as string | null, query: '' };
+import { samePlace, type LastPlace } from './last-place';
+
+/** What the map showed last (`placeOfSearch` of its address) and the Concepts search. */
+const EMPTY_CONTEXT: { place: LastPlace; query: string } = { place: {}, query: '' };
 
 function createReadingContext() {
   let snapshot = EMPTY_CONTEXT;
@@ -11,9 +14,9 @@ function createReadingContext() {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
-    select: (selectedId: string | null) => {
-      if (snapshot.selectedId === selectedId) return;
-      snapshot = { ...snapshot, selectedId };
+    leaveAt: (place: LastPlace) => {
+      if (samePlace(snapshot.place, place)) return;
+      snapshot = { ...snapshot, place };
       listeners.forEach((listener) => listener());
     },
     search: (query: string) => {
@@ -37,5 +40,5 @@ export function useMapReadingContext(scope: object | null) {
     return context;
   }, [scope]);
   const snapshot = useSyncExternalStore(store.subscribe, store.read, () => EMPTY_CONTEXT);
-  return { ...snapshot, select: store.select, search: store.search };
+  return { ...snapshot, leaveAt: store.leaveAt, search: store.search };
 }

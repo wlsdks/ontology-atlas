@@ -224,6 +224,7 @@ the code that uses it).
 | `title`, `oneLine`, `back`, `offMapShare` | lens header | "Workarounds"; "Code that puts a problem off instead of fixing its cause, placed on the concepts that own it."; "Back to the map"; "{offMap} of {total} are in folders no concept covers." |
 | `howTitle`, `howBody` | header fold | "How workarounds are counted"; "Counted: focus or state set a frame or a tick later, a wait for layout, a wait for another store, a retry over frames, an error swallowed into null or an empty value, an empty catch with no comment, and a lint rule turned off. A line counts once, even when a lint rule is turned off for it. Not counted: animation loops, delays with a name, and the inside of the shared timing helpers; a call to one counts by what it does later. A file belongs to the concept whose code sits in the same folder. Atlas reads the files and Git history on this computer and sends nothing." |
 | `listTitle`, `rowGrowth`, `offMapRow`, `offMapHint` | list, inspector | "Most workarounds"; "+{count} in 8 weeks"; "Not on the map: {folder}"; "No concept covers this folder, so nothing says what its code should not do." |
+| `rowFix.*`, `morePlaces` | list | "Being fixed", "Checking the fix", "Fixed, not merged yet", "Fix merged", "Fix not counted" and the like under a place's name; "{count} more places" |
 | `putOnMap`, `putOnMapScope` | off-map inspector | "Put this folder on the map"; "Asks {agent} to write concepts for {folder}. They appear on the map as they are written, and you can undo them." |
 | `mostCopied`, `shapeCount`, `files` | inspector | "Most copied"; "{count} places"; "Files" |
 | `shape.*` | inspector rows | "Focus moved a frame later", "State set a tick later", "Waits for layout", "Waits for another store", "Retries over frames", "Error swallowed", "Empty catch", "Lint rule turned off: {rule}" |
@@ -378,3 +379,7 @@ slice adds with a decision record.
   contained by many concepts, claimed all of `web/src`, and the first name took it. Eighteen of the
   41 were generated files. Who owns a file and what is counted changed as Definitions says; on this
   repository no place changed. A shape names a lint rule only when all its lines turn that one off.
+- 2026-12-25: a walk of the built app found the list silent on two things it knew: which places had a
+  fix, and that five of ten places were shown. Each row now says its fix in the inspector's words,
+  shortened, and a press under the five names and lists the rest. The chosen place moved to the
+  address (`docs/specs/2026-12-21-reopen-where-you-left.md`).

@@ -16,16 +16,18 @@ function readVaultFileText(handles: Pick<Map<string, { getFile(): Promise<File> 
 export function useDocAccess({
   isLocalSourceLoaded,
   selectedSlug,
+  selectedIsGone,
   vaultScope,
 }: {
   isLocalSourceLoaded: boolean;
   selectedSlug: string | null;
+  selectedIsGone: boolean;
   vaultScope: string;
 }) {
   const localVault = useLocalVaultState('example', 'fileHandles', 'imageHandles');
   // The bundled example reads like a folder but takes no write: every edit control stands down.
   const canEditCurrent = isLocalSourceLoaded && !localVault.example;
-  const { editing, setEditing, openAtLine, setWriteOnOpen } = useDocumentEditing({ vaultScope, slug: selectedSlug, canEdit: canEditCurrent });
+  const { editing, setEditing, openAtLine, setWriteOnOpen } = useDocumentEditing({ vaultScope, slug: selectedSlug, isGone: selectedIsGone, canEdit: canEditCurrent });
   const getDocContent = useMemo<
     ((slug: string) => Promise<string>) | undefined
   >(() => {
