@@ -14,10 +14,12 @@ import WorkScreen from './WorkScreen';
 
 const [first, second] = ['first', 'second'].map((id, index): StartedTask => ({ ...startedTask, id, title: id, folder: `/sample/${id}`, startedAt: index, terminals: [] })) as [StartedTask, StartedTask];
 
+let listed = [first, second];
+
 vi.mock('./desk', async () => {
   const { createWorkDesk } = await import('../../model/work/work-desk');
   const { scriptedStartedWork } = await import('@/shared/lib/started-work/started-work.fixture');
-  const link = scriptedStartedWork({ list: async () => ({ is: 'done', value: [first, second] }) });
+  const link = scriptedStartedWork({ list: async () => ({ is: 'done', value: listed }) });
   return { workDesk: createWorkDesk({ link, open: () => ({ library: { cols: 1, rows: 1 }, focus: vi.fn(), close: vi.fn() }), end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => 'box' }) };
 });
 
@@ -104,4 +106,20 @@ it.each(['failed', 'ready'] as const)('names what earlier tries left, each once,
   expect(stage).toHaveTextContent('/sample/left');
   expect(stage.textContent!.split('fix-left')).toHaveLength(2);
   Object.assign(first, before);
+});
+
+it('keeps the typing in the box as New is pressed on a screen without a task', async () => {
+  listed = [];
+  await workDesk.refresh();
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen monitor={monitorOf({})} notice={null} chooseRepository={null} />
+    </IntlProvider>,
+  );
+  const box = await screen.findByTestId('work-box-text');
+  expect(box).toHaveFocus();
+  screen.getByTestId('work-new').focus();
+  fireEvent.click(screen.getByTestId('work-new'));
+  expect(box).toHaveFocus();
+  listed = [first, second];
 });

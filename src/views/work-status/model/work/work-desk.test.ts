@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { plannedStart, scriptedStartedWork, startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { StartedTask, StartedWorkLink, TaskTerminal, Told } from '@/shared/lib/started-work/started-work-link';
 
-import { boxOf, createWorkDesk, endsWithAtlas, NEW_TASK, shownTerminalOf, type AgentDoing } from './work-desk';
+import { boxOf, createWorkDesk, endsWithAtlas, NEW_TASK, shownTerminalOf, stageContinues, type AgentDoing } from './work-desk';
 
 const claude = startedTask.terminals[0]!;
 const shell: TaskTerminal = { id: 's1', kind: 'shell', isRunning: true, agent: null };
@@ -225,4 +225,13 @@ describe('ending and taking off', () => {
     await desk.refresh();
     expect(endsWithAtlas(desk.read())).toEqual({ terminals: 0, holdsWords: true });
   });
+});
+
+it('leaves Continue to the stage only where that shows it: not beside a plain terminal in front', () => {
+  const [agent, shell] = [{ id: 'a', kind: 'claude', isRunning: false, agent: null }, { id: 's', kind: 'shell', isRunning: true, agent: null }] as const;
+  const ended: StartedTask = { ...startedTask, canContinue: true, terminals: [agent, shell] };
+  expect(stageContinues(ended, { [ended.id]: 'a' })).toBe(true);
+  expect(stageContinues(ended, { [ended.id]: 's' })).toBe(false);
+  expect(stageContinues({ ...ended, terminals: [] }, {})).toBe(true);
+  expect(stageContinues({ ...ended, canContinue: false }, {})).toBe(false);
 });

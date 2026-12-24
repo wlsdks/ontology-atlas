@@ -48,6 +48,12 @@ it('shows the branch it makes, and in its options where that begins, stands and 
   expect(onEdit).toHaveBeenLastCalledWith({ branch: 'login', refusal: null });
 });
 
+it('writes the home folder as ~ and ends a line of the folder only after a slash', () => {
+  draw({ areOptionsOpen: true, preview: { ...plannedStart, folder: '/Users/sample/dev/shop-worktrees/fix-login' } });
+  const path = screen.getByTitle('/Users/sample/dev/shop-worktrees/fix-login');
+  expect([...path.children].map(({ textContent }) => textContent)).toEqual(['~/', 'dev/', 'shop-worktrees/', 'fix-login']);
+});
+
 it('says in place of its promise why it cannot start', () => {
   draw({ preview: { ...plannedStart, problem: { is: 'nameTaken', free: 'fix-login-2' } } });
   expect(screen.getByTestId('work-box-start')).toBeDisabled();

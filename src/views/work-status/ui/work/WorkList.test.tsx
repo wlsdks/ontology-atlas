@@ -16,7 +16,7 @@ const atlas: RunningAsk = { kind: 'atlas', waitKey: 's:1', question: { kind: 'co
 const waiting = (number: number, ask: RunningAsk): ListRow => ({ ...sessionOf(number, { group: 'needsYou', state: ask.kind === 'atlas' ? 'asks' : 'waitingApproval', ask } satisfies Partial<RunningAgent>), group: 'needsYou' });
 const taskRow = (session: ListRow | null): WorkRow => ({ kind: 'task', key: startedTask.id, task: startedTask, session });
 
-function drawList(rows: WorkRow[], onAnswerThere = vi.fn()) {
+function drawList(rows: WorkRow[], onAnswerThere = vi.fn(), continuesThere: string | null = null) {
   const monitor = monitorOf();
   const claimFocus = vi.fn(() => true);
   const list = (shown: WorkRow[], inFront: string | null = null) => (
@@ -28,6 +28,7 @@ function drawList(rows: WorkRow[], onAnswerThere = vi.fn()) {
         chosen={null}
         isNewShown={false}
         inFront={inFront}
+        continuesThere={continuesThere}
         state={{ endedAtMs: {}, stopping: new Set(), takenOffAtMs: {} }}
         spellOf={() => ({ doing: 'rests', sinceMs: null })}
         repositoryOf={() => null}
@@ -90,4 +91,20 @@ it('says only where to answer when the question is not known', () => {
   drawList([taskRow(waiting(1, { ...outside, question: null, waitsFor: 'answer' } as RunningAsk))]);
   expect(screen.queryByTestId('running-ask-question')).toBeNull();
   expect(screen.getByTestId('running-ask-answer-there')).toBeVisible();
+});
+
+it('marks what ended unseen and writes its name as strongly as a chosen one, unlike a resting one', () => {
+  const at = (state: RunningAgent['state']) => taskRow({ ...sessionOf(1, { state }), group: 'idle' } as ListRow);
+  const name = () => screen.getByText(startedTask.id).className;
+  const { show } = drawList([at('finished')]);
+  expect(screen.getByTestId('work-task-state').querySelector(':scope > .rounded-full'), 'a dot inside an inline part has no size').not.toBeNull();
+  expect(name()).toContain('--color-text-primary');
+  show([at('idle')]);
+  expect(screen.getByTestId('work-task-state').querySelector('.rounded-full')).toBeNull();
+  expect(name()).toContain('--color-text-secondary');
+});
+
+it.each([[null, 1], [startedTask.id, 0]])('offers Continue in the row only where the stage does not (%s)', (continuesThere, times) => {
+  drawList([{ kind: 'task', key: startedTask.id, task: { ...startedTask, terminals: [], canContinue: true }, session: null }], vi.fn(), continuesThere);
+  expect(screen.queryAllByTestId('work-row-continue')).toHaveLength(times);
 });

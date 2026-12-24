@@ -12,6 +12,7 @@ import { TerminalPane, type OpenTerminal } from '@/widgets/terminal';
 
 import type { SessionHue } from '../../model/monitor-view';
 import { agentTerminalOf, hasEnded, isOpen, shownTerminalOf, type DeskState, type WorkDesk } from '../../model/work/work-desk';
+import { homeShort, WholePath } from '../ask/FolderPath';
 import { HeadQuestion } from './HeadQuestion';
 import { StageStrip } from './StageStrip';
 import { TaskMark } from './TaskMark';
@@ -143,7 +144,7 @@ function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, no
     ) : null;
   const stillRun = state.stillRun[task.id] ?? 0;
 
-  const leftBefore = task.leftBefore.length > 0 && (!isAnswered || ended) ? <StageStrip testId="work-left-before" text={t('leftBefore')} lines={namesOf(task.leftBefore)} /> : null;
+  const leftBefore = task.leftBefore.length > 0 && (!isAnswered || ended) ? <StageStrip testId="work-left-before" text={t('leftBefore')} lines={namesOf(task.leftBefore).map(homeShort)} /> : null;
 
   if (!shown) {
     return (
@@ -190,7 +191,7 @@ function Failed({ task, phase, refused, desk, state, nowMs }: { task: StartedTas
     <div data-testid="work-failed" className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-5 py-10">
       <div className="my-auto grid w-full max-w-170 gap-3 pb-5 text-body leading-body text-[color:var(--color-text-primary)]">
         <p role="alert" className="px-4.5">{refused ?? t(why)}</p>
-        {left.length > 0 ? <p className="break-all px-4.5 font-mono text-[color:var(--color-text-secondary)]">{left.map((part) => <span key={part} className="block">{part}</span>)}</p> : null}
+        {left.length > 0 ? <p className="px-4.5 text-[color:var(--color-text-secondary)]">{left.map((part) => <span key={part} className="block"><WholePath path={part} /></span>)}</p> : null}
         {phase.said.length > 0 ? <pre data-testid="work-failed-said" className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-panel bg-[color:var(--color-panel)] px-4.5 py-3 font-mono text-label leading-label text-[color:var(--color-text-secondary)]">{phase.said.join('\n')}</pre> : null}
         <TaskBox boxKey={task.id} task={task} repositoryPath={task.repository} word={t('again')} presses={0} desk={desk} state={state} nowMs={nowMs} />
       </div>

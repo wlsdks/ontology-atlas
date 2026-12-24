@@ -6,7 +6,7 @@ import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { PageHeaderBar } from '@/shared/ui';
 
 import type { Monitor } from '../../model/monitor-view';
-import { agentTerminalOf, NEW_TASK, shownTerminalOf } from '../../model/work/work-desk';
+import { agentTerminalOf, NEW_TASK, shownTerminalOf, stageContinues } from '../../model/work/work-desk';
 import { MonitorSpeech } from '../bar/MonitorSpeech';
 import { listRowsOf, type ListRow } from '../sessions/list-layout';
 import { workDesk } from './desk';
@@ -115,6 +115,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository }: { moni
         chosen={chosen}
         isNewShown={isShown && chosen === null}
         inFront={isAgentInFront && shown.session?.agent.ask?.kind === 'outside' ? shown.key : null}
+        continuesThere={shown?.kind === 'task' && stageContinues(shown.task, state.shown) ? shown.key : null}
         state={state}
         spellOf={spellOf}
         repositoryOf={repositoryOf}
@@ -151,8 +152,9 @@ export default function WorkScreen({ monitor, notice, chooseRepository }: { moni
           onLeave={() => list.current?.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(shown.key)}"]`)?.focus()}
         />
       ) : isShown ? (
+        // With no task the box has the typing focus on arrival, as from a press; the first press on New then counts as another.
         <section aria-label={t('new')} data-testid="work-new-task" className="flex min-w-0 flex-1 flex-col items-center justify-center bg-[color:var(--color-canvas)] px-5">
-          <TaskBox boxKey={NEW_TASK} repositoryPath={monitor.root} word={t('start')} presses={presses || Number(work.rows.length === 0)} desk={desk} state={state} nowMs={nowMs} />
+          <TaskBox boxKey={NEW_TASK} repositoryPath={monitor.root} word={t('start')} presses={presses > 0 ? presses + 1 : Number(work.rows.length === 0)} desk={desk} state={state} nowMs={nowMs} />
         </section>
       ) : null}
       </div>

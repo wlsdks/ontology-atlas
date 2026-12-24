@@ -128,6 +128,11 @@ export function endsWithAtlas({ tasks, boxes }: DeskState): { terminals: number;
 /** The agent was started and none runs any more. */
 export const hasEnded = ({ phase, terminals }: StartedTask): boolean => phase.is === 'ready' && !terminals.some(runsAgent);
 
+/** Whether the task's own stage offers Continue: under what its agent last showed, or where no terminal is left. */
+export function stageContinues(task: StartedTask, shown: DeskState['shown']): boolean {
+  return hasEnded(task) && task.canContinue && shownTerminalOf(task, shown)?.kind !== 'shell';
+}
+
 /**
  * The started tasks and their terminals as this page holds them. It lives beside the page, so leaving the
  * screen ends and forgets nothing: every listed terminal stays open and read, shown or not.

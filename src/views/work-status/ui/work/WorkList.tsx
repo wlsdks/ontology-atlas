@@ -28,6 +28,8 @@ export interface WorkListProps {
   isNewShown: boolean;
   /** The task whose agent's terminal is in front. */
   inFront: string | null;
+  /** The task whose stage offers Continue itself. */
+  continuesThere: string | null;
   state: Pick<DeskState, 'endedAtMs' | 'stopping' | 'takenOffAtMs'>;
   spellOf: (row: WorkRow) => TaskSpell;
   repositoryOf: (row: WorkRow) => string | null;
@@ -47,7 +49,7 @@ export interface WorkListProps {
 }
 
 /** The tasks, who waits first; then the agents started elsewhere, folded, and this computer. */
-export function WorkList({ monitor, list, chosen, isNewShown, inFront, state, spellOf, repositoryOf, nameOf, hueOf, notice, onNew, onChoose, onContinue, onPutBack, onGone, onAnswerThere, onElsewhere, ref }: WorkListProps) {
+export function WorkList({ monitor, list, chosen, isNewShown, inFront, continuesThere, state, spellOf, repositoryOf, nameOf, hueOf, notice, onNew, onChoose, onContinue, onPutBack, onGone, onAnswerThere, onElsewhere, ref }: WorkListProps) {
   const t = useTranslations('workStatus.startWork');
   const { nowMs, activity } = monitor;
   const pane = useRef<HTMLDivElement>(null);
@@ -95,6 +97,7 @@ export function WorkList({ monitor, list, chosen, isNewShown, inFront, state, sp
               isStopping={state.stopping.has(row.key)}
               endedAtMs={state.endedAtMs[row.key] ?? null}
               spell={spellOf(row)}
+              continuesThere={row.key === continuesThere}
               activity={activity.get(row.session?.agent.worktreeId ?? '') ?? null}
               nowMs={nowMs}
               actions={actions}

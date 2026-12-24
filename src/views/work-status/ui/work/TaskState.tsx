@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { cn } from '@/shared/lib/cn';
 import { newestStepOf } from '@/shared/lib/work-status/signals/running-board';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
@@ -13,6 +14,9 @@ import { waitsForPerson } from './work-rows';
 
 const LINE_CLASS = 'flex h-5 min-w-0 items-center gap-2 text-label leading-label tabular-nums text-[color:var(--color-text-secondary)]';
 const Square = () => <svg aria-hidden width="8" height="8" className="flex-none text-[color:var(--color-text-tertiary)]"><rect x="0.6" y="0.6" width="6.8" height="6.8" rx="1.6" fill="none" stroke="currentColor" strokeWidth="1.2" /></svg>;
+
+const Dot = ({ className }: { className?: string }) => <span aria-hidden className={cn('size-2 flex-none rounded-full bg-current', className)} />;
+const Unseen = () => <Dot className="text-[color:var(--color-text-primary)]" />;
 
 function Said({ mark, word, sinceMs, nowMs }: { mark?: ReactNode; word: string; sinceMs: number; nowMs: number }) {
   const { words } = useAge(sinceMs, nowMs);
@@ -63,7 +67,7 @@ function SessionState({ session, workingSinceMs, nowMs }: { session: ListRow; wo
   const sinceMs = workingSinceMs ?? (newest !== null && newest.endedAtMs === null ? newest.startedAtMs : null);
   const finishedAtMs = agent.line.kind === 'finished' ? agent.line.endedAtMs : null;
   if (waitsForPerson(session)) {
-    const dot = <span aria-hidden className="size-2 flex-none rounded-full bg-current" />;
+    const dot = <Dot />;
     const askedAtMs = agent.ask!.sinceMs;
     return (
       <span className="flex min-w-0 items-center gap-2 text-[color:var(--color-status-warning)]">
@@ -83,7 +87,7 @@ function SessionState({ session, workingSinceMs, nowMs }: { session: ListRow; wo
     case 'quiet':
       return agent.lastSignAtMs === null ? null : <Sentence text={(age) => t('row.subagent.quiet', { age })} sinceMs={agent.lastSignAtMs} nowMs={nowMs} />;
     case 'finished':
-      return finishedAtMs === null ? <span className="truncate">{t('group.finished')}</span> : <Sentence mark={<Square />} text={(age) => t('row.finished', { age })} sinceMs={finishedAtMs} nowMs={nowMs} />;
+      return finishedAtMs === null ? <><Unseen /><span className="truncate">{t('group.finished')}</span></> : <Sentence mark={<Unseen />} text={(age) => t('row.finished', { age })} sinceMs={finishedAtMs} nowMs={nowMs} />;
     default:
       return finishedAtMs === null ? <span className="truncate">{t('group.idle')}</span> : <Said word={t('group.idle')} sinceMs={finishedAtMs} nowMs={nowMs} />;
   }

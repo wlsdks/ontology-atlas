@@ -12,7 +12,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { watchDroppedFiles } from '@/widgets/terminal';
 
 import type { StartBox as Box } from '../../model/work/work-desk';
-import { homeShort } from '../ask/FolderPath';
+import { WholePath } from '../ask/FolderPath';
 import { useAge } from '../sessions/use-age';
 import { useRefusalWords } from './use-refusal-words';
 import { FOCUS_CLASS } from './work-classes';
@@ -179,7 +179,7 @@ function Options({ id, would, branch, isNameAtFault, nowMs, onBranch }: { id: st
         />
       </Row>
       <Row name={t('from')}><From from={would.from} nowMs={nowMs} /></Row>
-      <Row name={t('folder')}><span className="break-all font-mono">{homeShort(would.folder)}</span></Row>
+      <Row name={t('folder')}><WholePath path={would.folder} /></Row>
       {would.leftOut === 'ignoredFiles' ? <Row name={t('missing')}>{t('missingWhat')}</Row> : null}
     </dl>
   );
