@@ -76,6 +76,16 @@ export function lockedPackages(text, crate) {
   return [head.trim(), ...[...reached].map(({ block }) => block).sort()].join('\n\n');
 }
 
+/** The files that hold more than one program, so an edit may leave a program as it was. */
+export const SHARED_INPUTS = Object.freeze([MANIFEST, LOCK]);
+
+/** What of an input file reaches `crate`, given as the file's content: all of it, but of the two shared files. */
+export function programPart(name, content, crate) {
+  if (name === MANIFEST) return workspaceManifest(content.toString('utf8'));
+  if (name === LOCK) return lockedPackages(content.toString('utf8'), crate);
+  return content;
+}
+
 const inCheckout = (root, file) => path.relative(root, file).split(path.sep).join('/');
 
 /**
@@ -88,9 +98,7 @@ export function programDigest(root, { crate, files, scripts = [], env = process.
   const settings = TOOLCHAIN.map((name) => path.join(root, name)).filter((file) => existsSync(file));
   const named = [...files, ...settings, ...scripts].map((file) => [inCheckout(root, file), file]);
   for (const [name, file] of named.sort(([left], [right]) => (left < right ? -1 : 1))) {
-    let content = readFileSync(file);
-    if (name === MANIFEST) content = workspaceManifest(content.toString('utf8'));
-    if (name === LOCK) content = lockedPackages(content.toString('utf8'), crate);
+    const content = programPart(name, readFileSync(file), crate);
     digest.update(`${name}\0${createHash('sha256').update(content).digest('hex')}\n`);
   }
   for (const [name, value] of rustFlags(env)) digest.update(`env ${name}\0${value}\n`);
