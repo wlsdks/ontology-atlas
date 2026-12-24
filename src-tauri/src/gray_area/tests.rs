@@ -251,6 +251,57 @@ fn a_picker_rejected_root_never_offers_source_recovery() {
         json!("vault-root-rejected:filesystem-root")
     );
 }
+/// Each reason a check stops for is told apart, so the page never blames a folder that is fine.
+#[test]
+fn a_connection_that_cannot_be_used_says_which_part_of_it_is_wrong() {
+    let f = Fixture::new();
+    let record = f.vault.join(".ontology-atlas/project-sources.json");
+    let sound: Value = serde_json::from_slice(&fs::read(&record).unwrap()).unwrap();
+    let asked = |project: &str| {
+        let vault = f.vault.to_string_lossy().into_owned();
+        preview_gray_area_scope(vault, project.into(), None, None).unwrap_err()
+    };
+    assert_eq!(asked("another"), json!("binding_missing"));
+
+    let mut twice = sound.clone();
+    let binding = sound["bindings"][0].clone();
+    twice["bindings"].as_array_mut().unwrap().push(binding);
+    fs::write(&record, twice.to_string()).unwrap();
+    assert_eq!(asked("project"), json!("binding_ambiguous"));
+
+    fs::write(&record, "{").unwrap();
+    assert_eq!(asked("project"), json!("binding_record_invalid"));
+    fs::write(&record, r#"{"contractVersion":2,"bindings":[]}"#).unwrap();
+    assert_eq!(asked("project"), json!("binding_record_newer"));
+
+    fs::write(&record, sound.to_string()).unwrap();
+    fs::rename(&f.code, f.root.join("moved")).unwrap();
+    assert_eq!(asked("project"), json!("source_missing"));
+
+    fs::remove_file(&record).unwrap();
+    assert_eq!(asked("project"), json!("binding_missing"));
+}
+#[test]
+fn an_ontology_that_cannot_be_hashed_never_blames_the_code_folder() {
+    let f = Fixture::new();
+    let read = || {
+        let vault = f.vault.to_string_lossy().into_owned();
+        let digest = f.basis.binding_digest.clone();
+        read_gray_area_evidence(vault, "project".into(), vec!["node".into()], digest).unwrap_err()
+    };
+    std::os::unix::fs::symlink(f.vault.join("project.md"), f.vault.join("linked.md")).unwrap();
+    assert_eq!(read(), json!("vault_link"));
+    fs::remove_file(f.vault.join("linked.md")).unwrap();
+    git(&f.vault, &["init", "-q"], "2026-12-01T00:00:00Z");
+    assert_eq!(
+        read(),
+        json!("git_unavailable"),
+        "a repository without a commit"
+    );
+    fs::remove_dir_all(f.vault.join(".git")).unwrap();
+    fs::write(f.vault.join("binary.md"), [0xff, 0xfe]).unwrap();
+    assert_eq!(read(), json!("vault_unavailable"));
+}
 #[test]
 fn source_recovery_preserves_the_content_grant_and_binding() {
     let f = Fixture::new();

@@ -68,7 +68,7 @@ page is the shared preview stage (`PreviewStage`, `specimen="workshop"`): a plat
 labelled Sample shows three worktrees, their state and the files each agent is
 changing, then the way forward. Without a connection that is the shared
 **Connect code folder** offer (`useCodeFolderOffer`), whose answer every screen
-reads; for an ungranted folder it names that folder, and choosing it reads again
+reads, and which names or asks for the project as [Harness](harness.md) does; for an ungranted folder it names that folder, and choosing it reads again
 at once.
 
 ## What it reads

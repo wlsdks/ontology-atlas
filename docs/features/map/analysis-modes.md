@@ -32,6 +32,14 @@ refusal. The native re-preview checks the same binding digest and exact canonica
 root; another folder cannot replace the binding. A matching choice returns to
 the preview, and inspection still requires its separate action.
 
+A project without a usable code folder is connected from the panel: the button shows the Git
+repository around the ontology, or opens the picker, connects it to the concept's own project and
+runs the check, so that one press is the agreement to read that folder. If the folder then recorded
+is another one, the panel shows it and waits. Every reason the native check can stop with has its own
+sentence (`src/features/gray-area/model/check-failure.ts`); one that has none is said as unknown and
+blames no folder. A check that failed is not reopened on the way back to the map, and a scope chosen
+from the panel is checked in it over the folder already agreed to.
+
 Two signals are advisory: a production static value reference between
 uniquely mapped concept files absent from the dependency graph; and a cited file
 whose last commit is later than its concept document's and than a person's

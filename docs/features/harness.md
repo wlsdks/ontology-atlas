@@ -73,7 +73,9 @@ repository gets the stage, which connects it in place (`HarnessConnectSource`): 
 shows the shared offer (`useCodeFolderOffer` in `src/features/project-source-binding`, also on Review's
 Merged and Running), which names the Git repository that holds the opened folder and connects it with
 "Use this folder", with "Choose another folder" beside it; with no such repository the one button,
-"Connect code folder", opens the folder picker. The
+"Connect code folder", opens the folder picker. In a map of several projects the button names the
+one it connects, which is the only project whose documents name code (`projectsOfCode`); when
+several do, or none does, the stage asks whose code the folder is, with a button for each project. The
 binding is written to `.ontology-atlas/project-sources.json` and the tabs fill in without leaving
 the page. A failed measurement or write says so on the stage and keeps both buttons. A connected
 folder that is not on the disk any more gets this stage too, its note naming the old path

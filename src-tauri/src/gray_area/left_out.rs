@@ -3,8 +3,7 @@
 //! only reads. So it is run on a private copy without those documents, and its answer names each.
 
 use super::rpc::InputNamespace;
-use super::scope::collect_markdown;
-use crate::vault::read::read_text_without_links;
+use super::scope::{collect_markdown, note_text};
 use confined_files::VaultRoot;
 use ontology_graph::{IdentityFault, compile};
 use serde::Serialize;
@@ -118,7 +117,7 @@ impl ReadableCopy {
             {
                 continue;
             }
-            copy.put(&file, &read_text_without_links(vault, &file)?)?;
+            copy.put(&file, &note_text(vault, &file)?)?;
         }
         Ok(copy)
     }
