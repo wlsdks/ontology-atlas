@@ -316,7 +316,7 @@ fn a_removal_ended_on_the_way_is_unknown() {
     fs::create_dir(&stand_ins).unwrap();
     crate::test_git::stand_in::git_that_never_finishes(&stand_ins, "remove");
     let _installed = crate::test_git::stand_in::install(&stand_ins, Duration::from_secs(3));
-    let became = remove(Some("feat/one"), &seen);
+    let became = remove(&crate::test_git::a_turn(), Some("feat/one"), &seen);
     assert_eq!(became, act_door::Became::Unknown);
     assert!(path.exists());
 }

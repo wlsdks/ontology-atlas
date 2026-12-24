@@ -696,6 +696,20 @@ fn a_turn_is_taken_by_a_command_off_the_async_threads_and_nowhere_else() {
 }
 
 #[test]
+fn nothing_but_a_turn_says_that_it_may_change_a_repository() {
+    let of = |path: &str, text: &str| turns::second_rights(&planted(path, text)).len();
+    let given = "use hardened_git::MayChange; impl MayChange for Turn {}";
+    assert_eq!(of("act_door::turns", given), 0);
+    for refused in [
+        "struct Me; impl hardened_git::MayChange for Me {}",
+        "use hardened_git::*; impl MayChange for Me {}",
+        "use hardened_git::MayChange as Mine; impl Mine for Me {}",
+    ] {
+        assert_eq!(of("started_work::making", refused), 1, "{refused}");
+    }
+}
+
+#[test]
 fn a_process_listed_or_signalled_outside_its_crate_is_named_on_every_system() {
     let of = |path: &str, text: &str| machine_reads::offences(&planted(path, text));
     for (text, rule) in [

@@ -19,7 +19,7 @@ use super::repo::{find_repo_root, require_repo_root};
 use super::repository_commit::GitCommitAnswer;
 use super::repository_commit::running::Doing;
 use super::repository_files::printed;
-use super::runner::git_command;
+use super::runner::check_run;
 use super::turn::{at_once, in_turn, in_turn_until_stopped};
 use crate::coded_error::coded;
 use crate::vault::GrantedVault;
@@ -317,7 +317,7 @@ fn ask(repo_root: &Path) -> Result<GitAbortQuestion, String> {
         _ => return Ok(GitAbortQuestion::SeveralHeads { command }),
     };
     // A repository whose filters Atlas does not start is refused here, before anybody agrees.
-    git_command(repo_root, &abort::ABORT)?;
+    check_run(repo_root, &abort::ABORT)?;
     let mut plan = Plan::read(repo_root, &stopped, merged)?;
     plan.find_room(repo_root);
     if !plan.waits.is_empty() {

@@ -149,6 +149,7 @@ fn every_operation_is_listed_and_named_and_the_app_crate_only_shrinks() {
     offences.extend(module_cycles::offence(&app.now.edges));
     offences.extend(machine_reads::offences(&source.modules));
     offences.extend(turns::offences(&source.modules));
+    offences.extend(turns::second_rights(&source.modules));
     app.now.unowned_reads = machine_reads::unowned_reads(&source.modules);
     app.now.waits = waits::left(&source.modules);
     offences.extend(service_crates::port_name_offences(&source.modules));

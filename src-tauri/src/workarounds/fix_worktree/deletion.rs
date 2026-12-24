@@ -293,11 +293,11 @@ fn delete(folders: &[Aside<'_>]) -> Result<(), FixDeleteFailure> {
 }
 
 /// Only while it still points at the commit that was looked at.
-fn delete_branch(_: &Turn, place: &FixPlace, tip: &str) -> Became<(), ()> {
+fn delete_branch(turn: &Turn, place: &FixPlace, tip: &str) -> Became<(), ()> {
     let reference = format!("refs/heads/{}", place.branch);
     let is_there = || atlas_branches(&place.repo_root).map(|all| all.contains_key(&place.branch));
     let deleted = ["update-ref", "-d", &reference, tip];
-    match changed(&place.repo_root, &deleted, is_there) {
+    match changed(turn, &place.repo_root, &deleted, is_there) {
         Changed::Done | Changed::CannotTell(Ok(false)) => {}
         Changed::NotDone | Changed::CannotTell(Ok(true)) => return Became::NotDone(()),
         Changed::CannotTell(Err(_)) => return Became::Unknown,
@@ -305,6 +305,7 @@ fn delete_branch(_: &Turn, place: &FixPlace, tip: &str) -> Became<(), ()> {
     let section = format!("branch.{}", place.branch);
     // The branch is gone either way.
     let _ = changed(
+        turn,
         &place.repo_root,
         &["config", "--local", "--remove-section", &section],
         || (),

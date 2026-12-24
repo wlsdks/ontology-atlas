@@ -15,6 +15,9 @@ domain = "hosted-sessions"
 doctest = false
 
 [dependencies]
+# Making a folder and a branch waits for its turn, as every change of a repository does.
+act-door = { path = "../act-door" }
+atlas-contract = { path = "../atlas-contract" }
 confined-files = { path = "../confined-files" }
 hardened-git = { path = "../hardened-git" }
 # Which characters are letters, digits and marks, for the branch's name; already in the graph.

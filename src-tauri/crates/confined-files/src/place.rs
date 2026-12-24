@@ -20,10 +20,10 @@ const POINTER_LIMIT: u64 = 64 * 1024;
 ///
 /// It may take two places for one, never one for two: names that differ in case alone are one name,
 /// and a place none of whose folders can be asked for is every place. A link to nothing is a name.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Place(Vec<Reached>);
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct Reached {
     from: Identity,
     /// Folded, from there to the place.

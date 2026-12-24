@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use act_door::{Claim, Turn};
 use confined_files::{is_same_folder, remove_empty_folder};
 use hardened_git::{GitOutput, GitRunError, PersonsWorktree, add_persons_worktree};
 
@@ -14,6 +15,12 @@ use crate::project::{Project, is_something_at};
 
 /// The checkout and the repository's own set-up together.
 pub(crate) const MOST_TIME: Duration = Duration::from_mins(2);
+
+/// What a start of `branch` changes: the repository, and the folder it goes on with alone.
+pub(crate) fn claims(project: &Project, branch: &str) -> [Claim; 2] {
+    let folder = Claim::file(&project.folder_of(branch));
+    [Claim::repository(&project.top), folder]
+}
 
 pub(crate) enum Made {
     /// Git lists the folder, spelled as it says it to everyone.
@@ -28,13 +35,27 @@ pub(crate) enum Made {
     },
 }
 
+impl Made {
+    pub(crate) fn nothing(ended: SetUpEnd, said: Vec<String>) -> Self {
+        Self::NotMade {
+            ended,
+            said,
+            left: Left::default(),
+        }
+    }
+}
+
 /// Makes `branch` at the project's starting point and its folder. `should_stop` is asked while Git
 /// and the hook run.
 ///
 /// An app that dies in here, or whose quit does not wait long enough, leaves what is made by then.
 /// Whoever keeps a line of a task has to write the repository, the branch, the folder and the
 /// starting commit before this call: with them a later run can name it, and tell it from used work.
+///
+/// `turn` holds [`claims`]. The repository is held for the branch alone: the checkout and the hook take
+/// minutes, and from there on nothing is changed but what this start made, its folder and its branch.
 pub(crate) fn make(
+    turn: Turn,
     project: &Project,
     branch: &str,
     most_time: Duration,
@@ -45,7 +66,7 @@ pub(crate) fn make(
     let folder = project.folder_of(branch);
     let beside = folder.parent().unwrap_or(&project.top).to_path_buf();
     let beside_was_there = is_something_at(&beside);
-    let made = make_branch(&git, project, branch);
+    let made = make_branch(&turn, &git, project, branch);
     if !made.as_ref().is_some_and(GitOutput::success) {
         // Without an answer the branch may be there, and may be this start's.
         let is_unsure = made.is_none() && has_branch(&git, branch);
@@ -62,24 +83,28 @@ pub(crate) fn make(
     }
     let heard = Arc::new(Mutex::new(LastLines::default()));
     let listener = Arc::clone(&heard);
-    let ended = add_persons_worktree(PersonsWorktree {
-        repository: &project.top,
-        folder: &folder,
-        branch,
-        timeout: most_time,
-        stop: should_stop,
-        end_group: &|git| {
-            #[cfg(unix)]
-            machine_calls::signal::end_group(git, machine_calls::signal::GROUP_END_WAIT);
-            #[cfg(not(unix))]
-            let _ = git;
+    let turn = turn.keeping_only(&Claim::file(&folder));
+    let ended = add_persons_worktree(
+        &turn,
+        PersonsWorktree {
+            repository: &project.top,
+            folder: &folder,
+            branch,
+            timeout: most_time,
+            stop: should_stop,
+            end_group: &|git| {
+                #[cfg(unix)]
+                machine_calls::signal::end_group(git, machine_calls::signal::GROUP_END_WAIT);
+                #[cfg(not(unix))]
+                let _ = git;
+            },
+            heard: Arc::new(move |bytes| {
+                let mut lines = listener.lock().unwrap_or_else(PoisonError::into_inner);
+                lines.hear(bytes);
+            }),
+            environment: git.environment(),
         },
-        heard: Arc::new(move |bytes| {
-            let mut lines = listener.lock().unwrap_or_else(PoisonError::into_inner);
-            lines.hear(bytes);
-        }),
-        environment: git.environment(),
-    });
+    );
     let said = heard.lock().unwrap_or_else(PoisonError::into_inner).lines();
     let how = match ended {
         Err(GitRunError::TimedOut) => SetUpEnd::TimedOut,
@@ -96,7 +121,7 @@ pub(crate) fn make(
         Err(error) if said.is_empty() && how == SetUpEnd::Failed => vec![error.to_string()],
         _ => said,
     };
-    take_away(&git, project, branch, &folder);
+    take_away(&turn, &git, project, branch, &folder);
     if !beside_was_there {
         let _ = remove_empty_folder(&beside);
     }
@@ -112,17 +137,20 @@ pub(crate) fn make(
 
 /// Git refuses the name when any branch has it by now, so the branch is this start's own from here
 /// on. It follows no other, so a push goes nowhere unasked.
-fn make_branch(git: &Git, project: &Project, branch: &str) -> Option<GitOutput> {
+fn make_branch(turn: &Turn, git: &Git, project: &Project, branch: &str) -> Option<GitOutput> {
     const MUST_NOT_EXIST: &str = "";
     let reason = format!("branch: Created from {}", project.from.name);
-    git.run(&[
-        "update-ref",
-        "-m",
-        &reason,
-        &format!("refs/heads/{branch}"),
-        &project.from.commit,
-        MUST_NOT_EXIST,
-    ])
+    git.change(
+        turn,
+        &[
+            "update-ref",
+            "-m",
+            &reason,
+            &format!("refs/heads/{branch}"),
+            &project.from.commit,
+            MUST_NOT_EXIST,
+        ],
+    )
 }
 
 /// Git lists the folder and has written its files. Its exit code says neither: a hook gives its own.
@@ -134,7 +162,7 @@ fn finished_folder(git: &Git, folder: &Path) -> Option<PathBuf> {
 
 /// What Git left behind itself: its folder where that is empty, and the branch where it still stands
 /// at its first commit and no worktree has it. Nothing here removes a file.
-fn take_away(git: &Git, project: &Project, branch: &str, folder: &Path) {
+fn take_away(turn: &Turn, git: &Git, project: &Project, branch: &str, folder: &Path) {
     let _ = remove_empty_folder(folder);
     let is_in_use = listed_folders(git).is_none_or(|listed| {
         listed
@@ -143,7 +171,10 @@ fn take_away(git: &Git, project: &Project, branch: &str, folder: &Path) {
     });
     if !is_in_use {
         let reference = format!("refs/heads/{branch}");
-        git.run(&["update-ref", "-d", &reference, &project.from.commit]);
+        git.change(
+            turn,
+            &["update-ref", "-d", &reference, &project.from.commit],
+        );
     }
 }
 

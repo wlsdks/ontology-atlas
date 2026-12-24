@@ -74,6 +74,8 @@ const FAMILY: [(&str, &[&str]); 45] = [
             "actor-kit",
             "atlas-contract",
             "confined-files",
+            // A `Turn` is what a Git command that changes a repository asks for.
+            "hardened-git",
             "serde",
             "serde_json",
             "thiserror",
@@ -470,6 +472,8 @@ const FAMILY: [(&str, &[&str]); 45] = [
     (
         "started-work",
         &[
+            "act-door",
+            "atlas-contract",
             "confined-files",
             "hardened-git",
             "icu_properties",

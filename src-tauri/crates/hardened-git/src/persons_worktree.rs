@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 use crate::argv::BASE_HARDENING;
 use crate::environment::git_env;
 use crate::program::git_program;
+use crate::purpose::MayChange;
 use crate::runner::{
     GitInvocation, GitOutput, GitRunError, Heard, Printed, hide_console, watch_over,
 };
@@ -43,7 +44,10 @@ pub struct PersonsWorktree<'a> {
 /// Adds the worktree and runs what the repository runs for a new one. The answer holds only how it
 /// ended, since `heard` was told what it printed; a hook that fails gives its own code though the
 /// worktree is good, so whether there is one is asked of `git worktree list`.
-pub fn add_persons_worktree(new: PersonsWorktree<'_>) -> Result<GitOutput, GitRunError> {
+pub fn add_persons_worktree(
+    _: &impl MayChange,
+    new: PersonsWorktree<'_>,
+) -> Result<GitOutput, GitRunError> {
     let deadline = Instant::now().checked_add(new.timeout);
     let environment = git_env(new.environment, true);
     let mut command = Command::new(git_program(&environment, true));

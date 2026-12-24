@@ -22,6 +22,7 @@ const TOO_LARGE: u64 = 17 * 1024 * 1024;
 fn hardened(cwd: &Path, args: &[&str]) -> Result<GitOutput, GitRunError> {
     let owned: Vec<String> = args.iter().map(ToString::to_string).collect();
     let mut invocation = GitInvocation::new(cwd, &owned);
+    invocation.purpose = support::in_a_turn();
     invocation.environment = Some(isolated_environment());
     invocation.timeout = Duration::from_secs(20);
     run_git(invocation)

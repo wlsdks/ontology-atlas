@@ -1,5 +1,6 @@
 //! I2: who takes a turn of the app. A command does, inside `run_blocking`, since the wait for it
-//! stops its thread; whatever it calls is lent that turn.
+//! stops its thread; whatever it calls is lent that turn. `hardened-git` starts a Git command that
+//! changes a repository for whoever `MayChange` it, and nothing but a `Turn` may say that.
 
 use syn::visit::{self, Visit};
 use syn::{Expr, ExprCall, ItemFn};
@@ -9,6 +10,7 @@ use crate::words;
 
 const OF_THE_APP: &str = "of_the_app";
 const OF_NOBODY: &str = "shared_with_nobody";
+const MAY_CHANGE: &str = "MayChange";
 const DOOR_OF_THE_APP: &str = "ontology_atlas::app_shell::act_door";
 const OFF_THE_ASYNC_THREADS: &str = "run_blocking";
 
@@ -17,6 +19,27 @@ pub fn offences(modules: &[Module]) -> Vec<String> {
         .iter()
         .filter(|module| module.path.split("::").next() != Some("act_door"));
     of_others.flat_map(offences_of).collect()
+}
+
+/// Who else could say of itself that it may change a repository, of every crate but the one that asks.
+pub fn second_rights(modules: &[Module]) -> Vec<String> {
+    let others = modules.iter().filter(|module| {
+        module.path != "act_door::turns" && module.path.split("::").next() != Some("hardened_git")
+    });
+    let names_it = |module: &&Module| {
+        let words = words::of(module);
+        let mut paths = words.paths.iter().chain(&words.renamed);
+        paths.any(|path| path.last().is_some_and(|name| name == MAY_CHANGE))
+    };
+    others
+        .filter(names_it)
+        .map(|module| {
+            format!(
+                "[I2] `{}` names `{MAY_CHANGE}`: take `&act_door::Turn` instead",
+                module.path
+            )
+        })
+        .collect()
 }
 
 fn offences_of(module: &Module) -> Vec<String> {

@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use act_door::{Catalogue, CatalogueBuilder, Dispatched, Door, Turns};
+use act_door::{Catalogue, CatalogueBuilder, Dispatched, Door, Turn, Turns};
 use serde_json::{Value, json};
 use tokio::runtime::{Builder, Runtime};
 use workaround_count::{FixStarted, FixState};
@@ -767,7 +767,7 @@ fn a_start_under_way_is_not_deleted() {
     let branch = made.started(String::new()).branch;
     assert_eq!(fix.scene.state_of(&branch), FixState::Starting);
     assert_eq!(fix.offer_of(&branch), Err("fix-still-changing"));
-    made.fill().unwrap();
+    made.fill(&turn).unwrap();
     made.finish(&turn).unwrap();
     drop(made);
     assert_eq!(fix.scene.state_of(&branch), FixState::Open);
@@ -819,9 +819,9 @@ fn held_by_the_remote(turns: Turns) -> Fix {
     fix
 }
 
-fn prune(repo_root: &Path) {
+fn prune(turn: &Turn, repo_root: &Path) {
     let gone = ["update-ref", "-d", "refs/remotes/origin/held"];
-    crate::git::run_local(repo_root, crate::git::LocalRun::Write, &gone).unwrap();
+    crate::git::run_local(repo_root, crate::git::LocalRun::Write(turn), &gone).unwrap();
 }
 
 #[test]
@@ -838,7 +838,7 @@ fn a_prune_under_way_as_the_question_is_answered_goes_first_and_keeps_the_fix() 
         let (fix, offer) = (&fix, &offer);
         scope.spawn(move || tell.send(fix.pressed(offer)));
         let early = told.recv_timeout(Duration::from_secs(1));
-        prune(&fix.scene.repo);
+        prune(&fetch, &fix.scene.repo);
         drop(fetch);
         assert!(early.is_err(), "it was deleted beside the prune: {early:?}");
         assert_eq!(told.recv().unwrap(), "target-changed");
@@ -878,8 +878,8 @@ fn a_prune_that_begins_after_the_last_look_leaves_every_commit_a_name() {
                     assert!(Instant::now() < until, "the folder was never set aside");
                     std::thread::yield_now();
                 }
-                let _fetch = turns.wait(claims_of(&repo_root, Part::Remote)).unwrap();
-                prune(&repo_root);
+                let fetch = turns.wait(claims_of(&repo_root, Part::Remote)).unwrap();
+                prune(&fetch, &repo_root);
             });
             fix.pressed(&offer)
         });

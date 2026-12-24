@@ -411,9 +411,9 @@ fn a_start_that_cannot_write_its_files_is_taken_back() {
         super::pinned_args(&scene.repo, &made.worktree).unwrap()[0].replace("--git-dir=", "");
     let index_lock = Path::new(&index_lock).join("index.lock");
     fs::write(&index_lock, "").unwrap();
-    assert!(made.fill().is_err());
+    assert!(made.fill(&turn).is_err());
     fs::remove_file(index_lock).unwrap();
-    made.fill().unwrap();
+    made.fill(&turn).unwrap();
     assert_eq!(
         fs::read_to_string(made.worktree.join("a.ts")).unwrap(),
         "one\n"

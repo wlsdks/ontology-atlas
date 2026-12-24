@@ -265,9 +265,9 @@ impl Litter {
     }
 
     /// The turn keeps every start of this Atlas out, whose settings stand before its branch.
-    pub(super) fn clear(&self, _: &Turn, repo_root: &Path) {
+    pub(super) fn clear(&self, turn: &Turn, repo_root: &Path) {
         for branch in &self.unmade {
-            unmark(repo_root, branch);
+            unmark(turn, repo_root, branch);
         }
         self.folders.iter().for_each(|folder| remove_empty(folder));
     }
@@ -295,10 +295,10 @@ pub(super) fn remove_empty(folder: &Path) {
 }
 
 /// A branch that was not made leaves none of its settings.
-pub(super) fn unmark(repo_root: &Path, branch: &str) {
+pub(super) fn unmark(turn: &Turn, repo_root: &Path, branch: &str) {
     let section = format!("branch.{branch}");
     let removal = ["config", "--local", "--remove-section", &section];
-    let _ = git(repo_root, LocalRun::Write, &removal);
+    let _ = git(repo_root, LocalRun::Write(turn), &removal);
 }
 
 pub(super) fn records_of_gone(repo_root: &Path, folder: &Path) -> Result<Vec<PathBuf>, String> {
@@ -320,7 +320,7 @@ pub(super) struct Run {
 
 /// Runs `git` in `cwd` through the app's hardened runner. Only a run that did not finish fails. One
 /// refused over the repository's own settings keeps its code, and the names of the files if any.
-pub(super) fn git(cwd: &Path, kind: LocalRun, args: &[&str]) -> Result<Run, String> {
+pub(super) fn git(cwd: &Path, kind: LocalRun<'_>, args: &[&str]) -> Result<Run, String> {
     let output = crate::git::run_local(cwd, kind, args).map_err(|error| {
         if crate::git::is_refused_by_settings(&error) {
             error
@@ -337,7 +337,7 @@ pub(super) fn git(cwd: &Path, kind: LocalRun, args: &[&str]) -> Result<Run, Stri
 /// Runs `git` and fails with `worktree-failed:<reason>` unless it succeeded.
 pub(super) fn git_ok(
     cwd: &Path,
-    kind: LocalRun,
+    kind: LocalRun<'_>,
     args: &[&str],
     reason: &str,
 ) -> Result<String, String> {

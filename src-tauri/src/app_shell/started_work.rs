@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+use act_door::Turns;
 use serde::Serialize;
 use started_work::{Ask, EndAnswer, Preview, Refusal, Size, StartAnswer, StartedTask, StartedWork};
 use tauri::State;
@@ -59,7 +60,7 @@ pub(crate) async fn started_work_start(
         branch,
         size: Size { cols, rows },
     };
-    run_blocking(move || Ok(work.start(&ask))).await
+    run_blocking(move || Ok(work.start(&Turns::of_the_app(), &ask))).await
 }
 
 #[tauri::command]
@@ -98,7 +99,7 @@ pub(crate) async fn started_work_end(
     task: Uuid,
 ) -> Result<Told<EndAnswer>, String> {
     let work = work.inner().clone();
-    run_blocking(move || Ok(work.end(task).into())).await
+    run_blocking(move || Ok(work.end(&Turns::of_the_app(), task).into())).await
 }
 
 #[tauri::command]

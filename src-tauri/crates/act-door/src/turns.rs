@@ -9,6 +9,7 @@ use std::thread::{self, ThreadId};
 use std::time::{Duration, Instant, SystemTime};
 
 use atlas_contract::DoorCode;
+use hardened_git::MayChange;
 
 use crate::Claim;
 
@@ -62,6 +63,8 @@ pub struct Turn {
     stays: PhantomData<MutexGuard<'static, ()>>,
 }
 
+impl MayChange for Turn {}
+
 impl Drop for Turn {
     fn drop(&mut self) {
         self.turns.leave(self.number());
@@ -87,6 +90,14 @@ impl Turn {
         self.number
             .store(*again.as_ref().unwrap_or(&HOLDS_NOTHING), Ordering::Relaxed);
         (answer, again.map(drop))
+    }
+
+    /// Keeps, of what it claimed, only what meets `kept`, so that others change the rest while a long
+    /// change goes on with what it made itself. It waits for nobody, and a turn that was lent stays as
+    /// it is.
+    pub fn keeping_only(self, kept: &Claim) -> Self {
+        self.turns.keep_only(self.number(), kept);
+        self
     }
 
     pub(crate) fn is_held(&self) -> bool {
@@ -269,6 +280,16 @@ impl Turns {
         drop(line);
         self.0.moved.notify_all();
         claims
+    }
+
+    fn keep_only(&self, number: u64, kept: &Claim) {
+        let mut line = self.line();
+        if let Some(mine) = line.places.iter_mut().find(|it| it.number == number) {
+            let claims = mine.claims.iter().filter(|claim| claim.meets(kept));
+            mine.claims = claims.cloned().collect();
+        }
+        drop(line);
+        self.0.moved.notify_all();
     }
 
     fn line(&self) -> MutexGuard<'_, Line> {
