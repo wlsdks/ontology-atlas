@@ -311,12 +311,12 @@ fn agree_after_fifty_batches(sample: &Path, seed: u32) {
 
 #[test]
 fn after_each_of_fifty_saved_batches_the_app_and_an_agent_answer_from_one_graph() {
-    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../samples/storefront");
+    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../samples/storefront");
     agree_after_fifty_batches(&sample, 0x2026_1217);
 }
 
 #[test]
 fn on_this_repositorys_vault_the_app_and_an_agent_answer_alike_after_fifty_batches() {
-    let vault = Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/ontology");
+    let vault = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../docs/ontology");
     agree_after_fifty_batches(&vault, 0x2026_1218);
 }
