@@ -1679,7 +1679,8 @@ The `docs-vault:build` step is automatic via `predev` and `prebuild` npm hooks. 
 - Cross-locale pivot (LocaleSwitch): the router's `buildLocation` for the same screen with another
   `locale` param, `search` and `hash` carried.
 - Translation key namespaces: one file per namespace per locale,
-  `messages/<locale>/<Namespace>.json` (kept in parity). `pnpm messages:build`
+  `messages/<locale>/<Namespace>.json` (kept in parity), or in the folder of a feature that can leave
+  whole, `src/features/<folder>/messages/<locale>/<id>.json`. `pnpm messages:build`
   composes the ignored `messages/<locale>.json` that tests import; installation, checkout and merge hooks, `predev`, `build`, and
   Vitest's global setup run it.
 

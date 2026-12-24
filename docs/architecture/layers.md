@@ -352,7 +352,8 @@ is imported there and needs none of this; the type check names that line when it
 2. Add its line to `src/features/listed/list.ts`: `export { feature as <id> } from '../<folder>/feature';`.
 3. Start every stored key with `atlas.feature.<id>.`. It takes no line in the scope registry. A key per
    folder of the person, an approval or a draft does not belong there: these keys are cleared.
-4. Name its message files `messages/<locale>/<id>.json`, and add the id to `LAYOUT_NAMESPACES`.
+4. Put its words in `src/features/<folder>/messages/<locale>/<id>.json`, one file for each language. The
+   layout loads them on every screen, by the files that exist; no list names them.
 
 What other code reads of it does not live in it: move that part down to `shared` first. A store of another
 feature that it watches is read the same way, from a small door in `shared` its owner writes to, as
@@ -362,8 +363,7 @@ What a part throws stays inside it: the app and the other features stand, the ap
 Settings says which settings it could not show. A part may be `lazy`. What `feature.ts` itself throws while it
 loads is not caught, so it holds declarations and no work.
 
-**To take one out.** Delete the folder and its line, its message files and its `LAYOUT_NAMESPACES` line; the
-checks name what else is left. Its stored choices stay for 30 days from the first start without it, and
+**To take one out.** Delete the folder and its line; the checks name what else is left. Its stored choices stay for 30 days from the first start without it, and
 return with the feature inside that time (`retired-feature-keys.ts`). To switch it off for a while, do the
 same and revert: knip refuses a folder that is not on the list.
 
