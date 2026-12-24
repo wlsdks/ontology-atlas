@@ -1,3 +1,5 @@
+import { requestsOf } from "./sent-log.mjs";
+
 /**
  * A missing marker is a failure, not a pass: each marker is tested with `!== true`; `?? true` and
  * check-only-if-present are forbidden here.
@@ -141,17 +143,7 @@ export function validateAiSettingsAuditTrail(lines, {
   expectedHost = null,
   slackMs = AI_SETTINGS_AUDIT_CLOCK_SLACK_MS,
 } = {}) {
-  const entries = [];
-  for (const raw of Array.isArray(lines) ? lines : String(lines ?? "").split("\n")) {
-    const text = String(raw ?? "").trim();
-    if (!text) continue;
-    try {
-      const parsed = JSON.parse(text);
-      if (parsed && typeof parsed === "object") entries.push(parsed);
-    } catch {
-    }
-  }
-
+  const entries = requestsOf(lines);
   const floor = Number(since) - Number(slackMs);
   const recent = entries.filter((entry) => {
     if (entry.provider !== "local" || entry.purpose !== "verify") return false;
@@ -160,7 +152,7 @@ export function validateAiSettingsAuditTrail(lines, {
   });
   if (recent.length === 0) {
     return {
-      error: `vault audit log has no local verify entry from this run (${entries.length} line(s) read)`,
+      error: `vault audit log has no local verify entry from this run (${entries.length} request(s) read)`,
       entry: null,
     };
   }
