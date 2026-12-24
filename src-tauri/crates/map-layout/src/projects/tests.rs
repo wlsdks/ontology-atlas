@@ -5,6 +5,7 @@ use super::*;
 use crate::layout_flat_graph;
 
 mod growth;
+mod late;
 #[path = "../../tests/projects_input/made_folder.rs"]
 mod projects_input;
 mod saves;

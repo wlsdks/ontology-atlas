@@ -29,7 +29,7 @@ pub(crate) struct Pair {
 impl Pair {
     /// How far along the unit vector `along` a move that has gone `gone` must go for this pair to
     /// come clear, or `None` when it is clear there. O(1).
-    fn clears_at(&self, along: Point, gone: f64) -> Option<f64> {
+    pub(crate) fn clears_at(&self, along: Point, gone: f64) -> Option<f64> {
         let (dx, dy) = (self.to.x - self.from.x, self.to.y - self.from.y);
         let apart = hypot(dx - along.x * gone, dy - along.y * gone);
         if apart >= self.keep - TOUCH {

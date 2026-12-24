@@ -11,7 +11,7 @@ import { linesCross } from "./names/lit-lines.fixture";
 import { cachedGraphAttention } from "./attention";
 import type { FittedLayout, FlatGraphFrame } from "./flat-graph-shapes";
 import { bowPastHubs, type HubBlock } from "./line-bow";
-import { TITLE_SIDES, domainTitleBlocks, hubBlocksOf, projectBlock, restingCaption } from "./names/titles";
+import { TITLE_SIDES, domainTitleBlocks, hubBlockReachPx, hubBlocksOf, projectBlock, restingCaption } from "./names/titles";
 import { capabilityDiscRadiusPx, drawnGrowth, graphDiscRadiusPx } from "./marks";
 import { admittedNames } from "./names";
 import { stepScale, zoomStep } from "./names/zoom-step";
@@ -52,7 +52,7 @@ function folderOf(projects: Record<string, number[]>, more: { nodes?: MapConcept
 
 function frameOf(model: DialModel): FlatGraphFrame {
   const input = { model, tokens: TOKENS.paint, labels: LABELS, measureText: measure, fontFamily: FACE };
-  return { areaPx: { width: 1300, height: 800 }, titles: domainTitleBlocks(input), compactTitles: domainTitleBlocks(input, "name"), capDiscPx: TOKENS.paint.capDiscMaxPx, hubPx: 0 };
+  return { areaPx: { width: 1300, height: 800 }, titles: domainTitleBlocks(input), compactTitles: domainTitleBlocks(input, "name"), capDiscPx: TOKENS.paint.capDiscMaxPx, hubPx: hubBlockReachPx(input) };
 }
 
 /** One save of the open folder: the model as the map holds it, laid out from the places shown before. */

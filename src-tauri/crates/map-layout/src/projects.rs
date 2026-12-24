@@ -9,7 +9,8 @@
 //! A folder just opened has its scale found as one project's is (`fit.rs`): the grounds are laid out
 //! at a scale, arranged as boxes, and laid out again at the scale that arrangement shows. Cost: at
 //! most `SHAPES + PASSES_MOST + MEMBER_PASSES` layouts of each ground for each set of titles beside
-//! the arranging (`arrange.rs`); a save takes one of each ground already shown.
+//! the arranging (`arrange.rs`); a save takes one of each ground already shown, and at most
+//! `MARK_PASSES` more where it writes a project over domains on the map (`stood.rs`).
 
 mod arrange;
 mod held;
@@ -36,7 +37,7 @@ use crate::{
 use arrange::{
     Arranged, Room, SEATED_MOST, Small, arrange, arrange_small, joined, moved, shown_in,
 };
-use held::{as_shown, beside_the_loose, domain_ids, places_of};
+use held::{as_shown, beside_the_loose, domain_ids, places_of, point_box};
 
 const ORIGIN: Point = Point { x: 0.0, y: 0.0 };
 /// The most domains a project holds close to its mark.
@@ -288,6 +289,28 @@ impl<'a> Grounds<'a> {
     fn title(&self, frame: FitFrame<'_>, domain: &str) -> Title {
         let title = frame.titles.and_then(|titles| titles.get(domain)).copied();
         title.unwrap_or_else(|| fallback_title(self.input.tokens))
+    }
+
+    /// World units per px a map of what `pins` hold shows, its domains named as in `frame`: 1
+    /// without a window. O(pins).
+    fn shown_by(&self, pins: &Pins, frame: FitFrame<'_>) -> f64 {
+        let area = self.input.frame.and_then(|f| f.area_px);
+        let Some((area, places)) = area.zip(round_pins(pins)) else {
+            return 1.0;
+        };
+        let mut shown = 1.0;
+        for _ in 0..PASSES_MOST {
+            let named = self.input.model.domains.iter().filter_map(|domain| {
+                let at = *pins.positions.get(&domain.id)?;
+                Some(moved(self.title_box(frame, &domain.id, shown), at))
+            });
+            let next = shown_in(area, named.fold(places, joined));
+            if next <= shown {
+                break;
+            }
+            shown = next;
+        }
+        shown
     }
 
     /// A domain's title about its centre, in world units.
@@ -985,16 +1008,31 @@ fn side_by_side(grounds: &Grounds<'_>, frame: FitFrame<'_>) -> Option<Pass> {
     })
 }
 
+/// The box round every place `pins` hold. O(pins).
+fn round_pins(pins: &Pins) -> Option<Bounds> {
+    let places = pins.positions.values();
+    places.map(|&at| point_box(at)).reduce(joined)
+}
+
+/// Whether the middle, where the only project of a folder stands, lies among what `pins` hold with
+/// room for its mark and lines at the size a map of them shows. O(pins).
+fn middle_is_free(input: &LayoutInput<'_>, pins: &Pins) -> bool {
+    let Some(b) = round_pins(pins) else {
+        return true;
+    };
+    let frame = FitFrame::of(input.frame);
+    let shown = frame.area.map_or(1.0, |area| shown_in(area, b).max(1.0));
+    let clear = input.tokens.hub_clearance.max(frame.hub_px * shown);
+    let among = b.min_x <= 0.0 && b.max_x >= 0.0 && b.min_y <= 0.0 && b.max_y >= 0.0;
+    among && (pins.positions.values()).all(|at| hypot(at.x, at.y) >= clear)
+}
+
 /// Whether the folder is laid out here: it holds several projects, or a session showed its one
 /// project, or a domain of a folder without any. A first project written after its domains is too
-/// where one of them, laid out round no mark, stands in the middle its mark would take.
+/// unless they left the middle its mark takes free.
 pub(crate) fn stands_beside(input: &LayoutInput<'_>) -> bool {
-    let clearance = input.tokens.hub_clearance;
     let shown = |pins: &Pins| match &input.model.project_id {
-        Some(project) => {
-            pins.positions.contains_key(project)
-                || (pins.positions.values()).any(|at| hypot(at.x, at.y) < clearance)
-        }
+        Some(project) => pins.positions.contains_key(project) || !middle_is_free(input, pins),
         None => (input.model.domains.iter()).any(|d| pins.positions.contains_key(&d.id)),
     };
     !input.model.grounds.is_empty() || input.pins.is_some_and(shown)

@@ -202,7 +202,11 @@ ground, so whose a domain is reads from where it stands:
   for its name at one size, worked out from what the folder holds and the window and never from how
   wide the map stands, so a map written one save at a time stays about as large as the folder opens,
   or smaller (`projects/reserve.rs`). A project written over domains already on
-  the map gets its mark in the clear place nearest to their middle, and a domain that changes project
+  the map gets its mark in the nearest place to their middle that is clear of every disc and name at
+  the size the whole map draws them. Where a place clear of the names is more than 96 px farther than
+  one clear of the discs, the mark takes the nearer and its name stands on another side of it or
+  waits for the zoom; were no way out of its domains clear, it would stand above the whole map. A
+  domain that changes project
   stays where it is: the line to its mark says whose it is until the folder is opened again, which
   arranges it. A capability that changes domain goes to its new one. A project taken out fades where
   it stood. The room a removed concept leaves stays empty until the folder is opened again, when
@@ -211,7 +215,9 @@ ground, so whose a domain is reads from where it stands:
 - **What may overlap then.** Names keep their size on screen, so when a save makes the open map
   show smaller, fewer of them have a clear place, and the channel between two projects looks
   narrower; the names left out come back with the zoom. A capability that gains many elements can reach into its neighbour's fan.
-  No disc of one project covers another's, and what is new never lands on a mark. Marks keep their
+  No disc of one project covers another's, and what is new never lands on a project's mark. In a
+  large folder a new capability can touch its own domain's disc or a neighbour's capability, as in a
+  folder just opened. Marks keep their
   size on screen too: in a folder written one whole domain at a time, the domains placed first stand
   close for the map it becomes, and from about 30 domains (20 in a small window with the chat open)
   their discs overlap some of their own capabilities, and can touch the project's mark, in the

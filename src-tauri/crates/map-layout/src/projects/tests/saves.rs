@@ -5,10 +5,10 @@ use super::*;
 use crate::{Capability, Domain, FittedScales};
 
 /// The next of a fixed run of numbers under `most`.
-struct Lot(u64);
+pub(super) struct Lot(pub(super) u64);
 
 impl Lot {
-    fn under(&mut self, most: usize) -> usize {
+    pub(super) fn under(&mut self, most: usize) -> usize {
         self.0 = (self.0)
             .wrapping_mul(6_364_136_223_846_793_005)
             .wrapping_add(1_442_695_040_888_963_407);
