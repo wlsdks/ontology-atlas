@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { commandShownOf, permissionScope, permissionShapeOf, proposedChangesOf, spelledOut, titleIsCommand } from '@/features/acp-session';
+import { commandShownOf, permissionScope, permissionShapeOf, proposedEditOf, spelledOut, titleIsCommand } from '@/features/acp-session';
 import {
   fieldNameKey,
   ontologyChangeHeadline,
@@ -79,7 +79,7 @@ export function AcpPermissionCard({
   const { intent, serverConsent, targetPaths, statedOnly, locality, command, unstatedFiles } = permissionShapeOf(request, vaultPath ?? null);
   const askedSentence = serverConsent ? request.title : null;
   const commandShown = ontologyWrite ? null : commandShownOf(request);
-  const changes = ontologyWrite ? [] : proposedChangesOf(request);
+  const edit = ontologyWrite ? null : proposedEditOf(request);
   const titleSaysMore = request.title !== null && !(commandShown && titleIsCommand(request.title, request));
   const shownTitle = commandShown && request.title !== null ? spelledOut(request.title) : request.title;
   const scope = permissionScope(request.options);
@@ -267,7 +267,7 @@ export function AcpPermissionCard({
                     {spelledOut(path)}
                   </p>
                 ))}
-                {intent === 'edit' && !ontologyWrite && !unstatedFiles ? <PermissionChange changes={changes} /> : null}
+                {intent === 'edit' && edit && !unstatedFiles ? <PermissionChange edit={edit} namedAbove={targetPaths.length === 1 ? targetPaths[0]! : null} /> : null}
               </div>
             )}
 
@@ -302,7 +302,7 @@ export function AcpPermissionCard({
         </div>
 
         {/* Keeps its line once everything is read, so scrolling to the end moves no answer. */}
-        {(commandShown || changes.length > 0) && (edge.top || edge.bottom || questionEdge.top || questionEdge.bottom) ? (
+        {(commandShown || (edit && edit.changes.length > 0)) && (edge.top || edge.bottom || questionEdge.top || questionEdge.bottom) ? (
           <p
             data-testid="acp-permission-command-goes-on"
             className={cn('shrink-0 text-label leading-label text-[color:var(--color-status-warning)]', !edge.bottom && !questionEdge.bottom && 'invisible')}

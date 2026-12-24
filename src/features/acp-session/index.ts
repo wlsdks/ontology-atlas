@@ -53,7 +53,7 @@ export {
   runningAnswerOf,
   runningResponder,
 } from "./model/permissions/running-answer";
-export { proposedChangesOf, type ProposedChange } from "./model/permissions/proposed-change";
+export { proposedEditOf, type ProposedChange, type ProposedEdit } from "./model/permissions/proposed-change";
 export { commandShownOf, otherArgumentsOf, spelledOut, titleIsCommand, type ShownPart } from "./model/permissions/command-shown";
 export { atlasToolMode } from "./model/permissions/atlas-tool-policy";
 export { organizationPathOf, problemAdvice } from "./model/permissions/organization-write-judge";
