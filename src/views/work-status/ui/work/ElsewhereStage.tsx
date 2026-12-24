@@ -19,7 +19,7 @@ export function ElsewhereStage({ monitor, session }: { monitor: Monitor; session
   const [pointing] = useState(createFieldPointing);
   const [isScrolled, setIsScrolled] = useState(false);
   const [commitsAsked, setCommitsAsked] = useState(0);
-  const { nowMs, activity, actions, trail, map, sessions } = monitor;
+  const { nowMs, activity, actions, trail, map, sessions, worktrees } = monitor;
   const form: RowForm = { list: LIST_FORM.w, dense: false, air: 0, denseHeight: '', advance };
   const own = activity.get(session.agent.worktreeId ?? '') ?? null;
   const names = new Map(sessions.map((each) => [each.agent.key, each.name]));
@@ -29,7 +29,7 @@ export function ElsewhereStage({ monitor, session }: { monitor: Monitor; session
       <span ref={labelProbe} aria-hidden className={cn(PROBE_CLASS, 'text-label')}>{PROBE}</span>
       <ul style={{ maxWidth: form.list.width }}>
         <SessionRow row={session} form={form} nowMs={nowMs} held={false} open card={false} divider={false} activity={own} actions={actions} onSelect={() => undefined} onSeeCommits={() => setCommitsAsked((times) => times + 1)}>
-          <OpenedSession row={session} form={form} nowMs={nowMs} alone held={false} scrolled={isScrolled} activity={own} trail={trail} pointing={pointing} map={map} sharedWith={session.agent.sharesWith.map((key) => names.get(key) ?? key)} commitsAsked={commitsAsked} />
+          <OpenedSession row={session} form={form} nowMs={nowMs} alone held={false} scrolled={isScrolled} activity={own} worktreePath={worktrees.find((each) => each.id === session.agent.worktreeId)?.path ?? null} trail={trail} pointing={pointing} map={map} sharedWith={session.agent.sharesWith.map((key) => names.get(key) ?? key)} commitsAsked={commitsAsked} />
         </SessionRow>
       </ul>
     </section>
