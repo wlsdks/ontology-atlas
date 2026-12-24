@@ -399,6 +399,82 @@ fn a_large_paste_to_a_program_that_is_not_reading_arrives_whole_and_holds_nobody
 }
 
 #[test]
+fn a_program_beside_the_shell_is_told_wherever_it_runs_and_a_prompt_is_none() {
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        let desk = Desk::with(shell);
+        // A helper that the startup files leave running, and one that each prompt waits for.
+        add_to_startup_files(
+            &desk,
+            "sleep 60 & precmd() { sleep 0.05; }; PROMPT_COMMAND='sleep 0.05'",
+        );
+        desk.program("asks", "#!/bin/bash\necho ask''ing\nread -n 1\n");
+        let (id, screen) = desk.shell();
+        let runs = || desk.terminals.runs_a_program(&id).unwrap();
+        assert_eq!(runs(), Some(false), "{shell}, nothing typed yet");
+        let at_a_prompt = |after: &str| {
+            until(
+                &format!("prompt after {after}"),
+                || runs() == Some(false),
+                || format!("{:?} {}", runs(), screen.text()),
+            );
+            for _ in 0..5 {
+                desk.run(&id, "");
+                // A busy computer may take longer over the helper than the limit of a real close.
+                let runs = desk.terminals.runs_a_program_for(&id, PATIENCE).unwrap();
+                assert_eq!(runs, Some(false), "{shell}, a prompt after {after}");
+            }
+        };
+        at_a_prompt("the start");
+        for (line, stop) in [
+            ("sleep 61", "\u{3}"),
+            ("sleep 61 &", "kill %%\r"),
+            ("x=$(sleep 61)", "\u{3}"),
+            ("rm -f stop; while [ ! -e stop ]; do sleep 0.01; done", ""),
+            ("asks", "k"),
+            ("/bin/bash", "exit\r"),
+        ] {
+            desk.run(&id, line);
+            thread::sleep(Duration::from_millis(400));
+            assert_eq!(runs(), Some(true), "{shell}, {line}: {}", screen.text());
+            fs::write(desk.work().join("stop"), "").unwrap();
+            desk.terminals.write(&id, stop).unwrap();
+            at_a_prompt(line);
+        }
+        desk.run(&id, "sleep 61");
+        thread::sleep(Duration::from_millis(400));
+        desk.terminals.write(&id, "\u{1a}").unwrap();
+        thread::sleep(Duration::from_millis(400));
+        assert_eq!(runs(), Some(true), "{shell}, paused: {}", screen.text());
+        desk.terminals.end(&id).unwrap();
+        assert_eq!(runs(), Some(false), "{shell}, ended");
+    }
+}
+
+#[test]
+fn what_cannot_be_told_from_a_waiting_shell_is_not_called_a_no() {
+    let desk = Desk::with("/bin/zsh");
+    desk.program(
+        "waits",
+        "#!/bin/bash\nstty raw\necho wait''ing\nread -n 1\n",
+    );
+    for (line, shown) in [
+        ("echo beg''un; while :; do :; done", "begun"),
+        ("exec waits", "waiting"),
+    ] {
+        let (id, screen) = desk.shell();
+        desk.run(&id, line);
+        screen.wait_for(shown);
+        assert_eq!(desk.terminals.runs_a_program(&id).unwrap(), None, "{line}");
+        desk.terminals.end(&id).unwrap();
+    }
+    desk.program("claude", "#!/bin/bash\nexit 0\n");
+    let id = desk.open(Program::Claude(first_of("M")));
+    assert_eq!(desk.terminals.runs_a_program(&id).unwrap(), None);
+    let unknown = desk.terminals.runs_a_program("none");
+    assert!(matches!(unknown, Err(Refusal::Unknown)));
+}
+
+#[test]
 fn an_end_takes_the_server_the_terminal_started_with_it() {
     let desk = Desk::with("/bin/zsh");
     let (id, screen) = desk.shell();

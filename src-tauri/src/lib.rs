@@ -505,6 +505,7 @@ pub fn run() {
             app_shell::terminal::terminal_resize,
             app_shell::terminal::terminal_drawn,
             app_shell::terminal::terminal_end,
+            app_shell::terminal::terminal_runs_program,
             app_shell::terminal::terminals_list,
             project_source::access::pick_source_directory,
             agent_files::scan_agent_files,
