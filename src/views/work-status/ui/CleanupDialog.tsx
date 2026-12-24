@@ -227,7 +227,7 @@ export function CleanupDialog({ state, actions }: { state: CleanupState; actions
           </section>
         ) : null}
         {phase === 'done' && state.failure !== null ? <p className={TEXT_SECONDARY} data-testid="cleanup-failed">{failure(state.failure) ?? t('failed')}</p> : null}
-        {phase === 'done' && state.putBack === 'done' ? (
+        {phase === 'done' && state.putBack === 'done' && state.failure === null ? (
           <p className={TEXT_SECONDARY} data-testid="cleanup-put-back-done">{t('putBack.done', { count: putBackCount(state) })}</p>
         ) : null}
         {canPutBack(state) && state.putBack === 'none' ? <p className={TEXT_TERTIARY}>{t('putBack.note')}</p> : null}

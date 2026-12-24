@@ -389,13 +389,15 @@ fn a_put_back_goes_only_once_something_new_is_removed() {
     let first = atlas.removal_of(&repo);
     assert_eq!(atlas.ends(&first), ["nothing"]);
 
-    let path = repo.merged_worktree("feat/second");
+    repo.branch_only("feat/second");
     let second = atlas.removal_of(&repo);
-    fs::write(path.join("after.md"), "new").unwrap();
-    assert_eq!(atlas.ends(&second), ["cleanup-changed"]);
+    let lock = repo.main.join(".git/refs/heads/feat/second.lock");
+    fs::create_dir_all(lock.parent().unwrap()).unwrap();
+    fs::write(&lock, "").unwrap();
+    assert_eq!(atlas.ends(&second), ["cleanup-git-stopped"]);
     assert!(atlas.put_back_of(&first).is_ok());
 
-    fs::remove_file(path.join("after.md")).unwrap();
+    fs::remove_file(&lock).unwrap();
     assert_eq!(atlas.ends(&atlas.removal_of(&repo)), ["nothing"]);
     assert_eq!(
         atlas.put_back_of(&first),
