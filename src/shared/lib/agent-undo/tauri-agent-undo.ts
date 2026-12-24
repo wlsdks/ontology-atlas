@@ -40,6 +40,8 @@ export interface UndoChangedGroup {
   undone: boolean;
   /** An undo of it was cut short: some files may be back and the rest not. Undo again finishes it. */
   undoUnfinished: boolean;
+  /** The agent was at work so long that a save another program made meanwhile may be in here too. */
+  mayHoldOthers: boolean;
   files: UndoChangedFile[];
 }
 
@@ -54,6 +56,8 @@ export interface UndoConversationChanges {
    * by the agent or by anyone else, nobody can tell. No names when the folder could not be read.
    */
   cutShort: { changed: string[] } | null;
+  /** Files that changed during a turn while no tool of it was writing: in no group, and Undo leaves them. */
+  changedByOthers: { turn: number; files: string[] }[];
 }
 
 export interface UndoOutcome {
@@ -108,12 +112,18 @@ export async function isTrackedByUndo(rootPath: string, paths: readonly string[]
   }
 }
 
-export function closeUndoGroupNative(rootPath: string, conversationId: string, turnId: string, joinLatest: boolean): Promise<number> {
-  return ask<number>('agent_undo_close_group', { rootPath, conversationId, turnId, joinLatest });
+/** Since when a tool of the turn may have written. With `atWork` false none had when the folder began to be read, at `sinceMs`. */
+export interface AgentWindow {
+  sinceMs: number;
+  atWork: boolean;
 }
 
-export function endUndoTurnNative(rootPath: string, conversationId: string, turnId: string, joinLatest: boolean): Promise<void> {
-  return ask<void>('agent_undo_end_turn', { rootPath, conversationId, turnId, joinLatest });
+export function closeUndoGroupNative(rootPath: string, conversationId: string, turnId: string, joinLatest: boolean, agent: AgentWindow): Promise<number> {
+  return ask<number>('agent_undo_close_group', { rootPath, conversationId, turnId, joinLatest, agentSinceMs: agent.sinceMs, agentAtWork: agent.atWork });
+}
+
+export function endUndoTurnNative(rootPath: string, conversationId: string, turnId: string, joinLatest: boolean, agent: AgentWindow): Promise<void> {
+  return ask<void>('agent_undo_end_turn', { rootPath, conversationId, turnId, joinLatest, agentSinceMs: agent.sinceMs, agentAtWork: agent.atWork });
 }
 
 /** What the conversation's turns changed; null when there is no app runtime. */

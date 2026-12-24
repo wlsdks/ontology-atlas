@@ -39,7 +39,12 @@ letter case alone is refused for that reason where the disk ignores case. An
 undo that stopped partway says so, and **Finish undo** on that request puts back
 the rest. When Atlas closed during a turn, the conversation says that what no
 write lists cannot be undone here, and names the files that changed without
-saying who changed them. Undo waits while a turn runs. A
+saying who changed them. Undo waits while a turn runs. What another editor saves while the agent is not
+writing is left out of the request's Undo and named under its files. Nobody can
+tell a save made while a long command runs from the command's own, so a request
+that worked longer than a few seconds on its files says that Undo takes such a save
+back too. A write a command left running in the background makes is named as left
+out as well, and one in a request that wrote nothing else is not listed. A
 file changed while a turn runs gets no "changed outside" notice, also when
 another editor changed it: the app cannot tell the two apart. When the copy could not be taken, the conversation says why. For the
 API-key agent this replaces the Git checkpoint checkbox, which never took a

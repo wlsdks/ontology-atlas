@@ -9,7 +9,9 @@ const NEWER_TURN_TEXT: &str = "written in a newer Atlas turn\n";
 fn agent_turn(store: &UndoStore, vault: &Path, conversation: &str, path: &str, text: &str) {
     let turn = store.begin_turn(conversation, false).unwrap().turn_id;
     fs::write(vault.join(path), text).unwrap();
-    store.end_turn(conversation, &turn, false).unwrap();
+    store
+        .end_turn(conversation, &turn, false, AgentWindow::Unknown)
+        .unwrap();
     std::thread::sleep(std::time::Duration::from_millis(5));
 }
 

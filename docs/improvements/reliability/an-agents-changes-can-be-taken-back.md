@@ -34,7 +34,12 @@ Git, refused for the reasons above. One file for each copy took 4.3 s, so many c
 ## What it can miss, and when to go back
 
 Writes outside the folder are not covered. A review on the same day found that a person's save
-during a turn could have been taken back too; such saves are now noted and left out. Copies are kept
+during a turn could have been taken back too; such saves are now noted and left out. Until
+2026-12-24 that held only for saves made in Atlas: another editor's words went with the undo. Now
+the page tells the store when a tool that may write began, the disk's own time of change tells an
+earlier save from the agent's, and the folder is read once more before a write is allowed. A save
+made while a long command runs still cannot be told apart; the list says so before the press.
+Copies are kept
 for 14 days within 1 GiB, and the newest always.
 
 ## Where the idea came from
