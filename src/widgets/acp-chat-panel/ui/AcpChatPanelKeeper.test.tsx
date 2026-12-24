@@ -2,7 +2,9 @@ import { act, cleanup, render } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { folderHolder, keptPanels } from '../model/kept-panels';
+import { folderHolder } from '@/shared/lib/agent-chat/folder-holds';
+
+import { keptPanels } from '../model/kept-panels';
 import { leaveRequests } from '../model/left-request';
 import { AcpChatPanelKeeper } from './AcpChatPanelKeeper';
 

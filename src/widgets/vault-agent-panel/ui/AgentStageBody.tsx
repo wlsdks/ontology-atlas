@@ -6,6 +6,7 @@ import type { FirstWordsChip } from '@/features/vault-agent';
 import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { SENT_LOG_RELATIVE_PATH } from '@/shared/lib/llm-connection/sent-log';
 import { Button } from '@/shared/ui';
+import { FolderBusyState } from '@/shared/ui/agent-dock/folder-busy-state';
 
 import { approvalOutcome } from '../model/approval-outcome';
 import type { ConceptName } from '../model/concept-names';
@@ -105,10 +106,10 @@ export function AgentStageBody({
       );
     case 'chat': {
       const writesWait = agent.approval?.status === 'pending' || agent.approval?.status === 'applying';
-      const buildAgain = build?.unfinished && build.code === 'connected' && !agent.running && !writesWait ? build : null;
+      const buildAgain = build?.unfinished && build.code === 'connected' && !agent.running && !writesWait && !agent.folderBusy ? build : null;
       return (
         <>
-          {agent.turns.length === 0 ? (
+          {agent.turns.length === 0 && agent.folderBusy ? null : agent.turns.length === 0 ? (
             <AgentEmptyStage chips={firstWordsChips} build={build} onPrefill={onPrefill} />
           ) : (
             <>
@@ -125,6 +126,7 @@ export function AgentStageBody({
             {buildAgain ? <BuildFromCode build={buildAgain} /> : null}
             </>
           )}
+          {agent.folderBusy ? <FolderBusyState waiting={agent.folderBusy.waiting} onStop={agent.folderBusy.stop} /> : null}
           {agent.approval ? (
             <AgentToolApprovalCard
               approval={agent.approval}

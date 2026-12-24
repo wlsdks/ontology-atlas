@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AcpTurnStart } from '@/features/acp-session';
 
-import { awayProps, folderHolder, keptAwayRuntimeId, keptPanels } from './kept-panels';
+import { folderHolder } from '@/shared/lib/agent-chat/folder-holds';
+
+import { awayProps, keptAwayRuntimeId, keptPanels } from './kept-panels';
 import type { AcpChatPanelProps } from '../ui/chat-panel/chat-panel-props';
 
 const props = (vaultRoot: string, extra: Partial<AcpChatPanelProps> = {}): AcpChatPanelProps => ({
