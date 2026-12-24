@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: process
 date: 2026-12-25
-result: "estimated from 15 pull request heads: 147 s of machine time less for each; not measured after the change"
+result: "estimated from 15 pull request heads: 159 s of machine time less for each; not measured after the change"
 ---
 
 # A pull request builds its helper program once and copies less history
@@ -26,6 +26,8 @@ planning job was building at the same moment. The test machines also copied the 
   with, in one request. Git fetches any other old content when something asks for it, so an answer is
   complete or an error, never shorter.
 - The formatting job copies the Rust folder alone.
+- A stored helper program is found by a key made from all it is built from. The settings of our
+  development builds were in that key, though no stored program uses them, so they no longer are.
 
 The parts are `.github/workflows/checks.yml` and `scripts/ci/run-ci-lane.mjs`.
 
@@ -38,9 +40,12 @@ and took 11 s; the middle rows use that figure.
 |---|---|---|
 | The job for the notes | 112 | 2 |
 | Copying the repository to the test machines (28 for 15 heads) | 56 | 21 |
-| Fetching the files compared with | 0 | 2 |
+| Fetching the files compared with, and the old ones one test reads | 0 | 5 |
 | Copying for the formatting job | 6 | 2 |
-| **All** | **174** | **27** |
+| One of five builds of the helper programs, for a development setting | 15 | 0 |
+| **All** | **189** | **30** |
+
+The other four pull requests that built the programs had changed their code.
 
 ## What we compared it with
 

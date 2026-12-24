@@ -342,7 +342,7 @@ The plan job makes each Rust program the tests start (the MCP program, and `site
 layout) ready, building it on a cache miss, and hands both to the machines as one artifact. The machines
 start after it (`needs`), so none holds a runner while a build waits for one. A program is cached
 under a digest of what reaches it (`scripts/ci/program-inputs.mjs`): its crates' sources,
-the locked packages it links, the workspace's build settings, the Rust flags the job sets and the compiler, not the
+the locked packages it links, the workspace's build settings but its development profiles, the Rust flags the job sets and the compiler, not the
 app's version or the app's own dependencies. `main`'s hourly run saves the program and the Rust build
 cache every pull request reads; until it does, a pull request on top of a merge that changed a program
 builds that program itself, about 2.5 minutes. A pull request that changes a program keeps its own build for its
