@@ -224,9 +224,10 @@ export default defineConfig((env) => mergeConfig(viteConfig(env), {
     /*
      * A hang detector, not a budget: the 5,000 ms default has no headroom on starved runners. One value
      * for every invocation including CI; no test narrows it, and product timing claims belong in a
-     * measured budget (`.claude/rules/testing.md`).
+     * measured budget (`.claude/rules/testing.md`). Passes started at once share the cores, so
+     * `pnpm tests:repeat-changed` stretches it by their number.
      */
-    testTimeout: 30_000,
+    testTimeout: 30_000 * (Number(process.env.ATLAS_PASSES_AT_ONCE) || 1),
     // `--shard` splits by measured seconds (`scripts/data/vitest-file-durations.json`), not count.
     sequence: { sequencer: DurationShardSequencer },
     // CI sets the file to collect per-file costs for the next rebalance (`pnpm unit:durations`).
