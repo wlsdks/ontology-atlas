@@ -718,6 +718,19 @@ describe('the clock, the lock and the folder', () => {
     expect(lines().map((line) => [line.roundId, line.outcome, line.trigger])).toEqual([['check', 'held', 'catch-up']]);
   });
 
+  it('runs the due schedules beside one of a kind it does not know', async () => {
+    const mark = at('mark', { kind: 'consistency', onStale: 'mark' });
+    const newer = { id: 'n', name: 'Nightly tidy', kind: 'tidy', enabled: true, nextDueAt: '2026-09-28T06:00:00.000Z' };
+    h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [newer, mark] }));
+    allowHere(mark);
+    const { result } = renderHook(() => useRoundsRunner(), { wrapper });
+    await settle();
+    await advance(2_100);
+    expect(lines().map((line) => line.roundId)).toEqual(['mark']);
+    expect(result.current.state?.newer).toEqual([newer]);
+    expect(JSON.parse(store().text()!).rounds).toContainEqual(newer);
+  });
+
   it('holds a due round that may ask an agent until the sign-in check has answered, and runs the others', async () => {
     const review = at('r', { nextDueAt: '2026-09-28T02:00:00.000Z' });
     const redraft = at('redraft', { kind: 'consistency', onStale: 'redraft' });

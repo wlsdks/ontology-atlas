@@ -7,6 +7,7 @@ const ROUND_STORE_VERSION = 1 as const;
 
 const ROUND_KINDS = ['consistency', 'service', 'ontology', 'recheck'] as const;
 export type RoundKind = (typeof ROUND_KINDS)[number];
+const KNOWN_KINDS: readonly unknown[] = [...ROUND_KINDS, 'mapCheck' satisfies MapCheckSchedule['kind']];
 
 /** The Ontology lane's kinds: a read-only check, a recheck that commits its marks, and the map check. */
 export function isOntologyRoundKind(kind: ScheduleRecord['kind'] | undefined): boolean {
@@ -96,6 +97,8 @@ export type ScheduleRecord = RoundRecord | MapCheckSchedule;
 export interface RoundState<Schedule extends ScheduleRecord = RoundRecord> {
   v: typeof ROUND_STORE_VERSION;
   rounds: Schedule[];
+  /** Records of `rounds.json` whose kind only a newer Atlas knows: never run here, and saved back as they were read. */
+  newer?: readonly unknown[];
   /** When the window last went hidden, moved into `lastAway` on return. */
   awayFrom?: string;
   /** The last completed absence, spanned by "since you left". */
@@ -387,9 +390,14 @@ const MAX_MAP_CHECK_ID = 200;
 /** `.ontology-atlas/map-check-schedule.json`: the same shape as `rounds.json`, holding map checks only. */
 export function parseMapCheckState(text: string | null): RoundStateParse<MapCheckSchedule> {
   const parsed = parseScheduleState<MapCheckSchedule>(text, ['mapCheck']);
-  return parsed.state.rounds.some((schedule) => schedule.id.length > MAX_MAP_CHECK_ID)
+  return parsed.state.newer || parsed.state.rounds.some((schedule) => schedule.id.length > MAX_MAP_CHECK_ID)
     ? { status: 'malformed', state: emptyRoundState() }
     : parsed;
+}
+
+function isOfNewerKind(value: unknown): boolean {
+  const kind = asRecord(value)?.kind;
+  return typeof kind === 'string' && !KNOWN_KINDS.includes(kind);
 }
 
 function parseScheduleState<Schedule extends ScheduleRecord>(
@@ -408,12 +416,15 @@ function parseScheduleState<Schedule extends ScheduleRecord>(
     return { status: 'malformed', state: emptyRoundState() };
   }
   const rounds: Schedule[] = [];
+  const newer: unknown[] = [];
   for (const entry of record.rounds) {
     const round = readSchedule(entry, kinds);
-    if (!round) return { status: 'malformed', state: emptyRoundState() };
-    rounds.push(round);
+    if (round) rounds.push(round);
+    else if (isOfNewerKind(entry)) newer.push(entry);
+    else return { status: 'malformed', state: emptyRoundState() };
   }
   const state: RoundState<Schedule> = { v: ROUND_STORE_VERSION, rounds };
+  if (newer.length > 0) state.newer = newer;
   if (typeof record.awayFrom === 'string') state.awayFrom = record.awayFrom;
   const away = asRecord(record.lastAway);
   if (away && typeof away.from === 'string' && typeof away.to === 'string') {
@@ -423,7 +434,7 @@ function parseScheduleState<Schedule extends ScheduleRecord>(
 }
 
 export function serializeRoundState(state: RoundState<ScheduleRecord>): string {
-  const out: RoundState<ScheduleRecord> = { v: ROUND_STORE_VERSION, rounds: state.rounds };
+  const out: Record<string, unknown> = { v: ROUND_STORE_VERSION, rounds: [...state.rounds, ...(state.newer ?? [])] };
   if (state.awayFrom) out.awayFrom = state.awayFrom;
   if (state.lastAway) out.lastAway = state.lastAway;
   return JSON.stringify(out, null, 2) + '\n';

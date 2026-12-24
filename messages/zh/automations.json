@@ -65,6 +65,7 @@
   "resume": "恢复",
   "historyTitle": "运行历史",
   "noRuns": "还没有运行过。",
+  "schedulesNewer": "此文件夹中有 {count} 个计划由较新的 Atlas 创建，此 Atlas 无法显示或运行。其他计划不受影响。",
   "historyNewer": "此文件夹的运行记录中有 {count} 行由较新的 Atlas 写入，此 Atlas 无法显示。",
   "historyDamaged": "此文件夹的运行记录中有 {count} 行已损坏或不完整，因此这里可能缺少某次运行。打开 .ontology-atlas/rounds-ledger.jsonl 可查看剩余内容。",
   "runsUnread": "没能读取运行记录。文件可能太大，或 Atlas 没有读取此文件夹的权限。",

@@ -81,6 +81,8 @@ file is written, and it moves back if the save fails. A pass checks the allowanc
 before its agent turn, and does not start the turn for a version this Mac no longer allows.
 
 A missing schedule file is a valid empty collection and offers the rows of an empty lane.
+A schedule in `rounds.json` of a kind only a newer Atlas knows is neither shown nor run: the others run,
+every save keeps its record as it was, and both tabs say how many such schedules the folder holds.
 Unreadable or malformed files remain protected from overwrite; when Atlas cannot read
 `.ontology-atlas/rounds.json`, as after the folder moved, the screen names that file and asks
 to check the folder is where Atlas opened it, instead of asking for the file to be fixed.
