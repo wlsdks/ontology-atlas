@@ -279,7 +279,9 @@
     "openFolder": "Open this folder in Atlas to answer",
     "answerIn": "Answer in {tool} in {terminal}",
     "answerWhere": "Answer in {tool}",
-    "pushConsequence": "Only the {commits, plural, one {# commit goes} other {# commits go}} up. {files, plural, one {# uncommitted file stays} other {# uncommitted files stay}}."
+    "pushConsequence": "Only the {commits, plural, one {# commit goes} other {# commits go}} up. {files, plural, one {# uncommitted file stays} other {# uncommitted files stay}}.",
+    "commandGoesOn": "The command goes on. Read all of it there before you answer.",
+    "changeFile": "Wants to change {file}"
   },
   "terminal": {
     "terminal": "Terminal",

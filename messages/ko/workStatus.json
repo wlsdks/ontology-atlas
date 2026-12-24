@@ -279,7 +279,9 @@
     "openFolder": "Atlas에서 이 폴더를 열고 답해요",
     "answerIn": "{terminal}의 {tool}에서 답해요",
     "answerWhere": "{tool}에서 답해요",
-    "pushConsequence": "커밋 {commits}개만 올라가요. 커밋 안 한 파일 {files}개는 남아요"
+    "pushConsequence": "커밋 {commits}개만 올라가요. 커밋 안 한 파일 {files}개는 남아요",
+    "commandGoesOn": "명령이 더 이어져요. 답하기 전에 거기서 끝까지 읽어 보세요.",
+    "changeFile": "{file} 파일을 바꾸려고 해요"
   },
   "terminal": {
     "terminal": "터미널",

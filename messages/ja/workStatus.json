@@ -279,7 +279,9 @@
     "openFolder": "Atlasでこのフォルダーを開いて返答します",
     "answerIn": "{terminal}の{tool}で返答します",
     "answerWhere": "{tool}で返答します",
-    "pushConsequence": "コミット{commits}件だけが上がります。コミットしていないファイル{files}件は残ります"
+    "pushConsequence": "コミット{commits}件だけが上がります。コミットしていないファイル{files}件は残ります",
+    "commandGoesOn": "コマンドはまだ続きます。答える前に、そこで最後まで読んでください。",
+    "changeFile": "{file} を変更しようとしています"
   },
   "terminal": {
     "terminal": "ターミナル",

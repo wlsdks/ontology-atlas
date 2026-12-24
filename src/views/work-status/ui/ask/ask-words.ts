@@ -1,6 +1,7 @@
 import { useTranslations } from 'use-intl';
 
 import type { RunningAsk } from '@/shared/lib/work-status/signals/running-board';
+import type { StepLine } from '@/shared/lib/work-status/tauri-work-status';
 
 import type { AskAnswer } from '../../model/monitor-view';
 
@@ -9,6 +10,19 @@ export type OutsideAsk = Extract<RunningAsk, { kind: 'outside' }>;
 
 /** What an atlas request asks about besides a command: a path outside the folder, or a card's own target. */
 export const askTarget = (ask: AtlasAsk): string | null => ask.path ?? (ask.question.kind === 'card' ? ask.question.target : null);
+
+const WRITES: ReadonlySet<string> = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
+
+/** The file an outside agent waits to write, by its name; its whole path stands under the question. */
+const writtenFile = (ask: OutsideAsk): string | null => {
+  const step = ask.waitsFor === 'approval' ? ask.step?.step : null;
+  return step && WRITES.has(step.tool) ? (step.line.words[0]?.split('/').at(-1) || null) : null;
+};
+
+const oneSpaced = (text: string) => text.split(/\s+/).filter(Boolean).join(' ');
+
+/** Whether a command goes on past the words of its line: a second one after `&&`, a script, a word cut away. */
+export const goesOn = (line: StepLine | null): boolean => line !== null && line.full !== null && oneSpaced(line.words.join(' ')) !== oneSpaced(line.full);
 
 /** Whether an outside agent's request says more than that it waits. */
 export const isQuestionKnown = (ask: RunningAsk): boolean => ask.kind === 'atlas' || Boolean(ask.question || ask.push || ask.step?.step.line.full != null || ask.waitsFor === 'approval');
@@ -27,6 +41,8 @@ export function useAskQuestion(): (ask: RunningAsk) => string {
       if (ask.question) return ask.question;
       if (ask.push) return t('ask.push', ask.push);
       if (ask.step?.step.line.full != null) return card('commandTitle');
+      const file = writtenFile(ask);
+      if (file !== null) return t('ask.changeFile', { file });
       return ask.waitsFor === 'approval' ? card('unknownTarget') : where(ask);
     }
     const { question } = ask;

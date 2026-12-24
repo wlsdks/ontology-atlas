@@ -279,7 +279,9 @@
     "openFolder": "在 Atlas 中打开这个文件夹后回答",
     "answerIn": "在 {terminal} 的 {tool} 中回答",
     "answerWhere": "在 {tool} 中回答",
-    "pushConsequence": "只上传 {commits} 个提交。未提交的 {files} 个文件会留下"
+    "pushConsequence": "只上传 {commits} 个提交。未提交的 {files} 个文件会留下",
+    "commandGoesOn": "命令后面还有内容。请在那里读完再回答。",
+    "changeFile": "想要更改 {file}"
   },
   "terminal": {
     "terminal": "终端",
