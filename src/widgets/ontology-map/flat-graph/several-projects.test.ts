@@ -190,6 +190,28 @@ describe("a project that comes, goes or changes beside the others", () => {
     }
   });
 
+  it("stands a new domain by its project when the project's own list is saved just after the domain's file", () => {
+    const sizes = { shop: [6, 5, 4], ops: [5, 5, 2] };
+    const nodes: MapConcept[] = [{ id: "gift", label: "gift", kind: "domain" }];
+    const edges: MapRelation[] = [{ source: "shop", target: "gift", relationType: "contains" }];
+    open(folderOf(sizes));
+    const atOnce = save(folderOf(sizes, { nodes, edges })).layout.positions.get("gift")!;
+
+    open(folderOf(sizes));
+    const alone = save(folderOf(sizes, { nodes }));
+    const listed = save(folderOf(sizes, { nodes, edges }));
+    // The map drew once more to hold the domain far out, so its scale, and the room a title takes, differ a little.
+    const beside = listed.layout.positions.get("gift")!;
+    expect(Math.hypot(beside.x - atOnce.x, beside.y - atOnce.y)).toBeLessThan(TOKENS.layout.domainClearance);
+    expect(movedIn(alone.layout, listed.layout, (id) => id !== "gift")).toEqual([]);
+
+    open(folderOf(sizes));
+    save(folderOf(sizes, { nodes }));
+    const seen = save(folderOf({ ...sizes, ops: [5, 5, 3] }, { nodes }));
+    const claimed = save(folderOf({ ...sizes, ops: [5, 5, 3] }, { nodes, edges }));
+    expect(movedIn(seen.layout, claimed.layout), "a domain that stayed in no project keeps its place").toEqual([]);
+  });
+
   it("puts a project, a domain and a capability back where they stood when a removal is undone", () => {
     const whole = { shop: [6, 5, 4], ops: [3, 3, 3], desk: [2, 2] };
     for (const [what, less] of [
