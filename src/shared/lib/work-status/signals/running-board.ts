@@ -241,6 +241,17 @@ function rememberedOf(memory: RunningMemory, key: string, startedAtMs: number | 
   return known?.startedAtMs === startedAtMs ? known : null;
 }
 
+/**
+ * What to remember of an agent at work. One that ends leaves the list of programs and the list of
+ * sessions at different reads: its name stands while only its program is listed, and its start,
+ * which tells it from a later program of the same pid, while only its session is.
+ */
+function rememberedAfter(memory: RunningMemory, { key, startedAtMs, name, worktreeId, toolUsesPer20s }: RunningAgent): Remembered {
+  const known = memory.known.get(key);
+  if (known && known.startedAtMs !== null && startedAtMs === null) return known;
+  return { startedAtMs, name: name ?? rememberedOf(memory, key, startedAtMs)?.name ?? null, worktreeId, toolUsesPer20s };
+}
+
 /** What Running remembers between reads, in page memory only. */
 export interface RunningMemory {
   readonly hands: ReadonlyMap<number, HandSigns>;
@@ -874,8 +885,7 @@ export function runningBoardOf(input: RunningBoardInput, memory: RunningMemory):
       nextArrival,
       known: new Map([
         ...[...memory.known].filter(([key]) => told.has(key)),
-        // The list of sessions lets go of one that ended before the list of programs does.
-        ...built.map(({ key, startedAtMs, name, worktreeId, toolUsesPer20s }) => [key, { startedAtMs, name: name ?? rememberedOf(memory, key, startedAtMs)?.name ?? null, worktreeId, toolUsesPer20s }] as const),
+        ...built.map(agent => [agent.key, rememberedAfter(memory, agent)] as const),
       ]),
     },
   };

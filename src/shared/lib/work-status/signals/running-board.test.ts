@@ -275,6 +275,15 @@ describe('an agent that left', () => {
     expect(only({ worktrees: [worktree('a', { agentProcesses: [claude(1)], leftAgents: [left(1, { startedAt: 1 })] })], activity: files() }).state).toBe('working');
   });
 
+  it('keeps its name when the list of programs lets go of it before the list of sessions does', () => {
+    const named = [session(1, 'a', [], { name: 'NAMED' })];
+    const atWork = boardOf({ worktrees: working, activity: files(), sessions: named });
+    const between = boardOf({ worktrees: [worktree('a')], activity: files(), sessions: named }, atWork.memory);
+    expect(only({ worktrees: gone(), activity: files() }, between.memory).name).toBe('NAMED');
+    const another = gone({ startedAt: 1 });
+    expect(only({ worktrees: another, activity: files() }, between.memory).name).toBeNull();
+  });
+
   it('keeps no name once names go off', () => {
     const named = boardOf({ worktrees: working, activity: files(), sessions: [session(1, 'a', [], { name: 'NAMED' })] });
     const unlisted = boardOf({ worktrees: working, activity: files() }, named.memory);
