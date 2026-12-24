@@ -4,6 +4,9 @@ import { agentTerminalOf, runsAgent, type AgentDoing } from '../../model/work/wo
 import type { Monitor } from '../../model/monitor-view';
 import { listRowsOf, type ListRow } from '../sessions/list-layout';
 
+/** After an agent's end Monitor may still draw what it read before: it asks every 2 seconds, and an answer takes a moment. */
+const READ_BEFORE_END_MS = 4000;
+
 export type WorkRow =
   /** `session` is the task's agent as Monitor reads it, once it does. */
   | { kind: 'task'; key: string; task: StartedTask; session: ListRow | null }
@@ -38,8 +41,9 @@ const waitingSince = ({ session }: WorkRow): number => (waitsForPerson(session) 
 /**
  * The rows of the list: who waits first, the longest wait before the others, then the tasks from the
  * newest start to the oldest, so a row's place says nothing that changes while its agent works.
+ * `endedAtMs` is when each task's agent was seen to end: one that has just ended no longer waits.
  */
-export function workRowsOf(tasks: readonly StartedTask[], { board, sessions, worktrees }: Pick<Monitor, 'board' | 'sessions' | 'worktrees'>): WorkRows {
+export function workRowsOf(tasks: readonly StartedTask[], { board, sessions, worktrees, nowMs }: Pick<Monitor, 'board' | 'sessions' | 'worktrees' | 'nowMs'>, endedAtMs: Readonly<Record<string, number>>): WorkRows {
   const folderOf = new Map(worktrees.map(({ id, path }) => [id, trimSlash(path)]));
   const inFolder = new Map<string, ListRow[]>();
   const listed = listRowsOf(board, sessions);
@@ -52,7 +56,8 @@ export function workRowsOf(tasks: readonly StartedTask[], { board, sessions, wor
     const here = (inFolder.get(trimSlash(task.folder)) ?? []).filter((row) => row.agent.hosted === null && row.agent.tool !== 'atlas');
     here.forEach((row) => ofTask.add(row));
     // The board puts who needs the person first and an ended session last.
-    const session = here.find((row) => row.endedAtMs === null) ?? null;
+    const hasJustEnded = nowMs < (endedAtMs[task.id] ?? -Infinity) + READ_BEFORE_END_MS;
+    const session = hasJustEnded ? null : (here.find((row) => row.endedAtMs === null) ?? null);
     return { kind: 'task', key: task.id, task, session };
   });
   const others = listed.filter((row) => !ofTask.has(row));

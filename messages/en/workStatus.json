@@ -498,10 +498,11 @@
       "deleted": "deleted",
       "none": "No file has changed yet"
     },
+    "leftBefore": "An earlier try to start this could not be cleared away. What is left is below.",
     "fail": {
       "noCommit": "This repository has no commit yet. Make the first one, then start.",
       "folder": "The folder could not be made, and nothing was left behind. Git's reason is below.",
-      "leftover": "The work did not start, and part of it could not be cleared away. It is still in the folder below.",
+      "leftover": "The work did not start, and part of it could not be cleared away. What is left is below.",
       "setup": "The folder is ready, but this repository's own set-up did not finish. Its last lines are below.",
       "agent": "Claude Code was not found in your shell. The folder and the branch are ready.",
       "shell": "Your shell did not start. The folder and the branch are ready.",

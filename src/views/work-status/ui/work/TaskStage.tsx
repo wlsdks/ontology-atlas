@@ -5,7 +5,7 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
-import type { StartedTask, TaskTerminal } from '@/shared/lib/started-work/started-work-link';
+import type { LeftBehind, StartedTask, TaskTerminal } from '@/shared/lib/started-work/started-work-link';
 import { Button, IconButton, TabBar } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { TerminalPane, type OpenTerminal } from '@/widgets/terminal';
@@ -143,12 +143,17 @@ function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, no
     ) : null;
   const stillRun = state.stillRun[task.id] ?? 0;
 
+  const leftBefore = task.leftBefore.length > 0 && (!isAnswered || ended) ? <StageStrip testId="work-left-before" text={t('leftBefore')} lines={namesOf(task.leftBefore)} /> : null;
+
   if (!shown) {
     return (
+      <>
+      {leftBefore}
       <div className="grid flex-1 place-content-center justify-items-center gap-3 p-5 text-center text-body leading-body text-[color:var(--color-text-secondary)]">
         <p>{refused ?? t('ended')}</p>
         {again(t('continue'))}
       </div>
+      </>
     );
   }
   const onKeyDownCapture = (event: KeyboardEvent) => {
@@ -157,6 +162,7 @@ function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, no
   return (
     <>
       {task.conversationNotFound ? <StageStrip testId="work-not-found" text={t(task.unsent ? 'notFoundUnsent' : 'notFound')} lines={task.unsent ? [task.unsent] : undefined} action={task.unsent ? <CopyWords text={task.unsent} /> : undefined} /> : null}
+      {leftBefore}
       {task.setUp && !isAnswered ? <StageStrip testId="work-set-up" text={t('fail.setup')} lines={task.setUp.said} /> : null}
       {shown.agent && (shown.agent.is === 'starting' || shown.agent.is === 'running') && !isAnswered ? <StageStrip testId="work-trust" text={t('trust')} /> : null}
       {/* Enter is only noticed on its way to the terminal, which takes it itself. */}
@@ -172,10 +178,13 @@ function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, no
   );
 }
 
+/** Each folder and branch once: two tries of one sentence can leave the same one. */
+const namesOf = (left: readonly LeftBehind[]) => [...new Set(left.flatMap(({ folder, branch }) => [folder, branch]).filter((part) => part !== null))];
+
 /** A start that made nothing: why, what Git said and what is left, over the box with the sentence in it. */
 function Failed({ task, phase, refused, desk, state, nowMs }: { task: StartedTask; phase: Extract<StartedTask['phase'], { is: 'failed' }>; refused: string | null; desk: TaskStageProps['desk']; state: DeskState; nowMs: number }) {
   const t = useTranslations('workStatus.startWork');
-  const left = [phase.left.folder, phase.left.branch].filter((part) => part !== null);
+  const left = namesOf([phase.left, ...task.leftBefore]);
   const why = left.length > 0 ? 'fail.leftover' : phase.ended === 'failed' ? 'fail.folder' : `fail.${phase.ended}` as const;
   return (
     <div data-testid="work-failed" className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-5 py-10">

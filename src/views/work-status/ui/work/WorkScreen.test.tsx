@@ -88,3 +88,20 @@ it('keeps the box a person opened before the first look was done', async () => {
   rerender(at(monitorOf({ reading: false })));
   expect(screen.getByTestId('work-new-task')).toBeInTheDocument();
 });
+
+it.each(['failed', 'ready'] as const)('names what earlier tries left, each once, where the last one is %s', async (is) => {
+  const before = { ...first };
+  const phase: StartedTask['phase'] = is === 'ready' ? { is } : { is, ended: 'failed', said: [], left: { folder: null, branch: null } };
+  Object.assign(first, { phase, leftBefore: [{ folder: '/sample/left', branch: 'fix-left' }, { folder: null, branch: 'fix-left' }] });
+  await workDesk.refresh();
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen monitor={monitorOf({})} notice={null} chooseRepository={null} />
+    </IntlProvider>,
+  );
+  fireEvent.click(screen.getAllByTitle('first')[0]!);
+  const stage = await screen.findByTestId('work-task');
+  expect(stage).toHaveTextContent('/sample/left');
+  expect(stage.textContent!.split('fix-left')).toHaveLength(2);
+  Object.assign(first, before);
+});

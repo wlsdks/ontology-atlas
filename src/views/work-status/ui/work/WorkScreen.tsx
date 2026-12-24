@@ -31,7 +31,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository }: { moni
   // Monitor's own clock: it stops while the page is hidden and moves at once when it is back.
   useEffect(() => void desk.refresh(), [desk, nowMs]);
 
-  const read = workRowsOf(state.tasks ?? [], monitor);
+  const read = workRowsOf(state.tasks ?? [], monitor, state.endedAtMs);
   // Until Monitor has read who waits, the list stands as it was left, so no row moves as a hand reaches for it.
   const lastLook = reading ? desk.lastLook() : null;
   const work = lastLook ? { ...read, rows: inHeldOrder(read.rows, lastLook.order) } : read;

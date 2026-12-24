@@ -20,37 +20,44 @@ const read = (sessions: MonitorSession[]) => {
   return {
     sessions,
     board: { counts: { agents: sessions.length, subagents: 0, worktrees: sessions.length }, groups: keys.map((key) => ({ key, agents: sessions.map(({ agent }) => agent).filter(({ group }) => group === key) })) },
+    nowMs: FIXTURE_NOW_MS,
     worktrees: sessions.map(({ agent }) => ({ id: agent.worktreeId!, path: agent.folder! }) as WorktreeRow),
   };
 };
 
 describe('workRowsOf', () => {
   it('puts who waits longest first, a task or an agent outside, and the rest from the newest start', () => {
-    const { rows, elsewhere } = workRowsOf([task('old', 1, 10), task('new', 2, 30), task('asks', 3, 20)], read([sessionOf(1), sessionOf(2), sessionOf(3, asks(60_000)), sessionOf(4, asks(120_000)), sessionOf(5)]));
+    const { rows, elsewhere } = workRowsOf([task('old', 1, 10), task('new', 2, 30), task('asks', 3, 20)], read([sessionOf(1), sessionOf(2), sessionOf(3, asks(60_000)), sessionOf(4, asks(120_000)), sessionOf(5)]), {});
     expect(rows.map(({ key }) => key)).toEqual(['k4', 'asks', 'new', 'old']);
     expect(elsewhere.map(({ key }) => key)).toEqual(['k5']);
   });
 
   it('puts a wait of unknown age after those with a time, however long ago its agent last gave a sign', () => {
     const unknown = sessionOf(1, { ...asks(null), lastSignAtMs: FIXTURE_NOW_MS - 600_000 });
-    expect(workRowsOf([], read([unknown, sessionOf(2, asks(1000))])).rows.map(({ key }) => key)).toEqual(['k2', 'k1']);
+    expect(workRowsOf([], read([unknown, sessionOf(2, asks(1000))]), {}).rows.map(({ key }) => key)).toEqual(['k2', 'k1']);
   });
 
   it('gives a task whichever agent of its folder needs the person, and lists none of them twice', () => {
     const inOneFolder = { worktreeId: 'feat-sample-1', folder: '/sample/repo/.claude/worktrees/feat-sample-1' };
-    const { rows, elsewhere } = workRowsOf([task('one', 1, 10)], read([sessionOf(1), sessionOf(2, { ...asks(1000), ...inOneFolder })]));
+    const { rows, elsewhere } = workRowsOf([task('one', 1, 10)], read([sessionOf(1), sessionOf(2, { ...asks(1000), ...inOneFolder })]), {});
     expect(rows).toHaveLength(1);
     expect(rows[0]!.session?.key).toBe('k2');
     expect(elsewhere).toEqual([]);
   });
 
+  it('lets an agent that has just ended wait no more, and shows one read there later', () => {
+    const rowEnded = (agoMs: number) => workRowsOf([task('one', 1, 10)], read([sessionOf(1, asks(60_000))]), { one: FIXTURE_NOW_MS - agoMs });
+    expect(rowEnded(1000)).toEqual({ rows: [expect.objectContaining({ key: 'one', session: null })], elsewhere: [] });
+    expect(rowEnded(10_000).rows[0]!.session?.key).toBe('k1');
+  });
+
   it('lists a task Monitor has not read yet', () => {
-    expect(workRowsOf([task('one', 9, 10)], read([])).rows).toEqual([expect.objectContaining({ key: 'one', session: null })]);
+    expect(workRowsOf([task('one', 9, 10)], read([]), {}).rows).toEqual([expect.objectContaining({ key: 'one', session: null })]);
   });
 });
 
 it('keeps each row where it was under the hand, and a new one last', () => {
-  const { rows } = workRowsOf([task('a', 1, 10), task('b', 2, 30), task('c', 3, 20)], read([]));
+  const { rows } = workRowsOf([task('a', 1, 10), task('b', 2, 30), task('c', 3, 20)], read([]), {});
   expect(inHeldOrder(rows, ['a', 'c']).map(({ key }) => key)).toEqual(['a', 'c', 'b']);
 });
 

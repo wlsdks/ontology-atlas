@@ -14,7 +14,7 @@ import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isUngranted, isWorkStatusAvailable } from '@/shared/lib/work-status/tauri-work-status';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
-import { Button, PageHeaderBar, TabBar } from '@/shared/ui';
+import { Button, PageHeaderBar, RouteLoadingFallback, TabBar } from '@/shared/ui';
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME_FORM, PAGE_STAGE_FILL } from '@/shared/ui/tokens/page-frame';
@@ -193,7 +193,7 @@ function MonitorScreen({ conflicts, isStopped, isChosenHere, chooseButton, ...re
         {heldSinceMs === null ? null : <BoardAge sinceMs={heldSinceMs} nowMs={monitor.nowMs} />}
       </div>
     ) : null;
-    return <Suspense fallback={<main id="main" className="h-full bg-[color:var(--color-elevated)]" />}><WorkScreen monitor={monitor} notice={notice} chooseRepository={isChosenHere ? chooseButton : null} /></Suspense>;
+    return <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={notice} chooseRepository={isChosenHere ? chooseButton : null} /></Suspense>;
   }
   return (
     <main
