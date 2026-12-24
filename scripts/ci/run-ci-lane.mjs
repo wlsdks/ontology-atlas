@@ -66,6 +66,16 @@ function relatedSources(command) {
   return sources.every((source) => SWEPT_SOURCE.test(source)) ? sources : [];
 }
 
+/**
+ * The test files the change adds or edits, three times at once with no retry, so an unsteady test is
+ * red on the change that brings it. A push to main and a full run have no such change to judge.
+ */
+function repeatOfChangedTests({ base, shard, eventName }) {
+  // A full run has no branch to compare with, and `checks.yml` then passes a bare `origin/`.
+  if (!base || base.endsWith('/') || !['pull_request', 'merge_group', 'workflow_dispatch'].includes(eventName)) return [];
+  return [`pnpm tests:repeat-changed --base=${shellArgument(base)} --shard=${shard}`];
+}
+
 const NODE_TEST_FILES = /^(?:pnpm exec )?node --test ((?:[\w./-]+\.test\.mjs ?)+)$/;
 
 /** The plain `node --test` commands as one, at the place of the first: Node runs their files beside each other. */
@@ -131,12 +141,12 @@ export function commandsForLane({
     const sharded = (command) => (total > 1 ? `${command} --shard=${index}/${total}` : command);
     const wholeGraphOnly = index === 1;
     if (unit.mode === 'full') {
-      return FULL_LANE_COMMANDS.unit.flatMap((command) => {
+      return [...FULL_LANE_COMMANDS.unit.flatMap((command) => {
         if (command === 'pnpm test:run') {
           return [withoutQuarantined(sharded(`pnpm exec vitest run ${MEASURED_LANES_EXCLUDED}`), quarantinedVitest)];
         }
         return wholeGraphOnly ? [command] : [];
-      });
+      }), ...repeatOfChangedTests({ base, shard, eventName })];
     }
     const commands = [];
     if (unit.knip && wholeGraphOnly) commands.push('pnpm knip');
@@ -158,6 +168,7 @@ export function commandsForLane({
       if (isRelatedSweep(command)) commands.push(sharded(`${command} ${MEASURED_LANES_EXCLUDED}`));
       else if (wholeGraphOnly) commands.push(command);
     }
+    if (unit.mode !== 'skip') commands.push(...repeatOfChangedTests({ base, shard, eventName }));
     return unique(commands).map((command) => withoutQuarantined(command, quarantinedVitest));
   }
 
