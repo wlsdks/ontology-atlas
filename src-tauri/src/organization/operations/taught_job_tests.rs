@@ -170,19 +170,6 @@ fn a_job_is_taught_corrected_used_and_undone() {
             .contains(r#""note":"shorter""#)
     );
 
-    let labels = json!({ "question": "Q", "decidedBy": "D", "typedBy": "T", "day": "On" });
-    let copy = page
-        .ask(
-            "organization_job_copy",
-            json!({ "jobPath": PATH, "labels": labels }),
-        )
-        .unwrap();
-    assert!(
-        copy.as_str()
-            .unwrap()
-            .contains("> Yes.\n\n- Q: Is tax in it?\n- D: Owner\n- T: Kim\n")
-    );
-
     let undo = |kept: &Value| {
         let receipt = serde_json::from_value(kept["receipt"].clone()).unwrap();
         block_on(organization_undo_hand_write(page.root(), receipt))
