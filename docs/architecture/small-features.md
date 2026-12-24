@@ -42,6 +42,8 @@ Below, `desk-lamp` is the folder, `deskLamp` the id and `desk_lamp` the Rust mod
    is a whole switch: Settings draws it, finds it, marks it as changed and resets it.
    `available: () => isTauri()` keeps a row off the website, where there is no Rust to ask.
 
+   - **A choice that a component reads** stands in a file of its own, as `model/`, which `feature.ts` and the
+     component both import.
    - **A button in Settings**, or any other control, is a row without `onOff`, and needs a `group`: a component
      that draws every row of the feature, each with its row's `id` as `settingId`, in a `SettingsGroup`. An
      `OnOffSettingsRow` draws a switch and a `SettingsRow` the rest, all three from `@/shared/ui/settings/`.
@@ -49,14 +51,15 @@ Below, `desk-lamp` is the folder, `deskLamp` the id and `desk_lamp` the Rust mod
      file of `src/views/` or `src/widgets/` draws `<FeaturePart id="deskLamp"><DeskLamp /></FeaturePart>`
      (`@/shared/ui/features/feature-part`).
 2. `messages/<locale>/deskLamp.json` holds its words, one file for each folder of `messages/`:
-   `{ "label": "Desk lamp", "caption": "…" }`. Read them with `useTranslations('deskLamp')`.
+   `{ "label": "Desk lamp", "caption": "…" }`. Read them with `useTranslations('deskLamp')`. Korean is polite
+   and never formal (`…해요`), and Japanese uses full-width punctuation.
 3. Every key it stores starts with `atlas.feature.deskLamp.`. Keep only preferences there, since the keys are cleared.
 4. Add its line to `src/features/listed/list.ts`:
    `export { feature as deskLamp } from '../desk-lamp/feature';`
 
 **The Rust side**, only if it needs the system, the window or a file:
 
-5. Write each operation with
+5. With `feature.ts` and its line in place, write each operation with
 
    ```sh
    pnpm operation:new -- --domain=desk-lamp --feature --kind=<kind> --name=lamp_flash --summary='<one sentence>'
@@ -72,12 +75,16 @@ Below, `desk-lamp` is the folder, `deskLamp` the id and `desk_lamp` the Rust mod
    `src-tauri/src/features.rs`. What an operation needs of the app, `Needs::of(app)` takes from the
    `AppHandle`: a window, or a plugin the feature brings. A query or a cue says in `NEVER_WAITS` why it is
    done at once.
-6. Fill in the operation and its two tests, then run `pnpm catalogue:check -- --write`. It writes
+6. Fill in the operation and its two tests. A quantity is a `Count`, `ByteSize` or `Millis`, and a person's
+   text a `Text<MAX>`, all of `atlas_contract`. A failure of its own is an enum as `AttentionFailure` of
+   `src-tauri/src/features/agent_attention.rs`, which a fetch gives as `Halt::Refused(…)`.
+   Then run `pnpm catalogue:check -- --write`. It writes
    `src/features/desk-lamp/contract.ts`, and `call('lamp_flash', { … })` from
-   `@/shared/lib/atlas-client/call` is typed from then on.
+   `@/shared/lib/atlas-client/call` is typed from then on. Ask only when `nativeInvoke()` of
+   `@/shared/lib/desktop-shell/native-invoke` is not `null`: on the website nobody answers.
    A test of the page answers the call with `invokeOf` from `tests/helpers/fake-operations.ts`.
 7. A failure code of its own has its sentence in every `messages/<locale>/deskLamp.json`, under
-   `failures.<code>`. An operation that reads outside the open folder has its section in
+   `failures.<code>`. An operation that reads a person's files outside the open folder has its section in
    `.claude/rules/surface-exceptions.md`. `surfaces.md` has no row for a feature: `features.rs` lists them all.
 
 **What it uses.** On the page, `src/shared/` and `src/entities/`. In Rust, Tauri, the crates it brings and the
@@ -86,7 +93,7 @@ that only reads joins that list with what it is for. It uses no other feature. W
 to `src/shared/` first, as `src/shared/lib/agent-chat/chat-waits.ts` did.
 
 **What it changes.** Its own stored choices, and nothing else. Only the file of a `fetch`, and modules below it,
-may read a disk or run a program, and it changes neither. A feature that writes a file, or asks the app to,
+may read a disk or run a program, and it changes neither; what a program changes, no check sees. A feature that writes a file, or asks the app to,
 does it with an act; the first act comes with S10 of [migration.md](migration.md), and until then such a
 feature waits.
 
@@ -122,7 +129,7 @@ Before the pull request, `pnpm checks:changed -- --run --slice` picks what else 
 | each folder has its one line in the list, and each line its folder; both lists merge without a hand | `feature-list.contract.test.ts` |
 | no file outside its folders names it or asks its operations, but the one screen that draws it | the same |
 | its keys start with `atlas.feature.<id>.`, or it takes a former key off the disk | `scope-registry.contract.test.ts` |
-| its words are in every language, its rows name only its own words | `pnpm messages:check`, the type check |
+| its words are in every language and in its manner, its rows name only its own words | `pnpm messages:check`, `pnpm test:contracts`, the type check |
 | each failure code has its sentence | `coded-failure-sentences.contract.test.ts` |
 | its operations are listed, typed and tested, and say why they never wait; its Rust names no other feature, uses only what is listed, reads a disk only in a fetch and changes no file | `pnpm catalogue:check` |
 | no code and no crate is left that nothing uses | `pnpm knip`, `pnpm catalogue:check` |

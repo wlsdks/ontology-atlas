@@ -389,7 +389,7 @@ export function nextSteps(made, ask) {
     'pnpm typecheck names each page file that still imports a type you deleted.',
   ];
   return [
-    `${operation.path}: the fields it takes and answers, on \`#[wire(…)]\` types${ask.kind === 'fetch' ? ', its deadline, a share of that for each part the answer can do without,' : ''}, and its body.${ask.kind === 'fetch' && !ask.feature ? ' A read of one vault or repository takes it as `AskedVault` or `AskedRepository` and names it in `subject`, so one that hangs costs the others nothing.' : ''} A failure of its own is an enum with \`#[lists_codes] impl FailureCode\`, and each code has a sentence in every ${ask.feature ? 'language of its own words, under failures.<code>' : 'messages/<locale>/failures.json'}.`,
+    `${operation.path}: the fields it takes and answers, on \`#[wire(…)]\` types${ask.kind === 'fetch' ? ', its deadline, a share of that for each part the answer can do without' : ''}, and its body.${ask.kind === 'fetch' && !ask.feature ? ' A read of one vault or repository takes it as `AskedVault` or `AskedRepository` and names it in `subject`, so one that hangs costs the others nothing.' : ''} A failure of its own is an enum with \`#[lists_codes] impl FailureCode\`, and each code has a sentence in every ${ask.feature ? 'language of its own words, under failures.<code>' : 'messages/<locale>/failures.json'}.`,
     `${tests.path}: two stubs that fail until you write them.`,
     ...(ask.kind === 'fetch' ? [] : [`${operation.path}: say in NEVER_WAITS why it never waits. ${ask.kind === 'query' ? 'If it can wait, it is a fetch.' : 'What changes a file, a program or another computer is an act.'}`]),
     ...(made.isMoved ? moved : ['pnpm catalogue:check -- --write']),

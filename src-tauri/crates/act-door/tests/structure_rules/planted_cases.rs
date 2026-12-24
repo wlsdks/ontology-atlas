@@ -215,9 +215,9 @@ fn a_name_typed_by_hand_elsewhere_is_named() {
 
 #[test]
 fn a_module_that_names_the_features_is_a_new_edge() {
-    let uses = ("vault", "use crate::features::register;");
-    let used = app("", &[("features", ""), uses]);
-    assert!(used.now.edges.contains("vault -> features"));
+    let vault = ("vault", "use crate::features::register;");
+    let named = app("", &[("features", ""), vault]);
+    assert!(named.now.edges.contains("vault -> features"));
     let feature = ("features::lamp", "use crate::vault::root;");
     let of_a_feature = app("", &[("features", ""), feature, ("vault", "")]);
     assert!(of_a_feature.now.edges.is_empty());

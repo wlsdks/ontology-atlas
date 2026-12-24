@@ -1028,6 +1028,9 @@ pass the door (S10).
     a Rust file, and `features.rs` and the generated types say the same.
   - A feature drawn on one screen may be imported by that one file, inside a `FeaturePart`. Before, the page
     told a person to import it and the test refused it once it had a setting.
+  - Following the page as a newcomer, for a feature with one read, one setting and one button, found that the
+    type check of the tests did not know a feature's operations unless a file of the feature imported its
+    `contract.ts`. Both programs beside the page's now read every such file.
   - A `feature.ts` that throws while it loads is still not caught. The list is read before the first screen;
     catching it would make the shell and the settings search wait for each feature, and the tests
     load every one before it lands. What throws only in the app's own web view still takes the app down.
