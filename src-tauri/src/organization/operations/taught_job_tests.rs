@@ -124,9 +124,15 @@ fn a_job_is_taught_corrected_used_and_undone() {
         (&json!(PATH), &json!(2))
     );
     let before = std::fs::read(page.vault.join(PATH)).unwrap();
-    let corrected = page
-        .keep(&json!({ "kind": "correction", "jobPath": PATH, "replaces": 2, "words": "Yes." }))
-        .unwrap();
+    let correction = |replaced: &str| {
+        page.keep(
+            &json!({ "kind": "correction", "jobPath": PATH, "replaces": 2,
+            "replacedWords": replaced, "words": "Yes." }),
+        )
+    };
+    let refused = correction("Always.").unwrap_err();
+    assert!(refused.contains("organization-job-replaces"), "{refused}");
+    let corrected = correction("No.").unwrap();
     let listed = page.ask("organization_jobs", json!({})).unwrap();
     assert_eq!(
         listed["jobs"],

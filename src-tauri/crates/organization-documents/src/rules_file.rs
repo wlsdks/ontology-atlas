@@ -36,6 +36,7 @@ const DECIDED_BY: &str = "decided by";
 const TYPED_BY: &str = "typed by";
 const DAY: &str = "day";
 const REPLACES: &str = "replaces";
+const REPLACES_LINE: &str = "- replaces: ";
 const FIELDS: [&str; 5] = [QUESTION, DECIDED_BY, TYPED_BY, DAY, REPLACES];
 
 /// Whether the vault path `path` names a rules file: `organization/rules/<name>.md`, one segment,
@@ -119,6 +120,9 @@ pub struct RulesFile {
     pub title: String,
     pub entries: Vec<JobEntry>,
     pub not_read: Vec<NotRead>,
+    /// The entries a section that is not read replaces: what they said was withdrawn, though what
+    /// stands in their place cannot be told.
+    retired_unread: BTreeSet<u32>,
     /// The highest number any section carries, read or not.
     highest: u32,
 }
@@ -142,12 +146,18 @@ impl RulesFile {
             }],
             title,
             not_read: Vec::new(),
+            retired_unread: BTreeSet::new(),
             highest: 1,
         })
     }
 
-    /// Reads a rules file. Linear in its length but for the ordered set of numbers.
+    /// Reads a rules file. Linear in its length but for the ordered set of numbers. One that Git
+    /// left with both sides of a merge is not read: which of them counts is not decided yet.
     pub fn read(text: &str) -> Result<Self, JobFileProblem> {
+        let is_side = |line: &str| line.starts_with("<<<<<<< ") || line.starts_with(">>>>>>> ");
+        if text.lines().any(is_side) {
+            return Err(JobFileProblem::Unreadable);
+        }
         let frontmatter =
             OrganizationDocument::read(text).map_err(|_| JobFileProblem::Unreadable)?;
         if frontmatter.text("type") != Some(RULES_TYPE) {
@@ -161,6 +171,7 @@ impl RulesFile {
             title,
             entries: Vec::new(),
             not_read: Vec::new(),
+            retired_unread: BTreeSet::new(),
             highest: 0,
         };
         let body_start = Document::from_text(text).body_range().start;
@@ -198,6 +209,13 @@ impl RulesFile {
                 Some((number, about)) => read_section(number, about, &lines, &seen),
             }
             .map(|entry| self.told_as_sentence(entry));
+            if read.is_err() {
+                let replaced =
+                    |line: &&str| written_number(line.strip_prefix(REPLACES_LINE)?.trim());
+                let above = |number: &u32| seen.contains(number);
+                self.retired_unread
+                    .extend(lines.iter().filter_map(replaced).filter(above));
+            }
             // A number counts as used even when the rest of its section is not read.
             seen.extend(numbered.map(|(number, _)| number));
             match read {
@@ -226,12 +244,13 @@ impl RulesFile {
         }
     }
 
-    /// The entries no later one replaces, in file order. Two that differ both stand.
+    /// The entries no later section replaces, in file order. Two that differ both stand.
     pub fn standing(&self) -> impl Iterator<Item = &JobEntry> {
         let retired: BTreeSet<u32> = self
             .entries
             .iter()
             .filter_map(|entry| entry.replaces)
+            .chain(self.retired_unread.iter().copied())
             .collect();
         self.entries
             .iter()
@@ -458,9 +477,12 @@ pub enum ToKeep<'a> {
         answer: SaidWords<'a>,
     },
     /// New words for the standing entry `replaces` of the job at `path`, about the same thing.
+    /// `replaced_words` are that entry's own, as the person saw them: a number alone can be another
+    /// rule's by now.
     Correction {
         path: &'a str,
         replaces: u32,
+        replaced_words: &'a str,
         words: &'a str,
     },
 }
@@ -486,7 +508,7 @@ pub enum KeepRefusal {
     Words,
     DecidedBy,
     TypedBy,
-    /// The entry to retire does not stand in the job's file.
+    /// The entry to retire does not stand in the job's file, or says something else there.
     Replaces,
     /// No file is at the job's path.
     NoJob,
@@ -527,7 +549,7 @@ pub struct KeptAnswer {
 }
 
 /// Keeps a person's words in their job's file, which a new job gets with its sentence as the first
-/// entry. Resident registration and card numbers are masked in every typed text
+/// entry. Identity and card numbers are masked in every typed text
 /// ([`mask_own_words`]); a phone or account number a shop teaches stays. `taken` says whether anything on disk already has a path.
 pub fn keep_answer(
     folder: &RulesFolder,
@@ -544,13 +566,14 @@ pub fn keep_answer(
         ToKeep::Correction {
             path,
             replaces,
+            replaced_words,
             words,
         } => {
             let held = folder.document(path)?;
             let retired = held
                 .file
                 .standing()
-                .find(|entry| entry.number == *replaces)
+                .find(|entry| entry.number == *replaces && entry.words == *replaced_words)
                 .ok_or(KeepRefusal::Replaces)?;
             let answer = SaidWords {
                 about: &retired.about,
@@ -706,7 +729,7 @@ fn append(
     after.push_str(line_ending);
     let mut section = section_text(&entry);
     if let Some(replaced) = entry.replaces {
-        section.push_str(&format!("- {REPLACES}: {replaced}\n"));
+        section.push_str(&format!("{REPLACES_LINE}{replaced}\n"));
     }
     after.push_str(&section.replace('\n', line_ending));
     let number = entry.number;

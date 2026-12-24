@@ -91,10 +91,16 @@ impl Folder {
         })
     }
 
-    fn correct(&self, replaces: u32, words: &str) -> Result<KeptAnswer, KeepRefusal> {
+    fn correct(
+        &self,
+        replaces: u32,
+        replaced_words: &str,
+        words: &str,
+    ) -> Result<KeptAnswer, KeepRefusal> {
         self.keep_all(&ToKeep::Correction {
             path: PATH,
             replaces,
+            replaced_words,
             words,
         })
     }
@@ -203,9 +209,15 @@ fn a_job_with_nothing_to_ask_is_kept_as_its_sentence() {
 #[test]
 fn a_correction_retires_the_rule_it_names_and_undo_brings_it_back() {
     let folder = Folder::with_example();
-    folder.correct(2, "In the price.").unwrap();
-    folder.correct(1, "Writing quotes for cards.").unwrap();
-    let last = folder.correct(4, "Writing quotes.").unwrap();
+    let sentence = "Writing quotes. 200 cards are 15,000 won.";
+    let extra = "Say that tax is extra.";
+    folder.correct(2, extra, "In the price.").unwrap();
+    folder
+        .correct(1, sentence, "Writing quotes for cards.")
+        .unwrap();
+    let last = folder
+        .correct(4, "Writing quotes for cards.", "Writing quotes.")
+        .unwrap();
     let after = folder.text(PATH);
     assert!(after.starts_with(EXAMPLE));
     assert!(after.contains("## 3. Tax\n\n> In the price.\n\n- question: Is tax in the price?\n"));
@@ -215,13 +227,81 @@ fn a_correction_retires_the_rule_it_names_and_undo_brings_it_back() {
     let sentence: Vec<_> = file.standing().map(|entry| entry.is_job_sentence).collect();
     assert_eq!(sentence, [false, true], "through every correction of it");
     for retired in [2, 9] {
-        assert_eq!(folder.correct(retired, "x"), Err(KeepRefusal::Replaces));
+        let refused = folder.correct(retired, extra, "x");
+        assert_eq!(refused, Err(KeepRefusal::Replaces));
     }
     let undo = undo_hand_write(&last.write.receipt(), &read_folder(&folder.root()), |_| {
         FileNow::Text(&after)
     });
     folder.apply(&undo.unwrap());
     assert_eq!(read(&folder.text(PATH)), (vec![3, 4], vec![]));
+}
+
+#[test]
+fn a_correction_of_other_words_than_the_rule_now_holds_writes_nothing() {
+    let folder = Folder::with_example();
+    let seen = "Say that tax is extra.";
+    let pulled = EXAMPLE.replace(seen, "The team lead decides refunds.");
+    folder.plant(PATH, &pulled);
+    assert_eq!(
+        folder.correct(2, seen, "In the price."),
+        Err(KeepRefusal::Replaces)
+    );
+    assert_eq!(folder.text(PATH), pulled);
+}
+
+/// What Git makes of two people adding rule 4 to one file, one of them new words for rule 2.
+#[test]
+fn a_rule_somebody_corrected_never_comes_back_through_a_merge() {
+    let fields = "- decided by: Owner\n- typed by: Operations\n- day: 2026-12-24\n";
+    let rule = |heading: &str, words: &str| format!("\n## {heading}\n\n> {words}\n\n{fields}");
+    let base = format!(
+        "---\ntype: rules\ntitle: Quotes\n---\n\n# Quotes\n{}{}{}",
+        rule("1. Quotes", "Writing quotes."),
+        rule("2. Price", "200 cards are 15,000 won."),
+        rule("3. Rush", "Rush orders add 20%."),
+    );
+    let (price, tax) = (
+        "## 4. Price\n\n> 200 cards are 18,000 won.\n",
+        "## 4. Tax\n\n> Say that tax is extra.\n",
+    );
+    let conflict = format!(
+        "{base}\n<<<<<<< HEAD\n{price}=======\n{tax}>>>>>>> theirs\n\n{fields}<<<<<<< HEAD\n- replaces: 2\n=======\n>>>>>>> theirs\n"
+    );
+    assert_eq!(RulesFile::read(&conflict), Err(JobFileProblem::Unreadable));
+    let one_side = conflict.replace("<<<<<<< HEAD\n", "");
+    assert_eq!(RulesFile::read(&one_side), Err(JobFileProblem::Unreadable));
+
+    let both = format!("{base}\n{price}{tax}\n{fields}- replaces: 2\n");
+    let line = |text: &str| both.lines().position(|held| held == text).unwrap() + 1;
+    assert_eq!(
+        read(&both),
+        (
+            vec![1, 3],
+            vec![
+                (line("## 4. Price").to_string(), NotReadReason::FieldMissing),
+                (
+                    line("## 4. Tax").to_string(),
+                    NotReadReason::NumberUsedTwice
+                ),
+            ]
+        )
+    );
+    let folder = Folder::new();
+    folder.plant(PATH, &both);
+    let kept = folder.keep(KEPT, "Price", "Ask me.").unwrap();
+    assert_eq!(kept.number, 5, "a later answer is still kept");
+
+    // A part that is not read cannot retire a rule written after it.
+    let ahead = format!("{base}\n## 4. Later\n\nno words\n- replaces: 5\n");
+    folder.plant(PATH, &ahead);
+    folder.keep(KEPT, "Tax", "Extra.").unwrap();
+    assert_eq!(read(&folder.text(PATH)).0, [1, 2, 3, 5]);
+
+    // A person may write such signs in their words.
+    folder
+        .keep(KEPT, "Signs", "<<<<<<< HEAD\n>>>>>>> x")
+        .unwrap();
 }
 
 #[test]

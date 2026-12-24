@@ -179,6 +179,8 @@ enum JobForm {
     Correction {
         job_path: JobPath,
         replaces: u32,
+        /// The words of that entry as the page showed them.
+        replaced_words: Text<200_000>,
         words: Typed,
     },
 }
@@ -220,10 +222,12 @@ impl JobForm {
             Self::Correction {
                 job_path,
                 replaces,
+                replaced_words,
                 words,
             } => ToKeep::Correction {
                 path: job_path.as_str(),
                 replaces: *replaces,
+                replaced_words: replaced_words.as_str(),
                 words: words.as_str(),
             },
         }
