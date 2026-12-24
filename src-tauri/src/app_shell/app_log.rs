@@ -298,7 +298,7 @@ mod panic_report_tests {
                     .unwrap()
                     .push(current.name().unwrap_or_default().to_string());
             }),
-            crate::open_vault::layout::withholds_message,
+            crate::open_vault::withholds_message,
             move |sink, line| write_to.lock().unwrap().push((sink, line.to_string())),
         );
         let previous = std::panic::take_hook();

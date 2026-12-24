@@ -17,13 +17,10 @@ use serde::Serialize;
 
 use super::{FILE_CHANGED, NOT_UTF8, day_of, open, read_text};
 use crate::coded_error::coded;
-use crate::open_vault::pool::{Pool, run_on};
-use crate::vault::create::create_vault_text_file;
-use crate::vault::save_over::SaveOver;
-use crate::vault::scope::{canonical_root, normalize_relative_path};
-use crate::vault::write::{
-    CheckedWriteError, ensure_vault_directory, remove_vault_entry_checked,
-    write_vault_text_file_checked,
+use crate::open_vault::{Pool, run_on};
+use crate::vault::{
+    CheckedWriteError, GrantedVault, SaveOver, create_vault_text_file, ensure_vault_directory,
+    normalize_relative_path, remove_vault_entry_checked, write_vault_text_file_checked,
 };
 
 /// A later file of a call failed and an earlier one could not be taken back: the paths left as the
@@ -73,7 +70,7 @@ pub(super) fn taken(root_path: &str, path: &str) -> bool {
     let Ok(relative) = normalize_relative_path(path) else {
         return true;
     };
-    let Ok(root) = canonical_root(root_path) else {
+    let Ok(root) = GrantedVault::named(root_path) else {
         return true;
     };
     match std::fs::symlink_metadata(root.join(relative)) {
@@ -546,9 +543,9 @@ mod tests {
     use std::time::{Duration, UNIX_EPOCH};
 
     use super::*;
-    use crate::open_vault::pool::while_every_thread_is_busy;
+    use crate::open_vault::while_every_thread_is_busy;
     use crate::test_folder::rewrite_keeping_its_time;
-    use crate::vault::grants::EnforcedScope;
+    use crate::vault::EnforcedScope;
     use organization_documents::{READ_LOG_PATH, overview};
     use tauri::async_runtime::block_on;
 

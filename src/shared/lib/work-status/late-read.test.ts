@@ -5,7 +5,7 @@ import { lateRead } from '@/tests/helpers/late-read';
 import { PARTIAL_AGAIN_MS, readUntilInTime } from './late-read';
 
 const settle = (ms: number) => vi.advanceTimersByTimeAsync(ms);
-const busy: OperationFailure = { code: 'busy', class: 'not-now', retry: { kind: 'after', afterMs: 250 } };
+const busy: OperationFailure = { code: 'act-busy', class: 'not-now', retry: { kind: 'after', afterMs: 250 } };
 const refusing = (failure: unknown) => vi.fn(() => replyOf<string>(Promise.reject(failure)));
 const heard = () => ({ answered: vi.fn(), late: vi.fn(), failed: vi.fn() });
 

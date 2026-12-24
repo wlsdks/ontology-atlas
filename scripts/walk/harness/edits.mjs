@@ -68,7 +68,7 @@ export const HARNESS_EDITS = [
   edit("src-tauri/src/library/note_vault.rs", "&dialog.pick_folder()?", "&crate::hidden_walk::picked(&dialog_title)?"),
   edit("src-tauri/src/library/source_picker.rs", "rfd::FileDialog::new().set_title(title).pick_files()", "crate::hidden_walk::picked_many(title)"),
   edit(
-    "src-tauri/src/project_source/access.rs",
+    "src-tauri/src/vault/location.rs",
     "rfd::FileDialog::new()\n            .set_title(title)\n            .pick_folder()",
     "crate::hidden_walk::picked(title)",
   ),

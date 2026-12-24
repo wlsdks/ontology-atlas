@@ -64,7 +64,7 @@ describe("node:test reachability", () => {
   });
 
   it("the workflow actually invokes the registry counted as a caller", () => {
-    expect(workflows).toContain("node scripts/ci/run-ci-lane.mjs --lane=gates");
+    expect(workflows).toContain("node scripts/ci/run-ci-lane.mjs --lane=change");
   });
 
   it("runs every node:test suite somewhere, through the full or affected plan", () => {

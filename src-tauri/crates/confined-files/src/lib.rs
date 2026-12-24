@@ -24,6 +24,7 @@
 mod absorbed_file;
 mod atomic_write;
 mod background_workers;
+mod change_times;
 mod composed_name;
 mod confined_file_read;
 mod durable_write;
@@ -39,6 +40,8 @@ mod markdown_walk;
 mod memory_folder;
 mod modified_time;
 mod os_error;
+mod own_log;
+mod place;
 mod plain_file;
 mod plain_parts;
 mod private_names;
@@ -73,6 +76,7 @@ pub use atomic_write::{
     check_current_text, check_modified_time, write_atomically,
 };
 pub use background_workers::background_worker_count;
+pub use change_times::{moves_change_time, moves_change_time_by_name};
 pub use composed_name::{NamesOnDisk, SameNameTwice, composed_name, decomposed_name};
 pub use confined_root::{VaultRootError, ensure_vault_root, resolve_path};
 pub use durable_write::{FolderFlush, write_file_durably, write_file_durably_with};
@@ -86,7 +90,11 @@ pub use markdown_walk::utf16_order;
 pub use memory_folder::{MEMORY_ROOT, MemoryFileIn, MemoryFolder, MemoryFolderError};
 pub use modified_time::ModifiedTime;
 pub use os_error::{IoFailure, OsErrorCode};
+pub use own_log::{Durable, OwnLog, OwnLogRefused};
+pub use place::Place;
 pub use plain_file::FileIdentity;
+#[cfg(windows)]
+pub use plain_file::open_at_real_path;
 pub use plain_parts::{PlainParts, PlainPartsRefusal};
 pub use private_names::{
     folded_name, is_credential_name, is_hidden_name, names_hidden_or_credential_file,
@@ -106,6 +114,7 @@ pub use settle_rule::{SETTLE_NANOSECONDS, epoch_milliseconds, is_settled_at, now
 pub use slug_rules::{
     AGENT_INSTRUCTION_FILE_STEMS, UnwritableReason, VAULT_SOURCES_DIR, is_vault_source_path,
     names_agent_instructions, raw_source_file_for_slug, unwritable_slug_reason,
+    without_invisible_characters,
 };
 pub use source_access::{
     DirectoryEntry, DirectoryListing, EntryKind, Refusal, SourceFiles, SourceReadError,

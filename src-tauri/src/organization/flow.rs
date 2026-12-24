@@ -4,7 +4,7 @@
 use organization_documents::{OrganizationFlow, read_folder};
 
 use super::{day_of, open};
-use crate::open_vault::pool::{Pool, run_on};
+use crate::open_vault::{Pool, run_on};
 
 /// The flows of the granted folder at `root_path` on `today` (`YYYY-MM-DD`). A document that cannot
 /// be read is left out; only a `today` that is not a date or a folder that is not granted or cannot

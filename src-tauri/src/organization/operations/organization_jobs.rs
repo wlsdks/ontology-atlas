@@ -5,7 +5,7 @@ use organization_documents::{JobFileProblem, RulesDocument};
 
 use crate::organization::jobs::{JobFailure, jobs_of};
 use crate::organization::reads::Reads;
-use crate::vault::asked_vault::AskedVault;
+use crate::vault::AskedVault;
 
 pub(crate) struct OrganizationJobs;
 

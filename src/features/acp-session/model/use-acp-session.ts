@@ -50,7 +50,8 @@ import { turnEventsSnapshot, type AcpTurnCompletion, type AcpTurnStart, type Act
 import { noteEndedEarly, withEndedEarlyMarks } from './turns/ended-early';
 import { sendTurn, type RequestAuthor } from './turns/send-turn';
 import { beforeTurnWrite, finishTurnUndo, noteTurnUndoTool, settleTurnUndoTool } from './turns/turn-undo';
-import { deadline, afterRest, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { deadline, afterRest, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 export type { AcpEvent, AcpSessionStatus } from './conversation/acp-events';
@@ -103,6 +104,9 @@ const NATIVE_ORGANIZATION_JUDGE: OrganizationWriteJudge = {
 const BYTES_PER_MB = 1024 * 1024;
 
 export const TURN_STOP_GRACE_MS = 5_000;
+/** How long streamed text waits to be drawn with what follows it, on screen and in a panel put away. */
+export const TEXT_DRAW_MS = 50;
+const AWAY_TEXT_DRAW_MS = 500;
 
 const EMPTY_CHOICES: AcpSessionChoices = {
   models: [],
@@ -158,19 +162,59 @@ export function useAcpSession({
   const [sessionId, setSessionId] = useState<string | null>(null);
   /** The agent program's pid while it runs, which Work status lists the conversation under. */
   const [agentPid, setAgentPid] = useState<number | null>(null);
+  const [events, setEvents] = useState<AcpEvent[]>([]);
+  const eventsRef = useRef<AcpEvent[]>([]);
+  /** Text that joined a row and is not drawn yet: when it came, and the timer that draws it. */
+  const undrawnTextRef = useRef<{ at: number; cancel: CancelDelay } | null>(null);
+  const putAwayRef = useLatestRef(putAway);
+  const drawText = useCallback(() => {
+    const undrawn = undrawnTextRef.current;
+    if (!undrawn) return;
+    undrawn.cancel();
+    undrawnTextRef.current = null;
+    setEvents(eventsRef.current);
+    setLastTurnUpdateAt(undrawn.at);
+  }, []);
+  useEffect(() => () => undrawnTextRef.current?.cancel(), []);
+  // A panel the person comes back to shows what arrived, without the wait of a panel put away.
+  useEffect(() => {
+    if (!putAway) drawText();
+  }, [putAway, drawText]);
+  // Whatever else the turn says draws the text before it, so a screen never shows them out of order.
+  const noteTurnUpdate = useCallback((at: number | null) => {
+    drawText();
+    setLastTurnUpdateAt(at);
+  }, [drawText]);
   const setStatusTracked = useCallback((next: AcpSessionStatus) => {
+    drawText();
     statusRef.current = next;
     setStatus(next);
     setSessionId(sessionIdRef.current);
     if (next !== 'starting') setDownload(null);
-  }, []);
-  const [events, setEvents] = useState<AcpEvent[]>([]);
-  const eventsRef = useRef<AcpEvent[]>([]);
+  }, [drawText]);
   const updateEvents = useCallback((update: (previous: AcpEvent[]) => AcpEvent[]) => {
+    drawText();
     const next = update(eventsRef.current);
     eventsRef.current = next;
     setEvents(next);
-  }, []);
+  }, [drawText]);
+  /**
+   * A chunk of streamed text. One that starts a row is drawn at once; one that joins a row waits for
+   * those that follow it, because each drawing goes over the whole conversation.
+   */
+  const pushText = useCallback((event: AcpEvent) => {
+    const previous = eventsRef.current;
+    const next = appendEvent(previous, event);
+    if (next.length !== previous.length) {
+      noteTurnUpdate(Date.now());
+      updateEvents(() => next);
+      return;
+    }
+    eventsRef.current = next;
+    const cancel = undrawnTextRef.current?.cancel
+      ?? pollAgain(drawText, putAwayRef.current ? AWAY_TEXT_DRAW_MS : TEXT_DRAW_MS);
+    undrawnTextRef.current = { at: Date.now(), cancel };
+  }, [drawText, noteTurnUpdate, putAwayRef, updateEvents]);
   const activeTurnRef = useRef<ActiveTurn | null>(null);
   const [activeTurnReadOnly, setActiveTurnReadOnly] = useState(false);
   const [activeTurnOutlivesScreen, setActiveTurnOutlivesScreen] = useState(false);
@@ -361,7 +405,7 @@ export function useAcpSession({
       },
       approvedOntologyWriteRef,
       approvedReceiptsRef,
-      setLastTurnUpdateAt,
+      setLastTurnUpdateAt: noteTurnUpdate,
       setReportedPlan,
       setSlashCommands,
       setChoices,
@@ -370,12 +414,13 @@ export function useAcpSession({
         if (event.kind === 'tool') noteTurnUndoTool(updateContext.sessionId, event);
         push(event);
       },
+      pushText,
       updateEvents,
       emitWorkReceipt,
       setApprovedOntologyWriteTracked,
       reportUsage: (usage) => agentUsage.record({ runtimeId, name: runtimeLabel ?? null }, usage),
     }),
-    [emitWorkReceipt, noteModeMoved, push, runtimeId, runtimeLabel, setApprovedOntologyWriteTracked, setChoices, updateEvents],
+    [emitWorkReceipt, noteModeMoved, noteTurnUpdate, push, pushText, runtimeId, runtimeLabel, setApprovedOntologyWriteTracked, setChoices, updateEvents],
   );
 
   const askUser = useCallback((request: AcpPermissionRequest) => askPermission(request, {
@@ -773,7 +818,7 @@ export function useAcpSession({
       setActiveTurnReadOnly,
       setActiveTurnOutlivesScreen,
       setReportedPlan,
-      setLastTurnUpdateAt,
+      setLastTurnUpdateAt: noteTurnUpdate,
       failTurn,
       keepDiagnostic,
       push,
@@ -782,7 +827,7 @@ export function useAcpSession({
       setStatusTracked,
       setApprovedOntologyWriteTracked,
     }, shown, author),
-    [captureTaskBaseline, failTurn, finishTurn, gateOffRef, keepDiagnostic, markEndedEarly, onTurnStarted, push, runtimeId, setApprovedOntologyWriteTracked, setStatusTracked, undoableTurns, vaultRoot],
+    [captureTaskBaseline, failTurn, finishTurn, gateOffRef, keepDiagnostic, markEndedEarly, noteTurnUpdate, onTurnStarted, push, runtimeId, setApprovedOntologyWriteTracked, setStatusTracked, undoableTurns, vaultRoot],
   );
   /** `shown`: the one line the transcript shows for a request the app wrote in full; whether it went. */
   const send = useCallback(

@@ -3,56 +3,18 @@ import { describe, it, test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { PORTABLE_JOB, WHOLE_RUN_JOBS } from '../../../desktop/whole-rust-run.mjs';
 import { component, fakeWorld } from './fake-github.mjs';
-import { MAIN_RUN_CHECKS, NO_FULL_RUN, describeMainRun, fullBrowserRunKind, mainHealthWarnings, redOnMain, startMacosRunIfDue, startWholeRunIfDue, unrunJobs, wholeRunDue } from './main-health.mjs';
+import { MAIN_RUN_CHECKS, NO_FULL_RUN, describeMainRun, fullBrowserRunKind, mainHealthWarnings, redOnMain, startWholeRunIfDue, startWholeRustRunIfDue, unrunJobs, wholeRunDue } from './main-health.mjs';
 import { createGithub } from './github-cli.mjs';
 import { runPrLand } from '../../../landing/pr-land.mjs';
-import { JOB_OF_OUTPUT, PLAN_JOB, idleJobsNotice } from '../../../ci/rust-impact.mjs';
 
 /** A recorded job as `listRunJobs` reads it: a runner name and a counted step list, or neither. */
 const job = (id, name, conclusion, steps) => ({ id, name, status: 'completed', conclusion, runner_name: steps > 0 ? `GitHub Actions ${id}` : conclusion === 'skipped' ? null : '', steps });
 
-/**
- * Run 49533638613, main's push of e0088ff834: its plan reused a passing run of the tree, so every
- * Rust job was idle, and GitHub cancelled both macOS jobs with no runner after 15 minutes.
- */
-const REUSED_PUSH_JOBS = [
-  job(152504133779, 'Check Rust formatting', 'success', 6),
-  job(152504134432, 'Audit Rust dependencies', 'success', 6),
-  job(152504134600, PLAN_JOB, 'success', 5),
-  job(152504136091, 'Verify unsigned Windows x64 beta', 'skipped', 0),
-  job(152504376458, 'Test Rust on macOS', 'cancelled', 0),
-  job(152504376493, 'Test portable Rust crates on Linux', 'success', 16),
-  job(152504376518, 'Test Rust on Windows', 'success', 22),
-  job(152504376529, 'Lint Rust on macOS', 'cancelled', 0),
-  job(152504376545, 'Lint Rust on Windows', 'success', 13),
-  job(152504376572, 'Compare the MCP program with the goldens on Windows', 'success', 17),
-  job(152504379154, 'Every Rust crate', 'skipped', 0),
-];
-/** Run 49510006730, main's push of 7448ab937: its plan tested 24 crates; no runner took the macOS tests. */
-const AFFECTED_PUSH_JOBS = [
-  job(152422006186, 'Audit Rust dependencies', 'success', 6),
-  job(152422006609, 'Check Rust formatting', 'success', 6),
-  job(152422006670, PLAN_JOB, 'success', 5),
-  job(152422008500, 'Verify unsigned Windows x64 beta', 'skipped', 0),
-  job(152422347211, 'Lint Rust on macOS', 'success', 14),
-  job(152422347248, 'Lint Rust on Windows', 'success', 13),
-  job(152422347264, 'Compare the MCP program with the goldens on Windows', 'success', 17),
-  job(152422347266, 'Test portable Rust crates on Linux', 'success', 16),
-  job(152422347289, 'Test Rust on macOS', 'cancelled', 0),
-  job(152422347291, 'Test Rust on Windows', 'success', 22),
-  job(152422350186, 'Every Rust crate', 'skipped', 0),
-];
-/** The reused push above, had clippy failed on Windows beside the macOS jobs no runner took. */
-const FAILED_AND_UNPLACED_JOBS = REUSED_PUSH_JOBS.map((row) => (row.name === 'Lint Rust on Windows' ? { ...row, conclusion: 'failure' } : row));
-/** The message of the notice the plan job writes for these outputs. */
-const idleMessage = (outputs) => idleJobsNotice(outputs).split('::')[2];
-const REUSED_IDLE = idleMessage({});
-const AFFECTED_IDLE = idleMessage(Object.fromEntries(Object.keys(JOB_OF_OUTPUT).map((output) => [output, output !== 'full'])));
-
 describe('checks on main', () => {
   const now = Date.parse('2026-10-09T12:00:00Z');
-  const [browser, acp, postMerge, windows] = MAIN_RUN_CHECKS;
+  const [browser, acp, postMerge, rust] = MAIN_RUN_CHECKS;
   const CASES = [
     ['a green run from today says nothing', browser, { conclusion: 'success', createdAt: '2026-10-08T19:17:00Z', url: 'u' }, null],
     ['a red whole run names its day and link, and that a stable release of it cannot publish', browser, { conclusion: 'failure', createdAt: '2026-10-08T19:17:00Z', url: 'https://x/1' }, /whole browser run on main failed on 2026-10-08 \(https:\/\/x\/1\), with no failing spec annotated \(open the run\); merging continues, but a stable release of that commit cannot publish/],
@@ -62,8 +24,8 @@ describe('checks on main', () => {
     ['an unreadable run says nothing', browser, null, null],
     ['a red post-merge Checks run says main inherited the red', postMerge, { conclusion: 'failure', createdAt: '2026-10-09T10:00:00Z', url: 'https://x/3' }, /post-merge Checks run on main failed on 2026-10-09 \(https:\/\/x\/3\)/],
     ['an old green post-merge run is not a stall', postMerge, { conclusion: 'success', createdAt: '2026-10-01T10:00:00Z', url: 'u' }, null],
-    ['a red Windows check says a release of that commit is refused', windows, { conclusion: 'failure', createdAt: '2026-10-09T10:00:00Z', url: 'https://x/4' }, /post-merge Windows x64 Beta Check on main failed on 2026-10-09 \(https:\/\/x\/4\); .*release of that commit is refused/],
-    ['an old green Windows check is not a stall: it runs only for a Windows-relevant merge', windows, { conclusion: 'success', createdAt: '2026-10-01T10:00:00Z', url: 'u' }, null],
+    ['a red Rust run of a merge says nothing merges until it is repaired', rust, { conclusion: 'failure', createdAt: '2026-10-09T10:00:00Z', url: 'https://x/4' }, /post-merge Rust run on main failed on 2026-10-09 \(https:\/\/x\/4\); nothing merges until it is repaired/],
+    ['an old green Rust run is not a stall: it runs only for a merge that touches Rust', rust, { conclusion: 'success', createdAt: '2026-10-01T10:00:00Z', url: 'u' }, null],
     ['a red ACP registry check names the command that shows what moved', acp, { conclusion: 'failure', createdAt: '2026-10-08T03:41:00Z', url: 'https://x/2' }, /post-merge ACP registry check on main failed on 2026-10-08 .*`pnpm acp:registry:check`/],
   ];
   for (const [name, check, run, expected] of CASES) {
@@ -133,7 +95,7 @@ describe('checks on main', () => {
         : { conclusion: 'success', createdAt: new Date(world.deps.now()).toISOString(), url: 'u' };
     };
     const warnings = mainHealthWarnings(world.deps);
-    assert.deepEqual(asked.sort(), ['acp-registry.yml:push:false', 'checks.yml:push:false', 'e2e.yml:schedule+workflow_dispatch:true', 'windows-beta-check.yml:push+schedule+workflow_dispatch:false', 'windows-beta-check.yml:push:false', 'windows-beta-check.yml:schedule+workflow_dispatch:false']);
+    assert.deepEqual(asked.sort(), ['acp-registry.yml:push:false', 'checks.yml:push:false', 'e2e.yml:schedule+workflow_dispatch:true', 'windows-beta-check.yml:push:false', 'windows-beta-check.yml:schedule+workflow_dispatch:false']);
     assert.ok(warnings.some((line) => line.includes('https://x/browser-push')));
   });
 
@@ -238,73 +200,18 @@ describe('checks on main', () => {
   });
 });
 
-describe('a post-merge run whose red is jobs no runner took', () => {
-  const now = Date.parse('2026-12-15T13:00:00Z');
-  const windows = MAIN_RUN_CHECKS.find((check) => check.workflow === 'windows-beta-check.yml');
-  const red = (databaseId) => ({ conclusion: 'failure', createdAt: '2026-12-15T11:52:15Z', url: `https://x/${databaseId}`, databaseId, event: 'push' });
+describe('a red whose jobs no runner took', () => {
+  const untaken = [job(1, 'Test Rust on Windows', 'success', 14), job(2, 'Lint Rust on macOS', 'cancelled', 0), job(3, 'Test Rust on macOS', 'cancelled', 0)];
 
-  it('names the jobs no runner took that had something to check', () => {
-    assert.deepEqual(unrunJobs({ jobs: AFFECTED_PUSH_JOBS, idleJobs: ['Every Rust crate'] }), ['Test Rust on macOS']);
-  });
-
-  it('counts nothing as unchecked when the plan left every such job idle', () => {
-    assert.deepEqual(unrunJobs({ jobs: REUSED_PUSH_JOBS, idleJobs: Object.values(JOB_OF_OUTPUT) }), []);
-  });
-
-  it('counts every job no runner took as unrun when the plan says nothing', () => {
-    assert.deepEqual(unrunJobs({ jobs: REUSED_PUSH_JOBS }), ['Test Rust on macOS', 'Lint Rust on macOS']);
-  });
-
-  it('keeps the run red when a job that ran failed', () => {
-    assert.equal(unrunJobs({ jobs: FAILED_AND_UNPLACED_JOBS, idleJobs: Object.values(JOB_OF_OUTPUT) }), null);
+  it('names them, and stays red when a job that ran failed or none explains it', () => {
+    assert.deepEqual(unrunJobs({ jobs: untaken }), ['Lint Rust on macOS', 'Test Rust on macOS']);
+    assert.equal(unrunJobs({ jobs: [job(1, 'Test Rust on Windows', 'failure', 14), ...untaken.slice(1)] }), null);
     assert.equal(unrunJobs({ jobs: [] }), null, 'no job explains the red');
-  });
-
-  it('says a planned job never ran and how to rerun it, and nothing for idle ones', () => {
-    const said = describeMainRun(windows, { ...red(49510006730), unrunJobs: ['Test Rust on macOS'] }, now);
-    assert.equal(said, 'the post-merge Windows x64 Beta Check on main did not run Test Rust on macOS on 2026-12-15 (https://x/49510006730): no runner took it, so nothing there passed or failed; rerun it with `gh run rerun 49510006730 --failed`');
-    assert.equal(describeMainRun(windows, { ...red(49533638613), unrunJobs: [] }, now), null);
-    assert.match(describeMainRun(windows, red(49533638613), now), /failed on 2026-12-15 .*are red on main/, 'a run whose jobs were not read stays red');
-  });
-
-  /** `gh` for one red push run: its jobs, and the plan job's idle notice when `idle` is given. */
-  const github = (runId, jobs, idle) => {
-    const calls = [];
-    const gh = createGithub('owner/repo', (args) => {
-      calls.push(args.join(' '));
-      if (args[0] === 'run') return JSON.stringify([{ conclusion: '', event: 'push' }, red(runId)]);
-      if (args[1] === `repos/owner/repo/actions/runs/${runId}/jobs?filter=latest&per_page=100`) return JSON.stringify(jobs);
-      const plan = jobs.find(({ name }) => name === PLAN_JOB);
-      if (args[1] === `repos/owner/repo/check-runs/${plan.id}/annotations`) return JSON.stringify(idle === undefined ? [] : [idle]);
-      return undefined;
-    });
-    const health = (planJob) => describeMainRun(windows, gh.readMainRun('windows-beta-check.yml', ['push'], { planJob }), now);
-    return { calls, health };
-  };
-
-  it('stays quiet for a reused push whose only red is idle macOS jobs no runner took', () => {
-    const { calls, health } = github(49533638613, REUSED_PUSH_JOBS, REUSED_IDLE);
-    assert.equal(health(windows.planJob), null);
-    assert.ok(calls.some((call) => call.includes('check-runs/152504134600/annotations')), 'the plan job notice was read');
-  });
-
-  it('names the planned macOS test no runner took on a push that tested crates', () => {
-    assert.match(github(49510006730, AFFECTED_PUSH_JOBS, AFFECTED_IDLE).health(windows.planJob), /did not run Test Rust on macOS on 2026-12-15 .*`gh run rerun 49510006730 --failed`$/);
-  });
-
-  it('counts every macOS job no runner took as unrun on a run whose plan wrote no notice', () => {
-    assert.match(github(49533638613, REUSED_PUSH_JOBS).health(windows.planJob), /did not run Test Rust on macOS, Lint Rust on macOS on 2026-12-15 .*rerun them with/);
-  });
-
-  it('reports a run with a failed job as red and reads no notice', () => {
-    const { calls, health } = github(49533638613, FAILED_AND_UNPLACED_JOBS, REUSED_IDLE);
-    assert.match(health(windows.planJob), /failed on 2026-12-15 .*are red on main/);
-    assert.ok(!calls.some((call) => call.includes('/annotations')));
   });
 });
 
 describe('what holds every merge', () => {
-  const AGGREGATE = { id: 9, name: 'Required checks', status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 1, stopped_steps: ['Require every lane'] };
+  const AGGREGATE = { id: 9, name: 'Required checks', status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 1, stopped_steps: ['Require every machine'] };
   const failed = (name) => ({ id: 8, name, status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 9, stopped_steps: ['Run the tests'] });
   const at = (minute) => `2026-12-24T10:${String(minute).padStart(2, '0')}:00Z`;
   /** A push run created at minute `from` and last changed at `to`. */
@@ -334,6 +241,17 @@ describe('what holds every merge', () => {
     const red = row(3, 'failure', 10, 20);
     assert.deepEqual(holds([row(4, 'success', 21), red], [failed('MCP')]), []);
     assert.deepEqual(holds([row(5, 'success', 19), row(4, 'success', 11), red], [failed('MCP')]), [[3, 'MCP']], 'both may have planned their own difference alone');
+  });
+
+  it('is lifted by a green push that waited, when it planned after the red ended', () => {
+    const red = row(3, 'failure', 10, 20);
+    const plannedAt = (minute) => [{ id: 7, name: 'Check impact plan', status: 'completed', conclusion: 'success', steps: 9, started_at: at(minute) }];
+    const waited = row(5, 'success', 12, 30);
+    assert.deepEqual(holds([waited, red], { 3: [failed('MCP')], 5: plannedAt(21) }), []);
+    assert.deepEqual(holds([waited, red], { 3: [failed('MCP')], 5: plannedAt(19) }), [[3, 'MCP']], 'the red had not ended, so its commit may be the base');
+    assert.deepEqual(holds([waited, red], { 3: [failed('MCP')] }), [[3, 'MCP']], 'its jobs cannot be read');
+    const rerunOfOlder = row(2, 'success', 5, 40, 2);
+    assert.deepEqual(holds([red, rerunOfOlder], { 3: [failed('MCP')], 2: plannedAt(35) }), [[3, 'MCP']], 'an older push does not hold the red commit');
   });
 
   it('stays red while it is run again, though an older run is green, and while the rerun has no better end', () => {
@@ -400,94 +318,86 @@ test('an unreadable run list starts nothing, and a due run is dispatched once', 
   assert.deepEqual(started, ['e2e']);
 });
 
-describe('a merge whose macOS jobs did not pass', () => {
-  const at = (minute) => `2026-12-24T${String(6 + Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}:00Z`;
-  const run = (databaseId, event, conclusion, minute) => ({ conclusion, createdAt: at(minute), updatedAt: at(minute + 10), url: `https://x/${databaseId}`, databaseId, event });
-  const macos = (conclusion, steps) => [job(1, 'Test Rust on macOS', conclusion, steps), job(2, 'Lint Rust on macOS', 'success', 9), job(3, 'Test Rust on Windows', 'success', 9)];
-  /** What main:health says of these Windows runs, newest first; `jobs` by run id, a run without any being unreadable. */
-  const said = (rows, jobs) => {
-    const gh = createGithub('owner/repo', (args) => {
-      if (args[0] !== 'run') return JSON.stringify(jobs[/runs\/(\d+)\/jobs/.exec(args[1])?.[1]] ?? null);
-      if (!args.includes('windows-beta-check.yml')) return undefined;
-      const event = args.includes('--event') ? args[args.indexOf('--event') + 1] : null;
-      return JSON.stringify(rows.filter((row) => !event || row.event === event));
+describe("main's whole Rust run", () => {
+  const now = Date.parse('2026-12-24T12:00:00Z');
+  const whole = MAIN_RUN_CHECKS.find((check) => check.wholeRustRun);
+  const [green, red, main] = ['a', 'b', 'c'].map((letter) => letter.repeat(40));
+  const everyJob = [PORTABLE_JOB, ...WHOLE_RUN_JOBS].map((name) => ({ name, conclusion: 'success' }));
+  const run = (databaseId, event, conclusion, headSha, createdAt = '2026-12-24T11:23:00Z') => ({ databaseId, event, conclusion, headSha, createdAt, url: `https://x/${databaseId}` });
+  /** What a landing says of main's Rust runs, newest first; `merged` is what `compare` answers. */
+  const said = (rows, { jobs = [job(1, 'Test Rust on Windows', 'failure', 14)], greenJobs = () => everyJob, merged, asked = [] } = {}) => {
+    const github = createGithub('owner/repo', (args) => {
+      asked.push(args);
+      const greenRun = /\/runs\/(\d+)\/jobs\?per_page=100$/.exec(args[1]);
+      if (greenRun) return JSON.stringify({ jobs: greenJobs(Number(greenRun[1])) });
+      if (args[0] === 'run') return JSON.stringify(rows);
+      return args.some((arg) => arg.includes('/compare/')) ? merged : JSON.stringify(jobs);
     });
-    return mainHealthWarnings({ gh, now: () => Date.parse(at(150)) }).filter((line) => line.includes('https://x/'));
+    return describeMainRun(whole, github.readMainRun(whole.workflow, whole.events, { wholeRustRun: true }), now);
   };
 
-  it('is named behind later green pushes, failed or never run, with what settles it', () => {
-    const rows = [run(4, 'push', 'success', 90), run(3, 'push', 'success', 60), run(2, 'push', 'failure', 30)];
-    const [failed, ...rest] = said(rows, { 2: macos('failure', 9) });
-    assert.match(failed, /^the macOS part of a merge on main failed on 2026-12-24 \(https:\/\/x\/2\); no run of every Rust crate has passed since/);
-    assert.deepEqual(rest, []);
-    assert.match(said(rows, { 2: macos('cancelled', 0) })[0], /did not run Test Rust on macOS on 2026-12-24 .*no runner took it.*`gh run rerun 2 --failed`/);
+  it('holds no merge, red or not', () => {
+    const rows = [run(9, 'schedule', 'failure', red)];
+    const deps = { gh: createGithub('owner/repo', (args) => (args[0] === 'run' ? JSON.stringify(args.includes('push') ? [run(1, 'push', 'success', main)] : rows) : JSON.stringify([]))) };
+    assert.deepEqual(redOnMain(deps), { red: [], unread: [], green: true });
   });
 
-  it('is settled by a later run of every crate that passed, and by no earlier or red one', () => {
-    const push = run(2, 'push', 'failure', 30);
-    const green = run(9, 'push', 'success', 120);
-    for (const event of ['schedule', 'workflow_dispatch']) {
-      assert.deepEqual(said([green, run(5, event, 'success', 90), push], { 2: macos('failure', 9) }), [], event);
-    }
-    assert.equal(said([green, push, run(1, 'schedule', 'success', 10)], { 2: macos('failure', 9) }).length, 1);
-    assert.ok(said([green, run(5, 'schedule', 'failure', 90), push], { 2: macos('failure', 9), 5: macos('failure', 9) }).some((line) => line.includes('https://x/2')));
+  it('is read past the pushes between two of them, and a red one is told with its jobs and what merged since the last green one', () => {
+    const asked = [];
+    const rows = [...Array.from({ length: 30 }, (_, index) => run(100 + index, 'push', 'success', main)), run(9, 'schedule', 'failure', red), run(8, 'workflow_dispatch', 'success', green)];
+    const line = said(rows, { asked, merged: 'feat: one (#1)\nfix: a commit of its own\nfeat: two (#2)\n' });
+    assert.match(line, /^the whole Rust run on main failed on 2026-12-24 \(https:\/\/x\/9\) in Test Rust on Windows; merging continues, but a release is refused/);
+    assert.match(line, /; merged since aaaaaaaaa, the last green one: feat: two \(#2\); feat: one \(#1\)$/);
+    assert.ok(asked.some((args) => args.includes(`repos/owner/repo/compare/${green}...${red}?per_page=100`)));
+    assert.equal(asked[0][asked[0].indexOf('--limit') + 1], '100');
   });
 
-  it('passes over a push red on another system alone, and is named once when it is the newest push', () => {
-    const windowsOnly = [job(1, 'Test Rust on macOS', 'skipped', 0), job(3, 'Test Rust on Windows', 'failure', 9)];
-    const rows = [run(4, 'push', 'success', 90), run(3, 'push', 'failure', 60), run(2, 'push', 'failure', 30)];
-    assert.match(said(rows, { 3: windowsOnly, 2: macos('failure', 9) })[0], /https:\/\/x\/2/);
-    assert.equal(said([run(2, 'push', 'failure', 30)], { 2: macos('failure', 9) }).length, 1);
-  });
-
-  it('is not guessed at when the run\'s jobs cannot be read', () => {
-    assert.deepEqual(said([run(4, 'push', 'success', 90), run(2, 'push', 'failure', 30)], {}), []);
-  });
-});
-
-describe("main's macOS verdict", () => {
-  const now = Date.parse('2026-12-24T12:00:00Z');
-  const macos = MAIN_RUN_CHECKS.find((check) => check.macosRun);
-
-  it('is read past the pushes between two hourly runs, and a red one is named', () => {
-    const calls = [];
-    const pushes = Array.from({ length: 30 }, (_, index) => ({ conclusion: 'success', createdAt: '2026-12-24T11:50:00Z', url: 'push', databaseId: 100 + index, event: 'push' }));
-    const github = createGithub('owner/repo', (args) => {
-      calls.push(args);
-      if (args[0] === 'run') return JSON.stringify([...pushes, { conclusion: 'failure', createdAt: '2026-12-24T11:23:00Z', url: 'https://x/hourly', databaseId: 9, event: 'schedule' }]);
-      return undefined;
-    });
-    const run = github.readMainRun(macos.workflow, macos.events, { planJob: macos.planJob });
-    assert.match(describeMainRun(macos, run, now), /^the hourly macOS Rust run on main failed on 2026-12-24 \(https:\/\/x\/hourly\); main is red on macOS/);
-    assert.equal(calls[0][calls[0].indexOf('--limit') + 1], '100');
+  it('counts the merges past the eight newest, and says when there is no green one, no merge or no answer', () => {
+    const rows = [run(9, 'schedule', 'failure', red), run(8, 'schedule', 'success', green)];
+    assert.match(said(rows, { merged: Array.from({ length: 10 }, (_, index) => `feat: x (#${index})`).join('\n') }), /one: feat: x \(#9\); .*feat: x \(#2\) and 2 more$/);
+    assert.match(said(rows, { merged: '' }), /; nothing merged since aaaaaaaaa, the last green one, so look at the runner before the code$/);
+    assert.match(said(rows, {}), /; what merged since aaaaaaaaa, the last green one, could not be read$/);
+    assert.match(said(rows.slice(0, 1)), /; no green one is among main's latest runs$/);
   });
 
   it('is called unknown after six hours without a run, not after five', () => {
-    const at = (createdAt) => describeMainRun(macos, { conclusion: 'success', createdAt, url: 'u' }, now);
+    const at = (createdAt) => describeMainRun(whole, { conclusion: 'success', createdAt, url: 'u' }, now);
     assert.equal(at('2026-12-24T07:00:00Z'), null);
-    assert.match(at('2026-12-24T05:00:00Z'), /a macOS defect merged since then is unknown/);
+    assert.match(at('2026-12-24T05:00:00Z'), /a defect of Windows, macOS or the app on Linux merged since then is unknown/);
   });
 
   it('names a run whose job hit its time limit as red, and passes over one that only gave way', () => {
-    const cutOff = { conclusion: 'cancelled', createdAt: '2026-12-24T11:23:00Z', url: 'https://x/cut', databaseId: 9, event: 'schedule' };
-    const older = { conclusion: 'success', createdAt: '2026-12-24T10:23:00Z', url: 'https://x/green', databaseId: 8, event: 'schedule' };
-    const read = (jobs) => createGithub('owner/repo', (args) => (args[0] === 'run' ? JSON.stringify([cutOff, older]) : JSON.stringify(jobs)))
-      .readMainRun(macos.workflow, macos.events, { macosRun: true });
-    assert.match(describeMainRun(macos, read([job(1, 'Test Rust on macOS', 'cancelled', 14)]), now), /failed on 2026-12-24 \(https:\/\/x\/cut\)/);
-    assert.equal(read([job(1, 'Test Rust on macOS', 'cancelled', 0)]).url, 'https://x/green');
-    assert.equal(read([]).url, 'https://x/green');
+    const rows = [run(9, 'schedule', 'cancelled', red), run(8, 'schedule', 'success', green)];
+    assert.match(said(rows, { jobs: [job(1, 'Test Rust on macOS', 'cancelled', 14)], merged: '' }), /failed on 2026-12-24 \(https:\/\/x\/9\) in Test Rust on macOS/);
+    assert.equal(said(rows, { jobs: [job(1, 'Test Rust on macOS', 'cancelled', 0)] }), null);
+    assert.equal(said(rows, { jobs: [] }), null);
+  });
+
+  it('says a job no runner took never ran and how to rerun it', () => {
+    const jobs = [job(1, 'Test Rust on Windows', 'success', 14), job(2, 'Lint Rust on macOS', 'cancelled', 0)];
+    assert.equal(said([run(9, 'schedule', 'failure', red)], { jobs }), 'the whole Rust run on main did not run Lint Rust on macOS on 2026-12-24 (https://x/9): no runner took it, so nothing there passed or failed; rerun it with `gh run rerun 9 --failed`');
   });
 
   it('is said to be missing when no such run is listed, and nothing is said when the list is unreadable', () => {
-    const read = (out) => createGithub('owner/repo', () => out).readMainRun(macos.workflow, macos.events, { macosRun: true });
-    assert.match(describeMainRun(macos, read('[]'), now), /^no hourly macOS Rust run is among main's latest runs, so what macOS makes of main is unknown/);
-    assert.equal(describeMainRun(macos, read(undefined), now), null);
+    assert.match(said([]), /^no whole Rust run is among main's latest runs, so what Windows and macOS make of main is unknown/);
+    assert.equal(createGithub('owner/repo', () => undefined).readMainRun(whole.workflow, whole.events, { wholeRustRun: true }), null);
   });
 
-  it('is asked for by a landing when no run started for six hours, however the last one ended', () => {
+  it('is not a green run that left jobs out, such as the hourly macOS run before it', () => {
+    const hourly = everyJob.map((entry) => (entry.name.endsWith('on macOS') ? entry : { ...entry, conclusion: 'skipped' }));
+    const rows = [run(9, 'schedule', 'success', main), run(8, 'schedule', 'failure', red), run(7, 'schedule', 'success', green)];
+    assert.match(said(rows, { greenJobs: (id) => (id === 9 ? hourly : everyJob), merged: '' }), /failed on 2026-12-24 \(https:\/\/x\/8\)/);
+    assert.equal(said(rows), null, 'a whole green one after it lifts the red');
+    assert.match(said([rows[0]], { greenJobs: () => hourly }), /^no whole Rust run is among/);
+    const start = (greenJobs) => createGithub('owner/repo', (args) => (args[0] === 'api' ? JSON.stringify({ jobs: greenJobs }) : JSON.stringify(args.includes('schedule') ? [rows[0]] : []))).newestWholeRustRunStart();
+    assert.equal(start(hourly), 0);
+    assert.equal(start(everyJob), Date.parse(rows[0].createdAt));
+  });
+
+  it('is asked for by a landing when none started for six hours, however the last one ended', () => {
     const started = (startedAt) => {
       let count = 0;
-      startMacosRunIfDue({ now: () => now, log: () => {}, gh: { newestMacosRunStart: () => startedAt, startMacosRun: () => { count += 1; return true; } } });
+      startWholeRustRunIfDue({ now: () => now, log: () => {}, gh: { newestWholeRustRunStart: () => startedAt, startWholeRustRun: () => { count += 1; return true; } } });
       return count;
     };
     assert.equal(started(Date.parse('2026-12-24T05:59:00Z')), 1);
@@ -497,8 +407,8 @@ describe("main's macOS verdict", () => {
   });
 
   it('reads the newest start of either event, whatever it concluded', () => {
-    const start = (rows) => createGithub('owner/repo', (args) => rows[args[args.indexOf('--event') + 1]]).newestMacosRunStart();
-    const row = (createdAt) => JSON.stringify([{ createdAt }]);
+    const start = (rows) => createGithub('owner/repo', (args) => rows[args[args.indexOf('--event') + 1]]).newestWholeRustRunStart();
+    const row = (createdAt) => JSON.stringify([{ createdAt, event: 'schedule', conclusion: 'failure' }]);
     assert.equal(start({ schedule: row('2026-12-24T03:00:00Z'), workflow_dispatch: row('2026-12-24T09:00:00Z') }), Date.parse('2026-12-24T09:00:00Z'));
     assert.equal(start({ schedule: '[]', workflow_dispatch: '[]' }), 0);
     assert.equal(start({ schedule: '[]', workflow_dispatch: undefined }), null);

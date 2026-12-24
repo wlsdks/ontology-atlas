@@ -214,7 +214,9 @@ fn a_copy_is_answered_by_the_name_the_listing_gives_it() {
         listed(&format!("{COMPOSED} (2).docx"))
     );
 
-    let root = confined_files::VaultRoot::open(std::path::Path::new(&vault)).unwrap();
+    let root = crate::vault::GrantedVault::at(std::path::Path::new(&vault))
+        .open()
+        .unwrap();
     let mut folder = open_folder::OpenFolder::new(root, 1);
     folder.open(&open_folder::Cancellation::default(), &mut |_| {});
     let named: Vec<&str> = folder.sources().iter().map(|file| &*file.path).collect();

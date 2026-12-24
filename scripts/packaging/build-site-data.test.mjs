@@ -175,7 +175,8 @@ test('a worktree with the same sources takes the stored program, current against
 test('a test run places a stored program for a missing or stale one and builds only when none is stored', async () => {
   const builds = [];
   const restored = [];
-  const refresh = (stored) => refreshSiteData(root, {
+  const refresh = (stored, asked = true) => refreshSiteData(root, {
+    isAsked: () => asked,
     build: (at) => { builds.push(at); return 0; },
     restore: (at) => { restored.push(at); return stored ? 'restored' : 'miss'; },
     env: {},
@@ -187,7 +188,9 @@ test('a test run places a stored program for a missing or stale one and builds o
   dated(plant(path.relative(root, siteDataProgramPath(root))), 500);
   assert.equal(await refresh(true), true, 'stale, stored');
   assert.deepEqual(builds, []);
+  assert.equal(await refresh(false, false), true, 'stale, none stored, asked by no test');
+  assert.deepEqual(builds, []);
   assert.equal(await refresh(false), true, 'stale, none stored');
   assert.deepEqual(builds, [root]);
-  assert.equal(restored.length, 4);
+  assert.equal(restored.length, 5);
 });

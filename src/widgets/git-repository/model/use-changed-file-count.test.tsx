@@ -39,14 +39,40 @@ describe("useChangedFileCount", () => {
     expect(result.current).toBe(30);
   });
 
-  it("drops the answer of a read that a newer one overtook", async () => {
-    let answerOld: (value: number) => void = () => undefined;
-    gitChangedFileCount.mockReturnValueOnce(new Promise((resolve) => { answerOld = resolve; }));
-    const { result } = renderHook(() => useChangedFileCount("/b", 1));
-    gitChangedFileCount.mockResolvedValue(0);
-    await act(() => refreshChangedFileCount("/b"));
-    await act(async () => answerOld(4));
+  it("runs one read at a time, and one more for all who asked meanwhile", async () => {
+    const answers: ((value: number) => void)[] = [];
+    gitChangedFileCount.mockImplementation(() => new Promise((resolve) => { answers.push(resolve); }));
+    const { result, rerender } = renderHook(({ stamp }) => useChangedFileCount("/b", stamp), { initialProps: { stamp: 1 } });
+    for (let stamp = 2; stamp < 12; stamp += 1) rerender({ stamp });
+    const asked = refreshChangedFileCount("/b");
+    expect(answers).toHaveLength(1);
+
+    await act(async () => answers[0]?.(4));
+    expect(answers).toHaveLength(2);
+    await act(async () => {
+      answers[1]?.(0);
+      await asked;
+    });
     expect(result.current).toBe(0);
+
+    rerender({ stamp: 12 });
+    expect(answers).toHaveLength(3);
+    await act(async () => answers[2]?.(1));
+    expect(result.current).toBe(1);
+  });
+
+  it("asks nothing in a hidden window, and once when it is shown", async () => {
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    gitChangedFileCount.mockResolvedValue(5);
+    const { result, rerender } = renderHook(({ stamp }) => useChangedFileCount("/hidden", stamp), { initialProps: { stamp: 1 } });
+    rerender({ stamp: 2 });
+    expect(gitChangedFileCount).not.toHaveBeenCalled();
+
+    visibility.mockReturnValue("visible");
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    await waitFor(() => expect(result.current).toBe(5));
+    expect(gitChangedFileCount).toHaveBeenCalledTimes(1);
+    visibility.mockRestore();
   });
 
   it("is unknown, and drawn as nothing, for a folder outside a repository or without an app folder", async () => {

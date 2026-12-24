@@ -13,7 +13,7 @@ use crate::organization::jobs::{
     AskedJob, CaseAgain, CasesAgain, JobFailure, Typed, job_at, jobs_of,
 };
 use crate::organization::reads::Reads;
-use crate::vault::asked_vault::AskedVault;
+use crate::vault::AskedVault;
 
 pub(crate) struct OrganizationJobRequest;
 

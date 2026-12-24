@@ -19,9 +19,7 @@ use sha2::{Digest, Sha256};
 
 use super::repo::verify_identity;
 use super::runner::{self, git_command};
-use crate::vault::grants::SourceRefusal;
-use crate::vault::project_binding::resolve_binding_metadata;
-use crate::vault::scope::validate_vault_dir;
+use crate::vault::{GrantedVault, SourceRefusal, resolve_binding_metadata};
 
 pub(super) mod last_work;
 pub(super) mod prs;
@@ -114,7 +112,7 @@ pub(super) struct Refusal {
 }
 
 impl Refusal {
-    /// `root` refused by `canonical_source_root` with `refusal`.
+    /// `root` refused by `GrantedSource::named` with `refusal`.
     fn of_source(refusal: String, root: &Path) -> Self {
         let refusal = SourceRefusal::of(refusal);
         Self {
@@ -236,16 +234,18 @@ fn merged_line_tip(root: &Path) -> Result<(String, Option<String>), String> {
     })
 }
 pub(super) fn identity(vault_path: &str, project: &str) -> Result<Identity, Refusal> {
-    let vault = validate_vault_dir(vault_path).map_err(|_| "unreadable")?;
+    let vault = GrantedVault::named_or_code(vault_path).map_err(|_| "unreadable")?;
     let binding = resolve_binding_metadata(&vault, project).map_err(|_| "no-source")?;
-    crate::canonical_source_root(&binding.root.to_string_lossy())
-        .map_err(|refusal| Refusal::of_source(refusal, &binding.root))?;
+    let root = binding
+        .granted()
+        .map_err(|refusal| Refusal::of_source(refusal, Path::new(&binding.path_text())))?
+        .into_path();
     verify_identity(&binding).map_err(|_| "stale")?;
     if binding.kind != "git" {
         return Err("not-repository".into());
     }
-    let (head, line) = merged_line_tip(&binding.root)?;
-    let metadata = fs::metadata(&binding.root).map_err(|_| "unreadable")?;
+    let (head, line) = merged_line_tip(&root)?;
+    let metadata = fs::metadata(&root).map_err(|_| "unreadable")?;
     let vault_metadata = fs::metadata(&vault).map_err(|_| "unreadable")?;
     #[cfg(unix)]
     let object = {
@@ -269,20 +269,21 @@ pub(super) fn identity(vault_path: &str, project: &str) -> Result<Identity, Refu
     };
     Ok(Identity {
         scope: SourceScope::Bound {
-            vault,
+            vault: vault.into_path(),
             binding: binding.binding_digest,
             source_id: binding.source_id,
             vault_object,
         },
-        root: binding.root,
+        root,
         head,
         line,
         object,
     })
 }
 pub(super) fn picked_identity(source_path: &str) -> Result<Identity, Refusal> {
-    let root = crate::canonical_source_root(source_path)
-        .map_err(|refusal| Refusal::of_source(refusal, Path::new(source_path)))?;
+    let root = crate::vault::GrantedSource::named(source_path)
+        .map_err(|refusal| Refusal::of_source(refusal, Path::new(source_path)))?
+        .into_path();
     let repository = text_git(&root, &["rev-parse", "--show-toplevel"])
         .map_err(|_| runner::Refusal::of(iter::once(root.as_path())).code())?;
     if crate::verbatim::canonicalize(repository).ok().as_ref() != Some(&root) {

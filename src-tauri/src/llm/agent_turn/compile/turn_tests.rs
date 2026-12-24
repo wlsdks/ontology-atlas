@@ -838,7 +838,7 @@ fn a_folder_the_person_took_back_is_not_read_again() {
     let folder = folder("ungranted");
     with_folder(&folder, &[], |world| {
         assert!(world.source("sources/quarter-plan.md").is_ok());
-        let _enforced = crate::vault::grants::EnforcedScope::granting(&[]);
+        let _enforced = crate::vault::EnforcedScope::granting(&[]);
         assert!(world.source("sources/quarter-plan.md").is_err());
         assert!(world.page("wiki/quarter-plan").is_err());
     });

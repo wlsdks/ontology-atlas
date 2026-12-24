@@ -10,6 +10,13 @@ pub struct Touch {
     pub path: String,
 }
 
+impl Touch {
+    /// Whether the commit took the path away.
+    pub fn is_removal(&self) -> bool {
+        self.blob.bytes().all(|digit| digit == b'0')
+    }
+}
+
 /// A commit and the paths it touched among those asked about.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TouchedCommit {

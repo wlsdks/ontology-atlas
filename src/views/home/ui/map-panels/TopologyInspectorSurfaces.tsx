@@ -255,7 +255,8 @@ export function TopologyInspectorSurfaces({
   }, [closeConceptCode, intent, nodePopoverPositionerRef]);
   const letGoOfAskedEdit = useCallback(() => setAskedEdit(null), []);
   const askToFindPath = conceptCode.target?.path ?? null;
-  const onlyProjectSlug = renderProjects.length === 1 ? renderProjects[0]!.slug : null;
+  const projectNodes = ontologyInsight?.nodes.filter((node) => node.kind === "project") ?? [];
+  const onlyProjectNodeId = projectNodes.length === 1 ? projectNodes[0]!.id : null;
   const codeReaderSurface = conceptCode.target && readerPlacement && panelDatasheetModel ? (
     <CodeReader
       key={`${panelDatasheetModel.slug}\0${conceptCode.target.path}`}
@@ -268,7 +269,7 @@ export function TopologyInspectorSurfaces({
       documentModifiedMs={conceptCode.documentModifiedMs}
       nextSteps={{
         askToFind: askToFindPath ? () => askAgentAboutSelectedNode({ path: askToFindPath, gone: true }) : undefined,
-        openCodeFolder: onlyProjectSlug ? () => handleSelect(onlyProjectSlug) : undefined,
+        openCodeFolder: onlyProjectNodeId ? () => handleSelect(onlyProjectNodeId) : undefined,
       }}
       onClose={closeReaderToCodeRow}
     />

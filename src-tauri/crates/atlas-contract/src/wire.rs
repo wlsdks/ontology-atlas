@@ -49,6 +49,9 @@ crosses! {
 impl WireOutput for &'static str {}
 impl Definite for &'static str {}
 
+/// `null`: an act that was made and has no more to tell. Not `Definite`, so no `Option` holds it.
+impl WireOutput for () {}
+
 impl<T: WireOutput + Definite> WireOutput for Option<T> {}
 impl<T: WireOutput> WireOutput for Vec<T> {}
 impl<T: WireOutput> WireOutput for BTreeMap<String, T> {}
@@ -221,6 +224,11 @@ impl Moment {
         parse_iso(text)
             .filter(|at| says_its_offset && Self::YEARS.contains(at))
             .map(Self)
+    }
+
+    /// The moment that many milliseconds from 1970, or nothing outside the years RFC 3339 can write.
+    pub fn at_epoch_ms(at_ms: i64) -> Option<Self> {
+        Self::YEARS.contains(&at_ms).then_some(Self(at_ms))
     }
 
     /// The moment `later` than this one, or nothing past the last that can be written.

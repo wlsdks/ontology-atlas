@@ -14,8 +14,8 @@ use serde::{Deserialize, Serialize};
 use super::hand::{prepare_files, taken, write_all};
 use super::{day_of, open};
 use crate::coded_error::coded;
-use crate::open_vault::pool::{Pool, run_on};
-use crate::vault::asked_vault::{AskedVault, VaultRefused};
+use crate::open_vault::{Pool, run_on};
+use crate::vault::{AskedVault, VaultRefused};
 
 /// The path of a job's file, `organization/rules/<name>.md`, as an answer named it.
 pub(crate) type JobPath = Text<1_024>;
@@ -84,7 +84,7 @@ pub(super) fn job_at<'a>(
 /// Every job of the vault `asked`.
 pub(super) fn jobs_of(asked: &AskedVault) -> Result<RulesFolder, JobFailure> {
     let vault = asked.granted().map_err(JobFailure::Vault)?;
-    let root = VaultRoot::open(vault.folder()).map_err(|_| JobFailure::JobsUnreadable)?;
+    let root = vault.open().map_err(|_| JobFailure::JobsUnreadable)?;
     RulesFolder::read(&root).map_err(|_| JobFailure::JobsUnreadable)
 }
 

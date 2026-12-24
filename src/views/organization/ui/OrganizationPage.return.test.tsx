@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { toast } from 'sonner';
 import { IntlProvider } from 'use-intl';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
 import { ToastProvider } from '@/shared/ui';
@@ -59,6 +60,12 @@ vi.mock('./OrganizationDetail', () => ({ OrganizationDetail: ({ document, onRule
   ) }));
 
 import { OrganizationPage } from './OrganizationPage';
+
+// The toasts outlive the page: one left standing would offer the next case its Undo for ten seconds.
+afterEach(() => {
+  cleanup();
+  toast.dismiss();
+});
 
 const visit = (search = {}) => render(<IntlProvider locale="en" messages={en}><ToastProvider><OrganizationPage search={search} /></ToastProvider></IntlProvider>);
 const page = () => screen.getByTestId('organization').dataset;

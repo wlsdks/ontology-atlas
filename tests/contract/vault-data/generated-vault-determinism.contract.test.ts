@@ -99,7 +99,7 @@ describe('workflows: a job that touches the manifest gets the full history', () 
     if (RUNS_GENERATOR.test(body)) return true;
     return (
       name === 'checks.yml' &&
-      /run-ci-lane\.mjs --lane=gates\b/.test(body) &&
+      /run-ci-lane\.mjs --lane=change\b/.test(body) &&
       FULL_LANE_COMMANDS.gates.some((command) => RUNS_GENERATOR.test(command))
     );
   }

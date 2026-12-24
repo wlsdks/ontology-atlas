@@ -5,6 +5,7 @@ import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { promisify } from "node:util";
 
+import { countIdle } from "./idle.mjs";
 import { CONTROL_LIST, SCREEN_STATE, SCROLL_DOWN, STILLNESS, findControl, shownText } from "./page.mjs";
 
 const run = promisify(execFile);
@@ -230,6 +231,8 @@ export const STEPS = {
   state: (drive) => drive.page(SCREEN_STATE),
   trip: (drive, away) => drive.trip(away),
   js: (drive, body) => drive.page(/\breturn\b/.test(body) ? body : `return (${body})`),
+  /** Counts the page's calls, the Git programs and the CPU of a quiet while. */
+  idle: (drive, seconds) => countIdle(drive, Number(seconds || 300)),
   /** What the app would have shown outside its window: file panels, Finder, notifications. */
   outside: (drive) => {
     const lines = ["native.log", "open.log"].map((name) => path.join(drive.control, name)).filter(existsSync);

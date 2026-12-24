@@ -54,7 +54,7 @@ The installed app held 72 threads in one reading (M3).
 | # | Rule | Why |
 |---|---|---|
 | **C1** | **State that lives long has one owner.** An owner whose steps cannot wait is a value behind one short lock ([processes.md](processes.md), section 3); an owner that waits is an actor: one async task, and others send messages. No new static lock | one owner is invariant I1 in code; a lock shared by callers is how facts got keyed by nothing |
-| **C2** | **Every inbox, where there is one, is bounded and says what overflow does**: coalesce (only the latest matters), gap (tell the owner something was missed), or refuse (the sender gets `busy`) | invariants I10 and I16. The constructor takes the rule, so no inbox exists without one. Which rule fits which queue is argued in [events.md](events.md), section 11.3 |
+| **C2** | **Every inbox, where there is one, is bounded and says what overflow does**: coalesce (only the latest matters), gap (tell the owner something was missed), or refuse (the sender gets `act-busy`) | invariants I10 and I16. The constructor takes the rule, so no inbox exists without one. Which rule fits which queue is argued in [events.md](events.md), section 11.3 |
 | **C3** | **An actor never waits for another actor's answer.** It sends and goes on; the answer comes back as a message | two actors waiting on each other is the only way this pattern can deadlock |
 | **C4** | **Anything that can block runs through one function**, `run_blocking(class, deadline, work)`, on the one blocking pool, with a bound per class | one place to bound, time and count; a runtime worker is never held. S06 builds it in `actor-kit` ([migration.md](migration.md)) |
 | **C5** | **Every wait on something outside has a deadline, made by the clock port, and expiry is a named outcome**, never silence. For a program, expiry ends its process group | invariant I10. One ask has one deadline: every read under it is given what is left of the same budget, so five reads in a row cannot take five deadlines |
@@ -94,8 +94,8 @@ delay a vault read.
 
 **When a class is full.** Work past the bound waits in that class's own short queue. A fetch waits
 there no longer than its own deadline and is then told `deadline-passed`, so its queue is bounded by
-time and needs no `busy`. A lane's read is skipped, counted and shown as an age ([events.md](events.md), section 7; [failure-modes.md](failure-modes.md)
-5.3). An act is never queued behind a full class: it is refused with `busy` before its log line.
+time and needs no `act-busy`. A lane's read is skipped, counted and shown as an age ([events.md](events.md), section 7; [failure-modes.md](failure-modes.md)
+5.3). An act is never queued behind a full class: it is refused with `act-busy` before its log line.
 
 **A slot is free when the work returns, not when its deadline passes.** A program can be ended at
 its deadline, so its slot comes back. A file read cannot: a vault in a network or cloud folder can

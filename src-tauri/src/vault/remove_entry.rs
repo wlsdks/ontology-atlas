@@ -34,7 +34,7 @@ pub(super) fn remove_below(
 
 /// Removes the folder `relative` names below `root` (the canonical vault path) when it holds
 /// nothing. An error, nothing removed, when it holds anything, is gone, or a link stands on the way.
-pub(crate) fn remove_empty_folder(root: &Path, relative: &Path) -> Result<(), String> {
+pub(super) fn remove_empty_folder(root: &Path, relative: &Path) -> Result<(), String> {
     let name = relative
         .file_name()
         .ok_or_else(|| String::from("remove target must include a final name"))?;

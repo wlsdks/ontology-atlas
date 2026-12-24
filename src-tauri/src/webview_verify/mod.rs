@@ -763,26 +763,26 @@ mod tests {
         let wiki = base.join("atlas-wiki");
         std::fs::create_dir_all(&map).unwrap();
         std::fs::create_dir_all(&wiki).unwrap();
-        let _scope = crate::vault::grants::EnforcedScope::granting(&[]);
+        let _scope = crate::vault::EnforcedScope::granting(&[]);
         let map_path = map.to_string_lossy().to_string();
         let wiki_path = wiki.to_string_lossy().to_string();
         assert_eq!(
-            crate::canonical_root(&map_path).unwrap_err(),
+            crate::vault::GrantedVault::named(&map_path).unwrap_err(),
             "vault-root-not-granted"
         );
 
         let script = grant_and_build_verify_vault_bootstrap(
             &format!("{map_path}::{wiki_path}"),
-            crate::vault::grants::grant_launch_vault_root,
+            crate::vault::grant_launch_vault_root,
         );
 
         assert!(script.contains("\"docs-vault:fs-handle:current\""));
         assert!(
-            crate::canonical_root(&map_path).is_ok(),
+            crate::vault::GrantedVault::named(&map_path).is_ok(),
             "the folder that opens"
         );
         assert!(
-            crate::canonical_root(&wiki_path).is_ok(),
+            crate::vault::GrantedVault::named(&wiki_path).is_ok(),
             "the chooser's other folder"
         );
     }

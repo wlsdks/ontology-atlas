@@ -18,15 +18,18 @@ outside library again before it reached our own code.
 
 When `git worktree add` makes a folder, a Git hook runs `scripts/worktrees/seed-rust-crates.mjs`. It
 copies the compiled outside libraries from the worktree that has the most of them and the same
-compiler. On this disk such a copy takes no space until one side changes. Our own code is never
+compiler. On this disk such a copy takes no space until one side changes. Since 2026-12-24 each
+library's folder is cloned in one call, not file by file, because the old way
+[flooded the Mac's file notices](the-mac-s-file-notices-fell-behind.md). Our own code is never
 copied. Cargo's own locks are held while the other worktree is read.
 
 ## What it saved
 
 The whole test build, three alternated pairs on a busy 18-core Mac (load 15 to 54, 2026-12-19):
 processor time 633, 596 and 660 s from empty, 411, 432 and 459 s with the copy. The wait was 110, 211
-and 134 s, then 60, 57 and 172 s, so other work can still hide the gain. The copy takes 3 to 5 s,
-once 13 s.
+and 134 s, then 60, 57 and 172 s, so other work can still hide the gain. The copy took 3 to 5 s,
+once 13 s, file by file. Cloned by folder on 2026-12-24, 445 libraries took 0.4 s where the old way took
+3.9 s.
 
 ## What we compared it with
 
@@ -52,4 +55,4 @@ Cargo's output across worktrees. No code was taken. Why our own code stays out: 
 
 ## Commits or pull requests
 
-The commits of branch `feat/seeded-worktrees`, up to `f33b5489eb`.
+The commits of branch `feat/seeded-worktrees`, up to `f33b5489eb`. The clone by folder: `aa3e632402`.

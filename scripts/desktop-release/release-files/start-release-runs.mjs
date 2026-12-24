@@ -9,7 +9,7 @@ import { spawnSync } from "node:child_process";
 import { RELEASE_CI_WORKFLOWS, judgeWorkflowRuns, nextStepFor as nextCiStepFor } from "../../desktop/check-release-ci-runs.mjs";
 import { WHOLE_RUN_TITLE, judgeBrowserRuns } from "../check-release-browser-gate.mjs";
 import { judgeFullChecksRuns, nextStepFor as nextFullChecksStepFor } from "../check-release-full-checks.mjs";
-import { listWorkflowRuns } from "../release-run-gate.mjs";
+import { listRunJobs, listWorkflowRuns } from "../release-run-gate.mjs";
 
 const BROWSER_WORKFLOW = "e2e.yml";
 
@@ -31,24 +31,23 @@ export function startRun({ repo, ref, prefix, file, then }) {
   return started.ok;
 }
 
-/** One workflow's runs on the commit and its tree, or null when GitHub did not answer with a list. */
-function listRuns({ repo, sha, tree }, workflow) {
-  const refuse = (message) => {
-    throw new Error(message);
-  };
+const refuse = (message) => {
+  throw new Error(message);
+};
+
+/** What `read` answers, or null when GitHub did not. */
+function orNull(read) {
   try {
-    const runs = listWorkflowRuns({
-      repo,
-      workflow,
-      sha,
-      tree,
-      fields: "databaseId,status,conclusion,createdAt,url,event,displayTitle",
-      fail: refuse,
-    });
-    return Array.isArray(runs) ? runs : null;
+    return read();
   } catch {
     return null;
   }
+}
+
+/** One workflow's runs on the commit and its tree; throws when GitHub did not answer with a list. */
+function listRuns({ repo, sha, tree }, workflow) {
+  const runs = listWorkflowRuns({ repo, workflow, sha, tree, fields: "databaseId,status,conclusion,createdAt,url,event,displayTitle", fail: refuse });
+  return Array.isArray(runs) ? runs : refuse(`the runs of ${workflow} are no list`);
 }
 
 /**
@@ -62,17 +61,16 @@ export function startMissingGateRuns(target) {
     { file: "checks.yml", judge: (runs) => judgeFullChecksRuns({ runs }), nextStep: nextFullChecksStepFor },
     ...RELEASE_CI_WORKFLOWS.filter((workflow) => workflow.events.has("workflow_dispatch")).map((workflow) => ({
       file: workflow.file,
-      judge: (runs) => judgeWorkflowRuns({ runs, workflow }),
+      judge: (runs) => judgeWorkflowRuns({ runs, workflow, jobsOf: (id) => listRunJobs({ repo, id, fail: refuse }) }),
       nextStep: (input) => nextCiStepFor({ ...input, workflow }),
     })),
   ];
   for (const { file, judge, nextStep } of gates) {
-    const runs = listRuns(target, file);
-    if (!runs) {
+    const verdict = orNull(() => judge(listRuns(target, file)));
+    if (!verdict) {
       console.log(`[${prefix}] could not read ${file} runs on ${ref}; if it has none, start one: gh workflow run ${file} --repo ${repo} --ref ${ref}`);
       continue;
     }
-    const verdict = judge(runs);
     if (verdict.state === "red") console.log(`[${prefix}] ${verdict.message} ${nextStep({ verdict, repo, ref })}`);
     else if (verdict.state !== "absent") console.log(`[${prefix}] not starting ${file} on ${ref}: ${verdict.message}`);
     else startRun({ ...target, file, then: "the release waits for it" });
@@ -87,7 +85,7 @@ export function startMissingGateRuns(target) {
  */
 export function startBrowserSuite(target) {
   const { repo, ref, prefix } = target;
-  const runs = listRuns(target, BROWSER_WORKFLOW);
+  const runs = orNull(() => listRuns(target, BROWSER_WORKFLOW));
   const artifactsOf = (id) => {
     const listed = gh(["api", `repos/${repo}/actions/runs/${id}/artifacts?per_page=100`, "--jq", ".artifacts[].name"]);
     return listed.ok ? listed.output.split("\n").filter(Boolean) : [];

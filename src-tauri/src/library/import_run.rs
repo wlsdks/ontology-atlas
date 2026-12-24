@@ -18,12 +18,13 @@ use super::note_vault::{BroughtCopies, NOTE_VAULT_SOURCES_FOLDER, NoteVaultCopy}
 use super::source_copy::{Placed, copy_source_into, place_source_at};
 use super::source_import::SourceImportResult;
 use super::source_offer::{Landing, SourceOffer, open_offered_file};
+use crate::vault::GrantedVault;
 
 pub(super) struct ImportRun<'a> {
     pub(super) root_path: &'a str,
     pub(super) folder: &'static str,
     /// The open folder.
-    pub(super) root: PathBuf,
+    pub(super) root: GrantedVault,
     pub(super) target: PathBuf,
     /// `(sha256, relative path)` of every file already under the folder, hashed once per import
     /// when its first first-free-name offer comes; a note-vault copy never asks.

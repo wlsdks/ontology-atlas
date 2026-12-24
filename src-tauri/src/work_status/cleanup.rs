@@ -192,8 +192,8 @@ pub fn work_status_cleanup_plan(
         }
         let toplevel = crate::git::lone_local_git_read(&chosen, &["rev-parse", "--show-toplevel"])
             .map_err(|_| "unreadable".to_string())?;
-        let root =
-            crate::canonical_source_root(toplevel.trim()).map_err(|_| "ungranted".to_string())?;
+        let root = crate::vault::GrantedSource::named(toplevel.trim())
+            .map_err(|_| "ungranted".to_string())?;
         let acp_pids = super::acp_pids(&sessions);
         let plan = fetch_and_plan(&root, holders(&acp_pids)).map_err(str::to_string)?;
         let id = uuid::Uuid::new_v4().to_string();

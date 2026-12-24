@@ -75,9 +75,13 @@ cited: boolean, };
  */
 export type ChangedConcept = { concept: number,
 /**
- * The cited file that moved last; when none moved, the first one gone.
+ * The cited file that changed last, by its name now; when none changed, the first one gone.
  */
-path: string, gone: boolean,
+path: string,
+/**
+ * The name the note cites it by, when commits moved it since.
+ */
+citedAs: string | null, gone: boolean,
 /**
  * Its place in `sources`.
  */
@@ -117,7 +121,15 @@ source: string | null,
  */
 comparedFrom: string | null, moved: Array<MovedCode>, };
 
-export type MovedCode = { path: string, commit: string | null, };
+export type MovedCode = {
+/**
+ * Its name now.
+ */
+path: string,
+/**
+ * The names it had before, the one the note cites it by first; empty for one no commit moved.
+ */
+earlierNames: Array<string>, commit: string | null, };
 
 /**
  * What a screen asks about when notes changed.

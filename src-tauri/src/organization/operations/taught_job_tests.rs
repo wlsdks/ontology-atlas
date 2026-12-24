@@ -11,7 +11,7 @@ use crate::organization::jobs::organization_keep_job_answer;
 use crate::organization::reads::Reads;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
-use crate::vault::grants::EnforcedScope;
+use crate::vault::EnforcedScope;
 
 const PATH: &str = "organization/rules/quotes.md";
 
@@ -46,6 +46,7 @@ impl Page {
         let answer = match self.catalogue.dispatch(&MINT.caller(), name, input)? {
             Dispatched::Pending(fetch) => self.pool.block_on(fetch.run())?,
             Dispatched::Answered(answer) => answer,
+            Dispatched::Acting(_) => unreachable!("a read of a job is no act"),
         };
         Ok(serde_json::from_str(&answer.into_string()).expect("JSON"))
     }

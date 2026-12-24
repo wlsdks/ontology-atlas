@@ -613,7 +613,7 @@ of what remains is the three rounds of the 2026-12-17 revision.
 6. **One graph, one rule.** Given this repository's vault and synth 20,000, after 50 watcher
    batches applied incrementally, the app's graph hash, findings, health and mapping share equal a
    cold MCP read, and its set of notes equals the server's; a set, because the app sorts in Korean
-   collation (`src-tauri/tests/app_agent_agree.rs`). `icu_collator`'s `ko` order equals WebKit's
+   collation (`src-tauri/crates/open-folder/tests/app_agent_agree.rs`). `icu_collator`'s `ko` order equals WebKit's
    `Intl.Collator('ko')`, captured in the app's WebView, over 10,000 titles drawn from this vault,
    `templates/starter-vault/ko` and synth 20,000, except the pairs listed as declared change 4
    (`answer-format/tests/ko_collation_parity.rs`). Changing one byte of a `vault-document` source
