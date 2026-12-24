@@ -319,6 +319,30 @@ fn a_restore_says_whether_the_text_became_another() {
 }
 
 #[test]
+fn a_restore_says_whether_the_document_is_an_uncommitted_change_after_it() {
+    let scratch = crate::git::test_support::Scratch::new("restore-uncommitted");
+    let file = scratch.work.join("orders.md");
+    scratch.commit("orders.md", "before\n");
+    let first = scratch.git(&["rev-parse", "HEAD"]);
+    scratch.commit("orders.md", "now\n");
+    let newest = scratch.git(&["rev-parse", "HEAD"]);
+    scratch.commit("beside.md", "another document\n");
+    let uncommitted = |source: &str| {
+        let answer = git_restore_file(
+            scratch.vault(),
+            "orders.md".into(),
+            source.into(),
+            shown(&file),
+        );
+        serde_json::to_value(answer.unwrap()).unwrap()["uncommitted"].clone()
+    };
+    fs::write(&file, "an edit nobody committed\n").unwrap();
+    assert_eq!(uncommitted(&newest), false);
+    assert_eq!(scratch.git(&["status", "--porcelain"]), "");
+    assert_eq!(uncommitted(&first), true);
+}
+
+#[test]
 fn a_document_past_the_ceiling_sends_no_diff_at_all() {
     let short = cap_document_diff("a.md".into(), "+one\n+two\n".into(), false);
     assert!(!short.too_large);
