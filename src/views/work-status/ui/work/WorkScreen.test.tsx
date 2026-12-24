@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -175,6 +175,19 @@ it('stops saying the conversation was not found once the new one has an answer',
   expect(await screen.findByTestId('work-not-found')).toBeInTheDocument();
   rerender(screenOf(choosing(first, { model: 'claude-opus' })));
   expect(screen.queryByTestId('work-not-found')).toBeNull();
+});
+
+it('numbers Claude Code only beside another of its own', async () => {
+  const [left, live] = [{ ...ended, id: 't-left' }, { ...ended, id: 't-now', agent: { is: 'running' } }] as const;
+  const names = () => screen.getAllByTestId('work-tab').map(({ textContent }) => textContent);
+  listed = [{ ...first, terminals: [left, live] }];
+  await workDesk.refresh();
+  render(screenOf());
+  fireEvent.click(screen.getAllByTitle('first')[0]!);
+  await waitFor(() => expect(names()).toEqual(expect.arrayContaining(['Claude Code', 'Claude Code 2'])));
+  listed = [{ ...first, terminals: [live] }];
+  await workDesk.refresh();
+  await waitFor(() => expect(names()).toEqual(['Claude Code']));
 });
 
 it('gives the terminal its focus back on return, and only where the person had it there', async () => {

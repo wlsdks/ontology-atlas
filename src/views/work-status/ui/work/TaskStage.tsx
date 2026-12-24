@@ -22,11 +22,15 @@ import { useSecondsSince } from './use-seconds-since';
 
 const QUIET_CLASS = 'flex-none text-[color:var(--color-text-secondary)]';
 
-/** Terminals of one kind share a name, so from the second on each says which it is. */
+/**
+ * Terminals of one kind share a name, so from the second on each says which it is. Claude Code's alone does not: each
+ * Continue opens one more, and the others are closed.
+ */
 function useTabNames(terminals: readonly TaskTerminal[], numberOf: (terminal: string) => number): string[] {
   const t = useTranslations('workStatus');
+  const agents = terminals.filter(({ kind }) => kind === 'claude').length;
   return terminals.map(({ id, kind }) => {
-    const [name, number] = [kind === 'claude' ? t('tool.claudeCode') : t('startWork.terminal'), numberOf(id)];
+    const [name, number] = [kind === 'claude' ? t('tool.claudeCode') : t('startWork.terminal'), kind === 'claude' && agents === 1 ? 1 : numberOf(id)];
     return number === 1 ? name : `${name} ${number}`;
   });
 }
