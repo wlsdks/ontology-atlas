@@ -182,3 +182,13 @@ inside the tiers; (5) the cause's diff inside a row's side pane.
   the lines, and a row nobody chose offers none in the first tier. Known limits: the preview starts
   at the first change of the file, not at the lines the document cites, and the pane shows only the
   definition, not the rule in the document's body.
+- 2026-12-24: The list and its side pane give way to one question at a time. The owner looked at the
+  built list and could not tell what it was for: it named what had changed and left the claim, the code
+  and the question to be put together by the reader. Three directions were drawn on real data and shown
+  to eight fresh readers; all eight understood each, so that test did not choose. The one chosen
+  leads with the question and puts the cited lines then and now under it, because that is
+  the only comparison the answer needs. The tiers become heaps by how much of the cited code changed;
+  only the tidied heap keeps a bulk press. The last work leaves this tab for the top of Merged. This
+  replaces the content model above and criteria 1, 2 and 6's group titles; criteria 3, 4, 5 and 7 stand.
+  Known limits: a function moved to another file by hand is shown as gone from its old one, and a
+  document that cites no line shows every change of its files.

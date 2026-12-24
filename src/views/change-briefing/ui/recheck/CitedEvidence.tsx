@@ -35,12 +35,12 @@ export function WhatChanged({ row, board, code, isRead }: { row: RecheckRow; boa
     if (count.changed > 0) return t(count.changed === count.total ? 'evidence.all' : 'evidence.some', count);
     return count.added > 0 ? t('evidence.added', count) : t('evidence.same', count);
   };
-  return <div className="mt-6 grid grid-cols-[fit-content(28rem)_minmax(0,1fr)] gap-x-8 text-body">
+  return <div className="mt-6 grid grid-cols-[fit-content(14rem)_minmax(0,1fr)] gap-x-6 xl:grid-cols-[fit-content(28rem)_minmax(0,1fr)] xl:gap-x-8 text-body">
     <p data-testid="review-evidence" className="text-[color:var(--color-text-secondary)] [word-break:keep-all]">{isRead ? said() : recheck('linesReading')}</p>
     <ul className="min-w-0 space-y-1">
       {shown.map(({ commit, subject, committedAt }) => <li key={commit} data-testid="recheck-commit" className="grid grid-cols-[5rem_minmax(0,1fr)]">
         <time dateTime={committedAt} className="text-[color:var(--color-text-tertiary)]">{shortDate(locale, new Date(committedAt))}</time>
-        <span className="truncate text-[color:var(--color-text-secondary)]" title={subject}>{subject}</span>
+        <span className="text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{subject}</span>
       </li>)}
       {changes?.areCommitsRead && changes.commits === null ? <li className="text-[color:var(--color-text-tertiary)]">{recheck('commitsUnread')}</li> : null}
       {commits.length > shown.length ? <li><RowButton size="sm" hoverInk="strong" className="h-6 w-auto pl-20 text-label" onClick={() => setShowsAll(true)}>{recheck('moreCommits', { count: commits.length - shown.length })}</RowButton></li> : null}
