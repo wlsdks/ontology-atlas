@@ -1,6 +1,5 @@
 //! The profile folders of a repository, and the checks each must pass.
 
-use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -72,7 +71,8 @@ impl Surroundings {
         self.worktrees.iter().map(|(folder, _)| folder.as_path())
     }
 
-    /// Every check that needs no lock, and when the folder was last used.
+    /// Every check that needs no lock, and when the folder was last used. A link in the profile's place is
+    /// not found, and `confined_files::HeldProfile` refuses one put there since.
     pub(super) fn check(
         &self,
         place: &Place,
@@ -81,9 +81,6 @@ impl Surroundings {
     ) -> Result<SystemTime, Kept> {
         if !self.worktrees().any(|folder| folder == place.worktree) {
             return Err(Kept::Unlisted);
-        }
-        if !is_own_folder(&place.profile) {
-            return Err(Kept::Link);
         }
         if !has_lock_file(&place.profile) {
             return Err(Kept::NoLockFile);
@@ -155,24 +152,20 @@ fn packages_with_output(worktree: &Path, budget: &Budget) -> Result<Vec<PathBuf>
     let Some(tracked) = ask(&["ls-files", "-z", "--cached"])? else {
         return Ok(Vec::new());
     };
-    let tracked: Vec<&Path> = tracked.split_terminator('\0').map(Path::new).collect();
-    let holds_tracked: HashSet<&Path> = tracked
-        .iter()
-        .flat_map(|file| file.ancestors())
-        .filter(|folder| folder.ends_with("target"))
-        .collect();
-    let packages = tracked.iter().filter(|file| file.ends_with("Cargo.toml"));
+    let packages = tracked
+        .split_terminator('\0')
+        .map(Path::new)
+        .filter(|file| file.ends_with("Cargo.toml"));
     let targets: Vec<PathBuf> = packages
         .filter_map(|manifest| Some(manifest.parent()?.join("target")))
-        .filter(|target| {
-            !holds_tracked.contains(target.as_path()) && is_own_folder(&worktree.join(target))
-        })
+        .filter(|target| is_own_folder(&worktree.join(target)))
         // So that no name reads as an option or as Git's `:` words.
         .map(|target| Path::new(".").join(target))
         .collect();
     if targets.is_empty() {
         return Ok(Vec::new());
     }
+    // It names no folder in which Git tracks something.
     let mut args = vec!["-c", "core.quotePath=false", "check-ignore", "--"];
     args.extend(targets.iter().filter_map(|target| target.to_str()));
     let ignored = ask(&args)?.unwrap_or_default();

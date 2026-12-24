@@ -389,7 +389,7 @@ type Obstacle = fn(&Ground, &Path) -> Option<File>;
 const OBSTACLES: [(&str, Obstacle); 9] = [
     ("a build holds its lock", |_, profile| {
         let lock = File::open(profile.join(".cargo-lock")).unwrap();
-        lock.lock().unwrap();
+        lock.try_lock().unwrap();
         Some(lock)
     }),
     ("a program from inside runs", |ground, profile| {
@@ -418,6 +418,12 @@ const OBSTACLES: [(&str, Obstacle); 9] = [
         let elsewhere = ground.folder.join("elsewhere");
         fs::rename(profile, &elsewhere).unwrap();
         std::os::unix::fs::symlink(&elsewhere, profile).unwrap();
+        // As old as what it stands for, so that its time does not give it away.
+        let aged = Command::new("touch")
+            .args(["-h", "-t", "202001010000"])
+            .arg(profile)
+            .status();
+        assert!(aged.unwrap().success());
         None
     }),
     ("another volume is mounted there", |ground, profile| {
@@ -514,6 +520,33 @@ fn a_folder_of_a_worktree_git_no_longer_lists_stays() {
     git(&desk.other(), &["add", "."]);
     assert_eq!(end_of(&desk.press(&offer)[0]), STAYS);
     assert!(other.join("incremental").exists());
+}
+
+/// Not used just now, and yet not as it was.
+#[test]
+fn a_folder_that_became_another_since_it_was_seen_stays() {
+    for is_after_the_look in [false, true] {
+        let desk = desk();
+        let main = built(&desk.main().join("target/debug"), 3 * HOUR);
+        let offer = desk.offer("incremental").unwrap();
+        if is_after_the_look {
+            let profile = main.clone();
+            *desk.computer.at_size.lock().unwrap() = Some(Box::new(move |_| {
+                age(&profile, 2 * HOUR);
+            }));
+        } else {
+            age(&main, 2 * HOUR);
+        }
+        let end = end_of(&desk.press(&offer)[0]);
+        *desk.computer.at_size.lock().unwrap() = None;
+        let expected = if is_after_the_look {
+            STAYS
+        } else {
+            "target-changed"
+        };
+        assert_eq!(end, expected);
+        assert!(main.join("incremental").exists());
+    }
 }
 
 #[test]
