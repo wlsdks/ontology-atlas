@@ -28,6 +28,7 @@ import {
   type SecretToStore,
 } from '../../model/connector-draft';
 import { whatRuns } from '../../model/connector-summary';
+import { WholeText } from '../WholeText';
 import { CONNECTOR_SUBMIT_CLASS } from './connector-button-class';
 
 /** Asked of the form alone: a server already saved may hold a line break on purpose. */
@@ -328,9 +329,7 @@ export function CustomConnectorForm({
           <p className="text-label leading-label text-[color:var(--color-text-quaternary)]">
             {t('whatRunsLabel')}
           </p>
-          <code className="mt-1 block break-all font-mono text-label leading-label text-[color:var(--color-text-primary)]">
-            {runs}
-          </code>
+          <WholeText text={runs} className="mt-1 block text-[color:var(--color-text-primary)]" />
           {address ? (
             <p
               role="status"

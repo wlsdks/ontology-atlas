@@ -126,7 +126,7 @@ export function AttachedList({
             data-connector-name={connector.name}
             data-connector-enabled={on ? 'true' : 'false'}
             data-connector-waiting={waiting ? 'true' : undefined}
-            className="rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] px-3 py-2.5"
+            className="wrap-anywhere rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] px-3 py-2.5"
           >
             <div className="flex items-center gap-3">
               <ServiceMark
@@ -134,8 +134,11 @@ export function AttachedList({
                 className="text-[color:var(--color-text-tertiary)]"
               />
               <div className="flex min-w-0 flex-1 items-baseline gap-2">
-                <p className="shrink-0 truncate text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
-                  {connector.name}
+                <p
+                  title={markHidden(connector.name)}
+                  className="min-w-0 truncate text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]"
+                >
+                  {markHidden(connector.name)}
                 </p>
                 {connector.origin === INSTALL_LINK_ORIGIN ? (
                   <span
@@ -149,12 +152,6 @@ export function AttachedList({
                     {t('fromLinkBadge')}
                   </span>
                 ) : null}
-                {/* What will actually run, before the switch; the only monospace on the row. */}
-                <WholeText
-                  text={runs}
-                  testId={`${testIdPrefix}-item-runs`}
-                  className="flex-1 text-[color:var(--color-text-quaternary)]"
-                />
               </div>
               {/* `gap-3`: the more-actions button's 44px `touch-hit-expand` area overhangs 8px each side, and a narrower gap puts the switch label under it. */}
               <div className="flex shrink-0 items-center gap-3">
@@ -178,6 +175,13 @@ export function AttachedList({
                 </IconButton>
               </div>
             </div>
+
+            {/* What will actually run, on a line no name can push it out of. */}
+            <WholeText
+              text={runs}
+              testId={`${testIdPrefix}-item-runs`}
+              className="mt-1 block text-[color:var(--color-text-quaternary)]"
+            />
 
             {problems.length > 0 ? (
               <p
@@ -226,7 +230,7 @@ export function AttachedList({
                 data-testid={`${testIdPrefix}-item-collision`}
                 className="mt-2 break-keep text-label leading-prose text-[color:var(--color-status-warning)]"
               >
-                {t('collision', { name: connector.name })}
+                {t('collision', { name: markHidden(connector.name) })}
               </p>
             ) : null}
 
