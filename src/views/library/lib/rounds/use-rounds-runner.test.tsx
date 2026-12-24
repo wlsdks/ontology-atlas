@@ -718,6 +718,28 @@ describe('the clock, the lock and the folder', () => {
     expect(lines().map((line) => [line.roundId, line.outcome, line.trigger])).toEqual([['check', 'held', 'catch-up']]);
   });
 
+  it('holds a due round that may ask an agent until the sign-in check has answered, and runs the others', async () => {
+    const review = at('r', { nextDueAt: '2026-09-28T02:00:00.000Z' });
+    const redraft = at('redraft', { kind: 'consistency', onStale: 'redraft' });
+    const mark = at('mark', { kind: 'consistency', onStale: 'mark' });
+    h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [review, redraft, mark] }));
+    for (const round of [review, redraft, mark]) allowHere(round);
+    h.session = scriptedSession([], []);
+    const signIn = Promise.withResolvers<unknown[]>();
+    const { detectAcpRuntimes } = await import('@/shared/lib/agent-chat/tauri-acp');
+    vi.mocked(detectAcpRuntimes).mockResolvedValueOnce([]).mockReturnValueOnce(signIn.promise as ReturnType<typeof detectAcpRuntimes>);
+    const { result } = renderHook(() => useRoundsRunner(), { wrapper });
+    await settle();
+    await advance(2_100);
+    await settle();
+    expect(result.current.agent).toBe('checking');
+    expect(lines().map((line) => line.roundId)).toEqual(['mark']);
+    await act(async () => signIn.resolve([READY_CLAUDE]));
+    await advance(60_000);
+    await settle();
+    expect(lines().map((line) => [line.roundId, line.outcome])).toEqual([['mark', 'held'], ['redraft', 'held'], ['r', 'reviewed']]);
+  });
+
   it('runs no recheck while the history cannot be read, and runs the due one once it can', async () => {
     const recheck = at('r', { kind: 'recheck', nextDueAt: '2026-09-28T02:00:00.000Z' });
     h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [recheck] }));

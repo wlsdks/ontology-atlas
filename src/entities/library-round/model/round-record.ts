@@ -194,6 +194,11 @@ export function dueOnThisClock(round: ScheduleRecord, now: Date): string {
   return nextDueAt(round.cadence, now).toISOString();
 }
 
+/** Whether a run of it can ask an agent. */
+export function mayAskAgent(round: ScheduleRecord): boolean {
+  return round.kind !== 'mapCheck' && !(round.kind === 'consistency' && round.onStale === 'mark');
+}
+
 export function isRoundDue(round: ScheduleRecord, now: Date): boolean {
   if (!round.enabled) return false;
   const due = Date.parse(round.nextDueAt);

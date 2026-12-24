@@ -18,6 +18,7 @@ import {
   createVaultRoundLedger,
   isOntologyRoundKind,
   isRoundDue,
+  mayAskAgent,
   nextDueAt,
   openFinishedMapCheckFile,
   recheckUndonePaths,
@@ -373,6 +374,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
 
   const agentReady = Boolean(runtimeId && rootPath && agentServer.launch);
   const agent: AgentReadiness = agentReady ? "ready" : scan.status !== "ready" ? scan.status : agentServer.pending ? "checking" : "unknown";
+  const agentChecking = agent === "checking";
 
   const activeRef = useRef<ActivePass | null>(null);
   const completionRef = useRef<((completion: AcpTurnCompletion) => void) | null>(null);
@@ -925,7 +927,8 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       running,
       hasRoom: (check) => withRoom.has(check.id),
       allowedHere: allowedNow,
-      ready: (round) => round.kind === "ontology" || round.kind === "mapCheck" || manifestRef.current !== null,
+      // Before the sign-in check has answered, a run would record that no agent was ready and lose its day.
+      ready: (round) => !(agentChecking && mayAskAgent(round)) && (round.kind === "ontology" || round.kind === "mapCheck" || manifestRef.current !== null),
     });
     lastTickRef.current = now;
     if (!running) showWaiting(plan.waiting.map((schedule) => schedule.id));
@@ -952,7 +955,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       if (!round || !isRoundDue(round, new Date()) || !allowedNow(round)) continue;
       await runSchedule(round, triggerFor(round, heldFrom ?? now));
     }
-  }, [allowedNow, answerHolds, findSchedule, isOpenFolder, ledger, manifestRef, refresh, runSchedule, showWaiting, store]);
+  }, [agentChecking, allowedNow, answerHolds, findSchedule, isOpenFolder, ledger, manifestRef, refresh, runSchedule, showWaiting, store]);
 
   useEffect(() => {
     tickRef.current = tick;
