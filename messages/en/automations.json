@@ -332,6 +332,7 @@
       "git": "The comparison with Git did not finish, so this check does not count. Open Git to see its state, then press Run now.",
       "record": "The result could not be saved to {file}, so this check does not count. Check that the folder can be written, then press Run now."
     },
+    "firstFound": "{checked, plural, one {# concept compared} other {# concepts compared}}; this first check found {listed, number} to review. From the next check on, Atlas says which are new.",
     "newUnknown": "{checked, plural, one {# concept compared} other {# concepts compared}}; this check found {listed, number} to review. The last check could not be read or left something out, so Atlas cannot say which are new.",
     "manyFound": "{checked, plural, one {# concept compared} other {# concepts compared}}; this check found {listed, number} things to review.",
     "nothingCompared": "None of the concepts could be compared, so this check does not count.",
