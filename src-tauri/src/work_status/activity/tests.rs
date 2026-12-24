@@ -256,6 +256,66 @@ fn a_worktree_reads_its_subjects_beyond_the_base_and_its_newest_uncommitted_file
     assert_eq!(read_activity(&planted, "main", Some("main")), None);
 }
 
+/// The badge on Git's tile and Monitor stand in one menu, so they tell one number.
+#[test]
+fn a_worktree_counts_the_files_that_gits_own_badge_counts() {
+    let _turn = READS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let main = crate::verbatim::canonicalize(dir.path()).unwrap();
+    git(&main, &["init", "-q", "-b", "main"]);
+    git(&main, &["config", "user.email", "test@example.invalid"]);
+    git(&main, &["config", "user.name", "atlas test"]);
+    git(&main, &["config", "commit.gpgsign", "false"]);
+    let library = main.join("library");
+    fs::create_dir_all(&library).unwrap();
+    git(&library, &["init", "-q", "-b", "main"]);
+    git(&library, &["config", "user.email", "test@example.invalid"]);
+    git(&library, &["config", "user.name", "atlas test"]);
+    git(&library, &["config", "commit.gpgsign", "false"]);
+    commit(&library, "inside.md", "inside");
+    git(&main, &["add", "library"]);
+    commit(&main, "kept.md", "kept");
+    fs::write(main.join("before.md"), "one line that Git knows again\n").unwrap();
+    git(&main, &["add", "before.md"]);
+    commit(&main, "edited.md", "edited");
+    let counted = || {
+        let read = read_activity(&main, "main", Some("main")).expect("the checkout reads");
+        (read.uncommitted, read.files, read.removed_files)
+    };
+    let badge = || crate::git::git_changed_file_count(git_arg(&main));
+    assert_eq!((counted().0, badge()), (Some(0), Some(0)));
+
+    fs::write(main.join("edited.md"), "another text").unwrap();
+    fs::create_dir_all(main.join("new").join("deep")).unwrap();
+    for name in ["a.md", "b.md", "deep/c.md"] {
+        fs::write(main.join("new").join(name), "x").unwrap();
+    }
+    git(&main, &["mv", "before.md", "after.md"]);
+    git(&main, &["rm", "-q", "--cached", "kept.md"]);
+    commit(&library, "more.md", "more");
+
+    let (uncommitted, files, removed) = counted();
+    let mut paths: Vec<_> = files.iter().map(|file| file.path.as_str()).collect();
+    paths.sort_unstable();
+    assert_eq!(
+        paths,
+        [
+            "after.md",
+            "edited.md",
+            "kept.md",
+            "library",
+            "new/a.md",
+            "new/b.md",
+            "new/deep/c.md"
+        ]
+    );
+    assert!(removed.is_empty(), "a file on the disk is not gone");
+    assert_eq!(uncommitted, Some(7));
+    assert_eq!(badge(), Some(7));
+}
+
 /// Running's push question and worktree list: commits behind the base, commits on no remote, the
 /// files changed beyond the base by path; read again only when a commit, a fetch or a push moved
 /// what they are measured against.

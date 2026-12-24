@@ -40,7 +40,7 @@ export function GitPage({ search }: { search: GitSearch }) {
   const failureLookup = useFailureLookup();
   // The exported HTML knows no folder yet; saying "no folder" there would flash before the app's own.
   const hydrated = useHydrated();
-  const { vaultPath, reading, pickAnother } = useOpenFolder();
+  const { vaultPath, reading, documentNames, pickAnother } = useOpenFolder();
   const { tab: addressed, selectTab } = useGitTab(search, vaultPath);
   const { gitInstalled, probeGit } = useGitProbe(vaultPath);
   const { state, unreadable, readState, landed, isOnScreen } = useRepositoryState(vaultPath, failureLookup);
@@ -255,7 +255,7 @@ export function GitPage({ search }: { search: GitSearch }) {
               unreadable={unreadableStage}
             />
           ) : (
-            <RepositoryTab key={vaultPath} vaultPath={vaultPath} status={status} ref={repositoryTab} readBar={readState} onActed={onActedInFiles} onPull={() => press("pull", bar?.presses?.pull.waits ?? null)} />
+            <RepositoryTab key={vaultPath} vaultPath={vaultPath} documentNames={documentNames} status={status} ref={repositoryTab} readBar={readState} onActed={onActedInFiles} onPull={() => press("pull", bar?.presses?.pull.waits ?? null)} />
           )}
         </div>
       ) : (

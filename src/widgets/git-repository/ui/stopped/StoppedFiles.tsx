@@ -28,11 +28,12 @@ interface ListPart {
  * The files in conflict, those the act changed without one, and the person's own changes beside a merge.
  * Nothing here has a tick.
  */
-export function StoppedFiles({ conflictsRef, restRef, ownRef, stopped, rest, isRestOpen, onRestOpen, own, isOwnOpen, onOwnOpen, ...part }: ListPart & {
+export function StoppedFiles({ conflictsRef, restRef, ownRef, stopped, names, rest, isRestOpen, onRestOpen, own, isOwnOpen, onOwnOpen, ...part }: ListPart & {
   conflictsRef: Ref<ListHandle>;
   restRef: Ref<ListHandle>;
   ownRef: Ref<ListHandle>;
   stopped: GitStopped;
+  names: ReadonlyMap<string, string>;
   /** The rows of the other files: those the act changed, or every changed one where it left no conflict. */
   rest: readonly GitChangedRow[];
   isRestOpen: boolean;
@@ -44,7 +45,7 @@ export function StoppedFiles({ conflictsRef, restRef, ownRef, stopped, rest, isR
   const t = useTranslations("atlasGit");
   const more = stopped.clean - rest.length;
   const list = (label: string) => (
-    <FileList ref={restRef} label={label} rows={rest} ticks={null} stalePaths={NOTHING_STALE} isActing={false} {...part} />
+    <FileList ref={restRef} label={label} rows={rest} names={names} ticks={null} stalePaths={NOTHING_STALE} isActing={false} {...part} />
   );
   if (!hasOwnGroup(stopped)) return rest.length > 0 ? list(t("files.title")) : null;
   const saysRest = t("merge.clean", { count: stopped.clean });
@@ -60,7 +61,7 @@ export function StoppedFiles({ conflictsRef, restRef, ownRef, stopped, rest, isR
       ) : null}
       {own.length > 0 ? (
         <Group says={saysOwn} testId="git-merge-others" isOpen={isOwnOpen} onOpen={onOwnOpen}>
-          <FileList ref={ownRef} label={saysOwn} rows={own} ticks={null} stalePaths={NOTHING_STALE} isActing={false} goesIn={goesIntoMerge} {...part} />
+          <FileList ref={ownRef} label={saysOwn} rows={own} names={names} ticks={null} stalePaths={NOTHING_STALE} isActing={false} goesIn={goesIntoMerge} {...part} />
         </Group>
       ) : null}
     </>

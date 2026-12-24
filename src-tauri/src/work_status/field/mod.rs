@@ -149,7 +149,7 @@ pub(crate) struct FieldLight {
     pub(crate) uncommitted: Vec<FieldUncommitted>,
     /// Not in Git yet.
     pub(crate) is_new: bool,
-    /// An untracked folder, drawn as one dot.
+    /// A new folder that is a repository of its own, drawn as one dot.
     pub(crate) is_folder: bool,
 }
 
