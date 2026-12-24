@@ -1,6 +1,6 @@
 import type { DialProject } from "../../dial/dial-shapes";
 import type { NameAdmission, NameInput, PlacedName } from "./placed-name";
-import { OFF_MARK_COUNT, blockOnSide, domainBlock, domainReachLine, projectLines, projectPlace, projectPlacesOffMark, TITLE_SIDES, type TitleSide } from "./titles";
+import { DOMAIN_SPARE_COUNT, OFF_MARK_COUNT, blockOnSide, blockOnSparePlace, domainBlock, domainReachLine, projectLines, projectPlace, projectPlacesOffMark, TITLE_SIDES, type TitleSide } from "./titles";
 
 /** Where the titles of one zoom step may stand, each asked across the whole step. */
 export interface TitleRoom {
@@ -10,6 +10,8 @@ export interface TitleRoom {
   meets(id: string, lines: readonly PlacedName[]): ReadonlySet<string>;
   /** Holds `lines` as `id`'s title, in place of what it held before. */
   hold(id: string, lines: readonly PlacedName[]): void;
+  /** Whether `lines` of `id` stand nearer to its own disc than to any other domain's or project's. */
+  nearestOwn(id: string, lines: readonly PlacedName[]): boolean;
   /** Whether a lit line runs through `lines` of `id`. */
   crossed(id: string, lines: readonly PlacedName[]): boolean;
 }
@@ -19,7 +21,7 @@ export interface StandingTitles {
   sides: Map<string, number>;
 }
 
-/** A place a title may take: a side of its disc, by its index in `TITLE_SIDES`, or past those one off its disc. */
+/** A place a title may take: a side of its disc, by its index in `TITLE_SIDES`, or past those a project's off its disc or a domain's spare one. */
 interface Title {
   /** The places it tries, in order. */
   tries: readonly number[];
@@ -27,11 +29,13 @@ interface Title {
   at(place: number): PlacedName[];
   /** Its lines with the caption that gives way to every name, null for a place or a title without one. */
   captioned(place: number): PlacedName[] | null;
+  /** The first of `tries`' places that hold only while the name reads as its own mark's. */
+  spareFrom: number;
 }
 
 const OFF_MARK_PLACES = Array.from({ length: OFF_MARK_COUNT }, (_, i) => TITLE_SIDES.length + i);
 const sideOf = (place: number): TitleSide => TITLE_SIDES[place]!;
-const DOMAIN_TRIES = (["below", "above", "right", "left"] as const).map((side) => TITLE_SIDES.indexOf(side));
+const DOMAIN_TRIES = (["below", "above", "right", "left"] as const).map((side) => TITLE_SIDES.indexOf(side)).concat(Array.from({ length: DOMAIN_SPARE_COUNT }, (_, i) => TITLE_SIDES.length + i));
 
 function projectTitle(input: NameInput, project: DialProject): Title {
   const first = TITLE_SIDES.indexOf(projectPlace(input, project.id));
@@ -43,6 +47,8 @@ function projectTitle(input: NameInput, project: DialProject): Title {
       const lines = place < TITLE_SIDES.length ? projectLines(input, project, sideOf(place)) : [];
       return lines.length > 1 ? lines : null;
     },
+    // A project's places off its disc carry a leader, which says whose the name is.
+    spareFrom: Infinity,
   };
 }
 
@@ -53,20 +59,23 @@ function domainTitle(input: NameInput, domainId: string): Title {
   const shown = focused ? block : block.slice(0, 1);
   return {
     tries: DOMAIN_TRIES,
-    at: (place) => blockOnSide(shown, sideOf(place), input.discRadius(domainId), t.nameGapPx, t.namePadPx),
+    at: (place) => (place < TITLE_SIDES.length ? blockOnSide(shown, sideOf(place), input.discRadius(domainId), t.nameGapPx, t.namePadPx) : blockOnSparePlace(shown, place - TITLE_SIDES.length, input.discRadius(domainId), t)),
+    spareFrom: TITLE_SIDES.length,
     captioned: (place) => (sideOf(place) === "below" && block.length > shown.length ? block : null),
   };
 }
 
 /**
  * The titles of a folder of several projects, where every mark is an obstacle to every name but its
- * own: a name that finds no side is left out, and its mark stays. A project's name tries the clear
- * places near its disc too, tied to it by a leader, since a project without a name leaves its domains unread. The focused title always stands and
- * chooses first, then the ones the lit picture names, the ones `before` showed, on the side they had
- * there, the projects and the domains. A project's caption goes down with its name where there is
- * room and goes again before a domain's name would; a domain's caption goes down last. `ceiling`
- * bounds the names a step may add, as it does for capabilities, so a zoom never shows a name, drops
- * it and shows it again. O(titles × sides × marks and titles near each).
+ * own: a name that finds no place is left out, and its mark stays. A project's name tries the clear
+ * places near its disc too, tied to it by a leader, since a project without a name leaves its domains
+ * unread; a domain's tries its corners and a little farther out, where it still reads as its own. The
+ * focused title always stands and chooses first, then the ones the lit picture names, then every
+ * project and every domain, of each the ones `before` showed first, on the side they had there. A
+ * project's caption goes down with its name where there is room and goes again before a domain's name
+ * would; a domain's caption goes down last. `ceiling` bounds the names a step may add, as it does for
+ * capabilities, so a zoom never shows a name, drops it and shows it again.
+ * O(titles × places × marks and titles near each).
  */
 export function standTitlesApart(input: NameInput, room: TitleRoom, before: NameAdmission | null, ceiling: ReadonlySet<string> | null): StandingTitles {
   const { model, layout } = input;
@@ -101,6 +110,7 @@ export function standTitlesApart(input: NameInput, room: TitleRoom, before: Name
   const clearAt = (id: string, place: number): PlacedName[] | null => {
     const title = titles.get(id)!;
     const bare = title.at(place);
+    if (place >= title.spareFrom && !room.nearestOwn(id, bare)) return null;
     if (room.offDiscs(id, bare)) return bare;
     const lines = title.captioned(place);
     return lines && room.offDiscs(id, lines) ? lines : null;
@@ -139,15 +149,15 @@ export function standTitlesApart(input: NameInput, room: TitleRoom, before: Name
     caption(input.focusId);
   }
   const mayShow = [...titles.keys()].filter((id) => !ceiling || ceiling.has(id));
-  const [ofProjects, ofDomains] = [mayShow.filter((id) => projects.has(id)), mayShow.filter((id) => !projects.has(id))];
-  const each = (act: (id: string) => void, wanted: (id: string) => boolean) => {
-    for (const ids of [ofProjects, ofDomains]) for (const id of ids) if (!standing.has(id) && wanted(id)) act(id);
-  };
-  each(stand, (id) => input.named.has(id));
-  // The names shown before stay ahead of any that must change sides, and those ahead of any new one.
-  each(stayPut, () => true);
-  each(stand, (id) => before?.ids.has(id) === true);
-  each(stand, () => true);
+  const ofProjects = mayShow.filter((id) => projects.has(id));
+  for (const id of mayShow) if (input.named.has(id)) stand(id);
+  // Every project before any domain; of each, the names shown before stay ahead of any that must change
+  // places, and those ahead of any new one.
+  for (const ids of [ofProjects, mayShow.filter((id) => !projects.has(id))]) {
+    for (const id of ids) stayPut(id);
+    for (const id of ids) if (before?.ids.has(id)) stand(id);
+    for (const id of ids) stand(id);
+  }
   for (const id of ofProjects) caption(id);
   for (const id of mayShow) if (standing.get(id)?.lines.length === 1) caption(id);
   return {

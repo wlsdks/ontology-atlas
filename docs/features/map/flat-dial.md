@@ -177,8 +177,10 @@ ground, so whose a domain is reads from where it stands:
   above, below, right or left of the mark, then a little off it with a hairline to the mark, each
   at the first clear place. A small "Project" caption stands with a name where it fits, and an empty
   project's adds "No domains yet"; a caption goes before a name does. A domain's name then takes the
-  first clear side of below, above, right and left, and capabilities' names take what is left. A name with no
-  clear place is left out: its mark stays, and pointing at it, choosing it or zooming in brings the
+  first clear side of below, above, right and left; failing those, a corner of its mark or a place
+  between a side and a corner, then any of these one name row farther out, each only where the name
+  stands nearer to its own mark than to any other domain's or project's. Capabilities' names take
+  what is left. A name with no clear place is left out: its mark stays, and pointing at it, choosing it or zooming in brings the
   name back. Zooming in only adds names: up to 8 times the overview, a zoom shows no name the next
   closer one does not.
 - **Smaller marks.** Where the whole picture has no room for a project's name between its mark and

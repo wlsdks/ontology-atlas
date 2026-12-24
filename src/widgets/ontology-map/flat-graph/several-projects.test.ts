@@ -10,7 +10,7 @@ import { lineCrossings, linesCross } from "./names/lit-lines";
 import { cachedGraphAttention } from "./attention";
 import type { FittedLayout, FlatGraphFrame } from "./flat-graph-shapes";
 import { bowPastHubs, type HubBlock } from "./line-bow";
-import { domainTitleBlocks, hubBlocksOf, projectBlock, restingCaption } from "./names/titles";
+import { TITLE_SIDES, domainTitleBlocks, hubBlocksOf, projectBlock, restingCaption } from "./names/titles";
 import { capabilityDiscRadiusPx, drawnGrowth, graphDiscRadiusPx } from "./marks";
 import { admittedNames } from "./names";
 import { stepScale, zoomStep } from "./names/zoom-step";
@@ -344,6 +344,24 @@ describe("the names of a crowded folder of several projects", () => {
       const crowd = crowdOf(model);
       expect(goneAgain(crowd.scales.map((scale) => crowd.namesAt(scale))), `folder ${n}`).toEqual([]);
     }
+  });
+
+  it("names a domain whose four sides are taken at its corner or a little farther out, nearer its own mark than any other", () => {
+    const { ids, names, sides } = namesAt(floor);
+    // The four sides alone name 39 of the ninety.
+    expect([...thirty.domainById.keys()].filter((id) => ids.has(id)).length).toBeGreaterThanOrEqual(60);
+    const marks = [...layout.positions].filter(([id]) => kindOf(id) !== "capability");
+    const radius = radiusAt(floor);
+    const nearest = names.filter(({ id }) => kindOf(id) === "domain" && sides.get(id)! >= TITLE_SIDES.length).map((n) => {
+      const at = layout.positions.get(n.id)!;
+      const from = ([id, mark]: (typeof marks)[number]) => {
+        const [x, y] = [(mark.x - at.x) * floor, (mark.y - at.y) * floor];
+        return Math.hypot(Math.max(n.box.minX + P.namePadPx - x, 0, x - n.box.maxX + P.namePadPx), Math.max(n.box.minY + P.namePadPx - y, 0, y - n.box.maxY + P.namePadPx)) - radius(id);
+      };
+      return [n.id, marks.toSorted((a, b) => from(a) - from(b))[0]![0]];
+    });
+    expect(nearest.length).toBeGreaterThan(0);
+    expect(nearest.filter(([id, mark]) => id !== mark)).toEqual([]);
   });
 
   it("names a domain the overview left out once it is pointed at", () => {

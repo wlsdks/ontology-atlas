@@ -114,6 +114,31 @@ export function blockOnSide(block: readonly PlacedName[], side: TitleSide, r: nu
   });
 }
 
+type Way = readonly [across: number, down: number];
+const SIDES: readonly Way[] = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+const CORNERS: readonly Way[] = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
+/** Between a side and a corner: at the side marked 1, with the name's end level with the disc's centre. */
+const SLID: readonly Way[] = [[1, -0.5], [1, 0.5], [-1, -0.5], [-1, 0.5], [0.5, 1], [-0.5, 1], [0.5, -1], [-0.5, -1]];
+/** Where a domain's name may stand once its four sides are taken, in the order tried: at its disc, then every way again one name row farther out. */
+const DOMAIN_SPARE_PLACES: readonly (readonly [Way, rowsOut: number])[] = [
+  ...[...CORNERS, ...SLID].map((way) => [way, 0] as const),
+  ...[...SIDES, ...CORNERS, ...SLID].map((way) => [way, 1] as const),
+];
+export const DOMAIN_SPARE_COUNT = DOMAIN_SPARE_PLACES.length;
+
+/** A block moved to the spare place `index` of a disc of radius `r`: its glyphs keep the gap of a side from the disc, and more farther out. */
+export function blockOnSparePlace(block: readonly PlacedName[], index: number, r: number, t: Pick<NameInput["tokens"], "nameGapPx" | "namePadPx" | "domainNamePx">): PlacedName[] {
+  const [[across, down], rowsOut] = DOMAIN_SPARE_PLACES[index]!;
+  const [outX, outY] = [Math.trunc(across), Math.trunc(down)];
+  const off = (r + t.nameGapPx + rowsOut * t.domainNamePx) / Math.hypot(outX, outY);
+  const halfWidth = Math.max(...block.map((n) => n.box.maxX - n.box.minX)) / 2 - t.namePadPx;
+  const top = Math.min(...block.map((n) => n.box.minY)) + t.namePadPx;
+  const bottom = Math.max(...block.map((n) => n.box.maxY)) - t.namePadPx;
+  const x = outX * off + Math.sign(across) * halfWidth;
+  const y = outY * off + (Math.sign(down) * (bottom - top)) / 2 - (top + bottom) / 2;
+  return block.map((n) => ({ ...n, dx: n.dx + x, dy: n.dy + y, box: { minX: n.box.minX + x, maxX: n.box.maxX + x, minY: n.box.minY + y, maxY: n.box.maxY + y } }));
+}
+
 /** Whether a domain's title may take the side above its disc: a far end of a focused domain's lines. */
 export function titleMayRise(input: Pick<NameInput, "model" | "focusId" | "named">, domainId: string): boolean {
   const focus = input.focusId;

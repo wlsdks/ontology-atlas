@@ -108,7 +108,8 @@ function admitOutwards(input: NameInput, sizesAt: NonNullable<NameInput["sizesAt
   for (let k = closest; k >= step; k -= 1) {
     let made = rest.get(k);
     if (!made) {
-      const scale = stepScale(k, input.tokens.zoomStepsPerOctave);
+      // The overview's step may centre below the overview, where no mark is ever drawn that small.
+      const scale = Math.max(input.zoomFloorScale ?? 0, stepScale(k, input.tokens.zoomStepsPerOctave));
       made = admit({ ...input, ...sizesAt(scale), scale }, k, null, above?.ids ?? null, above?.sides ?? null, above);
       rest.set(k, made);
     }

@@ -249,6 +249,7 @@ export function admit(
   });
   if (several) {
     const at = (id: string) => layout.positions.get(id)!;
+    const projectIds = new Set(projects.map(({ id }) => id));
     // Each title as it stands now; a row filed by one that has moved since no longer counts.
     const held = new Map<string, readonly PlacedName[]>();
     const filed = new Occupancy<Box & { id: string; at: Point; name: PlacedName; by: readonly PlacedName[] }>(CELL_PX / lowest);
@@ -262,6 +263,12 @@ export function admit(
           return d.id !== id && segmentCrossesBox(s.x0, s.y0, s.x1, s.y1, { minX: x - d.r, maxX: x + d.r, minY: y - d.r, maxY: y + d.r });
         });
       }),
+      nearestOwn: (id, lines) => lines.every((n) => stepScales.every((s, i) => {
+        const b = worldBox(at(id), grown(n.box, -tokens.namePadPx), s);
+        const gap = (p: Point, r: number) => Math.hypot(Math.max(b.minX - p.x, 0, p.x - b.maxX), Math.max(b.minY - p.y, 0, p.y - b.maxY)) * s - r * growthIn[i]!;
+        const own = gap(at(id), input.discRadius(id));
+        return !stepDiscs.some(grown(b, own / s), (d) => d.id !== id && (model.domainById.has(d.id) || projectIds.has(d.id)) && gap(d.at, d.r) <= own);
+      })),
       meets: (id, lines) => {
         const met = new Set<string>();
         for (const n of lines) filed.some(span(at(id), n.box), (o) => {
