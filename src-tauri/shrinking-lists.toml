@@ -364,6 +364,7 @@ shell_commands = [
   "terminal_drawn",
   "terminal_end",
   "terminal_resize",
+  "terminal_runs_program",
   "terminal_write",
   "terminals_list",
 ]

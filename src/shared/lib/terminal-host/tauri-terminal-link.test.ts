@@ -13,18 +13,20 @@ vi.mock('@tauri-apps/api/core', () => ({
   },
 }));
 
-import { terminalLink } from './tauri-terminal-link';
+import { terminalLink, terminalRunsProgram } from './tauri-terminal-link';
 
 interface Host {
   /** The attach a page listens by, and what it is sent. */
   shown: { attach: number; send: (text: string) => void } | null;
   typed: string[];
+  /** What Rust says of a program beside the shell. */
+  runsProgram: boolean | null;
   calls: [string, Record<string, unknown>][];
 }
 
 /** Answers as the Rust side does: one page at a time, and an old number detaches nothing. */
 function host(answer: (command: string) => Promise<void> = async () => {}): Host {
-  const state: Host = { shown: null, typed: [], calls: [] };
+  const state: Host = { shown: null, typed: [], runsProgram: false, calls: [] };
   let attaches = 0;
   native.invoke.mockImplementation(async (command: string, args: Record<string, unknown>) => {
     state.calls.push([command, args]);
@@ -37,7 +39,7 @@ function host(answer: (command: string) => Promise<void> = async () => {}): Host
     if (command === 'terminal_detach' && state.shown?.attach === args.attach) state.shown = null;
     await answer(command);
     if (command === 'terminal_write') state.typed.push(args.text as string);
-    return attach;
+    return command === 'terminal_runs_program' ? state.runsProgram : attach;
   });
   return state;
 }
@@ -111,6 +113,17 @@ describe('terminalLink', () => {
     await settled();
     rust.shown!.send('on');
     expect(text(seen)).toEqual(['on']);
+  });
+
+  it('tells a program beside the shell, and keeps "cannot be told" apart from no', async () => {
+    const rust = host();
+    for (const answer of [true, false, null]) {
+      rust.runsProgram = answer;
+      expect(await terminalRunsProgram('t1')).toBe(answer);
+    }
+    expect(rust.calls[0]).toEqual(['terminal_runs_program', { id: 't1' }]);
+    native.tauri = false;
+    await expect(terminalRunsProgram('t1')).rejects.toMatchObject({ code: 'terminal-not-supported' });
   });
 
   it('tells the listener a refusal, and outside the app that there are no terminals', async () => {

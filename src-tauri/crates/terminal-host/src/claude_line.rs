@@ -44,7 +44,8 @@ pub(crate) fn claude_line(
     let claude = if continues {
         // 1 is Claude Code's own refusal. One that was paused, stopped or killed had begun.
         format!(
-            "claude --resume {session}; atlas_left=$?; [ $atlas_left -eq 1 ] && {anew}; atlas_anew=$?; [ $atlas_left -eq 1 ] && atlas_left=$atlas_anew"
+            "claude --resume {session}; atlas_left=$?; [ $atlas_left -eq 1 ] && {mark}; [ $atlas_left -eq 1 ] && {anew}; atlas_anew=$?; [ $atlas_left -eq 1 ] && atlas_left=$atlas_anew",
+            mark = marks.begins_anew()
         )
     } else {
         format!("{anew}; atlas_left=$?")

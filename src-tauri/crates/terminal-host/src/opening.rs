@@ -85,6 +85,10 @@ pub struct Listed {
     pub state: State,
     /// None for a plain shell.
     pub agent: Option<Agent>,
+    /// Claude Code refused to continue the conversation, as one it has no record of here, and Atlas's
+    /// line went on to begin it anew. It stays so. It can be forged as [`Agent`] can: it may change
+    /// words or choose between an old and a new id, and never send anything.
+    pub began_anew: bool,
 }
 
 /// Where a terminal's output goes: bytes to draw, then once an empty message for its end. `false`
