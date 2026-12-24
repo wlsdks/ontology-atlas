@@ -157,9 +157,10 @@ again. The structure is for that, not for speed. Its parts were tried in small m
 49. [The tests make half the file changes](checks/the-app-s-tests-make-half-the-file-changes.md): a target that was not reached.
 50. [Tests take their folders away](checks/tests-take-their-temporary-folders-away.md): 20,154 that nobody had seen.
 
-**The conversation in Rust, continued:**
+**Agent writes and scheduled runs:**
 
 51. [One rule says which writes wait](architecture/one-rule-says-which-writes-wait.md): recorded as data first, then compared at random.
+52. [A scheduled run is paid for once](reliability/a-round-is-paid-for-once.md): one write in the right order, not two new crates.
 
 The next slice adds its part in its own pull request, once it is built and reviewed:
 

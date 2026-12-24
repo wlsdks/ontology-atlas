@@ -123,7 +123,8 @@ test.describe("the automation rows", () => {
     await page.addInitScript(() => {
       const files = (window as unknown as { __roundsStubFiles: Record<string, string> }).__roundsStubFiles;
       const path = '.ontology-atlas/rounds-ledger.jsonl';
-      const endedAt = new Date().toISOString();
+      // After the seeded passes, whose newest stands at 09:00 of the day the test runs.
+      const endedAt = new Date(new Date().setHours(10, 0, 0, 0)).toISOString();
       files[path] += `${JSON.stringify({ v: 1, id: 'p-no-agent', roundId: 'r-consistency', roundName: 'Pages still match',
         kind: 'consistency', startedAt: endedAt, endedAt, outcome: 'stale', checked: 4, stale: ['wiki/design-system'],
         written: [], refused: [], called: [], agentTurns: 0, summary: '', trigger: 'manual', note: 'no-agent' })}\n`;
