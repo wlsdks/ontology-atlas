@@ -130,7 +130,7 @@ mod tests {
         let asked = write_library_collections_blocking(
             root.to_string_lossy().into_owned(),
             Some(&COLLECTIONS.to_string()),
-            own.into(),
+            own,
         );
         assert_eq!(code_of(asked.map(|_| ())), "written-by-newer-atlas");
         for path in [

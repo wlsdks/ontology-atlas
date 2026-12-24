@@ -52,7 +52,7 @@ beforeEach(() => {
 
 describe('the Concept sets page', () => {
   it('says a newer Atlas saved the file, and offers nothing that would write over it', async () => {
-    mocks.load.mockImplementation(async () => ({ parsed: { status: 'newer', raw: '{}', reason: '' }, expectedContent: '{}' }));
+    mocks.load.mockImplementation(async () => ({ parsed: { status: 'newer' }, expectedContent: null }));
     page();
     expect(await screen.findByText(words.newerTitle)).toBeVisible();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();

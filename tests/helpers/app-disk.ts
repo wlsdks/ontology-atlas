@@ -107,22 +107,15 @@ export function openAppDisk(files: Record<string, string | Uint8Array> = {}): Ap
         return askTextCommand(command, args);
       case 'vault_edit_check_text':
         return args.text;
-      // src-tauri/src/vault/library_collections.rs:read_library_collections
-      case 'read_library_collections': {
-        const saved = held.get(COLLECTIONS);
-        if (!saved) return null;
-        if (saved.bytes.length > MIB) throw new Error('collection preferences exceed the 1 MiB limit');
-        return new TextDecoder().decode(saved.bytes);
-      }
       // src-tauri/src/vault/library_collections.rs:write_library_collections_blocking
       case 'write_library_collections': {
         const content = String(args.content);
         if (new TextEncoder().encode(content).length > MIB) throw new Error('library collection preferences exceed the 1 MiB limit');
         const saved = held.get(COLLECTIONS);
         const current = saved ? new TextDecoder().decode(saved.bytes) : null;
-        if (current !== (args.expectedContent ?? null)) return { written: false, currentContent: current };
+        if (current !== (args.expectedContent ?? null)) return false;
         write(COLLECTIONS, content);
-        return { written: true, currentContent: content };
+        return true;
       }
       // src-tauri/src/analysis_archive.rs:read_analysis_record_text
       case 'read_analysis_record_text': {

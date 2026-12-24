@@ -18,12 +18,11 @@ const WAITS_FOR_ITS_SLICE: Record<string, { files: string[]; slice: 'S19' | 'S30
 /** S29 taught these to keep a newer file; no slice moves them yet. */
 const KEPT_BY_THE_PAGE: Record<string, string> = {
   'src/entities/analysis-record/model/analysis-record.mts': 'analyses/',
-  'src/entities/library-collection/model/library-collection.ts': 'library-collections.json',
 };
 /** The agents' own configuration, no file of Atlas's. */
 const AGENT_CONFIGURATION = ['src/entities/vault-session/lib/mcp-json-entry.ts', 'src/entities/vault-session/model/local-vault/vault-sidecars.ts'];
 
-const READS_A_VAULT_FILE = /\b(?:openVaultSidecar|openSharedSidecarFile|readTextFileIfPresent|readTauriLibraryCollections)\(|getDirectoryHandle\(['"]\.ontology-atlas['"]/;
+const READS_A_VAULT_FILE = /\b(?:openVaultSidecar|openSharedSidecarFile|readTextFileIfPresent)\(|getDirectoryHandle\(['"]\.ontology-atlas['"]/;
 const PARSES = /\bJSON\.parse\(/;
 
 const code = (file: string) => blankComments(file, readFileSync(file, 'utf8'));
@@ -52,7 +51,7 @@ describe('the page parses no vault file', () => {
 
   it('and each of those is a line of the files Atlas writes', () => {
     const written = readFileSync('src-tauri/app-files.toml', 'utf8');
-    const paths = [...Object.values(WAITS_FOR_ITS_SLICE).flatMap(({ files }) => files), 'library-collections.json'];
+    const paths = Object.values(WAITS_FOR_ITS_SLICE).flatMap(({ files }) => files);
     for (const path of paths) expect(written).toContain(`path = "${path}"`);
   });
 

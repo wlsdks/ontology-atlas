@@ -490,7 +490,6 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
         mtimes.delete(relative(args.relativePath));
         changed();
         return null;
-      case 'read_library_collections': return text('.ontology-atlas/library-collections.json') ?? null;
       case 'import_source_files': case 'import_offered_sources': {
         const copied = (args.sourcePaths as string[]).map((absolute) => importSource(absolute, 'sources'));
         changed();

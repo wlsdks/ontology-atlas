@@ -5306,6 +5306,7 @@ name = "saved-constellations"
 version = "0.1.0"
 dependencies = [
  "answer-format",
+ "atlas-contract",
  "confined-files",
  "serde",
  "serde_json",
@@ -7153,6 +7154,7 @@ dependencies = [
  "atlas-contract",
  "confined-files",
  "memchr",
+ "saved-constellations",
  "serde",
  "serde_json",
  "whole-characters",

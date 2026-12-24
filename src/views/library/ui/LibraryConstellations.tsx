@@ -129,7 +129,7 @@ export function LibraryConstellations({
         className="border-[color:var(--color-amber-source-a35)]"
       />
     );
-  } else if (saved.status === 'corrupt' || saved.status === 'unsupported' || saved.status === 'error') {
+  } else if (saved.status === 'damaged' || saved.status === 'unsupported' || saved.status === 'error') {
     content = (
       <EmptyState
         title={t('errorTitle')}

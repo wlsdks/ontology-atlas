@@ -603,7 +603,6 @@ pub fn run() {
             agent_undo::agent_undo_end_turn,
             agent_undo::agent_undo_changes,
             agent_undo::agent_undo_undo,
-            vault::library_collections::read_library_collections,
             vault::library_collections::write_library_collections,
             vault::create::create_vault_text_file,
             open_vault::edit::vault_edit_frontmatter,

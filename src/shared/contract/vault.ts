@@ -8,6 +8,8 @@ export interface VaultOperations {
   vault_agent_heartbeat: { kind: 'fetch'; input: VaultRecordAsked; output: HeartbeatRead; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The writes agents in the app asked for in a vault. */
   vault_agent_work: { kind: 'fetch'; input: VaultRecordAsked; output: AgentWork; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
+  /** The concept sets and Library folders a person saved in a vault. */
+  vault_collections: { kind: 'fetch'; input: VaultRecordAsked; output: CollectionsFile; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The last finished map check of a vault. */
   vault_finished_check: { kind: 'fetch'; input: VaultRecordAsked; output: FinishedCheckRead; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** What ran in a vault, from its rounds ledger. */
@@ -79,7 +81,38 @@ export type ChangedSource = { path: string,
  */
 pages: Array<string>, };
 
+export type CollectionFolder = { id: CollectionId, name: string, parentId: CollectionId | null, order: Count,
+/**
+ * What a concept set has more than a folder.
+ */
+constellation: ConstellationFacts | null, other: OtherFields, };
+
+/**
+ * A lowercase UUID.
+ */
+export type CollectionId = string;
+
+export type CollectionItem = { id: CollectionId, folderId: CollectionId | null, order: Count, label: string, target: CollectionTarget, other: OtherFields, };
+
+export type CollectionTarget = { "kind": "source", path: string, other: OtherFields, } | { "kind": "wiki", path: string, other: OtherFields, } | { "kind": "ontology", uid: string, lastKnownPath: string, other: OtherFields, };
+
+export type CollectionsFile = { "kind": "absent" } | { "kind": "blank",
+/**
+ * As it stands in the file, for the save to compare.
+ */
+text: string, } | { "kind": "ready",
+/**
+ * As it stands in the file, for the save to compare.
+ */
+text: string, folders: Array<CollectionFolder>, items: Array<CollectionItem>, other: OtherFields, } | { "kind": "newer" } | { "kind": "unsupported" } | { "kind": "damaged" };
+
 export type ConceptId = string;
+
+export type ConstellationFacts = {
+/**
+ * Why the person collected it.
+ */
+purpose: string | null, createdAt: Moment, updatedAt: Moment, };
 
 /**
  * How many.
@@ -219,6 +252,12 @@ export type Millis = number;
  * in `At`.
  */
 export type Moment = string;
+
+/**
+ * What another build wrote in a record beside the fields this one knows. The page gives it back as it
+ * is when it saves the record, and reads nothing in it.
+ */
+export type OtherFields = { [field: string]: unknown };
 
 /**
  * A page a pass left as it must not, and what Atlas did with it.

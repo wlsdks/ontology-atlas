@@ -8,12 +8,14 @@ use crate::test_folder::TestFolder;
 const LEDGER: &str = "vault_rounds_ledger";
 const CHECK: &str = "vault_finished_check";
 const HEARTBEAT: &str = "vault_agent_heartbeat";
+const COLLECTIONS: &str = "vault_collections";
 const WORK: &str = "vault_agent_work";
 
 const PASS: &str = r#"{"v":1,"id":"p1","startedAt":"2026-12-24T07:00:00Z","endedAt":"2026-12-24T07:00:01Z","outcome":"held"}"#;
 
 /// Each fetch with its file.
-const FETCHES: [(&str, &str); 4] = [
+const FETCHES: [(&str, &str); 5] = [
+    (COLLECTIONS, "library-collections.json"),
     (WORK, "acp-work.jsonl"),
     (LEDGER, "rounds-ledger.jsonl"),
     (CHECK, "map-check-result.json"),
@@ -78,6 +80,12 @@ fn a_newer_line_of_the_agent_work_log_is_counted() {
 fn a_file_of_a_newer_atlas_is_told_as_newer_and_never_as_damaged() {
     let finished = include_str!("../../../tests/fixtures/format-plus-one/map-check-result.json");
     let newer = json!({ "kind": "newer" });
+    let collections =
+        include_str!("../../../tests/fixtures/format-plus-one/library-collections.json");
+    assert_eq!(
+        told_of("library-collections.json", collections, COLLECTIONS),
+        newer
+    );
     assert_eq!(told_of("map-check-result.json", finished, CHECK), newer);
     assert_eq!(
         told_of("agent-activity.json", "{\"v\":2,\"at\":7}", HEARTBEAT),

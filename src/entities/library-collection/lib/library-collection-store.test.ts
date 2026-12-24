@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openAppDisk } from '../../../../tests/helpers/app-disk';
 import { emptyLibraryCollections } from '../model/library-collection';
-import { isMissingLibraryCollectionsError, LibraryCollectionsConflictError, LibraryCollectionsStaleCompletionError, loadLibraryCollections, saveLibraryCollections } from './library-collection-store';
+import { LibraryCollectionsConflictError, LibraryCollectionsStaleCompletionError, loadLibraryCollections, saveLibraryCollections } from './library-collection-store';
 
 const FILE = '.ontology-atlas/library-collections.json';
 
@@ -22,20 +23,44 @@ describe('reading a vault that has no saved collections', () => {
     }
   });
 
-  it('still refuses a malformed or foreign file, without touching it', async () => {
-    expect((await loadLibraryCollections(openAppDisk({ [FILE]: '{broken' }).folder)).parsed.status).toBe('corrupt');
-    expect((await loadLibraryCollections(openAppDisk({ [FILE]: '{"schema":"other"}' }).folder)).parsed.status).toBe('unsupported');
-  });
-
-  it('classifies the native not-found string as absent and any other failure as a real error', () => {
-    expect(isMissingLibraryCollectionsError('No such file or directory (os error 2)')).toBe(true);
-    expect(isMissingLibraryCollectionsError('collection preferences target is not a regular file')).toBe(false);
-    expect(isMissingLibraryCollectionsError(new DOMException('denied', 'NotAllowedError'))).toBe(false);
+  it.each([
+    ['damaged', '{broken'],
+    ['unsupported', '{"schema":"other"}'],
+    ['newer', readFileSync('src-tauri/tests/fixtures/format-plus-one/library-collections.json', 'utf8')],
+    ['damaged', 'x'.repeat(1024 * 1024 + 1)],
+  ])('tells a file that is %s and offers nothing to save over', async (status, raw) => {
+    expect(await loadLibraryCollections(openAppDisk({ [FILE]: raw }).folder)).toEqual({ parsed: { status }, expectedContent: null });
   });
 
   it('surfaces a real read failure instead of pretending the vault is empty', async () => {
-    const disk = openAppDisk({ [FILE]: 'x'.repeat(1024 * 1024 + 1) });
-    await expect(loadLibraryCollections(disk.folder)).rejects.toThrow('1 MiB');
+    const disk = openAppDisk();
+    disk.before(() => {
+      throw { code: 'vault-record-unreadable', class: 'outside', retry: { kind: 'ask' } };
+    });
+    await expect(loadLibraryCollections(disk.folder)).rejects.toMatchObject({ code: 'vault-record-unreadable' });
+  });
+});
+
+const FIXTURE = readFileSync('tests/contract/fixtures/library-collections/constellations-v1.json', 'utf8');
+
+describe('a file as the page holds it', () => {
+  const NOW = () => true;
+
+  it('is what the file says, each entry in its own shape', async () => {
+    const { parsed } = await loadLibraryCollections(openAppDisk({ [FILE]: FIXTURE }).folder);
+    expect(parsed).toEqual({ status: 'ready', value: JSON.parse(FIXTURE) });
+  });
+
+  it('is saved with the fields another build wrote', async () => {
+    const held = JSON.parse(FIXTURE) as { [part: string]: unknown; folders: object[]; items: { target: object }[] };
+    held.note = 'kept';
+    held.folders = held.folders.map((folder) => ({ ...folder, colour: { of: 'red' } }));
+    held.items = held.items.map((item) => ({ ...item, pinned: true, target: { ...item.target, line: 3 } }));
+    const disk = openAppDisk({ [FILE]: JSON.stringify(held) });
+    const snapshot = await loadLibraryCollections(disk.folder);
+    if (!('value' in snapshot.parsed)) throw new Error('the file was read');
+    await saveLibraryCollections(disk.folder, snapshot, snapshot.parsed.value, NOW);
+    expect(JSON.parse(disk.text(FILE)!)).toEqual(held);
   });
 });
 

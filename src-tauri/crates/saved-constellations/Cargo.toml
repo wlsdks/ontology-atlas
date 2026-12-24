@@ -16,6 +16,8 @@ doctest = false
 
 [dependencies]
 answer-format = { path = "../answer-format" }
+# Carries what another build wrote in an entry, for the page to give back when it saves.
+atlas-contract = { path = "../atlas-contract" }
 confined-files = { path = "../confined-files" }
 # The one test of what a node's `uid` looks like.
 vault-document = { path = "../vault-document" }

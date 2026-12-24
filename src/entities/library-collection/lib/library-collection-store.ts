@@ -1,24 +1,18 @@
-import { failureCodeOf } from '@/shared/lib/failures/failure-code';
-import {
-  readTauriLibraryCollections,
-  writeTauriLibraryCollections,
-} from '@/shared/lib/vault-folder/native-vault/tauri-library-collections';
+import { codedFailure } from '@/shared/lib/failures/failure-code';
+import { writeTauriLibraryCollections } from '@/shared/lib/vault-folder/native-vault/tauri-library-collections';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { parseLibraryCollections, serializeLibraryCollections, type LibraryCollections, type LibraryCollectionsParseResult } from '../model/library-collection';
+import { toldRecord } from '@/shared/lib/vault-folder/told-record';
+import { emptyLibraryCollections, libraryCollectionsOf, serializeLibraryCollections, type LibraryCollections, type LibraryCollectionsReading } from '../model/library-collection';
 
 export interface LibraryCollectionsSnapshot {
-  parsed: LibraryCollectionsParseResult;
-  /** Exact bytes used for compare-before-save; null means the file was absent. */
+  parsed: LibraryCollectionsReading;
+  /** Exact bytes used for compare-before-save; null means there is no file to replace. */
   expectedContent: string | null;
 }
 
 export class LibraryCollectionsConflictError extends Error {
   override name = 'LibraryCollectionsConflictError';
-  readonly currentContent: string | null;
-  constructor(currentContent: string | null) {
-    super('Library collections changed on disk. Reload before saving again.');
-    this.currentContent = currentContent;
-  }
+  constructor() { super('Library collections changed on disk. Reload before saving again.'); }
 }
 
 export class LibraryCollectionsStaleCompletionError extends Error {
@@ -28,22 +22,22 @@ export class LibraryCollectionsStaleCompletionError extends Error {
 
 const queues = new WeakMap<FileSystemDirectoryHandle, Promise<void>>();
 
-/** A not-found read means nothing saved yet; the app rejects with a string, not an `Error`. */
-export function isMissingLibraryCollectionsError(error: unknown): boolean {
-  return failureCodeOf(error) === 'target-missing';
-}
-
-/** Every folder the app opens has a root path; a handle without one has nothing saved. */
-async function readRaw(handle: FileSystemDirectoryHandle): Promise<string | null> {
-  const rootPath = getTauriVaultRootPath(handle);
-  if (!rootPath) return null;
-  try { return await readTauriLibraryCollections(rootPath); }
-  catch (error) { if (isMissingLibraryCollectionsError(error)) return null; throw error; }
-}
-
+/** Rejects when the file was not read: that is not a folder nothing was saved in. */
 export async function loadLibraryCollections(handle: FileSystemDirectoryHandle): Promise<LibraryCollectionsSnapshot> {
-  const raw = await readRaw(handle);
-  return { parsed: parseLibraryCollections(raw), expectedContent: raw };
+  const told = await toldRecord('vault_collections', handle);
+  switch (told.kind) {
+    case 'gone':
+    case 'absent':
+      return { parsed: { status: 'missing', value: emptyLibraryCollections() }, expectedContent: null };
+    case 'blank':
+      return { parsed: { status: 'missing', value: emptyLibraryCollections() }, expectedContent: told.text };
+    case 'ready':
+      return { parsed: { status: 'ready', value: libraryCollectionsOf(told) }, expectedContent: told.text };
+    case 'unreadable':
+      throw codedFailure('vault-record-unreadable');
+    default:
+      return { parsed: { status: told.kind }, expectedContent: null };
+  }
 }
 
 /**
@@ -69,9 +63,9 @@ export async function saveLibraryCollections(
     const content = serializeLibraryCollections(value);
     const rootPath = getTauriVaultRootPath(capturedHandle);
     if (!isCurrent()) throw new Error('The selected vault changed before collections could be saved.');
-    const result = rootPath ? await writeTauriLibraryCollections(rootPath, snapshot.expectedContent, content) : null;
-    if (!result) throw new Error('The installed app collection writer is unavailable.');
-    if (!result.written) throw new LibraryCollectionsConflictError(result.currentContent);
+    const isWritten = rootPath ? await writeTauriLibraryCollections(rootPath, snapshot.expectedContent, content) : null;
+    if (isWritten === null) throw new Error('The installed app collection writer is unavailable.');
+    if (!isWritten) throw new LibraryCollectionsConflictError();
     if (!isCurrent()) throw new LibraryCollectionsStaleCompletionError();
     return { parsed: { status: 'ready', value }, expectedContent: content };
   } finally {

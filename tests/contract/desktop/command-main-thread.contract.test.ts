@@ -66,7 +66,6 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'vault/walk.rs', fn: 'list_vault_directory', because: 'lists a folder of any size' },
   { file: 'vault/read.rs', fn: 'read_vault_text_file', because: 'reads a file of any size' },
   { file: 'vault/read.rs', fn: 'read_vault_binary_file', because: 'reads a file of any size' },
-  { file: 'vault/library_collections.rs', fn: 'read_library_collections', because: 'reads a vault file' },
   { file: 'open_vault/recorded_unknowns.rs', fn: 'recorded_unknowns', because: 'reads every concept document in the vault' },
   { file: 'open_vault/recorded_unknowns.rs', fn: 'recorded_unknown_counts', because: 'reads every concept document in the vault' },
   { file: 'open_vault/for_you.rs', fn: 'for_you_rows', because: 'reads every concept document in the vault' },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyLibraryCollections, parseLibraryCollections, removeLibraryCollectionFolder, restoreLibraryCollectionFolder, serializeLibraryCollections, type LibraryCollectionItem, type LibraryCollections } from './library-collection';
+import { emptyLibraryCollections, removeLibraryCollectionFolder, restoreLibraryCollectionFolder, serializeLibraryCollections, type LibraryCollectionItem, type LibraryCollections } from './library-collection';
 
 const ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333'];
 const base = (): LibraryCollections => ({ ...emptyLibraryCollections(), folders: [
@@ -14,10 +14,9 @@ const addLibraryCollectionItem = (value: LibraryCollections, item: LibraryCollec
 };
 
 describe('library collection model', () => {
-  it('round trips typed exact targets and permits one target in different folders', () => {
-    let value = addLibraryCollectionItem(base(), { id: ids[2], folderId: ids[0], order: 0, label: 'Source', target: { kind: 'source', path: 'sources/report.pdf' } });
-    value = addLibraryCollectionItem(value, { id: '44444444-4444-4444-8444-444444444444', folderId: ids[1], order: 0, label: 'Source again', target: { kind: 'source', path: 'sources/report.pdf' } });
-    expect(parseLibraryCollections(serializeLibraryCollections(value))).toEqual({ status: 'ready', value });
+  it('permits one target in different folders', () => {
+    const value = addLibraryCollectionItem(base(), { id: ids[2], folderId: ids[0], order: 0, label: 'Source', target: { kind: 'source', path: 'sources/report.pdf' } });
+    expect(() => addLibraryCollectionItem(value, { id: '44444444-4444-4444-8444-444444444444', folderId: ids[1], order: 0, label: 'Source again', target: { kind: 'source', path: 'sources/report.pdf' } })).not.toThrow();
   });
 
   it('rejects duplicate targets in one folder and cycle-forming moves', () => {
@@ -46,31 +45,6 @@ describe('library collection model', () => {
         lastKnownPath: 'capabilities/search.md',
       },
     })).toThrow(/target is invalid/);
-  });
-
-  it('preserves corrupt and unknown-version bytes for callers', () => {
-    expect(parseLibraryCollections('{oops')).toMatchObject({ status: 'corrupt', raw: '{oops' });
-    const newer = '{"schema":"ontology-atlas/library-collections/v2"}\n';
-    expect(parseLibraryCollections(newer)).toMatchObject({ status: 'newer', raw: newer });
-    const raw = '{"schema":"another/v2"}\n';
-    expect(parseLibraryCollections(raw)).toEqual({ status: 'unsupported', raw, reason: 'The collection file uses an unsupported schema version.' });
-  });
-
-  it('carries fields it does not know through a save', () => {
-    const raw = JSON.stringify({
-      note: 'kept', schema: 'ontology-atlas/library-collections/v1',
-      folders: [{ id: '11111111-1111-4111-8111-111111111111', name: 'A', parentId: null, order: 0, colour: 'red' }],
-      items: [{ id: '22222222-2222-4222-8222-222222222222', folderId: null, order: 0, label: 'B', pinned: true, target: { kind: 'wiki', path: 'wiki/a.md', line: 3 } }],
-    });
-    const parsed = parseLibraryCollections(raw);
-    expect(parsed.status).toBe('ready');
-    if (parsed.status !== 'ready') return;
-    expect(JSON.parse(serializeLibraryCollections(parsed.value))).toEqual(JSON.parse(raw));
-  });
-
-  it('refuses an oversized preferences payload without parsing it', () => {
-    const raw = 'x'.repeat(1024 * 1024 + 1);
-    expect(parseLibraryCollections(raw)).toMatchObject({ status: 'corrupt', raw, reason: 'The collection file exceeds the 1 MiB limit.' });
   });
 
   it('removes only folder metadata and its descendants', () => {
@@ -136,7 +110,7 @@ it('keeps generic folders compatible while validating constellation metadata and
       target: { kind: 'ontology', uid: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', lastKnownPath: 'capabilities/mcp-writing' },
     }],
   };
-  expect(parseLibraryCollections(serializeLibraryCollections(value))).toEqual({ status: 'ready', value });
+  expect(() => serializeLibraryCollections(value)).not.toThrow();
   expect(() => serializeLibraryCollections({
     ...value,
     folders: value.folders.map((folder) => folder.id === constellationId ? { ...folder, parentId: ids[0] } : folder),

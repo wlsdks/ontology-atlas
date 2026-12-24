@@ -3,6 +3,7 @@
 
 pub mod activity;
 pub mod agent_work;
+pub mod collections;
 mod fields;
 pub mod finished_check;
 pub mod heartbeat;

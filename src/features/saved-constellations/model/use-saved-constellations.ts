@@ -36,12 +36,12 @@ export interface SavedConstellation {
 export type SavedConstellationsState =
   | { status: 'unavailable' | 'loading'; constellations: SavedConstellation[]; error: null }
   | { status: 'ready' | 'saving'; constellations: SavedConstellation[]; error: null }
-  | { status: 'corrupt' | 'unsupported' | 'newer' | 'error'; constellations: SavedConstellation[]; error: string };
+  | { status: 'damaged' | 'unsupported' | 'newer' | 'error'; constellations: SavedConstellation[]; error: string };
 
 export type SavedConstellationsReloadResult =
   | { status: 'ready'; constellations: SavedConstellation[] }
   | { status: 'unavailable' | 'stale' }
-  | { status: 'corrupt' | 'unsupported' | 'newer' | 'error'; error: string };
+  | { status: 'damaged' | 'unsupported' | 'newer' | 'error'; error: string };
 
 export function isSavedConstellationsConflict(error: unknown): boolean {
   return error instanceof LibraryCollectionsConflictError;
@@ -115,8 +115,8 @@ export function useSavedConstellations(handle: FileSystemDirectoryHandle | null)
       if (handleRef.current !== captured || operationRef.current !== operation) return { status: 'stale' };
       snapshotRef.current = snapshot;
       if (snapshot.parsed.status !== 'ready' && snapshot.parsed.status !== 'missing') {
-        setState({ status: snapshot.parsed.status, constellations: [], error: snapshot.parsed.reason });
-        return { status: snapshot.parsed.status, error: snapshot.parsed.reason };
+        setState({ status: snapshot.parsed.status, constellations: [], error: snapshot.parsed.status });
+        return { status: snapshot.parsed.status, error: snapshot.parsed.status };
       } else {
         const value = editableValue(snapshot);
         const constellations = value ? collect(value) : [];
