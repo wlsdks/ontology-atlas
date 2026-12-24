@@ -18,9 +18,10 @@ export interface DiskRun {
   read: BuildOutputRead | null;
   /**
    * The clear this page pressed last. `sent`: no answer yet; `settled`: over, and not read since;
-   * `told`: read since. A refused one never began, so the read does not tell of it.
+   * `told`: read since. A refused one never began, so the read does not tell of it. `isStopWanted`:
+   * the person pressed Stop, which Rust may not have heard yet.
    */
-  press: { step: BuildOutputStep; state: 'sent' | 'settled' | 'told'; isRefused: boolean } | null;
+  press: { step: BuildOutputStep; state: 'sent' | 'settled' | 'told'; isRefused: boolean; isStopWanted: boolean } | null;
   /** The clears this page saw end. */
   endings: number;
   /** How many of them a screen reader was told. */
@@ -34,8 +35,10 @@ export const idleDisk = (root: string): DiskRun => ({ root, isAnswered: false, r
 /** The answer with the press Rust has not told of yet; `null` until there is a disk to draw. */
 export function diskNow({ read, press }: DiskRun): OfferedDisk | null {
   if (read?.kind !== 'offered') return null;
+  if (press !== null && press.state !== 'told' && (read.clearing === null || read.clearing.phase === 'clearing')) {
+    return { ...read, clearing: { phase: press.isStopWanted ? 'stopping' : 'clearing', step: press.step } };
+  }
   if (read.clearing !== null || press === null) return read;
-  if (press.state !== 'told') return { ...read, clearing: 'clearing' };
   return press.isRefused ? { ...read, lastClear: { endedAt: '', ending: { kind: 'failed' } } } : read;
 }
 
@@ -96,25 +99,48 @@ function watch(root: string) {
   };
 }
 
+/** The clear this page began last, beside `run`: it goes on when the page turns to another repository. */
+let begun: { root: string; isOver: boolean } | null = null;
+
 /** Clears one step. A second press while one is under way does nothing. */
 export async function pressClear(step: BuildOutputStep): Promise<void> {
   const { root } = run;
   if (diskNow(run)?.clearing !== null) return;
-  const press = { step, state: 'sent' as const, isRefused: false };
-  set({ ...run, press });
+  const clear = { root, isOver: false };
+  begun = clear;
+  set({ ...run, press: { step, state: 'sent', isRefused: false, isStopWanted: false } });
   void ask(false);
   const reply = await clearBuildOutput(root, step);
-  if (run.press !== press) return;
+  clear.isOver = true;
+  if (begun !== clear || run.root !== root || run.press === null) return;
   // That nothing was left to clear is an answer, and the figure read again says it.
   const isRefused = reply.kind === 'failed' && reply.failure.code !== 'build-output-nothing-to-clear' && reply.failure.code !== 'build-output-stopped';
-  set({ ...run, press: { step, state: 'settled', isRefused } });
+  set({ ...run, press: { ...run.press, state: 'settled', isRefused } });
   if (isWatched) void ask(reply.kind === 'failed');
 }
 
 /** Ends the clear after the folder that goes now. */
 export async function pressStop(): Promise<void> {
-  await stopClearingBuildOutput();
+  const clear = begun;
+  if (clear === null || clear.isOver) await stopClearingBuildOutput();
+  else {
+    if (run.press !== null) set({ ...run, press: { ...run.press, isStopWanted: true } });
+    await stopOnceHeard(clear);
+  }
   if (isWatched) void ask(false);
+}
+
+/**
+ * Rust hears a stop only from the first folder's turn; until then it looks through every worktree. So
+ * the stop is kept, and sent once the read says that it clears, whatever screen is open by then.
+ */
+async function stopOnceHeard(clear: { root: string; isOver: boolean }): Promise<void> {
+  while (!clear.isOver) {
+    const reply = await readBuildOutput(clear.root, false);
+    const isClearing = reply.kind === 'ok' && reply.value?.kind === 'offered' && reply.value.clearing !== null;
+    if (isClearing && (await stopClearingBuildOutput()).kind === 'ok') return;
+    await new Promise<void>(next => { pollAgain(next, BUSY_ASK_MS); });
+  }
 }
 
 /** The endings up to this one were told: none is told again when the tab is opened later. */

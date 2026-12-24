@@ -302,7 +302,8 @@ amber under a tenth of the disk, when **Clear** is the filled button, and red un
 (it is slower, once); when that gives nothing more and 1 GB or more is left in whole
 folders, the button names that amount (**Clear 40 GB more**) and the note says that the
 next build starts over. **Stop** ends a clear after the folder that goes now, and stays,
-busy, until it is gone. A clear goes on while another tab is open; the line then says when it
+busy, until it is gone; pressed while Atlas still looks for what may go, it is kept and ends
+the clear at its first folder. A clear goes on while another tab is open; the line then says when it
 ended and how much free space grew, once to a screen reader. A second press while one goes on, or within half a
 second, does nothing. With nothing left to clear the button is **Clean up merged**, below,
 when Git knows of a merged worktree. The amount is rounded down, to 5 GB above 20. The free

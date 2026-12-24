@@ -67,7 +67,7 @@ export function DiskBlock({ monitor }: { monitor: Monitor }) {
   const merged = useMergedCount(monitor);
   const cleanUp = useCleanupPress(root, baseBranch, merged);
   const disk = diskNow(run);
-  const row = disk && diskRowOf(disk, run.press?.step ?? null, merged > 0 || cleanUp.isHiddenRun);
+  const row = disk && diskRowOf(disk, merged > 0 || cleanUp.isHiddenRun);
   const wordsOf = useLineWords(nowMs);
   const said = useSaid(run, row?.line, row ? wordsOf(row.line) : '');
   const button = row?.button ?? null;

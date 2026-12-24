@@ -277,7 +277,7 @@ for (const [width, locale] of [[1440, "en"], [1440, "ko"], [1040, "en"], [1040, 
       await expect(disk(page)).toHaveAttribute("data-line", line);
     };
     const lines = {
-      measuring: "measuring", somethingToClear: "line", measuringAgain: "line", clearing: "clearing", stopping: "clearing", awaitingSpace: "clearing", endedAndMeasuring: "result",
+      measuring: "measuring", somethingToClear: "line", measuringAgain: "line", clearing: "clearing", clearingAll: "clearing", stopping: "clearing", awaitingSpace: "clearing", endedAndMeasuring: "result",
       endedWithMore: "resultShort", endedWithNothingMore: "result", freeSpaceDidNotGrow: "noGain", failed: "failed", nothingToClear: "nothing",
     } satisfies Record<keyof typeof offered, string>;
     const cut = () => disk(page).evaluate((block) => {

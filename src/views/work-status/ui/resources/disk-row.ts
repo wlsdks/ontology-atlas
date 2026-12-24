@@ -93,14 +93,13 @@ function endedRow(disk: OfferedDisk, { ending, endedAt }: LastBuildOutputClear):
 }
 
 /**
- * The line, the note and the button under the disk's bar. `pressedStep` is the step this page last
- * pressed, which the read does not name; `canCleanUp`: merged worktrees can go, or are going.
+ * The line, the note and the button under the disk's bar. `canCleanUp`: merged worktrees can go, or are going.
  */
-export function diskRowOf(disk: OfferedDisk, pressedStep: BuildOutputStep | null, canCleanUp: boolean): DiskRow {
+export function diskRowOf(disk: OfferedDisk, canCleanUp: boolean): DiskRow {
   const { figure, clearing, lastClear } = disk;
   if (clearing !== null) {
-    const button: DiskButton | null = clearing === 'awaiting-space' ? null : { kind: 'stop', isStopping: clearing === 'stopping' };
-    return { line: { key: 'clearing' }, note: costOf(pressedStep ?? 'incremental'), button };
+    const button: DiskButton | null = clearing.phase === 'awaiting-space' ? null : { kind: 'stop', isStopping: clearing.phase === 'stopping' };
+    return { line: { key: 'clearing' }, note: costOf(clearing.step), button };
   }
   if (figure !== null && !figure.hasOutput && lastClear?.ending.kind !== 'cleared') return { line: { key: 'none' }, note: null, button: null };
   const ended = lastClear && endedRow(disk, lastClear);
