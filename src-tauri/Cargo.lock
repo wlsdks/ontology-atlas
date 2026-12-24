@@ -4184,6 +4184,7 @@ dependencies = [
  "raw-source-text",
  "rayon",
  "regex",
+ "repository-survey",
  "reqwest",
  "rfd",
  "rustix",

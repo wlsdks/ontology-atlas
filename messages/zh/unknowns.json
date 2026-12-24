@@ -17,6 +17,7 @@
   "sectionConcepts": "{count} 个概念",
   "settle": "对照代码核对",
   "check": "核对 {count} 行",
+  "checkLine": "只核对这一行",
   "settleNext": "对照代码核对 {count} 行",
   "settleNone": "剩下的行都在待决定的文档中",
   "undo": "核对结果可以在对话中撤销。",

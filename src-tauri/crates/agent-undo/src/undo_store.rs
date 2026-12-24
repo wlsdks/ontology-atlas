@@ -18,6 +18,7 @@ use std::time::{Instant, SystemTime};
 use confined_files::StoredRecord;
 use serde::Serialize;
 
+use crate::agent_window::AgentWindow;
 use crate::content_store::{ContentStore, content_hash};
 use crate::conversation_record::{ConversationRecord, GroupFile, changed_files};
 use crate::cut_short_turn::{CutShortTurn, OpenTurnMark, unlisted_files};
@@ -286,7 +287,7 @@ impl UndoStore {
                 root,
             };
             if let Some(turn) = turn {
-                let _ = store.finish_locked(&cell, state, turn, false);
+                let _ = store.finish_locked(&cell, state, turn, false, AgentWindow::Unknown);
             } else {
                 let deleted = store.delete_all_but_the_kept_turn(&mut state);
                 forgotten = forgotten.and(deleted);
@@ -361,6 +362,7 @@ impl UndoStore {
         let previous = guard.scan.clone().unwrap_or_default();
         let noted_before = guard.note_seq;
         guard.scanning = true;
+        let began_ms = now_ms();
         drop(guard);
         let running = ScanRunning(cell);
         let scanned = scan(&self.root, &previous, &content).and_then(|scanned| {
@@ -376,6 +378,7 @@ impl UndoStore {
         let rescanned = scanned.map(|(next, cost)| {
             let unseen: BTreeSet<String> = previous.unseen.union(&next.unseen).cloned().collect();
             Rescanned {
+                began_ms,
                 changed: changed_files(&previous, &next, &unseen),
                 unseen,
                 next,
@@ -393,8 +396,10 @@ impl UndoStore {
             next,
             changed,
             noted_before,
+            began_ms,
             ..
         } = rescanned;
+        state.scan_began_ms = began_ms;
         state.dropped_versions += changed.iter().filter(|file| file.before.is_some()).count();
         state.scan = Some(Arc::new(next));
         state
@@ -437,7 +442,8 @@ impl UndoStore {
                     state.open = Some(open);
                     return Err(UndoError::TurnOpenElsewhere);
                 }
-                let (next, finished) = self.finish_locked(&cell, state, open, false);
+                let (next, finished) =
+                    self.finish_locked(&cell, state, open, false, AgentWindow::Unknown);
                 state = next;
                 finished?;
             }
@@ -453,6 +459,7 @@ impl UndoStore {
             }
             let cost = rescanned.cost;
             Self::commit_scan(&mut state, rescanned);
+            state.unrecorded = None;
             self.save_scan(&state)?;
             RecordedRoot::write(&self.dir, &self.root)?;
             // A record is written only once a group is: a turn that writes nothing leaves none.
@@ -507,17 +514,19 @@ impl UndoStore {
 
     /// Closes a write group of the open turn: the files that moved since the last scan. With
     /// `join_latest` they join the turn's latest group instead, for a write that began while that
-    /// group was being scanned. Returns how many files the group holds.
+    /// group was being scanned. What changed outside `window` is someone else's and joins no group.
+    /// Returns how many files the group holds.
     pub fn close_group(
         &self,
         conversation_id: &str,
         turn_id: &str,
         join_latest: bool,
+        window: AgentWindow,
     ) -> Result<usize, UndoError> {
         let cell = self.state();
         let state = cell.lock();
         let open = Self::open_turn(&state, conversation_id, turn_id)?;
-        let (_state, closed) = self.close_group_locked(&cell, state, &open, join_latest);
+        let (_state, closed) = self.close_group_locked(&cell, state, &open, join_latest, window);
         closed
     }
 
@@ -534,8 +543,13 @@ impl UndoStore {
         state: Guard<'s>,
         open: &OpenTurn,
         join_latest: bool,
+        window: AgentWindow,
     ) -> (Guard<'s>, Result<usize, UndoError>) {
         let (mut state, rescanned) = self.rescan(cell, state);
+        let window = state
+            .unrecorded
+            .map_or(window, |unrecorded| window.joined(unrecorded));
+        state.unrecorded = Some(window);
         let recorded = rescanned.and_then(|rescanned| {
             let record = self.read_record(&open.conversation_id)?;
             let earlier = record
@@ -544,15 +558,21 @@ impl UndoStore {
             let mut changed =
                 without_person_writes(rescanned.changed.clone(), &state.person_writes);
             changed.retain(|file| !below_any(&file.path, &earlier));
+            let (changed, by_others) = window.split(changed, &rescanned.next, state.scan_began_ms);
             let count = changed.len();
-            if count > 0 || !rescanned.unseen.is_subset(&earlier) {
+            if count > 0 || !by_others.is_empty() || !rescanned.unseen.is_subset(&earlier) {
                 let mut record =
                     record.unwrap_or_else(|| ConversationRecord::new(&open.conversation_id));
                 record.turns = record.turns.max(open.turn);
                 record.note_not_seen(open.turn, &rescanned.unseen);
-                record.record(open.turn, changed, join_latest, now_ms());
+                record.note_changed_by_others(open.turn, by_others);
+                let now = now_ms();
+                record.record(open.turn, changed, join_latest, window.is_long(now), now);
                 record.updated_at_ms = now_ms();
                 self.write_record(&record)?;
+            }
+            if rescanned.cost.unstable_files == 0 {
+                state.unrecorded = None;
             }
             Self::commit_scan(&mut state, rescanned);
             Ok(count)
@@ -568,8 +588,9 @@ impl UndoStore {
         state: Guard<'s>,
         open: OpenTurn,
         join_latest: bool,
+        window: AgentWindow,
     ) -> (Guard<'s>, Result<(), UndoError>) {
-        let (mut state, closed) = self.close_group_locked(cell, state, &open, join_latest);
+        let (mut state, closed) = self.close_group_locked(cell, state, &open, join_latest, window);
         if let Err(error) = closed {
             state.unclosed = Some(open);
             return (state, Err(error));
@@ -660,7 +681,13 @@ impl UndoStore {
         state: Guard<'s>,
     ) -> (Guard<'s>, Result<(), UndoError>) {
         match state.unclosed.clone() {
-            Some(unclosed) => self.finish_locked(cell, state, unclosed, false),
+            Some(unclosed) => self.finish_locked(
+                cell,
+                state,
+                unclosed,
+                false,
+                AgentWindow::QuietUntil(now_ms()),
+            ),
             None => (state, Ok(())),
         }
     }
@@ -672,6 +699,7 @@ impl UndoStore {
         conversation_id: &str,
         turn_id: &str,
         join_latest: bool,
+        window: AgentWindow,
     ) -> Result<(), UndoError> {
         let cell = self.state();
         let mut state = cell.lock();
@@ -681,7 +709,7 @@ impl UndoStore {
         if matches!(state.removal, Removal::Store) {
             return delete_store(&self.dir, &cell, state);
         }
-        let (mut state, finished) = self.finish_locked(&cell, state, open, join_latest);
+        let (mut state, finished) = self.finish_locked(&cell, state, open, join_latest, window);
         finished?;
         self.prune(&mut state)
     }
@@ -716,6 +744,7 @@ impl UndoStore {
                 turn: group.turn,
                 undone,
                 undo_unfinished: group.is_half_undone(),
+                may_hold_others: group.may_hold_others,
                 files,
             });
         }
@@ -728,6 +757,7 @@ impl UndoStore {
                 .is_some_and(|unclosed| unclosed.conversation_id == record.conversation_id),
             cut_short: record.cut_short.clone(),
             not_seen: record.not_seen.clone(),
+            changed_by_others: record.changed_by_others.clone(),
         })
     }
 

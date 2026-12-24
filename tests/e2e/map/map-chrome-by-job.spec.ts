@@ -115,6 +115,18 @@ async function expectFactWholeOrAbsent(page: Page, label: string) {
   return fact;
 }
 
+/** The legend's keys whose words run past its frame. */
+async function keysPastTheFrame(page: Page): Promise<string[]> {
+  return page.getByTestId("map-legend").evaluate((legend) => {
+    const frame = legend.getBoundingClientRect();
+    return [...legend.querySelectorAll("[data-legend-key]")].flatMap((key) => {
+      const words = document.createRange();
+      words.selectNodeContents(key);
+      return words.getBoundingClientRect().right > frame.right + 1 ? [key.textContent ?? ""] : [];
+    });
+  });
+}
+
 async function openCrowdedMap(page: Page, locale: string, width: number, height: number, query: string, { bell = true, session = true } = {}) {
   await page.setViewportSize({ width, height });
   await installDesktopRailRuntime(page, crowdedFolder({ session }), undefined, { writable: true });
@@ -182,6 +194,9 @@ for (const [locale, width, height] of LOCALE_WINDOWS) {
       }
       await toggle.click();
       await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      await waitForBoxStill(page.getByTestId("map-legend"));
+      await expect(page.getByTestId("map-legend").locator("[data-legend-key]").first()).toBeVisible();
+      expect(await keysPastTheFrame(page), `${locale} ${width} conversation open`).toEqual([]);
 
       await page.goto(`/${locale}/topology/?e2e=1&guides=off&index=collapsed&p=capabilities/checkout`);
       await expect(page.getByTestId("topology-node-popover-positioner")).toBeVisible({ timeout: 30_000 });

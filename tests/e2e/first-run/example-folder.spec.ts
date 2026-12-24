@@ -71,7 +71,7 @@ async function openExampleAfterReading(page: Page): Promise<string> {
 
 test('closing the example from another screen returns to the start screen and stores nothing', async ({ page }) => {
   const before = await openExampleAfterReading(page);
-  await page.getByTestId('app-nav-rail-item-projects').click();
+  await page.getByTestId('app-nav-rail-item-changes').click();
   await page.getByTestId('vault-switch-chip').click();
   await page.getByTestId('vault-switch-close-example').click();
   await expect(page.getByTestId('door-example')).toBeVisible();
@@ -96,8 +96,10 @@ test('Back leaves the example for the start screen, from the map and from anothe
   await page.goBack();
   await expect(page.getByTestId('door-example')).toBeVisible();
   await page.getByTestId('door-example-open').click();
-  await page.getByTestId('app-nav-rail-item-projects').click();
+  await page.getByTestId('topology-view-3d').click();
+  await page.getByTestId('map-open-domains').click();
   await expect(page).toHaveURL(/\/en\/project/);
+  await expect(page.getByTestId('app-nav-rail-item-map')).toHaveAttribute('aria-current', 'page');
   await page.goBack();
   await expect(page.getByTestId('ontology-map-canvas')).toBeVisible();
   await page.goBack();
@@ -110,9 +112,9 @@ test('the door opens the example as a read-only map, named Example, in General, 
   await expect(page.getByTestId('vault-switch-chip')).toHaveText(/Example · Online store/);
   await expect(page.getByTestId('vault-switch-chip')).toHaveAttribute('data-example', 'true');
   const railItems = page.locator('[data-testid^="app-nav-rail-item-"]');
-  await expect(railItems).toHaveCount(3);
+  await expect(railItems).toHaveCount(2);
   expect(await railItems.evaluateAll((items) => items.map((item) => item.getAttribute('data-testid')))).toEqual(
-    ['map', 'projects', 'changes'].map((id) => `app-nav-rail-item-${id}`),
+    ['map', 'changes'].map((id) => `app-nav-rail-item-${id}`),
   );
   await openGeneralSettings(page);
   await expect(page.getByTestId('app-settings-popover').getByRole('radio', { name: 'General', exact: true })).toHaveAttribute('aria-checked', 'true');
@@ -201,7 +203,7 @@ test('the example on the hex board lays it out afresh and remembers no placement
 test('a known folder opened from the example takes the chip and the whole rail', async ({ page }) => {
   await seedKnownFolders(page);
   await openExample(page, 'en');
-  await expect(page.locator('[data-testid^="app-nav-rail-item-"]')).toHaveCount(3);
+  await expect(page.locator('[data-testid^="app-nav-rail-item-"]')).toHaveCount(2);
 
   await page.getByTestId('vault-switch-chip').click();
   await page.getByTestId('vault-switch-popover').getByRole('button', { name: /shop/ }).first().click();

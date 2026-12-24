@@ -5,23 +5,24 @@ kind: domain
 title: Agent access
 display_en: Agent access
 display_ko: 에이전트 접근
-capabilities: [capabilities/agent-connector-setup, capabilities/agent-environment-doctor, capabilities/harness-self-improvement, capabilities/in-app-coding-agent, capabilities/mcp-tool-server, capabilities/vault-conversation-agent]
+capabilities: [capabilities/agent-connector-setup, capabilities/agent-environment-doctor, capabilities/agent-program-setup, capabilities/harness-self-improvement, capabilities/in-app-coding-agent, capabilities/mcp-tool-server, capabilities/repository-harness-view, capabilities/vault-conversation-agent]
 created_by: "agent:claude-code"
 relation_notes: { capabilities/mcp-tool-server: You asked which capabilities sit under each domain; you approved this one under agent access., capabilities/agent-connector-setup: You asked which capabilities sit under each domain; you approved this one under agent access., capabilities/in-app-coding-agent: "You asked me to add any capability the code shows that the map lacks; this is one, and the tool asked the domain to declare it back.", capabilities/vault-conversation-agent: "You asked me to add any capability the code shows that the map lacks; this is one, and the tool asked the domain to declare it back.", capabilities/agent-environment-doctor: "You asked me to add any capability the code shows that the map lacks; this is one, and the tool asked the domain to declare it back.", elements/mcp-rpc-envelope: You asked me to answer the warnings the tools return; this one asked the domain to declare the role back., elements/mcp-server-runtime: You asked me to answer the warnings the tools return; this one asked the domain to declare the role back., elements/mcp-initialize-instructions: You asked me to answer the warnings the tools return; this one asked the domain to declare the role back., elements/vault-connector-registry: You asked me to answer the warnings the tools return; this one asked the domain to declare the role back., elements/acp-vault-mcp-wiring: You asked me to answer the warnings the tools return; this one asked the domain to declare the role back., elements/acp-permission-scope: You asked me to answer the warnings the tools return; this one asked the domain to declare the role back., elements/acp-tool-policy: You asked me to answer the warnings the tools return; this one asked the domain to declare the role back., elements/acp-runtime-gate: You asked me to answer the warnings the tools return; this one asked the domain to declare the role back., elements/agent-system-prompt: You asked me to answer the warnings the tools return; this one asked the domain to declare the role back., elements/agent-tool-catalog: You asked me to answer the warnings the tools return; this one asked the domain to declare the role back., elements/agent-proposal-applier: You asked me to answer the warnings the tools return; this one asked the domain to declare the role back., elements/llm-provider-adapter: You asked me to answer the warnings the tools return; this one asked the domain to declare the role back., elements/native-sent-log-reader: The Models sent-log evidence reader belongs with the local model and agent interfaces whose Atlas-owned transfers it exposes. }
 elements: [elements/acp-permission-scope, elements/acp-runtime-gate, elements/acp-tool-policy, elements/acp-vault-mcp-wiring, elements/agent-proposal-applier, elements/agent-system-prompt, elements/agent-tool-catalog, elements/llm-provider-adapter, elements/mcp-initialize-instructions, elements/mcp-rpc-envelope, elements/mcp-server-runtime, elements/native-sent-log-reader, elements/vault-connector-registry]
 ---
 
-The interfaces through which AI coding agents read the same reviewed meaning and propose changes to it as formal users, rather than through a separate machine-only channel.
+The interfaces through which AI coding agents read the same reviewed meaning and propose changes to it as formal users, and what a person sets up, sees and improves so that they can.
 
 ## Includes
 - The MCP tool server and the read and write inventory it advertises over JSON-RPC.
-- The project brief that hands an agent the meaning relevant to the work in front of it.
-- Registering Atlas's MCP with the person's agent hosts and proving the connection works.
+- An agent's conversation inside the app: a coding agent the person installed, or a model reached with their own key or on their computer.
+- Installing an agent program, checking why one does not start, and registering Atlas's MCP with the person's agent hosts.
+- Reading what an agent meets in a repository, and improving it from past sessions.
 
 ## Excludes
 - The graph schema and storage, which the meaning layer owns.
-- The human screens.
+- The other human screens: `domains/human-workbench`.
 - Any guarantee that a host agent actually calls Atlas or follows the guidance it returns; a configured connection is an interface, not a promise.
 
 ## Uncertainty
-- Read from `src-tauri/crates/mcp-server/` (its README and module headers, on 2026-11-29) and `src/features/mcp-connectors/`, plus the surface table in `docs/FEATURES.md`. The server is one compiled program; `mcp/src/index.js` only starts it from a source checkout. The advertised tool count is deliberately not recorded here because that document says the live `tools/list` owns it; no agent host was actually connected during this scan.
+- Written from its members' own documents on 2026-12-24. The advertised tool count is deliberately not recorded here, because the live `tools/list` owns it; no agent host was connected for this text.

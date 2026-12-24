@@ -4,12 +4,14 @@ import type { AppAddress } from "@/shared/lib/navigation/app-address";
 import { docsVaultAddress } from "@/entities/docs-vault";
 import { buildTopologyReturnMarker } from "@/entities/knowledge-graph";
 import { AgentActivityChip } from "@/features/agent-activity";
+import { useProjectsDoorAddress } from "@/features/project-data-source";
 import { buildConstellationAgentPrompt, useSavedConstellations } from "@/features/saved-constellations";
 import { SwitcherHeaderFactContext } from "@/features/vault-switch";
 import { Link } from '@/shared/ui/routing/link';
 import { writeMapView } from "@/shared/lib/preferences/map-view-preferences";
 import { armMapLayoutMorph } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import { VAULT_AGENT_PANEL_ID } from "@/shared/config/agent/agent-panel";
+import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cn } from "@/shared/lib/cn";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import type { useToast } from "@/shared/ui";
@@ -171,6 +173,7 @@ export function TopologyCommandChrome({
   const { handleSelect } = topologyNavigationActions;
   const { acpLiveWork } = topologyAgentActivity;
   const navigate = useNavigate({ from: "/$locale" });
+  const domainsAddress = useProjectsDoorAddress() ?? DESTINATION_ADDRESS.projects;
   const folderSegment = useFolderCrumb("segment");
   const tSets = useTranslations("constellations");
   const conceptSetStore = useSavedConstellations(vault.status === 'loaded' ? vault.handle : null);
@@ -376,6 +379,7 @@ export function TopologyCommandChrome({
               onOpenDocuments: () => void navigate(selectedDocumentAddress ?? docsVaultAddress({
                 via: canvasSelectedSlug ? buildTopologyReturnMarker(canvasSelectedSlug) : null,
               })),
+              onOpenDomains: () => void navigate(domainsAddress),
             }}
             growthReplaying={growthReplaying}
             // No auto margin: from `md` this lane holds the free map's left edge and the activity

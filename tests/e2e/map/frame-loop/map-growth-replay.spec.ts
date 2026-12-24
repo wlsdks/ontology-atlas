@@ -52,7 +52,7 @@ for (const from of ["another screen", "the Hex view"] as const) {
     await page.waitForFunction(() => window.__atlasMap?.dial?.()?.owns === true, undefined, { timeout: 90_000 });
     await waitForMapStill(page);
     if (from === "another screen") {
-      await page.getByTestId("app-nav-rail-item-projects").click();
+      await page.getByTestId("app-nav-rail-item-changes").click();
       await expect(page.getByTestId("ontology-map-canvas"), "the map has left").toHaveCount(0);
     } else {
       await page.locator(VIEW_SEGMENT).click();

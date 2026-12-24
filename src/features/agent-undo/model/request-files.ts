@@ -68,3 +68,16 @@ export function filesOfRequest(groups: readonly UndoChangedGroup[]): RequestFile
 /** How many files the groups still hold changed. */
 export const standingFiles = (groups: readonly UndoChangedGroup[]): number =>
   filesOfRequest(groups).filter((file) => !file.undone).length;
+
+export interface OthersChanges {
+  /** Files only someone else changed while the request ran: Undo leaves them. */
+  setApart: readonly string[];
+  /** A write still standing took so long that someone else's save may be inside it. */
+  mayBeInside: boolean;
+}
+
+export const othersIn = (groups: readonly UndoChangedGroup[], changedByOthers: UndoConversationChanges['changedByOthers']): OthersChanges => ({
+  setApart: changedByOthers.filter((changed) => changed.turn === groups[0]?.turn).flatMap((changed) => changed.files)
+    .filter((path) => !groups.some((group) => group.files.some((file) => file.path === path))),
+  mayBeInside: groups.some((group) => !group.undone && group.mayHoldOthers),
+});

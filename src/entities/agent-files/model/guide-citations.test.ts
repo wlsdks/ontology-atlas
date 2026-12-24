@@ -7,6 +7,9 @@ import { guideCitation } from './guide-citations';
 /** Tools the classifier resolves but no fetched source covers. */
 const UNCITED_TOOLS: readonly AgentTool[] = ['antigravity'];
 
+/** Claude Code reads these only in some repositories, which `harness-setup` works out from the files. */
+const READ_IN_SOME_REPOSITORIES: ReadonlySet<string> = new Set(['agents-md:claude-code', 'nested-agents-md:claude-code']);
+
 /** Every (rule, tool) pair the classifier produces is cited or declared uncited. */
 describe('every tool×file claim is either cited or declared uncited', () => {
   it('covers every pair the classifier resolves', () => {
@@ -26,7 +29,7 @@ describe('every tool×file claim is either cited or declared uncited', () => {
     const tools = new Set(AGENT_FILE_RULES.flatMap((rule) => rule.tools));
     const stale = AGENT_FILE_RULES.flatMap((rule) =>
       [...tools].filter((tool) => !rule.tools.includes(tool) && guideCitation(rule.id, tool)).map((tool) => `${rule.id}:${tool}`),
-    );
+    ).filter((pair) => !READ_IN_SOME_REPOSITORIES.has(pair));
     expect(stale).toEqual([]);
   });
 
@@ -45,6 +48,7 @@ describe('guide citations', () => {
   it('carries the document behind each claim the repository cannot verify itself', () => {
     expect(guideCitation('agents-md', 'codex')?.source).toMatch(/developers\.openai\.com/);
     expect(guideCitation('claude-md', 'claude-code')?.source).toMatch(/^https:\/\//);
+    expect(guideCitation('agents-md', 'claude-code')?.source).toMatch(/code\.claude\.com/);
   });
 
   it('states a condition the repository cannot see rather than a flat "reads it"', () => {

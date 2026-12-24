@@ -42,17 +42,18 @@ describe("View3dMenu view picker", () => {
     }
   });
 
-  it("offers seven rows with nothing saved, and a saved set by its name and count", () => {
+  it("offers eight rows with nothing saved, and a saved set by its name and count", () => {
     const actions: ViewMenuActions = {
       onRelayout: () => {},
       onManageConceptSets: () => {},
       onOpenDocuments: () => {},
+      onOpenDomains: () => {},
       recentChanges: { days: 7, pressed: false, onToggle: () => {} },
     };
     const { rerender } = render(menu(actions));
     const names = () => [...screen.getAllByRole("radio"), ...screen.getAllByRole("button")].map((row) => row.getAttribute("aria-label") ?? row.textContent);
-    expect(names()).toHaveLength(7);
-    expect(names().slice(3)).toEqual(["최근 7일에 바뀐 것 밝게", "개념 묶음…", "다시 정렬", ko.topology.controls.documentsLabel]);
+    expect(names()).toHaveLength(8);
+    expect(names().slice(3)).toEqual(["최근 7일에 바뀐 것 밝게", "개념 묶음…", "다시 정렬", ko.topology.controls.documentsLabel, ko.navRail.projects]);
     rerender(menu({ ...actions, conceptSets: [{ id: "a", name: "결제", count: 14, countLabel: "개념 14개", onSelect: () => {} }] }));
     expect(screen.getByRole("button", { name: "결제, 개념 14개" })).toHaveTextContent("결제14");
   });

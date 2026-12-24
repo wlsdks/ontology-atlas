@@ -49,7 +49,7 @@ import type { SessionReplay } from './session-updates/session-replay';
 import { turnEventsSnapshot, type AcpTurnCompletion, type AcpTurnStart, type ActiveTurn } from './turns/acp-turn';
 import { noteEndedEarly, withEndedEarlyMarks } from './turns/ended-early';
 import { sendTurn, type RequestAuthor } from './turns/send-turn';
-import { finishTurnUndo, noteTurnUndoTool, settleTurnUndoTool } from './turns/turn-undo';
+import { beforeTurnWrite, finishTurnUndo, noteTurnUndoTool, settleTurnUndoTool } from './turns/turn-undo';
 import { deadline, afterRest, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
@@ -367,7 +367,7 @@ export function useAcpSession({
       setChoices,
       noteModeMoved,
       push: (event: AcpEvent) => {
-        if (event.kind === 'tool') noteTurnUndoTool(updateContext.sessionId);
+        if (event.kind === 'tool') noteTurnUndoTool(updateContext.sessionId, event);
         push(event);
       },
       updateEvents,
@@ -398,6 +398,10 @@ export function useAcpSession({
     askChainRef,
     setPending,
     writesWithoutCardNow,
+    beforeWrite: async (toolCallId, toolKind) => {
+      const turn = activeTurnRef.current?.start;
+      if (turn) await beforeTurnWrite(turn.sessionId, toolCallId, toolKind);
+    },
     emitWorkReceipt,
     push,
     setApprovedOntologyWriteTracked,

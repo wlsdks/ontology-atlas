@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** The app's undo store as its commands answer: every conversation's write groups, oldest first. */
 const native = vi.hoisted(() => {
-  interface Group { id: string; turn: number; undone: boolean; undoUnfinished: boolean; files: { path: string; change: 'modified' | 'created'; heldBack: null }[] }
+  interface Group { id: string; turn: number; undone: boolean; undoUnfinished: boolean; mayHoldOthers: boolean; files: { path: string; change: 'modified' | 'created'; heldBack: null }[] }
   const store = {
     groups: new Map<string, Group[]>(),
     /** What the agent wrote since the last scan; the turn's end records it. */
@@ -18,7 +18,7 @@ const native = vi.hoisted(() => {
     scanned: Promise.resolve(),
   };
   const changes = (id: string) => ({
-    conversationId: id, groups: (store.groups.get(id) ?? []).map((group) => ({ ...group })), unrecorded: store.unrecorded.has(id), cutShort: null,
+    conversationId: id, groups: (store.groups.get(id) ?? []).map((group) => ({ ...group })), unrecorded: store.unrecorded.has(id), cutShort: null, changedByOthers: [],
   });
   const invoke = async (command: string, args: { conversationId: string; groupId?: string | null; unsaved?: string[] }) => {
     const id = args.conversationId;
@@ -29,7 +29,7 @@ const native = vi.hoisted(() => {
     }
     if (command === 'agent_undo_end_turn') {
       await store.scanned;
-      const wrote = (store.unscanned.get(id) ?? []).map((group) => ({ id: group, turn: store.turn.get(id)!, undone: false, undoUnfinished: false, files: [`${group}.md`, 'shared.md'].map((path) => ({ path, change: 'modified' as const, heldBack: null })) }));
+      const wrote = (store.unscanned.get(id) ?? []).map((group) => ({ id: group, turn: store.turn.get(id)!, undone: false, undoUnfinished: false, mayHoldOthers: false, files: [`${group}.md`, 'shared.md'].map((path) => ({ path, change: 'modified' as const, heldBack: null })) }));
       store.unscanned.delete(id);
       store.groups.set(id, [...groups, ...wrote]);
       return undefined;
@@ -432,7 +432,7 @@ describe('undo', () => {
     native.store.turn.set(SESSION, 1);
     await turns.send(answer());
     const ends = await agentStarts();
-    native.store.groups.set(SESSION, [{ id: 'earlier', turn: 1, undone: false, undoUnfinished: false, files: [] }]);
+    native.store.groups.set(SESSION, [{ id: 'earlier', turn: 1, undone: false, undoUnfinished: false, mayHoldOthers: false, files: [] }]);
     agentWrites('mine');
     await ends([tool('t', 'capabilities/refund.md')]);
     await turns.undo(KEY);

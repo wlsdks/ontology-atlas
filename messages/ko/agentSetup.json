@@ -90,7 +90,8 @@
   "codex": {
     "terminal": "Codex는 아직 터미널에서만 로그인할 수 있어요. 터미널에서 한 번 로그인하면 Atlas가 그 로그인을 써요.",
     "setUp": "Codex 준비하기",
-    "needsNode": "Codex는 이 컴퓨터에 있지만 Node.js가 필요해요. 다음 화면에서 설치할 수 있어요."
+    "needsNode": "Codex는 이 컴퓨터에 있지만 Node.js가 필요해요. 다음 화면에서 설치할 수 있어요.",
+    "account": "Codex가 포함된 ChatGPT 플랜이나, 쓴 만큼 요금이 나오는 OpenAI API key가 필요해요. Codex가 폴더에서 읽은 내용은 OpenAI로 가요."
   },
   "remove": {
     "action": "지우기…",

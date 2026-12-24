@@ -561,7 +561,15 @@ read as the ontology. As an ACP turn or an API-key agent's apply starts,
 only files whose stamp moved, and keeps each new version once by SHA-256 in
 pack files. When the turn's tools go quiet the app closes a write group
 (`agent_undo_close_group`) from the scan's difference; the turn's end closes
-the last one. `agent_undo_undo` puts a group, or the whole conversation, back
+the last one. Each close says when a tool that may write began (`AgentWindow`):
+a file the disk saw change before that joins no group and is named in the record
+as changed by others. One last changed before the scan before (it moved in with
+its folder, which leaves its own time alone) is the agent's while a tool worked.
+Before the app allows any tool that may write, with no other at work, it closes
+once more, so words another program saved until then are what an undo returns to;
+a folder whose last scan took over a second is not read this extra time. A group
+whose tools worked longer than a few seconds says that a save made meanwhile may be in it.
+`agent_undo_undo` puts a group, or the whole conversation, back
 through the person's writer, and refuses a group whole when any of its files
 no longer holds the bytes the turn left, or when it would delete a file the
 page says its editor holds unsaved words for. The refusal names the reason per file:
@@ -631,8 +639,8 @@ arrives on Improve when it is drawn and has read something (a proposal, or its l
 session or a note), and on Context otherwise (`resolveAddressView`, `src/views/architecture/lib/harness-view-state.ts`); a pressed tab writes
 `?view=` by replace. `?view=overview`, `?view=guides`, `?view=structure`, `?view=coverage`,
 `?view=sensors`, `?view=architecture` and an address with `?role=` or `?stage=` land on Context.
-With no connected repository, an ungranted one or an unsupported platform no tab bar is drawn and
-the connect door or stage fills the page. `HarnessPage` owns the header row (the tab bar with
+With no connected repository (and, for a map with no project concept, no opened project around it),
+an ungranted one or an unsupported platform no tab bar is drawn and the connect door or stage fills the page. `HarnessPage` owns the header row (the tab bar with
 Improve's proposal count in the accent and each section's item count with a warning dot where
 something is to fix, the tool chip held across tabs, Where settings live and Read again) and the
 tab panel, `[data-testid="harness-scroll"]`, which is the page's one scroller; every tab lays out
@@ -645,8 +653,9 @@ over its default limit; `hookEventStep` in `entities/agent-files` is the one hoo
 problems block, one table grouped by kind and the selected row's detail with an 8-line excerpt
 and Show all; marks, cause chain and config preview are pure modules in `lib/`.
 It reads files only, through the installed app's one read-only scan (`scan_agent_files`: the
-`agent-file-scan` crate over `src-tauri/src/harness_source/`), which reads only the connected
-repository's allowlisted harness files, and a refused read is named instead of drawing a shorter list.
+`agent-file-scan` crate over `src-tauri/src/harness_source/`), which reads only the allowlisted
+harness files of the connected repository, or of the opened project around a map with no connection
+record, and a refused read is named instead of drawing a shorter list.
 The retired `/ontology/insights?tab=harness` address replaces itself with
 `/architecture/?view=overview`, keeping the other flags and adding no history entry, and so lands on
 Context. The measured/null availability contract, scanner, join, and write
@@ -1519,8 +1528,8 @@ in a test browser that installs the faked app runtime). The bundled
                            key of the chosen session, never a pid, name or id; `unit=`, `span=`
                            and `at=` hold Timeline's picture. A key from before a restart is
                            dropped. The Git screen links to `?view=worktrees`
-/projects                  Domains: the project list (cards); the rail's door opens the
-                           selected project's page, its domains as a board
+/projects                  Domains: the project list (cards); the Map's View menu opens
+                           the selected project's page, its domains as a board
 /project/new               new project form
 /project/fallback          the one project address: ?slug= is project detail (inline edit when
                            a vault is loaded) and &mode=edit the full editor, both read from

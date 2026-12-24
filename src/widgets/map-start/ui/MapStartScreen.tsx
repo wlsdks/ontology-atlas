@@ -51,6 +51,8 @@ export interface MapStartScreenProps {
   onChooseFolder: () => void;
   onOpenDocuments: () => void;
   onOpenMcp: () => void;
+  /** Offered only where Harness can read the project before an agent or a concept is here. */
+  onOpenHarness: (() => void) | null;
   /** Offered only for notes that may be a customer organization's. */
   onUseAsOrganization: (() => void) | null;
   organizationBusy: boolean;
@@ -139,7 +141,7 @@ function Column({ title, body, note, children }: { title: ReactNode; body: React
   </>;
 }
 
-function Offer({ holds, stage, mapPlace, prompt, onBuild, onSetUpAgent, onShowSetup, onCreateByHand, onOpenDocuments, onOpenMcp, onUseAsOrganization, organizationBusy }: MapStartScreenProps) {
+function Offer({ holds, stage, mapPlace, prompt, onBuild, onSetUpAgent, onShowSetup, onCreateByHand, onOpenDocuments, onOpenMcp, onOpenHarness, onUseAsOrganization, organizationBusy }: MapStartScreenProps) {
   const t = useTranslations('mapStart');
   const { state: copyState, copy } = useCopyFeedback();
   const checkingShown = useDelayedVisible(stage.kind === 'checking');
@@ -174,10 +176,16 @@ function Offer({ holds, stage, mapPlace, prompt, onBuild, onSetUpAgent, onShowSe
       <Quiet testId="map-start-use-organization" busy={organizationBusy} onClick={onUseAsOrganization}>{t('organizationUse')}</Quiet>
     </p>
   ) : null;
+  const harness = !notes && stage.kind === 'no-agent' && onOpenHarness ? (
+    <p data-testid="map-start-harness" className="mt-1">
+      {t('noAgent.harnessAsk')}{' '}
+      <Quiet testId="map-start-open-harness" onClick={onOpenHarness}>{t('noAgent.harnessOpen')}</Quiet>
+    </p>
+  ) : null;
 
   return (
     // Two lines are held before the agent is known, so nothing moves whether one is found or not.
-    <Column title={title} body={body} note={<>{note ?? <span aria-hidden>&nbsp;</span>}{organization}</>}>
+    <Column title={title} body={body} note={<>{note ?? <span aria-hidden>&nbsp;</span>}{organization}{harness}</>}>
       {stage.kind === 'checking' ? (
         // Nobody pressed it yet: it lights once Atlas knows who can draw.
         <Button size="lg" data-testid="map-start-build" disabled aria-busy="true">{checkingShown ? t('checking') : t('build')}</Button>

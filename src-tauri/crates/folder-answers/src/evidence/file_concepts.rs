@@ -283,6 +283,25 @@ impl FileConcepts {
         }
     }
 
+    /// For each of `paths`, whole paths in `folders`, every concept that cites it: where
+    /// [`Self::answer`] gives none because two cite one file, this gives both.
+    pub fn citing(&self, folders: &CodeFolders, paths: &[String]) -> EvidenceReply {
+        let citing = |path: &String| {
+            let Some(Named::Absolute(path)) = Named::of(path) else {
+                return Vec::new();
+            };
+            let concepts = folders
+                .place(&path)
+                .and_then(|(source, path)| Some(self.by_source.get(&source)?.citing(path)));
+            let concepts = concepts.unwrap_or_default().iter();
+            concepts.map(|held| held.id.to_string()).collect()
+        };
+        let answered = paths.iter().take(FILES_PER_QUESTION_MAX).map(citing);
+        let mut concepts: Vec<Vec<String>> = answered.collect();
+        concepts.resize(paths.len(), Vec::new());
+        EvidenceReply::ConceptsCiting { concepts }
+    }
+
     fn concept_of(
         &self,
         folders: &CodeFolders,
@@ -352,10 +371,17 @@ impl SourceConcepts {
     }
 
     fn concept_of(&self, path: &str) -> Option<FileConcept> {
-        if let Some(named) = with_folders_over(path).find_map(|named| self.named.at(named)) {
-            return only(named).map(|held| answer(&held.id, FileFit::Exact));
+        match self.citing(path) {
+            [] => self.near(path).map(|id| answer(id, FileFit::Near)),
+            named => only(named).map(|held| answer(&held.id, FileFit::Exact)),
         }
-        self.near(path).map(|id| answer(id, FileFit::Near))
+    }
+
+    /// The concepts whose own `path:` is `path` or the deepest folder over it.
+    fn citing(&self, path: &str) -> &[Held] {
+        with_folders_over(path)
+            .find_map(|named| self.named.at(named))
+            .unwrap_or_default()
     }
 
     fn near(&self, path: &str) -> Option<&Arc<str>> {

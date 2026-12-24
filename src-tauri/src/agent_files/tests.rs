@@ -5,7 +5,7 @@ use std::path::Path;
 use agent_file_scan::{HookStatus, ScanStage, SkipReason};
 use serde_json::json;
 
-use super::scan_bound;
+use super::scan_repository;
 use crate::vault::grants::{EnforcedScope, grant_source_root};
 
 #[cfg(unix)]
@@ -53,7 +53,7 @@ fn scans_the_bound_repository_and_keeps_secrets_on_the_disk() {
     fs::write(repo.join(".claude/rules/b.md"), [0_u8, 1, 2]).unwrap();
 
     let mut stages = Vec::new();
-    let scan = scan_bound(&vault.to_string_lossy(), "shop", |step| {
+    let scan = scan_repository(&vault.to_string_lossy(), Some("shop"), |step| {
         stages.push(step.stage);
     })
     .unwrap();
@@ -83,7 +83,7 @@ fn scans_the_bound_repository_and_keeps_secrets_on_the_disk() {
 fn a_refused_scan_says_when_a_newer_atlas_wrote_the_code_folders() {
     let base = crate::test_folder::TestFolder::canonical("agent-files-newer-grants");
     let (_, vault) = repository(&base);
-    let scan = || scan_bound(&vault.to_string_lossy(), "shop", |_| {}).unwrap_err();
+    let scan = || scan_repository(&vault.to_string_lossy(), Some("shop"), |_| {}).unwrap_err();
     {
         let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
         assert_eq!(scan(), "source-root-not-granted");
@@ -98,8 +98,37 @@ fn refuses_a_project_with_no_binding() {
     let (repo, vault) = repository(&base);
     let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
     grant_source_root(&repo);
-    let refusal = scan_bound(&vault.to_string_lossy(), "other", |_| {}).unwrap_err();
+    let refusal = scan_repository(&vault.to_string_lossy(), Some("other"), |_| {}).unwrap_err();
     assert_eq!(refusal, "harness-binding-ambiguous");
+}
+
+/// Before a map holds a project, no connection can be recorded, and the project the person opened
+/// around it is read by the same rules.
+#[test]
+fn a_map_without_a_connection_reads_only_the_project_opened_around_it() {
+    let base = crate::test_folder::TestFolder::canonical("agent-files-opened");
+    let project = base.join("shop");
+    let map = project.join("atlas");
+    fs::create_dir_all(&map).unwrap();
+    put(&project, "AGENTS.md", "# Guide\n");
+    put(&project, ".env", SECRET);
+    let scan = || scan_repository(&map.to_string_lossy(), None, |_| {});
+    let nothing_to_read = "harness-no-opened-project";
+    {
+        let _map_only = EnforcedScope::granting(std::slice::from_ref(&map));
+        assert_eq!(scan().unwrap_err(), nothing_to_read);
+    }
+    let _whole = EnforcedScope::granting(std::slice::from_ref(&project));
+    let read = scan().unwrap();
+    let paths: Vec<_> = read.files.iter().map(|file| file.path.as_str()).collect();
+    assert_eq!(paths, ["AGENTS.md"]);
+    assert!(!serde_json::to_string(&read).unwrap().contains(SECRET));
+    assert!(!map.join(".ontology-atlas").exists(), "nothing is recorded");
+
+    for record in [r#"{"contractVersion":1,"bindings":[]}"#, "damaged"] {
+        put(&map, ".ontology-atlas/project-sources.json", record);
+        assert_eq!(scan().unwrap_err(), nothing_to_read, "{record}");
+    }
 }
 
 /// 25,000 records: Experiments keeps the 2,000 greatest names and says how many more there are,
@@ -125,7 +154,7 @@ fn a_crowded_experiments_folder_fails_nothing_else() {
         fs::write(folder.join(format!("2026-01-01-{index:05}.md")), text).unwrap();
     }
 
-    let scan = scan_bound(&vault.to_string_lossy(), "shop", |_| {}).unwrap();
+    let scan = scan_repository(&vault.to_string_lossy(), Some("shop"), |_| {}).unwrap();
     let paths: Vec<_> = scan.files.iter().map(|file| file.path.as_str()).collect();
     assert_eq!(paths, ["AGENTS.md", ".claude/rules/a.md"]);
     assert_eq!(scan.check_scripts.len(), 1);

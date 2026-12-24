@@ -34,6 +34,8 @@
     "openMcp": "MCP 연결 열기",
     "copyFailed": "복사하지 못했어요. 다시 눌러 보세요",
     "goesCode": "Claude가 읽은 코드는 Anthropic으로 가요. 파일은 이 컴퓨터에 남아요.",
+    "harnessAsk": "에이전트가 아직 없나요?",
+    "harnessOpen": "에이전트가 여기서 읽을 파일 보기",
     "goesNotes": "Claude가 읽은 문서는 Anthropic으로 가요. 파일은 이 컴퓨터에 남아요."
   },
   "drawing": {

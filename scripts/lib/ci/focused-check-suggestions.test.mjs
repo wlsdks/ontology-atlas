@@ -347,7 +347,6 @@ describe('focused check suggestions', () => {
     assert.deepEqual(domainCommands(result), [
       'pnpm test:dogfood:args',
       'pnpm test:dogfood:status',
-      'pnpm test:mcp:maintenance',
       'pnpm vault:validate',
     ]);
   });
@@ -1204,7 +1203,6 @@ describe('focused check suggestions', () => {
     const output = formatFocusedCheckSuggestions(suggestFocusedChecks(['scripts/dogfood/dogfood-status.mjs']));
     assert.match(output, /\[focused-checks\] 1 changed path/);
     assert.match(output, /pnpm test:dogfood:status/);
-    assert.match(output, /pnpm test:mcp:maintenance/);
     assert.match(output, /pnpm vault:validate/);
   });
 

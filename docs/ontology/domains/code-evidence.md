@@ -18,6 +18,7 @@ The link from a recorded meaning back to the source file that proves it, and the
 - Deriving static import edges as reviewable dependency candidates.
 - Binding a project to the local code folder it describes so its evidence can be rechecked later.
 - Reporting when a cited file has moved or changed, and setting reviewed architecture rules beside the imports actually observed.
+- Keeping a question asked of the map, with its answer, as a dated record that can be read again.
 
 ## Excludes
 - Deciding what a meaning should say; folders, README headings and imports are evidence, never accepted meaning on their own.
