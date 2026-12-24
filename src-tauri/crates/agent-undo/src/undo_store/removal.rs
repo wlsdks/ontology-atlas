@@ -56,27 +56,36 @@ fn remove_mark(dir: &Path) -> Result<(), UndoError> {
 
 /// The marked stores under `stores_root` that say plainly whose they are, with that vault.
 fn marked_under(stores_root: &Path) -> Result<Vec<(PathBuf, PathBuf)>, UndoError> {
+    let mut stores = stores_under(stores_root)?;
+    stores.retain(|(dir, _)| is_marked(dir).unwrap_or(false));
+    Ok(stores)
+}
+
+/// The stores under `stores_root` that say plainly whose they are, with that vault.
+fn stores_under(stores_root: &Path) -> Result<Vec<(PathBuf, PathBuf)>, UndoError> {
     let folders = match perform_read(stores_root, || fs::read_dir(stores_root)) {
         Ok(folders) => folders,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(error) => return Err(error.into()),
     };
-    let mut marked = Vec::new();
+    let mut stores = Vec::new();
     for folder in folders {
         let dir = folder?.path();
-        if is_marked(&dir).unwrap_or(false)
-            && let Ok(RecordedRoot::Own(root)) = RecordedRoot::read(&dir)
-        {
-            marked.push((dir, root));
+        if let Ok(RecordedRoot::Own(root)) = RecordedRoot::read(&dir) {
+            stores.push((dir, root));
         }
     }
-    Ok(marked)
+    Ok(stores)
 }
 
 /// Deletes the folder `dir` of a store. The mark and the file that says whose it is go last, so a
-/// deletion cut short leaves a store the next launch can end.
+/// deletion cut short leaves a store the next launch can end. Another program may delete an entry
+/// first: the others still go.
 fn remove_folder(dir: &Path) -> io::Result<()> {
-    for entry in fs::read_dir(dir)? {
+    let Some(entries) = unless_gone(fs::read_dir(dir))? else {
+        return Ok(());
+    };
+    for entry in entries {
         let entry = entry?;
         if [ROOT_FILE, TAKEN_OFF_FILE]
             .iter()
@@ -85,16 +94,29 @@ fn remove_folder(dir: &Path) -> io::Result<()> {
             continue;
         }
         let path = entry.path();
-        let is_folder = entry.file_type()?.is_dir();
-        perform(Operation::Remove, &path, || {
-            if is_folder {
+        let Some(kind) = unless_gone(entry.file_type())? else {
+            continue;
+        };
+        unless_gone(perform(Operation::Remove, &path, || {
+            if kind.is_dir() {
                 fs::remove_dir_all(&path)
             } else {
                 fs::remove_file(&path)
             }
-        })?;
+        }))?;
     }
-    perform(Operation::Remove, dir, || fs::remove_dir_all(dir))
+    unless_gone(perform(Operation::Remove, dir, || fs::remove_dir_all(dir)))?;
+    if dir.try_exists()? {
+        return Err(io::Error::other("part of the store is still there"));
+    }
+    Ok(())
+}
+
+fn unless_gone<T>(told: io::Result<T>) -> io::Result<Option<T>> {
+    match told {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        told => told.map(Some),
+    }
 }
 
 /// Deletes the store in `dir` with what `cell` holds of it. One that could not be deleted is still
@@ -107,12 +129,12 @@ pub(super) fn delete_store(
 ) -> Result<(), UndoError> {
     let mut state = cell.wait_until(state, |state| !state.scanning);
     match remove_folder(dir) {
-        Err(error) if error.kind() != io::ErrorKind::NotFound => {
+        Err(error) => {
             state.scan = None;
             state.content = None;
             Err(error.into())
         }
-        _ => {
+        Ok(()) => {
             lock(states()).remove(dir);
             Ok(())
         }
@@ -132,6 +154,16 @@ impl UndoStore {
             return Ok(());
         }
         delete_store(&store.dir, &cell, state)
+    }
+
+    /// Deletes every store that says whose it is, each as [`Self::forget`] does.
+    pub fn forget_every(stores_root: &Path) -> Result<(), UndoError> {
+        let mut deleted = Ok(());
+        for (_, root) in stores_under(stores_root)? {
+            let done = Self::forget(stores_root, &root);
+            deleted = deleted.and(done);
+        }
+        deleted
     }
 
     /// The person chose the folder `picked` again: the vault's, or one around it. A turn still open

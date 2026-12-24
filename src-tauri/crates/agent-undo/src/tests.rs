@@ -1071,6 +1071,34 @@ fn a_folder_removed_once_more_after_it_was_chosen_again_loses_its_store() {
 }
 
 #[test]
+fn an_entry_that_vanishes_during_a_deletion_leaves_none_of_the_others() {
+    use confined_files::fault_points::{Fault, FaultRun};
+    let fixture = Fixture::new(&[("a.md", "before\n")]);
+    let store = fixture.store();
+    let turn = store.begin_turn("own", false).unwrap().turn_id;
+    write(&fixture.vault, "a.md", "two\n");
+    store.end_turn("own", &turn, false).unwrap();
+    let dir = fixture.stores.join(vault_index::vault_key(&fixture.vault));
+    for name in ["conversations", "content"] {
+        let entry = dir.join(name);
+        let vanishing = entry.clone();
+        let taken = FaultRun::under(
+            &entry,
+            0,
+            Fault::Meanwhile(Box::new(move || {
+                std::fs::remove_dir_all(vanishing).unwrap()
+            })),
+        );
+        UndoStore::forget(&fixture.stores, &fixture.vault).unwrap();
+        drop(taken);
+        assert!(!dir.exists(), "{name}");
+        let turn = store.begin_turn("own", false).unwrap().turn_id;
+        write(&fixture.vault, "a.md", name);
+        store.end_turn("own", &turn, false).unwrap();
+    }
+}
+
+#[test]
 fn a_store_that_could_not_be_deleted_is_said_and_deleted_at_the_next_end() {
     use confined_files::fault_points::{Fault, FaultRun};
     let fixture = Fixture::new(&[("a.md", "before\n")]);
