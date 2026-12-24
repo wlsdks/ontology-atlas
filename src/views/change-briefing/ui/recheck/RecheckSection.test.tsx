@@ -15,7 +15,12 @@ import { buildRecheck, type Recheck } from '../../model/recheck';
 import { rowKey, rowStand, triageRecheck, type ChangesBehind, type RecheckCauseInfo } from '../../model/recheck-triage';
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import type { RecheckReading } from '../../model/use-recheck';
+import type { RowChanges } from '../../model/recheck-changes';
 import { RecheckSection } from './RecheckSection';
+
+const git = vi.hoisted(() => ({ read: vi.fn(), look: vi.fn() }));
+vi.mock('../../model/use-recheck-lines', () => ({ useRecheckLines: (changes: unknown) => (changes === null ? { lines: null, isRead: true } : git.read(changes)) }));
+vi.mock('@/shared/lib/open-vault/git-look', async (actual) => ({ ...(await actual<object>()), lookAtGitAgain: git.look }));
 import { useRecheckTabLabel } from './recheck-copy';
 
 const nodes = [
@@ -84,29 +89,7 @@ describe('Recheck', () => {
     expect(screen.getByTestId('recheck-pane')).toHaveTextContent('It does not commit.');
     fireEvent.click(screen.getByRole('button', { name: 'Mark Refund as still right' }));
     expect(board.check).toHaveBeenCalledWith(expect.objectContaining({ docSlug: 'capabilities/refund' }), undefined);
-    expect(screen.queryByText('Changed code'), 'its code did not move').not.toBeInTheDocument();
-  });
-
-  it('shows the code change that saying a changed document is still right answers too', () => {
-    const [told, newest] = ['c'.repeat(40), 'd'.repeat(40)];
-    const recheck = buildRecheck({ locale: 'en', nodes, reviewRows: [{ slug: 'capabilities/refund', title: 'Refund', reason: 'changed-since-review', reviewedBy: 'dana' }], stalePaths: new Map([['capability:refund', { path: 'src/refund.ts', gone: false, commit: newest, changedAt: '2026-12-16T05:02:00Z' }]]) });
-    const causes = new Map([[newest, { subject: 'style: tidy the refund', committedAt: '2026-12-16T05:02:00Z' }]]);
-    const pane = (behind: ReadonlyMap<string, ChangesBehind>) => {
-      const shown = render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(recheck, { triage: triageRecheck(recheck, causes, 'en', { behind }) })));
-      const text = screen.getByTestId('recheck-pane').textContent;
-      expect(screen.getByRole('button', { name: 'Mark Refund as still right' })).toBeInTheDocument();
-      shown.unmount();
-      return text;
-    };
-    const plain = pane(new Map());
-    expect(plain).toContain('dana checked it, and it changed afterwards');
-    expect(plain).toContain('src/refund.ts');
-    expect(plain).toContain(newest.slice(0, 8));
-    // The change that did more than tidy is the one to look at, though a tidy-up came after it.
-    const untidy = { commit: told, path: 'src/ledger.ts', subject: 'feat: refund in parts', committedAt: '2026-12-15T05:02:00Z' };
-    const more = pane(new Map([...everyStand(recheck)].map((stand) => [stand, { onlyTidied: false, untidy }])));
-    expect(more).toContain('src/ledger.ts');
-    expect(more).toContain(told.slice(0, 8));
+    expect(screen.queryByTestId('recheck-changes'), 'its code did not move').not.toBeInTheDocument();
   });
 
   it('keeps the chosen row, in sight in its group, when the person comes back from its document', () => {
@@ -230,14 +213,6 @@ describe('Recheck', () => {
     const moved = buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map([['capability:refund', { path: 'src/a.ts', gone: false }], ['capability:closure', { path: 'src/b.ts', gone: false }]]) });
     rerender(view({ recheck: moved, availability: 'measured', reading: false, mapCheck: null }));
     expect(lede()).toHaveTextContent('Their code changed after their documents were written.');
-  });
-
-  it('says beside a moved file the name the document still has', () => {
-    const stale = { path: 'lib/refund.ts', citedAs: 'src/refund.ts', gone: false };
-    const recheck = buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map([['capability:refund', stale]]) });
-    render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }));
-    expect(screen.getByTestId('recheck-pane-path')).toHaveTextContent('lib/refund.ts');
-    expect(screen.getByTestId('recheck-pane-cited-as')).toHaveTextContent('The file moved. The document still says src/refund.ts.');
   });
 
   it('takes a check from the card, then says why the row stays and is still left, and offers Undo', () => {
@@ -416,8 +391,6 @@ describe('Recheck', () => {
     expect(within(first).getAllByTestId('recheck-group-title').map((title) => title.textContent)).toEqual(['compute only what a save changed']);
     fireEvent.click(within(first).getByRole('button', { name: /^schema/ }));
     expect(within(first).getByRole('button', { name: /^schema/ })).toHaveTextContent('tables.rs');
-    expect(screen.getByTestId('recheck-pane-path')).toHaveTextContent('src-tauri/crates/vault-index/src/tables.rs');
-    expect(screen.getByTestId('recheck-pane')).toHaveTextContent(`compute only what a save changed · ${SHA.slice(0, 8)}`);
   });
 
   /** Ten changes of one concept each: seven are named, and the last three stand under Other changes. */
@@ -516,12 +489,81 @@ describe('Recheck', () => {
 
   const paneName = () => within(screen.getByTestId('recheck-pane')).getByRole('heading').textContent;
 
-  it('names the change behind a row under Other changes, and never says Git was silent there', () => {
-    render(tenChanges().page([]));
-    fireEvent.click(screen.getByRole('button', { name: /Other changes/ }));
-    fireEvent.click(screen.getByRole('button', { name: /^part 9/ }));
-    expect(screen.getByTestId('recheck-pane')).toHaveTextContent('change 9 · 00000000 ·');
-    expect(screen.getByTestId('recheck-pane')).not.toHaveTextContent(en.changeBriefing.recheck.causeUnknown);
+  describe('the lines behind a row', () => {
+    const commits = (count: number) => Array.from({ length: count }, (_, at) => ({ commit: String(at).padStart(40, '0'), subject: `fix: step ${at}`, committedAt: '2026-12-16T05:02:00Z', breaking: false, reverts: false }));
+    const changed = (extra: Partial<RowChanges> = {}): RowChanges => ({ commits: commits(7), areCommitsRead: true, files: [{ path: 'src/refund.ts', earlierNames: [] }], areFilesRead: true, comparedFrom: 'a'.repeat(40), source: null, key: 'k', ...extra });
+    const diff = (path: string, extra: object = {}) => ({ commit: 'a'.repeat(40), path, refused: false, diff: `@@ -1,2 +1,2 @@\n keep\n-old ${path}\n+new ${path}\n`, lines: 4, cut: false, ...extra });
+    const moved = buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map(['refund', 'closure'].map((id) => [`capability:${id}`, { path: `src/${id}.ts`, gone: false, commit: 'a'.repeat(40), changedAt: '2026-12-15T05:02:00Z' }])) });
+    const show = (changes: RowChanges, extra: Partial<RecheckBoard> = {}) => {
+      const board = boardFor(moved, { triage: triageRecheck(moved, new Map([['a'.repeat(40), { subject: 'feat: a', committedAt: '2026-12-16T05:02:00Z' }]]), 'en', {}), changesOf: () => changes, ...extra });
+      return { board, ...render(view({ recheck: moved, availability: 'measured', reading: false, mapCheck: null }, 'en', board)) };
+    };
+    const row = (name: RegExp) => screen.getByRole('button', { name });
+
+    it('stand open under the chosen row: every commit since the last check, then the lines', () => {
+      git.read.mockReturnValue({ lines: [diff('src/refund.ts')], isRead: true });
+      show(changed({ files: [{ path: 'src/refund.ts', earlierNames: ['lib/refund.ts'] }] }));
+      const [body, ...others] = screen.getAllByTestId('recheck-changes');
+      expect(others).toEqual([]);
+      expect(body).toHaveTextContent('7 commits since the last check');
+      expect(within(body).getAllByTestId('recheck-commit')).toHaveLength(5);
+      fireEvent.click(within(body).getByRole('button', { name: 'Show 2 more commits' }));
+      expect(within(body).getAllByTestId('recheck-commit')).toHaveLength(7);
+      expect(within(body).getByTestId('recheck-cited-as')).toHaveTextContent('The document still says lib/refund.ts.');
+      expect(within(body).getByTestId('recheck-lines')).toHaveTextContent('old src/refund.ts');
+      expect(within(body).getByText(/1 lines? added, 1 (?:lines? )?removed/)).toBeInTheDocument();
+    });
+
+    it('stay open when another row is chosen, and close on a second press of the chosen one', () => {
+      git.read.mockReturnValue({ lines: [diff('src/refund.ts')], isRead: true });
+      show(changed());
+      expect(row(/^Account closure/)).toHaveAttribute('aria-expanded', 'true');
+      fireEvent.click(row(/^Refund/));
+      expect(row(/^Account closure/)).toHaveAttribute('aria-expanded', 'true');
+      expect(row(/^Refund/)).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByTestId('recheck-pane')).toHaveTextContent('Refund');
+      fireEvent.click(row(/^Account closure/));
+      expect(row(/^Account closure/), 'choosing an open row leaves it open').toHaveAttribute('aria-expanded', 'true');
+      fireEvent.click(row(/^Account closure/));
+      expect(row(/^Account closure/)).toHaveAttribute('aria-expanded', 'false');
+      expect(row(/^Refund/)).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('take no press while they are read, and one once Git could not say', () => {
+      git.read.mockReturnValue({ lines: null, isRead: false });
+      const first = show(changed());
+      expect(screen.getByText('Reading the lines changed since the last check…')).toBeInTheDocument();
+      expect(screen.getByTestId('recheck-pane-still-true')).toBeDisabled();
+      expect(screen.getAllByTestId('recheck-still-true'), 'a row nobody opened offers no press').toHaveLength(1);
+      expect(screen.getByTestId('recheck-still-true')).toBeDisabled();
+      first.unmount();
+      git.read.mockReturnValue({ lines: null, isRead: true });
+      show(changed({ commits: null }));
+      expect(screen.getByText('The commits since the last check could not be read.')).toBeInTheDocument();
+      expect(screen.getByTestId('recheck-pane-still-true')).toBeEnabled();
+      fireEvent.click(screen.getByRole('button', { name: 'Retry diff' }));
+      expect(git.look).toHaveBeenCalled();
+    });
+
+    it('open one file of several, and say of each why it shows no line', () => {
+      const names = ['a', 'b', 'c', 'd', 'e', 'f'].map((name) => `src/${name}.ts`);
+      git.read.mockReturnValue({ isRead: true, lines: [
+        diff(names[0]!, { cut: true }), diff(names[1]!, { refused: true, diff: null }), diff(names[2]!, { diff: '' }),
+        diff(names[3]!, { diff: 'Binary files a/x and b/x differ\n' }), diff(names[4]!), diff(names[5]!),
+      ] });
+      show(changed({ files: names.map((path) => ({ path, earlierNames: [] })) }));
+      const body = screen.getByTestId('recheck-changes');
+      const file = (at: number) => within(body).getByRole('button', { name: new RegExp(`^${names[at]}`) });
+      expect(body).toHaveTextContent('6 changed files');
+      expect(file(0)).toHaveAttribute('aria-expanded', 'true');
+      expect(file(0), 'a cut diff has no true count').not.toHaveTextContent('+1');
+      expect(file(4)).toHaveTextContent('+1');
+      expect(body).toHaveTextContent('only its first 3 lines are shown');
+      for (const at of [1, 2, 3]) fireEvent.click(file(at));
+      for (const said of [en.changeBriefing.patchWithheld, en.changeBriefing.recheck.linesSame, en.changeBriefing.patchBinary]) expect(body).toHaveTextContent(said);
+      fireEvent.click(within(body).getByRole('button', { name: /1 more/ }));
+      expect(file(5)).toBeInTheDocument();
+    });
   });
 
   it('moves on to the row that followed the settled one, opens its group and brings it in sight', () => {
@@ -537,6 +579,7 @@ describe('Recheck', () => {
     expect(row).toHaveAttribute('aria-pressed', 'true');
     expect(intoView).toHaveBeenCalledTimes(1);
     expect(intoView.mock.contexts[0]).toContainElement(row);
+    expect(row).toHaveFocus();
     rerender(page([4, 5]));
     expect(paneName()).toBe('part 6');
     rerender(page([4, 5, 6]));

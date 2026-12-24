@@ -7,15 +7,17 @@ import { Button } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { Link } from '@/shared/ui/routing/link';
 import { MAP_CHECK_REASONS, type RecheckGroup, type RecheckRow } from '../../model/recheck';
-import { rowKey, staleParts, toDecide, type RecheckTriage } from '../../model/recheck-triage';
+import { staleParts, toDecide, type RecheckTriage } from '../../model/recheck-triage';
 import type { PressPlace } from '../../model/recheck-desk';
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import type { RecheckReading } from '../../model/use-recheck';
+import { useRecheckLines } from '../../model/use-recheck-lines';
 import { CheckGroupList } from './CheckGroupList';
 import { MapCheckFindings } from './MapCheckFindings';
 import { RecheckDetailPane } from './RecheckDetailPane';
 import { listedRows, usePlaceOf, type Listed } from './listed-rows';
 import { TriageTierSection } from './TriageTiers';
+import { useOpenRows } from './use-open-rows';
 
 /** Why no comparison was made, for the states that have a next step; `app-only` has no Git. */
 const UNMEASURED: Partial<Record<MapEvidenceAvailability, 'unmeasured' | 'unmeasuredNoGit'>> = { 'no-paths': 'unmeasured', unreadable: 'unmeasuredNoGit' };
@@ -50,11 +52,17 @@ export function RecheckSection({ reading, board, onOpenFolder, onSeeMerged }: {
   const [chosen, setChosen] = useArrivalMemory<string | null>(`${useVaultSessionIdentityScope()}:recheck-chosen`, null);
   const list = useRef<HTMLDivElement>(null);
   const moveOnTo = useCallback((key: string) => {
-    list.current?.querySelector('[data-testid="recheck-row"][data-selected]')?.scrollIntoView({ block: 'nearest' });
+    const head = list.current?.querySelector('[data-testid="recheck-row"][data-selected] [data-row-head]');
+    head?.scrollIntoView({ block: 'nearest' });
+    // The press that settled the last row has moved on with it; whoever writes elsewhere keeps their place.
+    const at = document.activeElement;
+    if (at === null || at === document.body || at.closest('[data-testid="recheck-pane"], [data-testid="recheck-row"]')) head?.querySelector('button')?.focus({ preventScroll: true });
     setChosen(key);
   }, [setChosen]);
   const selection = useSelection(board, chosen, moveOnTo);
-  const select = (row: RecheckRow) => setChosen(rowKey(row));
+  const folds = useOpenRows(selection.key, setChosen);
+  const chosenChanges = selection.row ? board.changesOf(selection.row) : null;
+  const isReadingLines = !useRecheckLines(folds.isOpen(selection.key ?? '') ? chosenChanges : null).isRead;
   const { gone, moved } = staleParts(triage);
   const decide = toDecide(triage);
   const lede = decide === 0 ? t('ledeRecheck', { count: remaining }) : decide === remaining ? t('ledeDecide', { count: decide }) : t('ledeBoth', { recheck: remaining - decide, decide });
@@ -100,15 +108,15 @@ export function RecheckSection({ reading, board, onOpenFolder, onSeeMerged }: {
     </div> : null}
     {remaining > 0 ? <div className="grid items-start gap-6 grid-cols-[minmax(0,1fr)_18.75rem] xl:grid-cols-[minmax(0,1fr)_22.5rem]">
       <div ref={list} className="min-w-0 space-y-6">
-        <TriageTierSection tier={triage.first} board={board} selectedKey={selection.key} onSelect={select} />
-        <TriageTierSection tier={triage.tidy} board={board} selectedKey={selection.key} onSelect={select} />
+        <TriageTierSection tier={triage.first} board={board} selectedKey={selection.key} isReadingLines={isReadingLines} isOpen={folds.isOpen} onPress={folds.press} />
+        <TriageTierSection tier={triage.tidy} board={board} selectedKey={selection.key} isReadingLines={isReadingLines} isOpen={folds.isOpen} onPress={folds.press} />
       </div>
       <aside aria-label={selection.row?.name} className="rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] sticky top-[calc(var(--app-title-bar-height)+var(--page-toolbar-height)+1rem)]">
-        <RecheckDetailPane row={selection.row} place={selection.place} board={board} />
+        <RecheckDetailPane row={selection.row} place={selection.place} board={board} isReadingLines={isReadingLines} />
       </aside>
     </div> : <>
-      <TriageTierSection tier={triage.first} board={board} selectedKey={null} onSelect={() => undefined} />
-      <TriageTierSection tier={triage.tidy} board={board} selectedKey={null} onSelect={() => undefined} />
+      <TriageTierSection tier={triage.first} board={board} selectedKey={null} isReadingLines={false} isOpen={folds.isOpen} onPress={folds.press} />
+      <TriageTierSection tier={triage.tidy} board={board} selectedKey={null} isReadingLines={false} isOpen={folds.isOpen} onPress={folds.press} />
     </>}
     {mapCheck ? <MapCheckFindings mapCheck={mapCheck}>{checkGroups.map((group) => <CheckGroupList key={group.reason} group={group} />)}</MapCheckFindings> : null}
   </section>;

@@ -42,6 +42,7 @@ describe('what a closed file shows of its change', () => {
     ['a Python list', '', ['+from shop import (', '+    pay,', '+)']],
     ['a Go list', 'import (', [' \t"fmt"', '+\t"os"', ' )']],
     ['a C include', '', ['+#include <stdio.h>']],
+    ['a package line', '', ['-package v1', '+package api']],
   ])('passes over %s', (_, above, imports) => {
     expect(firstShown([part(above, ...imports, ' ', '+changed();', ...FILL)].join('\n'))).toContain('changed();');
     expect(previewLines(part(above, ...imports, ' ', ' kept();', '+changed();', ...FILL), 6).filter(({ kind }) => kind === 'added' || kind === 'removed').map(({ text }) => text)).toEqual(['changed();']);
@@ -68,6 +69,9 @@ it('ends a preview before a change it would show only the removed half of', () =
   expect(texts(patch, 4)).toEqual(['removed old();', 'added new();']);
   expect(texts(patch, 5)).toEqual(['removed old();', 'added new();']);
   expect(texts(patch, 6)).toHaveLength(6);
+  // So little stood before it that cutting there would leave a preview of almost nothing.
+  const long = part('', '-one();', '+two();', ...Array.from({ length: 12 }, (_, at) => `-gone${at}();`), '+new();');
+  expect(texts(long, 9)).toHaveLength(9);
   expect(texts(part('', '-a();', '-b();', '-c();', '+d();'), 2)).toEqual(['removed a();', 'removed b();']);
 });
 

@@ -9,7 +9,7 @@ import type { RecheckRow } from '../../model/recheck';
 import { canMarkChecked, canMarkStillTrue, rowKey, rowScope } from '../../model/recheck-triage';
 import type { PressPlace } from '../../model/recheck-desk';
 import type { RecheckBoard } from '../../model/use-recheck-board';
-import { checkedDay, shortDate, useKindLabel, useRowLine } from './recheck-copy';
+import { checkedDay, useRowLine } from './recheck-copy';
 import { HoldNote } from './HoldNote';
 import { NoticeLine } from './NoticeLine';
 
@@ -18,16 +18,17 @@ const NOTE = 'mt-1.5 text-label text-[color:var(--color-text-tertiary)] [word-br
 const PANE_HEADING = 'mt-4 mb-1.5 text-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-tertiary)]';
 
 /**
- * The selected row in full: the file that changed and the change that moved it, what the document
- * says, its places, and the one way to answer it: Still true where code moved, the document's own
+ * The selected row beside its lines in the list: what the document says, its places, and the one way to answer it: Still true where code moved, the document's own
  * review where it changed since or its file is gone, and the document itself where a question is open.
  */
-export function RecheckDetailPane({ row, place, board, isBesideWork = false }: {
+export function RecheckDetailPane({ row, place, board, isBesideWork = false, isReadingLines = false }: {
   row: RecheckRow | null;
   place: PressPlace | null;
   board: RecheckBoard;
   /** The changed lines of one work stand beside it, so the note tells how much more the press settles. */
   isBesideWork?: boolean;
+  /** The lines the press answers are being read. */
+  isReadingLines?: boolean;
 }) {
   const t = useTranslations('changeBriefing.recheck');
   const tForm = useTranslations('settings.projectForm.actions');
@@ -41,8 +42,8 @@ export function RecheckDetailPane({ row, place, board, isBesideWork = false }: {
   return <div data-testid="recheck-pane" className="p-[var(--card-pad)]">
     {area ? <p className="text-label text-[color:var(--color-text-tertiary)]">{area}</p> : null}
     <h3 className="mt-0.5 text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">{row.name}</h3>
-    {isBesideWork && row.path && !row.pathGone ? null : row.path ? <MovedCode row={row} board={board} /> : <p className={cn('mt-3 [overflow-wrap:anywhere] [word-break:keep-all]', asks ? 'text-body leading-body text-[color:var(--color-text-primary)]' : 'text-label text-[color:var(--color-text-secondary)]')}>{rowLine(row)}</p>}
-    {row.alsoMoved && !isBesideWork ? <MovedCode row={row.alsoMoved} board={board} /> : null}
+    {row.pathGone ? <GoneCode row={row} /> : row.path ? null : <p className={cn('mt-3 [overflow-wrap:anywhere] [word-break:keep-all]', asks ? 'text-body leading-body text-[color:var(--color-text-primary)]' : 'text-label text-[color:var(--color-text-secondary)]')}>{rowLine(row)}</p>}
+    {row.alsoMoved?.pathGone ? <GoneCode row={row.alsoMoved} /> : null}
     {row.summary ? <>
       <p className={PANE_HEADING}>{t('documentSays')}</p>
       <p className="line-clamp-5 text-label leading-body text-[color:var(--color-text-secondary)]">{row.summary}</p>
@@ -52,7 +53,7 @@ export function RecheckDetailPane({ row, place, board, isBesideWork = false }: {
       {row.nodeId !== null ? <Link {...topologyFocusAddress(row.nodeId)} aria-label={reach('showOnMapLabel', { concept: row.name })} className={SECONDARY}>{reach('showOnMap')}</Link> : null}
     </div>
     {canMarkStillTrue(row) && board.canWrite && place ? <>
-      <Button variant="primary" size="md" data-testid="recheck-pane-still-true" className="mt-2 w-full" busy={board.busy.has(scope)} busyLabel={tForm('saving')} disabled={board.hold !== null || !board.steady || board.awaiting.has(rowKey(row))}
+      <Button variant="primary" size="md" data-testid="recheck-pane-still-true" className="mt-2 w-full" busy={board.busy.has(scope)} busyLabel={tForm('saving')} disabled={board.hold !== null || !board.steady || board.awaiting.has(rowKey(row)) || isReadingLines}
         aria-label={t('stillTrueLabel', { concept: row.name })} onClick={() => board.settle(scope, [row], place)}>{t('stillTrue')}</Button>
       {board.hold === null ? <p className={NOTE}>{t(isBesideWork ? 'stillTrueWorkNote' : 'stillTrueNote')}</p> : <HoldNote hold={board.hold} />}
     </> : null}
@@ -61,32 +62,23 @@ export function RecheckDetailPane({ row, place, board, isBesideWork = false }: {
         className={cn(buttonVariants({ variant: 'primary', size: 'md' }), 'mt-2 w-full')}>{t('decide')}</Link>
       <p className={NOTE}>{t('decideNote')}</p>
     </> : null}
-    <CheckedPart row={row} board={board} />
+    <CheckedPart row={row} board={board} isReadingLines={isReadingLines} />
     {notice ? <NoticeLine notice={notice} className="mt-2" /> : null}
   </div>;
 }
 
-/** The cited file that changed or is gone, and the change behind it. */
-function MovedCode({ row, board }: { row: RecheckRow; board: RecheckBoard }) {
+/** The cited file that is no longer there; one that changed is shown with its lines in the list. */
+function GoneCode({ row }: { row: RecheckRow }) {
   const t = useTranslations('changeBriefing.recheck');
-  const locale = useLocale();
-  const kind = useKindLabel();
-  const told = row.behind ?? row;
-  const change = told.commit ? board.triage.changes.get(told.commit) : undefined;
   return <>
-    <p className={PANE_HEADING}>{t(row.pathGone ? 'pointedFile' : 'changedCode')}</p>
-    <p data-testid="recheck-pane-path" className="font-mono text-label text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{told.path}</p>
-    {row.citedAs ? <p data-testid="recheck-pane-cited-as" className="mt-1 text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere] [word-break:keep-all]">{t.rich('citedAs', { path: row.citedAs, code: (path) => <span className="font-mono">{path}</span> })}</p> : null}
-    <p className="mt-1 text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">
-      {row.pathGone ? t('fileGone') : change ? <>
-        {change.title} · <span className="font-mono">{change.commit.slice(0, 8)}</span> · {t('causeMeta', { kind: kind(change.type), date: shortDate(locale, new Date(change.committedAt)) })}
-      </> : board.readingCauses ? '…' : t('causeUnknown')}
-    </p>
+    <p className={PANE_HEADING}>{t('pointedFile')}</p>
+    <p data-testid="recheck-pane-path" className="font-mono text-label text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{row.path}</p>
+    <p className="mt-1 text-label text-[color:var(--color-text-tertiary)]">{t('fileGone')}</p>
   </>;
 }
 
 /** The person's review of the row's document: the press, or, once made for a file that is gone, its day, why the row stays, and its Undo. */
-function CheckedPart({ row, board }: { row: RecheckRow; board: RecheckBoard }) {
+function CheckedPart({ row, board, isReadingLines }: { row: RecheckRow; board: RecheckBoard; isReadingLines: boolean }) {
   const t = useTranslations('changeBriefing.recheck');
   const tForm = useTranslations('settings.projectForm.actions');
   const locale = useLocale();
@@ -102,7 +94,7 @@ function CheckedPart({ row, board }: { row: RecheckRow; board: RecheckBoard }) {
   const gone = row.reason === 'stale';
   const said = gone ? t('checkedGone') : undefined;
   return <>
-    <Button variant="primary" size="md" data-testid="recheck-pane-check" className="mt-2 w-full" busy={board.checking} busyLabel={tForm('saving')} disabled={!board.steady}
+    <Button variant="primary" size="md" data-testid="recheck-pane-check" className="mt-2 w-full" busy={board.checking} busyLabel={tForm('saving')} disabled={!board.steady || isReadingLines}
       aria-label={t('stillTrueLabel', { concept: row.name })} onClick={() => board.check(row, said)}>{t('stillTrue')}</Button>
     <p className={NOTE}>{t(gone ? 'goneNote' : 'checkNote')}</p>
   </>;

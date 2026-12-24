@@ -5,6 +5,7 @@ import { useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { cn } from '@/shared/lib/cn';
 import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import { Chip, RowButton } from '@/shared/ui';
+import { RowDisclosure } from '@/shared/ui/controls/row-disclosure';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { RecheckRow } from '../../model/recheck';
 import { canMarkStillTrue, rowKey, rowScope, type TierName, type TriageGroup, type TriageTier } from '../../model/recheck-triage';
@@ -12,6 +13,7 @@ import type { BoardNotice, PressPlace, ScopedPress } from '../../model/recheck-d
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import { shortDate, useChangeLine, useGroupTitle, useKindLabel, useRowLine } from './recheck-copy';
 import { NoticeLine } from './NoticeLine';
+import { RowChangesBody } from './RowChangesBody';
 
 /** Rows a group shows before Show more. */
 const ROWS_SHOWN = 6;
@@ -28,11 +30,18 @@ export interface TierProps {
   tier: TriageTier;
   board: RecheckBoard;
   selectedKey: string | null;
-  onSelect: (row: RecheckRow) => void;
+  /** The lines behind the chosen row are being read, so no press can answer it yet. */
+  isReadingLines: boolean;
+  isOpen: (key: string) => boolean;
+  onPress: (key: string) => void;
 }
 
+/** What a row needs beside its own facts. */
+type RowContext = Omit<TierProps, 'tier'>;
+
 /** One tier: its heading and note, then a card per group of several; a group of one is its row alone. A group settled whole keeps its place; what was settled under one no longer listed follows. */
-export function TriageTierSection({ tier, board, selectedKey, onSelect }: TierProps) {
+export function TriageTierSection({ tier, ...context }: TierProps) {
+  const { board } = context;
   const t = useTranslations('changeBriefing.recheck');
   const headingId = useId();
   const groupMeta = useGroupMeta();
@@ -51,8 +60,8 @@ export function TriageTierSection({ tier, board, selectedKey, onSelect }: TierPr
       <p className="text-label text-[color:var(--color-text-tertiary)]">{t(tier.tier === 'first' ? 'firstNote' : 'tidyNote')}</p>
     </div>
     <div className="space-y-2">
-      {tier.groups.map((group) => group.rows.length === 1 && !presses.some(([, press]) => press.place.groupKey === group.key) ? <LoneRow key={group.key} tier={tier.tier} group={group} board={board}
-        selectedKey={selectedKey} onSelect={onSelect} title={titleOf(group)} meta={groupMeta(group)} /> : <GroupCard key={group.key} tier={tier.tier} group={group} board={board} selectedKey={selectedKey} onSelect={onSelect}
+      {tier.groups.map((group) => group.rows.length === 1 && !presses.some(([, press]) => press.place.groupKey === group.key) ? <LoneRow key={group.key} tier={tier.tier} group={group} context={context}
+        title={titleOf(group)} meta={groupMeta(group)} /> : <GroupCard key={group.key} tier={tier.tier} group={group} context={context}
         title={titleOf(group)} meta={groupMeta(group)} defaultOpen={tier.tier === 'first' && (group.kind === 'reason' || group.key === firstChange || group === firstLeft)} />)}
       {[...new Set(settledOnly.map(([, press]) => press.scope))].map((scope) => <SettledCard key={scope} presses={settledOnly.filter(([, press]) => press.scope === scope)} board={board} />)}
     </div>
@@ -106,9 +115,8 @@ interface KeptFold { open: boolean; showAll: boolean }
 const namesOf = (rows: readonly RecheckRow[]) => rows.map((row) => row.name).join(', ');
 
 /** A group of one row, without a box: the concept, then the change or the reason that lists it. */
-function LoneRow({ tier, group, board, selectedKey, onSelect, title, meta }: {
-  tier: TierName; group: TriageGroup; board: RecheckBoard; selectedKey: string | null; onSelect: (row: RecheckRow) => void; title: string; meta: string;
-}) {
+function LoneRow({ tier, group, context, title, meta }: { tier: TierName; group: TriageGroup; context: RowContext; title: string; meta: string }) {
+  const { board } = context;
   const rowLine = useRowLine(board.areaOf);
   const changeLine = useChangeLine();
   const row = group.rows[0]!;
@@ -116,17 +124,18 @@ function LoneRow({ tier, group, board, selectedKey, onSelect, title, meta }: {
   const isChange = group.kind === 'change' || group.kind === 'other';
   const line = (isChange && changeLine(told ? board.triage.changes.get(told) : undefined)) || rowLine(row);
   const edited = Object.values(board.notices).some((notice) => notice.kind === 'edited' && notice.keys.includes(rowKey(row)));
-  return <div data-testid="recheck-group" data-group-kind={group.kind} data-reason={group.reason} className="overflow-hidden rounded-card">
-    <TriageRow row={row} line={line} label={group.reason === 'raised' ? title : undefined} isLone selected={selectedKey === rowKey(row)} edited={edited} board={board}
-      place={{ groupKey: group.key, tier, title, meta }} onSelect={onSelect} />
+  const isOpen = context.isOpen(rowKey(row)) && board.changesOf(row) !== null;
+  return <div data-testid="recheck-group" data-group-kind={group.kind} data-reason={group.reason} className={isOpen ? CARD : 'overflow-hidden rounded-card border border-transparent'}>
+    <TriageRow row={row} line={line} label={group.reason === 'raised' ? title : undefined} isLone edited={edited} context={context}
+      place={{ groupKey: group.key, tier, title, meta }} />
     <NoticeFor notice={board.notices[group.key]} isLone />
   </div>;
 }
 
-function GroupCard({ tier, group, board, selectedKey, onSelect, title, meta, defaultOpen }: {
-  tier: TierName; group: TriageGroup; board: RecheckBoard; selectedKey: string | null; onSelect: (row: RecheckRow) => void;
-  title: string; meta: string; defaultOpen: boolean;
+function GroupCard({ tier, group, context, title, meta, defaultOpen }: {
+  tier: TierName; group: TriageGroup; context: RowContext; title: string; meta: string; defaultOpen: boolean;
 }) {
+  const { board, selectedKey } = context;
   const t = useTranslations('changeBriefing.recheck');
   const tDigest = useTranslations('changeDigest');
   const rowLine = useRowLine(board.areaOf);
@@ -187,7 +196,7 @@ function GroupCard({ tier, group, board, selectedKey, onSelect, title, meta, def
     {(['code-moved', 'read-now'] as const).map((kind) => (leftBy(kind) ? <NoticeLine key={kind} notice={{ kind, name: leftBy(kind) }} className={NOTICE} /> : null))}
     {open ? <ul id={listId} className="border-t border-[color:var(--color-border-soft)]">
       {rows.map((row) => <li key={rowKey(row)} className="border-t border-[color:var(--color-border-soft)] first:border-t-0">
-        <TriageRow row={row} line={rowLine(row)} selected={selectedKey === rowKey(row)} edited={edited.has(rowKey(row))} board={board} place={place} onSelect={onSelect} />
+        <TriageRow row={row} line={rowLine(row)} edited={edited.has(rowKey(row))} context={context} place={place} />
       </li>)}
       {!showAll && group.rows.length > ROWS_SHOWN ? <li className="border-t border-[color:var(--color-border-soft)]">
         <RowButton size="sm" tone="default" hoverInk="strong" className="min-h-8 pl-9 text-label" onClick={() => setShowAll(true)}>
@@ -199,16 +208,22 @@ function GroupCard({ tier, group, board, selectedKey, onSelect, title, meta, def
 }
 
 /** `label` names an open question where no card's header does; `isLone` has no header to stand in from. */
-function TriageRow({ row, line, label, isLone = false, selected, edited, board, place, onSelect }: {
-  row: RecheckRow; line: string; label?: string; isLone?: boolean; selected: boolean; edited: boolean; board: RecheckBoard; place: PressPlace; onSelect: (row: RecheckRow) => void;
+function TriageRow({ row, line, label, isLone = false, edited, context, place }: {
+  row: RecheckRow; line: string; label?: string; isLone?: boolean; edited: boolean; context: RowContext; place: PressPlace;
 }) {
   const t = useTranslations('changeBriefing.recheck');
+  const { board, isReadingLines, onPress } = context;
+  const changesId = useId();
+  const key = rowKey(row);
   const scope = rowScope(row);
-  const markable = canMarkStillTrue(row) && board.canWrite && board.hold === null;
-  return <div data-testid="recheck-row" data-reason={row.reason} data-selected={selected || undefined}
-    className={cn('group/row relative scroll-mt-32 scroll-mb-4 pr-3', selected && 'bg-[color:var(--color-indigo-a16)]')}>
-    <div className={cn(ROW_GRID, 'min-h-[2.125rem]')}>
-      <RowButton aria-pressed={selected} hoverSurface="lift" onClick={() => onSelect(row)}
+  const selected = context.selectedKey === key;
+  const isOpen = context.isOpen(key);
+  const changes = board.changesOf(row);
+  // In the first tier a press answers what was read, so it stands only on the row whose lines are shown.
+  const markable = canMarkStillTrue(row) && board.canWrite && board.hold === null && (selected || place.tier === 'tidy');
+  return <div data-testid="recheck-row" data-reason={row.reason} data-selected={selected || undefined} className="group/row relative">
+    <div data-row-head className={cn(ROW_GRID, 'min-h-[2.125rem] scroll-mt-32 scroll-mb-4 pr-3', selected && 'bg-[color:var(--color-overlay-3)]')}>
+      <RowButton {...(changes ? { 'aria-expanded': isOpen, 'aria-controls': changesId } : { 'aria-pressed': selected })} hoverSurface="lift" onClick={() => onPress(key)}
         className={cn('block min-h-[2.125rem] py-2 text-left', isLone ? 'pl-3' : 'pl-9')}>
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]" title={row.name}>{row.name}</span>
@@ -217,7 +232,7 @@ function TriageRow({ row, line, label, isLone = false, selected, edited, board, 
         <span className="mt-0.5 line-clamp-3 max-w-[72ch] text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere] [word-break:keep-all]" title={(row.behind ?? row).path ?? line}>{line}</span>
       </RowButton>
       <span className="justify-self-end">
-        {markable ? <Chip size="sm" data-testid="recheck-still-true" aria-label={t('stillTrueLabel', { concept: row.name })} disabled={board.busy.has(scope) || board.awaiting.has(rowKey(row))}
+        {markable ? <Chip size="sm" data-testid="recheck-still-true" aria-label={t('stillTrueLabel', { concept: row.name })} disabled={board.busy.has(scope) || board.awaiting.has(key) || (selected && isReadingLines)}
           hoverSurface="lift" hoverInk="strong"
           className={cn(!selected && 'opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100')}
           onClick={() => board.settle(scope, [row], place)}>{t('stillTrue')}</Chip> : null}
@@ -225,6 +240,7 @@ function TriageRow({ row, line, label, isLone = false, selected, edited, board, 
     </div>
     {edited ? <p className={cn('pb-2 text-label text-[color:var(--color-text-secondary)]', isLone ? 'pl-3' : 'pl-9')}>{t('skippedEdited')}</p> : null}
     <NoticeFor notice={board.notices[scope]} isLone={isLone} />
+    {changes ? <RowDisclosure open={isOpen} id={changesId} className="border-t border-[color:var(--color-border-soft)]"><RowChangesBody changes={changes} /></RowDisclosure> : null}
   </div>;
 }
 
