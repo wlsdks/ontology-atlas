@@ -37,7 +37,7 @@ mod worktrees;
 use std::path::PathBuf;
 
 use atlas_contract::{Budget, Fetch};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager, Runtime, State};
 
 use crate::acp::session::AcpSessions;
 #[cfg(test)]
@@ -126,7 +126,8 @@ pub fn work_status_stop_server(
         let root = repository_path.granted().ok()?;
         let log_folder = app.path().app_data_dir().ok()?;
         let acp_pids = acp_pids(&sessions);
-        dev_server_stop::stop(&root, offer_id, &acp_pids, &log_folder)
+        let offers = running::offers_of(&app);
+        dev_server_stop::stop(&offers, &root, offer_id, &acp_pids, &log_folder)
     })
 }
 
@@ -167,10 +168,8 @@ pub fn work_status_set_file_pulse(on: bool) {
 }
 
 /// Load is read now (switched on and the screen visible) or not. Off holds in Rust and drops every
-/// sample held, so the first sample after it has no CPU figure.
-#[tauri::command(async)]
-pub fn work_status_set_load(on: bool) {
-    crate::blocking::in_place(|| {
-        load::set_reading(on);
-    });
+/// reading and offer held, so the first figures after it have no CPU rate.
+#[tauri::command]
+pub async fn work_status_set_load<R: Runtime>(app: AppHandle<R>, on: bool) {
+    running::switch_load(&app, on).await;
 }

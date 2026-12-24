@@ -160,4 +160,29 @@ describe('the map conversation maps the rest of the code from one press', () => 
     expect(keptPanels.read()[0]?.busy).toBe(false);
     expect(folderHolder(`library:${FOLDER}:claude-acp`, FOLDER)).toBeNull();
   });
+
+  it('gives its place to a permission card, and stands again once the card is answered', async () => {
+    vault.uncovered = 96;
+    renderMapConversation();
+    await agentStarts(1);
+    expect(await screen.findByTestId('mapping-run-row')).toBeInTheDocument();
+
+    act(() => bridge.listener?.(JSON.stringify({
+      jsonrpc: '2.0',
+      id: 41,
+      method: 'session/request_permission',
+      params: {
+        sessionId: 's-1',
+        toolCall: { toolCallId: 'run-1', kind: 'execute', title: 'rm -rf build', rawInput: { command: 'rm -rf build' } },
+        options: [
+          { optionId: 'once', name: 'Allow once', kind: 'allow_once' },
+          { optionId: 'no', name: 'Reject', kind: 'reject_once' },
+        ],
+      },
+    })));
+    const reject = await screen.findByTestId('acp-permission-reject');
+    expect(screen.queryByTestId('mapping-run-row')).toBeNull();
+    fireEvent.click(reject);
+    expect(await screen.findByTestId('mapping-run-row')).toBeInTheDocument();
+  });
 });

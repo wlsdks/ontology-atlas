@@ -118,6 +118,7 @@ fn register_operations<R: tauri::Runtime>(
 ) {
     work_status::operations::register(catalogue, &work_status::running::Running::of(app));
     gray_area::operations::register(catalogue, &gray_area::reads::Reads);
+    vault::operations::register(catalogue, &vault::reads::Reads);
 }
 
 fn operations_before<R: tauri::Runtime>(
@@ -340,17 +341,18 @@ pub fn run() {
             }
         })
         .setup(move |app| {
-            // Seed the grant registry before any command can run: turn the boundary
-            // on, choose where grants persist, and re-grant the app's own vault
-            // container plus every vault and code folder a prior launch recorded.
-            if let Ok(store) = app.path().app_data_dir() {
-                let container =
-                    crate::home::home_folder().map(|home| default_vault_parent_dir(&home));
-                vault::grants::initialize(
-                    store.join("granted-vault-roots.json"),
-                    store.join("granted-source-roots.json"),
-                    container,
-                );
+            // Read the grants before any command can run: choose where they persist, and re-grant
+            // the app's own vault container plus every vault and code folder a prior launch recorded.
+            let app_data = app.path().app_data_dir().ok();
+            vault::grants::initialize(app_data.as_deref().map(|store| {
+                vault::grants::GrantRecords {
+                    vaults: store.join("granted-vault-roots.json"),
+                    sources: store.join("granted-source-roots.json"),
+                    app_vault_container: crate::home::home_folder()
+                        .map(|home| default_vault_parent_dir(&home)),
+                }
+            }));
+            if let Some(store) = app_data {
                 vault::last_place::initialize(store.join("last-places.json"));
                 agent_undo::initialize(store.join("agent-undo"));
                 if let Some(home) = crate::home::home_folder() {
@@ -522,7 +524,6 @@ pub fn run() {
             vault::vectors::commands::vault_vectors_delete_model,
             vault::vectors::commands::vault_vectors_reveal_model,
             vault::read::read_vault_text_file,
-            vault::read::read_vault_text_tail,
             vault::read::read_vault_binary_file,
             source_search::search_source_units,
             source_search::close_source_search,

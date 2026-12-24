@@ -165,6 +165,10 @@ fn read_portable_record(root_path: &str, file_name: &str) -> Result<String, Stri
     Ok(text)
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the vault was granted where its command began"
+)]
 fn append_after_open(
     root_path: &str,
     file_name: String,
@@ -184,7 +188,7 @@ fn append_after_open(
             reason = "the Unix write below reads `root` again"
         )
     )]
-    let sidecar = ::confined_files::VaultSidecar::new(root.clone());
+    let sidecar = ::confined_files::VaultSidecar::of_real_path(root.clone());
     sidecar.create_folder().map_err(|error| error.to_string())?;
 
     #[cfg(unix)]

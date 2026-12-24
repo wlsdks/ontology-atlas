@@ -5,7 +5,7 @@ import {
 } from '../../lib/agent-mcp-config';
 import { readMcpJson, withoutAtlasEntry, type McpEntryOnDisk } from '../../lib/mcp-json-entry';
 import { createFile, createFileUnlessThere, openToChange, removeFile, replaceFile } from '@/shared/lib/vault-folder/checked-save';
-import { listTauriVaultLinks, readTauriVaultTextTail } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
+import { listTauriVaultLinks } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { folderNameOnDisk, getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import {
   ABSENT_MAP_ANALYSIS_RECORD,
@@ -13,11 +13,8 @@ import {
   type MapAnalysis,
   type MapAnalysisRecordState,
 } from '@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record';
-import {
-  ABSENT_AGENT_ACTIVITY_LOG,
-  parseAgentActivityLog,
-  type AgentActivityLogRead,
-} from '@/shared/lib/agent-activity/agent-activity-log';
+import { call } from '@/shared/lib/atlas-client/call';
+import { ABSENT_AGENT_ACTIVITY_LOG, type AgentActivityLogRead } from '@/shared/lib/agent-activity/agent-activity-log';
 import {
   parseAcpWorkReceipts,
   type StoredAcpWorkReceipt,
@@ -31,15 +28,13 @@ import {
 } from '../agent-activity-status';
 import {
   ACP_WORK_RECEIPT_PATH,
-  ACTIVITY_LOG_PATH,
   CODEX_CONFIG_PATH,
   MCP_CONFIG_EXAMPLE_PATH,
   MCP_CONFIG_PATH,
   VAULT_SIDECARS,
   type VaultSidecar,
 } from './sidecar-paths';
-import { CodedFailure, failureCodeOf } from '@/shared/lib/failures/failure-code';
-import { endLastingFailure, reportLastingFailure } from '@/shared/lib/failures/report-webview-error';
+import { CodedFailure } from '@/shared/lib/failures/failure-code';
 
 export interface AgentConfigStatus {
   mcpJson: boolean;
@@ -250,30 +245,17 @@ export async function readVaultSidecarStatuses(handle: FileSystemDirectoryHandle
   return (await readVaultSidecars(handle, VAULT_SIDECARS)) as VaultSidecarStatuses;
 }
 
-const ACTIVITY_LOG_SHOWN_ENTRIES = 50;
-
 /**
- * The log's last entries. A folder no agent has written to has no log, which is `absent`; any other
- * failed read is `unreadable`, so the inbox says it could not read rather than "nothing on record".
- * The folder still opens either way.
+ * The log as Rust tells it. A folder no agent has written to has no log, and neither has one that is
+ * gone; any other failure is `unreadable`, so the inbox says it could not read rather than "nothing on
+ * record". The folder still opens either way.
  */
 export async function readAgentActivityLog(handle: FileSystemDirectoryHandle): Promise<AgentActivityLogRead> {
-  const rootPath = getTauriVaultRootPath(handle);
-  if (!rootPath) return ABSENT_AGENT_ACTIVITY_LOG;
-  const subject = `activity-log:${rootPath}`;
-  let raw: string | null;
-  try {
-    raw = await readTauriVaultTextTail(rootPath, ACTIVITY_LOG_PATH, ACTIVITY_LOG_SHOWN_ENTRIES);
-  } catch (error) {
-    if (failureCodeOf(error) !== 'target-missing') {
-      reportLastingFailure(subject, error);
-      return { kind: 'unreadable' };
-    }
-    raw = null;
-  }
-  endLastingFailure(subject);
-  if (raw === null) return ABSENT_AGENT_ACTIVITY_LOG;
-  return { kind: 'read', entries: parseAgentActivityLog(raw, { limit: ACTIVITY_LOG_SHOWN_ENTRIES }) };
+  const vaultPath = getTauriVaultRootPath(handle);
+  if (!vaultPath) return ABSENT_AGENT_ACTIVITY_LOG;
+  const reply = await call('vault_activity_log', { vaultPath });
+  if (reply.kind === 'ok') return reply.value;
+  return reply.failure.code === 'vault-missing' ? ABSENT_AGENT_ACTIVITY_LOG : { kind: 'unreadable' };
 }
 
 /**

@@ -24,7 +24,7 @@ pub trait WireOutput: Serialize {}
     label = "no value a caller sends",
     note = "[R-VAL-2] a text, a list or a 64-bit number has a type that states its limit and refuses what is over it",
     note = "a number is a `u8`, a `u16` or a `u32`: none below zero and none with a fraction is read yet",
-    note = "a struct or an enum of ours has `#[wire(input)]`; a folder is an `AskedRepository`"
+    note = "a struct or an enum of ours has `#[wire(input)]`; a folder is an `AskedVault` or an `AskedRepository`"
 )]
 pub trait WireInput: DeserializeOwned {}
 

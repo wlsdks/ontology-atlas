@@ -83,11 +83,11 @@ impl<'de> Deserialize<'de> for HookEvents {
 #[derive(Deserialize)]
 struct HookGroup {
     matcher: Option<Lenient<String>>,
-    hooks: Option<Lenient<Vec<Lenient<HookHandler>>>>,
+    hooks: Option<Lenient<Vec<Lenient<ConfiguredHook>>>>,
 }
 
 #[derive(Deserialize)]
-struct HookHandler {
+struct ConfiguredHook {
     #[serde(rename = "type")]
     kind: Option<Lenient<String>>,
     command: Option<Lenient<String>>,

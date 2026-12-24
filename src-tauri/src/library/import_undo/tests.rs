@@ -216,7 +216,7 @@ fn a_link_put_where_a_copy_or_its_folder_was_removes_nothing() {
 }
 
 const BINDINGS: &str = "src/shared/lib/vault-folder/native-vault/import-undo-protocol.ts";
-const WRITE_ENV: &str = "IMPORT_UNDO_WRITE_BINDINGS";
+const WRITE_ENV: &str = "ATLAS_WRITE_GOLDENS";
 
 /// A person who keeps the vault's copy may put a link to it where their own file was.
 #[cfg(unix)]

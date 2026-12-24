@@ -189,7 +189,7 @@ test of environment writes (`unsafe_confined.rs`), kept.
 |---|---|---|
 | **R-TEST-9** | Withdrawn: stated by R-NAME-14 (conventions.md 1.2) | |
 | **R-TEST-10** | A test lives beside what it tests: `<name>_tests.rs` beside `<name>.rs`, included with `#[cfg(test)] mod`. A crate's `tests/` folder holds only what must see the crate from outside: `catalogue.rs` and the architecture tests | architecture test: "[R-TEST-10] `tests/ports.rs` tests one module from outside: move it beside the module". Today the app crate has four placements (102 `tests.rs`, 31 `*_tests.rs`, 50 in a folder, 74 inline); new files use the one, old ones move when touched |
-| **R-TEST-11** | A golden file is rewritten by one switch, `ATLAS_WRITE_GOLDENS=1`, and every golden test's failure names the exact command | architecture test over golden tests: "[R-TEST-11] this golden's failure does not name its rewrite command". Today 21 different switches; they are folded in as each generator is touched |
+| **R-TEST-11** | A golden file is rewritten by one switch, `ATLAS_WRITE_GOLDENS=1`, and every golden test's failure names the exact command | architecture test over golden tests: "[R-TEST-11] this golden's failure does not name its rewrite command". Today 21 different switches; they are on a list that only shrinks, and are folded in as each generator is touched |
 | **R-TEST-12** | A property test states its law in its name and commits the seeds of past failures | review; the regressions file is committed by the library |
 
 ---

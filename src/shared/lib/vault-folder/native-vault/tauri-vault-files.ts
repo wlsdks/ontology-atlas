@@ -73,16 +73,6 @@ export async function readTauriVaultText(
   return file.text;
 }
 
-export async function readTauriVaultTextTail(
-  rootPath: string,
-  relativePath: string,
-  maxLines: number,
-): Promise<string | null> {
-  const invoke = getTauriInvoke();
-  if (!invoke) return null;
-  return invoke<string>('read_vault_text_tail', { rootPath, relativePath, maxLines });
-}
-
 /** `read_vault_binary_file` answers a little-endian u64 mtime, then the file's bytes. */
 export function unstampTauriVaultBytes(stamped: ArrayBuffer): { bytes: Uint8Array<ArrayBuffer>; lastModified: number } {
   return { bytes: new Uint8Array(stamped, 8), lastModified: Number(new DataView(stamped).getBigInt64(0, true)) };

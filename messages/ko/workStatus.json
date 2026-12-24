@@ -175,6 +175,7 @@
       "notStopped": ":{port} 서버를 끄지 못했어요. 다시 시도해 주세요.",
       "stillRunning": ":{port} 포트가 아직 쓰이고 있어요. 서버가 켜져 있으면 세션 {number}번의 터미널에서 꺼 주세요.",
       "endedUnchecked": ":{port} 서버는 꺼졌어요. 이 서버가 켠 프로그램이 포트를 아직 쓰는지는 확인하지 못했어요.",
+      "sentUnchecked": ":{port} 서버에 꺼 달라고 했어요. 꺼졌는지는 확인하지 못했어요.",
       "memory": "약 {memory} 돌려받아요.",
       "step": "세션 {number}번이 지금 실행 중인 것: {command}",
       "stopping": "끄는 중…",

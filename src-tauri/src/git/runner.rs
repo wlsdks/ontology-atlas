@@ -25,6 +25,9 @@ pub(crate) fn validate_vault_dir(vault_path: &str) -> Result<PathBuf, String> {
         return Err(coded("vault-path-empty", ""));
     }
     let path = PathBuf::from(vault_path);
+    if !crate::vault::scope::may_look_at(&path) && !crate::vault::grants::is_vault_granted(&path) {
+        return Err(coded("vault-root-not-granted", ""));
+    }
     let metadata = fs::metadata(&path).map_err(|_| coded("vault-path-missing", ""))?;
     if !metadata.is_dir() {
         return Err(coded("vault-path-not-a-folder", ""));

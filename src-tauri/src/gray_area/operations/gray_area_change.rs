@@ -1,4 +1,3 @@
-use std::convert::Infallible;
 use std::time::Duration;
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wire};
@@ -6,6 +5,7 @@ use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wir
 use crate::gray_area::changed_code::{ChangeRead, ChangedSince, read_change};
 use crate::gray_area::reads::Reads;
 use crate::gray_area::scope::{resolve_binding, verify_identity};
+use crate::vault::asked_vault::{AskedVault, GrantedVault, VaultRefused};
 
 /// Read when a finding opens, since Git looks for secrets in everything between the two commits.
 pub(crate) struct GrayAreaChange;
@@ -15,7 +15,7 @@ const MOST: usize = 4096;
 
 #[wire(input)]
 pub(crate) struct GrayAreaChangeInput {
-    pub(crate) vault_path: Text<MOST>,
+    pub(crate) vault_path: AskedVault,
     pub(crate) project_slug: Text<MOST>,
     /// Where the concept's code lies in the project's own code folder, which no caller names.
     pub(crate) path: Text<MOST>,
@@ -34,10 +34,10 @@ impl Fetch for GrayAreaChange {
     const DEADLINE: Duration = Duration::from_mins(1);
     type Input = GrayAreaChangeInput;
     type Output = ChangeRead;
-    type Failure = Infallible;
+    type Failure = VaultRefused;
 
     fn subject(input: &GrayAreaChangeInput) -> Option<Subject> {
-        Some(Subject::of(input.vault_path.as_str()))
+        Some(input.vault_path.subject())
     }
 }
 
@@ -46,24 +46,24 @@ impl Fetches<GrayAreaChange> for Reads {
         &self,
         input: GrayAreaChangeInput,
         _: &Budget,
-    ) -> Result<ChangeRead, Halt<Infallible>> {
+    ) -> Result<ChangeRead, Halt<VaultRefused>> {
+        let vault = input.vault_path.granted().map_err(Halt::Refused)?;
         // Lines nobody could read tell nothing of a secret, so they are withheld as one would be.
-        Ok(lines_of(&input).unwrap_or_else(|error| {
+        Ok(lines_of(&vault, &input).unwrap_or_else(|error| {
             log::warn!("the changed lines of a finding were not read: {error}");
             ChangeRead::Withheld
         }))
     }
 }
 
-fn lines_of(input: &GrayAreaChangeInput) -> Result<ChangeRead, String> {
-    let vault_path = input.vault_path.as_str();
-    let vault = crate::canonical_root(vault_path)?;
-    let binding = resolve_binding(&vault, input.project_slug.as_str())?;
+fn lines_of(vault: &GrantedVault, input: &GrayAreaChangeInput) -> Result<ChangeRead, String> {
+    let vault = vault.folder();
+    let binding = resolve_binding(vault, input.project_slug.as_str())?;
     verify_identity(&binding)?;
     let since = ChangedSince {
         path: input.path.as_str(),
         document_commit: input.document_commit.as_ref().map(Text::as_str),
         document_changed_at: input.document_date.as_str(),
     };
-    Ok(read_change(vault_path, &binding.root, since))
+    Ok(read_change(&vault.to_string_lossy(), &binding.root, since))
 }
