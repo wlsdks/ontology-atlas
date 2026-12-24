@@ -18,7 +18,7 @@ impl Drop for AsksAndFalls {
 fn offer_holding(held: AsksAndFalls, made_at: Instant) -> Offer {
     Offer {
         act: "probe_act",
-        claims: Vec::new(),
+        claims: [].into(),
         made_at,
         run: Box::new(move |_, _| {
             let _ = &held;
