@@ -40,8 +40,7 @@
   merges directly when it shares no file with `main` and, on the trial merge,
   all contracts, and tests reaching both sides, pass; else it takes the train.
   `pnpm pr:ci <number>` starts that run early; `--plan <n...>` previews.
-  Preserve original commits with merge commits; never squash or rebase during
-  landing. A release never holds it.
+  A release never holds it.
 - Run `pr:land` and any long job in the background and go on, or end the turn:
   its exit is the signal. Until then do not read its log, `sleep`, or ask
   GitHub about it; each look re-reads the whole conversation.
@@ -50,11 +49,13 @@
   its body has a `No change record: <why no user can notice it>` line.
 - Never `gh pr merge` or `gh pr update-branch`; `block-manual-landing.sh`
   refuses them.
+- Finished work leaves the disk at once: `pr:land` clears the branch it landed
+  with its worktree; `pnpm worktrees:clean -- --apply` clears the rest.
 - An integration branch's CI run is Checks; rendered slices attach their local
   spec runs.
 - Title: a conventional prefix. Body: the template's parts; `Test plan` names the
   checks that passed. Attach dark-mode before/after screenshots of visual
-  changes to the PR; never commit them.
+  changes to the PR.
 
 ## Do not
 

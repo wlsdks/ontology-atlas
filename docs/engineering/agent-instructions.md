@@ -48,7 +48,7 @@ Codex hooks; Codex skips a new or changed entry until a person trusts it in
 `/hooks`. Hooks block irreversible commands, refuse web pages an agent may not read
 ([sources](../research/README.md)), report lint and language findings
 at edit time, and inject the vault census and main's health (`pnpm main:health`)
-at session start; each header says what it enforces. Each hook has one
+with the finished worktrees left on the disk (`pnpm worktrees:clean`) at session start; each header says what it enforces. Each hook has one
 implementation in `.claude/hooks/` that reads both hosts' payloads (Claude's
 `file_path` and `command`, Codex's `cmd` and `apply_patch` envelope); its
 `.codex/hooks/` file of the same name is a thin entry that unsets
