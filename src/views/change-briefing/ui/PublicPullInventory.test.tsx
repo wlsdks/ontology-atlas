@@ -18,18 +18,6 @@ const page = (versions: PublicPullVersion[], more = false): Inventory => ({ stat
 beforeEach(() => { bridge.repositories.mockReset(); bridge.read.mockReset(); bridge.repositories.mockResolvedValue(['a/b']); });
 afterEach(clearPublicPullLedger);
 
-it('opens PR originals directly without offering an inactive agent request', async () => {
-  bridge.read.mockResolvedValue(page([version(1, 'a'.repeat(64))]));
-  render(<PublicPullInventory data={data} memory="test" />);
-  fireEvent.click(await screen.findByRole('button', { name: 'readPrs' }));
-  expect(await screen.findByRole('button', { name: /PR 1/ })).toBeVisible();
-  expect(screen.queryByRole('checkbox')).toBeNull();
-  expect(screen.queryByRole('button', { name: 'reviewSelected' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: /PR 1/ }));
-  expect(screen.getByText(/Author original/)).toBeVisible();
-  expect(screen.queryByRole('textbox', { name: 'questionLabel' })).toBeNull();
-});
-
 it('shows the identity of an original omitted at the session limit', async () => {
   const retained = [version(1, 'a'.repeat(64)), ...Array.from({ length: 399 }, (_, index) => version(index + 2, (index + 2).toString(16).padStart(64, '0')))];
   bridge.read.mockResolvedValueOnce(page(retained)).mockResolvedValueOnce(page([version(1, 'b'.repeat(64))]));

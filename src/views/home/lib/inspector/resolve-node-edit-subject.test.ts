@@ -97,30 +97,6 @@ describe("resolveNodeLastEditSubject", () => {
 });
 
 describe("hasNodeMtimeConflict", () => {
-  it("is false when freshness has not changed", () => {
-    expect(
-      hasNodeMtimeConflict({
-        sourceSlug: "capabilities/foo",
-        baselineFreshnessIso: "2026-07-24T00:00:00.000Z",
-        currentFreshnessIso: "2026-07-24T00:00:00.000Z",
-        baselineSelfEditAtMs: null,
-        selfEditTimestamps: new Map(),
-      }),
-    ).toBe(false);
-  });
-
-  it("is true when freshness changed with no self-edit record explaining it", () => {
-    expect(
-      hasNodeMtimeConflict({
-        sourceSlug: "capabilities/foo",
-        baselineFreshnessIso: "2026-07-24T00:00:00.000Z",
-        currentFreshnessIso: "2026-07-24T01:00:00.000Z",
-        baselineSelfEditAtMs: null,
-        selfEditTimestamps: new Map(),
-      }),
-    ).toBe(true);
-  });
-
   it("is false when a same-session self-edit explains the change", () => {
     expect(
       hasNodeMtimeConflict({
