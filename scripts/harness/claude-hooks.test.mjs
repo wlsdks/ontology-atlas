@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { access, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { access, cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -176,6 +176,9 @@ describe('agent hooks', () => {
       'timeout 60 npm publish',
       "bash <<'EOF'\nnpm publish\nEOF",
       'cat <<EOF\n$(npm publish)\nEOF',
+      // A shifted number is no here-document.
+      'x=$((1<<2))\nnpm publish',
+      '((n = 1 << 4))\nnpm publish --access public',
     ], /^npm publish guard: A package publish/);
     await refusesEach(claude.publishHook, ['npm pack', 'npm pa', 'npm pac'], /^npm publish guard: 'npm pack'/);
     await refusesEach(codex.publishHook, [
@@ -303,6 +306,52 @@ describe('guards that cannot run', () => {
       assert.match((await refusalOf(`.claude/hooks/${name}.sh`, `${'eval '.repeat(9)}ls`)) ?? 'ran', /nested too deep/, name);
     });
   });
+
+  // The host runs a command whose guard is late. These have an answer of their own, before the limit in the hook gives one.
+  it('answer a long or a tangled command, and refuse one that takes too much to read', async () => {
+    const quoted = (text) => `'${text.replaceAll("'", "'\\''")}'`;
+    const hidden = 'git push -uf origin feat/x';
+    const shells = (many, levels) => Array.from({ length: levels }).reduce((inner) => `${'bash '.repeat(many)}-c ${quoted(inner)}`, hidden);
+    const names = [...'abcdefghijklmnopqrstuvwxyz'];
+    const [GIT, LANDING, PUBLISH] = ['block-unsafe-git', 'block-manual-landing', 'block-npm-publish'];
+    await eachOf([
+      [GIT, `git push origin 'x:${'*'.repeat(40)}z'; ${hidden}`],
+      [GIT, `ls ${'a '.repeat(60_000)}; ${hidden}`],
+      [GIT, 'git push '.repeat(10_000)],
+      [GIT, shells(60, 5)],
+      [GIT, `a=xxxxxxxxxx; ${names.slice(1).map((name, at) => `${name}=$${names[at]}$${names[at]};`).join('')} ${hidden}`],
+      [GIT, `${'cat <<a\n$('.repeat(40)}${hidden}`],
+      [GIT, `f0() { ls; }\n${names.map((_, at) => `f${at + 1}() { f${at}; f${at}; }`).join('\n')}\nf26; ${hidden}`],
+      [GIT, `${names.map((name) => `cd ${name}; `).join('')}${hidden}`],
+      [GIT, `${'$(('.repeat(20_000)}${hidden}`],
+      [PUBLISH, `npm publish; ls ${'a '.repeat(60_000)}`],
+      [PUBLISH, `npm publish;${'a;'.repeat(50_000)}`],
+      [LANDING, `${'gh api '.repeat(3_000)}; gh pr merge 3`],
+    ], async ([name, command]) => assert.match(
+      (await refusalOf(`.claude/hooks/${name}.sh`, command)) ?? 'ran',
+      /^(?!.*longer than 5 seconds)(?:git safety|merge|npm publish) guard: /,
+      `${name} ${command.slice(0, 60)}`,
+    ));
+    // Nothing to refuse, so the old patterns read this one too.
+    assert.equal(await refusalOf(`.claude/hooks/${GIT}.sh`, `git commit${' '.repeat(100_000)}x`), null);
+  });
+
+  it('refuse a call when no answer comes in five seconds, and do not wait for a pipe', async () => {
+    const bin = await mkdtemp(join(tmpdir(), 'atlas-late-guard-'));
+    try {
+      await writeFile(join(bin, 'node'), '#!/bin/sh\nsleep 30\n', { mode: 0o755 });
+      await eachOf(['block-npm-publish', 'block-unsafe-git', 'block-manual-landing'], async (name) => {
+        // The stand-in would end by itself after 30 seconds, and its call would then pass.
+        const reason = await refusalOf(`.claude/hooks/${name}.sh`, 'ls', { env: { PATH: `${bin}:${process.env.PATH}` } });
+        assert.match(reason ?? 'ran', /longer than 5 seconds/, name);
+      });
+      assert.equal(spawnSync('mkfifo', [join(bin, '.git')]).status, 0, 'fixture requires mkfifo');
+      const call = (command) => ({ tool_name: 'Bash', tool_input: { command }, cwd: bin });
+      assert.match((await refusalOf('.claude/hooks/block-unsafe-git.sh', call('git push; git push -uf origin feat/x'))) ?? 'ran', /A force push/);
+    } finally {
+      await rm(bin, { recursive: true, force: true });
+    }
+  });
 });
 
 // What is refused and what passes is `scripts/research/source-guard.test.mjs`; here, that the hook
@@ -429,6 +478,8 @@ describe('Git safety guard', () => {
 
   it('refuses leaving the hooks out through their setting', async () => {
     const keys = 'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null';
+    const away = `cd ${at.onFeature}`;
+    const commit = 'git -c core.hooksPath=/dev/null commit -m x';
     await refusesEach(CLAUDE, [
       'git -c core.hooksPath=/dev/null commit -m x',
       'git -c CORE.HOOKSPATH= push origin feat/x',
@@ -456,7 +507,35 @@ describe('Git safety guard', () => {
       `cd ${at.onFeature} && git config --file ${process.cwd()}/.git/config core.hooksPath /dev/null`,
       `cd ${at.onFeature} && git --git-dir=${process.cwd()}/.git -c core.hooksPath=/dev/null commit -m x`,
       `cd ${at.onFeature} && GIT_DIR=${process.cwd()}/.git git config core.hooksPath /dev/null`,
+      // The `cd` did not run, not here, or perhaps not.
+      `${away} | true; ${commit}`,
+      `true | ${away}; ${commit}`,
+      `false && ${away}; ${commit}`,
+      `${away} & ${commit}`,
+      `${away} && ls & ${commit}`,
+      `f() { ${away}; }; ${commit}`,
+      `[ -d a ] && ${away}; ${commit}`,
+      `if ls; then ${away}; fi; ${commit}`,
+      `for a in b; do ${away}; done; ${commit}`,
+      `{ ${away}; } | cat; ${commit}`,
+      `cd /no-such-folder && ${away}; ${commit}`,
+      'git worktree add /no-such-folder && git -C /no-such-folder -c core.hooksPath=/dev/null commit -m x',
+      ...runIn(at.onFeature, ['git -C "$ATLAS_NO_SUCH_NAME" config core.hooksPath /dev/null']),
     ], SAYS.hooksOff);
+  });
+
+  it('refuses a command or a settings file given to Git on the line itself', async () => {
+    await refusesEach(CLAUDE, [
+      "git -c alias.p='push --force' p origin feat/x",
+      "git -c alias.c='!git commit -n' c -m x",
+      'git --config-env=ALIAS.p=NONE p',
+      'git -c include.path=/tmp/x -c alias.p=status p',
+      'git -c include.path=/tmp/x commit -m x',
+      'git -c includeIf.onbranch:main.path=/tmp/x p',
+      "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=alias.p GIT_CONFIG_VALUE_0='push --force' git p",
+      `GIT_CONFIG_PARAMETERS="'alias.p=push --force'" git p`,
+    ], /^git safety guard: This gives Git a command of its own/);
+    await runsEach(CLAUDE, ['git config alias.st status', 'git config --get-regexp "^alias"', 'git commit -m "-c alias.p=push is refused"']);
   });
 
   it('lets a command read the hook setting, switch our hooks on, and use it where no hook of ours would run', async () => {
@@ -497,6 +576,16 @@ describe('Git safety guard', () => {
         // Another folder's branch says nothing about this one.
         `git -C ${at.onFeature} switch feat/w && git push`,
         `git switch feat/w && git -C ${at.onFeature} switch main && git switch main && git push`,
+        // This restores a file or folder; it switches nothing.
+        'git checkout src && git push',
+        'git checkout ./src; git push origin HEAD',
+        // Nobody can name the folder, so it may still be this one.
+        'cd "$ATLAS_NO_SUCH_NAME/x" && git push',
+        'cd "$(git rev-parse --show-toplevel)" && git push',
+        'git -C "$(git rev-parse --show-toplevel)" push',
+        'cd /no-such-folder; git push',
+        `cd ${at.onFeature} | cat; git push`,
+        `cd ${at.onFeature} & git push`,
       ]),
       ...runIn(at.onFeature, [
         `cd ${at.onMain} && git push`,
@@ -507,9 +596,23 @@ describe('Git safety guard', () => {
         `cd ${at.onMain} && X=$(git push)`,
         'git switch main && git push',
         'git checkout -q main; git push origin HEAD',
+        `ls && cd ${at.onMain}; git push`,
+        `if cd ${at.onMain}; then git push; fi`,
+        `f() { cd ${at.onMain}; }; f; git push`,
+        `f() { git push; }; cd ${at.onMain}; f`,
+        `for a in b c; do git push; cd ${at.onMain}; done`,
+        `cd ${at.onMain} && cat <<EOF\n$(git push)\nEOF`,
       ]),
     ], SAYS.onMain);
     await refusesEach(CODEX, [{ tool_name: 'exec_command', tool_input: { cmd: 'git push', workdir: 'onMain' }, cwd: at.root }], SAYS.onMain);
+  });
+
+  it('counts a folder nobody can name as the checkout the guard stands in', async () => {
+    await cp('scripts/lib/guards', join(at.onMain, 'scripts/lib/guards'), { recursive: true });
+    await cp(CLAUDE, join(at.onMain, CLAUDE));
+    const [unknown, named] = runIn(at.onFeature, ['cd "$ATLAS_NO_SUCH_NAME" && git push', 'cd "$ATLAS_NO_SUCH_NAME" && git push origin feat/x']);
+    assert.match((await refusalOf(join(at.onMain, CLAUDE), unknown)) ?? 'ran', SAYS.onMain);
+    assert.equal(await refusalOf(join(at.onMain, CLAUDE), named), null);
   });
 
   it('lets a plain push run from another branch, or where the branch cannot be read', async () => {
@@ -521,8 +624,15 @@ describe('Git safety guard', () => {
         `X="$(cd ${at.onMain} && git log -1)"; git push`,
         `git -C ${at.onMain} log -1 && git push`,
         `git -C ${at.onMain} switch main && git push`,
+        `cd ${at.onMain} | cat; git push`,
+        `f() { cd ${at.onMain}; }; git push`,
       ]),
       ...runIn(at.onMain, [
+        'git checkout feat/x && git push',
+        `ls && cd ${at.onFeature} && git push`,
+        `cd ${at.onFeature}; git push`,
+        'cd /no-such-folder || exit 1; git push',
+        `for a in b; do cd ${at.onFeature} && git push; done`,
         'git switch -c feat/x && git push -u origin HEAD',
         'git switch -c feat/x && cd src && git push',
         'git checkout -b feat/x origin/main && git commit -m x && git push',
@@ -533,11 +643,9 @@ describe('Git safety guard', () => {
         'git push origin HEAD:feat/x',
         'git push --tags',
         'git push --dry-run',
-        'cd "$ATLAS_NO_SUCH_NAME/x" && git push',
-        'cd /no-such-folder; git push',
+        'cd "$ATLAS_NO_SUCH_NAME/x" && git push origin feat/x',
         `cd ${at.unreadable} && git push`,
         `git switch feat/w && git -C ${at.onFeature} switch main && git push`,
-        'cd "$(mktemp -d)" && git push',
         `git --git-dir=${at.onFeature}/.git push`,
       ]),
     ]);
@@ -571,6 +679,8 @@ describe('Git safety guard', () => {
       'git push origin --delete main',
       'git push origin :main',
       "git push origin 'refs/heads/*'",
+      "git push origin 'refs/heads/ma*'",
+      "git push origin 'x:refs/*/m*n'",
       'git push origin :',
       'git push --all origin',
     ], SAYS.main);
@@ -615,6 +725,17 @@ describe('Git safety guard', () => {
       // One quoted word for another program, as the guard already caught it before it read words.
       "ssh host 'cd a && git push --force origin b'",
       "git push --force 'unbalanced",
+      // What only looks like a here-document or a quote hides nothing after it.
+      'x=$((1<<2))\ngit push -uf origin feat/x',
+      'x=$((1<<2))\ngit push -uf origin feat/x\n2',
+      '((n = 1 << 4 ))\ngit push -uf origin feat/x\n4',
+      'echo ${x:1<<2}\ngit push -uf origin feat/x\n2',
+      'echo "$(cat <<<EOF\n)"\ngit push -uf origin feat/x\necho "\nEOF\n)"',
+      'cat <<EOF\ngit push -uf origin feat/x',
+      'echo "unb\ngit push -uf origin feat/x',
+      '{ echo "git push -uf" | sh; }',
+      'echo "$(case x in x) git push -uf;; esac)"',
+      'echo "$(cat <<<EOF\ngit push -uf\nEOF\n)"',
     ], SAYS.force);
   });
 
@@ -647,6 +768,7 @@ describe('Git safety guard', () => {
       'git commit -F notes/main.txt',
       'git commit -m "$(cat <<EOF\nnever --no-verify\nEOF\n)"',
       "git commit -F - <<'EOF'\nfix: a\n\ngit push --force and `git reset --hard` stay refused\nEOF",
+      "x=$((1<<2)); git commit -F - <<'EOF'\nit's git push -uf that is refused\nEOF",
       'git switch main && git pull --ff-only origin main && git push -u origin feat/x',
       'git fetch origin main && git merge -n origin/main',
       'rg "git push --force" docs && echo git reset --hard',

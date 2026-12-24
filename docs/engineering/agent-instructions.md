@@ -55,7 +55,8 @@ implementation in `.claude/hooks/` that reads both hosts' payloads (Claude's
 `CLAUDE_PROJECT_DIR` and runs it, so `.codex/hooks.json` and its trust stay
 unchanged. The Git, landing and publish guards run one program,
 `scripts/lib/guards/judge-shell-call.mjs`: it reads a command into the words each
-program gets, as the source guard does, and refuses every call it cannot read.
+program gets, as the source guard does, and refuses every call it cannot read
+or answer within 5 seconds.
 Exceptions: Codex-only `block-secret-read.sh` (Claude uses
 `permissions.deny`) and Claude-only `session-length.sh` (it reads Claude's
 transcript). One guard also judges by agent: Claude sends `agent_type` with
