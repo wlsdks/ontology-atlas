@@ -82,6 +82,10 @@
       "server_stop": {
         "title": "Atlas closed before it recorded how stopping the server on {on} ended",
         "look": "It may have stopped or still run. Resources in Monitor lists it if it still uses the port."
+      },
+      "build_output_clear": {
+        "title": "Atlas closed before it recorded how clearing build output ended",
+        "look": "Your code is as it was. Resources in Monitor shows how much is left to clear."
       }
     },
     "about": "About",
