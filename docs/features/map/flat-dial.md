@@ -479,21 +479,45 @@ the selected root.
 
 ## Memory and first read
 
-Within a session every domain, capability and element already on the map keeps its
-place across rebuilds, in a window of another size too: a new concept takes a free
-place beside its own domain, or beside the concepts outside every domain, and only a
-domain whose new concepts outnumber the ones it had is laid out again. A place gives
-way only where keeping it would draw one concept over another: a capability whose
-elements outgrew the gap beside it moves off its neighbours, and a domain that grew
-over another domain, or whose capabilities would stand nearer that one's name, moves
-whole by the least distance that gives both a first layout's room. The domains that
-did not grow stay where they are. What a change moves travels from where it was last
-drawn to its new place, nothing else stirs, and the next change turns it from there; a
-new concept appears at its own place, and reduced motion places everything at once. A camera at
-rest on the whole map stays as it is while the changed map still fits the window, and
-fits it again only when something would leave it, or when so much was removed that a
-fit would show what is left at twice the size or more. Opening another folder clears
-this memory.
+Within a session everything already on the map keeps its place across rebuilds, in a
+window of another size too. A new concept takes a free place inside its own domain's
+ground, or beside the concepts outside every domain, clear of the marks and, where
+there is room, of the names already drawn. Two things still move: a concept that changes
+domain goes to its new one, and one that loses its domain goes to those outside every
+domain. A domain whose file was saved before its project's list goes to its project once
+the list names it. What moves travels from where it was last drawn, nothing else stirs,
+and the next change turns it from there; reduced motion places everything at once.
+
+When a save leaves a domain with no free place, the new concept stands where it overlaps
+least and that domain is laid out again once, gliding over `--motion-slow`. It waits until
+no agent's turn runs and the person has not touched the map for 600 ms, and no other
+domain moves (`crowded-settle.ts`).
+
+A camera at rest on the whole map stays as it is while the changed map still fits the
+window, and fits it again only when something would leave it, or when so much was removed
+that a fit would show what is left at twice the size or more. Any other camera, the
+selection and the keyboard focus stay as they were. Opening another folder clears this
+memory.
+
+## What a save brings while the map is open
+
+A save shows itself the same way whoever made it, an agent or the person's own editor:
+
+- **A new concept** grows out of its domain. A teal line leaves the domain, the disc lands
+  at its end, and then its name comes. Line, disc and name turn to the map's own greys two
+  seconds after the save; a concept an agent's turn changed keeps its teal mark, as before.
+- **Several concepts in one save** arrive as one wave whose last starts within 600 ms.
+- **A new relation** is drawn from its source to its target and one light runs along it
+  ([`light.md`](light.md)). Four relations of a save draw themselves; the rest stand whole.
+- **A removed concept** leaves a dashed teal outline and its name struck through, a removed
+  relation a dashed line. Both are gone two seconds later, and no other name takes that
+  room before then. A concept another file still lists stays on the map.
+- **A new component too small to draw at this zoom** shows as a teal rim on its capability.
+
+Nothing plays when a folder opens or the map is returned to: what was saved meanwhile stands
+in its place. Reduced motion shows every end state at once and then removes the colour.
+A machine that falls behind gives up the light first, then the wave. The map paints no frame
+once the last colour has gone (`flat-graph/arrival/`).
 
 The map waits for the name font before its first frame, at most one second,
 because names size the layout: a map drawn in the fallback face would be laid
