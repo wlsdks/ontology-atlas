@@ -53,25 +53,6 @@ pub fn prune_set_aside(folder: &Path, now: SystemTime) {
     }
 }
 
-/// Whether a set-aside copy of `path` is still beside it, so what stands there now may lack what the
-/// copy held.
-pub fn has_set_aside_copy(path: &Path) -> io::Result<bool> {
-    let (Some(folder), Some(own)) = (path.parent(), path.file_name().and_then(|own| own.to_str()))
-    else {
-        return Ok(false);
-    };
-    for entry in fs::read_dir(folder)? {
-        let name = entry?.file_name();
-        let is_copy = name.to_str().is_some_and(|name| {
-            name.starts_with(&format!("{own}{MARKER}")) && set_aside_moment(name).is_some()
-        });
-        if is_copy {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-
 /// When a copy named `name` was set aside, or `None` for any other name.
 fn set_aside_moment(name: &str) -> Option<u128> {
     let (original, suffix) = name.rsplit_once(MARKER)?;

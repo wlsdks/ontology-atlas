@@ -4,7 +4,7 @@
 
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use confined_files::fault_points::{Operation, perform, perform_read};
 use confined_files::is_within;
@@ -12,7 +12,13 @@ use confined_files::is_within;
 use super::kept_files::RecordedRoot;
 use super::state::{Guard, OpenTurn, StateCell, VaultState, known_under, lock, states};
 use super::{CONVERSATIONS_FOLDER, UndoStore};
+use crate::durable_write::write_durably;
 use crate::undo_error::UndoError;
+
+/// Beside a store whose vault is being taken off the list, until the store goes or the vault stays.
+/// It alone tells a launch that the person wanted the store deleted: a list can lose a vault that
+/// nobody took off.
+const TAKEN_OFF_FILE: &str = "taken-off-the-list";
 
 /// What the end of the open turn deletes.
 #[derive(Default)]
@@ -23,6 +29,48 @@ pub(super) enum Removal {
     Store,
     /// The folder is on the list again.
     AllBut(OpenTurn),
+}
+
+/// What a launch does with a store a removal marked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MarkedStore {
+    /// The vault is on the list: the removal never reached it.
+    Keep,
+    /// The vault is off the list.
+    Delete,
+    /// Nobody can tell now; the mark stays.
+    Leave,
+}
+
+fn is_marked(dir: &Path) -> io::Result<bool> {
+    dir.join(TAKEN_OFF_FILE).try_exists()
+}
+
+fn remove_mark(dir: &Path) -> Result<(), UndoError> {
+    let mark = dir.join(TAKEN_OFF_FILE);
+    match perform(Operation::Remove, &mark, || fs::remove_file(&mark)) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error.into()),
+        _ => Ok(()),
+    }
+}
+
+/// The marked stores under `stores_root` that say plainly whose they are, with that vault.
+fn marked_under(stores_root: &Path) -> Result<Vec<(PathBuf, PathBuf)>, UndoError> {
+    let folders = match perform_read(stores_root, || fs::read_dir(stores_root)) {
+        Ok(folders) => folders,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(error.into()),
+    };
+    let mut marked = Vec::new();
+    for folder in folders {
+        let dir = folder?.path();
+        if is_marked(&dir).unwrap_or(false)
+            && let Ok(RecordedRoot::Own(root)) = RecordedRoot::read(&dir)
+        {
+            marked.push((dir, root));
+        }
+    }
+    Ok(marked)
 }
 
 /// Deletes the store in `dir` with what `cell` holds of it. One that could not be deleted is still
@@ -64,8 +112,8 @@ impl UndoStore {
 
     /// The person chose the folder `picked` again: the vault's, or one around it. A turn still open
     /// since its vault left the list keeps its undo; what the removal was to delete besides goes when
-    /// that turn ends.
-    pub fn chosen_again(stores_root: &Path, picked: &Path) {
+    /// that turn ends. The mark of a removal goes too.
+    pub fn chosen_again(stores_root: &Path, picked: &Path) -> Result<(), UndoError> {
         for (dir, cell) in known_under(stores_root) {
             let mut state = cell.lock();
             if !matches!(state.removal, Removal::Store) {
@@ -79,33 +127,54 @@ impl UndoStore {
                 state.removal = Removal::AllBut(open);
             }
         }
-    }
-
-    /// Deletes each store under `stores_root` whose vault `is_unlisted` names, but one with a turn
-    /// open. A store that does not say plainly whose it is stays.
-    pub fn delete_where(
-        stores_root: &Path,
-        is_unlisted: impl Fn(&Path) -> bool,
-    ) -> Result<(), UndoError> {
-        let folders = match perform_read(stores_root, || fs::read_dir(stores_root)) {
-            Ok(folders) => folders,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
-            Err(error) => return Err(error.into()),
-        };
-        let mut deleted = Ok(());
-        for folder in folders {
-            let dir = folder?.path();
-            let Ok(RecordedRoot::Own(root)) = RecordedRoot::read(&dir) else {
-                continue;
-            };
-            let cell = lock(states()).entry(dir.clone()).or_default().clone();
-            let state = cell.wait_until(cell.lock(), |state| !state.scanning);
-            if state.open.is_none() && is_unlisted(&root) {
-                let done = delete_store(&dir, &cell, state);
-                deleted = deleted.and(done);
+        let mut unmarked = Ok(());
+        for (dir, root) in marked_under(stores_root)? {
+            if is_within(picked, &root) {
+                unmarked = unmarked.and(remove_mark(&dir));
             }
         }
-        deleted
+        unmarked
+    }
+
+    /// Marks the store as one whose vault is being taken off the list, before the list is written.
+    /// Answers whether this call made the mark; there is none to make without a store.
+    pub fn mark_taken_off(stores_root: &Path, vault_root: &Path) -> Result<bool, UndoError> {
+        let dir = Self::new(stores_root, vault_root).dir;
+        if !dir.try_exists()? || is_marked(&dir)? {
+            return Ok(false);
+        }
+        write_durably(&dir.join(TAKEN_OFF_FILE), b"")?;
+        Ok(true)
+    }
+
+    /// Takes the mark of [`Self::mark_taken_off`] off again: the vault stays on the list.
+    pub fn unmark(stores_root: &Path, vault_root: &Path) -> Result<(), UndoError> {
+        remove_mark(&Self::new(stores_root, vault_root).dir)
+    }
+
+    /// Ends what a crash cut short: does with each marked store under `stores_root` what `decide`
+    /// says of its vault. A store without a mark, or one that does not say plainly whose it is, stays.
+    pub fn settle_marked(
+        stores_root: &Path,
+        decide: impl Fn(&Path) -> MarkedStore,
+    ) -> Result<(), UndoError> {
+        let mut settled = Ok(());
+        for (dir, root) in marked_under(stores_root)? {
+            let done = match decide(&root) {
+                MarkedStore::Keep => remove_mark(&dir),
+                MarkedStore::Leave => Ok(()),
+                MarkedStore::Delete => {
+                    let cell = lock(states()).entry(dir.clone()).or_default().clone();
+                    let state = cell.wait_until(cell.lock(), |state| !state.scanning);
+                    if state.open.is_some() {
+                        continue;
+                    }
+                    delete_store(&dir, &cell, state)
+                }
+            };
+            settled = settled.and(done);
+        }
+        settled
     }
 
     /// Deletes every conversation's record but the kept turn's, whichever Atlas wrote it, and the

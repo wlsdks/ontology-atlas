@@ -42,6 +42,7 @@ pub use answers::{
     TurnBegun, UndoOutcome,
 };
 use kept_files::{RecordedRoot, prune_other_scans, read_scan, write_scan};
+pub use removal::MarkedStore;
 use removal::{Removal, delete_store};
 use state::{
     Guard, NotedWrite, OpenTurn, PersonVersion, PersonWriteRunning, Rescanned, ScanRunning,

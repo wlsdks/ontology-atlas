@@ -39,15 +39,11 @@ pub(super) fn narrowing<'a>(
     staying: &[PathBuf],
 ) -> Narrowing {
     let is_same = |one: &Path, other: &Path| comparable(one) == comparable(other);
-    let staying: Vec<&PathBuf> = staying
-        .iter()
-        .filter(|root| !is_same(root, removed))
-        .collect();
     let (taken, left): (Vec<&Path>, Vec<&Path>) = roots.into_iter().partition(|root| {
         is_within(root, removed) && !staying.iter().any(|listed| is_same(listed, root))
     });
     let added = staying
-        .into_iter()
+        .iter()
         .filter(|root| covers(taken.iter().copied(), root) && !covers(left.iter().copied(), root))
         .map(|root| comparable(root).to_path_buf())
         .collect();

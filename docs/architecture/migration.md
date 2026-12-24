@@ -829,4 +829,4 @@ pass the door (S10).
   - After review: a removal takes the recorded root above the folder too, as Atlas opens the map inside
     the folder picked, and records the folders that stay in its place (`vault/grants/narrowing.rs`).
     A newer Atlas's list is searched for any path that grants the folder, whatever its shape. A
-    launch deletes the undo stores that a crash left behind.
+    launch deletes only the undo stores a removal marked, never one the list merely lacks.

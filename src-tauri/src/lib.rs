@@ -360,12 +360,12 @@ pub fn run() {
                     crate::home::home_folder()
                         .map(|home| vault::grants::place_of(&default_vault_parent_dir(&home))),
                 );
-                std::thread::spawn(move || agent_undo::delete_unlisted(&spared));
                 if let Some(home) = crate::home::home_folder() {
                     acp::launch::npx_cache::place::load(&store, &home);
                 }
                 let app_data = store.clone();
                 std::thread::spawn(move || {
+                    agent_undo::finish_removals(&spared);
                     acp::install::setup::commands::delete_replaced_node(&app_data);
                 });
                 harness_improve::runtime::commands::install(app.handle(), store);

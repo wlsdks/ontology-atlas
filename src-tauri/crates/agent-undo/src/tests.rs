@@ -1005,7 +1005,7 @@ fn assert_the_turn_alone_outlives_the_removal(end: impl FnOnce(&Fixture, &str)) 
     write(&fixture.vault, "a.md", "two\n");
     store.close_group("own", &turn, false).unwrap();
     UndoStore::forget(&fixture.stores, &fixture.vault).unwrap();
-    UndoStore::chosen_again(&fixture.stores, &fixture.vault);
+    UndoStore::chosen_again(&fixture.stores, &fixture.vault).unwrap();
     write(&fixture.vault, "b.md", "two\n");
     end(&fixture, &turn);
 
@@ -1059,7 +1059,7 @@ fn a_folder_removed_once_more_after_it_was_chosen_again_loses_its_store() {
     let store = fixture.store();
     let turn = store.begin_turn("leaving", false).unwrap().turn_id;
     UndoStore::forget(&fixture.stores, &fixture.vault).unwrap();
-    UndoStore::chosen_again(&fixture.stores, &fixture.vault);
+    UndoStore::chosen_again(&fixture.stores, &fixture.vault).unwrap();
     UndoStore::forget(&fixture.stores, &fixture.vault).unwrap();
     store.end_turn("leaving", &turn, false).unwrap();
     assert!(

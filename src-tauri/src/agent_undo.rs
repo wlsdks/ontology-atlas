@@ -6,7 +6,9 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use agent_undo::{ConversationChanges, TurnBegun, UndoOutcome, UndoStore, VaultWriter};
+use agent_undo::{
+    ConversationChanges, MarkedStore, TurnBegun, UndoOutcome, UndoStore, VaultWriter,
+};
 use confined_files::folded_name;
 
 use crate::blocking::run_blocking;
@@ -36,36 +38,65 @@ fn store_of(root_path: &str) -> Result<(UndoStore, PathBuf), String> {
     Ok((UndoStore::new(stores_root()?, &root), root))
 }
 
-/// A folder taken off the app's folder list loses its store with its index. The folder may be
-/// gone, so the path names the store and is not checked against the grants.
-pub(crate) fn forget(root: &Path) -> Result<(), String> {
-    let Ok(stores) = stores_root() else {
-        return Ok(());
-    };
+/// The stores' place and `root` at its real path. The folder may be gone, so the path names the
+/// store and is not checked against the grants.
+fn store_place(root: &Path) -> Option<(&'static Path, PathBuf)> {
     let root = crate::verbatim::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
-    UndoStore::forget(stores, &root).map_err(|error| error.to_string())
+    Some((stores_root().ok()?, root))
 }
 
-/// Deletes, once per launch, the stores of folders off the app's list: a crash between the removal
-/// and the deletion leaves one that no screen could delete. `spared` are folders the launch grants
-/// that no list holds.
-pub(crate) fn delete_unlisted(spared: &[PathBuf]) {
+/// A folder taken off the app's folder list loses its store with its index.
+pub(crate) fn forget(root: &Path) -> Result<(), String> {
+    store_place(root).map_or(Ok(()), |(stores, root)| {
+        UndoStore::forget(stores, &root).map_err(|error| error.to_string())
+    })
+}
+
+/// Marks the store of a folder about to leave the list, so a launch can end a removal that a crash
+/// cut short. Answers whether this call made the mark.
+pub(crate) fn mark_taken_off(root: &Path) -> Result<bool, String> {
+    store_place(root).map_or(Ok(false), |(stores, root)| {
+        UndoStore::mark_taken_off(stores, &root).map_err(|error| error.to_string())
+    })
+}
+
+/// The removal failed: the folder is still on the list.
+pub(crate) fn unmark(root: &Path) {
+    if let Some((stores, root)) = store_place(root)
+        && let Err(error) = UndoStore::unmark(stores, &root)
+    {
+        log::warn!("the mark of a removal that failed stays until the next launch: {error}");
+    }
+}
+
+/// Ends, once per launch, the removals a crash cut short: deletes each store that one marked and
+/// whose folder the list leaves out. A store without a mark stays, whatever the list holds, as a
+/// list can lose a folder nobody took off: one left by a crash of an earlier build, or by a turn
+/// begun after the removal, goes when the person takes its folder off the list again. `spared` are
+/// folders the launch grants that no list holds.
+pub(crate) fn finish_removals(spared: &[PathBuf]) {
     let Ok(stores) = stores_root() else { return };
-    let deleted = UndoStore::delete_where(stores, |root| {
-        crate::vault::grants::is_surely_off_the_list(root)
-            && !spared
-                .iter()
-                .any(|kept| confined_files::is_within(kept, root))
+    let settled = UndoStore::settle_marked(stores, |root| {
+        let is_spared = spared
+            .iter()
+            .any(|kept| confined_files::is_within(kept, root));
+        match crate::vault::grants::is_on_the_list(root) {
+            Some(true) => MarkedStore::Keep,
+            Some(false) if !is_spared => MarkedStore::Delete,
+            _ => MarkedStore::Leave,
+        }
     });
-    if let Err(error) = deleted {
+    if let Err(error) = settled {
         log::warn!("the undo store of a folder off the list could not be deleted: {error}");
     }
 }
 
 /// The person chose a folder, perhaps one they took off the list during a turn still open.
 pub(crate) fn chosen_again(root: &Path) {
-    if let Ok(stores) = stores_root() {
-        UndoStore::chosen_again(stores, root);
+    if let Ok(stores) = stores_root()
+        && let Err(error) = UndoStore::chosen_again(stores, root)
+    {
+        log::warn!("a folder chosen again keeps the mark of its removal: {error}");
     }
 }
 

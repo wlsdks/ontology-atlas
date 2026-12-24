@@ -132,15 +132,20 @@ until Atlas quits.
 picks a project and Atlas lists the map inside it, so the root to take out is often above the folder.
 The page sends the folders that stay on its list; those that only a removed root granted are recorded
 in its place, in the same save, and one outside every such root adds nothing. A root that is itself
-still listed stays. When no root grants the folder, the answer is `folder-permission-not-found`: the
-row goes and the person is told.
+still listed stays. When a staying row is the same folder by another name, only the row goes. When no
+root grants the folder, its undo store goes and the answer is `folder-permission-not-found`: the row
+goes and the person is told. A map that stays loses the code around it that only a removed root let
+Atlas read; the question says so beforehand when the map is inside the folder.
 
 **An undo store goes with its folder.** One removed during a turn goes when that turn ends. When the
 person chose the folder, or one around it, again before that end, that turn keeps its undo and the
-rest of the store goes. A crash between the removal and the deletion leaves a store: the next launch
-deletes each whose recorded folder the list surely leaves out (`agent_undo::delete_unlisted`). A
-detached folder is still on the list, and a list that is absent, newer, damaged or unreadable deletes
-nothing, nor does one beside the set-aside copy of a damaged list.
+rest of the store goes. A removal marks the store (`taken-off-the-list`) before the list is written, and
+takes the mark off when it fails; choosing the folder again does too. So a launch can end what a crash
+cut short (`agent_undo::finish_removals`): it deletes each marked store whose folder no recorded root
+grants, and unmarks one whose folder is listed. Absence from the list alone deletes nothing, as a list
+can lose a folder nobody took off. The limit: a store without a mark, left by a crash of an earlier
+build or by a turn begun after the removal, stays until the person takes its folder off the list
+again.
 
 **The vault's own files follow the same kinds.** The page writes `library-collections.json` and
 `acp-work.jsonl` whole, so the one writer of the open folder refuses, with `written-by-newer-atlas`,
