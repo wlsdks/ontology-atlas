@@ -75,7 +75,7 @@ impl Page {
 }
 
 #[test]
-fn a_job_is_tried_taught_used_corrected_and_undone() {
+fn a_first_try_reads_only_the_answer_to_its_own_request() {
     let page = Page::new("taught-job");
     assert_eq!(
         page.ask("organization_jobs", json!({})),
@@ -109,7 +109,11 @@ fn a_job_is_tried_taught_used_corrected_and_undone() {
     let other = read(&again["run"]).unwrap();
     assert_eq!(other["refusedLines"][0]["reason"], "not-asked");
     assert_eq!((&other["job"], &other["cases"]), (&Value::Null, &json!([])));
+}
 
+#[test]
+fn a_job_is_taught_corrected_used_and_undone() {
+    let page = Page::new("taught-job-kept");
     let said = |words: &str| json!({ "about": "Tax", "question": "Is tax in it?", "words": words });
     let kept = page
         .keep(&json!({ "kind": "new", "name": "Quotes", "sentence": "Writing quotes.", "answer": said("No.") }))
