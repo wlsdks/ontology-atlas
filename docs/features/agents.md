@@ -375,7 +375,8 @@ vault server.
   hides, says that a hidden part can still change what runs, and says when a character does
   not show on screen.
 - **A change is made on what the screen showed.** Saving or removing a server that somebody
-  changed since is refused, and the row then shows what it is now. Two rows with one id are
+  changed since is refused, the row then shows what it is now, and the keychain is left as it
+  was. A value never moves over one the keychain already holds. Two rows with one id are
   both kept off, since neither the keychain nor this Mac's consent can tell them apart; one of
   them can be removed. Rows this Atlas cannot read are counted, not passed over.
 - **The folder's switch is not this Mac's consent.** A folder can arrive switched on (a

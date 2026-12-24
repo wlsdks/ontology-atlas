@@ -61,6 +61,8 @@ export type ConnectorWriteResult = { connectors: ConnectorRecord[] } & (
 
 export interface ConnectorStore {
   read(): Promise<ConnectorReadResult>;
+  /** Whether the file still holds the row the record was read from. */
+  isShown(connector: ConnectorRecord): Promise<boolean>;
   setEnabled(id: string, enabled: boolean): Promise<ConnectorWriteResult>;
   /** Both change the row the record was read from, or nothing when it is another by now. */
   upsert(connector: ConnectorRecord): Promise<ConnectorWriteResult>;
@@ -236,6 +238,11 @@ export function createConnectorStore({ told, change }: ConnectorsMedium): Connec
 
   return {
     read: () => enqueue(readCurrent),
+    isShown: (connector) => enqueue(async () => {
+      const file = await told();
+      const shown = rowShown(file, connector);
+      return shown !== null && versionsOf(file, connector.id).includes(shown);
+    }),
     guardSetup: (record, expected, activate, isCurrent) =>
       enqueueChange(
         {

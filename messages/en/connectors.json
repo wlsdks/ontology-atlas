@@ -82,6 +82,7 @@
   "valuePlaceholder": "value",
   "secretMissing": "No value on this machine yet. The MCP server will not start without it.",
   "keychainRefused": "The keychain refused this change, so nothing changed. Try again.",
+  "keychainOccupied": "The keychain already holds a value for {name}, so nothing was changed. Delete the value from the file, then tick the box to use the keychain’s or enter a new one.",
   "keychainAsked": "Checking the keychain for its token…",
   "keychainLate": "The keychain has not answered yet. It may be waiting for you to allow access.",
   "secretSave": "Save",

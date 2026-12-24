@@ -337,7 +337,8 @@ export function ConnectorsPanel({
         on={detail ? store.isOnHere(detail) : false}
         keychain={keychain}
         onClose={() => setDetailPlace(null)}
-        onUpsert={(connector) => void sayIfRefused(store.upsert(connector))}
+        isShown={store.isShown}
+        onUpsert={(connector) => sayIfRefused(store.upsert(connector))}
         /* Remove asks first, naming the irreversible half (`forgetSecrets` cannot be undone); the detail dialog closes as the confirmation opens, since stacked modals are forbidden. */
         onRemove={(connector) => {
           setDetailPlace(null);

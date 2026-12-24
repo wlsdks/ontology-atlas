@@ -1,52 +1,45 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { Checkbox, Chip } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 import { hostPlatform, storesKeysInSharedKeyring } from '@/shared/lib/desktop-shell/shared-keyring';
-import type { ConnectorRecord, ConnectorValueEntry } from '@/shared/lib/connectors/connector-record';
-import {
-  connectorSecretRef,
-  connectorSecretSet,
-} from '@/shared/lib/connectors/tauri-connector-secrets';
+import type { ConnectorRecord } from '@/shared/lib/connectors/connector-record';
+import { connectorSecretSet } from '@/shared/lib/connectors/tauri-connector-secrets';
 
-import { forgetSecrets } from '../model/connector-secrets';
 import type { KeychainAnswer } from '../model/use-connector-secret-presence';
+import {
+  keepInKeychain,
+  letGoOfKeychain,
+  withVariable,
+  type KeychainNote,
+  type MovesToken,
+} from '../model/variable-keychain';
 import { KeychainWait } from './KeychainWait';
 
 /** The person chooses per variable, because a name does not reveal a credential (`OPENAPI_MCP_HEADERS` carries a bearer token). A value the file already holds moves into the keychain with the tick. */
 export function VariableFields({
   connector,
   keychain,
+  isShown,
   onUpsert,
   testIdPrefix,
 }: {
   connector: ConnectorRecord;
   keychain: ReadonlyMap<string, KeychainAnswer>;
-  onUpsert: (connector: ConnectorRecord) => void;
   testIdPrefix: string;
-}) {
+} & MovesToken) {
   const t = useTranslations('connectors');
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  // Variables whose last keychain write or delete was refused, keyed like `drafts`.
-  const [refused, setRefused] = useState<Record<string, boolean>>({});
+  // What came of a variable's last keychain write or delete, keyed like `drafts`.
+  const [notes, setNotes] = useState<Record<string, KeychainNote>>({});
+  const moving = useRef(new Set<string>());
 
   const slots = [
     { slot: 'env' as const, entries: connector.env },
     { slot: 'headers' as const, entries: connector.headers },
   ].filter(({ entries }) => entries.length > 0);
   if (slots.length === 0) return null;
-
-  const rewriteVariable = (
-    slot: 'env' | 'headers',
-    name: string,
-    next: (entry: ConnectorValueEntry) => ConnectorValueEntry,
-  ) => {
-    onUpsert({
-      ...connector,
-      [slot]: connector[slot].map((entry) => (entry.name === name ? next(entry) : entry)),
-    });
-  };
 
   return (
     <div className="mt-2 flex flex-col gap-2">
@@ -55,6 +48,7 @@ export function VariableFields({
           const inKeychain = typeof entry.secretRef === 'string';
           const answer = inKeychain ? keychain.get(entry.secretRef!) : undefined;
           const draftKey = `${slot}:${entry.name}`;
+          const note = notes[draftKey] ?? null;
           return (
             <div
               key={draftKey}
@@ -68,26 +62,12 @@ export function VariableFields({
                 label={t(storesKeysInSharedKeyring(hostPlatform()) ? 'keepInKeychainLinux' : 'keepInKeychain', { name: entry.name })}
                 checked={inKeychain}
                 onChange={(event) => {
-                  if (event.target.checked) {
-                    const secretRef = connectorSecretRef(connector.id, entry.name);
-                    const isMoved = entry.value ? connectorSecretSet(secretRef, entry.value) : Promise.resolve();
-                    void isMoved.then(
-                      () => {
-                        setRefused((previous) => ({ ...previous, [draftKey]: false }));
-                        rewriteVariable(slot, entry.name, (current) => ({ name: current.name, secretRef }));
-                      },
-                      () => setRefused((previous) => ({ ...previous, [draftKey]: true })),
-                    );
-                    return;
-                  }
-                  // Turning the choice off means the value should not be on this machine; dropping only the
-                  // reference would orphan it.
-                  // A delete the keychain refused keeps the reference, so the box stays ticked over a
-                  // value that is still on this machine.
-                  void forgetSecrets(connector.id, [entry]).then((kept) => {
-                    setRefused((previous) => ({ ...previous, [draftKey]: kept.length > 0 }));
-                    if (kept.length === 0) rewriteVariable(slot, entry.name, (current) => ({ name: current.name }));
-                  });
+                  if (moving.current.has(draftKey)) return;
+                  moving.current.add(draftKey);
+                  const move = event.target.checked ? keepInKeychain : letGoOfKeychain;
+                  void move(connector, slot, entry, { isShown, onUpsert })
+                    .then((note) => setNotes((previous) => ({ ...previous, [draftKey]: note })))
+                    .finally(() => moving.current.delete(draftKey));
                 }}
                 className="text-label text-[color:var(--color-text-secondary)]"
               />
@@ -134,10 +114,10 @@ export function VariableFields({
                           () => {
                             // Cleared once stored; the keychain has no read path back.
                             setDrafts((previous) => ({ ...previous, [draftKey]: '' }));
-                            setRefused((previous) => ({ ...previous, [draftKey]: false }));
+                            setNotes((previous) => ({ ...previous, [draftKey]: null }));
                           },
                           // Kept in the box, so trying again needs no retyping.
-                          () => setRefused((previous) => ({ ...previous, [draftKey]: true })),
+                          () => setNotes((previous) => ({ ...previous, [draftKey]: 'keychainRefused' })),
                         );
                       }}
                     >
@@ -146,13 +126,13 @@ export function VariableFields({
                   </div>
                 </>
               ) : null}
-              {refused[draftKey] ? (
+              {note ? (
                 <p
                   role="alert"
                   data-testid={`${testIdPrefix}-item-keychain-refused`}
                   className="text-label leading-label text-[color:var(--color-status-danger)]"
                 >
-                  {t('keychainRefused')}
+                  {t(note, { name: entry.name })}
                 </p>
               ) : null}
               {entry.exposed ? (
@@ -161,7 +141,7 @@ export function VariableFields({
                     {t(inKeychain ? 'exposedBesideKeychain' : 'exposedValue')}
                   </p>
                   {/* A save writes the variable without the value the file still holds. */}
-                  {inKeychain ? <Chip onClick={() => onUpsert(connector)}>{t('exposedDrop')}</Chip> : null}
+                  {inKeychain ? <Chip onClick={() => void onUpsert(connector)}>{t('exposedDrop')}</Chip> : null}
                 </div>
               ) : null}
               {!inKeychain && !entry.exposed && entry.secretName ? (
@@ -185,9 +165,8 @@ export function VariableFields({
                   data-testid={`${testIdPrefix}-item-variable-value`}
                   onChange={(event) => {
                     const next = event.target.value;
-                    rewriteVariable(slot, entry.name, (current) =>
-                      next ? { name: current.name, value: next } : { name: current.name },
-                    );
+                    const { name } = entry;
+                    void onUpsert(withVariable(connector, slot, next ? { name, value: next } : { name }));
                   }}
                   className="w-full"
                 />
