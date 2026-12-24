@@ -8,6 +8,7 @@ import { Button } from '@/shared/ui';
 import type { AnswerSendResult, AnswerTurn, FolderAgents } from '@/widgets/acp-chat-panel';
 
 import { addedWords, answerStageOf, canLetGo, isPaired, isQuestionClosed, isQuestionGone, isResultHeld, isUnderWay } from '../../model/answer-turn';
+import { askedAndWhy } from '../../model/asked-and-why';
 import type { ForYouQuestionRow } from '../../model/for-you-row';
 import { documentSays, DocumentSections } from '../DocumentText';
 import { KEYED, KeyMark, PaneScroll, QUIET_BUTTON, SECONDARY, STAGE_RULE, StageAsk, StageItem, TERTIARY } from '../stage-parts';
@@ -139,10 +140,12 @@ export function QuestionStage({ row, answers, wide: beside, onLeaveField, onNext
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only the start of a turn moves anything
   }, [underWay]);
 
+  const { asked, why } = askedAndWhy(row.statement);
   const ask = (
     <>
       <DocumentHead row={row} />
-      <StageAsk testId="for-you-quote" quiet={isQuestionGone(stage)}>{row.statement}</StageAsk>
+      <StageAsk testId="for-you-quote" quiet={isQuestionGone(stage)}>{asked}</StageAsk>
+      {why ? <p data-testid="for-you-why" className={cn('mt-3 max-w-[var(--measure-stage-column)] break-keep text-body-lg leading-body-lg [overflow-wrap:anywhere]', SECONDARY)}>{why}</p> : null}
     </>
   );
 

@@ -151,7 +151,11 @@ pub(crate) fn gone(deletion: io::Result<()>) -> io::Result<()> {
 pub(crate) fn remove_app_login(
     runtime_id: &str,
     config_dir: &Path,
-    #[cfg_attr(not(target_os = "macos"), expect(unused_variables))] keychain_limit: Duration,
+    #[cfg_attr(
+        not(target_os = "macos"),
+        expect(unused_variables, reason = "only macOS keeps a login in a keychain")
+    )]
+    keychain_limit: Duration,
 ) -> Result<(), NotRemoved> {
     let Some(spec) = isolation_for(runtime_id) else {
         return Ok(());

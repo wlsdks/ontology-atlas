@@ -6,8 +6,6 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
 import {
-  disallowedReporterOption,
-  disallowedReporterSource,
   focusedTestTargets,
   runFocusedNodeTest,
 } from './run-focused-node-test.mjs';
@@ -65,100 +63,30 @@ describe('focused node test wrapper', () => {
     );
   });
 
-  it('fails before spawning when no test-name pattern is provided', () => {
-    const diagnostics = [];
-    const exitCode = runFocusedNodeTest({
-      argv: ['fixture.test.mjs'],
-      stderr: { write: (text) => diagnostics.push(text) },
-      stdout: { write() {} },
-      spawn() {
-        throw new Error('spawn should not run without a pattern');
-      },
-    });
-
-    assert.equal(exitCode, 2);
-    assert.deepEqual(diagnostics, [
-      '[focused-node-test] --test-name-pattern is required for fixture.test.mjs; use node --test directly for a full test run\n',
-    ]);
-  });
-
-  it('fails before spawning when no test target is provided', () => {
-    const diagnostics = [];
-    const exitCode = runFocusedNodeTest({
-      argv: ['--test-name-pattern', 'target case', '--test-concurrency', '1', '--test-timeout', '1000'],
-      stderr: { write: (text) => diagnostics.push(text) },
-      stdout: { write() {} },
-      spawn() {
-        throw new Error('spawn should not run without a test target');
-      },
-    });
-
-    assert.equal(exitCode, 2);
-    assert.deepEqual(diagnostics, [
-      '[focused-node-test] at least one test target is required; use node --test directly for a full test run\n',
-    ]);
-  });
-
-  it('fails before spawning when split --test-name-pattern is missing its value', () => {
-    const diagnostics = [];
-    const exitCode = runFocusedNodeTest({
-      argv: ['--test-name-pattern', '--test-timeout', '1000'],
-      stderr: { write: (text) => diagnostics.push(text) },
-      stdout: { write() {} },
-      spawn() {
-        throw new Error('spawn should not be called');
-      },
-    });
-
-    assert.equal(exitCode, 2);
-    assert.equal(
-      diagnostics.join(''),
-      '[focused-node-test] --test-name-pattern is required; use node --test directly for a full test run\n',
-    );
-  });
-
-  it('fails before spawning when reporter options hide TAP counts', () => {
-    const diagnostics = [];
-    const exitCode = runFocusedNodeTest({
-      argv: ['--test-name-pattern', 'target case', '--test-reporter=spec', 'fixture.test.mjs'],
-      stderr: { write: (text) => diagnostics.push(text) },
-      stdout: { write() {} },
-      spawn() {
-        throw new Error('spawn should not run with a custom reporter');
-      },
-    });
-
-    assert.equal(exitCode, 2);
-    assert.equal(disallowedReporterOption(['--test-reporter', 'spec']), '--test-reporter');
-    assert.equal(disallowedReporterOption(['--test-reporter-destination=out.txt']), '--test-reporter-destination');
-    assert.deepEqual(diagnostics, [
-      '[focused-node-test] --test-reporter is not supported; the wrapper requires the default TAP reporter to verify focused test counts\n',
-    ]);
-  });
-
-  it('fails before spawning when NODE_OPTIONS configures a custom reporter', () => {
-    const diagnostics = [];
-    const exitCode = runFocusedNodeTest({
-      argv: ['--test-name-pattern', 'target case', 'fixture.test.mjs'],
-      env: { NODE_OPTIONS: '--test-reporter=spec' },
-      stderr: { write: (text) => diagnostics.push(text) },
-      stdout: { write() {} },
-      spawn() {
-        throw new Error('spawn should not run with a custom reporter');
-      },
-    });
-
-    assert.equal(exitCode, 2);
-    assert.deepEqual(
-      disallowedReporterSource({
-        argv: ['--test-name-pattern=target case'],
-        env: { NODE_OPTIONS: '--test-reporter-destination=out.txt' },
-      }),
-      { option: '--test-reporter-destination', source: 'NODE_OPTIONS' },
-    );
-    assert.deepEqual(diagnostics, [
-      '[focused-node-test] --test-reporter from NODE_OPTIONS is not supported; the wrapper requires the default TAP reporter to verify focused test counts\n',
-    ]);
+  it('refuses to start a run whose match it could not prove', () => {
+    const named = ['--test-name-pattern', 'target case'];
+    for (const [argv, NODE_OPTIONS, reason] of [
+      [['fixture.test.mjs'], '', /--test-name-pattern is required for fixture\.test\.mjs/],
+      [['--test-name-pattern', '--test-timeout', '1000'], '', /--test-name-pattern is required;/],
+      [[...named, '--test-concurrency', '1', '--test-timeout', '1000'], '', /at least one test target is required/],
+      // Only the default TAP reporter prints the counts the wrapper reads.
+      [[...named, '--test-reporter=spec', 'fixture.test.mjs'], '', /--test-reporter is not supported/],
+      [[...named, '--test-reporter-destination', 'out.txt', 'fixture.test.mjs'], '', /--test-reporter-destination is not supported/],
+      [[...named, 'fixture.test.mjs'], '--test-reporter=spec', /--test-reporter from NODE_OPTIONS is not supported/],
+    ]) {
+      const diagnostics = [];
+      const exitCode = runFocusedNodeTest({
+        argv,
+        env: { NODE_OPTIONS },
+        stderr: { write: (text) => diagnostics.push(text) },
+        stdout: { write() {} },
+        spawn() {
+          throw new Error(`node --test started for ${argv.join(' ')}`);
+        },
+      });
+      assert.equal(exitCode, 2, argv.join(' '));
+      assert.match(diagnostics.join(''), reason);
+    }
   });
 
   it('passes through a focused run that executes at least one test', () => {
@@ -166,19 +94,6 @@ describe('focused node test wrapper', () => {
       "import test from 'node:test';\ntest('target case', () => {});\ntest('other case', () => {});\n",
       (file) => {
         const result = run(['--test-name-pattern', 'target case', file]);
-
-        assert.equal(result.status, 0, result.stderr);
-        assert.match(result.stdout, /# pass 1/);
-        assert.match(result.stdout, /\[focused-node-test\] pattern=target case targets=.+fixture\.test\.mjs matched=1 tests=1 pass=1 fail=0 cancelled=0 skipped=0/);
-      },
-    );
-  });
-
-  it('passes through equals-form --test-name-pattern via the shared parser', () => {
-    withFixture(
-      "import test from 'node:test';\ntest('target case', () => {});\ntest('other case', () => {});\n",
-      (file) => {
-        const result = run([`--test-name-pattern=target case`, file]);
 
         assert.equal(result.status, 0, result.stderr);
         assert.match(result.stdout, /# pass 1/);

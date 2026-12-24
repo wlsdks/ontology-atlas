@@ -76,13 +76,13 @@ describe('release list', () => {
     expect(rows['v0.9.0-hotfix'].count).toBe(1);
   });
 
-  it('splits a release into kinds as typed, with none when under half are typed', () => {
+  it('splits a release into kinds as typed, and shows none when under half are typed', () => {
     const rows = Object.fromEntries(rowsOf(fullLine).map(row => [row.release.names[0], row]));
     expect(rows['v1.1.0'].kinds?.kinds).toEqual([{ type: 'fix', count: 2 }, { type: 'chore', count: 1 }, { type: 'feat', count: 1 }]);
     expect(rows['v1.1.0'].kindCounts).toEqual([2, 1, 1, 0]);
-    const untyped = releaseRows(releasesFromTags([{ commit: commitAt(1), committedAt: 1, names: ['v9.0.0'] }]), fullLine, new Map());
-    expect(untyped[0].count).toBe(7);
-    expect(untyped[0].kinds).not.toBeNull();
+    const mostlyUntyped = appendWalk(EMPTY_WALK, step(['fix: one', 'two', 'three'], 0, true, commitAt, new Set([commitAt(0)])));
+    const [row] = releaseRows(releasesFromTags([{ commit: commitAt(0), committedAt: 1, names: ['v9.0.0'] }]), mostlyUntyped, new Map());
+    expect(row).toMatchObject({ count: 3, kinds: null, kindCounts: null });
   });
 
   it('names come first and counts fill as the walk reaches each start', () => {

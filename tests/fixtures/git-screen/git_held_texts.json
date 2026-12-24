@@ -1,0 +1,74 @@
+[
+  {
+    "answer": null,
+    "args": {},
+    "state": "outside a repository"
+  },
+  {
+    "answer": [],
+    "args": {},
+    "state": "nothing discarded"
+  },
+  {
+    "answer": [
+      {
+        "act": "discard",
+        "files": [
+          {
+            "canCopy": true,
+            "path": "map/orders.md",
+            "putBack": 5,
+            "wasDeleted": false,
+            "withheld": false
+          }
+        ],
+        "putBack": 4,
+        "takenAt": 1798000000000
+      },
+      {
+        "act": "discard",
+        "files": [
+          {
+            "canCopy": false,
+            "path": ".env",
+            "putBack": 6,
+            "wasDeleted": false,
+            "withheld": true
+          }
+        ],
+        "putBack": 3,
+        "takenAt": 1798000000000
+      },
+      {
+        "act": "discard",
+        "files": [
+          {
+            "canCopy": false,
+            "path": "src/gone.ts",
+            "putBack": 7,
+            "wasDeleted": true,
+            "withheld": false
+          }
+        ],
+        "putBack": 2,
+        "takenAt": 1798000000000
+      },
+      {
+        "act": "discard",
+        "files": [
+          {
+            "canCopy": true,
+            "path": "src/app.ts",
+            "putBack": 8,
+            "wasDeleted": false,
+            "withheld": false
+          }
+        ],
+        "putBack": 1,
+        "takenAt": 1798000000000
+      }
+    ],
+    "args": {},
+    "state": "four discarded"
+  }
+]

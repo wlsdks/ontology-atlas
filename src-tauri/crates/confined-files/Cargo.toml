@@ -35,8 +35,14 @@ thiserror = "2"
 # `access(2)` as a safe call for the writability pre-check, and the error numbers JavaScript names
 # (`EACCES`). The app already links this version (through tempfile).
 rustix = { version = "1", default-features = false, features = ["std", "fs"] }
+# The account's record of its home folder (`getpwuid_r` as a safe call), which rustix has no call
+# for and the standard library gives only while `HOME` is unset. MIT; the version the app already
+# links (through zip).
+nix = { version = "0.32", default-features = false, features = ["user"] }
 
 [target.'cfg(windows)'.dependencies]
+# The same record on Windows; the release the app names. MIT or Apache-2.0.
+dirs = "7"
 # A sidecar file's identity, link count and change time from its open handle; the same release the
 # app and vault-index (which reads the same facts for its stamps) name, so it adds no crate.
 # `Win32_System_IO` names the range `LockFileEx` locks; the app already enables it. A vault write

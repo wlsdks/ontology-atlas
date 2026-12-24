@@ -1,1 +1,1 @@
-export { GitPage } from './ui/GitPage';
+export { GitPage } from "./ui/GitPage";

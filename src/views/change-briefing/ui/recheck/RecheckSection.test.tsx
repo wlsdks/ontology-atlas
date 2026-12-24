@@ -227,6 +227,9 @@ describe('Recheck', () => {
     const mixed = buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map([['capability:refund', { path: 'src/a.ts', gone: true }], ['capability:closure', { path: 'src/b.ts', gone: false }]]) });
     rerender(view({ recheck: mixed, availability: 'measured', reading: false, mapCheck: null }));
     expect(lede()).toHaveTextContent('2 parts to look at again1 of them points to a file that is not there.');
+    const moved = buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map([['capability:refund', { path: 'src/a.ts', gone: false }], ['capability:closure', { path: 'src/b.ts', gone: false }]]) });
+    rerender(view({ recheck: moved, availability: 'measured', reading: false, mapCheck: null }));
+    expect(lede()).toHaveTextContent('Their code changed after their documents were written.');
   });
 
   it('takes a check from the card, then says why the row stays and is still left, and offers Undo', () => {
@@ -382,12 +385,12 @@ describe('Recheck', () => {
     expect(board.settle).toHaveBeenCalledWith('row:capability:parser', [expect.objectContaining({ name: 'parser' })], expect.objectContaining({ tier: 'first' }));
     fireEvent.click(screen.getByRole('button', { name: 'All 2 still right' }));
     expect(board.settle).toHaveBeenLastCalledWith(TIDY_GROUP, [expect.objectContaining({ name: 'relations' }), expect.objectContaining({ name: 'schema' })], expect.objectContaining({ tier: 'tidy', groupKey: TIDY_GROUP }));
-    const press = { commit: 'c'.repeat(40), rows: [{ key: 'capability:schema', path: 'capabilities/schema.md' }, { key: 'capability:relations', path: 'capabilities/relations.md' }], names: ['schema', 'relations'], rewritten: ['relations'], diskDiffers: [], alsoCommitted: [], listed: [], scope: TIDY_GROUP, place: { groupKey: TIDY_GROUP, tier: 'tidy' as const, title: 'write nested conditions as let chains', meta: 'Restructuring · Dec 14' } };
+    const press = { commit: 'c'.repeat(40), rows: [{ key: 'capability:schema', path: 'capabilities/schema.md' }, { key: 'capability:relations', path: 'capabilities/relations.md' }], names: ['schema', 'relations'], rewritten: ['relations'], diskDiffers: [], listed: [], scope: TIDY_GROUP, place: { groupKey: TIDY_GROUP, tier: 'tidy' as const, title: 'write nested conditions as let chains', meta: 'Restructuring · Dec 14' } };
     const settled = { ...board, triage: triageRecheck(recheck, new Map([[SHA, FEAT], [TIDY, STYLE]]), 'en', { behind: allTidied(recheck), hidden: standsOf(recheck, ['capability:schema', 'capability:relations']) }), settled: 2, presses: { 'press-1': press, 'press-2': { ...press, rewritten: [], rows: press.rows.slice(0, 1) } } };
     rerender(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', settled));
     expect(screen.getByTestId('recheck-progress')).toHaveTextContent('2 settled');
     expect(screen.getAllByTestId('recheck-settled').map((line) => within(line).getByRole('status').textContent)).toEqual(['Marked 2 as still right.', 'Marked 1 as still right.']);
-    expect(screen.getByTestId('recheck-notice')).toHaveTextContent("Git's hook changed relations while committing");
+    expect(screen.getByTestId('recheck-notice')).toHaveTextContent('relations changed while Atlas was committing');
     fireEvent.click(screen.getAllByTestId('recheck-undo')[1]);
     expect(board.undo).toHaveBeenCalledWith('press-2');
   });
@@ -421,7 +424,7 @@ describe('Recheck', () => {
     const { recheck, causes, page } = tenChanges();
     const { rerender } = render(page([]));
     const place = { groupKey: `first:${'0'.repeat(40)}`, tier: 'first' as const, title: 'change 0', meta: '' };
-    const presses = { 'press-1': { commit: 'c'.repeat(40), rows: [{ key: 'capability:p0', path: 'capabilities/p0.md' }], names: ['part 0'], rewritten: [], diskDiffers: [], alsoCommitted: [], listed: [], scope: 'row:capability:p0', place } };
+    const presses = { 'press-1': { commit: 'c'.repeat(40), rows: [{ key: 'capability:p0', path: 'capabilities/p0.md' }], names: ['part 0'], rewritten: [], diskDiffers: [], listed: [], scope: 'row:capability:p0', place } };
     rerender(page([0], { presses, triage: triageRecheck(recheck, causes, 'en', { hidden: standsOf(recheck, ['capability:p0']), settledIn: new Map([[place.groupKey, 1]]) }) }));
     const settled = screen.getByTestId('recheck-settled');
     expect(settled).toHaveTextContent('part 0');
@@ -463,14 +466,26 @@ describe('Recheck', () => {
     expect(said('This document changed after')).toEqual([expect.stringMatching(/^This document/), expect.stringMatching(/^This document/)]);
   });
 
-  it('says what a hook added to the commit, and points to Undo only where Undo works', () => {
+  it('names a document saved while it was committed, and points to Undo only where Undo works', () => {
     const recheck = stalePage();
-    const press = { commit: 'c'.repeat(40), rows: [{ key: 'capability:schema', path: 'capabilities/schema.md' }], names: ['schema'], rewritten: [], diskDiffers: ['schema'], alsoCommitted: ['src/a.ts', 'src/b.ts', 'src/c.ts', 'src/d.ts', 'src/e.ts'], listed: [], scope: TIDY_GROUP, place: { groupKey: TIDY_GROUP, tier: 'tidy' as const, title: 'let chains', meta: '' } };
+    const press = { commit: 'c'.repeat(40), rows: [{ key: 'capability:schema', path: 'capabilities/schema.md' }], names: ['relations', 'schema'], rewritten: ['relations'], diskDiffers: ['schema'], listed: [], scope: TIDY_GROUP, place: { groupKey: TIDY_GROUP, tier: 'tidy' as const, title: 'let chains', meta: '' } };
     render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(recheck, { presses: { 'press-1': press } }, new Map([[SHA, FEAT], [TIDY, STYLE]]))));
     const said = screen.getAllByTestId('recheck-notice').map((line) => line.textContent);
-    expect(said).toEqual([expect.stringContaining('schema changed while Git was committing'), expect.stringContaining('src/a.ts, src/b.ts, src/c.ts and 2 more files')]);
-    expect(said[0]).not.toContain('Undo');
-    expect(said[1]).toContain('Undo does not take them back');
+    expect(said).toEqual([expect.stringContaining('relations changed while Atlas was committing'), expect.stringContaining('schema changed while Git was committing')]);
+    expect(said[0]).toContain('Undo takes that text back as well');
+    expect(said[1]).not.toContain('Undo');
+  });
+
+  it('says what is missing when Git can make neither the mark nor its Undo', () => {
+    const recheck = stalePage();
+    const hold = { reason: 'git' as const, detail: 'no name or email for commits' };
+    const place = { groupKey: TIDY_GROUP, tier: 'tidy' as const, title: 'let chains', meta: '' };
+    const press = { commit: 'c'.repeat(40), rows: [{ key: 'capability:schema', path: 'capabilities/schema.md' }], names: ['schema'], rewritten: [], diskDiffers: [], listed: [], scope: 'row:capability:schema', place };
+    const notices = { 'press-1': { kind: 'undo-held' as const, ...hold }, [TIDY_GROUP]: { kind: 'held' as const, ...hold } };
+    render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(recheck, { presses: { 'press-1': press }, notices }, new Map([[SHA, FEAT], [TIDY, STYLE]]))));
+    const said = screen.getAllByTestId('recheck-notice').map((line) => line.textContent);
+    const missing = 'Git has no name or email for your commits here';
+    expect(said.sort()).toEqual([expect.stringContaining(`Not marked. ${missing}`), expect.stringContaining(`Not undone. ${missing}`)]);
   });
 
   it('offers no Still true on a row until Git has said what is behind it', () => {

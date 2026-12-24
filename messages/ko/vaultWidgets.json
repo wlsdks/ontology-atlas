@@ -267,7 +267,6 @@
       "review": {
         "raisedHeader": "정할 것 · {count}",
         "changedHeader": "확인 후 변경됨 · {count}",
-        "changedBy": "{name} 님이 확인했고, 그 뒤에 바뀌었어요",
         "changedPlain": "확인했었고, 그 뒤에 바뀌었어요",
         "docChipRaised": "정할 것",
         "unverifiableHeader": "확인 불가 · {count}",
@@ -285,8 +284,6 @@
       "openTopology": "지도"
     },
     "outline": {
-      "unpinTooltip": "고정 해제",
-      "closeTooltip": "문서 정보 닫기",
       "edit": "편집",
       "copied": "복사됨",
       "print": "인쇄",

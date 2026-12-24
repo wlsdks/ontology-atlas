@@ -148,15 +148,6 @@ describe("useNodeDatasheetModel document link honesty", () => {
     );
   });
 
-  it("a node without `hasOwnDocument` reads as having its own document for backward compatibility", () => {
-    const selected = node("capability:legacy", ["capabilities/legacy"]);
-    const model = renderModel(selected, [selected]);
-
-    expect(textOf(model.datasheetModel?.documentAddress)).toBe(
-      "/docs/?slug=capabilities%2Flegacy&via=topology%3Acapability%3Alegacy",
-    );
-  });
-
   it("same-node baseline survives a null reselect, while a new node starts a new baseline", () => {
     const alpha = node("capability:alpha", ["capabilities/alpha"]);
     const beta = node("capability:beta", ["capabilities/beta"]);

@@ -1,5 +1,6 @@
 #[cfg(test)]
 pub(crate) mod another_writer;
+pub(crate) mod asked_vault;
 pub(crate) mod create;
 pub(crate) mod document_answers;
 pub(crate) mod edit;
@@ -12,7 +13,9 @@ pub(crate) mod library_collections;
 pub(crate) mod location;
 pub(crate) mod map_analysis_record;
 pub(crate) mod note_texts;
+pub(crate) mod operations;
 pub(crate) mod read;
+pub(crate) mod reads;
 pub(crate) mod recorded_unknowns;
 mod remove_entry;
 pub(crate) mod save_over;

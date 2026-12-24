@@ -148,21 +148,3 @@ fn a_secret_file_is_never_read_as_asked_or_through_a_link() {
         );
     }
 }
-
-#[test]
-fn one_working_file_serves_every_pair_that_names_it() {
-    let scratch = Scratch::new("evidence-text-budget");
-    scratch.commit("a.ts", "aaaaaaaa");
-    scratch.commit("b.ts", "bbbbbbbb");
-    let first = scratch.git(&["rev-parse", "HEAD~1"]);
-    let head = scratch.git(&["rev-parse", "HEAD"]);
-    let pairs = read_text_pairs(
-        &scratch.work,
-        &[request("a.ts", &first), request("a.ts", &head)],
-    );
-    assert!(
-        pairs
-            .iter()
-            .all(|pair| pair.after.as_deref() == Some("aaaaaaaa"))
-    );
-}

@@ -6,10 +6,12 @@ pub(crate) mod app_log;
 pub(crate) mod deep_link;
 #[cfg(target_os = "macos")]
 pub(crate) mod open_file_limit;
+pub(crate) mod open_in_editor;
 pub(crate) mod own_pages;
 pub(crate) mod quit;
 pub(crate) mod save_text_file;
 pub(crate) mod title_bar;
+pub(crate) mod trash;
 #[cfg(target_os = "macos")]
 pub(crate) mod tray;
 pub(crate) mod window;
@@ -260,6 +262,12 @@ mod tests {
         ] {
             assert!(!super::is_openable_url(bad), "{bad:?} would be opened");
         }
+        // The command asks. A path no computer has, so that one which stops asking opens nothing.
+        let nowhere = "/ko/topology/";
+        assert_eq!(
+            super::open_external_url(nowhere.into()),
+            Err(format!("refused-scheme:{nowhere}"))
+        );
     }
 
     /// Reveal calls the opener crate from Rust only. Registering the plugin or granting an

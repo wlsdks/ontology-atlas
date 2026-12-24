@@ -56,7 +56,7 @@ export function McpTab({
   /** The entry Connect writes or a copy hands over; null until the app's server is found. */
   configTextOf: (client: AgentClientId) => string | null;
   /** The folder an agent is started in to reach this one. */
-  startFolder: string;
+  startFolder: string | null;
   /** The entry `.mcp.json` holds now. */
   entryOnDisk: EntryOnDisk | null;
 }) {

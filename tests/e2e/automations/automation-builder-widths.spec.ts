@@ -46,6 +46,15 @@ test.describe("the automation builder's widths", () => {
       expect(new Set(blocks.map((block) => Math.round(block.height))).size, "the three blocks share one height").toBe(1);
       await expect(page.locator('[role="dialog"]')).toHaveCount(0);
 
+      await page.getByTestId("automation-block-when").click();
+      await page.getByTestId("automation-cadence-unit").getByRole("radio").last().click();
+      for (const control of ["automation-cadence-unit", "automation-cadence-day"]) {
+        const shares = await page.getByTestId(control).evaluate((group) =>
+          [...group.querySelectorAll('[role="radio"]')].map((radio) => radio.getBoundingClientRect().width / group.getBoundingClientRect().width));
+        expect(Math.max(...shares) - Math.min(...shares), `${control}: its options share the width evenly`).toBeLessThan(0.01);
+        expect(shares.reduce((sum, share) => sum + share, 0), `${control}: its options fill the width`).toBeGreaterThan(0.9);
+      }
+
       await page.getByTestId("automation-block-then").click();
       await page.getByTestId("automation-pick-markAccurate").click();
       await capture(page, testInfo, `${width}-invalid`);

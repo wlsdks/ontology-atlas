@@ -298,10 +298,9 @@ describe('release wiring', () => {
   });
 
   it('builds the bundle after the updater manifest, which splits architectures by folder', () => {
-    assert.ok(
-      WORKFLOW.indexOf('Build updater manifest') < WORKFLOW.indexOf('Build the MCP ecosystem bundle'),
-      'the manifest builder must not see release-assets/mcp/',
-    );
+    const manifest = WORKFLOW.indexOf('Build updater manifest');
+    assert.ok(manifest >= 0, 'the updater manifest step was not found');
+    assert.ok(manifest < WORKFLOW.indexOf('Build the MCP ecosystem bundle'), 'the manifest builder must not see release-assets/mcp/');
   });
 
   it('names the artifact the registry entry expects', () => {

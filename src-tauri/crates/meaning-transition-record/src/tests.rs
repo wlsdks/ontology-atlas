@@ -141,25 +141,44 @@ fn every_record_the_typescript_wrote_reads_back_as_it_read_it() {
     }
 }
 
-fn basic() -> (Json, String) {
-    let goldens = goldens();
-    let case = list(&goldens, "cases")
+fn case(name: &str) -> Json {
+    list(&goldens(), "cases")
         .iter()
-        .find(|case| text(case, "name") == "basic")
-        .expect("the basic case")
-        .clone();
+        .find(|case| text(case, "name") == name)
+        .expect("the case")
+        .clone()
+}
+
+fn basic() -> (Json, String) {
+    let case = case("basic");
     let markdown = text(&case, "markdown").to_string();
     (case.get("input").expect("an input").clone(), markdown)
 }
 
 fn terminal(name: &str) -> Object {
-    let goldens = goldens();
-    let case = list(&goldens, "cases")
-        .iter()
-        .find(|case| text(case, "name") == name)
-        .expect("the case")
-        .clone();
-    parse(text(&case, "markdown")).expect("parses")
+    parse(text(&case(name), "markdown")).expect("parses")
+}
+
+/// The record with the value at `path` replaced and every other byte kept.
+fn changed(record: &Object, path: &[&str], value: Json) -> Object {
+    let (key, below) = path.split_first().expect("a path");
+    let value = if below.is_empty() {
+        value
+    } else {
+        let inner = record.get(key).and_then(Json::as_object);
+        Json::Object(changed(inner.expect("an object"), below, value))
+    };
+    let mut record = record.clone();
+    record.set(*key, value);
+    record
+}
+
+/// The record under a digest that holds for what it now says, as a forger would seal it.
+fn resealed(mut record: Object) -> Object {
+    let content = Json::Object(record.without("recordDigest"));
+    let digest = text_digest(&stringify(&stable(&content)));
+    record.set("recordDigest", Json::String(digest));
+    record
 }
 
 #[test]
@@ -205,48 +224,54 @@ fn verify_gives_the_markdown_of_a_record_whose_digests_hold() {
 }
 
 #[test]
-fn a_forged_row_manifest_fails_even_under_a_recomputed_record_digest() {
-    let (_, markdown) = basic();
-    let mut record = parse(&markdown).expect("parses");
-    let mut proposal = record
-        .get("proposal")
-        .and_then(Json::as_object)
-        .expect("p")
-        .clone();
-    proposal.set(
-        "rowManifestDigest",
-        Json::text(&format!("sha256:{}", "a".repeat(64))),
-    );
-    record.set("proposal", Json::Object(proposal));
-    let digest = text_digest(&stringify(&stable(&Json::Object(
-        record.without("recordDigest"),
-    ))));
-    record.set("recordDigest", Json::String(digest));
-    assert!(!verifies(&record));
+fn a_forged_record_fails_even_under_a_recomputed_record_digest() {
+    let failed = terminal("terminal-partial-failed");
+    assert!(verifies(&resealed(failed.clone())));
+    let another_digest = Json::text(&format!("sha256:{}", "a".repeat(64)));
+    for (part, value) in [
+        (&["proposal", "rowManifestDigest"][..], another_digest),
+        (&["outcome"], Json::text("accepted_complete")),
+    ] {
+        let forged = resealed(changed(&failed, part, value));
+        assert!(!verifies(&forged), "{part:?} was forged unseen");
+    }
 }
 
 #[test]
 fn parse_with_the_next_record_checks_the_link() {
-    let (_, decision) = basic();
+    let after = |decision: &str, next: &Object| {
+        let next = stringify(&Json::Object(next.clone()));
+        parse_text(text(&case(decision), "markdown"), Some(&next)).map(|_| ())
+    };
     let next = terminal("terminal-complete");
-    let next_text = stringify(&Json::Object(next.clone()));
-    assert!(parse_text(&decision, Some(&next_text)).is_ok());
+    assert_eq!(after("basic", &next), Ok(()));
+    let another_id = "819f2753-2f91-4e2a-8638-b69051965d3b";
+    let another_digest = format!("sha256:{}", "f".repeat(64));
+    for (part, value) in [
+        (&["previous", "eventId"][..], another_id),
+        (&["previous", "createdAt"], "2026-09-14T08:00:02.000Z"),
+        (&["previous", "recordDigest"], another_digest.as_str()),
+        (&["task", "label"], "Changed"),
+        (&["proposal", "operation"], "create_concept"),
+        (&["meaningDecision", "rationale"], "Changed"),
+        (&["reviewEvidence", "source", "revision"], "another"),
+        (&["acpCorrelation", "sessionId"], "another session"),
+    ] {
+        assert_eq!(
+            after("basic", &changed(&next, part, Json::text(value))),
+            Err(RecordError::ChainBroken),
+            "{part:?}"
+        );
+    }
 
-    let mut moved = next;
-    let mut task = moved
-        .get("task")
-        .and_then(Json::as_object)
-        .expect("task")
-        .clone();
-    task.set("label", Json::text("Changed"));
-    moved.set("task", Json::Object(task));
+    // With no review to repeat the identity, only the link compares it.
+    let next = terminal("review-unavailable-terminal");
+    assert_eq!(after("review-unavailable", &next), Ok(()));
     assert_eq!(
-        parse_text(&decision, Some(&stringify(&Json::Object(moved)))).map(|_| ()),
-        Err(RecordError::ChainBroken)
-    );
-    let unrelated = terminal("hangul-keys");
-    assert_eq!(
-        parse_text(&decision, Some(&stringify(&Json::Object(unrelated)))).map(|_| ()),
+        after(
+            "review-unavailable",
+            &changed(&next, &["identity", "userEventId"], Json::text("another"))
+        ),
         Err(RecordError::ChainBroken)
     );
 }

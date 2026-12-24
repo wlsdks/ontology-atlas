@@ -556,11 +556,13 @@ export function AcpChatPanelBody({
   // exists only for an ontology write, which Running never answers. A turn the keeper would end at
   // the answer, its screen being gone, is answered only there.
   const answerableAway = turnRunsAway(parksTurns, { readOnly: activeTurnReadOnly, outlives: activeTurnOutlivesScreen });
+  const writeCheck = pendingHeld && judgeWrite ? judgeWrite(pendingHeld.request) : null;
   const runningAnswer = !pending ? null : !answerableAway ? { kind: 'openThere' as const } : runningAnswerOf(pending, vaultRoot, isAllowOnceDisabled({
     hasAllowOnceOption: pending.request.options.some((option) => option.kind === 'allow_once'),
     acceptingMeaning: false,
     reviewStatus: taskMeaningReview.status,
     executionBlocked: taskMeaningReview.executionBlocked,
+    pageChecking: writeCheck?.state === 'checking',
   }));
   usePublishChatWait(pending && askSummary ? {
     key: chatWaitKeyOf(pending.request, sessionId),
@@ -932,7 +934,7 @@ export function AcpChatPanelBody({
         }}
         setDeferredPermission={setDeferredPermission}
         taskReview={taskMeaningReview}
-        judgeWrite={judgeWrite}
+        writeCheck={writeCheck}
         previewRequestKey={previewRequestKey}
         activePreviewIndex={activePreviewIndex}
         onActiveItemChange={(requestKey, itemIndex) => setPreviewSelection({ requestKey, itemIndex })}

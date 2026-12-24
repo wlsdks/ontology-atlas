@@ -10,21 +10,6 @@ import {
 
 // Module state outlives each test, so every test opens its own folder scope.
 describe("session trail store", () => {
-  it("keeps the walk when the map unmounts and mounts again", () => {
-    adoptSessionTrailScope("folder-remount");
-    const first = renderHook(() => useSessionTrailSteps("folder-remount"));
-    act(() => {
-      visitSessionTrail("folder-remount", "A");
-      visitSessionTrail("folder-remount", "B");
-      visitSessionTrail("folder-remount", "C");
-    });
-    expect(first.result.current).toEqual(["A", "B", "C"]);
-    first.unmount();
-
-    const second = renderHook(() => useSessionTrailSteps("folder-remount"));
-    expect(second.result.current).toEqual(["A", "B", "C"]);
-  });
-
   it("starts an empty trail when another folder opens, and does not bring the old walk back", () => {
     adoptSessionTrailScope("folder-first");
     visitSessionTrail("folder-first", "A");

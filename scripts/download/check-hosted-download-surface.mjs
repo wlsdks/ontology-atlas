@@ -11,7 +11,7 @@ import { validateHostedUpdaterManifest } from "./stage-hosted-updater-manifest.m
 // The expected copy is read from the shipped message catalog, not duplicated: a hand-copied string
 // list drifts and reddens the gate while the site is fine.
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const koDownloadCopy = JSON.parse(
+const shippedCopy = JSON.parse(
   fs.readFileSync(path.join(REPO_ROOT, "messages", "ko", "download.json"), "utf8"),
 );
 
@@ -225,7 +225,7 @@ function sitemapEntryFor(entries, urlPath) {
   return entry;
 }
 
-export async function evaluateHostedSurface({ baseUrl, timeoutMs = DEFAULT_TIMEOUT_MS }) {
+export async function evaluateHostedSurface({ baseUrl, timeoutMs = DEFAULT_TIMEOUT_MS, koDownloadCopy = shippedCopy }) {
   const rootPath = "/ko/";
   const overviewPath = "/ko/overview/";
   const downloadPath = "/ko/download/";

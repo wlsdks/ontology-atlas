@@ -29,4 +29,4 @@ Accounts differ when a relation that takes one answer has more than one distinct
 
 ## Uncertainty
 - Run once to the end in the installed app with a real agent, on seven planted Korean sources: no shell command and no approval card, 55 documents, nothing set aside, a ruling written and shown, the brief and the report drawn from the result. The sixth sealed run, outside the app, wrote 197 claims of which 47 are facts. No run has read real material, and whether an engineer keeps the facts an agent writes is not known.
-- Do shell commands and agents outside ACP need a judge of their own?
+- Atlas checks an agent's file writes in its own conversations. A shell command, or an agent working outside the app, can change these documents unchecked: a bad claim shows when the folder is next read, and a changed ruling only in Git. Should Atlas stop such changes to organization documents, or only report them afterwards?

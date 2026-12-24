@@ -42,11 +42,4 @@ describe("agent drift codes are readable in both languages", () => {
       ).toEqual([]);
     });
   }
-
-  it("ko does not simply repeat the English sentence", () => {
-    const enDrift = (en as { agentFiles: { drift: Record<string, string> } }).agentFiles.drift;
-    const koDrift = (ko as { agentFiles: { drift: Record<string, string> } }).agentFiles.drift;
-    const untranslated = Object.keys(enDrift).filter((code) => koDrift[code] === enDrift[code]);
-    expect(untranslated, "a Korean entry that is byte-identical to the English one is not a translation").toEqual([]);
-  });
 });

@@ -6,17 +6,18 @@
 //! reads last. The keys are those of gitattributes(5), git-hook(1),
 //! git-config(1) and git-lfs-config(5) (`crate::program_keys`).
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use crate::HardeningError;
-use crate::argv::{subcommand_at, subcommand_of};
+use crate::argv::{is_own_commit, subcommand_at, subcommand_of};
 use crate::filter_values::{ContentUse, Guard};
 use crate::late_config::setting_read_late;
 use crate::named_programs::{
     CONFIG_OUTPUT_LIMIT, ClaimedNames, End, Included, LFS, NamedPrograms, ReadRepository,
 };
 use crate::nested_repositories::{NESTED_LIMIT, Reach, programs_in_reach, reach_of};
-use crate::pre_read::{Environment, Place};
+use crate::pre_read::{Environment, Place, pre_read, read_config, read_up_to};
 use crate::replaced_filters::ReplacedFilters;
 
 /// The `-c` pairs that turn a repository's programs off.
@@ -59,6 +60,15 @@ pub(crate) fn config_overrides_for<S: AsRef<str>>(
             return Err(HardeningError::ConditionalSettings);
         }
     }
+    if is_own_commit(args) {
+        programs
+            .hooks
+            .extend(hooks_of_every_scope(&place, environment)?);
+    }
+    if subcommand_of(args) == Some("config") {
+        // It signs nothing, and its answer says how the person's own commits are made.
+        programs.signer = false;
+    }
     let content = ContentUse::of(cwd, args);
     let mut overrides = overrides_for(
         &place,
@@ -74,6 +84,29 @@ pub(crate) fn config_overrides_for<S: AsRef<str>>(
         }
     }
     Ok(overrides)
+}
+
+/// The hooks any config names for `place`, the person's own as well. Read for every such run: what a
+/// person's config says may hang on any of the files it includes.
+fn hooks_of_every_scope(
+    place: &Place,
+    environment: &Environment,
+) -> Result<BTreeSet<String>, HardeningError> {
+    const KEYS: &str = "^hook\\..*\\.(command|event)$";
+    let mut hooks = BTreeSet::new();
+    read_config(place, environment, KEYS, CONFIG_OUTPUT_LIMIT, |entry| {
+        // `-c` ends the key at the first `=`, and an argument here is text.
+        let key = std::str::from_utf8(entry.key)
+            .ok()
+            .filter(|key| !key.contains('='))
+            .ok_or(HardeningError::ProgramNameUnspeakable)?;
+        let name = key
+            .strip_prefix("hook.")
+            .and_then(|key| key.rsplit_once('.'));
+        hooks.extend(name.map(|(name, _)| name.to_string()));
+        Ok(())
+    })?;
+    Ok(hooks)
 }
 
 /// The checkout, other than the one the run starts in, where it has a `git` read the settings.
@@ -133,6 +166,25 @@ pub fn repository_network_program<S: AsRef<str>>(
         Some(files) => setting_read_late(cwd, files, &outer.programs, &environment),
         None => Ok(None),
     }
+}
+
+/// Whether commits in `cwd` are signed but one [`as_own_run`](crate::as_own_run) marks would not be:
+/// the repository's own config names a program that signs. `environment` as for
+/// [`repository_network_program`].
+pub fn own_commit_goes_unsigned(
+    cwd: &Path,
+    environment: Option<Vec<(std::ffi::OsString, std::ffi::OsString)>>,
+) -> Result<bool, HardeningError> {
+    let environment = environment.unwrap_or_else(|| std::env::vars_os().collect());
+    let place = Place::Around(cwd.to_path_buf());
+    if !ReadRepository::at(&place, &environment)?.programs.signer {
+        return Ok(false);
+    }
+    let is_signed = ["config", "--type=bool", "--get", "commit.gpgSign"];
+    let answer = pre_read(&place, &environment, &is_signed, |stdout| {
+        read_up_to(stdout, CONFIG_OUTPUT_LIMIT)
+    })?;
+    Ok(answer.is_some_and(|read| read.output == b"true\n"))
 }
 
 /// The overrides every verb carries in `cwd`, from this process's environment, reading the config

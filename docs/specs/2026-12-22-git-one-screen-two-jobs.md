@@ -109,11 +109,11 @@ Push no longer waits for uncommitted files. Where the repository has a `pre-push
 press that Atlas skips it. The rail's count becomes the number of changed files in the repository, "99+" at most.
 
 **Who is in this folder (1a, a slice of its own that the rest does not wait for).** Beside the branch, once: Claude Code *is working*, *is waiting for you*, or
-*is open* in this folder; a press opens Running. It speaks of **an agent Atlas can see**: the line's hint says that others may be working here too. It never says
+*is open* in this folder; a press opens Monitor, not one session in it. It speaks of **an agent Atlas can see**: the line's hint says that others may be working here too. It never says
 that the agent made these changes: Atlas knows the folder a session was **started** in, not who wrote a line or where the agent went since. None seen, switched
 off or failed: nothing stands there, never "no agent", and the bar is whole without it. No *last seen*: Atlas keeps no past sessions.
 
-It is the list Running and Needs you read, under their switch, and it runs for Git only while Git is visible. The owner allowed it on 2026-12-22 (record D3).
+It is the list Monitor and Needs you read, under their switch, and it runs for Git only while Git is visible. The owner allowed it on 2026-12-22 (record D3).
 The read behind it also touches the sessions' own files, as it does for those screens; Rust cuts the answer, and **only a session's state and folder reach this
 page**. The sentence in Settings and the rule change in the same slice. Codex needs another read, and a session's name more of this one; the owner was asked
 about neither, so both wait for landing 2 and their own record.
@@ -252,7 +252,7 @@ It asks first (`019004eb`). *Changed* means the last commit has the file; *new* 
   only while the file is as the act left it, or when no file stands there; if it changed since, nothing is written, and *Copy the kept text* gives the held
   text. A withheld file's text is not copied: the sentence says to move the newer file away and press Put back again. The same holds for what an aborted merge
   keeps.
-- **A new file** goes to the system's Trash, never deleted. If the Trash refuses, the file stays and the row says so. macOS first; elsewhere *Show in folder*.
+- **A new file** goes to the system's Trash, never deleted, one with a secret name too: it is moved, not copied. If the Trash refuses, the file stays and the row says so. macOS first; elsewhere *Show in folder*.
 - **A rename** is both: the old name comes back, the new file goes to the Trash.
 - **A file whose staged text differs from the one on disk** is refused, whatever it is, as U refuses it for documents: one of the two texts would go.
 - **Restore uses the same store from 1b**, when the Ontology tab brings it. Until then today's Restore keeps today's sentence, which is true of it.
@@ -477,7 +477,7 @@ Website, every row: `Out of scope — the website opens no folder; it shows toda
 | State | Web | macOS app: what is seen · what can be done |
 |---|---|---|
 | No folder | Out of scope — as above | `door.*` · Open a repository |
-| Git missing; not a repository; bare | Out of scope — as above | today's stages; bare: `stage.bare` · install; Start Git; open another |
+| Git missing; not a repository; bare | Out of scope — as above | today's stages; bare, or a `.git` folder: `gitData.*` · install; Start Git; Pick a folder |
 | Reading; read failed, with an earlier answer or none | Out of scope — as above | frame at once, quiet rows; the last answer dimmed with its time; `files.readFailed`, never *nothing to commit* · Read again |
 | Another Git holds the lock: under 10 s; longer, or on arrival; over 10 minutes | Out of scope — as above | the rows and ticks as they were; the rows as read, and `files.gitBusy`; the same, and `files.lockLeft` · read on; Atlas reads again |
 | Nothing changed | Out of scope — as above | `calm.clean`, commits directly under it · sync, read commits |
@@ -489,7 +489,7 @@ Website, every row: `Out of scope — the website opens no folder; it shows toda
 | Partly staged; staged unticked | Out of scope — as above | `files.partlyStaged`; `files.staged` · tick for the whole file, or commit the part in a terminal |
 | Cannot be ticked: removed from Git but on disk, a repository of its own, a replaced filter, a name Git refuses | Out of scope — as above | the *Changed files* table · commit it in a terminal |
 | Some files left out | Out of scope — as above | `files.showLeftOut` · only those; Show all |
-| An agent in this folder; none seen, off, or failed | Out of scope — as above | `agent.*` beside the branch; nothing · Open Running |
+| An agent in this folder; none seen, off, or failed | Out of scope — as above | `agent.*` beside the branch; nothing · Open Monitor |
 | Secret, binary, image, large, submodule, LFS, link | Out of scope — as above | the *Changed files* table · as there |
 | No name or email; the settings file is a link or lies elsewhere | Out of scope — as above | `identity.missing` and two fields, Commit waits; `identity.settingsElsewhere`, nothing written |
 | Hooks running | Out of scope — as above | `commit.hooks` with the time · Stop; the rest can be read |
@@ -528,9 +528,9 @@ code: `secret`, `commitRefused.*`, `confirmButton`, `pushOptIn`, `track.*`, `bar
 | `tabs.repository`, `tabs.ontology`, `tabs.documents` | tabs | Repository · Ontology · Documents |
 | `files.tickAll`, `files.showLeftOut`, `files.showAll` | over the list | Select all · Show {count} {file/files} not included · Show all |
 | `files.showLines`, `files.showFirst`; `files.capped` | a folded file; after the press, when it holds more | Show {count} changed lines · Show the first {shown} of {total} changed lines · Only the first {shown} of {total} changed lines are shown. |
-| `agent.working`, `agent.waiting`, `agent.open`, `agent.several` | beside the branch | {agent} is working in this folder · {agent} is waiting for you in this folder · {agent} is open in this folder · {count} agent sessions in this folder |
+| `agent.working`, `agent.waiting`, `agent.open`, `agent.several`, `agent.severalWaiting` | beside the branch | {agent} is working here · {agent} is waiting for you · {agent} is open here · {count} agent sessions here · {count} agent sessions, {waiting} waiting for you |
 | `agent.hint` | its hint | Atlas sees Claude Code sessions started in this folder. Others may be working here too. |
-| `workStatus.sessions.status` | Settings, corrected; its first and last sentences stay | While Running, Needs you or Git is open it runs {command} every 10 seconds, … |
+| `workStatus.sessions.status` | Settings, corrected; its first and last sentences stay | While Monitor, Needs you or Git is open it runs {command} every 10 seconds, … |
 | `files.commit`, `files.newSince` | button; row | Commit {count} {file/files} · New while you were choosing |
 | `files.changedSince`, `files.changedSinceBody` | row; the file's heading | Read again first · This file changed after it was shown. Read it again to commit. |
 | `commit.subjectNeeded` | under the subject field | Enter a commit subject |
@@ -575,7 +575,8 @@ code: `secret`, `commitRefused.*`, `confirmButton`, `pushOptIn`, `track.*`, `bar
 | `identity.line`, `identity.missing`, `identity.scope`, `identity.set` | form; before the press in 1a; its button | As {name} · {email} · Enter the name and email for your commits · Terminals and agents use them here too. Earlier commits stay as they are. · Set for this repository |
 | `identity.settingsElsewhere` | in place of the result | Nothing was written. This repository's settings file is outside it: {path} |
 | `identity.unsigned` | form | The signing key comes from another setting. The host may show this commit as unverified. |
-| `stage.open`, `stage.bare` | Git without a folder; bare repository | Open a repository · This repository has no files checked out. Open a folder that has a working copy. |
+| `stage.open` | Git without a folder | Open a repository |
+| `gitData.title`, `gitData.body` | a bare repository, or a `.git` folder | This folder holds Git's data, not your files · Open the folder you work in instead, such as a clone of this repository. |
 | `door.openedForGit`, `door.makeMap`, `door.openMap`, `door.openForGit` | once after a pick; folder menu | Opened for Git · Make a map · Open its map · Open for Git only |
 
 ## Edge cases
@@ -669,7 +670,7 @@ Paths are under `src-tauri/src/git/`.
    | *Open the file in your editor* for an executable script, a link, a path through a linked folder, a file Git does not list | the script opens as text and does not run; the others are refused |
    | a conflicting image of 9 MB; one with a secret name | no picture in the payload; for the second no size either |
    | a file whose filter Atlas replaced | refused by commit, Discard, Stash and Switch |
-   | a Claude Code session working, waiting, replied, ended; one with a name and steps; the switch off; Git hidden; Git, Running and Needs you all asking | the matching word, then none; the payload holds a state and a folder only; no program is started when off or hidden; one read in 10 s for all three |
+   | a Claude Code session working, waiting, replied, ended; one with a name and steps; the switch off; Git hidden; Git, Monitor and Needs you all asking | the matching word, then none; the payload holds a state and a folder only; no program is started when off or hidden; one read in 10 s for all three |
    | a `pre-push` hook that writes a marker; none | the line stands before the press, and no marker appears; no line |
 5. **The name on the commit (1a), and 5,000 files (1a).** With no email Commit waits. After choosing, a plain `git commit` by another program, in the main folder,
    a linked worktree and after a move, carries it; `~/.gitconfig` is byte-identical. Undo returns the values while a line added meanwhile stays. With one global
@@ -758,3 +759,12 @@ None.
   itself, so `/git` looks as it did, and accounts. The controls and tokens it needs were built and taken out again, since nothing wore them: revert
   `b73f476c65` to have them back. No page calls the four new reads yet (`git_passages`, `git_incoming`, `git_text_at`, `git_text_before`). The next builder
   starts with slices 1 and 3; if the screen is given up, those reads go with it.
+- 2026-12-22, the owner said to go on: **building began again** on `integration/git-one-screen-2026-12-22`, with slices 1, 3 and 7 first. Ruled by the lead
+  while building: a new file with a secret name goes to the Trash like any new one, since it is moved and not copied, and losing the only copy of an `.env`
+  is the worse harm; *a secret name never goes there* speaks of a changed text Atlas would copy. Slice 5.
+- 2026-12-23, ruled by the lead: a press on the agent line opens Monitor itself, not one session there, since only a session's state and worktree reach Git.
+  Its words are shorter, so the branch name keeps more of its own, and with several sessions they say how many wait.
+- 2026-12-23, as built: the words of every state were read once in the built page and changed in four languages; `messages/*/atlasGit.json` is their
+  source, not the table above. A stopped merge says how to settle a text, what goes into which branch and what is left. Discard does not wait in a bisect.
+- 2026-12-23, after trying a bare repository in the app: *Initialize* made a second, empty repository inside it, and everybody who had it as a remote reached
+  that one. Atlas now makes none in Git's own data, and `gitData.*` stands there in place of `stage.bare`, whose words were not true of a `.git` folder.

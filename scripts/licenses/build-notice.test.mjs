@@ -70,6 +70,12 @@ describe("buildOutputs", () => {
     assert.match(output, /## npm packages \(2\)/);
   });
 
+  it("names every MPL-2.0 crate of the inventory in the paragraph on their source", () => {
+    const rustCrates = [pkg("selectors", "MPL-2.0"), pkg("serde", "MIT OR Apache-2.0"), pkg("colored", "MPL-2.0")];
+    const [prose] = buildNotice({ rustCrates, npmPackages: [], adapted: [] }).split(INVENTORY_MARKER);
+    assert.match(prose, /licensed under MPL-2\.0:\n`colored`, `selectors`\.\n/);
+  });
+
   it("lists adapted code with its source, license and holder", () => {
     const adapted = [{ path: "src/a.ts", url: "https://example.com/a", license: "MIT", holder: "Example Holder", licenseText: "Copyright (c) Example Holder\n\nPermission is hereby granted" }];
     const outputs = buildOutputs({ ...trees, adapted });
@@ -124,12 +130,6 @@ describe("NOTICE.md content", () => {
     for (const text of [NOTICE, LICENSES]) {
       assert.match(text, /SIL OPEN FONT LICENSE Version 1\.1/);
       assert.match(text, /Reserved Font Name/);
-    }
-  });
-
-  it("names every MPL-2.0 crate rather than burying them in the inventory", () => {
-    for (const crate of ["cssparser", "cssparser-macros", "dtoa-short", "option-ext", "selectors"]) {
-      assert.ok(NOTICE.includes(`\`${crate}\``), `MPL-2.0 crate ${crate} is not named in the prose`);
     }
   });
 

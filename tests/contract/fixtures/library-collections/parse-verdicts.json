@@ -115,24 +115,6 @@
       ]
     }
   },
-  "missing file": {
-    "status": "missing",
-    "value": {
-      "schema": "ontology-atlas/library-collections/v1",
-      "folders": [],
-      "items": []
-    }
-  },
-  "malformed JSON": {
-    "status": "corrupt",
-    "raw": "{oops",
-    "reason": "The collection file is not valid JSON."
-  },
-  "unsupported schema": {
-    "status": "unsupported",
-    "raw": "{\"schema\":\"ontology-atlas/library-collections/v2\",\"folders\":[],\"items\":[]}",
-    "reason": "The collection file uses an unsupported schema version."
-  },
   "constellation without timestamps": {
     "status": "corrupt",
     "raw": "{\"schema\":\"ontology-atlas/library-collections/v1\",\"folders\":[{\"id\":\"11111111-1111-4111-8111-111111111111\",\"name\":\"Bad\",\"parentId\":null,\"order\":0,\"presentation\":\"constellation\"}],\"items\":[]}",

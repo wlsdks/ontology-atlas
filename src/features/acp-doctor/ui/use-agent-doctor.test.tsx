@@ -240,13 +240,8 @@ describe('completion that survives unmount', () => {
     });
     await screen.findByTestId('agent-doctor-progress');
 
-    release(done);
-    await waitFor(() =>
-      expect(screen.getByTestId('agent-doctor-progress')).toHaveAttribute(
-        'data-stage',
-        'installing',
-      ),
-    );
+    await act(async () => release(done));
+    expect(screen.getByTestId('agent-doctor-progress')).toHaveAttribute('data-stage', 'installing');
   });
 
   const words = ko.acpChat.doctor;

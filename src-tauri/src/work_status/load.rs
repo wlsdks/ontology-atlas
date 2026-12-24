@@ -1,23 +1,14 @@
-//! Load: how much memory and CPU each session's command tree uses, summed by tool, and how busy this
-//! Mac's memory, CPU and GPU are and how much work waits for its cores. One sample is one process
-//! listing, for each process one read of its usage and one of the TCP ports it listens on, a program
-//! path for those outside or listening, and four reads for the Mac; the working folder is asked once
-//! for a program that listens and for the agent it runs for, and again for a server that may be
-//! stopped and its session. The last two samples with those folders and the offers of a stop are
-//! kept, in memory, until ten seconds after the last ask. Of a Node.js or Python program that listens
-//! one more read, once in its life, takes the name of its script (`script_name`); no other argument
-//! is looked at, open files are never read, and no path reaches the page; a session's figure goes only to a pid the page sent.
+//! What this computer spends, as the page is told it: how much memory and CPU each session's command
+//! tree uses, summed by tool, who listens on which port, and how busy memory, CPU and GPU are.
+//!
+//! `machine-facts` reads it and knows only processes. Here one reading of it is joined with what one
+//! ask knows: the granted repository's worktrees, the sessions the page shows and Atlas's own. The
+//! join reads nothing, so it is made anew for each ask, and whatever names a folder, a session or a
+//! stop is made in it. No path reaches the page, and a session's figure goes only to a pid it sent.
+//!
 //! For a session whose step start the page sends, the cores of the programs that step started
 //! are summed apart, the agent programs left out (`236a2b21`): a hung agent's spinner and a dev
 //! server from before the step never look like work.
-
-#![cfg_attr(
-    not(target_os = "macos"),
-    allow(
-        dead_code,
-        reason = "only macOS samples, so the sampler's half is unused elsewhere"
-    )
-)]
 
 pub(super) mod attribute;
 #[cfg(test)]
@@ -25,58 +16,47 @@ pub(super) mod fake_mac;
 mod folders;
 pub(super) mod holder;
 pub(super) mod offers;
-mod once_per_life;
 pub(super) mod ports;
 pub(super) mod programs;
-mod script_name;
-pub(super) mod source;
-mod spent;
+pub(super) mod script_name;
 #[cfg(all(test, target_os = "macos"))]
 pub(super) mod stand_ins;
 #[cfg(test)]
 mod tests;
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use atlas_contract::Reading;
+use machine_calls::resources;
+use machine_facts::{Load, ProcessFacts, ProcessLoad, self_and_ancestors};
 use serde::{Serialize, Serializer};
 
-use attribute::{Measured, SessionLoad, ToolGroup, by_session, group_for};
-use folders::{FolderNames, Folders};
+use attribute::{Measured, SessionLoad, ToolGroup, by_session};
+use folders::FolderNames;
 use holder::{Holder, holder_of};
 use offers::Offers;
-use ports::{PortRow, Scripts, ServerFacts, port_rows, servers};
-use programs::{OutsidePrograms, is_an_apps_own, is_macos_own, outside_programs, program_name};
-use source::{CpuTicks, LoadSource, Pressure, Usage};
-use spent::Totals;
+use ports::{PortRow, ServerFacts, port_rows, servers};
+use programs::{OutsidePrograms, outside_programs};
 
-#[cfg(target_os = "macos")]
-use super::lease::Lease;
-use super::process_signal::{StopTarget, Surroundings};
-use super::switch::Switch;
-use machine_facts::{Listing, ProcessFacts, self_and_ancestors};
+use super::process_signal::Surroundings;
 
-/// The page asks every 5 s; an ask sooner than this answers from the last sample.
-const SAMPLE_GAP: Duration = Duration::from_secs(4);
-/// A previous sample older than this (Work status was hidden) makes no CPU rate.
-const RATE_LAPSE: Duration = Duration::from_secs(15);
-/// The samples and the offers leave memory this long after the last ask.
-#[cfg(target_os = "macos")]
-const KEPT_AFTER_LAST_ASK: Duration = Duration::from_secs(10);
 /// Session pids one ask may send; the page shows far fewer, and the rest are dropped.
 const MAX_SESSION_PIDS: usize = 64;
 /// A program counts for a step when it started no earlier than this before the step's record:
 /// the record is written as the command starts, and a start is told in whole seconds.
 const STEP_SLACK_MS: i64 = 2_000;
 
-/// What the page asks one sample about, beside the worktrees.
+/// What one ask knows, which the reading does not.
 #[derive(Clone, Copy)]
 pub(crate) struct Asked<'a> {
-    /// The granted repository the sample and its offers belong to.
+    /// The granted repository the offers belong to.
     pub(crate) root: &'a Path,
+    /// Those Git lists of it.
+    pub(crate) worktrees: &'a [(PathBuf, String)],
+    /// The person's home folder, only so it is never named.
+    pub(crate) home: Option<&'a Path>,
     /// Atlas's own agent sessions.
     pub(crate) acp_pids: &'a [u32],
     /// The sessions the page shows.
@@ -88,9 +68,15 @@ pub(crate) struct Asked<'a> {
 
 #[cfg(test)]
 impl<'a> Asked<'a> {
-    pub(crate) fn new(acp_pids: &'a [u32], session_pids: &'a [u32]) -> Self {
+    pub(crate) fn new(
+        worktrees: &'a [(PathBuf, String)],
+        acp_pids: &'a [u32],
+        session_pids: &'a [u32],
+    ) -> Self {
         Self {
             root: Path::new("/repo"),
+            worktrees,
+            home: Some(Path::new(fake_mac::HOME)),
             acp_pids,
             session_pids,
             step_starts_ms: None,
@@ -105,6 +91,26 @@ pub(crate) enum LoadStatus {
     Read,
     /// A read macOS refused: this sample has no numbers, and the last good ones are not current.
     Failed,
+}
+
+/// macOS's own reading of memory pressure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "MemoryPressure"))]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum Pressure {
+    Normal,
+    Warning,
+    Critical,
+}
+
+impl From<resources::Pressure> for Pressure {
+    fn from(level: resources::Pressure) -> Self {
+        match level {
+            resources::Pressure::Normal => Self::Normal,
+            resources::Pressure::Warning => Self::Warning,
+            resources::Pressure::Critical => Self::Critical,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -131,10 +137,6 @@ pub(crate) struct MacLoad {
 #[cfg_attr(test, derive(ts_rs::TS), ts(untagged))]
 pub(crate) enum LoadAnswer {
     Read(Box<LoadRead>),
-    #[cfg_attr(
-        target_os = "macos",
-        allow(dead_code, reason = "only a system without a load source answers it")
-    )]
     #[cfg_attr(test, ts(as = "Reading"))]
     NoSource,
 }
@@ -163,7 +165,7 @@ pub(crate) struct LoadRead {
 }
 
 impl LoadRead {
-    fn failed() -> Self {
+    pub(super) fn failed() -> Self {
         Self {
             status: LoadStatus::Failed,
             sessions: BTreeMap::new(),
@@ -172,15 +174,6 @@ impl LoadRead {
             outside_programs: None,
         }
     }
-}
-
-/// What the next sample needs from this one: CPU totals, to make rates, and the folders
-/// and script names read.
-pub(crate) struct Sample {
-    cpu: Totals,
-    mac_cpu: CpuTicks,
-    folders: Folders,
-    scripts: Scripts,
 }
 
 /// Two decimals: the page shows cores and load to one.
@@ -211,70 +204,29 @@ fn sent_session_of(
         .map(|session| session.pid)
 }
 
-/// What one sample read of one process.
+/// One process of the reading, and who it runs for in this ask.
 struct Observed<'a> {
     fact: &'a ProcessFacts,
     holder: Holder,
-    /// `None` when it ended since the listing.
-    usage: Option<Usage>,
-    /// `None` on the first sample, or after a pause long enough to make a rate meaningless.
-    cpu_cores: Option<f64>,
-    /// `None` when the kernel did not tell them.
-    ports: Option<Vec<u16>>,
-    /// For a process outside, and for any other that listens and is not told by its kind alone.
-    name: Option<String>,
-    /// Told with `name`.
-    is_macos_own: bool,
-    /// Told with `name`.
-    is_an_apps_own: bool,
+    load: &'a ProcessLoad,
 }
 
-/// Each listed process with one read of its usage, one of its ports and, when it is named, one of
-/// its program's path; a path macOS refuses leaves the kernel's short name. O(processes × ancestor
-/// chain).
-///
-/// The oldest is read first, so a child that ends meanwhile is not in its parent's count while its
-/// own is still read.
-fn observe<'a>(
-    source: &mut impl LoadSource,
-    listing: &'a Listing,
-    by_pid: &HashMap<u32, &ProcessFacts>,
+/// O(processes × ancestor chain).
+fn observed<'a>(
+    load: &'a Load,
+    by_pid: &HashMap<u32, &'a ProcessFacts>,
     asked: Asked<'_>,
-    previous: Option<&Sample>,
-    now: Instant,
 ) -> Vec<Observed<'a>> {
     let sent: HashSet<u32> = asked.session_pids.iter().copied().collect();
-    let earlier = previous.map(|earlier| &earlier.cpu);
-    let given = earlier.map(|earlier| earlier.already_given(listing.processes.iter()));
-    let mut oldest_first: Vec<&ProcessFacts> = listing.processes.iter().collect();
-    oldest_first.sort_by_key(|fact| (fact.started_at, fact.pid));
-    oldest_first
-        .into_iter()
-        .map(|fact| {
-            let holder = holder_of(fact, by_pid, asked.acp_pids, &sent);
-            let usage = source.usage(fact.pid);
-            let ports = source.listening_ports(fact.pid);
-            let is_named = holder == Holder::Outside
-                || (ports.as_ref().is_some_and(|ports| !ports.is_empty())
-                    && !is_told_by_its_kind(group_for(&fact.name, fact.tool)));
-            let executable = is_named.then(|| source.executable(fact.pid)).flatten();
-            Observed {
+    load.processes
+        .iter()
+        .filter_map(|process| {
+            let fact = *by_pid.get(&process.pid)?;
+            Some(Observed {
                 fact,
-                holder,
-                usage,
-                cpu_cores: usage.zip(earlier).map(|(usage, earlier)| {
-                    let given = given.as_ref().and_then(|given| given.get(&fact.pid));
-                    earlier.cores_until(now, fact, usage, given.copied().unwrap_or(0))
-                }),
-                ports,
-                is_macos_own: executable.as_deref().is_some_and(is_macos_own),
-                is_an_apps_own: executable.as_deref().is_some_and(is_an_apps_own),
-                name: is_named.then(|| {
-                    executable
-                        .and_then(|path| program_name(&path))
-                        .unwrap_or_else(|| fact.name.clone())
-                }),
-            }
+                holder: holder_of(fact, by_pid, asked.acp_pids, &sent),
+                load: process,
+            })
         })
         .collect()
 }
@@ -301,7 +253,7 @@ fn measure(
         })
         .filter_map(|process| {
             let fact = process.fact;
-            let usage = process.usage?;
+            let memory_bytes = process.load.memory_bytes?;
             let session = match acp_session_of(fact, by_pid, asked.acp_pids) {
                 Some(acp) => sent.contains(&acp).then_some(acp),
                 None => sent_session_of(fact, by_pid, &sent),
@@ -312,115 +264,74 @@ fn measure(
                 tool: fact.tool,
                 name: fact.name.clone(),
                 session,
-                memory_bytes: usage.memory_bytes,
-                cpu_cores: process.cpu_cores,
+                memory_bytes,
+                cpu_cores: process.load.cores,
             })
         })
         .collect()
 }
 
-/// One sample through `source`, against the worktrees Git lists, with rates from `previous` when
-/// it is recent, for what the page `asked`, each server that may be stopped named in `offers`.
-/// `Err` when the listing or a read of the Mac's memory or CPU fails; a process that ends between
-/// the listing and its read is skipped. O(processes × ancestor chain).
-pub(crate) fn sample(
-    source: &mut impl LoadSource,
-    worktrees: &[(PathBuf, String)],
-    asked: Asked<'_>,
-    previous: Option<&Sample>,
-    offers: &mut Offers,
-    now: Instant,
-    now_epoch_seconds: i64,
-) -> Result<(LoadRead, Sample), ()> {
-    let listing = source.processes().map_err(|_| ())?;
-    let by_pid = listing.by_pid();
-    let folders_read = previous.map(|earlier| &earlier.folders);
-    let scripts_read = previous.map(|earlier| &earlier.scripts);
-    let previous =
-        previous.filter(|earlier| now.saturating_duration_since(earlier.cpu.at()) <= RATE_LAPSE);
-    let observed = observe(source, &listing, &by_pid, asked, previous, now);
-    let measured = measure(&observed, &by_pid, asked);
-    let memory = source.memory().ok_or(())?;
-    let mac_cpu = source.cpu().ok_or(())?;
-    let gpu_percent = source.gpu_percent();
-    let load_average = source.load_average();
-
+/// What `load` says to `asked`, each server that may be stopped named in `offers`.
+/// O(processes × ancestor chain).
+pub(crate) fn joined(load: &Load, asked: Asked<'_>, offers: &mut Offers, now: Instant) -> LoadRead {
+    let asked = Asked {
+        session_pids: asked
+            .session_pids
+            .get(..MAX_SESSION_PIDS)
+            .unwrap_or(asked.session_pids),
+        ..asked
+    };
+    let by_pid = load.table.listing.by_pid();
+    let observed = observed(load, &by_pid, asked);
+    let ports_of: HashMap<u32, &[u16]> = load
+        .processes
+        .iter()
+        .filter_map(|process| Some((process.pid, process.ports.as_deref()?)))
+        .collect();
     let surroundings = Surroundings {
         by_pid: &by_pid,
-        births: &listing.births,
-        worktrees,
+        births: &load.table.listing.births,
+        worktrees: asked.worktrees,
         acp_pids: asked.acp_pids,
+        atlas: load.atlas,
+        folder_of: &|pid| by_pid.get(&pid)?.folder.clone(),
+        ports_of: &|pid| Some(ports_of.get(&pid)?.to_vec()),
     };
-    let servers = servers(&observed, &by_pid, asked.acp_pids);
-    let folders = Folders::of(
-        servers.iter().flatten().flat_map(ports::Server::folders_of),
-        &listing.births,
-        folders_read,
-        |pid| source.working_folder(pid),
-    );
-    let kinds: HashMap<u32, ToolGroup> = servers
-        .iter()
-        .flatten()
-        .filter_map(ports::Server::script_of)
-        .collect();
-    let scripts = Scripts::of(
-        kinds.keys().copied(),
-        &listing.births,
-        scripts_read,
-        |pid| source.script_name(pid, *kinds.get(&pid)?),
-    );
-    let home = source.home_folder();
     let names = FolderNames {
-        worktrees,
-        home: home.as_deref(),
+        worktrees: asked.worktrees,
+        home: asked.home,
     };
-    let ports = servers.map(|servers| {
+    let ports = servers(&observed, &by_pid, asked.acp_pids).map(|servers| {
         let facts = ServerFacts {
-            folders: &folders,
-            scripts: &scripts,
+            load,
             names: &names,
         };
         port_rows(&servers, &facts, |question| {
-            let target = surroundings
-                .stop_target(source, question.pid)
-                .filter(|target| {
-                    target.session_pid == question.session_pid && target.ports == question.ports
-                })?;
+            let target = surroundings.stop_target(question.pid).filter(|target| {
+                target.session_pid == question.session_pid && target.ports == question.ports
+            })?;
             Some(offers.offer(asked.root, target, now))
         })
     });
-    let read = LoadRead {
+    let computer = load.computer;
+    LoadRead {
         status: LoadStatus::Read,
-        sessions: session_loads(&measured, asked, previous.is_some()),
+        sessions: session_loads(&measure(&observed, &by_pid, asked), asked, load.has_rates),
         mac: Some(MacLoad {
-            memory_used_bytes: memory.used_bytes,
-            memory_total_bytes: memory.total_bytes,
-            pressure: memory.pressure.unwrap_or(Pressure::Normal),
-            cpu_cores: previous
-                .and_then(|earlier| mac_cpu.cores_since(&earlier.mac_cpu))
-                .map(rounded),
-            core_count: mac_cpu.core_count,
-            gpu_percent,
-            load_average_1: load_average.map(rounded),
+            memory_used_bytes: computer.memory.used_bytes,
+            memory_total_bytes: computer.memory.total_bytes,
+            pressure: computer
+                .memory
+                .pressure
+                .map_or(Pressure::Normal, Pressure::from),
+            cpu_cores: load.busy_cores.map(rounded),
+            core_count: computer.cpu.core_count,
+            gpu_percent: computer.gpu_percent,
+            load_average_1: computer.load_average.map(rounded),
         }),
         ports,
         outside_programs: outside_programs(&observed),
-    };
-    let cpu = Totals::new(
-        now,
-        now_epoch_seconds,
-        observed.iter().map(|process| (process.fact, process.usage)),
-        previous.map(|earlier| &earlier.cpu),
-    );
-    Ok((
-        read,
-        Sample {
-            cpu,
-            mac_cpu,
-            folders,
-            scripts,
-        },
-    ))
+    }
 }
 
 /// Each sent session's load, with its step's cores when the page asked for them and `has_rates`.
@@ -464,154 +375,6 @@ fn step_cores(measured: &[Measured], pid: u32, step_start_ms: i64) -> Option<f64
         .try_fold(0.0, |total, process| Some(total + process.cpu_cores?))
 }
 
-/// Whose sample the last one is: the repository and the sessions the page sent.
-#[derive(PartialEq, Eq)]
-struct AskedFor {
-    root: PathBuf,
-    session_pids: BTreeSet<u32>,
-}
-
-#[derive(Default)]
-struct Sampler {
-    /// Only while this is on does an ask sample, whoever sends it.
-    switch: Switch,
-    asked_for: Option<AskedFor>,
-    previous: Option<Sample>,
-    last: Option<(Instant, LoadRead)>,
-    offers: Offers,
-}
-
-static SAMPLER: Mutex<Option<Sampler>> = Mutex::new(None);
-
-impl Sampler {
-    /// The load of each of the first `MAX_SESSION_PIDS` of
-    /// `session_pids` and of this Mac. Samples when `SAMPLE_GAP` has passed or another repository
-    /// or other sessions are asked about, else answers with the last sample; `None` unless load is
-    /// switched on.
-    fn answer(
-        &mut self,
-        source: &mut impl LoadSource,
-        worktrees: &[(PathBuf, String)],
-        asked: Asked<'_>,
-        now: Instant,
-        now_epoch_seconds: i64,
-    ) -> Option<LoadRead> {
-        if !self.switch.is_on() {
-            return None;
-        }
-        let asked = Asked {
-            session_pids: asked
-                .session_pids
-                .get(..MAX_SESSION_PIDS)
-                .unwrap_or(asked.session_pids),
-            ..asked
-        };
-        self.keep_only_what_belongs_to(asked);
-        if let Some((at, read)) = &self.last
-            && now.saturating_duration_since(*at) < SAMPLE_GAP
-        {
-            return Some(read.clone());
-        }
-        let read = match sample(
-            source,
-            worktrees,
-            asked,
-            self.previous.as_ref(),
-            &mut self.offers,
-            now,
-            now_epoch_seconds,
-        ) {
-            Ok((read, taken)) => {
-                self.previous = Some(taken);
-                read
-            }
-            Err(()) => LoadRead::failed(),
-        };
-        self.last = Some((now, read.clone()));
-        Some(read)
-    }
-
-    /// Another repository drops everything; other sessions drop the last answer alone, since the
-    /// CPU totals and the offers name processes and not the ask.
-    fn keep_only_what_belongs_to(&mut self, asked: Asked<'_>) {
-        let asked_for = AskedFor {
-            root: asked.root.to_path_buf(),
-            session_pids: asked.session_pids.iter().copied().collect(),
-        };
-        if self.asked_for.as_ref() == Some(&asked_for) {
-            return;
-        }
-        if self
-            .asked_for
-            .as_ref()
-            .is_some_and(|earlier| earlier.root != asked_for.root)
-        {
-            self.forget();
-        }
-        self.last = None;
-        self.asked_for = Some(asked_for);
-    }
-
-    fn switch(&mut self, on: bool) {
-        self.switch = Switch::of(on);
-        if !on {
-            self.forget();
-        }
-    }
-
-    fn forget(&mut self) {
-        self.asked_for = None;
-        self.previous = None;
-        self.last = None;
-        self.offers.clear();
-    }
-}
-
-/// What offer `id` was made from; `None` when `root` was not offered it or it is gone.
-pub(crate) fn offered(root: &Path, id: u64) -> Option<StopTarget> {
-    let guard = SAMPLER.lock().ok()?;
-    guard.as_ref()?.offers.find(root, id, Instant::now())
-}
-
-#[cfg(target_os = "macos")]
-static LEASE: Lease = Lease::new(KEPT_AFTER_LAST_ASK, forget);
-
-/// Drops the samples and the offers.
-fn forget() {
-    if let Ok(mut guard) = SAMPLER.lock()
-        && let Some(sampler) = guard.as_mut()
-    {
-        sampler.forget();
-    }
-}
-
-/// `Sampler::answer` on this Mac; `None` also while another sample runs.
-#[cfg(target_os = "macos")]
-pub(crate) fn load_read(worktrees: &[(PathBuf, String)], asked: Asked<'_>) -> Option<LoadAnswer> {
-    leased_read(&LEASE, &mut source::MacSource, worktrees, asked)
-}
-
-/// Renews `lease` before the sample, so it does not end during one, and after it, so what the sample
-/// left counts its whole time.
-#[cfg(target_os = "macos")]
-fn leased_read(
-    lease: &'static Lease,
-    source: &mut impl LoadSource,
-    worktrees: &[(PathBuf, String)],
-    asked: Asked<'_>,
-) -> Option<LoadAnswer> {
-    lease.renew();
-    let epoch_seconds =
-        ::confined_files::epoch_milliseconds(std::time::SystemTime::now()).max(0) / 1000;
-    let read = SAMPLER
-        .try_lock()
-        .ok()?
-        .get_or_insert_with(Sampler::default)
-        .answer(source, worktrees, asked, Instant::now(), epoch_seconds);
-    lease.renew();
-    read.map(|read| LoadAnswer::Read(Box::new(read)))
-}
-
 /// What a load ask on this system answers before any is made: whether it has a source at all.
 pub(crate) const fn source_reading() -> Reading {
     if cfg!(target_os = "macos") {
@@ -619,32 +382,4 @@ pub(crate) const fn source_reading() -> Reading {
     } else {
         Reading::NO_SOURCE
     }
-}
-
-/// Load is read on macOS alone.
-#[cfg(not(target_os = "macos"))]
-#[expect(
-    clippy::unnecessary_wraps,
-    reason = "macOS answers None while switched off or busy; one signature"
-)]
-pub(crate) fn load_read(_worktrees: &[(PathBuf, String)], _asked: Asked<'_>) -> Option<LoadAnswer> {
-    Some(LoadAnswer::NoSource)
-}
-
-/// Load is read now or not; "on" again changes nothing. Off waits out a sample in flight and drops
-/// every sample and offer held.
-pub(crate) fn set_reading(on: bool) {
-    let Ok(mut guard) = SAMPLER.lock() else {
-        return;
-    };
-    guard.get_or_insert_with(Sampler::default).switch(on);
-}
-
-#[cfg(test)]
-pub(crate) fn holds_a_sample() -> bool {
-    SAMPLER.lock().is_ok_and(|guard| {
-        guard
-            .as_ref()
-            .is_some_and(|sampler| sampler.previous.is_some() || sampler.last.is_some())
-    })
 }

@@ -14,7 +14,6 @@ const commits = [
 const base: TimelineInput = {
   behind: 1,
   pendingCount: 3,
-  confirming: false,
   commits,
   stretches: ["unpushed", "shared", "shared", "shared"],
   split: "tracking" as const,
@@ -56,11 +55,6 @@ describe("buildTimeline", () => {
       "day:2026-12-06",
       "shared:3",
     ]);
-  });
-
-  it("puts the composer after the changed rows while the confirm is open", () => {
-    const items = shape(buildTimeline({ ...base, confirming: true }));
-    expect(items.indexOf("composer")).toBe(items.indexOf("pending:2") + 1);
   });
 
   it("opens on history without an empty heading when nothing is edited", () => {
@@ -113,7 +107,6 @@ describe("buildTimeline with each commit's stretch read by identity", () => {
     aheadIdsCut: false,
     aheadWithoutMerges: 2,
     aheadInFolder: 1,
-    inSubfolder: true,
     commits: listed,
   });
 
@@ -130,7 +123,7 @@ describe("buildTimeline with each commit's stretch read by identity", () => {
     expect(scope.outsideFolder).toBe(1);
   });
 
-  it("names the commits outside the folder under only here, so the section counts what its station does", () => {
+  it("names the commits outside the folder under only here, so the section counts what the bar does", () => {
     const items = shape(
       buildTimeline({ ...base, pendingCount: 0, behind: 0, commits: listed, stretches: scope.stretches, outsideFolder: scope.outsideFolder }),
     );
@@ -144,10 +137,8 @@ describe("buildTimeline with each commit's stretch read by identity", () => {
     expect(items.slice(0, 3)).toEqual(["section:unpushed", "outside:2", "section:shared"]);
   });
 
-  it("names none when the count may reach outside but is not known", () => {
-    for (const outsideFolder of ["maybe", null] as const) {
-      const items = shape(buildTimeline({ ...base, pendingCount: 0, behind: 0, commits: listed, stretches: scope.stretches, outsideFolder }));
-      expect(items.some((item) => item.startsWith("outside:"))).toBe(false);
-    }
+  it("names none when the count is not known", () => {
+    const items = shape(buildTimeline({ ...base, pendingCount: 0, behind: 0, commits: listed, stretches: scope.stretches, outsideFolder: null }));
+    expect(items.some((item) => item.startsWith("outside:"))).toBe(false);
   });
 });

@@ -3,7 +3,6 @@
   "subtitle": "为你的代码、客户的组织或从空白新建一个，或打开已有的文件夹。Atlas 会把其中的文档画成地图。",
   "newTitle": "新建",
   "openShortTitle": "打开",
-  "openTitle": "打开文件夹",
   "mergedBody": "需要再看的概念和已合并的更改",
   "busy": "正在打开文件夹…",
   "errorFallback": "无法打开文件夹，请重试。",

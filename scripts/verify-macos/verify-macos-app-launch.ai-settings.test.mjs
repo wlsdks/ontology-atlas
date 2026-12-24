@@ -359,7 +359,8 @@ test("authorityOfBaseUrl matches the Rust host_of split", () => {
   assert.equal(authorityOfBaseUrl("https://runner.internal/v1"), "runner.internal");
 });
 
-test("installed-app AI settings driver walks the real settings testids", () => {
+/** That its controls exist in the app is `tests/contract/desktop/webview-probe-selectors.contract.test.ts`. */
+test("installed-app AI settings driver measures the model list and says when its address is missing", () => {
   // The probe scripts live in webview_verify/; reading only Rust would pass on an empty haystack.
   const tauriLib = [
     fs.readFileSync("src-tauri/src/webview_verify/mod.rs", "utf8"),
@@ -368,27 +369,6 @@ test("installed-app AI settings driver walks the real settings testids", () => {
       .filter((name) => name.endsWith(".js"))
       .map((name) => fs.readFileSync(`src-tauri/src/webview_verify/${name}`, "utf8")),
   ].join("\n");
-
-  for (const testId of [
-    "agents-tab-models",
-    "app-nav-rail",
-    "ai-connection-view",
-    "ai-provider-local-custom",
-    "ai-register-local-custom",
-    "ai-local-url",
-    "ai-verify-local",
-    "ai-local-verified",
-    "ai-local-failure",
-    "ai-local-model",
-    "ai-local-model-listbox",
-    "ai-local-connected",
-  ]) {
-    assert.equal(
-      tauriLib.includes(testId),
-      true,
-      `AI settings verifier should drive the shipped ${testId} control`,
-    );
-  }
 
   // Re-clicking a toggle control on every poll just opens and closes it repeatedly.
   assert.equal(tauriLib.includes("CLICK_COOLDOWN"), true);
@@ -437,28 +417,4 @@ test("browser page grace period matches the verifier script", () => {
   assert.ok(match, "ai_settings_verify.js should declare BROWSER_PAGE_GRACE_POLLS");
   assert.equal(Number(match[1]), AI_SETTINGS_BROWSER_PAGE_GRACE_POLLS);
   assert.match(source, /browserPagePolls > BROWSER_PAGE_GRACE_POLLS/);
-});
-
-test("AI settings web surface testids still exist in the shipped panel", () => {
-  // The runner rows' markers are spelled out in the runner model (`rowTestId`), so these files make
-  // up the panel.
-  const panel = [
-    "src/widgets/app-settings-menu/ui/model-connections/LocalRunnerRow.tsx",
-    "src/widgets/app-settings-menu/ui/model-connections/LocalCaption.tsx",
-    "src/widgets/app-settings-menu/model/local-runners.ts",
-  ]
-    .map((file) => fs.readFileSync(file, "utf8"))
-    .join("\n");
-  for (const testId of [
-    "ai-provider-local-custom",
-    "ai-register-local-",
-    "ai-local-url",
-    "ai-verify-local",
-    "ai-local-verified",
-    "ai-local-failure",
-    "ai-local-model",
-    "ai-local-connected",
-  ]) {
-    assert.equal(panel.includes(testId), true, `panel should keep ${testId}`);
-  }
 });

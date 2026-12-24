@@ -236,8 +236,6 @@ export interface UseTopologyLoopArgs {
    * together.
    */
   expand?: ExpandPreference;
-  /** Wheel / vertical-swipe ownership — see `wheelIntent` in `topology-pointer-types.ts`. */
-  wheelIntent?: "zoom" | "page-scroll";
   navigationSpeed?: MapNavigationSpeed;
   /** Ambient sleep delay — see `ambientSleepDelayMs` on `OntologyMap`. */
   ambientSleepDelayMs?: number;

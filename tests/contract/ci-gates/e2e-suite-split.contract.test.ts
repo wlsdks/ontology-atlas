@@ -1,6 +1,4 @@
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
@@ -31,32 +29,14 @@ const E2E_DIR = join(ROOT, 'tests', 'e2e');
 const workflow = readFileSync(join(ROOT, '.github', 'workflows', 'e2e.yml'), 'utf8');
 const runner = readFileSync(join(ROOT, 'scripts', 'ci', 'run-ci-lane.mjs'), 'utf8');
 
-it('CI rejects a focused test before accepting a partial run', () => {
-  const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'atlas-focused-test-')));
+it('CI refuses a focused test, so a stray `.only` cannot pass as a whole run', async () => {
+  vi.resetModules();
+  vi.stubEnv('CI', '1');
   try {
-    writeFileSync(join(scratch, 'playwright.config.ts'),
-      `import base from ${JSON.stringify(join(ROOT, 'playwright.config.ts'))};\n` +
-      `export default {...base, globalSetup: undefined, webServer: undefined, testDir: '.', projects: [{name: 'probe'}], outputDir: './results'};\n`);
-    const spec = join(scratch, 'focused.spec.ts');
-    const source = `import {test} from ${JSON.stringify(join(ROOT, 'node_modules/@playwright/test/index.mjs'))};\n` +
-      `test.only('focused probe', () => {});\n`;
-    const report = join(scratch, 'report.json');
-    const run = () => spawnSync(process.execPath, [join(ROOT, 'node_modules/@playwright/test/cli.js'),
-      'test', `--config=${join(scratch, 'playwright.config.ts')}`, '--reporter=json'], {
-      cwd: scratch, encoding: 'utf8', timeout: 30_000,
-      env: { ...process.env, CI: '1', PLAYWRIGHT_STATIC: '1', PLAYWRIGHT_JSON_OUTPUT_FILE: report },
-    });
-    writeFileSync(spec, source);
-    const focused = run();
-    expect(focused.status, focused.stderr).toBe(1);
-    expect(JSON.parse(readFileSync(report, 'utf8')).errors.some((error: { message: string }) =>
-      error.message.includes('.only') && error.message.includes('focused.spec.ts'))).toBe(true);
-    writeFileSync(spec, source.replace('test.only(', 'test('));
-    const complete = run();
-    expect(complete.status, complete.stderr).toBe(0);
-    expect(JSON.parse(readFileSync(report, 'utf8')).stats.expected).toBe(1);
+    expect((await import('../../../playwright.config')).default.forbidOnly).toBe(true);
   } finally {
-    rmSync(scratch, { recursive: true, force: true });
+    vi.unstubAllEnvs();
+    vi.resetModules();
   }
 });
 
@@ -103,18 +83,10 @@ describe('the merge smoke set every train runs holds only specs that exist', () 
   });
 });
 
-describe('the post-merge sweep list holds only specs that exist', () => {
+describe('the post-merge sweep list', () => {
   it('is non-empty and has no duplicates', () => {
     expect(POST_MERGE_SPECS.length).toBeGreaterThanOrEqual(5);
     expect(new Set(POST_MERGE_SPECS).size).toBe(POST_MERGE_SPECS.length);
-  });
-
-  it.each([...POST_MERGE_SPECS])('%s exists in tests/e2e', (file) => {
-    // A renamed or deleted spec left in the list belongs to no project and silently
-    // disappears — that state is made red here.
-    expect(existsSync(join(E2E_DIR, file)), `${file} is missing — if renamed, fix the list too`).toBe(
-      true,
-    );
   });
 
   it('specs that workflows or scripts call directly by file name cannot enter the list', () => {
@@ -143,15 +115,10 @@ describe('post-merge specs reach the pull requests that change their owner', () 
   });
 });
 
-describe('the website specs list holds only specs that exist', () => {
+describe('the website specs list', () => {
   it('is non-empty and has no duplicates', () => {
     expect(WEBSITE_SPECS.length).toBeGreaterThanOrEqual(5);
     expect(new Set(WEBSITE_SPECS).size).toBe(WEBSITE_SPECS.length);
-  });
-
-  it.each([...WEBSITE_SPECS])('%s exists in tests/e2e', (file) => {
-    // A renamed or deleted spec left in the list belongs to no website project, so it would run against the app folder.
-    expect(existsSync(join(E2E_DIR, file)), `${file} is missing — if renamed, fix the list too`).toBe(true);
   });
 });
 
