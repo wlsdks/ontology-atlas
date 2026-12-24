@@ -4,7 +4,7 @@ import { spawn as spawnAsync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { decodePlan, FULL_LANE_COMMANDS, isRelatedSweep, lanesOn } from './classify-change.mjs';
+import { commandLoads, decodePlan, FULL_LANE_COMMANDS, isRelatedSweep, lanesOn } from './classify-change.mjs';
 import { collapseCoveredNodeTests } from './suggest-focused-checks.mjs';
 import { MERGE_SMOKE_SPECS } from './merge-smoke-specs.mjs';
 import { quarantinedVitestFiles, readQuarantine, vitestExcludeGlob } from '../lib/ci/quarantine.mjs';
@@ -267,6 +267,14 @@ export function appendLaneReport({ env = process.env, record, appendFile = appen
 }
 
 /**
+ * What every machine has to do besides its tests, for the split of the tests (`DurationShardSequencer`).
+ * It reads the plan alone, which every machine is handed, so all of them give the same answer.
+ */
+export function shardLoads(plan, shard) {
+  return JSON.stringify({ tests: plan.testWeight ?? 0, loads: commandLoads(plan, shardParts(shard)[1]) });
+}
+
+/**
  * Commands that rewrite files other checks read (the bundled vault, the built folders). They run
  * before anything else of their machine starts.
  */
@@ -368,7 +376,7 @@ export async function runCommands({
   return 0;
 }
 
-export async function runCiLane({ argv = process.argv.slice(2), env = process.env } = {}) {
+export async function runCiLane({ argv = process.argv.slice(2), env = process.env, machine = runMachine } = {}) {
   const lane = argv.find((arg) => arg.startsWith('--lane='))?.slice('--lane='.length);
   const base = argv.find((arg) => arg.startsWith('--base='))?.slice('--base='.length) || '';
   const shard = argv.find((arg) => arg.startsWith('--shard='))?.slice('--shard='.length) || '1/1';
@@ -400,7 +408,7 @@ export async function runCiLane({ argv = process.argv.slice(2), env = process.en
       process.stdout.write(`[ci-lane] ${lane}: no affected command\n`);
       return 0;
     }
-    if (lane === 'change') return runMachine({ lanes, env, shard });
+    if (lane === 'change') return await machine({ lanes, env: { ...env, ATLAS_SHARD_LOADS: shardLoads(plan, shard) }, shard });
     const commands = lanes[lane];
     return runCommands({ commands, env, lane, shard });
   } catch (error) {
