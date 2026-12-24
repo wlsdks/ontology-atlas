@@ -1,6 +1,6 @@
 //! Win32 calls with no safe wrapper in the standard library or in a crate this app links:
-//! a handle's link count, volume and change time, its final path, a one-byte lock far past the
-//! data, the NTFS change-journal number, the calling thread's background mode and the free space of a
+//! a handle's link count and volume, its final path, a one-byte lock far past the
+//! data, the calling thread's background mode and the free space of a
 //! volume. Each function is safe to call; the `unsafe` stays inside it.
 
 use std::fs::File;
@@ -8,9 +8,8 @@ use std::io;
 use std::os::windows::io::AsRawHandle;
 use windows_sys::Win32::Foundation::ERROR_LOCK_VIOLATION;
 use windows_sys::Win32::Storage::FileSystem::{
-    BY_HANDLE_FILE_INFORMATION, FILE_BASIC_INFO, FILE_NAME_NORMALIZED, FileBasicInfo,
-    GetFileInformationByHandle, GetFileInformationByHandleEx, GetFinalPathNameByHandleW,
-    LOCKFILE_EXCLUSIVE_LOCK, LOCKFILE_FAIL_IMMEDIATELY, LockFileEx,
+    BY_HANDLE_FILE_INFORMATION, FILE_NAME_NORMALIZED, GetFileInformationByHandle,
+    GetFinalPathNameByHandleW, LOCKFILE_EXCLUSIVE_LOCK, LOCKFILE_FAIL_IMMEDIATELY, LockFileEx,
 };
 use windows_sys::Win32::System::IO::{OVERLAPPED, OVERLAPPED_0, OVERLAPPED_0_0};
 
@@ -24,26 +23,6 @@ pub(crate) fn file_information(file: &File) -> io::Result<BY_HANDLE_FILE_INFORMA
         return Err(io::Error::last_os_error());
     }
     Ok(info)
-}
-
-/// `GetFileInformationByHandleEx(FileBasicInfo)`: the change time, which `Metadata` lacks.
-pub(crate) fn file_basic_information(file: &File) -> io::Result<FILE_BASIC_INFO> {
-    let mut basic = FILE_BASIC_INFO::default();
-    let size = u32::try_from(std::mem::size_of::<FILE_BASIC_INFO>()).unwrap_or(u32::MAX);
-    // SAFETY: `basic` is one FILE_BASIC_INFO of `size` bytes, the class the call is asked for,
-    // and the handle is open for the call.
-    let read = unsafe {
-        GetFileInformationByHandleEx(
-            file.as_raw_handle(),
-            FileBasicInfo,
-            (&raw mut basic).cast(),
-            size,
-        )
-    };
-    if read == 0 {
-        return Err(io::Error::last_os_error());
-    }
-    Ok(basic)
 }
 
 /// Where the handle really is (`GetFinalPathNameByHandleW`, normalized), as UTF-16 decoded

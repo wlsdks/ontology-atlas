@@ -3,9 +3,9 @@ use std::path::Path;
 use atlas_contract::{Budget, Fetches, Halt};
 use serde_json::json;
 
-use super::asked_page::{Page, with_record};
+use super::asked_page_tests::{Page, with_record};
 use super::vault_sent_log::{SentLogFailure, VaultSentLog};
-use crate::llm_audit::{AuditDraft, AuditOutcome, AuditScope, finalize, reserve};
+use crate::llm_audit::{AuditDraft, AuditOutcome, AuditScope, finalize, finalize_with, reserve};
 use crate::test_folder::TestFolder;
 use crate::vault::grants::EnforcedScope;
 use crate::vault::reads::Reads;
@@ -78,13 +78,8 @@ fn a_log_not_read_in_time_is_late_and_gives_no_count() {
     assert_eq!(asked(&vault), Err(Halt::Late));
 }
 
-/// The app holds the log locked and open from before the send until the answer, and the list is read
-/// all the while.
-#[test]
-fn a_request_on_its_way_is_in_the_list_and_its_end_takes_no_second_row() {
-    let vault = TestFolder::canonical("sent-log-on-its-way");
-    let page = Page::granting(&vault);
-    let draft = AuditDraft {
+fn question() -> AuditDraft {
+    AuditDraft {
         v: 1,
         at: "2026-12-24T07:00:00.000Z".into(),
         provider: "local".into(),
@@ -102,20 +97,62 @@ fn a_request_on_its_way_is_in_the_list_and_its_end_takes_no_second_row() {
         payload_sha256: String::new(),
         embed: None,
         download: None,
-    };
-    let on_its_way = reserve(&vault, draft).unwrap();
+    }
+}
+
+fn answered() -> AuditOutcome {
+    AuditOutcome {
+        outcome: "ok".into(),
+        http_status: Some(200),
+        response_chars: 1,
+        duration_ms: 1,
+    }
+}
+
+/// The app holds the log locked and open from before the send until the answer, and the list is read
+/// all the while.
+#[test]
+fn a_request_on_its_way_is_in_the_list_and_its_end_takes_no_second_row() {
+    let vault = TestFolder::canonical("sent-log-on-its-way");
+    let page = Page::granting(&vault);
+    let on_its_way = reserve(&vault, question()).unwrap();
     let ended =
         |told: &serde_json::Value| (told["total"].clone(), told["rows"][0]["ended"].clone());
     let told = page.answer_of(LOG, &vault).unwrap();
     assert_eq!(ended(&told), (json!(1), json!("unknown")));
 
-    let outcome = AuditOutcome {
-        outcome: "ok".into(),
-        http_status: Some(200),
-        response_chars: 1,
-        duration_ms: 1,
-    };
-    finalize(on_its_way, &outcome).unwrap();
+    finalize(on_its_way, &answered()).unwrap();
     let told = page.answer_of(LOG, &vault).unwrap();
     assert_eq!(ended(&told), (json!(1), json!("ok")));
+}
+
+/// The outcome is written into a line already on disk. Between the cut and the rest of the line, and
+/// for good after a full disk or a crash there, a request that left is told as a line that does not
+/// read, never as nothing.
+#[test]
+fn a_request_whose_line_is_cut_is_never_missing_without_a_word() {
+    for before in [0, 1] {
+        let vault = TestFolder::canonical("sent-log-cut");
+        let page = Page::granting(&vault);
+        for _ in 0..before {
+            finalize(reserve(&vault, question()).unwrap(), &answered()).unwrap();
+        }
+        let counts = || {
+            let told = page.answer_of(LOG, &vault).unwrap();
+            (told["total"].clone(), told["damaged"].clone())
+        };
+        let mut in_the_gap = None;
+        let on_its_way = reserve(&vault, question()).unwrap();
+        finalize_with(on_its_way, &answered(), |_, _| {
+            in_the_gap = Some(counts());
+            Err(std::io::ErrorKind::StorageFull.into())
+        })
+        .unwrap_err();
+        let cut = (json!(before), json!(1));
+        assert_eq!(in_the_gap, Some(cut.clone()), "after {before} requests");
+        assert_eq!(counts(), cut, "after {before} requests");
+
+        finalize(reserve(&vault, question()).unwrap(), &answered()).unwrap();
+        assert_eq!(counts(), (json!(before + 1), json!(1)));
+    }
 }

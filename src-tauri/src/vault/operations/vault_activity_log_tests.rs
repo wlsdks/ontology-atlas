@@ -3,7 +3,7 @@ use std::path::Path;
 use atlas_contract::{Budget, Fetches, Halt};
 use serde_json::json;
 
-use super::asked_page::{Page, with_record};
+use super::asked_page_tests::{Page, with_record};
 use super::vault_activity_log::{ActivityLogFailure, VaultActivityLog};
 use crate::test_folder::TestFolder;
 use crate::vault::grants::EnforcedScope;

@@ -3,7 +3,7 @@ use act_door::CatalogueBuilder;
 use super::reads::Reads;
 
 #[cfg(test)]
-mod asked_page;
+mod asked_page_tests;
 #[cfg(test)]
 mod generated_types_tests;
 mod vault_activity_log;
