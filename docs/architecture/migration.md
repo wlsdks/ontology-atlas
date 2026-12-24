@@ -471,9 +471,10 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | | **S11. Process acts** |
 |---|---|
 | Does | one act, `server_stop`: a dev server is ended by its process key and start time. One `SIGTERM`, then the two looks of today, and `unknown` when the system refuses every look (Q22). Its own table of who is stopping, its offers and its log go. Stopping leftovers is dropped: decided once, never built, and nobody asks for it |
-| Owns | `work_status/dev_server_stop*`; `work_status/load/offers*`; the ports of `src/views/work-status/ui/resources/` |
+| Owns | `work_status/dev_server_stop*`; the ports of `src/views/work-status/ui/resources/` |
+| Built | `server_stop`. The page names the row (pid, second of its start, ports, session) and the offer refuses a server that is no longer so; the look after the act's line compares the whole target again. `load/offers*`, the command, its own table of who is stopping and `server-stop.log` are gone |
 | Needs | S05, S10, turns |
-| Fails today | the reuse fixture: the offer names key K, the process is replaced by another with the same number, the act is refused and nothing is signalled. A process that ignores the signal gives `Unsettled`, not "stopped". Ratchet R5 falls |
+| Fails today | the reuse fixture: the offer names key K, the process is replaced by another with the same number, the act is refused and nothing is signalled. A process that ignores the signal gives `still-running`, not "stopped"; `unknown` only when every look is refused. Ratchet R5 falls |
 | Rides on it | Running's slice 3 (jobs and the computer: ports, Stop) |
 | Rollback | revert |
 | Deletes | the stop paths that signal without an offer |

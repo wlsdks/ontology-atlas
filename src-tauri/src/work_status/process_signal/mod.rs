@@ -1,29 +1,18 @@
-//! The one gate a signal to a process Atlas did not start passes: its identity is read again right
-//! before one `SIGTERM`, never to a group. What became of it is looked at through here too, so an act
-//! on a process lists the processes in one place.
-
-#![cfg_attr(
-    not(target_os = "macos"),
-    allow(
-        dead_code,
-        reason = "only macOS offers a stop, so the gate is unused elsewhere"
-    )
-)]
+//! Which process Atlas did not start may be stopped, told from one listing, and what a stop asks of
+//! the computer: a `SIGTERM` to one process and never to a group, and looks at what became of it.
 
 #[cfg(test)]
 mod tests;
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
 
 use super::load::attribute::{ToolGroup, deepest_worktree, group_for, is_gradle_daemon_folder};
 use machine_calls::process_key::ProcessKey;
-#[cfg(target_os = "macos")]
-use machine_calls::processes::KernelProcesses;
-use machine_calls::processes::{Processes, Unlisted};
+use machine_calls::processes::{KernelProcesses, Processes, Unlisted};
 use machine_calls::resources::Resources;
-#[cfg(target_os = "macos")]
-use machine_calls::signal::Signal;
 use machine_facts::{Birth, Listing, ProcessFacts, listed_processes, self_and_ancestors};
 
 /// launchd, which no signal of Atlas may name.
@@ -32,8 +21,7 @@ const LAUNCHD_PID: u32 = 1;
 /// The kernel names of the shells an agent runs a command in.
 const SHELLS: [&str; 8] = ["zsh", "bash", "sh", "fish", "dash", "ksh", "tcsh", "csh"];
 
-/// One dev server that may be stopped, with every fact its offer was made from. A signal is sent
-/// only while a fresh read gives an equal value.
+/// One dev server that may be stopped, with every fact its offer rests on.
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) struct StopTarget {
     pub(crate) pid: u32,
@@ -111,30 +99,68 @@ impl Surroundings<'_> {
     }
 }
 
-pub(crate) trait SignalSender {
-    /// One `SIGTERM` to `server`; false when it reached none.
-    fn terminate(&mut self, server: ProcessKey) -> bool;
+/// Where a stop reads what runs.
+pub(crate) trait Computer: Processes + Resources + Send + Sync {}
+impl<C: Processes + Resources + Send + Sync> Computer for C {}
+
+pub(crate) trait SignalSender: Send + Sync {
+    /// One `SIGTERM` to `server`; false when it reached none. The start time is read again right
+    /// before: macOS could still give the number to a new process in the instructions between the
+    /// two, accepted in
+    /// `docs/records/decisions/2026-11-27-workshop-control-tower-actions-ed30a160-8c82-4942-a3ca-40c0e59f1c53.md`.
+    fn terminate(&self, server: ProcessKey) -> bool;
+    /// Between two looks at what became of it.
+    fn pause(&self);
+}
+
+pub(crate) struct KernelSignals;
+
+impl SignalSender for KernelSignals {
+    #[cfg(unix)]
+    fn terminate(&self, server: ProcessKey) -> bool {
+        server.signal(machine_calls::signal::Signal::TERM).is_ok()
+    }
+
+    /// No server is offered there: nothing tells who listens.
+    #[cfg(windows)]
+    fn terminate(&self, _: ProcessKey) -> bool {
+        false
+    }
+
+    fn pause(&self) {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// Where a stop looks, and what sends its signal.
+#[derive(Clone)]
+pub(crate) struct Stops {
+    pub(super) computer: Arc<dyn Computer>,
+    pub(super) sender: Arc<dyn SignalSender>,
+}
+
+impl Stops {
+    pub(super) fn on_this_computer() -> Self {
+        Self {
+            computer: Arc::new(KernelProcesses),
+            sender: Arc::new(KernelSignals),
+        }
+    }
 }
 
 /// The processes that run now, not those of a table made for whoever shows them.
-pub(super) fn look(computer: &impl Processes) -> Result<Listing, Unlisted> {
+pub(super) fn look(computer: &dyn Computer) -> Result<Listing, Unlisted> {
     listed_processes(computer)
 }
 
-/// Sends one `SIGTERM` to `offered` when one fresh listing still shows it as it was offered. False:
-/// nothing was sent. macOS could still give the number to a new process in the instructions between
-/// the last read of its start and the signal, accepted in
-/// `docs/records/decisions/2026-11-27-workshop-control-tower-actions-ed30a160-8c82-4942-a3ca-40c0e59f1c53.md`.
-pub(crate) fn terminate_if_unchanged(
-    computer: &(impl Processes + Resources),
-    sender: &mut impl SignalSender,
-    offered: &StopTarget,
+/// Process `pid` of `listing` as a dev server that may be stopped, its folder and ports read now.
+pub(super) fn target_now(
+    computer: &dyn Computer,
+    listing: &Listing,
+    pid: u32,
     worktrees: &[(PathBuf, String)],
     acp_pids: &[u32],
-) -> bool {
-    let Ok(listing) = look(computer) else {
-        return false;
-    };
+) -> Option<StopTarget> {
     let surroundings = Surroundings {
         by_pid: &listing.by_pid(),
         births: &listing.births,
@@ -144,22 +170,5 @@ pub(crate) fn terminate_if_unchanged(
         folder_of: &|pid| computer.working_folder(pid),
         ports_of: &|pid| computer.listening_ports(pid),
     };
-    let now = surroundings.stop_target(offered.pid);
-    now.as_ref() == Some(offered) && sender.terminate(offered.birth.key)
-}
-
-/// What a stop looks at and signals on the computer Atlas runs on.
-#[cfg(target_os = "macos")]
-pub(super) const fn this_computer() -> (KernelProcesses, KernelSignals) {
-    (KernelProcesses, KernelSignals)
-}
-
-#[cfg(target_os = "macos")]
-pub(crate) struct KernelSignals;
-
-#[cfg(target_os = "macos")]
-impl SignalSender for KernelSignals {
-    fn terminate(&mut self, server: ProcessKey) -> bool {
-        server.signal(Signal::TERM).is_ok()
-    }
+    surroundings.stop_target(pid)
 }

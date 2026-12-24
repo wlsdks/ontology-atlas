@@ -325,7 +325,6 @@ commands = [
   "work_status_set_load",
   "work_status_set_session_names",
   "work_status_set_steps_read",
-  "work_status_stop_server",
   "workarounds_fix_check_prepare",
   "workarounds_fix_judge",
   "workarounds_fix_list",
@@ -729,7 +728,6 @@ waits = [
   "static lock: ontology_atlas::work_status::agent_processes::ROLL",
   "static lock: ontology_atlas::work_status::agent_sessions::READER",
   "static lock: ontology_atlas::work_status::agent_sessions::STEPS",
-  "static lock: ontology_atlas::work_status::dev_server_stop::ONE_AT_A_TIME",
   "static lock: ontology_atlas::work_status::field::held::ASKING",
   "static lock: ontology_atlas::work_status::field::held::FIELD",
   "static lock: ontology_atlas::work_status::field::held::LEASE",
@@ -969,9 +967,7 @@ lint_opt_outs = [
   "src/llm/chat/source.rs: allow(clippy::wildcard_imports)",
   "src/organization/hand.rs: allow(dead_code)",
   "src/work_status/agent_sessions.rs: allow(dead_code)",
-  "src/work_status/dev_server_stop.rs: allow(dead_code)",
   "src/work_status/file_pulse.rs: allow(dead_code)",
-  "src/work_status/process_signal/mod.rs: allow(dead_code)",
   "src/workarounds/fix_check/staging.rs: allow(dead_code)",
 ]
 

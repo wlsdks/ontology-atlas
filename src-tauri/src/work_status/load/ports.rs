@@ -33,15 +33,6 @@ pub(crate) enum PortHolder {
     Outside,
 }
 
-/// Names one entry of the offers Rust holds, never reused in an app run. The same process and ports
-/// keep their id from sample to sample; anything else about the process stays in Rust.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS))]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct ServerStopOffer {
-    pub(crate) id: u64,
-}
-
 /// Processes that share a row started no further apart than this.
 const STARTED_TOGETHER_SECONDS: u64 = 60;
 
@@ -68,8 +59,8 @@ pub(crate) struct PortRow {
     pub(crate) started_at: Option<i64>,
     /// Its processes' own memory; none when not read of each.
     pub(crate) memory_bytes: Option<u64>,
-    /// None: no Stop for this one.
-    pub(crate) stop: Option<ServerStopOffer>,
+    /// The process a stop names, with the start and the ports of this row; none: no Stop for it.
+    pub(crate) stop_pid: Option<u32>,
 }
 
 /// Whether process `pid`, listening on exactly `ports` under session `session_pid`, may be stopped.
@@ -245,12 +236,12 @@ fn by_row<'s, 'a, 'b>(
     rows
 }
 
-/// The rows by their lowest port. `offer` is asked only about a session's server that is alone on
+/// The rows by their lowest port. `may_stop` is asked only about a session's server that is alone on
 /// its ports. O(servers² × folder depth).
 pub(super) fn port_rows(
     servers: &[Server<'_, '_>],
     facts: &ServerFacts<'_>,
-    mut offer: impl FnMut(StopQuestion<'_>) -> Option<ServerStopOffer>,
+    may_stop: impl Fn(&StopQuestion<'_>) -> bool,
 ) -> Vec<PortRow> {
     let names = facts.names;
     let mut rows: Vec<(Option<&Path>, PortRow)> = by_row(servers, facts)
@@ -260,16 +251,16 @@ pub(super) fn port_rows(
             let process = server.process;
             let folder = server.folder(facts.load);
             let holder = server.holder(facts);
-            let stop = match holder {
-                PortHolder::Session { pid } if server.is_alone_on_its_ports => {
-                    offer(StopQuestion {
-                        session_pid: pid,
-                        pid: process.fact.pid,
-                        ports: &server.ports,
-                    })
-                }
+            let stop_pid = match holder {
+                PortHolder::Session { pid } if server.is_alone_on_its_ports => Some(StopQuestion {
+                    session_pid: pid,
+                    pid: process.fact.pid,
+                    ports: &server.ports,
+                }),
                 _ => None,
-            };
+            }
+            .filter(&may_stop)
+            .map(|question| question.pid);
             let kind = server.kind();
             let ports: BTreeSet<u16> = sharers
                 .iter()
@@ -292,7 +283,7 @@ pub(super) fn port_rows(
                     .iter()
                     .map(|server| server.process.load.memory_bytes)
                     .sum(),
-                stop,
+                stop_pid,
             };
             Some((folder, row))
         })

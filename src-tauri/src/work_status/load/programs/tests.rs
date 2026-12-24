@@ -3,21 +3,14 @@ use std::time::{Duration, Instant};
 use super::{MAX_PROGRAMS, OutsidePrograms, shown_name};
 use crate::work_status::load::Asked;
 use crate::work_status::load::fake_mac::{FakeMac, MIB, sample};
-use crate::work_status::load::offers::Offers;
 use machine_facts::AgentTool;
 
 fn outside(mac: &mut FakeMac) -> OutsidePrograms {
-    sample(
-        mac,
-        Asked::new(&[], &[], &[20]),
-        None,
-        &mut Offers::default(),
-        Instant::now(),
-    )
-    .expect("a sample")
-    .0
-    .outside_programs
-    .expect("the programs outside")
+    sample(mac, Asked::new(&[], &[], &[20]), None, Instant::now())
+        .expect("a sample")
+        .0
+        .outside_programs
+        .expect("the programs outside")
 }
 
 fn told(outside: &OutsidePrograms) -> Vec<(&str, u32, u64)> {
@@ -80,14 +73,11 @@ fn a_programs_cores_come_with_the_second_sample() {
     let mut mac = FakeMac::with_cpu();
     mac.add(90, 1, "postgres", None, "/", 10);
     let start = Instant::now();
-    let mut offers = Offers::default();
     let asked = Asked::new(&[], &[], &[]);
-    let first = sample(&mut mac, asked, None, &mut offers, start)
-        .expect("a sample")
-        .1;
+    let first = sample(&mut mac, asked, None, start).expect("a sample").1;
     mac.usage.get_mut(&90).expect("its usage").cpu_ns += 2_500_000_000;
     let later = start + Duration::from_secs(5);
-    let read = sample(&mut mac, asked, Some(&first), &mut offers, later)
+    let read = sample(&mut mac, asked, Some(&first), later)
         .expect("a sample")
         .0;
     let programs = read

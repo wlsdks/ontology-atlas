@@ -24,8 +24,8 @@ export function StopQuestion({ question, narrow, low, takesFocus }: {
   takesFocus: () => boolean;
 }) {
   const t = useTranslations('workStatus.act');
-  const { line, offer, sessionNumber, step, notStopped } = question;
-  const { ref, press, restart } = useAnswerGuard(`${offer.id}:${notStopped}`);
+  const { line, server, sessionNumber, step, notStopped } = question;
+  const { ref, press, restart } = useAnswerGuard(`${server.pid}:${server.startSecond}:${notStopped}`);
   const cancel = useRef<HTMLButtonElement>(null);
   const words = useId();
   useEscapeLayer({ open: true, onEscape: leaveQuestion });
@@ -40,7 +40,7 @@ export function StopQuestion({ question, narrow, low, takesFocus }: {
   const memory = memoryBytes === null || narrow ? null : t('devServer.memory', { memory: `${gigabytes(memoryBytes).toFixed(1)} GB` });
   const does = low ? t('devServer.bodyShort', { number: sessionNumber }) : [t('devServer.body', { port, number: sessionNumber }), memory].filter(Boolean).join(' ');
   return (
-    <div role="group" aria-labelledby={`${words}-ask`} aria-describedby={`${words}-does`} data-testid="monitor-stop-question" data-offer={offer.id}
+    <div role="group" aria-labelledby={`${words}-ask`} aria-describedby={`${words}-does`} data-testid="monitor-stop-question"
       className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
       <p id={`${words}-ask`} role={notStopped ? 'status' : undefined} className={cn('text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]', narrow && !low && 'col-span-2')}>{t(notStopped ? 'devServer.notStopped' : 'devServer.ask', { port })}</p>
       <div id={`${words}-does`} className="col-start-1 text-label leading-label text-[color:var(--color-text-secondary)]">

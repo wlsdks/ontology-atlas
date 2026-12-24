@@ -1,5 +1,5 @@
 import { compareText } from '@/shared/lib/locale-text/text-order';
-import type { LoadTool, PortHolder, PortRow, ServerStopOffer } from '@/shared/lib/work-status/tauri-work-status';
+import type { LoadTool, PortHolder, PortRow, ShownServer } from '@/shared/lib/work-status/tauri-work-status';
 
 import type { MonitorSession } from '../../model/monitor-view';
 
@@ -19,7 +19,8 @@ export interface PortLine {
   folder: string | null;
   startedAtMs: number | null;
   memoryBytes: number | null;
-  offer: ServerStopOffer | null;
+  /** `null`: no Stop for it. */
+  server: ShownServer | null;
 }
 
 /** Its ports as words that already start with a colon take them: "4400, :24678". */
@@ -40,7 +41,7 @@ export function portLinesOf(rows: readonly PortRow[], sessions: readonly Monitor
   const byPid = new Map(sessions.map(session => [session.agent.pid, session]));
   const seen = new Map<string, number>();
   return rows
-    .flatMap(({ ports, holder, tool, name, script, processes, folder, startedAt, memoryBytes, stop }): PortLine[] => {
+    .flatMap(({ ports, holder, tool, name, script, processes, folder, startedAt, memoryBytes, stopPid }): PortLine[] => {
       const session = holder.kind === 'session' ? (byPid.get(holder.pid) ?? null) : null;
       if (holder.kind === 'session' && session === null) return [];
       const place = `${ports[0]}:${session?.key ?? `${holder.kind}:${script ?? name ?? tool}`}`;
@@ -58,7 +59,7 @@ export function portLinesOf(rows: readonly PortRow[], sessions: readonly Monitor
         folder: folder.length > 0 ? folder.join('/') : null,
         startedAtMs: startedAt === null ? null : startedAt * 1000,
         memoryBytes,
-        offer: session ? stop : null,
+        server: session === null || holder.kind !== 'session' || stopPid === null || startedAt === null ? null : { pid: stopPid, startSecond: startedAt, ports, sessionPid: holder.pid },
       }];
     })
     .sort(inOrder);
