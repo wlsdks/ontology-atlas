@@ -276,6 +276,7 @@
     "answeredThere": "会話の中ですでに返答済みです。何も送っていません。",
     "reviewThere": "変更内容は会話に表示されます。そこで返答してください。",
     "openThere": "そこで開く",
+    "openFolder": "Atlasでこのフォルダーを開いて返答します",
     "answerIn": "{terminal}の{tool}で返答します",
     "answerWhere": "{tool}で返答します",
     "pushConsequence": "コミット{commits}件だけが上がります。コミットしていないファイル{files}件は残ります"

@@ -29,6 +29,7 @@ const FOR_TESTS: Record<string, string> = {
   'machine-calls: end_after_the_list': 'a process that ends between the listing and a read of it, in the scripted source other crates test with',
   'machine-calls: hold_the_computer': 'a read of the computer that hangs, in the scripted source other crates test with',
   'machine-calls: before_each_listing': 'a computer that changes from one listing to the next, for the tests of a stop',
+  'machine-calls: starts_a_session': 'a process that leads a session of its own, in the scripted source other crates test with',
   'machine-calls: panic_once': 'a listing that panics, in the scripted source other crates test with',
   'map-layout: decode_reply': 'the page decodes a reply in TypeScript; Rust tests read their own answer back with it',
   'map-layout: title_bounds': 'the unit layout tests measure overlaps with the box the layout keeps clear',

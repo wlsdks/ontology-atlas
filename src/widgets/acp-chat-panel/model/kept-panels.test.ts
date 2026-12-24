@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AcpTurnStart } from '@/features/acp-session';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 
-import { awayProps, folderHolder, keptAwayRuntimeId, keptPanels } from './kept-panels';
+import { awayProps, folderHolder, heldProps, keptAwayRuntimeId, keptPanels, leftAtRest } from './kept-panels';
 import type { AcpChatPanelProps } from '../ui/chat-panel/chat-panel-props';
 
 const props = (vaultRoot: string, extra: Partial<AcpChatPanelProps> = {}): AcpChatPanelProps => ({
@@ -14,6 +15,8 @@ const props = (vaultRoot: string, extra: Partial<AcpChatPanelProps> = {}): AcpCh
 });
 
 const keys = () => keptPanels.read().map((panel) => panel.key);
+/** What the keeper draws the panel with. */
+const drawn = (key: string) => heldProps(key, keptPanels.read().find((panel) => panel.key === key)!.props);
 
 afterEach(() => {
   keptPanels.reset();
@@ -26,6 +29,17 @@ describe('kept agent panels', () => {
     keptPanels.seat('map:a', props('/a'));
     keptPanels.leave('map:a');
     keptPanels.dropLeft();
+    expect(keys()).toEqual([]);
+  });
+
+  it('keeps a panel at rest until its session has ended its agent', () => {
+    keptPanels.seat('map:a', props('/a'));
+    keptPanels.agentReporter('map:a')(true);
+    keptPanels.leave('map:a');
+    keptPanels.dropLeft();
+    expect(keys()).toEqual(['map:a']);
+    expect(leftAtRest(keptPanels.read()[0]!)).toBe(true);
+    keptPanels.agentReporter('map:a')(false);
     expect(keys()).toEqual([]);
   });
 
@@ -60,14 +74,42 @@ describe('kept agent panels', () => {
     expect(keys()).toEqual(['map:a']);
   });
 
-  it('ends a kept answer when the agent is opened elsewhere for the same folder', () => {
-    vi.useFakeTimers();
+  it('makes a dock opened elsewhere for the same folder wait for a kept answer', () => {
+    const stop = vi.fn();
     keptPanels.seat('map:a', props('/a'));
-    keptPanels.busyReporter('map:a')(true);
+    keptPanels.busyReporter('map:a')(true, false, false, stop);
     keptPanels.leave('map:a');
     keptPanels.dropLeft();
     keptPanels.seat('library:a', props('/a'));
+    expect(keys()).toEqual(['map:a', 'library:a']);
+    expect(drawn('library:a')).toMatchObject({ sessionEnabled: false, folderBusy: { work: 'working', stop } });
+    keptPanels.busyReporter('map:a')(false);
+    keptPanels.update('library:a', props('/a'));
     expect(keys()).toEqual(['library:a']);
+    expect(drawn('library:a').sessionEnabled).not.toBe(false);
+  });
+
+  it('makes that dock wait for an agent at rest until its session has ended it, unless it has one of its own', () => {
+    const [end, look] = [vi.fn(), vi.fn()];
+    keptPanels.seat('map:a', { ...props('/a'), askDoor: DESTINATION_ADDRESS.map });
+    keptPanels.agentReporter('map:a')(true);
+    keptPanels.leave('map:a');
+    keptPanels.dropLeft();
+    keptPanels.seat('library:a', props('/a'));
+    expect(drawn('library:a'), 'nothing to say while the session looks').toMatchObject({ sessionEnabled: false, folderBusy: { work: null } });
+    keptPanels.agentReporter('map:a')(true, { work: 'running', commands: ['pnpm dev'], end, look });
+    keptPanels.update('library:a', props('/a'));
+    expect(drawn('library:a').folderBusy).toMatchObject({ work: 'running', commands: ['pnpm dev'], screen: 'map', look });
+    drawn('library:a').folderBusy!.stop();
+    expect(end).toHaveBeenCalledOnce();
+    keptPanels.agentReporter('library:a')(true);
+    keptPanels.update('library:a', props('/a'));
+    expect(drawn('library:a').folderBusy).toBeUndefined();
+    keptPanels.agentReporter('library:a')(false);
+    keptPanels.agentReporter('map:a')(false);
+    keptPanels.update('library:a', props('/a'));
+    expect(keys()).toEqual(['library:a']);
+    expect(drawn('library:a').sessionEnabled).not.toBe(false);
   });
 
   it('lets a read-only turn finish beside a dock opened for the same folder', () => {
@@ -91,16 +133,6 @@ describe('kept agent panels', () => {
     keptPanels.dropLeft();
     keptPanels.seat('map:a', props('/a'));
     expect(keys()).toEqual(['library:a', 'map:a']);
-  });
-
-  it('still ends a turn that may write when a dock opens for the same folder', () => {
-    vi.useFakeTimers();
-    keptPanels.seat('library:a', props('/a'));
-    keptPanels.busyReporter('library:a')(true, false);
-    keptPanels.leave('library:a');
-    keptPanels.dropLeft();
-    keptPanels.seat('map:a', props('/a'));
-    expect(keys()).toEqual(['map:a']);
   });
 
   it('keeps a writing turn chosen to outlive its screen, and makes a dock for the same folder wait on it', () => {
@@ -148,6 +180,7 @@ describe('kept agent panels', () => {
   it('starts the next turn of a conversation that once waited without the hold', () => {
     parkWaiting('map:a');
     keptPanels.busyReporter('map:a')(false);
+    keptPanels.seat('map:a', props('/a'));
     keptPanels.busyReporter('map:a')(true);
     expect(folderHolder('library:a', '/a')).toBeNull();
   });
@@ -211,6 +244,18 @@ describe('kept agent panels', () => {
     expect(keys()).toEqual(['map:b']);
   });
 
+  it('lets go of an answer that finished in another folder, for its session to end', () => {
+    keptPanels.seat('map:a', props('/a'));
+    keptPanels.agentReporter('map:a')(true);
+    keptPanels.busyReporter('map:a')(true);
+    keptPanels.leave('map:a');
+    keptPanels.busyReporter('map:a')(false);
+    expect(leftAtRest(keptPanels.read()[0]!), 'the person has not read it').toBe(false);
+    keptPanels.seat('map:b', props('/b'));
+    expect(keys()).toEqual(['map:a', 'map:b']);
+    expect(leftAtRest(keptPanels.read()[0]!)).toBe(true);
+  });
+
   it('parks the node of a panel whose screen is gone', () => {
     const parking = document.createElement('div');
     const seat = document.createElement('div');
@@ -237,13 +282,14 @@ describe('kept agent panels', () => {
 
   it('names the tool of the answer left running, so a returning screen reopens that one', () => {
     vi.useFakeTimers();
-    expect(keptAwayRuntimeId()).toBeNull();
+    expect(keptAwayRuntimeId('/a')).toBeNull();
     keptPanels.seat('map:a:codex', props('/a', { runtimeId: 'codex' }));
-    expect(keptAwayRuntimeId()).toBeNull();
+    expect(keptAwayRuntimeId('/a')).toBeNull();
     keptPanels.busyReporter('map:a:codex')(true);
     keptPanels.leave('map:a:codex');
     keptPanels.dropLeft();
-    expect(keptAwayRuntimeId()).toBe('codex');
+    expect(keptAwayRuntimeId('/a')).toBe('codex');
+    expect(keptAwayRuntimeId('/b')).toBeNull();
   });
 });
 
@@ -480,9 +526,6 @@ describe('a turn the app ends before its answer', () => {
 
   it.each([
     ['the tool the person picks, which is not sent typed words', {}, () => { keptPanels.toolPicker(mine)('codex'); keptPanels.leave(mine); show(tool); }, 'cutOff'],
-    ['a conversation of another screen', {}, () => { leave(); show(elsewhere); }, 'displaced'],
-    ['a conversation that starts out of sight', {}, () => { leave(); keptPanels.hold(elsewhere, props('/a'), () => {}); }, 'displaced'],
-    ['a request left behind in another conversation', {}, () => { leave(); keptPanels.keepLeft(elsewhere, props('/a', { openingRequest: { text: 'find', nonce: 950 } }), host()); }, 'displaced'],
     ['its own screen going', { parksTurns: 'chosen' }, () => { leave(); show(elsewhere); }, 'closed'],
     ['its own screen going for another conversation at once', { parksTurns: 'chosen' }, () => { keptPanels.leave(mine); show(elsewhere); }, 'closed'],
   ] as const)('is said once to have ended for %s', (_by, extra, end, reason) => {
@@ -490,6 +533,16 @@ describe('a turn the app ends before its answer', () => {
     end();
     expect(keys()).not.toContain(mine);
     expect(say.mock.calls).toEqual([['Who owns this?', reason]]);
+  });
+
+  it('is left to end by itself while a conversation or a request of another screen waits', () => {
+    runs();
+    leave();
+    show(elsewhere);
+    keptPanels.leave(elsewhere);
+    expect(keptPanels.keepLeft(elsewhere, props('/a', { openingRequest: { text: 'find', nonce: 950 } }), host())).toBe(false);
+    expect(keys()).toContain(mine);
+    expect(say).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -587,14 +640,27 @@ describe('a door behind a turn, for a screen that comes back without it', () => 
     expect(keptPanels.waitingRequests('project:/a:codex', null)).toMatchObject([{ nonce: 83, named: 'Door find' }]);
   });
 
-  it('is said once to be unsent when another dock takes the place of its conversation', () => {
+  it('stays with its conversation while another dock of the folder waits for that', () => {
+    const say = vi.fn();
+    keptPanels.sayThrough(say);
+    comeBack(85);
+    keptPanels.leave('project:/a:claude');
+    keptPanels.seat('map:/a:claude', props('/a'));
+    keptPanels.dropLeft();
+    expect(carried()).toBe(85);
+    expect(say).not.toHaveBeenCalled();
+    keptPanels.sayThrough(null);
+  });
+
+  it('is said once to be unsent when its agent is gone and another dock takes the folder', () => {
     const say = vi.fn();
     keptPanels.sayThrough(say);
     comeBack(84);
     keptPanels.leave('project:/a:claude');
+    keptPanels.busyReporter('project:/a:claude')(false);
     keptPanels.seat('map:/a:claude', props('/a'));
     keptPanels.dropLeft();
-    expect(say.mock.calls).toEqual([['Door find', 'beside']]);
+    expect(say.mock.calls).toEqual([['Door find', 'alone']]);
     expect(keptPanels.read().map(({ key }) => key)).toEqual(['map:/a:claude']);
     expect(carried()).toBeUndefined();
     keptPanels.seat('project:/a:claude', props('/a', { openingRequest: door(84) }));

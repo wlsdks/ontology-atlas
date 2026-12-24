@@ -28,8 +28,8 @@ async function connect(times: number) {
   replyTo('session/new', { sessionId: `s-${times}` });
 }
 
-afterEach(() => {
-  resetPanelHarness();
+afterEach(async () => {
+  await resetPanelHarness();
   keptPanels.reset();
 });
 

@@ -52,7 +52,7 @@ import { workRuns } from '@/features/work-run';
 
 import { AcpChatPanel } from '../../ui/AcpChatPanel';
 import { AcpChatPanelKeeper } from '../../ui/AcpChatPanelKeeper';
-import { keptPanels } from '../kept-panels';
+import { folderBusyOf, heldProps, keptPanels, type KeptPanel } from '../kept-panels';
 import { answerTurnKey } from './answer-turns';
 import { answerTurns } from './answer-turn-store';
 import { conversationRequests } from './conversation-request';
@@ -78,6 +78,8 @@ function Review({ settled = true }: { settled?: boolean }) {
 }
 const App = ({ children }: { children?: ReactNode }) => <StrictMode><AcpChatPanelKeeper />{children}</StrictMode>;
 
+/** What a panel is told of the conversation it waits for. */
+const folderBusyOn = (panel: KeptPanel) => heldProps(panel.key, panel.props).folderBusy;
 const prompts = () => bridge.sent.filter((message) => message.method === 'session/prompt').map((message) => JSON.stringify(message.params));
 const send = async (statement: string) => {
   let result = '';
@@ -101,13 +103,13 @@ const agentEnds = () => act(async () => replyTo('session/prompt', { stopReason: 
 beforeEach(() => {
   disk.document = { questions: ASKED.map((statement, index) => ({ line: index + 1, statement })), passages: [] } satisfies DocumentAnswers;
 });
-afterEach(() => {
+afterEach(async () => {
   cleanup();
   answerTurns.reset();
   conversationRequests.reset();
   keptPanels.reset();
   workRuns.reset();
-  resetPanelHarness();
+  await resetPanelHarness();
 });
 
 describe('the one conversation of Needs you and Unverified', () => {
@@ -292,6 +294,30 @@ describe('the one conversation of Needs you and Unverified', () => {
     await waitFor(() => expect(turnOf(ASKED[0]!)).toMatchObject({ phase: 'settled', outcome: 'unchanged' }));
   });
 
+  it('ends no command the map left running, and goes once that has ended', async () => {
+    const map = (
+      <AcpChatPanel keepKey="project:/vault:claude-acp" runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot={ROOT} resumeLatest={false} />
+    );
+    const view = render(<App>{map}</App>);
+    await waitFor(() => expect(bridge.sent.some((message) => message.method === 'initialize')).toBe(true));
+    act(() => replyTo('initialize', { protocolVersion: 1 }));
+    await waitFor(() => expect(bridge.sent.some((message) => message.method === 'session/new')).toBe(true));
+    act(() => replyTo('session/new', { sessionId: 's-map' }));
+    await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+    bridge.leftRunning = true;
+    view.rerender(<App><NeedsYou /></App>);
+    await waitFor(() => expect(folderBusyOf(keptPanels.read()[0] ?? null)?.work).toBe('running'));
+
+    expect(await send(ASKED[0]!)).toBe('running');
+    expect(bridge.stopped, 'the answer ended a running server').toHaveLength(0);
+    expect(bridge.starts).toBe(1);
+
+    act(() => folderBusyOf(keptPanels.read()[0]!)!.stop());
+    await waitFor(() => expect(bridge.stopped).toHaveLength(1));
+    expect(await send(ASKED[0]!)).toBe('sent');
+    await waitFor(() => expect(bridge.starts).toBe(2));
+  });
+
   it('makes a dock of another conversation wait while it connects, then lets it start', async () => {
     const map = (
       <AcpChatPanel keepKey="project:/vault:claude-acp" runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot={ROOT} resumeLatest={false} />
@@ -300,7 +326,7 @@ describe('the one conversation of Needs you and Unverified', () => {
     await send(ASKED[0]!);
     view.rerender(<App><NeedsYou />{map}</App>);
     await waitFor(() => expect(bridge.starts).toBe(1));
-    const folderBusy = keptPanels.read().find((panel) => panel.key.startsWith('project:'))?.props.folderBusy;
+    const folderBusy = folderBusyOn(keptPanels.read().find((panel) => panel.key.startsWith('project:'))!);
     expect(turnOf(ASKED[0]!)?.phase).toBe('connecting');
     // The waiting dock's own Stop takes the request back.
     act(() => folderBusy!.stop());
@@ -393,7 +419,7 @@ describe('the one conversation of Needs you and Unverified', () => {
       await agentConnects();
       await waitFor(() => expect(prompts()).toHaveLength(1));
       view.rerender(<App><NeedsYou />{map}</App>);
-      await waitFor(() => expect(keptPanels.read().map((panel) => Boolean(panel.props.folderBusy))).toEqual([false, true]));
+      await waitFor(() => expect(keptPanels.read().map((panel) => Boolean(folderBusyOn(panel)))).toEqual([false, true]));
 
       await crash();
       await waitFor(() => expect(turnOf(ASKED[0]!)).toMatchObject({ phase: 'settled', outcome: 'unchanged' }));
@@ -441,7 +467,7 @@ describe('the one conversation of Needs you and Unverified', () => {
         <AcpChatPanel keepKey="project:/vault:claude-acp" runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot={ROOT} resumeLatest={false} />
       </App>,
     );
-    await waitFor(() => expect(keptPanels.read().map((panel) => Boolean(panel.props.folderBusy))).toEqual([false, true]));
+    await waitFor(() => expect(keptPanels.read().map((panel) => Boolean(folderBusyOn(panel)))).toEqual([false, true]));
     expect(turnOf(ASKED[0]!)?.phase).toBe('writing');
     expect(bridge.stopped).toHaveLength(0);
     expect(bridge.starts).toBe(1);
