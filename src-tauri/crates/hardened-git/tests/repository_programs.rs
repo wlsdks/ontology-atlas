@@ -741,7 +741,7 @@ mod planted_programs {
             ["sign".to_string()].into()
         );
 
-        if git_is_at_least(2, 54) {
+        if has_git(2, 54) {
             let both = ["hook".to_string(), "sign".to_string()].into();
             assert_eq!(started(&commit).expect("runs"), both, "a person's commit");
         }
