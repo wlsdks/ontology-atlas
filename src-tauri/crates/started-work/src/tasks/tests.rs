@@ -1311,37 +1311,107 @@ fn a_branch_nobody_can_ask_about_is_named_as_left() {
     git(&desk.at("shop"), &["rev-parse", "refs/heads/ask-me"]);
 }
 
+/// What Continue meets where Claude Code refuses a conversation that exists: a broken settings file,
+/// or one cut off in its first turn.
 #[test]
-fn a_conversation_that_neither_goes_on_nor_begins_gets_a_new_id() {
+fn a_conversation_out_of_reach_gets_a_spare_beside_it_and_is_found_again() {
     let mut desk = Desk::new();
     let task = desk.started("the message");
     desk.wait_for_begin(task.id);
     desk.work.end(task.id).unwrap();
-    let is_in_use = |session: Uuid| {
-        fs::write(desk.at(&format!("home/said/refused-{session}")), "").unwrap();
+    let out_of_reach = desk.at(&format!("home/said/refused-{}", task.session));
+    fs::write(&out_of_reach, "").unwrap();
+    let go_on = |desk: &Desk| {
+        desk.work.end(task.id).unwrap();
+        fs::remove_file(desk.at("home/said/calls")).unwrap();
+        desk.work.continue_task(task.id, SIZE).unwrap();
     };
-    is_in_use(task.session);
-    let sent = desk.message_of(task.id);
 
-    desk.work.continue_task(task.id, SIZE).unwrap();
+    go_on(&desk);
     desk.wait_for_agent(task.id, Agent::Ended { status: 1 });
-    assert_eq!(desk.row(task.id).session, task.session);
-    desk.work.continue_task(task.id, SIZE).unwrap();
-    desk.wait_for_begin(task.id);
     let row = desk.row(task.id);
-    assert_ne!(row.session, task.session);
-    assert_eq!((sent, desk.message_of(task.id)), (row.unsent, None));
-    assert!(row.conversation_not_found);
+    assert_eq!(row.session, task.session);
+    assert_eq!(row.unsent.as_deref(), Some("the message"));
 
-    // Once it is known to have begun, a refusal gives its id away no more.
-    is_in_use(row.session);
+    go_on(&desk);
+    until(
+        || desk.calls() == ["resume", "resume", "begin"],
+        || format!("{:?}", desk.calls()),
+    );
+    let spare = desk.row(task.id);
+    assert_ne!(spare.session, task.session);
+    desk.wait_for_begin(task.id);
+    assert_eq!(desk.message_of(task.id), None);
+    assert!(spare.conversation_not_found && !spare.holds_message);
+    assert_eq!(spare.unsent.as_deref(), Some("the message"));
+
+    go_on(&desk);
+    until(
+        || desk.calls() == ["resume", "resume"],
+        || format!("{:?}", desk.calls()),
+    );
+    let row = desk.row(task.id);
+    assert_eq!(row.session, spare.session);
+    assert!(row.conversation_not_found);
+    assert_eq!(row.unsent, spare.unsent);
+
+    fs::remove_file(&out_of_reach).unwrap();
+    go_on(&desk);
+    until(
+        || desk.calls() == ["resume"],
+        || format!("{:?}", desk.calls()),
+    );
+    let row = desk.row(task.id);
+    assert_eq!((row.session, row.unsent), (task.session, None));
+    assert!(!row.conversation_not_found);
+
+    // The spare is asked about too.
+    fs::write(&out_of_reach, "").unwrap();
+    desk.work.settings.have_begun = |waiting| waiting[1..].to_vec();
+    go_on(&desk);
+    until(
+        || desk.calls() == ["resume", "resume"],
+        || format!("{:?}", desk.calls()),
+    );
+    assert_eq!(desk.row(task.id).session, spare.session);
+    assert_eq!(desk.row(task.id).unsent, None);
+}
+
+#[test]
+fn a_conversation_known_to_have_begun_gets_no_spare() {
+    let mut desk = Desk::new();
     desk.work.settings.have_begun = |waiting| waiting.to_vec();
+    let task = desk.started("the message");
+    desk.wait_for_begin(task.id);
+    fs::write(desk.at(&format!("home/said/refused-{}", task.session)), "").unwrap();
     for _ in 0..2 {
         desk.work.end(task.id).unwrap();
         desk.work.continue_task(task.id, SIZE).unwrap();
         desk.wait_for_agent(task.id, Agent::Ended { status: 1 });
+        assert_eq!(desk.row(task.id).session, task.session);
     }
-    assert_eq!(desk.row(task.id).session, row.session);
+}
+
+/// The person's own function answers for Claude Code and leaves with 1 after a good conversation.
+#[test]
+fn a_conversation_that_ended_with_one_is_gone_on_with_and_told_nothing_again() {
+    let desk = Desk::new();
+    let settings = "PATH=$HOME/bin:/usr/bin:/bin\nclaude() { command claude \"$@\"; return 1; }\n";
+    fs::write(desk.at("home/.zshrc"), settings).unwrap();
+    let task = desk.started("the message");
+    desk.wait_for_begin(task.id);
+    fs::remove_file(desk.at(&format!("home/said/message-{}", task.session))).unwrap();
+    for _ in 0..2 {
+        desk.press_enter(task.id);
+        until(|| desk.row(task.id).can_continue, || "it ended".into());
+        assert!(!desk.row(task.id).holds_message);
+        desk.work.end(task.id).unwrap();
+        fs::remove_file(desk.at("home/said/calls")).unwrap();
+        desk.work.continue_task(task.id, SIZE).unwrap();
+        until(|| !desk.calls().is_empty(), || "it goes on".into());
+        assert_eq!(desk.row(task.id).session, task.session);
+        assert_eq!(desk.message_of(task.id), None);
+    }
 }
 
 /// The person's shell names another `CLAUDE_CONFIG_DIR` than the one the conversation began in.

@@ -18,6 +18,8 @@ const REFUSED: u8 = 1;
 pub(crate) enum Conversation {
     First,
     Continue,
+    /// The task's own conversation, and where Claude Code refuses it the one under this id.
+    OrSpare(Uuid),
 }
 
 /// Every terminal of the app, the person's other ones too; `None` where Atlas runs none.
@@ -38,6 +40,7 @@ fn shown(listed: Listed) -> TaskTerminal {
         },
         is_running: listed.state == State::Running,
         began_anew: listed.began_anew,
+        is_spare: listed.is_spare,
         agent: listed.agent.map(|agent| match agent {
             terminal_host::Agent::Starting => Agent::Starting,
             terminal_host::Agent::Running => Agent::Running,
@@ -84,6 +87,7 @@ pub(crate) fn open_agent(
     let start = match conversation {
         Conversation::First => ClaudeStart::First { session, message },
         Conversation::Continue => ClaudeStart::Continue { session, message },
+        Conversation::OrSpare(spare) => ClaudeStart::ContinueOrSpare { session, spare },
     };
     open(host, folder, size, Program::Claude(start))
 }

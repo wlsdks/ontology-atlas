@@ -95,7 +95,7 @@ export type SetUpEnd = 'failed' | 'timedOut' | 'stopped';
 export interface StartedTask {
   /** The id its box was opened with. */
   id: string;
-  /** The id of its Claude Code session. Continue may give it a new one. */
+  /** The id of its Claude Code session. Continue may go over to a second one, and back once the first is found. */
   session: string;
   /** The top of the repository it was started in. */
   repository: string;
@@ -124,7 +124,7 @@ export interface StartedTask {
   holdsMessage: boolean;
   /**
    * Continue opened Claude Code without the first message, since that may have been sent, and Claude
-   * Code found no conversation to go on with here.
+   * Code did not go on with the task's first conversation.
    */
   conversationNotFound: boolean;
   /**

@@ -170,7 +170,7 @@ pub enum SetUpEnd {
 pub struct StartedTask {
     /// The id its box was opened with.
     pub id: Uuid,
-    /// The id of its Claude Code session.
+    /// The id of its Claude Code session: of the second one where Continue had to go over to it.
     pub session: Uuid,
     /// The top of the repository it was started in.
     pub repository: PathBuf,
@@ -193,7 +193,7 @@ pub struct StartedTask {
     /// Whether Continue would send the first message: only while it is known that it never was.
     pub holds_message: bool,
     /// Continue opened Claude Code without the first message, since that may have been sent, and
-    /// Claude Code found no conversation to go on with here.
+    /// Claude Code did not go on with the task's first conversation.
     pub conversation_not_found: bool,
     /// The whole first message where Atlas sends it no more by itself: of a failed start, and of a
     /// conversation that was not found and is not known to have begun.
@@ -224,6 +224,9 @@ pub struct TaskTerminal {
     /// Claude Code knew no conversation to go on with and was begun anew.
     #[serde(skip)]
     pub(crate) began_anew: bool,
+    /// It went over to the task's spare conversation.
+    #[serde(skip)]
+    pub(crate) is_spare: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -288,6 +291,7 @@ mod tests {
                 is_running: true,
                 agent: Some(Agent::Ended { status: 1 }),
                 began_anew: true,
+                is_spare: false,
             }],
             can_continue: false,
             holds_message: true,
