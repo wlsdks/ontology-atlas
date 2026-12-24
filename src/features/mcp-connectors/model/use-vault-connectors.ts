@@ -21,6 +21,7 @@ import {
 import { createConnectorSetup, type ConnectorSetup } from '@/shared/lib/connectors/connector-setup';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
+import { withLine } from './connector-line';
 import type { TokenUses } from './connector-secrets';
 
 /** The file is the source of truth: each change is made by Rust on the version it re-read (`connector-store.ts`) and its answer updates the screen, since an optimistic copy could disagree with a folder edited elsewhere. Keychain tokens and agent spawning stay app-only. */
@@ -50,6 +51,8 @@ export interface VaultConnectorsState extends TokenUses {
   setEnabled: (connector: ConnectorRecord, enabled: boolean) => Promise<ConnectorWriteResult | null>;
   upsert: (connector: ConnectorRecord) => Promise<ConnectorWriteResult | null>;
   rename: (connector: ConnectorRecord, name: string) => Promise<ConnectorWriteResult | null>;
+  /** Another command or address: this computer's permission was for the old one, so it is asked for again. */
+  changeLine: (connector: ConnectorRecord, line: string) => Promise<ConnectorWriteResult | null>;
   remove: (connector: ConnectorRecord) => Promise<ConnectorWriteResult | null>;
 }
 
@@ -245,6 +248,7 @@ export function useVaultConnectors(
     },
     upsert: (connector) => saveOver(connector, (s) => s.upsert(connector)),
     rename: (connector, name) => saveOver(connector, (s) => s.rename(connector, name)),
+    changeLine: (connector, line) => run((s) => s.upsert(withLine(connector, line))),
     remove: (connector) => run((s) => s.remove(connector), (after) => {
       if (!after.some(({ id }) => id === connector.id)) forgetApproval('connector', vaultRoot, connector.id);
     }),

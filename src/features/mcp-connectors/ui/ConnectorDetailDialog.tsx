@@ -6,21 +6,25 @@ import { CloseButton, Dialog, ServiceMark, resolveServiceMark } from '@/shared/u
 import { badgeClass } from '@/shared/ui/badge-class';
 import { controlClass } from '@/shared/ui/control-class';
 import { markHidden } from '@/shared/lib/connectors/connector-hidden-character';
-import { INSTALL_LINK_ORIGIN, type ConnectorRecord } from '@/shared/lib/connectors/connector-record';
+import { INSTALL_LINK_ORIGIN, connectorProblems, type ConnectorProblem, type ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 import type { ConnectorWriteResult } from '@/shared/lib/connectors/connector-store';
 
+import { lineOf, lineProblem } from '../model/connector-line';
 import { connectorDestination, markSubject, whatRuns } from '../model/connector-summary';
 import type { KeychainAnswer } from '../model/use-connector-secret-presence';
 import type { MovesToken } from '../model/variable-keychain';
-import { NameField } from './NameField';
+import { SavedField } from './SavedField';
 import { VariableFields } from './VariableFields';
 import { WholeText } from './WholeText';
+
+const isOfName = (problem: ConnectorProblem): problem is 'name-empty' | 'name-not-unique' =>
+  problem === 'name-empty' || problem === 'name-not-unique';
 
 /** A blocking `Dialog` because it holds credential fields and only it owns focus trap, Escape and restoration (`.claude/rules/design.md`). */
 export function ConnectorDetailDialog({
   connector,
   siblings,
-  isRenaming,
+  askedFor,
   on,
   keychain,
   onClose,
@@ -30,13 +34,14 @@ export function ConnectorDetailDialog({
   isAllowedElsewhere,
   onUpsert,
   onRename,
+  onChangeLine,
   onRemove,
   testIdPrefix,
 }: {
   connector: ConnectorRecord | null;
   siblings: readonly ConnectorRecord[];
-  /** Opened from a sentence that asks for another name. */
-  isRenaming: boolean;
+  /** Opened from a sentence that asks for another one of these. */
+  askedFor: 'name' | 'line' | null;
   on: boolean;
   keychain: ReadonlyMap<string, KeychainAnswer>;
   onClose: () => void;
@@ -46,6 +51,8 @@ export function ConnectorDetailDialog({
   isAllowedElsewhere: MovesToken['isAllowedElsewhere'];
   onUpsert: MovesToken['onUpsert'];
   onRename: (connector: ConnectorRecord, name: string) => Promise<ConnectorWriteResult | null>;
+  /** Saves another command or address, which this computer then has not allowed. */
+  onChangeLine: (connector: ConnectorRecord, line: string) => Promise<ConnectorWriteResult | null>;
   /** The whole record, not an id: what must be forgotten is written on it. */
   onRemove: (connector: ConnectorRecord) => void;
   testIdPrefix: string;
@@ -59,7 +66,7 @@ export function ConnectorDetailDialog({
       labelledBy={`${testIdPrefix}-detail-title`}
       testId={`${testIdPrefix}-item-dialog`}
       /* Focus lands on the container, not in a keychain password field nobody chose to fill. */
-      initialFocus={isRenaming ? 'none' : 'container'}
+      initialFocus={askedFor ? 'none' : 'container'}
       className="max-h-[min(80vh,var(--dialog-max-h))] overflow-y-auto"
     >
       {connector ? (
@@ -117,12 +124,29 @@ export function ConnectorDetailDialog({
             ) : null}
           </div>
 
-          <NameField
-            connector={connector}
-            siblings={siblings}
-            isAskedFor={isRenaming}
-            onRename={onRename}
-            testIdPrefix={testIdPrefix}
+          <SavedField
+            label={t('fieldName')}
+            saved={connector.name}
+            problemOf={(name) => {
+              const problem = connectorProblems({ ...connector, name }, siblings).find(isOfName);
+              return problem ? t(`problem.${problem}`) : null;
+            }}
+            isAskedFor={askedFor === 'name'}
+            onSave={(name) => onRename(connector, name)}
+            testId={`${testIdPrefix}-item-name`}
+          />
+
+          <SavedField
+            label={t(connector.transport === 'stdio' ? 'fieldCommand' : 'fieldUrl')}
+            saved={lineOf(connector)}
+            problemOf={(line) => {
+              const problem = lineProblem(connector, line);
+              return problem ? t(`problem.${problem}`) : null;
+            }}
+            isAskedFor={askedFor === 'line'}
+            hint={isAllowed ? t('changeAsksAgain') : null}
+            onSave={(line) => onChangeLine(connector, line)}
+            testId={`${testIdPrefix}-item-line`}
           />
 
           <VariableFields

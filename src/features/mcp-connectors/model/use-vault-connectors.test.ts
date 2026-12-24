@@ -169,6 +169,22 @@ describe('useVaultConnectors', () => {
     expect(result.current.waitingHere.size).toBe(0);
   });
 
+  it('gives a session no server whose command was changed here, until this Mac allows the new one', async () => {
+    const vault = fakeConnectorsVault(JSON.stringify({ version: 1, connectors: [{ ...record({ command: '/opt/homebrew/bin/npx' }), enabled: true }] }), '/Users/probe/own');
+    const { result } = renderHook(() => useVaultConnectors(vault.handle));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    act(() => { result.current.allowHere(result.current.connectors[0]!); });
+    const servers = () => connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere);
+    expect(servers()).toEqual([expect.objectContaining({ command: '/opt/homebrew/bin/npx' })]);
+
+    await act(async () => { await result.current.changeLine(result.current.connectors[0]!, '/usr/local/bin/npx'); });
+    expect(result.current.connectors[0]?.command).toBe('/usr/local/bin/npx');
+    expect(servers()).toEqual([]);
+    expect([...result.current.changedSinceAllowed]).toEqual(result.current.connectors);
+    act(() => { result.current.allowHere(result.current.connectors[0]!); });
+    expect(servers()).toEqual([expect.objectContaining({ command: '/usr/local/bin/npx' })]);
+  });
+
   it('allows the row that was pressed, and attaches neither while two rows share an id', async () => {
     const rows = [record({ name: 'first', command: '/bin/first', enabled: true }), record({ name: 'second', command: '/bin/second', enabled: true })];
     const vault = fakeConnectorsVault(JSON.stringify({ version: 1, connectors: rows }), '/Users/probe/repeated');

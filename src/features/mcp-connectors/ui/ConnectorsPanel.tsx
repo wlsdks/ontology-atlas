@@ -112,9 +112,9 @@ export function ConnectorsPanel({
 
   const [addOpen, setAddOpen] = useState(false);
   const [detailPlace, setDetailPlace] = useState<string | null>(null);
-  const [isRenaming, setIsRenaming] = useState(false);
-  const openDetail = (connector: ConnectorRecord, toRename: boolean) => {
-    setIsRenaming(toRename);
+  const [askedFor, setAskedFor] = useState<'name' | 'line' | null>(null);
+  const openDetail = (connector: ConnectorRecord, toChange: 'name' | 'line' | null) => {
+    setAskedFor(toChange);
     setDetailPlace(connectorPlace(store.connectors, connector));
   };
   const detail = store.connectors.find((connector) => connectorPlace(store.connectors, connector) === detailPlace) ?? null;
@@ -301,8 +301,9 @@ export function ConnectorsPanel({
         changedSinceAllowed={store.changedSinceAllowed}
         onToggle={(connector, enabled) => void sayIfRefused(store.setEnabled(connector, enabled))}
         onAllow={(connector) => void store.allowHere(connector)}
-        onOpenDetail={(connector) => openDetail(connector, false)}
-        onRename={(connector) => openDetail(connector, true)}
+        onOpenDetail={(connector) => openDetail(connector, null)}
+        onRename={(connector) => openDetail(connector, 'name')}
+        onChangeLine={(connector) => openDetail(connector, 'line')}
         testIdPrefix={testIdPrefix}
       />
 
@@ -342,7 +343,7 @@ export function ConnectorsPanel({
       <ConnectorDetailDialog
         connector={detail}
         siblings={store.connectors}
-        isRenaming={isRenaming}
+        askedFor={askedFor}
         on={detail ? store.isOnHere(detail) : false}
         keychain={keychain}
         onClose={() => setDetailPlace(null)}
@@ -352,6 +353,7 @@ export function ConnectorsPanel({
         isAllowedElsewhere={store.isAllowedElsewhere}
         onUpsert={(connector) => sayIfRefused(store.upsert(connector))}
         onRename={(connector, name) => sayIfRefused(store.rename(connector, name))}
+        onChangeLine={(connector, line) => sayIfRefused(store.changeLine(connector, line))}
         /* Remove asks first, naming the irreversible half (`forgetSecrets` cannot be undone); the detail dialog closes as the confirmation opens, since stacked modals are forbidden. */
         onRemove={(connector) => {
           setDetailPlace(null);

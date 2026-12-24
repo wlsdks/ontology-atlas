@@ -5,6 +5,7 @@ import { Checkbox, Chip } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 import { hostPlatform, storesKeysInSharedKeyring } from '@/shared/lib/desktop-shell/shared-keyring';
 import type { ConnectorRecord } from '@/shared/lib/connectors/connector-record';
+import { CONNECTORS_RELATIVE_PATH } from '@/shared/lib/connectors/connector-store';
 import { connectorSecretSet } from '@/shared/lib/connectors/tauri-connector-secrets';
 
 import { inTurn } from '../model/connector-secrets';
@@ -60,7 +61,7 @@ export function VariableFields({
         data-testid={`${testIdPrefix}-item-names-twice`}
         className="mt-2 break-keep text-label leading-prose text-[color:var(--color-status-warning)]"
       >
-        {t('nameTwice', { names: twice.join(', ') })}
+        {t('nameTwice', { names: twice.join(', '), path: CONNECTORS_RELATIVE_PATH })}
       </p>
     );
   }
