@@ -17,7 +17,7 @@ use vault_document::Document;
 use crate::hand_write::{
     FileWrite, HAND_TITLE_MAX_CHARS, HandWrite, NAME_NUMBER_LIMIT, double_quoted, slug_of_title,
 };
-use crate::masking::mask;
+use crate::masking::mask_own_words;
 use crate::organization_document::OrganizationDocument;
 use crate::shape::{Day, fact_name_key, visible_text};
 use crate::source_text::composed_path;
@@ -554,8 +554,8 @@ pub struct KeptAnswer {
 }
 
 /// Keeps a person's words in their job's file, which a new job gets with its sentence as the first
-/// entry. Phone numbers and the like are masked in every typed text ([`mask`]). `taken` says
-/// whether anything on disk already has a path.
+/// entry. Resident registration and card numbers are masked in every typed text
+/// ([`mask_own_words`]); a phone or account number a shop teaches stays. `taken` says whether anything on disk already has a path.
 pub fn keep_answer(
     folder: &RulesFolder,
     keep: &ToKeep<'_>,
@@ -627,7 +627,7 @@ pub fn keep_answer(
 
 /// A typed name on one line, masked; `None` when it is empty or too long.
 fn name_of(typed: &str) -> Option<String> {
-    let name = mask(&visible_text(typed));
+    let name = mask_own_words(&visible_text(typed));
     (1..=HAND_TITLE_MAX_CHARS)
         .contains(&name.chars().count())
         .then_some(name)
@@ -697,7 +697,7 @@ fn words_of(typed: &str) -> String {
 
 /// [`words_of`] what was typed, masked; `None` when it says nothing.
 fn words_to_keep(typed: &str) -> Option<String> {
-    Some(mask(&words_of(typed))).filter(|words| !visible_text(words).is_empty())
+    Some(mask_own_words(&words_of(typed))).filter(|words| !visible_text(words).is_empty())
 }
 
 /// `text` with `said` as an entry after it, and that entry's number. Every byte of `text` stays,
@@ -709,7 +709,8 @@ fn append(
     signature: &Signature<'_>,
 ) -> Result<(u32, String), KeepRefusal> {
     let was = RulesFile::read(text).map_err(|_| KeepRefusal::NotReadable)?;
-    let line_of = |typed: &str| Some(mask(&visible_text(typed))).filter(|typed| !typed.is_empty());
+    let line_of =
+        |typed: &str| Some(mask_own_words(&visible_text(typed))).filter(|typed| !typed.is_empty());
     let entry = JobEntry {
         number: was.highest.checked_add(1).ok_or(KeepRefusal::NoFreeName)?,
         about: name_of(said.about)

@@ -84,7 +84,7 @@ fn a_first_try_reads_only_the_answer_to_its_own_request() {
     let first =
         json!({ "ask": { "kind": "first", "sentence": "Writing quotes. Call 010-1234-5678" } });
     let sent = page.ask("organization_job_request", first.clone()).unwrap();
-    assert!(!sent["prompt"].as_str().unwrap().contains("1234-5678"));
+    assert!(sent["prompt"].as_str().unwrap().contains("010-1234-5678"));
     let again = page.ask("organization_job_request", first).unwrap();
     assert_ne!(sent["run"], again["run"], "two requests never share a mark");
 

@@ -38,7 +38,7 @@ unpadded or with a time never reaches a comparison or a file.
 | `src/deliverables.rs` | Each deliverable line's mark and flags against the folder, the list and the one document |
 | `src/write_judgement.rs` | An agent's write: path, shape, rulings, the person's section, a deliverable's `## Mine`, and a measure claim's shape, which refuses it |
 | `src/rules_file.rs` | `organization/rules/<job>.md`, a job a person taught the AI: read strictly, append one answer or correction and read it back, the entries that stand, which one is the job's sentence, and one job as text to copy. No document of the folder's |
-| `src/masking.rs` | Phone, resident registration, card and account numbers and e-mail addresses masked before a text is sent or kept, and what a script cannot tell apart |
+| `src/masking.rs` | What is masked before a text is sent or kept: in a pasted case phone, resident registration, card and account numbers and e-mail addresses, in a person's own words only resident registration and card numbers; and what a script cannot tell apart |
 | `src/cases.rs` | A paste split into cases at its empty lines, counted and masked |
 | `src/job_request.rs` | What is sent to an agent program: a first request made of the job's sentence, or cases done under the job's file. Its wording was measured |
 | `src/job_answer.rs` | The answer so far: each line kept or refused whole against its own request, and one question for every case that waits for it |
