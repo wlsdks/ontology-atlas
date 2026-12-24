@@ -127,7 +127,7 @@ jobs:
       - name: Verify bundled ACP registry is current
         run: pnpm acp:registry:check
 
-  # The code's tests ran before the tag: `Checks`, the native Rust tests in `Windows x64 Beta Check`.
+  # The code's tests ran before the tag: `Checks`, the native Rust tests in a whole run of `Rust Checks`.
   # The release reads those verdicts instead of running them again. A manual run counts on this
   # commit or on another commit with the same Git tree, such as the version branch before its merge.
   # A push to main tests only what its change affects,
@@ -138,8 +138,10 @@ jobs:
     name: Require green CI on the release commit
     needs: admit-release
     runs-on: ubuntu-latest
-    # Each gate waits for a run still going on the commit; reading finished verdicts takes seconds.
-    timeout-minutes: 70
+    # Each gate waits for a run still going on the commit; reading finished verdicts takes seconds. A
+    # whole Rust run started just before may take a 3-minute plan, the 40-minute Windows limit and a
+    # wait for a Mac, so the first gate waits 90 minutes; the second gate's run goes on meanwhile.
+    timeout-minutes: 125
     permissions:
       actions: read
       contents: read
@@ -155,13 +157,13 @@ jobs:
             scripts/desktop
             scripts/desktop-release
 
-      - name: Require green Checks and Windows x64 Beta Check runs on the release commit
+      - name: Require green Checks and whole Rust Checks runs on the release commit
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
           RELEASE_TREE: ${{ needs.admit-release.outputs.release_tree }}
           RELEASE_TAG: ${{ needs.admit-release.outputs.release_tag }}
-        run: node scripts/desktop/check-release-ci-runs.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --tag="$RELEASE_TAG" --wait-minutes=35
+        run: node scripts/desktop/check-release-ci-runs.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --tag="$RELEASE_TAG" --wait-minutes=90
 
       - name: Require a green full-set Checks run on the release commit
         env:
