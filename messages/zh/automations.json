@@ -332,6 +332,7 @@
       "git": "与 Git 的对照没有完成，所以这次检查不计入。请打开 Git 查看状态，然后按“立即运行”。",
       "record": "无法把结果保存到 {file}，所以这次检查不计入。请确认文件夹可以写入，然后按“立即运行”。"
     },
+    "firstFound": "已对照 {checked, number} 个概念，首次检查发现 {listed, number} 项待审阅。从下一次检查起，Atlas 会标出哪些是新出现的。",
     "newUnknown": "已对照 {checked, number} 个概念，这次检查发现 {listed, number} 项待审阅。上次检查无法读取或有遗漏，所以 Atlas 无法判断哪些是新出现的。",
     "manyFound": "已对照 {checked, number} 个概念，这次检查发现 {listed, number} 项待审阅。",
     "nothingCompared": "没有一个概念可以对照，所以这次检查不计入。",

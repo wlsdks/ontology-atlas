@@ -18,6 +18,7 @@ export interface MapCheckCounts {
   foundConcepts: number | null;
   newConcepts: number;
   tooMany: boolean;
+  isFirst: boolean;
   newKnown: boolean;
 }
 
@@ -97,6 +98,7 @@ function readCounts(value: unknown): MapCheckCounts | null {
     foundConcepts: item.foundConcepts === null ? null : count(item.foundConcepts),
     newConcepts: count(item.newConcepts),
     tooMany: item.tooMany === true,
+    isFirst: item.isFirst === true,
     newKnown: item.newKnown === true,
   };
 }
