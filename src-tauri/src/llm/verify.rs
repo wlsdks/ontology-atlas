@@ -307,7 +307,7 @@ pub fn source_model_verify(
     base_url: String,
 ) -> Result<LlmVerifyResult, String> {
     crate::blocking::in_place(|| {
-        let audit_dir = super::source_audit_dir(&app)?;
+        let audit_dir = super::chat::source::source_audit_dir(&app)?;
         verify_with(
             LOCAL_PROVIDER,
             &audit_dir,

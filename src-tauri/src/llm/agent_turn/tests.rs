@@ -617,7 +617,7 @@ fn a_closed_window_sends_nothing_more() {
     wait_until("the provider holds the request", || {
         provider.chats().len() == 1
     });
-    super::command::end_window(Some("closed-window"));
+    super::command::end_requests_of(Some("closed-window"));
     assert_eq!(run.ends_with()["kind"], "cancelled");
     assert!(last_line_is_an_end(&folder));
     wait_until("the provider saw the hang-up", || {
@@ -666,7 +666,7 @@ fn a_reload_cancels_only_that_windows_requests() {
         run_a.has_event("toolCall") && run_b.has_event("toolCall")
     });
 
-    super::command::end_window(Some("reload-a"));
+    super::command::end_requests_of(Some("reload-a"));
 
     assert_eq!(run_a.ends_with()["kind"], "cancelled");
     assert_eq!(
@@ -1083,7 +1083,7 @@ fn a_reload_ends_a_turn_waiting_for_its_stopped_predecessor() {
         crate::llm::requests::registry().is_claimed(window, &waiting.request_id)
     });
 
-    super::command::end_window(Some(window));
+    super::command::end_requests_of(Some(window));
 
     let (result, last) = waiting.finish();
     assert_eq!(result, Err("cancelled".to_string()));
@@ -1104,7 +1104,7 @@ fn a_reload_ends_a_turn_waiting_for_its_stopped_predecessor() {
 
 #[test]
 fn stop_and_a_reload_reach_a_turn_that_has_not_started() {
-    use super::command::{Starting, TurnControl, end_window, stop_turn};
+    use super::command::{Starting, TurnControl, end_requests_of, stop_turn};
     let window = "not-started";
     let stopped = std::sync::Arc::new(TurnControl::new(window, "t1", "c1"));
     let reloaded = std::sync::Arc::new(TurnControl::new(window, "t2", "c2"));
@@ -1114,7 +1114,7 @@ fn stop_and_a_reload_reach_a_turn_that_has_not_started() {
 
     assert!(stop_turn(window, "t1"));
     assert!(stopped.is_halted() && !reloaded.is_halted());
-    end_window(Some(window));
+    end_requests_of(Some(window));
     assert!(reloaded.is_halted());
     assert!(
         !elsewhere.is_halted(),

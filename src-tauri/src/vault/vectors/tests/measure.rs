@@ -9,13 +9,8 @@ use super::super::models::{AppSources, builtin_model};
 use super::super::report::MonotonicClock;
 use super::super::types::{VectorPhase, VectorSource, VectorStatus};
 use super::super::{Emit, Vectors, lock};
-use crate::llm::embed::EmbedError;
-use crate::llm::embed::builtin::client::{BuiltinModel, LIMITS, Launch, Spawned, spawn_piped};
-use crate::llm::embed::builtin::worker::{StoreModels, WORKER_IDLE, serve};
-use crate::llm::embed::builtin::{ModelStore, pins};
-use std::io::Read;
+use crate::llm::{BuiltinModel, model_of_measured_store, serve_measured_store};
 use std::path::PathBuf;
-use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
@@ -23,7 +18,6 @@ use std::time::{Duration, Instant};
 const STORE_ENV: &str = "ATLAS_VECTORS_MODEL_STORE";
 const VAULT_ENV: &str = "ATLAS_VECTORS_VAULT";
 const QUESTIONS_ENV: &str = "ATLAS_VECTORS_QUESTIONS";
-const CHILD_ENV: &str = "ATLAS_VECTORS_WORKER_CHILD";
 const CHILD_TEST: &str = "vault::vectors::tests::measure::measured_worker_child";
 /// The memory the brief asks about once the app has settled after a job.
 const SETTLE: Duration = Duration::from_secs(60);
@@ -32,61 +26,7 @@ const PREPARE_WITHIN: Duration = Duration::from_hours(4);
 #[test]
 #[ignore = "the worker the measurement starts"]
 fn measured_worker_child() {
-    let (Some(_), Ok(store)) = (std::env::var_os(CHILD_ENV), std::env::var(STORE_ENV)) else {
-        return;
-    };
-    let models = StoreModels(ModelStore::at(PathBuf::from(store)));
-    let code = serve(std::io::stdin(), std::io::stdout(), &models, WORKER_IDLE);
-    std::process::exit(code);
-}
-
-/// The test harness prints `running 1 test` before the worker speaks.
-struct AfterBanner<R> {
-    inner: R,
-    seen: bool,
-}
-
-impl<R: Read> Read for AfterBanner<R> {
-    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        if !self.seen {
-            const BANNER: &[u8] = b"running 1 test\n";
-            let mut tail = Vec::new();
-            let mut byte = [0u8; 1];
-            while !tail.ends_with(BANNER) {
-                if self.inner.read(&mut byte)? == 0 {
-                    return Ok(0);
-                }
-                tail.push(byte[0]);
-            }
-            self.seen = true;
-        }
-        self.inner.read(buf)
-    }
-}
-
-struct MeasuredWorker;
-
-impl Launch for MeasuredWorker {
-    fn launch(&self) -> Result<Spawned, EmbedError> {
-        let mut command =
-            Command::new(std::env::current_exe().map_err(|_| EmbedError::WorkerExited)?);
-        crate::child_process::no_console::hide_console(&mut command)
-            .args([
-                "--exact",
-                CHILD_TEST,
-                "--ignored",
-                "--nocapture",
-                "--test-threads=1",
-                "-q",
-            ])
-            .env(CHILD_ENV, "1");
-        let mut spawned = spawn_piped(command)?;
-        spawned.output = Box::new(AfterBanner {
-            inner: spawned.output,
-            seen: false,
-        });
-        Ok(spawned)
-    }
+    serve_measured_store();
 }
 
 /// The last status the job sent, for a measurement waiting on a phase, and the last rate it
@@ -215,24 +155,13 @@ fn a_folder_prepared_and_asked_on_this_computer() {
         vault_index::index_dir_override_honoured(),
         "build with --features vault-index/index-dir-override so the index stays in its own folder"
     );
-    let store = ModelStore::at(PathBuf::from(
-        std::env::var(STORE_ENV).expect("set ATLAS_VECTORS_MODEL_STORE"),
-    ));
-    assert!(
-        store.is_ready(),
-        "prepare the store with perf:builtin-model first"
-    );
     let root =
         crate::verbatim::canonicalize(std::env::var(VAULT_ENV).expect("set ATLAS_VECTORS_VAULT"))
             .unwrap();
     let questions = questions();
 
-    let model = Arc::new(BuiltinModel::with_launch(
-        store,
-        Box::new(MeasuredWorker),
-        LIMITS,
-        pins::DIMENSIONS,
-    ));
+    let store = PathBuf::from(std::env::var(STORE_ENV).expect("set ATLAS_VECTORS_MODEL_STORE"));
+    let model = Arc::new(model_of_measured_store(&store, CHILD_TEST));
     let latest = Arc::new(Latest::default());
     let vectors = Arc::new(Vectors::new(
         Arc::new(AppSources::with_builtin(model.clone())),

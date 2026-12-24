@@ -1,14 +1,14 @@
 //! When the built-in model's worker and a folder's in-memory search copy leave memory. The app
 //! decides; the worker's own idle limit only covers an app that can no longer tell it to go.
 
-use crate::llm::embed::builtin::worker::WORKER_IDLE;
+use crate::llm::BuiltinModel;
 use std::time::Duration;
 
 /// The worker leaves this long after the last question, or when a job ends and no question came
 /// in this long. The one source of the two minutes the spec states.
 pub(super) const RELEASE_AFTER: Duration = Duration::from_mins(2);
 const _: () = assert!(
-    RELEASE_AFTER.as_secs() < WORKER_IDLE.as_secs(),
+    RELEASE_AFTER.as_secs() < BuiltinModel::WORKER_IDLE.as_secs(),
     "the app releases the worker before the worker's own idle limit ends it"
 );
 

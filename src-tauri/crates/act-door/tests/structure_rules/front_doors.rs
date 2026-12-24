@@ -5,7 +5,7 @@
 use crate::tree_names::File;
 
 /// The modules of the app crate that have a front door.
-const DOORS: [&str; 1] = ["git"];
+const DOORS: [&str; 2] = ["git", "llm"];
 const ROOT: &str = "src/lib.rs";
 
 pub fn offences(files: &[File]) -> Vec<String> {

@@ -3,7 +3,7 @@
 //!
 //! A turn belongs to the window that started it. Its ticket is one `llm_chat_prepare` made, so
 //! Stop (`llm_chat_cancel`), a reloaded or closed window and quitting reach it the way they reach
-//! every other model request (`end_window`). Stopped, a turn sends nothing more: a send in flight
+//! every other model request (`end_requests_of`). Stopped, a turn sends nothing more: a send in flight
 //! is dropped and its end recorded, a waiting gate answers nothing, and a tool call in flight
 //! finishes and its reply goes nowhere.
 #![expect(
@@ -274,7 +274,7 @@ pub(super) fn live_turns(window: &str) -> usize {
 
 /// A reloaded or closed window, or every window when the app quits: the page that asked is gone,
 /// so its requests are cancelled and its agent turns end, started or not.
-pub(crate) fn end_window(window: Option<&str>) {
+pub(crate) fn end_requests_of(window: Option<&str>) {
     requests::cancel_owner(window);
     let turns: Vec<Arc<TurnControl>> = lock(&TURNS.lists)
         .all()

@@ -399,7 +399,7 @@ pub async fn git_briefing_pull_descriptions(
     repository: String,
     snapshot: String,
 ) -> Result<PullDescriptions, String> {
-    let mut owned = crate::llm::requests::registry().claim(window.label(), &request_id)?;
+    let mut owned = crate::llm::claim_request(&window, &request_id)?;
     let cancelled = Arc::new(AtomicBool::new(false));
     let worker_cancelled = cancelled.clone();
     let worker = tauri::async_runtime::spawn_blocking(move || {
@@ -435,11 +435,11 @@ pub async fn git_briefing_pull_descriptions(
         ));
         Ok(result)
     });
-    match futures_util::future::select(Box::pin(worker), Box::pin(&mut owned.receiver)).await {
+    match futures_util::future::select(Box::pin(worker), Box::pin(owned.stopped())).await {
         futures_util::future::Either::Left((result, _)) => {
             result.map_err(|_| "unavailable".to_string())?
         }
-        futures_util::future::Either::Right((_, worker)) => {
+        futures_util::future::Either::Right(((), worker)) => {
             cancelled.store(true, Ordering::Relaxed);
             let _ = worker.await;
             Err("cancelled".into())

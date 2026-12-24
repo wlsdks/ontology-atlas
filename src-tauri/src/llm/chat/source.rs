@@ -6,6 +6,8 @@
     clippy::needless_pass_by_value,
     reason = "Tauri commands take owned arguments"
 )]
+use super::super::folder_side::InstalledFolderSide;
+use super::super::requests::claim_request;
 use super::*;
 use serde_json::{Value, json};
 
@@ -166,15 +168,31 @@ fn require_same_capacity(
     }
     Ok(())
 }
+/// Where a question about sources writes its line: the app's own folder, since no vault is open to it.
+pub(in crate::llm) fn source_audit_dir(
+    app: &tauri::AppHandle,
+) -> Result<std::path::PathBuf, String> {
+    use tauri::Manager;
+    let root = app
+        .path()
+        .app_local_data_dir()
+        .map_err(|_| "audit-blocked:app-data-unavailable")?
+        .join("source-briefing");
+    std::fs::create_dir_all(&root).map_err(|_| "audit-blocked:app-data-unavailable")?;
+    let metadata =
+        std::fs::symlink_metadata(&root).map_err(|_| "audit-blocked:app-data-unavailable")?;
+    if !metadata.is_dir() || metadata.file_type().is_symlink() {
+        return Err("audit-blocked:app-data-unavailable".into());
+    }
+    Ok(root)
+}
 #[tauri::command(async)]
 pub fn source_model_capacity(
     app: tauri::AppHandle,
     base_url: String,
     model: String,
 ) -> Result<SourceModelCapacity, String> {
-    crate::blocking::in_place(|| {
-        capacity(&super::super::source_audit_dir(&app)?, &base_url, &model)
-    })
+    crate::blocking::in_place(|| capacity(&source_audit_dir(&app)?, &base_url, &model))
 }
 fn request_body(packet: &str, model: &str, locale: &str, limit: usize) -> Result<String, String> {
     if packet.len() > limit {
@@ -226,9 +244,34 @@ pub(crate) struct SourceQuestion {
     pub expected_capacity: SourceModelCapacity,
 }
 
+/// Asks it for the request the page prepared, which its Stop ends. The line goes to the app's own
+/// folder. `verify_snapshot` is [`answer`]'s.
+pub(crate) async fn ask_about_sources(
+    window: &tauri::WebviewWindow,
+    request_id: &str,
+    question: SourceQuestion,
+    verify_snapshot: impl Fn() -> Result<(), String> + Send + 'static,
+) -> Result<LlmChatEcho, String> {
+    use tauri::Manager;
+    let mut ticket = claim_request(window, request_id)?;
+    let audit = source_audit_dir(window.app_handle())?;
+    let folder_side = InstalledFolderSide::clone(&window.state::<InstalledFolderSide>());
+    tauri::async_runtime::spawn_blocking(move || {
+        answer(
+            &question,
+            &mut ticket,
+            &audit,
+            &*folder_side,
+            verify_snapshot,
+        )
+    })
+    .await
+    .map_err(|_| "analysis-failed".to_string())?
+}
+
 /// Asks it, logged in `audit`. `verify_snapshot` fails when the source moved from what the packet
 /// was made of; it is asked before anything is sent and again of the answer.
-pub(crate) fn answer(
+fn answer(
     question: &SourceQuestion,
     ticket: &mut Request,
     audit: &Path,

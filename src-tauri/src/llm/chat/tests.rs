@@ -591,7 +591,7 @@ fn nothing_here_that_sends_is_reachable_from_another_module() {
         })
         .map(|(name, _, _)| name.as_str())
         .collect();
-    // Another module that sends goes through the agent turn's `send_logged`, which takes a line.
+    // Another module that sends goes through `logged::send_logged`, which takes a line.
     assert_eq!(
         reachable,
         Vec::<&str>::new(),

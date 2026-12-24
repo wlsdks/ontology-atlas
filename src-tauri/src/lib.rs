@@ -176,12 +176,12 @@ fn dmabuf_renderer_needs_disabling(
 }
 
 pub fn embed_worker_requested(args: &[std::ffi::OsString]) -> bool {
-    llm::embed::builtin::worker::requested(args)
+    llm::is_embed_worker(args)
 }
 
 /// Serves the built-in model on stdin and stdout; returns the exit code.
 pub fn run_embed_worker() -> i32 {
-    llm::embed::builtin::worker::run()
+    llm::run_embed_worker()
 }
 
 #[expect(
@@ -318,9 +318,7 @@ pub fn run() {
         .manage(workarounds::fix_worktree::FixConversations {
             end_all: |app, fix_id| app.state::<AcpSessions>().end_fix(fix_id),
         })
-        .manage::<llm::folder_side::InstalledFolderSide>(Arc::new(
-            vault_agent_tools::AgentFolder::installed(),
-        ))
+        .manage::<llm::InstalledFolderSide>(Arc::new(vault_agent_tools::AgentFolder::installed()))
         .manage(workarounds::fix_check::FixVerdicts::default())
         // A reload never runs the stage's cleanup, so arming would outlive the drop area.
         .on_page_load(|webview, payload| {
@@ -332,7 +330,7 @@ pub fn run() {
                 agent_undo::end_open_turns();
                 // A reload forgets its conversations: its requests and agent turns end, and
                 // their tool children go with them.
-                llm::agent_turn::command::end_window(Some(webview.label()));
+                llm::end_requests_of(Some(webview.label()));
                 vault_agent_tools::close_window(Some(webview.label()));
                 // Its coding agents lose their screen: one waiting on an answer or idle ends.
                 acp::session::page_gone(
@@ -684,15 +682,15 @@ pub fn run() {
             jev::jev_secret_status,
             jev::jev_secret_clear,
             jev::jev_judge,
-            llm::verify::secret_verify,
-            llm::verify::source_model_verify,
-            llm::chat::source::source_model_capacity,
+            llm::commands::secret_verify,
+            llm::commands::source_model_verify,
+            llm::commands::source_model_capacity,
             git::commands::source_briefing_chat,
-            llm::agent_turn::command::agent_turn,
-            llm::agent_turn::command::agent_turn_gate,
-            llm::agent_turn::compile::command::compile_turn,
-            llm::requests::llm_chat_prepare,
-            llm::requests::llm_chat_cancel,
+            llm::commands::agent_turn,
+            llm::commands::agent_turn_gate,
+            llm::commands::compile_turn,
+            llm::commands::llm_chat_prepare,
+            llm::commands::llm_chat_cancel,
             git::commands::git_status,
             git::commands::git_enclosing_repository,
             git::commands::git_init_project,
@@ -769,7 +767,7 @@ pub fn run() {
     }
     app.run(|app_handle, event| {
         let unfinished = shut_down(shutdown_for(&event), || {
-            llm::agent_turn::command::end_window(None);
+            llm::end_requests_of(None);
             vault_agent_tools::close_window(None);
             vault::vectors::stop_all_on_exit();
             automations::map_check::stop_all_on_exit();
@@ -863,7 +861,7 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             event: tauri::WindowEvent::Destroyed,
             ..
         } => {
-            llm::agent_turn::command::end_window(Some(&label));
+            llm::end_requests_of(Some(&label));
             vault_agent_tools::close_window(Some(&label));
             app_handle
                 .state::<open_vault::session::HeldFolders>()
