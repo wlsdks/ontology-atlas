@@ -12,7 +12,7 @@ const REAL_GIT = "/usr/bin/git";
 export const countedGit = (log) => `#!/bin/sh\nIFS='\t'\nprintf '%s\\n' "$*" >> '${log}'\nexec ${REAL_GIT} "$@"\n`;
 
 /** The subcommand of one run: what follows the options Git takes before it. */
-export function subcommandOf(args) {
+function subcommandOf(args) {
   let at = 0;
   while (at < args.length && args[at].startsWith("-")) at += args[at] === "-c" || args[at] === "-C" ? 2 : 1;
   return args[at] ?? "(none)";
@@ -23,7 +23,7 @@ export function countRuns(log) {
   return tally(runs.map((run) => subcommandOf(run.split("\t"))));
 }
 
-export function tally(names) {
+function tally(names) {
   const counts = new Map();
   for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
   return Object.fromEntries([...counts].sort((a, b) => b[1] - a[1]));
