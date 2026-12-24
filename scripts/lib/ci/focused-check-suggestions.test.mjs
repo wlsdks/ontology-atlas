@@ -20,6 +20,7 @@ import {
   normalizeChangedPath,
   suggestFocusedChecks,
 } from './focused-check-suggestions.mjs';
+import { packageScriptFiles } from './package-script-files.mjs';
 
 const SOURCE_LANGUAGE_COMMAND = 'pnpm source:language';
 const DEAD_CODE_COMMAND = 'pnpm knip';
@@ -872,13 +873,14 @@ describe('focused check suggestions', () => {
 
   it('starts for a text only the desktop tests that read one', () => {
     const commands = (path) => suggestFocusedChecks([path]).commands.map((row) => row.command);
-    for (const part of ['messages/en/download.json', 'src/features/agent-attention/messages/ko/agentAttention.json']) {
+    for (const part of ['messages/en/download.json', 'src/features/some-feature/messages/ko/someFeature.json']) {
       assert.ok(commands(part).includes(DESKTOP_COPY_COMMAND), part);
       assert.ok(!commands(part).includes('pnpm test:desktop:check'), part);
     }
 
-    const script = JSON.parse(readFileSync('package.json', 'utf8')).scripts['test:desktop:check'];
-    const whole = script.split(' ').filter((word) => word.endsWith('.test.mjs')).flatMap((word) => globSync(word));
+    // The script names one folder's tests by pattern and every other file by its path.
+    const whole = [...packageScriptFiles(['test:desktop:check']), ...globSync('scripts/verify-macos/verify-macos-app-launch.*.test.mjs')]
+      .filter((path) => path.endsWith('.test.mjs'));
     assert.ok(whole.length > 50, 'the desktop tests were not read');
     assert.deepEqual(DESKTOP_COPY_TESTS.filter((test) => !whole.includes(test)), []);
     const namesTexts = (path) => existsSync(path) && /["'`](?:\.\.\/)*messages\//.test(readFileSync(path, 'utf8'));
