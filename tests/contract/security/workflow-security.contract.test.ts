@@ -1340,6 +1340,7 @@ describe("landing: draft, ready_for_review, and the merge group", () => {
     const find = plan.slice(plan.indexOf("      - name: Find a passing run of this tree\n"), plan.indexOf("      - name: Build impact plan\n"));
     expect(find).toContain("        if: github.event_name == 'repository_dispatch'\n");
     expect(find).toContain("node scripts/desktop/find-passing-run-of-tree.mjs");
+    expect(find, "a pull request leaves its far tests to main, so its pass would let them run nowhere").toContain("--exclude-event=pull_request\n");
     expect(checks.match(/find-passing-run-of-tree\.mjs/g), "a second lookup could skip lanes on its own").toHaveLength(1);
   });
 
