@@ -10,14 +10,17 @@ path: src-tauri/crates/wiki-pages/src/page_write.rs
 created_by: "agent:claude-code"
 ---
 
-Checks a proposed wiki page against the page contract before the person is asked to allow the write, so a page that would fail is refused at the one moment refusing still means something.
+Judges a proposed wiki page against the page contract on the text the write would leave, before a person or the app allows it.
+
+What a failing verdict does depends on who asked: the permission card of a Library turn lists the problems and Allow still saves the page as it is, while a scheduled round and the automatic allow use the verdict to decide.
 
 ## Includes
-- Validating the page at the permission card, and the verdict that card shows.
+- The verdict on a whole new text or on the page with one passage replaced, and no verdict rather than a wrong one for anything else (`src-tauri/crates/wiki-pages/src/page_write.rs`).
+- Reading from the folder only what the page needs: its sources when it cites one, its concepts when it names one.
 
 ## Excludes
-- Fixing the page it refuses.
+- Fixing the page.
 - Judging pages already on disk, which the lint pass handles.
 
 ## Uncertainty
-- Read from the module header, which records the 2026-09-06 probe where a brief claimed a failing page would be rejected and nothing rejected it. Whether the current card actually blocks the write was not observed, only read.
+- The callers were read on 2026-12-24 (`src/views/library/model/turns/use-page-write-verdict.ts`, `src/views/library/lib/turns/library-auto-decision.ts`, `src/views/library/lib/rounds/use-rounds-runner.ts`); no failing page was written in the running app.

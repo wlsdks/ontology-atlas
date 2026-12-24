@@ -29,6 +29,8 @@ import {
 } from '../lib/ci/quarantine.mjs';
 import { FAILING_SPEC_TITLE } from './run-playwright-ci.mjs';
 
+const REPEAT_COMMAND = fileURLToPath(new URL('../quality/repeat-changed/repeat-changed.mjs', import.meta.url));
+
 const USAGE = `Usage: node scripts/ci/quarantine.mjs <command>
   run-browser                    run the quarantined Playwright specs; exit 0 unless one produced no result
   run-unit                       run the quarantined Vitest files; exit 0 unless one produced no result
@@ -127,12 +129,15 @@ function playwrightBatch(file, size, { spawn, cwd, env }) {
   return passingRepeats(readJson(output) ?? {}, size, run.status);
 }
 
+/** Copies of the file at once: they slow each other as a busy runner does, which is when it failed. */
+const VITEST_AT_ONCE = 5;
+
 function vitestBatch(file, size, { spawn, cwd, env, log }) {
-  for (let repeat = 0; repeat < size; repeat++) {
-    const run = spawn('pnpm', ['exec', 'vitest', 'run', file], { cwd, env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  for (let passed = 0; passed < size; passed += VITEST_AT_ONCE) {
+    const run = spawn(process.execPath, [REPEAT_COMMAND, `--passes=${VITEST_AT_ONCE}`, file], { cwd, env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     if (run.status !== 0) {
       log(`${run.stdout ?? ''}${run.stderr ?? ''}`.trimEnd());
-      return repeat;
+      return passed;
     }
   }
   return size;

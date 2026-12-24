@@ -400,7 +400,7 @@ export function sliceOnlySuggestions(suggestions) {
   };
 }
 
-export function formatFocusedCheckSuggestions({ paths = [], commands = [], escalations = [], deferred = [] } = {}) {
+export function formatFocusedCheckSuggestions({ paths = [], commands = [], escalations = [], deferred = [], leftToCi = [] } = {}) {
   if (paths.length === 0) {
     return [
       '[focused-checks] no changed paths against HEAD or untracked files',
@@ -423,6 +423,9 @@ export function formatFocusedCheckSuggestions({ paths = [], commands = [], escal
   if (deferred.length > 0) {
     const names = [...new Set(deferred.map((row) => commandName(row.command)))];
     lines.push(`--slice: ${deferred.length} slow or repo-wide check(s) left for the integration tree: ${names.join(', ')}.`);
+  }
+  if (leftToCi.length > 0) {
+    lines.push(`Left to the pull request's CI: ${leftToCi.map(({ what, where }) => `${what} (${where})`).join('; ')}. \`--wide\` runs them here too.`);
   }
   if (escalations.length > 0) {
     lines.push('Escalate when needed:');

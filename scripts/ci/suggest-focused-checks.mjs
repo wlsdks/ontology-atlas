@@ -6,9 +6,10 @@ import { join, relative, resolve, sep } from 'node:path';
 
 import { isCommentOnlyChange, supportsCommentOnlyCheck } from '../lib/ci/comment-only-change.mjs';
 import {
-  createPassStore, generatedFingerprint, passStoreDirectory, stepInputs, stepKey,
+  createLook, createPassStore, generatedFingerprint, passStoreDirectory, stepInputs, stepKey,
 } from '../lib/ci/check-passes.mjs';
 import { batchSteps, isGeneratorStep, orderSteps, stepTier } from '../lib/ci/check-steps.mjs';
+import { narrowToLocalRun } from '../lib/ci/local-run.mjs';
 import { endsTheRun, runSlowStep, splitSlowSteps } from '../lib/ci/kept-passes/slow-steps.mjs';
 import { describeSilence, newStepLog, SILENT_EXIT, silentLimitMs, watchedCommandLine } from '../lib/ci/watched-step.mjs';
 import { commandName, heavyCommandLine, leasePlan, shareOfMachine } from '../lib/heavy-slots.mjs';
@@ -291,6 +292,13 @@ export function withoutQuarantinedChecks(commands, registry) {
   return { commands: out, held };
 }
 
+/** A row of many test files as one row per file, so each keeps and reuses its own pass. */
+export function splitEachFile(commands) {
+  return commands.flatMap((row) => (row.eachFile
+    ? row.command.slice(VITEST_RUN_PREFIX.length).split(' ').map((file) => ({ ...row, command: VITEST_RUN_PREFIX + file }))
+    : [row]));
+}
+
 /** Drops each `node --test` file an earlier command already runs, by name or through its script. */
 export function collapseCoveredNodeTests(commands, scripts = packageScripts(process.cwd())) {
   const result = { commands: [], covered: [] };
@@ -515,7 +523,7 @@ export function runFocusedChecks({
   // A pull request and a release prove the whole change, so CI neither reads nor writes a record.
   if (env.CI && env.CI !== 'false') store = null;
   const recentFailures = store ? store.recentFailures() : new Set();
-  commands = orderSteps(splitSlowSteps(commands, scripts), { recentFailures });
+  commands = orderSteps(splitEachFile(splitSlowSteps(commands, scripts)), { recentFailures });
   const failures = [];
   const silenceNote = (command, code) =>
     silentLimit && code === SILENT_EXIT ? `  # ended after ${describeSilence(silentLimit(command))} without output` : '';
@@ -527,7 +535,7 @@ export function runFocusedChecks({
   let ended = null;
   let tree = null;
   let generated = null;
-  const keyOf = (command, inputs) => stepKey(command, inputs, { root: cwd, tree, generated });
+  const keyOf = (command, inputs, look) => stepKey(command, inputs, { root: cwd, tree, generated, look });
   const execute = (entry, label) => {
     stdout.write(`\n[focused-checks] ${label} ${entry.command}\n`);
     const started = Date.now();
@@ -541,13 +549,14 @@ export function runFocusedChecks({
     const seconds = (Date.now() - started) / 1000;
     const share = Math.round((seconds / entry.members.length) * 10) / 10;
     stdout.write(`[focused-checks] ${code === 0 ? 'PASS' : 'FAIL'} ${seconds.toFixed(1)}s\n`);
+    const after = createLook();
     for (const [position, member] of entry.members.entries()) {
       if (store) {
         try { store.noteOutcome(member.command, passed[position]); } catch { /* ordering is advisory */ }
       }
       if (!passed[position] || !member.key) continue;
       if (member.inputs.scope === 'tree') treeScoped.push({ member, share });
-      else if (keyOf(member.command, member.inputs) === member.key) recordPass(store, member, share);
+      else if (keyOf(member.command, member.inputs, after) === member.key) recordPass(store, member, share);
     }
     if (code === 0) return true;
     if (firstCode === 0) firstCode = code;
@@ -580,15 +589,22 @@ export function runFocusedChecks({
     tree = tryContentTree({ cwd, spawn }) || null;
     generated = tryGeneratedFingerprint(cwd);
   }
+  const look = createLook();
   const planned = commands.filter((row) => !isGeneratorStep(row.command)).map((row) => {
     // A row with builds before it reads what they write, which no tree shows; a slow row keys its own parts.
-    const inputs = store && !row.slow && !row.prepare?.length ? stepInputs(row.command, { root: cwd, scripts }) : { cache: false };
-    const key = generated === null && inputs.scope === 'tree' ? null : keyOf(row.command, inputs);
+    const inputs = store && !row.slow && !row.prepare?.length ? stepInputs(row.command, { root: cwd, scripts, look }) : { cache: false };
+    const key = generated === null && inputs.scope === 'tree' ? null : keyOf(row.command, inputs, look);
     return { ...row, inputs, key, found: key && !fresh ? store.find(key) : null };
   });
   const skipped = planned.filter((row) => row.found);
+  const files = planned.filter((row) => row.eachFile);
+  const keptFiles = files.filter((row) => row.found).length;
+  if (keptFiles > 0) {
+    stdout.write(`[focused-checks] skip ${keptFiles} of ${files.length} test files near the change: each passed with everything it reads unchanged\n`);
+  }
   for (const row of skipped) {
     savedSeconds += row.found.seconds ?? 0;
+    if (row.eachFile) continue;
     stdout.write(`[focused-checks] skip (passed ${describeAge(row.found.at, now)} on the same inputs): ${row.command}\n`);
   }
   const entries = stopped ? [] : batchSteps(planned.filter((row) => !row.found));
@@ -677,7 +693,7 @@ function recordPassedRun({ baseRev, checked, cwd, spawn }) {
   }
 }
 
-const RUN_OPTIONS = ['--run', '--slice', '--fresh', '--keep-going'];
+const RUN_OPTIONS = ['--run', '--slice', '--wide', '--fresh', '--keep-going'];
 const ALSO_FLAG = '--also=';
 const DELETED_FLAG = '--deleted=';
 
@@ -700,6 +716,7 @@ export function runSuggestFocusedChecks({
   // `--run` is not a path; without filtering it is treated as a changed file.
   const run = args.includes('--run');
   const slice = args.includes('--slice');
+  const wide = args.includes('--wide');
   const fresh = args.includes('--fresh');
   const keepGoing = args.includes('--keep-going');
   const also = args.filter((arg) => arg.startsWith(ALSO_FLAG)).map((arg) => arg.slice(ALSO_FLAG.length).trim());
@@ -708,7 +725,7 @@ export function runSuggestFocusedChecks({
   try {
     const unsupported = pathArgs.find((arg) => arg.startsWith('-'));
     if (unsupported) {
-      throw new Error(`unsupported option ${JSON.stringify(unsupported)}; use --run, --slice, --keep-going, --fresh, --also=<command>, --deleted=<path> or --help, or prefix a path with ./`);
+      throw new Error(`unsupported option ${JSON.stringify(unsupported)}; use --run, --slice, --wide, --keep-going, --fresh, --also=<command>, --deleted=<path> or --help, or prefix a path with ./`);
     }
     if (also.some((command) => command === '')) throw new Error('--also needs a command, such as --also="pnpm knip"');
     if (!run && (fresh || keepGoing || also.length > 0)) throw new Error('--keep-going, --fresh and --also apply to --run');
@@ -737,7 +754,8 @@ export function runSuggestFocusedChecks({
     if (commentOnlyPaths.length > 0) {
       stdout.write(`[focused-checks] ${commentOnlyPaths.length} file(s) changed only in comments or formatting; their tests are skipped\n`);
     }
-    const suggested = suggestFocusedChecks(paths, { deletedPaths, commentOnlyPaths });
+    const mapped = suggestFocusedChecks(paths, { deletedPaths, commentOnlyPaths });
+    const suggested = wide ? mapped : narrowToLocalRun(mapped, { commentOnlyPaths });
     const quarantine = withoutQuarantinedChecks(suggested.commands, registry ?? readQuarantine({ root: cwd }));
     if (quarantine.held.length > 0) {
       stdout.write(`[focused-checks] ${quarantine.held.length} quarantined file(s) left out, as CI leaves them: ${quarantine.held.join(', ')}\n`);
@@ -780,15 +798,19 @@ export function suggestFocusedChecksUsage() {
   pnpm checks:changed -- <path...>
   pnpm checks:changed -- --run          # run every recommendation, stopping at the first failure
   pnpm checks:changed -- --run --slice  # a parallel slice: everything but the slow and repo-wide checks
+  pnpm checks:changed -- --run --wide   # also what CI runs: every unit test the imports reach, every crate
   pnpm checks:changed -- --run --keep-going  # list every failure at the end; only a failed build ends it
   pnpm checks:changed -- --run --fresh  # ignore the records of steps that already passed
   pnpm checks:changed -- --run --also="pnpm knip"  # add a command unless the plan has it
 
-Options: --run, --slice, --keep-going, --fresh, --also=<command>,
---deleted=<path>, --help and -h. --slice leaves the slow steps (browser specs,
-builds, the Windows Rust lint, the MCP comparison, program size and desktop
+Options: --run, --slice, --wide, --keep-going, --fresh, --also=<command>,
+--deleted=<path>, --help and -h. The unit tests are the changed ones and those
+nearest to each changed file along its importers; the Rust tests are those of
+the changed crates and app modules, with the direct users of a changed file that
+holds macOS code. The pull request's CI runs everything further; --wide runs it
+here. --slice leaves the slow steps (browser specs, builds, the Windows Rust lint, the MCP comparison, program size and desktop
 readiness), knip and the test:mcp suites to the one run of integration:pr;
-per-file gates, related Vitest files, every contract test, typecheck and the
+per-file gates, the unit tests above, every contract test, typecheck and the
 touched crates' tests and clippy still run. --deleted names a path that is gone, so the
 rules it matches still count and no file tool opens it; with --run, a named path
 that has no file is read the same way. Prefix a path beginning with a dash with ./.

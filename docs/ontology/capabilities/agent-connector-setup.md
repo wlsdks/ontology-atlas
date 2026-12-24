@@ -9,19 +9,20 @@ domain: domains/agent-access
 elements: [elements/vault-connector-registry]
 path: src-tauri/src/agent_setup.rs
 created_by: "agent:claude-code"
-relation_notes: { elements/vault-connector-registry: "You asked for element nodes named by role under the capability that uses them; keeping the folder's connector list is this role.", capabilities/mcp-tool-server: "Setup proves itself against the server over the protocol, not through an import: `verify_mcp_server` in src-tauri/src/agent_setup.rs starts the bundled server, sends it initialize, tools/list and one get_concepts read, and reports success only when the server lists at least one tool and resolves a concept. Nothing in the webview invokes that command in this checkout; src-tauri/src/lib.rs registers it and only the vault grant test calls it, so it is a check the app can run, not one setup runs today. A protocol call is a relation the code cannot witness by file name, so it is recorded as one rather than as a code dependency." }
+relation_notes: { elements/vault-connector-registry: "You asked for element nodes named by role under the capability that uses them; keeping the folder's connector list is this role.", capabilities/mcp-tool-server: "The configuration setup writes starts this server: `mcp_bundled_server` in src-tauri/src/agent_setup.rs answers the absolute path of the server program inside the app, and the agent host launches it from there. The server is started by another program, so no import witnesses the relation." }
 relates: [capabilities/mcp-tool-server]
 ---
 
-Registers Atlas's MCP server with the agent hosts a person already uses, writing the client configuration and then proving the connection actually answers.
+Registers Atlas's MCP server with the agent hosts a person already uses, by writing the client configuration that names the server program inside the app.
 
 ## Includes
-- Writing the host configuration that names the absolute path an MCP registration needs.
-- A verification step that compares the live tool inventory against what the server announced.
+- The absolute path of the bundled server, and the reason when there is none (`mcp_bundled_server`, `src-tauri/src/agent_setup.rs`).
+- Writing the folder's host configuration from that path.
 
 ## Excludes
+- Proving that the connection answers: the app starts no server to check one; the release scripts do that for the packaged program.
 - Running the agent or supplying its model credentials.
-- Registration from the website, which the repository states cannot record an absolute path.
+- Registration from the website, which cannot know an absolute path.
 
 ## Uncertainty
-- Read from `src/features/mcp-connectors/`, `src-tauri/src/connectors.rs` and the `mcp-verify` command by name. On 2026-11-19 `path:` moved from `src/features/mcp-connectors/index.ts`, which only re-exports the folder's connector list, to `src-tauri/src/agent_setup.rs`, whose header says it points agents at the bundled MCP server and verifies it in place. No host was configured during this scan, and which agent hosts are supported today was not enumerated.
+- Read again on 2026-12-24 at `src-tauri/src/agent_setup.rs` and its bridge. No host was configured, and which agent hosts are supported today was not enumerated.
