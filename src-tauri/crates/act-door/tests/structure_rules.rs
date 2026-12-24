@@ -2,7 +2,8 @@
 //! (`docs/architecture/ai-extension.md` 6, `docs/architecture/quality-and-budgets.md` 4 and 6):
 //! T1 to T4, T6 and I3 of every operation, T16 to T18 and T20 of the app crate, R-LIFE-6 of every shipped
 //! crate, which types cross without `#[wire(…)]` (R-SER-1), and the ratchets R1, R4 and R11,
-//! whose lists are `src-tauri/shrinking-lists.toml`.
+//! whose lists are `src-tauri/shrinking-lists.toml`. And over every crate, its tests included, the
+//! rules on names, lints, features and variables (`tree_names.rs`, `tree_switches.rs`).
 //!
 //! It does not see:
 //! - an operation's name in a test: a wrong one fails that test;
@@ -23,6 +24,8 @@ mod app_crate;
 mod inputs;
 #[path = "structure_rules/machine_reads.rs"]
 mod machine_reads;
+#[path = "structure_rules/marks.rs"]
+mod marks;
 #[path = "app_files_inventory/names_in_use.rs"]
 mod names_in_use;
 #[path = "structure_rules/operations.rs"]
@@ -33,6 +36,14 @@ mod planted_cases;
 mod service_crates;
 #[path = "app_files_inventory/shipped_source.rs"]
 mod shipped_source;
+#[path = "structure_rules/tree_cases.rs"]
+mod tree_cases;
+#[path = "structure_rules/tree_names.rs"]
+mod tree_names;
+#[path = "structure_rules/tree_switches.rs"]
+mod tree_switches;
+#[path = "structure_rules/variables.rs"]
+mod variables;
 #[path = "structure_rules/waits.rs"]
 mod waits;
 #[path = "structure_rules/wire_types.rs"]
@@ -60,6 +71,20 @@ fn a_service_crate_is_closed_and_a_port_has_one_fake() {
 
 fn workspace() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+#[test]
+fn every_crate_keeps_to_one_kind_of_line_and_reads_only_listed_switches() {
+    let mut offences = tree_names::one_kind_of_line_offences(&workspace());
+    let crates = shipped_source::workspace_crates(&workspace());
+    offences.extend(tree_switches::feature_offences(&crates));
+    let mut modules = shipped_source::read_crates(crates.clone()).modules;
+    for (name, folder) in &crates {
+        modules.extend(tree_switches::other_roots(name, folder));
+    }
+    let read = tree_switches::variables_read(&modules);
+    offences.extend(tree_switches::variable_offences(&read, &variables::LISTED));
+    assert!(offences.is_empty(), "{}", offences.join("\n"));
 }
 
 #[test]
@@ -94,6 +119,14 @@ fn every_operation_is_listed_and_named_and_the_app_crate_only_shrinks() {
     app.now.unowned_reads = machine_reads::unowned_reads(&source.modules);
     app.now.waits = waits::left(&source.modules);
     offences.extend(service_crates::port_name_offences(&source.modules));
+    let files = tree_names::files(&workspace());
+    offences.extend(tree_names::type_name_offences(&files));
+    offences.extend(tree_names::test_name_offences(&files));
+    let mut offenders = tree_names::offenders(&files);
+    offenders.extend(tree_names::named_events(&source.modules));
+    offenders.extend(files.iter().flat_map(tree_switches::lint_offenders));
+    offenders.extend(tree_switches::golden_offenders(&files));
+    app.now.tree = app_crate::listed(&offenders);
     assert!(
         !app.now.unowned_reads.is_empty(),
         "no read of the machine found"
@@ -107,6 +140,7 @@ fn every_operation_is_listed_and_named_and_the_app_crate_only_shrinks() {
         std::fs::write(&file, committed.text(&head)).expect("the lists are written");
     }
     offences.extend(app_crate::list_offences(&committed, &app.now));
+    offences.extend(app_crate::tree_offences(&committed, &offenders));
     assert!(offences.is_empty(), "{}", offences.join("\n"));
     println!("{} operations; {}", names.len(), committed.counts());
 }

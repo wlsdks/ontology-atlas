@@ -18,20 +18,20 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-273 rows: 82 enforced, 17 ratcheted, 160 planned, 14 withdrawn
+273 rows: 93 enforced, 17 ratcheted, 149 planned, 14 withdrawn
 
 | Area | enforced | ratcheted | planned | withdrawn | All |
 |---|---|---|---|---|---|
-| NAME | 10 | 0 | 9 | 0 | 19 |
+| NAME | 16 | 0 | 3 | 0 | 19 |
 | SIZE | 1 | 0 | 2 | 1 | 4 |
 | DOC | 2 | 0 | 1 | 2 | 5 |
-| LINT | 4 | 0 | 1 | 1 | 6 |
-| FLAG | 1 | 0 | 3 | 0 | 4 |
+| LINT | 5 | 0 | 0 | 1 | 6 |
+| FLAG | 3 | 0 | 1 | 0 | 4 |
 | CHECK | 3 | 0 | 0 | 1 | 4 |
 | VAL | 4 | 0 | 1 | 1 | 6 |
 | SER | 10 | 0 | 0 | 1 | 11 |
 | CFG | 1 | 0 | 8 | 0 | 9 |
-| TEST | 6 | 1 | 5 | 3 | 15 |
+| TEST | 8 | 1 | 3 | 3 | 15 |
 | ERR | 5 | 2 | 6 | 0 | 13 |
 | LIFE | 3 | 1 | 4 | 0 | 8 |
 | OBS | 1 | 1 | 3 | 1 | 6 |
@@ -91,7 +91,7 @@ Which state a rule starts in follows from one question: **how many offenders are
 | none | `enforced` for all code the day its check lands | no file named `utils`; no feature flag; no `.unwrap()` outside tests |
 | a few (under about ten) | fixed in the slice that adds the check, then `enforced` for all | one `types.rs`, one `test_` name, one pattern-named type |
 | many, in code that will move | `planned` for new code; old code is rewritten as its family moves | untyped inputs, prose errors, the wire rules |
-| many, in code that will not move soon | `ratcheted`, with today's count | 65 `mod.rs`, 86 `#[allow]`, 68 sleeps in tests |
+| many, in code that will not move soon | `ratcheted`, with today's count | 69 `mod.rs`, 111 `#[allow]`, 68 sleeps in tests |
 
 ---
 
@@ -182,22 +182,22 @@ commit.
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
 | R-NAME-1 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-1] crate `x-utils` is named for a kind: name it for what it owns" | enforced (`confined-files/tests/family_boundary.rs`) | all |
-| R-NAME-2 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-2] `vault/vectors/types.rs` is named for a kind: name it for what its types describe" | planned, S05e; ratchet from 1 | all |
-| R-NAME-3 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-3] new `mod.rs`: write `name.rs` beside the folder" | planned, S05e; ratchet from 65 | new |
+| R-NAME-2 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-2] `vault/vectors/types.rs` is named for a kind: name it for what its types describe" | enforced (`act-door/tests/structure_rules/tree_names.rs`); offenders on `kind_names` of `shrinking-lists.toml` | all |
+| R-NAME-3 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-3] new `mod.rs`: write `name.rs` beside the folder" | enforced (`act-door/tests/structure_rules/tree_names.rs`); offenders on `mod_files` of `shrinking-lists.toml` | new |
 | R-NAME-4 | [conventions.md 1.2](conventions.md) | generator test (T4) | "[R-NAME-4] `get_listening_ports` starts with a verb: a query is named for what it returns, `listening_ports`" | enforced (`act-door/tests/structure_rules.rs`); a moved command keeps its name, on `kept_names` of `src-tauri/shrinking-lists.toml` | new |
 | R-NAME-5 | [conventions.md 1.2](conventions.md) | generator test (T4) | "[R-NAME-5] `dev_server_kill` ends in `kill`, which is not an act verb: use `end`, or add the verb to `ACT_VERBS` in `atlas-contract` with its one meaning" | planned, S10 | new |
 | R-NAME-6 | [conventions.md 1.2](conventions.md) | generator test (T4) | "[R-NAME-6] `ListeningPorts::NAME` is `agent_port_list`: name the type `AgentPortList`" | enforced (`act-door/tests/structure_rules.rs`) | new |
 | R-NAME-7 | [conventions.md 1.2](conventions.md); kebab-case and uniqueness: [errors.md 3.1](errors.md) (R-ERR-2) | suite | "[R-NAME-7] `ListeningPortsFailure::Failed` has the code `failed`: say what is wrong, as `<thing>-<state>`" | enforced for a failure enum of any crate (`failure-enums.contract.test.ts`) and for every `coded(…)` under `src-tauri/src` (`coded-failure-sentences.contract.test.ts`) | new |
-| R-NAME-8 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-8] `emit(\"x-changed\")` outside the signal hub: declare a topic in `topics!`" | planned, S05e; ratchet from 7 | new |
+| R-NAME-8 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-8] `emit(\"x-changed\")` outside the signal hub: declare a topic in `topics!`" | enforced (`act-door/tests/structure_rules/tree_names.rs`); offenders on `named_events` of `shrinking-lists.toml` | new |
 | R-NAME-9 | [conventions.md 1.2](conventions.md) | type (`#[wire(…)]`) | "[R-NAME-9] `round_id: String` is an id as text: use a type of its own" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new |
 | R-NAME-10 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-10] trait `ClockPort`: name the need, `Clock`" | enforced for the endings `Port`, `Trait` and `Impl` (`act-door/tests/structure_rules/service_crates.rs`); the noun is held by review | new |
-| R-NAME-11 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-11] `struct SessionManager`: name what it holds or decides (an owner, an actor, a table)" | planned, S05e; ratchet from 1 | new |
+| R-NAME-11 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-11] `struct SessionManager`: name what it holds or decides (an owner, an actor, a table)" | enforced (`act-door/tests/structure_rules/tree_names.rs`) | all |
 | R-NAME-12 | [conventions.md 1.2](conventions.md) | type (`#[wire(…)]`); review elsewhere | "[R-NAME-12] `timeout: Millis` does not say its unit: name it `timeout_ms`" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new |
 | R-NAME-13 | [conventions.md 1.2](conventions.md) | review: a lint on a first word gives too many false alarms (`read_` also names plain accessors); the five trait words are fixed by the traits themselves | none: held by review (section 4) | planned, no check can hold it | new |
-| R-NAME-14 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-14] test `test_remove`: name the behaviour and its condition as a sentence" | planned, S05e; ratchet from 1 | all |
+| R-NAME-14 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-14] test `test_remove`: name the behaviour and its condition as a sentence" | enforced for a `test_` prefix and a name under three words (`act-door/tests/structure_rules/tree_names.rs`); that the sentence is true is a person's reading | all |
 | R-NAME-15 | [conventions.md 1.2](conventions.md) | T13 | that of T13: "ask the adapter: `program.conversation()`"; a ratchet until it reaches zero | planned, S17; ratchet until zero | touched |
 | R-NAME-16 | [conventions.md 2](conventions.md) | T1, T3 | that of T1: "`listening_ports.rs` is not registered: add `catalogue.query::<ListeningPorts>(facts.present());` to `operations.rs`" | enforced (`act-door/tests/structure_rules.rs`) | new |
-| R-NAME-17 | [conventions.md 2](conventions.md) | architecture test | "[R-NAME-17] `operations.rs` holds a function body: it lists operations, put the logic in `operations/<name>.rs`" | planned, S05e | new |
+| R-NAME-17 | [conventions.md 2](conventions.md) | architecture test | "[R-NAME-17] `operations.rs` holds a function body: it lists operations, put the logic in `operations/<name>.rs`" | enforced (`act-door/tests/structure_rules/tree_names.rs`) | new |
 | R-NAME-18 | [conventions.md 2](conventions.md) | architecture test | "[R-NAME-18] limit `OFFER_LIFE_MS` cites no budget: add `// Q<n>`, or say `// not a budget: <reason>`" | enforced for every service crate (`act-door/tests/structure_rules/service_crates.rs`; that the cited budget exists, `pnpm architecture:check`) | new |
 | R-NAME-19 | [conventions.md 2](conventions.md) | T19 | that of T19: "make it private, or export it from lib.rs" | enforced by T19 (`act-door/tests/structure_rules/service_crates.rs`) | new |
 | R-SIZE-1 | [conventions.md 3](conventions.md) | ratchet R9 | "[R-SIZE-1] `x.rs` crossed 800 lines: split it by job (`architecture.md`, 'When to split a file'), or add it to the list with its one-sentence job" | planned, S15; ratchet R9 from 16 | all |
@@ -210,13 +210,13 @@ commit.
 | R-DOC-4 | [conventions.md 4](conventions.md) | lint (`undocumented_unsafe_blocks`), `unsafe_confined.rs`; the `forbid` line of a new crate is R-LINT-6 | the existing check's own message | enforced (`src-tauri/Cargo.toml:99-108`, `unsafe_confined.rs`) | all |
 | R-DOC-5 | [conventions.md 4](conventions.md) | withdrawn | withdrawn | withdrawn: stated by R-ERR-3 and R-ERR-12 | withdrawn |
 | R-LINT-1 | [conventions.md 5.2](conventions.md) | `family_boundary.rs` | "[R-LINT-1] crate `x` has its own `[lints]`: use `workspace = true`" | enforced (`confined-files/tests/family_boundary.rs`) | all |
-| R-LINT-2 | [conventions.md 5.2](conventions.md) | clippy | "[R-LINT-2] use `#[expect(…, reason = \"…\")]`" | planned, S05e; ratchet from 93 | new, then touched |
+| R-LINT-2 | [conventions.md 5.2](conventions.md) | architecture test | "[R-LINT-2] use `#[expect(…, reason = \"…\")]`" | enforced (`act-door/tests/structure_rules/tree_switches.rs`); offenders on `lint_opt_outs` of `shrinking-lists.toml` | new, then touched |
 | R-LINT-3 | [conventions.md 5.2](conventions.md) | withdrawn | withdrawn | withdrawn: held by R-LINT-1 and R-ERR-7 | withdrawn |
 | R-LINT-4 | [conventions.md 5.2](conventions.md) | CI | the existing check's own message | enforced | all |
 | R-LINT-5 | [conventions.md 5.2](conventions.md); the rules it switches on: [README.md 2](../README.md) (I10, I17), [concurrency.md 2.1](../concurrency.md) (C1 to C5); its test-side line: R-TEST-6 | `family_boundary.rs` | "[R-LINT-5] service crate `machine-facts` does not include the service lint file: add the shared `clippy.toml` line for service crates, which refuses thread spawn, unbounded channels, blocking calls and clock reads" | enforced (`confined-files/tests/family_boundary.rs`, with a planted crate for each line) | new |
 | R-LINT-6 | [conventions.md 5.2](conventions.md) | `family_boundary.rs` | "[R-LINT-6] crate `x` is a service crate and does not forbid `unsafe_code`: add `#![forbid(unsafe_code)]`" | enforced (`act-door/tests/structure_rules/service_crates.rs`) | new |
-| R-FLAG-1 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-1] feature `fast-path` in crate `x` is not on the list: wire the code at the root, or remove it" | planned, S05e; 0 offenders today | all |
-| R-FLAG-2 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-2] `std::env::var(\"X\")` in `y.rs` is not on the list: add it with its purpose, or pass the value in" | planned, S05e | all |
+| R-FLAG-1 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-1] feature `fast-path` in crate `x` is not on the list: wire the code at the root, or remove it" | enforced (`act-door/tests/structure_rules/tree_switches.rs`) | all |
+| R-FLAG-2 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-2] `std::env::var(\"X\")` in `y.rs` is not on the list: add it with its purpose, or pass the value in" | enforced (`act-door/tests/structure_rules/tree_switches.rs`); the list is `structure_rules/variables.rs` | all |
 | R-FLAG-3 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-3] switch `RustProtocolRunner` names no slice: say which slice removes it" | planned, S14 | new |
 | R-FLAG-4 | [conventions.md 6](conventions.md) | T1 | that of T1: "`listening_ports.rs` is not registered: add `catalogue.query::<ListeningPorts>(facts.present());` to `operations.rs`" | enforced (`act-door/tests/structure_rules.rs`) | new |
 | R-CHECK-1 | [conventions.md 7](conventions.md) | the rulebook's test | "[R-CHECK-1] check prints `[R-NAME-40]`, which the rulebook does not hold" | enforced (`scripts/docs/architecture-check.mjs`) | new |
@@ -268,8 +268,8 @@ commit.
 | R-TEST-7 | [testing.md 5](testing.md) | family lint file (enforced outside tests); count ts-2 | "[R-TEST-7] test in `x_tests.rs` starts a real agent program: script the port with `ScriptedAgentLink`; a child process under test is the one stand-in, `test_program`" | ratcheted from 167 | new, then touched |
 | R-TEST-8 | [testing.md 5](testing.md) | `unsafe_confined.rs` | the existing check's own message | enforced | all |
 | R-TEST-9 | [testing.md 6](testing.md) | withdrawn | withdrawn | withdrawn: stated by R-NAME-14 | withdrawn |
-| R-TEST-10 | [testing.md 6](testing.md) | architecture test | "[R-TEST-10] `tests/ports.rs` tests one module from outside: move it beside the module" | planned, S05e | new, then touched |
-| R-TEST-11 | [testing.md 6](testing.md) | architecture test | "[R-TEST-11] this golden's failure does not name its rewrite command" | planned, S05e; ratcheted from 21 switches | new, then touched |
+| R-TEST-10 | [testing.md 6](testing.md) | architecture test | "[R-TEST-10] `tests/ports.rs` tests one module from outside: move it beside the module" | enforced for a `tests/` file named for a module of its crate (`act-door/tests/structure_rules/tree_names.rs`); offenders on `tests_from_outside` of `shrinking-lists.toml`; where a test stands under `src/` is held by review | new, then touched |
+| R-TEST-11 | [testing.md 6](testing.md) | architecture test | "[R-TEST-11] this golden's failure does not name its rewrite command" | enforced (`act-door/tests/structure_rules/tree_switches.rs`); offenders on `golden_switches` and `silent_goldens` of `shrinking-lists.toml` | new, then touched |
 | R-TEST-12 | [testing.md 6](testing.md) | review: whether a name states a law is a judgement | none: held by review (section 4) | planned | new |
 | R-TEST-13 | [testing.md 7](testing.md) | review: that the listed tests are the right ones for a slice is a person's reading; the scaffold writes the stubs, which fail until filled | none: held by review (section 4). The stub's own failure: "[R-TEST-13] `agent_ports_tests.rs` still holds the scaffold's stub `failure_variant_has_a_test`: write it, or say in the pull request why it does not apply" | enforced for the stubs (`pnpm operation:new` writes them); the rest held by review | new |
 | R-TEST-14 | [testing.md 8](testing.md) | the rulebook's test | "[R-TEST-14] check `x` passed with no file read: give it an idle guard, and a planted case that fails" | enforced for the scripts that print a rule (`scripts/docs/architecture-check.mjs`); a method for the other checks (`/gate-probe`) | new |
