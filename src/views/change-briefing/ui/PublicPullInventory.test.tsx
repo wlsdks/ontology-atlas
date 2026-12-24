@@ -114,6 +114,17 @@ it('does not render a late response after the source or period scope changes', a
   await waitFor(() => expect(screen.queryByRole('button', { name: /PR 1/ })).toBeNull());
 });
 
+it('takes the PRs read for one period away when the period changes', async () => {
+  bridge.read.mockResolvedValue(page([version(1, 'a')]));
+  const view = render(<PublicPullInventory data={data} memory="test" />);
+  fireEvent.click(await screen.findByRole('button', { name: 'readPrs' }));
+  expect(await screen.findByRole('button', { name: /PR 1/ })).toBeVisible();
+  view.rerender(<PublicPullInventory data={{ ...data, snapshot: 'next-period' }} memory="test" />);
+  expect(screen.queryByRole('button', { name: /PR 1/ }), 'not for one frame').toBeNull();
+  expect(await screen.findByRole('button', { name: 'readPrs' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /PR 1/ })).toBeNull();
+});
+
 it('does not cancel an active read when the same receipt is rendered again', async () => {
   let finish!: (value: Inventory) => void;
   bridge.read.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));

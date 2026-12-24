@@ -267,7 +267,6 @@
       "review": {
         "raisedHeader": "To decide · {count}",
         "changedHeader": "Changed after review · {count}",
-        "changedBy": "{name} checked it, and it changed afterwards",
         "changedPlain": "Checked once, and it changed afterwards",
         "docChipRaised": "To decide",
         "unverifiableHeader": "Could not be checked · {count}",
@@ -285,8 +284,6 @@
       "openTopology": "Map"
     },
     "outline": {
-      "unpinTooltip": "Unpin",
-      "closeTooltip": "Close document info",
       "edit": "Edit",
       "copied": "Copied",
       "print": "Print",

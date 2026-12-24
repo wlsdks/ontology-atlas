@@ -24,7 +24,6 @@
   "commitOnlyNote": "提交消息可能没有写出原因、检查和限制。",
   "analyse": "生成摘要",
   "chooseModel": "选择模型",
-  "transfer": "{destination} 上的 {model} 会收到预览中显示的提交消息和对应的 PR 描述、提交哈希和 PR 编号，以及周期。不会发送代码和本体文档。",
   "previewPacket": "预览要发送的内容",
   "modelUnavailable": "没有连接文本模型。请在设置中检查模型，或继续阅读提交和 PR。",
   "modelLimit": "内容超出此模型能接收的量。请缩小日期范围，或选择另一个已连接的模型。",

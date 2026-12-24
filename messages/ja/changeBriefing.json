@@ -213,7 +213,6 @@
   "overviewStep": "01 · 要約",
   "previousFile": "前のファイル",
   "nextFile": "次のファイル",
-  "chooseFile": "別のファイルを選ぶ",
   "filePosition": "ファイル{index} / {total}",
   "groupFiles": "このグループのファイル",
   "findFile": "変更されたファイルを探す",
