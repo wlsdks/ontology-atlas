@@ -133,11 +133,11 @@
     "bodyFiles": "Atlas 폴더에 있는 설정 같은 Claude 파일을 지워요. 열려 있는 대화는 끝나요."
   },
   "ownSignIn": {
+    "ask": "Claude에 한 번 로그인해 주세요",
+    "why": "대화는 터미널과 따로 로그인해요. 고르면 브라우저가 열려요.",
     "plan": "Claude 구독",
-    "console": "Anthropic Console (쓴 만큼 결제)",
     "sso": "회사 로그인 (SSO)",
-    "consoleWarn": "Anthropic Console로 로그인하면 터미널을 포함해 이 컴퓨터의 Claude 구독 로그인이 끝날 수 있어요.",
-    "ask": "대화에 쓸 Claude 로그인이 한 번 필요해요",
-    "why": "이제 Atlas가 터미널의 로그인을 복사하지 않아요. 로그인 방법을 고르면 브라우저에 Claude의 로그인 페이지가 열려요. 한 번만 하면 되고, Claude가 로그인을 끝낼 때만 다시 해요. 지난 대화는 그대로이고, 복사해 둔 로그인을 지워도 터미널은 바뀌지 않아요."
+    "console": "Anthropic Console",
+    "consoleWhat": "쓴 만큼 결제해요. 이 컴퓨터의 Claude 구독 로그인이 끝날 수 있어요."
   }
 }

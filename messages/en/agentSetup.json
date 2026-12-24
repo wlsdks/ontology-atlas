@@ -133,11 +133,11 @@
     "bodyFiles": "Deletes Claude's files in Atlas's folder, such as settings. Open chats end."
   },
   "ownSignIn": {
+    "ask": "Sign in to Claude once",
+    "why": "Chats sign in separately from your terminal. Choose one and your browser opens.",
     "plan": "Claude subscription",
-    "console": "Anthropic Console (pay for what you use)",
     "sso": "Your organization's sign-in (SSO)",
-    "consoleWarn": "Signing in to Anthropic Console can end your Claude subscription sign-in on this computer, in the terminal too.",
-    "ask": "Chats need one Claude sign-in",
-    "why": "Atlas no longer copies the sign-in from your terminal. Choose how you sign in, and Claude's own page opens in your browser. You do this once, and again only when Claude ends the sign-in. Your past chats stay, and removing the copied sign-in changes nothing in your terminal."
+    "console": "Anthropic Console",
+    "consoleWhat": "You pay for what you use. It can end your Claude subscription sign-in on this computer."
   }
 }

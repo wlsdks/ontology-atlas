@@ -447,15 +447,14 @@
   },
   "taskAccount": {
     "label": "Agent",
-    "pick": "Choose the agent and account",
-    "once": "For this task only",
-    "keep": "Use it for every new task in this project",
-    "signedOut": "Not signed in. After Start, {agent} asks you to sign in first.",
-    "keyUsed": "Uses the key in {source}, not this account.",
-    "switched": "The sign-in of this account has changed. Before: {before} · Now: {now}",
-    "accept": "Use the current one",
-    "pickOne": "The account this project used is not on the list. Choose an account.",
-    "gone": "The account this task used was not found, so it cannot go on: {name}. The folder and the branch are still here.",
+    "pick": "Choose an account",
+    "once": "Only this task opens with this account.",
+    "keep": "Keep using it in this project",
+    "signedOut": "After Start, you sign in in {agent} first.",
+    "startSwitched": "Start with the new account",
+    "pickOne": "The account this project used is not on the list.",
+    "gone": "This task cannot go on: the folder of {whose, select, computer {your terminal's account} other {the {name} account}} is not there",
+    "goneKept": "This task's folder and branch are still here.",
     "manage": "Manage accounts"
   }
 }

@@ -16,6 +16,7 @@ export const KEEP_TERMS = [
   'Developer ID',
   'SmartScreen',
   'Ontology Atlas',
+  'Anthropic Console',
   'Anthropic',
   'OpenAI',
   'Google',
