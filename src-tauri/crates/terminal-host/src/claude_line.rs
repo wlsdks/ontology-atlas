@@ -4,6 +4,8 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
+use uuid::Uuid;
+
 use crate::account::SYSTEM_SHELL;
 use crate::agent_marks::AgentMarks;
 use crate::opening::{ClaudeStart, Refusal};
@@ -24,31 +26,59 @@ pub(crate) struct ClaudeLine {
 /// shell, and Ctrl+C while it loads must not end the line.
 const BEFORE: &str = r#"set +e; [ -z "${ZSH_VERSION-}" ] || unsetopt err_return; trap : INT"#;
 
+/// Claude Code left with the status of a refusal. One that was paused, stopped or killed had begun.
+const REFUSED: &str = "[ $atlas_left -eq 1 ]";
+
+/// It knows no such conversation in a folder it trusts within 0.3 s, measured with 2.1.358. A person's
+/// own `claude` may leave with 1 after an hour of a good conversation, and nothing may begin then. The
+/// shell compares, since zsh may count `SECONDS` in fractions, which `[` does not read.
+const REFUSED_AT_ONCE: &str = "[ $atlas_left -eq 1 ] && [ $((SECONDS - atlas_from < 10)) -eq 1 ]";
+
+/// 127 says that no Claude Code was started, so a `claude` that is there and leaves with it says 126,
+/// as one does that was paused before.
+const NOT_THERE: &str =
+    "[ $atlas_left -eq 127 ] && command -v claude >/dev/null 2>&1 && atlas_left=126";
+
+/// Runs `claude` where the one before it ran and left so, and takes over its status.
+fn and_after(left_so: &str, mark: &str, claude: &str) -> String {
+    format!(
+        "[ $atlas_go -eq 0 ] && {left_so}; atlas_go=$?; [ $atlas_go -eq 0 ] && {mark}; atlas_from=$SECONDS; [ $atlas_go -eq 0 ] && {claude}; atlas_its=$?; [ $atlas_go -eq 0 ] && atlas_left=$atlas_its"
+    )
+}
+
 pub(crate) fn claude_line(
     account_shell: &Path,
-    start: ClaudeStart,
+    start: &ClaudeStart,
     marks: &AgentMarks,
 ) -> Result<ClaudeLine, Refusal> {
-    let (session, message, continues) = match start {
-        ClaudeStart::First { session, message } => (session, message, false),
-        ClaudeStart::Continue { session, message } => (session, message, true),
+    let message = match start {
+        ClaudeStart::First { message, .. } | ClaudeStart::Continue { message, .. } => {
+            message.as_str()
+        }
+        ClaudeStart::ContinueOrSpare { .. } => "",
     };
     if message.len() > LONGEST_MESSAGE || message.contains('\0') {
         return Err(Refusal::MessageNotCarried);
     }
     let has_message = !message.trim().is_empty();
-    let mut anew = format!("claude --session-id {session}");
-    if has_message {
-        anew.push_str(" -- \"$1\"");
-    }
-    let claude = if continues {
-        // 1 is Claude Code's own refusal. One that was paused, stopped or killed had begun.
-        format!(
-            "claude --resume {session}; atlas_left=$?; [ $atlas_left -eq 1 ] && {mark}; [ $atlas_left -eq 1 ] && {anew}; atlas_anew=$?; [ $atlas_left -eq 1 ] && atlas_left=$atlas_anew",
-            mark = marks.begins_anew()
-        )
-    } else {
-        format!("{anew}; atlas_left=$?")
+    let begin = |session: &Uuid| {
+        let message = if has_message { " -- \"$1\"" } else { "" };
+        format!("claude --session-id {session}{message}")
+    };
+    let go_on = |session: &Uuid| format!("claude --resume {session}");
+    let claude = match start {
+        ClaudeStart::First { session, .. } => format!("{}; atlas_left=$?", begin(session)),
+        ClaudeStart::Continue { session, .. } => format!(
+            "atlas_go=0; {}; atlas_left=$?; {}",
+            go_on(session),
+            and_after(REFUSED, &marks.begins_anew(), &begin(session))
+        ),
+        ClaudeStart::ContinueOrSpare { session, spare } => format!(
+            "atlas_go=0; atlas_from=$SECONDS; {}; atlas_left=$?; {}; {}",
+            go_on(session),
+            and_after(REFUSED_AT_ONCE, &marks.turns_to_the_spare(), &go_on(spare)),
+            and_after(REFUSED_AT_ONCE, &marks.begins_anew(), &begin(spare))
+        ),
     };
     let taken = if has_message {
         // No option of a shell exports a positional parameter to all it starts.
@@ -59,11 +89,11 @@ pub(crate) fn claude_line(
     Ok(ClaudeLine {
         shell: line_shell(account_shell),
         line: format!(
-            "{BEFORE}; {}; {taken}{claude}; {}",
+            "{BEFORE}; {}; {taken}{claude}; {NOT_THERE}; {}",
             marks.runs(),
             afterwards(marks)
         ),
-        variable: has_message.then(|| (FIRST_MESSAGE, message.into())),
+        variable: has_message.then_some((FIRST_MESSAGE, message.into())),
     })
 }
 
@@ -79,7 +109,7 @@ pub(crate) fn claude_line(
 fn afterwards(marks: &AgentMarks) -> String {
     let (runs, left) = (marks.runs(), marks.left("$atlas_left"));
     format!(
-        r#"atlas_look='{left}; if [ $atlas_left -eq 145 ] || [ $atlas_left -eq 146 ]; then atlas_next=$atlas_back; else atlas_next=:; fi; eval "$atlas_next"'; atlas_back='printf "\n%s\n" "Claude Code is paused. Type exit to go back to it."; SHLVL=0 "$SHELL" -l; {runs}; fg; atlas_left=$?; eval "$atlas_look"'; eval "$atlas_look"; SHLVL=0 "$SHELL" -l"#
+        r#"atlas_look='{left}; if [ $atlas_left -eq 145 ] || [ $atlas_left -eq 146 ]; then atlas_next=$atlas_back; else atlas_next=:; fi; eval "$atlas_next"'; atlas_back='printf "\n%s\n" "Claude Code is paused. Type exit to go back to it."; SHLVL=0 "$SHELL" -l; {runs}; fg; atlas_left=$?; [ $atlas_left -eq 127 ] && atlas_left=126; eval "$atlas_look"'; eval "$atlas_look"; SHLVL=0 "$SHELL" -l"#
     )
 }
 
@@ -97,17 +127,16 @@ fn line_shell(account_shell: &Path) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use uuid::Uuid;
-
     use super::*;
 
-    fn told(start: ClaudeStart) -> Result<(ClaudeLine, String), Refusal> {
+    fn told(start: &ClaudeStart) -> Result<(ClaudeLine, String), Refusal> {
         let marks = AgentMarks::new();
         let told = claude_line(Path::new("/bin/zsh"), start, &marks)?;
         let own = told
             .line
             .strip_prefix(&format!("{BEFORE}; {}; ", marks.runs()));
-        let own = own.and_then(|own| own.strip_suffix(&afterwards(&marks)));
+        let after = format!("{NOT_THERE}; {}", afterwards(&marks));
+        let own = own.and_then(|own| own.strip_suffix(&after));
         let own = own.expect("it stands between the two").to_string();
         Ok((told, own))
     }
@@ -115,12 +144,12 @@ mod tests {
     /// The line, and the part of it that is its own.
     fn first(message: &str) -> Result<(ClaudeLine, String), Refusal> {
         let (session, message) = (Uuid::nil(), message.into());
-        told(ClaudeStart::First { session, message })
+        told(&ClaudeStart::First { session, message })
     }
 
     fn going_on(message: &str) -> (ClaudeLine, String) {
         let (session, message) = (Uuid::nil(), message.into());
-        told(ClaudeStart::Continue { session, message }).unwrap()
+        told(&ClaudeStart::Continue { session, message }).unwrap()
     }
 
     #[test]
@@ -150,7 +179,9 @@ mod tests {
     #[test]
     fn a_continued_session_carries_the_message_only_into_a_new_beginning() {
         let (on, own) = going_on("$(id)");
-        let (resumed, anew) = own.split_once("; [ $atlas_left -eq 1 ] && ").unwrap();
+        let (resumed, anew) = own
+            .split_once("; [ $atlas_go -eq 0 ] && [ $atlas_left -eq 1 ]; ")
+            .unwrap();
         assert!(resumed.ends_with(&format!("claude --resume {}; atlas_left=$?", Uuid::nil())));
         assert!(anew.contains(&format!("claude --session-id {} -- \"$1\"", Uuid::nil())));
         assert_eq!(on.variable.unwrap().1, "$(id)");

@@ -37,6 +37,11 @@ pub enum ClaudeStart {
     /// an empty one: Claude Code refuses a conversation whose record was deleted as well, and an old
     /// request would run again.
     Continue { session: Uuid, message: String },
+    /// The conversation `session`, whose id Claude Code neither went on with nor began anew. Where it
+    /// refuses it once more, the conversation `spare`, which begins if it never did. There is no
+    /// message: a refusal does not prove that `session` never got it. `session` comes first each
+    /// time, so a conversation that was only out of reach is found again.
+    ContinueOrSpare { session: Uuid, spare: Uuid },
 }
 
 /// Never the message, which is the person's own words.
@@ -46,6 +51,7 @@ impl fmt::Debug for Program {
             Self::Shell => "Shell",
             Self::Claude(ClaudeStart::First { .. }) => "Claude(First)",
             Self::Claude(ClaudeStart::Continue { .. }) => "Claude(Continue)",
+            Self::Claude(ClaudeStart::ContinueOrSpare { .. }) => "Claude(ContinueOrSpare)",
         })
     }
 }
@@ -64,7 +70,8 @@ pub enum State {
 
 /// How the Claude Code that Atlas's line started stands, not one the person starts later in the same
 /// shell. After [`State::Ended`] it keeps its last value. A hostile program in the terminal could
-/// forge it: it may change words or refuse a press, and never start, send or end anything.
+/// forge it: it may change words, refuse a press or choose what the person's next Continue passes,
+/// and never start or end anything by itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Agent {
     /// The line has not begun: the person's startup files run, or they kept it from running for
@@ -74,7 +81,9 @@ pub enum Agent {
     Running,
     /// The person pressed Ctrl+Z and is in a shell beside it.
     Paused,
-    /// The person is in their shell. The status is 127 where that shell has no Claude Code.
+    /// The person is in their shell. The status is 127 only where that shell knows no `claude`, so
+    /// none was started. Any other proves nothing of a conversation: Claude Code leaves with 1 after
+    /// a No to "Trust this folder?" and at a broken settings file alike.
     Left(u8),
 }
 
@@ -85,10 +94,14 @@ pub struct Listed {
     pub state: State,
     /// None for a plain shell.
     pub agent: Option<Agent>,
-    /// Claude Code refused to continue the conversation, as one it has no record of here, and Atlas's
-    /// line went on to begin it anew. It stays so. It can be forged as [`Agent`] can: it may change
-    /// words or choose between an old and a new id, and never send anything.
+    /// Claude Code left with 1 instead of going on with the conversation, and Atlas's line went on to
+    /// begin it anew, which Claude Code refuses where it exists. It stays so. It can be forged as
+    /// [`Agent`] can: it may change words or give the next Continue a spare id, and never send
+    /// anything.
     pub began_anew: bool,
+    /// The line went over to the spare of [`ClaudeStart::ContinueOrSpare`]. It stays so and can be
+    /// forged alike.
+    pub is_spare: bool,
 }
 
 /// Where a terminal's output goes: bytes to draw, then once an empty message for its end. `false`
