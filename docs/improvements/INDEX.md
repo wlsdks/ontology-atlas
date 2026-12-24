@@ -12,6 +12,7 @@ What these files are and how to write one: [README.md](README.md).
 
 ## Checks and tests
 
+- [A change takes as few CI machines as its work needs](checks/a-change-takes-as-few-machines-as-it-needs.md): expected, by arithmetic over 21 past runs: a change takes 17 machine minutes instead of 26 (median), a small one 3 to 4 instead of 7 to 9; not measured in CI yet (2026-12-24)
 - [A changed test must give the same answer three times](checks/a-changed-test-gives-one-answer-three-times.md): in 44 merged pull requests it would have stopped 3; of 11 known unsteady tests, run as they stood before their repair, it stops 1 and names 4 more (2026-12-24)
 - [A check fails only for the change itself](checks/a-check-fails-only-for-the-change-itself.md): expected: the 12 red runs these two rules caused in 4.5 days no longer happen; not measured yet (2026-12-24)
 - [A change that only edits comments runs no tests](checks/a-comment-change-runs-no-tests.md): one branch's check went from 7,284 s to 193 s (2026-10-09)

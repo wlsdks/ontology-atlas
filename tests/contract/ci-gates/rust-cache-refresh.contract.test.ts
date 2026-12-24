@@ -178,10 +178,12 @@ describe("main's Rust caches", () => {
     }
   });
 
-  it("gives each push to main a concurrency group of its own, so the next merge cannot cancel a save", () => {
+  it("never cancels a push to main that has begun, so the next merge cannot cancel a save", () => {
     for (const name of new Set(cacheSteps.map(({ job }) => job.workflow))) {
       const source = workflows.find((workflow) => workflow.name === name)!.source;
       if (!/^ {2}push:/m.test(source)) continue;
+      // One group for every push drops only a waiting run, which saved nothing yet.
+      if (source.includes("\n  cancel-in-progress: ${{ github.event_name != 'push' }}\n")) continue;
       const group = /^ {2}group: (.*)$/m.exec(source)?.[1] ?? "";
       expect(group, `${name}: pushes share a group`).toContain("github.event_name == 'push' && format('push-{0}', github.run_id)");
     }

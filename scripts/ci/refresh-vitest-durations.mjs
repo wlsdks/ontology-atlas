@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Rewrites the per-file weights that balance the Unit · Contract shards from timing lines.
+// Rewrites the per-file weights that split the tests over CI's machines from timing lines.
 // Usage: gh run download <run-id> -p "vitest-timings-*" -D output/vitest-timings
 // then pnpm unit:durations -- output/vitest-timings
 // Every run drops the weights of files the sweep no longer holds; with no path it does only that.
@@ -8,7 +8,8 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from '
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { DURATIONS, specKey } from './vitest-shard-sequencer.mjs';
+import { specKey } from './vitest-shard-sequencer.mjs';
+import { DURATIONS } from './vitest-weights.mjs';
 
 /** Timing lines -> seconds per key; a file timed twice keeps its longest run. */
 export function measureLines(text) {

@@ -7,7 +7,8 @@
  * exact pin of its YAML writer), and the file itself.
  */
 export const CHECK_PROGRAMS_INPUTS = Object.freeze([
-  /^scripts\/ci\/(?:check-programs|classify-change|merge-smoke-specs|plan-base|run-ci-lane|rust-impact|rust-macos-files|rust-test-crates|suggest-focused-checks)\.mjs$/,
+  /^scripts\/ci\/(?:check-programs|classify-change|merge-smoke-specs|plan-base|run-ci-lane|vitest-weights|rust-impact|rust-macos-files|rust-test-crates|suggest-focused-checks)\.mjs$/,
+  /^scripts\/data\/vitest-file-durations\.json$/,
   /^scripts\/lib\/ci\/(?:check-passes|check-steps|comment-only-change|focused-check-suggestions|focused-checks-proof|local-run|package-script-files|playwright-server-owner|quarantine|rust-named-paths|step-output|watched-step|kept-passes\/[a-z-]+)\.mjs$/,
   /^scripts\/lib\/(?:heavy-slots|spawn-with-input|import-graph\/test-reach|landing\/worktree-overlap)\.mjs$/,
   /^scripts\/(?:lib\/web\/built-folders|web\/build-unless-built)\.mjs$/,
@@ -75,7 +76,7 @@ export const rules = [
     order: 52,
     command: 'node --test scripts/ci/vitest-shard-sequencer.test.mjs',
     reason: 'unit shard balancing, its timing reporter, or its weights changed',
-    matches: [/^scripts\/ci\/(?:vitest-shard-sequencer|refresh-vitest-durations)(?:\.test)?\.mjs$/, /^scripts\/data\/vitest-file-durations\.json$/],
+    matches: [/^scripts\/ci\/(?:vitest-shard-sequencer|vitest-weights|refresh-vitest-durations)(?:\.test)?\.mjs$/, /^scripts\/data\/vitest-file-durations\.json$/],
   },
   {
     order: 55,

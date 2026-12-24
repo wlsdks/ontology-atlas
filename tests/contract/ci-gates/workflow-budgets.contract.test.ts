@@ -68,15 +68,8 @@ describe("CI job ceilings and required contexts", () => {
    * `main` requires these contexts by exact name; a renamed job would leave a pull request waiting for
    * a check that no longer exists. The names are pinned here, not read from the API, because a test
    * must not need the network. Changing branch protection changes this list in the same pull request.
-   * `Required checks` is the one context `main` is meant to require; the three lane names stay here
-   * until the owner replaces them with it in branch protection.
    */
-  const REQUIRED_CONTEXTS = [
-    "Required checks",
-    "Types · Lint · Docs",
-    "Unit · Contract",
-    "MCP",
-  ];
+  const REQUIRED_CONTEXTS = ["Required checks"];
 
   it("still produces every status context main requires, by exact name", () => {
     const names = readdirSync(WORKFLOWS)
@@ -89,21 +82,13 @@ describe("CI job ceilings and required contexts", () => {
       );
     expect(names.length, "no job names parsed — this test would be idling").toBeGreaterThan(15);
 
-    /** `Playwright (chromium ${{ matrix.shard }}/3)` produces 1/3, 2/3 and 3/3. */
-    const produced = new Set(
-      names.flatMap((name) =>
-        name.includes("${{ matrix.shard }}")
-          ? [1, 2, 3].map((shard) => name.replaceAll("${{ matrix.shard }}", String(shard)))
-          : [name],
-      ),
-    );
+    const produced = new Set(names);
 
     const missing = REQUIRED_CONTEXTS.filter((context) => !produced.has(context));
     expect(
       missing,
       `main requires these contexts and no job produces them any more:\n${missing.join("\n")}\n` +
-        "Renaming a required job blocks every merge until branch protection is edited. " +
-        "Either keep the name (an aggregating job may carry it) or change both together.",
+        "Renaming a required job blocks every merge until branch protection is edited; change both together.",
     ).toEqual([]);
   });
 
@@ -156,12 +141,10 @@ describe("CI job ceilings and required contexts", () => {
           "cancel-in-progress: ${{ github.event_name != 'push' }}",
         );
         expect(text, `${file} push must stay limited to main`).toMatch(/^  push:\n    branches:\n      - main$/m);
-        // One waiting run per group is all GitHub keeps, so a shared group would drop the middle
-        // of three back-to-back merges: each push gets its own group.
+        // Pushes share one group, in which GitHub keeps one waiting run, the newest: its plan reaches
+        // back to the last green commit, so it covers the merges whose waiting runs it replaced.
         const group = /^  group: (.*)$/m.exec(text)?.[1] ?? "";
-        expect(group, `${file}: each push to main needs a group of its own`).toContain(
-          "github.event_name == 'push' && format('push-{0}', github.run_id)",
-        );
+        expect(group, `${file}: pushes to main share a group of their own`).toContain("github.event_name == 'push' && 'push' ||");
         expect(group, `${file}: pull requests keep the shared per-ref group`).toMatch(/\|\| 'change' \}\}$/);
         continue;
       }

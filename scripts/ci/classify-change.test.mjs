@@ -1,21 +1,18 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, globSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import '../lib/test-git/own-git-config.mjs';
-import { suggestFocusedChecks } from '../lib/ci/focused-check-suggestions.mjs';
+import { suggestFocusedChecks, testConfigFiles } from '../lib/ci/focused-check-suggestions.mjs';
 import { CATALOGUE_CHECK_COMMAND, RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
 import { commandsForLane } from './run-ci-lane.mjs';
 import { suiteImportingAScript } from '../lib/import-graph/suite-importing-a-script.mjs';
-import { importClosure, readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
-import { siteDataProgramPath } from '../packaging/build-site-data.mjs';
+import { readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
 import { JOB_OF_OUTPUT } from './rust-impact.mjs';
 import {
   browserBuildFiles,
   buildImpactPlan,
-  compilesRust,
-  gateRunsSiteData,
   withoutSubsetsOfWholeFiles,
   decide,
   decodePlan,
@@ -25,16 +22,13 @@ import {
   NATIVE_TOOLCHAIN_COMMANDS,
   PROGRAM_SIZE_COMMAND,
   isRelatedSweep,
-  lanesNeedingLayoutProgram,
+  lanesOn,
+  machinesFor,
   commandLane,
-  VAULT_VALIDATOR_CLIENT,
-  needsMcpProgram,
-  programSizePlanned,
-  gatesLaneCommands,
-  gatesUseCargo,
   packageScriptChange,
   PACKAGE_SCRIPT_CHECKS,
   reuseTreeVerdict,
+  usesCargo,
   validatePlan,
 } from './classify-change.mjs';
 
@@ -208,53 +202,40 @@ test('the goldens comparison runs before merge when the Rust MCP program or what
   assert.deepEqual(unplanned, [], 'a change to the program the goldens judge must run the comparison in the MCP lane');
 });
 
-test('the program-size check runs, with the program built, when any crate the MCP program links changes', () => {
-  const crates = [...linkedCrates('mcp-server')];
-  assert.ok(crates.length > 10, `mcp-server links only ${crates.join(', ')}; the manifest reader is stale`);
-  const files = [
-    ...crates.flatMap((crate) => [`src-tauri/crates/${crate}/src/lib.rs`, `src-tauri/crates/${crate}/Cargo.toml`]),
-    'src-tauri/crates/mcp-server/src/main.rs',
-    'src-tauri/crates/mcp-server/surface/instructions.txt',
-    'src-tauri/Cargo.toml',
-    'src-tauri/Cargo.lock',
-  ];
-  const unplanned = files.filter((file) => {
-    const gates = buildImpactPlan({ files: [file] }).lanes.gates;
-    return !gates.commands.includes(PROGRAM_SIZE_COMMAND) || !gates.needsMcp;
-  });
-  assert.deepEqual(unplanned, [], 'a change that can grow the release program must run its size check in the gates lane');
-  assert.ok(FULL_LANE_COMMANDS.gates.includes(PROGRAM_SIZE_COMMAND), 'a full run measures the program too');
+test('only an exhaustive run builds the release program to measure its size', () => {
+  const planned = (options) => Object.values(buildImpactPlan(options).lanes).flatMap((lane) => lane.commands ?? []).filter((command) => command === PROGRAM_SIZE_COMMAND);
+  assert.deepEqual(planned({ forceFull: true }), [PROGRAM_SIZE_COMMAND]);
+  for (const file of ['src-tauri/Cargo.lock', 'src-tauri/crates/mcp-server/src/main.rs', 'scripts/ci/classify-change.mjs', 'package.json']) {
+    assert.deepEqual(planned({ files: [file] }), [], file);
+  }
+  assert.equal(commandLane(PROGRAM_SIZE_COMMAND), 'exhaustive');
 });
 
-test('the plan says whether the program-size job runs, and the gates lane never builds the release program', () => {
-  assert.equal(programSizePlanned(buildImpactPlan({ files: ['src-tauri/Cargo.lock'] })), true);
-  assert.equal(programSizePlanned(buildImpactPlan({ files: [], forceFull: true })), true);
-  assert.equal(programSizePlanned(buildImpactPlan({ files: ['docs/DEVELOPMENT-CHECKS.md'] })), false);
-  const full = buildImpactPlan({ files: [], forceFull: true }).lanes.gates.commands;
-  assert.deepEqual(gatesLaneCommands(full), full.filter((command) => command !== PROGRAM_SIZE_COMMAND));
-  assert.deepEqual(
-    gatesLaneCommands(full).filter((command) => compilesRust([command])),
-    ['cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory --test structure_rules'],
-    'one small test crate, and never the release program, compiles among the gates',
-  );
+test('a command that starts cargo says so, and only such a one', () => {
+  const full = buildImpactPlan({ forceFull: true }).lanes;
+  assert.equal(usesCargo(full.gates.commands), true);
+  assert.equal(usesCargo(full.mcp.commands), true, 'a full run builds the differential program');
+  assert.equal(usesCargo(['pnpm notice:check']), true, 'cargo metadata needs the toolchain');
+  assert.equal(usesCargo(FULL_LANE_COMMANDS.unit), false);
+  assert.equal(usesCargo(buildImpactPlan({ files: ['docs/DEVELOPMENT-CHECKS.md'] }).lanes.gates.commands), false);
 });
 
-test('the gates job installs the Rust toolchain only when a planned gate starts cargo', () => {
-  assert.equal(gatesUseCargo(buildImpactPlan({ files: [], forceFull: true }).lanes.gates.commands), true);
-  assert.equal(gatesUseCargo(buildImpactPlan({ files: ['docs/DEVELOPMENT-CHECKS.md'] }).lanes.gates.commands), false);
-  assert.equal(gatesUseCargo(['pnpm notice:check']), true, 'cargo metadata needs the toolchain');
-  assert.equal(gatesUseCargo(['pnpm typecheck', PROGRAM_SIZE_COMMAND]), false, 'the size check installs its own in its job');
-  assert.equal(gatesUseCargo(['cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary']), true);
+test('a small change takes one machine and a larger one a machine for each four minutes of tests begun', () => {
+  const machines = (options) => machinesFor(buildImpactPlan(options));
+  assert.deepEqual(machines({ files: ['docs/DEVELOPMENT-CHECKS.md'] }), [{ part: '1/1', rust: false }]);
+  const whole = machines({ forceFull: true });
+  assert.ok(whole.length > 1, 'the whole suite is several machines of work; an empty weights file plans one');
+  assert.deepEqual(whole.map(({ part }) => part), whole.map((_, at) => `${at + 1}/${whole.length}`));
+  assert.ok(machines({ files: ['src-tauri/crates/map-layout/src/fit.rs'] }).length <= whole.length);
+  assert.deepEqual(whole.map(({ rust }) => rust), whole.map((_, at) => at < 2), 'the gates and the goldens start cargo, the tests do not');
 });
 
-test('a lane that compiles Rust after the cached MCP program is told so, and only then', () => {
-  const full = buildImpactPlan({ files: [], forceFull: true }).lanes;
-  assert.equal(compilesRust(full.gates.commands), true, 'a full run checks the release program size');
-  assert.equal(compilesRust(full.mcp.commands), true, 'a full run builds the differential program');
-  assert.equal(compilesRust(FULL_LANE_COMMANDS.unit), false);
-  const docs = buildImpactPlan({ files: ['docs/DEVELOPMENT-CHECKS.md'] }).lanes;
-  assert.equal(docs.gates.needsMcp, true);
-  assert.equal(compilesRust(docs.gates.commands), false, 'a documentation change restores the program alone');
+test('every lane runs whole over the machines, whatever their number', () => {
+  for (const count of [1, 2, 3, 5]) {
+    const lanes = Array.from({ length: count }, (_, at) => lanesOn(at + 1, count));
+    assert.ok(lanes.every((each) => each.includes('unit')), `${count}`);
+    for (const lane of ['gates', 'mcp', 'perf']) assert.equal(lanes.flat().filter((each) => each === lane).length, 1, `${lane} of ${count}`);
+  }
 });
 
 test('a focused MCP wrapper is dropped only when another planned script runs its whole file', () => {
@@ -434,17 +415,36 @@ test('generated documentation bundles do not masquerade as runtime changes', () 
   assert.equal(plan.lanes.e2e.mode, 'skip');
 });
 
-test('unknown paths and planner changes fail closed to exhaustive verification', () => {
-  for (const [path, browser] of [['new-runtime/entry.wasm', 'smoke'], ['scripts/ci/run-ci-lane.mjs', 'full'], ['scripts/ci/merge-smoke-specs.mjs', 'full']]) {
+test('an unknown path fails closed to exhaustive verification', () => {
+  for (const [path, browser] of [['new-runtime/entry.wasm', 'smoke']]) {
     const plan = buildImpactPlan({ files: [path] });
     assert.equal(plan.full, true);
     assert.equal(plan.lanes.unit.mode, 'full');
     assert.equal(plan.lanes.mcp.mode, 'full');
-    // Only a planner change runs the whole browser suite before merge; the rest runs after it.
     assert.equal(plan.lanes.e2e.mode, browser, path);
     assert.equal(plan.lanes.e2e.staticExport, true);
     assert.equal(plan.lanes.e2e.webSurface, true);
   }
+});
+
+test('a planner change runs every gate, MCP check and browser spec, and only the unit suites that reach it', () => {
+  for (const path of ['scripts/ci/run-ci-lane.mjs', 'scripts/ci/merge-smoke-specs.mjs', 'scripts/ci/classify-change.mjs', '.github/workflows/checks.yml', '.github/actions/setup-playwright/action.yml']) {
+    const { lanes, reason } = buildImpactPlan({ files: [path] });
+    assert.match(reason, /CI impact authority changed/, path);
+    assert.deepEqual(lanes.gates.commands, FULL_LANE_COMMANDS.gates, path);
+    for (const lane of ['mcp', 'e2e']) assert.equal(lanes[lane].mode, 'full', `${path}: ${lane}`);
+    assert.notEqual(lanes.unit.mode, 'full', path);
+  }
+});
+
+test('a changed message part never names a file of the Vitest configuration, which would run every test', () => {
+  const sweeps = (files) => buildImpactPlan({ files }).lanes.unit.extraCommands.filter(isRelatedSweep);
+  const configuration = testConfigFiles();
+  const readers = readTestReach().unseenSources(['messages/en/common.json']).filter((path) => configuration.has(path));
+  assert.ok(readers.length > 0, 'no configuration file reads the messages any more, so this guards nothing');
+  const [sweep] = sweeps(['messages/en/common.json']);
+  assert.deepEqual(sweep.split(' ').filter((path) => configuration.has(path)), []);
+  for (const suite of readTestReach().testsReaching(readers).unit) assert.ok(sweep.includes(suite), `${suite} reads the messages through it`);
 });
 
 test('knip runs before merge only when the analyzer itself changed', () => {
@@ -565,15 +565,9 @@ test('every non-test source file reaches the browser; its own tests do not', () 
   }
 });
 
-test('the standing vault audit asks the compiled MCP program, so every gates lane builds it', () => {
+test('every change audits the vault paths', () => {
   const unrelated = buildImpactPlan({ files: ['scripts/ci/run-with-retry.mjs'] });
   assert.ok(unrelated.lanes.gates.commands.includes('pnpm vault:audit'));
-  assert.equal(unrelated.lanes.gates.needsMcp, true);
-});
-
-test('the Playwright setup action is planner surface and forces the full plan', () => {
-  const plan = buildImpactPlan({ files: ['.github/actions/setup-playwright/action.yml'] });
-  assert.equal(plan.full, true);
 });
 
 test('a merge group builds every lane and says why', () => {
@@ -609,46 +603,48 @@ test('a push or a manual run given a base plans what changed since it, and witho
   }
 });
 
-test('push entrypoint uses the exact ancestor and fails closed for missing or unrelated history', async () => {
+test('a push compares with the last green commit it contains, and runs every lane without one', async () => {
   const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const cwd = mkdtempSync(join(tmpdir(), 'atlas-push-plan-'));
   try {
     const git = (...args) => execFileSync('git', args, { cwd, encoding:'utf8', stdio:['ignore','pipe','pipe'] }).trim();
+    const commit = (file) => { writeFileSync(join(cwd,file),file); git('add','.'); git('commit','-m',file); return git('rev-parse','HEAD'); };
     git('init'); git('config','user.email','test@example.com'); git('config','user.name','Test');
-    writeFileSync(join(cwd,'README.md'),'before'); git('add','.'); git('commit','-m','base');
-    const before=git('rev-parse','HEAD');
-    writeFileSync(join(cwd,'README.md'),'after'); git('add','.'); git('commit','-m','change');
+    const green = commit('README.md'); const red = commit('AGENTS.md'); const head = commit('SECURITY.md');
     git('update-ref','refs/remotes/origin/main','HEAD');
     const script = new URL('./classify-change.mjs', import.meta.url).pathname;
-    const run = (base) => execFileSync(process.execPath,[script,'--event=push'],{
-      cwd, encoding:'utf8', env:{...process.env, GITHUB_OUTPUT:'', PUSH_BEFORE:base},
-    });
-    assert.match(run(before), /unit=focused perf=skip mcp=skip playwright=skip/);
-    assert.match(run(before), /affected evidence only/, 'a push with no passing run of its tree plans against the previous tip');
-    const reuse = (args, base = before) => execFileSync(process.execPath,[script,'--event=push',...args],{
-      cwd, encoding:'utf8', env:{...process.env, GITHUB_OUTPUT:'', PUSH_BEFORE:base},
-    });
-    const reused = reuse(['--reused-run=48744851600']);
-    assert.match(reused, /gates=false unit=skip perf=skip mcp=skip playwright=skip .*Checks run 48744851600 passed every job/);
-    assert.match(reuse(['--reused-run=48744851600'], ''), /gates=false .*Checks run 48744851600/, 'the tree decides, not the push range');
-    for (const bad of ['', '0', '12; rm -rf /', '-1']) {
-      assert.doesNotMatch(reuse([`--reused-run=${bad}`]), /passed every job/, bad);
-    }
-    for (const base of ['', '0'.repeat(40), 'a'.repeat(40), git('commit-tree',git('rev-parse','HEAD^{tree}'),'-m','unrelated')]) {
-      assert.match(run(base), /unit=full perf=full mcp=full playwright=full/);
+    const output = join(cwd, 'output');
+    const run = (greens, { before = red, args = [] } = {}) => {
+      writeFileSync(output, '');
+      const said = execFileSync(process.execPath,[script,'--event=push',...args],{
+        cwd, encoding:'utf8', env:{...process.env, GITHUB_OUTPUT:output, PUSH_BEFORE:before, GREEN_COMMITS:greens},
+      });
+      return said + readFileSync(output, 'utf8').split('\n').filter((line) => /^(?:base|machines)=/.test(line)).join('\n');
+    };
+    const unrelated = git('commit-tree',git('rev-parse','HEAD^{tree}'),'-m','unrelated');
+    const contained = run(`${unrelated} ${green}`);
+    assert.match(contained, /unit=focused perf=skip mcp=skip playwright=skip .* affected evidence only/);
+    assert.ok(contained.includes(`base=${green}`), 'the commit between was never green, so the plan reaches behind it');
+    // A run of this tree judged its own change from the commit before the push.
+    const reused = run(`${red} ${green}`, { args: ['--reused-run=48744851600'] });
+    assert.match(reused, /machines=0 gates=false unit=skip .*Checks run 48744851600 passed every job/);
+    assert.match(reused, /^machines=\[\]$/m);
+    assert.doesNotMatch(run(green, { args: ['--reused-run=48744851600'] }), /passed every job/, 'what lies under it was not green');
+    for (const bad of ['', '0', '12; rm -rf /', '-1']) assert.doesNotMatch(run(red, { args: [`--reused-run=${bad}`] }), /passed every job/, bad);
+    for (const greens of ['', head, '0'.repeat(40), 'a'.repeat(40), unrelated]) {
+      const whole = run(greens);
+      assert.match(whole, /unit=full perf=full mcp=full playwright=full/, greens);
+      assert.ok(whole.includes(`base=${red}`), 'a ratchet still compares with the commit before the push');
     }
   } finally { rmSync(cwd,{recursive:true,force:true}); }
 });
 
-test('the Checks push hands its planner the passing run of its tree, and never asks for the full set', async () => {
-  const { readFileSync } = await import('node:fs');
-  const read = (name) => readFileSync(new URL(`../../.github/workflows/${name}.yml`, import.meta.url), 'utf8');
-  const checks = read('checks');
-  const plan = checks.split('\n').find((line) => line.includes('node scripts/ci/classify-change.mjs'));
+test('the Checks push hands its planner the green commits and the passing run of its tree', () => {
+  const checks = readFileSync(new URL('../../.github/workflows/checks.yml', import.meta.url), 'utf8');
+  const plan = checks.split('\n').find((line) => line.includes('node scripts/ci/classify-change.mjs --event'));
   assert.match(plan, /--reused-run="\$REUSED_RUN"/);
-  for (const name of ['checks', 'e2e']) assert.doesNotMatch(read(name), /--main-push=full/, name);
   const find = /- name: Find a passing run of this tree\n([\s\S]*?)\n\n/.exec(checks)?.[1] ?? '';
   assert.match(find, /if: github\.event_name == 'push'/, 'only a push reuses a verdict');
   assert.match(find, /--workflow=checks\.yml/);
@@ -656,9 +652,10 @@ test('the Checks push hands its planner the passing run of its tree, and never a
   // A pull request's run skips the canary job itself, so only that job is exempt.
   assert.deepEqual([...find.matchAll(/--exempt-job="([^"]+)"/g)].map((match) => match[1]), ['Windows install canary']);
   assert.match(checks, /REUSED_RUN: \$\{\{ steps\.tree\.outputs\.run \}\}/);
-  // On a push the merge base with origin/main is HEAD itself, and a ratchet compared with HEAD
-  // can never fail; the post-merge run compares with the previous tip.
-  assert.match(read('checks'), /^      DECISION_BASE_REF: \$\{\{ github\.event_name == 'push' && github\.event\.before \|\| needs\.plan\.outputs\.base \}\}$/m);
+  const green = /- name: Read which commits of main passed\n([\s\S]*?)\n\n/.exec(checks)?.[1] ?? '';
+  for (const part of ["if: github.event_name == 'push'", '--workflow checks.yml', '--branch main', '--event push', '--status success']) assert.ok(green.includes(part), part);
+  assert.match(checks, /GREEN_COMMITS: \$\{\{ steps\.green\.outputs\.commits \}\}/);
+  assert.match(checks, /^      DECISION_BASE_REF: \$\{\{ needs\.plan\.outputs\.base \}\}$/m);
 });
 
 test('checks runs exhaustively only by hand, the browser suite also nightly as a whole dispatch, both isolated from push cancellation', async () => {
@@ -670,7 +667,6 @@ test('checks runs exhaustively only by hand, the browser suite also nightly as a
   assert.match(read('e2e'), /^  schedule:/m);
   assert.match(read('e2e'), /--event="\$\{EVENT_NAME\/schedule\/workflow_dispatch\}"/);
   const checks = read('checks');
-  assert.match(checks, /PUSH_BEFORE: \$\{\{ github\.event\.before \}\}/);
   const group = checks.split('\n').find((line) => line.startsWith('  group:'));
   assert.match(group, /github\.event_name == 'workflow_dispatch'/);
   assert.match(group, /'full'? \|\|.*'change' \}\}$/);
@@ -680,7 +676,7 @@ test('checks runs exhaustively only by hand, the browser suite also nightly as a
   assert.match(e2eGroup, /inputs\.plan_from \|\| 'whole'/);
 });
 
-test('browser execution inputs promote only browser evidence, while shared routing remains exhaustive', () => {
+test('browser execution inputs promote only browser evidence', () => {
   for (const file of ['scripts/data/playwright-file-durations.json', 'scripts/ci/run-playwright-ci.mjs']) {
     const plan=buildImpactPlan({files:[file]});
     assert.equal(plan.full,false);
@@ -689,9 +685,6 @@ test('browser execution inputs promote only browser evidence, while shared routi
     assert.notEqual(plan.lanes.unit.mode,'full');
     assert.ok(!plan.lanes.gates.commands.includes('pnpm lint'));
     assert.ok(plan.lanes.gates.commands.includes('node --test scripts/ci/run-playwright-ci.test.mjs'));
-  }
-  for (const file of ['scripts/ci/classify-change.mjs','scripts/ci/run-ci-lane.mjs','.github/workflows/checks.yml']) {
-    assert.equal(buildImpactPlan({files:[file]}).full,true);
   }
 });
 
@@ -784,8 +777,7 @@ test('a push reuses the verdict of a run that passed every job on its exact tree
   for (const lane of ['unit', 'perf', 'mcp', 'e2e']) assert.equal(decoded.lanes[lane].mode, 'skip', lane);
   assert.deepEqual(decoded.reusedFrom, { run: 48744851600, commit: head, tree });
   assert.match(decoded.reason, /Checks run 48744851600 passed every job on this exact tree/);
-  assert.equal(needsMcpProgram(decoded), false, 'a reused tree builds no MCP program');
-  assert.equal(programSizePlanned(decoded), false, 'a reused tree measures no program');
+  assert.deepEqual(machinesFor(decoded), [], 'a reused tree takes no machine');
   for (const lane of ['gates', 'unit', 'perf', 'mcp']) assert.deepEqual(commandsForLane({ lane, plan: decoded, eventName: 'push' }), [], lane);
   assert.equal(plan.lanes.unit.mode, 'affected', 'reuse must not mutate the fallback plan');
   for (const options of [
@@ -842,75 +834,13 @@ test('a check-rule edit runs the advisor tests, not every lane', () => {
     assert.equal(plan.lanes.mcp.mode, 'skip', file);
     assert.notEqual(plan.lanes.e2e.mode, 'full', file);
   }
-  assert.equal(buildImpactPlan({ files: ['scripts/lib/ci/focused-check-suggestions.mjs'] }).full, true, 'the advisor itself stays planner surface');
+  assert.equal(buildImpactPlan({ files: ['scripts/lib/ci/focused-check-suggestions.mjs'] }).lanes.mcp.mode, 'full', 'the advisor itself stays planner surface');
 });
 
-test('one job builds the MCP program, and only when a lane starts it', () => {
-  assert.equal(needsMcpProgram(buildImpactPlan({ files: ['README.md'] })), true, 'the standing vault audit asks the program');
-  assert.equal(needsMcpProgram(buildImpactPlan({ files: [], forceFull: true })), true);
-  const idle = reuseTreeVerdict(buildImpactPlan({ files: ['README.md'] }), { eventName: 'push', run: '7', head: 'a'.repeat(40), tree: 'b'.repeat(40) });
-  assert.equal(needsMcpProgram(idle), false);
-});
-
-test('a crate the layout program is built from reruns every test asking it, and every running unit lane gets the program', () => {
-  const crate = buildImpactPlan({ files: ['src-tauri/crates/map-layout/src/fit.rs'] });
+test('a crate the layout program is built from reruns every test asking it as a related sweep', () => {
   const reruns = (file) => buildImpactPlan({ files: [file] }).lanes.unit.extraCommands.some((command) => isRelatedSweep(command) && command.includes(SITE_DATA_MODULE));
   for (const file of ['src-tauri/crates/map-layout/src/fit.rs', 'src-tauri/crates/vault-document/src/lib.rs', 'src-tauri/Cargo.lock']) assert.ok(reruns(file), file);
   assert.ok(!reruns('src-tauri/crates/mcp-server/src/tools.rs'));
-  const idle = reuseTreeVerdict(crate, { eventName: 'push', run: '7', head: 'a'.repeat(40), tree: 'b'.repeat(40) });
-  assert.equal(lanesNeedingLayoutProgram(crate).unit, true);
-  assert.equal(lanesNeedingLayoutProgram(idle).unit, false, 'a reused tree builds no layout program');
-});
-
-test('each lane whose tests reach the layout program asks for it', () => {
-  const full = lanesNeedingLayoutProgram(buildImpactPlan({ files: [], forceFull: true }));
-  assert.deepEqual(full, { gates: true, unit: true, perf: true });
-  assert.equal(lanesNeedingLayoutProgram(buildImpactPlan({ files: ['README.md'] })).unit, true, 'the standing contracts read notes through it');
-  const measured = readTestReach().testsReaching([SITE_DATA_MODULE]).perf;
-  assert.ok(measured.length > 0);
-  assert.equal(lanesNeedingLayoutProgram(buildImpactPlan({ files: [measured[0]] })).perf, true);
-  assert.equal(lanesNeedingLayoutProgram(buildImpactPlan({ files: ['docs/ontology/README.md'] })).gates, true, 'the vault validator');
-});
-
-test('a gate that runs a Node test file or the vault validator gets the site-data program', () => {
-  const scripts = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).scripts;
-  // Through two scripts, after a flag, through the focused wrapper, by path; and gates that run none.
-  for (const command of ['pnpm agents:check', 'pnpm test:ui:audit', 'pnpm test:mcp:docs', 'pnpm vault:validate', 'pnpm exec node --test scripts/perf/meaning-quality.test.mjs']) {
-    assert.equal(gateRunsSiteData(command, scripts), true, command);
-  }
-  for (const command of ['pnpm vault:audit', 'pnpm typecheck', `pnpm exec eslint --max-warnings 0 --no-warn-ignored ${VAULT_VALIDATOR_CLIENT}`]) {
-    assert.equal(gateRunsSiteData(command, scripts), false, command);
-  }
-
-  // Every gate a change can plan whose Node files import a module that starts the program asks for
-  // it, followed through package scripts and globs. A test that reaches one by a joined path, as
-  // the skill tests do, imports none: the predicate, not this sweep, covers it.
-  const ranByNode = (text, seen = new Set()) => text.split(/&&|\|\||[;|]/).flatMap((part) => {
-    const words = part.trim().replace(/^pnpm exec /, '').split(/\s+/);
-    if (words[0] === 'pnpm') {
-      const name = words[words[1] === 'run' ? 2 : 1];
-      return typeof scripts[name] === 'string' && !seen.has(name) && seen.add(name) ? ranByNode(scripts[name], seen) : [];
-    }
-    if (words[0] !== 'node') return [];
-    return words.filter((word) => /\.m?js$/.test(word)).flatMap((file) => (file.includes('*') ? globSync(file) : [file]));
-  });
-  const starters = ['scripts/design/look/layout-program.mjs', 'scripts/design/look/source-text-program.mjs', VAULT_VALIDATOR_CLIENT];
-  const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
-  const gates = new Set([...FULL_LANE_COMMANDS.gates, ...suggestFocusedChecks(tracked).commands.map(({ command }) => command)]
-    .filter((command) => commandLane(command) === 'gates'));
-  const starting = [...gates].filter((command) => {
-    const loaded = importClosure(ranByNode(command));
-    return starters.some((starter) => loaded.has(starter));
-  });
-  for (const known of ['pnpm test:desktop:check', 'pnpm vault:validate']) assert.ok(starting.includes(known), `the sweep misses ${known}`);
-  assert.deepEqual(starting.filter((command) => !gateRunsSiteData(command, scripts)), [], 'a gate starts the program but is planned without it');
-
-  // The agent settings and a skill script plan the skill tests, which ask the faked app for a
-  // folder's figures; a faked-app module, a vault note and the validator plan its tests or a run.
-  for (const files of [['.claude/settings.json'], ['.claude/skills/ontology-field-trial/scripts/map-area-request.mjs'], ['scripts/design/look/native-stubs.mjs'], ['docs/ontology/README.md'], [VAULT_VALIDATOR_CLIENT]]) {
-    assert.equal(lanesNeedingLayoutProgram(buildImpactPlan({ files })).gates, true, files[0]);
-  }
-  assert.equal(lanesNeedingLayoutProgram(buildImpactPlan({ files: ['src/shared/ui/routing/link.tsx'] })).gates, false, 'lint and types start nothing');
 });
 
 test('the readers of a changed file join the affected run as one related sweep, split over every shard', () => {
@@ -925,63 +855,3 @@ test('the readers of a changed file join the affected run as one related sweep, 
   assert.ok(!joined.some((command) => command.startsWith(sweep)), 'the sweep ran twice');
 });
 
-test('every lane that lays the map out takes the layout program from one job by the names the planner and the client use', () => {
-  const read = (name) => readFileSync(new URL(`../../.github/workflows/${name}.yml`, import.meta.url), 'utf8');
-  const job = (text, key) => {
-    const start = text.indexOf(`\n  ${key}:\n`);
-    assert.ok(start >= 0, `no ${key} job`);
-    const next = text.slice(start + 1).search(/\n {2}[A-Za-z][\w-]*:\n/);
-    return text.slice(start, next < 0 ? text.length : start + 1 + next);
-  };
-  const step = (text, name) => {
-    const at = text.indexOf(`      - name: ${name}\n`);
-    assert.ok(at >= 0, `no step ${name}`);
-    const next = text.indexOf('\n      - ', at + 1);
-    return text.slice(at, next < 0 ? text.length : next);
-  };
-  const program = 'src-tauri/target/local/site-data';
-  const checks = read('checks');
-  for (const name of ['layout_program', 'gates_needs_layout_program', 'perf_needs_layout_program']) {
-    assert.ok(job(checks, 'plan').includes(`      ${name}: \${{ steps.impact.outputs.${name} }}\n`), name);
-  }
-
-  const builder = job(checks, 'layout-program');
-  assert.match(builder, /^ {4}name: Layout program$/m);
-  assert.match(builder, /USED: \$\{\{ needs\.plan\.outputs\.layout_program == 'true' \}\}/);
-  // Dating the program after the lane's checkout is sound only while the key names every input.
-  assert.match(step(builder, 'Name what the program is built from'), /node scripts\/ci\/program-inputs\.mjs digest --program=site-data/);
-  const restore = step(builder, 'Restore the built layout program');
-  assert.match(restore, /key: site-data-\$\{\{ runner\.os \}\}-\$\{\{ runner\.arch \}\}-\$\{\{ steps\.inputs\.outputs\.digest \}\}$/m);
-  assert.doesNotMatch(restore, /restore-keys/, 'a near key would hand the lane a program of other sources');
-  assert.match(step(builder, 'Save the built layout program'), /if: env\.SAVE == 'true' &&/);
-  const upload = step(builder, 'Hand the layout program to the lanes');
-  assert.match(upload, /name: layout-program$/m);
-  assert.match(upload, new RegExp(`path: ${program}$`, 'm'));
-
-  const runs = {
-    gates: 'Run planned type, lint, and documentation gates',
-    unit: 'Run affected unit and contract evidence',
-    perf: 'Run the performance ratios on their own runner',
-  };
-  for (const [key, run] of Object.entries(runs)) {
-    const lane = job(checks, key);
-    // Every active unit shard runs contracts that ask the program, so that lane asks no plan.
-    if (key === 'unit') assert.match(step(lane, 'Download the layout program'), /if: env\.ACTIVE == 'true'$/m);
-    else assert.ok(lane.includes(`NEED_LAYOUT: \${{ needs.plan.outputs.${key}_needs_layout_program }}`), key);
-    assert.match(step(lane, 'Download the layout program'), /name: layout-program\n {10}path: src-tauri\/target\/local$/m);
-    assert.match(step(lane, 'Make the layout program runnable after the checkout'), new RegExp(`chmod \\+x ${program} && touch ${program}`));
-    const order = ['Checkout', 'Download the layout program', 'Make the layout program runnable after the checkout', run]
-      .map((name) => lane.indexOf(`      - name: ${name}`));
-    assert.ok(order.every((at) => at >= 0), key);
-    assert.deepEqual(order, [...order].sort((a, b) => a - b), `${key}: the program is dated before the checkout writes its sources`);
-    const cache = lane.indexOf('      - name: Cache Rust build\n');
-    assert.ok(cache < order[1], `${key}: restoring the Rust cache after the download takes the program away`);
-  }
-  assert.equal(program, siteDataProgramPath('.', 'linux').replaceAll('\\', '/'), 'the client looks for the program elsewhere');
-
-  // The built-folder specs land on the map through the faked runtime, so that surface takes the
-  // same program the shards take.
-  const surfaces = job(read('e2e'), 'surfaces');
-  assert.match(surfaces, /^ {4}needs: \[changes, build, site-data\]$/m);
-  assert.match(step(surfaces, 'Download the source text program'), /if: env\.STATIC == 'true'[\s\S]*name: site-data-macos/);
-});
