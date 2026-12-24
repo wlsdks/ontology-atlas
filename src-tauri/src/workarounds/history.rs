@@ -19,14 +19,14 @@ use workaround_count::{PlaceId, WorkaroundFinding, WorkaroundProgress, Workaroun
 
 use super::count::git::{self, LineCommit};
 use super::count::kept_weeks::PerFile;
-use super::count::{Classify, CountCache, Counted, MAX_FILE_BYTES, is_counted, sort_findings};
+use super::count::{
+    BATCH_BYTES, Classify, CountCache, Counted, MAX_FILE_BYTES, is_counted, sort_findings,
+};
 
 /// How many weeks the strip shows.
 pub(super) const WEEKS: usize = 12;
 /// The week whose count a place compares with: the one starting eight weeks before this week's.
 const EIGHT_WEEKS_AGO: usize = 8;
-/// Bytes asked of Git in one batch, under its 64 MiB bound with room for the headers.
-const BATCH_BYTES: u64 = 32 * 1024 * 1024;
 
 #[expect(
     clippy::struct_field_names,
@@ -228,7 +228,7 @@ fn batches<'a>(files: &[&'a git::TreeFile]) -> Vec<Vec<&'a git::TreeFile>> {
     let mut batches: Vec<Vec<&git::TreeFile>> = Vec::new();
     let mut bytes = 0u64;
     for file in files {
-        let full = bytes.saturating_add(file.size) > BATCH_BYTES;
+        let full = bytes.saturating_add(file.size) > BATCH_BYTES as u64;
         match batches.last_mut() {
             Some(batch) if !full => batch.push(file),
             _ => {

@@ -98,6 +98,7 @@ fn write(file: &Path, kept: &Kept) -> io::Result<()> {
     if let Some(folder) = file.parent() {
         std::fs::create_dir_all(folder)?;
     }
-    confined_files::write_file_durably(file, &serde_json::to_vec(kept)?)?;
+    // Counted again if a power cut loses it, so whether the folder reached the disk is no matter.
+    let _ = confined_files::write_file_durably(file, &serde_json::to_vec(kept)?)?;
     Ok(())
 }

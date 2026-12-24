@@ -40,8 +40,9 @@ fn spells_a_catch(source: &str) -> bool {
         }
         let after = after.trim_start();
         // Both forms go on with a mark: `catch (`, `catch {`, `catch<T>(`, `catch?.(`.
-        !after.starts_with(is_in_a_name)
-            && !(before.trim_end().ends_with('}') && opens_a_block_with_something(after))
+        let is_prose = after.starts_with(is_in_a_name);
+        let ends_a_try = before.trim_end().ends_with('}');
+        !(is_prose || ends_a_try && opens_a_block_with_something(after))
     })
 }
 

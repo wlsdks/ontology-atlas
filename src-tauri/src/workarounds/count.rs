@@ -27,6 +27,9 @@ use kept_weeks::PerFile;
 
 /// A file larger than this is left out as unreadable: a generated bundle, not code a person wrote.
 pub(super) const MAX_FILE_BYTES: usize = 1024 * 1024;
+/// How much text is held at once: a repository's source is tens of megabytes, and what a count holds
+/// at its height the app keeps from the system for long after.
+pub(super) const BATCH_BYTES: usize = 8 * 1024 * 1024;
 
 /// What one version of the source holds: the findings in path and line order, how many files were
 /// classified and how many were left out.
@@ -185,21 +188,31 @@ fn working_tree(
         return Ok(None);
     }
     let disk = source_disk(repo_root)?;
-    let mut texts = Vec::with_capacity(paths.len());
     let mut unreadable = 0u32;
-    for path in paths {
-        match disk.read_text(Path::new(&path)) {
-            Ok(text) => texts.push((path, text.into_owned())),
-            Err(SourceReadError::Absent) => {}
-            Err(SourceReadError::Refused(_)) => unreadable += 1,
+    let mut files = 0u32;
+    let mut findings: Vec<WorkaroundFinding> = Vec::new();
+    let mut paths = paths.into_iter().peekable();
+    while paths.peek().is_some() {
+        let mut texts = Vec::new();
+        let mut bytes = 0;
+        for path in paths.by_ref() {
+            match disk.read_text(Path::new(&path)) {
+                Ok(text) => {
+                    bytes += text.len();
+                    texts.push((path, text.into_owned()));
+                }
+                Err(SourceReadError::Absent) => {}
+                Err(SourceReadError::Refused(_)) => unreadable += 1,
+            }
+            if bytes >= BATCH_BYTES {
+                break;
+            }
+        }
+        files = files.saturating_add(u32::try_from(texts.len()).unwrap_or(u32::MAX));
+        for (_, found) in cache.findings_of_texts(texts, classify) {
+            findings.extend(found.iter().cloned());
         }
     }
-    let files = u32::try_from(texts.len()).unwrap_or(u32::MAX);
-    let mut findings: Vec<WorkaroundFinding> = cache
-        .findings_of_texts(texts, classify)
-        .into_iter()
-        .flat_map(|(_, found)| found.iter().cloned().collect::<Vec<_>>())
-        .collect();
     sort_findings(&mut findings);
     Ok(Some(Counted {
         findings,
