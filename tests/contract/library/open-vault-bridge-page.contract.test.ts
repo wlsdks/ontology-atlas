@@ -23,3 +23,13 @@ it('tells nothing to a page whose window is gone', async () => {
   await bridge.tellChanges();
   expect(onmessage).toHaveBeenCalledTimes(heard);
 });
+
+it('tells nothing of a folder read for a page that went while it was read', async () => {
+  vi.stubGlobal('window', {});
+  const bridge = createOpenVaultBridge(() => [['a.md', { mtimeMs: 1_750_000_000_000, bytes: new TextEncoder().encode('# Note\n') }]]);
+  const onmessage = vi.fn();
+  const opened = bridge.invoke('open_vault_start', { messages: { onmessage } });
+  vi.stubGlobal('window', {});
+  await opened;
+  expect(onmessage).not.toHaveBeenCalled();
+});
