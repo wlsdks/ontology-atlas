@@ -75,11 +75,11 @@ const only = (patch: Partial<RunningBoardInput>, memory?: RunningMemory): Runnin
 };
 
 function activity(patch: Partial<WorktreeActivity> = {}): WorktreeActivity {
-  return { stamp: 's', commits: [], onBase: false, uncommitted: 0, latestFile: null, files: [], behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, ...patch };
+  return { stamp: 's', commits: [], onBase: false, uncommitted: 0, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, whole: true, ...patch };
 }
 
 const sessionLoad = (patch: Partial<SessionLoad>): SessionLoad => ({ memoryBytes: 1, cpuCores: 1, groups: [{ tool: 'agent', count: 1, memoryBytes: 1, cpuCores: 1 }], ...patch });
-const loadRead = (sessions: Record<string, SessionLoad>): LoadRead => ({ status: 'read', sessions, mac: null });
+const loadRead = (sessions: Record<string, SessionLoad>): LoadRead => ({ status: 'read', sessions, mac: null, ports: null, outsidePrograms: null });
 
 describe('the lead\u2019s line', () => {
   const tree = [worktree('a', { agentProcesses: [claude(10)] })];
@@ -112,7 +112,7 @@ describe('tool uses per 20 s', () => {
 
   it('keeps them, and the pid in its key, for a session that ended with work left', () => {
     const { memory } = boardOf({ worktrees: tree, sessions: [busy] });
-    const ended = only({ worktrees: [worktree('a')], activity: new Map([['a', activity({ uncommitted: 1, files: [{ path: 'a.ts', changedAt: null }] })]]) }, memory);
+    const ended = only({ worktrees: [worktree('a')], activity: new Map([['a', activity({ uncommitted: 1, files: [{ path: 'a.ts', changedAt: null, isNew: false }] })]]) }, memory);
     expect(ended).toMatchObject({ state: 'endedWithWork', pid: null, toolUsesPer20s: counted });
     expect(pidOfAgentKey(ended.key)).toBe(10);
     expect(pidOfAgentKey('chat:10')).toBeNull();
@@ -227,7 +227,7 @@ describe('groups', () => {
 
   it('keeps a session that ended with files not committed in Failed or quiet until seen', () => {
     const tree = [worktree('a', { agentProcesses: [claude(1)] })];
-    const files = new Map([['a', activity({ uncommitted: 3, files: [{ path: 'a.ts', changedAt: null }] })]]);
+    const files = new Map([['a', activity({ uncommitted: 3, files: [{ path: 'a.ts', changedAt: null, isNew: false }] })]]);
     const first = boardOf({ worktrees: tree, activity: files, sessions: [session(1, 'a', [step('pnpm test', NOW - S)])] });
     const ended = runningBoardOf(input({ worktrees: [worktree('a')], activity: files, nowMs: NOW + 5 * S }), first.memory);
     const agent = boardAgents(ended.board)[0];
@@ -239,7 +239,7 @@ describe('groups', () => {
 
   it('remembers no name of a session that ended once names go off', () => {
     const tree = [worktree('a', { agentProcesses: [claude(1)] })];
-    const files = new Map([['a', activity({ uncommitted: 3, files: [{ path: 'a.ts', changedAt: null }] })]]);
+    const files = new Map([['a', activity({ uncommitted: 3, files: [{ path: 'a.ts', changedAt: null, isNew: false }] })]]);
     const named = boardOf({ worktrees: tree, activity: files, sessions: [session(1, 'a', [], { name: 'NAMED' })] });
     const ended = runningBoardOf(input({ worktrees: [worktree('a')], activity: files }), named.memory);
     expect(boardAgents(ended.board)[0].name).toBe('NAMED');
@@ -445,7 +445,7 @@ describe('counts and folders', () => {
 
   it('credits files in a folder two agents share to neither', () => {
     const worktrees = [worktree('a', { agentProcesses: [claude(1), { ...claude(2), tool: 'codex' as const }] })];
-    const files = new Map([['a', activity({ uncommitted: 1, files: [{ path: 'shared.ts', changedAt: null }] })]]);
+    const files = new Map([['a', activity({ uncommitted: 1, files: [{ path: 'shared.ts', changedAt: null, isNew: false }] })]]);
     const agents = boardAgents(boardOf({ worktrees, activity: files, sessions: [session(1, 'a', [step('git commit', NOW - MIN, NOW - 50 * S)], { state: 'replied' })] }).board);
     const finished = agents.find(agent => agent.pid === 1)!;
     expect(finished.sharesWith).toEqual(['agent:2']);

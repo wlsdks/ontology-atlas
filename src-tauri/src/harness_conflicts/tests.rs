@@ -3,6 +3,7 @@ use std::process::Command;
 use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant, SystemTime};
 
+use atlas_contract::{Budget, Fetch, Fetches};
 use serde_json::json;
 use tauri::Manager;
 use worktree_conflicts::{ConflictFileKind, Conflicts};
@@ -14,6 +15,8 @@ use super::{Opened, Remembered, holds_secrets, locked};
 use crate::acp::session::AcpSessions;
 use crate::test_folder::TestFolder;
 use crate::vault::grants::{EnforcedScope, grant_source_root};
+use crate::work_status::operations::{WorkStatusRead, WorkStatusReadInput};
+use crate::work_status::running::Running;
 
 const SECRET: &str = "TOKEN=planted";
 
@@ -362,14 +365,28 @@ fn workshops_snapshot_still_names_the_worktree_and_its_agents() {
     grant_source_root(&fixture.repository);
     let app = tauri::test::mock_app();
     app.manage(AcpSessions::default());
-    let root = fixture.repository.to_string_lossy().into_owned();
-    let read = crate::work_status::work_status_read(app.state(), root);
+    let input = WorkStatusReadInput {
+        repository_path: fixture.repository.to_string_lossy().into_owned().into(),
+    };
+    let budget = Budget::of(WorkStatusRead::DEADLINE);
+    let running = Running::of(app.handle());
+    let read = Fetches::<WorkStatusRead>::fetch(&running, input, &budget).expect("in time");
     let snapshot = serde_json::to_value(read).expect("json");
     let rows = snapshot["worktrees"].as_array().expect("rows");
     assert_eq!(rows.len(), 3);
     for row in rows {
         assert!(row["path"].is_string() && row["agentProcesses"].is_array());
     }
+    let kept = Seen::of(Some("one".into()), &snapshot).fingerprint;
+    assert_eq!(kept.as_deref(), Some("one"));
+    let mut partial = snapshot.clone();
+    partial["whole"] = false.into();
+    let asked_again = Seen::of(Some("one".into()), &partial);
+    assert_eq!(
+        asked_again.fingerprint, None,
+        "a late part would stay unknown"
+    );
+    assert_eq!(asked_again.worktrees.len(), 3);
     let branches: Vec<_> = worktrees_in(&snapshot)
         .into_iter()
         .map(|row| (row.branch, row.ahead))

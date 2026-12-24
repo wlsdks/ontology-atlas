@@ -1,15 +1,15 @@
 ---
-title: "Migration: the planned order, twenty-nine slices, each shippable alone"
+title: "Migration: the planned order, thirty slices, each shippable alone"
 doc_type: architecture
 status: current
 area: architecture
 date: 2026-12-21
 ---
 
-# Migration: the planned order, twenty-nine slices, each shippable alone
+# Migration: the planned order, thirty slices, each shippable alone
 
 **In one minute.** This is the plan the refactor follows, slice by slice. The target is reached in
-twenty-nine slices. Each one ships by itself, keeps every feature, can be rolled back by reverting
+thirty slices. Each one ships by itself, keeps every feature, can be rolled back by reverting
 its merge, names the paths it owns and what it deletes, says what happens on Linux and Windows, and
 has an acceptance test that fails on today's code and passes after. Six are small fixes of defects
 found in today's code and need no new structure (S01 to S03, S25 to S27). The rest build the structure in the order its parts are first needed: the
@@ -28,8 +28,8 @@ slice's claim depends on either. What the base brings for this plan:
 
 | It brings | So this plan |
 |---|---|
-| Rust 1.100.1 and edition 2024 in every crate; Clippy `pedantic` with `use_self`, `redundant_clone` and `or_fun_call` in the workspace lints | the service lint file of S05 adds only what the workspace lints lack ([concurrency.md](concurrency.md), section 4); no slice re-enables a pedantic lint |
-| 560 `expect` attributes with reasons (393 on items, 167 on modules) and 93 `allow` (29 on items, 64 on modules) | R-LINT-2's count starts from 93; an `#[expect]` is the visible opt-out, and S05 teaches `weakened-checks.mjs` to see it (R-CHECK-4) |
+| Rust 1.100.1 and edition 2024 in every crate; Clippy `pedantic` with `use_self`, `redundant_clone` and `or_fun_call` in the workspace lints | the service lint file of S05c adds only what the workspace lints lack ([concurrency.md](concurrency.md), section 4); no slice re-enables a pedantic lint |
+| 560 `expect` attributes with reasons (393 on items, 167 on modules) and 93 `allow` (29 on items, 64 on modules) | R-LINT-2's count starts from 93; an `#[expect]` is the visible opt-out, and S05e teaches `weakened-checks.mjs` to see it (R-CHECK-4) |
 | about 120 signatures that borrow what they only read | the moved families keep them; no slice turns a borrow back into an owned value |
 | the rule "write no comment by default" in `.claude/rules/architecture.md` | R-DOC-1 is withdrawn; R-DOC-2 binds only fields an agent reads |
 | dead page code removed (folder reads no folder reached, unused summaries) | no slice owns a path that branch deleted |
@@ -46,7 +46,8 @@ and its pull request names any that moved since.
    first. No feature is retired to make a slice smaller.
 3. **Old and new side by side, then the old is deleted in the same slice or the next named one.**
    Old command names keep answering until their last caller has moved; then the code is removed, not
-   left (no dead code). Where behaviour could differ, a switch chooses, and the slice that removes
+   left (no dead code). A command the catalogue answers is already unreachable, so the command, its
+   wrapper and its line on the handler list go in the commit that adds its operation. Where behaviour could differ, a switch chooses, and the slice that removes
    the switch is named.
 4. **Rollback is a revert.** No slice changes the format of a file a person owns. New files (the act
    log, the ledger's new line kinds) are additive and carry a format number from their first day.
@@ -92,9 +93,10 @@ and is already split as far as it can ship.
 
 The three middle tracks can run in parallel after S04, by different people or agents, with the
 cross-edges shown; every slice's own Needs row is the full list. Inside the facts track the order is fixed: S05 makes the first owner and its
-lanes, S06 adds leases to those lanes, S07 and S09 add owners, S08 brings their signals to the page.
-A fact is declared a query only in the slice that makes its owner; before that it is a fetch over
-today's reader, so no query ever answers from an owner that does not exist yet (T8). The keeper is not on the path to bots: a run is correct from S19, and S20 and S21
+lanes (its five parts are in section 3), S06 adds leases to those lanes, S07 and S09 add owners, S08 brings their signals to the page.
+A fact is declared a query only once it has an owner and a signal, for the facts track in S08;
+before that it is a fetch, so no query ever answers from an owner that does not exist yet (T8), and
+no page asks one again on a timer to learn whether it has read anything. The keeper is not on the path to bots: a run is correct from S19, and S20 and S21
 make the common case cheap.
 
 ## 3. The slices
@@ -160,7 +162,7 @@ make the common case cheap.
 
 | | **S27. On Windows a timeout ends what it started, and a vault write is checked on its handle** |
 |---|---|
-| Does | a start on Windows puts every started program in its own job object, closed to end it, built in `src-tauri/src/child_process/job.rs` (new; S05 moves it into `machine-calls`); the Git runner and the agent start both use it. The confined vault write on Windows opens the file with reparse points refused, checks the open handle's final path inside the granted folder, and writes through that handle ([layers.md](layers.md), section 8) |
+| Does | a start on Windows puts every started program in its own job object, closed to end it, built in `src-tauri/src/child_process/job.rs` (new; S05b moves it into `machine-calls`); the Git runner and the agent start both use it. The confined vault write on Windows opens the file with reparse points refused, checks the open handle's final path inside the granted folder, and writes through that handle ([layers.md](layers.md), section 8) |
 | Owns | `src-tauri/src/git/runner.rs`; `src-tauri/crates/hardened-git`; `src-tauri/src/acp/session.rs` (the spawn, `session.rs:448-455`) and `acp/session/agent_process.rs`; `src-tauri/src/child_process/`; `src-tauri/src/vault/write.rs` |
 | Needs | S03, which owns `child_process/signal.rs` and `agent_process.rs` first |
 | Keeps | every start, stop and write on macOS and Linux unchanged |
@@ -174,28 +176,95 @@ make the common case cheap.
 
 | | **S04. The catalogue, the dispatcher in front of the handler list, and the first typed queries** |
 |---|---|
-| Does | creates `atlas-contract` and `act-door` (the dispatcher half only). The invoke handler asks the catalogue first and the old handler list second. Declares Running's reads (eight commands at the base; the slice counts them again at its start) as fetches over today's readers (each becomes a query in the slice that makes its owner); their page types are generated. Adds `pnpm operation:new`, `catalogue:find`, `catalogue:check`. Adds `pnpm architecture:check` (the package check of [detail/rulebook.md](detail/rulebook.md), section 5) to `docs/DEVELOPMENT-CHECKS.md`. Writes `app-files.toml` from today's write calls (R-PERS-1) and the app crate's module graph (R11). Adds tests T1 to T6, T15 to T18 and T20 |
+| Does | creates `atlas-contract` and `act-door` (the dispatcher half only). The invoke handler asks the catalogue first and the old handler list second. Declares Running's reads (eight commands at the base; the slice counts them again at its start) as fetches over today's readers (each becomes a query in the slice that makes its owner); their page types are generated. Adds `pnpm operation:new`, `catalogue:find`, `catalogue:check`, and with them `SUMMARY` on `Operation`, which they print, before S28 declares more operations. Adds `pnpm architecture:check` (the package check of [detail/rulebook.md](detail/rulebook.md), section 5) to `docs/DEVELOPMENT-CHECKS.md`. Writes `app-files.toml` from today's write calls (R-PERS-1) and the app crate's module graph (R11). Adds tests T1 to T6, T15 to T18 and T20 |
 | Owns | two new crates; `src-tauri/src/transports/page.rs` (new); `src/shared/contract/` (new); `src-tauri/src/lib.rs`, its invoke handler (`lib.rs:388`); `src/shared/lib/work-status/tauri-work-status.ts`: it exports 35 types at the base, and the slice names which are hand-written bridge types before deleting them |
 | Keeps | every command name and its JSON, so no page call site and no browser fake changes |
 | Fails today | (0) the inventory test of R-PERS-1 fails on day one for each file [detail/persistence.md](detail/persistence.md) 2.1 lists and the walk finds, until its line is written; (1) the probe: three fall-through commands, one with a `Channel` argument, one with a raw-bytes reply, one that is not `async`, answer byte for byte as before through the composed handler; (2) the generator test compares the committed TypeScript with the Rust types, and a renamed Rust field fails it; today a renamed field compiles and the page gets an empty row; (3) `pnpm operation:new --dry-run` lists what Q24 allows; (4) a compile-fail case builds a `Caller` without a mint, and a schema test refuses an input with a `caller` field (I3); (5) the rulebook's test fails on a planted `enforced` row with no check that prints its id (R-CHECK-1, R-TEST-14), and `pnpm architecture:check` fails on a planted rule with no row (R-JOINT-1). The other rules the dispatcher will hold land with the first slice that needs them ([detail/rulebook.md](detail/rulebook.md), section 3) |
 | If the probe fails | plan B of [acts.md](acts.md), section 2: generated `#[tauri::command]` wrappers; the rest of the slice is unchanged |
 | Measures | the time to a first green check for a query, in a small crate and in the app crate |
-| Rollback | revert; the old handler list still holds every name during this slice |
-| Deletes | Running's hand-written bridge types (`tauri-work-status.ts`); the old handler list loses nothing yet |
+| Rollback | revert the merge. The catalogue is asked first, so a command kept on the old list behind it could never answer |
+| Deletes | Running's hand-written bridge types (`tauri-work-status.ts`), and the twelve commands of its reads with their lines on the old handler list, each in the commit that adds its operation (R1) |
 | On Linux, Windows | the same build; the fall-through probe also runs on the Windows runner, whose webview reaches the handler by another path |
 | Size | M |
 
-| | **S28. The page's own vault files move behind Rust** |
+**S28 is built in six parts**, each shippable alone, in this order. The design, its measurements and what
+each part starts red: [the page's own vault files](../specs/2026-12-24-s28-the-pages-own-vault-files.md).
+It moves the reads and the two logs. `connectors.json` waits for S30, and `rounds.json` and
+`map-check-schedule.json` for S19: each is read, changed and written through one parse, so moving the
+read alone would leave two copies of its rule.
+
+| | **S28a. One wire spelling** |
 |---|---|
-| Does | `connectors.json`, `rounds.json`, `map-check-schedule.json`, `rounds-ledger.jsonl`, `map-check-result.json` and `agent-activity.json` are read, written and checked for their format by Rust operations, and so are the two vault logs the page reads, `llm-audit.jsonl` and `activity.jsonl`, whose Rust reader keeps and counts a line of a newer format (the log kind of [detail/persistence.md](detail/persistence.md) 2.1), and `llm-audit.jsonl` appends a closing line instead of rewriting its last one, which needs the page's reader to have moved; the page keeps their shapes as generated types and asks. Each gets its line in `app-files.toml` with its kind |
-| Owns | `src/shared/lib/connectors/`; `src/entities/library-round/model/`; `src/entities/vault-session/model/agent-activity-status.ts`; `src/shared/lib/llm-connection/llm-audit-log.ts`; `src/shared/lib/agent-activity/agent-activity-log.ts`; `src-tauri/src/vault/save_over.rs`; `src-tauri/src/llm_audit.rs`; `src-tauri/src/audit_read.rs`, the page's chunked read of the two logs today (`audit_read_prepare` to `audit_read_finish`, `lib.rs:514-517`), whose four commands give way to the two log queries, declared in the catalogue beside `save_over.rs` |
-| Needs | S04, S25 (its suite T22) |
-| Keeps | each file's bytes and format; every screen that shows them |
-| Fails today | the architecture test "the page parses no vault file": eight page parsers each with their own version rule (`src/shared/lib/connectors/connector-store.ts:2-5`, `src/entities/library-round/model/round-store.ts:110`, the two log readers) fail it; and a `v:2` line of `llm-audit.jsonl` disappears from the page with no count (T22). After, the page holds none; and, as the first slice in which the page sends Rust a path, a path enters only as a `RelativePath` under a named grant, and before the grants are read every path is refused with `starting` (R-VAL-5, R-VAL-6) |
+| Does | the macro crate `wire-shape`: an author writes `#[wire(input)]` or `#[wire(output)]` and no serde or `ts` word, and a wrong shape does not compile. `WireInput`, `WireOutput`, `Count`, `ByteSize`, `Millis`, `Moment` and an opaque `Subject` in `atlas-contract`. Running's fetch types, which predate the rules, stand on one list that only shrinks |
+| Owns | `src-tauri/crates/wire-shape/` (new); `src-tauri/crates/atlas-contract/`; `src-tauri/crates/act-door/tests/`; `subject` in `src-tauri/src/work_status/operations/` |
+| Needs | S05a |
+| Keeps | every wire name; `src/shared/contract/work-status.ts` regenerates without a difference |
+| Fails today | fourteen wrong shapes compile: a skipped `Option`, an untagged enum, a raw `u64`, a text id, a quantity without its unit, an input text with no limit, and eight more (R-SER-1 to R-SER-10, R-NAME-9, R-NAME-12, R-VAL-2). After, none does, and the control beside them does |
 | Rollback | revert |
-| Deletes | the eight page parsers and their version rules |
+| Deletes | nothing |
 | On Linux, Windows | the same on all three |
-| Size | M |
+| Size | S |
+
+| | **S28b. The failure object of a read** |
+|---|---|
+| Does | a read rejects with `{ code, class, retry }`; `call` alone turns a value or a rejection into a `Reply`; the page's late-read helper acts on `retry`, not on a code |
+| Owns | `act-door/src/failure.rs`; `src-tauri/src/transports/page.rs`; the page's `atlas-client` and `src/shared/lib/work-status/` |
+| Needs | S05a |
+| Keeps | every sentence and every pause |
+| Fails today | a late read whose code the page does not know is not asked again |
+| Rollback | revert |
+| Deletes | `DEADLINE_PASSED` on the page |
+| On Linux, Windows | the same on all three |
+| Size | S |
+
+| | **S28c. A named vault, and the activity log** |
+|---|---|
+| Does | the page names a vault, never a file: `AskedVault` becomes a `GrantedVault` only through the grants, which answer `starting` until they are read. New crate `vault-records`, one type and one pure parser per file. `vault_activity_log` answers one pass over the log and counts the lines of a newer format |
+| Owns | `src-tauri/src/vault/` (`asked_vault.rs`, `operations*`, `grants.rs`, `read.rs`); `src-tauri/crates/vault-records/` (new); `confined-files/src/vault_sidecar.rs`; `src/shared/lib/agent-activity/agent-activity-log.ts` |
+| Needs | S28a, S28b |
+| Keeps | the log's bytes; the screens that show it |
+| Fails today | a `v:2` line of `activity.jsonl` disappears with no count (T22); an ask before the grants are read is told "not granted" (R-VAL-5, R-VAL-6, R-LIFE-7) |
+| Rollback | revert |
+| Deletes | `read_vault_text_tail`; the page's parser of the log |
+| On Linux, Windows | the same on all three |
+| Size | S |
+
+| | **S28d. The sent log** |
+|---|---|
+| Does | `vault_sent_log`: one bounded answer from one pass over `llm-audit.jsonl`, with the lines of a newer format counted and said on the screen |
+| Owns | `src-tauri/src/audit_read.rs`; `src/shared/lib/llm-connection/llm-audit-log.ts`; the page's audit section |
+| Needs | S28c |
+| Keeps | the log's bytes; every row |
+| Fails today | a `v:2` line of `llm-audit.jsonl` disappears from the page with no count (T22) |
+| Rollback | revert |
+| Deletes | the five commands of the chunked read, `audit_read_prepare`, `_begin`, `_pull`, `_finish` and `_cancel`; the page's parser of the log |
+| On Linux, Windows | the same on all three |
+| Size | S |
+
+| | **S28e. The closing line** |
+|---|---|
+| Does | a request's end is appended to `llm-audit.jsonl` as a line that names its start, instead of rewriting the last line |
+| Owns | `src-tauri/src/llm_audit.rs` and its folder; the shared fixture |
+| Needs | S28d: today's page would show each request twice |
+| Keeps | `v` 1; older lines read as before |
+| Fails today | of two requests in flight one meets `audit-log-busy`; a cut last line swallows the next record |
+| Record | the file is one people keep in Git |
+| Rollback | revert; an older reader skips the new line and shows the request as "unknown" |
+| Deletes | `finalize`, the rewrite in place |
+| On Linux, Windows | the file locks run on the Windows runner |
+| Size | S |
+
+| | **S28f. The rounds ledger, the check result and the heartbeat** |
+|---|---|
+| Does | `rounds-ledger.jsonl`, `map-check-result.json` and `agent-activity.json` are read by three fetches; a write over a newer `map-check-result.json` is refused. Adds the test "the page parses no vault file", whose list of exceptions names only the files of S30 and S19 |
+| Owns | `src-tauri/crates/vault-records/`; `src-tauri/src/vault/save_over.rs`; `src/entities/library-round/model/`; `src/entities/vault-session/model/agent-activity-status.ts` |
+| Needs | S28c |
+| Keeps | each file's bytes and format; the page's writes of them, until S19 and S10 |
+| Fails today | a finished check overwrites a newer `map-check-result.json` (T22) |
+| Rollback | revert |
+| Deletes | three page parsers |
+| On Linux, Windows | the same on all three |
+| Size | S |
 
 | | **S29. A newer file is kept: the owners S25 left** |
 |---|---|
@@ -204,7 +273,7 @@ make the common case cheap.
 | Needs | S04 (`app-files.toml` and its inventory test), S25 (T22), S28 (it changes `llm_audit.rs`, and its pattern moves the page's readers of the last group) |
 | Keeps | every file this build wrote reads as before, one with no format field as format 1; every grant, every undo |
 | Fails today | T22 over a committed file of format +1 of each line: (1) a newer `granted-vault-roots.json` reads as empty, and the next grant writes a list without the person's folders; (2) an `index.txt` line of a shape this build does not know is dropped, and the next sweep that drops a copy deletes every older pack, the copies those lines named with them (`agent-undo/src/content_store.rs:67-77,303-316`); (3) a newer `open-turn.json` reads as no mark and is overwritten (`cut_short_turn.rs:46-48`); (4) a map analysis line of `v: 2` is skipped with no count (`map-analysis-record/src/line.rs:81`). Each passes after |
-| Rollback | revert. A `format` field this slice adds is an unknown key to the older build, which must read past it: a file whose older reader refuses that (the two grant lists, bare arrays today) keeps its bytes and is told from a newer one by its shape |
+| Rollback | revert. A `format` field this slice adds is an unknown key to the older build, which must read past it: a file whose older reader refuses that (the two grant lists, bare arrays today) keeps its bytes and a newer one is told by its `format`, which only an object can state |
 | Deletes | the paths that overwrite, drop or delete what this build could not read, and the S29 list of `NO_CASE_YET` |
 | On Linux, Windows | the same on all three; the suite runs on each runner |
 | Size | M |
@@ -212,11 +281,11 @@ make the common case cheap.
 | In order | What an older build does with a newer file today | What must hold |
 |---|---|---|
 | `granted-vault-roots.json`, `granted-source-roots.json` (consent) | one that is not a list of paths is set aside and read as empty; one past 1 MiB is read as empty in place, and the next grant overwrites it (`vault/grants.rs:193-220`) | the file keeps its name and bytes, nothing is granted from it, no grant is written over it, and the person reads "written by a newer Atlas" |
-| `agent-undo/…/content/index.txt`, `<number>.pack` | a line of another shape is dropped with no word; a sweep then rewrites the index without it and deletes the packs (`content_store.rs:67-77,303-316`) | an index with one line this build cannot read is not swept: no line and no pack goes |
-| `agent-undo/…/open-turn.json`, `vault-root`, `vault-scan.json` | read as no mark, or not read; then overwritten (`cut_short_turn.rs:46-48`, `undo_store.rs:347-356,457`) | the two records are kept and this build begins no turn over them; the scan is derived and lives under its format number |
+| `agent-undo/…/content/index.txt`, `<number>.pack` | a line of another shape is dropped with no word; a sweep then rewrites the index without it and deletes the packs (`content_store.rs:67-77,303-316`) | an index whose first line is `format N` with a larger N, the rule for every later format of it, is not swept: no line and no pack goes; nor is one that could not be read. A line a crash cut short is passed over |
+| `agent-undo/…/open-turn.json`, `vault-root`, `vault-scan.json` | read as no mark, or not read; then overwritten (`cut_short_turn.rs:46-48`, `undo_store.rs:347-356,457`) | the two records are kept and this build begins no turn over them; the scan is derived, and a later format lives under its number |
 | `.ontology-atlas/undone/<run>`, `undone/<round>`, `removed/<time>` | kept: only new files are made | the same, with a test |
 | `harness-improve/…/ledger.json`, `dismissed.json`, `findings.json`, `state.json`, `versions/…` | a newer one reads as absent and is kept, since a write over it is refused (`harness_improve/runtime/store.rs:604-634`); versions go by the age in their name | the screen says "written by a newer Atlas" in place of an empty list; a version whose name this build does not know stays |
-| `public-pr-copies/copies.json`, `lock` | reads as unavailable and is kept; Clear writes over it (`prs/cache/confined.rs:129-131,174-181`) | derived: the pair lives under its format number |
+| `public-pr-copies/copies.json`, `lock` | reads as unavailable and is kept; Clear writes over it (`prs/cache/confined.rs:129-131,174-181`) | derived: a later format's pair lives under its number |
 | `models/bge-m3/manifest.json`, `download/open-run.json` | another manifest reads as a mismatch and the next prepare replaces the model (`llm/embed/builtin.rs:288-293`); a run marker that does not parse is deleted, and its transfer line is never closed (`builtin/download.rs:246-257`) | the model's folder is named by its format, so two builds keep two; an unread marker stays, and its transfer reads as not closed |
 | `bin/<program>`, `<program>.version` | a newer copy is kept; one whose version does not parse is replaced (`agent_setup/stable_copy.rs:28-39`) | a version this build cannot read is kept too |
 | `.atlas-signed-in-here`; the source briefing's `llm-audit.jsonl` | kept: only its presence is read; only appended to | the same, with a test; the log as S28 leaves the vault's |
@@ -225,20 +294,74 @@ make the common case cheap.
 
 ### Facts
 
-| | **S05. One process listing per round: `actor-kit`, `machine-calls`, the process lane, `machine-facts`** |
+**S05 is built in five parts**, each shippable alone, S05a to S05d in order and S05e at any time.
+The design and its measurements: [one owner for this computer](../specs/2026-12-24-s05-one-owner-for-this-computer.md).
+No read becomes a query in S05: a query needs someone known to be looking (S06), worktrees in memory
+(S07) and a signal that says when to ask again (S08).
+
+| | **S05a. A fetch ends on time** |
 |---|---|
-| Does | creates `actor-kit` (actor start, restart guard, inbox constructor, clock port with its three readings, `run_blocking`, lane) and `machine-calls`; moves the process listing and load sampling behind one lane; `machine-facts` owns load, long programs and the process table's present. The old commands answer from the owner, and the load and process reads become queries (T8, Q44). Adds the `topics!` list to `atlas-contract` with its compile-fail test (I7). Adds the service lint file and T19 |
-| Owns | three new crates; `work_status/agent_processes.rs`, `load.rs`, `system_calls/macos/processes.rs` move |
+| Does | `Fetch` declares its `DEADLINE`, its reader takes a `Budget`, and the door runs each fetch in two slots for its subject (the repository) and eight in all (`Slots`, the first part of `actor-kit`). The budget reaches every Git read of the twelve fetches, so one deadline covers all of them, and each part of a read has a share of it: a late part is unknown, the rest leaves in time and is kept, and the answer says whether it is `whole`. On the page a late read keeps what was shown and says it is old (`late-read.ts`). A failure names its class. `Operation` gains `SUMMARY`. The app log holds one line for a read that fails at every poll, and in a development build how long each fetch took |
+| Owns | `atlas-contract`; `act-door`; the new crate `actor-kit`; `transports/page.rs`; `work_status/operations/`; `git_read.rs` and its callers; `git/runner.rs`; `FieldPane.tsx` |
+| Needs | S04 |
+| Keeps | every answer that comes in time; the ten seconds of a Git read outside the twelve fetches |
+| Fails today | (1) a reader that never returns: every asker hears `deadline-passed`, at most two threads are held for its subject, and another subject and another operation still answer; (2) a stand-in Git that hangs in each of activity's five reads costs one deadline, not five (I10, C4, C5); (3) one commit Git cannot open costs its own row, not the board; a failure with no class, or reached by `?` alone, does not build (R-ERR-2, R-ERR-6) |
+| Rollback | revert |
+| Deletes | the fixed deadline of a local Git read, for these callers |
+| On Linux, Windows | the same on all three |
+| Size | S |
+
+| | **S05b. `machine-calls`** |
+|---|---|
+| Does | the only crate that lists or signals a process: the system calls, the process key, the signals and the Windows job object move there, and a listing the system refuses is an error, never an empty list |
+| Owns | the new crate `machine-calls`; `system_calls/macos/{processes,host,accelerator,program_arguments}.rs`, `child_process/{process_key,signal,job}.rs`, the listings in `agent_processes.rs` and `acp/install/node/older.rs` move |
+| Needs | S05a |
 | Keeps | every figure Running shows; the read caps (N16) |
-| Fails today | a counting process source: one board ask causes exactly one listing (Q3). Today it causes up to three (`work_status/mod.rs:84,114,143`). A planted panic in a read: the next read still answers, and the restart is counted (Q11); and the rules the first service crate is the first to need, each with a planted offender that its check refuses: a crate named `-utils`, a file `types.rs`, a new `mod.rs`, a `Manager` type, a test named `test_x` or not beside its file, an `operations.rs` with two kinds of line, a bare numeric limit, a crate lint table, an `#[allow]`, a service crate without `#![forbid(unsafe_code)]`, a product Cargo feature, an unlisted environment variable, a golden written by another switch, and a new `#[expect(` that `weakened-checks.mjs` must list (R-NAME-1 to R-NAME-3, R-NAME-8, R-NAME-11, R-NAME-14, R-NAME-17, R-NAME-18, R-LINT-1, R-LINT-2, R-LINT-6, R-FLAG-1, R-FLAG-2, R-TEST-1, R-TEST-10, R-TEST-11, R-CHECK-4); the first owner's queries are the first typed operations, so the generator test refuses a skipped `Option`, an untagged enum, a raw `u64`, an id that is not a newtype, a quantity without its unit, a hand-written TypeScript type, an input with an unknown field or an unbounded field, and a clamped input (R-SER-1 to R-SER-10, R-NAME-9, R-NAME-12, R-VAL-2 to R-VAL-4, R-VAL-1 for the page); a failure with no class, with text, or reached by `?` alone does not build (R-ERR-2, R-ERR-3, R-ERR-6), an operation without its examples fails (R-TEST-3, R-PAGE-3), a log line carrying a path fails the log contract (R-OBS-6, R-ERR-10), an ask before admission is answered `starting` (R-LIFE-7), and the first family counted by R15 sets its baseline |
-| Rollback | revert; the commands' names and answers are unchanged |
-| Deletes | the three listings per round in `work_status/mod.rs`, and the load reader's own timer |
-| On Linux, Windows | Linux: a `/proc` source; load is not read and is `Unknown(NoSource)`. Windows: no process source, so every outside agent and load is `Unknown(NoSource)`, said once on Running. S26 already returns that reason in place of an empty list |
+| Fails today | a test that only `machine-calls` lists or signals a process: two modules of the app list one today, through four implementations. A crate named `-utils` and a crate with a lint table of its own are refused (R-NAME-1, R-LINT-1); a source with no implementation answers unknown (R-STATE-6) |
+| Rollback | revert |
+| Deletes | two of the four listings |
+| On Linux, Windows | Linux: no new source; the `/proc` reading it had moves into the crate and answers what it did. Windows: no process source, so every outside agent is `Unknown(NoSource)`, said once on Running, as since S26 |
 | Size | M |
+
+| | **S05c. The process table has one owner** |
+|---|---|
+| Does | the rest of `actor-kit` that a sampled source needs (a lane, an owner as a value, what it publishes) and `machine-facts`; one listing is shared by the asks of one second; the service lint file and T19. The owner starts with the person's five privacy switches unread, and reads nothing a switch covers before the page has sent the choice |
+| Owns | `actor-kit`; the new crate `machine-facts`; `agent_processes.rs`; the read, sessions and fingerprint operations; `use-monitor.ts` |
+| Needs | S05b |
+| Keeps | the same rows; an ask after a process started shows it |
+| Fails today | (1) a counting source: one board ask causes one listing (Q3), three today; (2) a source the system refuses reads as unknown, and today as "no agent at work"; (3) a planted panic in a read: the next ask after the rest answers. And what the first service crate is the first to need, each with a planted offender: the lint file, `#![forbid(unsafe_code)]`, a limit that cites its budget, one scripted source per port, a test that reads no clock (R-LINT-5, R-LINT-6, R-NAME-18, R-TEST-1, R-TEST-4, R-TEST-6) |
+| Rollback | revert; the commands' names and answers are unchanged |
+| Deletes | the listings in three operations, and the static `HOPS` |
+| On Linux, Windows | as S05b |
+| Size | M |
+
+| | **S05d. Load has one owner** |
+|---|---|
+| Does | load is a second lane of `machine-facts`, which reads the process table from its owner. `work_status_load` stays a fetch: the app crate joins the owner's present with the granted worktrees |
+| Owns | `work_status/load.rs`, `work_status/load/`; the load operation |
+| Needs | S05c |
+| Keeps | every figure Running shows |
+| Fails today | (1) two asks at once are both answered; the second gets nothing today; (2) after an ask for another repository the first figure still has a rate; (3) a graphics read that hangs leaves the process rows fresh |
+| Rollback | revert |
+| Deletes | the statics `SAMPLER` and load's `LEASE`; the load reader's own timer |
+| On Linux, Windows | load is not read and is `Unknown(NoSource)` |
+| Size | M |
+
+| | **S05e. The tree-wide name and lint checks** |
+|---|---|
+| Does | one architecture test for the rules on names, lints, features and environment variables that no crate's arrival waits for |
+| Owns | one contract test |
+| Needs | nothing |
+| Keeps | all shipped code: it changes tests only |
+| Fails today | one planted offender for each: a file `types.rs`, a new `mod.rs`, a topic outside the hub, a `Manager` type, a test named `test_x`, an `operations.rs` with a function body, an `#[allow]`, a product Cargo feature, an unlisted environment variable, a test not beside its module, and a golden written by another switch (R-NAME-2, R-NAME-3, R-NAME-8, R-NAME-11, R-NAME-14, R-NAME-17, R-LINT-2, R-FLAG-1, R-FLAG-2, R-TEST-10, R-TEST-11) |
+| Rollback | revert |
+| Deletes | nothing |
+| On Linux, Windows | the same on all three |
+| Size | S |
 
 | | **S06. Leases** |
 |---|---|
-| Does | adds the lease table to `actor-kit`; the page renews one lease per visible screen; the root also drops a window's leases on the framework's own minimize and hide events, so "nothing is read while hidden" does not rest on the webview; lanes read only under a lease: a lane asks the lease table, and an architecture test holds that only a lane calls a source |
+| Does | adds the lease table to `actor-kit`, and the `topics!` list to `atlas-contract` with its compile-fail test (I7), since a lease is the first reader of a topic; the page renews one lease per visible screen; the root also drops a window's leases on the framework's own minimize and hide events, so "nothing is read while hidden" does not rest on the webview; lanes read only under a lease: a lane asks the lease table, and an architecture test holds that only a lane calls a source |
 | Owns | `actor-kit`; `src/views/work-status/model/` (one renewal in place of "keep asking") |
 | Needs | S05 |
 | Keeps | "nothing is read while hidden", now with a test |
@@ -253,7 +376,7 @@ make the common case cheap.
 | Does | one Git lane per repository; file notices mark worktrees dirty; `RepositoryId` minted by Consent; the per-process statics of `file_pulse.rs` and `activity.rs` are deleted |
 | Owns | new crate `repository-state`; `work_status/worktrees.rs`, `activity.rs`, `git_read.rs`, `file_pulse.rs` move |
 | Keeps | every worktree fact; Trash and Cleanup still work on the same rows |
-| Fails today | a fixture of two repositories: an ask for B never returns A's value. Today the load sampler can (`load.rs:362`). A fixture of 50 worktrees: one file notice causes at most two Git processes, and a full board at most 51 (Q4) |
+| Fails today | a fixture of two repositories: an ask for B never returns A's value. Today a page that asks both holds one static of each kind for the two. A fixture of 50 worktrees: one file notice causes at most two Git processes, and a full board at most 51 (Q4) |
 | Rollback | revert |
 | Deletes | the per-process statics of `file_pulse.rs` and `activity.rs` |
 | On Linux, Windows | Linux: inotify; the watch limit is the gap `Overflow` and a full read each pace. Windows: `ReadDirectoryChangesW`; a lost batch is the same gap |
@@ -261,10 +384,10 @@ make the common case cheap.
 
 | | **S08. Signals and fact sheets reach the page; the page's timers go** |
 |---|---|
-| Does | the hub in `actor-kit`; the page opens one signal stream and refetches a query on its topic's signal, dropping a reply older than the one it shows (its own test); Running's timers and the bridge's polling hooks are deleted |
+| Does | each read of a fact with an owner becomes a query with its signal (T8, Q44), load and the process reads first; the hub in `actor-kit`; the page opens one signal stream and refetches a query on its topic's signal, dropping a reply older than the one it shows (its own test); Running's timers and the bridge's polling hooks are deleted |
 | Owns | `actor-kit` (hub); `src/shared/lib/facts/` (the page's store of fact sheets); `src/views/work-status/model/use-*.ts` (the polling hooks, such as `use-command-reads.ts` and `use-file-pulse.ts`) |
 | Keeps | every row and its freshness (Q7) |
-| Fails today | an idle minute with Running visible: at most 6 page calls, all renewals (Q1). Today 102 (N17). Every signal of the fleet fixture is within Q8 |
+| Fails today | an idle minute with Running visible: at most 6 page calls, all renewals (Q1). Today 114 to 126 (N17). Every signal of the fleet fixture is within Q8 |
 | Walk | Q23 on real use, as evidence |
 | Rides on it | Running's slice 2 (every agent on this Mac) |
 | Rollback | revert; the timers come back with it |
@@ -291,12 +414,24 @@ make the common case cheap.
 | Does | the door half of `act-door`: the seven steps, the proofs, the claim table, receipts, the log writer with its exclusive file lock (Q43), a task of the door's own for every act from its log step on, request ids entered at admit (a second call joins the first), the start-up read of unfinished lines, the authority table and tests T7, T9, T10, T21. Cleanup becomes its first act family; `workshop-cleanup.log` is read once into the act log as settled lines and left in place |
 | Owns | `act-door`; `work_status/cleanup/` |
 | Keeps | Cleanup exactly: the same dialog, the same Put back, the same ten-minute offer (Q14) |
-| Fails today | (1) calling `perform` without the two proofs does not compile; (2) a test stops the process between the log line and the effect, starts again, and finds an unsettled receipt and no second effect; today nothing reads the log back; (3) a planted effect outside the door is refused by lint; (4) the caller's task is dropped after the log line, and the act still reaches its record step; (5) two calls with one request id while the first runs reach the effect port once; (6) the log is trimmed with one open "will do" as its oldest line, and the next start still finds it; (7) test T21 over Cleanup's acts: a crash after each step leaves a receipt that is true, and "did not" is never answered while the program that carries the effect is alive; and what the first act is the first to need: one request id on every log line of an act (R-ERR-4, R-OBS-4), the act log and its folder readable by the person only (R-PERS-8) and held to Q13 (R-PERS-10), and on the page Cleanup's failures drawn by code and class through one table and one function, an answer that is one tagged value, a repeat only as `retry` says, and no `undefined` on the wire (R-ERR-12, R-PAGE-4, R-PAGE-6 to R-PAGE-8, R-PAGE-10) |
+| Fails today | (1) calling `perform` without the two proofs does not compile; (2) a test stops the process between the log line and the effect, starts again, and finds an unsettled receipt and no second effect; today nothing reads the log back; (3) a planted effect outside the door is refused by lint; (4) the caller's task is dropped after the log line, and the act still reaches its record step (C6); (5) two calls with one request id while the first runs reach the effect port once; (6) the log is trimmed with one open "will do" as its oldest line, and the next start still finds it; (7) test T21 over Cleanup's acts: a crash after each step leaves a receipt that is true, and "did not" is never answered while the program that carries the effect is alive; and what the first act is the first to need: one request id on every log line of an act (R-ERR-4, R-OBS-4), the act log and its folder readable by the person only (R-PERS-8) and held to Q13 (R-PERS-10), and on the page Cleanup's failures drawn by code and class through one table and one function, an answer that is one tagged value, a repeat only as `retry` says, and no `undefined` on the wire (R-ERR-12, R-PAGE-4, R-PAGE-6 to R-PAGE-8, R-PAGE-10) |
 | Record | D1, D6 |
 | Rollback | revert; the old log file is left in place and is on the app-data inventory until the slice after |
 | Deletes | Cleanup's own log writer (`work_status/cleanup/act_log.rs`). The old log file itself is deleted by S11, so a rollback of this slice still finds it |
 | On Linux, Windows | Linux: `fsync`, whose reach into the disk cache is [detail/joints.md](detail/joints.md), DC3. Windows: `FlushFileBuffers`, no folder flush. The crash test runs on all three; Cleanup is not built on Windows (`work_status/cleanup.rs:16-20`), so there it runs with the door suite's probe act, a test-only act whose effect is inside the app |
 | Size | M |
+
+| | **S30. Connected sources are read and changed in Rust** |
+|---|---|
+| Does | `connectors.json` is read by a fetch and changed by acts, through one parse in `vault-records` |
+| Owns | `src/shared/lib/connectors/`; its parser in `src-tauri/crates/vault-records/` |
+| Needs | S10, whose acts it is the first small user of, and S28f |
+| Keeps | the file's bytes and format; a secret typed into it by hand never reaches the page's messages |
+| Fails today | the page parses the file with its own version rule (`src/shared/lib/connectors/connector-store.ts:2-5`), one of the last three exceptions of "the page parses no vault file" |
+| Rollback | revert |
+| Deletes | the page's parser and writer of the file |
+| On Linux, Windows | the same on all three |
+| Size | S |
 
 | | **S11. Process acts** |
 |---|---|
@@ -399,12 +534,12 @@ make the common case cheap.
 | | **S19. Standing work in Rust; attempts resume from files** |
 |---|---|
 | Does | creates `standing-work` and `run-plan`; built-in rounds leave the page timer and run from the supervisor's clock while the app is open; the ledger's fold is the run's state, the report queue included (`report` is an act whose effect is a ledger line); request ids carry a try; a resume is checked against its four conditions (Q42); a scripted planner and scripted agents drive the supervisor in tests |
-| Owns | two new crates; `src/views/library/lib/rounds/use-rounds-runner.ts` loses its runner |
+| Owns | two new crates; `src/views/library/lib/rounds/use-rounds-runner.ts` loses its runner; `rounds.json` and `map-check-schedule.json`, with their parsers in `vault-records`, and the writes of `rounds-ledger.jsonl` and `map-check-result.json` |
 | Needs | S10, S12, S17 |
 | Keeps | every built-in round and its ceilings; record `0e82da66` (only while the app is open) |
 | Fails today | (1) a scripted run of one task, aborted after each of the eleven steps of [detail/crash-table.md](detail/crash-table.md) 2 in turn, then a second app program on the same app data and vault: for every crash point the scripted agent-program port starts at most one agent for attempt n across both programs; after a crash at steps 4 to 9 the second program calls the receipt query for that id and never sends it; after a crash at steps 8 or 9 the ledger gains "started" from the receipt. Today a pass records nothing before it ends: its reservation lives in memory only (VERIFIED `src/features/work-run/model/work-run-store.ts:153`; `src/views/library/lib/rounds/use-rounds-runner.ts:474-483`), the due time moves on only after the pass (`:799`) and its ledger line is written last (`:800`), so after a stop mid-pass the round is due again and its pass runs a second time; (2) stop it mid-attempt: the attempt is interrupted and resumed on the same branch, and is not counted as failed; (3) a scripted planner that asks for one attempt beyond Q20 is refused (I15); (4) stop the app after a task agent's report was answered "received": after restart the report is in the queue; (5) an attempt is not resumed while its old agent has no exit proof, and one resume past Q42 counts the attempt as failed; (6) a power cut simulated by dropping every unflushed line after step 11: the run does not pause with "changed outside Atlas"; (7) a power cut between steps 5 and 8: at most one agent alive and two started in total, under two attempt ids, and the first is shown as "ended with the machine; whether it started is not known", never "did not start" ([detail/crash-table.md](detail/crash-table.md) 3); (8) the restart guard restarts the supervisor while its `agent_start` waits on a card: the query answers `Waiting`, no second card is made, and the person's press starts the agent under the reserved id (crash-table 3.1); (9) the counters file is put back from a copy taken before the run: the run pauses and reserves nothing; a crash between the keychain write and the file does the same; (10) narrow the setting, then resume an interrupted attempt: the resumed agent's next write gets a card (turn-engine.md 2.3.1). Today a reload stops the round |
 | Rollback | revert; the page runner returns with it |
-| Deletes | the page runner in `use-rounds-runner.ts` |
+| Deletes | the page runner in `use-rounds-runner.ts`; the page's parsers of the two round files (`src/entities/library-round/model/round-record.ts`, `round-store.ts`) |
 | On Linux, Windows | the same on all three; Windows has no in-app update, so an update never cuts a run there |
 | Size | L |
 
@@ -470,7 +605,7 @@ acceptance, beside its own "Fails today" test.
 | names on the old handler list fall by exactly the family's count | ratchet R1 |
 | hand-written bridge types fall by the family's count; its bridge file is deleted, not emptied | ratchet R2 |
 | no new edge inside the app crate; the family's own edges leave the list | ratchet R11 |
-| every fake of the family goes through the typed helper | ratchet R15 |
+| every fake of the family goes through the typed helper | the page's type check |
 | generated files are current, and only the family's domain changed | test T5, budget Q37 |
 | its first new operation was written from the scaffold, and the scaffold's dry run equals the budget | budget Q24, test T15 |
 | the time from scaffold to a green check, written once into the slice's walk | evidence, never a gate |
@@ -500,9 +635,11 @@ pass the door (S10).
 |---|---|
 | I13 | today (`family_boundary.rs`) |
 | I5 for processes | S03 |
-| I3, I7 | S04 |
-| I1, I10, I16, I17 | S05 |
-| I9 | S06 |
+| I3 | S04 |
+| I10 | S05a for every fetch, S05c for the service crates |
+| I1, I17 | S05c for the process list and the service crates; I1 for load S05d, the clock port of I17 S09 |
+| I16 | the first slice with an inbox, S09 or S10 |
+| I7, I9 | S06 |
 | I4 | S09 |
 | I11 | S04 (the list and its inventory test), S25 (T22 for the files it owns), complete at S29 (the owners it left) |
 | I2, I5, I6, I14 | S10 |
@@ -525,9 +662,8 @@ pass the door (S10).
   - R-CFG-3 meets decision a5248290 (Improve "on once a repository is connected, after a one-line
     notice") this way: the stored switch has no value until someone chooses, the first-check
     notice is the choice that writes it on, and nothing starts before it.
-  - The Windows job object lives in the app crate, `src-tauri/src/child_process/job.rs`, with its
-    system calls in `system_calls/windows.rs`, because `machine-calls` arrives only in S05; S05
-    moves it there. `hardened-git` takes a spawn hook and knows nothing of Windows.
+  - The Windows job object began in the app crate, because `machine-calls` arrived only in S05b,
+    which moved it there with its system calls (`machine-calls/src/{job,windows}.rs`). `hardened-git` takes a spawn hook and knows nothing of Windows.
   - S04's compile-fail tests are rustdoc `compile_fail` blocks in `atlas-contract`, not a new
     dependency. Generated TypeScript comes from the existing `ts-rs` into `src/shared/contract/`.
   - `app-files.toml` is `src-tauri/app-files.toml`. Operations inside the app crate follow
@@ -543,3 +679,110 @@ pass the door (S10).
   They get one of their own, with the consent files and the undo store first, because only those
   lose what a person cannot get back. Until then each stands in `NO_CASE_YET` of
   `act-door/tests/app_files_inventory/newer_cases.rs`, whose counts only fall.
+- 2026-12-24: the design review of S04 part 2 (Running's twelve reads in the catalogue) settled these.
+  - A command, its wrapper and its line on the handler list go in the commit that adds its
+    operation. The first version kept all twelve beside the catalogue, where nothing could reach
+    them, and compared the two in tests that ran one function twice: inverted steps, dropped
+    session pids and a field's swapped sides passed.
+  - `Fetch` has no deadline, ceiling or cancel handle yet. [processes.md](processes.md) 4 and
+    [ai-extension.md](ai-extension.md) 1 promise both and no slice owned them; S05 does now.
+  - S05's design note first settles how load becomes a query (its "Does" row says what stands in
+    the way).
+  - On the wire a read resolves with its bare value and rejects with its failure; the page's one
+    `call` turns both into a `Reply`. [acts.md](acts.md) 2 said the JSON never changes while
+    [detail/errors.md](detail/errors.md) 3 and 11 and R-PAGE-4 wrapped every reply; those now say the
+    same. The failure object still arrives with S05 for reads and S10 for acts; until then `call`
+    passes on what the wire gives, a value or a rejection with the code.
+  - `SUMMARY` joins `Operation` in S04 part 3b, with `catalogue:find`, before S28.
+  - Debt: all twelve reads declare that they cannot fail (`Infallible`), and ten turn a typed
+    `Unread` into `null`, because today's JSON says no more. It is due when a read first rejects
+    with a typed failure.
+- 2026-12-24: S05 is five parts, S05a to S05e, by [its design](../specs/2026-12-24-s05-one-owner-for-this-computer.md);
+  that file has the measurements.
+  - Load and the process reads stay fetches in S05; each read becomes a query with its signal in S08.
+  - No actor, inbox, restart guard or clock trait is built in S05. A sampled source has an owner that
+    is a value behind a short lock, and its lane rests longer after each miss. C2, I16, R-EVT-1,
+    R-EVT-5 and R-PROC-2 wait for the first slice with an inbox (S09 or S10); C6, R-LIFE-1 and
+    R-LIFE-2 for S10.
+  - `topics!` and I7 move to S06, whose lease is the first reader of a topic; T8, Q44 and R-OBS-5 to
+    S08; R-TEST-2 to S19; R-LIFE-7 and the twenty wire rules to S28, whose wire types are the first
+    new ones.
+  - The failure object for reads arrives with S28 and its wire rules, not with S05; acts bring theirs
+    in S10.
+  - A newer fetch does not cancel an older one: the command lines of Running are asked for all at
+    once, and the rule would have cancelled all but the last.
+  - S05a, as built: `SUMMARY` came with it, so each operation file changes once; `catalogue:find`
+    stays in S04 part 3b. A failure has its class now, and the failure object is still to come. What
+    a late read had not read is unknown for that answer only. The twelve
+    deadlines are proposals until the logged times say otherwise.
+  - S05a, after review: a whole read that failed because one part was late lost more than it
+    protected. One commit Git could not open emptied the board of a repository, and the next ask
+    began again from nothing. So a part has a share of the deadline, what Git answered is kept, and
+    the board says whether it is whole (`whole`), on which the page asks for the rest. Slots are by
+    subject, because one dead repository took both slots of every other one.
+  - S05a, after a second review: one worktree's activity has `whole` too, and answers its commits when
+    its files are late, because a push question showed the count of the last read in time.
+  - S04 part 3b, as built: the catalogue has no JSON file; the page's generated types carry each
+    summary, and `catalogue:find` reads those. One operation is 2 new files and 6 lines in 2 files,
+    not 1 line: Q24 is corrected. The lists R1 and R11 compare hold names, in
+    `src-tauri/shrinking-lists.toml`, because a count hides one new edge behind one that went. A
+    moved command keeps a name with a verb first, on the list `kept_names`. S05e no longer teaches
+    `weakened-checks.mjs` about `#[expect(`: part 3b did. After its review: R2 counts 400 types, not
+    348, found by what crosses to Rust and not by a file's name; the shell commands are named on a
+    list; R11 counts no mutual pairs, because a new edge fails already.
+- 2026-12-24: S28 is six parts, S28a to S28f, by [its design](../specs/2026-12-24-s28-the-pages-own-vault-files.md).
+  - It moves reads and the two logs, not all eight files. A legacy write command is refused by
+    `shrinking-lists.toml` and undone by S10, so `connectors.json` gets a slice of its own after S10
+    (S30) and the two round files go with their runner in S19.
+  - The entry said `audit_read.rs` reads both logs by four commands. It reads `llm-audit.jsonl` alone,
+    by five; `activity.jsonl` has `read_vault_text_tail`.
+  - No operation of S28 takes a path inside the vault, so `RelativePath` lands with the first that does.
+  - R-VAL-3, R-TEST-3, R-PAGE-3 and R15 are withdrawn: no input of S28 has a number to clamp, and the
+    generated types already refuse a wrong fake when the page compiles.
+  - `agent-activity.json` is scratch, not a record: it is rewritten in each turn and stale after five
+    minutes, and the same build's server reads it.
+  - S28a, as built, is in the design's Revisions: what the attribute writes needs neither serde nor
+    `ts-rs` in the crate it stands in, and twenty-three shapes are held instead of fourteen.
+- 2026-12-24: S29 is built in two parts. Part 1 holds every row of its table down to `bin/` and
+  `.atlas-signed-in-here`; its "today" column is what an older build did before it. Part 2, after
+  S28, holds the source briefing's `llm-audit.jsonl` and the last two rows, which stay in
+  `NO_CASE_YET`. Three choices the table left open:
+  - Improve's four files name each other, so one of them written by a newer Atlas keeps the
+    repository's whole folder until the person deletes the history or takes the folder off the
+    list. Delete then removes that repository's folder whole, dismissals included.
+  - The undo scan, the pull request copies and the built-in model keep their places as format 1. A
+    build before this slice empties `models/bge-m3` of names it does not know, so a later model's
+    folder stands beside it, never inside it.
+  - The 30-day removal of Q53 for the undo scan, the pull request copies, the model and the last
+    places is `format_folders.rs` in `confined-files`. The derived index keeps its own, which
+    takes each index's writer lock (`vault-index/src/formats.rs`).
+- 2026-12-24: the review of S29 part 1 found that a read that failed was taken for an absent file
+  and written over. `read_stored` and `replace_stored` (`confined-files/src/stored_record.rs`) now
+  hold the rule for every whole-file record of app data the slice owns: a failed read gives nothing
+  to save with. The grant lists are saved as a change to the file, never from memory, and an
+  `index.txt` is a newer Atlas's only by a first line `format N`, not by any line that does not
+  parse, which stopped every sweep after one crash.
+- 2026-12-24: two faults older than S29 go to its part 2, as they need their own tests. A folder
+  chosen in this launch stays in `granted-vault-roots.json` when it is taken off the list, so the
+  next launch grants it again; the removal must reach the file while the grant of the running
+  launch stays (`vault/index.rs`, `forget_folder`). A folder taken off the list and chosen again
+  during one agent turn loses that turn's undo when the turn ends (`agent-undo`,
+  `forget_when_closed`).
+- 2026-12-24: S05c, as built.
+  - A lane is also its owner: `Lane` keeps the last reading and says how it is known. The sketch's
+    separate `Owner`, `Facts` and `Moment` had nothing to do for a table that each reading replaces
+    whole. S05d adds what load needs, a reading that follows another.
+  - `Why` gained `late`, `failed` and `stopped`. The page treats each like a refusal, and says of
+    `stopped` that Atlas has to be opened again, because nothing restarts a lane whose own task died.
+  - The port gained `login_parent`, so the owner reads the terminal's `login` with the listing and the
+    cache `HOPS` had no reason left.
+  - R-PROC-1 moved to S08 with the first query of an owner; R-EVT-3 to S09 with the first fold;
+    R-ERR-10, R-OBS-2 and R-OBS-6 to S09, as this slice writes no log line; the rule-crate half of
+    R-TEST-1 to S09, because no `Clock` exists to name.
+  - R8 is a list of names, not four numbers: a number hides one new lock behind one that went.
+  - S05c, after review: a table may be older than the end of a conversation Atlas ran, and its agent
+    then read as one outside Atlas. The registry keeps each ended key as long as a table can be told
+    (Q57). The session list answers `refused` and not `read` when its processes are not from now.
+- 2026-12-24: S28b, as built, is in [its design's](../specs/2026-12-24-s28-the-pages-own-vault-files.md)
+  Revisions. R-VAL-4 and R-ERR-3 move to S10: a read's failure has no details yet, so neither
+  `field`, `rule` and `limit` nor the `Detail` bound has a place to stand.

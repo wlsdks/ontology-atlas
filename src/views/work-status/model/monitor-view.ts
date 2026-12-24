@@ -1,4 +1,5 @@
 import type { ChatWaitResponse } from '@/features/agent-attention';
+import type { ProcessesUnread } from '@/shared/lib/work-status/processes-refused';
 import type { RunningAgent, RunningBoard, RunningChoice } from '@/shared/lib/work-status/signals/running-board';
 import type { HandKey, TrailStep, WorktreeActivity, WorktreePulse, WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 import type { SessionListStatus } from '@/shared/lib/work-status/use-agent-sessions';
@@ -85,6 +86,8 @@ export interface Monitor {
   /** The Git screen, which reads the open folder's repository, opens the main checkout of this one. */
   gitOpensHere: boolean;
   platform: 'macos' | 'linux' | 'windows';
+  /** Why the processes were not read, so the page cannot say who works, nor that nobody does. */
+  processesUnread: ProcessesUnread | null;
   switches: { list: boolean; names: boolean; steps: boolean; pulse: boolean; load: boolean };
   sessionList: SessionListStatus;
   /** Held while the pointer or focus is in the list. */

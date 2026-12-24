@@ -48,7 +48,7 @@ fn ends_in(hook: &str, records: bool) {
     let pid = pid.expect("the hook ran").trim().parse().unwrap();
     let ended = std::time::Instant::now();
     // It is ended by now; the system may still have to collect it.
-    while crate::child_process::signal::process_is_signallable(pid) {
+    while machine_calls::signal::process_is_signallable(pid) {
         assert!(
             ended.elapsed() < Duration::from_secs(10),
             "the hook outlived the deadline"

@@ -7,7 +7,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use crate::acp::session::agent_process::{end_tree, read_bounded_line, start, try_wait_tree};
-use crate::child_process::process_key::ProcessKey;
+use machine_calls::process_key::ProcessKey;
 
 const KEPT_LINES: usize = 50;
 /// npm's lines are short; a longer one is dropped rather than held.

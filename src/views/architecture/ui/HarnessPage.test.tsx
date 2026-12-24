@@ -531,6 +531,13 @@ describe('honest degradation', () => {
     expect(screen.getByTestId('harness-grant-pick')).toHaveTextContent('storefront');
   });
 
+  it('says a newer Atlas wrote the chosen code folders when that is why it may not read one', async () => {
+    state.report = { status: 'failed', sourceRoot: '/Users/probe/storefront', projectSlug: 'shop', code: 'source-root-not-granted', message: 'granted-by-newer-atlas' };
+    await mount();
+    expect(screen.getByTestId('harness-unread-stage')).toHaveTextContent(/더 새 버전의 Atlas/);
+    expect(screen.getByTestId('harness-grant-pick')).toHaveTextContent('storefront');
+  });
+
   it('reads again once the code folder is chosen, and names the bound folder after a pick of another', async () => {
     state.report = { status: 'failed', sourceRoot: '/Users/probe/storefront', projectSlug: 'shop', code: 'source-root-not-granted', message: '.: source-root-not-granted' };
     pickSourceDirectory.mockResolvedValue('/Users/probe/elsewhere');

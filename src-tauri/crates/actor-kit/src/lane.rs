@@ -1,0 +1,218 @@
+use std::sync::Arc;
+use std::time::Duration;
+
+use atlas_contract::Why;
+use tokio::runtime::Handle;
+use tokio::sync::watch;
+use tokio::task::{JoinError, spawn_blocking};
+use tokio::time::{Instant, timeout, timeout_at};
+
+use crate::known::{Held, Known};
+
+#[cfg(test)]
+mod tests;
+
+/// Something outside Atlas that is asked for its whole state each time.
+pub trait Source: Send + 'static {
+    type Reading: Send + Sync + 'static;
+
+    fn read(&mut self) -> Result<Self::Reading, Why>;
+}
+
+/// How often a lane reads and how long what it read is good for.
+#[derive(Debug, Clone, Copy)]
+pub struct Pace {
+    /// A reading that began this lately answers an ask without another.
+    pub shared_for: Duration,
+    /// A read that takes longer is a miss.
+    pub deadline: Duration,
+    /// The rest after one miss; each further miss in a row doubles it.
+    pub first_rest: Duration,
+    pub longest_rest: Duration,
+    /// Past this age a reading is not told, and this long after the last ask it is not held.
+    pub kept_for: Duration,
+}
+
+impl Pace {
+    fn rest_after(&self, misses_in_a_row: u32) -> Duration {
+        let doubled = 2_u32.saturating_pow(misses_in_a_row.saturating_sub(1));
+        self.first_rest
+            .saturating_mul(doubled)
+            .min(self.longest_rest)
+    }
+}
+
+/// The one reader of a source, for everyone who asks. It reads only when asked, on the blocking
+/// pool, and moves its source into each read, so two reads at once cannot be written.
+///
+/// A read that is refused, late or panics is a miss: the lane rests, longer after each in a row,
+/// and never gives up. Meanwhile an ask is answered at once with the last reading and the reason.
+#[derive(Debug)]
+pub struct Lane<T> {
+    asks: watch::Sender<Instant>,
+    told: watch::Receiver<Told<T>>,
+    pace: Pace,
+}
+
+impl<T: Send + Sync + 'static> Lane<T> {
+    /// `make` builds the source, and builds it again when a panic lost it.
+    pub fn start<S: Source<Reading = T>>(
+        on: &Handle,
+        pace: Pace,
+        make: impl Fn() -> S + Send + 'static,
+    ) -> Self {
+        let (asks, asked) = watch::channel(Instant::now());
+        let (tells, told) = watch::channel(Told::default());
+        on.spawn(run(pace, make, asked, tells));
+        Self { asks, told, pace }
+    }
+
+    /// A reading that began less than `shared_for` before this ask or after it, waited for no longer
+    /// than `limit`; otherwise the last one there is and why.
+    pub async fn ask(&self, limit: Duration) -> Known<Arc<T>> {
+        let asked = Instant::now();
+        let mut told = self.told.clone();
+        self.note(asked);
+        let unheard = if self.asks.is_closed() {
+            Some(Why::Stopped)
+        } else {
+            let answered = told.wait_for(|told| told.answers(asked, self.pace.shared_for));
+            match timeout_at(asked + limit, answered).await {
+                Ok(Ok(_)) => None,
+                Ok(Err(_)) => Some(Why::Stopped),
+                Err(_) => Some(Why::Late),
+            }
+        };
+        let last = self.told.borrow();
+        last.held.at(Instant::now(), self.pace.kept_for, unheard)
+    }
+
+    /// Wakes the lane even for an ask older than the last: it may rest with nothing held.
+    fn note(&self, asked: Instant) {
+        self.asks.send_modify(|last| *last = asked.max(*last));
+    }
+}
+
+#[derive(Debug)]
+struct Told<T> {
+    held: Held<Arc<T>>,
+    rest: Rest,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+enum Rest {
+    #[default]
+    No,
+    /// A late read still holds the source.
+    UntilItReturns,
+    Until(Instant),
+}
+
+impl<T> Default for Told<T> {
+    fn default() -> Self {
+        Self {
+            held: Held::default(),
+            rest: Rest::No,
+        }
+    }
+}
+
+impl<T> Told<T> {
+    /// Whether an ask made at `asked` has nothing newer to wait for.
+    fn answers(&self, asked: Instant, shared_for: Duration) -> bool {
+        match self.rest {
+            Rest::No => self.held.is_younger_than(shared_for, asked),
+            Rest::UntilItReturns => true,
+            Rest::Until(end) => asked < end,
+        }
+    }
+}
+
+/// Ends when its [`Lane`] is dropped.
+async fn run<S: Source>(
+    pace: Pace,
+    make: impl Fn() -> S,
+    mut asks: watch::Receiver<Instant>,
+    tells: watch::Sender<Told<S::Reading>>,
+) {
+    let mut source = make();
+    let mut misses_in_a_row = 0;
+    while asks.changed().await.is_ok() {
+        loop {
+            // An ask that comes during the read is seen by the next turn.
+            let asked = *asks.borrow_and_update();
+            let is_answered = tells.borrow().answers(asked, pace.shared_for);
+            if !is_answered {
+                let back = read_once(source, pace, &mut misses_in_a_row, &tells).await;
+                source = back.unwrap_or_else(&make);
+            }
+            match timeout_at(asked + pace.kept_for, asks.changed()).await {
+                Ok(Ok(())) => {}
+                Ok(Err(_)) => return,
+                Err(_) => {
+                    tells.send_modify(|told| told.held.forget_the_value());
+                    break;
+                }
+            }
+        }
+    }
+}
+
+/// One read and what it tells. The source comes back unless the read panicked.
+async fn read_once<S: Source>(
+    mut source: S,
+    pace: Pace,
+    misses_in_a_row: &mut u32,
+    tells: &watch::Sender<Told<S::Reading>>,
+) -> Option<S> {
+    let began = Instant::now();
+    let mut reading = spawn_blocking(move || {
+        let read = source.read();
+        (source, read)
+    });
+    let (ended, is_late) = match timeout_at(began + pace.deadline, &mut reading).await {
+        Ok(ended) => (ended, false),
+        Err(_) => (returned_late(reading, pace, tells).await, true),
+    };
+    let (back, read) = match ended {
+        Ok((back, read)) => (Some(back), read),
+        Err(_) => (None, Err(Why::Failed)),
+    };
+    *misses_in_a_row = match &read {
+        Ok(_) if !is_late => 0,
+        _ => misses_in_a_row.saturating_add(1),
+    };
+    let rest = match *misses_in_a_row {
+        0 => Rest::No,
+        misses => Rest::Until(Instant::now() + pace.rest_after(misses)),
+    };
+    let read = read.map(Arc::new);
+    tells.send_modify(|told| {
+        match read {
+            Ok(value) => told.held = Held::read(value, began),
+            Err(why) => told.held.miss(why),
+        }
+        if is_late && back.is_some() {
+            told.held.miss(Why::Late);
+        }
+        told.rest = rest;
+    });
+    back
+}
+
+/// Says that the read is late, then waits for it: until it returns there is nothing to read with.
+async fn returned_late<R, T>(
+    mut reading: tokio::task::JoinHandle<R>,
+    pace: Pace,
+    tells: &watch::Sender<Told<T>>,
+) -> Result<R, JoinError> {
+    tells.send_modify(|told| {
+        told.held.miss(Why::Late);
+        told.rest = Rest::UntilItReturns;
+    });
+    if let Ok(ended) = timeout(pace.kept_for, &mut reading).await {
+        return ended;
+    }
+    tells.send_modify(|told| told.held.forget_the_value());
+    reading.await
+}

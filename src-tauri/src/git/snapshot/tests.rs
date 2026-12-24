@@ -707,7 +707,7 @@ fn a_hook_that_does_not_finish_is_stopped_at_the_deadline() {
     assert_eq!(scratch.locks(), Vec::<String>::new());
     let hook = scratch.written_pid("hook-pid");
     let gone = std::time::Instant::now();
-    while crate::child_process::signal::process_is_signallable(hook) {
+    while machine_calls::signal::process_is_signallable(hook) {
         assert!(
             gone.elapsed() < std::time::Duration::from_secs(10),
             "the hook outlived its commit"

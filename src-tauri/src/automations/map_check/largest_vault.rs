@@ -176,7 +176,9 @@ fn every_concept_of_a_generated_vault_is_compared_and_a_run_cut_short_leaves_the
 /// This process's memory now, as Activity Monitor counts it; Git's own is not in it.
 fn footprint_mib() -> f64 {
     #[cfg(target_os = "macos")]
-    return crate::system_calls::macos::processes::footprint_mib(std::process::id()).0;
+    return machine_calls::macos::processes::footprint_mib(std::process::id())
+        .unwrap()
+        .0;
     #[cfg(not(target_os = "macos"))]
     return f64::NAN;
 }

@@ -8,7 +8,7 @@ const native = vi.hoisted(() => ({
   setAgentSessionsRead: vi.fn(async () => undefined),
   setSessionNamesRead: vi.fn(async () => undefined),
 }));
-vi.mock('@/shared/lib/work-status/tauri-work-status', () => native);
+vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
 const bound = vi.hoisted(() => ({ now: { root: null as string | null, goneProject: null, settled: false } }));
 vi.mock('@/features/harness-report', () => ({ useBoundCodeFolder: () => bound.now }));
 

@@ -15,10 +15,12 @@ const NO_NODES: NonNullable<ReturnType<typeof useOntologyInsight>['insight']>['n
  * this Mac. An open project connects its code folder here for every screen; without one, the folder
  * picked is read on this screen alone.
  */
-export function WorkshopPreviewStage({ goneProject, ungrantedRoot, onChoose, onChooseOther, onConnected }: {
+export function WorkshopPreviewStage({ goneProject, ungrantedRoot, newerGrants = false, onChoose, onChooseOther, onConnected }: {
   /** Whose connected folder is not on the disk any more: the one to connect again. */
   goneProject: string | null;
   ungrantedRoot?: string;
+  /** A newer Atlas wrote the grants, so choosing the folder holds until Atlas quits. */
+  newerGrants?: boolean;
   onChoose: () => void;
   onChooseOther: () => void;
   onConnected: () => void;
@@ -44,7 +46,7 @@ export function WorkshopPreviewStage({ goneProject, ungrantedRoot, onChoose, onC
       folder={ungrantedRoot && name ? { name, path: ungrantedRoot } : offer?.folder}
       reserveFolderLine
       title={t('preview.title')}
-      body={name ? t('preview.ungrantedBody', { name }) : t('preview.chooseBody')}
+      body={name ? t(newerGrants ? 'preview.ungrantedNewerBody' : 'preview.ungrantedBody', { name }) : t('preview.chooseBody')}
       action={offer?.action ?? <Button size="lg" variant="primary" data-testid="work-status-choose" className={loading ? 'invisible' : undefined} onClick={onChoose}>
         {name ? <FolderGit2 size={ICON_SIZE.lg} aria-hidden /> : <FolderCode size={ICON_SIZE.lg} aria-hidden />}
         {name ? t('preview.chooseNamed', { name }) : connect('connect')}

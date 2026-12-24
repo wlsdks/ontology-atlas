@@ -12,25 +12,32 @@ mod tests;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
+use atlas_contract::{Budget, Halt};
 use serde::Serialize;
 
-use crate::child_process::process_key::ProcessKey;
-use crate::git::{LocalReadFailure, refusal_status};
+use crate::git::{LocalReadFailure, Refusal};
+use machine_calls::process_key::ProcessKey;
 
-use super::agent_processes::{AgentProcess, AgentTool, TerminalProgram};
+use super::agent_processes::{AgentProcess, TerminalProgram};
 use super::fingerprint::{modified, repository_stamp};
-use super::git_read::{git_read, read_admin_file, read_first_line};
+use super::git_read::{git_read, read_admin_file, read_first_line, unless_late};
+use super::unread::Unread;
+use crate::vault::grants::SourceRefusal;
 use kept_listing::Listing;
-use known_heads::{KnownHeads, LastCommit};
+use known_heads::{KnownHeads, Wanted};
 use lock::{LockState, LockTool, judge_lock, parse_lock_reason, process_start};
 
-const AUTHOR_MAX_CHARS: usize = 200;
-/// A row whose head or base moved runs two `git` processes; this bounds how many run at once on a busy Mac.
-const MEASURE_WORKERS: usize = 6;
+/// The shares of one listing's deadline that its parts get. A part that is late is unknown in that
+/// answer. The answer stands while Git's records do, for a minute at most; then the part is read again.
+const NAMING_SHARE: Duration = Duration::from_secs(10);
+const HEADS_SHARE: Duration = Duration::from_secs(15);
+const BASE_LINE_SHARE: Duration = Duration::from_secs(10);
+
 /// Where a worktree's head stands against the base branch (`main` in most repositories).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "WorktreeStanding"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum Standing {
     /// The main checkout, or a worktree on the base branch itself; never a merged row.
@@ -48,6 +55,7 @@ pub(crate) enum Standing {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorktreeLock {
     state: LockState,
@@ -61,6 +69,7 @@ pub(crate) struct WorktreeLock {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorktreeRow {
     /// Git's administrative id, or `main` for the main checkout.
@@ -72,6 +81,7 @@ pub(crate) struct WorktreeRow {
     missing: bool,
     standing: Standing,
     ahead: Option<u32>,
+    /// Seconds since the epoch.
     last_commit_at: Option<i64>,
     last_commit_author: Option<String>,
     lock: Option<WorktreeLock>,
@@ -81,14 +91,33 @@ pub(crate) struct WorktreeRow {
     agent_processes: Vec<WorktreeProcess>,
 }
 
+/// The agent program a process is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum AgentTool {
+    ClaudeCode,
+    Codex,
+}
+
+impl From<machine_facts::AgentTool> for AgentTool {
+    fn from(tool: machine_facts::AgentTool) -> Self {
+        match tool {
+            machine_facts::AgentTool::ClaudeCode => Self::ClaudeCode,
+            machine_facts::AgentTool::Codex => Self::Codex,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorktreeProcess {
     pid: u32,
     tool: AgentTool,
     /// Seconds since the epoch.
     started_at: Option<i64>,
-    /// The terminal program it runs in, from its ancestors' kernel names; `None` when none is in
+    /// The terminal program it runs in, from its ancestors' kernel names; none when none is in
     /// the closed list (tmux, a launchd job, an unknown program).
     terminal: Option<TerminalProgram>,
 }
@@ -100,6 +129,8 @@ pub(super) struct RepositoryRead {
     pub(super) host: Option<String>,
     pub(super) base_branch: Option<String>,
     pub(super) rows: Vec<WorktreeRow>,
+    /// Git was late for no part of it.
+    pub(super) is_whole: bool,
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -179,13 +210,14 @@ pub(crate) fn standing_of(
     }
 }
 
-fn failure_status(failure: LocalReadFailure, folder: &Path) -> &'static str {
+fn unread_after(failure: LocalReadFailure, folder: &Path) -> Unread {
     match failure {
-        LocalReadFailure::Missing => "git-missing",
-        LocalReadFailure::Unstartable | LocalReadFailure::TooLarge | LocalReadFailure::TimedOut => {
-            "unreadable"
-        }
-        LocalReadFailure::Refused => refusal_status(folder.ancestors()),
+        LocalReadFailure::Missing => Unread::GitMissing,
+        LocalReadFailure::Unstartable | LocalReadFailure::TooLarge => Unread::Unreadable,
+        LocalReadFailure::Refused => match Refusal::of(folder.ancestors()) {
+            Refusal::OfRepository => Unread::GitRefused,
+            Refusal::NotRepository => Unread::NotRepository,
+        },
     }
 }
 
@@ -193,11 +225,12 @@ pub(super) fn read_repository(
     chosen: &Path,
     acp_roots: &[(ProcessKey, PathBuf)],
     processes: &[AgentProcess],
-) -> Result<RepositoryRead, &'static str> {
+    budget: &Budget,
+) -> Result<RepositoryRead, Halt<Unread>> {
     let listing = if let Some(listing) = kept_listing::that_holds(chosen) {
         listing
     } else {
-        let listing = Arc::new(list_repository(chosen)?);
+        let listing = Arc::new(list_repository(chosen, budget)?);
         kept_listing::keep(Arc::clone(&listing));
         listing
     };
@@ -207,19 +240,26 @@ pub(super) fn read_repository(
     Ok(read)
 }
 
-fn list_repository(chosen: &Path) -> Result<Listing, &'static str> {
+/// Late only when Git did not list the worktrees in time: every other part has a share of its own.
+fn list_repository(chosen: &Path, budget: &Budget) -> Result<Listing, Halt<Unread>> {
     let read_at = Instant::now();
-    let refused = |failure| failure_status(failure, chosen);
-    let toplevel = git_read(chosen, &["rev-parse", "--show-toplevel"]).map_err(refused)?;
-    let root = crate::canonical_source_root(toplevel.trim()).map_err(|_| "ungranted")?;
+    let refused = |halt| match halt {
+        Halt::Late => Halt::Late,
+        Halt::Refused(failure) => Halt::Refused(unread_after(failure, chosen)),
+    };
+    let toplevel = git_read(chosen, &["rev-parse", "--show-toplevel"], budget).map_err(refused)?;
+    let root = crate::canonical_source_root(toplevel.trim())
+        .map_err(|refusal| Halt::Refused(SourceRefusal::of(refusal).into()))?;
     let common_dir = git_read(
         &root,
         &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+        budget,
     )
     .map_err(refused)?;
     let common_dir = PathBuf::from(common_dir.trim());
     let stamp = repository_stamp(&common_dir);
-    let listing = git_read(&root, &["worktree", "list", "--porcelain", "-z"]).map_err(refused)?;
+    let listing =
+        git_read(&root, &["worktree", "list", "--porcelain", "-z"], budget).map_err(refused)?;
     let entries = parse_porcelain(&listing);
     let pointers = entries
         .iter()
@@ -230,14 +270,21 @@ fn list_repository(chosen: &Path) -> Result<Listing, &'static str> {
         })
         .collect();
 
-    let base = crate::git::base_line::base_line(&|args: &[&str]| git_read(&root, args).ok());
-    let base_head = base
-        .as_ref()
-        .and_then(|line| verified_head(&root, &line.reference));
-    let base_branch = base.map(|line| line.branch);
-    let admin_ids = admin_ids_by_worktree(&common_dir);
-    let (host, slug) = remote::origin(&root);
+    let naming = budget.share(NAMING_SHARE);
+    let origin = unless_late(&root, &naming, remote::origin);
+    let named = unless_late(&root, &naming, |read| {
+        let line = crate::git::base_line::base_line(&read)?;
+        let head = verified_head(read, &line.reference);
+        Some((line.branch, head))
+    });
+    let has_names = origin.is_ok() && named.is_ok();
+    let (host, slug) = origin.unwrap_or_default();
     let repository = slug.unwrap_or_else(|| folder_name(&root));
+    let (base_branch, base_head) = named
+        .ok()
+        .flatten()
+        .map_or((None, None), |(branch, head)| (Some(branch), head));
+    let admin_ids = admin_ids_by_worktree(&common_dir);
 
     let mut rows: Vec<WorktreeRow> = entries
         .iter()
@@ -263,17 +310,15 @@ fn list_repository(chosen: &Path) -> Result<Listing, &'static str> {
         })
         .collect();
 
-    measure_heads(
-        &root,
-        &common_dir,
-        &mut rows,
-        base_branch.as_deref(),
-        base_head.as_deref(),
-        &known_heads::from_last_read(),
-    );
-    known_heads::keep(KnownHeads::of(&rows, base_head.as_deref(), |row| {
-        !stands_on_base_branch(row, base_branch.as_deref())
-    }));
+    let base = Base {
+        branch: base_branch.as_deref(),
+        head: base_head.as_deref(),
+    };
+    let known = known_heads::from_last_read();
+    let (known, has_heads) = measure_heads(&root, &mut rows, base, &known, budget);
+    known_heads::keep(known);
+    let has_line = judge_standing(&root, &common_dir, &mut rows, base, budget);
+    let is_whole = has_names && has_heads && has_line;
     Ok(Listing {
         chosen: chosen.to_path_buf(),
         common_dir,
@@ -286,6 +331,7 @@ fn list_repository(chosen: &Path) -> Result<Listing, &'static str> {
             host,
             base_branch,
             rows,
+            is_whole,
         },
     })
 }
@@ -393,62 +439,95 @@ fn base_row(
     }
 }
 
-fn verified_head(root: &Path, reference: &str) -> Option<String> {
-    git_read(root, &["rev-parse", "--verify", "--quiet", reference])
-        .ok()
+fn verified_head(read: &dyn Fn(&[&str]) -> Option<String>, reference: &str) -> Option<String> {
+    read(&["rev-parse", "--verify", "--quiet", reference])
         .map(|head| head.trim().to_string())
         .filter(|head| !head.is_empty())
 }
 
-/// Two reads per row `known` does not answer (commits beyond the base, and the last commit's time
-/// and author), spread over at most `MEASURE_WORKERS` threads; the first-parent line is read once, only when some head has
-/// nothing beyond the base.
+/// What the worktrees are measured against.
+#[derive(Clone, Copy)]
+struct Base<'a> {
+    branch: Option<&'a str>,
+    head: Option<&'a str>,
+}
+
+/// Fills what Git says of each row's head: what is known, then what it answers within its share.
+/// The heads now known, and whether none was left out.
 fn measure_heads(
+    root: &Path,
+    rows: &mut [WorktreeRow],
+    base: Base<'_>,
+    known: &KnownHeads,
+    budget: &Budget,
+) -> (KnownHeads, bool) {
+    let (known, is_whole) = {
+        let heads_of = |is_counted: fn(&WorktreeRow, Base<'_>) -> bool| {
+            rows.iter()
+                .filter(|row| is_counted(row, base))
+                .filter_map(|row| row.head.as_deref())
+                .collect()
+        };
+        let wanted = Wanted {
+            heads: heads_of(|_, _| true),
+            counted: heads_of(|row, base| !stands_on_base_branch(row, base.branch)),
+            base_head: base.head,
+        };
+        known.brought_up_to_date(root, &wanted, &budget.share(HEADS_SHARE))
+    };
+    for row in rows {
+        let Some(head) = row.head.as_deref() else {
+            continue;
+        };
+        row.ahead = if stands_on_base_branch(row, base.branch) {
+            // The base branch is the base, even with unpushed commits beside a fetched remote.
+            Some(0)
+        } else {
+            base.head.and_then(|_| known.ahead(head))
+        };
+        if let Some(last) = known.last_commit(head) {
+            row.last_commit_at = Some(last.at);
+            row.last_commit_author.clone_from(&last.author);
+        }
+    }
+    (known, is_whole)
+}
+
+/// Where each row stands against the base, whose first-parent line is read once and only when some
+/// head has nothing beyond it. `false` when that line was wanted and late.
+fn judge_standing(
     root: &Path,
     common_dir: &Path,
     rows: &mut [WorktreeRow],
-    base: Option<&str>,
-    base_head: Option<&str>,
-    known: &KnownHeads,
-) {
-    let per_worker = rows.len().div_ceil(MEASURE_WORKERS).max(1);
-    std::thread::scope(|scope| {
-        for chunk in rows.chunks_mut(per_worker) {
-            scope.spawn(move || {
-                for row in chunk {
-                    measure_head(root, row, base, base_head, known);
-                }
-            });
-        }
-    });
-    let Some(base_head) = base_head else {
-        for row in rows.iter_mut() {
-            row.standing = Standing::Unknown;
-        }
-        return;
+    base: Base<'_>,
+    budget: &Budget,
+) -> bool {
+    let Some(base_head) = base.head else {
+        return true;
     };
     let needs_line = rows
         .iter()
-        .any(|row| !is_base_row(row, base) && row.ahead == Some(0));
-    let first_parent: Option<HashSet<String>> = if needs_line {
-        git_read(root, &["rev-list", "--first-parent", base_head])
-            .ok()
-            .map(|text| text.lines().map(str::to_string).collect())
+        .any(|row| !is_base_row(row, base.branch) && row.ahead == Some(0));
+    let line = if needs_line {
+        let args = ["rev-list", "--first-parent", base_head];
+        git_read(root, &args, &budget.share(BASE_LINE_SHARE))
     } else {
-        Some(HashSet::new())
+        Ok(String::new())
     };
-    for row in rows.iter_mut() {
-        let is_base = is_base_row(row, base);
+    let first_parent: Option<HashSet<&str>> = line.as_ref().ok().map(|text| text.lines().collect());
+    for row in rows {
+        let is_base = is_base_row(row, base.branch);
         let evidence = ZeroAheadEvidence {
             on_first_parent: first_parent
                 .as_ref()
-                .map(|line| row.head.as_ref().is_some_and(|head| line.contains(head))),
+                .map(|line| row.head.as_ref().is_some_and(|head| line.contains(&**head))),
             moved_since_created: !is_base
                 && row.ahead == Some(0)
                 && moved_since_created(common_dir, row),
         };
         row.standing = standing_of(is_base, row.ahead, evidence);
     }
+    !matches!(line, Err(Halt::Late))
 }
 
 /// The first reflog entry's new id is where the branch was created; a head still there never
@@ -489,63 +568,6 @@ fn is_base_row(row: &WorktreeRow, base: Option<&str>) -> bool {
 
 fn stands_on_base_branch(row: &WorktreeRow, base: Option<&str>) -> bool {
     base.is_some() && row.branch.as_deref() == base
-}
-
-fn measure_head(
-    root: &Path,
-    row: &mut WorktreeRow,
-    base: Option<&str>,
-    base_head: Option<&str>,
-    known: &KnownHeads,
-) {
-    let Some(head) = row.head.clone() else {
-        return;
-    };
-    if stands_on_base_branch(row, base) {
-        // The base branch is the base, even with unpushed commits beside a fetched remote.
-        row.ahead = Some(0);
-    } else if let Some(base_head) = base_head.filter(|_| base.is_some()) {
-        row.ahead = known
-            .ahead(base_head, &head)
-            .or_else(|| commits_beyond(root, base_head, &head));
-    }
-    if let Some(last) = known
-        .last_commit(&head)
-        .or_else(|| last_commit(root, &head))
-    {
-        row.last_commit_at = Some(last.at);
-        row.last_commit_author = last.author;
-    }
-}
-
-fn commits_beyond(root: &Path, base_head: &str, head: &str) -> Option<u32> {
-    let range = format!("{base_head}..{head}");
-    let count = git_read(root, &["rev-list", "--count", &range]).ok()?;
-    count.trim().parse().ok()
-}
-
-fn last_commit(root: &Path, head: &str) -> Option<LastCommit> {
-    let text = git_read(
-        root,
-        &[
-            "log",
-            "-1",
-            "--no-show-signature",
-            "--format=%ct%x00%an",
-            head,
-            "--",
-        ],
-    )
-    .ok()?;
-    let (time, author) = text
-        .trim_end()
-        .split_once('\0')
-        .unwrap_or_else(|| (text.trim_end(), ""));
-    Some(LastCommit {
-        at: time.parse().ok()?,
-        author: Some(author.chars().take(AUTHOR_MAX_CHARS).collect())
-            .filter(|author: &String| !author.is_empty()),
-    })
 }
 
 /// Index of the deepest worktree containing a folder, on whole path components. A missing worktree
@@ -597,7 +619,7 @@ pub(crate) fn attach_agent_processes(rows: &mut [WorktreeRow], processes: &[Agen
         }
         row.agent_processes.push(WorktreeProcess {
             pid: process.pid,
-            tool: process.tool,
+            tool: process.tool.into(),
             started_at: process.started_at,
             terminal: process.terminal,
         });

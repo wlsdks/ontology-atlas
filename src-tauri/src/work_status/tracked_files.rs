@@ -26,6 +26,7 @@ const WORKTREES_LISTED: usize = u64::BITS as usize;
     expect(dead_code, reason = "only macOS reads steps")
 )]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "StepFileAct"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum Act {
     Read,

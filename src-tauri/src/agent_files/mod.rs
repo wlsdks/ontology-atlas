@@ -72,7 +72,8 @@ fn scan_bound(
     project_slug: &str,
     report: impl FnMut(ScanProgress),
 ) -> Result<AgentFileScan, String> {
-    let root = authorized_source_root(vault_path, project_slug)?;
+    let root = authorized_source_root(vault_path, project_slug)
+        .map_err(crate::vault::grants::explain_refusal)?;
     let excluded = folder_of_vault(&root, vault_path);
     let repository = Repository { root };
     scan(&repository, excluded.as_deref(), report).map_err(|refusal| refusal.0)

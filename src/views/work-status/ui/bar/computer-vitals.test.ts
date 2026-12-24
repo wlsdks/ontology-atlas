@@ -8,11 +8,11 @@ import { LOAD_PENDING, type WorktreeLoadState } from '../../model/use-worktree-l
 import { heldSamples, NO_SAMPLES, vitalsOf, type HeldSamples } from './computer-vitals';
 
 const GB = 1024 ** 3;
-const MAC: MacLoad = { memoryUsedBytes: 31.4 * GB, memoryTotalBytes: 64 * GB, pressure: 'normal', cpuCores: 9, coreCount: 18, gpuPercent: null };
+const MAC: MacLoad = { memoryUsedBytes: 31.4 * GB, memoryTotalBytes: 64 * GB, pressure: 'normal', cpuCores: 9, coreCount: 18, gpuPercent: null, loadAverage1: null };
 const own = (cpuCores: number, gb: number) => ({ cpuCores, memoryBytes: gb * GB, groups: [] });
 const port = (number: number, pid: number | null): PortRow => ({ ports: [number], holder: pid === null ? { kind: 'outside' } : { kind: 'session', pid }, tool: 'node', name: null, script: null, processes: 1, folder: [], startedAt: null, memoryBytes: null, stop: null });
 const sampleOf = (mac: Partial<MacLoad> | null, over: Partial<LoadRead> = {}): LoadRead =>
-  ({ status: 'read', sessions: {}, mac: mac && { ...MAC, ...mac }, ports: [], ...over });
+  ({ status: 'read', sessions: {}, mac: mac && { ...MAC, ...mac }, ports: [], outsidePrograms: null, ...over });
 
 const sessions = [sessionOf(1), sessionOf(2)];
 /** The toolbar on one sample `ageMs` old, unless `held` says what came before it. */
