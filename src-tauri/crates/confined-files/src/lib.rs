@@ -117,7 +117,8 @@ pub use stable_read::{
     FileEnds, FileHash, FileSnapshot, FileStamp, HashedIf, MAX_ATTEMPTS, StableReadError,
 };
 pub use stored_format::{
-    FormatStanding, format_standing, number_standing, reads_as_newer, written_by_newer_atlas,
+    FormatStanding, format_standing, frontmatter_tag_is_newer, json_tag_is_newer, number_standing,
+    reads_as_newer, tag_standing, written_by_newer_atlas,
 };
 pub use stored_record::{Kept, StoredError, StoredRecord, read_stored, replace_stored};
 pub use temporary_name::{

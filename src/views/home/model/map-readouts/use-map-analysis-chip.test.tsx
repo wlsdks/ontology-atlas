@@ -31,6 +31,7 @@ const readAfterLine = (atMs: number, added: number): MapAnalysisRecordState => (
       sessions: 1,
     },
   ],
+  newerLines: 0,
   readAtMs: Date.now(),
 });
 

@@ -13,7 +13,7 @@ mod share;
 use serde::{Deserialize, Serialize};
 
 pub use analyses::{RecordRead, read_analyses};
-pub use line::{COUNT_MAX, ReadLine, parse_line};
+pub use line::{COUNT_MAX, ReadLine, is_newer_line, parse_line};
 pub use share::{MappedShare, WidestShare, widest_share};
 
 /// The record's file name inside the vault's `.ontology-atlas` folder; a reader opens this name and
@@ -23,7 +23,8 @@ pub const RECORD_FILE: &str = "map-analysis.jsonl";
 /// sessions a fold keeps.
 pub const READ_MAX_BYTES: u64 = 1024 * 1024;
 
-/// The record as the map reads it: no file, a file no line of which parses, or its analyses.
+/// The record as the map reads it: no file, a file no line of which parses, or its analyses and how
+/// many lines a newer Atlas wrote beside them.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -35,6 +36,7 @@ pub enum MapAnalysisRecordState {
     #[serde(rename_all = "camelCase")]
     Read {
         analyses: Vec<MapAnalysis>,
+        newer_lines: u64,
         read_at_ms: i64,
     },
 }
@@ -111,9 +113,10 @@ mod tests {
         assert_eq!(
             json(MapAnalysisRecordState::Read {
                 analyses: Vec::new(),
+                newer_lines: 0,
                 read_at_ms: 7
             }),
-            r#"{"kind":"read","analyses":[],"readAtMs":7}"#
+            r#"{"kind":"read","analyses":[],"newerLines":0,"readAtMs":7}"#
         );
     }
 }

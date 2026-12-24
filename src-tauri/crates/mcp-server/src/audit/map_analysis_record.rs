@@ -5,21 +5,23 @@
 //! [`ANALYSIS_GAP_MS`], or the first whose press id differs from the last. That read folds earlier
 //! sessions to their last line in one atomic replace; every other write is one appended line, and a
 //! fold that finds the file changed since it was read appends instead, so concurrent sessions lose
-//! no line. Lines are read, and the next analysis numbered, by the record's one reader
+//! no line. A fold keeps every line a newer Atlas wrote. Lines are read, and the next analysis numbered, by the record's one reader
 //! ([`map_analysis_record::read_analyses`]), the one the app draws the map's chip from.
 
 use std::collections::HashSet;
 
 use answer_format::iso_time::to_iso_string;
 use answer_format::json::to_string;
-use confined_files::{Replaces, Revision, VaultSidecar};
+use confined_files::{Replaces, Revision, StoredTail, VaultSidecar};
 use map_analysis_record::shapes::runtime_agent;
-use map_analysis_record::{COUNT_MAX, MapAnalysis, READ_MAX_BYTES, RECORD_FILE, read_analyses};
+use map_analysis_record::{
+    COUNT_MAX, MapAnalysis, READ_MAX_BYTES, RECORD_FILE, is_newer_line, read_analyses,
+};
 use serde::Serialize;
 
 use super::AuditError;
 use super::agent_heartbeat::{self, PressRead};
-use super::map_analysis_fold::fold_lines;
+use super::map_analysis_fold::{fold_lines, newer_lines};
 use super::write_record::{AbilityShare, AreaShare, ConceptEffect, ShareCounts, ShareMeasure};
 
 /// A session whose next write comes later than this after its last begins a new analysis.
@@ -218,8 +220,19 @@ impl MapAnalysisRecorder {
             self.presses.drain(..self.presses.len() - room);
         }
         self.current = Some(next);
-        stored.map(|tail| Fold {
-            lines: fold_lines(&tail.text, at_ms),
+        self.fold(&stored?, at_ms)
+    }
+
+    /// What the file becomes, or `None` when the lines a newer Atlas wrote before `tail` cannot be
+    /// told: the file is then only added to.
+    fn fold(&self, tail: &StoredTail, at_ms: i64) -> Option<Fold> {
+        let mut lines = self.sidecar.read_with(RECORD_FILE, newer_lines).ok()??;
+        let folded = fold_lines(&tail.text, at_ms);
+        let in_tail = folded.iter().filter(|line| is_newer_line(line)).count();
+        lines.truncate(lines.len().checked_sub(in_tail)?);
+        lines.extend(folded);
+        Some(Fold {
+            lines,
             revision: tail.revision,
         })
     }
@@ -502,6 +515,36 @@ mod tests {
             written[1]["startedAt"],
             to_iso_string(NOW_MS + ANALYSIS_GAP_MS + 1)
         );
+    }
+
+    #[test]
+    fn a_newer_map_analysis_line_is_kept_as_it_is() {
+        let newer = include_str!("../../../../tests/fixtures/format-plus-one/map-analysis.jsonl");
+        let mut rig = rig("s-kept");
+        let folder = rig.vault.path().join(".ontology-atlas");
+        std::fs::create_dir_all(&folder).expect("folder");
+        // More of them than the damaged lines a fold keeps, and the first before the bytes it reads.
+        let mut text = newer.to_string();
+        text.push_str(&format!("{{\"junk\":\"{}\"}}\n", "x".repeat(1024 * 1024)));
+        text.push_str(&newer.repeat(260));
+        std::fs::write(folder.join(RECORD_FILE), text).expect("record");
+
+        rig.recorder
+            .record(
+                &effect(&["elements/x"], &[], &[]),
+                None,
+                ShareMeasure::Unchanged,
+            )
+            .expect("records");
+
+        let written = std::fs::read_to_string(folder.join(RECORD_FILE)).expect("record");
+        let kept = written
+            .lines()
+            .filter(|line| *line == newer.trim_end())
+            .count();
+        assert_eq!(kept, 261);
+        assert!(!written.contains("junk"), "the fold still ran");
+        assert_eq!(lines(&rig).last().expect("a line")["session"], "s-kept");
     }
 
     #[test]

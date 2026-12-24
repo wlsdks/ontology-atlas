@@ -38,9 +38,12 @@ fn every_case_reads_as_the_table_states() {
         let name = case["name"].as_str().unwrap();
         let read = read_analyses(case["text"].as_str().unwrap(), now_ms);
         let analyses = without_shares(json!(read.analyses), name);
+        let mut expected = case["expected"].clone();
+        let newer = expected.as_object_mut().unwrap().remove("newer");
+        assert_eq!(json!(read.newer), newer.unwrap_or_else(|| json!(0)), "{name}");
         assert_eq!(
             json!({ "analyses": analyses, "broken": read.broken }),
-            case["expected"],
+            expected,
             "{name}"
         );
     }
@@ -61,14 +64,34 @@ fn a_case_is_absent_without_a_file_unreadable_without_an_analysis_and_read_with_
         ))
         .unwrap();
         let analyses = &case["expected"]["analyses"];
-        let expected = if analyses.as_array().unwrap().is_empty() {
+        let newer = case["expected"]["newer"].as_u64().unwrap_or(0);
+        let expected = if analyses.as_array().unwrap().is_empty() && newer == 0 {
             json!({ "kind": "unreadable" })
         } else {
-            json!({ "kind": "read", "analyses": analyses, "readAtMs": now_ms })
+            json!({ "kind": "read", "analyses": analyses, "newerLines": newer, "readAtMs": now_ms })
         };
         if let Some(analyses) = state.get_mut("analyses") {
             *analyses = without_shares(analyses.take(), name);
         }
         assert_eq!(state, expected, "{name}");
     }
+}
+
+#[test]
+fn a_line_of_a_newer_atlas_is_counted_and_never_reads_as_damage() {
+    let (now_ms, cases) = table();
+    let own = cases[0]["text"].as_str().unwrap();
+    let newer = include_str!("../../../tests/fixtures/format-plus-one/map-analysis.jsonl");
+    let state = |text: &str| {
+        serde_json::to_value(MapAnalysisRecordState::from_text(Some(text), now_ms)).unwrap()
+    };
+
+    let both = state(&format!("{newer}{own}{newer}{{\"v\":\n"));
+    assert_eq!(both["analyses"].as_array().unwrap().len(), 1);
+    assert_eq!(both["newerLines"], 2);
+    assert_eq!(state(own)["newerLines"], 0);
+    assert_eq!(
+        state(newer),
+        json!({ "kind": "read", "analyses": [], "newerLines": 1, "readAtMs": now_ms })
+    );
 }
