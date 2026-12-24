@@ -715,7 +715,10 @@ impl Task {
         };
         let terminals: Vec<TaskTerminal> = self.terminals.iter().filter_map(own).collect();
         let conversation_not_found = self.found_no_conversation(all);
-        let is_unsent = conversation_not_found || matches!(self.phase, Phase::Failed { .. });
+        let runs_agent = self.is_opening || terminals.iter().any(terminals::holds_agent);
+        let may_be_unsent = !runs_agent && self.may_have_sent(all);
+        let is_unsent =
+            conversation_not_found || may_be_unsent || matches!(self.phase, Phase::Failed { .. });
         StartedTask {
             id: self.id,
             session: self.live_conversation(all),
@@ -728,9 +731,7 @@ impl Task {
             phase: self.phase.clone(),
             left_before: self.left_before.clone(),
             set_up: self.set_up.clone(),
-            can_continue: self.phase == Phase::Ready
-                && !self.is_opening
-                && !terminals.iter().any(terminals::holds_agent),
+            can_continue: self.phase == Phase::Ready && !runs_agent,
             holds_message: self.message.is_some() && !self.may_have_sent(all),
             conversation_not_found,
             unsent: self.message.clone().filter(|_| is_unsent),

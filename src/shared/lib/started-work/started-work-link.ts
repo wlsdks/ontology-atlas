@@ -129,7 +129,8 @@ export interface StartedTask {
   conversationNotFound: boolean;
   /**
    * The whole first message where Atlas sends it no more by itself: of a failed start, to fill the box
-   * again, and of a conversation that was not found and is not known to have begun. Else null.
+   * again, and until a conversation is known to have begun, where none was found or no agent runs any
+   * more. It may have been sent then. Else null.
    */
   unsent: string | null;
 }

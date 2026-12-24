@@ -195,8 +195,8 @@ pub struct StartedTask {
     /// Continue opened Claude Code without the first message, since that may have been sent, and
     /// Claude Code did not go on with the task's first conversation.
     pub conversation_not_found: bool,
-    /// The whole first message where Atlas sends it no more by itself: of a failed start, and of a
-    /// conversation that was not found and is not known to have begun.
+    /// The whole first message where Atlas sends it no more by itself: of a failed start, and until a
+    /// conversation is known to have begun, where none was found or no agent runs any more.
     pub unsent: Option<String>,
 }
 

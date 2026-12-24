@@ -758,7 +758,9 @@ fn after_a_refusal_continue_offers_the_message_and_starts_no_second_agent() {
     let task = desk.started("the message");
     desk.wait_for_agent(task.id, Agent::Ended { status: 1 });
     assert_eq!(desk.message_of(task.id), None);
-    assert!(!desk.row(task.id).holds_message);
+    let row = desk.row(task.id);
+    assert!(!row.holds_message && !row.conversation_not_found);
+    assert_eq!(row.unsent.as_deref(), Some("the message"));
 
     fs::remove_file(desk.at("home/said/refuse")).unwrap();
     let go_on = |desk: &Desk| desk.work.continue_task(task.id, SIZE);
