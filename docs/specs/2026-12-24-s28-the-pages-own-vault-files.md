@@ -404,3 +404,15 @@ failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appe
   - The number of lines a newer Atlas wrote reaches the page and no screen says it. It belongs in the
     bell's inbox, under the history, where "could not read the log" stands.
   - The browser fakes ask `site-data serve` for the log, so the page's fakes hold no parser either.
+- 2026-12-24: S28c, after its review. Where this and the text above differ, this holds.
+  - A read is `Changed` when it met the file's end before the size the file was opened at, judged as it
+    reads: the size asked afterwards missed a file that was cut and grew back. A pass that stopped for
+    time stays late. Not told: a file cut and grown past the reader's place between two of its reads.
+  - `GrantedVault::read_record` reads a record once more when it changed, within the same time.
+  - The last 50 entries may weigh 4 MiB together. The longest line the server writes, a batch of 50
+    relations with a reason of 300 characters each, is about 60 KB. Heavier ones are planted: the log
+    is then "could not be read", as a shorter list would not say what it lacks.
+  - The grant is asked before the disk for every folder the page names, and a granted vault swapped for
+    a link is refused. The sidecars of the server and of the crates it shares with the app
+    (`project-meaning`, `project-source`, `saved-constellations`) are not held to the second: the server
+    is given a vault by any path.
