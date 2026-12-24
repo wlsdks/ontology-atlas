@@ -35,6 +35,8 @@ export interface WorkListProps {
   repositoryOf: (row: WorkRow) => string | null;
   nameOf: (row: WorkRow) => string;
   hueOf: (row: WorkRow) => ListRow['hue'];
+  /** Whether the chosen folder can be read; the computer's figures come with its reads, and so does the tab they open. */
+  isUsable?: boolean;
   /** What the screen says of its own reads, at the list's foot. */
   notice: ReactNode;
   onNew: () => void;
@@ -49,7 +51,7 @@ export interface WorkListProps {
 }
 
 /** The tasks, who waits first; then the agents started elsewhere, folded, and this computer. */
-export function WorkList({ monitor, list, chosen, isNewShown, inFront, continuesThere, state, spellOf, repositoryOf, nameOf, hueOf, notice, onNew, onChoose, onContinue, onPutBack, onGone, onAnswerThere, onElsewhere, ref }: WorkListProps) {
+export function WorkList({ monitor, list, chosen, isNewShown, inFront, continuesThere, state, spellOf, repositoryOf, nameOf, hueOf, isUsable = true, notice, onNew, onChoose, onContinue, onPutBack, onGone, onAnswerThere, onElsewhere, ref }: WorkListProps) {
   const t = useTranslations('workStatus.startWork');
   const { nowMs, activity } = monitor;
   const pane = useRef<HTMLDivElement>(null);
@@ -111,7 +113,7 @@ export function WorkList({ monitor, list, chosen, isNewShown, inFront, continues
       <div className="flex-none px-2 pb-2.5 pt-2">
         {notice}
         {list.elsewhere.length > 0 ? <Elsewhere sessions={list.elsewhere} chosen={chosen} nowMs={nowMs} onChoose={onElsewhere} /> : null}
-        <ComputerLine monitor={monitor} />
+        {isUsable ? <ComputerLine monitor={monitor} /> : null}
       </div>
     </nav>
   );

@@ -141,6 +141,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, unusable
         ref={list}
         monitor={monitor}
         list={work}
+        isUsable={unusable === undefined}
         chosen={chosen}
         isNewShown={isShown && chosen === null}
         inFront={isAgentInFront && shown.session?.agent.ask?.kind === 'outside' ? shown.key : null}

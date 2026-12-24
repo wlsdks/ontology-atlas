@@ -141,6 +141,7 @@ it('keeps the tasks and the one in front beside a folder that cannot be used', a
   const { unmount } = render(screenOf(monitorOf({ sessions: [] }), unusable));
   fireEvent.click(screen.getAllByTitle('first')[0]!);
   expect(await screen.findByTestId('work-task')).toHaveAttribute('data-task', 'first');
+  expect(screen.queryByTestId('work-computer'), 'a line with no figure and a door to nothing').toBeNull();
   fireEvent.click(screen.getByTestId('work-new'));
   expect(screen.getByRole('alert')).toHaveTextContent(unusable.says);
   unmount();
