@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url';
 
 import { PROMPT_SOURCE_FILES } from '../benchmark/construction-prompts.mjs';
 import { RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand, rustCrateTestRow } from '../check-rules/desktop.mjs';
+import { DESKTOP_COPY_COMMAND, DESKTOP_COPY_TESTS } from '../check-rules/i18n.mjs';
 import { rules as SECURITY_RULES } from '../check-rules/security.mjs';
 import { suiteImportingAScript } from '../import-graph/suite-importing-a-script.mjs';
 
@@ -864,9 +865,26 @@ describe('focused check suggestions', () => {
       'pnpm exec eslint --max-warnings 0 src/i18n/routing.ts src/i18n/locales.ts',
       'node --test scripts/lib/benchmark/construction-prompts.test.mjs',
       'pnpm typecheck',
-      'pnpm test:desktop:check',
+      DESKTOP_COPY_COMMAND,
       'pnpm test:i18n:messages',
     ]);
+  });
+
+  it('starts for a text only the desktop tests that read one', () => {
+    const commands = (path) => suggestFocusedChecks([path]).commands.map((row) => row.command);
+    for (const part of ['messages/en/download.json', 'src/features/agent-attention/messages/ko/agentAttention.json']) {
+      assert.ok(commands(part).includes(DESKTOP_COPY_COMMAND), part);
+      assert.ok(!commands(part).includes('pnpm test:desktop:check'), part);
+    }
+
+    const script = JSON.parse(readFileSync('package.json', 'utf8')).scripts['test:desktop:check'];
+    const whole = script.split(' ').filter((word) => word.endsWith('.test.mjs')).flatMap((word) => globSync(word));
+    assert.ok(whole.length > 50, 'the desktop tests were not read');
+    assert.deepEqual(DESKTOP_COPY_TESTS.filter((test) => !whole.includes(test)), []);
+    const namesTexts = (path) => existsSync(path) && /["'`](?:\.\.\/)*messages\//.test(readFileSync(path, 'utf8'));
+    const readers = whole.filter((test) => [test, test.replace('.test.mjs', '.mjs')].some(namesTexts));
+    assert.ok(readers.length > 3, 'no desktop test that reads a text was found');
+    assert.deepEqual(readers.filter((test) => !DESKTOP_COPY_TESTS.includes(test)), []);
   });
 
   it('suggests lint when ESLint config changes', () => {
@@ -1212,13 +1230,13 @@ describe('focused check suggestions', () => {
     const commands = commandNames(suggestFocusedChecks(['messages/ko.json']));
     assert.ok(commands.includes('pnpm test:i18n:messages'), 'the catalog consistency check is not recommended');
     assert.ok(
-      commands.includes('pnpm test:desktop:check'),
+      commands.includes(DESKTOP_COPY_COMMAND),
       'copy changed but the capability-claim gate is not recommended',
     );
     // Idling guard — a rule that attaches to any path is noise, not a rule.
     assert.ok(
       !suggestFocusedChecks(['src/views/home/ui/HomePage.tsx']).commands.some(
-        (s) => s.command === 'pnpm test:desktop:check',
+        (s) => s.command === DESKTOP_COPY_COMMAND,
       ),
       'the desktop gate is recommended for screens unrelated to copy; the rule is too broad',
     );
