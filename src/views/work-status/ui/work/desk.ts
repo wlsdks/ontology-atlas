@@ -1,7 +1,7 @@
 import { holdWords } from '@/shared/lib/navigation/kept-words';
 import { followRunning, holdRunning } from '@/shared/lib/navigation/running-things';
 import { startedWorkLink } from '@/shared/lib/started-work/tauri-started-work-link';
-import { endTerminal, terminalLink } from '@/shared/lib/terminal-host/tauri-terminal-link';
+import { endTerminal, terminalLink, terminalRunsProgram } from '@/shared/lib/terminal-host/tauri-terminal-link';
 import { openTerminal, type OpenTerminal } from '@/widgets/terminal';
 
 import { createWorkDesk, endsWithAtlas } from '../../model/work/work-desk';
@@ -11,8 +11,7 @@ export const workDesk = createWorkDesk<OpenTerminal>({
   link: startedWorkLink,
   open: (id) => openTerminal(terminalLink(id)),
   end: endTerminal,
-  // The terminal host does not tell yet, so closing asks.
-  runsProgram: async () => null,
+  runsProgram: terminalRunsProgram,
   now: Date.now,
   newId: () => crypto.randomUUID(),
 });
