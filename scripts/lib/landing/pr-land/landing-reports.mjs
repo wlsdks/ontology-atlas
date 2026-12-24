@@ -67,11 +67,16 @@ export function planLanding({ args, deps }) {
     joining.push({ ...pr, queuedAt: new Date(deps.now()).toISOString() });
   }
 
-  const queued = deps.gh.listQueue();
   // Pull requests already riding a train in flight are not planned again.
   const flying = trainsInFlight(lock);
   const aboard = new Set(flying.flatMap((t) => t.components ?? []));
-  const combined = [...queued, ...joining.filter((pr) => !queued.some((q) => q.number === pr.number))].filter((pr) => !aboard.has(pr.number));
+  const queued = deps.gh.listQueue().filter((pr) => !aboard.has(pr.number));
+  const riders = queued.filter(({ number }) => {
+    const own = ownVerdict(readChecks({ pr: deps.gh.readPr(number), deps, requiredContexts, allowFailing: args.allowFailing }));
+    if (own.state !== 'green') deps.log(`#${number} is queued, but its own CI is ${own.state === 'unrun' ? 'not run' : own.state}, so no train takes it`);
+    return own.state === 'green';
+  });
+  const combined = [...riders, ...joining.filter((pr) => !queued.some((q) => q.number === pr.number) && !aboard.has(pr.number))];
   const batchSize = chooseBatch({ deps, args });
   const { batch } = nextTrain({ queue: combined, batchSize });
   if (batch.length === 0) {

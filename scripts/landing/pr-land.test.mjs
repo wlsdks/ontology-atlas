@@ -1104,6 +1104,14 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     assert.deepEqual(world.calls.filter(([name]) => !['readPr', 'listWorkflowRuns'].includes(name)), [], 'plan made a write call');
   });
 
+  it('plans no train for a queued pull request whose own CI did not pass, and says why', () => {
+    const world = fakeWorld({ prs: [component(36), component(37), component(38)], queued: [36, 37], unjudged: [37], readOnly: true });
+    assert.equal(land(world, ['--plan', '38']), 0);
+    const text = world.out.join('\n');
+    assert.match(text, /#37 is queued, but its own CI is not run, so no train takes it/);
+    assert.match(text, /next train \(1 of 1 queued\): chore\(merge\): #36 /);
+  });
+
   it('plans the shared-tests run for a green head behind main without running it', () => {
     const world = fakeWorld({ prs: [component(34, { isDraft: false, statusCheckRollup: green() })], mainMoves: () => ['src/elsewhere.ts'], readOnly: true });
     assert.equal(land(world, ['--plan', '34']), 0);
