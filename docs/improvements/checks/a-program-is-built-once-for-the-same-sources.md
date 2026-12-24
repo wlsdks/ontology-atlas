@@ -14,7 +14,7 @@ result: "expected, from replaying 301 past runs: test jobs wait 10.6 h instead o
 The unit tests start two Rust programs: one lays out the map, one is the MCP server. One CI job builds
 each, and the test jobs wait. From 19 to 23 December 2026, 110 of 301 pull request runs built the
 layout program, 166 s each (median), and the test jobs waited 14.8 hours. No stored program had been
-deleted. They were not found, for two reasons. The name they are stored under changed with things that
+deleted, so space was not the cause. They were not found, for two reasons, both shown by the replay below. The name they are stored under changed with things that
 never reach the program, such as the app's version. And only `main` stored programs, so a pull request
 that did change one built it again on every run.
 
@@ -32,7 +32,7 @@ With many pull requests open at once, each built the same program for itself.
 
 Replayed, not measured in CI since the change. The new names, worked out over those 301 past runs, give
 75 builds of the layout program (before: 110), 78 of the MCP server (113) and 10.6 hours of waiting
-(14.8). 39 runs finish sooner, by 130 s (median).
+(14.8). It acts on the cause: the name no longer changes with what never reaches the program. 39 runs finish sooner, by 130 s (median).
 
 ## What we compared it with
 

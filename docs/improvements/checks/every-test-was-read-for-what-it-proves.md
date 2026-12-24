@@ -12,8 +12,8 @@ result: "549 of 25,653 test cases judged unable to catch what they name; deletin
 ## The problem
 
 With many sessions at once, tests grow faster than anybody reads them, and a green run does not show
-that a test can fail. Some tests of a refusal passed because another rule had already refused their
-input.
+that a test can fail. One cause is shown, by planting the defect: another rule had already refused the
+input, so a test of a refusal passed without its own rule. Why so many were written that way is unknown.
 
 ## What we did
 
@@ -37,7 +37,7 @@ The verdicts of the readers, added up on 2026-12-24 (a test inside a loop counts
 Deleting saves little. Expected: 31 of 1,252 summed seconds of unit tests, about 2.5 %, if all cases of
 a file take equally long. Measured in one group: 997 cases became 844, and 28.9 s became 28.5 s.
 
-The gain is in tests that could not fail. Repairing them showed real defects: the wiki log named the
+The gain is in tests that could not fail: each repair is tried with the defect it names. Repairing them showed real defects: the wiki log named the
 wrong sources, Needs you said that nothing waits before it had read everything, and a map turn never
 stopped where it should, in 8 of 8 real layouts.
 

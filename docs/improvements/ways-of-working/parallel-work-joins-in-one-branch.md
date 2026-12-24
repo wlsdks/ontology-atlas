@@ -34,7 +34,8 @@ After: not measured yet. Before, measured over the 300 merges up to the change (
 | five to ten | 18 | 163 | 4.3 |
 | over ten | 21 | 236 | 8.6 |
 
-Large features may explain both the size and the hours; the table cannot tell.
+That size makes a landing slow is likely, not shown: large features may explain both. If it is the cause,
+the limit acts on it, because a finished part waits for at most three others.
 
 ## What we compared it with
 

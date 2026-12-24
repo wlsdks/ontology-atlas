@@ -15,8 +15,9 @@ Of 118 pull request runs with Mac checks from 2026-12-20 to 23, 48 got no Mac at
 be started again. The runs that passed took 58 minutes or more in the slowest tenth, against 15
 without the Mac checks. One failure in the 118 was a defect only the Mac found.
 
-Many sessions at once make it worse: an account like ours gets at most five Mac jobs at a time and
-each run asks for two. Whether that limit or a shortage at GitHub took the 48 is not known.
+The cause is shown: GitHub's own notice on 224 of 229 Mac jobs that never started names its capacity. Our
+limit of five at a time is excluded: at most four of ours ran while they waited
+([the causes](../../experiments/2026-12-24-why-checks-and-landings-took-so-long.md)). Many sessions at once meet the shortage more often, since each run asks for two.
 
 ## What we did
 
@@ -28,13 +29,13 @@ six hours, the next landing starts one. The rule is in `scripts/ci/rust-impact.m
 ## What it saved
 
 Before, measured: 57.7 minutes in the slowest tenth of 68 green Rust runs, reruns included
-([the state before](../../experiments/2026-12-24-checks-and-landings-before-the-changes.md)).
-After, expected: about 15. The seven green runs until 2026-12-24 01:36 UTC, with 33.3, are too few to
-judge. Of the last 109 merges that changed Rust, 27 would still have waited for a Mac.
+([the state before](../../experiments/2026-12-24-checks-and-landings-before-the-changes.md)). After,
+expected: about 15, because a pull request no longer asks for a Mac, and the same 68 runs without their
+Mac jobs end after 14.5. The seven green runs until 2026-12-24 01:36 UTC, with 33.3, are too few to judge.
 
 The first day shows the weak place. The change was merged on 2026-12-23 at 20:48 UTC. Five hourly runs
 were due by 01:30 UTC; the first appeared at 01:35, and at 01:44 it still waited for a Mac. Until then
-`main` relied on runs that landings started; the first of them waited 29 minutes for a Mac and passed.
+`main` relied on runs that landings started; the first of them waited 29 minutes for a Mac and passed. The change adds no Macs.
 
 ## What we compared it with
 

@@ -44,7 +44,9 @@ The body has these sections, in this order:
    `environment` frontmatter, printed by `pnpm experiments:env --sample 2 --
    <command>` around the measured run, so a reader can repeat it on the same
    footing.
-4. **Results**: the numbers, each with its unit.
+4. **Results**: the numbers, each with its unit, why it is so and what shows
+   that: **shown** (the data separates this cause from others), **likely** (it
+   fits, others are not excluded) or **unknown**.
 5. **What we changed**: the pull request, rule or decision that followed.
 6. **What it does not show**: the limits. Name single-shot or thin evidence as
    such, and every number that is an estimate.

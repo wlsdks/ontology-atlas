@@ -19,13 +19,13 @@ metrics:
   ci_machine_h_linux: 92.4
   ci_machine_h_windows: 82.1
   ci_machine_h_macos: 27.0
-  ci_wait_h_linux: 27.5
-  ci_wait_h_windows: 6.4
+  ci_wait_h_linux: 28.0
+  ci_wait_h_windows: 5.9
   ci_wait_h_macos: 22.7
-  ci_wait_min_p90_linux: 0.8
-  ci_wait_min_p90_windows: 1.3
+  ci_wait_min_p90_linux: 0.7
+  ci_wait_min_p90_windows: 1.5
   ci_wait_min_p90_macos: 11.4
-  ci_jobs_never_started_macos: 227
+  ci_jobs_never_started_macos: 229
   ci_wait_h_never_started_macos: 73.4
   pr_runs_with_macos: 128
   pr_runs_lost_macos: 73
@@ -85,6 +85,7 @@ links:
   - "PR #4981"
   - "PR #5033"
   - docs/improvements/checks/macos-is-checked-hourly-on-main.md
+  - docs/experiments/2026-12-24-why-checks-and-landings-took-so-long.md
 ---
 
 # Before the changes: one Rust check run in ten took 58 min
@@ -93,7 +94,8 @@ links:
 
 What did checking and landing a change cost before we changed how both work? A green run of the Rust
 checks took 21.1 minutes in the median and 57.7 or more in the slowest tenth, reruns included. Mac jobs
-that never got a machine waited 73.4 hours in all; those that did used 27.0.
+that never got a machine waited 73.4 hours in all; those that did used 27.0. The causes are in
+[a second post](2026-12-24-why-checks-and-landings-took-so-long.md).
 
 ## Why it mattered
 
@@ -120,11 +122,11 @@ were read on 24 December. Load and the number of sessions were not recorded.
 
 | System | Hours used | Hours waited by jobs that ran | Wait, 90th percentile |
 |---|---|---|---|
-| Linux | 92.4 | 27.5 | 0.8 min |
-| Windows | 82.1 | 6.4 | 1.3 min |
+| Linux | 92.4 | 28.0 | 0.7 min |
+| Windows | 82.1 | 5.9 | 1.5 min |
 | macOS | 27.0 | 22.7 | 11.4 min |
 
-Another 227 Mac jobs never started. Of 128 pull request runs with Mac jobs, 73 lost one at least once.
+Another 229 Mac jobs never started. Of 128 pull request runs with Mac jobs, 73 lost one at least once.
 
 **What a pull request waits for**
 
@@ -166,13 +168,12 @@ not be able to fetch these.
   because the work differed: there the slowest tenth of Rust runs took 16.0 minutes.
 - A clean start. The limit on joined branches and two smaller check changes were merged in the last five
   hours of the period.
-- Why GitHub gave no Mac, or why older runs are gone. Both are unexplained.
+- Why older runs are gone: unknown.
 - One agreed count of lost Macs. #4980 counted 48 of 118 runs over a slightly different period; we count
   73 of 128. This post does not resolve the difference.
 - Exact local totals. One Rust step of 14,543 s is left out as an outlier we did not explain. Two pairs of
   the 22 failures have equal times and may be one failure each. Hours are summed over steps that partly
   ran side by side, on a machine under unknown load.
-- Failures that mattered. A failed job may be a real defect, an unsteady test or a lost machine.
 
 ## Sources
 
@@ -180,6 +181,6 @@ The raw CI jobs, landing records, push times and local check outputs, saved on 2
 repository with the script that reads them; the job lists of the cancelled runs, asked from GitHub the
 same day; pull requests #4980, #4981 and #5033; the engineer's note on the 22 failures.
 
-Written with AI agents; edited by the maintainer.
+Written with AI agents; not reviewed by the maintainer before it was committed.
 
 Text CC BY 4.0; code MIT.

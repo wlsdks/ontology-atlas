@@ -40,7 +40,8 @@ A path put together from data. We recorded every read of all 1,590 unit test fil
 such test; it now names its folder. The nightly run of everything is the net behind it.
 
 A test that names another file as its example. On 2026-12-23 a pull request passed its own CI and broke
-two such tests on `main`. For about 84 minutes every branch that touched a script was refused before
+two such tests on `main`. The cause is shown: that CI does not run the tests of scripts for a change in
+the app's code alone. For about 84 minutes every branch that touched a script was refused before
 its push, and two sessions each wrote a repair. The tests now look for an example themselves.
 
 ## Where the idea came from
