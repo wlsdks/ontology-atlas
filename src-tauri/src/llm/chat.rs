@@ -1,5 +1,5 @@
 // What a logged chat is made of: the address and key header, the audit line before the bytes, the
-// send and the finalize. Every body is composed in Rust. The agent panel's turn and Compile's
+// send and the end. Every body is composed in Rust. The agent panel's turn and Compile's
 // (`agent_turn/`) use the pieces; `source.rs` sends one briefing through `chat_with`.
 
 mod request;
@@ -258,7 +258,7 @@ pub(in crate::llm) fn agent_outcome(
     }
 }
 
-/// Order is the contract: reserve, send only on success, finalize.
+/// Order is the contract: reserve, send only on success, record the end.
 #[expect(
     clippy::too_many_arguments,
     reason = "the command's fields, the audit scope and the send, each used once"
@@ -282,7 +282,7 @@ where
     let draft = agent_draft(provider, &route, question, scope, body, folder_side);
     let logged_at = draft.at.clone();
     // No recording, no transmission.
-    let reservation = llm_audit::reserve(vault_dir, draft)
+    let reservation = llm_audit::reserve(vault_dir, draft, llm_audit::START_WAIT)
         .map_err(|error| format!("{AUDIT_BLOCKED_PREFIX}{error}"))?;
 
     let started = Instant::now();
@@ -293,9 +293,10 @@ where
         Ok(ChatEcho { status, body }) => (Some(status), body, None),
         Err(err) => (None, String::new(), Some(err)),
     };
-    llm_audit::finalize(
+    llm_audit::record_end(
         reservation,
         &agent_outcome(status, response_body.chars().count(), duration_ms),
+        llm_audit::END_WAIT,
     )?;
 
     // No status on network failure; never fabricate a 0.

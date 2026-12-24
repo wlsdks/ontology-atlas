@@ -38,6 +38,7 @@ export type VectorFailure =
   | 'modelFailed'
   | 'write'
   | 'auditBlocked'
+  | 'auditEndFailed'
   | 'unreadable';
 
 /** Counts are folder-wide: `ready` means `filesDone === filesTotal`. */

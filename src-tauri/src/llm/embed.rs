@@ -51,10 +51,11 @@ pub(crate) struct Timeouts {
     pub batch: Duration,
     pub query: Duration,
     pub probe: Duration,
-    /// Outlasts a query's 10 s hold, so a closing line is not lost to it.
+    /// Outlasts the 10 s a build up to 2.17.13 holds the log for its query, so a closing line is not
+    /// lost to it.
     pub line_wait: Duration,
     pub query_line_wait: Duration,
-    /// A question's one limit, from the call: the model check, the audit wait and the request.
+    /// A question's one limit, from the call: the model check, both audit waits and the request.
     pub question: Duration,
     pub pull: StreamLimits,
 }
@@ -81,6 +82,8 @@ pub(crate) enum EmbedError {
     NotLocal,
     ResolvesElsewhere,
     AuditBlocked(String),
+    /// Something was sent, and the line of how it ended could not be written.
+    EndUnrecorded(String),
     ModelInvalid,
     /// The runner would forward the text to another host (an Ollama cloud model).
     ModelRemote,
@@ -129,6 +132,7 @@ impl EmbedError {
             Self::NotLocal => "embed-not-local",
             Self::ResolvesElsewhere => "embed-resolves-elsewhere",
             Self::AuditBlocked(_) => "embed-audit-blocked",
+            Self::EndUnrecorded(_) => "embed-audit-end-failed",
             Self::ModelInvalid => "embed-model-invalid",
             Self::ModelRemote => "embed-model-remote",
             Self::ModelNotAllowed(_) => "embed-model-not-allowed",
@@ -168,6 +172,7 @@ impl EmbedError {
             | Self::WorkerStart(detail)
             | Self::WorkerFailed(detail)
             | Self::AuditBlocked(detail)
+            | Self::EndUnrecorded(detail)
             | Self::Request(detail)
             | Self::ModelNotAllowed(detail)
             | Self::PullFailed(detail)
@@ -314,8 +319,8 @@ impl LocalRunner {
         })
     }
 
-    /// One `embed-query` line, then one request. The model check, the wait for the audit log and
-    /// the request share one limit, `Timeouts::question` from the call, and end at it.
+    /// One `embed-query` line, one request, and the line of its end. The model check, both waits for
+    /// the audit log and the request share one limit, `Timeouts::question` from the call.
     pub(crate) fn embed_query(
         &self,
         vault_dir: &Path,
@@ -329,11 +334,12 @@ impl LocalRunner {
         if left.is_zero() {
             return Err(EmbedError::TimedOut);
         }
-        let wait = self.timeouts.query_line_wait.min(left);
-        let reservation = audit::reserve_query(vault_dir, self, question, &body, wait)?;
+        let line_wait = |left: Duration| self.timeouts.query_line_wait.min(left);
+        let reservation = audit::reserve_query(vault_dir, self, question, &body, line_wait(left))?;
         let started = Instant::now();
         let sent = self.send_embeddings(&body, 1, self.timeouts.query, None, Some(deadline));
-        audit::finish_query(reservation, &sent, started)?;
+        let left = deadline.saturating_duration_since(Instant::now());
+        audit::finish_query(reservation, &sent, started, line_wait(left));
         let mut vectors = sent?.vectors;
         vectors.pop().ok_or(EmbedError::ResponseInvalid("count"))
     }

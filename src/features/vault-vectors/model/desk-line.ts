@@ -23,6 +23,7 @@ export type DeskLineMessage =
   | 'modelMissing'
   | 'writeFailed'
   | 'auditBlocked'
+  | 'auditEndFailed'
   | 'unreadable';
 
 export type DeskLineAction = 'setup' | 'stop' | 'resume' | 'downloadAgain' | 'continueDownload' | 'openSettings';
@@ -95,6 +96,7 @@ const FAILURE_LINES: Record<VectorFailure, (status: VectorStatus, input: DeskLin
   modelMissing: (_status, input) => line('modelMissing', { values: { model: input.runnerModel ?? '' }, action: 'resume', tone: 'warning' }),
   write: (status) => line('writeFailed', { values: { detail: status.failureDetail ?? '' }, action: 'resume', tone: 'danger' }),
   auditBlocked: () => line('auditBlocked', { action: 'resume', tone: 'danger' }),
+  auditEndFailed: () => line('auditEndFailed', { action: 'resume', tone: 'danger' }),
   unreadable: () => line('unreadable', { action: 'resume', tone: 'danger' }),
 };
 

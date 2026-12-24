@@ -290,6 +290,7 @@ fn every_error() -> Vec<EmbedError> {
         E::NotLocal,
         E::ResolvesElsewhere,
         E::AuditBlocked("x".into()),
+        E::EndUnrecorded("x".into()),
         E::ModelInvalid,
         E::ModelRemote,
         E::ModelNotAllowed("x".into()),
@@ -328,6 +329,7 @@ fn every_error() -> Vec<EmbedError> {
             | E::NotLocal
             | E::ResolvesElsewhere
             | E::AuditBlocked(_)
+            | E::EndUnrecorded(_)
             | E::ModelInvalid
             | E::ModelRemote
             | E::ModelNotAllowed(_)

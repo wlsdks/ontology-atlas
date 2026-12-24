@@ -2,9 +2,8 @@
 // checked after it is opened: not a reparse point, one link, and its final path is
 // the expected path inside the vault. A junction anywhere above the log moves the
 // final path, so it is caught here. The log is held without delete sharing, so it
-// cannot be renamed or replaced while a reservation holds it.
+// cannot be renamed or replaced while a line is added.
 
-use super::{AUDIT_LOCK_RETRIES, AUDIT_LOCK_RETRY_PAUSE};
 use crate::coded_error::coded;
 use crate::llm_audit::{SIDECAR_DIR, audit_log_path};
 use crate::system_calls::windows::{file_information, final_path_name, try_lock_byte};
@@ -12,6 +11,8 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{Seek, SeekFrom};
 use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+use windows_sys::Win32::Foundation::ERROR_SHARING_VIOLATION;
 use windows_sys::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_READ, FILE_SHARE_WRITE,
 };
@@ -55,12 +56,16 @@ pub(super) fn verify_handle(expected: &Path, file: &File) -> Result<(), String> 
     Ok(())
 }
 
-fn try_lock(file: &File) -> std::io::Result<bool> {
-    try_lock_byte(file, LOCK_OFFSET)
+fn is_sharing_violation(error: &std::io::Error) -> bool {
+    error
+        .raw_os_error()
+        .and_then(|code| u32::try_from(code).ok())
+        .is_some_and(|code| code == ERROR_SHARING_VIOLATION)
 }
 
 pub(in crate::llm_audit) fn open_audit_file(
     canonical_vault: &Path,
+    wait: Duration,
 ) -> Result<(PathBuf, File), String> {
     let sidecar = canonical_vault.join(SIDECAR_DIR);
     super::create_sidecar_folder(canonical_vault)?;
@@ -73,32 +78,32 @@ pub(in crate::llm_audit) fn open_audit_file(
         ));
     }
     let path = audit_log_path(canonical_vault);
-    let mut file = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        // No delete sharing: the path cannot be renamed or replaced while held.
-        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
-        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
-        .open(&path)
-        .map_err(|err| coded("audit-log-tampered", err))?;
+    let open = || {
+        let opened = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            // No delete sharing: the path cannot be renamed or replaced while held.
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
+            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+            .open(&path);
+        match opened {
+            Ok(file) => Ok(Some(file)),
+            // A virus scanner or a sync client reads the file and lets nobody write meanwhile.
+            Err(error) if is_sharing_violation(&error) => Ok(None),
+            Err(error) => Err(coded("audit-log-tampered", error)),
+        }
+    };
+    let started = Instant::now();
+    let mut file = super::within(wait, open)?;
     verify_handle(&path, &file)?;
 
-    let mut retries = 0;
-    loop {
-        match try_lock(&file) {
-            Ok(true) => break,
-            Ok(false) if retries == AUDIT_LOCK_RETRIES => {
-                return Err(coded("audit-log-busy", ""));
-            }
-            Ok(false) => {
-                retries += 1;
-                std::thread::sleep(AUDIT_LOCK_RETRY_PAUSE);
-            }
-            Err(error) => return Err(coded("audit-log-write-failed", error)),
-        }
-    }
-    // Opened without append (finalize truncates), so writes start at the end here.
+    super::within(wait.saturating_sub(started.elapsed()), || {
+        try_lock_byte(&file, LOCK_OFFSET)
+            .map(|is_locked| is_locked.then_some(()))
+            .map_err(|error| coded("audit-log-write-failed", error))
+    })?;
+    // Opened without append (a part of a line is taken back), so writes start at the end here.
     file.seek(SeekFrom::End(0))
         .map_err(|err| coded("audit-log-write-failed", err))?;
     Ok((path, file))

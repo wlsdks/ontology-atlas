@@ -132,7 +132,7 @@ export function validateRequests(requests) {
 
 /**
  * The audit lines this run wrote, in order: the connection check, then a model check and an agent
- * line for each send. Every line is finalized; the scope of the send that carries the tool reply
+ * line for each send. Every request has its end; the scope of the send that carries the tool reply
  * names the concept, counts its characters and records the reply by hash.
  */
 export function validateAuditLines(lines, { host, model, slug = PROOF_SLUG }) {
