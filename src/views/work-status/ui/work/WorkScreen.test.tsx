@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -54,4 +54,37 @@ it('follows a session chosen elsewhere to its task, and moves no view when that 
   expect(await screen.findByTestId('work-task')).toHaveAttribute('data-task', 'first');
   rerender(at(second));
   expect(screen.getByTestId('work-task')).toHaveAttribute('data-task', 'first');
+});
+
+it('stands as it was left until the first look on coming back is done', async () => {
+  await workDesk.refresh();
+  const at = (monitor: Monitor) => (
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen monitor={monitor} notice={null} chooseRepository={null} />
+    </IntlProvider>
+  );
+  const rows = () => screen.getAllByTestId('work-row').map((row) => row.dataset.glide);
+  const waits = choosing(first, { state: 'waitingAnswer', ask: { kind: 'outside', tool: 'claudeCode', waitsFor: 'answer', sinceMs: 0, folder: first.folder, step: null, terminal: null, push: null } as RunningAgent['ask'] });
+  const board = { ...waits.board, groups: [{ key: 'needsYou' as const, agents: waits.board.groups[0]!.agents }] };
+  const { unmount } = render(at({ ...waits, board, selected: null }));
+  expect(rows(), 'who waits stands first').toEqual(['first', 'second']);
+  fireEvent.click(screen.getByTitle('second'));
+  unmount();
+  const { rerender } = render(at(monitorOf({ reading: true })));
+  expect(rows()).toEqual(['first', 'second']);
+  rerender(at({ ...waits, board, selected: null }));
+  expect(screen.getByTestId('work-task'), 'who waits longest opens').toHaveAttribute('data-task', 'first');
+});
+
+it('keeps the box a person opened before the first look was done', async () => {
+  await workDesk.refresh();
+  const at = (monitor: Monitor) => (
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen monitor={monitor} notice={null} chooseRepository={null} />
+    </IntlProvider>
+  );
+  const { rerender } = render(at(monitorOf({ reading: true })));
+  fireEvent.click(screen.getByTestId('work-new'));
+  rerender(at(monitorOf({ reading: false })));
+  expect(screen.getByTestId('work-new-task')).toBeInTheDocument();
 });

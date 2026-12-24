@@ -15,7 +15,7 @@ import type { TaskSpell } from './TaskState';
 import { TaskBox } from './TaskBox';
 import { TaskStage } from './TaskStage';
 import { WorkList } from './WorkList';
-import { agentDoingOf, waitsForPerson, workRowsOf, type WorkRow } from './work-rows';
+import { agentDoingOf, inHeldOrder, waitsForPerson, workRowsOf, type WorkRow } from './work-rows';
 
 /** The branch's own words, for a task nobody named. */
 const branchWords = (branch: string) => (branch.split('/').at(-1) ?? branch).replaceAll('-', ' ');
@@ -31,7 +31,14 @@ export default function WorkScreen({ monitor, notice, chooseRepository }: { moni
   // Monitor's own clock: it stops while the page is hidden and moves at once when it is back.
   useEffect(() => void desk.refresh(), [desk, nowMs]);
 
-  const work = workRowsOf(state.tasks ?? [], monitor);
+  const read = workRowsOf(state.tasks ?? [], monitor);
+  // Until Monitor has read who waits, the list stands as it was left, so no row moves as a hand reaches for it.
+  const lastLook = reading ? desk.lastLook() : null;
+  const work = lastLook ? { ...read, rows: inHeldOrder(read.rows, lastLook.order) } : read;
+  const root = lastLook?.root ?? monitor.root;
+  useEffect(() => {
+    if (!reading && state.tasks !== null) desk.keepLook({ order: work.rows.map(({ key }) => key), root: monitor.root });
+  });
   const hueOf = (row: WorkRow) => row.session?.hue ?? (row.kind === 'task' ? desk.hueOf(row.key) : null);
   useEffect(() => {
     for (const row of work.rows) if (row.kind === 'task' && row.session) desk.keepHue(row.key, row.session.hue);
@@ -46,18 +53,19 @@ export default function WorkScreen({ monitor, notice, chooseRepository }: { moni
     const does = doing.get(key) ?? 'rests';
     return { doing: does, sinceMs: (does === 'starts' ? state.startingSinceMs : state.workingSinceMs)[key] ?? null };
   };
-  const repositoryOf = (row: WorkRow) => (row.kind === 'task' && row.task.repository !== monitor.root ? folderName(row.task.repository) : null);
+  const repositoryOf = (row: WorkRow) => (row.kind === 'task' && row.task.repository !== root ? folderName(row.task.repository) : null);
   const nameOf = (row: WorkRow) => (row.kind === 'session' ? row.session.name : row.task.title || row.session?.name || branchWords(row.task.branch));
 
   // What opens first is settled once, when both the tasks and who waits are known; from then on only a press opens.
   const isKnown = state.tasks !== null && !reading;
-  const [isPlaced, setIsPlaced] = useState(false);
-  if (isKnown && !isPlaced) setIsPlaced(true);
+  const isShown = state.isPlaced || isKnown;
+  useEffect(() => desk.leave, [desk]);
   const selectedTask = work.rows.find((row) => row.kind === 'task' && row.session !== null && row.session.key === selected?.key)?.key ?? null;
   const longestWait = work.rows.find((row) => row.kind === 'task' && waitsForPerson(row.session))?.key ?? null;
   const newest = work.rows.find((row) => row.kind === 'task')?.key ?? NEW_TASK;
+  // The first drawing shows it already: a row drawn for another one would slide away under the hand.
+  const opensFirst = selectedTask ?? longestWait ?? state.open ?? newest;
   const [presses, setPresses] = useState(0);
-  const placeFirst = useRef(true);
   // A choice made on another screen is followed once: a session Monitor later finds in another folder moves no view.
   const followed = useRef<string | null>(null);
   const selectedKey = selected?.key ?? null;
@@ -67,13 +75,11 @@ export default function WorkScreen({ monitor, notice, chooseRepository }: { moni
       followed.current = selectedKey;
       desk.openTask(selectedTask);
     }
-    if (!isPlaced || !placeFirst.current) return;
-    placeFirst.current = false;
-    if (!selectedTask) desk.openTask(longestWait ?? desk.read().open ?? newest);
-  }, [desk, isPlaced, selectedKey, selectedTask, longestWait, newest]);
+    if (!state.isPlaced && isKnown) desk.openTask(opensFirst);
+  }, [desk, state.isPlaced, isKnown, selectedKey, selectedTask, opensFirst]);
 
   const elsewhere = selected && !selectedTask ? (listRowsOf(monitor.board, monitor.sessions).find(({ key }) => key === selected.key) ?? null) : null;
-  const openTask = isPlaced ? state.open : null;
+  const openTask = state.isPlaced ? state.open : isKnown ? opensFirst : null;
   const shown = elsewhere ? null : (work.rows.find((row) => row.kind === 'task' && row.key === openTask) ?? null);
   const chosen = elsewhere?.key ?? shown?.key ?? null;
 
@@ -90,9 +96,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository }: { moni
     if ((session?.key ?? null) !== (selected?.key ?? null)) go.select(session?.key ?? null);
   };
   const open = (row: Extract<WorkRow, { kind: 'task' }>, terminal: string | null) => {
-    placeFirst.current = false;
     followed.current = row.session?.key ?? null;
-    setIsPlaced(true);
     desk.openTask(row.key);
     select(row.session);
     if (terminal === null) return;
@@ -109,7 +113,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository }: { moni
         monitor={monitor}
         list={work}
         chosen={chosen}
-        isNewShown={isPlaced && chosen === null}
+        isNewShown={isShown && chosen === null}
         inFront={isAgentInFront && shown.session?.agent.ask?.kind === 'outside' ? shown.key : null}
         state={state}
         spellOf={spellOf}
@@ -146,7 +150,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository }: { moni
           nowMs={nowMs}
           onLeave={() => list.current?.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(shown.key)}"]`)?.focus()}
         />
-      ) : isPlaced ? (
+      ) : isShown ? (
         <section aria-label={t('new')} data-testid="work-new-task" className="flex min-w-0 flex-1 flex-col items-center justify-center bg-[color:var(--color-canvas)] px-5">
           <TaskBox boxKey={NEW_TASK} repositoryPath={monitor.root} word={t('start')} presses={presses || Number(work.rows.length === 0)} desk={desk} state={state} nowMs={nowMs} />
         </section>

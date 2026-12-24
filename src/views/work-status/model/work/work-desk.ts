@@ -21,6 +21,12 @@ export interface DeskParts<Shown extends DeskTerminal> {
   newId: () => string;
 }
 
+/** The list's order, and the repository it was read for. */
+export interface ListLook {
+  order: readonly string[];
+  root: string;
+}
+
 /** `callFailed`: the app itself gave no answer, so it can only be tried again. */
 export type Refusal = StartedWorkRefusal | { is: 'callFailed' };
 
@@ -45,6 +51,8 @@ export interface DeskState {
   tasks: readonly StartedTask[] | null;
   /** The task whose terminals are shown, the box for a new one, or `null` before anything was opened. */
   open: string | null;
+  /** Whether something was opened since the person came to the screen. */
+  isPlaced: boolean;
   /** The terminal last shown of each task, by task. */
   shown: Readonly<Record<string, string>>;
   /** Terminals in which the person pressed Enter, so the first question there was answered. */
@@ -125,10 +133,11 @@ export const hasEnded = ({ phase, terminals }: StartedTask): boolean => phase.is
  * screen ends and forgets nothing: every listed terminal stays open and read, shown or not.
  */
 export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, runsProgram, now, newId }: DeskParts<Shown>) {
-  let state: DeskState = { tasks: null, open: null, shown: {}, answered: new Set(), begun: new Set(), endedAtMs: {}, startingSinceMs: {}, workingSinceMs: {}, boxes: { [NEW_TASK]: { ...boxOf({}, ''), id: newId() } }, stopping: new Set(), takenOffAtMs: {}, stillRun: {}, refusal: null };
+  let state: DeskState = { tasks: null, open: null, isPlaced: false, shown: {}, answered: new Set(), begun: new Set(), endedAtMs: {}, startingSinceMs: {}, workingSinceMs: {}, boxes: { [NEW_TASK]: { ...boxOf({}, ''), id: newId() } }, stopping: new Set(), takenOffAtMs: {}, stillRun: {}, refusal: null };
   const listeners = new Set<() => void>();
   const terminals = new Map<string, Shown>();
   const hues = new Map<string, SessionHue>();
+  let lastLook: ListLook | null = null;
   const numbers = new Map<string, number>();
   let seen: ReadonlyMap<string, AgentDoing> = new Map();
   let lookedAtMs = -Infinity;
@@ -329,7 +338,12 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     refresh,
     terminal,
     openTask(open: string) {
-      if (open !== state.open) set({ open, refusal: null });
+      if (open !== state.open) set({ open, isPlaced: true, refusal: null });
+      else if (!state.isPlaced) set({ isPlaced: true });
+    },
+    /** The screen is left; coming back settles anew what opens. */
+    leave() {
+      set({ isPlaced: false });
     },
     showTerminal(task: string, id: string) {
       set({ shown: { ...state.shown, [task]: id } });
@@ -370,6 +384,11 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     /** Which of its task's terminals of one kind it is. */
     numberOf: (terminal: string): number => numbers.get(terminal) ?? 1,
     /** A task keeps its colour after its session has left Monitor's list. */
+    /** How the list last stood, for coming back before Monitor has read who waits. */
+    lastLook: () => lastLook,
+    keepLook(look: ListLook) {
+      lastLook = look;
+    },
     hueOf: (task: string): SessionHue => hues.get(task) ?? null,
     keepHue(task: string, hue: SessionHue) {
       hues.set(task, hue);
