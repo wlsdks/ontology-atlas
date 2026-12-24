@@ -335,6 +335,8 @@ export const TranscriptEntry = memo(function TranscriptEntry({
                 ? t('notice.turnFailed')
               : event.text === 'undo-not-ready'
                 ? t('notice.undoNotReady')
+              : event.text === 'unstated-change'
+                ? t('notice.unstatedChange')
               : event.text === 'replay-cut-short'
                 ? t('notice.replayCutShort')
                 : t(event.text === 'not-reopened' ? 'trouble.notReopened' : 'notice.gateOff')}
