@@ -3,7 +3,6 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { CHECK_CODES } from '../../../src/features/gray-area/model/check-failure';
 import { shippedRust, withoutComments } from '../../helpers/shipped-rust';
 
 /**
@@ -20,6 +19,13 @@ const TESTS = /#\[cfg\((?:all\()?test\b[^\]]*\]\s*(?:#\[[\s\S]*?\]\s*)*mod\b/;
 /** Said by the panel beside the picker that caused it, and never kept as the check's failure. */
 const SAID_BY_THE_PICKER = 'src/features/gray-area/model/check/use-gray-area-check.ts';
 
+/** The codes `check-failure.ts` has a sentence for: the keys of its `FAILURE_OF`. */
+function saidCodes(): string[] {
+  const source = readFileSync(path.join(process.cwd(), 'src/features/gray-area/model/check-failure.ts'), 'utf8');
+  const table = /const FAILURE_OF = \{([\s\S]*?)\} as const/.exec(source)?.[1] ?? '';
+  return [...table.matchAll(/^\s*'?([\w-]+)'?:/gm)].map(([, code]) => code!);
+}
+
 function mintedCodes(): Set<string> {
   const shipped = [...shippedRust()].filter(([file]) => MINTED_IN(file)).map(([, code]) => withoutComments(code).split(TESTS)[0]!);
   return new Set(shipped.flatMap((code) => [...code.matchAll(AS_FAILURE)].map(([, first, second]) => first ?? second!)));
@@ -31,7 +37,7 @@ describe('why a gray area check stopped', () => {
 
   it('has a sentence for every code the Rust mints, and none for a code it does not', () => {
     expect(minted.length, 'the scan found no code').toBeGreaterThan(20);
-    expect([...CHECK_CODES].sort(), 'name the code in `check-failure.ts` with a sentence that is true for it').toEqual(minted);
+    expect(saidCodes().sort(), 'name the code in `check-failure.ts` with a sentence that is true for it').toEqual(minted);
   });
 
   it('sees a code minted in each form the Rust writes one', () => {

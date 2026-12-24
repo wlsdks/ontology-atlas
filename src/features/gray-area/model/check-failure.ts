@@ -34,8 +34,6 @@ const FAILURE_OF = {
   reader_boundary_unavailable: 'program',
 } as const;
 
-export const CHECK_CODES: readonly string[] = Object.keys(FAILURE_OF);
-
 /** Which sentence says why a check gave no answer. `unknown` claims nothing about any folder. */
 export type CheckFailure = 'documents' | 'unknown' | (typeof FAILURE_OF)[keyof typeof FAILURE_OF];
 
