@@ -535,6 +535,7 @@
       "limit": "{count} terminals are open, the most Atlas holds. End one to start another.",
       "timedOut": "The folder was not ready within 2 minutes, so Atlas stopped. Your text is still here.",
       "stopped": "You ended this while it was starting. Your text is still here.",
+      "repositoryBusy": "Another change of this repository was still going on after 30 seconds, so nothing was made. Your text is still here.",
       "folderGone": "The folder of this task is gone. Take it off the list and start a new task.",
       "busy": "The folder or Claude Code is still being prepared. Try again in a moment.",
       "agentRuns": "Claude Code already runs in another terminal of this task. Go on in that tab.",

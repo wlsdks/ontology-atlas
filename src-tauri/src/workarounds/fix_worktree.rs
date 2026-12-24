@@ -198,17 +198,43 @@ impl Made<'_> {
         }
     }
 
-    /// Nobody wrote in it, so it goes with all it holds.
+    /// Others may have worked in it while the files were written. With a commit or a change of
+    /// theirs it stays, as a start that stopped: the list says what it holds and offers to delete it.
     pub(crate) fn take_back(&self, turn: &Turn) {
-        let path = self.worktree.to_string_lossy();
-        let removal = ["worktree", "remove", "--force", &path];
-        let _ = git(&self.repo_root, LocalRun::Write(turn), &removal);
-        let deletion = ["branch", "-D", &self.branch];
-        let _ = git(&self.repo_root, LocalRun::Write(turn), &deletion);
+        if !self.goes_without_loss(turn) {
+            return;
+        }
+        let reference = format!("refs/heads/{}", self.branch);
+        let deletion = ["update-ref", "-d", &reference, &self.base_commit];
+        if git(&self.repo_root, LocalRun::Write(turn), &deletion).is_ok_and(|run| run.ok) {
+            unmark(turn, &self.repo_root, &self.branch);
+        }
         if let Some(folder) = self.worktree.parent() {
             remove_empty(folder);
         }
         self.under_way.starts.forget(&self.branch);
+    }
+
+    /// Removes the worktree when nothing is lost by it; Git refuses one with a change in it.
+    fn goes_without_loss(&self, turn: &Turn) -> bool {
+        let tip = head_commit(&self.worktree);
+        if tip.as_ref() != Ok(&self.base_commit) {
+            return false;
+        }
+        let path = self.worktree.to_string_lossy();
+        // Without its files, every one of them counts as a change.
+        let removal: &[&str] = if self.holds_no_file() {
+            &["worktree", "remove", "--force", &path]
+        } else {
+            &["worktree", "remove", &path]
+        };
+        git(&self.repo_root, LocalRun::Write(turn), removal).is_ok_and(|run| run.ok)
+    }
+
+    fn holds_no_file(&self) -> bool {
+        fs::read_dir(&self.worktree).is_ok_and(|mut inside| {
+            inside.all(|entry| entry.is_ok_and(|entry| entry.file_name() == ".git"))
+        })
     }
 }
 

@@ -403,7 +403,9 @@ fn a_hostile_repo_hook_does_not_run_on_a_non_commit_verb() {
     fs::remove_file(&marker).unwrap();
 
     fs::write(repo.join("note.md"), b"# three\n").unwrap();
-    let _ = run_git(&repo, &["checkout", "--", "note.md"]);
+    let checkout = run_git_write(&a_turn(), &repo, &["checkout", "--", "note.md"]).unwrap();
+    assert!(checkout.success, "{}", checkout.stderr);
+    assert_eq!(fs::read(repo.join("note.md")).unwrap(), b"# one\n");
     assert!(
         !marker.exists(),
         "a repo hook must not run on a non-commit verb (hooks are off for all but commit)"
