@@ -225,7 +225,7 @@ Website: none. Windows and Linux: `macOnly`, with the list and the three views a
 | Setup hook failed | `fail.setup`; the agent starts all the same | read the lines |
 | Claude Code or shell missing | `fail.agent`, `fail.shell`; the folder stays | `again` |
 | Twelve terminals open | `fail.limit` | end one |
-| Quit with terminals open | `quit.*`; Return keeps working (`leaveQuestion.keepWorking`) | stay or quit |
+| Quit with terminals open | `leaveQuestion.{terminals,chats,staysOnDisk}`; Return keeps working (`leaveQuestion.keepWorking`) | stay or quit |
 
 ## Copy
 
@@ -251,7 +251,7 @@ follows at once (3b), since a person judges a look on their own work, not in a t
 | 2b Work screen | One list; a task's terminals in the middle | Criterion 3. Half a typed line is the same after Map and back. Each door to Sessions opens the list, and `?view=worktrees` opens Worktrees. A planted `git push` wait and a planted command wait each show the question Monitor shows today, with the command and Answer, all whole at 1040 × 720 |
 | 2c Box, End, Quit | A task starts and ends without leaving Atlas | Enter that finishes a syllable does not start. The branch shown is the branch made. End while a program runs asks, and leaves folder and branch. Quit names the right count; afterwards no listed program runs |
 | 3 Coming back, and the rail | After a restart one press goes on | Criterion 4. From a planted two-sentence message with a token in it, the kept line holds only the first sentence, 80 characters at most, the token masked, and no session name |
-| 3b The terminal's look | The person changes how their terminal looks while it runs | While a program prints, each choice shows in every open terminal within 100 ms, the program goes on, and a half-typed line is the same. Arrows, Enter and Escape in the chooser send the program no byte. Escape, and leaving the screen, put back theme, font and size; Use this keeps them after a restart. Outside Work the rail and title bar have today's colours. The widget's colour test passes on all five; Claude Code's own colours are not tested. With a wait arriving while the list is covered, Needs you counts it. In 10 seconds at rest nothing is redrawn |
+| 3b The terminal's look | The person changes how their terminal looks while it runs; each theme brings its own `--color-frame` value | While a program prints, each choice shows in every open terminal within 100 ms, the program goes on, and a half-typed line is the same. Arrows, Enter and Escape in the chooser send the program no byte. Escape, and leaving the screen, put back theme, font and size; Use this keeps them after a restart. Outside Work the rail and title bar have today's colours. The widget's colour test passes on all five; Claude Code's own colours are not tested. With a wait arriving while the list is covered, Needs you counts it. In 10 seconds at rest nothing is redrawn |
 | 4a What it touches | The person sees what they asked beside where it went | Planted files in a cited, a one-concept, a two-concept and an unknown folder each stand in their own kind of row. With 0, 1, 16, 17, 66 and 300 files, rows shown plus `pane.rest` add up to the total in every column, and the newest file is in view. While a planted agent changes files until a small place is the largest, no row changes its place; after the task is chosen again the largest is first. A hidden deleted file is counted. A request equal to the name shows once. |
 | 4b Changed lines | The person reads a change without leaving the task | A changed, a new, a deleted and a committed file each show the lines Git shows from the commit the branch began at. A half-typed line and its cursor are the same after the tab closes, and after Back. A planted secret-named file is not read |
 | 4c The map behind the box | Before starting, the person sees who is already there | A running task's concepts carry its colour, an ended one's do not; one whose files have no concept is counted; with no running task on a concept, or no map, no map is drawn. The running task's name stands once in each part of the map it changes |
@@ -363,3 +363,10 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
   slice 3b was added. Counts from the owner's own sessions are now in words, because this repository is public.
 - 2026-12-24: slice 3b got its content from the designer's value sheet. Nothing is added to Claude Code's start line, since on
   Auto it follows the terminal's ground, so no question about its colours goes to the owner.
+- 2026-12-25: slice 2c is built. Quitting asks once for terminals, running chats and unsent words together, so its copy lives
+  in `leaveQuestion`. The Dock's Quit, logging out, a restart of the Mac and a forced quit reach no question. A row says
+  `starting` until Claude Code lists the conversation, and to look at the terminal after 12 seconds, since a folder's trust
+  question is not work. Closing a plain terminal asks unless only its shell runs. A row taken off the list can be put back for
+  ten seconds.
+- 2026-12-25: the owner could not tell the screen's parts apart. The list, the task's head and the strips now stand on
+  `--color-frame`, lighter than the terminal. The value fits Graphite only, so in slice 3b each theme needs its own.

@@ -8,6 +8,15 @@ const TAIL_FOLDERS = 2;
 /** `/Users/me/dev/atlas` → `~/dev/atlas`: the home folder said as a shell says it. */
 export const homeShort = (path: string): string => path.replace(HOME, '~');
 
+/** A path said whole, home as `~`. A line ends only after a slash; a name longer than the line is the one thing that breaks. */
+export function WholePath({ path }: { path: string }) {
+  return (
+    <span className="font-mono" title={path}>
+      {homeShort(path).split(/(?<=\/)/).map((part, index) => <span key={index} className="inline-block max-w-full break-words">{part}</span>)}
+    </span>
+  );
+}
+
 /**
  * A folder in mono, home as `~`, giving way in its middle so its last two folders, the part that
  * tells two worktrees apart, stay whole. The full path is its title.
