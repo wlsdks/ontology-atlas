@@ -6,8 +6,8 @@ use serde_json::json;
 use super::super::asked_page_tests::{Page, with_record};
 use super::*;
 use crate::llm_audit::{
-    AuditDraft, AuditEnd, AuditOutcome, AuditPurpose, AuditReservation, AuditScope, START_WAIT, audit_log_path, record_end,
-    reserve,
+    AuditDraft, AuditEnd, AuditOutcome, AuditPurpose, AuditReservation, AuditScope, START_WAIT,
+    audit_log_path, record_end, reserve,
 };
 use crate::test_folder::TestFolder;
 use crate::vault::grants::EnforcedScope;

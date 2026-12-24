@@ -1062,7 +1062,8 @@ export async function installDesktopRailRuntime(
 
       const answer = (command: string, args: Record<string, unknown>): Promise<unknown> | null => {
         if (Object.hasOwn(operations, command)) {
-          return (operations as Record<string, (input: unknown) => Promise<object>>)[command]!(args)
+          const answerOf = (operations as Record<string, (input: unknown) => object | Promise<object>>)[command]!;
+          return Promise.resolve(answerOf(args))
             .then((said) => ("refused" in said ? Promise.reject(said.refused) : slow(said)));
         }
         /** The folder a command works in; `null` when it names one that is not served (strict mode). */
