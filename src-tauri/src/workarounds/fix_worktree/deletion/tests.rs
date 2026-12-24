@@ -1,14 +1,13 @@
 //! The act as the page asks for it, on real repositories.
 
 use std::sync::Mutex;
-use std::time::Duration;
 
 use act_door::{Catalogue, CatalogueBuilder, Dispatched, Door, Turns};
 use serde_json::{Value, json};
 use tokio::runtime::{Builder, Runtime};
 use workaround_count::{FixStarted, FixState};
 
-use super::super::tests::{FOLDER, SHAPE, Scene, turn_in};
+use super::super::tests::{FOLDER, SHAPE, Scene};
 use super::*;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
@@ -448,8 +447,14 @@ fn a_folder_that_went_half_way_says_so_keeps_its_branch_and_can_be_asked_again()
 
     let fix = Fix::started();
     fix.commit("a.ts", "fixed\n");
-    fix.write("notes/shut/held.md", "mine\n");
-    let shut = fix.worktree.join("notes/shut");
+    // The last folder the disk names, so whatever goes in that order has gone before it.
+    for n in 0..200 {
+        fix.write(&format!("shut-{n}/held.md"), "mine\n");
+    }
+    let entries = fs::read_dir(&fix.worktree).unwrap();
+    let folders = entries.map(|entry| entry.unwrap().path());
+    let is_shut = |path: &PathBuf| path.to_string_lossy().contains("/shut-");
+    let shut = folders.filter(is_shut).last().unwrap();
     let mode = |mode| fs::set_permissions(&shut, fs::Permissions::from_mode(mode)).unwrap();
     mode(0o500);
     assert_eq!(fix.pressed(&fix.offer()), "fix-worktree-partly-deleted");
@@ -472,7 +477,10 @@ fn a_branch_git_would_not_delete_is_said_to_stand() {
 #[cfg(unix)]
 #[test]
 fn a_git_that_stopped_is_told_by_what_is_there_and_unknown_only_when_nobody_can_say() {
+    use std::time::Duration;
+
     use crate::test_git::stand_in;
+    use crate::workarounds::fix_worktree::tests::turn_in;
 
     let fix = Fix::started();
     let place = FixPlace {

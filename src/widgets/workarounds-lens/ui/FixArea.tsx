@@ -1,19 +1,26 @@
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
+import type { FixDeletion, FixDeletionsShown } from '@/features/workarounds-fix';
+import type { FixWorktreeLoss } from '@/shared/contract/workarounds';
 import { nativeErrorMessage, parseNativeError } from '@/shared/lib/desktop-shell/native-error';
+import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { isSettingsRefusal } from '@/shared/lib/git/settings-refusal';
 import type { FixRecord, FixVerdict, PlaceId, WorkaroundFinding, WorkaroundPlace, WorkaroundShape } from '@/shared/lib/workarounds';
 import { Button, controlClass } from '@/shared/ui';
 
-import { type FixState, verdictOf } from '../model/lens-model';
+import { type FixRunView, type FixState, verdictOf } from '../model/lens-model';
 
 export interface FixAreaActions {
   onFix: (placeId: PlaceId, shape: WorkaroundShape) => void;
   onSendBack: (fixId: string, sentence: string) => void;
-  /** Deletes the fix's worktree and branch, after the confirmation. */
-  onDiscard: (fixId: string) => void;
-  onRemove: (fixId: string) => void;
+  /** What the deletion of each fix came to, by its id. */
+  deletions: FixDeletionsShown;
+  /** Asks before the fix's worktree and branch are deleted. */
+  onAskToDelete: (fixId: string) => void;
+  /** The question's yes, and its no. */
+  onDelete: (fixId: string) => void;
+  onKeep: (fixId: string) => void;
   /** Stops a running fix: a run without it would have no exit. */
   onStop: (fixId: string) => void;
   onSetUpAgent?: () => void;
@@ -52,7 +59,6 @@ export function FixArea({
   actions: FixAreaActions;
 }) {
   const t = useTranslations('topology.workarounds');
-  const tFailure = useTranslations('failures');
   const shapeLabel = useShapeLabel();
   const press = <FixPress placeId={placeId} target={target} agentReady={agentReady} agent={agent} actions={actions} />;
 
@@ -62,11 +68,21 @@ export function FixArea({
   const fixId = state.kind === 'run' ? state.run.branch : state.fix.fixId;
   const branch = state.kind === 'run' ? state.run.branch : state.fix.branch;
   const worktree = fix?.worktree ?? '';
+  const deletion = actions.deletions[fixId];
   const seeChange = actions.onSeeChange ? (
     <button type="button" className={actionClass(false)} onClick={() => actions.onSeeChange?.(fixId)}>
       {t('result.seeChange')}
     </button>
   ) : null;
+
+  const hasFailedToStart = state.kind === 'run' && state.run.phase === 'startFailed';
+  if (deletion?.step === 'deleting' && !hasFailedToStart) {
+    return (
+      <Block testId="workarounds-fix-deleting">
+        <Line>{t('result.deleting')}</Line>
+      </Block>
+    );
+  }
 
   if (state.kind === 'run') {
     const { run } = state;
@@ -97,44 +113,35 @@ export function FixArea({
           <Line>{t('result.stopped', { branch: run.branch })}</Line>
           <Actions>
             {seeChange}
-            <Discard fixId={fixId} worktree={worktree} branch={branch} onDiscard={actions.onDiscard} />
+            <Delete fixId={fixId} branch={branch} label={t('result.discard')} actions={actions} />
           </Actions>
         </Block>
       );
     }
     if (run.phase === 'startFailed') {
-      const refusal = parseNativeError(run.reason ?? '');
       return (
-        <Block testId="workarounds-run-start-failed">
-          <Line>
-            {isSettingsRefusal(refusal.code)
-              ? nativeErrorMessage(run.reason, tFailure)
-              : t('result.startFailed', { agent: run.agent, reason: run.reason ?? '' })}
-          </Line>
-          <Actions>
-            {agentReady && target ? (
-              <button type="button" className={actionClass(true)} onClick={() => actions.onFix(placeId, target.shape)}>
-                {t('fix')}
-              </button>
-            ) : null}
-            {actions.onOpenAgents ? (
-              <button type="button" className={actionClass(false)} onClick={actions.onOpenAgents}>
-                {t('result.openAgents')}
-              </button>
-            ) : null}
-          </Actions>
-        </Block>
+        <StartFailed run={run} deletion={deletion} actions={actions}>
+          {agentReady && target ? (
+            <button type="button" className={actionClass(true)} onClick={() => actions.onFix(placeId, target.shape)}>
+              {t('fix')}
+            </button>
+          ) : null}
+        </StartFailed>
       );
     }
   }
 
-  if (fix?.state === 'merged') return <Merged fix={fix} onRemove={actions.onRemove} />;
+  if (fix?.state === 'merged') return <Merged fix={fix} actions={actions} />;
   const verdict = verdictOf(state);
   if (fix?.state === 'worktreeGone' || verdict?.kind === 'worktreeGone') {
     return (
       <Block testId="workarounds-result-worktree-gone">
         <Line>
-          <WithPath text={t('result.worktreeGone', { path: worktree, branch })} path={worktree} shown={folderName(worktree)} />
+          {deletion?.step === 'branchKept' ? (
+            t('result.branchKept', { branch })
+          ) : (
+            <WithPath text={t('result.worktreeGone', { path: worktree, branch })} path={worktree} shown={folderName(worktree)} />
+          )}
         </Line>
         {press}
       </Block>
@@ -158,7 +165,7 @@ export function FixArea({
   const agentName = state.kind === 'run' ? state.run.agent : (agent?.name ?? null);
   return (
     <>
-      <Verdict verdict={verdict} fixId={fixId} branch={branch} worktree={worktree} agentName={agentName} seeChange={seeChange} actions={actions} />
+      <Verdict verdict={verdict} fixId={fixId} branch={branch} agentName={agentName} seeChange={seeChange} actions={actions} />
       {state.kind === 'run' ? <LeftOut paths={state.run.leftOut} /> : null}
     </>
   );
@@ -222,7 +229,6 @@ function Verdict({
   verdict,
   fixId,
   branch,
-  worktree,
   agentName,
   seeChange,
   actions,
@@ -230,14 +236,13 @@ function Verdict({
   verdict: FixVerdict;
   fixId: string;
   branch: string;
-  worktree: string;
   agentName: string | null;
   seeChange: ReactNode;
   actions: FixAreaActions;
 }) {
   const t = useTranslations('topology.workarounds');
   const shapeLabel = useShapeLabel();
-  const discard = <Discard fixId={fixId} worktree={worktree} branch={branch} onDiscard={actions.onDiscard} />;
+  const discard = <Delete fixId={fixId} branch={branch} label={t('result.discard')} actions={actions} />;
 
   if (verdict.kind === 'fixed') {
     return (
@@ -316,57 +321,140 @@ function BeforeAfter({ before, after }: { before: number; after: number }) {
   );
 }
 
-function Merged({ fix, onRemove }: { fix: FixRecord; onRemove: (fixId: string) => void }) {
+function Merged({ fix, actions }: { fix: FixRecord; actions: FixAreaActions }) {
   const t = useTranslations('topology.workarounds');
-  const [asking, setAsking] = useState(false);
   const fewer = fix.verdict?.kind === 'fixed' ? fix.verdict.before - fix.verdict.after : null;
   return (
     <Block testId="workarounds-result-merged">
       {fewer !== null ? <Line>{t('result.merged', { count: fewer })}</Line> : null}
-      {asking ? (
-        <Confirm
-          message={<WithPath text={t('result.removeConfirm', { path: fix.worktree })} path={fix.worktree} />}
-          yes={t('result.removeWorktree')}
-          onYes={() => onRemove(fix.fixId)}
-          onNo={() => setAsking(false)}
-        />
-      ) : (
-        <Actions>
-          <button type="button" className={actionClass(false)} onClick={() => setAsking(true)}>
-            {t('result.removeWorktree')}
-          </button>
-        </Actions>
-      )}
+      <Actions>
+        <Delete fixId={fix.fixId} branch={fix.branch} label={t('result.removeWorktree')} actions={actions} />
+      </Actions>
     </Block>
   );
 }
 
-function Discard({ fixId, worktree, branch, onDiscard }: { fixId: string; worktree: string; branch: string; onDiscard: (fixId: string) => void }) {
+/** Why no agent works, and what became of the worktree made for it. `children` starts another fix. */
+function StartFailed({ run, deletion, actions, children }: { run: FixRunView; deletion: FixDeletion | undefined; actions: FixAreaActions; children: ReactNode }) {
   const t = useTranslations('topology.workarounds');
-  const [asking, setAsking] = useState(false);
-  if (asking) {
+  const tFailure = useTranslations('failures');
+  const sentenceOf = useFailureLookup();
+  const refusal = parseNativeError(run.reason ?? '');
+  const isDeleted = deletion?.step === 'deleted' || deletion?.step === 'branchKept';
+  const stands = run.branch !== '' && !isDeleted;
+  const why = run.reason === undefined ? undefined : sentenceOf(run.reason);
+  return (
+    <Block testId="workarounds-run-start-failed">
+      {run.branch !== '' ? (
+        <>
+          <Line>{t('result.agentExited', { agent: run.agent })}</Line>
+          {deletion === undefined || deletion.step === 'looking' || deletion.step === 'deleting' ? <Line>{t('result.deleting')}</Line> : null}
+          {deletion?.step === 'deleted' ? <Line>{t('result.emptyDeleted')}</Line> : null}
+          {deletion?.step === 'branchKept' ? <Line>{t('result.branchKept', { branch: run.branch })}</Line> : null}
+          {deletion?.step === 'holdsWork' ? (
+            <Line>
+              <WithPath text={t('result.worktreeStays', { path: deletion.loss.worktree })} path={deletion.loss.worktree} shown={folderName(deletion.loss.worktree)} />
+            </Line>
+          ) : null}
+        </>
+      ) : isSettingsRefusal(refusal.code) ? (
+        <Line>{nativeErrorMessage(run.reason, tFailure)}</Line>
+      ) : (
+        <>
+          <Line>{t('result.startFailed', { agent: run.agent })}</Line>
+          {why ? <Quiet>{why}</Quiet> : null}
+        </>
+      )}
+      <Actions>
+        {stands ? null : children}
+        {stands && deletion && deletion.step !== 'deleting' && deletion.step !== 'looking' ? (
+          <Delete fixId={run.branch} branch={run.branch} label={t('result.discard')} actions={actions} />
+        ) : null}
+        {actions.onOpenAgents ? (
+          <button type="button" className={actionClass(false)} onClick={actions.onOpenAgents}>
+            {t('result.openAgents')}
+          </button>
+        ) : null}
+      </Actions>
+    </Block>
+  );
+}
+
+/** The press that deletes a fix's worktree and branch, its question, and why the last one did not. */
+function Delete({ fixId, branch, label, actions }: { fixId: string; branch: string; label: string; actions: FixAreaActions }) {
+  const t = useTranslations('topology.workarounds');
+  const sentenceOf = useFailureLookup();
+  const deletion = actions.deletions[fixId];
+  if (deletion?.step === 'asking') {
+    const { loss } = deletion;
     return (
       <Confirm
-        message={<WithPath text={t('result.discardConfirm', { path: worktree, branch })} path={worktree} />}
+        message={<WithPath text={t('result.discardConfirm', { path: loss.worktree, branch })} path={loss.worktree} />}
         yes={t('result.discardYes')}
-        onYes={() => onDiscard(fixId)}
-        onNo={() => setAsking(false)}
-      />
+        onYes={() => actions.onDelete(fixId)}
+        onNo={() => actions.onKeep(fixId)}
+      >
+        <Loss loss={loss} />
+      </Confirm>
     );
   }
+  const isLooking = deletion?.step === 'looking';
+  const said =
+    deletion?.step === 'refused' ? (sentenceOf(deletion.code) ?? t('result.notDeleted')) : deletion?.step === 'unknown' ? t('result.deletionUnknown', { branch }) : null;
   return (
-    <button type="button" data-testid="workarounds-discard" className={actionClass(false)} onClick={() => setAsking(true)}>
-      {t('result.discard')}
-    </button>
+    <>
+      {said ? (
+        <p role="status" data-testid="workarounds-not-deleted" className="basis-full text-label leading-label text-[color:var(--map-panel-text-secondary)]">
+          {said}
+        </p>
+      ) : null}
+      <button type="button" data-testid="workarounds-discard" className={actionClass(false)} disabled={isLooking} onClick={() => actions.onAskToDelete(fixId)}>
+        {isLooking ? t('result.looking') : label}
+      </button>
+    </>
+  );
+}
+
+/** All that goes with the worktree and stands nowhere else, by name. */
+function Loss({ loss }: { loss: FixWorktreeLoss }) {
+  const t = useTranslations('topology.workarounds');
+  const files = [
+    { of: 'uncommitted', ...loss.uncommitted },
+    { of: 'leftOut', ...loss.leftOut },
+    { of: 'ignored', ...loss.ignored },
+  ] as const;
+  const parts = [
+    { of: 'commits' as const, more: loss.moreCommits, names: loss.commits.map(({ sha, subject }) => ({ id: sha, text: `${sha.slice(0, 7)} ${subject}` })) },
+    ...files.map(({ of, paths, more }) => ({ of, more, names: paths.map((path) => ({ id: path, text: path })) })),
+  ].filter(({ names }) => names.length > 0);
+  if (parts.length === 0) return <p className="text-label leading-label text-[color:var(--map-panel-text-secondary)]">{t('result.nothingLost')}</p>;
+  return (
+    // Focusable, so the keyboard can scroll a long list.
+    <div tabIndex={0} role="group" aria-label={t('result.lost')} data-testid="workarounds-loss" className="flex max-h-60 flex-col gap-2 overflow-y-auto">
+      {parts.map(({ of, names, more }) => (
+        <div key={of} className="flex flex-col gap-1">
+          <p className="text-label leading-label text-[color:var(--map-panel-text-primary)]">{t(`result.loss.${of}`, { count: names.length + more })}</p>
+          <ul className="flex flex-col gap-0.5">
+            {names.map(({ id, text }) => (
+              <li key={id} className="font-mono text-caption text-[color:var(--map-panel-text-secondary)] [font-variant-ligatures:none] [overflow-wrap:anywhere]">
+                {text}
+              </li>
+            ))}
+          </ul>
+          {more > 0 ? <Quiet>{t('result.lossMore', { count: more })}</Quiet> : null}
+        </div>
+      ))}
+    </div>
   );
 }
 
 /** The confirmation a deleting press asks inside the panel, as the concept panel's delete does. */
-function Confirm({ message, yes, onYes, onNo }: { message: ReactNode; yes: string; onYes: () => void; onNo: () => void }) {
+function Confirm({ message, yes, onYes, onNo, children }: { message: ReactNode; yes: string; onYes: () => void; onNo: () => void; children: ReactNode }) {
   const tEdit = useTranslations('conceptPanel.edit');
   return (
     <div role="group" aria-label={yes} className="flex basis-full flex-col gap-2 rounded-[var(--chrome-radius-inner)] border border-[color:var(--map-panel-divider)] p-3">
       <p className="text-label leading-label text-[color:var(--map-panel-text-secondary)]">{message}</p>
+      {children}
       <div className="flex justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={onNo} autoFocus>
           {tEdit('cancel')}

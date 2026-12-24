@@ -8,7 +8,6 @@ use atlas_contract::{Budget, Halt};
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::holdings::Holdings;
-use super::names;
 use super::repository::{atlas_branches, common_dir, recorded_admin, remove_check_worktrees};
 use super::{FixStarts, end_fix_conversations, fixes_root, group_of};
 use crate::git::{Changed, changed};
@@ -81,10 +80,8 @@ impl Performs<FixWorktreeDelete> for Fixes {
 
     fn offer(&self, input: FixWorktreeDeleteInput, _: &Budget) -> OfferOf<FixWorktreeDelete, Self> {
         let branch = input.branch.as_str().to_string();
-        let repo_root = Some(&branch)
-            .filter(|branch| names::is_fix_branch(branch))
-            .and_then(|branch| self.0.starts().repository_of(branch))
-            .ok_or(Halt::Refused(FixDeleteFailure::NotAFix))?;
+        let repo_root = self.0.starts().repository_of(&branch);
+        let repo_root = repo_root.ok_or(Halt::Refused(FixDeleteFailure::NotAFix))?;
         let root = self
             .0
             .root()

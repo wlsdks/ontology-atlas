@@ -10,8 +10,6 @@ import { armMapLayoutMorph } from '@/shared/lib/map-canvas/map-layout-morph-stor
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { useMapView, writeMapView } from '@/shared/lib/preferences/map-view-preferences';
 import {
-  discardWorkaroundFix,
-  removeWorkaroundFixWorktree,
   workaroundMapFolderBrief,
   type PlaceId,
   type WorkaroundWeek,
@@ -103,7 +101,7 @@ export function useWorkaroundsLens({
   const offered = vaultRoot !== null && count.failed === null;
   const open = routeLens === 'workarounds' && vaultRoot !== null;
   const { fixes, reload: reloadFixes } = useWorkaroundFixes(vaultRoot, open || report !== null);
-  const fixLoop = useWorkaroundsFixLoop({ agent: agentLabel, fixes, onFixesChanged: reloadFixes });
+  const fixLoop = useWorkaroundsFixLoop({ agent: agentLabel, fixes, onFixesChanged: reloadFixes, onWorktreeGone: recount });
   const view = useMapView();
   const [selectedPlaceId, setSelectedPlaceId] = useState<PlaceId | null>(null);
   const [shownWeek, setShownWeek] = useState<WorkaroundWeek | null>(null);
@@ -209,23 +207,6 @@ export function useWorkaroundsLens({
   const counting = progress === null ? (report === null && count.failed === null && vaultRoot !== null ? { week: 1 } : null) : { week: progress.kind === 'week' ? progress.index : 1 };
   const chip = vaultRoot === null ? null : chipOf(report, counting, fixes);
 
-  /** A fix's worktree went: Git lists the fixes again and the count follows the checkout. */
-  const settle = useCallback(
-    (change: Promise<void>) => {
-      change.then(
-        () => {
-          reloadFixes();
-          recount();
-        },
-        (error: unknown) => {
-          reloadFixes();
-          onFailed(error);
-        },
-      );
-    },
-    [onFailed, recount, reloadFixes],
-  );
-
   const lensProps: WorkaroundsLensProps | null =
     open && vaultRoot !== null
       ? {
@@ -253,14 +234,10 @@ export function useWorkaroundsLens({
             fixLoop.show(fixId);
             openDock();
           },
-          onDiscard: (fixId) => {
-            fixLoop.forget(fixId);
-            settle(discardWorkaroundFix(fixId));
-          },
-          onRemove: (fixId) => {
-            fixLoop.forget(fixId);
-            settle(removeWorkaroundFixWorktree(fixId));
-          },
+          deletions: fixLoop.deletions,
+          onAskToDelete: fixLoop.onAskToDelete,
+          onDelete: fixLoop.onDelete,
+          onKeep: fixLoop.onKeep,
           onSetUpAgent: () => void navigate(AGENTS_CHAT_ADDRESS),
           onOpenAgents: () => void navigate(AGENTS_CHAT_ADDRESS),
         }

@@ -28,7 +28,8 @@ pub(crate) fn changed<Now>(cwd: &Path, args: &[&str], now: impl FnOnce() -> Now)
     }
 }
 
-#[cfg(test)]
+// The stand-in is a shell script.
+#[cfg(all(test, unix))]
 mod tests {
     use std::fs;
     use std::time::Duration;
