@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { connectorProblems, type ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 import type { ConnectorWriteResult } from '@/shared/lib/connectors/connector-store';
+import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { Chip } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 
@@ -45,7 +46,7 @@ export function NameField({ connector, siblings, isAskedFor, onRename, testIdPre
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.nativeEvent.isComposing) save();
+            if (event.key === 'Enter' && !isImeComposing(event)) save();
           }}
           data-testid={`${testIdPrefix}-item-name`}
           className="w-full"
