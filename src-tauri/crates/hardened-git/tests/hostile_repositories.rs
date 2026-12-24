@@ -215,6 +215,47 @@ mod executing_config {
         }
     }
 
+    /// A `git` that prints nothing and ends well has not said that the config names no program.
+    #[test]
+    fn an_empty_answer_about_the_config_is_not_remembered_as_nothing_found() {
+        let base = TempDir::new("empty-answer");
+        let folder = base.join("bin");
+        std::fs::create_dir(&folder).expect("bin");
+        let empty = base.join("empty");
+        let body = format!(
+            "[ -e '{}' ] && case \" $* \" in *' --get-regexp '*) exit 0 ;; esac\nexec '{}/git' \"$@\"",
+            empty.display(),
+            plain_git(base.path(), &["--exec-path"]).trim(),
+        );
+        support::write_stand_in(&folder.join("git"), &body);
+        let mut environment = isolated_environment();
+        environment.retain(|(name, _)| name != "PATH");
+        environment.push(("PATH".into(), folder.into()));
+
+        let marker = base.join("ran");
+        let repo = new_repository(&base, "repo");
+        std::fs::write(repo.join(".gitattributes"), "*.md filter=evil\n").expect("attributes");
+        commit_note(&repo);
+        let filter = format!("/usr/bin/touch {}; /bin/cat", marker.display());
+        plain_git(&repo, &["config", "filter.evil.clean", &filter]);
+        std::fs::write(repo.join("note.md"), "# two\n").expect("changed note");
+        let status = || {
+            let args = ["status".to_string(), "--porcelain".to_string()];
+            let mut invocation = GitInvocation::new(&repo, &args);
+            invocation.environment = Some(environment.clone());
+            run_git(invocation)
+        };
+
+        std::fs::write(&empty, "").expect("empty answers");
+        drop(status());
+        std::fs::remove_file(&empty).expect("whole answers");
+        let _ = std::fs::remove_file(&marker);
+        assert!(status().expect("runs").success());
+        assert!(!marker.exists(), "the filter was not turned off");
+        plain_git_lenient(&repo, &["status", "--porcelain"]);
+        assert!(marker.exists(), "git runs the filter");
+    }
+
     /// A repository whose local config binds a clean filter to `*.md`: every `git` that stages a
     /// matching file runs the filter command.
     fn clean_filter_repository(base: &TempDir, marker: &Path) -> std::path::PathBuf {
