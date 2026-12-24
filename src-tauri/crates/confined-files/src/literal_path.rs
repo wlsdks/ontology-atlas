@@ -33,7 +33,7 @@ pub(crate) fn literal_path(path: &Path) -> Cow<'_, Path> {
 /// `path` spelled with `\\?\` whatever its parts, for the root of a walk: every folder below it is
 /// then listed by its own name, a folder called `aux` or `notes.` too. [`plain_path`] gives a found
 /// path the spelling the rest of the server keeps. `path` itself elsewhere.
-pub(crate) fn verbatim_path(path: &Path) -> Cow<'_, Path> {
+pub fn verbatim_path(path: &Path) -> Cow<'_, Path> {
     #[cfg(windows)]
     {
         windows_spelling(path, Respell::Always).map_or(Cow::Borrowed(path), Cow::Owned)

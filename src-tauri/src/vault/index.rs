@@ -822,7 +822,7 @@ fn forget_folder(
         return Err(not_deleted(why));
     }
     super::last_place::forget(&root);
-    delete_indexes(Some(&root))
+    delete_indexes(Some(&crate::verbatim::as_once_canonical(&root)))
 }
 
 /// The Improve history first: it is refused, with nothing deleted, while the file that says whose a
@@ -1126,6 +1126,19 @@ mod tests {
         for unlisted in [&other, &stray] {
             let _ = vault_index::delete(Some(unlisted));
         }
+    }
+
+    /// On Windows the list spells a folder plainly and the index, the undo store and the last place
+    /// spell it `\\?\`: a removal goes from the first to the second, for a folder that is gone too.
+    #[test]
+    fn a_folder_that_is_gone_is_named_as_when_it_was_there() {
+        let vault = temp_vault("forget-named");
+        let named = crate::verbatim::canonicalize(&*vault).unwrap();
+        let as_named_now =
+            || crate::verbatim::as_once_canonical(&crate::vault::grants::place_of(&named));
+        assert_eq!(as_named_now(), named);
+        std::fs::remove_dir_all(&*vault).unwrap();
+        assert_eq!(as_named_now(), named);
     }
 
     #[test]
