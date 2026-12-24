@@ -224,7 +224,8 @@ pub(super) fn reserve_query(
         embed: None,
         download: None,
     };
-    llm_audit::reserve(vault_dir, draft(source, &line), wait).map_err(blocked)
+    llm_audit::reserve(vault_dir, draft(source, &line), wait)
+        .map_err(|error| EmbedError::AuditBlocked(format!("{AUDIT_BLOCKED_PREFIX}{error}")))
 }
 
 pub(super) fn finish_query(
