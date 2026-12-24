@@ -3,5 +3,6 @@
   "includes": "涵盖",
   "excludes": "不涵盖",
   "evidence": "依据",
-  "uncertainty": "尚未确认"
+  "uncertainty": "尚未确认",
+  "openQuestions": "未解决的问题"
 }

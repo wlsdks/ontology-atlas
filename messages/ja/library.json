@@ -889,10 +889,10 @@
         "mixed": "この回答は今の資料と違うかもしれません"
       },
       "moved": {
-        "missing": "なくなった資料: {names}",
-        "changed": "変わった資料: {names}",
-        "arrived": "新しい資料: {names}",
-        "pages": "書き直したWikiページ: {names}"
+        "missing": "なくなった資料：{names}",
+        "changed": "変わった資料：{names}",
+        "arrived": "新しい資料：{names}",
+        "pages": "書き直したWikiページ：{names}"
       },
       "names": "{names}、他{count, number}件",
       "writing": {

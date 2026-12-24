@@ -12,7 +12,7 @@
   "discardAndRestart": "破棄して再起動",
   "quitBodyDrafts": "保存も送信もしていない文章があり、終了すると失われます。文書エディタで書いていた文章は下書きとして残ります。",
   "restartBodyDrafts": "保存も送信もしていない文章があり、再起動すると失われます。文書エディタで書いていた文章は下書きとして残ります。",
-  "waiting": "保存していない文章があります: {name}",
-  "waitingSeveral": "保存していない文章があります: {name} ほか{count, number}件",
+  "waiting": "保存していない文章があります：{name}",
+  "waitingSeveral": "保存していない文章があります：{name}ほか{count, number}件",
   "waitingOpen": "続きを書く"
 }

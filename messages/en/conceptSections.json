@@ -3,5 +3,6 @@
   "includes": "Includes",
   "excludes": "Excludes",
   "evidence": "Evidence",
-  "uncertainty": "Uncertainty"
+  "uncertainty": "Uncertainty",
+  "openQuestions": "Open questions"
 }

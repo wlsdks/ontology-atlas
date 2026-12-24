@@ -1,7 +1,7 @@
 import type { MarkdownNode } from '@/shared/lib/library/citation-tree';
 
 /** The section headings Atlas and its agents write in a concept's document, always in English in the file. */
-export const CONCEPT_SECTIONS = { Definition: 'definition', Includes: 'includes', Excludes: 'excludes', Evidence: 'evidence', Uncertainty: 'uncertainty' } as const;
+export const CONCEPT_SECTIONS = { Definition: 'definition', Includes: 'includes', Excludes: 'excludes', Evidence: 'evidence', Uncertainty: 'uncertainty', 'Open questions': 'openQuestions' } as const;
 export type ConceptSection = (typeof CONCEPT_SECTIONS)[keyof typeof CONCEPT_SECTIONS];
 
 /** How a page words a heading of a concept's document; any heading that is not one of ours comes back as written. */
