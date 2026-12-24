@@ -182,10 +182,6 @@ pub(crate) fn put_back(change: &Forgotten) {
     with_registry(|registry| log_not_saved("listed", registry.put_back(change)));
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "it stands in `map_err`, which gives the error away"
-)]
 fn refusal(why: StoredError) -> String {
     log::error!("a folder could not be taken off the folder list: {why}");
     match why {

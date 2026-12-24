@@ -128,17 +128,13 @@ pub(super) fn delete_store(
     state: Guard<'_>,
 ) -> Result<(), UndoError> {
     let mut state = cell.wait_until(state, |state| !state.scanning);
-    match remove_folder(dir) {
-        Err(error) => {
-            state.scan = None;
-            state.content = None;
-            Err(error.into())
-        }
-        Ok(()) => {
-            lock(states()).remove(dir);
-            Ok(())
-        }
+    if let Err(error) = remove_folder(dir) {
+        state.scan = None;
+        state.content = None;
+        return Err(error.into());
     }
+    lock(states()).remove(dir);
+    Ok(())
 }
 
 impl UndoStore {

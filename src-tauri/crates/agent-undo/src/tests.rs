@@ -1104,7 +1104,7 @@ fn an_entry_that_vanishes_during_a_deletion_leaves_none_of_the_others() {
             &entry,
             0,
             Fault::Meanwhile(Box::new(move || {
-                std::fs::remove_dir_all(vanishing).unwrap()
+                std::fs::remove_dir_all(vanishing).unwrap();
             })),
         );
         UndoStore::forget(&fixture.stores, &fixture.vault).unwrap();
