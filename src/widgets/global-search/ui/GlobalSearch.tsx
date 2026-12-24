@@ -197,7 +197,10 @@ export function GlobalSearch({
    * motion; `onCloseAutoFocus` still decides where it lands.
    */
   useLayoutEffect(() => {
-    if (open) return;
+    if (open) {
+      askOnCloseRef.current = null;
+      return;
+    }
     const holder = document.activeElement;
     if (holder instanceof HTMLElement && contentRef.current?.contains(holder)) holder.blur();
   }, [open]);
@@ -353,12 +356,17 @@ export function GlobalSearch({
   const unsearched = textSearch.kind === "asking" ? heldUnsearched : unsearchedText(textSearch);
   if (unsearched !== heldUnsearched) setHeldUnsearched(unsearched);
   const filtersActive = filtering && applied.length > 0;
+  const hasFilter = selectedKinds.size > 0 || selectedProjectIds.size > 0 || filtersActive;
   const firstNameRow = ontologyResults[0]
     ? `ontology:${ontologyResults[0].node.id}`
     : listsProjects && projectResults[0]
       ? `project:${projectResults[0].project.slug}`
       : "";
-  const screenResults = useMemo(() => screensNamed(answeredQuery, filtersActive ? NO_SCREENS : screens), [filtersActive, answeredQuery, screens]);
+  // With no concept to search nothing is asked, so no answer ever carries the query.
+  const screenQuery = totalCorpus > 0 ? answeredQuery : query;
+  const screenResults = useMemo(() => screensNamed(screenQuery, hasFilter ? NO_SCREENS : screens), [hasFilter, screenQuery, screens]);
+  /** A document may still match, so Enter must not open the screen listed after the documents yet. */
+  const documentsOut = totalCorpus > 0 && textSearch.kind === "asking";
   const firstRowValue = firstNameRow
     || (textResults[0] ? `ontology:${textResults[0].id}` : "")
     || (screenResults[0] ? `screen:${screenResults[0].screen.id}` : "");
@@ -406,7 +414,6 @@ export function GlobalSearch({
   // The footer number is what was found, with the same card-and-node subtraction as `totalCorpus`.
   const projectNodeMatches = ontologyPage.totalByKind.project ?? 0;
   const totalMatches = ontologyPage.total + Math.max(0, projectPage.total - projectNodeMatches) + textResults.length + screenResults.length;
-  const hasFilter = selectedKinds.size > 0 || selectedProjectIds.size > 0 || filtersActive;
   const unmatchedSentence =
     nextUnmatchedQuery === null
       ? null
@@ -562,7 +569,7 @@ export function GlobalSearch({
       search.askAgain();
       return;
     }
-    if (search.behind) {
+    if (search.behind || (documentsOut && !listsNames && screenResults.length > 0)) {
       event.preventDefault();
       setEnterFor(inputKeyOf(query, selectedKinds, selectedProjectIds, narrowingKeyOf(narrowing)));
     }
@@ -586,16 +593,18 @@ export function GlobalSearch({
   const firstConcept = ontologyResults[0]?.node ?? null;
   const firstProject = listsProjects ? (projectResults[0]?.project ?? null) : null;
   // The remembered Enter acts once, on the answer it waited for: a failure or an empty answer forgets it.
-  const firstScreen = screenResults[0]?.screen ?? null;
-  const enterOpens = enterDue && !failure && (firstConcept !== null || firstProject !== null || firstScreen !== null);
-  if (enterDue && !enterOpens) setEnterFor(null);
+  const firstDocument = textResults[0] ?? null;
+  const firstScreen = documentsOut ? null : (screenResults[0]?.screen ?? null);
+  const enterOpens = enterDue && !failure && (firstConcept !== null || firstProject !== null || firstDocument !== null || firstScreen !== null);
+  if (enterDue && !enterOpens && (failure || !documentsOut)) setEnterFor(null);
   useEffect(() => {
     if (!enterOpens) return;
     if (firstConcept) openConcept(firstConcept);
     else if (firstProject) openProject(firstProject);
+    else if (firstDocument) openConcept(firstDocument);
     else if (firstScreen) openScreen(firstScreen);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- acts on the answer's arrival only; the openers are rebuilt each render.
-  }, [enterOpens, firstConcept, firstProject, firstScreen]);
+  }, [enterOpens, firstConcept, firstProject, firstDocument, firstScreen]);
 
   const conceptRow = ({ node, matched }: Pick<OntologySearchPage["results"][number], "node" | "matched">) => {
     // File-path element titles are demoted to mono tertiary, never hidden, because
@@ -723,7 +732,6 @@ export function GlobalSearch({
             event.preventDefault();
             previousFocusRef.current = document.activeElement as HTMLElement | null;
             selectedResultRef.current = false;
-            askOnCloseRef.current = null;
             keyboardInteractionRef.current = false;
             setNowMs(Date.now());
             inputRef.current?.focus({ preventScroll: true });
@@ -1160,12 +1168,12 @@ export function GlobalSearch({
                     <AtlasIcon name={DESTINATION_ICON[screen.destination]} className="size-4" />
                   </span>
                   <span className="min-w-0 truncate text-[color:var(--color-text-primary)]">
-                    <HighlightedText text={screen.name} query={answeredQuery} />
+                    <HighlightedText text={screen.name} query={screenQuery} />
                   </span>
                   {screen.within ? <span className="min-w-0 truncate text-label text-[color:var(--color-text-tertiary)]">{screen.within}</span> : null}
                   {foundBy ? (
                     <span data-search-result-reason="word" className="min-w-0 truncate text-label text-[color:var(--color-text-tertiary)]">
-                      <HighlightedText text={foundBy} query={answeredQuery} />
+                      <HighlightedText text={foundBy} query={screenQuery} />
                     </span>
                   ) : null}
                 </Command.Item>

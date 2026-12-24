@@ -302,6 +302,46 @@ describe("GlobalSearch", () => {
       expect(onOpenScreen).toHaveBeenCalledWith(DESTINATION_ADDRESS.automations);
     });
 
+    it("opens the document that matches, not the screen after it, on an Enter pressed before the answers", async () => {
+      const onSelectNode = vi.fn();
+      const onOpenScreen = vi.fn();
+      const written = [node({ id: "capability:nightly", title: "Nightly work", agentSlug: "capabilities/nightly" })];
+      const palette = () => (
+        <IntlProvider locale="en" messages={enMessages}>
+          <Search open onOpenChange={vi.fn()} nodes={written} textSearchRoot="/folder" onSelectNode={onSelectNode} screens={[automations]} onOpenScreen={onOpenScreen} />
+        </IntlProvider>
+      );
+      indexHits.text = { kind: "asking" };
+      const { rerender } = rtlRender(palette());
+      try {
+        await typeAndSettle("automations");
+        fireEvent.keyDown(searchField(), { key: "Enter" });
+        expect(onOpenScreen).not.toHaveBeenCalled();
+        indexHits.value = [{ path: "capabilities/nightly.md", rank: -1 }];
+        indexHits.text = { kind: "answered", index: "ready" };
+        rerender(palette());
+        await waitFor(() => expect(onSelectNode).toHaveBeenCalledOnce());
+        expect(onOpenScreen).not.toHaveBeenCalled();
+      } finally {
+        indexHits.value = undefined;
+        indexHits.text = { kind: "answered", index: "ready" };
+      }
+    });
+
+    it("finds a screen in a folder with no concept, and none while a chip narrows the list", async () => {
+      const onOpenScreen = vi.fn();
+      const { unmount } = render(<Search open onOpenChange={vi.fn()} nodes={[]} onSelectNode={vi.fn()} screens={[automations]} onOpenScreen={onOpenScreen} />);
+      fireEvent.change(searchField(), { target: { value: "automations" } });
+      fireEvent.keyDown(searchField(), { key: "Enter" });
+      expect(onOpenScreen).toHaveBeenCalledWith(DESTINATION_ADDRESS.automations);
+      unmount();
+
+      render(<Search open onOpenChange={vi.fn()} nodes={nodes} onSelectNode={vi.fn()} screens={[automations]} onOpenScreen={onOpenScreen} />);
+      fireEvent.click(screen.getByRole("button", { name: "Capability" }));
+      await typeAndSettle("automations");
+      expect(screen.queryByTestId("global-search-screens")).toBeNull();
+    });
+
     it("offers to ask the agent about a name nothing matches, and only then", async () => {
       const onAskAgent = vi.fn();
       const onOpenChange = vi.fn();

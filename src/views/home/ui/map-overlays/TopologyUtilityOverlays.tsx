@@ -25,7 +25,8 @@ interface TopologyUtilityOverlaysProps {
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleSelect">;
   topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "neural" | "hexBoard">;
   topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "createNodeOpen" | "closeCreateNode">;
-  onAskAgent: (query: string) => void;
+  /** Absent while nobody beside the map can answer. */
+  onAskAgent?: (query: string) => void;
 }
 
 export function TopologyUtilityOverlays({
