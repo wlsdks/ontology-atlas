@@ -41,7 +41,7 @@ const LABELS_UP_TO_SESSIONS = 5;
 /** The worktrees whose files the field shows: the main checkout, and every one a session works or worked in. */
 function shownWorktrees({ worktrees, sessions }: Monitor): string[] {
   const held = new Set(sessions.map(session => session.agent.worktreeId));
-  return worktrees.filter(worktree => !worktree.missing && (worktree.mainCheckout || held.has(worktree.id) || worktree.agentProcesses.length > 0 || worktree.acpPids.length > 0)).map(worktree => worktree.id);
+  return worktrees.filter(worktree => !worktree.missing && (worktree.mainCheckout || held.has(worktree.id) || worktree.agentProcesses.length > 0 || worktree.acpAgents.length > 0)).map(worktree => worktree.id);
 }
 
 function useBoxSize() {

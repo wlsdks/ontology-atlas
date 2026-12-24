@@ -24,6 +24,7 @@ export function sessionOf(number: number, agent: Partial<RunningAgent> = {}, ses
     agent: {
       key: `agent:${pid}`,
       tool: 'claudeCode',
+      hosted: null,
       pid,
       startedAtMs,
       name,

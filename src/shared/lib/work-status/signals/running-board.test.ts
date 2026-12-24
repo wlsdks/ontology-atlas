@@ -36,7 +36,7 @@ function worktree(id: string, patch: Partial<WorktreeRow> = {}): WorktreeRow {
     lastCommitAt: (NOW - 30 * MIN) / 1000,
     lastCommitAuthor: null,
     lock: null,
-    acpPids: [],
+    acpAgents: [],
     agentProcesses: [],
     ...patch,
   };
@@ -340,7 +340,7 @@ describe('newestStepOf', () => {
 
 describe('asks', () => {
   const push: CommandLineRead = { line: line('git push -u origin x'), push: { remote: 'origin', refspecs: ['x'] }, whole: true };
-  const tree = [worktree('main', { path: '/repo', branch: 'main', mainCheckout: true, standing: 'base' }), worktree('x', { branch: 'x', acpPids: [50] })];
+  const tree = [worktree('main', { path: '/repo', branch: 'main', mainCheckout: true, standing: 'base' }), worktree('x', { branch: 'x', acpAgents: [{ pid: 50, tool: 'codex' }] })];
   const wait = (patch: Partial<RunningWait> = {}): RunningWait => ({
     key: 'session-1:request-1',
     agent: 'Claude Code',
@@ -398,11 +398,17 @@ describe('asks', () => {
   });
 
   it('shows a request on the card of the Atlas conversation that asks, beside another in the same worktree', () => {
-    const two = [tree[0], worktree('x', { branch: 'x', acpPids: [50, 51] })];
+    const two = [tree[0], worktree('x', { branch: 'x', acpAgents: [{ pid: 50, tool: 'claudeCode' }, { pid: 51, tool: 'codex' }] })];
     const agents = boardAgents(boardOf({ worktrees: two, waits: [wait({ agentPid: 51 })], activity: files }).board);
     expect(agents.map(agent => agent.key).sort()).toEqual(['acp:50', 'acp:51']);
     expect(agents.find(agent => agent.key === 'acp:51')?.ask).toMatchObject({ waitKey: 'session-1:request-1' });
     expect(agents.find(agent => agent.key === 'acp:50')?.ask).toBeNull();
+  });
+
+  it('names the agent each Atlas conversation runs', () => {
+    const two = [tree[0], worktree('x', { branch: 'x', acpAgents: [{ pid: 50, tool: 'claudeCode' }, { pid: 51, tool: 'codex' }, { pid: 52, tool: null }] })];
+    const agents = boardAgents(boardOf({ worktrees: two, waits: [], activity: files }).board);
+    expect(new Map(agents.map(agent => [agent.key, agent.hosted]))).toEqual(new Map([['acp:50', 'claudeCode'], ['acp:51', 'codex'], ['acp:52', null]]));
   });
 
   it('keeps a request that names no Atlas program on a card of its own', () => {

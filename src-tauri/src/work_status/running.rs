@@ -9,7 +9,7 @@ use atlas_contract::{Budget, Late, Reading, Why};
 use machine_calls::process_key::ProcessKey;
 use machine_facts::{Known, MachineFacts, ProcessTable};
 
-use crate::acp::session::AcpSessions;
+use crate::acp::session::{AcpSessions, HostedAgent};
 
 use super::agent_processes::{AgentProcess, agents_at_work};
 use super::load::offers::HeldOffers;
@@ -19,15 +19,15 @@ use super::{pids_of, worktree_folders};
 
 /// The agent sessions Atlas itself started.
 trait AtlasAgents: Send + Sync {
-    /// Each one running now, with the folder it works in.
-    fn session_roots(&self) -> Vec<(ProcessKey, PathBuf)>;
+    /// Each one running now.
+    fn hosted_agents(&self) -> Vec<HostedAgent>;
     /// Each one that ended so lately that a table of processes may still name it.
     fn ended_lately(&self) -> Vec<ProcessKey>;
 }
 
 impl<R: Runtime> AtlasAgents for AppHandle<R> {
-    fn session_roots(&self) -> Vec<(ProcessKey, PathBuf)> {
-        self.state::<AcpSessions>().session_roots()
+    fn hosted_agents(&self) -> Vec<HostedAgent> {
+        self.state::<AcpSessions>().hosted_agents()
     }
 
     fn ended_lately(&self) -> Vec<ProcessKey> {
@@ -54,12 +54,12 @@ impl Running {
         }
     }
 
-    pub(super) fn agent_roots(&self) -> Vec<(ProcessKey, PathBuf)> {
-        self.agents.session_roots()
+    pub(super) fn hosted_agents(&self) -> Vec<HostedAgent> {
+        self.agents.hosted_agents()
     }
 
     pub(super) fn agent_pids(&self) -> Vec<u32> {
-        pids_of(&self.agent_roots())
+        pids_of(&self.hosted_agents())
     }
 
     /// The agent programs outside Atlas at work now. The caller's thread waits, so it is a

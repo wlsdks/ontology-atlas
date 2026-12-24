@@ -1,5 +1,6 @@
 import type { RunningAgent } from './running-board';
 import { compareText } from '../../locale-text/text-order';
+import { folderName } from '../work-tracks';
 
 /**
  * The number, colour and key each session keeps on every tab of Monitor. A session takes the lowest
@@ -67,7 +68,7 @@ export const numbersOnly = (registry: SessionRegistry): SessionRegistry => ({
   sessions: registry.sessions.map(session => withoutName(withoutSteps(session))),
 });
 
-const nameOf = (agent: RunningAgent): string => agent.name ?? agent.branch ?? agent.folder ?? agent.key;
+const nameOf = (agent: RunningAgent): string => agent.name ?? agent.branch ?? (agent.folder ? folderName(agent.folder) : agent.key);
 
 const endOf = (agent: RunningAgent): number | null => (agent.line.kind === 'ended' ? agent.line.endedAtMs : null);
 
