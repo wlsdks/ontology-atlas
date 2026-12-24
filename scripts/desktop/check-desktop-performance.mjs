@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { readMacosReleaseNames } from "../lib/macos-release-names.mjs";
 import { APP_FOLDER } from "../lib/web/built-folders.mjs";
 
@@ -194,8 +193,7 @@ export function printDesktopPerformanceReport(result) {
   }
 }
 
-const isMain = process.argv[1] === fileURLToPath(import.meta.url);
-if (isMain) {
+if (import.meta.main) {
   const args = parseArgs(process.argv.slice(2));
   const result = evaluateDesktopPerformance(args);
   printDesktopPerformanceReport(result);

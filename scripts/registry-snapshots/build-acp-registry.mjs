@@ -465,6 +465,6 @@ async function main() {
 }
 
 /* Only when run as a command: importing this module to test its pure helpers must not fetch the upstream registry. */
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (import.meta.main) {
   await main();
 }

@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
 import { basename, dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { rules as securityRules } from '../lib/check-rules/security.mjs';
 
@@ -145,6 +144,6 @@ export async function main({ argv = process.argv.slice(2), stdout = process.stdo
   return 0;
 }
 
-if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   process.exitCode = await main();
 }

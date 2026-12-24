@@ -17,7 +17,6 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 
 /** Outside the repository. The private key never enters the working tree. */
 export const DEFAULT_DIR = path.join(os.homedir(), ".ontology-atlas-signing");
@@ -330,6 +329,6 @@ async function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   await main();
 }

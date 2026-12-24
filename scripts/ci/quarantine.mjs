@@ -13,7 +13,6 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import {
   browserOutcomes,
@@ -211,7 +210,7 @@ export function runQuarantine(argv, {
   return checkExpiry({ registry: sound, today: options.today ?? utcDay(now), env, log });
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   try { process.exitCode = runQuarantine(process.argv.slice(2)); }
   catch (error) { console.error(`[quarantine] ${error instanceof Error ? error.message : String(error)}`); process.exitCode = 2; }
 }

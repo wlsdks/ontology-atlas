@@ -161,6 +161,23 @@ test('two branches editing different namespaces merge without conflict and the m
   }
 });
 
+test('the commit hook refuses a part that does not read', () => {
+  const repo = fixture({ hooks: true });
+  try {
+    git(repo, 'init', '-q');
+    git(repo, 'config', 'core.hooksPath', '.githooks');
+    git(repo, 'add', '--all');
+    git(repo, 'commit', '-qm', 'words');
+    put(repo, 'messages/ko/alpha.json', '{\n');
+    git(repo, 'add', '--all');
+    const refused = spawnSync('git', ['commit', '-qm', 'broken'], { cwd: repo, encoding: 'utf8' });
+    assert.equal(refused.status, 1);
+    assert.ok(refused.stderr.includes('messages/ko/alpha.json: invalid JSON'), refused.stderr);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
+
 test('--adopt carries a pre-split branch edit onto the parts after merging the split', () => {
   const repo = mkdtempSync(join(tmpdir(), 'atlas-messages-adopt-'));
   try {

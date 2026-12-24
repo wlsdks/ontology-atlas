@@ -580,6 +580,24 @@ describe('commit-msg language gate', () => {
     assert.equal(code.trim().split('\n').at(-1), 'exec node "$(dirname "$0")/commit-msg-language.mjs" "$msg_file"');
   });
 
+  it('refuses to run on a Node that does not say which file was started', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'old-node-'));
+    try {
+      await writeFile(join(directory, 'node'), '#!/bin/sh\n[ "$1" = -v ] && echo v24.1.0\nexit 1\n', { mode: 0o755 });
+      const message = join(directory, 'COMMIT_EDITMSG');
+      await writeFile(message, 'fix: restore the alpha token\n');
+      for (const hook of ['commit-msg', 'pre-commit', 'pre-push']) {
+        const code = await readFile(`.githooks/${hook}`, 'utf8');
+        const check = code.slice(code.indexOf('if ! node --input-type=module'));
+        const { status, stderr } = spawnSync('sh', ['-c', check, hook, message], { encoding: 'utf8', env: { PATH: `${directory}:/usr/bin:/bin` } });
+        assert.equal(status, 1, hook);
+        assert.match(stderr, /needs Node 24\.2 or newer on PATH; found v24\.1\.0/, hook);
+      }
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   it('accepts an English subject and body', async () => {
     const { status } = await runGitHook('fix: restore the alpha token\n\nThe ramp move dropped it.\n');
     assert.equal(status, 0);

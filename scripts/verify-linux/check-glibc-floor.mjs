@@ -11,7 +11,6 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 
 const ELF_MAGIC = Buffer.from([0x7f, 0x45, 0x4c, 0x46]);
 
@@ -75,7 +74,7 @@ function readListing(file) {
   return { file, objdumpText: result.stdout };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   const argv = process.argv.slice(2);
   const max = argv.find((arg) => arg.startsWith("--max="))?.slice("--max=".length);
   const roots = argv.filter((arg) => !arg.startsWith("--"));

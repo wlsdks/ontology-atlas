@@ -15,7 +15,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 import { spawnWithInput } from '../lib/spawn-with-input.mjs';
 import { CONTRACT, appModule, composition, domains, operationsOf, ownCrate } from './contract.mjs';
@@ -393,7 +393,7 @@ function main(argv) {
   console.log(`\nWritten. Next:\n${nextSteps(made, ask)}`);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.main) {
   try {
     main(process.argv.slice(2).filter((arg) => arg !== '--'));
   } catch (error) {

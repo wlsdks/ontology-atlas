@@ -18,7 +18,6 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { makeGit, parseWorktrees } from '../landing/bundle-branches.mjs';
 import { filesIn, foldersIn, holdProfile, unusedUnits } from './build-folder.mjs';
@@ -122,7 +121,7 @@ export async function pruneBuildOutput(argv, { cwd = process.cwd(), io = console
   return 0;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   try {
     process.exitCode = await pruneBuildOutput(process.argv.slice(2));
   } catch (error) {

@@ -487,7 +487,7 @@ export {
   CURATION,
 };
 
-if (process.argv[1] && process.argv[1].endsWith('build-mcp-catalogue.mjs')) {
+if (import.meta.main) {
   main().catch((error) => {
     console.error(`mcp catalogue: ${error instanceof Error ? error.message : String(error)}`);
     process.exitCode = 1;

@@ -270,7 +270,7 @@ export function runPrLand(argv, io = console, makeDeps = defaultDeps) {
   return code;
 }
 
-if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.main) {
   const argv = process.argv.slice(2);
   if (process.env.ATLAS_PR_LAND_CONDUCTOR === '1') {
     process.exitCode = runPrLand(argv);

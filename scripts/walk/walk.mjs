@@ -168,7 +168,7 @@ async function clean({ dir }) {
   for (const made of ["walkers", APP]) rmSync(path.join(dir, made), { recursive: true, force: true });
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   try {
     const options = parseWalkArgs(process.argv.slice(2));
     if (process.platform !== "darwin") throw new Error("pnpm walk drives the macOS app and runs only on macOS");

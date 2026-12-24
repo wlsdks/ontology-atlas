@@ -16,7 +16,6 @@
 
 import { readFileSync } from 'node:fs';
 import { setTimeout as wait } from 'node:timers/promises';
-import { pathToFileURL } from 'node:url';
 
 import { collectMarkdownLinks } from '../lib/docs/doc-links.mjs';
 import { SHARED_RUN, quotations, readResearch, wordsOf } from '../lib/research/research-file.mjs';
@@ -163,4 +162,4 @@ export async function main(argv, { read = readPage, log = console.log } = {}) {
   return found > 0 ? 1 : 0;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) process.exitCode = await main(process.argv.slice(2));
+if (import.meta.main) process.exitCode = await main(process.argv.slice(2));

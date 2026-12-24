@@ -114,7 +114,7 @@ export function cratesOfSet(sets, set, selected) {
   return crates.filter((name) => keep.has(name));
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const set = process.argv.slice(2).find((argument) => argument.startsWith('--set='))?.slice('--set='.length);
   if (!SETS.includes(set)) {
     console.error(`usage: rust-test-crates.mjs --set=${SETS.join('|')}`);

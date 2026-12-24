@@ -13,7 +13,6 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { readAppVersions, versionMismatches } from "../lib/release-versions.mjs";
 import { readReleaseWorkflows } from "../lib/release-workflows.mjs";
 
@@ -487,6 +486,6 @@ function main() {
   return 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   process.exitCode = main();
 }

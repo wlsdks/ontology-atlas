@@ -18,6 +18,12 @@ started_all=$(date +%s)
 cd "$(git rev-parse --show-toplevel)"
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_PREFIX
 
+# Before Node 24.2 `import.meta.main` is undefined: the scripts below would check nothing and pass.
+if ! node --input-type=module -e 'process.exit(import.meta.main ? 0 : 1)' 2>/dev/null; then
+  echo "[pre-push] needs Node 24.2 or newer on PATH; found $(node -v 2>/dev/null || echo none)." >&2
+  exit 1
+fi
+
 # The lanes run at once, and each tool would otherwise start a process per core; together
 # they asked for more cores than this computer has. Each gets the share a
 # heavy slot gets (`heavy-slots.mjs share`; a value already set stays, CI gets none).

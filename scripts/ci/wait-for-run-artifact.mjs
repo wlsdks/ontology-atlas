@@ -11,7 +11,6 @@
  * concluded anything else, when GitHub refuses the token, when the builder never appears, and at the
  * deadline: a builder that failed must fail the lane, never leave it waiting.
  */
-import { pathToFileURL } from "node:url";
 
 const POLL_MS = 5_000;
 /** The builder is listed from the moment the run plans its jobs; a minute without it is a wrong name. */
@@ -144,6 +143,6 @@ async function main() {
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (import.meta.main) {
   await main();
 }

@@ -25,6 +25,13 @@ const checkboxAccentSelectors = [
   },
 ];
 
+const startedByHand =
+  'Ask `import.meta.main` whether this file was started. A path compared by hand differs when the file is reached through a link (the macOS temporary folder is one) or its folder has a space, and the script then does nothing and passes.';
+const startedByHandSelectors = [
+  { selector: "MemberExpression[object.property.name='argv'][property.value=1]", message: startedByHand },
+  { selector: "BinaryExpression[operator=/^[!=]==?$/] MemberExpression[object.type='MetaProperty'][property.name='url']", message: startedByHand },
+];
+
 const closureScopeSelectors = [
   {
     selector:
@@ -751,6 +758,12 @@ const eslintConfig = defineConfig([
       'jsx-a11y-x/role-has-required-aria-props': 'warn',
       'jsx-a11y-x/role-supports-aria-props': 'warn',
     },
+  },
+  {
+    name: 'started-scripts',
+    files: ['**/*.{js,mjs,ts,mts}'],
+    ignores: ['src/**'],
+    rules: { 'no-restricted-syntax': ['error', ...startedByHandSelectors] },
   },
   // `src/` runs in a WebView: browser globals. Configs and scripts run in Node. A test of `src/` reads files and renders, so it holds both.
   {
