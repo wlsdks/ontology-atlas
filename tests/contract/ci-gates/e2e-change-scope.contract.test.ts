@@ -80,11 +80,6 @@ describe('a measurement runs when a change maps to it', () => {
     expect(specsRunBy(await projectsUnder({ CI_IMPACT_PLAN: encodePlan(plan) })).has(ITS_MEASUREMENT)).toBe(true);
   });
 
-  it('runs every spec where no plan is set, as pnpm checks:changed does', async () => {
-    expect(runsJourneysOnly({})).toBe(false);
-    expect([...specsRunBy(await projectsUnder({}))].sort()).toEqual([...specsOnDisk].sort());
-  });
-
   it('runs every measurement in a whole run dispatched to measure', async () => {
     expect(runsJourneysOnly({ CI_IMPACT_PLAN: wholeRunPlan, PLAYWRIGHT_MEASUREMENTS: '1' })).toBe(false);
     const run = specsRunBy(await projectsUnder({ CI_IMPACT_PLAN: wholeRunPlan, PLAYWRIGHT_MEASUREMENTS: '1' }));

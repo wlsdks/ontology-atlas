@@ -267,7 +267,6 @@
       "review": {
         "raisedHeader": "待决定 · {count}",
         "changedHeader": "确认后有改动 · {count}",
-        "changedBy": "{name} 确认过，之后又有改动",
         "changedPlain": "确认过一次，之后又有改动",
         "docChipRaised": "待决定",
         "unverifiableHeader": "无法检查 · {count}",
@@ -285,8 +284,6 @@
       "openTopology": "地图"
     },
     "outline": {
-      "unpinTooltip": "取消固定",
-      "closeTooltip": "关闭文档信息",
       "edit": "编辑",
       "copied": "已复制",
       "print": "打印",

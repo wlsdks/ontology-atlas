@@ -19,8 +19,7 @@ review when a last work changed code or something is to recheck, and on Merged w
 (`model/use-opening-tab.ts`). Until that is known no tab is selected, and the tab never changes under
 the person once the page has drawn one. `/changes/?view=unverified` opens Unverified and
 counts as that choice; pressing a tab drops the parameter. Without a folder it is the Merged
-history alone, with no tabs. The Git destination remains scoped to vault documents and
-checkpoints; files not committed yet stay there.
+history alone, with no tabs. Files not committed yet stay on the Git screen.
 
 A folder inside a Git repository needs no choice, whether it is the repository's top or any folder
 below it: once the bound read answers that no source is recorded, the page asks for the Git work tree
@@ -151,9 +150,10 @@ commit the row was listed at (`src-tauri/src/git/recheck/listed.rs`): when the d
 part cites changed since, or the branch no longer holds that commit, nothing is marked, the page says so and
 the list is read again. A row Git is still being asked about cannot be marked, and a press that has to ask
 first only shows what it read; the next one marks. A line that only
-marks another document is no such change. When a Git hook altered a marked document in the commit, the
-press says so beside its Undo, names files the hook committed too, which Undo leaves in, and offers no
-Undo for a document whose text on disk is not the committed one. One run at a time writes a folder's
+marks another document is no such change. When someone saved a marked document while it was committed, the
+press says so beside its Undo, and offers no Undo for a document whose text on disk is not the
+committed one. The commit and its Undo start no Git hook, and are held, with what is missing, where
+the scheduled check's are. One run at a time writes a folder's
 documents, the scheduled check's included. A group beyond the seven named
 ones stands under **Other changes**; the pane still names the change behind each of its rows. What a
 press or its Undo writes is the app's own write, so no notice calls it a change made outside.

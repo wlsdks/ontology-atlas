@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { GH_READS, GIT_OPTIONS, GIT_VERBS, PNPM_SCRIPTS, PROGRAMS, inScratch } from './reading-commands.mjs';
-import { QUOTED, QUOTED_DOLLAR, simpleCommands } from './shell-words.mjs';
+import { QUOTED, QUOTED_DOLLAR, simpleCommands } from '../guards/shell-words.mjs';
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 /** Names a command may give a folder or a loop's word: no name a shell or a program acts on, as `path` in zsh or `HOME` for Git. */

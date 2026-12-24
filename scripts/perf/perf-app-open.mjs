@@ -36,7 +36,7 @@ import { printBudgetTable } from './lib/budgets.mjs';
 import { childrenOf, footprintCategories, footprints, MACOS_TOOL, processName, vmmapRegions, webkitHelpers } from './lib/macos-memory.mjs';
 import { ensurePerfApp, OUT_OF_SIGHT_ENV, PERF_APP_IDENTIFIER, runsOutOfSight, unregisterPerfApp } from './lib/perf-app.mjs';
 import { captureWindow } from '../lib/verify-macos/visual-evidence.mjs';
-import { parseOnscreenWindows, readOnscreenWindows } from '../lib/verify-macos/window-accessibility.mjs';
+import { parseOnscreenWindows, readOnscreenWindows, windowCaptureTargets } from '../lib/verify-macos/window-accessibility.mjs';
 import { searchFigures, typedQueries } from './lib/search-figures.mjs';
 import { capSeconds, cleanVaults, listVaultFiles, parseOpenArgs, PERF_WORK, prepareFolderVault, prepareVault } from './lib/vaults.mjs';
 
@@ -203,7 +203,7 @@ async function launch(vault, { walks, idleS, capMs, label, composition }) {
     lastFootprint = Date.now();
     if (options.extra.shots && Date.now() - lastShot >= 20000) {
       lastShot = Date.now();
-      const window = parseOnscreenWindows(readOnscreenWindows(), [child.pid])[0];
+      const window = windowCaptureTargets(parseOnscreenWindows(readOnscreenWindows(), [child.pid]))[0];
       const shot = window ? captureWindow(window, { keepPath: join(RUNS, `${label}-${Math.round((lastShot - launchedAt) / 1000)}s.png`) }) : null;
       if (shot?.artifactPath) shots.push(shot.artifactPath);
     }

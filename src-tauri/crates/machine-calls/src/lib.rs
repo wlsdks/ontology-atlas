@@ -5,7 +5,9 @@
 //! - [`process_key`]: a process named by its number and its start. Only a key signals.
 //! - `signal`: the group of a child this program started, and how that child ended.
 //! - `job` (Windows): a child's whole tree, held in a job.
-//! - `macos`: what a process and this Mac use, read from the kernel.
+//! - [`resources`]: what a process and the whole computer use now. Read on macOS alone; any other
+//!   system answers that it has no source.
+//! - `macos`: the kernel's records behind both.
 //!
 //! It decides nothing: which process is signalled, and when, is its caller's.
 
@@ -18,12 +20,17 @@ mod linux;
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 pub mod macos;
+#[cfg(not(target_os = "macos"))]
+mod no_resources;
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
 mod no_source;
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod one_tree;
 #[cfg(any(target_os = "linux", test))]
 mod proc_stat;
 pub mod process_key;
 pub mod processes;
+pub mod resources;
 #[cfg(any(test, feature = "test-hooks"))]
 pub mod scripted;
 #[cfg(unix)]

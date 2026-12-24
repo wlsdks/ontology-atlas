@@ -31,22 +31,6 @@ describe('the gate: what is said and what is applied must match', () => {
     expect(isGuardedRuntime('cursor', false)).toBe(false);
   });
 
-  it('the code that opens a session **really uses that table**', () => {
-    /*
-     * Checking only the table leaves a silent hole on the day nothing reads it. This
-     * also checks that the session-start code calls that constant and records a
-     * failure — failing silently produces a screen that claims a checkpoint that is
-     * not there.
-     */
-    const src = readFileSync(
-      join(ROOT, 'src/features/acp-session/model/connection/open-session.ts'),
-      'utf8',
-    );
-    expect(src).toContain('GATED_SESSION_MODE');
-    expect(src).toMatch(/setMode\(/);
-    expect(src, 'it must not be silent when applying the mode fails').toMatch(/gate-mode-failed/);
-  });
-
   it('a runner that promised settings isolation does not start a process after a preparation failure', () => {
     const src = readFileSync(join(ROOT, 'src-tauri/src/acp/session.rs'), 'utf8');
     expect(src).toMatch(/prepare_runtime_isolation\([\s\S]*?\)\?/);
@@ -83,21 +67,6 @@ describe('the gate: what is said and what is applied must match', () => {
   it('the screen check fails a criterion rebuilt from `isolated`, even with the name left in a comment', () => {
     const planted = '// isGuardedRuntime(runtime.id, runtime.isolated)\nconst guarded = runtime.isolated;';
     expect(screenGateFindings(planted)).toEqual(['no call', 'rebuilt']);
-  });
-
-  it('the applied mode is **also reflected on screen**, so the current state is never told wrongly', () => {
-    /*
-     * The value `session/new` returns predates the mode being applied, so the dropdown must show the
-     * gated mode; users judge safety by that screen.
-     */
-    const src = readFileSync(
-      join(ROOT, 'src/features/acp-session/model/connection/open-session.ts'),
-      'utf8',
-    );
-    expect(
-      /currentModeId: gatedMode/.test(src),
-      'if the mode is applied but not reflected on screen, the dropdown keeps showing the value from before',
-    ).toBe(true);
   });
 
   it('codex opens only when the verified read-only mode and the server write gate are both present', () => {

@@ -181,11 +181,11 @@ test('fails closed when no canonical Markdown is scanned', () => {
     { path: 'public/docs-vault/README.md', content: '# Generated\n' },
   ]);
 
-  assert.equal(result.scannedFiles, 0);
   assert.equal(result.skippedFiles, 1);
+  assert.match(evaluateMarkdownLanguageGate(result, {}).join('\n'), /scanned zero canonical files/);
 });
 
-test('ratchets each migration scope in both directions', () => {
+test('refuses a rise in a migration scope and accepts a fall', () => {
   const audit = auditMarkdownEntries([
     { path: 'AGENTS.md', content: '규칙\n' },
     { path: 'docs/GUIDE.md', content: '현재 문서\n' },

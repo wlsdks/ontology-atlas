@@ -24,7 +24,6 @@
   "commitOnlyNote": "Commit messages may omit reasons, checks and limits.",
   "analyse": "Create summary",
   "chooseModel": "Choose model",
-  "transfer": "{model} at {destination} receives the commit messages and matched PR descriptions shown in the preview, their commit hashes and PR numbers, and the period. Code and ontology documents are not sent.",
   "previewPacket": "Preview what will be sent",
   "modelUnavailable": "No text model is connected. Check Models in Settings, or keep reading the commits and PRs.",
   "modelLimit": "This model cannot take this much text. Narrow the dates or choose another connected model.",

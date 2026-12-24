@@ -20,6 +20,7 @@ const TRAITS: [&str; 3] = ["WireInput", "WireOutput", "Definite"];
 const BY_HAND: [&str; 4] = [
     "wire_shape",
     "atlas_contract",
+    "ontology_atlas::vault::asked_vault",
     "ontology_atlas::work_status::asked_repository",
     "ontology_atlas::git::asked_vault",
 ];

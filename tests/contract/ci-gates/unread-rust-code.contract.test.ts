@@ -25,6 +25,8 @@ const FOR_TESTS: Record<string, string> = {
   'folder-views: rows_under': 'the edit batches compare a patched list with one built anew',
   'machine-calls: hide_atlas': 'a listing without Atlas itself in it, which the crate holds to be a refusal',
   'machine-calls: end_after_the_list': 'a process that ends between the listing and a read of it, in the scripted source other crates test with',
+  'machine-calls: hold_the_computer': 'a read of the computer that hangs, in the scripted source other crates test with',
+  'machine-calls: before_each_listing': 'a computer that changes from one listing to the next, for the tests of a stop',
   'machine-calls: panic_once': 'a listing that panics, in the scripted source other crates test with',
   'map-layout: decode_reply': 'the page decodes a reply in TypeScript; Rust tests read their own answer back with it',
   'map-layout: title_bounds': 'the unit layout tests measure overlaps with the box the layout keeps clear',
@@ -39,6 +41,7 @@ const FOR_TESTS: Record<string, string> = {
   'name-match: of_body': 'a document body ranked without a folder behind it',
   'ontology-graph: containment_reads': 'counts the steps of a walk, so a test holds its cost',
   'organization-documents: organization_risks': 'the risks of a folder alone, held to the recorded day',
+  'test-git-settings: TESTER': 'who commits in the plain repository that a test makes; the crate is only ever a dev-dependency',
   'vault-document: body_reads': 'counts the bodies read, so a test holds that a query opens none',
 };
 

@@ -1,0 +1,132 @@
+[
+  {
+    "answer": {
+      "draw": true,
+      "email": null,
+      "mayBeUnsigned": false,
+      "name": null,
+      "setTwice": false,
+      "settingsElsewhere": null,
+      "source": null,
+      "sourceName": null
+    },
+    "args": {}
+  },
+  {
+    "answer": {
+      "draw": true,
+      "email": null,
+      "mayBeUnsigned": false,
+      "name": "Kim",
+      "setTwice": false,
+      "settingsElsewhere": null,
+      "source": "person",
+      "sourceName": "/planted/home/.gitconfig"
+    },
+    "args": {}
+  },
+  {
+    "answer": {
+      "draw": true,
+      "email": "kim@home.example",
+      "mayBeUnsigned": false,
+      "name": "Kim",
+      "setTwice": false,
+      "settingsElsewhere": null,
+      "source": "person",
+      "sourceName": "/planted/home/.gitconfig"
+    },
+    "args": {}
+  },
+  {
+    "answer": {
+      "draw": false,
+      "email": "kim@home.example",
+      "mayBeUnsigned": false,
+      "name": "Kim",
+      "setTwice": false,
+      "settingsElsewhere": null,
+      "source": "person",
+      "sourceName": "/planted/home/.gitconfig"
+    },
+    "args": {}
+  },
+  {
+    "answer": {
+      "draw": true,
+      "email": "env@x.example",
+      "mayBeUnsigned": false,
+      "name": "Kim",
+      "setTwice": false,
+      "settingsElsewhere": {
+        "file": "GIT_AUTHOR_EMAIL",
+        "why": "variable"
+      },
+      "source": "environment",
+      "sourceName": "GIT_AUTHOR_EMAIL"
+    },
+    "args": {}
+  },
+  {
+    "answer": {
+      "draw": true,
+      "email": "kim@work.example",
+      "mayBeUnsigned": false,
+      "name": "Kim at work",
+      "setTwice": false,
+      "settingsElsewhere": null,
+      "source": "repository",
+      "sourceName": "/planted/work/.git/config"
+    },
+    "args": {}
+  },
+  {
+    "answer": {
+      "draw": true,
+      "email": "second@x.example",
+      "mayBeUnsigned": true,
+      "name": "Kim",
+      "setTwice": true,
+      "settingsElsewhere": null,
+      "source": "repository",
+      "sourceName": "/planted/work/.git/config"
+    },
+    "args": {}
+  },
+  {
+    "answer": {
+      "draw": true,
+      "email": "tree@x.example",
+      "mayBeUnsigned": true,
+      "name": "Kim",
+      "setTwice": true,
+      "settingsElsewhere": {
+        "file": "/planted/work/.git/config.worktree",
+        "why": "overruled"
+      },
+      "source": "worktree",
+      "sourceName": "/planted/work/.git/config.worktree"
+    },
+    "args": {}
+  },
+  {
+    "answer": {
+      "draw": true,
+      "email": "kim@home.example",
+      "mayBeUnsigned": false,
+      "name": "Kim",
+      "setTwice": false,
+      "settingsElsewhere": {
+        "file": "/planted/kept/config",
+        "why": "outside"
+      },
+      "source": "person",
+      "sourceName": "/planted/home/.gitconfig"
+    },
+    "args": {}
+  },
+  {
+    "answer": null,
+    "args": {}
+  }
+]

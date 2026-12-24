@@ -254,12 +254,6 @@
     "proposalTag": "提案{rank}",
     "weeklyTitle": "自分のセッションの数値、週ごと · 低いほど良い"
   },
-  "reason": {
-    "notFound": "見つからない",
-    "denied": "権限がない",
-    "notRegular": "通常のファイルではない",
-    "unreadable": "読み取れない"
-  },
   "verdict": {
     "helped": "効果あり",
     "same": "変化なし",

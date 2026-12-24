@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, sep } from 'node:path';
 
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -7,32 +7,22 @@ import { describe, expect, it } from 'vitest';
 import { CloseButton, OVERLAY_CLOSE_BOX, OVERLAY_CLOSE_ICON_SIZE } from './close-button';
 import { ICON_SIZE } from '../tokens/icon-size';
 
-const CONSUMERS = [
-  'src/widgets/app-settings-menu/ui/AppSettingsMenu.tsx',
-  'src/widgets/search-palette/ui/SearchPalette.tsx',
-  'src/widgets/global-search/ui/GlobalSearch.tsx',
-  'src/widgets/shortcut-sheet/ui/ShortcutSheet.tsx',
-  'src/widgets/ontology-map/ui/detail-panel/IdentityZone.tsx',
-  'src/widgets/ontology-map/ui/OntologyMapEdgePanel.tsx',
-  'src/shared/ui/agent-dock/conversation-header.tsx',
-  'src/widgets/full-detail/ui/FullDetail.tsx',
-  'src/widgets/project-drawer/ui/ProjectDrawerHeader.tsx',
-  'src/widgets/library-import/ui/LibraryImportDialog.tsx',
-  'src/views/docs-vault/ui/DocsVaultAuditModal.tsx',
-  'src/views/library/ui/home/LibraryHomePopover.tsx',
-  'src/views/home/ui/map-overlays/TopologyBlockingOverlays.tsx',
-  'src/views/project-detail/ui/ProjectQuickEditPanel.tsx',
-  'src/features/library/ui/FindDocumentsDialog.tsx',
-  'src/features/mcp-connectors/ui/AddConnectorDialog.tsx',
-  'src/features/mcp-connectors/ui/ConnectorDetailDialog.tsx',
-  'src/features/vault-ontology/ui/RecentChangesNeedsVaultDialog.tsx',
-  'src/features/first-run-starter/ui/VaultOpenGuideSheet.tsx',
-  'src/features/ontology-meaning-editor/ui/MeaningEditorPanel.tsx',
-  'src/features/gray-area/ui/GrayAreaInspector.tsx',
-  'src/features/ontology-blocks/ui/BlockImportModule.tsx',
-] as const;
+/** Closes that are no overlay's: a tab in its strip, and two panels that stand in the page. */
+const NOT_AN_OVERLAY = [
+  'src/views/docs-vault/ui/header/DocsVaultTabStrip.tsx',
+  'src/views/project-detail/ui/now/CapabilityInspector.tsx',
+  'src/views/project-detail/ui/now/FoldInspector.tsx',
+];
 
 const read = (relative: string) => readFileSync(join(process.cwd(), relative), 'utf8');
+
+/** A cross drawn as the first thing inside an element whose label says close. */
+function drawsItsOwnClose(source: string): boolean {
+  return source.split(/<X\b/).slice(0, -1).some((before) => {
+    const holder = before.slice([...before.matchAll(/<[A-Za-z]/g)].at(-1)?.index);
+    return /\b(?:aria-)?label=[^\n]*close/i.test(holder);
+  });
+}
 
 describe('CloseButton', () => {
   it('is an icon control in the overlay close box with the medium glyph', () => {
@@ -45,12 +35,16 @@ describe('CloseButton', () => {
     expect(OVERLAY_CLOSE_ICON_SIZE).toBe(ICON_SIZE.md);
   });
 
-  it('every overlay close in the shared slice is this control, and the toast reads its box', () => {
-    for (const file of CONSUMERS) {
-      const source = read(file);
-      expect(source, `${file} does not draw CloseButton`).toContain('<CloseButton');
-      expect(source, `${file} sizes a close button by hand`).not.toContain('--overlay-close-size');
-    }
+  it('is what every overlay closes with: no other file draws a cross that closes, or sizes its box', () => {
+    const files = readdirSync(join(process.cwd(), 'src'), { recursive: true })
+      .map((file) => `src/${String(file).split(sep).join('/')}`)
+      .filter((file) => file.endsWith('.tsx') && !file.endsWith('.test.tsx') && file !== 'src/shared/ui/controls/close-button.tsx');
+    const sources = files.map((file) => [file, read(file)] as const);
+
+    expect(sources.filter(([, source]) => source.includes('<CloseButton')).length).toBeGreaterThan(20);
+    expect(sources.filter(([, source]) => drawsItsOwnClose(source)).map(([file]) => file).sort()).toEqual(NOT_AN_OVERLAY);
+    expect(sources.filter(([, source]) => source.includes('--overlay-close-size')).map(([file]) => file)).toEqual([]);
+
     const toast = read('src/shared/ui/toast/toast.tsx');
     expect(toast).toContain('OVERLAY_CLOSE_BOX');
     expect(toast).toContain('OVERLAY_CLOSE_ICON_SIZE');

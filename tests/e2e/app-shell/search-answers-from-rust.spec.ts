@@ -197,6 +197,29 @@ for (const locale of ["en", "ko"] as const) {
   });
 }
 
+test("a long scope name is the one part of the palette's footer that gives way", async ({ page }) => {
+  await openMap(page, "en");
+  await openPalette(page);
+  const footer = await page.getByTestId("global-search-footer-scope").evaluate((scope) => {
+    scope.textContent = "Storefront ".repeat(40);
+    const count = scope.parentElement!;
+    const cut = (element: Element) => element.scrollWidth > element.clientWidth + 1;
+    const clear = (before: Element, after: Element) => before.getBoundingClientRect().right <= after.getBoundingClientRect().left + 0.5;
+    const line = (element: Element) => element.getBoundingClientRect().height;
+    return {
+      scopeCut: cut(scope),
+      scopeRoom: scope.clientWidth,
+      countShown: count.firstElementChild!.scrollWidth <= count.firstElementChild!.getBoundingClientRect().width + 1,
+      countBeforeScope: clear(count.firstElementChild!, scope),
+      hintsAfterScope: clear(scope, count.nextElementSibling!),
+      footerSpills: cut(count.parentElement!),
+      oneLine: line(count.firstElementChild!) <= line(scope) + 1,
+    };
+  });
+  expect(footer.scopeRoom).toBeGreaterThan(0);
+  expect(footer).toMatchObject({ scopeCut: true, countShown: true, countBeforeScope: true, hintsAfterScope: true, footerSpills: false, oneLine: true });
+});
+
 test("the palette holds and swaps the same way with reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openMap(page, "en");

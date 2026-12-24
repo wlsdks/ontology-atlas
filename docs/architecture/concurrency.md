@@ -109,10 +109,10 @@ threads are held; without slots, all 512 of the pool were. Once four names hang,
 and that operation answers nobody; the other operations go on. A subject is the text as asked, so one
 repository can be three names: the chosen folder, Git's root and the open folder.
 
-**The second slot helps only a reader with no lock of its own.** Activity, load and the session list
+**The second slot helps only a reader with no lock of its own.** Activity and the session list
 read one at a time across the app and answer `null` while one of theirs hangs, whatever its
 repository. The field and the file pulse wait for their lock and look at no budget there, so a second
-ask holds the second slot too. The owners of S05c and S05d replace these locks.
+ask holds the second slot too. Load had such a lock until S05d gave it a lane.
 
 **A late part is unknown, and the rest leaves in time.** A reader gives each part a share of its
 budget (`Budget::share`), less than what is left, so its answer is out before the door's deadline.

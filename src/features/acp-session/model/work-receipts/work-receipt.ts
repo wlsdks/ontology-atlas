@@ -4,14 +4,18 @@ import {
   type AcpWorkReceipt,
   type AcpWorkResult,
 } from '@/shared/lib/meaning-transition/acp-work-receipt';
+import { textWithoutPaths } from '@/shared/lib/meaning-transition/text-without-paths';
 
 import type { AcpPermissionRequest } from '../permissions/permission-request';
 import type { PendingPermission } from '../permissions/ask-permission';
 
 const RECEIPT_REQUEST_LIMIT = 160;
+/** What is read of a request for that line: paths shorten well above the cut, and a long paste costs no more. */
+const RECEIPT_REQUEST_READ = 4_000;
 
-function receiptRequestSummary(value: string | null): string {
-  const oneLine = (value ?? '').replace(/\s+/g, ' ').trim();
+function receiptRequestSummary(value: string | null, vaultRoot: string | null): string {
+  // Before the cut, or a path the limit cuts through would no longer be known whole.
+  const oneLine = textWithoutPaths((value ?? '').slice(0, RECEIPT_REQUEST_READ), vaultRoot).replace(/\s+/g, ' ').trim();
   return oneLine ? oneLine.slice(0, RECEIPT_REQUEST_LIMIT) : 'Ontology write request';
 }
 
@@ -59,7 +63,7 @@ export function workReceipt({
     at,
     updatedAt: at,
     agent: runtimeId,
-    request: receiptRequestSummary(userRequest),
+    request: receiptRequestSummary(userRequest, origin?.turn?.vaultRoot ?? null),
     tool: changeSet.toolName,
     decision,
     result,

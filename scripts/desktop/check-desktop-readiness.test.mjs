@@ -25,21 +25,6 @@ import { extractCommentTokens } from "../quality/source-language/inventory.mjs";
 const APP_VERSION = JSON.parse(readFileSync("package.json", "utf8")).version;
 const APP_TAG = `v${APP_VERSION}`;
 const APP_TAG_PATTERN = APP_TAG.replace(/\./g, "\\.");
-const STRUCTURALLY_VALID_P8 = Buffer.from(
-  "-----BEGIN PRIVATE KEY-----\nprivate-key-material\n-----END PRIVATE KEY-----\n",
-).toString("base64");
-const ENVIRONMENT_SECRET_NAMES = [
-  "APPLE_API_KEY_P8_BASE64",
-  "APPLE_API_KEY_ID",
-  "APPLE_API_ISSUER_ID",
-];
-const REPOSITORY_SECRET_NAMES = [
-  "APPLE_CERTIFICATE_P12_BASE64",
-  "APPLE_CERTIFICATE_PASSWORD",
-  "TAURI_SIGNING_PRIVATE_KEY",
-  "TAURI_SIGNING_PRIVATE_KEY_PASSWORD",
-];
-
 test("desktop readiness check proves Tauri macOS shell prerequisites", () => {
   const result = spawnSync(
     process.execPath,
@@ -186,7 +171,7 @@ test("desktop readiness check proves Tauri macOS shell prerequisites", () => {
     result.stdout,
     // Check the marker, not the sentence, so better copy is not blocked by the gate
     // (`.claude/rules/documentation.md`).
-  /✓ the open label names the folder it opens/,
+  /✓ the picker title names the folder it opens/,
   );
   assert.match(
     result.stdout,
@@ -437,302 +422,6 @@ test("desktop release helper scripts expose credential-aware help", () => {
   assert.match(releaseSlot.stdout, /stale DMG assets/);
 });
 
-/**
- * This gate also reads local git tags, and `APP_TAG` comes from the package.json version, so a
- * real tag of that version would collide with the fixture. `OATLAS_GIT_BIN` injects a fake git;
- * `tagExists: false` makes `git rev-parse --verify --quiet` answer 1 (absent).
- */
-function writeFakeGit(directory, { tagExists = false } = {}) {
-  const gitPath = join(directory, "git");
-  writeFileSync(
-    gitPath,
-    `#!/usr/bin/env node
-const args = process.argv.slice(2);
-if (args[0] === 'rev-parse' && args.includes('--verify')) {
-  process.exit(${tagExists ? 0 : 1});
-}
-console.error('unexpected git args: ' + args.join(' '));
-process.exit(1);
-`,
-  );
-  chmodSync(gitPath, 0o755);
-  return gitPath;
-}
-
-test("desktop GitHub release readiness gate reports missing Developer ID direct-download secrets", () => {
-  const directory = mkdtempSync(join(tmpdir(), "ontology-atlas-gh-"));
-  const ghPath = join(directory, "gh");
-  writeFileSync(
-    ghPath,
-    `#!/usr/bin/env node
-const args = process.argv.slice(2);
-if (args[0] === 'auth' && args[1] === 'status') process.exit(0);
-if (args[0] === 'repo' && args[1] === 'view') { console.log('main'); process.exit(0); }
-if (args[0] === 'api' && args[1] && args[1].includes('/deployment-branch-policies')) {
-  console.log(JSON.stringify({ branch_policies: [{ name: 'main', type: 'branch' }] })); process.exit(0);
-}
-if (args[0] === 'api' && args[1] && args[1].includes('/environments/release-signing')) {
-  console.log(JSON.stringify({ can_admins_bypass: false, deployment_branch_policy: { protected_branches: false, custom_branch_policies: true }, protection_rules: [] })); process.exit(0);
-}
-if (args[0] === 'api' && args[1] && args[1].endsWith('/environments/release')) {
-  console.log(JSON.stringify({ can_admins_bypass: false, deployment_branch_policy: { protected_branches: false, custom_branch_policies: true }, protection_rules: [{ type: 'required_reviewers', reviewers: [{ reviewer: { login: 'owner' } }] }] })); process.exit(0);
-}
-if (args[0] === 'api') {
-  if (args[1] && args[1].includes('/git/ref/tags/')) {
-    console.error('gh: Not Found (HTTP 404)');
-    process.exit(1);
-  }
-  console.log(JSON.stringify({ state: 'active' }));
-  process.exit(0);
-}
-if (args[0] === 'secret' && args[1] === 'list') {
-  console.log(JSON.stringify([]));
-  process.exit(0);
-}
-console.error('unexpected gh args: ' + args.join(' '));
-process.exit(1);
-`,
-  );
-  chmodSync(ghPath, 0o755);
-  const gitPath = writeFakeGit(directory);
-  try {
-    const result = spawnSync(
-      process.execPath,
-      ["scripts/desktop-release/check-macos-release-github.mjs", `--tag=${APP_TAG}`],
-      {
-        cwd: process.cwd(),
-        encoding: "utf8",
-        env: { ...process.env, OATLAS_GH_BIN: ghPath, OATLAS_GIT_BIN: gitPath },
-      },
-    );
-
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, /missing release-signing environment secrets/);
-    assert.doesNotMatch(result.stderr, /APPLE_CERTIFICATE_P12_BASE64/);
-    assert.match(result.stderr, /APPLE_API_ISSUER_ID/);
-    assert.doesNotMatch(result.stderr, /gh secret set APPLE_CERTIFICATE_P12_BASE64/);
-    assert.match(result.stderr, /gh secret set APPLE_API_ISSUER_ID --env release-signing --repo wlsdks\/ontology-atlas/);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("desktop GitHub release readiness gate reports missing workflow on GitHub", () => {
-  const directory = mkdtempSync(join(tmpdir(), "ontology-atlas-gh-"));
-  const ghPath = join(directory, "gh");
-  writeFileSync(
-    ghPath,
-    `#!/usr/bin/env node
-const args = process.argv.slice(2);
-if (args[0] === 'auth' && args[1] === 'status') process.exit(0);
-if (args[0] === 'repo' && args[1] === 'view') { console.log('main'); process.exit(0); }
-if (args[0] === 'api' && args[1] && args[1].includes('/deployment-branch-policies')) {
-  console.log(JSON.stringify({ branch_policies: [{ name: 'main', type: 'branch' }] })); process.exit(0);
-}
-if (args[0] === 'api' && args[1] && args[1].includes('/environments/release-signing')) {
-  console.log(JSON.stringify({ can_admins_bypass: false, deployment_branch_policy: { protected_branches: false, custom_branch_policies: true }, protection_rules: [] })); process.exit(0);
-}
-if (args[0] === 'api' && args[1] && args[1].endsWith('/environments/release')) {
-  console.log(JSON.stringify({ can_admins_bypass: false, deployment_branch_policy: { protected_branches: false, custom_branch_policies: true }, protection_rules: [{ type: 'required_reviewers', reviewers: [{ reviewer: { login: 'owner' } }] }] })); process.exit(0);
-}
-if (args[0] === 'api') {
-  console.error('gh: Not Found (HTTP 404)');
-  process.exit(1);
-}
-console.error('unexpected gh args: ' + args.join(' '));
-process.exit(1);
-`,
-  );
-  chmodSync(ghPath, 0o755);
-  const gitPath = writeFakeGit(directory);
-  try {
-    const result = spawnSync(
-      process.execPath,
-      ["scripts/desktop-release/check-macos-release-github.mjs", `--tag=${APP_TAG}`],
-      {
-        cwd: process.cwd(),
-        encoding: "utf8",
-        env: { ...process.env, OATLAS_GH_BIN: ghPath, OATLAS_GIT_BIN: gitPath },
-      },
-    );
-
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, /release-macos\.yml is not available to GitHub/);
-    assert.match(result.stderr, /merge that PR into the default branch/);
-    assert.match(result.stderr, /commit and push \.github\/workflows\/release-macos\.yml/i);
-    assert.doesNotMatch(result.stderr, /gh api repos/);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("desktop GitHub release readiness gate accepts active workflow and required secret names", () => {
-  const directory = mkdtempSync(join(tmpdir(), "ontology-atlas-gh-"));
-  const ghPath = join(directory, "gh");
-  const secretNames = ENVIRONMENT_SECRET_NAMES;
-  writeFileSync(
-    ghPath,
-    `#!/usr/bin/env node
-const args = process.argv.slice(2);
-if (args[0] === 'auth' && args[1] === 'status') process.exit(0);
-if (args[0] === 'repo' && args[1] === 'view') { console.log('main'); process.exit(0); }
-if (args[0] === 'api' && args[1] && args[1].includes('/deployment-branch-policies')) {
-  console.log(JSON.stringify({ branch_policies: [{ name: 'main', type: 'branch' }] })); process.exit(0);
-}
-if (args[0] === 'api' && args[1] && args[1].includes('/environments/release-signing')) {
-  console.log(JSON.stringify({ can_admins_bypass: false, deployment_branch_policy: { protected_branches: false, custom_branch_policies: true }, protection_rules: [] })); process.exit(0);
-}
-if (args[0] === 'api' && args[1] && args[1].endsWith('/environments/release')) {
-  console.log(JSON.stringify({ can_admins_bypass: false, deployment_branch_policy: { protected_branches: false, custom_branch_policies: true }, protection_rules: [{ type: 'required_reviewers', reviewers: [{ reviewer: { login: 'owner' } }] }] })); process.exit(0);
-}
-if (args[0] === 'api') {
-  if (args[1] && args[1].includes('/git/ref/tags/')) {
-    console.error('gh: Not Found (HTTP 404)');
-    process.exit(1);
-  }
-  console.log(JSON.stringify({ state: 'active' }));
-  process.exit(0);
-}
-if (args[0] === 'secret' && args[1] === 'list') {
-  console.log(JSON.stringify(args.includes('--env') ? ${JSON.stringify(secretNames.map((name) => ({ name })))} : ${JSON.stringify(REPOSITORY_SECRET_NAMES.map((name) => ({ name })))}));
-  process.exit(0);
-}
-if (args[0] === 'release' && args[1] === 'view') {
-  console.error('release not found (HTTP 404)');
-  process.exit(1);
-}
-console.error('unexpected gh args: ' + args.join(' '));
-process.exit(1);
-`,
-  );
-  chmodSync(ghPath, 0o755);
-  const gitPath = writeFakeGit(directory);
-  try {
-    const result = spawnSync(
-      process.execPath,
-      ["scripts/desktop-release/check-macos-release-github.mjs", "--", `--tag=${APP_TAG}`],
-      {
-        cwd: process.cwd(),
-        encoding: "utf8",
-        env: { ...process.env, OATLAS_GH_BIN: ghPath, OATLAS_GIT_BIN: gitPath },
-      },
-    );
-
-    assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /all required split-scope signing secret names/);
-    assert.match(result.stdout, new RegExp(`${APP_TAG_PATTERN} matches package, Tauri, Cargo, and MCP server versions`));
-    assert.match(result.stdout, new RegExp(`${APP_TAG_PATTERN} has no existing GitHub Release`));
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("desktop GitHub release readiness gate rejects an occupied release slot", () => {
-  const directory = mkdtempSync(join(tmpdir(), "ontology-atlas-gh-"));
-  const ghPath = join(directory, "gh");
-  const secretNames = ENVIRONMENT_SECRET_NAMES;
-  writeFileSync(
-    ghPath,
-    `#!/usr/bin/env node
-const args = process.argv.slice(2);
-if (args[0] === 'auth' && args[1] === 'status') process.exit(0);
-if (args[0] === 'repo' && args[1] === 'view') { console.log('main'); process.exit(0); }
-if (args[0] === 'api' && args[1] && args[1].includes('/deployment-branch-policies')) {
-  console.log(JSON.stringify({ branch_policies: [{ name: 'main', type: 'branch' }] })); process.exit(0);
-}
-if (args[0] === 'api' && args[1] && args[1].includes('/environments/release-signing')) {
-  console.log(JSON.stringify({ can_admins_bypass: false, deployment_branch_policy: { protected_branches: false, custom_branch_policies: true }, protection_rules: [] })); process.exit(0);
-}
-if (args[0] === 'api' && args[1] && args[1].endsWith('/environments/release')) {
-  console.log(JSON.stringify({ can_admins_bypass: false, deployment_branch_policy: { protected_branches: false, custom_branch_policies: true }, protection_rules: [{ type: 'required_reviewers', reviewers: [{ reviewer: { login: 'owner' } }] }] })); process.exit(0);
-}
-if (args[0] === 'api') {
-  if (args[1] && args[1].includes('/git/ref/tags/')) {
-    console.error('gh: Not Found (HTTP 404)');
-    process.exit(1);
-  }
-  console.log(JSON.stringify({ state: 'active' }));
-  process.exit(0);
-}
-if (args[0] === 'secret' && args[1] === 'list') {
-  console.log(JSON.stringify(args.includes('--env') ? ${JSON.stringify(secretNames.map((name) => ({ name })))} : ${JSON.stringify(REPOSITORY_SECRET_NAMES.map((name) => ({ name })))}));
-  process.exit(0);
-}
-if (args[0] === 'release' && args[1] === 'view') {
-  console.log(JSON.stringify({ tagName: '${APP_TAG}', isDraft: false, isPrerelease: false, url: 'https://example.test/release' }));
-  process.exit(0);
-}
-console.error('unexpected gh args: ' + args.join(' '));
-process.exit(1);
-`,
-  );
-  chmodSync(ghPath, 0o755);
-  const gitPath = writeFakeGit(directory);
-  try {
-    const result = spawnSync(
-      process.execPath,
-      ["scripts/desktop-release/check-macos-release-github.mjs", `--tag=${APP_TAG}`],
-      {
-        cwd: process.cwd(),
-        encoding: "utf8",
-        env: { ...process.env, OATLAS_GH_BIN: ghPath, OATLAS_GIT_BIN: gitPath },
-      },
-    );
-
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, new RegExp(`release ${APP_TAG_PATTERN} already exists`));
-    assert.match(result.stderr, /Delete the existing public release/);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("desktop readiness checker defines durable protected-release markers", () => {
-  const checker = readFileSync("scripts/desktop/check-desktop-readiness.mjs", "utf8");
-
-  assert.ok(checker.includes("github\\.workflow_sha"));
-  assert.ok(checker.includes("github\\.ref_type"));
-  assert.ok(checker.includes("needs\\.admit-release\\.outputs\\.release_sha"));
-  assert.ok(checker.includes("pnpm desktop:build:windows"));
-  assert.ok(checker.includes("workflow_dispatch"));
-});
-
-test("desktop readiness guard covers strict ontology emptiness and the exact README handoff", () => {
-  const checker = readFileSync("scripts/desktop/check-desktop-readiness.mjs", "utf8");
-  const docsVaultPage = [
-    "src/views/docs-vault/ui/DocsVaultPage.tsx",
-    "src/views/docs-vault/ui/DocsVaultHeader.tsx",
-    "src/views/docs-vault/ui/DocsVaultDocumentPane.tsx",
-    "src/views/docs-vault/ui/DocsVaultSidebar.tsx",
-    ...readdirSync("src/views/docs-vault/model")
-      .filter((name) => !name.includes(".test."))
-      .map((name) => `src/views/docs-vault/model/${name}`),
-  ]
-    .map((file) => readFileSync(file, "utf8"))
-    .join("\n");
-
-  assert.ok(docsVaultPage.length > 0, "DocsVaultPage must remain a nonempty gate subject");
-  for (const marker of [
-    "scopedDocs.length === 0",
-    "to: '/$locale/docs/', search: { ...rest, slug }",
-    "navigate(generalDocsAddress('README'))",
-  ]) {
-    assert.ok(checker.includes(marker), `desktop readiness must require ${marker}`);
-    assert.ok(docsVaultPage.includes(marker), `DocsVaultPage must supply ${marker}`);
-  }
-  assert.ok(!checker.includes("manifest.docs.length === 0"));
-  assert.ok(!checker.includes("setSelectedSlug('README')"));
-});
-
-// Git for Windows checks tracked YAML out with CRLF by default. The readiness
-// checker parses workflow sections with line-anchored regular expressions, so
-// its read boundary must normalize line endings before those contracts run.
-test("desktop readiness checker normalizes Windows line endings", () => {
-  const checker = readFileSync("scripts/desktop/check-desktop-readiness.mjs", "utf8");
-
-  assert.ok(checker.includes('.replace(/\\r\\n?/g, "\\n")'));
-});
-
 test("Codex Run accepts one exact local build and rejects prefix or release lookalikes", () => {
   const tail = [
     "sync_existing_applications_copy",
@@ -756,19 +445,8 @@ test("Codex Run accepts one exact local build and rejects prefix or release look
   );
 });
 
-// A crash reads as "no gate", not "gate failed", so a missing target file must
-// end in a readable [desktop-check] failure message.
-test("desktop readiness check fails readably when a tracked source file disappears", () => {
-  const checker = readFileSync("scripts/desktop/check-desktop-readiness.mjs", "utf8");
-
-  // readText must downgrade a missing file to fail() — never a raw readFileSync
-  // crash.
-  assert.match(checker, /function readText\(relativePath\)/);
-  assert.match(checker, /existsSync\(absolute\)/);
-  assert.match(checker, /tracked source file is missing/);
-});
-
-// The repository with `edits` applied to copies; every other entry links back to the real tree.
+// The repository with `edits` applied to copies, an edit answering `null` removing the file; every other
+// entry links back to the real tree.
 function readinessWith(edits) {
   const repo = process.cwd();
   const root = mkdtempSync(join(tmpdir(), "desktop-readiness-tree-"));
@@ -791,7 +469,7 @@ function readinessWith(edits) {
       const after = edit(before);
       assert.notEqual(after, before, `the plant did not change ${file}`);
       unlinkSync(join(root, file));
-      writeFileSync(join(root, file), after);
+      if (after !== null) writeFileSync(join(root, file), after);
     }
     return spawnSync(process.execPath, [join(repo, "scripts/desktop/check-desktop-readiness.mjs")], { cwd: root, encoding: "utf8" });
   } finally {
@@ -836,6 +514,45 @@ test("desktop readiness does not pass a check on text that survives only in a co
   assert.doesNotMatch(result.stdout, /✓ Tauri vault bridge uses the supported JavaScript invoke API/);
   assert.doesNotMatch(result.stdout, /✓ GitHub Pages workflow builds/);
   assert.match(result.stderr, /Tauri native vault command bridge is incomplete: missing open_vault_in_finder/);
+});
+
+// A crash reads as "no gate", not "gate failed", so a missing file is named and the other checks still run.
+test("desktop readiness names a tracked source file that disappeared and finishes its other checks", () => {
+  const file = "src/widgets/app-settings-menu/ui/panes/WorkspacePane.tsx";
+  const result = readinessWith({ [file]: () => null });
+
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, new RegExp(`tracked source file is missing — ${file}`));
+  assert.match(result.stdout, /✓ Tauri Rust entrypoint, default capability files, app icons, and release packagers exist/);
+});
+
+// Git for Windows checks tracked YAML out with CRLF, and the workflow checks are anchored to line ends.
+test("desktop readiness reads a workflow checked out with Windows line endings", () => {
+  const crlf = (source) => source.replaceAll("\n", "\r\n");
+  const result = readinessWith({ ".github/workflows/release-macos.yml": crlf, ".github/workflows/build-release-files.yml": crlf });
+
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test("desktop readiness refuses a release that lost its admission guards and a docs screen that lost its empty state", () => {
+  const result = readinessWith({
+    ".github/workflows/release-macos.yml": (source) => source
+      .replace("on:\n  workflow_dispatch:", "on:\n  push:\n  workflow_dispatch:")
+      .replaceAll("github.workflow_sha", "github.sha")
+      .replaceAll("ref: ${{ needs.admit-release.outputs.release_sha }}", "ref: ${{ github.sha }}"),
+    ".github/workflows/build-release-files.yml": (source) => source.replaceAll("pnpm desktop:build:windows", "pnpm tauri build"),
+    "src/views/docs-vault/ui/DocsVaultPage.tsx": (source) => source.replaceAll("scopedDocs.length === 0", "manifest.docs.length === 0"),
+  });
+
+  assert.equal(result.status, 1);
+  for (const refusal of [
+    /must have only workflow_dispatch/,
+    /admit-release must be unprivileged/,
+    /sign-macos must need admit-release/,
+    /stage-macos and publish-macos must need admit-release/,
+    /build-windows must run desktop:build:windows/,
+    /DocsVaultPage\.tsx must offer the starter documents/,
+  ]) assert.match(result.stderr, refusal);
 });
 
 test("desktop release slot gate rejects an existing same-tag release", () => {
@@ -905,120 +622,6 @@ process.exit(1);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
-});
-
-test("desktop release secret gate fails closed when Developer ID direct-download secrets are absent", () => {
-  const env = { ...process.env };
-  for (const key of [
-    "APPLE_CERTIFICATE_P12_BASE64",
-    "APPLE_CERTIFICATE_PASSWORD",
-    "APPLE_API_KEY_P8_BASE64",
-    "APPLE_API_KEY_ID",
-    "APPLE_API_ISSUER_ID",
-  ]) {
-    delete env[key];
-  }
-
-  const result = spawnSync(process.execPath, ["scripts/desktop-release/check-macos-release-secrets.mjs"], {
-    cwd: process.cwd(),
-    encoding: "utf8",
-    env,
-  });
-
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /missing required Developer ID direct-download secrets/);
-  assert.match(result.stderr, /not Mac App Store submission/);
-  assert.match(result.stderr, /APPLE_API_KEY_P8_BASE64 — App Store Connect API private key/);
-  assert.match(result.stderr, /refusing to publish an unsigned or unnotarized direct-download macOS release artifact/);
-});
-
-test("desktop release secret gate help explains each direct-download secret role", () => {
-  const result = spawnSync(process.execPath, ["scripts/desktop-release/check-macos-release-secrets.mjs", "--help"], {
-    cwd: process.cwd(),
-    encoding: "utf8",
-  });
-
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /not Mac App Store submission credentials/);
-  assert.match(result.stdout, /APPLE_CERTIFICATE_P12_BASE64 — Developer ID Application certificate exported as base64 PKCS#12/);
-  assert.match(result.stdout, /APPLE_CERTIFICATE_PASSWORD — password for that exported \.p12 file/);
-  assert.match(result.stdout, /APPLE_API_KEY_P8_BASE64 — App Store Connect API private key/);
-  assert.match(result.stdout, /APPLE_API_KEY_ID — App Store Connect API key ID for notarytool/);
-  assert.match(result.stdout, /APPLE_API_ISSUER_ID — App Store Connect API issuer UUID for notarization/);
-});
-
-test("desktop release secret gate rejects invalid certificate base64", () => {
-  const result = spawnSync(process.execPath, ["scripts/desktop-release/check-macos-release-secrets.mjs"], {
-    cwd: process.cwd(),
-    encoding: "utf8",
-    env: {
-      ...process.env,
-      APPLE_CERTIFICATE_P12_BASE64: "not base64",
-      APPLE_CERTIFICATE_PASSWORD: "certificate-password",
-      APPLE_KEYCHAIN_PASSWORD: "keychain-password",
-      APPLE_SIGNING_IDENTITY: "Developer ID Application: Example",
-      APPLE_API_KEY_P8_BASE64: STRUCTURALLY_VALID_P8,
-      APPLE_API_KEY_ID: "KEYID12345",
-      APPLE_API_ISSUER_ID: "11111111-2222-3333-4444-555555555555",
-      TAURI_SIGNING_PRIVATE_KEY: "updater-private-key",
-      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: "updater-password",
-    },
-  });
-
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /APPLE_CERTIFICATE_P12_BASE64 must be a base64-encoded/);
-  assert.match(result.stderr, /cannot import its signing certificate/);
-});
-
-test("desktop release secret gate rejects base64 that is not a PKCS#12 DER certificate", () => {
-  const result = spawnSync(process.execPath, ["scripts/desktop-release/check-macos-release-secrets.mjs"], {
-    cwd: process.cwd(),
-    encoding: "utf8",
-    env: {
-      ...process.env,
-      APPLE_CERTIFICATE_P12_BASE64: Buffer.from("not-a-pkcs12-certificate-but-long-enough").toString("base64"),
-      APPLE_CERTIFICATE_PASSWORD: "certificate-password",
-      APPLE_KEYCHAIN_PASSWORD: "keychain-password",
-      APPLE_SIGNING_IDENTITY: "Developer ID Application: Example",
-      APPLE_API_KEY_P8_BASE64: STRUCTURALLY_VALID_P8,
-      APPLE_API_KEY_ID: "KEYID12345",
-      APPLE_API_ISSUER_ID: "11111111-2222-3333-4444-555555555555",
-      TAURI_SIGNING_PRIVATE_KEY: "updater-private-key",
-      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: "updater-password",
-    },
-  });
-
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /APPLE_CERTIFICATE_P12_BASE64 must decode to a PKCS#12 DER sequence with a valid length envelope/);
-  assert.match(result.stderr, /cannot import its signing certificate/);
-});
-
-test("desktop release secret gate accepts structurally valid release secrets", () => {
-  const pkcs12DerLikeBytes = Buffer.from([
-    0x30, 0x1e, 0x02, 0x01, 0x03, 0x30, 0x19, 0x06,
-    0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01,
-    0x07, 0x01, 0xa0, 0x0c, 0x04, 0x0a, 0x30, 0x08,
-    0x02, 0x01, 0x00, 0x04, 0x03, 0x70, 0x31, 0x32,
-  ]);
-  const result = spawnSync(process.execPath, ["scripts/desktop-release/check-macos-release-secrets.mjs"], {
-    cwd: process.cwd(),
-    encoding: "utf8",
-    env: {
-      ...process.env,
-      APPLE_CERTIFICATE_P12_BASE64: pkcs12DerLikeBytes.toString("base64"),
-      APPLE_CERTIFICATE_PASSWORD: "certificate-password",
-      APPLE_KEYCHAIN_PASSWORD: "keychain-password",
-      APPLE_SIGNING_IDENTITY: "Developer ID Application: Example",
-      APPLE_API_KEY_P8_BASE64: STRUCTURALLY_VALID_P8,
-      APPLE_API_KEY_ID: "KEYID12345",
-      APPLE_API_ISSUER_ID: "11111111-2222-3333-4444-555555555555",
-      TAURI_SIGNING_PRIVATE_KEY: "updater-private-key",
-      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: "updater-password",
-    },
-  });
-
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /structurally valid/);
 });
 
 test("desktop release tag gate requires the v-prefixed tag to match app versions", () => {

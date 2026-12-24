@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import incomingFixture from '../../../../tests/fixtures/git-screen/git_incoming.json';
+
 const tauriApiMock = vi.hoisted(() => ({
   runtimeAvailable: false,
   invoke: vi.fn(),
@@ -11,14 +13,16 @@ vi.mock('@tauri-apps/api/core', () => ({
 }));
 
 import {
+  gitChangedFileCount,
   gitDiff,
   gitInit,
   gitSetRemote,
   gitErrorMessage,
   gitHistory,
+  gitLastFetch,
   gitPull,
   gitPushOnly,
-  gitSnapshot,
+  gitPushSkipsHook,
   gitStatus,
 } from './tauri-git';
 
@@ -30,7 +34,9 @@ afterEach(() => {
 describe('tauri git bridge', () => {
   it('answers null outside the app: every wrapper returns null with zero invokes', async () => {
     expect(await gitStatus('/v')).toBeNull();
-    expect(await gitSnapshot('/v')).toBeNull();
+    expect(await gitLastFetch('/v')).toBeNull();
+    expect(await gitPushSkipsHook('/v')).toBe(false);
+    expect(await gitChangedFileCount('/v')).toBeNull();
     expect(await gitHistory('/v')).toBeNull();
     expect(await gitDiff('/v')).toBeNull();
     expect(await gitPull('/v')).toBeNull();
@@ -63,41 +69,26 @@ describe('tauri git bridge', () => {
     expect(tauriApiMock.invoke).toHaveBeenCalledWith('git_status', { vaultPath: '/repo/vault' });
   });
 
-  it('invokes git_snapshot with push defaulting to false (trust charter: transfer is opt-in)', async () => {
+  it('takes one fact each from the larger answers the bar asks for', async () => {
     tauriApiMock.runtimeAvailable = true;
-    tauriApiMock.invoke.mockResolvedValue({ committed: true });
-    await gitSnapshot('/v');
-    expect(tauriApiMock.invoke).toHaveBeenCalledWith('git_snapshot', {
-      vaultPath: '/v',
-      message: null,
-      push: false,
-      // Recording a branch's destination is its own press, never a default.
-      setUpstream: false,
-    });
+    const answers: Record<string, unknown> = {
+      git_incoming: incomingFixture[0].answer,
+      git_repository_changes: { rows: [], hooks: { commit: false, prePush: true } },
+      git_changed_file_count: 30,
+    };
+    tauriApiMock.invoke.mockImplementation(async (command: string) => answers[command]);
+    expect(await gitLastFetch('/v')).toBe(incomingFixture[0].answer.lastCheck);
+    expect(await gitPushSkipsHook('/v')).toBe(true);
+    expect(await gitChangedFileCount('/v')).toBe(30);
+    for (const command of Object.keys(answers)) {
+      expect(tauriApiMock.invoke).toHaveBeenCalledWith(command, { vaultPath: '/v' });
+    }
   });
 
-  it('passes an explicit message and push opt-in through to git_snapshot', async () => {
+  it('answers null, not zero, while Git cannot count the changed files', async () => {
     tauriApiMock.runtimeAvailable = true;
-    tauriApiMock.invoke.mockResolvedValue({ committed: true });
-    await gitSnapshot('/v', { message: 'my subject', push: true });
-    expect(tauriApiMock.invoke).toHaveBeenCalledWith('git_snapshot', {
-      vaultPath: '/v',
-      message: 'my subject',
-      push: true,
-      setUpstream: false,
-    });
-  });
-
-  it('asks for an upstream only when the caller says so', async () => {
-    tauriApiMock.runtimeAvailable = true;
-    tauriApiMock.invoke.mockResolvedValue({ committed: false });
-    await gitSnapshot('/v', { push: true, setUpstream: true });
-    expect(tauriApiMock.invoke).toHaveBeenCalledWith('git_snapshot', {
-      vaultPath: '/v',
-      message: null,
-      push: true,
-      setUpstream: true,
-    });
+    tauriApiMock.invoke.mockResolvedValue(null);
+    expect(await gitChangedFileCount('/v')).toBeNull();
   });
 
   it('invokes git_history with the default limit of 10 and no document scope', async () => {
@@ -137,12 +128,6 @@ describe('tauri git bridge', () => {
       tauriApiMock.invoke.mockRejectedValue(failure);
       await expect(gitDiff('/v')).rejects.toBe(failure);
     }
-  });
-
-  it('propagates the Rust Err(String) rejection to the caller', async () => {
-    tauriApiMock.runtimeAvailable = true;
-    tauriApiMock.invoke.mockRejectedValue('이 vault 는 git 저장소 안에 있지 않아요.');
-    await expect(gitDiff('/v')).rejects.toBe('이 vault 는 git 저장소 안에 있지 않아요.');
   });
 });
 

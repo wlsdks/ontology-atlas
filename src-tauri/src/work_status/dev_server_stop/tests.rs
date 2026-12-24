@@ -1,11 +1,9 @@
-use std::cell::RefCell;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 
 use super::stop_log::{KEPT_LINES, StopLog};
 use super::{LOOKS_FOR_ANOTHER, LOOKS_FOR_ITS_END, ServerStop, stop_offered};
-use crate::work_status::load::fake_mac::{FakeMac, MIB};
-use crate::work_status::load::source::LoadSource;
+use crate::work_status::load::fake_mac::{ATLAS_PID, FakeMac, MIB};
 use crate::work_status::process_signal::{SignalSender, StopTarget, Surroundings};
 use machine_calls::process_key::ProcessKey;
 use machine_facts::AgentTool;
@@ -53,20 +51,23 @@ fn mac() -> FakeMac {
     mac
 }
 
-fn offered(mac: &mut FakeMac) -> StopTarget {
-    let listing = mac.processes().expect("a listing");
+fn offered(mac: &FakeMac) -> StopTarget {
+    let listing = mac.table().expect("a listing").listing;
     Surroundings {
         by_pid: &listing.by_pid(),
         births: &listing.births,
         worktrees: &worktrees(),
         acp_pids: &[],
+        atlas: ATLAS_PID,
+        folder_of: &|pid| mac.folders.get(&pid).cloned(),
+        ports_of: &|pid| mac.ports.get(&pid).cloned(),
     }
-    .stop_target(mac, SERVER)
+    .stop_target(SERVER)
     .expect("a server a shell started")
 }
 
-/// The listing the offer is made from, then the one right before the signal.
-const LISTINGS_UP_TO_THE_SIGNAL: usize = 2;
+/// The one right before the signal: an offer is made from a reading of load.
+const LISTINGS_UP_TO_THE_SIGNAL: usize = 1;
 
 struct Stopped {
     answer: Option<ServerStop>,
@@ -76,10 +77,17 @@ struct Stopped {
 }
 
 /// One stop of the offered server on a machine `before_listing` changes as time passes.
-fn stop(log_folder: &Path, before_listing: impl FnMut(&mut FakeMac, usize) + 'static) -> Stopped {
+fn stop(
+    log_folder: &Path,
+    mut before_listing: impl FnMut(&mut FakeMac, usize) + Send + 'static,
+) -> Stopped {
     let mut mac = mac();
-    mac.before_listing = Some(Box::new(before_listing));
-    let offered = offered(&mut mac);
+    let offered = offered(&mac);
+    let computer = mac.computer();
+    computer.before_each_listing(move |computer, listing| {
+        before_listing(&mut mac, listing);
+        mac.tell(computer);
+    });
     let log = log_folder.join("server-stop.log");
     let mut recorder = Recorder {
         log: log.clone(),
@@ -87,7 +95,7 @@ fn stop(log_folder: &Path, before_listing: impl FnMut(&mut FakeMac, usize) + 'st
     };
     let mut waits = 0;
     let answer = stop_offered(
-        &mut mac,
+        &computer,
         &mut recorder,
         &offered,
         &worktrees(),
@@ -211,20 +219,42 @@ fn a_port_nobody_could_check_after_the_end_is_neither_stopped_nor_in_use() {
     );
 }
 
+/// The last look that was answered decides; without one, whether the server still runs is not known.
+#[test]
+fn only_a_server_nobody_could_look_at_after_the_signal_is_said_to_be_unchecked() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    for (refused_from, status) in [
+        (1, "sentUnchecked"),
+        (2, "stillRunning"),
+        (LOOKS_FOR_ITS_END, "stillRunning"),
+    ] {
+        let stopped = stop(folder.path(), move |mac, listing| {
+            mac.refuse_listing = listing >= LISTINGS_UP_TO_THE_SIGNAL + refused_from;
+        });
+        let answer = serde_json::to_value(stopped.answer).expect("serializes");
+        assert_eq!(answer, serde_json::json!({ "status": status }));
+        assert_eq!(stopped.log_at_signal.len(), 1);
+        assert_eq!(
+            logged(&stopped.log).last().expect("a line")["result"],
+            status
+        );
+    }
+}
+
 /// Nothing but the look itself may stand between the look and the signal.
 #[test]
 fn the_look_before_the_signal_comes_after_the_line_is_on_disk() {
     let folder = tempfile::tempdir().expect("a temporary folder");
     let log = folder.path().join("server-stop.log");
-    let log_at_look = Rc::new(RefCell::new(String::new()));
-    let noted = Rc::clone(&log_at_look);
+    let log_at_look = Arc::new(Mutex::new(String::new()));
+    let noted = Arc::clone(&log_at_look);
     stop(folder.path(), move |_, listing| {
         if listing == LISTINGS_UP_TO_THE_SIGNAL {
-            *noted.borrow_mut() = std::fs::read_to_string(&log).unwrap_or_default();
+            *noted.lock().expect("noted") = std::fs::read_to_string(&log).unwrap_or_default();
         }
     });
     assert_eq!(
-        logged(&log_at_look.borrow()),
+        logged(&log_at_look.lock().expect("noted")),
         [serde_json::json!({ "ports": [PORT, HMR_PORT], "kind": "node" })]
     );
 }
@@ -300,10 +330,11 @@ mod on_this_mac {
     use std::time::{Duration, Instant};
 
     use super::super::{LOOK_GAP, ServerStop, StopLog, stop_offered};
+    use crate::work_status::load::Asked;
     use crate::work_status::load::offers::Offers;
-    use crate::work_status::load::stand_ins::StandInsOnly;
-    use crate::work_status::load::{Asked, sample};
+    use crate::work_status::load::stand_ins::read_of;
     use crate::work_status::process_signal::KernelSignals;
+    use machine_calls::one_tree::OneTree;
     use machine_calls::signal::{exit_uncollected, kill_group};
 
     const TEST_NAME: &str = "a_real_server_a_shell_started_is_stopped_and_its_agent_goes_on";
@@ -395,7 +426,7 @@ mod on_this_mac {
         );
         let port = port_told_in(&port_file);
 
-        let mut stand_ins = StandInsOnly {
+        let stand_ins = OneTree {
             root: agent.0.id(),
             keeps_beside: |_| false,
         };
@@ -404,21 +435,21 @@ mod on_this_mac {
         let sent = [agent.0.id()];
         let asked = Asked {
             root: &repository,
-            ..Asked::new(&[], &sent)
+            ..Asked::new(&worktrees, &[], &sent)
         };
-        let now = Instant::now();
-        let (read, _) =
-            sample(&mut stand_ins, &worktrees, asked, None, &mut offers, now, 0).expect("a sample");
+        let read = read_of(stand_ins, asked, &mut offers).expect("this Mac");
         let rows = read.ports.expect("the ports");
         let [row] = rows.as_slice() else {
             panic!("one row, not {}", rows.len());
         };
         assert_eq!(row.ports, [port]);
         let offer = row.stop.expect("a server that may be stopped");
-        let offered = offers.find(&repository, offer.id, now).expect("held");
+        let offered = offers
+            .find(&repository, offer.id, Instant::now())
+            .expect("held");
 
         let answer = stop_offered(
-            &mut stand_ins,
+            &stand_ins,
             &mut KernelSignals,
             &offered,
             &worktrees,

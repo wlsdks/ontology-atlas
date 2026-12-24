@@ -3,7 +3,7 @@ import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/r
 import type { ListedPart } from '@/shared/lib/git/tauri-recheck';
 import type { RecheckRow } from './recheck';
 import type { ChangesBehind, TierName } from './recheck-triage';
-import type { HookEffects, SettledPress } from './recheck-settle';
+import type { SavedMeanwhile, SettledPress } from './recheck-settle';
 
 /** Where a press was made, so its line and Undo stay there after its rows leave the list. */
 export interface PressPlace {
@@ -15,7 +15,7 @@ export interface PressPlace {
 }
 
 /** A press that committed, kept under the row or group it was made from so its Undo stays there. */
-export interface ScopedPress extends SettledPress, HookEffects {
+export interface ScopedPress extends SettledPress, SavedMeanwhile {
   /** The row or group it was pressed on; one may be pressed more than once. */
   scope: string;
   /** The parts it marked; `rewritten` and `diskDiffers` are names of these. */
@@ -36,6 +36,7 @@ export type BoardNotice =
   | { kind: 'head-moved' }
   | { kind: 'refused'; detail: string }
   | { kind: 'failed'; detail: string }
+  | { kind: 'undo-held'; reason: 'branch' | 'git'; detail: string }
   | { kind: 'undo-refused'; detail: string };
 
 /** What was pressed on one folder's list. A commit outlives the screen it was pressed on, so this does too. */

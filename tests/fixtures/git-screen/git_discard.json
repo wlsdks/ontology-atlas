@@ -1,0 +1,202 @@
+[
+  {
+    "answer": null,
+    "args": {},
+    "state": "outside a repository"
+  },
+  {
+    "answer": {
+      "putBack": 1,
+      "state": "done",
+      "stillStaged": [],
+      "trashed": null
+    },
+    "args": {
+      "held": true,
+      "instead": null,
+      "oldPath": null,
+      "path": "src/app.ts",
+      "stamp": "stamp of src/app.ts"
+    },
+    "state": "changed"
+  },
+  {
+    "answer": {
+      "putBack": 2,
+      "state": "done",
+      "stillStaged": [],
+      "trashed": null
+    },
+    "args": {
+      "held": true,
+      "instead": null,
+      "oldPath": null,
+      "path": "src/gone.ts",
+      "stamp": "stamp of src/gone.ts"
+    },
+    "state": "deleted"
+  },
+  {
+    "answer": {
+      "putBack": 3,
+      "state": "done",
+      "stillStaged": [],
+      "trashed": null
+    },
+    "args": {
+      "held": true,
+      "instead": null,
+      "oldPath": null,
+      "path": ".env",
+      "stamp": "stamp of .env"
+    },
+    "state": "secret"
+  },
+  {
+    "answer": {
+      "putBack": 4,
+      "state": "done",
+      "stillStaged": [],
+      "trashed": null
+    },
+    "args": {
+      "held": true,
+      "instead": null,
+      "oldPath": null,
+      "path": "map/orders.md",
+      "stamp": "stamp of map/orders.md"
+    },
+    "state": "changed"
+  },
+  {
+    "answer": {
+      "putBack": null,
+      "state": "done",
+      "stillStaged": [],
+      "trashed": 1
+    },
+    "args": {
+      "held": false,
+      "instead": "trash",
+      "oldPath": null,
+      "path": "large.txt",
+      "stamp": "stamp of large.txt"
+    },
+    "state": "no room to hold it"
+  },
+  {
+    "answer": {
+      "state": "refused",
+      "why": "stagedApart"
+    },
+    "args": {
+      "held": false,
+      "instead": null,
+      "oldPath": null,
+      "path": "src/partly.ts",
+      "stamp": "stamp of src/partly.ts"
+    },
+    "state": "refused"
+  },
+  {
+    "answer": {
+      "state": "refused",
+      "why": "ownRepository"
+    },
+    "args": {
+      "held": false,
+      "instead": null,
+      "oldPath": null,
+      "path": "tools/worktree",
+      "stamp": "stamp of tools/worktree"
+    },
+    "state": "refused"
+  },
+  {
+    "answer": {
+      "state": "refused",
+      "why": "nameTaken"
+    },
+    "args": {
+      "held": false,
+      "instead": null,
+      "oldPath": null,
+      "path": "place",
+      "stamp": "stamp of place"
+    },
+    "state": "refused"
+  },
+  {
+    "answer": {
+      "reason": "the Trash refuses",
+      "state": "trashFailed"
+    },
+    "args": {
+      "held": false,
+      "instead": null,
+      "oldPath": null,
+      "path": "map/new.md",
+      "stamp": "stamp of map/new.md"
+    },
+    "state": "the Trash refuses"
+  },
+  {
+    "answer": {
+      "state": "unsupported"
+    },
+    "args": {
+      "held": false,
+      "instead": null,
+      "oldPath": null,
+      "path": "map/new.md",
+      "stamp": "stamp of map/new.md"
+    },
+    "state": "no Trash here"
+  },
+  {
+    "answer": {
+      "file": "/work/shop/.git/index.lock",
+      "state": "locked"
+    },
+    "args": {
+      "held": false,
+      "instead": null,
+      "oldPath": null,
+      "path": "map/new.md",
+      "stamp": "stamp of map/new.md"
+    },
+    "state": "another Git holds the lock"
+  },
+  {
+    "answer": {
+      "putBack": null,
+      "state": "done",
+      "stillStaged": [],
+      "trashed": 1
+    },
+    "args": {
+      "held": false,
+      "instead": null,
+      "oldPath": null,
+      "path": "map/new.md",
+      "stamp": "stamp of map/new.md"
+    },
+    "state": "new"
+  },
+  {
+    "answer": {
+      "putBack": null,
+      "state": "done",
+      "stillStaged": [],
+      "trashed": 1
+    },
+    "args": {
+      "held": false,
+      "instead": null,
+      "oldPath": "map/old-name.md",
+      "path": "map/new-name.md",
+      "stamp": "stamp of map/new-name.md"
+    },
+    "state": "renamed"
+  }
+]

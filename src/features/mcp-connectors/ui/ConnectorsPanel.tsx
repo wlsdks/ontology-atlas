@@ -74,7 +74,7 @@ export function ConnectorsPanel({
   );
 
   // Read once here: a connector whose token is absent must not be switchable on.
-  const storedRefs = useConnectorSecretPresence(store.connectors);
+  const keychain = useConnectorSecretPresence(store.connectors);
 
   const addDiscovered = useCallback(
     (server: DiscoveredConnector) => store.upsert(recordFromDiscovered(server, newConnectorId())),
@@ -246,7 +246,7 @@ export function ConnectorsPanel({
         status={store.status}
         countStatedAbove={countInHeading}
         registeredNames={registeredNames}
-        storedRefs={storedRefs}
+        keychain={keychain}
         isOnHere={store.isOnHere}
         waitingHere={store.waitingHere}
         changedSinceAllowed={store.changedSinceAllowed}
@@ -292,7 +292,7 @@ export function ConnectorsPanel({
       <ConnectorDetailDialog
         connector={detail}
         on={detail ? store.isOnHere(detail) : false}
-        storedRefs={storedRefs}
+        keychain={keychain}
         onClose={() => setDetailId(null)}
         onUpsert={(connector) => void store.upsert(connector)}
         /* Remove asks first, naming the irreversible half (`forgetSecrets` cannot be undone); the detail dialog closes as the confirmation opens, since stacked modals are forbidden. */

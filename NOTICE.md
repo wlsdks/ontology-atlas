@@ -282,7 +282,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 ## Mozilla Public License 2.0 components
 
 The application binary links these Rust crates, which are licensed under MPL-2.0:
-`cssparser`, `cssparser-macros`, `dtoa-short`, `option-ext` and `selectors`.
+`colored`, `cssparser`, `cssparser-macros`, `dtoa-short`, `option-ext`, `selectors`.
 
 None of them were modified. MPL-2.0 is a file-level license: it requires that the
 source of the covered files stays available, which it does at the crates' published

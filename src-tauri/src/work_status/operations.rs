@@ -23,7 +23,7 @@ mod work_status_step_trail;
 
 use work_status_activity::WorkStatusActivity;
 use work_status_activity_stamps::WorkStatusActivityStamps;
-use work_status_agent_sessions::WorkStatusAgentSessions;
+pub(super) use work_status_agent_sessions::WorkStatusAgentSessions;
 use work_status_command_line::WorkStatusCommandLine;
 use work_status_field::WorkStatusField;
 use work_status_field_lights::WorkStatusFieldLights;

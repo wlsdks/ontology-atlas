@@ -34,25 +34,26 @@ interface LeftRows {
   offBranch: string[];
 }
 
-/** What a Git hook did to the commit of a press. */
-export interface HookEffects {
-  /** Documents it altered. */
+/** Documents someone saved over while a press was committed. */
+export interface SavedMeanwhile {
+  /** The commit holds what they saved. */
   rewritten: string[];
-  /** Documents whose text on disk is not the committed one, which no Undo takes back. */
+  /** The text on disk is not the committed one, which no Undo takes back. */
   diskDiffers: string[];
-  /** Files it added beside the documents, by their path in the repository. */
-  alsoCommitted: string[];
 }
 
 export type SettleOutcome =
-  | ({ kind: 'settled'; press: SettledPress } & HookEffects & LeftRows)
+  | ({ kind: 'settled'; press: SettledPress } & SavedMeanwhile & LeftRows)
   | ({ kind: 'edited' } & LeftRows)
   | { kind: 'held'; reason: 'branch' | 'git'; detail: string }
   | { kind: 'head-moved' }
   | { kind: 'refused'; detail: string }
   | { kind: 'failed'; detail: string };
 
-export type UndoOutcome = { kind: 'undone'; keys: string[] } | { kind: 'refused'; detail: string };
+export type UndoOutcome =
+  | { kind: 'undone'; keys: string[] }
+  | { kind: 'held'; reason: 'branch' | 'git'; detail: string }
+  | { kind: 'refused'; detail: string };
 
 export interface SettleBridge {
   state(listed?: readonly ListedRow[]): Promise<RecheckGitState | null>;
@@ -134,8 +135,8 @@ export async function settleStillTrue(bridge: SettleBridge, targets: readonly Se
     case 'committed': {
       const differs = new Set(result.diskDiffers);
       const keysOf = (paths: readonly string[]) => paths.map((path) => keyByPath.get(path)!);
-      const hook = { rewritten: keysOf(result.rewritten.filter((path) => !differs.has(path))), diskDiffers: keysOf([...differs]), alsoCommitted: result.alsoCommitted ?? [] };
-      return { kind: 'settled', ...left, ...hook, press: { commit: result.commit ?? head, rows: result.written.map((path) => ({ key: keyByPath.get(path)!, path })) } };
+      const saved = { rewritten: keysOf(result.rewritten.filter((path) => !differs.has(path))), diskDiffers: keysOf([...differs]) };
+      return { kind: 'settled', ...left, ...saved, press: { commit: result.commit ?? head, rows: result.written.map((path) => ({ key: keyByPath.get(path)!, path })) } };
     }
     case 'nothing':
       return { kind: 'edited', ...left };
@@ -155,6 +156,7 @@ export async function undoStillTrue(bridge: SettleBridge, press: SettledPress): 
     .undo({ runCommit: press.commit, paths, message: stillTrueUndoMessage(paths.map(slugOf)) })
     .catch((error: unknown) => ({ outcome: 'refused', detail: detailOf(error) }) as RecheckUndoResult);
   if (!result) return { kind: 'refused', detail: 'Git did not answer' };
+  if (result.outcome === 'held') return { kind: 'held', reason: result.hold?.reason ?? 'git', detail: result.hold?.detail ?? '' };
   if (result.outcome !== 'undone') return { kind: 'refused', detail: result.outcome === 'gone' ? 'gone' : (result.detail ?? result.outcome) };
   const undone = new Set(result.undone);
   return { kind: 'undone', keys: press.rows.filter((row) => undone.has(row.path)).map((row) => row.key) };

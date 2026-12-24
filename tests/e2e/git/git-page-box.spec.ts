@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { openOntologyTab } from "./git-bridge";
 
 /**
- * Git's body wears the title bar's own box: the track and the columns start at the bar's folder
+ * Git's body wears the title bar's own box: the columns start at the bar's folder
  * name and end at the bar's right edge, a wider window adds equal margins, and the context column
  * is built only where it fits beside the timeline and the reader.
  */
@@ -23,9 +24,7 @@ for (const [width, context] of WIDTHS) {
       gitStatus: { changedCount: 1, changes: CHANGES, ahead: 0, behind: 0, headHash: "f".repeat(40) },
     });
     await mountDesktopVault(page);
-    await page.getByTestId("app-nav-rail-item-git").click();
-    await expect(page.getByTestId("atlas-git-track")).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator("html.route-crossfade")).toHaveCount(0);
+    await openOntologyTab(page);
 
     const geometry = await page.evaluate(() => {
       const crumbs = document.querySelector("[data-page-header-crumbs]")!;

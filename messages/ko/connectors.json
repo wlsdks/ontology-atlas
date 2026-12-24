@@ -71,6 +71,8 @@
   "valuePlaceholder": "값",
   "secretMissing": "이 컴퓨터에 아직 값이 없어요. 값 없이는 이 MCP 서버가 시작되지 않아요.",
   "keychainRefused": "키체인이 이 변경을 거부해서 아무것도 바뀌지 않았어요. 다시 시도해 주세요.",
+  "keychainAsked": "키체인에서 토큰을 확인하고 있어요…",
+  "keychainLate": "키체인이 아직 답하지 않았어요. 접근을 허용해 달라고 묻고 있을 수 있어요.",
   "secretSave": "저장",
   "customBody": "아직 어디에도 등록되지 않은 서버는 여기에 적어요.",
   "transportLabel": "연결 방식",

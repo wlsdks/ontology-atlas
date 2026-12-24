@@ -71,6 +71,8 @@
   "valuePlaceholder": "値",
   "secretMissing": "このマシンにはまだ値がありません。値がないとMCPサーバは起動しません。",
   "keychainRefused": "キーチェーンがこの変更を拒否したため、何も変わっていません。もう一度お試しください。",
+  "keychainAsked": "キーチェーンのトークンを確認中…",
+  "keychainLate": "キーチェーンからまだ応答がありません。アクセスの許可を求めているかもしれません。",
   "secretSave": "保存",
   "customBody": "まだどこにも登録されていないサーバ向けです。",
   "transportLabel": "トランスポート",
