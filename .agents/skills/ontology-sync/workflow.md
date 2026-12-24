@@ -76,6 +76,11 @@ For each confirmed delta, prefer one tool:
 Shape each body and test each `depends_on` by the construction card that
 `connection_info` returns.
 
+A line under `## Uncertainty` that ends in `?` reaches a person in Needs you,
+who has not read the code. Say first what happens today, then ask in a last
+sentence that makes sense alone, since the queue shows only that one. Leave a
+question the code can answer as a plain line.
+
 Rename, merge, and deletion are separate procedures, not ordinary sync steps.
 Require an explicit request covering the exact operation, perform its dry-run
 or preflight review, then use the operation's concurrency guards. For rename
