@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
+import { tempFolder } from '../temp-folder.mjs';
 import { readFrozenDocument, readLedgerSource } from './record-ledgers.mjs';
 
 const hash = (s) => createHash('sha256').update(s).digest('hex');
 function repo() {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'record-ledgers-'));
+  const root = tempFolder('record-ledgers-');
   mkdirSync(path.join(root, 'docs/records/decisions'), { recursive: true });
   mkdirSync(path.join(root, 'docs/records/changes'), { recursive: true });
   mkdirSync(path.join(root, 'docs/records/releases'), { recursive: true });

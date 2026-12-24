@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { tempFolder } from "../lib/temp-folder.mjs";
 import {
   DEFAULT_ONTOLOGY_DESIGN_TARGET_DIRS,
   evaluateOntologyDesignSurface,
@@ -10,7 +10,7 @@ import {
 } from "./check-ontology-design-surface.mjs";
 
 function makeFixture() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), "omo-design-surface-"));
+  return tempFolder("omo-design-surface-");
 }
 
 function writeFixture(root, relativePath, source) {
