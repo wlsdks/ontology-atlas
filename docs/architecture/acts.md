@@ -199,12 +199,16 @@ names a revision no owner raised and fails.
 - **An act crosses as two calls of its name** (`transports/page.rs`): `{ask:'offer',input}` and
   `{ask:'press',id,steps}`, where `steps` is the channel that hears each target begin and end. A channel that
   is not one refuses the press before anything changes; a window that is gone stops nothing.
-- **The page asks with `offer`, `press` and `act`** (`src/shared/lib/atlas-client/act.ts`). `act` is for one
-  target whose button says it all: offered and pressed at once, one call of a name after another, so a
-  second save is not refused for the first. `press` waits for no other: a second press of its offer is the
-  same promise, and another offer whose claim is taken hears `act-busy` at once, as a silent wait behind a
-  long removal would look like a dead button. Acts have a generated map of their own, `Acts`, so `call`
-  cannot ask one.
+- **The page asks with `offer` and `press`** (`src/shared/lib/atlas-client/act.ts`). A second press of an
+  offer under way is the same promise, and another offer whose claim is taken hears `act-busy` at once, as a
+  silent wait behind a long removal would look like a dead button. Acts have a generated map of their own,
+  `Acts`, so `call` cannot ask one.
+- **A press whose answer was lost is `unknown`.** `bridge-broken` and `atlas-defect` leave open whether
+  anything was changed, so after a press they are no refusal; after an offer they are. No step is heard
+  after the answer.
+- **Not built: one call that offers and presses at once.** When a feature needs it, it takes only acts whose
+  `shown` is `null`, tells what became of every target, and has no queue by name: what an act touches, its
+  claims, decides what waits.
 
 ### Quitting with an act under way
 
@@ -212,6 +216,12 @@ The door closes first, before the agents are ended, so no act begins meanwhile. 
 their undo, so the writers of notes close after it. Then both are waited for until one moment, 3 s later
 (N29): an act that takes long never takes the time of a note being saved. What was cut off is in the app
 log, and a change that was cut off keeps its line without an ending, which slice E says to the person.
+
+**A gap: an update in the app on Windows.** The updater plugin ends the process itself
+(`std::process::exit(0)`, 2.14.1), so no exit event comes and none of the above runs: an act or a save in
+hand is cut off, and agents are not ended. Its `on_before_exit` hook is set on each updater, and the
+page's check makes its updater inside the plugin, whose own builder offers no such hook. Closing the gap
+takes a check of our own in Rust that sets it.
 
 **Planned, for later slices.** The seven steps below are the plan this door is a part of. Where a step
 differs from the text above, the text above is what runs.

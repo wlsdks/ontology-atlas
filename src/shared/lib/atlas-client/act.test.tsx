@@ -7,7 +7,7 @@ import messages from '../../../../messages/en/failures.json';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import { invokeOf, type ActFake } from '@/tests/helpers/fake-operations';
 
-import { act, offer, press, type Became, type Step } from './act';
+import { offer, press, type Became, type Pressed, type Step } from './act';
 
 declare module './call' {
   interface Acts {
@@ -70,37 +70,49 @@ describe('an act asked in two calls', () => {
   });
 });
 
-describe('an act asked at once', () => {
-  it('waits for the one before it, and is offered when its turn comes', async () => {
-    const first = Promise.withResolvers<Ended[]>();
-    const endings = [first.promise, Promise.resolve([done('second')])];
-    app({ press: () => endings.shift()! });
-    const both = [act('shelf_label', { book: 'one' }), act('shelf_label', { book: 'two' })];
-    await vi.waitFor(() => expect(asked()).toEqual(['offer', 'press']));
-    first.resolve([done('first')]);
-    expect(await Promise.all(both)).toEqual([done('first'), done('second')]);
-    expect(asked()).toEqual(['offer', 'press', 'offer', 'press']);
+describe('what a press leaves open', () => {
+  it('is unknown when the change was made and its reply was lost', async () => {
+    const labelled: string[] = [];
+    app({
+      press: () => {
+        labelled.push('Emma');
+        throw new Error('the reply could not cross');
+      },
+    });
+    expect(await press(await offered())).toEqual({ kind: 'unknown' });
+    expect(labelled).toEqual(['Emma']);
   });
 
-  it('goes on to the next after one that was refused or never reached the app', async () => {
-    app({ offer: ({ book }) => (book === 'Emma' ? { refused: isFull } : { shown: [book] }) });
+  it('is unknown after a defect of the app, and a refusal says its code', async () => {
+    const defect = { code: 'atlas-defect', class: 'defect', retry: { kind: 'never' } } as const;
+    app({ press: () => ({ refused: defect }) });
+    expect(await press(await offered())).toEqual({ kind: 'unknown' });
+    app({ press: () => ({ refused: isFull }) });
+    expect(await press(await offered())).toEqual({ kind: 'failed', failure: isFull });
+  });
+
+  it('is a refusal where only the offer was asked, as an offer changes nothing', async () => {
     native.invoke.mockRejectedValueOnce('command not found');
-    const ended = await Promise.all(['any', 'Emma', 'Middlemarch'].map((book) => act('shelf_label', { book })));
-    expect(ended).toEqual([
-      { kind: 'not-done', failure: expect.objectContaining({ code: 'bridge-broken' }) },
-      { kind: 'not-done', failure: isFull },
-      done('Emma'),
-    ]);
+    expect(await offer('shelf_label', { book: 'Emma' })).toMatchObject({ kind: 'failed', failure: { code: 'bridge-broken' } });
   });
 });
 
+it('hears no step after the answer', async () => {
+  let tellLate = (_: Step<'shelf_label'>) => {};
+  app({ press: (tell) => ((tellLate = tell), [done('Emma')]) });
+  const heard: Step<'shelf_label'>[] = [];
+  await press(await offered(), (step) => heard.push(step));
+  tellLate({ n: 0, became: null });
+  expect(heard).toEqual([]);
+});
+
 function LabelButton() {
-  const [ended, setEnded] = useState<Ended>();
+  const [ended, setEnded] = useState<Pressed<'shelf_label'>>();
   const sentence = useFailureSentence();
   return (
     <>
-      <button onClick={() => void act('shelf_label', { book: 'Emma' }).then(setEnded)}>Label</button>
-      {ended?.kind === 'not-done' && <p>{sentence(ended.failure, 'No label was made.').sentence}</p>}
+      <button onClick={() => void offered().then((made) => press(made)).then(setEnded)}>Label</button>
+      {ended?.kind === 'failed' && <p>{sentence(ended.failure, 'No label was made.').sentence}</p>}
     </>
   );
 }

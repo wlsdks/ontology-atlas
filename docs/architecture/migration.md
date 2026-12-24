@@ -1205,7 +1205,7 @@ pass the door (S10).
   for acts and saves against one deadline. No act is listed.
   - Acts have a generated map of their own beside the operations, so an act asked as a question does not
     compile.
-  - The order "one call of a name at a time" is `act`'s, which offers and presses at once. A `press` of an
-    offer a person has read does not queue: it runs, or says `act-busy`.
+  - The page has no queue: a press runs, or says `act-busy`. A call that offers and presses at once was built
+    and taken out, since it hid what an act shows, told one target only and waited by name.
   - At a quit the door closes before the agents are ended and the writers of notes after it, because ending
     the agents still writes their undo.

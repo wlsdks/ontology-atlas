@@ -1,6 +1,6 @@
 import { Channel } from '@tauri-apps/api/core';
 
-import { ask, type Acts, type Failed, type Reply, type Sent, type SharedCode } from './call';
+import { ask, type Acts, type Failed, type Sent, type SharedCode } from './call';
 
 type Codes<Name extends keyof Acts> = Acts[Name]['code'] | SharedCode;
 
@@ -20,13 +20,21 @@ export interface Step<Name extends keyof Acts> {
   became: Became<Name> | null;
 }
 
-type Pressed<Name extends keyof Acts> = Promise<Reply<Became<Name>[], Codes<Name>>>;
+/** What leaves open whether anything was changed: the press may have run, and its answer was lost. */
+const LEAVES_OPEN = ['bridge-broken', 'atlas-defect'] as const;
+type LeavesOpen = (typeof LEAVES_OPEN)[number];
+
+/**
+ * What became of a press. `failed`: it was refused, and changed nothing. `unknown`: it may have changed
+ * some targets, all or none, so no screen may say that nothing was changed.
+ */
+export type Pressed<Name extends keyof Acts> =
+  | { kind: 'ok'; value: Became<Name>[] }
+  | { kind: 'failed'; failure: Failed<Exclude<Codes<Name>, LeavesOpen>> }
+  | { kind: 'unknown' };
 
 /** The presses under way, by their offer. */
 const pressed = new Map<string, Promise<unknown>>();
-
-/** The last call of each act, which the next one waits for. */
-const turns = new Map<string, Promise<unknown>>();
 
 /** Reads what the act would change, and changes nothing. */
 export const offer = <Name extends keyof Acts>(name: Name, input: Sent<Acts[Name]['input']>) =>
@@ -34,35 +42,27 @@ export const offer = <Name extends keyof Acts>(name: Name, input: Sent<Acts[Name
 
 /**
  * Makes the changes offered. Pressed again, the same offer has the same answer and changes nothing;
- * while it runs, that is this very promise, and only the first press hears the steps.
+ * while it runs, that is this very promise, and only the first press hears the steps. No step is
+ * heard after the answer, which holds every ending.
  */
-export function press<Name extends keyof Acts>({ act: name, id }: Offer<Name>, onStep: (step: Step<Name>) => void = () => {}): Pressed<Name> {
-  const running = pressed.get(id);
-  if (running) return running as Pressed<Name>;
-  const steps = new Channel<Step<Name>>(onStep);
-  const answer = ask<Became<Name>[], Acts[Name]['code']>(name, { ask: 'press', id, steps }).finally(() => pressed.delete(id));
-  pressed.set(id, answer);
+export function press<Name extends keyof Acts>(offered: Offer<Name>, onStep: (step: Step<Name>) => void = () => {}): Promise<Pressed<Name>> {
+  const running = pressed.get(offered.id);
+  if (running) return running as Promise<Pressed<Name>>;
+  const answer = pressedOnce(offered, onStep).finally(() => pressed.delete(offered.id));
+  pressed.set(offered.id, answer);
   return answer;
 }
 
-/**
- * An act of one target whose button already says all there is to say: offered and pressed at once.
- * Calls of one act run one after another, each offered when its turn comes, so a second save is
- * neither refused for the first nor made from what the first has changed.
- */
-export function act<Name extends keyof Acts>(name: Name, input: Sent<Acts[Name]['input']>): Promise<Became<Name>> {
-  const before = turns.get(name) ?? Promise.resolve();
-  const mine = before.then(() => offeredAndPressed(name, input));
-  turns.set(name, mine);
-  return mine.finally(() => {
-    if (turns.get(name) === mine) turns.delete(name);
+async function pressedOnce<Name extends keyof Acts>({ act: name, id }: Offer<Name>, onStep: (step: Step<Name>) => void): Promise<Pressed<Name>> {
+  let isAnswered = false;
+  const steps = new Channel<Step<Name>>((step) => {
+    if (!isAnswered) onStep(step);
   });
+  const reply = await ask<Became<Name>[], Acts[Name]['code']>(name, { ask: 'press', id, steps });
+  isAnswered = true;
+  if (reply.kind === 'ok') return reply;
+  return isRefusal(reply.failure) ? { kind: 'failed', failure: reply.failure } : { kind: 'unknown' };
 }
 
-/** Never rejects, so no turn after it is lost. */
-async function offeredAndPressed<Name extends keyof Acts>(name: Name, input: Sent<Acts[Name]['input']>): Promise<Became<Name>> {
-  const offered = await offer(name, input);
-  const answer = offered.kind === 'ok' ? await press(offered.value) : offered;
-  if (answer.kind === 'failed') return { kind: 'not-done', failure: answer.failure };
-  return answer.value[0] ?? { kind: 'unknown' };
-}
+const isRefusal = <Code extends string>(failure: Failed<Code>): failure is Failed<Exclude<Code, LeavesOpen>> =>
+  !(LEAVES_OPEN as readonly string[]).includes(failure.code);
