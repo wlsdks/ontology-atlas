@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { useAgentDoctor } from '@/features/acp-doctor';
 import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { ChangedThisConversation } from '@/features/agent-undo';
-import { authRepairOf, failedRequest, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, readAcpTrouble, runningAnswerOf, runningResponder, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion } from '@/features/acp-session';
+import { authRepairOf, failedRequest, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, readAcpTrouble, runningAnswerOf, runningResponder, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor } from '@/features/acp-session';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { usePressingLimit } from '@/entities/agent-usage';
 import { useGrantedVaultFiles } from '@/entities/vault-session';
@@ -18,7 +18,7 @@ import { keptPanels } from '../model/kept-panels';
 import { useLeaving } from '../model/left-request';
 import { useSayNotSent, useSayWorkEnded } from '../model/say-not-sent';
 import { useLeaveConversation } from '../model/use-leave-conversation';
-import { KeptPanelSeat, useFolderBusy } from './KeptPanelSeat';
+import { KeptPanelSeat, useUnkeptFolderBusy } from './KeptPanelSeat';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { Surface } from '@/shared/ui';
@@ -108,8 +108,8 @@ interface AcpChatPanelBodyProps extends AcpChatPanelProps {
   leftAtRest?: boolean;
   /** Its agent ended unasked, and a command that agent had started ended with it or, where that is not `known`, may have. */
   onWorkEnded?: (known: boolean) => void;
-  /** Hears the agent program start and end. */
-  onAgentUpChange?: (up: boolean) => void;
+  /** Hears the agent program start and end, and why it stays once its screen was left at rest. */
+  onAgentUpChange?: (up: boolean, staysFor: StaysFor | null) => void;
   /** The opening request a failed or stopped start left unsent on screen; null once the agent is starting again. */
   onOpeningRequestStuck?: (nonce: number | null) => void;
   /** What the person typed while the agent starts, until it goes out or back to the composer; `takeBack` drops it. */
@@ -234,6 +234,7 @@ export function AcpChatPanelBody({
     lastTurnUpdateAt,
     sessionId,
     agentPid,
+    staysFor,
     events,
     activeTurnReadOnly,
     activeTurnOutlivesScreen,
@@ -288,8 +289,8 @@ export function AcpChatPanelBody({
   useTurnEnd({ status, events, stopping: turnStopping, onTurnEnded });
   const agentUp = agentPid !== null && sessionStatus !== 'starting';
   useEffect(() => {
-    onAgentUpChange?.(agentUp);
-  }, [agentUp, onAgentUpChange]);
+    onAgentUpChange?.(agentUp, staysFor);
+  }, [agentUp, onAgentUpChange, staysFor]);
 
   const [connectStopped, setConnectStopped] = useState(false);
   // Mirrored so the start effects see it without re-running, which would race New chat's own start.
@@ -690,8 +691,8 @@ export function AcpChatPanelBody({
   /** The chat on screen is already open, so picking it only closes the list it was picked from. */
   const openPastChat = (picked: string, onLeft?: () => void) => {
     setHistoryOpen(false);
-    void leaveConversation((asked) => {
     if (picked === sessionId) return;
+    void leaveConversation((asked) => {
       onLeft?.();
       startOver();
       void switchSession(picked, asked);
@@ -853,7 +854,7 @@ export function AcpChatPanelBody({
             })))}
           />
         ) : null}
-        {folderBusy ? <FolderBusyState t={t} waiting={folderBusy.waiting} onStop={folderBusy.stop} /> : null}
+        {folderBusy?.work ? <FolderBusyState t={t} work={folderBusy.work} onStop={folderBusy.stop} look={folderBusy.look} /> : null}
         {connectStopped ? (
           <ConnectStoppedState
             t={t}
@@ -910,7 +911,7 @@ export function AcpChatPanelBody({
           </TurnTail>
         ) : null}
         {/* Under what the conversation already holds, for a stopped agent that comes back keeps its lines. */}
-        {connecting && !folderBusy ? (
+        {connecting && !folderBusy?.work ? (
           <StartingState
             t={t}
             download={download}
@@ -1064,8 +1065,8 @@ export function AcpChatPanelBody({
           }}
           choicesRow={choicesRow}
           busy={busy}
-          connecting={connecting}
-          footerStatus={footerStatus}
+          connecting={connecting && !folderBusy?.work}
+          footerStatus={folderBusy?.work ? null : footerStatus}
           downloading={download !== null}
           displayStatus={displayStatus}
           turnElapsedLabel={turnElapsedLabel}
@@ -1236,7 +1237,7 @@ function UnkeptPanel({ dockKey, ...props }: AcpChatPanelProps & { dockKey: strin
   const nonce = props.openingRequest?.nonce;
   const spent = useSyncExternalStore(keptPanels.subscribe, () => nonce !== undefined && keptPanels.isSpent(nonce));
   const handed = useSyncExternalStore(keptPanels.subscribe, () => keptPanels.wordsFor(dockKey));
-  const folderBusy = useFolderBusy('', props.vaultRoot);
+  const folderBusy = useUnkeptFolderBusy(props.vaultRoot);
   const [atWork, setAtWork] = useState(false);
   const { onTurnStarted, onRuntimeChange, openingRequest } = props;
   const turnStarted = useCallback<NonNullable<AcpChatPanelProps['onTurnStarted']>>((start) => {

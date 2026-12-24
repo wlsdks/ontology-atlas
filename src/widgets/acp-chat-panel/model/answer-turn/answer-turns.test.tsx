@@ -179,6 +179,25 @@ describe('sending an answer', () => {
     expect(conversationRequests.read(ROOT)).toBeNull();
   });
 
+  /** The map's conversation at rest, whose agent left something behind. */
+  const leaveCommand = (work: 'running' | 'perhaps', key = 'map:/vault:claude') => {
+    keptPanels.seat(key, { runtimeId: 'claude', runtimeLabel: 'Claude Code', vaultRoot: ROOT, resumeLatest: false });
+    keptPanels.agentReporter(key)(true, { work, end: () => {}, look: () => {} });
+    keptPanels.leave(key);
+  };
+
+  it.each(['running', 'perhaps'] as const)('ends no command of another conversation that is %s', async (work) => {
+    leaveCommand(work);
+    expect(await turns.send(answer()), 'the answer would end it').toBe(work);
+    expect([...held.keys()]).toEqual([]);
+    expect(conversationRequests.read(ROOT)).toBeNull();
+  });
+
+  it('goes to the conversation that left the command itself, which ends nothing', async () => {
+    leaveCommand('running', KEEP);
+    expect(await turns.send(answer())).toBe('sent');
+  });
+
   it('holds its own folder until its result is told, and no longer', async () => {
     const seen: string[] = [];
     const watch = turns.subscribe(() => seen.push(`${turnNow()?.phase ?? 'none'} ${turns.underWay(ROOT)}`));

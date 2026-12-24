@@ -10,6 +10,8 @@ import { ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
+import { useLookAgain } from '../../../model/use-look-again';
+import type { WorkUnderWay } from '../../../model/use-leave-conversation';
 import { TurnTail } from '../../transcript/TurnTail';
 import { RETRY_CHIP_CLASS } from '../chat-panel-class-names';
 import { StartingSuggestionPreview, SuggestionRows } from './SuggestionRows';
@@ -189,8 +191,11 @@ export function ConnectStoppedState({ t, onConnectAgain }: { t: ChatT; onConnect
   );
 }
 
-export function FolderBusyState({ t, waiting, onStop }: { t: ChatT; waiting: boolean; onStop: () => void }) {
+const FOLDER_HELD = { working: 'folderBusy', waiting: 'folderWaiting', running: 'folderRunning', perhaps: 'folderPerhaps' } as const satisfies Record<WorkUnderWay, string>;
+
+export function FolderBusyState({ t, work, onStop, look }: { t: ChatT; work: WorkUnderWay; onStop: () => void; look?: () => void }) {
   const tCard = useTranslations('workCard');
+  useLookAgain(look);
   return (
     <div
       data-testid="acp-folder-busy"
@@ -198,7 +203,7 @@ export function FolderBusyState({ t, waiting, onStop }: { t: ChatT; waiting: boo
       aria-live="polite"
       className="agent-panel-stage-swap m-auto grid w-full max-w-[40ch] justify-items-center gap-2 text-center"
     >
-      <p className="text-body leading-prose text-[color:var(--color-text-secondary)]">{t(waiting ? 'folderWaiting' : 'folderBusy')}</p>
+      <p className="text-body leading-prose text-[color:var(--color-text-secondary)]">{t(FOLDER_HELD[work])}</p>
       <Chip size="lg" tone="secondary" data-testid="acp-folder-busy-stop" onClick={onStop} className={cn(RETRY_CHIP_CLASS, 'mt-3')}>
         <Square size={ICON_SIZE.md} aria-hidden />
         {tCard('stop')}

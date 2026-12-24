@@ -17,7 +17,8 @@ async function openMapChat(page: Page) {
   const door = page.getByTestId('topology-vault-agent-toggle');
   await expect(door, 'waiting for the map agent door').toBeVisible();
   await door.click();
-  await expect(page.getByTestId('acp-chat-panel')).toBeVisible();
+  // The panel on screen: a conversation of another screen may still be parked.
+  await expect(page.locator('[data-testid="acp-chat-panel"]:not([data-kept-agent-parking] *)')).toBeVisible();
 }
 
 test('an answer still being written survives a visit to another screen', async ({ page }) => {
@@ -49,10 +50,24 @@ test('an answer still being written survives a visit to another screen', async (
   expect(await sessionStarts(page)).toBe(1);
 });
 
-test('a question is said not to have finished when a conversation of another screen ends it', async ({ page }) => {
+/** Folder card of a dock whose folder another conversation still holds. */
+const heldCard = (page: Page) => page.getByTestId('acp-folder-busy');
+
+async function goToMap(page: Page) {
+  await page.getByTestId('app-nav-rail').getByRole('link', { name: 'Map', exact: true }).click();
+  await expect(page).toHaveURL(/\/topology\//);
+}
+
+async function openLibraryChat(page: Page) {
+  await page.getByTestId('app-nav-rail-item-library').click();
+  await expect(page).toHaveURL(/\/library\//);
+  await page.getByTestId('library-open-conversation').click();
+}
+
+test('the chat of another screen waits for an answer still being written, and starts by itself after it', async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 982 });
   await seedFirstRunSeen(page);
-  await installLibraryWorkHarness(page, {});
+  const harness = await installLibraryWorkHarness(page, { leftRunning: false });
   await openFolderFromFirstRun(page, 'en');
   await page.goto('/en/topology/?guides=off');
 
@@ -63,16 +78,73 @@ test('a question is said not to have finished when a conversation of another scr
   await page.getByTestId('acp-chat-send').click();
   await expect(chat).toHaveAttribute('data-acp-status', 'thinking');
 
-  await page.getByTestId('app-nav-rail-item-library').click();
+  await openLibraryChat(page);
+  await expect(heldCard(page)).toContainText('Another conversation is working in this folder.');
+  expect(await sessionStarts(page), 'the Library starts no agent over the one at work').toBe(1);
   await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(1);
+
+  await harness.answer(page, 'Two pages went stale.');
+  await expect.poll(() => sessionStarts(page), { message: 'the Library starts once the answer has come' }).toBe(2);
+  await expect(heldCard(page)).toHaveCount(0);
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
-  await page.getByTestId('library-open-conversation').click();
-  await expect.poll(() => sessionStarts(page), { message: 'the Library starts its own conversation' }).toBe(2);
-  await expect(chat).toHaveCount(1);
-  const said = page.locator('[data-sonner-toast]');
-  await expect(said).toHaveCount(1);
-  await expect(said).toContainText('another conversation started in this folder');
-  await expect(said).toContainText('Which pages went stale?');
+});
+
+for (const [from, to] of [['map', 'library'], ['library', 'map']] as const) {
+  test(`opening the chat of the ${to} ends no command the ${from}'s agent left running, until Stop is pressed there`, async ({ page }) => {
+    await page.setViewportSize({ width: 1512, height: 982 });
+    await seedFirstRunSeen(page);
+    await installLibraryWorkHarness(page, { leftRunning: true });
+    await openFolderFromFirstRun(page, 'en');
+    await page.goto('/en/topology/?guides=off');
+    const open = { map: async () => {
+      await goToMap(page);
+      await openMapChat(page);
+    }, library: () => openLibraryChat(page) };
+
+    await open[from]();
+    const chat = page.getByTestId('acp-chat-panel');
+    await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+    expect(await sessionStarts(page)).toBe(1);
+
+    await open[to]();
+    await expect(heldCard(page)).toContainText('A command that another conversation in this folder started is still running.');
+    expect(await sessionStarts(page), 'the command still has its agent').toBe(1);
+    await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(1);
+
+    await page.getByTestId('acp-folder-busy-stop').click();
+    await expect.poll(() => sessionStarts(page), { message: 'the chat on screen starts' }).toBe(2);
+    await expect(heldCard(page)).toHaveCount(0);
+    // The person stopped it, so no message says that it ended.
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+  });
+}
+
+test('a double click on New chat leaves its question open, and picking the open chat only closes the list', async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 982 });
+  await seedFirstRunSeen(page);
+  const harness = await installLibraryWorkHarness(page, { leftRunning: true, listsConversations: true });
+  await openFolderFromFirstRun(page, 'en');
+  await page.goto('/en/topology/?guides=off');
+
+  await openMapChat(page);
+  const chat = page.getByTestId('acp-chat-panel');
+  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  await chat.getByRole('textbox').fill('Start the dev server.');
+  await page.getByTestId('acp-chat-send').click();
+  await harness.answer(page, 'It is running.');
+  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+
+  await page.getByTestId('acp-chat-new').dblclick();
+  const question = page.getByRole('alertdialog');
+  await question.getByRole('button', { name: 'Keep this chat' }).click();
+  await expect(question).toHaveCount(0);
+
+  await page.getByTestId('acp-chat-history').click();
+  await page.getByTestId('acp-chat-history-item').first().click();
+  await expect(page.getByTestId('acp-chat-history-item')).toHaveCount(0);
+  await expect(question).toHaveCount(0);
+  await expect(chat).toContainText('It is running.');
+  expect(await sessionStarts(page), 'the same agent all along').toBe(1);
 });
 
 test('a conversation at rest is not kept running after its screen is left', async ({ page }) => {

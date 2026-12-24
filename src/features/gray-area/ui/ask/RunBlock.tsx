@@ -51,7 +51,7 @@ export function RunBlock({ run, agent }: { run: GrayAreaRun; agent: GrayAreaAgen
   return (
     <div data-testid="gray-area-run" data-state="running">
       <Working run={run} label={agent.label ?? ''} />
-      {run.waiting ? <p role="status" className={cn(SECONDARY, 'mt-2 break-keep')}>{t('runWaits')}</p> : run.step ? (
+      {run.waiting || run.held ? <p role="status" className={cn(SECONDARY, 'mt-2 break-keep')}>{t(run.held ? 'runHeld' : 'runWaits')}</p> : run.step ? (
         <p className={cn(NOTE, 'mt-2 truncate')} title={run.step.target ?? undefined}>
           {run.step.target ? <><PathText path={run.step.target} className="text-[color:var(--map-panel-text-secondary)]" /> </> : null}{run.step.act}
         </p>

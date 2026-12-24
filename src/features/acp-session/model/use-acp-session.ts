@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'use-intl';
 
 import {
@@ -98,6 +98,17 @@ export interface UseAcpSessionOptions {
    * sandbox when Atlas can start it that way (`acpFixAgentStart`); otherwise each asks.
    */
   fixId?: string | null;
+}
+
+/**
+ * Why the agent of a conversation left at rest stays: a command it started runs, or `perhaps` one
+ * does where that cannot be told. `end` ends it for a person who was told so; `look` asks again, and
+ * lets it go once nothing runs.
+ */
+export interface StaysFor {
+  work: 'running' | 'perhaps';
+  end: () => void;
+  look: () => void;
 }
 
 const PUT_AWAY_IDLE_STOP_MS = 10 * 60 * 1000;
@@ -903,6 +914,8 @@ export function useAcpSession({
   }, [stop]);
 
   const idleWhilePutAway = putAway && (status === 'ready' || status === 'error') && pending === null;
+  const [stays, setStays] = useState<StaysFor['work'] | null>(null);
+  const lookRef = useRef<(() => Promise<void>) | null>(null);
   useEffect(() => {
     if (!idleWhilePutAway) return undefined;
     let current = true;
@@ -910,20 +923,40 @@ export function useAcpSession({
     const wait = () => {
       waiting = afterRest(() => void endUnlessRunning(true), PUT_AWAY_IDLE_STOP_MS);
     };
+    // A request just closed still counts as open for a moment, and `stopIdleChain` ends no agent that has one.
+    const askWhatRuns = async (): Promise<boolean | null> => (
+      openAsksRef.current > 0 ? askChainRef.current.then(askWhatRuns, askWhatRuns) : leftRunning()
+    );
     const endUnlessRunning = async (rested: boolean) => {
-      const running = await leftRunning();
+      const running = await askWhatRuns();
       if (!current) return;
       // One failed read says nothing of a command known to run: only an agent never told of ends without an answer, after ten minutes.
-      if (running === true || (running === null && (!rested || agentRef.current.wasTold))) wait();
-      else await stopIdleChain(running);
+      if (running === true || (running === null && (!rested || agentRef.current.wasTold))) {
+        setStays(running ? 'running' : 'perhaps');
+        wait();
+      } else await stopIdleChain(running);
+    };
+    // Apart from the ten minutes, which an agent nothing is told of keeps however often it is asked about.
+    lookRef.current = async () => {
+      const running = await askWhatRuns();
+      if (!current || running === null) return;
+      if (running) setStays('running');
+      else await stopIdleChain(false);
     };
     if (leftAtRest) void endUnlessRunning(false);
     else wait();
     return () => {
       current = false;
       waiting?.();
+      lookRef.current = null;
+      setStays(null);
     };
   }, [idleWhilePutAway, leftAtRest, leftRunning, stopIdleChain]);
+  const staysFor = useMemo<StaysFor | null>(() => stays && {
+    work: stays,
+    end: () => void stop(true),
+    look: () => void lookRef.current?.(),
+  }, [stays, stop]);
 
   // Updated in an effect: a ref write during render warns and can leave a mismatch where a render is discarded.
   useEffect(() => {
@@ -952,6 +985,7 @@ export function useAcpSession({
     resting: rest !== null,
     sessionId: rest?.session ?? sessionId,
     agentPid,
+    staysFor,
     lastTurnUpdateAt,
     events,
     activeTurnReadOnly,

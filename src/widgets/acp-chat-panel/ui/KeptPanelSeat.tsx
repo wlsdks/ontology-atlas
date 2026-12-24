@@ -1,31 +1,36 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 
-import { folderHolder, keptPanels } from '../model/kept-panels';
+import { folderBusyOf, folderHolder, heldProps, keptPanels } from '../model/kept-panels';
 import type { AcpChatPanelProps } from './chat-panel/chat-panel-props';
 
-/**
- * While another conversation's turn holds this folder, this one is seated with its session off:
- * it starts and resumes nothing, and its Stop is that turn's.
- */
-export function useFolderBusy(keepKey: string, vaultRoot: string | null): AcpChatPanelProps['folderBusy'] {
-  const holder = useSyncExternalStore(keptPanels.subscribe, () => folderHolder(keepKey, vaultRoot), () => null);
-  return holder?.stop ? { stop: holder.stop, waiting: holder.waiting } : null;
+/** What holds this folder against a panel the keeper does not hold: its Stop is that conversation's. */
+export function useUnkeptFolderBusy(vaultRoot: string | null): AcpChatPanelProps['folderBusy'] {
+  return folderBusyOf(useSyncExternalStore(keptPanels.subscribe, () => folderHolder('', vaultRoot), () => null));
+}
+
+/** Whether a conversation whose key begins with `prefix` waits for another one of its folder, with a card that says why. */
+export function useIsHeldBack(prefix: string | null): boolean {
+  return useSyncExternalStore(
+    keptPanels.subscribe,
+    () => prefix !== null && keptPanels.read().some((panel) => panel.key.startsWith(prefix) && Boolean(heldProps(panel.key, panel.props).folderBusy?.work)),
+    () => false,
+  );
 }
 
 export function KeptPanelSeat({ keepKey, props }: { keepKey: string; props: AcpChatPanelProps }) {
   const seatRef = useRef<HTMLDivElement>(null);
-  const folderBusy = useFolderBusy(keepKey, props.vaultRoot);
-  const seated = folderBusy ? { ...props, sessionEnabled: false, folderBusy } : props;
-  const latest = useRef(seated);
+  // Draws the seat again as the folder is held or let go, so `update` lets go of what ended there meanwhile.
+  useSyncExternalStore(keptPanels.subscribe, () => folderHolder(keepKey, props.vaultRoot), () => null);
+  const latest = useRef(props);
   useLayoutEffect(() => {
-    latest.current = seated;
+    latest.current = props;
   });
   useLayoutEffect(() => {
     seatRef.current?.appendChild(keptPanels.seat(keepKey, latest.current));
     return () => keptPanels.leave(keepKey);
   }, [keepKey]);
   useLayoutEffect(() => {
-    keptPanels.update(keepKey, seated);
+    keptPanels.update(keepKey, props);
   });
   return <div ref={seatRef} className="contents" data-kept-agent-seat={keepKey} />;
 }

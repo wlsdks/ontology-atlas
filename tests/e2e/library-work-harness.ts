@@ -322,7 +322,7 @@ export async function installLibraryWorkHarness(
      */
     startError?: string;
     /** What the app answers of a command the agent left running; given, each agent also has a pid, as in the app. */
-    leftRunning?: boolean;
+    leftRunning?: boolean | (() => boolean);
     permissionKind?: 'wiki' | 'ontology-patch';
     /** The ask is this shell command, run in the vault, instead of a write. */
     permissionCommand?: string;
@@ -347,7 +347,7 @@ export async function installLibraryWorkHarness(
   const modes = options.modes ?? [{ id: "default", name: "Default" }];
   const currentModeId = options.currentModeId ?? modes[0]?.id ?? "default";
   await page.addInitScript(
-    ({ initialFiles, initialScenario, vaultRoot, runtimes, modes, currentModeId, architecturePage, permissionFile, permissionText, permissionInput, permissionKind, permissionCommand, permissionNamesFolder, writeMode, filePermission, writesNow, askBeforeEveryWrite, pathVerdict, mcpBinary, localTurn, storedKeys, pastSessions, listsConversations, slashCommands, startError, leftRunning, vectors }) => {
+    ({ initialFiles, initialScenario, vaultRoot, runtimes, modes, currentModeId, architecturePage, permissionFile, permissionText, permissionInput, permissionKind, permissionCommand, permissionNamesFolder, writeMode, filePermission, writesNow, askBeforeEveryWrite, pathVerdict, mcpBinary, localTurn, storedKeys, pastSessions, listsConversations, slashCommands, startError, tellsLeftRunning, vectors }) => {
       const fixtureWindow = window as unknown as HarnessWindow;
       const record = (value: unknown): JsonRecord | null => typeof value === "object" && value !== null && !Array.isArray(value)
         ? value as JsonRecord
@@ -591,7 +591,7 @@ export async function installLibraryWorkHarness(
           const stored = (storedKeys as readonly string[]).includes(String(args.provider));
           return Promise.resolve({ provider: args.provider, stored, last4: stored ? "abcd" : null });
         }
-        if (command === "acp_start") { if (startError) return Promise.reject(new Error(startError)); acpChannel = args.onEvent as { id: number }; acpChannelIndex = 0; bridgeStarts += 1; return Promise.resolve(leftRunning === undefined ? `library-acp-bridge-${bridgeStarts}` : `acp-${bridgeStarts}-${4000 + bridgeStarts}`); }
+        if (command === "acp_start") { if (startError) return Promise.reject(new Error(startError)); acpChannel = args.onEvent as { id: number }; acpChannelIndex = 0; bridgeStarts += 1; return Promise.resolve(!tellsLeftRunning ? `library-acp-bridge-${bridgeStarts}` : `acp-${bridgeStarts}-${4000 + bridgeStarts}`); }
         if (command === "acp_stop" || command === "start_vault_watch" || command === "ensure_vault_directory") return Promise.resolve(null);
         // The installed app's undo store: each turn's snapshot is taken, and no turn here changes a file it lists.
         if (command === "agent_undo_begin_turn") return Promise.resolve({ turnId: "1", cost: { files: 0, readFiles: 0, readBytes: 0, storedBytes: 0 }, elapsedMs: 0, storeBytes: 0 });
@@ -713,12 +713,12 @@ export async function installLibraryWorkHarness(
         window.setTimeout(tick, 0);
       }, vectorStream: () => ({ ...vectorStreamProgress }), setVectorFound: (found: VectorFound) => { currentFound = found; }, snapshot: () => ({ files: { ...files }, writes: [...writes], calls: [...calls], rustReads: [...rustReads], events: [...events], scenario: initialScenario }) };
     },
-    { initialFiles: options.files ?? VAULT_FILES, initialScenario: scenario, vaultRoot: VAULT_ROOT, runtimes, modes, currentModeId, architecturePage: ARCHITECTURE_PAGE, permissionFile: options.permissionFile, permissionText: options.permissionText, permissionInput: options.permissionInput, permissionKind: options.permissionKind ?? 'wiki', permissionCommand: options.permissionCommand, permissionNamesFolder: options.permissionNamesFolder ?? true, writeMode: options.writeMode ?? 'ask', filePermission: options.filePermission ?? false, writesNow: options.writesNow ?? false, askBeforeEveryWrite: options.askBeforeEveryWrite ?? true, pathVerdict: options.pathVerdict ?? 'ask', mcpBinary: LIBRARY_WORK_MCP_BINARY, localTurn: options.localTurn, storedKeys: [...(options.storedKeys ?? [])], pastSessions: options.pastSessions ?? [], listsConversations: options.listsConversations ?? false, slashCommands: options.slashCommands ?? [], startError: options.startError, leftRunning: options.leftRunning, vectors: { probe: options.vectors?.probe ?? { ...LIBRARY_VECTOR_PROBE, runner: null }, status: options.vectors?.status ?? LIBRARY_VECTOR_SCRIPT.notSetUp, found: options.vectors?.found ?? { ...LIBRARY_VECTOR_FOUND, state: "notReady", hits: [], staleDropped: 0, filesReady: 0, filesTotal: 0 }, refuse: [...(options.vectors?.refuse ?? [])], probeDelayMs: options.vectors?.probeDelayMs ?? 0, foundByQuestion: options.vectors?.foundByQuestion ?? {}, searchDelayMs: options.vectors?.searchDelayMs ?? 0, modelReady: options.vectors?.modelReady ?? ((options.vectors?.probe?.builtin.onDisk ?? false) || ((options.vectors?.status?.filesDone ?? 0) > 0 && options.vectors?.status?.failure !== "modelGone")) } },
+    { initialFiles: options.files ?? VAULT_FILES, initialScenario: scenario, vaultRoot: VAULT_ROOT, runtimes, modes, currentModeId, architecturePage: ARCHITECTURE_PAGE, permissionFile: options.permissionFile, permissionText: options.permissionText, permissionInput: options.permissionInput, permissionKind: options.permissionKind ?? 'wiki', permissionCommand: options.permissionCommand, permissionNamesFolder: options.permissionNamesFolder ?? true, writeMode: options.writeMode ?? 'ask', filePermission: options.filePermission ?? false, writesNow: options.writesNow ?? false, askBeforeEveryWrite: options.askBeforeEveryWrite ?? true, pathVerdict: options.pathVerdict ?? 'ask', mcpBinary: LIBRARY_WORK_MCP_BINARY, localTurn: options.localTurn, storedKeys: [...(options.storedKeys ?? [])], pastSessions: options.pastSessions ?? [], listsConversations: options.listsConversations ?? false, slashCommands: options.slashCommands ?? [], startError: options.startError, tellsLeftRunning: options.leftRunning !== undefined, vectors: { probe: options.vectors?.probe ?? { ...LIBRARY_VECTOR_PROBE, runner: null }, status: options.vectors?.status ?? LIBRARY_VECTOR_SCRIPT.notSetUp, found: options.vectors?.found ?? { ...LIBRARY_VECTOR_FOUND, state: "notReady", hits: [], staleDropped: 0, filesReady: 0, filesTotal: 0 }, refuse: [...(options.vectors?.refuse ?? [])], probeDelayMs: options.vectors?.probeDelayMs ?? 0, foundByQuestion: options.vectors?.foundByQuestion ?? {}, searchDelayMs: options.vectors?.searchDelayMs ?? 0, modelReady: options.vectors?.modelReady ?? ((options.vectors?.probe?.builtin.onDisk ?? false) || ((options.vectors?.status?.filesDone ?? 0) > 0 && options.vectors?.status?.failure !== "modelGone")) } },
   );
   // The folder is in no Git repository, so it has no sessions to list.
   await fakeOperations(page, {
     work_status_read: () => boardAnswer({ status: "not-repository", root: "", repository: "", baseBranch: null }),
-    work_status_left_running: () => options.leftRunning ?? null,
+    work_status_left_running: () => (typeof options.leftRunning === 'function' ? options.leftRunning() : options.leftRunning ?? null),
   });
   if (options.localTurn) await installCompileTurnPlayer(page, options.localTurn);
   await answerSourceText(page);

@@ -113,6 +113,8 @@
   "blocked": {
     "working": "You can send when the agent finishes. Your text stays.",
     "stopped": "Answer the stopped agent first. Your text stays.",
+    "running": "A command that another conversation started is still running. End it there to send. Your text stays.",
+    "perhaps": "Atlas cannot tell whether a command that another conversation started is still running. Start a new chat there to send. Your text stays.",
     "noAgent": "No agent is connected to write it. Your text stays while you connect one.",
     "unread": "Atlas could not read the document, so nothing was sent. Your answer is still here."
   },

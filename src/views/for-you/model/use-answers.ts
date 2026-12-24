@@ -7,7 +7,7 @@ import { useWorkRunSnapshot, workRuns } from '@/features/work-run';
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import { headingAnchorSlug } from '@/shared/lib/vault-document/heading-anchor';
-import { answerTurnKey, answerTurns, folderAgents, useFolderAgents, useUnverifiedConversation, type AnswerTurn, type FolderAgents } from '@/widgets/acp-chat-panel';
+import { answerTurnKey, answerTurns, folderAgents, useFolderAgents, useLeftCommand, useUnverifiedConversation, type AnswerTurn, type FolderAgents } from '@/widgets/acp-chat-panel';
 
 import type { ForYouAnswers, SendRefusal } from '../ui/question/QuestionStage';
 import { followDraft } from './answer-draft-return';
@@ -36,11 +36,12 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone, onInHan
   const conversation = useUnverifiedConversation(rootPath);
   const { runs } = useWorkRunSnapshot();
   const folder = folderForAnswers(useFolderAgents(rootPath), turns);
+  const leftCommand = useLeftCommand(rootPath, conversation.dockProps.keepKey);
   const [drafts, changeDrafts] = useAnswerDrafts();
   /** Why the last press sent nothing, by its question. */
   const [refused, setRefused] = useState<{ key: string; why: SendRefusal } | null>(null);
   // The folder now says it itself, and will say when it is over.
-  if (refused && folder === refused.why) setRefused(null);
+  if (refused && (folder === refused.why || leftCommand === refused.why)) setRefused(null);
 
   // Leaving forgets only what the person moved on from: they leave to check a result, too. By turn, with its start.
   const movedOn = useRef(new Map<string, number>());
@@ -83,6 +84,7 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone, onInHan
     agent: conversation.route === 'agent' ? conversation.runtime?.label ?? null : null,
     checking: rootPath !== null && conversation.route === 'checking',
     folder,
+    leftCommand,
     turnOf: (row) => turns.get(keyOf(row)) ?? null,
     draftOf: (row) => drafts[keyOf(row)] ?? '',
     refusedOf: (row) => (refused?.key === keyOf(row) ? refused.why : null),

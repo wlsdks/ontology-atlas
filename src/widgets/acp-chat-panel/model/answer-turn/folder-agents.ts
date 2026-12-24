@@ -4,7 +4,8 @@ import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import { isMappingActive, isRunActive, isScheduledActive, isTurnActive, workRuns } from '@/features/work-run';
 import { subscribeToOpenUndoTurns, undoTurnOpenIn } from '@/shared/lib/agent-undo';
 
-import { keptPanels } from '../kept-panels';
+import { folderBusyOf, folderHolder, keptPanels } from '../kept-panels';
+import { useLookAgain } from '../use-look-again';
 
 /** Whether an answer may be sent in a folder: `stopped` is an agent waiting for the person's permission. */
 export type FolderAgents = 'free' | 'working' | 'stopped';
@@ -50,4 +51,22 @@ function subscribe(listener: () => void): () => void {
 export function useFolderAgents(rootPath: string | null): FolderAgents {
   const read = useCallback(() => folderAgents(rootPath), [rootPath]);
   return useSyncExternalStore(subscribe, read, () => 'free');
+}
+
+/** A command, or perhaps one, that another conversation of the folder started and that ends with its agent. */
+export type LeftCommand = 'running' | 'perhaps';
+
+/**
+ * Whether an answer sent through the conversation `keepKey` would have to end such a command: the
+ * folder has one agent. No agent works meanwhile, so everything else in the folder stays `free`.
+ */
+export function leftCommandIn(rootPath: string | null, keepKey: string): LeftCommand | null {
+  const work = folderBusyOf(folderHolder(keepKey, rootPath))?.work;
+  return work === 'running' || work === 'perhaps' ? work : null;
+}
+
+export function useLeftCommand(rootPath: string | null, keepKey: string): LeftCommand | null {
+  const left = useSyncExternalStore(keptPanels.subscribe, () => leftCommandIn(rootPath, keepKey), () => null);
+  useLookAgain(left && (() => folderBusyOf(folderHolder(keepKey, rootPath))?.look?.()));
+  return left;
 }

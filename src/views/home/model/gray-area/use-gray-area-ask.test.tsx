@@ -4,6 +4,8 @@ import { expect, it, vi } from 'vitest';
 
 import acpChat from '../../../../../messages/en/acpChat.json';
 
+import { keptPanels } from '@/widgets/acp-chat-panel/model/kept-panels';
+
 import type { GrayAreaBasis } from './asked-questions';
 import { useGrayAreaAsk } from './use-gray-area-ask';
 
@@ -120,4 +122,22 @@ it('says a question did not start when the chat gives it up', () => {
   act(() => result.current.begin({ ...basis, nonce: basis.nonce + 0.7 }, 'third'));
   act(() => result.current.reports!.onOpeningRequestUnsent(basis.nonce + 0.7));
   expect(result.current.run).toMatchObject({ finding: 'third', state: 'refused' });
+});
+
+it('says that its question waits while another conversation of the folder holds the agent', () => {
+  const { basis, mount } = world();
+  const map = mount();
+  act(() => map.result.current.begin(basis, 'finding'));
+  const dock = { runtimeId: 'claude', runtimeLabel: 'Claude Code', vaultRoot: basis.vaultPath, resumeLatest: false };
+  const library = `library:${basis.vaultPath}:claude`;
+  act(() => {
+    keptPanels.seat(library, dock);
+    keptPanels.agentReporter(library)(true, { work: 'running', end: () => {}, look: () => {} });
+    keptPanels.leave(library);
+    keptPanels.seat(`map-check:${basis.vaultPath}:/fixture/code:claude`, dock);
+  });
+  expect(map.result.current.run).toMatchObject({ state: 'running', held: true });
+  act(() => keptPanels.agentReporter(library)(false));
+  expect(map.result.current.run?.held).toBeFalsy();
+  act(() => keptPanels.reset());
 });

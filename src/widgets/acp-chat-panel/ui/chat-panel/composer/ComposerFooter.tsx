@@ -115,7 +115,8 @@ interface ComposerFooterProps {
   choicesRow: ReactNode;
   busy: boolean;
   connecting: boolean;
-  footerStatus: FooterStatus;
+  /** Null while the dock waits for another conversation, whose card says what goes on. */
+  footerStatus: FooterStatus | null;
   downloading: boolean;
   displayStatus: FooterStatus;
   turnElapsedLabel: string | null;
@@ -213,21 +214,23 @@ export function ComposerFooter({
         data-testid="acp-chat-session-actions"
         className="flex min-w-0 items-center gap-1"
       >
-        <span
-          data-acp-status-badge={footerStatus}
-          className={cn(
-            'flex min-w-0 items-center gap-1 text-label leading-label',
-            busy ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-quaternary)]',
-          )}
-        >
-          <span data-testid="acp-status-words" className="min-w-0 truncate">
-            {/* Only the state is announced; the time beside it ticks every second. */}
-            <span aria-live="polite">
-              {t(downloading && footerStatus === 'starting' ? 'status.downloading' : `status.${footerStatus}`)}
+        {footerStatus ? (
+          <span
+            data-acp-status-badge={footerStatus}
+            className={cn(
+              'flex min-w-0 items-center gap-1 text-label leading-label',
+              busy ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-quaternary)]',
+            )}
+          >
+            <span data-testid="acp-status-words" className="min-w-0 truncate">
+              {/* Only the state is announced; the time beside it ticks every second. */}
+              <span aria-live="polite">
+                {t(downloading && footerStatus === 'starting' ? 'status.downloading' : `status.${footerStatus}`)}
+              </span>
+              {turnElapsedLabel ? <> <span data-testid="acp-turn-elapsed" className="tabular-nums">· {turnElapsedLabel}</span></> : null}
             </span>
-            {turnElapsedLabel ? <> <span data-testid="acp-turn-elapsed" className="tabular-nums">· {turnElapsedLabel}</span></> : null}
           </span>
-        </span>
+        ) : null}
         <TooltipProvider delayDuration={200}>
           {hasHistory ? (
             <Tooltip content={t('history')} withProvider={false} side="top">

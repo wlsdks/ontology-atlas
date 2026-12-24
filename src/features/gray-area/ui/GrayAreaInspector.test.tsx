@@ -304,6 +304,9 @@ it('says what the agent is doing about this finding, and stops it', async () => 
   expect(onStop).toHaveBeenCalledOnce();
   view.rerender(panel({ agent: agent('running', true) }));
   expect(screen.getByText(en.runWaits)).toBeVisible();
+  const held = agent('running');
+  view.rerender(panel({ agent: { ...held, run: { ...held.run!, held: true } } }));
+  expect(screen.getByText(en.runHeld)).toBeVisible();
   view.rerender(panel({ agent: agent('refused') }));
   expect(screen.getByText(en.continuation.refused)).toBeVisible();
   expect(screen.getByRole('button', { name: 'Ask Claude' })).toBeEnabled();

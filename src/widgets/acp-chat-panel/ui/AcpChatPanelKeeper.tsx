@@ -5,7 +5,7 @@ import { useTranslations } from 'use-intl';
 import { WidgetErrorFallback } from '@/shared/ui';
 import { ErrorBoundary } from '@/shared/ui/fallbacks/error-boundary';
 
-import { awayProps, keptPanels, leftAtRest, onScreen } from '../model/kept-panels';
+import { awayProps, heldProps, keptPanels, leftAtRest, onScreen } from '../model/kept-panels';
 import { useSayNotSent, useSayWorkEnded } from '../model/say-not-sent';
 
 type ChatPanelBody = typeof import('./AcpChatPanel').AcpChatPanelBody;
@@ -99,7 +99,7 @@ export function AcpChatPanelKeeper() {
               {load && (
                 <PanelBody
                   load={load}
-                  {...(panel.seated ? panel.props : awayProps(panel.props))}
+                  {...(panel.seated ? heldProps(panel.key, panel.props) : awayProps(panel.props))}
                   leftAtRest={leftAtRest(panel)}
                   onWorkEnded={sayWorkEnded}
                   onAgentUpChange={keptPanels.agentReporter(panel.key)}

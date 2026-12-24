@@ -181,23 +181,102 @@ describe('a conversation at rest whose screen is left', () => {
     await settled();
     expect(ended()).toBe(0);
   });
+});
 
-  it('ends for a conversation of its own folder, and says that what it started ended too', async () => {
+describe('a conversation of another screen in the same folder', () => {
+  const LIBRARY = 'library:/vault:claude-acp';
+  const card = () => screen.queryByTestId('acp-folder-busy');
+  const openLibrary = async (view: Awaited<ReturnType<typeof bootAtRest>>) => {
+    view.rerender(<App seat={LIBRARY} />);
+    await settled();
+  };
+
+  it('starts no agent while a command of the first one runs, and starts once the person ends it there', async () => {
     const view = await bootAtRest();
     bridge.leftRunning = true;
-    view.rerender(<App seat="library:/vault:claude-acp" />);
-    await waitFor(() => expect(ended()).toBe(1));
-    expect(toldEnded()).toBe(1);
+    await openLibrary(view);
+    expect(ended(), 'opening the chat elsewhere ended a running server').toBe(0);
+    expect(bridge.starts, 'a second agent in the folder').toBe(1);
+    expect(card()).toHaveTextContent('folderRunning');
+    fireEvent.click(screen.getByTestId('acp-folder-busy-stop'));
+    await waitFor(() => expect(bridge.starts).toBe(2));
+    expect(ended()).toBe(1);
+    expect(card()).toBeNull();
+    expect(toldEnded(), 'the person ended it themselves').toBe(0);
   });
 
-  it('ends for a conversation of its own folder, and says what may have ended where the app cannot tell', async () => {
+  it('shows one Stop, and does not say that it connects, while it waits', async () => {
+    const view = await bootAtRest();
+    bridge.leftRunning = true;
+    await openLibrary(view);
+    const dock = within(card()!.closest<HTMLElement>('[data-testid="acp-chat-panel"]')!);
+    expect(dock.queryByTestId('acp-chat-stop-connecting'), 'a second Stop that answers no press').toBeNull();
+    expect(dock.queryByTestId('acp-status-words')).toBeNull();
+  });
+
+  it('gives the first one back as it was to the person who returns to it', async () => {
+    const view = await bootAtRest();
+    bridge.leftRunning = true;
+    await openLibrary(view);
+    view.rerender(<App seat={PROJECT} />);
+    await settled();
+    expect(screen.getByTestId('acp-chat-panel')).toHaveTextContent('Start the dev server.');
+    expect([ended(), bridge.starts]).toEqual([0, 1]);
+  });
+
+  it('says so without claiming that a command runs where the app cannot tell', async () => {
     const view = await bootAtRest();
     ran('pnpm dev', 'execute');
     bridge.leftRunning = null;
-    view.rerender(<App seat="library:/vault:claude-acp" />);
-    await waitFor(() => expect(ended()).toBe(1));
-    expect(toldEnded()).toBe(0);
-    expect(toldPerhaps()).toBe(1);
+    await openLibrary(view);
+    expect([ended(), bridge.starts]).toEqual([0, 1]);
+    expect(card()).toHaveTextContent('folderPerhaps');
+  });
+
+  it('starts by itself when that command ends, within seconds', async () => {
+    const view = await bootAtRest();
+    bridge.leftRunning = true;
+    vi.useFakeTimers();
+    await openLibrary(view);
+    expect(card()).toHaveTextContent('folderRunning');
+    bridge.leftRunning = false;
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect([ended(), bridge.starts]).toEqual([1, 2]);
+    expect(card()).toBeNull();
+  });
+
+  it('starts once the first one has ended, with nothing to say, when nothing of it runs', async () => {
+    const view = await bootAtRest();
+    const order: string[] = [];
+    const stop = keptPanels.subscribe(() => order.push(card() ? 'card' : `${ended()}:${bridge.starts}`));
+    await openLibrary(view);
+    stop();
+    await waitFor(() => expect(bridge.starts).toBe(2));
+    expect(ended()).toBe(1);
+    expect(order).not.toContain('card');
+    expect(order, 'the second agent started before the first was told to end').not.toContain('0:2');
+  });
+
+  it('waits for an answer under way there, and starts once it is written', async () => {
+    const view = await bootAtRest();
+    await startUserTurn('Run the checks.');
+    await openLibrary(view);
+    expect(ended(), 'opening the chat elsewhere cut an answer off').toBe(0);
+    expect(bridge.starts).toBe(1);
+    expect(card()).toHaveTextContent('folderBusy');
+    act(() => replyTo('session/prompt', { stopReason: 'end_turn' }));
+    await waitFor(() => expect(bridge.starts).toBe(2));
+    expect(ended()).toBe(1);
+  });
+
+  it('says next that a command runs when the answer it waited for left one', async () => {
+    const view = await bootAtRest();
+    await startUserTurn('Start the dev server again.');
+    bridge.leftRunning = true;
+    await openLibrary(view);
+    act(() => replyTo('session/prompt', { stopReason: 'end_turn' }));
+    await waitFor(() => expect(card()).toHaveTextContent('folderRunning'));
+    expect([ended(), bridge.starts]).toEqual([0, 1]);
   });
 });
 
@@ -272,7 +351,6 @@ describe('leaving a conversation for another one', () => {
     expect(asked()).toBeNull();
     await waitFor(() => expect(bridge.starts).toBe(2));
   });
-});
 
   it('asks again in the words of what is left once the answer it asked about has come', async () => {
     await bootAtRest();
@@ -391,3 +469,4 @@ describe('picking another tool in a conversation at rest', () => {
     await waitFor(() => expect(bridge.starts).toBe(2));
     expect(ended()).toBe(1);
   });
+});

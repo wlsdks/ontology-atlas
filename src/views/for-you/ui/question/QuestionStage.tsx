@@ -5,7 +5,7 @@ import { ANSWER_SEND_KEY, AnswerField } from '@/features/question-answer';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
-import type { AnswerSendResult, AnswerTurn, FolderAgents } from '@/widgets/acp-chat-panel';
+import type { AnswerSendResult, AnswerTurn, FolderAgents, LeftCommand } from '@/widgets/acp-chat-panel';
 
 import { addedWords, answerStageOf, canLetGo, isPaired, isQuestionClosed, isQuestionGone, isResultHeld, isUnderWay } from '../../model/answer-turn';
 import { askedAndWhy } from '../../model/asked-and-why';
@@ -27,6 +27,8 @@ export interface ForYouAnswers {
   checking?: boolean;
   /** What Atlas's agents do in this folder: an answer goes only while they are `free`. */
   folder: FolderAgents;
+  /** A command another conversation left running, which an answer sent now would end; an undo does not. */
+  leftCommand?: LeftCommand | null;
   turnOf: (row: Pick<ForYouQuestionRow, 'slug' | 'statement'>) => AnswerTurn | null;
   draftOf: (row: Pick<ForYouQuestionRow, 'slug' | 'statement'>) => string;
   /** Why the last press sent nothing; `null` when it went, or nothing was pressed since. */
@@ -162,7 +164,7 @@ export function QuestionStage({ row, answers, wide: beside, onLeaveField, onNext
     );
   }
 
-  const canSend = !gone && !underWay && answers.agent !== null && answers.folder === 'free' && draft.trim() !== '';
+  const canSend = !gone && !underWay && answers.agent !== null && answers.folder === 'free' && !answers.leftCommand && draft.trim() !== '';
   const field = (
     <AnswerField
       ref={fieldRef}
@@ -182,6 +184,7 @@ export function QuestionStage({ row, answers, wide: beside, onLeaveField, onNext
   const refused = answers.refusedOf?.(row) ?? null;
   let sendSays: string | null = null;
   if (answers.folder !== 'free') sendSays = t(`blocked.${answers.folder}`);
+  else if (answers.leftCommand) sendSays = t(`blocked.${answers.leftCommand}`);
   else if (refused) sendSays = t(`blocked.${refused}`);
   else if (answers.agent !== null) sendSays = t('answer.does', { agent: answers.agent });
   const goOn = (does: 'next' | 'done', press: (() => void) | null, disabled = false) => (

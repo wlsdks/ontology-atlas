@@ -7,6 +7,8 @@ export interface GrayAreaRun {
   startedAt: number;
   /** It asked for a permission and stands until the person answers in the conversation. */
   waiting: boolean;
+  /** Its agent does not start yet: another conversation of the folder is not finished. */
+  held?: boolean;
   /** The last thing the agent said it was doing. */
   step: { act: string; target: string | null } | null;
   onStop: (() => void) | null;

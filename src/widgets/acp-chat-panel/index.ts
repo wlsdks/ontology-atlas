@@ -6,6 +6,7 @@ export {
 export { CHAT_OPENED_WIKI } from './ui/chat-markdown/ChatLink';
 export type { AcpChatPanelProps, AcpSessionTold, AnswerFold, WriteCheck } from './ui/chat-panel/chat-panel-props';
 export { AcpChatPanelKeeper } from './ui/AcpChatPanelKeeper';
+export { useIsHeldBack } from './ui/KeptPanelSeat';
 export { keptWaitingRuntimeId, stopConversationTurn } from './model/kept-panels';
 export { waitingRequestControl } from './model/waiting-request';
 export { nextRequestNonce } from './model/request-nonce';
@@ -18,7 +19,7 @@ export {
   type AnswerSendResult,
   type AnswerTurn,
 } from './model/answer-turn/answer-turns';
-export { folderAgents, useFolderAgents, type FolderAgents } from './model/answer-turn/folder-agents';
+export { folderAgents, useFolderAgents, useLeftCommand, type FolderAgents, type LeftCommand } from './model/answer-turn/folder-agents';
 export { unverifiedKeepKey, useUnverifiedConversation, useUnverifiedDockProps } from './model/answer-turn/use-unverified-conversation';
 export { AcpChatResizeHandle } from './ui/AcpChatResizeHandle';
 export { AcpDockHeader } from './ui/AcpDockHeader';

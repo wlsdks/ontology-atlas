@@ -10,7 +10,7 @@ import type { AcpChatPanelProps, AcpTurnWork } from '../../ui/chat-panel/chat-pa
 import { turnToolEvents } from '../organization-turn/turn-tool-events';
 import type { KeptPanel } from '../kept-panels';
 import { conversationRequests } from './conversation-request';
-import { folderAgents } from './folder-agents';
+import { folderAgents, leftCommandIn, type LeftCommand } from './folder-agents';
 import type { QuestionAnswer } from './question-answer';
 import { createStepLog, type AnswerStep } from './turn-steps';
 import { groupsOfTurn, readTurnChanges, undoRecordClosed, undoTurnGroups, type TurnUndoStop } from './turn-undo';
@@ -53,7 +53,7 @@ export interface AnswerTurn {
  * `gone`: the document was read and no longer asks the question. `unread`: it was not read, being
  * busy or missing; nothing started, and the same press may work later.
  */
-export type AnswerSendResult = 'sent' | 'gone' | 'unread' | 'working' | 'stopped' | 'noAgent';
+export type AnswerSendResult = 'sent' | 'gone' | 'unread' | 'working' | 'stopped' | 'noAgent' | LeftCommand;
 
 export interface AnswerSend {
   /** `useUnverifiedConversation`'s answer: the one conversation both screens send through. */
@@ -382,7 +382,8 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
       if (conversation.route !== 'agent' || rootPath === null || !runtimeId) return 'noAgent';
       const blocked = () => {
         const agents = folderAgents(rootPath);
-        return agents === 'free' && answering(rootPath) ? 'working' : agents;
+        if (agents !== 'free') return agents;
+        return answering(rootPath) ? 'working' : leftCommandIn(rootPath, keepKey) ?? 'free';
       };
       const first = blocked();
       if (first !== 'free') return first;
