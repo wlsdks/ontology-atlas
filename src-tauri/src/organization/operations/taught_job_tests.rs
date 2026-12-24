@@ -120,7 +120,7 @@ fn a_job_is_tried_taught_used_corrected_and_undone() {
     );
     let before = std::fs::read(page.vault.join(PATH)).unwrap();
     let corrected = page
-        .keep(&json!({ "kind": "kept", "jobPath": PATH, "answer": said("Yes."), "replaces": 2 }))
+        .keep(&json!({ "kind": "correction", "jobPath": PATH, "replaces": 2, "words": "Yes." }))
         .unwrap();
     let listed = page.ask("organization_jobs", json!({})).unwrap();
     assert_eq!(
@@ -134,6 +134,9 @@ fn a_job_is_tried_taught_used_corrected_and_undone() {
         (&job["rules"][0]["words"], &job["rules"][1]["words"]),
         (&json!("Writing quotes."), &json!("Yes."))
     );
+
+    let sentence = |at: usize| job["rules"][at]["isJobSentence"].clone();
+    assert_eq!((sentence(0), sentence(1)), (json!(true), json!(false)));
 
     let job = json!({ "kind": "kept", "jobPath": PATH });
     let asked = |cases: Value| {
@@ -192,7 +195,7 @@ fn a_job_with_nothing_to_ask_is_kept_as_its_sentence_and_no_wrong_shape_is_taken
     assert_eq!(page.keep(&bare).unwrap()["number"], 1);
     assert_eq!(page.keep(&bare).unwrap()["name"], "Minutes 2");
     let gone = json!({ "kind": "kept", "jobPath": "organization/rules/no.md",
-        "answer": { "about": "a", "question": null, "words": "b" }, "replaces": null });
+        "answer": { "about": "a", "question": null, "words": "b" } });
     assert_eq!(page.keep(&gone), Err("organization-job-no-job".to_string()));
 }
 

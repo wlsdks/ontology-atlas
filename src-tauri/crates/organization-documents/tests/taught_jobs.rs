@@ -73,34 +73,28 @@ impl Folder {
         }
     }
 
-    fn keep(&self, job: Job<'_>, about: &str, words: &str) -> Result<KeptAnswer, KeepRefusal> {
-        self.keep_over(job, about, words, None)
-    }
-
     /// Keeps one answer, as the app does.
-    fn keep_over(
-        &self,
-        job: Job<'_>,
-        about: &str,
-        words: &str,
-        replaces: Option<u32>,
-    ) -> Result<KeptAnswer, KeepRefusal> {
+    fn keep(&self, job: Job<'_>, about: &str, words: &str) -> Result<KeptAnswer, KeepRefusal> {
         let answer = SaidWords {
             about,
             question: Some("How\nmuch?"),
             words,
         };
         self.keep_all(&match job {
-            Job::Kept(path) => ToKeep::Rule {
-                path,
-                answer,
-                replaces,
-            },
+            Job::Kept(path) => ToKeep::Rule { path, answer },
             Job::New { name, sentence } => ToKeep::NewJob {
                 name,
                 sentence,
                 answer: Some(answer),
             },
+        })
+    }
+
+    fn correct(&self, replaces: u32, words: &str) -> Result<KeptAnswer, KeepRefusal> {
+        self.keep_all(&ToKeep::Correction {
+            path: PATH,
+            replaces,
+            words,
         })
     }
 
@@ -208,25 +202,25 @@ fn a_job_with_nothing_to_ask_is_kept_as_its_sentence() {
 #[test]
 fn a_correction_retires_the_rule_it_names_and_undo_brings_it_back() {
     let folder = Folder::with_example();
-    folder
-        .keep_over(KEPT, "Tax", "In the price.", Some(2))
-        .unwrap();
-    let sentence = folder.keep_over(KEPT, "Quotes", "Writing quotes for cards.", Some(1));
+    folder.correct(2, "In the price.").unwrap();
+    folder.correct(1, "Writing quotes for cards.").unwrap();
+    let last = folder.correct(4, "Writing quotes.").unwrap();
     let after = folder.text(PATH);
-    assert!(after.starts_with(EXAMPLE) && after.contains("- day: 2026-12-24\n- replaces: 2\n"));
-    assert_eq!(read(&after), (vec![3, 4], vec![]));
-    assert_eq!(
-        folder.keep_over(KEPT, "Tax", "x", Some(2)),
-        Err(KeepRefusal::Replaces),
-        "what is retired already"
-    );
-    let undo = undo_hand_write(
-        &sentence.unwrap().write.receipt(),
-        &read_folder(&folder.root()),
-        |_| FileNow::Text(&after),
-    );
+    assert!(after.starts_with(EXAMPLE));
+    assert!(after.contains("## 3. Tax\n\n> In the price.\n\n- question: Is tax in the price?\n"));
+    assert!(after.ends_with("- day: 2026-12-24\n- replaces: 4\n"));
+    assert_eq!(read(&after), (vec![3, 5], vec![]));
+    let file = RulesFile::read(&after).unwrap();
+    let sentence: Vec<_> = file.standing().map(|entry| entry.is_job_sentence).collect();
+    assert_eq!(sentence, [false, true], "through every correction of it");
+    for retired in [2, 9] {
+        assert_eq!(folder.correct(retired, "x"), Err(KeepRefusal::Replaces));
+    }
+    let undo = undo_hand_write(&last.write.receipt(), &read_folder(&folder.root()), |_| {
+        FileNow::Text(&after)
+    });
     folder.apply(&undo.unwrap());
-    assert_eq!(read(&folder.text(PATH)), (vec![1, 3], vec![]));
+    assert_eq!(read(&folder.text(PATH)), (vec![3, 4], vec![]));
 }
 
 #[test]
