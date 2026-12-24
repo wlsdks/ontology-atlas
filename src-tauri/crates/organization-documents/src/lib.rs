@@ -8,6 +8,7 @@ mod folder_read;
 mod folder_reading;
 mod frontmatter_lines;
 mod hand_write;
+mod inquiries;
 mod measures;
 mod meeting_brief;
 mod order_judgement;
@@ -19,7 +20,9 @@ pub mod organization_report;
 mod overview;
 mod process_flow;
 mod read_log;
+mod reply_lines;
 mod risks;
+mod rules_file;
 mod ruling;
 mod shape;
 mod signals;
@@ -54,6 +57,7 @@ pub use hand_write::{
     NewTarget, ReadingRequest, RelationRequest, TargetRequest, new_document, new_reading,
     new_relation, new_target, note_path, relation_choices, undo_hand_write, version_of,
 };
+pub use inquiries::{INQUIRIES_MAX, Inquiries, Inquiry, mask, read_inquiries};
 pub use measures::{
     MeasureCaution, MeasureReading, MeasureTarget, MeasureValue, MeasureVerdict,
     MeasureVerdictKind, MeasuredGoal, OrganizationMeasure, OrganizationMeasures, TargetBound,
@@ -84,9 +88,18 @@ pub use read_log::{
     READ_LOG_PATH, READ_LOG_SLUG, append_read_entry, is_read_time, read_log_days, read_log_sources,
     reads_back_as_written,
 };
+pub use reply_lines::{
+    BlankEnd, CitedNote, LineRefusal, RefusedLine, Reply, ReplyBlank, ReplyCheck, ReplyKind,
+    ReplyLine, ReplyRequest, RuleReference, ShopNote, reply_request,
+};
 pub use risks::{
     DUE_SOON_DAYS, LOAD_BEARING_LINKS, LOAD_BEARING_RELATIONS, ONE_SEAT_DECISIONS, Risk, RiskKind,
     RiskReason, organization_risks,
+};
+pub use rules_file::{
+    EntryAnswer, HandOver, NewRule, NotRead, NotReadReason, RULES_DIR, RuleEntry, RuleRefusal,
+    RuleRequest, RulesDocument, RulesFile, RulesFileProblem, RulesFolder, SettledAnswer,
+    is_rules_path, new_rule,
 };
 pub use ruling::{
     RuleOutAsk, Ruled, RulingRefusal, ask_rule_out, refuse_outside_organization, restore_ruled_out,
