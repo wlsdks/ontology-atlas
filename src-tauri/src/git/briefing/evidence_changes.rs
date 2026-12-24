@@ -75,7 +75,7 @@ fn read(
         }
         let span = Span {
             base: named.parent,
-            tip: commit.to_string(),
+            tip: commit.clone(),
             branch: None,
             commits_ahead: None,
         };
