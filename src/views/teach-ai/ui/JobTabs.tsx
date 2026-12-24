@@ -171,7 +171,7 @@ export function JobsMenu({ works, open, notRead, onOpen }: { works: readonly Job
         {notRead.length > 0 ? (
           <>
             <div className={menuRule('app')} />
-            <NotRead paths={notRead} className="px-2.5 py-1.5" />
+            <NotRead paths={notRead} className="flex-col items-start px-2.5 py-1.5" />
           </>
         ) : null}
       </Surface>

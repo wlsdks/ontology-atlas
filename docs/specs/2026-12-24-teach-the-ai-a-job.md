@@ -242,3 +242,5 @@ Guesses: four made-up cases are enough; the app's conversation runs in the opene
   word, and an Undo pressed after the return reached another job.
 - 2026-12-25: the first answer asks for the person's own name. It asked who decided, and stored the reply as who typed it and as the
   signature, so an employee who wrote "Owner" made the owner the author of everything after.
+- 2026-12-25: what goes away or fails is said where the person looks. The list says that results are gone after a quit, a job that failed out of
+  sight has its tab marked, and a file that cannot be read has a press that opens it.
