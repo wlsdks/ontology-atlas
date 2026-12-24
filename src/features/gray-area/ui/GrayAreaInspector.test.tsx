@@ -513,11 +513,11 @@ it('says no code folder is connected, and reads the one connected there without 
   expect(await screen.findByText('Shop의 코드 폴더를 아직 연결하지 않았어요.')).toBeVisible();
   expect(screen.getByRole('button', { name: 'connect here' })).toBeVisible();
   expect(screen.queryByRole('button', { name: ko.retry }), 'trying again changes nothing').toBeNull();
-  expect(onStands).toHaveBeenLastCalledWith(false);
+  await waitFor(() => expect(onStands).toHaveBeenLastCalledWith(false));
   native();
   act(() => connected(access.sourcePath));
   expect(await screen.findByTestId('gray-area-changed-source')).toBeVisible();
-  expect(onStands).toHaveBeenLastCalledWith(true);
+  await waitFor(() => expect(onStands).toHaveBeenLastCalledWith(true));
 });
 it('shows the folder first when the one connected is not the one that was pressed', async () => {
   native({ preview_gray_area_scope: refuse('source_missing') });
