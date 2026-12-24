@@ -26,7 +26,6 @@ import {
   conceptDegrees,
   containmentParents,
   predictMapLayoutTarget,
-  requestOntologyMapFrame,
   type FlatDialState,
 } from "@/widgets/ontology-map";
 import { lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -111,7 +110,7 @@ export interface TopologyMapRendererProps {
     | "clusterBarLabels"
     | "dialLabels"
   >;
-  topologyCanvasFocus: Pick<ReturnType<typeof useTopologyCanvasFocus>, "setFullDetailSlug" | "handleContextMenuNode" | "panelHoverNodeIdRef">;
+  topologyCanvasFocus: Pick<ReturnType<typeof useTopologyCanvasFocus>, "setFullDetailSlug" | "handleContextMenuNode" | "panelHoverNodeIdRef" | "holdMapPointedAt">;
   topologyExplorationLenses: Pick<ReturnType<typeof useTopologyExplorationLenses>, "constellationFitToken" | "routedConstellation" | "spotlightExpandedParents">;
   topologyIndexPresentation: Pick<ReturnType<typeof useTopologyIndexPresentation>, "renderedIndexState">;
   topologyCreateIntent: Pick<ReturnType<typeof useTopologyCreateIntent>, "openCreateNode">;
@@ -161,19 +160,15 @@ export function TopologyMapRenderer({
     handleExpandRequest, handleMapFrameDrawn, handleTopologyGraphStatsChange, mapLensIds, mapLensKind,
     pathLensEdgeIds, pathExpandedParents, allExpandedParentIds, realmCaption, clusterBarLabels, dialLabels,
   } = topologySceneControls;
-  const { setFullDetailSlug, handleContextMenuNode, panelHoverNodeIdRef } = topologyCanvasFocus;
+  const { setFullDetailSlug, handleContextMenuNode, panelHoverNodeIdRef, holdMapPointedAt } = topologyCanvasFocus;
   /** The far end of a line pressed from the chosen concept: the map keeps that concept and lights this end. */
   const relationEndRead = selectedEdge?.openedFromId === undefined ? null
     : selectedEdge.sourceId === selectedEdge.openedFromId ? selectedEdge.targetId : selectedEdge.sourceId;
   useEffect(() => {
     if (relationEndRead === null) return undefined;
-    const pointAt = (id: string | null) => {
-      panelHoverNodeIdRef.current = id;
-      requestOntologyMapFrame();
-    };
-    pointAt(relationEndRead);
-    return () => pointAt(null);
-  }, [panelHoverNodeIdRef, relationEndRead]);
+    holdMapPointedAt(relationEndRead);
+    return () => holdMapPointedAt(null);
+  }, [holdMapPointedAt, relationEndRead]);
   const { constellationFitToken, routedConstellation, spotlightExpandedParents } = topologyExplorationLenses;
   const { renderedIndexState } = topologyIndexPresentation;
   const { openCreateNode } = topologyCreateIntent;

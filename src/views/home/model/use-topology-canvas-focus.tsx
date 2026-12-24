@@ -29,10 +29,16 @@ export function useTopologyCanvasFocus({ topologyVaultReadModel }: Options) {
     let keys: ReadonlySet<string> | null = null;
     return { has: (key) => (keys ??= chatRelationKeys(ontologyInsight)).has(key) };
   }, [ontologyInsight]);
+  /** What the map points at while no row is pointed at: the far end of the relation being read. */
+  const readEndNodeIdRef = useRef<string | null>(null);
   const pointMapAt = useCallback((nodeId: string | null) => {
-    panelHoverNodeIdRef.current = nodeId;
+    panelHoverNodeIdRef.current = nodeId ?? readEndNodeIdRef.current;
     requestOntologyMapFrame();
   }, []);
+  const holdMapPointedAt = useCallback((nodeId: string | null) => {
+    readEndNodeIdRef.current = nodeId;
+    pointMapAt(null);
+  }, [pointMapAt]);
   // Changes only with the index; reading a ref in render breaks under concurrent rendering.
   const handleChatHoverSlug = useCallback(
     (slug: string | null) => pointMapAt(slug ? (chatNodeIndex.get(slug) ?? null) : null),
@@ -104,7 +110,7 @@ export function useTopologyCanvasFocus({ topologyVaultReadModel }: Options) {
     interactionSelectedSlugRef, setSelectedRelationActive, contextMenuNode, fullDetailOpen, fullDetailSlug,
     selectedRelationActive, detailKeyboardTargetRef, detailCloseButtonRef, setNodePopoverDismissed,
     chatNodeIndex, closeContextMenu, handleCanvasPointerDownCapture, handleContextMenuNode,
-    panelHoverNodeIdRef, handleDatasheetHoverConnection, handleDatasheetHoverEvidence, FullDetailCard,
+    panelHoverNodeIdRef, holdMapPointedAt, handleDatasheetHoverConnection, handleDatasheetHoverEvidence, FullDetailCard,
     chatKnownSlugs, chatKnownRelations, handleChatHoverSlug
   };
 }
