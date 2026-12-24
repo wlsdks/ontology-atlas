@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: process
 date: 2026-12-24
-result: "The changed tests take 0.4 to 0.8 of their time on a Mac; about 280 to 370 of 3,479 s expected on Windows"
+result: "The changed tests take 0.3 to 0.8 of their time on a Mac; about 280 to 370 of 3,479 s expected on Windows"
 ---
 
 # The slowest Windows tests ask less of Git and the disk
@@ -55,4 +55,5 @@ Our own count and samples.
 
 ## Commits or pull requests
 
-`7831167cd9`, `4016f3d107`, `58f860fc7f`, `7d1346bcf0`
+`7831167cd9`, `4016f3d107`, `58f860fc7f`, `7d1346bcf0`; the libraries
+are in `be79a41d18`.
