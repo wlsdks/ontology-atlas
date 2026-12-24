@@ -40,7 +40,7 @@ fn named_file(token: &str) -> Option<&str> {
 }
 
 /// `token` up to where its extension leaves ASCII: Korean writes a particle against the name
-/// (`src/a.ts` and then `의`), Japanese and Chinese a full stop. An extension that begins in another
+/// (`src/a.ts` and then an ending), Japanese and Chinese a full stop. An extension that begins in another
 /// script is a name's own.
 fn without_particle(token: &str) -> &str {
     let name_at = token.rfind('/').map_or(0, |slash| slash + 1);
