@@ -280,6 +280,17 @@ describe('a conversation of another screen in the same folder', () => {
   });
 });
 
+describe('a double click on Stop', () => {
+  it('does not press New chat, which stands under the pointer once Stop has gone', async () => {
+    await bootAtRest();
+    fireEvent.click(screen.getByTestId('acp-chat-new'), { detail: 2 });
+    await settled();
+    expect([ended(), bridge.starts]).toEqual([0, 1]);
+    fireEvent.click(screen.getByTestId('acp-chat-new'), { detail: 1 });
+    await waitFor(() => expect([ended(), bridge.starts]).toEqual([1, 2]));
+  });
+});
+
 describe('leaving a conversation for another one', () => {
   const asked = () => screen.queryByTestId('acp-leave-question');
   const pressNewChat = async () => {

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { ArrowUp, History, Square, SquarePen } from 'lucide-react';
 
 import { usePressingLimit } from '@/entities/agent-usage';
@@ -101,6 +101,11 @@ export function LimitNearNote({ t, runtimeId }: { t: ChatT; runtimeId: string })
     </span>
   );
 }
+
+/** As Stop goes with its turn, these move under the second press of a double click on it, which is not for them. */
+const firstPress = (press: () => void) => (event: MouseEvent) => {
+  if (event.detail <= 1) press();
+};
 
 interface ComposerFooterProps {
   t: ChatT;
@@ -240,7 +245,7 @@ export function ComposerFooter({
                 label={t('history')}
                 data-testid="acp-chat-history"
                 aria-expanded={historyOpen}
-                onClick={onToggleHistory}
+                onClick={firstPress(onToggleHistory)}
               >
                 <History size={ICON_SIZE.md} aria-hidden />
               </IconButton>
@@ -257,7 +262,7 @@ export function ComposerFooter({
               label={t('newChat')}
               data-testid="acp-chat-new"
               disabled={displayStatus === 'starting'}
-              onClick={onNewChat}
+              onClick={firstPress(onNewChat)}
             >
               <SquarePen size={ICON_SIZE.md} aria-hidden />
             </IconButton>
