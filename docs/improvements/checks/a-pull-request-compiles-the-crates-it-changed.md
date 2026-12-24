@@ -23,7 +23,7 @@ whether it changed, while a checkout gives every file the time of the checkout, 
 
 - Main's run keeps our crates as it compiled them, with the commit they were compiled from.
 - A pull request that has to build restores the newest entry and asks Git which files differ from that
-  commit. `scripts/ci/date-unchanged-files.mjs` gives all the others an old time.
+  commit. `scripts/ci/date-unchanged-files.mjs` gives those the present time and all others an old one.
 - Cargo then compiles the crates that differ and those that use them.
 
 Main never starts from such an entry, and neither does the full run before a release: they compile all
@@ -42,6 +42,13 @@ and nothing after it.
 
 After each edit all seven programs of the two builds were the same, byte for byte, and at least one of
 them differed from the program before the edit. Not measured on GitHub yet.
+
+## What the review found
+
+The first version left a changed file at the time of the checkout. If main saved its build between a pull
+request's checkout and its restore, about 20 s, Cargo took the changed file for the older one and kept
+main's program: the reviewer showed it with a small crate. Changed files now get the present time, and
+when there is no commit to compare with, all files do.
 
 ## What we compared it with
 

@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 /**
- * Gives an old time to every tracked file that is the same as in the commit a kept build was made from,
- * so Cargo compiles the crates that differ and no others:
+ * Dates files by what Git says of their contents, so Cargo compiles the crates that differ from a kept
+ * build and no others:
  *
- *   node scripts/ci/date-unchanged-files.mjs --since=<file that holds the commit>
+ *   node scripts/ci/date-unchanged-files.mjs --since=<file that holds the commit of that build>
  *
- * Cargo compiles a crate again when one of its files is newer than the last build, and a checkout gives
- * every file the time of the checkout. Git says by content which files differ; those keep their new time,
- * and so does everything Git does not track. Without that commit no time changes and Cargo compiles all.
+ * Cargo compiles a crate again when one of its files is newer than the last build. A checkout gives
+ * every file the time of the checkout, which is neither: a build that main saved a moment after it
+ * would look newer than a file that changed. So a file that is as the commit had it gets an old time,
+ * and every other one, with its folder, the present. Without a commit to compare with all get the present.
  */
 import { spawnSync } from 'node:child_process';
-import { lutimesSync, readFileSync } from 'node:fs';
+import { existsSync, lutimesSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const OLD = new Date('2000-01-01T00:00:00Z');
@@ -22,22 +23,29 @@ function gitPaths(root, args) {
 
 /** How many files were dated as old, or null when the commit is no use here. */
 export function dateUnchangedFiles(root, commit) {
-  if (!/^[0-9a-f]{40}$/.test(commit)) return null;
-  // Against the files on disk, not against HEAD: what a step before wrote over a tracked file counts too.
-  const changed = gitPaths(root, ['diff', '--name-only', '--no-renames', '-z', commit, '--']);
   const tracked = gitPaths(root, ['ls-files', '-z']);
-  if (!changed || !tracked) return null;
-  const differs = new Set(changed);
+  const untracked = gitPaths(root, ['ls-files', '--others', '--exclude-standard', '-z']);
+  if (!tracked || !untracked) throw new Error('Git cannot list the files, so none can be dated');
+  // Against the files on disk, not against HEAD: what a step before wrote over a tracked file counts too.
+  const changed = /^[0-9a-f]{40}$/.test(commit) ? gitPaths(root, ['diff', '--name-only', '--no-renames', '-z', commit, '--']) : null;
+  const differs = new Set([...(changed ?? tracked), ...untracked]);
   const same = tracked.filter((file) => !differs.has(file));
   for (const file of same) lutimesSync(path.join(root, file), OLD, OLD);
-  return same.length;
+  // The folder too: a build script that watches one learns of a deleted file by nothing else.
+  const now = new Date();
+  for (const entry of new Set([...differs].flatMap((file) => [file, path.dirname(file)]))) {
+    const full = path.join(root, entry);
+    if (existsSync(full)) lutimesSync(full, now, now);
+  }
+  return changed ? same.length : null;
 }
 
 if (import.meta.main) {
   const file = process.argv.slice(2).find((argument) => argument.startsWith('--since='))?.slice('--since='.length);
   if (!file) throw new Error('usage: date-unchanged-files.mjs --since=<file that holds the commit>');
   const root = process.cwd();
-  const commit = readFileSync(path.join(root, file), 'utf8').trim();
+  const record = path.join(root, file);
+  const commit = existsSync(record) ? readFileSync(record, 'utf8').trim() : '';
   const dated = dateUnchangedFiles(root, commit);
   console.log(dated === null ? `[date-unchanged-files] ${commit || 'no commit'} cannot be compared with; Cargo compiles every crate of ours` : `[date-unchanged-files] ${dated} files are as ${commit} had them`);
 }
