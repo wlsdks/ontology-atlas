@@ -8,11 +8,12 @@ import { expectSecondPress } from "./second-press";
 type FullDetailComponent = Awaited<ReturnType<typeof importFullDetail>>["FullDetail"];
 const importFullDetail = () => import("@/widgets/full-detail");
 interface Options {
-  topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "ontologyInsight" | "selectedOntologyNode">;
+  topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "ontologyInsight" | "selectedOntologyNode" | "fullDetailSlug" | "setFullDetailSlug">;
 }
 export function useTopologyCanvasFocus({ topologyVaultReadModel }: Options) {
-  const { ontologyInsight, selectedOntologyNode } = topologyVaultReadModel;
-
+  // A click opens the compact popover; full detail is opt-in (`docs/design/topology-focus-and-scale.md`).
+  // It renders only while its slug matches the selection.
+  const { ontologyInsight, selectedOntologyNode, fullDetailSlug, setFullDetailSlug } = topologyVaultReadModel;
 
   // The one channel for side-panel name hover (chat names, datasheet rows) to point at a map node.
   // It reuses the node's own pointer-hover mark, so there is no second highlight to learn. A ref,
@@ -47,10 +48,6 @@ export function useTopologyCanvasFocus({ topologyVaultReadModel }: Options) {
   const handleDatasheetHoverConnection = pointMapAt;
   const handleDatasheetHoverEvidence = handleChatHoverSlug;
 
-  // A click opens the compact popover; full detail is opt-in
-  // (`docs/design/topology-focus-and-scale.md`).
-  // It renders only while this slug matches the selection.
-  const [fullDetailSlug, setFullDetailSlug] = useState<string | null>(null);
   // `slug` is the canvas node id from `use-topology-loop.ts`'s hit test; `x`/`y` are viewport
   // coordinates.
   const [contextMenuNode, setContextMenuNode] = useState<

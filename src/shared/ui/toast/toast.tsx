@@ -46,6 +46,8 @@ interface ToastMetadata {
    * `dismiss(offer)` withdraws it once the act is undone somewhere else, from any screen.
    */
   offer?: string;
+  /** News nobody asked for: it is said once no notice offering an act stands, so it never covers an Undo. */
+  waits?: boolean;
 }
 
 export interface ToastApi {
@@ -243,9 +245,17 @@ export function ToastProvider({
 const standing = new Map<string, string>();
 let boxes = 0;
 
+/** The boxes offering an act the person may still take, and the news waiting behind them. */
+const offering = new Set<string>();
+const waiting = new Map<string, () => void>();
+
 /** A box that starts to leave no longer stands for its notice. */
 function left(box: string): void {
   for (const [notice, id] of standing) if (id === box) standing.delete(notice);
+  if (!offering.delete(box) || offering.size > 0) return;
+  const news = [...waiting.values()];
+  waiting.clear();
+  for (const say of news) say();
 }
 
 function takeDown(box: string): void {
@@ -261,7 +271,10 @@ export function useOffersLeaveWith(scope: string | null): void {
   const { toasts } = useSonner();
   const stood = useRef<{ scope: string | null; offers: string[] }>({ scope, offers: [] });
   useEffect(() => {
-    if (stood.current.scope !== scope) for (const id of stood.current.offers) takeDown(id);
+    if (stood.current.scope !== scope) {
+      waiting.clear();
+      for (const id of stood.current.offers) takeDown(id);
+    }
     stood.current = { scope, offers: toasts.filter((shown) => shown.action).map((shown) => String(shown.id)) };
   }, [scope, toasts]);
 }
@@ -296,7 +309,7 @@ function returnFocus(toast: Element) {
 
 /** sonner keeps its own store, so a call outside the provider still works. */
 export function useToast(): ToastApi {
-  return {
+  const api: ToastApi = {
     show: (
       message: string,
       tone: ToastTone = 'success',
@@ -309,14 +322,24 @@ export function useToast(): ToastApi {
         metadata?.offer ??
         (metadata?.description ? JSON.stringify([tone, message, metadata.description]) : `${tone}:${message}`);
       if (message === saidElsewhere) return notice;
+      waiting.delete(notice);
+      if (metadata?.waits && offering.size > 0) {
+        waiting.set(notice, () => void api.show(message, tone, action, metadata));
+        return notice;
+      }
       const description = metadata?.description === saidElsewhere ? undefined : metadata?.description;
       // Measured before the box mounts, so it arrives where it will stay.
       publishToastLane();
       forgetToastMove();
-      const id = standing.get(notice) ?? `notice-${(boxes += 1)}`;
+      const replaced = standing.get(notice);
+      const id = replaced ?? `notice-${(boxes += 1)}`;
       standing.set(notice, id);
+      if (action && !metadata?.waits) offering.add(id);
+      else offering.delete(id);
       const options = {
         id,
+        // sonner keeps what the box held before unless it is told otherwise.
+        ...(replaced ? { action: undefined, description: undefined, duration: undefined } : {}),
         onDismiss: () => left(id),
         onAutoClose: () => left(id),
         ...(action ? {
@@ -350,9 +373,15 @@ export function useToast(): ToastApi {
       return id;
     },
     dismiss: (id?: string) => {
-      if (id !== undefined) return takeDown(standing.get(id) ?? id);
+      if (id !== undefined) {
+        waiting.delete(id);
+        return takeDown(standing.get(id) ?? id);
+      }
       standing.clear();
+      offering.clear();
+      waiting.clear();
       sonnerToast.dismiss();
     },
   };
+  return api;
 }

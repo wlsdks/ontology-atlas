@@ -154,6 +154,37 @@ describe('ProjectQuickEditPanel modal contract', () => {
     expect(showToast).toHaveBeenLastCalledWith(expect.stringContaining('되돌리지 않았어요'), 'error');
   });
 
+  it("writes only the typed field, leaving one an agent changed meanwhile as the agent wrote it", async () => {
+    patchProject.mockResolvedValue('');
+    const panel = (project: Project) => <IntlProvider locale="ko" messages={koMessages}><ProjectQuickEditPanel project={project} /></IntlProvider>;
+    const { rerender } = render(panel(makeProject()));
+    fireEvent.click(screen.getByTestId('public-quick-edit-toggle'));
+    fireEvent.change(screen.getByTestId('public-quick-edit-owner'), { target: { value: '결제팀' } });
+    rerender(panel(makeProject({ name: '밖에서 바꾼 이름' })));
+    expect(screen.getByTestId('public-quick-edit-name')).toHaveValue('밖에서 바꾼 이름');
+    fireEvent.click(screen.getByTestId('public-quick-edit-apply'));
+    await waitFor(() => expect(patchProject).toHaveBeenCalled());
+    const patch = patchProject.mock.calls[0]!.find((part: unknown) => typeof part === 'object') as Record<string, unknown>;
+    expect(patch).toMatchObject({ owner: '결제팀' });
+    expect(patch.name ?? '밖에서 바꾼 이름').toBe('밖에서 바꾼 이름');
+  });
+
+  it('asks which text to keep when the typed field changed in the file', async () => {
+    patchProject.mockResolvedValue('');
+    const panel = (project: Project) => <IntlProvider locale="ko" messages={koMessages}><ProjectQuickEditPanel project={project} /></IntlProvider>;
+    const { rerender } = render(panel(makeProject()));
+    fireEvent.click(screen.getByTestId('public-quick-edit-toggle'));
+    fireEvent.change(screen.getByTestId('public-quick-edit-owner'), { target: { value: '결제팀' } });
+    rerender(panel(makeProject({ owner: '정산팀' })));
+    const { conflictTakeFile, conflictKeepMine, conflictBackToMine } = koMessages.vaultWidgets.editor;
+    expect(screen.getByTestId('public-quick-edit-apply')).toHaveTextContent(conflictKeepMine);
+    fireEvent.click(screen.getByRole('button', { name: conflictTakeFile }));
+    expect(screen.getByTestId('public-quick-edit-owner')).toHaveValue('정산팀');
+    fireEvent.click(screen.getByRole('button', { name: conflictBackToMine }));
+    expect(screen.getByTestId('public-quick-edit-owner')).toHaveValue('결제팀');
+    expect(patchProject).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['a known reason', new Error('Permission denied (os error 13)'), '접근'],
     ['another edit first', new VaultConflictError('projects/demo-project', 1, 2), '먼저 바뀌어서'],

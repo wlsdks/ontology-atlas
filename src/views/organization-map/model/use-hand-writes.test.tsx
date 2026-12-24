@@ -25,7 +25,8 @@ const marked = vi.hoisted(() => [] as string[]);
 const dismissed = vi.hoisted(() => [] as string[]);
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-organization', () => native);
-vi.mock('@/shared/ui', () => ({
+vi.mock('@/shared/ui', async (original) => ({
+  ...(await original<typeof import('@/shared/ui')>()),
   useToast: () => ({
     show: (message: string, tone?: string, action?: { label: string; onClick: () => void }, metadata?: { description?: string }) => {
       shown.push({ message, tone, action, metadata });
@@ -37,7 +38,7 @@ vi.mock('@/shared/ui', () => ({
 // The ledger as the folder's change toasts read it: marked once, removed by an unmark.
 const vault = vi.hoisted(() => ({ handle: null as FileSystemDirectoryHandle | null, updateFrontmatter: vi.fn(), deleteDoc: vi.fn(), createDoc: vi.fn() }));
 vi.mock('@/entities/vault-session', async (original) => ({
-  ...(({ fileAt, isStillAsLeft, lookAtFile, textLookedAt }) => ({ fileAt, isStillAsLeft, lookAtFile, textLookedAt }))(await original<typeof import('@/entities/vault-session')>()),
+  ...(({ fileAt, isStillAsLeft, lookAtFile, textLookedAt, VaultConflictError }) => ({ fileAt, isStillAsLeft, lookAtFile, textLookedAt, VaultConflictError }))(await original<typeof import('@/entities/vault-session')>()),
   useLocalVaultState: () => ({ handle: vault.handle }),
   useLocalVaultActions: () => ({
     refresh: async () => undefined,
@@ -208,7 +209,7 @@ describe('a description written by hand', () => {
   const SLUG = 'organization/units/claims';
   const BEFORE = '---\ntype: unit\ntitle: Claims\nsummary: Claims\nclaims: []\n---\n';
   /** `meanwhile` is what an agent adds before the save answers. */
-  const describeOnce = async (text: string, meanwhile = '') => {
+  const describeOnce = async (text: string, meanwhile = '', shown = '') => {
     const disk = openAppDisk({ [`${SLUG}.md`]: BEFORE });
     vault.handle = disk.folder;
     vault.updateFrontmatter.mockImplementation(async (slug: string, updates: { summary: string }) => {
@@ -217,7 +218,7 @@ describe('a description written by hand', () => {
       return text !== BEFORE && text;
     });
     const { view } = hands();
-    await act(async () => view.result.current.describe(SLUG, 'Claims', text));
+    await act(async () => view.result.current.describe(SLUG, 'Claims', text, shown));
     return disk;
   };
   afterEach(() => {
@@ -230,6 +231,13 @@ describe('a description written by hand', () => {
     expect(vault.updateFrontmatter).toHaveBeenLastCalledWith(SLUG, { summary: 'Settles refunds. Answers the phone.' }, { expectedMtime: expect.any(Number) });
     await describeOnce('  ');
     expect(vault.updateFrontmatter).toHaveBeenLastCalledWith(SLUG, { summary: 'Claims' }, { expectedMtime: expect.any(Number) });
+  });
+
+  it('writes nothing over a description the person was not shown', async () => {
+    vault.updateFrontmatter.mockClear();
+    await expect(describeOnce('Settles refunds.', '', 'What it said before')).rejects.toThrow();
+    expect(vault.updateFrontmatter).not.toHaveBeenCalled();
+    expect(shown.at(-1)!.tone).toBe('error');
   });
 
   it('says nothing and offers no Undo when the document already said it', async () => {

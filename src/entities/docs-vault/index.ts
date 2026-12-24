@@ -47,5 +47,6 @@ export {
 export { noteOfProject, writtenDescription } from './lib/projects/project-note';
 export { projectOfRow, type FolderProject } from './lib/projects/project-of-row';
 export type { VaultOntologyDerivation } from './model/vault-ontology';
+export { movedDocument } from './lib/doc-navigation/moved-document';
 export { isDocumentShown, showDocument } from './lib/doc-navigation/shown-document';
 export { OPENED_FROM_NEEDS_YOU, OPENED_FROM_REVIEW, docsVaultAddress, openedFromProject, parseOpenedFromProject } from './lib/doc-navigation/docs-vault-address';

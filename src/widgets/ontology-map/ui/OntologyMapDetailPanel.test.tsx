@@ -1,4 +1,4 @@
-import { act, fireEvent, render as renderUi, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as renderUi, screen } from "@testing-library/react";
 import { answerAskedClose } from "@/shared/lib/navigation/unsaved-text";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { IntlProvider } from "use-intl";
@@ -86,6 +86,7 @@ function renderPanel(
     documentAddress?: AppAddress | null;
     onCopyHandoff?: () => void;
     owner?: { id: string; title: string } | null;
+    title?: string;
     definition?: string | null;
     definitionUnread?: boolean;
     review?: ConceptReview;
@@ -132,7 +133,7 @@ function panelElement(
     <OntologyMapDetailPanel
       open
       nodeId="domain:views"
-      title="Views"
+      title={overrides.title ?? "Views"}
       kind={overrides.kind ?? "domain"}
       owner={overrides.owner !== undefined ? overrides.owner : null}
       definition={overrides.definition !== undefined ? overrides.definition : "Views draw what the vault holds."}
@@ -1237,6 +1238,34 @@ describe("OntologyMapDetailPanel — changing the concept in place", () => {
     expect(screen.getByTestId("map-detail-panel-describe")).toHaveValue("Half a thought");
     act(() => answerAskedClose(true));
     expect(screen.queryByTestId("map-detail-panel-describe")).toBeNull();
+  });
+
+  it.each([
+    ["description", "map-detail-panel-action-describe", "map-detail-panel-describe"],
+    ["name", "map-detail-panel-action-rename", "map-detail-panel-rename"],
+  ])("never saves a typed %s over a file that changed under it without a press that says so", async (what, action, testId) => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const props = { onRename: save, onSaveDescription: save };
+    const { conflictTakeFile, conflictKeepMine, conflictBackToMine } = enMessages.vaultWidgets.editor;
+    const { rerender } = renderPanel(undefined, props);
+    openEditMenuItem(action);
+    fireEvent.change(screen.getByTestId(testId), { target: { value: "Mine" } });
+    rerender(panelElement(undefined, { ...props, ...(what === "name" ? { title: "Theirs" } : { definition: "Theirs" }) }));
+    fireEvent.keyDown(screen.getByTestId(testId), { key: "Enter" });
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: conflictTakeFile }));
+    expect(screen.getByTestId(testId)).toHaveValue("Theirs");
+    fireEvent.click(screen.getByRole("button", { name: conflictBackToMine }));
+    expect(screen.getByTestId(testId)).toHaveValue("Mine");
+    expect(save).not.toHaveBeenCalled();
+    cleanup();
+
+    const again = renderPanel(undefined, props);
+    openEditMenuItem(action);
+    fireEvent.change(screen.getByTestId(testId), { target: { value: "Mine" } });
+    again.rerender(panelElement(undefined, { ...props, ...(what === "name" ? { title: "Theirs" } : { definition: "Theirs" }) }));
+    fireEvent.click(screen.getByRole("button", { name: conflictKeepMine }));
+    await waitFor(() => expect(save.mock.calls).toEqual([["Mine"]]));
   });
 
   it("opens the edit the map's menu asked for, once", () => {

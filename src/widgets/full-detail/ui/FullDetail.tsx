@@ -61,6 +61,8 @@ export interface FullDetailNode {
    */
   lastEditSubject?: { kind: "agent" | "human"; ageLabel: string } | null;
   mtimeConflict?: boolean;
+  /** The document left the folder while its page was open: the page keeps what it last said and offers nothing to do to it. */
+  isGone?: boolean;
 }
 
 export interface FullDetailProjectSourceLabels {
@@ -186,8 +188,8 @@ export function FullDetail({
       : nodeChain;
   }, [node.agentSlug, node.slug, node.documented, node.kind, step, projectSource]);
 
-  // A concept that only other notes mention has no file to point at.
-  const filePath = node.documented === false ? null : `${node.agentSlug ?? node.slug}.md`;
+  // A concept that only other notes mention has no file to point at, and neither has a deleted one.
+  const filePath = node.isGone || node.documented === false ? null : `${node.agentSlug ?? node.slug}.md`;
   const handleCopyFilePath = useCallback(async () => {
     if (filePath === null) return;
     const copied = await copyPathFeedback.copy(filePath);
@@ -324,9 +326,16 @@ export function FullDetail({
         <div className="@container">
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-10 gap-y-6 @[44rem]:grid-cols-[minmax(0,1fr)_18rem] @[44rem]:grid-rows-[auto_1fr]">
         {/* A body's own `#` heading steps down one level so it never rivals the sheet's title. */}
-        <section data-fulldetail-body className="min-w-0 @[44rem]:row-span-2 @[44rem]:-mt-1.5 [&_[data-testid=node-explanation-rendered]_h1]:text-title">
-          {node.mtimeConflict ? (
-            <p data-testid="mtime-conflict-badge" role="status" className="mb-3 flex items-start gap-2 text-body leading-body text-[color:var(--map-panel-text-secondary)]">
+        <section data-fulldetail-body className="group/body min-w-0 @[44rem]:row-span-2 @[44rem]:-mt-1.5 [&_[data-testid=node-explanation-rendered]_h1]:text-title">
+          {node.isGone ? (
+            <p data-testid="full-detail-gone" role="status" className="mb-3 flex items-start gap-2 text-body leading-body text-[color:var(--map-panel-text-secondary)]">
+              <TriangleAlert size={ICON_SIZE.md} aria-hidden className="mt-0.5 shrink-0 text-[color:var(--color-status-warning)]" />
+              <span>{t("body.gone")}{hasBody ? ` ${t("body.goneText")}` : null}</span>
+            </p>
+          ) : null}
+          {/* An open editor holds its own text and says itself that the file changed. */}
+          {node.mtimeConflict && !node.isGone ? (
+            <p data-testid="mtime-conflict-badge" role="status" className="mb-3 flex items-start gap-2 text-body leading-body group-has-[[data-testid=node-explanation-edit]]/body:hidden text-[color:var(--map-panel-text-secondary)]">
               <TriangleAlert size={ICON_SIZE.md} aria-hidden className="mt-0.5 shrink-0 text-[color:var(--color-status-warning)]" />
               <span>{tProvenance("conflictMessage")}</span>
             </p>
@@ -348,7 +357,7 @@ export function FullDetail({
             >
               <ReactMarkdown remarkPlugins={[remarkGfm, () => remarkSectionHeadings(sectionHeading)]}>{readBody}</ReactMarkdown>
             </div>
-          ) : (
+          ) : node.isGone ? null : (
             <p className="text-body text-[color:var(--map-panel-text-tertiary)]">{t("body.empty")}</p>
           )}
         </section>
@@ -402,7 +411,7 @@ export function FullDetail({
             showAll: (count) => t("groups.showAll", { count }),
             showFewer: t("groups.showFewer"),
           }}
-          action={
+          action={node.isGone ? null : (
             <Link
               {...topologyMeaningEditorNodeAddress(node.id)}
               onClick={onClose}
@@ -411,11 +420,13 @@ export function FullDetail({
             >
               {t("handoff.openStudio")}
             </Link>
-          }
+          )}
         />
         </div>
         </div>
 
+        {node.isGone ? null : (
+        <>
         <FullDetailReachPanel
           className={SECTION_CLASS}
           reach={reach}
@@ -466,8 +477,10 @@ export function FullDetail({
             {handoffChain}
           </code>
         </section>
+        </>
+        )}
 
-        {showProjectSource ? (
+        {showProjectSource && !node.isGone ? (
           <section
             data-testid="full-detail-project-source"
             data-source-version={projectSource.contractVersion}

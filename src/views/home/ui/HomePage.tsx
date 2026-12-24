@@ -36,11 +36,12 @@ import { TopologyInspectorSurfaces } from "./map-panels/TopologyInspectorSurface
 import { TopologyUtilityOverlays } from "./map-overlays/TopologyUtilityOverlays";
 
 import { useFirstRunRestoreKnown, useFirstRunNoFolderSettled } from "@/features/first-run-starter";
-import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import { docsVaultAddress } from "@/entities/docs-vault";
+import { resolveNodeDocument, type KnowledgeGraphNode } from "@/entities/knowledge-graph";
+import { docsVaultAddress, showDocument } from "@/entities/docs-vault";
 import { askToWrite } from "@/widgets/docs-vault";
 import { useNavigate } from "@tanstack/react-router";
 import { useProjects } from "@/features/project-data-source";
+import { wroteInApp } from "@/shared/lib/edit-provenance/app-write-windows";
 import { firstMapSource } from "@/shared/lib/vault-folder/project-vault-dir";
 import { cancelMapNavigation, readMapNavigationPending } from "@/shared/lib/navigation/map-navigation-pending";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
@@ -347,6 +348,8 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     (key: string, count: number) => tEditProvenance(`age.${key}`, { count }),
     [tEditProvenance],
   );
+  const { gitVaultPath: openRoot } = topologyVaultReadModel;
+  const wroteInAppAt = useCallback((slug: string, atMs: number) => openRoot !== null && wroteInApp(openRoot, atMs, slug), [openRoot]);
   const { nodeFocus, datasheetModel } = useNodeDatasheetModel({
     locale: activeLocale,
     selectedOntologyNode,
@@ -364,8 +367,12 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     agentActivityStatus,
     agentFocusNodeId,
     selfEditTimestamps: vault.selfEditTimestamps,
+    wroteInAppAt,
     formatEditAgeLabel,
   });
+  // The concept's panel or page shows its document, so news of that document needs no notice over it.
+  const shownDocument = datasheetModel ? resolveNodeDocument(selectedOntologyNode).ownSlug : null;
+  useEffect(() => (shownDocument === null ? undefined : showDocument(shownDocument)), [shownDocument]);
   const topologySourceReadiness = useTopologySourceReadiness({ topologyVaultReadModel, topologyPreferences });
   const { projectSourceReadiness } = topologySourceReadiness;
   // Ambient chrome yields to a surface being read: the datasheet or the agent dock.

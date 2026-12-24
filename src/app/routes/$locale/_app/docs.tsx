@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import { MapDocumentsWorkspace } from '@/app-providers/map-documents-workspace';
 import { librarySearch } from '@/shared/lib/navigation/screen-searches';
 import { RouteLoadingFallback } from '@/shared/ui';
+import { redirectWikiPage } from '../../-redirects/wiki-page-in-documents';
 import { ScreenTitle } from '../../-site/ScreenTitle';
 import type { ScreenHead } from '../../-site/screen-metadata';
 
@@ -16,6 +17,7 @@ const head: ScreenHead = {
 export const Route = createFileRoute('/$locale/_app/docs')({
   staticData: { head },
   validateSearch: librarySearch,
+  beforeLoad: ({ params, search, location }) => redirectWikiPage(params.locale, search, location.hash),
   component: DocsRoute,
 });
 

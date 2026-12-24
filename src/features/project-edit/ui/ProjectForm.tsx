@@ -14,7 +14,9 @@ import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { cn } from "@/shared/lib/cn";
 import { useEditorSlug } from "@/shared/lib/vault-folder/native-vault/use-editor-slug";
+import { useWordsOverFile } from "@/shared/lib/edit-provenance/words-over-file";
 import { controlClass } from "@/shared/ui";
+import { OutsideChangeChoice } from "@/shared/ui/fields/outside-change-choice";
 import {
   computeSuggestedDependencies,
   projectDisplayName,
@@ -133,8 +135,12 @@ export function ProjectForm({
       statuses,
     ],
   );
-  const [savedValues, setSavedValues] = useState<ProjectFormValues>(initialValues);
-  const [values, setValues] = useState<ProjectFormValues>(initialValues);
+  const [submitting, setSubmitting] = useState(false);
+  // A new project has no document yet, so its form keeps what it opened with.
+  const [startedWith] = useState(initialValues);
+  const words = useWordsOverFile(mode === "edit" ? initialValues : startedWith, submitting);
+  const { values, opened: savedValues, isDirty } = words;
+  const hasClash = words.clashes.length > 0;
   const categoryOptions = useMemo(
     () =>
       withKeptTaxonomyOption(
@@ -164,7 +170,6 @@ export function ProjectForm({
   const [refusedErrors, setRefusedErrors] = useState<
     Partial<Record<keyof ProjectFormValues, string>>
   >({});
-  const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [globalError, setGlobalError] = useState<FailureCopy | null>(null);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
@@ -213,9 +218,6 @@ export function ProjectForm({
     values.detail,
     values.slug,
   ]);
-  // Dirty means the edited values differ from the last saved ones; a save moves the baseline.
-  const isDirty = JSON.stringify(values) !== JSON.stringify(savedValues);
-
   useEffect(() => {
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
@@ -243,7 +245,7 @@ export function ProjectForm({
     v: ProjectFormValues[K],
   ) => {
     setSaveNotice(null);
-    setValues((previous) => ({ ...previous, [key]: v }));
+    words.set({ [key]: v });
   };
 
   const focusField = (field: keyof ProjectFormValues) => {
@@ -270,7 +272,7 @@ export function ProjectForm({
   const nameSlug = useEditorSlug(slugFollowsName ? values.name : "");
   // Adjusted while rendering, so the slug never draws a frame behind its answer.
   const followedSlug = slugFollowsName ? nameSlug.slug : null;
-  if (followedSlug !== null && values.slug !== followedSlug) setValues({ ...values, slug: followedSlug });
+  if (followedSlug !== null && values.slug !== followedSlug) words.set({ slug: followedSlug });
 
   const checkValues = () => checkProjectSubmission({
     values,
@@ -305,7 +307,7 @@ export function ProjectForm({
       const position = projectPlacement({ mode, initialProject, allProjects, category });
       const input = formValuesToProjectInput(data, position);
       await onSubmit(input, { behavior: submitBehavior });
-      setSavedValues(data);
+      words.saved();
       if (submitBehavior === "stay") {
         setSaveNotice(
           mode === "create"
@@ -506,10 +508,13 @@ export function ProjectForm({
           submitting={submitting}
           deleting={deleting}
           writeDisabled={writeDisabled}
+          hasClash={hasClash}
+          isAside={words.isAside}
           onCancel={onCancel}
           onChooseBehavior={chooseBehavior}
         />
-        {errorBanner}
+        <OutsideChangeChoice hasClash={hasClash} isAside={words.isAside} onShowFile={words.showFile} onBackToMine={words.backToMine} className="px-3 pb-2" />
+        {hasClash ? null : errorBanner}
       </StickySaveSeat>
 
       <ProjectFormSectionNav />

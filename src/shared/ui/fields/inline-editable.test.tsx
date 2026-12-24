@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { endingLosesWords } from '@/shared/lib/navigation/unsaved-text';
+import en from '../../../../messages/en.json';
+import { IntlProvider } from 'use-intl';
 import { InlineEditable } from './inline-editable';
 
 describe('InlineEditable — readonly', () => {
@@ -87,7 +89,7 @@ describe('InlineEditable — editable', () => {
     const input = container.querySelector('input') as HTMLInputElement;
     fireEvent.change(input, { target: { value: '바뀐 값' } });
     fireEvent.keyDown(input, { key: 'Enter' });
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith('바뀐 값'));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith('바뀐 값', '원본'));
   });
 
   it('Enter with same value skips onSave', async () => {
@@ -111,7 +113,7 @@ describe('InlineEditable — editable', () => {
       return { ...view, input };
     };
     open('반쯤 쓴 말').unmount();
-    expect(onSave.mock.calls).toEqual([['반쯤 쓴 말']]);
+    expect(onSave.mock.calls).toEqual([['반쯤 쓴 말', '원본']]);
     const cancelled = open('취소될 값');
     fireEvent.keyDown(cancelled.input, { key: 'Escape' });
     expect(cancelled.container.querySelector('input')).toBeNull();
@@ -140,7 +142,7 @@ describe('InlineEditable — editable', () => {
     const input = container.querySelector('input') as HTMLInputElement;
     fireEvent.change(input, { target: { value: '' } });
     fireEvent.keyDown(input, { key: 'Enter' });
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith(''));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith('', '원본'));
   });
 });
 
@@ -165,7 +167,7 @@ describe('InlineEditable: a paragraph', () => {
     fireEvent.keyDown(field, { key: 'Enter', shiftKey: true });
     expect(onSave).not.toHaveBeenCalled();
     fireEvent.keyDown(field, { key: 'Enter' });
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith('One! Two.'));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith('One! Two.', 'One. Two.'));
   });
 });
 
@@ -214,16 +216,44 @@ describe('InlineEditable — the value changes from outside while the field is o
     expect(onSave).not.toHaveBeenCalled();
   });
 
+  const typeOverAChange = (onSave: (next: string, shown: string) => void) => {
+    const field = (value: string) => (
+      <IntlProvider locale="en" messages={en}><InlineEditable value={value} editable onSave={onSave} dataTestId="field" /></IntlProvider>
+    );
+    const { rerender } = render(field('old'));
+    fireEvent.click(screen.getByTestId('field'));
+    fireEvent.change(screen.getByTestId('field'), { target: { value: 'mine' } });
+    rerender(field('from outside'));
+  };
+  const { conflictTakeFile, conflictKeepMine, conflictBackToMine } = en.vaultWidgets.editor;
+
+  it('saves over typed words neither on Enter nor on leaving the field, and keeps both texts within reach', async () => {
+    const onSave = vi.fn();
+    typeOverAChange(onSave);
+    fireEvent.keyDown(screen.getByTestId('field'), { key: 'Enter' });
+    fireEvent.blur(screen.getByTestId('field'));
+    fireEvent.click(screen.getByRole('button', { name: conflictTakeFile }));
+    expect(screen.getByTestId('field')).toHaveValue('from outside');
+    fireEvent.click(screen.getByRole('button', { name: conflictBackToMine }));
+    expect(screen.getByTestId('field')).toHaveValue('mine');
+    expect(onSave).not.toHaveBeenCalled();
+    await act(async () => fireEvent.keyDown(screen.getByTestId('field'), { key: 'Enter' }));
+    expect(onSave.mock.calls).toEqual([['mine', 'from outside']]);
+  });
+
+  it('saves the typed words over the change once the button that says so is pressed', async () => {
+    const onSave = vi.fn();
+    typeOverAChange(onSave);
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: conflictKeepMine })));
+    expect(onSave.mock.calls).toEqual([['mine', 'from outside']]);
+  });
+
   it('writes nothing back when the typing is undone after the change', () => {
     const onSave = vi.fn();
-    const { rerender } = render(<InlineEditable value="old" editable onSave={onSave} dataTestId="field" />);
-    fireEvent.click(screen.getByTestId('field'));
-    fireEvent.change(screen.getByTestId('field'), { target: { value: 'oldx' } });
-    rerender(<InlineEditable value="from outside" editable onSave={onSave} dataTestId="field" />);
+    typeOverAChange(onSave);
     fireEvent.change(screen.getByTestId('field'), { target: { value: 'old' } });
-    expect(screen.getByTestId('field')).toHaveValue('old');
     fireEvent.blur(screen.getByTestId('field'));
     expect(onSave).not.toHaveBeenCalled();
-    expect(screen.getByTestId('field')).toHaveTextContent('from outside');
+    expect(screen.getByRole('button', { name: conflictTakeFile })).toBeInTheDocument();
   });
 });

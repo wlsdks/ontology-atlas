@@ -87,6 +87,8 @@ function say(key: keyof typeof words, values: Record<string, string | number>): 
 const ofKind = (kind: keyof typeof ko.kinds, count: number) => say('digestKindItem', { kind: ko.kinds[kind], count });
 
 const OPENS = { label: words.open, onClick: expect.any(Function) };
+/** Every notice of one document stands in that document's box, behind any Undo. */
+const NEWS = { offer: expect.stringMatching(/^document:/), waits: true };
 
 /** The last string that reached the screen. */
 function lastMessage(): string {
@@ -128,7 +130,7 @@ describe('VaultDiffToaster', () => {
       consumeSelfWrittenSlugs: () => new Set(),
     });
     rerender(<VaultDiffToaster />);
-    expect(toastMocks.show).toHaveBeenCalledWith(say('added', { name: 'z' }), 'info', OPENS);
+    expect(toastMocks.show).toHaveBeenCalledWith(say('added', { name: 'z' }), 'info', OPENS, NEWS);
   });
 
   it('raises no toast for the line a finished wiki check appends to the wiki log', () => {
@@ -195,7 +197,7 @@ describe('VaultDiffToaster', () => {
     });
     rerender(<VaultDiffToaster />);
 
-    expect(toastMocks.show).toHaveBeenCalledWith(say('edited', { name: 'a' }), 'info', OPENS);
+    expect(toastMocks.show).toHaveBeenCalledWith(say('edited', { name: 'a' }), 'info', OPENS, NEWS);
     toastMocks.show.mock.calls[0]?.[2]?.onClick();
     expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/$locale/docs/', search: { slug: 'a' } }));
   });
@@ -325,7 +327,7 @@ describe('VaultDiffToaster', () => {
       consumeReportedConflicts,
     });
     rerender(<VaultDiffToaster />);
-    expect(toastMocks.show).toHaveBeenCalledWith(say('editedKind', { kind: ko.kinds.capability, name: '에이전트 환경 진단' }), 'info', OPENS);
+    expect(toastMocks.show).toHaveBeenCalledWith(say('editedKind', { kind: ko.kinds.capability, name: '에이전트 환경 진단' }), 'info', OPENS, NEWS);
   });
 
   it('keeps a self-write reservation through an empty diff and consumes it once, only when that file arrives', () => {
@@ -367,7 +369,7 @@ describe('VaultDiffToaster', () => {
     rerender(<VaultDiffToaster />);
     expect(pending.size).toBe(0);
     expect(toastMocks.show).toHaveBeenCalledTimes(1);
-    expect(toastMocks.show).toHaveBeenLastCalledWith(say('added', { name: 'external' }), 'info', OPENS);
+    expect(toastMocks.show).toHaveBeenLastCalledWith(say('added', { name: 'external' }), 'info', OPENS, NEWS);
 
     localVaultMocks.useLocalVault.mockReturnValue({
       status: 'loaded',
@@ -380,7 +382,7 @@ describe('VaultDiffToaster', () => {
     });
     rerender(<VaultDiffToaster />);
     expect(toastMocks.show).toHaveBeenCalledTimes(2);
-    expect(toastMocks.show).toHaveBeenLastCalledWith(say('edited', { name: 'native-create' }), 'info', OPENS);
+    expect(toastMocks.show).toHaveBeenLastCalledWith(say('edited', { name: 'native-create' }), 'info', OPENS, NEWS);
 
     // The app's own edit of a file that is already there is as silent as its creation.
     pending.add('wiki/native-create');
@@ -400,6 +402,7 @@ describe('VaultDiffToaster', () => {
   describe('a notice follows the disk', () => {
     const handle = { rootPath: '/followed-folder' };
     const seed = { slug: 'seed', mtime: 1 };
+    const PAY_BOX = 'document:capabilities/pay';
     const pay = (mtime: number) => ({ slug: 'capabilities/pay', mtime, title: 'Pay', frontmatter: { kind: 'capability' } });
     function follow(first: TestDoc[]) {
       const hold = (docs: TestDoc[], entries: { at: string; tool: string }[] = []) => localVaultMocks.useLocalVault.mockReturnValue({
@@ -419,15 +422,15 @@ describe('VaultDiffToaster', () => {
       read([seed, pay(5)]);
       expect(lastMessage()).toBe(say('addedKind', { kind: ko.kinds.capability, name: 'Pay' }));
       read([seed]);
-      expect(toastMocks.dismiss).toHaveBeenCalledWith(`id of ${say('addedKind', { kind: ko.kinds.capability, name: 'Pay' })}`);
-      expect(toastMocks.show).toHaveBeenLastCalledWith(say('removedKind', { kind: ko.kinds.capability, name: 'Pay' }), 'info', undefined);
+      expect(toastMocks.dismiss).toHaveBeenCalledWith(PAY_BOX);
+      expect(toastMocks.show).toHaveBeenLastCalledWith(say('removedKind', { kind: ko.kinds.capability, name: 'Pay' }), 'info', undefined, NEWS);
     });
 
     it('says the same of a document changed outside', () => {
       const read = follow([seed, pay(5)]);
       read([seed, pay(9)]);
       read([seed]);
-      expect(toastMocks.dismiss).toHaveBeenCalledWith(`id of ${say('editedKind', { kind: ko.kinds.capability, name: 'Pay' })}`);
+      expect(toastMocks.dismiss).toHaveBeenCalledWith(PAY_BOX);
       expect(lastMessage()).toBe(say('removedKind', { kind: ko.kinds.capability, name: 'Pay' }));
     });
 
@@ -436,8 +439,8 @@ describe('VaultDiffToaster', () => {
       read([seed, pay(9)]);
       read([seed]);
       read([seed, pay(12)]);
-      expect(toastMocks.dismiss).toHaveBeenLastCalledWith(`id of ${say('removedKind', { kind: ko.kinds.capability, name: 'Pay' })}`);
-      expect(toastMocks.show).toHaveBeenLastCalledWith(say('addedKind', { kind: ko.kinds.capability, name: 'Pay' }), 'info', OPENS);
+      expect(toastMocks.dismiss).toHaveBeenLastCalledWith(PAY_BOX);
+      expect(toastMocks.show).toHaveBeenLastCalledWith(say('addedKind', { kind: ko.kinds.capability, name: 'Pay' }), 'info', OPENS, NEWS);
     });
 
     it('only withdraws where the app removed it, or it may have moved', () => {
@@ -445,12 +448,12 @@ describe('VaultDiffToaster', () => {
       read([seed, pay(5)]);
       openAppWriteWindow('/followed-folder', 'capabilities/pay')();
       read([seed]);
-      expect(toastMocks.dismiss).toHaveBeenCalledTimes(1);
+      expect(toastMocks.dismiss).toHaveBeenLastCalledWith(PAY_BOX);
       expect(toastMocks.show).toHaveBeenCalledTimes(1);
 
       const moved = follow([seed]);
       moved([seed, { slug: 'a', mtime: 5 }]);
-      moved([seed, { slug: 'b', mtime: 5 }]);
+      moved([seed, { slug: 'b', mtime: 6 }]);
       expect(lastMessage()).toBe(say('added', { name: 'b' }));
     });
 
@@ -460,23 +463,39 @@ describe('VaultDiffToaster', () => {
       read(docs(2));
       expect(toastMocks.show).toHaveBeenCalledTimes(2);
       read(docs(4));
-      expect(toastMocks.dismiss.mock.calls).toEqual([[`id of ${say('addedKind', { kind: ko.kinds.element, name: 'e0' })}`], [`id of ${say('addedKind', { kind: ko.kinds.element, name: 'e1' })}`]]);
+      expect(toastMocks.dismiss.mock.calls).toEqual(expect.arrayContaining([['document:elements/e0'], ['document:elements/e1']]));
       expect(lastMessage()).toBe(say('outsideMany', { count: 4 }));
       read(docs(5));
       expect(toastMocks.show).toHaveBeenCalledTimes(4);
-      expect(toastMocks.show).toHaveBeenLastCalledWith(say('outsideMany', { count: 5 }), 'info', { label: words.openRecent, onClick: expect.any(Function) }, { offer: 'outside-changes', description: say('digestAdded', { breakdown: ofKind('element', 5) }) });
+      expect(toastMocks.show).toHaveBeenLastCalledWith(say('outsideMany', { count: 5 }), 'info', { label: words.openRecent, onClick: expect.any(Function) }, { offer: 'outside-changes', waits: true, description: say('digestAdded', { breakdown: ofKind('element', 5) }) });
       read(docs(4));
       expect(lastBreakdown()).toBe([say('digestAdded', { breakdown: ofKind('element', 4) }), say('digestRemoved', { count: 1 })].join(words.digestJoin));
     });
 
-    it('offers no opening of the document already on screen', () => {
+    it('says nothing of the document already on screen, which shows the change itself', () => {
       const leave = showDocument('capabilities/pay');
       const read = follow([seed, pay(5)]);
       read([seed, pay(9)]);
-      expect(toastMocks.show).toHaveBeenLastCalledWith(say('editedKind', { kind: ko.kinds.capability, name: 'Pay' }), 'info', undefined);
+      expect(toastMocks.show).not.toHaveBeenCalled();
       leave();
       read([seed, pay(12)]);
-      expect(toastMocks.show).toHaveBeenLastCalledWith(say('editedKind', { kind: ko.kinds.capability, name: 'Pay' }), 'info', OPENS);
+      expect(toastMocks.show).toHaveBeenLastCalledWith(say('editedKind', { kind: ko.kinds.capability, name: 'Pay' }), 'info', OPENS, { offer: 'document:capabilities/pay', waits: true });
+    });
+
+    it('says a file renamed outside has a new name, not that a document was added', () => {
+      const uid = { uid: 'u1', kind: 'capability' };
+      const read = follow([seed, { ...pay(5), frontmatter: uid }]);
+      read([seed, { ...pay(5), slug: 'capabilities/checkout', frontmatter: uid }]);
+      expect(toastMocks.show.mock.calls.map(([said, , action]) => [said, action])).toEqual([[say('renamed', { name: 'Pay', file: 'checkout.md' }), undefined]]);
+    });
+
+    it('takes down what a notice said of a file that is back on the open screen', () => {
+      const leave = showDocument('capabilities/pay');
+      const read = follow([seed]);
+      read([seed, pay(5)]);
+      leave();
+      expect(toastMocks.dismiss).toHaveBeenCalledWith('document:capabilities/pay');
+      expect(toastMocks.show).not.toHaveBeenCalled();
     });
   });
 
