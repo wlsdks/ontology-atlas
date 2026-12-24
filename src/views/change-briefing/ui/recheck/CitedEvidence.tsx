@@ -85,7 +85,7 @@ function Place({ place, comparedAt, opensUnchanged }: { place: CitedPlace; compa
   const lines = `${place.path}:${place.start}–${place.end}`;
   if (place.refused) return <PlaceNote path={lines}>{briefing('patchWithheld')}</PlaceNote>;
   if (place.patch === null) return <PlaceNote path={lines}>{isUnchanged ? t('placeSame') : briefing('lastWork.linesUnread')}</PlaceNote>;
-  if (isUnchanged) return <UnchangedPlace path={lines} rows={unfolded(rows)} startsOpen={opensUnchanged} />;
+  if (isUnchanged) return <UnchangedPlace path={place.pathNow!} lines={unfolded(rows).flatMap((row) => (row.kind === 'fold' || row.now === null ? [] : [row.now]))} startsOpen={opensUnchanged} />;
   return <div data-testid="review-place" className="border-b border-[color:var(--color-divider)] last:border-b-0">
     <div className={cn(SIDES, 'sticky top-0 border-b border-[color:var(--color-divider)] bg-[color:var(--color-panel)]')}>
       <SideHeading title={comparedAt === null ? t('codeThen') : t('codeOf', { date: shortDate(locale, new Date(comparedAt)) })} path={place.path} />
@@ -96,17 +96,18 @@ function Place({ place, comparedAt, opensUnchanged }: { place: CitedPlace; compa
 }
 
 /** Cited lines nobody touched: what the description still stands on, said once rather than on two sides. */
-function UnchangedPlace({ path, rows, startsOpen }: { path: string; rows: readonly PairedRow[]; startsOpen: boolean }) {
+function UnchangedPlace({ path, lines, startsOpen }: { path: string; lines: readonly SideLine[]; startsOpen: boolean }) {
   const t = useTranslations('changeBriefing.review');
+  const where = `${path}:${lines[0]?.number}–${lines.at(-1)?.number}`;
   const [isOpen, setIsOpen] = useState(startsOpen);
   return <div data-testid="review-place-kept" className="border-b border-[color:var(--color-divider)] last:border-b-0">
     <RowButton size="sm" hoverInk="strong" hoverSurface="lift" aria-expanded={isOpen} className="min-h-10 rounded-none px-5 text-body" onClick={() => setIsOpen(!isOpen)}>
       <ChevronRight size={ICON_SIZE.sm} aria-hidden className={cn('flex-none transition-transform', isOpen && 'rotate-90')} />
       <span className="flex-none">{t('placeSame')}</span>
-      <span className="truncate font-mono text-label text-[color:var(--color-text-tertiary)]" title={path}>{path}</span>
+      <span className="truncate font-mono text-label text-[color:var(--color-text-tertiary)]" title={where}>{where}</span>
     </RowButton>
     {isOpen ? <div className="border-t border-[color:var(--color-divider)] font-mono text-label leading-body">
-      {rows.map((row, at) => (row.kind === 'fold' ? null : <Side key={at} line={row.now} tone="kept" />))}
+      {lines.map((line) => <Side key={line.number} line={line} tone="kept" />)}
     </div> : null}
   </div>;
 }

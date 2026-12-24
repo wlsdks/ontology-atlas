@@ -433,10 +433,10 @@ describe('Review', () => {
     });
 
     it('opens the cited lines nobody touched when they are all there is to judge by, and keeps them shut beside a change', () => {
-      const kept = place({ path: 'src/kept.ts', start: 3, end: 11, patch: `@@ -3,9 +3,9 @@\n${Array.from({ length: 9 }, (_, at) => ` rule ${at}\n`).join('')}` });
+      const kept = place({ path: 'src/kept.ts', pathNow: 'src/kept.ts', start: 3, end: 11, patch: `@@ -3,9 +8,9 @@\n${Array.from({ length: 9 }, (_, at) => ` rule ${at}\n`).join('')}` });
       const panel = show([kept]);
-      expect(within(panel).getByTestId('review-place-kept')).toHaveTextContent('3rule 04rule 1');
-      expect(within(panel).getByTestId('review-place-kept')).toHaveTextContent('11rule 8');
+      expect(within(panel).getByTestId('review-place-kept')).toHaveTextContent('src/kept.ts:8–168rule 09rule 1');
+      expect(within(panel).getByTestId('review-place-kept')).toHaveTextContent('16rule 8');
       cleanup();
       const beside = within(show([kept, place({ path: 'src/pay.ts', start: 3, end: 5, changed: 1, added: 1, patch: PATCH })])).getByTestId('review-place-kept');
       expect(beside).not.toHaveTextContent('rule 0');
