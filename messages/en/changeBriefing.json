@@ -213,7 +213,6 @@
   "overviewStep": "01 · OVERVIEW",
   "previousFile": "Previous file",
   "nextFile": "Next file",
-  "chooseFile": "Choose another file",
   "filePosition": "File {index} of {total}",
   "groupFiles": "Files in this group",
   "findFile": "Find a changed file",

@@ -210,7 +210,13 @@ test.describe("a Library turn waiting on its card waits for the person", () => {
     // The refresh ends on the Library the person came back to, which reviews it as if they had stayed.
     await harnessAnswer(page, "## Summary\nThe architecture source.\n## Facts\n- Architecture evidence. [[src:sources/architecture.docx#l1]]\n## Decisions\n## Open questions\n## Not in sources\n");
     await page.getByTestId("answer-review-open").click();
-    await expect(page.getByTestId("answer-comparison")).toBeVisible();
+    const comparison = page.getByTestId("answer-comparison");
+    await expect(comparison).toBeVisible();
+    // The comparison is a work surface: it fills the window up to the same inset on every side.
+    await waitForAnimationsDone(comparison);
+    const box = (await comparison.boundingBox())!;
+    const room = page.viewportSize()!;
+    expect([box.x, box.y, room.width - box.x - box.width, room.height - box.y - box.height].map(Math.round)).toEqual([24, 24, 24, 24]);
   });
 });
 

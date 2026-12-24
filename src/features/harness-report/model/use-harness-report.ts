@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 
 import { harnessReportOf, type HarnessReport, type HarnessScanProgress } from '@/entities/agent-files';
-import { failureCodeOf, failureDetailOf } from '@/shared/lib/failures/failure-code';
+import { codedFailure, failureCodeOf, failureDetailOf } from '@/shared/lib/failures/failure-code';
+import type { ProjectSourceBindings } from '@/shared/lib/project-source/project-source-protocol';
 import { createVaultFileProjectSourceStore } from '@/shared/lib/project-source/project-source-store';
 import { scanAgentFiles } from '@/shared/lib/project-source/tauri-agent-file-scan';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -33,6 +34,18 @@ export interface SourceBinding {
   rootPath: string;
 }
 
+/**
+ * The connection record of a folder, or the code the app's own scan refuses an unreadable one with:
+ * a damaged record, a newer Atlas's or one that could not be opened is not a folder without one.
+ */
+async function readRecord(answer: Promise<ProjectSourceBindings>): Promise<ProjectSourceBindings> {
+  const record = await answer.catch((error: unknown) => {
+    throw codedFailure('harness-binding-unreadable', failureDetailOf(error) ?? String(error));
+  });
+  if (record.status === 'ok' || record.status === 'missing') return record;
+  throw codedFailure('harness-binding-unreadable', record.status);
+}
+
 /** The one project source bound to this folder; several distinct roots return `null`, not a guess. */
 export async function resolveSourceBinding(
   handle: FileSystemDirectoryHandle,
@@ -41,8 +54,7 @@ export async function resolveSourceBinding(
   const store = createVaultFileProjectSourceStore(handle);
   const bound: Array<{ projectSlug: string; roots: string[] }> = [];
   for (const projectSlug of projectSlugs) {
-    const result = await store.list(projectSlug);
-    if (result.status !== 'ok') continue;
+    const result = await readRecord(store.list(projectSlug));
     bound.push({ projectSlug, roots: result.bindings.map((binding) => binding.rootPath) });
   }
   const distinct = [...new Set(bound.flatMap((entry) => entry.roots))];
@@ -57,7 +69,7 @@ export async function goneSourceProject(
   handle: FileSystemDirectoryHandle,
   projectSlugs: readonly string[],
 ): Promise<string | null> {
-  const { gone } = await createVaultFileProjectSourceStore(handle).read();
+  const { gone } = await readRecord(createVaultFileProjectSourceStore(handle).read());
   return projectSlugs.find((slug) => gone.some((record) => record.projectSlug === slug)) ?? null;
 }
 

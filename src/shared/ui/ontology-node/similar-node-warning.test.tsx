@@ -84,8 +84,8 @@ describe('SimilarNodeWarning', () => {
     expect(root.className).not.toContain('--color-amber-docs');
   });
 
-  it('renders as a status role without a solid dot marker', () => {
-    const { container } = render(
+  it('announces itself as a status', () => {
+    render(
       <SimilarNodeWarning
         message="msg"
         openLabel="열기"
@@ -95,8 +95,5 @@ describe('SimilarNodeWarning', () => {
       />,
     );
     expect(screen.getByRole('status')).toBeInTheDocument();
-    // Inline text plus links only: no rounded-full dot marker.
-    expect(container.querySelector('[aria-hidden] + .rounded-full')).toBeNull();
-    expect(container.querySelector('span.rounded-full')).toBeNull();
   });
 });

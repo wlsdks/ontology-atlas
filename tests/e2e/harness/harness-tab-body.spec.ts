@@ -73,7 +73,7 @@ const SCOPES = {
 };
 
 /** Answers the scope read with `SCOPES` and the history settings with 68 kB in one repository. */
-async function installBridges(page: Page, { scopes = false } = {}) {
+async function installBridges(page: Page, { scopes = false, pushTimes = null as string | null } = {}) {
   await page.addInitScript(
     ({ scopes, withScopes }) => {
       type Internals = { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
@@ -87,7 +87,10 @@ async function installBridges(page: Page, { scopes = false } = {}) {
         return inner(command, args);
       };
     },
-    { scopes: SCOPES, withScopes: scopes },
+    {
+      scopes: pushTimes === null ? SCOPES : { ...SCOPES, pushTimes: { status: "read", path: `${HARNESS_SOURCE_ROOT}/.git/atlas-push-times.tsv`, failure: null, text: pushTimes } },
+      withScopes: scopes || pushTimes !== null,
+    },
   );
 }
 
@@ -494,6 +497,30 @@ test.describe("the Checks path", () => {
           }
         }
       }
+    });
+
+    test("Push times' last push starts where the stage's commands start, whatever the names' widths", async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await openChecks(page, SOURCE);
+      await installBridges(page, { pushTimes: "lane\tunit\tpass\t6\npush\t1797296400\tpass\t23\tfeat/a\t90\n" });
+      await mountHarnessVault(page);
+      await page.goto("/ko/architecture/?view=checks");
+      await expect(section(page)).toBeVisible({ timeout: 30_000 });
+      await stage(page, "push").click();
+      await expect(page.getByTestId("checks-push-times-table")).toBeVisible();
+      const starts = await section(page).locator("[role=tabpanel]").evaluate((panel) => {
+        const left = (element: Element) => Math.round(element.getBoundingClientRect().left);
+        return {
+          commands: [...panel.querySelectorAll("[data-option-key]")].map((row) => left(row.children[1]!)),
+          lastPush: [...panel.querySelectorAll("[data-push-tail]")].map((tail) => left(tail.firstElementChild!)),
+          nameRoom: [...panel.querySelectorAll("[data-option-key]")].map((row) => row.children[1]!.getBoundingClientRect().left - row.children[0]!.getBoundingClientRect().left),
+        };
+      });
+      expect(starts.commands.length).toBeGreaterThan(0);
+      expect(starts.lastPush.length).toBeGreaterThan(1);
+      expect(new Set([...starts.commands, ...starts.lastPush]).size, JSON.stringify(starts)).toBe(1);
+      // The fixture's names are short: the name track takes their width, not its 15rem cap, so a command starts right after.
+      expect(Math.max(...starts.nameRoom)).toBeLessThan(200);
     });
 
     test("captures every stage over this repository", async ({ page }) => {

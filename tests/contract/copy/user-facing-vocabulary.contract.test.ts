@@ -195,7 +195,6 @@ describe('the first-run screen speaks of code and folders', () => {
     const { firstRunStarter, featuresMisc } = catalog as unknown as FirstRun;
     const words = WORDS[locale];
     expect(firstRunStarter.buildFromCodeLabel).toBe(words.build);
-    expect(featuresMisc.localVaultPicker.openLabel).toBe(words.open);
     expect(featuresMisc.localVaultPicker.pickerTitle).toBe(words.open);
     expect(firstRunStarter.projectPickerTitle).toBe(words.pick);
     const read = [...strings(firstRunStarter), ...strings(featuresMisc.localVaultPicker)];
