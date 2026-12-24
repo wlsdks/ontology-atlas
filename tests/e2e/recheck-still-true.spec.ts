@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { PAY, expectToFit, installMapCheckBridge, recheckCommits, words } from "./automations-map-check-fixture";
 import type { FakeOpenFolderWindow } from "./fake-open-folder";
+import { fakeOperations } from "./fake-operations";
 import { FIT_LOCALES } from "./locales";
 import { navigateInApp } from "./navigate-in-app";
 import { openFolderFromFirstRun } from "./open-folder";
@@ -97,18 +98,22 @@ for (const locale of ["en", "ko"]) {
 /** The cited code of a real function, and a repository whose Git has no name to commit with. */
 async function installNamelessGit(page: Page) {
   await installMapCheckBridge(page, { docs: { "capabilities/pay.md": CITING } });
+  const same = Array.from({ length: 24 }, (_, at) => `   step(${at});\n`).join("");
+  const patch = `@@ -1,27 +1,28 @@\n export function pay() {\n${same}-  charge();\n+  reserve();\n+  capture();\n }\n`;
+  await fakeOperations(page, {
+    cited_code: async ({ documents, withLines }) => documents.map(({ document }) => ({
+      document, says: withLines ? "Charges a card." : null, comparedAt: "2026-12-01T09:00:00.000Z",
+      places: [{ path: PAY.path, start: 1, end: 27, pathNow: PAY.path, changed: 1, added: 1, patch: withLines ? patch : null, removedBy: null, refused: false }],
+    })),
+  });
   await page.addInitScript(() => {
-    type Invoke = (command: string, args?: unknown, ...rest: unknown[]) => Promise<unknown>;
+    type Invoke = (command: string, ...rest: unknown[]) => Promise<unknown>;
     const native = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } }).__TAURI_INTERNALS__;
     const { invoke } = native;
-    native.invoke = async (command, args, ...rest) => {
+    native.invoke = async (command, ...rest) => {
       if (command === "git_identity") return { name: null, email: null, source: null, sourceName: null, draw: true, setTwice: false, mayBeUnsigned: false, settingsElsewhere: null };
-      const answer = await invoke(command, args, ...rest);
-      if (command === "git_recheck_state") return { ...(answer as object), hold: { reason: "git", detail: "no name or email for commits" } };
-      if (command !== "cited_code") return answer;
-      const same = Array.from({ length: 24 }, (_, at) => `   step(${at});\n`).join("");
-      const patch = `@@ -1,27 +1,28 @@\n export function pay() {\n${same}-  charge();\n+  reserve();\n+  capture();\n }\n`;
-      return (answer as { places: { patch: string | null }[] }[]).map((cited) => ({ ...cited, places: cited.places.map((place) => ({ ...place, patch: place.patch && patch })) }));
+      const answer = await invoke(command, ...rest);
+      return command === "git_recheck_state" ? { ...(answer as object), hold: { reason: "git", detail: "no name or email for commits" } } : answer;
     };
   });
 }
