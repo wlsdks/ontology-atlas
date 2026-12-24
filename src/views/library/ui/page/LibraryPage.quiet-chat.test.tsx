@@ -1,5 +1,5 @@
-import { openLibrary, press, prompted, selectText, type LibraryPage } from '@/tests/helpers/library-page-harness';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { askForSummary, openLibrary, press, prompted, selectText, type LibraryPage } from '@/tests/helpers/library-page-harness';
+import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { digest, wiki } from '@/tests/e2e/library/answers/library-question-desk-harness';
@@ -44,12 +44,6 @@ async function sentRequest(page: LibraryPage) {
   return chat.querySelector('[data-acp-entry="user"]')!.textContent;
 }
 
-async function askDesk() {
-  fireEvent.change(await screen.findByTestId('question-desk-input'), { target: { value: QUESTION } });
-  press(screen.getByTestId('question-desk-search'));
-  press(await screen.findByTestId('question-desk-summarize'));
-}
-
 describe('a request the Library writes is one sentence in the conversation', () => {
   it('names how many sources the pages are written from, with the whole text one press away', async () => {
     const page = await open({ [DECISION]: 'Refunds take 18 days.\n', 'sources/interview.md': 'We wait.\n' }, 'sources');
@@ -77,7 +71,7 @@ describe('a request the Library writes is one sentence in the conversation', () 
 
   it("shows the person's own question from the search field and from a passage", async () => {
     const desk = await open();
-    await askDesk();
+    await askForSummary(QUESTION);
     expect(await sentRequest(desk)).toBe(QUESTION);
     desk.leave();
 

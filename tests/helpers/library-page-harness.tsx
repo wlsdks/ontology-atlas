@@ -288,6 +288,7 @@ export const waitFor = <T,>(check: () => T | Promise<T>): Promise<T> => pollFor(
 
 /** A pointer press as a browser makes it: the pointer goes down, the control takes focus, then the click lands. */
 export function press(element: HTMLElement) {
+  if (element.matches(':disabled')) throw new Error(`${element.dataset.testid ?? element.textContent} takes no press yet: wait until it is enabled`);
   fireEvent.pointerDown(element);
   element.focus();
   fireEvent.pointerUp(element);

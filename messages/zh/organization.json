@@ -16,7 +16,7 @@
   "gapSame": "{basis, select, written {文档} said {说法} other {所见}} 之间不一致的地方 {count} 处",
   "paperOutOfDate": "过时的文档",
   "drawingCaption": "文档、人们说的和亲眼所见不一致的地方。按下数字可列出它们。",
-  "secondhand": "转述",
+  "secondhand": "转述的立场",
   "notKnown": "尚不知道的事",
   "pastDue": "逾期的承诺",
   "showEverything": "显示全部",
