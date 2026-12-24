@@ -6,7 +6,7 @@ use super::*;
 use crate::library::dropped::{SourceDropEvent, answer_dropped_paths};
 use crate::library::file_hashing::hash_path;
 use crate::library::fixture_folder::{HANGUL_NOTE, note_vault_fixture, take_drop_turn};
-use crate::library::import_undo::undo_source_import;
+use crate::library::import_undo::{KeptReason, undo_source_import};
 use crate::library::source_import::{ImportControl, SourceImportResult, import_sources};
 use crate::library::source_offer::take_source_offer;
 use crate::vault::grants::EnforcedScope;
@@ -332,7 +332,7 @@ fn a_bring_taken_back_leaves_nothing_and_the_vault_can_be_brought_again() {
         [format!("{LANDING}/Projects/Project Gamma.md")]
     );
     assert_eq!(undone.kept.len(), 1);
-    assert_eq!(undone.kept[0].reason, "replaced");
+    assert_eq!(undone.kept[0].reason, KeptReason::Replaced);
     assert!(
         Path::new(&root)
             .join(&undone.kept[0].relative_path)

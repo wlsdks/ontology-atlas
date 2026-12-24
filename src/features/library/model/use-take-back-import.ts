@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import type { useTranslations } from "use-intl";
 
-import type { SourceImportUndoReport } from "@/shared/lib/vault-folder/native-vault/tauri-library-sources";
+import type { ImportUndoReport } from "@/shared/lib/vault-folder/native-vault/import-undo-protocol";
 import type { useToast } from "@/shared/ui";
 
 import { dismissSourceCopy } from "../lib/sources/add-sources";
@@ -20,7 +20,7 @@ const KEPT_WORDS = {
   "original-changed": "originalChanged",
   "replaced": "replaced",
   "unremovable": "unremovable",
-} as const satisfies Record<SourceImportUndoReport["kept"][number]["reason"], string>;
+} as const satisfies Record<ImportUndoReport["kept"][number]["reason"], string>;
 
 /** The offer to take the last import back, for the one place that shows it. */
 export interface TakeBackImport {
@@ -62,7 +62,7 @@ export function useTakeBackImport({ rootPath, copyScope, canTakeBack, refresh, o
     const pressed = standing(root, importId);
     if (!pressed) return;
     page.current.onTaking?.(pressed.paths);
-    let report: SourceImportUndoReport | null;
+    let report: ImportUndoReport | null;
     try {
       report = await takeBackImport(root, importId);
     } catch (error) {
@@ -96,7 +96,7 @@ export function useTakeBackImport({ rootPath, copyScope, canTakeBack, refresh, o
 }
 
 /** What was taken back, and each copy that stayed by its name with the reason. */
-function reportTakenBack({ removed, kept }: SourceImportUndoReport, t: ReturnType<typeof useTranslations<"library">>, toast: ReturnType<typeof useToast>): void {
+function reportTakenBack({ removed, kept }: ImportUndoReport, t: ReturnType<typeof useTranslations<"library">>, toast: ReturnType<typeof useToast>): void {
   if (kept.length === 0) {
     toast.show(t("sources.takenBack", { count: removed.length }), "success");
     return;

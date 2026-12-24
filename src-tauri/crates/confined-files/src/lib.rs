@@ -114,6 +114,7 @@ pub use source_snapshot::{
     ListedDirectory, Lookup, MAX_ENTRIES, MAX_FILE_TEXT_BYTES, MAX_TEXT_BYTES, MAX_TRANSPORT_BYTES,
     ReadBoundary, ReadFile, SNAPSHOT_CONTRACT, SNAPSHOT_DESCRIPTOR, SnapshotError, SnapshotSource,
     SourceSnapshot, confined_source_reads_enabled, hex_digest, sha256_digest, sha256_hex,
+    sha256_hex_of_stream,
 };
 pub use stable_read::{
     FileEnds, FileHash, FileSnapshot, FileStamp, HashedIf, MAX_ATTEMPTS, StableReadError,

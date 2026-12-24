@@ -1,6 +1,7 @@
 import { Channel } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 
+import type { ImportUndoReport } from './import-undo-protocol';
 import type { NoteVaultPick } from './note-vault-protocol';
 import type { DiscoverySkipReason, SourceDiscoveryReport } from './source-discovery-protocol';
 import { getTauriInvoke } from './tauri-vault-runtime';
@@ -36,17 +37,11 @@ export async function importTauriSourceFiles(
   return invoke<TauriSourceImportResult[]>('import_source_files', { rootPath, sourcePaths: [...sourcePaths], importId });
 }
 
-export interface SourceImportUndoReport {
-  removed: string[];
-  /** `replaced`: the import wrote over an earlier copy, whose text is gone. */
-  kept: { relativePath: string; reason: 'changed' | 'gone' | 'original-gone' | 'original-changed' | 'replaced' | 'unremovable' }[];
-}
-
 /** Removes the copies the folder's last import wrote, each only while it holds the bytes Atlas wrote. */
-export async function undoTauriSourceImport(rootPath: string, importId: string): Promise<SourceImportUndoReport | null> {
+export async function undoTauriSourceImport(rootPath: string, importId: string): Promise<ImportUndoReport | null> {
   const invoke = getTauriInvoke();
   if (!invoke) return null;
-  return invoke<SourceImportUndoReport>('undo_source_import', { rootPath, importId });
+  return invoke<ImportUndoReport>('undo_source_import', { rootPath, importId });
 }
 
 export interface SourceImportProgress {

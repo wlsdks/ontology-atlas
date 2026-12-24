@@ -144,9 +144,7 @@ fn file_holds_bytes(file: &fs::File, over: Over<'_>) -> std::io::Result<bool> {
             Ok(held == expected)
         }
         Over::Sha256(expected) => {
-            let (held, _) =
-                crate::library::file_hashing::copy_hashing(&mut { file }, &mut std::io::sink())?;
-            Ok(held == expected)
+            Ok(::confined_files::sha256_hex_of_stream(&mut { file })? == expected)
         }
         Over::ReadAt(_) | Over::NewFile | Over::Unchecked(_) => Ok(false),
     }
@@ -567,25 +565,22 @@ pub(crate) async fn remove_vault_entry_checked(
     relative_path: String,
     over: SaveOver,
 ) -> Result<(), CheckedWriteError> {
-    run_blocking(move || {
-        Ok(crate::agent_undo::person_write(
-            &root_path,
-            &relative_path,
-            || {
-                let noted = std::cell::Cell::new(None);
-                let done = remove_noting_conflict(
-                    &root_path.clone(),
-                    &relative_path.clone(),
-                    over.as_over(),
-                    || {},
-                    &noted,
-                );
-                checked(&noted, done)
-            },
-        ))
+    run_blocking(move || Ok(remove_as_person(&root_path, &relative_path, over.as_over())))
+        .await
+        .map_err(CheckedWriteError::Other)?
+}
+
+/// A person's own removal, which no agent's undo later puts back.
+pub(crate) fn remove_as_person(
+    root_path: &str,
+    relative_path: &str,
+    over: Over<'_>,
+) -> Result<(), CheckedWriteError> {
+    crate::agent_undo::person_write(root_path, relative_path, || {
+        let noted = std::cell::Cell::new(None);
+        let done = remove_noting_conflict(root_path, relative_path, over, || {}, &noted);
+        checked(&noted, done)
     })
-    .await
-    .map_err(CheckedWriteError::Other)?
 }
 
 #[expect(

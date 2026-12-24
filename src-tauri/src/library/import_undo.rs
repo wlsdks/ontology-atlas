@@ -10,18 +10,16 @@
     reason = "Tauri commands take owned arguments"
 )]
 
-use std::collections::HashMap;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
 
 use crate::canonical_root;
 use crate::vault::remove_entry::remove_empty_folder;
 use crate::vault::save_over::Over;
-use crate::vault::write::remove_vault_entry_blocking;
+use crate::vault::write::remove_as_person;
 
-use super::running_imports::ImportingFolder;
+use super::running_imports::{ImportingFolder, folder_imports};
 use super::source_import::SourceImportResult;
 
 /// What one import put on the disk, each path below the open folder.
@@ -74,15 +72,9 @@ impl WrittenByImport {
     }
 }
 
-struct LastImport {
+pub(super) struct LastImport {
     id: String,
     written: WrittenByImport,
-}
-
-/// The last import of each open folder that brought in a new copy.
-fn last_imports() -> &'static Mutex<HashMap<PathBuf, LastImport>> {
-    static LAST: OnceLock<Mutex<HashMap<PathBuf, LastImport>>> = OnceLock::new();
-    LAST.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
 /// An import without a new copy leaves the offer of the one before it standing.
@@ -90,19 +82,15 @@ pub(super) fn remember_import(root: &Path, id: &str, written: WrittenByImport) {
     if written.copies.is_empty() {
         return;
     }
-    last_imports()
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .insert(
-            root.to_path_buf(),
-            LastImport {
-                id: id.to_string(),
-                written,
-            },
-        );
+    let last = LastImport {
+        id: id.to_string(),
+        written,
+    };
+    folder_imports().last.insert(root.to_path_buf(), last);
 }
 
 #[derive(Debug, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ImportUndoReport {
     pub removed: Vec<String>,
@@ -110,11 +98,24 @@ pub struct ImportUndoReport {
 }
 
 #[derive(Debug, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct KeptCopy {
     pub relative_path: String,
-    /// `changed` · `gone` · `original-gone` · `original-changed` · `replaced` · `unremovable`.
-    pub reason: &'static str,
+    pub reason: KeptReason,
+}
+
+/// Why an imported copy was not taken back; `replaced` wrote over an earlier copy, whose text is gone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "kebab-case")]
+pub enum KeptReason {
+    Changed,
+    Gone,
+    OriginalGone,
+    OriginalChanged,
+    Replaced,
+    Unremovable,
 }
 
 /// Takes back the import `import_id` names when it is still the folder's last one.
@@ -129,13 +130,12 @@ pub fn undo_source_import(
             return Err("import-already-running".into());
         };
         let written = {
-            let mut last = last_imports()
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if last.get(&root).is_none_or(|import| import.id != import_id) {
+            let mut imports = folder_imports();
+            let last = imports.last.get(&root);
+            if last.is_none_or(|import| import.id != import_id) {
                 return Err("import-not-undoable".into());
             }
-            last.remove(&root).map(|import| import.written)
+            imports.last.remove(&root).map(|import| import.written)
         };
         Ok(take_back(&root_path, &root, written.unwrap_or_default()))
     })
@@ -160,7 +160,7 @@ fn take_back(root_path: &str, root: &Path, written: WrittenByImport) -> ImportUn
         .kept
         .extend(written.replaced.iter().map(|relative| KeptCopy {
             relative_path: vault_document::nfc(relative).into_owned(),
-            reason: "replaced",
+            reason: KeptReason::Replaced,
         }));
     for folder in written.folders.iter().rev() {
         // One that holds anything stays, and so does the one above it.
@@ -173,44 +173,40 @@ fn take_back(root_path: &str, root: &Path, written: WrittenByImport) -> ImportUn
 
 /// The writer compares the copy's bytes with what Atlas wrote right before it removes it. A link
 /// put in the copy's place is somebody's own and stays.
-fn remove_copy(root_path: &str, root: &Path, copy: &WrittenCopy) -> Result<(), &'static str> {
+fn remove_copy(root_path: &str, root: &Path, copy: &WrittenCopy) -> Result<(), KeptReason> {
     if !copy.original.is_file() {
-        return Err("original-gone");
+        return Err(KeptReason::OriginalGone);
     }
     match super::file_hashing::hash_path(&copy.original) {
         Ok(hash) if hash == copy.sha256 => {}
-        Ok(_) => return Err("original-changed"),
+        Ok(_) => return Err(KeptReason::OriginalChanged),
         Err(error) => {
             log::warn!("an imported copy stays, its own file could not be read: {error}");
-            return Err("unremovable");
+            return Err(KeptReason::Unremovable);
         }
     }
     if fs::symlink_metadata(root.join(&copy.relative)).is_ok_and(|found| !found.is_file()) {
-        return Err("changed");
+        return Err(KeptReason::Changed);
     }
-    crate::agent_undo::person_write(root_path, &copy.relative, || {
-        remove_vault_entry_blocking(
-            root_path.to_string(),
-            copy.relative.clone(),
-            Over::Sha256(&copy.sha256),
-        )
-    })
-    .map_err(|error| {
-        log::warn!("an imported copy was not taken back: {error}");
+    remove_as_person(root_path, &copy.relative, Over::Sha256(&copy.sha256)).map_err(|error| {
+        log::warn!(
+            "an imported copy was not taken back: {}",
+            String::from(error)
+        );
         why_kept(root, copy)
     })
 }
 
 /// Why a copy the writer refused to remove stands as it does.
-fn why_kept(root: &Path, copy: &WrittenCopy) -> &'static str {
+fn why_kept(root: &Path, copy: &WrittenCopy) -> KeptReason {
     let path = root.join(&copy.relative);
     match fs::symlink_metadata(&path) {
-        Err(error) if error.kind() == ErrorKind::NotFound => "gone",
-        Err(_) => "unremovable",
-        Ok(found) if !found.is_file() => "changed",
+        Err(error) if error.kind() == ErrorKind::NotFound => KeptReason::Gone,
+        Err(_) => KeptReason::Unremovable,
+        Ok(found) if !found.is_file() => KeptReason::Changed,
         Ok(_) => match super::file_hashing::hash_path(&path) {
-            Ok(hash) if hash != copy.sha256 => "changed",
-            _ => "unremovable",
+            Ok(hash) if hash != copy.sha256 => KeptReason::Changed,
+            _ => KeptReason::Unremovable,
         },
     }
 }

@@ -1,6 +1,6 @@
+import type { ImportUndoReport } from "@/shared/lib/vault-folder/native-vault/import-undo-protocol";
 import {
   undoTauriSourceImport,
-  type SourceImportUndoReport,
   type TauriSourceImportResult,
 } from "@/shared/lib/vault-folder/native-vault/tauri-library-sources";
 
@@ -47,7 +47,7 @@ export function readLastImport(rootPath: string | null): LastImport | null {
  * Takes the import back, once: the offer goes as it is pressed and returns only when nothing was
  * tried. `null` when it was already taken or a later import took its place.
  */
-export async function takeBackImport(rootPath: string, id: string): Promise<SourceImportUndoReport | null> {
+export async function takeBackImport(rootPath: string, id: string): Promise<ImportUndoReport | null> {
   const last = imports.get(rootPath);
   if (last?.id !== id) return null;
   put(rootPath, null);

@@ -1,3 +1,5 @@
+use ts_rs::{Config, TS};
+
 use super::*;
 use crate::library::fixture_folder::{fixture_with_vault, offer_as_picked, plant_file};
 use crate::library::source_import::import_source_files;
@@ -15,7 +17,7 @@ fn undo(vault: &str, id: &str) -> ImportUndoReport {
     undo_source_import(vault.to_string(), id.to_string()).unwrap()
 }
 
-fn kept(report: &ImportUndoReport) -> Vec<(&str, &str)> {
+fn kept(report: &ImportUndoReport) -> Vec<(&str, KeptReason)> {
     report
         .kept
         .iter()
@@ -87,10 +89,10 @@ fn a_copy_somebody_changed_moved_or_now_owns_alone_is_kept_and_named() {
     assert_eq!(
         kept(&report),
         [
-            ("sources/alone.txt", "original-gone"),
-            ("sources/edited.txt", "changed"),
-            ("sources/moved.txt", "gone"),
-            ("sources/older.txt", "original-changed"),
+            ("sources/alone.txt", KeptReason::OriginalGone),
+            ("sources/edited.txt", KeptReason::Changed),
+            ("sources/moved.txt", KeptReason::Gone),
+            ("sources/older.txt", KeptReason::OriginalChanged),
         ]
     );
     assert_eq!(fs::read(&edited).unwrap(), bytes);
@@ -199,7 +201,7 @@ fn a_link_put_where_a_copy_or_its_folder_was_removes_nothing() {
     symlink(fixture.join("one.txt"), root.join("sources/one.txt")).unwrap();
     assert_eq!(
         kept(&undo(&vault, "copy")),
-        [("sources/one.txt", "changed")]
+        [("sources/one.txt", KeptReason::Changed)]
     );
     assert!(root.join("sources/one.txt").is_symlink());
 
@@ -211,4 +213,45 @@ fn a_link_put_where_a_copy_or_its_folder_was_removes_nothing() {
     symlink(&outside, root.join("sources")).unwrap();
     assert!(undo(&vault, "folder").removed.is_empty());
     assert!(outside.join("one.txt").is_file());
+}
+
+const BINDINGS: &str = "src/shared/lib/vault-folder/native-vault/import-undo-protocol.ts";
+const WRITE_ENV: &str = "IMPORT_UNDO_WRITE_BINDINGS";
+
+fn declaration<T: TS>(config: &Config) -> String {
+    format!(
+        "{}export {}\n",
+        T::docs().unwrap_or_default(),
+        T::decl(config)
+    )
+}
+
+#[test]
+fn the_committed_typescript_bindings_match_the_rust_types() {
+    let config = Config::new();
+    let generated: String = [
+        format!(
+            "// Generated from `src-tauri/src/library/import_undo.rs` by ts-rs; do not edit. Regenerate with\n// `{WRITE_ENV}=1 cargo test --manifest-path src-tauri/Cargo.toml import_undo::tests::the_committed`.\n"
+        ),
+        declaration::<ImportUndoReport>(&config),
+        declaration::<KeptCopy>(&config),
+        declaration::<KeptReason>(&config),
+    ]
+    .join("\n")
+    .lines()
+    .map(|line| format!("{}\n", line.trim_end()))
+    .collect();
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join(BINDINGS);
+    if std::env::var_os(WRITE_ENV).is_some() {
+        fs::write(&path, &generated).unwrap();
+    }
+    let committed = fs::read_to_string(&path)
+        .unwrap_or_default()
+        .replace("\r\n", "\n");
+    assert!(
+        committed == generated,
+        "{BINDINGS} differs from the Rust types; run `{WRITE_ENV}=1 cargo test --manifest-path src-tauri/Cargo.toml import_undo::tests::the_committed`"
+    );
 }
