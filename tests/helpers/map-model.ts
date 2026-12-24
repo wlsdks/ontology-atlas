@@ -4,7 +4,7 @@ import { conceptPlaces, MODEL_VIEW, numberRequest, writeMapRequest } from "../..
 import type { DialModel } from "../../src/widgets/ontology-map/dial/dial-shapes";
 import { dialModelOf } from "../../src/widgets/ontology-map/model/map-model";
 
-import { askLayoutProgramSync } from "../../scripts/design/look/layout-program.mjs";
+import { askLayoutOnce } from "./remembered-layout";
 
 /**
  * The model the app's Rust code makes of a graph, or of the concepts `only` names, at once: what a
@@ -15,5 +15,5 @@ export function mapModelOf(nodes: readonly MapConcept[], edges: readonly MapRela
   const places = conceptPlaces(nodes);
   const request = writeMapRequest(MODEL_VIEW, graph, null, only && only.flatMap((id) => places.get(id) ?? []), null);
   numberRequest(request, 1);
-  return dialModelOf(answeredMapModel(graph, places, askLayoutProgramSync(request)), only);
+  return dialModelOf(answeredMapModel(graph, places, askLayoutOnce(request)), only);
 }
