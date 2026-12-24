@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 /**
- * The CI gate of a release: the newest finished `Checks` push run and the newest finished
- * whole `Rust Checks` run on the release commit must each have concluded `success`. The release
+ * The CI gate of a release: the newest finished whole `Rust Checks` run on the release commit must
+ * have concluded `success`. The release
  * builds and tests the artifact; the code's tests ran on this commit before the tag, so the release
  * reads their verdict instead of running them again (`docs/records/decisions/2026-11-30-release-reads-ci-verdicts-2b2600a6-f317-4dc5-9291-04ad46bb220e.md`).
  *
  * A manual run on another commit with the release's exact Git tree counts like one on the commit
  * (`--tree`, `release-run-gate.mjs`).
  *
- * Only runs this repository started count, as in `desktop:release-browser-gate`. `Checks` counts its
- * push runs; a push runs only its affected lanes, so `check-release-full-checks.mjs` separately
- * requires a full-set run on the commit.
+ * Only runs this repository started count, as in `desktop:release-browser-gate`. `Checks` has a gate of
+ * its own, `check-release-full-checks.mjs`: a full-set run holds every lane one of main's hourly runs
+ * plans, and those need not have run on the release commit.
  * While a counted run is still going the gate waits for it, up to `--wait-minutes`.
  */
 
@@ -27,11 +27,10 @@ import { WHOLE_RUN_EVENTS, countsAsWhole } from "./whole-rust-run.mjs";
 
 /** Each workflow whose verdict a release needs, and the events whose runs speak for the whole workflow. */
 export const RELEASE_CI_WORKFLOWS = Object.freeze([
-  Object.freeze({ file: "checks.yml", label: "Checks", events: new Set(["push"]) }),
   Object.freeze({
     file: "windows-beta-check.yml",
     label: "whole Rust Checks",
-    // A push tests only portable crates. A green run counts only when every job of a whole run passed.
+    // An hourly run tests only portable crates. A green run counts only when every job of a whole run passed.
     events: new Set(WHOLE_RUN_EVENTS),
     counts: countsAsWhole,
   }),
@@ -52,7 +51,7 @@ export function judgeWorkflowRuns({ runs, workflow, jobsOf }) {
         message: `${workflow.label} on this commit is still ${running.status}${running.url ? ` (${running.url})` : ""}.`,
       };
     }
-    // GitHub keeps one waiting push run: a newer push ends the one that waited before it started a job.
+    // GitHub keeps one waiting run of a group: a newer one ends it before it started a job.
     const replaced = runs.filter((run) => workflow.events.has(run?.event) && run.conclusion === "cancelled")
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0] ?? null;
     const why = replaced ? `the ${workflow.label} run on this commit was cancelled before it gave a verdict (${replaced.url ?? replaced.databaseId})` : `no finished ${workflow.label} run exists on this commit`;
@@ -72,8 +71,7 @@ export function judgeWorkflowRuns({ runs, workflow, jobsOf }) {
 
 /**
  * The command that can turn a refused verdict green. A red run is rerun in place, which keeps the event
- * that made it count, and so is one a newer push replaced while it waited; a manual run is offered only
- * where the gate counts one.
+ * that made it count, and so is one a newer run replaced while it waited.
  *
  * @param {{ workflow: { file: string, events: Set<string> }, verdict: { state: string, run: { databaseId?: number, url?: string } | null }, repo: string, ref: string }} input
  */
@@ -81,10 +79,7 @@ export function nextStepFor({ workflow, verdict, repo, ref }) {
   const step = rerunOrWaitStep({ verdict, repo });
   if (step) return step;
   if (verdict.run?.databaseId) return `Rerun it with: gh run rerun ${verdict.run.databaseId} --repo ${repo}`;
-  if (workflow.events.has("workflow_dispatch")) {
-    return `Start a run with: gh workflow run ${workflow.file} --repo ${repo} --ref ${ref}`;
-  }
-  return "Wait for the push run on this commit; a manual run of this workflow does not count.";
+  return `Start a run with: gh workflow run ${workflow.file} --repo ${repo} --ref ${ref}`;
 }
 
 const fail = failUnder("release-ci-runs");
@@ -96,7 +91,7 @@ async function main() {
     read: () => RELEASE_CI_WORKFLOWS.map((workflow) => ({
       workflow,
       verdict: judgeWorkflowRuns({
-        runs: listWorkflowRuns({ repo: options.repo, workflow: workflow.file, sha: options.sha, tree: options.tree, event: workflow.events.size === 1 ? [...workflow.events][0] : "", fields, fail }),
+        runs: listWorkflowRuns({ repo: options.repo, workflow: workflow.file, sha: options.sha, tree: options.tree, fields, fail }),
         workflow,
         jobsOf: (id) => listRunJobs({ repo: options.repo, id, fail }),
       }),

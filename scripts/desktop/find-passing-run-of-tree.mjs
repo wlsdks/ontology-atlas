@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Finds an earlier run of a workflow that passed every job on the same tree as this commit, so a push
- * to `main` reuses the verdict its pull request already earned on those exact files instead of
+ * Finds an earlier run of a workflow that passed every job on the same tree as this commit, so a run
+ * of `main` reuses the verdict its pull request already earned on those exact files instead of
  * compiling and testing them again. A pull-request run is matched by its head's tree: a head that
  * contains `main` tests that tree.
  *
