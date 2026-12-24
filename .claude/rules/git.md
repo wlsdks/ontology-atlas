@@ -39,7 +39,6 @@
   awaits its CI run and merges green; red returns. A head behind `main` still
   merges directly when it shares no file with `main` and, on the trial merge,
   all contracts, and tests reaching both sides, pass; else it takes the train.
-  A macOS job no runner takes holds it 10 minutes.
   `pnpm pr:ci <number>` starts that run early; `--plan <n...>` previews.
   A release never holds it.
 - Run `pr:land` and any long job in the background and go on, or end the turn:
