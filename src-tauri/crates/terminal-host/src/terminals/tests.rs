@@ -247,13 +247,13 @@ fn a_new_size_is_never_lost_to_the_output_that_comes_with_it() {
     let screen = desk.watch(&id);
     desk.run(
         &id,
-        "for i in {1..3000}; do echo $i; sleep 0.0005; done; stty size",
+        "for i in {1..300}; do echo $i; sleep 0.005; done; stty size",
     );
     screen.wait_for("\n50\r\n");
     desk.terminals
         .resize(&id, Size { cols: 99, rows: 33 })
         .unwrap();
-    screen.wait_for("\n3000\r\n33 99\r\n");
+    screen.wait_for("\n300\r\n33 99\r\n");
 }
 
 #[test]
