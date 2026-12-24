@@ -509,6 +509,35 @@ fn a_folder_taken_between_the_look_and_the_locks_stays() {
     }
 }
 
+/// Git's own answer goes by the letters, and the disk does not: one folder has both names.
+#[test]
+fn a_target_with_a_file_tracked_under_another_spelling_of_its_folder_stays() {
+    // The second is one word in both, composed on the disk and decomposed for Git.
+    for (on_disk, in_git) in [("Pkg", "pkg"), ("caf\u{e9}", "cafe\u{301}")] {
+        let desk = desk();
+        let main = desk.main();
+        let package = main.join(on_disk);
+        fs::create_dir(&package).unwrap();
+        fs::write(package.join("Cargo.toml"), "[package]\n").unwrap();
+        git(&main, &["add", "."]);
+        built(&package.join("target/debug"), 3 * HOUR);
+        assert_eq!(
+            desk.offer("incremental").unwrap()["act"],
+            "build_output_clear"
+        );
+
+        let empty = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391";
+        git(&main, &["hash-object", "-w", "/dev/null"]);
+        let entry = format!("100644,{empty},{in_git}/target/debug/incremental/notes.md");
+        git(&main, &["update-index", "--add", "--cacheinfo", &entry]);
+        let refused = desk.offer("incremental").unwrap_err();
+        assert_eq!(
+            refused["code"], "build-output-nothing-to-clear",
+            "{on_disk}"
+        );
+    }
+}
+
 /// The folder of a worktree Git listed at the offer, by now a repository of its own.
 #[test]
 fn a_folder_of_a_worktree_git_no_longer_lists_stays() {

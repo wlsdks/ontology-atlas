@@ -1,12 +1,13 @@
 //! The profile folders of a repository, and the checks each must pass.
 
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use atlas_contract::{Budget, Halt, Late};
 use build_output::{Kept, Step};
-use confined_files::real_path;
+use confined_files::{folded_name, real_path};
 use machine_calls::processes::{Listed, Processes};
 
 use super::super::git_read::git_read;
@@ -152,12 +153,14 @@ fn packages_with_output(worktree: &Path, budget: &Budget) -> Result<Vec<PathBuf>
     let Some(tracked) = ask(&["ls-files", "-z", "--cached"])? else {
         return Ok(Vec::new());
     };
+    let holds_tracked = targets_with_tracked(&tracked);
     let packages = tracked
         .split_terminator('\0')
         .map(Path::new)
         .filter(|file| file.ends_with("Cargo.toml"));
     let targets: Vec<PathBuf> = packages
         .filter_map(|manifest| Some(manifest.parent()?.join("target")))
+        .filter(|target| !holds_tracked.contains(&folded_name(&target.to_string_lossy())))
         .filter(|target| is_own_folder(&worktree.join(target)))
         // So that no name reads as an option or as Git's `:` words.
         .map(|target| Path::new(".").join(target))
@@ -165,7 +168,6 @@ fn packages_with_output(worktree: &Path, budget: &Budget) -> Result<Vec<PathBuf>
     if targets.is_empty() {
         return Ok(Vec::new());
     }
-    // It names no folder in which Git tracks something.
     let mut args = vec!["-c", "core.quotePath=false", "check-ignore", "--"];
     args.extend(targets.iter().filter_map(|target| target.to_str()));
     let ignored = ask(&args)?.unwrap_or_default();
@@ -175,6 +177,20 @@ fn packages_with_output(worktree: &Path, budget: &Budget) -> Result<Vec<PathBuf>
         .filter(|line| targets.iter().any(|target| target == line))
         .filter_map(|target| Some(worktree.join(target.strip_prefix(".").ok()?.parent()?)))
         .collect())
+}
+
+/// Every folder called `target` that holds something of `tracked`, spelled as the disk compares names: Git
+/// may hold `pkg/target/notes.md` beside `Pkg/Cargo.toml`, which are one folder on a Mac's disk.
+fn targets_with_tracked(tracked: &str) -> HashSet<String> {
+    let mut found = HashSet::new();
+    for file in tracked.split_terminator('\0').map(folded_name) {
+        for (at, _) in file.match_indices("target/") {
+            if at == 0 || file[..at].ends_with('/') {
+                found.insert(file[..at + "target".len()].to_string());
+            }
+        }
+    }
+    found
 }
 
 /// Every worktree with a program of Cargo in it. A build program whose folder the system does not tell
