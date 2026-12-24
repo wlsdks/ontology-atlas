@@ -10,7 +10,7 @@ import { DisclosureMark } from '@/shared/ui/controls/row-disclosure';
 import { LastHandWriteLine } from '@/shared/ui/status/last-hand-write-line';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { earlierCases, latestCases, nothingLeftToAsk, withQuestion, slugOfJob, type JobWork } from '../model/job-work';
+import { earlierCases, latestCases, nothingLeftToAsk, slugOfJob, type JobWork } from '../model/job-work';
 import type { TeachFolder } from '../model/teach-folder';
 import type { KeepRules } from '../model/use-keep-rules';
 import type { TeachAgent } from '../model/use-teach-folder';
@@ -57,11 +57,7 @@ export function JobView({ folder, work, agent, isListed, rules }: { folder: Teac
     onRedoWaiting: (caseId: number) => void folder.redoWaiting(work.id, caseId),
     mayScroll,
   };
-  // A question that was open in a result that folds goes with it.
-  const foldEarlier = () => change((now) => {
-    const asked = earlier.some((one) => one.id === now.asked?.caseId) ? null : now.asked;
-    return withQuestion({ ...now, asked, earlierOpen: !now.earlierOpen });
-  });
+  const foldEarlier = () => change((now) => ({ ...now, earlierOpen: !now.earlierOpen }));
 
   return (
     <div className="flex min-w-0 flex-col" data-testid="teach-job">

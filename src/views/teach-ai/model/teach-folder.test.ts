@@ -3,7 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CaseAgain, CaseResult, JobAnswer, JobAsk, JobPrompt, JobQuestion, JobRules } from '@/shared/contract/organization';
 import type { JobAnswerToKeep } from '@/shared/lib/organization/taught-jobs';
 
-import { blankLook, earlierCases, isQueued, latestCases, nothingLeftToAsk, openQuestions, progressOf, unsettledBy, waitsForRedo, wordsInBlank, type JobWork, type Settled } from './job-work';
+import {
+  blankLook, caseState, earlierCases, isQueued, latestCases, nextToCopy, nothingLeftToAsk, openQuestions, progressOf, textToCopy, unsettledBy, waitsForRedo,
+  withCopied, withFilled, withOpened, wordsInBlank, type JobWork, type Settled,
+} from './job-work';
 import { copiedText } from './result-text';
 import { TeachFolder, type TeachCalls } from './teach-folder';
 
@@ -138,7 +141,7 @@ describe('a new job', () => {
     const { work, first } = await begun();
     expect(work()).toMatchObject({ name: 'Quotes', sentence: 'Write quotes', madeUp: true, jobPath: null });
     expect(openQuestions(work()).map(({ about }) => about)).toEqual(['Tax', 'Price']);
-    expect(work().asked).toMatchObject({ about: 'Tax', caseId: 1 });
+    expect(work()).toMatchObject({ opened: 1, asked: { about: 'Tax' } });
     first.end();
     await waitFor(() => expect(work().run).toBeNull());
     expect(work().failed).toBe(false);
@@ -195,6 +198,9 @@ describe('an answer', () => {
     expect(preference.signs).toBe('Owner');
     expect(work().rules?.rules).toHaveLength(2);
     expect(blankLook(work(), work().cases[0]!, 'tax')).toEqual({ kind: 'given', words: 'It is included.' });
+    // The page stays on this letter, which asks nothing more; the other question is of the next one.
+    expect(work()).toMatchObject({ opened: 1, asked: null });
+    folder.update(work().id, (now) => withOpened(now, 2));
     expect(work().asked?.about).toBe('Price');
     const again = await turn(1);
     expect(numbersOf(again)).toEqual([1, 2]);
@@ -208,7 +214,7 @@ describe('an answer', () => {
     folder.update(work().id, (now) => ({ ...now, drafts: { 'ask:price': '15,0' } }));
     again.say({ cases: [result(1, 'Included'), result(2, 'Free. Included')] });
     await waitFor(() => expect(work().cases[1]!.result?.text).toBe('Free. Included'));
-    expect(work().asked).toMatchObject({ about: 'Price', caseId: 2 });
+    expect(work()).toMatchObject({ opened: 2, asked: { about: 'Price' } });
     expect(work().cases[0]!.was).toBe('[[Tax]]');
   });
 
@@ -421,7 +427,7 @@ describe('an answer that does not settle its question', () => {
 
   it('is asked for again in the same words, and the next answer takes its place', async () => {
     const { work, turn, kept, keep, failed } = await unsettled();
-    expect(work().asked).toMatchObject({ about: 'Wrapping', question: 'Wrapping?', caseId: 1 });
+    expect(work()).toMatchObject({ opened: 1, asked: { about: 'Wrapping', question: 'Wrapping?' } });
     expect(openQuestions(work())).toHaveLength(1);
     expect(blankLook(work(), work().cases[0]!, 'wrapping')).toEqual({ kind: 'asked' });
     expect(failed()).toMatchObject({ number: 2, words: 'Delivery is 4,000.' });
@@ -440,7 +446,7 @@ describe('an answer that does not settle its question', () => {
     third.say({ rules: [1, 2], cases: [result(3, '[[Wrapping]]', ['Wrapping'])] });
     third.end();
     await waitFor(() => expect(work().run).toBeNull());
-    expect(work().asked).toMatchObject({ about: 'Wrapping', caseId: 3 });
+    expect(work()).toMatchObject({ opened: 3, asked: { about: 'Wrapping' } });
     expect(failed()).not.toBeNull();
   });
 
@@ -471,6 +477,108 @@ describe('an answer that does not settle its question', () => {
     await folder.undo(write!);
     expect(failed()).toMatchObject({ number: 2, words: 'Delivery is 4,000.' });
     expect(work()).toMatchObject({ run: null, asked: { about: 'Wrapping' }, drafts: { 'ask:wrapping': 'Wrapping is 2,000.' } });
+  });
+});
+
+describe('the open case', () => {
+  it('and its question stay where they are, whatever arrives or ends elsewhere', async () => {
+    const { folder, work, turn } = await pasted(['a', 'b', 'c']);
+    // Open while it is still being written.
+    expect(work()).toMatchObject({ opened: 1, asked: null });
+    const first = await turn(0);
+    first.say({ questions: [question('Tax'), question('Price')], cases: [result(2, '[[Price]]', ['Price'])] });
+    await waitFor(() => expect(work().cases[1]!.result).not.toBeNull());
+    expect(work()).toMatchObject({ opened: 1, asked: null });
+    first.say({ questions: [question('Tax'), question('Price')], cases: [result(1, '[[Tax]] [[Price]]', ['Tax', 'Price'])] });
+    await waitFor(() => expect(work().asked?.about).toBe('Price'));
+    folder.update(work().id, (now) => withOpened(now, 1, work().cases[0]!.result!.questions[0]!));
+    expect(work().asked?.about).toBe('Tax');
+    // Another question is now the one of most cases; the one that is asked stays.
+    first.say({ questions: [question('Price')], cases: [result(3, '[[Price]]', ['Price'])] });
+    first.end();
+    await waitFor(() => expect(work().run).toBeNull());
+    expect(work()).toMatchObject({ opened: 1, asked: { about: 'Tax' } });
+    await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, 'Owner');
+    expect(work()).toMatchObject({ opened: 1, asked: { about: 'Price' } });
+  });
+
+  it('is the first of a new press, and one of an earlier press asks its own question', async () => {
+    const { folder, work, turn, paste } = await pasted(['a', 'b']);
+    const first = await turn(0);
+    first.say({ questions: [question('Tax')], cases: [result(1, 'a'), result(2, '[[Tax]]', ['Tax'])] });
+    first.end();
+    await waitFor(() => expect(work().run).toBeNull());
+    folder.update(work().id, (now) => withOpened(now, 2));
+    paste(['c']);
+    await turn(1);
+    expect(work()).toMatchObject({ opened: 3, asked: null });
+    folder.update(work().id, (now) => withOpened(now, 2));
+    expect(work().asked?.about).toBe('Tax');
+    await folder.arrive();
+    expect(work().opened).toBe(2);
+  });
+
+  it('keeps half-typed words with their question, in whichever case it is read', async () => {
+    const { folder, work } = await tried();
+    folder.update(work().id, (now) => ({ ...now, drafts: { 'ask:tax': 'incl' } }));
+    folder.update(work().id, (now) => withOpened(now, 2, work().cases[1]!.result!.questions[0]!));
+    expect(work()).toMatchObject({ asked: { about: 'Price' }, drafts: { 'ask:tax': 'incl' } });
+    folder.update(work().id, (now) => withOpened(now, 1));
+    expect(work()).toMatchObject({ asked: { about: 'Tax' }, drafts: { 'ask:tax': 'incl' } });
+  });
+});
+
+describe('how a case stands', () => {
+  const kinds = (work: JobWork) => work.cases.map((one) => caseState(work, one).kind);
+
+  it('is said in one word: the first the agent has is being written, the others wait', async () => {
+    const { folder, calls, work, turn } = await pasted(['a', 'b', 'c', 'd', 'e', 'f']);
+    const first = await turn(0);
+    expect(kinds(work())).toEqual(['writing', ...Array.from({ length: 5 }, () => 'waiting')]);
+    calls.now = () => 7000;
+    first.say({
+      questions: [question('Tax'), question('Price')],
+      cases: [result(1, '[[Tax]] [[Price]]', ['Tax', 'Price']), { ...result(2, 'b [[Name]]', [], ['Name']), doubt: 'No rule says so.' }, result(3, '[[Name]]', [], ['Name']), result(4, 'd')],
+      refusedLines: [{ line: 5, case: 5, reason: 'blank' }],
+    });
+    await waitFor(() => expect(work().cases[3]!.result).not.toBeNull());
+    expect(kinds(work())).toEqual(['asks', 'doubt', 'fill', 'done', 'held', 'writing']);
+    expect(caseState(work(), work().cases[0]!)).toEqual({ kind: 'asks', count: 2 });
+    // The seconds are of this case, not of the run.
+    expect(caseState(work(), work().cases[5]!)).toEqual({ kind: 'writing', since: 7000, again: false });
+    folder.stop(work().id);
+    expect(kinds(work()).at(-1)).toBe('left');
+  });
+
+  it('is copied while its text is the one that was copied, and the next to copy is the nearest below', async () => {
+    const { folder, work, turn } = await pasted(['a', 'b', 'c']);
+    const first = await turn(0);
+    first.say({ cases: [result(1, 'a'), { ...result(2, 'b [[Name]]', [], ['Name']), doubt: 'No rule says so.' }, result(3, 'c')] });
+    first.end();
+    await waitFor(() => expect(work().run).toBeNull());
+    const copy = (id: number) => folder.update(work().id, (now) => withCopied(now, id, textToCopy(now, now.cases[id - 1]!)!));
+    const next = () => nextToCopy(work())?.id ?? null;
+    folder.update(work().id, (now) => withOpened(now, 2));
+    copy(2);
+    expect(kinds(work())).toEqual(['done', 'copied', 'done']);
+    expect(next()).toBe(3);
+    folder.update(work().id, (now) => withOpened(now, 3));
+    copy(3);
+    expect(next()).toBe(1);
+    copy(1);
+    expect(next()).toBeNull();
+    folder.update(work().id, (now) => withFilled(now, 2, 'name', 'Kim'));
+    expect(kinds(work())).toEqual(['copied', 'doubt', 'copied']);
+    void folder.redoOne(work().id, 1, 'shorter');
+    (await turn(1)).say({ cases: [result(1, 'A')] });
+    await waitFor(() => expect(kinds(work())[0]).toBe('done'));
+  });
+
+  it('waits for its press after a redo whose line was not taken, while the run goes on', async () => {
+    const { folder, work, turn } = await tried();
+    await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, 'Owner');
+    (await turn(1)).say({ refusedLines: [{ line: 1, case: 1, reason: 'blank' }] });
+    await waitFor(() => expect(kinds(work())).toEqual(['left', 'writing']));
   });
 });
 
@@ -695,7 +803,7 @@ describe('a job in use', () => {
     second.end();
     await waitFor(() => expect(work().run).toBeNull());
     expect(earlierCases(work()).map(({ result }) => result?.text)).toEqual(['[[Tax]]', 'b']);
-    expect(work().asked).toMatchObject({ caseId: 3 });
+    expect(work()).toMatchObject({ opened: 3, asked: { about: 'Tax' } });
     await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, 'Owner');
     const third = await turn(2);
     expect(numbersOf(third)).toEqual([3]);

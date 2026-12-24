@@ -9,8 +9,8 @@ import { useFocusIntent, type FocusIntent } from '@/shared/lib/focus-intent/use-
 import { Button, RowDisclosure } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { askedAt, draftKey, hasOpenBlank, isQueued, unsettledBy, waitsForRedo, whoKey, wordsInBlank, type JobWork, type TaughtCase } from '../model/job-work';
-import { blankLabel, copiedText } from '../model/result-text';
+import { draftKey, hasOpenBlank, isQueued, textToCopy, unsettledBy, waitsForRedo, whoKey, withCopied, withFilled, withOpened, type JobWork, type TaughtCase } from '../model/job-work';
+import { blankLabel } from '../model/result-text';
 import type { KeepRules } from '../model/use-keep-rules';
 import { AnswerPanel } from './AnswerPanel';
 import type { ChangeWork } from './change-work';
@@ -33,13 +33,11 @@ interface RowProps {
   onRedo: (caseId: number, note: string | null) => void;
   /** Does again a case whose answer is not in its result yet. */
   onRedoWaiting: (caseId: number) => void;
-  /** Its press is not the latest: a question opens in its own row. */
-  isEarlier: boolean;
   mayScroll: RefObject<boolean>;
 }
 
 /** Cases with their results, made-up ones in a dashed box of their own. */
-export function Results({ cases, isEarlier = false, ...props }: Omit<RowProps, 'isEarlier'> & { cases: readonly TaughtCase[]; isEarlier?: boolean }) {
+export function Results({ cases, isEarlier = false, ...props }: RowProps & { cases: readonly TaughtCase[]; isEarlier?: boolean }) {
   const t = useTranslations('teachAi');
   const focus = useFocusIntent();
   const { work } = props;
@@ -50,17 +48,17 @@ export function Results({ cases, isEarlier = false, ...props }: Omit<RowProps, '
     <section aria-labelledby={id} className="@container flex min-w-0 flex-col">
       <h3 id={id} className="sr-only">{t(isEarlier ? 'results.earlier' : 'results.heading', { count: cases.length })}</h3>
       <ul aria-label={t('results.label')} data-testid={id} className={cn('flex min-w-0 flex-col', work.madeUp && 'rounded-card border border-dashed border-[color:var(--color-border-strong)] px-5')}>
-        {cases.map((one) => <ResultRow key={one.id} one={one} isWriting={one.id === writing} isEarlier={isEarlier} focus={focus} {...props} />)}
+        {cases.map((one) => <ResultRow key={one.id} one={one} isWriting={one.id === writing} focus={focus} {...props} />)}
       </ul>
     </section>
   );
 }
 
-function ResultRow({ one, isWriting, isEarlier, focus, work, signs, change, keep, onRedo, onRedoWaiting, mayScroll }: RowProps & { one: TaughtCase; isWriting: boolean; focus: FocusIntent }) {
+function ResultRow({ one, isWriting, focus, work, signs, change, keep, onRedo, onRedoWaiting, mayScroll }: RowProps & { one: TaughtCase; isWriting: boolean; focus: FocusIntent }) {
   const t = useTranslations('teachAi');
   const signed = useSignedLine();
   const { state: copied, copy } = useCopyFeedback(COPIED_MS);
-  const asked = work.panel === null && work.asked?.caseId === one.id ? work.asked : null;
+  const asked = work.panel === null && work.opened === one.id ? work.asked : null;
   // A closing panel keeps the question it had.
   const [shown, setShown] = useState(asked);
   if (asked && asked !== shown) setShown(asked);
@@ -139,15 +137,8 @@ function ResultRow({ one, isWriting, isEarlier, focus, work, signs, change, keep
               one={one}
               at={shown?.key ?? null}
               panel={askPanel}
-              onAsk={(waiting) => change((now) => ({ ...now, panel: null, asked: isEarlier ? { ...waiting, caseId: one.id } : askedAt(now, waiting) ?? now.asked }))}
-              onFill={(key, words) => change((now) => ({
-                ...now,
-                cases: now.cases.map((other) => {
-                  if (other.id !== one.id) return other;
-                  const { [key]: _before, ...filled } = other.filled;
-                  return { ...other, filled: words ? { ...filled, [key]: words } : filled };
-                }),
-              }))}
+              onAsk={(waiting) => change((now) => withOpened(now, one.id, waiting))}
+              onFill={(key, words) => change((now) => withFilled(now, one.id, key, words))}
             />
           ) : one.held === null ? (
             isWriting ? <p className={cn(TERTIARY, 'motion-swap-in leading-body')} data-testid="teach-writing">{t('results.writing')}</p> : null
@@ -211,7 +202,10 @@ function ResultRow({ one, isWriting, isEarlier, focus, work, signs, change, keep
                   size="xs"
                   variant={waits ? 'ghost' : 'outline'}
                   disabled={one.redoing}
-                  onClick={() => void copy(copiedText(one.result!.text, (key) => wordsInBlank(work, one, key)))}
+                  onClick={() => {
+                    const text = textToCopy(work, one)!;
+                    void copy(text).then((isDone) => isDone && change((now) => withCopied(now, one.id, text)));
+                  }}
                   className={cn('col-start-1 row-start-1 gap-1.5', waits && ASKING_PRESS)}
                   data-testid="teach-copy"
                 >

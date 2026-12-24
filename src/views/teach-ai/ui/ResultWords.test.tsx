@@ -53,7 +53,7 @@ it('takes no press of Stop in the moment it appears', () => {
 });
 
 it('counts every second of a run', () => {
-  const { container } = show(<RunSeconds run={{ startedAt: Date.now(), downloadedMb: null, cases: [1], queue: [], isFirst: false }} progress={{ done: 0, of: 1 }} />);
+  const { container } = show(<RunSeconds run={{ startedAt: Date.now(), caseAt: Date.now(), downloadedMb: null, cases: [1], queue: [], isFirst: false }} progress={{ done: 0, of: 1 }} />);
   const seen = [0, 1000, 1000].map((ms) => {
     act(() => void vi.advanceTimersByTime(ms));
     return /\d+/u.exec(container.textContent ?? '')?.[0];
