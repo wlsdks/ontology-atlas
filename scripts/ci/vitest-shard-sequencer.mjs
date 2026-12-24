@@ -1,4 +1,4 @@
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, writeFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { BaseSequencer } from 'vitest/node';
 
@@ -84,10 +84,6 @@ export class VitestTimingsReporter {
 
   onTestModuleEnd(testModule) {
     if (!this.file) return;
-    // Only main's run tries a failed test again, and nobody opens a green run to look for one.
-    for (const test of testModule.children.allTests()) {
-      if (test.diagnostic()?.flaky) console.log(`::warning title=A test failed, then passed::${testModule.moduleId.slice(this.root.length + 1)} > ${test.fullName}`);
-    }
     const d = testModule.diagnostic();
     const ms = d.environmentSetupDuration + d.prepareDuration + d.collectDuration + d.setupDuration + d.duration;
     try {
@@ -95,5 +91,22 @@ export class VitestTimingsReporter {
     } catch {
       // A timing line is evidence for the next rebalance, never part of the test result.
     }
+  }
+}
+
+/** Writes the files that failed, and how many errors stood outside a test, to `VITEST_FAILED_FILE`: for `failed-once.mjs`. */
+export class VitestFailedFilesReporter {
+  constructor(file = process.env.VITEST_FAILED_FILE) {
+    this.file = file;
+  }
+
+  onInit(vitest) {
+    this.root = vitest.config.root;
+  }
+
+  onTestRunEnd(testModules, unhandledErrors, reason) {
+    const files = testModules.filter((testModule) => !testModule.ok())
+      .map((testModule) => ({ project: testModule.project.name, file: relative(this.root, testModule.moduleId).replaceAll('\\', '/') }));
+    writeFileSync(this.file, JSON.stringify({ files, otherErrors: unhandledErrors.length + (reason === 'interrupted' ? 1 : 0) }));
   }
 }

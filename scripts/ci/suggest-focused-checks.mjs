@@ -820,7 +820,7 @@ Options: --run, --slice, --wide, --keep-going, --fresh, --also=<command>,
 nearest to each changed file along its importers; the Rust tests are those of
 the changed crates and app modules, with the direct users of a changed file that
 holds macOS code. The pull request's CI runs the unit tests within two imports and the
-portable crates; main runs the tests further away within an hour of the merge; the other Rust tests run on main, up to four hours after the
+portable crates; main's next run starts the tests further away; the other Rust tests run on main, up to four hours after the
 merge. --wide runs them all here. --slice leaves the slow steps (browser specs, builds, the Windows Rust lint, the MCP comparison, program size and desktop
 readiness), knip and the test:mcp suites to the one run of integration:pr;
 per-file gates, the unit tests above, every contract test, typecheck and the

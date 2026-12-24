@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { nearTests } from './near-tests.mjs';
-import { nearArguments } from './vitest-related-changed.mjs';
+import { nearArguments, readersOfDeleted } from './vitest-related-changed.mjs';
 
 /** A graph of tests at the steps given; `nearest` are the nearest of a file with none within two. */
 const reachOf = (steps, nearest = []) => ({ testSteps: () => new Map(Object.entries(steps)), nearestTests: () => nearest });
@@ -24,4 +24,12 @@ test('the near sweep keeps its options, starts from the sources it is handed, an
   assert.deepEqual(nearArguments(['package.json', 'src/a.ts'], rest, choose(['a.test.ts'])).arguments, ['exec', 'vitest', 'run', 'a.test.ts', '--passWithNoTests', '--shard=1/3']);
   assert.deepEqual(asked, [[['src/a.ts'], ['scripts/read.mjs']]]);
   assert.equal(nearArguments(['src/a.ts'], rest, choose([])).arguments, null);
+});
+
+test('a sweep is handed what reads a deleted file, and asks for nothing when none was', () => {
+  const asked = [];
+  const readers = (paths) => { asked.push(paths); return ['tests/lists-the-folder.test.ts']; };
+  assert.deepEqual(readersOfDeleted(['src/gone.ts', 'src/a.ts'], { exists: (path) => path === 'src/a.ts', readers }), ['tests/lists-the-folder.test.ts']);
+  assert.deepEqual(readersOfDeleted(['src/a.ts'], { exists: () => true, readers }), []);
+  assert.deepEqual(asked, [['src/gone.ts']]);
 });

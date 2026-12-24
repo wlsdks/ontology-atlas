@@ -24,12 +24,13 @@ A pull request runs a test when one of these holds (`scripts/ci/near-tests.mjs`)
 - it takes under half a second;
 - it is the nearest test of a changed file that has none within two imports.
 
-The others run on main. Its run starts at most an hour after a merge, compares with the last commit
+The others run on main. Its next run, due at most once an hour, compares with the last commit
 that passed, and starts every test the merges since then reach. A red main holds every merge, so there a
-failed test is tried once more, and one that then passes is named on the run. Until now main took over
-the pass of a pull request with the same files; it no longer does, or the far tests would run nowhere.
-Every contract test
-still runs on every pull request, and landing on a moved main still runs the tests both sides reach.
+file that failed runs once more in a new process, and one that then passes is named on the run
+(`scripts/ci/failed-once.mjs`). Vitest's own retry would not do: it stays in the same process, where a
+fault of the first use passes the second time. Until now main took over the pass of a pull request with
+the same files; it no longer does, or the far tests would run nowhere. Every contract test still runs on
+every pull request, and landing on a moved main still runs the tests both sides reach.
 
 ## What it saved
 
@@ -50,6 +51,8 @@ real faults in unit tests.
 | Within three imports | 0 | 18 % |
 
 ## What it can miss, and when to go back
+
+GitHub starts a schedule late or not at all, so the last merge of a day can wait for the next one's run.
 
 None of 21 still allows up to about one fault in seven. Such a fault reaches main and holds every
 merge until it is repaired, half an hour in the median so far. A repair of such a fault may not run the

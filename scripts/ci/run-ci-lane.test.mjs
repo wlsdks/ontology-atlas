@@ -79,7 +79,7 @@ test('a pull request runs the near tests, and only main tries a failed test agai
     const commands = unit(eventName, decodePlan(encodeLanePlan(decided(eventName))));
     assert.equal(commands.length, 2, eventName);
     assert.equal(commands[0].includes(' --near -- '), near, commands[0]);
-    assert.ok(commands.every((command) => command.includes(' --retry=1') === again), eventName);
+    assert.ok(commands.every((command) => command.startsWith('node scripts/ci/failed-once.mjs ') === again), eventName);
   }
 });
 
@@ -543,11 +543,12 @@ test('every Vitest sweep of the unit and perf lanes leaves the quarantined files
   let sweeps = 0;
   for (const [name, plan] of Object.entries(plans)) {
     for (const lane of ['unit', 'perf', 'gates', 'mcp']) {
-      const before = commandsForLane({ lane, plan, base: 'abc123', shard: '1/3' });
-      const after = commandsForLane({ lane, plan, base: 'abc123', shard: '1/3', quarantinedVitest });
+      const asked = { lane, plan, base: 'abc123', shard: '1/3', eventName: 'repository_dispatch' };
+      const before = commandsForLane(asked);
+      const after = commandsForLane({ ...asked, quarantinedVitest });
       assert.equal(after.length, before.length, `${name} ${lane}`);
       after.forEach((command, index) => {
-        const sweep = ['unit', 'perf'].includes(lane) && /^(pnpm (exec vitest (run|related)|test:perf)|node scripts\/ci\/vitest-related-changed\.mjs)\b/.test(before[index]);
+        const sweep = ['unit', 'perf'].includes(lane) && /^(node scripts\/ci\/failed-once\.mjs )?(pnpm (exec vitest (run|related)|test:perf)|node scripts\/ci\/vitest-related-changed\.mjs)\b/.test(before[index]);
         if (sweep) sweeps++;
         assert.equal(command, sweep ? `${before[index]}${exclusions}` : before[index], `${name} ${lane}: ${command}`);
       });

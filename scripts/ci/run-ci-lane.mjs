@@ -48,7 +48,7 @@ const QUARANTINE_LANES = Object.freeze(['unit', 'perf']);
  * name their own files are left as written.
  */
 function withoutQuarantined(command, quarantinedVitest) {
-  if (quarantinedVitest.length === 0 || !/^(?:pnpm (?:exec vitest (?:run|related)|test:perf)|node scripts\/ci\/vitest-related-changed\.mjs)\b/.test(command)) return command;
+  if (quarantinedVitest.length === 0 || !/^(?:node scripts\/ci\/failed-once\.mjs )?(?:pnpm (?:exec vitest (?:run|related)|test:perf)|node scripts\/ci\/vitest-related-changed\.mjs)\b/.test(command)) return command;
   return `${command}${quarantinedVitest.map((file) => ` --exclude=${shellArgument(vitestExcludeGlob(file))}`).join('')}`;
 }
 
@@ -139,9 +139,9 @@ export function commandsForLane({
   if (lane === 'unit') {
     const unit = plan.lanes.unit;
     const [index, total] = shardParts(shard);
-    // A red main holds every merge, so there a failed test counts once it failed twice; the timings reporter names one that passed again.
-    const again = eventName === MAIN_EVENT ? ' --retry=1' : '';
-    const sharded = (command) => `${command}${again}${total > 1 ? ` --shard=${index}/${total}` : ''}`;
+    // A red main holds every merge, so there a failed test counts once it failed in two processes.
+    const twice = eventName === MAIN_EVENT ? 'node scripts/ci/failed-once.mjs ' : '';
+    const sharded = (command) => `${twice}${command}${total > 1 ? ` --shard=${index}/${total}` : ''}`;
     const wholeGraphOnly = index === 1;
     if (unit.mode === 'full') {
       return [...FULL_LANE_COMMANDS.unit.flatMap((command) => {

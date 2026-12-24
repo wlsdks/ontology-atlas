@@ -1,5 +1,5 @@
 /**
- * The unit tests a pull request runs of those its change reaches. Main's next run, at most an hour later,
+ * The unit tests a pull request runs of those its change reaches. Main's next run
  * compares with the last commit it passed on and starts every one of them.
  */
 import { readTestReach } from '../lib/import-graph/test-reach.mjs';

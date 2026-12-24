@@ -279,7 +279,7 @@ changed, and beside them what the change can affect: changed-file lint, the
 typecheck, and the unit suites whose import graph reaches it (a message part
 counts as its composed catalogue). A pull request runs those within two imports, the quick ones and the
 nearest of every changed file (`scripts/ci/near-tests.mjs`); main's hourly run starts every one, and there a
-failed test is tried once more, because a red main holds every merge. `pnpm checks:changed` plans the same suite
+file that failed runs once more in a new process (`scripts/ci/failed-once.mjs`), because a red main holds every merge. `pnpm checks:changed` plans the same suite
 once (`pnpm test:contracts`), documents included: a contract reads the tree from
 disk as often as through an import, so no list of files can say which one judges
 a change (`docs/improvements/checks/every-change-runs-every-contract-test.md`).

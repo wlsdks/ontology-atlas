@@ -7,10 +7,12 @@
  *   node scripts/ci/vitest-related-changed.mjs --changed=<base> [--near] -- <vitest related arguments>
  *
  * `--near`, on a pull request, runs the tests near the change (`nearTests`) and names the number of the rest,
- * which main's next run starts, at most an hour later.
+ * which main's next run starts.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 
+import { readTestReach } from '../lib/import-graph/test-reach.mjs';
 import { nearTests } from './near-tests.mjs';
 
 /** Vitest's `--changed=<base>`: commits since the merge base, then staged, modified and untracked files. */
@@ -20,6 +22,12 @@ export function changedFiles(base, git = (args) => execFileSync('git', args, { e
     ['diff', '--cached', '--name-only'],
     ['ls-files', '--other', '--modified', '--exclude-standard'],
   ].flatMap((args) => git(args).split('\n').filter(Boolean));
+}
+
+/** The tests and scripts that read a deleted file or list its folder: the plan counts them, and no import names them. */
+export function readersOfDeleted(changed, { exists = existsSync, readers = (paths) => readTestReach().unseenSources(paths) } = {}) {
+  const deleted = changed.filter((path) => !exists(path));
+  return deleted.length === 0 ? [] : readers(deleted);
 }
 
 /**
@@ -46,10 +54,11 @@ if (import.meta.main) {
     process.stderr.write('usage: vitest-related-changed.mjs --changed=<base> [--near] -- <vitest related arguments>\n');
     process.exit(2);
   }
-  const rest = process.argv.slice(separator + 1);
-  const chosen = own.includes('--near') ? nearArguments(changedFiles(base), rest) : { arguments: relatedArguments(changedFiles(base), rest) };
+  const changed = changedFiles(base);
+  const rest = [...process.argv.slice(separator + 1), ...readersOfDeleted(changed)];
+  const chosen = own.includes('--near') ? nearArguments(changed, rest) : { arguments: relatedArguments(changed, rest) };
   if (chosen.near) {
-    console.log(`[near-tests] ${chosen.near.length} test files are near this change or quick; main's next run, at most an hour apart, starts ${chosen.far.length} further ones`);
+    console.log(`[near-tests] ${chosen.near.length} test files are near this change or quick; main's next run starts ${chosen.far.length} further ones`);
   }
   if (!chosen.arguments) process.exit(0);
   const result = spawnSync('pnpm', chosen.arguments, { stdio: 'inherit' });
