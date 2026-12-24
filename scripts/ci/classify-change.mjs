@@ -185,7 +185,7 @@ const ROOT_ALL_LANE_INPUTS = [
 
 const ROOT_UNIT_FULL_INPUTS = [
   /^vite(?:st)?\.config\.ts$/,
-  /^scripts\/ci\/vitest-isolation\.mjs$/,
+  /^scripts\/ci\/vitest-(?:isolation|page-environment)\.mjs$/,
   /^vitest\.setup\.ts$/,
   /^tsconfig(?:\.[^/]+)?\.json$/,
 ];

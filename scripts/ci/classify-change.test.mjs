@@ -794,7 +794,7 @@ test('the perf lane starts only for code a measurement could import, and on ever
   // A vanished module is in nobody's import graph, so `--changed` could not find its users.
   assert.equal(mode({ files: [], deletedFiles: ['src/shared/lib/open-vault/validation-protocol.ts'] }), 'full');
   // The Vitest configuration decides what the perf project is.
-  for (const file of ['vitest.config.ts', 'scripts/ci/vitest-isolation.mjs']) assert.equal(mode({ files: [file] }), 'full');
+  for (const file of ['vitest.config.ts', 'scripts/ci/vitest-isolation.mjs', 'scripts/ci/vitest-page-environment.mjs']) assert.equal(mode({ files: [file] }), 'full');
   assert.equal(mode({ files: [], forceFull: true }), 'full');
   // The plan survives the encode/validate round trip the workflow performs.
   const plan = buildImpactPlan({ files: ['src/shared/lib/open-vault/validation-protocol.ts'] });

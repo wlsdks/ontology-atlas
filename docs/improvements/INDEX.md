@@ -31,6 +31,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A pull request builds a helper program only when it changes one](checks/a-program-is-built-once-for-the-same-sources.md): expected, from replaying 301 past runs: test jobs wait 10.6 h instead of 14.8 h; not measured in CI yet (2026-12-24)
 - [A pull request builds its helper program once and copies less history](checks/a-pull-request-prepares-once.md): estimated from 15 pull request heads: 159 s of machine time less for each; not measured after the change (2026-12-25)
 - [A save in the source leaves a running browser test alone](checks/a-save-leaves-a-running-browser-test-alone.md): under steady saves a test failed 3 of 3 times, and now passes 3 of 3 (2026-12-22)
+- [A screen test gets a new page, not a new worker](checks/a-screen-test-gets-a-page-not-a-new-worker.md): screen tests take about half the processor work: 1,658 before and 825 after, in thousand million instructions, on 158 files (2026-12-25)
 - [A check that stops answering is ended and named](checks/a-silent-step-is-ended-and-named.md): a hang met 2 times in 180,000 runs became 0 in 240,000 (2026-12-19)
 - [A small change builds the Windows tests with the stored libraries](checks/a-small-change-reuses-the-stored-libraries.md): 34 to 38 s less test build on each Windows machine when a change selects few crates (2026-12-24)
 - [Tests rebuild an outdated helper program before they start](checks/a-stale-helper-is-rebuilt-first.md): a run that looked hung for minutes passes in seconds (2026-12-19)

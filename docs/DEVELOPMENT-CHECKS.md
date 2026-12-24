@@ -328,8 +328,10 @@ without a DOM; one that needs `window` or `document` joins
 `scripts/data/vitest-dom-files.json`. `unit-node` shares one module graph per worker thread, so a
 file that mocks a module or changes a global, the environment or the clock runs
 alone, in `unit-node-isolated`; `contract-node` shares one the same way, beside
-`contract-node-isolated`; a DOM test that changes the time zone runs in
-`jsdom-forks`, since the `jsdom` project runs in worker threads. No list names
+`contract-node-isolated`. A `jsdom` worker goes on from file to file and gives each a page,
+built-ins and modules of its own (`vmThreads`, `scripts/ci/vitest-page-environment.mjs`), so a DOM
+test may mock and fake freely; one that changes the time zone or replaces the page's address or
+document runs in `jsdom-forks`. No list names
 these files: `scripts/ci/vitest-isolation.mjs` reads it in their text, and a file
 that must run alone for what its text does not show says `// @runs-alone: <why>`. Every Vitest run formats dates in UTC, the runners' zone:
 `vitest.config.ts` sets `TZ` before any worker starts, so a test that builds a
