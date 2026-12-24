@@ -18,6 +18,7 @@ type Job = { needs?: string | string[]; steps: Step[] };
 const MCP = "src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu";
 const GOLDENS = "src-tauri/binaries/ontology-atlas-mcp-goldens";
 const LAYOUT = "src-tauri/target/local/site-data";
+const RULES = "src-tauri/binaries/source-rules";
 
 describe("CI makes the programs the tests start ready once per run", () => {
   const workflow = read(".github/workflows/checks.yml");
@@ -60,6 +61,12 @@ describe("CI makes the programs the tests start ready once per run", () => {
     expect(handed(join(ROOT, "no-such-program"))).toMatchObject({ status: 1, stderr: expect.stringContaining("does not exist") });
   });
 
+  it("holds the crates to their rules with the programs it is handed, whichever command the plan names", () => {
+    expect(PROGRAMS["source-rules"].placed(ROOT).replaceAll("\\", "/")).toBe(`${ROOT.replaceAll("\\", "/")}/${RULES}/app_files_inventory${process.platform === "win32" ? ".exe" : ""}`);
+    expect(stepOf(checks, "Run the planned checks").env?.ATLAS_SOURCE_RULES).toBe(`\${{ github.workspace }}/${RULES}`);
+    expect(build.match(/node scripts\/ci\/source-rules\.mjs --build/g)).toHaveLength(1);
+  });
+
   // A machine that waits inside its own job holds a runner the build may be queued for: with every
   // runner taken by waiting ones the build never starts. So no job polls for another's artifact.
   it("starts the machines after the programs exist, holding no runner meanwhile", () => {
@@ -69,10 +76,10 @@ describe("CI makes the programs the tests start ready once per run", () => {
 
   it("hands every program to each machine, which dates them after the checkout and the Rust cache", () => {
     const upload = stepOf(plan, "Hand the programs to the machines").with!;
-    expect(upload.path.trim().split(/\s+/)).toEqual([MCP, GOLDENS, LAYOUT]);
+    expect(upload.path.trim().split(/\s+/)).toEqual([MCP, GOLDENS, LAYOUT, RULES]);
     // The artifact holds paths below the folder both share.
     expect(stepOf(checks, "Download the programs").with).toEqual({ name: upload.name, path: "src-tauri" });
-    expect(stepOf(checks, "Make the programs runnable after the checkout").run?.trim().split("\n")).toEqual([`chmod +x ${MCP} ${GOLDENS} ${LAYOUT}`, `touch ${MCP} ${GOLDENS} ${LAYOUT}`]);
+    expect(stepOf(checks, "Make the programs runnable after the checkout").run?.trim().split("\n")).toEqual([`chmod +x ${MCP} ${GOLDENS} ${LAYOUT}`, `touch ${MCP} ${GOLDENS} ${LAYOUT}`, `chmod -R +x ${RULES}`]);
     expect(LAYOUT, "the client looks for the program elsewhere").toBe(siteDataProgramPath(".", "linux").replaceAll("\\", "/"));
     const order = ["Checkout", "Cache Rust build", "Download the programs", "Make the programs runnable after the checkout", "Run the planned checks"]
       .map((name) => checks.steps.findIndex((step) => step.name === name));

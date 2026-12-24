@@ -23,7 +23,7 @@ both. Six files about the open folder moved up, out of the module they had tied 
 
 For the rest, the root of the app hands down what to run, so the lower module names nobody. A test
 refuses the next circle and names its shortest way round
-(`act-door/tests/structure_rules/module_cycles.rs`).
+(`source-rules/tests/structure_rules/module_cycles.rs`).
 
 ## What it saved
 

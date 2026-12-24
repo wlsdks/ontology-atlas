@@ -343,7 +343,7 @@ export function AppNavRail({
                     className={cn(
                       // Leading named explicitly: an arbitrary-length size does not bring its ramp
                       // leading.
-                      "text-[length:var(--app-nav-rail-label-size)] leading-caption transition-[color,font-weight] duration-[var(--motion-base)] ease-[var(--motion-ease)]",
+                      "text-[length:var(--app-nav-rail-label-size)] leading-caption transition-colors duration-[var(--motion-base)] ease-[var(--motion-ease)]",
                       isShownActive
                         ? "font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]"
                         : "text-[color:var(--color-text-tertiary)] group-hover:text-[color:var(--color-text-secondary)]",

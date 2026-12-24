@@ -5,7 +5,7 @@
 //! [`CountCache`] while the app runs, keyed by the text, so a recount and each week read again only
 //! what changed. The count reads files and Git and sends nothing anywhere.
 
-mod classified;
+pub(super) mod classified;
 mod concepts;
 pub(super) mod git;
 pub(super) mod kept_weeks;
@@ -15,7 +15,7 @@ mod tests;
 use std::path::{Path, PathBuf};
 
 use confined_files::{
-    DiskSource, ScanRoots, SourceFiles, SourceReadError, VaultRoot, VaultRootError,
+    DiskSource, ScanRoots, SourceFiles, SourceReadError, VaultRoot, VaultRootError, now_nanoseconds,
 };
 use tauri::{AppHandle, Manager};
 use workaround_count::attribute::{self, Attribution};
@@ -267,9 +267,22 @@ fn working_tree(
         let mut texts = Vec::new();
         let mut bytes = 0;
         for path in paths.by_ref() {
-            match disk.read_text(Path::new(&path)) {
-                Ok(text) => {
+            let name = Path::new(&path);
+            let kept = disk
+                .stamp(name)
+                .and_then(|now| cache.findings_on_disk(repo_root, &path, now));
+            if let Some(found) = kept {
+                files = files.saturating_add(1);
+                findings.extend(found.iter().cloned());
+                continue;
+            }
+            let read_at = now_nanoseconds();
+            match disk.read_stamped_text(name) {
+                Ok((text, stamp)) => {
                     bytes += text.len();
+                    if let Some(stamp) = stamp.filter(|stamp| stamp.is_settled_at(read_at)) {
+                        cache.read_on_disk(repo_root.join(name), stamp, &text);
+                    }
                     texts.push((path, text.into_owned()));
                 }
                 Err(SourceReadError::Absent) => {}
@@ -294,7 +307,7 @@ fn working_tree(
 }
 
 /// The disk below the repository's top, read only inside it and never through a hidden name.
-fn source_disk(repo_root: &Path) -> Result<DiskSource, String> {
+pub(super) fn source_disk(repo_root: &Path) -> Result<DiskSource, String> {
     let root: PathBuf = repo_root.to_path_buf();
     let source_root = ScanRoots::new(root.clone(), root.clone())
         .map_err(|error| crate::coded_error::coded("repository-unreadable", error))?

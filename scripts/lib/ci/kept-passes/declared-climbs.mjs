@@ -16,16 +16,6 @@
 const boundary = 'src-tauri/crates/confined-files';
 
 export const DECLARED_CLIMBS = {
-  'src-tauri/crates/act-door/tests/app_files_inventory.rs': {
-    why: 'holds the list of written files to the sources of every crate',
-    climbs: ['Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")'],
-    reads: ['src-tauri'],
-  },
-  'src-tauri/crates/act-door/tests/structure_rules.rs': {
-    why: 'reads the shipped sources and manifests of every crate, and the lists that only shrink',
-    climbs: ['Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")'],
-    reads: ['src-tauri'],
-  },
   [`${boundary}/src/absorbed_file.rs`]: {
     why: 'folds names and prints a relative link; it opens nothing by them',
     climbs: ['folders.pop()', 'parts.extend(from.iter().skip(shared).map(|_| "..".to_string()))'],
@@ -50,16 +40,6 @@ export const DECLARED_CLIMBS = {
       'let outside = directory.path().parent().expect("parent").join(format!( "outside-',
       'probe = probe.parent()?.to_path_buf()',
     ],
-  },
-  [`${boundary}/tests/family_boundary.rs`]: {
-    why: 'holds the register in the architecture document to the route trees and the manifests; every key holds every manifest and clippy file',
-    climbs: [
-      'Path::new(env!("CARGO_MANIFEST_DIR")) .parent() .expect("the crates folder") .to_path_buf()',
-      'crates_folder() .parent() .and_then(Path::parent) .expect("the repository root") .to_path_buf()',
-      'let folder = manifest.parent()?.strip_prefix(root).ok()?',
-    ],
-    reads: ['docs/ARCHITECTURE.md', 'src/app'],
-    notRead: ['src', 'src-tauri/crates'],
   },
   [`${boundary}/tests/path_confinement.rs`]: {
     why: 'spells paths a temporary vault refuses',
@@ -88,6 +68,31 @@ export const DECLARED_CLIMBS = {
     why: 'opens three vaults of the repository',
     climbs: ['Path::new(env!("CARGO_MANIFEST_DIR")) .join("../../..") .join(path) .canonicalize() .unwrap()'],
     reads: ['docs/ontology', 'samples/storefront', 'templates/starter-vault/ko'],
+  },
+  'src-tauri/crates/source-rules/src/lib.rs': {
+    why: 'climbs from the crate to the repository, which its tests read by their own declarations',
+    root: 'checkout',
+    climbs: ['folder.pop()'],
+  },
+  'src-tauri/crates/source-rules/tests/app_files_inventory.rs': {
+    why: 'holds the list of written files to the sources of every crate',
+    climbs: ['source_rules::checkout().join("src-tauri")'],
+    reads: ['src-tauri'],
+  },
+  'src-tauri/crates/source-rules/tests/structure_rules.rs': {
+    why: 'reads the shipped sources and manifests of every crate, and the lists that only shrink',
+    climbs: ['source_rules::checkout().join("src-tauri")'],
+    reads: ['src-tauri'],
+  },
+  'src-tauri/crates/source-rules/tests/family_boundary.rs': {
+    why: 'holds the register in the architecture document to the route trees and the manifests; every key holds every manifest and clippy file',
+    climbs: [
+      'let folder = manifest.parent()?.strip_prefix(root).ok()?',
+      'let root = source_rules::checkout()',
+      'source_rules::checkout().join("src-tauri/crates")',
+    ],
+    reads: ['docs/ARCHITECTURE.md', 'src/app'],
+    notRead: ['src', 'src-tauri/crates'],
   },
   'src-tauri/src/app_shell/app_log.rs': {
     why: 'makes the folder of the log it writes',

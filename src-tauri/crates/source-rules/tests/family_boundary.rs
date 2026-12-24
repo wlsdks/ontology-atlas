@@ -23,6 +23,12 @@
 //! 4. Every workspace crate is named for what it owns (R-NAME-1) and takes its lints from the
 //!    workspace (R-LINT-1).
 
+#![expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "the test reads the workspace and starts Cargo and Clippy on planted crates"
+)]
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -50,7 +56,7 @@ const APP: &str = "ontology-atlas";
 
 /// The family crates and the only dependencies each may have outside tests. Anything that wraps
 /// the disk or a process is absent on purpose.
-const FAMILY: [(&str, &[&str]); 42] = [
+const FAMILY: [(&str, &[&str]); 43] = [
     (
         "atlas-contract",
         &["iso-time", "serde", "serde_json", "ts-rs", "wire-shape"],
@@ -469,6 +475,8 @@ const FAMILY: [(&str, &[&str]); 42] = [
     ),
     // Changes the environment of a test program, and no shipped program links it.
     ("test-git-settings", &["ctor", "rustix", "tempfile"]),
+    // Holds the rules of this file; no program links it.
+    ("source-rules", &[]),
 ];
 
 const CANONICAL_CLIPPY: &str = include_str!("family_clippy.toml");
@@ -547,10 +555,7 @@ fn a_windows_checkout_of_the_clippy_files_and_its_report_compare_as_committed() 
 }
 
 fn crates_folder() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .expect("the crates folder")
-        .to_path_buf()
+    source_rules::checkout().join("src-tauri/crates")
 }
 
 /// `cargo metadata --no-deps` for the whole workspace: every crate, its manifest's metadata and
@@ -769,17 +774,40 @@ const PLANTED: [(&str, &str); 11] = [
 const CLEAN: &str = "use std::path::{Path, PathBuf};\nuse std::io::Write;\n\
 pub fn f(p: &Path) -> PathBuf { let mut out = Vec::new(); let _ = out.write(b\"x\"); p.join(\"a\") }\n";
 
+/// Puts the locked packages `krate` is built from in Cargo's cache, where a planted crate finds them
+/// `--offline`. This test may be a kept program, so no compiler need have run on the machine before
+/// it. Cargo only plans the build, and with nothing to download asks no network.
+fn have_packages_of(krate: &str) {
+    let output = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
+        // The stable Cargo prints its plan only when told it may use an unstable option.
+        .env("RUSTC_BOOTSTRAP", "1")
+        .args(["check", "--unit-graph", "-Z", "unstable-options"])
+        .args(["--locked", "-p", krate, "--manifest-path"])
+        .arg(crates_folder().join("../Cargo.toml"))
+        .output()
+        .expect("cargo plans");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
 /// The workspace's own XML crate version, so `--offline` finds it in every target's cache.
-fn workspace_xml_version() -> &'static str {
-    include_str!("../../raw-source-text/Cargo.toml")
+fn workspace_xml_version() -> String {
+    let manifest = crates_folder().join("raw-source-text/Cargo.toml");
+    fs::read_to_string(manifest)
+        .expect("raw-source-text's manifest")
         .lines()
         .find_map(|line| line.strip_prefix("quick-xml = \""))
         .and_then(|rest| rest.strip_suffix('"'))
         .expect("raw-source-text names its quick-xml version")
+        .to_string()
 }
 
 #[test]
 fn clippy_with_the_shared_file_refuses_every_planted_way_to_reach_the_disk() {
+    have_packages_of("raw-source-text");
     let work = tempfile::tempdir().expect("temp dir");
     let krate = work.path().join("planted");
     let source = krate.join("src");
@@ -986,6 +1014,7 @@ pub async fn f(told: &mut tokio::sync::watch::Receiver<Arc<u8>>) -> Option<Arc<u
 
 #[test]
 fn clippy_with_the_service_lines_refuses_each_way_around_the_kit() {
+    have_packages_of("actor-kit");
     let work = tempfile::tempdir().expect("temp dir");
     let krate = work.path().join("planted");
     let source = krate.join("src");
@@ -1618,16 +1647,8 @@ fn every_workspace_crate_states_its_kind_and_domain_and_every_edge_is_allowed() 
 }
 
 /// The register's first line; it also says how to write the register again.
-const REGISTER_START: &str = "<!-- register:start: written from cargo metadata and the route trees by `ATLAS_WRITE_REGISTER=1 cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary`; change a manifest or a route, never these lines -->";
+const REGISTER_START: &str = "<!-- register:start: written from cargo metadata and the route trees by `ATLAS_WRITE_REGISTER=1 cargo test --manifest-path src-tauri/Cargo.toml -p source-rules --test family_boundary`; change a manifest or a route, never these lines -->";
 const REGISTER_END: &str = "<!-- register:end -->";
-
-fn repository_root() -> PathBuf {
-    crates_folder()
-        .parent()
-        .and_then(Path::parent)
-        .expect("the repository root")
-        .to_path_buf()
-}
 
 /// The route ids (`/$locale/_app/topology`) a committed TanStack route tree declares.
 fn route_ids(tree: &str) -> Vec<String> {
@@ -1745,7 +1766,7 @@ fn register_span(document: &str) -> Option<std::ops::Range<usize>> {
 
 #[test]
 fn the_register_in_the_architecture_document_is_generated() {
-    let root = repository_root();
+    let root = source_rules::checkout();
     let path = root.join("docs/ARCHITECTURE.md");
     let document = lf_line_ends(&fs::read_to_string(&path).expect("docs/ARCHITECTURE.md"));
     let span =
@@ -1762,7 +1783,7 @@ fn the_register_in_the_architecture_document_is_generated() {
         found == expected,
         "the register in docs/ARCHITECTURE.md differs from cargo metadata and the route trees; \
          change the manifest or the route, then run ATLAS_WRITE_REGISTER=1 cargo test \
-         --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary\n\
+         --manifest-path src-tauri/Cargo.toml -p source-rules --test family_boundary\n\
          --- in the document\n{found}\n--- generated\n{expected}"
     );
 }

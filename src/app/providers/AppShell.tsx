@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import { lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
 import { rememberAppScreen } from '@/shared/lib/navigation/last-app-screen';
@@ -47,11 +47,10 @@ import { AppUpdateProvider, UpdateToast, useAppUpdateContext } from "@/features/
 import { isMapCanvasRoute, resolveActiveNavDestination, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
 import { useInstallNotice } from "@/features/acp-doctor";
 import { VaultSwitchChip } from "@/features/vault-switch";
-import { PickedCodeProjectDialog } from "@/views/first-run";
-import { NewFolderDialog } from "@/widgets/new-folder";
 import { useProjectsDoorAddress } from "@/features/project-data-source";
 import { FeatureSeats } from "./FeatureSeats";
 import { FolderGoneNotice } from "./FolderGoneNotice";
+import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { WaitingDraftNotice } from "./WaitingDraftNotice";
 import { ShellFrame, useShellSetup } from "./ShellFrame";
 import { MapNavigationOverlay } from "./MapNavigationOverlay";
@@ -69,6 +68,22 @@ import { LibraryFolderMirror, LibraryRoundsProvider } from "@/views/library";
 import { TeachFolderFollower } from "@/views/teach-ai";
 import { useForYouCount } from "@/views/for-you";
 import { screenPathOf } from "@/shared/lib/navigation/app-address";
+
+const NewFolderDialog = lazy(() => import("./asked-dialogs").then((module) => ({ default: module.NewFolderDialog })));
+const PickedCodeProjectDialog = lazy(() => import("./asked-dialogs").then((module) => ({ default: module.PickedCodeProjectDialog })));
+
+/** Stays true once `value` was: what it mounts keeps its leaving motion and its late outcome. */
+function useWasEverTrue(value: boolean): boolean {
+  const [was, setWas] = useState(value);
+  if (value && !was) setWas(true);
+  return was || value;
+}
+
+function PickedCodeProjectSeat() {
+  const { pickedCodeProject } = useLocalVault("pickedCodeProject");
+  const asked = useWasEverTrue(pickedCodeProject !== null);
+  return asked ? <SilentSuspense><PickedCodeProjectDialog /></SilentSuspense> : null;
+}
 
 export function AppShell({ children }: { children: ReactNode }) {
   useShellSetup();
@@ -99,6 +114,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
   const pathname = stripLocalePrefix(useCommittedAddress().pathname);
   /* The switcher's New opens the New steps here: a feature cannot import the widget that holds them. */
   const [newFolderOpen, setNewFolderOpen] = useState(false);
+  const newFolderAsked = useWasEverTrue(newFolderOpen);
   const openNewFolder = useCallback(() => setNewFolderOpen(true), []);
   const closeNewFolder = useCallback(() => setNewFolderOpen(false), []);
   /* A code project's new map is where its first draft is written, as the picked-code confirm goes. */
@@ -150,7 +166,11 @@ function ShellColumn({ children }: { children: ReactNode }) {
         </VaultRouteIdentityBoundary>
       </PaneNavigationContext.Provider>
     </ShellFrame>
-    <NewFolderDialog open={newFolderOpen} onClose={closeNewFolder} onCodeCreated={landOnMap} />
+    {newFolderAsked ? (
+      <SilentSuspense>
+        <NewFolderDialog open={newFolderOpen} onClose={closeNewFolder} onCodeCreated={landOnMap} />
+      </SilentSuspense>
+    ) : null}
     </FolderCrumbContext.Provider>
   );
 }
@@ -364,7 +384,7 @@ function AppNavRailSlot() {
       <ShellKeyboardSurfaces disabled={railHidden} />
       {/* Without the rail's top cell the window needs another grip. */}
       {railHidden ? <TitleBarDragStrip /> : null}
-      <PickedCodeProjectDialog />
+      <PickedCodeProjectSeat />
     </>
   );
 }
