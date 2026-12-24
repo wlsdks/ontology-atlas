@@ -19,6 +19,7 @@ confined-files = { path = "../confined-files" }
 hardened-git = { path = "../hardened-git" }
 # Which characters are letters, digits and marks, for the branch's name; already in the graph.
 icu_properties = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
+secret-text = { path = "../secret-text" }
 # The answers as the page reads them; already in the graph.
 serde = { version = "1", features = ["derive"] }
 # The kept line of a work; already in the graph.

@@ -460,6 +460,7 @@ const FAMILY: [(&str, &[&str]); 43] = [
             "hardened-git",
             "icu_properties",
             "machine-calls",
+            "secret-text",
             "serde",
             "serde_json",
             "terminal-host",

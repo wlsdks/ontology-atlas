@@ -1,7 +1,6 @@
 # No Atlas server: what stays on disk, what leaves
 
-> Auto-loaded. Layer 1: choose one Markdown folder and begin; `forbidden.md`
-> owns Layer 2. Public copy never says "local-first" (`4ec978df`).
+> Auto-loaded. `forbidden.md` owns Layer 2. Public copy never says "local-first" (`4ec978df`).
 
 ## Layer 1 promises
 
@@ -22,8 +21,8 @@
      the person removes them;
    - a line per started work (repository, worktree, branch, what the work was
      in at most 80 characters, the name if the person typed one, tool,
-     conversation id, start time) until the person takes it off the list or Git
-     no longer lists its worktree;
+     conversation ids, start time) until the person takes it off the list or its
+     folder is gone and Git no longer lists it;
    - a fix's worktree and `atlas/fix-*` branch until Discard or Remove;
    - the act log: what each press changed;
    - what `surface-exceptions.md` names.

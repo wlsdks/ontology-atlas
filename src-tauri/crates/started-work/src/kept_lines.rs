@@ -7,8 +7,8 @@ use std::path::PathBuf;
 use std::time::SystemTime;
 
 use confined_files::{
-    ProbeFolder, StoredError, StoredRecord, prune_set_aside, read_stored, remove_left_temporaries,
-    remove_stored, replace_stored,
+    ProbeFolder, StoredError, StoredRecord, prune_set_aside, read_stored, remove_copies_of,
+    remove_left_temporaries, remove_stored, replace_stored,
 };
 use serde::de::Error as _;
 use serde::{Deserialize, Serialize};
@@ -16,6 +16,8 @@ use serde_json::{Map, Value};
 use uuid::Uuid;
 
 use crate::answers::{LostLine, WhyLost};
+use crate::branch_name::short_line;
+use crate::project::is_something_at;
 
 /// A build that writes another tool, or means something else by a field, writes a larger one.
 const FORMAT: u32 = 1;
@@ -88,7 +90,9 @@ impl KeptLines {
 
     fn read(&self, first: Uuid) -> io::Result<StoredRecord<KeptLine>> {
         read_stored(&self.file(first), FORMAT_FIELD, FORMAT, |bytes| {
-            let line: KeptLine = serde_json::from_slice(bytes)?;
+            let mut line: KeptLine = serde_json::from_slice(bytes)?;
+            line.work = short_line(&line.work);
+            line.name = line.name.as_deref().map(short_line);
             let is_whole = line.tool == CLAUDE_CODE
                 && line.conversations.first() == Some(&first)
                 && line.repository.is_absolute()
@@ -161,7 +165,14 @@ impl KeptLines {
         saved
     }
 
+    pub(crate) fn has(&self, first: Uuid) -> bool {
+        is_something_at(&self.file(first))
+    }
+
+    /// With what was set aside of the line and what a write cut short left of it.
     pub(crate) fn remove(&self, first: Uuid) -> Result<(), StoredError> {
-        remove_stored(&self.file(first), self.read(first)?)
+        remove_stored(&self.file(first), self.read(first)?)?;
+        remove_copies_of(&self.file(first));
+        Ok(())
     }
 }

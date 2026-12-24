@@ -45,8 +45,6 @@ pub struct Settings {
     /// Which of these sessions are known to have begun their conversation, out of what the app has
     /// read anyway. One it does not name may have begun as well.
     pub have_begun: fn(&[Uuid]) -> Vec<Uuid>,
-    /// The text with its secrets masked, by the list Monitor masks commands and prose with.
-    pub without_secrets: fn(&str) -> String,
 }
 
 /// What a person typed and pressed Start on.
@@ -195,12 +193,11 @@ impl StartedWork {
         };
         let (project, left_out) = &*read;
         let reserved = self.held().branches_being_made(&project.shared);
-        let plain = (self.settings.without_secrets)(message);
-        let named = chosen_branch(project, &reserved, &plain, branch);
+        let named = chosen_branch(project, &reserved, message, branch);
         let shown = match (&named, branch) {
             (Ok(name), _) => name.clone(),
             (Err(_), Some(typed)) => typed.to_string(),
-            (Err(_), None) => project.free_name(&proposed(&plain), &reserved),
+            (Err(_), None) => project.free_name(&proposed(message), &reserved),
         };
         Preview::Would {
             folder: project.folder_of(&shown),
@@ -259,6 +256,8 @@ impl StartedWork {
             }
         };
         making.succeed(folder, set_up);
+        // With Git's own spelling of the folder.
+        self.keep(id);
         let way = Way {
             conversation: Conversation::First,
             sends_message: true,
@@ -310,8 +309,7 @@ impl StartedWork {
             return Err(Refusal::AlreadyStarting.into());
         }
         let reserved = held.branches_being_made(&project.shared);
-        let plain = (self.settings.without_secrets)(&message);
-        let branch = chosen_branch(&project, &reserved, &plain, ask.branch.as_deref())?;
+        let branch = chosen_branch(&project, &reserved, &message, ask.branch.as_deref())?;
         let left_before = held.find(ask.id).map_or_else(Vec::new, Task::all_left);
         let task = Task {
             id: ask.id,
@@ -321,7 +319,7 @@ impl StartedWork {
             repository: project.top.clone(),
             shared: project.shared.clone(),
             title: title_of(&message),
-            work: kept_words(&plain),
+            work: kept_words(&message),
             name: held.find(ask.id).and_then(|failed| failed.name.clone()),
             message: Some(message),
             folder: project.folder_of(&branch),
@@ -440,21 +438,21 @@ impl StartedWork {
 
     /// The folder of a task that can go on, by what Git and the disk say now.
     fn check_folder(&self, id: Uuid) -> Result<PathBuf, Refusal> {
-        let folder = {
-            let mut held = self.held();
-            let task = held.find(id).ok_or(Refusal::Unknown)?;
-            match task.phase {
-                Phase::Ready => task.folder.clone(),
-                Phase::Making => return Err(Refusal::Busy),
-                Phase::Failed { .. } => return Err(Refusal::FolderGone),
-            }
-        };
+        match self.held().find(id).ok_or(Refusal::Unknown)?.phase {
+            Phase::Ready => {}
+            Phase::Making => return Err(Refusal::Busy),
+            Phase::Failed { .. } => return Err(Refusal::FolderGone),
+        }
         match self.place_now(id)? {
-            Place::There => Ok(folder),
+            Place::There => {
+                let mut held = self.held();
+                Ok(held.find(id).ok_or(Refusal::Unknown)?.folder.clone())
+            }
             Place::Gone { .. } => Err(Refusal::FolderGone),
             Place::Moved { to } => Err(Refusal::FolderMoved { to }),
             Place::NotItsCheckout => Err(Refusal::FolderReplaced),
             Place::Unfinished => Err(Refusal::FolderUnfinished),
+            Place::Unknown => Err(Refusal::FolderUnknown),
             Place::RepositoryNotFound => Err(Refusal::NoRepository),
             Place::NotGranted => Err(Refusal::NotGranted),
         }
@@ -496,6 +494,7 @@ impl StartedWork {
     pub fn list(&self) -> Result<Vec<StartedTask>, Refusal> {
         terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
         self.bring_back();
+        self.see_what_is_kept();
         self.forget_sent_messages();
         self.look_at_folders();
         let terminals = terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
@@ -792,7 +791,6 @@ mod elsewhere_tests {
             environment: Vec::new,
             base_line: |_| None,
             have_begun: |_| Vec::new(),
-            without_secrets: str::to_string,
         };
         let work = StartedWork::new(settings, Terminals::default());
         let why = Refusal::NotSupportedHere;

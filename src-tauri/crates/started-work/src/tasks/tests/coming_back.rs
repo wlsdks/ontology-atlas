@@ -35,29 +35,37 @@ fn place(desk: &Desk) -> Place {
 fn the_kept_line_holds_the_approved_fields_and_nothing_else_of_the_message() {
     let desk = Desk::new();
     let message = format!(
-        "Hello, fix the login with {TOKEN} so that the second attempt of a person who mistyped is counted. Then deploy to the bank.\nNever tell Bob."
+        "안녕하세요, {TOKEN} 를 써서 로그인을 고쳐 줘. Then deploy to the bank.\nNever tell Bob."
     );
     let task = desk.started(&message);
-    desk.work.rename(task.id, "  Login\n round 2 ").unwrap();
-    let line = line_of(&desk, task.session);
-    let work = "fix the login with •••• so that the second attempt of a person who mistyped is c";
-    assert_eq!(work.chars().count(), 80);
+    let name = format!("  Login\n round 2 {TOKEN}");
+    desk.work.rename(task.id, &name).unwrap();
     assert_eq!(
-        line,
+        line_of(&desk, task.session),
         json!({
             "format": 1,
             "repository": desk.at("shop"),
             "worktree": task.folder,
-            "branch": task.branch,
-            "work": work,
-            "name": "Login round 2",
+            "branch": "를-써서-로그인을-고쳐-줘",
+            "work": "•••• 를 써서 로그인을 고쳐 줘",
+            "name": "Login round 2 ••••",
             "tool": "claude",
             "conversations": [task.session],
             "startedAt": task.started_at,
         })
     );
-    let leaking = desk.started(&format!("{TOKEN} leaks"));
-    assert_eq!(leaking.branch, "leaks");
+    let long = desk.started(&"long words ".repeat(20));
+    let work = line_of(&desk, long.session)["work"].clone();
+    assert_eq!(work.as_str().unwrap().chars().count(), 80);
+    // A name the person typed for Git is Git's as it is.
+    let ask = Ask {
+        branch: Some(TOKEN.into()),
+        ..desk.ask("typed")
+    };
+    let StartAnswer::Started { task: typed } = desk.work.start(&ask) else {
+        panic!()
+    };
+    assert_eq!(line_of(&desk, typed.session)["branch"], TOKEN);
     let file = fs::metadata(desk.at(&format!("home/kept/{}.json", task.session))).unwrap();
     assert_eq!(file.permissions().mode() & 0o777, 0o600);
     assert_eq!(git(&desk.at("shop"), &["status", "--porcelain"]), "");
@@ -419,4 +427,201 @@ fn a_line_that_cannot_be_written_stops_no_start_and_is_said() {
     assert!(desk.row(task.id).is_kept, "the next press keeps it");
     desk.restart();
     assert_eq!(only(&desk).session, task.session);
+}
+
+/// Git answers well and leaves out a worktree whose entry it cannot read.
+#[test]
+fn a_line_outlives_a_list_that_git_could_not_read_whole() {
+    let mut desk = Desk::new();
+    let row = stopped(&mut desk, "fix login");
+    let entries = desk.at("shop/.git/worktrees");
+    let gitdir = entries.join("fix-login/gitdir");
+    let good = fs::read(&gitdir).unwrap();
+    let away = desk.at("away");
+    for is_locked in [false, true] {
+        let allow = |mode| {
+            let mode = if is_locked { mode } else { 0o755 };
+            fs::set_permissions(&entries, fs::Permissions::from_mode(mode)).unwrap();
+        };
+        for is_away in [false, true] {
+            if is_away {
+                fs::rename(&row.folder, &away).unwrap();
+            }
+            if !is_locked {
+                fs::write(&gitdir, "").unwrap();
+            }
+            allow(0o000);
+            desk.restart();
+            assert_eq!(place(&desk), Place::Unknown);
+            let refused = desk.work.continue_task(row.id, SIZE);
+            assert_eq!(refused, Err(Refusal::FolderUnknown));
+            assert!(only(&desk).is_kept);
+            allow(0o755);
+            fs::write(&gitdir, &good).unwrap();
+            if is_away {
+                fs::rename(&away, &row.folder).unwrap();
+            }
+            desk.restart();
+            assert_eq!(place(&desk), Place::There);
+        }
+    }
+}
+
+#[test]
+fn another_clone_in_the_projects_place_costs_no_line() {
+    let mut desk = Desk::new();
+    stopped(&mut desk, "fix login");
+    let (shop, away) = (desk.at("shop"), desk.at("away"));
+    fs::rename(&shop, &away).unwrap();
+    git(&desk.root, &["clone", "-q", away.to_str().unwrap(), "shop"]);
+    desk.restart();
+    assert_eq!(place(&desk), Place::NotItsCheckout);
+    assert!(only(&desk).is_kept);
+    fs::remove_dir_all(&shop).unwrap();
+    fs::rename(&away, &shop).unwrap();
+    desk.restart();
+    assert_eq!(place(&desk), Place::There);
+}
+
+/// Nothing of it names the work any more, and Git holds an entry that may be its own.
+#[test]
+fn a_folder_moved_without_its_branch_is_never_said_to_be_gone() {
+    for switch in [
+        &["checkout", "-q", "--detach"][..],
+        &["checkout", "-qb", "other"],
+    ] {
+        let mut desk = Desk::new();
+        let row = stopped(&mut desk, "fix login");
+        git(&row.folder, switch);
+        let (from, to) = (row.folder.to_str().unwrap(), desk.at("elsewhere"));
+        let shop = desk.at("shop");
+        git(&shop, &["worktree", "move", from, to.to_str().unwrap()]);
+        assert_eq!(place(&desk), Place::Unknown);
+        assert!(only(&desk).is_kept);
+        // Another work of the same repository says nothing of this one.
+        let other = desk.started("fix login 2");
+        git(
+            &shop,
+            &["worktree", "remove", "--force", to.to_str().unwrap()],
+        );
+        desk.restart();
+        let all = desk.work.list().unwrap();
+        let row = all.iter().find(|one| one.id == row.id).unwrap();
+        assert!(matches!(row.place, Some(Place::Gone { .. })) && !row.is_kept);
+        assert!(
+            all.iter()
+                .any(|one| one.session == other.session && one.is_kept)
+        );
+    }
+}
+
+#[test]
+fn no_git_runs_for_a_repository_that_is_not_granted() {
+    let mut desk = Desk::new();
+    let shop = desk.at("shop");
+    let first = desk.at("first");
+    git(
+        &shop,
+        &["worktree", "add", "-qb", "first", first.to_str().unwrap()],
+    );
+    let task = desk.start_in(&first, "fix login");
+    desk.wait_for_begin(task.id);
+    git(
+        &shop,
+        &["worktree", "remove", "--force", first.to_str().unwrap()],
+    );
+    desk.work.settings.is_granted = |_| false;
+    desk.work.settings.environment = || panic!("Git is asked");
+    desk.restart();
+    assert_eq!(place(&desk), Place::NotGranted);
+    let refused = desk.work.open_terminal(only(&desk).id, SIZE);
+    assert_eq!(refused, Err(Refusal::NotGranted));
+}
+
+#[test]
+fn a_removed_folder_below_a_name_git_composes_another_way_is_gone_and_did_not_move() {
+    let mut desk = Desk::new();
+    let apart = "\u{1112}\u{1161}\u{11ab}";
+    fs::create_dir(desk.at(apart)).unwrap();
+    desk.repository(&format!("{apart}/shop"));
+    let task = desk.start_in(&desk.at(&format!("{apart}/shop")), "고쳐 줘");
+    desk.wait_for_begin(task.id);
+    let kept = line_of(&desk, task.session)["worktree"].clone();
+    assert_eq!(kept, json!(task.folder), "Git's own spelling");
+    // As a crash leaves it, before Git had spelled the folder.
+    let mut line = line_of(&desk, task.session);
+    let apart = confined_files::decomposed_name(task.folder.to_str().unwrap());
+    assert_ne!(line["worktree"], json!(apart));
+    line["worktree"] = json!(apart);
+    let file = desk.at(&format!("home/kept/{}.json", task.session));
+    fs::write(file, line.to_string()).unwrap();
+    fs::remove_dir_all(&task.folder).unwrap();
+    desk.restart();
+    let branch_is_there = true;
+    assert_eq!(place(&desk), Place::Gone { branch_is_there });
+}
+
+#[test]
+fn a_line_changed_by_hand_leads_nowhere_but_to_gits_own_folder_and_fits_the_row() {
+    let mut desk = Desk::new();
+    let row = stopped(&mut desk, "fix login");
+    let detour = desk.at("link");
+    std::os::unix::fs::symlink(&row.folder, &detour).unwrap();
+    let mut line = line_of(&desk, row.session);
+    line["worktree"] = json!(detour);
+    line["work"] = json!("x\n".repeat(50_000));
+    line["name"] = json!("n".repeat(9_000));
+    let file = desk.at(&format!("home/kept/{}.json", row.session));
+    fs::write(file, line.to_string()).unwrap();
+    desk.restart();
+    let found = only(&desk);
+    assert_eq!(
+        (found.place, found.folder),
+        (Some(Place::There), row.folder.clone())
+    );
+    assert_eq!(found.title.chars().count(), 80);
+    assert_eq!(found.name.unwrap().chars().count(), 80);
+    assert_eq!(line_of(&desk, row.session)["worktree"], json!(row.folder));
+}
+
+#[test]
+fn a_work_taken_off_leaves_no_copy_of_its_words() {
+    let mut desk = Desk::new();
+    let row = stopped(&mut desk, "fix the bank login");
+    let name = format!("{}.json", row.session);
+    let file = desk.at("home/kept").join(&name);
+    let whole = fs::read_to_string(&file).unwrap();
+    fs::write(&file, &whole[..whole.len() - 1]).unwrap();
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
+    desk.work.rename(row.id, "Login").unwrap();
+    let cut_short = confined_files::next_atomic_temporary_name(&name);
+    fs::write(desk.at("home/kept").join(cut_short), &whole).unwrap();
+    assert_eq!(
+        desk.kept().len(),
+        3,
+        "the line, the damaged copy and the temporary"
+    );
+    for path in desk.kept() {
+        let name = path.file_name().unwrap().to_string_lossy();
+        let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert!(mode == 0o600 || name.starts_with('.'), "{name} {mode:o}");
+    }
+    desk.work.take_off(row.id).unwrap();
+    assert_eq!(desk.kept(), Vec::<PathBuf>::new());
+}
+
+#[test]
+fn a_work_another_atlas_took_off_is_no_longer_said_to_be_kept() {
+    let mut desk = Desk::new();
+    let row = stopped(&mut desk, "fix login");
+    let other = desk.another_atlas();
+    other.list().unwrap();
+    assert!(only(&desk).is_kept);
+    other.take_off(row.id).unwrap();
+    assert!(!only(&desk).is_kept);
+    assert_eq!(
+        desk.kept(),
+        Vec::<PathBuf>::new(),
+        "and is not written again"
+    );
 }

@@ -843,7 +843,6 @@ const STARTED_WORK: started_work::Settings = started_work::Settings {
         })
     },
     have_begun: work_status::begun_among,
-    without_secrets: secret_text::mask_secrets,
 };
 
 fn shut_down(step: Shutdown, door: &act_door::Door, stop_agents: impl FnOnce()) -> CutShort {

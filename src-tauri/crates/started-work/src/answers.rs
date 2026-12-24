@@ -92,6 +92,8 @@ pub enum Refusal {
     FolderReplaced,
     /// Git never finished the folder, as Atlas or the computer ended meanwhile.
     FolderUnfinished,
+    /// See [`Place::Unknown`].
+    FolderUnknown,
     /// The kept line of the work could not be removed, so the work stays listed.
     LineStays {
         reason: String,
@@ -243,6 +245,9 @@ pub enum Place {
     NotItsCheckout,
     /// Git was cut off while it wrote the files.
     Unfinished,
+    /// Nothing is known for certain: Git's list could not be read whole, or holds a worktree without the
+    /// branch that may be this one.
+    Unknown,
     /// The repository is not where it was, or cannot be read: moved, removed, or on a disk that is
     /// not there.
     RepositoryNotFound,

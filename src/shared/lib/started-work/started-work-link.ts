@@ -41,10 +41,11 @@ export type StartedWorkRefusal =
   | { is: 'terminalsRun' }
   /** Git lists no such folder any more. */
   | { is: 'folderGone' }
-  /** See `FolderPlace`: `moved`, `notItsCheckout`, `unfinished`. */
+  /** See `FolderPlace`: `moved`, `notItsCheckout`, `unfinished`, `unknown`. */
   | { is: 'folderMoved'; to: string }
   | { is: 'folderReplaced' }
   | { is: 'folderUnfinished' }
+  | { is: 'folderUnknown' }
   /** The kept line of the work could not be removed, so the work stays listed. */
   | { is: 'lineStays'; reason: string }
   /** The system started no terminal; `reason` is its own, in English. */
@@ -109,6 +110,8 @@ export type FolderPlace =
   | { is: 'notItsCheckout' }
   /** Atlas or the computer ended while Git wrote the files. */
   | { is: 'unfinished' }
+  /** Git's list could not be read whole, or holds a worktree that may be this one. Never say it is gone. */
+  | { is: 'unknown' }
   /** The repository was moved or removed, or its disk is not there. Nothing is known of the folder. */
   | { is: 'repositoryNotFound' }
   /** The person took the repository off Atlas's folders, so nothing is asked about it. */
@@ -131,7 +134,7 @@ export interface StartedTask {
   repository: string;
   /** The first line of what was typed; after a restart its first sentence, 80 characters at most, secrets masked. */
   title: string;
-  /** The name the person gave the work. */
+  /** The name the person gave the work, secrets masked. */
   name: string | null;
   branch: string;
   /** Spelled as `git worktree list` gives it, so it equals Monitor's path of the same worktree. */

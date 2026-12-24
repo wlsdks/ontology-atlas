@@ -59,9 +59,8 @@ const SETTINGS: Settings = Settings {
     environment: || std::env::vars_os().collect(),
     base_line,
     have_begun: |_| Vec::new(),
-    without_secrets: |text| text.replace(TOKEN, "••••"),
 };
-const TOKEN: &str = "sk-live-0123456789abcdef";
+const TOKEN: &str = "ghp_0123456789abcdefghijABCDEFGHIJ012345";
 
 /// A repository `shop` with one commit, a home with the stand-in, and the work started in it.
 struct Desk {

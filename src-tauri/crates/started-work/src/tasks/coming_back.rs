@@ -5,8 +5,9 @@ use super::{
     Task, Uuid,
 };
 use crate::answers::{LostLine, OtherConversation, Place, Refusal};
-use crate::branch_name::{MOST_KEPT, in_one_line};
+use crate::branch_name::{MOST_KEPT, in_one_line, short_line};
 use crate::kept_lines::{KeptLine, KeptLines};
+use crate::masked_words::without_secrets;
 use crate::place::{Glance, Look};
 use crate::terminals;
 
@@ -92,6 +93,15 @@ impl StartedWork {
         }
     }
 
+    /// Another Atlas may have taken a work off the list meanwhile.
+    pub(super) fn see_what_is_kept(&self) {
+        let lines = self.lines();
+        let Some(store) = lines.as_ref() else { return };
+        for task in &mut self.held().tasks {
+            task.is_kept = task.is_kept && store.has(task.session);
+        }
+    }
+
     /// Removes the line of a work that is not to come back. The row of this run stays.
     pub(super) fn forget_line(&self, id: Uuid) {
         let lines = self.lines();
@@ -108,14 +118,15 @@ impl StartedWork {
 
     /// Gives the work a name; an empty one takes it away.
     pub fn rename(&self, id: Uuid, name: &str) -> Result<(), Refusal> {
-        let name = in_one_line(name);
-        let count = name.chars().count();
+        let typed = in_one_line(name);
+        let count = typed.chars().count();
         if count > MOST_KEPT {
             return Err(Refusal::TooLong {
                 most: MOST_KEPT,
                 count,
             });
         }
+        let name = short_line(&without_secrets(&typed));
         let is_making = {
             let mut held = self.held();
             let task = held.find(id).ok_or(Refusal::Unknown)?;
@@ -200,15 +211,22 @@ impl StartedWork {
 
     fn look_at(&self, look: &mut Look<'_>, asked: &Asked, glance: Glance) -> Place {
         let seen = look.at(&asked.repository, &asked.folder, &asked.branch);
+        let mut is_spelled_anew = false;
         if let Some(task) = self.held().find(asked.id) {
             task.looked = Some(Looked {
                 place: seen.place.clone(),
                 glance,
                 at: Instant::now(),
             });
+            if let Some(own) = seen.own_path {
+                is_spelled_anew = task.is_kept && task.folder != own;
+                task.folder = own;
+            }
         }
-        if !seen.is_listed {
+        if seen.is_over {
             self.forget_line(asked.id);
+        } else if is_spelled_anew {
+            self.keep(asked.id);
         }
         seen.place
     }

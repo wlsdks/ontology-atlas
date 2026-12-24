@@ -373,5 +373,8 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
 - 2026-12-25: No, then Continue, offers the words and sends nothing. Claude Code leaves with status 1 after a No and also at a
   broken settings file while its conversation exists, so that status proves nothing. Only where no agent was started does
   Continue still send the message by itself.
-- 2026-12-25: slice 3, the Rust side. A work's line goes when Git says it no longer lists the worktree, and stays while the
-  repository cannot be read. A work may have two conversations, and its line holds both.
+- 2026-12-25: slice 3, the Rust side. A work may have two conversations, and its line holds both. Git leaves a worktree out of
+  its list without a word when it cannot read the entry, so a line goes by itself only when that list is whole, has no such
+  worktree, and nothing stands at the folder.
+- 2026-12-25: masking keeps fewer words when in doubt. After a word like password or token the next word goes, a secret or
+  not, and after a mask no word stays that may be the end of the secret. A name the person types is masked the same way.
