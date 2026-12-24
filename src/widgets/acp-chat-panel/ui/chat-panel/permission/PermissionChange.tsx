@@ -20,9 +20,10 @@ export function PermissionChange({ edit: { changes, saysMore }, namedAbove }: { 
     {changes.map((change, index) => (
       <div key={index} data-testid="acp-permission-change" className="mt-1 grid gap-1">
         {change.path !== null && change.path !== namedAbove ? <p className="break-all font-mono text-label leading-label text-[color:var(--color-text-primary)]">{spelledOut(change.path)}</p> : null}
-        {change.isWholeFile ? <p className={NOTE}>{t(change.before === null ? 'changeWholeFile' : 'changeWholeFileAgainst')}</p> : null}
+        {change.isWholeFile && change.after === '' ? <p className={WARNING}>{t('changeEmptiesFile')}</p>
+          : change.isWholeFile ? <p className={NOTE}>{t(change.before === null ? 'changeWholeFile' : 'changeWholeFileAgainst')}</p> : null}
         {change.isEverywhere ? <p className={NOTE}>{t('changeEverywhere')}</p> : null}
-        <DrawnChange change={change} labels={labels} sameText={t('changeSameText')} />
+        {change.before === null && change.after === '' ? null : <DrawnChange change={change} labels={labels} sameText={t('changeSameText')} />}
       </div>
     ))}
     {changes.length === 0 || saysMore ? (

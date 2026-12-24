@@ -1187,6 +1187,12 @@ describe('what an edit would change', () => {
     expect(screen.getByTestId('acp-permission-change-untold')).toHaveTextContent(KO.changeUntold);
   });
 
+  it('says an empty write empties the file, never that nothing changes', () => {
+    edit({ rawInput: { file_path, content: '' } });
+    expect(screen.getByText(KO.changeEmptiesFile)).toBeInTheDocument();
+    expect(screen.queryByText(KO.changeSameText)).toBeNull();
+  });
+
   it.each([
     ['every place is replaced', { rawInput: { file_path, old_string: 'a', new_string: 'b', replace_all: true } }, KO.changeEverywhere],
     ['only line breaks change', { rawInput: { file_path, old_string: 'a\r\n', new_string: 'a\n' } }, KO.changeSameText],
