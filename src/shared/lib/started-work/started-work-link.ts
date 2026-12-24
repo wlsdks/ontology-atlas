@@ -18,16 +18,20 @@ export type StartedWorkRefusal =
   | { is: 'notGranted' }
   /** The folder is in no repository, or Git did not answer about it. */
   | { is: 'noRepository' }
+  /** Its `.git` names a repository that does not know this folder as a checkout of its own. */
+  | { is: 'notItsCheckout' }
+  /** The new folder would lie in the checkout of `repository`, which does not ignore it. */
+  | { is: 'insideAnother'; repository: string }
   | { is: 'noCommit' }
   /** `free` is a name like it that is free. */
   | { is: 'nameTaken'; free: string }
   /** Git takes no branch of this name. */
   | { is: 'nameInvalid' }
   | { is: 'tooLong'; most: number; count: number }
-  /** The same words are being started in the same repository: a second press. */
+  /** Another box is starting the same words in the same repository. */
   | { is: 'alreadyStarting' }
   | { is: 'tooManyTerminals'; most: number }
-  /** No task of this run of Atlas has this id. */
+  /** No task of this run of Atlas has this id any more. */
   | { is: 'unknown' }
   /** Its folder or its agent is being started. */
   | { is: 'busy' }
@@ -39,6 +43,8 @@ export type StartedWorkRefusal =
   | { is: 'folderGone' }
   /** The system started no terminal; `reason` is its own, in English. */
   | { is: 'noTerminal'; reason: string }
+  /** The person ended the task before its agent opened. */
+  | { is: 'ended' }
   | { is: 'quitting' };
 
 /** `problem` is why Start would refuse this text or this name; the rest is shown all the same. */
@@ -83,8 +89,14 @@ export interface TaskTerminal {
   agent: TaskAgent | null;
 }
 
+/** `stopped`: by the person's End. */
+export type SetUpEnd = 'failed' | 'timedOut' | 'stopped';
+
 export interface StartedTask {
+  /** The id its box was opened with. */
   id: string;
+  /** The id of its Claude Code session. Continue may give it a new one. */
+  session: string;
   /** The top of the repository it was started in. */
   repository: string;
   /** The first line of what was typed. */
@@ -98,16 +110,18 @@ export interface StartedTask {
   phase:
     | { is: 'making' }
     | { is: 'ready' }
-    /** The start failed and this is still on the disk. */
-    | { is: 'failed'; left: LeftBehind };
+    /** Git made no folder. `said` is the end of what it printed. The row stays until it is taken off or started again. */
+    | { is: 'failed'; ended: SetUpEnd; said: string[]; left: LeftBehind };
   /** The repository's own set-up did not end well, with its last lines; the folder is good. */
-  setUp: { ended: 'failed' | 'timedOut'; said: string[] } | null;
+  setUp: { ended: SetUpEnd; said: string[] } | null;
   /** In the order they were opened. A plain shell that ended is gone; an agent's terminal stays, with what it last showed. */
   terminals: TaskTerminal[];
   /** Whether Continue would start an agent now. */
   canContinue: boolean;
   /** Whether the first message is still held, to be sent if no conversation began yet. */
   holdsMessage: boolean;
+  /** The whole message of a failed start, to fill the box again; null in every other phase. */
+  unsent: string | null;
 }
 
 export type StartAnswer =
@@ -117,11 +131,19 @@ export type StartAnswer =
   | {
       is: 'withoutAgent';
       task: StartedTask;
-      why: { is: 'tooManyTerminals'; most: number } | { is: 'noTerminal'; reason: string };
+      why: { is: 'tooManyTerminals'; most: number } | { is: 'noTerminal'; reason: string } | { is: 'ended' };
     }
+  /** This box was started before, as `task`, which may still be in the making. Nothing new was made. */
+  | { is: 'alreadyStarted'; task: StartedTask }
   | { is: 'refused'; why: StartedWorkRefusal }
-  /** Git made no folder. `said` is the end of what it printed. */
-  | { is: 'failed'; said: string[]; timedOut: boolean; left: LeftBehind };
+  /** The phase of `task` says why, and its row stays. */
+  | { is: 'failed'; task: StartedTask };
+
+export type EndAnswer =
+  /** `stillRun` counts the programs that run on; null when the system did not say. */
+  | { is: 'over'; stillRun: number | null }
+  /** Its start is being broken off and its agent will not open; the list says when it is over. */
+  | { is: 'stopping' };
 
 export type Told<T> = { is: 'done'; value: T } | { is: 'refused'; why: StartedWorkRefusal };
 
@@ -145,15 +167,22 @@ export interface StartRequest {
 export interface StartedWorkLink {
   /** Writes nothing, and is quick enough to ask at every pause in typing. */
   preview(request: StartRequest): Promise<StartPreview>;
-  /** Answers after the repository's own set-up, two minutes at most; `list` holds a row meanwhile. */
-  start(request: StartRequest, size: TerminalSize): Promise<StartAnswer>;
+  /**
+   * Answers after the repository's own set-up, two minutes at most; `list` holds a row meanwhile.
+   * `box` is a UUID made when the box opens and kept for every press in it: it starts one task, and
+   * starts again only what failed. Starting a failed row again takes its id.
+   */
+  start(box: string, request: StartRequest, size: TerminalSize): Promise<StartAnswer>;
   list(): Promise<Told<StartedTask[]>>;
   /** Claude Code in a new terminal: its conversation, or the first message where none began. The terminal's id. */
   continueTask(task: string, size: TerminalSize): Promise<Told<string>>;
   /** The person's own shell in the task's folder. The terminal's id. */
   openTerminal(task: string, size: TerminalSize): Promise<Told<string>>;
-  /** Ends its terminals and keeps folder and branch. How many programs still run; null when the system did not say. */
-  end(task: string): Promise<Told<number | null>>;
+  /**
+   * Ends its terminals and keeps folder and branch. While it is being started that breaks off: what
+   * Git has not finished is cleared and the row fails; a finished folder stays, without an agent.
+   */
+  end(task: string): Promise<Told<EndAnswer>>;
   /** Forgets the task and its message; folder and branch stay. There is no way to put it back. */
   takeOff(task: string): Promise<Told<null>>;
 }
