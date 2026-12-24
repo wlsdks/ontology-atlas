@@ -5,9 +5,10 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * Rust answers every name search of the open folder (`src-tauri/crates/name-match`). The WebView
- * keeps one copy of the Hangul rule for two callers that are not folder-sized and must answer in the
- * frame that draws: the mark inside a row already listed, and the fixed list of settings. Any other
- * importer would be a second ranker beside Rust's, and a deleted matcher coming back would be one too.
+ * keeps one copy of the Hangul rule for three callers that are not folder-sized and must answer in the
+ * frame that draws: the mark inside a row already listed, the fixed list of settings, and the fixed
+ * list of the app's own screens. Any other importer would be a second ranker beside Rust's, and a
+ * deleted matcher coming back would be one too.
  */
 
 const repoRoot = join(import.meta.dirname, '..', '..', '..', '..');
@@ -16,6 +17,7 @@ const sourceRoot = join(repoRoot, 'src');
 const HANGUL_RULE_READERS = new Set([
   'src/shared/lib/search-match/highlight-match.ts',
   'src/widgets/app-settings-menu/model/settings-search.ts',
+  'src/widgets/global-search/lib/screen-matches.ts',
 ]);
 
 const DELETED_MATCHERS = [
@@ -38,7 +40,7 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe('name matching stays in Rust', () => {
-  it('lets only the row mark and the settings search read the Hangul rule', () => {
+  it('lets only the row mark, the settings search and the screen search read the Hangul rule', () => {
     const readers = sourceFiles(sourceRoot)
       .filter((path) => IMPORTS_HANGUL_RULE.test(readFileSync(path, 'utf8')))
       .map((path) => relative(repoRoot, path).split('\\').join('/'));
