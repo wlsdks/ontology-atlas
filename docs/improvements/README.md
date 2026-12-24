@@ -76,8 +76,8 @@ when they do, `pnpm conflicts:resolve` writes the list again.
 
 From 2026-12-22 the code moves to a new structure, one small step at a time. A step is called a slice,
 and [the plan](../architecture/migration.md) numbers them. Read in this order, the files tell it as one
-story. A file says how things stood on the day it was written. This sentence is the current one: on
-2026-12-24 pull request #5112, which contains the closed #5032, #5056 and #5075, is not merged yet.
+story. A file says how things stood on the day it was written. This sentence is the current one:
+pull request #5112, which contains the closed #5032, #5056 and #5075, was merged on 2026-12-24.
 
 **Why.** Atlas is to gain a great many small features, built by agents side by side, and to drop some
 again. The structure is for that, not for speed. Its parts were tried in small models first
