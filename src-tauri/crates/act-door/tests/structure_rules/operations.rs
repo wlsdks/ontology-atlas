@@ -10,7 +10,12 @@ use crate::shipped_source::{Module, listed_operations};
 use crate::words;
 
 /// Each kind of operation with the word its line starts with.
-const KINDS: [(&str, &str); 3] = [("Query", "query"), ("Fetch", "fetch"), ("Cue", "cue")];
+const KINDS: [(&str, &str); 4] = [
+    ("Query", "query"),
+    ("Fetch", "fetch"),
+    ("Cue", "cue"),
+    ("Act", "act"),
+];
 /// A generic type that is an operation of its kind for each file it names: `type X = RecordOf<…>;`.
 const KINDS_OF_MANY: [(&str, &str); 1] = [("RecordOf", "fetch")];
 /// What a file that is answered at once does not name: each can wait, and a cue changes none of them.
