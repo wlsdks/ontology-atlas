@@ -18,10 +18,10 @@ describe("useLocalStorageBoolean", () => {
   it("reads a stored false value without a mount-time state effect", () => {
     window.localStorage.setItem("test:boolean", "0");
 
-    const { result } = renderHook(() =>
-      useLocalStorageBoolean("test:boolean", true),
-    );
+    // `renderHook` runs effects before it returns, so only a list of every render shows a wrong first one.
+    const rendered: boolean[] = [];
+    renderHook(() => rendered.push(useLocalStorageBoolean("test:boolean", true)));
 
-    expect(result.current).toBe(false);
+    expect(new Set(rendered)).toEqual(new Set([false]));
   });
 });

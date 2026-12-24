@@ -170,9 +170,11 @@ describe("useDestinationShortcuts", () => {
     modal.setAttribute("aria-modal", "true");
     modal.getClientRects = (() => [{}] as unknown as DOMRectList) as typeof modal.getClientRects;
     document.body.append(modal);
-    // Plain typing inside a modal — a hint for every keystroke would be noise.
-    for (const key of ["a", "b", "c", "z"]) press(key);
+    // A word typed inside a modal can hold the leader: a hint for the letter after it would be noise.
+    for (const key of ["g", "z"]) press(key);
     expect(onBlockedByOverlay, "spoke although no destination was named").not.toHaveBeenCalled();
+    for (const key of ["g", "p"]) press(key);
+    expect(onBlockedByOverlay, "the leader was heard").toHaveBeenCalledTimes(1);
   });
 
   /**

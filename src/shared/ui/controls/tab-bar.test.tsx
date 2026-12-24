@@ -195,7 +195,7 @@ describe('TabBar', () => {
     expect(list).toHaveAttribute('aria-orientation', 'horizontal');
     expect(screen.getAllByRole('tab')).toHaveLength(3);
     const thumb = list.querySelector('[data-selection-indicator]');
-    if (thumb) expect(thumb).toHaveAttribute('data-selection-indicator', 'surface-x');
+    expect(thumb).toHaveAttribute('data-selection-indicator', 'surface-x');
     expect(screen.getByRole('tab', { name: /관계/ }).className).not.toMatch(/border-b-/);
   });
 

@@ -13,10 +13,10 @@ import { describe, expect, it } from 'vitest';
 const repoRoot = join(import.meta.dirname, '..', '..', '..', '..');
 const sourceRoot = join(repoRoot, 'src');
 
-const HANGUL_RULE_READERS = new Set([
+const HANGUL_RULE_READERS = [
   'src/shared/lib/search-match/highlight-match.ts',
   'src/widgets/app-settings-menu/model/settings-search.ts',
-]);
+];
 
 const DELETED_MATCHERS = [
   'src/widgets/global-search/lib/match.ts',
@@ -26,8 +26,8 @@ const DELETED_MATCHERS = [
   'src/widgets/docs-vault/lib/tree-query.ts',
 ];
 
-/** An import or re-export of the Hangul rule, by alias or relative path. */
-const IMPORTS_HANGUL_RULE = /\bfrom\s+['"](?:@\/shared\/lib\/search-match\/|\.{1,2}\/(?:[\w-]+\/)*)hangul-match['"]/;
+/** An import, a dynamic `import()` or a re-export of the Hangul rule, by alias or relative path. */
+const IMPORTS_HANGUL_RULE = /\b(?:from\s+|import\s*\(\s*)['"](?:@\/shared\/lib\/search-match\/|\.{1,2}\/(?:[\w-]+\/)*)hangul-match['"]/;
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -42,7 +42,7 @@ describe('name matching stays in Rust', () => {
     const readers = sourceFiles(sourceRoot)
       .filter((path) => IMPORTS_HANGUL_RULE.test(readFileSync(path, 'utf8')))
       .map((path) => relative(repoRoot, path).split('\\').join('/'));
-    expect(readers.filter((path) => !HANGUL_RULE_READERS.has(path))).toEqual([]);
+    expect(readers.sort()).toEqual(HANGUL_RULE_READERS);
   });
 
   it('never brings a deleted TypeScript matcher back', () => {
