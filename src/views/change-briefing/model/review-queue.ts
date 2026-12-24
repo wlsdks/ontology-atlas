@@ -41,7 +41,9 @@ export function citedCount(code: CitedCode | undefined): CitedCount | null {
 
 const changedShare = ({ total, changed, added }: CitedCount) => (changed + added) / total;
 
-/** The questions of the list in the order they are asked: the least to read first in each heap. O(rows log rows). */
+const newFirst = (one: Question, other: Question) => Number(other.row.isNew ?? false) - Number(one.row.isNew ?? false);
+
+/** The questions of the list in the order they are asked: what the last check found new, then the least to read, in each heap. O(rows log rows). */
 export function reviewHeaps(triage: RecheckTriage, cited: CitedByDocument): Heap[] {
   const heaps = new Map<HeapName, { question: Question; share: number }[]>(HEAP_ORDER.map((name) => [name, []]));
   for (const { tier, groups } of [triage.first, triage.tidy]) {
@@ -54,7 +56,7 @@ export function reviewHeaps(triage: RecheckTriage, cited: CitedByDocument): Heap
   return HEAP_ORDER.flatMap((name) => {
     const asked = heaps.get(name)!;
     if (asked.length === 0) return [];
-    return [{ name, questions: asked.sort((one, other) => one.share - other.share).map(({ question }) => question) }];
+    return [{ name, questions: asked.sort((one, other) => newFirst(one.question, other.question) || one.share - other.share).map(({ question }) => question) }];
   });
 }
 
@@ -64,6 +66,11 @@ function heapOf(row: RecheckRow, onlyTidied: boolean, count: CitedCount | null):
   if (onlyTidied) return 'tidy';
   if (count === null) return 'other';
   return changedShare(count) <= SMALL_CHANGE_SHARE ? 'small' : 'large';
+}
+
+/** The question a visit opens on: one the last check found new, whichever heap it is in, else the first. O(questions). */
+export function openingQuestion(listed: readonly Question[]): Question | undefined {
+  return listed.find(({ row }) => row.isNew && row.checkedOn === undefined) ?? listed[0];
 }
 
 /** Whether the question `key` left the list, or stays on it with a check it did not have. O(questions). */

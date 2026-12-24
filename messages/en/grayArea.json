@@ -181,5 +181,6 @@
   "copyAnswer": "Copy code",
   "anAgent": "The agent",
   "noDefinition": "The first paragraph of {name} does not describe it.",
-  "runWaits": "It is waiting for a permission. Open the conversation to answer."
+  "runWaits": "It is waiting for a permission. Open the conversation to answer.",
+  "runHeld": "Another conversation in this folder is not finished, so this question waits. Open the conversation to see why."
 }

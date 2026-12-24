@@ -105,6 +105,8 @@ pub trait Processes {
     /// The parent of `pid`, when that is a `login` this person started. It runs as root, so
     /// [`own`](Self::own) leaves it out, and a shell's terminal is known only across it.
     fn login_parent(&self, pid: u32) -> Option<u32>;
+    /// Whether `pid` started a session of its own (`setsid`). False where nothing is listed.
+    fn leads_session(&self, pid: u32) -> bool;
     /// Whether `process` still has its number: it runs, or it ended and its parent has not waited
     /// for it yet, so the parent does not count its time.
     fn is_there(&self, process: ProcessKey) -> bool;
@@ -145,6 +147,10 @@ impl Processes for KernelProcesses {
 
     fn login_parent(&self, pid: u32) -> Option<u32> {
         system::login_parent(pid)
+    }
+
+    fn leads_session(&self, pid: u32) -> bool {
+        system::leads_session(pid)
     }
 
     fn is_there(&self, process: ProcessKey) -> bool {

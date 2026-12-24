@@ -70,8 +70,10 @@ export function keepRefusalOf(t: ImproveT, error: HarnessImproveWriteError | nul
       return t('error.changedSince', { file });
     case 'managed':
       return t('managed.body');
+    case 'noMemoryFolder':
+      return t('error.noMemoryFolder');
     default:
-      return t('error.writeFailed', { file, reason: t('reason.unreadable') });
+      return t('error.writeFailed', { file });
   }
 }
 

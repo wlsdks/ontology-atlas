@@ -30,6 +30,7 @@
   "stoppedFor": "已停 {age}",
   "stoppedForAtLeast": "已停超过 {age}",
   "stoppedJustSeen": "刚看到它停下",
+  "stoppedJustNow": "刚刚停下",
   "ageAtLeast": "超过 {age}",
   "ask": {
     "execute": "{agent} 想运行一条命令",
@@ -113,6 +114,8 @@
   "blocked": {
     "working": "智能体完成后即可发送。你写的内容会保留。",
     "stopped": "请先回答停下的智能体。你写的内容会保留。",
+    "running": "{known, select, yes {“{screen}”页面的对话启动的命令仍在运行。} other {另一个对话启动的命令仍在运行。}}命令结束或你按“停止”后即可发送。你写的内容会保留。",
+    "perhaps": "{known, select, yes {无法判断“{screen}”页面的对话启动的命令是否仍在运行。} other {无法判断另一个对话启动的命令是否仍在运行。}}按“停止”后即可发送，仍在运行的命令也会随之停止。你写的内容会保留。",
     "noAgent": "没有可以写入回答的智能体。连接后回来，你写的内容仍会保留。",
     "unread": "无法读取文档，因此没有发送。你写的内容仍保留着。"
   },

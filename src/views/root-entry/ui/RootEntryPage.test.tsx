@@ -22,7 +22,12 @@ vi.mock('@/entities/vault-session/model/vault-provider/LocalVaultProvider', asyn
 vi.mock('@tanstack/react-router', async (importOriginal) => {
   const original = await importOriginal<typeof import('@tanstack/react-router')>();
   const router = { history: original.createMemoryHistory({ initialEntries: ['/en/'] }) };
-  return { ...original, useRouter: () => router };
+  return {
+    ...original,
+    useRouter: () => router,
+    useMatch: ({ select }: { select: (match: { pathname: string }) => unknown }) => select({ pathname: '/en/' }),
+    useRouterState: ({ select }: { select: (state: { location: { pathname: string } }) => unknown }) => select({ location: { pathname: '/en/' } }),
+  };
 });
 
 vi.mock('use-intl', () => ({

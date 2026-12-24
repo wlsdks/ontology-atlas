@@ -23,6 +23,16 @@ function Breakable({ text }: { text: string }) {
   ));
 }
 
+/** Where a request is answered that this page has no button for, and the folder it is about. */
+function AnswerWhere({ where, folder }: { where: string | null; folder: string | null }) {
+  return (
+    <div data-testid="running-ask-where" className="mt-1.5 grid text-body leading-body text-[color:var(--color-text-secondary)]">
+      {where ? <p className="truncate">{where}</p> : null}
+      {folder ? <FolderPath path={folder} className="text-[color:var(--color-text-tertiary)]" /> : null}
+    </div>
+  );
+}
+
 function AtlasAnswer({ ask, question, actions, seeCommits }: { ask: AtlasAsk; question: string; actions: MonitorActions; seeCommits: ReactNode }) {
   const t = useTranslations('workStatus.ask');
   const card = useTranslations('acpChat.permission');
@@ -39,6 +49,7 @@ function AtlasAnswer({ ask, question, actions, seeCommits }: { ask: AtlasAsk; qu
   const unanswered = ask.choices.length > 0 && (answer === null || answer.response === 'failed');
   // Allow approves only what the card shows whole; what it cannot fit is answered there.
   const canAnswer = unanswered && !hidesPart;
+  const answeredThere = !canAnswer && (answer === null || answer.response === 'failed');
   const { ref, press, restart } = useAnswerGuard(JSON.stringify([ask.waitKey, question, shown, consequence]));
   useEffect(() => {
     if (!canAnswer || !claimFocus(ask.waitKey)) return;
@@ -52,7 +63,8 @@ function AtlasAnswer({ ask, question, actions, seeCommits }: { ask: AtlasAsk; qu
         <Breakable text={shown} />
       </code>
       {consequence ? <p data-testid="running-ask-consequence" className="mt-1.5 truncate text-body leading-body text-[color:var(--color-text-secondary)]">{consequence}</p> : null}
-      <div ref={ref} className="mt-3.5 flex h-8 items-center gap-2 text-body leading-body">
+      {answeredThere && !ask.openThere ? <AnswerWhere where={t('openFolder')} folder={ask.folder} /> : null}
+      <div ref={ref} className="mt-3.5 flex h-8 items-center gap-2 text-body leading-body empty:hidden">
         {canAnswer ? (
           <>
             <Button size="sm" variant="primary" data-testid="running-ask-allow" className={BUTTON_CLASS} {...press(() => actions.onAnswer(ask.waitKey, 'allow_once'))}>
@@ -62,7 +74,7 @@ function AtlasAnswer({ ask, question, actions, seeCommits }: { ask: AtlasAsk; qu
               {card('reject')}
             </Button>
           </>
-        ) : answer === null || answer.response === 'failed' ? (
+        ) : answeredThere && ask.openThere ? (
           <>
             <Button size="sm" variant="ghost" data-testid="running-ask-open-there" className={`flex-none ${BUTTON_CLASS} bg-[color:var(--color-overlay-3)]`} onClick={() => actions.onOpenThere(ask.waitKey)}>
               {t('openThere')}
@@ -87,10 +99,7 @@ function OutsideAnswer({ ask, question }: { ask: OutsideAsk; question: string })
   return (
     <>
       {shown ? <code data-testid="running-ask-command" className={`line-clamp-2 ${COMMAND_CLASS}`} title={ask.step?.step.line.full ?? shown}><Breakable text={shown} /></code> : null}
-      <div data-testid="running-ask-where" className="mt-1.5 grid text-body leading-body text-[color:var(--color-text-secondary)]">
-        {question === where ? null : <p className="truncate">{where}</p>}
-        <FolderPath path={ask.folder} className="text-[color:var(--color-text-tertiary)]" />
-      </div>
+      <AnswerWhere where={question === where ? null : where} folder={ask.folder} />
     </>
   );
 }

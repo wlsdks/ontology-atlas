@@ -15,7 +15,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_STAGE_FILL } from '@/shared/ui/tokens/page-frame';
 import { mergedWork } from '../../model/atlas-commits';
 import { isReadFailure, needsSourceChoice, type BriefingStatus } from '../../model/briefing-status';
-import { briefingRange, localDate, type CapabilityGroup } from '../../model/briefing-model';
+import { briefingRange, isOfConcept, localDate, NOT_LOOKED_AT, type ConceptGroup } from '../../model/briefing-model';
 import type { ChangeDigest as Digest } from '../../model/change-digest';
 import { timelineUnit } from '../../model/digest-timeline';
 import { filterRows, sequencesOf, type ReleaseRow } from '../../model/release-list';
@@ -41,7 +41,7 @@ const STATUS_COPY: Partial<Record<ChangeBriefing['status'], BriefingStatus>> = {
 interface ReleasesViewProps {
   reading: ReleaseReading;
   digest: Digest | null;
-  groups: readonly CapabilityGroup[] | null;
+  groups: readonly ConceptGroup[] | null;
   showConcepts: boolean;
   selection: DigestSelection;
   onSelection: (next: DigestSelection) => void;
@@ -200,17 +200,19 @@ function ReleasePane({ reading, branch, formatDate, digest, groups, showConcepts
 }
 
 /** Recorded concepts whose implementation paths the span changed, most changes first. */
-function ReleaseConcepts({ groups }: { groups: readonly CapabilityGroup[] | null }) {
+function ReleaseConcepts({ groups }: { groups: readonly ConceptGroup[] | null }) {
   const t = useTranslations('releases');
+  const briefing = useTranslations('changeBriefing');
   const locale = useLocale();
   const [expanded, setExpanded] = useState(false);
-  const concepts = useMemo(() => (groups ?? []).filter(group => group.id !== 'unmapped')
+  const concepts = useMemo(() => (groups ?? []).filter(isOfConcept)
     .map(group => ({ id: group.id, title: group.title || group.id, count: group.commits.length }))
     .sort((a, b) => b.count - a.count || nameOrder(locale)(a.title, b.title)), [groups, locale]);
+  const notLookedAt = groups?.find(group => group.id === NOT_LOOKED_AT)?.paths.length ?? 0;
   const shown = expanded ? concepts : concepts.slice(0, CONCEPTS_SHOWN);
   return <section aria-label={t('concepts.title')} data-testid="release-concepts" className="space-y-3">
     <h3 className="text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]">{t('concepts.title')}</h3>
-    {concepts.length === 0 ? <p className="text-body text-[color:var(--color-text-tertiary)]">{t('concepts.none')}</p> : <div className="flex flex-wrap items-center gap-2">
+    {concepts.length === 0 ? notLookedAt === 0 && <p className="text-body text-[color:var(--color-text-tertiary)]">{t('concepts.none')}</p> : <div className="flex flex-wrap items-center gap-2">
       {shown.map(concept => <Link key={concept.id} aria-label={t('concepts.chip', { concept: concept.title, count: concept.count })} data-release-concept={concept.id}
         {...topologyReturnAddress(concept.id)}
         className={controlClass({ shape: 'chip', size: 'sm', hoverSurface: 'lift', hoverInk: 'strong', className: 'gap-2 border-[color:var(--color-border-soft)]' })}>
@@ -218,5 +220,6 @@ function ReleaseConcepts({ groups }: { groups: readonly CapabilityGroup[] | null
       </Link>)}
       {!expanded && concepts.length > CONCEPTS_SHOWN && <Button variant="ghost" size="sm" onClick={() => setExpanded(true)}>{t('concepts.more', { count: concepts.length - CONCEPTS_SHOWN })}</Button>}
     </div>}
+    {notLookedAt > 0 && <p className="text-body text-[color:var(--color-text-tertiary)]">{briefing('filesNotLookedAt', { count: notLookedAt })}</p>}
   </section>;
 }

@@ -21,10 +21,22 @@ describe('whatToAsk', () => {
       nobodyNamed: 'Nobody named',
       holderUnread: 'File not read',
       ruledOut: (date) => `Ruled out ${date}`,
+      saidDifferently: 'Said differently',
+      answerLabel: (_, answer) => answer,
     })).toBe('## Claims lead\n\n- [ ] Refunds: Who signs above 900?\n\n## Nobody named\n\n- [ ] Ledger: Nobody has said owned_by');
     // The owner's own file could not be read: nobody having said is not what the folder shows.
     const unread = { ...folder, problems: [{ where: 'organization/roles/lead', code: 'unreadable', detail: '' }, { where: 'organization/systems/ledger claim 1', code: 'target-missing', detail: 'organization/roles/lead' }] };
-    expect(whatToAsk(unread, { titleOf: String, relationLabel: String, nobodySaid: (says: string) => `Nobody has said ${says}`, nobodyNamed: 'Nobody named', holderUnread: 'File not read', ruledOut: String })).toContain('organization/systems/ledger: owned_by: File not read');
+    expect(whatToAsk(unread, { titleOf: String, relationLabel: String, nobodySaid: (says: string) => `Nobody has said ${says}`, nobodyNamed: 'Nobody named', holderUnread: 'File not read', ruledOut: String, saidDifferently: '', answerLabel: String })).toContain('organization/systems/ledger: owned_by: File not read');
+  });
+
+  it('leads with what people said differently, each standing answer on its line', () => {
+    const answer = (text: string, standing = true) => ({ answer: text, to: null, standing, retired: null, claims: [], claimIds: [] });
+    const folder = overview({
+      documents: [document('organization/decisions/refunds', 'decision', { title: 'Refund limit', relations: [{ says: 'takes', one: true, answers: [answer('500'), answer('700'), answer('300', false)] }] })],
+      accountsDiffer: [{ slug: 'organization/decisions/refunds', says: 'takes', between: ['said-said'] }],
+    });
+    expect(whatToAsk(folder, { titleOf: () => 'Refund limit', relationLabel: () => 'Amount', nobodySaid: String, nobodyNamed: '', holderUnread: '', ruledOut: String, saidDifferently: 'They said different things', answerLabel: (_, text) => text }))
+      .toBe('## They said different things\n\n- [ ] Refund limit: Amount: 500 / 700');
   });
 
   it('says when the last answer was ruled out, never that nobody has said', () => {

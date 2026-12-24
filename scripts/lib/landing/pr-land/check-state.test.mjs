@@ -15,6 +15,13 @@ const stepOf = (rollup, extra = {}) => ciStep({
 });
 
 describe('the required contexts, read from the protection', () => {
+  it('takes a check that has a conclusion as finished, whatever status GitHub left on it', () => {
+    const stuck = (conclusion) => [...GREEN_ROLLUP, { name: 'Audit Rust dependencies', status: 'IN_PROGRESS', conclusion }];
+    assert.equal(stepOf(stuck('SUCCESS')).action, 'green');
+    assert.equal(stepOf(stuck('FAILURE')).action, 'red');
+    assert.equal(stepOf(stuck('')).action, 'wait');
+  });
+
   it('is red when one required context failed, even with ten green ones', () => {
     const verdict = requiredCheckState({ rollup: RECORDED_ROLLUP, requiredContexts: REQUIRED_CONTEXTS });
     assert.equal(verdict.state, 'failed');

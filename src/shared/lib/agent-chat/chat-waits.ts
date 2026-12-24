@@ -27,6 +27,8 @@ export interface ChatWait {
   ask?: ChatWaitAsk | null;
   request?: string | null;
   door?: AppAddress | null;
+  /** The workarounds fix whose conversation asks: its door's screen shows it only once it is seated there. */
+  fixId?: string | null;
   /** What another screen may answer of it in place; absent or `null` where it may answer nothing. */
   answer?: ChatWaitAnswer | null;
   /** The pid of the Atlas agent program that asks, which Work status lists it under. */

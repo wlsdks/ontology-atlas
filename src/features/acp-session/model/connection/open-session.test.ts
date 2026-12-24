@@ -98,16 +98,39 @@ describe('the permission gate raised on a new conversation', () => {
   });
 });
 
+const TOLD = { claudeCode: { emitRawSDKMessages: [
+  { type: 'system', subtype: 'session_state_changed' }, { type: 'system', subtype: 'background_tasks_changed' },
+] } };
+
+describe('what a conversation asks its agent to tell', () => {
+  it('is whether Claude works and what it waits for, new and reopened', async () => {
+    const fresh = open('claude-acp', null);
+    await fresh.opened;
+    expect(fresh.client.newSession).toHaveBeenCalledWith(expect.objectContaining({ meta: TOLD }));
+    const resumed = open('claude-acp', null, { resumed: true });
+    await resumed.opened;
+    expect(resumed.client.loadSession).toHaveBeenCalledWith(expect.objectContaining({ meta: TOLD }));
+  });
+
+  it('is nothing of an agent that has no words for it', async () => {
+    const { client, opened } = open('codex-acp', null);
+    await opened;
+    expect(client.newSession).toHaveBeenCalledWith(expect.objectContaining({ meta: null }));
+  });
+});
+
 describe('a fix session, opened so its commands run in the agent\'s own sandbox', () => {
   const CLAUDE = {
     sessionMeta: { claudeCode: { options: { settings: { sandbox: { enabled: true } } } } },
     mode: 'default',
   };
+  /** Beside the sandbox, what every Claude conversation asks to be told: that the agent works, and what it waits for. */
+  const ASKED = { claudeCode: { ...CLAUDE.sessionMeta.claudeCode, ...TOLD.claudeCode } };
 
   it('sends Claude its sandbox settings with the new conversation, then the default mode', async () => {
     const { client, opened } = open('claude-acp', CLAUDE);
     expect(await opened).toMatchObject({ fixSandboxed: true, gateRemovedMode: null, choices: { currentModeId: 'default' } });
-    expect(client.newSession).toHaveBeenCalledWith(expect.objectContaining({ meta: CLAUDE.sessionMeta }));
+    expect(client.newSession).toHaveBeenCalledWith(expect.objectContaining({ meta: ASKED }));
     expect(client.setMode.mock.calls).toEqual([['new', 'default']]);
   });
 
@@ -121,7 +144,7 @@ describe('a fix session, opened so its commands run in the agent\'s own sandbox'
   it('reopens a resumed conversation with the same settings and sets its mode again, whatever mode it came back in', async () => {
     const { client, opened } = open('claude-acp', CLAUDE, { resumed: true });
     expect(await opened).toMatchObject({ fixSandboxed: true });
-    expect(client.loadSession).toHaveBeenCalledWith(expect.objectContaining({ meta: CLAUDE.sessionMeta }));
+    expect(client.loadSession).toHaveBeenCalledWith(expect.objectContaining({ meta: ASKED }));
     expect(client.setMode.mock.calls).toEqual([['old', 'default']]);
   });
 

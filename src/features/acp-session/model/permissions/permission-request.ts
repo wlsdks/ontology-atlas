@@ -5,6 +5,7 @@ import { asPlainRecord, asRecord } from '../adapter-json';
 import { structuredToolName, trustedToolName } from '../tool-calls/structured-tool-name';
 import type { CorrelatedMcpToolContext } from './mcp-tool-correlation';
 import { permissionIntent } from './permission-intent';
+import { readStatedChanges, type ProposedChange } from './proposed-change';
 
 export interface AcpPermissionRequest {
   /** Exact JSON-RPC request id. Numeric zero is valid and is never replaced. */
@@ -26,6 +27,8 @@ export interface AcpPermissionRequest {
   alsoNamedPaths?: readonly string[];
   /** The request may name files somewhere `rawInput` does not hold, so the card must not say that it named none. */
   mayNameFiles?: true;
+  /** The diffs the agent drew beside the request. Drawn on the card, read by no rule. */
+  statedChanges?: readonly ProposedChange[];
   rawInput: Record<string, unknown>;
   reviewKind: 'permission' | 'ontology-write';
   /** Rust's inside-the-folder verdict on `filePath`, computed once before asking; absent means unjudged. */
@@ -142,6 +145,7 @@ export function toPermissionRequest(
   const toolCall = asRecord(params.toolCall);
   const rawInput = correlatedMcpTool?.arguments ?? asRecord(toolCall.rawInput);
   const statedPaths = readStatedPaths(toolCall);
+  const statedChanges = readStatedChanges(toolCall);
   const rawOptions = Array.isArray(params.options) ? params.options : [];
   return {
     requestId: typeof requestId === 'string' || typeof requestId === 'number' ? requestId : null,
@@ -157,6 +161,7 @@ export function toPermissionRequest(
     filePath: readPathArg(rawInput),
     statedPaths,
     ...namedElsewhere(toolCall, statedPaths),
+    ...(statedChanges.length > 0 ? { statedChanges } : {}),
     rawInput,
     reviewKind: 'permission',
     ...(correlatedMcpTool ? { writerCorrelation: { status: 'verified' as const, server: correlatedMcpTool.server,

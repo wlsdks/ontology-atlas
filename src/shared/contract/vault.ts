@@ -227,7 +227,11 @@ nextStep: string | null,
 /**
  * The last of the map's tools it called.
  */
-lastTool: string | null, updatedAt: Moment,
+lastTool: string | null,
+/**
+ * Atlas wrote it for a turn of its own, which ends with the app.
+ */
+byAtlas: boolean, updatedAt: Moment,
 /**
  * From then on it says nothing of now.
  */

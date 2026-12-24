@@ -740,8 +740,8 @@ one line why, beside Show in Finder: Atlas has no text for its kind (a PDF, an
 image), the file is empty, or it could not be read, with the reason when it is
 known. Escape and Close return focus to the file's name.
 
-**Copy what to ask** puts the Not known yet rows on the clipboard as a
-checklist, one heading per role to ask.
+**Copy what to ask** puts what people said differently, then the Not known yet
+rows on the clipboard as a checklist, one heading per role to ask.
 
 When the crate set claims aside, one line above the list counts them and
 names the first reason; it selects a list of every one with its reason. When
@@ -852,8 +852,9 @@ answer with its claims. Then, per seat, **Ask** (open questions naming the
 seat), **Could settle** (other places where accounts differ, each saying why:
 said one side, is one of the answers, or decides this), **Promised** and
 **Owed to them** (open commitments, past due marked), **Said about them**
-(stances others said about the seat or its unit), and **Last said** (its five
-newest standing claims and how many more). A line that reaches the seat
+(stances others said about the seat or its unit), and **Last said** (its
+standing claims, newest first; five show, then a press shows the rest, and the
+copied brief holds them all). A line that reaches the seat
 through its unit says so. A section with nothing is left out; a seat with
 nothing says so in one line. With no seat ticked the right side asks who will
 be in the room; a folder with no seat says the seats come from the sources.
@@ -1602,7 +1603,7 @@ that will show without Today.
 | `blocked` | an open promise past its due day, or due within two days (today counts as zero) | its standing promisers |
 | `differingOnPath` | a decision some work `needs` or a system some work `uses` where accounts differ, its decider is not known, or no access grant stands | the speakers behind the differing answers and the seats those answers name; where nothing stands, the seats its open questions ask |
 | `opposed` | a goal with a standing `opposed_by`, or two goals one of which `pulls_against` the other | those that oppose and those that want |
-| `oneSeat` | a role that is the standing decider of three or more decisions, or the only access grant of a system some work uses | none |
+| `oneSeat` | a role that alone decides three or more decisions, or is the only access grant of a system some work uses; it names everything that role alone decides or grants | none |
 | `thinLoadBearing` | a thin answer on a document four or more other documents link to, on a relation those documents act through (`LOAD_BEARING_RELATIONS`: who owns, grants access, does, decides or promises; what is used, needed, due or decided; who wants or opposes a goal) | whose word there would be own ground: the role itself, a unit's roles, or the document's doers, owners, deciders and promisers |
 
 The state words hold no step between `promised` and `done`, so every open

@@ -10,7 +10,7 @@ export function heartbeatStatus(told: Partial<Heartbeat> = {}, stale = false): A
     kind: 'written',
     stale,
     heartbeat: {
-      agent: 'claude-code', state: 'editing', summary: 'working', concept: null, files: [], nextStep: null, lastTool: null,
+      agent: 'claude-code', state: 'editing', summary: 'working', concept: null, files: [], nextStep: null, lastTool: null, byAtlas: false,
       updatedAt, staleAt: new Date(Date.parse(updatedAt) + 5 * 60_000).toISOString(), ...told,
     },
   };
