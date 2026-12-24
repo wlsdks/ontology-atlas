@@ -41,6 +41,8 @@
   "buildFromCodeAtlasTaken": "里面有其他文件，所以 Atlas 不会使用它。请改名后重新选择。",
   "buildFromCodeSafety": "地图保存在这个文件夹里。你的代码不会改变。",
   "buildFromCodeSafetyReuse": "不会新建，继续使用这个文件夹。",
+  "buildFromCodeSafetyFound": "不会新建，直接打开此文件夹里已有的地图。",
+  "buildFromCodeFoundGo": "打开地图",
   "buildFromCodeChooseAnother": "选择其他文件夹",
   "buildFromCodeAgentReads": "{agent} 会马上开始读取代码。读取的代码会发给 {provider}，文件留在这台电脑上。",
   "buildFromCodeUnknownProvider": "{agent} 使用的 AI 服务"

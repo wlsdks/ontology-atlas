@@ -1,20 +1,16 @@
-/**
- * The document the reader or the editor stands on, so nothing offers to open what is already open. A
- * screen that `follows` changes with the document's file, so nothing says that it changed either.
- */
-let shown: { slug: string; how: 'shows' | 'follows' } | null = null;
+/** The documents the open screen stands on, one entry for each surface drawing one: what changes there is seen there. */
+const shown: string[] = [];
 
 const composed = (slug: string) => slug.normalize('NFC');
 
-/** Says which document is on screen; the returned call ends that. */
-export function showDocument(slug: string, how: 'shows' | 'follows' = 'shows'): () => void {
-  const mine = { slug: composed(slug), how };
-  shown = mine;
+/** Says which document a surface shows; the returned call ends that. */
+export function showDocument(slug: string): () => void {
+  const mine = composed(slug);
+  shown.push(mine);
   return () => {
-    if (shown === mine) shown = null;
+    const at = shown.indexOf(mine);
+    if (at >= 0) shown.splice(at, 1);
   };
 }
 
-export const isDocumentShown = (slug: string): boolean => shown?.slug === composed(slug);
-
-export const isDocumentFollowed = (slug: string): boolean => shown?.how === 'follows' && isDocumentShown(slug);
+export const isDocumentShown = (slug: string): boolean => shown.includes(composed(slug));

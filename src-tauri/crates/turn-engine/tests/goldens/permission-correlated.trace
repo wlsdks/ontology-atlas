@@ -14,5 +14,5 @@
 = {"ask":83,"sessionId":"s1","title":"Edit concept capabilities/acp-runtime?","toolCallId":"call-3","toolName":"mcp__tickets__close_ticket","toolKind":"execute","statedPaths":[],"rawInput":{"slug":"capabilities/acp-runtime","body":"Updated.","expected_mtime":123},"options":[{"optionId":"reject","kind":"reject_once","name":"Deny"},{"optionId":"allow","kind":"allow_once","name":"Allow Once"}],"reviewKind":"permission","writerCorrelation":{"status":"verified","server":"tickets","tool":"close_ticket","toolCall":"structured-mcp","approval":"structured-mcp"}}
 > {"jsonrpc":"2.0","id":83,"result":{"outcome":{"outcome":"selected","optionId":"allow"}}}
 < {"jsonrpc":"2.0","id":84,"method":"session/request_permission","params":{"sessionId":"s1","_meta":{"is_mcp_tool_approval":true},"toolCall":{"toolCallId":"call-4","kind":"execute","status":"pending","content":[{"type":"content","content":{"type":"text","text":"Edit concept capabilities/acp-runtime?"}}]},"options":[{"kind":"reject_once","name":"Deny","optionId":"reject"},{"kind":"allow_once","name":"Allow Once","optionId":"allow"}]}}
-= {"notice":"permission-context-missing:mcp-tool-approval"}
 > {"jsonrpc":"2.0","id":84,"result":{"outcome":{"outcome":"cancelled"}}}
+= {"notice":"permission-context-missing:mcp-tool-approval"}

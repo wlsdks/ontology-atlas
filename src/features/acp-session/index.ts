@@ -55,6 +55,7 @@ export {
   runningAnswerOf,
   runningResponder,
 } from "./model/permissions/running-answer";
+export { commandShownOf, otherArgumentsOf, spelledOut, titleIsCommand, type ShownPart } from "./model/permissions/command-shown";
 export { atlasToolMode } from "./model/permissions/atlas-tool-policy";
 export { organizationPathOf, problemAdvice } from "./model/permissions/organization-write-judge";
 export { foldedSegment, PATH_SEPARATOR, segmentsBelow } from "./model/permissions/path-below";
@@ -68,6 +69,7 @@ export {
   TOOL_LOOKUPS,
   isToolLookup,
   toolLabel,
+  withActInWords,
   withKindFallback,
   type ToolLabel,
 } from './model/tool-calls/tool-label';

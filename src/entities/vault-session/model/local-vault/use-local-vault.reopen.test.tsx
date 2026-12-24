@@ -16,7 +16,7 @@ import type { OpenedFolder } from '@/shared/lib/open-vault/tree-facts-protocol';
  *     inside load.
  */
 
-const PLAIN = vi.hoisted((): OpenedFolder => ({ projectRoot: null, map: null, isCode: false, atlasTaken: false }));
+const PLAIN = vi.hoisted((): OpenedFolder => ({ projectRoot: null, map: null, mapElsewhere: null, isCode: false, atlasTaken: false }));
 const tauri = vi.hoisted(() => ({
   tauriVaultPathExists: vi.fn(async () => true),
   readPickedFolder: vi.fn<(rootPath: string) => Promise<OpenedFolder>>(async () => PLAIN),

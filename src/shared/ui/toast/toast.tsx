@@ -37,15 +37,19 @@ type ToastTone = 'success' | 'info' | 'warning' | 'error';
 interface ToastAction {
   label: string;
   onClick: () => void;
+  /** This action takes an act back, so ⌘Z presses it too (`pressNewestUndo`), also once the notice has faded. */
+  undoes?: boolean;
 }
 
 interface ToastMetadata {
   description?: string;
   /**
-   * Names the act whose Undo this toast offers. A later toast of the same act takes its place, and
+   * Names the act this toast speaks for, such as the one its Undo takes back. A later toast of the same act takes its place, and
    * `dismiss(offer)` withdraws it once the act is undone somewhere else, from any screen.
    */
   offer?: string;
+  /** News nobody asked for: it is said once no notice offering an act stands, so it never covers an Undo. */
+  waits?: boolean;
 }
 
 export interface ToastApi {
@@ -243,12 +247,46 @@ export function ToastProvider({
 const standing = new Map<string, string>();
 let boxes = 0;
 
+/** The boxes offering an act the person may still take, and the news waiting behind them. */
+const offering = new Set<string>();
+const waiting = new Map<string, () => void>();
+
+/** The newest act a notice offered to take back. It outlives the notice, and goes when the offer is withdrawn or pressed. */
+let newestUndo: { offer: string; box: string; press: () => void } | null = null;
+
+/** `notice`: the offer or the box; a notice that faded has only its offer left. */
+function withdrawUndo(notice: string): void {
+  if (newestUndo?.offer === notice || newestUndo?.box === notice) newestUndo = null;
+}
+
+/** The box whose Undo is the newest one offered, on screen or faded. */
+export const newestUndoBox = (): string | null => newestUndo?.box ?? null;
+
+/** Presses the newest Undo a notice offered, as its button would; `false` when there is none. */
+export function pressNewestUndo(): boolean {
+  if (newestUndo === null) return false;
+  const { box, press } = newestUndo;
+  takeDown(box);
+  press();
+  return true;
+}
+
 /** A box that starts to leave no longer stands for its notice. */
 function left(box: string): void {
   for (const [notice, id] of standing) if (id === box) standing.delete(notice);
+  stopOffering(box);
+}
+
+/** The news that waited is said once no box offers an act. */
+function stopOffering(box: string): void {
+  if (!offering.delete(box) || offering.size > 0) return;
+  const news = [...waiting.values()];
+  waiting.clear();
+  for (const say of news) say();
 }
 
 function takeDown(box: string): void {
+  withdrawUndo(box);
   left(box);
   sonnerToast.dismiss(box);
 }
@@ -261,7 +299,11 @@ export function useOffersLeaveWith(scope: string | null): void {
   const { toasts } = useSonner();
   const stood = useRef<{ scope: string | null; offers: string[] }>({ scope, offers: [] });
   useEffect(() => {
-    if (stood.current.scope !== scope) for (const id of stood.current.offers) takeDown(id);
+    if (stood.current.scope !== scope) {
+      waiting.clear();
+      newestUndo = null;
+      for (const id of stood.current.offers) takeDown(id);
+    }
     stood.current = { scope, offers: toasts.filter((shown) => shown.action).map((shown) => String(shown.id)) };
   }, [scope, toasts]);
 }
@@ -296,7 +338,7 @@ function returnFocus(toast: Element) {
 
 /** sonner keeps its own store, so a call outside the provider still works. */
 export function useToast(): ToastApi {
-  return {
+  const api: ToastApi = {
     show: (
       message: string,
       tone: ToastTone = 'success',
@@ -309,14 +351,26 @@ export function useToast(): ToastApi {
         metadata?.offer ??
         (metadata?.description ? JSON.stringify([tone, message, metadata.description]) : `${tone}:${message}`);
       if (message === saidElsewhere) return notice;
+      waiting.delete(notice);
+      if (metadata?.waits && offering.size > 0) {
+        waiting.set(notice, () => void api.show(message, tone, action, metadata));
+        return notice;
+      }
       const description = metadata?.description === saidElsewhere ? undefined : metadata?.description;
       // Measured before the box mounts, so it arrives where it will stay.
       publishToastLane();
       forgetToastMove();
-      const id = standing.get(notice) ?? `notice-${(boxes += 1)}`;
+      const replaced = standing.get(notice);
+      const id = replaced ?? `notice-${(boxes += 1)}`;
       standing.set(notice, id);
+      const isOffer = action !== undefined && !metadata?.waits;
+      if (isOffer) offering.add(id);
+      if (action?.undoes) newestUndo = { offer: notice, box: id, press: action.onClick };
+      else withdrawUndo(notice);
       const options = {
         id,
+        // sonner keeps what the box held before unless it is told otherwise.
+        ...(replaced ? { action: undefined, description: undefined, duration: undefined } : {}),
         onDismiss: () => left(id),
         onAutoClose: () => left(id),
         ...(action ? {
@@ -326,6 +380,7 @@ export function useToast(): ToastApi {
               returnFocus(event.currentTarget);
               // The press takes the box away, so what the action says next needs another one.
               left(id);
+              withdrawUndo(id);
               action.onClick();
             },
           },
@@ -347,12 +402,20 @@ export function useToast(): ToastApi {
         default:
           sonnerToast.success(message, options);
       }
+      if (!isOffer) stopOffering(id);
       return id;
     },
     dismiss: (id?: string) => {
-      if (id !== undefined) return takeDown(standing.get(id) ?? id);
+      if (id !== undefined) {
+        waiting.delete(id);
+        withdrawUndo(id);
+        return takeDown(standing.get(id) ?? id);
+      }
       standing.clear();
+      offering.clear();
+      waiting.clear();
       sonnerToast.dismiss();
     },
   };
+  return api;
 }

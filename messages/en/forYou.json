@@ -176,6 +176,7 @@
   "askInCard": "Allow or deny it on the conversation's permission card",
   "askNotWhole": "Only one short, plain command can be allowed here. Answer this one in the conversation.",
   "action": {
+    "answerInDocument": "Answer in the document",
     "conversation": "Open the conversation",
     "workshop": "Show in Monitor",
     "document": "Open the document",

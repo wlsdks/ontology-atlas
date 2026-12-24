@@ -4,7 +4,7 @@
   "keyElement": "组件",
   "keyStale": "待审阅",
   "keyUnmarked": "其中 {count, number} 项在此没有标记",
-  "keyUncompared": "未比较",
+  "keyUncompared": "未与代码比较",
   "keySelection": "明亮的概念 · 选中及直接相关",
   "units": "{capabilities, plural, other {# 项能力}} · {elements, plural, other {# 个组件}}",
   "stale": "待审阅 {count, number}",

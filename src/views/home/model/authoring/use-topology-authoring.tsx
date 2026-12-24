@@ -13,6 +13,7 @@ import { editorSlug, type RelationRequest } from "@/shared/lib/vault-folder/nati
 import { useHeldValue } from "@/shared/lib/render-timing/use-presence";
 import { nameOrder } from "@/shared/lib/locale-text/text-order";
 import { useToast } from "@/shared/ui";
+import { documentNotice } from "@/shared/ui/toast/document-notice";
 import { type AcpOntologyRelationPreview } from "@/widgets/acp-chat-panel";
 import { type IndexAddConcept } from "@/widgets/topology-index-panel";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -268,7 +269,7 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
         setRouteState((current) => ({ ...current, meaningEditParam: null }));
         return true;
       } catch (error) {
-        toast.show(tMeaningEditor("saveError"), "error");
+        toast.show(tMeaningEditor("saveError"), "error", undefined, { offer: documentNotice(document.vaultSlug) });
         throw error;
       }
     },
@@ -500,14 +501,14 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
   );
   /** Says why the document at `slug` was not saved, naming its file. The caller rethrows, so the editor keeps the text. */
   const showNotSaved = useCallback(
-    (error: unknown, slug: string) => toast.show(whyNotSaved(error), "error", undefined, { description: `${slug}.md` }),
+    (error: unknown, slug: string) => toast.show(whyNotSaved(error), "error", undefined, { offer: documentNotice(slug), description: `${slug}.md` }),
     [toast, whyNotSaved],
   );
   /** Nothing is left to write to, or only a file that no longer reads as a concept: the editor stays open with the text, as after any refused save. */
   const refuseLostDocument = useCallback((): never => {
-    toast.show(t(heldEditTarget ? "documentUnreadableSave" : "documentGoneSave"), "error");
+    toast.show(t(heldEditTarget ? "documentUnreadableSave" : "documentGoneSave"), "error", undefined, { offer: documentNotice(nodeEditTarget?.vaultSlug ?? "") });
     throw new Error("document-gone");
-  }, [heldEditTarget, t, toast]);
+  }, [heldEditTarget, nodeEditTarget, t, toast]);
   const saveNodeExplanation = useCallback(
     async (next: string) => {
       if (!nodeEditTarget || !selectedOntologyNode) return;
@@ -685,7 +686,7 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
       setRouteState((current) => ({ ...current, selectedSlug: null }));
     } catch (error) {
       removalFailed();
-      toast.show(t(error instanceof VaultConflictError ? "conceptEdit.deleteConflict" : "conceptEdit.deleteFailed"), "error");
+      toast.show(t(error instanceof VaultConflictError ? "conceptEdit.deleteConflict" : "conceptEdit.deleteFailed"), "error", undefined, { offer: documentNotice(slug) });
       throw error;
     }
   }, [expectRemoval, nodeEditTarget, runManualWrite, selectedOntologyNode, setRouteState, t, toast, vault]);

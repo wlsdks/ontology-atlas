@@ -3,6 +3,7 @@ import { useTranslations } from "use-intl";
 
 import { cn } from "@/shared/lib/cn";
 import { Button, Dialog } from "@/shared/ui";
+import { useSaveOverLabel } from "@/shared/ui/fields/outside-change-choice";
 
 type SubmitBehavior = "stay" | "return";
 
@@ -77,6 +78,8 @@ export function EditSaveBand({
   submitting,
   deleting,
   writeDisabled,
+  hasClash,
+  isAside,
   onCancel,
   onChooseBehavior,
 }: {
@@ -84,11 +87,16 @@ export function EditSaveBand({
   submitting: boolean;
   deleting: boolean;
   writeDisabled: boolean;
+  /** The file changed a field the person was writing in: one button saves over it, and says so. */
+  hasClash: boolean;
+  /** Words put aside would go with the form, so it stays. */
+  isAside: boolean;
   onCancel: () => void;
   onChooseBehavior: (behavior: SubmitBehavior) => void;
 }) {
   const t = useTranslations("settings.projectForm");
   const returnSubmitLabel = t("actions.saveAndReturn");
+  const saveLabel = useSaveOverLabel(hasClash, t("actions.saveAndContinue"));
   const dirtyStateLabel = isDirty ? t("actions.dirty") : t("actions.clean");
   return (
     /* This band floats over the scrolling form, so it takes the ladder's lowest floating shadow. */
@@ -115,7 +123,7 @@ export function EditSaveBand({
           onClick={() => {
             onChooseBehavior("return");
           }}
-          disabled={submitting || deleting || writeDisabled}
+          disabled={submitting || deleting || writeDisabled || hasClash || isAside}
           className="justify-center"
         >
           {returnSubmitLabel}
@@ -132,7 +140,7 @@ export function EditSaveBand({
           disabled={deleting || writeDisabled}
           className="justify-center col-span-1 min-w-[88px]"
         >
-          {t("actions.saveAndContinue")}
+          {saveLabel}
         </Button>
       </div>
     </div>

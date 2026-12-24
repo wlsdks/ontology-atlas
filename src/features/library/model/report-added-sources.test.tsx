@@ -14,7 +14,7 @@ function shown(report: (toasts: Parameters<typeof reportAddSourcesFailure>[1]) =
     wrapper: ({ children }: { children: ReactNode }) => <IntlProvider locale="ko" messages={ko} timeZone="UTC">{children}</IntlProvider>,
   }).result.current;
   const show = vi.fn();
-  report({ t, toast: { show } as never });
+  report({ t, toast: { show, dismiss: vi.fn() } as never });
   return [show.mock.lastCall?.[0], show.mock.lastCall?.[3]?.description].filter(Boolean).join('\n');
 }
 
@@ -45,4 +45,24 @@ it('names each file an Add files could not copy, with its reason, and counts tho
   expect(said).toContain(`e: ${reasons.sourceMissing}`);
   expect(said).not.toContain(' f:');
   expect(said).toContain('+2');
+});
+
+it("takes the last failure's notice down once a later Add files copies everything", () => {
+  const show = vi.fn();
+  const dismiss = vi.fn();
+  const toasts = { t: Object.assign((key: string) => key, {}), toast: { show, dismiss } } as never;
+  const row = (status: 'added' | 'failed') => ({ pickedName: 'a.md', relativePath: null, sha256: null, size: null, status, reason: 'disk-full' });
+  reportAddedSources({ results: [row('failed')], importId: null, cancelled: false } as never, toasts);
+  expect(dismiss).not.toHaveBeenCalled();
+  reportAddedSources({ results: [row('added')], importId: null, cancelled: false } as never, toasts, { isAddedShown: true });
+  expect(dismiss).toHaveBeenCalledWith(show.mock.calls[0]![3].offer);
+});
+
+it('names a file that was not added and the one that already holds its content', () => {
+  const same = (pickedName: string, relativePath: string) => ({ pickedName, relativePath, sha256: 'h', size: 1, status: 'duplicate' as const, reason: null });
+  const say = (...results: ReturnType<typeof same>[]) => shown((toasts) => reportAddedSources({ results, importId: null, cancelled: false }, toasts));
+  expect(say(same('새 공지.md', 'sources/영업 시간.md'))).toBe('“새 공지.md” 파일은 “영업 시간.md” 파일과 내용이 같아서 넣지 않았어요');
+  const two = say(same('새 공지.md', 'sources/영업 시간.md'), same('a.pdf', 'sources/a.pdf'));
+  expect(two).toContain('2개');
+  expect(two).toContain('새 공지.md = 영업 시간.md · a.pdf');
 });

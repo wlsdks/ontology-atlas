@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject, type Dispatch, type SetStateAction } from "react";
 import { useTranslations } from "use-intl";
 import { FolderOpen } from "lucide-react";
-import type { LibrarySourceRow } from "@/entities/docs-vault";
+import { showDocument, type LibrarySourceRow } from "@/entities/docs-vault";
 import { useLocalVaultActions, useLocalVaultState } from "@/entities/vault-session";
 import {
   buildAskBrief,
@@ -131,6 +131,7 @@ export function LibraryDocumentColumn({
   /** The page the reader draws: the open one, or the new answer waiting for it. */
   const drawnDoc = draft?.doc ?? selectedWikiDoc;
   const pageSlug = drawnDoc?.slug ?? null;
+  useEffect(() => (pageSlug === null ? undefined : showDocument(pageSlug)), [pageSlug]);
   const { canEdit, editing, setEditing, openAtLine } = writing;
   useKeptReadingPlace(nativeVaultRootPath, editing ? null : pageSlug, articleScrollRef);
   const { fileHandles } = useLocalVaultState("fileHandles");
@@ -183,16 +184,17 @@ export function LibraryDocumentColumn({
     landingCleanupRef.current = () => undo?.();
   }, [articleScrollRef, landingRef, pageBodyRef, pageSlug, reducedMotion]);
   const isDraft = draft !== null;
-  // The folder answers a page's headings, and the draft is not in it.
-  const [draftHeadings, setDraftHeadings] = useState<DrawnHeading[]>(NO_HEADINGS);
-  // The saved answer's hold the outline's place until the draft is drawn.
-  const headings = isDraft && draftHeadings.length > 0 ? draftHeadings : outlineHeadings;
+  // The folder answers a page's headings: it does not hold a draft, and an answer leaves its empty sections out.
+  const listsAsDrawn = isDraft || selectedAnswer !== null;
+  const [asDrawn, setAsDrawn] = useState<DrawnHeading[]>(NO_HEADINGS);
+  // The file's hold the outline's place until the page is drawn.
+  const headings = listsAsDrawn && asDrawn.length > 0 ? asDrawn : outlineHeadings;
   const onBodyPainted = useCallback((body: { titled: boolean } | null, citations: ReadonlyMap<string, number>) => {
     painted.set(body === null ? null : citations);
     if (body === null) return;
     standWherePageLands();
-    setDraftHeadings(isDraft ? drawnHeadings(pageBodyRef.current) : NO_HEADINGS);
-  }, [isDraft, pageBodyRef, painted, standWherePageLands]);
+    setAsDrawn(listsAsDrawn ? drawnHeadings(pageBodyRef.current) : NO_HEADINGS);
+  }, [listsAsDrawn, pageBodyRef, painted, standWherePageLands]);
   useLayoutEffect(() => {
     if (paintedBeforeScrollerRef.current) standWherePageLands();
   });

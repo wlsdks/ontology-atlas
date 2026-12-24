@@ -1,10 +1,11 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
-import { docsVaultAddress, isDocumentFollowed, isDocumentShown } from '@/entities/docs-vault';
+import { docsVaultAddress, isDocumentShown, movedDocument, type VaultDoc } from '@/entities/docs-vault';
 import { useOntologyKindLabel } from '@/entities/ontology-class';
 import { wroteInApp, wroteInAppSince } from '@/shared/lib/edit-provenance/app-write-windows';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { documentNotice } from '@/shared/ui/toast/document-notice';
 import { useToast } from '@/shared/ui/toast/toast';
 import {
   diffVaultManifest,
@@ -34,10 +35,10 @@ const RECENT_DOCUMENTS = { to: '/$locale/docs/', search: { sort: 'recent', group
 
 interface NewsItem {
   node: VaultDiffNode;
-  change: 'added' | 'edited' | 'removed';
+  change: 'added' | 'edited' | 'renamed' | 'removed';
   atMs: number;
-  /** The document's own notice; null once a counting one speaks for it. */
-  toastId: string | null;
+  /** Whether the document's own notice says it, not a counting one or the screen the document is open on. */
+  isSaid: boolean;
 }
 
 interface News {
@@ -51,7 +52,8 @@ const noNews = (): News => ({ items: new Map(), removals: 0, removalsAtMs: 0 });
 
 /**
  * Toasts surface changes this app did not write, in a neutral tone and in words that say so, so none
- * reads as the person's own success; one that names a document opens it. The first load of each folder records a baseline only, so a switch
+ * reads as the person's own success; one that names a document opens it. A document open on the screen
+ * shows its change there, so it has no notice of its own. The first load of each folder records a baseline only, so a switch
  * never reports the next folder's files as added. Kind is never invented:
  * when unknown, text uses the plain event and the digest counts it as other.
  * A deletion is told where it takes back what a standing notice says; any other is counted from
@@ -66,6 +68,7 @@ export function VaultDiffToaster() {
   const locale = useLocale();
   const navigate = useNavigate({ from: '/$locale' });
   const prevMapRef = useRef<Map<string, number | null> | null>(null);
+  const prevDocsRef = useRef<readonly VaultDoc[]>([]);
   const prevHandleRef = useRef<typeof handle>(null);
   /** What the notices still on screen say, by document. */
   const newsRef = useRef<News>(noNews());
@@ -75,19 +78,14 @@ export function VaultDiffToaster() {
   useEffect(() => {
     if (status !== 'loaded' || !manifest) return;
 
-    type DocLite = {
-      slug: string;
-      mtime?: number;
-      title?: string;
-      frontmatter?: Record<string, unknown>;
-    };
-    const docs: DocLite[] = manifest.docs;
+    const { docs } = manifest;
     const currentMap = new Map<string, number | null>(
       docs.map((d) => [d.slug, d.mtime ?? null]),
     );
 
     if (prevMapRef.current === null || prevHandleRef.current !== handle) {
       prevMapRef.current = currentMap;
+      prevDocsRef.current = docs;
       prevHandleRef.current = handle;
       prevSeenAtRef.current = Date.now();
       newsRef.current = noNews();
@@ -97,6 +95,8 @@ export function VaultDiffToaster() {
     const prev = prevMapRef.current;
     const { added, modified } = diffVaultManifest(prev, currentMap);
     prevMapRef.current = currentMap;
+    const before = prevDocsRef.current;
+    prevDocsRef.current = docs;
 
     const rootPath = handle ? getTauriVaultRootPath(handle) ?? null : null;
     const wroteHere = (atMs: number | null | undefined, slug?: string) => rootPath !== null && wroteInApp(rootPath, atMs, slug);
@@ -115,9 +115,9 @@ export function VaultDiffToaster() {
     const alreadyReported = consumeReportedConflicts(
       new Map(modified.map((slug) => [slug, currentMap.get(slug) ?? null])),
     );
-    const externalAdded = added.filter((slug) => observedSlugs.has(slug) && !selfWritten.has(slug) && !isDocumentFollowed(slug));
+    const externalAdded = added.filter((slug) => observedSlugs.has(slug) && !selfWritten.has(slug));
     const externalModified = modified.filter(
-      (slug) => observedSlugs.has(slug) && !selfWritten.has(slug) && !alreadyReported.has(slug) && !isDocumentFollowed(slug),
+      (slug) => observedSlugs.has(slug) && !selfWritten.has(slug) && !alreadyReported.has(slug),
     );
 
     // A rename or merge looks like "deleted + added" in the manifest; the tool name knows the intent, so only `delete_concept`
@@ -134,7 +134,7 @@ export function VaultDiffToaster() {
     const isOver = (atMs: number) => now - atMs >= STANDS_MS;
     const withdraw = (slug: string) => {
       const item = news.items.get(slug);
-      if (item?.toastId) toast.dismiss(item.toastId);
+      if (item?.isSaid) toast.dismiss(documentNotice(slug));
       news.items.delete(slug);
     };
     if (isOver(news.removalsAtMs)) news.removals = 0;
@@ -145,7 +145,7 @@ export function VaultDiffToaster() {
     const fresh: NewsItem[] = [];
     const add = (node: VaultDiffNode, change: NewsItem['change']) => {
       withdraw(node.slug);
-      const item = { node, change, atMs: now, toastId: null };
+      const item = { node, change, atMs: now, isSaid: false };
       news.items.set(node.slug, item);
       fresh.push(item);
     };
@@ -158,7 +158,11 @@ export function VaultDiffToaster() {
       const isTold = isOver(atMs) || added.length > 0 || removed > 0 || tookAway.has(slug) || (rootPath !== null && wroteInAppSince(rootPath, atMs, slug));
       if (isGone && !isTold) add(node, 'removed');
     }
-    for (const slug of externalAdded) add(toNode(slug), 'added');
+    // A file that came back answers whatever a notice last said of it.
+    for (const slug of externalAdded) toast.dismiss(documentNotice(slug));
+    const arrived = externalAdded.map((slug) => docBySlug.get(slug)!);
+    const renamed = new Set(before.flatMap((doc) => (left.has(doc.slug) ? movedDocument(doc, arrived)?.slug ?? [] : [])));
+    for (const slug of externalAdded) add(toNode(slug), renamed.has(slug) ? 'renamed' : 'added');
     for (const slug of externalModified) add(toNode(slug), 'edited');
     if (fresh.length === 0 && removed === 0) return;
 
@@ -167,32 +171,39 @@ export function VaultDiffToaster() {
     if (total <= ONE_BY_ONE_LIMIT && news.removals === 0) {
       for (const item of fresh) {
         const { slug } = item.node;
-        const offersOpen = item.change !== 'removed' && !isDocumentShown(slug);
-        item.toastId = toast.show(
-          formatVaultDiffToastMessage({ kind: item.change, node: item.node, variant: 'info' }, t, kindLabel),
+        const isRenamed = item.change === 'renamed';
+        if (!isRenamed && isDocumentShown(slug)) continue;
+        item.isSaid = true;
+        // The screen a renamed document is open on follows it, so there is nothing to open.
+        const open = isRenamed || item.change === 'removed' ? undefined : { label: t('open'), onClick: () => void navigate(docsVaultAddress({ slug })) };
+        toast.show(
+          item.change === 'renamed'
+            ? t('renamed', { name: item.node.name, file: `${slug.slice(slug.lastIndexOf('/') + 1)}.md` })
+            : formatVaultDiffToastMessage({ kind: item.change, node: item.node, variant: 'info' }, t, kindLabel),
           'info',
-          offersOpen ? { label: t('open'), onClick: () => void navigate(docsVaultAddress({ slug })) } : undefined,
+          open,
+          { offer: documentNotice(slug), waits: true },
         );
       }
       return;
     }
     // More than a person reads one by one: they fold into one notice, which goes on counting while it stands.
-    const nodesOf = (change: NewsItem['change']) => standing.filter((item) => item.change === change).map(({ node }) => node);
+    const nodesOf = (...changes: NewsItem['change'][]) => standing.filter((item) => changes.includes(item.change)).map(({ node }) => node);
     const [digest] = planVaultDiffToasts({
       added: nodesOf('added'),
-      modified: nodesOf('edited'),
+      modified: nodesOf('edited', 'renamed'),
       removed: news.removals + nodesOf('removed').length,
     }, 0);
     for (const item of standing) {
-      if (item.toastId) toast.dismiss(item.toastId);
-      Object.assign(item, { toastId: null, atMs: now });
+      if (item.isSaid) toast.dismiss(documentNotice(item.node.slug));
+      Object.assign(item, { isSaid: false, atMs: now });
     }
     news.removalsAtMs = now;
     toast.show(
       t('outsideMany', { count: total }),
       'info',
       { label: t('openRecent'), onClick: () => void navigate(RECENT_DOCUMENTS) },
-      { offer: MANY_NOTICE, ...(digest ? { description: formatVaultDiffToastMessage(digest, t, kindLabel) } : {}) },
+      { offer: MANY_NOTICE, waits: true, ...(digest ? { description: formatVaultDiffToastMessage(digest, t, kindLabel) } : {}) },
     );
   }, [status, manifest, handle, toast, t, kindLabel, locale, navigate, consumeSelfWrittenSlugs, consumeReportedConflicts, agentActivityLog]);
 

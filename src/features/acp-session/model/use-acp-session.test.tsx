@@ -1704,6 +1704,48 @@ describe('autoDecide — the screen answers a permission it can judge', () => {
   });
 });
 
+describe('a change the agent did not describe', () => {
+  it('is refused with one line in the conversation for each request of the person, however often the agent tries', async () => {
+    bridge.holdPrompt = true;
+    const { result } = renderHook(() => useAcpSession({ runtimeId: 'codex-acp', vaultRoot: '/vault', mcpServers: [{ name: 'atlas-vault' }] }));
+    const starting = result.current.start();
+    await waitFor(() => expect(bridge.starts).toBe(1));
+    await act(async () => { bridge.release?.(); await starting; });
+    const undescribed = (id: number) => bridge.listener?.(JSON.stringify({
+      jsonrpc: '2.0', id, method: 'session/request_permission',
+      params: {
+        sessionId: 'helper-session', _meta: { is_mcp_tool_approval: true }, toolCall: { toolCallId: `hidden-${id}` },
+        options: [{ kind: 'allow_once', name: 'Allow', optionId: 'allow' }],
+      },
+    }));
+    const outcomes = () => bridge.sent.flatMap((message) => ('result' in message ? [(message as { result: unknown }).result] : []));
+    const told = () => result.current.events.filter((event) => event.kind === 'notice' && event.text === 'unstated-change').length;
+    const prompts = () => bridge.sent.filter((message) => message.method === 'session/prompt').length;
+
+    void result.current.send('Update the map.');
+    await waitFor(() => expect(prompts()).toBe(1));
+    await act(async () => { undescribed(401); undescribed(402); });
+    expect(told()).toBe(1);
+    expect(outcomes()).toEqual(Array(2).fill({ outcome: { outcome: 'cancelled' } }));
+    expect(result.current.pending).toBeNull();
+
+    await act(async () => { bridge.listener?.(JSON.stringify({ jsonrpc: '2.0', id: bridge.pendingPrompt, result: { stopReason: 'end_turn' } })); });
+    void result.current.send('Try that change again.');
+    await waitFor(() => expect(prompts()).toBe(2));
+    await act(async () => { undescribed(403); });
+    expect(told()).toBe(2);
+
+    // After Stop the person refused it, so the line would name the wrong reason.
+    await act(async () => { bridge.listener?.(JSON.stringify({ jsonrpc: '2.0', id: bridge.pendingPrompt, result: { stopReason: 'end_turn' } })); });
+    void result.current.send('Once more.');
+    await waitFor(() => expect(prompts()).toBe(3));
+    await act(async () => { void result.current.cancel(); undescribed(404); });
+    expect(told()).toBe(2);
+    expect(outcomes()).toHaveLength(4);
+    await act(async () => { await result.current.stop(); });
+  });
+});
+
 describe('writes without a card — in-folder Markdown applies unasked once undo is ready', () => {
   beforeEach(() => { undo.ready = true; undo.tracked = true; });
 

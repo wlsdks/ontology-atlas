@@ -23,6 +23,8 @@ export interface FileRowProps {
   height: number;
   /** The part of its folder that the heading over it does not say. */
   folder: string;
+  /** What the reader calls a document whose file name does not say it. */
+  documentName: string | null;
   isNameUnique: boolean;
   /** Off while no file can be chosen. */
   hasTick: boolean;
@@ -45,7 +47,7 @@ export interface FileRowProps {
 
 /** One changed file: its tick, name, what happened to it and its lines, 28 high whatever it says. */
 export const FileRow = memo(function FileRow({
-  row, index, count, top, height, folder, isNameUnique, hasTick, ticked, late, stale, atFinish, isInView, isLeaving = false, room, tabIndex, onTick, onOpen, onRead, onFocus,
+  row, index, count, top, height, folder, documentName, isNameUnique, hasTick, ticked, late, stale, atFinish, isInView, isLeaving = false, room, tabIndex, onTick, onOpen, onRead, onFocus,
 }: FileRowProps) {
   const t = useTranslations("atlasGit");
   const canTick = hasTick && !row.noTick;
@@ -104,7 +106,7 @@ export const FileRow = memo(function FileRow({
         }}
         className="h-7 min-w-0 flex-1 gap-4 py-0 pr-3 pl-0"
       >
-        <FileName path={row.path} folder={folder} isNameUnique={isNameUnique} isStrong={ticked || row.change === "conflict"} room={room} reason={words.reason} shortReason={words.shortReason} warns={stale} />
+        <FileName path={row.path} folder={folder} documentName={documentName} isNameUnique={isNameUnique} isStrong={ticked || row.change === "conflict"} room={room} reason={words.reason} shortReason={words.shortReason} warns={stale} />
         <span className={cn("flex shrink-0 items-baseline gap-4", words.instead?.whole && "max-w-1/2")}>
           {words.happened ? <span className="text-label text-[color:var(--color-text-tertiary)]">{words.happened}</span> : null}
           {words.instead !== null ? (

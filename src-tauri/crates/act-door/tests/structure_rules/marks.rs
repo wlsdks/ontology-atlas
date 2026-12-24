@@ -1,7 +1,6 @@
 //! What a file of Rust marks, read from its tokens, so that what stands in a macro counts too.
 
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
-use quote::ToTokens;
 
 use crate::words::is_punct;
 
@@ -25,9 +24,9 @@ pub struct Call {
     pub arguments: Vec<TokenStream>,
 }
 
-pub fn of(code: &impl ToTokens) -> Marks {
+pub fn of(file: TokenStream) -> Marks {
     let mut marks = Marks::default();
-    marks.read(code.to_token_stream());
+    marks.read(file);
     marks
 }
 
@@ -125,8 +124,10 @@ pub fn parts(tokens: TokenStream) -> Vec<TokenStream> {
 }
 
 pub fn text_of(literal: &proc_macro2::Literal) -> Option<String> {
-    let text = syn::parse_str::<syn::LitStr>(&literal.to_string()).ok()?;
-    Some(text.value())
+    match syn::Lit::new(literal.clone()) {
+        syn::Lit::Str(text) => Some(text.value()),
+        _ => None,
+    }
 }
 
 /// The texts of `tokens`, at any depth.

@@ -33,7 +33,7 @@ export function JobView({ folder, work, agent, isListed, rules }: { folder: Teac
 
   // The page itself changes with the job's file, so no notice repeats it.
   const { jobPath } = work;
-  useEffect(() => (jobPath === null ? undefined : showDocument(slugOfJob(jobPath), 'follows')), [jobPath]);
+  useEffect(() => (jobPath === null ? undefined : showDocument(slugOfJob(jobPath))), [jobPath]);
 
   const change: ChangeWork = (next) => folder.update(work.id, next);
   const cases = latestCases(work);

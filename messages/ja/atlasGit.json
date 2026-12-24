@@ -350,6 +350,10 @@
     "unreadable": "このファイルの行を読み込めませんでした",
     "onlyRenamed": "名前だけが変わりました。以前の名前：{path}",
     "secret": "機密情報を含む可能性があるため、Atlasは読み取りません。",
+    "narrow": "ファイル名・文書名で検索",
+    "documentsOnly": "文書のみ",
+    "tickOnly": "この{count, number}件だけを選択",
+    "noMatch": "一致するファイルはありません",
     "noLines": "表示できる行がありません"
   },
   "history": {

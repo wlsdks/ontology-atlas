@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { permissionScope, permissionShapeOf } from '@/features/acp-session';
+import { commandShownOf, permissionScope, permissionShapeOf, spelledOut, titleIsCommand } from '@/features/acp-session';
 import {
   fieldNameKey,
   ontologyChangeHeadline,
@@ -13,6 +13,7 @@ import { cn } from '@/shared/lib/cn';
 import type { PendingPermission } from '@/features/acp-session';
 import type { TaskMeaningReviewController } from '../model/use-task-meaning-review';
 import type { WriteCheck } from './chat-panel/chat-panel-props';
+import { PermissionCommand } from './chat-panel/permission/PermissionCommand';
 import { PermissionDecisions } from './chat-panel/permission/PermissionDecisions';
 import { PermissionHeader } from './chat-panel/permission/PermissionHeader';
 import { PermissionWriteVerdict } from './chat-panel/permission/PermissionWriteVerdict';
@@ -74,8 +75,11 @@ export function AcpPermissionCard({
   const headlineFieldKey = headline?.fieldKey ? fieldNameKey(headline.fieldKey) : null;
   const targetName = typeof headline?.values.name === 'string' ? headline.values.name : null;
   /* `statedOnly`: the agent's own list of files, shown beside what it calls the request, since a move can write a path the list leaves out. */
-  const { intent, serverConsent, targetPaths, statedOnly, locality, command } = permissionShapeOf(request, vaultPath ?? null);
+  const { intent, serverConsent, targetPaths, statedOnly, locality, command, unstatedFiles } = permissionShapeOf(request, vaultPath ?? null);
   const askedSentence = serverConsent ? request.title : null;
+  const commandShown = ontologyWrite ? null : commandShownOf(request);
+  const titleSaysMore = request.title !== null && !(commandShown && titleIsCommand(request.title, request));
+  const shownTitle = commandShown && request.title !== null ? spelledOut(request.title) : request.title;
   const scope = permissionScope(request.options);
 
   const allowOnce = request.options.find((o) => o.kind === 'allow_once');
@@ -94,7 +98,7 @@ export function AcpPermissionCard({
   const rejectRef = useRef<HTMLButtonElement | null>(null);
   const titleRef = useRef<HTMLParagraphElement | null>(null);
   const { scrollRef, contentRef, edge, measure, mask } = useScrollEdgeFade();
-  const { scrollRef: questionRef, contentRef: headerRef, measure: measureQuestion, mask: questionMask } = useScrollEdgeFade();
+  const { scrollRef: questionRef, contentRef: headerRef, edge: questionEdge, measure: measureQuestion, mask: questionMask } = useScrollEdgeFade();
   const initiallyTaskBound = useRef(taskBound);
   useEffect(() => {
     if (initiallyTaskBound.current) titleRef.current?.focus({ preventScroll: true });
@@ -119,7 +123,7 @@ export function AcpPermissionCard({
           ? { field: headlineFieldKey ? tChange(headlineFieldKey) : headline.fieldKey }
           : {}),
       })
-    : t(permissionTitleKey({ ontologyWrite, serverConsent, locality, statedOnly, command }));
+    : t(permissionTitleKey({ ontologyWrite, serverConsent, locality, statedOnly, command, unstatedFiles }));
   const bodyText = t(
     permissionBodyKey({
       ontologyWrite,
@@ -128,6 +132,7 @@ export function AcpPermissionCard({
       serverConsent,
       locality,
       command,
+      unstatedFiles,
     }),
   );
   const allowEffect = allowEffectOf(changeSet, targetName);
@@ -228,8 +233,8 @@ export function AcpPermissionCard({
                   {t(`intent.${intent}`)}
                 </p>
                 {!ontologyWrite && statedOnly && request.title ? (
-                  <p data-testid="acp-permission-stated-title" className="wrap-anywhere text-body leading-body text-[color:var(--color-text-secondary)]">
-                    {request.title}
+                  <p data-testid="acp-permission-stated-title" className={cn('wrap-anywhere text-body leading-body text-[color:var(--color-text-secondary)]', commandShown && 'line-clamp-2')}>
+                    {shownTitle}
                   </p>
                 ) : null}
                 {ontologyWrite ? null : targetPaths.length > 0 ? (
@@ -242,11 +247,24 @@ export function AcpPermissionCard({
                       {path}
                     </p>
                   ))
-                ) : (
-                  <p className="wrap-anywhere text-body leading-body text-[color:var(--color-text-secondary)]">
-                    {request.title ?? t('unknownTarget')}
+                ) : titleSaysMore || !commandShown ? (
+                  <p
+                    data-testid="acp-permission-request-title"
+                    className={cn('wrap-anywhere text-body leading-body text-[color:var(--color-text-secondary)]', commandShown && 'line-clamp-2')}
+                  >
+                    {shownTitle ?? t('unknownTarget')}
                   </p>
-                )}
+                ) : null}
+                {commandShown ? <PermissionCommand command={commandShown} request={request} /> : null}
+                {ontologyWrite || targetPaths.length > 0 ? null : request.alsoNamedPaths?.map((path) => (
+                  <p
+                    key={path}
+                    data-testid="acp-permission-path"
+                    className="break-all font-mono text-label leading-label text-[color:var(--color-text-primary)]"
+                  >
+                    {spelledOut(path)}
+                  </p>
+                ))}
               </div>
             )}
 
@@ -279,6 +297,16 @@ export function AcpPermissionCard({
             </div>
           </div>
         </div>
+
+        {/* Keeps its line once everything is read, so scrolling to the end moves no answer. */}
+        {commandShown && (edge.top || edge.bottom || questionEdge.top || questionEdge.bottom) ? (
+          <p
+            data-testid="acp-permission-command-goes-on"
+            className={cn('shrink-0 text-label leading-label text-[color:var(--color-status-warning)]', !edge.bottom && !questionEdge.bottom && 'invisible')}
+          >
+            {t('commandGoesOn')}
+          </p>
+        ) : null}
 
         <PermissionDecisions
           taskBound={taskBound}

@@ -107,7 +107,8 @@ export function LibraryQuestions({ answers, reviews, rewrites, onOpen, onAsk, as
           {answers.map((answer) => {
             const isWaiting = rewrites.get(answer.slug)?.phase === 'ready';
             const asks = reviews.get(answer.slug);
-            const news = asks ? answerNews(asks, (slug) => slug).kind : null;
+            const moved = asks ? answerNews(asks, (slug) => slug) : [];
+            const news = moved.length > 1 ? 'mixed' : moved[0]?.kind ?? null;
             const describedBy = `${observationId}-${encodeURIComponent(answer.slug)}`;
             return (
               <li key={answer.slug}>

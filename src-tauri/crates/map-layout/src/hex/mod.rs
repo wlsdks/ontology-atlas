@@ -250,7 +250,7 @@ pub fn lay_out_board<'a>(
     })
 }
 
-/// Every concept but the project and the domains that no domain holds, itself or through its
+/// Every concept but the projects and the domains that no domain holds, itself or through its
 /// capability. O(V).
 fn outside_every_domain(graph: &ConceptGraph<'_>, containment: &Containment) -> Vec<usize> {
     let domain_around = |concept: usize| {
@@ -261,8 +261,12 @@ fn outside_every_domain(graph: &ConceptGraph<'_>, containment: &Containment) -> 
         }
     };
     (0..graph.concepts().len())
-        .filter(|&concept| Some(concept) != containment.project)
-        .filter(|&concept| graph.kind(concept) != Some(ConceptKind::Domain))
+        .filter(|&concept| {
+            !matches!(
+                graph.kind(concept),
+                Some(ConceptKind::Project | ConceptKind::Domain)
+            )
+        })
         .filter(|&concept| domain_around(concept).is_none())
         .collect()
 }

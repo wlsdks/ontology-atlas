@@ -17,6 +17,7 @@ import {
 } from "@/shared/lib/vault-folder/native-vault/tauri-project-source";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
+import { resolveLocaleDisplayName } from "@/shared/lib/locale-text/locale-display-name";
 import { useGitLook } from "@/shared/lib/open-vault/git-look";
 import { askedProjectSource } from "../lib/project-source-scope";
 
@@ -59,12 +60,19 @@ export function projectSlugForSource(
  * the `slug` field, else the file name. O(docs).
  */
 export function projectSlugsOfDocs(docs: readonly VaultDoc[]): string[] {
-  return docs.flatMap((doc) => {
-    if (doc.frontmatter.kind !== "project") return [];
-    const field = typeof doc.frontmatter.slug === "string" ? doc.frontmatter.slug.trim() : "";
-    const slug = field || doc.slug.split("/").pop() || doc.slug;
-    return slug ? [slug] : [];
-  });
+  return docs.flatMap((doc) => projectSlugOfDoc(doc) || []);
+}
+
+function projectSlugOfDoc(doc: VaultDoc): string | null {
+  if (doc.frontmatter.kind !== "project") return null;
+  const field = typeof doc.frontmatter.slug === "string" ? doc.frontmatter.slug.trim() : "";
+  return field || doc.slug.split("/").pop() || doc.slug || null;
+}
+
+/** What a person knows the project named `projectSlug` by, in their language. */
+export function projectNameOf(projectSlug: string, docs: readonly VaultDoc[], locale: string): string {
+  const doc = docs.find((one) => projectSlugOfDoc(one) === projectSlug);
+  return doc ? resolveLocaleDisplayName(doc.frontmatter, locale, doc.title) : projectSlug;
 }
 
 export function useProjectSourceModel(input: {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { afterCommit, begin, canSelectMore, isLate, isTicked, keepListed, leftOutOf, NO_TICKS, setTick, toggleAll, type Ticks } from "./ticks";
+import { afterCommit, begin, canSelectMore, isLate, isTicked, keepListed, leftOutOf, NO_TICKS, setTick, tickOnly, toggleAll, type Ticks } from "./ticks";
 
 type Row = Parameters<typeof isTicked>[1];
 const row = (path: string, more: Partial<Row> = {}): Row => ({ path, startsTicked: true, leftOut: null, noTick: null, ...more });
@@ -60,6 +60,23 @@ describe("ticks", () => {
     const ticks = setTick(NO_TICKS, rows, ".env", true);
     expect(canSelectMore(ticks, rows)).toBe(false);
     expect(ticked(toggleAll(ticks, rows), rows)).toEqual([]);
+  });
+
+  it("over a narrowed list ticks and clears only what is in view", () => {
+    const rows = [row("a"), row("b"), row("c")];
+    const cleared = toggleAll(NO_TICKS, rows, [rows[1]!]);
+    expect(ticked(cleared, rows)).toEqual(["a", "c"]);
+    expect(rows.some((each) => isLate(cleared, each)), "one out of view is no new file").toBe(false);
+    expect(ticked(toggleAll(cleared, rows, [rows[1]!]), rows)).toEqual(["a", "b", "c"]);
+  });
+
+  it("chooses the files in view and no other with one press, an exception only when it was ticked by itself", () => {
+    const rows = [row("a"), row("b"), secret, conflict];
+    const only = tickOnly(NO_TICKS, rows, [rows[0]!, secret, conflict])!;
+    expect({ count: only.count, ticked: ticked(only.ticks, rows) }).toEqual({ count: 1, ticked: ["a"] });
+    expect(tickOnly(only.ticks, rows, [rows[0]!]), "it stands already").toBeNull();
+    expect(tickOnly(NO_TICKS, rows, [secret]), "it would leave nothing").toBeNull();
+    expect(ticked(tickOnly(setTick(NO_TICKS, rows, ".env", true), rows, [secret])!.ticks, rows)).toEqual([".env"]);
   });
 
   it("keeps a file out that the person left out, though the list was without it, also after the next commit", () => {

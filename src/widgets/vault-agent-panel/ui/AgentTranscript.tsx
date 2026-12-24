@@ -7,7 +7,7 @@ import { AGENT_ROUND_CAP, CONSTRUCTION_ROUND_CAP } from '@/features/vault-agent'
 import type { AgentEvent, AgentTurn } from '@/features/vault-agent';
 import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { SENT_LOG_RELATIVE_PATH } from '@/shared/lib/llm-connection/sent-log';
-import { workingShimmer } from '@/shared/lib/agent-chat/working-ink';
+import { WorkingText } from '@/shared/ui/agent-dock/working-text';
 import { cn } from '@/shared/lib/cn';
 import { Chip, controlClass, OntologyMapKindGlyph } from '@/shared/ui';
 import { CHAT_TURN_START_CLASS, ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
@@ -132,14 +132,15 @@ export function AgentTranscript({
             )}
 
             {turn.status === 'running' || turn.status === 'sending' ? (
-              <p
-                data-testid="agent-pending"
-                className={cn('text-label leading-label text-[color:var(--color-text-tertiary)]', workingShimmer(true))}
-              >
-                {t('working.step', {
-                  round: Math.max(1, turn.roundsUsed),
-                  cap: turn.construction ? CONSTRUCTION_ROUND_CAP : AGENT_ROUND_CAP,
-                })}
+              <p data-testid="agent-pending" className="flex text-label leading-label">
+                <WorkingText
+                  className="min-w-0 truncate"
+                  working
+                  words={t('working.step', {
+                    round: Math.max(1, turn.roundsUsed),
+                    cap: turn.construction ? CONSTRUCTION_ROUND_CAP : AGENT_ROUND_CAP,
+                  })}
+                />
               </p>
             ) : null}
 

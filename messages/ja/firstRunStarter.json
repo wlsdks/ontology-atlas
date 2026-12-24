@@ -41,6 +41,8 @@
   "buildFromCodeAtlasTaken": "ほかのファイルが入っているため、Atlasは使いません。名前を変えてから選び直してください。",
   "buildFromCodeSafety": "地図はこのフォルダにたまります。コードは変わりません。",
   "buildFromCodeSafetyReuse": "新しく作らず、このフォルダを続けて使います。",
+  "buildFromCodeSafetyFound": "新しく作らず、このフォルダーにあるマップをそのまま開きます。",
+  "buildFromCodeFoundGo": "マップを開く",
   "buildFromCodeChooseAnother": "別のフォルダを選ぶ",
   "buildFromCodeAgentReads": "{agent}がすぐにコードを読み始めます。読んだコードは{provider}に送られ、ファイルはこのコンピュータに残ります。",
   "buildFromCodeUnknownProvider": "{agent}が使うAIサービス"

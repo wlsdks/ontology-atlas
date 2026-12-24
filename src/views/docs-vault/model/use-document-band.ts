@@ -5,7 +5,7 @@ import type { VaultDoc } from '@/entities/docs-vault';
 import { recordedUnknownsInTexts } from '@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns';
 import type { DocumentProblems, ReviewQueueRow } from '@/shared/lib/open-vault/validation-protocol';
 import type { DocumentBandMark } from '@/widgets/docs-vault';
-import { useDayFormat, writtenDay } from '../lib/use-day-format';
+import { useChangedSinceReviewLine } from '@/features/vault-ontology';
 
 export interface DocumentBandContent {
   mark: DocumentBandMark;
@@ -53,7 +53,7 @@ export function useDocumentBand({ doc, problems, reviewRow, getDocContent }: {
   getDocContent: ((slug: string) => Promise<string>) | undefined;
 }): DocumentBandContent | null {
   const t = useTranslations('docsVault.documentBand');
-  const formatDay = useDayFormat();
+  const changedLine = useChangedSinceReviewLine();
   const unread = problems?.unreadLine ?? null;
   const asksText = unread === null && reviewRow?.reason === 'raised' && !reviewRow.note;
   const words = useFileWords(doc, getDocContent, { line: unread?.line ?? null, question: asksText });
@@ -65,11 +65,7 @@ export function useDocumentBand({ doc, problems, reviewRow, getDocContent }: {
     return words === null && getDocContent ? null : { mark: 'question', line: words?.question ?? t('noQuestion') };
   }
   if (reviewRow?.reason === 'changed-since-review') {
-    const reviewed = writtenDay(doc.frontmatter?.reviewed_at);
-    const name = reviewRow.reviewedBy;
-    const date = reviewed ? formatDay(reviewed.day, reviewed.timeZone) : null;
-    if (date === null) return { mark: 'changed', line: name ? t('changedByUndated', { name }) : t('changedUndated') };
-    return { mark: 'changed', line: name ? t('changedBy', { name, date }) : t('changed', { date }) };
+    return { mark: 'changed', line: changedLine({ by: reviewRow.reviewedBy, on: doc.frontmatter?.reviewed_at }) };
   }
   return null;
 }

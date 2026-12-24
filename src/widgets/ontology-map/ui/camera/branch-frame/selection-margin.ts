@@ -109,7 +109,8 @@ function graphSelectionFrame(
   const element = !model.capabilityById.has(id) && model.domainOf.has(id);
   // A member of the star open on the map keeps the zoom that opened it: its own mark always fits there, so the frame only pans.
   const inOpenStar = domainId !== null && domainId === lastOpenedDomainStar();
-  const capped = Math.min(band.maxScale, band.zoomBase * paint.selectZoomMaxRatio);
+  const zoomBase = Math.max(band.zoomBase, projectAloneScale(world, model, id, free, paint.frameMarginPx) ?? 0);
+  const capped = Math.min(band.maxScale, zoomBase * paint.selectZoomMaxRatio);
   // The zoom reads the side each name takes, which turns on the captions as drawn: the widest ones would send it elsewhere.
   const drawnStale = lastDrawnStale(model);
   const zoom = (element ? elementSelectionZoom : graphSelectionZoom)({
@@ -128,6 +129,28 @@ function graphSelectionFrame(
   const withEnds = [...marks(near), ...ends];
   const sets = inOpenStar ? [marks(whole), withEnds, marks(near), [{ x: own.x, y: own.y, box: { minX: -disc, maxX: disc, minY: -disc, maxY: disc } }]] : [marks(whole), withEnds, marks(near)];
   return selectionFrameTarget(camera, sets, viewport, free, paint.frameMarginPx, band.entryScale, zoom, farEnds, band.centred);
+}
+
+/**
+ * Of several projects, the zoom that fits the one `id` is in on the free map: the zoom-in is capped from there, as in a folder
+ * of that project alone, since the others share the overview's width and would leave the selection a knot. O(concepts).
+ */
+function projectAloneScale(world: TopologyWorld, model: DialModel, id: string, free: FreeMapRect, marginPx: number): number | null {
+  if (model.projects.length < 2) return null;
+  const project = model.projectOf.get(model.domainOf.get(id) ?? id);
+  if (project === undefined) return null;
+  const box = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+  for (const node of world.nodeById.values()) {
+    if (node.id !== project && model.projectOf.get(model.domainOf.get(node.id) ?? node.id) !== project) continue;
+    box.minX = Math.min(box.minX, node.x);
+    box.maxX = Math.max(box.maxX, node.x);
+    box.minY = Math.min(box.minY, node.y);
+    box.maxY = Math.max(box.maxY, node.y);
+  }
+  const width = box.maxX - box.minX;
+  const height = box.maxY - box.minY;
+  const scale = Math.min((free.maxX - free.minX - marginPx * 2) / width, (free.maxY - free.minY - marginPx * 2) / height);
+  return Number.isFinite(scale) && scale > 0 ? scale : null;
 }
 
 /** An open star's member as the domain frame weighs it: its node, its room in the star and its one-line name's reach. */

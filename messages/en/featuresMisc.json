@@ -11,6 +11,7 @@
     "addedKind": "{kind} added outside: {name}",
     "edited": "Changed outside: {name}",
     "editedKind": "{kind} changed outside: {name}",
+    "renamed": "“{name}” has a new file name: {file}",
     "removed": "Removed outside: {name}",
     "removedKind": "{kind} removed outside: {name}",
     "digestAdded": "{breakdown} added",

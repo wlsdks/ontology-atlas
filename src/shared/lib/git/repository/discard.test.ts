@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { wroteInApp } from "@/shared/lib/edit-provenance/app-write-windows";
 import { gitDiscard, gitDiscardAsk, gitHeldText, gitHeldTexts, gitPutBack, gitShowTrashed } from "./discard";
 
 const app = vi.hoisted(() => ({ invoke: null as ((name: string, args: Record<string, unknown>) => Promise<unknown>) | null }));
@@ -43,4 +44,16 @@ describe.each(Object.entries(COMMANDS))("%s", (command, { ask, none }) => {
   it("does nothing in a browser", async () => {
     await expect(ask(recorded[0]!.args)).resolves.toEqual(none);
   });
+});
+
+it.each([
+  ["a discard", (root: string) => gitDiscard(root, {} as never)],
+  ["a put back", (root: string) => gitPutBack(root, 1)],
+])("counts what %s writes as the app's own", async (what, act) => {
+  const root = `/repo of ${what}`;
+  let writtenAt = 0;
+  app.invoke = async () => void (writtenAt = Date.now());
+  await act(root);
+  expect(wroteInApp(root, writtenAt, "domains/support")).toBe(true);
+  expect(wroteInApp(root, writtenAt + 60_000, "domains/support")).toBe(false);
 });

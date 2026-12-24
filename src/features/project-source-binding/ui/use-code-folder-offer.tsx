@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FolderCode, ShieldCheck } from 'lucide-react';
-import { useTranslations } from 'use-intl';
+import { useLocale, useTranslations } from 'use-intl';
 
 import type { VaultDoc } from '@/entities/docs-vault';
 import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
@@ -9,8 +9,9 @@ import { Button, CONNECT_STAGE_LINK_CLASS } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { cn } from '@/shared/lib/cn';
 
-import { askedProjectSource } from '../lib/project-source-scope';
-import { defaultRuntime, useProjectSourceModel, type ProjectSourceRuntime } from '../model/use-project-source-model';
+import { projectsOfCode } from '../lib/projects-of-code';
+import { useConnectFolder } from '../model/use-connect-folder';
+import { projectNameOf, projectSlugsOfDocs, useProjectSourceModel, type ProjectSourceRuntime } from '../model/use-project-source-model';
 
 /** What a stage draws to connect the project's code folder: the folder found, its press and the way to another. */
 export interface CodeFolderOffer {
@@ -33,7 +34,7 @@ export function CodeFolderNote() {
  * The way out beside a retry or a grant, for a stage whose connected folder cannot be read: the
  * folder at `rootPath`, or the one then picked, becomes the project's connection for every screen.
  */
-export function ConnectAnotherFolder({ vaultHandle, projectSlug, docs, nodes, rootPath, onConnected, runtime = defaultRuntime, className, children }: {
+export function ConnectAnotherFolder({ vaultHandle, projectSlug, docs, nodes, rootPath, onConnected, runtime, className, children }: {
   vaultHandle: FileSystemDirectoryHandle;
   projectSlug: string;
   docs: readonly VaultDoc[];
@@ -45,46 +46,42 @@ export function ConnectAnotherFolder({ vaultHandle, projectSlug, docs, nodes, ro
   children: ReactNode;
 }) {
   const t = useTranslations('codeFolder');
-  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
-  async function connect() {
-    const vaultPath = runtime.rootPathOf(vaultHandle);
-    if (!vaultPath) return;
-    setState('busy');
-    try {
-      const chosen = rootPath ?? await runtime.pickRoot(t('pickerTitle'));
-      if (chosen === null) return setState('idle');
-      const { scope } = askedProjectSource(projectSlug, nodes, docs);
-      const result = await runtime.measure({ vaultPath, projectSlug, scope, rootPath: chosen });
-      if (result?.kind !== 'measured') return setState('failed');
-      setState('idle');
-      onConnected();
-    } catch {
-      setState('failed');
-    }
-  }
+  const { connect, busy, failed } = useConnectFolder({ vaultHandle, docs, nodes, pickerTitle: t('pickerTitle'), runtime });
+  const press = async () => { if (await connect(projectSlug, rootPath)) onConnected(); };
   return <>
-    <button type="button" className={className} disabled={state === 'busy'} data-testid="code-folder-another" onClick={() => void connect()}>{children}</button>
-    {state === 'failed' ? <span role="alert" data-testid="code-folder-error" className="text-body text-[color:var(--color-danger-text)]">{t('failed')}</span> : null}
+    <button type="button" className={className} disabled={busy} data-testid="code-folder-another" onClick={() => void press()}>{children}</button>
+    {failed ? <span role="alert" data-testid="code-folder-error" className="text-body text-[color:var(--color-danger-text)]">{t('failed')}</span> : null}
   </>;
 }
 
 /**
  * The one way a screen without code connects the code folder: it writes the project's own
  * connection, the one the map, Harness, Review and Running read, so no screen keeps its own answer.
- * `null` while the project has nothing to connect here (no folder or project open, a folder already
- * connected, or a record that cannot be read), and the screen draws its own way in. A recorded folder
- * that is gone is no connection: the offer stands, and its note names the folder.
+ * With several projects the press names the one it connects, and where nothing tells whose code the
+ * folder is, one press each asks. `null` while the project has nothing to connect here (no folder or
+ * project open, a folder already connected, or a record that cannot be read), and the screen draws
+ * its own way in. A recorded folder that is gone is no connection: the offer stands, and its note
+ * names the folder.
  */
-export function useCodeFolderOffer({ vaultHandle, projectSlug, docs, nodes, onConnected, runtime }: {
+export function useCodeFolderOffer({ vaultHandle, projectSlugs, docs, nodes, onConnected, runtime }: {
   vaultHandle: FileSystemDirectoryHandle | null;
-  projectSlug: string | null;
+  /** The projects the folder may be connected to; none leaves the screen its own way in. */
+  projectSlugs: readonly string[];
   docs: readonly VaultDoc[];
   nodes: readonly KnowledgeGraphNode[];
   onConnected: () => void;
   runtime?: ProjectSourceRuntime;
 }): { offer: CodeFolderOffer | null; loading: boolean; connections: number } {
   const t = useTranslations('codeFolder');
-  const source = useProjectSourceModel({ projectSlug, vaultHandle, nodes, docs, pickerTitle: t('pickerTitle'), runtime });
+  const locale = useLocale();
+  const slugKey = projectSlugs.join('\0');
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds every slug of the list
+  const projects = useMemo(() => projectsOfCode(projectSlugs, nodes, docs), [slugKey, nodes, docs]);
+  const isAsked = projects.length > 1;
+  const source = useProjectSourceModel({ projectSlug: projects[0] ?? null, vaultHandle, nodes, docs, pickerTitle: t('pickerTitle'), runtime });
+  const chosen = useConnectFolder({ vaultHandle, docs, nodes, pickerTitle: t('pickerTitle'), runtime });
+  /** A folder picked before the project was, while several are asked about. */
+  const [picked, setPicked] = useState<string | null>(null);
   const connections = source.view?.bindingCardinality ?? 0;
   const connected = connections > 0 && !source.unreadFolder;
   // Told only of a connection made while the stage stood: one already there on arrival did not end
@@ -104,27 +101,49 @@ export function useCodeFolderOffer({ vaultHandle, projectSlug, docs, nodes, onCo
     return { offer: null, loading: source.loading, connections };
   }
   const found = source.proposalSettled ? source.proposedRoot?.rootPath ?? null : null;
+  const folder = (isAsked ? picked : null) ?? found;
+  const busy = source.busy || chosen.busy;
   const pick = () => { void source.runNextAction(); };
+  const pickFirst = async () => {
+    const folderPicked = await chosen.pick();
+    if (folderPicked) setPicked(folderPicked);
+  };
+  const connectTo = async (project: string) => { if (await chosen.connect(project, folder)) onConnected(); };
+  const named = projectSlugsOfDocs(docs).length > 1 ? projectNameOf(projects[0]!, docs, locale) : null;
+  const icon = <FolderCode size={ICON_SIZE.lg} aria-hidden />;
+  const question = t(folder ? 'whose' : 'whichProject');
+  const action = isAsked
+    ? <div role="group" aria-label={question} data-testid="code-folder-whose" className={cn('flex flex-col items-center gap-3', !source.proposalSettled && 'invisible')}>
+        <p aria-hidden className="text-body leading-body text-[color:var(--color-text-secondary)]">{question}</p>
+        <div className="flex flex-wrap justify-center gap-2">
+          {projects.map((project) => (
+            <Button key={project} variant="outline" size="lg" className="max-w-full" disabled={busy || !source.proposalSettled} onClick={() => void connectTo(project)}>
+              <span className="min-w-0 truncate">{projectNameOf(project, docs, locale)}</span>
+            </Button>
+          ))}
+        </div>
+      </div>
+    : found
+      ? <Button variant="primary" size="lg" className="max-w-full" busy={busy} data-testid="code-folder-use" onClick={() => { void source.runNextAction({ rootPath: found }); }}>
+          {icon}
+          <span className="min-w-0 truncate">{named ? t('connectNamed', { project: named }) : t('useThis')}</span>
+        </Button>
+      : <Button variant="primary" size="lg" className={cn(!source.proposalSettled && 'invisible')} busy={busy} disabled={!source.proposalSettled} data-testid="code-folder-pick" onClick={pick}>
+          {icon}
+          {named ? t('chooseNamed', { project: named }) : t('connect')}
+        </Button>;
   return {
     loading: false,
     connections,
     offer: {
       pick,
-      folder: found ? { name: folderName(found), path: found, testId: 'code-folder-found' } : undefined,
-      action: found
-        ? <Button variant="primary" size="lg" busy={source.busy} data-testid="code-folder-use" onClick={() => { void source.runNextAction({ rootPath: found }); }}>
-            <FolderCode size={ICON_SIZE.lg} aria-hidden />
-            {t('useThis')}
-          </Button>
-        : <Button variant="primary" size="lg" className={cn(!source.proposalSettled && 'invisible')} busy={source.busy} disabled={!source.proposalSettled} data-testid="code-folder-pick" onClick={pick}>
-            <FolderCode size={ICON_SIZE.lg} aria-hidden />
-            {t('connect')}
-          </Button>,
-      link: found
-        ? <button type="button" className={CONNECT_STAGE_LINK_CLASS} disabled={source.busy} data-testid="code-folder-pick" onClick={pick}>{t('chooseOther')}</button>
+      folder: folder ? { name: folderName(folder), path: folder, testId: 'code-folder-found' } : undefined,
+      action,
+      link: folder
+        ? <button type="button" className={CONNECT_STAGE_LINK_CLASS} disabled={busy} data-testid="code-folder-pick" onClick={isAsked ? () => void pickFirst() : pick}>{t('chooseOther')}</button>
         : undefined,
-      note: source.error
-        ? <span role="alert" data-testid="code-folder-error" data-failure-code={source.error} className="text-[color:var(--color-danger-text)]">{t('failed')}</span>
+      note: source.error || chosen.failed
+        ? <span role="alert" data-testid="code-folder-error" data-failure-code={source.error ?? 'measurement_failed'} className="text-[color:var(--color-danger-text)]">{t('failed')}</span>
         : source.unreadFolder
           ? <span role="status" data-testid="code-folder-unread" className="min-w-0 [overflow-wrap:anywhere]">
               {t(source.view.topGap?.id === 'source_gone' ? 'gone' : 'unreadable', { path: source.unreadFolder })}

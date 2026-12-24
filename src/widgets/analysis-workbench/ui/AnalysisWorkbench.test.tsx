@@ -42,6 +42,23 @@ describe('map dock conversation frame', () => {
     await waitFor(() => expect(opener).toHaveFocus());
     route.remove(); opener.remove();
   });
+  it('puts the cursor in the message box once it takes text, and leaves it to the person after their next key', async () => {
+    const box = (disabled: boolean) => <div data-acp-composer><textarea data-testid="message-box" disabled={disabled} /></div>;
+    const frame = (conversation?: React.ReactNode) => wrapper(<AnalysisWorkbench context={context} contextLabel="Project" open conversation={conversation} onClose={() => {}} />);
+    const view = render(frame());
+    expect(screen.getByTestId('analysis-workbench-close')).toHaveFocus();
+    view.rerender(frame(box(true)));
+    expect(screen.getByTestId('analysis-workbench-close')).toHaveFocus();
+    view.rerender(frame(box(false)));
+    await waitFor(() => expect(screen.getByTestId('message-box')).toHaveFocus());
+    view.unmount();
+
+    const again = render(frame());
+    fireEvent.keyDown(window, { key: 'Tab' });
+    again.rerender(frame(box(false)));
+    await Promise.resolve();
+    expect(screen.getByTestId('analysis-workbench-close')).toHaveFocus();
+  });
   it('keeps focus where it is when the panel comes back on its own', () => {
     render(wrapper(<AnalysisWorkbench context={context} contextLabel="Project" open takesFocusOnOpen={false} onClose={() => {}} />));
     expect(screen.getByTestId('analysis-workbench-close')).not.toHaveFocus();
