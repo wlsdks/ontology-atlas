@@ -101,6 +101,7 @@
   "problem": {
     "name-empty": "请填写名称。",
     "name-not-unique": "已有 MCP 服务器使用此名称。",
+    "id-not-unique": "文件中还有一个 id 相同的 MCP 服务器，因此两个都不会使用。请移除其中一个。",
     "command-missing": "请填写命令。",
     "command-not-absolute": "请写完整路径：智能体运行时没有 PATH。",
     "url-missing": "请填写地址。",

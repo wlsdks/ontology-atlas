@@ -27,11 +27,12 @@ export interface VaultConnectorsState {
   vaultRoot: string | null;
   allowedHere: (connector: ConnectorRecord) => boolean;
   isOnHere: (connector: ConnectorRecord) => boolean;
-  waitingHere: ReadonlySet<string>;
-  changedSinceAllowed: ReadonlySet<string>;
-  allowHere: (id: string) => boolean;
+  waitingHere: ReadonlySet<ConnectorRecord>;
+  changedSinceAllowed: ReadonlySet<ConnectorRecord>;
+  /** Both take the row that was pressed: an id may stand on two of them. */
+  allowHere: (connector: ConnectorRecord) => boolean;
   reload: () => Promise<void>;
-  setEnabled: (id: string, enabled: boolean) => Promise<ConnectorWriteResult | null>;
+  setEnabled: (connector: ConnectorRecord, enabled: boolean) => Promise<ConnectorWriteResult | null>;
   upsert: (
     connector: ConnectorRecord,
     options?: { allowHere?: boolean },
@@ -42,7 +43,7 @@ export interface VaultConnectorsState {
 /** Stable, so a consumer memoising on `connectors` does not rebuild its session descriptor. */
 const NONE: ConnectorRecord[] = [];
 const NO_KEYS: string[] = [];
-const NO_IDS: ReadonlySet<string> = new Set();
+const NO_ROWS: ReadonlySet<ConnectorRecord> = new Set();
 
 interface Loaded {
   store: ConnectorStore;
@@ -163,19 +164,18 @@ export function useVaultConnectors(
     [allowedHere, vaultRoot],
   );
   const waitingHere = useMemo(() => {
-    if (vaultRoot === null) return NO_IDS;
-    const ids = connectors
-      .filter((connector) => connector.enabled && !allowedHere(connector))
-      .map((connector) => connector.id);
-    return ids.length > 0 ? new Set(ids) : NO_IDS;
+    if (vaultRoot === null) return NO_ROWS;
+    const rows = connectors.filter((connector) => connector.enabled && !allowedHere(connector));
+    return rows.length > 0 ? new Set(rows) : NO_ROWS;
   }, [allowedHere, connectors, vaultRoot]);
   const changedSinceAllowed = useMemo(() => {
-    const ids = [...waitingHere].filter((id) => approvals.allowed('connector', vaultRoot, id) !== null);
-    return ids.length > 0 ? new Set(ids) : NO_IDS;
+    const rows = [...waitingHere].filter(({ id }) => approvals.allowed('connector', vaultRoot, id) !== null);
+    return rows.length > 0 ? new Set(rows) : NO_ROWS;
   }, [approvals, vaultRoot, waitingHere]);
 
   // A press consents to the record as the screen shows it.
-  const shown = (id: string) => connectors.find((connector) => connector.id === id);
+  const allowHere = (connector: ConnectorRecord) =>
+    recordApproval('connector', vaultRoot, connector.id, connectorFingerprint(connector));
 
   return {
     setup,
@@ -188,26 +188,16 @@ export function useVaultConnectors(
     isOnHere,
     waitingHere,
     changedSinceAllowed,
-    allowHere: (id) => {
-      const connector = shown(id);
-      return connector
-        ? recordApproval('connector', vaultRoot, id, connectorFingerprint(connector))
-        : false;
-    },
+    allowHere,
     reload,
-    setEnabled: (id, enabled) => {
-      const connector = shown(id);
+    setEnabled: (connector, enabled) => {
       // Before the write, so the row never reads "waiting" between the two.
-      if (enabled && connector) {
-        recordApproval('connector', vaultRoot, id, connectorFingerprint(connector));
-      }
-      return run((s) => s.setEnabled(id, enabled));
+      if (enabled) allowHere(connector);
+      return run((s) => s.setEnabled(connector.id, enabled));
     },
     upsert: (connector, options) => {
-      const before = shown(connector.id);
-      if (options?.allowHere || (before !== undefined && allowedHere(before))) {
-        recordApproval('connector', vaultRoot, connector.id, connectorFingerprint(connector));
-      }
+      const before = connectors.find(({ id }) => id === connector.id);
+      if (options?.allowHere || (before !== undefined && allowedHere(before))) allowHere(connector);
       return run((s) => s.upsert(connector));
     },
     remove: async (id) => {

@@ -87,6 +87,7 @@ export function ownsSecretRef(connectorId: string, entry: ConnectorValueEntry): 
 export type ConnectorProblem =
   | 'name-empty'
   | 'name-not-unique'
+  | 'id-not-unique'
   | 'command-missing'
   | 'command-not-absolute'
   | 'url-missing'
@@ -119,6 +120,8 @@ export function connectorProblems(
   ) {
     problems.push('name-not-unique');
   }
+  // The keychain and this computer's approval go by the id, so neither can tell the two apart.
+  if (siblings.filter((other) => other.id === record.id).length > 1) problems.push('id-not-unique');
   if (record.transport === 'stdio') {
     const command = record.command?.trim() ?? '';
     if (!command) problems.push('command-missing');

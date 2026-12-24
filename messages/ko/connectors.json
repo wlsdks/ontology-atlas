@@ -101,6 +101,7 @@
   "problem": {
     "name-empty": "이름을 적어 주세요.",
     "name-not-unique": "같은 이름의 MCP 서버가 이미 있어요.",
+    "id-not-unique": "파일에 같은 id를 가진 MCP 서버가 또 있어서 둘 다 쓰지 않아요. 하나를 지워 주세요.",
     "command-missing": "명령을 적어 주세요.",
     "command-not-absolute": "전체 경로를 적어 주세요. 에이전트는 PATH 없이 실행돼요.",
     "url-missing": "주소를 적어 주세요.",

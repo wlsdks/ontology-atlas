@@ -1231,6 +1231,21 @@ describe('a connector a shared folder switched on, in the app', () => {
     expect(vault.files.get('.ontology-atlas/connectors.json')).toBe(before);
   });
 
+  it('offers neither Allow nor the switch while two rows share an id, and says why on both', async () => {
+    const [first, second] = ['/bin/first', '/bin/second'].map((command) => (
+      { ...stdioRecord, name: command.slice(5), command, env: [], enabled: command === '/bin/first' }));
+    const vault = fakeConnectorsVault(
+      JSON.stringify({ version: 1, connectors: [first, second] }), '/Users/probe/repeated');
+    draw(<Panel handle={vault.handle} />);
+    const rows = await screen.findAllByTestId('connectors-item');
+    expect(screen.getByTestId('connectors-item-allow')).toBeDisabled();
+    expect(within(rows[1]!).getByTestId('connectors-item-toggle')).toBeDisabled();
+    for (const row of rows) expect(row).toHaveTextContent(ko.connectors.problem['id-not-unique']);
+
+    fireEvent.click(within(rows[1]!).getByTestId('connectors-item-menu'));
+    expect(within(await screen.findByTestId('connectors-item-dialog')).getByRole('heading')).toHaveTextContent('second');
+  });
+
   it('cannot be allowed until the keychain has said that its token is there', async () => {
     let answer!: () => void;
     bridge.statusAfter.set('connector:c1:NOTION_TOKEN', new Promise((resolve) => { answer = resolve; }));

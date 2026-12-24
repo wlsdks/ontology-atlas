@@ -101,6 +101,7 @@
   "problem": {
     "name-empty": "名前を入力してください。",
     "name-not-unique": "この名前は別のMCPサーバですでに使われています。",
+    "id-not-unique": "ファイルに同じidのMCPサーバがもう1つあるため、どちらも使われません。片方を削除してください。",
     "command-missing": "コマンドを入力してください。",
     "command-not-absolute": "フルパスで入力してください。エージェントはPATHなしで動きます。",
     "url-missing": "アドレスを入力してください。",

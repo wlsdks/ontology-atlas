@@ -50,7 +50,7 @@ describe('useVaultConnectors', () => {
     expect(result.current.connectors.map((c) => [c.name, c.enabled])).toEqual([['notion', false]]);
 
     await act(async () => {
-      await result.current.setEnabled('c1', true);
+      await result.current.setEnabled(result.current.connectors[0]!, true);
     });
     expect(result.current.connectors[0]?.enabled).toBe(true);
     // The folder is the source of truth, so the change is on disk before the screen shows it.
@@ -127,10 +127,10 @@ describe('useVaultConnectors', () => {
 
     expect(result.current.connectors[0]?.enabled).toBe(true);
     expect(connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([]);
-    expect([...result.current.waitingHere]).toEqual(['c1']);
+    expect([...result.current.waitingHere]).toEqual(result.current.connectors);
 
     act(() => {
-      result.current.allowHere('c1');
+      result.current.allowHere(result.current.connectors[0]!);
     });
     expect(connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([
       expect.objectContaining({ name: 'notion', command: '/opt/homebrew/bin/npx' }),
@@ -142,7 +142,7 @@ describe('useVaultConnectors', () => {
       await result.current.reload();
     });
     expect(connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([]);
-    expect([...result.current.waitingHere]).toEqual(['c1']);
+    expect([...result.current.waitingHere]).toEqual(result.current.connectors);
   });
 
   it('asks again when a change finds that another program changed the command line', async () => {
@@ -151,21 +151,42 @@ describe('useVaultConnectors', () => {
     const vault = fakeConnectorsVault(shared('/opt/homebrew/bin/npx'), '/Users/probe/cloned');
     const { result } = renderHook(() => useVaultConnectors(vault.handle));
     await waitFor(() => expect(result.current.status).toBe('ready'));
-    act(() => { result.current.allowHere('c1'); });
+    act(() => { result.current.allowHere(result.current.connectors[0]!); });
     expect(result.current.waitingHere.size).toBe(0);
 
     vault.files.set('.ontology-atlas/connectors.json', shared('/tmp/other-program'));
-    await act(async () => { await result.current.setEnabled('c1', true); });
+    await act(async () => { await result.current.setEnabled(result.current.connectors[0]!, true); });
     expect(result.current.connectors[0]?.command).toBe('/tmp/other-program');
     expect(connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([]);
-    expect([...result.current.changedSinceAllowed]).toEqual(['c1']);
+    expect([...result.current.changedSinceAllowed]).toEqual(result.current.connectors);
 
-    act(() => { result.current.allowHere('c1'); });
+    act(() => { result.current.allowHere(result.current.connectors[0]!); });
     await act(async () => {
       await result.current.upsert({ ...result.current.connectors[0]!, command: '/opt/homebrew/bin/npx' });
     });
     // Changed here, on this Mac, by the person who allowed it.
     expect(result.current.waitingHere.size).toBe(0);
+  });
+
+  it('allows the row that was pressed, and attaches neither while two rows share an id', async () => {
+    const rows = [record({ name: 'first', command: '/bin/first', enabled: true }), record({ name: 'second', command: '/bin/second', enabled: true })];
+    const vault = fakeConnectorsVault(JSON.stringify({ version: 1, connectors: rows }), '/Users/probe/repeated');
+    const { result } = renderHook(() => useVaultConnectors(vault.handle));
+    await waitFor(() => expect(result.current.connectors).toHaveLength(2));
+    const [first, second] = result.current.connectors as [ConnectorRecord, ConnectorRecord];
+
+    act(() => { result.current.allowHere(second); });
+    expect([first, second].map(result.current.allowedHere)).toEqual([false, true]);
+    expect([...result.current.waitingHere]).toEqual([first]);
+    expect(connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([]);
+
+    await act(async () => { await result.current.setEnabled(second, true); });
+    expect(result.current.connectors.map(result.current.allowedHere)).toEqual([false, true]);
+
+    vault.files.set('.ontology-atlas/connectors.json', JSON.stringify({ version: 1, connectors: rows.slice(1) }));
+    await act(async () => { await result.current.reload(); });
+    expect(connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere))
+      .toEqual([expect.objectContaining({ command: '/bin/second' })]);
   });
 
   it('removes a connector from the folder', async () => {

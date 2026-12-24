@@ -22,6 +22,7 @@ import {
   recordFromDiscovered,
   type CustomPrefill,
 } from '../model/connector-draft';
+import { connectorPlace } from '../model/connector-place';
 import { forgetSecrets } from '../model/connector-secrets';
 import { useConnectorDiscovery } from '../model/use-connector-discovery';
 import { useConnectorSecretPresence } from '../model/use-connector-secret-presence';
@@ -96,8 +97,8 @@ export function ConnectorsPanel({
   );
 
   const [addOpen, setAddOpen] = useState(false);
-  const [detailId, setDetailId] = useState<string | null>(null);
-  const detail = store.connectors.find((connector) => connector.id === detailId) ?? null;
+  const [detailPlace, setDetailPlace] = useState<string | null>(null);
+  const detail = store.connectors.find((connector) => connectorPlace(store.connectors, connector) === detailPlace) ?? null;
   // Held, not looked up: the confirmation outlives the row, and a title derived from `store.connectors` would blank mid-sentence.
   const [pending, setPending] = useState<ConnectorRecord | null>(null);
   const [removalAnnouncement, setRemovalAnnouncement] = useState('');
@@ -267,9 +268,9 @@ export function ConnectorsPanel({
         isOnHere={store.isOnHere}
         waitingHere={store.waitingHere}
         changedSinceAllowed={store.changedSinceAllowed}
-        onToggle={(id, enabled) => void store.setEnabled(id, enabled)}
-        onAllow={(id) => void store.allowHere(id)}
-        onOpenDetail={setDetailId}
+        onToggle={(connector, enabled) => void store.setEnabled(connector, enabled)}
+        onAllow={(connector) => void store.allowHere(connector)}
+        onOpenDetail={(connector) => setDetailPlace(connectorPlace(store.connectors, connector))}
         testIdPrefix={testIdPrefix}
       />
 
@@ -310,11 +311,11 @@ export function ConnectorsPanel({
         connector={detail}
         on={detail ? store.isOnHere(detail) : false}
         keychain={keychain}
-        onClose={() => setDetailId(null)}
+        onClose={() => setDetailPlace(null)}
         onUpsert={(connector) => void store.upsert(connector)}
         /* Remove asks first, naming the irreversible half (`forgetSecrets` cannot be undone); the detail dialog closes as the confirmation opens, since stacked modals are forbidden. */
         onRemove={(connector) => {
-          setDetailId(null);
+          setDetailPlace(null);
           setPending(connector);
         }}
         testIdPrefix={testIdPrefix}

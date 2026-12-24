@@ -101,6 +101,7 @@
   "problem": {
     "name-empty": "Give it a name.",
     "name-not-unique": "Another MCP server already uses this name.",
+    "id-not-unique": "Another MCP server in the file has the same id, so neither is used. Remove one of them.",
     "command-missing": "Enter the command.",
     "command-not-absolute": "Write the full path: the agent runs without a PATH.",
     "url-missing": "Give the address.",
