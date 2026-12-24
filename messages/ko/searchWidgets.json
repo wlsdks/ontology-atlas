@@ -85,6 +85,7 @@
         "workarounds": "우회 코드"
       },
       "words": {
+        "teach": "업무|규칙|견적|답장",
         "today": "이번 주|기한",
         "organizationMap": "그래프",
         "flow": "과정|단계",
@@ -239,6 +240,7 @@
       "goTo_changes": "리뷰로",
       "goTo_workStatus": "작업 현황 화면으로",
       "goTo_forYou": "내 차례로",
+      "goTo_teach": "AI 가르치기로",
       "goTo_today": "오늘로",
       "goTo_organizationMap": "지도로",
       "goTo_flow": "흐름으로",

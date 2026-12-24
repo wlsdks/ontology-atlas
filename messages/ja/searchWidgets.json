@@ -85,6 +85,7 @@
         "workarounds": "その場しのぎ"
       },
       "words": {
+        "teach": "業務|ルール|見積|返信",
         "today": "今週|期限",
         "organizationMap": "グラフ",
         "flow": "プロセス|手順",
@@ -239,6 +240,7 @@
       "goTo_changes": "レビューへ移動",
       "goTo_workStatus": "作業状況画面へ移動",
       "goTo_forYou": "確認待ちへ移動",
+      "goTo_teach": "AIに教えるへ移動",
       "goTo_today": "今日へ移動",
       "goTo_organizationMap": "マップへ移動",
       "goTo_flow": "フローへ移動",

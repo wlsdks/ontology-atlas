@@ -46,7 +46,7 @@ async function railOrder(page: Page): Promise<string[]> {
 }
 
 test.describe("organization folder door", () => {
-  test("the FDE starter makes an organization folder in a chosen empty folder and lands on its stage", async ({ page }) => {
+  test("the FDE starter makes an organization folder in a chosen empty folder and lands on Teach the AI, whose rail grows with the first typed document", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const emptyRoot = "/Users/probe/claims-engagement";
     await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, folders: { [emptyRoot]: {} }, vaultPick: emptyRoot });
@@ -66,8 +66,9 @@ test.describe("organization folder door", () => {
     await page.getByTestId("first-run-create").click();
     expect(await listDesktopFiles(page, emptyRoot)).toEqual([]);
     await page.getByTestId("new-folder-create").click();
-    await page.waitForURL(/\/en\/organization\/$/, { timeout: 30_000 });
-    await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "empty", { timeout: 30_000 });
+    await page.waitForURL(/\/en\/teach\/$/, { timeout: 30_000 });
+    await expect(page.getByTestId("app-nav-rail-item-teach")).toHaveAttribute("data-active", "true");
+    expect(await railOrder(page)).toEqual(["teach", "organization", "git", "agents"]);
     expect(await listDesktopFiles(page, emptyRoot)).toContain("organization/_template.md");
   });
 
@@ -101,7 +102,7 @@ test.describe("organization folder door", () => {
     await dialog.getByTestId("first-run-create").click();
     await dialog.getByTestId("new-folder-create").click();
     await expect(dialog).toHaveCount(0);
-    await expect.poll(() => railOrder(page), { timeout: 30_000 }).toContain("today");
+    await expect.poll(() => railOrder(page), { timeout: 30_000 }).toEqual(["teach", "organization", "git", "agents"]);
     expect(await listDesktopFiles(page, emptyRoot)).toContain("organization/_template.md");
   });
 
@@ -116,6 +117,8 @@ test.describe("organization folder door", () => {
     });
     await stubOrganizationBridge(page, NOTHING_READ, { unreadFromFolder: true });
     await mountDesktopVault(page, "en");
+    await page.waitForURL(/\/en\/teach\/$/);
+    await page.getByTestId("app-nav-rail-item-organization").click();
     await page.waitForURL(/\/en\/organization\/$/);
     const screen = page.getByTestId("organization");
     await expect(screen).toHaveAttribute("data-organization-state", "empty", { timeout: 30_000 });
@@ -155,6 +158,8 @@ test.describe("organization folder door", () => {
     await setOverview(page, FIXTURE_OVERVIEW);
     await writeDesktopFile(page, "organization/roles/claims-team-lead.md", ROLE);
     await expect(screen).toHaveAttribute("data-organization-state", "rows", { timeout: 30_000 });
+    // The first typed document brings the other tiles at once, and the page stays.
+    await expect.poll(() => railOrder(page)).toEqual(["teach", "today", "organizationMap", "flow", "organization", "measures", "deliverables", "git", "agents", "automations"]);
     await page.getByTestId("organization-view-list").click();
     await expect(screen).toHaveAttribute("data-organization-view", "list");
     await dropOnApp(page, {

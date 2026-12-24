@@ -64,7 +64,7 @@
     "codeTitle": "コード",
     "codeBody": "コードプロジェクトの中にatlasフォルダを作ります。",
     "organizationTitle": "FDE",
-    "organizationBody": "顧客組織のフォルダ。コードは読みません。",
+    "organizationBody": "見積書、報告書、お客様への返信などの会社の仕事。",
     "emptyTitle": "空のフォルダ",
     "emptyBody": "空のオントロジーフォルダ。",
     "whereHeading": "{kind, select, organization {新しいFDEフォルダ} other {新しい空のフォルダ}}",

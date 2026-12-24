@@ -31,6 +31,7 @@ const role = { slug: "organization/roles/claims-lead", frontmatter: { type: "rol
 const NOTHING = await countedFolder();
 const PAGE = await countedFolder(wikiPage);
 const ORGANIZATION = await countedFolder(role, wikiPage);
+const ORGANIZATION_TEMPLATE_ONLY = await countedFolder({ slug: "organization/_template", frontmatter: { title: "Shape" } });
 const MAP_AND_ROLE = await countedFolder(role, concept);
 const MAP_AND_PAGE = await countedFolder(wikiPage, concept);
 
@@ -55,6 +56,13 @@ describe("useMapWaitsForFolder", () => {
     expect(result.current).toBe(true);
     expect(mocks.replace).toHaveBeenCalledWith("/today/");
     expect(mocks.cancel).toHaveBeenCalledWith(3);
+  });
+
+  it("sends a loaded organization folder with only its template to Teach the AI", () => {
+    mocks.vault = { status: "loaded", manifest: ORGANIZATION_TEMPLATE_ONLY };
+    const { result } = renderHook(() => useMapWaitsForFolder(null));
+    expect(result.current).toBe(true);
+    expect(mocks.replace).toHaveBeenCalledWith("/teach/");
   });
 
   it("keeps the map for a codebase folder that also holds an organization document", () => {

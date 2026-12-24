@@ -10,12 +10,13 @@ import { NotFoundScreen } from '@/views/terminal-state';
 import { MapWithReason } from './MenuScreen';
 
 /** The screens only an organization folder has, by destination id. */
-const ORGANIZATION_SCREENS = ['today', 'organizationMap', 'flow', 'organization', 'measures', 'deliverables'] as const satisfies readonly DestinationId[];
+const ORGANIZATION_SCREENS = ['teach', 'today', 'organizationMap', 'flow', 'organization', 'measures', 'deliverables'] as const satisfies readonly DestinationId[];
 
 type OrganizationScreen = (typeof ORGANIZATION_SCREENS)[number];
 
 /** The rail's own word for each screen: an organization folder's map is its Map there, with no label of its own. */
 const RAIL_LABEL = {
+  teach: 'teach',
   today: 'today',
   organizationMap: 'map',
   flow: 'flow',
