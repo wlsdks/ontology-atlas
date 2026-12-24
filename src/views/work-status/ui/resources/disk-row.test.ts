@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { buildOutputAnswers } from '@/tests/helpers/build-output-answers';
 
 import { clearableGb, diskFiguresOf, diskRowOf, gainedGb } from './disk-row';
-import { GB } from './resources.fixture';
 
+const GB = 1_000_000_000;
 const answers = buildOutputAnswers();
 type State = Exclude<keyof typeof answers, 'onAnotherSystem'>;
 
@@ -18,16 +18,16 @@ function drawn(state: State, canCleanUp = false) {
 describe('the line, the note and the button', () => {
   it.each([
     ['measuring', ['measuring', 'slower', 'clear incremental']],
-    ['somethingToClear', ['line 75', 'slower', 'clear incremental']],
-    ['measuringAgain', ['line 75', 'slower', 'clear incremental']],
+    ['somethingToClear', ['line 80', 'slower', 'clear incremental']],
+    ['measuringAgain', ['line 80', 'slower', 'clear incremental']],
     ['clearing', ['clearing', 'slower', 'stop']],
     ['clearingAll', ['clearing', 'startsOver', 'stop']],
     ['stopping', ['clearing', 'slower', 'stop']],
     ['awaitingSpace', ['clearing', 'slower', null]],
-    ['endedAndMeasuring', ['result 73', 'stays', null]],
-    ['endedWithMore', ['resultShort 73', 'startsOver', 'clearMore whole-profile 40']],
-    ['endedWithNothingMore', ['result 41', 'stays', null]],
-    ['freeSpaceDidNotGrow', ['noGain', 'startsOver', 'clearMore whole-profile 40']],
+    ['endedAndMeasuring', ['result 78', 'stays', null]],
+    ['endedWithMore', ['resultShort 78', 'startsOver', 'clearMore whole-profile 45']],
+    ['endedWithNothingMore', ['result 44', 'stays', null]],
+    ['freeSpaceDidNotGrow', ['noGain', 'startsOver', 'clearMore whole-profile 45']],
     ['failed', ['failed', 'slower', 'clear incremental']],
     ['nothingToClear', ['nothing', 'inUse', null]],
     ['noOutput', ['none', null, null]],
@@ -42,12 +42,12 @@ describe('the line, the note and the button', () => {
 
   it('offer step two before any press where step one gives nothing, with what it costs', () => {
     const disk = { ...answers.somethingToClear, figure: { ...answers.somethingToClear.figure!, incrementalBytes: 0 } };
-    expect(diskRowOf(disk, false)).toMatchObject({ line: { key: 'line', sizeGb: 140 }, note: 'startsOver', button: { kind: 'clear', step: 'whole-profile' } });
+    expect(diskRowOf(disk, false)).toMatchObject({ line: { key: 'line', sizeGb: 150 }, note: 'startsOver', button: { kind: 'clear', step: 'whole-profile' } });
   });
 
   it('tell what went when a clear is stopped, and offer the rest of the same step', () => {
     const disk = { ...answers.somethingToClear, lastClear: { endedAt: '2026-12-25T00:00:00Z', ending: { kind: 'cleared' as const, gainedBytes: 12 * GB } } };
-    expect(diskRowOf(disk, false)).toMatchObject({ line: { key: 'resultShort', sizeGb: 12 }, note: 'slower', button: { kind: 'clearMore', step: 'incremental', sizeGb: 75 } });
+    expect(diskRowOf(disk, false)).toMatchObject({ line: { key: 'resultShort', sizeGb: 12 }, note: 'slower', button: { kind: 'clearMore', step: 'incremental', sizeGb: 80 } });
   });
 
   it('offer step one again after a clear that freed nothing, while it still gives something', () => {
@@ -59,6 +59,11 @@ describe('the line, the note and the button', () => {
     const disk = { ...answers.nothingToClear, lastClear: { endedAt: '2026-12-25T00:00:00Z', ending: { kind: 'nothing-to-clear' as const } } };
     expect(diskRowOf(disk, false).line.key).toBe('nothing');
   });
+});
+
+it('counts the disk as macOS does, with the digits System Settings shows before the point', () => {
+  const disk = { ...answers.somethingToClear, diskBytes: 994_610_155_520, freeBytes: 306_200_000_000 };
+  expect(diskFiguresOf(disk)).toMatchObject({ totalGb: 994, freeGb: 306 });
 });
 
 describe('under a tenth of the disk free', () => {

@@ -301,7 +301,7 @@ for (const [width, locale] of [[1440, "en"], [1440, "ko"], [1040, "en"], [1040, 
 
 test("a clear pressed twice is one, goes on while another tab is open, and its result is told once", async ({ page }) => {
   await openResources(page, CALM, { buildOutput: DISK.somethingToClear });
-  await expect(diskLine(page)).toHaveText("About 75 GB of build output to clear");
+  await expect(diskLine(page)).toHaveText("About 80 GB of build output to clear");
   await guardOver(page);
   await diskAct(page).dblclick();
   await expect(diskAct(page)).toHaveAttribute("data-act", "stop");
@@ -312,12 +312,12 @@ test("a clear pressed twice is one, goes on while another tab is open, and its r
   await expect(disk(page).getByRole("status")).toHaveText("");
 
   // The minutes grow while the file's other tests run.
-  const told = /^\d+ min ago · Cleared build output, 73 GB more free$/;
+  const told = /^\d+ min ago · Cleared build output, 78 GB more free$/;
   await setBuildOutput(page, DISK.endedAndMeasuring);
   await expect(diskLine(page)).toHaveText(told);
   await expect(disk(page).getByRole("status")).toHaveText(told);
   await setBuildOutput(page, DISK.endedWithMore);
-  await expect(diskAct(page)).toHaveText(/^Clear 40 GB more/);
+  await expect(diskAct(page)).toHaveText(/^Clear 45 GB more/);
   await expect(disk(page).getByRole("status")).toHaveText(told);
   expect(await sentTo(page, "build_output_clear")).toEqual([{ ask: "offer", input: { repositoryPath: expect.any(String), step: "incremental" } }, { ask: "press", id: "offer-1" }]);
   expect(await sentTo(page, "build_output_stop")).toEqual([]);

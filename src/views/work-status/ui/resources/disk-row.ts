@@ -1,6 +1,6 @@
 import type { BuildOutputRead, BuildOutputStep, LastBuildOutputClear } from '@/shared/contract/work-status';
 
-import { gigabytes } from './resource-form';
+import { diskGigabytes } from './resource-form';
 
 export type OfferedDisk = Extract<BuildOutputRead, { kind: 'offered' }>;
 
@@ -39,12 +39,13 @@ const FULL_GB = 5;
 
 const isLow = ({ freeBytes, diskBytes }: OfferedDisk) => freeBytes < diskBytes * LOW_SHARE;
 
+/** Whole GB, cut and not rounded: they are the digits before the point in System Settings (994.61 GB). */
 export function diskFiguresOf(disk: OfferedDisk): DiskFigures {
   const { freeBytes, diskBytes } = disk;
-  const freeGb = gigabytes(freeBytes);
+  const freeGb = diskGigabytes(freeBytes);
   return {
-    totalGb: Math.round(gigabytes(diskBytes)),
-    freeGb: Math.round(freeGb),
+    totalGb: Math.floor(diskGigabytes(diskBytes)),
+    freeGb: Math.floor(freeGb),
     usedShare: diskBytes > 0 ? Math.min(1, Math.max(0, 1 - freeBytes / diskBytes)) : 0,
     tone: freeGb < FULL_GB ? 'full' : isLow(disk) ? 'low' : 'plain',
   };
@@ -52,13 +53,13 @@ export function diskFiguresOf(disk: OfferedDisk): DiskFigures {
 
 /** What a press would clear, never more than it gives: whole GB, to 5 above 20. */
 export function clearableGb(bytes: number): number {
-  const gb = Math.floor(gigabytes(bytes));
+  const gb = Math.floor(diskGigabytes(bytes));
   return gb > 20 ? gb - (gb % 5) : gb;
 }
 
 /** How much free space grew: whole GB, with one decimal under 1; 0 reads as no growth. */
 export function gainedGb(bytes: number): number {
-  const gb = gigabytes(bytes);
+  const gb = diskGigabytes(bytes);
   return gb >= 1 ? Math.floor(gb) : Math.floor(gb * 10) / 10;
 }
 

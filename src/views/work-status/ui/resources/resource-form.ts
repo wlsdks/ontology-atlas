@@ -27,4 +27,9 @@ export const RESOURCE_FORM: Record<ResourceSize, ResourceForm> = {
 export const EMPTY_GROUND = 'linear-gradient(var(--color-overlay-2), var(--color-overlay-2)), var(--color-elevated)';
 
 const BYTES_PER_GB = 1024 ** 3;
+/** Of memory, which macOS counts in powers of two. */
 export const gigabytes = (bytes: number): number => bytes / BYTES_PER_GB;
+
+const BYTES_PER_DISK_GB = 1_000_000_000;
+/** Of a disk, which macOS counts in powers of ten, as Rust's rules for clearing do. */
+export const diskGigabytes = (bytes: number): number => bytes / BYTES_PER_DISK_GB;
