@@ -300,6 +300,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
 
   // The write is one of Atlas's own tools or a file path; only a tool has words of its own.
   const appliedWrite = toolLabel(`mcp__${VAULT_MCP_SERVER_NAME}__${event.detail ?? ''}`, VAULT_MCP_SERVER_NAME);
+  const target = [appliedWrite.kind === 'known' ? t(`tool.${appliedWrite.text}`) : appliedWrite.text, event.concept].filter(Boolean).join(' · ');
   return (
     <p
       data-acp-entry="notice"
@@ -321,9 +322,13 @@ export const TranscriptEntry = memo(function TranscriptEntry({
           : event.text === 'auto-refused'
             ? <RefusedNotice what={event.detail ?? ''} because={event.because} />
             : event.text === 'applied-without-review'
-              ? t('notice.appliedWithoutReview', {
-                target: [appliedWrite.kind === 'known' ? t(`tool.${appliedWrite.text}`) : appliedWrite.text, event.concept].filter(Boolean).join(' · '),
-              })
+              ? t('notice.appliedWithoutReview', { target })
+              : event.text === 'question-withdrawn'
+                ? t('notice.questionWithdrawn', { target })
+              : event.text === 'mode-set-back' || event.text === 'mode-not-set-back'
+                ? t(event.text === 'mode-set-back' ? 'notice.modeSetBack' : 'notice.modeNotSetBack', { mode: event.mode ?? '' })
+              : event.text === 'stopped-after-allow'
+                ? t(event.may === 'run' ? 'notice.stoppedAfterAllowRun' : 'notice.stoppedAfterAllow', { target })
               : event.text === 'fix-commands-ask'
                 ? tWorkarounds('commandsAsk')
               : event.text === 'turn-stopped'

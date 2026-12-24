@@ -35,7 +35,7 @@
     "pending": "실행 대기",
     "completed": "완료",
     "failed": "실패",
-    "cancelled": "취소됨",
+    "cancelled": "중지됨, 이미 쓰였을 수 있음",
     "not-run": "실행 안 함"
   },
   "summaryJoin": " · ",

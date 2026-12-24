@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/shared/lib/llm-connection/tauri-vault-agent-tools', () => ({ closeVaultAgentTools: async () => undefined }));
 
-import type { AgentTurn } from '@/features/vault-agent';
+import type { AgentToolApproval, AgentTurn } from '@/features/vault-agent';
 
 import { connectionKey, conversations, type AgentConnection } from './conversation-store';
 
@@ -13,6 +13,11 @@ const local = (model: string): AgentConnection => ({ provider: 'local', localEnd
 const accept = (connection: AgentConnection) => conversations.accept(FOLDER, connectionKey(connection)!);
 const accepted = () => conversations.read(FOLDER).accepted;
 const TURN = { id: 't1', events: [] } as unknown as AgentTurn;
+
+function consent() {
+  conversations.connect(FOLDER, ANTHROPIC);
+  accept(ANTHROPIC);
+}
 
 beforeEach(() => conversations.reset());
 
@@ -42,9 +47,31 @@ describe('the consent of a conversation', () => {
   });
 });
 
+it('starts no turn before the person has consented', () => {
+  conversations.connect(FOLDER, ANTHROPIC);
+  expect(conversations.begin(FOLDER, TURN)).toBeNull();
+  accept(ANTHROPIC);
+  expect(conversations.begin(FOLDER, TURN)).not.toBeNull();
+});
+
+it.each([
+  ['answerer', () => conversations.connect(FOLDER, OPENAI)],
+  ['permission', () => conversations.withdraw(FOLDER)],
+  ['permission', () => conversations.withdrawAllBut('/other')],
+  ['stopped', () => conversations.endForFolder(FOLDER)],
+  [undefined, () => conversations.cancelCard(FOLDER)],
+] as const)('keeps why a waiting card went: %s', (wentBecause, end) => {
+  consent();
+  const card: AgentToolApproval = { id: 'a1', status: 'pending', calls: [], reason: 'policy' };
+  conversations.change(FOLDER, conversations.read(FOLDER).id, () => ({ approval: card }));
+  end();
+  expect(conversations.read(FOLDER).approval).toEqual({ ...card, status: 'cancelled', wentBecause });
+});
+
 describe('whether a page that opens shows the conversation', () => {
   it('shows one that runs, whatever its panel was, and a finished one only when it was left open', () => {
     expect(conversations.comesBack(FOLDER)).toBe(false);
+    consent();
     const running = conversations.begin(FOLDER, TURN)!;
     expect(conversations.comesBack(FOLDER)).toBe(true);
     conversations.end(FOLDER, running);
@@ -57,6 +84,7 @@ describe('whether a page that opens shows the conversation', () => {
 });
 
 it('draws nothing of a turn that outlived its forgotten conversation', () => {
+  consent();
   conversations.begin(FOLDER, TURN);
   const { id } = conversations.read(FOLDER);
   conversations.forget(FOLDER);

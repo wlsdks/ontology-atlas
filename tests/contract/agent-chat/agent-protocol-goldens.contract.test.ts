@@ -373,9 +373,12 @@ describe('the goldens of the agent protocol are what the page client says and re
   });
 
   it('holds no home folder and nothing that looks like a key', () => {
-    for (const name of readdirSync(GOLDENS)) {
+    const files = readdirSync(GOLDENS, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
+    for (const name of files.map((entry) => path.relative(GOLDENS, path.join(entry.parentPath, entry.name)))) {
       const text = readFileSync(path.join(GOLDENS, name), 'utf8');
       expect(text, name).not.toMatch(/\/Users\/|\/home\/|[A-Z]:\\\\Users|\bsk-[A-Za-z0-9]|ghp_|Bearer /u);
+      // A real program also sends who is signed in, and what they have left to use.
+      if (name.startsWith('programs')) expect(text, name).not.toMatch(/[\w.]@[\w-]+\.\w|_?auth\/status_update|quota\/|rateLimit|https?:|\/private\/|toolu_|msg_|req_/u);
     }
   });
 });

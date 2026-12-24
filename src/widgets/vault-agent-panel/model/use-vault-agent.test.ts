@@ -57,11 +57,11 @@ vi.mock('@/shared/lib/llm-connection/tauri-vault-agent-tools', () => ({
  * ready until it ends. `ready: false` makes the snapshot refuse; `begin` may be held.
  */
 const undo = vi.hoisted(() => ({
-  ready: false, tracked: true, open: new Map<string, string>(), taken: 0, calls: [] as string[], begin: null as Promise<void> | null,
+  ready: false, tracked: true, open: new Map<string, string>(), taken: 0, calls: [] as string[], begin: null as Promise<void> | null, during: null as null | 'check' | 'aside', act: () => {},
 }));
 vi.mock('@/shared/lib/agent-undo', () => ({
   isAgentUndoAvailable: () => true,
-  isTrackedByUndo: async () => undo.tracked,
+  isTrackedByUndo: async () => { if (undo.during === 'check') undo.act(); return undo.tracked; },
   beginUndoTurn: async (_rootPath: string, conversationId: string) => {
     undo.calls.push('begin');
     await undo.begin;
@@ -75,7 +75,7 @@ vi.mock('@/shared/lib/agent-undo', () => ({
     if (undo.open.get(conversationId) === turnId) undo.open.delete(conversationId);
   },
   isUndoReady: (conversationId: string) => undo.open.has(conversationId),
-  setAsideOthersChanges: () => { undo.calls.push('note'); },
+  setAsideOthersChanges: async () => { undo.calls.push('note'); if (undo.during === 'aside') undo.act(); },
   noteUndoToolSettled: () => {},
   closeUndoGroup: () => { undo.calls.push('close'); },
 }));
@@ -83,7 +83,7 @@ vi.mock('@/shared/lib/agent-undo', () => ({
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { approvalOutcome } from './approval-outcome';
 import { useBuildUnfinished } from './build-unfinished';
-import { conversations } from './conversation-store';
+import { connectionKey, conversations } from './conversation-store';
 import { useVaultAgent, type UseVaultAgentArgs } from './use-vault-agent';
 import { EMPTY_SCREEN_CONTEXT } from '@/features/vault-agent/model/screen-context.fixture';
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
@@ -118,6 +118,18 @@ function args(): UseVaultAgentArgs {
     },
   };
 }
+
+const consent = () => {
+  const { connection } = conversations.read('/vault');
+  if (connection) conversations.accept('/vault', connectionKey(connection)!);
+};
+
+/** A page whose person has accepted the consent sheet. */
+const openPage: typeof renderHook = (render, options) => {
+  const page = renderHook(render, options);
+  act(consent);
+  return page;
+};
 
 const PATCH_ARGS = { slug: 'capabilities/payment', body: 'Charges a card.' };
 
@@ -157,6 +169,7 @@ beforeEach(() => {
   undo.open.clear();
   undo.calls = [];
   undo.begin = null;
+  undo.during = null;
   writes.refresh.mockReset().mockResolvedValue(undefined);
 });
 
@@ -176,7 +189,7 @@ describe('useVaultAgent: a turn that ends badly still ends', () => {
   it('releases running and the elapsed clock, marks the turn failed, and logs the error', async () => {
     const thrown = new Error('runner bridge died');
     runner.play = () => Promise.reject(thrown);
-    const { result } = renderHook(() => useVaultAgent(args()));
+    const { result } = openPage(() => useVaultAgent(args()));
     await act(async () => { await result.current.send('what changed?'); });
     expect(result.current.running).toBe(false);
     expect(result.current.elapsedSeconds).toBeNull();
@@ -192,7 +205,7 @@ describe('useVaultAgent: a turn that ends badly still ends', () => {
       [{ seq: 1, kind: 'sent', roundsUsed: 1, sentChars: 10, auditCount: 1 }, { seq: 2, kind: 'error', code: 'failed', detail: 'invalid-provider-response' }],
       [{ seq: 1, kind: 'sent', roundsUsed: 1, sentChars: 10, auditCount: 1 }, { seq: 2, kind: 'text', paragraphs: [{ text: 'Ready.', citations: [] }], grounding: 'unread', sources: [], nextStep: null }, { seq: 3, kind: 'done' }],
     ];
-    const { result } = renderHook(() => useVaultAgent(args()));
+    const { result } = openPage(() => useVaultAgent(args()));
     await act(async () => { await result.current.send('Inspect evidence'); });
     expect(result.current.turns.at(-1)?.events.at(-1)).toEqual({ kind: 'notice', code: 'failed', text: 'The request could not be completed. (invalid-provider-response)' });
     await act(async () => { await result.current.send('Try again'); });
@@ -202,7 +215,7 @@ describe('useVaultAgent: a turn that ends badly still ends', () => {
 
   it('marks a turn failed when there is no app to run it', async () => {
     runner.play = async () => null;
-    const { result } = renderHook(() => useVaultAgent(args()));
+    const { result } = openPage(() => useVaultAgent(args()));
     await act(async () => { await result.current.send('question'); });
     expect(result.current.turns.at(-1)?.status).toBe('failed');
   });
@@ -213,7 +226,7 @@ describe('useVaultAgent: Stop', () => {
     undo.ready = true;
     let endStopped!: () => void;
     runner.play = () => new Promise((resolve) => { endStopped = () => resolve('ended'); });
-    const { result } = renderHook(() => useVaultAgent(args()));
+    const { result } = openPage(() => useVaultAgent(args()));
     let stopped!: Promise<void>;
     await act(async () => { stopped = result.current.send('Fill in payment'); });
     act(() => { result.current.stop(); });
@@ -232,7 +245,7 @@ describe('useVaultAgent: Stop', () => {
   it('ends a turn stopped before its first send as stopped, with its notice, and never starts it', async () => {
     let letGo!: () => void;
     undo.begin = new Promise<void>((resolve) => { letGo = resolve; });
-    const { result } = renderHook(() => useVaultAgent(args()));
+    const { result } = openPage(() => useVaultAgent(args()));
     let sending!: Promise<void>;
     act(() => { sending = result.current.send('question'); });
     await waitFor(() => expect(undo.calls).toEqual(['begin']));
@@ -250,7 +263,7 @@ describe('useVaultAgent: Stop', () => {
     runner.play = (played) => new Promise((resolve) => {
       ends.push(() => { void Promise.resolve(played.onEvent({ seq: 1, kind: 'cancelled' })).then(() => resolve('ended')); });
     });
-    const { result } = renderHook(() => useVaultAgent(args()));
+    const { result } = openPage(() => useVaultAgent(args()));
     let firstSend!: Promise<void>;
     let secondSend!: Promise<void>;
     await act(async () => { firstSend = result.current.send('first'); });
@@ -278,7 +291,7 @@ describe('useVaultAgent: Stop', () => {
       for (const event of [held!, row!, { seq: 5, kind: 'cancelled' as const }]) await played.onEvent(event);
       return 'ended';
     };
-    const { result } = renderHook(() => useVaultAgent(args()));
+    const { result } = openPage(() => useVaultAgent(args()));
     let pending!: Promise<void>;
     await act(async () => { pending = result.current.send('edit it'); });
     await waitFor(() => expect(runner.started).toHaveLength(1));
@@ -294,7 +307,7 @@ for (const retirement of ['stop', 'connection', 'coding agent'] as const) {
   it(`gives the turn its stop signal and retires it on ${retirement}`, async () => {
     let end!: () => void;
     runner.play = (played) => new Promise((resolve) => { end = () => { void Promise.resolve(played.onEvent({ seq: 1, kind: 'cancelled' })).then(() => resolve('ended')); }; });
-    const hook = renderHook((input) => useVaultAgent(input), { initialProps: args() });
+    const hook = openPage((input) => useVaultAgent(input), { initialProps: args() });
     let sending!: Promise<void>;
     act(() => { sending = hook.result.current.send('question'); });
     await waitFor(() => expect(runner.started).toHaveLength(1));
@@ -317,7 +330,7 @@ describe('useVaultAgent: leaving the page', () => {
   const [sent, call, row] = writeTurn('patch_concept', PATCH_ARGS, 'applied');
   const [, , heldWrite, waitingRow] = writeTurn('patch_concept', PATCH_ARGS, 'held');
   const DONE: AgentTurnEvent = { seq: 9, kind: 'done' };
-  const open = (over: Partial<UseVaultAgentArgs> = {}) => renderHook((input) => useVaultAgent(input), { initialProps: { ...args(), ...over } });
+  const open = (over: Partial<UseVaultAgentArgs> = {}) => openPage((input) => useVaultAgent(input), { initialProps: { ...args(), ...over } });
 
   /** Starts a turn whose events the test hands over, and returns once the app runs it. */
   async function startTurn(page: ReturnType<typeof open>) {
@@ -447,7 +460,7 @@ describe('useVaultAgent: leaving the page', () => {
 describe('useVaultAgent: the turn the app runs', () => {
   it('asks the app for the turn the person sent, with the screen as context', async () => {
     runner.streams = [[{ seq: 1, kind: 'done' }]];
-    const hook = renderHook(() => useVaultAgent({ ...args(), screenContext: { ...EMPTY_SCREEN_CONTEXT, focusedSlug: 'capabilities/payment' } }));
+    const hook = openPage(() => useVaultAgent({ ...args(), screenContext: { ...EMPTY_SCREEN_CONTEXT, focusedSlug: 'capabilities/payment' } }));
     await act(async () => { await hook.result.current.send('What does payment do?'); });
     expect(runner.started[0]!.turn).toEqual({
       conversationId: hook.result.current.conversationId,
@@ -473,7 +486,7 @@ describe('useVaultAgent: the turn the app runs', () => {
       await played.onEvent({ seq: 4, kind: 'done' });
       return 'ended';
     };
-    const hook = renderHook(() => useVaultAgent(args()));
+    const hook = openPage(() => useVaultAgent(args()));
     let sending!: Promise<void>;
     act(() => { sending = hook.result.current.send('question'); });
     await waitFor(() => expect(runner.started).toHaveLength(1));
@@ -490,7 +503,7 @@ describe('useVaultAgent: the turn the app runs', () => {
 
   it('runs Build from code as a construction turn with the local model chosen in settings', async () => {
     runner.streams = [[{ seq: 1, kind: 'done' }]];
-    const hook = renderHook(() => useVaultAgent({ ...args(), provider: 'local', localEndpoint: { baseUrl: 'http://localhost:11434', model: 'fixture' } }));
+    const hook = openPage(() => useVaultAgent({ ...args(), provider: 'local', localEndpoint: { baseUrl: 'http://localhost:11434', model: 'fixture' } }));
     await act(async () => { await hook.result.current.buildFromCode('Build the map from the connected code.'); });
     expect(runner.started[0]!.turn).toMatchObject({ provider: 'local', baseUrl: 'http://localhost:11434', model: 'fixture', construction: true, question: 'Build the map from the connected code.' });
     expect(hook.result.current.turns.at(-1)?.events[0]).toMatchObject({ kind: 'user', text: 'Build the map from the connected code.' });
@@ -500,7 +513,7 @@ describe('useVaultAgent: the turn the app runs', () => {
 describe('useVaultAgent: a write applies at once only when the policy and undo allow', () => {
   it('applies an in-vault edit inside the undo turn, counts it and refreshes the map', async () => {
     runner.streams = [writeTurn('patch_concept', PATCH_ARGS, 'applied')];
-    const hook = renderHook(() => useVaultAgent(args()));
+    const hook = openPage(() => useVaultAgent(args()));
     await act(async () => { await hook.result.current.send('Tighten the payment note.'); });
     expect(runner.answers).toEqual([{ kind: 'write', apply: true, mayPreview: false }]);
     expect(hook.result.current.approval).toBeNull();
@@ -513,7 +526,7 @@ describe('useVaultAgent: a write applies at once only when the policy and undo a
   it('holds the edit on a card showing the exact arguments while undo is not ready, and Apply names the held write', async () => {
     undo.ready = false;
     runner.streams = [writeTurn('patch_concept', PATCH_ARGS, 'held')];
-    const hook = renderHook(() => useVaultAgent(args()));
+    const hook = openPage(() => useVaultAgent(args()));
     await act(async () => { await hook.result.current.send('Tighten the payment note.'); });
     expect(runner.answers).toEqual([{ kind: 'write', apply: false, mayPreview: false }]);
     expect(hook.result.current.undoUnavailable).toBe('vault-too-large');
@@ -532,7 +545,7 @@ describe('useVaultAgent: a write applies at once only when the policy and undo a
   it('holds the edit when Ask before every write is on, and Cancel sends nothing', async () => {
     writeAskBeforeEveryWrite(true);
     runner.streams = [writeTurn('patch_concept', PATCH_ARGS, 'held')];
-    const hook = renderHook(() => useVaultAgent(args()));
+    const hook = openPage(() => useVaultAgent(args()));
     await act(async () => { await hook.result.current.send('Tighten the payment note.'); });
     expect(hook.result.current.approval).toMatchObject({ status: 'pending', reason: 'ask-every-write' });
     act(() => { hook.result.current.cancelApproval(); });
@@ -554,7 +567,7 @@ describe('useVaultAgent: a write applies at once only when the policy and undo a
       await played.onEvent({ seq: 5, kind: 'done' });
       return 'ended';
     };
-    const hook = renderHook(() => useVaultAgent(args()));
+    const hook = openPage(() => useVaultAgent(args()));
     await act(async () => { await hook.result.current.send('Tighten the payment note.'); });
     expect(runner.answers).toEqual([
       { kind: 'write', apply: true, mayPreview: false },
@@ -563,11 +576,23 @@ describe('useVaultAgent: a write applies at once only when the policy and undo a
     ]);
   });
 
+  it.each(['check', 'aside'] as const)('holds the write itself when the setting is switched on during its undo %s', async (during) => {
+    undo.during = during;
+    undo.act = () => writeAskBeforeEveryWrite(true);
+    const [sent, call, held, row] = writeTurn('patch_concept', PATCH_ARGS, 'held');
+    runner.streams = [[sent!, call!, held!, row!, { seq: 9, kind: 'done' }]];
+    const hook = openPage(() => useVaultAgent(args()));
+    await act(async () => { await hook.result.current.send('Tighten the payment note.'); });
+    expect(runner.answers).toEqual([{ kind: 'write', apply: false, mayPreview: false }]);
+    expect(hook.result.current.approval).toMatchObject({ status: 'pending', reason: 'ask-every-write' });
+    expect(undo.calls, 'the next write must not find this one still at work').toEqual(['begin', 'note', 'close', 'end']);
+  });
+
   it('shows the server\'s own preview for a binding of the opened folder, and lets it run before the card', async () => {
     writeAskBeforeEveryWrite(true);
     const input = { projectSlug: 'projects/app', rootPath: '/vault' };
     runner.streams = [writeTurn('connect_project_source', input, 'previewed')];
-    const hook = renderHook(() => useVaultAgent(args()));
+    const hook = openPage(() => useVaultAgent(args()));
     await act(async () => { await hook.result.current.send('Connect the code.'); });
     expect(runner.answers).toEqual([{ kind: 'write', apply: false, mayPreview: true }]);
     expect(hook.result.current.approval).toMatchObject({
@@ -579,7 +604,7 @@ describe('useVaultAgent: a write applies at once only when the policy and undo a
   describe('a build is unfinished until something finalizes the map in that folder', () => {
     const FINALIZE = ['finalize_project_meaning', { projectSlug: 'projects/p' }] as const;
     const refused = writeTurn(...FINALIZE, 'applied').map((event) => (event.kind === 'toolResult' ? { ...event, outcome: 'error' as const, applied: false } : event));
-    const hook = (over: Partial<UseVaultAgentArgs> = {}) => renderHook(() => ({
+    const hook = (over: Partial<UseVaultAgentArgs> = {}) => openPage(() => ({
       agent: useVaultAgent({ ...args(), ...over }), here: useBuildUnfinished('/vault'), elsewhere: useBuildUnfinished('/other'),
     }));
 
@@ -615,6 +640,7 @@ describe('useVaultAgent: a write applies at once only when the policy and undo a
       await act(async () => { await result.current.agent.buildFromCode('Build the map'); });
       act(() => { conversations.forget('/vault'); });
       expect(result.current.here).toBe(true);
+      act(consent);
       await act(async () => { await result.current.agent.send('Finish it'); });
       expect(result.current.here).toBe(false);
     });
@@ -623,7 +649,7 @@ describe('useVaultAgent: a write applies at once only when the policy and undo a
   it('has the connected code read again after a write, applied at once or from the card', async () => {
     const before = lookAtGitAgain();
     runner.streams.push(writeTurn('patch_concept', PATCH_ARGS, 'applied'), writeTurn('connect_project_source', { projectSlug: 'projects/p', rootPath: '/elsewhere' }, 'held'));
-    const { result } = renderHook(() => useVaultAgent(args()));
+    const { result } = openPage(() => useVaultAgent(args()));
     await act(async () => { await result.current.send('Fix it'); });
     await act(async () => { await result.current.send('Connect it'); });
     await act(async () => { await result.current.apply(); });
@@ -633,7 +659,7 @@ describe('useVaultAgent: a write applies at once only when the policy and undo a
   it('counts nothing for a write the server answered without writing, and still closes its undo step', async () => {
     undo.ready = true;
     runner.streams.push(writeTurn('patch_concept', PATCH_ARGS, 'applied').map((event) => (event.kind === 'toolResult' ? { ...event, applied: false } : event)));
-    const { result } = renderHook(() => useVaultAgent(args()));
+    const { result } = openPage(() => useVaultAgent(args()));
     await act(async () => { await result.current.send('Fix it'); });
     expect(result.current.sessionSummary).toEqual({ concepts: 0, relations: 0 });
     expect(undo.calls).toEqual(['begin', 'note', 'close', 'end']);
@@ -642,7 +668,7 @@ describe('useVaultAgent: a write applies at once only when the policy and undo a
   it('never says applied when the server answered that it wrote nothing', async () => {
     bridge.rejection = 'tools-wrote-nothing: patch_concept';
     runner.streams.push(writeTurn('patch_concept', PATCH_ARGS, 'held'));
-    const { result } = renderHook(() => useVaultAgent(args()));
+    const { result } = openPage(() => useVaultAgent(args()));
     await act(async () => { await result.current.send('Fix it'); });
     await act(async () => { await result.current.apply(); });
     expect(result.current.approval?.status).toBe('failed');
@@ -653,7 +679,7 @@ describe('useVaultAgent: a write applies at once only when the policy and undo a
   it('says which applied write the server refused', async () => {
     undo.ready = false;
     runner.streams = [writeTurn('patch_concept', PATCH_ARGS, 'held')];
-    const hook = renderHook(() => useVaultAgent(args()));
+    const hook = openPage(() => useVaultAgent(args()));
     await act(async () => { await hook.result.current.send('Tighten the payment note.'); });
     bridge.reply = { text: 'concept-not-found: capabilities/payment', isError: true };
     await act(async () => { await hook.result.current.apply(); });
@@ -665,7 +691,7 @@ describe('useVaultAgent: a write applies at once only when the policy and undo a
     vi.spyOn(console, 'error').mockImplementation(() => {});
     undo.ready = false;
     runner.streams = [writeTurn('patch_concept', PATCH_ARGS, 'held')];
-    const hook = renderHook(() => useVaultAgent(args()));
+    const hook = openPage(() => useVaultAgent(args()));
     await act(async () => { await hook.result.current.send('Tighten the payment note.'); });
     bridge.rejection = 'tools-ended: the server ended';
     await act(async () => { await hook.result.current.apply(); });

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useAgentDoctor } from '@/features/acp-doctor';
 import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
+import { folderHolds } from '@/shared/lib/agent-chat/folder-holds';
 import { ChangedThisConversation } from '@/features/agent-undo';
 import { authRepairOf, failedRequest, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, readAcpTrouble, runningAnswerOf, runningResponder, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion } from '@/features/acp-session';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
@@ -46,6 +47,7 @@ import { PermissionSlot } from './chat-panel/permission/PermissionSlot';
 import { isAllowOnceDisabled } from './chat-panel/permission/allow-once-gate';
 import { PresentationSurface } from './chat-panel/PresentationSurface';
 import { TranscriptOffers } from './chat-panel/transcript-pane/TranscriptOffers';
+import { FolderBusyState } from '@/shared/ui/agent-dock/folder-busy-state';
 import { ChatTranscriptPane, chatTranscriptMask } from '@/shared/ui/agent-dock/chat-transcript-pane';
 import { CHAT_COMPOSER_CARD_CLASS } from '@/shared/ui/agent-dock/chat-composer-card';
 import { AgentConnectionIdentity } from '@/shared/ui/agent-dock/agent-connection-identity';
@@ -53,7 +55,7 @@ import { TranscriptRows } from './chat-panel/transcript-pane/TranscriptRows';
 import { turnTailOf } from './chat-panel/turn/turn-tail';
 import { TurnTail } from './transcript/TurnTail';
 import { TurnThoughts } from './transcript/TurnThoughts';
-import { ConnectStoppedState, EmptyState, FolderBusyState, StartingState } from './chat-panel/transcript-pane/transcript-states';
+import { ConnectStoppedState, EmptyState, StartingState } from './chat-panel/transcript-pane/transcript-states';
 import { MappingRunRow } from './chat-panel/mapping-run/MappingRunRow';
 import { MappingRunRequests, numberedRequests, useRequestLine } from './chat-panel/mapping-run/MappingRunRequests';
 import { MappingRunRequestsDialog, type RunRequestItem } from './chat-panel/mapping-run/MappingRunRequestsDialog';
@@ -813,7 +815,7 @@ export function AcpChatPanelBody({
             })))}
           />
         ) : null}
-        {folderBusy ? <FolderBusyState t={t} waiting={folderBusy.waiting} onStop={folderBusy.stop} /> : null}
+        {folderBusy ? <FolderBusyState waiting={folderBusy.waiting} onStop={folderBusy.stop} /> : null}
         {connectStopped ? (
           <ConnectStoppedState
             t={t}
@@ -1197,17 +1199,21 @@ function UnkeptPanel({ dockKey, ...props }: AcpChatPanelProps & { dockKey: strin
   const nonce = props.openingRequest?.nonce;
   const spent = useSyncExternalStore(keptPanels.subscribe, () => nonce !== undefined && keptPanels.isSpent(nonce));
   const handed = useSyncExternalStore(keptPanels.subscribe, () => keptPanels.wordsFor(dockKey));
-  const folderBusy = useFolderBusy('', props.vaultRoot);
+  const ownKey = `unkept:${useId()}`;
+  const { vaultRoot } = props;
+  const folderBusy = useFolderBusy(ownKey, vaultRoot);
+  useEffect(() => () => folderHolds.tell(ownKey, []), [ownKey]);
   const [atWork, setAtWork] = useState(false);
   const { onTurnStarted, onRuntimeChange, openingRequest } = props;
   const turnStarted = useCallback<NonNullable<AcpChatPanelProps['onTurnStarted']>>((start) => {
     answering.current = openingRequest?.text === start.text ? openingRequest.shown ?? start.text : start.text;
     return onTurnStarted?.(start) ?? null;
   }, [onTurnStarted, openingRequest]);
-  const busyChanged = useCallback<NonNullable<AcpChatPanelProps['onBusyChange']>>((busy, _readOnly, _outlives, _stop, _waiting, stopping) => {
+  const busyChanged = useCallback<NonNullable<AcpChatPanelProps['onBusyChange']>>((busy, readOnly, _outlives, stop, waiting, stopping) => {
     setAtWork(busy);
+    folderHolds.tell(ownKey, busy && !readOnly && vaultRoot ? [{ key: ownKey, folder: vaultRoot, waiting, stop, yields: true }] : []);
     if (!busy || stopping) answering.current = null;
-  }, []);
+  }, [ownKey, vaultRoot]);
   // A kept turn can start to wait while this one runs: this one ends on screen, with its Stop, first.
   const blocked = folderBusy && !atWork ? { sessionEnabled: false, folderBusy } : null;
   return (

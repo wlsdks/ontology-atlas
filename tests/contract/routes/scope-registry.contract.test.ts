@@ -307,15 +307,6 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
     note: "editor draft, by the folder's full path; a shared one would save one project's words into another's file",
   },
 
-  // Per-vault content that is **not protected** (see KNOWN_UNPROTECTED below)
-  {
-    key: "demo:recent-search-slugs:v1",
-    kind: "storage",
-    scope: "vault-scoped",
-    file: "src/widgets/search-palette/ui/SearchPalette.tsx",
-    note: "recent search slugs; the consumer filters by intersection with the current node, so the damage is small",
-  },
-
   {
     key: "demo:change-baseline:v1",
     kind: "legacy",
@@ -367,8 +358,6 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
  * fails immediately.
  */
 const KNOWN_UNPROTECTED: Record<string, string> = {
-  "demo:recent-search-slugs:v1":
-    "the consumer filters by intersection with the current node, so nothing false shows on screen; low repair priority",
 };
 
 /** A feature in a folder of its own needs no row here: its keys start with this and its id. */

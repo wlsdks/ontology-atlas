@@ -1,4 +1,5 @@
 import type { AgentToolApproval, AgentTurn } from '@/features/vault-agent';
+import { folderHolds, folderWriter } from '@/shared/lib/agent-chat/folder-holds';
 import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
 import { closeVaultAgentTools } from '@/shared/lib/llm-connection/tauri-vault-agent-tools';
 
@@ -41,7 +42,10 @@ interface Kept {
   shown: Conversation;
   /** The turn that runs now; aborting it is how it ends early. */
   running: AbortController | null;
+  /** Every turn whose last write has not landed, a stopped one included. */
+  unsettled: Set<AbortController>;
   applying: boolean;
+  endForFolder: () => void;
   /** The app may hold a tool server for this conversation. */
   hasTools: boolean;
   viewers: number;
@@ -64,18 +68,35 @@ const listeners = new Set<() => void>();
 function keptIn(folder: string): Kept {
   const found = kept.get(folder);
   if (found) return found;
-  const made: Kept = { shown: { ...NO_CONVERSATION, id: crypto.randomUUID() }, running: null, applying: false, hasTools: false, viewers: 0 };
+  const made: Kept = { shown: { ...NO_CONVERSATION, id: crypto.randomUUID() }, running: null, unsettled: new Set(), applying: false, endForFolder: () => conversations.endForFolder(folder), hasTools: false, viewers: 0 };
   kept.set(folder, made);
   return made;
 }
 
+export const holdKey = (folder: string | null): string => `built-in:${folder}`;
+
+const cardWaits = (entry: Kept): boolean => entry.shown.approval?.status === 'pending';
+
+/**
+ * A turn holds its folder until its last write landed, and a card for as long as it waits: the app
+ * keeps the card's write, so one press can still land it, over whatever another agent wrote since.
+ */
+function tellHolds(): void {
+  folderHolds.tell('built-in', [...kept].filter(([, entry]) => isWriting(entry)).map(([folder, entry]) => ({
+    key: holdKey(folder), folder, waiting: entry.unsettled.size === 0 && cardWaits(entry), stop: entry.endForFolder, yields: false,
+  })));
+}
+
 function show(entry: Kept, change: Partial<Conversation>): void {
   entry.shown = { ...entry.shown, ...change };
+  tellHolds();
   for (const listener of listeners) listener();
 }
 
-const withoutPendingCard = (approval: AgentToolApproval | null): AgentToolApproval | null =>
-  approval?.status === 'pending' ? { ...approval, status: 'cancelled' } : approval;
+type WentBecause = AgentToolApproval['wentBecause'];
+
+const withoutPendingCard = (approval: AgentToolApproval | null, wentBecause?: WentBecause): AgentToolApproval | null =>
+  approval?.status === 'pending' ? { ...approval, status: 'cancelled', wentBecause } : approval;
 
 /** Ends the conversation's tool server, which also forgets the writes a card holds. */
 function closeTools(entry: Kept): void {
@@ -84,11 +105,12 @@ function closeTools(entry: Kept): void {
   void closeVaultAgentTools(entry.shown.id);
 }
 
-const isAtWork = (entry: Kept): boolean =>
-  entry.running !== null || entry.applying || entry.shown.approval?.status === 'pending';
+const isAtWork = (entry: Kept): boolean => entry.running !== null || entry.applying || cardWaits(entry);
+
+const isWriting = (entry: Kept): boolean => entry.unsettled.size > 0 || isAtWork(entry);
 
 function restUnseen(entry: Kept): void {
-  if (entry.viewers === 0 && !isAtWork(entry)) closeTools(entry);
+  if (entry.viewers === 0 && !isWriting(entry)) closeTools(entry);
 }
 
 function stopTurn(entry: Kept): void {
@@ -98,10 +120,10 @@ function stopTurn(entry: Kept): void {
   show(entry, { runStartedAt: null });
 }
 
-function takeBack(entry: Kept): void {
+function takeBack(entry: Kept, because: WentBecause): void {
   stopTurn(entry);
   closeTools(entry);
-  show(entry, { accepted: false, approval: withoutPendingCard(entry.shown.approval) });
+  show(entry, { accepted: false, approval: withoutPendingCard(entry.shown.approval, because) });
 }
 
 /** The connection as one string; a turn and a consent are for exactly one. */
@@ -133,7 +155,7 @@ export const conversations = {
   connect(folder: string, connection: AgentConnection | null): void {
     const entry = keptIn(folder);
     if (connectionKey(entry.shown.connection) === connectionKey(connection)) return;
-    takeBack(entry);
+    takeBack(entry, 'answerer');
     show(entry, { connection });
   },
   /** Takes the connection the sheet named, so a press that lands after a switch accepts nothing. */
@@ -144,11 +166,12 @@ export const conversations = {
   leaveOpen(folder: string, leftOpen: boolean): void {
     show(keptIn(folder), { leftOpen });
   },
-  /** Starts `turn`; null while another turn or an Apply runs, so a second press or page starts nothing. */
+  /** Starts `turn`; null without the person's consent, and while a turn or an Apply runs, here or in another conversation of the folder. */
   begin(folder: string, turn: AgentTurn): AbortController | null {
     const entry = keptIn(folder);
-    if (entry.running || entry.applying) return null;
+    if (!entry.shown.accepted || entry.running || entry.applying || folderWriter(holdKey(folder), folder)) return null;
     entry.running = new AbortController();
+    entry.unsettled.add(entry.running);
     entry.hasTools = true;
     show(entry, {
       approval: withoutPendingCard(entry.shown.approval),
@@ -160,10 +183,9 @@ export const conversations = {
   end(folder: string, ended: AbortController): void {
     const entry = kept.get(folder);
     if (!entry) return;
-    if (entry.running === ended) {
-      entry.running = null;
-      show(entry, { runStartedAt: null });
-    }
+    entry.unsettled.delete(ended);
+    if (entry.running === ended) entry.running = null;
+    show(entry, { runStartedAt: entry.running && entry.shown.runStartedAt });
     restUnseen(entry);
   },
   /** Marks the waiting card as being applied and returns it; null when none waits or something runs. */
@@ -184,9 +206,15 @@ export const conversations = {
     }
     restUnseen(entry);
   },
-  cancelCard(folder: string): void {
+  cancelCard(folder: string, because?: WentBecause): void {
     const entry = keptIn(folder);
-    show(entry, { approval: withoutPendingCard(entry.shown.approval) });
+    show(entry, { approval: withoutPendingCard(entry.shown.approval, because) });
+    restUnseen(entry);
+  },
+  /** The Stop another conversation of the folder offers: nothing of this one may write any more. */
+  endForFolder(folder: string): void {
+    conversations.stop(folder);
+    conversations.cancelCard(folder, 'stopped');
   },
   /** The person's Stop: the turn ends, and a card that already waits stays. */
   stop(folder: string): void {
@@ -194,18 +222,18 @@ export const conversations = {
     if (entry) stopTurn(entry);
   },
   /** The folder or connection may no longer be used: the turn ends, its card is cancelled, consent is asked again. */
-  withdraw(folder: string): void {
+  withdraw(folder: string, because: WentBecause = 'permission'): void {
     const entry = kept.get(folder);
-    if (entry) takeBack(entry);
+    if (entry) takeBack(entry, because);
   },
   withdrawAllBut(folder: string | null): void {
-    for (const [other, entry] of kept) if (other !== folder) takeBack(entry);
+    for (const [other, entry] of kept) if (other !== folder) takeBack(entry, 'permission');
   },
   /** Withdraws the folder's conversation, or every one, and leaves nothing of what was said. */
   forget(folder: string | null): void {
     for (const [name, entry] of kept) {
       if (folder !== null && name !== folder) continue;
-      takeBack(entry);
+      takeBack(entry, 'permission');
       show(entry, blank(crypto.randomUUID()));
     }
   },
@@ -222,5 +250,6 @@ export const conversations = {
   reset(): void {
     conversations.forget(null);
     kept.clear();
+    tellHolds();
   },
 };

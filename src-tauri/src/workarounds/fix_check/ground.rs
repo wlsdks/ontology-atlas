@@ -9,7 +9,7 @@ use act_door::Turn;
 use hardened_git::GitOutput;
 
 use super::super::fix_worktree::{
-    FixStarts, located, new_check_place, pinned_args, remove_check_worktrees,
+    FixStarts, located, new_check_place, pinned_args, pinned_to, remove_check_worktrees,
 };
 use super::staging;
 use crate::git::LocalRun;
@@ -46,6 +46,12 @@ fn printed(output: GitOutput) -> Result<Vec<u8>, String> {
 /// `git` in `cwd`, its output on success.
 pub(super) fn git(cwd: &Path, kind: LocalRun, args: &[&str]) -> Result<Vec<u8>, String> {
     printed(run(cwd, kind, args)?)
+}
+
+/// What `git` in `cwd` printed of what it read from `input`; it changes nothing.
+pub(super) fn run_with(cwd: &Path, args: &[&str], input: &[u8]) -> Result<Vec<u8>, String> {
+    let output = crate::git::run_local_with_input(cwd, LocalRun::Read, args, input);
+    printed(output.map_err(|reason| failed(&reason))?)
 }
 
 /// The fix `fix_id` names, as the fix list reads it from Git, with the commit it was made from.
@@ -142,45 +148,13 @@ pub(super) fn commit(_: &Turn, fix: &FixGround) -> Result<(String, Vec<String>),
 
 /// Every changed path of a worktree, untracked ones each named, renames as a deletion and an
 /// addition.
-const STATUS: [&str; 5] = [
+pub(super) const STATUS: [&str; 5] = [
     "status",
     "--porcelain=v1",
     "-z",
     "--untracked-files=all",
     "--no-renames",
 ];
-
-/// What no commit of a fix holds, by path.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Uncommitted {
-    /// A commit of the fix would carry these.
-    pub(crate) kept: Vec<String>,
-    /// It leaves these out (`staging::changed_paths`).
-    pub(crate) left_out: Vec<String>,
-    /// Git was told to ignore these; a folder ends in `/`.
-    pub(crate) ignored: Vec<String>,
-}
-
-pub(crate) fn uncommitted(repo_root: &Path, worktree: &Path) -> Result<Uncommitted, String> {
-    let pinned = Pinned::at(repo_root, worktree)?;
-    let mut asked = STATUS.to_vec();
-    asked.push("--ignored=matching");
-    let status = pinned.git(LocalRun::Read, &asked)?;
-    let entries = status.split_inclusive(|byte| *byte == 0);
-    let (ignored, changed): (Vec<&[u8]>, Vec<&[u8]>) =
-        entries.partition(|entry| entry.starts_with(b"!! "));
-    let (kept, left_out) = staging::changed_paths(&changed.concat());
-    let ignored = ignored
-        .iter()
-        .filter_map(|entry| entry.strip_prefix(b"!! ")?.strip_suffix(b"\0"))
-        .map(|path| String::from_utf8_lossy(path).into_owned())
-        .collect();
-    Ok(Uncommitted {
-        kept,
-        left_out,
-        ignored,
-    })
-}
 
 /// `git` on one worktree, pinned to its verified records (`pinned_args`) and run from the
 /// checked-out folder, never from inside the worktree.
@@ -197,6 +171,18 @@ impl<'a> Pinned<'a> {
         })
     }
 
+    /// On `worktree` by `record`, the repository's own of it.
+    pub(super) fn to_record(
+        repo_root: &'a Path,
+        record: &Path,
+        worktree: &Path,
+    ) -> Result<Self, String> {
+        Ok(Self {
+            repo_root,
+            options: pinned_to(record, worktree)?,
+        })
+    }
+
     fn args<'b>(&'b self, args: &[&'b str]) -> Vec<&'b str> {
         let mut all: Vec<&str> = self.options.iter().map(String::as_str).collect();
         all.extend_from_slice(args);
@@ -209,6 +195,10 @@ impl<'a> Pinned<'a> {
 
     pub(super) fn git(&self, kind: LocalRun, args: &[&str]) -> Result<Vec<u8>, String> {
         git(self.repo_root, kind, &self.args(args))
+    }
+
+    pub(super) fn read_from(&self, args: &[&str], input: &[u8]) -> Result<Vec<u8>, String> {
+        run_with(self.repo_root, &self.args(args), input)
     }
 
     /// A change `git` reads from `input`, its output on success.

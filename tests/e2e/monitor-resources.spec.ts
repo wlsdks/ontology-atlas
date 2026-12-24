@@ -24,7 +24,7 @@ const guardOver = (page: Page) => page.waitForTimeout(600);
 /** A sample every five seconds, and a slow machine. */
 const NEXT_SAMPLE = { timeout: 15_000 };
 
-const stops = async (page: Page) => (await bridgeCalls(page)).invoked.filter(({ command }) => command === "work_status_stop_server").map(({ args }) => (JSON.parse(args) as { offerId: number }).offerId);
+const stops = async (page: Page) => (await bridgeCalls(page)).stopsAsked;
 
 /** Every port row's place, by port. */
 const places = (page: Page) =>
@@ -43,7 +43,7 @@ function expectOnlyRoomMade(before: Place[], now: Place[], open: number) {
   expect(now).toEqual(before.map((row, index) => (index < at ? row : index === at ? { ...row, height: row.height + grown } : { ...row, y: row.y + grown })));
 }
 
-async function sayYes(page: Page, number: number, answer: ServerStop | null) {
+async function sayYes(page: Page, number: number, answer: ServerStop) {
   await setStop(page, answer);
   await stopButton(port(page, number)).click();
   await guardOver(page);
@@ -68,7 +68,7 @@ test("the question names its port, focuses Cancel, moves no row above and sends 
   await expect(question(page)).toHaveCount(0);
   await expect(stopButton(port(page, 3000))).toBeFocused();
 
-  await sayYes(page, 3000, { status: "stopped", memoryBytes: 0.4 * 1024 ** 3 });
+  await sayYes(page, 3000, { kind: "stopped", memoryBytes: 0.4 * 1024 ** 3 });
   await expect(outcome(port(page, 3000))).toHaveAttribute("data-status", "stopped");
   await expect(outcome(port(page, 3000))).toContainText("0.4 GB");
   await expect(port(page, 5173)).toBeFocused();
@@ -96,14 +96,14 @@ for (const [width, locale] of [[1440, "en"], [1440, "ko"], [1040, "en"], [1040, 
   });
 }
 
-for (const answer of [{ status: "stopped", memoryBytes: null }, { status: "stillRunning" }, { status: "again" }, { status: "changed" }, { status: "endedUnchecked" }, { status: "sentUnchecked" }] satisfies ServerStop[]) {
-  test(`a stop answered "${answer.status}" says so in its row`, async ({ page }) => {
+for (const answer of [{ kind: "stopped", memoryBytes: null }, { kind: "still-running" }, { kind: "again" }, { kind: "not-stopped", code: "server-changed" }, { kind: "ended-unchecked" }, { kind: "unknown" }] satisfies ServerStop[]) {
+  test(`a stop answered "${answer.kind}" says so in its row`, async ({ page }) => {
     await openResources(page, CALM);
     const before = await places(page);
     await sayYes(page, 3000, answer);
-    await expect(outcome(port(page, 3000))).toHaveAttribute("data-status", answer.status);
+    await expect(outcome(port(page, 3000))).toHaveAttribute("data-status", answer.kind);
     await expect(outcome(port(page, 3000))).not.toContainText("GB");
-    await expect(stopButton(port(page, 3000))).toHaveCount(["stopped", "endedUnchecked"].includes(answer.status) ? 0 : 1);
+    await expect(stopButton(port(page, 3000))).toHaveCount(["stopped", "ended-unchecked"].includes(answer.kind) ? 0 : 1);
     await expect(stopButton(port(page, 5173))).toBeEnabled();
     expect(await places(page)).toEqual(before);
   });
@@ -111,11 +111,11 @@ for (const answer of [{ status: "stopped", memoryBytes: null }, { status: "still
 
 test("a stop that was not taken up asks again, and a second yes is a new decision", async ({ page }) => {
   await openResources(page, CALM);
-  await sayYes(page, 3000, null);
+  await sayYes(page, 3000, { kind: "not-stopped", code: "processes-unread" });
   await expect(question(page)).toContainText("Nothing was stopped on :3000.");
   await expect(page.getByTestId("monitor-stop-cancel")).toBeFocused();
   expect(await stops(page)).toEqual([11]);
-  await setStop(page, { status: "stopped", memoryBytes: null });
+  await setStop(page, { kind: "stopped", memoryBytes: null });
   await guardOver(page);
   await page.getByTestId("monitor-stop-confirm").click();
   await expect(outcome(port(page, 3000))).toHaveAttribute("data-status", "stopped");
@@ -129,9 +129,9 @@ test("a question keeps the offer it was drawn from while the list changes under 
   await setLoad(page, withLoad(CALM, { ports: [sessionPort(1420, 502, 20), sessionPort(3000, 502, 21), sessionPort(5173, 504, 12)] }));
   await expect(page.getByTestId("monitor-vitals")).toContainText(":1420", NEXT_SAMPLE);
   expect(await places(page)).toEqual(before);
-  await setStop(page, { status: "changed" });
+  await setStop(page, { kind: "not-stopped", code: "server-changed" });
   await page.getByTestId("monitor-stop-confirm").click();
-  await expect(outcome(port(page, 3000))).toHaveAttribute("data-status", "changed");
+  await expect(outcome(port(page, 3000))).toHaveAttribute("data-status", "not-stopped");
   expect(await stops(page)).toEqual([11]);
   await expect(port(page, 1420)).toBeVisible();
 });
@@ -201,7 +201,7 @@ test("a server on two ports is one row, and its question names both and stops on
   await stopButton(vite).click();
   await expect(question(page)).toContainText("Stop the server on :4400, :24678?");
   await expect(question(page)).toContainText("Session 2 keeps working.");
-  await setStop(page, { status: "changed" });
+  await setStop(page, { kind: "not-stopped", code: "server-changed" });
   await guardOver(page);
   await page.getByTestId("monitor-stop-confirm").click();
   await expect(outcome(vite)).toContainText("Nothing was stopped.");

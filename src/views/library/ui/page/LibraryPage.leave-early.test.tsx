@@ -1,11 +1,18 @@
-import { askForSummary, openConversation, openLibrary, press, prompted, settle, type LibraryOptions, type LibraryPage } from '@/tests/helpers/library-page-harness';
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { askForSummary, openConversation, openLibrary, press, prompted, settle, type LibraryOptions, type LibraryPage, waitFor } from '@/tests/helpers/library-page-harness';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { toast } from 'sonner';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { workRuns } from '@/features/work-run';
 import en from '@/messages/en.json';
 import { digest, wiki } from '@/tests/e2e/library/answers/library-question-desk-harness';
+
+/* A run's last page may land for 2.5 s after its end, and then its sources wait again. No page lands
+   in these cases, so they are not made to wait for one. */
+vi.mock('@/shared/lib/scheduling/use-timeout', async (original) => {
+  const { useTimeout } = await original<typeof import('@/shared/lib/scheduling/use-timeout')>();
+  return { useTimeout: ((callback, when) => useTimeout(callback, when && 'at' in when ? { at: 0 } : when)) satisfies typeof useTimeout };
+});
 
 const QUESTION = 'When do we launch?';
 const FILES = {

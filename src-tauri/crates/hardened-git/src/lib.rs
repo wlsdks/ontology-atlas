@@ -24,6 +24,7 @@ mod nested_repositories;
 mod pre_read;
 mod program;
 mod program_keys;
+mod renames;
 mod replaced_filters;
 mod repo_path;
 mod repository;
@@ -46,6 +47,7 @@ pub use config_overrides::{own_commit_goes_unsigned, repository_network_program}
 pub use environment::{environment_with_search_path, git_env};
 pub use history_state::HistoryState;
 pub use named_programs::only_answers_yes;
+pub use renames::Renames;
 pub use replaced_filters::{Filtered, filtered_files, replaces_a_filter};
 pub use repo_path::RepoPath;
 pub use repository::{

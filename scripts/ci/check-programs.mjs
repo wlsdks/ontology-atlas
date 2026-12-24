@@ -17,7 +17,7 @@ import { join } from 'node:path';
 
 import { parse, stringify } from 'yaml';
 
-import { buildImpactPlan, commandLane, PACKAGE_SCRIPT_CHECKS, PROGRAM_SIZE_COMMAND } from './classify-change.mjs';
+import { buildImpactPlan, commandLane, PACKAGE_SCRIPT_CHECKS } from './classify-change.mjs';
 import { commandsForLane, MACOS_ONLY_GATE_COMMANDS } from './run-ci-lane.mjs';
 import { importCheckRules } from '../lib/ci/focused-check-suggestions.mjs';
 
@@ -27,7 +27,7 @@ const HOOK_FILES = Object.freeze(['.githooks/pre-push']);
 const LANE_RUNNER = 'node scripts/ci/run-ci-lane.mjs';
 
 /** The lanes whose plan passes a matching rule row's command on as written, beside the full set. */
-const RULE_ROW_LANES = Object.freeze(['gates', 'unit', 'mcp']);
+const RULE_ROW_LANES = Object.freeze({ change: Object.freeze(['gates', 'unit', 'mcp']) });
 
 /**
  * Scripts a workflow or hook calls outside the lane runner. `nothing`: it runs no check (a planner,
@@ -326,11 +326,9 @@ async function defaultLaneChecks() {
   return (lane, platform) => {
     const commands = [false, true].flatMap((prebuilt) =>
       commandsForLane({ lane, plan, base: 'BASE', shard: '1/1', eventName: 'pull_request', platform, prebuilt }));
-    const rows = RULE_ROW_LANES.includes(lane) ? ruleCommands.filter((command) => commandLane(command) === lane) : [];
-    // The runner drops these from gates, whether the full plan or a rule row asked: the size
-    // check runs in its own lane, the macOS-only checks run only on macOS.
-    const macosOnly = platform !== 'darwin' ? MACOS_ONLY_GATE_COMMANDS : [];
-    const skipped = lane === 'gates' ? [PROGRAM_SIZE_COMMAND, ...macosOnly] : [];
+    const rows = ruleCommands.filter((command) => RULE_ROW_LANES[lane]?.includes(commandLane(command)));
+    // The runner leaves these out elsewhere, whether the full plan or a rule row asked.
+    const skipped = platform !== 'darwin' ? MACOS_ONLY_GATE_COMMANDS : [];
     commands.push(...rows.filter((command) => !skipped.includes(command)));
     return [...new Set(commands)];
   };

@@ -12,6 +12,7 @@ What these files are and how to write one: [README.md](README.md).
 
 ## Checks and tests
 
+- [A change takes as few CI machines as its work needs](checks/a-change-takes-as-few-machines-as-it-needs.md): expected, by arithmetic over 21 past runs: a change takes 17 machine minutes instead of 26 (median), a small one 3 to 4 instead of 7 to 9; not measured in CI yet (2026-12-24)
 - [A changed test must give the same answer three times](checks/a-changed-test-gives-one-answer-three-times.md): in 44 merged pull requests it would have stopped 3; of 11 known unsteady tests, run as they stood before their repair, it stops 1 and names 4 more (2026-12-24)
 - [A check fails only for the change itself](checks/a-check-fails-only-for-the-change-itself.md): expected: the 12 red runs these two rules caused in 4.5 days no longer happen; not measured yet (2026-12-24)
 - [A change that only edits comments runs no tests](checks/a-comment-change-runs-no-tests.md): one branch's check went from 7,284 s to 193 s (2026-10-09)
@@ -39,6 +40,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A change that makes a check weaker is named to its reviewer](checks/a-weakened-check-is-named.md): 46 places named in a change of 334 files (2026-12-19)
 - [All tests run in one time zone, like the CI machines](checks/all-tests-run-in-one-time-zone.md): a fault that only CI could see now shows on the own machine (2026-12-15)
 - [An unsteady test is set aside for at most 14 days, with a named owner](checks/an-unsteady-test-is-set-aside-with-an-owner.md): not measured; one unsteady file no longer stops every merge (2026-11-22)
+- [A run of the app's Rust tests builds the app library once](checks/app-tests-build-the-library-once.md): building the tests after an edit: from 32 s of processor time to 20 (2026-12-24)
 - [Old build output goes when nothing uses it, not when it is old](checks/build-output-goes-when-nothing-uses-it.md): 19.4 GB listed as removable, and the next build compiles nothing again (2026-12-19)
 - [Every change runs every contract test](checks/every-change-runs-every-contract-test.md): 260 test files in 24 s for any change, in place of 60 chosen by a list that missed some (2026-12-19)
 - [Comparing every screen with the app started anew was dropped](checks/every-screen-is-held-against-a-new-start.md): stopped 1 of 8 past defects for 20 to 58 s a run; found one live defect, then removed (2026-12-19, no longer in use)
@@ -150,7 +152,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Each agent works at an effort level we measured for its model](agents-and-mcp/an-agent-thinks-as-long-as-its-task-needs.md): 18 % less for a build and about 27 % less for a review on planted faults, with the same faults found (2026-12-22)
 - [A coding agent's conversation is shortened at a fixed size](agents-and-mcp/an-agents-memory-has-an-upper-limit.md): expected: 38 % of the tokens read, with the first limit; not measured after (2026-10-10)
 - [An answer to an agent has a limit and says what it left out](agents-and-mcp/an-answer-has-a-size-limit.md): 12,000 concepts: one health answer went from 29.9 MB to 107 KB (2026-09-28)
-- [After an edit the agent server parses only the edited file](agents-and-mcp/an-edit-parses-only-the-edited-file.md): a check after a one-line edit: from 3.75 s of processor time to 1.02 on this repository (2026-12-24)
+- [After an edit the agent server opens only the edited file](agents-and-mcp/an-edit-parses-only-the-edited-file.md): a check after a one-line edit: from 3.75 s of processor time to 0.75 on this repository (2026-12-24)
 - [The state of a code base is read from Git's own list](agents-and-mcp/git-already-knows-the-state-of-the-code.md): connecting a repository: from 940 to 490 ms on ours, and no limit on its size (2026-11-28)
 - [The first answer asks Git in two steps, not in 75](agents-and-mcp/git-is-asked-twice-and-not-75-times.md): from 1,102.8 ms to 130.0 ms (2026-08-28)
 - [More text in a builder's brief did not lower its faults](agents-and-mcp/more-text-in-a-brief-did-not-help.md): Four additions tried on 20 builds; none lowered serious faults, two cost more (2026-12-22, no longer in use)
@@ -184,6 +186,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A commit made in a terminal shows on the map within three seconds](reliability/a-commit-made-elsewhere-shows-at-once.md): 2.1 and 3.0 seconds in two tries; it was up to 60 seconds before (2026-12-24)
 - [A guard reads an agent's command as the shell does](reliability/a-guard-reads-a-command-as-the-shell-does.md): 20 of 20 hidden spellings are refused; before it was none, and each guard starts in 45 ms, not 150 (2026-12-24)
 - [A change the system did not report is found within a minute](reliability/a-missed-change-is-still-found.md): not measured; changes missed by the folder watcher no longer stay hidden (2026-12-18)
+- [A file that moved is still found, and a shared part speaks for itself](reliability/a-moved-file-is-still-found.md): on memos, places with no file fell from 56 to 6; of 49 concepts that needed a look, 28 are marked instead of 11 (2026-12-24)
 - [A password file is recognised by its Korean, Japanese or Chinese name too](reliability/a-password-file-is-known-in-the-readers-language.md): a file named with the Korean word for password is no longer offered as a source or read by an agent without asking (2026-12-24)
 - [A check that was started never passes without checking](reliability/a-script-knows-it-was-started.md): 162 scripts ask Node whether they were started; before, a path through a link or with a space made them pass unread (2026-12-24)
 - [An agent that stops reading can no longer freeze the app](reliability/a-silent-agent-cannot-stop-the-window.md): a frozen window became a message after at most 45 s (2026-12-15)

@@ -1,5 +1,6 @@
 /**
- * Line-delimited JSON-RPC ACP client; only `session/request_permission` and `session/update` are implemented.
+ * Line-delimited JSON-RPC ACP client; of what an agent sends it reads `session/request_permission`,
+ * `$/cancel_request` and `session/update`.
  * Never pick `allow_always` for the user (it grants the directory); inside-vault is decided in Rust.
  */
 
@@ -12,7 +13,7 @@ import {
 } from './permissions/mcp-tool-correlation';
 import { cancelledOutcome, autoAllowOption, permissionOutcome, selectedOutcome } from './permissions/permission-answer';
 import { toPermissionRequest, type AcpPermissionRequest } from './permissions/permission-request';
-import { readSessionChoices, type AcpSessionChoices } from './session-choices/acp-session-choices';
+import { modeToldBy, readSessionChoices, type AcpSessionChoices } from './session-choices/acp-session-choices';
 import { asRecord, textValue } from './adapter-json';
 import { readSessionSummaries, type AcpSessionSummary } from './session-summaries';
 import type { AcpPermissionVerdict } from '@/shared/lib/agent-chat/tauri-acp';
@@ -38,8 +39,8 @@ export interface AcpClientHandlers {
   verdict: (filePath: string | null) => Promise<AcpPermissionVerdict>;
   /** Rust's verdict on a shell command (`acp_command_verdict`); omitted, every command asks. */
   commandVerdict?: (command: string, cwd: string | null) => Promise<AcpPermissionVerdict>;
-  /** The chosen `optionId`, or null for a rejection. With no screen or no answer, rejection is the default: an unasked question counted as allowed is no gate. */
-  askUser: (request: AcpPermissionRequest) => Promise<string | null>;
+  /** The chosen `optionId`, or null for a rejection. With no screen or no answer, rejection is the default: an unasked question counted as allowed is no gate. `withdrawn` aborts when the agent takes the question back; no answer is sent then. */
+  askUser: (request: AcpPermissionRequest, withdrawn: AbortSignal) => Promise<string | null>;
   /**
    * True once the screen asked the agent to cancel the turn, which a stop does too. Every request arriving
    * after that, before any automatic allow, and every one still waiting for an answer gets the `cancelled`
@@ -57,6 +58,9 @@ interface PendingCall {
 
 
 const METHOD_NOT_FOUND = -32601;
+
+/** An agent's own id as it came: `7` and `"7"` are two requests. */
+const requestKey = (id: unknown) => JSON.stringify(id);
 
 /** An error the agent answered, with its JSON-RPC code; the message stays the error object as sent. */
 export class AcpRpcError extends Error {
@@ -92,7 +96,10 @@ export interface AcpClient {
   }): Promise<{ sessionId: string; choices: AcpSessionChoices }>;
   /** Some adapters do not offer this (claude's `session/set_model` is "no such method"), so failure is swallowed and false returned. */
   setModel(sessionId: string, modelId: string): Promise<boolean>;
+  /** True once the agent answered and named no other mode; a refusal or a missing answer is false. */
   setMode(sessionId: string, modeId: string): Promise<boolean>;
+  /** The mode the agent last told of since the conversation opened or a mode was asked for; null when it told none. */
+  toldMode(): string | null;
   ingest(line: string): void;
   /** Restarts the deadline on every in-flight call: a first launch downloads via `npx` and nothing answers `initialize` meanwhile. */
   extendPendingDeadlines(): void;
@@ -106,6 +113,9 @@ export function createAcpClient(
   let nextId = 1;
   const pending = new Map<number, PendingCall>();
   const correlation = createMcpToolCorrelation();
+  /** The agent's questions that wait for an answer, to be aborted when it takes one back. */
+  const openQuestions = new Map<string, AbortController>();
+  let toldMode: string | null = null;
   let disposed = false;
 
   // Failures are reported, not dropped: `void` would not catch a rejection after the adapter died.
@@ -172,6 +182,21 @@ export function createAcpClient(
     params: Record<string, unknown>,
     correlatedMcpTool: CorrelatedMcpToolContext | null = null,
   ) => {
+    const question = new AbortController();
+    openQuestions.set(requestKey(id), question);
+    try {
+      await answerQuestion(id, params, correlatedMcpTool, question.signal);
+    } finally {
+      if (openQuestions.get(requestKey(id)) === question) openQuestions.delete(requestKey(id));
+    }
+  };
+
+  const answerQuestion = async (
+    id: unknown,
+    params: Record<string, unknown>,
+    correlatedMcpTool: CorrelatedMcpToolContext | null,
+    withdrawn: AbortSignal,
+  ) => {
     const request = toPermissionRequest(params, correlatedMcpTool, id);
     if (handlers.cancelRequested?.()) {
       write({ jsonrpc: '2.0', id, result: cancelledOutcome() });
@@ -196,6 +221,7 @@ export function createAcpClient(
     } catch (error) {
       handlers.onProtocolNotice?.(`verdict-failed: ${String(error)}`);
     }
+    if (withdrawn.aborted) return;
     if (handlers.cancelRequested?.()) {
       write({ jsonrpc: '2.0', id, result: cancelledOutcome() });
       return;
@@ -214,10 +240,11 @@ export function createAcpClient(
         ...request,
         pathVerdict: verdict,
         ...(ontologyWrite ? { reviewKind: 'ontology-write' as const } : {}),
-      });
+      }, withdrawn);
     } catch {
       chosen = null; // a failure while asking is a rejection
     }
+    if (withdrawn.aborted) return;
 
     if (handlers.cancelRequested?.()) {
       write({ jsonrpc: '2.0', id, result: cancelledOutcome() });
@@ -265,7 +292,10 @@ export function createAcpClient(
         const params = asRecord(message.params);
         const update = asRecord(params.update);
         correlation.remember(textValue(params.sessionId), update);
+        toldMode = modeToldBy(update) ?? toldMode;
         handlers.onUpdate?.(update, { sessionId: textValue(params.sessionId) });
+      } else if (method === '$/cancel_request') {
+        openQuestions.get(requestKey(asRecord(message.params).requestId))?.abort();
       }
       return;
     }
@@ -333,6 +363,7 @@ export function createAcpClient(
     },
     newSession: async (params) => {
       correlation.clear();
+      toldMode = null;
       const result = await call('session/new', {
         cwd: params.cwd,
         mcpServers: params.mcpServers ?? [],
@@ -365,6 +396,7 @@ export function createAcpClient(
     },
     loadSession: async (params) => {
       correlation.clear();
+      toldMode = null;
       const result = await call('session/load', {
         sessionId: params.sessionId,
         cwd: params.cwd,
@@ -387,13 +419,15 @@ export function createAcpClient(
       }
     },
     setMode: async (sessionId, modeId) => {
+      toldMode = null;
       try {
         await call('session/set_mode', { sessionId, modeId });
-        return true;
+        return toldMode === null || toldMode === modeId;
       } catch {
         return false;
       }
     },
+    toldMode: () => toldMode,
     ingest,
     extendPendingDeadlines: () => {
       for (const [, waiting] of pending) waiting.extend();

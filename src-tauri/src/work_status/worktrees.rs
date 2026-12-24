@@ -21,6 +21,7 @@ use crate::acp::session::HostedAgent;
 use crate::git::{LocalReadFailure, Refusal};
 
 use super::agent_processes::{AgentProcess, TerminalProgram};
+use super::agent_roll::{Agents, Left, Program};
 use super::fingerprint::{modified, repository_stamp};
 use super::git_read::{git_read, read_admin_file, read_first_line, unless_late};
 use super::unread::Unread;
@@ -89,6 +90,24 @@ pub(crate) struct WorktreeRow {
     acp_agents: Vec<AcpAgent>,
     /// Agent programs whose own working folder lies in this worktree and in no deeper one.
     agent_processes: Vec<WorktreeProcess>,
+    /// Agent programs that worked here and do so no more, the last to leave first. One that is at
+    /// work in another folder is not told, nor one from before Atlas started.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(test, ts(optional, as = "Option<_>"))]
+    left_agents: Vec<LeftAgent>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct LeftAgent {
+    pid: u32,
+    tool: AgentTool,
+    /// Seconds since the epoch.
+    started_at: Option<i64>,
+    /// Milliseconds since the epoch: when Atlas last saw it at work here, not when it ended.
+    last_here_ms: i64,
+    program: Program,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -243,7 +262,7 @@ fn unread_after(failure: LocalReadFailure, folder: &Path) -> Unread {
 pub(super) fn read_repository(
     chosen: &Path,
     hosted: &[HostedAgent],
-    processes: &[AgentProcess],
+    outside: &Agents,
     budget: &Budget,
 ) -> Result<RepositoryRead, Halt<Unread>> {
     let listing = if let Some(listing) = kept_listing::that_holds(chosen) {
@@ -255,7 +274,8 @@ pub(super) fn read_repository(
     };
     let mut read = listing.read.clone();
     attach_acp_sessions(&mut read.rows, hosted);
-    attach_agent_processes(&mut read.rows, processes);
+    attach_agent_processes(&mut read.rows, &outside.at_work);
+    attach_left_agents(&mut read.rows, &outside.left);
     Ok(read)
 }
 
@@ -456,6 +476,7 @@ fn base_row(
         lock,
         acp_agents: vec![],
         agent_processes: vec![],
+        left_agents: vec![],
     }
 }
 
@@ -649,5 +670,33 @@ pub(crate) fn attach_agent_processes(rows: &mut [WorktreeRow], processes: &[Agen
     }
     for row in rows.iter_mut() {
         row.agent_processes.sort_by_key(|process| process.pid);
+    }
+}
+
+/// One entry per agent per worktree: `left` has the last to leave first, so its first is its last.
+fn attach_left_agents(rows: &mut [WorktreeRow], left: &[Left]) {
+    let paths = normalized_paths(rows);
+    for Left {
+        agent,
+        last_here_ms,
+        program,
+    } in left
+    {
+        let folder = normalize(&agent.folder.to_string_lossy());
+        let Some(row) = deepest_row(&paths, &folder).and_then(|index| rows.get_mut(index)) else {
+            continue;
+        };
+        let is_told = (row.left_agents.iter())
+            .any(|told| (told.pid, told.started_at) == (agent.pid, agent.started_at));
+        if row.missing || is_told {
+            continue;
+        }
+        row.left_agents.push(LeftAgent {
+            pid: agent.pid,
+            tool: agent.tool.into(),
+            started_at: agent.started_at,
+            last_here_ms: *last_here_ms,
+            program: *program,
+        });
     }
 }

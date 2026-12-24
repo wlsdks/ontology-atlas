@@ -57,13 +57,15 @@ count reads the checked-out files and Git history on this computer and sends
 nothing. Spec: `docs/specs/2026-12-19-weeds-lens.md`.
 
 The top row's chip gives the total and its change over eight weeks ("218
-workarounds · +23 in 8 weeks"), or the week it is counting. The chip, `W` or
+workarounds · +23 in 8 weeks"), or the week it is counting, on a map with no
+concept yet too. The chip, `W` or
 View › **Show workarounds** opens the lens (`?lens=workarounds`), switching Hex
 or Neural to Flat, the only view that draws it; Escape or `W` closes it.
 Concepts with none dim, counted ones show their count by their name, and the
 five places with the most, mapped and off the map ranked together, carry 1-5 in
 amber, listed at the left inset and fitted into view. A concept the map gives
-no title for is listed by its own name in the folder (`capabilities/checkout`). A place (pressed, or `1`-`5`)
+no title for is listed by its own name in the folder (`capabilities/checkout`). The place chosen last and the
+concept chosen last share one seat at the right, so the newer closes the other. A place (pressed, or `1`-`5`)
 opens its inspector at the right inset: its count and the count eight weeks ago,
 the most copied shapes with one real line and `file:line`, and its files. An
 off-map row offers **Put this folder on the map**, a mapping request to the
@@ -87,18 +89,24 @@ waits for the merge, since the map counts the checkout. Otherwise it names why
 (nothing removed, no check, a check that passes on the old code or fails on the
 new, a new workaround) and offers **Send this back** to the same conversation.
 Once the removed lines leave the checked-out files (merge, squash or rebase),
-the counts step down once and **Remove the worktree** is offered. It and
-**Discard the fix** ask the same question first, which names what would be lost:
-commits on no other branch, files not committed, what Atlas left out of the fix,
-and what Git ignores. Atlas then ends the fix's conversations, looks once more,
-and deletes the worktree and last its branch. If anything changed since the
-question it deletes nothing. It keeps a worktree that holds another repository or
-an unfinished Git operation, or whose branch is in use elsewhere, and says why.
+the counts step down once and **Delete the worktree and branch** is offered. It
+and **Discard the fix** ask the same question first: how much of each kind would
+be lost, that it cannot be undone, and then each by name. It counts commits on no
+other branch (a stash is no branch), commits made there that are on no branch any
+more, files not committed (new ones first, and those Git was told not to look
+at), what Atlas left out of the fix, what Git ignores, and what the check of the
+fix changed. Files already gone that Git still has are counted apart. Atlas then
+ends the fix's conversations, looks once more, and deletes the worktree and last
+its branch. If anything changed since the question it deletes nothing; what is
+saved while it deletes stays, with the branch, and is said. It keeps a worktree
+that is locked, that holds another repository or an unfinished Git operation, or
+whose branch is in use elsewhere, and says why.
 The worktree of an agent that ended before it took the brief goes unasked, and
 only while it holds nothing. Results live only
 while Atlas runs: after a restart a fix is found again from Git and reads "Not
-counted yet" with **Check again**. A worktree moved or deleted by hand is
-reported and nothing else is deleted. Where a fix lives:
+counted yet" with **Check again**. A worktree moved or deleted by hand, or one
+Atlas had begun to delete as it stopped, is reported with **Delete what is
+left**. Where a fix lives:
 [`ARCHITECTURE.md`](../../ARCHITECTURE.md#workarounds-lens-and-fix-worktrees-installed-app).
 
 ### Find what the ontology misses

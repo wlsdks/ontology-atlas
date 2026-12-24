@@ -452,9 +452,18 @@
       "merged": "已合并：本周减少 {count, number} 处",
       "seeChange": "查看改动",
       "discard": "放弃这次修复",
-      "discardConfirm": "删除工作树 {path} 和分支 {branch}？你当前的检出不受影响。",
-      "discardYes": "删除工作树和分支",
-      "removeWorktree": "清理工作树",
+      "confirm": {
+        "whole": "删除工作树 {path} 和分支 {branch}？你当前的检出不受影响。",
+        "half-deleted": "Atlas 开始删除这个工作树，但中途停止了。删除 {path} 的剩余部分和分支 {branch}？",
+        "branch-only": "工作树已不在 {path}。删除分支 {branch}？如果是你移动了工作树，Atlas 不会动它。"
+      },
+      "confirmYes": {
+        "whole": "删除工作树和分支",
+        "half-deleted": "删除剩余部分和分支",
+        "branch-only": "删除分支"
+      },
+      "removeWorktree": "删除工作树和分支",
+      "deleteRest": "删除剩余部分",
       "nothingRemoved": "不计入：改动没有去掉任何一处计入的临时补丁。",
       "noCheck": "不计入：这次改动没有添加检查，临时补丁可能再次出现。",
       "checkPassesOld": "不计入：{check} 在旧代码上也能通过，所以抓不到这个临时补丁。",
@@ -475,23 +484,34 @@
       "stopped": "代理在完成前停止了。它的改动保留在 {branch} 中。",
       "startFailed": "Atlas 未能为这次修复创建工作树，因此 {agent} 没有启动。",
       "openAgents": "打开智能体设置",
-      "worktreeGone": "工作树 {path} 已不存在，无法确认这次修复。如果分支 {branch} 还在，会保留它。",
+      "worktreeGone": "工作树 {path} 已不存在，无法确认这次修复。分支 {branch} 会一直保留，直到你删除它。",
       "agentExited": "{agent} 在接到任务之前就结束了。",
       "looking": "正在查看会丢失什么…",
       "deleting": "Atlas 正在删除工作树和分支。",
       "emptyDeleted": "新的工作树中没有改动，已将其删除。",
       "worktreeStays": "工作树 {path} 已保留：其中有别处没有的工作。",
-      "branchKept": "工作树已删除。Git 没有删除分支 {branch}，所以它还在。",
+      "branchKept": "工作树已不存在。Atlas 未能删除分支 {branch}，所以它还在。",
       "notDeleted": "工作树没有被删除。",
       "deletionUnknown": "Atlas 无法确认是否已全部删除。请在终端中运行 git worktree list 和 git branch，查看 {branch} 是否还在。",
       "nothingLost": "不会丢失任何内容：没有只在这个分支上的提交，也没有未提交的文件。",
       "lost": "会丢失的内容",
       "lossMore": "另有 {count, number} 项",
+      "noWayBack": "此操作无法撤销。",
+      "alreadyDeleted": "{count, plural, other {# 个文件已从工作树中删除，Git 中仍有保存。}}",
       "loss": {
-        "commits": "{count, plural, other {有 # 个提交只在这个分支上，将会丢失：}}",
-        "uncommitted": "{count, plural, other {有 # 个文件未提交，将会丢失：}}",
-        "leftOut": "{count, plural, other {Atlas 从修复中略去的 # 个文件将会丢失：}}",
-        "ignored": "{count, plural, other {Git 忽略的 # 个文件或文件夹将会丢失：}}"
+        "commits": "{count, plural, other {# 个只在这个分支上的提交将会丢失。}}",
+        "uncommitted": "{count, plural, other {# 个未提交的文件将会丢失。}}",
+        "leftOut": "{count, plural, other {Atlas 从修复中略去的 # 个文件将会丢失。}}",
+        "ignored": "{count, plural, other {Git 忽略的 # 个文件或文件夹将会丢失。}}",
+        "checked": "{count, plural, other {检查这次修复时改动的 # 个文件将会丢失。}}",
+        "unnamedCommits": "{count, plural, other {在这里创建、现已不在任何分支上的 # 个提交将会丢失。}}"
+      },
+      "lossNames": {
+        "commits": "提交",
+        "uncommitted": "未提交的文件",
+        "leftOut": "从修复中略去的文件",
+        "ignored": "Git 忽略的内容",
+        "checked": "检查时改动的文件"
       }
     },
     "empty": {

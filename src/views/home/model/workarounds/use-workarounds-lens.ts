@@ -40,6 +40,9 @@ interface Options {
   pathShown: boolean;
   /** Leaves whatever view would keep a concept off the map. */
   showConcept: (nodeId: string) => void;
+  /** The concept whose card is open; the card and a place's details stand in one seat, so the last chosen has it. */
+  openConceptId: string | null;
+  closeConcept: () => void;
   setRouteState: (updater: Partial<HomeRouteState>, options?: HomeRouteStateUpdateOptions) => void;
   /** The open folder's path in the app; null on the website and before a folder opens. */
   vaultRoot: string | null;
@@ -86,6 +89,8 @@ export function useWorkaroundsLens({
   routeLens,
   pathShown,
   showConcept,
+  openConceptId,
+  closeConcept,
   setRouteState,
   vaultRoot,
   nodes,
@@ -106,6 +111,11 @@ export function useWorkaroundsLens({
   const [selectedPlaceId, setSelectedPlaceId] = useState<PlaceId | null>(null);
   const [shownWeek, setShownWeek] = useState<WorkaroundWeek | null>(null);
 
+  const [conceptSeen, setConceptSeen] = useState(openConceptId);
+  if (conceptSeen !== openConceptId) {
+    setConceptSeen(openConceptId);
+    if (openConceptId !== null) setSelectedPlaceId(null);
+  }
   const [pathSeen, setPathSeen] = useState(pathShown);
   /** The path was opened over the lens, so Escape leaves it first. */
   const [pathInFront, setPathInFront] = useState(false);
@@ -121,10 +131,11 @@ export function useWorkaroundsLens({
   /** A chosen place's concept is always on the map: choosing one leaves a view that hides it, and a path opened after it lets it go. */
   const selectPlace = useCallback((placeId: PlaceId | null) => {
     setSelectedPlaceId(placeId);
+    if (placeId && openConceptId !== null) closeConcept();
     const conceptId = placeId ? conceptOf(placeId) : null;
     const node = conceptId ? nodeByDocument.get(conceptId) : undefined;
     if (node) showConcept(node.id);
-  }, [nodeByDocument, showConcept]);
+  }, [closeConcept, nodeByDocument, openConceptId, showConcept]);
   if (pathSeen !== pathShown) {
     setPathSeen(pathShown);
     setPathInFront(pathShown && open);
@@ -250,9 +261,10 @@ export function useWorkaroundsLens({
       const place = report?.places.find((entry) => entry.conceptId !== null && nodeByDocument.get(entry.conceptId)?.id === conceptId && entry.count > 0);
       if (!place) return false;
       setSelectedPlaceId(place.id);
+      if (openConceptId !== null) closeConcept();
       return true;
     },
-    [nodeByDocument, open, pathShown, report],
+    [closeConcept, nodeByDocument, open, openConceptId, pathShown, report],
   );
 
   const selectedConcept = open && selectedPlaceId ? conceptOf(selectedPlaceId) : null;

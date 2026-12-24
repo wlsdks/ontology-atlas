@@ -1,3 +1,5 @@
+import { folderHolder, folderHolds, type FolderHold } from '@/shared/lib/agent-chat/folder-holds';
+
 import type { AcpChatPanelProps, HeldRequest, OpeningRequest } from '../ui/chat-panel/chat-panel-props';
 import { openingLedger } from './opening-ledger';
 import { sameDock, strayWords, type UnsentWords } from './stray-words';
@@ -137,6 +139,7 @@ function publish(next: readonly KeptPanel[]) {
   for (const map of [busyReporters, sentReporters, typedReporters, typedSettledReporters, handedTakers, stopReporters, stuckReporters, unsentReporters, toolPickers, turnReporters, typedRequests]) {
     for (const key of map.keys()) if (!next.some((panel) => panel.key === key)) map.delete(key);
   }
+  folderHolds.tell('kept-panels', panels.flatMap(holdOf));
   announce();
   const beside = gone.some(atWork);
   for (const { text } of strayWords.tell()) sayNotSent?.(text, beside ? 'beside' : 'alone');
@@ -198,6 +201,13 @@ function mayRunAway(panel: KeptPanel): boolean {
 
 function holdsFolder(panel: KeptPanel): boolean {
   return panel.withdraw !== null || (panel.busy && (panel.outlives || panel.waited) && !panel.readOnly);
+}
+
+function holdOf(panel: KeptPanel): FolderHold[] {
+  const { key, props, waiting, stop, busy, readOnly } = panel;
+  const holds = holdsFolder(panel);
+  if (!props.vaultRoot || (!holds && (!busy || readOnly))) return [];
+  return [{ key, folder: props.vaultRoot, waiting, stop, yields: !holds }];
 }
 
 /**
@@ -343,12 +353,6 @@ export function awayProps(props: AcpChatPanelProps): AcpChatPanelProps {
   return away;
 }
 
-/** Another conversation's turn holding this folder; a newcomer for it starts nothing until it ends. */
-export function folderHolder(key: string, vaultRoot: string | null): KeptPanel | null {
-  if (!vaultRoot) return null;
-  return panels.find((panel) => panel.key !== key && holdsFolder(panel) && panel.props.vaultRoot === vaultRoot) ?? null;
-}
-
 export function keptAwayRuntimeId(): string | null {
   return panels.find((panel) => !panel.seated)?.props.runtimeId ?? null;
 }
@@ -447,6 +451,7 @@ export const keptPanels = {
   },
   /** Whether the conversation has other work, so a message must not say that its agent never started. */
   atWork: (key: string) => atWork(panels.find((panel) => panel.key === key)),
+  isBusy: (key: string) => panels.some((panel) => panel.key === key && panel.busy),
   settleRequest: takeBack,
   /** Whether a panel already shows the person that the request was not sent. */
   showsUnsent: (nonce: number) => panels.some((panel) => openingLedger.showsUnsent(panel.key, nonce)),

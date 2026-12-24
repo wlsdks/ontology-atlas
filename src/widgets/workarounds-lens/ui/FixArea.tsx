@@ -143,6 +143,9 @@ export function FixArea({
             <WithPath text={t('result.worktreeGone', { path: worktree, branch })} path={worktree} shown={folderName(worktree)} />
           )}
         </Line>
+        <Actions>
+          <Delete fixId={fixId} branch={branch} label={t('result.deleteRest')} actions={actions} />
+        </Actions>
         {press}
       </Block>
     );
@@ -348,7 +351,7 @@ function StartFailed({ run, deletion, actions, children }: { run: FixRunView; de
       {run.branch !== '' ? (
         <>
           <Line>{t('result.agentExited', { agent: run.agent })}</Line>
-          {deletion === undefined || deletion.step === 'looking' || deletion.step === 'deleting' ? <Line>{t('result.deleting')}</Line> : null}
+          {deletion?.step === 'looking' || deletion?.step === 'deleting' ? <Line>{t('result.deleting')}</Line> : null}
           {deletion?.step === 'deleted' ? <Line>{t('result.emptyDeleted')}</Line> : null}
           {deletion?.step === 'branchKept' ? <Line>{t('result.branchKept', { branch: run.branch })}</Line> : null}
           {deletion?.step === 'holdsWork' ? (
@@ -367,7 +370,7 @@ function StartFailed({ run, deletion, actions, children }: { run: FixRunView; de
       )}
       <Actions>
         {stands ? null : children}
-        {stands && deletion && deletion.step !== 'deleting' && deletion.step !== 'looking' ? (
+        {stands && deletion?.step !== 'deleting' && deletion?.step !== 'looking' ? (
           <Delete fixId={run.branch} branch={run.branch} label={t('result.discard')} actions={actions} />
         ) : null}
         {actions.onOpenAgents ? (
@@ -389,8 +392,8 @@ function Delete({ fixId, branch, label, actions }: { fixId: string; branch: stri
     const { loss } = deletion;
     return (
       <Confirm
-        message={<WithPath text={t('result.discardConfirm', { path: loss.worktree, branch })} path={loss.worktree} />}
-        yes={t('result.discardYes')}
+        message={<WithPath text={t(`result.confirm.${loss.stands}`, { path: loss.worktree, branch })} path={loss.worktree} />}
+        yes={t(`result.confirmYes.${loss.stands}`)}
         onYes={() => actions.onDelete(fixId)}
         onNo={() => actions.onKeep(fixId)}
       >
@@ -415,36 +418,60 @@ function Delete({ fixId, branch, label, actions }: { fixId: string; branch: stri
   );
 }
 
-/** All that goes with the worktree and stands nowhere else, by name. */
+/** All that goes and stands nowhere else: how much of each kind, then each by name. */
 function Loss({ loss }: { loss: FixWorktreeLoss }) {
   const t = useTranslations('topology.workarounds');
   const files = [
     { of: 'uncommitted', ...loss.uncommitted },
     { of: 'leftOut', ...loss.leftOut },
     { of: 'ignored', ...loss.ignored },
+    { of: 'checked', ...loss.checked },
   ] as const;
-  const parts = [
+  const named = [
     { of: 'commits' as const, more: loss.moreCommits, names: loss.commits.map(({ sha, subject }) => ({ id: sha, text: `${sha.slice(0, 7)} ${subject}` })) },
     ...files.map(({ of, paths, more }) => ({ of, more, names: paths.map((path) => ({ id: path, text: path })) })),
   ].filter(({ names }) => names.length > 0);
-  if (parts.length === 0) return <p className="text-label leading-label text-[color:var(--map-panel-text-secondary)]">{t('result.nothingLost')}</p>;
+  const counts = [
+    ...named.map(({ of, names, more }) => ({ of, count: names.length + more })),
+    { of: 'unnamedCommits' as const, count: loss.unnamedCommits },
+  ].filter(({ count }) => count > 0);
+  const isInGit = loss.deleted > 0 ? <Quiet>{t('result.alreadyDeleted', { count: loss.deleted })}</Quiet> : null;
+  if (counts.length === 0) {
+    return (
+      <>
+        <Quiet>{t('result.nothingLost')}</Quiet>
+        {isInGit}
+      </>
+    );
+  }
   return (
-    // Focusable, so the keyboard can scroll a long list.
-    <div tabIndex={0} role="group" aria-label={t('result.lost')} data-testid="workarounds-loss" className="flex max-h-60 flex-col gap-2 overflow-y-auto">
-      {parts.map(({ of, names, more }) => (
-        <div key={of} className="flex flex-col gap-1">
-          <p className="text-label leading-label text-[color:var(--map-panel-text-primary)]">{t(`result.loss.${of}`, { count: names.length + more })}</p>
-          <ul className="flex flex-col gap-0.5">
-            {names.map(({ id, text }) => (
-              <li key={id} className="font-mono text-caption text-[color:var(--map-panel-text-secondary)] [font-variant-ligatures:none] [overflow-wrap:anywhere]">
-                {text}
-              </li>
-            ))}
-          </ul>
-          {more > 0 ? <Quiet>{t('result.lossMore', { count: more })}</Quiet> : null}
+    <>
+      <ul data-testid="workarounds-loss-counts" className="flex flex-col gap-1 text-label leading-label tabular-nums text-[color:var(--map-panel-text-primary)]">
+        {counts.map(({ of, count }) => (
+          <li key={of}>{t(`result.loss.${of}`, { count })}</li>
+        ))}
+      </ul>
+      {isInGit}
+      <p className="text-label leading-label font-[var(--font-weight-strong)] text-[color:var(--map-panel-text-primary)]">{t('result.noWayBack')}</p>
+      {named.length > 0 ? (
+        // Focusable, so the keyboard can scroll a long list.
+        <div tabIndex={0} role="group" aria-label={t('result.lost')} data-testid="workarounds-loss" className="flex max-h-60 flex-col gap-2 overflow-y-auto">
+          {named.map(({ of, names, more }) => (
+            <div key={of} className="flex flex-col gap-1">
+              <Quiet>{t(`result.lossNames.${of}`)}</Quiet>
+              <ul className="flex flex-col gap-0.5">
+                {names.map(({ id, text }) => (
+                  <li key={id} className="font-mono text-caption text-[color:var(--map-panel-text-secondary)] [font-variant-ligatures:none] [overflow-wrap:anywhere]">
+                    {text}
+                  </li>
+                ))}
+              </ul>
+              {more > 0 ? <Quiet>{t('result.lossMore', { count: more })}</Quiet> : null}
+            </div>
+          ))}
         </div>
-      ))}
-    </div>
+      ) : null}
+    </>
   );
 }
 

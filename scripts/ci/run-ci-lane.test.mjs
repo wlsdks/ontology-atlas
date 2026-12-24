@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { buildImpactPlan, FULL_LANE_COMMANDS, isRelatedSweep, PROGRAM_SIZE_COMMAND, reuseTreeVerdict } from './classify-change.mjs';
-import { commandsForLane, MACOS_ONLY_GATE_COMMANDS, runCommands } from './run-ci-lane.mjs';
+import { buildImpactPlan, FULL_LANE_COMMANDS, isRelatedSweep, reuseTreeVerdict } from './classify-change.mjs';
+import { commandsForLane, MACOS_ONLY_GATE_COMMANDS, runCommands, runMachine } from './run-ci-lane.mjs';
 import { MERGE_SMOKE_SPECS } from './merge-smoke-specs.mjs';
 import { changedFiles, relatedArguments } from './vitest-related-changed.mjs';
 
 test('verified main reuse emits no duplicate commands in any required lane', () => {
   const full = buildImpactPlan({ files: ['scripts/ci/classify-change.mjs'] });
   const plan = reuseTreeVerdict(full, { eventName: 'push', run: '12', head: 'b'.repeat(40), tree: 'c'.repeat(40) });
-  for (const lane of ['gates', 'program-size', 'unit', 'mcp', 'e2e', 'static', 'web']) {
+  for (const lane of ['change', 'gates', 'unit', 'mcp', 'e2e', 'static', 'web']) {
     for (const shard of ['1/3', '2/3', '3/3']) {
       assert.deepEqual(commandsForLane({ lane, plan, shard, eventName: 'push' }), [], `${lane} ${shard}`);
     }
@@ -27,7 +27,7 @@ test('affected unit lane uses the module graph beside the whole contract suite',
   assert.ok(!commands.includes('pnpm knip'), 'the whole-graph analyzer runs after the merge');
   assert.ok(
     commands.includes(
-      "pnpm exec vitest run --changed='abc123' --exclude='tests/contract/**' --project=contract-node --project=contract-node-isolated --project=unit-node --project=unit-node-isolated --project=jsdom --project=jsdom-forks --passWithNoTests --shard=1/3",
+      "node scripts/ci/vitest-related-changed.mjs --changed='abc123' -- --passWithNoTests --exclude='tests/contract/**' --project=contract-node --project=contract-node-isolated --project=unit-node --project=unit-node-isolated --project=jsdom --project=jsdom-forks --shard=1/3",
     ),
   );
   assert.equal(commands.filter((command) => command.startsWith('pnpm exec vitest run tests/contract --project=contract-node ')).length, 1, commands.join('\n'));
@@ -263,7 +263,7 @@ test('comparison refs remain one shell argument and malformed shards fail closed
   });
   assert.ok(
     commands.includes(
-      "pnpm exec vitest run --changed='origin/main'\"'\"'; echo injected; '\"'\"'' --exclude='tests/contract/**' --project=contract-node --project=contract-node-isolated --project=unit-node --project=unit-node-isolated --project=jsdom --project=jsdom-forks --passWithNoTests --shard=1/3",
+      "node scripts/ci/vitest-related-changed.mjs --changed='origin/main'\"'\"'; echo injected; '\"'\"'' -- --passWithNoTests --exclude='tests/contract/**' --project=contract-node --project=contract-node-isolated --project=unit-node --project=unit-node-isolated --project=jsdom --project=jsdom-forks --shard=1/3",
     ),
   );
 
@@ -341,24 +341,54 @@ test('the Tauri bridge gate leaves the gates lane on a host without a Tauri tool
 });
 
 test('a full plan keeps every full gate on Linux, because the bridge is not among them', () => {
-  const plan = { full: true, lanes: { gates: { commands: [] } } };
+  const plan = buildImpactPlan({ forceFull: true });
   const gates = commandsForLane({ lane: 'gates', plan, platform: 'linux' });
   // The plain `node --test` files share one command, so Node runs them beside each other.
   assert.equal(gates.filter((command) => command.includes('node --test ')).length, 1);
   const checks = (commands) => commands.flatMap((command) => command.split('node --test ')[1]?.split(' ') ?? [command]).sort();
-  assert.deepEqual(checks([...gates, ...commandsForLane({ lane: 'program-size', plan })]), checks(FULL_LANE_COMMANDS.gates));
+  assert.deepEqual(checks(gates), checks(FULL_LANE_COMMANDS.gates));
 });
 
-test('the program-size check the gates lane plans runs once, in its own job and never in the lane', () => {
-  for (const plan of [
-    buildImpactPlan({ files: ['src-tauri/crates/mcp-server/src/main.rs'] }),
-    buildImpactPlan({ files: [], forceFull: true }),
-  ]) {
-    assert.ok(plan.lanes.gates.commands.includes(PROGRAM_SIZE_COMMAND), 'the planner still plans the check');
-    assert.ok(!commandsForLane({ lane: 'gates', plan, base: 'abc123', platform: 'linux' }).includes(PROGRAM_SIZE_COMMAND));
-    assert.deepEqual(commandsForLane({ lane: 'program-size', plan }), [PROGRAM_SIZE_COMMAND]);
+test('one machine runs what rewrites the tree first, the measurements last, and every other lane beside each other', async () => {
+  const order = [];
+  const open = new Set();
+  let together = 0;
+  const run = async ({ lane, commands }) => {
+    order.push(`start ${commands}`);
+    open.add(lane);
+    together = Math.max(together, open.size);
+    await new Promise(setImmediate);
+    open.delete(lane);
+    order.push(`end ${commands}`);
+    return lane === 'mcp' ? 1 : 0;
+  };
+  const lanes = { gates: ['pnpm typecheck', 'pnpm docs-vault:build'], mcp: ['mcp'], unit: ['unit'], perf: ['perf'] };
+  const quiet = { stdout: { write() {} }, stderr: { write() {} } };
+  assert.equal(await runMachine({ lanes, run, ...quiet }), 1, 'one red lane makes the machine red');
+  assert.deepEqual(order.slice(0, 2), ['start pnpm docs-vault:build', 'end pnpm docs-vault:build']);
+  assert.deepEqual(order.slice(-2), ['start perf', 'end perf'], 'a red lane stops no other');
+  assert.equal(together, 3);
+  for (const red of ['gates', 'unit', 'perf']) {
+    assert.equal(await runMachine({ lanes, run: ({ lane }) => (lane === red ? 1 : 0), ...quiet }), 1, red);
   }
-  assert.deepEqual(commandsForLane({ lane: 'program-size', plan: buildImpactPlan({ files: ['README.md'] }) }), []);
+  assert.equal(await runMachine({ lanes, run: () => 0, ...quiet }), 0);
+
+  const shares = async (given) => {
+    const seen = {};
+    await runMachine({ lanes: given, run: ({ commands, env }) => { seen[commands[0]] = env.ATLAS_RUNS_AT_ONCE; return 0; }, ...quiet });
+    return seen;
+  };
+  assert.deepEqual(await shares(lanes), { 'pnpm docs-vault:build': '1', 'pnpm typecheck': '3', mcp: '3', unit: '3', perf: '1' }, 'a hang limit is stretched by the lanes beside it');
+  assert.deepEqual(await shares({ unit: ['unit'], perf: ['perf'] }), { unit: '1', perf: '1' });
+});
+
+test('a machine that runs every lane runs every command of the plan', () => {
+  const plan = buildImpactPlan({ files: ['src-tauri/crates/map-layout/src/fit.rs', 'messages/en/library.json'] });
+  const machine = (shard) => commandsForLane({ lane: 'change', plan, base: 'abc123', shard, eventName: 'push' });
+  const lanes = (shard) => ['gates', 'mcp', 'unit', 'perf'].flatMap((lane) => commandsForLane({ lane, plan, base: 'abc123', shard, eventName: 'push' }));
+  assert.deepEqual([...machine('1/1')].sort(), lanes('1/1').sort());
+  const whole = new Set(['1/3', '2/3', '3/3'].flatMap(machine));
+  for (const shard of ['1/3', '2/3', '3/3']) for (const command of lanes(shard)) assert.ok(whole.has(command), command);
 });
 
 test('a gates lane that measures the desktop budget and checks the export builds the app once', () => {

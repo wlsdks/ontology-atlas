@@ -338,17 +338,18 @@ describe('WorkaroundsLens states', () => {
     expect(props.onAskToDelete).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace');
   });
 
-  it('worktree moved or deleted: says so, offers nothing that deletes, and the place can be fixed again', () => {
+  it('worktree moved or deleted: says so, offers to delete what is left, and the place can be fixed again', () => {
     const props = withFix({ state: 'worktreeGone' });
     shown('result.worktreeGone');
-    expect(screen.queryByText('result.discard')).toBeNull();
+    fireEvent.click(screen.getByText('result.deleteRest'));
+    expect(props.onAskToDelete).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace');
     fireEvent.click(screen.getByText('fix'));
     expect(props.onFix).toHaveBeenCalledWith(LIBRARY_PLACE, 'stateLater');
   });
 
   const FIX = 'atlas/fix-stateLater-library-workspace';
   const none = { paths: [], more: 0 };
-  const nothing: FixWorktreeLoss = { worktree: '/w/fix', commits: [], moreCommits: 0, uncommitted: none, leftOut: none, ignored: none };
+  const nothing: FixWorktreeLoss = { stands: 'whole', worktree: '/w/fix', commits: [], moreCommits: 0, unnamedCommits: 0, uncommitted: none, leftOut: none, ignored: none, checked: none, deleted: 0 };
   const deleting = (deletion: FixDeletion, fix: Partial<FixRecord> | null = { verdict: fixedVerdict }, run?: Partial<FixRunView>) =>
     renderLens({ selectedPlaceId: LIBRARY_PLACE, fixes: fix ? [fixRecord(fix)] : [], runs: run ? [fixRun(run)] : [], deletions: { [FIX]: deletion } });
 
@@ -367,17 +368,37 @@ describe('WorkaroundsLens states', () => {
         uncommitted: { paths: ['src/cart.ts'], more: 3 },
         leftOut: { paths: ['.mcp.json'], more: 0 },
         ignored: { paths: ['notes/'], more: 0 },
+        checked: { paths: ['src/cart.test.ts'], more: 0 },
+        unnamedCommits: 2,
+        deleted: 5,
       },
     });
-    expect(translated.values.get('result.discardConfirm')).toEqual({ path: '/w/fix', branch: FIX });
-    expect(within(screen.getByTestId('workarounds-loss')).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['1234567 Keep the cart', 'src/cart.ts', '.mcp.json', 'notes/']);
+    expect(translated.values.get('result.confirm.whole')).toEqual({ path: '/w/fix', branch: FIX });
+    expect(within(screen.getByTestId('workarounds-loss')).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['1234567 Keep the cart', 'src/cart.ts', '.mcp.json', 'notes/', 'src/cart.test.ts']);
+    expect(within(screen.getByTestId('workarounds-loss-counts')).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['commits', 'uncommitted', 'leftOut', 'ignored', 'checked', 'unnamedCommits'].map((of) => `result.loss.${of}`));
+    shown('result.noWayBack');
+    expect(translated.values.get('result.alreadyDeleted')).toEqual({ count: 5 });
     expect(translated.values.get('result.loss.uncommitted')).toEqual({ count: 4 });
     expect(translated.values.get('result.lossMore')).toEqual({ count: 3 });
     fireEvent.click(screen.getByText('cancel'));
     expect(asked.onKeep).toHaveBeenCalledWith(FIX);
     expect(asked.onDelete).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText('result.discardYes'));
+    fireEvent.click(screen.getByText('result.confirmYes.whole'));
     expect(asked.onDelete).toHaveBeenCalledWith(FIX);
+  });
+
+  it.each(['half-deleted', 'branch-only'] as const)('the question about a %s fix says what is left', (stands) => {
+    deleting({ step: 'asking', loss: { ...nothing, stands } }, { state: 'worktreeGone' });
+    shown(`result.confirm.${stands}`);
+    shown(`result.confirmYes.${stands}`);
+  });
+
+  it('an agent that ended at once and whose question was closed: the worktree can still be deleted', () => {
+    const run = fixRun({ phase: 'startFailed', reason: 'agent-exited' });
+    const props = renderLens({ selectedPlaceId: LIBRARY_PLACE, fixes: [], runs: [run], deletions: {} });
+    expect(screen.queryByText('result.deleting')).toBeNull();
+    fireEvent.click(screen.getByText('result.discard'));
+    expect(props.onAskToDelete).toHaveBeenCalledWith(run.branch);
   });
 
   it('a question with nothing to lose says so', () => {

@@ -2,10 +2,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExte
 
 import { useLocalVault } from '@/entities/vault-session';
 import { buildSystemPrompt, type ScreenContextSnapshot } from '@/features/vault-agent';
+import { folderHolds, folderWriter } from '@/shared/lib/agent-chat/folder-holds';
 import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 
-import { connectionKey, conversations, type AgentConnection } from './conversation-store';
+import { connectionKey, conversations, holdKey, type AgentConnection } from './conversation-store';
 import { applyCard, runTurn } from './conversation-turn';
 import type { VaultAgentNotices } from './turn-events';
 
@@ -34,6 +35,7 @@ function useElapsedSeconds(startedAt: number | null): number | null {
 export function useVaultAgent({ provider, localEndpoint, vaultPath: folder, screenContext, projectInstructions, notices }: UseVaultAgentArgs) {
   const vault = useLocalVault();
   const conversation = useSyncExternalStore(conversations.subscribe, () => conversations.read(folder), () => conversations.read(null));
+  const folderBusy = useSyncExternalStore(folderHolds.subscribe, () => folderWriter(holdKey(folder), folder), () => null);
 
   const baseUrl = provider === 'local' ? localEndpoint?.baseUrl : undefined;
   const model = provider === 'local' ? localEndpoint?.model : undefined;
@@ -63,6 +65,8 @@ export function useVaultAgent({ provider, localEndpoint, vaultPath: folder, scre
     turns: conversation.turns,
     approval: conversation.approval,
     running: conversation.runStartedAt !== null,
+    /** The turn of another conversation this folder waits for, before anything is sent here. */
+    folderBusy,
     elapsedSeconds: useElapsedSeconds(conversation.runStartedAt),
     systemPrompt: system,
     sessionSummary: conversation.sessionSummary,

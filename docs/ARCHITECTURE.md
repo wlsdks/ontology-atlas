@@ -722,12 +722,16 @@ committed as a link) and leaving agent and tool settings out, with every `git`
 on a worktree pinned to its verified records, then reads the fix only from
 that commit. The checkout's own status never changes. Git is the fix
 list: after a restart a fix is found again from its branch and worktree, and
-its verdict, which lives only in memory, reads as not run. Discard and Remove
-once merged (refused while the worktree holds anything not committed) end the
-fix's conversations, delete these folders without following a link, with
-Git's records of them, then the branch (`git branch -D`, `-d`), and nothing
-else; a
-worktree moved or deleted by hand is `worktree-gone` and nothing is deleted.
+its verdict, which lives only in memory, reads as not run. A press on Discard,
+or on Delete once merged, names what is lost and then ends the fix's
+conversations, reads everything once more, and renames these folders to
+`deleting-<name>` beside them, so whoever still knew them by name saves nothing
+more there. It deletes what it had read, without following a link and while
+others may change the repository, then Git's records of the folders, and last
+the branch. A file saved meanwhile stays, with the branch. After a stop on the
+way the fix is `worktree-gone`: the next question finds the `deleting-` folder,
+says so, and deletes the rest. For a worktree moved or deleted by hand only the
+branch is offered.
 `.claude/rules/local-first.md` promise 3 lists this store; decision
 b7cc25f9 records it.
 

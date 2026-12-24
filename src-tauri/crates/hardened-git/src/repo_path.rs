@@ -65,6 +65,14 @@ impl RepoPath {
         &self.0
     }
 
+    /// The name of `path` below this place; `None` for this place itself and for one outside it.
+    pub fn below<'a>(&self, path: &'a Self) -> Option<&'a str> {
+        if self.0 == "." {
+            return (path.0 != ".").then_some(path.as_str());
+        }
+        path.0.strip_prefix(self.0.as_str())?.strip_prefix('/')
+    }
+
     /// Whether `candidate`, a path git printed, is this place or lies under it.
     pub fn holds(&self, candidate: &str) -> bool {
         self.0 == "."

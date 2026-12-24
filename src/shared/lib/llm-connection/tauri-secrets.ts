@@ -71,15 +71,22 @@ export interface LlmVerifyResult {
  */
 const SECRET_CHANGE_EVENT = 'ontology-atlas:secret-change';
 
-function notifySecretChange(): void {
-  if (typeof window === 'undefined') return;
-  window.dispatchEvent(new Event(SECRET_CHANGE_EVENT));
+/** Which key, and whether it is gone: a listener that ends something must not depend on reading the keychain in time. */
+export interface SecretChange {
+  provider: SecretProvider;
+  cleared: boolean;
 }
 
-export function subscribeSecretChange(handler: () => void): () => void {
+function notifySecretChange(change: SecretChange): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent<SecretChange>(SECRET_CHANGE_EVENT, { detail: change }));
+}
+
+export function subscribeSecretChange(handler: (change: SecretChange) => void): () => void {
   if (typeof window === 'undefined') return () => {};
-  window.addEventListener(SECRET_CHANGE_EVENT, handler);
-  return () => window.removeEventListener(SECRET_CHANGE_EVENT, handler);
+  const hear = (event: Event) => handler((event as CustomEvent<SecretChange>).detail);
+  window.addEventListener(SECRET_CHANGE_EVENT, hear);
+  return () => window.removeEventListener(SECRET_CHANGE_EVENT, hear);
 }
 
 const pendingStatuses = new Map<SecretProvider, Promise<SecretStatus>>();
@@ -95,7 +102,7 @@ export async function secretSet(
   let status: SecretStatus;
   try { status = await invoke<SecretStatus>('secret_set', { provider, secret }); }
   finally { pendingStatuses.delete(provider); }
-  notifySecretChange();
+  notifySecretChange({ provider, cleared: false });
   return status;
 }
 
@@ -131,7 +138,7 @@ export async function secretClear(
   let status: SecretStatus;
   try { status = await invoke<SecretStatus>('secret_clear', { provider }); }
   finally { pendingStatuses.delete(provider); }
-  notifySecretChange();
+  notifySecretChange({ provider, cleared: true });
   return status;
 }
 

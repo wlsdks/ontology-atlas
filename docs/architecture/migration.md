@@ -105,7 +105,7 @@ a bot, named with what they do today; the structure is complete without them.
 
 The three middle tracks can run in parallel after S04, by different people or agents, with the
 cross-edges shown; every slice's own Needs row is the full list. Inside the facts track the order is fixed: S05 makes the first owner and its
-lanes (its five parts are in section 3), S31 unties the app crate's modules, S06 stops the reads of a worktree nothing changed in, and S09 adds the next owner. S07 and S08 wait for a number.
+lanes (its five parts are in section 3), S31 unties the app crate's modules, S06 stops the reads of a worktree nothing changed in, and S09 keeps what a failed read would lose. S07 and S08 wait for a number.
 A fact is declared a query only once it has an owner and a signal, for the facts track in S08;
 before that it is a fetch, so no query ever answers from an owner that does not exist yet (T8), and
 no page asks one again on a timer to learn whether it has read anything. The keeper is not on the path to bots: a run is correct from S19, and S20 and S21
@@ -427,17 +427,17 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | On Linux, Windows | the same on all three |
 | Size | M |
 
-| | **S09. One resolver: `agent-status` and `agent-facts`** |
+| | **S09. A read that failed ends no agent and loses no wait** |
 |---|---|
-| Does | the rule crate `agent-status` (the resolver) and the owner `agent-facts`; the session-file and session-list lanes; the three places in the page that decide a status are deleted |
-| Owns | two new crates; `work_status/agent_sessions/` moves; `src/shared/lib/work-status/signals/running-board.ts`, `src/shared/lib/work-status/work-tracks.ts` and `src/views/for-you/model/use-for-you-sources.ts` lose their rules |
-| Keeps | every state Running shows; thresholds stay those of the Running spec, now in one place |
-| Fails today | the property test of I4: every script of the fleet fixture is run with each single source removed, and no status becomes "ended". Today an agent missing from one read is drawn as departed (audit finding 4). Ratchet R7 reads 1; every topic of a switched-off source reads `Unknown(SwitchedOff)` before the act returns (turn-engine.md 2.3.2) |
+| Does | keeps two facts Rust threw away. What a session last said of itself stands over a list that was not read, until the session uses a tool or ten minutes pass; and Atlas tells who left a worktree, when it was last seen there and whether its program runs on or ended. The page decides nothing from an absence. No new crate and no resolver in Rust (Revisions, 2026-12-24) |
+| Owns | `work_status/agent_sessions/held_list.rs`, `work_status/agent_roll.rs`; `leftAgents` of a worktree's row; the departed rule of `src/shared/lib/work-status/signals/running-board.ts` |
+| Keeps | with every read good the same board as before, except that an end is the last time the agent was seen at work; the thresholds of the Running spec |
+| Fails today | the property test of I4: random scripts with single reads removed, no agent that runs drawn as ended and no wait lost, in Rust for the list and the roll and on the page for the board. Only a listing of programs from now moves the roll |
 | Rides on it | Running's slice 7 (programs no agent started; a second agent program's records), as an adapter |
 | Rollback | revert |
-| Deletes | the status rules in `running-board.ts`, `work-tracks.ts` and `use-for-you-sources.ts` |
-| On Linux, Windows | more rows answer `NoSource` (no session states on Linux and Windows); each shows its sentence |
-| Size | M |
+| Deletes | the page's record of departed agents, and its guess that an agent missing from one read has ended |
+| On Linux, Windows | the roll works wherever the programs and their folders are read; there is no session list, so no word to keep |
+| Size | S |
 
 ### The door and acts
 
@@ -471,9 +471,10 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | | **S11. Process acts** |
 |---|---|
 | Does | one act, `server_stop`: a dev server is ended by its process key and start time. One `SIGTERM`, then the two looks of today, and `unknown` when the system refuses every look (Q22). Its own table of who is stopping, its offers and its log go. Stopping leftovers is dropped: decided once, never built, and nobody asks for it |
-| Owns | `work_status/dev_server_stop*`; `work_status/load/offers*`; the ports of `src/views/work-status/ui/resources/` |
+| Owns | `work_status/dev_server_stop*`; the ports of `src/views/work-status/ui/resources/` |
+| Built | `server_stop`. The page names the row (pid, second of its start, ports, session) and the offer refuses a server that is no longer so; the look after the act's line compares the whole target again. `load/offers*`, the command, its own table of who is stopping and `server-stop.log` are gone |
 | Needs | S05, S10, turns |
-| Fails today | the reuse fixture: the offer names key K, the process is replaced by another with the same number, the act is refused and nothing is signalled. A process that ignores the signal gives `Unsettled`, not "stopped". Ratchet R5 falls |
+| Fails today | the reuse fixture: the offer names key K, the process is replaced by another with the same number, the act is refused and nothing is signalled. A process that ignores the signal gives `still-running`, not "stopped"; `unknown` only when every look is refused. Ratchet R5 falls |
 | Rides on it | Running's slice 3 (jobs and the computer: ports, Stop) |
 | Rollback | revert |
 | Deletes | the stop paths that signal without an offer |
@@ -663,11 +664,11 @@ start at once. S32 was dropped.
 |---|---|---|
 | `verbatim`, `directory_handles`, the app's `confined_files` | `confined-files` | the first crate that needs one |
 | `lower_hex` | `hex_digest` of `confined-files`, widened to any length | with the row above |
-| `home` | `machine-calls` | S07 or S09 |
-| `rfc3339` | `iso-time` | S09 |
+| `home` | `machine-calls` | S07, or S09's resolver if it is reopened |
+| `rfc3339` | `iso-time` | S09's resolver, if it is reopened |
 | `child_process` | `machine-calls` | S07, with the Git runner |
 | `blocking` | `actor-kit`, as `run_blocking` of C4 | the first slice that needs it outside the app crate |
-| `terminal_profiles` | `agent-facts` | S09 |
+| `terminal_profiles` | `agent-facts` | S09's resolver, if it is reopened |
 | `system_calls` | each part to what it is about: the window, `llm`, `confined-files`, `machine-calls` | with its user |
 | `coded_error` | stays: a crate returns a typed error, and the app names the code | none |
 
@@ -744,7 +745,7 @@ The Running spec's build order is unchanged. Each of its slices now names what i
 
 | Running slice | Stands on |
 |---|---|
-| 1. What each agent is doing; answer Atlas's own | being built now on today's commands; it moves under the owners in S09, and S08 if it is reopened, with no change a person sees |
+| 1. What each agent is doing; answer Atlas's own | being built now on today's commands; it moves under the owners when S09's resolver or S08 is reopened, with no change a person sees |
 | 2. Every agent on this Mac | S08 |
 | 3. Jobs and the computer: ports, Stop | S11 |
 | 4. Worktrees managed | S12 |
@@ -754,7 +755,7 @@ The Running spec's build order is unchanged. Each of its slices now names what i
 
 Workshop terminals (the core spec's steps 1 to 3, [the Workshop terminals spec](../specs/2026-12-01-workshop-terminals.md))
 remain their own track. They plug into the same parts: a terminal session is a hosted agent with a
-keeper of the terminal kind (S20), its hook words are one source of the resolver (S09), and its acts
+keeper of the terminal kind (S20), its hook words are one more word an agent says of itself (S09), and its acts
 pass the door (S10).
 
 ## 5. What each invariant waits for
@@ -765,8 +766,8 @@ pass the door (S10).
 | I5 for processes | S03 |
 | I3 | S04 |
 | I10 | S05a for every fetch, S05c for the service crates |
-| I1, I17 | S05c for the process list and the service crates; I1 for load S05d, the clock port of I17 S09 |
-| I16 | the first slice with an inbox, S09 or S10 |
+| I1, I17 | S05c for the process list and the service crates; I1 for load S05d, the clock port of I17 with S09's resolver, if it is reopened |
+| I16 | the first slice with an inbox, S10 |
 | I7, I9 | S08, if it is reopened |
 | I4 | S09 |
 | I11 | S04 (the list and its inventory test), S25 (T22 for the files it owns), complete at S29 (the owners it left) |
@@ -1231,6 +1232,11 @@ pass the door (S10).
     `hardened-git`.
   - The `.git` file goes last, so a folder deleted in part is still the fix's and can be asked for again.
   - A turn is taken only in a command's own file and lent as `&Turn`.
+  - Its review found losses nobody named, and is answered: a stash holds no commit; hidden edits, commits
+    of the reflog and changes of the check are named; a lock keeps the worktree.
+  - The folder is renamed to `deleting-<name>` before it is deleted, and the slow part runs without the
+    turn (`Cleared::out_of_turn`). Only what was read is deleted, so a file saved meanwhile stays. The next
+    question finds that folder after a stop, or the branch alone, and offers to delete the rest.
   - *Wrong if* reading every file's stamp makes the question of an ordinary fix take longer than a person
     waits: then ignored folders need a cheaper mark.
 - 2026-12-24: S30, as built. Its change is no act and does not wait for S10.
@@ -1247,6 +1253,23 @@ pass the door (S10).
     starts it, so that value still crosses, marked; no screen shows it and no approval keeps it. A secret in
     the arguments or the address crosses too, since the person allows that line by reading it.
   - A save or a removal names the version of its row, so a change nobody saw is not undone.
+- 2026-12-24: S09, built as two facts and not as a resolver.
+  - Planned: the rule crate `agent-status`, the owner `agent-facts`, `agent_sessions/` moved into it, and
+    the status rules taken out of the page. The row was out of date: one place decides already,
+    `running-board.ts`; `work-tracks.ts` holds no rule, and For you only maps the list's words.
+  - Built instead: the last word of each session over a failed read, and the roll of who left. What was
+    wrong was not where the rule stands but that an absence reached it.
+  - Why no resolver in Rust: the first line of the rule is an open request, and that lives in the page
+    until S15 to S17. A resolver without it would be a second place that decides.
+  - Not built: both crates, the move of `agent_sessions/`, the six-field Status and its headlines, ratchet
+    R7, the clock port of I17 and what earlier entries moved to S09 (R-EVT-3, R-ERR-10, R-OBS-2, R-OBS-6,
+    the rule-crate half of R-TEST-1). They wait with the resolver, and `home`, `rfc3339` and
+    `terminal_profiles` stay in the app crate. The other architecture files describe the resolver as
+    the target, not as what runs.
+  - Reopen it when a second reader needs the lower lines of the rule with no page open, for example a
+    notice that an agent outside Atlas waits.
+  - Limits: the roll is in memory, so an agent that left before Atlas started is not told; it holds the
+    last 64 to leave; and the page still names an outside agent by its process number alone.
 - 2026-12-24: what other projects learned goes into the slices that are not built yet. The sources, with
   their licences, are in [the research](../research/2026-12-24-open-projects-for-the-unbuilt-agent-parts.md);
   no library fits, and no code is copied.

@@ -10,7 +10,7 @@ import type { DetailActionItem } from "./detail-panel/DetailActionMenu";
 
 /**
  * Node right-click context menu, opened only when the right-click hit a node (`onContextMenuNode`): the panel is information and acts, this menu is
- * the same acts by the same names, and the path action, which starts from the map. Hand-rolled like `ShortcutSheet` and `SearchPalette`, since a
+ * the same acts by the same names, and the path action, which starts from the map. Hand-rolled like `ShortcutSheet`, since a
  * cursor-anchored menu of static items needs no new dependency. The caller owns closing; this reports Escape, Tab and an outside press.
  */
 export interface OntologyMapContextMenuProps {

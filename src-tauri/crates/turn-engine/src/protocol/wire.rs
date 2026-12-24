@@ -23,20 +23,23 @@ mod wire_tests;
 pub use from_agent::{
     AgentAsk, AgentLine, AgentNews, AgentSaid, Answer, AskedCall, Initialized, LongAsk, ModeChoice,
     ModelChoice, Models, Modes, Opened, OptionKind, PermissionOption, PermissionRequest, RpcError,
-    SessionRow, SessionRows, StopReason, TurnEnded, Unknown, Unread,
+    SessionRow, SessionRows, StopReason, TurnEnded, Unknown, Unread, Withdrawal,
 };
 pub use from_atlas::{
     AtlasAnswer, AtlasCall, AtlasSaid, ClientCapabilities, ClientInfo, HttpServer, HttpTransport,
     Initialize, McpServer, NotOffered, PermissionOutcome, Prompt, PromptBlock, ServerValue,
-    SessionCancel, SessionList, SessionLoad, SessionNew, SetMode, SetModel, SettingValue,
-    StdioServer, SystemPrompt,
+    SessionCancel, SessionList, SessionLoad, SessionNew, SetConfigOption, SetMode, SetModel,
+    SettingValue, StdioServer, SystemPrompt,
 };
-pub use ids::{CallId, MessageId, ModeId, ModelId, OptionId, RequestId, SessionId, ToolCallId};
+pub use ids::{
+    CallId, ConfigId, ConfigValue, MessageId, ModeId, ModelId, OptionId, RequestId, SessionId,
+    ToolCallId,
+};
 pub use json::{Json, Meta};
 #[cfg(any(test, feature = "test-hooks"))]
 pub use scripted::UnreadLine;
 pub use session_update::{
-    Chunk, ContentBlock, ContextWindow, Cost, Diff, Location, ModeChange, Plan, PlanEntry, Said,
-    SessionUpdate, SlashCommand, SlashCommands, TerminalShown, ToolCall, ToolContent, ToolKind,
-    ToolStatus,
+    Chunk, ConfigCategory, ConfigChoice, ConfigOption, ConfigOptions, ContentBlock, ContextWindow,
+    Cost, Diff, Location, ModeChange, Plan, PlanEntry, Said, SessionInfo, SessionUpdate,
+    SlashCommand, SlashCommands, TerminalShown, ToolCall, ToolContent, ToolKind, ToolStatus,
 };
