@@ -19,14 +19,14 @@ noticed, because a check that never refuses looks like a check with nothing to r
 
 The hook runs a copy of the checking script in the temporary folder. The script starts its work only if
 it is the program that was called, and it compared two paths for that. A Mac reaches its temporary folder
-through a link, so the two paths differed. The script now compares the real path
-(`scripts/i18n/build-messages.mjs`).
+through a link, so the two paths differed. The script first compared the real
+path, and now asks Node (`scripts/i18n/build-messages.mjs`).
 
 A test makes a repository with this hook, breaks a file, and expects the commit to be refused.
 
 ## What it saved
 
-Not measured. The commits do not say whether a broken file ever got through.
+Not measured. We do not know of a broken file that got through, other than the one planted to show it.
 
 ## What we compared it with
 
@@ -35,9 +35,9 @@ right, and only the way the hook calls it was not.
 
 ## What it can miss, and when to go back
 
-26 other scripts compare the paths in the old way. That is harmless while they run from the repository.
-The hook for the documentation also runs a copy, but from inside its folder, and there the two paths are
-the same; we tried that with a script of one line on 2026-12-24.
+This file first said that 26 other scripts compared the paths in the old way and that this was harmless.
+Both were wrong. The same day [162 scripts](../reliability/a-script-knows-it-was-started.md) were found, and
+another check had passed for months in folders with a space in their name. All of them ask Node now.
 
 A check has to be seen refusing once, on each system it runs on. If a hook is added that runs a copy,
 break something first.

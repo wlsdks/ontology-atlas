@@ -37,16 +37,17 @@ marked is deleted.
 
 ## What it can miss, and when to go back
 
-Tests and the review had passed when the app was tried, and it showed two faults at once. The warning said
-nothing when the map in question was the open one. And for a map that has its project's name it read
-"shop5 stays on the list" while shop5 was being removed. Both are fixed, with tests; they were not tried
-in the app again.
+Tests and the review had passed, and the app still showed two faults at once. The warning said nothing
+when the map was the open one. And for a map that has its project's name it read
+"shop5 stays on the list" while shop5 was being removed. Both are fixed, with tests, and not tried in the
+app again.
 
 CI's Windows tests then found a third fault. There the list and the stores spell the same path in two
-ways, so a removed folder's search index stayed on the disk, and so did the undo copies of a folder that
-was already gone. One function now gives the spelling the stores use (`src-tauri/src/verbatim.rs`).
+ways, so search indexes and undo copies stayed on the disk. One function now gives the spelling the stores
+use (`src-tauri/src/verbatim.rs`).
 
-A removed folder can be read until the app quits. Some permissions still have no row to remove them by.
+A removed folder can be read until the app quits. Permissions without a row were ended
+[in the next part](a-removal-says-what-goes-with-it.md).
 
 ## Where the idea came from
 

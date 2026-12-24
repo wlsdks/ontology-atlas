@@ -75,6 +75,9 @@ in Rust, which wait for a change to the Windows checks. It stays while it takes 
 minutes and does not make a pull request wait longer than its slowest other check. If the job summary
 often names files the time cut off, raise the limit or take the step out.
 
+It also blamed tests wrongly. Two that read the whole repository take 3 s alone; three passes at once on
+CI met their limit of 30 s and were called unsteady. The limit now grows with the number of passes.
+
 Many worktrees may run it at once on one Mac. Each run takes one of the shared heavy slots, so they wait
 for each other, and the 120 s count from its turn. Each keeps its results in a folder of its own, and a
 run that is stopped ends its passes.
@@ -87,4 +90,4 @@ land".
 
 ## Commits or pull requests
 
-Commit `0a6226f5f4`.
+Commits `0a6226f5f4` and `21b064fce9`.
