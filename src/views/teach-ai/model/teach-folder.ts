@@ -10,7 +10,7 @@ import type { HandReceipt } from '@/shared/lib/vault-folder/native-vault/tauri-o
 
 import {
   asBefore, draftKey, isCopied, isTouched, latestCases, MADE_UP_CASES, newCase, newWork, openedCase, unsettledBy, withAnswer, withOneOpen, without, withResult,
-  type BeforeKeep, type JobWork, type NoAnswer, type Settled, type TaughtCase, type ToDo, type Touch, type WorkRun,
+  type BeforeKeep, type JobWork, type NoAnswer, type Settled, type TaughtCase, type Touch, type WorkRun,
 } from './job-work';
 import { blankKey } from './result-text';
 
@@ -413,7 +413,7 @@ export class TeachFolder {
         if (since.some((touch) => isTouched(one, touch))) stale.push(one.id);
       }
       // Its turn is still to come, whatever just arrived of it.
-      next = { ...next, left: joined(next.left, next.run?.queue.map((todo) => todo.id) ?? []) };
+      next = { ...next, left: joined(next.left, next.run?.queue ?? []) };
       const refused = new Map(answer.refusedLines.flatMap(({ case: number, reason }) => (number === null || batch.done.has(number) ? [] : [[number, reason]])));
       batch.refused = new Set(refused.keys());
       if (next.run && batch.done.size + refused.size > before) next = { ...next, run: { ...next.run, caseAt: this.calls.now() } };
@@ -434,25 +434,22 @@ export class TeachFolder {
 
   /**
    * Does `ids` again, after what a run still going has to do: nothing on its way is lost. Each starts from
-   * the result it has, so only what a new rule touches changes. `single` is a person's try of one case:
-   * without a note of theirs it is done from the start, since its result would only be copied. `counted`
-   * are the cases a new run says it is through.
+   * the result it has, so only what a new rule touches changes. `counted` are the cases a new run says
+   * it is through.
    */
-  private async redo(id: string, ids: readonly number[], single: ToDo['single'] = null, counted = ids): Promise<void> {
+  private async redo(id: string, ids: readonly number[], counted = ids): Promise<void> {
     const work = this.work(id);
-    const todo = work?.cases.filter((one) => ids.includes(one.id)).map((one): ToDo => ({ id: one.id, single })) ?? [];
+    const todo = work?.cases.flatMap(({ id: number }) => (ids.includes(number) ? [number] : [])) ?? [];
     if (!work || todo.length === 0) return;
-    const left = joined(work.left, todo.map((one) => one.id));
+    const left = joined(work.left, todo);
     if (!this.runtimeId) {
       this.update(id, (now) => ({ ...now, left, failed: false }));
       return;
     }
     if (work.run) {
       const { run } = work;
-      const waiting = new Map(run.queue.map((one) => [one.id, one]));
-      // A case that waits already keeps its place, and what the person asked of it.
-      for (const one of todo) waiting.set(one.id, one.single ? one : waiting.get(one.id) ?? one);
-      this.update(id, (now) => ({ ...now, left, run: { ...run, queue: [...waiting.values()], cases: joined(run.cases, todo.map((one) => one.id)) } }));
+      // A case that waits already keeps its place.
+      this.update(id, (now) => ({ ...now, left, run: { ...run, queue: [...new Set([...run.queue, ...todo])], cases: joined(run.cases, todo) } }));
       return;
     }
     const { signal } = this.start(id);
@@ -468,10 +465,11 @@ export class TeachFolder {
       const work = this.work(id);
       const { runtimeId } = this;
       if (!work?.run || !runtimeId) return this.finish(id, isMissing, null, noAnswer);
-      const todo = new Map(work.run.queue.slice(0, CASES_PER_REQUEST).map((one) => [one.id, one]));
+      const todo = new Set(work.run.queue.slice(0, CASES_PER_REQUEST));
       if (todo.size === 0) return this.finish(id, isMissing, null, noAnswer);
       const cases = work.cases.filter((one) => todo.has(one.id)).map((one): CaseAgain => {
-        const { single } = todo.get(one.id)!;
+        const { single } = one;
+        // Without a note it is done from the start, since its result would only be copied.
         return { number: one.id, text: one.text, note: single?.note ?? null, now: single?.note === null ? null : resultNow(one) };
       });
       const batch: Batch = { done: new Set(), refused: new Set(), said: this.touches.get(id)?.length ?? 0 };
@@ -507,7 +505,7 @@ export class TeachFolder {
   /** What the last run left undone, counted on from where it stopped. */
   goOn(id: string): Promise<void> {
     const work = this.work(id);
-    return this.redo(id, work?.left ?? [], null, work ? latestCases(work).map((one) => one.id) : []);
+    return this.redo(id, work?.left ?? [], work ? latestCases(work).map((one) => one.id) : []);
   }
 
   /** Does again a case whose answer is not in its result yet. */
@@ -516,8 +514,9 @@ export class TeachFolder {
   }
 
   redoOne(id: string, caseId: number, note: string | null): Promise<void> {
-    this.update(id, (work) => closed({ ...work, cases: work.cases.map((one) => (one.id === caseId ? { ...one, was: null } : one)) }));
-    return this.redo(id, [caseId], { note: note?.trim() || null });
+    const single = { note: note?.trim() || null };
+    this.update(id, (work) => closed({ ...work, cases: work.cases.map((one) => (one.id === caseId ? { ...one, was: null, single } : one)) }));
+    return this.redo(id, [caseId]);
   }
 
   /** Whether a text with blank lines is cut there, remembered for the job on this computer. */

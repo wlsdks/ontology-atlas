@@ -790,6 +790,45 @@ describe('a job in use', () => {
     expect(work()).toMatchObject({ field: '', run: null, failed: false, madeUp: false, left: [26, 27, 28, 29, 30] });
   });
 
+  it('sends what was asked of one case again after its run failed, until a result came', async () => {
+    const { folder, work, turn } = await pasted(['a', 'b']);
+    const first = await turn(0);
+    first.say({ cases: [result(1, 'a'), result(2, 'b')] });
+    first.end();
+    await waitFor(() => expect(work().run).toBeNull());
+    void folder.redoOne(work().id, 2, 'shorter');
+    (await turn(1)).end('failed');
+    await waitFor(() => expect(work()).toMatchObject({ run: null, failed: true, left: [2] }));
+    void folder.goOn(work().id);
+    const again = await turn(2);
+    expect(againOf(again, 2)).toMatchObject({ note: 'shorter' });
+    // Asked for something else while that one is on its way: its result answers the first note alone.
+    void folder.redoOne(work().id, 2, 'longer');
+    again.say({ cases: [result(2, 'c')] });
+    again.end();
+    const last = await turn(3);
+    expect(againOf(last, 2)).toMatchObject({ note: 'longer', now: { text: 'c' } });
+    last.say({ cases: [result(2, 'd')] });
+    last.end();
+    await waitFor(() => expect(work().run).toBeNull());
+    void folder.redoWaiting(work().id, 2);
+    expect(againOf(await turn(4), 2)).toMatchObject({ note: null, now: { text: 'd' } });
+  });
+
+  it('leaves what was asked of one case to be done when an answer is taken back meanwhile', async () => {
+    const { folder, work, turn } = await pasted(['a', 'b']);
+    const first = await turn(0);
+    first.say({ questions: [question('Tax')], cases: [result(1, '[[Tax]]', ['Tax']), result(2, 'b')] });
+    first.end();
+    await waitFor(() => expect(work().run).toBeNull());
+    const kept = await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, OWNER);
+    void folder.redoOne(work().id, 2, 'shorter');
+    await folder.undo(kept!);
+    expect(work()).toMatchObject({ run: null, left: [2] });
+    void folder.goOn(work().id);
+    expect(againOf(await turn(2), 2)).toMatchObject({ note: 'shorter' });
+  });
+
   it('keeps a correction about its case, and one try of a single case keeps nothing', async () => {
     const { folder, work, turn, kept } = stage(FILES());
     await folder.arrive();
