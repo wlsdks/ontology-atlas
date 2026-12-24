@@ -3,9 +3,9 @@
 
 export interface VaultOperations {
   /** What agents wrote in a vault, from its activity log. */
-  vault_activity_log: { kind: 'fetch'; input: VaultActivityLogInput; output: ActivityLog };
+  vault_activity_log: { kind: 'fetch'; input: VaultActivityLogInput; output: ActivityLog; code: 'activity-log-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** What left the computer for a model, from a vault's sent log. */
-  vault_sent_log: { kind: 'fetch'; input: VaultSentLogInput; output: SentLog };
+  vault_sent_log: { kind: 'fetch'; input: VaultSentLogInput; output: SentLog; code: 'sent-log-changed' | 'sent-log-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
 }
 
 /**

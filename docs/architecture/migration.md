@@ -979,3 +979,14 @@ pass the door (S10).
   - `git` cannot leave the app crate yet. It asks `vault` for grants, bindings and guarded writes,
     `llm` for the chat of a source briefing and the reads of a public pull request, and
     `code_reader` for which files and lines stay hidden. The other nine modules are S32's.
+- 2026-12-24: S34, part 1, as built. The sentences of R-ERR-12 and the keys of R-PAGE-6 are held from
+  now on, not from S10: a trial that day found that a new code passed every check without a sentence.
+  Each operation's codes are in its generated type, from `#[lists_codes]`. S10 still brings the details
+  with their placeholders and the agent's line.
+- 2026-12-24: S34, parts 2 and 3, as built. One line of `act_door::operations!` is an operation's
+  module, its entry and its page types, and the operation's file includes its own tests. The test
+  that compared the two lists is gone with the second list. Lists merge by `merge=union`, held by T1;
+  `conflicts:resolve` writes the page's types again and merges JSON by its keys, as two new failure
+  codes otherwise conflict in four message files. `cargo fmt` does not follow a module a macro
+  names, so the format check gives rustfmt those files. The register line of S10's acts, which takes
+  an owner beside the reader, is S10's to add.

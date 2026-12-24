@@ -18,7 +18,7 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-274 rows: 94 enforced, 17 ratcheted, 149 planned, 14 withdrawn
+274 rows: 96 enforced, 17 ratcheted, 147 planned, 14 withdrawn
 
 | Area | enforced | ratcheted | planned | withdrawn | All |
 |---|---|---|---|---|---|
@@ -32,12 +32,12 @@ from its rows:
 | SER | 10 | 0 | 0 | 1 | 11 |
 | CFG | 1 | 0 | 8 | 0 | 9 |
 | TEST | 8 | 1 | 3 | 3 | 15 |
-| ERR | 5 | 2 | 6 | 0 | 13 |
+| ERR | 6 | 2 | 5 | 0 | 13 |
 | LIFE | 3 | 1 | 4 | 0 | 8 |
 | OBS | 1 | 1 | 3 | 1 | 6 |
 | PERS | 4 | 2 | 4 | 0 | 10 |
 | STATE | 1 | 0 | 5 | 0 | 6 |
-| PAGE | 0 | 6 | 15 | 1 | 22 |
+| PAGE | 1 | 6 | 14 | 1 | 22 |
 | JOINT | 1 | 0 | 2 | 0 | 3 |
 | FACT | 4 | 0 | 7 | 0 | 11 |
 | EVT | 0 | 0 | 10 | 0 | 10 |
@@ -112,8 +112,7 @@ column; a row that names two slices is listed under both.
 | S07 | R-FACT-4, R-FACT-11 |
 | S08 | R-PAGE-9, R-PAGE-12, R-PAGE-15, R-PAGE-21, R-FACT-9, R-FACT-10, R-EVT-7, R-EVT-8, R3, R-OBS-5, T8, R-FACT-2, R-PROC-1 |
 | S09 | R-EVT-2, R-EVT-4, I4, R7, R-EVT-1, R-EVT-5, R-PROC-2, I16, C2, R-TEST-1, R-ERR-10, R-OBS-2, R-OBS-6, R-FACT-1, R-EVT-3, I17 |
-| S10 | R-NAME-5, R-CFG-2, R-VAL-4, R-ERR-1, R-ERR-3, R-ERR-4, R-ERR-8, R-ERR-11, R-LIFE-3, R-OBS-4, R-PERS-4, R-PERS-5, R-PERS-8, R-PERS-10, R-STATE-2, R-PAGE-4, R-PAGE-7, R-PAGE-8, R-PAGE-10, R-PAGE-16, R-PAGE-17, R-PAGE-18, R-PAGE-19, R-PAGE-20, R-JOINT-3, R-FACT-5, R-EVT-6, R-EVT-10, R-PROC-3, I2, I5, I6, I14, C6, T7, T9, T10, T21, R5, R10, R-LIFE-1, R-LIFE-2, R-LIFE-7, R-EVT-1, R-EVT-5, R-PROC-2, I16, C2 |
-| S34 | R-ERR-12, R-PAGE-6 |
+| S10 | R-NAME-5, R-CFG-2, R-VAL-4, R-ERR-1, R-ERR-3, R-ERR-4, R-ERR-8, R-ERR-11, R-ERR-12, R-LIFE-3, R-OBS-4, R-PERS-4, R-PERS-5, R-PERS-8, R-PERS-10, R-STATE-2, R-PAGE-4, R-PAGE-6, R-PAGE-7, R-PAGE-8, R-PAGE-10, R-PAGE-16, R-PAGE-17, R-PAGE-18, R-PAGE-19, R-PAGE-20, R-JOINT-3, R-FACT-5, R-EVT-6, R-EVT-10, R-PROC-3, I2, I5, I6, I14, C6, T7, T9, T10, T21, R5, R10, R-LIFE-1, R-LIFE-2, R-LIFE-7, R-EVT-1, R-EVT-5, R-PROC-2, I16, C2 |
 | S11 | R5 |
 | S13 | R-CFG-1, R-CFG-4, R-CFG-5, R-CFG-8, R-TURN-14 |
 | S14 | R-FLAG-3 |
@@ -197,7 +196,7 @@ commit.
 | R-NAME-13 | [conventions.md 1.2](conventions.md) | review: a lint on a first word gives too many false alarms (`read_` also names plain accessors); the five trait words are fixed by the traits themselves | none: held by review (section 4) | planned, no check can hold it | new |
 | R-NAME-14 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-14] test `test_remove`: name the behaviour and its condition as a sentence" | enforced for a `test_` prefix and a name under three words (`act-door/tests/structure_rules/tree_names.rs`); that the sentence is true is a person's reading | all |
 | R-NAME-15 | [conventions.md 1.2](conventions.md) | T13 | that of T13: "ask the adapter: `program.conversation()`"; a ratchet until it reaches zero | planned, S17; ratchet until zero | touched |
-| R-NAME-16 | [conventions.md 2](conventions.md) | T1, T3 | that of T1: "`listening_ports.rs` is not registered: add `catalogue.query::<ListeningPorts>(facts.present());` to `operations.rs`" | enforced (`act-door/tests/structure_rules.rs`) | new |
+| R-NAME-16 | [conventions.md 2](conventions.md) | T1, T3 | that of T1: "`listening_ports.rs` is not registered: add `query listening_ports::ListeningPorts;` to `operations.rs`" | enforced (`act-door/tests/structure_rules.rs`) | new |
 | R-NAME-17 | [conventions.md 2](conventions.md) | architecture test | "[R-NAME-17] `operations.rs` holds a function body: it lists operations, put the logic in `operations/<name>.rs`" | enforced (`act-door/tests/structure_rules/tree_names.rs`) | new |
 | R-NAME-18 | [conventions.md 2](conventions.md) | architecture test | "[R-NAME-18] limit `OFFER_LIFE_MS` cites no budget: add `// Q<n>`, or say `// not a budget: <reason>`" | enforced for every service crate (`act-door/tests/structure_rules/service_crates.rs`; that the cited budget exists, `pnpm architecture:check`) | new |
 | R-NAME-19 | [conventions.md 2](conventions.md) | T19 | that of T19: "make it private, or export it from lib.rs" | enforced by T19 (`act-door/tests/structure_rules/service_crates.rs`) | new |
@@ -219,7 +218,7 @@ commit.
 | R-FLAG-1 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-1] feature `fast-path` in crate `x` is not on the list: wire the code at the root, or remove it" | enforced (`act-door/tests/structure_rules/tree_switches.rs`) | all |
 | R-FLAG-2 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-2] `std::env::var(\"X\")` in `y.rs` is not on the list: add it with its purpose, or pass the value in" | enforced (`act-door/tests/structure_rules/tree_switches.rs`); the list is `structure_rules/variables.rs` | all |
 | R-FLAG-3 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-3] switch `RustProtocolRunner` names no slice: say which slice removes it" | planned, S14 | new |
-| R-FLAG-4 | [conventions.md 6](conventions.md) | T1 | that of T1: "`listening_ports.rs` is not registered: add `catalogue.query::<ListeningPorts>(facts.present());` to `operations.rs`" | enforced (`act-door/tests/structure_rules.rs`) | new |
+| R-FLAG-4 | [conventions.md 6](conventions.md) | T1 | that of T1: "`listening_ports.rs` is not registered: add `query listening_ports::ListeningPorts;` to `operations.rs`" | enforced (`act-door/tests/structure_rules.rs`) | new |
 | R-CHECK-1 | [conventions.md 7](conventions.md) | the rulebook's test | "[R-CHECK-1] check prints `[R-NAME-40]`, which the rulebook does not hold" | enforced (`scripts/docs/architecture-check.mjs`) | new |
 | R-CHECK-2 | [conventions.md 7](conventions.md) | T15 | that of T15: the extra file | enforced for an operation (`scripts/catalogue/operation-new.test.mjs`): what its scaffold writes is what Q24 says. That a pull request used it is a person's reading; T1 to T6 refuse what a hand forgets | new |
 | R-CHECK-3 | [conventions.md 7](conventions.md) | withdrawn | withdrawn | withdrawn: stated by R-TEST-14 | none |
@@ -291,7 +290,7 @@ commit.
 | R-ERR-9 | [errors.md 6](errors.md) | lint (`let_underscore_must_use`), ratchet | "[R-ERR-9] a dropped Result needs a reason: use ignore(result, Dropped::…)" | ratcheted, er-3 | new, then touched |
 | R-ERR-10 | [errors.md 6](errors.md) | review: "logged on the way" is not a shape a lint can name; the `log_line!` macro makes the edge the short path | none: held by review (section 4) | planned, S09, with the first log line of a lane | new |
 | R-ERR-11 | [errors.md 7](errors.md) | suite (scripted run, door suite) | "[R-ERR-11] retry belongs to the caller: return the failure" | planned, S10, S22 | new |
-| R-ERR-12 | [errors.md 8](errors.md) | generated-and-compared (a sentence and an agent line per code, four locales) | "[R-ERR-12] code X has no sentence in ko: add failures.X" | planned, S34 | new |
+| R-ERR-12 | [errors.md 8](errors.md) | generated-and-compared (a sentence and an agent line per code, four locales) | "[R-ERR-12] code X has no sentence in ko: add failures.X" | enforced for the sentences (`coded-failure-sentences.contract.test.ts`); the agent line planned, S10 | new |
 | R-ERR-13 | [errors.md 10](errors.md) | suite (engine suite, the tool server's contract tests) | "[R-ERR-13] answer isError with the failure object: a protocol error is for a malformed message" | enforced for the public tools (`answer.rs`); planned for turn tools: S16 | all |
 
 ### Lifecycle ([lifecycle.md](lifecycle.md))
@@ -353,7 +352,7 @@ commit.
 | R-PAGE-3 | [page-joint.md 3](page-joint.md) | withdrawn | withdrawn | withdrawn: the generated types already refuse a wrong fake when the page compiles | none |
 | R-PAGE-4 | [page-joint.md 4](page-joint.md) | type; lint | "[R-PAGE-4] the `failed` arm of `Reply` is not handled: show it with `FailureLine` or `treatmentOf`" | planned, S10 | new |
 | R-PAGE-5 | [page-joint.md 4](page-joint.md) | architecture test; ratchet | "[R-PAGE-5] `codedFailure('x', …)` builds a failure outside the page list: return it from the operation in Rust, or add `x` to `page-failures.ts` with its failure class" | ratcheted, 40 files, pj-1 | new, then touched |
-| R-PAGE-6 | [page-joint.md 5](page-joint.md) | generated-and-compared | "[R-PAGE-6] code `<code>` has no sentence in `<locale>`: add `failures.<code>` to `messages/<locale>/failures.json`" | planned, S34 | new, then touched |
+| R-PAGE-6 | [page-joint.md 5](page-joint.md) | generated-and-compared | "[R-PAGE-6] code `<code>` has no sentence in `<locale>`: add `failures.<code>` to messages/<locale>/failures.json" | enforced for the keys (`coded-failure-sentences.contract.test.ts`); the placeholders planned, S10 | new, then touched |
 | R-PAGE-7 | [page-joint.md 5](page-joint.md) | lint | "[R-PAGE-7] the failure class is read in one place: use `treatmentOf(failure)` or `FailureLine`" | planned, S10 | new |
 | R-PAGE-8 | [page-joint.md 5](page-joint.md) | architecture test; suite | "[R-PAGE-8] a screen does not repeat a call: `retry` in the failure decides, and the client does it" | planned, S10 | new |
 | R-PAGE-9 | [page-joint.md 6](page-joint.md) | lint; type | "[R-PAGE-9] a `Known` value is read with `whenKnown` or `KnownValue`, so the unknown arm cannot be skipped" | planned, S08 | new |
@@ -509,7 +508,7 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
-| T1 | [ai-extension.md 6](../ai-extension.md) | architecture test | "[T1] `listening_ports.rs` is not registered: add `catalogue.query::<ListeningPorts>(facts.present());` to `operations.rs`" | enforced (`act-door/tests/structure_rules.rs`); `transports/page/tests.rs` compares the built catalogue with the page's types | all |
+| T1 | [ai-extension.md 6](../ai-extension.md) | architecture test | "[T1] `listening_ports.rs` is not registered: add `query listening_ports::ListeningPorts;` to `operations.rs`" | enforced (`act-door/tests/structure_rules.rs`); `transports/page/tests.rs` compares the built catalogue with the page's types | all |
 | T2 | [ai-extension.md 6](../ai-extension.md) | architecture test (Rust); generator test (the page) | "[T2] `\"listening_ports\"` is typed by hand in `x.rs`: use `ListeningPorts::NAME`" | enforced for shipped code (`act-door/tests/structure_rules.rs`; the page: `page-bridges.contract.test.ts`); a test may type a name | all |
 | T3 | [ai-extension.md 6](../ai-extension.md) | architecture test | "[T3] split it: one operation, one file" | enforced (`act-door/tests/structure_rules.rs`) | all |
 | T4 | [ai-extension.md 6](../ai-extension.md) | generator test | "[T4] <the two files that share the name, or the summary's length>" | enforced (`act-door/tests/structure_rules.rs`) | all |

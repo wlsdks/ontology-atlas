@@ -1,6 +1,7 @@
+use std::collections::BTreeSet;
 use std::convert::Infallible;
 
-use crate::{Millis, wire};
+use crate::{Millis, lists_codes, wire};
 
 /// Who must act on a failure, and so whether the same call can succeed.
 #[wire(output)]
@@ -45,11 +46,55 @@ pub struct OperationFailure {
 }
 
 /// The kebab-case word a caller reads when an operation did not happen, and whose move it is.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` has no code a caller could read",
+    note = "a failure is an enum with `#[lists_codes] impl FailureCode`, or `Infallible` when there is none"
+)]
 pub trait FailureCode {
     fn code(&self) -> &'static str;
     fn class(&self) -> FailureClass;
+    /// Every code there is. `#[lists_codes]` on the `impl` writes it: the page's type of the
+    /// operation holds these and no other.
+    fn codes() -> BTreeSet<&'static str>;
 }
 
+/// The codes of what a variant holds, told by the variant itself.
+pub fn codes_of_the_held<Held: FailureCode, Failure>(
+    _: fn(Held) -> Failure,
+) -> BTreeSet<&'static str> {
+    Held::codes()
+}
+
+/// What the dispatcher answers by itself, whichever operation was asked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DoorCode {
+    UnknownOperation,
+    InvalidInput,
+    DeadlinePassed,
+    AtlasDefect,
+}
+
+#[lists_codes]
+impl FailureCode for DoorCode {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::UnknownOperation => "unknown-operation",
+            Self::InvalidInput => "invalid-input",
+            Self::DeadlinePassed => "deadline-passed",
+            Self::AtlasDefect => "atlas-defect",
+        }
+    }
+
+    fn class(&self) -> FailureClass {
+        match self {
+            Self::UnknownOperation | Self::InvalidInput => FailureClass::Invalid,
+            Self::DeadlinePassed => FailureClass::NotNow,
+            Self::AtlasDefect => FailureClass::Defect,
+        }
+    }
+}
+
+#[lists_codes]
 impl FailureCode for Infallible {
     fn code(&self) -> &'static str {
         match *self {}

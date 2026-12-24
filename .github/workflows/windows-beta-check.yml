@@ -241,6 +241,9 @@ jobs:
       - name: Check Rust formatting
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --all --check
 
+      - name: Check the formatting of the operations a macro lists
+        run: rustfmt --edition 2024 $(find src-tauri/src src-tauri/crates -path '*/operations/*.rs') --check
+
   # Which crates this change can affect, and so which jobs below run; `rust-impact.mjs` says why in
   # the run summary. A push or manual run that finds an earlier passing run of this tree for every job
   # its plan would run reuses that verdict and runs none. The runner's own Cargo reads the workspace

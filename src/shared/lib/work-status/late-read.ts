@@ -1,5 +1,4 @@
-import type { OperationFailure } from '@/shared/contract/failure';
-import type { Reply } from '../atlas-client/call';
+import type { Failed, Reply, SharedCode } from '../atlas-client/call';
 import { pollAgain, type CancelDelay } from '../scheduling/delays';
 
 /** The pause after an answer that came with a part missing, which is no failure and names no pause of its own. */
@@ -13,12 +12,12 @@ const SHORT_PAUSES_AT_MOST_MS = 10_000;
  * What a reply means to whoever asked. `late`: nothing at all, so what was shown stays and the read
  * may be asked for again after `afterMs`; it is never an empty answer nor a folder not allowed.
  */
-export type InTime<T> =
+export type InTime<T, Code extends string = SharedCode> =
   | { kind: 'ok'; value: T }
   | { kind: 'late'; afterMs: number }
-  | { kind: 'failed'; failure: OperationFailure };
+  | { kind: 'failed'; failure: Failed<Code> };
 
-export type Judge = <T>(reply: Reply<T>) => InTime<T>;
+export type Judge = <T, Code extends string>(reply: Reply<T, Code>) => InTime<T, Code>;
 
 /**
  * Names what a reply means by the `retry` of its failure, never by its code: one judge for each
@@ -41,14 +40,14 @@ export function createJudge(paceMs = 0): Judge {
 }
 
 /** `unsent`: the switch did not reach Rust, so nothing was asked. `unwanted`: the screen went meanwhile. */
-export type Switched<T> = InTime<T> | { kind: 'unsent' } | { kind: 'unwanted' };
+export type Switched<T, Code extends string = SharedCode> = InTime<T, Code> | { kind: 'unsent' } | { kind: 'unwanted' };
 
 /** A read Rust answers only once it has heard its switch, which is sent before the first ask and again until it arrives. */
 export function createSwitchedRead(turnOn: () => Promise<void>, paceMs: number) {
   const judge = createJudge(paceMs);
   let isToldOn = false;
   return {
-    async ask<T>(read: () => Promise<Reply<T> | 'unsent' | 'unwanted'>): Promise<Switched<T>> {
+    async ask<T, Code extends string>(read: () => Promise<Reply<T, Code> | 'unsent' | 'unwanted'>): Promise<Switched<T, Code>> {
       if (!isToldOn) {
         // Before the wait: a screen that hides during it tells Rust "off", which must stand.
         isToldOn = true;
@@ -69,12 +68,12 @@ export function createSwitchedRead(turnOn: () => Promise<void>, paceMs: number) 
   };
 }
 
-interface UntilInTime<T> {
-  read: () => Promise<Reply<T>>;
+interface UntilInTime<T, Code extends string> {
+  read: () => Promise<Reply<T, Code>>;
   answered: (answer: T) => void;
   /** Before each pause; what is shown stays. */
   late?: () => void;
-  failed: (failure: OperationFailure) => void;
+  failed: (failure: Failed<Code>) => void;
   /** Whether an answer still misses a part. It is handed on, and asked for again. */
   isPartial?: (answer: T) => boolean;
   /** The pause after any other failure, for a read its screen cannot do without; left out, that failure is the end. */
@@ -82,7 +81,7 @@ interface UntilInTime<T> {
 }
 
 /** One read for a screen that asks once, and the one place that asks again as a failure says: until it answers, never while hidden. Returns its withdrawal. */
-export function readUntilInTime<T>({ read, answered, late, failed, isPartial, failedAgainMs }: UntilInTime<T>): CancelDelay {
+export function readUntilInTime<T, Code extends string>({ read, answered, late, failed, isPartial, failedAgainMs }: UntilInTime<T, Code>): CancelDelay {
   const judge = createJudge();
   let isOver = false;
   let next: CancelDelay | undefined;

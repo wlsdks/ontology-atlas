@@ -13,9 +13,8 @@ use crate::{service_crates, waits, wire_types};
 const LIST: &str = "ontology_atlas::shelf::operations";
 const BOOK: &str = "ontology_atlas::shelf::operations::shelf_book";
 
-const LISTED: &str = "fn register(catalogue: &mut CatalogueBuilder, shelf: &Shelf) {
-    catalogue.fetch::<ShelfBook>(shelf.clone());
-}";
+const LISTED: &str =
+    "act_door::operations! { pub(crate) register for Shelf; fetch shelf_book::ShelfBook; }";
 
 const GOOD: &str = r#"
 pub(crate) struct ShelfBook;
@@ -57,18 +56,34 @@ fn a_listed_and_well_named_operation_passes() {
 }
 
 #[test]
-fn an_operation_no_register_lists_is_named_with_its_line() {
+fn a_file_no_line_lists_is_named_with_its_line() {
     let line = "[T1] `src/shelf/operations/shelf_book.rs` is not registered: add \
-                `catalogue.fetch::<ShelfBook>(…);` to `operations.rs`";
-    only(&found("fn register() {}", GOOD, &[]), line);
-    only(&found(&LISTED.replace("fetch", "query"), GOOD, &[]), "[T1]");
+                `fetch shelf_book::ShelfBook;` to `operations.rs`";
+    let none = "act_door::operations! { register for Shelf; }";
+    only(&found(none, GOOD, &[]), line);
+    only(&found("mod shelf_book {}", GOOD, &[]), line);
     let unread = [OperationFile {
         shown: "src/shelf/operations/shelf_book.rs".into(),
         module: BOOK.into(),
     }];
     only(
-        &operations::offences(&unread, &planted(LIST, LISTED), &BTreeSet::new()).1,
+        &operations::offences(&unread, &planted(LIST, none), &BTreeSet::new()).1,
         line,
+    );
+}
+
+#[test]
+fn a_line_a_merge_brought_back_or_kept_twice_is_named() {
+    let with = |more: &str| found(&LISTED.replace(" }", &format!(" {more} }}")), GOOD, &[]);
+    only(
+        &with("query shelf_row::ShelfRow;"),
+        "[T1] `shelf_row::ShelfRow` is listed in `ontology_atlas::shelf::operations` and \
+         `operations/shelf_row.rs` is not there: take the line out",
+    );
+    only(
+        &with("fetch shelf_book::ShelfBook;"),
+        "[T1] `shelf_book::ShelfBook` is listed twice in `ontology_atlas::shelf::operations`: \
+         take one line out",
     );
 }
 

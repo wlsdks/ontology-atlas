@@ -232,6 +232,31 @@ test('a generated file comes from its generator, and leaves the index when Git n
   assert.deepEqual([ignored.git('ls-files', 'messages'), ignored.read('messages/en.json')], ['', 'composed\n']);
 });
 
+test('the page types of an operation are written again by the catalogue, once the rest is settled', (t) => {
+  const page = 'src/shared/contract/shelf-facts.ts';
+  const writer = "import { writeFileSync } from 'node:fs';\nwriteFileSync('src/shared/contract/shelf-facts.ts', `${process.argv.slice(2)}\\n`);\n";
+  const { run, read, git } = repository(t, { base: { [page]: 'base\n', 'scripts/catalogue/check.mjs': writer }, ours: { [page]: 'ours\n' }, theirs: { [page]: 'theirs\n' } });
+  assert.equal(run().status, 0);
+  assert.equal(read(page), '--write-only\n');
+  assert.equal(git('diff', '--name-only', '--diff-filter=U'), '');
+});
+
+test('keys two sides added to one JSON file are both kept, and one key set two ways is left', (t) => {
+  const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
+  const at = 'messages/en/failures.json';
+  const settled = (base, ours, theirs) => {
+    const { run, read } = repository(t, { base: { [at]: json(base) }, ours: { [at]: json(ours) }, theirs: { [at]: json(theirs) } });
+    const { status } = run();
+    return status === 0 ? read(at) : null;
+  };
+  const base = { gone: 'Gone.', late: 'Late.' };
+  assert.equal(settled(base, { ...base, 'shelf-lent': 'Lent.' }, { ...base, 'shelf-torn': 'Torn.' }), json({ ...base, 'shelf-torn': 'Torn.', 'shelf-lent': 'Lent.' }));
+  assert.equal(settled(base, { late: 'Late.' }, { ...base, late: 'Too late.' }), json({ late: 'Too late.' }));
+  assert.equal(settled({ a: { b: 1 } }, { a: { b: 1, c: 2 } }, { a: { b: 1, d: 3 } }), json({ a: { b: 1, d: 3, c: 2 } }));
+  assert.equal(settled(base, { ...base, late: 'Slow.' }, { ...base, late: 'Too late.' }), null);
+  assert.equal(settled(base, { late: 'Late.' }, { gone: 'It left.', late: 'Late.' }), null);
+});
+
 test('a generator waits while a file it may read is in conflict', (t) => {
   const { run, read } = repository(t, {
     base: { ...generated, 'names.mjs': names('area') },

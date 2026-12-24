@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use atlas_contract::{
-    Budget, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, Subject, wire,
+    Budget, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, Subject, lists_codes, wire,
 };
 use vault_records::activity::{ACTIVITY_LOG, ActivityLog, ENTRIES_SHOWN};
 use vault_records::log::Pass;
@@ -23,6 +23,7 @@ pub(crate) enum ActivityLogFailure {
     Unreadable,
 }
 
+#[lists_codes]
 impl FailureCode for ActivityLogFailure {
     fn code(&self) -> &'static str {
         match self {
@@ -79,3 +80,7 @@ impl Fetches<VaultActivityLog> for Reads {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "vault_activity_log_tests.rs"]
+mod tests;

@@ -99,12 +99,17 @@ function place(root, { domain, composition: isComposition, 'belongs-to': belongs
   return { ...crate, first: firstOfCrate(belongsTo) };
 }
 
-/** The list of a domain with one more operation: its modules, its `use` line and its registration. */
-function withOperation(list, modules, use, line) {
-  const own = [...list.matchAll(/^mod (\w+);$/gm)].map((match) => match[1]).join('|');
-  const uses = new RegExp(`^(?:pub\\([a-z]+\\) )?use (?:${own})::[^;]+;$`, 'gm');
-  const used = list.search(uses) >= 0 ? afterLast(list, uses, [use]) : list.replace(/^(?:pub(?:\([a-z]+\))? )?fn register\(/m, (head) => `${use}\n\n${head}`);
-  return insideFunction(afterLast(used, /^mod \w+;$/gm, modules), 'fn register(', [line]);
+/** The list of a domain with one more line, before the first operation named after it. */
+function withOperation(list, line) {
+  const file = (one) => one.trim().split(/ |::/)[1];
+  const head = list.search(/^ +(?:pub(?:\([a-z]+\))? )?register for \w+;$/m);
+  const start = list.indexOf('\n', head) + 1;
+  const end = list.indexOf('}', start);
+  if (head === -1 || end === -1) throw new Error('no `act_door::operations! { register for …; }` to add a line to');
+  const lines = list.slice(start, end).split('\n').filter(Boolean);
+  const after = lines.findIndex((one) => file(one) > file(line));
+  lines.splice(after === -1 ? lines.length : after, 0, line);
+  return `${list.slice(0, start)}${lines.join('\n')}\n${list.slice(end)}`;
 }
 
 const inRoot = (root) => (file) => readFileSync(path.join(root, file), 'utf8');
@@ -119,7 +124,7 @@ const modulesIn = (file, lines) => ({ path: file, lines, into: (text) => afterLa
 /** What every first operation needs: its list, its reader, its generator test, and the two places that join the domains. */
 function firstOfAny(root, at, { registered, isInApp }) {
   const template = templateOf(root, at);
-  const own = (text) => (isInApp ? text.replaceAll(/^pub (fn|struct)/gm, 'pub(crate) $1') : text);
+  const own = (text) => (isInApp ? text.replaceAll(/^( *)pub (struct|register)/gm, '$1pub(crate) $2') : text);
   const types = template('generated_types_tests.rs');
   const type = `${pascal(at.id)}Operations`;
   const imported = `import type { ${type} } from '@/${CONTRACT.slice('src/'.length)}/${at.id}';`;
@@ -230,12 +235,12 @@ const firstOfService = (manifest) => (root, at) => {
   return { ...first, generated: ['src-tauri/Cargo.lock'] };
 };
 
-/** The type the domain's operations are answered by, its path from the crate's root and its name in `register`. */
+/** The type the domain's operations are answered by, and its path from the crate's root. */
 function readerOf(list, at) {
-  const [, argument, type] = /fn register\(\s*catalogue: [^,]+,\s*(\w+): &(\w+)/.exec(list) ?? [];
+  const type = /^ +(?:pub(?:\([a-z]+\))? )?register for (\w+);$/m.exec(list)?.[1];
   const from = type && new RegExp(`^use ((?:\\w+::)+)${type};$`, 'm').exec(list)?.[1];
-  if (!from) throw new Error(`${at.list}: \`register\` takes no reader this can read: \`fn register(catalogue: &mut CatalogueBuilder, reads: &Reads)\` with a \`use\` line for its type`);
-  return { argument, type, path: `${from.replace(/^super::/, at.module)}${type}` };
+  if (!from) throw new Error(`${at.list}: \`operations!\` names no reader this can read: \`register for Reads;\` with a \`use\` line for its type`);
+  return { type, path: `${from.replace(/^super::/, at.module)}${type}` };
 }
 
 const stub = (file, name) => `#[test]
@@ -269,23 +274,14 @@ export function plan(ask, root = ROOT) {
   const reader = readerOf(listed(at.list), at);
   const type = pascal(name);
   const template = readFileSync(path.join(root, `${TEMPLATES}/new_${kind}.rs`), 'utf8');
+  const itsTests = `\n#[cfg(test)]\n#[path = "${name}_tests.rs"]\nmod tests;\n`;
   const written = {
     path: `${at.operations}/${name}.rs`,
-    text: template.replaceAll('crate::the_domain::TheDomain', reader.path).replaceAll('TheDomain', reader.type).replaceAll(`New${pascal(kind)}`, type).replaceAll(`new_${kind}`, name).replace('What it answers.', () => rustText(summary)),
+    text: `${template}${itsTests}`.replaceAll('crate::the_domain::TheDomain', reader.path).replaceAll('TheDomain', reader.type).replaceAll(`New${pascal(kind)}`, type).replaceAll(`new_${kind}`, name).replace('What it answers.', () => rustText(summary)),
   };
   const tests = { path: `${at.operations}/${name}_tests.rs`, text: ['answers_what_it_is_asked', 'has_a_test_for_each_failure'].map((rest) => stub(`${name}_tests.rs`, `${name}_${rest}`)).join('\n') };
-  const modules = [`mod ${name};`, '#[cfg(test)]', `mod ${name}_tests;`];
-  const use = `use ${name}::${type};`;
-  const line = `    catalogue.${kind}::<${type}>(${reader.argument}.clone());`;
-  const typed = `        .${kind}::<${type}>()`;
-  const edits = [
-    {
-      path: at.list,
-      lines: [...modules, use, line],
-      into: (text) => withOperation(text, modules, use, line),
-    },
-    { path: `${at.operations}/generated_types_tests.rs`, lines: [typed], into: (text) => insideFunction(text, 'fn page_types()', [typed]) },
-  ];
+  const line = `    ${kind} ${name}::${type};`;
+  const edits = [{ path: at.list, lines: [line], into: (text) => withOperation(text, line) }];
   // A file this makes is written once, with its lines in it.
   const made = first.creates.map((one) => ({ ...one, text: edits.filter((edit) => edit.path === one.path).reduce((text, edit) => edit.into(text), one.text) }));
   const isMade = (file) => made.some((one) => one.path === file);
@@ -369,7 +365,7 @@ export function nextSteps(made, ask) {
     'pnpm typecheck names each page file that still imports a type you deleted.',
   ];
   return [
-    `${operation.path}: the fields it takes and answers, on \`#[wire(…)]\` types${ask.kind === 'fetch' ? ', its deadline, a share of that for each part the answer can do without,' : ''}, and its body.${ask.kind === 'fetch' ? ' A read of one vault or repository takes it as `AskedVault` or `AskedRepository` and names it in `subject`, so one that hangs costs the others nothing.' : ''} A failure of its own is an enum that implements \`FailureCode\`, with a sentence in each messages/<locale>/failures.json.`,
+    `${operation.path}: the fields it takes and answers, on \`#[wire(…)]\` types${ask.kind === 'fetch' ? ', its deadline, a share of that for each part the answer can do without,' : ''}, and its body.${ask.kind === 'fetch' ? ' A read of one vault or repository takes it as `AskedVault` or `AskedRepository` and names it in `subject`, so one that hangs costs the others nothing.' : ''} A failure of its own is an enum with \`#[lists_codes] impl FailureCode\`, and each code has a sentence in every messages/<locale>/failures.json.`,
     `${tests.path}: two stubs that fail until you write them.`,
     ...(ask.kind === 'query' ? [`${MAIN_THREAD}: name \`${pascal(ask.name)}\` under QUERIES with why it never waits; if it can wait, it is a fetch.`] : []),
     ...(made.isMoved ? moved : ['pnpm catalogue:check -- --write']),

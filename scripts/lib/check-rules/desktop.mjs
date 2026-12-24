@@ -10,9 +10,11 @@ import { docTestRules } from './rust-doc-tests.mjs';
  * `windows-beta-check.yml` runs rustfmt once on Linux, clippy on macOS, and clippy over the crates
  * that branch on the OS on Windows (`scripts/ci/rust-test-crates.mjs`); the Linux
  * gates runner cannot compile the crate, so the CI planner keeps this command out of its lanes.
+ * `cargo fmt` follows `mod` lines and none that a macro writes, so rustfmt is given the files
+ * `act_door::operations!` lists.
  */
 export const RUST_LINT_COMMAND =
-  'cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings && cargo fmt --manifest-path src-tauri/Cargo.toml --all --check';
+  "cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings && cargo fmt --manifest-path src-tauri/Cargo.toml --all --check && rustfmt --edition 2024 $(find src-tauri/src src-tauri/crates -path '*/operations/*.rs') --check";
 
 /**
  * The Windows half of that lint, from this computer: clippy for `x86_64-pc-windows-msvc` over the

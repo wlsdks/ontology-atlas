@@ -1,5 +1,5 @@
 //! `src/shared/contract/the-domain.ts` is written from this domain's operations and committed; this
-//! test fails while the two differ, or while an operation is missing from one of the two lists.
+//! test fails while the two differ.
 
 #![expect(
     clippy::disallowed_methods,
@@ -8,7 +8,6 @@
 
 use std::path::Path;
 
-use act_door::CatalogueBuilder;
 use atlas_contract::page_types::PageTypes;
 
 use super::*;
@@ -16,13 +15,10 @@ use super::*;
 const GENERATED: &str = "src/shared/contract/the-domain.ts";
 const COMMAND: &str = "ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p the-crate --lib generated_types";
 
-fn page_types() -> PageTypes {
-    PageTypes::new("TheDomainOperations")
-}
-
 #[test]
 fn the_committed_typescript_matches_the_rust_types() {
-    let generated = page_types().text(COMMAND);
+    let page = PageTypes::new("TheDomainOperations");
+    let generated = with_listed(page).text(COMMAND);
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../..")
         .join(GENERATED);
@@ -36,14 +32,4 @@ fn the_committed_typescript_matches_the_rust_types() {
         committed == generated,
         "[T5] {GENERATED} differs from the Rust types; run `{COMMAND}`"
     );
-}
-
-#[test]
-fn the_page_can_ask_every_operation_and_only_those_the_catalogue_answers() {
-    let mut catalogue = CatalogueBuilder::default();
-    register(&mut catalogue, &Reads);
-    let catalogue = catalogue.build().expect("no name twice");
-    let mut answered: Vec<_> = catalogue.names().collect();
-    answered.sort_unstable();
-    assert_eq!(page_types().names(), answered);
 }
