@@ -177,7 +177,7 @@ pub fn replace_stored<T>(
         if version_at(path)? != kept.replaces {
             return Err(StoredError::Changed);
         }
-        set_aside(path)?;
+        make_private(&set_aside(path)?);
         kept.replaces = Replaces::NoFile;
         kept.is_damaged = false;
     }
@@ -213,6 +213,19 @@ pub fn replace_stored<T>(
     }
     Ok(flushed)
 }
+
+/// A damaged file may have come from anywhere, with any permissions; what it says is as private as before.
+#[cfg(unix)]
+fn make_private(copy: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    // A link is not followed. One the owner may not even read stays as it is.
+    if let Ok(file) = plain_file::open_read(copy) {
+        let _ = file.set_permissions(std::fs::Permissions::from_mode(0o600));
+    }
+}
+
+#[cfg(not(unix))]
+fn make_private(_copy: &Path) {}
 
 /// Removes the file `record` was read from. One a newer Atlas wrote, and one that is no longer the
 /// version that was read, stay.
