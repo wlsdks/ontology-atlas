@@ -2,9 +2,9 @@ use std::time::Duration;
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wire};
 
+use crate::git::verify_identity;
 use crate::gray_area::changed_code::{ChangeRead, ChangedSince, read_change};
 use crate::gray_area::reads::Reads;
-use crate::git::verify_identity;
 use crate::vault::asked_vault::{AskedVault, GrantedVault, VaultRefused};
 use crate::vault::project_binding::resolve_binding;
 
