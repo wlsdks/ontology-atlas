@@ -385,6 +385,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `analysis-archive-format` | rule | connected-source | `src-tauri/crates/analysis-archive-format` |
 | `automation-flow` | rule | standing-work | `src-tauri/crates/automation-flow` |
 | `build-depth` | rule | connected-source | `src-tauri/crates/build-depth` |
+| `build-output` | rule | machine | `src-tauri/crates/build-output` |
 | `document-absorption` | rule | library | `src-tauri/crates/document-absorption` |
 | `folder-answers` | rule | vault | `src-tauri/crates/folder-answers` |
 | `folder-views` | rule | vault | `src-tauri/crates/folder-views` |

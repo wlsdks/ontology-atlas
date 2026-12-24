@@ -29,6 +29,7 @@ members = [
   "crates/source-reads",
   "crates/meaning-findings",
   "crates/build-depth",
+  "crates/build-output",
   "crates/vault-validation",
   "crates/vault-edit",
   "crates/raw-source-text",

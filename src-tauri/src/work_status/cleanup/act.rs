@@ -4,6 +4,7 @@
 
 use std::path::Path;
 
+use machine_calls::disk::free_space;
 use serde::Serialize;
 
 use super::act_log::ActLog;
@@ -75,11 +76,6 @@ fn path_arg(path: &Path) -> String {
         .unwrap_or(text)
 }
 
-fn free_bytes(root: &Path) -> Option<u64> {
-    let stats = rustix::fs::statvfs(root).ok()?;
-    Some(stats.f_bavail.saturating_mul(stats.f_frsize))
-}
-
 /// Removes each item in order. A re-check that finds the item changed keeps it; a Git refusal
 /// keeps it; the rest go on.
 pub(super) fn run(
@@ -87,7 +83,7 @@ pub(super) fn run(
     inputs: &RunInputs<'_>,
     emit: &mut dyn FnMut(CleanupEvent),
 ) -> Vec<Removal> {
-    let before = free_bytes(&plan.root);
+    let before = free_space(&plan.root).ok();
     let mut removals = Vec::new();
     for item in &plan.remove {
         emit(CleanupEvent::Removing {
@@ -124,7 +120,7 @@ pub(super) fn run(
             removals.push(removal);
         }
     }
-    let after = free_bytes(&plan.root);
+    let after = free_space(&plan.root).ok();
     emit(CleanupEvent::Finished {
         freed: before
             .zip(after)
