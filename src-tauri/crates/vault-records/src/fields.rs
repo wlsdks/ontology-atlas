@@ -19,7 +19,9 @@ pub(crate) struct Fields(Map<String, Value>);
 impl Fields {
     /// Those of a text that is one JSON object.
     pub(crate) fn read(text: &[u8]) -> Option<Self> {
-        serde_json::from_slice(text).ok().and_then(Self::of)
+        serde_json::from_slice(&whole_characters::in_json(text))
+            .ok()
+            .and_then(Self::of)
     }
 
     pub(crate) fn of(value: Value) -> Option<Self> {

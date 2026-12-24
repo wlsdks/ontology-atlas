@@ -3445,6 +3445,7 @@ dependencies = [
  "vault-document",
  "vault-edit",
  "vault-validation",
+ "whole-characters",
  "wiki-pages",
 ]
 
@@ -6949,6 +6950,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "whole-characters",
 ]
 
 [[package]]
@@ -7153,6 +7155,7 @@ dependencies = [
  "memchr",
  "serde",
  "serde_json",
+ "whole-characters",
 ]
 
 [[package]]
@@ -7508,6 +7511,13 @@ dependencies = [
  "thiserror 2.0.21",
  "windows",
  "windows-core",
+]
+
+[[package]]
+name = "whole-characters"
+version = "0.1.0"
+dependencies = [
+ "memchr",
 ]
 
 [[package]]

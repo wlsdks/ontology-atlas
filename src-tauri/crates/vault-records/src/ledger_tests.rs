@@ -193,3 +193,13 @@ fn a_ledger_not_read_to_its_end_in_time_gives_no_count() {
     let pass = RoundsLedger::read(&b"broken\n"[..], LINES_TOLD, || true).expect("reads");
     assert_eq!(pass, Pass::OutOfTime);
 }
+
+#[test]
+fn a_run_whose_answer_the_page_cut_inside_an_emoji_stays_in_the_history() {
+    let line = pass(&json!({ "summary": "CUT" }))
+        .to_string()
+        .replace("CUT", r"done \ud83d");
+    let ledger = read(&line);
+    assert_eq!(ledger["damaged"], 0);
+    assert_eq!(ledger["passes"][0]["summary"], "done \u{fffd}");
+}

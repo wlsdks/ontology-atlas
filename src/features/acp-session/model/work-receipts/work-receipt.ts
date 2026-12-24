@@ -1,4 +1,5 @@
 import { buildOntologyChangeSet } from '@/entities/knowledge-graph';
+import { cutText } from '@/shared/lib/cut-text';
 import {
   type AcpWorkDecision,
   type AcpWorkReceipt,
@@ -12,7 +13,7 @@ const RECEIPT_REQUEST_LIMIT = 160;
 
 function receiptRequestSummary(value: string | null): string {
   const oneLine = (value ?? '').replace(/\s+/g, ' ').trim();
-  return oneLine ? oneLine.slice(0, RECEIPT_REQUEST_LIMIT) : 'Ontology write request';
+  return oneLine ? cutText(oneLine, RECEIPT_REQUEST_LIMIT) : 'Ontology write request';
 }
 
 export function workReceipt({

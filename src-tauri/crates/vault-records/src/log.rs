@@ -68,7 +68,7 @@ pub(crate) fn fields_of<Line: DeserializeOwned>(line: &[u8]) -> Option<Line> {
     if !line.trim_ascii_start().starts_with(b"{") {
         return None;
     }
-    serde_json::from_slice(line).ok()
+    serde_json::from_slice(&whole_characters::in_json(line)).ok()
 }
 
 /// What the last `most` lines of a pass said, each with the bytes of its line.
