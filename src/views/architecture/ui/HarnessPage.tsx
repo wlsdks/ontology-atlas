@@ -421,7 +421,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
         }}
       />
     ) : reportState.status === 'failed' && isRefusedBinding(reportState.code) ? (
-      <HarnessRebindSource sourceRoot={reportState.sourceRoot} code={reportState.code} />
+      <HarnessRebindSource sourceRoot={reportState.sourceRoot} projectSlug={reportState.projectSlug} code={reportState.code} />
     ) : door ? (
       sectionBody('context')
     ) : null;

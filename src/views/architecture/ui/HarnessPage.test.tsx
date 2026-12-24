@@ -594,11 +594,11 @@ describe('honest degradation', () => {
   });
 
   it.each(['harness-binding-invalid', 'harness-binding-changed', 'harness-binding-ambiguous'])(
-    'offers connecting the folder again, with no retry and no Improve, when the app refuses the connection record (%s)',
+    'offers checking the connection on the map, with no retry and no Improve, when the app refuses the connection record (%s)',
     async (code) => {
       state.app = true;
       state.improve = improveStateFixture();
-      state.report = { status: 'failed', sourceRoot: '/Users/probe/storefront', code, message: `.: ${code}` };
+      state.report = { status: 'failed', sourceRoot: '/Users/probe/storefront', projectSlug: 'shop', code, message: `.: ${code}` };
       await mount();
       const stage = screen.getByTestId('harness-unread-stage');
       expect(stage).toHaveAttribute('data-harness-unread', 'binding-refused');
@@ -608,7 +608,7 @@ describe('honest degradation', () => {
       expect(screen.queryByTestId('harness-failed-stage')).toBeNull();
       expect(screen.queryByTestId('harness-retry')).toBeNull();
       expect(screen.queryByRole('tablist')).toBeNull();
-      expect(screen.getByRole('link', { name: koMessages.codeFolder.connect })).toHaveAttribute('href', '/projects/');
+      expect(screen.getByRole('link', { name: koMessages.harness.connectionOnMap })).toHaveAttribute('href', '/topology/?p=project%3Ashop');
       expect(state.improveRoot).toBeNull();
       expect(state.conflictsRoot).toBeNull();
     },
