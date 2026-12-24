@@ -67,19 +67,13 @@ fn step_one_for_every_folder_goes_before_step_two_for_any() {
 
 #[test]
 fn a_folder_waits_ten_minutes_for_step_one_and_an_hour_for_step_two() {
-    let second = Duration::from_secs(1);
-    for (step, needed) in [
-        (Step::Incremental, MINUTE * 10),
-        (Step::WholeProfile, MINUTE * 60),
-    ] {
+    for (step, needed) in [(Step::Incremental, 10 * 60), (Step::WholeProfile, 60 * 60)] {
         let folders = [folder("a", at(0), 20, Some(50))];
+        let (short, needed) = (Duration::from_secs(needed - 1), Duration::from_secs(needed));
         let after = |unused| next_of(step, &folders, at(0) + unused);
-        assert_eq!(after(needed - second), None, "{step:?}");
+        assert_eq!(after(short), None, "{step:?}");
         assert_eq!(after(needed).unwrap().unused, needed, "{step:?}");
-        assert_eq!(
-            step.unused(at(0), at(0) + needed - second),
-            Err(Kept::RecentlyUsed)
-        );
+        assert_eq!(step.unused(at(0), at(0) + short), Err(Kept::RecentlyUsed));
     }
 }
 
