@@ -6,7 +6,7 @@
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 import { researchFileProblems } from '../lib/research/research-file.mjs';
 
@@ -25,7 +25,7 @@ export function researchProblems(root = ROOT) {
   });
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.main) {
   const files = process.argv.slice(2).filter((arg) => arg !== '--');
   const problems = files.length === 0 ? researchProblems() : files.flatMap((file) => researchFileProblems(file, readFileSync(file, 'utf8')));
   for (const { file, key, message } of problems) console.error(`  - ${file}: \`${key}\` ${message}`);

@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { listLocales } from "../i18n/build-messages.mjs";
 import { APP_FOLDER, APP_MANIFEST, SITE_FOLDER } from "../lib/web/built-folders.mjs";
 import { routeKeys, scriptFilesFrom } from "../lib/web/vite-manifest.mjs";
@@ -313,7 +312,7 @@ function renderDesktopSmoke(report) {
   return lines.join("\n");
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const report = evaluateDesktopSmoke({
     routeChunkText: DESKTOP_SMOKE_ROUTE_CHUNK_TEXT,
   });

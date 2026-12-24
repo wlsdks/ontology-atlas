@@ -13,7 +13,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import { stripFencedBlocks } from '../lib/docs/doc-links.mjs';
 import { isExperimentPost } from '../lib/records/experiment-posts.mjs';
@@ -165,7 +164,7 @@ export function changedPosts(root, base = 'origin/main') {
   return [...posts].sort(([a], [b]) => (a < b ? -1 : 1)).map(([post, addedLines]) => ({ post, addedLines }));
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.main) {
   const args = process.argv.slice(2).filter((arg) => arg !== '--');
   const base = args.find((arg) => arg.startsWith('--base='))?.slice('--base='.length) ?? 'origin/main';
   const named = args.filter((arg) => !arg.startsWith('--base='));

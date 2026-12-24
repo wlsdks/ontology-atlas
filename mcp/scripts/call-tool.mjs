@@ -420,6 +420,6 @@ async function main(argv) {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === __filename) {
+if (import.meta.main) {
   process.exitCode = await main(process.argv.slice(2));
 }

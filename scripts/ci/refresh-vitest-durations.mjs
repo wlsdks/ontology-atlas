@@ -5,7 +5,7 @@
 // Every run drops the weights of files the sweep no longer holds; with no path it does only that.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { DURATIONS, specKey } from './vitest-shard-sequencer.mjs';
@@ -51,7 +51,7 @@ function sweepKeys() {
     .map((spec) => specKey(spec.projectName, root, spec.file)));
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const targets = process.argv.slice(2).filter((arg) => arg !== '--' && !arg.startsWith('--'));
   const paths = targets.flatMap(timingPaths);
   if (targets.length > 0 && paths.length === 0) {

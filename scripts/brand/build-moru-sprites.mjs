@@ -2,7 +2,6 @@
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { buildMoruCompanion } from './build-moru-companion.mjs';
 
 const require = createRequire(import.meta.url);
@@ -726,4 +725,4 @@ export async function buildMoru() {
   console.log(`[moru] ${spec.authored.length} authored clips + ${spec.compositions.length} compositions; ${Object.keys(poses).length} poses; compass 16–1024px`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await buildMoru();
+if (import.meta.main) await buildMoru();

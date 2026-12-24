@@ -8,7 +8,6 @@ import {
   closeSync, constants, fstatSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync, writeSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import {
   PUSH_TIMES_NAME, parseSkipped, pushTimesLines, trimmedRecord,
@@ -107,7 +106,7 @@ function argumentsOf(argv) {
 
 const words = (value) => String(value ?? '').split(/\s+/).filter(Boolean);
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   try {
     const values = argumentsOf(process.argv.slice(2));
     recordPushTimes({

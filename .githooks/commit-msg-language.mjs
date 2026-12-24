@@ -89,7 +89,7 @@ export function formatRejection(verdict) {
   return `${lines.join('\n')}\n`;
 }
 
-if (process.argv[1] && process.argv[1].endsWith('commit-msg-language.mjs') && process.argv[2]) {
+if (import.meta.main && process.argv[2]) {
   const verdict = checkCommitMessage(readFileSync(process.argv[2], 'utf8'));
   if (verdict.ok) process.exit(0);
   process.stderr.write(formatRejection(verdict));

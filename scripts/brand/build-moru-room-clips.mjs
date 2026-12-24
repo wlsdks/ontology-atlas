@@ -13,7 +13,6 @@
  * No screen plays one, so none ships; a screen that does takes its file into `public/brand/`.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
 import { renderClip, timeline } from './moru-cast/scene.mjs';
 import { makeRig, drawMoru, blitMoru, N } from './moru-cast/engine.mjs';
 import { toRGBA, STONE } from './moru-cast/rig.mjs';
@@ -129,4 +128,4 @@ export async function buildRoomClips() {
   console.log(`[moru] room clips: ${Object.keys(out.clips).length} strips, ${bytes} bytes`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await buildRoomClips();
+if (import.meta.main) await buildRoomClips();
