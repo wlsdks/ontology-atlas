@@ -191,7 +191,7 @@ fi
 # (`scripts/lib/check-rules/docs.mjs`; `scripts/ci/prepush.test.mjs` holds the two equal). It ran
 # in CI alone, where a dependency added to a crate manifest turned it red twice (2026-12). It took
 # 7.8 s from an empty build folder and 0.6 s warm (2026-12-14), beside the other lanes.
-FAMILY_BOUNDARY_INPUTS='^docs/ARCHITECTURE\.md$|^src-tauri/Cargo\.toml$|^src-tauri/crates/[^/]+/(Cargo|clippy)\.toml$|^src-tauri/crates/confined-files/tests/family_boundary\.rs$|^src/app/(app-)?route-tree\.gen\.ts$'
+FAMILY_BOUNDARY_INPUTS='^docs/ARCHITECTURE\.md$|^src-tauri/Cargo\.toml$|^src-tauri/crates/[^/]+/(Cargo|clippy)\.toml$|^src-tauri/crates/source-rules/(src/lib\.rs|tests/(family_boundary\.rs|[a-z_]*clippy[a-z_]*\.toml))$|^src/app/(app-)?route-tree\.gen\.ts$'
 if touched "$FAMILY_BOUNDARY_INPUTS"; then
   if ! command -v cargo >/dev/null 2>&1; then
     echo '[pre-push] crates: cargo is not installed here; CI runs the crate-boundary contract.'
@@ -200,7 +200,7 @@ if touched "$FAMILY_BOUNDARY_INPUTS"; then
     echo '[pre-push] crates: every change since the merge base passed checks:changed --run on this exact content; skipped (CI reruns it)'
     skipped_lanes="$skipped_lanes crates:proven"
   else
-    lane crates 'cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary'
+    lane crates 'cargo test --manifest-path src-tauri/Cargo.toml -p source-rules --test family_boundary'
   fi
 fi
 if [ "$lane_count" -eq 0 ]; then

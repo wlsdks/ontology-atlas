@@ -1,4 +1,4 @@
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, writeFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { BaseSequencer, parseCLI } from 'vitest/node';
 
@@ -107,5 +107,22 @@ export class VitestTimingsReporter {
     } catch {
       // A timing line is evidence for the next rebalance, never part of the test result.
     }
+  }
+}
+
+/** Writes the files that failed, and how many errors stood outside a test, to `VITEST_FAILED_FILE`: for `failed-once.mjs`. */
+export class VitestFailedFilesReporter {
+  constructor(file = process.env.VITEST_FAILED_FILE) {
+    this.file = file;
+  }
+
+  onInit(vitest) {
+    this.root = vitest.config.root;
+  }
+
+  onTestRunEnd(testModules, unhandledErrors, reason) {
+    const files = testModules.filter((testModule) => !testModule.ok())
+      .map((testModule) => ({ project: testModule.project.name, file: relative(this.root, testModule.moduleId).replaceAll('\\', '/') }));
+    writeFileSync(this.file, JSON.stringify({ files, otherErrors: unhandledErrors.length + (reason === 'interrupted' ? 1 : 0) }));
   }
 }

@@ -227,7 +227,7 @@ Invariant I2 asks a change with no way back to pass the door. Every other change
   thread; the app's door takes one for each press. Whatever changes something is lent `&Turn`, by the
   command or by `Cleared::turn`, so an act and a command share one function. It can be lent to the threads
   of a scope; the turn itself never leaves its thread. A structure rule holds the first sentence
-  (`act-door/tests/structure_rules/turns.rs`), and the compiler the rest.
+  (`source-rules/tests/structure_rules/turns.rs`), and the compiler the rest.
 - **A quit** answers everyone who waits with `app-closing` and waits for whoever holds.
 - **Who waits can be stopped** (`Turns::wait_unless`, `look_again`): it leaves the line at once. A commit does.
 - **A repository has two parts to claim.** Its files, index and branch are one, `Claim::repository`; its
@@ -613,7 +613,7 @@ each new caller would need its own copy.
 answered in section 2. The repository already refuses a function by lint outside its one allowed
 place (`src-tauri/clippy.toml` refuses each network send outside the calls that say why they may) and
 already proves with a planted bypass that a write cannot skip its check
-(`confined-files/tests/family_boundary.rs:835-911`, `mcp-server/src/dispatch.rs:236`). SOURCE runtime S23: a
+(`source-rules/tests/family_boundary.rs:835-911`, `mcp-server/src/dispatch.rs:236`). SOURCE runtime S23: a
 host interface whose methods each name an operation, refuse unknown fields and log every change
 under the caller's identity, with its reference generated from the schemas. Atlas's gap is the one
 section 1 measures: no command knows its caller, and a change can be made with no log line. SOURCE runtime S25, S34: a state

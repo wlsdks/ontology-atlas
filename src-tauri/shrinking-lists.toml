@@ -1,6 +1,6 @@
 # What the app crate still holds from before the catalogue. Each list only shrinks: a new line is a
 # new command on the handler list, a new domain inside the app crate or a new edge between two of its
-# modules, and `crates/act-door/tests/structure_rules.rs` refuses it with what to do instead. When a
+# modules, and `crates/source-rules/tests/structure_rules.rs` refuses it with what to do instead. When a
 # line is gone from the code, that test names the command that takes it off here.
 #
 #   commands   R1: the names `generate_handler!` in `src/lib.rs` answers, without those of

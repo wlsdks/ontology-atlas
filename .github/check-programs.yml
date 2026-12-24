@@ -10,9 +10,9 @@ checks:
   benchmark-change-flow-dry-run: pnpm benchmark:change-flow --dry-run
   benchmark-dry-run: pnpm benchmark --dry-run
   benchmark-scale-dry-run: pnpm benchmark:scale --dry-run
-  cargo-test-manifest-path-src-tauri-cargo-toml-p-act-doo-9bcdc393: cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory --test structure_rules
-  cargo-test-manifest-path-src-tauri-cargo-toml-p-confine-7e052e43: cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test one_build_of_the_app
-  cargo-test-manifest-path-src-tauri-cargo-toml-p-confine-e0f697c8: cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary
+  cargo-test-manifest-path-src-tauri-cargo-toml-p-source-aac90f39: cargo test --manifest-path src-tauri/Cargo.toml -p source-rules --test app_files_inventory --test structure_rules
+  cargo-test-manifest-path-src-tauri-cargo-toml-p-source-af1dd901: cargo test --manifest-path src-tauri/Cargo.toml -p source-rules --test family_boundary
+  cargo-test-manifest-path-src-tauri-cargo-toml-p-source-cee2f72b: cargo test --manifest-path src-tauri/Cargo.toml -p source-rules --test one_build_of_the_app
   changelog-check: pnpm changelog:check
   check-tokens: pnpm check:tokens
   ci-programs-check: pnpm ci:programs:check
@@ -140,9 +140,9 @@ checks:
   vitest-run-project-contract-node-project-contract-node-aea76e99: vitest run --project=contract-node --project=contract-node-isolated --project=unit-node --project=unit-node-isolated --project=jsdom --project=jsdom-forks
   vitest-run-src-shared-lib-cn-test-ts: vitest run src/shared/lib/cn.test.ts
 programs:
-  - command: cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary
+  - command: cargo test --manifest-path src-tauri/Cargo.toml -p source-rules --test family_boundary
     checks:
-      - cargo-test-manifest-path-src-tauri-cargo-toml-p-confine-e0f697c8
+      - cargo-test-manifest-path-src-tauri-cargo-toml-p-source-af1dd901
   - command: node scripts/ci/build-helper-programs.mjs
     checks: []
   - command: node scripts/ci/classify-change.mjs
@@ -172,9 +172,9 @@ programs:
       - benchmark-change-flow-dry-run
       - benchmark-dry-run
       - benchmark-scale-dry-run
-      - cargo-test-manifest-path-src-tauri-cargo-toml-p-act-doo-9bcdc393
-      - cargo-test-manifest-path-src-tauri-cargo-toml-p-confine-7e052e43
-      - cargo-test-manifest-path-src-tauri-cargo-toml-p-confine-e0f697c8
+      - cargo-test-manifest-path-src-tauri-cargo-toml-p-source-aac90f39
+      - cargo-test-manifest-path-src-tauri-cargo-toml-p-source-af1dd901
+      - cargo-test-manifest-path-src-tauri-cargo-toml-p-source-cee2f72b
       - changelog-check
       - check-tokens
       - ci-programs-check
@@ -294,6 +294,8 @@ programs:
   - command: node scripts/ci/rust-impact.mjs
     checks: []
   - command: node scripts/ci/rust-test-crates.mjs
+    checks: []
+  - command: node scripts/ci/source-rules.mjs --build
     checks: []
   - command: node scripts/desktop-release/build-updater-manifest.mjs
     checks: []
