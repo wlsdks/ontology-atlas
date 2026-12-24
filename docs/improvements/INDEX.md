@@ -37,6 +37,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A style value or a text that no screen reads is refused](checks/a-style-value-or-text-nobody-reads-is-refused.md): 23 style values and 87 texts had stayed behind unseen (2026-12-19)
 - [A test costs what it proves](checks/a-test-costs-what-it-proves.md): agent hook tests from 41–53 s to 11–15 s; eight slow test files from 188 s to 83 s on GitHub, though the whole run did not get shorter (2026-12-22)
 - [A test is chosen by what it reads, not only by what it imports](checks/a-test-is-chosen-by-what-it-reads.md): every disk read of the 1,590 unit test files is named; a change runs a few tests more (2026-12-19)
+- [A test keeps no record of who made an element](checks/a-test-keeps-no-record-of-who-made-an-element.md): screen tests take a fifth less processor time: 90 s before and 72 s after, on 48 files (2026-12-25)
 - [A test brings about what it expects Git to do](checks/a-test-makes-git-do-what-it-counts-on.md): with Git 2.56.1 the test failed 5 of 5 times before, and passed 20 of 20 after (2026-12-24)
 - [A landing names the test that failed once](checks/a-test-that-failed-once-is-named.md): not measured; an unsteady test met while landing can now be found and repaired (2026-12-24)
 - [A change that makes a check weaker is named to its reviewer](checks/a-weakened-check-is-named.md): 46 places named in a change of 334 files (2026-12-19)
