@@ -26,6 +26,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A CI job never holds the runner that the job it waits for needs](checks/a-job-never-holds-the-runner-it-waits-for.md): expected: no failed waits and 7 runner hours a day given back, for about 20 s more on a calm run (2026-12-24)
 - [A landing runs the quick checks before it spends CI](checks/a-landing-runs-the-quick-checks-first.md): a fault that held a train for a median 15.6 minutes is refused in under a minute (2026-12-22)
 - [A test folder of 50,000 notes is held in memory](checks/a-large-test-folder-is-held-in-memory.md): 13 tests went from 14.2 s or more to 8.3 s or less (2026-12-19)
+- [A test file asks for the same map layout once](checks/a-map-is-laid-out-once-a-test-file.md): 2,326 program starts, then 1,506, in the map tests of one sweep (2026-12-25)
 - [A new worktree starts with the outside libraries another one compiled](checks/a-new-worktree-starts-with-built-libraries.md): a third less processor time for the first whole Rust test build (2026-12-19)
 - [A test that passed is not run again until something it read changes](checks/a-pass-is-kept-until-its-input-changes.md): second run of one crate's tests 38 s, then 4 s; of one browser spec 23 s, then 3 s; of 51 browser specs 426 s, then 329 s (2026-12-19)
 - [A passed check prints one line, a failed one its cause](checks/a-passed-step-prints-one-line.md): a run that printed 1.3 MB prints 3.6 KB when one step fails (2026-12-19)
@@ -127,6 +128,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Search is told only which names changed](app-speed/search-is-sent-only-changed-names.md): one renamed concept among 20,000: from 12.6 MB to about 530 bytes (2026-12-16)
 - [A key typed into search matches the names once](app-speed/search-matches-once-for-each-key.md): 12,021 concepts: from 29.6 ms to 7.4 ms for each key (2026-11-29)
 - [Slow system work no longer runs on the thread that draws the window](app-speed/slow-system-calls-leave-the-window-thread.md): 15 commands for files and keys, and 26 others before them, no longer stop the window (2026-11-18)
+- [The chat panel is fetched after the first screen](app-speed/the-chat-is-fetched-after-the-first-screen.md): the Map's first load: 909 KB instead of 1,011 (compressed) (2026-12-25)
 - [The side rail stays in place while screens change](app-speed/the-side-rail-stays-in-place.md): not measured in time; the rail is no longer rebuilt and no empty frame is shown (2026-07-19)
 - [The marks that say an agent is working take no processor time](app-speed/working-marks-cost-no-cpu.md): the app at 1% of a processor core instead of 17% while an agent works (2026-12-24)
 

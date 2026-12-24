@@ -15,8 +15,8 @@ import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tau
 const disk = vi.hoisted(() => ({ rows: [] as unknown[] }));
 /** Makes the body of the panel on screen throw as it renders. */
 const body = vi.hoisted(() => ({ crash: () => {} }));
-vi.mock('@/widgets/acp-chat-panel/ui/AcpChatPanel', async (original) => {
-  const real = await original<typeof import('@/widgets/acp-chat-panel/ui/AcpChatPanel')>();
+vi.mock('@/widgets/acp-chat-panel/ui/AcpChatPanelBody', async (original) => {
+  const real = await original<typeof import('@/widgets/acp-chat-panel/ui/AcpChatPanelBody')>();
   const AcpChatPanelBody: typeof real.AcpChatPanelBody = (props) => {
     const [broken, setBroken] = useState(false);
     useEffect(() => {
