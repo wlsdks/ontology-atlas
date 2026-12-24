@@ -43,8 +43,9 @@ describe('connector secret bridge', () => {
     expect(await connectorSecretSet('connector:c1:NOTION_TOKEN', 'ntn_live')).toEqual(stored);
     // Only `connector_secret_set` ever carries a secret argument. There is no reader wrapper in
     // this module at all, because Rust exposes no command that returns a stored value.
-    const commands = tauriApiMock.invoke.mock.calls.map(([command]) => command);
-    expect(commands).toEqual(['connector_secret_set']);
+    expect(tauriApiMock.invoke.mock.calls).toEqual([
+      ['connector_secret_set', { secretRef: 'connector:c1:NOTION_TOKEN', secret: 'ntn_live' }],
+    ]);
     expect(Object.keys(await import('./tauri-connector-secrets'))).not.toContain(
       'connectorSecretGet',
     );

@@ -129,12 +129,6 @@ describe('tauri git bridge', () => {
       await expect(gitDiff('/v')).rejects.toBe(failure);
     }
   });
-
-  it('propagates the Rust Err(String) rejection to the caller', async () => {
-    tauriApiMock.runtimeAvailable = true;
-    tauriApiMock.invoke.mockRejectedValue('이 vault 는 git 저장소 안에 있지 않아요.');
-    await expect(gitDiff('/v')).rejects.toBe('이 vault 는 git 저장소 안에 있지 않아요.');
-  });
 });
 
 describe('gitInit · gitSetRemote (writes only after a user click)', () => {
