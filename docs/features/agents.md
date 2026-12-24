@@ -374,13 +374,16 @@ vault server.
 - **Nothing that is hidden can be allowed.** The card shows command, arguments, address and
   every value whole; a value that looks like a secret is hidden whole behind "Show", and
   until it is shown neither Allow nor the switch can be pressed. One press shows all of the
-  server's, until its row changes. A character that does not show on screen has a mark, and a
-  long value a box that scrolls and its length. The same holds before a value moves into the
+  server's, until its row changes. A character that does not show on screen, and every space
+  but the space bar's own, has a mark, and a long value a box that scrolls and its length.
+  What runs has its own line under the name, so no name can push it out of the row. The same holds before a value moves into the
   keychain, where nobody can read it any more.
 - **A change is made on what the screen showed.** Saving or removing a server that somebody
   changed since is refused, the row then shows what it is now, and the keychain is left as it
   was. A value never moves over one the keychain already holds, and a token is deleted only
-  once no row of the file names it. A server with one name twice in a list is not edited here.
+  once no row of the file names it and no other folder on this Mac was allowed to use a
+  server of the same id, as a copy of the folder is; the question before a removal says
+  which of the two will happen. A server with one name twice in a list is not edited here.
   Two rows with one id are both kept off, since neither the keychain nor this Mac's consent
   can tell them apart; one of them can be removed. Rows this Atlas cannot read, such as one
   whose `env` is an object, are counted, not passed over.

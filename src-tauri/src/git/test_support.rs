@@ -84,6 +84,7 @@ impl Scratch {
     }
 
     /// A hook's wait for `file`, which ends with the test: once its folder is gone, or after a minute.
+    #[cfg(unix)]
     pub(super) fn until(file: &str) -> String {
         format!(
             "i=0; while [ ! -e {file} ] && [ -d .git ] && [ $i -lt 3000 ]; \

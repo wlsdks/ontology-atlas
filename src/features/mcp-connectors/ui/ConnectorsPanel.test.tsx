@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { fakeConnectorsVault, toldFromFakeVault } from '@/tests/helpers/fake-connectors-vault';
 import { waitFor } from '@/tests/helpers/wait-for';
+import { recordApproval } from '@/shared/lib/connectors/machine-approvals';
 import { IntlProvider } from 'use-intl';
 import { useRef, useState, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -168,6 +169,7 @@ function seeded(...connectors: unknown[]) {
 }
 
 beforeEach(() => {
+  window.localStorage.clear();
   motion.reduced = false;
   bridge.discovered = null;
   bridge.secretSets = [];
@@ -544,6 +546,35 @@ describe('connectors panel explains what runs before enabling', () => {
     expect(bridge.stored.size).toBe(0);
     await waitFor(() => expect(screen.getByTestId('connectors-empty')).toBeInTheDocument());
     expect(vault.files.get('.ontology-atlas/connectors.json') ?? '').not.toContain('notion');
+  });
+
+  it.each([
+    ['another folder on this Mac allowed the same server', 'c1', true],
+    ['another folder allowed only another server', 'c2', false],
+  ])('says before the press what comes of the token when %s, and does that', async (_, id, isKept) => {
+    recordApproval('connector', '/copies/second', id, 'any');
+    const vault = fakeConnectorsVault(seeded(stdioRecord));
+    bridge.stored.set('connector:c1:NOTION_TOKEN', 'alue');
+    draw(<Panel handle={vault.handle} />);
+    await waitFor(() => expect(screen.getByTestId('connectors-item-menu')).toBeInTheDocument());
+    openDetail();
+    fireEvent.click(screen.getByTestId('connectors-item-remove'));
+    const sentence = isKept ? ko.connectors.removeConfirmBodyKept : ko.connectors.removeConfirmBodyKeys;
+    expect(await screen.findByTestId('connectors-item-remove-confirm')).toHaveTextContent(sentence.replace('{keys}', 'NOTION_TOKEN'));
+    fireEvent.click(screen.getByTestId('connectors-remove-confirm'));
+    await waitFor(() => expect(screen.getByTestId('connectors-empty')).toBeInTheDocument());
+    await waitFor(() => expect(bridge.secretDeletes).toHaveLength(isKept ? 0 : 1));
+    expect(bridge.stored.has('connector:c1:NOTION_TOKEN')).toBe(isKept);
+    expect(toasts.warning).not.toHaveBeenCalled();
+  });
+
+  it('shows every value whole while the server is not allowed here, before the keychain takes it', async () => {
+    const value = `/srv/${'long'.repeat(40)}\u00a0end`;
+    const vault = fakeConnectorsVault(seeded({ ...stdioRecord, env: [{ name: 'SETTINGS', value }] }));
+    draw(<Panel handle={vault.handle} />);
+    await waitFor(() => expect(screen.getByTestId('connectors-item-menu')).toBeInTheDocument());
+    openDetail();
+    expect(await screen.findByTestId('connectors-item-variable')).toHaveTextContent(`SETTINGS=${value.replace('\u00a0', '⟦U+00A0⟧')}`);
   });
 
   it('deletes the stored value when the keychain choice is turned off', async () => {

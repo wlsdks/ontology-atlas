@@ -159,6 +159,20 @@ impl Server<'_, '_> {
     }
 }
 
+/// Whether ending `server` frees its ports, when `sharing` are the others of its holder that listen on
+/// one: only what runs below it may. O(sharing × ancestor chain).
+pub(in crate::work_status) fn frees_its_ports<'a>(
+    server: &ProcessFacts,
+    mut sharing: impl Iterator<Item = &'a ProcessFacts>,
+    by_pid: &HashMap<u32, &ProcessFacts>,
+) -> bool {
+    sharing.all(|other| {
+        self_and_ancestors(other, by_pid)
+            .skip(1)
+            .any(|above| above.pid == server.pid)
+    })
+}
+
 /// Every server but the agent programs themselves. A port a process shares with one above it, under
 /// the same holder, belongs to the one above, which opened it. `None` when no process told its
 /// ports. O(processes + listeners² × ancestor chain).
@@ -172,7 +186,7 @@ pub(super) fn servers<'a, 'b>(
     }
     let listeners: Vec<(&Observed<'_>, BTreeSet<u16>)> = observed
         .iter()
-        .filter(|process| !is_agents_own(process, by_pid, acp_pids))
+        .filter(|process| !is_agents_own(process.fact, by_pid, acp_pids))
         .filter_map(|process| {
             let ports: BTreeSet<u16> = process.load.ports.iter().flatten().copied().collect();
             (!ports.is_empty()).then_some((process, ports))
@@ -201,7 +215,8 @@ pub(super) fn servers<'a, 'b>(
                     .any(|(other, theirs)| theirs.contains(port) && is_above(other, process))
             })
             .collect();
-        let is_alone_on_its_ports = sharers.iter().all(|(other, _)| is_above(process, other));
+        let sharing = sharers.iter().map(|(other, _)| other.fact);
+        let is_alone_on_its_ports = frees_its_ports(process.fact, sharing, by_pid);
         (!own.is_empty()).then(|| Server {
             process,
             ports: own,
@@ -332,11 +347,11 @@ fn reads_as(
 }
 
 /// The agent program or the Atlas conversation's adapter itself, not what it runs.
-fn is_agents_own(
-    process: &Observed<'_>,
+pub(in crate::work_status) fn is_agents_own(
+    process: &ProcessFacts,
     by_pid: &HashMap<u32, &ProcessFacts>,
     acp_pids: &[u32],
 ) -> bool {
-    group_for(&process.fact.name, process.fact.tool) == ToolGroup::Agent
-        || agent_of(process.fact, by_pid, acp_pids) == Some(process.fact.pid)
+    group_for(&process.name, process.tool) == ToolGroup::Agent
+        || agent_of(process, by_pid, acp_pids) == Some(process.pid)
 }

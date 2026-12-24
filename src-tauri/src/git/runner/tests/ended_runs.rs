@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::git::test_support::Scratch;
+#[cfg(unix)]
 use crate::git::test_support::presses::a_turn;
 
 #[test]

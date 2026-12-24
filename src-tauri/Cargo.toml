@@ -146,11 +146,15 @@ ts-rs = "12.0.1"
 # The synthetic tokenizer the encoder tests write is a WordLevel one; the app reads only Unigram.
 tokenizers = { version = "=1.0.0", default-features = false, features = ["wordlevel"] }
 test-git-settings = { path = "crates/test-git-settings" }
-# No test names these three. Cargo gives a library the features its selected crates ask for, so a test
-# build of the app alone asked for other ones than the build of every crate main's cache holds, and
-# compiled 39 libraries again (`docs/improvements/checks/a-small-change-reuses-the-stored-libraries.md`).
+# No test names the next seven. Cargo gives a library the features its selected crates ask for, so each
+# selection that asked for one more had a build of the whole app of its own. With these the app's tests
+# ask for all of them, and there is one build (`docs/improvements/checks/one-build-of-the-app.md`).
 flate2 = "1"
 once_cell = "1"
+icu_collator = { version = "=2.4.1", default-features = false, features = ["compiled_data"] }
+icu_provider = { version = "=2.4.0", default-features = false, features = ["sync"] }
+hardened-git = { path = "crates/hardened-git", features = ["test-hooks"] }
+vault-index = { path = "crates/vault-index", features = ["test-hooks"] }
 tokio = { version = "1.53.3", features = ["test-util"] }
 # The rows and messages of an open folder, with their TypeScript declarations.
 open-folder = { path = "crates/open-folder", features = ["typescript"] }
@@ -496,6 +500,11 @@ opt-level = 3
 
 [profile.dev.package.sha2]
 opt-level = 3
+
+# Left out, Cargo picks this by whether a selected crate also uses a macro's libraries itself, and
+# for the other answer builds those, all that uses them and the app again.
+[profile.dev.build-override]
+debug = "line-tables-only"
 
 # Programs that stay on this computer or in a CI job: the tests' `site-data` and the MCP server an
 # agent runs from a checkout. The shipping link took 300 s after a one-line edit where this takes 4

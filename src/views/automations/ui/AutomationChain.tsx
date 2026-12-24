@@ -97,11 +97,12 @@ function Connector({ joint, index, running, drawKey }: { joint: Joint; index: nu
       <svg key={`${drawKey}:${joint}`} viewBox="0 0 36 100" preserveAspectRatio="none" className={cn(styles.wire, styles.wireDraw)}>
         <line x1={0} y1={50} x2={36} y2={50} stroke={ink} strokeWidth={1.5} vectorEffect="non-scaling-stroke"
           strokeDasharray={joint === 'joined' ? undefined : '3 3'} />
-        {running && joint === 'joined' ? (
-          <line x1={0} y1={50} x2={36} y2={50} stroke="var(--color-indigo-accent)" strokeWidth={2} vectorEffect="non-scaling-stroke"
-            strokeLinecap="round" className="motion-work-hop" style={runLightDelay(index)} data-testid="automation-run-light" />
-        ) : null}
       </svg>
+      {running && joint === 'joined' ? (
+        <svg viewBox="0 0 36 100" preserveAspectRatio="none" className={cn(styles.wire, 'motion-work-hop')} style={runLightDelay(index)} data-testid="automation-run-light">
+          <line x1={0} y1={50} x2={36} y2={50} stroke="var(--color-indigo-accent)" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinecap="round" />
+        </svg>
+      ) : null}
       {joint === 'broken' ? <span className={styles.break}><Unlink2 size={ICON_SIZE.sm} /></span> : null}
     </div>
   );

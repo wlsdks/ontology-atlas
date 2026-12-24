@@ -19,7 +19,7 @@ export function WholeText({ text, name, testId, className }: {
   const code = (
     <code
       data-testid={testId}
-      className={cn('min-w-0 whitespace-pre-wrap break-all font-mono text-label leading-label', className)}
+      className={cn('min-w-0 whitespace-break-spaces break-all font-mono text-label leading-label', className)}
     >
       {isLong ? null : named}
       {markHidden(text)}

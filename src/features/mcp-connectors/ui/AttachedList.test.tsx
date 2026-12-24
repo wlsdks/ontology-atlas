@@ -48,11 +48,11 @@ const canPress = () => [screen.queryByTestId('c-item-allow'), screen.getByRole('
 afterEach(cleanup);
 
 const variable = fc.record({
-  name: fc.constantFrom('NODE_OPTIONS', 'GH_PAT', 'LOG_LEVEL', 'X-Extra', 'A\u200bB'),
+  name: fc.constantFrom('NODE_OPTIONS', 'GH_PAT', 'BASH_ENV', 'LD_PRELOAD', 'LOG_LEVEL', 'X-Extra', 'A\u200bB'),
   value: fc.oneof(
     fc.constantFrom(
       'COOKIE=1 /tmp/x', '/tmp/TOKEN=/../x', 'eyJ/../..', '--require /tmp/TOKEN=/../x.js', 'https://a:b@c/../x@d/e',
-      'x'.repeat(5000), 'a\nb', 'a   b\u202e',
+      'x'.repeat(5000), 'a\nb', 'a   b\u202e', '/tmp/password:/evil.sh', 'eyJ/../../tmp/evil.so', 'a\u00a0b\ufffc\u3000',
     ),
     fc.array(fc.constantFrom('--token=', '/tmp/x', ' ', ';', '"', '$(x)', 'COOKIE=', 'eyJ', '\u200b', '\n', '••••', '@'), { maxLength: 8 })
       .map((parts) => parts.join('')),
@@ -108,6 +108,18 @@ describe('nothing that is hidden can be allowed', () => {
     rerender(list(await told({ ...row, env: [{ name: 'GH_PAT', value: 'second' }] })));
     expect(screen.getByTestId('c-item-allow')).toBeDisabled();
     expect(read()).not.toContain('second');
+  });
+
+  it.each([['BASH_ENV', '/tmp/password:/evil.sh'], ['LD_PRELOAD', 'eyJ/../../tmp/evil.so']])('allows %s only with its whole value shown', async (name, value) => {
+    render(list(await told({ ...row, env: [{ name, value }] })));
+    if (!canPress()) fireEvent.click(screen.getByTestId('c-item-show'));
+    expect(canPress()).toBe(true);
+    expect(read()).toContain(`${name}=${value}`);
+  });
+
+  it('marks what is blank in the name', async () => {
+    render(list(await told({ ...row, name: `a${'\u00a0'.repeat(3)}b`, env: [] })));
+    expect(screen.getByTestId('c-item').textContent).toContain('a⟦U+00A0⟧⟦U+00A0⟧⟦U+00A0⟧b');
   });
 
   it('shows a long value in a box that scrolls, with its length', async () => {

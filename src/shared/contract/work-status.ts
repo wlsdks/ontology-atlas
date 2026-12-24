@@ -554,7 +554,11 @@ export type ServerStopped = { "kind": "stopped",
 /**
  * What it held just before the signal.
  */
-memoryBytes: ByteSize | null, } | { "kind": "still-running" } | { "kind": "again" } | { "kind": "ended-unchecked" };
+memoryBytes: ByteSize | null, } | { "kind": "still-running", ports: Array<number>, } | { "kind": "port-closed",
+/**
+ * What it holds then.
+ */
+memoryBytes: ByteSize | null, } | { "kind": "again", ports: Array<number>, } | { "kind": "port-held", ports: Array<number>, } | { "kind": "ended-unchecked" };
 
 /**
  * One session's own command tree, whichever folders it works in.

@@ -12,8 +12,8 @@ export interface StopQuestion {
   sessionNumber: number;
   /** The command the session was running. */
   step: string | null;
-  /** A yes was given and Rust sent nothing: the question stands again, and a second yes is a new decision. */
-  notStopped: boolean;
+  /** The code of why a yes sent nothing: the question stands again, and a second yes is a new decision. */
+  refused: string | null;
 }
 
 export interface StopAnswer {
@@ -35,8 +35,9 @@ export const ANSWER_STANDS_MS = 60_000;
 
 const idle = (root: string): StopRun => ({ root, asked: null, stopping: null, answers: [] });
 
-/** Whether the server is gone, whatever is known of its port. */
-export const hasEnded = ({ kind }: ServerStop): boolean => kind === 'stopped' || kind === 'ended-unchecked';
+/** The server is gone, whatever is known of its port. */
+export const ENDED = ['stopped', 'port-held', 'ended-unchecked'] as const satisfies readonly ServerStop['kind'][];
+export const hasEnded = ({ kind }: ServerStop): boolean => ENDED.some(ended => ended === kind);
 
 /**
  * What `answer` says of its row now that the row reads `line`, from a sample that began no earlier
@@ -45,9 +46,9 @@ export const hasEnded = ({ kind }: ServerStop): boolean => kind === 'stopped' ||
 export function standingOutcome({ question, outcome, atMs }: StopAnswer, line: PortLine | null, begunAfterMs: number | null, nowMs: number): ServerStop | null {
   if (nowMs - atMs >= ANSWER_STANDS_MS) return null;
   const sameServer = line?.server?.pid === question.server.pid && line.server.startSecond === question.server.startSecond;
-  if (outcome.kind === 'stopped') return line && !sameServer ? { kind: 'again' } : outcome;
-  if (outcome.kind === 'ended-unchecked') return line && !sameServer ? null : outcome;
-  if (outcome.kind === 'unknown') {
+  if (outcome.kind === 'stopped') return line && !sameServer ? { kind: 'again', ports: line.ports.filter(port => question.line.ports.includes(port)) } : outcome;
+  if (outcome.kind === 'ended-unchecked' || outcome.kind === 'port-held') return line && !sameServer ? null : outcome;
+  if (outcome.kind === 'unknown' || outcome.kind === 'port-closed') {
     const isSeenSince = sameServer && begunAfterMs !== null && begunAfterMs >= atMs;
     return isSeenSince || (line && !sameServer) ? null : outcome;
   }
@@ -100,7 +101,7 @@ export async function confirmStop(question: StopQuestion): Promise<void> {
   const outcome = await stopServer(root, question.server);
   const { stopping } = run;
   if (stopping?.server !== question.server) return;
-  if (outcome.kind === 'not-stopped' && !NOT_AS_SHOWN.has(outcome.code)) set({ ...run, stopping: null, asked: { ...stopping, notStopped: true } });
+  if (outcome.kind === 'not-stopped' && !NOT_AS_SHOWN.has(outcome.code)) set({ ...run, stopping: null, asked: { ...stopping, refused: outcome.code } });
   else set({ ...run, stopping: null, answers: [...run.answers, { question: withoutWords(question), outcome, atMs: Date.now() }] });
 }
 

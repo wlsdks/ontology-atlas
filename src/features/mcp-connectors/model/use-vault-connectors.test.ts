@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { connectorAcpServers } from '@/features/acp-session/model/runtime-wiring/connector-servers';
 import { connectorFingerprint, type ConnectorRecord } from '@/shared/lib/connectors/connector-record';
+import { recordApproval } from '@/shared/lib/connectors/machine-approvals';
 
 import { useVaultConnectors, type VaultConnectorsState } from './use-vault-connectors';
 
@@ -187,6 +188,17 @@ describe('useVaultConnectors', () => {
     await act(async () => { await result.current.reload(); });
     expect(connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere))
       .toEqual([expect.objectContaining({ command: '/bin/second' })]);
+  });
+
+  it('knows a server allowed in another folder, which this folder\'s own allowance is not', async () => {
+    const vault = fakeConnectorsVault(JSON.stringify({ version: 1, connectors: [record()] }), '/Users/probe/first');
+    const { result } = renderHook(() => useVaultConnectors(vault.handle));
+    await waitFor(() => expect(result.current.connectors).toHaveLength(1));
+    act(() => { result.current.allowHere(result.current.connectors[0]!); });
+    recordApproval('round', '/Users/probe/copy', 'c1', 'any');
+    expect(result.current.isAllowedElsewhere('c1')).toBe(false);
+    recordApproval('connector', '/Users/probe/copy', 'c1', 'any');
+    expect(result.current.isAllowedElsewhere('c1')).toBe(true);
   });
 
   it('keeps no value of an allowed line on this computer, and rewrites an allowance that held one', async () => {

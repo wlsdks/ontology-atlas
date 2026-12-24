@@ -41,6 +41,7 @@
   "removeConfirmTitle": "{name}を削除しますか？",
   "removeConfirmBody": "このフォルダのMCPサーバ一覧から行が消えます。このコンピュータの他の内容は変わりません。",
   "removeConfirmBodyKeys": "このフォルダのMCPサーバ一覧から行が消え、次の値がこのコンピュータのキーチェーンから削除されます：{keys}。削除した値は読み戻せません。",
+  "removeConfirmBodyKept": "このフォルダのMCPサーバ一覧から行が消えます。このコンピュータの別のフォルダでも同じサーバを許可しているため、次の値はキーチェーンに残ります：{keys}。",
   "removeCancel": "キャンセル",
   "removedAnnouncement": "{name}を削除しました。",
   "secretsKeptToast": "{name}を削除しましたが、トークンはまだこのマシンのキーチェーンに残っています。キーチェーンから削除してください。",

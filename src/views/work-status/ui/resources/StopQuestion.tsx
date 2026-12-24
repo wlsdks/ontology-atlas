@@ -2,12 +2,13 @@ import { useEffect, useId, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { Button } from '@/shared/ui';
 
 import { useAnswerGuard } from '../ask/use-answer-guard';
 import { portsText } from './port-lines';
-import { gigabytes } from './resource-form';
+import { memoryText } from './resource-form';
 import { SMALL_BUTTON_CLASS } from './small-button';
 import { confirmStop, leaveQuestion, type StopQuestion as Question } from './stop-run';
 
@@ -24,8 +25,11 @@ export function StopQuestion({ question, narrow, low, takesFocus }: {
   takesFocus: () => boolean;
 }) {
   const t = useTranslations('workStatus.act');
-  const { line, server, sessionNumber, step, notStopped } = question;
-  const { ref, press, restart } = useAnswerGuard(`${server.pid}:${server.startSecond}:${notStopped}`);
+  const { line, server, sessionNumber, step, refused } = question;
+  const why = useFailureLookup()(refused ?? '');
+  const { ref, press, restart } = useAnswerGuard(`${server.pid}:${server.startSecond}:${refused}`);
+  // Why nothing was sent is a paragraph: beside the buttons a narrow row would break it into a column of words.
+  const reasonBelow = narrow && why !== undefined;
   const cancel = useRef<HTMLButtonElement>(null);
   const words = useId();
   useEscapeLayer({ open: true, onEscape: leaveQuestion });
@@ -35,19 +39,18 @@ export function StopQuestion({ question, narrow, low, takesFocus }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a question takes focus when it is put, not on every read after
   }, [question]);
 
-  const { memoryBytes } = line;
   const port = portsText(line);
-  const memory = memoryBytes === null || narrow ? null : t('devServer.memory', { memory: `${gigabytes(memoryBytes).toFixed(1)} GB` });
-  const does = low ? t('devServer.bodyShort', { number: sessionNumber }) : [t('devServer.body', { port, number: sessionNumber }), memory].filter(Boolean).join(' ');
+  const memory = narrow ? null : memoryText(line.memoryBytes);
+  const does = low ? t('devServer.bodyShort', { number: sessionNumber }) : [t('devServer.body', { port, number: sessionNumber }), memory && t('devServer.memory', { memory })].filter(Boolean).join(' ');
   return (
     <div role="group" aria-labelledby={`${words}-ask`} aria-describedby={`${words}-does`} data-testid="monitor-stop-question"
       className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
-      <p id={`${words}-ask`} role={notStopped ? 'status' : undefined} className={cn('text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]', narrow && !low && 'col-span-2')}>{t(notStopped ? 'devServer.notStopped' : 'devServer.ask', { port })}</p>
-      <div id={`${words}-does`} className="col-start-1 text-label leading-label text-[color:var(--color-text-secondary)]">
-        <p>{does}</p>
-        {step && !narrow && !low ? <p className="truncate" title={step}>{t('devServer.step', { number: sessionNumber, command: step })}</p> : null}
+      <p id={`${words}-ask`} role={refused ? 'status' : undefined} className={cn('text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]', ((narrow && !low) || reasonBelow) && 'col-span-2')}>{t(refused ? 'devServer.notStopped' : 'devServer.ask', { port })}</p>
+      <div id={`${words}-does`} className={cn('col-start-1 text-label leading-label text-[color:var(--color-text-secondary)]', reasonBelow && 'col-span-2')}>
+        <p>{why ?? does}</p>
+        {step && !refused && !narrow && !low ? <p className="truncate" title={step}>{t('devServer.step', { number: sessionNumber, command: step })}</p> : null}
       </div>
-      <div ref={ref} className={cn('col-start-2 flex gap-1.5', (low || !narrow) && 'row-span-2 row-start-1')}>
+      <div ref={ref} className={cn('col-start-2 flex gap-1.5', (low || !narrow) && !reasonBelow && 'row-span-2 row-start-1', reasonBelow && 'mt-1.5 justify-self-end')}>
         <Button ref={cancel} size="sm" variant="ghost" data-testid="monitor-stop-cancel" className={cn(SMALL_BUTTON_CLASS, 'px-2.5 focus:ring-2 focus:ring-inset focus:ring-[color:var(--color-indigo-focus-ring)] focus:ring-offset-0')} {...press(leaveQuestion)}>{t('cancel')}</Button>
         <Button size="sm" variant="danger" data-confirm-step data-testid="monitor-stop-confirm" className="h-7 rounded-card px-2.5 font-normal" {...press(() => void confirmStop(question))}>{t('devServer.button')}</Button>
       </div>

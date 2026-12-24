@@ -112,7 +112,7 @@ export function useGitRestore({
   );
 
   const putBackDocument = useCallback(async () => {
-    const said = saidNow.current;
+    const said = restoreSaid;
     const putBack = putBackOf(said);
     if (!vaultPath || putBack === null || said?.kind === "failed" || !said) return;
     const { path } = said;
@@ -130,7 +130,7 @@ export function useGitRestore({
       await refresh();
       return answer.state === "back";
     });
-  }, [vaultPath, alone, refresh, saidNow, setRestoreSaid, showPending]);
+  }, [vaultPath, alone, refresh, restoreSaid, setRestoreSaid, showPending]);
 
   return { restoreBusy, restoreSaid, unheld, restoreDocument, putBackDocument };
 }

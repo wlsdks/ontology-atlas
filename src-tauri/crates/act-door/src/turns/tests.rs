@@ -194,13 +194,13 @@ fn a_wait_the_computer_slept_through_ends() {
 /// Whoever waits behind the one that was stopped is next, though the first still holds its turn.
 #[test]
 fn one_who_was_stopped_leaves_the_line_at_once() {
-    let [shop, yard] = [(); 2].map(|()| tempfile::tempdir().unwrap());
+    let [garden, yard] = [(); 2].map(|()| tempfile::tempdir().unwrap());
     let turns = Turns::shared_with_nobody();
-    let _held = turns.wait(repository(shop.path())).unwrap();
+    let _held = turns.wait(repository(garden.path())).unwrap();
     let (tell, told) = mpsc::channel();
     let (tell_next, told_next) = mpsc::channel();
     let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let both: Arc<[Claim]> = [shop.path(), yard.path()].map(Claim::repository).into();
+    let both: Arc<[Claim]> = [garden.path(), yard.path()].map(Claim::repository).into();
     let (line, asked) = (turns.clone(), Arc::clone(&stop));
     thread::spawn(move || {
         let is_stopped = || asked.load(std::sync::atomic::Ordering::Relaxed);

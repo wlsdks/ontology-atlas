@@ -144,9 +144,10 @@ const TRANSCRIBED_FROM = {
    * `sandbox_workspace_write`, and Atlas offers neither: a workspaceWrite sandbox permits edits
    * before an approval. 2.17.0 leaves its four modes as they were and adds
    * `external-sandbox`, listed only when `CODEX_ACP_EXTERNAL_SANDBOX` is `true`, a variable the
-   * app does not hand on (`runtime_environment.rs`, last checked 2026-12-23).
+   * app does not hand on (`runtime_environment.rs`). 2.18.0 keeps `AgentMode.ts` and
+   * `src/permissions/` byte-identical in its published bundle (last checked 2026-12-24).
    */
-  codexLaunch: '@agentclientprotocol/codex-acp@2.17.0',
+  codexLaunch: '@agentclientprotocol/codex-acp@2.18.0',
 };
 
 const REPO_ROOT = join(import.meta.dirname, '..', '..', '..');

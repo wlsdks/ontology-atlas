@@ -334,9 +334,12 @@ stops, that the session goes on and may start it again, its running step and the
 memory when read, with the focus on Cancel; a press in its first half second does
 nothing. Yes is sent once, for the server the question was drawn from: Atlas
 looks again, sends one `SIGTERM` when nothing about it changed, one port more or
-fewer included, and else says that nothing was stopped and why. The row then says
-stopped, still running (anything of this account still listens on one of its
-ports), or started again, for 60 seconds. When the server ended and the system
+fewer included, and else says that nothing was stopped and why. A server that shares a
+port with another of its session has no Stop. After 5 seconds the row says one of these, for
+60 seconds, and names only the ports still held: stopped; still running; still running with its
+port closed, as a server that waits for its last visitor, with its memory; stopped while another
+program uses the port; or started again, by one that did not listen there before. Memory below
+0.1 GB is left out. When the server ended and the system
 then refused its list of processes, the row says that it ended and that Atlas
 could not check whether something it started still uses the port. When the system refused
 every such list after the signal, the row says that Atlas asked the server to stop and could
