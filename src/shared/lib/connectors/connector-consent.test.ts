@@ -36,8 +36,15 @@ describe('what a permission becomes when another line takes the place of the one
       allowConnector(FOLDER, old);
       const next = { ...old, ...change, name, line: 'digest-next' };
       settleConsent(FOLDER, old, next);
-      expect(allowed(next)).toBe(false);
+      expect([old, next].map(allowed), 'nor does the old line keep it').toEqual([false, false]);
+      expect(readMachineApprovals().allowed('connector', FOLDER, 'c1'), 'it is known that it was allowed').not.toBeNull();
     }
+  });
+
+  it('ends with the row it was for, when another of its id is left', () => {
+    allowConnector(FOLDER, old);
+    settleConsent(FOLDER, old, null);
+    expect(allowed(old)).toBe(false);
   });
 
   it('is not made from a line that was never allowed', () => {

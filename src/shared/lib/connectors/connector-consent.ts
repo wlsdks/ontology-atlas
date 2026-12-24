@@ -19,11 +19,16 @@ const whatRuns = (connector: ConnectorRecord): string => JSON.stringify([
   [...connector.env, ...connector.headers].map(({ secretLiteral }) => secretLiteral ?? false),
 ]);
 
+/** Stands for a line that was allowed and then changed on this computer. No digest reads like it, so no line matches. */
+const CHANGED_HERE = 'changed-here';
+
 /**
  * The one way a permission passes to another line: asked by the store in the turn of the change, with
- * the very row that was replaced and the one that took its place. Only another name passes it on.
+ * the very row that was replaced and the one that took its place, null when it was removed. Only another
+ * name passes it on; else it ends, so the replaced line is asked for again too when a pull puts it back.
  */
-export function settleConsent(folder: string | null, replaced: ConnectorRecord, now: ConnectorRecord): void {
-  if (replaced.line === now.line || !approvesLine(readMachineApprovals(), folder, replaced)) return;
-  if (whatRuns(replaced) === whatRuns(now)) allowConnector(folder, now);
+export function settleConsent(folder: string | null, replaced: ConnectorRecord, now: ConnectorRecord | null): void {
+  if (replaced.line === now?.line || !approvesLine(readMachineApprovals(), folder, replaced)) return;
+  if (now && whatRuns(replaced) === whatRuns(now)) allowConnector(folder, now);
+  else recordApproval('connector', folder, replaced.id, CHANGED_HERE);
 }

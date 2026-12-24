@@ -195,11 +195,12 @@ export function createConnectorStore({ folder, told, change }: ConnectorsMedium)
     const [had, has] = [rowsOf(before, id), rowsOf(after, id)];
     const replaced = had.find(({ version }) => !has.some((row) => row.version === version));
     const now = has.find(({ version }) => !had.some((row) => row.version === version));
-    if (!replaced || !now) return;
+    if (!replaced) return;
+    settleConsent(folder(), recordOf(replaced), now ? recordOf(now) : null);
+    if (!now) return;
     for (const [older, newest] of ours) if (newest === replaced.version) ours.set(older, now.version);
     ours.set(replaced.version, now.version);
     ours.delete(now.version);
-    settleConsent(folder(), recordOf(replaced), recordOf(now));
   };
 
   const readCurrent = async (): Promise<ConnectorReadResult> => readResultOf(await told());
