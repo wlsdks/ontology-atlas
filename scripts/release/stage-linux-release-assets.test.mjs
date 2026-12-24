@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
+import { tempFolder } from "../lib/temp-folder.mjs";
 import { stageLinuxReleaseAssets } from "./stage-linux-release-assets.mjs";
 
 function bundleWith(files) {
-  const bundleDir = mkdtempSync(join(tmpdir(), "stage-linux-"));
+  const bundleDir = tempFolder("stage-linux-");
   for (const [folder, name] of files) {
     mkdirSync(join(bundleDir, folder), { recursive: true });
     writeFileSync(join(bundleDir, folder, name), "package");
