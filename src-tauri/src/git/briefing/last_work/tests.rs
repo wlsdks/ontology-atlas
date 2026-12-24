@@ -392,10 +392,13 @@ fn a_history_cut_at_the_work_says_so_and_lists_no_whole_repository() {
     f.commit("app", "base", &[("src/a.ts", "one\n"), ("src/b.ts", "b\n")]);
     f.commit("app", "feat: next", &[("src/a.ts", "two\n")]);
     f.commit("app", "docs: words", &[("README.md", "words\n")]);
-    let whole = format!("file://{}", f.at("app").display());
-    f.git(".", &["clone", "-q", "--depth=1", &whole, "cut"]);
-    f.git(".", &["clone", "-q", "--depth=2", &whole, "reached"]);
-    f.git(".", &["clone", "-q", "--depth=3", &whole, "enough"]);
+    for (depth, name) in [
+        ("--depth=1", "cut"),
+        ("--depth=2", "reached"),
+        ("--depth=3", "enough"),
+    ] {
+        f.git(".", &["clone", "-q", "--no-local", depth, "app", name]);
+    }
     let read = |name: &str| {
         let vault = f.root.join(name).join("atlas");
         std::fs::create_dir_all(&vault).unwrap();

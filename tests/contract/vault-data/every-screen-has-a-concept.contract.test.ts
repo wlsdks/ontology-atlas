@@ -21,7 +21,7 @@ const CONCEPT_OF: Record<Screen, string> = {
   projects: 'capabilities/ontology-map',
   agents: 'capabilities/agent-connector-setup',
   changes: 'capabilities/change-review',
-  git: 'capabilities/vault-git-history',
+  git: 'capabilities/repository-source-control',
   workStatus: 'capabilities/agent-session-monitor',
 };
 

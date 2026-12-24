@@ -35,7 +35,7 @@ on this repository the model picked 44 to 49% rightly.
 | Id | Item | Done when | State |
 |---|---|---|---|
 | A1 | Git's restore says it restored a document that already matched | With equal text it says so and offers no false success | done (#5055) |
-| A2 | Undoing an agent's turn removes words the person wrote in another editor meanwhile | Those words survive, or the person is told before the press; the turn never claims them as its own silently | todo |
+| A2 | Undoing an agent's turn removes words the person wrote in another editor meanwhile | Those words survive, or the person is told before the press; the turn never claims them as its own silently | doing: built on the undo store of #5112, and lands with it |
 | A3 | In a 1040x720 window the permission card hides the command it asks about | The whole command can be read beside the allow button | done (#5052) |
 | A4 | A stopped or failed answer later looks like a finished one | The mark stays after the next message and after leaving and coming back | done (#5057) |
 | A5 | A half-written chat message is lost on quitting | It is there after a restart; first settle whether the quit question already guards it | dropped (⌘Q, the menu and the close button already ask; only quitting from the Dock or logging out does not, and `local-first.md` allows no stored draft) |
@@ -46,8 +46,8 @@ on this repository the model picked 44 to 49% rightly.
 
 | Id | Item | Done when | State |
 |---|---|---|---|
-| B1 | Harness says Claude Code leaves out `AGENTS.md` when there is no `CLAUDE.md` | It counts the file, as Claude Code 2.1.277 and later read it | todo |
-| B2 | "Code features on the map 7 / 90" counts helper functions, build scripts and test strings | Test code is not counted, and the words say what the number counts | todo |
+| B1 | Harness says Claude Code leaves out `AGENTS.md` when there is no `CLAUDE.md` | It counts the file, as Claude Code 2.1.277 and later read it | done (#5102) |
+| B2 | "Code features on the map 7 / 90" counts helper functions, build scripts and test strings | Test code is not counted, and the words say what the number counts | done (#5103) |
 | B3 | A valid Codex config that names another server is called unreadable | It is told apart from a broken file | done (#5062) |
 | B4 | Monitor calls a Codex session "Claude Agent inside Atlas" | The label names the session's own agent | done (#5086) |
 | B5 | The first scheduled check says "new since the last check", and counts 72 where Review counts 71 | A first check makes no comparison, and both counts agree | done (#5059) |
@@ -57,10 +57,10 @@ on this repository the model picked 44 to 49% rightly.
 
 | Id | Item | Done when | State |
 |---|---|---|---|
-| C1 | Review opens on the work just done | The newest commit's concepts lead, with the changed code beside each, and changes off the map are named | doing (#5084) |
+| C1 | Review opens on the work just done | The newest commit's concepts lead, with the changed code beside each, and changes off the map are named | done (#5084) |
 | C2 | The person's own agent picks the concepts to check and names what the map lacks | Opt-in, says what leaves the computer; decision record first | doing: the question changed and was tried by hand (Revisions); waits for the owner's marks |
 | C3 | People judge a sample of commits, to test the answers C2 is scored against | At least 10 commits judged by a person | owner |
-| C4 | This repository's map gets the concepts it lacks: Review, Needs you, Monitor, Harness | Each has a concept, a rule keeps a new screen from landing without one, and two stale texts are renewed: the project note's count of what is not mapped yet, and the descriptions of the human-workbench, code-evidence and agent-access domains | doing (#5085) |
+| C4 | This repository's map gets the concepts it lacks: Review, Needs you, Monitor, Harness | Each has a concept, a rule keeps a new screen from landing without one, and two stale texts are renewed: the project note's count of what is not mapped yet, and the descriptions of the human-workbench, code-evidence and agent-access domains | done (#5085) |
 | C5 | The 14 documents found wrong, stale or incomplete are corrected | Each claim checked against the code again | done (#5063) |
 | C6 | The marking measurement is run again after C1, C2 and C4 | Same method, same limits, numbers added above | todo |
 
@@ -70,12 +70,12 @@ on this repository the model picked 44 to 49% rightly.
 |---|---|---|---|
 | D1 | A scheduled check cannot be found again | Review and search both lead to it | done (#5073) |
 | D2 | Search fails when the spacing differs, and stops there | Spacing does not matter; no result offers a next step | done (#5067: spacing; #5073: a next step) |
-| D3 | The chat names a changed file but not the change | Pressing the file shows the changed lines | todo; after #5056 |
+| D3 | The chat names a changed file but not the change | Pressing the file shows the changed lines | todo; after #5112, which took in #5056 |
 | D4 | A reopened conversation can stand above its last answer | It opens at the end, or where it was left | dropped (not reproduced: 23 tries in the hidden app all stood at the end; see Revisions) |
 | D5 | Conflict prediction and workarounds are hard to find | A person who has a conflict sees it without opening Harness | done (#5086) |
 | D6 | A question in Needs you lacks context | It says which document and why it is asked | done (#5083) |
 | D8 | The map keeps showing an agent at work after its turn has ended | The mark leaves with the turn | done (#5074) |
-| D7 | Small words: English default commit title, Codex setup without cost or what leaves, an unverified line with nothing to do, the map legend's longest line past its frame at 1040x720 | Each settled | doing (#5098); the new Git form of #5050 has an empty title the person writes, so nothing is left of the first |
+| D7 | Small words: English default commit title, Codex setup without cost or what leaves, an unverified line with nothing to do, the map legend's longest line past its frame at 1040x720 | Each settled | done (#5098): the new Git form of #5050 has an empty title the person writes, so nothing is left of the first |
 
 ## E. Not checked yet
 
@@ -91,8 +91,8 @@ on this repository the model picked 44 to 49% rightly.
 
 | Id | Item | State |
 |---|---|---|
-| F1 | Domains repeats Map and Review: merge it or give it one job of its own | doing (#5108): it opens from the Map's View menu |
-| F2 | Something useful in the first minute without an agent | doing: before a map holds a project, Harness reads the project opened around it |
+| F1 | Domains repeats Map and Review: merge it or give it one job of its own | done (#5108): it opens from the Map's View menu |
+| F2 | Something useful in the first minute without an agent | done (#5116): before a map holds a project, Harness reads the project opened around it |
 | F3 | Monitor gets fixes, no new features, until C is done | todo |
 | F4 | Organization folder: shown to five people who do the work before it grows | owner |
 | F5 | No public sentence claims that agents work better with the map until E4 shows it | done: read on 2026-12-24, no such sentence, and `docs/guide/what-is-atlas.md` says it is not shown yet |
