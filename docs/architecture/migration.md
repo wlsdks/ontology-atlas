@@ -976,7 +976,8 @@ pass the door (S10).
     put together: the repository of a folder with a search that can be stopped, a vault's code folders
     with the repository around it, the dates of a few paths, and the environment Git starts in.
   - `git::commands` is the one inner name left, for `lib.rs` alone. A command is a function and two
-    macros of Tauri's, so it takes whole files, and the shapes of the answers come with them.
+    macros of Tauri's, so it takes whole files, and the shapes of the answers come with them. The
+    compiler lets every module name one, so T24 refuses it; `vault` and `llm` join its list.
   - The stand-in for Git is `src/test_git.rs`, beside `test_program.rs`, and no part of `git`.
   - `git` cannot leave the app crate yet. It asks `vault` for grants, bindings and guarded writes,
     `llm` for the chat of a source briefing and the reads of a public pull request, and

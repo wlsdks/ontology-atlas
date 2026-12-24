@@ -1,5 +1,5 @@
 //! What the app asks Git. What other modules may ask stands here, and the compiler refuses them
-//! everything below.
+//! everything below but `commands`, which the structure rules leave to `lib.rs` (T24).
 //!
 //! Git writes stay in the vault; a read of connected code needs its recorded binding and its grant. A
 //! run that reaches a remote starts only on a person's press.
