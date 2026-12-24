@@ -44,11 +44,12 @@ pub(crate) fn working_folder(pid: u32) -> Option<PathBuf> {
     std::fs::read_link(format!("/proc/{pid}/cwd")).ok()
 }
 
-/// A terminal starts its shell without `login` here.
+/// Not asked for here: no terminal is held on this system.
 pub(crate) const fn on_terminal(_: u32) -> Vec<u32> {
     Vec::new()
 }
 
+/// A terminal starts its shell without `login` here.
 pub(crate) const fn login_parent(_pid: u32) -> Option<u32> {
     None
 }
