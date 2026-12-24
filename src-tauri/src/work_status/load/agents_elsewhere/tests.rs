@@ -23,8 +23,7 @@ fn agents(mac: &mut FakeMac, worktrees: &[(PathBuf, String)], sent: &[u32]) -> V
     .expect("a sample")
     .0
     .outside_programs
-    .map(|outside| outside.agents)
-    .unwrap_or_default()
+    .map_or_default(|outside| outside.agents)
 }
 
 fn told(agents: &[AgentElsewhere]) -> Vec<(String, u64, u32)> {
@@ -115,7 +114,7 @@ fn two_folders_of_one_name_are_told_apart_by_the_folder_above() {
 #[test]
 fn more_than_twenty_folders_keep_the_largest() {
     let mut mac = FakeMac::with_cpu();
-    for number in 0..MAX_AGENTS_ELSEWHERE as u32 + 2 {
+    for number in (0_u32..).take(MAX_AGENTS_ELSEWHERE + 2) {
         let folder = format!("/work/project-{number}");
         let tool = Some(AgentTool::Codex);
         mac.add(

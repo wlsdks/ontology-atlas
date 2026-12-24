@@ -387,7 +387,7 @@
     "rest": "{count} more",
     "small": "{count, plural, one {# small program} other {# small programs}}",
     "elsewhere": "Agents in other folders",
-    "unnamedFolder": "Folder with no name to show",
+    "unnamedFolder": "Folder without a name",
     "outsidePrograms": "Programs outside sessions",
     "under": "under {value}",
     "outsideAgent": "Agent outside this repository",

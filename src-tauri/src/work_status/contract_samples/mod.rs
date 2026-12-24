@@ -322,6 +322,24 @@ fn the_lights_answer_as_their_sample() {
     assert_answers_and_hides_names(include_str!("field-lights.json"), &answer);
 }
 
+fn agent_elsewhere() -> AgentElsewhere {
+    AgentElsewhere {
+        tool: AgentTool::Codex,
+        folder: vec![text("sample-warehouse")],
+        load: SessionLoad {
+            memory_bytes: 2 * GIB,
+            cpu_cores: Some(1.5),
+            groups: vec![LoadGroup {
+                tool: ToolGroup::Rust,
+                count: 3,
+                memory_bytes: 2 * GIB,
+                cpu_cores: Some(1.5),
+            }],
+            step_cpu_cores: None,
+        },
+    }
+}
+
 #[test]
 fn a_load_sample_answers_ports_and_programs_as_its_sample() {
     let answer = LoadRead {
@@ -411,21 +429,7 @@ fn a_load_sample_answers_ports_and_programs_as_its_sample() {
                 cpu_cores: Some(0.25),
                 memory_bytes: GIB,
             }),
-            agents: vec![AgentElsewhere {
-                tool: AgentTool::Codex,
-                folder: vec![text("sample-warehouse")],
-                load: SessionLoad {
-                    memory_bytes: 2 * GIB,
-                    cpu_cores: Some(1.5),
-                    groups: vec![LoadGroup {
-                        tool: ToolGroup::Rust,
-                        count: 3,
-                        memory_bytes: 2 * GIB,
-                        cpu_cores: Some(1.5),
-                    }],
-                    step_cpu_cores: None,
-                },
-            }],
+            agents: vec![agent_elsewhere()],
         }),
     };
     assert_answers_and_hides_names(include_str!("load-ports.json"), &answer);
