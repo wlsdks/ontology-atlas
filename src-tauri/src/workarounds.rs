@@ -5,13 +5,15 @@
 //! The rules are `workaround-count`'s; this module reads the repository, keeps what lives while the
 //! app runs, and answers the page. Each command runs on the blocking pool and fails with a coded
 //! string (`already-running`, `no-repository`, `git-identity-missing`, `worktree-failed:<reason>` or
-//! `worktree-gone`).
+//! `worktree-gone`). A fix is deleted by the act `fix_worktree_delete`, and every other command that
+//! changes the repository takes its turn.
 
 pub(crate) mod briefs;
 pub(crate) mod count;
 pub(crate) mod fix_check;
 pub(crate) mod fix_worktree;
 pub(crate) mod history;
+pub(crate) mod operations;
 
 use tauri::AppHandle;
 use tauri::ipc::Channel;
@@ -77,18 +79,6 @@ pub(crate) async fn workarounds_fix_judge(
     check_line: Option<String>,
 ) -> Result<FixVerdict, String> {
     run_blocking(move || fix_check::judge(&app, &fix_id, check_line.as_deref())).await
-}
-
-/// Deletes the fix's worktree and its branch.
-#[tauri::command]
-pub(crate) async fn workarounds_fix_discard(app: AppHandle, fix_id: String) -> Result<(), String> {
-    run_blocking(move || fix_worktree::discard(&app, &fix_id)).await
-}
-
-/// Deletes the worktree of a fix whose branch is merged.
-#[tauri::command]
-pub(crate) async fn workarounds_fix_remove(app: AppHandle, fix_id: String) -> Result<(), String> {
-    run_blocking(move || fix_worktree::remove(&app, &fix_id)).await
 }
 
 /// The first message of a conversation that writes concepts for a folder no concept covers.

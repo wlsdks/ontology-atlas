@@ -11,19 +11,22 @@ mod changes;
 mod ground;
 mod staging;
 
-pub(crate) use ground::holds_work;
+pub(super) use ground::{Uncommitted, uncommitted};
 
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Mutex;
 
+use act_door::Turn;
 use tauri::{AppHandle, Manager};
 use workaround_count::classify::classify_file;
 use workaround_count::verdict::{self, check_kind, parse_check_line};
 use workaround_count::{CheckPrepared, FixVerdict, WorkaroundFinding};
 
 use super::briefs::{self, CheckBrief};
-use super::fix_worktree::{FixStarts, WORKTREE_GONE, end_fix_conversations, fixes_root};
+use super::fix_worktree::{
+    FixStarts, WORKTREE_GONE, end_fix_conversations, fixes_root, turn_in,
+};
 
 /// The verdicts judged while the app runs, by fix.
 #[derive(Default)]
@@ -49,8 +52,10 @@ impl FixVerdicts {
 type Classify<'a> = &'a dyn Fn(&str, &str) -> Vec<WorkaroundFinding>;
 
 pub(crate) fn prepare(app: &AppHandle, fix_id: &str) -> Result<CheckPrepared, String> {
+    let starts = app.state::<FixStarts>();
+    let _turn = turn_of(&starts, fix_id)?;
     end_fix_conversations(app, fix_id)?;
-    prepare_at(&app.state::<FixStarts>(), &fixes_root(app)?, fix_id)
+    prepare_at(&starts, &fixes_root(app)?, fix_id)
 }
 
 pub(crate) fn judge(
@@ -58,9 +63,11 @@ pub(crate) fn judge(
     fix_id: &str,
     check_line: Option<&str>,
 ) -> Result<FixVerdict, String> {
+    let starts = app.state::<FixStarts>();
+    let _turn = turn_of(&starts, fix_id)?;
     end_fix_conversations(app, fix_id)?;
     let verdict = judge_at(
-        &app.state::<FixStarts>(),
+        &starts,
         &fixes_root(app)?,
         fix_id,
         check_line,
@@ -68,6 +75,12 @@ pub(crate) fn judge(
     )?;
     app.state::<FixVerdicts>().keep(fix_id, &verdict);
     Ok(verdict)
+}
+
+/// A fix no repository is known for has none to take, and is refused where it is looked for.
+fn turn_of(starts: &FixStarts, fix_id: &str) -> Result<Option<Turn>, String> {
+    let repo_root = starts.repository_of(fix_id);
+    repo_root.map(|repo_root| turn_in(&repo_root)).transpose()
 }
 
 /// The fix's changes committed on its branch (`ground::commit`), then its check files, as that

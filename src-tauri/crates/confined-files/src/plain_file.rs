@@ -159,6 +159,11 @@ mod platform {
         std::fs::metadata(path).map(|metadata| facts_of_metadata(&metadata))
     }
 
+    /// [`facts_at`], of a link itself where one stands.
+    pub(super) fn facts_of_name(path: &Path) -> io::Result<FileFacts> {
+        std::fs::symlink_metadata(path).map(|metadata| facts_of_metadata(&metadata))
+    }
+
     /// The facts of each path, following links, with one `stat` relative to the folder the path is
     /// in: consecutive paths in one folder (a sorted listing) reuse its open handle, so the kernel
     /// resolves one name per file instead of every folder above it.
@@ -390,6 +395,12 @@ mod platform {
     /// The facts of the file at `path`, following a link, from a handle opened for the look.
     pub(super) fn facts_at(path: &Path) -> io::Result<FileFacts> {
         let file = open_following(path)?;
+        facts(&file.metadata()?, &file)
+    }
+
+    /// [`facts_at`], of a link itself where one stands.
+    pub(super) fn facts_of_name(path: &Path) -> io::Result<FileFacts> {
+        let file = open_read(path)?;
         facts(&file.metadata()?, &file)
     }
 

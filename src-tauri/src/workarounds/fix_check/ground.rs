@@ -149,15 +149,36 @@ const STATUS: [&str; 5] = [
     "--no-renames",
 ];
 
-/// Whether the fix worktree holds a change its commit would carry and has not: what the commit
-/// leaves out (`staging::changed_paths`) does not count.
-pub(crate) fn holds_work(repo_root: &Path, worktree: &Path) -> Result<bool, String> {
+/// What no commit of a fix holds, by path.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Uncommitted {
+    /// A commit of the fix would carry these.
+    pub(crate) kept: Vec<String>,
+    /// It leaves these out (`staging::changed_paths`).
+    pub(crate) left_out: Vec<String>,
+    /// Git was told to ignore these; a folder ends in `/`.
+    pub(crate) ignored: Vec<String>,
+}
+
+pub(crate) fn uncommitted(repo_root: &Path, worktree: &Path) -> Result<Uncommitted, String> {
     let pinned = Pinned::at(repo_root, worktree)?;
-    Ok(
-        !staging::changed_paths(&pinned.git(LocalRun::Read, &STATUS)?)
-            .0
-            .is_empty(),
-    )
+    let mut asked = STATUS.to_vec();
+    asked.push("--ignored=matching");
+    let status = pinned.git(LocalRun::Read, &asked)?;
+    let entries = status.split_inclusive(|byte| *byte == 0);
+    let (ignored, changed): (Vec<&[u8]>, Vec<&[u8]>) =
+        entries.partition(|entry| entry.starts_with(b"!! "));
+    let (kept, left_out) = staging::changed_paths(&changed.concat());
+    let ignored = ignored
+        .iter()
+        .filter_map(|entry| entry.strip_prefix(b"!! ")?.strip_suffix(b"\0"))
+        .map(|path| String::from_utf8_lossy(path).into_owned())
+        .collect();
+    Ok(Uncommitted {
+        kept,
+        left_out,
+        ignored,
+    })
 }
 
 /// `git` on one worktree, pinned to its verified records (`pinned_args`) and run from the

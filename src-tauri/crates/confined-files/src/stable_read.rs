@@ -44,6 +44,12 @@ impl FileStamp {
         }
     }
 
+    /// The stamp of whatever stands at `path` on the disk: a folder or a link has one of its own, and
+    /// no link is followed.
+    pub fn of_name(path: &Path) -> io::Result<Self> {
+        plain_file::facts_of_name(path).map(Self::of)
+    }
+
     /// The stamp of a file held in memory (`memory_folder.rs`): settled at its own time, and a new
     /// identity for each write, as a file written anew on disk gets.
     pub(crate) fn held(size: u64, modified_ns: i128, identity: (u64, u64)) -> Self {

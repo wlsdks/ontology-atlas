@@ -24,6 +24,8 @@ pub(super) const BASE_KEY: &str = "atlas-fix-base";
 pub(crate) struct Fix {
     pub(crate) repo_root: PathBuf,
     pub(crate) branch: String,
+    /// The commit the branch points at.
+    pub(crate) tip: String,
     pub(crate) place_id: String,
     pub(crate) shape: String,
     /// The commit the branch was made from (`atlas-fix-base`); empty when the setting is missing.
@@ -35,7 +37,7 @@ pub(crate) struct Fix {
 }
 
 /// The name the fix's worktree and each check worktree start with, inside the fix's own folder.
-const FIX_PLACE: &str = "fix-";
+pub(super) const FIX_PLACE: &str = "fix-";
 const CHECK_PLACE: &str = "check-";
 /// Fresh names tried before a new place gives up.
 const PLACE_TRIES: u32 = 8;
@@ -89,7 +91,7 @@ pub(crate) fn new_check_place(worktree: &Path) -> Result<PathBuf, String> {
 }
 
 /// Whether `path` is a place named `<prefix>…` directly in `folder`.
-fn is_place(folder: &Path, prefix: &str, path: &Path) -> bool {
+pub(super) fn is_place(folder: &Path, prefix: &str, path: &Path) -> bool {
     path.parent() == Some(folder)
         && path
             .file_name()
@@ -177,13 +179,26 @@ pub(super) fn atlas_branches(repo_root: &Path) -> Result<HashMap<String, String>
 
 /// The fixes in the repository at `repo_root` whose worktrees belong under `group`.
 pub(super) fn read_fixes(repo_root: &Path, group: &Path) -> Result<Vec<Fix>, String> {
+    read_fixes_where(repo_root, group, |_| true)
+}
+
+/// The one on `branch`; nothing is read of the others.
+pub(super) fn read_fix(repo_root: &Path, group: &Path, branch: &str) -> Result<Option<Fix>, String> {
+    read_fixes_where(repo_root, group, |name| name == branch).map(|mut found| found.pop())
+}
+
+fn read_fixes_where(
+    repo_root: &Path,
+    group: &Path,
+    is_asked: impl Fn(&str) -> bool,
+) -> Result<Vec<Fix>, String> {
     let branches = atlas_branches(repo_root)?;
     let settings = fix_settings(repo_root)?;
     let worktrees = worktree_paths(repo_root)?;
     let head = head_commit(repo_root).ok();
     let mut fixes = Vec::new();
     for (branch, tip) in &branches {
-        if !is_fix_branch(branch) {
+        if !is_fix_branch(branch) || !is_asked(branch) {
             continue;
         }
         let Some(values) = settings.get(branch) else {
@@ -217,6 +232,7 @@ pub(super) fn read_fixes(repo_root: &Path, group: &Path) -> Result<Vec<Fix>, Str
         fixes.push(Fix {
             repo_root: repo_root.to_path_buf(),
             branch: branch.clone(),
+            tip: tip.clone(),
             place_id: place_id.clone(),
             shape: shape.clone(),
             base_commit: base_commit.to_string(),
@@ -281,7 +297,7 @@ pub(super) struct Recorded {
     pub(super) detached: bool,
 }
 
-fn recorded_worktrees(repo_root: &Path) -> Result<Vec<Recorded>, String> {
+pub(super) fn recorded_worktrees(repo_root: &Path) -> Result<Vec<Recorded>, String> {
     let out = git_ok(
         repo_root,
         LocalRun::Read,
