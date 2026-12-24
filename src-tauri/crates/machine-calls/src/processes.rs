@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::process_key::ProcessKey;
+use crate::process_key::{ProcessKey, StartTime};
 
 #[cfg(target_os = "linux")]
 use crate::linux as system;
@@ -94,6 +94,8 @@ pub struct ProcessRecord {
 /// Where the processes of a computer are read. A process may end between the list and a read of
 /// it, which then answers `None`.
 pub trait Processes {
+    /// Atlas itself.
+    fn atlas(&self) -> u32;
     /// The processes of the person Atlas runs as, Atlas itself among them.
     fn own(&self) -> Result<Listed<ProcessRecord>, Unlisted>;
     /// The program file of every process that tells it, other users' included.
@@ -103,6 +105,9 @@ pub trait Processes {
     /// The parent of `pid`, when that is a `login` this person started. It runs as root, so
     /// [`own`](Self::own) leaves it out, and a shell's terminal is known only across it.
     fn login_parent(&self, pid: u32) -> Option<u32>;
+    /// Whether `process` still has its number: it runs, or it ended and its parent has not waited
+    /// for it yet, so the parent does not count its time.
+    fn is_there(&self, process: ProcessKey) -> bool;
 }
 
 /// The computer Atlas runs on.
@@ -110,13 +115,17 @@ pub trait Processes {
 pub struct KernelProcesses;
 
 impl Processes for KernelProcesses {
+    fn atlas(&self) -> u32 {
+        std::process::id()
+    }
+
     /// One listing, and one record for each process in it.
     fn own(&self) -> Result<Listed<ProcessRecord>, Unlisted> {
         let own_uid = system::own_uid();
         let records = system::process_ids()?
             .into_iter()
             .filter_map(|pid| system::record_of(pid, own_uid));
-        Listed::own(records.collect(), std::process::id())
+        Listed::own(records.collect(), self.atlas())
     }
 
     fn programs(&self) -> Result<Listed<PathBuf>, Unlisted> {
@@ -136,5 +145,9 @@ impl Processes for KernelProcesses {
 
     fn login_parent(&self, pid: u32) -> Option<u32> {
         system::login_parent(pid)
+    }
+
+    fn is_there(&self, process: ProcessKey) -> bool {
+        StartTime::of(process.pid()).is_ok_and(|start| start == process.started())
     }
 }

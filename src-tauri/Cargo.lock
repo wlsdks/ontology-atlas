@@ -4202,6 +4202,7 @@ dependencies = [
  "vault-document",
  "vault-edit",
  "vault-index",
+ "vault-records",
  "vault-validation",
  "wiki-pages",
  "windows-native-keyring-store",
@@ -5664,6 +5665,7 @@ dependencies = [
  "thiserror 2.0.21",
  "vault-document",
  "vault-edit",
+ "vault-records",
  "vault-validation",
  "wiki-pages",
 ]
@@ -7135,6 +7137,17 @@ dependencies = [
  "tempfile",
  "vault-index",
  "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "vault-records"
+version = "0.1.0"
+dependencies = [
+ "atlas-contract",
+ "confined-files",
+ "memchr",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

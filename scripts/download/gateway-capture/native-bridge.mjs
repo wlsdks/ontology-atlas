@@ -212,8 +212,15 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         if ("error" in answer) throw answer.error;
         return answer.ok.scan;
       }
-      case "read_vault_text_tail":
-        return readText(vaultRootOf(input), input.relativePath).split("\n").slice(-input.maxLines).join("\n");
+      case "vault_activity_log": {
+        let content;
+        try {
+          content = readText(input.vaultPath, ".ontology-atlas/activity.jsonl");
+        } catch {
+          return { kind: "absent" };
+        }
+        return answerOf(await askServeProgram({ command, content }));
+      }
       case "git_change_briefing":
         return changeBriefing(input.startEpoch, input.endEpoch, repository);
       case "git_briefing_repositories":

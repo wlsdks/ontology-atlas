@@ -29,6 +29,8 @@ raw-source-text = { path = "../raw-source-text" }
 confined-files = { path = "../confined-files" }
 # `serve` answers the map analysis record with the state the app's own command gives.
 map-analysis-record = { path = "../map-analysis-record" }
+# `serve` answers the activity log with the answer the app's own operation gives.
+vault-records = { path = "../vault-records" }
 # `serve` answers the open folder's name searches by the code the app's own commands call.
 name-match = { path = "../name-match" }
 # `serve` holds a faked runtime's open folder with the crate the app holds one with.

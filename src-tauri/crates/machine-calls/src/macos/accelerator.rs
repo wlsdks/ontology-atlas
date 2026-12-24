@@ -80,7 +80,7 @@ fn cf_string(text: &CStr) -> Option<Owned> {
 }
 
 /// The highest utilization among the accelerators, 0 to 100; `None` when none reports one.
-pub fn device_utilization_percent() -> Option<u8> {
+pub(crate) fn device_utilization_percent() -> Option<u8> {
     let statistics_key = cf_string(STATISTICS_KEY)?;
     let utilization_key = cf_string(UTILIZATION_KEY)?;
     // SAFETY: a NUL-terminated class name; the dictionary is consumed by the next call.

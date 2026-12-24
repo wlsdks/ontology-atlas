@@ -3,14 +3,15 @@ use crate::vault::grants::EnforcedScope;
 use std::cell::Cell;
 
 const FAKE_SERVER_TEST: &str = "vault_agent_tools::tests::fake_mcp_server";
-const SLEEPER_TEST: &str = "vault_agent_tools::tests::fake_sleeper";
+const SLEEPER_TEST: &str =
+    "vault_agent_tools::tests::a_started_child_sleeps_until_its_parent_is_done";
 /// How long the program the fake server starts holds the inherited pipe open.
 const SLEEPER_HOLDS: Duration = Duration::from_secs(15);
 
 /// Started by the fake server with its stdout: a program that outlives the server and keeps the
 /// pipe open, as a `git` the real server ran could.
 #[test]
-fn fake_sleeper() {
+fn a_started_child_sleeps_until_its_parent_is_done() {
     if std::env::var_os("ATLAS_FAKE_SLEEPER").is_some() {
         std::thread::sleep(SLEEPER_HOLDS);
     }

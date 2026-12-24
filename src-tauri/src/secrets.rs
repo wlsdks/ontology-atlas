@@ -537,7 +537,7 @@ mod tests {
         code: i32,
     }
     #[derive(Debug)]
-    enum SecretService {
+    enum SecretServiceFault {
         Prompt,
         Locked,
         Bus,
@@ -548,12 +548,12 @@ mod tests {
         }
     }
     impl std::error::Error for Error {}
-    impl std::fmt::Display for SecretService {
+    impl std::fmt::Display for SecretServiceFault {
         fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
             write!(f, "{self:?}")
         }
     }
-    impl std::error::Error for SecretService {}
+    impl std::error::Error for SecretServiceFault {}
 
     #[test]
     fn only_no_item_reads_as_missing_and_each_other_answer_has_its_outcome() {
@@ -575,15 +575,15 @@ mod tests {
             (no_access(-25294), Some(Locked)),
             (platform(-25299), Some(other)),
             (
-                keyring_core::Error::NoStorageAccess(Box::new(SecretService::Prompt)),
+                keyring_core::Error::NoStorageAccess(Box::new(SecretServiceFault::Prompt)),
                 Some(Refused),
             ),
             (
-                keyring_core::Error::NoStorageAccess(Box::new(SecretService::Locked)),
+                keyring_core::Error::NoStorageAccess(Box::new(SecretServiceFault::Locked)),
                 Some(Locked),
             ),
             (
-                keyring_core::Error::PlatformFailure(Box::new(SecretService::Bus)),
+                keyring_core::Error::PlatformFailure(Box::new(SecretServiceFault::Bus)),
                 Some(other),
             ),
             (

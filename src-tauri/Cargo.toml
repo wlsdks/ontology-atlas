@@ -41,6 +41,7 @@ members = [
   "crates/project-meaning",
   "crates/name-match",
   "crates/map-analysis-record",
+  "crates/vault-records",
   "crates/meaning-transition-record",
   "crates/agent-file-scan",
   "crates/mcp-server",
@@ -147,6 +148,8 @@ folder-answers = { path = "crates/folder-answers", features = ["typescript"] }
 atlas-contract = { path = "crates/atlas-contract", features = ["typescript"] }
 # A scripted process list, keys made by hand and a look at a bare process id.
 machine-calls = { path = "crates/machine-calls", features = ["test-hooks"] }
+# One reading of load made from a process table a test writes.
+machine-facts = { path = "crates/machine-facts", features = ["test-hooks"] }
 # `float_roundtrip` reads every number of `map-layout`'s goldens back to the exact double the
 # TypeScript writer printed (`open_vault/layout_tests.rs`); test builds only, no new crate.
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
@@ -292,6 +295,8 @@ folder-answers = { path = "crates/folder-answers" }
 # The map analysis record's place and reader (`src/vault/map_analysis_record.rs`), the one the MCP
 # server numbers analyses with.
 map-analysis-record = { path = "crates/map-analysis-record" }
+# The records of a vault as the page is told them (`src/vault/operations/`).
+vault-records = { path = "crates/vault-records" }
 # The meaning-transition record's rules (`src/meaning_transition_archive/record.rs`).
 meaning-transition-record = { path = "crates/meaning-transition-record" }
 # The Harness tab's one pass over the connected repository (`src/agent_files/`), and the paths a

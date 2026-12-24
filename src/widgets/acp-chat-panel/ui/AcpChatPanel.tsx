@@ -754,6 +754,7 @@ export function AcpChatPanelBody({
       writesWithoutCard={writesWithoutCard}
       canStart={!busy && pending === null && !folderBusy && heldRequest === null && !openingWaiting}
       seated={!putAway}
+      cardWaits={pending !== null}
       onShownChange={setCodeLeftToMap}
     />
   ) : null;
@@ -1123,7 +1124,7 @@ function useMappingWork(
 }
 
 /** The row and the folder's figures; only the map conversation renders it, inside the folder's provider. */
-function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, writesWithoutCard, canStart, seated, onShownChange }: {
+function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, writesWithoutCard, canStart, seated, cardWaits, onShownChange }: {
   folder: string;
   runtimeId: string;
   mapping: MappingRunDriver;
@@ -1131,6 +1132,8 @@ function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, writes
   writesWithoutCard: boolean;
   canStart: boolean;
   seated: boolean;
+  /** A permission card waits: the offer, which nobody can press meanwhile, leaves it the height. */
+  cardWaits: boolean;
   onShownChange: (shown: boolean) => void;
 }) {
   const figures = useFolderMappingFigures();
@@ -1146,7 +1149,7 @@ function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, writes
     onShownChange(shown);
     return () => onShownChange(false);
   }, [onShownChange, shown]);
-  if (!shown) return null;
+  if (!shown || (cardWaits && run === null)) return null;
   return (
     <MappingRunRow
       run={run}
