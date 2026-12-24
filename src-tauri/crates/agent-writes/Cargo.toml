@@ -1,0 +1,26 @@
+[package]
+name = "agent-writes"
+version = "0.1.0"
+description = "Whether one read or write an agent asks for in a vault goes without a card, for the built-in agent and the hosted ones"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "rule"
+domain = "conversations"
+
+[lib]
+doctest = false
+
+[dependencies]
+# A hosted agent's request and its verdict cross to the page as they are.
+atlas-contract = { path = "../atlas-contract" }
+# The names no agent writes unasked, and how a name is compared.
+confined-files = { path = "../confined-files" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+
+[lints]
+workspace = true

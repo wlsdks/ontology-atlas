@@ -63,6 +63,7 @@ members = [
   "crates/machine-facts",
   "crates/test-git-settings",
   "crates/turn-engine",
+  "crates/agent-writes",
 ]
 
 [workspace.package]
@@ -245,6 +246,7 @@ log = "0.4"
 vault-index = { path = "crates/vault-index" }
 # The catalogue the page's calls are asked of before the command list (`src/transports/page.rs`).
 act-door = { path = "crates/act-door" }
+agent-writes = { path = "crates/agent-writes" }
 # What an operation is declared with (`src/work_status/operations.rs`).
 atlas-contract = { path = "crates/atlas-contract" }
 # Every listing, signal and measure of this computer's processes.
