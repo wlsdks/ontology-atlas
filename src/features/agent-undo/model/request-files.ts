@@ -52,6 +52,11 @@ export function filesOfRequest(groups: readonly UndoChangedGroup[]): RequestFile
   for (const group of groups) {
     for (const file of group.files) {
       const before = files.get(file.path);
+      // The request made the file and took it away again, so the person never had it.
+      if (before?.change === 'created' && file.change === 'deleted' && before.undone === group.undone && file.heldBack === null) {
+        files.delete(file.path);
+        continue;
+      }
       const change = before?.change === 'created' && file.change === 'modified' ? 'created' : file.change;
       files.set(file.path, {
         path: file.path,
