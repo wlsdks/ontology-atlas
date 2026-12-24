@@ -21,6 +21,7 @@ Lets a person explore the compiled ontology through the map views the picker off
 - Building by hand beside the map: a create card (the `N` key, or the concept list's add rows), a relation editor that finds its target by search, and rename, describe and delete in the detail panel. Each write lands at once and a toast offers Undo.
 - The detail panel and edge panel that show what a node or relation says and what proves it.
 - Framing the overview on what is actually drawn, centred in the free space between the INDEX panel and the tool rail, and clearing a relation or cluster card the moment the pointer leaves the canvas.
+- The Domains page: the same project arranged by domain, each a column of its concepts, with how many are to review.
 
 ## Excludes
 - Storing the graph; the map draws the compiled files and never becomes the record.
