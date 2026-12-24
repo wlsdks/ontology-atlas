@@ -1,4 +1,4 @@
-import type { CitedCode } from '@/shared/lib/git/tauri-recheck';
+import type { CitedCode } from '@/shared/contract/git';
 import type { RecheckRow } from './recheck';
 import { rowKey, type RecheckTriage } from './recheck-triage';
 

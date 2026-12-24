@@ -238,11 +238,6 @@ export function staleParts(triage: RecheckTriage): { gone: number; moved: number
   return { gone, moved };
 }
 
-/** How many listed rows wait for a decision, which is not a part that fell behind. O(groups). */
-export function toDecide(triage: RecheckTriage): number {
-  return triage.first.groups.find((group) => group.reason === 'raised')?.rows.length ?? 0;
-}
-
 /** Whether a press of Still true can settle this row: code that moved under a document of its own. */
 export function canMarkStillTrue(row: RecheckRow): boolean {
   return row.reason === 'stale' && !row.pathGone && row.docSlug !== null;

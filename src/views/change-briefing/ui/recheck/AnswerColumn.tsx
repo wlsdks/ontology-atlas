@@ -6,7 +6,7 @@ import { useLocalVaultState } from '@/entities/vault-session';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { queueAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { cn } from '@/shared/lib/cn';
-import type { CitedCode } from '@/shared/lib/git/tauri-recheck';
+import type { CitedCode } from '@/shared/contract/git';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { Button, buttonVariants } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';

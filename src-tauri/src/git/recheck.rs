@@ -10,6 +10,7 @@ use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use self::listed::{ListedRow, SeenPart, Standing};
@@ -111,7 +112,7 @@ pub fn git_recheck_state(
     crate::blocking::in_place(|| {
         let mut state = recheck_state(&vault_path)?;
         if let Some(rows) = listed.filter(|_| state.head.is_some()) {
-            state.standing = listed::standing(&app.state::<KeptDates>(), &vault_path, rows)
+            state.standing = listed::standing(&app.state::<Arc<KeptDates>>(), &vault_path, rows)
                 .unwrap_or_else(|error| {
                     log::warn!("how the listed parts stand could not be read: {error}");
                     None
@@ -280,9 +281,12 @@ struct CodeRoots {
 
 impl CodeRoots {
     fn of(vault_path: &str) -> Result<Self, String> {
-        let vault_dir = GrantedVault::named_or_code(vault_path)?;
-        let top = super::repo::required_top(&vault_dir)?;
-        let sources = CodeSources::beside(&vault_dir, &top);
+        Self::around(&GrantedVault::named_or_code(vault_path)?)
+    }
+
+    fn around(vault: &GrantedVault) -> Result<Self, String> {
+        let top = super::repo::required_top(vault)?;
+        let sources = CodeSources::beside(vault, &top);
         Ok(Self {
             around: top.into_path(),
             sources,

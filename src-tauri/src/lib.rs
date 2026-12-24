@@ -114,7 +114,7 @@ fn register_operations<R: tauri::Runtime>(
 ) {
     work_status::operations::register(catalogue, &work_status::running::Running::of(app));
     gray_area::operations::register(catalogue, &gray_area::reads::Reads);
-    git::operations::register(catalogue, &git::reads::Reads);
+    git::operations::register(catalogue, &git::reads::Reads::of(app));
     vault::operations::register(catalogue, &vault::reads::Reads);
     features::register(app, catalogue);
 }
@@ -299,7 +299,7 @@ pub fn run() {
         .manage(acp::install::adapter::AdapterFetches::default())
         .manage(acp::install::setup::jobs::SetupJobs::default())
         .manage(AcpSessions::default())
-        .manage(git::KeptDates::default())
+        .manage(std::sync::Arc::<git::KeptDates>::default())
         .manage(source_search::SourceSearches::default())
         .manage(workarounds::count::CountCache::default())
         .manage(workarounds::fix_worktree::FixStarts::default())
@@ -688,7 +688,6 @@ pub fn run() {
             git::commands::git_recheck_recover,
             git::commands::git_recheck_undo,
             git::commands::git_recheck_causes,
-            git::commands::git_recheck_cited,
             git::commands::git_diff,
             git::commands::git_commit_diff,
             git::commands::git_passages,

@@ -2,17 +2,16 @@
 //! stand now. A cite's line numbers are those of the commit that wrote it, so they are first
 //! carried to the commit the document is compared from, and what changed since is told of those
 //! lines alone.
-#![expect(
-    clippy::needless_pass_by_value,
-    reason = "Tauri commands take owned arguments"
-)]
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
+use atlas_contract::{
+    Budget, Count, Definite, Halt, Late, Moment, PageType, Text, WireInput, wire,
+};
 use build_depth::{Cite, cites_in};
 use folder_answers::evidence::{AROUND, CodeFacts, CodeSource};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use vault_validation::{CodeBaselines, PathChange};
 
 use self::description::description_in;
@@ -38,6 +37,8 @@ mod tests;
 
 /// Places of one document that are read; a document that cites more says so of the first ones.
 const PLACES_MAX: usize = 24;
+/// More characters than a path has.
+const PATH_CHARS: usize = 4_096;
 /// Documents read at once: each runs a few short Git reads of its own.
 const READERS: usize = 6;
 /// The whole of one file with its changes, before it is cut to the cited lines.
@@ -47,42 +48,64 @@ const WHOLE_FILE: DiffExtent = DiffExtent {
     max_bytes: DIFF_READ_CEILING,
 };
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CitedRequest {
+#[wire(input)]
+#[derive(Debug, Clone)]
+pub(crate) struct AskedDocument {
     /// Vault-relative.
-    document: String,
+    document: Text<PATH_CHARS>,
     /// The connected code folder its files are in; `null` for the repository around the vault.
-    source: Option<String>,
+    source: Option<Text<PATH_CHARS>>,
 }
 
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CitedCode {
+#[derive(Debug, Deserialize, PageType)]
+#[serde(try_from = "Vec<AskedDocument>")]
+#[ts(crate = "::atlas_contract::for_the_macro::ts_rs")]
+pub(crate) struct AskedDocuments(Vec<AskedDocument>);
+
+impl TryFrom<Vec<AskedDocument>> for AskedDocuments {
+    type Error = String;
+
+    fn try_from(documents: Vec<AskedDocument>) -> Result<Self, Self::Error> {
+        if documents.len() > MARKS_MAX {
+            return Err(format!("more than {MARKS_MAX} documents"));
+        }
+        Ok(Self(documents))
+    }
+}
+
+impl WireInput for AskedDocuments {}
+impl Definite for AskedDocuments {}
+
+/// Git could not be read here.
+pub(crate) struct Unread;
+
+#[wire(output)]
+#[derive(Debug)]
+pub(crate) struct CitedCode {
     document: String,
-    /// What the document on disk says above its first section; `None` when it says nothing there or
+    /// What the document on disk says above its first section; `null` when it says nothing there or
     /// the lines were not asked for.
     says: Option<String>,
     /// When the document last changed, which is when its places were last held to be right.
-    compared_at: Option<String>,
+    compared_at: Option<Moment>,
     /// In the order the document cites them; empty for one that cites no line.
     places: Vec<CitedPlace>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CitedPlace {
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct CitedPlace {
     /// Its name and lines when the document was last checked.
     path: String,
-    start: usize,
-    end: usize,
-    /// Its name now; `None` for a file that is gone.
+    start: Count,
+    end: Count,
+    /// Its name now; `null` for a file that is gone.
     path_now: Option<String>,
     /// Of those lines, how many are no longer there as they were.
-    changed: usize,
+    changed: Count,
     /// Lines written between them, in place of none.
-    added: usize,
-    /// The lines and what stands in their place, as one hunk of a diff; `None` when they were not
+    added: Count,
+    /// The lines and what stands in their place, as one hunk of a diff; `null` when they were not
     /// asked for, did not change, or may not be shown.
     patch: Option<String>,
     /// The code reader refuses the file, or its text may hold a secret.
@@ -91,27 +114,21 @@ pub struct CitedPlace {
 
 /// For each document, the lines it cites and how many of them changed. With `with_lines`, the lines
 /// too.
-#[tauri::command(async)]
-pub fn git_recheck_cited(
-    app: tauri::AppHandle,
-    vault_path: String,
-    documents: Vec<CitedRequest>,
+pub(crate) fn cited_code(
+    kept: &KeptDates,
+    vault: &GrantedVault,
+    asked: AskedDocuments,
     with_lines: bool,
-) -> Result<Vec<CitedCode>, String> {
-    use tauri::Manager;
-    crate::blocking::in_place(|| {
-        let kept = app.state::<KeptDates>();
-        let mut cited = cited_code(&kept, &vault_path, documents, with_lines)?;
-        if with_lines {
-            let vault = GrantedVault::named(&vault_path)?
-                .open()
-                .map_err(|error| error.to_string())?;
-            for code in &mut cited {
-                code.says = description_in(&vault, &code.document);
-            }
+    budget: &Budget,
+) -> Result<Vec<CitedCode>, Halt<Unread>> {
+    let mut cited = compared_code(kept, vault, asked, with_lines, budget)?;
+    if with_lines {
+        let folder = vault.open().map_err(|_| Halt::Refused(Unread))?;
+        for code in &mut cited {
+            code.says = description_in(&folder, &code.document);
         }
-        Ok(cited)
-    })
+    }
+    Ok(cited)
 }
 
 /// A cite and the commit of the vault's repository that wrote its line.
@@ -121,36 +138,36 @@ struct WrittenCite {
 }
 
 struct CitingDocument {
-    request: CitedRequest,
+    request: AskedDocument,
     /// The place of its code in `CodeSources::sources`.
     source: usize,
     cites: Vec<WrittenCite>,
 }
 
-fn cited_code(
+fn compared_code(
     kept: &KeptDates,
-    vault_path: &str,
-    documents: Vec<CitedRequest>,
+    vault: &GrantedVault,
+    asked: AskedDocuments,
     with_lines: bool,
-) -> Result<Vec<CitedCode>, String> {
-    let code = CodeRoots::of(vault_path)?;
-    let vault = Path::new(vault_path);
-    let sources = CodeSources::of(vault)?.sources;
-    let documents: Vec<CitingDocument> = in_parallel(
-        documents.into_iter().take(MARKS_MAX).collect(),
-        |request: CitedRequest| {
-            let source = place_of(&sources, request.source.as_deref())?;
-            Some(CitingDocument {
-                cites: written_cites(vault, &request.document),
-                request,
-                source,
-            })
-        },
-    )
-    .into_iter()
-    .flatten()
-    .collect();
-    let Some(history) = history_of(kept, vault, &sources, &documents)? else {
+    budget: &Budget,
+) -> Result<Vec<CitedCode>, Halt<Unread>> {
+    let unread = |_| Halt::Refused(Unread);
+    let code = CodeRoots::around(vault).map_err(unread)?;
+    let sources = CodeSources::of(vault).map_err(unread)?.sources;
+    let documents = in_parallel(asked.0, |request| {
+        budget.left()?;
+        let source = place_of(&sources, request.source.as_ref().map(Text::as_str));
+        Ok(source.map(|source| CitingDocument {
+            cites: written_cites(vault, request.document.as_str()),
+            request,
+            source,
+        }))
+    });
+    let documents: Vec<CitingDocument> = documents
+        .into_iter()
+        .filter_map(Result::transpose)
+        .collect::<Result<_, Late>>()?;
+    let Some(history) = history_of(kept, vault, &sources, &documents).map_err(unread)? else {
         return Ok(Vec::new());
     };
     let baselines = baselines_of_cites(&code, &history, &documents);
@@ -158,10 +175,11 @@ fn cited_code(
         .iter()
         .map(|source| read_head(Path::new(&source.root)).ok().flatten())
         .collect();
-    Ok(in_parallel(documents, |document| {
+    let read = in_parallel(documents, |document| {
+        budget.left()?;
         let facts = &history.facts;
-        let dated = facts.documents.get(&document.request.document);
-        let compared_at = dated.and_then(|dated| dated.last_changed_at.clone());
+        let dated = facts.documents.get(document.request.document.as_str());
+        let compared_at = dated.and_then(|dated| Moment::parse(dated.last_changed_at.as_deref()?));
         let compared = || {
             let code_facts = facts.code.get(document.source)?;
             Some(Compared {
@@ -169,20 +187,21 @@ fn cited_code(
                 facts: code_facts,
                 head: heads.get(document.source)?.as_deref()?,
                 from: code_facts.compared_from(dated?.last_commit.as_deref()?)?,
-                source: document.request.source.as_deref(),
+                source: document.request.source.as_ref().map(Text::as_str),
                 baselines: baselines.get(document.source)?.as_ref(),
             })
         };
         let places = compared().map_or_else(Vec::new, |compared| {
             compared.places(&document.cites, with_lines)
         });
-        CitedCode {
-            document: document.request.document,
+        Ok(CitedCode {
+            document: document.request.document.as_str().to_string(),
             says: None,
             compared_at,
             places,
-        }
-    }))
+        })
+    });
+    Ok(read.into_iter().collect::<Result<_, Late>>()?)
 }
 
 fn place_of(sources: &[CodeSource], named: Option<&str>) -> Option<usize> {
@@ -249,7 +268,7 @@ fn history_of(
 ) -> Result<Option<FolderHistory>, String> {
     let names: Vec<String> = documents
         .iter()
-        .map(|document| document.request.document.clone())
+        .map(|document| document.request.document.as_str().to_string())
         .collect();
     let wanted = sources
         .iter()
@@ -392,11 +411,11 @@ impl Compared<'_> {
         };
         let (changed, added) = counts.unwrap_or_default();
         let mut place = CitedPlace {
-            start: lines.start,
-            end: lines.end,
+            start: count_of(lines.start),
+            end: count_of(lines.end),
             path_now,
-            changed,
-            added,
+            changed: count_of(changed),
+            added: count_of(added),
             patch: None,
             refused: path_refusal(&path).is_some(),
             path,
@@ -425,6 +444,10 @@ impl Compared<'_> {
         place.refused = answer.refused;
         place.patch = answer.diff.and_then(|diff| clip_patch(&diff, lines));
     }
+}
+
+fn count_of(lines: usize) -> Count {
+    Count::of(u64::try_from(lines).unwrap_or(u64::MAX))
 }
 
 /// `read` of each item, in their order, [`READERS`] at a time.

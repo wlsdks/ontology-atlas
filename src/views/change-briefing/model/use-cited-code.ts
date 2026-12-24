@@ -2,16 +2,19 @@ import { useEffect, useMemo } from 'react';
 
 import { useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { useGitAnswer, useOpenFolderRoot, type GitQuestion } from '@/features/vault-ontology';
-import { gitRecheckCited, type CitedCode } from '@/shared/lib/git/tauri-recheck';
+import type { CitedCode } from '@/shared/contract/git';
+import { call } from '@/shared/lib/atlas-client/call';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import type { RecheckRow } from './recheck';
 import { documentOf, type CitedByDocument } from './review-queue';
 
+/** `cited_code` refuses to read more at once. */
+const DOCUMENTS_MAX = 4_096;
 const NOTHING_CITED: CitedByDocument = new Map();
 
 function citedCodeOf(vaultPath: string, name: string, rows: readonly RecheckRow[], withLines: boolean): GitQuestion<readonly CitedCode[]> {
-  const documents = rows.flatMap((row) => {
+  const documents = rows.slice(0, DOCUMENTS_MAX).flatMap((row) => {
     const document = documentOf(row);
     return document === null ? [] : [{ document, source: row.source ?? null }];
   });
@@ -19,7 +22,9 @@ function citedCodeOf(vaultPath: string, name: string, rows: readonly RecheckRow[
     key: `${name}:${documents.map(({ document, source }) => `${source ?? ''}:${document}`).join('\n')}`,
     async ask() {
       if (documents.length === 0) return { value: [] };
-      return { value: (await gitRecheckCited(vaultPath, documents, withLines)) ?? [] };
+      const reply = await call('cited_code', { vaultPath, documents, withLines });
+      if (reply.kind === 'failed') throw new Error(reply.failure.code);
+      return { value: reply.value };
     },
     isSame: (shown, next) => JSON.stringify(shown) === JSON.stringify(next),
   };

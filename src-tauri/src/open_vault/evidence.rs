@@ -105,7 +105,7 @@ pub(crate) async fn open_vault_evidence_states(
         return Ok(EvidenceReply::HistoryMoving);
     };
     let app = webview.app_handle().clone();
-    run_blocking(move || Ok(evidence(&app.state::<KeptDates>(), &read, &question))).await
+    run_blocking(move || Ok(evidence(&app.state::<Arc<KeptDates>>(), &read, &question))).await
 }
 
 /// Answers when the notes of the folder held at `at` last changed. `look` as above.
@@ -169,7 +169,7 @@ async fn read_git(
     let app = webview.app_handle().clone();
     let reading = async {
         let (root, rows) = taken(folders, webview.label(), at).await?;
-        run_blocking(move || Ok(GitRead::of(&app.state::<KeptDates>(), &root, &rows))).await
+        run_blocking(move || Ok(GitRead::of(&app.state::<Arc<KeptDates>>(), &root, &rows))).await
     };
     let look = Look {
         open_id: at.open_id,
@@ -196,7 +196,7 @@ async fn read_dates(
     let reading = async {
         READS.wait_for_running(webview.label(), look).await;
         let (root, rows) = taken(folders, webview.label(), at).await?;
-        run_blocking(move || Ok(DatesRead::of(&app.state::<KeptDates>(), &root, rows))).await
+        run_blocking(move || Ok(DatesRead::of(&app.state::<Arc<KeptDates>>(), &root, rows))).await
     };
     DATES.read(webview.label(), look, reading).await
 }
@@ -360,9 +360,15 @@ async fn code_changed_marks(
             };
             let app = webview.app_handle().clone();
             let read = Arc::clone(&read);
-            run_blocking(move || Ok(code_changed(&app.state::<KeptDates>(), &read, &sources)))
-                .await
-                .unwrap_or(Err(GitUnknown::Reading))
+            run_blocking(move || {
+                Ok(code_changed(
+                    &app.state::<Arc<KeptDates>>(),
+                    &read,
+                    &sources,
+                ))
+            })
+            .await
+            .unwrap_or(Err(GitUnknown::Reading))
         })
         .await
         .clone();

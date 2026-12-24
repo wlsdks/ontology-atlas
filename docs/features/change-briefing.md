@@ -89,7 +89,7 @@ reads, the same Git walk the map's evidence uses, and the last finished map chec
   changed, with the commits that did it, three and then the rest.
 - On the right: the place in the heap with Previous and Next, and the two answers, each with what it does.
 - Under both: the cited lines as they were when the document was last checked beside what they are now
-  (`git_recheck_cited`, `src-tauri/src/git/recheck/cited.rs`), the most changed place first, changed words
+  (`cited_code`, `src-tauri/src/git/recheck/cited.rs`), the most changed place first, changed words
   marked. A place that is the same, withheld or unread says so in one line; one whose file or lines are gone has
   nothing on the right and says why.
 

@@ -109,7 +109,7 @@ function cutToLines(patch, start, end) {
   return { patch: `@@ -${start},${kept.length - added} +${nowStart ?? now},${kept.length - removed} @@\n${kept.join("\n")}\n`, changed: removed, added: Math.max(0, added - removed) };
 }
 
-/** A stand-in for the app's `git_recheck_cited` (`src-tauri/src/git/recheck/cited.rs`) that follows no renamed file: each cited line range at the document's last commit beside the same lines now. */
+/** A stand-in for the app's `cited_code` (`src-tauri/src/git/recheck/cited.rs`) that follows no renamed file: each cited line range at the document's last commit beside the same lines now. */
 function readCitedCode(root, files, documents) {
   const patches = new Map();
   const patchSince = (commit, file) => {
@@ -190,7 +190,7 @@ function answerFromHistory(history) {
           ...(args.listed ? { standing: { changes, parts: args.listed.map(({ document, source, path }) => ({ document, source, head: history.head, codeHead: history.head, files: [path], isListed: !settled.has(document), changes: placed(document) })) } } : {}),
         };
       }
-      case "git_recheck_cited":
+      case "cited_code":
         return args.documents.flatMap(({ document }) => {
           const cited = history.cited[document];
           return cited ? [args.withLines ? cited : { ...cited, says: null, places: cited.places.map((place) => ({ ...place, patch: null })) }] : [];

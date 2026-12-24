@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
-import type { CitedCode, CitedPlace } from '@/shared/lib/git/tauri-recheck';
+import type { CitedCode, CitedPlace } from '@/shared/contract/git';
 import { cn } from '@/shared/lib/cn';
 import { RowButton } from '@/shared/ui';
 import { pairedLines, type PairedRow, type SideLine } from '../../model/paired-lines';

@@ -384,7 +384,7 @@ const OF_A_STOP: [&str; 3] = ["git_stopped", "git_conflict_lines", "git_conflict
 
 /// Registered `git::` commands with no line above: they write, or send names, times,
 /// subjects and states and no text of a file, or pass on a model's answer to what the page sent.
-const NOT_READ_HERE: [&str; 47] = [
+const NOT_READ_HERE: [&str; 46] = [
     "git_conflict_settle",
     "git_merge_abort",
     "git_merge_abort_ask",
@@ -419,8 +419,6 @@ const NOT_READ_HERE: [&str; 47] = [
     "git_pull",
     "git_push_only",
     "git_recheck_causes",
-    // Its lines come from the reader of `git_recheck_diffs`; `recheck/cited/tests.rs` plants a secret.
-    "git_recheck_cited",
     "git_recheck_commit",
     "git_recheck_marks_hold",
     "git_recheck_recover",

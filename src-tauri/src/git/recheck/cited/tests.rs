@@ -2,13 +2,20 @@ use super::*;
 use crate::git::test_support::Scratch;
 use std::fs;
 
+fn read_of(vault: &str, source: Option<&Path>, with_lines: bool) -> Vec<CitedCode> {
+    let asked = serde_json::json!([{ "document": "capabilities/pay.md", "source": source }]);
+    let read = cited_code(
+        &KeptDates::default(),
+        &GrantedVault::named(vault).unwrap(),
+        serde_json::from_value(asked).unwrap(),
+        with_lines,
+        &Budget::of(std::time::Duration::from_secs(60)),
+    );
+    read.unwrap_or_else(|_| panic!("{vault} was not read"))
+}
+
 fn cited(scratch: &Scratch, vault: &str, with_lines: bool) -> CitedCode {
-    let asked = CitedRequest {
-        document: "capabilities/pay.md".into(),
-        source: None,
-    };
-    let kept = KeptDates::default();
-    let mut read = cited_code(&kept, vault, vec![asked], with_lines).unwrap();
+    let mut read = read_of(vault, None, with_lines);
     assert_eq!(read.len(), 1, "{}", scratch.work.display());
     read.remove(0)
 }
@@ -62,8 +69,8 @@ fn only_the_cited_lines_are_counted_and_shown() {
         panic!("{counted:?}");
     };
     assert_eq!(
-        (place.start, place.end, place.changed, place.added),
-        (3, 5, 1, 0)
+        [place.start, place.end, place.changed, place.added],
+        [3, 5, 1, 0].map(Count::of)
     );
     assert_eq!(place.path_now.as_deref(), Some("src/pay.ts"));
     assert_eq!(place.patch, None);
@@ -100,7 +107,10 @@ fn a_document_checked_later_is_read_at_the_lines_its_cite_moved_to() {
     commit_all(&scratch, "changes a cited line");
     let read = cited(&scratch, &vault, true);
     let place = &read.places[0];
-    assert_eq!((place.start, place.end, place.changed), (5, 7, 1));
+    assert_eq!(
+        [place.start, place.end, place.changed],
+        [5, 7, 1].map(Count::of)
+    );
     assert_eq!(
         place.patch.as_deref(),
         Some("@@ -5,3 +5,3 @@\n three\n four\n-five\n+5\n")
@@ -116,13 +126,13 @@ fn a_moved_file_is_followed_and_a_deleted_one_shows_what_it_held() {
     let place = cited(&scratch, &vault, false).places.remove(0);
     assert_eq!(place.path, "src/pay.ts");
     assert_eq!(place.path_now.as_deref(), Some("core/pay.ts"));
-    assert_eq!((place.changed, place.added), (0, 0));
+    assert_eq!([place.changed, place.added], [Count::of(0); 2]);
 
     scratch.git(&["rm", "-q", "core/pay.ts"]);
     commit_all(&scratch, "removes payments");
     let gone = cited(&scratch, &vault, true).places.remove(0);
     assert_eq!(gone.path_now, None);
-    assert_eq!(gone.changed, 3);
+    assert_eq!(gone.changed, Count::of(3));
     assert!(gone.patch.unwrap().ends_with("-three\n-four\n-five\n"));
 }
 
@@ -165,17 +175,13 @@ fn lines_of_a_connected_code_folder_are_read_there() {
     crate::test_git::connect(Path::new(&vault), &[("shop", &root)]);
     write(&code, "shop/pay.ts", "one\ntwo\nthree\nFOUR\nfive\n");
     commit_all_on(&code, "2026-01-03");
-    let asked = CitedRequest {
-        document: "capabilities/pay.md".into(),
-        source: Some(root.to_string_lossy().into_owned()),
-    };
-    let read = cited_code(&KeptDates::default(), &vault, vec![asked], true).unwrap();
+    let read = read_of(&vault, Some(&root), true);
     let [place] = read[0].places.as_slice() else {
         panic!("{read:?}")
     };
     assert_eq!(
         (place.changed, place.path_now.as_deref()),
-        (1, Some("shop/pay.ts"))
+        (Count::of(1), Some("shop/pay.ts"))
     );
     assert!(place.patch.as_deref().unwrap().contains("+FOUR"));
 }
@@ -190,4 +196,14 @@ fn a_document_that_cites_no_line_has_no_place() {
     );
     commit_all(&scratch, "names no line");
     assert!(cited(&scratch, &vault, false).places.is_empty());
+}
+
+#[test]
+fn an_ask_for_more_documents_than_a_list_holds_is_refused() {
+    let asked = |count: usize| {
+        let document = serde_json::json!({ "document": "a.md", "source": null });
+        serde_json::from_value::<AskedDocuments>(vec![document; count].into())
+    };
+    assert!(asked(MARKS_MAX).is_ok());
+    assert!(asked(MARKS_MAX + 1).is_err());
 }

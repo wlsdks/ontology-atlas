@@ -68,34 +68,6 @@ export interface RecheckDiff {
   cut: boolean;
 }
 
-/** The lines one document gives as its evidence (`src-tauri/src/git/recheck/cited.rs`). */
-export interface CitedCode {
-  /** Vault-relative. */
-  document: string;
-  /** What the document says above its first heading; only with the lines. */
-  says: string | null;
-  /** When the document last changed. */
-  comparedAt: string | null;
-  /** Empty for a document that cites no line. */
-  places: CitedPlace[];
-}
-
-export interface CitedPlace {
-  /** Its name and lines when the document last changed. */
-  path: string;
-  start: number;
-  end: number;
-  /** `null` for a file that is gone. */
-  pathNow: string | null;
-  /** Of those lines, how many are no longer there as they were. */
-  changed: number;
-  /** Lines written between them, in place of none. */
-  added: number;
-  /** The lines and what stands in their place, as one hunk; `null` when not asked for, unchanged or withheld. */
-  patch: string | null;
-  refused: boolean;
-}
-
 export interface RecheckDocumentWrite {
   path: string;
   before: string;
@@ -145,15 +117,6 @@ export async function gitRecheckDiffs(
   maxLines: number,
 ): Promise<RecheckDiff[] | null> {
   return (await invoke<RecheckDiff[]>('git_recheck_diffs', { vaultPath, requests: [...requests], maxLines })) ?? null;
-}
-
-/** The lines each document cites and how many of them changed; `withLines` also reads the lines. */
-export async function gitRecheckCited(
-  vaultPath: string,
-  documents: readonly { document: string; source: string | null }[],
-  withLines: boolean,
-): Promise<CitedCode[] | null> {
-  return (await invoke<CitedCode[]>('git_recheck_cited', { vaultPath, documents: [...documents], withLines })) ?? null;
 }
 
 /**
