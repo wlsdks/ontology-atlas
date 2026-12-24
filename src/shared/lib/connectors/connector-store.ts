@@ -1,22 +1,35 @@
 /**
- * Same shape as `project-source-store.ts`. A malformed file blocks every write: it may be a newer
- * format, and overwriting it would delete someone's connectors. The serializer's refusal of a
- * credential-shaped literal is surfaced, not swallowed.
+ * The servers a person attached, as Rust tells the file (`src-tauri/crates/vault-records/src/connectors.rs`),
+ * and the page's changes of it until the acts of Rust make them. A file that is not told as ready
+ * blocks every write: a newer Atlas may have written it, and overwriting it would delete someone's
+ * connectors. The serializer's refusal of a credential-shaped literal is surfaced, not swallowed.
  */
+import type { Connector, ConnectorsFile, ConnectorVariable } from '@/shared/contract/vault';
+
 import {
   ConnectorSecretLiteralError,
   connectorFingerprint,
   type ConnectorRecord,
-  deserializeConnectorState,
+  type ConnectorValueEntry,
   serializeConnectorState,
 } from './connector-record';
 import { retryOnceIfChanged } from '../vault-folder/checked-save';
 import { ChangedOnDiskError } from '../vault-folder/native-vault/changed-on-disk';
 import { openSharedSidecarFile, type SidecarFile } from '../vault-folder/sidecar-file';
+import { toldRecord, type Untold } from '../vault-folder/told-record';
 import { VAULT_SIDECAR_DIR } from '../vault-folder/vault-sidecar';
 
 export const CONNECTORS_VAULT_FILE = 'connectors.json';
 export const CONNECTORS_RELATIVE_PATH = `${VAULT_SIDECAR_DIR}/${CONNECTORS_VAULT_FILE}`;
+
+type ToldConnectors = ConnectorsFile | Untold;
+type UntoldCode = Untold['code'];
+
+/** The file in the open folder: `told` is what it says, and `file` its bytes, which only a write compares. */
+export interface ConnectorsMedium {
+  told(): Promise<ToldConnectors>;
+  file: SidecarFile;
+}
 
 export type ConnectorReadResult =
   | {
@@ -24,8 +37,9 @@ export type ConnectorReadResult =
       connectors: ConnectorRecord[];
       secretLiteralKeys: string[];
     }
-  | { status: 'missing'; connectors: []; secretLiteralKeys: [] }
-  | { status: 'malformed' | 'unavailable'; connectors: []; secretLiteralKeys: [] };
+  | { status: 'missing' | 'malformed' | 'newer'; connectors: []; secretLiteralKeys: [] }
+  /** Not known what the file holds; `code` has the sentence that says why. */
+  | { status: 'unavailable'; code: UntoldCode; connectors: []; secretLiteralKeys: [] };
 
 export type ConnectorWriteResult =
   | { status: 'saved'; connectors: ConnectorRecord[] }
@@ -36,9 +50,10 @@ export type ConnectorWriteResult =
       keys: string[];
     }
   | {
-      status: 'blocked_malformed' | 'blocked_unavailable' | 'write_failed' | 'conflict' | 'cancelled';
+      status: 'blocked_malformed' | 'blocked_newer' | 'write_failed' | 'conflict' | 'cancelled';
       connectors: ConnectorRecord[];
-    };
+    }
+  | { status: 'blocked_unavailable'; code: UntoldCode; connectors: ConnectorRecord[] };
 
 export interface ConnectorStore {
   read(): Promise<ConnectorReadResult>;
@@ -52,7 +67,63 @@ export interface ConnectorStore {
     isCurrent: () => boolean): Promise<ConnectorWriteResult>;
 }
 
-export function createConnectorStore(medium: SidecarFile): ConnectorStore {
+const emptyRead = (): { connectors: []; secretLiteralKeys: [] } => ({ connectors: [], secretLiteralKeys: [] });
+
+function entryOf({ name, secretRef, value, hasPlainSecret }: ConnectorVariable): ConnectorValueEntry {
+  return {
+    name,
+    ...(secretRef === null ? {} : { secretRef }),
+    ...(value === null ? {} : { value }),
+    ...(hasPlainSecret ? { secretLiteral: true } : {}),
+  };
+}
+
+function recordOf({ command, url, origin, env, headers, ...told }: Connector): ConnectorRecord {
+  return {
+    ...told,
+    ...(command === null ? {} : { command }),
+    ...(url === null ? {} : { url }),
+    ...(origin === null ? {} : { origin }),
+    env: env.map(entryOf),
+    headers: headers.map(entryOf),
+  };
+}
+
+function readResultOf(told: ToldConnectors): ConnectorReadResult {
+  switch (told.kind) {
+    case 'ready':
+      return {
+        status: 'ok',
+        connectors: told.connectors.map(recordOf),
+        secretLiteralKeys: told.connectors.flatMap(({ name, env, headers }) =>
+          [...env, ...headers].filter((entry) => entry.hasPlainSecret).map((entry) => `${name}.${entry.name}`)),
+      };
+    case 'absent':
+      return { status: 'missing', ...emptyRead() };
+    case 'newer':
+      return { status: 'newer', ...emptyRead() };
+    case 'damaged':
+      return { status: 'malformed', ...emptyRead() };
+    default:
+      return { status: 'unavailable', code: told.code, ...emptyRead() };
+  }
+}
+
+/** Why a file that was read so is not written, or `null` when it may be. */
+function blocked(read: ConnectorReadResult): ConnectorWriteResult | null {
+  switch (read.status) {
+    case 'malformed':
+      return { status: 'blocked_malformed', connectors: [] };
+    case 'newer':
+      return { status: 'blocked_newer', connectors: [] };
+    case 'unavailable':
+      return { status: 'blocked_unavailable', code: read.code, connectors: [] };
+    default:
+      return null;
+  }
+}
+
+export function createConnectorStore({ told, file }: ConnectorsMedium): ConnectorStore {
   let queue: Promise<unknown> = Promise.resolve();
   const enqueue = <T,>(job: () => Promise<T>): Promise<T> => {
     // The next job runs after this one settles either way; its caller holds its failure.
@@ -61,33 +132,24 @@ export function createConnectorStore(medium: SidecarFile): ConnectorStore {
     return run;
   };
 
-  const readCurrent = async (): Promise<ConnectorReadResult> => {
-    let text: string | null;
+  const readCurrent = async (): Promise<ConnectorReadResult> => readResultOf(await told());
+
+  /** The bytes first: a write replaces only them, so one made from what was told later meets a change between the two. */
+  const readForChange = async (): Promise<ConnectorReadResult> => {
     try {
-      text = await medium.read();
+      await file.read();
     } catch {
-      return { status: 'unavailable', connectors: [], secretLiteralKeys: [] };
+      return { status: 'unavailable', code: 'vault-record-unreadable', ...emptyRead() };
     }
-    if (text === null) return { status: 'missing', connectors: [], secretLiteralKeys: [] };
-    const parsed = deserializeConnectorState(text);
-    if (parsed.malformed) return { status: 'malformed', connectors: [], secretLiteralKeys: [] };
-    return {
-      status: 'ok',
-      connectors: parsed.connectors,
-      secretLiteralKeys: parsed.secretLiteralKeys,
-    };
+    return readCurrent();
   };
 
   const commit = async (
     current: ConnectorReadResult,
     connectors: ConnectorRecord[],
   ): Promise<ConnectorWriteResult> => {
-    if (current.status === 'malformed') {
-      return { status: 'blocked_malformed', connectors: [] };
-    }
-    if (current.status === 'unavailable') {
-      return { status: 'blocked_unavailable', connectors: [] };
-    }
+    const block = blocked(current);
+    if (block) return block;
     let text: string;
     try {
       text = serializeConnectorState({ connectors });
@@ -102,7 +164,7 @@ export function createConnectorStore(medium: SidecarFile): ConnectorStore {
       throw error;
     }
     try {
-      await medium.write(text);
+      await file.write(text);
     } catch (error) {
       if (error instanceof ChangedOnDiskError) throw error;
       return { status: 'write_failed', connectors: current.connectors };
@@ -128,7 +190,7 @@ export function createConnectorStore(medium: SidecarFile): ConnectorStore {
     change: (current: ConnectorRecord[]) => ConnectorRecord[],
   ): Promise<ConnectorWriteResult> =>
     enqueueChange(async () => {
-      const current = await readCurrent();
+      const current = await readForChange();
       return commit(current, change(current.connectors));
     });
 
@@ -136,11 +198,10 @@ export function createConnectorStore(medium: SidecarFile): ConnectorStore {
     read: () => enqueue(readCurrent),
     guardSetup: (record, expected, activate, isCurrent) => enqueueChange(async () => {
       if (!isCurrent()) return { status: 'cancelled', connectors: [] };
-      const current = await readCurrent();
+      const current = await readForChange();
       if (!isCurrent()) return { status: 'cancelled', connectors: current.connectors };
-      if (current.status === 'malformed' || current.status === 'unavailable') {
-        return { status: current.status === 'malformed' ? 'blocked_malformed' : 'blocked_unavailable', connectors: [] };
-      }
+      const block = blocked(current);
+      if (block) return block;
       const matching = current.connectors.filter((c) => c.id === record.id);
       const row = matching[0];
       const collision = current.connectors.some((c) => c.id !== record.id && c.name.trim() === record.name.trim());
@@ -169,13 +230,12 @@ export function createConnectorStore(medium: SidecarFile): ConnectorStore {
   };
 }
 
-/**
- * The store backed by the vault folder itself — the one both surfaces use, because both hold the
- * same directory handle. A missing file is an empty starting state; any other read failure stays a
- * failure, so an unreadable file is never overwritten as though it had vanished.
- */
+/** The store of the open folder's own file. */
 export function createVaultFileConnectorStore(
   handle: FileSystemDirectoryHandle,
 ): ConnectorStore {
-  return createConnectorStore(openSharedSidecarFile(handle, CONNECTORS_VAULT_FILE));
+  return createConnectorStore({
+    told: () => toldRecord('vault_connectors', handle),
+    file: openSharedSidecarFile(handle, CONNECTORS_VAULT_FILE),
+  });
 }

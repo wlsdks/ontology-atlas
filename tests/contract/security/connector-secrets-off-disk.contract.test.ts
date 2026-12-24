@@ -7,8 +7,9 @@ import {
   type ConnectorRecord,
   serializeConnectorState,
 } from '@/shared/lib/connectors/connector-record';
-import { CONNECTORS_RELATIVE_PATH } from '@/shared/lib/connectors/connector-store';
-import { createMemoryConnectorStore } from '@/shared/lib/connectors/connector-store.fixture';
+import { CONNECTORS_RELATIVE_PATH, createConnectorStore } from '@/shared/lib/connectors/connector-store';
+
+import { connectorsText } from '../../helpers/fake-connectors-vault';
 
 /**
  * A connector's environment is where its API token goes, and `connectors.json` lives inside the
@@ -77,7 +78,7 @@ describe('a connector secret never reaches the vault folder', () => {
   });
 
   it('surfaces the refusal through the store rather than swallowing it', async () => {
-    const store = createMemoryConnectorStore();
+    const store = createConnectorStore(connectorsText(() => null, () => {}));
     const result = await store.save([
       connector({ env: [{ name: 'NOTION_TOKEN', value: 'ntn_live_value' }] }),
     ]);

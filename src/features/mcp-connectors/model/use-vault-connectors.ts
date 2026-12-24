@@ -14,11 +14,12 @@ import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/ta
 /** The file is the source of truth: each change re-reads before writing (`connector-store.ts`) and the write result updates the screen, since an optimistic copy could disagree with a folder edited elsewhere. Keychain tokens and agent spawning stay app-only. */
 export interface VaultConnectorsState {
   /**
-   * `malformed` means the file exists and is not ours, which blocks writing, so the screen must
-   * say so rather than show an empty list.
+   * `unavailable` is no open folder. `malformed`, `newer` and `unreadable` block writing, so the
+   * screen must say so rather than show an empty list; `unreadableCode` has the last one's sentence.
    */
+  status: 'loading' | 'unavailable' | Loaded['status'];
+  unreadableCode: string | null;
   setup: ConnectorSetup | null;
-  status: 'loading' | 'ready' | 'malformed' | 'unavailable';
   connectors: ConnectorRecord[];
   /** `<connector>.<variable>` for each plaintext credential the file still holds. */
   secretLiteralKeys: string[];
@@ -45,20 +46,33 @@ const NO_IDS: ReadonlySet<string> = new Set();
 
 interface Loaded {
   store: ConnectorStore;
-  status: 'ready' | 'malformed' | 'unavailable';
+  status: 'ready' | 'malformed' | 'newer' | 'unreadable';
+  unreadableCode: string | null;
   connectors: ConnectorRecord[];
   secretLiteralKeys: string[];
+}
+
+/** What a read, or a write that read first, says of the file. */
+function standingOf(result: ConnectorReadResult | ConnectorWriteResult): Pick<Loaded, 'status' | 'unreadableCode'> {
+  switch (result.status) {
+    case 'malformed':
+    case 'blocked_malformed':
+      return { status: 'malformed', unreadableCode: null };
+    case 'newer':
+    case 'blocked_newer':
+      return { status: 'newer', unreadableCode: null };
+    case 'unavailable':
+    case 'blocked_unavailable':
+      return { status: 'unreadable', unreadableCode: result.code };
+    default:
+      return { status: 'ready', unreadableCode: null };
+  }
 }
 
 function toLoaded(store: ConnectorStore, result: ConnectorReadResult): Loaded {
   return {
     store,
-    status:
-      result.status === 'malformed'
-        ? 'malformed'
-        : result.status === 'unavailable'
-          ? 'unavailable'
-          : 'ready',
+    ...standingOf(result),
     connectors: [...result.connectors],
     secretLiteralKeys: [...result.secretLiteralKeys],
   };
@@ -120,12 +134,7 @@ export function useVaultConnectors(
       // true.
       setLoaded((previous) => ({
         store,
-        status:
-          result.status === 'blocked_malformed'
-            ? 'malformed'
-            : result.status === 'blocked_unavailable'
-              ? 'unavailable'
-              : 'ready',
+        ...standingOf(result),
         connectors: [...result.connectors],
         secretLiteralKeys: previous?.store === store ? previous.secretLiteralKeys : [],
       }));
@@ -168,6 +177,7 @@ export function useVaultConnectors(
   return {
     setup,
     status: store ? (current?.status ?? 'loading') : 'unavailable',
+    unreadableCode: current?.unreadableCode ?? null,
     connectors,
     secretLiteralKeys: current?.secretLiteralKeys ?? NO_KEYS,
     vaultRoot,

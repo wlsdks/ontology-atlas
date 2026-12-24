@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -6,7 +8,6 @@ import {
   type ConnectorRecord,
   connectorFingerprint,
   connectorProblems,
-  deserializeConnectorState,
   looksLikeSecretKey,
   serializeConnectorState,
 } from './connector-record';
@@ -76,18 +77,6 @@ describe("what this Mac's allowance covers", () => {
 });
 
 describe('connector record', () => {
-  it('reads no stored connector whose transport an ACP session does not carry', () => {
-    // SSE is deprecated and neither measured adapter accepts it. Keeping one would let
-    // somebody switch on a connector whose tools never appear.
-    const row = (id: string, transport: string) => ({
-      id, name: id, transport, url: 'https://mcp.example/mcp', args: [], env: [], headers: [], enabled: true,
-    });
-    const parsed = deserializeConnectorState(
-      JSON.stringify({ version: 1, connectors: [row('old', 'sse'), row('current', 'http')] }),
-    );
-    expect(parsed.connectors.map((connector) => connector.id)).toEqual(['current']);
-  });
-
   it('refuses to serialize a credential-shaped literal', () => {
     // The whole reason the file can live in the vault folder. The refusal sits in the
     // serializer because that is the only place records become bytes.
@@ -125,72 +114,11 @@ describe('connector record', () => {
     expect(text).toContain('2022-06-28');
   });
 
-  it('names the credential shapes it refuses and the ones it lets through', () => {
-    for (const name of [
-      'NOTION_TOKEN',
-      'GITHUB_API_KEY',
-      'OPENAI_KEY',
-      'Authorization',
-      'MY_SECRET',
-      'DB_PASSWORD',
-      'x-api-key',
-    ]) {
-      expect(looksLikeSecretKey(name), name).toBe(true);
-    }
-    for (const name of ['NOTION_VERSION', 'Content-Type', 'LOG_LEVEL', 'HOME']) {
-      expect(looksLikeSecretKey(name), name).toBe(false);
-    }
-  });
-
-  it('does not carry a hand-written plaintext token into memory', () => {
-    // Somebody pastes a token into the file. Reading it back must not put the value into the
-    // program, and the screen still has to be able to say which variable it was.
-    const parsed = deserializeConnectorState(
-      JSON.stringify({
-        version: 1,
-        connectors: [
-          {
-            id: 'c1',
-            name: 'notion',
-            transport: 'stdio',
-            command: '/usr/bin/npx',
-            args: [],
-            env: [{ name: 'NOTION_TOKEN', value: 'ntn_live_value' }],
-            headers: [],
-            enabled: true,
-          },
-        ],
-      }),
-    );
-    expect(parsed.secretLiteralKeys).toEqual(['notion.NOTION_TOKEN']);
-    expect(parsed.connectors[0]?.env[0]).toEqual({ name: 'NOTION_TOKEN', secretLiteral: true });
-    expect(JSON.stringify(parsed)).not.toContain('ntn_live_value');
-    // …and the next save writes the entry without the literal, so the file gets cleaner.
-    expect(serializeConnectorState({ connectors: parsed.connectors })).not.toContain(
-      'ntn_live_value',
-    );
-  });
-
-  it('treats a missing enabled flag as off', () => {
-    // Default off is a promise. A connector that switches itself on because a field went
-    // missing is the one behaviour that promise cannot survive.
-    const parsed = deserializeConnectorState(
-      JSON.stringify({
-        version: 1,
-        connectors: [
-          { id: 'c1', name: 'n', transport: 'http', url: 'https://x.test/mcp', env: [], headers: [] },
-        ],
-      }),
-    );
-    expect(parsed.connectors[0]?.enabled).toBe(false);
-  });
-
-  it('reports a file that is not ours as malformed rather than empty', () => {
-    expect(deserializeConnectorState('nonsense').malformed).toBe(true);
-    expect(deserializeConnectorState('[]').malformed).toBe(true);
-    expect(deserializeConnectorState(JSON.stringify({ version: 99, connectors: [] })).malformed).toBe(
-      true,
-    );
+  it('takes the same names for a credential as Rust does when it reads the file', () => {
+    // `src-tauri/crates/vault-records/src/connectors_tests.rs` holds its rule to the same list.
+    const { credentialNames } = JSON.parse(readFileSync('src-tauri/crates/vault-records/src/fixtures/connectors-as-the-page-read-them.json', 'utf8')) as { credentialNames: [string, boolean][] };
+    expect(credentialNames.length).toBeGreaterThan(30);
+    for (const [name, isOne] of credentialNames) expect(looksLikeSecretKey(name), name).toBe(isOne);
   });
 
   it('flags a bare command, because the agent it is spawned from has no PATH', () => {

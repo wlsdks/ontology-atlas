@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { connectorsText } from '@/tests/helpers/fake-connectors-vault';
 import { connectorProblems, serializeConnectorState, type ConnectorRecord } from './connector-record';
 import { createConnectorStore } from './connector-store';
 import { createConnectorSetup, type SetupInspection } from './connector-setup';
@@ -15,7 +16,7 @@ function fixture(rows: ConnectorRecord[] = [], write?: (text: string) => Promise
   let text: string | null = rows.length ? serializeConnectorState({ connectors: rows }) : null;
   let live = true;
   const writes: string[] = [];
-  const store = createConnectorStore({ read: async () => text, write: async (next) => { writes.push(next); await write?.(next); text = next; } });
+  const store = createConnectorStore(connectorsText(() => text, async (next) => { writes.push(next); await write?.(next); text = next; }));
   const approve = vi.fn(() => true);
   const setup = createConnectorSetup(store, { leaseIdentity: identity, current: () => live, approved: () => false, approve });
   return { store, setup, approve, writes, current: () => live, cancel: () => { live = false; },

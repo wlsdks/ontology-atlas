@@ -12,7 +12,7 @@ export type RecordFetch = {
  * Not known what the file holds, which is no vault without the file. `gone`: the whole folder is not there.
  * `code` is the failure's own, whose sentence says why.
  */
-type Untold = { kind: 'gone'; code: UntoldCode } | { kind: 'unreadable'; code: UntoldCode };
+export type Untold = { kind: 'gone'; code: UntoldCode } | { kind: 'unreadable'; code: UntoldCode };
 type UntoldCode = VaultOperations[RecordFetch]['code'] | SharedCode;
 
 /** One file of the open folder as Rust tells it. Never rejects; a folder without a path has no file. */

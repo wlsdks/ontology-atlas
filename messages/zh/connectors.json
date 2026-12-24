@@ -53,6 +53,8 @@
   "waitingFromKeychain": "来自钥匙串的 {name}",
   "allowHere": "在这台电脑上允许",
   "malformed": "无法读取 {path}，因此这里的内容都无法保存。请打开该文件修复或删除。",
+  "newer": "{path} 由较新的 Atlas 写入。此 Atlas 无法读取，因此保留文件原样。更新 Atlas 后即可查看和修改 MCP 服务器。",
+  "unreadable": "无法读取 {path}，因此无法显示此文件夹的 MCP 服务器。",
   "plaintext": "{path} 以明文保存了令牌（{keys}）。请在下方输入，将其移入本机钥匙串；下次保存会清除明文。",
   "foundNone": "此应用能读取的位置都没有注册 MCP 服务器。",
   "sourceLabel": "位于",
@@ -81,6 +83,7 @@
   "addFailReason": {
     "noFolder": "没有打开文件夹",
     "malformed": "无法读取该文件夹中的 MCP 服务器配置文件",
+    "newer": "该文件夹中的 MCP 服务器配置文件由较新的 Atlas 写入，因此此 Atlas 保留原样",
     "writeFailed": "文件夹拒绝了写入",
     "secret": "令牌将以明文写入"
   },
