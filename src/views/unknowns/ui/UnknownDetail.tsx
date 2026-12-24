@@ -14,9 +14,8 @@ import { answerDiff } from '../lib/answer-diff';
 import type { AnswerSubject } from '../lib/answer-request';
 import { labelOf, type ConceptLabel } from '../model/concept-labels';
 import { figureOf, unknownKey } from '../model/unknown-figures';
-import { FigureMark } from './state-marks';
+import { FIGURE_LABEL, FigureMark } from './state-marks';
 
-const FIGURE_LABEL = { unread: 'figureUnread', needsRun: 'figureNeedsRun', forYou: 'figureForYou' } as const;
 /** A concept's other lines shown beside the selected one; the rest stay in the list. */
 const SIBLINGS_SHOWN = 3;
 
@@ -115,7 +114,7 @@ export function UnknownDetail({
   const tDetail = useTranslations('fullDetail.handoff');
   const concept = labelOf(labels, row.slug);
   const domain = domainOf(row.slug);
-  const figure = figureOf(row.state);
+  const figure = figureOf(row.state, reserved);
   const raised = row.state === 'raised';
   const reservedQuestion = reserved && row.state === 'question';
   // Words typed before the document was set aside stay readable where they were typed, and go nowhere.
@@ -227,7 +226,7 @@ export function UnknownDetail({
                   onClick={() => onSelectSibling(sibling)}
                   className="grid w-full min-w-0 grid-cols-[14px_minmax(0,1fr)] gap-2 rounded-chip py-1.5 pr-2 text-left hover:bg-[color:var(--color-overlay-1)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]"
                 >
-                  <FigureMark figure={figureOf(sibling.state)} size={12} className="mt-1" />
+                  <FigureMark figure={figureOf(sibling.state, reserved)} size={12} className="mt-1" />
                   <span className="line-clamp-1 break-all text-body leading-body text-[color:var(--color-text-secondary)]">
                     {sibling.statement.trim() ? <AuthoredText text={sibling.statement} codeClassName="font-mono text-label text-[color:var(--color-text-secondary)]" /> : t('raised')}
                   </span>
