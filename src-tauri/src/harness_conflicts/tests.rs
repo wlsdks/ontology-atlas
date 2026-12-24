@@ -92,7 +92,7 @@ fn a_repository_nobody_granted_is_not_read() {
 #[test]
 fn a_repository_that_names_another_top_is_not_read() {
     let fixture = Fixture::new();
-    let _scope = EnforcedScope::granting(&[fixture.folder.to_path_buf()]);
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&*fixture.folder));
     assert!(fixture.opened().is_some());
     let parent = fixture.folder.to_str().expect("path");
     fixture.git("repo", &["config", "core.worktree", parent]);
