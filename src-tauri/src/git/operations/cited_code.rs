@@ -66,11 +66,16 @@ impl Fetches<CitedCode> for Reads {
             .vault_path
             .granted()
             .map_err(|refused| Halt::Refused(CitedCodeFailure::Vault(refused)))?;
-        cited::cited_code(&self.kept, &vault, input.documents, input.with_lines, budget).map_err(
-            |halt| match halt {
-                Halt::Late => Halt::Late,
-                Halt::Refused(Unread) => Halt::Refused(CitedCodeFailure::Unreadable),
-            },
+        cited::cited_code(
+            &self.kept,
+            &vault,
+            input.documents,
+            input.with_lines,
+            budget,
         )
+        .map_err(|halt| match halt {
+            Halt::Late => Halt::Late,
+            Halt::Refused(Unread) => Halt::Refused(CitedCodeFailure::Unreadable),
+        })
     }
 }
