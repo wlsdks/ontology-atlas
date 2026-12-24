@@ -1,17 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HOLDS, withWriteRule, writeRule } from '@/tests/helpers/write-rule-stand-in';
+import { edit, session, type SessionSetting } from '@/tests/helpers/permission-ask-session';
+import { HOLDS, writeRule } from '@/tests/helpers/write-rule-stand-in';
 
 import type { AcpEvent } from '../conversation/acp-events';
-import { edit, session, type SessionSetting } from '@/tests/helpers/permission-ask-session';
-
 import { askPermission, type PermissionAskSession } from './ask-permission';
 import type { OrganizationWriteJudge } from './organization-write-judge';
 import type { AcpPermissionRequest } from './permission-request';
 
 const undo = vi.hoisted(() => ({ ready: true }));
 vi.mock('@/shared/lib/agent-undo', () => ({ isUndoReady: () => undo.ready }));
-vi.mock('@/shared/lib/atlas-client/call', async (importOriginal) => withWriteRule(await importOriginal()));
+vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@tauri-apps/api/core')>(),
+  invoke: (await import('@/tests/helpers/write-rule-stand-in')).invokeWriteRule,
+}));
 
 beforeEach(() => {
   undo.ready = true;

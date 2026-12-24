@@ -1,11 +1,11 @@
 import type { HostedVerdict, VaultAgentWriteInput } from '@/shared/contract/vault';
-import type * as Client from '@/shared/lib/atlas-client/call';
+
+import { invokeOf, type OperationFakes } from './fake-operations';
 
 /**
  * Answers `vault_agent_write` where no app runs. It lets through what a screen's test sends as an
  * ordinary write and decides nothing else: which requests the rule holds is tested in Rust
  * (`src-tauri/crates/agent-writes`), so a test about a held one says so with `writeRule.answer`.
- * It takes nothing from outside itself, so a browser spec can hand it to the page as source.
  */
 export function letsOrdinaryWritesThrough(asked: VaultAgentWriteInput): HostedVerdict {
   const prefix = `mcp__${asked.atlasServer}__`;
@@ -34,16 +34,13 @@ export const writeRule = {
   },
 };
 
-/** The page's client with this one query answered here: `vi.mock(path, async (original) => withWriteRule(await original()))`. */
-export function withWriteRule(client: typeof Client): typeof Client {
-  const call = async (name: string, input: unknown) => {
-    if (name !== 'vault_agent_write') return (client.call as (name: string, input: unknown) => unknown)(name, input);
-    const asked = input as VaultAgentWriteInput;
+/** The query as Rust answers it, for `invokeOf` or `fakeOperations`. */
+export const writeRuleFakes: OperationFakes = {
+  vault_agent_write: async (asked) => {
     writeRule.asked.push(asked);
-    const value = await writeRule.answer(asked);
-    return value === null
-      ? { kind: 'failed', failure: { code: 'vault-root-not-granted', class: 'not-allowed', retry: { kind: 'never' } } }
-      : { kind: 'ok', value };
-  };
-  return { ...client, call: call as typeof client.call };
-}
+    return (await writeRule.answer(asked)) ?? { refused: { code: 'vault-root-not-granted', class: 'not-allowed', retry: { kind: 'never' } } };
+  },
+};
+
+/** The app's bridge where a test asks nothing else: `vi.mock('@tauri-apps/api/core', async (original) => ({ ...await original(), invoke: invokeWriteRule }))`. */
+export const invokeWriteRule = invokeOf(writeRuleFakes);

@@ -347,7 +347,7 @@ fn two_writes(window: &str, answers: &'static [Asking]) -> (usize, Vec<Value>) {
         vendor_deps(provider.address),
         std::sync::Arc::new(|event: &Value| {
             let at = usize::try_from(event["question"].as_u64()?).ok()? - 1;
-            answers.get(at).or(answers.last()).copied()
+            answers.get(at).or_else(|| answers.last()).copied()
         }),
     );
     assert_eq!(run.ends_with()["kind"], "done");

@@ -30,6 +30,11 @@ const toolUpdate = (sessionUpdate: 'tool_call' | 'tool_call_update', fields: Rec
   jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's-1', update: { sessionUpdate, toolCallId: 'w-1', ...fields } },
 });
 
+vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@tauri-apps/api/core')>(),
+  invoke: (await import('@/tests/helpers/write-rule-stand-in')).invokeWriteRule,
+}));
+
 describe('chat panel: draws only what happened', () => {
   const inFolderEdit = (id: number) => ({
     jsonrpc: '2.0', id, method: 'session/request_permission',

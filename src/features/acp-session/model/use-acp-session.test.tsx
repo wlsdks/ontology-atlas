@@ -180,8 +180,10 @@ vi.mock('@/shared/lib/agent-undo', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/shared/lib/agent-undo')>(),
   isUndoReady: () => undo.ready,
 }));
-vi.mock('@/shared/lib/atlas-client/call', async (importOriginal) =>
-  (await import('@/tests/helpers/write-rule-stand-in')).withWriteRule(await importOriginal()));
+vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@tauri-apps/api/core')>(),
+  invoke: (await import('@/tests/helpers/write-rule-stand-in')).invokeWriteRule,
+}));
 beforeEach(() => writeRule.reset());
 
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';

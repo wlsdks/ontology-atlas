@@ -9,8 +9,10 @@ import { askPermission } from '@/features/acp-session/model/permissions/ask-perm
 import { edit, session } from '@/tests/helpers/permission-ask-session';
 
 vi.mock('@/shared/lib/agent-undo', () => ({ isUndoReady: () => true }));
-vi.mock('@/shared/lib/atlas-client/call', async (importOriginal) =>
-  (await import('@/tests/helpers/write-rule-stand-in')).withWriteRule(await importOriginal()));
+vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@tauri-apps/api/core')>(),
+  invoke: (await import('@/tests/helpers/write-rule-stand-in')).invokeWriteRule,
+}));
 
 /**
  * **The app answers with the one option that ends when the tool call ends.**
