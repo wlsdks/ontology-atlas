@@ -414,6 +414,18 @@
     "listTitle": "その場しのぎが多い場所",
     "listTitleEqual": "その場しのぎがある場所",
     "rowGrowth": "8週間で +{count, number}",
+    "morePlaces": "{count, plural, other {ほか#か所}}",
+    "rowFix": {
+      "working": "修正中",
+      "checking": "修正を確認中",
+      "waitingMerge": "修正済み、未マージ",
+      "merged": "修正をマージ済み",
+      "notCounted": "修正は数えません",
+      "notCountedYet": "修正はまだ数えません",
+      "stopped": "修正の途中で停止",
+      "notStarted": "修正を開始できず",
+      "worktreeGone": "修正のワークツリーなし"
+    },
     "offMapRow": "地図の外：{folder}",
     "offMapHint": "このフォルダーを受け持つ概念がないため、このコードがしてはいけないことを書いた場所がありません。",
     "putOnMap": "このフォルダーを地図に載せる",

@@ -205,6 +205,21 @@ test("a check pressed again is judged by its own run, never by the end of the on
   expect(fake.prompts.map(({ cwd }) => cwd), "one press is one paid run").toEqual([WORKTREE, BASE, BASE]);
 });
 
+test("the list says which place is being fixed, and then that its fix is not merged yet", async ({ page }) => {
+  const { placeId } = await openOnPlace(page, HELD, undefined, { holdsFixTurn: true });
+  const mark = row(page, placeId).getByTestId("workarounds-row-fix");
+  await expect(mark).toHaveCount(0);
+  await page.getByTestId("workarounds-fix-press").click();
+  await expect(mark).toHaveText("Being fixed", { timeout: 20_000 });
+  // Whatever place the person looks at next, the list still says where an agent is at work.
+  await page.getByTestId("workarounds-row").first().click();
+  await expect(page.getByTestId("workarounds-inspector-count")).toHaveText("37");
+  await expect(mark).toHaveText("Being fixed");
+  await endFixTurn(page);
+  await expect(mark).toHaveText("Fixed, not merged yet", { timeout: 20_000 });
+  await expect(page.getByTestId("workarounds-row-fix")).toHaveCount(1);
+});
+
 test("a check that ended offers no conversation, since its folder went with it", async ({ page }) => {
   const { placeId } = await openOnPlace(page, HELD, undefined, { silentChecks: 1 });
   // A fix of an earlier app session: Git lists it, and no conversation of it is held.

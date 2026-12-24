@@ -414,6 +414,18 @@
     "listTitle": "우회 코드가 가장 많은 곳",
     "listTitleEqual": "우회 코드가 있는 곳",
     "rowGrowth": "8주 동안 +{count, number}",
+    "morePlaces": "{count, plural, other {그 밖에 #곳}}",
+    "rowFix": {
+      "working": "고치는 중",
+      "checking": "고침 확인 중",
+      "waitingMerge": "고침, 아직 머지 안 됨",
+      "merged": "고침 머지됨",
+      "notCounted": "고침 세지 않음",
+      "notCountedYet": "고침 아직 세지 않음",
+      "stopped": "고치다가 멈춤",
+      "notStarted": "고침 시작 못 함",
+      "worktreeGone": "고침의 워크트리 없음"
+    },
     "offMapRow": "지도 밖: {folder}",
     "offMapHint": "이 폴더를 맡은 개념이 없어서, 이 코드가 하지 말아야 할 일을 적어 둔 곳이 없어요.",
     "putOnMap": "이 폴더를 지도에 올리기",

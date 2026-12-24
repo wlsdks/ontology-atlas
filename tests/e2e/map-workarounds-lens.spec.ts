@@ -105,6 +105,18 @@ test("the lens, entered from Hex, ranks the same five on the canvas and in the l
   await expect(rows).toHaveCount(5);
   expect(await rows.evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-place")))).toEqual(ranked.map((entry) => entry.id));
 
+  // The list says that one more place is counted, and a press shows it with no number.
+  await page.getByRole("button", { name: "1 more place" }).click();
+  await expect(rows).toHaveCount(6);
+  const sixth = report.places.find((entry) => entry.rank === null)!;
+  await expect(rows.last()).toHaveAttribute("data-place", sixth.id);
+  await rows.last().click();
+  await expect(page.getByTestId("workarounds-inspector-count")).toHaveText(String(sixth.count));
+  await rows.last().click();
+  await expect(page.getByTestId("workarounds-inspector")).toHaveCount(0);
+  await page.getByTestId("workarounds-more").click();
+  await expect(rows).toHaveCount(5);
+
   // The canvas numbers the mapped four of the five as the list does.
   const mapped = ranked.filter((entry) => entry.conceptId !== null);
   await expect
