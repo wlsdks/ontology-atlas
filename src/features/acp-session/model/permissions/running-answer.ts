@@ -18,6 +18,8 @@ export interface PermissionShape {
   locality: PermissionLocality;
   /** A command that names no file: where it reaches is in the command, not in a path. */
   command: boolean;
+  /** A change that names no file anywhere, so where it reaches is unknown rather than outside. */
+  unstatedFiles: boolean;
 }
 
 export function permissionShapeOf(request: AcpPermissionRequest, vaultPath: string | null): PermissionShape {
@@ -30,7 +32,11 @@ export function permissionShapeOf(request: AcpPermissionRequest, vaultPath: stri
   const statedOnly = !request.filePath && targetPaths.length > 0;
   const locality = widestPermissionLocality(vaultPath, targetPaths);
   const command = intent === 'execute' && targetPaths.length === 0;
-  return { intent, serverConsent, targetPaths, statedOnly, locality, command };
+  const unstatedFiles = (intent === 'edit' || intent === 'delete')
+    && targetPaths.length === 0
+    && !request.mayNameFiles
+    && Object.keys(request.rawInput).length === 0;
+  return { intent, serverConsent, targetPaths, statedOnly, locality, command, unstatedFiles };
 }
 
 const OPEN_THERE: ChatWaitAnswer = { kind: 'openThere' };

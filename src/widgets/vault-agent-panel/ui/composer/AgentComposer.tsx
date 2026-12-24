@@ -4,8 +4,7 @@ import { useTranslations } from 'use-intl';
 
 import { elapsedParts } from '@/shared/lib/agent-activity/elapsed';
 import { COMPOSER_MIN_ROWS } from '@/shared/lib/agent-chat/composer-growth';
-import { workingShimmer } from '@/shared/lib/agent-chat/working-ink';
-import { cn } from '@/shared/lib/cn';
+import { WorkingText } from '@/shared/ui/agent-dock/working-text';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { Chip, Textarea } from '@/shared/ui';
 import { CHAT_COMPOSER_CARD_CLASS, CHAT_SEND_BUTTON_CLASS } from '@/shared/ui/agent-dock/chat-composer-card';
@@ -104,7 +103,7 @@ export function AgentComposer({
       </div>
       <div data-testid="vault-agent-footer" className="mt-2 flex min-w-0 items-center gap-1">
         {typeof seat === 'string' ? (
-          <span data-testid="vault-agent-seat" className="min-w-0 flex-1 truncate text-label leading-label text-[color:var(--color-text-tertiary)]">
+          <span data-testid="vault-agent-seat" className="min-w-0 flex-1 text-pretty text-label leading-label text-[color:var(--color-text-tertiary)] [word-break:keep-all] [overflow-wrap:anywhere]">
             {seat}
           </span>
         ) : (
@@ -113,16 +112,13 @@ export function AgentComposer({
           </span>
         )}
         {status ? (
-          <span
+          <WorkingText
             data-testid="vault-agent-status"
             aria-live="polite"
-            className={cn('min-w-0 truncate text-label leading-label text-[color:var(--color-text-quaternary)]', workingShimmer(status === 'thinking'))}
-          >
-            {tChat(`status.${status}`)}
-            {status === 'thinking' && elapsedSeconds !== null ? (
-              <span className="tabular-nums"> · {elapsedLabel(elapsedSeconds)}</span>
-            ) : null}
-          </span>
+            className="min-w-0 truncate text-label leading-label tabular-nums text-[color:var(--color-text-quaternary)]"
+            working={status === 'thinking'}
+            words={[tChat(`status.${status}`), status === 'thinking' && elapsedSeconds !== null ? elapsedLabel(elapsedSeconds) : null].filter(Boolean).join(' · ')}
+          />
         ) : null}
         {running ? (
           <Chip size="md" tone="secondary" data-testid="vault-agent-stop" onClick={onStop}>

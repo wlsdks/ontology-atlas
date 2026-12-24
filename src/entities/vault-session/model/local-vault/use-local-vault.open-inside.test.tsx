@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => ({
   /** What the native picker hands back — the folder the person actually chose. */
   pickedPath: '/Users/dana/my-product' as string | null,
   /** What Rust finds in the picked folder. */
-  found: { projectRoot: null, map: null, isCode: false, atlasTaken: false } as OpenedFolder,
+  found: { projectRoot: null, map: null, mapElsewhere: null, isCode: false, atlasTaken: false } as OpenedFolder,
   /** Resolves the picker when called; null while the picker is still up. */
   releasePicker: null as (() => void) | null,
   holdPicker: false,
@@ -82,7 +82,7 @@ vi.mock('@/entities/local-fs-handle', async () => {
 
 import { useLocalVaultInternal } from './use-local-vault';
 
-const PLAIN: OpenedFolder = { projectRoot: null, map: null, isCode: false, atlasTaken: false };
+const PLAIN: OpenedFolder = { projectRoot: null, map: null, mapElsewhere: null, isCode: false, atlasTaken: false };
 
 beforeEach(() => {
   mocks.pickedPath = '/Users/dana/my-product';

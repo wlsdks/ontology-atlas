@@ -271,7 +271,7 @@ fn a_renamed_project_is_offered_where_it_is_now_and_one_press_moves_every_screen
     assert_eq!(map["view"]["nextAction"]["id"], "connect_source");
     assert_eq!(map["unreadFolder"], text(&project));
     assert_eq!(harness(), Err("harness-source-missing".into()));
-    assert_eq!(merged(), Err("source_unavailable".into()));
+    assert_eq!(merged(), Err("source_missing".into()));
     assert_eq!(running()["bindings"], json!([]));
 
     let offered = propose_project_source(vault.clone(), "shop".into(), scope()).unwrap();

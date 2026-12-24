@@ -178,6 +178,7 @@
   "askInCard": "대화의 허락 카드에서 허락하거나 거절해요",
   "askNotWhole": "짧고 단순한 명령 하나만 여기서 허용할 수 있어요. 이 명령은 대화에서 답해 주세요.",
   "action": {
+    "answerInDocument": "문서에서 답하기",
     "conversation": "대화 열기",
     "workshop": "작업 현황 화면에서 보기",
     "document": "문서 열기",

@@ -376,6 +376,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     onVisibleCountChange,
     onGraphStatsChange,
     dataSourceKey,
+    relayoutToken,
     assembleOnOpen,
     arrivingDocuments,
     fittedDataSourceKeyRef,

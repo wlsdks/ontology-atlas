@@ -541,7 +541,7 @@ describe("useNodeDatasheetModel header facts", () => {
 });
 
 describe("composeConceptReview", () => {
-  const confirmed = { kind: "capability", title: "Checkout", review_state: "confirmed", reviewed_at: "2026-10-02" };
+  const confirmed = { kind: "capability", title: "Checkout", review_state: "confirmed", reviewed_by: "Sam", reviewed_at: "2026-10-02" };
 
   it("reads a question raised for a person at once, with its note word for word", () => {
     const note = "The reserve ratio differs per contract. Finance decides.";
@@ -552,7 +552,7 @@ describe("composeConceptReview", () => {
   it("dates a confirmation that still holds, and only then", () => {
     expect(composeConceptReview(confirmed, null).reviewedOn).toBeNull();
     expect(composeConceptReview(confirmed, "current")).toEqual({ ...NO_CONCEPT_REVIEW, reviewedOn: "2026-10-02" });
-    expect(composeConceptReview(confirmed, "changed-since-review")).toEqual({ ...NO_CONCEPT_REVIEW, changedSinceReview: true });
+    expect(composeConceptReview(confirmed, "changed-since-review")).toEqual({ ...NO_CONCEPT_REVIEW, changedSinceReview: { by: "Sam", on: "2026-10-02" } });
     expect(composeConceptReview(confirmed, "unreadable")).toEqual({ ...NO_CONCEPT_REVIEW, unverifiable: true });
   });
 

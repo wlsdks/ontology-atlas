@@ -46,6 +46,17 @@ describe("the full detail's body", () => {
     expect(screen.getByTestId("node-explanation-rendered")).toHaveTextContent("Old.");
   });
 
+  it("holds nothing back once kept words that ended in a blank are gone on with and saved as they stand", async () => {
+    const onSave = vi.fn();
+    writeEditorDraft(at.vaultScope, { slug: at.slug, content: `${HEAD}Half a thought \n`, diskContent: `${HEAD}Old.\n`, updatedAt: 1 });
+    open(onSave);
+    await screen.findByTestId("node-explanation-waiting");
+    fireEvent.click(screen.getByTestId("node-explanation-edit-button"));
+    await act(async () => fireEvent.click(screen.getByTestId("node-explanation-save")));
+    expect(onSave).toHaveBeenCalledWith("Half a thought");
+    expect(readEditorDraft(at.vaultScope, at.slug)).toBeNull();
+  });
+
   it("keeps words written since a save began, though that save finishes after them", async () => {
     let finish!: () => void;
     const first = open(() => new Promise<void>((resolve) => { finish = resolve; }));

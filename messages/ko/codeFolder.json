@@ -1,6 +1,10 @@
 {
   "connect": "코드 폴더 연결",
   "useThis": "이 폴더로 연결",
+  "connectNamed": "{project}에 연결",
+  "chooseNamed": "{project}의 코드 폴더 고르기",
+  "whose": "어느 프로젝트의 코드인가요?",
+  "whichProject": "어느 프로젝트의 코드 폴더를 연결할까요?",
   "chooseOther": "다른 폴더 고르기",
   "pickerTitle": "코드 폴더 고르기",
   "failed": "연결하지 못했어요. 다시 누르거나 다른 폴더를 골라 주세요.",

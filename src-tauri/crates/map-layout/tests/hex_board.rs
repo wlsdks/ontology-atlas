@@ -173,6 +173,28 @@ fn a_concept_no_domain_holds_is_named_instead_of_only_missing() {
 }
 
 #[test]
+fn of_several_projects_none_takes_the_centre_or_counts_as_left_out() {
+    let mut vault = Vault::of(&[2, 3]);
+    let has_project =
+        |board: &HexBoard<'_>| board.tiles.iter().any(|t| t.kind == TileKind::Project);
+    let (tiles_alone, project_alone) = {
+        let graph = vault.graph();
+        let alone = board(&graph, None);
+        (alone.tiles.len(), has_project(&alone))
+    };
+    assert!(project_alone);
+
+    vault
+        .concepts
+        .push(("project:q".into(), ConceptKind::Project));
+    let graph = vault.graph();
+    let several = board(&graph, None);
+    assert!(!has_project(&several));
+    assert_eq!(several.tiles.len(), tiles_alone - 1);
+    assert!(several.unplaced.is_empty());
+}
+
+#[test]
 fn a_new_capability_or_domain_moves_no_other_tile() {
     let vault = Vault::of(&[6, 3, 5]);
     let graph = vault.graph();

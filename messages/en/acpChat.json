@@ -60,6 +60,14 @@
     "body": "Nothing happens until you allow it. Check below what it wants to access.",
     "commandTitle": "It wants to run a command",
     "commandBody": "Nothing runs until you allow it. A command can reach outside this folder: read it below.",
+    "commandGoesOn": "The command goes on below. Scroll down to read all of it.",
+    "shown": {
+      "blankLines": "[{count, plural, one {# blank line} other {# blank lines}}]",
+      "blanks": "[{count, plural, one {# space} other {# spaces}} in a row]",
+      "unreadable": "[Atlas could not read this part]"
+    },
+    "unstatedFilesTitle": "The agent did not say which files it wants to change",
+    "unstatedFilesBody": "Allowing it could also change files outside this folder. Nothing changes until you allow it.",
     "ontologyWriteTitle": "Review the proposed change",
     "ontologyWriteBody": "Allowing writes it into the Markdown files in this folder. Nothing changes before then.",
     "consentTitle": "It wants to change a file in this folder",
@@ -409,7 +417,8 @@
     "onlyDeliverables": "In this request the agent may write only in the deliverables folder, in a file named by date and kind",
     "appliedWithoutReview": "Applied without review: {target}",
     "appliedWithoutReviewCount": "{count, plural, one {# file applied without review} other {# files applied without review}}",
-    "undoNotReady": "Undo is not ready for this conversation, so each write asks first."
+    "undoNotReady": "Undo is not ready for this conversation, so each write asks first.",
+    "unstatedChange": "Atlas refused this request because it could not tell what it would change. Ask the agent to check what is there now and try again."
   },
   "suggest": {
     "heading": "Next steps · a press sends it to the agent",

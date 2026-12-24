@@ -1,7 +1,7 @@
 import { act, fireEvent, render } from "@testing-library/react";
 import { createTranslator } from "use-intl";
 
-import { OntologyMap, refreshIndexDependentTokens, type DialLabels, type NeuralLabels } from "@/widgets/ontology-map";
+import { OntologyMap, refreshIndexDependentTokens, requestOntologyMapFrame, type DialLabels, type NeuralLabels } from "@/widgets/ontology-map";
 
 import messages from "../../../messages/en.json";
 import chromeRecord from "../../fixtures/map-vault/flat-map-chrome.json";
@@ -81,14 +81,14 @@ type HostState = { selected: string | null; panel: boolean; dock: boolean; fits:
 const kindOf = (id: string | null) => (id === null ? "rest" : id.startsWith("domain:") ? "domain" : "capability");
 
 /** The map as `HomePage` mounts it on Flat, beside the chrome of the state it is in. */
-function Host({ graph, neural, stored, state, folder, around, onSelect, onReplaying }: { graph: typeof FROZEN_GRAPH; neural: boolean; stored: HeldMapCamera | null; state: HostState; folder: string; around: ChromeState; onSelect: (id: string | null) => void; onReplaying: (running: boolean) => void }) {
+function Host({ graph, neural, stored, state, folder, around, panelHover, onSelect, onReplaying }: { graph: typeof FROZEN_GRAPH; neural: boolean; stored: HeldMapCamera | null; state: HostState; folder: string; around: ChromeState; panelHover: { current: string | null }; onSelect: (id: string | null) => void; onReplaying: (running: boolean) => void }) {
   return (
     <>
       <div data-map-box=""><OntologyMap
         nodes={graph.nodes} edges={graph.edges} dialLabels={DIAL_LABELS} view3d={neural} neuralLabels={NEURAL_LABELS} domeEvidence={NO_EVIDENCE} focus={{ selectedSlug: state.selected }}
         dataSourceKey={folder} assembleOnOpen={false} fitViewToken={state.fits} relayoutToken={0} canvasLabel="Map"
         growthReplayToken={state.replays} onGrowthReplayingChange={onReplaying}
-        onSelect={onSelect} onPaneClick={() => onSelect(null)} detailPanelVisible={state.panel} heldCamera={stored}
+        onSelect={onSelect} onPaneClick={() => onSelect(null)} detailPanelVisible={state.panel} heldCamera={stored} panelHoverNodeIdRef={panelHover}
       /></div>
       <Chrome boxes={around.boxes} />
     </>
@@ -134,7 +134,8 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
   const folder = nextSimulatedFolder();
   opened += 1;
   let away = false;
-  const host = () => away ? <></> : <Host graph={graph} neural={neural} stored={stored} state={state} folder={folder} around={around(state)} onSelect={(selected) => show({ selected })} onReplaying={(running) => { replaying = running; if (running) replayStarts += 1; }} />;
+  const panelHover = { current: null as string | null };
+  const host = () => away ? <></> : <Host graph={graph} neural={neural} stored={stored} state={state} folder={folder} around={around(state)} panelHover={panelHover} onSelect={(selected) => show({ selected })} onReplaying={(running) => { replaying = running; if (running) replayStarts += 1; }} />;
   const view = render(host());
   function show(next: Partial<HostState>): void {
     const { left } = around(state).lanes;
@@ -252,7 +253,12 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
     let best = { x: 0, y: 0, clear: 0 };
     for (let x = minX + 12; x <= maxX - 12; x += 16) {
       for (let y = minY + 12; y <= maxY - 12; y += 16) {
-        const clear = Math.min(...marks.map((m) => Math.hypot(m.x - x, m.y - y) - m.radius));
+        // A point is dropped at its first mark nearer than the best point's: most need a few marks of thousands.
+        let clear = Infinity;
+        for (const m of marks) {
+          clear = Math.min(clear, Math.hypot(m.x - x, m.y - y) - m.radius);
+          if (clear <= best.clear) break;
+        }
         if (clear > best.clear && probe().nodeAt!(x, y) === null) best = { x, y, clear };
       }
     }
@@ -286,6 +292,11 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
       await drawFirstWorld();
       return [take(), ...record(take, () => {})];
     },
+    /** A row of the concept panel is pointed at, or left with null. */
+    pointAtRow: (id: string | null) => {
+      panelHover.current = id;
+      requestOntologyMapFrame();
+    },
     /** The pointer leaves the map for the page round it. */
     leave: () => act(() => void fireEvent.pointerLeave(canvas, { pointerId: 1, pointerType: "mouse", isPrimary: true })),
     selected: () => state.selected,
@@ -315,17 +326,18 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
       const { grip } = dome()!;
       const marks = probe().nodes().filter((n) => !n.hidden);
       const under = around(state).boxes.filter((b) => b.takesPointer).map((b) => b.box).concat(around(state).boxes.flatMap((b) => b.controls));
-      const open: { x: number; y: number; reach: number }[] = [];
+      const ground: { x: number; y: number; reach: number }[] = [];
       for (let y = 24; y < canvasBox.height - 24; y += 12) {
         for (let x = 24; x < canvasBox.width - 24; x += 12) {
           const reach = Math.hypot((x - grip.x) / grip.halfWidth, (y - grip.y) / grip.halfHeight);
-          if (reach < 1 !== (zone === "grab")) continue;
-          if (under.some((b) => x + canvasBox.x >= b.x && x + canvasBox.x <= b.x + b.width && y >= b.y - canvasBox.y && y <= b.y + b.height - canvasBox.y)) continue;
-          if (marks.some((n) => Math.hypot(n.x - x, n.y - y) < n.radius + 12) || probe().nodeAt!(x, y) !== null) continue;
-          open.push({ x, y, reach });
+          if (reach < 1 === (zone === "grab")) ground.push({ x, y, reach });
         }
       }
-      const at = open.sort((a, b) => a.reach - b.reach)[0];
+      // Asked from the middle outwards and no further than the answer: each question tests every concept.
+      const at = ground.sort((a, b) => a.reach - b.reach).find(({ x, y }) =>
+        !under.some((b) => x + canvasBox.x >= b.x && x + canvasBox.x <= b.x + b.width && y >= b.y - canvasBox.y && y <= b.y + b.height - canvasBox.y)
+        && !marks.some((n) => Math.hypot(n.x - x, n.y - y) < n.radius + 12)
+        && probe().nodeAt!(x, y) === null);
       if (!at) throw new Error(`Neural leaves no bare map where a press would ${zone}`);
       return at;
     },

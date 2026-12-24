@@ -570,7 +570,9 @@ export function AcpChatPanelBody({
   const awaitingAnswer = isAwaitingAnswer(busy, pending !== null);
   // The person may be in another app or screen while the agent waits on this card. The app's own list
   // reads what the card asks and where it stands; a notification still names only the agent and folder.
-  const askSummary = pending ? askSummaryOf(pending, vaultRoot) : null;
+  const asked = lastUserEventIndex >= 0 ? events[lastUserEventIndex] : null;
+  const askedAs = asked?.kind === 'user' && asked.id === pending?.origin?.turn?.userEventId ? asked.shown : undefined;
+  const askSummary = pending ? askSummaryOf(pending, vaultRoot, askedAs) : null;
   // Running answers in place only what its row shows whole, through the card's own answer; the
   // review that holds the card's Allow back holds this one too. The card's own acceptance step
   // exists only for an ontology write, which Running never answers. A turn the keeper would end at

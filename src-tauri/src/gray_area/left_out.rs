@@ -3,7 +3,7 @@
 //! only reads. So it is run on a private copy without those documents, and its answer names each.
 
 use super::rpc::InputNamespace;
-use super::scope::collect_markdown;
+use super::scope::{collect_markdown, note_text};
 use crate::vault::GrantedVault;
 use ontology_graph::{IdentityFault, compile};
 use serde::Serialize;
@@ -117,7 +117,7 @@ impl ReadableCopy {
             {
                 continue;
             }
-            copy.put(&file, &vault.read_text(&file)?)?;
+            copy.put(&file, &note_text(vault, &file)?)?;
         }
         Ok(copy)
     }

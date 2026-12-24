@@ -29,15 +29,14 @@ export function hasNodeMtimeConflict(params: {
   sourceSlug: string | null;
   baselineFreshnessIso: string | null;
   currentFreshnessIso: string | null;
-  baselineSelfEditAtMs: number | null;
   selfEditTimestamps: ReadonlyMap<string, number>;
+  wroteInAppAt?: ((slug: string, atMs: number) => boolean) | undefined;
 }): boolean {
-  const { sourceSlug, baselineFreshnessIso, currentFreshnessIso, baselineSelfEditAtMs, selfEditTimestamps } =
-    params;
+  const { sourceSlug, baselineFreshnessIso, currentFreshnessIso, selfEditTimestamps, wroteInAppAt } = params;
   return hasUnaccountedMtimeChange({
     baseline: baselineFreshnessIso,
     current: currentFreshnessIso,
     selfEditAtMs: sourceSlug ? selfEditTimestamps.get(sourceSlug) ?? null : null,
-    baselineSelfEditAtMs,
+    wroteInAppAt: (atMs) => sourceSlug !== null && (wroteInAppAt?.(sourceSlug, atMs) ?? false),
   });
 }

@@ -19,6 +19,10 @@ describe('docsVaultAddress', () => {
     expect(docsVaultAddress()).toEqual({ to: '/$locale/docs/', search: {} });
   });
 
+  it('opens a wiki page in the Wiki', () => {
+    expect(docsVaultAddress({ slug: 'wiki/hours', via: 'review', hash: 'open' })).toEqual({ to: '/$locale/library/', search: { tab: 'wiki', page: 'wiki/hours' }, hash: 'open' });
+  });
+
   it('builds the dogfood handoff', () => {
     expect(docsVaultAddress({ dogfood: true })).toEqual({ to: '/$locale/docs/', search: { dogfood: '1' } });
   });

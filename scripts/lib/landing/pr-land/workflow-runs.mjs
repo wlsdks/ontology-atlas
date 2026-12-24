@@ -39,9 +39,9 @@ export function neverAcquiredRunner(job) {
 const SETUP_STEP = /^(?:Set up job|Set ?up |Checkout\b|Install |Enable Corepack|Cache |Restore |Download |Look up |Wait for )/i;
 
 /**
- * Steps that only read other jobs' results: `Required checks` (`Require every lane`, the one context
- * `main`'s protection requires), the `Unit · Contract` and Windows aggregates, and `Require impact
- * plan`, with which a lane starts. A job that failed there failed because another did, so it does not
+ * Steps that only read other jobs' results: `Required checks` (`Require every machine`, the one context
+ * `main`'s protection requires), the Windows aggregate (`Require every part`), and `Require impact
+ * plan`, with which a browser job starts. A job that failed there failed because another did, so it does not
  * vote; the jobs it read do.
  */
 const AGGREGATE_STEP = /^Require (?:every |impact plan$)/;

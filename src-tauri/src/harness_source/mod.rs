@@ -43,10 +43,14 @@ pub(crate) fn authorized_source_root(
     }
     let binding =
         resolve_binding_metadata(&vault, project_slug).map_err(|code| match code.as_str() {
-            "binding_invalid" | "unsafe_path" => "harness-binding-invalid",
-            "binding_ambiguous" => "harness-binding-ambiguous",
+            "binding_invalid" | "binding_record_invalid" | "binding_record_newer" => {
+                "harness-binding-invalid"
+            }
+            // The page asks only for a project it saw connected, so a record gone since is one that
+            // names no single folder any more.
+            "binding_missing" | "binding_ambiguous" => "harness-binding-ambiguous",
             "binding_identity_changed" => "harness-binding-changed",
-            "source_unavailable" => "harness-source-missing",
+            "source_missing" | "source_unavailable" => "harness-source-missing",
             "unsupported_platform" => "harness-unsupported-platform",
             _ => "harness-binding-unreadable",
         })?;

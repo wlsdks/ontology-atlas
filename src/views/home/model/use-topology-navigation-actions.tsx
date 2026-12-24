@@ -24,7 +24,7 @@ interface Options {
   topologySourceReadiness: Pick<ReturnType<typeof useTopologySourceReadiness>, "unboundProjectSource">;
   topologyIndexPresentation: Pick<ReturnType<typeof useTopologyIndexPresentation>, "beginExpandedIndexSelection">;
   topologyGraphProjection: Pick<ReturnType<typeof useTopologyGraphProjection>, "projectBySlug">;
-  topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "setHoverEdge" | "setMeaningEditorState" | "setSelectedEdge">;
+  topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "setHoverEdge" | "setMeaningEditorState" | "setSelectedEdge" | "selectedEdge">;
   topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "neural">;
   topologyCanvasFocus: Pick<
     ReturnType<typeof useTopologyCanvasFocus>,
@@ -76,7 +76,7 @@ export function useTopologyNavigationActions({
   const intent = useFocusIntent();
   const { interactionSelectedSlugRef, setFullDetailSlug, setSelectedRelationActive, setNodePopoverDismissed } = topologyCanvasFocus;
   const { neural } = topologyPreferences;
-  const { setHoverEdge, setMeaningEditorState, setSelectedEdge } = topologyAuthoring;
+  const { setHoverEdge, setMeaningEditorState, setSelectedEdge, selectedEdge } = topologyAuthoring;
   const { projectBySlug } = topologyGraphProjection;
   const { beginExpandedIndexSelection } = topologyIndexPresentation;
   const { unboundProjectSource } = topologySourceReadiness;
@@ -122,6 +122,12 @@ export function useTopologyNavigationActions({
     }));
   }, [interactionSelectedSlugRef, setFullDetailSlug, setSelectedRelationActive, setRouteState]);
 
+  const openedFromId = selectedEdge?.openedFromId;
+  const closeRelation = useCallback(() => {
+    setSelectedEdge(null);
+    if (openedFromId !== undefined) handleSelect(openedFromId);
+  }, [handleSelect, openedFromId, setSelectedEdge]);
+
   const handleDatasheetClose = useCallback(() => {
     const focusReturnRows = [panelDatasheetModel?.nodeId ?? null, rowHoldingSelection()];
     // In Neural ✕ only folds the panel (the first Esc step, `nodePopoverDismissed`) and keeps the
@@ -133,7 +139,7 @@ export function useTopologyNavigationActions({
     }
     intent.step(() => restoreTopologyFocusAfterDatasheetClose(focusReturnRows) !== null);
   }, [handleClose, intent, panelDatasheetModel?.nodeId, neural, setNodePopoverDismissed]);
-  return { handleClose, handleSelect, handleDatasheetClose, handleChatSuggestionAction, handleAcpMapIntent } as const;
+  return { handleClose, handleSelect, closeRelation, handleDatasheetClose, handleChatSuggestionAction, handleAcpMapIntent } as const;
 }
 
 function useAcpMapIntent({

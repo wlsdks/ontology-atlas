@@ -229,6 +229,7 @@ export function QuestionStage({ row, answers, wide: beside, onLeaveField, onNext
     personActs = (
       <>
         <Button variant="primary" size="sm" className="flex-none" data-testid="for-you-connect" onClick={answers.onConnect}>{t('connectAgent')}</Button>
+        <Button variant="outline" size="sm" className={QUIET_BUTTON} data-testid="for-you-answer-in-document" onClick={() => answers.onOpenDocument(row)}>{t('action.answerInDocument')}</Button>
         <CopyAnswer text={draft} />
         <Says under>{t('blocked.noAgent')}</Says>
       </>

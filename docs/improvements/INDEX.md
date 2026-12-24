@@ -12,6 +12,7 @@ What these files are and how to write one: [README.md](README.md).
 
 ## Checks and tests
 
+- [A change takes as few CI machines as its work needs](checks/a-change-takes-as-few-machines-as-it-needs.md): estimated over 21 past runs: 17 machine minutes instead of 26 (median); measured on runs of nearly every test: 22 to 25 instead of 28 to 31, and a longer wait (2026-12-24)
 - [A changed test must give the same answer three times](checks/a-changed-test-gives-one-answer-three-times.md): in 44 merged pull requests it would have stopped 3; of 11 known unsteady tests, run as they stood before their repair, it stops 1 and names 4 more (2026-12-24)
 - [A check fails only for the change itself](checks/a-check-fails-only-for-the-change-itself.md): expected: the 12 red runs these two rules caused in 4.5 days no longer happen; not measured yet (2026-12-24)
 - [A change that only edits comments runs no tests](checks/a-comment-change-runs-no-tests.md): one branch's check went from 7,284 s to 193 s (2026-10-09)
@@ -33,9 +34,10 @@ What these files are and how to write one: [README.md](README.md).
 - [A small change builds the Windows tests with the stored libraries](checks/a-small-change-reuses-the-stored-libraries.md): 34 to 38 s less test build on each Windows machine when a change selects few crates (2026-12-24)
 - [Tests rebuild an outdated helper program before they start](checks/a-stale-helper-is-rebuilt-first.md): a run that looked hung for minutes passes in seconds (2026-12-19)
 - [A style value or a text that no screen reads is refused](checks/a-style-value-or-text-nobody-reads-is-refused.md): 23 style values and 87 texts had stayed behind unseen (2026-12-19)
-- [A test costs what it proves](checks/a-test-costs-what-it-proves.md): agent hook tests from 41–53 s to 11–15 s, push hook tests from 43 s to 14 s (2026-12-22)
+- [A test costs what it proves](checks/a-test-costs-what-it-proves.md): agent hook tests from 41–53 s to 11–15 s; eight slow test files from 188 s to 83 s on GitHub, though the whole run did not get shorter (2026-12-22)
 - [A test is chosen by what it reads, not only by what it imports](checks/a-test-is-chosen-by-what-it-reads.md): every disk read of the 1,590 unit test files is named; a change runs a few tests more (2026-12-19)
 - [A test brings about what it expects Git to do](checks/a-test-makes-git-do-what-it-counts-on.md): with Git 2.56.1 the test failed 5 of 5 times before, and passed 20 of 20 after (2026-12-24)
+- [A landing names the test that failed once](checks/a-test-that-failed-once-is-named.md): not measured; an unsteady test met while landing can now be found and repaired (2026-12-24)
 - [A change that makes a check weaker is named to its reviewer](checks/a-weakened-check-is-named.md): 46 places named in a change of 334 files (2026-12-19)
 - [All tests run in one time zone, like the CI machines](checks/all-tests-run-in-one-time-zone.md): a fault that only CI could see now shows on the own machine (2026-12-15)
 - [An unsteady test is set aside for at most 14 days, with a named owner](checks/an-unsteady-test-is-set-aside-with-an-owner.md): not measured; one unsteady file no longer stops every merge (2026-11-22)
@@ -55,8 +57,9 @@ What these files are and how to write one: [README.md](README.md).
 - [The map's names are checked in every window](checks/map-names-are-checked-in-every-window.md): stopped 3 of 13 past defects it was tried on; found two live defects on its first run (2026-12-19)
 - [CI no longer builds for tests in comments that do not exist](checks/no-build-for-tests-in-comments.md): 48 to 66 s less in each Windows and macOS test job (2026-12-19)
 - [A program built in one worktree is used by the others](checks/one-agent-program-for-all-worktrees.md): a copy of the repository gets its program in 0.28 s, where a build took 33 s (2026-12-12)
+- [One build of the app serves every selection of crates](checks/one-build-of-the-app.md): testing the app beside another crate builds in 10 s of processor time instead of 177 (2026-12-24)
 - [One look across a whole kind of defect beats a general check](checks/one-look-across-a-kind-beats-a-general-check.md): general checks stopped 5 of 28 past defects, none of 9 kept aside; the look itself found five live ones (2026-12-19)
-- [One run every four hours checks Windows, macOS and the app on Linux](checks/one-whole-run-checks-windows-and-macos.md): counted on 24 December's runs: a pull request from 71 machine minutes to 26; the first real day is not measured (2026-12-24)
+- [One run every four hours checks Windows, macOS and the app on Linux](checks/one-whole-run-checks-windows-and-macos.md): estimated from past runs: a pull request from 71 machine minutes to 26; measured: one whole run took 69; no full day is measured yet (2026-12-24)
 - [Windows and macOS test only the Rust code a change can reach](checks/only-affected-rust-crates-are-tested.md): not measured after; before it, Windows alone cost 1,160 machine minutes in 39 hours (2026-12-11)
 - [A release build in a new worktree starts with built libraries, and may build elsewhere](checks/release-builds-start-with-built-libraries.md): not measured; one local app build in a fresh worktree had pushed the load to 28 on 18 cores (2026-12-20)
 - [CI finds its stored Rust builds again](checks/rust-build-caches-are-found-again.md): the Rust jobs of one pull request went from 15 m 52 s to 7 m 42 s (2026-12-12)
@@ -65,6 +68,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Rust tests run in a process each, many at a time](checks/rust-tests-run-in-one-process-each.md): the whole Rust workspace went from 279 s to 91 s locally (2026-12-11)
 - [Slow checks run once when several branches are built side by side](checks/slow-checks-run-once-for-parallel-work.md): not measured as a whole; the same files had been checked three times, in 14.8, 8.1 and 5.3 minutes (2026-12-19)
 - [Browser tests that read a screen at rest run side by side](checks/still-screens-are-tested-side-by-side.md): 293 s of tests finish in 129 s on four workers (2026-12-19)
+- [The structure rules read the source fewer times](checks/structure-rules-read-the-source-less.md): the two tests that read all the Rust source take 8.5 s of processor time instead of 17 (2026-12-24)
 - [Tests that visit every screen open the folder once](checks/sweeps-walk-one-open-folder.md): five sweeps took 155 s of test time and now take 72 (2026-12-19)
 - [Test files that change nothing shared load the code once](checks/test-files-share-loaded-code.md): the contract tests went from 20.0 s to 13.5 s, with a third less processor time (2026-12-11)
 - [Tests wait for what happens, not for a fixed time](checks/tests-wait-for-the-event-not-for-a-time.md): a browser test that watched a folder for 20 s went from 21.1 s to 1.2 s (2026-12-22)
@@ -78,7 +82,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Tests that measure time run only when somebody asks for them](checks/timing-tests-run-when-named.md): a test that failed two times in four with nothing wrong no longer stops a local run (2026-12-19)
 - [The build checks types with the native compiler](checks/types-are-checked-by-the-native-compiler.md): a repeated build went from 69 to 162 s to 9 to 12 s (2026-11-18)
 - [Tests that wait for a condition look every millisecond](checks/waiting-tests-look-every-millisecond.md): 128 test files went from 95.9 s to about 69 s of test time (2026-12-11)
-- [The slowest Windows tests ask less of Git and the disk](checks/windows-tests-ask-less-of-git-and-the-disk.md): The changed tests take 0.3 to 0.8 of their time on a Mac; about 280 to 370 of 3,479 s expected on Windows (2026-12-24)
+- [The slowest Windows tests ask less of Git and the disk](checks/windows-tests-ask-less-of-git-and-the-disk.md): the changed tests take 0.3 to 0.8 of their time on a Mac; on Windows 280 to 370 of 3,479 s expected, about 90 s sure once measured (2026-12-24)
 - [The Windows tests no longer build a program nothing starts](checks/windows-tests-build-no-unused-program.md): 34 s (median) less on each of three machines; expected, not yet measured on whole runs (2026-12-24)
 - [The Windows tests run on three machines](checks/windows-tests-run-on-three-machines.md): expected: the longest part from 1,090 s to about 620 s; not measured yet (2026-12-19, replaced)
 
@@ -110,6 +114,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A key typed into search matches the names once](app-speed/search-matches-once-for-each-key.md): 12,021 concepts: from 29.6 ms to 7.4 ms for each key (2026-11-29)
 - [Slow system work no longer runs on the thread that draws the window](app-speed/slow-system-calls-leave-the-window-thread.md): 15 commands for files and keys, and 26 others before them, no longer stop the window (2026-11-18)
 - [The side rail stays in place while screens change](app-speed/the-side-rail-stays-in-place.md): not measured in time; the rail is no longer rebuilt and no empty frame is shown (2026-07-19)
+- [The marks that say an agent is working take no processor time](app-speed/working-marks-cost-no-cpu.md): the app at 1% of a processor core instead of 17% while an agent works (2026-12-24)
 
 ## Map
 
@@ -150,7 +155,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Each agent works at an effort level we measured for its model](agents-and-mcp/an-agent-thinks-as-long-as-its-task-needs.md): 18 % less for a build and about 27 % less for a review on planted faults, with the same faults found (2026-12-22)
 - [A coding agent's conversation is shortened at a fixed size](agents-and-mcp/an-agents-memory-has-an-upper-limit.md): expected: 38 % of the tokens read, with the first limit; not measured after (2026-10-10)
 - [An answer to an agent has a limit and says what it left out](agents-and-mcp/an-answer-has-a-size-limit.md): 12,000 concepts: one health answer went from 29.9 MB to 107 KB (2026-09-28)
-- [After an edit the agent server parses only the edited file](agents-and-mcp/an-edit-parses-only-the-edited-file.md): a check after a one-line edit: from 3.75 s of processor time to 1.02 on this repository (2026-12-24)
+- [After an edit the agent server opens only the edited file](agents-and-mcp/an-edit-parses-only-the-edited-file.md): a check after a one-line edit: from 3.75 s of processor time to 0.75 on this repository (2026-12-24)
 - [The state of a code base is read from Git's own list](agents-and-mcp/git-already-knows-the-state-of-the-code.md): connecting a repository: from 940 to 490 ms on ours, and no limit on its size (2026-11-28)
 - [The first answer asks Git in two steps, not in 75](agents-and-mcp/git-is-asked-twice-and-not-75-times.md): from 1,102.8 ms to 130.0 ms (2026-08-28)
 - [More text in a builder's brief did not lower its faults](agents-and-mcp/more-text-in-a-brief-did-not-help.md): Four additions tried on 20 builds; none lowered serious faults, two cost more (2026-12-22, no longer in use)
@@ -245,7 +250,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A merged lockfile is installed before its checks run](ways-of-working/a-merged-lockfile-installs-before-its-checks.md): two false failures in one day, each costing a rerun; none since the install step (2026-12-21)
 - [A plan is read against the code again before its large steps](ways-of-working/a-plan-is-read-against-the-code.md): one review found a circle of 19 modules and 288 of 291 old commands that no step had named (2026-12-24)
 - [A pull request is checked by itself before it joins a train](ways-of-working/a-pull-request-is-checked-before-it-joins-a-train.md): replayed: 45 of 64 lost trains would not have been lost; not measured after the change (2026-12-24, replaced)
-- [A pull request lands without waiting for the others](ways-of-working/a-pull-request-lands-without-waiting-for-others.md): expected, not measured: 85 machine hours for a day that took 159, and no wait in a line (2026-12-24)
+- [A pull request lands without waiting for the others](ways-of-working/a-pull-request-lands-without-waiting-for-others.md): estimated: 85 machine hours for a day that took 159; measured on the first evening: 12 pull requests merged 9 to 78 minutes after opening (2026-12-24)
 - [A step of the plan is weighed again before it is built](ways-of-working/a-step-is-weighed-again-before-it-is-built.md): one step dropped and one made smaller before any code; what the smaller one saves is not measured yet (2026-12-24)
 - [A designer, a planner and a content designer draw a screen before it is built](ways-of-working/design-trio-draws-before-the-build.md): replaced on 2026-12-22 by one led maker: preferred 14 to 8 at the same money, and both screens the trio approved were refused in the app (2026-12-20)
 - [Finished parts are checked again once they are joined](ways-of-working/finished-parts-are-checked-again-once-joined.md): not measured; six faults in one day, four of which no part could show alone (2026-12-24)

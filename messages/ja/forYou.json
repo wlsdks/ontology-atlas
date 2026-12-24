@@ -178,6 +178,7 @@
   "askInCard": "会話の許可カードで許可または拒否します",
   "askNotWhole": "ここで許可できるのは、短く単純なコマンド1つだけです。このコマンドは会話で答えてください。",
   "action": {
+    "answerInDocument": "文書で答える",
     "conversation": "会話を開く",
     "workshop": "作業状況画面で表示",
     "document": "ドキュメントを開く",

@@ -22,7 +22,7 @@ const pane = (board: RecheckBoard) => render(<IntlProvider locale="en" messages=
 
 it('says that a press beside one work confirms every change since the last check, and tells no change as its cause', () => {
   const recheck = buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map([['capability:refund', { path: 'src/refund.ts', gone: false, changedAt: '2026-12-01T00:00:00Z', documentChangedAt: null, commit: 'c1', source: { root: '/code', connected: false, reached: true, cited: true }, docSlug: 'capabilities/refund' }]]) });
-  pane({ triage: triageRecheck(recheck, new Map(), 'en'), presses: {}, busy: new Set(), awaiting: new Set(), notices: {}, areaOf: () => null, uncheckOf: () => null, canWrite: true, hold: null, steady: true } as unknown as RecheckBoard);
+  pane({ triage: triageRecheck(recheck, new Map(), 'en'), presses: {}, busy: new Set(), awaiting: new Set(), notices: {}, areaOf: () => null, uncheckOf: () => null, canWrite: true, hold: null, uncommitted: new Set(), steady: true } as unknown as RecheckBoard);
   expect(screen.getByRole('button', { name: /still right/ })).toBeEnabled();
   expect(screen.getByText('Confirms every code change since this document was last checked, not only this work. Adds one line to the document and commits it.')).toBeVisible();
   expect(screen.queryByTestId('recheck-pane-path')).toBeNull();

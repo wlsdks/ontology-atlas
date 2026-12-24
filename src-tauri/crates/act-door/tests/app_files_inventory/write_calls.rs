@@ -70,7 +70,8 @@ pub enum GivenName {
 
 /// The functions that write the path they are given, among all the shipped ones.
 pub struct Helpers<'a> {
-    functions: Vec<&'a Function>,
+    /// By the last part of their names, the one thing every way to call them spells.
+    functions: BTreeMap<&'a str, Vec<&'a Function>>,
     names: BTreeSet<&'a str>,
     /// Each method by its type's own name, so one of the same name on another type is told apart.
     methods: BTreeSet<(&'a str, &'a str)>,
@@ -78,11 +79,18 @@ pub struct Helpers<'a> {
 
 impl<'a> Helpers<'a> {
     pub fn of(functions: &'a [Function], passes_on: &[&str]) -> Self {
+        let mut by_last_part: BTreeMap<&str, Vec<&Function>> = BTreeMap::new();
+        for function in functions
+            .iter()
+            .filter(|function| passes_on.contains(&function.name.as_str()))
+        {
+            by_last_part
+                .entry(last_part(&function.name))
+                .or_default()
+                .push(function);
+        }
         Self {
-            functions: functions
-                .iter()
-                .filter(|function| passes_on.contains(&function.name.as_str()))
-                .collect(),
+            functions: by_last_part,
             names: functions
                 .iter()
                 .map(|function| function.name.as_str())
@@ -98,10 +106,14 @@ impl<'a> Helpers<'a> {
     }
 
     fn within_reach_of(&self, caller: &str) -> impl Iterator<Item = &'a Function> {
-        self.functions
-            .iter()
-            .copied()
-            .filter(move |helper| caller.starts_with(&helper.reach))
+        let all = self.functions.values().flatten().copied();
+        all.filter(move |helper| caller.starts_with(&helper.reach))
+    }
+
+    /// Those `caller` can call whose names end in `name`.
+    fn named(&self, name: &str, caller: &str) -> impl Iterator<Item = &'a Function> {
+        let all = self.functions.get(name).into_iter().flatten().copied();
+        all.filter(move |helper| caller.starts_with(&helper.reach))
     }
 
     /// Whether a method call can be of `helper`. A value whose type is not written beside it can
@@ -152,11 +164,10 @@ pub struct Function {
 impl Function {
     /// The calls that write a file.
     pub fn write_calls(&self, helpers: &Helpers<'_>) -> BTreeSet<String> {
-        let within: Vec<&Self> = helpers.within_reach_of(&self.name).collect();
         let mut calls: BTreeSet<String> = self
             .paths
             .iter()
-            .filter(|path| self.writes_by(path, helpers, &within))
+            .filter(|path| self.writes_by(path, helpers))
             .cloned()
             .collect();
         if self.builds_options() {
@@ -166,8 +177,8 @@ impl Function {
             self.methods
                 .iter()
                 .filter(|call| {
-                    within
-                        .iter()
+                    helpers
+                        .named(&call.name, &self.name)
                         .any(|helper| helpers.is_method_of(call, &helper.name))
                 })
                 .map(|call| format!(".{}", call.name)),
@@ -175,12 +186,12 @@ impl Function {
         calls
     }
 
-    fn writes_by(&self, path: &str, helpers: &Helpers<'_>, within: &[&Self]) -> bool {
+    fn writes_by(&self, path: &str, helpers: &Helpers<'_>) -> bool {
         let only_reads =
-            self.reads_a_database_only() && ends_with(path, "Connection::open_with_flags");
+            ends_with(path, "Connection::open_with_flags") && self.reads_a_database_only();
         (writes(path) && !only_reads)
-            || within
-                .iter()
+            || helpers
+                .named(last_part(path), &self.name)
                 .any(|helper| helpers.is_call_of(path, &helper.name))
     }
 
@@ -200,6 +211,9 @@ impl Function {
     /// The write calls a plain search finds in the bodies of the macros it calls. No parser saw
     /// them, so nothing says what they are given.
     pub fn in_macros(&self, helpers: &Helpers<'_>) -> BTreeSet<String> {
+        if self.macros.is_empty() {
+            return BTreeSet::new();
+        }
         let of_helpers =
             helpers
                 .within_reach_of(&self.name)

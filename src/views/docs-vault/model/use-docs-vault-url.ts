@@ -4,7 +4,7 @@ import { docsVaultAddress } from '@/entities/docs-vault';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
-import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
+import { useReplaceSearch, type ReplaceSearchOptions } from '@/shared/lib/navigation/use-replace-search';
 import {
   DEFAULT_DOCS_TREE_GROUP,
   DEFAULT_DOCS_TREE_SORT,
@@ -42,7 +42,7 @@ export function useDocsVaultAddress(search: LibrarySearch) {
 
   const replaceSearch = useReplaceSearch<LibrarySearch>();
   const writeAddress = useCallback(
-    (change: DocsVaultAddressChange) => replaceSearch((previous) => nextDocsVaultSearch(previous, change)),
+    (change: DocsVaultAddressChange, options?: ReplaceSearchOptions) => replaceSearch((previous) => nextDocsVaultSearch(previous, change), options),
     [replaceSearch],
   );
   const handleTreeSortChange = useCallback((sort: DocsTreeSort) => writeAddress({ sort }), [writeAddress]);

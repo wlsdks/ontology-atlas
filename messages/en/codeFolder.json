@@ -1,6 +1,10 @@
 {
   "connect": "Connect code folder",
   "useThis": "Use this folder",
+  "connectNamed": "Connect to {project}",
+  "chooseNamed": "Choose the code folder of {project}",
+  "whose": "Which project is this the code of?",
+  "whichProject": "Which project's code folder do you want to connect?",
   "chooseOther": "Choose another folder",
   "pickerTitle": "Choose the code folder",
   "failed": "Could not connect. Press again or choose another folder.",

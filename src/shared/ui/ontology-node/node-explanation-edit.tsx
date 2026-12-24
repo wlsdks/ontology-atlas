@@ -1,3 +1,5 @@
+import { remarkSectionHeadings } from "@/shared/lib/vault-document/concept-sections";
+import { useSectionHeading } from "@/shared/lib/vault-document/use-section-heading";
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { PencilLine } from "lucide-react";
 import ReactMarkdown from "react-markdown";
@@ -81,6 +83,7 @@ export function NodeExplanationEdit({
   /** Why the last save was refused, when the failure has a sentence of its own. */
   const [refusal, setRefusal] = useState<string | null>(null);
   const failureSentence = useFailureSentence();
+  const sectionHeading = useSectionHeading(drafts?.waiting?.text ?? value);
   const editButton = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   const headingId = useId();
@@ -213,7 +216,7 @@ export function NodeExplanationEdit({
               MARKDOWN_PROSE_CLASS,
             )}
           >
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{shown}</ReactMarkdown>
+            <ReactMarkdown remarkPlugins={[remarkGfm, () => remarkSectionHeadings(sectionHeading)]}>{shown}</ReactMarkdown>
           </div>
         ) : (
           <p className="mt-2 text-body italic leading-body text-[color:var(--color-text-quaternary)]">

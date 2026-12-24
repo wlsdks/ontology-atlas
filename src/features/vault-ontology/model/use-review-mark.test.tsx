@@ -14,13 +14,13 @@ import { heldVaultThroughRust, type HeldVaultThroughRust } from '@/tests/helpers
 
 import { useReviewMark } from './use-review-mark';
 
-const api = vi.hoisted(() => ({ invoke: vi.fn(), show: vi.fn() }));
+const api = vi.hoisted(() => ({ invoke: vi.fn(), show: vi.fn(), dismiss: vi.fn() }));
 vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tauri-apps/api/core')>()),
   isTauri: () => true,
   invoke: api.invoke,
 }));
-vi.mock('@/shared/ui', () => ({ useToast: () => ({ show: api.show, dismiss: vi.fn() }) }));
+vi.mock('@/shared/ui', () => ({ useToast: () => ({ show: api.show, dismiss: api.dismiss }) }));
 
 const SLUG = 'capabilities/refund';
 const PATH = `${SLUG}.md`;
@@ -55,6 +55,7 @@ describe('useReviewMark', () => {
   beforeEach(async () => {
     clearArrivalMemory();
     api.show.mockReset();
+    api.dismiss.mockReset();
     refuse = null;
     saved = (text) => text;
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -74,7 +75,7 @@ describe('useReviewMark', () => {
     expect(disk).toMatch(/reviewed_digest: /);
     expect(result.current.undoable(doc())).toBe(true);
     const [message, tone, , about] = api.show.mock.calls[0];
-    expect([message, tone, about]).toEqual(['Marked as still right.', 'success', { description: 'Refund' }]);
+    expect([message, tone, about]).toEqual(['Marked as still right.', 'success', expect.objectContaining({ description: 'Refund' })]);
     await pressUndo();
     // The mark goes once the save has ended, not when it begins.
     await waitFor(() => expect(result.current.marks).toEqual({}));
@@ -91,7 +92,17 @@ describe('useReviewMark', () => {
     expect(disk).toMatch(/^\uFEFF---\n/);
     expect(disk).not.toBe(`\uFEFF${text}`);
     await pressUndo();
-    await waitFor(() => expect(disk).toBe(`\uFEFF${text}`));
+    await waitFor(() => expect(result.current.marks).toEqual({}));
+    expect(disk).toBe(`\uFEFF${text}`);
+  });
+
+  it('takes its message away with the screen it was pressed on, and no sooner', async () => {
+    const { result, rerender, unmount } = renderHook(() => useReviewMark(), { wrapper });
+    await act(() => result.current.confirm(doc(), { waited: true }));
+    rerender();
+    expect(api.dismiss).not.toHaveBeenCalled();
+    unmount();
+    expect(api.dismiss).toHaveBeenCalledExactlyOnceWith(api.show.mock.calls[0][3].offer);
   });
 
   it('writes the moment of the review with its time zone, so it still counts after a restart', async () => {
@@ -131,7 +142,8 @@ describe('useReviewMark', () => {
     await act(() => result.current.release(doc()));
     expect(disk).not.toContain('Who decides');
     await pressUndo();
-    await waitFor(() => expect(disk).toBe(ASKED));
+    await waitFor(() => expect(result.current.marks).toEqual({}));
+    expect(disk).toBe(ASKED);
   });
 
   it('keeps its Undo when the save gives the note its first uid and binds the review to it', async () => {
@@ -161,13 +173,13 @@ describe('useReviewMark', () => {
     const { result } = renderHook(() => useReviewMark(), { wrapper });
     await act(() => result.current.confirm(doc(), { waited: true, name: '환불' }));
     expect(disk).toBe(ASKED);
-    expect(api.show).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('still has something to decide'), 'warning', undefined, { description: '환불' });
+    expect(api.show).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('still has something to decide'), 'warning', undefined, expect.objectContaining({ description: '환불' }));
   });
 
   it('names the concept as the pressed row does', async () => {
     const { result } = renderHook(() => useReviewMark(), { wrapper });
     await act(() => result.current.confirm(doc(), { waited: true, name: '환불' }));
-    expect(api.show.mock.calls[0][3]).toEqual({ description: '환불' });
+    expect(api.show.mock.calls[0][3]).toEqual(expect.objectContaining({ description: '환불' }));
   });
 
   it('keeps nothing to undo when the write was refused, and says so', async () => {

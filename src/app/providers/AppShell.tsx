@@ -52,6 +52,7 @@ import { NewFolderDialog } from "@/widgets/new-folder";
 import { useProjectsDoorAddress } from "@/features/project-data-source";
 import { FeatureSeats } from "./FeatureSeats";
 import { FolderGoneNotice } from "./FolderGoneNotice";
+import { WaitingDraftNotice } from "./WaitingDraftNotice";
 import { ShellFrame, useShellSetup } from "./ShellFrame";
 import { MapNavigationOverlay } from "./MapNavigationOverlay";
 import { MeaningRunSeat } from "./MeaningRunSeat";
@@ -131,6 +132,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
         /* Owned by the shell so every screen surfaces an update and a long run. */
         <>
           <FolderGoneNotice />
+          <WaitingDraftNotice />
           <MeaningRunSeat />
           <WorkRunSeat />
           <FeatureSeats />

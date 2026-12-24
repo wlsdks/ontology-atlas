@@ -12,9 +12,10 @@ import { HarnessUnreadStage } from './HarnessUnreadStage';
 const NO_DOCS: readonly VaultDoc[] = [];
 const NO_NODES: NonNullable<ReturnType<typeof useOntologyInsight>['insight']>['nodes'] = [];
 
-export function HarnessConnectSource({ vaultHandle, projectSlug, docs, onConnected, runtime }: {
+export function HarnessConnectSource({ vaultHandle, projectSlugs, docs, onConnected, runtime }: {
   vaultHandle: FileSystemDirectoryHandle;
-  projectSlug: string | null;
+  /** The projects a code folder may be connected to; the first one's place on the map says more. */
+  projectSlugs: readonly string[];
   docs: readonly VaultDoc[] | undefined;
   onConnected: () => void;
   runtime?: ProjectSourceRuntime;
@@ -22,14 +23,15 @@ export function HarnessConnectSource({ vaultHandle, projectSlug, docs, onConnect
   const t = useTranslations('harness');
   const { insight } = useOntologyInsight();
   const { offer, connections } = useCodeFolderOffer({
-    projectSlug,
+    projectSlugs,
     vaultHandle,
     nodes: insight?.nodes ?? NO_NODES,
     docs: docs ?? NO_DOCS,
     onConnected,
     runtime,
   });
-  if (projectSlug === null) {
+  const [projectSlug] = projectSlugs;
+  if (projectSlug === undefined) {
     return <HarnessUnreadStage
       body={t('noProjectBody')}
       action={<Link to="/$locale/projects/" className={buttonVariants({ variant: 'primary', size: 'lg' })}>{t('noProjectAction')}</Link>}

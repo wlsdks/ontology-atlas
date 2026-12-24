@@ -2,6 +2,7 @@ import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { useVaultSessionIdentityScope } from '@/entities/vault-session';
 import type { MapEvidenceAvailability } from '@/features/vault-ontology';
+import { cn } from '@/shared/lib/cn';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { Button } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
@@ -10,12 +11,14 @@ import { MAP_CHECK_REASONS, type RecheckGroup, type RecheckRow } from '../../mod
 import { rowKey, staleParts, toDecide, type RecheckTriage } from '../../model/recheck-triage';
 import type { PressPlace } from '../../model/recheck-desk';
 import type { RecheckBoard } from '../../model/use-recheck-board';
+import { NOTICE_ROOM } from '../notice-room';
 import type { RecheckReading } from '../../model/use-recheck';
 import { CheckGroupList } from './CheckGroupList';
 import { MapCheckFindings } from './MapCheckFindings';
 import { RecheckDetailPane } from './RecheckDetailPane';
 import { listedRows, usePlaceOf, type Listed } from './listed-rows';
-import { TriageTierSection } from './TriageTiers';
+import { LastPress, TriageTierSection } from './TriageTiers';
+import { usePressedRowInSight } from './use-pressed-row-in-sight';
 
 /** Why no comparison was made, for the states that have a next step; `app-only` has no Git. */
 const UNMEASURED: Partial<Record<MapEvidenceAvailability, 'unmeasured' | 'unmeasuredNoGit'>> = { 'no-paths': 'unmeasured', unreadable: 'unmeasuredNoGit' };
@@ -54,7 +57,11 @@ export function RecheckSection({ reading, board, onOpenFolder, onSeeMerged }: {
     setChosen(key);
   }, [setChosen]);
   const selection = useSelection(board, chosen, moveOnTo);
-  const select = (row: RecheckRow) => setChosen(rowKey(row));
+  const keepInSight = usePressedRowInSight(list);
+  const select = (row: RecheckRow) => {
+    setChosen(rowKey(row));
+    keepInSight();
+  };
   const { gone, moved } = staleParts(triage);
   const decide = toDecide(triage);
   const lede = decide === 0 ? t('ledeRecheck', { count: remaining }) : decide === remaining ? t('ledeDecide', { count: decide }) : t('ledeBoth', { recheck: remaining - decide, decide });
@@ -70,7 +77,7 @@ export function RecheckSection({ reading, board, onOpenFolder, onSeeMerged }: {
     <h2 id={headingId} className="sr-only">{t('title')}</h2>
     <p role="status" data-testid="recheck-unread" className="text-body text-[color:var(--color-text-tertiary)]">{t('listReading')}</p>
   </section>;
-  return <section aria-labelledby={headingId} aria-busy={busy} data-testid="recheck-section" data-recheck-total={busy ? undefined : remaining} className="space-y-6 pt-6">
+  return <section aria-labelledby={headingId} aria-busy={busy} data-testid="recheck-section" data-recheck-total={busy ? undefined : remaining} className={cn('space-y-6 pt-6', NOTICE_ROOM)}>
     {remaining > 0 || allSettled ? <header className="flex flex-wrap items-end gap-x-6 gap-y-3">
       <div className="min-w-0 flex-1">
         <h2 id={headingId} className="text-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [word-break:keep-all]">
@@ -103,9 +110,12 @@ export function RecheckSection({ reading, board, onOpenFolder, onSeeMerged }: {
         <TriageTierSection tier={triage.first} board={board} selectedKey={selection.key} onSelect={select} />
         <TriageTierSection tier={triage.tidy} board={board} selectedKey={selection.key} onSelect={select} />
       </div>
-      <aside aria-label={selection.row?.name} className="rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] sticky top-[calc(var(--app-title-bar-height)+var(--page-toolbar-height)+1rem)]">
-        <RecheckDetailPane row={selection.row} place={selection.place} board={board} />
-      </aside>
+      <div className="sticky top-[calc(var(--app-title-bar-height)+var(--page-toolbar-height)+1rem)] space-y-2">
+        <aside aria-label={selection.row?.name} className="rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)]">
+          <RecheckDetailPane row={selection.row} place={selection.place} board={board} />
+        </aside>
+        <LastPress board={board} />
+      </div>
     </div> : <>
       <TriageTierSection tier={triage.first} board={board} selectedKey={null} onSelect={() => undefined} />
       <TriageTierSection tier={triage.tidy} board={board} selectedKey={null} onSelect={() => undefined} />

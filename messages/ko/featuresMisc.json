@@ -11,6 +11,7 @@
     "addedKind": "밖에서 추가된 {kind}: {name}",
     "edited": "밖에서 바뀜: {name}",
     "editedKind": "밖에서 바뀐 {kind}: {name}",
+    "renamed": "“{name}” 파일 이름이 바뀌었어요: {file}",
     "removed": "밖에서 삭제됨: {name}",
     "removedKind": "밖에서 삭제된 {kind}: {name}",
     "digestAdded": "{breakdown} 추가",

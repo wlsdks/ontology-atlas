@@ -136,6 +136,7 @@ export function TopologyAgentDock({
   const { meaningAnalysisContext, analysisCapture, captureTaskBaseline } = topologyTurnCapture;
   const { edgePanelModel, setAcpRelationPreview } = topologyAuthoring;
   const draftStore = useMemo(() => createChatDraftStore(vault.handle), [vault.handle]);
+  const keepWaitingDraft = useCallback((text: string) => draftStore.write({ text, prefillNonce: null }), [draftStore]);
   const draftContextKey=JSON.stringify([gitVaultPath,vaultAgentPrefill?.nonce,investigationBasis?.nonce]);
   const [draftContext,setDraftContext]=useState<ChatDraftPresence>(null);
   const handleDraftPresence = useMemo(
@@ -275,6 +276,7 @@ export function TopologyAgentDock({
           prefillRequest={vaultAgentPrefill ?? askPrefill}
           takesFocusOnOpen={takesFocusOnOpen}
           putAway={conversationPutAway}
+          onWaitingDraft={keepWaitingDraft}
         />
       </SilentSuspense>
     </ErrorBoundary>

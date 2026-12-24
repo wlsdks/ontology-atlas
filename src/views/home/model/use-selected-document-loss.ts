@@ -2,15 +2,17 @@ import type { useTopologyPreferences } from "./use-topology-preferences";
 
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { resolveNodeDocument } from "@/entities/knowledge-graph";
-import { isEditorHolding, subscribeEditorHolds } from "@/entities/docs-vault";
+import { isEditorHolding, movedDocument, subscribeEditorHolds, type VaultDoc } from "@/entities/docs-vault";
 import { hasUnsavedText, subscribeUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import type { useToast } from "@/shared/ui";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { documentNotice } from "@/shared/ui/toast/document-notice";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 interface Shown {
   slug: string;
   folder: string | null;
   node: KnowledgeGraphNode;
+  doc: VaultDoc | undefined;
 }
 
 interface Options {
@@ -22,10 +24,14 @@ interface Options {
   /** The folder is read, so a concept missing from it is gone rather than still to come. */
   ready: boolean;
   /**
-   * Whether the folder still holds a file at this slug: a document that no longer reads as a concept,
-   * its top block unclosed for one, has not left the folder.
+   * What the folder holds, read with the concepts. A document still in it that no longer reads as a
+   * concept, its top block unclosed for one, has not left the folder.
    */
-  fileThere: (slug: string) => boolean;
+  documents: readonly VaultDoc[];
+  /** The concept whose own page is open: it stays, and says itself that the file is gone. */
+  openPage: string | null;
+  /** Selects the concept whose document stands at this slug; false when there is none. */
+  follow: (slug: string) => boolean;
   openDocument: (slug: string) => void;
   toast: ReturnType<typeof useToast>;
   t: ReturnType<typeof useTopologyPreferences>["t"];
@@ -35,10 +41,11 @@ const documentOf = (node: KnowledgeGraphNode | null) => (node ? resolveNodeDocum
 
 /**
  * The open concept's document leaving the folder, or no longer reading as a concept, while it is
- * open. A person who did not remove it is told which of the two, and what they were typing in its panel stays: the concept is kept on screen until that
- * text is let go of.
+ * open. A document renamed or moved outside is followed to its new file. A person who did not remove one
+ * is told which of the two, and what they were typing in its panel stays: the concept is kept on screen
+ * until that text is let go of, and its own page until it is closed.
  */
-export function useSelectedDocumentLoss({ selectedSlug, found, folder, draftScope, ready, fileThere, openDocument, toast, t }: Options) {
+export function useSelectedDocumentLoss({ selectedSlug, found, folder, draftScope, ready, documents, openPage, follow, openDocument, toast, t }: Options) {
   const [shown, setShown] = useState<Shown | null>(null);
   // Words a draft keeps are not asked about, yet with the file gone nothing would lead back to them.
   const shownDocument = documentOf(shown?.node ?? null);
@@ -47,24 +54,34 @@ export function useSelectedDocumentLoss({ selectedSlug, found, folder, draftScop
     () => shownDocument !== null && isEditorHolding(draftScope, shownDocument),
     () => false,
   );
+  const docAt = useCallback((slug: string | null) => documents.find((doc) => doc.slug === slug), [documents]);
+  /** The document the app is taking away itself: its page does not call it gone on the way out. */
+  const [removing, setRemoving] = useState<string | null>(null);
   const typing = useSyncExternalStore(subscribeUnsavedText, hasUnsavedText, () => false) || heldInEditor;
   const sameConcept = shown !== null && shown.slug === selectedSlug && shown.folder === folder;
   const lost = sameConcept && ready && documentOf(found) === null;
+  const moved = useMemo(() => (lost && shown.doc ? movedDocument(shown.doc, documents) : null), [documents, lost, shown]);
+  const pageKept = lost && shown.node.id === openPage && !moved && removing !== shownDocument && docAt(shownDocument) === undefined;
+  if (removing !== null && !sameConcept) setRemoving(null);
   // Adjusted during render, so no frame draws a panel without the text it held.
   if (found && selectedSlug && documentOf(found) !== null) {
-    if (!sameConcept || shown.node !== found) setShown({ slug: selectedSlug, folder, node: found });
-  } else if (shown && (!sameConcept || (lost && !typing))) setShown(null);
+    if (!sameConcept || shown.node !== found) setShown({ slug: selectedSlug, folder, node: found, doc: docAt(documentOf(found)) });
+  } else if (shown && (!sameConcept || (lost && !typing && !pageKept))) setShown(null);
 
   const own = useRef<Set<string>>(new Set());
   /** The app is about to remove this document itself; answers how to take that back if it cannot. */
   const expectRemoval = useCallback((slug: string) => {
     own.current.add(slug);
-    return () => void own.current.delete(slug);
+    setRemoving(slug);
+    return () => {
+      own.current.delete(slug);
+      setRemoving(null);
+    };
   }, []);
   const last = useRef<Shown | null>(null);
   useEffect(() => {
     if (found && selectedSlug && documentOf(found) !== null) {
-      last.current = { slug: selectedSlug, folder, node: found };
+      last.current = { slug: selectedSlug, folder, node: found, doc: docAt(documentOf(found)) };
       return;
     }
     const before = last.current;
@@ -74,20 +91,40 @@ export function useSelectedDocumentLoss({ selectedSlug, found, folder, draftScop
       return;
     }
     if (!ready) return;
-    last.current = null;
     const document = documentOf(before.node) ?? "";
-    if (own.current.delete(document)) return;
+    if (own.current.delete(document)) {
+      last.current = null;
+      return;
+    }
+    const at = before.doc && movedDocument(before.doc, documents);
+    // The words being typed keep their panel; it follows once they are saved or let go of.
+    if (at && typing) return;
+    last.current = null;
+    if (at && follow(at.slug)) return;
+    const about = { offer: documentNotice(document) };
     const name = before.node.display ?? before.node.title;
-    if (fileThere(document)) {
+    if (docAt(document)) {
       toast.show(t(typing ? "documentUnreadableWhileTyping" : "documentUnreadable", { name }), "warning", {
         label: t("nodeDatasheet.actionDocument"),
         onClick: () => openDocument(document),
-      });
+      }, about);
       return;
     }
-    toast.show(t(typing ? "documentGoneWhileTyping" : "documentGone", { name }), "warning");
-  }, [found, selectedSlug, folder, ready, fileThere, openDocument, typing, toast, t]);
+    if (before.node.id === openPage && !typing) return;
+    toast.show(t(typing ? "documentGoneWhileTyping" : "documentGone", { name }), "warning", undefined, about);
+  }, [found, selectedSlug, folder, ready, documents, docAt, openPage, follow, openDocument, typing, toast, t]);
 
-  const kept = lost && typing;
-  return { keptNode: kept ? shown.node : null, documentLost: kept, expectRemoval };
+  // The panel's words are saved into the file under its new name; the body editor's draft is kept by the old one.
+  const typedInto = lost && typing && moved && !heldInEditor ? moved.slug : null;
+  const keptNode = useMemo(() => {
+    if (!shown || !lost || !(typing || pageKept)) return null;
+    return typedInto === null ? shown.node : { ...shown.node, evidenceIds: [typedInto, ...shown.node.evidenceIds.slice(1)] };
+  }, [lost, pageKept, shown, typedInto, typing]);
+  return {
+    keptNode,
+    documentLost: keptNode !== null && typedInto === null,
+    /** Nothing is being typed, so the page shows what the file last said and that it is gone. */
+    documentGone: keptNode !== null && !typing,
+    expectRemoval,
+  };
 }

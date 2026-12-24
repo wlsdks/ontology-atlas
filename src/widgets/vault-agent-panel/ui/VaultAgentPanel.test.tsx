@@ -389,7 +389,6 @@ describe('VaultAgentPanel', () => {
     expect(within(card).getByTestId('agent-setup-account')).toHaveTextContent(messages.agentSetup.card.account);
     expect(within(card).getByTestId('agent-setup-action')).toHaveTextContent(messages.agentSetup.card.setUp);
     expect(screen.getByTestId('agent-connection-identity')).toHaveAttribute('data-connection-kind', 'none');
-    expect(screen.queryByTestId('vault-agent-input')).not.toBeInTheDocument();
     expect(screen.queryByTestId('vault-agent-open-settings')).not.toBeInTheDocument();
 
     fireEvent.click(within(card).getByTestId('agent-setup-action'));
@@ -500,13 +499,9 @@ describe('VaultAgentPanel', () => {
     fireEvent.click(await screen.findByTestId('agent-scope-accept'));
 
     const chips = await screen.findAllByTestId('agent-first-words-chip');
-    // Screen → queue → standing. The slot priority is fixed.
-    expect(chips.map((chip) => chip.dataset.firstWordsSlot)).toEqual([
-      'screen',
-      'queue',
-      'standing',
-    ]);
+    expect(chips.map((chip) => chip.dataset.firstWordsSlot)).toEqual(['screen', 'screen', 'standing']);
     expect(chips[0]).toHaveTextContent('결제 처리');
+    expect(chips[1], 'never another concept than the one on screen').toHaveTextContent('결제 처리');
   });
 
   it('pressing a chip sends nothing, because it prefills rather than sends', async () => {
@@ -536,15 +531,28 @@ describe('VaultAgentPanel', () => {
     expect(chips[0].dataset.firstWordsIntent).toBe('empty-vault');
   });
 
-  it('the list without a key comes from the same generator, only as plain text', async () => {
-    // Drawing a button in a moment that cannot be completed is a trap. Same sentence, different clothes.
+  it('takes a question before anyone can answer it, keeps it for the agent to come, and sends nothing', async () => {
     secrets.stored = false;
+    native.on = true;
+    native.setupPlan = FROM_NOTHING;
+    vi.mocked(runAgentTurn).mockClear();
     loadQueueFolder();
-    renderPanel({ insight: { nodes: [payNode, refundNode], edges: [] } as never });
-    await screen.findByTestId('agent-choose-connection');
-    expect(screen.queryAllByTestId('agent-first-words-chip')).toHaveLength(0);
-    const lines = screen.getAllByTestId('agent-first-words-line');
-    expect(lines[0]).toHaveTextContent('결제 처리');
+    const onWaitingDraft = vi.fn();
+    renderPanel({ insight: { nodes: [payNode, refundNode], edges: [] } as never, onWaitingDraft });
+    const box = await screen.findByTestId<HTMLTextAreaElement>('vault-agent-input');
+    expect(onWaitingDraft, 'an empty box would erase a kept draft').not.toHaveBeenCalled();
+    fireEvent.click(screen.getAllByTestId('agent-first-words-chip')[0]!);
+    expect(box.value).toContain('결제 처리');
+    expect(onWaitingDraft).toHaveBeenLastCalledWith(box.value);
+    expect(screen.getByTestId('vault-agent-send')).toBeDisabled();
+    expect(screen.getByTestId('vault-agent-seat')).toHaveTextContent(messages.vaultAgentPanel.locked.draftWaits);
+
+    const setUp = await screen.findByTestId('agent-setup-action');
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(setUp, 'Enter goes to the press that makes someone ready').toHaveFocus();
+    expect(runAgentTurn).not.toHaveBeenCalled();
+    fireEvent.change(box, { target: { value: '' } });
+    expect(onWaitingDraft).toHaveBeenLastCalledWith('');
     secrets.stored = true;
   });
 
