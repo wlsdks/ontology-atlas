@@ -140,7 +140,7 @@ describe('the Ontology folder pane', () => {
     ] as typeof vault.recentVaults;
     mount();
     const [shop, atlas] = screen.getAllByTestId('app-settings-recent-vault-forget');
-    const sentence = 'atlas stays on the list, but you may have to choose its code folder again for Atlas to read the code.';
+    const sentence = 'shop/atlas stays, but you may have to choose its code folder again for Atlas to read the code.';
     fireEvent.click(atlas!);
     expect(screen.queryByText(sentence)).toBeNull();
     fireEvent.click(shop!);

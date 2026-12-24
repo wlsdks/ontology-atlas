@@ -8,7 +8,7 @@ import { VaultSwitchChip } from './VaultSwitchChip';
 
 const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }));
 const vault = vi.hoisted(() => ({
-  example: false, status: 'loaded', handle: { kind: 'directory', name: 'shop' }, manifest: { docs: [] }, recentVaults: [] as unknown[],
+  example: false, status: 'loaded', handle: { kind: 'directory', name: 'shop' } as { kind: string; name: string; rootPath?: string }, manifest: { docs: [] }, recentVaults: [] as unknown[],
   open: vi.fn(), openRecent: vi.fn(), forgetRecent: vi.fn(), close: vi.fn(),
 }));
 
@@ -50,6 +50,7 @@ beforeEach(() => {
   vi.spyOn(Date, 'now').mockImplementation(() => (clock += 1000));
   toast.show.mockReset();
   vault.forgetRecent.mockReset();
+  vault.handle = { kind: 'directory', name: 'shop' };
 });
 
 describe('a folder the switcher could not take off the list', () => {
@@ -79,10 +80,22 @@ describe('a folder the switcher could not take off the list', () => {
     const [first, second] = screen.getAllByTestId('recent-vault-forget');
     fireEvent.click(first);
     expect(screen.getByTestId('recent-vault-forget-question')).toHaveTextContent(
-      'notes stays on the list, but you may have to choose its code folder again for Atlas to read the code.',
+      'shop/notes stays, but you may have to choose its code folder again for Atlas to read the code.',
     );
     fireEvent.click(second);
     expect(screen.getAllByTestId('recent-vault-forget-question')[1]).not.toHaveTextContent('code folder');
+  });
+
+  it('counts the open map, which the menu leaves out, and names it apart from its project', () => {
+    vault.recentVaults = [
+      { ...atlas, name: 'shop', desktopRootPath: '/work/shop' },
+      { ...atlas, id: 'open', name: 'shop', desktopRootPath: '/work/shop/atlas' },
+    ];
+    vault.handle = { kind: 'directory', name: 'shop', rootPath: '/work/shop/atlas' };
+    render(<IntlProvider locale="en" messages={enMessages} timeZone="UTC"><VaultSwitchChip place="map" /></IntlProvider>);
+    fireEvent.click(screen.getByTestId('vault-switch-chip'));
+    fireEvent.click(screen.getByTestId('recent-vault-forget'));
+    expect(screen.getByTestId('recent-vault-forget-question')).toHaveTextContent('shop/atlas stays, but you may have to choose');
   });
 
   it('names the map of a project around the folder, unless that project stays listed too', () => {
@@ -100,7 +113,7 @@ describe('a folder the switcher could not take off the list', () => {
       unmount();
       return text;
     };
-    expect(question([removed, map, notes])).toContain('work map stays on the list, but you may have to choose its code folder again');
+    expect(question([removed, map, notes])).toContain('work/atlas stays, but you may have to choose its code folder again');
     expect(question([removed, map, project])).not.toContain('code folder');
   });
 

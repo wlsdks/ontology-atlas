@@ -31,6 +31,7 @@ import { useStayingMapsNote } from '../model/use-staying-maps-note';
  */
 export function RecentVaultList({
   records,
+  leftOut,
   currentKey,
   busy,
   onOpen,
@@ -43,6 +44,8 @@ export function RecentVaultList({
   className,
 }: {
   records: ReadonlyArray<LocalFsHandleRecord>;
+  /** The open folder when `records` leaves it out: what a removal says beforehand counts it. */
+  leftOut?: LocalFsHandleRecord;
   /** Key of the folder the last session had open, so one row can be marked as such. */
   currentKey: string | null;
   busy: boolean;
@@ -70,7 +73,7 @@ export function RecentVaultList({
   const listRef = useRef<HTMLDivElement | null>(null);
   const rows = reachability ? buildRecentVaultRows({ records, reachability, currentKey }) : [];
   const { listed, missing } = partitionRecentVaultRows(rows);
-  const forgetNote = useStayingMapsNote(records);
+  const forgetNote = useStayingMapsNote(leftOut ? [...records, leftOut] : records);
   const { forgetMissing, forgetAllMissing } = useForgetMissing({ listRef, missingKeys: missing.map((row) => row.key), onForget, onForgetAll });
 
   const { scrollerRef, scrollerStyle, shown, fold } = useFoldedFolders(listed);
