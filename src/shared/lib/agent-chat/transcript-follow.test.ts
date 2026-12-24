@@ -57,6 +57,9 @@ describe('a person scrolling up stops the follow', () => {
     // A box at its end is clamped when content shrinks; that keeps the state.
     expect(afterScroll(reading(END), box(END - 1, 4_999)).following).toBe(false);
     expect(afterScroll(following(END), box(END - 40, 4_960)).following).toBe(true);
+    // A taller box moves up by as much as it grew, whatever text came with it.
+    expect(afterScroll(following(END), box(END - 40), { tallerPx: 40 }).following).toBe(true);
+    expect(afterScroll(following(END), box(END - 60), { tallerPx: 40 }).following).toBe(false);
   });
 });
 
@@ -71,8 +74,8 @@ describe('returning to the end resumes the follow', () => {
   });
 
   it('resumes when text that landed before the scroll event moved the end past the slack', () => {
-    expect(afterScroll(reading(3_000), box(END, 5_030), 30).following).toBe(true);
-    expect(afterScroll(reading(3_000), box(END - 40, 5_030), 30).following).toBe(false);
+    expect(afterScroll(reading(3_000), box(END, 5_030), { grownPx: 30 }).following).toBe(true);
+    expect(afterScroll(reading(3_000), box(END - 40, 5_030), { grownPx: 30 }).following).toBe(false);
   });
 
   it('resumes on the explicit door without touching the recorded position', () => {
