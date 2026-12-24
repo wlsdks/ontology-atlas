@@ -224,6 +224,7 @@
   "composerPlaceholderSubject": "Ask about {subject}, or give it a task",
   "startingSuggestions": "Good first requests",
   "composerHint": "Enter to send · ⇧Enter for a new line",
+  "composerWaits": "You can send this when the answer ends",
   "history": "Past chats",
   "historyUnreadable": "Could not read past chats from the agent.",
   "newChat": "New chat",

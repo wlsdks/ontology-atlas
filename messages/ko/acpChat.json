@@ -224,6 +224,7 @@
   "composerPlaceholderSubject": "{subject}에 대해 물어보거나 시켜요",
   "startingSuggestions": "처음 해 볼 만한 요청",
   "composerHint": "Enter로 보내고 ⇧Enter로 줄바꿈",
+  "composerWaits": "답변이 끝나면 보낼 수 있어요",
   "history": "지난 대화",
   "historyUnreadable": "에이전트에서 지난 대화를 읽어 오지 못했어요.",
   "newChat": "새 대화",

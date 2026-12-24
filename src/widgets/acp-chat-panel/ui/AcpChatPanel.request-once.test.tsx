@@ -5,6 +5,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import enMessages from '../../../../messages/en.json';
 import { bridge, replyTo, resetPanelHarness, undo, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
 
 import { keptPanels } from '../model/kept-panels';
@@ -119,5 +120,20 @@ it('does not send a request again that the person stopped, though its agent has 
   view.rerender(app('codex-acp', pressed));
   await connectCodex();
   await status('ready');
+  expect(sentOf('session/prompt')).toHaveLength(1);
+});
+
+it('says why Enter sends nothing while the agent answers, and keeps the words', async () => {
+  render(app('claude-acp', request()));
+  await connect(1);
+  await waitFor(() => expect(sentOf('session/prompt')).toHaveLength(1));
+  await status('thinking');
+  const field = screen.getByRole('textbox');
+  act(() => field.focus());
+  expect(screen.getByTestId('acp-chat-hint')).toHaveTextContent(enMessages.acpChat.composerWaits);
+  fireEvent.change(field, { target: { value: 'And then?' } });
+  fireEvent.keyDown(field, { key: 'Enter' });
+  expect(screen.getByTestId('acp-chat-send-waits')).toHaveTextContent(enMessages.acpChat.composerWaits);
+  expect(field).toHaveValue('And then?');
   expect(sentOf('session/prompt')).toHaveLength(1);
 });

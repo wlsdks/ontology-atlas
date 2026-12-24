@@ -224,6 +224,7 @@
   "composerPlaceholderSubject": "{subject}について質問するか、タスクを依頼します",
   "startingSuggestions": "最初のおすすめ依頼",
   "composerHint": "Enterで送信 · ⇧Enterで改行",
+  "composerWaits": "回答が終わると送信できます",
   "history": "過去の会話",
   "historyUnreadable": "エージェントから過去の会話を読み込めませんでした。",
   "newChat": "新しい会話",

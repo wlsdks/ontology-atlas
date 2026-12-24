@@ -224,6 +224,7 @@
   "composerPlaceholderSubject": "询问 {subject}，或交给它一项任务",
   "startingSuggestions": "不错的首批请求",
   "composerHint": "Enter 发送 · ⇧Enter 换行",
+  "composerWaits": "回答结束后可以发送",
   "history": "历史对话",
   "historyUnreadable": "无法从代理读取历史对话。",
   "newChat": "新对话",

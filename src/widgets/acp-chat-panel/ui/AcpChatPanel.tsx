@@ -970,8 +970,11 @@ export function AcpChatPanelBody({
                 'pointer-events-none absolute right-3 top-3 bg-[color:var(--color-overlay-2)] text-[color:var(--color-text-quaternary)]',
             })}
           >
-            {t('composerHint')}
+            {t(busy ? 'composerWaits' : 'composerHint')}
           </span>
+        ) : null}
+        {composerFocused && busy && draft.trim().length > 0 ? (
+          <p role="status" data-testid="acp-chat-send-waits" className="px-3 pt-2 text-caption text-[color:var(--color-text-tertiary)]">{t('composerWaits')}</p>
         ) : null}
 
         {slashOpen ? (
