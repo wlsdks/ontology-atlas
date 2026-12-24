@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: architecture
 date: 2026-12-24
-result: "not measured; the question names the commits and files that exist nowhere else"
+result: "the question names what exists nowhere else; for 138,000 files the press went from 15.8 to 10.4 s, one run each"
 ---
 
 # Deleting a fix's worktree says what is lost
@@ -31,7 +31,8 @@ and why.
 
 ## What it saved
 
-Not measured. Two commands became one.
+Two commands became one. For a worktree of 138,000 files the press took 15.8 s, and 10.4 s after the
+repairs (one run each, on one Mac). Other changes of the repository no longer wait while the files go.
 
 ## What we compared it with
 
@@ -43,11 +44,16 @@ Taking a turn only. That stops two changes at once, but does not see files nobod
 The first version never named a commit as lost. It asked Git for commits held elsewhere, and Git counted
 the worktree that was about to go. A test caught it.
 
-We planted 24 faults, and the tests caught 22 at first. One showed a weak test, now stronger. The other
-showed a check that did nothing, now gone.
+A review tried 25 cases and found eight faults, now repaired. The question still called some work safe that
+was not, such as a commit held only by a stash. A file saved while the deletion ran was deleted too. After
+Cancel the page said it was deleting, and offered no way to delete.
 
-A review was running when this was written. **Its result is not known yet.** Nobody had looked at the
-question on the screen. The time to look through a worktree with many files was not measured.
+The folder now gets a new name first, and only what was read is deleted. A start of a fix also gives up its
+turn sooner, so that others wait less.
+
+A second look found four more faults. The worst came from that new order: a start cut off before its files
+are written looks like an ordinary fix. **The repair was being made** when this was written. That repairs need a
+look of their own is [Cleanup's lesson](../reliability/a-cleanup-keeps-work-it-cannot-see.md).
 
 ## Where the idea came from
 
@@ -55,5 +61,5 @@ The sorting of all commands, which found this one.
 
 ## Commits or pull requests
 
-`46a6efa408`, `4092bc87a8`, `4b466072a4`, not on `main` when this was written. The planted faults come from the
-builder's report, which is not in the repository. Slice S12.
+`46a6efa408`, `4092bc87a8`, `4b466072a4`; the repairs: `eff9755741`, `787a7052d0`; not on `main` when this was
+written. The cases and the times come from reports that are not in the repository. Slice S12.

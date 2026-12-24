@@ -78,7 +78,7 @@ From 2026-12-22 the code moves to a new structure, one small step at a time. A s
 and [the plan](../architecture/migration.md) numbers them. Read in this order, the files tell it as one
 story. A file says how things stood on the day it was written. This sentence is the current one:
 pull request #5112, which contains the closed #5032, #5056 and #5075, was merged on 2026-12-24, and so was #5136
-with parts 21, 32 and the beginning of 33. Parts 34 to 38 and 45 stand on a branch that is not merged yet.
+with parts 21, 32 and the beginning of 33. Parts 34 to 39, 41, 42 and 48 stand on a branch that is not merged yet.
 
 **Why.** Atlas is to gain a great many small features, built by agents side by side, and to drop some
 again. The structure is for that, not for speed. Its parts were tried in small models first
@@ -138,20 +138,23 @@ again. The structure is for that, not for speed. Its parts were tried in small m
 35. [Two texts can come back](architecture/a-deleted-project-and-a-restored-file-come-back.md): what helps more than a line in a log.
 36. [Cleanup keeps what it cannot see](reliability/a-cleanup-keeps-work-it-cannot-see.md): the repairs made four new faults.
 37. [Deleting a fix says what is lost](architecture/deleting-a-fix-says-what-is-lost.md): it had said "removed" without looking.
-38. [The connected tools have one reader](architecture/the-connected-tools-are-read-and-changed-in-one-place.md): the page no longer holds the text.
+38. [The connected tools have one reader](architecture/the-connected-tools-are-read-and-changed-in-one-place.md): three rounds of rules, and one sentence in their place.
+39. [A read that failed ends no agent](architecture/a-read-that-failed-ends-no-agent.md): two facts in place of two crates.
 
 **Towards the conversation in Rust:**
 
-39. [The agent's lines have types](architecture/the-agents-lines-have-types-in-rust.md): a library refused, and recordings with a gap.
+40. [The agent's lines have types](architecture/the-agents-lines-have-types-in-rust.md): a library refused, and recordings with a gap.
+41. [A turn goes on when its screen is left](architecture/a-turn-goes-on-when-its-screen-is-left.md): the smallest step first.
+42. [We try the real agent first](ways-of-working/a-real-agent-shows-what-a-stand-in-hides.md): what our polite stand-in hid.
 
 **On the way:**
 
-40. [A test makes Git do what it counts on](checks/a-test-makes-git-do-what-it-counts-on.md): a newer Git stopped every merge with Rust in it.
-41. [The commit hook works on a Mac](checks/the-commit-hook-reads-message-files-on-a-mac.md): a check that had never refused.
-42. [A started check never passes unread](reliability/a-script-knows-it-was-started.md): it was not one script but 162.
-43. [A CI job does not hold the machine it waits for](checks/a-job-never-holds-the-runner-it-waits-for.md): waiting jobs kept the builder out.
-44. [Joined parts are checked again](ways-of-working/finished-parts-are-checked-again-once-joined.md): what no part could show alone.
-45. [The tests make half the file changes](checks/the-app-s-tests-make-half-the-file-changes.md): a target that was not reached.
+43. [A test makes Git do what it counts on](checks/a-test-makes-git-do-what-it-counts-on.md): a newer Git stopped every merge with Rust in it.
+44. [The commit hook works on a Mac](checks/the-commit-hook-reads-message-files-on-a-mac.md): a check that had never refused.
+45. [A started check never passes unread](reliability/a-script-knows-it-was-started.md): it was not one script but 162.
+46. [A CI job does not hold the machine it waits for](checks/a-job-never-holds-the-runner-it-waits-for.md): waiting jobs kept the builder out.
+47. [Joined parts are checked again](ways-of-working/finished-parts-are-checked-again-once-joined.md): what no part could show alone.
+48. [The tests make half the file changes](checks/the-app-s-tests-make-half-the-file-changes.md): a target that was not reached.
 
 The next slice adds its part in its own pull request, once it is built and reviewed:
 

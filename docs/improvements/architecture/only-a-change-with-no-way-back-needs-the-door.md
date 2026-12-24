@@ -26,12 +26,12 @@ a turn. Every change of a person's file states what it replaces.
 - The two that lost a text [now keep it](a-deleted-project-and-a-restored-file-come-back.md), which helps a
   person more than a line in a log.
 - One table gives the turns in order, and a press waits 30 seconds at most. It replaced the door's own
-  table. Three of Git's and one of the server stop still stand.
+  table, three of Git's and one of the server stop.
 
 ## What it saved
 
-Not measured in time. Of the two changes for the door, [one](deleting-a-fix-says-what-is-lost.md) is built;
-the stop of a server is not on this branch yet.
+Not measured in time. Both changes for the door are built: [the deletion of a fix](deleting-a-fix-says-what-is-lost.md)
+and the stop of a server.
 
 ## What we compared it with
 
@@ -48,7 +48,7 @@ In a review 10 threads asked for 15,000 turns. They got 9,660 with no overlap, a
 time. With the order rule broken on purpose there were 9,611 overlaps.
 
 But an author could forget the turn unnoticed. A function that writes can now ask for it as an argument,
-and the commands of a fix do. **Git's sixteen commands do not yet**; they were being written.
+and Git's commands and those of a fix do: a write without it does not compile.
 
 A terminal or a second Atlas takes no turn. Look again if a bot may push, pull or restore.
 
@@ -58,6 +58,6 @@ Our own count.
 
 ## Commits or pull requests
 
-`a1284ab8c8`, `6bb938959a`, `d90b417b82`, not on `main` when this was written. Counts: decision
+`a1284ab8c8`, `6bb938959a`, `d90b417b82`, `11253de326`, `989de253f7`, not on `main` when this was written. Counts: decision
 `22feecfa`. The other figures come from two reports that are not in the repository. Slice S10;
 S13 was dropped.
