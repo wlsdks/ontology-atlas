@@ -260,10 +260,10 @@ test('a lane that compiles Rust after the cached MCP program is told so, and onl
 test('a focused MCP wrapper is dropped only when another planned script runs its whole file', () => {
   const scripts = {
     'test:mcp:dogfood': 'node --test scripts/dogfood/dogfood-mcp-walk.test.mjs',
-    'test:mcp:maintenance': 'node scripts/ci/run-focused-node-test.mjs --test-name-pattern "maintenance" scripts/dogfood/dogfood-mcp-walk.test.mjs',
+    'test:mcp:part': 'node scripts/ci/run-focused-node-test.mjs --test-name-pattern "part" scripts/dogfood/dogfood-mcp-walk.test.mjs',
     'test:mcp:rpc': 'node scripts/ci/run-focused-node-test.mjs --test-name-pattern "lifecycle" scripts/lib/mcp-test-rpc.test.mjs',
   };
-  const planned = ['pnpm test:mcp:maintenance', 'pnpm test:mcp:rpc', 'pnpm docs:surface:check'];
+  const planned = ['pnpm test:mcp:part', 'pnpm test:mcp:rpc', 'pnpm docs:surface:check'];
   assert.deepEqual(withoutSubsetsOfWholeFiles(planned, scripts), planned);
   assert.deepEqual(
     withoutSubsetsOfWholeFiles(['pnpm test:mcp:dogfood', ...planned], scripts),

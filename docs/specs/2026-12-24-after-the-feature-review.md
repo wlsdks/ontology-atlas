@@ -58,7 +58,7 @@ on this repository the model picked 44 to 49% rightly.
 | Id | Item | Done when | State |
 |---|---|---|---|
 | C1 | Review opens on the work just done | The newest commit's concepts lead, with the changed code beside each, and changes off the map are named | done (#5084) |
-| C2 | The person's own agent picks the concepts to check and names what the map lacks | Opt-in, says what leaves the computer; decision record first | doing: the question changed and was tried by hand (Revisions); waits for the owner's marks |
+| C2 | The person's own agent picks the concepts to check and names what the map lacks | Opt-in, says what leaves the computer; decision record first | closed without a screen: the trial gave no evidence that a person needs one (Revisions) |
 | C3 | People judge a sample of commits, to test the answers C2 is scored against | At least 10 commits judged by a person | owner |
 | C4 | This repository's map gets the concepts it lacks: Review, Needs you, Monitor, Harness | Each has a concept, a rule keeps a new screen from landing without one, and two stale texts are renewed: the project note's count of what is not mapped yet, and the descriptions of the human-workbench, code-evidence and agent-access domains | done (#5085) |
 | C5 | The 14 documents found wrong, stale or incomplete are corrected | Each claim checked against the code again | done (#5063) |
@@ -136,3 +136,8 @@ branch or is built on it: A1 meets #4977, and A2 meets the refactoring of the un
   project concept held a connection. The mark set before building the Map's line was that at least 25%
   of public repositories hold an agent file. Of 100 pushed in the two weeks before, drawn ten from each
   of ten languages among those with 200 to 20,000 stars, 66 did.
+- 2026-12-24: C2 closed. The trial put ten changes the map had not followed before the owner, to mark those
+  they were glad to learn of; the owner left the judgment to the lead. No mark was given, so the trial shows
+  neither use nor uselessness, and a screen that sends content to a model is not built on that. The question
+  "what no longer matches the map since the last check" joins the scheduled recheck instead. Reopen this when
+  people who use the recheck act on what that question finds.

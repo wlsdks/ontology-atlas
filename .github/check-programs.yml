@@ -108,7 +108,6 @@ checks:
   test-mcp-docs: pnpm test:mcp:docs
   test-mcp-dogfood: pnpm test:mcp:dogfood
   test-mcp-dogfood-timeout: pnpm test:mcp:dogfood:timeout
-  test-mcp-maintenance: pnpm test:mcp:maintenance
   test-mcp-package: pnpm test:mcp:package
   test-mcp-registration: pnpm test:mcp:registration
   test-mcp-rpc: pnpm test:mcp:rpc

@@ -89,12 +89,6 @@ export const rules = [
     matches: [/^scripts\/dogfood\/dogfood-mcp-walk\.(?:mjs|test\.mjs)$/],
   },
   {
-    order: 1120,
-    command: 'pnpm test:mcp:maintenance',
-    reason: 'the dogfood maintenance queue reader changed',
-    matches: [/^scripts\/dogfood\/dogfood-status\.(?:mjs|test\.mjs)$/],
-  },
-  {
     order: 1080,
     command: 'pnpm test:mcp:dogfood',
     reason: 'MCP dogfood helper changed',
