@@ -329,7 +329,10 @@ fn a_computer_that_hangs_holds_the_end_of_an_agent_for_about_a_second() {
     let waited = asked_at.elapsed();
     drop(ends);
     assert!(answer.is_err(), "nothing was read, so nothing is told");
-    assert!(waited < Duration::from_millis(1_800), "it waited {waited:?}");
+    assert!(
+        waited < Duration::from_millis(1_800),
+        "it waited {waited:?}"
+    );
 }
 
 /// The three operations of one beat, one after another: asks that overlap would share one listing
