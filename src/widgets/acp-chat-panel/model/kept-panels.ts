@@ -1,8 +1,9 @@
 import type { StaysFor } from '@/features/acp-session';
 import { createChatDraftStore } from '@/shared/lib/agent-chat/chat-drafts';
+import type { DraftStore } from '@/shared/lib/agent-chat/use-message-box';
 import { folderHolder, folderHolds, type FolderHold } from '@/shared/lib/agent-chat/folder-holds';
 
-import type { AcpChatPanelProps, DraftStore, HeldRequest, OpeningRequest } from '../ui/chat-panel/chat-panel-props';
+import type { AcpChatPanelProps, HeldRequest, OpeningRequest } from '../ui/chat-panel/chat-panel-props';
 import { chatScreenOf, type FolderBusy } from './folder-busy';
 import { openingLedger } from './opening-ledger';
 import { dockOf, sameDock, strayWords, type UnsentWords } from './stray-words';

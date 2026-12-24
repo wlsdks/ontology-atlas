@@ -17,6 +17,8 @@ import {
   startUserTurn,
   waitFor,
 } from '@/tests/helpers/acp-chat-panel-harness';
+import { createChatDraftStore } from '@/shared/lib/agent-chat/chat-drafts';
+import { EMPTY_BOX } from '@/shared/lib/agent-chat/message-box';
 import { endingLosesWords } from '@/shared/lib/navigation/unsaved-text';
 import { keptPanels } from '../model/kept-panels';
 import { AcpChatPanel } from './AcpChatPanel';
@@ -447,10 +449,9 @@ describe('chat panel: a seated request stands as only a readable sentence, and t
   const seat = () => bootSession({ prefillRequest: { text: SEATED, nonce: 1 } });
 
   it('retains the complete folded evidence across a draft-store remount without sending it', async () => {
-    let saved = {text:'',prefillNonce:null as number|null};
-    const draftStore = { read: () => saved, write: (value: typeof saved) => { saved = value; } };
+    const draftStore = createChatDraftStore(null);
     await bootSession({ prefillRequest: { text: SEATED, nonce: 1 }, draftStore });
-    await waitFor(() => expect(saved.text).toBe(SEATED));
+    await waitFor(() => expect(draftStore.read().box.request?.full).toBe(SEATED));
     cleanup();bridge.sent.length=0;
     await bootSession({ draftStore });
     expect(screen.getByRole('textbox')).toHaveValue(LEAD);
@@ -464,8 +465,7 @@ describe('chat panel: a seated request stands as only a readable sentence, and t
   });
 
   it.each(['edited', 'cleared', 'sent'] as const)('does not reapply a consumed prefill after a %s draft changes runtime', async (mode) => {
-    let saved = {text:'',prefillNonce:null as number|null};
-    const draftStore = { read: () => saved, write: (value: typeof saved) => { saved = value; } };
+    const draftStore = createChatDraftStore(null);
     const prefillRequest = { text: SEATED, nonce: 1 };
     await bootSession({ prefillRequest, draftStore });
     const expected = mode === 'edited' ? 'My revised question.' : '';
@@ -473,13 +473,40 @@ describe('chat panel: a seated request stands as only a readable sentence, and t
       fireEvent.click(screen.getByTestId('acp-chat-send'));
       await waitFor(() => expect(bridge.sent.some((m) => m.method === 'session/prompt')).toBe(true));
     } else fireEvent.change(screen.getByRole('textbox'), { target: { value: expected } });
-    await waitFor(() => expect(mode === 'edited' ? saved.text.startsWith(expected) : saved.text === '').toBe(true));
+    await waitFor(() => expect(draftStore.read().box.draft).toBe(expected));
     cleanup();bridge.sent.length=0;
     const view=render(<AcpChatPanel resumeLatest={false} runtimeId="codex-acp" runtimeLabel="Codex" vaultRoot="/vault" sessionEnabled={false} prefillRequest={prefillRequest} draftStore={draftStore}/>);
     expect(screen.getByRole('textbox')).toHaveValue(expected);
     expect(bridge.sent.some((m) => m.method === 'session/prompt')).toBe(false);
     view.rerender(<AcpChatPanel resumeLatest={false} runtimeId="codex-acp" runtimeLabel="Codex" vaultRoot="/vault" sessionEnabled={false} prefillRequest={{text:'A fresh investigation.\n\nScope:\nnew evidence',nonce:2}} draftStore={draftStore}/>);
-    expect(screen.getByRole('textbox')).toHaveValue(mode === 'edited' ? 'My revised question.\n\nA fresh investigation.' : 'A fresh investigation.');
+    expect(screen.getByRole('textbox')).toHaveValue('A fresh investigation.');
+    if (mode === 'edited') expect(screen.getByTestId('chat-words-aside')).toHaveTextContent('My revised question.');
+    else expect(screen.queryByTestId('chat-words-aside')).toBeNull();
+  });
+
+  it('gives half a sentence back once the request seated over it was sent, and not to the agent with it', async () => {
+    const draftStore = createChatDraftStore(null);
+    draftStore.write({ box: { ...EMPTY_BOX, draft: 'Which parts of checkout' }, prefillNonce: null });
+    await bootSession({ prefillRequest: { text: SEATED, nonce: 1 }, draftStore });
+    expect(screen.getByRole('textbox')).toHaveValue(LEAD);
+    expect(screen.getByTestId('chat-words-aside')).toHaveTextContent('Which parts of checkout');
+    fireEvent.click(screen.getByTestId('acp-chat-send'));
+    await waitFor(() => expect(bridge.sent.some((m) => m.method === 'session/prompt')).toBe(true));
+    const { params } = bridge.sent.filter((m) => m.method === 'session/prompt').at(-1)!;
+    expect((params as { prompt: Array<{ text?: string }> }).prompt[0].text).toBe(SEATED);
+    expect(screen.getByRole('textbox')).toHaveValue('Which parts of checkout');
+    expect(screen.queryByTestId('chat-words-aside')).toBeNull();
+    expect(screen.queryByTestId('acp-chat-seated-detail')).toBeNull();
+  });
+
+  it('puts the words set aside after the request at a press, and focuses the box to write on', async () => {
+    const draftStore = createChatDraftStore(null);
+    draftStore.write({ box: { ...EMPTY_BOX, draft: 'Which parts of checkout' }, prefillNonce: null });
+    await bootSession({ prefillRequest: { text: SEATED, nonce: 1 }, draftStore });
+    fireEvent.click(screen.getByTestId('chat-words-aside-add'));
+    expect(screen.getByRole('textbox')).toHaveValue(`${LEAD}\n\nWhich parts of checkout`);
+    await waitFor(() => expect(screen.getByRole('textbox')).toHaveFocus());
+    expect(screen.queryByTestId('chat-words-aside')).toBeNull();
   });
 
   it('when the sentence is edited and sent, the attached instruction follows after the edited sentence unchanged', async () => {

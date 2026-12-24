@@ -12,8 +12,11 @@ Ordinary unsent chat text waits in its dock for as long as the app runs: after
 another screen, and after another folder was opened and this one again. Every
 chat dock keeps its own, by the folder's path; another folder with the same name
 does not inherit it. It is held in memory only, so quitting asks first. Sending
-or clearing removes the recoverable text. Prepared evidence requests remain within their originating
-review context. Restoring text never sends it. Opening the dock from the map Agent button records
+or clearing removes the recoverable text. A request the app prepares goes into the box alone: the
+person's own words wait in one line above it, come back once it is sent or cleared, and **Add now**
+puts them after it. The map's coding-agent and built-in panels share that box, and only the open one
+writes it. The request itself ends with its screen or folder, inside its originating review context;
+what the person wrote into it is kept as their own words. Restoring text never sends it. Opening the dock from the map Agent button records
 that button as the return target, including pointer activation on macOS WebKit.
 Closing the dock restores focus there so Enter can reopen it without navigating
 from the start of the map.

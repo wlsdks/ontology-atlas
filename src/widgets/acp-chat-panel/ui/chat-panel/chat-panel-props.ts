@@ -6,6 +6,8 @@ import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import type { DirectAnswerer } from '@/shared/ui/agent-dock/answerer-picker';
 
 import type { SelectedConcept } from '@/shared/lib/agent-request/selected-concept';
+import type { SeatedRequest } from '@/shared/lib/agent-chat/message-box';
+import type { DraftStore } from '@/shared/lib/agent-chat/use-message-box';
 
 import type {
   AcpAutoDecision,
@@ -80,33 +82,18 @@ export interface OpeningRequest {
   saysEnded?: boolean;
 }
 
-interface DraftSnapshot {
-  text: string;
-  prefillNonce: number | null;
-}
-
-export interface DraftStore {
-  read: () => DraftSnapshot;
-  write: (draft: DraftSnapshot) => void;
-}
-
 export interface MeaningTransitionContext {
   handle: FileSystemDirectoryHandle;
   fileHandles: ReadonlyMap<string, FileSystemFileHandle>;
   writable: boolean;
 }
 
-export interface SeatedDetail {
-  lead: string;
-  detail: string;
-  full: string;
-}
-
 /** A request pressed while the agent starts; it goes out once, to the runtime and folder it was written for. */
 export interface HeldRequest {
   text: string;
   lead: string;
-  seatedDetail: SeatedDetail | null;
+  /** The app's request it was written from; null for the person's own words. */
+  request: SeatedRequest | null;
   runtimeId: string;
   vaultRoot: string | null;
 }

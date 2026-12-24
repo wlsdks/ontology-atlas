@@ -5,20 +5,20 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { LeftCommands } from '../../LeftCommands';
 import { BUILD_STEPS, type TurnActivity, type TurnWrites } from '../../turn-activity';
-import type { ChatT, GrayT, SeatedDetail, SessionState } from '../chat-panel-props';
+import type { ChatT, GrayT, SessionState } from '../chat-panel-props';
 
-export function SeatedDetailDisclosure({ t, detail }: { t: ChatT; detail: SeatedDetail }) {
+export function SeatedDetailDisclosure({ t, detail }: { t: ChatT; detail: string }) {
   return (
     <Disclosure
       className="mb-2"
       summaryTestId="acp-chat-seated-detail"
-      summary={t('seatedDetail', { lines: detail.detail.split('\n').filter((line) => line.trim()).length })}
+      summary={t('seatedDetail', { lines: detail.split('\n').filter((line) => line.trim()).length })}
     >
       <p
         data-testid="acp-chat-seated-detail-text"
         className="mt-1.5 whitespace-pre-wrap break-words font-mono text-caption leading-caption text-[color:var(--color-text-quaternary)]"
       >
-        {detail.detail}
+        {detail}
       </p>
     </Disclosure>
   );

@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+
+import { EMPTY_BOX, ownWords, seatRequest, takeWordsBack, writeIn, type SeatedRequest } from './message-box';
+
+const HALF = 'half of my own message';
+const asked = (lead: string, detail: string | null = null): SeatedRequest => ({ lead, detail, full: detail ? `${lead}\n\n${detail}` : lead });
+const typed = (draft: string) => writeIn(EMPTY_BOX, draft);
+const FIND_X = asked('Find x.\nAnswer in one line.', 'Scope:\nall of it');
+
+describe('a request in a message box', () => {
+  it('sets the person’s own words aside, and they return once it is sent or removed', () => {
+    const box = seatRequest(typed(HALF), FIND_X);
+    expect(box).toEqual({ draft: FIND_X.lead, request: FIND_X, aside: HALF });
+    expect(writeIn(box, '')).toEqual(typed(HALF));
+    expect(writeIn(writeIn(box, ''), ''), 'cleared by the person, they stay cleared').toEqual(EMPTY_BOX);
+  });
+
+  it('gives way to the next one, which the person’s words wait for too', () => {
+    const next = asked('Find y.');
+    expect(seatRequest(seatRequest(EMPTY_BOX, FIND_X), next)).toEqual({ draft: next.lead, request: next, aside: '' });
+    const written = writeIn(seatRequest(typed(HALF), FIND_X), `${FIND_X.lead}\nAnd test it.`);
+    expect(seatRequest(written, next).aside).toBe(`${HALF}\n\nAnd test it.`);
+  });
+
+  it('is not written a second time over what the person made of it', () => {
+    const edited = writeIn(seatRequest(typed(HALF), FIND_X), 'Find x, please.');
+    expect(seatRequest(edited, FIND_X)).toBe(edited);
+    expect(seatRequest(typed(FIND_X.lead), FIND_X).aside, 'the same words are not two').toBe('');
+  });
+
+  it('keeps the words after it when the person takes them back, and none are then left aside', () => {
+    const both = takeWordsBack(seatRequest(typed(HALF), FIND_X));
+    expect(both).toEqual({ draft: `${FIND_X.lead}\n\n${HALF}`, request: FIND_X, aside: '' });
+    expect(ownWords(both)).toBe(HALF);
+  });
+});
+
+describe('the words of a box that are the person’s own', () => {
+  const inBox = (draft: string) => ownWords(writeIn(seatRequest(EMPTY_BOX, FIND_X), draft));
+
+  it.each([
+    ['nothing of an untouched request', FIND_X.lead, ''],
+    ['what follows its last line', `${FIND_X.lead} And test it.`, 'And test it.'],
+    ['paragraphs around it', `Hello.\n\n${FIND_X.lead}\n\nAnd\n\ntest it.`, 'Hello.\n\nAnd\n\ntest it.'],
+    ['a line they rewrote, whole', 'Find x and y.\nAnswer in one line.', 'Find x and y.'],
+    ['all of it, once they wrote another', 'Something else.', 'Something else.'],
+  ])('are %s', (_what, draft, own) => {
+    expect(inBox(draft)).toBe(own);
+  });
+
+  it('are all of a box without a request', () => {
+    expect(ownWords(typed(HALF))).toBe(HALF);
+  });
+});

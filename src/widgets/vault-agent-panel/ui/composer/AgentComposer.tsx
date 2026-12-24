@@ -21,6 +21,7 @@ export function AgentComposer({
   mirrorRef,
   draft,
   onDraftChange,
+  aside = null,
   hidesTop,
   onHidesTopChange,
   subject,
@@ -36,6 +37,8 @@ export function AgentComposer({
   mirrorRef: RefObject<HTMLTextAreaElement | null>;
   draft: string;
   onDraftChange: (text: string) => void;
+  /** Above the box: the person's words that wait beside a request the app put in it. */
+  aside?: ReactNode;
   hidesTop: boolean;
   onHidesTopChange: (hidesTop: boolean) => void;
   /** The concept the question is about, named in the placeholder. */
@@ -59,6 +62,7 @@ export function AgentComposer({
   };
   return (
     <div data-testid="vault-agent-composer" className={CHAT_COMPOSER_CARD_CLASS}>
+      {aside}
       <div className="relative">
         <Textarea
           ref={inputRef}

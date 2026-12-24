@@ -297,6 +297,10 @@
   "sentRequest": "送った内容を見る",
   "firstMapRequest": "コードを読んで最初の地図を作って",
   "seatedDetail": "この画面が追加した指示{lines}件",
+  "wordsAside": {
+    "label": "書きかけの文は送信後に戻ります",
+    "add": "今入れる"
+  },
   "toolRepeat": "同じ呼び出しを{count}回",
   "toolOutcome": {
     "foundUnit": "件ヒット",
