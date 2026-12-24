@@ -108,9 +108,11 @@ function bridgePageTests(root) {
 
 /**
  * `suggestions` as this computer runs them, with `leftToCi` naming in words what it does not:
- * `[{ what, where }]`, and `leftToMain` what no pull request runs either. `commentOnlyPaths` changed no behaviour, so they select no test.
+ * `[{ what, where }]`, and `leftToMain` what no pull request runs either. `commentOnlyPaths`
+ * changed no behaviour, so they select no test; `known` is what comparing with the base told (`knownAgainst`).
  */
-export function narrowToLocalRun(suggestions, { root = process.cwd(), reach = readTestReach(root), rustRows = localRustRows, commentOnlyPaths = [] } = {}) {
+export function narrowToLocalRun(suggestions, { root = process.cwd(), reach = readTestReach(root), rustRows = localRustRows, commentOnlyPaths = [], known } = {}) {
+  const { nearestTests, testsReaching } = known ? reach.forChange(known) : reach;
   const commentOnly = new Set(commentOnlyPaths);
   const changed = [...suggestions.paths, ...suggestions.deletedPaths].filter((path) => !commentOnly.has(path));
   const leftToCi = [];
@@ -122,8 +124,8 @@ export function narrowToLocalRun(suggestions, { root = process.cwd(), reach = re
     const named = new Set(commands.filter((row) => !isUnitSweep(row) && row.command.startsWith(VITEST_RUN))
       .flatMap((row) => row.command.slice(VITEST_RUN.length).split(' ')));
     const own = new Set(changed);
-    const nearest = reach.nearestTests(changed).filter((test) => !own.has(test) && !named.has(test));
-    const further = reach.testsReaching(changed).unit.filter((test) => !own.has(test)).length - nearest.length;
+    const nearest = nearestTests(changed).filter((test) => !own.has(test) && !named.has(test));
+    const further = testsReaching(changed).unit.filter((test) => !own.has(test)).length - nearest.length;
     const near = nearest.length === 0 ? [] : [{
       command: `${VITEST_RUN}${nearest.join(' ')}`,
       reason: 'the tests nearest to each changed file along its importers; every one keeps its own pass',
