@@ -134,7 +134,7 @@
   },
   "kept": {
     "undone": "Put {file} back as it was.",
-    "beforeAvg": "Average of 20 sessions before",
+    "beforeAvg": "{count, plural, =0 {No earlier session to compare with} one {Average of # session before} other {Average of # sessions before}}",
     "afterAvg": "Average of {count, plural, one {# session} other {# sessions}} after",
     "exact": "At session start · exact",
     "undoHint": "Puts the note and the index line back as they were",
@@ -351,7 +351,7 @@
     "perSession": "At every session start",
     "bytes": "+{bytes} · {from} → {to}",
     "raw": "Show the files as written",
-    "measure": "After Keep, Atlas compares ‘{figure}’ over 15 sessions with now (average {value})."
+    "measure": "After Keep, Atlas compares ‘{figure}’ over 15 sessions with your sessions before it, leaving out the week this showed up in."
   },
   "last": {
     "kicker": "Last check",

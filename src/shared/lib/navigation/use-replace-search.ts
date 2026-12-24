@@ -12,18 +12,19 @@ export interface ReplaceSearchOptions {
  * Rewrites the query of the screen on show in place: no history entry, the hash and the scroll position
  * kept. `update` receives the current query, every key this screen does not read included, so a key
  * another screen or script owns survives. A write made once the router already names another screen is
- * dropped, so a screen still mounted during a navigation cannot write its query onto the next one.
+ * dropped, so a screen still mounted during a navigation cannot write its query onto the next one, or
+ * call it off. The promise ends with the write, or at once when it is dropped.
  */
 export function useReplaceSearch<Search extends object>(): (
   update: (previous: Search) => Search,
   options?: ReplaceSearchOptions,
-) => void {
+) => Promise<void> {
   const router = useRouter();
   const screenPath = useMatch({ strict: false, select: (match) => withoutTrailingSlash(match.pathname) });
   return useCallback(
-    (update, options) => {
+    async (update, options) => {
       if (withoutTrailingSlash(router.latestLocation.pathname) !== screenPath) return;
-      void router.navigate({
+      await router.navigate({
         to: './',
         params: (current) => current,
         // The router hands over the query of the screen on show, which this hook's caller reads as `Search`.

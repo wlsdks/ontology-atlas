@@ -41,13 +41,16 @@ describe('Library question desk across a move inside the app', () => {
     expect(screen.getByTestId('question-desk-input')).toHaveValue(QUESTION);
   });
 
-  it('returns to the page that was open', async () => {
+  it('returns to the page that was open, and an address of the wiki alone opens its home', async () => {
     const page = await open();
     const state = () => document.querySelector('[data-library-state]')?.getAttribute('data-library-state');
     press((await screen.findAllByRole('button', { name: /Refund overview/ }))[0]);
     await waitFor(() => expect(state()).toBe('wiki'));
     await page.away();
-    await page.goTo('/en/library/?tab=wiki');
+    await page.back();
     await waitFor(() => expect(state()).toBe('wiki'));
+    await page.away();
+    await page.goTo('/en/library/?tab=wiki');
+    await waitFor(() => expect(state()).toBe('nothing-open'));
   });
 });

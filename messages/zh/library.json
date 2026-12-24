@@ -375,6 +375,8 @@
     "filterAll": "显示全部 {count, number} 份",
     "overview": "概览",
     "rowNoPage": "没有页面",
+    "rowCitedOnly": "仅被引用",
+    "rowUnsure": "无法确认",
     "rowJustAdded": "刚添加",
     "addMenu": "添加来源",
     "renamed": "{name} 已添加为 {new}，因为已有同名来源。原来的来源没有改动。",
@@ -657,6 +659,7 @@
       "current": "与现在的内容一致",
       "partial": "只读了开头部分",
       "behind": "来源后来有改动",
+      "unhashed": "无法确认来源是否更改",
       "unchecked": "尚未核对"
     },
     "passage": {

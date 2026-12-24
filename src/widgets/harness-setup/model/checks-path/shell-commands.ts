@@ -560,7 +560,7 @@ export function classifyCommand(command: ShellCommand, context: CommandContext):
   return { ...base, ...unnamed, kind: 'other', tool: null, name, programLength: tokens.length, builds: isBuild(tokens, null) };
 }
 
-/** A local action or a reusable workflow: shown as "uses …" and counted as a script. */
+/** A local action, a published one that checks, or a reusable workflow: shown as "uses …" and counted as a script. */
 export function usesCommand(target: string): CommandFact {
   const script = `uses ${target}`;
   return {

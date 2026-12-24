@@ -32,6 +32,9 @@ const CONFIRM_ROWS: Record<string, { row: string }> = {
   "src/views/work-status/ui/resources/StopQuestion.tsx": {
     row: "Stop a dev server — the question a port's row asks after Stop server was pressed, beside Cancel.",
   },
+  "src/widgets/acp-chat-panel/ui/chat-panel/LeaveConversationQuestion.tsx": {
+    row: "End an agent's work — the question New chat, a past chat or a run's request opens while it works, waits or left a command running, beside Keep this chat.",
+  },
   "src/widgets/git-repository/ui/pane/DiscardQuestion.tsx": {
     row: "Discard a change nothing can keep — the question under the file's heading, opened by its Discard, beside Cancel.",
   },

@@ -203,7 +203,7 @@
     "buttonHint": "先获取 origin,再删除工作已在 {base} 中的工作树和分支",
     "first": {
       "title": "删除已在 {base} 中的内容？",
-      "body": "Atlas 获取 origin 后，发现 {count, plural, other {# 个工作树和分支}} 的最后一次提交已在 {base} 中。有未提交的更改、文件夹中有程序打开，或有主检出中没有的已忽略文件的，会跳过。所有提交都保留在 {base} 中，「放回」可以恢复分支和文件夹。",
+      "body": "有 {count, plural, other {# 个工作树和分支}} 的最后一次提交已在 {base} 中。有未提交的更改、文件夹中有程序打开，或有主检出中没有的已忽略文件的，会跳过。所有提交都保留在 {base} 中，「放回」可以恢复分支和文件夹。",
       "confirm": "删除 {count} 个"
     },
     "title": {
@@ -246,7 +246,7 @@
       "filtered": "包含 {paths}，只有您自己终端中的 Git 才能重新写出它。请在终端运行 git worktree remove 删除",
       "settings": "此仓库的部分 Git 设置只在特定位置生效，Atlas 无法确认放回时会启动什么。如果您了解这些设置，请在终端运行 git worktree remove 删除",
       "originAhead": "origin 有此分支缺少的提交",
-      "outside": "它的文件夹在此仓库文件夹之外，由创建它的应用管理",
+      "outside": "它的文件夹在此仓库文件夹之外，Atlas 不会删除。可在终端用 git worktree remove 删除",
       "changed": "Atlas 检查之后发生了变化",
       "gitStopped": "Git 在删除前停止了。在终端运行 git worktree remove 可以看到原因。",
       "morePaths": "{paths} 等 {more} 个",
@@ -276,6 +276,7 @@
     "answeredThere": "已在对话中回答。没有发送任何内容。",
     "reviewThere": "改动显示在对话中。请在那里回答。",
     "openThere": "在那里打开",
+    "openFolder": "在 Atlas 中打开这个文件夹后回答",
     "answerIn": "在 {terminal} 的 {tool} 中回答",
     "answerWhere": "在 {tool} 中回答",
     "pushConsequence": "只上传 {commits} 个提交。未提交的 {files} 个文件会留下"

@@ -11,7 +11,7 @@ export { runQuietTurn } from "./model/quiet-turn/run-quiet-turn";
 export type { QuietTurnEnd, QuietTurnReports, QuietTurnRequest } from "./model/quiet-turn/run-quiet-turn";
 export { canTakeQuietTurn } from "./model/quiet-turn/quiet-session";
 export type { InvestigationSendGuard } from './model/investigation/guard';
-export type { AcpEvent, PendingPermission } from "./model/use-acp-session";
+export type { AcpEvent, PendingPermission, StaysFor } from "./model/use-acp-session";
 export type { AcpRefusalReason } from "./model/conversation/acp-events";
 export { titleWithoutRequest, withRequestLine } from "./model/conversation/request-line";
 export type { AcpTurnStart, AcpTurnCompletion, AcpAutoDecision } from "./model/use-acp-session";
@@ -52,9 +52,11 @@ export { permissionLocality } from "./model/permissions/permission-locality";
 export {
   chatWaitKeyOf,
   permissionShapeOf,
+  type PermissionShape,
   runningAnswerOf,
   runningResponder,
 } from "./model/permissions/running-answer";
+export { proposedEditOf, type ProposedChange, type ProposedEdit } from "./model/permissions/proposed-change";
 export { commandShownOf, otherArgumentsOf, spelledOut, titleIsCommand, type ShownPart } from "./model/permissions/command-shown";
 export { atlasToolMode } from "./model/permissions/atlas-tool-policy";
 export { organizationPathOf, problemAdvice } from "./model/permissions/organization-write-judge";

@@ -45,7 +45,7 @@ impl<S: Processes> Scene<S> {
 type Case<S> = (&'static str, fn(Scene<S>) -> bool);
 
 /// Each case answers whether the source said what is true of the scene.
-fn cases<S: Processes>() -> [Case<S>; 10] {
+fn cases<S: Processes>() -> [Case<S>; 11] {
     [
         ("own-process-with-its-parent", |scene| {
             scene
@@ -102,6 +102,10 @@ fn cases<S: Processes>() -> [Case<S>; 10] {
             let source = &scene.source;
             source.login_parent(scene.stand_in.pid()).is_none()
                 && source.login_parent(u32::MAX).is_none()
+        }),
+        ("in-the-session-of-its-parent", |scene| {
+            let source = &scene.source;
+            !source.leads_session(scene.stand_in.pid()) && !source.leads_session(u32::MAX)
         }),
     ]
 }
@@ -259,7 +263,7 @@ mod on_this_system {
     use machine_calls::processes::KernelProcesses;
     use machine_calls::signal::exit_uncollected;
 
-    use super::{ProcessKey, Scene, cases, scripted};
+    use super::{ProcessKey, Processes as _, Scene, cases, scripted};
     #[cfg(target_os = "macos")]
     use machine_calls::resources::Resources as _;
 
@@ -341,6 +345,31 @@ mod on_this_system {
                  `KernelProcesses`"
             );
         }
+    }
+
+    /// As Claude Code and Codex start each command. `perl` has `setsid`, which macOS ships no
+    /// program for.
+    #[test]
+    fn a_program_that_started_a_session_leads_it_until_it_ends() {
+        let mut child = Command::new("perl")
+            .args([
+                "-MPOSIX",
+                "-e",
+                "POSIX::setsid(); print \"in\\n\"; $| = 1; close STDOUT; sleep 60",
+            ])
+            .stdout(Stdio::piped())
+            .spawn()
+            .expect("perl starts");
+        let mut said = String::new();
+        let out = child.stdout.as_mut().expect("its output");
+        std::io::Read::read_to_string(out, &mut said).expect("it says it is in");
+        let mut child = Ended(child);
+        assert!(KernelProcesses.leads_session(child.0.id()));
+        assert!(!KernelProcesses.leads_session(u32::MAX));
+        child.exit();
+        let pid = child.0.id();
+        drop(child);
+        assert!(!KernelProcesses.leads_session(pid));
     }
 }
 

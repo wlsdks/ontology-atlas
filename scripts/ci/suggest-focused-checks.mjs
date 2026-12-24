@@ -9,6 +9,7 @@ import {
   createLook, createPassStore, generatedFingerprint, passStoreDirectory, stepInputs, stepKey,
 } from '../lib/ci/check-passes.mjs';
 import { batchSteps, isGeneratorStep, orderSteps, stepTier } from '../lib/ci/check-steps.mjs';
+import { knownAgainst } from '../lib/ci/known-against-base.mjs';
 import { narrowToLocalRun } from '../lib/ci/local-run.mjs';
 import { endsTheRun, runSlowStep, splitSlowSteps } from '../lib/ci/kept-passes/slow-steps.mjs';
 import { describeSilence, newStepLog, SILENT_EXIT, silentLimitMs, watchedCommandLine } from '../lib/ci/watched-step.mjs';
@@ -756,8 +757,9 @@ export function runSuggestFocusedChecks({
     if (commentOnlyPaths.length > 0) {
       stdout.write(`[focused-checks] ${commentOnlyPaths.length} file(s) changed only in comments or formatting; their tests are skipped\n`);
     }
-    const mapped = suggestFocusedChecks(paths, { deletedPaths, commentOnlyPaths });
-    const suggested = wide ? mapped : narrowToLocalRun(mapped, { commentOnlyPaths });
+    const known = baseRev ? knownAgainst(baseRev, paths, { root: cwd }) : undefined;
+    const mapped = suggestFocusedChecks(paths, { deletedPaths, commentOnlyPaths, known });
+    const suggested = wide ? mapped : narrowToLocalRun(mapped, { commentOnlyPaths, known });
     const quarantine = withoutQuarantinedChecks(suggested.commands, registry ?? readQuarantine({ root: cwd }));
     if (quarantine.held.length > 0) {
       stdout.write(`[focused-checks] ${quarantine.held.length} quarantined file(s) left out, as CI leaves them: ${quarantine.held.join(', ')}\n`);

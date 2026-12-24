@@ -32,7 +32,7 @@ function WorkingMark({ working }: { working: boolean }) {
   );
 }
 
-function useReasonText(base: string) {
+function useReasonText(base: string, comparedWith: string) {
   const t = useTranslations('workStatus.cleanup');
   const paths = (list: string[], more: number) => {
     const shown = list.slice(0, PATHS_SHOWN).join(', ');
@@ -41,7 +41,9 @@ function useReasonText(base: string) {
   return (reason: CleanupKeptReason): string => {
     switch (reason.kind) {
       case 'inOther':
-        return t('kept.inOther', { branch: reason.branch, base });
+        return t('kept.inOther', { branch: reason.branch, base: comparedWith });
+      case 'notInBase':
+        return t('kept.notInBase', { base: comparedWith });
       case 'files':
       case 'secret':
       case 'filtered':
@@ -96,10 +98,12 @@ export function CleanupDialog({ state, actions }: { state: CleanupState; actions
   const titleId = useId();
   const plan = state.plan;
   const base = plan?.baseBranch ?? 'main';
-  const reasonText = useReasonText(base);
+  // The local branch of the same name may hold more than what the work was compared with.
+  const comparedWith = plan?.fetch.state === 'noRemote' ? base : `origin/${base}`;
+  const reasonText = useReasonText(base, comparedWith);
   const { phase } = state;
   const busy = phase === 'fetching' || phase === 'removing' || state.putBack === 'running';
-  const title = phase === 'confirm' ? t('first.title', { base })
+  const title = phase === 'confirm' ? t('first.title', { base: comparedWith })
     : phase === 'done' ? t('title.done')
       : phase === 'nothing' ? t('title.nothing')
         : t('title.running');
@@ -125,7 +129,7 @@ export function CleanupDialog({ state, actions }: { state: CleanupState; actions
           </p>
         ) : null}
         {phase === 'failed' ? <p className={TEXT_SECONDARY}>{t('failed')}</p> : null}
-        {phase === 'confirm' && plan ? <p className={TEXT_SECONDARY}>{t('first.body', { base, count: plan.remove.length })}</p> : null}
+        {phase === 'confirm' && plan ? <p className={TEXT_SECONDARY}>{t('first.body', { base: comparedWith, count: plan.remove.length })}</p> : null}
         {phase === 'removing' ? (
           <div className="flex flex-col gap-1" data-testid="cleanup-progress">
             <p className="text-body leading-body font-[var(--font-weight-emphasis)] tabular-nums text-[color:var(--color-text-primary)]">

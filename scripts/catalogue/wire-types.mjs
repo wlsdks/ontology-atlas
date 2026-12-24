@@ -77,8 +77,10 @@ export function wireTypes(program, commands, generated) {
     if (type.symbol?.flags & ts.SymbolFlags.ObjectLiteral) for (const field of type.getProperties()) reachType(checker.getTypeOfSymbol(field), seen);
   };
 
+  // A file without one of these words asks nothing of Rust, and reading each call of every file is most of the work.
+  const mayCross = new RegExp(`\\bChannel\\b|\\blisten\\b|invoke\\b|\\b(?:${[...commands].join('|')})\\b`, 'i');
   for (const file of program.getSourceFiles()) {
-    if (file.isDeclarationFile || !isByHand(file.fileName)) continue;
+    if (file.isDeclarationFile || !isByHand(file.fileName) || !mayCross.test(file.text)) continue;
     const visit = (node) => {
       if (ts.isNewExpression(node) && node.expression.getText(file) === 'Channel') node.typeArguments?.forEach(reachNode);
       if (ts.isCallExpression(node)) {

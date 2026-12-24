@@ -1,3 +1,4 @@
+import { withoutSelectedConcept } from '@/shared/lib/agent-request/selected-concept';
 import { cutText } from '@/shared/lib/cut-text';
 
 import { canonicalToolTitle } from './tool-label';
@@ -41,7 +42,7 @@ function boundedSummary(value: string | null | undefined): string | null {
 function latestUserText(events: readonly AcpEvent[]): string | null {
   for (let index = events.length - 1; index >= 0; index -= 1) {
     const event = events[index];
-    if (event?.kind === 'user') return boundedSummary(event.text);
+    if (event?.kind === 'user') return boundedSummary(withoutSelectedConcept(event.text));
   }
   return null;
 }

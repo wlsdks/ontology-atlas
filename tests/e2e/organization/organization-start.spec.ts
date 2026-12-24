@@ -128,7 +128,7 @@ test("a folder change keeps a screen the new rail draws, and else opens that fol
   const [code, fresh, typed] = ["/Users/probe/storefront", "/Users/probe/new-shop", DESKTOP_VAULT_ROOT];
   await installDesktopRailRuntime(page, {}, undefined, {
     replaceFixture: true,
-    folders: { [code]: storefrontFiles(), [fresh]: { "organization/_template.md": TEMPLATE }, [typed]: { "organization/_template.md": TEMPLATE, [`${LEAD}.md`]: LEAD_TEXT } },
+    folders: { [code]: { ...storefrontFiles(), "wiki/refund-limit.md": "---\ntitle: Refund limit\n---\n\n# Refund limit\n\nRefunds stop at 500.\n" }, [fresh]: { "organization/_template.md": TEMPLATE }, [typed]: { "organization/_template.md": TEMPLATE, [`${LEAD}.md`]: LEAD_TEXT } },
     vaultPick: code,
   });
   await stubOrganizationBridge(page, FIXTURE_OVERVIEW);
@@ -158,6 +158,11 @@ test("a folder change keeps a screen the new rail draws, and else opens that fol
       await page.keyboard.press("g");
       await page.keyboard.press(key[screen]);
       await expect(page).toHaveURL(new RegExp(`/en/${screen}/`));
+      if (screen === "library") {
+        // The switch closes the open page, which rewrites the address of the same visit.
+        await page.getByRole("button", { name: "Refund limit" }).first().click();
+        await expect(page).toHaveURL(/refund-limit/);
+      }
       await page.evaluate(() => { document.querySelectorAll("[data-sonner-toast] [data-close-button]").forEach((button) => (button as HTMLElement).click()); });
       await openFolder(to);
       open = to;
