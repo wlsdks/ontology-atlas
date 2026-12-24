@@ -5,7 +5,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import enMessages from '../../../../messages/en.json';
 import { bridge, replyTo, resetPanelHarness, undo, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
 
 import { keptPanels } from '../model/kept-panels';
@@ -130,10 +129,10 @@ it('says why Enter sends nothing while the agent answers, and keeps the words', 
   await status('thinking');
   const field = screen.getByRole('textbox');
   act(() => field.focus());
-  expect(screen.getByTestId('acp-chat-hint')).toHaveTextContent(enMessages.acpChat.composerWaits);
+  expect(screen.getByTestId('acp-chat-hint')).toHaveTextContent('composerWaits');
   fireEvent.change(field, { target: { value: 'And then?' } });
   fireEvent.keyDown(field, { key: 'Enter' });
-  expect(screen.getByTestId('acp-chat-send-waits')).toHaveTextContent(enMessages.acpChat.composerWaits);
+  expect(screen.getByTestId('acp-chat-send-waits')).toHaveTextContent('composerWaits');
   expect(field).toHaveValue('And then?');
   expect(sentOf('session/prompt')).toHaveLength(1);
 });
