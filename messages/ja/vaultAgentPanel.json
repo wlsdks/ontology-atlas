@@ -57,13 +57,15 @@
     "noVaultAction": "文書フォルダを開く"
   },
   "locked": {
-    "examplesTitle": "頼める内容の例",
+    "examplesTitle": "頼める内容の例 · 押すと入力欄に入ります",
+    "draftWaits": "Claude の準備ができると送れます。書いた文は残ります。",
     "consentPromise": "エージェントの編集はその場で反映され、ひとつずつ元に戻せます。編集のたびに先に承認したい場合は「書き込みのたびに確認」をオンにしてください。"
   },
   "firstWords": {
     "missingDefinition": "「{title}」が何を指すのか、1、2文でもっとはっきり書きたいです。下書きを作ってください",
     "missingDomain": "「{title}」はまだどのグループにも入っていません。入れる場所を探してください",
     "missingRelations": "「{title}」に足りないつながりがないか確認してください",
+    "impact": "「{title}」を変えると、どこまで影響する？",
     "codeChanged": "{path}が変わったあとも「{title}」の説明が正しいか確認してください",
     "codeGone": "「{title}」の根拠である{path}がその場所にありません。どこへ移ったか探してください",
     "mapReview": "いまこのマップで一番おかしいところはどこですか？",
