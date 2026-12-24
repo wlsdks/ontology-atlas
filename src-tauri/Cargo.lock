@@ -4337,6 +4337,7 @@ dependencies = [
 name = "organization-documents"
 version = "0.1.0"
 dependencies = [
+ "atlas-contract",
  "confined-files",
  "icu_normalizer",
  "icu_properties",

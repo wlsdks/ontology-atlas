@@ -37,7 +37,7 @@ import { Tooltip, TooltipProvider } from "@/shared/ui/hints/tooltip";
 
 /** The destinations whose rail tile carries a one-line meaning (`navRail.hints`). */
 const RAIL_HINT_IDS: ReadonlySet<AppNavRailItemId> = new Set([
-  "map", "architecture", "library", "forYou", "workStatus", "changes", "git", "agents",
+  "teach", "map", "architecture", "library", "forYou", "workStatus", "changes", "git", "agents",
 ]);
 
 /** Long enough that a pointer crossing the rail raises no hint; moving along it then shows each at once. */
@@ -155,8 +155,9 @@ export function AppNavRail({
   // Addresses come from `shared/config/destinations` so keyboard navigation and the shortcut sheet
   // share them; the order is `RAIL_ORDER`.
   const byId: Partial<Record<AppNavRailItemId, RailDestination>> = {
-    // The code folder's Map label: an organization folder's graph is its map, and the two never share a rail.
+    teach: { id: "teach", address: DESTINATION_ADDRESS.teach, label: t("teach") },
     today: { id: "today", address: DESTINATION_ADDRESS.today, label: t("today") },
+    // The code folder's Map label: an organization folder's graph is its map, and the two never share a rail.
     organizationMap: { id: "organizationMap", address: DESTINATION_ADDRESS.organizationMap, label: t("map") },
     flow: { id: "flow", address: DESTINATION_ADDRESS.flow, label: t("flow") },
     organization: { id: "organization", address: DESTINATION_ADDRESS.organization, label: t("organization") },

@@ -9,6 +9,7 @@ import type { DestinationId } from './destinations';
  * and Review.
  */
 export const DESTINATION_ICON: Record<DestinationId, AtlasIconName> = {
+  teach: 'teach',
   today: 'today',
   organizationMap: 'map',
   flow: 'flow',

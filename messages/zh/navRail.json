@@ -1,5 +1,6 @@
 {
   "ariaLabel": "主导航",
+  "teach": "教 AI 做事",
   "organization": "组织",
   "map": "地图",
   "architecture": "Harness",
@@ -12,7 +13,9 @@
   "git": "Git",
   "changes": "审阅",
   "workStatus": "工作状态",
+  "folderLanding": "{folder} 没有你刚才看的页面，所以打开了“{page}”。",
   "hints": {
+    "teach": "用一句话说出工作，再教会 AI",
     "map": "把代码所做的事画成相连概念的地图",
     "changes": "智能体工作之后要看的地方：待审阅的内容、未验证的行和已合并的变更",
     "library": "用你自己的资料整理成、带出处的页面",

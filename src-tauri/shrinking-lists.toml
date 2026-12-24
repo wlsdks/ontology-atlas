@@ -217,6 +217,7 @@ commands = [
   "organization_deliverables",
   "organization_flow",
   "organization_judge_write",
+  "organization_keep_job_answer",
   "organization_log_read",
   "organization_map",
   "organization_map_find",

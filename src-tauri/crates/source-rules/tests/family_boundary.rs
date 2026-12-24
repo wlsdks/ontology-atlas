@@ -332,6 +332,8 @@ const FAMILY: [(&str, &[&str]); 44] = [
     (
         "organization-documents",
         &[
+            // What the page is told of a taught job.
+            "atlas-contract",
             "confined-files",
             "icu_normalizer",
             "icu_properties",
@@ -342,6 +344,8 @@ const FAMILY: [(&str, &[&str]); 44] = [
             "saphyr",
             "saphyr-parser",
             "serde",
+            // The request for a job and its answer's lines (`job_request.rs`).
+            "serde_json",
             "vault-document",
         ],
     ),

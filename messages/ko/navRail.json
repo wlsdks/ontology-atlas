@@ -1,5 +1,6 @@
 {
   "ariaLabel": "주요 이동",
+  "teach": "AI 가르치기",
   "organization": "조직",
   "forYou": "내 차례",
   "map": "지도",
@@ -13,7 +14,9 @@
   "git": "Git",
   "changes": "리뷰",
   "workStatus": "작업 현황",
+  "folderLanding": "{folder}에는 보던 화면이 없어서 {page} 화면을 열었어요.",
   "hints": {
+    "teach": "업무를 한 문장으로 말하고 AI에게 가르치는 곳",
     "forYou": "내가 허락하거나 답하거나 정해야 하는 일",
     "map": "코드가 하는 일을 이어진 개념으로 그린 지도",
     "changes": "에이전트 작업 뒤에 볼 곳: 리뷰할 것, 미검증 줄, 머지된 변경",

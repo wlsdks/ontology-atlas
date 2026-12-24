@@ -656,6 +656,7 @@ fn a_folder_is_an_organizations_only_while_it_states_no_concept() {
     assert_eq!(contents(&[]).kind, None);
     let mut notes = vec![
         note("organization/_template", "type: unit"),
+        note("organization/rules/refunds", "type: unit"),
         note("deliverables/plan", "kind: capability"),
     ];
     let found = contents(&notes);

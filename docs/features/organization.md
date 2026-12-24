@@ -29,24 +29,26 @@ The folder's own files decide, never a setting (`VaultShape`, from
 - Any concept document makes a folder a codebase folder. Its rail is
   unchanged, whatever else it holds, and never shows Organization.
 - A folder with documents under `organization/` (the template alone is
-  enough) and no concept is an organization folder. Its rail is Today, Map, Flow,
-  Organization, Measures, Deliverables, Automations, Agents and Git, with no
+  enough) and no concept is an organization folder. Its rail is
+  [Teach the AI](teach-ai.md), Today, Map, Flow, Organization, Measures,
+  Deliverables, Git, Agents and Automations, with no
   Wiki: files are added on Organization, and the Wiki's screens speak of wiki
-  pages this folder never has. Below `lg` the bottom bar shows Today, Map,
-  Organization, Measures and Deliverables. In the installed
+  pages this folder never has. While no document carries one of the seven
+  types, the rail is Teach the AI, Organization, Git and Agents; the tiles left
+  out keep their addresses and `G` keys, and the first typed document brings
+  them at once. In the installed
   app `/` opens `/today` once the folder holds a document carrying
-  one of the seven types, and `/organization`
-  while it holds none, so a folder of only broken documents opens where its
-  problems are listed. A codebase folder and the website never show Today,
-  Flow, Measures or Deliverables: in the app their address moves a codebase
-  folder to its map, so switching folders never lands on a dead end, and a
-  notice says why ("Measures is only in an organization folder, so this opened
+  one of the seven types, and `/teach` while it holds none. A codebase folder and the website never show Teach the AI, Today,
+  Flow, Measures or Deliverables: in the app a link to one moves a codebase
+  folder to its map, and a notice says why ("Measures is only in an organization folder, so this opened
   the map of {folder}."); the website answers with the not-found screen.
-  Wiki and Automations keep their address in every folder, but switching from a
-  folder whose menu has the screen to one whose menu lacks it moves to that
-  folder's map and says so ("{folder} has no Wiki in its menu, so this opened
-  its map."). Opening either by a key, a settings row or a run's door still
-  opens it.
+- Changing the folder, by the switcher, New or Back, keeps the screen when the
+  new folder's rail draws it. When it does not, the folder's own first screen
+  opens (Teach the AI, Today, the Wiki or the Map) and a notice names it:
+  "{folder} does not have the screen you were on, so this opened Today." One
+  rule answers for every screen and every kind of folder
+  (`src/app/providers/FolderScreen.tsx`). A screen the rail leaves out still
+  opens by a key, a settings row or a run's door.
 - An empty folder, or no folder, shows the codebase rail.
 - A folder of plain documents becomes one from the map's first card, with Use
   as an organization folder. The documents it counts are copied into
@@ -57,9 +59,9 @@ The folder's own files decide, never a setting (`VaultShape`, from
   Markdown documents the app counts are copied; a PDF beside them is added
   with Add sources.
 
-`g t` goes to Today, `g n` to the Map, `g f` to Flow, `g o` to Organization
-and `g e` to Measures where the rail shows them. Flow has no place in the
-bottom bar: it is read at a desk.
+`g h` goes to Teach the AI, `g t` to Today, `g n` to the Map, `g f` to Flow, `g o` to Organization
+and `g e` to Measures in every organization folder, also while the rail leaves
+the tile out.
 
 ## The start stage
 
@@ -570,7 +572,7 @@ say), lands on the map's first card, which carries one quiet line: Notes and
 documents from a customer organization, not code? with **Use as an
 organization folder**. It runs the same starter writer with the same choice,
 which adds only `organization/_template.md` and `sources/` and moves, copies
-or deletes none of the person's files, then opens Organization. Files already
+or deletes none of the person's files, then opens Teach the AI. Files already
 at the folder's top level are not offered as sources: the Wiki's copy takes
 only files the person picked or dropped, so the person adds them through Add
 sources.

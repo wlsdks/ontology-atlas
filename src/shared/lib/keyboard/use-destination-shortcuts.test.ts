@@ -295,6 +295,17 @@ describe("useDestinationShortcuts", () => {
     expect(navigate).toHaveBeenCalledWith("/organization/", "organization");
   });
 
+  it("goes to Teach the AI on g h, and to Today on g t, in an organization folder whose rail does not draw Today yet", () => {
+    const fresh = destinationsForVaultShape({ map: false, wiki: false, organization: true, organizationDocuments: false });
+    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate), visible: fresh }));
+    press("g");
+    press("h");
+    expect(navigate).toHaveBeenLastCalledWith("/teach/", "teach");
+    press("g");
+    press("t");
+    expect(navigate).toHaveBeenLastCalledWith("/today/", "today");
+  });
+
   it("keeps the global keydown listener across re-renders and uses the latest destination", () => {
     const removeListener = vi.spyOn(window, "removeEventListener");
     const firstNavigate = vi.fn<(text: string, id: DestinationId) => void>();

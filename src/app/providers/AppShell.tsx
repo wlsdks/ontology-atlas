@@ -58,12 +58,14 @@ import { MeaningRunSeat } from "./MeaningRunSeat";
 import { ShellKeyboardSurfaces } from "./ShellKeyboardSurfaces";
 import { ColdStartCover } from "./ColdStartCover";
 import { VaultOpeningStage, vaultOpeningWords, type VaultOpeningWords } from "./VaultOpeningStage";
+import { FolderScreen } from "./FolderScreen";
 import { useSteadyFolderShape } from "./use-steady-folder-shape";
 import { beginMapNavigation, cancelMapNavigation, landMapNavigationFocus, useMapNavigationPending } from "@/shared/lib/navigation/map-navigation-pending";
 import { useMapReadingContext } from "@/shared/lib/navigation/map-reading-context";
 import { topologyReturnAddress } from "@/entities/knowledge-graph";
 import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
 import { LibraryFolderMirror, LibraryRoundsProvider } from "@/views/library";
+import { TeachFolderFollower } from "@/views/teach-ai";
 import { useForYouCount } from "@/views/for-you";
 import { screenPathOf } from "@/shared/lib/navigation/app-address";
 
@@ -99,6 +101,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         */}
         <LibraryRoundsProvider>
           <LibraryFolderMirror />
+          <TeachFolderFollower />
           <ShellColumn>{children}</ShellColumn>
         </LibraryRoundsProvider>
       </AppUpdateProvider>
@@ -121,6 +124,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
     [openNewFolder],
   );
   const folderScope = useVaultSessionIdentityScope();
+  const automationsBusy = useRailWorkRuns().rail.some((run) => run.destination === "automations");
   const shownSlug = useCommittedSearchText('slug');
   const mapPending = useMapNavigationPending();
   const busy = mapPending !== null;
@@ -158,7 +162,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
     >
       <PaneNavigationContext.Provider value={paneNavigation}>
         <VaultRouteIdentityBoundary pathname={pathname}>
-          {children}
+          <FolderScreen pathname={pathname} busy={automationsBusy ? AUTOMATIONS_BUSY : undefined}>{children}</FolderScreen>
         </VaultRouteIdentityBoundary>
       </PaneNavigationContext.Provider>
     </ShellFrame>

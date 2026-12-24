@@ -189,6 +189,7 @@ interface HarnessWindow extends Window {
     emitWrite(): void;
     finish(): void;
     answer(text: string): void;
+    refuse(why: string): void;
     stream(chunks: string[], perSecond: number, endTurn: boolean): void;
     streamed(): LibraryWorkStreamProgress;
     think(text: string): void;
@@ -244,6 +245,8 @@ export interface LibraryWorkHarness {
   write(page: Page): Promise<void>;
   finish(page: Page): Promise<void>;
   answer(page: Page, text: string): Promise<void>;
+  /** Ends the open turn with the adapter's error `why`, as a request the program gives up on does. */
+  refuse(page: Page, why: string): Promise<void>;
   /**
    * One `agent_message_chunk` task per chunk on a wall-clock schedule, as the bridge delivers them;
    * a page that falls behind gets the backlog at once. The turn stays open unless `endTurn`.
@@ -505,6 +508,12 @@ export async function installLibraryWorkHarness(
         result(promptId, { stopReason: "end_turn" });
         promptId = null;
       };
+      const refuse = (why: string) => {
+        if (promptId === null) return;
+        acp({ jsonrpc: "2.0", id: promptId, error: { code: -32000, message: why } });
+        phase = "finished";
+        promptId = null;
+      };
       let streamProgress = { emitted: 0, total: 0 };
       const stream = (chunks: string[], perSecond: number, endTurn: boolean) => {
         if (promptId === null || chunks.length === 0) return;
@@ -700,7 +709,7 @@ export async function installLibraryWorkHarness(
       fixtureWindow.isTauri = true;
       fixtureWindow.__TAURI_INTERNALS__ = { transformCallback: (callback: EventCallback) => { const id = callbackId++; callbacks.set(id, callback); return id; }, invoke };
       fixtureWindow.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: (event: string, id: number) => { listeners.get(event)?.delete(id); callbacks.delete(id); } };
-      fixtureWindow.__atlasLibraryWorkHarness = { moveMode: (modeId: string) => update({ sessionUpdate: "current_mode_update", currentModeId: modeId }), toldWork: (message: Record<string, unknown>) => acp({ jsonrpc: "2.0", method: "_claude/sdkMessage", params: { sessionId, message: { type: "system", ...message } } }), usage: (fields: Record<string, unknown>) => update({ ...fields, sessionUpdate: "usage_update" }), emitRead, emitWait, emitWrite, finish, answer, stream, streamed: () => ({ ...streamProgress }), think, mutateSource: write, writeFiles, ask, tool: (call: LibraryWorkToolCall) => update({ sessionUpdate: told.some((line) => line.update.toolCallId === call.toolCallId) ? "tool_call_update" : "tool_call", ...call }), emitVectorStatus: (status: VectorStatus) => { currentVectorStatus = status; if (status.failure === "modelGone") modelReady = false; else if (status.phase === "ready" || status.phase === "preparing") modelReady = true; emit("vault-vectors-status", { rootPath: vaultRoot, status }); }, streamVectorStatus: (base: VectorStatus, count: number, perSecond: number) => {
+      fixtureWindow.__atlasLibraryWorkHarness = { moveMode: (modeId: string) => update({ sessionUpdate: "current_mode_update", currentModeId: modeId }), toldWork: (message: Record<string, unknown>) => acp({ jsonrpc: "2.0", method: "_claude/sdkMessage", params: { sessionId, message: { type: "system", ...message } } }), usage: (fields: Record<string, unknown>) => update({ ...fields, sessionUpdate: "usage_update" }), emitRead, emitWait, emitWrite, finish, answer, refuse, stream, streamed: () => ({ ...streamProgress }), think, mutateSource: write, writeFiles, ask, tool: (call: LibraryWorkToolCall) => update({ sessionUpdate: told.some((line) => line.update.toolCallId === call.toolCallId) ? "tool_call_update" : "tool_call", ...call }), emitVectorStatus: (status: VectorStatus) => { currentVectorStatus = status; if (status.failure === "modelGone") modelReady = false; else if (status.phase === "ready" || status.phase === "preparing") modelReady = true; emit("vault-vectors-status", { rootPath: vaultRoot, status }); }, streamVectorStatus: (base: VectorStatus, count: number, perSecond: number) => {
         const progress = { emitted: 0, total: count };
         vectorStreamProgress = progress;
         const startedAt = performance.now();
@@ -749,6 +758,7 @@ export async function installLibraryWorkHarness(
   }, finish: (currentPage) => call(currentPage, "finish"),
   moveMode: (currentPage, modeId) => currentPage.evaluate((id) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.moveMode(id), modeId),
   answer: (currentPage, text) => currentPage.evaluate((text) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.answer(text), text),
+  refuse: (currentPage, why) => currentPage.evaluate((why) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.refuse(why), why),
   stream: (currentPage, chunks, { perSecond, endTurn = false }) => currentPage.evaluate(
     ({ chunks, perSecond, endTurn }) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.stream(chunks, perSecond, endTurn),
     { chunks: [...chunks], perSecond, endTurn },

@@ -123,6 +123,7 @@ fn register_operations<R: tauri::Runtime>(
         &workarounds::fix_worktree::deletion::Fixes::of(app),
     );
     features::register(app, catalogue);
+    organization::operations::register(catalogue, &organization::reads::Reads);
     compositions::cut_off_acts::operations::register(
         catalogue,
         &compositions::cut_off_acts::reads::Reads::through(
@@ -592,6 +593,7 @@ pub fn run() {
             organization::hand::organization_add_reading,
             organization::hand::organization_set_target,
             organization::hand::organization_undo_hand_write,
+            organization::jobs::organization_keep_job_answer,
             vault::commands::write_vault_text_file,
             vault_agent_tools::vault_agent_apply_held,
             vault_agent_tools::vault_agent_tools_close,

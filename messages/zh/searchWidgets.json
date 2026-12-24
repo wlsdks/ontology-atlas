@@ -88,6 +88,7 @@
         "workarounds": "临时补丁"
       },
       "words": {
+        "teach": "工作|规则|报价|回复",
         "today": "本周|到期",
         "organizationMap": "图谱",
         "flow": "流程|步骤",
@@ -200,6 +201,7 @@
       "goTo_changes": "前往审阅",
       "goTo_workStatus": "前往工作状态页面",
       "goTo_forYou": "前往等你决定",
+      "goTo_teach": "前往教 AI 做事",
       "goTo_today": "前往今天",
       "goTo_organizationMap": "前往地图",
       "goTo_flow": "前往流程",
