@@ -160,14 +160,12 @@ fn names_a_signalling_program(text: &str) -> bool {
     }
 }
 
-/// Whether `folder` is an agent program's session folder: under its home, whose own name, where it
-/// is written out, starts with a dot.
+/// Whether `folder` is an agent program's session folder. Where the folders above it are written
+/// out, one of them starts with a dot: `.claude/projects`, `.config/claude/projects`.
 fn is_session_folder(folder: &str) -> bool {
-    let mut parts = folder.rsplit('/');
-    parts
-        .next()
-        .is_some_and(|last| SESSION_FOLDERS.contains(&last))
-        && parts.next().is_none_or(|home| home.starts_with('.'))
+    let (above, last) = folder.rsplit_once('/').unwrap_or(("", folder));
+    SESSION_FOLDERS.contains(&last)
+        && (above.is_empty() || above.split('/').any(|part| part.starts_with('.')))
 }
 
 /// The texts of `a.join("b").join("c")` as one path, from the last part that is no text.
