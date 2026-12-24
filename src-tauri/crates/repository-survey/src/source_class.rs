@@ -101,7 +101,7 @@ static ROOT_TOOLING_CONFIG: LazyLock<Regex> = LazyLock::new(|| {
 });
 static TEST_FILE: LazyLock<Regex> = LazyLock::new(|| {
     js_regex(
-        r"(?i)(?:^test_[^\n\r\x{2028}\x{2029}]+\.py$|_test\.(?:go|py)$|\.(?:test|spec)\.[cm]?[jt]sx?$|_spec\.rb$|^conftest\.py$)",
+        r"(?i)(?:^test_[^\n\r\x{2028}\x{2029}]+\.py$|_test\.(?:go|py)$|(?:^|_)tests?\.rs$|\.(?:test|spec)\.[cm]?[jt]sx?$|_spec\.rb$|^conftest\.py$)",
     )
 });
 static BENCH_FILE: LazyLock<Regex> =
@@ -205,6 +205,10 @@ pub fn class_of(path: &str, text: &str) -> SourceClass {
     if holds(&folders, &EXAMPLES) {
         return SourceClass::Example;
     }
+    // Cargo runs a package's `build.rs` to build it; below `src` the name is a module's own.
+    if name == "build.rs" && !holds(&folders, &["src"]) {
+        return SourceClass::Tooling;
+    }
     if let Some(top) = folders.first() {
         if DOCS.contains(&top.as_str()) {
             return SourceClass::Docs;
@@ -240,6 +244,11 @@ mod tests {
             ("src/__tests__/a.ts", SourceClass::Test),
             ("src/a.test.tsx", SourceClass::Test),
             ("src/order_test.go", SourceClass::Test),
+            ("src/turn/turn_tests.rs", SourceClass::Test),
+            ("src/turn/tests.rs", SourceClass::Test),
+            ("src/latest.rs", SourceClass::Product),
+            ("crates/open/build.rs", SourceClass::Tooling),
+            ("src/plan/build.rs", SourceClass::Product),
             ("db/migrations/0001_initial.py", SourceClass::Migration),
             ("src/db/migrations/helpers.py", SourceClass::Product),
             ("bench/run.rs", SourceClass::Benchmark),

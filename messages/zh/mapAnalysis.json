@@ -17,6 +17,7 @@
     "title": "代码分析",
     "share": "代码中找到的 {total, number} 项功能中有 {mapped, number} 项（{percent, number}%）在地图上。",
     "shareAll": "代码中找到的 {total, number} 项功能已全部在地图上。",
+    "whatCounts": "统计命令、路由、后台任务、设置、文档标题中提到的代码，以及相似函数所在的文件夹。辅助函数也包括在内，测试和构建脚本不计入。",
     "counted": "这是第 {number, number} 次分析（{when}）时统计的数字。之后变更的代码还没有计入。",
     "listTitle": "在这个文件夹里做过的分析",
     "row": "第 {number, number} 次分析 · {date} · {agent}",
