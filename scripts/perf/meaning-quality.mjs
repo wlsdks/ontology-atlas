@@ -422,7 +422,7 @@ async function main() {
   console.log(`\nfirst 3 / first 8 = share of questions (%) with every gold file reached by the desk's first ${FIRST_ROWS} / ${SCREEN_ROWS} rows; MRR = mean of 1 / the rank of the first gold row (×100). Load at end: ${loadavg().map((value) => value.toFixed(1)).join(' ')}`);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.main) {
   main().catch((error) => {
     console.error(error);
     process.exit(1);

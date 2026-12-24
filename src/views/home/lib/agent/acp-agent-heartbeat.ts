@@ -6,11 +6,22 @@
  * a tool input matches a vault slug; otherwise it stays null.
  */
 
-import type { AgentActivityHeartbeat } from "@/entities/vault-session";
 import type { AcpTurnActivity } from "@/features/acp-session";
 import { removeAppRecord, writeAppRecord } from "@/shared/lib/vault-folder/checked-save";
 import { openVaultSidecar } from "@/shared/lib/vault-folder/vault-sidecar";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
+
+/** The file as the page writes it. Rust reads it back (`src-tauri/crates/vault-records/src/heartbeat.rs`), and the MCP server the agent's name and the press. */
+interface WrittenHeartbeat {
+  agent: string;
+  state: AcpTurnActivity["state"];
+  focus: { summary: string | null; ontologySlug: string | null; files: string[] };
+  plan: string[];
+  evidence: { mcp: string[]; source: string[]; codegraph: string[]; verification: string[] };
+  updatedAt: string;
+  /** While a press maps the rest of the code: its id, which the MCP server records each write under, and until when it holds. */
+  mapAnalysis?: { id: string; until: string };
+}
 
 const AGENT_HEARTBEAT_VAULT_FILE = "agent-activity.json";
 
@@ -34,7 +45,7 @@ export function buildAcpTurnHeartbeat({
   at: Date;
   activity: AcpTurnActivity;
   mapAnalysisId?: string | null;
-}): AgentActivityHeartbeat {
+}): WrittenHeartbeat {
   return {
     ...(mapAnalysisId ? { mapAnalysis: { id: mapAnalysisId, until: new Date(at.getTime() + PRESS_ANALYSIS_HOLD_MS).toISOString() } } : {}),
     agent,
@@ -67,7 +78,7 @@ export function acpHeartbeatAgentName(runtimeId: unknown): string | null {
 }
 
 export interface AcpHeartbeatStore {
-  write(heartbeat: AgentActivityHeartbeat): Promise<void>;
+  write(heartbeat: WrittenHeartbeat): Promise<void>;
   clear(): Promise<void>;
 }
 

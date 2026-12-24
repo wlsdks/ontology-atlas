@@ -6,7 +6,7 @@ import { useTranslations } from 'use-intl';
 import { AGENT_ROUND_CAP, CONSTRUCTION_ROUND_CAP } from '@/features/vault-agent';
 import type { AgentEvent, AgentTurn } from '@/features/vault-agent';
 import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
-import { LLM_AUDIT_LOG_RELATIVE_PATH } from '@/shared/lib/llm-connection/llm-audit-log';
+import { SENT_LOG_RELATIVE_PATH } from '@/shared/lib/llm-connection/sent-log';
 import { workingShimmer } from '@/shared/lib/agent-chat/working-ink';
 import { cn } from '@/shared/lib/cn';
 import { Chip, controlClass, OntologyMapKindGlyph } from '@/shared/ui';
@@ -275,7 +275,7 @@ function TranscriptEvent({
       }
       if (isTurnErrorCode(event.code)) {
         const key = ERROR_COPY_KEY[event.code];
-        const values = { destination: destination.name, host: destination.host, path: LLM_AUDIT_LOG_RELATIVE_PATH };
+        const values = { destination: destination.name, host: destination.host, path: SENT_LOG_RELATIVE_PATH };
         const detail = providerDetailOf(event.text, t(`notice.${key}`));
         const known = knownTurnFailure(event.code, detail, failureLookup);
         const repair = errorRepair(event.code);

@@ -72,7 +72,9 @@ routes: [/topology]
   text for a path: a web route `/home/feed` shows as `~`, and one or two words between another
   account's home folder and the next slash or closing quote go with it. Without quotes, a folder whose
   own name has a space keeps all of that name. Only the first 4,000 characters of a request are read. Recent receipts can be viewed collapsed in the activity popover,
-  allowing re-check of request/agent/tool/decision/result/typed change items.
+  allowing re-check of request/agent/tool/decision/result/typed change items. Lines a newer Atlas
+  wrote there are kept past the 200-line cap, and the popover says how many there are. For a heartbeat
+  (`.ontology-atlas/agent-activity.json`) a newer Atlas wrote it says that an agent at work may be missing.
 - `created_by` is queryable provenance data but not review status. Thus
   there is no human authorship INDEX lens or red review ring. `vault-readme` is read as Docs reader guide
   but excluded from topology adapter, INDEX, canonical concept census, editor target.

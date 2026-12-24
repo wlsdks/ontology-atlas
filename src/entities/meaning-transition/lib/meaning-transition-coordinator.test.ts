@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { parseAcpWorkReceipts, type AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
+import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { meaningTransitionTextDigest } from '@/shared/lib/meaning-transition/tauri-meaning-transition';
 import { buildProposalBinding } from '@/entities/knowledge-graph';
 import { sessionWorkReceipt } from '@/tests/helpers/session-work-receipt';
@@ -104,10 +104,9 @@ describe('meaning transition decision coordinator', () => {
     const refuse = (sent: AcpWorkReceipt) => expect(coordinator.recordTerminal({
       decisionId: decision.record.decisionId, receipt: sent, isCurrent: () => true })).rejects.toThrow(/origin/);
     await refuse(receipt({ origin: { ...receipt().origin!, vaultId: '/other-vault' } }));
-    const [stored] = parseAcpWorkReceipts(JSON.stringify(receipt({ id: 'receipt-2' })));
-    expect(stored?.origin).toMatchObject({ sessionId: 'session-1', toolCallId: 'tool-1' });
+    const { vaultId: _named, ...origin } = receipt().origin!;
     // @ts-expect-error -- the type already refuses a stored row; a caller that casts is refused here.
-    await refuse(stored);
+    await refuse({ ...receipt({ id: 'receipt-2' }), origin });
   });
 
   it('rejects wrong identity and receipts synthesized without explicit origin or writer correlation', async () => {

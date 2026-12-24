@@ -5,6 +5,8 @@ pub(crate) mod search_path;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
+use machine_calls::program_search::joined_without_unjoinable;
+
 use super::install::{cli::managed_cli_bin_dir, node::managed_node_bin_dir};
 use super::isolation::{ClaudeFolder, CurrentLogin, isolation_for};
 use super::launch::adapter_bin_name;
@@ -76,7 +78,7 @@ pub(crate) fn detect_runtimes(
 ) -> Vec<AcpRuntimeStatus> {
     let dirs = candidate_bin_dirs(home, path_env, probe, managed_bin, managed_node_bin);
     // The login probe gets the launch PATH, or the wrapper misses node and reads as signed out.
-    let child_path = search_path::joined_without_unjoinable(dirs.iter())
+    let child_path = joined_without_unjoinable(dirs.iter())
         .to_string_lossy()
         .to_string();
 
@@ -186,7 +188,7 @@ pub(crate) fn detect_for_app(
         managed_bin.as_deref(),
         managed_node_bin.as_deref(),
     );
-    let child_path = search_path::joined_without_unjoinable(dirs.iter());
+    let child_path = joined_without_unjoinable(dirs.iter());
     let folder = ClaudeFolder {
         cli,
         app_data_dir,

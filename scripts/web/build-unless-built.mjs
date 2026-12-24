@@ -3,7 +3,6 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { spawnWithInput } from '../lib/spawn-with-input.mjs';
 import { APP_FOLDER, SITE_FOLDER } from '../lib/web/built-folders.mjs';
@@ -67,4 +66,4 @@ export function runBuildUnlessBuilt({
   return 0;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) process.exit(runBuildUnlessBuilt());
+if (import.meta.main) process.exit(runBuildUnlessBuilt());

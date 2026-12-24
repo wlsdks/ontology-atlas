@@ -14,11 +14,14 @@ import {
 } from "./source-discovery-rules";
 import type { DiscoverySkipReason } from "../../src/shared/lib/vault-folder/native-vault/source-discovery-protocol";
 import type { NoteVaultPick, NoteVaultScan } from "../../src/shared/lib/vault-folder/native-vault/note-vault-protocol";
+import type { Analyses, SentLog } from "../../src/shared/contract/vault";
+import type { Failed } from "../../src/shared/lib/atlas-client/call";
+import type { OperationFakes } from "../helpers/fake-operations";
 import { FIXTURE_VAULT } from "./fixture-vault";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
 import { serveProjectSource } from "../../scripts/design/look/project-source-program.mjs";
-import { serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "../../scripts/design/look/source-text-program.mjs";
+import { RECORD_FILES, serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "../../scripts/design/look/source-text-program.mjs";
 import { serveFakeLayoutCommand, type FakeLayoutWindow } from "./fake-layout-command";
 import { serveFakeSourceSearch, type FakeSourceSearchWindow } from "./fake-source-search";
 import { NAME_SEARCH_COMMANDS, serveFakeNameSearch, type FakeNameSearchWindow } from "./fake-name-search-commands";
@@ -95,7 +98,7 @@ const GIT_RECORDED = {
  * answered by the app's own Rust code, through the `site-data serve` program the first such call
  * starts (`scripts/design/look/source-text-program.mjs`), and so is each file a source search
  * (`search_source_units`, `fake-source-search.ts`) looks in. Nothing here reads a source. The map
- * analysis record (`read_map_analysis_record`) and the activity log (`vault_activity_log`) are read by
+ * analysis record (`read_map_analysis_record`) and the files of `RECORD_FILES` are read by
  * the same program: only a folder without the file is answered here, as `absent`. Without the
  * program, or with one older than its sources, the test fails with the command that builds it.
  *
@@ -228,6 +231,10 @@ export interface StubPathChange {
 }
 
 export interface DesktopRuntimeOptions {
+  /** What taking each folder, by its path, off the list takes with it; a folder left out takes nothing more. */
+  removalTakes?: Record<string, { maps?: string[]; codeFolders?: string[] }>;
+  /** Folders the app may read that no row shows, or `null` when it cannot tell; default 0. */
+  unlistedGrants?: number | null;
   /**
    * Milliseconds each native answer waits, 0 by default. `NATIVE_LATENCY_MS` for a spec whose
    * verdict depends on the frames between an ask and its answer; see its comment.
@@ -381,6 +388,7 @@ export async function installDesktopRailRuntime(
   await page.addInitScript(
     (input: {
       root: string;
+      recordFiles: typeof RECORD_FILES;
       latency: number;
       files: Record<string, string>;
       commits: unknown[];
@@ -402,6 +410,8 @@ export async function installDesktopRailRuntime(
       writable?: boolean;
       folders?: Record<string, Record<string, string>>;
       ungrantedFolders?: string[];
+      removalTakes?: DesktopRuntimeOptions['removalTakes'];
+      unlistedGrants?: number | null;
       vaultPick: string | null;
       externalFiles?: Record<string, string | { bytes: number[] }>;
       binaryFiles?: Record<string, number[]>;
@@ -699,8 +709,6 @@ export async function installDesktopRailRuntime(
         },
       };
       const AUDIT = ".ontology-atlas/llm-audit.jsonl";
-      const auditReads = new Map<string, { raw: string; bytes: Uint8Array; cursor: number } | null>();
-      let auditReadId = 0;
       const keys: Record<string, string> = { ...(input.models?.keys ?? {}) };
       let jevKey: string | null = input.models?.jevKey ?? null;
       if (input.models?.audit?.length) {
@@ -781,7 +789,7 @@ export async function installDesktopRailRuntime(
       const echoAppWrite = (folderRoot: string, changes: FolderChange[], rescan = false) => {
         setTimeout(() => reportChange(folderRoot, changes, rescan), WATCH_DEBOUNCE_MS);
       };
-      /** An editor command tells the held folder its saves before it answers (`tell_held`, `src-tauri/src/vault/edit.rs`). */
+      /** An editor command tells the held folder its saves before it answers (`tell_held`, `src-tauri/src/open_vault/edit.rs`). */
       const tellOwnSave = (folderRoot: string, changes: FolderChange[]): Promise<void> => {
         echoAppWrite(folderRoot, changes);
         return tellHeldFolder(folderRoot, changes, false, true);
@@ -1024,7 +1032,45 @@ export async function installDesktopRailRuntime(
         });
       };
 
+      /** One log of a vault, read by the app's own Rust code from the file this page holds. */
+      const readLog = async <Log>(command: keyof OperationFakes, vaultPath: string, path: string, whenAbsent: Log): Promise<Log | { refused: Failed<"vault-root-not-granted" | "vault-missing"> }> => {
+        if ((input.ungrantedFolders ?? []).includes(vaultPath)) return { refused: { code: "vault-root-not-granted", class: "not-allowed", retry: { kind: "never" } } };
+        const vault = servedAt(vaultPath);
+        if (!vault) return { refused: { code: "vault-missing", class: "outside", retry: { kind: "ask" } } };
+        if (!(path in vault.files)) return whenAbsent;
+        const answered = await (window as unknown as { __readSourceText: ReadSourceText }).__readSourceText({ command, content: vault.files[path] });
+        return ("ok" in answered ? answered.ok : { refused: answered.error }) as Log;
+      };
+      const records: OperationFakes = Object.fromEntries((Object.keys(input.recordFiles) as (keyof typeof RECORD_FILES)[])
+        .map((command) => [command, ({ vaultPath }: { vaultPath: string }) => readLog(command, vaultPath, input.recordFiles[command], { kind: "absent" })]));
+      const operations: OperationFakes = {
+        ...records,
+        vault_analyses: async ({ vaultPath }) => {
+          const vault = servedAt(vaultPath);
+          if (!vault) return { refused: { code: "vault-missing", class: "outside", retry: { kind: "ask" } } };
+          const archive = ".ontology-atlas/analyses/";
+          const files = Object.fromEntries(Object.entries(vault.files).flatMap(([path, text]) => (path.startsWith(archive) ? [[path.slice(archive.length), text]] : [])));
+          const answered = await (window as unknown as { __readSourceText: ReadSourceText }).__readSourceText({ command: "vault_analyses", files });
+          return ("ok" in answered ? answered.ok : { refused: answered.error }) as Analyses;
+        },
+        vault_removals_told: ({ removals }) => {
+          const takes = input.removalTakes ?? {};
+          const unionOf = (removed: string[], field: "maps" | "codeFolders") => [...new Set(removed.flatMap((path) => takes[path]?.[field] ?? []))].filter((path) => !removed.includes(path));
+          return {
+            removals: removals.map((removed) => ({ maps: unionOf(removed, "maps"), codeFolders: unionOf(removed, "codeFolders"), unchecked: false })),
+            unlisted: input.unlistedGrants === undefined ? 0 : input.unlistedGrants,
+            undoLeft: false,
+          };
+        },
+        vault_sent_log: ({ vaultPath }) => readLog<SentLog>("vault_sent_log", vaultPath, AUDIT, { rows: [], total: 0, newer: 0, damaged: 0 }),
+      };
+
       const answer = (command: string, args: Record<string, unknown>): Promise<unknown> | null => {
+        if (Object.hasOwn(operations, command)) {
+          const answerOf = (operations as Record<string, (input: unknown) => object | Promise<object>>)[command]!;
+          return Promise.resolve(answerOf(args))
+            .then((said) => ("refused" in said ? Promise.reject(said.refused) : slow(said)));
+        }
         /** The folder a command works in; `null` when it names one that is not served (strict mode). */
         const target: Folder | null =
           folders.get(folderRootOf(args)) ?? (strictRoots && typeof args.rootPath === "string" ? null : (folders.get(root) as Folder));
@@ -1196,42 +1242,6 @@ export async function installDesktopRailRuntime(
             if (!(path in target.files)) return Promise.reject(enoent(path));
             return afterHeldReads([path], () => slow({ text: target.files[path], lastModified: lastModifiedOf(target, path) }));
           }
-          case "audit_read_prepare": {
-            if (auditReads.size) return Promise.reject(new Error("audit-read-failed"));
-            const id = String(++auditReadId);
-            auditReads.set(id, null);
-            return slow(id);
-          }
-          case "audit_read_begin": {
-            const id = String(args.readerId);
-            if (!auditReads.has(id)) return Promise.reject(new Error("audit-read-expired"));
-            if (!(AUDIT in files)) { auditReads.delete(id); return slow({ missing: true, size: 0 }); }
-            const raw = files[AUDIT];
-            const bytes = new TextEncoder().encode(raw);
-            auditReads.set(id, { raw, bytes, cursor: 0 });
-            return slow({ missing: false, size: bytes.length });
-          }
-          case "audit_read_pull": {
-            const read = auditReads.get(String(args.readerId));
-            if (!read) return Promise.reject(new Error("audit-read-expired"));
-            if (files[AUDIT] !== read.raw) return Promise.reject(new Error("audit-read-changed"));
-            if (args.cursor !== read.cursor) return Promise.reject(new Error("audit-read-failed"));
-            const bytes = read.bytes.slice(read.cursor, read.cursor + 1048576);
-            read.cursor += bytes.length;
-            return slow(bytes.buffer);
-          }
-          case "audit_read_finish": {
-            const id = String(args.readerId);
-            const read = auditReads.get(id);
-            auditReads.delete(id);
-            if (!read) return Promise.reject(new Error("audit-read-expired"));
-            if (files[AUDIT] !== read.raw) return Promise.reject(new Error("audit-read-changed"));
-            if (read.cursor !== read.bytes.length) return Promise.reject(new Error("audit-read-failed"));
-            return slow(null);
-          }
-          case "audit_read_cancel":
-            auditReads.delete(String(args.readerId));
-            return slow(null);
           case "read_vault_binary_file": {
             if (!target) return gone();
             const path = relative(args.relativePath);
@@ -1293,29 +1303,12 @@ export async function installDesktopRailRuntime(
               return "ok" in answered ? slow(answered.ok) : Promise.reject(answered.error);
             });
           }
-          case "vault_activity_log": {
-            const vaultPath = String(args.vaultPath);
-            if ((input.ungrantedFolders ?? []).includes(vaultPath)) return Promise.reject({ code: "vault-root-not-granted", class: "not-allowed", retry: { kind: "never" } });
-            const vault = servedAt(vaultPath);
-            if (!vault) return Promise.reject({ code: "vault-missing", class: "outside", retry: { kind: "ask" } });
-            const path = ".ontology-atlas/activity.jsonl";
-            if (!(path in vault.files)) return slow({ kind: "absent" });
-            return (window as unknown as { __readSourceText: ReadSourceText })
-              .__readSourceText({ command, content: vault.files[path] })
-              .then((answered) => ("ok" in answered ? slow(answered.ok) : Promise.reject(answered.error)));
-          }
-          // The native answer for a vault that never saved a constellation is `null`
-          // (`read_library_collections` returns `Ok(None)` for an absent sidecar or file).
-          // Left unstubbed it rejected, and every capture through this harness showed the
-          // map's constellation popover in its read-failure state.
-          case "read_library_collections":
-            return slow(files[".ontology-atlas/library-collections.json"] ?? null);
           case "write_library_collections": {
             const key = ".ontology-atlas/library-collections.json";
             const current = files[key] ?? null;
-            if (current !== (args.expectedContent ?? null)) return slow({ written: false, currentContent: current });
+            if (current !== (args.expectedContent ?? null)) return slow(false);
             files[key] = String(args.content);
-            return slow({ written: true, currentContent: files[key] });
+            return slow(true);
           }
           case "hash_vault_files": {
             if (!target) return gone();
@@ -1596,6 +1589,7 @@ export async function installDesktopRailRuntime(
     },
     {
       root: DESKTOP_VAULT_ROOT,
+      recordFiles: RECORD_FILES,
       latency: options.latency ?? 0,
       files: served,
       commits: [...(options.commits ?? COMMITS)],
@@ -1611,6 +1605,8 @@ export async function installDesktopRailRuntime(
       models: options.models,
       writable: options.writable,
       folders: options.folders,
+      removalTakes: options.removalTakes,
+      unlistedGrants: options.unlistedGrants,
       ungrantedFolders: options.ungrantedFolders ? [...options.ungrantedFolders] : undefined,
       vaultPick: options.vaultPick === undefined ? DESKTOP_VAULT_ROOT : options.vaultPick,
       externalFiles,

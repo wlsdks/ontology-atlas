@@ -22,7 +22,7 @@ export function relatedArguments(changed, rest) {
   return ['exec', 'vitest', 'related', '--run', ...new Set(changed), ...rest];
 }
 
-if (process.argv[1]?.endsWith('vitest-related-changed.mjs')) {
+if (import.meta.main) {
   const separator = process.argv.indexOf('--');
   const base = process.argv.slice(2, separator < 0 ? undefined : separator)
     .find((argument) => argument.startsWith('--changed='))?.slice('--changed='.length);

@@ -33,7 +33,7 @@ fn downloads_through_an_allowed_redirect_after_its_start_line() {
     let last = progress.last().unwrap();
     assert_eq!(
         (last.stage, last.done, last.total),
-        (Stage::Download, 1_120, 1_120)
+        (ModelStage::Download, 1_120, 1_120)
     );
     assert!(progress.windows(2).all(|pair| pair[0].done <= pair[1].done));
 
@@ -141,7 +141,7 @@ fn a_file_already_in_place_asks_nothing_and_writes_no_line() {
 
     assert_eq!(result.unwrap(), DownloadReport::default());
     assert!(!crate::llm_audit::audit_log_path(&vault).exists());
-    assert!(progress.iter().all(|p| p.stage == Stage::Verify));
+    assert!(progress.iter().all(|p| p.stage == ModelStage::Verify));
     fs::remove_dir_all(&vault).ok();
     fs::remove_dir_all(&dir).ok();
 }

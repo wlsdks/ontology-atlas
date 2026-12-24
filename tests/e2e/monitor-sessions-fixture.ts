@@ -1,15 +1,16 @@
 import { mainRow, row, stepsAt, subagentAt, REPO_ROOT, type Activity, type Row, type StepFixture, type SubagentFixture } from "./work-status-bridge";
+import type { AgentSessionRow, AgentSessionState, TerminalProgram } from "../../src/shared/contract/work-status";
 
 /** One session in a worktree of its own, for Monitor's Sessions tab. */
 export interface SampleSession {
   branch: string;
   pid: number;
   name: string;
-  state?: "working" | "waitingApproval" | "waitingAnswer" | "failed" | "replied";
+  state?: AgentSessionState;
   /** Oldest first. */
   steps: StepFixture[];
   question?: string;
-  terminal?: string | null;
+  terminal?: TerminalProgram | null;
   subagents?: (Omit<SubagentFixture, "startedAgoS"> & { type: string; startedAgoS?: number })[];
   background?: StepFixture[];
   /** Files not committed, with how long ago each changed. */
@@ -22,7 +23,7 @@ export interface SampleSession {
 
 const idOf = (branch: string) => branch.replaceAll("/", "-");
 
-export function monitorWorld(nowMs: number, samples: readonly SampleSession[], root = REPO_ROOT): { rows: Row[]; activity: Activity; sessions: unknown[] } {
+export function monitorWorld(nowMs: number, samples: readonly SampleSession[], root = REPO_ROOT): { rows: Row[]; activity: Activity; sessions: AgentSessionRow[] } {
   const nowS = Math.floor(nowMs / 1000);
   return {
     rows: [
@@ -31,7 +32,7 @@ export function monitorWorld(nowMs: number, samples: readonly SampleSession[], r
       ...samples.map((sample, index) => row(sample.branch, { id: idOf(sample.branch), agentProcesses: [{ pid: sample.pid, tool: "claudeCode", startedAt: nowS - 7_200 + index, terminal: sample.terminal === undefined ? "ghostty" : sample.terminal }] }, root)),
     ],
     activity: Object.fromEntries(samples.map((sample) => {
-      const files = (sample.files ?? []).map(([path, agoS]) => ({ path, changedAt: nowS - agoS }));
+      const files = (sample.files ?? []).map(([path, agoS]) => ({ path, changedAt: nowS - agoS, isNew: false }));
       return [idOf(sample.branch), {
         commits: (sample.commits ?? []).map((subject, index) => ({ hash: `${index}a1b2c3d`, subject, at: nowS - 600 * (index + 1) })),
         uncommitted: sample.uncommitted ?? files.length, latestFile: files[0]?.path ?? null, onBase: false, files, unpushed: sample.unpushed ?? 0,
@@ -41,7 +42,7 @@ export function monitorWorld(nowMs: number, samples: readonly SampleSession[], r
   };
 }
 
-export const sessionOf = (nowMs: number, sample: SampleSession) => ({
+export const sessionOf = (nowMs: number, sample: SampleSession): AgentSessionRow => ({
   worktreeId: idOf(sample.branch), pid: sample.pid, state: sample.state ?? "working", name: sample.name, model: "claude-opus",
   subagents: { status: "read", unknown: 0, running: (sample.subagents ?? []).map(({ type, ...run }) => ({ ...subagentAt(nowMs, { startedAgoS: 600, ...run }), type })) },
   steps: stepsAt(nowMs, sample.steps, { background: sample.background, question: sample.question ?? null, contextTokens: 82_000 }),

@@ -3,7 +3,7 @@ use super::lock;
 use super::memory::{RELEASE_AFTER, SEARCHER_IDLE};
 use super::models::{builtin_model, readable_model};
 use super::types::{FoundState, VectorFailure, VectorPhase, VectorSource, VectorStatus};
-use crate::llm::embed::{EmbedError, RunEnd};
+use crate::llm::meaning::{EmbedError, RunEnd};
 use fakes::{Harness, WITHIN, cleanup, vault};
 use std::path::Path;
 use std::sync::Arc;

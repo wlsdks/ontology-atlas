@@ -40,7 +40,7 @@ pub(crate) const CPU_BUDGET: Budget = Budget {
 
 /// Where the model runs and what it needs, for the screen that offers it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Runtime {
+pub(crate) struct ModelRuntime {
     /// `metal` or `cpu`.
     pub device: &'static str,
     /// The weights' type in memory.
@@ -50,7 +50,7 @@ pub(crate) struct Runtime {
 }
 
 /// A 2,505-passage build peaked at 1.66 GiB (`pnpm perf:builtin-model`).
-const METAL_RUNTIME: Runtime = Runtime {
+const METAL_RUNTIME: ModelRuntime = ModelRuntime {
     device: "metal",
     dtype: "f16",
     memory_bytes: 1_800_000_000,
@@ -58,7 +58,7 @@ const METAL_RUNTIME: Runtime = Runtime {
 
 /// The f16 file becomes f32 on load: 2.27 GB of weights stay resident, and a
 /// batch peaked at 3.15 GiB.
-const CPU_RUNTIME: Runtime = Runtime {
+const CPU_RUNTIME: ModelRuntime = ModelRuntime {
     device: "cpu",
     dtype: "f32",
     memory_bytes: 3_300_000_000,
@@ -91,7 +91,7 @@ pub(crate) fn device() -> (Device, DType) {
     (Device::Cpu, DType::F32)
 }
 
-pub(crate) fn runtime_of(device: &Device) -> Runtime {
+pub(crate) fn runtime_of(device: &Device) -> ModelRuntime {
     if device.is_metal() {
         METAL_RUNTIME
     } else {
@@ -100,7 +100,7 @@ pub(crate) fn runtime_of(device: &Device) -> Runtime {
 }
 
 /// What `device` will pick on this platform, without creating a device.
-pub(crate) fn expected_runtime() -> Runtime {
+pub(crate) fn expected_runtime() -> ModelRuntime {
     if cfg!(target_os = "macos") {
         METAL_RUNTIME
     } else {
@@ -109,11 +109,15 @@ pub(crate) fn expected_runtime() -> Runtime {
 }
 
 /// A worker's report, accepted only for a device and type this build runs.
-pub(crate) fn reported_runtime(device: &str, dtype: &str, memory_bytes: u64) -> Option<Runtime> {
+pub(crate) fn reported_runtime(
+    device: &str,
+    dtype: &str,
+    memory_bytes: u64,
+) -> Option<ModelRuntime> {
     let known = [METAL_RUNTIME, CPU_RUNTIME]
         .into_iter()
         .find(|runtime| runtime.device == device && runtime.dtype == dtype)?;
-    Some(Runtime {
+    Some(ModelRuntime {
         memory_bytes,
         ..known
     })
@@ -199,7 +203,7 @@ impl Encoder {
         self
     }
 
-    pub(crate) fn runtime(&self) -> Runtime {
+    pub(crate) fn runtime(&self) -> ModelRuntime {
         runtime_of(&self.device)
     }
 

@@ -23,7 +23,7 @@ fn repository(base: &Path) -> (std::path::PathBuf, std::path::PathBuf) {
     let vault = repo.join("ontology");
     fs::create_dir_all(vault.join(".ontology-atlas")).unwrap();
     let root = repo.to_string_lossy();
-    let id = crate::source_digest(&[b"folder", root.as_bytes()]);
+    let id = ::project_source::source_digest(&[b"folder", root.as_bytes()]);
     let row = json!({"projectSlug":"shop","sourceId":id,"rootPath":root,"kind":"folder","boundAt":"2026-12-17","receipt":{"projectSlug":"shop","sourceId":id,"sourceKind":"folder"}});
     let sidecar = json!({"contractVersion":1,"bindings":[row]});
     put(

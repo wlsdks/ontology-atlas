@@ -3,7 +3,7 @@ import { useLocale } from 'use-intl';
 
 import { useHarnessImprove } from '@/entities/harness-improve';
 import { useLocalVaultState } from '@/entities/vault-session';
-import { chatWaits, type ChatWait } from '@/features/agent-attention';
+import { chatWaits, type ChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { useBoundCodeFolder } from '@/features/harness-report';
 import { statementKey, useDraftedQuestions } from '@/features/question-answer';
 import { useSessionListReadEnabled, useSessionNamesEnabled } from '@/shared/lib/preferences/work-status-preferences';

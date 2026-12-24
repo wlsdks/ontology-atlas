@@ -10,9 +10,11 @@ import { docTestRules } from './rust-doc-tests.mjs';
  * `windows-beta-check.yml` runs rustfmt once on Linux, clippy on macOS, and clippy over the crates
  * that branch on the OS on Windows (`scripts/ci/rust-test-crates.mjs`); the Linux
  * gates runner cannot compile the crate, so the CI planner keeps this command out of its lanes.
+ * `cargo fmt` follows `mod` lines and none that a macro writes, so rustfmt is given the files
+ * `act_door::operations!` lists.
  */
 export const RUST_LINT_COMMAND =
-  'cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings && cargo fmt --manifest-path src-tauri/Cargo.toml --all --check';
+  "cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings && cargo fmt --manifest-path src-tauri/Cargo.toml --all --check && rustfmt --edition 2024 $(find src-tauri/src src-tauri/crates -path '*/operations/*.rs') --check";
 
 /**
  * The Windows half of that lint, from this computer: clippy for `x86_64-pc-windows-msvc` over the
@@ -164,7 +166,7 @@ export const rules = [
     reason: 'native macOS vault bridge changed',
     matches: [
       /^src\/shared\/lib\/vault-folder\/native-vault\/tauri-[a-z-]+(?:\.test)?\.ts$/,
-      /^src-tauri\/src\/(?:lib\.rs|acp\/(?:runtime|session)\.rs|(?:app_shell|project_source|vault|webview_verify)\/[^/]+\.rs|vault\/(?:index\/rows|temporary_files\/[^/]+)\.rs)$/,
+      /^src-tauri\/src\/(?:lib\.rs|acp\/(?:runtime|session)\.rs|(?:app_shell|project_source|vault|webview_verify)\/[^/]+\.rs|open_vault\/(?:document_answers|edit|for_you|history_stamp|map_analysis_record|recorded_unknowns)\.rs|vault\/(?:index\/rows|temporary_files\/[^/]+)\.rs)$/,
       /^src-tauri\/Cargo\.(?:toml|lock)$/,
     ],
   },
@@ -193,10 +195,10 @@ export const rules = [
     reason: 'an operation, its domain\'s list, the contract the page reads or a check of them changed — every operation is listed, named, typed for the page and closed to unknown fields',
     matches: [
       /^src-tauri\/(?:src|crates\/[^/]+\/src)\/(?:.+\/)?operations(?:\.rs|\/.+\.rs)$/,
-      /^src-tauri\/src\/(?:lib|transports(?:\/.+)?)\.rs$/,
+      /^src-tauri\/src\/(?:lib|features(?:\/.+)?|transports(?:\/.+)?)\.rs$/,
       /^src-tauri\/crates\/(?:act-door|atlas-contract)\/.+\.rs$/,
       /^src-tauri\/shrinking-lists\.toml$/,
-      /^src\/shared\/contract\//,
+      /^src\/(?:shared\/contract\/|features\/[^/]+\/contract\.ts$)/,
       /^tests\/contract\/architecture\/(?:page-bridges\.contract\.test\.ts|wire-types\.json)$/,
       /^scripts\/catalogue\/(?:check|contract|wire-types)\.mjs$/,
     ],

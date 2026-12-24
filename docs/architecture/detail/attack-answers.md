@@ -52,7 +52,7 @@ committed.
 
 | Adding | Best case, by hand | True when | Otherwise, by hand | Generated |
 |---|---|---|---|---|
-| a query | 2 new files, 6 lines in 2 files, all by the scaffold | the data is in one owner's present and it has no failure code of its own | **a failure code of its own:** plus 4 locale files edited. **Data not yet held:** plus `present.rs`, `owner.rs` and the owner's test: 5 files. **A new source:** plus a line in `ports.rs`, the real implementation and its scripted fake in a foundation crate, a wiring line in the root, a line in `topics!`, and for a read outside the vault the exception text, the feature document and a record: 10 to 12. **Two domains:** a composition and its test in the app crate, a port, a wiring line: 4 more. **On a screen:** a hook, a component, locale entries | 3 files |
+| a query | 2 new files and 1 line, all by the scaffold | the data is in one owner's present and it has no failure code of its own | **a failure code of its own:** plus 4 locale files edited. **Data not yet held:** plus `present.rs`, `owner.rs` and the owner's test: 5 files. **A new source:** plus a line in `ports.rs`, the real implementation and its scripted fake in a foundation crate, a wiring line in the root, a line in `topics!`, and for a read outside the vault the exception text, the feature document and a record: 10 to 12. **Two domains:** a composition and its test in the app crate, a port, a wiring line: 4 more. **On a screen:** a hook, a component, locale entries | 3 files |
 | an act | 2 new files, 2 lines | the target kind, the port method and the class exist, and the class needs no exception | **A new effect:** a method on a port trait in `act-door`, its real implementation in a foundation crate, its scripted fake. **A new target kind:** a verifier. **Undo:** a second act. **An exception:** the exception text and a record. **Always:** 4 locale files, and a control on a screen that asks for it | 3 files and the authority table |
 | an agent program | 2 new files, 1 line | it speaks the protocol with no quirk and keeps no session files | **Session files:** a parser, which is code. **Goldens:** recorded from the real program, which must be installed and driven. Until ratchet R12 is zero, the old lists as well. Typically 4 to 6 files and the recorded goldens | 1 file |
 | a model provider | 1 row, 2 goldens, 1 outbound row | it speaks an existing dialect with Bearer sign-in | `secrets.rs:15` says a fourth vendor "needs its own non-Bearer auth protocol", so **the next provider is a dialect module, not a row**: 3 to 5 files | 1 file |
@@ -159,7 +159,7 @@ fail to compile. `RESULTS.txt` holds the output.
 
 | The package claims | The sketch shows |
 |---|---|
-| one list line registers an operation | `catalogue.query::<ListeningPorts>(present)` and `catalogue.act::<DevServerEnd>(acts)` compile |
+| one list line registers an operation (S34 gave it the form `query listening_ports::ListeningPorts;`) | `catalogue.query::<ListeningPorts>(present)` and `catalogue.act::<DevServerEnd>(acts)` compile |
 | an act's class picks the ports it is handed | `Act::Authority: AuthorityClass`, with `type Ports`; two acts of two classes run through one `Door::run` |
 | an act that uses more than its authority does not compile | `error[E0609]: no field vault_files on type &ProcessPorts` |
 | a proof "cannot be stored" (the review: "no stated mechanism") | the proofs borrow the door's step scope and `perform` is generic over that lifetime: `error[E0521]: borrowed data escapes outside of method` |

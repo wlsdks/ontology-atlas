@@ -10,7 +10,6 @@
  */
 import { appendFileSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 
 import {
   OBJECT_ID,
@@ -119,7 +118,7 @@ function main() {
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, takenOutputs(digests, version));
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (import.meta.main) {
   try {
     main();
   } catch (error) {

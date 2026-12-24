@@ -843,7 +843,7 @@ add('graph', 'graph-selection-hub', { vault: 'selection-hub' }, [
 // writer made them (the fixtures of the archive's tests in the Rust program), and the damaged and
 // linked files a vault from Git or a sync client can hold. `analysis_history` and `analysis_record`
 // answer from those files and never compile the graph.
-const ARCHIVE_FIXTURES = new URL('../../../src-tauri/crates/mcp-server/src/analysis_records/fixtures/', import.meta.url);
+const ARCHIVE_FIXTURES = new URL('../../../src-tauri/crates/analysis-archive-format/src/fixtures/', import.meta.url);
 const fixture = (name) => readFileSync(new URL(name, ARCHIVE_FIXTURES), 'utf8');
 const RUN_ID = '3f2b7c1e-9d4a-4e8b-a1c6-5d0e7f8a9b10';
 const REVIEW_ID = '8a6e1d2c-7b3f-4c9a-b5d4-1e2f3a4b5c6d';

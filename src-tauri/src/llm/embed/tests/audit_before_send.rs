@@ -267,6 +267,7 @@ fn every_error_code_is_kebab_case() {
         EmbedError::NotLocal,
         EmbedError::ResolvesElsewhere,
         EmbedError::AuditBlocked("x".into()),
+        EmbedError::EndUnrecorded("x".into()),
         EmbedError::ModelInvalid,
         EmbedError::ModelNotAllowed("x".into()),
         EmbedError::BatchEmpty,

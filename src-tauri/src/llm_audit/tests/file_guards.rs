@@ -2,16 +2,6 @@ use super::*;
 #[cfg(windows)]
 use crate::llm_audit::log_file::open_audit_file;
 
-#[cfg(windows)]
-fn ok_outcome() -> AuditOutcome {
-    AuditOutcome {
-        outcome: "ok".into(),
-        http_status: Some(200),
-        response_chars: 1,
-        duration_ms: 1,
-    }
-}
-
 /// `reserve` canonicalizes the vault first, so a junction above the log can only appear after that,
 /// in a race. A path that still holds one stands in for that moment: before the log is opened the
 /// folder is refused, and after it only the final-path check can tell.
@@ -31,15 +21,15 @@ fn windows_refuses_a_log_reached_through_an_ancestor_junction() {
         .unwrap();
     assert!(made.status.success(), "{made:?}");
 
-    let message = open_audit_file(&through)
+    let message = open_audit_file(&through, SHORT)
         .map(|_| ())
         .expect_err("a junction above the log must be refused");
     assert!(message.contains("audit-log-tampered"), "{message}");
     assert!(message.contains("replaced by a link"), "{message}");
     let leaked = fs::read(real.join(SIDECAR_DIR).join(AUDIT_FILE)).unwrap_or_default();
     assert!(leaked.is_empty(), "no audit bytes may be written");
-    let (_, file) = open_audit_file(&real).expect("the same folder by its real path opens");
-    let message = ensure_reservation_path(&audit_log_path(&through), &file)
+    let (_, file) = open_audit_file(&real, SHORT).expect("the same folder by its real path opens");
+    let message = ensure_open_log_is_at(&audit_log_path(&through), &file)
         .expect_err("the open log is not at the path through the junction");
     assert!(message.contains("resolves outside"), "{message}");
     drop(file);
@@ -61,7 +51,7 @@ fn windows_refuses_a_junctioned_sidecar_without_writing_through_it() {
         .unwrap();
     assert!(made.status.success(), "{made:?}");
 
-    let result = reserve(&vault, verify_draft());
+    let result = reserve(&vault, verify_draft(), SHORT);
 
     assert!(result.is_err(), "a junction must be refused");
     let leaked = fs::read(outside.join(AUDIT_FILE)).unwrap_or_default();
@@ -78,7 +68,8 @@ fn windows_refuses_a_junctioned_sidecar_without_writing_through_it() {
 /// then proves the refusal names tampering and nothing was written there.
 #[cfg(windows)]
 fn assert_link_refused(vault: &Path, outside: &Path) {
-    let message = reserve(vault, verify_draft()).expect_err("a reparse point must be refused");
+    let message =
+        reserve(vault, verify_draft(), SHORT).expect_err("a reparse point must be refused");
     assert!(message.contains("audit-log-tampered"), "{message}");
     let sentinel = outside.join(AUDIT_FILE);
     assert_eq!(fs::read(&sentinel).unwrap(), b"outside-sentinel\n");
@@ -139,39 +130,46 @@ fn windows_refuses_a_symlinked_sidecar_without_touching_its_target() {
     fs::remove_dir_all(&outside).ok();
 }
 
+/// A virus scanner or a sync client that reads the log and lets nobody write to it.
 #[cfg(windows)]
-#[test]
-fn windows_keeps_the_held_log_in_place_or_refuses_to_finalize() {
-    let vault = temp_vault("win-swap");
-    let reservation = reserve(&vault, verify_draft()).unwrap();
-    let renamed_log = fs::rename(audit_log_path(&vault), vault.join("moved.jsonl"));
-    assert!(renamed_log.is_err(), "the held log must not be renamable");
-    let moved_sidecar = fs::rename(vault.join(SIDECAR_DIR), vault.join("moved-sidecar"));
-
-    let result = finalize(reservation, &ok_outcome());
-
-    if moved_sidecar.is_ok() {
-        assert!(
-            result.is_err(),
-            "a moved log must not be finalized as if in place"
-        );
-    } else {
-        result.unwrap();
-    }
-    fs::remove_dir_all(&vault).ok();
+fn read_by_a_scanner(vault: &Path) -> fs::File {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows_sys::Win32::Storage::FileSystem::FILE_SHARE_READ;
+    fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(audit_log_path(vault))
+        .unwrap()
 }
 
 #[cfg(windows)]
 #[test]
-fn windows_reading_the_log_is_not_blocked_by_a_held_reservation() {
+fn windows_an_end_waits_for_a_scanner_that_reads_the_log() {
+    let vault = temp_vault("win-scanner");
+    let sent = reserve(&vault, verify_draft(), SHORT).unwrap();
+    let scanner = read_by_a_scanner(&vault);
+    let closed = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(100));
+        drop(scanner);
+    });
+    record_end(sent, &ok_outcome(), END_WAIT).unwrap();
+    closed.join().unwrap();
+    let scanner = read_by_a_scanner(&vault);
+    let refused = reserve(&vault, verify_draft(), Duration::from_millis(40)).unwrap_err();
+    assert_eq!(refused, "audit-log-busy");
+    drop(scanner);
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_reading_the_log_is_not_blocked_while_a_line_is_added() {
     let vault = temp_vault("win-read");
-    let first = reserve(&vault, verify_draft()).unwrap();
-    finalize(first, &ok_outcome()).unwrap();
-    let held = reserve(&vault, verify_draft()).unwrap();
+    reserve(&vault, verify_draft(), SHORT).unwrap();
+    let canonical = crate::verbatim::canonicalize(&vault).unwrap();
+    let held = open_audit_file(&canonical, SHORT).unwrap();
     let read = fs::read_to_string(audit_log_path(&vault)).unwrap();
-    assert_eq!(read.lines().count(), 2);
-    finalize(held, &ok_outcome()).unwrap();
-    fs::remove_dir_all(&vault).ok();
+    assert_eq!(read.lines().count(), 1);
+    drop(held);
 }
 
 #[cfg(unix)]
@@ -185,7 +183,7 @@ fn reserve_refuses_a_symlinked_sidecar_without_touching_its_target() {
     fs::write(&outside_log, b"outside-sentinel\n").unwrap();
     symlink(&outside, vault.join(SIDECAR_DIR)).unwrap();
 
-    let result = reserve(&vault, verify_draft());
+    let result = reserve(&vault, verify_draft(), SHORT);
     let outside_after = fs::read(&outside_log).unwrap();
 
     fs::remove_file(vault.join(SIDECAR_DIR)).ok();
@@ -207,7 +205,7 @@ fn reserve_refuses_a_symlinked_log_without_touching_its_target() {
     fs::write(&outside_log, b"outside-sentinel\n").unwrap();
     symlink(&outside_log, audit_log_path(&vault)).unwrap();
 
-    let result = reserve(&vault, verify_draft());
+    let result = reserve(&vault, verify_draft(), SHORT);
     let outside_after = fs::read(&outside_log).unwrap();
 
     fs::remove_file(audit_log_path(&vault)).ok();
@@ -227,7 +225,7 @@ fn reserve_refuses_a_hard_linked_log_without_touching_its_target() {
     fs::write(&outside_log, b"outside-sentinel\n").unwrap();
     fs::hard_link(&outside_log, audit_log_path(&vault)).unwrap();
 
-    let result = reserve(&vault, verify_draft());
+    let result = reserve(&vault, verify_draft(), SHORT);
     let outside_after = fs::read(&outside_log).unwrap();
 
     fs::remove_file(audit_log_path(&vault)).ok();
@@ -251,7 +249,7 @@ fn reserve_restricts_an_existing_audit_file_to_owner_only() {
     fs::write(&path, b"").unwrap();
     fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
 
-    let reservation = reserve(&vault, verify_draft()).unwrap();
+    let reservation = reserve(&vault, verify_draft(), SHORT).unwrap();
     let mode = fs::metadata(&path).unwrap().mode() & 0o777;
     drop(reservation);
 
@@ -264,26 +262,18 @@ fn reserve_restricts_an_existing_audit_file_to_owner_only() {
 
 #[cfg(unix)]
 #[test]
-fn finalize_refuses_a_replaced_log_path_without_touching_its_target() {
+fn an_end_refuses_a_replaced_log_path_without_touching_its_target() {
     use std::os::unix::fs::symlink;
 
-    let vault = temp_vault("finalize-symlink");
-    let outside = temp_vault("finalize-symlink-target");
-    let reservation = reserve(&vault, verify_draft()).unwrap();
+    let vault = temp_vault("end-symlink");
+    let outside = temp_vault("end-symlink-target");
+    let reservation = reserve(&vault, verify_draft(), SHORT).unwrap();
     fs::remove_file(audit_log_path(&vault)).unwrap();
     let outside_log = outside.join("sentinel.jsonl");
     fs::write(&outside_log, b"outside-sentinel\n").unwrap();
     symlink(&outside_log, audit_log_path(&vault)).unwrap();
 
-    let result = finalize(
-        reservation,
-        &AuditOutcome {
-            outcome: "ok".into(),
-            http_status: Some(200),
-            response_chars: 42,
-            duration_ms: 640,
-        },
-    );
+    let result = record_end(reservation, &ok_outcome(), END_WAIT);
     let outside_after = fs::read(&outside_log).unwrap();
 
     fs::remove_file(audit_log_path(&vault)).ok();
@@ -291,7 +281,7 @@ fn finalize_refuses_a_replaced_log_path_without_touching_its_target() {
     fs::remove_dir_all(&outside).ok();
     assert!(
         result.is_err(),
-        "must not follow a log path replaced after reservation"
+        "must not follow a log path replaced while a request is under way"
     );
     assert_eq!(outside_after, b"outside-sentinel\n");
 }
@@ -310,7 +300,7 @@ fn reserve_refuses_a_fifo_without_waiting_for_a_reader() {
     let (tx, rx) = mpsc::channel();
     let thread_vault = vault.clone();
     std::thread::spawn(move || {
-        tx.send(reserve(&thread_vault, verify_draft()).map(|_| ()))
+        tx.send(reserve(&thread_vault, verify_draft(), SHORT).map(|_| ()))
             .ok();
     });
     let result = rx
@@ -338,7 +328,7 @@ fn reserve_rejects_a_fifo_before_writing_audit_data() {
             .unwrap()
     };
 
-    let result = reserve(&vault, verify_draft());
+    let result = reserve(&vault, verify_draft(), SHORT);
     let mut leaked = Vec::new();
     // A parallel test's child between fork and exec can hold an inherited copy of
     // reserve's O_RDWR fd (the same inheritance the flock retry absorbs), so the

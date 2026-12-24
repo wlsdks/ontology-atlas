@@ -15,7 +15,8 @@ use serde::Serialize;
 use super::changes::get_porcelain_status;
 use super::commits::{GitCommitInfo, read_history};
 use super::repo::{get_remote_url, get_upstream_ref, require_repo_root, vault_pathspec};
-use super::runner::{run_git, validate_vault_dir};
+use super::runner::run_git;
+use crate::vault::scope::validate_vault_dir;
 
 #[cfg(test)]
 mod tests;

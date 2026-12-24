@@ -274,6 +274,43 @@ fn serve_answers_the_activity_log_as_the_app_tells_it() {
 }
 
 #[test]
+fn serve_answers_the_sent_log_as_the_app_tells_it() {
+    let log = b"{\"v\":1,\"at\":\"2026-12-24T07:00:00Z\",\"provider\":\"local\",\"scope\":{\"vaultChars\":7}}\n{\"v\":2}\n";
+    let asked = json!({ "command": "vault_sent_log", "bytes": STANDARD.encode(log) });
+    let output = run(&["serve"], format!("{asked}\n").as_bytes());
+    let answer: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(answer["ok"]["rows"][0]["to"], "local");
+    assert_eq!(answer["ok"]["total"], 1);
+    assert_eq!(answer["ok"]["newer"], 1);
+}
+
+#[test]
+fn serve_answers_the_three_records_the_page_writes_as_the_app_tells_them() {
+    let newer = STANDARD.encode(b"{\"v\":2}\n");
+    let asked: String = [
+        "vault_rounds_ledger",
+        "vault_finished_check",
+        "vault_agent_heartbeat",
+    ]
+    .map(|command| json!({ "command": command, "bytes": newer }).to_string() + "\n")
+    .concat();
+    let output = run(&["serve"], asked.as_bytes());
+    let answers: Vec<Value> = String::from_utf8(output.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(
+        answers,
+        [
+            json!({ "ok": { "kind": "read", "passes": [], "mapChecks": [], "newer": 1, "damaged": 0 } }),
+            json!({ "ok": { "kind": "newer" } }),
+            json!({ "ok": { "kind": "newer" } }),
+        ]
+    );
+}
+
+#[test]
 fn serve_answers_the_harness_scan_with_the_reply_the_app_sends() {
     let settings = json!({ "env": { "TOKEN": "sk-secret" }, "hooks": { "Stop": [{ "hooks": [{ "command": "bash .claude/hooks/a.sh" }] }] } });
     let ask = json!({

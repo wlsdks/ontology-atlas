@@ -32,7 +32,7 @@ Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and
 | Fault | Evidence |
 |---|---|
 | A conversation lives in the page. Rust holds a process id, a folder and a sender | VERIFIED `acp/session.rs:36-46`; N7 |
-| A page reload ends the API runner's turns but not the protocol agents. They run on with nothing to answer them until the app quits | VERIFIED `lib.rs:282-301` calls `llm::agent_turn::command::end_window` and never touches `AcpSessions`; they end only at `lib.rs:697` |
+| A page reload ends the API runner's turns but not the protocol agents. They run on with nothing to answer them until the app quits | VERIFIED `lib.rs:282-301` calls `llm::end_requests_of` and never touches `AcpSessions`; they end only at `lib.rs:697` |
 | Each conversation costs four threads | N9; VERIFIED `acp/session.rs:74,494,602` (writer, exit watcher, line pump) |
 | One panic while the registry's lock is held makes every later call answer `session-registry-poisoned` | VERIFIED `acp/session.rs:105,122,136` |
 | State is spread over static locks, with no owner that can be restarted | N10 |
@@ -139,11 +139,14 @@ Two mechanisms make that rule true:
   reloaded, a supervisor restarted by the restart guard) the act still reaches its record step. A
   panic inside it is caught at that task's edge and recorded as `Unsettled`.
 - **R-PROC-4. A stop never waits in a queue.** Each conversation and each run has a cancel handle beside its
-  inbox. Cancel and End go in a fixed order: set the handle, write the synced log line, signal
-  by process key. They do not pass through the inbox or the agent's pipe, so a stuck agent, a full
-  inbox or a busy actor cannot hold them. The handle only marks the turn as stopping; the signal is
-  what ends it, because an actor blocked writing to a full pipe stays in that write until the pipe
-  breaks. Shown with a real child that never reads and a writer stuck on a full pipe: gone within Q22
+  inbox. Cancel and End set the handle first and write the synced log line second. **End** then
+  signals by process key. **Cancel** is asked of the agent: the handle tells the pipe's writer to
+  answer every open permission request with the protocol's `cancelled` and to send the protocol's
+  cancel, and nobody waits for that write. A turn still open after Q47, because the agent does not
+  answer or the writer is stuck on a full pipe, is ended by the signal, and the conversation opens
+  again from the agent's own session, as the app does today (`use-acp-session.ts`, `stopTurn`). So a
+  stuck agent, a full inbox or a busy actor cannot hold either: an actor blocked writing to a full
+  pipe stays in that write until the signal breaks the pipe. Shown with a real child that never reads and a writer stuck on a full pipe: gone within Q22
   in every round, where a stop sent through the inbox never arrived in time
   ([detail/joints.md](detail/joints.md), J6). A protocol used by many notebook front ends puts stop and interrupt on
   a channel of their own for the same reason (SOURCE systems S15).

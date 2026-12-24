@@ -60,7 +60,7 @@ export function createBriefingBridge(fallback: BriefingFallback = async () => nu
       if (probe.hold || number === probe.holdAt) { probe.hold = false; await new Promise<void>(resolve => { probe.release = resolve; }); }
       probe.active--;
       if (number === probe.failAt) throw new Error(probe.mode === 'batch-stale' ? 'stale-model-capacity' : 'fixture transport interruption');
-      if (probe.mode === 'model-post-audit') throw new Error('audit-blocked: post-response metadata reservation failed');
+      if (probe.mode === 'model-post-audit') throw new Error('audit-end-failed: vault is gone');
       if (probe.mode === 'model-finalize-audit') throw new Error('audit-log-write-failed: post-response receipt finalization failed');
       const packet = JSON.parse(String(args.packet));
       const pr = packet.sources.find((source: { kind: string }) => source.kind === 'pr');

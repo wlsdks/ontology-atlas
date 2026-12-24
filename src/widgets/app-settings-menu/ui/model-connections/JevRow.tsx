@@ -10,7 +10,7 @@ import {
 } from '@/shared/lib/llm-connection/tauri-jev';
 import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { hostPlatform, storesKeysInSharedKeyring } from '@/shared/lib/desktop-shell/shared-keyring';
-import { ArmedChip } from '../settings-primitives';
+import { ArmedChip } from '@/shared/ui/controls/armed-chip';
 import { DraftFoot, KeyDraftForm } from './KeyDraftForm';
 import { ModelRow, OpenChip, RowStatus, StoredKey, type Announce } from './ModelRow';
 

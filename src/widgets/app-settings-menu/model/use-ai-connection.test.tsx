@@ -1,53 +1,77 @@
 import { act, renderHook } from '@testing-library/react';
+import { type AnswerOf, invokeOf } from '@/tests/helpers/fake-operations';
 import { waitFor } from '@/tests/helpers/wait-for';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SentLog } from '@/shared/contract/vault';
 import { useAiConnection } from './use-ai-connection';
 
 vi.mock('@/shared/lib/llm-connection/tauri-secrets', () => ({ SECRET_PROVIDERS: [] }));
 vi.mock('@/shared/lib/llm-connection/tauri-jev', () => ({ jevSecretStatus: vi.fn() }));
-const audit = vi.hoisted(() => ({ open: vi.fn() }));
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-audit-source', () => ({ openTauriAuditSource: audit.open }));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getTauriVaultRootPath: (handle: { rootPath?: string }) => handle.rootPath,
+}));
+const app = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: app.invoke, isTauri: () => true }));
 
-/** The app's audit source for one folder, streaming `stream`. */
-const opened = (stream: ReadableStream<Uint8Array>) => ({ missing: false, stream, finish: async () => {}, cancel: async () => {} });
-const lines = (text: string) => new ReadableStream<Uint8Array>({ start(controller) {
-  controller.enqueue(new TextEncoder().encode(text));
-  controller.close();
-} });
+const logTo = (to: string): SentLog => ({
+  rows: [{ sentAt: '2026-12-24T07:00:00.000Z', to, purpose: 'ask', what: { kind: 'vault', chars: 1 }, ended: 'ok' }],
+  total: 1, newer: 0, damaged: 0,
+});
+const folder = (rootPath?: string) => ({ name: 'same', rootPath }) as unknown as FileSystemDirectoryHandle;
+const refusedWith = (code: Extract<AnswerOf<'vault_sent_log'>, { refused: unknown }>['refused']['code']): AnswerOf<'vault_sent_log'> => ({ refused: { code, class: 'outside', retry: { kind: 'ask' } } });
+const shown = (vaultHandle: FileSystemDirectoryHandle | null) =>
+  renderHook((props) => useAiConnection(props), { initialProps: { vaultHandle } });
+
+beforeEach(() => {
+  app.invoke.mockReset();
+});
 
 describe('audit loading lifecycle', () => {
   it('reads a different same-name folder and exposes failure without inventing zero', async () => {
-    const folder = (provider: string, fail = false) => ({ name: 'same', rootPath: `/${provider}/same`, provider, fail }) as unknown as FileSystemDirectoryHandle;
-    audit.open.mockImplementation(async ({ provider, fail }: { provider: string; fail: boolean }) => opened(fail
-      ? new ReadableStream<Uint8Array>({ pull(controller) { controller.error(new Error('read denied')); } })
-      : lines(JSON.stringify({ v: 1, at: 'now', provider }))));
-    const { result, rerender } = renderHook(({ vaultHandle }) => useAiConnection({ vaultHandle }), { initialProps: { vaultHandle: folder('first') } });
-    await waitFor(() => expect(result.current.auditEntries[0]?.provider).toBe('first'));
-    rerender({ vaultHandle: folder('second') });
-    await waitFor(() => expect(result.current.auditEntries[0]?.provider).toBe('second'));
-    const failing = folder('third', true);
-    rerender({ vaultHandle: failing });
+    app.invoke.mockImplementation(invokeOf({ vault_sent_log: ({ vaultPath }) => (vaultPath === '/third' ? refusedWith('sent-log-unreadable') : logTo(vaultPath)) }));
+    const { result, rerender } = shown(folder('/first'));
+    await waitFor(() => expect(result.current.auditLog?.rows[0]?.to).toBe('/first'));
+    expect(app.invoke).toHaveBeenCalledWith('vault_sent_log', { vaultPath: '/first' });
+    rerender({ vaultHandle: folder('/second') });
+    await waitFor(() => expect(result.current.auditLog?.rows[0]?.to).toBe('/second'));
+    rerender({ vaultHandle: folder('/third') });
     await waitFor(() => expect(result.current.auditError).toBe('failed'));
-    expect(result.current.auditTotal).toBeNull(); expect(result.current.auditEntries).toEqual([]);
-    rerender({ vaultHandle: folder('recovered') });
-    await waitFor(() => expect(result.current.auditEntries[0]?.provider).toBe('recovered'));
+    expect(result.current.auditLog).toBeNull();
+    rerender({ vaultHandle: folder('/recovered') });
+    await waitFor(() => expect(result.current.auditLog?.rows[0]?.to).toBe('/recovered'));
     expect(result.current.auditError).toBeNull();
   });
-  it('releases a superseded reader and shows only the completed current count', async () => {
-    const cancel = vi.fn();
-    audit.open.mockReset()
-      .mockResolvedValueOnce(opened(new ReadableStream<Uint8Array>({ cancel })))
-      .mockResolvedValueOnce(opened(lines('{"v":1,"at":"now","provider":"local"}\n')));
-    const vaultHandle = { name: 'vault', rootPath: '/vault' } as unknown as FileSystemDirectoryHandle;
-    const { result, rerender } = renderHook(({ vaultHandle }) => useAiConnection({ vaultHandle }), { initialProps: { vaultHandle: vaultHandle as FileSystemDirectoryHandle | null } });
-    expect(result.current.auditTotal).toBeNull();
-    await waitFor(() => expect(audit.open).toHaveBeenCalledTimes(1));
+
+  it.each([
+    ['sent-log-changed', 'changed'],
+    ['deadline-passed', 'expired'],
+    ['sent-log-unreadable', 'failed'],
+    ['vault-missing', 'failed'],
+    ['vault-root-not-granted', 'failed'],
+  ] as const)('tells %s as %s', async (code, told) => {
+    app.invoke.mockImplementation(invokeOf({ vault_sent_log: () => refusedWith(code) }));
+    const { result } = shown(folder('/vault'));
+    await waitFor(() => expect(result.current.auditError).toBe(told));
+    expect(result.current.auditLog).toBeNull();
+  });
+
+  it('shows the answer of the latest ask, whichever comes last', async () => {
+    const answers: ((log: SentLog) => void)[] = [];
+    app.invoke.mockImplementation(invokeOf({ vault_sent_log: () => new Promise((answer) => { answers.push(answer); }) }));
+    const { result, rerender } = shown(folder('/vault'));
+    expect(result.current.auditLog).toBeNull();
     act(() => result.current.refreshAudit());
-    await waitFor(() => expect(cancel).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(result.current.auditTotal).toBe(1));
-    expect(result.current.auditEntries.map(entry => entry.provider)).toEqual(['local']);
+    await waitFor(() => expect(answers).toHaveLength(2));
+    await act(async () => { answers[1]!(logTo('new')); answers[0]!(logTo('old')); });
+    expect(result.current.auditLog?.rows.map((row) => row.to)).toEqual(['new']);
     rerender({ vaultHandle: null });
-    await waitFor(() => expect(result.current.auditTotal).toBe(0));
-    expect(result.current.auditEntries).toEqual([]);
+    await waitFor(() => expect(result.current.auditLog?.total).toBe(0));
+  });
+
+  it('asks nothing of a folder the app does not hold', async () => {
+    const { result } = shown(folder());
+    await waitFor(() => expect(result.current.auditLog?.total).toBe(0));
+    expect(app.invoke).not.toHaveBeenCalled();
   });
 });

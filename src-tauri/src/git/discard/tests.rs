@@ -727,7 +727,7 @@ fn an_index_locked_half_way_leaves_nothing_of_the_last_commit() {
     );
     let trash = StandIn::Folder(planted.beside("trash"));
     let open = planted.open("a.txt");
-    let _other = crate::git::stand_in::install(&programs, std::time::Duration::from_secs(60));
+    let _other = crate::test_git::stand_in::install(&programs, std::time::Duration::from_secs(60));
     let error = act::discard(&planted.work, open, &trash).unwrap_err();
     assert_ne!(error, "git-discard-in-trash: a.txt");
     assert_eq!(planted.text("a.txt"), mine, "the file is back at its place");

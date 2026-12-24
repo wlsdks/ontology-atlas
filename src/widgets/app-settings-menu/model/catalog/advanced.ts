@@ -9,10 +9,9 @@ import {
   subscribeGuideAutoStart,
 } from '@/shared/lib/preferences/guide-auto-start';
 import { subscribeToPreferenceChange } from '@/shared/lib/preferences/preference-storage/preference-change-event';
-
-import { settingPreference } from '../setting-preference';
-import type { SettingsCatalogEntry } from './settings-catalog-entry';
-import { switchName } from './value-names';
+import { settingPreference } from '@/shared/lib/settings/setting-preference';
+import type { SettingsCatalogEntry } from '@/shared/lib/settings/settings-entry';
+import { switchName } from '@/shared/lib/settings/value-names';
 
 export const ADVANCED_CATALOG: readonly SettingsCatalogEntry[] = [
   {

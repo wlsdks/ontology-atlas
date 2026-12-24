@@ -202,6 +202,26 @@ fn a_line_over_4_mib_is_skipped_and_counted() {
     assert_eq!(row.day_at_ms, T0);
 }
 
+/// Claude Code cuts a text at a UTF-16 unit, which leaves `\ud83d` of an emoji.
+#[test]
+fn a_message_holding_half_an_emoji_is_still_a_typed_message() {
+    let typed = |text: &str| {
+        format!(
+            r#"{{"type":"user","timestamp":"2026-12-01T00:00:00.000Z","message":{{"role":"user","content":"{text}"}}}}"#
+        )
+    };
+    let lines = [typed("whole"), typed(r"cut \ud83d")].join("\n") + "\n";
+    let file = SessionFile {
+        path: PathBuf::from("cut.jsonl"),
+        size: lines.len() as u64,
+        changed_at_ms: T0,
+        subagent: false,
+        teammate: false,
+    };
+    let row = read_from(lines.as_bytes(), &file, &key(1), SALT, None, &mut || true).unwrap();
+    assert_eq!(row.typed_messages, 2);
+}
+
 #[test]
 fn a_closed_gate_pauses_a_large_file() {
     let line = br#"{"type":"system","subtype":"turn_duration","durationMs":1000}"#;

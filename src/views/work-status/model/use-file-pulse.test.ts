@@ -1,9 +1,9 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { lateAfter } from '@/tests/helpers/late-read';
+import { lateAfter, type ReadOf } from '@/tests/helpers/late-read';
 import { PULSE_ASK_MS, useFilePulse } from './use-file-pulse';
 
-const native = vi.hoisted(() => ({ readFilePulse: vi.fn(), pauseFilePulse: vi.fn(), setFilePulseRead: vi.fn() }));
+const native = vi.hoisted(() => ({ readFilePulse: vi.fn<ReadOf<'work_status_file_pulse'>>(), pauseFilePulse: vi.fn(), setFilePulseRead: vi.fn() }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
 
 const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
@@ -91,7 +91,7 @@ describe('useFilePulse', () => {
   });
 
   it('drops an answer that lands after the pulse was switched off', async () => {
-    let answer: (value: unknown) => void = () => undefined;
+    let answer: (value: ReturnType<typeof changedA>) => void = () => undefined;
     native.readFilePulse.mockReturnValue(new Promise(resolve => (answer = resolve)));
     const { result, rerender } = renderHook(({ on }) => useFilePulse('/repo', IDS, on), { initialProps: { on: true } });
     await settle(0);

@@ -12,8 +12,9 @@ use serde::Serialize;
 
 use super::briefing::valid_hash;
 use super::repo::{find_repo_root, read_head};
-use super::runner::{run_git_while, validate_vault_dir};
+use super::runner::run_git_while;
 use crate::coded_error::coded;
+use crate::vault::scope::validate_vault_dir;
 
 pub(crate) mod opened;
 #[cfg(test)]

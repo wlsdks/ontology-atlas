@@ -96,7 +96,7 @@ At commit `7cfd84fb46`. The audit read `cd01eb2bc9`; where it differs, both are 
 | **N25** | places that state whether one tool is a query or an act; places that pin the tool count | 5; at least 4 | `registry.json:4`, `tools.json`, `write_tool.rs:31`, `atlas-tool-policy.ts:2-21`, `inventory.mjs:1,17`; `surface.rs:240`, `mcp/package.json:4`, `mcp/README.md:329`, `vault_agent_tools/tests.rs:193` |
 | **N26** | the tool definitions an agent is handed today | 24 tools: 64,054 bytes of JSON, median 2,396 a tool, largest 7,312. The API runner's 16: 48,002 bytes | `mcp-server/surface/tools.json`, each entry written compactly |
 | **N27** | test files that reach the stand-in for Tauri | 188 | `grep` over `tests/` and `src/` |
-| **N18** | module edges inside the app crate | 247 between 51 top-level modules on 2026-12-21, 14 of them mutual pairs, 260 a day later, and 272 with 15 pairs on 2026-12-24 (242 and 14 without tests); 4 modules have no edge; no test reads them | every `crate::<module>` path in one top-level module of `src-tauri/src` naming another, counted once per ordered pair; R11's test counts 221 edges on 2026-12-24, with 45 modules outside the shell and the transports: shipped code only, by its syntax, against the list in `src-tauri/shrinking-lists.toml` |
+| **N18** | module edges inside the app crate | 247 between 51 top-level modules on 2026-12-21, 14 of them mutual pairs, 260 a day later, and 272 with 15 pairs on 2026-12-24 (242 and 14 without tests); 4 modules have no edge; no test reads them | every `crate::<module>` path in one top-level module of `src-tauri/src` naming another, counted once per ordered pair; R11's test counts 221 edges on 2026-12-24, with 45 modules outside the shell and the transports: shipped code only, by its syntax, against the list in `src-tauri/shrinking-lists.toml`. S31 took 19 modules out of cycles: 196 edges, no mutual pair |
 | **N19** | scaffolds for a command, a route or a feature | 0 until S04, which added `operation:new` for a query and a fetch (`doc:new`, `record:new`, `brief:new` exist for documents) | `package.json` |
 
 ## 3. Budgets
@@ -129,7 +129,7 @@ slice measures it first and may lower the number, never raise it without a line 
 | **Q21** | admission of a task agent | refused while the computer's verdict is overloaded, or free memory is under 1.5 GB (*proposed*; one agent program held 922 MB, PRIOR) | S22 |
 | **Q22** | ending a program or an agent | settle waits at most 2 s after the signal, then answers how many ended and how many still run (core spec 7.7, unchanged) | S11 |
 | **Q23** | cost of all tower reads in real use | under 1 % of one core over 10 minutes, with lanes pacing themselves and no beat actor (record `a4745bcf`). **Evidence in the walk, not a gate** | S08's walk |
-| **Q24** | written by hand to add one (today: N15) | the best case, which [detail/attack-answers.md](detail/attack-answers.md), section 1.2, bounds with "true when": a query or a fetch of a domain in the catalogue: 2 new files, and 6 lines in 2 files (its two `mod` lines and the test's `#[cfg(test)]`, its `use` line, its registration, and its line in the generator test). As the first of a new domain: 8 new files, and 7 lines in 4 files, because a new domain is a crate. As the first of the first composition: 7 new files, and 4 lines in 2 files. An act: 2 new files and 2 lines. An agent tool: 1 name in a playbook. A vault tool for outside agents: 2 new files and 2 lines. An agent program: 2 new files and 1 line. A model provider: 1 variant with its row and 2 golden files. A playbook: 1 Markdown file. A screen: about 11 files, all written by its scaffold. The scaffold's dry run must list exactly these (test T15). Policy files a one-way change needs are outside the count | S04, then each first addition |
+| **Q24** | written by hand to add one (today: N15) | the best case, which [detail/attack-answers.md](detail/attack-answers.md), section 1.2, bounds with "true when": a query, a fetch or a cue of a domain in the catalogue: 2 new files, and 1 line in 1 file (its line in the domain's list). As the first of a feature: 4 new files, and 1 line in 1 file. As the first of a new domain: 8 new files, and 7 lines in 4 files, because a new domain is a crate. As the first of the first composition: 7 new files, and 4 lines in 2 files. An act: 2 new files and 2 lines. An agent tool: 1 name in a playbook. A vault tool for outside agents: 2 new files and 2 lines. An agent program: 2 new files and 1 line. A model provider: 1 variant with its row and 2 golden files. A playbook: 1 Markdown file. A screen: about 11 files, all written by its scaffold. The scaffold's dry run must list exactly these (test T15). Policy files a one-way change needs are outside the count | S04, then each first addition |
 | **Q26** | a lane | at most one read in flight; a due read that finds its lane busy is skipped and counted | S05c |
 | **Q27** | a stream to the page | at most 256 KiB not yet acknowledged per attachment; then it stops (core spec budget 5, widened from terminals to every stream). An item over the cap is sent as a marker (its id, kind and size), and the page reads its body by a fetch, in parts. After a stop the stream resumes from the last acknowledged position while the owner still holds it, and from a snapshot only when it does not | S15 |
 | **Q28** | notes of unrecorded stops held in memory while the log cannot be written | at most 64 (record D7). *Proposed*: the inbox size, so one burst fits | S10 |
@@ -151,7 +151,7 @@ slice measures it first and may lower the number, never raise it without a line 
 | **Q44** | a query's answer, from an owner's present | no wait on any source; at most 5 ms at the 99th percentile on the fixture. *Proposed*: a query is a memory read, and anything slower is a fetch in disguise (test T8) | S08 |
 | **Q45** | a verify or settle fresh read | the deadline of the target's source: a Git read Q5; a process-key probe 1 s; a vault file's version 2 s. *Proposed*: one system call or one program each, so a dead mount is answered `deadline-passed` rather than waited on | S10 |
 | **Q46** | an act's settle bound | every act names one Q id for it: ending a program Q22; removing a worktree Q5; answering a request, until the agent's next line and at most 10 s (*proposed*) | S10, S16 |
-| **Q47** | `turn_cancel` | the protocol's cancel, then the turn ends within 5 s; otherwise `Unsettled(TimedOut)` and End is offered. *Proposed*: Atlas does not wait out a model round trip | S17 |
+| **Q47** | `turn_cancel` | the protocol's cancel is sent and the turn has 5 s to end, today's `TURN_STOP_GRACE_MS`; then the process is ended by key and the conversation opens again from the agent's own session (R-PROC-4). `Unsettled(TimedOut)` is left for an end nobody could observe | S16, S17 |
 | **Q48** | a keeper's proof and greeting | 2 s from connect. *Proposed*: a local socket and one keyed hash | S20 |
 | **Q49** | the turn socket's peer check and greeting | 1 s. *Proposed*: two system calls (M5) | S17 |
 | **Q50** | a session-file or vault read on the blocking pool | 5 s, then `deadline-passed` to a fetch or a miss in a lane; the pool's slot stays held until the read returns ([concurrency.md](concurrency.md), section 2.3). *Proposed*: the size cap (N16) bounds bytes, not time | S05c |
@@ -171,7 +171,7 @@ Each ratchet starts in the slice that first lowers it. A count nobody has moved 
 
 | Id | Count | Today | Target | First lowered by |
 |---|---|---|---|---|
-| **R1** | command names answered by the old handler list instead of the catalogue | 291: 298 names on the list on 2026-12-24, less seven shell commands, named on a list of their own (`shell_commands`) and kept in `app_shell/` | 0, the shell commands being outside the count | S04 |
+| **R1** | command names answered by the old handler list instead of the catalogue | 291: 298 names on the list on 2026-12-24, less seven shell commands, named on a list of their own (`shell_commands`) and kept in `app_shell/` | the names a slice moves reach 0. The rest, plain reads and settings no slice moves, get generated types where they stand and are listed by name with a reason once S36 and S37 are built; the shell commands are outside the count | S04 |
 | **R2** | types declared by hand for what crosses between the app and the page | 400 (N4) | 0 | S04 |
 | **R3** | page timers that ask for facts | 18 (N5) | 1, the lease renewal | S08 |
 | **R4** | files that run a process listing, `git status` or a session-file read outside their fact owner | 21 modules on 2026-12-24: 7 list processes, 10 run `git status`, 4 open an agent program's session folder | 0 | S05b |
@@ -181,7 +181,7 @@ Each ratchet starts in the slice that first lowers it. A count nobody has moved 
 | **R8** | static locks, thread starts and queues without a bound in the app crate, by name in `src-tauri/shrinking-lists.toml` | 72; 36; 11 on 2026-12-24, in shipped code (N10 counted tests too). The first count said 52 and missed 19 statics whose own struct holds the lock; the twentieth came with `main`. `in_place` left this count: only a command calls it, and R1 refuses a new one | each falls; new code adds none | S05c |
 | **R9** | app-crate files over 800 lines | 16 (N13) | falls as a family moves. A file may stay on a committed list for good, with one line saying why it is one job (`architecture.md` forbids splitting for length alone); what fails is a file that crosses the line without being added by name | S15 |
 | **R10** | logs of acts | 3 (N12) | 1 for the app process, 1 for the tool server, one line shape | S10 |
-| **R11** | the app crate's module graph, in one committed file: its top-level modules outside the shell, the transports and the compositions; the edges between its modules | 45; 218 (N18; 221 before S05b) | each falls, the first to 0; a new module outside the four places or a new edge fails at once; a listed module or edge that is gone fails until its line is removed | S04 |
+| **R11** | the app crate's module graph, in one committed file: its top-level modules outside the shell, the transports, the compositions and the features; the edges between its modules | 44; 191 (N18; 221 before S05b, 219 before S31, 196 before `audit_read` went) | each falls, the first to 0; a new module outside the four places or a new edge fails at once; a listed module or edge that is gone fails until its line is removed | S04 |
 | **R12** | lists of agent programs outside `agent-programs` | about 29 (N23) | 0 | S17 |
 | **R13** | lists of model providers outside `model-providers` | 12 (N24) | 0 | S23 |
 | **R14** | places that state a tool's kind | 5 (N25) | 1, its line in `tools.json` | S23 |
@@ -195,7 +195,7 @@ merge R16 into R11 and drop Q38 (chosen); keep only R16.
 | Alternative | Failure | Cost | Migration | Test | Speed |
 |---|---|---|---|---|---|
 | **A. Keep all three** | 0 | − two committed lists of the same modules, one budget that re-measures I13 | 0 | − three checks over one graph | − a moved module edits two lists |
-| **B. R11 over the whole module graph; Q38 withdrawn** (chosen) | 0: a new module outside the four places still fails at once | + one file, one test | + | + | + a moved module removes its own lines from one file |
+| **B. R11 over the whole module graph; Q38 withdrawn** (chosen) | 0: a new module outside the named places still fails at once | + one file, one test | + | + | + a moved module removes its own lines from one file |
 | **C. R16 only** | − a new edge inside the app crate is no longer seen | + | + | 0 | 0 |
 
 *Evidence:* R16's modules are the nodes of the graph whose edges R11 already lists (N18), so one
@@ -248,14 +248,17 @@ holds no real agent, no network and no timing: tests own the clock.
 Every architecture test fails with a message that names the fix, in the form
 "*what is wrong*: *what to do instead*", as `family_boundary.rs:1045-1052` already does. The
 tests that hold the catalogue (T1 to T16, and T21 for acts) are listed in
-[ai-extension.md](ai-extension.md), section 6. Four more hold the layout of [layers.md](layers.md):
+[ai-extension.md](ai-extension.md), section 6. Six more hold the layout of [layers.md](layers.md):
 
 | # | Test | Fails when | Its message says |
 |---|---|---|---|
 | **T17** | a transport calls only the dispatcher | a file under `transports/` names a domain crate or a legacy module | "a transport calls `dispatch`: put the logic in an operation" |
-| **T18** | a composition has no window | a file under `compositions/` names `tauri` | "pass what you need in as a port" |
+| **T18** | a composition has no window, and a feature stands alone | a file under `compositions/` names `tauri`, or one under `features/` names another feature, or a module or crate of Atlas that is not on `MAY_USE` | "pass what you need in as a port"; "move what both need down"; "what changes something is an act" |
 | **T19** | a service crate is closed | a service crate has a public item its `lib.rs` does not export by name | "make it private, or export it from lib.rs" |
 | **T20** | a new domain is a crate | a new top-level module appears in the app crate outside the named places | "a new domain starts as a crate: `pnpm operation:new --domain=<new>`" |
+| **T23** | the app crate's modules stand in one order | a module of the app crate reaches itself through the modules it names | "N modules of the app crate stand in a cycle, the shortest `a -> b -> a`: move what one of them borrows down to where its meaning is, or let the root pass it in" |
+| **T24** | what stands behind a front door is asked through it | a file of the app crate other than `lib.rs`, a test too, names the `commands` of a module on the list `DOORS`; a file outside `llm` names `reqwest` for anything but `reqwest::header` | "`<file>` names `git::commands`: only `lib.rs` does, to register them: ask through what `src/git.rs` names" |
+| **T25** | a crate the app links is used | no file under `src-tauri/src/` names a dependency of `src-tauri/Cargo.toml`, as when a feature left | "take it out of `src-tauri/Cargo.toml`, then run `pnpm notice:build`" |
 
 One more holds the files of [detail/persistence.md](detail/persistence.md), section 2.1:
 

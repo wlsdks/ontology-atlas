@@ -9,7 +9,9 @@ import {
   touchLocalFsHandle,
   type LocalFsHandleRecord,
 } from '@/entities/local-fs-handle';
+import type { RemovalsTold } from '@/shared/contract/vault';
 import type { RecordedFolderContents } from '@/shared/lib/vault-folder/folder-contents';
+import { NO_AGENT_WORK } from '@/shared/lib/agent-activity/agent-work';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import {
   pickTauriVaultDirectory,
@@ -21,9 +23,9 @@ import {
 import { classifyVaultAccessError, isMissingFolderError } from '../vault-opening/classify-vault-access-error';
 import { toErrorMessage } from '@/shared/lib/failures/error-message';
 import { isPickerAbort } from '@/shared/lib/failures/picker-abort';
-import { forgetVaultIndex } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
+import { askRemovals, forgetVaultIndex } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
 import { vaultVectorSource } from '@/shared/lib/vault-folder/vault-vectors/vault-vector-source';
-import { emptyAgentActivityStatus } from '../agent-activity-status';
+import { NO_AGENT_ACTIVITY } from '../agent-activity-status';
 import { ABSENT_MAP_ANALYSIS_RECORD } from '@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record';
 import {
   resolveVaultHandle,
@@ -32,7 +34,7 @@ import {
   verifyRead,
 } from './vault-handle';
 import { launchFolderPreference, launchStopsAtChooser } from '@/shared/lib/preferences/launch-folder-preference';
-import { FoldersNotForgotten, stillListed } from './folders-not-forgotten';
+import { FoldersNotForgotten, leftOver } from './folders-not-forgotten';
 import { FULL_STARTER_SHAPE, NOT_OPENED, type VaultOpenOptions, type VaultOpenResult } from './vault-starter';
 import { emptyState, type VaultSessionCore } from './vault-state';
 import { readListedFolder } from '@/shared/lib/open-vault/tauri-open-vault-tree-facts';
@@ -173,7 +175,7 @@ export function useVaultChoice({
        * Add to the recent list only after the read succeeds: updating it first removes the
        * first-run surface, so a failed read would leave a silent sample map.
        */
-      const loaded = await load(openHandle, options);
+      const loaded = await load(openHandle, { ...options, picked: getTauriVaultRootPath(handle) });
       if (!isCurrent()) return NOT_OPENED;
       await refreshRecentVaults();
       if (!isCurrent()) return NOT_OPENED;
@@ -291,28 +293,43 @@ export function useVaultChoice({
     }
   }, [beginVaultReadSession, refreshRecentVaults, mountedRef, pickerSequenceRef, setState, stateRef, vaultReadSessionRef]);
 
-  /** Stops listing folders as known and deletes what Atlas keeps of them; the folders are never touched. Every write goes through the store's queue and the list is read back once. Throws `FoldersNotForgotten` with those the app still lists. */
+  /** Every folder on the list and the open one: what a removal goes by, and what it says beforehand. */
+  const listedPaths = useCallback(async () => {
+    const openRoot = stateRef.current.handle ? getTauriVaultRootPath(stateRef.current.handle) : null;
+    const known = (await listRecentLocalFsHandles()).map((record) => record.desktopRootPath);
+    return [...new Set([openRoot, ...known].flatMap((path) => path ?? []))];
+  }, [stateRef]);
+
+  /** What each press that takes one of `removals` off the list would take with it, or `untold`. */
+  const tellRemovals = useCallback(
+    async (removals: readonly (readonly LocalFsHandleRecord[])[]): Promise<RemovalsTold | 'untold'> =>
+      askRemovals(await listedPaths(), removals.map((records) => records.flatMap((record) => record.desktopRootPath ?? []))),
+    [listedPaths],
+  );
+
+  /** Stops listing folders as known and deletes what Atlas keeps of them; the folders are never touched. Rust is told which folders stay listed, as one grant may hold several. Every write goes through the store's queue and the list is read back once. Throws `FoldersNotForgotten` with those the app still lists or found no permission of. */
   const forgetRecent = useCallback(
     async (target: LocalFsHandleRecord | readonly LocalFsHandleRecord[]) => {
       const records = ([] as LocalFsHandleRecord[]).concat(target);
       const unopened = stateRef.current.status === 'error' ? stateRef.current.handle : null;
       const unopenedRoot = unopened ? getTauriVaultRootPath(unopened) : null;
       const forgotten: LocalFsHandleRecord[] = [];
-      const listed = { onNewerList: [] as LocalFsHandleRecord[], others: [] as LocalFsHandleRecord[] };
+      const listed = { onNewerList: [] as LocalFsHandleRecord[], others: [] as LocalFsHandleRecord[], permissionNotFound: [] as LocalFsHandleRecord[] };
+      const isGone = (path: string) => forgotten.some((record) => record.desktopRootPath === path);
       for (const record of records) {
         // The app's search index holds the folder's words; it goes with the folder's place in the list.
         if (record.desktopRootPath) {
           try {
-            await forgetVaultIndex(record.desktopRootPath);
+            const staying = (await listedPaths()).filter((path) => path !== record.desktopRootPath && !isGone(path));
+            await forgetVaultIndex(record.desktopRootPath, staying);
           } catch (error) {
-            const where = stillListed(error);
-            if (where) {
-              listed[where].push(record);
-              continue;
-            }
+            const where = leftOver(error);
+            if (where) listed[where].push(record);
+            // A folder whose permission is nowhere to be found leaves the list all the same.
+            if (where && where !== 'permissionNotFound') continue;
             // A refused delete leaves a cache the two-week sweep removes; the list still lets go,
             // and the app log says which index stayed.
-            reportWebviewError('unhandledrejection', error);
+            if (!where) reportWebviewError('unhandledrejection', error);
           }
           // Search by meaning lives beside the index; its stored choice goes with the folder too.
           vaultVectorSource.clear(record.desktopRootPath);
@@ -324,9 +341,9 @@ export function useVaultChoice({
       // launch would report it missing with nothing left in the list to say which folder that is.
       if (unopenedRoot && forgotten.some((record) => record.desktopRootPath === unopenedRoot)) await close();
       else await refreshRecentVaults();
-      if (listed.onNewerList.length > 0 || listed.others.length > 0) throw new FoldersNotForgotten(listed);
+      if (Object.values(listed).some((left) => left.length > 0)) throw new FoldersNotForgotten(listed);
     },
-    [close, refreshRecentVaults, stateRef],
+    [close, listedPaths, refreshRecentVaults, stateRef],
   );
 
   // Once on mount: try to restore the handle from IDB (starting from 'idle' keeps SSR consistent).
@@ -386,9 +403,9 @@ export function useVaultChoice({
               handle: storedHandle,
               manifest: null,
               agentConfigStatus: null,
-              agentActivityStatus: emptyAgentActivityStatus(),
+              agentActivityStatus: NO_AGENT_ACTIVITY,
               agentActivityLog: ABSENT_AGENT_ACTIVITY_LOG,
-              acpWorkReceipts: [],
+              agentWork: NO_AGENT_WORK,
               mapAnalysisRecord: ABSENT_MAP_ANALYSIS_RECORD,
               fileHandles: new Map(),
               imageHandles: new Map(),
@@ -434,9 +451,9 @@ export function useVaultChoice({
           handle: storedHandle,
           manifest: null,
           agentConfigStatus: null,
-          agentActivityStatus: emptyAgentActivityStatus(),
+          agentActivityStatus: NO_AGENT_ACTIVITY,
           agentActivityLog: ABSENT_AGENT_ACTIVITY_LOG,
-          acpWorkReceipts: [],
+          agentWork: NO_AGENT_WORK,
           mapAnalysisRecord: ABSENT_MAP_ANALYSIS_RECORD,
           fileHandles: new Map(),
           imageHandles: new Map(),
@@ -462,9 +479,9 @@ export function useVaultChoice({
           handle: null,
           manifest: null,
           agentConfigStatus: null,
-          agentActivityStatus: emptyAgentActivityStatus(),
+          agentActivityStatus: NO_AGENT_ACTIVITY,
           agentActivityLog: ABSENT_AGENT_ACTIVITY_LOG,
-          acpWorkReceipts: [],
+          agentWork: NO_AGENT_WORK,
           mapAnalysisRecord: ABSENT_MAP_ANALYSIS_RECORD,
           fileHandles: new Map(),
           imageHandles: new Map(),
@@ -504,6 +521,7 @@ export function useVaultChoice({
     readListedPictures,
     open,
     openRecent,
+    tellRemovals,
     forgetRecent,
     close,
   };

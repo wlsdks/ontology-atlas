@@ -1,9 +1,10 @@
-import type { AgentActivityFocus, AgentActivityStatus } from "@/entities/vault-session";
+import { freshHeartbeat, type AgentActivityStatus } from "@/entities/vault-session";
+import type { Heartbeat } from "@/shared/contract/vault";
 import { pickLastEditSubject, type LastEditSubjectFact } from "@/shared/lib/edit-provenance/last-edit-subject";
 import { hasUnaccountedMtimeChange } from "@/shared/lib/edit-provenance/mtime-conflict";
 
 /**
- * "Last edited · person/AI" from the only two real sources: a fresh heartbeat whose `focus`
+ * "Last edited · person/AI" from the only two real sources: a fresh heartbeat that
  * names this doc (matched by bare-slug suffix like `resolveAgentFocusNodeId`), or this session's
  * self-writes (`markSelfWrite`). Never inferred from mtime alone, which
  * a checkout or another editor can change. Null when neither has evidence.
@@ -14,36 +15,19 @@ export function resolveDocLastEditSubject(params: {
   selfEditTimestamps: ReadonlyMap<string, number>;
 }): LastEditSubjectFact | null {
   const { doc, agentActivityStatus, selfEditTimestamps } = params;
-  const heartbeat = agentActivityStatus?.heartbeat ?? null;
-  const hasFreshHeartbeat = Boolean(
-    heartbeat && agentActivityStatus?.valid && !agentActivityStatus?.stale,
-  );
-  const agentMatches = hasFreshHeartbeat && heartbeat ? doesHeartbeatFocusMatchDoc(heartbeat.focus, doc) : false;
-  const agentAtMs = agentMatches && heartbeat ? Date.parse(heartbeat.updatedAt) : Number.NaN;
+  const heartbeat = freshHeartbeat(agentActivityStatus);
   const selfEditAtMs = selfEditTimestamps.get(doc.slug) ?? null;
 
   return pickLastEditSubject([
-    { kind: "agent", atMs: Number.isFinite(agentAtMs) ? agentAtMs : null },
+    { kind: "agent", atMs: heartbeat && isAbout(heartbeat, doc) ? Date.parse(heartbeat.updatedAt) : null },
     { kind: "human", atMs: selfEditAtMs },
   ]);
 }
 
-function doesHeartbeatFocusMatchDoc(
-  focus: AgentActivityFocus,
-  doc: { slug: string; path: string },
-): boolean {
+function isAbout({ concept, files }: Heartbeat, doc: { slug: string; path: string }): boolean {
   const bareSlug = doc.slug.split("/").pop() ?? doc.slug;
-  if (focus.ontologySlug) {
-    const candidate = focus.ontologySlug;
-    if (candidate === doc.slug || candidate === bareSlug) return true;
-    if (candidate.endsWith(`/${bareSlug}`)) return true;
-  }
-  if (focus.files.length > 0) {
-    return focus.files.some(
-      (file) => file === doc.path || file.endsWith(`/${doc.path}`) || doc.path.endsWith(file),
-    );
-  }
-  return false;
+  if (concept && (concept === doc.slug || concept === bareSlug || concept.endsWith(`/${bareSlug}`))) return true;
+  return files.some((file) => file === doc.path || file.endsWith(`/${doc.path}`) || doc.path.endsWith(file));
 }
 
 /**

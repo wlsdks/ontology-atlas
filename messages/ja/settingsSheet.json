@@ -11,5 +11,8 @@
   "changedDefault": "既定",
   "changedValueAria": "元は{from}、今は{to}",
   "rowReset": "戻す",
-  "sectionChanged": "変更した設定あり"
+  "sectionChanged": "変更した設定あり",
+  "groupFailed": "この設定を表示できませんでした。",
+  "groupFailedCaption": "{settings}。ほかの設定はそのまま使えます。もう一度試し、繰り返す場合はAtlasを再起動してください。",
+  "groupFailedRetry": "再試行"
 }

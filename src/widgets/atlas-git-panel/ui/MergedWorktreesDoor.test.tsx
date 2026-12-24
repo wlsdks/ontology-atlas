@@ -1,20 +1,21 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { IntlProvider, useTranslations } from "use-intl";
 import { afterEach, expect, it, vi } from "vitest";
-import type { WorkStatusSnapshot } from "@/shared/lib/work-status/tauri-work-status";
-import { lateAfter } from "@/tests/helpers/late-read";
+import type { WorktreeStanding } from "@/shared/contract/work-status";
+import { lateAfter, type ReadOf } from "@/tests/helpers/late-read";
+import { boardAnswer, worktreeAnswer } from "@/tests/helpers/work-status-answers";
 import en from "../../../../messages/en.json";
 import { MergedWorktreesDoor } from "./MergedWorktreesDoor";
 
-const native = vi.hoisted(() => ({ readWorkStatus: vi.fn() }));
+const native = vi.hoisted(() => ({ readWorkStatus: vi.fn<ReadOf<"work_status_read">>() }));
 vi.mock("@/shared/lib/work-status/tauri-work-status", async () => (await import("@/tests/helpers/late-read")).asReplies(native));
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 function Door() {
   return <MergedWorktreesDoor t={useTranslations("atlasGit")} vaultPath="/sample/repo" />;
 }
-const read = (...standings: string[]) =>
-  native.readWorkStatus.mockResolvedValue({ worktrees: standings.map((standing, index) => ({ standing, mainCheckout: index === 0, missing: false })) } as unknown as WorkStatusSnapshot);
+const read = (...standings: WorktreeStanding[]) =>
+  native.readWorkStatus.mockResolvedValue(boardAnswer({ worktrees: standings.map((standing, index) => worktreeAnswer(`w${index}`, { standing, mainCheckout: index === 0 })) }));
 const draw = () => render(<IntlProvider locale="en" messages={en}><Door /></IntlProvider>);
 afterEach(() => {
   cleanup();

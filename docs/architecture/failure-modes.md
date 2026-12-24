@@ -305,9 +305,10 @@ gate.
 | **Proved by** | *agent that never reads*: the scripted agent stops reading; the line after the input queue's bound (N28) is refused; the line in flight is `Unsettled`; End still works |
 
 **A stop never waits in a queue.** Each conversation and each run has a cancel handle beside its
-inbox. Cancel and End set the handle and signal by process key; they do not pass through the inbox
-or the agent's pipe, so a stuck agent, a full inbox or a busy actor cannot hold them. The log line
-still comes first, except for an unrecorded stop (4.3).
+inbox, and neither Cancel nor End passes through the inbox. End signals by process key at once. Cancel
+asks the agent first and signals after Q47 if the turn is still open ([processes.md](processes.md),
+R-PROC-4), so a stuck agent, a full pipe or a busy actor can delay it by Q47 and never hold it. The log
+line still comes first, except for an unrecorded stop (4.3).
 
 ### 6.2 An agent floods its output
 

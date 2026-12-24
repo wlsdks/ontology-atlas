@@ -27,7 +27,7 @@ const UNREAD_RECORDS: Record<string, string> = {
 };
 
 const AROUND_THE_DOOR = /\.(?:createWritable|removeEntry)\(|\bcreateWritable\s*:|\bgetFileHandle\([^;]*\bcreate\s*:|['"`](?:write_vault_text_file|remove_vault_entry)['"`]/;
-const UNREAD = /\b(?:writeAppRecord|removeAppRecord|openAppRecordFile)\(|['"`]uncheckedAppRecord['"`]/;
+const UNREAD = /\b(?:writeAppRecord|removeAppRecord)\(|['"`]uncheckedAppRecord['"`]/;
 
 const code = (file: string) => blankComments(file, readFileSync(file, 'utf8'));
 const sources = repositoryFiles('src')

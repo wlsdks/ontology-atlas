@@ -7,7 +7,7 @@ use std::time::SystemTime;
 
 use confined_files::{
     PlainParts, RawSourcePath, RepositoryFileRefusal, ScanRoots, SourceRoot, VaultRoot,
-    names_hidden_or_credential_file, sha256_hex,
+    epoch_milliseconds, names_hidden_or_credential_file, sha256_hex,
 };
 
 use super::super::command::TurnControl;
@@ -15,8 +15,7 @@ use super::super::ordered_json::Json;
 use super::protocol::{CompilePage, PageSnapshot};
 use super::related_pages::{PageIndex, is_ranked};
 use super::tools::{SourceFile, Surroundings, Unreadable};
-use crate::vault::grants::is_vault_granted;
-use crate::vault::read::whole_milliseconds_since_epoch;
+use crate::llm::folder_side::FolderSide;
 
 /// The largest file opened, the limit every other reader of raw sources has.
 const FILE_MAX_BYTES: u64 = raw_source_text::SOURCE_MAX_BYTES;
@@ -31,6 +30,7 @@ pub(super) struct VaultFolder<'a> {
     /// Built at the turn's first source read.
     index: Option<PageIndex>,
     control: &'a TurnControl,
+    folder_side: &'a dyn FolderSide,
 }
 
 impl<'a> VaultFolder<'a> {
@@ -39,6 +39,7 @@ impl<'a> VaultFolder<'a> {
         root: &std::path::Path,
         pages: &'a [CompilePage],
         control: &'a TurnControl,
+        folder_side: &'a dyn FolderSide,
     ) -> Result<Self, String> {
         let vault = VaultRoot::open(root).map_err(|error| error.to_string())?;
         let pages_root = ScanRoots::new(vault.path().to_path_buf(), vault.path().to_path_buf())
@@ -52,12 +53,13 @@ impl<'a> VaultFolder<'a> {
             listed: pages.iter().map(|page| page.slug.as_str()).collect(),
             index: None,
             control,
+            folder_side,
         })
     }
 
     /// Asked at every read: the person may take the folder back while a turn runs.
     fn granted(&self) -> Result<(), Unreadable> {
-        if is_vault_granted(self.vault.path()) {
+        if self.folder_side.is_granted(self.vault.path()) {
             Ok(())
         } else {
             Err(Unreadable)
@@ -149,7 +151,7 @@ impl Surroundings for VaultFolder<'_> {
     }
 
     fn now_ms(&self) -> i64 {
-        whole_milliseconds_since_epoch(SystemTime::now())
+        epoch_milliseconds(SystemTime::now())
     }
 
     fn receipt(&mut self) -> String {

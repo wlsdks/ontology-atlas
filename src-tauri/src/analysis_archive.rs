@@ -6,9 +6,13 @@ use analysis_archive_format::{
 };
 use serde::Serialize;
 use std::fs;
-use std::io::{Read, Write};
+#[cfg(unix)]
+use std::io::Read;
+use std::io::Write;
 #[cfg(windows)]
 use std::path::Path;
+
+const ANALYSIS_SCHEMA: &str = "atlas-analysis/v1";
 
 fn validate_file_name(name: &str) -> Result<(), String> {
     if is_record_file_name(name) {
@@ -46,7 +50,7 @@ fn validate_envelope(file_name: &str, content: &str) -> Result<(), String> {
     if content.len() > MAX_RECORD_BYTES {
         return Err("analysis record exceeds the supported byte budget".into());
     }
-    if header_string(content, "analysis_schema")? != "atlas-analysis/v1" {
+    if header_string(content, "analysis_schema")? != ANALYSIS_SCHEMA {
         return Err("unsupported analysis schema".into());
     }
     if !matches!(
@@ -80,89 +84,6 @@ pub(crate) async fn append_analysis_record(
 ) -> Result<AppendResult, String> {
     crate::blocking::run_blocking(move || append_after_open(&root_path, file_name, &content, || {}))
         .await
-}
-
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "Tauri commands take owned arguments"
-)]
-#[tauri::command(async)]
-pub(crate) fn read_analysis_record_text(
-    root_path: String,
-    file_name: String,
-) -> Result<String, String> {
-    crate::blocking::in_place(|| {
-        validate_file_name(&file_name)?;
-        #[cfg(unix)]
-        {
-            let root = super::canonical_root(&root_path)?;
-            let parent = crate::confined_files::open_absolute_directory_no_follow(
-                &root.join(ARCHIVE_DIRECTORY),
-            )?;
-            let name = std::ffi::CString::new(file_name).map_err(|error| error.to_string())?;
-            let mut file = crate::directory_handles::open_file_at(&parent, name.as_c_str())
-                .map_err(|(_, error)| error.to_string())?;
-            let metadata = file.metadata().map_err(|error| error.to_string())?;
-            if !metadata.is_file() || metadata.len() > MAX_RECORD_BYTES as u64 {
-                return Err("analysis record is not a bounded regular file".into());
-            }
-            let mut text = String::new();
-            (&mut file)
-                .take((MAX_RECORD_BYTES + 1) as u64)
-                .read_to_string(&mut text)
-                .map_err(|error| error.to_string())?;
-            if text.len() > MAX_RECORD_BYTES {
-                return Err("analysis record exceeds the supported byte budget".into());
-            }
-            let after = file.metadata().map_err(|error| error.to_string())?;
-            if after.len() != metadata.len() || after.modified().ok() != metadata.modified().ok() {
-                return Err("analysis record changed while it was read".into());
-            }
-            Ok(text)
-        }
-        #[cfg(not(unix))]
-        {
-            read_portable_record(&root_path, &file_name)
-        }
-    })
-}
-
-// Compile and exercise the Windows fallback in every platform's tests as well.
-#[cfg(any(not(unix), test))]
-fn read_portable_record(root_path: &str, file_name: &str) -> Result<String, String> {
-    validate_file_name(file_name)?;
-    let root = super::canonical_root(root_path)?;
-    let mut component = root;
-    for name in [".ontology-atlas", "analyses", file_name] {
-        component.push(name);
-        if fs::symlink_metadata(&component)
-            .map_err(|error| error.to_string())?
-            .file_type()
-            .is_symlink()
-        {
-            return Err("analysis record path must not contain symlinks".into());
-        }
-    }
-    let target =
-        super::resolve_existing_inside(root_path, &format!("{ARCHIVE_DIRECTORY}/{file_name}"))?;
-    let mut file = fs::File::open(target).map_err(|error| error.to_string())?;
-    let metadata = file.metadata().map_err(|error| error.to_string())?;
-    if !metadata.is_file() || metadata.len() > MAX_RECORD_BYTES as u64 {
-        return Err("analysis record is not a bounded regular file".into());
-    }
-    let mut text = String::new();
-    (&mut file)
-        .take((MAX_RECORD_BYTES + 1) as u64)
-        .read_to_string(&mut text)
-        .map_err(|error| error.to_string())?;
-    if text.len() > MAX_RECORD_BYTES {
-        return Err("analysis record exceeds the supported byte budget".into());
-    }
-    let after = file.metadata().map_err(|error| error.to_string())?;
-    if after.len() != metadata.len() || after.modified().ok() != metadata.modified().ok() {
-        return Err("analysis record changed while it was read".into());
-    }
-    Ok(text)
 }
 
 #[expect(
@@ -374,6 +295,19 @@ mod tests {
     }
 
     #[test]
+    fn a_newer_analysis_record_is_kept_as_it_is() {
+        let newer = include_str!("../tests/fixtures/format-plus-one/analysis-record.md");
+        let (root, name, body) = fixture();
+        let path = root.to_string_lossy().to_string();
+        let record = root.join(ARCHIVE_DIRECTORY).join(&name);
+        fs::create_dir_all(record.parent().unwrap()).unwrap();
+        fs::write(&record, newer).unwrap();
+
+        assert!(append_analysis_record(path, name, body).is_err());
+        assert_eq!(fs::read_to_string(&record).unwrap(), newer);
+    }
+
+    #[test]
     fn append_is_create_only_and_identical_retries_are_idempotent() {
         let (root, name, body) = fixture();
         let path = root.to_string_lossy().to_string();
@@ -399,70 +333,6 @@ mod tests {
             fs::read_dir(root.join(ARCHIVE_DIRECTORY)).unwrap().count(),
             1
         );
-        assert_eq!(
-            read_analysis_record_text(root.to_string_lossy().to_string(), analysis_name()).unwrap(),
-            body
-        );
-        fs::remove_dir_all(root).unwrap();
-    }
-
-    fn analysis_name() -> String {
-        "2026-09-05T08-00-00-000Z-95f4ba81-41f7-483b-a617-2a4be815be32.md".into()
-    }
-
-    #[test]
-    fn portable_reader_uses_confined_existing_paths_and_a_bounded_payload() {
-        let (root, name, body) = fixture();
-        let path = root.to_string_lossy().to_string();
-        assert!(read_portable_record(&path, &name).is_err());
-        assert!(!root.join(".ontology-atlas").exists());
-        append_analysis_record(path.clone(), name.clone(), body.clone()).unwrap();
-        assert_eq!(read_portable_record(&path, &name).unwrap(), body);
-        assert!(read_portable_record(&path, &format!("../{name}")).is_err());
-        fs::write(
-            root.join(ARCHIVE_DIRECTORY).join(&name),
-            vec![b'x'; MAX_RECORD_BYTES + 1],
-        )
-        .unwrap();
-        assert!(read_portable_record(&path, &name).is_err());
-        fs::remove_dir_all(root).unwrap();
-    }
-
-    /// The file behind the link is a record that reads, so only the link is refused.
-    #[cfg(unix)]
-    #[test]
-    fn no_reader_follows_a_linked_record_even_inside_the_vault() {
-        let (root, name, body) = fixture();
-        let record = root.join(ARCHIVE_DIRECTORY).join(&name);
-        fs::create_dir_all(root.join(ARCHIVE_DIRECTORY)).unwrap();
-        fs::write(&record, &body).unwrap();
-        let path = root.to_string_lossy().into_owned();
-        let read = || {
-            [
-                read_analysis_record_text(path.clone(), name.clone()),
-                read_portable_record(&path, &name),
-            ]
-        };
-        assert_eq!(read(), [Ok(body.clone()), Ok(body)]);
-        fs::rename(&record, root.join("original.md")).unwrap();
-        std::os::unix::fs::symlink(root.join("original.md"), &record).unwrap();
-        assert_eq!(read().map(|text| text.is_err()), [true, true]);
-    }
-
-    #[test]
-    fn record_reads_do_not_create_directories_and_bound_the_payload() {
-        let (root, name, body) = fixture();
-        assert!(
-            read_analysis_record_text(root.to_string_lossy().to_string(), name.clone()).is_err()
-        );
-        assert!(!root.join(".ontology-atlas").exists());
-        append_analysis_record(root.to_string_lossy().to_string(), name.clone(), body).unwrap();
-        fs::write(
-            root.join(ARCHIVE_DIRECTORY).join(&name),
-            vec![b'x'; MAX_RECORD_BYTES + 1],
-        )
-        .unwrap();
-        assert!(read_analysis_record_text(root.to_string_lossy().to_string(), name).is_err());
         fs::remove_dir_all(root).unwrap();
     }
 

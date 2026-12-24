@@ -1,10 +1,10 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
-import { lateAfter, lateRead } from '@/tests/helpers/late-read';
+import { lateAfter, lateRead, type ReadOf } from '@/tests/helpers/late-read';
 import { ACTIVITY_BEAT_MS, ACTIVITY_MIN_GAP_MS, READS_A_MINUTE, activityDue, beatFor, nextToRead, useWorktreeActivity } from './use-worktree-activity';
 
-const native = vi.hoisted(() => ({ readActivityStamps: vi.fn(), readWorktreeActivity: vi.fn() }));
+const native = vi.hoisted(() => ({ readActivityStamps: vi.fn<ReadOf<'work_status_activity_stamps'>>(), readWorktreeActivity: vi.fn<ReadOf<'work_status_activity'>>() }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
 
 describe('activityDue', () => {

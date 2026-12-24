@@ -93,7 +93,7 @@ export function useTopologyGrayArea({docs,nodes,selectedSlug,memberSlugs,vaultPa
   },[idBySlug,setRouteState]);
   const selection=useMemo(()=>active?{...active,key:JSON.stringify([active.key,manifestKey])}:null,[active,manifestKey]);
   const history=useInvestigationHistory(vaultLoaded?vaultHandle:null);
-  const previous=selected?.projectUid&&history?latestScopedInvestigation(history.runs,{projectUid:selected.projectUid,projectSlug:selected.projectSlug,uids:selected.uids}):null;
+  const previous=selected?.projectUid&&history?.kind==='read'?latestScopedInvestigation(history.runs,{projectUid:selected.projectUid,projectSlug:selected.projectSlug,uids:selected.uids}):null;
   return {
     open,
     action:selected?{label:t('entry'),onOpen:launch}:undefined,

@@ -27,7 +27,13 @@ pub(crate) struct Registry(Mutex<Entries>);
 pub(crate) struct Request {
     registry: Arc<Registry>,
     id: String,
-    pub receiver: oneshot::Receiver<()>,
+    pub(super) receiver: oneshot::Receiver<()>,
+}
+impl Request {
+    /// Returns once the person pressed Stop or the window went away.
+    pub(crate) async fn stopped(&mut self) {
+        let _ = (&mut self.receiver).await;
+    }
 }
 impl Drop for Request {
     fn drop(&mut self) {
@@ -130,6 +136,13 @@ impl Registry {
 pub(crate) fn registry() -> &'static Arc<Registry> {
     static REGISTRY: OnceLock<Arc<Registry>> = OnceLock::new();
     REGISTRY.get_or_init(|| Arc::new(Registry::default()))
+}
+/// The request the page prepared, held until dropped: once by the window that prepared it.
+pub(crate) fn claim_request(
+    window: &tauri::WebviewWindow,
+    request_id: &str,
+) -> Result<Request, String> {
+    registry().claim(window.label(), request_id)
 }
 #[tauri::command]
 pub fn llm_chat_prepare(window: tauri::WebviewWindow) -> Result<String, String> {

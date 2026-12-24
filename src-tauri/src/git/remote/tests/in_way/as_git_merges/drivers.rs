@@ -5,7 +5,7 @@ use super::*;
 impl Pair {
     /// Gives this person a config of their own, in which `driver` is the merge driver `lock`. Atlas's
     /// Git reads it until the guard drops.
-    fn with_own_driver(&self, driver: &str) -> crate::git::stand_in::Guard {
+    fn with_own_driver(&self, driver: &str) -> crate::test_git::stand_in::Guard {
         let own = self.here().with_file_name(OWN_CONFIG);
         let file = own.to_string_lossy().into_owned();
         for (key, value) in [

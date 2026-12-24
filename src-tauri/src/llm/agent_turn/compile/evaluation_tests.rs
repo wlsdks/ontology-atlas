@@ -7,9 +7,9 @@ use std::time::Instant;
 
 use serde_json::{Value, json};
 
-use super::super::outbound::{Network, Transport};
 use super::turn_tests::{audit_lines, start_with};
 use crate::llm::http::{Answer, Call, Failure, Stop};
+use crate::llm::logged::{Network, Transport};
 use crate::llm_audit::AuditReservation;
 
 /// The network, with each request and answer kept for the report.
@@ -25,7 +25,7 @@ impl Transport for Recorded {
     ) -> Result<Answer, Failure> {
         let started = Instant::now();
         let answer = Network.post(line, call, stop);
-        if !call.url.ends_with("/api/show") {
+        if !call.place.as_str().ends_with("/api/show") {
             let body = call.body.unwrap_or_default();
             self.0.lock().unwrap().push(json!({
                 "request": serde_json::from_slice::<Value>(body).unwrap_or_default(),

@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 export const FAMILIES = Object.freeze([
   '--text-',
@@ -208,6 +207,6 @@ export function run(argv, io = { log: console.log, error: console.error }, root 
   return 0;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.main) {
   process.exitCode = run(process.argv.slice(2));
 }

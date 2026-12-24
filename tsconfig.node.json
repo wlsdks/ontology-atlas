@@ -12,6 +12,7 @@
     "scripts",
     "mcp",
     "src/**/*.d.ts",
+    "src/features/*/contract.ts",
     "src/app/route-tree.gen.ts",
     "src/app/router/create-atlas-router.ts"
   ]

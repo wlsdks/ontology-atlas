@@ -4,14 +4,32 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use syn::visit::{self, Visit};
 use syn::{Expr, ImplItem, Item, ItemImpl, Lit, Type};
 
-use crate::shipped_source::Module;
+use crate::shipped_source::{Module, listed_operations};
 use crate::words;
 
-/// Each kind of operation with the method of `CatalogueBuilder` that takes it.
-const KINDS: [(&str, &str); 2] = [("Query", "query"), ("Fetch", "fetch")];
+/// Each kind of operation with the word its line starts with.
+const KINDS: [(&str, &str); 3] = [("Query", "query"), ("Fetch", "fetch"), ("Cue", "cue")];
+/// A generic type that is an operation of its kind for each file it names: `type X = RecordOf<…>;`.
+const KINDS_OF_MANY: [(&str, &str); 1] = [("RecordOf", "fetch")];
+/// What a file that is answered at once does not name: each can wait, and a cue changes none of them.
+pub const CAN_WAIT: [&str; 12] = [
+    "fs",
+    "net",
+    "process",
+    "thread",
+    "tokio",
+    "reqwest",
+    "block_on",
+    "blocking",
+    "confined_files",
+    "machine_calls",
+    "hardened_git",
+    "child_process",
+];
+/// What the templates hold where a query or a cue says why it never waits.
+pub const UNSAID: &str = "say why it never waits";
 /// Budget Q36.
 const SUMMARY_BYTES: usize = 160;
 /// A read is named for what it returns.
@@ -29,7 +47,8 @@ struct Operation {
     module: String,
     name: Option<String>,
     summary: Option<String>,
-    /// The method that registers each kind it implements.
+    never_waits: Option<String>,
+    /// The word of each kind it implements.
     kinds: Vec<&'static str>,
 }
 
@@ -93,9 +112,11 @@ pub fn offences(
         .iter()
         .flat_map(|file| file_offences(file, &operations, modules))
         .collect();
+    offences.extend(modules.iter().flat_map(|list| line_offences(list, files)));
     for operation in &operations {
         offences.extend(name_offences(operation, kept));
     }
+    offences.extend(waiting(&operations, modules));
     offences.extend(shared_names(&operations));
     offences.extend(names_typed_by_hand(&operations, modules));
     let names = operations.into_iter().filter_map(|one| one.name);
@@ -123,16 +144,40 @@ fn operations_of(module: &Module) -> Vec<Operation> {
             module: module.path.clone(),
             name: constant(block, "NAME"),
             summary: constant(block, "SUMMARY"),
+            never_waits: impls
+                .iter()
+                .filter(|(_, _, other)| other == type_name)
+                .find_map(|(block, _, _)| constant(block, "NEVER_WAITS")),
             kinds: impls
                 .iter()
                 .filter(|(_, _, other)| other == type_name)
-                .filter_map(|(_, implemented, _)| {
-                    let (_, method) = KINDS.iter().find(|(kind, _)| kind == implemented)?;
-                    Some(*method)
-                })
+                .filter_map(|(_, implemented, _)| word_of(&KINDS, implemented))
+                .chain(aliased(module, type_name).and_then(|of| word_of(&KINDS_OF_MANY, &of)))
                 .collect(),
         })
         .collect()
+}
+
+fn word_of(kinds: &[(&str, &'static str)], named: &str) -> Option<&'static str> {
+    let (_, word) = kinds.iter().find(|(kind, _)| *kind == named)?;
+    Some(*word)
+}
+
+/// The type `name` stands for, when `module` names it with `type`.
+fn aliased(module: &Module, name: &str) -> Option<String> {
+    module.items.iter().find_map(|item| match item {
+        Item::Type(alias) if alias.ident == name => type_name(&alias.ty),
+        _ => None,
+    })
+}
+
+/// The kinds of operation each module holds.
+pub fn kinds(modules: &[Module]) -> BTreeMap<String, Vec<&'static str>> {
+    let mut held: BTreeMap<String, Vec<&'static str>> = BTreeMap::new();
+    for one in modules.iter().flat_map(operations_of) {
+        held.entry(one.module).or_default().extend(one.kinds);
+    }
+    held
 }
 
 fn type_name(written: &Type) -> Option<String> {
@@ -162,10 +207,9 @@ fn file_offences(
 ) -> Vec<String> {
     let shown = &file.shown;
     let (domain, stem) = file.module.rsplit_once("::").unwrap_or_default();
-    let unlisted = |method: &str, type_name: &str| {
+    let unlisted = |word: &str, type_name: &str| {
         format!(
-            "[T1] `{shown}` is not registered: add `catalogue.{method}::<{type_name}>(…);` to \
-             `operations.rs`"
+            "[T1] `{shown}` is not registered: add `{word} {stem}::{type_name};` to `operations.rs`"
         )
     };
     if !modules.iter().any(|module| module.path == file.module) {
@@ -181,7 +225,7 @@ fn file_offences(
             held.len()
         )];
     };
-    let [method] = operation.kinds.as_slice() else {
+    let [word] = operation.kinds.as_slice() else {
         return vec![format!(
             "[T3] `{}` of `{shown}` is {} kinds of operation: split it: one operation, one file",
             operation.type_name,
@@ -192,9 +236,10 @@ fn file_offences(
     let is_listed = modules
         .iter()
         .filter(|module| module.path == domain)
-        .any(|module| registers(module, method, &operation.type_name));
+        .flat_map(lines)
+        .any(|(file, type_name)| file == stem && type_name == operation.type_name);
     if !is_listed {
-        offences.push(unlisted(method, &operation.type_name));
+        offences.push(unlisted(word, &operation.type_name));
     }
     if let Some(name) = operation.name.as_deref().filter(|name| *name != stem) {
         offences.push(format!(
@@ -204,32 +249,44 @@ fn file_offences(
     offences
 }
 
-/// Whether a function of `module` calls `….<method>::<type_name>(…)`.
-fn registers(module: &Module, method: &str, type_name: &str) -> bool {
-    let mut calls = Registered(Vec::new());
-    for item in &module.items {
-        if let Item::Fn(function) = item {
-            calls.visit_item_fn(function);
-        }
+/// The file and the type of each line of `module`'s list.
+fn lines(module: &Module) -> Vec<(String, String)> {
+    let mut found = Vec::new();
+    for line in module.items.iter().flat_map(listed_operations) {
+        let names: Vec<String> = line
+            .segments
+            .iter()
+            .map(|part| part.ident.to_string())
+            .collect();
+        let [file, type_name] = names.try_into().expect("a line is `kind file::Type;`");
+        found.push((file, type_name));
     }
-    calls
-        .0
-        .iter()
-        .any(|(called, of)| called == method && of == type_name)
+    found
 }
 
-struct Registered(Vec<(String, String)>);
-
-impl<'ast> Visit<'ast> for Registered {
-    fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
-        if let Some(turbofish) = &call.turbofish
-            && let Some(syn::GenericArgument::Type(of)) = turbofish.args.first()
-            && let Some(name) = type_name(of)
-        {
-            self.0.push((call.method.to_string(), name));
-        }
-        visit::visit_expr_method_call(self, call);
+/// What a merge that keeps both sides of a list can leave: a line whose file is gone, or one twice.
+fn line_offences(list: &Module, files: &[OperationFile]) -> Vec<String> {
+    let mut times: BTreeMap<(String, String), usize> = BTreeMap::new();
+    for line in lines(list) {
+        *times.entry(line).or_default() += 1;
     }
+    let place = &list.path;
+    let mut offences = Vec::new();
+    for ((file, type_name), times) in times {
+        if times > 1 {
+            offences.push(format!(
+                "[T1] `{file}::{type_name}` is listed twice in `{place}`: take one line out"
+            ));
+        }
+        let module = format!("{place}::{file}");
+        if !files.iter().any(|one| one.module == module) {
+            offences.push(format!(
+                "[T1] `{file}::{type_name}` is listed in `{place}` and `operations/{file}.rs` is \
+                 not there: take the line out"
+            ));
+        }
+    }
+    offences
 }
 
 fn name_offences(operation: &Operation, kept: &BTreeSet<String>) -> Vec<String> {
@@ -295,6 +352,37 @@ pub fn naming_fault(name: &str) -> Option<String> {
             "`{name}` is one word: name its subject first, then what it returns"
         ))
     }
+}
+
+/// T8: a query or a cue whose file names what can wait. What its reader does is not seen,
+/// but in a feature, whose whole folder `feature_folders.rs` reads.
+fn waiting(operations: &[Operation], modules: &[Module]) -> Vec<String> {
+    let is_answered_at_once = |one: &&Operation| one.kinds.iter().any(|kind| *kind != "fetch");
+    let mut offences = Vec::new();
+    for operation in operations.iter().filter(is_answered_at_once) {
+        if operation.never_waits.as_deref() == Some(UNSAID) {
+            offences.push(format!(
+                "[T8] `{}::NEVER_WAITS` is the template's `{UNSAID}`: say what answers it, and why that \
+                 is there at once",
+                operation.type_name
+            ));
+        }
+        let own = modules.iter().filter(|one| one.path == operation.module);
+        let named: BTreeSet<String> = own
+            .flat_map(|module| words::of(module).paths)
+            .flatten()
+            .filter(|part| CAN_WAIT.contains(&part.as_str()))
+            .collect();
+        if !named.is_empty() {
+            offences.push(format!(
+                "[T8] `{}` names `{}` and is answered on the thread that draws the window: a read \
+                 that can wait is a `Fetch`, and what changes a file or a program is an act",
+                operation.type_name,
+                named.into_iter().collect::<Vec<_>>().join("`, `")
+            ));
+        }
+    }
+    offences
 }
 
 fn shared_names(operations: &[Operation]) -> Vec<String> {

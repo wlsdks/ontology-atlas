@@ -16,7 +16,9 @@ use serde::{Deserialize, Serialize};
 use super::document::withheld::is_reached_without_links;
 use super::repo::{find_repo_root, require_repo_root, unfinished};
 use super::repository_files::{Listing, joined};
-use super::runner::validate_vault_dir;
+use crate::app_shell::open_in_editor::open_as_text;
+use crate::app_shell::reveal_failure;
+use crate::vault::scope::validate_vault_dir;
 
 mod drawn;
 mod hooks;
@@ -147,10 +149,22 @@ pub fn git_file_lines(
     })
 }
 
+/// Opens the changed file `path`, named from the top of the repository, in the text editor of
+/// macOS; elsewhere the file manager shows it in its folder. Never a link, whose end nobody was
+/// shown.
+#[tauri::command(async)]
+pub fn git_open_in_editor(vault_path: String, path: String) -> Result<(), String> {
+    crate::blocking::in_place(|| {
+        let file = listed_file(&vault_path, &path)?
+            .ok_or_else(|| reveal_failure("not a changed plain file".into()))?;
+        open_as_text(&file)
+    })
+}
+
 /// Where the changed file `path` of the repository around the open folder is, for a program that
 /// opens it. `None` when Git does not list it, and when it is no plain file or stands behind a link,
 /// whose end nobody was shown.
-pub(crate) fn listed_file(vault_path: &str, path: &str) -> Result<Option<PathBuf>, String> {
+fn listed_file(vault_path: &str, path: &str) -> Result<Option<PathBuf>, String> {
     let vault_dir = validate_vault_dir(vault_path)?;
     let repo_root = require_repo_root(&vault_dir)?;
     let listing = Listing::read(&repo_root)?;

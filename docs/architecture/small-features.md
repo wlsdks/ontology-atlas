@@ -1,0 +1,135 @@
+---
+title: Small features, in and out
+doc_type: architecture
+status: current
+area: architecture
+date: 2026-12-24
+---
+
+# Small features, in and out
+
+For a feature with a setting, a stored choice, a Rust side or a part on every screen. It stands in its own
+folders, two lists hold one line each for it, and nothing else names it but the one screen that may draw it.
+`src/features/agent-attention/` is one of them; copy its shape.
+
+A part of one screen with none of these is an ordinary folder that its screen imports, and needs nothing
+from this page. A new screen, or a change to a file, a program, a repository or another computer, is not a
+small feature: [layers.md](layers.md), section 5, says where those go.
+
+Below, `desk-lamp` is the folder, `deskLamp` the id and `desk_lamp` the Rust module.
+
+## Add one
+
+**The page side**, in `src/features/desk-lamp/`:
+
+1. `feature.ts` declares it, and does no work while it loads:
+
+   ```ts
+   import type { Feature } from '@/shared/lib/features/feature';
+   import { onOffPreference } from '@/shared/lib/preferences/preference-storage/on-off-preference';
+
+   export const feature: Feature<'deskLamp'> = {
+     id: 'deskLamp',
+     shell: DeskLamp,
+     settings: {
+       section: 'screen',
+       rows: [{ id: 'deskLamp.on', labelKey: 'deskLamp.label', captionKey: 'deskLamp.caption', onOff: onOffPreference('atlas.feature.deskLamp.on', true) }],
+     },
+   };
+   ```
+
+   Leave out what it does not use. `shell` is a component mounted once, on every screen. A row with `onOff`
+   is a whole switch: Settings draws it, finds it, marks it as changed and resets it.
+   `available: () => isTauri()` keeps a row off the website, where there is no Rust to ask.
+
+   - **A choice that a component reads** stands in a file of its own, as `model/`, which `feature.ts` and the
+     component both import.
+   - **A button in Settings**, or any other control, is a row without `onOff`, and needs a `group`: a component
+     that draws every row of the feature, each with its row's `id` as `settingId`, in a `SettingsGroup`. An
+     `OnOffSettingsRow` draws a switch and a `SettingsRow` the rest, all three from `@/shared/ui/settings/`.
+   - **Drawn on one screen**, it has no `shell`: export the part from `src/features/desk-lamp/index.ts`, and one
+     file of `src/views/` or `src/widgets/` draws `<FeaturePart id="deskLamp"><DeskLamp /></FeaturePart>`
+     (`@/shared/ui/features/feature-part`).
+2. `messages/<locale>/deskLamp.json` holds its words, one file for each folder of `messages/`:
+   `{ "label": "Desk lamp", "caption": "…" }`. Read them with `useTranslations('deskLamp')`. Korean is polite
+   and never formal (the `-haeyo` ending), and Japanese uses full-width punctuation.
+3. Every key it stores starts with `atlas.feature.deskLamp.`. Keep only preferences there, since the keys are cleared.
+4. Add its line to `src/features/listed/list.ts`:
+   `export { feature as deskLamp } from '../desk-lamp/feature';`
+
+**The Rust side**, only if it needs the system, the window or a file:
+
+5. With `feature.ts` and its line in place, write each operation with
+
+   ```sh
+   pnpm operation:new -- --domain=desk-lamp --feature --kind=<kind> --name=lamp_flash --summary='<one sentence>'
+   ```
+
+   | Kind | For | Runs |
+   |---|---|---|
+   | `query` | an answer from memory | at once, on the thread of the window |
+   | `cue` | a small effect on the person's own screen that keeps nothing, as a notification | the same |
+   | `fetch` | an answer that waits on a disk or a program | off that thread, within its deadline |
+
+   The first one also makes `src-tauri/src/features/desk_lamp.rs` and adds `desk_lamp;` to
+   `src-tauri/src/features.rs`. What an operation needs of the app, `Needs::of(app)` takes from the
+   `AppHandle`: a window, or a plugin the feature brings. A query or a cue says in `NEVER_WAITS` why it is
+   done at once.
+6. Fill in the operation and its two tests. A quantity is a `Count`, `ByteSize` or `Millis`, and a person's
+   text a `Text<MAX>`, all of `atlas_contract`. A failure of its own is an enum as `AttentionFailure` of
+   `src-tauri/src/features/agent_attention.rs`, which a fetch gives as `Halt::Refused(…)`.
+   Then run `pnpm catalogue:check -- --write`. It writes
+   `src/features/desk-lamp/contract.ts`, and `call('lamp_flash', { … })` from
+   `@/shared/lib/atlas-client/call` is typed from then on. Ask only when `nativeInvoke()` of
+   `@/shared/lib/desktop-shell/native-invoke` is not `null`: on the website nobody answers.
+   A test of the page answers the call with `invokeOf` from `tests/helpers/fake-operations.ts`.
+7. A failure code of its own has its sentence in every `messages/<locale>/deskLamp.json`, under
+   `failures.<code>`. An operation that reads a person's files outside the open folder has its section in
+   `.claude/rules/surface-exceptions.md`. `surfaces.md` has no row for a feature: `features.rs` lists them all.
+
+**What it uses.** On the page, `src/shared/` and `src/entities/`. In Rust, Tauri, the crates it brings and the
+short list `MAY_USE` in `src-tauri/crates/act-door/tests/structure_rules/feature_folders.rs`; a module of the app
+that only reads joins that list with what it is for. It uses no other feature. What two of them need moves down
+to `src/shared/` first, as `src/shared/lib/agent-chat/chat-waits.ts` did.
+
+**What it changes.** Its own stored choices, and nothing else. Only the file of a `fetch`, and modules below it,
+may read a disk or run a program, and it changes neither; what a program changes, no check sees. A feature that writes a file, or asks the app to,
+does it with an act; the first act comes with S10 of [migration.md](migration.md), and until then such a
+feature waits.
+
+What a part throws stays inside it: the app and the other features stand, and Settings says which rows it
+could not show. What `feature.ts` throws while it loads is not caught, because the list is read before the
+first screen; every test of the list loads it, so such a feature does not land.
+
+## Take one out
+
+1. Delete `src/features/desk-lamp/` and its line in `src/features/listed/list.ts`.
+2. Delete `src-tauri/src/features/desk_lamp.rs`, the folder `desk_lamp/` beside it, and its line in
+   `src-tauri/src/features.rs`.
+3. Run the checks below. They name what is left: the screen that drew it, and a crate that only it used.
+4. Correct what a person reads about it in `docs/`; no check reads prose.
+
+Its stored choices stay for 30 days from the first start without it, and then go by themselves. To bring it
+back, revert the commit: inside those days the choices are as they were. There is no way to list a feature
+and keep it off; take it out and revert.
+
+## What the checks ask
+
+While you work, run these, in a minute or two together. Each failure names the file and the line to write.
+
+```sh
+pnpm typecheck && pnpm test:contracts && pnpm knip
+pnpm catalogue:check   # with a Rust side
+```
+
+Before the pull request, `pnpm checks:changed -- --run --slice` picks what else the change needs.
+
+| Asked | By |
+|---|---|
+| each folder has its one line in the list, and each line its folder; both lists merge without a hand | `feature-list.contract.test.ts` |
+| no file outside its folders names it or asks its operations, but the one screen that draws it | the same |
+| its keys start with `atlas.feature.<id>.`, or it takes a former key off the disk | `scope-registry.contract.test.ts` |
+| its words are in every language and in its manner, its rows name only its own words | `pnpm messages:check`, `pnpm test:contracts`, the type check |
+| each failure code has its sentence | `coded-failure-sentences.contract.test.ts` |
+| its operations are listed, typed and tested, and say why they never wait; its Rust names no other feature, uses only what is listed, reads a disk only in a fetch and changes no file | `pnpm catalogue:check` |
+| no code and no crate is left that nothing uses | `pnpm knip`, `pnpm catalogue:check` |

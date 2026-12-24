@@ -1,17 +1,12 @@
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { heartbeatStatus } from '@/tests/helpers/agent-heartbeat';
+
 import { useAgentConnectModel } from './use-agent-connect-model';
 
-
-const heartbeat = {
-  agent: 'claude',
-  updatedAt: new Date('2026-08-21T00:00:00Z').toISOString(),
-  focus: { ontologySlug: 'agents-destination' },
-};
-
 describe('agent connection state', () => {
-  it('none when the heartbeat is missing or invalid', () => {
+  it('none when the heartbeat is missing or damaged', () => {
     expect(
       renderHook(() => useAgentConnectModel({ agentActivityStatus: null })).result.current.status,
     ).toEqual({ kind: 'none' });
@@ -19,7 +14,7 @@ describe('agent connection state', () => {
     expect(
       renderHook(() =>
         useAgentConnectModel({
-          agentActivityStatus: { heartbeat, valid: false, stale: false },
+          agentActivityStatus: { kind: 'damaged' },
         }),
       ).result.current.status,
     ).toEqual({ kind: 'none' });
@@ -29,7 +24,7 @@ describe('agent connection state', () => {
     expect(
       renderHook(() =>
         useAgentConnectModel({
-          agentActivityStatus: { heartbeat, valid: true, stale: true },
+          agentActivityStatus: heartbeatStatus({}, true),
         }),
       ).result.current.status,
     ).toEqual({ kind: 'stale' });
@@ -39,7 +34,7 @@ describe('agent connection state', () => {
     expect(
       renderHook(() =>
         useAgentConnectModel({
-          agentActivityStatus: { heartbeat, valid: true, stale: false },
+          agentActivityStatus: heartbeatStatus(),
         }),
       ).result.current.status,
     ).toEqual({ kind: 'connected' });

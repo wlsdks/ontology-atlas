@@ -50,7 +50,7 @@ impl Fixture {
             .iter()
             .map(|(slug, root)| {
                 let root_text = root.to_string_lossy();
-                let id = crate::source_digest(&[b"folder", root_text.as_bytes()]);
+                let id = ::project_source::source_digest(&[b"folder", root_text.as_bytes()]);
                 json!({"projectSlug":slug,"sourceId":id,"rootPath":root_text,"kind":"folder","boundAt":"2026-10-17","receipt":{"projectSlug":slug,"sourceId":id,"sourceKind":"folder"}})
             })
             .collect();
@@ -363,7 +363,7 @@ fn refuses_a_binding_whose_identity_changed() {
         &fs::read(f.vault.join(".ontology-atlas/project-sources.json")).unwrap(),
     )
     .unwrap();
-    let other = crate::source_digest(&[b"folder", b"/elsewhere"]);
+    let other = ::project_source::source_digest(&[b"folder", b"/elsewhere"]);
     data["bindings"][0]["sourceId"] = json!(other);
     data["bindings"][0]["receipt"]["sourceId"] = json!(other);
     f.write_sidecar(&data);

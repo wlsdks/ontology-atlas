@@ -17,10 +17,9 @@ use serde::{Deserialize, Serialize};
 
 use super::repo::{find_repo_root, unfinished};
 use super::repository_files::{Listing, NoTick, joined, judge, look_at, side_by_side};
-use super::runner::{
-    GitRun, StoppableRun, replaces_a_filter, run_git, run_git_until_stopped, validate_vault_dir,
-};
+use super::runner::{GitRun, StoppableRun, replaces_a_filter, run_git, run_git_until_stopped};
 use crate::coded_error::coded;
+use crate::vault::scope::validate_vault_dir;
 
 mod chosen;
 mod entries;

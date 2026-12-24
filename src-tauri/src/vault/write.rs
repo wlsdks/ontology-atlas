@@ -11,7 +11,7 @@ use std::fs;
 use std::path::Path;
 
 /// Whole milliseconds since 1970 as the reading a conflict names and a page gets.
-pub(super) fn reading(milliseconds: i64) -> ::confined_files::ModifiedTime {
+pub(crate) fn reading(milliseconds: i64) -> ::confined_files::ModifiedTime {
     ::confined_files::ModifiedTime::from_nanoseconds(i128::from(milliseconds) * 1_000_000)
 }
 
@@ -48,20 +48,21 @@ impl From<CheckedWriteError> for String {
     }
 }
 
-/// The checked answer: the conflict `noted` holds when the check found one, else `done`'s words.
-fn checked(
-    noted: &std::cell::Cell<Option<::confined_files::VaultConflict>>,
-    done: Result<(), String>,
-) -> Result<(), CheckedWriteError> {
+/// What the check right before the rename found against it, kept beside the writer's own words, which
+/// would say only that the file could not be replaced.
+type Noted = std::cell::Cell<Option<CheckedWriteError>>;
+
+/// The checked answer: what the check `noted` when it stopped the write, else `done`'s words.
+fn checked(noted: &Noted, done: Result<(), String>) -> Result<(), CheckedWriteError> {
     match noted.take() {
-        Some(conflict) => Err(CheckedWriteError::Conflict(conflict)),
+        Some(refused) => Err(refused),
         None => done.map_err(CheckedWriteError::Other),
     }
 }
 
 /// Whether the file now there is the version read: its modification time in whole milliseconds,
 /// as the read returned it. A file gone since is a change too.
-pub(super) fn is_the_version_read(expected: f64, current: Option<i64>) -> bool {
+pub(crate) fn is_the_version_read(expected: f64, current: Option<i64>) -> bool {
     let read = ::confined_files::ModifiedTime::from_milliseconds(expected.floor());
     current == Some(read.whole_milliseconds())
 }
@@ -120,6 +121,19 @@ mod unix_checks {
                 open_file_facts(&file).map(Some)
             }
             Ok(_) | Err((Refusal::Missing | Refusal::Link | Refusal::NotAFolder, _)) => Ok(None),
+            Err((_, error)) => Err(error),
+        }
+    }
+
+    /// The file at `name`; nothing there or a link holds nothing to read.
+    pub(super) fn open_entry(
+        parent: &std::fs::File,
+        name: &CStr,
+    ) -> io::Result<Option<std::fs::File>> {
+        use crate::directory_handles::{Refusal, open_file_at};
+        match open_file_at(parent, name) {
+            Ok(file) => Ok(Some(file)),
+            Err((Refusal::Missing | Refusal::Link, _)) => Ok(None),
             Err((_, error)) => Err(error),
         }
     }
@@ -185,13 +199,10 @@ mod windows_checks {
         }
     }
 
-    /// Whether `path` is a plain file holding exactly `expected`; nothing there, a link or a
-    /// folder holds nothing. The entry is opened as itself (`FILE_FLAG_OPEN_REPARSE_POINT`), so a
-    /// link swapped in is never followed and its handle's facts refuse it; a folder opens
-    /// (`FILE_FLAG_BACKUP_SEMANTICS`) and is refused the same way. The bytes read count only while
-    /// the name still shows the open file's write time and size: another file renamed over it
-    /// during the read would otherwise be replaced unread.
-    pub(super) fn holds_bytes(path: &Path, expected: &[u8]) -> io::Result<bool> {
+    /// The entry at `path`, opened as itself (`FILE_FLAG_OPEN_REPARSE_POINT`), so a link swapped in
+    /// is never followed and its handle's facts tell it; a folder opens too
+    /// (`FILE_FLAG_BACKUP_SEMANTICS`) and is told the same way.
+    pub(super) fn open_entry(path: &Path) -> io::Result<Option<std::fs::File>> {
         use std::os::windows::fs::OpenOptionsExt;
         use windows_sys::Win32::Storage::FileSystem::{
             FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
@@ -200,10 +211,20 @@ mod windows_checks {
             .read(true)
             .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS)
             .open(path);
-        let file = match opened {
-            Ok(file) => file,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
-            Err(error) => return Err(error),
+        match opened {
+            Ok(file) => Ok(Some(file)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Whether `path` is a plain file holding exactly `expected`; nothing there, a link or a
+    /// folder holds nothing. The bytes read count only while the name still shows the open file's
+    /// write time and size: another file renamed over it during the read would otherwise be
+    /// replaced unread.
+    pub(super) fn holds_bytes(path: &Path, expected: &[u8]) -> io::Result<bool> {
+        let Some(file) = open_entry(path)? else {
+            return Ok(false);
         };
         if !super::file_holds_bytes(&file, expected)? {
             return Ok(false);
@@ -246,7 +267,7 @@ pub(crate) async fn write_vault_text_file_checked(
     over: SaveOver,
 ) -> Result<(), CheckedWriteError> {
     run_blocking(move || {
-        Ok(crate::agent_undo::person_write(
+        Ok(crate::vault::undo_store::person_write(
             &root_path,
             &relative_path,
             || {
@@ -359,6 +380,31 @@ fn conflict_at(
     Ok((!as_stated).then(|| changed_on_disk(relative_path, over.expected_time(), current)))
 }
 
+/// Why the write or the removal that states `over` must not touch what `entry` holds, `None` when it
+/// may.
+fn refusal_at(
+    entry: Entry<'_>,
+    relative_path: &str,
+    over: Over<'_>,
+) -> std::io::Result<Option<CheckedWriteError>> {
+    if let Some(record) = super::newer_sidecars::app_record(relative_path) {
+        #[cfg(unix)]
+        let held = unix_checks::open_entry(entry.parent, entry.name)?;
+        #[cfg(windows)]
+        let held = windows_checks::open_entry(entry.path)?;
+        #[cfg(not(any(unix, windows)))]
+        let held: Option<fs::File> = None;
+        if let Some(file) = held
+            && file.metadata()?.is_file()
+            && record.is_newer(file)?
+        {
+            let words = crate::coded_error::coded("written-by-newer-atlas", relative_path);
+            return Ok(Some(CheckedWriteError::Other(words)));
+        }
+    }
+    Ok(conflict_at(entry, relative_path, over)?.map(CheckedWriteError::Conflict))
+}
+
 fn write_vault_bytes_after_validation(
     root_path: &str,
     relative_path: &str,
@@ -380,15 +426,12 @@ fn write_vault_bytes_after_validation(
     checked(&noted, done).map_err(String::from)
 }
 
-/// Notes the conflict `found` in `noted` and stops the write; `None` lets it go on.
-fn refuse_conflict_in(
-    noted: &std::cell::Cell<Option<::confined_files::VaultConflict>>,
-    found: Option<::confined_files::VaultConflict>,
-) -> std::io::Result<()> {
+/// Notes what was `found` against the write and stops it; `None` lets it go on.
+fn refuse_in(noted: &Noted, found: Option<CheckedWriteError>) -> std::io::Result<()> {
     let Some(found) = found else { return Ok(()) };
     noted.set(Some(found));
     Err(std::io::Error::other(
-        "the file changed on disk since it was read",
+        "the check before the rename refused it",
     ))
 }
 
@@ -416,9 +459,8 @@ fn take_name(
     }
 }
 
-/// Writes `content` unless the name no longer holds what `over` states. `conflict` is set by the
-/// check right before the rename, so the answer is the conflict and not the writer's generic
-/// "could not replace".
+/// Writes `content` unless the name no longer holds what `over` states, or holds a record a newer
+/// Atlas wrote. `noted` is set by the check right before the rename.
 fn write_noting_conflict(
     root_path: &str,
     relative_path: &str,
@@ -426,18 +468,19 @@ fn write_noting_conflict(
     mode: Option<u32>,
     over: Over<'_>,
     after_validation: impl FnOnce(),
-    conflict: &std::cell::Cell<Option<::confined_files::VaultConflict>>,
+    noted: &Noted,
 ) -> Result<(), String> {
     over.check_reason(relative_path)?;
+    super::newer_sidecars::refuse_loss(relative_path, over, content)?;
     let mut replacing = None;
-    let refuse_conflict = |found| refuse_conflict_in(conflict, found);
+    let refuse = |found| refuse_in(noted, found);
 
     // Another writer took the free name between the check and the rename, which left its file alone.
     let name_taken = |entry: Entry<'_>| {
         let found = conflict_at(entry, relative_path, over)?;
-        refuse_conflict(Some(found.unwrap_or_else(|| {
-            changed_on_disk(relative_path, over.expected_time(), None)
-        })))
+        refuse(Some(CheckedWriteError::Conflict(found.unwrap_or_else(
+            || changed_on_disk(relative_path, over.expected_time(), None),
+        ))))
     };
 
     #[cfg(unix)]
@@ -485,7 +528,7 @@ fn write_noting_conflict(
                 #[cfg(test)]
                 super::another_writer::may_change(root_path);
                 replacing = Some(one_at_a_time());
-                refuse_conflict(conflict_at(entry, relative_path, over)?)
+                refuse(refusal_at(entry, relative_path, over)?)
             },
             |temporary| take_name(entry, temporary, over, root_path, || name_taken(entry)),
         )
@@ -510,7 +553,7 @@ fn write_noting_conflict(
             #[cfg(test)]
             super::another_writer::may_change(root_path);
             replacing = Some(one_at_a_time());
-            refuse_conflict(conflict_at(entry, relative_path, over)?)?;
+            refuse(refusal_at(entry, relative_path, over)?)?;
             #[cfg(test)]
             if matches!(over, Over::NewFile) {
                 super::another_writer::may_change(root_path);
@@ -555,7 +598,7 @@ pub(crate) async fn remove_vault_entry_checked(
     over: SaveOver,
 ) -> Result<(), CheckedWriteError> {
     run_blocking(move || {
-        Ok(crate::agent_undo::person_write(
+        Ok(crate::vault::undo_store::person_write(
             &root_path,
             &relative_path,
             || {
@@ -598,14 +641,14 @@ fn remove_vault_entry_after_validation(
     checked(&noted, done).map_err(String::from)
 }
 
-/// Removes the file unless the name no longer holds what `over` states; `conflict` is set when
-/// that is why it was not removed.
+/// Removes the file unless the name no longer holds what `over` states, or holds a record a newer
+/// Atlas wrote; `noted` is set when that is why it was not removed.
 fn remove_noting_conflict(
     root_path: &str,
     relative_path: &str,
     over: Over<'_>,
     after_validation: impl FnOnce(),
-    conflict: &std::cell::Cell<Option<::confined_files::VaultConflict>>,
+    noted: &Noted,
 ) -> Result<(), String> {
     over.check_reason(relative_path)?;
     let relative = normalize_relative_path(relative_path)?;
@@ -648,9 +691,11 @@ fn remove_noting_conflict(
     super::another_writer::may_change(root_path);
     let _replacing = one_at_a_time();
     super::remove_entry::remove_below(&root, parent_relative, name, &|entry| {
-        let found = conflict_at(entry, relative_path, over)?;
-        let words = found.as_ref().map(ToString::to_string);
-        conflict.set(found);
+        let refused = refusal_at(entry, relative_path, over)?;
+        let words = refused
+            .as_ref()
+            .map(|_| "the check before the removal refused it".to_string());
+        noted.set(refused);
         Ok(words)
     })
 }

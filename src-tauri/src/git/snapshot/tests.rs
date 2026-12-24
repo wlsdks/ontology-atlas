@@ -713,10 +713,10 @@ fn a_push_whose_repository_git_does_not_name_is_not_sent() {
     scratch.git(&["remote", "add", "origin", &elsewhere]);
     let programs = scratch.work.join(".git/stand-ins");
     std::fs::create_dir_all(&programs).unwrap();
-    crate::git::stand_in::git_that_never_finishes(&programs, "--git-common-dir");
+    crate::test_git::stand_in::git_that_never_finishes(&programs, "--git-common-dir");
     {
         let _installed =
-            crate::git::stand_in::install(&programs, std::time::Duration::from_secs(2));
+            crate::test_git::stand_in::install(&programs, std::time::Duration::from_secs(2));
         let error = push(&scratch, true).map(|_| ()).unwrap_err();
         assert!(error.starts_with("git-read-timeout:"), "{error}");
     }

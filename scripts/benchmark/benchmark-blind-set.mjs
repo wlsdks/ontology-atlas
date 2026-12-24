@@ -143,6 +143,6 @@ function main() {
   process.stdout.write(`[blind-set] key:    ${keyPath}  — open only after the grades are saved\n`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (import.meta.main) main();
 
 export { DEFAULT_RESULT_ROOT };

@@ -25,17 +25,18 @@ use super::repo::{
 };
 use super::runner::{
     filtered_files, hardened_repository, run_git, run_git_read_lines_bounded,
-    run_git_with_deadline, validate_vault_dir, would_go_unsigned,
+    run_git_with_deadline, would_go_unsigned,
 };
 use super::unseen_edits::unseen_edits;
 use crate::code_reader::refusal::path_refusal;
 use crate::vault::save_over::Over;
+use crate::vault::scope::validate_vault_dir;
 use crate::vault::scope::{normalize_relative_path, resolve_existing_inside};
 use crate::vault::write::{ensure_vault_directory_blocking, write_vault_text_file_blocking};
 use confined_files::StoredRecord;
 
-pub mod causes;
-pub(crate) mod listed;
+pub(super) mod causes;
+mod listed;
 mod since;
 #[cfg(test)]
 mod tests;
@@ -274,9 +275,12 @@ struct CodeRoots {
 impl CodeRoots {
     fn of(vault_path: &str) -> Result<Self, String> {
         let vault_dir = validate_vault_dir(vault_path)?;
-        let around = super::repo::require_repo_root(&vault_dir)?;
-        let sources = CodeSources::of(&vault_dir, &around);
-        Ok(Self { around, sources })
+        let top = super::repo::required_top(&vault_dir)?;
+        let sources = CodeSources::beside(&vault_dir, &top);
+        Ok(Self {
+            around: top.into_path(),
+            sources,
+        })
     }
 
     /// `None` for a folder that is not connected to this vault, or cannot be read now.

@@ -5,9 +5,10 @@ use super::super::models::{Builtin, Runner, Sources};
 use super::super::report::Clock;
 use super::super::types::VectorStatus;
 use super::super::{Emit, Vectors, lock};
-use crate::llm::embed::builtin::infer::Runtime;
-use crate::llm::embed::builtin::{Progress, Stage, pins};
-use crate::llm::embed::{BuildPlan, EmbedError, EmbedSession, Embedder, RunEnd};
+use crate::llm::meaning::{
+    BuildPlan, BuiltinModel, EmbedError, EmbedSession, Embedder, ModelProgress, ModelRuntime,
+    ModelStage, RunEnd,
+};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
@@ -156,7 +157,7 @@ pub(super) struct FakeModel {
     /// The next batch panics.
     pub panic_batch: AtomicBool,
     /// Preparing the model fails with this error once it reaches this step.
-    pub prepare_fails_at: Mutex<Option<(Stage, EmbedError)>>,
+    pub prepare_fails_at: Mutex<Option<(ModelStage, EmbedError)>>,
     /// Worker starts.
     pub loads: AtomicUsize,
     pub releases: AtomicUsize,
@@ -336,24 +337,24 @@ impl Builtin for FakeModel {
         &self,
         _vault_dir: &Path,
         cancel: &AtomicBool,
-        on_progress: &mut dyn FnMut(&Progress),
+        on_progress: &mut dyn FnMut(&ModelProgress),
     ) -> Result<(), EmbedError> {
         self.downloads.fetch_add(1, Ordering::SeqCst);
         if let Some(error) = lock(&self.prepare_error).clone() {
             return Err(error);
         }
         for (stage, done, total) in [
-            (Stage::Verify, 10, 100),
-            (Stage::Download, 60, 100),
-            (Stage::Download, 100, 100),
-            (Stage::Convert, 5, 10),
-            (Stage::Check, 1, 1),
+            (ModelStage::Verify, 10, 100),
+            (ModelStage::Download, 60, 100),
+            (ModelStage::Download, 100, 100),
+            (ModelStage::Convert, 5, 10),
+            (ModelStage::Check, 1, 1),
         ] {
             if cancel.load(Ordering::SeqCst) {
                 return Err(EmbedError::Cancelled);
             }
-            on_progress(&Progress { stage, done, total });
-            if stage == Stage::Download {
+            on_progress(&ModelProgress { stage, done, total });
+            if stage == ModelStage::Download {
                 self.on_disk.store(done * 1_000, Ordering::SeqCst);
                 self.downloaded.store(done * 1_000, Ordering::SeqCst);
             }
@@ -396,8 +397,8 @@ impl Builtin for FakeModel {
         true
     }
 
-    fn runtime(&self) -> Runtime {
-        Runtime {
+    fn runtime(&self) -> ModelRuntime {
+        ModelRuntime {
             device: "metal",
             dtype: "f16",
             memory_bytes: 1_800_000_000,
@@ -486,7 +487,7 @@ impl Harness {
         let clock = Arc::new(TestClock::default());
         let events = Arc::new(Events::default());
         let sources = Arc::new(FakeSources {
-            builtin: Arc::new(FakeModel::new(pins::DIMENSIONS)),
+            builtin: Arc::new(FakeModel::new(BuiltinModel::DIMENSIONS)),
             runner: Arc::new(FakeModel::new(8)),
             runner_error: Mutex::new(None),
             walk_fails: AtomicBool::new(false),

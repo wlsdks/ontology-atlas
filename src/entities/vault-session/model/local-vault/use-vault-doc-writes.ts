@@ -34,7 +34,7 @@ import {
   assertExpectedText,
   knownTime,
 } from './vault-identity-guards';
-import { readVaultSidecars, removeMcpJsonEntry, resolveBundledLaunch, writeAgentConfigFiles } from './vault-sidecars';
+import { removeMcpJsonEntry, resolveBundledLaunch, writeAgentConfigFiles } from './vault-sidecars';
 import { FULL_STARTER_SHAPE, writeVaultStarter } from './vault-starter';
 import { ExampleReadOnlyError } from './example-vault';
 import type { VaultSessionCore } from './vault-state';
@@ -86,7 +86,7 @@ function useWriteInFolder<Args extends unknown[], Reply>(
 }
 
 export function useVaultDocWrites(
-  { setState, stateRef, heldIdentity, load }: VaultSessionCore,
+  { setState, stateRef, sidecarReadings, heldIdentity, load }: VaultSessionCore,
   openFolderHandle: FileSystemDirectoryHandle | null,
   /** Whether nothing stands at the folder's path any more; asked once a write into it failed. */
   lookForFolder: (handle: FileSystemDirectoryHandle) => Promise<boolean>,
@@ -563,9 +563,11 @@ export function useVaultDocWrites(
 
   /** Shows the connection files as they are now. No note changed, so no revision will come to wait for. */
   const showAgentConfigs = useCallback(async (handle: FileSystemDirectoryHandle) => {
-    const read = await readVaultSidecars(handle, ['agentConfigStatus']);
+    const reading = await sidecarReadings.read(handle, ['agentConfigStatus']);
+    if (stateRef.current.handle !== handle) return;
+    const read = reading.take();
     setState((s) => (s.handle === handle ? { ...s, ...read, lastLoadedAt: Date.now() } : s));
-  }, [setState]);
+  }, [setState, sidecarReadings, stateRef]);
 
   /**
    * The other half of "connect" for `.mcp.json`: takes out the entry shown as `seen` and hands back its

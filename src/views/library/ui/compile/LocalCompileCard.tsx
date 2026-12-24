@@ -13,7 +13,7 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { BrandWaitingMark } from '@/shared/ui/marks/moru/brand-waiting-mark';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 
-import { compileFailureReason } from "./compile-failure-reason";
+import { codedTurnFailure, compileFailureReason } from "./compile-failure-reason";
 
 /**
  * The card the local Compile turn ends at, under step two: per page the path, sections, citations
@@ -123,7 +123,9 @@ function FailedCard({ session, t }: { session: LocalCompileSession; t: ReturnTyp
   const { failure, refreshFailure } = session;
   const reason = compileFailureReason(failure, failureSentence, t);
   const said = [
-    failure?.kind === "turn" && failure.detail ? t("localCompile.runnerSaid", { detail: failure.detail }) : null,
+    failure?.kind === "turn" && failure.detail
+      ? codedTurnFailure(failure, failureSentence) === null ? t("localCompile.runnerSaid", { detail: failure.detail }) : failure.detail
+      : null,
     failure?.kind === "thrown" ? toErrorMessage(failure.error) : null,
     refreshFailure ? toErrorMessage(refreshFailure.thrown) : null,
   ].filter((line) => line !== null).join("\n");

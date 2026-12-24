@@ -80,7 +80,7 @@ pub(super) fn without_own_settings(press: impl FnOnce() -> Value) -> Value {
     let git =
         format!("GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 PATH='{path}' exec git \"$@\"");
     crate::test_program::write_stand_in(&folder.join("git"), &git);
-    let own_git = crate::git::stand_in::install(&folder, Duration::from_mins(1));
+    let own_git = crate::test_git::stand_in::install(&folder, Duration::from_mins(1));
     let answer = press();
     drop(own_git);
     answer
@@ -205,7 +205,7 @@ fn an_add_that_fails_for_one_of_two_names_leaves_neither() {
         "stillStaged": [],
     });
     planted.refuses(refused, || {
-        let own_git = crate::git::stand_in::install(&folder, Duration::from_mins(1));
+        let own_git = crate::test_git::stand_in::install(&folder, Duration::from_mins(1));
         let answer = planted.press(shown);
         drop(own_git);
         answer

@@ -175,13 +175,11 @@ fn a_vault_git_cannot_name_dates_no_document_rather_than_the_repository_tops() {
     let vault = crate::verbatim::canonicalize(&vault).unwrap();
     let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&vault));
 
-    let rows = git_paths_last_change(
-        &vault.to_string_lossy(),
-        &["one.md".into()],
-        &["domains/sample.md".into()],
-    )
-    .unwrap();
-    let dated: Vec<(&str, bool)> = rows
+    let places = EvidencePlaces::of(&vault.to_string_lossy()).unwrap();
+    let notes = note_changes(&places, &["domains/sample.md".into()]).unwrap();
+    assert!(notes.is_empty(), "{notes:?}");
+    let code = code_changes(places.repo_root, &["one.md".into()]).unwrap();
+    let dated: Vec<(&str, bool)> = code
         .iter()
         .map(|row| (row.path.as_str(), row.last_changed_at.is_some()))
         .collect();

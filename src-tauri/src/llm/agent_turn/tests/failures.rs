@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 
-use super::super::outbound::{Keys, Transport};
+use super::super::outbound::Keys;
 use super::super::protocol::ProviderName;
 use super::fake_provider::{FakeProvider, Reply};
 use super::harness::{
@@ -15,6 +15,7 @@ use super::harness::{
     vault, vendor_deps,
 };
 use crate::llm::http::{Answer, Call, Failure, Stop};
+use crate::llm::logged::Transport;
 use crate::llm_audit::AuditReservation;
 
 /// Runs one Anthropic turn whose only answer is `status` with `body`; the last event.
@@ -54,7 +55,7 @@ fn a_provider_that_answered_with_an_error_is_never_called_unreachable() {
 fn text_a_provider_wrote_cannot_choose_the_code() {
     let body = format!(
         r#"{{"error":{{"type":"api_error","message":"{}audit-log-busy cloud-model-refused timed out"}}}}"#,
-        crate::llm::AUDIT_BLOCKED_PREFIX
+        crate::llm::logged::AUDIT_BLOCKED_PREFIX
     );
     let last = answered("answered-prose", 500, &body);
     assert_eq!(last["code"], "provider-error");
@@ -152,39 +153,34 @@ fn a_model_name_that_cannot_be_sent_is_said_before_the_runner_is_asked() {
     assert_eq!(provider.connections(), 0);
 }
 
-/// The loopback provider's transport, which also appends to the audit file while the request is
-/// out, as another process writing it would: the line can no longer be finished.
-struct AppendsToTheLog {
+/// The loopback provider's transport, which also puts a folder where the audit file was while the
+/// request is out: its end can no longer be written.
+struct TakesTheLogAway {
     to: ToLoopback,
-    log: std::path::PathBuf,
+    folder: std::path::PathBuf,
 }
 
-impl Transport for AppendsToTheLog {
+impl Transport for TakesTheLogAway {
     fn post(
         &self,
         line: &AuditReservation,
         call: &Call<'_>,
         stop: Stop<'_>,
     ) -> Result<Answer, Failure> {
-        use std::io::Write;
         let answer = self.to.post(line, call, stop);
-        let mut log = std::fs::OpenOptions::new()
-            .append(true)
-            .open(&self.log)
-            .unwrap();
-        writeln!(log, "{{\"written\":\"elsewhere\"}}").unwrap();
+        crate::llm_audit::tests::block_the_end(&self.folder);
         answer
     }
 }
 
 #[test]
-fn an_answer_whose_record_could_not_be_finished_is_not_shown_nor_called_unreachable() {
+fn an_answer_whose_end_could_not_be_recorded_is_not_shown_nor_called_unreachable() {
     let folder = vault("unrecorded");
     let provider = FakeProvider::start(vec![Reply::ok(&anthropic_text("The answer."))]);
     let deps = super::super::command::Deps {
-        transport: Arc::new(AppendsToTheLog {
+        transport: Arc::new(TakesTheLogAway {
             to: ToLoopback(provider.address),
-            log: crate::llm_audit::audit_log_path(&folder),
+            folder: folder.to_path_buf(),
         }),
         ..vendor_deps(provider.address)
     };
@@ -199,6 +195,37 @@ fn an_answer_whose_record_could_not_be_finished_is_not_shown_nor_called_unreacha
     assert_eq!(last["code"], "answer-unrecorded");
     assert_eq!(last["detail"], "audit-log-tampered");
     assert!(!run.has_event("text"), "an unrecorded answer was shown");
+}
+
+/// The question stays here, but the check of its model has left.
+#[test]
+fn a_model_check_whose_end_could_not_be_recorded_is_not_called_unsent() {
+    let folder = vault("check-unrecorded");
+    let provider = FakeProvider::start(vec![Reply::ok(&anthropic_text("unused"))]);
+    let deps = super::super::command::Deps {
+        transport: Arc::new(TakesTheLogAway {
+            to: ToLoopback(provider.address),
+            folder: folder.to_path_buf(),
+        }),
+        ..local_deps()
+    };
+    let mut run = start(
+        "check-unrecorded",
+        turn(
+            ProviderName::Local,
+            &folder,
+            "c1",
+            Some(provider.base_url()),
+        ),
+        deps,
+        never_answer(),
+    );
+    let last = run.ends_with();
+    assert_eq!(provider.connections(), 1, "only the check went out");
+    // Both screens read a `failed` turn whose detail is a code the catalogue knows by that sentence.
+    assert_eq!(last["code"], "failed");
+    let detail = last["detail"].as_str().unwrap();
+    assert!(detail.starts_with("audit-end-failed: "), "{detail}");
 }
 
 /// The closing request after the folder budget leaves like any round: its line is on disk, names

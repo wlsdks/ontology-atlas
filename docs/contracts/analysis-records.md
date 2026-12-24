@@ -5,7 +5,7 @@ status: current
 area: analysis
 stores: ".ontology-atlas/analyses/"
 contract_version: 1
-enforced_by: [src/entities/analysis-record/lib/analysis-store.ts, src-tauri/crates/mcp-server/src/analysis_records/analysis_archive.rs]
+enforced_by: [src/entities/analysis-record/lib/analysis-store.ts, src-tauri/crates/analysis-archive-format/src/analysis_archive.rs]
 ---
 
 # Analysis records
@@ -86,10 +86,11 @@ formats.
 
 ## Format and ownership
 
-The shared, framework-free validator and codec are
-`src-tauri/crates/mcp-server/src/analysis_records/analysis_record.rs`; the app reads them through
-`src/entities/analysis-record/model/analysis-record.mts`. App code and the
-Node 24 MCP reader both consume that contract. A filename is an exact UTC
+The format has one reader, the Rust crate `src-tauri/crates/analysis-archive-format`. The app's
+fetch `vault_analyses` and the MCP server's `query_ontology` both link it. The page writes a
+record through `src/entities/analysis-record/model/analysis-record.mts` and parses none. The app
+reads the newest 30 files, one at a time, and says when there are older ones, when a newer Atlas
+wrote some and when some do not read. A filename is an exact UTC
 timestamp followed by a writer-minted UUIDv4, for example:
 
 ```text

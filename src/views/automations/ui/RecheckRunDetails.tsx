@@ -44,7 +44,7 @@ export function useRecheckLead(): (entry: RoundPassEntry, recheck: RecheckRecord
       return { text: t('commitHeldGit', { reason: gitHold(hold?.detail) }), warning: true };
     }
     if (recheck.error === 'commit-rewritten') {
-      const { rewritten = [], diskDiffers = [] } = recheck;
+      const [rewritten, diskDiffers] = [recheck.rewritten ?? [], recheck.diskDiffers ?? []];
       const lines = [
         rewritten.length > 0 ? t('commitRewritten', { files: rewritten.join(', ') }) : null,
         diskDiffers.length > 0 ? tPress('diskDiffers', { names: diskDiffers.join(', ') }) : null,

@@ -17,9 +17,9 @@ use serde::Serialize;
 
 use super::held_text::OnlyAct;
 use super::repo::find_repo_root;
-use super::runner::validate_vault_dir;
 use crate::app_shell::trash::{show, system_trash};
 use crate::coded_error::coded;
+use crate::vault::scope::validate_vault_dir;
 
 mod act;
 mod case;

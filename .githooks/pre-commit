@@ -8,10 +8,17 @@ set -e
 staged=$(git diff --cached --name-only --diff-filter=ACMRD)
 [ -n "$staged" ] || exit 0
 
+# Before Node 24.2 `import.meta.main` is undefined: the scripts below would check nothing and pass.
+if ! node --input-type=module -e 'process.exit(import.meta.main ? 0 : 1)' 2>/dev/null; then
+  echo "[pre-commit] needs Node 24.2 or newer on PATH; found $(node -v 2>/dev/null || echo none)." >&2
+  exit 1
+fi
+
 # Message catalogues. `messages/<locale>.json` is a generated composite; the
-# authored parts are `messages/<locale>/<Namespace>.json`. A composite in the index
-# is how an old branch resolves its modify/delete conflict with the split, and it
-# would bring back the single-file hot spot, so it is refused (deletions pass).
+# authored parts are `messages/<locale>/<Namespace>.json`, and the same under
+# `src/features/<folder>/`. A composite in the index is how an old branch resolves its
+# modify/delete conflict with the split, and it would bring back the single-file
+# hot spot, so it is refused (deletions pass).
 added_composites=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '^messages/[^/]+\.json$' || true)
 if [ -n "$added_composites" ]; then
   echo ""
@@ -22,9 +29,9 @@ if [ -n "$added_composites" ]; then
   exit 1
 fi
 # Same measurement as the Docs Vault block below: the staged index, not the tree.
-if printf '%s\n' "$staged" | grep -qE '^(messages/|scripts/i18n/build-messages\.mjs$)'; then
+if printf '%s\n' "$staged" | grep -qE '^(messages/|src/features/[^/]+/messages/|scripts/i18n/build-messages\.mjs$)'; then
   messages_tree=$(mktemp -d)
-  git checkout-index --prefix="$messages_tree/" -- $(git ls-files -- 'messages/' 'scripts/i18n/build-messages.mjs')
+  git checkout-index --prefix="$messages_tree/" -- $(git ls-files -- 'messages/' ':(glob)src/features/*/messages/**' 'scripts/i18n/build-messages.mjs')
   if ! node "$messages_tree/scripts/i18n/build-messages.mjs" --validate; then
     rm -rf "$messages_tree"
     echo ""

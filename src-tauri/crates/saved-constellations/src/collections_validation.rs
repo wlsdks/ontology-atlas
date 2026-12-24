@@ -10,6 +10,7 @@ use std::collections::{HashMap, HashSet};
 use answer_format::number::safe_integer;
 use answer_format::utf16;
 use answer_format::whitespace::trim;
+use atlas_contract::OtherFields;
 use serde::Serialize;
 use serde_json::{Map, Value};
 use vault_document::schema::is_node_uid;
@@ -21,14 +22,30 @@ const MAX_ITEM_LABEL_UNITS: usize = 240;
 const INVALID_FOLDER: &str = "A collection folder is invalid.";
 const INVALID_ITEM: &str = "A collection item is invalid.";
 
+const CONSTELLATION_FIELDS: [&str; 4] = ["presentation", "purpose", "createdAt", "updatedAt"];
+const FOLDER_FIELDS: [&str; 8] = [
+    "id",
+    "name",
+    "parentId",
+    "order",
+    "presentation",
+    "purpose",
+    "createdAt",
+    "updatedAt",
+];
+const ITEM_FIELDS: [&str; 5] = ["id", "folderId", "order", "label", "target"];
+const REFERENCE_FIELDS: [&str; 2] = ["kind", "path"];
+const ONTOLOGY_FIELDS: [&str; 3] = ["kind", "uid", "lastKnownPath"];
+
 /// A folder of the collection file. A constellation is a folder that has a presentation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Folder {
     pub id: String,
     pub name: String,
     pub order: u64,
-    parent_id: Option<String>,
+    pub parent_id: Option<String>,
     pub constellation: Option<ConstellationFacts>,
+    pub other: OtherFields,
 }
 
 /// What a constellation folder holds beyond a plain folder's name and order.
@@ -64,6 +81,9 @@ pub struct Item {
     pub label: String,
     pub target: Target,
     pub ontology: bool,
+    pub other: OtherFields,
+    /// Those of the target.
+    pub target_other: OtherFields,
 }
 
 /// A collection file that passed every check.
@@ -71,6 +91,7 @@ pub struct Item {
 pub struct Collections {
     pub folders: Vec<Folder>,
     pub items: Vec<Item>,
+    pub other: OtherFields,
 }
 
 /// An order: a whole number from zero up that JavaScript holds exactly.
@@ -180,7 +201,7 @@ fn folder_of(value: &Value) -> Result<Folder, String> {
             updated_at: updated_at.to_string(),
         })
     } else {
-        let any_metadata = ["presentation", "purpose", "createdAt", "updatedAt"]
+        let any_metadata = CONSTELLATION_FIELDS
             .iter()
             .any(|key| fields.contains_key(*key));
         if any_metadata {
@@ -196,6 +217,7 @@ fn folder_of(value: &Value) -> Result<Folder, String> {
         order,
         parent_id,
         constellation,
+        other: OtherFields::beside(&FOLDER_FIELDS, fields),
     })
 }
 
@@ -256,7 +278,7 @@ fn item_of(value: &Value, folder_ids: &HashSet<&str>) -> Result<(String, Item, S
     };
     let invalid_target = || "A collection target is invalid.".to_string();
     let target = target.as_object().ok_or_else(invalid_target)?;
-    let (target, target_key) = match text_of(target, "kind") {
+    let (told, target_key) = match text_of(target, "kind") {
         Some(kind @ ("source" | "wiki")) if is_exact_vault_path(target.get("path")) => {
             let path = text_of(target, "path").unwrap_or_default();
             (
@@ -296,8 +318,16 @@ fn item_of(value: &Value, folder_ids: &HashSet<&str>) -> Result<(String, Item, S
             folder_id,
             order,
             label: text_of(fields, "label").unwrap_or_default().to_string(),
-            ontology: matches!(target, Target::Ontology { .. }),
-            target,
+            ontology: matches!(told, Target::Ontology { .. }),
+            other: OtherFields::beside(&ITEM_FIELDS, fields),
+            target_other: OtherFields::beside(
+                match told {
+                    Target::Ontology { .. } => &ONTOLOGY_FIELDS,
+                    Target::Reference { .. } => &REFERENCE_FIELDS,
+                },
+                target,
+            ),
+            target: told,
         },
         placement,
     ))
@@ -346,7 +376,11 @@ pub fn validate(document: &Map<String, Value>) -> Result<Collections, String> {
         }
         items.push(item);
     }
-    Ok(Collections { folders, items })
+    Ok(Collections {
+        folders,
+        items,
+        other: OtherFields::beside(&["schema", "folders", "items"], document),
+    })
 }
 
 #[cfg(test)]

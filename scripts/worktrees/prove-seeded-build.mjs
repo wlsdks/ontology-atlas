@@ -148,7 +148,7 @@ function timeBuilds(worktree) {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const folder = mkdtempSync(path.join(tmpdir(), 'atlas-seed-proof-'));
   try {
     const failures = process.argv.includes('--timing-only') ? [] : withWorktrees(folder, ['donor', 'seeded', 'cold'], compareOutcomes);

@@ -12,8 +12,9 @@ use super::types::{
 };
 use super::{Vectors, app, bind};
 use crate::blocking::run_blocking;
-use crate::llm::embed::builtin::ModelStore;
-use crate::llm::embed::{EmbedError, check_runner, runner_embedding_models};
+use crate::llm::meaning::{
+    BuiltinModel, EmbedError, check_runner_address_and_model, runner_embedding_models,
+};
 use crate::vault::index::granted_root;
 use std::path::Path;
 use std::sync::Arc;
@@ -49,8 +50,8 @@ impl Vectors {
                 BuiltinProbe {
                     on_disk: builtin.is_ready(),
                     model_bytes: builtin.model_bytes(),
-                    download_bytes: ModelStore::download_bytes(),
-                    kept_bytes: ModelStore::kept_bytes(),
+                    download_bytes: BuiltinModel::download_bytes(),
+                    kept_bytes: BuiltinModel::kept_bytes(),
                     needed_free_bytes: builtin.space_needed() + vectors_room,
                     free_bytes: builtin.free_bytes().unwrap_or(0),
                     memory_bytes: runtime.memory_bytes,
@@ -61,8 +62,8 @@ impl Vectors {
             Err(_) => BuiltinProbe {
                 on_disk: false,
                 model_bytes: 0,
-                download_bytes: ModelStore::download_bytes(),
-                kept_bytes: ModelStore::kept_bytes(),
+                download_bytes: BuiltinModel::download_bytes(),
+                kept_bytes: BuiltinModel::kept_bytes(),
                 needed_free_bytes: 0,
                 free_bytes: 0,
                 memory_bytes: 0,
@@ -107,7 +108,7 @@ fn check_source(source: &VectorSource) -> Result<(), String> {
     let VectorSource::Runner { base_url, model } = source else {
         return Ok(());
     };
-    check_runner(base_url, model).map_err(|error| error.code().to_string())?;
+    check_runner_address_and_model(base_url, model).map_err(|error| error.code().to_string())?;
     if model_name(source).chars().count() > STORE_MODEL_NAME_MAX_CHARS {
         return Err("vectors-model-name-too-long".into());
     }

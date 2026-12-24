@@ -31,7 +31,7 @@
     "test": "node --test src/index.test.mjs scripts/*.test.mjs"
   },
   "engines": {
-    "node": ">=24 <25"
+    "node": ">=24.2 <25"
   },
   "repository": {
     "type": "git",

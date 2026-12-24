@@ -2,7 +2,6 @@
 import { spawn } from "node:child_process";
 import path from "node:path";
 import fs from "node:fs";
-import { pathToFileURL } from "node:url";
 import { bundleLanguageFailure } from "../lib/macos-artifact/bundle-languages.mjs";
 import { resolveMacosExecutable } from "../lib/macos-release-names.mjs";
 import { AI_SETTINGS_PAYLOAD_TIMEOUT_MS, authorityOfBaseUrl, isSafeAiSettingsBaseUrl, validateAiSettingsAuditTrail } from "../lib/verify-macos/ai-settings-contract.mjs";
@@ -719,6 +718,6 @@ async function main() {
   );
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   await main();
 }

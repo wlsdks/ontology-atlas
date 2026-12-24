@@ -4,10 +4,10 @@
 use super::failure::During;
 use super::lock;
 use super::types::VectorSource;
-use crate::llm::embed::builtin::client::BuiltinModel;
-use crate::llm::embed::builtin::infer::Runtime;
-use crate::llm::embed::builtin::{Progress, pins, worker};
-use crate::llm::embed::{EmbedError, Embedder, LocalRunner};
+use crate::llm::meaning::{
+    BuildPlan, BuiltinModel, EmbedError, EmbedSession, Embedder, LocalRunner, ModelProgress,
+    ModelRuntime,
+};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -26,7 +26,7 @@ pub(crate) trait Builtin: Embedder + Send + Sync {
         &self,
         vault_dir: &Path,
         cancel: &AtomicBool,
-        on_progress: &mut dyn FnMut(&Progress),
+        on_progress: &mut dyn FnMut(&ModelProgress),
     ) -> Result<(), EmbedError>;
     /// Ends the worker and deletes the model's files in one turn of the worker, so no question
     /// starts a worker in between; refused while a build is open.
@@ -35,7 +35,7 @@ pub(crate) trait Builtin: Embedder + Send + Sync {
     fn warm(&self);
     /// Ends the worker now (`true`), or when the last open build ends (`false`).
     fn release(&self) -> bool;
-    fn runtime(&self) -> Runtime;
+    fn runtime(&self) -> ModelRuntime;
     fn space_needed(&self) -> u64;
     fn free_bytes(&self) -> Option<u64>;
     /// Every byte the model holds in the app's data folder, ready or not.
@@ -87,7 +87,7 @@ impl SourceModel {
 /// The store's model name for a source; the width is the built-in model's or the store's own.
 pub(super) fn model_name(source: &VectorSource) -> String {
     match source {
-        VectorSource::Builtin => format!("{BUILTIN_PREFIX}{}", pins::MODEL_NAME),
+        VectorSource::Builtin => format!("{BUILTIN_PREFIX}{}", BuiltinModel::NAME),
         VectorSource::Runner { model, .. } => format!("{RUNNER_PREFIX}{}", model.trim()),
     }
 }
@@ -95,7 +95,7 @@ pub(super) fn model_name(source: &VectorSource) -> String {
 pub(super) fn builtin_model() -> Model {
     Model {
         name: model_name(&VectorSource::Builtin),
-        dimensions: pins::DIMENSIONS,
+        dimensions: BuiltinModel::DIMENSIONS,
     }
 }
 
@@ -127,8 +127,8 @@ impl Embedder for AppBuiltin {
     fn start_build<'a>(
         &'a self,
         vault_dir: &Path,
-        plan: crate::llm::embed::BuildPlan,
-    ) -> Result<Box<dyn crate::llm::embed::EmbedSession + 'a>, EmbedError> {
+        plan: BuildPlan,
+    ) -> Result<Box<dyn EmbedSession + 'a>, EmbedError> {
         self.0.start_build(vault_dir, plan)
     }
 
@@ -146,7 +146,7 @@ impl Builtin for AppBuiltin {
         &self,
         vault_dir: &Path,
         cancel: &AtomicBool,
-        on_progress: &mut dyn FnMut(&Progress),
+        on_progress: &mut dyn FnMut(&ModelProgress),
     ) -> Result<(), EmbedError> {
         let prepared = self.0.store().prepare(vault_dir, cancel, on_progress);
         if !prepared.report.hosts.is_empty() {
@@ -171,7 +171,7 @@ impl Builtin for AppBuiltin {
         self.0.release()
     }
 
-    fn runtime(&self) -> Runtime {
+    fn runtime(&self) -> ModelRuntime {
         self.0.runtime()
     }
 
@@ -206,8 +206,8 @@ impl Embedder for AppRunner {
     fn start_build<'a>(
         &'a self,
         vault_dir: &Path,
-        plan: crate::llm::embed::BuildPlan,
-    ) -> Result<Box<dyn crate::llm::embed::EmbedSession + 'a>, EmbedError> {
+        plan: BuildPlan,
+    ) -> Result<Box<dyn EmbedSession + 'a>, EmbedError> {
         Embedder::start_build(&self.0, vault_dir, plan)
     }
 
@@ -260,11 +260,10 @@ impl Sources for AppSources {
         if let Some(made) = self.builtin.get() {
             return Ok(made.clone());
         }
-        // The worker finds its store by the same rule, so the app can only prepare that one.
-        let store = worker::app_store().ok_or_else(|| EmbedError::Store("no-data-dir".into()))?;
+        let model = BuiltinModel::of_the_app()?;
         let made = self
             .builtin
-            .get_or_init(|| Arc::new(AppBuiltin(Arc::new(BuiltinModel::new(store)))));
+            .get_or_init(|| Arc::new(AppBuiltin(Arc::new(model))));
         Ok(made.clone())
     }
 

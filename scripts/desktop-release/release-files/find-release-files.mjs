@@ -9,7 +9,6 @@
  *   node scripts/desktop-release/release-files/find-release-files.mjs --sha=<commit> --tree=<tree> [--wait-minutes=<n>]
  */
 import { appendFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
 
 import {
   FILES_WORKFLOW,
@@ -106,6 +105,6 @@ async function main() {
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `run=${found?.id ?? ""}\n`);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (import.meta.main) {
   await main();
 }

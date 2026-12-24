@@ -5,7 +5,7 @@ use super::super::commands;
 use super::super::job::{UPDATE_LATEST, UPDATE_QUIET};
 use super::super::models::Sources;
 use super::*;
-use crate::llm::embed::builtin::Stage as ModelStage;
+use crate::llm::meaning::ModelStage;
 use crate::vault::grants::EnforcedScope;
 
 pub(super) fn shown(root: &Path) -> String {
