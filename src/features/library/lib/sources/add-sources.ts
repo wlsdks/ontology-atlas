@@ -7,6 +7,9 @@ import {
   type TauriSourceImportResult,
 } from "@/shared/lib/vault-folder/native-vault/tauri-library-sources";
 
+import { hasLanded } from "./landed-copy";
+import { newImportId, rememberImport } from "./last-import";
+
 /**
  * Raw originals copy into `sources/` through Rust, which refuses duplicate bytes by sha256;
  * no sidecar index (`.claude/rules/forbidden.md`).
@@ -15,6 +18,8 @@ import {
 export interface AddSourcesOutcome {
   /** Rows in the order the person picked them. */
   results: TauriSourceImportResult[];
+  /** The import, by which it may be taken back; `null` when none ran. */
+  importId: string | null;
   /** True when the picker was dismissed without choosing anything. */
   cancelled: boolean;
 }
@@ -23,7 +28,7 @@ function reasonOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-const EMPTY: AddSourcesOutcome = { results: [], cancelled: true };
+const EMPTY: AddSourcesOutcome = { results: [], importId: null, cancelled: true };
 
 /** Picks files with the app's native dialog and copies them below `sources/`; nothing outside the app. */
 export async function addSources({
@@ -39,13 +44,15 @@ export async function addSources({
   const picked = await pickTauriSourceFiles(dialogTitle);
   if (!picked || picked.length === 0) return EMPTY;
   try { onImportStart?.(); } catch { /* Feedback cannot change the file operation. */ }
-  const results = await importTauriSourceFiles(vaultRootPath, picked);
-  return { results: results ?? [], cancelled: false };
+  return importSources(vaultRootPath, picked);
 }
 
-/** A copy that now sits in `sources/`; a replaced note-vault copy reads as added, with no words of its own. */
-function landed(status: TauriSourceImportResult["status"]): boolean {
-  return status === "added" || status === "renamed" || status === "replaced";
+/** Copies files the app offered below `sources/`, as an import that can be taken back. */
+export async function importSources(vaultRootPath: string, paths: readonly string[]): Promise<AddSourcesOutcome> {
+  const id = newImportId();
+  const results = (await importTauriSourceFiles(vaultRootPath, paths, id)) ?? [];
+  rememberImport(vaultRootPath, id, results);
+  return { results, importId: id, cancelled: false };
 }
 
 /** One sentence naming what happened, for the toast the person actually reads. */
@@ -56,7 +63,7 @@ export function summarizeAddSources(
   let duplicate = 0;
   let failed = 0;
   for (const result of outcome.results) {
-    if (landed(result.status)) added += 1;
+    if (hasLanded(result.status)) added += 1;
     else if (result.status === "duplicate") duplicate += 1;
     else failed += 1;
   }
@@ -119,7 +126,6 @@ export interface SourceCopyJob {
 const jobs = new Map<string, SourceCopyJob>();
 const stopRequests = new Set<string>();
 const listeners = new Set<() => void>();
-let nextJobNumber = 1;
 
 function publish(scope: string, job: SourceCopyJob | null) {
   if (job) jobs.set(scope, job);
@@ -158,7 +164,7 @@ export function tallyCopy(
   const skipped = [...planned];
   let added = 0;
   for (const row of results) {
-    if (landed(row.status)) added += 1;
+    if (hasLanded(row.status)) added += 1;
     else if (row.status === "duplicate") skipped.push({ name: row.pickedName, reason: "same" });
     else failed.push({ name: row.pickedName, reason: row.reason ?? "" });
   }
@@ -171,7 +177,7 @@ export function tallyCopy(
  */
 export async function startSourceCopy(scope: string, plan: SourceCopyPlan): Promise<SourceCopyJob | null> {
   if (jobs.get(scope)?.phase === "copying") return null;
-  const id = `source-copy-${Date.now()}-${nextJobNumber++}`;
+  const id = newImportId();
   const total = plan.paths.length;
   let job: SourceCopyJob = {
     id, phase: "copying", done: 0, total, added: 0, skipped: plan.skipped, skippedUnlisted: plan.skippedUnlisted ?? {},
@@ -187,6 +193,7 @@ export async function startSourceCopy(scope: string, plan: SourceCopyPlan): Prom
   let results: TauriSourceImportResult[] = [];
   try {
     results = (await importTauriOfferedSources(plan.rootPath, plan.paths, id, ({ done }) => onProgress(done))) ?? [];
+    rememberImport(plan.rootPath, id, results);
   } catch (error) {
     job = { ...job, failed: [{ name: "", reason: reasonOf(error) }], failureReason: reasonOf(error) };
   }

@@ -20,7 +20,7 @@ type FocusOptions = Parameters<typeof useLibraryFocus>[0];
 function Reader() {
   const [selected, setSelected] = useState<LibrarySelection>({ kind: 'wiki', slug: 'wiki/returns' } as LibrarySelection);
   const { readerRef } = useLibraryFocus({
-    selected, setSelected, homeSurface: null, answerComparisonOpen: false, skipReaderFocusRef: { current: false },
+    selected, setSelected, homeSurface: null, answerThread: null, skipReaderFocusRef: { current: false },
     placeSwitchFocusRef: { current: null }, indexSegment: 'wiki', sources: { findOpen: false },
     workActivity: { localReviewVisible: false },
   } as unknown as FocusOptions);

@@ -13,6 +13,7 @@ import { codedFailure } from "@/shared/lib/failures/failure-code";
 import type { FlatLayoutRequest, FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
 import type { FlatLayoutReply } from "@/shared/lib/open-vault/flat-layout-wire";
 import { useTopologyWorldLifecycle, type ArrangeFailure } from "./use-topology-world-lifecycle";
+import { isLeaving } from "./project-exit";
 import { isWorldBuilding } from "./world-swap";
 
 const builds = vi.hoisted(() => ({
@@ -115,7 +116,7 @@ function fixedRefs(worldRef: { current: TopologyWorld | null }) {
     cameraAngularFreqRef: ref(null), pendingSpotlightFitRef: ref(false), runSpotlightFitRef: ref(null), containerRef: ref(null),
     expand: { structure: "disc" }, previousNodeIdsRef: ref(new Set()), appearRef: ref(new Map()), bornNodeIdsRef: ref(new Set()),
     hasDependsEdgesRef: ref(false), hasContainsEdgesRef: ref(false), lastActiveMsRef: ref(0), simRef: ref(null),
-    nodeDragRef: ref(null), pointerMachineRef: ref({ pressedNodeId: null }), realmDataRef: ref(null), heatRef: ref(0), dragAffectedSetRef: ref(null), dragStartPosRef: ref(null), dragTugOffsetsRef: ref(new Map()),
+    nodeDragRef: ref(null), pointerMachineRef: ref({ pressedNodeId: null }), realmDataRef: ref(null), view3dRef: ref(false), heatRef: ref(0), dragAffectedSetRef: ref(null), dragStartPosRef: ref(null), dragTugOffsetsRef: ref(new Map()),
     homeSpringsRef: ref(new Map()), homingActiveRef: ref(false), homeTargetOverrideRef: ref(null), previousPinnedNodeIdRef: ref(null),
     assembleOnOpen: true, arrivingDocuments: 0, fittedDataSourceKeyRef: ref(null), pendingFlatCameraRef: ref(null),
     dialLabels: null, loadProgress: null, placingTierRead: false,
@@ -328,6 +329,36 @@ describe("useTopologyWorldLifecycle when a save arrives while the map is laid ou
     expect(turnOf(3)).toBeUndefined();
     hook.unmount();
   });
+
+  it("sets out again a domain that a save overtaken by the next one crowded, once the newest map stands", async () => {
+    type Turn = { runningLayout: RunningLayout; settling: ReadonlySet<string> };
+    const graphs = [0, 1].map((k) => {
+      const nodes = ownConcept();
+      builds.worlds.set(nodes, worldOf());
+      if (k === 0) builds.laidOut.add(nodes);
+      return nodes;
+    });
+    builds.dialInputs.length = 0;
+    const worldRef = ref<TopologyWorld | null>(null);
+    const fixed = { ...fixedRefs(worldRef), agentMarksFolder: null, lastInputMsRef: ref(-1e6), pointerMachineRef: ref({ phase: "idle", pressedNodeId: null }) };
+    const edges: never[] = [];
+    const flatPlacedStore = storeOf();
+    const hook = renderHook((live: { nodes: never[] }) => {
+      useTopologyWorldLifecycle({ ...fixed, ...live, dataSourceKey: "lifecycle-crowded-folder", flatPlacedStore, edges, flatLayoutSource: () => new Promise(() => {}) } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
+    }, { initialProps: { nodes: graphs[0]! } });
+    const turnOf = (build: number) => builds.dialInputs[build] as Turn;
+    turn();
+    // The world holds "a" and no "gone": what a later save removed is not set out again.
+    turnOf(0).runningLayout.asked({} as FlatLayoutRequest, Promise.resolve({ outcome: "settled", crowded: ["a", "gone"] } as unknown as FlatLayoutReply), () => {});
+
+    await turnOf(0).runningLayout.ended();
+    hook.rerender({ nodes: graphs[1]! });
+    turn();
+    expect(worldRef.current).toBe(builds.worlds.get(graphs[1]));
+    turn();
+    expect([...(turnOf(2)?.settling ?? [])]).toEqual(["a"]);
+    hook.unmount();
+  });
 });
 
 describe("useTopologyWorldLifecycle when the Flat layout gives no settled picture", () => {
@@ -458,7 +489,7 @@ describe("useTopologyWorldLifecycle while a large folder is still read", () => {
   const TOTAL = 50_000;
   const BATCHES = 9;
   const LABELS = { reading: (read: number, total: number) => `${read} of ${total}`, settling: () => "settling" } as unknown as DialLabels;
-  const DIAL_MODEL = { domains: [], dependents: new Map() };
+  const DIAL_MODEL = { projects: [], domains: [], dependents: new Map() };
   // One array for every render: a new one is a new graph, which rebuilds the world.
   const EDGES: never[] = [];
   type Live = { nodes: never[]; loadProgress: { read: number; total: number } | null; arrivingDocuments: number; placingTierRead: boolean };
@@ -732,6 +763,38 @@ describe("useTopologyWorldLifecycle when the open folder is saved", () => {
     turn();
     expect(places()).toEqual({ a: [0, 0], b: [150, 300], c: [100, 100], d: [200, 200] });
     expect(springs().get("b")!.x).toEqual({ value: 150, velocity: 300 });
+    hook.unmount();
+  });
+
+  it("keeps the drawn world while a project taken out of it fades, then swaps; one concept that leaves goes at once", async () => {
+    const project = (id: string) => concept(id, id, { kind: "project" });
+    const [shop, ops, a, b] = [project("shop"), project("ops"), domain("a"), domain("b")];
+    const opened = graphOf([shop, a, concept("c"), ops, b]);
+    const { hook, worldRef } = openFolder(opened.nodes);
+
+    const smaller = graphOf([shop, a, ops, b]);
+    hook.rerender({ nodes: smaller.nodes });
+    turn();
+    expect(worldRef.current, "no project left").toBe(smaller.world);
+
+    const alone = graphOf([shop, a]);
+    hook.rerender({ nodes: alone.nodes });
+    turn();
+    expect(worldRef.current, "ops is still fading").toBe(smaller.world);
+    expect(["shop", "a", "ops", "b"].filter((id) => isLeaving(smaller.world, id))).toEqual(["ops", "b"]);
+    expect(isWorldBuilding(worldRef)).toBe(true);
+    // A save that brings the project back while it fades leaves nothing fading.
+    const back = graphOf([shop, a, ops, b, concept("d")]);
+    hook.rerender({ nodes: back.nodes });
+    expect(isLeaving(smaller.world, "ops")).toBe(false);
+    turn();
+    expect(worldRef.current).toBe(back.world);
+
+    const gone = graphOf([shop, a, concept("e")]);
+    hook.rerender({ nodes: gone.nodes });
+    turn();
+    expect(worldRef.current).toBe(back.world);
+    await vi.waitFor(() => expect(worldRef.current).toBe(gone.world));
     hook.unmount();
   });
 

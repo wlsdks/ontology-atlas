@@ -7,11 +7,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use ::confined_files::folded_name;
+use ::confined_files::{composed_name, folded_name};
 
 use super::super::discovery_rules::{DISCOVERY_MAX_DEPTH, SkipReason};
 use super::super::file_hashing::{copy_hashing, hash_path};
-use super::super::import_destination::{SOURCES_DIR, refuse_linked_folder, split_destination};
+use super::super::import_destination::{
+    SOURCES_DIR, refuse_linked_folder, spelled_in, split_destination,
+};
 use super::super::source_offer::{SourceOffer, open_offered_file};
 use super::copies_record::{RecordedFolder, recorded_folders};
 use super::walk::{VaultWalk, note_rule};
@@ -22,7 +24,8 @@ use crate::vault::{GrantedVault, may_look_at};
 pub(super) struct Note {
     /// Its path below the vault, as the vault spells it.
     pub(super) within: String,
-    /// Where its copy lands below the copy folder; a name loses a leading dot or space on the way.
+    /// Where its copy lands below the copy folder, composed (NFC); a name loses a leading dot or
+    /// space on the way.
     pub(super) below: String,
     pub(super) offer: SourceOffer,
 }
@@ -156,9 +159,13 @@ impl CopyFolder {
         })
     }
 
-    /// `/`-joined `below` under the folder, joined part by part for a Windows verbatim path.
+    /// `/`-joined `below` under the folder, joined part by part for a Windows verbatim path, each
+    /// part as the folder spells it when it is there.
     fn at(&self, below: &str) -> PathBuf {
-        joined(&self.path, below)
+        below.split('/').fold(self.path.clone(), |path, part| {
+            let spelled = spelled_in(&path, part);
+            path.join(spelled.as_deref().unwrap_or(part))
+        })
     }
 
     /// More copies hold their note's very bytes than do not. An empty note says nothing: any
@@ -245,12 +252,6 @@ fn may_still_be_there(recorded: &str) -> bool {
     !may_look_at(recorded) || !fs::symlink_metadata(recorded).is_err_and(|error| is_absent(&error))
 }
 
-fn joined(folder: &Path, below: &str) -> PathBuf {
-    below
-        .split('/')
-        .fold(folder.to_path_buf(), |path, part| path.join(part))
-}
-
 /// The path does not exist, or a file stands where a folder on its way should be. Any other
 /// failure to look says nothing of what is there.
 fn is_absent(error: &std::io::Error) -> bool {
@@ -279,7 +280,7 @@ fn linked_folder_between(landing: &Path, landed: &Path) -> bool {
 /// Regular files in a copy folder, links not followed and dot entries left out: they are not the
 /// vault's.
 pub(super) struct CopiesThere {
-    /// By `/`-joined path below the folder, and that path as the disk spells it.
+    /// By `/`-joined composed path below the folder, and that path as the disk spells it.
     files: Vec<(String, PathBuf)>,
     /// A folder on the way could not be listed.
     partly_unread: bool,
@@ -315,6 +316,7 @@ impl CopiesThere {
                 } else {
                     format!("{within}/{name}")
                 };
+                let below = composed_name(&below).into_owned();
                 match entry.file_type() {
                     Ok(kind) if kind.is_dir() && depth < DISCOVERY_MAX_DEPTH => {
                         folders.push((path.join(os_name), below, depth + 1));

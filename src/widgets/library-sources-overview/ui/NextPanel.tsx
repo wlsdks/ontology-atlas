@@ -2,7 +2,6 @@ import type { CSSProperties, ReactNode } from "react";
 import type { useTranslations } from "use-intl";
 
 import { sourceFolderOf, type LibrarySourceRow } from "@/entities/docs-vault";
-import { cn } from "@/shared/lib/cn";
 import { badgeClass } from "@/shared/ui/badge-class";
 import { controlClass } from "@/shared/ui/control-class";
 import { Sheet } from "@/shared/ui/marks/sheet";
@@ -48,7 +47,6 @@ export function NextPanel({
   privacy,
   heading,
   files,
-  running,
   reserveRows,
   foot,
   clear,
@@ -62,7 +60,6 @@ export function NextPanel({
   /** The picked row's name and bar, above the list. */
   heading: ReactNode | null;
   files: readonly LibrarySourceRow[];
-  running: ReadonlySet<string>;
   /** List rows to hold height for while the facts are still arriving. */
   reserveRows: number;
   foot: ReactNode | null;
@@ -104,30 +101,17 @@ export function NextPanel({
         className="-mx-2 mt-4 flex min-h-[var(--panel-reserve)] flex-col overflow-y-auto overscroll-contain [scrollbar-width:thin] @max-[60rem]/overview:max-h-[calc(var(--panel-row)*3)] @max-[60rem]/overview:min-h-0"
         style={{ "--panel-reserve": `${Math.min(PANEL_LIST_ROWS, reserveRows) * PANEL_ROW_PX}px`, "--panel-row": `${PANEL_ROW_PX}px` } as CSSProperties}
       >
-        {files.map((row, i) => {
-          const writing = running.has(row.path);
-          return (
+        {files.map((row, i) => (
             <li key={row.path}>
               <button
                 type="button"
                 data-testid="sources-panel-file"
-                data-writing={writing || undefined}
                 onClick={() => onOpenSource(row.path)}
                 title={row.path}
-                className={cn(
-                  "flex h-12 w-full min-w-0 items-center gap-3 rounded-card px-2 text-left text-body-lg transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color:var(--color-indigo-focus-ring)]",
-                  writing ? "bg-[color:var(--color-indigo-accent-a12)] text-[color:var(--color-indigo-text-soft)]" : "text-[color:var(--color-text-primary)] hover:bg-[color:var(--color-overlay-1)]",
-                )}
+                className="flex h-12 w-full min-w-0 items-center gap-3 rounded-card px-2 text-left text-body-lg text-[color:var(--color-text-primary)] transition-colors hover:bg-[color:var(--color-overlay-1)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color:var(--color-indigo-focus-ring)]"
               >
-                <span
-                  className={cn(
-                    "w-4.5 flex-none text-right text-body tabular-nums",
-                    writing ? "text-[color:var(--color-text-tertiary)]" : "text-[color:var(--color-text-quaternary)]",
-                  )}
-                >
-                  {i + 1}
-                </span>
-                <Sheet variant="source" name={row.name} format={row.format} reading={writing} />
+                <span className="w-4.5 flex-none text-right text-body tabular-nums text-[color:var(--color-text-quaternary)]">{i + 1}</span>
+                <Sheet variant="source" name={row.name} format={row.format} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate">{row.name}</span>
                   {sourceFolderOf(row.path) ? (
@@ -136,14 +120,12 @@ export function NextPanel({
                     </span>
                   ) : null}
                 </span>
-                {writing ? <span className="sr-only">{t("sourcesHome.writing")}</span> : null}
                 {row.state === "stale" ? (
                   <span data-testid="sources-panel-changed" className="flex-none text-label leading-label text-[color:var(--color-status-warning)]">{t("sourcesHome.panel.changed")}</span>
                 ) : row.state === PANEL_DEFAULT_STATE ? null : <SourceStateWord state={row.state} t={t} />}
               </button>
             </li>
-          );
-        })}
+        ))}
       </ol>
       {foot ? <div data-testid="sources-panel-foot" className="mt-3 flex min-h-5 items-center text-body leading-body text-[color:var(--color-text-tertiary)]">{foot}</div> : null}
     </aside>

@@ -78,6 +78,7 @@ export function useTurnReports({
     [status, events, pending],
   );
   const turnToolId = turnToolActivity?.id ?? null;
+  const turnToolTitle = turnToolActivity?.title ?? null;
   const turnToolKind = turnToolActivity?.toolKind ?? null;
   const turnToolStatus = turnToolActivity?.status ?? null;
   const turnToolInput = turnToolActivity?.rawInput ?? null;
@@ -87,6 +88,7 @@ export function useTurnReports({
       turnToolId
         ? {
             id: turnToolId,
+            title: turnToolTitle,
             toolKind: turnToolKind,
             status: turnToolStatus ?? "unknown",
             rawInput: turnToolInput,
@@ -101,6 +103,7 @@ export function useTurnReports({
     turnToolKind,
     turnToolPendingPermission,
     turnToolStatus,
+    turnToolTitle,
   ]);
   useEffect(
     () => () => {

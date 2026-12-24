@@ -1178,16 +1178,16 @@ pass the door (S10).
     minute, 0.37 %. That is over the number, and the lead of the refactor decided the same day
     that it does not reopen S08: most of the calls are cheap looks, which also keep the watcher alive.
   - Counted for four minutes each with `pnpm walk … idle:240`, in optimised builds, one waiting
-    stand-in agent, a repository of 2,000 files. Monitor: 21 `git status` before, 4
-    after; the Git screen: 92 Git programs, 16 after; the map did not change. Load 9 to 18. The
-    app's own CPU stayed (0.75 and 0.73 % of a core): the saving is in the Git programs, 66 ms each on
+    stand-in agent, a repository of 2,000 files. Monitor: 22 `git status` before, 4
+    after; the Git screen: 96 Git programs, 16 after; the map did not change. Load 3 to 10. The
+    app's own CPU shows no clear change: the saving is in the Git programs, 66 ms each on
     that repository and 216 ms on this one.
   - Refused of the verdict: `FETCH_HEAD` in the stamp. An editor's fetch that brings nothing writes it, so
     every worktree would be read; what a fetch brings moves a remote's ref, which is in.
   - A minute, not five, for a watched worktree: macOS drops notices on a busy Mac and does not
     always say so. The Git screen is watched now too (record `10c3e187`).
   - Using it showed what no test had: this Mac told 6 of 30 changes, and a second listener heard the
-    same 6. A read that finds a change nobody told of now brings ten seconds back for ten minutes.
+    same 6. After the Mac's notice service was restarted, both heard 14 of 14. A read that finds a change nobody told of now brings ten seconds back for ten minutes.
   - A review then found that ordinary use brought that doubt on: a commit in Atlas, or a file changed
     while the screen was away. A loss now needs the same watch and the same stamp, before and after,
     and the doubt belongs to the repository, so it outlives the screen.

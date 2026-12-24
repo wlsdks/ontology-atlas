@@ -34,6 +34,8 @@ export interface WikiIndexProps {
   readingCount: number | null;
   /** The filter's matches in rank order, drawn with the same rows in place of the groups; null when no filter is typed. */
   matches?: readonly LibraryWikiPage[] | null;
+  /** The saved answers a new one waits for. */
+  newAnswers: ReadonlySet<string>;
 }
 
 const NO_ITEMS: readonly WikiIndexItem[] = Object.freeze([]);
@@ -61,6 +63,7 @@ export function WikiIndex({
   onEmptyPress,
   readingCount,
   matches = null,
+  newAnswers,
 }: WikiIndexProps) {
   const t = useTranslations("library");
   const locale = useLocale();
@@ -207,13 +210,15 @@ export function WikiIndex({
       );
     }
     const { row } = item;
-    const { needsLook, detail, date, label } = wikiRowText({ row, page: model.pagesBySlug.get(row.slug), nowMs, locale, t });
+    const hasNewAnswer = newAnswers.has(row.slug);
+    const { needsLook, detail, date, label } = wikiRowText({ row, page: model.pagesBySlug.get(row.slug), hasNewAnswer, nowMs, locale, t });
     return (
       <div key={key} data-glide-key={key} data-index-slug={row.slug} data-index-group={item.group}>
         <div className={enter.className} style={enter.style}>
           <IndexRow
             title={row.title}
             detail={detail}
+            isNews={hasNewAnswer}
             date={date}
             attention={needsLook}
             selected={row.slug === selectedSlug}

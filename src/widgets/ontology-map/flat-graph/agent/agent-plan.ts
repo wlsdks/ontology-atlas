@@ -1,4 +1,5 @@
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
+import { isProject } from "../../dial/dial-model";
 import type { Point } from "../../dial/dial-shapes";
 import { sunk } from "../marks";
 import { discRadius, dotRadius, inkOf, lensHidden, onScreen, ownerInkShare, screenOf } from "../frame/place";
@@ -9,22 +10,22 @@ import { RING_DOT_PX, RING_GAP_PX, WAVE_PLACES, WIDENING_BY_PX, WIDENING_FROM_PX
 const F = frameState;
 
 /** A changed place's rim, and what a selection or a lens may sink it to at most. */
-const CHANGED_RIM_PX = 2;
-const CHANGED_INK_MIN = 0.5;
+export const CHANGED_RIM_PX = 2;
+export const CHANGED_INK_MIN = 0.5;
 /** On the selected concept the agent's ring stands outside the person's own. */
 const RING_GAP_ON_SELECTED_PX = 8.5;
 const BURST_RING_PX = 1.25;
 const WIDENING_PX = 1.5;
 
-/** How the agents' work colours one disc: its core's and its rim's colour, how much ink each holds, its rim's width. */
-export interface DiscTint { core: string; coreInk: number; rim: string; rimInk: number; rimPx: number }
+/** How the agents' work colours one disc: its core's and its rim's colour, how much ink each holds, its rim's width, the share of its size it has landed at. */
+export interface DiscTint { core: string; coreInk: number; rim: string; rimInk: number; rimPx: number; size: number }
 export interface AgentCircle { x: number; y: number; r: number; px: number; alpha: number; ink: string }
 /** A ring on its way between two concepts: a dot at its head, a line back to its tail. */
 export interface AgentTrip { x: number; y: number; tailX: number; tailY: number; alpha: number; ink: string }
 
 export interface AgentPlan {
   discs: Map<Disc, DiscTint>;
-  dots: Map<Dot, { ink: string; share: number }>;
+  dots: Map<Dot, { ink: string; share: number; size: number }>;
   circles: AgentCircle[];
   trips: AgentTrip[];
 }
@@ -61,7 +62,7 @@ export function readAgentOuts(motion: AgentMotion | null | undefined, now: numbe
   return outs;
 }
 
-function isOnMap(concept: string): boolean {
+export function isOnMap(concept: string): boolean {
   return (F.layout.positions.has(concept) || F.layout.itemAt.has(concept)) && !lensHidden(concept);
 }
 
@@ -88,8 +89,7 @@ export function planAgentMarks(motion: AgentMotion, now: number, tokens: Ontolog
   for (const dot of framePlan.dots) drawnDots.set(dot.id, dot);
   motion.eachInk(now, (concept, ink) => {
     const { model } = F;
-    const isElement = !model.capabilityById.has(concept) && !model.domainById.has(concept) && concept !== model.projectId && !F.orphans.has(concept);
-    if (!isElement) return lend(concept, ink, 1, false);
+    if (isDrawnAsDisc(concept)) return lend(concept, ink, 1, false);
     // What of the element the zoom hides, its capability shows for it; an element the domain holds itself, the domain.
     const shown = Math.min(1, (drawnDots.get(concept)?.alpha ?? 0) / DOT_ALPHA);
     if (shown > 0) lend(concept, ink, 1, false);
@@ -106,7 +106,7 @@ export function planAgentMarks(motion: AgentMotion, now: number, tokens: Ontolog
       if (!ink) continue;
       const changed = Math.max(ink.core, ink.rim);
       dot.ink = markedInk(concept, dot.ink, Math.max(ink.read, changed), ink.rim);
-      agentPlan.dots.set(dot, { ink: sunk(tokens.recentChange, sunk(readInk(ink, tokens), dot.hue, ink.read), changed), share: Math.max(ink.read, changed) });
+      agentPlan.dots.set(dot, { ink: sunk(tokens.recentChange, sunk(readInk(ink, tokens), dot.hue, ink.read), changed), share: Math.max(ink.read, changed), size: 1 });
     }
   }
 
@@ -140,6 +140,7 @@ function tintDiscs(marks: readonly Disc[], rimPx: number, tokens: OntologyMapTok
       rimPx: rimPx + (Math.max(rimPx, CHANGED_RIM_PX) - rimPx) * ink.rim,
       coreInk: markedInk(disc.id, disc.ink, coreShare, ink.core) * (coreAlpha + (1 - coreAlpha) * coreShare),
       rimInk: markedInk(disc.id, disc.ink, Math.max(ink.read, ink.rim), ink.rim),
+      size: 1,
     });
   }
 }
@@ -153,18 +154,22 @@ export function tintAgentNames(names: readonly Name[], tokens: OntologyMapTokens
   }
 }
 
-/** The drawn radius of a concept's mark this frame, whichever kind it is. */
-function markRadius(concept: string): number {
+/** Whether a concept draws as a disc of its own, rather than as an element's dot. O(1). */
+export function isDrawnAsDisc(concept: string): boolean {
   const { model } = F;
-  const isDisc = concept === model.projectId || model.domainById.has(concept) || model.capabilityById.has(concept) || F.orphans.has(concept);
-  return isDisc ? discRadius(concept) : dotRadius(concept);
+  return isProject(model, concept) || model.domainById.has(concept) || model.capabilityById.has(concept) || F.orphans.has(concept);
+}
+
+/** The drawn radius of a concept's mark this frame, whichever kind it is. */
+export function markRadius(concept: string): number {
+  return isDrawnAsDisc(concept) ? discRadius(concept) : dotRadius(concept);
 }
 
 /** The place that stands for `concept` this frame: itself, or the group its hidden element is in. */
-function standIn(concept: string): string | null {
+export function standIn(concept: string): string | null {
   if (!isOnMap(concept)) return null;
   const { model } = F;
-  const hidden = !model.capabilityById.has(concept) && !model.domainById.has(concept) && concept !== model.projectId && !F.orphans.has(concept) && !framePlan.dots.some((dot) => dot.id === concept);
+  const hidden = !isDrawnAsDisc(concept) && !framePlan.dots.some((dot) => dot.id === concept);
   const place = hidden ? model.capabilityOf.get(concept) ?? model.domainOf.get(concept) ?? null : concept;
   return place !== null && isOnMap(place) ? place : null;
 }

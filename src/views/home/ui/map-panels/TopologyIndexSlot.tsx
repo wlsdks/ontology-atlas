@@ -41,6 +41,7 @@ interface TopologyIndexSlotProps {
     ReturnType<typeof useTopologyVaultReadModel>,
     | "changedSlugs"
     | "gitVaultPath"
+    | "justMade"
     | "recentChanges"
     | "spotlightOn"
     | "vault"
@@ -68,7 +69,7 @@ export function TopologyIndexSlot({
     realmActive, realmLedgerModel
   } = topologySceneControls;
   const { canvasSelectedSlug } = topologyGraphProjection;
-  const { changedSlugs, gitVaultPath, recentChanges, spotlightOn, vault } = topologyVaultReadModel;
+  const { changedSlugs, gitVaultPath, justMade, recentChanges, spotlightOn, vault } = topologyVaultReadModel;
   const { handleSelect } = topologyNavigationActions;
   const { handleExitRealm, handleEnterRealm, handleIndexCollapse } = topologyRouteControls;
   const { t, audiencePlain, setAudiencePlain, kindCountsTitle } = topologyPreferences;
@@ -174,6 +175,7 @@ export function TopologyIndexSlot({
                   changedSlugs={changedSlugs}
                   agentNotes={agentNotes}
                   selectedId={canvasSelectedSlug}
+                  made={justMade}
                   onSelect={(id) => handleSelect(id, { keepIndexOpen: true })}
                   onCollapse={() => {
                     const leaving = document.activeElement;

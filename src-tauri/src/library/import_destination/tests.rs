@@ -36,7 +36,7 @@ fn a_linked_sources_folder_is_not_followed() {
         offer_as_picked(&fixture.join("known.md")),
         offer_as_picked(&fixture.join("fresh.md")),
     ];
-    let refused = import_source_files(vault, picked);
+    let refused = import_source_files(vault, picked, "import".into());
     assert_eq!(
         refused.err().as_deref(),
         Some("import-destination-not-a-folder")
@@ -53,6 +53,7 @@ fn a_linked_sources_folder_is_not_followed() {
     let replay = import_source_files(
         fixture.join("vault").to_string_lossy().into_owned(),
         vec![fixture.join("fresh.md").to_string_lossy().into_owned()],
+        "import".into(),
     )
     .unwrap();
     assert_eq!(replay[0].reason.as_deref(), Some("source-not-offered"));

@@ -205,8 +205,7 @@ describe('agent hooks', () => {
   });
 
   /**
-   * Each command defeats a step of `pnpm pr:land`: shared lock, main merge, local lanes, single CI
-   * run.
+   * Each command goes round `pnpm pr:land`: its checks on the trial merge, or its single CI run.
    */
   const [LANDING, CODEX_LANDING] = ['.claude/hooks/block-manual-landing.sh', '.codex/hooks/block-manual-landing.sh'];
 
@@ -257,7 +256,6 @@ describe('agent hooks', () => {
       'pnpm pr:land 1572 --cleanup /tmp/wt',
       'pnpm pr:land 1572 # not gh pr merge',
       'pnpm run pr:land 1572',
-      'pnpm pr:queue',
       'pnpm pr:ci 1572',
       'node scripts/landing/pr-land.mjs 1572',
       'pnpm integration:start -- --name fixes && pnpm integration:add fix/a fix/b',

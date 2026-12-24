@@ -1,4 +1,4 @@
-import { useFormatter, useTranslations } from 'use-intl';
+import { useTranslations } from 'use-intl';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { LibraryPage, searchOfOpened, type LibraryGoTo } from '@/views/library';
@@ -19,7 +19,6 @@ import styles from './library-workspace.module.css';
 
 export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
   const t = useTranslations('library');
-  const format = useFormatter();
   const navigate = useNavigate({ from: '/$locale' });
   const vault = useLocalVaultState('handle', 'manifest', 'partialTotal', 'status');
   const wikiCount = useMemo(() => countWikiPages(vault.manifest?.docs ?? []), [vault.manifest?.docs]);
@@ -37,6 +36,7 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
   }, [folderRead, preferredSegment, sourceCount, wikiCount]);
   const handle = selectOpenVaultHandle(vault.status, vault.handle);
   const [toolsHost, setToolsHost] = useState<HTMLDivElement | null>(null);
+  const [countHost, setCountHost] = useState<HTMLSpanElement | null>(null);
   const [placesHost, setPlacesHost] = useState<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const resourceCount = sourceCount + wikiCount;
@@ -66,9 +66,7 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
           title={t('workspace.title')}
           titleAs="p"
           meta={vault.manifest ? (
-            <span data-testid="library-wiki-count" title={t('workspace.wikiCount')} className="text-label tabular-nums text-[color:var(--color-text-tertiary)]">
-              {format.number(wikiCount)}
-            </span>
+            <span ref={setCountHost} data-testid="library-wiki-count" title={t('workspace.wikiCount')} className="text-label tabular-nums text-[color:var(--color-text-tertiary)]" />
           ) : null}
           actions={(
             <>
@@ -84,7 +82,7 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
         data-testid="library-workspace-panel"
         className={`flex min-h-0 flex-1 ${styles.panel}`}
       >
-        <LibraryPage segment={tab} search={search} goTo={goTo} toolsHost={toolsHost} placesHost={placesHost} />
+        <LibraryPage segment={tab} search={search} goTo={goTo} countHost={countHost} toolsHost={toolsHost} placesHost={placesHost} />
       </div>
     </div>
   );

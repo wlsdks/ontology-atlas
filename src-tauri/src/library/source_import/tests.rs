@@ -18,7 +18,7 @@ fn an_import_streams_the_copy_and_refuses_the_same_bytes_twice() {
     fs::write(&picked, &body).unwrap();
 
     let vended = offer_as_picked(&picked);
-    let first = import_source_files(root_path.clone(), vec![vended]).unwrap();
+    let first = import_source_files(root_path.clone(), vec![vended], "import".into()).unwrap();
     assert_eq!(first[0].status, "added");
     assert_eq!(first[0].size, Some(body.len() as u64));
     assert_eq!(fs::read(root.join("sources/scan.pdf")).unwrap(), body);
@@ -28,7 +28,7 @@ fn an_import_streams_the_copy_and_refuses_the_same_bytes_twice() {
     );
 
     let vended = offer_as_picked(&picked);
-    let second = import_source_files(root_path, vec![vended]).unwrap();
+    let second = import_source_files(root_path, vec![vended], "import".into()).unwrap();
     assert_eq!(second[0].status, "duplicate");
     assert_eq!(second[0].relative_path.as_deref(), Some("sources/scan.pdf"));
 }
@@ -52,6 +52,7 @@ fn import_refuses_a_source_the_app_never_offered() {
     let results = import_source_files(
         root_path.clone(),
         vec![offered.clone(), secret.to_string_lossy().to_string()],
+        "import".into(),
     )
     .unwrap();
     let outcome = |name: &str| {
@@ -68,7 +69,7 @@ fn import_refuses_a_source_the_app_never_offered() {
     );
     assert!(!root.join("sources/stolen.pdf").exists());
 
-    let replay = import_source_files(root_path, vec![offered]).unwrap();
+    let replay = import_source_files(root_path, vec![offered], "import".into()).unwrap();
     assert_eq!(replay[0].status, "failed");
     assert_eq!(replay[0].reason.as_deref(), Some("source-not-offered"));
 }
@@ -139,6 +140,7 @@ fn stop_ends_an_import_between_files_and_keeps_what_landed() {
         &vault,
         &keys,
         &ImportControl {
+            id: "",
             stop: Some(&stop),
             progress: Some(&progress),
         },

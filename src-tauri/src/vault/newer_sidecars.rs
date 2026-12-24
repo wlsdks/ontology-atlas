@@ -38,7 +38,7 @@ pub(super) fn refuse_loss(
     let held = match over {
         Over::NewFile => return Ok(()),
         Over::Bytes(held) => std::str::from_utf8(held).ok(),
-        Over::ReadAt(_) | Over::Unchecked(_) => None,
+        Over::Sha256(_) | Over::ReadAt(_) | Over::Unchecked(_) => None,
     };
     let Some(held) = held else {
         return Err(coded("not-utf8", relative_path));

@@ -1,6 +1,5 @@
 /**
- * The checks that take seconds, run on the trial merge before a landing spends a CI run or a train
- * on it: `pnpm knip`, and of CI's plan for the change the checks that only read files and the
+ * The checks that take seconds, run on the trial merge before a landing spends a CI run on it: `pnpm knip`, and of CI's plan for the change the checks that only read files and the
  * `node --test` lanes. Only a check that fails
  * twice on the trial merge and passes on `main` refuses; whatever keeps a check from giving a
  * verdict (no packages, no time, `main` red on it too) lets the landing go on to CI.
@@ -25,7 +24,7 @@ const short = (sha) => String(sha).slice(0, 9);
 
 /**
  * CI judges on Linux, where an exception limited to other systems does not count, so knip's result
- * is judged as Linux here too: train #4879 went red on one a Mac could not see.
+ * is judged as Linux here too: #4879 went red on one a Mac could not see.
  */
 const AS_LINUX = 'data:text/javascript,Object.defineProperty(process,"platform",{value:"linux"})';
 const KNIP = { name: 'pnpm knip', run: `node --import '${AS_LINUX}' scripts/quality/dead-code/check.mjs`, analyzerFailed: 2 };
@@ -87,7 +86,7 @@ function checkEnvironment(scratch, main) {
   const bin = join(scratch, 'bin');
   mkdirSync(bin);
   writeFileSync(join(bin, 'cargo'), '#!/bin/sh\necho "the fast checks build no Rust" >&2\nexit 1\n', { mode: 0o755 });
-  const { NODE_TEST_CONTEXT: _context, CI: _ci, ATLAS_PR_LAND_CONDUCTOR: _conductor, ATLAS_MAIN_COPY_RUNNING: _copy, ...env } = process.env;
+  const { NODE_TEST_CONTEXT: _context, CI: _ci, ATLAS_MAIN_COPY_RUNNING: _copy, ...env } = process.env;
   return { ...env, DECISION_BASE_REF: main, PATH: `${bin}${delimiter}${env.PATH ?? ''}` };
 }
 
@@ -97,7 +96,7 @@ function checkEnvironment(scratch, main) {
  * `detail` why nothing was judged. `accepted` names checks to leave out; `setup`, `plan` and `knip`
  * stand in for tests.
  */
-export function runFastChecks({ repo, main, head, accepted = [], onExit, setup = SETUP, plan = plannedGates, knip = KNIP, budgetMs = BUDGET_MS }) {
+export function runFastChecks({ repo, main, head, accepted = [], setup = SETUP, plan = plannedGates, knip = KNIP, budgetMs = BUDGET_MS }) {
   const started = Date.now();
   const end = (state, rest = {}) => ({ state, seconds: Math.round((Date.now() - started) / 1000), commands: [], unfinished: [], onMain: [], failures: [], detail: '', ...rest });
   const skipped = (detail) => end('skipped', { detail });
@@ -107,7 +106,7 @@ export function runFastChecks({ repo, main, head, accepted = [], onExit, setup =
     const store = createPassStore(passStoreDirectory({ cwd: repo }));
     const key = createHash('sha256').update(['pr:land fast checks', FILE_CHECK_STEP.source, main, tree, process.version].join('\0')).digest('hex');
     if (store?.find(key)) return end('reused');
-    return withTrialMerge({ repo, main, head, onExit, hooks: false, failed: skipped }, ({ worktree, scratch }) => {
+    return withTrialMerge({ repo, main, head, hooks: false, failed: skipped }, ({ worktree, scratch }) => {
       const env = checkEnvironment(scratch, main);
       const prepare = (deadline) => {
         for (const [program, args] of setup) {
@@ -150,7 +149,7 @@ export function runFastChecks({ repo, main, head, accepted = [], onExit, setup =
   }
 }
 
-/** Whether the fast checks refuse `pr`, said to its author either way. Touches neither the queue nor a lock. */
+/** Whether the fast checks refuse `pr`, said to its author either way. */
 export function refusedByFastChecks({ pr, deps, args }) {
   const { log, error, git } = deps;
   let result;
@@ -158,7 +157,7 @@ export function refusedByFastChecks({ pr, deps, args }) {
     const main = git.fetch(['main', pr.headRefName]) ? git.revParse('origin/main') : null;
     if (!main) throw new Error('origin/main could not be read');
     log(`fast checks: knip, and the file checks and node tests CI plans, on the trial merge ${short(main)}+${short(pr.headRefOid)}`);
-    result = deps.fastChecks({ main, head: pr.headRefOid, accepted: args.allowFailing, onExit: deps.onExit });
+    result = deps.fastChecks({ main, head: pr.headRefOid, accepted: args.allowFailing });
   } catch (cause) {
     result = { state: 'skipped', detail: cause.message, seconds: 0 };
   }
@@ -173,7 +172,7 @@ export function refusedByFastChecks({ pr, deps, args }) {
     log(`fast checks: ${result.commands.length} run in ${result.seconds} s, none refuses`);
     return false;
   }
-  error(`PR #${pr.number} fails a fast check that passes on main (${result.seconds} s); no train opened, no CI run fired, nothing queued:`);
+  error(`PR #${pr.number} fails a fast check that passes on main (${result.seconds} s); no CI run was started:`);
   for (const { name, lines } of result.failures) {
     error(`  $ ${name}`);
     for (const line of lines) error(`    ${line}`);

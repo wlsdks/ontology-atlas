@@ -78,6 +78,7 @@ most in the trial with subscriptions:
 - a program that asks for changes and is then paused, with 2.5 million changes;
 - 1, 4 and 10 programs that change files at once;
 - 1,500 subscriptions opened and closed, 300 of programs that were killed, and 400 open at once;
+- 1.8 million files deleted;
 - asking for past changes. This hardly tested anything: of the last 30 million it gave 42.
 
 Three stronger ways to make fewer changes, tried and not taken yet:
@@ -86,7 +87,9 @@ Three stronger ways to make fewer changes, tried and not taken yet:
   thousand without our hook, but 3.6 s in place of 1.4 s, because Git reads every file again.
 - Builds on a disk image of their own, thrown away whole: no change for what 545 thousand deleted one by
   one, but writing there makes as many as before, and letting go of the image took 11 s.
-- The app's tests without Git's sample files: 3,351 thousand, no fewer.
+
+We also ran the app's tests with Git's sample files turned off and saw no fewer changes. That trial showed
+nothing: the tests clear Git's settings before they start, so the files were never off.
 
 ## What it can miss, and when to go back
 

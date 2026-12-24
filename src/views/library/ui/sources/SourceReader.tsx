@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { useTranslations } from "use-intl";
 
 import { formatSourceBytes, type LibrarySourceRow, type LibraryWriteUpLink } from "@/entities/docs-vault";
-import { useLibraryAnswer, type LibraryUiModel } from "@/features/library";
+import { useLibraryAnswer, type LibraryUiModel, type TakeBackImport } from "@/features/library";
 import { parseNativeError } from "@/shared/lib/desktop-shell/native-error";
 import { DRAWN_LINES } from "@/shared/lib/library/drawn-part";
 import { useSourceFailureReason } from "@/shared/lib/library/use-source-failure-reason";
@@ -35,6 +35,7 @@ export function SourceReader({ row, anchor, rootPath, asked, writeUps, writing, 
     /** Those a page can be written from; the press names the first of them. */
     waiting: readonly LibrarySourceRow[];
     writing: SourceWriting;
+    undo: TakeBackImport | null;
   } | null;
   /** Every source's path, to know whether the earlier file of a renamed one is still here. */
   earlierSources: ReadonlySet<string>;
@@ -79,7 +80,7 @@ export function SourceReader({ row, anchor, rootPath, asked, writeUps, writing, 
       </header>
 
       {added ? (
-        <JustAddedBand added={added.files} waiting={added.waiting.length} writing={added.writing} earlierSources={earlierSources} onOpen={onOpenSource} t={t} />
+        <JustAddedBand added={added.files} waiting={added.waiting.length} writing={added.writing} undo={added.undo} earlierSources={earlierSources} onOpen={onOpenSource} t={t} />
       ) : null}
       {added === null || writeUps.length > 0 ? (
         <SourcePages state={row.state} writeUps={writeUps} writing={writing} canWrite={!isDamaged && !isEmpty} onOpenWiki={onOpenWiki} t={t} />

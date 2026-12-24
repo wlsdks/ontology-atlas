@@ -54,7 +54,6 @@ impl BoundSource {
     }
 
     #[cfg(test)]
-    #[cfg(unix)]
     pub(crate) fn at(root: &Path) -> Self {
         Self {
             root: root.to_path_buf(),

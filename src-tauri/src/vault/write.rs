@@ -81,6 +81,8 @@ mod unix_checks {
     use std::ffi::CStr;
     use std::io;
 
+    use super::Over;
+
     /// `access(W_OK)` on the entry, as the MCP writer asks: the kernel answers for mode bits, an
     /// access list and a read-only mount alike. `Ok` for an entry that does not exist yet.
     pub(super) fn check_writable(parent: &std::fs::File, name: &CStr) -> io::Result<()> {
@@ -108,18 +110,16 @@ mod unix_checks {
     }
 
     /// The facts of the file at the name, taken from the open file after it was read, when it is
-    /// a plain file holding exactly `expected`; `None` when nothing is there, a link, a folder or
-    /// another text. Opened without following a link.
+    /// a plain file holding exactly the bytes `over` states; `None` when nothing is there, a link, a
+    /// folder or other bytes. Opened without following a link.
     pub(super) fn facts_of_file_holding(
         parent: &std::fs::File,
         name: &CStr,
-        expected: &[u8],
+        over: Over<'_>,
     ) -> io::Result<Option<EntryFacts>> {
         use crate::directory_handles::{Refusal, open_file_at, open_file_facts};
         match open_file_at(parent, name) {
-            Ok(file) if super::file_holds_bytes(&file, expected)? => {
-                open_file_facts(&file).map(Some)
-            }
+            Ok(file) if super::file_holds_bytes(&file, over)? => open_file_facts(&file).map(Some),
             Ok(_) | Err((Refusal::Missing | Refusal::Link | Refusal::NotAFolder, _)) => Ok(None),
             Err((_, error)) => Err(error),
         }
@@ -139,20 +139,29 @@ mod unix_checks {
     }
 }
 
-/// Whether the open `file` is a plain file holding exactly the bytes `expected`, compared byte for
-/// byte. Reads one byte past it at most, so a longer file is told apart without reading it whole.
+/// Whether the open `file` is a plain file holding exactly the bytes `over` states. Stated bytes are
+/// compared one by one, reading one past them at most, so a longer file is told apart without reading
+/// it whole; a stated sha256 is compared with the file's own.
 #[cfg(any(unix, windows))]
-fn file_holds_bytes(file: &fs::File, expected: &[u8]) -> std::io::Result<bool> {
+fn file_holds_bytes(file: &fs::File, over: Over<'_>) -> std::io::Result<bool> {
     use std::io::Read;
     #[cfg(test)]
     after_the_byte_check_opens();
     if !file.metadata()?.is_file() {
         return Ok(false);
     }
-    let mut held = Vec::with_capacity(expected.len() + 1);
-    file.take(expected.len() as u64 + 1)
-        .read_to_end(&mut held)?;
-    Ok(held == expected)
+    match over {
+        Over::Bytes(expected) => {
+            let mut held = Vec::with_capacity(expected.len() + 1);
+            file.take(expected.len() as u64 + 1)
+                .read_to_end(&mut held)?;
+            Ok(held == expected)
+        }
+        Over::Sha256(expected) => {
+            Ok(::confined_files::sha256_hex_of_stream(&mut { file })? == expected)
+        }
+        Over::ReadAt(_) | Over::NewFile | Over::Unchecked(_) => Ok(false),
+    }
 }
 
 #[cfg(test)]
@@ -173,6 +182,8 @@ fn after_the_byte_check_opens() {
 mod windows_checks {
     use std::io;
     use std::path::Path;
+
+    use super::Over;
 
     /// The read-only attribute, which is all Windows offers to ask without opening the file.
     /// `Ok` for a file that does not exist yet.
@@ -218,15 +229,15 @@ mod windows_checks {
         }
     }
 
-    /// Whether `path` is a plain file holding exactly `expected`; nothing there, a link or a
+    /// Whether `path` is a plain file holding what `over` states; nothing there, a link or a
     /// folder holds nothing. The bytes read count only while the name still shows the open file's
     /// write time and size: another file renamed over it during the read would otherwise be
     /// replaced unread.
-    pub(super) fn holds_bytes(path: &Path, expected: &[u8]) -> io::Result<bool> {
+    pub(super) fn holds_bytes(path: &Path, over: Over<'_>) -> io::Result<bool> {
         let Some(file) = open_entry(path)? else {
             return Ok(false);
         };
-        if !super::file_holds_bytes(&file, expected)? {
+        if !super::file_holds_bytes(&file, over)? {
             return Ok(false);
         }
         let held = file.metadata()?;
@@ -346,8 +357,8 @@ fn conflict_at(
     #[cfg(unix)]
     let (holds_bytes, current) = {
         let held = match over {
-            Over::Bytes(expected) => {
-                unix_checks::facts_of_file_holding(entry.parent, entry.name, expected)?
+            Over::Bytes(_) | Over::Sha256(_) => {
+                unix_checks::facts_of_file_holding(entry.parent, entry.name, over)?
             }
             _ => None,
         };
@@ -362,7 +373,7 @@ fn conflict_at(
     #[cfg(windows)]
     let (holds_bytes, current) = (
         match over {
-            Over::Bytes(expected) => windows_checks::holds_bytes(entry.path, expected)?,
+            Over::Bytes(_) | Over::Sha256(_) => windows_checks::holds_bytes(entry.path, over)?,
             _ => false,
         },
         windows_checks::modified_whole_milliseconds(entry.path)?,
@@ -373,7 +384,7 @@ fn conflict_at(
         (false, None)
     };
     let as_stated = match over {
-        Over::Bytes(_) => holds_bytes,
+        Over::Bytes(_) | Over::Sha256(_) => holds_bytes,
         Over::ReadAt(expected) => is_the_version_read(expected, current),
         Over::NewFile => current.is_none(),
         Over::Unchecked(_) => true,
@@ -598,25 +609,22 @@ pub(crate) async fn remove_vault_entry_checked(
     relative_path: String,
     over: SaveOver,
 ) -> Result<(), CheckedWriteError> {
-    run_blocking(move || {
-        Ok(crate::vault::undo_store::person_write(
-            &root_path,
-            &relative_path,
-            || {
-                let noted = std::cell::Cell::new(None);
-                let done = remove_noting_conflict(
-                    &root_path.clone(),
-                    &relative_path.clone(),
-                    over.as_over(),
-                    || {},
-                    &noted,
-                );
-                checked(&noted, done)
-            },
-        ))
+    run_blocking(move || Ok(remove_as_person(&root_path, &relative_path, over.as_over())))
+        .await
+        .map_err(CheckedWriteError::Other)?
+}
+
+/// A person's own removal, which no agent's undo later puts back.
+pub(crate) fn remove_as_person(
+    root_path: &str,
+    relative_path: &str,
+    over: Over<'_>,
+) -> Result<(), CheckedWriteError> {
+    crate::vault::undo_store::person_write(root_path, relative_path, || {
+        let noted = std::cell::Cell::new(None);
+        let done = remove_noting_conflict(root_path, relative_path, over, || {}, &noted);
+        checked(&noted, done)
     })
-    .await
-    .map_err(CheckedWriteError::Other)?
 }
 
 #[expect(

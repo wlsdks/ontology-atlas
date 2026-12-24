@@ -381,7 +381,22 @@
     "seeEarlier": "查看原来的来源",
     "seeNamed": "查看 {name}",
     "rowChanged": "有改动",
-    "gone": "{name} 已不在 sources/ 中，已回到来源首页。"
+    "gone": "{name} 已不在 sources/ 中，已回到来源首页。",
+    "takeBack": "撤销",
+    "takeBackLast": "撤销刚添加的 {count, number} 个来源",
+    "takenBack": "已撤销添加的 {count, number} 个来源",
+    "takenBackExcept": "已撤销 {count, number} 个，保留了 {kept, number} 个",
+    "takenBackNone": "没有撤销，{count, number} 个来源保持原样",
+    "takeBackBusy": "正在添加其他来源，完成后请再撤销。",
+    "takeBackFailed": "未能撤销，文件保持原样。",
+    "kept": {
+      "changed": "添加后内容有改动",
+      "gone": "已不在添加的位置",
+      "originalGone": "原文件已不存在，这是唯一的一份",
+      "originalChanged": "原文件已更改，当时的内容只剩这一份",
+      "replaced": "是之前添加过、这次更新的文件",
+      "unremovable": "无法删除"
+    }
   },
   "wiki": {
     "listAria": "此文件夹中的 Wiki 页面",
@@ -657,7 +672,7 @@
         "heading": "标题：{title}",
         "sheetRow": "工作表 {sheet} · 第 {row} 行",
         "page": "第 {number} 页",
-        "unheaded": "无标题部分",
+        "unheaded": "开头部分",
         "anchor": "地址 {anchor}"
       }
     },
@@ -851,52 +866,66 @@
     "ask": "提个问题",
     "empty": "先就你的文档提问，再在对话中选择“保存到 Wiki”。保存的问题会显示在这里。",
     "provenance": "来源核对只说明文件是否变化，不能证明答案正确，也不能证明智能体读的是哪个版本的来源。",
-    "state": {
-      "changed": "所引用的来源已变更",
-      "missing": "所引用的来源缺失",
-      "new-sources": "有新来源需要复核",
-      "rewritten": "所引用的来源已变更，此答案已根据该版本重写",
-      "unmeasured": "无法判断保存后资料是否有变化",
-      "unchanged": "自上次来源核对以来没有变化"
-    },
     "alternatives": "{count, number} 个备选修订",
     "historyProblem": "修订历史需要复核",
     "evidence": "回答依据与较早的回答",
-    "refresh": "让智能体重写这个答案",
+    "refresh": "让智能体重写回答",
     "back": "返回问题",
-    "refreshUnavailable": "刷新需要在桌面应用中连接编码智能体。你仍可在这里阅读答案、来源和以前的版本。",
-    "phase": {
-      "preparing": "正在检查依据…",
-      "running": "正在准备新答案…",
-      "saving": "正在保存修订…"
-    },
-    "compareTitle": "对比更新后的答案",
-    "compareHint": "请检查来源、人工备注和未解决的问题。保存会创建新草稿，并保留上一页。",
-    "before": "之前保存的答案",
-    "after": "提议的新草稿",
-    "rawText": "阅读原始 Markdown",
-    "sourceDelta": "新增 {added} 份引用的来源 · 移除 {removed} 份",
-    "sameSources": "草稿引用的来源相同。",
-    "removedLines": "{count, number} 行旧内容被删除或改写",
-    "closeCompare": "继续阅读",
-    "saveDraft": "保存为新草稿",
-    "reviewDraft": "复核更新后的答案",
-    "saved": "新答案草稿已保存。上一版本已保留。",
-    "savedNeedsReview": "草稿已保存，但其对比输入需要再次检查。两个版本都已保留。",
-    "refreshHint": "向已连接的编码智能体及其服务商请求草稿。智能体沿用现有的文件夹权限。在 Atlas 中对比后点击“保存为新草稿”，即可保存新答案。",
+    "savedNeedsReview": "已换成新回答，但期间资料又有变化。之前的回答也还在。",
     "refreshBlockedHistory": "修订历史需要复核。指向早期版本的链接无效，因此无法请求刷新。请修正文件顶部 frontmatter 中的 answer_thread，再重新打开此答案。",
-    "refreshFailed": "无法请求刷新草稿。请稍后重试。",
-    "replaced": "这是较早的回答，已被新的回答取代。",
+    "refreshFailed": "未能请智能体重写回答。",
+    "replaced": "这是之前的回答",
     "currentSays": "现在的回答：{answer}",
     "openCurrent": "查看现在的回答",
     "earlier": "{count, number} 个较早的回答",
     "historyMissing": "文件夹中没有被此回答取代的旧回答。此回答仍可使用。",
     "historyBroken": "与旧回答的关联有误。请检查文件顶部 frontmatter 中的 answer_previous。",
-    "paths": {
-      "changed": "已变更的来源",
-      "missing": "缺失的来源",
-      "added": "需复核的新来源",
-      "rewritten": "重写自"
+    "band": {
+      "asks": {
+        "arrived": "写下这条回答后，有新资料进来",
+        "changed": "写下这条回答后，资料有了变化",
+        "missing": "这条回答引用的资料不在文件夹里",
+        "pages": "这条回答链接的 Wiki 页面已重写",
+        "mixed": "写下这条回答后，资料已不同"
+      },
+      "names": "{names} 等另外 {count, number} 个",
+      "writing": {
+        "arrived": "正在阅读新资料并重写回答",
+        "other": "正在阅读资料并重写回答"
+      },
+      "writingLine": "已用 {elapsed}。之前的回答保持不变",
+      "stop": "停止",
+      "busy": "智能体完成手头的工作后即可点击",
+      "rewrote": {
+        "arrived": "读过新资料 <strong>{name}</strong> 后重写了回答",
+        "changed": "读过有变化的资料 <strong>{name}</strong> 后重写了回答",
+        "other": "读过资料后重写了回答"
+      },
+      "same": "读过资料后，回答没有变化",
+      "sameNew": "读过新资料后，回答没有变化",
+      "sameLine": "第一句相同，只重写了下面的内容。",
+      "before": "之前的回答",
+      "after": "新回答",
+      "use": "换成新回答",
+      "keep": "保留之前的回答",
+      "seeBefore": "查看之前的完整回答",
+      "useNote": "新回答会保存在此文件夹的 wiki/answers 中。之前的回答也会保留，可以恢复。",
+      "waitsLine": "新回答：{answer}",
+      "waitsSame": "第一句与新回答相同",
+      "seeNew": "查看新回答",
+      "failed": "未能重写回答",
+      "failedLine": "{reason} 之前的回答保持不变。",
+      "retry": "重试",
+      "lost": "与 {agent} 的连接已断开。",
+      "unreached": "无法连接 {agent}。",
+      "stopped": "已停止",
+      "stoppedLine": "之前的回答保持不变。",
+      "again": "让它重写",
+      "unsaved": "尚未保存的新回答",
+      "justNow": "刚刚",
+      "arrived": "新回答已到",
+      "used": "已换成新回答。之前的回答也还在。",
+      "putBack": "已恢复之前的回答。新回答仍在这里，尚未保存。"
     }
   },
   "workspace": {
@@ -1065,26 +1094,78 @@
   },
   "progress": {
     "aria": "来源 Wiki 页面进度",
-    "percent": "{percent, number}%",
-    "underOne": "不到 1%",
     "first": "还没有来源有 Wiki 页面",
     "noneCurrent": "还没有来源有最新的 Wiki 页面",
     "today": "今天 +{count, number}",
     "chartAria": "有 Wiki 页面的来源数量，按各页面记录的日期",
     "chartTitle": "自 {date} 起有 Wiki 页面的来源数",
-    "point": "{date}：当前 {total, number} 份来源中的 {count, number} 份（{percent, number}%）",
+    "point": "{date}：当前 {total, number} 份来源中的 {count, number} 份",
     "dateBasis": "每个点使用其 Wiki 页面记录的日期。",
     "undated": "{count, number} 份没有日期",
     "continue": "{count, plural, =1 {用 1 份来源写 Wiki 页面} other {为接下来的 # 份生成 Wiki 页面}}",
-    "writing": "正在写入 Wiki 页面…",
     "batchRest": "此外还有 {count, number} 份。",
     "writer": "由 <name>{agent}</name> 撰写",
     "writerAnyAgent": "由你连接的编码代理撰写",
     "batchReturned": "上次请求中有 {count, number} 份来源仍没有 Wiki 页面，已移到列表末尾。",
     "allDone": "没有待写的 Wiki 页面了",
-    "coveredBehind": "{total, number} 份来源中 {compiled, number} 份的 Wiki 页面与当前内容一致，{behind, number} 份在写成页面后有改动",
-    "reading": "正在阅读 {count, number} 份来源并撰写 Wiki 页面",
-    "writing": "{count, number} 份来源中已写好 {written, number} 份的 Wiki 页面"
+    "coveredBehind": "{total, number} 份来源中 {compiled, number} 份的 Wiki 页面与当前内容一致，{behind, number} 份在写成页面后有改动"
+  },
+  "writing": {
+    "aria": "正在写 Wiki 页面",
+    "starting": {
+      "title": "用 {count, number} 份资料写 Wiki 页面",
+      "line": "正在启动智能体。已用 {time}"
+    },
+    "reading": {
+      "title": "正在阅读 {count, number} 份资料",
+      "line": "已用 {time}。全部读完后开始写页面。"
+    },
+    "pages": {
+      "title": "{total, number} 个页面中已写好 {written, number} 个",
+      "line": "已用 {time}。即使停止，写好的页面也会保留。",
+      "lineBeside": "已用 {time}。",
+      "stray": "已用 {time}。正在写的页面：{path}"
+    },
+    "done": {
+      "title": "{count, number} 个 Wiki 页面已全部写好",
+      "line": "这些是智能体写的草稿，请边读边核对。"
+    },
+    "some": {
+      "title": "{count, plural, =0 {没有写出 Wiki 页面} other {已写好 # 个 Wiki 页面}}",
+      "line": "还有 {count, number} 份资料没有页面。写好的页面是草稿，请边读边核对。",
+      "none": "智能体没有写页面就结束了。原因在对话里。"
+    },
+    "covered": {
+      "title": "没有需要新写的页面",
+      "line": "Wiki 中已有这些内容，因此现有页面现在也引用了这些资料。"
+    },
+    "stopped": "{count, plural, =0 {在写第一个页面之前停止} other {写好 # 个页面后停止}}",
+    "failed": "{count, plural, =0 {在写第一个页面之前中断} other {写好 # 个页面后中断}}",
+    "kept": "写好的页面保持不变。",
+    "keptNone": "文件夹中没有写入页面。",
+    "cut": "未写完的页面没有保存。",
+    "unfinished": "{agent} 没能完成工作。",
+    "join": "",
+    "stop": "停止",
+    "ask": "提问",
+    "resume": "{written, plural, =0 {用 {count, number} 份资料重新写} other {继续写剩下的 {count, number} 个}}",
+    "more": "还有 {count, number} 份资料在等待",
+    "asking": {
+      "title": "正在等待你的许可",
+      "reading": "读资料时有一个请求。回答后继续。",
+      "writing": "已写 {written, number} / {total, number} 个页面。回答后继续。",
+      "open": "查看请求"
+    },
+    "row": {
+      "waiting": "等待中",
+      "reading": "正在读",
+      "read": "已读",
+      "writing": "正在写",
+      "asking": "等待你的许可",
+      "unwritten": "还没写",
+      "covered": "Wiki 中已有这些内容",
+      "writtenInto": "已一并写入「<page></page>」"
+    }
   },
   "sourcesHome": {
     "aria": "按文件夹或文件类型分组的来源，以及有 Wiki 页面的来源数",
@@ -1109,11 +1190,9 @@
       "undated": "无日期"
     },
     "rowAria": "{name}：{total, number} 份来源，{withPage, number} 份有 Wiki 页面，{waiting, number} 份待写页面。按下后在表格旁列出。",
-    "writing": "正在为这里的一份来源写 Wiki 页面",
     "panel": {
       "nextTitle": "撰写 Wiki 页面的顺序",
       "lead": "按下“{action}”后，代理会从上往下读取下面的来源并写 Wiki 页面。",
-      "leadRunning": "还有 {count, number} 份来源未写。智能体从上往下撰写，写完的来源会从列表中移除。",
       "privacy": "Atlas 不会把你的来源发送到任何地方，只有交给智能体的工作会经过该智能体的服务。",
       "waitingTitle": "此处待写页面的来源",
       "nextEmpty": "这里没有待写的 Wiki 页面了。",
@@ -1127,7 +1206,6 @@
       "order": "按每个 Wiki 页面记录的日期",
       "from": "{more, plural, =0 {来自 {source}} other {来自 {source} 及另外 # 份}}",
       "empty": "还没有记录日期的 Wiki 页面。",
-      "none": "写好 Wiki 页面后，它会和来源一起显示在这里。Wiki 页面是总结来源的 Markdown 文件，每条事实都注明了它在来源中的位置。",
       "steps": {
         "press": "按下“{action}”。",
         "connectThenPress": "先连接编码代理，再按下“{action}”。",

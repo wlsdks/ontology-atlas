@@ -6,10 +6,9 @@ use crate::library::import_destination::SOURCES_DIR;
 use crate::library::source_import::import_source_files;
 #[cfg(unix)]
 use crate::library::source_import::{ImportControl, import_sources};
-#[cfg(unix)]
 use crate::library::source_offer::{SourceOffer, remember_source_offer};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[test]
 fn the_same_offered_file_ticked_twice_reports_one_add_and_one_duplicate() {
@@ -24,7 +23,8 @@ fn the_same_offered_file_ticked_twice_reports_one_add_and_one_duplicate() {
     fs::write(&picked, b"%PDF-1.7 once\n").unwrap();
 
     let offered = offer_as_picked(&picked);
-    let results = import_source_files(root_path, vec![offered.clone(), offered]).unwrap();
+    let results =
+        import_source_files(root_path, vec![offered.clone(), offered], "import".into()).unwrap();
     assert_eq!(results[0].status, "added");
     assert_eq!(results[1].status, "duplicate");
     assert_eq!(
@@ -47,7 +47,7 @@ fn an_offered_file_that_has_since_gone_missing_says_so() {
 
     let offered = offer_as_picked(&picked);
     fs::remove_file(&picked).unwrap();
-    let results = import_source_files(root_path, vec![offered]).unwrap();
+    let results = import_source_files(root_path, vec![offered], "import".into()).unwrap();
     assert_eq!(results[0].status, "failed");
     assert_eq!(results[0].reason.as_deref(), Some("source-missing"));
 }
@@ -78,8 +78,12 @@ fn exhausted_source_names_preserve_originals_and_the_last_free_slot_still_works(
         let picked = fixture.join("source.txt");
         fs::write(&picked, b"new selected original").unwrap();
         let offered = offer_as_picked(&picked);
-        let outcome =
-            import_source_files(vault.to_string_lossy().into_owned(), vec![offered]).unwrap();
+        let outcome = import_source_files(
+            vault.to_string_lossy().into_owned(),
+            vec![offered],
+            "import".into(),
+        )
+        .unwrap();
         for index in 1..=occupied {
             let name = if index == 1 {
                 "source.txt".to_string()
@@ -219,4 +223,30 @@ fn a_copy_is_answered_by_the_name_the_listing_gives_it() {
     for copy in [&added[0], &renamed[0]] {
         assert!(named.contains(&copy.relative_path.as_deref().unwrap()));
     }
+}
+
+/// A name on disk is the composed one, folder and file, whatever the file it came from was named:
+/// an agent that lists the folder and a page that names the file then spell it alike.
+#[test]
+fn a_copy_is_stored_under_a_composed_name() {
+    let (root, vault) = fixture_with_vault("composed-copy");
+    let picked = root.join(format!("{DECOMPOSED}.docx"));
+    plant_file(&picked, 80);
+    let key = offer_as_picked(&picked);
+    let below = format!("{DECOMPOSED}/{DECOMPOSED}.docx");
+    let offer = SourceOffer::of_file(picked, below).unwrap();
+    remember_source_offer(key.clone(), offer);
+    assert_eq!(import_offered(&vault, &[key])[0].status, "added");
+    let names_in = |folder: &Path| -> Vec<String> {
+        fs::read_dir(folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect()
+    };
+    let sources = Path::new(&vault).join("sources");
+    assert_eq!(names_in(&sources), [COMPOSED]);
+    assert_eq!(
+        names_in(&sources.join(COMPOSED)),
+        [format!("{COMPOSED}.docx")]
+    );
 }

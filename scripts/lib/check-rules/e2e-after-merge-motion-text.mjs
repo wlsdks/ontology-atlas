@@ -4,7 +4,7 @@ export const rules = [
     command: 'pnpm exec playwright test tests/e2e/gray-area/text-scale.spec.ts',
     reason: 'the gray-area inspector at larger text sizes changed',
     matches: [
-      /^src\/features\/gray-area\/ui\/GrayAreaInspector\.tsx$/,
+      /^src\/features\/gray-area\/ui\/(?:(?:finding|ask)\/[^/]+|GrayAreaInspector)\.tsx$/,
     ],
   },
   {

@@ -12,7 +12,7 @@ use serde::Serialize;
 #[cfg(feature = "typescript")]
 use ts_rs::TS;
 use vault_document::Document;
-use wiki_pages::{FolderPage, PageFacts, Problem, is_advisory_code, judge_folder, recorded_path};
+use wiki_pages::{FolderPage, PageFacts, Problem, is_advisory_code, judge_folder};
 
 use super::pages::{LibraryPage, concept_index, is_answer};
 
@@ -142,6 +142,12 @@ impl PageChecks {
         read
     }
 
+    /// The pages the last text read of a page links; none before it is read.
+    pub fn links_of(&self, slug: &str) -> impl Iterator<Item = &str> {
+        let read = self.read.get(slug).into_iter();
+        read.flat_map(|read| read.facts.links.iter().map(|(target, _)| target.as_str()))
+    }
+
     /// Where the pages read so far cite `source`: each anchor with the pages that name it, pages in
     /// the folder's order. O(cited paths of the pages read + citations of `source`).
     pub fn cited_places(&self, pages: &[Arc<LibraryPage>], source: &str) -> Vec<CitedPlace> {
@@ -151,17 +157,11 @@ impl PageChecks {
             let Some(read) = self.read.get(&page.slug) else {
                 continue;
             };
-            // Two spellings of one path may both name it, and each lists its own anchors.
-            let of_source = read
-                .facts
-                .cited
-                .iter()
-                .filter(|cited| recorded_path(&cited.path) == source);
-            let anchors: Vec<&str> = of_source
-                .flat_map(|cited| &cited.anchors)
-                .map(String::as_str)
-                .collect();
-            for anchor in anchors {
+            let mut cited = read.facts.cited.iter();
+            let Some(of_source) = cited.find(|cited| cited.path == source) else {
+                continue;
+            };
+            for anchor in of_source.anchors.iter().map(String::as_str) {
                 let index = *at.entry(anchor).or_insert_with(|| {
                     places.push(CitedPlace {
                         anchor: anchor.to_string(),

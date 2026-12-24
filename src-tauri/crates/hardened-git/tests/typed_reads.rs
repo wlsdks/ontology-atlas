@@ -162,6 +162,23 @@ fn every_read_answers_what_git_says_about_a_repository() {
     );
 }
 
+#[test]
+fn one_object_that_is_not_here_is_enough_to_miss_some() {
+    let base = TempDir::new("typed-has-all");
+    let repo = new_repository(&base, "repo");
+    commit_note(&repo);
+    let reader = repository(&repo);
+    let head = reader.head().expect("a head").expect("a commit");
+    let missing = CommitId::new(&"1".repeat(head.as_str().len())).expect("an id");
+    assert!(reader.has_all(&[]).expect("none"));
+    assert!(
+        reader
+            .has_all(&[head.clone(), head.clone()])
+            .expect("there")
+    );
+    assert!(!reader.has_all(&[head, missing]).expect("one is not"));
+}
+
 /// Git for Windows prints the top of a repository as `C:/Users/me/repo`, with forward slashes
 /// and a line feed alone, because it writes standard output in binary mode (`mingw_startup` in
 /// git's `compat/mingw.c`). The top is kept as printed: no carriage return and no `\\?\` prefix on

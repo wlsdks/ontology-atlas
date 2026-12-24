@@ -138,8 +138,8 @@ export function useVaultDocWrites(
   }, [stateRef, openFolderHandle, heldIdentity]);
   /** Waits until the screen shows the folder after the write: a revision past `before`. */
   const reloadIfOpen = useCallback(
-    async ({ handle, before }: { handle: FileSystemDirectoryHandle | null; before: OpenVaultIdentity | null }) => {
-      if (handle && stateRef.current.handle === handle) await load(handle, { before });
+    async ({ handle, before, isWrittenHere }: { handle: FileSystemDirectoryHandle | null; before: OpenVaultIdentity | null; isWrittenHere?: boolean }) => {
+      if (handle && stateRef.current.handle === handle) await load(handle, { before, isWrittenHere });
     },
     [stateRef, load],
   );
@@ -300,7 +300,7 @@ export function useVaultDocWrites(
         return withoutByteOrderMark(written);
       });
       markSelfWrite(slug);
-      await reloadIfOpen(live);
+      await reloadIfOpen({ ...live, isWrittenHere: true });
       return text;
     },
     [openState, reloadIfOpen, requireWritePermission, markSelfWrite, readSeen, identified, writingOver],

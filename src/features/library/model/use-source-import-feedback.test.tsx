@@ -5,7 +5,7 @@ import { useSourceImportFeedback } from './use-source-import-feedback';
 import type { AddSourcesOutcome } from '../lib/sources/add-sources';
 
 const result = (status: 'added' | 'duplicate' | 'failed'): AddSourcesOutcome => ({
-  cancelled: false,
+  importId: null, cancelled: false,
   results: [{ pickedName: 'file.txt', status, relativePath: status === 'failed' ? null : 'sources/file.txt', sha256: 'hash', size: 3, reason: status === 'failed' ? 'Write refused' : null }],
 });
 afterEach(() => vi.useRealTimers());
@@ -23,14 +23,14 @@ describe('source import feedback authority', () => {
   });
   it('never treats cancelled picks or duplicate-only results as new imported files', () => {
     const hook = renderHook(() => useSourceImportFeedback('folder'));
-    for (const outcome of [{ cancelled: true, results: [] }, result('duplicate')]) {
+    for (const outcome of [{ importId: null, cancelled: true, results: [] }, result('duplicate')]) {
       act(() => { const operation = hook.result.current.begin(); operation.importing(); operation.finish(outcome); });
       expect(hook.result.current.state).toBe('idle');
     }
   });
   it('marks partial failures as failure even when another file landed', () => {
     const hook = renderHook(() => useSourceImportFeedback('folder'));
-    act(() => hook.result.current.begin().finish({ cancelled: false, results: [...result('added').results, ...result('failed').results] }));
+    act(() => hook.result.current.begin().finish({ importId: null, cancelled: false, results: [...result('added').results, ...result('failed').results] }));
     expect(hook.result.current.state).toBe('failed');
   });
   it('drops late feedback across folder changes including a round trip', () => {

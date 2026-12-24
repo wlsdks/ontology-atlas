@@ -26,7 +26,7 @@ describe('a Compile door sends exactly the sources it names', () => {
   const FILES = { 'project.md': PROJECT, ...Object.fromEntries(NAMED.map((path, index) => [path, `# Document ${index + 1}\n\nBody ${index + 1}.\n`])) };
 
   it("sends the band's next ten, and the vault log records those ten once the turn completes", async () => {
-    const page = await openLibrary({ files: FILES });
+    const page = await openLibrary({ width: 1440, files: FILES });
     const band = await screen.findByTestId('library-progress');
     const next = within(band).getByTestId('library-progress-continue');
     expect(next).toHaveTextContent('Write wiki pages for the next 10');
@@ -35,7 +35,10 @@ describe('a Compile door sends exactly the sources it names', () => {
     await prompted(page.bridge);
     for (const path of NAMED.slice(0, 10)) expect(promptText(page), path).toContain(path);
     for (const path of NAMED.slice(10)) expect(promptText(page), path).not.toContain(path);
-    await waitFor(() => expect(within(screen.getByTestId('library-source-list')).getAllByTestId('library-source-running-running')).toHaveLength(10));
+    // One list, a row for each of the ten; the index beside it repeats none of their states.
+    await waitFor(() => expect(screen.getAllByTestId('library-writing-row').map((row) => row.dataset.path)).toEqual(NAMED.slice(0, 10)));
+    expect(screen.getByTestId('library-writing-more')).toHaveTextContent('6 more sources are waiting');
+    expect(within(screen.getByTestId('library-source-list')).queryAllByTestId(/^library-source-(running|no-page)/)).toEqual([]);
 
     page.bridge.agent.read();
     page.bridge.agent.wait();
@@ -50,6 +53,19 @@ describe('a Compile door sends exactly the sources it names', () => {
     const log = page.bridge.text('wiki/_log.md')!;
     for (const path of NAMED.slice(0, 10)) expect(log, path).toContain(path);
     for (const path of NAMED.slice(10)) expect(log, path).not.toContain(path);
+  });
+
+  it('keeps the conversation shut where it would cover the list, and opens it for a permission', async () => {
+    const page = await openLibrary({ width: 1040, files: FILES });
+    press(await screen.findByTestId('library-progress-continue'));
+    await prompted(page.bridge);
+    const dock = () => screen.getByTestId('library-agent-dock-frame').dataset.dockState;
+    expect(dock()).toBe('put-away');
+    await waitFor(() => expect(screen.getByTestId('library-writing-stop')).toBeEnabled());
+    page.bridge.agent.read();
+    page.bridge.agent.wait();
+    await screen.findByTestId('acp-permission-card');
+    await waitFor(() => expect(dock()).toBe('open'));
   });
 
   it("sends a source's own Write wiki page with that source alone", async () => {

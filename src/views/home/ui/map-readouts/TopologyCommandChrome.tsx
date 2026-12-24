@@ -51,7 +51,7 @@ import { TopologyPathChip } from "./TopologyPathChip";
 import { TopologyRealmChip } from "./TopologyRealmChip";
 import { TopologyTrailChip, type TrailOpener } from "./TopologyTrailChip";
 import { TopologyWorkaroundsChip, useKeptWorkaroundsChip } from "./TopologyWorkaroundsChip";
-import { useToolbarFold } from "./use-toolbar-fold";
+import { SET_CHIP_FOLD_CLASS, useToolbarFold } from "./use-toolbar-fold";
 import type { WorkaroundsLensWiring } from "../../model/workarounds/use-workarounds-lens";
 
 /** The View menu lists this many saved concept sets; the rest wait behind Manage. */
@@ -186,7 +186,8 @@ export function TopologyCommandChrome({
   const focusConceptSet = (id: string, memberSlugs: ReadonlySet<string>) => {
     armMapLayoutMorph();
     writeMapView("flat");
-    setActiveConstellation({ id, memberSlugs });
+    const name = conceptSetStore.constellations.find((set) => set.folder.id === id)?.folder.name ?? null;
+    setActiveConstellation({ id, name, memberSlugs });
     setSelectedEdge(null);
     setSelectedRelationActive(false);
     setRouteState((current) => ({
@@ -387,6 +388,7 @@ export function TopologyCommandChrome({
             conceptSetChip={(
               <>
               <SavedConstellationsControl
+                className={SET_CHIP_FOLD_CLASS}
                 handle={vault.status === 'loaded' ? vault.handle : null}
                 store={conceptSetStore}
                 listOpen={conceptSetListOpen}
@@ -413,7 +415,16 @@ export function TopologyCommandChrome({
                   openVaultAgent();
                 } : undefined}
               />
-              {routedConstellation && grayAreaAction ? <ChromeChip className="pointer-events-auto" onClick={grayAreaAction.onOpen} icon={<ScanSearch size={14}/>} data-testid="gray-area-set-entry">{grayAreaAction.label}</ChromeChip> : null}
+              {routedConstellation && grayAreaAction ? (
+                <ChromeChip
+                  className="pointer-events-auto shrink-0 whitespace-nowrap group-data-[toolbar-folded~=set-check-word]/map-toolbar:[&>[data-chip-label]]:hidden"
+                  onClick={grayAreaAction.onOpen}
+                  icon={<ScanSearch size={14}/>}
+                  aria-label={grayAreaAction.label}
+                  title={grayAreaAction.label}
+                  data-testid="gray-area-set-entry"
+                >{grayAreaAction.label}</ChromeChip>
+              ) : null}
               </>
             )}
             // Below `md` expanded INDEX is a full-bleed sheet, so the top chrome column is demoted

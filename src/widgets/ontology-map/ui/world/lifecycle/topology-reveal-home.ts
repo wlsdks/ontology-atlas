@@ -18,11 +18,10 @@ export function prepareRevealHome(
   tokens: OntologyMapTokens,
   origin: { x: number; y: number },
 ): RevealHomeResult {
-  const projectId = world.nodes.find((node) => node.kind === "project")?.id ?? null;
   const nodes = world.nodes.map((node) => ({
     ...node,
-    x: node.id === projectId ? node.x : origin.x,
-    y: node.id === projectId ? node.y : origin.y,
+    x: node.kind === "project" ? node.x : origin.x,
+    y: node.kind === "project" ? node.y : origin.y,
   }));
   const nextWorld: TopologyWorld = {
     ...world,

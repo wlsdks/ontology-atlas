@@ -28,12 +28,14 @@ export function distanceFromEnd(box: ScrollBox): number {
   return Math.max(0, box.scrollHeight - box.clientHeight - box.scrollTop);
 }
 
-export function afterScroll(state: FollowState, box: ScrollBox, grownPx = 0): FollowState {
+/** `grownPx`: how much longer the content, and `tallerPx` how much taller the box, became since the last look. */
+export function afterScroll(state: FollowState, box: ScrollBox, { grownPx = 0, tallerPx = 0 } = {}): FollowState {
   const top = box.scrollTop;
   const distance = distanceFromEnd(box);
-  if (top < state.lastTop - MOVE_EPSILON_PX) {
-    // Up never starts a follow; at the end it is a clamp, which keeps the state.
-    return { following: state.following && distance <= END_SLACK_PX, lastTop: top };
+  const risen = state.lastTop - top;
+  if (risen > MOVE_EPSILON_PX) {
+    // Up never starts a follow; at the end, or as far as the box got taller, it is a clamp, which keeps the state.
+    return { following: state.following && (distance <= END_SLACK_PX || risen <= tallerPx + MOVE_EPSILON_PX), lastTop: top };
   }
   // Only a move down resumes: a stop's own pending scroll event lands where the box already was.
   if (top > state.lastTop + MOVE_EPSILON_PX && distance <= RETURN_SLACK_PX + Math.max(0, grownPx)) {

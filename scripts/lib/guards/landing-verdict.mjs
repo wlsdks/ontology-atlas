@@ -5,9 +5,9 @@ import { startsOf } from './started-programs.mjs';
 import { landingTextRule } from './text-rules.mjs';
 
 const REASONS = {
-  merge: '`gh pr merge` does not wait for a merge already in flight, so two merges share one window and both pay another CI round. Run `pnpm pr:land <number>` instead: it takes the shared merge lock, waits for the merge ahead and the required checks, merges, deletes the branch and prunes.',
-  'update-branch': '`gh pr update-branch` by hand buys a CI round every time. `pnpm pr:land <number>` pours main into the branch itself, once, while the pull request is still a draft and a push costs nothing.',
-  create: "`gh pr create` without `--draft` fires CI immediately on a branch that is not yet what will be merged. Open it with `gh pr create --draft`, then `pnpm pr:land <number>`: that merges today's main in, runs the local lanes, and marks it ready, so the one CI run measures exactly the tree that lands.",
+  merge: '`gh pr merge` asks neither whether main is red nor whether the change still passes together with it. Run `pnpm pr:land <number>` instead: it waits for the pull request\'s own run, runs the tests it shares with main, merges, deletes the branch and prunes.',
+  'update-branch': '`gh pr update-branch` by hand buys a CI round every time. `pnpm pr:land <number>` merges a green branch behind main without one: it tests the trial merge here.',
+  create: "`gh pr create` without `--draft` fires CI immediately on a branch that is not yet what will be merged. Open it with `gh pr create --draft`, then `pnpm pr:land <number>`: that runs the quick checks here and marks it ready, so CI runs once.",
 };
 
 function broken({ args }) {

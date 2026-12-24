@@ -24,6 +24,7 @@ import {
 import { FirstRunStarterModule } from "@/features/first-run-starter";
 import { closedAncestorHolding } from "../lib/selection-path";
 import { useIndexRootWindow } from "../lib/use-index-root-window";
+import { useMadeRowInView, type MadeConcept } from "../lib/use-made-row-in-view";
 import {
   flattenVisibleRowIds,
   isRovingNavKey,
@@ -114,6 +115,8 @@ export interface TopologyIndexPanelProps {
   changedSlugs: ReadonlySet<string>;
   agentNotes?: ReadonlyMap<string, string>;
   selectedId: string | null;
+  /** The concept the person just made, whose row is brought into view once it is chosen. */
+  made?: MadeConcept | null;
   onSelect: (nodeId: string) => void;
   searchQuery?: string;
   onSearchQueryChange?: (query: string) => void;
@@ -186,6 +189,7 @@ export function TopologyIndexPanel({
   changedSlugs,
   agentNotes,
   selectedId,
+  made = null,
   onSelect,
   onCollapse,
   labels,
@@ -290,7 +294,7 @@ export function TopologyIndexPanel({
   // Roving tabindex over the visible rows (the same `isOpen` as the auto-expansion); arrow keys are
   // handled on the tree container.
   // A tabIndex=-1 row still accepts focus(); it becomes the entry point on the next render.
-  const [rootRange, rootListRef, focusRow, tabStopFor] = useIndexRootWindow(visibleRoots);
+  const [rootRange, rootListRef, focusRow, tabStopFor, showRow] = useIndexRootWindow(visibleRoots);
   const [activeRowId, setActiveRowId] = useState<string | null>(null);
   const orderedRowIds = useMemo(
     () => flattenVisibleRowIds(visibleRoots, isOpen),
@@ -309,6 +313,7 @@ export function TopologyIndexPanel({
   // A row that leaves the tree while it holds focus hands focus to the tree's entry row.
   const treeRef = useRef<HTMLDivElement | null>(null);
   const treeHeldFocusRef = useRef(false);
+  const madeRow = useMadeRowInView({ made, selectedId, rowId: selectionHolderId ?? selectedId, treeRef, showRow });
   useLayoutEffect(() => {
     const tree = treeRef.current;
     if (!tree || !treeHeldFocusRef.current || tree.contains(document.activeElement)) return;
@@ -542,6 +547,7 @@ export function TopologyIndexPanel({
         data-testid="topology-index-tree"
         data-answered-query={matches?.query}
         aria-busy={search.behind || treeResult === null}
+        {...madeRow}
         onKeyDown={handleTreeKeyDown}
         onFocusCapture={handleTreeFocus}
         onBlurCapture={(event) => {
@@ -550,8 +556,8 @@ export function TopologyIndexPanel({
           if (next && !event.currentTarget.contains(next)) treeHeldFocusRef.current = false;
         }}
         // min-h 24 keeps the tree from collapsing to 0 in a short window beside the first-run card.
-        // The bottom padding is the fade's own height, so the last row is never drawn faded.
-        className="min-h-24 shrink overflow-y-auto pb-3"
+        // The bottom padding is the fade's own height, so neither the last row nor one scrolled to is drawn faded.
+        className="min-h-24 shrink scroll-pb-3 overflow-y-auto pb-3"
         style={{
           maskImage: "linear-gradient(to bottom, black calc(100% - 12px), transparent)",
           WebkitMaskImage: "linear-gradient(to bottom, black calc(100% - 12px), transparent)",

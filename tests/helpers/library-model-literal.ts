@@ -35,7 +35,7 @@ export function libraryModel({ sources = [], wikiPages = [], ...over }: Partial<
     staleCount: byState.stale,
     partialCount: byState.partial,
     progress: {
-      total: sources.length, compiled: byState.compiled, blank, byState, percent: 0, underOnePercent: false, today: 0, undated: 0, unit: 'day', step: 1, series: [],
+      total: sources.length, compiled: byState.compiled, blank, byState, today: 0, undated: 0, unit: 'day', step: 1, series: [],
     },
     newestPage: null,
     newestWrittenUp: null,

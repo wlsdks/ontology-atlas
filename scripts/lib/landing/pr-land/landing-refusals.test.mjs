@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import { RECORDED_PR, readyPr } from './recorded-rollup.mjs';
 import { component, fakeWorld, called } from './fake-github.mjs';
-import { CONFLICT_INSTRUCTION, missingChangeRecord, refuseLanding } from './landing-refusals.mjs';
+import { CONFLICT_INSTRUCTION, missingChangeRecord, readProtection, refuseLanding } from './landing-refusals.mjs';
 import { createGithub } from './github-cli.mjs';
 import { runPrLand } from '../../../landing/pr-land.mjs';
 
@@ -13,15 +13,13 @@ describe('pr:land refusals', () => {
     assert.match(refuseLanding({ ...RECORDED_PR, state: 'CLOSED' }), /is closed, not open/);
     assert.match(refuseLanding({ ...RECORDED_PR, state: 'MERGED' }), /is merged, not open/);
     assert.match(refuseLanding({ ...RECORDED_PR, baseRefName: 'release' }), /targets release, not main/);
-    assert.match(refuseLanding({ ...RECORDED_PR, headRefName: 'train/20260926T101530Z-1' }), /is a landing train/);
   });
 
-  it('hands a conflict back to the author before queueing it', () => {
+  it('hands a conflict back to the author with the commands that resolve it', () => {
     const dirty = refuseLanding({ ...RECORDED_PR, mergeStateStatus: 'DIRTY' });
     assert.equal(dirty, CONFLICT_INSTRUCTION);
     assert.match(dirty, /git fetch origin && git merge origin\/main/);
     assert.match(dirty, /pnpm pr:land <number>/);
-    assert.match(dirty, /It was not queued/);
     assert.equal(refuseLanding({ ...RECORDED_PR, mergeable: 'CONFLICTING' }), CONFLICT_INSTRUCTION);
   });
 
@@ -68,14 +66,11 @@ describe('a feature lands with its change record', () => {
     assert.match(missingChangeRecord({ title: 'feat: a', body: null }, () => null), /could not be read/);
   });
 
-  it('refuses before queueing, and --plan reports the refusal', () => {
+  it('refuses before CI is asked for', () => {
     const world = fakeWorld({ prs: [component(61, { body: '' })] });
     assert.equal(runPrLand(['61'], world.io, () => world.deps), 1);
-    assert.deepEqual(called(world, 'addLabel'), []);
+    assert.deepEqual(called(world, 'markReady'), []);
     assert.ok(world.out.some((line) => line.startsWith('ERROR PR #61 is titled `feat:`')));
-    const plan = fakeWorld({ prs: [component(62, { body: '' })], readOnly: true });
-    runPrLand(['--plan', '62'], plan.io, () => plan.deps);
-    assert.ok(plan.out.some((line) => line.startsWith('PR #62: would be refused — is titled `feat:`')));
   });
 
   it('reads every page of changed files and survives an unreadable answer', () => {
@@ -84,5 +79,31 @@ describe('a feature lands with its change record', () => {
     assert.deepEqual(github.readChangedFiles(7), ['src/a.ts', 'docs/records/changes/x.md']);
     assert.ok(calls[0].includes('--paginate') && calls[0].includes('repos/owner/repo/pulls/7/files'));
     assert.equal(createGithub('owner/repo', () => undefined).readChangedFiles(7), null);
+  });
+});
+
+describe('the protection a landing reads', () => {
+  const fakeDeps = ({ contexts, failure = null }) => {
+    const errors = [];
+    return { errors, error: (line) => errors.push(line), gh: { readRequiredContexts: () => ({ contexts, failure }) } };
+  };
+
+  it('returns the required contexts when main declares some', () => {
+    assert.deepEqual(readProtection(fakeDeps({ contexts: ['Unit', 'MCP'] })), ['Unit', 'MCP']);
+  });
+
+  it('refuses to land without a gate when main declares none', () => {
+    const deps = fakeDeps({ contexts: [] });
+    assert.equal(readProtection(deps), null);
+    assert.deepEqual(deps.errors, ['main declares no required status checks; refusing to land without a gate']);
+  });
+
+  it('says a failed read tells nothing about the protection', () => {
+    const deps = fakeDeps({ contexts: null, failure: { reason: 'rate-limited', detail: 'quota gone' } });
+    assert.equal(readProtection(deps), null);
+    assert.deepEqual(deps.errors, [
+      "could not read main's required status checks: quota gone",
+      "this says nothing about main's protection; try again once the read works",
+    ]);
   });
 });

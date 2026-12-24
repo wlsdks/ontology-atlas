@@ -1,8 +1,8 @@
 import { STAGGER } from "@/shared/motion";
-import { pollAgain, type CancelDelay } from "@/shared/lib/scheduling/delays";
 
 import { NO_AGENT_MARKS, type AgentMarks, type AgentRing } from "../../model/ambient/agent-marks/agent-marks";
 import type { Box, Point } from "../../dial/dial-shapes";
+import { DROP, FrameClock } from "./frame-clock";
 import { along, MS, send, still, valueOf, type Tween } from "./tween";
 
 /** A ring that jumped more often than this could not be read, so a call that comes sooner is passed over for the newest. */
@@ -22,9 +22,6 @@ export const WAVE_PLACES = 24;
 const WIDENING_MAX = 3;
 /** Marks told longer ago than this are drawn at rest: nobody watched them arrive. */
 const STALE_NEWS_MS = 1_000;
-const SLOW_FRAME_MS = 33;
-/** What a slow machine gives up, one step at a time, for the rest of the turn. */
-const DROP = { widening: 1, burstFades: 2, wave: 3, glide: 4 } as const;
 
 export const RING_DOT_PX = 3;
 export const RING_GAP_PX = 3.5;
@@ -113,13 +110,6 @@ export class AgentMotion {
   private readonly mappedOf = new Map<string, { turnId: string; count: number }>();
   private started: number[] = [];
   private busy = false;
-  private dropped = 0;
-  private slowFrames = 0;
-  private drawnAt = Number.NaN;
-  private asked = false;
-  private moving = false;
-  private wakeAt = Number.POSITIVE_INFINITY;
-  private timer: CancelDelay | null = null;
   private still = true;
   private stepped = false;
   private reduced = false;
@@ -134,15 +124,15 @@ export class AgentMotion {
   room: { free: Box | null; chrome: readonly Box[] } = { free: null, chrome: [] };
   private onPainted: (() => void) | null = null;
 
-  private readonly requestFrame: () => void;
+  private readonly clock: FrameClock;
 
   constructor(requestFrame: () => void) {
-    this.requestFrame = requestFrame;
+    this.clock = new FrameClock(requestFrame);
   }
 
   /** Whether the map must be painted for the agents' sake: something was told, or a clock runs. */
   get wantsFrame(): boolean {
-    return this.asked || this.moving;
+    return this.clock.wantsFrame;
   }
 
   /** Tells `listener` after every painted frame, so what stands beside a ring moves with it. */
@@ -154,8 +144,7 @@ export class AgentMotion {
   /** Call after every painted frame, Flat's or not: a frame that drew no Flat map has nothing to keep it awake for. */
   endFrame(): void {
     if (!this.stepped) {
-      this.asked = false;
-      this.moving = false;
+      this.clock.sleep();
       this.spots.clear();
     }
     this.stepped = false;
@@ -163,7 +152,12 @@ export class AgentMotion {
   }
 
   get stepsDropped(): number {
-    return this.dropped;
+    return this.clock.dropped;
+  }
+
+  /** Whether an agent's last request changed `concept` itself. */
+  changed(concept: string): boolean {
+    return this.marks.changed.get(concept) === "itself";
   }
 
   /** Shows `marks` as they stand, with nothing arriving: the map was just opened, or its folder changed. */
@@ -181,23 +175,17 @@ export class AgentMotion {
     this.marks = NO_AGENT_MARKS;
     this.still = true;
     this.pending = { marks, at: 0 };
-    this.ask();
+    this.clock.ask();
   }
 
   /** The marks changed at `at`; the next frame starts their clocks from then, not from itself. */
   tell(marks: AgentMarks, at: number): void {
     this.pending = { marks, at };
-    this.ask();
+    this.clock.ask();
   }
 
   stop(): void {
-    this.timer?.();
-    this.timer = null;
-  }
-
-  private ask(): void {
-    this.asked = true;
-    this.requestFrame();
+    this.clock.stop();
   }
 
   /** Brings every clock to this frame. Call once per painted frame, before anything is read. */
@@ -208,10 +196,7 @@ export class AgentMotion {
     this.screenOf = scene.screenOf;
     this.room = { free: scene.free, chrome: scene.chrome };
     this.stepped = true;
-    this.watchPace(now);
-    this.asked = false;
-    this.moving = false;
-    this.wakeAt = Number.POSITIVE_INFINITY;
+    this.clock.begin(now);
     if (this.pending) {
       const { marks, at } = this.pending;
       this.pending = null;
@@ -220,39 +205,7 @@ export class AgentMotion {
     }
     this.stepRings(now, scene.reducedMotion);
     this.settle(now);
-    this.sleepUntilWake(now);
-  }
-
-  /** Two frames in a row this late, and the machine cannot keep up with all of it. */
-  private watchPace(now: number): void {
-    const late = this.moving && now - this.drawnAt > SLOW_FRAME_MS;
-    this.slowFrames = late ? this.slowFrames + 1 : 0;
-    if (this.slowFrames >= 2) {
-      this.dropped = Math.min(DROP.glide, this.dropped + 1);
-      this.slowFrames = 0;
-    }
-    this.drawnAt = now;
-  }
-
-  private sleepUntilWake(now: number): void {
-    this.stop();
-    if (this.moving || this.wakeAt === Number.POSITIVE_INFINITY) return;
-    this.timer = pollAgain(() => {
-      this.timer = null;
-      this.ask();
-    }, this.wakeAt - now);
-  }
-
-  /** Notes a clock that starts at `at` and runs `ms`, so the loop stays awake for it and no longer. */
-  private runTween(now: number, tween: Tween): void {
-    if (now < tween.at && tween.before) this.run(now, tween.before.at, tween.before.ms);
-    this.run(now, tween.at, tween.from === tween.to ? 0 : tween.ms);
-  }
-
-  private run(now: number, at: number, ms: number): void {
-    if (ms <= 0 ? now >= at : now >= at + ms) return;
-    if (now < at) this.wakeAt = Math.min(this.wakeAt, at);
-    else this.moving = true;
+    this.clock.end(now);
   }
 
   private inksOf(concept: string): PlaceInks {
@@ -275,7 +228,7 @@ export class AgentMotion {
       const isNew = inks.rim.to === 0;
       send(inks.rim, 1, at, ms(MS.settle));
       send(inks.core, reach === "itself" ? 1 : 0, at, ms(MS.settle));
-      if (isNew && !cut && this.dropped < DROP.widening) this.widening = [...this.widening, { concept, at }].slice(-WIDENING_MAX);
+      if (isNew && !cut && this.clock.dropped < DROP.widening) this.widening = [...this.widening, { concept, at }].slice(-WIDENING_MAX);
     }
     for (const [concept, inks] of this.inks) if (!marks.changed.has(concept)) {
       send(inks.rim, 0, at, ms(MS.settle), true);
@@ -289,8 +242,7 @@ export class AgentMotion {
     for (const run of marks.runs) {
       const known = this.mappedOf.get(run.agentId);
       if (known?.turnId !== run.turnId) {
-        this.dropped = 0;
-        this.slowFrames = 0;
+        this.clock.forgetPace();
       }
       const before = known?.turnId === run.turnId ? known.count : 0;
       this.mappedOf.set(run.agentId, { turnId: run.turnId, count: run.mapped });
@@ -351,10 +303,10 @@ export class AgentMotion {
         const here = ring && ring.goneAt === null;
         return call.concept === concept && !(here && ring.call.concept === concept) && (!here || scene.now - ring.tripAt >= TRIP_EVERY_MS);
       });
-      if (comes && !this.busy && this.dropped < DROP.glide) waits.set(concept, PLACE_LIGHTS_AFTER_MS);
+      if (comes && !this.busy && this.clock.dropped < DROP.glide) waits.set(concept, PLACE_LIGHTS_AFTER_MS);
       return waits;
     }
-    if (this.dropped >= DROP.wave) return waits;
+    if (this.clock.dropped >= DROP.wave) return waits;
     const ring = [...this.rings.values()].find((state) => state.goneAt === null);
     const from = scene.homeOf(ring?.call.concept ?? concepts[0]!);
     const distance = (concept: string) => {
@@ -378,7 +330,7 @@ export class AgentMotion {
       else {
         // The ring is still on its last trip's place; that call is no longer what the agent is on.
         ring.overAt ??= want.toldAt;
-        this.wakeAt = Math.min(this.wakeAt, ring.tripAt + TRIP_EVERY_MS);
+        this.clock.wake(ring.tripAt + TRIP_EVERY_MS);
       }
       this.weigh(this.rings.get(agentId)!, now, reducedMotion);
     }
@@ -400,7 +352,7 @@ export class AgentMotion {
     const from = ring.call.concept;
     // A call told while the ring could already go starts its trip then; one that waited its turn starts now.
     const at = toldAt - ring.tripAt >= TRIP_EVERY_MS && call.state !== "waiting" ? toldAt : now;
-    ring.glides = !reducedMotion && !this.busy && this.dropped < DROP.glide;
+    ring.glides = !reducedMotion && !this.busy && this.clock.dropped < DROP.glide;
     if (!ring.glides && !reducedMotion) this.swapped.push({ ring: { ...ring }, concept: from, at });
     ring.start = between ?? { concept: from };
     ring.call = call;
@@ -433,7 +385,7 @@ export class AgentMotion {
     const waiting = ring.call.state === "waiting" && ring.overAt === null;
     // A call over in an instant would leave the ring thin before it landed: it thins when its words go.
     const thinAt = ring.overAt === null ? null : Math.max(ring.overAt, ring.toldAt + TAG_KEPT_MS);
-    if (thinAt !== null && now < thinAt) this.wakeAt = Math.min(this.wakeAt, thinAt);
+    if (thinAt !== null && now < thinAt) this.clock.wake(thinAt);
     const thin = thinAt !== null && now >= thinAt;
     send(ring.waiting, waiting ? 1 : 0, now, ms(MS.base));
     // It thins faster than it lands: with the trip before it, one read stays within its paint budget.
@@ -446,7 +398,7 @@ export class AgentMotion {
     for (const [concept, inks] of this.inks) {
       let gone = true;
       for (const tween of [inks.read, inks.earlier, inks.core, inks.rim]) {
-        this.runTween(now, tween);
+        this.clock.runTween(now, tween);
         if (tween !== inks.earlier && (tween.to !== 0 || now < tween.at + tween.ms)) gone = false;
       }
       if (gone) this.inks.delete(concept);
@@ -454,11 +406,11 @@ export class AgentMotion {
     for (const [agentId, ring] of this.rings) {
       if (ring.goneAt !== null) {
         if (this.reduced || now >= ring.goneAt + MS.settle) this.rings.delete(agentId);
-        else this.moving = true;
+        else this.clock.keepMoving();
         continue;
       }
-      this.run(now, ring.tripAt, this.reduced ? 0 : ring.glides ? MS.slow + MS.base : ring.start ? MS.base : MS.settle);
-      for (const tween of [ring.px, ring.alpha, ring.waiting]) this.runTween(now, tween);
+      this.clock.run(now, ring.tripAt, this.reduced ? 0 : ring.glides ? MS.slow + MS.base : ring.start ? MS.base : MS.settle);
+      for (const tween of [ring.px, ring.alpha, ring.waiting]) this.clock.runTween(now, tween);
     }
     const stoodOn = new Set<string>();
     for (const ring of this.rings.values()) if (ring.goneAt === null) {
@@ -467,19 +419,19 @@ export class AgentMotion {
     }
     for (const [concept, tween] of this.outs) {
       send(tween, stoodOn.has(concept) ? 1 : 0, now, this.reduced ? 0 : MS.settle, !stoodOn.has(concept));
-      this.runTween(now, tween);
+      this.clock.runTween(now, tween);
       if (tween.to === 0 && now >= tween.at + tween.ms) this.outs.delete(concept);
     }
     this.settleBursts(now);
     this.widening = this.widening.filter(({ at }) => now < at + MS.expressive);
-    for (const { at } of this.widening) this.run(now, at, MS.expressive);
+    for (const { at } of this.widening) this.clock.run(now, at, MS.expressive);
     this.swapped = this.swapped.filter(({ at }) => now < at + MS.fast);
-    if (this.swapped.length > 0) this.moving = true;
+    if (this.swapped.length > 0) this.clock.keepMoving();
   }
 
   private settleBursts(now: number): void {
     const open = new Set(this.marks.bursts.flatMap((burst) => burst.places));
-    const fades = !this.reduced && this.dropped < DROP.burstFades;
+    const fades = !this.reduced && this.clock.dropped < DROP.burstFades;
     for (const concept of open) {
       let tween = this.bursts.get(concept);
       if (!tween) this.bursts.set(concept, (tween = still(0)));
@@ -488,7 +440,7 @@ export class AgentMotion {
     }
     for (const [concept, tween] of this.bursts) {
       if (!open.has(concept)) send(tween, 0, Math.max(now, tween.at + tween.ms), fades ? MS.settle : 0, true);
-      this.runTween(now, tween);
+      this.clock.runTween(now, tween);
       if (tween.to === 0 && now >= tween.at + tween.ms) this.bursts.delete(concept);
     }
   }

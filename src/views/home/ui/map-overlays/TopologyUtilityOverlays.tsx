@@ -3,7 +3,7 @@ import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import type { useTopologyAuthoring } from "../../model/authoring/use-topology-authoring";
 import type { useTopologyNavigationActions } from "../../model/use-topology-navigation-actions";
 import type { useTopologyPreferences } from "../../model/use-topology-preferences";
-import { MapLineKey } from "../map-readouts/TopologyScopeReadout";
+import { holdsSeveralProjects, MapLineKey } from "../map-readouts/TopologyScopeReadout";
 import type { useTopologyRouteControls } from "../../model/route-state/use-topology-route-controls";
 
 
@@ -15,6 +15,8 @@ const ShortcutSheet = lazy(() => import("@/widgets/shortcut-sheet").then((m) => 
 const DocsQuickDrawer = lazy(() => import("@/widgets/docs-quick-drawer").then((m) => ({ default: m.DocsQuickDrawer })));
 
 interface TopologyUtilityOverlaysProps {
+  /** Every concept of the folder, which decides the lines its map can draw. */
+  concepts: readonly { kind: string }[] | null | undefined;
   ontologySearchOpen: boolean;
   setOntologySearchOpen: React.Dispatch<React.SetStateAction<boolean>>;
   shortcutsOpen: boolean;
@@ -30,6 +32,7 @@ interface TopologyUtilityOverlaysProps {
 }
 
 export function TopologyUtilityOverlays({
+  concepts,
   ontologySearchOpen, setOntologySearchOpen, shortcutsOpen, setShortcutsOpen, docsDrawerOpen,
   setDocsDrawerOpen, topologyAuthoring, topologyNavigationActions, topologyRouteControls, topologyPreferences, onAskAgent,
 
@@ -60,7 +63,7 @@ export function TopologyUtilityOverlays({
         open={!createNodeOpen && shortcutsOpen}
         onClose={() => setShortcutsOpen(false)}
         returnFocusSelector={'[data-testid="topology-shortcuts-help-button"]'}
-        mapLines={topologyPreferences.hexBoard ? null : <MapLineKey view={topologyPreferences.neural ? "neural" : "flat"} />}
+        mapLines={topologyPreferences.hexBoard ? null : <MapLineKey view={topologyPreferences.neural ? "neural" : "flat"} projectLines={holdsSeveralProjects(concepts ?? [])} />}
       />
     </SilentSuspense>
     <SilentSuspense>
