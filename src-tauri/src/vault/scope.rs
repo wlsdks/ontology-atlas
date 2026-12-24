@@ -37,21 +37,15 @@ pub(crate) fn validate_vault_dir(vault_path: &str) -> Result<PathBuf, String> {
     if vault_path.trim().is_empty() {
         return Err(coded("vault-path-empty", ""));
     }
-    let path = PathBuf::from(vault_path);
-    if !may_look_at(&path) && !grants::is_vault_granted(&path) {
-        return Err(coded("vault-root-not-granted", ""));
-    }
-    let metadata = fs::metadata(&path).map_err(|_| coded("vault-path-missing", ""))?;
-    if !metadata.is_dir() {
-        return Err(coded("vault-path-not-a-folder", ""));
-    }
-    let canonical = crate::verbatim::canonicalize(&path)
-        .map_err(|err| coded("vault-path-unresolvable", err))?;
-    // Git runs in the vault's directory; only a root the user granted may be one.
-    if !grants::is_vault_granted(&canonical) {
-        return Err(coded("vault-root-not-granted", ""));
-    }
-    Ok(canonical)
+    granted_vault_folder(vault_path).map_err(|refused| match refused {
+        FolderRefused::Unread | FolderRefused::NotGranted => coded("vault-root-not-granted", ""),
+        // The person chose this folder, so the disk may be asked whether it is still there.
+        FolderRefused::Unresolved(_) if fs::metadata(vault_path).is_err() => {
+            coded("vault-path-missing", "")
+        }
+        FolderRefused::Unresolved(error) => coded("vault-path-unresolvable", error),
+        FolderRefused::NotAFolder => coded("vault-path-not-a-folder", ""),
+    })
 }
 
 /// [`canonical_root`], with each refusal told apart.
@@ -452,6 +446,29 @@ mod tests {
                 "{named}: {refused}"
             );
         }
+    }
+
+    #[test]
+    fn an_ungranted_path_gets_one_answer_and_a_deleted_vault_its_own() {
+        let base = crate::test_folder::TestFolder::canonical("one-answer");
+        let (vault, folder) = (base.join("vault"), base.join("folder"));
+        fs::create_dir(&vault).unwrap();
+        fs::create_dir(&folder).unwrap();
+        fs::write(base.join("file"), "x").unwrap();
+        fs::write(vault.join("file"), "x").unwrap();
+        let _scope = grants::EnforcedScope::granting(std::slice::from_ref(&vault));
+        let answer = |path: &Path| validate_vault_dir(&path.to_string_lossy()).unwrap_err();
+        for named in [folder, base.join("file"), base.join("missing")] {
+            assert_eq!(
+                answer(&named),
+                "vault-root-not-granted",
+                "{}",
+                named.display()
+            );
+        }
+        assert_eq!(answer(&vault.join("file")), "vault-path-not-a-folder");
+        fs::remove_dir_all(&vault).unwrap();
+        assert_eq!(answer(&vault), "vault-path-missing");
     }
 
     #[test]
