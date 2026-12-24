@@ -293,6 +293,31 @@ fn a_discard_answers_every_place_and_gives_back_the_committed_text() {
     assert_eq!(scratch.git(&["status", "--porcelain"]), "");
 }
 
+/// The newest commit that changed a document holds the text the document already has.
+#[test]
+fn a_restore_says_whether_the_text_became_another() {
+    let scratch = crate::git::test_support::Scratch::new("restore-same-text");
+    let file = scratch.work.join("orders.md");
+    scratch.commit("orders.md", "before\n");
+    let first = scratch.git(&["rev-parse", "HEAD"]);
+    scratch.commit("orders.md", "now\n");
+    let newest = scratch.git(&["rev-parse", "HEAD"]);
+    scratch.commit("beside.md", "another document\n");
+    let restored = |source: &str| {
+        let answer = git_restore_file(
+            scratch.vault(),
+            "orders.md".into(),
+            source.into(),
+            shown(&file),
+        );
+        serde_json::to_value(answer.unwrap()).unwrap()["restored"].clone()
+    };
+    assert_eq!(restored(&newest), false);
+    assert_eq!(scratch.git(&["status", "--porcelain"]), "");
+    assert_eq!(restored(&first), true);
+    assert_eq!(fs::read_to_string(&file).unwrap(), "before\n");
+}
+
 #[test]
 fn a_document_past_the_ceiling_sends_no_diff_at_all() {
     let short = cap_document_diff("a.md".into(), "+one\n+two\n".into(), false);

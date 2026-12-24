@@ -41,6 +41,11 @@ export function useGitRestore({
         const result = await gitRestoreFile(vaultPath, relativePath, source, over);
         const path = result?.path ?? relativePath;
         const discard = source === "HEAD";
+        if (!discard && result?.restored === false) {
+          setRestoreNotice(t("restoreSame", { path }));
+          await refresh();
+          return true;
+        }
         const done = discard ? t("discardDone", { path }) : t("restoreDone", { path });
         const rest =
           others > 0
