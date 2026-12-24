@@ -30,7 +30,8 @@ export const startedTask: StartedTask = {
   setUp: null,
   terminals: [{ id: 't1', kind: 'claude', isRunning: true, agent: { is: 'running' } }],
   canContinue: false,
-  holdsMessage: true,
+  holdsMessage: false,
+  conversationNotFound: false,
   unsent: null,
 };
 

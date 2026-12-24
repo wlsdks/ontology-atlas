@@ -118,9 +118,17 @@ export interface StartedTask {
   terminals: TaskTerminal[];
   /** Whether Continue would start an agent now. */
   canContinue: boolean;
-  /** Whether the first message is still held, to be sent if no conversation began yet. */
+  /** Whether Continue would send the first message: only while it is known that it never was. */
   holdsMessage: boolean;
-  /** The whole message of a failed start, to fill the box again; null in every other phase. */
+  /**
+   * Continue opened Claude Code without the first message, since that may have been sent, and Claude
+   * Code found no conversation to go on with here.
+   */
+  conversationNotFound: boolean;
+  /**
+   * The whole first message where Atlas sends it no more by itself: of a failed start, to fill the box
+   * again, and of a conversation that was not found and is not known to have begun. Else null.
+   */
   unsent: string | null;
 }
 
@@ -174,7 +182,7 @@ export interface StartedWorkLink {
    */
   start(box: string, request: StartRequest, size: TerminalSize): Promise<StartAnswer>;
   list(): Promise<Told<StartedTask[]>>;
-  /** Claude Code in a new terminal: its conversation, or the first message where none began. The terminal's id. */
+  /** Claude Code in a new terminal: its conversation, else a new one, with the first message only where `holdsMessage`. The terminal's id. */
   continueTask(task: string, size: TerminalSize): Promise<Told<string>>;
   /** The person's own shell in the task's folder. The terminal's id. */
   openTerminal(task: string, size: TerminalSize): Promise<Told<string>>;
