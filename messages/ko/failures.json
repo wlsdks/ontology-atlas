@@ -174,5 +174,16 @@
   "tools-wrote-nothing": "Atlas의 MCP 서버가 바꾼 것이 없다고 답해서, 아무것도 쓰지 않았어요. 에이전트에게 지도를 확인하고 다시 해 달라고 요청해 주세요.",
   "reveal-failed": "폴더에서 보여 주지 못했어요. 바뀐 것은 없어요. 옮겨졌거나 지워졌을 수 있으니 그대로 있는지 확인한 뒤 다시 시도해 주세요.",
   "write-refused": "저장하지 못했어요. 이 파일을 바꿀 권한이 없어요. 파일의 잠금이나 쓰기 권한을 푼 뒤 다시 저장해 주세요.",
-  "source-damaged-pdf": "이 파일은 PDF로 열리지 않아요. 깨졌거나 다 받지 못한 파일이에요."
+  "source-damaged-pdf": "이 파일은 PDF로 열리지 않아요. 깨졌거나 다 받지 못한 파일이에요.",
+  "repository-ungranted": "Atlas가 이 저장소 폴더에 더 이상 접근할 수 없어요. 폴더를 다시 선택한 뒤 시도해 주세요.",
+  "repository-ungranted-newer": "더 새로운 Atlas가 폴더 목록을 저장해서 이 버전은 읽지 못해요. 새 버전을 열거나, 폴더를 다시 선택하면 종료할 때까지 쓸 수 있어요.",
+  "repository-unreadable": "이 저장소를 읽지 못했어요. 폴더가 있는지, 그 안에서 git status가 되는지 확인한 뒤 다시 시도해 주세요.",
+  "no-base": "비교할 메인 브랜치를 찾지 못해서 아무것도 지우지 않았어요. 터미널에서 origin의 메인 브랜치를 가져온 뒤 다시 시도해 주세요.",
+  "cleanup-already-gone": "이미 없어서 지울 것이 없었어요. 다시 정리하면 남은 것을 볼 수 있어요.",
+  "cleanup-changed": "Atlas가 확인한 뒤 바뀌어서 남겨 뒀어요. 다시 정리하면 지금 상태를 볼 수 있어요.",
+  "cleanup-git-stopped": "Git이 이 단계를 거부해서 여기는 바뀌지 않았어요. 터미널에서 git worktree list로 지금 상태를 확인한 뒤 다시 시도해 주세요.",
+  "cleanup-unsupported": "이 시스템에서는 어떤 폴더가 쓰이는 중인지 알 수 없어서 Atlas가 워크트리를 정리하지 못해요. 터미널에서 git worktree remove로 지워 주세요.",
+  "cleanup-nothing-to-put-back": "이 정리에서 지운 기록을 Atlas가 더 이상 갖고 있지 않아요. 커밋은 메인 브랜치에 남아 있으니 터미널에서 브랜치를 다시 만들 수 있어요.",
+  "cleanup-branch-taken": "같은 이름의 다른 브랜치가 지금 있어서 되돌리지 않았어요. 새 브랜치 이름을 바꾼 뒤 다시 되돌려 주세요.",
+  "cleanup-folder-taken": "이 폴더가 있던 자리에 다른 것이 있어서 되돌리지 않았어요. 옮긴 뒤 다시 되돌려 주세요."
 }

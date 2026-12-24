@@ -35,7 +35,7 @@ The helpers below exist and are right. The rules of this file make them the only
 | A write names what it read: `Expectation` (a modified time or the text), and a mismatch is a `VaultConflict` | `atomic_write.rs:21,38,409,428` |
 | Temporary names in fixed shapes, each starting with a dot, and one recogniser the vault-open sweep removes debris by | VERIFIED `crates/confined-files/src/temporary_name.rs:1-14,30,62` |
 | An advisory exclusive lock for a file two programs append to | VERIFIED `crates/confined-files/src/plain_file.rs:89-101`; `src/llm_audit/log_file.rs:144`; `src/directory_handles.rs:299-300` |
-| A log of acts: a line before and a line after, trimmed past a size | VERIFIED `src/work_status/cleanup/act_log.rs:1-9` |
+| A log of acts: a line before and a line after, trimmed past a size | the act log, `crates/act-door`; Cleanup's own writer is gone |
 | The person's Markdown is not normalised: byte-order mark, CRLF and comments are kept; a file with one CRLF is written with CRLF | VERIFIED `crates/vault-document/src/document.rs:5,196-204` |
 
 What is not held (MEASURED at `7cfd84fb46`, production text of each file, lower bounds):
@@ -244,7 +244,7 @@ are written; these break the kind they belong to and change in the slice named:
 | `project-meaning.json`, `project-sources.json` | record | an added key is malformed, and `repair` of the bindings drops every project's binding (`project-source/src/source_bindings.rs:253-258`) | S25 |
 | the derived index | derived | another `user_version` discards and rebuilds, so two builds rebuild on every switch (`vault-index/src/lifecycle.rs:412-414`) | S25 |
 | `llm-audit.jsonl` | log | its reader counts the lines of another `v` and the screen says how many (S28d); its writer only appends, and a request's end is a line that names it (S28e) | met |
-| `workshop-cleanup.log` | log | today's act log has no format and no reader; the act log replaces it, and the first build with the act log reads the old file once into it as settled lines | S10 |
+| `workshop-cleanup.log` | log | an older Atlas wrote it and nothing ever read it; the act log replaces it, and the file stays on disk, untouched and unread | S10 |
 | `rounds-ledger.jsonl`, `map-check-result.json`, `agent-activity.json` | log, record, scratch | Rust reads them (S28f): the newer lines of the ledger are counted, a newer check or heartbeat answers `newer`, and a screen says so. The page writes them; a write or a removal over a newer check is refused | met; the writing moves with S19 and S10 |
 | `analyses/`, `library-collections.json`, `acp-work.jsonl` | record, record, log | Rust reads them (S28g): newer records and lines are counted, a newer set file answers `newer`, and a screen says so. The page writes them; a write over a newer set file, or one that leaves out a newer line, is refused | met; the writing moves with S19 and S10 |
 | `rounds.json`, `map-check-schedule.json` | record | written and parsed by the page, each with its own version rule, against "the page reads no note" (`connectors.json` was a third until S30) | S19 |

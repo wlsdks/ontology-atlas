@@ -738,10 +738,6 @@ pub fn run() {
             work_status::work_status_set_file_pulse,
             work_status::work_status_set_load,
             work_status::work_status_stop_server,
-            work_status::cleanup::work_status_cleanup_plan,
-            work_status::cleanup::work_status_cleanup_run,
-            work_status::cleanup::work_status_cleanup_put_back,
-            work_status::cleanup::work_status_cleanup_close,
         ]))
         .build(context)
         .expect("error while building ontology-atlas desktop app");

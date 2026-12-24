@@ -24,9 +24,14 @@ impl AskedRepository {
 
     /// The repository the page chose, or the one its open vault lives in; both are source grants.
     pub(super) fn granted(&self) -> Result<PathBuf, Unread> {
+        self.opened().map_err(Unread::from)
+    }
+
+    /// [`Self::granted`] for a caller that says a refusal in its own words.
+    pub(super) fn opened(&self) -> Result<PathBuf, SourceRefusal> {
         crate::vault::GrantedSource::named(&self.0)
             .map(crate::vault::GrantedSource::into_path)
-            .map_err(|refusal| SourceRefusal::of(refusal).into())
+            .map_err(SourceRefusal::of)
     }
 }
 

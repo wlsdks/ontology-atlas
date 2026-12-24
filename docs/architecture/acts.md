@@ -21,14 +21,14 @@ The catalogue and what is generated from it: [ai-extension.md](ai-extension.md).
 
 | Fault | Evidence |
 |---|---|
-| One act has the full shape; the others each have their own | Cleanup: a plan id from a press, a log line first, Put back (VERIFIED `work_status/cleanup.rs:1-6`, `:51`, `:53`). A fix's worktree has its own remover with its own checks (VERIFIED `workarounds/fix_worktree.rs:334-351`): no offer, no act log line, and force only when the person chose Discard |
+| One act has the full shape; the others each have their own | Cleanup, now through the door: an offer, a log line first, Put back. A fix's worktree has its own remover with its own checks (VERIFIED `workarounds/fix_worktree.rs:334-351`): no offer, no act log line, and force only when the person chose Discard |
 | A process is signalled by its id alone | until S05b; since then only a process key or an uncollected child is signalled (`src-tauri/crates/machine-calls/src/process_key.rs`); 61 sites signal or end a program (N11) |
 | Stopping a conversation checks only its session id | VERIFIED at `abd83933b4` `acp/session.rs:813-818,227-237` |
 | The page can send an agent any line, and Rust puts secrets into it | VERIFIED `acp/session.rs:798-810` (`acp_send(line: String)`, `resolve_secret_refs`) |
 | "Not sent" can be false | a send answers `write-timeout` after 45 s while the writer may still be writing that line: VERIFIED `acp/session.rs:24`, `:211-219`. The page is told it failed; the agent may get it; a retry sends it twice |
 | Three logs, three shapes | N12 |
 | Nothing says who may ask for what | no caller appears in any command's signature; app commands from the app's own page are not gated by Tauri's permission list (VERIFIED `src-tauri/capabilities/default.json:4`); the framework refuses them only from a remote origin that no capability names (VERIFIED `tauri-2.13.1/src/webview/mod.rs:2228-2236`) |
-| Three ways to choose a thread, for acts alone | `in_place` at `acp/session.rs:813`, the blocking pool at `workarounds.rs:80-91`, a spawned thread in `work_status/cleanup.rs`; N10 |
+| Three ways to choose a thread, for acts alone | `in_place` at `acp/session.rs:813`, the blocking pool at `workarounds.rs:80-91`, a spawned thread in Cleanup until it moved to the door; N10 |
 | A second caller needs a second copy | the API runner parses the tool server's two JSON files with its own parser: VERIFIED `vault_agent_tools.rs:38-39`, `:80-116` |
 
 What is already right: the tool server has one path for every tool call, with checks in a fixed
@@ -192,7 +192,7 @@ names a revision no owner raised and fails.
 - **After a crash** a line without an ending means one thing: Atlas has no record of how it ended.
   `Door::unended` lists such lines, and nothing is repeated.
 
-**Built by S10, slice B: from the page to the door.** Tests alone ask an act this way until Cleanup moves.
+**Built by S10, slice B: from the page to the door.** Cleanup and its Put back are asked this way.
 
 - **The app holds one door** (`src-tauri/src/app_shell/act_door.rs`), made before the window opens, with
   its log in app data. Without that folder every press is refused with `cannot-record`.
@@ -374,13 +374,13 @@ which answers one of three things:
 | cannot tell | anything else, including a program that is still running, and a "will do" of an act whose port starts a program but with no step line | unsettled, shown with what is there now |
 
 "Untouched" alone is not enough. A Git effect runs as a program the app started, with no group of its own (VERIFIED at `abd83933b4`
-`work_status/cleanup/act.rs:66-79,213`: `git worktree remove` runs through `.status()`, with no deadline), so it outlives a crashed app: the worktree can read "still there" while
+`work_status/cleanup/removal.rs`: `git worktree remove` runs through `.status()`, with no deadline), so it outlives a crashed app: the worktree can read "still there" while
 that program is still removing it. The log is never read to answer a fact about the world.
 [failure-modes.md](failure-modes.md), section 2.1, walks each point where the crash can fall, and
 test T21 holds it for every act.
 
 **Undo is another act.** An act names the act that undoes it, if any. That act has its own offer,
-log line and receipt, as Cleanup's Put back already has (`cleanup.rs:115-116`). An act with no undo
+log line and receipt, as Cleanup's Put back already has. An act with no undo
 says so on screen before the press: a signal and an answered request cannot be taken back.
 
 ## 5. Who may do what
@@ -628,7 +628,7 @@ learn "Atlas may have done this", which no source outside Atlas can say.
 | Today | Becomes | Slice |
 |---|---|---|
 | the handler list at `lib.rs:389-681` | the dispatcher in front of it; each domain lists its own operations; the old list shrinks to the shell commands (R1) | S04 onward |
-| `work_status/cleanup/` (plan, act, log) | the door's first act family; its plan id is the offer, its log the act log | S10 |
+| `work_status/cleanup/` (plan, removal, put_back) | the door's first act family; its plan id is the offer, its log the act log | S10 |
 | `machine-calls`'s `ProcessKey::signal` | `machine-calls::signal`, which takes the door's proof of the process key; the bare-id function is gone since S05b | S03, S11 |
 | stop a dev server (built with a log and a lock of its own) | the act `server_stop` | S11 |
 | `workarounds/fix_worktree.rs` removal, by Discard and by Remove | the act `fix_worktree_delete` | S12 |
