@@ -21,3 +21,13 @@ test('the transfer log says how many of its lines are not in the list', async ({
     /api\.anthropic\.com · Question · 1,020 folder characters\s*Succeeded/,
   ]);
 });
+
+test('a transfer log with no line it can read says so and gives no count', async ({ page }) => {
+  await installDesktopRailRuntime(page, { [LOG]: line({}).slice(0, -1) }, undefined, { models: {} });
+  await mountDesktopVault(page);
+  await page.goto('/en/agents/?tab=models&guides=off');
+  const list = page.getByTestId('ai-audit-tail');
+  await expect(list.getByTestId('ai-audit-damaged')).toContainText('Not listed here: 1 line that is damaged or cut short.');
+  await expect(list.getByTestId('ai-audit-count')).toHaveCount(0);
+  await expect(list.getByTestId('ai-audit-open')).toBeVisible();
+});

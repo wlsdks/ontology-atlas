@@ -127,12 +127,12 @@ fn a_line_of_a_newer_format_and_one_that_does_not_read_are_counted_apart() {
 fn fields_this_build_does_not_expect_cost_no_row() {
     let odd = with(
         line(""),
-        json!({ "purpose": "a-later-one", "scope": null, "outcome": "a-later-one", "embed": 3, "download": { "phase": "start" }, "tools": 1, "new": {} }),
+        json!({ "purpose": "a-later-one", "outcome": "a-later-one", "embed": 3, "download": { "phase": "start" }, "tools": 1, "new": {} }),
     );
     assert_eq!(
         read(&log_of(&[odd]), 5),
         json!({
-            "rows": [{ "sentAt": "2026-12-24T07:00:00.000Z", "to": "local", "purpose": "ask", "what": { "kind": "vault", "chars": 0 }, "ended": "unknown" }],
+            "rows": [{ "sentAt": "2026-12-24T07:00:00.000Z", "to": "local", "purpose": "ask", "what": { "kind": "vault", "chars": 7 }, "ended": "unknown" }],
             "total": 1, "newer": 0, "damaged": 0,
         })
     );
@@ -143,6 +143,54 @@ fn fields_this_build_does_not_expect_cost_no_row() {
     assert_eq!(
         read(&log_of(&[pasted]), 5)["rows"][0]["what"],
         json!({ "kind": "pasted", "chars": 400 })
+    );
+}
+
+/// Every build wrote both amounts of the scope on every line, and all of a run's on its two.
+#[test]
+fn an_amount_that_is_not_known_is_damage_and_never_nothing_sent() {
+    let sent = |purpose: &str, scope: Value| {
+        with(line("host"), json!({ "purpose": purpose, "scope": scope }))
+    };
+    let passages = |phase: &str, name: &str| {
+        let mut line = run("host", "1", phase);
+        line["embed"][name] = Value::Null;
+        line
+    };
+    for line in [
+        sent("agent", json!({ "promptChars": 7 })),
+        sent("agent", Value::Null),
+        sent("verify", json!({ "vaultChars": "7" })),
+        sent("verify", json!({ "vaultChars": -1 })),
+        sent("embed-query", json!({ "vaultChars": 7 })),
+        sent("judgment", json!({ "vaultChars": 7 })),
+        passages("start", "passagesPlanned"),
+        passages("start", "charsPlanned"),
+        passages("close", "passagesSent"),
+        passages("close", "charsSent"),
+        with(sent("model-download", json!({})), json!({ "model": null })),
+    ] {
+        let told = read(&log_of(std::slice::from_ref(&line)), 5);
+        assert_eq!((counts(&told), rows(&told).len()), ([0, 0, 1], 0), "{line}");
+    }
+}
+
+/// Someone who shortens the file can take a run's start away; its end still says that something left.
+#[test]
+fn an_end_whose_start_is_not_in_the_file_is_counted_as_the_request_it_is() {
+    let told = read(&log_of(&[run("a", "1", "close")]), 5);
+    assert_eq!((counts(&told), hosts(&told)), ([1, 0, 0], vec!["a"]));
+    let lines = [
+        run("a", "1", "start"),
+        run("a", "1", "close"),
+        run("a", "1", "close"),
+        run("b", "2", "close"),
+    ];
+    let told = read(&log_of(&lines), 5);
+    assert_eq!(
+        (counts(&told), hosts(&told)),
+        ([3, 0, 0], vec!["a", "a", "b"]),
+        "one start answers for one end"
     );
 }
 

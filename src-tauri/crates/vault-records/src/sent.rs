@@ -1,7 +1,7 @@
 //! `llm-audit.jsonl`: what left the computer for a model, one line for each request. The app writes a
 //! request's line before it sends and its outcome after (`src-tauri/src/llm_audit.rs`).
 
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::io::{self, Read};
 
 use atlas_contract::{Count, Moment, wire};
@@ -26,7 +26,7 @@ const NAME_MAX_BYTES: usize = 4 * 1024;
 pub struct SentLog {
     /// The last ones, the newest at the end.
     pub rows: Vec<SentRow>,
-    /// Every request; a run of many counts once.
+    /// Every request; a run of many counts once, also when only its end is in the file.
     pub total: Count,
     /// Lines a newer Atlas wrote. They are in no other number here.
     pub newer: Count,
@@ -96,18 +96,20 @@ pub enum LastLine {
 }
 
 impl SentLog {
-    /// Reads a whole log and keeps the last `most` rows. O(bytes) time, O(`most` + longest line)
-    /// memory; an answer holds at most two names of [`NAME_MAX_BYTES`] for each row.
+    /// Reads a whole log and keeps the last `most` rows. O(bytes) time, O(`most` + longest line + the
+    /// ids of the runs left open) memory; an answer holds at most two names of [`NAME_MAX_BYTES`] for each row.
     pub fn read(
         from: impl Read,
         most: usize,
         is_out_of_time: impl FnMut() -> bool,
     ) -> io::Result<Pass<(Self, LastLine)>> {
-        let mut last = LastRows {
+        let mut requests = Requests {
             kept: VecDeque::with_capacity(most),
             most,
+            open: HashSet::new(),
+            total: 0,
         };
-        let (mut total, mut newer, mut damaged) = (0_u64, 0_u64, 0_u64);
+        let (mut newer, mut damaged) = (0_u64, 0_u64);
         let mut last_line = LastLine::Whole;
         let pass = each_line(from, is_out_of_time, |line| {
             let read = match line {
@@ -122,11 +124,7 @@ impl SentLog {
                 }
             };
             match read {
-                Parsed::Request(row, run) => {
-                    // The start of a run that closes was counted when it was met.
-                    total += u64::from(!matches!(run, Some(Run::Closes(_))));
-                    last.push(row, run);
-                }
+                Parsed::Request(row, run) => requests.push(row, run),
                 Parsed::Newer => newer += 1,
                 Parsed::Damaged => damaged += 1,
             }
@@ -135,8 +133,8 @@ impl SentLog {
             Pass::OutOfTime => Pass::OutOfTime,
             Pass::ToTheEnd(()) => Pass::ToTheEnd((
                 Self {
-                    rows: last.kept.into_iter().map(|(row, _)| row).collect(),
-                    total: Count::of(total),
+                    rows: requests.kept.into_iter().map(|(row, _)| row).collect(),
+                    total: Count::of(requests.total),
                     newer: Count::of(newer),
                     damaged: Count::of(damaged),
                 },
@@ -146,23 +144,34 @@ impl SentLog {
     }
 }
 
-/// The last rows of a pass, each with the run it opened.
-struct LastRows {
+/// The requests a pass has met.
+struct Requests {
+    /// The last rows, each with the run it opened.
     kept: VecDeque<(SentRow, Option<String>)>,
     most: usize,
+    /// The runs without an end so far, in the whole file.
+    open: HashSet<String>,
+    total: u64,
 }
 
-impl LastRows {
-    /// A run's end takes its start's row away: the end says what was sent and how it ended.
+impl Requests {
+    /// A run's end takes its start's place: the end says what was sent and how it ended. An end
+    /// without a start is a request like any other.
     fn push(&mut self, row: SentRow, run: Option<Run>) {
+        let mut is_counted = false;
         let opened = match run {
-            Some(Run::Opens(id)) => Some(id),
+            Some(Run::Opens(id)) => {
+                self.open.insert(id.clone());
+                Some(id)
+            }
             Some(Run::Closes(id)) => {
+                is_counted = self.open.remove(&id);
                 self.kept.retain(|(_, opened)| opened.as_ref() != Some(&id));
                 None
             }
             None => None,
         };
+        self.total += u64::from(!is_counted);
         self.kept.push_back((row, opened));
         if self.kept.len() > self.most {
             self.kept.pop_front();
@@ -236,23 +245,23 @@ fn request(line: &Line) -> Option<(SentRow, Option<Run>)> {
             Run::Closes(_) => ("passagesSent", "charsSent"),
         };
         SentWhat::Passages {
-            passages: count(&line.embed, passages),
-            chars: count(&line.embed, chars),
+            passages: count(&line.embed, passages)?,
+            chars: count(&line.embed, chars)?,
         }
     } else if download.is_some() || purpose == SentPurpose::ModelDownload {
         SentWhat::Download {
-            model: line.model.as_str().unwrap_or_default().to_string(),
+            model: line.model.as_str()?.to_string(),
         }
     } else {
         match purpose {
             SentPurpose::EmbedQuery => SentWhat::Question {
-                chars: count(&line.scope, "promptChars"),
+                chars: count(&line.scope, "promptChars")?,
             },
             SentPurpose::Judgment => SentWhat::Pasted {
-                chars: count(&line.scope, "promptChars"),
+                chars: count(&line.scope, "promptChars")?,
             },
             _ => SentWhat::Vault {
-                chars: count(&line.scope, "vaultChars"),
+                chars: count(&line.scope, "vaultChars")?,
             },
         }
     };
@@ -285,8 +294,9 @@ fn run_of(run: &Value) -> Option<Run> {
     }
 }
 
-fn count(of: &Value, name: &str) -> Count {
-    Count::of(of.get(name).and_then(Value::as_u64).unwrap_or_default())
+/// Every build wrote every amount a row says, so one that is missing is not zero but damage.
+fn count(of: &Value, name: &str) -> Option<Count> {
+    of.get(name)?.as_u64().map(Count::of)
 }
 
 #[cfg(test)]

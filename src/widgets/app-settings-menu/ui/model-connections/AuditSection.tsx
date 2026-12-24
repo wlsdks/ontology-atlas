@@ -27,7 +27,7 @@ export function AuditSection({
   const toast = useToast();
   const revealFailure = useRevealFailure();
   const shown = !error && vaultRootPath ? log : null;
-  const hasLog = shown !== null && shown.rows.length + shown.total + shown.newer + shown.damaged > 0;
+  const hasLog = shown !== null && shown.total + shown.newer + shown.damaged > 0;
   return (
     <section aria-labelledby="ai-audit-title" className="min-w-0" data-testid="ai-audit-tail">
       <SettingsGroupHeading id="ai-audit-title" label={t('auditTitle')} />
@@ -50,11 +50,11 @@ export function AuditSection({
           <p className="text-body text-[color:var(--color-text-tertiary)]" data-testid="ai-audit-count" data-count={0}>
             {t('auditEmpty')}
           </p>
-        ) : (
+        ) : log.total > 0 ? (
           <p className="text-body text-[color:var(--color-text-secondary)]" data-testid="ai-audit-count" data-count={log.total}>
             {t('auditSummary', { count: log.total })}
           </p>
-        )}
+        ) : null}
         {/* It selects the log file itself, and exists only once there is one: a button that
             promised the file and opened a folder without it would mislead. */}
         {hasLog && vaultRootPath ? (
@@ -65,7 +65,7 @@ export function AuditSection({
             hoverBorder="strong"
             data-testid="ai-audit-open"
             onClick={() => void revealTauriVaultFile(vaultRootPath, SENT_LOG_RELATIVE_PATH).catch((error: unknown) => toast.show(revealFailure(error), 'error'))}
-            className={ROW_CHIP}
+            className={cn(ROW_CHIP, 'ml-auto')}
           >
             {t('auditOpen')}
           </Chip>

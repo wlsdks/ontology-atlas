@@ -64,7 +64,7 @@ export type SentLog = {
  */
 rows: Array<SentRow>,
 /**
- * Every request; a run of many counts once.
+ * Every request; a run of many counts once, also when only its end is in the file.
  */
 total: Count,
 /**

@@ -621,16 +621,15 @@ describe('sent log', () => {
     expect(screen.queryByTestId('ai-audit-damaged')).toBeNull();
   });
 
-  it('never says "nothing sent" above a row whose start the file no longer holds', () => {
-    renderPanel(makeConnection({ auditLog: sent([row], { total: 0 }) }));
-    expect(screen.getByTestId('ai-audit-count')).not.toHaveTextContent(`${NS}.auditEmpty`);
-    expect(screen.getByTestId('ai-audit-open')).toBeInTheDocument();
-  });
-
-  it.each([{ newer: 1 }, { damaged: 1 }])('never says "nothing sent" of a log it could not read in full: %j', (unread) => {
+  it.each([
+    [{ newer: 1 }, `${NS}.auditNewer:1`],
+    [{ damaged: 2 }, `${NS}.auditDamaged:2`],
+    [{ newer: 1, damaged: 2 }, `${NS}.auditNewer:1${NS}.auditDamaged:2`],
+  ])('says only what it could not read of a log with no request it could: %j', (unread, words) => {
     renderPanel(makeConnection({ auditLog: sent([], unread) }));
-    expect(screen.getByTestId('ai-audit-count')).not.toHaveTextContent(`${NS}.auditEmpty`);
-    expect(screen.getByTestId('ai-audit-open')).toBeInTheDocument();
+    const list = screen.getByTestId('ai-audit-tail');
+    expect(within(list).queryByTestId('ai-audit-count')).toBeNull();
+    expect(list.textContent).toBe(`${NS}.auditTitle${NS}.auditOpen${words}.ontology-atlas/llm-audit.jsonl · ${NS}.auditPathNote`);
   });
 
   it('is not ashamed of an empty log — nothing sent is the promise kept', () => {
