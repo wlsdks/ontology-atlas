@@ -11,6 +11,7 @@ use super::super::worktrees::{
 };
 use crate::git::lone_local_git_read;
 use crate::work_status::operations::{FetchState, KeptReason};
+use hardened_git::{ENTRIES_LOOKED_AT, Unfinished, repositories_inside};
 use machine_facts::ProcessFacts;
 
 /// A kept row names at most this many paths; the rest are counted.
@@ -448,6 +449,9 @@ impl Census {
             if self.on(Guard::Outside) && !path.starts_with(&self.main) {
                 return Verdict::Keep(KeptReason::Outside);
             }
+            if let Some(reason) = self.worktrees_inside(&path) {
+                return Verdict::Keep(reason);
+            }
             if self.on(Guard::Lock) && entry.locked.is_some() && !target.stale_lock {
                 return Verdict::Keep(KeptReason::LiveLock);
             }
@@ -481,6 +485,20 @@ impl Census {
             }
         }
         Verdict::Remove
+    }
+
+    /// Git deletes a folder whole, with a worktree that stands in an ignored part of it.
+    fn worktrees_inside(&self, worktree: &Path) -> Option<KeptReason> {
+        let inside: Vec<String> = self
+            .entries
+            .iter()
+            .map(|(entry, _)| normalize(&entry.path))
+            .filter_map(|path| Some(path.strip_prefix(worktree).ok()?.to_path_buf()))
+            .filter(|path| !path.as_os_str().is_empty())
+            .map(|path| path.to_string_lossy().into_owned())
+            .collect();
+        let (paths, more) = shortened(inside);
+        (!paths.is_empty()).then_some(KeptReason::HoldsWorktree { paths, more })
     }
 
     /// Why a worktree without a commit of its own stays: who works there or what is not committed
@@ -612,10 +630,14 @@ impl Census {
                 return Some(KeptReason::Uncommitted);
             }
         }
-        let secret: Vec<String> = ignored
+        let mut secret: Vec<String> = ignored
             .iter()
             .flat_map(|path| secret_paths(worktree, path))
             .collect();
+        match repositories_inside(worktree, ENTRIES_LOOKED_AT) {
+            Ok(found) => secret.extend(found.iter().map(|path| path.to_string_lossy().into())),
+            Err(Unfinished) => return Some(KeptReason::Unchecked),
+        }
         if self.on(Guard::Secret) && !secret.is_empty() {
             return Some(listed(
                 KeptReason::Secret {
@@ -669,7 +691,7 @@ impl Census {
     }
 }
 
-/// An ignored entry that names a secret, is Claude Code's local settings, or holds a `.git`.
+/// An ignored entry that names a secret, is Claude Code's local settings, or is a `.git`.
 fn secret_paths(worktree: &Path, path: &str) -> Vec<String> {
     let name_says = crate::code_reader::refusal::path_refusal(path)
         == Some(crate::code_reader::SECRET)
@@ -681,9 +703,6 @@ fn secret_paths(worktree: &Path, path: &str) -> Vec<String> {
     }
     let full = worktree.join(path);
     let mut found = Vec::new();
-    if full.is_dir() && std::fs::symlink_metadata(full.join(".git")).is_ok() {
-        found.push(format!("{path}/.git"));
-    }
     if full.is_dir()
         && std::fs::symlink_metadata(full.join("settings.local.json")).is_ok()
         && path.ends_with(".claude")
@@ -693,10 +712,15 @@ fn secret_paths(worktree: &Path, path: &str) -> Vec<String> {
     found
 }
 
-fn listed(kind: KeptReason, mut paths: Vec<String>) -> KeptReason {
+fn shortened(mut paths: Vec<String>) -> (Vec<String>, u32) {
     paths.sort();
     let more = u32::try_from(paths.len().saturating_sub(PATHS_SHOWN)).unwrap_or(u32::MAX);
     paths.truncate(PATHS_SHOWN);
+    (paths, more)
+}
+
+fn listed(kind: KeptReason, paths: Vec<String>) -> KeptReason {
+    let (paths, more) = shortened(paths);
     match kind {
         KeptReason::Secret { .. } => KeptReason::Secret { paths, more },
         KeptReason::Filtered { .. } => KeptReason::Filtered { paths, more },

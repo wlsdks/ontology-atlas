@@ -84,6 +84,13 @@ pub(crate) enum KeptReason {
         paths: Vec<String>,
         more: u32,
     },
+    /// Another worktree of Git's list stands inside it.
+    HoldsWorktree {
+        paths: Vec<String>,
+        more: u32,
+    },
+    /// Its ignored folders hold more than Atlas looks through, or one could not be read.
+    Unchecked,
     /// Only the repository's own config names the filter that writes these, so Put back could not
     /// make the worktree again.
     Filtered {

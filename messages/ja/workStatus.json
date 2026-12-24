@@ -257,7 +257,9 @@
       "base": "{base}ブランチそのものです",
       "noWork": "独自のコミットがありません。まだコミットしていないか、{base}がそのまま追いついています。",
       "folderGone": "フォルダーがなくなり、Gitの一覧にだけ残っています。ターミナルでgit worktree pruneを実行してください。",
-      "unmatched": "Gitの記録と照合できませんでした"
+      "unmatched": "Gitの記録と照合できませんでした",
+      "holdsWorktree": "中に別のワークツリーがあります: {paths}。先にそちらを移動するか削除してください。",
+      "unchecked": "無視されたファイルが多く、Atlasがすべて確認できませんでした。中を確認してから、ターミナルでgit worktree removeを実行して削除してください。"
     },
     "putBack": {
       "button": "元に戻す",

@@ -24,6 +24,8 @@ const KEPT_WORDS = {
   files: 'files',
   secret: 'secret',
   filtered: 'filtered',
+  'holds-worktree': 'holdsWorktree',
+  unchecked: 'unchecked',
   settings: 'settings',
   'origin-ahead': 'originAhead',
   outside: 'outside',
@@ -69,6 +71,7 @@ function useReasonText(base: string) {
       case 'files':
       case 'secret':
       case 'filtered':
+      case 'holds-worktree':
         return t(`kept.${KEPT_WORDS[reason.kind]}`, { paths: paths(reason.paths, reason.more) });
       default:
         return t(`kept.${KEPT_WORDS[reason.kind]}`, { base });

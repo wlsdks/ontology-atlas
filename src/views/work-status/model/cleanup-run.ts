@@ -151,7 +151,7 @@ export function keptGroups(kept: readonly CleanupKept[]): KeptGroup[] {
       continue;
     }
     group.items.push(item);
-    if ((reason.kind === 'files' || reason.kind === 'secret' || reason.kind === 'filtered') && group.reason.kind === reason.kind) {
+    if ((reason.kind === 'files' || reason.kind === 'secret' || reason.kind === 'filtered' || reason.kind === 'holds-worktree') && group.reason.kind === reason.kind) {
       const paths = [...new Set([...group.reason.paths, ...reason.paths])];
       group.reason = { kind: reason.kind, paths: paths.slice(0, 3), more: group.reason.more + reason.more + Math.max(0, paths.length - 3) };
     }

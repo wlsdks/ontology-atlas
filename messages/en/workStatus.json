@@ -257,7 +257,9 @@
       "base": "It is on {base} itself",
       "noWork": "No commit of its own: nothing was committed there yet, or {base} already moved onto it",
       "folderGone": "Its folder is gone, and Git still lists it. Run git worktree prune in a terminal.",
-      "unmatched": "Atlas could not match it to Git's own record"
+      "unmatched": "Atlas could not match it to Git's own record",
+      "holdsWorktree": "Another worktree is inside it: {paths}. Move or remove that one first.",
+      "unchecked": "It holds more ignored files than Atlas can look through. Look through it yourself, then remove it with git worktree remove in a terminal."
     },
     "putBack": {
       "button": "Put back",
