@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
 import { OntologyMapKindGlyph } from "@/shared/ui";
 import { AcpChatPanel, AgentDockFrame } from "@/widgets/acp-chat-panel";
@@ -17,6 +19,7 @@ export function ProjectAgentDock({
   openingRequest,
   knownSlugs,
   onClose,
+  onTurnActivityChange,
   chatWidth,
 }: {
   open: boolean;
@@ -31,6 +34,7 @@ export function ProjectAgentDock({
   openingRequest: ProjectAgentOpeningRequest | null;
   knownSlugs: ReadonlySet<string>;
   onClose: () => void;
+  onTurnActivityChange: ComponentProps<typeof AcpChatPanel>["onTurnActivityChange"];
   chatWidth: {
     width: number;
     setWidth: (width: number) => void;
@@ -65,6 +69,7 @@ export function ProjectAgentDock({
           putAway={!open}
           openingRequest={openingRequest}
           knownSlugs={knownSlugs}
+          onTurnActivityChange={onTurnActivityChange}
         />
       )}
     </AgentDockFrame>
