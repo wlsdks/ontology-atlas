@@ -9,6 +9,7 @@
   `.githooks/commit-msg-language.mjs`, which enforces it and the language.
 - The body explains **why**; the diff already says what. Lines stay within 80
   characters.
+- Put no agent session link (`Claude-Session:`) in a commit or pull request.
 
 ## Branches
 
