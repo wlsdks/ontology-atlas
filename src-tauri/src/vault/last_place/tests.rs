@@ -205,13 +205,15 @@ fn forgetting_a_folder_deletes_its_record_alone() {
 #[test]
 fn folders_written_at_the_same_moment_each_keep_their_place() {
     let folder = tempfile::tempdir().unwrap();
-    let (store, _) = store_in(folder.path());
+    let store = || store_in(folder.path()).0;
     let root = |n: usize| PathBuf::from(format!("/vault-{n}"));
     let at_once = std::sync::Barrier::new(RECORDS_KEPT);
     std::thread::scope(|threads| {
         for n in 0..RECORDS_KEPT {
-            let (store, at_once) = (&store, &at_once);
+            let at_once = &at_once;
             threads.spawn(move || {
+                // Each command opens the store anew, so nothing one of them holds orders the writes.
+                let store = store();
                 let mut place = sample();
                 place.place.insert("p".into(), format!("capability:c{n}"));
                 at_once.wait();
@@ -220,7 +222,7 @@ fn folders_written_at_the_same_moment_each_keep_their_place() {
         }
     });
     for n in 0..RECORDS_KEPT {
-        let read = store.read(&root(n));
+        let read = store().read(&root(n));
         assert_eq!(
             read.as_ref()
                 .and_then(|read| read.place.get("p"))

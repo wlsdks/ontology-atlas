@@ -313,7 +313,8 @@ mod tests {
         assert_eq!(quit.standing().press(Instant::now()), Press::Quit);
     }
 
-    /// The menu, the tray and the window need a live event loop, so their road here is pinned in code.
+    /// The menu, the tray, the window and the exit need a live event loop, so their road here and the
+    /// step from the page's answer to the exit are pinned in code.
     #[test]
     fn every_way_a_person_ends_the_app_comes_through_here() {
         let squeezed = |text: &str| text.split_whitespace().collect::<String>();
@@ -328,5 +329,8 @@ mod tests {
         }
         let tray = squeezed(include_str!("tray.rs"));
         assert!(tray.contains("NATIVE_TRAY_QUIT_ID=>ask_to_quit(app)"));
+        let here = include_str!("quit.rs").split_once("#[cfg(test)]");
+        let here = squeezed(here.expect("the code above its tests").0);
+        assert!(here.contains("letends=quit.standing().answer(answer);ifends{app.exit(0);}"));
     }
 }

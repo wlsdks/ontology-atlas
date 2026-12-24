@@ -77,6 +77,13 @@ impl<'a> StoredKey<'a> {
     }
 
     pub(crate) fn delete_credential(&self) -> keyring_core::Result<()> {
+        #[cfg(test)]
+        if KEPT_ON_DELETE
+            .lock()
+            .is_ok_and(|kept| kept.iter().any(|account| account == self.account))
+        {
+            return Ok(());
+        }
         self.entry()?.delete_credential()
     }
 }
@@ -116,6 +123,11 @@ fn key_store() -> keyring_core::Result<Arc<CredentialStore>> {
     Ok(MOCK.clone())
 }
 
+/// The accounts a test build's store keeps while it answers that it deleted them, for a test of what
+/// a person is told of a key that is still there.
+#[cfg(test)]
+pub(crate) static KEPT_ON_DELETE: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
 /// The in-memory store a test build reads, for a test that makes its next read fail.
 #[cfg(test)]
 pub(crate) fn test_key_store() -> Arc<CredentialStore> {
@@ -124,7 +136,8 @@ pub(crate) fn test_key_store() -> Arc<CredentialStore> {
 
 /// What each command in `source` answers the page with, spaces left out. Both key files keep one
 /// answer, a status that cannot hold a key, and a test of each reads its own file through this. A
-/// command is every function under `#[tauri::command`, with or without arguments of its own.
+/// command is every function under Tauri's attribute, however its path is spelled, with or without
+/// arguments of its own.
 #[cfg(test)]
 pub(crate) fn command_answers(source: &str) -> Vec<String> {
     source
@@ -134,7 +147,11 @@ pub(crate) fn command_answers(source: &str) -> Vec<String> {
             *offset += line.len();
             Some((start, line))
         })
-        .filter(|(_, line)| line.trim_start().starts_with("#[tauri::command"))
+        .filter(|(_, line)| {
+            ["#[tauri::command", "#[::tauri::command", "#[command"]
+                .iter()
+                .any(|attribute| line.trim_start().starts_with(attribute))
+        })
         .map(|(start, _)| {
             let signature = source[start..].split_once('{').expect("a command's body").0;
             let answer = signature.rsplit_once("->").map_or("", |(_, answer)| answer);

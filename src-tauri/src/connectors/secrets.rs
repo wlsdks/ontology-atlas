@@ -426,11 +426,17 @@ mod tests {
         assert_eq!(tail4("🔑🔒🔓🔐🗝"), "🔒🔓🔐🗝");
     }
 
-    /// What the page is told of a token: whether it is stored, and its last four characters.
+    const TOKEN: &str = "ntn_secret_live";
+
+    /// What the page is told of `TOKEN`: whether it is stored, and its last four characters. The
+    /// token itself is in no field of the answer.
     fn told(
         answer: impl Future<Output = Result<ConnectorSecretStatus, String>>,
     ) -> Result<(bool, Option<String>), String> {
-        tauri::async_runtime::block_on(answer).map(|status| (status.stored, status.last4))
+        let status = tauri::async_runtime::block_on(answer)?;
+        let sent = serde_json::to_string(&status).unwrap();
+        assert!(!sent.contains(TOKEN), "the page got the whole token");
+        Ok((status.stored, status.last4))
     }
 
     #[test]
@@ -447,9 +453,9 @@ mod tests {
         );
 
         let kept = Ok((true, Some("live".to_string())));
-        let typed = " ntn_secret_live\n".to_string();
+        let typed = format!(" {TOKEN}\n");
         assert_eq!(told(connector_secret_set(reference(), typed)), kept);
-        assert_eq!(stored().unwrap(), "ntn_secret_live");
+        assert_eq!(stored().unwrap(), TOKEN);
         assert_eq!(told(connector_secret_status(reference())), kept);
 
         assert_eq!(
@@ -464,11 +470,26 @@ mod tests {
         );
     }
 
+    /// The store says the token is gone and still gives it back. Someone who hands the machine on
+    /// must not be told that it is.
+    #[test]
+    fn a_token_that_still_reads_after_its_delete_is_not_told_as_gone() {
+        let reference = || String::from("connector:c-kept:NOTION_TOKEN");
+        told(connector_secret_set(reference(), TOKEN.into())).unwrap();
+        crate::secrets::KEPT_ON_DELETE
+            .lock()
+            .unwrap()
+            .push(reference());
+        assert_eq!(
+            told(connector_secret_delete(reference())),
+            Err(CLEAR_FAILED.to_string())
+        );
+    }
+
     #[test]
     fn a_delete_the_store_refuses_is_reported_and_the_token_is_still_there() {
         let reference = || String::from("connector:c-refused:NOTION_TOKEN");
-        let typed = "ntn_secret_live".to_string();
-        told(connector_secret_set(reference(), typed)).unwrap();
+        told(connector_secret_set(reference(), TOKEN.into())).unwrap();
         fail_next(&reference());
         assert_eq!(
             told(connector_secret_delete(reference())),
