@@ -511,6 +511,30 @@
       "agent": "Claude Code was not found in your shell. The folder and the branch are ready.",
       "shell": "Your shell did not start. The folder and the branch are ready.",
       "limit": "{count} terminals are open, the most Atlas holds. End one to start another."
+    },
+    "look": {
+      "name": "Terminal appearance",
+      "reach": "Applies to this screen and the terminals of every task",
+      "color": "Color theme",
+      "font": "Font",
+      "size": "Text size",
+      "smaller": "Smaller text",
+      "larger": "Larger text",
+      "keep": "Use this",
+      "restore": "Put it back",
+      "settings": "Change the colors, font and text size while you see your terminal",
+      "openInWork": "Open in Work",
+      "keywords": "terminal, theme, color, font, text size, look",
+      "copy": "Copy",
+      "paste": "Paste",
+      "find": "Find",
+      "theme": {
+        "graphite": "Graphite",
+        "fog": "Fog",
+        "nightsea": "Night sea",
+        "pine": "Pine",
+        "plum": "Plum"
+      }
     }
   }
 }

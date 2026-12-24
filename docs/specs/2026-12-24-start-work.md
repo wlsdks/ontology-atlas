@@ -178,24 +178,35 @@ drawing when the graphics part is lost; loading in the frozen window; 300,000 li
 
 Text is never stored. No clipboard read is answered, and nothing the output says starts, answers or approves.
 
-**Claude Code keeps the person's own theme.** Version 2.1.358 paints in fixed 24-bit colours, which a terminal palette does
-not reach (the designer's recording). `--settings '{"theme":"dark-ansi"}'` would change that, but it overrides what the
-person chose in Claude Code, so the start line does not carry it.
+**Claude Code keeps the person's own theme**, and nothing is added to its start line. On Auto, version 2.1.358 asks the
+terminal for its ground and picks its dark look, which reads well on all five grounds below (the designer's recording). The
+terminal must go on answering that one question.
 
-**Its look (slice 3b).** *Request* (owner, 2026-12-24): clean, customisable as today's terminals are, and not dizzying.
+**Its look (slice 3b).** *Request* (owner, 2026-12-24): clean, customisable as today's terminals are, and not dizzying. The
+exact values are in the designer's value sheet, which the builder is handed; they enter `docs/DESIGN-SYSTEM.md` with this slice.
 
-- **Clean before anything is chosen.** Slice 1 lands with the default the designer draws. Nothing Atlas draws moves or blinks
-  at rest.
-- **Few choices, changed beside the live terminal.** The person sees their own running terminal change as they press, with no
-  sample text and no trip to Settings. A choice stays only when a person sees its effect at once and would miss it.
-- **One look for every terminal**, kept on this computer as a preference. One press goes back to the default.
-- **Claude Code's colours are its own.** Every offered ground must stay readable under both its dark and its light theme; one
-  that does not is not offered.
-- **Out, because the owner asked for calm and little to choose:** importing another terminal's settings, a look per task,
-  background pictures, see-through windows, effects.
+- **Clean before anything is chosen.** Slice 1 lands with the default: Graphite, JetBrains Mono, 13 px. Nothing Atlas draws
+  moves or blinks at rest; the scrollbar shows only while the person is scrolled back or points at it.
+- **Three choices.** Five dark colour themes, three fonts (JetBrains Mono, Menlo, D2Coding) and the text size, 9 to 28. A
+  theme also colours the rest of Work, and the rail and title bar while Work is open.
+- **Where.** Right-click in the terminal, last item, or a row in Settings that opens Work with the chooser. It takes the task
+  list's place, so nothing covers the terminal and its size stays. Who waits still counts on Needs you in the rail.
+- **How.** An arrow key or a click changes every open terminal at once. **Use this** or Enter keeps it; `restore`, Escape, or
+  leaving the screen puts back what was there. While the chooser has the focus no key reaches the agent; a click in the
+  terminal gives the keys back to it. Command + and − still change one terminal only.
+- **Kept** as a preference on this computer, one look for all terminals.
 
-**GAP:** which choices, their words and the picture. The designer is drawing them; the words enter the message files once the
-owner has picked a picture.
+| Out | Why |
+|---|---|
+| A light theme | Every other screen is dark, so changing screens would flash. It waits until every screen can be light. Then the terminal must also tell a program that asked for it when light and dark change; without that signal Claude Code keeps its old colours |
+| Cursor | Claude Code hides the terminal's cursor and draws its own |
+| Line spacing | Every font gets the same row height, which removes most of the need |
+| See-through windows, background pictures | They lower the contrast of the text |
+| Any other font, another terminal's settings, a look per task | More to choose, against the request for calm |
+| A mark on a failed command, a band behind typed ones | Both need a hook in the person's shell, which the owner was not asked |
+
+**GAP:** all simulated readers found the Korean widely spaced in the default font. D2Coding is the other choice; the owner
+judges both in the built screen.
 
 ## States
 
@@ -219,8 +230,10 @@ Website: none. Windows and Linux: `macOnly`, with the list and the three views a
 ## Copy
 
 The keys of `workStatus.startWork`, with their exact words, are in `messages/{en,ko}/workStatus.json`; Japanese and Chinese
-are drafts. With slice 3, `screen` and `hint` replace the words of `navRail.workStatus`, its hint and `workStatus.title`,
-and the README and guide follow (`rail-name-in-docs.contract.test.ts`).
+are drafts. In `look`, the line on what a choice reaches names this screen and the tasks' terminals, because the list also
+shows "Other terminals", which it does not change. With slice 3, `screen` and `hint` replace the words of
+`navRail.workStatus`, its hint and `workStatus.title`, and the README and guide follow
+(`rail-name-in-docs.contract.test.ts`).
 
 ## Slices
 
@@ -238,7 +251,7 @@ follows at once (3b), since a person judges a look on their own work, not in a t
 | 2b Work screen | One list; a task's terminals in the middle | Criterion 3. Half a typed line is the same after Map and back. Each door to Sessions opens the list, and `?view=worktrees` opens Worktrees. A planted `git push` wait and a planted command wait each show the question Monitor shows today, with the command and Answer, all whole at 1040 × 720 |
 | 2c Box, End, Quit | A task starts and ends without leaving Atlas | Enter that finishes a syllable does not start. The branch shown is the branch made. End while a program runs asks, and leaves folder and branch. Quit names the right count; afterwards no listed program runs |
 | 3 Coming back, and the rail | After a restart one press goes on | Criterion 4. From a planted two-sentence message with a token in it, the kept line holds only the first sentence, 80 characters at most, the token masked, and no session name |
-| 3b The terminal's look | The person changes how their terminal looks while it runs | While a program prints, each choice shows in the live terminal within 100 ms; the program goes on, and a half-typed line, the selection and the place in the history are the same. After a restart, and in a second terminal, the look is the chosen one; one press brings back the default. Under Claude Code's dark and light themes all text reaches contrast 4.5 on every offered ground. In 10 seconds at rest nothing is redrawn |
+| 3b The terminal's look | The person changes how their terminal looks while it runs | While a program prints, each choice shows in every open terminal within 100 ms, the program goes on, and a half-typed line is the same. Arrows, Enter and Escape in the chooser send the program no byte. Escape, and leaving the screen, put back theme, font and size; Use this keeps them after a restart. Outside Work the rail and title bar have today's colours. The widget's colour test passes on all five; Claude Code's own colours are not tested. With a wait arriving while the list is covered, Needs you counts it. In 10 seconds at rest nothing is redrawn |
 | 4a What it touches | The person sees what they asked beside where it went | Planted files in a cited, a one-concept, a two-concept and an unknown folder each stand in their own kind of row. With 0, 1, 16, 17, 66 and 300 files, rows shown plus `pane.rest` add up to the total in every column, and the newest file is in view. While a planted agent changes files until a small place is the largest, no row changes its place; after the task is chosen again the largest is first. A hidden deleted file is counted. A request equal to the name shows once. |
 | 4b Changed lines | The person reads a change without leaving the task | A changed, a new, a deleted and a committed file each show the lines Git shows from the commit the branch began at. A half-typed line and its cursor are the same after the tab closes, and after Back. A planted secret-named file is not read |
 | 4c The map behind the box | Before starting, the person sees who is already there | A running task's concepts carry its colour, an ended one's do not; one whose files have no concept is counted; with no running task on a concept, or no map, no map is drawn. The running task's name stands once in each part of the map it changes |
@@ -348,3 +361,5 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
 - 2026-12-24: the host slice proved with the real Claude Code that Continue sends an unsent message once; its line now leaves a
   pause out, since a plain `||` started a second Claude after Ctrl+Z. The owner asked for a clean terminal they can change, so
   slice 3b was added. Counts from the owner's own sessions are now in words, because this repository is public.
+- 2026-12-24: slice 3b got its content from the designer's value sheet. Nothing is added to Claude Code's start line, since on
+  Auto it follows the terminal's ground, so no question about its colours goes to the owner.

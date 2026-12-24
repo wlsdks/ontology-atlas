@@ -33,6 +33,11 @@ const SPECIFIED: Record<string, readonly string[]> = {
     'workStatus.startWork.pane.none', 'workStatus.startWork.quit.ask', 'workStatus.startWork.quit.body', 'workStatus.startWork.quit.quit',
     'workStatus.startWork.fail.noCommit', 'workStatus.startWork.fail.folder', 'workStatus.startWork.fail.leftover', 'workStatus.startWork.fail.setup',
     'workStatus.startWork.fail.agent', 'workStatus.startWork.fail.shell', 'workStatus.startWork.fail.limit',
+    'workStatus.startWork.look.name', 'workStatus.startWork.look.reach', 'workStatus.startWork.look.color', 'workStatus.startWork.look.font',
+    'workStatus.startWork.look.size', 'workStatus.startWork.look.smaller', 'workStatus.startWork.look.larger', 'workStatus.startWork.look.keep',
+    'workStatus.startWork.look.restore', 'workStatus.startWork.look.settings', 'workStatus.startWork.look.openInWork', 'workStatus.startWork.look.keywords',
+    'workStatus.startWork.look.copy', 'workStatus.startWork.look.paste', 'workStatus.startWork.look.find', 'workStatus.startWork.look.theme.graphite',
+    'workStatus.startWork.look.theme.fog', 'workStatus.startWork.look.theme.nightsea', 'workStatus.startWork.look.theme.pine', 'workStatus.startWork.look.theme.plum',
   ],
   'docs/specs/2026-12-09-workshop-tower.md': [
     'workStatus.act.leftover.button', 'workStatus.act.leftover.what', 'workStatus.act.leftover.ask', 'workStatus.act.leftover.result',
