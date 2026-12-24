@@ -9,8 +9,8 @@ use ts_rs::{Config, TS};
 use super::next_step::NEXT_STEP_MAX_CHARS;
 use super::protocol::{
     AgentTurnArgs, AgentTurnEvent, AgentTurnEventBody, AgentTurnGateArgs, AgentTurnRequest,
-    ApplyHeldArgs, ApplyHeldReply, CitedParagraph, GateAnswer, Grounding, NoticeCode, ProviderName,
-    ShownKind, ToolArgs, ToolGate, ToolOutcome, ToolsCloseArgs, TurnErrorCode,
+    ApplyHeldArgs, ApplyHeldReply, CitedParagraph, Grounding, NoticeCode, ProviderName, ShownKind,
+    ToolArgs, ToolGate, ToolOutcome, ToolsCloseArgs, TurnErrorCode, WaitsBecause,
 };
 use super::rounds::AGENT_ROUND_CAP;
 
@@ -34,7 +34,6 @@ fn generated_bindings() -> String {
         declaration::<ProviderName>(&config),
         declaration::<AgentTurnRequest>(&config),
         declaration::<AgentTurnArgs>(&config),
-        declaration::<GateAnswer>(&config),
         declaration::<AgentTurnGateArgs>(&config),
         declaration::<ApplyHeldArgs>(&config),
         declaration::<ApplyHeldReply>(&config),
@@ -44,6 +43,7 @@ fn generated_bindings() -> String {
         declaration::<ToolOutcome>(&config),
         declaration::<ToolGate>(&config),
         declaration::<ShownKind>(&config),
+        declaration::<WaitsBecause>(&config),
         declaration::<NoticeCode>(&config),
         declaration::<TurnErrorCode>(&config),
         declaration::<ToolArgs>(&config),
@@ -94,20 +94,15 @@ fn command_arguments_read_the_panel_s_fields_and_refuse_unknown_ones() {
     assert_eq!(args.turn.provider, ProviderName::Local);
     assert!(args.turn.construction);
 
-    let gate: AgentTurnGateArgs = serde_json::from_str(
-        r#"{"requestId":"r1","callId":"call-1","answer":{"kind":"write","apply":false,"mayPreview":true}}"#,
-    )
-    .unwrap();
+    let gate: AgentTurnGateArgs =
+        serde_json::from_str(r#"{"requestId":"r1","question":3,"asksEveryWrite":true}"#).unwrap();
     assert_eq!(
-        (gate.request_id.as_str(), gate.call_id.as_str(), gate.answer),
         (
-            "r1",
-            "call-1",
-            GateAnswer::Write {
-                apply: false,
-                may_preview: true
-            }
-        )
+            gate.request_id.as_str(),
+            gate.question,
+            gate.asks_every_write
+        ),
+        ("r1", 3, true)
     );
 
     let held: ApplyHeldArgs = serde_json::from_str(
@@ -128,9 +123,6 @@ fn command_arguments_read_the_panel_s_fields_and_refuse_unknown_ones() {
 
     assert!(serde_json::from_str::<ToolsCloseArgs>(r#"{"conversationId":"c1","x":1}"#).is_err());
     assert!(
-        serde_json::from_str::<AgentTurnGateArgs>(
-            r#"{"requestId":"r1","callId":"c","answer":{"kind":"apply","apply":true}}"#
-        )
-        .is_err()
+        serde_json::from_str::<AgentTurnGateArgs>(r#"{"requestId":"r1","question":3}"#).is_err()
     );
 }

@@ -4,7 +4,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use agent_undo::{EveryMark, MarkedBy, MarkedStore, UndoStore};
+use agent_undo::{EveryMark, MarkedBy, MarkedStore, TurnBegun, UndoStore};
+use agent_writes::Copies;
 
 use super::scope::{canonical_root, normalize_relative_path};
 
@@ -25,6 +26,63 @@ pub(crate) fn stores_root() -> Result<&'static Path, String> {
 pub(crate) fn store_of(root_path: &str) -> Result<(UndoStore, PathBuf), String> {
     let root = canonical_root(root_path)?;
     Ok((UndoStore::new(stores_root()?, &root), root))
+}
+
+/// The snapshot a turn starts with.
+pub(crate) fn begin_turn(
+    root_path: &str,
+    conversation_id: &str,
+    writes_through_app: bool,
+) -> Result<(UndoStore, TurnBegun), String> {
+    let (store, _) = store_of(root_path)?;
+    let begun = store
+        .begin_turn(conversation_id, writes_through_app)
+        .map_err(|error| error.to_string())?;
+    log::info!(
+        "agent undo snapshot: {} files, {} read, {} bytes stored, {} ms",
+        begun.cost.files,
+        begun.cost.read_files,
+        begun.cost.stored_bytes,
+        begun.elapsed_ms
+    );
+    Ok((store, begun))
+}
+
+/// Whether the store copies each of `files`, absolute or below the vault, so a write of it applied
+/// without a card can be undone. A path outside the vault, or one that cannot be judged, is not.
+pub(crate) fn copied_files<File: AsRef<str>>(
+    root_path: &str,
+    files: &[File],
+) -> Result<Vec<bool>, String> {
+    let (store, root) = store_of(root_path)?;
+    let is_copied = |file: &File| {
+        vault_relative(root_path, &root, file.as_ref())
+            .is_some_and(|relative| store.tracks(&relative))
+    };
+    Ok(files.iter().map(is_copied).collect())
+}
+
+/// [`copied_files`] of one write. A vault that is no longer granted has no store to ask.
+pub(crate) fn copies_of<File: AsRef<str>>(root_path: &str, files: &[File]) -> Copies {
+    match copied_files(root_path, files) {
+        Ok(copied) if !copied.is_empty() && copied.iter().all(|is_copied| *is_copied) => {
+            Copies::EveryFile
+        }
+        _ => Copies::NotEvery,
+    }
+}
+
+/// `path` below the vault, `/` separated, or `None` when it names a place outside it.
+fn vault_relative(root_path: &str, root: &Path, path: &str) -> Option<String> {
+    let candidate = Path::new(path);
+    if !candidate.is_absolute() {
+        return store_key(path);
+    }
+    let below = candidate
+        .strip_prefix(root)
+        .or_else(|_| candidate.strip_prefix(root_path))
+        .ok()?;
+    store_key(&below.to_string_lossy())
 }
 
 /// The stores' place and `root` at its real path. The folder may be gone, so the path names the
@@ -155,5 +213,31 @@ pub(crate) fn person_write<T, E>(
     match (store_of(root_path), store_key(relative_path)) {
         (Ok((store, _)), Some(relative)) => store.person_write(&relative, write),
         _ => write(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_path_outside_the_vault_is_never_copied() {
+        // An absolute path is spelled per platform: `/vault` is not absolute on Windows.
+        let (vault, inside, elsewhere) = if cfg!(windows) {
+            (r"C:\vault", r"C:\vault\notes\a.md", r"C:\elsewhere\a.md")
+        } else {
+            ("/vault", "/vault/notes/a.md", "/elsewhere/a.md")
+        };
+        let root = Path::new(vault);
+        assert_eq!(
+            vault_relative(vault, root, inside).as_deref(),
+            Some("notes/a.md")
+        );
+        assert_eq!(
+            vault_relative(vault, root, "notes/a.md").as_deref(),
+            Some("notes/a.md")
+        );
+        assert_eq!(vault_relative(vault, root, elsewhere), None);
+        assert_eq!(vault_relative(vault, root, "../a.md"), None);
     }
 }

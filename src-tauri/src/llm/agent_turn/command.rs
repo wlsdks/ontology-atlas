@@ -1,5 +1,6 @@
 //! The agent turn in the app: `agent_turn` runs one turn on the blocking pool and streams its
-//! events over a channel; `agent_turn_gate` answers the question a gated tool call waits on.
+//! events over a channel; `agent_turn_gate` answers whether Ask before every write is on, which a
+//! write waits for.
 //!
 //! A turn belongs to the window that started it. Its ticket is one `llm_chat_prepare` made, so
 //! Stop (`llm_chat_cancel`), a reloaded or closed window and quitting reach it the way they reach
@@ -15,6 +16,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard};
 
+use agent_writes::Asking;
 use futures_util::future::{Either, select};
 use tauri::ipc::Channel;
 use tokio::sync::oneshot;
@@ -22,11 +24,11 @@ use tokio::sync::oneshot;
 use super::ordered_json;
 use super::outbound::{Keychain, Keys, LoggedOutbound};
 use super::protocol::{
-    AgentTurnEvent, AgentTurnEventBody, AgentTurnRequest, GateAnswer, ProviderName, TurnErrorCode,
+    AgentTurnEvent, AgentTurnEventBody, AgentTurnRequest, ProviderName, TurnErrorCode,
 };
-use super::rounds::{Gate, Ports, Sink, StopFlag, run_turn};
+use super::rounds::{Ports, Sink, StopFlag, run_turn};
 use super::server_tools::BridgeServer;
-use super::tool_branches::GateQuestion;
+use super::write_gate::{AskedPage, WriteGate};
 use crate::coded_error::coded;
 use crate::llm::folder_side::{Conversation, FolderSide, InstalledFolderSide, WriteToHold};
 use crate::llm::logged::{Network, Transport};
@@ -46,11 +48,11 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// The call a gate waits on and the answer it got.
+/// The question a write waits on and the answer it got.
 #[derive(Default)]
 struct GateSlot {
-    waiting: Option<String>,
-    answer: Option<GateAnswer>,
+    waiting: Option<u32>,
+    answer: Option<Asking>,
 }
 
 /// One running turn: who owns it, and every way it is stopped or answered.
@@ -119,37 +121,39 @@ impl TurnControl {
         receiver
     }
 
-    /// Set before the `toolCall` event leaves, so an answer can never arrive before its question.
-    fn expect_answer(&self, call_id: &str) {
+    /// Takes the answer only for the question that waits, and only once.
+    fn answer(&self, question: u32, asking: Asking) -> bool {
         let mut slot = lock(&self.gate);
-        slot.waiting = Some(call_id.to_string());
-        slot.answer = None;
-    }
-
-    /// Takes the answer only for the call that waits, and only once.
-    fn answer(&self, call_id: &str, answer: GateAnswer) -> bool {
-        let mut slot = lock(&self.gate);
-        if slot.waiting.as_deref() != Some(call_id) || slot.answer.is_some() {
+        if slot.waiting != Some(question) || slot.answer.is_some() {
             return false;
         }
-        slot.answer = Some(answer);
+        slot.answer = Some(asking);
         self.gate_changed.notify_all();
         true
     }
+}
 
-    /// Waits for the answer to `call_id` with no timer: silence is never taken as an answer.
-    fn wait_answer(&self, call_id: &str) -> Option<GateAnswer> {
+impl AskedPage for TurnControl {
+    fn expect_answer(&self, question: u32) {
+        *lock(&self.gate) = GateSlot {
+            waiting: Some(question),
+            answer: None,
+        };
+    }
+
+    /// Waits with no timer: silence is never taken as an answer.
+    fn wait_answer(&self, question: u32) -> Option<Asking> {
         let mut slot = lock(&self.gate);
         loop {
             if self.is_halted() {
                 *slot = GateSlot::default();
                 return None;
             }
-            if slot.waiting.as_deref() == Some(call_id)
-                && let Some(answer) = slot.answer.take()
+            if slot.waiting == Some(question)
+                && let Some(asking) = slot.answer.take()
             {
                 slot.waiting = None;
-                return Some(answer);
+                return Some(asking);
             }
             slot = self
                 .gate_changed
@@ -245,14 +249,9 @@ fn find_turn(window: &str, request_id: &str) -> Option<Arc<TurnControl>> {
         .cloned()
 }
 
-/// The answer to a gated call of this window's turn; `false` when no such call waits.
-pub(super) fn answer_gate(
-    window: &str,
-    request_id: &str,
-    call_id: &str,
-    answer: GateAnswer,
-) -> bool {
-    find_turn(window, request_id).is_some_and(|turn| turn.answer(call_id, answer))
+/// The answer to a question of this window's turn; `false` when it no longer waits.
+pub(super) fn answer_gate(window: &str, request_id: &str, question: u32, asking: Asking) -> bool {
+    find_turn(window, request_id).is_some_and(|turn| turn.answer(question, asking))
 }
 
 /// Halts the turn of this window that holds this ticket, started or not; `false` when there is
@@ -356,25 +355,20 @@ struct ChannelSink<'a> {
 
 impl Sink for ChannelSink<'_> {
     fn emit(&mut self, event: AgentTurnEvent) {
-        match &event.body {
-            AgentTurnEventBody::ToolCall {
-                call_id,
-                gate: Some(_),
-                ..
-            } => self.control.expect_answer(call_id),
-            AgentTurnEventBody::WriteHeld {
-                held_id,
-                name,
-                args,
-                ..
-            } => self.folder_side.hold(WriteToHold {
+        if let AgentTurnEventBody::WriteHeld {
+            held_id,
+            name,
+            args,
+            ..
+        } = &event.body
+        {
+            self.folder_side.hold(WriteToHold {
                 conversation: self.control.conversation(),
                 vault: self.vault,
                 id: held_id,
                 name,
                 arguments: ordered_json::to_text(&args.0),
-            }),
-            _ => {}
+            });
         }
         {
             let mut progress = lock(self.progress);
@@ -390,14 +384,6 @@ impl Sink for ChannelSink<'_> {
         if self.channel.send(event).is_err() {
             self.control.halt();
         }
-    }
-}
-
-struct PanelGate<'a>(&'a TurnControl);
-
-impl Gate for PanelGate<'_> {
-    fn ask(&mut self, question: &GateQuestion<'_>) -> Option<GateAnswer> {
-        self.0.wait_answer(question.call_id)
     }
 }
 
@@ -430,7 +416,12 @@ fn run_in_app(
         turn.provider,
         &turn.vault_path,
     );
-    let mut gate = PanelGate(control);
+    let mut gate = WriteGate::new(
+        &**control,
+        folder_side,
+        &turn.vault_path,
+        &turn.conversation_id,
+    );
     let mut sink = ChannelSink {
         channel: events,
         control,
@@ -530,13 +521,19 @@ pub async fn agent_turn(
     drive(window.label().to_string(), request_id, turn, events, deps).await
 }
 
-/// The panel's answer to the `toolCall` its turn waits on; `false` when no such call waits.
+/// The page's answer to a `settingAsked` its turn waits on; `false` when that question no longer
+/// waits.
 #[tauri::command]
 pub fn agent_turn_gate(
     window: tauri::WebviewWindow,
     request_id: String,
-    call_id: String,
-    answer: GateAnswer,
+    question: u32,
+    asks_every_write: bool,
 ) -> bool {
-    answer_gate(window.label(), &request_id, &call_id, answer)
+    let asking = if asks_every_write {
+        Asking::EveryWrite
+    } else {
+        Asking::ByTheRule
+    };
+    answer_gate(window.label(), &request_id, question, asking)
 }

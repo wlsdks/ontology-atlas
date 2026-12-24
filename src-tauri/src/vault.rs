@@ -91,7 +91,7 @@ pub(crate) use write::{
 };
 
 /// Where the copies of a vault's agent turns are, and a path as they name it.
-pub(crate) use undo_store::{store_key, store_of, stores_root};
+pub(crate) use undo_store::{begin_turn, copied_files, copies_of, store_of, stores_root};
 
 // A folder opens, and changes on the disk.
 

@@ -10,15 +10,15 @@ use super::golden_tests::{
 };
 use super::ordered_json::Json;
 use super::protocol::{
-    AgentTurnEvent, AgentTurnEventBody, AgentTurnRequest, GateAnswer, NoticeCode, ProviderName,
-    ShownKind, ToolGate, ToolOutcome, TurnErrorCode,
+    AgentTurnEvent, AgentTurnEventBody, AgentTurnRequest, NoticeCode, ProviderName, ShownKind,
+    ToolGate, ToolOutcome, TurnErrorCode,
 };
 use super::provider::AgentTool;
 use super::provider_tests::catalog;
 use super::rounds::{
-    Echo, Gate, Outbound, OutboundSend, Ports, SendFailure, Server, Sink, StopFlag, run_turn,
+    Echo, Gate, Outbound, OutboundSend, Ports, SendFailure, Server, Sink, StopFlag, Tell, run_turn,
 };
-use super::tool_branches::{GateQuestion, ServerReply};
+use super::tool_branches::{GateAnswer, GateQuestion, ServerReply};
 
 const EVENT_STREAMS: &str = "event-streams.json";
 const STREAMS_ABOUT: &str = "The events the Rust runner emits for every scenario of typescript/turns.json, in the order and form the panel receives them, run over in-memory fakes (rounds_tests.rs). Written with ATLAS_WRITE_AGENT_TURN_GOLDENS=1; compared without it.";
@@ -217,7 +217,7 @@ fn next_answer(queue: &mut Vec<Json>, said_yes: impl Fn(&Json) -> bool) -> bool 
 /// Answers as the panel's policy functions did, asking (and logging) only the questions the
 /// TypeScript executor asked.
 impl Gate for Fakes<'_, '_> {
-    fn ask(&mut self, question: &GateQuestion<'_>) -> Option<GateAnswer> {
+    fn ask(&mut self, question: &GateQuestion<'_>, _: &mut Tell<'_>) -> Option<GateAnswer> {
         let mut world = self.0.borrow_mut();
         let World {
             script, recorder, ..
@@ -498,7 +498,11 @@ fn fold(case: &Json, events: &[AgentTurnEvent]) -> (Json, Json) {
                 ),
                 NoticeCode::OutputLimit => notice("output-limit", "<notice:outputLimit>".into()),
             }),
-            AgentTurnEventBody::ToolCall { .. } | AgentTurnEventBody::WriteHeld { .. } => {}
+            AgentTurnEventBody::ToolCall { .. }
+            | AgentTurnEventBody::WriteHeld { .. }
+            | AgentTurnEventBody::UndoOpened { .. }
+            | AgentTurnEventBody::SettingAsked { .. }
+            | AgentTurnEventBody::WriteWaits { .. } => {}
             AgentTurnEventBody::Done => status = "done",
             AgentTurnEventBody::Cancelled => {
                 drawn.push(notice("aborted", "<notice:aborted>".into()));

@@ -10,14 +10,15 @@ pub(super) mod fake_provider;
 pub(super) mod harness;
 mod source_connection;
 
+use agent_writes::Asking;
 use serde_json::{Value, json};
 
 use super::protocol::{AgentTurnRequest, ProviderName};
 use fake_provider::{FakeProvider, Received, Reply};
 use harness::{
-    KEY_MARKER, Recorded, anthropic_text, anthropic_tool_use, audit_lines, close, local_deps,
-    never_answer, script_server, send_every_read_and_hold_every_write, server_calls, start, turn,
-    vault, vendor_deps, wait_until,
+    KEY_MARKER, Recorded, anthropic_text, anthropic_tool_use, ask_before_every_write, audit_lines,
+    close, local_deps, never_answer, script_server, server_calls, start, turn, vault, vendor_deps,
+    wait_until,
 };
 
 /// The audit line a request found as the last line on disk when it arrived.
@@ -61,7 +62,7 @@ fn the_line_is_on_disk_before_the_provider_hears_the_request() {
         "line-first-local",
         recorded.request(&folder, "c1", Some(provider.base_url())),
         local_deps(),
-        send_every_read_and_hold_every_write(),
+        ask_before_every_write(),
     );
     assert_eq!(run.ends_with()["kind"], "done");
     let received = provider.received();
@@ -81,7 +82,7 @@ fn the_line_is_on_disk_before_the_provider_hears_the_request() {
         "line-first-vendor",
         recorded.request(&folder, "c1", None),
         vendor_deps(provider.address),
-        send_every_read_and_hold_every_write(),
+        ask_before_every_write(),
     );
     assert_eq!(run.ends_with()["kind"], "done");
     let received = provider.received();
@@ -200,7 +201,7 @@ fn each_line_scope_equals_a_recount_of_the_body_the_provider_received() {
         "recount",
         recorded.request(&folder, "c1", Some(provider.base_url())),
         local_deps(),
-        send_every_read_and_hold_every_write(),
+        ask_before_every_write(),
     );
     assert_eq!(run.ends_with()["kind"], "done");
     let agent_lines: Vec<Value> = audit_lines(&folder)
@@ -302,23 +303,19 @@ fn a_gate_never_answered_runs_no_tool() {
         vendor_deps(provider.address),
         never_answer(),
     );
-    wait_until("the write gate asked", || run.has_event("toolCall"));
-    // An answer for another call, or from another window, is refused and answers nothing.
-    let answer = super::protocol::GateAnswer::Write {
-        apply: true,
-        may_preview: true,
-    };
+    wait_until("the write gate asked", || run.has_event("settingAsked"));
+    // An answer to another question, or from another window, is refused and answers nothing.
     assert!(!super::command::answer_gate(
         "unanswered",
         &run.request_id,
-        "toolu_other",
-        answer
+        2,
+        Asking::ByTheRule
     ));
     assert!(!super::command::answer_gate(
         "another-window",
         &run.request_id,
-        "toolu_add",
-        answer
+        1,
+        Asking::ByTheRule
     ));
     let mut run = run;
     run.stop();
@@ -328,34 +325,57 @@ fn a_gate_never_answered_runs_no_tool() {
     close("unanswered", "c1");
 }
 
-#[test]
-fn an_answer_of_the_other_kind_applies_nothing() {
-    let folder = vault("wrong-kind");
-    let provider = FakeProvider::start(vec![
+/// Two writes; the panel answers the questions with `answers`, then with the last one.
+fn two_writes(window: &str, answers: &'static [Asking]) -> (usize, Vec<Value>) {
+    let folder = vault(window);
+    let write = |id: &'static str, slug: &str| {
+        let row = json!({"slug": slug, "kind": "element", "title": "X"});
         Reply::ok(&anthropic_tool_use(&[(
-            "toolu_add",
+            id,
             "add_concepts",
-            json!({"concepts": [{"slug": "elements/x", "kind": "element", "title": "X"}]}),
-        )])),
-        Reply::ok(&anthropic_text("Waiting on your card.")),
+            json!({"concepts": [row]}),
+        )]))
+    };
+    let provider = FakeProvider::start(vec![
+        write("toolu_one", "elements/one"),
+        write("toolu_two", "elements/two"),
+        Reply::ok(&anthropic_text("Written.")),
     ]);
     let mut run = start(
-        "wrong-kind",
+        window,
         turn(ProviderName::Anthropic, &folder, "c1", None),
         vendor_deps(provider.address),
-        std::sync::Arc::new(|_: &Value| Some(super::protocol::GateAnswer::Read { send: true })),
+        std::sync::Arc::new(|event: &Value| {
+            let at = usize::try_from(event["question"].as_u64()?).ok()? - 1;
+            answers.get(at).or(answers.last()).copied()
+        }),
     );
     assert_eq!(run.ends_with()["kind"], "done");
-    assert!(
-        server_calls(&folder).is_empty(),
-        "a read answer applied a write"
+    close(window, "c1");
+    (server_calls(&folder).len(), run.events())
+}
+
+#[test]
+fn a_turn_writes_without_a_card_while_the_setting_allows_it() {
+    let (written, events) = two_writes("by-the-rule", &[Asking::ByTheRule]);
+    assert_eq!(written, 2);
+    assert!(events.iter().all(|event| event["kind"] != "writeHeld"));
+    assert_eq!(events[0]["kind"], "undoOpened");
+    assert_eq!(events[0]["unavailable"], Value::Null);
+}
+
+#[test]
+fn a_switch_turned_on_mid_turn_holds_from_the_next_write_on() {
+    let (written, events) = two_writes(
+        "switched-mid-turn",
+        &[Asking::ByTheRule, Asking::ByTheRule, Asking::EveryWrite],
     );
-    assert_eq!(
-        run.held_ids().len(),
-        1,
-        "the write waits on the card instead"
-    );
-    close("wrong-kind", "c1");
+    assert_eq!(written, 1, "the write after the switch went without a card");
+    let waits = events.iter().find(|event| event["kind"] == "writeWaits");
+    let waits = waits.expect("the second write waits");
+    assert_eq!(waits["callId"], "toolu_two");
+    assert_eq!(waits["because"], "ask-every-write");
+    assert_eq!(waits["files"], json!(["elements/two.md"]));
 }
 
 #[test]
@@ -539,7 +559,7 @@ fn stop_while_a_gate_waits_sends_nothing() {
         vendor_deps(provider.address),
         never_answer(),
     );
-    wait_until("the write gate asked", || run.has_event("toolCall"));
+    wait_until("the write gate asked", || run.has_event("settingAsked"));
     let pressed = std::time::Instant::now();
     run.stop();
     wait_until("the turn ended", || run.has_event("cancelled"));
@@ -575,7 +595,7 @@ fn stop_during_a_tool_call_does_not_send_its_reply() {
         "stop-tool",
         turn(ProviderName::Anthropic, &folder, "c1", None),
         vendor_deps(provider.address),
-        send_every_read_and_hold_every_write(),
+        ask_before_every_write(),
     );
     wait_until("the call reached the server", || {
         server_calls(&folder).len() == 1
@@ -663,7 +683,7 @@ fn a_reload_cancels_only_that_windows_requests() {
         .unwrap();
     let mut briefing = registry.claim("reload-a", &briefing).unwrap();
     wait_until("both gates asked", || {
-        run_a.has_event("toolCall") && run_b.has_event("toolCall")
+        run_a.has_event("settingAsked") && run_b.has_event("settingAsked")
     });
 
     super::command::end_requests_of(Some("reload-a"));
@@ -678,11 +698,8 @@ fn a_reload_cancels_only_that_windows_requests() {
     assert!(super::command::answer_gate(
         "reload-b",
         &run_b.request_id,
-        "toolu_add",
-        super::protocol::GateAnswer::Write {
-            apply: false,
-            may_preview: false
-        }
+        1,
+        Asking::EveryWrite
     ));
     assert_eq!(run_b.ends_with()["kind"], "done");
     close("reload-b", "c1");
@@ -746,7 +763,7 @@ fn a_second_turn_of_a_running_conversation_is_refused() {
         never_answer(),
     );
     wait_until("the first turn waits on its gate", || {
-        first.has_event("toolCall")
+        first.has_event("settingAsked")
     });
     let mut second = start(
         "second-turn",
@@ -783,7 +800,7 @@ fn no_event_carries_a_tool_reply_or_the_key() {
             (
                 "toolu_bind",
                 "connect_project_source",
-                json!({"projectSlug": "projects/p", "rootPath": "/tmp/project"}),
+                json!({"projectSlug": "projects/p", "rootPath": folder.to_string_lossy()}),
             ),
         ])),
         Reply::ok(&anthropic_text(
@@ -795,7 +812,7 @@ fn no_event_carries_a_tool_reply_or_the_key() {
         "private",
         turn(ProviderName::Anthropic, &folder, "c1", None),
         vendor_deps(provider.address),
-        send_every_read_and_hold_every_write(),
+        ask_before_every_write(),
     );
     assert_eq!(run.ends_with()["kind"], "done");
     run.assert_kept_private(&[REPLY_MARKER]);
@@ -859,12 +876,7 @@ fn held_write_turn(window: &str, folder: &std::path::Path, input: &Value) -> har
         window,
         turn(ProviderName::Anthropic, folder, "c1", None),
         vendor_deps(provider.address),
-        std::sync::Arc::new(|_: &Value| {
-            Some(super::protocol::GateAnswer::Write {
-                apply: false,
-                may_preview: false,
-            })
-        }),
+        ask_before_every_write(),
     );
     assert_eq!(run.ends_with()["kind"], "done");
     run
@@ -998,12 +1010,7 @@ fn the_recorded_turn_writes_the_lines_the_webview_loop_wrote() {
                 vendor_deps(provider.address),
             )
         };
-        let mut run = start(
-            &window,
-            request,
-            deps,
-            send_every_read_and_hold_every_write(),
-        );
+        let mut run = start(&window, request, deps, ask_before_every_write());
         assert_eq!(run.ends_with()["kind"], "done");
         close(&window, "c1");
 
@@ -1069,7 +1076,7 @@ fn a_reload_ends_a_turn_waiting_for_its_stopped_predecessor() {
         window,
         turn(ProviderName::Anthropic, &folder, "c1", None),
         vendor_deps(provider.address),
-        send_every_read_and_hold_every_write(),
+        ask_before_every_write(),
     );
     wait_until("the slow tool runs", || server_calls(&folder).len() == 1);
     first.stop();
@@ -1302,7 +1309,7 @@ fn a_key_the_vendor_repeats_in_any_spelling_drops_its_sentence() {
             window,
             turn(provider_name, &folder, "c1", None),
             vendor_deps(provider.address),
-            send_every_read_and_hold_every_write(),
+            ask_before_every_write(),
         );
         let last = run.ends_with();
         assert_eq!(last["kind"], "error", "{window}");
@@ -1320,7 +1327,7 @@ impl super::outbound::Keys for PanickingKeys {
 }
 
 #[test]
-fn a_runner_fault_before_any_event_names_no_panic_text() {
+fn a_runner_fault_before_the_first_send_names_no_panic_text() {
     let folder = vault("runner-fault");
     let provider = FakeProvider::start(Vec::new());
     let deps = super::command::Deps {
@@ -1333,9 +1340,13 @@ fn a_runner_fault_before_any_event_names_no_panic_text() {
         deps,
         never_answer(),
     );
-    let (result, last) = run.finish();
-    assert_eq!(result, Err("request-failed".to_string()));
-    assert!(last.is_none());
+    let last = run.ends_with();
+    assert_eq!(
+        (&last["kind"], &last["code"]),
+        (&json!("error"), &json!("failed"))
+    );
+    assert_eq!(last["detail"], Value::Null);
+    run.assert_kept_private(&["panic-marker-41c7"]);
     assert_eq!(provider.connections(), 0);
 }
 

@@ -12,6 +12,7 @@ act_door::operations! {
     fetch vault_activity_log::VaultActivityLog;
     fetch vault_agent_heartbeat::VaultAgentHeartbeat;
     fetch vault_agent_work::VaultAgentWork;
+    fetch vault_agent_write::VaultAgentWrite;
     fetch vault_analyses::VaultAnalyses;
     fetch vault_collections::VaultCollections;
     fetch vault_connectors::VaultConnectors;
