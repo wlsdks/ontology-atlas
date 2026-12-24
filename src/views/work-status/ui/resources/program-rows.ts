@@ -1,4 +1,4 @@
-import type { LoadGroup, LoadRead, OutsideProgram, ProgramSum, SessionLoad } from '@/shared/lib/work-status/tauri-work-status';
+import type { AgentElsewhere, LoadGroup, LoadRead, OutsideProgram, ProgramSum, SessionLoad } from '@/shared/lib/work-status/tauri-work-status';
 
 import type { MonitorSession } from '../../model/monitor-view';
 import { gigabytes } from './resource-form';
@@ -50,6 +50,19 @@ const together = (parts: readonly Held[]): Held => ({
   gb: parts.reduce((sum, { gb }) => sum + gb, 0),
 });
 
+export interface ElsewhereRows {
+  /** Largest memory first, as Rust gives them. */
+  named: AgentElsewhere[];
+  more: (Held & { count: number }) | null;
+}
+
+/** The agents that work outside this repository, those past `namedAtMost` as one sum. */
+export function elsewhereRowsOf(sample: LoadRead, namedAtMost: number): ElsewhereRows {
+  const agents = sample.outsidePrograms?.agents ?? [];
+  const past = agents.slice(namedAtMost).map(({ load }) => heldBy(load));
+  return { named: agents.slice(0, namedAtMost), more: past.length > 0 ? { count: past.length, ...together(past) } : null };
+}
+
 export interface OutsideRows {
   /** `null`: not read in this sample. */
   named: (Held & { name: string })[] | null;
@@ -74,6 +87,7 @@ export function outsideRowsOf(sample: LoadRead, sessions: readonly MonitorSessio
   const past = programs?.filter(program => !largest.has(program)).map(heldBy) ?? [];
   const accounted = together([
     ...(programs ?? []).map(heldBy),
+    ...(sample.outsidePrograms?.agents ?? []).map(({ load }) => heldBy(load)),
     ...sessions.flatMap(({ agent }) => {
       const load = agent.pid === null ? undefined : sample.sessions[agent.pid];
       return load ? [heldBy(load)] : [];

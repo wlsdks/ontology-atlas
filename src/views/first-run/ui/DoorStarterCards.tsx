@@ -65,6 +65,7 @@ export function DoorStarterCards({
             </span>
             <span className="mt-2.5 text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
               {starter === 'code' && codeChoosing ? t('busy') : t(copy.title)}
+              {starter === 'organization' ? <>{' '}<span className="inline-block break-keep text-label font-normal text-[color:var(--color-text-tertiary)]">{t('organizationMeaning')}</span></> : null}
             </span>
             <span className="mt-0.5 break-keep text-label text-[color:var(--color-text-tertiary)]">{t(copy.body)}</span>
           </button>

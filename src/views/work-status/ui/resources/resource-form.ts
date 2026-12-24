@@ -13,7 +13,7 @@ export interface ResourceForm {
   outsideRow: number;
   /** Kinds of program named in a session's row. */
   kinds: number;
-  /** Programs named outside sessions. */
+  /** Programs named outside sessions, and agents named in other folders. */
   outsidePrograms: number;
 }
 
