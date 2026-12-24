@@ -6,6 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { passingRunOfTree } from "./find-passing-run-of-tree.mjs";
+import { PORTABLE_JOB, WHOLE_RUN_JOBS } from "./whole-rust-run.mjs";
 
 const tree = "a".repeat(40);
 const other = "b".repeat(40);
@@ -64,28 +65,21 @@ test("reuses a manual run only when it carries the full-set title", () => {
   assert.equal(withTitle([{ databaseId: 1, headSha: "head1", event: "pull_request", displayTitle: "feat: x" }]), 1);
 });
 
-test("asks GitHub for one event's runs alone, so an hourly run never reuses a pull request's share", () => {
-  const dir = mkdtempSync(join(tmpdir(), "passing-run-of-tree-"));
-  try {
-    const gh = join(dir, "gh");
-    const runs = JSON.stringify([{ databaseId: 1, headSha: "head1", event: "pull_request" }]);
-    writeFileSync(gh, `#!/bin/sh
-case "$*" in
-  *"--event schedule"*) echo '[]' ;;
-  "run list"*) echo '${runs}' ;;
-  api*) echo ${tree} ;;
-  *) echo '{"jobs":[{"name":"Test Rust on macOS","conclusion":"success"}]}' ;;
-esac
-`);
-    chmodSync(gh, 0o755);
-    const run = (...args) => spawnSync(
-      process.execPath,
-      ["scripts/desktop/find-passing-run-of-tree.mjs", "--workflow=windows-beta-check.yml", `--tree=${tree}`, ...args],
-      { encoding: "utf8", env: { ...process.env, OATLAS_GH_BIN: gh, GITHUB_OUTPUT: "" } },
-    ).stdout.trim();
-    assert.equal(run(), "run=1");
-    assert.equal(run("--event=schedule"), "run=");
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+test("a push reuses a run that passed the portable tests, and a whole Rust run only a whole one", () => {
+  const plan = { name: "Plan Rust checks", conclusion: "success" };
+  const listed = (skipped) => [plan, ...[PORTABLE_JOB, ...WHOLE_RUN_JOBS].map((name) => ({ name, conclusion: skipped.includes(name) ? "skipped" : "success" }))];
+  const every = [PORTABLE_JOB, ...WHOLE_RUN_JOBS];
+  const reusing = [{ ...plan, steps: [{ name: "Reuse run 9" }] }];
+  const search = (event, byId, options) =>
+    passingRunOfTree({ runs: [{ databaseId: 8, headSha: "head1", event }], tree, treeOf: (sha) => trees[sha], jobsOf: (id) => byId[id], ...options });
+  const push = { requireJob: PORTABLE_JOB };
+  const whole = { wholeRust: true };
+  assert.equal(search("pull_request", { 8: listed(WHOLE_RUN_JOBS) }, push), 8);
+  assert.equal(search("push", { 8: listed(every) }, push), null, "its portable tests did not run");
+  assert.equal(search("push", { 8: [plan] }, push), null, "it lists only its plan");
+  assert.equal(search("schedule", { 8: listed([]) }, whole), 8);
+  assert.equal(search("schedule", { 8: reusing, 9: listed([]) }, whole), 9, "the run that did the work is named");
+  assert.equal(search("schedule", { 8: [plan] }, whole), null, "a green plan alone proves nothing");
+  assert.equal(search("schedule", { 8: listed(["Test Rust on Windows"]) }, whole), null);
+  assert.equal(search("pull_request", { 8: listed([]) }, whole), null);
 });

@@ -1,6 +1,6 @@
 /** Waiting for a pull request's own CI: the one run it asks for, its reruns, and its verdict. */
 
-import { EMPTY_BEFORE_REFIRE, ciStep, readBrokenRuns, readChecks, runInFlight, unfinishedRun } from './check-state.mjs';
+import { ciStep, readBrokenRuns, readChecks, runInFlight, unfinishedRun } from './check-state.mjs';
 import { CONFLICT_INSTRUCTION, refuseLanding } from './landing-refusals.mjs';
 import { ownRunReruns } from './own-run-reruns.mjs';
 
@@ -12,6 +12,12 @@ const POLL_SECONDS = 20;
 
 /** Silent reads after GitHub was asked again before the wait ends: ten minutes with no run going. */
 const SILENT_READS = 30;
+
+/**
+ * Reads of an ended run with only cancelled jobs before the wait ends: five minutes, in which
+ * `rerun-lost-jobs.yml`, which GitHub starts only once the run has ended, reruns a job no runner took.
+ */
+const CANCELLED_READS = 15;
 
 /**
  * Run a pull request's own CI and wait for its verdict: mark a draft ready, which fires the one
@@ -28,7 +34,6 @@ export function awaitOwnCi({ pr, deps, args, requiredContexts, deadline, red = n
   let cancelledReads = 0;
   if (red) {
     const first = judgeRed(pr, red);
-    if (first.action === 'capacity') return { state: 'stopped', reason: first.why, pr };
     if (first.action === 'red') return { state: 'red', failed: red, pr, reran: false, why: first.why };
     rerunning = first.action === 'rerun';
     if (!rerunning) log(`PR #${pr.number}'s red run is ${first.action === 'wait' ? 'still finishing' : 'cancelled, not failed'}; waiting before judging it`);
@@ -71,10 +76,9 @@ export function awaitOwnCi({ pr, deps, args, requiredContexts, deadline, red = n
       const { action, why, reran } = judgeRed(current, step.failed);
       if (action === 'rerun') rerunning = true;
       if (action === 'rerun' || action === 'wait') continue;
-      if (action === 'capacity') return { state: 'stopped', reason: why, pr: current };
       if (action === 'not-run') {
-        cancelledReads += 1;
-        if (cancelledReads >= EMPTY_BEFORE_REFIRE) {
+        cancelledReads = unfinishedRun(deps, head) ? 0 : cancelledReads + 1;
+        if (cancelledReads >= CANCELLED_READS) {
           return { state: 'stopped', reason: `its run on ${current.headRefOid.slice(0, 9)} was cancelled and nothing replaced it`, pr: current };
         }
         continue;

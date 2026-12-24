@@ -45,7 +45,7 @@ exists, it holds the method and the limits. Why the checks were slow stands in
 
 | Tried | Why we expected it to help | Before and after | Verdict, and why |
 |---|---|---|---|
-| [Mac checks hourly on `main`, not on pull requests](../improvements/checks/macos-is-checked-hourly-on-main.md) | Runs waited for Macs that never came; busy projects do the same ([study](../research/2026-12-24-merging-many-small-changes.md)) | Slowest tenth of Rust runs 57.7 to 14.5 min, replayed on 68 runs | Kept. All seven slowest runs had lost a Mac |
+| [Mac checks hourly on `main`, not on pull requests](../improvements/checks/macos-is-checked-hourly-on-main.md) | Runs waited for Macs that never came; busy projects do the same ([study](../research/2026-12-24-merging-many-small-changes.md)) | Slowest tenth of Rust runs 57.7 to 14.5 min, replayed on 68 runs | Replaced the same day: [one whole run every four hours](../improvements/checks/one-whole-run-checks-windows-and-macos.md) takes Windows and the app on Linux along. All seven slowest runs had lost a Mac |
 | [At most four parts in one branch](../improvements/ways-of-working/parallel-work-joins-in-one-branch.md) | Two to four parts took 0.9 h to `main`, five to ten 4.3 h | Not measured. The trial below broke the rule on purpose and does not settle it | On main. Whether the limit stays is open: the maintainer decides |
 | [Everything finished in one branch, checked once](../experiments/2026-12-24-nineteen-branches-in-one-landing.md) | One run in place of one for each part | 19 parts in 239 min, one trial; 10.7 CI machine hours against about 12.9, estimated | Open: the maintainer decides. Step by step below |
 | [A check fails only for the change itself](../improvements/checks/a-check-fails-only-for-the-change-itself.md) | Two rules judged something outside the change | 9 of 42 red commits in three days came from them | Kept |
@@ -94,7 +94,7 @@ the same work, so only figures from one machine are compared.
 | Virus scanner off the work folders | Another project's run fell from 20 to 5 min, with other changes | 244 to 239 s, one run | Dropped. The scanner is already off on these machines |
 | Temporary files on the fast drive | Another project's jobs fell by 11 to 28 % ([study](../research/2026-12-24-keeping-main-healthy-at-high-volume.md)) | 283 to 244 s, one run on the slow drive | Kept, in place since 19 December |
 | Build once, hand the programs to the other machines | Each of three machines compiles the same code | 527 s against 468 s for two machines, worked out only | Dropped: by our guess, packing and sending cost more than they save. Not run |
-| Two machines in place of three | Each machine repeats the build | 468 against 402 s, but 15.6 against 20.1 machine minutes, worked out only | Open until the shorter Git tests are measured |
+| Two machines in place of three | Each machine repeats the build | With [less asked of Git and the disk](../improvements/checks/windows-tests-ask-less-of-git-and-the-disk.md) the slower of two would test for about 400 s, the slowest of three does for 306 s; two would save about 7 machine minutes a run. Worked out only | Dropped for now: over a minute longer. Look again when the Windows tests take under 2,800 s summed, from about 3,150 s |
 
 ### Tests
 

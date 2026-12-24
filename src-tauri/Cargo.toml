@@ -463,6 +463,28 @@ opt-level = 3
 [profile.dev.package.map-layout]
 opt-level = 3
 
+# The rules on every file of the workspace parse all of it, and unoptimised these two take most of
+# that time: the three longest such tests fell from 29 to 14 s in all, four tests at once.
+[profile.dev.package.syn]
+opt-level = 3
+
+[profile.dev.package.proc-macro2]
+opt-level = 3
+
+# The Korean order of titles and the hash of a graph, computed for each of fifty thousand concepts by
+# the tests of a large folder. Like the two above they are outside libraries, which CI keeps built.
+[profile.dev.package.icu_collator]
+opt-level = 3
+
+[profile.dev.package.icu_collections]
+opt-level = 3
+
+[profile.dev.package.icu_normalizer]
+opt-level = 3
+
+[profile.dev.package.sha2]
+opt-level = 3
+
 # Programs that stay on this computer or in a CI job: the tests' `site-data` and the MCP server an
 # agent runs from a checkout. The shipping link took 300 s after a one-line edit where this takes 4
 # to 9 s (`docs/improvements/checks/helper-programs-skip-the-shipping-link.md`). Its builds land in

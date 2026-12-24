@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use crate::HardeningError;
 use crate::pre_read::{ConfigEntry, Environment, Place, read_config};
 use crate::program_keys::pattern;
-use crate::repository_files::{ConfigTexts, RepositoryFiles};
+use crate::repository_files::{ConfigTexts, RepositoryFiles, is_surely_in_none};
 use crate::text_files::{NamedTexts, named_by, setting_of};
 
 /// What one read of the program keys may print.
@@ -298,6 +298,16 @@ impl ReadRepository {
         {
             known = Some((Arc::clone(&entry.files), entry.programs.clone()));
         }
+        // No config is a repository's there, so none names a program.
+        if let Place::Around(folder) = place
+            && known.is_none()
+            && is_surely_in_none(folder)
+        {
+            return Ok(Self {
+                files: None,
+                programs: Arc::default(),
+            });
+        }
         let (files, last) = match known {
             Some((files, last)) => (Some(files), last),
             None => (
@@ -555,6 +565,32 @@ mod tests {
                 "{key}: without effect"
             );
         }
+    }
+
+    /// Every tool call on a folder without a repository asked four times over that there is none.
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_surely_in_no_repository_is_read_without_a_start() {
+        use std::os::unix::fs::PermissionsExt;
+        let base = tempfile::tempdir().expect("folder");
+        let (bin, folder) = (base.path().join("bin"), base.path().join("folder"));
+        for made in [&bin, &folder] {
+            std::fs::create_dir(made).expect("folder");
+        }
+        let program = bin.join("git");
+        let started = bin.join("started");
+        let text = format!("#!/bin/sh\necho >> '{}'\nexit 3\n", started.display());
+        std::fs::write(&program, text).expect("program");
+        let mode = std::fs::Permissions::from_mode(0o755);
+        std::fs::set_permissions(&program, mode).expect("mode");
+        let environment = [("PATH".into(), bin.into_os_string())];
+        let read = || ReadRepository::at(&Place::Around(folder.clone()), &environment);
+
+        let outside = read().expect("nothing to ask");
+        assert!(outside.files.is_none() && *outside.programs == NamedPrograms::default());
+        assert!(!started.exists(), "git was started");
+        std::fs::write(folder.join(".git"), "gitdir: elsewhere\n").expect("file");
+        assert!(read().is_err() && started.exists(), "only git can tell");
     }
 
     /// A file system may keep times as coarse as two seconds, so that a write leaves no stamp.

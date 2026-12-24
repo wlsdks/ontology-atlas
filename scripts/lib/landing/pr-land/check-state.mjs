@@ -1,21 +1,9 @@
 /** What a pull request's check rollup proves: the newest result per context, required or not. */
 
-import { JOB_OF_OUTPUT, MACOS_OUTPUTS } from '../../../ci/rust-impact.mjs';
 import { brokenRuns } from './workflow-runs.mjs';
-
-/** The macOS jobs of `windows-beta-check.yml`, the only ones a landing may leave to `main`. */
-export const MACOS_JOBS = new Set(MACOS_OUTPUTS.map((output) => JOB_OF_OUTPUT[output]));
-
-/** How long a macOS job no runner took holds a landing after every other check finished green. */
-const MACOS_WAIT_MINUTES = 10;
 
 /** Consecutive reads with no run reported before a landing asks GitHub again. */
 export const EMPTY_BEFORE_REFIRE = 4;
-
-/** What a landing says when no runner took a macOS job: in the log and on the pull request. */
-export function macosUncheckedNote(jobs) {
-  return `macOS was not checked before this merge: no runner took ${jobs.join(', ')}, and every other check had been green for ${MACOS_WAIT_MINUTES} minutes. The run of this merge on main asks for a Mac again; when that fails or gets none, \`pnpm main:health\` names it until a run of every Rust crate passes.`;
-}
 
 /** 2 means completed with a real result, 1 still running, 0 `SKIPPED`. */
 function verdictRank(run) {
@@ -130,49 +118,6 @@ export function otherCheckState({ rollup = [], requiredContexts = [], allowFaili
   return { state, failed, accepted, unmatched, running };
 }
 
-/**
- * Since when macOS job `name` has waited for a machine, in ms. `null` when an attempt of it on this
- * head ever had one: that attempt may have failed, and a rerun only queues the job again. `NaN` when
- * an attempt could not be read.
- */
-function macosQueuedSince({ name, rollup, attemptsOf }) {
-  const runIds = [...new Set(rollup.filter((check) => check.name === name).map(workflowRunId))];
-  const attempts = runIds.map((id) => (id === null ? [] : attemptsOf(id) ?? []).filter((job) => job.name === name));
-  if (attempts.flat().some((job) => job.runner_name || Number(job.steps ?? 0) > 0)) return null;
-  if (attempts.some((listed) => listed.length === 0)) return Number.NaN;
-  return Math.max(...attempts.flat().map((job) => Date.parse(job.created_at)));
-}
-
-/**
- * `other` with a macOS job no runner ever took, queued or cancelled by GitHub, read as running
- * until it and every other check have been still for `MACOS_WAIT_MINUTES`, then as `unchecked`: the
- * merge's own run on main checks macOS. A macOS job that ever started keeps its result, one whose
- * attempts cannot be read is waited for, and no other system's job is ever read this way.
- */
-function leaveUntakenMacos({ rollup, checks, other, nowMs, attemptsOf }) {
-  const byName = latestByName(rollup);
-  const isCancelled = (name) => String(byName.get(name).conclusion).toUpperCase() === 'CANCELLED';
-  const waiting = [...other.running, ...other.failed.map((row) => row.name)]
-    .filter((name) => MACOS_JOBS.has(name) && (isCancelled(name) || String(byName.get(name).status).toUpperCase() === 'QUEUED'));
-  if (waiting.length === 0) return other;
-  const longEnough = (since) => nowMs - since >= MACOS_WAIT_MINUTES * 60_000;
-  const finished = [...byName].filter(([name]) => !waiting.includes(name)).map(([, run]) => Date.parse(run.completedAt));
-  const othersDone = checks.state === 'green' && longEnough(Math.max(...finished));
-  const failed = other.failed.filter((row) => !waiting.includes(row.name));
-  const running = other.running.filter((name) => !waiting.includes(name));
-  const unchecked = [];
-  for (const name of waiting) {
-    // A queued one is awaited either way until then, so its attempts are not asked for.
-    const since = isCancelled(name) || othersDone ? macosQueuedSince({ name, rollup, attemptsOf }) : Number.NaN;
-    if (since === null && isCancelled(name)) failed.push(other.failed.find((row) => row.name === name));
-    else if (since !== null && othersDone && longEnough(since)) unchecked.push(name);
-    else running.push(name);
-  }
-  if (failed.length + running.length === 0) return { ...other, state: 'clear', failed, running, unchecked };
-  running.push(...unchecked);
-  return { ...other, state: failed.length > 0 ? 'failed' : 'running', failed, running };
-}
-
 /** The workflows of the head GitHub could not start, which no check in the rollup reports. */
 export function readBrokenRuns({ pr, deps, runs = deps.gh.listWorkflowRuns(pr.headRefOid) }) {
   return brokenRuns({ runs: runs ?? [], rollup: pr.statusCheckRollup ?? [], jobCount: deps.gh.countRunJobs });
@@ -183,14 +128,13 @@ export function readBrokenRuns({ pr, deps, runs = deps.gh.listWorkflowRuns(pr.he
  * rollup lists none of its requeued jobs, so it reads clear while the run says `queued`; and CodeQL
  * reports `NEUTRAL`, which passes, until every language is analysed. A run list that cannot be read
  * may hold such a run. A run does not count when each of its unfinished jobs is named by
- * `--allow-failing` or is a macOS job `other` leaves to main; one of those a runner just took, which
- * the rollup shows some seconds late, does.
+ * `--allow-failing`.
  */
 function withUnfinishedRuns({ other, allowFailing, runs, jobsOf }) {
   const isLeftOpen = (run) => {
-    if (allowFailing.length === 0 && !other.unchecked) return false;
+    if (allowFailing.length === 0) return false;
     const going = (jobsOf(run.id) ?? []).filter((job) => job.status !== 'completed');
-    return going.length > 0 && going.every((job) => allowFailing.includes(job.name) || (other.unchecked?.includes(job.name) && !job.runner_name));
+    return going.length > 0 && going.every((job) => allowFailing.includes(job.name));
   };
   const running = runs ? runs.filter((run) => run.status !== 'completed' && !isLeftOpen(run)).map((run) => run.name) : ['workflow runs GitHub did not list'];
   return running.length > 0 ? { ...other, state: 'running', running } : other;
@@ -201,8 +145,7 @@ export function readChecks({ pr, deps, requiredContexts, allowFailing = [] }) {
   const { gh } = deps;
   const rollup = pr.statusCheckRollup ?? [];
   const checks = requiredCheckState({ rollup, requiredContexts });
-  const listed = otherCheckState({ rollup, requiredContexts, allowFailing });
-  const other = leaveUntakenMacos({ rollup, checks, other: listed, nowMs: deps.now(), attemptsOf: (id) => gh.listRunJobs(id, { everyAttempt: true }) });
+  const other = otherCheckState({ rollup, requiredContexts, allowFailing });
   if (checks.state !== 'green' || other.state !== 'clear') return { checks, other };
   const runs = gh.listWorkflowRuns(pr.headRefOid);
   const broken = readBrokenRuns({ pr, deps, runs }).filter((run) => !allowFailing.includes(run.name));

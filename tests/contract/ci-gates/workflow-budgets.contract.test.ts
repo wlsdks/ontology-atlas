@@ -128,9 +128,9 @@ describe("CI job ceilings and required contexts", () => {
         continue;
       }
       if (!/pull_request|push:/.test(text)) continue;
-      // Its hourly run is main's only macOS verdict, so the next hour must not cancel a slow one.
+      // Its scheduled run is main's only Windows and macOS verdict, so the next must not cancel a slow one.
       if (file === "windows-beta-check.yml") {
-        expect(text, `${file} must cancel everything but its hourly run`).toContain(
+        expect(text, `${file} must cancel everything but its scheduled run`).toContain(
           "cancel-in-progress: ${{ github.event_name != 'schedule' }}",
         );
         continue;

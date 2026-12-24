@@ -6,34 +6,22 @@ import test from 'node:test';
 
 import {
   APP_PACKAGE,
-  IDLE_JOBS_TITLE,
-  JOB_OF_OUTPUT,
-  MACOS_OUTPUTS,
-  PARTS_OF_JOB,
-  PLAN_JOB,
   cratesOfPath,
   everyCratePlan,
   gitattributesSelection,
-  idleJobs,
-  idleJobsNotice,
   isVersionOnlyChange,
-  jobsOfIdleNotice,
   lockfileOwnEntries,
-  macosOnlyRustOf,
   manifestSections,
-  outputsForEvent,
   parsePatch,
-  partName,
   planChanges,
   planOutputs,
   repositoryPathOf,
-  reusedOutputs,
   withDependents,
   withSourceReads,
   workspaceGraph,
 } from './rust-impact.mjs';
-import { passingRunOfTree } from '../desktop/find-passing-run-of-tree.mjs';
-import { rustReadGraph, rustReadersOf } from '../lib/ci/rust-named-paths.mjs';
+import { PORTABLE_JOB, WHOLE_RUN_JOBS } from '../desktop/whole-rust-run.mjs';
+import { rustReadGraph } from '../lib/ci/rust-named-paths.mjs';
 import { rustTestCrates } from './rust-test-crates.mjs';
 
 /**
@@ -197,7 +185,7 @@ const SOURCES = {
   layout: 'const CASES: &str = include_str!("../../../../tests/fixtures/layout-cases.json");',
 };
 const GRAPH = withSourceReads(workspaceGraph(METADATA, '/repo'), (entry) => [].concat(SOURCES[entry.name] ?? []).map((text) => (typeof text === 'string' ? { file: 'src/lib.rs', text } : text)));
-const SETS = { portable: ['layout', 'store'], platform: [APP_PACKAGE, 'files', 'mcp-server'], installed: [] };
+const PORTABLE = ['layout', 'store'];
 
 test('the v2.10.14 release changed only version fields, so it runs no Rust job', () => {
   const diffs = parsePatch(RELEASE_4331);
@@ -219,21 +207,16 @@ test('the v2.10.14 release changed only version fields, so it runs no Rust job',
   const plan = planChanges(changes, GRAPH);
   assert.equal(plan.mode, 'version-only');
   assert.match(plan.reason, /^only version fields changed \(mcp\/package\.json, /);
-  const outputs = planOutputs(plan, SETS);
-  for (const output of Object.keys(JOB_OF_OUTPUT)) assert.equal(outputs[output], false, `${output} stays idle`);
-  assert.deepEqual(idleJobs(outputs).filter((name) => !name.includes(', part ')), Object.values(JOB_OF_OUTPUT));
+  const outputs = planOutputs(plan, PORTABLE);
+  assert.deepEqual([outputs.portable, outputs.whole], [false, false]);
 });
 
-test('the v2.10.13 release moved pinned versions in Rust source too, so the app alone runs', () => {
+test('the v2.10.13 release moved pinned versions in Rust source too, so the app alone is selected', () => {
   const diffs = parsePatch(RELEASE_4326_CLI);
   const file = 'src-tauri/src/acp/install/cli.rs';
   assert.equal(isVersionOnlyChange(file, diffs.get(file), new Set([APP_PACKAGE])), false);
-  const outputs = planOutputs(planChanges([{ path: file, versionOnly: false }], GRAPH), SETS);
-  assert.equal(outputs.crates, APP_PACKAGE);
-  assert.deepEqual(
-    [outputs.portable, outputs.platform, outputs.windows, outputs.lint, outputs.goldens, outputs.full],
-    [false, true, true, true, false, false],
-  );
+  const outputs = planOutputs(planChanges([{ path: file, versionOnly: false }], GRAPH), PORTABLE);
+  assert.deepEqual([outputs.crates, outputs.portable, outputs.whole], [APP_PACKAGE, false, false]);
 });
 
 test('a version-shaped line outside a version field is a change', () => {
@@ -303,43 +286,25 @@ test('a crate that names another member folder depends on it, and dependents fol
   assert.deepEqual([...withDependents(['mcp-server'], GRAPH)].sort(), ['mcp-server', APP_PACKAGE]);
 });
 
-test('the plan splits the selection by OS set and starts only the jobs it needs', () => {
-  const layout = planOutputs(planChanges([{ path: 'src-tauri/crates/layout/src/lib.rs', versionOnly: false }], GRAPH), SETS);
-  assert.deepEqual(
-    [layout.crates, layout.portable, layout.platform, layout.windows, layout.lint, layout.goldens, layout.app, layout.full],
-    ['layout', true, false, false, true, false, false, false],
-  );
-  const store = planOutputs(planChanges([{ path: 'src-tauri/crates/store/src/lib.rs', versionOnly: false }], GRAPH), SETS);
-  assert.equal(store.crates, `mcp-server ${APP_PACKAGE} store`.split(' ').sort().join(' '));
-  assert.deepEqual([store.portable, store.platform, store.goldens, store.full], [true, true, true, false]);
-  assert.deepEqual([store.windows, store.windowsLint], [true, true], 'Windows tests and lints a platform crate');
-  const script = planOutputs(planChanges([{ path: 'scripts/verify-windows/verify-windows-app-launch.mjs', versionOnly: false }], GRAPH), SETS);
-  assert.deepEqual([script.mode, script.windows, script.platform, script.lint], ['none', true, false, false]);
-  assert.equal(script.windowsLint, false, 'a script change gives Windows clippy no crate to lint');
-  const every = planOutputs(planChanges([{ path: 'rust-toolchain.toml', versionOnly: false }], GRAPH), SETS);
-  assert.deepEqual([every.mode, every.full, every.goldens, every.windows], ['all', true, true, true]);
-  assert.deepEqual(idleJobs(every), []);
-  const reused = reusedOutputs(every, 42);
-  assert.deepEqual([reused.mode, reused.run, reused.full, reused.windows], ['reused', '42', false, false]);
+test('a change starts the portable tests when it reaches a portable crate, and never a job of the whole run', () => {
+  const plan = (file) => planOutputs(planChanges([{ path: file, versionOnly: false }], GRAPH), PORTABLE);
+  const layout = plan('src-tauri/crates/layout/src/lib.rs');
+  assert.deepEqual([layout.crates, layout.portable, layout.whole], ['layout', true, false]);
+  assert.deepEqual([plan('src-tauri/src/main.rs').portable, plan('src-tauri/src/main.rs').whole], [false, false]);
+  // The toolchain and this workflow select every crate and still leave Windows and macOS to the whole run.
+  for (const file of ['rust-toolchain.toml', '.github/workflows/windows-beta-check.yml', 'src-tauri/crates/files/src/lib.rs']) {
+    const outputs = plan(file);
+    assert.deepEqual([outputs.portable, outputs.whole], [true, false], file);
+  }
+  const unreadable = planOutputs(everyCratePlan(GRAPH, 'x'), PORTABLE);
+  assert.deepEqual([unreadable.mode, unreadable.portable, unreadable.whole], ['all', true, false], 'a change that cannot be read is no whole run');
 });
 
-test('the plan names the jobs it leaves idle in a notice a reader of the run parses back', () => {
-  const messageOf = (notice) => {
-    assert.ok(notice.startsWith(`::notice title=${IDLE_JOBS_TITLE}::`), notice);
-    return notice.split('::')[2];
-  };
-  const store = planOutputs(planChanges([{ path: 'src-tauri/crates/store/src/lib.rs', versionOnly: false }], GRAPH), SETS);
-  assert.deepEqual(jobsOfIdleNotice(messageOf(idleJobsNotice(store))), [JOB_OF_OUTPUT.full]);
-  const reused = reusedOutputs(store, 42);
-  const idle = jobsOfIdleNotice(messageOf(idleJobsNotice(reused)));
-  assert.deepEqual(idle.filter((name) => !name.includes(', part ')), Object.values(JOB_OF_OUTPUT), 'a reused verdict leaves every job idle');
-  assert.deepEqual(
-    idle.filter((name) => name.includes(', part ')),
-    [1, 2, 3].map((part) => `Test Rust on Windows, part ${part} of 3`),
-    'an idle divided job leaves each of its parts idle',
-  );
-  const every = planOutputs(planChanges([{ path: 'rust-toolchain.toml', versionOnly: false }], GRAPH), SETS);
-  assert.equal(idleJobsNotice(every), null, 'a plan that runs every job writes no notice');
+test('a scheduled or manual run is a whole run', () => {
+  for (const event of ['schedule', 'workflow_dispatch']) {
+    const answer = execFileSync(process.execPath, ['scripts/ci/rust-impact.mjs', `--event=${event}`], { encoding: 'utf8', env: { ...process.env, GITHUB_OUTPUT: '', GITHUB_STEP_SUMMARY: '' } });
+    assert.match(answer, /^mode=whole\n[^]*\nportable=true\nwhole=true\n/, event);
+  }
 });
 
 test('a .gitattributes pattern selects the crates under or reading its folder', () => {
@@ -349,17 +314,19 @@ test('a .gitattributes pattern selects the crates under or reading its folder', 
   assert.ok(gitattributesSelection(diff('*.rs text eol=lf'), GRAPH).every);
 });
 
-test('this workspace: every file a crate reads starts the Rust workflow, on a pull request and on a push', () => {
+test('this workspace: every file that selects a portable crate starts the Rust workflow, on a pull request and on a push', () => {
   const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\0').filter(Boolean);
   const workflow = readFileSync(path.join(process.cwd(), '.github', 'workflows', 'windows-beta-check.yml'), 'utf8');
   const filters = [...workflow.matchAll(/^    paths:\n((?: {6}[-#] .+\n)+)/gm)].map(([, list]) => [...list.matchAll(/^ +- "(.+)"$/gm)].map(([, glob]) => glob));
   assert.equal(filters.length, 2);
+  const graph = rustReadGraph();
+  const { portable } = rustTestCrates(path.join(process.cwd(), 'src-tauri'));
   // GitHub's `**` takes a dot file, where Node's does not.
   const matches = (file, glob) => path.posix.matchesGlob(file.replaceAll('/.', '/'), glob);
   const starts = (globs, file) => globs.reduce((started, glob) => (glob.startsWith('!') ? started && !matches(file, glob.slice(1)) : started || matches(file, glob)), false);
-  const read = tracked.filter((file) => rustReadersOf(file).length > 0);
-  assert.ok(read.includes('src/shared/lib/project-source/agent-file-scan-protocol.ts'));
-  for (const globs of filters) assert.deepEqual(read.filter((file) => !starts(globs, file)).slice(0, 5), [], 'add these to both `paths:` lists of windows-beta-check.yml');
+  const selecting = tracked.filter((file) => planOutputs(planChanges([{ path: file, versionOnly: false }], graph), portable).portable);
+  assert.ok(selecting.includes('tests/fixtures/map-wire-cases.json'));
+  for (const globs of filters) assert.deepEqual(selecting.filter((file) => !starts(globs, file)).slice(0, 5), [], 'add these to both `paths:` lists of windows-beta-check.yml');
 });
 
 test('this workspace: literals and member folders the crates read are found', () => {
@@ -383,102 +350,29 @@ function workflowJobs(workflow) {
   return jobs;
 }
 
-test('each plan output starts the workflow job named for it, and nothing else starts that job', () => {
+test('a pull request and a push start only Linux jobs, and the whole run starts every other one', () => {
   const workflow = readFileSync(path.join(process.cwd(), '.github', 'workflows', 'windows-beta-check.yml'), 'utf8');
-  const jobs = [...workflowJobs(workflow).values()];
-  for (const [output, name] of Object.entries(JOB_OF_OUTPUT)) {
-    const job = jobs.find((block) => block.includes(`\n    name: ${name}\n`));
-    assert.ok(job, `no job is named ${name}`);
-    assert.match(job, PARTS_OF_JOB[name] ? /\n    needs: \[plan, [\w-]+\]\n/ : /\n    needs: plan\n/, `${name} waits for the plan`);
-    assert.match(job.split('\n').find((line) => line.startsWith('    if: ')) ?? '', new RegExp(`^    if: \\$\\{\\{ needs\\.plan\\.outputs\\.${output} == 'true' && `), `${name} runs on its plan output`);
-  }
+  const jobs = [...workflowJobs(workflow.slice(workflow.indexOf('\njobs:\n')))].map(([id, block]) => ({
+    id, name: /\n {4}name: (.+)\n/.exec(block)[1], starts: /\n {4}if: (.+)\n/.exec(block)[1], runner: /\n {4}runs-on: (.+)\n/.exec(block)[1],
+  }));
+  assert.deepEqual(jobs.filter(({ starts }) => starts === "github.event_name != 'pull_request' && needs.plan.outputs.whole == 'true'").map(({ name }) => name), [...WHOLE_RUN_JOBS]);
+  const before = jobs.filter(({ name }) => !WHOLE_RUN_JOBS.includes(name));
+  assert.deepEqual(before.map(({ id, runner }) => [id, runner]), ['audit-rust', 'format-rust', 'plan', 'test-rust-linux'].map((id) => [id, 'ubuntu-latest']));
+  assert.match(jobs.find(({ name }) => name === PORTABLE_JOB).starts, /^\$\{\{ needs\.plan\.outputs\.portable == 'true' && /);
   const plan = workflowJobs(workflow).get('plan');
-  assert.ok(plan.includes(`\n    name: ${PLAN_JOB}\n`), `the plan job is named ${PLAN_JOB}`);
-  assert.match(plan, /\n {8}run: >-\n {10}node scripts\/ci\/rust-impact\.mjs /, 'the plan job runs this script, which writes its idle notice');
-  for (const output of [...Object.keys(JOB_OF_OUTPUT), 'installed', 'app', 'crates', 'run']) {
+  for (const output of ['crates', 'portable', 'whole']) {
     assert.ok(plan.includes(`      ${output}: \${{ steps.impact.outputs.${output} }}`), `the plan job exports ${output}`);
   }
 });
 
-const ONLY_MACOS = macosOnlyRustOf(process.cwd());
-
-/** The jobs an event starts for a change of `files`, by plan output. */
-function startedBy(event, files) {
-  const plan = planChanges(files.map((file) => ({ path: file, versionOnly: false })), GRAPH);
-  const { outputs, left } = outputsForEvent(planOutputs(plan, SETS), { event, paths: files, onlyMacos: ONLY_MACOS });
-  return { started: Object.keys(JOB_OF_OUTPUT).filter((output) => outputs[output]), left, outputs };
-}
-
-test('a pull request and a push leave the macOS jobs to the hourly run, and still test Windows', () => {
-  for (const event of ['pull_request', 'push']) {
-    const { started, left, outputs } = startedBy(event, ['src-tauri/src/main.rs']);
-    assert.deepEqual(started, ['windows', 'windowsLint'], event);
-    assert.equal(outputs.platform, true, 'the Windows parts still see a platform crate');
-    assert.deepEqual(left, ['Lint Rust on macOS', 'Test Rust on macOS']);
-  }
-  assert.deepEqual(startedBy('push', ['docs/FEATURES.md']).left, [], 'nothing is left when there was nothing to check');
-});
-
-test('a change of macOS-only code, the toolchain or this workflow waits for macOS', () => {
-  for (const file of [
-    'src-tauri/src/system_calls/macos/host.rs', 'src-tauri/src/app_shell/tray.rs', 'src-tauri/Info.plist',
-    'rust-toolchain.toml', '.github/workflows/windows-beta-check.yml', 'scripts/ci/rust-impact.mjs',
-  ]) {
-    // The push plans what its pull request did, so a landing that left macOS unchecked starts it on main.
-    for (const event of ['pull_request', 'push']) {
-      const { started, left } = startedBy(event, ['docs/FEATURES.md', file]);
-      assert.deepEqual(MACOS_OUTPUTS.filter((output) => started.includes(output)), [...MACOS_OUTPUTS], `${event}: ${file}`);
-      assert.deepEqual(left, [], file);
-    }
-  }
-  const unread = outputsForEvent(planOutputs(planChanges([{ path: 'src-tauri/src/main.rs' }], GRAPH), SETS), { event: 'pull_request', paths: null });
-  assert.equal(unread.outputs.macos, true, 'a change that cannot be read runs everything');
-});
-
-test('the hourly run checks every crate on macOS alone, and a manual run checks every system', () => {
-  const every = planOutputs(everyCratePlan(GRAPH, 'x'), SETS);
-  const hourly = outputsForEvent(every, { event: 'schedule', paths: null }).outputs;
-  assert.deepEqual(Object.keys(JOB_OF_OUTPUT).filter((output) => hourly[output]), [...MACOS_OUTPUTS]);
-  assert.deepEqual(hourly.crates.split(' '), GRAPH.packages.map((pkg) => pkg.name).sort());
-  assert.equal(hourly.full, false, 'a release must not take the hourly run for one of every system');
-  assert.deepEqual(outputsForEvent(every, { event: 'workflow_dispatch', paths: null }).outputs, every);
-});
-
-test('the workflow starts the hourly run, never cancels it, and gives it a group of its own', () => {
+test('the workflow starts a whole run every four hours, never cancels it, and gives it a group of its own', () => {
   const workflow = readFileSync(path.join(process.cwd(), '.github', 'workflows', 'windows-beta-check.yml'), 'utf8');
-  assert.match(workflow, /\n {2}schedule:\n {4}- cron: "\d+ \* \* \* \*"\n/);
+  assert.match(workflow, /\n {2}schedule:\n {4}- cron: "\d+ \*\/4 \* \* \*"\n/);
   assert.match(workflow, /\n {2}cancel-in-progress: \$\{\{ github\.event_name != 'schedule' \}\}\n/);
-  assert.match(workflow, /\n {2}group: .*github\.event_name == 'schedule' && 'hourly' \|\| github\.ref/);
+  assert.match(workflow, /\n {2}group: .*github\.event_name == 'schedule' && 'whole' \|\| github\.ref/);
 });
 
-test('a divided job passes only when every part did, and its parts cover every test', () => {
-  const workflow = readFileSync(path.join(process.cwd(), '.github', 'workflows', 'windows-beta-check.yml'), 'utf8');
-  const jobs = workflowJobs(workflow);
-  const name = JOB_OF_OUTPUT.windows;
-  const total = PARTS_OF_JOB[name];
-  const named = [...jobs].filter(([, block]) => block.includes(`\n    name: ${partName(name)}\n`));
-  assert.equal(named.length, 1, `one job is named ${partName(name)}`);
-  const [[id, parts]] = named;
-  const all = Array.from({ length: total }, (_, index) => index + 1).join(', ');
-  const runsTests = "needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true'";
-  assert.ok(parts.includes(`\n        part: \${{ fromJSON((${runsTests}) && '[${all}]' || '[1]') }}\n`), 'every part runs when a crate is tested');
-  assert.ok(parts.includes('\n      fail-fast: false\n'), 'one part failing must not cancel the others');
-  const partitions = [...parts.matchAll(/--partition (\S+(?: matrix\.part \}\}\S*)?)/g)].map((match) => match[1]);
-  assert.deepEqual(partitions, [`hash:\${{ matrix.part }}/${total}`], 'the test step runs its part and no other');
-  const tests = parts.slice(0, parts.indexOf('--partition')).split('\n      - name: ').at(-1);
-  assert.ok(tests.includes(`if: env.PLANNED == 'true' && (${runsTests})\n`), 'no part skips its tests while the plan selects a crate');
-  const verdict = [...jobs.values()].find((block) => block.includes(`\n    name: ${name}\n`));
-  assert.ok(verdict.includes(`\n    needs: [plan, ${id}]\n`), 'the verdict waits for the parts');
-  assert.match(verdict, /\n    if: [^\n]*!cancelled\(\)/, 'a failed part must not skip the verdict, which would read as no failure');
-  assert.ok(verdict.includes(`PARTS: \${{ needs.${id}.result }}`), 'the verdict reads the parts');
-  assert.ok(verdict.includes('if [ "$PARTS" != "success" ]; then'), '"not failure" would pass a skipped or cancelled part');
-});
-
-test('a run whose Windows tests were idle is reused only by a plan that leaves them idle', () => {
-  const skipped = (jobName) => ({ name: jobName, conclusion: 'skipped' });
-  const jobs = [{ name: PLAN_JOB, conclusion: 'success' }, skipped(JOB_OF_OUTPUT.windows), skipped(partName(JOB_OF_OUTPUT.windows))];
-  const find = (exemptJobs) => passingRunOfTree({ runs: [{ databaseId: 9, headSha: 'head' }], tree: 't', treeOf: () => 't', jobsOf: () => jobs, exemptJobs });
-  const outputs = Object.fromEntries(Object.keys(JOB_OF_OUTPUT).map((output) => [output, true]));
-  assert.equal(find(idleJobs({ ...outputs, windows: false })), 9);
-  assert.equal(find(idleJobs(outputs)), null);
+test('a run that reuses another names it in a step, where `whole-rust-run.mjs` reads it', () => {
+  const plan = workflowJobs(readFileSync(path.join(process.cwd(), '.github', 'workflows', 'windows-beta-check.yml'), 'utf8')).get('plan');
+  assert.match(plan, /\n {6}- name: Reuse run \$\{\{ steps\.impact\.outputs\.run \}\}\n {8}if: steps\.impact\.outputs\.run != ''\n/);
 });

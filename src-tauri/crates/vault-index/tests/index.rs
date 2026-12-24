@@ -6,7 +6,7 @@
 
 mod common;
 
-use common::{Lcg, PROBE_QUERIES, TempVault, assert_consistent, found, truth, write_corpus};
+use common::{FilesNow, Lcg, PROBE_QUERIES, TempVault, assert_consistent, found, write_corpus};
 use std::collections::BTreeSet;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -294,12 +294,13 @@ fn korean_english_and_mixed_recall() {
         ("English", &["tokenizer", "vault", "zettelkasten"]),
         ("mixed", &["MCP서버", "SQLite 색인", "vault 경계"]),
     ];
+    let now = FilesNow::read(&vault.root, &files);
     let baseline = default_tokenizer_index(&vault.root, &files);
     let mut korean_truth = 0;
     let mut korean_baseline = 0;
     for (class, queries) in classes {
         for query in *queries {
-            let expected = truth(&vault.root, &files, query);
+            let expected = now.truth(query);
             assert!(
                 !expected.is_empty(),
                 "{class} {query}: the fixture contains it"
