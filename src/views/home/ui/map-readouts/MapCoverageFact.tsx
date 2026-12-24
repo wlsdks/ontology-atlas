@@ -162,6 +162,9 @@ export function MapCoverageFact({ model, onMapTheRest }: MapCoverageFactProps) {
                   ? t("panel.shareAll", { total: share.total })
                   : t("panel.share", { mapped: share.mapped, total: share.total, percent: share.percent })}
               </p>
+              <p className="text-label leading-label text-[color:var(--color-text-tertiary)]" data-testid="map-analysis-what-counts">
+                {t("panel.whatCounts")}
+              </p>
               {counted ? (
                 <p className="text-label leading-label text-[color:var(--color-text-tertiary)]" data-testid="map-analysis-counted">
                   {t("panel.counted", { number: counted.number, when: whenLabel(t, counted.when) })}

@@ -21,6 +21,7 @@ specification).
 | `breadth_map.rs` | Assembly, fitting to the response bound, the text |
 | `unit_collection.rs` | The walk, per-file facts, units and what was left out |
 | `source_class.rs`, `tooling_path.rs` | Product, test, example, benchmark, generated, vendored, docs, tooling, migration |
+| `rust_test_modules.rs` | A Rust file's text without its `#[cfg(test)] mod`s, which every reading of a product file takes |
 | `folder_tree.rs`, `survey_areas.rs`, `main_files.rs` | Folder arena, areas of a large repository, a unit's main files |
 | `unit_exports.rs`, `unit_imports.rs` | Exported names per unit, unit-to-unit import edges |
 | `entry_points.rs`, `entry_signals.rs` | Manifest and source entry points |
