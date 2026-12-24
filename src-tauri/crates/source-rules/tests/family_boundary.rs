@@ -90,7 +90,7 @@ const FAMILY: [(&str, &[&str]); 45] = [
     ("turn-engine", &["serde", "serde_json", "whole-characters"]),
     (
         "agent-writes",
-        &["atlas-contract", "confined-files", "serde", "serde_json"],
+        &["atlas-contract", "confined-files", "serde_json"],
     ),
     (
         "analysis-archive-format",

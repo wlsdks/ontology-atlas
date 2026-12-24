@@ -80,7 +80,6 @@ version = "0.1.0"
 dependencies = [
  "atlas-contract",
  "confined-files",
- "serde",
  "serde_json",
 ]
 
