@@ -617,6 +617,30 @@ fn an_act_whose_log_line_cannot_be_written_does_not_run() {
 }
 
 #[test]
+fn a_removal_ended_on_the_way_is_written_as_unknown_with_what_is_there() {
+    let repo = Repo::new("removal-cut");
+    let path = repo.merged_worktree("feat/one");
+    let plan = plan::plan(&repo.main, &census(&repo), fetched());
+    let stand_ins = repo.dir.join("stand-ins");
+    fs::create_dir_all(&stand_ins).unwrap();
+    crate::test_git::stand_in::git_that_never_finishes(&stand_ins, "remove");
+    let _installed =
+        crate::test_git::stand_in::install(&stand_ins, std::time::Duration::from_secs(3));
+    let events = run_plan(&repo, &plan, false);
+    assert!(events.contains(&CleanupEvent::Kept {
+        key: "branch:feat/one".into(),
+        reason: KeptReason::GitStopped,
+    }));
+    assert!(path.exists() && repo.head_of("feat/one").is_some());
+    let words: Vec<String> = repo
+        .log_lines()
+        .iter()
+        .map(|line| line["result"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(words, ["start", "unknown, still there"]);
+}
+
+#[test]
 fn a_change_after_the_plan_keeps_that_item_and_the_rest_go() {
     for change in ["commit", "untracked", "process"] {
         let repo = Repo::new(&format!("recheck-{change}"));
