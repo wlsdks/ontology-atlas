@@ -1,6 +1,6 @@
 import { appendFileSync } from 'node:fs';
 
-/** Writes one JSON line per finished test and per finished file to `FAIL_FIRST_RESULTS`. */
+/** Writes one JSON line per finished test, finished file and error outside every test to `FAIL_FIRST_RESULTS`. */
 export default class FailFirstReporter {
   onTestModuleEnd(testModule) {
     const file = testModule.moduleId;
@@ -10,8 +10,17 @@ export default class FailFirstReporter {
       rows.push({ file, line: test.location?.line ?? null, title: test.fullName, state: result.state, errors: (result.errors ?? []).map(plain) });
     }
     rows.push({ file, end: true, errors: testModule.errors().map(plain) });
-    appendFileSync(process.env.FAIL_FIRST_RESULTS, rows.map((row) => `${JSON.stringify(row)}\n`).join(''));
+    write(rows);
   }
+
+  /** An error no test owned, such as a timer firing after the page was gone: the run is red, every test green. */
+  onTestRunEnd(_testModules, unhandledErrors) {
+    write(unhandledErrors.map((error) => ({ file: error.VITEST_TEST_PATH ?? '', unhandled: true, errors: [plain(error)] })));
+  }
+}
+
+function write(rows) {
+  appendFileSync(process.env.FAIL_FIRST_RESULTS, rows.map((row) => `${JSON.stringify(row)}\n`).join(''));
 }
 
 function plain(error) {

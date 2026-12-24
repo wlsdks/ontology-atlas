@@ -127,6 +127,7 @@ checks:
   test-vault-validate: pnpm test:vault:validate
   test-walk: pnpm test:walk
   test-web-scripts: pnpm test:web-scripts
+  tests-repeat-changed: pnpm tests:repeat-changed
   typecheck: pnpm typecheck
   vault-audit: pnpm vault:audit
   vault-freshness: pnpm vault:freshness
@@ -286,6 +287,7 @@ programs:
     checks:
       - knip
       - test-contracts
+      - tests-repeat-changed
       - vitest-run-project-contract-node-project-contract-node-aea76e99
       - vitest-run-src-shared-lib-cn-test-ts
   - command: node scripts/ci/run-ci-lane.mjs --lane=web

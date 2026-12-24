@@ -53,6 +53,11 @@ a red e2e in the CI mode before calling CI wrong or flaky; then check for a
 stale server with `lsof -iTCP:<port>`. Run Playwright in the foreground, let it start its own
 server, and give parallel work its own port through `PLAYWRIGHT_BASE_URL`.
 
+A Vitest or `node --test` file a pull request adds or edits runs three times at
+once in CI, with no retry, and one red pass is red. `pnpm tests:repeat-changed`
+runs the same here; a new file's tests also run in mixed orders, so none may
+need its neighbour first.
+
 ## The timing rule
 
 No test asserts a wall-clock number it did not measure, and no test waits by
