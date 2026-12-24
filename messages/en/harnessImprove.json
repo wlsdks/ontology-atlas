@@ -24,7 +24,8 @@
   },
   "error": {
     "changedSince": "{file} changed after the check, so Atlas did not change it. The next check proposes from its current lines.",
-    "writeFailed": "Could not write {file}: {reason}. It is unchanged.",
+    "noMemoryFolder": "Claude Code has no memory folder for this repository yet, so there is nowhere to write. It makes one the first time it remembers something here; press Apply again then.",
+    "writeFailed": "Could not write {file}. It is unchanged.",
     "undoChanged": "{file} changed after Atlas wrote it and Atlas's change is no longer there, so nothing was put back.",
     "noteEdited": "You edited {note} after Atlas wrote it, so Atlas left it in place and removed only its index line."
   },
@@ -133,7 +134,7 @@
   },
   "kept": {
     "undone": "Put {file} back as it was.",
-    "beforeAvg": "Average of 20 sessions before",
+    "beforeAvg": "{count, plural, =0 {No earlier session to compare with} one {Average of # session before} other {Average of # sessions before}}",
     "afterAvg": "Average of {count, plural, one {# session} other {# sessions}} after",
     "exact": "At session start · exact",
     "undoHint": "Puts the note and the index line back as they were",
@@ -350,7 +351,7 @@
     "perSession": "At every session start",
     "bytes": "+{bytes} · {from} → {to}",
     "raw": "Show the files as written",
-    "measure": "After Keep, Atlas compares ‘{figure}’ over 15 sessions with now (average {value})."
+    "measure": "After Keep, Atlas compares ‘{figure}’ over 15 sessions with your sessions before it, leaving out the week this showed up in."
   },
   "last": {
     "kicker": "Last check",

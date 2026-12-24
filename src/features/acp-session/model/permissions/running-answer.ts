@@ -30,7 +30,10 @@ export function permissionShapeOf(request: AcpPermissionRequest, vaultPath: stri
     typeof request.rawInput.serverName === 'string';
   const targetPaths = request.filePath ? [request.filePath] : request.statedPaths ?? [];
   const statedOnly = !request.filePath && targetPaths.length > 0;
-  const locality = widestPermissionLocality(vaultPath, targetPaths);
+  const drawnPaths = intent === 'edit' && targetPaths.length > 0
+    ? (request.statedChanges ?? []).flatMap(({ path }) => path ?? [])
+    : [];
+  const locality = widestPermissionLocality(vaultPath, [...targetPaths, ...drawnPaths]);
   const command = intent === 'execute' && targetPaths.length === 0;
   const unstatedFiles = (intent === 'edit' || intent === 'delete')
     && targetPaths.length === 0

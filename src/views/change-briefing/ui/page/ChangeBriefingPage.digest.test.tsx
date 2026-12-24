@@ -29,7 +29,7 @@ describe('Changes page digest', () => {
 
     const rows = () => document.querySelectorAll<HTMLElement>('[data-digest-list="label:map"] [data-change-hash]');
     expect(rows()).toHaveLength(18);
-    expect(screen.getAllByRole('link', { name: 'Checkout' })[0].getAttribute('href')).toMatch(/\/topology\/\?p=/);
+    expect(screen.getAllByRole('link', { name: 'Checkout service' })[0].getAttribute('href')).toMatch(/\/topology\/\?p=/);
     const row = rows()[2];
     const title = row.getAttribute('title')!;
     expect(row).not.toHaveTextContent('(map)');
@@ -134,11 +134,11 @@ describe('Changes page digest', () => {
     },
   });
 
-  it('says a change that only edited concept documents did that, never that it touched code no concept records', async () => {
+  it('says a change that only edited concept documents did that, never that it touched code no concept cites', async () => {
     await withPaths(['capabilities/checkout.md'], ['domains/orders.md', 'capabilities/checkout.md']);
     const digest = await screen.findByTestId('change-digest');
     expect(within(digest).getByTestId('change-digest-story')).toHaveTextContent(/^2 changes edited concept documents on the map\./);
-    expect(digest).not.toHaveTextContent('no concept records');
+    expect(digest).not.toHaveTextContent('no concept cites');
     expect(digest).not.toHaveTextContent('the map is unchanged');
     expect(screen.queryByTestId('change-digest-map-reach')).toBeNull();
   });
@@ -146,7 +146,7 @@ describe('Changes page digest', () => {
   it('counts code, documents and code outside the map apart', async () => {
     await withPaths(['src/features/checkout/service.ts'], ['capabilities/checkout.md'], ['tools/lint.mjs']);
     const story = await screen.findByTestId('change-digest-story');
-    expect(story).toHaveTextContent('1 change touched code behind Checkout on the map.');
-    expect(story).toHaveTextContent('1 change edited concept documents on the map. 1 change touched only code no concept records.');
+    expect(story).toHaveTextContent('1 change touched code behind Checkout service on the map.');
+    expect(story).toHaveTextContent('1 change edited concept documents on the map. 1 change touched only code no concept cites by path.');
   });
 });

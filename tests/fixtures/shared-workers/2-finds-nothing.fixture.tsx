@@ -46,3 +46,8 @@ it('finds the environment and the listeners of the process as they were', () => 
   expect([process.env.ATLAS_PAGE_LEAK, process.env.ATLAS_PAGE_LEAK_WRITTEN]).toEqual([undefined, undefined]);
   expect([process.listenerCount('uncaughtException'), process.listenerCount('atlas-page-leak')]).toEqual([1, 0]);
 });
+
+it('sees that the first page is closed and its own is not', () => {
+  const { pageLeft } = process as unknown as { pageLeft: Window };
+  expect([pageLeft.closed, Boolean(window.closed)]).toEqual([true, false]);
+});

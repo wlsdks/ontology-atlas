@@ -1160,3 +1160,47 @@ describe('permission card: the removal that passes the turn budget', () => {
     expect(screen.queryByTestId('acp-permission-removals')).toBeNull();
   });
 });
+
+describe('what an edit would change', () => {
+  const edit = (toolCall: Record<string, unknown>) => {
+    const params = { toolCall: { kind: 'edit', title: 'Edit', ...toolCall }, options: [{ optionId: 'a', kind: 'allow_once', name: 'Allow' }] };
+    render(
+      <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
+        <AcpPermissionCard pending={{ request: toPermissionRequest(params), resolve: vi.fn() }} vaultPath="/Users/dana/my-product/atlas" />
+      </IntlProvider>,
+    );
+  };
+  const file_path = '/Users/dana/my-product/src/pay.ts';
+
+  it('shows the lines it replaces and the lines it puts there, under a title that says it changes code', () => {
+    edit({ rawInput: { file_path, old_string: 'const fee = 1;', new_string: 'const fee = 2;' } });
+    expect(screen.getByText(KO.changeInsideProjectTitle)).toBeInTheDocument();
+    expect([...screen.getByTestId('acp-permission-change').querySelectorAll('[data-line]')].map((row) => row.getAttribute('data-line')))
+      .toEqual(['removed', 'added']);
+    expect(screen.getByTestId('acp-permission-change')).toHaveTextContent('const fee = 2;');
+  });
+
+  it('says a write replaces the whole file, and says when the agent told no change', () => {
+    edit({ rawInput: { file_path, content: 'all of it' } });
+    expect(screen.getByText(KO.changeWholeFile)).toBeInTheDocument();
+    edit({ rawInput: { file_path } });
+    expect(screen.getByTestId('acp-permission-change-untold')).toHaveTextContent(KO.changeUntold);
+  });
+
+  it('says an empty write empties the file, never that nothing changes', () => {
+    edit({ rawInput: { file_path, content: '' } });
+    expect(screen.getByText(KO.changeEmptiesFile)).toBeInTheDocument();
+    expect(screen.queryByText(KO.changeSameText)).toBeNull();
+  });
+
+  it.each([
+    ['every place is replaced', { rawInput: { file_path, old_string: 'a', new_string: 'b', replace_all: true } }, KO.changeEverywhere],
+    ['only line breaks change', { rawInput: { file_path, old_string: 'a\r\n', new_string: 'a\n' } }, KO.changeSameText],
+    ['the whole file is written, whatever the agent drew as its present text', { rawInput: { file_path, content: 'b' }, content: [{ type: 'diff', path: file_path, oldText: 'b', newText: 'b' }] }, KO.changeWholeFileAgainst],
+    ['the request holds an edit it cannot read', { rawInput: { file_path, edits: [{ old_string: 'a', new_string: 'b' }, { find: 'c' }] } }, KO.changeSaysMore],
+    ['a diff is of another file than the one named above', { rawInput: {}, locations: [{ path: file_path }], content: [{ type: 'diff', path: '/etc/hosts', oldText: 'a', newText: 'b' }] }, '/etc/hosts'],
+  ])('says that %s', (_what, toolCall, words) => {
+    edit(toolCall);
+    expect(screen.getByText(words)).toBeInTheDocument();
+  });
+});

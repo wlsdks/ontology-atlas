@@ -54,8 +54,8 @@ export function SourcePages({ state, writeUps, writing, canWrite, onOpenWiki, t 
                 >
                   <BookText size={ICON_SIZE.sm} className="flex-none opacity-60" aria-hidden />
                   <span className="min-w-0 truncate">{page.title}</span>
-                  <span className={cn("flex-none text-label", page.freshness === "behind" ? "text-[color:var(--color-status-warning)]" : "text-[color:var(--color-text-tertiary)]")}>
-                    {t(`source.writeUp.${page.freshness}`)}
+                  <span className={cn("flex-none text-label", page.freshness === "behind" && !page.unhashed ? "text-[color:var(--color-status-warning)]" : "text-[color:var(--color-text-tertiary)]")}>
+                    {t(page.unhashed ? "source.writeUp.unhashed" : `source.writeUp.${page.freshness}`)}
                   </span>
                 </button>
               </li>

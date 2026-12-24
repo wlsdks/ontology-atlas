@@ -6,12 +6,14 @@ mod links;
 mod not_mapped;
 mod prose;
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use answer_format::whitespace::{is_whitespace, trim};
 use vault_document::schema::{folder_for_kind, review_currentness};
 use vault_document::{
-    Document, RawShape, body_findings, first_heading, lead_paragraph, recorded_titles,
+    Document, RawShape, body_findings, first_heading, lead_paragraph, named_files, nfc,
+    recorded_titles,
 };
 
 use crate::rows::DocumentRow;
@@ -77,6 +79,11 @@ pub fn document_row(path: &str, bytes: Vec<u8>, mtime: i64) -> DocumentRow {
             .then(|| not_mapped::areas(&body))
             .flatten(),
         links_out: links::targets(&body, &slug),
+        files_named: if kind.is_empty() {
+            Vec::new()
+        } else {
+            files_named(&body)
+        },
         review: review_currentness(frontmatter, &body),
         definition_preview: definition_preview.map(Arc::from),
         path: path.into(),
@@ -84,6 +91,16 @@ pub fn document_row(path: &str, bytes: Vec<u8>, mtime: i64) -> DocumentRow {
         mtime,
         frontmatter: document.into_frontmatter(),
     }
+}
+
+/// O(bytes of the body).
+fn files_named(body: &str) -> Vec<Arc<str>> {
+    let mut seen = HashSet::new();
+    named_files(body)
+        .map(nfc)
+        .filter(|path| seen.insert(path.clone()))
+        .map(Arc::from)
+        .collect()
 }
 
 fn tags(value: Option<&vault_document::frontmatter::Value>) -> Vec<Arc<str>> {

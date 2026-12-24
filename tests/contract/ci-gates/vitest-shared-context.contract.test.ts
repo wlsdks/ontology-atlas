@@ -154,7 +154,7 @@ describe("a worker that goes on to the next file", () => {
   it("finds nothing of a DOM test file that puts nothing back", () => {
     const verdicts = ran.verdictsOf(/\.fixture\.tsx$/);
     expect(verdicts.filter((test) => test.status !== "passed").map((test) => test.title), ran.stderr).toEqual([]);
-    expect(verdicts.length, ran.stderr).toBe(9);
+    expect(verdicts.length, ran.stderr).toBe(10);
   });
 
   it("ends the run without an error outside a test", () => {

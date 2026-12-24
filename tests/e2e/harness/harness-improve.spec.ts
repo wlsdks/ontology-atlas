@@ -180,7 +180,7 @@ async function installImproveBridge(page: Page, options: BridgeOptions): Promise
         case "harness_improve_keep": {
           if (refuseKeep) return Promise.reject(refuseKeep);
           const file = offered.find((each) => each.kind === kind)!.file;
-          const row = { keepId: `keep-${kind}`, atMs: Date.now(), kind, file, before: 31_000, after: null, watching: 0, verdict: null, edited: false, bytesAdded: 132 };
+          const row = { keepId: `keep-${kind}`, atMs: Date.now(), kind, file, before: 31_000, beforeSessions: 12, after: null, watching: 0, verdict: null, edited: false, bytesAdded: 132 };
           active.delete(kind);
           state.kept.push(row);
           sync();
@@ -307,8 +307,8 @@ test.describe("harness improve", () => {
     proposals: [OFFERED[0]!],
     badgeCount: 1,
     kept: [
-      { keepId: "keep-wide", atMs: NOW - 11 * DAY_MS, kind: "wideSubagent", file: "atlas-wide-subagent.md", before: 96, after: 41, watching: null, verdict: { kind: "helped", low: 72, high: 118, sessions: 15 }, edited: false, bytesAdded: 154 },
-      { keepId: "keep-call", atMs: NOW - 3 * DAY_MS, kind: "longCall", file: "atlas-long-call.md", before: 38, after: null, watching: 6, verdict: null, edited: false, bytesAdded: 140 },
+      { keepId: "keep-wide", atMs: NOW - 11 * DAY_MS, kind: "wideSubagent", file: "atlas-wide-subagent.md", before: 96, beforeSessions: 12, after: 41, watching: null, verdict: { kind: "helped", low: 72, high: 118, sessions: 15 }, edited: false, bytesAdded: 154 },
+      { keepId: "keep-call", atMs: NOW - 3 * DAY_MS, kind: "longCall", file: "atlas-long-call.md", before: 38, beforeSessions: 12, after: null, watching: 6, verdict: null, edited: false, bytesAdded: 140 },
     ],
   });
   const STATES: [string, HarnessImproveState][] = [

@@ -1,15 +1,13 @@
 //! Which concept owns a file, and the places a count adds up to.
 //!
-//! A file's *slice folder* is the first of `src/shared/<segment>/<name>`, `src/<layer>/<name>` and
-//! `src-tauri/crates/<name>` that holds it, else the folder it is in. A concept covers the files
-//! inside the slice folder of its `path`, or of the `path` of an element it contains; among the
-//! concepts that cover a file the deepest folder wins, then the concept id in name order. A file no
-//! concept covers is off the map, in a place of its own slice folder
-//! (`docs/specs/2026-12-19-weeds-lens.md`, Definitions).
-//!
-//! A slice folder found by the fallback ends at the top of the repository only for a file there:
-//! the top would otherwise cover every file, so a concept whose `path` lies at the top covers the
-//! files at the top alone.
+//! A file's *slice folder* is the first of `src/shared/<segment>/<name>`, `src/<layer>/<name>`
+//! (at any depth of a monorepo) and `src-tauri/crates/<name>` that holds it, else the folder it is
+//! in. A concept's `path` speaks for the slice folder it is in, but only for itself when it stands
+//! straight in a source root, a layer or a shared segment (`src/main.ts`, `src/hooks/use-x.ts`):
+//! the files beside it there have nothing in common with it. Among the concepts that reach a file
+//! the one naming the file wins, then the one whose own folder holds it most closely, then the
+//! deepest slice folder, then the concept id in name order. A file no concept reaches is off the
+//! map, in a place of its own slice folder (`docs/specs/2026-12-19-weeds-lens.md`, Definitions).
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap};
@@ -44,17 +42,40 @@ impl Owner {
     }
 }
 
+/// Folders a file stands in, and how many of them make its slice folder.
+struct Slice<'a> {
+    folders: Vec<&'a str>,
+    /// `None` where the folder groups files by kind, so no file there speaks for another.
+    named: Option<usize>,
+}
+
+impl<'a> Slice<'a> {
+    fn of(path: &'a str) -> Self {
+        let mut folders: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+        folders.pop();
+        let whole = folders.len();
+        let source_root = folders.iter().position(|part| *part == "src");
+        let named = match (folders.as_slice(), source_root) {
+            (["src-tauri", "crates", _, ..], _) => Some(3),
+            (["src-tauri", ..], _) | (_, None) => Some(whole),
+            (_, Some(root)) => {
+                let name_at = if folders.get(root + 1) == Some(&"shared") {
+                    root + 4
+                } else {
+                    root + 3
+                };
+                (whole >= name_at).then_some(name_at)
+            }
+        };
+        Self { folders, named }
+    }
+}
+
 /// The slice folder of a repository-relative path, without a trailing `/`.
 pub fn slice_folder(path: &str) -> String {
-    let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
-    // The parts before the file name: a pattern names folders only.
-    let folders = parts.len().saturating_sub(1);
-    let take = match parts.as_slice() {
-        ["src", "shared", ..] if folders >= 4 => 4,
-        ["src", ..] | ["src-tauri", "crates", ..] if folders >= 3 => 3,
-        _ => folders,
-    };
-    parts.get(..take).unwrap_or_default().join("/")
+    let slice = Slice::of(path);
+    let take = slice.named.unwrap_or(slice.folders.len());
+    slice.folders.get(..take).unwrap_or_default().join("/")
 }
 
 /// Whether `file` lies inside `folder`; the top of the repository holds only its own files.
@@ -66,41 +87,73 @@ fn holds(folder: &str, file: &str) -> bool {
         .is_some_and(|rest| rest.starts_with('/'))
 }
 
-/// The concepts' slice folders, deepest first and then by concept id, so the first that holds a
-/// file owns it.
+fn depth(folder: &str) -> usize {
+    folder.split('/').filter(|part| !part.is_empty()).count()
+}
+
+/// One concept's path and how far it speaks.
+#[derive(Debug, Clone)]
+struct Claim {
+    concept_id: String,
+    path: String,
+    own_folder: String,
+    slice_folder: String,
+    speaks_for_folder: bool,
+}
+
+/// How closely a claim reaches a file, the greater the closer.
+type Closeness = (bool, usize, usize);
+
+impl Claim {
+    fn new(concept: &ConceptPath) -> Self {
+        let slice = Slice::of(&concept.path);
+        Self {
+            concept_id: concept.concept_id.clone(),
+            path: concept.path.clone(),
+            own_folder: slice.folders.join("/"),
+            slice_folder: slice_folder(&concept.path),
+            speaks_for_folder: slice.named.is_some(),
+        }
+    }
+
+    fn reaches(&self, file: &str) -> Option<Closeness> {
+        let names_it = self.path == file;
+        let covers_it = self.speaks_for_folder && holds(&self.slice_folder, file);
+        (names_it || covers_it).then(|| {
+            let own_depth = if holds(&self.own_folder, file) {
+                depth(&self.own_folder)
+            } else {
+                0
+            };
+            (names_it, own_depth, depth(&self.slice_folder))
+        })
+    }
+}
+
+/// The concepts' claims in concept id order, so the first of the closest owns a file.
 #[derive(Debug, Clone, Default)]
 pub struct Attribution {
-    folders: Vec<(String, String)>,
+    claims: Vec<Claim>,
 }
 
 impl Attribution {
     pub fn new(concepts: &[ConceptPath]) -> Self {
-        let mut folders: Vec<(String, String)> = concepts
-            .iter()
-            .map(|concept| (slice_folder(&concept.path), concept.concept_id.clone()))
-            .collect();
-        folders.sort_by(|(one_folder, one_id), (other_folder, other_id)| {
-            let depth = |folder: &str| {
-                if folder.is_empty() {
-                    0
-                } else {
-                    folder.split('/').count()
-                }
-            };
-            depth(other_folder)
-                .cmp(&depth(one_folder))
-                .then_with(|| one_id.cmp(other_id))
-        });
-        folders.dedup();
-        Self { folders }
+        let mut claims: Vec<Claim> = concepts.iter().map(Claim::new).collect();
+        claims.sort_by(|one, other| one.concept_id.cmp(&other.concept_id));
+        Self { claims }
     }
 
-    /// The owner of one repository-relative file.
+    /// The owner of one repository-relative file, in one pass over the claims.
     pub fn owner(&self, file: &str) -> Owner {
-        match self.folders.iter().find(|(folder, _)| holds(folder, file)) {
-            Some((folder, concept_id)) => Owner {
-                concept_id: Some(concept_id.clone()),
-                folder: folder.clone(),
+        let closest = self
+            .claims
+            .iter()
+            .filter_map(|claim| Some((claim.reaches(file)?, claim)))
+            .reduce(|best, next| if next.0 > best.0 { next } else { best });
+        match closest {
+            Some((_, claim)) => Owner {
+                concept_id: Some(claim.concept_id.clone()),
+                folder: claim.slice_folder.clone(),
             },
             None => Owner {
                 concept_id: None,
@@ -182,10 +235,16 @@ fn shape_counts(found: &[&WorkaroundFinding]) -> Vec<ShapeCount> {
     let mut counts: Vec<ShapeCount> = Vec::new();
     for finding in found {
         match counts.iter_mut().find(|count| count.shape == finding.shape) {
-            Some(count) => count.count += 1,
+            Some(count) => {
+                count.count += 1;
+                if count.rule != finding.rule {
+                    count.rule = None;
+                }
+            }
             None => counts.push(ShapeCount {
                 shape: finding.shape.clone(),
                 count: 1,
+                rule: finding.rule.clone(),
                 example: (*finding).clone(),
                 fix_branch: String::new(),
             }),
@@ -306,11 +365,12 @@ mod tests {
             owned("src/shared/lib/scheduling/after-paint.ts").as_deref(),
             Some("capabilities/scheduling")
         );
-        // Two concepts at one depth: the first by name.
+        // A file straight in a shared segment names itself, never its neighbours.
         assert_eq!(
-            owned("src/shared/lib/other/x.ts").as_deref(),
-            Some("capabilities/a-shared")
+            owned("src/shared/lib/a.ts").as_deref(),
+            Some("capabilities/b-shared")
         );
+        assert_eq!(owned("src/shared/lib/other/x.ts"), None);
         assert_eq!(
             owned("src-tauri/src/agent_setup/probe.rs").as_deref(),
             Some("capabilities/agent-setup")
@@ -330,6 +390,59 @@ mod tests {
         assert_eq!(
             owner("src/views/library/a.ts", &concepts).folder,
             "src/views/library"
+        );
+    }
+
+    #[test]
+    fn in_another_repositorys_layout_a_file_goes_to_the_concept_nearest_it_or_to_none() {
+        let editor = "web/src/components/MemoEditor";
+        let attribution = Attribution::new(&[
+            concept("elements/client", "web/src/connect.ts"),
+            concept("capabilities/filter", "web/src/hooks/use-filters.ts"),
+            concept("capabilities/tags", "web/src/lib/tag.ts"),
+            concept("capabilities/compose", &format!("{editor}/index.tsx")),
+            concept("capabilities/autosave", &format!("{editor}/hooks/auto.ts")),
+        ]);
+        let owned = |file: &str| attribution.owner(file).concept_id;
+        for (file, owner) in [
+            ("web/src/connect.ts", Some("elements/client")),
+            ("web/src/sw/sw.ts", None),
+            ("web/src/components/Settings/Playground.tsx", None),
+            ("web/src/hooks/use-filters.ts", Some("capabilities/filter")),
+            ("web/src/hooks/use-queries.ts", None),
+            ("web/src/lib/offline/db.ts", None),
+            (
+                "web/src/components/MemoEditor/hooks/b.ts",
+                Some("capabilities/autosave"),
+            ),
+        ] {
+            assert_eq!(owned(file).as_deref(), owner, "{file}");
+        }
+        assert_eq!(
+            attribution.owner("web/src/lib/offline/db.ts").folder,
+            "web/src/lib/offline"
+        );
+    }
+
+    #[test]
+    fn a_shape_names_a_lint_rule_only_when_every_line_turns_that_one_off() {
+        let off = |line: u32, rule: Option<&str>| WorkaroundFinding {
+            rule: rule.map(str::to_string),
+            ..finding("lintOff", "src/views/a/x.ts", line)
+        };
+        let named = |found: &[WorkaroundFinding]| {
+            places(found, &Attribution::default())[0].shapes[0]
+                .rule
+                .clone()
+        };
+        assert_eq!(
+            named(&[off(1, Some("r")), off(2, Some("r"))]).as_deref(),
+            Some("r")
+        );
+        assert_eq!(named(&[off(1, Some("r")), off(2, None)]), None);
+        assert_eq!(
+            named(&[off(1, Some("r")), off(2, None), off(3, Some("r"))]),
+            None
         );
     }
 

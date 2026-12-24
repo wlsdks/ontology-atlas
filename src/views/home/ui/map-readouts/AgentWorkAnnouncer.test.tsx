@@ -18,7 +18,7 @@ function hear(chatOpen: boolean, before: AgentMarks = NO_AGENT_MARKS) {
   return { tell: (marks: AgentMarks) => act(() => publishAgentMarks(folder, marks, 1)), heard: () => screen.getByRole("status").textContent };
 }
 const turn = (phase: "running" | "ended", changed: string[], turnId = "t"): AgentMarks => ({
-  ...NO_AGENT_MARKS, read: new Map([["a", "newest"]]), changed: new Map(changed.map((id) => [id, "itself"])), runs: [{ agentId: "x", agentName: "X", turnId, phase, changed, mapped: 1 }],
+  ...NO_AGENT_MARKS, read: new Map([["a", "newest"]]), changed: new Set(changed), runs: [{ agentId: "x", agentName: "X", turnId, phase, changed, mapped: 1 }],
 });
 const waitingOn = (concept: string, callId = "1"): AgentMarks => ({
   ...turn("running", []), rings: [{ agentId: "x", agentName: null, concept, state: "waiting", callId, verb: "editing", file: null, count: 1 }],
