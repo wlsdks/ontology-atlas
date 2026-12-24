@@ -167,6 +167,8 @@ export interface RunningAgent {
   pid: number | null;
   /** When its program started; an Atlas conversation known only by its request, since that request. */
   startedAtMs: number | null;
+  /** Whether Claude Code's own list names its session; a program alone may still be loading or asking for trust. */
+  isListed: boolean;
   /** The session's own name; `null` shows its branch. */
   name: string | null;
   branch: string | null;
@@ -701,6 +703,7 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
     hosted: candidate.hosted,
     pid: candidate.pid,
     startedAtMs: candidate.startedAtMs,
+    isListed: session !== null,
     name,
     branch: home.branch,
     worktreeId: home.id,
@@ -808,6 +811,7 @@ function leftAgent(key: string, { agent, startedAtMs }: LastLeft, worktree: Work
     hosted: null,
     pid: null,
     startedAtMs,
+    isListed: false,
     name: remembered?.name ?? null,
     branch: worktree.branch,
     worktreeId: worktree.id,

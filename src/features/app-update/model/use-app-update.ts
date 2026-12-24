@@ -26,7 +26,7 @@ import {
   type UpdatePhase,
 } from './update-state';
 import { deadline, holdFor, type CancelDelay } from '@/shared/lib/scheduling/delays';
-import { endKeepingWords } from '@/shared/lib/navigation/unsaved-text';
+import { endAsking } from '@/shared/lib/navigation/unsaved-text';
 import { readStoredText, writeStoredText } from '@/shared/lib/preferences/preference-storage/browser-storage';
 
 const FIRST_CHECK_DELAY_MS = 4_000;
@@ -334,7 +334,7 @@ async function install(): Promise<void> {
 
 async function restart(): Promise<void> {
   const { relaunch } = await import('@tauri-apps/plugin-process');
-  endKeepingWords('restart', () => void relaunch());
+  endAsking('restart', () => void relaunch());
 }
 
 function dismiss(): void {

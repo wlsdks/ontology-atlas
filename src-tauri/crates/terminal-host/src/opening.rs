@@ -1,0 +1,146 @@
+use std::fmt;
+use std::io;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use uuid::Uuid;
+
+/// How many terminals may run at once.
+pub const MOST_TERMINALS: usize = 12;
+
+/// What to start, all of it named by a Rust caller: the page names a terminal by its id only.
+#[derive(Debug, Clone)]
+pub struct Opening {
+    pub folder: PathBuf,
+    pub size: Size,
+    pub program: Program,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Size {
+    pub cols: u16,
+    pub rows: u16,
+}
+
+#[derive(Clone)]
+pub enum Program {
+    Shell,
+    Claude(ClaudeStart),
+}
+
+#[derive(Clone)]
+pub enum ClaudeStart {
+    /// A new conversation under `session`. An empty `message` opens Claude Code and sends nothing.
+    First { session: Uuid, message: String },
+    /// The conversation `session`. Where Claude Code refuses it, because it never began, as after a
+    /// No to "Trust this folder?", it begins now with `message`. A caller that knows it began passes
+    /// an empty one: Claude Code refuses a conversation whose record was deleted as well, and an old
+    /// request would run again.
+    Continue { session: Uuid, message: String },
+    /// The conversation `session`, whose id Claude Code neither went on with nor began anew. Where it
+    /// refuses it once more, the conversation `spare`, which begins if it never did. There is no
+    /// message: a refusal does not prove that `session` never got it. `session` comes first each
+    /// time, so a conversation that was only out of reach is found again.
+    ContinueOrSpare { session: Uuid, spare: Uuid },
+}
+
+/// Never the message, which is the person's own words.
+impl fmt::Debug for Program {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Shell => "Shell",
+            Self::Claude(ClaudeStart::First { .. }) => "Claude(First)",
+            Self::Claude(ClaudeStart::Continue { .. }) => "Claude(Continue)",
+            Self::Claude(ClaudeStart::ContinueOrSpare { .. }) => "Claude(ContinueOrSpare)",
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Shell,
+    Claude,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum State {
+    Running,
+    Ended,
+}
+
+/// How the Claude Code that Atlas's line started stands, not one the person starts later in the same
+/// shell. After [`State::Ended`] it keeps its last value. A hostile program in the terminal could
+/// forge it: it may change words, refuse a press or choose what the person's next Continue passes,
+/// and never start or end anything by itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Agent {
+    /// The line has not begun: the person's startup files run, or they kept it from running for
+    /// good. No Claude Code was started and no message was passed.
+    Starting,
+    /// It may still be asking whether to trust the folder, before any conversation.
+    Running,
+    /// The person pressed Ctrl+Z and is in a shell beside it.
+    Paused,
+    /// The person is in their shell. The status is 127 only where that shell knows no `claude`, so
+    /// none was started. Any other proves nothing of a conversation: Claude Code leaves with 1 after
+    /// a No to "Trust this folder?" and at a broken settings file alike.
+    Left(u8),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listed {
+    pub id: String,
+    pub kind: Kind,
+    pub state: State,
+    /// None for a plain shell.
+    pub agent: Option<Agent>,
+    /// Claude Code left with 1 instead of going on with the conversation, and Atlas's line went on to
+    /// begin it anew, which Claude Code refuses where it exists. It stays so. It does not prove that
+    /// the new conversation, or the spare, exists: a No to "Trust this folder?" ends it before that.
+    /// It can be forged as [`Agent`] can: it may change words or give the next Continue a spare id,
+    /// and never send anything.
+    pub began_anew: bool,
+    /// The line went over to the spare of [`ClaudeStart::ContinueOrSpare`]. It stays so and can be
+    /// forged alike.
+    pub is_spare: bool,
+}
+
+/// Where a terminal's output goes: bytes to draw, then once an empty message for its end. `false`
+/// says that nobody is there any more.
+pub type Page = Arc<dyn Fn(Vec<u8>) -> bool + Send + Sync>;
+
+#[derive(Debug)]
+pub enum Refusal {
+    NotSupportedHere,
+    /// [`MOST_TERMINALS`] run already.
+    TooMany,
+    /// The folder is not there, or is no folder.
+    NoFolder,
+    /// The first message is longer than a program can be started with, or holds a NUL.
+    MessageNotCarried,
+    /// No terminal has this id.
+    Unknown,
+    /// Its program has ended, so nothing reads what is typed.
+    Ended,
+    /// The program reads nothing and more is typed than is kept for it.
+    InputFull,
+    /// The system did not start it.
+    NotStarted(io::Error),
+}
+
+impl fmt::Display for Refusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::NotSupportedHere => "terminals are not supported on this system",
+            Self::TooMany => "as many terminals run as may run at once",
+            Self::NoFolder => "the folder is not there",
+            Self::MessageNotCarried => "the first message is too long, or holds a NUL",
+            Self::Unknown => "there is no such terminal",
+            Self::Ended => "the terminal's program has ended",
+            Self::InputFull => "the program does not read what is typed",
+            Self::NotStarted(error) => return write!(f, "the program did not start: {error}"),
+        })
+    }
+}
+
+impl std::error::Error for Refusal {}

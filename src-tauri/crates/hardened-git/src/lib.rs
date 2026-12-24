@@ -1,7 +1,8 @@
 //! The one table and runner for spawning the person's own `git` against a repository that may be
 //! attacker-authored. An opened vault or a connected project source can carry a config that makes
 //! `git` run code on `status`, `add` or `log`, so every invocation goes through this crate: it
-//! neutralises what the repository's own config could execute before `git` honours it.
+//! neutralises what the repository's own config could execute before `git` honours it. One run is
+//! the exception, and can be no other command: [`add_persons_worktree`].
 //!
 //! The crate depends on neither `tauri` nor an async runtime, and it is the only crate besides
 //! `confined-files` that may name `std::process`. A family crate reads a repository through
@@ -21,6 +22,7 @@ mod history_state;
 mod late_config;
 mod named_programs;
 mod nested_repositories;
+mod persons_worktree;
 mod pre_read;
 mod program;
 mod program_keys;
@@ -47,6 +49,7 @@ pub use config_overrides::{own_commit_goes_unsigned, repository_network_program}
 pub use environment::{environment_with_search_path, git_env};
 pub use history_state::HistoryState;
 pub use named_programs::only_answers_yes;
+pub use persons_worktree::{PersonsWorktree, add_persons_worktree};
 pub use renames::Renames;
 pub use replaced_filters::{Filtered, filtered_files, replaces_a_filter};
 pub use repo_path::RepoPath;
@@ -54,7 +57,7 @@ pub use repository::{
     BlobAt, CommitId, CommitSummary, GitReadError, OperationInProgress, Repository, RepositoryFacts,
 };
 pub use runner::{
-    GitInvocation, GitOutput, GitRunError, ResumeSuspended, hardened_command, run_git,
+    GitInvocation, GitOutput, GitRunError, Heard, ResumeSuspended, hardened_command, run_git,
 };
 pub use stopped_by_filter::checked_output;
 pub use touch_history::{Touch, TouchedCommit};

@@ -15,6 +15,7 @@
     )
 )]
 
+mod begun;
 #[cfg(target_os = "macos")]
 mod call;
 mod for_git;
@@ -46,6 +47,7 @@ use super::lease::Lease;
 use super::step_trail;
 use super::switch::Switch;
 use super::worktrees::{admin_ids_by_worktree, normalize, points_back};
+pub(crate) use begun::begun_among;
 pub(super) use for_git::{AgentsHere, agents_here, worktree_at};
 #[cfg(target_os = "macos")]
 use held_list::HomeRead;

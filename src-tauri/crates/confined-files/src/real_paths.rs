@@ -69,6 +69,12 @@ pub fn is_repository_top_of(top: &Path, folder: &Path) -> bool {
             .is_ok_and(|real| real.ancestors().any(|above| is_same_folder(above, top)))
 }
 
+/// Removes `folder` where it is a folder that holds nothing. One that holds anything, and what is no
+/// folder, stays and is an error.
+pub fn remove_empty_folder(folder: &Path) -> io::Result<()> {
+    std::fs::remove_dir(literal_path(folder))
+}
+
 /// No `.git` in `folder` or in any folder above it. One that cannot be looked for counts as there.
 pub fn has_no_git_entry(folder: &Path) -> bool {
     folder.ancestors().all(|above| {

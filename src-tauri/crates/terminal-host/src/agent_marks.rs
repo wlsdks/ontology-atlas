@@ -1,0 +1,240 @@
+//! How Atlas knows where its line stands in the person's shell. The shell reads their startup files
+//! first, which may hand over to another shell or be cut off with Ctrl+C, and the line then never
+//! runs; later Claude Code ends or is paused in it, and only the shell knows. So the line draws a
+//! mark at each step, and the marks are taken out before the output is kept or sent.
+//!
+//! The name in them is new for each terminal, so no text that is only shown can draw one. A program
+//! that reads this shell's arguments could, so nothing starts, is sent or ends because of a mark.
+
+use uuid::Uuid;
+
+use crate::opening::Agent;
+
+const ESCAPE: u8 = b'\x1b';
+const BELL: u8 = b'\x07';
+
+/// The step at which the line starts Claude Code or takes the person back to it. Every step but this
+/// and the next is the status it left with.
+const RUNS: &str = "runs";
+
+/// Claude Code refused the conversation, and the line begins it anew.
+const ANEW: &str = "anew";
+
+/// The line goes over to the spare conversation.
+const SPARE: &str = "next";
+
+/// The two stops, by Ctrl+Z and from outside, as a shell tells them.
+const PAUSED: [u8; 2] = [146, 145];
+
+pub(crate) struct AgentMarks {
+    name: Uuid,
+    /// What each mark begins with: an operating system command under a number no terminal acts on.
+    opens: Vec<u8>,
+    /// The start of what may become a mark.
+    held: Vec<u8>,
+    agent: Agent,
+    began_anew: bool,
+    is_spare: bool,
+}
+
+impl AgentMarks {
+    pub(crate) fn new() -> Self {
+        let name = Uuid::new_v4();
+        Self {
+            name,
+            opens: format!("\x1b]7337;{name};").into_bytes(),
+            held: Vec::new(),
+            agent: Agent::Starting,
+            began_anew: false,
+            is_spare: false,
+        }
+    }
+
+    /// What the shell runs as Claude Code is about to run.
+    pub(crate) fn runs(&self) -> String {
+        self.draw(RUNS)
+    }
+
+    /// What it runs as it is about to begin a refused conversation anew.
+    pub(crate) fn begins_anew(&self) -> String {
+        self.draw(ANEW)
+    }
+
+    /// What it runs as it is about to go over to the spare.
+    pub(crate) fn turns_to_the_spare(&self) -> String {
+        self.draw(SPARE)
+    }
+
+    /// What it runs when Claude Code left with `status`, which the shell reads.
+    pub(crate) fn left(&self, status: &str) -> String {
+        self.draw(status)
+    }
+
+    /// Without a single quote: the line keeps it inside a text that has those around it.
+    fn draw(&self, step: &str) -> String {
+        format!(
+            r#"builtin printf "\033]7337;%s;%s\007" {} {step}"#,
+            self.name
+        )
+    }
+
+    pub(crate) fn agent(&self) -> Agent {
+        self.agent
+    }
+
+    pub(crate) fn began_anew(&self) -> bool {
+        self.began_anew
+    }
+
+    pub(crate) fn is_spare(&self) -> bool {
+        self.is_spare
+    }
+
+    /// `output` without the marks in it. The start of one waits here for its rest.
+    pub(crate) fn take_from(&mut self, output: &[u8]) -> Vec<u8> {
+        let mut kept = Vec::with_capacity(self.held.len() + output.len());
+        let mut rest = output;
+        while let Some(byte) = rest.first() {
+            if self.held.is_empty() && *byte != ESCAPE {
+                let text = rest.iter().take_while(|byte| **byte != ESCAPE).count();
+                let (text, after) = rest.split_at(text);
+                kept.extend(text);
+                rest = after;
+                continue;
+            }
+            rest = rest.get(1..).unwrap_or_default();
+            // An escape stands only at the start of a mark, so it breaks off the one before.
+            if *byte == ESCAPE {
+                kept.append(&mut self.held);
+            }
+            self.held.push(*byte);
+            match self.step() {
+                Step::None => kept.append(&mut self.held),
+                Step::Unfinished => {}
+                Step::Is(agent) => {
+                    self.agent = agent;
+                    self.held.clear();
+                }
+                Step::BeginsAnew => {
+                    self.began_anew = true;
+                    self.held.clear();
+                }
+                Step::TurnsToTheSpare => {
+                    self.is_spare = true;
+                    self.held.clear();
+                }
+            }
+        }
+        kept
+    }
+
+    /// The program is gone, so what waited was no mark.
+    pub(crate) fn rest(&mut self) -> Vec<u8> {
+        std::mem::take(&mut self.held)
+    }
+
+    fn step(&self) -> Step {
+        let Some(step) = self.held.strip_prefix(self.opens.as_slice()) else {
+            let may_become_one = self.opens.starts_with(&self.held);
+            return if may_become_one {
+                Step::Unfinished
+            } else {
+                Step::None
+            };
+        };
+        match step.strip_suffix(&[BELL]) {
+            None if step.len() <= RUNS.len() => Step::Unfinished,
+            None => Step::None,
+            Some(step) if step == RUNS.as_bytes() => Step::Is(Agent::Running),
+            Some(step) if step == ANEW.as_bytes() => Step::BeginsAnew,
+            Some(step) if step == SPARE.as_bytes() => Step::TurnsToTheSpare,
+            Some(step) => match std::str::from_utf8(step)
+                .ok()
+                .and_then(|it| it.parse().ok())
+            {
+                Some(status) if PAUSED.contains(&status) => Step::Is(Agent::Paused),
+                Some(status) => Step::Is(Agent::Left(status)),
+                None => Step::None,
+            },
+        }
+    }
+}
+
+enum Step {
+    None,
+    Unfinished,
+    Is(Agent),
+    BeginsAnew,
+    TurnsToTheSpare,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn drawn(name: Uuid, step: &str) -> String {
+        format!("\x1b]7337;{name};{step}\x07")
+    }
+
+    #[test]
+    fn each_step_is_told_and_leaves_the_output_wherever_it_is_cut() {
+        for (step, agent) in [
+            ("runs", Agent::Running),
+            ("146", Agent::Paused),
+            ("145", Agent::Paused),
+            ("0", Agent::Left(0)),
+            ("127", Agent::Left(127)),
+        ] {
+            let mut marks = AgentMarks::new();
+            let mark = drawn(marks.name, step);
+            let output = format!("한\x1b[1m\x1b]7337;{mark}글\x1b");
+            for cut in 0..=output.len() {
+                marks.agent = Agent::Starting;
+                let (before, after) = output.as_bytes().split_at(cut);
+                let mut kept = marks.take_from(before);
+                kept.extend(marks.take_from(after));
+                kept.extend(marks.rest());
+                assert_eq!(
+                    kept,
+                    output.replace(&mark, "").as_bytes(),
+                    "{step} at {cut}"
+                );
+                assert_eq!(marks.agent(), agent);
+            }
+        }
+    }
+
+    #[test]
+    fn a_new_beginning_is_kept_whatever_follows_it() {
+        let mut marks = AgentMarks::new();
+        let name = marks.name;
+        marks.take_from(drawn(name, "runs").as_bytes());
+        assert!(!marks.began_anew());
+        assert_eq!(marks.take_from(drawn(name, "anew").as_bytes()), b"");
+        assert_eq!(marks.agent(), Agent::Running);
+        assert!(!marks.is_spare());
+        assert_eq!(marks.take_from(drawn(name, "next").as_bytes()), b"");
+        for step in ["146", "runs", "1"] {
+            marks.take_from(drawn(name, step).as_bytes());
+            assert!(marks.began_anew() && marks.is_spare(), "{step}");
+        }
+    }
+
+    #[test]
+    fn what_is_no_mark_of_this_line_stays_byte_for_byte_and_says_nothing() {
+        let mut marks = AgentMarks::new();
+        let name = marks.name;
+        for other in [
+            drawn(Uuid::new_v4(), "runs"),
+            drawn(name, "gone"),
+            drawn(name, "256"),
+            drawn(name, "12345678"),
+            drawn(name, ""),
+            marks.runs(),
+            "\x1b]0;title\x07\x1b\x1b[31m".into(),
+        ] {
+            assert_eq!(marks.take_from(other.as_bytes()), other.as_bytes());
+            assert_eq!(marks.agent(), Agent::Starting, "{other:?}");
+        }
+    }
+}

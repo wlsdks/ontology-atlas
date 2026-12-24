@@ -41,13 +41,15 @@ use serde_json::{Value, json};
 /// (`vault-index/src/confine.rs`), the undo store, which reads the vault and writes only its
 /// own folder in the app's data, and the `site-data` program, which reads only its standard input
 /// and the font file its caller names, which only the site build and the tests run, and the one
-/// place that lists and signals processes.
-const OWNERS: [&str; 6] = [
+/// place that lists and signals processes, and the one that runs the person's shells, whose folder
+/// and program come from Rust.
+const OWNERS: [&str; 7] = [
     "agent-undo",
     "confined-files",
     "hardened-git",
     "machine-calls",
     "site-data",
+    "terminal-host",
     "vault-index",
 ];
 
@@ -56,7 +58,7 @@ const APP: &str = "ontology-atlas";
 
 /// The family crates and the only dependencies each may have outside tests. Anything that wraps
 /// the disk or a process is absent on purpose.
-const FAMILY: [(&str, &[&str]); 43] = [
+const FAMILY: [(&str, &[&str]); 44] = [
     (
         "atlas-contract",
         &["iso-time", "serde", "serde_json", "ts-rs", "wire-shape"],
@@ -456,6 +458,19 @@ const FAMILY: [(&str, &[&str]); 43] = [
         "meaning-transition-record",
         &["answer-format", "serde", "sha2"],
     ),
+    // It starts no program itself: Git through `hardened-git`, a terminal through `terminal-host`.
+    (
+        "started-work",
+        &[
+            "confined-files",
+            "hardened-git",
+            "icu_properties",
+            "machine-calls",
+            "serde",
+            "terminal-host",
+            "uuid",
+        ],
+    ),
     (
         "worktree-conflicts",
         &["confined-files", "hardened-git", "serde"],
@@ -629,6 +644,58 @@ fn every_family_crate_depends_only_on_what_its_list_names() {
         assert!(seen.contains(&family), "{family} is not a workspace crate");
     }
     assert_eq!(dependency_offences(&metadata), Vec::<String>::new());
+}
+
+/// Where something that ships would turn on a crate's `test-hooks`: a dependency outside tests, or a
+/// feature of another name. Cargo builds a crate without its dev-dependencies, so nothing else can.
+fn shipped_test_hooks(metadata: &Value) -> Vec<String> {
+    const HOOKS: &str = "test-hooks";
+    let names_hooks = |value: &Value| {
+        let named = value.as_str().unwrap_or_default();
+        named == HOOKS || named.ends_with(&format!("/{HOOKS}"))
+    };
+    let mut offences = Vec::new();
+    for package in metadata["packages"].as_array().into_iter().flatten() {
+        let name = package["name"].as_str().unwrap_or_default();
+        for dependency in package["dependencies"].as_array().into_iter().flatten() {
+            let features = dependency["features"].as_array();
+            let ships = dependency["kind"].as_str() != Some("dev");
+            if ships && features.into_iter().flatten().any(names_hooks) {
+                offences.push(format!(
+                    "{name} ships the test hooks of {}",
+                    dependency["name"]
+                ));
+            }
+        }
+        for (feature, turns_on) in package["features"].as_object().into_iter().flatten() {
+            let turns_on = turns_on.as_array().into_iter().flatten();
+            if feature != HOOKS && turns_on.into_iter().any(names_hooks) {
+                offences.push(format!("{name}'s feature {feature} turns on test hooks"));
+            }
+        }
+    }
+    offences
+}
+
+/// The hooks of `terminal-host`, for one, open a terminal as an account a caller makes up.
+#[test]
+fn no_crate_ships_with_another_crate_s_test_hooks() {
+    let metadata = workspace_metadata();
+    assert_eq!(shipped_test_hooks(&metadata), Vec::<String>::new());
+
+    let of = |kind: Option<&str>| {
+        json!({ "packages": [{
+            "name": "app",
+            "dependencies": [{ "name": "terminal-host", "kind": kind, "features": ["test-hooks"] }],
+            "features": {
+                "default": ["terminal-host/test-hooks"],
+                "test-hooks": ["terminal-host/test-hooks"],
+            },
+        }]})
+    };
+    assert_eq!(shipped_test_hooks(&of(Some("dev"))).len(), 1);
+    assert_eq!(shipped_test_hooks(&of(None)).len(), 2);
+    assert_eq!(shipped_test_hooks(&of(Some("build"))).len(), 2);
 }
 
 /// The rule can fail: a crate that wraps the disk is named whatever the family crate is, and a

@@ -2,7 +2,7 @@
 //! the product does for a person who set nothing. A module stands here when the variable it reads
 //! is known only as it runs, or when it reads all of them.
 
-pub const LISTED: [(&str, &str); 52] = [
+pub const LISTED: [(&str, &str); 53] = [
     // Where the system and other programs keep things.
     (
         "APPDATA",
@@ -162,5 +162,9 @@ pub const LISTED: [(&str, &str); 52] = [
     (
         "vault_index::location",
         "the cache and home folders above, through one lookup",
+    ),
+    (
+        "terminal_host::terminals",
+        "the six of a session that a terminal keeps, listed in its `environment.rs`",
     ),
 ];

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type Keyboard
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'use-intl';
 
+import { holdRunning } from '@/shared/lib/navigation/running-things';
 import { WidgetErrorFallback } from '@/shared/ui';
 import { ErrorBoundary } from '@/shared/ui/fallbacks/error-boundary';
 import { folderHolds } from '@/shared/lib/agent-chat/folder-holds';
@@ -32,6 +33,11 @@ export function AcpChatPanelKeeper() {
   useLayoutEffect(() => {
     keptPanels.sayThrough(sayNotSent);
   });
+  const atWork = panels.filter((panel) => panel.busy).length;
+  useEffect(() => {
+    holdRunning('chats', atWork);
+    return () => holdRunning('chats', 0);
+  }, [atWork]);
   // Once the panels as they now stand are committed, a panel left at rest that no seat took back goes.
   useEffect(() => {
     keptPanels.dropLeft();
