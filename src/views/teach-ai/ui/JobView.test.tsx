@@ -1,0 +1,80 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import messages from '../../../../messages/ko.json';
+import { newCase, newWork, withOneOpen, type JobWork, type TaughtCase } from '../model/job-work';
+import type { TeachFolder } from '../model/teach-folder';
+import type { KeepRules } from '../model/use-keep-rules';
+import { JobView } from './JobView';
+
+vi.mock('@tanstack/react-router', async (load) => ({ ...await load<object>(), useNavigate: () => vi.fn() }));
+vi.mock('@/shared/lib/clipboard/copy-text', () => ({ copyText: () => Promise.resolve(true) }));
+
+const words = messages.teachAi;
+const ask = (about: string) => ({ key: about.toLowerCase(), about, question: `${about}?`, disagree: [] });
+const done = (id: number, asks: string[] = []): TaughtCase => ({
+  ...newCase(id, `case ${id}`),
+  result: { used: [], rules: [], text: `text ${id} ${asks.map((about) => `[[${about}]]`).join(' ')}`, ends: Object.fromEntries(asks.map((about) => [about.toLowerCase(), 'decide' as const])), questions: asks.map(ask), doubt: null },
+});
+
+let work: JobWork;
+const listeners = new Set<() => void>();
+const folder = {
+  rootPath: '/shop',
+  update: (_: string, next: (now: JobWork) => JobWork) => {
+    work = withOneOpen(next(work));
+    for (const tell of listeners) tell();
+  },
+} as unknown as TeachFolder;
+
+function show(cases: TaughtCase[], more: Partial<JobWork> = {}) {
+  work = withOneOpen({ ...newWork('a', 'Quotes', 'q.md'), cases, ...more });
+  const page = () => (
+    <IntlProvider locale="ko" messages={messages}>
+      <JobView folder={folder} work={work} agent={{ state: 'ready', id: 'claude-acp', name: 'Claude' } as never} rules={{ keep: vi.fn(), undo: vi.fn(), writeAgain: vi.fn(), last: null } as unknown as KeepRules} />
+    </IntlProvider>
+  );
+  const { rerender } = render(page());
+  listeners.add(() => rerender(page()));
+}
+const letter = () => screen.getByTestId('teach-letter');
+
+beforeEach(() => { Element.prototype.scrollIntoView = vi.fn(); });
+afterEach(() => { listeners.clear(); cleanup(); });
+
+it('copies, keeps the focus on the press, and goes on to the next letter until every one is copied', async () => {
+  show([done(1), done(2)]);
+  fireEvent.click(screen.getAllByTestId('teach-row')[0]!.querySelector('button')!);
+  const copy = screen.getByTestId('teach-copy');
+  copy.focus();
+  await act(async () => copy.click());
+  expect(document.activeElement).toBe(screen.getByTestId('teach-copy'));
+  expect(copy).toHaveTextContent(words.results.copied);
+  await act(async () => screen.getByTestId('teach-next').click());
+  expect(letter()).toHaveAttribute('data-letter', '2');
+  // The letter, not its copy: pressed again, Enter copies nothing unread.
+  expect(document.activeElement).toBe(letter());
+  await act(async () => screen.getByTestId('teach-copy').click());
+  expect(screen.queryByTestId('teach-next')).toBeNull();
+});
+
+it('asks in the foot what the open letter waits for, and brings up the question of a pressed blank', async () => {
+  show([done(1, ['Tax', 'Delivery'])]);
+  const foot = () => within(screen.getByTestId('teach-ask'));
+  expect(foot().getByRole('textbox', { name: 'Tax?' })).toBeInTheDocument();
+  await act(async () => within(screen.getByTestId('teach-result')).getByRole('button').click());
+  expect(document.activeElement).toBe(foot().getByRole('textbox', { name: 'Delivery?' }));
+  expect(screen.queryByTestId('teach-copy')).toBeNull();
+});
+
+it('opens the case the arrow keys reach, and Enter goes to its letter', () => {
+  show([done(1), done(2, ['Tax'])]);
+  const rows = screen.getAllByTestId('teach-row').map((row) => row.querySelector('button')!);
+  rows[0]!.focus();
+  fireEvent.keyDown(rows[0]!, { key: 'ArrowDown' });
+  expect(letter()).toHaveAttribute('data-letter', '2');
+  expect(document.activeElement).toBe(rows[1]);
+  fireEvent.keyDown(rows[1]!, { key: 'Enter' });
+  expect(document.activeElement).toHaveAccessibleName('Tax?');
+});
