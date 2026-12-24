@@ -62,7 +62,7 @@ import { lazy, startTransition, useCallback, useEffect, useMemo, useRef, useStat
 import { useAcpRuntimeController } from "../model/agent/use-acp-runtime-controller";
 import { useHomeRouteState } from "../model/route-state/use-home-route-state";
 import { useMapViewSync } from "../model/route-state/use-map-view-sync";
-import { useLastPlaceWrites } from "../model/route-state/use-last-place";
+import { useLastPlaceWrites, useMapLeftAt } from "../model/route-state/use-last-place";
 import { letsSecondPressThrough, SECOND_PRESS_CLASS } from "../model/second-press";
 import { useWorkaroundsLens } from "../model/workarounds/use-workarounds-lens";
 import { usePlaceReplacesList } from "../model/workarounds/use-place-replaces-list";
@@ -237,6 +237,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     updatedAgoNowMs, spotlightOn, changedSlugs, dustySlugs, deeplinkSourceReady, handoffSource, vaultIdentity
   } = topologyVaultReadModel;
   useLastPlaceWrites(topologyVaultReadModel.placeRoot, search);
+  useMapLeftAt(topologyVaultReadModel.vault.shownHandle, search);
   const vaultStatus = vault.status;
   const openVault = vault.open;
   // `AppNavRail` lives in the layout, so this page registers its settings node

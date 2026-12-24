@@ -93,9 +93,11 @@ Saved analysis history separates list failures from selected-artifact failures,
 ignores stale reads, and presents a localized remedy with optional technical details.
 The full project editor confirms leaving unsaved changes inside the app, so Cancel and Back work in the macOS WebView.
 
-Primary navigation and the G M shortcut restore the selected map concept after
-visiting another screen. The Concepts search also survives panel and route
-remounts. Both stay in memory for the same opened folder handle; a different
+Primary navigation, the G M shortcut, the Map row of search and a document's way
+back open the map as it was left when another screen was visited: the selection,
+expanded parents, realm, path, recent window, and the lens with the place chosen in
+it (`useMapAddress`). From the map itself the same press shows the whole map. The
+Concepts search also survives panel and route remounts. Both stay in memory for the same opened folder handle; a different
 folder starts a separate reading context. Quitting the app and starting it again
 reopens each folder's map where it was left: the selection, expanded parents,
 realm, lens, mode and path on the address, and the camera of the view drawn (flat,

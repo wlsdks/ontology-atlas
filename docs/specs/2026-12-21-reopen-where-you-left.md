@@ -334,5 +334,7 @@ Later 2 and reverses this choice by adding the destination to the same record.
   its place is applied at each arrival, not once per run. A switch drops every place key the last
   folder put on the address, its lens and mode included, and keeps a link pressed in the new folder. The rule holds on
   `/` and on the menu's Map alike, and `view` and `index` on an address no longer count as asking.
-- 2026-12-25: the place chosen in the workarounds lens joined the place (`lensPlace`), so Back and a
-  relaunch return to it.
+- 2026-12-25: the place chosen in the workarounds lens joined the place (`lensPlace`), so Back, the
+  menu and a relaunch return to it. Within a run a door named Map now carries every place key, where
+  it carried the selection alone and so closed the lens, path or area the person had left
+  (`useMapAddress`).

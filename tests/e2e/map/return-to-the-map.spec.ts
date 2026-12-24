@@ -8,8 +8,8 @@ import { openMapOnApp } from "./open-map-on-app";
 import { storefrontSampleFiles } from "./storefront-sample-files";
 
 /**
- * Whatever the map shows is on its address, so Back opens the map as the person left it, with the
- * place chosen in the workarounds lens.
+ * Whatever the map shows is on its address, and a door named Map leads back to it: the menu, `G M` and
+ * Back open the map as the person left it, with the place chosen in the workarounds lens.
  */
 
 test.use({ viewport: { width: 1512, height: 950 } });
@@ -38,6 +38,8 @@ async function openReview(page: Page) {
 
 const DOORS: readonly [string, (page: Page) => Promise<unknown>][] = [
   ["Back", (page) => page.goBack()],
+  ["the menu's Map", (page) => page.getByTestId("app-nav-rail-item-map").click()],
+  ["G M", async (page) => { await page.keyboard.press("g"); await page.keyboard.press("m"); }],
 ];
 
 function countedOn(concepts: string[]): WorkaroundReport {
@@ -50,7 +52,7 @@ function countedOn(concepts: string[]): WorkaroundReport {
   return { status: "ready", total, filesCounted: 40, unreadable: 0, offMapTotal: 0, places, historyStart: null, head: "c1", weeks: [{ weekStart: "2026-12-14", commit: "c1", total, byPlace: {} }] };
 }
 
-test("the place chosen in the workarounds lens is there again after Back, and Back lets it go", async ({ page }) => {
+test("the place chosen in the workarounds lens is there again after Back, the menu's Map and G M, and Back lets it go", async ({ page }) => {
   await openMap(page);
   const concepts = (await drawnNodes(page)).filter((node) => node.kind === "capability").map((node) => documentOfNode(node.id)).sort().slice(0, 5);
   await answerWorkarounds(page, countedOn(concepts));
@@ -76,4 +78,24 @@ test("the place chosen in the workarounds lens is there again after Back, and Ba
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("workarounds-inspector")).toHaveCount(0);
   await expect(page.getByTestId("workarounds-lens")).toBeVisible();
+});
+
+test("the menu's Map opens the path, the area, the expanded concept or the recent changes the person left", async ({ page }) => {
+  test.setTimeout(120_000);
+  await openMap(page);
+  const nodes = await drawnNodes(page);
+  const [from, to] = nodes.filter((node) => node.kind === "capability").map((node) => node.id).sort();
+  const area = nodes.find((node) => node.kind === "domain")!.id;
+  const places: Record<string, string>[] = [{ mode: "path", pathFrom: from!, pathTo: to! }, { realm: area }, { open: area }, { recent: "7" }];
+  for (const left of places) {
+    await page.goto(`/en/topology/?${new URLSearchParams({ guides: "off", e2e: "1", ...left })}`);
+    await expect.poll(async () => (await drawnNodes(page)).length, { timeout: 30_000 }).toBeGreaterThan(1);
+    await openReview(page);
+    await page.getByTestId("app-nav-rail-item-map").click();
+    await expect(page.getByTestId("ontology-map-canvas")).toBeVisible({ timeout: 20_000 });
+    await expect.poll(() => shownBy(page)).toEqual({ map: true, ...left });
+  }
+  // From the map itself the same press shows the whole map.
+  await page.getByTestId("app-nav-rail-item-map").click();
+  await expect.poll(() => shownBy(page)).toEqual({ map: true });
 });
