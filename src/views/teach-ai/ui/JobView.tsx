@@ -12,7 +12,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { listedCases, nothingLeftToAsk, openQuestions, WHO, type JobWork } from '../model/job-work';
 import type { TeachFolder } from '../model/teach-folder';
-import type { KeepRules } from '../model/use-keep-rules';
+import { RULES_PRESS_ID, type KeepRules } from '../model/use-keep-rules';
 import type { TeachAgent } from '../model/use-teach-folder';
 import { CaseField } from './CaseField';
 import type { ChangeWork } from './change-work';
@@ -76,6 +76,7 @@ export function JobView({ folder, work, agent, isListed, rules }: { folder: Teac
       <div className="flex h-7 min-w-0 items-center justify-between gap-6">
         <button
           type="button"
+          id={RULES_PRESS_ID}
           aria-expanded={work.rulesOpen}
           aria-controls="teach-rules"
           onClick={() => change((now) => ({ ...now, rulesOpen: !now.rulesOpen }))}

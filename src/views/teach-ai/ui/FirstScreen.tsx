@@ -4,21 +4,23 @@ import { useLocale, useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { josa } from '@/shared/lib/locale-text/ko-josa';
-import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 import { Button, Textarea } from '@/shared/ui';
+import { FailureDetails } from '@/shared/ui/status/failure-details';
 
 import type { FirstScreen as FirstState, TeachFolder } from '../model/teach-folder';
 import type { TeachAgent } from '../model/use-teach-folder';
+import { RunRepair } from './RunRepair';
 import { RunSeconds } from './RunStatus';
 import { ConnectAgent, isTyping, StopButton, TERTIARY, Trouble, useSentLine } from './teach-parts';
+import { useRunFailure } from './use-run-failure';
 
 const EXAMPLES = ['quotes', 'report', 'expenses', 'customers'] as const;
 
 /** One question, one field: the job in a person's own words. */
 export function FirstScreen({ folder, first, agent }: { folder: TeachFolder; first: FirstState; agent: TeachAgent }) {
   const t = useTranslations('teachAi');
+  const tTrouble = useTranslations('acpChat.trouble');
   const locale = useLocale();
-  const knownFailure = useKnownFailure();
   const sent = useSentLine(agent, 'teaching');
   const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -28,6 +30,8 @@ export function FirstScreen({ folder, first, agent }: { folder: TeachFolder; fir
   }, []);
 
   const { text, run, trouble } = first;
+  const readFailure = useRunFailure();
+  const failure = trouble?.kind === 'failed' ? readFailure(trouble, t('first.failed', { agent: agent.name || 'AI' })) : null;
   // Only other words help with these, and the press they were sent with is off.
   const needsWords = trouble !== null && trouble.kind !== 'failed';
   useEffect(() => {
@@ -64,11 +68,14 @@ export function FirstScreen({ folder, first, agent }: { folder: TeachFolder; fir
           placeholder={t('first.placeholder')}
         />
         {trouble ? (
-          <Trouble>
-            {trouble.kind === 'refused' ? t('first.refused', { reason: trouble.stop.why, instead: trouble.stop.instead ?? '' }).trim()
-              : trouble.kind === 'needs' ? t('first.needs', { thing: trouble.thing, josa: locale === 'ko' ? josa(trouble.thing, 'subject') : '' })
-                : knownFailure(trouble.refusal) ?? t('first.failed', { agent: agent.name || 'AI' })}
-          </Trouble>
+          <div className="flex min-w-0 flex-col gap-1">
+            <Trouble>
+              {trouble.kind === 'refused' ? t('first.refused', { reason: trouble.stop.why, instead: trouble.stop.instead ?? '' }).trim()
+                : trouble.kind === 'needs' ? t('first.needs', { thing: trouble.thing, josa: locale === 'ko' ? josa(trouble.thing, 'subject') : '' })
+                  : failure?.sentence}
+            </Trouble>
+            <FailureDetails label={tTrouble('details')} raw={failure?.raw} className="pl-6" />
+          </div>
         ) : null}
         <div className="flex min-w-0 items-center justify-between gap-6">
           {isEmpty ? (
@@ -78,7 +85,13 @@ export function FirstScreen({ folder, first, agent }: { folder: TeachFolder; fir
           ) : <p className={cn(TERTIARY, 'min-w-0 tabular-nums')}>{run ? <RunSeconds run={run} message="first.working" /> : sent}</p>}
           {run ? <StopButton onStop={() => folder.stopFirst()} />
             : agent.state === 'missing' ? <ConnectAgent />
-              : <Button size="sm" className="flex-none" disabled={!canBegin} onClick={begin} data-testid="teach-begin">{t(trouble?.kind === 'failed' ? 'tryAgain' : 'first.begin')}</Button>}
+              : (
+                <div className="flex flex-none items-center gap-2">
+                  <RunRepair repair={failure?.repair ?? null} onSignedIn={() => void folder.begin()}>
+                    <Button size="sm" variant={failure?.repair ? 'outline' : undefined} disabled={!canBegin} onClick={begin} data-testid="teach-begin">{t(failure ? 'tryAgain' : 'first.begin')}</Button>
+                  </RunRepair>
+                </div>
+              )}
         </div>
       </div>
     </div>

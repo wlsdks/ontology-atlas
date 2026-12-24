@@ -21,7 +21,7 @@ vi.mock('@/shared/lib/preferences/taught-job-preference', () => ({
 const ok = <Value>(value: Value) => Promise.resolve({ kind: 'ok' as const, value });
 const RECEIPT = { created: [], changed: [] };
 
-interface Turn { ask: Ask; say: (answer: Partial<JobAnswer>) => void; end: (outcome?: 'finished' | 'failed') => void; signal: AbortSignal }
+interface Turn { ask: Ask; say: (answer: Partial<JobAnswer>) => void; tell: (line: string) => void; warn: (line: string) => void; end: (outcome?: 'finished' | 'failed') => void; signal: AbortSignal }
 type Ask = Extract<JobAsk, { kind: 'cases' }>['cases'] | { kind: 'first' };
 
 function stage(files: Record<string, string[]> = {}) {
@@ -44,7 +44,7 @@ function stage(files: Record<string, string[]> = {}) {
       const parts = cases.text.split('\n\n');
       return ok(prompt(parts.slice(0, 24).map((text, at) => ({ number: at + 1, text, note: null })), parts.slice(24).join('\n\n')));
     },
-    read: (_, lines) => ok({ job: null, cases: [], questions: [], refusedLines: [], missing: [], ...JSON.parse(lines.at(-1)!) }),
+    read: (_, lines) => ok({ job: null, cases: [], questions: [], refusedLines: [], missing: [], ...JSON.parse(lines.findLast((line) => line.startsWith('{'))!) }),
     keep: async (_, answer) => {
       kept.push(answer);
       const { job } = answer;
@@ -64,6 +64,8 @@ function stage(files: Record<string, string[]> = {}) {
       turns.push({
         ask: asks[Number(request.prompt)]!,
         say: (answer) => reports.onLine(JSON.stringify(answer)),
+        tell: reports.onLine,
+        warn: reports.onDiagnostic,
         end: (outcome = 'finished') => over(outcome === 'failed' ? { outcome, error: 'x' } : { outcome }),
         signal,
       });
@@ -136,8 +138,19 @@ describe('a new job', () => {
     await folder.arrive();
     folder.typeFirst('Write quotes');
     void folder.begin();
-    (await turn(0)).end('failed');
-    await waitFor(() => expect(folder.get().first).toMatchObject({ text: 'Write quotes', run: null, trouble: { kind: 'failed' } }));
+    const first = await turn(0);
+    first.warn('a warning');
+    first.end('failed');
+    await waitFor(() => expect(folder.get().first).toMatchObject({
+      text: 'Write quotes', run: null, trouble: { kind: 'failed', noAnswer: { runtimeId: 'claude-acp', error: 'x', lines: ['a warning'] } },
+    }));
+  });
+
+  it('keeps what the program said in place of an answer, and not its answers', async () => {
+    const { first, work } = await begun();
+    first.tell('I stopped here.');
+    first.end('failed');
+    await waitFor(() => expect(work()).toMatchObject({ failed: true, noAnswer: { error: 'x', lines: ['I stopped here.'] } }));
   });
 });
 
@@ -185,7 +198,7 @@ describe('an answer', () => {
     const { folder, work, turn } = await begun();
     await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' } }, 'Owner');
     (await turn(1)).end('failed');
-    await waitFor(() => expect(work()).toMatchObject({ run: null, failed: true, left: [1, 2] }));
+    await waitFor(() => expect(work()).toMatchObject({ run: null, failed: true, left: [1, 2], noAnswer: { error: 'x' } }));
     expect(blankLook(work(), work().cases[0]!, 'tax')).toEqual({ kind: 'given', words: 'yes' });
     void folder.goOn(work().id);
     expect(numbersOf(await turn(2))).toEqual([1, 2]);

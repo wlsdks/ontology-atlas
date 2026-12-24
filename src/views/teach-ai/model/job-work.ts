@@ -52,6 +52,15 @@ export type OpenPanel = { kind: 'wrong'; caseId: number } | { kind: 'correct'; r
 /** How a blank was settled here: with words, or as one that differs each time. */
 export type Settled = { words: string } | 'differs';
 
+/** A run the program gave no answer to, in the program's own words. */
+export interface NoAnswer {
+  runtimeId: string;
+  /** What the turn failed with; empty when it ended by itself and only the answer was missing. */
+  error: string;
+  /** The program's lines that were no part of an answer. */
+  lines: readonly string[];
+}
+
 export interface JobWork {
   id: string;
   name: string;
@@ -71,6 +80,8 @@ export interface JobWork {
   failed: boolean;
   /** Why Atlas could not ask at all; `null` when the program gave no answer. Read only while `failed`. */
   refusal: unknown;
+  /** The program's own words for it; `null` when it was never asked. Read only while `failed`. */
+  noAnswer: NoAnswer | null;
   /** The question that is open, and the case whose result it stands in. */
   asked: (OpenQuestion & { caseId: number }) | null;
   panel: OpenPanel | null;
@@ -83,7 +94,7 @@ export interface JobWork {
 }
 
 export const newWork = (id: string, name: string, jobPath: string | null): JobWork => ({
-  id, name, jobPath, sentence: '', rules: null, madeUp: false, cases: [], settled: {}, left: [], run: null, failed: false, refusal: null,
+  id, name, jobPath, sentence: '', rules: null, madeUp: false, cases: [], settled: {}, left: [], run: null, failed: false, refusal: null, noAnswer: null,
   asked: null, panel: null, drafts: {}, field: '', fieldOpen: false, rulesOpen: jobPath !== null,
 });
 

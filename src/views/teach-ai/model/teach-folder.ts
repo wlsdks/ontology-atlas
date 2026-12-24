@@ -8,12 +8,14 @@ import { composedPath, keepSignature, noteJobUsed, readTaughtJobPreference } fro
 import type { HandReceipt } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import {
-  draftKey, newCase, newWork, withAnswer, withoutAnswer, WHO, without, withQuestion, withResult, type JobWork, type Settled,
+  draftKey, newCase, newWork, withAnswer, withoutAnswer, WHO, without, withQuestion, withResult, type JobWork, type NoAnswer, type Settled,
 } from './job-work';
 import { blankKey } from './result-text';
 
 /** The most cases one request takes, as Rust has it. */
 const CASES_PER_REQUEST = 24;
+/** The most of a program's own lines kept with a failed run: the last ones say why it ended. */
+const LINES_KEPT = 40;
 
 /** The calls that leave the page, so a test can stand in for them. */
 export interface TeachCalls {
@@ -29,7 +31,7 @@ export interface TeachCalls {
 }
 
 /** Why the job of the first screen was not begun. It stands until its text changes. */
-export type JobTrouble = { kind: 'refused'; stop: JobStop } | { kind: 'needs'; thing: string } | { kind: 'failed'; refusal: unknown };
+export type JobTrouble = { kind: 'refused'; stop: JobStop } | { kind: 'needs'; thing: string } | { kind: 'failed'; refusal: unknown; noAnswer: NoAnswer | null };
 
 export interface FirstScreen {
   text: string;
@@ -241,11 +243,11 @@ export class TeachFolder {
     };
     const request = await this.calls.first(this.rootPath, sentence);
     if (signal.aborted) return;
-    if (request.kind === 'failed') return over({ kind: 'failed', refusal: request.failure });
+    if (request.kind === 'failed') return over({ kind: 'failed', refusal: request.failure, noAnswer: null });
 
     let id: string | null = null;
     const done = new Set<number>();
-    const end = await this.answer(request.value, runtimeId, signal, (answer) => {
+    const { end, noAnswer } = await this.answer(request.value, runtimeId, signal, (answer) => {
       const { job } = answer;
       if (job?.stop) return over({ kind: 'refused', stop: job.stop });
       if (job?.needs) return over({ kind: 'needs', thing: job.needs });
@@ -264,8 +266,8 @@ export class TeachFolder {
       return undefined;
     }, (megabytes) => this.downloading(id, megabytes));
     if (signal.aborted) return;
-    if (id === null) return over({ kind: 'failed', refusal: null });
-    this.finish(id, end.outcome === 'failed');
+    if (id === null) return over({ kind: 'failed', refusal: null, noAnswer });
+    this.finish(id, end.outcome === 'failed', null, noAnswer);
   }
 
   stopFirst(): void {
@@ -300,8 +302,9 @@ export class TeachFolder {
     signal: AbortSignal,
     onAnswer: (answer: JobAnswer) => void,
     onDownload: (megabytes: number | null) => void,
-  ): Promise<QuietTurnEnd> {
+  ): Promise<{ end: QuietTurnEnd; noAnswer: NoAnswer }> {
     const lines: string[] = [];
+    const own: string[] = [];
     let read = 0;
     let reading = Promise.resolve();
     const end = await new Promise<QuietTurnEnd>((resolve) => {
@@ -310,9 +313,11 @@ export class TeachFolder {
           if (!signal.aborted) onDownload(megabytes);
         },
         onAnswering: () => undefined,
-        onDiagnostic: () => undefined,
+        onDiagnostic: (line) => own.push(line),
         onLine: (line) => {
           lines.push(line);
+          // Every line of an answer is a JSON object.
+          if (line.trim() && !line.trimStart().startsWith('{')) own.push(line);
           reading = reading.then(async () => {
             // Lines that came while the last ones were read are read at once.
             if (signal.aborted || read === lines.length) return;
@@ -327,7 +332,7 @@ export class TeachFolder {
       }, signal);
     });
     await reading;
-    return end;
+    return { end, noAnswer: { runtimeId, error: end.outcome === 'failed' ? end.error : '', lines: own.slice(-LINES_KEPT) } };
   }
 
   /** Puts each case that `done` does not hold yet in its place, and says why one is not shown. */
@@ -345,12 +350,12 @@ export class TeachFolder {
     });
   }
 
-  private finish(id: string, failed: boolean, refusal: unknown = null): void {
+  private finish(id: string, failed: boolean, refusal: unknown = null, noAnswer: NoAnswer | null = null): void {
     this.running.delete(id);
     this.update(id, (work) => {
       // A case whose answer is not shown has its own way to try again.
       const left = work.left.filter((number) => work.cases.find((one) => one.id === number)?.held === null);
-      return withQuestion({ ...work, run: null, left, failed: failed || left.length > 0, refusal, cases: work.cases.map((one) => ({ ...one, redoing: false })) });
+      return withQuestion({ ...work, run: null, left, failed: failed || left.length > 0, refusal, noAnswer, cases: work.cases.map((one) => ({ ...one, redoing: false })) });
     });
   }
 
@@ -374,6 +379,7 @@ export class TeachFolder {
       run: { startedAt: this.calls.now(), downloadedMb: null, isFirst: false },
       cases: now.cases.map((one) => ({ ...one, redoing: asked.has(one.id) })),
     }));
+    let last: NoAnswer | null = null;
     for (let at = 0; at < left.length; at += CASES_PER_REQUEST) {
       const job = this.askedJob(id);
       const numbers = new Set(left.slice(at, at + CASES_PER_REQUEST));
@@ -383,11 +389,12 @@ export class TeachFolder {
       if (!request) return this.finish(id, true);
       if (request.kind === 'failed') return this.finish(id, true, request.failure);
       const done = new Set<number>();
-      const end = await this.answer(request.value, runtimeId, signal, (answer) => this.takeAnswer(id, answer, done), (megabytes) => this.downloading(id, megabytes));
+      const { end, noAnswer } = await this.answer(request.value, runtimeId, signal, (answer) => this.takeAnswer(id, answer, done), (megabytes) => this.downloading(id, megabytes));
       if (signal.aborted) return;
-      if (end.outcome === 'failed') return this.finish(id, true);
+      if (end.outcome === 'failed') return this.finish(id, true, null, noAnswer);
+      last = noAnswer;
     }
-    this.finish(id, false);
+    this.finish(id, false, null, last);
   }
 
   private askedJob(id: string): AskedJob | null {
@@ -421,7 +428,7 @@ export class TeachFolder {
     for (let rest = work.field; rest.trim();) {
       const reply = await this.calls.cases(this.rootPath, job, { kind: 'pasted', text: rest });
       if (reply.kind === 'failed') {
-        this.update(id, (now) => ({ ...now, failed: true, refusal: reply.failure }));
+        this.update(id, (now) => ({ ...now, failed: true, refusal: reply.failure, noAnswer: null }));
         return;
       }
       if (reply.value.cases.length === 0) break;

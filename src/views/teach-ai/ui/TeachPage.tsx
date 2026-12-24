@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { Plus } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -8,16 +8,18 @@ import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { Button, PageHeaderBar, WaitStage } from '@/shared/ui';
+import { Button, PageHeaderBar, RowDisclosure, WaitStage } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 
+import type { NoAnswer } from '../model/job-work';
 import { useKeepRules } from '../model/use-keep-rules';
 import { useTeachFolder } from '../model/use-teach-folder';
 import { FirstScreen } from './FirstScreen';
 import { JobsList, JobsNotRead } from './JobsList';
 import { JobView } from './JobView';
-import { RunStatus } from './RunStatus';
+import { LINES_ID, RunStatus } from './RunStatus';
+import { useRunFailure } from './use-run-failure';
 
 const PAGE = 'atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]';
 const MAIN = 'flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)]';
@@ -50,6 +52,11 @@ function TeachFolderPage({ rootPath, folderStamp }: { rootPath: string; folderSt
   const rules = useKeepRules(folder);
   const { works, open, adding, first } = state;
   const work = works?.find(({ id }) => id === open) ?? null;
+  const readFailure = useRunFailure();
+  const failure = work?.failed ? readFailure(work, t('run.failed', { agent: agent.name || 'AI' })) : null;
+  // The run whose lines a person opened: the next one that fails starts closed.
+  const [read, setRead] = useState<NoAnswer | null>(null);
+  const linesOpen = Boolean(failure?.raw) && work?.noAnswer === read;
   const isFirst = works !== null && (adding || work === null);
   const shown = works === null ? state.unread ? 'failed' : 'reading' : isFirst ? 'first' : 'job';
   const scroll = useKeptScroll(`${rootPath}:teach:${isFirst ? 'first' : open}`);
@@ -84,7 +91,16 @@ function TeachFolderPage({ rootPath, folderStamp }: { rootPath: string; folderSt
           title={t('title')}
           actions={shown === 'job' && work ? (
             <>
-              <RunStatus key={work.id} work={work} agent={agent} onStop={() => folder.stop(work.id)} onGoOn={() => void folder.goOn(work.id)} />
+              <RunStatus
+                key={work.id}
+                work={work}
+                agent={agent}
+                failure={failure}
+                linesOpen={linesOpen}
+                onLines={() => setRead(linesOpen ? null : work.noAnswer)}
+                onStop={() => folder.stop(work.id)}
+                onGoOn={() => void folder.goOn(work.id)}
+              />
               <Button size="sm" variant="outline" className="flex-none gap-1.5" onClick={() => folder.addJob()} data-testid="teach-add">
                 <Plus size={ICON_SIZE.sm} aria-hidden />
                 {t('jobs.add')}
@@ -92,6 +108,18 @@ function TeachFolderPage({ rootPath, folderStamp }: { rootPath: string; folderSt
             </>
           ) : null}
         />
+        {shown === 'job' && failure?.raw ? (
+          // Under the bar wherever the page is scrolled to, as the press that opens it is.
+          <div className="sticky top-[var(--app-title-bar-height)] z-10 bg-[color:var(--color-canvas)]">
+            <RowDisclosure open={linesOpen} id={LINES_ID}>
+              <div className="border-b border-[color:var(--color-divider)] py-3">
+                <div className="mx-auto w-full max-w-[var(--page-max)] px-5 md:px-10">
+                  <pre data-testid="teach-run-lines-text" className="max-h-60 overflow-y-auto whitespace-pre-wrap font-mono text-caption leading-caption text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">{failure.raw}</pre>
+                </div>
+              </div>
+            </RowDisclosure>
+          </div>
+        ) : null}
         <div className={cn(PAGE_FRAME, shown === 'job' ? 'pb-16' : PAGE_STAGE_FILL)}>
           {isListed ? (
             <div className={cn('grid min-w-0 grid-cols-[13rem_minmax(0,1fr)] gap-x-12', shown !== 'job' && 'flex-1')}>

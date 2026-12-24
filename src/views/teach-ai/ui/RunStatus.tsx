@@ -3,15 +3,21 @@ import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
-import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 import { pollAgain } from '@/shared/lib/scheduling/delays';
 import { Button, LiveAnnouncer } from '@/shared/ui';
 import { useBusyLabel } from '@/shared/ui/controls/use-busy-label';
+import { DisclosureMark } from '@/shared/ui/controls/row-disclosure';
+import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { JobWork, WorkRun } from '../model/job-work';
 import type { TeachAgent } from '../model/use-teach-folder';
-import { StopButton } from './teach-parts';
+import { ConnectAgent, StopButton } from './teach-parts';
+import { RunRepair } from './RunRepair';
+import type { RunFailure } from './use-run-failure';
+
+/** Where the program's own lines open, under the title bar. */
+export const LINES_ID = 'teach-run-lines';
 
 const secondsOf = (run: WorkRun) => Math.max(1, Math.floor((Date.now() - run.startedAt) / 1000));
 
@@ -24,15 +30,23 @@ export function RunSeconds({ run, message }: { run: WorkRun; message: 'first.wor
 }
 
 /** In the title bar: a job's run and its Stop, or what the last one left and the press that goes on. */
-export function RunStatus({ work, agent, onStop, onGoOn }: { work: JobWork; agent: TeachAgent; onStop: () => void; onGoOn: () => void }) {
+export function RunStatus({ work, agent, failure, linesOpen, onLines, onStop, onGoOn }: {
+  work: JobWork;
+  agent: TeachAgent;
+  /** Why the last run ended early; `null` when it did not. */
+  failure: RunFailure | null;
+  linesOpen: boolean;
+  onLines: () => void;
+  onStop: () => void;
+  onGoOn: () => void;
+}) {
   const t = useTranslations('teachAi');
-  const knownFailure = useKnownFailure();
+  const tTrouble = useTranslations('acpChat.trouble');
   const label = useRef<HTMLDivElement>(null);
   const [last, setLast] = useState(work.run);
   if (work.run && work.run !== last) setLast(work.run);
   const isShown = useBusyLabel(work.run !== null, label);
   const left = work.left.length;
-  const failure = knownFailure(work.refusal) ?? t('run.failed', { agent: agent.name || 'AI' });
   return (
     <div ref={label} className="flex min-w-0 items-center gap-2">
       <LiveAnnouncer message={work.run ? t('run.started') : last && !work.failed ? t('run.ended') : ''} />
@@ -43,17 +57,27 @@ export function RunStatus({ work, agent, onStop, onGoOn }: { work: JobWork; agen
           </p>
           <StopButton onStop={onStop} />
         </>
-      ) : work.run === null && (work.failed || left > 0) ? (
+      ) : work.run === null && (failure || left > 0) ? (
         <>
-          {work.failed ? (
+          {failure ? (
             <p role="status" data-testid="teach-run-failed" className={cn('motion-swap-in flex min-w-0 items-center gap-1.5 pr-1 text-label leading-label text-[color:var(--color-text-primary)]')}>
               <TriangleAlert size={ICON_SIZE.sm} aria-hidden className="flex-none text-[color:var(--color-status-danger)]" />
-              <span title={failure} className="truncate">{failure}</span>
+              <span title={failure.sentence} className="truncate">{failure.sentence}</span>
             </p>
           ) : null}
-          {left > 0 && agent.state === 'ready' ? (
-            <Button size="sm" variant="outline" className="flex-none tabular-nums" onClick={onGoOn} data-testid="teach-go-on">{t('run.goOn', { count: left })}</Button>
+          {failure?.raw ? (
+            <button type="button" aria-expanded={linesOpen} aria-controls={LINES_ID} onClick={onLines} data-testid="teach-run-lines" className={cn(controlClass({ shape: 'link', size: 'sm', tone: 'secondary', hoverInk: 'strong' }), 'flex-none gap-1.5')}>
+              <DisclosureMark open={linesOpen} />
+              {tTrouble('details')}
+            </button>
           ) : null}
+          {failure && agent.state === 'missing' ? <ConnectAgent /> : (
+            <RunRepair repair={failure?.repair ?? null} variant="outline" onSignedIn={onGoOn}>
+              {left > 0 && agent.state === 'ready' ? (
+                <Button size="sm" variant="outline" className="flex-none tabular-nums" onClick={onGoOn} data-testid="teach-go-on">{t('run.goOn', { count: left })}</Button>
+              ) : null}
+            </RunRepair>
+          )}
         </>
       ) : null}
     </div>
