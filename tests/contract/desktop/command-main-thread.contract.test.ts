@@ -250,6 +250,25 @@ function commandAttributeOf(body: string, fn: string): string | null {
 }
 
 describe('slow Tauri commands do not hold the macOS main thread', () => {
+  it('answers no read on the main thread that is not named here with why it never waits', () => {
+    const isTestFile = (path: string) => /(?:^|\/)(?:tests?|\w+_tests)(?:\.rs$|\/)/.test(path);
+    const shipped = repositoryFiles('src-tauri')
+      .filter((path) => /^src-tauri\/(?:crates\/[^/]+\/)?src\/.+\.rs$/.test(path) && !isTestFile(path))
+      .map((path) => readsOf(readFileSync(join(repoRoot, path), 'utf8')));
+
+    expect(shipped.flatMap(({ fetches }) => fetches).length, 'no fetch found').toBeGreaterThanOrEqual(12);
+    expect(
+      shipped.flatMap(({ queries }) => queries).sort(),
+      'a query runs on the main thread, so one that waits on a disk, a program or a lock freezes the window: ' +
+        'declare it a `Fetch`, or name it under QUERIES with why it never waits',
+    ).toEqual(QUERIES.map(({ operation }) => operation).sort());
+  });
+
+  it('tells a query from a fetch by its declaration', () => {
+    const declared = 'impl Query for OpenTabs {\n}\nimpl atlas_contract::Fetch for GitLog {\n}\n// impl Query for Commented {\n';
+    expect(readsOf(declared)).toEqual({ queries: ['OpenTabs'], fetches: ['GitLog'] });
+  });
+
   it('keeps the folder picker on the main thread', () => {
     for (const { file, fn, because } of MUST_STAY_ON_THE_MAIN_THREAD) {
       expect(commandAttributeOf(source(file), fn), `${file}::${fn} must stay sync — ${because}`).toBe(
