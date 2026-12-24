@@ -121,7 +121,7 @@ export function useWorktreeActivity(
       return judge;
     };
     const visits = new Map<string, Visit>();
-    const trust = createWatchTrust();
+    const trust = createWatchTrust(root);
     let readsAtMs: number[] = [];
     let listsHeldAtMs: number | null = null;
     const visible = () => document.visibilityState === 'visible';

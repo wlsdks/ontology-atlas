@@ -12,21 +12,31 @@ export interface FoundFiles {
   stamp: string | null;
 }
 
+/** By repository, when its watcher last missed a change: longer than any screen is open. */
+const doubtedAtMs = new Map<string, number>();
+
+function isDoubted(repository: string, nowMs: number): boolean {
+  const agoMs = nowMs - (doubtedAtMs.get(repository) ?? -Infinity);
+  if (agoMs >= 0 && agoMs < DOUBT_MS) return true;
+  doubtedAtMs.delete(repository);
+  return false;
+}
+
 /**
  * Whether the watcher can be believed. macOS loses notices under load and reports nothing, so a read is
  * the only witness: one that finds other files, with the same stamp and no notice, proves a loss. From
- * then on, for `DOUBT_MS`, the worktree counts as one nobody watches.
+ * then on, for `DOUBT_MS`, the worktrees of `repository` count as ones nobody watches, on the next visit
+ * too. What changed while no watcher ran proves nothing: another one has begun since.
  */
-export function createWatchTrust() {
+export function createWatchTrust(repository: string) {
   const last = new Map<string, FoundFiles>();
-  const unexplained = new Map<string, { afterMs: number; foundAtMs: number }>();
-  let doubtedUntilMs = 0;
+  const unexplained = new Map<string, { afterMs: number; foundAtMs: number; stamp: string }>();
   return {
     found(key: string, read: FoundFiles, watchedSinceMs: number | null) {
       const before = last.get(key);
       last.set(key, read);
       if (!before || read.stamp === null || before.stamp !== read.stamp || before.files === read.files) return;
-      if (watchedSinceMs !== null && watchedSinceMs <= before.atMs) unexplained.set(key, { afterMs: before.atMs, foundAtMs: read.atMs });
+      if (watchedSinceMs !== null && watchedSinceMs <= before.atMs) unexplained.set(key, { afterMs: before.atMs, foundAtMs: read.atMs, stamp: read.stamp });
     },
     /** `now`, without its watch while that is in doubt. */
     weigh(key: string, now: WorktreeNow, nowMs: number): WorktreeNow {
@@ -34,9 +44,12 @@ export function createWatchTrust() {
       if (change && nowMs - change.foundAtMs >= TOLD_WITHIN_MS) {
         unexplained.delete(key);
         const isTold = now.lastChangeAtMs !== null && now.lastChangeAtMs > change.afterMs;
-        if (now.watchedSinceMs !== null && !isTold) doubtedUntilMs = nowMs + DOUBT_MS;
+        // A commit or a staged file, seen only after the read that found it, explains the change too.
+        const isSameStamp = now.stamp === change.stamp;
+        const isSameWatch = now.watchedSinceMs !== null && now.watchedSinceMs <= change.afterMs;
+        if (isSameWatch && isSameStamp && !isTold) doubtedAtMs.set(repository, nowMs);
       }
-      return nowMs < doubtedUntilMs ? { ...now, watchedSinceMs: null } : now;
+      return isDoubted(repository, nowMs) ? { ...now, watchedSinceMs: null } : now;
     },
   };
 }

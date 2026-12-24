@@ -50,8 +50,10 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
   const cancelNext = useRef<CancelDelay | null>(null);
   const isPulseOn = useFilePulseEnabled();
   const worktree = useMemo(() => createOpenWorktreeLook(vaultPath, isPulseOn), [vaultPath, isPulseOn]);
-  const trust = useMemo(() => createWatchTrust(), []);
+  const trust = useMemo(() => createWatchTrust(vaultPath), [vaultPath]);
   const lastRead = useRef<LastRead>({ atMs: 0, stamp: null });
+  /** The stamp from before the read whose bar is shown; `null` when none was known, so the next look has it read. */
+  const barStamp = useRef<string | null>(null);
 
   const land = useCallback(
     (next: ChangesRead) => {
@@ -77,7 +79,16 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
         reportWebviewError("unhandledrejection", error);
         return "failed" as const;
       };
-      const [files, bar] = await Promise.all([readRepository(vaultPath).catch(failed), withBar ? barRead.current() : null]);
+      const { stamp } = lastRead.current;
+      const readBeside = async (): Promise<ReadBeside> => {
+        const beside = await barRead.current();
+        const landBar = () => {
+          beside.land();
+          barStamp.current = stamp;
+        };
+        return { land: landBar };
+      };
+      const [files, bar] = await Promise.all([readRepository(vaultPath).catch(failed), withBar ? readBeside() : null]);
       if (isOvertaken.current) return true;
       if (files === null || files === "failed") {
         hasActed.current = isAfterAct;
@@ -181,9 +192,10 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
     const ask = async () => {
       const now = trust.weigh(vaultPath, await worktree.look(), Date.now());
       if (isLeft) return;
-      const { stamp } = lastRead.current;
-      const isMoved = stamp !== null && now.stamp !== undefined && now.stamp !== stamp;
-      if (readDue(lastRead.current, now, paceMs, Date.now(), paceMs) !== null) look(isMoved);
+      const isBarOld = now.stamp !== undefined && now.stamp !== barStamp.current;
+      // The files may have been read alone since a push, so the older of the two reads says what is due.
+      const last = { atMs: lastRead.current.atMs, stamp: barStamp.current };
+      if (readDue(last, now, paceMs, Date.now(), paceMs) !== null) look(isBarOld);
       askIn(untilNext(now));
     };
     const untilNext = (told: WorktreeNow) =>

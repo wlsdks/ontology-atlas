@@ -7,6 +7,7 @@ import recorded from "../../../../tests/fixtures/git-screen/git_repository_chang
 import type { ReadOf } from "@/tests/helpers/late-read";
 
 import type { RepositoryRead } from "./read-changes";
+import { refreshChangedFileCount } from "./use-changed-file-count";
 import { useRepositoryChanges } from "./use-repository-changes";
 
 const read = vi.hoisted(() => vi.fn<() => Promise<unknown>>());
@@ -19,11 +20,15 @@ vi.mock("@/shared/lib/work-status/tauri-work-status", async () => ({
   pauseFilePulse: pause,
 }));
 
+const count = vi.hoisted(() => vi.fn<() => Promise<number | null>>(async () => null));
+vi.mock("@/shared/lib/git/tauri-git", async (original) => ({ ...(await original<object>()), gitChangedFileCount: count }));
+
 const merging = { ...recorded.find((each) => each.state === "every kind")!.answer, operation: "merge", stopped: null } as unknown as RepositoryRead;
 const over: RepositoryRead = { ...merging, operation: null, head: "the merge" };
 
 afterEach(() => {
   read.mockReset();
+  count.mockReset().mockResolvedValue(null);
   clearArrivalMemory();
 });
 
@@ -119,8 +124,8 @@ describe("while nothing changes", () => {
   let now: typeof told | null;
   const bar = vi.fn(async () => ({ land: () => {} }));
   const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
-  const open = async () => {
-    const hook = renderHook(() => useRepositoryChanges("/repo", bar));
+  const open = async (folder = "/repo") => {
+    const hook = renderHook(() => useRepositoryChanges(folder, bar));
     // The first read began before anything was told, so one more follows it at the old pace.
     await pass(15_000);
     read.mockClear();
@@ -187,12 +192,73 @@ describe("while nothing changes", () => {
   });
 
   it("returns to ten seconds once a read finds a file the watcher never told of", async () => {
-    await open();
+    await open("/lost");
     read.mockResolvedValue({ ...quiet, rows: [{ path: "lost.txt" }] } as RepositoryRead);
     await pass(80_000);
     read.mockClear();
     await pass(60_000);
     expect(read.mock.calls.length).toBeGreaterThanOrEqual(5);
+  });
+
+  const other = { ...quiet, rows: [{ path: "other.txt" }] } as RepositoryRead;
+
+  it("goes on believing the watcher after a commit made here", async () => {
+    const { result } = await open();
+    await pass(30_000);
+    read.mockResolvedValue(other);
+    now = { ...told, stamp: "s2" };
+    await act(async () => void result.current.refresh(true));
+    await pass(30_000);
+    read.mockClear();
+    await pass(5 * 60_000);
+    expect(read.mock.calls.length).toBeLessThanOrEqual(6);
+  });
+
+  it("goes on believing the watcher after files changed while the window was behind", async () => {
+    const { result } = await open();
+    await pass(30_000);
+    act(() => void window.dispatchEvent(new Event("blur")));
+    await pass(60_000);
+    read.mockResolvedValue(other);
+    now = { ...told, watchedSinceAt: new Date(Date.now() + 1).toISOString() };
+    await act(async () => void result.current.refresh());
+    await pass(30_000);
+    read.mockClear();
+    await pass(5 * 60_000);
+    expect(read.mock.calls.length).toBeLessThanOrEqual(6);
+  });
+
+  it("goes on doubting a watcher that missed a change when the page is opened again", async () => {
+    const first = await open("/loses");
+    read.mockResolvedValue(other);
+    await pass(80_000);
+    first.unmount();
+    await open("/loses");
+    await pass(60_000);
+    expect(read.mock.calls.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it("has the bar read after a push though the files were read without it since", async () => {
+    await open();
+    now = { ...told, stamp: "s2" };
+    await pass(4_100);
+    // The rail counts another file before the push is ten seconds old, so the files are read alone.
+    count.mockResolvedValue(quiet.total + 1);
+    await act(() => refreshChangedFileCount("/repo"));
+    expect(read).toHaveBeenCalled();
+    expect(bar).not.toHaveBeenCalled();
+    count.mockResolvedValue(quiet.total);
+    await act(() => refreshChangedFileCount("/repo"));
+    await pass(15_000);
+    expect(bar).toHaveBeenCalled();
+  });
+
+  it.each([["watched", told], ["unwatched", { ...told, watchedSinceAt: null }]])("reads a worktree %s on after the clock was set back", async (_, answer) => {
+    now = answer;
+    await open();
+    vi.setSystemTime(Date.now() - 24 * 60 * 60_000);
+    await pass(60_000);
+    expect(read).toHaveBeenCalled();
   });
 
   it("asks nothing behind another window, and has the watcher ended", async () => {
