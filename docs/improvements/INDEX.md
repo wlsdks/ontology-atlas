@@ -44,7 +44,7 @@ What these files are and how to write one: [README.md](README.md).
 - [An edit makes only its own machine code again](checks/an-edit-makes-only-its-own-machine-code.md): building the app's tests after a small edit takes 35 to 48% fewer instructions (2026-12-25)
 - [An unsteady test is set aside for at most 14 days, with a named owner](checks/an-unsteady-test-is-set-aside-with-an-owner.md): not measured; one unsteady file no longer stops every merge (2026-11-22)
 - [A run of the app's Rust tests builds the app library once](checks/app-tests-build-the-library-once.md): building the tests after an edit: from 32 s of processor time to 20 (2026-12-24)
-- [Old build output goes when nothing uses it, not when it is old](checks/build-output-goes-when-nothing-uses-it.md): 19.4 GB listed as removable, and the next build compiles nothing again (2026-12-19)
+- [Build output nothing uses goes, by command or on one press](checks/build-output-goes-when-nothing-uses-it.md): one press gave back 68.7 GB in 25 s; the next build is slower, once (2026-12-25)
 - [Every change runs every contract test](checks/every-change-runs-every-contract-test.md): 260 test files in 24 s for any change, in place of 60 chosen by a list that missed some (2026-12-19)
 - [Comparing every screen with the app started anew was dropped](checks/every-screen-is-held-against-a-new-start.md): stopped 1 of 8 past defects for 20 to 58 s a run; found one live defect, then removed (2026-12-19, no longer in use)
 - [Every screen answers the same question about a folder alike](checks/every-surface-answers-one-folder-alike.md): stopped 1 of 7 past defects it was tried on; found one live defect on its first run (2026-12-19)
