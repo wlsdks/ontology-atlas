@@ -5,7 +5,8 @@ use super::claude_sessions;
 use super::pace::{CHANGE_GAP, Pace, RECORDS_GAP, RecordsPace, STEADY_GAP};
 use super::parse::{SessionState, parse_sessions, session_state};
 use super::plain_text::{CODE_POINTS_PER_CHAR, NAME_MAX_CHARS, SessionName};
-use crate::work_status::agent_processes::{AgentProcess, AgentTool};
+use crate::work_status::agent_processes::AgentProcess;
+use machine_facts::AgentTool;
 
 const PLANTED: &str = "ATLAS_PLANTED_7f3c";
 
@@ -300,6 +301,7 @@ fn the_status_reaches_the_page_in_its_own_words() {
         TimedOut,
         Failed,
         UnknownForm,
+        Refused,
         Unsupported,
     ]
     .iter()
@@ -315,6 +317,7 @@ fn the_status_reaches_the_page_in_its_own_words() {
             r#""timedOut""#,
             r#""failed""#,
             r#""unknownForm""#,
+            r#""refused""#,
             r#""unsupported""#
         ]
     );
@@ -341,6 +344,26 @@ fn switching_the_read_on_while_on_keeps_the_list_held() {
     super::set_reading(false);
     assert_eq!(held(), Some(0));
     super::set_reading(true);
+}
+
+/// Where the list is never run, a refused process listing changes nothing about that.
+#[test]
+fn processes_the_system_refused_are_said_apart_from_a_list_that_is_never_run() {
+    let folder = std::env::temp_dir();
+    super::set_reading(true);
+    let ask = || super::sessions_read(&folder, None, &folder, Some(7), false);
+    let answer = serde_json::to_value(ask().expect("an answer")).expect("it serializes");
+    if cfg!(target_os = "macos") {
+        assert_eq!(
+            answer,
+            serde_json::json!({ "status": "refused", "readSerial": 7 })
+        );
+        super::set_reading(false);
+        assert!(ask().is_none(), "a read switched off says nothing");
+        super::set_reading(true);
+    } else {
+        assert_eq!(answer["status"], "unsupported");
+    }
 }
 
 /// Work status and For you each switch the read on as they mount; neither switch nor time runs
@@ -489,7 +512,7 @@ mod with_posix_paths {
         let worktrees = [(PathBuf::from("/repo"), "main".to_string())];
         let sessions = [(41, Some(1_700_000_000))];
         let waiting = || vec![listed(41, 1_700_000_037_000, "/repo")];
-        let mut reader = Reader::default();
+        let mut reader = Reader::switched_on();
         reader.take(ReadStatus::Read, waiting());
         let first = reader.answer(&sessions, &worktrees, None, true);
         assert_eq!(first.rows.as_ref().map(Vec::len), Some(1));
@@ -817,7 +840,7 @@ mod the_call {
     fn assert_ended(pid: libc::pid_t) {
         let hang = Instant::now() + Duration::from_secs(10);
         // Signal 0 sends nothing; it only asks whether the pid names a process.
-        while crate::child_process::signal::process_is_signallable(pid.cast_unsigned()) {
+        while machine_calls::signal::process_is_signallable(pid.cast_unsigned()) {
             assert!(Instant::now() < hang, "process {pid} is still running");
             std::thread::sleep(Duration::from_millis(20));
         }

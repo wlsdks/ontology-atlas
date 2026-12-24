@@ -51,6 +51,7 @@
     "keptChanging": "コピー中にファイルが変わり続けました",
     "copyDamaged": "保存したコピーがないか、壊れています",
     "notGranted": "このフォルダーはもうAtlasで開かれていません",
+    "newerStore": "新しいAtlasがこのフォルダーの元に戻す保存先を書いたため、このAtlasはそのまま残しています",
     "fileNotWritten": "フォルダーのファイルを書き込めませんでした",
     "storeUnavailable": "アプリのデータフォルダーに元に戻す保存先を書き込めませんでした"
   }

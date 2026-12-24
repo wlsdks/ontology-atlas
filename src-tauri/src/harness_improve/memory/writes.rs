@@ -96,6 +96,19 @@ fn save_version(versions: &File, name: &str, bytes: &[u8]) -> Result<String, Wri
     Ok(version.to_string_lossy().into_owned())
 }
 
+/// The instant in a version's name, when it is one [`version_names`] gives a file this build
+/// saves; `None` for any other, such as a newer Atlas's.
+fn version_instant(version: &CStr) -> Option<u64> {
+    let mut parts = version.to_str().ok()?.splitn(3, '-');
+    let (at, number, name) = (parts.next()?, parts.next()?, parts.next()?);
+    let is_saved_here =
+        name == MEMORY_INDEX || Kind::ALL.iter().any(|kind| kind.note_file() == name);
+    let is_tried = number
+        .parse::<u64>()
+        .is_ok_and(|number| number < VERSION_NAME_TRIES);
+    (is_saved_here && is_tried).then(|| at.parse().ok())?
+}
+
 /// Removes versions older than `VERSION_DAYS` by the instant in their names.
 pub fn prune_versions(versions: &Path, now_ms: u64) {
     let Ok(folder) = open_folder(versions) else {
@@ -107,13 +120,7 @@ pub fn prune_versions(versions: &Path, now_ms: u64) {
     let cutoff = now_ms.saturating_sub(VERSION_DAYS * DAY_MS);
     let stale: Vec<CString> = names
         .filter_map(Result::ok)
-        .filter(|name| {
-            let text = name.to_string_lossy();
-            text.split('-')
-                .next()
-                .and_then(|at| at.parse::<u64>().ok())
-                .is_some_and(|at| at < cutoff)
-        })
+        .filter(|name| version_instant(name).is_some_and(|at| at < cutoff))
         .collect();
     for name in stale {
         let _ = remove_file_at(&folder, &name);

@@ -175,7 +175,8 @@ The public entrypoints remain stable while internal modules own narrower work:
 | `src/widgets/organization-map/` | The second canvas-2D painter, for an organization folder's documents only; it imports nothing from `ontology-map/` and lays out nothing. `model/` holds the node outline shared by paint and hit test (`node-shape.ts`, `hit-test.ts`), the basis stroke, placement that never moves a shown node, drag and tug offsets on the shared springs (`node-motion.ts`), focus easing and stub angles, the camera's geometry, title admission and a frame loop that sleeps at rest; `ui/` paints from `--organization-map-*` and wires pointer, wheel, pinch and keys from `shared/lib/map-canvas/`. |
 | `src-tauri/crates/ontology-graph/` | `graph_compiler.rs` compiles the documents into one graph (`compiled_graph.rs`, `adjacency.rs`, `graph_hash.rs`) and `src/query/` answers `query_ontology`, one function per operation: `walks/` follows edges from a node, `selection/` picks nodes from the whole graph (the brief, health, growth and maintenance answers are there), and `plan/` is the query planner. The crate never opens a file; it reads documents `vault-document` already read. |
 | `src-tauri/crates/vault-document/` + `vault-edit/` + `confined-files/` | The vault's disk layer. `confined-files` is the only crate that touches a file: every path is a type only the vault root can build, so nothing outside the vault or a source root opens. `vault-document` reads documents and the plain reads over them (frontmatter, `schema.rs`, validation, the cache). `vault-edit` makes the exact new text of a write, so a write changes only the lines it means to; applying it is the job of `confined-files`, and the checkpoint in `mcp-server` decides whether it may happen. On Windows every write of a vault or library file (a save, a new note, an imported source, an analysis record) holds its folder open (`HeldFolder`): the handle's final path must be the real path that was checked, and the file is created and renamed relative to that handle, so a junction swapped in after the check cannot carry the write out. |
-| `src-tauri/src/directory_handles.rs` + `system_calls/` | The app's own file and process access. `directory_handles` is the one root-to-leaf `O_NOFOLLOW` walk and the folder listing, on owned descriptors through `rustix`. `system_calls/` (`macos/`, `unix.rs`, `windows.rs`, `model_weights.rs`) holds every `unsafe` block in the app crate, among them the Windows job object a Git run or an agent is held in and the resume of its suspended start: system calls no safe crate in the graph wraps, each behind a safe function; `#![deny(unsafe_code)]` in `lib.rs` refuses `unsafe` anywhere else, and `unsafe_confined.rs` reads every file whatever its `cfg`, so neither an `allow` nor a platform hides one. |
+| `src-tauri/src/directory_handles.rs` + `system_calls/` | The app's own file access and system calls; processes are `src-tauri/crates/machine-calls`'s. `directory_handles` is the one root-to-leaf `O_NOFOLLOW` walk and the folder listing, on owned descriptors through `rustix`. `system_calls/` (`macos/`, `unix.rs`, `windows.rs`, `model_weights.rs`) holds every `unsafe` block in the app crate: system calls no safe crate in the graph wraps, each behind a safe function; `#![deny(unsafe_code)]` in `lib.rs` refuses `unsafe` anywhere else, and `unsafe_confined.rs` reads every file whatever its `cfg`, so neither an `allow` nor a platform hides one. |
+| `src-tauri/src/work_status/` | Running's facts. `operations.rs` declares its reads for the catalogue and `operations/<command>.rs` holds each one's input, answer and `Fetch`; they reach the app only through `Running` (`running.rs`: the data folder and the pids of Atlas's own agent sessions), so an operation names no Tauri type. The repository a caller names is an `AskedRepository`, whose folder is reached only through its grant, asked while the read runs; `unread.rs` says why one was not read. The switches, the server stop and the cleanup are still plain Tauri commands. |
 | `src-tauri/crates/automation-flow/` | An automation as a Markdown file (`automations/<name>.md` at a folder's root): `file_read.rs` reads the frontmatter's blocks and lines and the body's `## <id>` instructions, `judge.rs` is the one judge every writer passes and answers the automation or refusals that name the block and field, `layout_order.rs` and `sentence.rs` give the screen layers and the parts of its sentence as data, `file_write.rs` writes the one canonical form. `ready_made.rs` holds the organization folder's six ready-made automations in English and in Korean, built in from `templates/organization/automations/` and `templates/organization/ko/automations/`. The app's commands in `src-tauri/src/automations.rs` list the opened folder's files, list the ready-made ones and add one by name; an organization folder's Automations screen (`src/views/automations/ui/organization/`) draws them through `src/shared/lib/automations/`. Nothing runs an automation yet. |
 | `src/views/automations/ui/AutomationsPage.tsx` | Owns lane and selected-schedule navigation. `AutomationScheduleRow` displays timing/status and targets the runner's existing actions; `AutomationRunHistory` owns latest/older result presentation; the Documents lane draws the `round-ledger` widget below the list once a document pass has run. Scheduling and execution authority remain in Library rounds. |
 
@@ -309,11 +310,48 @@ handler (`src-tauri/src/transports/page.rs`) asks the catalogue of typed
 operations first (`Catalogue::dispatch` in `act-door`, over the traits of
 `atlas-contract`); a name the catalogue does not hold goes on, unread, to the
 list of Tauri commands in `src-tauri/src/lib.rs`, which answers as if nothing
-stood before it. A query is answered on the calling thread, a fetch on the
-blocking pool, and a panic in either fails that one call. The page receives the
-value alone, or the failure's code as the rejection, as a command sends them. The
-app's catalogue is empty today, so every command is still answered by the list
-(design: `docs/architecture/acts.md`, section 2).
+stood before it. A query is answered on the calling thread. A fetch runs on the
+blocking pool and answers `deadline-passed` at the deadline it declares, which
+covers every read under it. It names what it is about (`Fetch::subject`: for
+Running, the repository's path as asked). An operation runs two at once for one
+subject and eight in all, so reads that never return cost that name its answers,
+and cost the operation's others theirs only once four names hang; one repository
+can have three, as the chosen folder, Git's root and the open folder. The second slot helps
+only a reader with no lock of its own: while one read hangs, activity, load and
+the session list answer `null`, and the field and the file pulse wait. A reader
+gives each part a share of its deadline: a late part is unknown in that answer,
+which says it is not whole, and is read again after a pause. What Git refuses is
+unknown too, and nothing is asked again for it. The page keeps what it showed
+through a late read, says that it is old, and asks again after a pause
+(`src/shared/lib/work-status/late-read.ts`). A panic in either fails that one call. The page receives the
+value alone, or `{ code, class, retry }` as the rejection. `retry` says whether the same call can help
+later and is computed from the class in one place, `act-door/src/failure.rs`.
+The handler builds the catalogue on the first call, the first moment it holds
+the app. The root (`register_operations` in `lib.rs`) names each family, so the
+transport names none. The catalogue holds the twelve reads of Running
+(`src-tauri/src/work_status/operations/`, one file each, named after the
+operation); every other name is still answered by the list, and no name is on
+both: a command leaves the list in the commit that adds its operation. When a
+call fails, the transport writes one line to the app log with the operation's
+name and the failure's code, never what was sent, and stays quiet about that code
+until the operation answers again. A development build also logs how long each
+fetch took (design:
+`docs/architecture/acts.md`, section 2).
+
+The page asks the catalogue through one function,
+`src/shared/lib/atlas-client/call.ts`, which never rejects: it answers `ok` with the value or `failed`
+with the failure. A failure's `retry` says whether to ask again, and `late-read.ts` acts on it for a
+read asked once; for a loop, which keeps its own pace, it only names the state (answered, late or failed). Its names, inputs and answers are typed by
+files written from the Rust operations into `src/shared/contract/` and
+committed: `work-status.ts` from the app crate, `reading.ts` (known, or why not)
+and `failure.ts` from `atlas-contract`, whose `page_types` walks each operation's types in test
+builds only and puts the operation's one-sentence summary above its name. A test fails while a file and its types differ, or while the page's
+list and the catalogue name different operations, so a renamed Rust field fails
+there and then in the page's typecheck. No line of either file is written by hand.
+A type that crosses is written with `#[wire(input)]` or `#[wire(output)]`
+(`wire-shape`), which writes its serde and TypeScript spelling and does not
+compile for a shape the page could misread; the types of Running that crossed
+before it stand on a list that only shrinks.
 
 `src-tauri/crates/confined-files/tests/family_boundary.rs` reads kinds, domains
 and edges from `cargo metadata`, fails for a crate with no kind or domain and
@@ -327,14 +365,18 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | Crate | Kind | Domain | Folder |
 |---|---|---|---|
 | `act-door` | foundation | shared | `src-tauri/crates/act-door` |
+| `actor-kit` | foundation | shared | `src-tauri/crates/actor-kit` |
 | `agent-undo` | foundation | record | `src-tauri/crates/agent-undo` |
 | `answer-format` | foundation | shared | `src-tauri/crates/answer-format` |
 | `atlas-contract` | foundation | shared | `src-tauri/crates/atlas-contract` |
 | `confined-files` | foundation | vault | `src-tauri/crates/confined-files` |
 | `hardened-git` | foundation | repository | `src-tauri/crates/hardened-git` |
+| `iso-time` | foundation | shared | `src-tauri/crates/iso-time` |
+| `machine-calls` | foundation | machine | `src-tauri/crates/machine-calls` |
 | `test-git-settings` | foundation | shared | `src-tauri/crates/test-git-settings` |
 | `vault-document` | foundation | vault | `src-tauri/crates/vault-document` |
 | `vault-index` | foundation | vault | `src-tauri/crates/vault-index` |
+| `wire-shape` | foundation | shared | `src-tauri/crates/wire-shape` |
 | `agent-file-scan` | rule | harness | `src-tauri/crates/agent-file-scan` |
 | `analysis-archive-format` | rule | connected-source | `src-tauri/crates/analysis-archive-format` |
 | `automation-flow` | rule | standing-work | `src-tauri/crates/automation-flow` |
@@ -363,6 +405,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `wiki-pages` | rule | library | `src-tauri/crates/wiki-pages` |
 | `workaround-count` | rule | connected-source | `src-tauri/crates/workaround-count` |
 | `worktree-conflicts` | rule | repository | `src-tauri/crates/worktree-conflicts` |
+| `machine-facts` | service | machine | `src-tauri/crates/machine-facts` |
 | `mcp-server` | program | shared | `src-tauri/crates/mcp-server` |
 | `ontology-atlas` | program | shell | `src-tauri` |
 | `site-data` | program | vault | `src-tauri/crates/site-data` |
@@ -991,7 +1034,7 @@ decision records behind it are in `docs/DECISIONS.md`, dated 2026-08-16.
 |---|---|
 | `src-tauri/src/acp/` (root `acp.rs` declares the submodules, grouped by job: `registry`; `detection` with `command_lookup`, `login_probe`, `search_path`; `launch` with `npx_cache`, `runtime_environment`; `isolation` with `credential_mirror`; `install` with `node`, `cli`; `session` with `agent_process`, `permission_verdict`, `fix_scope`; `runtime`; `bounded_command`; `doctor`) | Registry snapshot parsing, runtime detection (`ready` · `cli-missing` · `node-missing` · `uvx-missing` · `binary-missing`), launch resolution, isolated config + credential symlink, permission verdict, process-group termination, connection doctor, app-owned Node runtime |
 | `src-tauri/src/acp/session.rs`, `acp/runtime.rs` | The six Tauri commands (`acp_detect_runtimes`, `acp_start`, `acp_send`, `acp_stop`, `acp_permission_verdict`, `acp_command_verdict`, whose rule is `acp/session/shell_lookup.rs`) and the four `acp://*` events; `vault/scope.rs` holds the vault-root rejection that also guards a session's working directory |
-| `src-tauri/src/acp/session/agent_process.rs`, `src-tauri/src/child_process/process_key.rs` | One process key per session: the agent program's pid with the start time its kernel gives, read from the child when it starts (on macOS also once it has exited and before it is waited for). Stop, the end of a fix and the app's exit end its process group through that key: the start time is read again and nothing is signalled when the number now names another process. On Windows the agent, an agent install and an adapter fetch each start suspended through `agent_process::start` and run only once they are in a job object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` (`child_process/job.rs`), kept beside the key in `agent_process.rs`: Stop ends the job and every program in it, a grandchild whose parent has already exited included, and the app's exit closes it; no number is acted on, and ending a key no job was kept for is an error. A Git run with a deadline is held the same way (`git/runner.rs`, through `hardened-git`'s spawn hook), and only a timeout or a stop ends its job. On macOS and Linux the group is then signalled by its number; a group's number passes to no new process while the group has a member, so the one window left is the instructions between the compare and the signal, in which the leader would have to be waited for, every member end and a new process take the number as a group leader. Only the fallback that signals the leader alone goes through a `pidfd` on Linux. Work status lists every session whose folder lies in a worktree (`acpPids`), and a request shows on the card of the session whose pid it carries |
+| `src-tauri/src/acp/session/agent_process.rs`, `src-tauri/crates/machine-calls/src/process_key.rs` | One process key per session: the agent program's pid with the start time its kernel gives, read from the child when it starts (on macOS also once it has exited and before it is waited for). Stop, the end of a fix and the app's exit end its process group through that key: the start time is read again and nothing is signalled when the number now names another process. On Windows the agent, an agent install and an adapter fetch each start suspended through `agent_process::start` and run only once they are in a job object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` (`machine-calls/src/job.rs`), kept beside the key in `agent_process.rs`: Stop ends the job and every program in it, a grandchild whose parent has already exited included, and the app's exit closes it; no number is acted on, and ending a key no job was kept for is an error. A Git run with a deadline is held the same way (`git/runner.rs`, through `hardened-git`'s spawn hook), and only a timeout or a stop ends its job. On macOS and Linux the group is then signalled by its number; a group's number passes to no new process while the group has a member, so the one window left is the instructions between the compare and the signal, in which the leader would have to be waited for, every member end and a new process take the number as a group leader. Only the fallback that signals the leader alone goes through a `pidfd` on Linux. Work status lists every session whose folder lies in a worktree (`acpPids`), and a request shows on the card of the session whose pid it carries |
 | `src-tauri/src/acp/session/fix_scope.rs` | A session `acp_start` opened with a `fixId`: `fix_scope` finds that fix's folders again on every question (its worktree and the check worktree beside it; none once discarded or moved) and judges an edit path inside the one the session started in `allow-inside-fix-worktree`. `agent_start` says how the agent starts so its commands run in its own sandbox, writing only that folder: Claude's sandbox settings, with no settings file read, sent with `session/new` and `session/load` and the `default` mode; `acp_fix_agent_start` hands the screen its part. Codex's `workspace-write` start with `CODEX_CONFIG` in its launch is off (`CODEX_RUNS_WITHOUT_ASKING`) until a run proves its approvals, so Codex, like any other agent, asks for each command. `AcpSessions::end_fix` ends a fix's conversations, process groups included, before its check is prepared or judged and before Discard or Remove. A session started for no fix has no fix scope. Decisions ba95a928 and 4b41d75f |
 | `src-tauri/src/acp-registry.json` | The committed registry snapshot, generated by `scripts/registry-snapshots/build-acp-registry.mjs` (`pnpm acp:registry`); icons are fetched at build time into `public/acp-icons/` |
 | `src/shared/lib/agent-chat/tauri-acp.ts` | The capability bridge. It never re-implements the permission policy |

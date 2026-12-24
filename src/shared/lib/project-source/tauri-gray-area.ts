@@ -104,7 +104,7 @@ export async function checkGrayAreaEvidence(vaultPath: string, snapshot: GrayAre
 }
 
 export interface GrayAreaScopePreview { projectSlug: string; sourcePath: string; sourceId: string; bindingDigest: string; maxFiles: number }
-export interface GrayAreaSourceAccessRequired { code: 'source-root-not-granted'; sourcePath: string; bindingDigest: string }
+export interface GrayAreaSourceAccessRequired { code: 'source-root-not-granted'; sourcePath: string; bindingDigest: string; /** `NEWER_GRANTS` when a newer Atlas wrote the grants. */ detail?: string | null }
 export function grayAreaSourceAccessRequired(error: unknown): GrayAreaSourceAccessRequired | null {
   if (!error || typeof error !== 'object') return null;
   const value = error as Partial<GrayAreaSourceAccessRequired>;

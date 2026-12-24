@@ -2,6 +2,7 @@ import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layou
 import { describe, expect, it } from "vitest";
 import { layOutHexBoard } from "../../../../../tests/helpers/view-layouts";
 import type { HexBoardLayout } from "./hex-board-shapes";
+import { SQRT3 } from "./hex-grid";
 import { pickFlatTile, placeHexTooltip } from "./hex-hover";
 
 function board(): HexBoardLayout {
@@ -29,11 +30,12 @@ describe("pickFlatTile", () => {
     }
   });
 
-  it("finds a tile from a point near its edge but not from the gap beyond it", () => {
-    const tile = layout.capabilities[0]!;
+  it("finds a tile from a point just inside its edge but not from just past it, where no tile stands", () => {
+    const tile = layout.tiles.reduce((top, t) => (t.y < top.y ? t : top));
     const p = onScreen(tile);
-    expect(pickFlatTile(layout, cam, p.x + cam.R * 0.8, p.y)).toBe(tile.id);
-    expect(pickFlatTile(layout, cam, -5000, -5000)).toBeNull();
+    // A flat-topped tile's upper edge is SQRT3 / 2 of its size above its centre.
+    expect(pickFlatTile(layout, cam, p.x, p.y - cam.R * (SQRT3 / 2 - 0.05))).toBe(tile.id);
+    expect(pickFlatTile(layout, cam, p.x, p.y - cam.R * (SQRT3 / 2 + 0.05))).toBeNull();
   });
 });
 

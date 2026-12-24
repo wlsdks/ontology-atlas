@@ -98,6 +98,14 @@ pub(super) fn remove_if_present(path: &Path) -> Result<(), EmbedError> {
     }
 }
 
+/// Removes the folder at `path` with all it holds, or the link there and nothing it leads to.
+pub(super) fn remove_folder_if_present(path: &Path) -> Result<(), EmbedError> {
+    match fs::remove_dir_all(path) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(store_error(error)),
+        _ => Ok(()),
+    }
+}
+
 /// Deletes every entry of `dir` that `keep` rejects; a link is removed, never followed.
 pub(super) fn sweep_dir(
     dir: &Path,

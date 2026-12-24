@@ -39,6 +39,7 @@ vi.mock("@/features/acp-doctor", async (importOriginal) => ({
 vi.mock("use-intl", () => ({
   useTranslations: () => Object.assign((key: string) => key, { rich: (key: string) => key, has: () => false }),
   useLocale: () => "ko",
+  useFormatter: () => ({ list: (names: string[]) => names.join(", ") }),
 }));
 
 vi.mock("@/entities/vault-session/model/use-agent-server", async (importOriginal) => ({

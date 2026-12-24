@@ -518,11 +518,18 @@ pub fn preview_gray_area_scope(
             return Err(json!("source_selection_mismatch"));
         }
         if let Err(error) = crate::canonical_source_root(&binding.root.to_string_lossy()) {
-            return Err(if error == "source-root-not-granted" {
-                json!({"code":"source-root-not-granted","sourcePath":binding.root.to_string_lossy(),"bindingDigest":binding.binding_digest})
-            } else {
-                Value::String(error)
-            });
+            if error != "source-root-not-granted" {
+                return Err(Value::String(error));
+            }
+            let explained = crate::vault::grants::explain_refusal(error);
+            let (code, detail) = explained
+                .split_once(": ")
+                .map_or((explained.as_str(), None), |(code, detail)| {
+                    (code, Some(detail))
+                });
+            return Err(
+                json!({"code":code,"detail":detail,"sourcePath":binding.root.to_string_lossy(),"bindingDigest":binding.binding_digest}),
+            );
         }
         verify_identity(&binding).map_err(Value::String)?;
         Ok(

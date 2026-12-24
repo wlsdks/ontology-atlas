@@ -118,7 +118,7 @@ fn no_planted_text_leaves_any_improve_store() {
             now - HOUR_MS,
         );
         let before = hashes(&world.base, &world.data);
-        assert!(actions::check_now(&runtime, &world.repo));
+        assert!(actions::check_now(&runtime, &world.repo).expect("asked"));
         assert!(started(&runtime.run_pending()));
         assert_eq!(
             hashes(&world.base, &world.data),

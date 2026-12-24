@@ -18,8 +18,9 @@
 #[cfg(target_os = "macos")]
 mod call;
 mod pace;
-mod parse;
+pub(super) mod parse;
 pub(crate) mod plain_text;
+pub(super) mod session_facts;
 #[cfg(target_os = "macos")]
 mod session_files;
 #[cfg(test)]
@@ -35,24 +36,28 @@ use std::time::{Duration, Instant, SystemTime};
 use serde::Serialize;
 
 use super::activity::main_folder;
-use super::agent_processes::{AgentProcess, AgentTool};
+use super::agent_processes::AgentProcess;
 use super::fingerprint::common_dir;
 #[cfg(target_os = "macos")]
 use super::lease::Lease;
 #[cfg(target_os = "macos")]
 use super::step_trail;
+use super::switch::Switch;
 use super::worktrees::{admin_ids_by_worktree, normalize, points_back};
+use machine_facts::AgentTool;
 use pace::{Pace, RecordsPace, SeenSession};
 use parse::{ListedSession, SessionState};
 use plain_text::SessionName;
+use session_facts::SessionFacts;
 #[cfg(target_os = "macos")]
-use session_files::{Follower, SessionFacts, Target, config_homes};
+use session_files::{Follower, Target, config_homes};
 
 /// A list's start is cut to the second its process start is told in, and a clock can step.
 const START_SLACK_SECONDS: i64 = 2;
 const MAIN_CHECKOUT_ID: &str = "main";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AgentSessionRow"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SessionRow {
     /// The worktree the session's own folder lies in.
@@ -60,29 +65,27 @@ pub(crate) struct SessionRow {
     pid: u32,
     state: SessionState,
     /// One line of at most 60 characters; never written, logged or sent anywhere but the page.
+    /// Absent while names are switched off, or when the list gives none.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     name: Option<SessionName>,
-    /// What the session's own files said at the last read; absent until they were read.
-    #[cfg(target_os = "macos")]
     #[serde(flatten)]
-    files: Option<SessionFacts>,
+    files: SessionFacts,
 }
 
 impl SessionRow {
     /// The row as a stepless ask gets it: what is held stays for Running.
     fn without_steps(self) -> Self {
-        #[cfg(target_os = "macos")]
-        return Self {
-            files: self.files.as_ref().map(SessionFacts::without_steps),
+        Self {
+            files: self.files.without_steps(),
             ..self
-        };
-        #[cfg(not(target_os = "macos"))]
-        self
+        }
     }
 }
 
 /// How the last read of the list went: what the status line says beside its switch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AgentSessionsReadStatus"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum ReadStatus {
     /// Sessions run and the first read has not come due.
@@ -97,19 +100,24 @@ pub(crate) enum ReadStatus {
     Failed,
     /// The program printed something that is not the list.
     UnknownForm,
+    /// The system did not tell which processes run, so no session can be placed. The rows held stand.
+    Refused,
     /// This system cannot run the program with no network, so it is never run.
     Unsupported,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AgentSessionsRead"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SessionsRead {
     status: ReadStatus,
     /// Rises whenever what an answer says changes: the status, a row, its state or name, or what
-    /// its files say.
+    /// its files say. Of a `refused` answer it says nothing, since that one gives no rows.
     read_serial: u64,
-    /// Absent when the ask already held `read_serial`: nothing changed since.
+    /// Absent when the ask already held `readSerial`: nothing changed since. Absent from every
+    /// `refused` answer.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     rows: Option<Vec<SessionRow>>,
 }
 
@@ -119,16 +127,16 @@ enum StepsRead {
     #[default]
     NotAsked,
     Asked,
-    /// By the person: no ask reads steps, whatever it says.
-    SwitchedOff,
 }
 
 #[derive(Default)]
 struct Reader {
-    /// The person switched the read off: no ask starts the program, whoever sends it.
-    off: bool,
-    /// The person switched session names off: the list is read without them.
-    names_off: bool,
+    /// Only while this is on does an ask start the program, whoever sends it.
+    list_switch: Switch,
+    /// Only while this is on is the list read with its names.
+    names_switch: Switch,
+    /// Only while this is on does an ask that says `steps` read them.
+    steps_switch: Switch,
     pace: Pace,
     /// The session files' own pace, kept for steps asks.
     records_pace: RecordsPace,
@@ -150,28 +158,36 @@ struct Reader {
 /// 5 s), and at most 1 MiB of files per joined session. An ask finding it held answers `None` at
 /// once, so no page ask waits on it; only a switch waits out the read in flight.
 static READER: Mutex<Option<Reader>> = Mutex::new(None);
-/// Set as soon as the person switches the read off, before the switch waits out a read in flight,
-/// so that read asks no further config home.
-static SWITCHED_OFF: AtomicBool = AtomicBool::new(false);
+/// The list's switch, set as soon as the person's choice arrives: once it is off, a read in flight
+/// asks no further config home, and an ask on its way lists no process for it.
+static LIST_IS_ON: AtomicBool = AtomicBool::new(false);
 /// One read of every config home ends within this, however many homes it asks.
 pub(crate) const READ_DEADLINE: Duration = Duration::from_secs(10);
 
 /// Each Claude Code session standing in one of the repository's worktrees, with what it says of
 /// itself, and how the last read went. Reads the list when `Pace` allows, else answers from the
-/// last one; `None` while another read runs or the read is switched off. A list that cannot be
+/// last one; `None` while another read runs or the read is not switched on. A list that cannot be
 /// read leaves no rows, so rooms keep the words they had. An ask holding the current serial gets
 /// no rows.
 /// Steps are read while an ask that says `steps` (Running's) came within `STEPS_LEASE` and the
 /// person leaves the steps read on; only such an ask gets them, and the step trail answers from
 /// what it read. Another ask in that time gets rows without steps and leaves what is held; once the
 /// lease runs out, with an ask or without, every step held goes at once.
+///
+/// `processes` is `None` when the system refused them. A system on which the list is never run says
+/// so then as well.
 pub(super) fn sessions_read(
     root: &Path,
-    processes: &[AgentProcess],
+    processes: Option<&[AgentProcess]>,
     working_folder: &Path,
     held_serial: Option<u64>,
     steps_ask: bool,
 ) -> Option<SessionsRead> {
+    let processes = match processes {
+        Some(processes) => processes,
+        None if cfg!(target_os = "macos") => return refused(held_serial),
+        None => &[],
+    };
     #[cfg(target_os = "macos")]
     if steps_ask {
         STEPS.renew();
@@ -185,6 +201,19 @@ pub(super) fn sessions_read(
     read
 }
 
+/// Nothing is read, and what is held stays for the next answer.
+fn refused(held_serial: Option<u64>) -> Option<SessionsRead> {
+    let guard = READER.try_lock().ok()?;
+    if !guard.as_ref()?.list_switch.is_on() {
+        return None;
+    }
+    Some(SessionsRead {
+        status: ReadStatus::Refused,
+        read_serial: held_serial.unwrap_or_default(),
+        rows: None,
+    })
+}
+
 /// `sessions_read` with the reader held.
 fn read_held(
     root: &Path,
@@ -195,14 +224,14 @@ fn read_held(
 ) -> Option<SessionsRead> {
     let mut guard = READER.try_lock().ok()?;
     let reader = guard.get_or_insert_with(Reader::default);
-    if reader.off {
+    if !reader.list_switch.is_on() {
         return None;
     }
     let sessions = claude_sessions(processes);
     let worktrees = worktree_folders(root);
     let list_read = reader.pace.take_turn(Instant::now(), &sessions);
     if list_read {
-        let (status, listed) = read_list(working_folder, !reader.names_off);
+        let (status, listed) = read_list(working_folder, reader.names_switch.is_on());
         // A long read counts from its end, so the next one never follows it at once.
         reader.pace.read_ended(Instant::now());
         reader.take(status, listed);
@@ -290,7 +319,7 @@ impl Reader {
     #[cfg(target_os = "macos")]
     fn steps_for_ask(&mut self, steps_ask: Option<&Path>) -> (bool, bool) {
         if let Some(root) = steps_ask
-            && self.steps != StepsRead::SwitchedOff
+            && self.steps_switch.is_on()
         {
             self.steps = StepsRead::Asked;
             if self.reads_steps_elsewhere(root) {
@@ -339,15 +368,11 @@ impl Reader {
 
     /// The person's steps switch: off drops every step held at once.
     fn switch_steps(&mut self, on: bool) {
-        if on {
-            if self.steps == StepsRead::SwitchedOff {
-                self.steps = StepsRead::NotAsked;
-            }
-            return;
-        }
+        self.steps_switch = Switch::of(on);
         #[cfg(target_os = "macos")]
-        self.end_steps();
-        self.steps = StepsRead::SwitchedOff;
+        if !on {
+            self.end_steps();
+        }
     }
 
     /// Holds a read's status and list, raising the serial when either changed.
@@ -385,7 +410,7 @@ impl Reader {
             read_serial: self.serial,
             rows: (held_serial != Some(self.serial)).then(|| {
                 let rows = self.rows(&joined);
-                if steps_ask && self.steps != StepsRead::SwitchedOff {
+                if steps_ask && self.steps_switch.is_on() {
                     rows
                 } else {
                     rows.into_iter().map(SessionRow::without_steps).collect()
@@ -414,19 +439,25 @@ pub(super) fn now_ms() -> i64 {
     ::confined_files::epoch_milliseconds(SystemTime::now()).max(0)
 }
 
+/// Whether the person has the read of the list on, so an ask may look for its sessions.
+pub(super) fn list_is_on() -> bool {
+    LIST_IS_ON.load(Ordering::SeqCst)
+}
+
 /// Whether the person leaves the read on. Off drops the last list, waiting out a read in flight,
 /// and holds here, so an ask already on its way starts nothing. The pace is kept: switching back
 /// on reads one second after the last read at the soonest. The same choice again changes nothing.
 pub(super) fn set_reading(on: bool) {
-    SWITCHED_OFF.store(!on, Ordering::SeqCst);
+    LIST_IS_ON.store(on, Ordering::SeqCst);
     let Ok(mut guard) = READER.lock() else {
         return;
     };
     let reader = guard.get_or_insert_with(Reader::default);
-    if reader.off != on {
+    let choice = Switch::of(on);
+    if reader.list_switch == choice {
         return;
     }
-    reader.off = !on;
+    reader.list_switch = choice;
     reader.listed.clear();
     #[cfg(target_os = "macos")]
     {
@@ -438,7 +469,7 @@ pub(super) fn set_reading(on: bool) {
     reader.pace.expect_change();
 }
 
-/// Whether the person leaves the steps read on (on by default). Off forgets every step held at
+/// Whether the person leaves the steps read on. Off forgets every step held at
 /// once, waiting out a read in flight, and the files are then read without tool names, inputs or
 /// results; on reads them again at the next steps ask. The same choice again changes nothing.
 pub(super) fn set_steps_read(on: bool) {
@@ -455,7 +486,7 @@ pub(super) fn set_names(on: bool) {
         return;
     };
     let reader = guard.get_or_insert_with(Reader::default);
-    reader.names_off = !on;
+    reader.names_switch = Switch::of(on);
     if on {
         reader.pace.expect_change();
     } else {
@@ -476,6 +507,28 @@ pub(crate) fn status_with_no_session() -> ReadStatus {
     } else {
         ReadStatus::Unsupported
     }
+}
+
+#[cfg(test)]
+impl Reader {
+    fn switched_on() -> Self {
+        Self {
+            list_switch: Switch::On,
+            names_switch: Switch::On,
+            steps_switch: Switch::On,
+            ..Self::default()
+        }
+    }
+}
+
+/// Keeps every later ask of this test process from starting the program.
+#[cfg(test)]
+pub(crate) fn start_no_program() {
+    let mut guard = READER.lock().expect("no test failed holding the reader");
+    let pace = &mut guard.get_or_insert_with(Reader::default).pace;
+    let now = Instant::now();
+    pace.take_turn(now, &[(1, None)]);
+    pace.read_ended(now + Duration::from_secs(3600));
 }
 
 /// The Claude Code programs the process read credits with work, one per pid, in pid order.
@@ -509,7 +562,7 @@ fn read_list(working_folder: &Path, keep_names: bool) -> (ReadStatus, Vec<Listed
         return (ReadStatus::NotFound, vec![]);
     };
     let deadline = Instant::now() + READ_DEADLINE;
-    let switched_off = || SWITCHED_OFF.load(Ordering::SeqCst);
+    let switched_off = || !list_is_on();
     let homes = config_homes();
     read_homes(
         &program,
@@ -738,7 +791,8 @@ pub(crate) fn rows(joined: &[(&ListedSession, String)], follower: &Follower) -> 
                 .key
                 .as_ref()
                 .and_then(|key| follower.facts(key))
-                .cloned(),
+                .cloned()
+                .unwrap_or_default(),
         })
         .collect()
 }

@@ -4,8 +4,9 @@
 use super::AcpSessions;
 use super::agent_process::{end_tree, terminate_tree};
 use super::registry::{Holder, Turn};
-use crate::child_process::process_key::ProcessKey;
+use machine_calls::process_key::ProcessKey;
 use std::process::Child;
+use std::time::Instant;
 use tauri::{AppHandle, Manager, Runtime};
 
 /// Sessions chosen to end, each with the process it was started as.
@@ -169,7 +170,7 @@ impl AcpSessions {
             .get(session_id)
             .is_some_and(|handle| handle.key == key)
         {
-            map.sessions.remove(session_id);
+            map.forget(session_id, Instant::now());
         }
         Ok(())
     }

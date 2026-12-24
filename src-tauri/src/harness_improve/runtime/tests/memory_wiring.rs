@@ -130,7 +130,14 @@ fn a_keep_the_app_ended_before_its_index_line_leaves_no_note_behind() {
     keep_ending_at(&world, &runtime, &parts, Crash::AfterNote);
     let note = memory.join(Kind::BigOutput.note_file());
     assert!(note.exists(), "the note was written");
-    assert!(world.store().ledger(&world.key()).keeps.is_empty());
+    assert!(
+        world
+            .store()
+            .ledger(&world.key())
+            .expect("read")
+            .keeps
+            .is_empty()
+    );
 
     world.clock.advance(MINUTE_MS);
     runtime.look();
@@ -139,9 +146,20 @@ fn a_keep_the_app_ended_before_its_index_line_leaves_no_note_behind() {
         std::fs::read_to_string(memory.join("MEMORY.md")).expect("index"),
         PERSONS_INDEX
     );
-    let state = world.store().state(&world.key()).expect("state");
+    let state = world
+        .store()
+        .state(&world.key())
+        .expect("read")
+        .expect("state");
     assert!(state.pending_keep.is_none());
-    assert!(world.store().ledger(&world.key()).keeps.is_empty());
+    assert!(
+        world
+            .store()
+            .ledger(&world.key())
+            .expect("read")
+            .keeps
+            .is_empty()
+    );
     actions::keep(&runtime, &world.repo, Kind::BigOutput, "en").expect("Keep again");
 }
 
@@ -151,16 +169,24 @@ fn a_keep_the_app_ended_before_its_ledger_row_can_still_be_undone() {
     keep_ending_at(&world, &runtime, &parts, Crash::AfterIndex);
     let note = memory.join(Kind::BigOutput.note_file());
     assert!(note.exists());
-    assert!(world.store().ledger(&world.key()).keeps.is_empty());
+    assert!(
+        world
+            .store()
+            .ledger(&world.key())
+            .expect("read")
+            .keeps
+            .is_empty()
+    );
 
     check_now_ends(&world, &runtime);
-    let ledger = world.store().ledger(&world.key());
+    let ledger = world.store().ledger(&world.key()).expect("read");
     assert_eq!(ledger.keeps.len(), 1, "the next check completes the row");
     assert_eq!(ledger.keeps[0].kind, Kind::BigOutput);
     assert!(
         world
             .store()
             .state(&world.key())
+            .expect("read")
             .is_some_and(|state| state.pending_keep.is_none())
     );
     actions::undo(&runtime, &world.repo, &ledger.keeps[0].keep_id).expect("undo");
@@ -184,7 +210,11 @@ fn deleting_history_after_an_ended_keep_leaves_no_note_behind() {
         std::fs::read_to_string(memory.join("MEMORY.md")).expect("index"),
         PERSONS_INDEX
     );
-    let state = world.store().state(&world.key()).expect("state");
+    let state = world
+        .store()
+        .state(&world.key())
+        .expect("read")
+        .expect("state");
     assert!(state.pending_keep.is_none());
 }
 
@@ -195,13 +225,13 @@ fn forgetting_a_folder_after_an_ended_keep_leaves_no_note_behind() {
     let note = memory.join(Kind::BigOutput.note_file());
     assert!(note.exists(), "the note was written");
 
-    crate::harness_improve::runtime::forget_with(&runtime, &world.repo);
+    crate::harness_improve::runtime::forget_with(&runtime, &world.repo).expect("forget");
     assert!(!note.exists(), "forgetting settles the ended Keep first");
     assert_eq!(
         std::fs::read_to_string(memory.join("MEMORY.md")).expect("index"),
         PERSONS_INDEX
     );
-    assert!(world.store().state(&world.key()).is_none());
+    assert!(world.store().state(&world.key()).expect("read").is_none());
 }
 
 #[test]

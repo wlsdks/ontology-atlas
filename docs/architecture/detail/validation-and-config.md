@@ -92,8 +92,7 @@ engine.
 input is refused.**
 
 ```rust
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[wire(input)]
 pub struct NoteWriteInput {
     /// The note, relative to the vault's root.
     pub path: RelativePath,            // lexical: no `..`, no root, no NUL, no `\`; at most vc-6 bytes
@@ -124,17 +123,12 @@ file beside the type: a second place to keep in step. (c) Chosen: the type is th
 decode enforces it, the generated JSON Schema states it to an agent, and the generated TypeScript
 names it. `Name`'s rule is the tool server's `require_non_blank` (`dispatch.rs:360-392`), moved
 into a type.
-*Held by.* The generator test: "[R-VAL-2] field `title: String` in `NoteAddInput`: use `Name`,
-`Text<N>` or a newtype that states its limit".
+*Held by.* The type: `#[wire(input)]` bounds each field by `WireInput`, which a bare `String`, `Vec` or
+`u64` does not have, so the input does not compile. `Name`, `Text<N>`, `List` and `Ranged` land with the
+first input that takes one.
 
-**R-VAL-3. An input over a limit is refused, never clamped and never cut short. An output that can
-be cut says so.** A clamped request is answered as if it were a different question (today: search,
-recheck, load). An output list that has a ceiling carries `truncatedAt: Count | null`.
-*Why not clamp:* the caller cannot tell a full answer from a cut one. *Why not refuse large
-outputs:* a list of 20,001 files is still worth 20,000 rows and the truth about the rest.
-*Held by.* Review for the input side (a `.min(` or `.take(` on an input is not a shape a lint can
-tell from an honest one); the generator test for the output side: "[R-VAL-3] `Vec<Row>` in an
-output with no `truncatedAt`: a list with a ceiling says when it was cut".
+**R-VAL-3. Withdrawn: no input has a number to clamp yet. The first bounded text of S10 brings the rule
+back as a type, whose decode refuses what is over its limit.**
 
 **R-VAL-4. A bad input is one failure: `invalid-input`, with `field` (a JSON pointer), `rule` and
 `limit`. It never carries the value.** The value may be a secret or megabytes long, and an agent
@@ -198,19 +192,29 @@ One spelling, so the page, an agent's tool schema and a log line agree.
 | **R-SER-5** | "Atlas cannot tell" is never `null`. It is `Known<T>`: `{kind:"known", value}`, `{kind:"as-of", value, sinceAt, basis}` or `{kind:"unknown", why}`, with one list of reasons in `atlas-contract`. `Option<Known<T>>` is refused; `Known<Option<T>>` is the one nesting | `null` for unknown is today's source of "none" on screen where the truth is "not read". The three values are errors.md's |
 | **R-SER-6** | No raw `u64`, `i64` or `usize`. A quantity is `Count`, `ByteSize` or `Millis`: a JSON number checked below 2^53 when built. An identity (a hash, a process key, a revision compared only for equality) is an opaque string. A revision compared with `>` is a `Count` | 22 hand overrides today each trust "far below 2^53" in a comment. Rejected: every 64-bit number as a string (arithmetic on the page); `bigint` (not JSON) |
 | **R-SER-7** | A moment for a person is an RFC 3339 UTC string ending in `Z`, in a field ending in `At`. A duration or an age is `Millis`. An awake-clock reading never crosses a transport | two forms and two printers today. An awake-clock value means nothing outside the process that read it (invariant I17). Rejected: epoch milliseconds for moments (unreadable in a log line, and it invites subtracting two clocks) |
-| **R-SER-8** | A map is a `BTreeMap<String, T>`; floats are finite and rare | sorted keys make a golden file stable; `NaN` is not JSON |
+| **R-SER-8** | A map is a `BTreeMap<String, T>`; no number with a fraction crosses until a type that is always finite does | sorted keys make a golden file stable; `NaN` is not JSON |
 | **R-SER-9** | An input refuses unknown fields. `flatten` is refused in a wire type. An input field has no `default` other than rule 4's absent optional | serde documents that `flatten` and `deny_unknown_fields` do not work together; 50 uses today. A default in an input hides a caller's mistake |
 | **R-SER-10** | No hand-written TypeScript type for a wire type, and no `ts(type = …)` override | 28 overrides today; each is a place where Rust and the page can disagree with a green build |
 
 One exception to rule 9, stated once: **an operation's input refuses unknown fields, because its
 caller is the same build; a file that outlives a build keeps them** (section 6).
 
-*Held by.* One generator test per domain reads every wire type's shape and fails with the rule:
-"[R-SER-3] `enum JobState` is tagged `state`: tag a wire enum with `kind`"; "[R-SER-6] `sizeBytes:
-u64` in `FileRow`: use `ByteSize`"; "[R-SER-4] `skip_serializing_if` on `FileRow.note`: an output
-field is always present; use `null`". Old types are counted and the counts only fall (vc-7 to
-vc-10); a type that moves behind the dispatcher is rewritten to the rules in the slice that moves
-its page callers.
+*Held by.* The type. An author writes `#[wire(input)]` or `#[wire(output)]` and no serde or `ts` word:
+the attribute writes the spelling, refuses any other, and bounds each field by `WireInput` or
+`WireOutput` of `atlas-contract`. A wrong shape does not compile, and the error names the rule, the field
+and what to write: `src-tauri/crates/atlas-contract/src/wrong_shapes.rs` holds each beside a twin that
+does. An id is a type around one value, `#[wire(output)] struct RoundId(String);`. A trait of the wire
+is implemented by hand only in `atlas-contract` and on the folder a caller names (`AskedRepository`).
+An enum with a variant `Unknown` or `Absent` has its word for nothing, so an `Option` of it does not
+compile either.
+
+Running's types that crossed before the rules keep their spelling on one list,
+`spelled_before_the_rules!`, whose names `src-tauri/shrinking-lists.toml` holds: a new one fails.
+
+Review holds what the names cannot tell: a unit or an id behind a type alias, an id kept as a number, a
+`Count` that is a duration (`waited: Count`), a number whose name has no unit or one the attribute does
+not know (`_days`), a word for nothing that is neither `Unknown` nor `Absent`, and an answer that was cut
+and does not say so.
 
 ---
 

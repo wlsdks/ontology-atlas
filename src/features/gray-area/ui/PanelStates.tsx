@@ -4,6 +4,7 @@ import { useFormatter, useLocale, useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { josa } from '@/shared/lib/locale-text/ko-josa';
 import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
+import { NEWER_GRANTS } from '@/shared/lib/vault-folder/newer-grants';
 import { Button } from '@/shared/ui';
 
 import type { GrayAreaCheck, GrayAreaSelection } from '../model/check/use-gray-area-check';
@@ -77,7 +78,7 @@ export function NothingFound({ check, snapshot, settled, onAgain }: { check: Gra
   );
 }
 
-function SourceAccess({ check, sourcePath }: { check: GrayAreaCheck; sourcePath: string }) {
+function SourceAccess({ check, access }: { check: GrayAreaCheck; access: NonNullable<GrayAreaCheck['access']> }) {
   const t = useTranslations('grayArea');
   const button = useRef<HTMLButtonElement>(null);
   const { busy, error } = check.sourceSelection;
@@ -88,7 +89,7 @@ function SourceAccess({ check, sourcePath }: { check: GrayAreaCheck; sourcePath:
     else if (opened.current) { opened.current = false; button.current?.focus(); }
   }, [busy]);
   return (
-    <State testId="gray-area-source-access" lead={t('sourceAccessRequired')} note={t('sourceAccessHint', { path: sourcePath })}>
+    <State testId="gray-area-source-access" lead={t('sourceAccessRequired')} note={t(access.detail === NEWER_GRANTS ? 'sourceAccessNewerHint' : 'sourceAccessHint', { path: access.sourcePath })}>
       <div className="space-y-2">
         <Button ref={button} size="sm" className="max-w-full" busy={busy} onClick={() => void check.selectSource(t('sourcePickerTitle'))}><span className="min-w-0 truncate">{t('selectSourceFolder')}</span></Button>
         {error ? <p role="status" className={cn(NOTE, 'break-keep')}>{t(error)}</p> : null}
@@ -100,7 +101,7 @@ function SourceAccess({ check, sourcePath }: { check: GrayAreaCheck; sourcePath:
 /** Why there is no answer, and the one thing that may bring one. */
 export function CheckFailed({ check, onNarrowScope }: { check: GrayAreaCheck; onNarrowScope: () => void }) {
   const t = useTranslations('grayArea');
-  if (check.access) return <SourceAccess check={check} sourcePath={check.access.sourcePath} />;
+  if (check.access) return <SourceAccess check={check} access={check.access} />;
   const { failure, leftOut } = checkFailure(check.error);
   const sentence = failure === 'documents' ? null : t(`failure.${failure}`);
   const hint = failure === 'code' || failure === 'changed' ? t(`failure.${failure}Hint`) : undefined;

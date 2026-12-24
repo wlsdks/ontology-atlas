@@ -111,6 +111,20 @@ use webview_verify::{
     map_entry_diagnostic,
 };
 
+/// Every operation the app answers: one line for each family, bound to what it reads of `app`.
+fn register_operations<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    catalogue: &mut act_door::CatalogueBuilder,
+) {
+    work_status::operations::register(catalogue, &work_status::running::Running::of(app));
+}
+
+fn operations_before<R: tauri::Runtime>(
+    command_list: impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static,
+) -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
+    transports::page::handler(register_operations, command_list)
+}
+
 const MAIN_WINDOW_LABEL: &str = "main";
 /// Small on purpose: enough evidence for a bug report, not a history of the machine.
 const APP_LOG_MAX_FILE_BYTES: u128 = 5 * 1024 * 1024;
@@ -119,9 +133,12 @@ const APP_LOG_MAX_FILE_BYTES: u128 = 5 * 1024 * 1024;
 const PATH_LOGGING_TARGETS: [&str; 2] = ["notify", "notify_debouncer_full"];
 
 fn app_log_levels(builder: tauri_plugin_log::Builder) -> tauri_plugin_log::Builder {
+    let builder = builder.level(log::LevelFilter::Info);
+    #[cfg(debug_assertions)]
+    let builder = builder.level_for(transports::page::LOG_TARGET, log::LevelFilter::Debug);
     PATH_LOGGING_TARGETS
         .iter()
-        .fold(builder.level(log::LevelFilter::Info), |builder, target| {
+        .fold(builder, |builder, target| {
             builder.level_for(*target, log::LevelFilter::Off)
         })
 }
@@ -417,7 +434,7 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler(transports::page::handler(tauri::generate_handler![
+        .invoke_handler(operations_before(tauri::generate_handler![
             acp::runtime::acp_detect_runtimes,
             acp::runtime::acp_diagnose,
             acp::runtime::acp_repair,
@@ -704,24 +721,12 @@ pub fn run() {
             connectors::secrets::connector_secret_set,
             connectors::secrets::connector_secret_status,
             connectors::secrets::connector_secret_delete,
-            work_status::work_status_read,
-            work_status::work_status_fingerprint,
-            work_status::work_status_activity_stamps,
-            work_status::work_status_activity,
-            work_status::work_status_agent_sessions,
             work_status::work_status_set_agent_sessions_read,
             work_status::work_status_set_session_names,
             work_status::work_status_set_steps_read,
-            work_status::work_status_command_line,
-            work_status::work_status_file_pulse,
             work_status::work_status_pause_file_pulse,
             work_status::work_status_set_file_pulse,
-            work_status::work_status_load,
             work_status::work_status_set_load,
-            work_status::work_status_step_trail,
-            work_status::work_status_field,
-            work_status::work_status_field_names,
-            work_status::work_status_field_lights,
             work_status::work_status_stop_server,
             work_status::cleanup::work_status_cleanup_plan,
             work_status::cleanup::work_status_cleanup_run,

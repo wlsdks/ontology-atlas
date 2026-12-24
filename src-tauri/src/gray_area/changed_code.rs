@@ -11,7 +11,7 @@ use super::scope::excerpt_source_path;
 use super::string;
 use crate::git::evidence::{PathLastChange, code_paths_last_change, git_paths_last_change};
 use crate::git::recheck::{RecheckDiffRequest, causes::git_recheck_causes, git_recheck_diffs};
-use crate::git::{find_repo_root, local_git_read, says_no_repository};
+use crate::git::{find_repo_root, lone_local_git_read, says_no_repository};
 use crate::rfc3339::Timestamp;
 
 #[cfg(test)]
@@ -173,7 +173,7 @@ pub(super) fn read_change(vault: &str, source: &Path, row: &Value) -> Option<Val
         return Some(json!({"withheld":true}));
     };
     let show = format!("HEAD:{}", string(row, "path"));
-    let now = local_git_read(source, &["show", &show]).unwrap_or_default();
+    let now = lone_local_git_read(source, &["show", &show]).unwrap_or_default();
     let parts = changed_parts(&diff, &now);
     (!parts.is_empty()).then(|| json!({"parts":parts,"cut":cut}))
 }
@@ -204,7 +204,7 @@ fn shown_diff(vault: &str, source: &Path, row: &Value) -> Option<(String, bool)>
 /// repository was written beside. A commit of another branch, merged later, was not there yet.
 fn code_at(source: &Path, at: &str) -> Option<String> {
     let before = format!("--before={at}");
-    let found = local_git_read(
+    let found = lone_local_git_read(
         source,
         &["rev-list", "-1", "--first-parent", &before, "HEAD"],
     )

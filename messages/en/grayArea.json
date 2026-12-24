@@ -15,6 +15,7 @@
   },
   "sourceAccessRequired": "This app needs permission to read the connected code folder.",
   "sourceAccessHint": "Select the connected folder: {path}. You will confirm the inspection afterward.",
+  "sourceAccessNewerHint": "A newer Atlas wrote the list of code folders you chose, so this Atlas keeps it as it is. Select the connected folder to read it until you quit Atlas: {path}. You will confirm the inspection afterward.",
   "selectSourceFolder": "Select connected code folder",
   "sourcePickerTitle": "Select the connected code folder",
   "sourceSelectionFailed": "Atlas could not use that folder selection. Select the connected code folder again.",

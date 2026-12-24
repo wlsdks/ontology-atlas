@@ -262,6 +262,7 @@ fn source_recovery_preserves_the_content_grant_and_binding() {
         assert_eq!(error["code"], "source-root-not-granted");
         assert_eq!(error["sourcePath"], f.code.to_string_lossy().as_ref());
         assert_eq!(error["bindingDigest"], f.basis.binding_digest);
+        assert!(error["detail"].is_null());
         assert_eq!(
             read_gray_area_evidence(
                 path.clone(),
@@ -272,6 +273,14 @@ fn source_recovery_preserves_the_content_grant_and_binding() {
             .unwrap_err(),
             "source-root-not-granted"
         );
+    }
+    {
+        let _scope =
+            crate::vault::grants::EnforcedScope::beside_newer_sources(&f.root, &[&f.vault]);
+        let error =
+            preview_gray_area_scope(path.clone(), "project".into(), None, None).unwrap_err();
+        assert_eq!(error["code"], "source-root-not-granted");
+        assert_eq!(error["detail"], "granted-by-newer-atlas");
     }
     {
         let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&f.code));

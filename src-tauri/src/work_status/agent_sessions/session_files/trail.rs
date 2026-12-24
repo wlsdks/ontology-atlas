@@ -13,9 +13,8 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use serde::Serialize;
-
 use super::super::plain_text::PlainText;
+use super::super::session_facts::{AgentStep, AgentSteps};
 use super::records::{Record, ToolUse};
 use crate::work_status::command_line::{
     DESCRIPTION_MAX_CHARS, NamedFile, StepLine, empty_line, files_opened, masked_line,
@@ -38,28 +37,6 @@ const QUESTION_MAX_CHARS: usize = 200;
 /// Claude Code names a tool another program serves `mcp__<server>__<tool>`.
 const MCP_PREFIX: &str = "mcp__";
 const QUESTION_TOOL: &str = "AskUserQuestion";
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct AgentStep {
-    pub(crate) tool: PlainText,
-    pub(crate) line: StepLine,
-    pub(crate) started_at_ms: i64,
-    /// The matching result's time; `None` while it runs.
-    pub(crate) ended_at_ms: Option<i64>,
-    pub(crate) failed: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct AgentSteps {
-    /// Oldest first, at most `RECENT_KEPT`.
-    pub(crate) recent: Vec<AgentStep>,
-    /// At most `BACKGROUND_KEPT`, oldest first.
-    pub(crate) background: Vec<AgentStep>,
-    pub(crate) question: Option<PlainText>,
-    pub(crate) context_tokens: Option<u64>,
-}
 
 struct Held {
     id: String,

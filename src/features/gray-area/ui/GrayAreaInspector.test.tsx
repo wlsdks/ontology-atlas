@@ -93,6 +93,12 @@ it.each(['en', 'ko'])('offers the bound folder and its picker when the app may n
   expect(screen.getByText(copy.sourceAccessHint.replace('{path}', access.sourcePath))).toBeVisible();
   expect(calls('read_gray_area_evidence')).toHaveLength(0);
 });
+it('says a choice lasts until Atlas quits when a newer Atlas wrote the code folders', async () => {
+  native({ preview_gray_area_scope: refuse({ ...access, detail: 'granted-by-newer-atlas' }) });
+  render(panel());
+  expect(await screen.findByRole('button', { name: en.selectSourceFolder })).toBeVisible();
+  expect(screen.getByText(en.sourceAccessNewerHint.replace('{path}', access.sourcePath))).toBeVisible();
+});
 it.each(['vault-root-not-granted', 'binding_invalid', 'binding_ambiguous', 'unsafe_path', 'unsupported_platform'])('offers no folder picker for %s', async (reason) => {
   native({ preview_gray_area_scope: refuse(reason) });
   render(panel());

@@ -52,7 +52,8 @@ export function useHarnessConflicts(repository: string | null, watched?: number)
     let seen: string | null = null;
     const tick = async () => {
       if (document.visibilityState === 'visible') {
-        const next = await readWorkStatusFingerprint(reader.repository).catch(() => UNREAD_DIGEST);
+        const digest = await readWorkStatusFingerprint(reader.repository);
+        const next = digest.kind === 'ok' ? digest.value : UNREAD_DIGEST;
         if (stopped) return;
         if (seen !== null && next !== seen) reader.request();
         seen = next;

@@ -1,3 +1,10 @@
+use std::time::Duration;
+
+use atlas_contract::{FailureClass, FailureCode, Millis, OperationFailure, Retry};
+
+/// The wait for something that is only starting. A late read says its own.
+const SOON: Duration = Duration::from_millis(250);
+
 /// Why a dispatched call did not happen.
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
@@ -5,8 +12,13 @@ pub enum Failure {
     UnknownOperation,
     #[error("the input does not decode into the operation's input")]
     InvalidInput(#[source] serde_json::Error),
-    #[error("the operation refused with {0}")]
-    Refused(&'static str),
+    #[error("the operation refused with {code}")]
+    Refused {
+        code: &'static str,
+        class: FailureClass,
+    },
+    #[error("no answer came before the operation's deadline")]
+    DeadlinePassed { ask_again: Duration },
     #[error(transparent)]
     Defect(#[from] Defect),
 }
@@ -21,13 +33,61 @@ pub enum Defect {
 }
 
 impl Failure {
-    /// The word a transport sends its caller.
+    pub(crate) fn refused(failure: &impl FailureCode) -> Self {
+        Self::Refused {
+            code: failure.code(),
+            class: failure.class(),
+        }
+    }
+
+    /// Its word, as the app log writes it too.
     pub fn code(&self) -> &'static str {
         match self {
             Self::UnknownOperation => "unknown-operation",
             Self::InvalidInput(_) => "invalid-input",
-            Self::Refused(code) => code,
+            Self::Refused { code, .. } => code,
+            Self::DeadlinePassed { .. } => "deadline-passed",
             Self::Defect(_) => "atlas-defect",
+        }
+    }
+
+    /// Who must act on it.
+    pub fn class(&self) -> FailureClass {
+        match self {
+            Self::UnknownOperation | Self::InvalidInput(_) => FailureClass::Invalid,
+            Self::Refused { class, .. } => *class,
+            Self::DeadlinePassed { .. } => FailureClass::NotNow,
+            Self::Defect(_) => FailureClass::Defect,
+        }
+    }
+
+    /// What a transport sends its caller.
+    pub fn told(&self) -> OperationFailure {
+        OperationFailure {
+            code: self.code(),
+            class: self.class(),
+            retry: self.retry(),
+        }
+    }
+
+    /// The one place that says who may ask again. No operation does: it says its class.
+    fn retry(&self) -> Retry {
+        match self.class() {
+            FailureClass::Invalid
+            | FailureClass::NotAllowed
+            | FailureClass::Changed
+            | FailureClass::Superseded
+            | FailureClass::Defect => Retry::Never,
+            FailureClass::Outside => Retry::Ask,
+            FailureClass::NotNow => {
+                let pause = match self {
+                    Self::DeadlinePassed { ask_again } => *ask_again,
+                    _ => SOON,
+                };
+                Retry::After {
+                    after_ms: Millis::of(u64::try_from(pause.as_millis()).unwrap_or(u64::MAX)),
+                }
+            }
         }
     }
 }
