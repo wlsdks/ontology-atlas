@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import type { LoadAnswer } from "../../src/shared/contract/work-status";
 import { askWrite, rail, startWritingTurn, VAULT_ROOT } from "./library/library-turn-run-fixture";
 import { FIVE, monitorWorld, sessionOf, waitingSample, withSample, type SampleSession } from "./monitor-sessions-fixture";
 import {
@@ -53,7 +54,7 @@ async function runFor(page: Page, ms: number) {
   for (let left = ms; left > 0; left -= 250) await page.clock.runFor(Math.min(250, left));
 }
 
-async function openSessions(page: Page, samples: readonly SampleSession[], options: { nowMs?: number; load?: unknown; height?: number } = {}) {
+async function openSessions(page: Page, samples: readonly SampleSession[], options: { nowMs?: number; load?: LoadAnswer; height?: number } = {}) {
   const world = monitorWorld(options.nowMs ?? Date.now(), samples);
   await openWorkStatus(page, world.rows, world.activity, { sessions: world.sessions, ...(options.load === undefined ? {} : { load: options.load }), width: 1440, height: options.height ?? 900 });
   await expect(rows(page)).toHaveCount(samples.length);
@@ -155,7 +156,7 @@ test.describe("Monitor's sessions", () => {
     ];
     const session = (stepCpuCores: number, groups: ReturnType<typeof loadGroup>[]) => ({ memoryBytes: GB, cpuCores: 1, groups, stepCpuCores });
     const agentProgram = loadGroup("agent", 1, 300 * MB, 0.05);
-    const loadWith = (building: ReturnType<typeof session>) => ({ status: "read", mac: null, sessions: { 311: session(0, [loadGroup("agent", 1, 600 * MB, 1), loadGroup("node", 2, 400 * MB, 0.9)]), 312: building } });
+    const loadWith = (building: ReturnType<typeof session>): LoadAnswer => ({ status: "read", mac: null, ports: null, outsidePrograms: null, sessions: { 311: session(0, [loadGroup("agent", 1, 600 * MB, 1), loadGroup("node", 2, 400 * MB, 0.9)]), 312: building } });
     const building = (cores: number) => session(cores, [agentProgram, loadGroup("rust", 1, 2 * GB, cores)]);
     await openSessions(page, samples, { nowMs: startMs, load: loadWith(building(0.2)) });
     let atMs = startMs + 30_000;

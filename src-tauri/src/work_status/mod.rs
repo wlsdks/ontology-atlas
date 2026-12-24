@@ -93,15 +93,10 @@ fn agents_for_git(
     )
 }
 
-/// The top of the worktree around the open folder, admitted as Git's own commands admit it. The
-/// page asks every 2 s, so this looks for `.git` on the way up and starts no Git.
+/// The top of the worktree around the open folder, admitted as Git's own commands admit it.
 fn open_worktree(vault_path: &str) -> Option<PathBuf> {
-    let vault = crate::git::validate_vault_dir(vault_path).ok()?;
-    let top = vault
-        .ancestors()
-        .find(|folder| folder.join(".git").exists())?
-        .to_path_buf();
-    crate::git::trusted_root(&vault, top)
+    let vault = crate::vault::scope::validate_vault_dir(vault_path).ok()?;
+    crate::git::top_without_git(&vault)
 }
 
 /// The person switched the session-list read on or off. Off holds in Rust, so no ask starts the

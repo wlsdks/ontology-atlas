@@ -7,7 +7,8 @@ import {
 } from '@/shared/lib/llm-connection/tauri-secrets';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { jevSecretStatus, type JevSecretStatus } from '@/shared/lib/llm-connection/tauri-jev';
-import { AuditReadError, readLlmAuditSummary, type AuditReadFailure, type LlmAuditEntry } from '@/shared/lib/llm-connection/llm-audit-log';
+import type { SentLog } from '@/shared/contract/vault';
+import { NOTHING_SENT, readSentLog, type SentLogFailure } from '@/shared/lib/llm-connection/sent-log';
 
 /**
  * State for the Agents destination's models tab, owned by the panel so the rows and the sent-log
@@ -23,10 +24,9 @@ export interface AiConnectionState {
   keyReads: Record<SecretProvider, boolean>;
   jevRead: boolean;
   applyJevStatus: (next: JevSecretStatus) => void;
-  auditEntries: LlmAuditEntry[];
-  /** How many transfers the log holds in all; `null` until read, so "nothing sent" never flashes. */
-  auditTotal: number | null;
-  auditError: AuditReadFailure | null;
+  /** What the folder's log holds; `null` until read, so "nothing sent" never flashes. */
+  auditLog: SentLog | null;
+  auditError: SentLogFailure | null;
   refreshAudit: () => void;
 }
 
@@ -35,8 +35,6 @@ const EMPTY_STATUSES: Record<SecretProvider, SecretStatus | null> = {
   openai: null,
   gemini: null,
 };
-
-const AUDIT_TAIL = 5;
 
 export function useAiConnection({
   vaultHandle,
@@ -49,9 +47,8 @@ export function useAiConnection({
   const [keyReads, setKeyReads] = useState<Record<SecretProvider, boolean>>({ anthropic: false, openai: false, gemini: false });
   const [jevRead, setJevRead] = useState(false);
   const keysRead = SECRET_PROVIDERS.every((provider) => keyReads[provider]);
-  const [auditEntries, setAuditEntries] = useState<LlmAuditEntry[]>([]);
-  const [auditTotal, setAuditTotal] = useState<number | null>(null);
-  const [auditError, setAuditError] = useState<AuditReadFailure | null>(null);
+  const [auditLog, setAuditLog] = useState<SentLog | null>(null);
+  const [auditError, setAuditError] = useState<SentLogFailure | null>(null);
   const [auditNonce, setAuditNonce] = useState(0);
   const statusEpochs = useRef<Partial<Record<SecretProvider, number>>>({});
   const jevEpoch = useRef(0);
@@ -103,29 +100,20 @@ export function useAiConnection({
   useEffect(() => {
     const handle = vaultHandleRef.current;
     if (!handle) {
-      setAuditEntries((previous) => (previous.length === 0 ? previous : []));
-      setAuditTotal(0);
+      setAuditLog(NOTHING_SENT);
       setAuditError(null);
       return undefined;
     }
     let cancelled = false;
-    const controller = new AbortController();
-    setAuditTotal(null);
-    setAuditEntries([]);
+    setAuditLog(null);
     setAuditError(null);
-    void (async () => {
-      try {
-        const summary = await readLlmAuditSummary(handle, { limit: AUDIT_TAIL, signal: controller.signal });
-        if (cancelled) return;
-        setAuditTotal(summary.total);
-        setAuditEntries(summary.entries);
-      } catch (error) {
-        if (!cancelled) setAuditError(error instanceof AuditReadError ? error.reason : 'failed');
-      }
-    })();
+    void readSentLog(handle).then((read) => {
+      if (cancelled) return;
+      if (typeof read === 'string') setAuditError(read);
+      else setAuditLog(read);
+    });
     return () => {
       cancelled = true;
-      controller.abort();
     };
   }, [vaultKey, auditNonce]);
 
@@ -149,8 +137,7 @@ export function useAiConnection({
     keyReads,
     jevRead,
     applyJevStatus,
-    auditEntries,
-    auditTotal,
+    auditLog,
     auditError,
     refreshAudit,
   };

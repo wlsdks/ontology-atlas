@@ -35,13 +35,13 @@ function endGroup(child) {
   try { process.kill(-child.pid, 'SIGKILL'); } catch { /* It just ended. */ }
 }
 
-function onePass({ runner, files, seed, index, workers, root, env, deadline, directory, running }) {
+function onePass({ runner, files, seed, index, passes, workers, root, env, deadline, directory, running }) {
   const results = path.join(directory, `${index}.ndjson`);
   writeFileSync(results, '');
   return new Promise((resolve) => {
     // A process group of its own, so the deadline also ends what a test started.
     const child = spawn(process.execPath, passCommand({ runner, files, seed, workers, results }), {
-      cwd: root, env: { ...env, FAIL_FIRST_RESULTS: results }, stdio: ['ignore', 'pipe', 'pipe'], detached: true,
+      cwd: root, env: { ...env, FAIL_FIRST_RESULTS: results, ATLAS_PASSES_AT_ONCE: String(passes) }, stdio: ['ignore', 'pipe', 'pipe'], detached: true,
     });
     running.add(child);
     let output = '';
@@ -66,6 +66,8 @@ function onePass({ runner, files, seed, index, workers, root, env, deadline, dir
 /**
  * Runs `files` once per entry of `seeds` (null for the order written), every pass at once: most of
  * our unsteady tests lost a race on a slow machine, and passes that share the cores slow each other.
+ * The Vitest configuration stretches its hang limit by their number, so a whole-repository test that
+ * only shares its cores is not called unsteady.
  * Gives one `{ seed, status, timedOut, output, rows }` per entry, `rows` as the fail-first reporters
  * write them. The results go to a folder of this run's own, so runs in many worktrees never meet.
  */
@@ -83,7 +85,7 @@ export async function runPasses({ runner, files, seeds, workers = null, root, en
   try {
     const clean = Object.fromEntries(Object.entries(env).filter(([key]) => !/^(?:VITEST|NODE_TEST_|NODE_V8_COVERAGE)/.test(key)));
     const limit = Number.isFinite(deadline) ? deadline : Date.now() + 2 ** 31 - 1;
-    return await Promise.all(seeds.map((seed, index) => onePass({ runner, files, seed, index, workers, root, env: clean, deadline: limit, directory, running })));
+    return await Promise.all(seeds.map((seed, index) => onePass({ runner, files, seed, index, passes: seeds.length, workers, root, env: clean, deadline: limit, directory, running })));
   } finally {
     for (const signal of signals) process.off(signal, stop);
     rmSync(directory, { recursive: true, force: true });

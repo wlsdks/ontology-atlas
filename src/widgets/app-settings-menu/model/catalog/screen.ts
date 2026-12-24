@@ -8,10 +8,9 @@ import {
 import { DEFAULT_TEXT_SIZE, readTextSize, resetTextSize, subscribeTextSize } from '@/shared/lib/preferences/text-size';
 import { DEFAULT_GLYPH_SET, readGlyphSet, resetGlyphSet } from '@/shared/lib/preferences/canvas-appearance-preferences';
 import { subscribeToPreferenceChange } from '@/shared/lib/preferences/preference-storage/preference-change-event';
-
-import { definedSettingPreference, settingPreference } from '../setting-preference';
-import type { SettingsCatalogEntry } from './settings-catalog-entry';
-import { choiceName, switchName } from './value-names';
+import { definedSettingPreference, settingPreference } from '@/shared/lib/settings/setting-preference';
+import type { SettingsCatalogEntry } from '@/shared/lib/settings/settings-entry';
+import { choiceName, switchName } from '@/shared/lib/settings/value-names';
 
 export const SCREEN_CATALOG: readonly SettingsCatalogEntry[] = [
   { id: 'language', section: 'screen', labelKey: 'settingsScreen.languageLabel' },

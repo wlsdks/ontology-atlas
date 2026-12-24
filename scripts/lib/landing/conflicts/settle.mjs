@@ -1,6 +1,6 @@
 /**
- * What a machine can settle in a conflicted merge: generated files by their generator, and text by
- * mergiraf (GPL-3.0, never bundled: an external program on PATH or `ATLAS_MERGIRAF`) when its answer
+ * What a machine can settle in a conflicted merge: generated files by their generator, JSON objects
+ * key by key, and other text by mergiraf (GPL-3.0, never bundled: an external program on PATH or `ATLAS_MERGIRAF`) when its answer
  * holds no conflict and keeps every line of both sides. Anything else stays as Git left it.
  */
 import { spawnSync } from 'node:child_process';
@@ -14,9 +14,10 @@ import { keepsBoth } from './keep-check.mjs';
 const TOOL_LIMIT_MS = 10_000;
 const CONFLICT_MARK = /^(?:<{7}|>{7}) /m;
 
-/** `script` runs once no other file is in conflict; `by` is left to the person, after the same wait. */
+/** `script`, with its arguments, runs once no other file is in conflict; `by` is left to the person, after the same wait. */
 const GENERATED = [
   { matches: /^messages\/[a-z]{2}\.json$/, script: 'scripts/i18n/build-messages.mjs' },
+  { matches: /^src\/(?:shared\/contract\/[\w-]+|features\/[\w-]+\/contract)\.ts$/, script: 'scripts/catalogue/check.mjs --write-only' },
   { matches: /^docs\/improvements\/INDEX\.md$/, script: 'scripts/docs/improvements-index.mjs' },
   { matches: /^src\/app\/(?:app-)?route-tree\.gen\.ts$/, by: 'pnpm build:app' },
   { matches: /^(?:NOTICE\.md|public\/third-party-licenses\.txt)$/, by: 'pnpm notice:build' },
@@ -59,6 +60,45 @@ function runMergiraf(tool, file, texts) {
   }
 }
 
+const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
+const written = (value) => `${JSON.stringify(value, null, 2)}\n`;
+
+/** The keys both sides leave of `base` with those each adds; `undefined` when they disagree on one. */
+function mergeKeys(base, ours, theirs) {
+  const order = Object.keys(ours);
+  let at = 0;
+  for (const key of Object.keys(theirs)) {
+    if (!Object.hasOwn(ours, key)) order.splice(at, 0, key);
+    at = order.indexOf(key) + 1;
+  }
+  const merged = {};
+  for (const key of order) {
+    const [was, mine, other] = [base, ours, theirs].map((side) => (Object.hasOwn(side, key) ? side[key] : undefined));
+    const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
+    let kept;
+    if (same(mine, other) || same(other, was)) kept = mine;
+    else if (same(mine, was)) kept = other;
+    else {
+      kept = [was, mine, other].every(isObject) ? mergeKeys(was, mine, other) : undefined;
+      if (kept === undefined) return undefined;
+    }
+    if (kept !== undefined) merged[key] = kept;
+  }
+  return merged;
+}
+
+/** Only for objects laid out as `JSON.stringify` does, so nothing but the keys can change. */
+function mergeJson(texts) {
+  try {
+    const sides = texts.map((text) => JSON.parse(text));
+    if (!sides.every((side, at) => isObject(side) && written(side) === texts[at])) return null;
+    const merged = mergeKeys(...sides);
+    return merged === undefined ? null : written(merged);
+  } catch {
+    return null;
+  }
+}
+
 /** A conflict-free text that keeps both sides, or why there is none. */
 export function settleText(git, { file, stages, tool, recorded = null }) {
   if (!stages[2] || !stages[3]) return { why: 'one side deleted it' };
@@ -67,6 +107,8 @@ export function settleText(git, { file, stages, tool, recorded = null }) {
   if (base === null || ours === null || theirs === null) return { why: 'not a text file' };
   const keeps = (result) => !CONFLICT_MARK.test(result) && keepsBoth({ base, ours, theirs, result });
   if (recorded !== null && keeps(recorded)) return { text: recorded, by: 'your recorded resolution' };
+  const json = file.endsWith('.json') ? mergeJson([base, ours, theirs]) : null;
+  if (json !== null && keeps(json)) return { text: json, by: 'its keys' };
   if (!tool) return { why: 'no mergiraf to try it' };
   const answer = runMergiraf(tool, file, { base, ours, theirs });
   if (answer.why) return answer;

@@ -273,6 +273,8 @@ test('a string literal names a repository path once its leading slashes and pare
   assert.equal(repositoryPathOf('/../app/styles/tokens.css'), 'app/styles/tokens.css');
   assert.equal(repositoryPathOf('docs/'), null, 'one segment names too much');
   assert.equal(repositoryPathOf('a {} b/c'), null);
+  assert.equal(repositoryPathOf('src/features/{folder}/contract.ts'), 'src/features/{folder}/contract.ts');
+  assert.equal(repositoryPathOf('src/features/{file}'), null, 'a file with no name of its own is any file');
   assert.equal(repositoryPathOf('src-tauri/crates/x'), null, 'inside the workspace, folders decide');
 });
 

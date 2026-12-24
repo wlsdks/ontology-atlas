@@ -11,13 +11,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use crate::acp::detection::search_path::is_node_modules_bin;
 use crate::acp::install::child_run::{Watch, run_to_end};
 use crate::acp::install::failure::{InstallError, Reason};
 use crate::acp::launch::AcpLaunch;
 use crate::acp::launch::npx_cache::{self, NpxCachePreflight, NpxEntryHealth, place};
 use crate::acp::session::agent_process::terminate_tree;
 use machine_calls::process_key::ProcessKey;
+use machine_calls::program_search::is_node_modules_bin;
 
 /// What a request found; the screen needs only whether to go on to the session start.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]

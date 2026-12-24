@@ -173,7 +173,7 @@ function countMeaningIssues(problems) {
   return counts;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   // `exitCode`, not `exit()`: on macOS a pipe is written asynchronously, and exiting at once cuts
   // a long report short.
   main().then((code) => {

@@ -185,7 +185,7 @@ export function readMascotTrayTemplates(root = process.cwd()) {
   );
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.main) {
   const masters = readMascotMasters();
   for (const [detail, spec] of Object.entries(masters)) {
     console.log(`[brand-source] ${detail}: ${spec.path} (${spec.width}x${spec.height} RGBA)`);

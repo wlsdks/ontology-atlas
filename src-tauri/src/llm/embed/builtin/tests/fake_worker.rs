@@ -1,7 +1,7 @@
 //! A worker serving a fake model, on a thread over OS pipes or in a child process.
 
 use super::super::client::{Launch, Process, Spawned};
-use super::super::infer::{Runtime, expected_runtime};
+use super::super::infer::{ModelRuntime, expected_runtime};
 use super::super::protocol::{PROTOCOL, Reply, encode_reply, write_frame};
 use super::super::worker::{Model, Models, serve};
 use super::*;
@@ -196,7 +196,7 @@ impl Model for FakeModel {
         Ok(out)
     }
 
-    fn runtime(&self) -> Runtime {
+    fn runtime(&self) -> ModelRuntime {
         expected_runtime()
     }
 }

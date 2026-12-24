@@ -3,6 +3,8 @@
 use std::collections::BTreeMap;
 
 use crate::app_crate::{self, Lists};
+use crate::front_doors;
+use crate::linked_crates;
 use crate::planted_cases::only;
 use crate::shipped_source::planted;
 use crate::tree_names::{self, File, Offender, planted_file};
@@ -112,31 +114,30 @@ fn a_test_whose_name_is_no_sentence_is_named() {
 
 #[test]
 fn a_file_of_one_kind_of_line_with_another_is_named() {
-    let register = "mod book; use book::ShelfBook;
-        pub(crate) fn register(catalogue: &mut CatalogueBuilder, shelf: &Shelf) {
-            catalogue.fetch::<ShelfBook>(shelf.clone());
-        }";
-    let of = |place, more: &str| tree_names::line_offences(place, &format!("{register} {more}"));
-    let list = "src/shelf/operations.rs";
+    let list = "act_door::operations! { pub(crate) register for Shelf; fetch book::ShelfBook; }";
+    let of = |more: &str| {
+        let text = format!("use super::Shelf; {list} #[cfg(test)] mod book_tests; {more}");
+        tree_names::line_offences("src/shelf/operations.rs", &text)
+    };
     only(
-        &of(list, "fn title() -> u8 { 1 }"),
+        &of("fn title() -> u8 { 1 }"),
         "[R-NAME-17] `src/shelf/operations.rs` holds a function body: it lists operations, put the \
          logic in `operations/<name>.rs`",
     );
-    let thinks = "fn register(c: &mut C) { if ready() { c.fetch::<Book>(1); } }";
-    only(&tree_names::line_offences(list, thinks), "[R-NAME-17]");
-    only(&of(list, "struct Book;"), "[R-NAME-17]");
     only(
-        &of("crates/x/src/lib.rs", "const A: u8 = 1;"),
+        &of("fn register(c: &mut C) { c.fetch::<Book>(1); }"),
         "[R-NAME-17]",
     );
+    only(&of("struct Book;"), "[R-NAME-17]");
+    let root = |text| tree_names::line_offences("crates/x/src/lib.rs", text);
+    only(&root("mod book; const A: u8 = 1;"), "[R-NAME-17]");
     let ports = |text| tree_names::line_offences("crates/x/src/ports.rs", text);
     only(&ports("trait Clock {} struct SystemClock;"), "[R-NAME-17]");
 
     assert_eq!(ports("use std::time::Instant; pub trait Clock {}"), NONE);
     let spelled = "atlas_contract::spelled_before_the_rules!(input: a::B;);";
-    assert_eq!(of(list, spelled), NONE);
-    assert_eq!(of("crates/x/src/lib.rs", "pub use book::Shelf;"), NONE);
+    assert_eq!(of(spelled), NONE);
+    assert_eq!(root("mod book; pub use book::Shelf;"), NONE);
 }
 
 #[test]
@@ -302,4 +303,61 @@ fn a_listed_offender_passes_and_one_that_is_gone_is_named() {
     );
     let lowered = committed.shared_with(&holding("src/vault/mod.rs"));
     assert!(lowered.tree["mod_files"].is_empty(), "a list never grows");
+}
+
+#[test]
+fn a_second_http_client_is_refused_and_its_headers_are_not() {
+    let of = |place: &str, text: &str| front_doors::second_clients(&[planted_file(place, text)]);
+    for text in [
+        "fn f() { reqwest::blocking::get(url) }",
+        "use reqwest::{Client, header::HeaderMap};",
+        "use reqwest as wire;",
+        "#[cfg(test)] mod tests { fn f() { ::reqwest::Client::new() } }",
+    ] {
+        only(
+            &of("src/jev.rs", text),
+            "[T24] `src/jev.rs` names `reqwest`",
+        );
+    }
+    let headers =
+        "use reqwest::header::{HeaderMap, LOCATION}; fn f() { reqwest::header::HeaderMap::new() }";
+    assert_eq!(of("src/update_install.rs", headers), NONE);
+    assert_eq!(of("src/llm/http.rs", "use reqwest::Client;"), NONE);
+}
+
+#[test]
+fn a_command_named_past_a_front_door_is_refused() {
+    let of = |place: &str, text: &str| front_doors::offences(&[planted_file(place, text)]);
+    for text in [
+        "fn f() { crate::git::commands::git_push_only() }",
+        "use crate::git::{commands, find_repo_root};",
+        "use crate::git; fn f() { git::commands::git_push_only() }",
+        "#[cfg(test)] mod tests { fn f() { json!(crate::git::commands::git_status()) } }",
+    ] {
+        only(
+            &of("src/project_source/screen_tests.rs", text),
+            "[T24] `src/project_source/screen_tests.rs` names `git::commands`: only `lib.rs` does",
+        );
+    }
+    only(
+        &of("src/jev.rs", "use crate::llm::commands::registry;"),
+        "[T24] `src/jev.rs` names `llm::commands`: only `lib.rs` does",
+    );
+    let by_the_root = "fn f() { tauri::generate_handler![git::commands::git_push_only] }";
+    assert_eq!(of("src/lib.rs", by_the_root), NONE);
+    let through_the_door = "use crate::git::find_repo_root; use crate::vault::vectors::commands;";
+    assert_eq!(of("src/acp.rs", through_the_door), NONE);
+}
+
+#[test]
+fn a_linked_crate_that_nothing_names_is_refused() {
+    let linked = ["lamp-light".to_string()].into();
+    let lit = planted_file("src/lamp.rs", "fn on() { lamp_light::shine() }");
+    assert_eq!(linked_crates::offences(&linked, &[lit]), NONE);
+    let in_a_comment = planted_file("src/lamp.rs", "/// By lamp_light.\nfn on() {}");
+    let elsewhere = planted_file("crates/lamp/src/lib.rs", "use lamp_light::shine;");
+    only(
+        &linked_crates::offences(&linked, &[in_a_comment, elsewhere]),
+        "[T25] nothing in `src/` names the crate `lamp-light`: take it out of",
+    );
 }

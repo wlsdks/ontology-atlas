@@ -94,7 +94,7 @@ export function useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeCon
   // A ref, since the frame changes per tool call and the close handler reads it without re-render.
   // Null between turns.
   const acpTurnStartedAtRef = useRef<number | null>(null);
-  const heldHeartbeatRef = useLatestRef(vault.agentActivityStatus.heartbeat);
+  const holdsHeartbeatRef = useLatestRef(vault.agentActivityStatus.kind === "written");
   const acpLiveWork = useMemo<AgentLiveWorkInput | null>(() => {
     const frame = acpTurnActivityFrame;
     if (!frame) return null;
@@ -110,7 +110,7 @@ export function useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeCon
   }, [acpRuntimeId, acpTurnActivityFrame]);
   const handleAcpTurnActivityChange = useCallback(
     (activity: AcpTurnActivity | null) => {
-      const wasRunning = acpTurnStartedAtRef.current !== null || heldHeartbeatRef.current !== null;
+      const wasRunning = acpTurnStartedAtRef.current !== null || holdsHeartbeatRef.current;
       if (activity) acpTurnStartedAtRef.current ??= Date.now();
       else acpTurnStartedAtRef.current = null;
       // React state first; the sidecar follows for external consumers and restarts.
@@ -130,7 +130,7 @@ export function useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeCon
       // The heartbeat is for other readers of the folder; a refused write reaches the app log.
       void store.write(buildAcpTurnHeartbeat({ agent, at: new Date(), activity, mapAnalysisId }));
     },
-    [acpHeartbeatStore, acpRuntimeId, gitVaultPath, heldHeartbeatRef, refreshVault, setAcpTurnActivityFrame],
+    [acpHeartbeatStore, acpRuntimeId, gitVaultPath, holdsHeartbeatRef, refreshVault, setAcpTurnActivityFrame],
   );
   return { acpLiveWork, acpTurnStartedAtRef, acpMcpServers, handleAcpTurnActivityChange, handleAcpWorkReceipt };
 }

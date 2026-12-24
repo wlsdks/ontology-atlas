@@ -35,7 +35,10 @@ fn fake_worker_child() {
 }
 
 /// Starts this test binary again as a worker selecting only `test`.
-pub(super) fn harness_child(test: &str, env: &[(&str, String)]) -> Result<Spawned, EmbedError> {
+pub(in crate::llm::embed::builtin) fn harness_child(
+    test: &str,
+    env: &[(&str, String)],
+) -> Result<Spawned, EmbedError> {
     let mut command = Command::new(std::env::current_exe().map_err(|_| EmbedError::WorkerExited)?);
     crate::child_process::no_console::hide_console(&mut command)
         .args([
@@ -124,7 +127,7 @@ fn a_question_the_worker_never_answers_ends_at_its_limit_and_the_next_gets_a_fre
         // A job's batch queued behind the question is stopped at once, not after it.
         let stopper = scope.spawn(|| {
             wait_until("the batch waiting", || model.builds_waiting() == 1);
-            crate::llm::embed::turn_wait::stop(&stop);
+            crate::llm::embed::turn_wait::stop_embedding(&stop);
         });
         assert_eq!(
             session.embed_batch_until(&["wave"], &stop),

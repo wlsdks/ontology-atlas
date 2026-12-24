@@ -15,7 +15,6 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 
 import { resolveMacosExecutable } from "../lib/macos-release-names.mjs";
 import {
@@ -30,6 +29,7 @@ import {
   validateRequests,
   validateStoppedTurn,
 } from "../lib/verify-macos/agent-turn-contract.mjs";
+import { requestsOf } from "../lib/verify-macos/sent-log.mjs";
 import { AUDIT_FILE, CAPTURED_SIGNAL, PROOF_MODEL, startAgentTurnProvider } from "../lib/verify-macos/agent-turn-provider.mjs";
 import { appBundleName, names, root } from "../lib/verify-macos/context.mjs";
 import { createVerifyLock, processIds, readBundleIdentifier, verifyLockPath } from "../lib/verify-macos/process-lock.mjs";
@@ -95,13 +95,7 @@ function readAuditLines(vault) {
   } catch {
     return [];
   }
-  return raw.split("\n").filter((line) => line.trim()).map((line) => {
-    try {
-      return JSON.parse(line);
-    } catch {
-      return null;
-    }
-  });
+  return requestsOf(raw);
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -249,7 +243,7 @@ async function runOnce(options) {
     const drop = ended?.stop ? validateConnectionDrop(provider.held, ended.stop) : { problems: ["no Stop was measured"], droppedMs: null };
     problems.push(...drop.problems);
     problems.push(...validateRequests(provider.requests));
-    const lines = readAuditLines(vault).filter((line) => line && Date.parse(line.at) >= launchedAt - 5000);
+    const lines = readAuditLines(vault).filter((line) => Date.parse(line.at) >= launchedAt - 5000);
     problems.push(...validateAuditLines(lines, { host: new URL(provider.baseUrl).host, model: PROOF_MODEL }));
     const leaks = findMarkers({ events: ended?.tap?.events ?? [], panelHtml: ended?.panelHtml ?? "" }, markers);
     problems.push(...leaks.map((where) => `a planted marker reached the WebView: ${where}`));
@@ -290,7 +284,7 @@ async function runOnce(options) {
   return true;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   main().catch((error) => {
     console.error(`[agent-turn-in-app] ${error?.message ?? error}`);
     process.exitCode = 1;

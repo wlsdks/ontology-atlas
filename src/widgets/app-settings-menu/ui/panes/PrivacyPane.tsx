@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { FileText } from 'lucide-react';
 import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
-import { useForgetFolders } from '@/features/vault-switch';
+import { useForgetEverything } from '@/features/vault-switch';
 import { forgetRememberedChoices } from '@/features/acp-session';
 import { useUpdateAutoCheck } from '@/features/app-update';
 import {
@@ -13,14 +13,16 @@ import {
 import { cn } from '@/shared/lib/cn';
 import { Chip } from '@/shared/ui/controls/controls';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import type { SettingsSectionId } from '../../model/catalog/settings-catalog-entry';
+import type { SettingsSectionId } from '@/shared/lib/settings/settings-entry';
 import {
   OUTBOUND_DESTINATION_PLACEHOLDERS,
   OUTBOUND_PATHS,
   type OutboundDestinationPlaceholder,
   type OutboundPath,
 } from '../../model/outbound-paths';
-import { ArmedChip, DETAIL_TOGGLE_CHIP, SettingsGroup, SettingsRow } from '../settings-primitives';
+import { DETAIL_TOGGLE_CHIP, SettingsGroup, SettingsRow } from '../settings-primitives';
+import { ArmedChip } from '@/shared/ui/controls/armed-chip';
+import { useUnlistedGrants } from '../../model/use-unlisted-grants';
 import { StoredHereSettings } from '../pane-settings/StoredHereSettings';
 
 const isPlaceholder = (host: string): host is OutboundDestinationPlaceholder =>
@@ -115,8 +117,11 @@ export function PrivacyPane({
   const autoCheck = useUpdateAutoCheck();
   const approvals = useMachineApprovalList();
   const { recentVaults } = useLocalVaultState('recentVaults');
-  const { forgetRecent } = useLocalVaultActions();
-  const forgetFolders = useForgetFolders(forgetRecent);
+  const { forgetRecent, tellRemovals } = useLocalVaultActions();
+  const forgetEverything = useForgetEverything(forgetRecent);
+  const unlisted = useUnlistedGrants(recentVaults, tellRemovals);
+  // A store that takes no mark leaves no trace to ask for, and the sentence says to press again.
+  const [isClearingLeft, setIsClearingLeft] = useState(false);
 
   const paths = OUTBOUND_PATHS;
   const folders = byFolder(approvals);
@@ -234,14 +239,22 @@ export function PrivacyPane({
           settingId="recent-folders"
           testId="app-settings-recent-folders"
           label={t('recent.label')}
-          caption={`${t('recent.count', { count: recentVaults.length })} · ${t('recent.captionDesktop')}`}
+          caption={[
+            t('recent.count', { count: recentVaults.length }),
+            unlisted.grants === 'untold' ? t('recent.unlistedUntold') : unlisted.grants > 0 ? t('recent.unlisted', { count: unlisted.grants }) : null,
+            unlisted.undoLeft ? t('recent.undoLeft') : null,
+            t('recent.captionDesktop'),
+          ].filter(Boolean).join(' · ')}
           control={
-            recentVaults.length > 0 ? (
+            recentVaults.length > 0 || unlisted.isAny || isClearingLeft ? (
               <ArmedChip
                 label={t('recent.forgetAll')}
                 armedLabel={t('recent.forgetAllArmed')}
                 onConfirm={async () => {
-                  if ((await forgetFolders(recentVaults)) === 'forgotten') forgetRememberedChoices();
+                  const isCleared = (await forgetEverything(recentVaults)) === 'forgotten';
+                  if (isCleared) forgetRememberedChoices();
+                  setIsClearingLeft(!isCleared);
+                  unlisted.askAgain();
                 }}
                 testId="app-settings-recent-forget-all"
               />

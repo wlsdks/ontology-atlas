@@ -42,7 +42,7 @@ export async function prerenderSite(siteFolder) {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const flag = process.argv.find((argument) => argument.startsWith('--site='));
   const siteFolder = resolve(flag ? flag.slice('--site='.length) : join(repository, SITE_FOLDER));
   const count = await prerenderSite(siteFolder);

@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 
 const root = process.cwd();
 
@@ -43,7 +42,7 @@ export function cleanTauriMacosApps({ root: workspaceRoot = root } = {}) {
   return removed.sort();
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   const removed = cleanTauriMacosApps();
   if (removed.length === 0) {
     console.log("[desktop-clean] no stale macOS app bundles to remove");

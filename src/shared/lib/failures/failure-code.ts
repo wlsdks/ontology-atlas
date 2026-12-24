@@ -121,6 +121,10 @@ export function failureCodeOf(error: unknown): string | null {
  */
 export type FailureSource = 'atlas' | 'other-program';
 
+/** What `call` answers for an operation that did not happen. It carries no English. */
+const isOperationFailure = (error: unknown): error is { code: string } =>
+  typeof error === 'object' && error !== null && !(error instanceof Error) && 'code' in error && typeof error.code === 'string';
+
 /**
  * The one reading of a failure: a code the catalogue knows wins over the OS wording its detail
  * quotes; any other failure tries the OS signatures, unless the words are another program's, then
@@ -128,7 +132,7 @@ export type FailureSource = 'atlas' | 'other-program';
  */
 export function failureCopy(error: unknown, fallback: string, lookup: FailureLookup, source: FailureSource = 'atlas'): FailureReading {
   // `String(null)` would read as the code `null`.
-  const parsed = error === null || error === undefined ? { code: null, detail: '' } : parseNativeError(error);
+  const parsed = error === null || error === undefined ? { code: null, detail: '' } : parseNativeError(isOperationFailure(error) ? error.code : error);
   const known = parsed.code === null ? undefined : lookup(parsed.code);
   if (parsed.code !== null && known !== undefined) {
     return { sentence: known, code: parsed.code, detail: parsed.detail || null };

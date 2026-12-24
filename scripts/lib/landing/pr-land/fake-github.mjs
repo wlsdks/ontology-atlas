@@ -262,7 +262,7 @@ export function fakeWorld({ prs = [], queued = [], unjudged = [], ci = () => gre
     user: 'stark',
     liveness: () => 'unknown',
     onExit: () => () => {},
-    cleanupWorktree: () => {},
+    clearLanded: (branch) => calls.push(['clearLanded', branch]),
     sharedTests: (input) => {
       calls.push(['sharedTests', input]);
       return sharedTests(input);

@@ -16,12 +16,15 @@ use super::super::golden_tests::{
     apply_departures, as_sent_now, case_key, cases, departures, golden, text,
 };
 use super::super::ordered_json::{self, Json};
-use super::super::outbound::{Keys, Network, Transport};
+use super::super::outbound::Keys;
 use super::super::protocol::{AgentTurnRequest, GateAnswer, ProviderName};
 use super::super::scope::counted_chars;
-use crate::llm::http::{self, Answer, Call, Failure, Route, Stop};
+use crate::llm::folder_side::InstalledFolderSide;
+use crate::llm::http::{self, Answer, Call, Failure, Place, Route, Stop};
+use crate::llm::logged::{Network, Transport};
 use crate::llm::requests;
 use crate::llm_audit::AuditReservation;
+use crate::vault_agent_tools::AgentFolder;
 use crate::vault_agent_tools::tests::{RECEIVED_CALLS, SCRIPTED_REPLIES, fake_program};
 
 /// A hang detector, not a budget: no turn here takes more than a few seconds.
@@ -75,9 +78,9 @@ impl Transport for ToLoopback {
         call: &Call<'_>,
         stop: Stop<'_>,
     ) -> Result<Answer, Failure> {
-        let url = to_loopback(call.url, self.0);
+        let url = to_loopback(call.place.as_str(), self.0);
         let rerouted = Call {
-            url: &url,
+            place: Place::Text(&url),
             route: Route::for_url(&url),
             ..*call
         };
@@ -85,11 +88,16 @@ impl Transport for ToLoopback {
     }
 }
 
+/// The app's own folder side with the fake child as its tool server.
+pub(in crate::llm::agent_turn) fn fake_folder_side() -> InstalledFolderSide {
+    Arc::new(AgentFolder::running(|_| fake_program()))
+}
+
 pub(super) fn local_deps() -> Deps {
     Deps {
         transport: Arc::new(Network),
         keys: Arc::new(NoKey),
-        program: Arc::new(fake_program),
+        folder_side: fake_folder_side(),
     }
 }
 
@@ -97,7 +105,7 @@ pub(super) fn vendor_deps(provider: SocketAddr) -> Deps {
     Deps {
         transport: Arc::new(ToLoopback(provider)),
         keys: Arc::new(PlantedKey),
-        program: Arc::new(fake_program),
+        folder_side: fake_folder_side(),
     }
 }
 
@@ -264,11 +272,8 @@ pub(super) fn server_calls(vault: &Path) -> Vec<Value> {
 }
 
 pub(super) fn audit_lines(vault: &Path) -> Vec<Value> {
-    std::fs::read_to_string(crate::llm_audit::audit_log_path(vault))
-        .unwrap_or_default()
-        .lines()
-        .map(|line| serde_json::from_str(line).unwrap())
-        .collect()
+    let log = std::fs::read_to_string(crate::llm_audit::audit_log_path(vault)).unwrap_or_default();
+    crate::llm_audit::tests::requests_in(&log)
 }
 
 pub(super) fn turn(

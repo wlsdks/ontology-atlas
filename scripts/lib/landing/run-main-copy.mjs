@@ -7,7 +7,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, posix } from 'node:path';
 
@@ -78,9 +78,7 @@ export function mainCopyIfStale({ entry, cwd = process.cwd(), env = process.env,
   if (stale.length === 0) return null;
 
   log(`[${posix.basename(entry, '.mjs')}] this checkout's ${stale.join(', ')} differ from origin/main; running main's copy. ATLAS_PR_LAND_LOCAL=1 runs this checkout's copy instead.`);
-  // Real path: on macOS the temp dir is a symlink, and an entry guard comparing
-  // import.meta.url with argv[1] would otherwise never fire.
-  const directory = realpathSync(mkdtempSync(join(tmpdir(), 'atlas-main-copy-')));
+  const directory = mkdtempSync(join(tmpdir(), 'atlas-main-copy-'));
   for (const file of files) {
     mkdirSync(dirname(join(directory, file)), { recursive: true });
     writeFileSync(join(directory, file), readMain(file));

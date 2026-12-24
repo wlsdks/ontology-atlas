@@ -7,7 +7,7 @@
     "recordedIn": "Recorded in {file}",
     "notRecorded": "Not recorded",
     "unseen": "Atlas does not see it",
-    "recordedNote": "Recorded: each send is written to <file>{file}</file> in this folder.",
+    "recordedNote": "Recorded: each time your text is sent, a line is added to <file>{file}</file> in this folder.",
     "groups": {
       "sends-content": "Carries folder content",
       "agent-sends": "Sent by your agent directly",
@@ -62,9 +62,12 @@
     "keywords": "recent folders history clear list",
     "label": "Recent folders",
     "count": "{count, plural, =0 {None saved} one {# folder} other {# folders}}",
-    "captionDesktop": "Saved in this app. Clearing the list does not touch the folders.",
+    "unlisted": "{count, plural, one {# more folder Atlas may read that no list shows} other {# more folders Atlas may read that no list shows}}",
+    "unlistedUntold": "Atlas cannot tell whether it may read folders no list shows",
+    "undoLeft": "some of the agent's undo history is not deleted yet",
+    "captionDesktop": "Saved in this app. Clearing the list does not touch the folders, but after a restart Atlas cannot read them until you choose them again, except those in ~/Ontology Atlas. The agent's undo history goes too, also for folders no longer listed.",
     "forgetAll": "Clear all",
-    "forgetAllArmed": "Press again to clear all"
+    "forgetAllArmed": "Press again to clear the list, permissions and undo history"
   },
   "storedHere": {
     "title": "Stored on this computer",

@@ -46,7 +46,7 @@ function mockVaultValue(overrides: Record<string, unknown> = {}) {
     handle: null,
     manifest: null,
     agentConfigStatus: null,
-    agentActivityStatus: { hasActivity: false },
+    agentActivityStatus: { kind: 'absent' },
     recentVaults: [],
     fileHandles: new Map(),
     imageHandles: new Map(),

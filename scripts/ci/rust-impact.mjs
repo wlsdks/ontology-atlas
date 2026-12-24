@@ -308,10 +308,13 @@ export function workspaceGraph(metadata, root) {
   };
 }
 
-/** The repository path a Rust string literal names, without leading `/`, `./` or `../`, or null. */
+/**
+ * The repository path a Rust string literal names, without leading `/`, `./` or `../`, or null. A name
+ * filled in between two others (`src/features/{folder}/contract.ts`) stands for any one folder.
+ */
 export function repositoryPathOf(literal) {
   const candidate = literal.replace(/^\/+/, '').replace(/^(?:\.\.?\/)+/, '').replace(/\/+$/, '');
-  if (!/^[\w.@-]+(?:\/[\w.@-]+)+$/.test(candidate) || candidate.startsWith('src-tauri/')) return null;
+  if (!/^[\w.@-]+(?:\/(?:[\w.@-]+|\{\w+\}(?=\/)))+$/.test(candidate) || candidate.startsWith('src-tauri/')) return null;
   return candidate;
 }
 
@@ -373,7 +376,10 @@ export function macosOnlyRustOf(root) {
   return macosOnlyRust(files.map((file) => ({ file: path.relative(root, file).split(path.sep).join('/'), text: readFileSync(file, 'utf8') })));
 }
 
-const covers = (read, file) => file === read || file.startsWith(`${read}/`);
+const covers = (read, file) => {
+  const folders = file.split('/');
+  return read.split('/').every((part, at) => part === folders[at] || (part.startsWith('{') && folders[at] !== undefined));
+};
 const BOUNDARY_PACKAGE = 'confined-files';
 
 /**
@@ -678,6 +684,6 @@ function main() {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   main();
 }

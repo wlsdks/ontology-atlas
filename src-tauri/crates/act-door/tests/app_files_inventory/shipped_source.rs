@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use syn::parse::ParseStream;
 use syn::punctuated::Punctuated;
 use syn::{Attribute, Item, Meta, Token};
 
@@ -107,7 +108,7 @@ fn package_name(manifest: &toml::Table) -> String {
 }
 
 /// The names under every `dependencies` table, those of one platform included.
-fn linked_by(manifest: &toml::Table) -> BTreeSet<String> {
+pub fn linked_by(manifest: &toml::Table) -> BTreeSet<String> {
     let of_platforms = manifest
         .get("target")
         .and_then(toml::Value::as_table)
@@ -147,10 +148,27 @@ fn keep_module(source: &mut ShippedSource, path: &str, items: Vec<Item>, folder:
             other => kept.push(other),
         }
     }
+    let operations = kept.iter().flat_map(listed_operations);
+    let listed: BTreeSet<String> = operations
+        .map(|line| line.segments[0].ident.to_string())
+        .chain(kept.iter().flat_map(listed_features))
+        .collect();
     source.modules.push(Module {
         path: path.to_string(),
         items: kept,
     });
+    for name in listed {
+        let file = folder.join(format!("{name}.rs"));
+        // A line whose file is gone is T1's to name.
+        if file.is_file() {
+            read_file(
+                source,
+                &format!("{path}::{name}"),
+                &file,
+                &folder.join(&name),
+            );
+        }
+    }
     for module in nested {
         let name = module.ident.to_string();
         let child = format!("{path}::{name}");
@@ -167,6 +185,47 @@ fn keep_module(source: &mut ShippedSource, path: &str, items: Vec<Item>, folder:
         };
         read_file(source, &child, &file, &children);
     }
+}
+
+/// The `file::Type` of each line of an `act_door::operations!`.
+pub fn listed_operations(item: &Item) -> Vec<syn::Path> {
+    let Item::Macro(call) = item else {
+        return Vec::new();
+    };
+    let last = call.mac.path.segments.last();
+    if last.is_none_or(|name| name.ident != "operations") {
+        return Vec::new();
+    }
+    let lines = |input: ParseStream| {
+        input.parse::<syn::Visibility>()?;
+        input.parse::<syn::Ident>()?;
+        input.parse::<Token![for]>()?;
+        input.parse::<syn::Type>()?;
+        input.parse::<Token![;]>()?;
+        let mut listed = Vec::new();
+        while !input.is_empty() {
+            input.parse::<syn::Ident>()?;
+            listed.push(input.parse()?);
+            input.parse::<Token![;]>()?;
+        }
+        Ok(listed)
+    };
+    let listed = call.mac.parse_body_with(lines);
+    listed.expect("the lines of an `operations!`")
+}
+
+/// The name on each line of the app crate's `features!`.
+pub fn listed_features(item: &Item) -> Vec<String> {
+    let Item::Macro(call) = item else {
+        return Vec::new();
+    };
+    if !call.mac.path.is_ident("features") {
+        return Vec::new();
+    }
+    let lines = Punctuated::<syn::Ident, Token![;]>::parse_terminated;
+    let listed = call.mac.parse_body_with(lines);
+    let listed = listed.expect("the lines of `features!`");
+    listed.iter().map(ToString::to_string).collect()
 }
 
 fn text_of(value: &syn::Expr) -> Option<String> {

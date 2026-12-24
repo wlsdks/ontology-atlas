@@ -775,7 +775,7 @@ fn a_wrap_up_answered_with_an_error_status_ends_the_turn_with_its_notice() {
 fn an_audit_blocked_wrap_up_shows_its_notice() {
     let blocked = format!(
         "{}the audit log could not be written",
-        crate::llm::AUDIT_BLOCKED_PREFIX
+        crate::llm::logged::AUDIT_BLOCKED_PREFIX
     );
     let events = wrap_up_answering(Json::object(vec![("throws", Json::String(blocked))]));
     assert_eq!(

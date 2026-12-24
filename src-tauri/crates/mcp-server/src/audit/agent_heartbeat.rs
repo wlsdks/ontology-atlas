@@ -19,7 +19,11 @@ fn read(sidecar: &VaultSidecar) -> Option<Value> {
     let stored = sidecar
         .read_text(HEARTBEAT_FILE, HEARTBEAT_MAX_BYTES)
         .ok()??;
-    serde_json::from_str(&stored.text).ok()
+    parse(&stored.text)
+}
+
+fn parse(text: &str) -> Option<Value> {
+    serde_json::from_str(&whole_characters::in_json_text(text)).ok()
 }
 
 /// The agent name for one audit line: the heartbeat's (a person registered it) before the client's
@@ -61,7 +65,7 @@ pub fn press(sidecar: &VaultSidecar, now_ms: i64) -> PressRead {
             Ok(None) => return PressRead::Outside,
             Err(_) => continue,
         };
-        let Ok(heartbeat) = serde_json::from_str::<Value>(&stored.text) else {
+        let Some(heartbeat) = parse(&stored.text) else {
             continue;
         };
         return press_of(&heartbeat, now_ms).map_or(PressRead::Outside, PressRead::Press);
@@ -74,4 +78,23 @@ fn press_of(heartbeat: &Value, now_ms: i64) -> Option<String> {
     let id = press.get("id")?.as_str().filter(|id| is_id(id))?;
     let until = parse_iso(press.get("until")?.as_str()?)?;
     (until > now_ms && until <= now_ms + PRESS_MAX_AHEAD_MS).then(|| id.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_request_the_app_cut_inside_an_emoji_hides_neither_the_agent_nor_its_press() {
+        let vault = tempfile::tempdir().expect("a folder");
+        let sidecar = VaultSidecar::new(vault.path().to_path_buf());
+        std::fs::create_dir(vault.path().join(".ontology-atlas")).expect("the folder's own");
+        std::fs::write(
+            vault.path().join(".ontology-atlas").join(HEARTBEAT_FILE),
+            r#"{"agent":"codex","focus":{"summary":"ship \ud83d"},"mapAnalysis":{"id":"run-1","until":"1970-01-01T00:10:00.000Z"}}"#,
+        )
+        .expect("the file");
+        assert_eq!(agent_name(&sidecar, "client").as_deref(), Some("codex"));
+        assert_eq!(press(&sidecar, 0), PressRead::Press("run-1".into()));
+    }
 }

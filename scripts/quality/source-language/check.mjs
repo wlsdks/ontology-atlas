@@ -3,7 +3,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import {
   auditSourceCommentEntries,
@@ -230,8 +229,7 @@ export function runSourceLanguageCheck({ root = process.cwd(), json = false } = 
   return { audit, stringAudit, errors, exitCode: errors.length === 0 ? 0 : 1 };
 }
 
-const invokedPath = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : null;
-if (invokedPath === import.meta.url) {
+if (import.meta.main) {
   const result = runSourceLanguageCheck({ json: process.argv.includes('--json') });
   process.exitCode = result.exitCode;
 }

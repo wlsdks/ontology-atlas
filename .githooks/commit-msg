@@ -18,8 +18,8 @@
 # `/usr/bin/grep` rather than an interactive shell's GNU grep, and `|| true`
 # turned that error into silence. The gate was dead the moment it was written
 # and looked alive from a developer shell. Node already has to exist to commit
-# here (`pre-commit` shells out to `pnpm`), and a missing Node fails closed
-# below rather than open.
+# here (`pre-commit` shells out to `pnpm`), and a missing or older Node fails
+# closed below rather than open.
 #
 # Bypassing is `--no-verify`, which `.claude/rules/git.md` prohibits and
 # `.claude/hooks/block-unsafe-git.sh` blocks for agents.
@@ -30,9 +30,9 @@ msg_file="$1"
 [ -n "$msg_file" ] || exit 0
 [ -f "$msg_file" ] || exit 0
 
-if ! command -v node >/dev/null 2>&1; then
-  printf '\ncommit-msg  node is required to check the message language.\n'
-  printf '  This gate fails closed: a guard that cannot run must not read as a pass.\n\n'
+# Before Node 24.2 `import.meta.main` is undefined: the scripts below would check nothing and pass.
+if ! node --input-type=module -e 'process.exit(import.meta.main ? 0 : 1)' 2>/dev/null; then
+  echo "[commit-msg] needs Node 24.2 or newer on PATH; found $(node -v 2>/dev/null || echo none)." >&2
   exit 1
 fi
 

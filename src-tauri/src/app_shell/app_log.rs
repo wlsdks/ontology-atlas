@@ -3,8 +3,6 @@ use std::io::Write;
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
 
-use crate::open_vault::layout::withholds_message;
-
 #[tauri::command]
 pub(crate) async fn reveal_app_log_dir(app: AppHandle) -> Result<(), String> {
     let dir = app
@@ -41,6 +39,10 @@ enum PanicSink {
     Stderr,
 }
 
+/// Whether the message of a panic on the thread named, raised in the file named, may quote the open
+/// folder. The root names who knows: the modules that work on the folder stand above this one.
+type WithholdsMessage = fn(Option<&str>, Option<&str>) -> bool;
+
 type PanicHook = Box<dyn Fn(&std::panic::PanicHookInfo<'_>) + Send + Sync + 'static>;
 
 /// The app's panic hook: one line of thread, location and message to `panic.log`, then stderr,
@@ -48,6 +50,7 @@ type PanicHook = Box<dyn Fn(&std::panic::PanicHookInfo<'_>) + Send + Sync + 'sta
 /// `previous`, which would print it: the message can quote a concept id of the open folder.
 fn panic_logger(
     previous: PanicHook,
+    withholds_message: WithholdsMessage,
     write: impl Fn(PanicSink, &str) + Send + Sync + 'static,
 ) -> PanicHook {
     Box::new(move |info| {
@@ -79,17 +82,21 @@ fn panic_logger(
 }
 
 /// Writes `panic.log` and stderr, then defers to the previous hook. Never touches `log`.
-pub(crate) fn install_panic_logger() {
+pub(crate) fn install_panic_logger(withholds_message: WithholdsMessage) {
     let previous = std::panic::take_hook();
-    std::panic::set_hook(panic_logger(previous, |sink, report| match sink {
-        // No `log::error!`: the logger can itself panic, and a panic inside the hook aborts.
-        PanicSink::PanicLog => append_panic_report_file(report),
-        // `writeln!`, not `eprintln!`, which panics on a closed pipe, a real state for a
-        // Finder-launched app; a double panic would lose both reports.
-        PanicSink::Stderr => {
-            let _ = writeln!(std::io::stderr(), "{report}");
-        }
-    }));
+    std::panic::set_hook(panic_logger(
+        previous,
+        withholds_message,
+        |sink, report| match sink {
+            // No `log::error!`: the logger can itself panic, and a panic inside the hook aborts.
+            PanicSink::PanicLog => append_panic_report_file(report),
+            // `writeln!`, not `eprintln!`, which panics on a closed pipe, a real state for a
+            // Finder-launched app; a double panic would lose both reports.
+            PanicSink::Stderr => {
+                let _ = writeln!(std::io::stderr(), "{report}");
+            }
+        },
+    ));
 }
 
 /// fern panics on a failed stderr write, and the parent may close the pipe any time.
@@ -291,6 +298,7 @@ mod panic_report_tests {
                     .unwrap()
                     .push(current.name().unwrap_or_default().to_string());
             }),
+            crate::open_vault::layout::withholds_message,
             move |sink, line| write_to.lock().unwrap().push((sink, line.to_string())),
         );
         let previous = std::panic::take_hook();

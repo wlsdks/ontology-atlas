@@ -16,7 +16,6 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { decodeEntities } from './check-seo-surface.mjs';
 
@@ -112,7 +111,7 @@ function argument(name) {
   return process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (import.meta.main) {
   const base = (argument('base') ?? 'https://ontologyatlas.com').replace(/\/$/, '');
   const mode = process.argv[2];
   if (mode === 'changed') {

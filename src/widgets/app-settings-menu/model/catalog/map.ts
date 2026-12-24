@@ -21,10 +21,9 @@ import {
   writeMapView,
 } from '@/shared/lib/preferences/map-view-preferences';
 import { subscribeToPreferenceChange } from '@/shared/lib/preferences/preference-storage/preference-change-event';
-
-import { settingPreference, type SettingPreference } from '../setting-preference';
-import type { SettingsCatalogEntry, SettingValueName } from './settings-catalog-entry';
-import { choiceName, switchName } from './value-names';
+import { settingPreference, type SettingPreference } from '@/shared/lib/settings/setting-preference';
+import type { SettingsCatalogEntry, SettingValueName } from '@/shared/lib/settings/settings-entry';
+import { choiceName, switchName } from '@/shared/lib/settings/value-names';
 
 /** One stored object behind several rows: each row owns some of its fields. */
 function fieldsPreference<K>(

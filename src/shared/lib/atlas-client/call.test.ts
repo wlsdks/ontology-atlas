@@ -27,3 +27,20 @@ it('writes no failure Rust gave, which its own log holds', async () => {
   expect(await ask()).toEqual({ kind: 'failed', failure });
   expect(native.report).not.toHaveBeenCalled();
 });
+
+it('compares a failure only with the codes its operation can give', async () => {
+  native.invoke.mockRejectedValue({ code: 'sent-log-changed', class: 'changed', retry: { kind: 'never' } });
+  const reply = await call('vault_sent_log', { vaultPath: '/private/folder' });
+  if (reply.kind === 'ok') throw new Error('the read was refused');
+  const { code } = reply.failure;
+  expect(code === 'sent-log-changed' || code === 'deadline-passed' || code === 'bridge-broken').toBe(true);
+  // @ts-expect-error a misspelt code
+  expect(code === 'sent-log-chagned').toBe(false);
+  // @ts-expect-error the code of another operation
+  expect(code === 'vault-record-unreadable').toBe(false);
+
+  const status = await ask();
+  if (status.kind === 'ok') throw new Error('the read was refused');
+  // @ts-expect-error an operation with no failure of its own gives only the codes every one can
+  expect(status.failure.code === 'vault-missing').toBe(false);
+});

@@ -148,7 +148,10 @@ fn prepare_downloads_converts_checks_and_keeps_only_the_model() {
         prepared.report.hosts,
         vec!["huggingface.co", "cdn-lfs.hf.co"]
     );
-    assert_eq!(stages, vec![Stage::Download, Stage::Convert, Stage::Check]);
+    assert_eq!(
+        stages,
+        vec![ModelStage::Download, ModelStage::Convert, ModelStage::Check]
+    );
     assert_eq!(store.readiness_for(&served.recipe()), Readiness::Ready);
     assert_eq!(
         names(store.dir()),
@@ -337,7 +340,7 @@ fn a_failed_check_keeps_the_download_for_the_next_try() {
 /// The preparation's model work, with the person's Stop pressed as it reaches `step`.
 struct StopAt<'w> {
     work: &'w InProcess,
-    step: Stage,
+    step: ModelStage,
 }
 
 impl ModelWork for StopAt<'_> {
@@ -347,14 +350,14 @@ impl ModelWork for StopAt<'_> {
         cancel: &AtomicBool,
         on_progress: &mut dyn FnMut(u64, u64),
     ) -> Result<(), EmbedError> {
-        if self.step == Stage::Convert {
+        if self.step == ModelStage::Convert {
             cancel.store(true, Ordering::SeqCst);
         }
         self.work.convert(store, cancel, on_progress)
     }
 
     fn check(&self, store: &ModelStore, cancel: &AtomicBool) -> Result<(), EmbedError> {
-        if self.step == Stage::Check {
+        if self.step == ModelStage::Check {
             cancel.store(true, Ordering::SeqCst);
         }
         self.work.check(store, cancel)
@@ -363,7 +366,7 @@ impl ModelWork for StopAt<'_> {
 
 #[test]
 fn a_stop_during_conversion_or_the_check_leaves_only_the_download() {
-    for step in [Stage::Convert, Stage::Check] {
+    for step in [ModelStage::Convert, ModelStage::Check] {
         let served = served(&format!("stop-{step:?}").to_lowercase());
         let store = served.store();
         let stopping = StopAt {
@@ -496,7 +499,7 @@ fn a_store_is_not_ready_until_its_download_has_a_close_line() {
     }));
     let failed = served.prepare(&fake, &served.recipe());
     assert!(
-        matches!(failed.result, Err(EmbedError::AuditBlocked(_))),
+        matches!(failed.result, Err(EmbedError::EndUnrecorded(_))),
         "{:?}",
         failed.result
     );

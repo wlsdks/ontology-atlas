@@ -158,7 +158,8 @@ nothing else in it is removed, which the sentence above the button says) and off
 anything else wrote the file or another folder is open. An entry unlike the one Atlas writes says so
 before the button. An entry named twice and a file that is a link are left alone, in words. Codex's file
 has no Disconnect yet. A `.mcp.json` that names only other servers says it has no entry for this folder
-and hands over the one member to add inside `mcpServers`; Connect writes one that holds nothing (`{}`).
+and hands over the one member to add inside `mcpServers`; a Codex `config.toml` of other settings says
+the same and hands over the tables to add at its end. Connect writes one that holds nothing (`{}`).
 A target reads connected only when the file read back from disk holds
 the entry **and** the agent is detected on this computer; a file written for an agent that is
 absent reads "Written. Connects once <agent> is installed". Atlas neither writes nor reads back Cursor's
@@ -295,6 +296,7 @@ and with whose key. The strip reads Agents | Models. Decision:
 - **Sent log** — one line with the whole count of Atlas's own transfers in
   `.ontology-atlas/llm-audit.jsonl` (coding agents talk to their providers themselves and are not
   in it), the newest five transfers, and a Finder button that selects the file once it exists.
+  Lines a newer Atlas wrote and damaged lines are not in that count; one line each says how many.
   Native connection checks, model replies and Jev checks read at most 4 MiB of
   response per request. Larger answers fail; a truncated reply is never returned
   as a successful answer. Credentials and request content stay inside the app
@@ -302,9 +304,9 @@ and with whose key. The strip reads Agents | Models. Decision:
   sending. Stop in direct-model chat or local Compile cancels that turn's native
   request and closes its connection. Folder changes and
   caller unmounts retire unfinished requests too. A replacement for the same
-  selected vault waits for the canceled request's audit cleanup before sending;
-  completed outcomes remain intact. The existing audit format records an
-  interrupted transfer as an error, not as unsent. Closing Atlas's connection
+  selected vault waits for the canceled request to end before sending;
+  completed outcomes remain intact. How a request ended is a line of its own in the log,
+  and an interrupted transfer is recorded as an error, not as unsent. Closing Atlas's connection
   does not establish that the model server stopped inference.
 - **Entry points** — Settings keeps a "Models · API keys" door row in its Agents pane, and the map dock's
   no-key button opens this tab. Opening a local runner row focuses its address, so Escape closes the editor before the native window handles the key. Every way a row closes returns focus to its opener, and results

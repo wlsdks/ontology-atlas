@@ -264,6 +264,16 @@ test("AI settings audit trail requires a fresh local verify line pointed at the 
     null,
   );
 
+  // This build writes how a request ended as a line of its own.
+  const { outcome, httpStatus, ...sent } = JSON.parse(line({}));
+  const started = JSON.stringify({ ...sent, id: "1" });
+  const ended = (closes, how) => JSON.stringify({ v: 1, at: sent.at, closes, outcome: how, httpStatus });
+  assert.equal(outcome, "ok");
+  const trail = (...lines) => validateAiSettingsAuditTrail(lines, { since: now, expectedHost: "localhost:11434" });
+  assert.equal(trail(started, ended("2", "error"), ended("1", "ok")).error, null);
+  assert.match(String(trail(started, ended("1", "error")).error), /recorded outcome error/);
+  assert.match(String(trail(started).error), /recorded outcome missing/);
+
   assert.match(
     String(validateAiSettingsAuditTrail([], { since: now }).error),
     /no local verify entry from this run/,

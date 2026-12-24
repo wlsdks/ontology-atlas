@@ -16,7 +16,7 @@ use super::{
     CodeRoots, MARKS_MAX, RecheckDocument, Vault, committed_text, is_commit_name, without_marks,
 };
 use crate::git::code_sources::CodeSources;
-use crate::git::evidence::folder_history::{FolderHistory, folder_history, repository_around};
+use crate::git::evidence::folder_history::FolderHistory;
 use crate::git::kept_dates::KeptDates;
 use crate::git::repo::read_head;
 use crate::git::runner::run_git;
@@ -124,8 +124,7 @@ pub(super) fn standing(
     rows: Vec<ListedRow>,
 ) -> Result<Option<Standing>, String> {
     let vault = Path::new(vault_path);
-    let around = repository_around(vault)?;
-    let sources = CodeSources::of(vault, &around).sources;
+    let sources = CodeSources::of(vault)?.sources;
     let mut cited = cited_by_document(vault_path)?;
     let parts: Vec<Part> = rows
         .into_iter()
@@ -171,7 +170,7 @@ pub(super) fn standing(
     };
     let mut before = heads();
     for _ in 0..MAX_ATTEMPTS {
-        let history = folder_history(kept, vault, &documents, wanted.clone())?;
+        let history = FolderHistory::read(kept, vault, &documents, wanted.clone())?;
         let after = heads();
         if let Some(history) = history.filter(|_| before == after) {
             return Ok(Some(Standing::of(kept, &history, parts, &after)));

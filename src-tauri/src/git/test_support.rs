@@ -59,7 +59,7 @@ impl Scratch {
 
     /// Until the guard drops, Atlas runs a program that does `first` and is then the real Git.
     #[cfg(unix)]
-    pub(super) fn with_git(&self, first: &str) -> super::stand_in::Guard {
+    pub(super) fn with_git(&self, first: &str) -> crate::test_git::stand_in::Guard {
         let folder = self.work.with_file_name("stand-in-git");
         fs::create_dir_all(&folder).unwrap();
         let real_path = std::env::var("PATH").unwrap();
@@ -67,7 +67,7 @@ impl Scratch {
             &folder.join("git"),
             &format!("{first}\nPATH='{real_path}' exec git \"$@\""),
         );
-        super::stand_in::install(&folder, std::time::Duration::from_secs(60))
+        crate::test_git::stand_in::install(&folder, std::time::Duration::from_secs(60))
     }
 
     /// The locks a `git` that ended without cleaning up left in `.git`.
@@ -133,50 +133,5 @@ impl Scratch {
             vault.to_string_lossy().into_owned(),
             self.git(&["rev-parse", "HEAD"]),
         )
-    }
-}
-
-/// Records `folders` as the code folders connected for the projects of `vault`, as the app's own
-/// record writes them.
-pub(crate) fn connect(vault: &std::path::Path, folders: &[(&str, &std::path::Path)]) {
-    let bindings: Vec<serde_json::Value> = folders
-        .iter()
-        .map(|(project, root)| {
-            serde_json::json!({
-                "projectSlug": project,
-                "sourceId": "made-up",
-                "rootPath": root,
-                "kind": "git",
-                "boundAt": "2026-09-01T00:00:00.000Z",
-            })
-        })
-        .collect();
-    let record = vault.join(project_source::SOURCE_STATE_RELATIVE_PATH);
-    std::fs::create_dir_all(record.parent().unwrap()).unwrap();
-    let text = serde_json::json!({ "contractVersion": 1, "bindings": bindings });
-    std::fs::write(record, text.to_string()).unwrap();
-}
-
-/// The one file that holds a commit of a repository, moved aside for a pipe Git waits on for ever,
-/// as a dead disk or another program could leave it.
-#[cfg(unix)]
-pub(crate) struct PlantedPipe {
-    object: PathBuf,
-    kept: PathBuf,
-}
-
-#[cfg(unix)]
-impl PlantedPipe {
-    pub(crate) fn over(checkout: &std::path::Path, commit: &str) -> Self {
-        let (folder, name) = commit.split_at(2);
-        let object = checkout.join(".git/objects").join(folder).join(name);
-        let kept = object.with_extension("kept");
-        fs::rename(&object, &kept).unwrap();
-        crate::directory_handles::make_fifo(&object);
-        Self { object, kept }
-    }
-
-    pub(crate) fn lift(self) {
-        fs::rename(&self.kept, &self.object).unwrap();
     }
 }

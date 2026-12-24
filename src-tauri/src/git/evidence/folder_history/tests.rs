@@ -20,7 +20,7 @@ pub(super) fn around() -> CodeSource {
 }
 
 fn read(kept: &KeptDates, root: &Path, documents: &[&str], cited: &[&str]) -> FolderHistory {
-    folder_history(
+    FolderHistory::read(
         kept,
         root,
         &strings(documents),
@@ -119,7 +119,7 @@ fn a_folder_in_no_repository_is_an_error_and_one_with_no_commit_dates_nothing() 
     let loose = crate::test_folder::TestFolder::new("folder-history-loose");
     let kept = KeptDates::default();
     assert!(
-        folder_history(
+        FolderHistory::read(
             &kept,
             &loose,
             &strings(&["a.md"]),

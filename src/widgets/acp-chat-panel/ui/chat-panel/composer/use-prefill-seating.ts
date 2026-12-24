@@ -1,5 +1,6 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 
+import { draftWithSeated } from '@/shared/lib/agent-chat/seated-draft';
 import { splitAppRequest } from '../../request-parts';
 import type { DraftStore, SeatedDetail } from '../chat-panel-props';
 import { seatedRequestText } from './outgoing-request';
@@ -29,11 +30,13 @@ export function usePrefillSeating({
   const [seatedDetail, setSeatedDetail] = useState<SeatedDetail | null>(
     () => restoredDraft.detail ? { lead: restoredDraft.lead, detail: restoredDraft.detail, full: restoredDraft.full } : null,
   );
+  const [seatedLead, setSeatedLead] = useState<string | null>(null);
   // Adjusted during render: in an effect, one frame would draw an empty composer.
   if (prefillNonce !== null && prefillText && prefillNonce !== seenPrefillNonce) {
     setSeenPrefillNonce(prefillNonce);
     const parts = splitAppRequest(prefillText);
-    setDraft(parts.lead);
+    setDraft(draftWithSeated(draft, seatedLead, parts.lead));
+    setSeatedLead(parts.lead);
     setSeatedDetail(
       parts.detail ? { lead: parts.lead, detail: parts.detail, full: prefillText } : null,
     );

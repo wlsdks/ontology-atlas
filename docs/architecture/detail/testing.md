@@ -11,7 +11,7 @@ date: 2026-12-21
 **In one minute.** Each layer has one kind of test and each joint has one suite, so a person or an
 agent who adds a part knows which test to write without asking. A port has one fake, named
 `Scripted<Port>`, that lives beside the port. No test reads a real clock or sleeps. The page has
-one typed fake for every operation, fed by examples that Rust generates, so a page test cannot
+one typed fake for every operation, held by the operation's generated type, so a page test cannot
 answer with a shape Rust would never send. Every slice adds a named set of tests, and every new
 check is proven by a planted failure before it is trusted.
 
@@ -98,7 +98,7 @@ test: "[R-TEST-2] joint `turn socket to tool server` names no suite".
 
 **R-TEST-3. Withdrawn: the generated types already refuse a wrong fake when the page's tests compile, so
 a committed example of each output and failure would prove what the compiler proves.** The page has one
-fake, `fakeOperation`, whose reply has the operation's generated type. An operation with no fake answer
+fake, `OperationFakes`, whose answers have the operation's generated type. An operation with no fake answer
 still fails as today: `unstubbed native command: <name>`, now the one message.
 
 **An act's test file also gives three scripted worlds**: before, after, and "the program that

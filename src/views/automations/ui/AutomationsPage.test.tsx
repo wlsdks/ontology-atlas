@@ -30,14 +30,14 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: mocks.push }) };
 });
 
-const ran = (...entries: RoundPassEntry[]) => ({ status: 'read' as const, entries });
+const ran = (...entries: RoundPassEntry[]) => ({ status: 'read' as const, entries, newer: 0, damaged: 0 });
 
 function runner(overrides: Partial<SchedulesRunnerValue> = {}): SchedulesRunnerValue {
   return {
     storeStatus: 'ok',
     state: { v: 1, rounds: [] },
     rounds: [],
-    ledger: { status: 'read', entries: [] },
+    ledger: { status: 'read', entries: [], newer: 0, damaged: 0 },
     running: null,
     agent: 'ready',
     agentLabel: 'Claude',
@@ -61,7 +61,7 @@ function runner(overrides: Partial<SchedulesRunnerValue> = {}): SchedulesRunnerV
 }
 
 function pass(overrides: Partial<RoundPassEntry> = {}): RoundPassEntry {
-  return { v: 1, id: 'p', roundId: 'r', roundName: 'Pages match sources', kind: 'consistency',
+  return { id: 'p', roundId: 'r', roundName: 'Pages match sources', kind: 'consistency',
     startedAt: '2026-09-25T15:08:00Z', endedAt: '2026-09-25T15:08:01Z', outcome: 'held', checked: 2, stale: [],
     written: [], refused: [], called: [], agentTurns: 0, summary: '', trigger: 'clock', ...overrides };
 }
@@ -154,7 +154,6 @@ describe('Automations manager', () => {
       nextDueAt: '2026-09-20T14:00:00.000Z',
     };
     const entry: RoundPassEntry = {
-      v: 1,
       id: 'pass-1',
       roundId: round.id,
       roundName: round.name,
@@ -359,6 +358,19 @@ describe('Automations manager', () => {
     expect(within(history).getByTestId('round-ledger-pass-p-second')).toBeInTheDocument();
   });
 
+  it.each([
+    ['a newer Atlas wrote', { newer: 2, damaged: 0 }, 'automations-history-newer', "2 lines of this folder's run history were written by a newer Atlas"],
+    ['are damaged', { newer: 0, damaged: 1 }, 'automations-history-damaged', "1 line of this folder's run history is damaged or cut short"],
+  ])('says how many lines of the history %s, and never that nothing ran', (_, counts, testId, sentence) => {
+    search = 'kind=documents';
+    const docs: RoundRecord = { id: 'docs', kind: 'consistency', name: 'Pages match sources', enabled: true, onStale: 'mark',
+      cadence: { every: 'hour' }, createdAt: '2026-09-25T00:00:00Z', nextDueAt: '2026-09-26T01:00:00Z' };
+    renderPage(runner({ rounds: [docs], ledger: { status: 'read', entries: [], ...counts } }));
+    expect(within(screen.getByTestId('automations-run-ledger')).getByTestId(testId)).toHaveTextContent(sentence);
+    expect(screen.getByTestId('automation-docs')).toHaveTextContent(en.automations.runsPartlyRead);
+    expect(document.body).not.toHaveTextContent(en.automations.noRuns);
+  });
+
   it('draws the documents run history only once a document pass has run', () => {
     search = 'kind=documents';
     const docs: RoundRecord = { id: 'docs', kind: 'consistency', name: 'Pages match sources', enabled: true, onStale: 'mark',
@@ -378,7 +390,7 @@ describe('Automations manager', () => {
     search = 'kind=documents';
     const round: RoundRecord = { id: 'docs', kind: 'consistency', name: 'Pages match sources', enabled: true, onStale: 'mark',
       cadence: { every: 'hour' }, createdAt: '2026-09-25T00:00:00Z', nextDueAt: '2026-09-26T01:00:00Z' };
-    const failed: RoundPassEntry = { v: 1, id: 'err', roundId: round.id, roundName: round.name, kind: 'consistency',
+    const failed: RoundPassEntry = { id: 'err', roundId: round.id, roundName: round.name, kind: 'consistency',
       startedAt: '2026-09-25T15:08:00Z', endedAt: '2026-09-25T15:08:01Z', outcome: 'failed', checked: 0, stale: [],
       written: [], refused: [], called: [], agentTurns: 0, summary: 'No such file or directory (os error 2)', trigger: 'clock' };
     const view = renderPage(runner({ rounds: [round], ledger: ran(failed) }));
@@ -393,7 +405,7 @@ describe('Automations manager', () => {
     search = 'kind=documents';
     const round: RoundRecord = { id: 'docs', kind: 'consistency', name: 'Pages match sources', enabled: true, onStale: 'redraft',
       cadence: { every: 'hour' }, createdAt: '2026-09-25T00:00:00Z', nextDueAt: '2026-09-26T01:00:00Z' };
-    const putBack: RoundPassEntry = { v: 1, id: 'undo', roundId: round.id, roundName: round.name, kind: 'consistency',
+    const putBack: RoundPassEntry = { id: 'undo', roundId: round.id, roundName: round.name, kind: 'consistency',
       startedAt: '2026-09-25T15:08:00Z', endedAt: '2026-09-25T15:09:00Z', outcome: 'failed', checked: 3, stale: [],
       written: [], refused: [], called: [], agentTurns: 1, summary: '', trigger: 'clock', leftAsIs: ['wiki/notes.md'],
       undone: [
@@ -461,7 +473,7 @@ describe('Automations manager', () => {
   it('gives a review that had no agent the way to the Agents screen it names', () => {
     const round: RoundRecord = { id: 'review', kind: 'ontology', name: 'Ontology refinement', enabled: true,
       cadence: { every: '6h' }, createdAt: '2026-09-25T00:00:00Z', nextDueAt: '2026-09-26T06:00:00Z' };
-    const entry: RoundPassEntry = { v: 1, id: 'no-agent', roundId: round.id, roundName: round.name, kind: 'ontology',
+    const entry: RoundPassEntry = { id: 'no-agent', roundId: round.id, roundName: round.name, kind: 'ontology',
       startedAt: '2026-09-25T10:00:00Z', endedAt: '2026-09-25T10:00:00Z', outcome: 'failed', checked: 0, stale: [],
       written: [], refused: [], called: [], agentTurns: 0, summary: '', trigger: 'manual', note: 'no-agent' };
     renderPage(runner({ rounds: [round], ledger: ran(entry) }));
@@ -497,7 +509,7 @@ describe('Automations manager', () => {
   it('lists every run of the lane newest first under its schedule name, a page at a time', () => {
     const round: RoundRecord = { id: 'history', kind: 'ontology', name: 'History', enabled: true,
       cadence: { every: '6h' }, createdAt: '2026-09-20T08:00:00Z', nextDueAt: '2026-09-21T14:00:00Z' };
-    const entry: RoundPassEntry = { v: 1, id: 'run-0', roundId: round.id, roundName: round.name,
+    const entry: RoundPassEntry = { id: 'run-0', roundId: round.id, roundName: round.name,
       kind: 'ontology', startedAt: '2026-09-20T08:00:00Z', endedAt: '2026-09-20T08:01:00Z',
       outcome: 'reviewed', checked: 0, stale: [], written: [], refused: [], called: [], agentTurns: 1,
       summary: 'Finding 0', trigger: 'clock' };
@@ -514,7 +526,7 @@ describe('Automations manager', () => {
   });
 
   it('keeps the runs of the last schedule on screen after it is removed', () => {
-    const entry: RoundPassEntry = { v: 1, id: 'run-0', roundId: 'gone', roundName: 'Removed since',
+    const entry: RoundPassEntry = { id: 'run-0', roundId: 'gone', roundName: 'Removed since',
       kind: 'ontology', startedAt: '2026-09-20T08:00:00Z', endedAt: '2026-09-20T08:01:00Z',
       outcome: 'reviewed', checked: 0, stale: [], written: [], refused: [], called: [], agentTurns: 1,
       summary: 'Finding 0', trigger: 'clock' };
@@ -527,7 +539,7 @@ describe('Automations manager', () => {
     search = 'kind=documents';
     const round: RoundRecord = { id: 'docs', kind: 'consistency', name: 'Pages match sources', enabled: true, onStale: 'redraft',
       cadence: { every: 'hour' }, createdAt: '2026-09-25T00:00:00Z', nextDueAt: '2026-09-26T01:00:00Z' };
-    const entry: RoundPassEntry = { v: 1, id: 'no-agent', roundId: round.id, roundName: round.name, kind: 'consistency',
+    const entry: RoundPassEntry = { id: 'no-agent', roundId: round.id, roundName: round.name, kind: 'consistency',
       startedAt: '2026-09-25T15:08:00Z', endedAt: '2026-09-25T15:08:01Z', outcome: 'stale', checked: 4, stale: ['wiki/budget'],
       written: [], refused: [], called: [], agentTurns: 0, summary: '', trigger: 'manual', note: 'no-agent' };
     renderPage(runner({ rounds: [round], ledger: ran(entry) }));
@@ -609,7 +621,7 @@ describe('Automations manager', () => {
   it('leads a review that never ran with the reason, and never with a sentence claiming it finished', () => {
     const round: RoundRecord = { id: 'review', kind: 'ontology', name: 'Ontology refinement', enabled: true,
       cadence: { every: '6h' }, createdAt: '2026-09-25T00:00:00Z', nextDueAt: '2026-09-26T06:00:00Z' };
-    const base: RoundPassEntry = { v: 1, id: 'stopped', roundId: round.id, roundName: round.name, kind: 'ontology',
+    const base: RoundPassEntry = { id: 'stopped', roundId: round.id, roundName: round.name, kind: 'ontology',
       startedAt: '2026-09-25T10:00:00Z', endedAt: '2026-09-25T10:00:30Z', outcome: 'failed', checked: 0, stale: [],
       written: [], refused: [], called: [], agentTurns: 1, summary: '', trigger: 'manual', note: 'stopped' };
     const ledger: RoundPassEntry[] = [

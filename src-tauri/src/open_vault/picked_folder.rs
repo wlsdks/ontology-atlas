@@ -9,8 +9,8 @@ use folder_answers::project_outline::{self, OutlineOf, ProjectOutline};
 use serde::Serialize;
 
 use super::pool::{Pool, run_on};
+use crate::vault::opened_project::opened_project;
 use crate::vault::scope::{canonical_root, canonical_source_root};
-use crate::vault_agent_tools::opened_project;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]

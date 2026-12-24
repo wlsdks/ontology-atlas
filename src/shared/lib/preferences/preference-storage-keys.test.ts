@@ -2,15 +2,12 @@ import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
-  readAgentAttention,
   useAgentActivityStatusEnabled,
   useAgentNotificationsEnabled,
   useMutedAgentNotificationKinds,
   writeAgentActivityStatus,
-  writeAgentAttention,
   writeAgentNotificationsEnabled,
   writeMutedAgentNotificationKinds,
-  type AgentAttentionSetting,
 } from "./agent-activity-preferences";
 import {
   useCanvasBackground,
@@ -78,20 +75,6 @@ const readHook =
     renderHook(use).result.current;
 
 const readMutedKinds = () => [...renderHook(() => useMutedAgentNotificationKinds()).result.current];
-
-const agentAttentionPreference = (
-  setting: AgentAttentionSetting,
-  key: string,
-): StoredPreference => ({
-  name: `agent attention ${setting}`,
-  key,
-  defaultValue: true,
-  savedRaw: "off",
-  savedValue: false,
-  read: () => readAgentAttention(setting),
-  write: () => writeAgentAttention(setting, false),
-  writtenRaw: "off",
-});
 
 const storedPreferences: StoredPreference[] = [
   {
@@ -254,11 +237,6 @@ const storedPreferences: StoredPreference[] = [
     write: () => writeMutedAgentNotificationKinds(new Set(["write", "edit"])),
     writtenRaw: '["edit","write"]',
   },
-  agentAttentionPreference("waiting", "atlas.agentAttention.waiting"),
-  agentAttentionPreference("finished", "atlas.agentAttention.finished"),
-  agentAttentionPreference("failed", "atlas.agentAttention.failed"),
-  agentAttentionPreference("systemNotification", "atlas.agentAttention.systemNotification"),
-  agentAttentionPreference("dock", "atlas.agentAttention.dock"),
   {
     name: "footprint",
     key: "ontology-atlas:footprint:v1",

@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { ChangedThisConversation, UndoUnavailableNotice } from '@/features/agent-undo';
 import type { FirstWordsChip } from '@/features/vault-agent';
 import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
-import { LLM_AUDIT_LOG_RELATIVE_PATH } from '@/shared/lib/llm-connection/llm-audit-log';
+import { SENT_LOG_RELATIVE_PATH } from '@/shared/lib/llm-connection/sent-log';
 import { Button } from '@/shared/ui';
 
 import { approvalOutcome } from '../model/approval-outcome';
@@ -87,7 +87,7 @@ export function AgentStageBody({
           <AgentScopeSheet
             provider={stage.provider === 'local' ? t('provider.local') : destination.name}
             host={destination.host}
-            auditPath={LLM_AUDIT_LOG_RELATIVE_PATH}
+            auditPath={SENT_LOG_RELATIVE_PATH}
             labels={{
               title: t('scope.title'),
               body: ({ provider: name, host }) => t('scope.body', { provider: name, host }),

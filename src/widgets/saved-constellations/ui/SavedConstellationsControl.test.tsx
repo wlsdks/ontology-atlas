@@ -253,7 +253,7 @@ describe('SavedConstellationsControl conflict recovery', () => {
     mocks.reload.mockReset();
     mocks.remove.mockReset();
     mocks.constellations = [saved('이전 이름', '이전 목적', [item(UID_A, '첫 번째', 0)])];
-    mocks.save.mockRejectedValueOnce(new LibraryCollectionsConflictError('{}'));
+    mocks.save.mockRejectedValueOnce(new LibraryCollectionsConflictError());
   });
 
   it('keeps the draft, reviews the latest set, and applies only after the explicit action', async () => {
@@ -289,7 +289,7 @@ describe('SavedConstellationsControl conflict recovery', () => {
 
   it('refuses apply after a failed reload and never resurrects a deleted saved ID', async () => {
     mocks.reload
-      .mockResolvedValueOnce({ status: 'corrupt', error: 'broken latest bytes' })
+      .mockResolvedValueOnce({ status: 'damaged', error: 'broken latest bytes' })
       .mockResolvedValueOnce({ status: 'ready', constellations: [] });
     mocks.save.mockResolvedValueOnce('99999999-9999-4999-8999-999999999999');
     renderControl();

@@ -14,18 +14,17 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 use std::io::Write;
+use std::sync::Arc;
 use tauri::{Manager, RunEvent};
 #[cfg(test)]
 use test_git_settings as _;
 
 mod acp;
-mod agent_attention;
 mod agent_files;
 mod agent_setup;
 mod agent_undo;
 mod analysis_archive;
 mod app_shell;
-mod audit_read;
 mod automations;
 mod blocking;
 mod child_process;
@@ -36,6 +35,7 @@ mod confined_files;
 mod connectors;
 #[cfg(unix)]
 mod directory_handles;
+mod features;
 mod git;
 mod gray_area;
 mod harness_conflicts;
@@ -62,6 +62,8 @@ mod system_calls;
 mod terminal_profiles;
 #[cfg(test)]
 mod test_folder;
+#[cfg(test)]
+mod test_git;
 #[cfg(all(test, unix))]
 mod test_program;
 mod transports;
@@ -95,7 +97,7 @@ use app_shell::window::{
     fit_main_window_to_display, read_saved_window_state, schedule_show_main_window,
     show_main_window,
 };
-pub(crate) use project_source::{run_source_git, source_digest};
+pub(crate) use project_source::run_source_git;
 use vault::location::default_vault_parent_dir;
 pub(crate) use vault::scope::{
     canonical_root, canonical_source_root, resolve_existing_inside, vault_root_rejection,
@@ -118,6 +120,7 @@ fn register_operations<R: tauri::Runtime>(
 ) {
     work_status::operations::register(catalogue, &work_status::running::Running::of(app));
     vault::operations::register(catalogue, &vault::reads::Reads);
+    features::register(app, catalogue);
 }
 
 fn operations_before<R: tauri::Runtime>(
@@ -174,12 +177,12 @@ fn dmabuf_renderer_needs_disabling(
 }
 
 pub fn embed_worker_requested(args: &[std::ffi::OsString]) -> bool {
-    llm::embed::builtin::worker::requested(args)
+    llm::meaning::is_embed_worker(args)
 }
 
 /// Serves the built-in model on stdin and stdout; returns the exit code.
 pub fn run_embed_worker() -> i32 {
-    llm::embed::builtin::worker::run()
+    llm::meaning::run_embed_worker()
 }
 
 #[expect(
@@ -189,7 +192,7 @@ pub fn run_embed_worker() -> i32 {
 pub fn run() {
     #[cfg(target_os = "macos")]
     raise_open_file_limit();
-    install_panic_logger();
+    install_panic_logger(open_vault::layout::withholds_message);
     // Malloc read it as the process started, and git, hooks, npm and agents must not run under it.
     system_calls::environment::remove_before_any_thread(MALLOC_LARGE_CACHE_ENV);
     if let Some(path) = std::env::var_os("PATH") {
@@ -207,7 +210,7 @@ pub fn run() {
         system_calls::environment::set_before_any_thread(WEBKIT_DMABUF_ENV, "1");
     }
     // Before the updater plugin's first check, which builds a client of its own.
-    llm::http::install_tls_provider();
+    llm::install_tls_provider();
     let verify_webview = std::env::var_os(WEBVIEW_VERIFY_ENV).is_some();
     let mut context = tauri::generate_context!();
     let isolated_window_count =
@@ -229,8 +232,6 @@ pub fn run() {
         }));
         // Right after single-instance, so a second link press routes the existing window.
         builder = builder.plugin(tauri_plugin_deep_link::init());
-        // Reached from Rust only; registered without its page script (`agent_attention.rs`).
-        builder = builder.plugin(agent_attention::notification_plugin());
     }
 
     // Read-only diagnostic, independent of the verifier.
@@ -292,7 +293,13 @@ pub fn run() {
         )
         .plugin(tauri_plugin_process::init())
         .plugin(app_shell::own_pages::plugin())
-        .manage(VaultWatcherState::default())
+        .manage(VaultWatcherState::telling(|app, root, batch| {
+            app.state::<open_vault::session::HeldFolders>()
+                .folder_changed(root, batch);
+        }))
+        .manage(vault::index::ImproveHistory {
+            forget: harness_improve::runtime::forget,
+        })
         .manage(app_shell::deep_link::WaitingInstallLink::default())
         .manage(app_shell::quit::QuitQuestion::default())
         .manage(AcpInstallProgressState::default())
@@ -302,11 +309,15 @@ pub fn run() {
         .manage(open_vault::OpenVaults::default())
         .manage(open_vault::session::HeldFolders::default())
         .manage(open_vault::parts_in_flight::PagesTaking::default())
-        .manage(git::kept_dates::KeptDates::default())
+        .manage(git::KeptDates::default())
         .manage(source_search::SourceSearches::default())
         .manage(open_vault::search::desk::QuestionDesks::default())
         .manage(workarounds::count::CountCache::default())
         .manage(workarounds::fix_worktree::FixStarts::default())
+        .manage(workarounds::fix_worktree::FixConversations {
+            end_all: |app, fix_id| app.state::<AcpSessions>().end_fix(fix_id),
+        })
+        .manage::<llm::InstalledFolderSide>(Arc::new(vault_agent_tools::AgentFolder::installed()))
         .manage(workarounds::fix_check::FixVerdicts::default())
         // A reload never runs the stage's cleanup, so arming would outlive the drop area.
         .on_page_load(|webview, payload| {
@@ -318,7 +329,8 @@ pub fn run() {
                 agent_undo::end_open_turns();
                 // A reload forgets its conversations: its requests and agent turns end, and
                 // their tool children go with them.
-                llm::agent_turn::command::end_window(Some(webview.label()));
+                llm::end_requests_of(Some(webview.label()));
+                vault_agent_tools::close_window(Some(webview.label()));
                 // Its coding agents lose their screen: one waiting on an answer or idle ends.
                 acp::session::page_gone(
                     webview.app_handle(),
@@ -343,22 +355,32 @@ pub fn run() {
             // Read the grants before any command can run: choose where they persist, and re-grant
             // the app's own vault container plus every vault and code folder a prior launch recorded.
             let app_data = app.path().app_data_dir().ok();
-            vault::grants::initialize(app_data.as_deref().map(|store| {
-                vault::grants::GrantRecords {
-                    vaults: store.join("granted-vault-roots.json"),
-                    sources: store.join("granted-source-roots.json"),
-                    app_vault_container: crate::home::home_folder()
-                        .map(|home| default_vault_parent_dir(&home)),
-                }
-            }));
+            vault::grants::initialize(
+                app_data
+                    .as_deref()
+                    .map(|store| vault::grants::GrantRecords {
+                        vaults: store.join("granted-vault-roots.json"),
+                        sources: store.join("granted-source-roots.json"),
+                        app_vault_container: crate::home::home_folder()
+                            .map(|home| default_vault_parent_dir(&home)),
+                    }),
+                |folder| git::find_repo_root(folder).ok().flatten(),
+            );
             if let Some(store) = app_data {
                 vault::last_place::initialize(store.join("last-places.json"));
-                agent_undo::initialize(store.join("agent-undo"));
+                vault::undo_store::initialize(store.join("agent-undo"));
+                // What this launch grants without the list.
+                let mut spared = webview_verify::launch_folders();
+                spared.extend(
+                    crate::home::home_folder()
+                        .map(|home| vault::grants::place_of(&default_vault_parent_dir(&home))),
+                );
                 if let Some(home) = crate::home::home_folder() {
                     acp::launch::npx_cache::place::load(&store, &home);
                 }
                 let app_data = store.clone();
                 std::thread::spawn(move || {
+                    vault::undo_store::finish_removals(&spared);
                     acp::install::setup::commands::delete_replaced_node(&app_data);
                 });
                 harness_improve::runtime::commands::install(app.handle(), store);
@@ -431,7 +453,10 @@ pub fn run() {
             if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL)
                 && std::env::var_os(WEBVIEW_VERIFY_ENV).is_some()
             {
-                webview_verify::spawn_webview_verify(&window);
+                webview_verify::spawn_webview_verify(
+                    &window,
+                    vault::grants::grant_launch_vault_root,
+                );
             }
 
             Ok(())
@@ -528,14 +553,14 @@ pub fn run() {
             source_search::close_source_search,
             source_text::read_source_units,
             source_text::read_source_passage,
-            vault::recorded_unknowns::recorded_unknowns,
-            vault::recorded_unknowns::recorded_unknown_counts,
-            vault::recorded_unknowns::recorded_unknowns_in_texts,
-            vault::for_you::for_you_rows,
-            vault::for_you::for_you_row_count,
-            vault::document_answers::document_answers,
-            vault::map_analysis_record::read_map_analysis_record,
-            vault::map_analysis_record::widest_mapped_share,
+            open_vault::recorded_unknowns::recorded_unknowns,
+            open_vault::recorded_unknowns::recorded_unknown_counts,
+            open_vault::recorded_unknowns::recorded_unknowns_in_texts,
+            open_vault::for_you::for_you_rows,
+            open_vault::for_you::for_you_row_count,
+            open_vault::document_answers::document_answers,
+            open_vault::map_analysis_record::read_map_analysis_record,
+            open_vault::map_analysis_record::widest_mapped_share,
             organization::organization_overview,
             organization::organization_meeting_brief,
             organization::organization_chart,
@@ -566,11 +591,6 @@ pub fn run() {
             organization::hand::organization_add_reading,
             organization::hand::organization_set_target,
             organization::hand::organization_undo_hand_write,
-            audit_read::audit_read_prepare,
-            audit_read::audit_read_begin,
-            audit_read::audit_read_pull,
-            audit_read::audit_read_finish,
-            audit_read::audit_read_cancel,
             vault::write::write_vault_text_file,
             vault_agent_tools::vault_agent_apply_held,
             vault_agent_tools::vault_agent_tools_close,
@@ -580,23 +600,21 @@ pub fn run() {
             agent_undo::agent_undo_end_turn,
             agent_undo::agent_undo_changes,
             agent_undo::agent_undo_undo,
-            vault::library_collections::read_library_collections,
             vault::library_collections::write_library_collections,
             vault::create::create_vault_text_file,
-            vault::edit::vault_edit_frontmatter,
-            vault::edit::vault_edit_body,
-            vault::edit::vault_edit_new_file,
-            vault::edit::vault_edit_rename,
-            vault::edit::vault_edit_slug,
-            vault::edit::vault_edit_check_text,
-            vault::edit::vault_edit_text,
-            vault::edit::vault_edit_moved_text,
-            vault::edit::vault_edit_description,
-            vault::edit::vault_edit_evidence_mark,
-            vault::edit::vault_edit_patch_preview,
+            open_vault::edit::vault_edit_frontmatter,
+            open_vault::edit::vault_edit_body,
+            open_vault::edit::vault_edit_new_file,
+            open_vault::edit::vault_edit_rename,
+            open_vault::edit::vault_edit_slug,
+            open_vault::edit::vault_edit_check_text,
+            open_vault::edit::vault_edit_text,
+            open_vault::edit::vault_edit_moved_text,
+            open_vault::edit::vault_edit_description,
+            open_vault::edit::vault_edit_evidence_mark,
+            open_vault::edit::vault_edit_patch_preview,
             vault::note_texts::read_note_texts,
             analysis_archive::append_analysis_record,
-            analysis_archive::read_analysis_record_text,
             meaning_transition_archive::observe_meaning_transition_root,
             meaning_transition_archive::append::append_meaning_transition_bundle,
             meaning_transition_archive::read::read_meaning_transition_record_text,
@@ -628,7 +646,7 @@ pub fn run() {
             library::reveal::reveal_sources_folder,
             library::dropped::arm_source_drop,
             vault::watch::start_vault_watch,
-            vault::history_stamp::vault_history_stamp,
+            open_vault::history_stamp::vault_history_stamp,
             open_vault::listed_folder::read_listed_folder,
             open_vault::picked_folder::read_picked_folder,
             open_vault::picked_folder::read_project_outline,
@@ -661,82 +679,82 @@ pub fn run() {
             jev::jev_secret_status,
             jev::jev_secret_clear,
             jev::jev_judge,
-            llm::verify::secret_verify,
-            llm::verify::source_model_verify,
-            llm::chat::source::source_model_capacity,
-            llm::chat::source::source_briefing_chat,
-            llm::agent_turn::command::agent_turn,
-            llm::agent_turn::command::agent_turn_gate,
-            llm::agent_turn::compile::command::compile_turn,
-            llm::requests::llm_chat_prepare,
-            llm::requests::llm_chat_cancel,
-            git::status::git_status,
-            git::enclosing::git_enclosing_repository,
-            git::enclosing::git_init_project,
-            git::setup::git_probe,
-            git::setup::git_init,
-            git::remote::git_set_remote,
-            git::snapshot::git_push_only,
-            git::commits::git_history,
-            git::briefing::git_change_briefing,
-            git::briefing::git_change_briefing_patch,
-            git::briefing::git_source_briefing,
-            git::briefing::git_source_briefing_patch,
-            git::briefing::git_change_release_span,
-            git::briefing::git_source_release_span,
-            git::releases::git_change_releases,
-            git::releases::git_source_releases,
-            git::releases::git_change_release_walk,
-            git::releases::git_source_release_walk,
-            git::briefing::prs::git_briefing_repositories,
-            git::briefing::prs::inventory::git_briefing_public_repositories,
-            git::briefing::prs::inventory::git_briefing_public_inventory,
-            git::briefing::prs::git_briefing_pull_descriptions,
-            git::briefing::prs::cache::git_briefing_saved_pull_descriptions,
-            git::briefing::prs::cache::git_briefing_clear_saved_pulls,
-            git::summary_freshness::summary_freshness,
-            git::recheck::git_recheck_state,
-            git::recheck::git_recheck_diffs,
-            git::recheck::git_recheck_marks_hold,
-            git::recheck::git_uncommitted_paths,
-            git::recheck::git_recheck_commit,
-            git::recheck::git_recheck_recover,
-            git::recheck::git_recheck_undo,
-            git::recheck::causes::git_recheck_causes,
-            git::commits::git_diff,
-            git::commits::git_commit_diff,
-            git::passages::git_passages,
-            git::repository_changes::git_repository_changes,
-            git::repository_changes::git_file_lines,
-            git::repository_changes::git_changed_file_count,
-            git::repository_commit::git_commit_chosen,
-            git::repository_commit::git_commit_stop,
-            app_shell::open_in_editor::git_open_in_editor,
-            git::held_text::git_held_texts,
-            git::held_text::git_held_text,
-            git::held_text::git_put_back,
-            git::discard::git_discard_ask,
-            git::discard::git_discard,
-            git::discard::git_show_trashed,
-            git::merge_stop::git_stopped,
-            git::merge_stop::git_conflict_lines,
-            git::merge_stop::git_conflict_image,
-            git::merge_stop::git_conflict_settle,
-            git::merge_stop::git_merge_finish,
-            git::merge_stop::git_merge_abort_ask,
-            git::merge_stop::git_merge_abort,
-            git::incoming::git_incoming,
-            git::identity::git_identity,
-            git::identity::git_identity_set,
-            git::identity::git_identity_undo,
-            git::repository_history::git_repository_history,
-            git::repository_history::opened::git_repository_commit,
-            git::remote::git_pull,
-            git::remote::git_fetch,
-            git::document::git_restore_file,
-            git::document::git_document_diff,
-            git::document::version_text::git_text_at,
-            git::document::version_text::git_text_before,
+            llm::commands::secret_verify,
+            llm::commands::source_model_verify,
+            llm::commands::source_model_capacity,
+            git::commands::source_briefing_chat,
+            llm::commands::agent_turn,
+            llm::commands::agent_turn_gate,
+            llm::commands::compile_turn,
+            llm::commands::llm_chat_prepare,
+            llm::commands::llm_chat_cancel,
+            git::commands::git_status,
+            git::commands::git_enclosing_repository,
+            git::commands::git_init_project,
+            git::commands::git_probe,
+            git::commands::git_init,
+            git::commands::git_set_remote,
+            git::commands::git_push_only,
+            git::commands::git_history,
+            git::commands::git_change_briefing,
+            git::commands::git_change_briefing_patch,
+            git::commands::git_source_briefing,
+            git::commands::git_source_briefing_patch,
+            git::commands::git_change_release_span,
+            git::commands::git_source_release_span,
+            git::commands::git_change_releases,
+            git::commands::git_source_releases,
+            git::commands::git_change_release_walk,
+            git::commands::git_source_release_walk,
+            git::commands::git_briefing_repositories,
+            git::commands::git_briefing_public_repositories,
+            git::commands::git_briefing_public_inventory,
+            git::commands::git_briefing_pull_descriptions,
+            git::commands::git_briefing_saved_pull_descriptions,
+            git::commands::git_briefing_clear_saved_pulls,
+            git::commands::summary_freshness,
+            git::commands::git_recheck_state,
+            git::commands::git_recheck_diffs,
+            git::commands::git_recheck_marks_hold,
+            git::commands::git_uncommitted_paths,
+            git::commands::git_recheck_commit,
+            git::commands::git_recheck_recover,
+            git::commands::git_recheck_undo,
+            git::commands::git_recheck_causes,
+            git::commands::git_diff,
+            git::commands::git_commit_diff,
+            git::commands::git_passages,
+            git::commands::git_repository_changes,
+            git::commands::git_file_lines,
+            git::commands::git_changed_file_count,
+            git::commands::git_commit_chosen,
+            git::commands::git_commit_stop,
+            git::commands::git_open_in_editor,
+            git::commands::git_held_texts,
+            git::commands::git_held_text,
+            git::commands::git_put_back,
+            git::commands::git_discard_ask,
+            git::commands::git_discard,
+            git::commands::git_show_trashed,
+            git::commands::git_stopped,
+            git::commands::git_conflict_lines,
+            git::commands::git_conflict_image,
+            git::commands::git_conflict_settle,
+            git::commands::git_merge_finish,
+            git::commands::git_merge_abort_ask,
+            git::commands::git_merge_abort,
+            git::commands::git_incoming,
+            git::commands::git_identity,
+            git::commands::git_identity_set,
+            git::commands::git_identity_undo,
+            git::commands::git_repository_history,
+            git::commands::git_repository_commit,
+            git::commands::git_pull,
+            git::commands::git_fetch,
+            git::commands::git_restore_file,
+            git::commands::git_document_diff,
+            git::commands::git_text_at,
+            git::commands::git_text_before,
             agent_setup::mcp_bundled_server,
             connectors::discover_mcp_connectors,
             connectors::runtimes::resolve_connector_runtimes,
@@ -755,10 +773,6 @@ pub fn run() {
             work_status::cleanup::work_status_cleanup_run,
             work_status::cleanup::work_status_cleanup_put_back,
             work_status::cleanup::work_status_cleanup_close,
-            agent_attention::attention_readiness,
-            agent_attention::attention_notify,
-            agent_attention::attention_request,
-            agent_attention::attention_window_focused,
         ]))
         .build(context)
         .expect("error while building ontology-atlas desktop app");
@@ -770,8 +784,8 @@ pub fn run() {
     }
     app.run(|app_handle, event| {
         let unfinished = shut_down(shutdown_for(&event), || {
-            llm::agent_turn::command::end_window(None);
-            audit_read::cancel_owner(None);
+            llm::end_requests_of(None);
+            vault_agent_tools::close_window(None);
             vault::vectors::stop_all_on_exit();
             automations::map_check::stop_all_on_exit();
             terminate_all_acp_sessions(app_handle);
@@ -864,8 +878,8 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             event: tauri::WindowEvent::Destroyed,
             ..
         } => {
-            llm::agent_turn::command::end_window(Some(&label));
-            audit_read::cancel_owner(Some(&label));
+            llm::end_requests_of(Some(&label));
+            vault_agent_tools::close_window(Some(&label));
             app_handle
                 .state::<open_vault::session::HeldFolders>()
                 .forget_window(&label);
@@ -884,7 +898,7 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
         RunEvent::WindowEvent {
             event: tauri::WindowEvent::DragDrop(drop),
             ..
-        } => app_shell::answer_drag_drop(app_handle, &drop),
+        } => library::dropped::answer_drag_drop(app_handle, &drop),
         _ => {}
     }
 }
@@ -1036,24 +1050,48 @@ mod graphics_tests {
 
 #[cfg(test)]
 mod startup_tests {
+    /// The code above the tests, without its spaces.
+    fn shipped_code() -> String {
+        let (code, _) = include_str!("lib.rs")
+            .split_once("mod log_tests {")
+            .expect("the tests follow the code they pin");
+        code.split_whitespace().collect()
+    }
+
     /// `run` needs a live event loop, so its first step is pinned in the code above the tests:
     /// the open-file limit rises before any file or FSEvents stream opens. `open_file_limit`'s
     /// own test proves what the raise does.
     #[test]
     fn the_app_raises_the_open_file_limit_before_anything_else() {
-        let file = include_str!("lib.rs");
-        let (code, _) = file
-            .split_once("mod log_tests {")
-            .expect("the tests follow the code they pin");
-        let code: String = code.split_whitespace().collect();
         let first = [
             "pubfnrun(){",
             "#[cfg(target_os=\"macos\")]",
             "raise_open_file_limit();",
         ];
         assert!(
-            code.contains(&first.concat()),
+            shipped_code().contains(&first.concat()),
             "`run` no longer raises the open-file limit first"
         );
+    }
+
+    /// A hook wired to nothing still compiles and fails no other test, while a history is kept
+    /// after it was forgotten or an agent writes on in a discarded fix.
+    #[test]
+    fn each_hook_the_root_passes_down_is_wired_to_the_function_that_does_it() {
+        let code = shipped_code();
+        let hooks = [
+            "VaultWatcherState::telling(|app,root,batch|{\
+             app.state::<open_vault::session::HeldFolders>().folder_changed(root,batch);}))",
+            "vault::index::ImproveHistory{forget:harness_improve::runtime::forget,})",
+            "workarounds::fix_worktree::FixConversations{\
+             end_all:|app,fix_id|app.state::<AcpSessions>().end_fix(fix_id),})",
+            "|folder|git::find_repo_root(folder).ok().flatten(),);",
+            "letmutspared=webview_verify::launch_folders();spared.extend(\
+             crate::home::home_folder().map(|home|\
+             vault::grants::place_of(&default_vault_parent_dir(&home))),);",
+            "vault::undo_store::finish_removals(&spared);",
+        ];
+        let unwired: Vec<_> = hooks.iter().filter(|hook| !code.contains(**hook)).collect();
+        assert!(unwired.is_empty(), "wired to something else: {unwired:#?}");
     }
 }

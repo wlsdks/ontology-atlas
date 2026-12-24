@@ -1,10 +1,10 @@
 import type { useTranslations } from 'use-intl';
-import type { LlmAuditEntry } from '@/shared/lib/llm-connection/llm-audit-log';
+import type { SentEnded, SentPurpose, SentWhat } from '@/shared/contract/vault';
 
 type AuditTranslate = ReturnType<typeof useTranslations<'agents.models'>>;
 
-export function auditPurposeLabel(entry: LlmAuditEntry, t: AuditTranslate): string {
-  switch (entry.purpose) {
+export function auditPurposeLabel(purpose: SentPurpose, t: AuditTranslate): string {
+  switch (purpose) {
     case 'verify':
       return t('auditPurposeVerify');
     case 'judgment':
@@ -15,34 +15,50 @@ export function auditPurposeLabel(entry: LlmAuditEntry, t: AuditTranslate): stri
       return t('auditPurposeEmbedQuery');
     case 'model-download':
       return t('auditPurposeModelDownload');
-    default:
+    case 'ask':
       return t('auditPurposeAsk');
+    case 'unknown':
+      return t('auditPurposeUnknown');
   }
 }
 
-export function auditScopeLabel(entry: LlmAuditEntry, t: AuditTranslate): string {
-  if (entry.embed) {
-    const closed = entry.embed.phase === 'close';
-    return t('auditScopePassages', {
-      passages: closed ? entry.embed.passagesSent : entry.embed.passagesPlanned,
-      chars: closed ? entry.embed.charsSent : entry.embed.charsPlanned,
-    });
+export function auditScopeLabel(what: SentWhat, t: AuditTranslate): string {
+  switch (what.kind) {
+    case 'passages':
+      return t('auditScopePassages', { passages: what.passages, chars: what.chars });
+    case 'download':
+      return t('auditScopeDownload', { model: what.model });
+    case 'question':
+      return t('auditScopeQuestion', { chars: what.chars });
+    case 'pasted':
+      return t('auditScopePasted', { chars: what.chars });
+    case 'vault':
+      return t('auditScope', { chars: what.chars });
+    case 'unknown':
+      return t('auditScopeUnknown');
   }
-  if (entry.download || entry.purpose === 'model-download') {
-    return t('auditScopeDownload', { model: entry.model ?? '' });
-  }
-  if (entry.purpose === 'embed-query') {
-    return t('auditScopeQuestion', { chars: entry.scope.promptChars });
-  }
-  // Jev reads no file: what left is what the person pasted.
-  if (entry.purpose === 'judgment') return t('auditScopePasted', { chars: entry.scope.promptChars });
-  return t('auditScope', { chars: entry.scope.vaultChars });
 }
 
-/** A log entry's time — `MM.DD HH:mm` in the local timezone. If the value is odd, the raw string is shown. */
+export function auditEndLabel(ended: SentEnded, t: AuditTranslate): string {
+  switch (ended) {
+    case 'ok':
+      return t('auditOutcomeOk');
+    case 'denied':
+      return t('auditOutcomeDenied');
+    case 'error':
+      return t('auditOutcomeError');
+    case 'not-sent':
+      return t('auditOutcomeNotSent');
+    case 'open':
+      return t('auditOutcomeOpen');
+    case 'unknown':
+      return t('auditOutcomeUnknown');
+  }
+}
+
+/** When a request left: `MM.DD HH:mm` in the local timezone. */
 export function formatAuditTime(at: string): string {
   const date = new Date(at);
-  if (Number.isNaN(date.getTime())) return at;
   const pad = (value: number) => String(value).padStart(2, '0');
   return `${pad(date.getMonth() + 1)}.${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }

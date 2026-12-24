@@ -7,7 +7,7 @@ import type { useTopologyPreferences } from "../use-topology-preferences";
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
 
 import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
-import { useOpenWhereWaiting } from "@/features/agent-attention";
+import { useOpenWhereWaiting } from "@/shared/lib/agent-chat/open-where-waiting";
 import { buildBusinessFlowRequest, nodeIntent, screenIntentFor, sentenceForIntent, type FirstWordsLabels, type MovedEvidence, type ScreenContextSnapshot } from "@/features/vault-agent";
 import { buildFromCodePrompt, isBuildFromCodePrompt } from "@/features/first-run-starter";
 import { firstMapSource } from "@/shared/lib/vault-folder/project-vault-dir";
@@ -253,6 +253,11 @@ export function useTopologyAgentOrchestration({
     openVaultAgent();
   }, [selectedOntologyNode, vaultConceptGapsRef, setVaultAgentPrefill, firstWordsLabels, openVaultAgent]);
 
+  const askAgentAboutMissingName = useCallback((name: string) => {
+    setVaultAgentPrefill({ text: tAgent("firstWords.notOnMap", { query: name }), nonce: Date.now() });
+    openVaultAgent();
+  }, [setVaultAgentPrefill, tAgent, openVaultAgent]);
+
   const BUSINESS_FLOW_PREFILL_NONCE = 0;
   const businessFlowRequest = useMemo(
     () => buildBusinessFlowRequest({ request: businessFlowRequestText }),
@@ -444,7 +449,7 @@ export function useTopologyAgentOrchestration({
   }, [agentDockDefaultOpen, agentDockTouchedRef, openVaultAgent]);
   return {
     closeVaultAgent, agentDockOpen, runtimeChatOpen, openVaultAgent, handleIndexTabExpandFromAgent,
-    analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent, askAgentAboutSelectedNode, keyChatOpen,
+    analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent, askAgentAboutSelectedNode, askAgentAboutMissingName, keyChatOpen,
     vaultAgentScreenContext, askPrefill, businessFlowRequest,
     conversationReturnedOnItsOwn, conversationPutAway, openCodingAgent, chooseAnswerer, answererFocus,
     directAnswerers, codingAgentAnswerers, directProvider, localEndpoint: directConnections.localEndpoint

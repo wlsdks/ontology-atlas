@@ -1332,15 +1332,7 @@ describe("landing: draft, ready_for_review, and the merge group", () => {
     expect(checks).toMatch(/^permissions:\n  contents: read\n/m);
     const permissions = /^    permissions:\n((?:      .*\n?)*)/m.exec(jobHeader(checks, "plan"))?.[1] ?? "";
     expect(permissions.trim().split("\n").map((line) => line.trim()).sort()).toEqual(["actions: read", "contents: read"]);
-    // Besides the plan, only a lane that waits for a program another job builds reads the run, and only that.
-    const widened = [...checks.matchAll(/^  ([A-Za-z0-9_-]+):\n(?:    .*\n)*?    permissions:\n/gm)].map((match) => match[1]);
-    expect(widened.sort(), "a job other than the plan and the waiting lanes widens the token").toEqual(["gates", "mcp", "perf", "plan", "unit"]);
-    expect(checks.match(/^    permissions:/gm), "a job widens the token where this scan cannot see it").toHaveLength(widened.length);
-    for (const lane of ["gates", "unit", "mcp", "perf"]) {
-      const lanePermissions = /^    permissions:\n((?:      .*\n?)*)/m.exec(jobHeader(checks, lane))?.[1] ?? "";
-      expect(lanePermissions.trim().split("\n").map((line) => line.trim()).sort(), `${lane} reads more than the run`).toEqual(["actions: read", "contents: read"]);
-      expect(jobBlock(checks, lane), `${lane} reads the run for nothing`).toContain("node scripts/ci/wait-for-run-artifact.mjs");
-    }
+    expect(checks.match(/^    permissions:/gm), "a job other than the plan widens the token").toHaveLength(1);
     const plan = jobBlock(checks, "plan");
     const find = plan.slice(plan.indexOf("      - name: Find a passing run of this tree\n"), plan.indexOf("      - name: Build impact plan\n"));
     expect(find).toContain("        if: github.event_name == 'push'\n");

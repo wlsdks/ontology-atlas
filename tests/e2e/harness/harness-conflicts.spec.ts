@@ -7,6 +7,8 @@ import type {
   ConflictSide,
   HarnessConflictsRead,
 } from "../../../src/shared/lib/harness-conflicts/tauri-harness-conflicts";
+import { boardAnswer } from "../../helpers/work-status-answers";
+import { fakeOperations } from "../fake-operations";
 import { HARNESS_SOURCE_ROOT, installHarnessRuntime, mountHarnessVault } from "../harness-tab-fixture";
 import { waitForAnimationsDone } from "../settle";
 import { innerScrollers, listScroller } from "./harness-pane-scroll";
@@ -123,14 +125,17 @@ const read = (patch: Partial<Read> = {}): Read => ({
   ...patch,
 });
 
+/** What the board's fingerprint counts: each commit raises it, over every test of this worker. */
+let boardVersion = 1;
+
 /** Layers the Conflicts and Workshop commands over the harness runtime; installed after it, so it wraps its invoke. */
 async function installConflicts(page: Page, answer: Answer): Promise<void> {
   await page.addInitScript(
-    ({ answer: first, root, rows }) => {
+    ({ answer: first }) => {
       type Internals = { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
       const internals = (window as unknown as { __TAURI_INTERNALS__: Internals }).__TAURI_INTERNALS__;
       const inner = internals.invoke.bind(internals);
-      const state = { answer: first as unknown, version: 1, reads: [] as unknown[], hold: false };
+      const state = { answer: first as unknown, reads: [] as unknown[], hold: false };
       (window as unknown as { __conflicts: typeof state }).__conflicts = state;
       internals.invoke = (command, args = {}) => {
         switch (command) {
@@ -138,17 +143,17 @@ async function installConflicts(page: Page, answer: Answer): Promise<void> {
             state.reads.push(args);
             if (state.hold) return new Promise(() => undefined);
             return state.answer === "reject" ? Promise.reject("source-root-not-granted") : Promise.resolve(structuredClone(state.answer));
-          case "work_status_fingerprint":
-            return Promise.resolve(`v${state.version}`);
-          case "work_status_read":
-            return Promise.resolve({ status: "ready", root, repository: "storefront", host: "github.com", baseBranch: "main", agentProcessesRead: { kind: "known" }, loadRead: { kind: "known" }, worktrees: rows });
           default:
             return inner(command, args);
         }
       };
     },
-    { answer, root: HARNESS_SOURCE_ROOT, rows: [main, row("feat/cart-merge"), row("fix/coupon-dates")] },
+    { answer },
   );
+  await fakeOperations(page, {
+    work_status_fingerprint: () => `v${boardVersion}`,
+    work_status_read: () => boardAnswer({ root: HARNESS_SOURCE_ROOT, repository: "storefront", host: "github.com", worktrees: [main, row("feat/cart-merge"), row("fix/coupon-dates")] }),
+  });
 }
 
 const address = (locale: Locale) => `/${locale}/architecture/?view=conflicts`;
@@ -164,10 +169,9 @@ async function open(page: Page, answer: Answer, { locale = "en" as Locale, path 
 /** A session committed: the next answer is `answer`, and the fingerprint moved. */
 async function commit(page: Page, answer: Answer) {
   await page.evaluate((next) => {
-    const state = (window as unknown as { __conflicts: { answer: unknown; version: number } }).__conflicts;
-    state.answer = next;
-    state.version += 1;
+    (window as unknown as { __conflicts: { answer: unknown } }).__conflicts.answer = next;
   }, answer);
+  boardVersion += 1;
   await page.clock.runFor(NEXT_READ_MS);
 }
 

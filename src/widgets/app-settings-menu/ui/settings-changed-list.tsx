@@ -3,9 +3,9 @@ import { useTranslations } from 'use-intl';
 
 import { Button } from '@/shared/ui/controls/button';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import type { SettingsCatalogEntry, SettingValueName } from '@/shared/lib/settings/settings-entry';
 
 import { settingsEntryOf } from '../model/catalog';
-import type { SettingsCatalogEntry, SettingValueName } from '../model/catalog/settings-catalog-entry';
 import type { SettingsSearchItem } from '../model/settings-search';
 import { SettingsResetAllChanged } from './settings-search-controls';
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 import { collectAttributionMarkers } from '../lib/licenses/attribution-marker.mjs';
 import { SNIPPET_LICENSES, evaluateLicensePolicy } from '../lib/licenses/license-policy.mjs';
@@ -56,7 +56,7 @@ function main({ env = process.env } = {}) {
   return 0;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.main) {
   try {
     process.exitCode = main();
   } catch (error) {

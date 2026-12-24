@@ -16,13 +16,13 @@ import { mainWorktree } from './bundle-branches.mjs';
 import { DEFAULT_BATCH, QUEUE_LABEL, waiterOutcome, waiterPollSeconds } from '../lib/landing/landing-train.mjs';
 import { ownVerdict } from '../lib/landing/pr-land/check-state.mjs';
 import { awaitOwnCi, tryFastPath } from '../lib/landing/pr-land/direct-merge.mjs';
-import { worktreeToRemove, defaultDeps } from '../lib/landing/pr-land/landing-deps.mjs';
+import { defaultDeps } from '../lib/landing/pr-land/landing-deps.mjs';
 import { refusedByFastChecks } from '../lib/landing/pr-land/fast-checks.mjs';
 import { LOCK_REF, describeLock } from '../lib/landing/pr-land/landing-lock.mjs';
 import { missingChangeRecord, refuseLanding } from '../lib/landing/pr-land/landing-refusals.mjs';
 import { hasQueueLabel, queueNeedsConductorOrWarn, queueNeedsConductor, readLockState, readProtection } from '../lib/landing/pr-land/landing-state.mjs';
 import { planLanding, printQueue } from '../lib/landing/pr-land/landing-reports.mjs';
-import { absoluteCleanupArgs, parseArgs } from '../lib/landing/pr-land/land-args.mjs';
+import { parseArgs } from '../lib/landing/pr-land/land-args.mjs';
 import { mainHealthWarnings, startMacosRunIfDue, startWholeRunIfDue } from '../lib/landing/pr-land/main-health.mjs';
 import { conduct } from '../lib/landing/pr-land/train-conductor.mjs';
 import { superviseConductor } from '../lib/landing/pr-land/conductor-supervisor.mjs';
@@ -62,7 +62,7 @@ function waitForOutcome({ number, sinceIso, deps, args, requiredContexts, token,
     const needsComments = pr.state !== 'OPEN' || !hasQueueLabel(pr);
     const outcome = waiterOutcome({ pr, comments: needsComments ? deps.gh.readPrComments(number) : [], sinceIso });
     if (outcome.state === 'unverified') return null;
-    if (outcome.exitCode !== null) return reportOutcome({ number, outcome, deps, args });
+    if (outcome.exitCode !== null) return reportOutcome({ number, outcome, deps });
 
     const lock = readLockState(deps);
     if (lock.state === 'free' || lock.state === 'stale' || lock.state === 'unreadable') {
@@ -91,14 +91,12 @@ function waitForOutcome({ number, sinceIso, deps, args, requiredContexts, token,
   return 1;
 }
 
-function reportOutcome({ number, outcome, deps, args }) {
+function reportOutcome({ number, outcome, deps }) {
   if (outcome.state === 'merged' || outcome.state === 'landed') {
     deps.log(`PR #${number} ${outcome.state === 'merged' ? 'is merged' : 'landed through a train'}`);
     startWholeRunIfDue(deps);
     startMacosRunIfDue(deps);
     deps.git.prune();
-    const removal = worktreeToRemove(args);
-    if (removal) deps.cleanupWorktree(removal);
     return 0;
   }
   if (outcome.state === 'ejected') {
@@ -116,8 +114,6 @@ function landOne({ args, deps }) {
   const pr = deps.gh.readPr(number);
   if (pr?.state === 'MERGED') {
     deps.log(`PR #${number} is already merged: ${pr.url}`);
-    const removal = worktreeToRemove(args);
-    if (removal) deps.cleanupWorktree(removal);
     return 0;
   }
   const refusal = refuseLanding(pr) ?? missingChangeRecord(pr, () => deps.gh.readChangedFiles(number));
@@ -136,7 +132,7 @@ function landOne({ args, deps }) {
   // A second round starts only when a push reached the queued head, which no run has judged.
   for (;;) {
     const direct = () => {
-      const code = reportOutcome({ number, outcome: { state: 'merged' }, deps, args });
+      const code = reportOutcome({ number, outcome: { state: 'merged' }, deps });
       // A direct merge leaves no queue behind: whatever waits with nobody conducting is conducted
       // now. This pull request is merged either way, so a failure here is a warning.
       try {
@@ -256,16 +252,19 @@ export function runPrLand(argv, io = console, makeDeps = defaultDeps) {
   const log = withLandingLog(deps, args.number);
   const code = landOne({ args, deps: log.deps });
   let state = null;
+  let branch = null;
   try {
-    state = deps.gh.readPr(args.number)?.state ?? null;
+    ({ state = null, headRefName: branch = null } = deps.gh.readPr(args.number) ?? {});
   } catch {
     // The outcome then rests on the exit code alone.
   }
+  // A train closes the pull request it landed; `clearLanded` asks `main`'s history, not this state.
+  if (state === 'MERGED' || state === 'CLOSED') deps.clearLanded(branch);
   log.finish(state === 'MERGED' ? 'merged' : code === 0 ? 'queued' : 'not merged');
   return code;
 }
 
-if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.main) {
   const argv = process.argv.slice(2);
   if (process.env.ATLAS_PR_LAND_CONDUCTOR === '1') {
     process.exitCode = runPrLand(argv);
@@ -275,7 +274,7 @@ if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) {
     const copy = mainCopyIfStale({ entry: 'scripts/landing/pr-land.mjs' });
     superviseConductor({
       script: copy?.script ?? fileURLToPath(import.meta.url),
-      argv: absoluteCleanupArgs(argv, process.cwd()),
+      argv,
       // The conductor serves the whole queue and outlives the worktree it was started from, which
       // `integration:prune` may remove meanwhile; the main checkout stays.
       cwd: mainWorktree(copy?.cwd ?? process.cwd()),

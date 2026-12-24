@@ -1,36 +1,33 @@
 import { useTranslations } from 'use-intl';
-import {
-  LLM_AUDIT_LOG_RELATIVE_PATH,
-  type LlmAuditEntry,
-} from '@/shared/lib/llm-connection/llm-audit-log';
+import type { SentLog } from '@/shared/contract/vault';
+import { SENT_LOG_RELATIVE_PATH, type SentLogFailure } from '@/shared/lib/llm-connection/sent-log';
 import { useRevealFailure } from '@/shared/lib/failures/reveal-failure';
 import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
 import { Chip } from '@/shared/ui/controls/controls';
 import { useToast } from '@/shared/ui/toast/toast';
 import { cn } from '@/shared/lib/cn';
 import { SettingsGroupHeading } from '../settings-primitives';
-import { auditPurposeLabel, auditScopeLabel, formatAuditTime } from './audit-labels';
+import { auditEndLabel, auditPurposeLabel, auditScopeLabel, formatAuditTime } from './audit-labels';
 import { ROW_CHIP } from './ModelRow';
 
-/** The sent log — only real JSONL lines, and the count of all of them. It never invents a summary. */
+/** The sent log: its newest requests, the count of all of them, and how many lines are in neither. */
 export function AuditSection({
-  entries,
-  total,
+  log,
   vaultRootPath,
   error,
   retry,
 }: {
-  entries: LlmAuditEntry[];
-  total: number | null;
+  log: SentLog | null;
   vaultRootPath: string | null;
-  error?: 'changed' | 'expired' | 'failed' | null;
+  error?: SentLogFailure | null;
   retry: () => void;
 }) {
   const t = useTranslations('agents.models');
   const tBriefing = useTranslations('gitBriefing');
   const toast = useToast();
   const revealFailure = useRevealFailure();
-  const hasLog = !error && Boolean(vaultRootPath) && total !== null && total > 0;
+  const shown = !error && vaultRootPath ? log : null;
+  const hasLog = shown !== null && shown.rows.length + shown.newer + shown.damaged > 0;
   return (
     <section aria-labelledby="ai-audit-title" className="min-w-0" data-testid="ai-audit-tail">
       <SettingsGroupHeading id="ai-audit-title" label={t('auditTitle')} />
@@ -46,18 +43,18 @@ export function AuditSection({
             </p>
             <Chip size="lg" tone="secondary" onClick={retry} data-testid="ai-audit-retry">{t('auditRetry')}</Chip>
           </div>
-        ) : total === null ? (
+        ) : log === null ? (
           // Not read yet: hold the line's height and say nothing rather than a false zero.
           <p aria-hidden className="min-h-[var(--leading-body)]" data-testid="ai-audit-reading" />
-        ) : total === 0 ? (
+        ) : !hasLog ? (
           <p className="text-body text-[color:var(--color-text-tertiary)]" data-testid="ai-audit-count" data-count={0}>
             {t('auditEmpty')}
           </p>
-        ) : (
-          <p className="text-body text-[color:var(--color-text-secondary)]" data-testid="ai-audit-count" data-count={total}>
-            {t('auditSummary', { count: total })}
+        ) : log.rows.length > 0 ? (
+          <p className="text-body text-[color:var(--color-text-secondary)]" data-testid="ai-audit-count" data-count={log.total}>
+            {t('auditSummary', { count: log.total })}
           </p>
-        )}
+        ) : null}
         {/* It selects the log file itself, and exists only once there is one: a button that
             promised the file and opened a folder without it would mislead. */}
         {hasLog && vaultRootPath ? (
@@ -67,44 +64,46 @@ export function AuditSection({
             hoverInk="strong"
             hoverBorder="strong"
             data-testid="ai-audit-open"
-            onClick={() => void revealTauriVaultFile(vaultRootPath, LLM_AUDIT_LOG_RELATIVE_PATH).catch((error: unknown) => toast.show(revealFailure(error), 'error'))}
-            className={ROW_CHIP}
+            onClick={() => void revealTauriVaultFile(vaultRootPath, SENT_LOG_RELATIVE_PATH).catch((error: unknown) => toast.show(revealFailure(error), 'error'))}
+            className={cn(ROW_CHIP, 'ml-auto')}
           >
             {t('auditOpen')}
           </Chip>
         ) : null}
       </div>
       <div className="mt-2 grid gap-2">
-        {hasLog ? (
-          <ol className="grid gap-1" aria-label={t('auditRecent', { count: entries.length })}>
-            {[...entries].reverse().map((entry, index) => (
-              <li key={`${entry.at}-${index}`} className="flex min-w-0 items-center gap-2" data-testid="ai-audit-row">
+        {shown && shown.newer > 0 ? (
+          <p className="max-w-[var(--measure-prose)] text-body leading-body text-[color:var(--color-text-secondary)]" data-testid="ai-audit-newer">
+            {t('auditNewer', { count: shown.newer })}
+          </p>
+        ) : null}
+        {shown && shown.damaged > 0 ? (
+          <p className="max-w-[var(--measure-prose)] text-body leading-body text-[color:var(--color-text-secondary)]" data-testid="ai-audit-damaged">
+            {t('auditDamaged', { count: shown.damaged })}
+          </p>
+        ) : null}
+        {shown && shown.rows.length > 0 ? (
+          <ol className="grid gap-1" aria-label={t('auditRecent', { count: shown.rows.length })}>
+            {[...shown.rows].reverse().map((row, index) => (
+              <li key={`${row.sentAt}-${index}`} className="flex min-w-0 items-center gap-2" data-testid="ai-audit-row">
                 <span className="shrink-0 font-mono text-label text-[color:var(--color-text-tertiary)]">
-                  {formatAuditTime(entry.at)}
+                  {formatAuditTime(row.sentAt)}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-label text-[color:var(--color-text-tertiary)]">
-                  {entry.host ?? entry.provider} · {auditPurposeLabel(entry, t)} ·{' '}
-                  {auditScopeLabel(entry, t)}
+                  {row.to} · {auditPurposeLabel(row.purpose, t)}
+                  {row.ended === 'not-sent' ? null : ` · ${auditScopeLabel(row.what, t)}`}
                 </span>
                 <span
                   className={cn(
                     'shrink-0 text-label',
-                    entry.outcome === 'ok'
+                    row.ended === 'ok'
                       ? 'text-[color:var(--color-text-secondary)]'
-                      : entry.outcome === 'unknown'
+                      : row.ended === 'unknown'
                         ? 'text-[color:var(--color-text-tertiary)]'
                         : 'text-[color:var(--color-danger-text)]',
                   )}
                 >
-                  {entry.outcome === 'ok'
-                    ? t('auditOutcomeOk')
-                    : entry.outcome === 'denied'
-                      ? t('auditOutcomeDenied')
-                      : entry.outcome === 'error'
-                        ? t('auditOutcomeError')
-                        : entry.outcome === 'open'
-                          ? t('auditOutcomeOpen')
-                          : t('auditOutcomeUnknown')}
+                  {auditEndLabel(row.ended, t)}
                 </span>
               </li>
             ))}
@@ -112,7 +111,7 @@ export function AuditSection({
         ) : null}
         {vaultRootPath ? (
           <p className="max-w-[var(--measure-prose)] text-body leading-body text-[color:var(--color-text-tertiary)]">
-            <span className="font-mono">{LLM_AUDIT_LOG_RELATIVE_PATH}</span>
+            <span className="font-mono">{SENT_LOG_RELATIVE_PATH}</span>
             {' · '}
             {t('auditPathNote')}
           </p>

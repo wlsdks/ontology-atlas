@@ -212,7 +212,7 @@ export async function runLogged(command, { log, out = process.stdout, ...options
   return code;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === SELF) {
+if (import.meta.main) {
   const args = process.argv.slice(2);
   const separator = args.indexOf('--');
   const option = (name) => args.slice(0, separator).find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);

@@ -54,10 +54,16 @@ export function AgentInboxPanel({
    * Decided once, at mount. After that the person's press is final; later content changes the
    * count in the label, never the tab under the reader.
    */
-  const logUnreadable = feed.activityLogUnreadable;
+  const missingWork = feed.activityLogUnreadable
+    ? t('activityLogUnreadable')
+    : feed.newerWorkLines > 0
+      ? t('newerWorkLines', { count: feed.newerWorkLines })
+      : feed.newerHeartbeat
+        ? t('newerHeartbeat')
+        : null;
   // With nothing listed anywhere, open where the sentence is: the to-do tab does not stand on the log.
   const [tab, setTab] = useState<BellTab>(() =>
-    logUnreadable && BELL_TABS.every((key) => counts[key] === 0) ? 'results' : openingTab(counts, readStoredTab()),
+    missingWork && BELL_TABS.every((key) => counts[key] === 0) ? 'results' : openingTab(counts, readStoredTab()),
   );
 
   const selectTab = useCallback((next: string) => {
@@ -153,20 +159,20 @@ export function AgentInboxPanel({
           )
         ) : null}
 
-        {/* Results and history stand on the activity log; when it could not be read, an empty list is no claim. */}
-        {logUnreadable && tab !== 'todo' && counts[tab] > 0 ? (
+        {/* Results and history stand on the agent's two logs; when part of them could not be read, an empty list is no claim. */}
+        {missingWork && tab !== 'todo' && counts[tab] > 0 ? (
           <p
             data-testid="agent-inbox-log-unreadable"
             className="px-1 pb-1 pt-0.5 text-caption leading-label text-[color:var(--color-text-tertiary)]"
           >
-            {t('activityLogUnreadable')}
+            {missingWork}
           </p>
         ) : null}
 
         {tab === 'results' ? (
           counts.results === 0 ? (
             <InboxEmpty testId="agent-inbox-results-empty">
-              {logUnreadable ? t('activityLogUnreadable') : t('resultsEmpty')}
+              {missingWork ?? t('resultsEmpty')}
             </InboxEmpty>
           ) : (
             <ul className="flex flex-col">
@@ -188,7 +194,7 @@ export function AgentInboxPanel({
         {tab === 'history' ? (
           counts.history === 0 ? (
             <InboxEmpty testId="agent-inbox-history-empty">
-              {logUnreadable ? t('activityLogUnreadable') : t('historyEmpty')}
+              {missingWork ?? t('historyEmpty')}
             </InboxEmpty>
           ) : (
             <div className="flex flex-col gap-1">

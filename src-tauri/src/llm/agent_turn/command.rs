@@ -3,8 +3,8 @@
 //!
 //! A turn belongs to the window that started it. Its ticket is one `llm_chat_prepare` made, so
 //! Stop (`llm_chat_cancel`), a reloaded or closed window and quitting reach it the way they reach
-//! every other model request (`end_window`). Stopped, a turn sends nothing more: a send in flight
-//! is dropped and its line finalized, a waiting gate answers nothing, and a tool call in flight
+//! every other model request (`end_requests_of`). Stopped, a turn sends nothing more: a send in flight
+//! is dropped and its end recorded, a waiting gate answers nothing, and a tool call in flight
 //! finishes and its reply goes nowhere.
 #![expect(
     clippy::needless_pass_by_value,
@@ -20,7 +20,7 @@ use tauri::ipc::Channel;
 use tokio::sync::oneshot;
 
 use super::ordered_json;
-use super::outbound::{Keychain, Keys, LoggedOutbound, Network, Transport};
+use super::outbound::{Keychain, Keys, LoggedOutbound};
 use super::protocol::{
     AgentTurnEvent, AgentTurnEventBody, AgentTurnRequest, GateAnswer, ProviderName, TurnErrorCode,
 };
@@ -28,9 +28,10 @@ use super::rounds::{Gate, Ports, Sink, StopFlag, run_turn};
 use super::server_tools::BridgeServer;
 use super::tool_branches::GateQuestion;
 use crate::coded_error::coded;
+use crate::llm::folder_side::{Conversation, FolderSide, InstalledFolderSide, WriteToHold};
+use crate::llm::logged::{Network, Transport};
 use crate::llm::requests;
 use crate::llm::verify::wrong_target;
-use crate::vault_agent_tools::{self, Conversations, Program};
 
 /// The panel's system prompt, the question and the screen block together. The longest prompt
 /// the panel writes, Build from code's, is a few tens of kilobytes.
@@ -92,6 +93,13 @@ impl TurnControl {
         self.gate_changed.notify_all();
         drop(lock(&TURNS.lists));
         TURNS.ended.notify_all();
+    }
+
+    fn conversation(&self) -> Conversation<'_> {
+        Conversation {
+            window: &self.window,
+            id: &self.conversation,
+        }
     }
 
     pub(super) fn is_halted(&self) -> bool {
@@ -265,8 +273,8 @@ pub(super) fn live_turns(window: &str) -> usize {
 }
 
 /// A reloaded or closed window, or every window when the app quits: the page that asked is gone,
-/// so its requests are cancelled, its agent turns end, started or not, and its tool children go.
-pub(crate) fn end_window(window: Option<&str>) {
+/// so its requests are cancelled and its agent turns end, started or not.
+pub(crate) fn end_requests_of(window: Option<&str>) {
     requests::cancel_owner(window);
     let turns: Vec<Arc<TurnControl>> = lock(&TURNS.lists)
         .all()
@@ -276,24 +284,23 @@ pub(crate) fn end_window(window: Option<&str>) {
     for turn in turns {
         turn.halt();
     }
-    vault_agent_tools::close_window(window);
 }
 
-/// What a turn needs from the world besides the panel: the network, the key store and the
-/// tool server's program. The app's are fixed; tests put loopback stand-ins here.
+/// What a turn needs from the world besides the panel: the network, the key store, and the folder
+/// with its tools. The app's are fixed; tests put loopback stand-ins here.
 #[derive(Clone)]
 pub(super) struct Deps {
     pub transport: Arc<dyn Transport>,
     pub keys: Arc<dyn Keys>,
-    pub program: Arc<dyn Fn() -> Result<Program, String> + Send + Sync>,
+    pub folder_side: InstalledFolderSide,
 }
 
 impl Deps {
-    fn installed(provider: ProviderName) -> Self {
+    fn installed(folder_side: InstalledFolderSide) -> Self {
         Self {
             transport: Arc::new(Network),
             keys: Arc::new(Keychain),
-            program: Arc::new(move || vault_agent_tools::bundled_program(Some(provider.word()))),
+            folder_side,
         }
     }
 }
@@ -342,7 +349,7 @@ pub(super) struct Progress {
 struct ChannelSink<'a> {
     channel: &'a Channel<AgentTurnEvent>,
     control: &'a TurnControl,
-    conversations: &'a Conversations,
+    folder_side: &'a dyn FolderSide,
     vault: &'a Path,
     progress: &'a Mutex<Progress>,
 }
@@ -360,14 +367,13 @@ impl Sink for ChannelSink<'_> {
                 name,
                 args,
                 ..
-            } => self.conversations.hold(
-                &self.control.window,
-                &self.control.conversation,
-                self.vault,
-                held_id,
+            } => self.folder_side.hold(WriteToHold {
+                conversation: self.control.conversation(),
+                vault: self.vault,
+                id: held_id,
                 name,
-                ordered_json::to_text(&args.0),
-            ),
+                arguments: ordered_json::to_text(&args.0),
+            }),
             _ => {}
         }
         {
@@ -404,11 +410,11 @@ fn run_in_app(
     deps: &Deps,
     progress: &Mutex<Progress>,
 ) -> Result<(), String> {
-    let vault = crate::git::validate_vault_dir(&turn.vault_path)?;
+    let folder_side = &*deps.folder_side;
+    let vault = folder_side.granted_vault(&turn.vault_path)?;
     let _running = begin(control)?;
-    let conversations = vault_agent_tools::conversations();
     // An unanswered card of the last turn is cancelled when the next one starts.
-    conversations.forget_held(&control.window, &control.conversation);
+    folder_side.forget_held(control.conversation());
     let mut outbound = LoggedOutbound::new(
         &vault,
         turn.provider,
@@ -416,19 +422,19 @@ fn run_in_app(
         control,
         &*deps.transport,
         &*deps.keys,
+        folder_side,
     );
     let mut server = BridgeServer::new(
-        conversations,
-        &*deps.program,
-        &control.window,
-        &control.conversation,
+        folder_side,
+        control.conversation(),
+        turn.provider,
         &turn.vault_path,
     );
     let mut gate = PanelGate(control);
     let mut sink = ChannelSink {
         channel: events,
         control,
-        conversations,
+        folder_side,
         vault: &vault,
         progress,
     };
@@ -515,11 +521,12 @@ pub(super) async fn drive(
 #[tauri::command(async)]
 pub async fn agent_turn(
     window: tauri::WebviewWindow,
+    folder_side: tauri::State<'_, InstalledFolderSide>,
     request_id: String,
     turn: AgentTurnRequest,
     events: Channel<AgentTurnEvent>,
 ) -> Result<(), String> {
-    let deps = Deps::installed(turn.provider);
+    let deps = Deps::installed(Arc::clone(&folder_side));
     drive(window.label().to_string(), request_id, turn, events, deps).await
 }
 

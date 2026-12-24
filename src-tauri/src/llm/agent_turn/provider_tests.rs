@@ -15,7 +15,7 @@ pub(super) fn catalog() -> Vec<AgentTool> {
     crate::vault_agent_tools::allowed_tools()
         .iter()
         .map(|tool| {
-            as_recorded(AgentTool::from_catalog(tool), &surface_departures)
+            as_recorded(AgentTool::from(tool), &surface_departures)
                 .unwrap_or_else(|error| panic!("{error}"))
         })
         .collect()
@@ -178,7 +178,7 @@ fn a_body_differing_beyond_a_surface_departure_still_differs() {
     assert_eq!(body_matches(&all, &file, &case, &given_back), Ok(()));
     let surface: Vec<AgentTool> = crate::vault_agent_tools::allowed_tools()
         .iter()
-        .map(AgentTool::from_catalog)
+        .map(AgentTool::from)
         .collect();
     if !all.surface.is_empty() {
         assert!(body_matches(&all, &file, &case, &surface).is_err());

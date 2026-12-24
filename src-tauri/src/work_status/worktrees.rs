@@ -273,7 +273,7 @@ fn list_repository(chosen: &Path, budget: &Budget) -> Result<Listing, Halt<Unrea
     let naming = budget.share(NAMING_SHARE);
     let origin = unless_late(&root, &naming, remote::origin);
     let named = unless_late(&root, &naming, |read| {
-        let line = crate::git::base_line::base_line(&read)?;
+        let line = crate::git::base_line(&read)?;
         let head = verified_head(read, &line.reference);
         Some((line.branch, head))
     });

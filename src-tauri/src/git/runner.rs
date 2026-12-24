@@ -9,37 +9,18 @@ use std::time::Duration;
 
 use atlas_contract::{Budget, Halt};
 use hardened_git::{GitOutput, GitRunError, HardeningError};
+use machine_calls::program_search::{
+    Disk, path_without_relative_or_node_modules_bin, program_folders, real_disk,
+};
 
-use crate::acp::detection::command_lookup::{FsProbe, candidate_bin_dirs};
-use crate::acp::detection::search_path::path_without_relative_or_node_modules_bin;
 use crate::child_process::command_output::{self, CaptureError};
 use crate::coded_error::coded;
 
+#[cfg(all(test, unix))]
+use crate::test_git::stand_in;
+
 #[cfg(test)]
 mod tests;
-
-// The path comes from the WebView; canonicalized as git's cwd so relative
-// pathspecs cannot reach outside the vault.
-pub(crate) fn validate_vault_dir(vault_path: &str) -> Result<PathBuf, String> {
-    if vault_path.trim().is_empty() {
-        return Err(coded("vault-path-empty", ""));
-    }
-    let path = PathBuf::from(vault_path);
-    if !crate::vault::scope::may_look_at(&path) && !crate::vault::grants::is_vault_granted(&path) {
-        return Err(coded("vault-root-not-granted", ""));
-    }
-    let metadata = fs::metadata(&path).map_err(|_| coded("vault-path-missing", ""))?;
-    if !metadata.is_dir() {
-        return Err(coded("vault-path-not-a-folder", ""));
-    }
-    let canonical = crate::verbatim::canonicalize(&path)
-        .map_err(|err| coded("vault-path-unresolvable", err))?;
-    // Git runs in the vault's directory; only a root the user granted may be one.
-    if !crate::vault::grants::is_vault_granted(&canonical) {
-        return Err(coded("vault-root-not-granted", ""));
-    }
-    Ok(canonical)
-}
 
 /// What a read Git refused says of its folder. Neither says that a repository is empty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,15 +80,13 @@ fn git_search_path() -> OsString {
 
 /// The app's own installs are left out: a hook must behave as it does in the terminal.
 fn search_path_from(home: Option<&Path>, path_env: Option<&OsStr>) -> OsString {
-    let (is_executable, list_dir, read_text, login_ok) =
-        crate::acp::detection::login_probe::real_probe();
-    let probe = FsProbe {
+    let (is_executable, list_dir, read_text) = real_disk();
+    let disk = Disk {
         is_executable: &is_executable,
         list_dir: &list_dir,
         read_text: &read_text,
-        login_ok: &login_ok,
     };
-    let dirs = candidate_bin_dirs(home, path_env, &probe, None, None);
+    let dirs = program_folders(home, path_env, &disk);
     path_without_relative_or_node_modules_bin(&dirs)
 }
 
@@ -116,6 +95,11 @@ fn search_path_from(home: Option<&Path>, path_env: Option<&OsStr>) -> OsString {
 fn app_environment() -> Option<Vec<(OsString, OsString)>> {
     let search_path = git_search_path();
     (!search_path.is_empty()).then(|| hardened_git::environment_with_search_path(search_path))
+}
+
+/// What the app's `git` starts from: whoever starts one hands this to `hardened-git` first.
+pub(crate) fn environment_before_hardening() -> Vec<(OsString, OsString)> {
+    app_environment().unwrap_or_else(|| std::env::vars_os().collect())
 }
 
 /// A repository read through `hardened-git`, started with the search path the app's own runs use
@@ -445,6 +429,13 @@ pub(super) fn run_network_git(cwd: &Path, args: &[&str]) -> Result<GitRun, Strin
     run_network_git_bytes(cwd, args).map(GitRun::from)
 }
 
+/// `git fetch --prune origin` for Workshop's cleanup, on the person's press, through the hardened
+/// network runner (the `git-remote` outbound row). `Ok(false)` when Git ran and failed.
+#[cfg(not(windows))]
+pub(crate) fn fetch_prune_origin(repo_root: &Path) -> Result<bool, String> {
+    run_network_git(repo_root, &["fetch", "--prune", "origin"]).map(|out| out.success)
+}
+
 /// [`run_network_git`] with what `git` printed as it is: a file's name is any bytes.
 pub(super) fn run_network_git_bytes(cwd: &Path, args: &[&str]) -> Result<GitOutput, String> {
     refuse_named_program(cwd, args)?;
@@ -711,7 +702,7 @@ struct GroupRun {
 
 impl GroupRun {
     fn new(cwd: &Path, args: &[&str], terms: RunTerms<'_>, given_up: Arc<AtomicBool>) -> Self {
-        let mut environment = app_environment().unwrap_or_else(|| std::env::vars_os().collect());
+        let mut environment = environment_before_hardening();
         let (name, value) = untranslated(args);
         let own = [(name, Some(OsString::from(value)))];
         for (name, value) in own.iter().chain(terms.variables) {
@@ -910,79 +901,5 @@ fn not_captured(error: CaptureError) -> String {
     match error {
         CaptureError::TimedOut => coded(LocalRun::Read.timeout_code(), ""),
         CaptureError::Unavailable | CaptureError::TooLarge => coded("git-not-runnable", ""),
-    }
-}
-
-/// A `git` the test puts first on the search path, and a shorter deadline, for the calling thread
-/// alone, so reads on other threads keep the real program.
-#[cfg(all(test, unix))]
-pub(crate) mod stand_in {
-    use std::cell::RefCell;
-    use std::ffi::OsString;
-    use std::path::{Path, PathBuf};
-    use std::time::Duration;
-
-    struct Installed {
-        folder: PathBuf,
-        deadline: Duration,
-    }
-
-    thread_local! { static INSTALLED: RefCell<Option<Installed>> = const { RefCell::new(None) }; }
-
-    pub(crate) struct Guard;
-
-    impl Drop for Guard {
-        fn drop(&mut self) {
-            INSTALLED.with_borrow_mut(|installed| *installed = None);
-        }
-    }
-
-    /// Until the guard drops, this thread's Git programs are looked up in `folder` first, and a
-    /// local read ends at `deadline`.
-    pub(crate) fn install(folder: &Path, deadline: Duration) -> Guard {
-        INSTALLED.with_borrow_mut(|installed| {
-            *installed = Some(Installed {
-                folder: folder.to_path_buf(),
-                deadline,
-            });
-        });
-        Guard
-    }
-
-    pub(super) fn search_path() -> Option<OsString> {
-        let folder =
-            INSTALLED.with_borrow(|installed| installed.as_ref().map(|i| i.folder.clone()))?;
-        let inherited = std::env::var_os("PATH").unwrap_or_default();
-        let folders = std::iter::once(folder).chain(std::env::split_paths(&inherited));
-        std::env::join_paths(folders).ok()
-    }
-
-    /// A `git` in `folder` that runs a minute when an argument is `hung_on`, and is the real one
-    /// for every other run, so Atlas's own config pre-reads before a read still answer.
-    pub(crate) fn git_that_never_finishes(folder: &Path, hung_on: &str) {
-        let hangs = format!("[ \"$argument\" = '{hung_on}' ] && exec sleep 60");
-        write_git(folder, &hangs);
-    }
-
-    /// The real `git`, after `seconds` when an argument is `slow_on`.
-    pub(crate) fn git_that_waits(folder: &Path, slow_on: &str, seconds: &str) {
-        let waits = format!("[ \"$argument\" = '{slow_on}' ] && sleep {seconds}");
-        write_git(folder, &waits);
-    }
-
-    fn write_git(folder: &Path, for_each_argument: &str) {
-        let real_path = std::env::var("PATH").expect("a search path");
-        crate::test_program::write_stand_in(
-            &folder.join("git"),
-            &format!(
-                "for argument in \"$@\"; do {for_each_argument}; done\n\
-                 PATH='{}' exec git \"$@\"",
-                real_path.replace('\'', "'\\''")
-            ),
-        );
-    }
-
-    pub(super) fn deadline() -> Option<Duration> {
-        INSTALLED.with_borrow(|installed| installed.as_ref().map(|i| i.deadline))
     }
 }

@@ -10,7 +10,7 @@ function candidate(slug: string, docChangedAt: string, moved: string[] = [`src/$
 
 function run(roundId: string, concepts: { slug: string; outcome: 'accurate' | 'outdated' | 'left'; basis?: string }[], undoOf?: string): RoundPassEntry {
   return {
-    v: 1, id: `p-${Math.random()}`, roundId, kind: 'recheck', startedAt: '', endedAt: '', outcome: 'rechecked', checked: concepts.length,
+    id: `p-${Math.random()}`, roundId, kind: 'recheck', startedAt: '', endedAt: '', outcome: 'rechecked', checked: concepts.length,
     stale: [], written: [], refused: [], called: [], agentTurns: 1, summary: '', trigger: 'clock',
     recheck: { concepts: concepts.map((concept) => ({ ...concept, path: `${concept.slug}.md`, files: [] })), sentBytes: 0, waiting: 0, skippedUncommitted: 0, ignored: 0, ...(undoOf ? { undoOf } : {}) },
   };

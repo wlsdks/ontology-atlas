@@ -1,72 +1,20 @@
-import { appendTauriAnalysisRecord, canAppendAnalysisRecords, readTauriAnalysisRecord } from '@/shared/lib/desktop-shell/tauri-analysis-records';
+import type { Analyses } from '@/shared/contract/vault';
+import { appendTauriAnalysisRecord, canAppendAnalysisRecords } from '@/shared/lib/desktop-shell/tauri-analysis-records';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { createNamePage } from './name-page.mts';
+import { toldRecord } from '@/shared/lib/vault-folder/told-record';
 
 import {
   analysisRecordFileName,
-  isAnalysisRecordFileName,
-  parseAnalysisRecord,
   serializeAnalysisRecord,
-  verifyAnalysisEvidence,
   type AnalysisRecord,
 } from '../model/analysis-record.mts';
 
-export interface AnalysisHistoryPage {
-  records: AnalysisRecord[];
-  problems: Array<{ fileName: string; reason: string }>;
-  totalFiles: number;
-  scanned: number;
-  nextCursor: string | null;
-}
+export type AnalysesRead = Analyses | { kind: 'unreadable' };
 
-type DirectoryEntries = FileSystemDirectoryHandle & {
-  entries(): AsyncIterableIterator<[string, FileSystemHandle]>;
-};
-
-async function archiveDirectory(handle: FileSystemDirectoryHandle): Promise<FileSystemDirectoryHandle | null> {
-  try {
-    const sidecar = await handle.getDirectoryHandle('.ontology-atlas');
-    return await sidecar.getDirectoryHandle('analyses');
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'NotFoundError') return null;
-    // The native FSA adapter preserves filesystem absence as an English error.
-    if (error instanceof Error && /not found|no such file/i.test(error.message)) return null;
-    throw error;
-  }
-}
-
-export async function readAnalysisHistory(
-  handle: FileSystemDirectoryHandle,
-  { limit = 30, cursor = null }: { limit?: number; cursor?: string | null } = {},
-): Promise<AnalysisHistoryPage> {
-  if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error('History page limit must be between 1 and 100.');
-  if (cursor !== null && !isAnalysisRecordFileName(cursor)) throw new Error('Invalid analysis history cursor.');
-  // Every folder the app opens has a root path; a handle without one holds no history.
-  const nativeRoot = getTauriVaultRootPath(handle);
-  const directory = nativeRoot ? await archiveDirectory(handle) : null;
-  if (!nativeRoot || !directory) return { records: [], problems: [], totalFiles: 0, scanned: 0, nextCursor: null };
-  const selection = createNamePage(limit, cursor);
-  for await (const [name, entry] of (directory as DirectoryEntries).entries()) {
-    if (entry.kind === 'file' && isAnalysisRecordFileName(name)) selection.add(name);
-  }
-  const { names: page, totalFiles, nextCursor } = selection.page();
-  const records: AnalysisRecord[] = [];
-  const problems: AnalysisHistoryPage['problems'] = [];
-  for (const fileName of page) {
-    try {
-      const markdown = await readTauriAnalysisRecord(nativeRoot, fileName);
-      const record = parseAnalysisRecord(markdown);
-      if (analysisRecordFileName(record) !== fileName) throw new Error('Analysis file identity does not match its metadata.');
-      if (record.recordType === 'run') {
-        const problems = await verifyAnalysisEvidence(record);
-        if (problems.length) throw new Error(`Analysis evidence integrity failed: ${problems.join(', ')}`);
-      }
-      records.push(record);
-    } catch (error) {
-      problems.push({ fileName, reason: error instanceof Error ? error.message : String(error) });
-    }
-  }
-  return { records, problems, totalFiles, scanned: page.length, nextCursor };
+/** The newest answers of the folder, judged by Rust (`src-tauri/crates/analysis-archive-format`). */
+export async function readAnalyses(handle: FileSystemDirectoryHandle): Promise<AnalysesRead> {
+  const told = await toldRecord('vault_analyses', handle);
+  return told.kind === 'gone' ? { kind: 'absent' } : told;
 }
 
 export function analysisArchiveWritable(handle: FileSystemDirectoryHandle | null, writable: boolean): boolean {

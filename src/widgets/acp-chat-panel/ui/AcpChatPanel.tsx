@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { useTranslations } from 'use-intl';
 
 import { useAgentDoctor } from '@/features/acp-doctor';
-import { usePublishChatWait } from '@/features/agent-attention';
+import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { ChangedThisConversation } from '@/features/agent-undo';
 import { authRepairOf, failedRequest, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, readAcpTrouble, runningAnswerOf, runningResponder, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion } from '@/features/acp-session';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
@@ -495,6 +495,11 @@ export function AcpChatPanelBody({
     });
 
   useComposerSizing({ draft, inputRef, mirrorRef, panelRef, composerFocusRequest });
+  /* A request the app wrote for the person waits to be read and sent, so the caret goes to it. */
+  const seatedNonce = prefillRequest?.nonce ?? null;
+  useEffect(() => {
+    if (seatedNonce !== null && seatedNonce !== restoredDraft.prefillNonce) requestComposerFocus();
+  }, [seatedNonce, restoredDraft.prefillNonce, requestComposerFocus]);
 
   const submit = useCallback(() => {
     const plan = planSubmit({ draft, status: sessionStatus, connecting: connecting || resting, seatedDetail });

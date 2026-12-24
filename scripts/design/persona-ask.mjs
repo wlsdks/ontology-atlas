@@ -5,10 +5,11 @@
 // intent reach it. It may only read the images.
 
 import { spawn } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { tempFolder } from '../lib/temp-folder.mjs';
 
 export const USAGE = 'Usage: pnpm persona:ask -- --image=<png>[,<png>] [--persona=<id,...>|all] [--ask=<extra question>] [--model=sonnet] [--budget=0.5] [--out=<dir>]';
 
@@ -106,7 +107,7 @@ async function main() {
   const unknown = ids.filter((id) => !cards[id]);
   if (unknown.length) throw new Error(`unknown persona ${unknown.join(', ')}; the panel has ${Object.keys(cards).join(', ')}`);
 
-  const cwd = mkdtempSync(join(tmpdir(), 'persona-ask-'));
+  const cwd = tempFolder('persona-ask-');
   const images = options.images.map((path, index) => {
     const name = `${index + 1}-${basename(path)}`;
     copyFileSync(resolve(path), join(cwd, name));
@@ -125,7 +126,7 @@ async function main() {
   process.exitCode = answers.every((answer) => answer.ok) ? 0 : 1;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   main().catch((error) => {
     process.stderr.write(`[persona-ask] ${error.message}\n`);
     process.exitCode = 2;

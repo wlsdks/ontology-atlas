@@ -1,0 +1,12 @@
+> {"jsonrpc":"2.0","id":1,"method":"session/list","params":{"cwd":"/work/launch"}}
+< {"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"\"Method not found\": session/list"}}
+= {"answer":"session/list","result":[]}
+> {"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"/work/launch","mcpServers":[]}}
+< {"jsonrpc":"2.0","id":2,"error":{"code":-32000,"message":"Authentication required","data":{"authMethods":["sign-in"]}}}
+= {"answer":"session/new","error":{"code":-32000,"message":"Authentication required","data":{"authMethods":["sign-in"]}}}
+> {"jsonrpc":"2.0","id":3,"method":"session/set_model","params":{"sessionId":"s1","modelId":"large"}}
+< {"jsonrpc":"2.0","id":3,"error":{"code":-32602,"message":"Invalid params"}}
+= {"answer":"session/set_model","result":false}
+> {"jsonrpc":"2.0","id":4,"method":"session/prompt","params":{"sessionId":"s1","prompt":[{"type":"text","text":"Go on."}]}}
+< {"jsonrpc":"2.0","id":4,"error":{"message":"The provider is busy"}}
+= {"answer":"session/prompt","error":{"message":"The provider is busy"}}

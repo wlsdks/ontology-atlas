@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
+import type { WorkDecision } from '@/shared/contract/vault';
 import type { AgentNotification } from '@/shared/lib/agent-activity/agent-notifications';
 import type { AgentWorkSession } from '@/shared/lib/agent-activity/agent-work-session';
 import { deriveBellInbox } from './bell-inbox';
@@ -42,17 +42,16 @@ function session(overrides: Partial<AgentWorkSession> & { id: string }): AgentWo
   };
 }
 
-function receipt(overrides: Partial<AcpWorkReceipt> & { id: string }): AcpWorkReceipt {
+function receipt(overrides: Partial<WorkDecision> & { id: string }): WorkDecision {
   return {
-    v: 1,
-    at: new Date(NOW).toISOString(),
     updatedAt: new Date(NOW).toISOString(),
     agent: 'claude-code',
     request: '관계를 정리해줘',
     tool: 'add_relations',
     decision: 'allowed',
     result: 'completed',
-    items: [],
+    items: 0,
+    appliedWithoutReview: false,
     ...overrides,
   };
 }
