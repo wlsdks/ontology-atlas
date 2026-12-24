@@ -15,14 +15,19 @@ pub const CASES_MAX: usize = 24;
 pub struct JobCase {
     pub(crate) number: u32,
     pub(crate) text: String,
+    /// What the person asked of the result of this case alone.
+    pub(crate) note: Option<String>,
 }
 
 impl JobCase {
     /// A case that is done again under the number it has. `None` when it says nothing.
-    pub fn again(number: u32, text: &str) -> Option<Self> {
-        (!visible_text(text).is_empty()).then(|| Self {
+    pub fn again(number: u32, text: &str, note: Option<&str>) -> Option<Self> {
+        let typed =
+            |text: &str| Some(mask(text.trim())).filter(|text| !visible_text(text).is_empty());
+        Some(Self {
             number,
-            text: mask(text.trim()),
+            text: typed(text)?,
+            note: note.and_then(typed),
         })
     }
 }
@@ -64,7 +69,7 @@ pub fn read_cases(paste: &str) -> PastedCases<'_> {
             .iter()
             .take(CASES_MAX)
             .zip(1..)
-            .filter_map(|(place, number)| JobCase::again(number, text_at(place)))
+            .filter_map(|(place, number)| JobCase::again(number, text_at(place), None))
             .collect(),
         total: places.len(),
         rest: places

@@ -56,7 +56,11 @@ export type CaseAgain = {
 /**
  * The number it has on the page, which its result comes back with.
  */
-number: number, text: string, };
+number: number, text: string,
+/**
+ * What the person asks of the result of this case alone; nothing of it is kept.
+ */
+note?: string | null, };
 
 /**
  * One case, done.
@@ -114,7 +118,7 @@ questions: Array<JobQuestion>,
 /**
  * Lines that count for nothing.
  */
-refused: Array<RefusedLine>,
+refusedLines: Array<RefusedLine>,
 /**
  * The numbers of the cases that no line did yet. None once the job is stopped or needs more
  * than text.
@@ -126,7 +130,11 @@ export type JobAsk = { "kind": "first", sentence: string, } | { "kind": "cases",
 /**
  * One case, masked.
  */
-export type JobCase = { number: number, text: string, };
+export type JobCase = { number: number, text: string,
+/**
+ * What the person asked of the result of this case alone.
+ */
+note: string | null, };
 
 /**
  * One entry of a job's file.
@@ -240,9 +248,9 @@ export type NotRead = {
  */
 line: Count,
 /**
- * That line, without `## `.
+ * Its lines as they are.
  */
-heading: string, reason: NotReadReason, };
+text: string, reason: NotReadReason, };
 
 /**
  * Why a section is not read.

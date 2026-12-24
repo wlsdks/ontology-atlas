@@ -8,8 +8,8 @@ use atlas_contract::{
 };
 use confined_files::VaultRoot;
 use organization_documents::{
-    AnswerToKeep, CASES_MAX, HandReceipt, JobCase, KeepRefusal, RulesDocument, RulesFolder,
-    TaughtJob, keep_answer,
+    CASES_MAX, HandReceipt, JobCase, KeepRefusal, RulesDocument, RulesFolder, SaidWords, Signature,
+    ToKeep, keep_answer,
 };
 use serde::{Deserialize, Serialize};
 
@@ -97,6 +97,8 @@ pub(crate) struct CaseAgain {
     /// The number it has on the page, which its result comes back with.
     number: u32,
     text: Text<200_000>,
+    /// What the person asks of the result of this case alone; nothing of it is kept.
+    note: Option<Typed>,
 }
 
 /// Cases to do again, each number once, and no more than one request takes.
@@ -109,7 +111,13 @@ impl CasesAgain {
     pub(super) fn cases(&self) -> Vec<JobCase> {
         self.0
             .iter()
-            .filter_map(|case| JobCase::again(case.number, case.text.as_str()))
+            .filter_map(|case| {
+                JobCase::again(
+                    case.number,
+                    case.text.as_str(),
+                    case.note.as_ref().map(Text::as_str),
+                )
+            })
             .collect()
     }
 }
@@ -130,26 +138,89 @@ impl TryFrom<Vec<CaseAgain>> for CasesAgain {
 impl WireInput for CasesAgain {}
 impl Definite for CasesAgain {}
 
-/// A person's answer as the page sends it.
+/// What a person said about a job, as the page sends it.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub(crate) struct AnswerForm {
-    job: AskedJob,
+struct SaidForm {
     about: Typed,
     question: Option<Typed>,
     words: Typed,
+}
+
+/// The job it is kept in.
+#[derive(Debug, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+enum JobForm {
+    /// One nothing is kept of yet. Without an answer only its sentence is kept.
+    New {
+        name: Typed,
+        sentence: Typed,
+        answer: Option<SaidForm>,
+    },
+    Kept {
+        job_path: JobPath,
+        answer: SaidForm,
+        /// The number of the standing entry the answer corrects.
+        replaces: Option<u32>,
+    },
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct KeepForm {
+    job: JobForm,
     decided_by: Typed,
     typed_by: Typed,
 }
 
-/// An answer in its job's file.
+impl SaidForm {
+    fn words(&self) -> SaidWords<'_> {
+        SaidWords {
+            about: self.about.as_str(),
+            question: self.question.as_ref().map(Text::as_str),
+            words: self.words.as_str(),
+        }
+    }
+}
+
+impl JobForm {
+    fn to_keep(&self) -> ToKeep<'_> {
+        match self {
+            Self::New {
+                name,
+                sentence,
+                answer,
+            } => ToKeep::NewJob {
+                name: name.as_str(),
+                sentence: sentence.as_str(),
+                answer: answer.as_ref().map(SaidForm::words),
+            },
+            Self::Kept {
+                job_path,
+                answer,
+                replaces,
+            } => ToKeep::Rule {
+                path: job_path.as_str(),
+                answer: answer.words(),
+                replaces: *replaces,
+            },
+        }
+    }
+}
+
+/// What was kept, in its job's file.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct KeptJobAnswer {
     job_path: String,
     /// The job's name as its file has it.
     name: String,
-    /// The entry's number there.
+    /// The number there of the answer, or of the sentence when that is all that was kept.
     number: u32,
     receipt: HandReceipt,
 }
@@ -157,27 +228,19 @@ pub(crate) struct KeptJobAnswer {
 fn prepare_keep(
     vault: &VaultRoot,
     root_path: &str,
-    form: &AnswerForm,
+    form: &KeepForm,
     today: &organization_documents::Day,
 ) -> Result<(KeptJobAnswer, Vec<organization_documents::FileWrite>), String> {
     let folder = RulesFolder::read(vault).map_err(|error| error.to_string())?;
-    let answer = AnswerToKeep {
-        job: match &form.job {
-            AskedJob::Kept { job_path } => TaughtJob::Kept(job_path.as_str()),
-            AskedJob::New { name, sentence } => TaughtJob::New {
-                name: name.as_str(),
-                sentence: sentence.as_str(),
-            },
-        },
-        about: form.about.as_str(),
-        question: form.question.as_ref().map(Text::as_str),
-        words: form.words.as_str(),
+    let signature = Signature {
         decided_by: form.decided_by.as_str(),
         typed_by: form.typed_by.as_str(),
         today,
     };
-    let kept = keep_answer(&folder, &answer, |path| taken(root_path, path))
-        .map_err(|refusal| coded(&format!("organization-job-{}", refusal.code()), ""))?;
+    let kept = keep_answer(&folder, &form.job.to_keep(), &signature, |path| {
+        taken(root_path, path)
+    })
+    .map_err(|refusal| coded(&format!("organization-job-{}", refusal.code()), ""))?;
     let receipt = kept.write.receipt();
     let files = prepare_files(vault, kept.write)?;
     Ok((
@@ -191,19 +254,19 @@ fn prepare_keep(
     ))
 }
 
-/// Keeps a person's answer in its job's file on `today`. The first answer about a job makes the
-/// file, with the job's own sentence as its first entry.
+/// Keeps what a person said about a job in its file on `today`. A new job's file is made with the
+/// job's own sentence as its first entry.
 #[tauri::command]
 pub(crate) async fn organization_keep_job_answer(
     root_path: String,
-    answer: AnswerForm,
+    keep: KeepForm,
     today: String,
 ) -> Result<KeptJobAnswer, String> {
     let today = day_of(&today)?;
     let vault = open(&root_path)?;
     let root = root_path.clone();
     let (kept, files) = run_on(Pool::Folder, move || {
-        Ok(prepare_keep(&vault, &root, &answer, &today))
+        Ok(prepare_keep(&vault, &root, &keep, &today))
     })
     .await??;
     write_all(&root_path, files).await?;
