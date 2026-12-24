@@ -48,6 +48,14 @@ fn names_in(dir: &Path) -> Vec<String> {
 }
 
 #[test]
+fn an_agent_without_a_chat_was_not_used_before() {
+    let base = TestFolder::new("never-chatted");
+    folder_in_use(&base, "claude-acp");
+    assert!(!chatted_before("claude-acp", &base));
+    assert!(!chatted_before("no-such-agent", &base));
+}
+
+#[test]
 fn only_the_past_chats_stay_in_an_agents_folder() {
     let cases: [(&str, &[&str], &[&str]); 2] = [
         ("claude-acp", &["projects/-vault/chat.jsonl"], &["projects"]),
@@ -67,6 +75,7 @@ fn only_the_past_chats_stay_in_an_agents_folder() {
         let chats: Vec<PathBuf> = chats.iter().map(|chat| put_chat(&dir, chat)).collect();
 
         clear_app_folder(runtime_id, &base, BRIEFLY).expect("the folder is cleared");
+        assert!(chatted_before(runtime_id, &base), "{runtime_id}");
 
         assert_eq!(names_in(&dir), left, "{runtime_id}");
         for chat in chats {

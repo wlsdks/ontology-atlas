@@ -317,7 +317,6 @@
     "mcpNone": "Atlas는 이 에이전트의 MCP 설정 파일을 쓰지 않아요. 에이전트 안내대로 이 폴더의 MCP 서버를 추가해요.",
     "showNotHere": "아직 대화할 수 없는 에이전트 {count}개 보기",
     "hideNotHere": "아직 대화할 수 없는 에이전트 접기",
-    "signedInCopied": "터미널 로그인을 써요",
     "signedInComputer": "이 컴퓨터의 로그인을 써요"
   },
   "mcp": {

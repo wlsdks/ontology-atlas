@@ -46,18 +46,18 @@ export function followChoicePointer(event: PointerEvent<HTMLButtonElement>) {
 }
 
 /**
- * The inside of a choice card: a glyph tile, the choice in words, and one line on why or what it
+ * The inside of a choice card: an optional glyph tile, the choice in words, and one line on why or what it
  * does. Placed inside a button with `CHAT_CHOICE_CLASS`.
  */
 export function ChatChoiceFace({
-  glyph,
+  glyph = null,
   label,
   detail = null,
   badge = null,
   tone = 'accent',
   wraps = false,
 }: {
-  glyph: ReactNode;
+  glyph?: ReactNode;
   label: ReactNode;
   detail?: ReactNode;
   badge?: ReactNode;
@@ -69,14 +69,16 @@ export function ChatChoiceFace({
     <span className={CARD_CLASS}>
       <span aria-hidden className={LIFT_LAYER_CLASS} />
       <span aria-hidden className={SPOTLIGHT_CLASS} />
-      <span
-        className={cn(
-          'flex size-8 shrink-0 items-center justify-center rounded-chip border',
-          GLYPH_CLASS[tone],
-        )}
-      >
-        {glyph}
-      </span>
+      {glyph ? (
+        <span
+          className={cn(
+            'flex size-8 shrink-0 items-center justify-center rounded-chip border',
+            GLYPH_CLASS[tone],
+          )}
+        >
+          {glyph}
+        </span>
+      ) : null}
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span className="flex min-w-0 items-center gap-2">
           <span

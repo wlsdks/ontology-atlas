@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use machine_calls::program_search::joined_without_unjoinable;
 
 use super::install::{cli::managed_cli_bin_dir, node::managed_node_bin_dir};
-use super::isolation::{ClaudeFolder, CurrentLogin, isolation_for};
+use super::isolation::{ClaudeFolder, CurrentLogin, chatted_before, isolation_for};
 use super::launch::adapter_bin_name;
 use super::registry::{RegistryLaunch, registry};
 use command_lookup::{FsProbe, candidate_bin_dirs, resolve_command};
@@ -42,6 +42,8 @@ pub(crate) struct AcpRuntimeStatus {
     pub isolated: bool,
     /// The app can install it into its own folder (`INSTALLABLE_CLI`).
     pub installable: bool,
+    /// Past chats are here, so a missing sign-in is asked for in the chat and not in the setup.
+    pub chatted_before: bool,
 }
 
 /// One answer for display and launch, or the UI names one program and runs another.
@@ -148,6 +150,7 @@ pub(crate) fn detect_runtimes(
                 },
                 isolated: isolation_for(&agent.id).is_some(),
                 installable: crate::acp::install::cli::installable_package(&agent.id).is_some(),
+                chatted_before: false,
             }
         })
         .collect()
@@ -181,6 +184,7 @@ pub(crate) fn detect_for_app(
     else {
         return runtimes;
     };
+    claude.chatted_before = chatted_before(&claude.id, app_data_dir);
     // Something else is missing first.
     if claude.state != "login-unknown" {
         return runtimes;

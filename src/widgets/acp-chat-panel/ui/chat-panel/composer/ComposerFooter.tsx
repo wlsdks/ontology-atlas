@@ -115,7 +115,8 @@ interface ComposerFooterProps {
   choicesRow: ReactNode;
   busy: boolean;
   connecting: boolean;
-  footerStatus: FooterStatus;
+  /** Null while a card above says what the chat waits for. */
+  footerStatus: FooterStatus | null;
   downloading: boolean;
   displayStatus: FooterStatus;
   turnElapsedLabel: string | null;
@@ -213,7 +214,7 @@ export function ComposerFooter({
         data-testid="acp-chat-session-actions"
         className="flex min-w-0 items-center gap-1"
       >
-        <span
+        {footerStatus ? <span
           data-acp-status-badge={footerStatus}
           className={cn(
             'flex min-w-0 items-center gap-1 text-label leading-label',
@@ -227,7 +228,7 @@ export function ComposerFooter({
             </span>
             {turnElapsedLabel ? <> <span data-testid="acp-turn-elapsed" className="tabular-nums">· {turnElapsedLabel}</span></> : null}
           </span>
-        </span>
+        </span> : null}
         <TooltipProvider delayDuration={200}>
           {hasHistory ? (
             <Tooltip content={t('history')} withProvider={false} side="top">

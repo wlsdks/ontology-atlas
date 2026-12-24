@@ -317,7 +317,6 @@
     "mcpNone": "AtlasはこのエージェントのMCP設定ファイルを書きません。エージェントの案内どおりにこのフォルダーのMCPサーバーを追加します。",
     "showNotHere": "まだ会話できないエージェント{count}件を表示",
     "hideNotHere": "まだ会話できないエージェントを隠す",
-    "signedInCopied": "ターミナルのサインインを使用",
     "signedInComputer": "コンピュータ共通のサインインを使用"
   },
   "mcp": {

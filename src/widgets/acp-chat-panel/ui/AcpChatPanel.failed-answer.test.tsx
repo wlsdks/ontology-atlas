@@ -287,6 +287,7 @@ describe('a Claude sign-in that ended', () => {
     await waitFor(() => expect(errorButtons()).toEqual(['acp-chat-error-sign-in', 'acp-chat-error-retry']));
     expect(screen.getByTestId('acp-chat-error').textContent).toContain('trouble.auth.hintApp trouble.auth.kept');
     fireEvent.click(screen.getByTestId('acp-chat-error-sign-in'));
+    fireEvent.click(screen.getByTestId('sign-in-way-plan'));
     await reopenAt(2);
     expect(count('session/prompt')).toBe(1);
     expect(box().value).toBe('What is a refund?');
@@ -303,6 +304,7 @@ describe('a Claude sign-in that ended', () => {
     await failSignedOut();
     await waitFor(() => expect(errorButtons()[0]).toBe('acp-chat-error-sign-in'));
     fireEvent.click(screen.getByTestId('acp-chat-error-sign-in'));
+    fireEvent.click(screen.getByTestId('sign-in-way-plan'));
     await screen.findByTestId('acp-chat-sign-in-failed');
     expect(count('initialize')).toBe(1);
     expect(errorButtons()).toHaveLength(2);
@@ -312,7 +314,7 @@ describe('a Claude sign-in that ended', () => {
     /** As Rust does it: while the sign-in waits no chat finds one, and ending it ends the press that made it. */
     async function signInWaiting() {
       let end: (() => void) | null = null;
-      answerNative(async () => 'terminal', () => new Promise((_, reject) => { end = () => reject(new Error('repair-failed:sign-in')); }));
+      answerNative(async () => 'computer', () => new Promise((_, reject) => { end = () => reject(new Error('repair-failed:sign-in')); }));
       const answered = native.invoke!;
       native.invoke = async (command, args) => {
         if (command === 'acp_setup_stop_sign_in') end?.();
@@ -320,6 +322,7 @@ describe('a Claude sign-in that ended', () => {
       };
       await failSignedOut();
       fireEvent.click(await screen.findByTestId('acp-chat-error-sign-in'));
+      fireEvent.click(screen.getByTestId('sign-in-way-plan'));
       return screen.findByTestId('acp-chat-error-cancel-sign-in');
     }
 
@@ -364,7 +367,7 @@ describe('a Claude sign-in that ended', () => {
     });
 
     it('ends a sign-in that waits on another screen before Try again starts the chat', async () => {
-      answerNative(async () => 'terminal');
+      answerNative(async () => 'computer');
       const answered = native.invoke!;
       let end!: () => void;
       native.invoke = (command, args) => (command === 'acp_setup_stop_sign_in' ? new Promise((resolve) => { end = () => resolve(null); }) : answered(command, args));
@@ -377,17 +380,18 @@ describe('a Claude sign-in that ended', () => {
     });
 
     it('goes on by itself after a sign-in pressed in the check on the card', async () => {
-      answerNative(async () => 'terminal');
+      answerNative(async () => 'computer');
       const answered = native.invoke!;
       native.invoke = async (command, args) => (command === 'acp_diagnose' ? [{ id: 'login', state: 'problem', fixable: true, blocked: false }] : answered(command, args));
       await failSignedOut();
       fireEvent.click(await screen.findByTestId('agent-doctor-scan'));
       fireEvent.click(await screen.findByTestId('agent-doctor-fix-login'));
+      fireEvent.click(screen.getByTestId('sign-in-way-plan'));
       await reopenAt(2);
     });
 
     it('still starts again when the sign-in could not be ended', async () => {
-      answerNative(async () => 'terminal');
+      answerNative(async () => 'computer');
       const answered = native.invoke!;
       native.invoke = async (command, args) => {
         if (command === 'acp_setup_stop_sign_in') throw 'sign-in-still-running';
@@ -397,13 +401,6 @@ describe('a Claude sign-in that ended', () => {
       fireEvent.click(await screen.findByTestId('acp-chat-error-retry'));
       await reopenAt(2);
     });
-  });
-
-  it('leads with Try again for the terminal\'s sign-in', async () => {
-    answerNative(async () => 'terminal');
-    await failSignedOut();
-    await waitFor(() => expect(screen.getByTestId('acp-chat-error').textContent).toContain('trouble.auth.hintTerminal'));
-    expect(errorButtons()).toEqual(['acp-chat-error-retry', 'acp-chat-error-sign-in']);
   });
 
   it('leads with Try again for a sign-in of the whole computer, and names no terminal', async () => {
@@ -428,6 +425,7 @@ describe('a Claude sign-in that ended', () => {
     fireEvent.click(await screen.findByTestId('agent-doctor-scan'));
     expect((await screen.findByTestId('agent-doctor-reset-note')).textContent).toBe('resetNote');
     fireEvent.click(screen.getByTestId('acp-chat-error-sign-in'));
+    fireEvent.click(screen.getByTestId('sign-in-way-plan'));
     await screen.findByTestId('acp-chat-sign-in-failed');
     fireEvent.click(await screen.findByTestId('agent-doctor-reset'));
     await waitFor(() => expect(screen.getByTestId('agent-doctor-failure').dataset.resetError).toBe('busy'));

@@ -62,11 +62,19 @@ pub(crate) fn kept_for(runtime_id: &str, app_data_dir: &Path) -> Kept {
         removable: sign_in == KeptSignIn::App
             || config_dir.is_symlink()
             || holds_more_than_chats(spec, &config_dir),
-        past_chats: spec
-            .chats
-            .iter()
-            .any(|name| holds_a_chat(&config_dir.join(name))),
+        past_chats: holds_past_chats(spec, &config_dir),
     }
+}
+
+/// Whether a chat of this agent was held here before.
+pub(crate) fn chatted_before(runtime_id: &str, app_data_dir: &Path) -> bool {
+    isolation_for(runtime_id).is_some_and(|spec| holds_past_chats(spec, &spec.dir(app_data_dir)))
+}
+
+fn holds_past_chats(spec: &IsolationSpec, config_dir: &Path) -> bool {
+    spec.chats
+        .iter()
+        .any(|name| holds_a_chat(&config_dir.join(name)))
 }
 
 fn holds_more_than_chats(spec: &IsolationSpec, config_dir: &Path) -> bool {

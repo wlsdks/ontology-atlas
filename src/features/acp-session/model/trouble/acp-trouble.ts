@@ -13,7 +13,8 @@ export interface AcpTrouble {
 // The tool's own plan limit, not the app: retrying cannot work until the hour in the message.
 const LIMIT = /rate[_ ]?limit|session limit|usage limit|quota|too many requests|429/i;
 // Wording differs per adapter (claude `authentication_failed`, others `Authentication required`).
-const AUTH = /authentication[_ ]?(failed|required)|oauth|not logged ?in|unauthorized|401/i;
+// `sign-in-needed` is Atlas's own answer: it did not start a chat that has no sign-in.
+const AUTH = /sign-in-needed|authentication[_ ]?(failed|required)|oauth|not logged ?in|unauthorized|401/i;
 /**
  * An interrupted first download leaves a half-built npx cache. Matches an `_npx/<hex>` path
  * or npm's "could not read package.json". The app self-heals it
@@ -46,6 +47,11 @@ export function readAcpTrouble(raw: string, diagnostics: readonly string[] = [])
             ? 'network'
             : 'unknown';
   return { kind, detail };
+}
+
+/** Atlas did not start the agent, because its folder is not signed in: nothing broke, and the screen asks for the sign-in. */
+export function asksForSignIn(raw: string): boolean {
+  return /^(?:isolation-failed:)?sign-in-needed\b/.test(raw.trim());
 }
 
 /** Whether a retry met the trouble it was meant to end; two unknown ones are the same only in the same words. */

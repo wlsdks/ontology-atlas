@@ -1,10 +1,11 @@
-import { useEffect, useId, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Check, Circle } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import { Button } from '@/shared/ui';
+import { SignInWays } from '@/shared/ui/agent-dock/sign-in-ways';
 import { VendorMark } from '@/shared/ui/marks/service-marks/vendor-mark';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -61,6 +62,7 @@ export function AgentSetupCard({
   const t = useTranslations('agentSetup');
   const setup = useAgentSetup(runtimeId, { onReady, onFound, onRemoved, onRemoveCutOff, deps });
   const titleId = useId();
+  const [choosing, setChoosing] = useState(false);
   const { plan } = setup;
   /* An install that failed while nobody looked says so to whoever comes back, but not beside what a Remove just did or could not do. */
   const phase: SetupPhase =
@@ -88,9 +90,22 @@ export function AgentSetupCard({
     return (
       <>
         {inPlaceOfOffer({
-          signIn: setup.signIn,
-          disabled: removing,
-          note: phase.kind === 'notFinished' ? <StatusLine>{t('signIn.notFinished')}</StatusLine> : null,
+          signIn: () => setChoosing(true),
+          disabled: removing || choosing,
+          note: phase.kind === 'notFinished' || choosing ? (
+            <div className="grid min-w-0 gap-2">
+              {phase.kind === 'notFinished' ? <StatusLine>{t('signIn.notFinished')}</StatusLine> : null}
+              {choosing ? (
+                <SignInWays
+                  disabled={removing}
+                  onChoose={(way) => {
+                    setChoosing(false);
+                    setup.signIn(way);
+                  }}
+                />
+              ) : null}
+            </div>
+          ) : null,
         })}
         {removal}
       </>
@@ -200,18 +215,17 @@ function Next({ phase, setup }: { phase: SetupPhase; setup: ReturnType<typeof us
     case 'offer':
       return action(t('card.setUp'), setup.openSheet);
     case 'signIn':
-      return action(t('signIn.action'), setup.signIn);
     case 'notFinished':
       return (
         <>
-          {line(t('signIn.notFinished'))}
-          {action(t('signIn.action'), setup.signIn)}
+          {line(t(phase.kind === 'signIn' ? 'ownSignIn.why' : 'signIn.notFinished'))}
+          <SignInWays onChoose={setup.signIn} />
         </>
       );
     case 'waiting':
       return action(
         t('signIn.again'),
-        setup.signIn,
+        setup.signInAgain,
         'outline',
         setup.endingSignIn,
         <Button size="md" variant="ghost" data-testid="agent-setup-cancel-sign-in" disabled={setup.endingSignIn} onClick={setup.cancelSignIn}>

@@ -317,7 +317,6 @@
     "mcpNone": "Atlas does not write this agent's MCP config. Add this folder's MCP server as the agent's guide says.",
     "showNotHere": "{count, plural, one {Show # agent you cannot chat with yet} other {Show # agents you cannot chat with yet}}",
     "hideNotHere": "Hide agents you cannot chat with yet",
-    "signedInCopied": "Your terminal's sign-in",
     "signedInComputer": "This computer's sign-in"
   },
   "mcp": {

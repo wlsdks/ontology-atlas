@@ -40,9 +40,7 @@ const SPECIFIED: Record<string, readonly string[]> = {
     'agents.accounts.add.same', 'workStatus.taskAccount.label', 'workStatus.taskAccount.pick',
     'workStatus.taskAccount.once', 'workStatus.taskAccount.keep', 'workStatus.taskAccount.signedOut',
     'workStatus.taskAccount.startSwitched', 'workStatus.taskAccount.pickOne', 'workStatus.taskAccount.gone',
-    'workStatus.taskAccount.goneKept', 'workStatus.taskAccount.manage', 'agentSetup.ownSignIn.ask',
-    'agentSetup.ownSignIn.why', 'agentSetup.ownSignIn.plan', 'agentSetup.ownSignIn.sso',
-    'agentSetup.ownSignIn.console', 'agentSetup.ownSignIn.consoleWhat',
+    'workStatus.taskAccount.goneKept', 'workStatus.taskAccount.manage',
   ],
   'docs/specs/2026-12-09-workshop-tower.md': [
     'workStatus.act.leftover.button', 'workStatus.act.leftover.what', 'workStatus.act.leftover.ask', 'workStatus.act.leftover.result',

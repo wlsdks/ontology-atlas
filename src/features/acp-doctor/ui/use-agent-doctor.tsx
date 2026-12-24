@@ -6,6 +6,8 @@ import { CheckCircle2, ChevronDown, RotateCcw, Stethoscope } from 'lucide-react'
 import { Chip, IconButton } from '@/shared/ui/controls/controls';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import type { SignInWay } from '@/shared/lib/agent-chat/sign-in-way';
+import { SignInWays } from '@/shared/ui/agent-dock/sign-in-ways';
 import { beganDeleting, clearingErrorOf, installedProgramName, isRefusal, type ClearingError } from '@/shared/lib/agent-chat/clearing-error';
 import { useKeychainWait } from '@/shared/lib/agent-chat/use-keychain-wait';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
@@ -49,8 +51,8 @@ export function useAgentDoctor(
   /** Check and Reconnect as named icon buttons, for a row whose lane has no room for their words. */
   { iconOnly = false, pressSignIn, onChecked }: {
     iconOnly?: boolean;
-    /** The press the Sign in of the check makes, where a card beside it follows the sign-in to its end; null leaves it to the check. */
-    pressSignIn?: RefObject<(() => void) | null>;
+    /** What a way chosen on the check does, where a card beside it follows the sign-in to its end; null leaves it to the check. */
+    pressSignIn?: RefObject<((way: SignInWay) => void) | null>;
     /** What a check the person asked for found. */
     onChecked?: (checks: readonly AcpCheck[]) => void;
   } = {},
@@ -60,6 +62,8 @@ export function useAgentDoctor(
   const tSignIn = useTranslations('agentSetup.signIn');
   const [checks, setChecks] = useState<AcpCheck[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  /** Sign in was pressed on the check, and the person has not said how yet. */
+  const [choosingWay, setChoosingWay] = useState(false);
   const [failed, setFailed] = useState<'check' | InstallFailure | ClearingError | null>(null);
   /* `null` draws nothing: no 0% bar for work that has not started. */
   const [progress, setProgress] = useState<AcpInstallProgress | null>(null);
@@ -145,10 +149,11 @@ export function useAgentDoctor(
   );
 
   const fix = useCallback(
-    (checkId: string) => {
+    (checkId: string, way?: SignInWay) => {
       cancelled.current = false;
       setEnding(false);
-      return applyChange(checkId, () => repairAgentCheck(runtimeId, checkId));
+      setChoosingWay(false);
+      return applyChange(checkId, () => repairAgentCheck(runtimeId, checkId, way));
     },
     [applyChange, runtimeId],
   );
@@ -168,8 +173,8 @@ export function useAgentDoctor(
   }, [runtimeId, onChanged]);
   const waitsForKeychain = useKeychainWait(busy === 'reset' && runtimeId === 'claude-acp');
 
-  const signIn = useCallback(async (): Promise<SignInEnd> => {
-    const login = (await fix('login'))?.find((check) => check.id === 'login');
+  const signIn = useCallback(async (way: SignInWay): Promise<SignInEnd> => {
+    const login = (await fix('login', way))?.find((check) => check.id === 'login');
     if (login && login.state !== 'problem') return 'signedIn';
     return cancelled.current ? 'cancelled' : 'notFinished';
   }, [fix]);
@@ -177,6 +182,7 @@ export function useAgentDoctor(
   const forget = useCallback(() => {
     forgotten.current += 1;
     setChecks(null);
+    setChoosingWay(false);
     setFailed(null);
     setProgress(null);
     setBusy((current) => (current === 'scan' ? null : current));
@@ -467,9 +473,9 @@ export function useAgentDoctor(
                     size="sm"
                     tone="accent"
                     data-testid={`agent-doctor-fix-${check.id}`}
-                    disabled={busy !== null}
+                    disabled={busy !== null || (check.id === 'login' && choosingWay)}
                     onClick={() => {
-                      if (check.id === 'login' && pressSignIn?.current) pressSignIn.current();
+                      if (check.id === 'login') setChoosingWay(true);
                       else void fix(check.id);
                     }}
                     className="shrink-0 border-[color:var(--color-indigo-a46)] bg-[color:var(--color-indigo-a16)] hover:bg-[color:var(--color-indigo-a24)]"
@@ -502,8 +508,19 @@ export function useAgentDoctor(
                     data-testid="agent-doctor-next-login-sign-in"
                     className="w-full basis-full break-keep pl-3.5 text-label leading-prose text-[color:var(--color-text-quaternary)]"
                   >
-                    {t(check.detail === 'terminal-none' ? 'signInHintNobody' : 'signInHint')}
+                    {t('signInHint')}
                   </span>
+                ) : null}
+                {check.id === 'login' && check.state === 'problem' && check.fixable && choosingWay ? (
+                  <div className="w-full basis-full pl-3.5 pt-1">
+                    <SignInWays
+                      disabled={busy !== null}
+                      onChoose={(way) => {
+                        if (pressSignIn?.current) pressSignIn.current(way);
+                        else void fix('login', way);
+                      }}
+                    />
+                  </div>
                 ) : null}
                 {check.id === 'cli' && check.state === 'problem' && toolMissing && installPlan ? (
                   <span

@@ -31,6 +31,8 @@ const bridge = vi.hoisted(() => ({
   starts: 0,
   /** `acp_start` never settles — an agent launch that hangs. */
   hangStart: false,
+  /** What `acp_start` refuses the next starts with, as Rust sends it. */
+  refuseStart: null as string | null,
 }));
 
 /** Not ready, as the stub ships: every case that expects a card keeps it unless it says otherwise. */
@@ -45,6 +47,7 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
   prepareAcpAdapter: async () => 'ready',
   startAcpSession: () => {
     bridge.starts += 1;
+    if (bridge.refuseStart) return Promise.reject(bridge.refuseStart);
     return bridge.hangStart ? new Promise<string>(() => {}) : Promise.resolve('acp-1-999');
   },
   sendAcpLine: async (_id: string, line: string) => {
@@ -251,5 +254,6 @@ export function resetPanelHarness() {
   bridge.activeSessionId = null;
   bridge.starts = 0;
   bridge.hangStart = false;
+  bridge.refuseStart = null;
   undo.snapshot = null;
 }
