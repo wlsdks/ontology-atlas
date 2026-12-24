@@ -11,6 +11,7 @@ use std::fs;
 use std::path::Path;
 
 use confined_files::{VAULT_SOURCES_DIR, VaultRoot, WalkedKind, vault_walk_lists};
+use folder_answers::picked_folder::is_a_build_file;
 use vault_document::LoadedVault;
 use vault_document::schema::RepeatedFixesPage;
 
@@ -67,6 +68,7 @@ fn walk_candidates(
     root: &DiscoveryRoot,
     prefix: &str,
     depth: usize,
+    in_a_package: bool,
     report: &mut SourceDiscoveryReport,
 ) {
     if depth > DISCOVERY_MAX_DEPTH || report.truncated {
@@ -75,7 +77,14 @@ fn walk_candidates(
     let Ok(entries) = fs::read_dir(directory) else {
         return;
     };
-    for entry in entries.flatten() {
+    let entries: Vec<fs::DirEntry> = entries.flatten().collect();
+    // The root's own build file says only that the whole folder is code, and it still files documents.
+    let in_a_package = in_a_package
+        || (depth > 0
+            && entries
+                .iter()
+                .any(|entry| is_a_build_file(&entry.file_name().to_string_lossy())));
+    for entry in entries {
         if report.candidates.len() >= DISCOVERY_MAX_CANDIDATES {
             report.truncated = true;
             return;
@@ -112,11 +121,19 @@ fn walk_candidates(
             {
                 continue;
             }
-            walk_candidates(&entry.path(), root, &relative, depth + 1, report);
+            walk_candidates(
+                &entry.path(),
+                root,
+                &relative,
+                depth + 1,
+                in_a_package,
+                report,
+            );
         } else if file_type.is_file()
             && discovery_accepts_file(&name)
             && (root.open_folder
-                || !(offered_only_from_open_folder(&name) || is_a_programs_data(&relative)))
+                || !(offered_only_from_open_folder(&name)
+                    || is_a_programs_data(&relative, in_a_package)))
         {
             let Ok(metadata) = entry.metadata() else {
                 continue;
@@ -159,7 +176,7 @@ fn walk_roots(roots: &[DiscoveryRoot]) -> SourceDiscoveryReport {
             continue;
         }
         let start = report.candidates.len();
-        walk_candidates(&canonical, root, "", 0, &mut report);
+        walk_candidates(&canonical, root, "", 0, false, &mut report);
         for candidate in report.candidates.iter().skip(start) {
             if let Some(offer) = SourceOffer::of_file(
                 canonical.join(&candidate.relative_path),

@@ -231,13 +231,15 @@ pub(crate) fn holds_a_code_roots_tests(name: &str) -> bool {
 const DISCOVERY_CODE_ROOT_PROGRAM_DIRS: &[&str] = &["src", "scripts"];
 const DISCOVERY_PLAIN_DATA_EXTENSIONS: &[&str] = &["txt", "csv", "tsv"];
 
-/// Takes the path relative to the code root, slash-joined.
-pub(crate) fn is_a_programs_data(relative: &str) -> bool {
+/// Takes the path relative to the code root, slash-joined, and whether the file stands in a
+/// package below that root.
+pub(crate) fn is_a_programs_data(relative: &str, in_a_package: bool) -> bool {
     let lowered = relative.to_ascii_lowercase();
     let mut segments = lowered.split('/').rev();
     let name = segments.next().unwrap_or_default();
     DISCOVERY_PLAIN_DATA_EXTENSIONS.contains(&lower_extension(name).as_str())
-        && segments.any(|folder| DISCOVERY_CODE_ROOT_PROGRAM_DIRS.contains(&folder))
+        && (in_a_package
+            || segments.any(|folder| DISCOVERY_CODE_ROOT_PROGRAM_DIRS.contains(&folder)))
 }
 
 fn names_a_repository_guide(lowered: &str) -> bool {
