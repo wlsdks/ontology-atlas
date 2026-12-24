@@ -42,7 +42,7 @@ const PROFILES = Object.freeze(['debug', 'local', 'release']);
 const TIME_LIMIT_MS = 20_000;
 /** When every donor is busy, the best one may only be seeding another worktree, which ends soon. */
 const WAIT_FOR_SEEDER_SECONDS = 4;
-/** Two finish sooner than one; eight took as long as one and ten times the processor time. */
+/** Of `cp`, when whole folders cannot be cloned: two finish sooner than one, eight as late as one. */
 const COPIES = 2;
 
 const read = (file) => { try { return readFileSync(file, 'utf8'); } catch { return ''; } };
@@ -70,20 +70,38 @@ export function rankDonors({ root, worktrees, host, profile = 'debug' }) {
     .sort((a, b) => b.score - a.score || b.builtAt - a.builtAt);
 }
 
-/** Clones package folders with their times kept; resolves false on the first failure or at the limit. */
-async function clonePackages(build, packages, into, limitMs) {
-  const share = Math.ceil(packages.length / COPIES);
-  const copies = Array.from({ length: COPIES }, (_, at) => packages.slice(at * share, (at + 1) * share))
-    .filter((names) => names.length > 0)
-    .map((names) => spawn('/bin/cp', ['-c', '-p', '-R', ...names, into], { cwd: build, stdio: 'ignore' }));
-  const stop = () => { for (const copy of copies) copy.kill('SIGKILL'); };
-  const timer = setTimeout(stop, limitMs);
-  const ended = await Promise.all(copies.map((copy) => new Promise((resolve) => {
-    copy.on('error', () => resolve(false));
-    copy.on('exit', (code) => resolve(code === 0));
+/** Runs programs side by side and says whether all ended well, or `late` when the limit stopped them. */
+async function runAll(commands, cwd, limitMs) {
+  const children = commands.map(([program, args]) => spawn(program, args, { cwd, stdio: 'ignore' }));
+  let late = false;
+  const timer = setTimeout(() => { late = true; for (const child of children) child.kill('SIGKILL'); }, limitMs);
+  const ended = await Promise.all(children.map((child) => new Promise((resolve) => {
+    child.on('error', () => resolve(false));
+    child.on('exit', (code) => resolve(code === 0));
   })));
   clearTimeout(timer);
-  return ended.every(Boolean);
+  return late ? 'late' : ended.every(Boolean) ? 'done' : 'failed';
+}
+
+/**
+ * `clonefileat` clones a folder with everything in it in one call. macOS then tells its file-change
+ * service of one change, where `cp` makes ten to twenty for each file: a new worktree's million
+ * changes went to every program that watches files. Neither Node nor `cp` offers the call, and Perl
+ * comes with macOS. The manual advises against whole folder trees; these are one package each.
+ */
+const CLONE_FOLDERS = 'my $into = shift; for (@ARGV) { exit 1 if syscall(462, -2, $_, -2, "$into/$_", 1) != 0 }';
+
+/** Clones package folders with their times kept; resolves false on the first failure or at the limit. */
+export async function clonePackages(build, packages, into, limitMs, perl = '/usr/bin/perl') {
+  const whole = await runAll([[perl, ['-e', CLONE_FOLDERS, into, ...packages]]], build, limitMs);
+  if (whole !== 'failed') return whole === 'done';
+  rmSync(into, { recursive: true, force: true });
+  mkdirSync(into, { recursive: true });
+  const share = Math.ceil(packages.length / COPIES);
+  const commands = Array.from({ length: COPIES }, (_, at) => packages.slice(at * share, (at + 1) * share))
+    .filter((names) => names.length > 0)
+    .map((names) => ['/bin/cp', ['-c', '-p', '-R', ...names, into]]);
+  return (await runAll(commands, build, limitMs)) === 'done';
 }
 
 function anyFileNames(folder, needles) {
