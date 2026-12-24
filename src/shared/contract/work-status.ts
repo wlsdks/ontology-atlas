@@ -49,7 +49,11 @@ export type AgentSessionRow = {
 /**
  * The worktree the session's own folder lies in.
  */
-worktreeId: string, pid: number, state: AgentSessionState,
+worktreeId: string, pid: number,
+/**
+ * None: the list was not read lately, and what it last said of the session no longer stands.
+ */
+state: AgentSessionState | null,
 /**
  * One line of at most 60 characters; never written, logged or sent anywhere but the page.
  * Absent while names are switched off, or when the list gives none.

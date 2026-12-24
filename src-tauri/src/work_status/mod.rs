@@ -28,6 +28,8 @@ mod load;
 pub(crate) mod operations;
 mod process_signal;
 pub(crate) mod running;
+#[cfg(test)]
+mod seeded_random;
 mod step_trail;
 mod switch;
 mod tracked_files;
