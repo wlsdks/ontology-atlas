@@ -11,7 +11,6 @@ use workaround_count::attribute::{Attribution, ConceptPath};
 use workaround_count::{ReportStatus, WorkaroundFinding, WorkaroundProgress, WorkaroundReport};
 
 use super::{WEEKS, day_text, week_snapshots};
-use crate::workarounds::count::classified::FileState;
 use crate::workarounds::count::git::LineCommit;
 use crate::workarounds::count::kept_weeks::{self, KeptWeeks};
 use crate::workarounds::count::{CountCache, count_repository, is_counted};
@@ -345,6 +344,8 @@ fn a_recount_and_each_week_classify_only_versions_not_seen_before() {
 #[cfg(unix)]
 #[test]
 fn a_second_count_reads_only_the_files_written_since() {
+    use crate::workarounds::count::classified::FileState;
+
     let repository = Repository::new();
     let folder = &repository.root;
     repository.write("src/a.ts", &marks(1));
