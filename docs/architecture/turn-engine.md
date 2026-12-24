@@ -21,7 +21,7 @@ holds no rule and no protocol. Words: [glossary.md](glossary.md). Numbers:
 | Fault | Evidence |
 |---|---|
 | A conversation with an agent program lives in the page | 6,644 lines of TypeScript outside tests hold its protocol, state and rules (N7); Rust holds only the pipes (`acp/session.rs`, N8) |
-| A page reload loses the conversation and leaves its agent running | on reload Rust ends the API runner's turns and forgets the window's folders, but not the agent programs: VERIFIED `src-tauri/src/lib.rs:282-303` |
+| A page reload loses the conversation | since S02 the reload ends the agents that are idle or waiting, where they ran on before; the conversation itself is still lost, and none can run with no page |
 | Permission is decided in two languages | 1,345 lines under `permissions/` in the page (N7), and 252 lines in `acp/session/permission_verdict.rs` (N8) |
 | The page composes what the agent receives | `acp_send(line: String)`: VERIFIED `acp/session.rs:798-810` |
 | Nothing but the page can run a conversation | a run of a bot, and Running's "start one here", have no way in |
@@ -261,7 +261,9 @@ section 4). **R-TURN-9. A card is a level owned by whoever asked, answered throu
 answer arrives first wins, and the second gets `already-so`.**
 
 **Stopping never queues.** `turn_cancel` and `agent_end` do not wait in the conversation's inbox
-behind the agent's output; [processes.md](processes.md), section 4, owns the rule.
+behind the agent's output; [processes.md](processes.md), section 4, owns the rule. A cancelled turn
+answers each open permission request with the protocol's own `cancelled`, never with a refusal: the
+protocol asks it of a client that cancels, and a refusal would tell the agent to go on without that step.
 
 ### 2.5 After an interruption
 
