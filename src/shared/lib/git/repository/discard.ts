@@ -2,6 +2,7 @@ import { nativeInvoke } from "@/shared/lib/desktop-shell/native-invoke";
 
 import type { GitNoTick } from "./changes";
 import type { GitShownFile } from "./commit";
+import { inTurn } from "./turn-wait";
 
 /** Typed wrappers over `src-tauri/src/git/discard.rs` and `held_text.rs`, which own the contract. */
 
@@ -75,12 +76,16 @@ export async function gitDiscard(
   vaultPath: string,
   asked: GitShownFile & { held: boolean; instead: "trash" | null },
 ): Promise<GitDiscardAnswer | null> {
-  return (await nativeInvoke()?.<GitDiscardAnswer | null>("git_discard", { vaultPath, ...asked })) ?? null;
+  const invoke = nativeInvoke();
+  if (!invoke) return null;
+  return (await inTurn(vaultPath, "file", () => invoke<GitDiscardAnswer | null>("git_discard", { vaultPath, ...asked }))) ?? null;
 }
 
 /** The number of an act puts all its files back, that of a file only itself. */
 export async function gitPutBack(vaultPath: string, putBack: number): Promise<GitPutBackAnswer | null> {
-  return (await nativeInvoke()?.<GitPutBackAnswer | null>("git_put_back", { vaultPath, putBack })) ?? null;
+  const invoke = nativeInvoke();
+  if (!invoke) return null;
+  return (await inTurn(vaultPath, "file", () => invoke<GitPutBackAnswer | null>("git_put_back", { vaultPath, putBack }))) ?? null;
 }
 
 /** What can be put back, the latest act first. Asking also returns a file that an unexpected end of the app left aside. */

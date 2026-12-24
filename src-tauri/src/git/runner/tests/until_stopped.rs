@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::git::test_support::Scratch;
+use crate::git::test_support::presses::a_turn;
 
 /// The hook sleeps past the clock that ends every other run of this thread.
 #[cfg(unix)]
@@ -14,7 +15,7 @@ fn a_run_a_person_may_stop_is_ended_by_no_clock() {
     std::fs::create_dir_all(&programs).unwrap();
     let _short = stand_in::install(&programs, Duration::from_millis(500));
     let commit = ["commit", "-qm", "slow", "--", "one.md"];
-    let run = run_git_until_stopped(&scratch.work, &commit, b"", &|| false);
+    let run = run_git_until_stopped(&a_turn(), &scratch.work, &commit, b"", &|| false);
     let Ok(StoppableRun::Finished(run)) = run else {
         panic!("{run:?}");
     };
@@ -45,7 +46,7 @@ fn a_stop_answers_though_the_run_never_starts() {
 fn a_run_stopped_before_it_began_starts_nothing() {
     let scratch = Scratch::new("until-stopped-before");
     let args = ["branch", "made"];
-    let run = run_git_until_stopped(&scratch.work, &args, b"", &|| true);
+    let run = run_git_until_stopped(&a_turn(), &scratch.work, &args, b"", &|| true);
     assert!(matches!(run, Ok(StoppableRun::Stopped)));
     assert_eq!(scratch.git(&["branch", "--list", "made"]), "");
 }
@@ -62,6 +63,7 @@ fn stops_in(hook: &str, records: bool) {
     let holds = || std::fs::read_to_string(scratch.work.join(".git").join("hook-pid"));
 
     let run = run_git_until_stopped(
+        &a_turn(),
         &scratch.work,
         &["commit", "-F", "-", "--", "one.md"],
         "제목\n".as_bytes(),

@@ -397,7 +397,7 @@ fn a_secret_file_is_held_and_its_text_is_in_no_answer() {
     planted.write(".env", "TOKEN=mine\n");
     let answer = aborted(&planted, &asked(&planted));
     assert_eq!(answer["kept"], json!([".env"]));
-    let held = json!(crate::git::held_text::git_held_texts(planted.vault()).unwrap());
+    let held = json!(crate::git::test_support::presses::git_held_texts(planted.vault()).unwrap());
     assert!(!held.to_string().contains("TOKEN"), "{held}");
     let number = u32::try_from(answer["putBack"].as_u64().unwrap()).unwrap();
     let copied = crate::git::held_text::git_held_text(planted.vault(), number);

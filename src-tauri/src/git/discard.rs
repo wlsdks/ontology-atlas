@@ -13,10 +13,12 @@
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 
+use act_door::Turn;
 use serde::Serialize;
 
-use super::held_text::OnlyAct;
 use super::repo::find_repo_root;
+use super::repository_commit::running::Doing;
+use super::turn::{at_once, in_turn};
 use crate::app_shell::trash::{show, system_trash};
 use crate::coded_error::coded;
 use crate::vault::GrantedVault;
@@ -29,9 +31,10 @@ mod tests;
 mod unfinished;
 
 pub(super) use last_commit::{clear, left, unstage};
-pub(super) use unfinished::{take_up_unfinished, take_up_when_idle};
+pub(super) use unfinished::take_up_unfinished;
 
-use case::{Asked, Case, Goes, Instead, Why};
+pub(super) use case::{Asked, Instead};
+use case::{Case, Goes, Why};
 
 /// What the press would do, for the question before it.
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -93,42 +96,53 @@ pub enum GitDiscardAnswer {
 
 /// What Discard of the changed file `path` would do, as the row with this `stamp` shows it. `None`
 /// outside a repository.
-#[tauri::command(async)]
-pub fn git_discard_ask(
+#[tauri::command]
+pub async fn git_discard_ask(
     vault_path: String,
     path: String,
     old_path: Option<String>,
     stamp: String,
 ) -> Result<Option<GitDiscardQuestion>, String> {
-    crate::blocking::in_place(|| {
-        let Some(root) = find_repo_root(&GrantedVault::named_or_code(&vault_path)?)? else {
-            return Ok(None);
-        };
-        let asked = Asked {
-            path,
-            old_path,
-            stamp,
-        };
-        take_up_when_idle(&root);
-        let trash = system_trash();
-        let case = Case::read(&root, &asked, trash.is_here())?;
-        Ok(Some(match case {
-            Case::Changed => GitDiscardQuestion::Changed,
-            Case::Refused(why) => GitDiscardQuestion::Refused { why },
-            Case::Open(open) => GitDiscardQuestion::Asks {
-                goes: open.goes,
-                changes: open.changes(&root),
-                held: open.is_held(),
-                instead: open.instead(),
-            },
-        }))
+    let asked = Asked {
+        path,
+        old_path,
+        stamp,
+    };
+    at_once(vault_path, move |turn, vault| {
+        ask(turn.as_ref(), vault, &asked)
     })
+    .await
+}
+
+pub(super) fn ask(
+    turn: Option<&Turn>,
+    vault: &GrantedVault,
+    asked: &Asked,
+) -> Result<Option<GitDiscardQuestion>, String> {
+    let Some(root) = find_repo_root(vault)? else {
+        return Ok(None);
+    };
+    if let Some(turn) = turn {
+        take_up_unfinished(turn, &root);
+    }
+    let trash = system_trash();
+    let case = Case::read(&root, asked, trash.is_here())?;
+    Ok(Some(match case {
+        Case::Changed => GitDiscardQuestion::Changed,
+        Case::Refused(why) => GitDiscardQuestion::Refused { why },
+        Case::Open(open) => GitDiscardQuestion::Asks {
+            goes: open.goes,
+            changes: open.changes(&root),
+            held: open.is_held(),
+            instead: open.instead(),
+        },
+    }))
 }
 
 /// Discards the changed file `path`. `held` and `instead` are what the question said. `None` outside
 /// a repository.
-#[tauri::command(async)]
-pub fn git_discard(
+#[tauri::command]
+pub async fn git_discard(
     vault_path: String,
     path: String,
     old_path: Option<String>,
@@ -136,28 +150,44 @@ pub fn git_discard(
     held: bool,
     instead: Option<Instead>,
 ) -> Result<Option<GitDiscardAnswer>, String> {
-    crate::blocking::in_place(|| {
-        let Some(root) = find_repo_root(&GrantedVault::named_or_code(&vault_path)?)? else {
-            return Ok(None);
-        };
-        let asked = Asked {
-            path,
-            old_path,
-            stamp,
-        };
-        let trash = system_trash();
-        let only_act = OnlyAct::wait(&root);
-        take_up_unfinished(&root, &only_act);
-        let answer = match Case::read(&root, &asked, trash.is_here())? {
-            Case::Changed => GitDiscardAnswer::Changed,
-            Case::Refused(why) => GitDiscardAnswer::Refused { why },
-            Case::Open(open) if (open.is_held(), open.instead()) != (held, instead) => {
-                GitDiscardAnswer::Changed
-            }
-            Case::Open(open) => act::discard(&root, *open, &*trash)?,
-        };
-        Ok(Some(answer))
+    let asked = Asked {
+        path,
+        old_path,
+        stamp,
+    };
+    let agreed = Agreed { held, instead };
+    in_turn(vault_path, Doing::File, move |turn, vault| {
+        discard(turn, vault, &asked, agreed)
     })
+    .await
+}
+
+/// What the question said.
+pub(super) struct Agreed {
+    pub(super) held: bool,
+    pub(super) instead: Option<Instead>,
+}
+
+pub(super) fn discard(
+    turn: &Turn,
+    vault: &GrantedVault,
+    asked: &Asked,
+    agreed: Agreed,
+) -> Result<Option<GitDiscardAnswer>, String> {
+    let Some(root) = find_repo_root(vault)? else {
+        return Ok(None);
+    };
+    let trash = system_trash();
+    take_up_unfinished(turn, &root);
+    let answer = match Case::read(&root, asked, trash.is_here())? {
+        Case::Changed => GitDiscardAnswer::Changed,
+        Case::Refused(why) => GitDiscardAnswer::Refused { why },
+        Case::Open(open) if (open.is_held(), open.instead()) != (agreed.held, agreed.instead) => {
+            GitDiscardAnswer::Changed
+        }
+        Case::Open(open) => act::discard(turn, &root, *open, &*trash)?,
+    };
+    Ok(Some(answer))
 }
 
 /// Where the files went that Discard put in the Trash since Atlas started; each one's number is its

@@ -12,6 +12,7 @@
 
 mod activity;
 mod agent_processes;
+mod agent_roll;
 mod agent_sessions;
 pub(crate) mod asked_repository;
 pub(crate) mod cleanup;
@@ -28,6 +29,8 @@ mod load;
 pub(crate) mod operations;
 mod process_signal;
 pub(crate) mod running;
+#[cfg(test)]
+mod seeded_random;
 mod step_trail;
 mod switch;
 mod tracked_files;

@@ -9,8 +9,10 @@ use std::time::SystemTime;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::git::held_text::git_put_back;
 use crate::git::repository_files::test_support::Planted;
+use crate::git::test_support::presses::{
+    git_conflict_settle, git_merge_abort, git_merge_abort_ask, git_merge_finish, git_put_back,
+};
 
 mod abort;
 mod abort_refused;
