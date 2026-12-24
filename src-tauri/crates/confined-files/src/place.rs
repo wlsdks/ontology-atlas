@@ -49,15 +49,21 @@ impl Place {
 
     /// Of what every worktree of a repository shares, by any folder in one of them.
     pub fn of_repository(folder: &Path) -> Self {
-        let real = with_its_folders_resolved(folder);
-        let shared = real.ancestors().find_map(shared_git_folder);
-        Self::of(&shared.unwrap_or(real))
+        Self::of(&repository_folder(folder))
     }
 
     pub fn is_same(&self, other: &Self) -> bool {
         let is_unknown = self.0.is_empty() || other.0.is_empty();
         is_unknown || self.0.iter().any(|reached| other.0.contains(reached))
     }
+}
+
+/// The real path of what every worktree of a repository shares, by any folder in one of them; of
+/// `folder` itself where no repository holds it.
+pub fn repository_folder(folder: &Path) -> PathBuf {
+    let real = with_its_folders_resolved(folder);
+    let shared = real.ancestors().find_map(shared_git_folder);
+    shared.map_or(real, |shared| with_its_folders_resolved(&shared))
 }
 
 #[cfg(unix)]

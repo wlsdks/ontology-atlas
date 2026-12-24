@@ -83,6 +83,7 @@ impl Performs<WorkStatusCleanupPutBack> for Running {
 
     fn recorded(removed: &Removed, _: &Places) -> Record {
         named(removed.branch.as_deref(), removed.worktree.as_ref())
+            .in_repository(&removed.root)
             .name("sha", &removed.sha)
             .number("worktrees", u64::from(removed.worktree.is_some()))
     }

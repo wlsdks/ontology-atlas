@@ -6,7 +6,7 @@ import { FOR_YOU_GROUP_ORDER, forYouGroups, forYouHead, forYouRowKey, sharedSinc
 import { askRowsOf, sessionReadOf, sessionRowsOf, vaultRowsOf, workingWorktreesOf } from './use-for-you-sources';
 import { withCommandReads } from './use-whole-commands';
 
-const cutOff = (id: string, atMs: number) => ({ id, n: 0, act: 'work_status_cleanup', atMs, on: 'feat/x', isOfANewerAtlas: false });
+const cutOff = (id: string, atMs: number) => ({ id, n: 0, act: 'work_status_cleanup', atMs, on: 'feat/x', isOfANewerAtlas: false, inOpenFolder: true, inCodeFolder: true });
 const ask = (key: string, since: number): ForYouAskRow => ({
   kind: 'ask', key, agent: 'Claude', action: 'execute', target: null, command: null, cwd: null, path: null, card: null, answer: 'there', request: null, since, door: { to: '/$locale/topology/' },
 });

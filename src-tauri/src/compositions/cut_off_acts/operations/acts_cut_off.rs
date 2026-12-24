@@ -1,15 +1,26 @@
+use std::path::Path;
 use std::time::Duration;
 
 use act_door::{Failure, Unended};
-use atlas_contract::{Budget, Count, DoorCode, Fetch, Fetches, Halt, Millis, Operation, wire};
+use atlas_contract::{Budget, Count, DoorCode, Fetch, Fetches, Halt, Millis, Operation, Text, wire};
 use serde_json::Value;
 
 use crate::compositions::cut_off_acts::reads::Reads;
 
 pub(crate) struct ActsCutOff;
 
+const LONGEST_PATH: usize = 4096;
+
+/// A folder is asked for its grant only as the read runs, off the thread that decodes this.
 #[wire(input)]
-pub(crate) struct ActsCutOffInput {}
+pub(crate) struct ProjectFolder(Text<LONGEST_PATH>);
+
+/// The folders of the open project, in any part of their repositories.
+#[wire(input)]
+pub(crate) struct ActsCutOffInput {
+    open_folder: Option<ProjectFolder>,
+    code_folder: Option<ProjectFolder>,
+}
 
 #[wire(output)]
 pub(crate) struct ActLineId(String);
@@ -26,6 +37,9 @@ pub(crate) struct CutOffAct {
     /// The short name of what it was to change, or its port as `:5173`, where its line holds one.
     on: Option<String>,
     is_of_a_newer_atlas: bool,
+    /// Null where its line does not say in which repository it was, or that folder cannot be asked.
+    in_open_folder: Option<bool>,
+    in_code_folder: Option<bool>,
 }
 
 impl Operation for ActsCutOff {
@@ -42,19 +56,28 @@ impl Fetch for ActsCutOff {
 }
 
 impl Fetches<ActsCutOff> for Reads {
-    fn fetch(&self, _: ActsCutOffInput, _: &Budget) -> Result<Vec<CutOffAct>, Halt<DoorCode>> {
+    fn fetch(
+        &self,
+        project: ActsCutOffInput,
+        _: &Budget,
+    ) -> Result<Vec<CutOffAct>, Halt<DoorCode>> {
         let unended = self.door.unended().map_err(|failure| {
             Halt::Refused(match failure {
                 Failure::Door { code, .. } => code,
                 _ => DoorCode::AtlasDefect,
             })
         })?;
-        Ok(unended.into_iter().map(CutOffAct::from).collect())
+        let [open, code] = [project.open_folder, project.code_folder]
+            .map(|folder| folder.and_then(|folder| (self.granted)(folder.0.as_str())));
+        let told = |line| CutOffAct::told(line, open.as_deref(), code.as_deref());
+        Ok(unended.into_iter().map(told).collect())
     }
 }
 
-impl From<Unended> for CutOffAct {
-    fn from(line: Unended) -> Self {
+impl CutOffAct {
+    fn told(line: Unended, open: Option<&Path>, code: Option<&Path>) -> Self {
+        let [in_open_folder, in_code_folder] =
+            [open, code].map(|folder| line.is_in_repository_of(folder?));
         let named =
             ["branch", "folder", "name"].map(|key| line.will.get(key).and_then(Value::as_str));
         let on = named.into_iter().flatten().next().map(str::to_string);
@@ -67,6 +90,8 @@ impl From<Unended> for CutOffAct {
             at_ms: Millis::of(u64::try_from(line.at).unwrap_or_default()),
             on,
             is_of_a_newer_atlas: line.is_of_a_newer_atlas,
+            in_open_folder,
+            in_code_folder,
         }
     }
 }

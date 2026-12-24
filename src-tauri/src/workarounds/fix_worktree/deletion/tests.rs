@@ -207,7 +207,9 @@ fn a_fix_that_holds_nothing_names_no_loss_and_goes_whole() {
     assert_eq!(fix.scene.git(&["status", "--porcelain"]), before);
     let log = fs::read_to_string(fix.data.join("acts.log")).unwrap();
     assert!(
-        log.contains(&fix.started.branch) && log.contains("done"),
+        [&fix.started.branch, "\"repository\"", "done"]
+            .iter()
+            .all(|said| log.contains(*said)),
         "{log}"
     );
     assert_eq!(fix.offer_of(&fix.started.branch), Err("fix-unknown"));
@@ -546,6 +548,9 @@ fn a_deletion_that_stopped_on_the_way_says_what_is_left_and_goes_on() {
             assert_eq!(moved, aside);
         }
         stops(&fix, &aside);
+        // The page offers "Delete what is left" for this one.
+        let state = fix.scene.state_of(&fix.started.branch);
+        assert_eq!(state, FixState::WorktreeGone, "{what}");
         let offer = fix.offer();
         let shown = &offer["shown"];
         assert_eq!(shown["stands"], "half-deleted", "{what}");

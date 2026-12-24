@@ -9,7 +9,7 @@ import { Button } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { pressCleanup, removedCount, useCleanup } from '../../model/cleanup-run';
+import { pressCleanup, removedCount, useCleanup, useCutOffRemoval } from '../../model/cleanup-run';
 import type { Monitor } from '../../model/monitor-view';
 import { WorktreeLineRow } from './WorktreeLineRow';
 
@@ -17,7 +17,7 @@ const subscribe = () => () => {};
 const serverSnapshot = () => false;
 const CONFLICTS_SEARCH = { view: 'conflicts' } as const;
 
-function CleanupButton({ root, baseBranch, merged }: { root: string; baseBranch: string; merged: number }) {
+function CleanupButton({ root, baseBranch }: { root: string; baseBranch: string }) {
   const t = useTranslations('workStatus.cleanup');
   const cleanup = useCleanup();
   const hint = t('buttonHint', { base: baseBranch });
@@ -26,7 +26,7 @@ function CleanupButton({ root, baseBranch, merged }: { root: string; baseBranch:
       <BrushCleaning size={ICON_SIZE.md} aria-hidden />
       {!cleanup.open && cleanup.phase === 'removing' ? t('header.running', { done: removedCount(cleanup), total: cleanup.rows.length })
         : !cleanup.open && cleanup.phase === 'done' && cleanup.root === root ? t('header.done', { count: removedCount(cleanup) })
-          : t('button', { count: merged })}
+          : t('button')}
     </Button>
   );
 }
@@ -48,7 +48,9 @@ export function WorktreesTab({ monitor, conflicts }: { monitor: Monitor; conflic
   const groups = useMemo(() => worktreeGroupsOf(worktrees, activity, sessions), [worktrees, activity, sessions]);
   const cleanupAvailable = useSyncExternalStore(subscribe, isCleanupAvailable, serverSnapshot);
   // The cleanup asks origin first, so it stands here before Git knows of a merge.
-  const canClean = cleanupAvailable && worktrees.length > 1;
+  const isAlone = worktrees.length === 1;
+  const isCutOff = useCutOffRemoval(root, cleanupAvailable && isAlone);
+  const canClean = cleanupAvailable && (worktrees.length > 1 || (isAlone && isCutOff));
   const shown = canClean && !groups.some(({ key }) => key === 'merged') ? [...groups, { key: 'merged' as const, lines: [] }] : groups;
 
   const list = useRef<HTMLDivElement>(null);
@@ -69,7 +71,7 @@ export function WorktreesTab({ monitor, conflicts }: { monitor: Monitor; conflic
                 {t('header.conflicts', { count: conflicts })}
               </Link>
             ) : null}
-            {key === 'merged' && canClean ? <CleanupButton root={root} baseBranch={baseBranch ?? 'main'} merged={lines.length} /> : null}
+            {key === 'merged' && canClean ? <CleanupButton root={root} baseBranch={baseBranch ?? 'main'} /> : null}
           </GroupHeading>
           <ul className="flex flex-col gap-1">
             {lines.map(line => (

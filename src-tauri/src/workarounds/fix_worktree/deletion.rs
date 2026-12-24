@@ -127,6 +127,7 @@ impl Performs<FixWorktreeDelete> for Fixes {
         let count = |many: usize| u64::try_from(many).unwrap_or(u64::MAX);
         let changes = &seen.changes;
         Record::default()
+            .in_repository(&place.repo_root)
             .name("branch", &place.branch)
             .name("sha", &seen.tip)
             .number("commits", count(seen.commits.len()))

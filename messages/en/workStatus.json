@@ -201,7 +201,7 @@
     "chooseNamed": "Choose {name}"
   },
   "cleanup": {
-    "button": "{count, plural, =0 {Find merged} other {Clean up # merged}}",
+    "button": "Clean up merged",
     "buttonHint": "Fetches origin, then removes worktrees and branches whose work is already in {base}",
     "first": {
       "title": "Remove what is already in {base}?",

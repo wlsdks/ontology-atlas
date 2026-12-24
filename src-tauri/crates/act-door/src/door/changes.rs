@@ -165,7 +165,7 @@ fn make_one<A: Act, P: Performs<A>>(
     let Some(will) = caught(|| P::recorded(target, seen)) else {
         return Outcome::last(DoorCode::AtlasDefect);
     };
-    let written = door.with_log(|log| log.will(change, A::NAME, &will));
+    let written = door.with_log(|log| log.will(change, A::NAME, will));
     let mut outcome = match written {
         Ok(()) => look_and_perform::<A, P>(door, turn, performer, change, target, seen),
         Err(NoRecord { code, cause }) => Outcome {

@@ -540,6 +540,12 @@ not under the agent are each refused ([detail/joints.md](detail/joints.md), J12)
 {"v":1,"at":1798100725437,"id":"fe13…","n":0,"became":"done"}
 ```
 
+No line holds a path. `Record::in_repository` adds `will.repository`: a hash of the line's own `id` and
+the real path of the folder every worktree of the repository shares. `Unended::is_in_repository_of` makes
+it again from a folder the person opened, so a row knows whether it is of the open project. The `id`
+is random, so two lines of one repository share nothing and there is no key to lose; who holds the log can
+still test a path they already guess. A line without it says nothing of where it was.
+
 `id`, `n`, `will` and `became` keep their meaning in every later format, and a line of a newer Atlas is
 kept as it is. The lock is on `acts.lock`, which nothing replaces, and is held from the start, when Atlas
 reads the log, until it quits. There is no writer task and no inbox: a mutex is enough, as a line costs 3 ms and only a
