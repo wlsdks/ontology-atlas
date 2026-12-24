@@ -28,6 +28,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A pull request builds a helper program only when it changes one](checks/a-program-is-built-once-for-the-same-sources.md): expected, from replaying 301 past runs: test jobs wait 10.6 h instead of 14.8 h; not measured in CI yet (2026-12-24)
 - [A save in the source leaves a running browser test alone](checks/a-save-leaves-a-running-browser-test-alone.md): under steady saves a test failed 3 of 3 times, and now passes 3 of 3 (2026-12-22)
 - [A check that stops answering is ended and named](checks/a-silent-step-is-ended-and-named.md): a hang met 2 times in 180,000 runs became 0 in 240,000 (2026-12-19)
+- [A small change builds the Windows tests with the stored libraries](checks/a-small-change-reuses-the-stored-libraries.md): 34 to 38 s less test build on each Windows machine when a change selects few crates (2026-12-24)
 - [Tests rebuild an outdated helper program before they start](checks/a-stale-helper-is-rebuilt-first.md): a run that looked hung for minutes passes in seconds (2026-12-19)
 - [A style value or a text that no screen reads is refused](checks/a-style-value-or-text-nobody-reads-is-refused.md): 23 style values and 87 texts had stayed behind unseen (2026-12-19)
 - [A test costs what it proves](checks/a-test-costs-what-it-proves.md): agent hook tests from 41–53 s to 11–15 s, push hook tests from 43 s to 14 s (2026-12-22)

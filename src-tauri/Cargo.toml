@@ -134,6 +134,12 @@ ts-rs = "12.0.1"
 # The synthetic tokenizer the encoder tests write is a WordLevel one; the app reads only Unigram.
 tokenizers = { version = "=1.0.0", default-features = false, features = ["wordlevel"] }
 test-git-settings = { path = "crates/test-git-settings" }
+# No test names these three. Cargo gives a library the features its selected crates ask for, so a test
+# build of the app alone asked for other ones than the build of every crate main's cache holds, and
+# compiled 39 libraries again (`docs/improvements/checks/a-small-change-reuses-the-stored-libraries.md`).
+flate2 = "1"
+once_cell = "1"
+tokio = { version = "1.53.3", features = ["test-util"] }
 # The rows and messages of an open folder, with their TypeScript declarations.
 open-folder = { path = "crates/open-folder", features = ["typescript"] }
 folder-answers = { path = "crates/folder-answers", features = ["typescript"] }
