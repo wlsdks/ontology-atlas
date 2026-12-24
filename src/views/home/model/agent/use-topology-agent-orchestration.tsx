@@ -253,6 +253,11 @@ export function useTopologyAgentOrchestration({
     openVaultAgent();
   }, [selectedOntologyNode, vaultConceptGapsRef, setVaultAgentPrefill, firstWordsLabels, openVaultAgent]);
 
+  const askAgentAboutMissingName = useCallback((name: string) => {
+    setVaultAgentPrefill({ text: tAgent("firstWords.notOnMap", { query: name }), nonce: Date.now() });
+    openVaultAgent();
+  }, [setVaultAgentPrefill, tAgent, openVaultAgent]);
+
   const BUSINESS_FLOW_PREFILL_NONCE = 0;
   const businessFlowRequest = useMemo(
     () => buildBusinessFlowRequest({ request: businessFlowRequestText }),
@@ -444,7 +449,7 @@ export function useTopologyAgentOrchestration({
   }, [agentDockDefaultOpen, agentDockTouchedRef, openVaultAgent]);
   return {
     closeVaultAgent, agentDockOpen, runtimeChatOpen, openVaultAgent, handleIndexTabExpandFromAgent,
-    analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent, askAgentAboutSelectedNode, keyChatOpen,
+    analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent, askAgentAboutSelectedNode, askAgentAboutMissingName, keyChatOpen,
     vaultAgentScreenContext, askPrefill, businessFlowRequest,
     conversationReturnedOnItsOwn, conversationPutAway, openCodingAgent, chooseAnswerer, answererFocus,
     directAnswerers, codingAgentAnswerers, directProvider, localEndpoint: directConnections.localEndpoint

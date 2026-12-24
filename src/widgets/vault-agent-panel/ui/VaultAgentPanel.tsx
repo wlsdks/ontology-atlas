@@ -197,7 +197,7 @@ export function VaultAgentPanel({
   const appliedTally = agent.sessionSummary.concepts + agent.sessionSummary.relations;
   useRecentChanges({ open, vaultPath: readableVaultPath, appliedTally, setRecentChanges });
 
-  const prefill = useDraftSeating({ inputRef, setDraft, prefillRequest });
+  const prefill = useDraftSeating({ inputRef, draft, setDraft, prefillRequest });
 
   const { composerHidesTop, setComposerHidesTop } = useComposerGrowth({
     inputRef,
