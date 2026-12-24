@@ -372,6 +372,14 @@ test('one machine runs what rewrites the tree first, the measurements last, and 
     assert.equal(await runMachine({ lanes, run: ({ lane }) => (lane === red ? 1 : 0), ...quiet }), 1, red);
   }
   assert.equal(await runMachine({ lanes, run: () => 0, ...quiet }), 0);
+
+  const shares = async (given) => {
+    const seen = {};
+    await runMachine({ lanes: given, run: ({ commands, env }) => { seen[commands[0]] = env.ATLAS_RUNS_AT_ONCE; return 0; }, ...quiet });
+    return seen;
+  };
+  assert.deepEqual(await shares(lanes), { 'pnpm docs-vault:build': '1', 'pnpm typecheck': '3', mcp: '3', unit: '3', perf: '1' }, 'a hang limit is stretched by the lanes beside it');
+  assert.deepEqual(await shares({ unit: ['unit'], perf: ['perf'] }), { unit: '1', perf: '1' });
 });
 
 test('a machine that runs every lane runs every command of the plan', () => {

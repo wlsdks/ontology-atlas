@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 
 import '../lib/test-git/own-git-config.mjs';
@@ -635,8 +637,6 @@ test('a push or a manual run given a base plans what changed since it, and witho
 });
 
 test('a push compares with the last green commit it contains, and runs every lane without one', async () => {
-  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
-  const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const cwd = mkdtempSync(join(tmpdir(), 'atlas-push-plan-'));
   try {
@@ -687,9 +687,14 @@ test('the Checks push hands its planner the green commits and the passing run of
   for (const part of ["if: github.event_name == 'push'", '--workflow checks.yml', '--branch main', '--event push', '--status success']) assert.ok(green.includes(part), part);
   // GitHub runs a step with `bash -e`; `gh` stands in as a shell function.
   const body = green.split('run: |\n')[1];
-  const read = (gh) => spawnSync('bash', ['-e', '-c', `gh() { ${gh}; }\n${body}`], { encoding: 'utf8', env: { ...process.env, GITHUB_REPOSITORY: 'o/r', GITHUB_OUTPUT: '/dev/stdout' } });
-  assert.match(read('echo abc def').stdout, /^commits=abc def$/m);
-  assert.notEqual(read('return 1').status, 0, 'a list GitHub does not give must not read as no green commit');
+  const folder = mkdtempSync(path.join(tmpdir(), 'oa-green-'));
+  try {
+    const output = path.join(folder, 'output');
+    const read = (gh) => spawnSync('bash', ['-e', '-c', `gh() { ${gh}; }\n${body}`], { encoding: 'utf8', env: { ...process.env, GITHUB_REPOSITORY: 'o/r', GITHUB_OUTPUT: output } });
+    assert.equal(read('echo abc def').status, 0);
+    assert.equal(readFileSync(output, 'utf8'), 'commits=abc def\n');
+    assert.notEqual(read('return 1').status, 0, 'a list GitHub does not give must not read as no green commit');
+  } finally { rmSync(folder, { recursive: true, force: true }); }
   assert.match(checks, /GREEN_COMMITS: \$\{\{ steps\.green\.outputs\.commits \}\}/);
   assert.match(checks, /^      DECISION_BASE_REF: \$\{\{ needs\.plan\.outputs\.base \}\}$/m);
 });

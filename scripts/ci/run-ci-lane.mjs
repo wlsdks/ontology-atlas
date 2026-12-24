@@ -284,14 +284,19 @@ export async function runMachine({ lanes, env = process.env, shard = '', stdout 
     stdout.write(output);
     return { status };
   };
-  const start = (lane, commands, spawn) =>
-    (commands.length === 0 ? 0 : run({ commands, env, lane, shard, stdout, stderr, ...(spawn ? { spawn } : {}) }));
   const { gates = [], mcp = [], unit = [], perf = [] } = lanes;
-  const codes = [await start('gates', gates.filter((command) => WRITES_TREE.test(command)))];
+  const written = gates.filter((command) => WRITES_TREE.test(command));
+  const checked = gates.filter((command) => !WRITES_TREE.test(command));
+  // Lanes beside each other share the cores, and a test's hang limit (`vitest.config.ts`) has to know it.
+  const atOnce = [checked, mcp, unit].filter((commands) => commands.length > 0).length;
+  const start = (lane, commands, { spawn, runs = 1 } = {}) => (commands.length === 0 ? 0 : run({
+    commands, env: { ...env, ATLAS_RUNS_AT_ONCE: String(runs) }, lane, shard, stdout, stderr, ...(spawn ? { spawn } : {}),
+  }));
+  const codes = [await start('gates', written)];
   codes.push(...await Promise.all([
-    start('gates', gates.filter((command) => !WRITES_TREE.test(command)), held),
-    start('mcp', mcp, held),
-    start('unit', unit),
+    start('gates', checked, { spawn: held, runs: atOnce }),
+    start('mcp', mcp, { spawn: held, runs: atOnce }),
+    start('unit', unit, { runs: atOnce }),
   ]));
   codes.push(await start('perf', perf));
   return codes.some((code) => code !== 0) ? 1 : 0;
