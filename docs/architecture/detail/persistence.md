@@ -124,8 +124,10 @@ history, Clear takes every saved pull request copy, and Remove from list takes t
 undo store and Improve history, a newer Atlas's among them: "deleted" is then true. What could not
 be deleted is said: the folder stays on the list. A folder the launch did not read off the list is
 looked for in the list as it stands, and one on a newer Atlas's list is refused, as this build
-cannot take it out. The undo store of a folder removed during a turn goes when that turn ends,
-however it ends; a crash during the turn leaves it.
+cannot take it out, unless the person chose it in this launch. The removal reaches the list for a
+granted folder too, before anything is deleted; the grant itself lasts until Atlas quits. The undo
+store of a folder removed during a turn goes when that turn ends, however it ends; a crash during
+the turn leaves it.
 
 A later format of the undo scan moves the format of `open-turn.json` with it. An older build tells
 what a turn cut short changed from both, and would else compare that turn with its own older scan.

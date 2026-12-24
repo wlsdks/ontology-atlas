@@ -764,7 +764,8 @@ fn forget_folder(root_path: &str) -> Result<(), String> {
     let is_missing = is_spelled_plainly(&root) && super::grants::is_recorded_missing(&root);
     // The list holds real paths.
     let real = crate::verbatim::canonicalize(&root).unwrap_or_else(|_| root.clone());
-    let was_recorded = !is_granted && super::grants::forget_recorded_root(&real)?;
+    // Before anything is deleted, and for a granted folder too: a launch grants what the list holds.
+    let was_recorded = super::grants::forget_recorded_root(&real)?;
     if !(is_granted || is_missing || was_recorded) {
         return Ok(());
     }
@@ -1074,6 +1075,85 @@ mod tests {
         for unlisted in [&other, &stray] {
             let _ = vault_index::delete(Some(unlisted));
         }
+    }
+
+    #[test]
+    fn a_folder_chosen_and_taken_off_in_one_launch_is_not_granted_by_the_next() {
+        let vault = temp_vault("forget-chosen");
+        let folder = crate::verbatim::canonicalize(&*vault).unwrap();
+        let records = crate::test_folder::TestFolder::plain("forget-chosen-records");
+        let store = records.join("granted-vault-roots.json");
+        let sources = records.join("granted-source-roots.json");
+        {
+            let _launch = EnforcedScope::restoring(&store, &sources);
+            super::super::grants::grant_vault_root(&folder);
+            assert_eq!(forget_folder(&folder.to_string_lossy()), Ok(()));
+            assert!(
+                super::super::grants::is_vault_granted(&folder),
+                "this launch keeps its grant"
+            );
+        }
+        let _next = EnforcedScope::restoring(&store, &sources);
+        assert!(!super::super::grants::is_vault_granted(&folder));
+        assert!(!super::super::grants::is_recorded_missing(&folder));
+    }
+
+    #[test]
+    fn a_granted_folder_whose_record_cannot_be_written_loses_nothing_and_is_said() {
+        const NEWER: &[u8] =
+            include_bytes!("../../tests/fixtures/format-plus-one/grants/granted-vault-roots.json");
+        let vault = temp_vault("forget-granted-refused");
+        let folder = crate::verbatim::canonicalize(&*vault).unwrap();
+        run_pass_with(
+            &folder,
+            &entry(&folder),
+            Ok(Walked {
+                files: Vec::new(),
+                truncated: false,
+            }),
+        );
+        let kept = status_of(Some(&folder), true).state;
+        let records = crate::test_folder::TestFolder::plain("forget-granted-refused-records");
+        let store = records.join("granted-vault-roots.json");
+        let _launch = EnforcedScope::restoring(&store, &records.join("granted-source-roots.json"));
+        super::super::grants::grant_vault_root(&folder);
+
+        let held = FaultRun::unreadable(&store);
+        let refused = forget_folder(&folder.to_string_lossy()).unwrap_err();
+        drop(held);
+        assert!(refused.starts_with("folder-list-not-saved"), "{refused}");
+
+        std::fs::write(&store, NEWER).unwrap();
+        let refused = forget_folder(&folder.to_string_lossy()).unwrap_err();
+        assert!(refused.starts_with("folder-list-newer"), "{refused}");
+        assert_eq!(std::fs::read(&store).unwrap(), NEWER);
+        assert_eq!(status_of(Some(&folder), true).state, kept);
+    }
+
+    #[test]
+    fn a_folder_chosen_beside_a_newer_list_is_taken_off_and_no_later_choice_records_it() {
+        const NEWER: &[u8] =
+            include_bytes!("../../tests/fixtures/format-plus-one/grants/granted-vault-roots.json");
+        let vault = temp_vault("forget-beside-newer");
+        let other = temp_vault("forget-beside-newer-other");
+        let [folder, other] =
+            [&vault, &other].map(|root| crate::verbatim::canonicalize(&**root).unwrap());
+        let records = crate::test_folder::TestFolder::plain("forget-beside-newer-records");
+        let store = records.join("granted-vault-roots.json");
+        let sources = records.join("granted-source-roots.json");
+        std::fs::write(&store, NEWER).unwrap();
+        {
+            let _launch = EnforcedScope::restoring(&store, &sources);
+            super::super::grants::grant_vault_root(&folder);
+            assert_eq!(forget_folder(&folder.to_string_lossy()), Ok(()));
+            assert_eq!(std::fs::read(&store).unwrap(), NEWER);
+
+            std::fs::remove_file(&store).unwrap();
+            super::super::grants::grant_vault_root(&other);
+        }
+        let _next = EnforcedScope::restoring(&store, &sources);
+        assert!(super::super::grants::is_vault_granted(&other));
+        assert!(!super::super::grants::is_vault_granted(&folder));
     }
 
     /// The list was a newer Atlas's, or held by another program, since the launch: no folder on it

@@ -151,6 +151,8 @@ impl Registry {
         };
         let is_recorded = match read_record(store)? {
             StoredRecord::Own(roots) => roots.iter().any(|recorded| is_root(recorded, root)),
+            // One chosen in this launch is on no list this build can write: forgetting it here is all.
+            StoredRecord::Newer if self.unrecorded_vaults.remove(root) => return Ok(true),
             StoredRecord::Newer => return Err(StoredError::WrittenByNewerAtlas),
             StoredRecord::Absent | StoredRecord::Damaged(_) => false,
         };
@@ -313,9 +315,10 @@ pub(crate) fn is_recorded_missing(path: &Path) -> bool {
     check(&lock())
 }
 
-/// A folder taken off the app's list leaves the record. Answers whether the record held it. Fails
-/// with it still recorded: `folder-list-newer` when a newer Atlas wrote the record, whatever
-/// folder is named, else `folder-list-not-saved`.
+/// A folder taken off the app's list leaves the record; its grant lasts until Atlas quits. Answers
+/// whether the record held it. Fails with it still recorded: `folder-list-newer` when a newer Atlas
+/// wrote the record and the person has not chosen the folder in this launch, else
+/// `folder-list-not-saved`.
 pub(crate) fn forget_recorded_root(root: &Path) -> Result<bool, String> {
     with_registry(|registry| registry.forget_recorded(root)).map_err(|why| {
         log::error!("a folder could not be taken off the folder list: {why}");
@@ -404,9 +407,10 @@ pub(crate) fn grant_vault_root(root: &Path) {
         return;
     };
     let repo = repo_root_of(&canonical);
-    let mut reg = lock();
-    reg.grant(&canonical, repo);
-    log_not_saved("vault", reg.persist());
+    with_registry(|registry| {
+        registry.grant(&canonical, repo);
+        log_not_saved("vault", registry.persist());
+    });
 }
 
 /// Grants a code folder the person picked (`project_source::access`, which applies the
