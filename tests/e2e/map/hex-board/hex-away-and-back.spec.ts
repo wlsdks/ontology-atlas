@@ -30,16 +30,16 @@ async function drawnAtRest(page: Page) {
   }, CANVAS);
 }
 
-const railLink = (page: Page, name: "도메인" | "지도") => page.getByTestId("app-nav-rail").getByRole("link", { name, exact: true });
+const railLink = (page: Page, name: "리뷰" | "지도") => page.getByTestId("app-nav-rail").getByRole("link", { name, exact: true });
 
 async function comeBackBothWays(page: Page, what: string) {
   const left = await drawnAtRest(page);
   expect(left.names, `${what}: the board names its concepts`).toBeGreaterThan(0);
-  await railLink(page, "도메인").click();
+  await railLink(page, "리뷰").click();
   await expect(page.getByTestId("hex-board-map")).toHaveCount(0);
   await railLink(page, "지도").click();
   expect(await drawnAtRest(page), `${what}, back by the menu`).toEqual(left);
-  await railLink(page, "도메인").click();
+  await railLink(page, "리뷰").click();
   await expect(page.getByTestId("hex-board-map")).toHaveCount(0);
   await page.goBack();
   expect(await drawnAtRest(page), `${what}, back by Back`).toEqual(left);

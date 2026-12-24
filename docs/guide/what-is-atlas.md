@@ -45,9 +45,10 @@ block, called frontmatter: a few lines of YAML with the concept's `kind`,
 become lines. Select a concept and the map lights up what it depends on and what
 uses it, and a panel names each one.
 
-The map shows the same concepts in two views: **Flat** and **Neural**.
+The map shows the same concepts in two views: **Flat** and **Neural**. Its View
+menu also opens **Domains**, one project arranged by domain.
 Other screens in the app read the same folder, among them **Wiki** (source
-documents and wiki pages), **Domains**, **Harness** (what an agent reads in your
+documents and wiki pages), **Harness** (what an agent reads in your
 repository and what checks its work), **Review** (what to recheck after an
 agent's work, and merged changes), **Git**, **Needs you** (what only you
 can decide) and **Monitor** (which agent works where).

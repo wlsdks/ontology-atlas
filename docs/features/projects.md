@@ -10,13 +10,14 @@ routes: [/projects, /project/new, /project/fallback]
 
 The rail calls this destination **Domains**, in each locale's own word, since 2026-12-19
 (`docs/specs/2026-12-19-nav-names-ade.md`): almost every folder holds one project, and its page is
-that project arranged by domain, a view of the Map. It stands third on a code folder's rail, after
-Map and Harness. From 2026-12-08 to 2026-12-19 it was Overview, which read as a generic dashboard.
+that project arranged by domain, a view of the Map. Since 2026-12-24 it has no tile: Map's View menu
+(**Domains**) and `g p` open it, and Map's tile stays lit on it, because most of what it shows is on
+the Map or in Review. It stood third on a code folder's rail before that. From 2026-12-08 to 2026-12-19 it was Overview, which read as a generic dashboard.
 The routes keep their names (`/projects`, `/project/...`).
 
 ### `/projects` — Project list (rebuilt 2026-07-18)
 
-**The door opens the selected project** (2026-09-19, decision "With one project, the Projects door opens that project", widened 2026-11-17; the door is the Domains tab since 2026-12-19): the rail, its keyboard shortcut and the mobile tab bar open the selected project's page. The selected project is the one whose page was opened last in this app session for the open folder, while it still exists; otherwise the folder's only project; with several projects and none opened yet the door opens this list. The selection is kept in memory only, per open folder, so a folder switch or a reload does not carry it. With several projects the list stays one press away from every project page through the control at its top right; with one project nothing on the project page leads to it, and a project is added from the page's "More" menu. One hook answers for all three doors (`useProjectsDoorHref`), so the rail and the tab bar cannot disagree.
+**The door opens the selected project** (2026-09-19, decision "With one project, the Projects door opens that project", widened 2026-11-17; the door is the Domains tab since 2026-12-19): the View menu's row and the keyboard shortcut open the selected project's page. The selected project is the one whose page was opened last in this app session for the open folder, while it still exists; otherwise the folder's only project; with several projects and none opened yet the door opens this list. The selection is kept in memory only, per open folder, so a folder switch or a reload does not carry it. With several projects the list stays one press away from every project page through the control at its top right; with one project nothing on the project page leads to it, and a project is added from the page's "More" menu. One hook answers for both doors (`useProjectsDoorAddress`), so they cannot disagree.
 
 
 The project index uses the shared page frame and compact rows so several project
