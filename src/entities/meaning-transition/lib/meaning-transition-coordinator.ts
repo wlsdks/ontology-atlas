@@ -311,8 +311,11 @@ export function createMeaningTransitionCoordinator(dependencies: MeaningTransiti
       execution = 'failed';
       error = receipt.result === 'cancelled' ? 'Writer was cancelled.' : 'Writer failed.';
     } else if (receipt.result === 'completed') {
-      if (!writerVerified(receipt) || receipt.writerCorrelation?.terminal !== 'completed'
-        || sealed.acpServer === null || receipt.writerCorrelation.server !== sealed.acpServer) {
+      // An agent that never states the chain leaves its permission unknown, and Rust calls that write
+      // partial at most. One that states it must state the server and tool the decision was made for.
+      const chainNeverStated = sealed.acpServer === null && receipt.writerCorrelation === undefined;
+      if (!chainNeverStated && (!writerVerified(receipt) || receipt.writerCorrelation?.terminal !== 'completed'
+        || sealed.acpServer === null || receipt.writerCorrelation.server !== sealed.acpServer)) {
         throw new Error('A completed meaning write requires the correlated allowed writer receipt.');
       }
       execution = 'completed';

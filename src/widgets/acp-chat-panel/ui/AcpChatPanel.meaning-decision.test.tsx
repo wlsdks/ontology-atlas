@@ -173,6 +173,7 @@ describe('chat panel: a saved meaning decision keeps what became of the write', 
     ['codex-acp', 'completed', 'pending', ['terminal', 'accepted_complete', 'completed', 'matched', 'allowed']],
     ['codex-acp', 'failed', 'pending', ['terminal', 'accepted_partial', 'failed', 'unknown', 'allowed']],
     ['codex-acp', 'refused', 'pending', ['terminal', 'accepted_unverified', 'not_run', 'unknown', 'rejected']],
+    ['claude-acp', 'completed', 'unknown', ['terminal', 'accepted_partial', 'completed', 'matched', 'unknown']],
     ['claude-acp', 'failed', 'unknown', ['terminal', 'accepted_partial', 'failed', 'unknown', 'unknown']],
     ['claude-acp', 'refused', 'unknown', ['terminal', 'accepted_unverified', 'not_run', 'unknown', 'unknown']],
   ] as const)('%s, the write %s', async (runtimeId, end, permission, outcome) => {
