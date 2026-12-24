@@ -89,7 +89,7 @@ impl GrantedVault {
 
 impl GrantedSource {
     /// The folder a test made, granted as the command would ask it.
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(crate) fn at(folder: &Path) -> Self {
         Self::named(&folder.to_string_lossy()).unwrap()
     }

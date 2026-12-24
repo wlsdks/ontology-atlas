@@ -98,15 +98,9 @@ fn append_after_open(
         return Err(format!("vault root is not eligible: {reason}"));
     }
     let relative = format!("{ARCHIVE_DIRECTORY}/{file_name}");
-    #[cfg_attr(
-        not(unix),
-        expect(
-            clippy::redundant_clone,
-            reason = "the Unix write below reads `root` again"
-        )
-    )]
-    let sidecar = root.sidecar();
-    sidecar.create_folder().map_err(|error| error.to_string())?;
+    root.sidecar()
+        .create_folder()
+        .map_err(|error| error.to_string())?;
 
     #[cfg(unix)]
     let created = {

@@ -520,7 +520,7 @@ mod unsupported_platform_tests {
         fs::write(root.join("source.ts"), source).unwrap();
         let source_id =
             ::project_source::source_digest(&[b"folder", root.to_string_lossy().as_bytes()]);
-        let binding = json!({"projectSlug":"project","sourceId":source_id,"rootPath":root,"kind":"folder","boundAt":"2026-09-28","receipt":{"projectSlug":"project","sourceId":source_id,"sourceKind":"folder"}});
+        let binding = json!({"projectSlug":"project","sourceId":source_id,"rootPath":root.to_string_lossy(),"kind":"folder","boundAt":"2026-09-28","receipt":{"projectSlug":"project","sourceId":source_id,"sourceKind":"folder"}});
         let sidecar = json!({"contractVersion":1,"bindings":[binding]}).to_string();
         fs::write(root.join(".ontology-atlas/project-sources.json"), &sidecar).unwrap();
         let basis = EvidenceBasis {
