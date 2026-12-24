@@ -32,6 +32,8 @@ describe('Changes page reads', () => {
 
   it('recovers an ungranted repository in one press of its named folder', async () => {
     const page = await openChanges();
+    // The page picks its opening tab after a read; Refresh stands on Merged alone.
+    await screen.findByTestId('briefing-range');
     page.setMode('ungranted');
     refresh();
     const stage = await screen.findByTestId('briefing-stage');
