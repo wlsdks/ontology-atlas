@@ -79,8 +79,8 @@ clients.
 
 1. When the person opens Claude in Agents, Atlas shows the accounts under `newTasks`, then the chat, MCP and program rows
    (`missing` when the shell finds none), and asks each account once. Codex shows whether it is signed in.
-2. When they press `add.action`, the pane lists the accounts already signed in. `add.use` adds one, named by its address until
-   renamed.
+2. When they press `add.action`, the pane lists the accounts already signed in, with `add.hereWhat` behind the info mark of
+   that heading. `add.use` adds one, named by its address until renamed.
 3. When they press `add.fresh`, a terminal in the pane opens the tool itself in a new folder of Atlas. The account is added
    once the tool reports it. One already on the list is not added again (`add.same`).
 4. When they open the box in Work, its line shows the tool, the account's name and its address: the project's account, else
@@ -142,8 +142,9 @@ sign-in data are not looked at. Slice 1 they left to the lead, who chose it; the
 3. Using folders already signed in elsewhere in place, uncopied, and reading the conversation state there, to show such tasks.
 4. Making a folder for a new account and linking skills and instructions.
 
-**Not in that yes, so not built until asked:** keeping a program the person picked (`change`, `choose`, `unchoose`, `notIt`;
-until then the program row only shows), and showing when a sign-in ends (`endsSoon`; the field was empty in the trial).
+**Waiting for the owner's word, so no slice draws them:** the press "Change" beside the program, which the pictures show and
+which would keep a program the person picked (`change`, `choose`, `unchoose`, `notIt`); and when a sign-in ends (`endsSoon`).
+Until then the program row only shows.
 
 **Rules that change, each with its record:** exception fifteen goes with slice 1; `local-first.md`, promise 3; the thirteenth
 exception (the question, the variable, the folders); the fifth and its Session files (homes).

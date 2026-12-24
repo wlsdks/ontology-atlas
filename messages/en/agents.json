@@ -399,6 +399,7 @@
     "add": {
       "action": "Add account",
       "here": "Already signed in",
+      "hereWhat": "Atlas neither reads nor copies the sign-in.",
       "elsewhere": "Another app's folder",
       "elsewhereWhat": "If that app changes the sign-in or deletes the folder, it changes here too, and the name shown can lag behind.",
       "looking": "Looking…",
