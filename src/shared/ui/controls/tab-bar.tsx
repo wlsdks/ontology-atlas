@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
+import { X } from 'lucide-react';
+
+import { ICON_SIZE } from '../tokens/icon-size';
 import { useSlidingIndicator } from '@/shared/motion/use-sliding-indicator';
 
 /**
@@ -29,6 +32,8 @@ export interface TabBarItem {
    * fix`); without it the name is `{label}, {count}`.
    */
   ariaLabel?: string;
+  /** Lets the tab be closed, by its cross or by Delete while it has the focus. `label` names the act. */
+  close?: { label: string; onClose: () => void };
 }
 
 export function TabBar({
@@ -199,6 +204,10 @@ export function TabBar({
       case 'End':
         nextIndex = items.length - 1;
         break;
+      case 'Delete':
+      case 'Backspace':
+        items[currentIndex]?.close?.onClose();
+        return;
       default:
         return;
     }
@@ -304,7 +313,9 @@ export function TabBar({
              */
             aria-label={item.ariaLabel ?? (item.count === undefined ? undefined : `${item.label}, ${item.count}`)}
             title={item.count !== undefined ? item.countTitle : undefined}
-            onClick={() => {
+            aria-keyshortcuts={item.close ? 'Delete' : undefined}
+            onClick={(event) => {
+              if (item.close && (event.target as Element).closest('[data-tab-close]')) return item.close.onClose();
               if (item.key === activeKey) onReselect?.(item.key);
               activateTab(item.key);
             }}
@@ -377,6 +388,17 @@ export function TabBar({
               />
             ) : null}
             </TabContent>
+            {item.close ? (
+              // Hidden from the reader: a tab holds no second control there, and Delete does the same.
+              <span
+                aria-hidden
+                data-tab-close
+                title={item.close.label}
+                className="-mr-1.5 ml-1 grid size-5 place-items-center self-center rounded-chip text-[color:var(--color-text-tertiary)] hover:bg-[color:var(--color-overlay-3)] hover:text-[color:var(--color-text-primary)]"
+              >
+                <X size={ICON_SIZE.sm} />
+              </span>
+            ) : null}
           </button>
         );
       })}

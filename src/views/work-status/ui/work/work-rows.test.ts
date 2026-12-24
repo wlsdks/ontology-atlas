@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+
+import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
+import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
+import type { RunningAgent, RunningAsk } from '@/shared/lib/work-status/signals/running-board';
+import type { WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
+
+import type { MonitorSession } from '../../model/monitor-view';
+import { FIXTURE_NOW_MS, sessionOf } from '../../model/monitor.fixture';
+import { inHeldOrder, workRowsOf } from './work-rows';
+
+const task = (id: string, sample: number, startedAt: number): StartedTask => ({ ...startedTask, id, startedAt, folder: `/sample/repo/.claude/worktrees/feat-sample-${sample}` });
+const asks = (agoMs: number): Partial<RunningAgent> => ({
+  group: 'needsYou',
+  state: 'waitingApproval',
+  ask: { kind: 'outside', tool: 'claudeCode', waitsFor: 'approval', sinceMs: FIXTURE_NOW_MS - agoMs, step: null, question: null, push: null, terminal: null, folder: '/sample/repo' } as unknown as RunningAsk,
+});
+const read = (sessions: MonitorSession[]) => {
+  const keys = [...new Set(sessions.map(({ agent }) => agent.group))];
+  return {
+    sessions,
+    board: { counts: { agents: sessions.length, subagents: 0, worktrees: sessions.length }, groups: keys.map((key) => ({ key, agents: sessions.map(({ agent }) => agent).filter(({ group }) => group === key) })) },
+    worktrees: sessions.map(({ agent }) => ({ id: agent.worktreeId!, path: agent.folder! }) as WorktreeRow),
+  };
+};
+
+describe('workRowsOf', () => {
+  it('puts who waits longest first, a task or an agent outside, and the rest from the newest start', () => {
+    const { rows, elsewhere } = workRowsOf([task('old', 1, 10), task('new', 2, 30), task('asks', 3, 20)], read([sessionOf(1), sessionOf(2), sessionOf(3, asks(60_000)), sessionOf(4, asks(120_000)), sessionOf(5)]));
+    expect(rows.map(({ key }) => key)).toEqual(['k4', 'asks', 'new', 'old']);
+    expect(elsewhere.map(({ key }) => key)).toEqual(['k5']);
+  });
+
+  it('gives a task whichever agent of its folder needs the person, and lists none of them twice', () => {
+    const inOneFolder = { worktreeId: 'feat-sample-1', folder: '/sample/repo/.claude/worktrees/feat-sample-1' };
+    const { rows, elsewhere } = workRowsOf([task('one', 1, 10)], read([sessionOf(1), sessionOf(2, { ...asks(1000), ...inOneFolder })]));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.session?.key).toBe('k2');
+    expect(elsewhere).toEqual([]);
+  });
+
+  it('lists a task Monitor has not read yet', () => {
+    expect(workRowsOf([task('one', 9, 10)], read([])).rows).toEqual([expect.objectContaining({ key: 'one', session: null })]);
+  });
+});
+
+it('keeps each row where it was under the hand, and a new one last', () => {
+  const { rows } = workRowsOf([task('a', 1, 10), task('b', 2, 30), task('c', 3, 20)], read([]));
+  expect(inHeldOrder(rows, ['a', 'c']).map(({ key }) => key)).toEqual(['a', 'c', 'b']);
+});

@@ -1,0 +1,47 @@
+import { vi } from 'vitest';
+
+import type { StartedTask, StartedWorkLink, StartPreview } from './started-work-link';
+
+export const plannedStart: Extract<StartPreview, { is: 'would' }> = {
+  is: 'would',
+  branch: 'fix-login',
+  folder: '/code/shop-worktrees/fix-login',
+  from: {
+    name: 'origin/main',
+    isRemote: true,
+    commit: 'a'.repeat(40),
+    committedAt: 1_798_000_000_000,
+    fetchedAt: 1_798_000_060_000,
+  },
+  leftOut: 'ignoredFiles',
+  problem: null,
+};
+
+export const startedTask: StartedTask = {
+  id: '3f1c9d1e-0f55-4d3c-9a3b-0d6c5e0a7b11',
+  repository: '/code/shop',
+  title: 'fix login',
+  branch: plannedStart.branch,
+  folder: plannedStart.folder,
+  commit: plannedStart.from.commit,
+  startedAt: 1_798_000_100_000,
+  phase: { is: 'ready' },
+  setUp: null,
+  terminals: [{ id: 't1', kind: 'claude', isRunning: true, agent: { is: 'running' } }],
+  canContinue: false,
+  holdsMessage: true,
+};
+
+/** Answers as Rust does for one started task; a test gives the calls it is about their own answer. */
+export function scriptedStartedWork(calls: Partial<StartedWorkLink> = {}) {
+  return {
+    preview: vi.fn<StartedWorkLink['preview']>(async () => plannedStart),
+    start: vi.fn<StartedWorkLink['start']>(async () => ({ is: 'started', task: startedTask })),
+    list: vi.fn<StartedWorkLink['list']>(async () => ({ is: 'done', value: [startedTask] })),
+    continueTask: vi.fn<StartedWorkLink['continueTask']>(async () => ({ is: 'done', value: 't2' })),
+    openTerminal: vi.fn<StartedWorkLink['openTerminal']>(async () => ({ is: 'done', value: 't2' })),
+    end: vi.fn<StartedWorkLink['end']>(async () => ({ is: 'done', value: 0 })),
+    takeOff: vi.fn<StartedWorkLink['takeOff']>(async () => ({ is: 'done', value: null })),
+    ...calls,
+  };
+}

@@ -18,12 +18,14 @@ export interface TerminalPaneProps {
   look?: TerminalLook;
   /** Reads the output aloud and lets a screen reader move through the lines. */
   readerMode?: boolean;
+  /** The screen around it says that the program ended, so the pane does not say it too. */
+  isEndSaid?: boolean;
   /** The person pressed the key that leaves the terminal; the screen says where the focus goes. */
   onLeave: () => void;
 }
 
 /** Shows one open terminal and fills its place. Taking the pane away keeps the terminal as it is. */
-export function TerminalPane({ terminal, name, look: givenLook, readerMode = false, onLeave }: TerminalPaneProps) {
+export function TerminalPane({ terminal, name, look: givenLook, readerMode = false, isEndSaid = false, onLeave }: TerminalPaneProps) {
   const t = useTranslations('terminal');
   const [atlasLook] = useState(defaultLook);
   const look = givenLook ?? atlasLook;
@@ -80,7 +82,7 @@ export function TerminalPane({ terminal, name, look: givenLook, readerMode = fal
           {t('drop')}
         </p>
       )}
-      <div role="status">{hasEnded && <p className="border-t border-[color:var(--color-divider)] bg-[color:var(--color-elevated)] px-4 py-2 text-body text-[color:var(--color-text-secondary)]">{t('ended')}</p>}</div>
+      <div role="status">{hasEnded && !isEndSaid && <p className="border-t border-[color:var(--color-divider)] bg-[color:var(--color-elevated)] px-4 py-2 text-body text-[color:var(--color-text-secondary)]">{t('ended')}</p>}</div>
       <div role="alert">{problem !== null && <p className="border-t border-[color:var(--color-divider)] bg-[color:var(--color-elevated)] px-4 py-2 text-body text-[color:var(--color-status-warning)]">{t('problem')}</p>}</div>
     </div>
   );

@@ -1,0 +1,107 @@
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+
+import type { Monitor } from '../../model/monitor-view';
+import { agentTerminalOf, NEW_TASK, shownTerminalOf } from '../../model/work/work-desk';
+import { MonitorSpeech } from '../bar/MonitorSpeech';
+import { listRowsOf, type ListRow } from '../sessions/list-layout';
+import { workDesk } from './desk';
+import { ElsewhereStage } from './ElsewhereStage';
+import { TaskStage } from './TaskStage';
+import { WorkList } from './WorkList';
+import { waitsForPerson, workRowsOf, type WorkRow } from './work-rows';
+
+/** The branch's own words, for a task nobody named. */
+const branchWords = (branch: string) => (branch.split('/').at(-1) ?? branch).replaceAll('-', ' ');
+
+/** Work: the tasks started here at the left, and the chosen one's terminals. */
+export default function WorkScreen({ monitor, notice }: { monitor: Monitor; notice: ReactNode }) {
+  const t = useTranslations('workStatus.startWork');
+  const desk = workDesk;
+  const state = useSyncExternalStore(desk.subscribe, desk.read, desk.read);
+  const list = useRef<HTMLElement>(null);
+  const { nowMs, reading, selected, go } = monitor;
+
+  // Monitor's own clock: it stops while the page is hidden and moves at once when it is back.
+  useEffect(() => void desk.refresh(), [desk, nowMs]);
+
+  const work = workRowsOf(state.tasks ?? [], monitor);
+  const hueOf = (row: WorkRow) => row.session?.hue ?? (row.kind === 'task' ? desk.hueOf(row.key) : null);
+  useEffect(() => {
+    for (const row of work.rows) if (row.kind === 'task' && row.session) desk.keepHue(row.key, row.session.hue);
+  });
+  const nameOf = (row: WorkRow) => (row.kind === 'session' ? row.session.name : row.task.title || row.session?.name || branchWords(row.task.branch));
+
+  // What opens first is settled once, when both the tasks and who waits are known; from then on only a press opens.
+  const isKnown = state.tasks !== null && !reading;
+  const [isPlaced, setIsPlaced] = useState(false);
+  if (isKnown && !isPlaced) setIsPlaced(true);
+  const selectedTask = work.rows.find((row) => row.kind === 'task' && row.session !== null && row.session.key === selected?.key)?.key ?? null;
+  const longestWait = work.rows.find((row) => row.kind === 'task' && waitsForPerson(row.session))?.key ?? null;
+  const newest = work.rows.find((row) => row.kind === 'task')?.key ?? NEW_TASK;
+  const placeFirst = useRef(true);
+  useLayoutEffect(() => {
+    if (selectedTask) desk.openTask(selectedTask);
+    if (!isPlaced || !placeFirst.current) return;
+    placeFirst.current = false;
+    if (!selectedTask) desk.openTask(longestWait ?? desk.read().open ?? newest);
+  }, [desk, isPlaced, selectedTask, longestWait, newest]);
+
+  const elsewhere = selected && !selectedTask ? (listRowsOf(monitor.board, monitor.sessions).find(({ key }) => key === selected.key) ?? null) : null;
+  const openTask = isPlaced ? (selectedTask ?? state.open) : null;
+  const shown = elsewhere ? null : (work.rows.find((row) => row.kind === 'task' && row.key === openTask) ?? null);
+  const chosen = elsewhere?.key ?? shown?.key ?? null;
+
+  const select = (session: ListRow | null) => {
+    if ((session?.key ?? null) !== (selected?.key ?? null)) go.select(session?.key ?? null);
+  };
+  const open = (row: Extract<WorkRow, { kind: 'task' }>, terminal: string | null) => {
+    placeFirst.current = false;
+    setIsPlaced(true);
+    desk.openTask(row.key);
+    select(row.session);
+    if (row.session?.agent.state === 'finished' && row.session.agent.seenKey) monitor.actions.onSeen(row.session.agent.seenKey);
+    if (terminal === null) return;
+    desk.showTerminal(row.key, terminal);
+    desk.terminal(terminal).focus();
+  };
+
+  return (
+    <main id="main" data-work-status-surface data-work-screen aria-busy={!isKnown} className="topology-ui-scale flex h-full min-h-0 bg-[color:var(--color-elevated)] text-[color:var(--color-text-primary)]">
+      <h1 className="sr-only">{t('screen')}</h1>
+      <WorkList
+        ref={list}
+        monitor={monitor}
+        list={work}
+        chosen={chosen}
+        isNewShown={isPlaced && chosen === null}
+        endedAtMs={state.endedAtMs}
+        nameOf={nameOf}
+        hueOf={hueOf}
+        notice={notice}
+        onNew={() => {
+          desk.openTask(NEW_TASK);
+          select(null);
+        }}
+        onChoose={(row) => (row.kind === 'task' ? open(row, shownTerminalOf(row.task, state.shown)?.id ?? null) : select(row.session))}
+        onAnswerThere={(row) => open(row, agentTerminalOf(row.task)?.id ?? null)}
+        onElsewhere={select}
+      />
+      {elsewhere ? (
+        <ElsewhereStage key={elsewhere.key} monitor={monitor} session={elsewhere} />
+      ) : shown?.kind === 'task' ? (
+        <TaskStage
+          key={shown.key}
+          task={shown.task}
+          name={nameOf(shown)}
+          hue={hueOf(shown)}
+          desk={desk}
+          state={state}
+          isListed={shown.session !== null}
+          onLeave={() => list.current?.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(shown.key)}"]`)?.focus()}
+        />
+      ) : null}
+      <MonitorSpeech monitor={monitor} />
+    </main>
+  );
+}

@@ -67,3 +67,6 @@ export function terminalLink(id: string): TerminalLink {
     },
   };
 }
+
+/** Ends the terminal and what runs in it. */
+export const endTerminal = (id: string): Promise<void> => call('terminal_end', { id });

@@ -46,6 +46,16 @@ describe('TabBar', () => {
     expect(onReselect).toHaveBeenCalledTimes(1);
   });
 
+  it('closes a tab by its cross or by Delete, without showing it, and no tab that cannot be closed', () => {
+    const [onClose, onSelect] = [vi.fn(), vi.fn()];
+    render(<TabBar items={[ITEMS[0]!, { ...ITEMS[1]!, close: { label: 'Close', onClose } }]} activeKey="overview" onSelect={onSelect} ariaLabel="탭" />);
+    fireEvent.click(screen.getByTitle('Close'));
+    fireEvent.keyDown(screen.getByRole('tab', { name: /관계/ }), { key: 'Delete' });
+    fireEvent.keyDown(screen.getByRole('tab', { name: /개요/ }), { key: 'Delete' });
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
   it('renders every tab with its label and engraved count', () => {
     render(<TabBar items={ITEMS} activeKey="overview" onSelect={() => {}} ariaLabel="탭" />);
     expect(screen.getByRole('tab', { name: /개요/ })).toBeInTheDocument();
