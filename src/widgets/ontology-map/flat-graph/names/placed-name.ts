@@ -35,7 +35,7 @@ export interface NameAdmission {
   step: number;
   names: readonly PlacedName[];
   ids: ReadonlySet<string>;
-  /** Which of its candidate sides each capability or element name took, so the step above keeps it there. */
+  /** Which of its candidate sides each capability or element name took, and each title among several projects (`TITLE_SIDES`), so the step above keeps it there. */
   sides: ReadonlyMap<string, number>;
   /** Where each fanned element's name is anchored, in world units; every other name is anchored at its concept. */
   anchors: ReadonlyMap<string, Point>;
@@ -85,6 +85,8 @@ export interface NameInput {
   /** The concept whose opened star `discRadius` grows, so names admitted beside it are kept apart from names at rest. */
   openStarId?: string | null;
   discRadius(id: string): number;
+  /** How large marks at rest draw at another zoom step's scale. Given for several projects, whose names are admitted from the closest step outwards. */
+  sizesAt?(scale: number): { growth: number; discRadius(id: string): number };
   elementSpacingPx: number;
   /** The line the project carries under its disc while it has one; names keep off its row. */
   hubCaption: string | null;

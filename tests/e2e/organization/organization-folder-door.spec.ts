@@ -129,7 +129,19 @@ test.describe("organization folder door", () => {
     const dialog = page.getByTestId("organization-add-sources-dialog");
     await expect(dialog.getByTestId("organization-copy-note")).toHaveText("Files outside the sources folder are copied in. The original files are not moved or deleted.");
     await dialog.getByTestId("organization-add-files").click();
-    await expect(page.locator("[data-sonner-toast]").first()).toContainText("1 source added");
+    const added = page.locator("[data-sonner-toast]").filter({ hasText: "1 source added" });
+    await expect(added).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+
+    // The notice takes it back, and the same file goes in again.
+    await added.getByRole("button", { name: "Undo" }).click();
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Took back 1 added source" })).toBeVisible();
+    await expect(screen).toHaveAttribute("data-organization-state", "empty");
+    expect(await listDesktopFiles(page)).not.toContain("sources/2026-11-30-kickoff.md");
+    await expect(added).toHaveCount(0);
+    await page.getByTestId("organization-add-sources-stage").click();
+    await dialog.getByTestId("organization-add-files").click();
+    await expect(added).toBeVisible();
     await expect(dialog).toHaveCount(0);
     await expect(screen).toHaveAttribute("data-organization-state", "sources");
     // With no document yet the header still holds the way to add more.
@@ -149,7 +161,8 @@ test.describe("organization folder door", () => {
       files: [{ name: "2026-12-01-review.md", body: "# Review\n\nRefunds over 500 go to finance.\n" }],
       folder: { name: "notes", files: { "signing.pem": "not a document" } },
     });
-    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "1 source added" })).toBeVisible();
+    // The first file's notice may still be up behind this one.
+    await expect(page.locator('[data-sonner-toast][data-front="true"]')).toContainText("1 source added");
     await expect(page.getByTestId("library-copy-skipped")).toHaveAttribute("data-skipped-count", "1");
     await expect(screen).toHaveAttribute("data-organization-view", "list");
     expect(await listDesktopFiles(page)).toContain("sources/2026-12-01-review.md");

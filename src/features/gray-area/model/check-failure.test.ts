@@ -10,7 +10,9 @@ describe('why a check gave no answer', () => {
     ['reader_refused', 'ontology'],
     ['vault_limit', 'tooLarge'],
     ['changed_during_read', 'changed'],
-    ['scope_limit', 'scope'],
+    ['scope_limit', 'scopeTooLarge'],
+    ['scope_no_code', 'noCode'],
+    ['scope_invalid', 'scope'],
     ['unsupported_platform', 'platform'],
   ])('reads %s as %s', (code, failure) => {
     expect(checkFailure(code)).toEqual({ failure, leftOut: [] });
@@ -18,7 +20,7 @@ describe('why a check gave no answer', () => {
 
   it('names the documents only when leaving them out is what emptied the scope', () => {
     expect(checkFailure({ code: 'scope_invalid', leftOut })).toEqual({ failure: 'documents', leftOut });
-    expect(checkFailure({ code: 'scope_limit', leftOut })).toEqual({ failure: 'scope', leftOut });
+    expect(checkFailure({ code: 'scope_limit', leftOut })).toEqual({ failure: 'scopeTooLarge', leftOut });
     expect(checkFailure({ code: 'source_unavailable', leftOut })).toEqual({ failure: 'code', leftOut });
   });
 });

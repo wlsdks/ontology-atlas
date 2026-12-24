@@ -87,8 +87,12 @@ fn a_discovered_candidate_imports_through_the_string_the_page_builds() {
     assert_eq!(candidate.root_path, root_path);
     let page_string = format!("{}/{}", candidate.root_path, candidate.relative_path);
 
-    let results =
-        import_source_files(vault.to_string_lossy().to_string(), vec![page_string]).unwrap();
+    let results = import_source_files(
+        vault.to_string_lossy().to_string(),
+        vec![page_string],
+        "import".into(),
+    )
+    .unwrap();
     assert_eq!(results[0].status, "added");
     assert!(vault.join("sources/plan.pdf").is_file());
 }

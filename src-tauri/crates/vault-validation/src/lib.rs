@@ -36,7 +36,7 @@ pub use node_revisions::{
 };
 pub use path_drift::{Drift, PathDrift, path_drift, path_drift_root_missing, path_drift_unchecked};
 pub use problem_list::{CodeTally, Problem, ProblemList, ProblemSummary, list_problems};
-pub use raw_source_kind::raw_source_kind_issues;
+pub use raw_source_kind::raw_source_issues;
 pub use summary_freshness::{StaleSummary, SummaryFreshness, summary_freshness};
 pub use validation_page::{
     BriefValidation, DEFAULT_PAGE_LIMIT, PageRequest, ValidationFrame, ValidationPage,

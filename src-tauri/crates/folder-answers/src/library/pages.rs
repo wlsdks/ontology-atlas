@@ -34,8 +34,8 @@ pub struct LibraryPage {
     pub source_paths: Vec<Arc<str>>,
     pub created_by: Option<Box<str>>,
     pub compiled_at: Option<Box<str>>,
-    /// Its description, or its first paragraph.
-    /// Its description; a saved answer's is the line it opens with, once the page is read.
+    /// The summary it records, else its description or its first paragraph; a saved answer's is the
+    /// line it opens with, once the page is read.
     pub summary: Arc<str>,
     pub tags: Vec<Arc<str>>,
     /// `_template.md`, `_log.md`: part of the folder, listed and judged nowhere.
@@ -98,8 +98,8 @@ pub(super) struct WikiNotes {
     pub pages: Vec<LibraryPage>,
     /// Per source path, of every page but the answers another one replaced.
     pub citations: HashMap<Arc<str>, Vec<Citation>>,
-    /// Sources a saved answer observed, which its comparison needs the hash of.
-    pub observed: HashSet<Box<str>>,
+    /// Sources a saved answer observed, which its review needs the hash of.
+    pub observed: HashSet<String>,
 }
 
 /// Saved answers are revised through their own review, never by writing pages again.
@@ -131,7 +131,8 @@ impl WikiNotes {
         let mut concepts = None;
         let mut answers = Vec::new();
         for note in notes {
-            observe(&note.frontmatter, &mut wiki.observed);
+            let observed = sha256s_under(&note.frontmatter, "answer_source_observations");
+            wiki.observed.extend(observed.into_keys());
             if !is_wiki_page(note) {
                 continue;
             }
@@ -146,7 +147,7 @@ impl WikiNotes {
                     })
                     .collect();
             }
-            let hashes = recorded_hashes(&note.frontmatter);
+            let hashes = sha256s_under(&note.frontmatter, "source_hash");
             let truncated = paths_under(&note.frontmatter, "sources_truncated");
             let compiled_day = page.compiled_at.as_ref().and_then(|recorded| {
                 *days
@@ -212,12 +213,21 @@ pub(super) fn concept_index(notes: &[Arc<DocumentRow>]) -> ConceptIndex<'_> {
 }
 
 fn page_of(note: &DocumentRow) -> LibraryPage {
-    let described = [&note.description, &note.definition_preview];
-    let summary = described
-        .into_iter()
-        .flatten()
-        .find(|text| !text.is_empty())
-        .map_or_else(|| "".into(), Arc::clone);
+    // Older saved answers record a fixed English line as their summary.
+    let recorded = if is_answer(&note.slug) {
+        None
+    } else {
+        text_under(&note.frontmatter, "summary").map(Arc::from)
+    };
+    let summary = [
+        recorded,
+        note.description.clone(),
+        note.definition_preview.clone(),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|text| !text.is_empty())
+    .unwrap_or_default();
     LibraryPage {
         slug: Arc::clone(&note.slug),
         title: Arc::clone(&note.title),
@@ -243,7 +253,7 @@ fn text_under(frontmatter: &Frontmatter, key: &str) -> Option<Box<str>> {
 }
 
 /// A single value is the commonest edit by hand, so it counts as one path.
-fn paths_under(frontmatter: &Frontmatter, key: &str) -> Vec<Arc<str>> {
+pub(super) fn paths_under(frontmatter: &Frontmatter, key: &str) -> Vec<Arc<str>> {
     let path = |text: &str| -> Option<Arc<str>> {
         let path = recorded_path(text);
         (!path.is_empty()).then(|| path.into())
@@ -259,8 +269,9 @@ fn is_sha256(hash: &str) -> bool {
     hash.len() == SHA256_HEX_LENGTH && hash.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
-fn recorded_hashes(frontmatter: &Frontmatter) -> HashMap<String, Box<str>> {
-    let Some(Value::Map(hashes)) = frontmatter.get("source_hash") else {
+/// The hashes recorded under `key`, in lower case, by path; `unmeasured` is none.
+pub(super) fn sha256s_under(frontmatter: &Frontmatter, key: &str) -> HashMap<String, Box<str>> {
+    let Some(Value::Map(hashes)) = frontmatter.get(key) else {
         return HashMap::new();
     };
     let recorded = hashes.iter().filter_map(|(path, hash)| {
@@ -271,19 +282,6 @@ fn recorded_hashes(frontmatter: &Frontmatter) -> HashMap<String, Box<str>> {
         is_sha256(hash).then(|| (recorded_path(path), hash.to_lowercase().into()))
     });
     recorded.collect()
-}
-
-fn observe(frontmatter: &Frontmatter, observed: &mut HashSet<Box<str>>) {
-    let Some(Value::Map(observations)) = frontmatter.get("answer_source_observations") else {
-        return;
-    };
-    for (path, hash) in observations.iter() {
-        if let Scalar::Text(hash) = hash
-            && is_sha256(hash)
-        {
-            observed.insert(path.as_str().into());
-        }
-    }
 }
 
 /// The page that records the latest `compiled_at` as text, then the first by slug, so a folder

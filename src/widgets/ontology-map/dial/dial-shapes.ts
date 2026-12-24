@@ -1,4 +1,5 @@
 import type { MapAnswered, MapStatedRelation } from "@/shared/lib/open-vault/view-layout/map-model-client";
+import type { ArrivalMotion } from "../flat-graph/arrival/arrival-motion";
 import type { AgentMotion } from "../flat-graph/agent/agent-motion";
 import type { NeuralImpact } from "../model/dome-view/neural/impact-spread";
 
@@ -13,6 +14,8 @@ export interface Pad { left: number; right: number; top: number; bottom: number;
 }
 export interface DialLabels { units(capabilities: number, elements: number): string; stale(count: number): string; orphans(count: number): string; more(count: number): string; moreMembers?(count: number): string; lessMembers?(count: number): string; connectionCount?(count: number): string; reading(read: number, total: number): string; settling(): string; linksShown(shown: number, total: number): string;
   noDomain?(count: number): string; reachNeeds?(count: number): string; reachNeededBy?(count: number): string; reachNone?(): string;
+  /** Said only where a folder holds several projects: what a project's mark is, that one holds no domain, and that a domain is in none. */
+  project?(): string; noDomains?(): string; noProject?(): string;
 }
 export interface DialTokens {
   pitch: number;
@@ -87,6 +90,11 @@ export interface DomainFlow {
   /** Only `related_to` joins them. */
   relatesOnly: boolean;
 }
+/** One project the map draws, and the domains that stand round it. */
+export interface DialProject { id: string; label: string; domainIds: readonly string[];
+  /** The domains it lists and another project holds. */
+  listedIds: readonly string[];
+}
 /** What the map draws of a folder, as Rust made it (`map-model`), with the names its nodes have. */
 export interface DialModel {
   /** The graph it was made of, which a layout of it is asked with. */
@@ -97,7 +105,14 @@ export interface DialModel {
   order: readonly string[];
   /** The lines each domain draws when opened: each joined pair of capabilities once. */
   ownLinks: ReadonlyMap<string, number>;
+  /** The folder's project; of several, the fullest as the folder was opened, by id where two hold as many. */
   projectId: string | null; projectLabel: string;
+  /** Every project, the fullest first. One alone holds every domain; of several, a domain may be in none. */
+  projects: readonly DialProject[];
+  /** The project each domain is in, where there are several. */
+  projectOf: ReadonlyMap<string, string>;
+  /** Of several projects the first holds at least two thirds, so no line from project to domain rests. */
+  firstLeads: boolean;
   domains: DialDomain[]; domainById: ReadonlyMap<string, DialDomain>; capabilityById: ReadonlyMap<string, DialCapability>;
   domainOf: ReadonlyMap<string, string | null>; capabilityOf: ReadonlyMap<string, string>;
   flows: DomainFlow[];
@@ -133,6 +148,10 @@ export interface BranchDialInput { labels: DialLabels | null; tokens: DialTokens
 export interface DialWorldInput extends BranchDialInput { graph: import("../flat-graph/flat-graph-shapes").FlatGraphTokens; graphAreaPx?: { width: number; height: number } | null;
   /** Whose remembered places may pin the layout (`flat-graph/scene.ts`); `null` while the map is not told its folder. */
   folder: string | null;
+  /** The domains laid out afresh, their members with them; every other shown place is held. */
+  settling?: ReadonlySet<string>;
+  /** Where the names on the open map stand, by concept, in world units. */
+  shownNames?: ReadonlyMap<string, Box>;
   /** The layout this map already waits for; absent for a world no save can overtake. */
   runningLayout?: import("../flat-graph/running-layout").RunningLayout | null;
 }
@@ -225,6 +244,8 @@ export interface DialFrameInput {
   now: number; reducedMotion: boolean; domainAppear: number;
   /** The agents' marks and their clocks; only Flat draws them. */
   agent?: AgentMotion | null;
+  /** What the last saves brought to the open map; only Flat draws it. */
+  arrival?: ArrivalMotion | null;
 }
 export interface DialFrameResult {
   branchScene?: DialScene; branchMembersAnimating?: boolean;

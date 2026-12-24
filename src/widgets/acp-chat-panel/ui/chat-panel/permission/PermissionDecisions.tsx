@@ -126,6 +126,7 @@ export function PermissionDecisions({
             variant="outline"
             className="w-full"
             data-testid="acp-permission-reject"
+            data-waits-for-person=""
             onClick={() => answerWith('reject', () => resolve(rejectOnce?.optionId ?? null))}
           >
             {t('reject')}

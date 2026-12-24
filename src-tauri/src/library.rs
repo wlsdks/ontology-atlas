@@ -7,6 +7,7 @@ pub(crate) mod dropped;
 pub(crate) mod file_hashing;
 mod import_destination;
 mod import_run;
+pub(crate) mod import_undo;
 pub(crate) mod note_vault;
 pub(crate) mod page_write_judgement;
 pub(crate) mod reveal;

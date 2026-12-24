@@ -173,6 +173,16 @@ describe("the brief hands over the hashes the Library measured", () => {
     expect(brief).toContain(`sources/a.pdf: ${"f".repeat(64)}`);
     expect(brief).toContain("compiled_at: 2026-09-07T04:41:00Z");
   });
+
+  it.each([["ko", "셸 명령이 필요 없어"], ["en", "needs no shell command"]] as const)("asks for no command, and says the digests are there only when each is (%s)", (locale, words) => {
+    const sources = [row("sources/a.md", "not-compiled"), row("sources/b.md", "not-compiled")];
+    const lineOf = (hashes: Map<string, string>) =>
+      buildCompileBrief({ sources, locale, writerId: "agent:claude", vaultRoot: "/v", hashes }).split("\n").find((line) => line.includes(words))!;
+    expect(lineOf(new Map([["sources/a.md", "aa"], ["sources/b.md", "bb"]]))).toContain("sha256");
+    const partly = lineOf(new Map([["sources/a.md", "aa"]]));
+    expect(partly).toContain("NFD");
+    expect(partly).not.toContain("sha256");
+  });
 });
 
 describe("the local execution brief follows the runner contract", () => {

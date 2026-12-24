@@ -64,7 +64,8 @@ the picture clearly larger, the layout is fitted to the name rows and the
 captions rest: a resting caption draws only what is to review, and a pointed-at or
 selected domain shows its whole caption; the resting lines, the scope line and
 the key still state the connections. A rebuild that keeps remembered
-positions keeps that choice. The hub reserves the circle
+positions keeps captions at rest; where they are shown, they rest with the first new domain that has
+the names and captions take half the window, about where a folder opens with them at rest. The hub reserves the circle
 its name and caption lines take, in screen pixels too. The clusters then spread to the overview's aspect, so
 the first fit fills the free map. Concepts outside every domain sit in an
 empty corner. Every domain and capability keeps a disc and a pick target,
@@ -155,11 +156,84 @@ Decision `9cc79e76-48db-4606-9376-c050cb690221` and the branch records it
 built on are overturned by decision `38e33f2e-dd02-4874-bd5f-2b1b5891072e`. Scoped
 realms still draw domain branches.
 
+## Several projects in one folder
+
+A folder with one project draws as described above. With two or more, each project has its own
+ground, so whose a domain is reads from where it stands:
+
+- **Order.** The project holding the most concepts is the main one and stands in the middle; two
+  that hold as many are ordered by id. The choice is made as the folder is opened and held while it
+  stays open: a save that makes another project the fullest swaps nothing and moves nothing. It is
+  made again when the folder is next opened or when that project leaves.
+- **Grounds.** A main project with at least two thirds of the concepts is laid out as it is alone.
+  The others stand beside it across an empty channel of at most `--map-graph-project-channel-px`:
+  each project of three or more domains on a ground of its own, to the right or below, and the
+  small ones, with every large one after the twelfth, together in one block of as many columns as
+  show the map largest, their marks in line. Two projects of a row keep the whole channel where
+  domains stand at the sides of their marks; other neighbours keep
+  `--map-graph-project-block-air-px`. Where no zoom gives every name its room, a smaller fit is
+  taken when it shows the map clearly larger, and names that would meet are left out as anywhere
+  on this map. Domains no project holds stand last, their captions opening with "In no project".
+- **Names.** Every mark is an obstacle to every name but its own. Projects' names go down first:
+  above, below, right or left of the mark, then a little off it with a hairline to the mark, each
+  at the first clear place. A small "Project" caption stands with a name where it fits, and an empty
+  project's adds "No domains yet"; a caption goes before a name does. A domain's name then takes the
+  first clear side of below, above, right and left; failing those, a corner of its mark or a place
+  between a side and a corner, then any of these one name row farther out, each only where the name
+  stands nearer to its own mark than to any other domain's or project's mark or name. Capabilities' names take
+  what is left. A name with no clear place is left out: its mark stays, and pointing at it, choosing it or zooming in brings the
+  name back. Zooming in only adds names: up to 8 times the overview, a zoom shows no name the next
+  closer one does not.
+- **Smaller marks.** Where the whole picture has no room for a project's name between its mark and
+  the nearest one, marks draw smaller, down to `--map-graph-shrink-min`, and grow with the zoom until
+  they have their usual size.
+- **Lines to the domains.** None rests while the main project holds two thirds. Otherwise a thin
+  neutral line joins each project to its domains. A domain two projects list is drawn once, with
+  the project that holds it, and a slightly stronger line joins the other. The key names the line
+  only while one is drawn, and names the project and the domain apart.
+- **Pointing and choosing.** A project lights its domains and their members and draws its lines;
+  the rest sinks.
+- **Saving.** Nothing on the map moves when a save adds or removes something, in any project, or
+  gives a domain to another one: only what is new looks for room, and the camera moves to show it.
+  A new capability takes the nearest clear place on its own domain's side; a new element takes a free
+  place in its fan; a new domain goes where its forces put it, else to the clear place nearest its
+  project's mark where its own project's marks are the nearest ones, and only a project shut in on
+  every side sends it past the others; a new project fades in beside them all. What is new gets room
+  for its name at one size, worked out from what the folder holds and the window and never from how
+  wide the map stands, so a map written one save at a time stays about as large as the folder opens,
+  or smaller (`projects/reserve.rs`). A project written over domains already on
+  the map gets its mark in the nearest place to their middle that is clear of every disc and name at
+  the size the whole map draws them. Where a place clear of the names is more than 96 px farther than
+  one clear of the discs, the mark takes the nearer and its name stands on another side of it or
+  waits for the zoom; were no way out of its domains clear, it would stand above the whole map. A
+  domain that changes project
+  stays where it is: the line to its mark says whose it is until the folder is opened again, which
+  arranges it. A capability that changes domain goes to its new one. A project taken out fades where
+  it stood. The room a removed concept leaves stays empty until the folder is opened again, when
+  everything is placed anew; undoing the removal before then puts the concept back in that place
+  while it is still clear, a project or a domain as a whole. The map remembers the last 4,000 it lost.
+- **What may overlap then.** Names keep their size on screen, so when a save makes the open map
+  show smaller, fewer of them have a clear place, and the channel between two projects looks
+  narrower; the names left out come back with the zoom. A capability that gains many elements can reach into its neighbour's fan.
+  No disc of one project covers another's, and what is new never lands on a project's mark. In a
+  large folder a new capability can touch its own domain's disc or a neighbour's capability, as in a
+  folder just opened. Marks keep their
+  size on screen too: in a folder written one whole domain at a time, the domains placed first stand
+  close for the map it becomes, and from about 30 domains (20 in a small window with the chat open)
+  their discs overlap some of their own capabilities, and can touch the project's mark, in the
+  overview until the map is zoomed in. Opening the folder
+  again clears the overlaps.
+
+Dependency lines pass beside every project's name and disc. Where two stand too close for a line to
+have its air, it runs midway between them. Neural stands every project on a ring. The hex board
+draws every domain round the first project's tile and counts the other projects with the concepts
+no domain holds; an opened area draws the one project around it.
+
 ## Scope readout
 
 Above the map's bottom edge a key row draws a small sample beside each mark
 on screen: every kind of concept (the project and a domain share the largest
-ring, then the capability's ring and the component's dot, since Flat draws all
+ring in a folder of one project, then the capability's ring and the component's dot, since Flat draws all
 round and tells them apart by size), the resting domain lines, and under a
 selection only the line kinds that selection draws.
 
@@ -419,21 +493,47 @@ the selected root.
 
 ## Memory and first read
 
-Within a session every domain, capability and element already on the map keeps its
-place across rebuilds, in a window of another size too: a new concept takes a free
-place beside its own domain, or beside the concepts outside every domain, and only a
-domain whose new concepts outnumber the ones it had is laid out again. A place gives
-way only where keeping it would draw one concept over another: a capability whose
-elements outgrew the gap beside it moves off its neighbours, and a domain that grew
-over another domain, or whose capabilities would stand nearer that one's name, moves
-whole by the least distance that gives both a first layout's room. The domains that
-did not grow stay where they are. What a change moves travels from where it was last
-drawn to its new place, nothing else stirs, and the next change turns it from there; a
-new concept appears at its own place, and reduced motion places everything at once. A camera at
-rest on the whole map stays as it is while the changed map still fits the window, and
-fits it again only when something would leave it, or when so much was removed that a
-fit would show what is left at twice the size or more. Opening another folder clears
-this memory.
+Within a session everything already on the map keeps its place across rebuilds, in a
+window of another size too. A new concept takes a free place inside its own domain's
+ground, or beside the concepts outside every domain, clear of the marks and, where
+there is room, of the names already drawn. Two things still move: a concept that changes
+domain goes to its new one, and one that loses its domain goes to those outside every
+domain. A domain written in no project under one that already had domains on the map goes to it once
+that project's list names it, however many saves come between. A project whose own file, or first
+list, comes after its domains moves none of them: its mark takes its place among them. What moves
+travels from where it was last drawn, nothing else stirs, and the next change turns it from there; reduced motion places everything at once.
+
+When a save leaves a domain with no free place, so that a new concept overlaps another or
+stands nearer another domain, that domain alone is laid out again once, gliding over `--motion-slow`. It waits until
+no agent's turn runs and the person has not touched the map for 600 ms, and no other
+domain moves (`crowded-settle.ts`). A save overtaken by the next one before it was drawn still
+counts.
+
+A camera at rest on the whole map stays as it is while the changed map still fits the
+window, and fits it again only when something would leave it, or when so much was removed
+that a fit would show what is left at twice the size or more. Any other camera, the
+selection and the keyboard focus stay as they were. Opening another folder clears this
+memory.
+
+## What a save brings while the map is open
+
+A save shows itself the same way whoever made it, an agent or the person's own editor:
+
+- **A new concept** grows out of its domain. A teal line leaves the domain, the disc lands
+  at its end, and then its name comes. Line, disc and name turn to the map's own greys two
+  seconds after the save; a concept an agent's turn changed keeps its teal mark, as before.
+- **Several concepts in one save** arrive as one wave whose last starts within 600 ms.
+- **A new relation** is drawn from its source to its target and one light runs along it
+  ([`light.md`](light.md)). Four relations of a save draw themselves; the rest stand whole.
+- **A removed concept** leaves a dashed teal outline and its name struck through, a removed
+  relation a dashed line. Both are gone two seconds later, or as soon as another folder is
+  opened, and no other name takes that room before then. A concept another file still lists stays on the map.
+- **A new component too small to draw at this zoom** shows as a teal rim on its capability.
+
+Nothing plays when a folder opens or the map is returned to: what was saved meanwhile stands
+in its place. Reduced motion shows every end state at once and then removes the colour.
+A machine that falls behind gives up the light first, then the wave. The map paints no frame
+once the last colour has gone (`flat-graph/arrival/`).
 
 The map waits for the name font before its first frame, at most one second,
 because names size the layout: a map drawn in the fallback face would be laid

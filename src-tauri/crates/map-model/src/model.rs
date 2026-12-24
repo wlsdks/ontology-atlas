@@ -7,7 +7,15 @@ use std::collections::{HashMap, HashSet};
 use answer_format::utf16;
 use serde::Serialize;
 
-use crate::graph::{MapGraph, RelationType, Slot};
+use crate::graph::{MapGraph, ProjectGround, RelationType, Slot};
+
+/// Whether the first of several projects holds at least two thirds of what they hold together.
+fn first_leads(grounds: &[ProjectGround]) -> bool {
+    let all: usize = grounds.iter().map(|ground| ground.concepts).sum();
+    grounds
+        .first()
+        .is_some_and(|first| first.concepts * 3 >= all * 2)
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct MapProject<'a> {
@@ -94,12 +102,23 @@ pub struct StatedRelation<'a> {
     pub kind: StatedKind,
 }
 
+/// One of a folder's several projects, and the ground its domains stand on.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct MapGround<'a> {
+    pub project: &'a str,
+    /// The domains it holds, in their order round it.
+    pub domains: Vec<&'a str>,
+    /// The domains it lists and another project holds.
+    pub listed: Vec<&'a str>,
+}
+
 /// The map of a folder. Every list is in id order except `capabilities`, which follow their
 /// domains, `flows`, the fullest first, `dependencies` and `relations`, in the folder's order of
-/// relations, and `order`, the domains' order round the circle.
+/// relations, `order`, the domains' order round the circle, and `grounds`, the fullest first.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MapModel<'a> {
-    /// The first project by id.
+    /// The folder's project; of several, the one holding the most concepts, then the first by id.
     pub project: Option<MapProject<'a>>,
     pub domains: Vec<MapDomain<'a>>,
     /// The capabilities in a domain, each in the nearest one that holds it.
@@ -110,7 +129,13 @@ pub struct MapModel<'a> {
     /// Capabilities in no domain, and elements in no domain.
     pub loose: Vec<&'a str>,
     pub relations: Vec<StatedRelation<'a>>,
+    /// With several projects, each one's domains together and then the domains in none.
     pub order: Vec<&'a str>,
+    /// Every project of a folder that holds several; empty for one or none.
+    pub grounds: Vec<MapGround<'a>>,
+    /// Of several projects, the first holds at least two thirds of what they hold together, so the
+    /// map draws it as it stands alone and leaves the lines from project to domain out at rest.
+    pub first_leads: bool,
 }
 
 /// A partner domain and the `depends_on` relations in one direction.
@@ -311,9 +336,11 @@ impl MapGraph {
         related.sort_by(|one, other| {
             utf16::compare(one.a, other.a).then_with(|| utf16::compare(one.b, other.b))
         });
+        let grounds = self.project_grounds();
+        let several = grounds.len() > 1;
         MapModel {
-            project: self.project().map(|slot| {
-                let project = self.concept(slot);
+            project: grounds.first().map(|ground| {
+                let project = self.concept(ground.project);
                 MapProject {
                     id: &project.id,
                     name: &project.name,
@@ -335,8 +362,32 @@ impl MapGraph {
             related,
             loose: self.ids(self.loose()),
             relations: read.relations,
-            order: self.ids(self.domain_order()),
+            order: self.order_of(&grounds),
+            grounds: (grounds.iter().filter(|_| several))
+                .map(|ground| MapGround {
+                    project: self.id(ground.project),
+                    domains: self.ids(&ground.domains),
+                    listed: self.ids(&self.listed_domains(ground.project)),
+                })
+                .collect(),
+            first_leads: several && first_leads(&grounds),
         }
+    }
+
+    /// The domains' order: each project's together, then those in none; with one project or none,
+    /// the order the graph keeps while the folder is open. O(domains + flows).
+    fn order_of(&self, grounds: &[ProjectGround]) -> Vec<&str> {
+        if grounds.len() < 2 {
+            return self.ids(self.domain_order());
+        }
+        let held = grounds.iter().flat_map(|ground| &ground.domains);
+        let mut order: Vec<Slot> = held.copied().collect();
+        let known: HashSet<Slot> = order.iter().copied().collect();
+        let in_none: Vec<Slot> = (self.domains().iter().copied())
+            .filter(|domain| !known.contains(domain))
+            .collect();
+        order.extend(self.order_among(&in_none));
+        self.ids(&order)
     }
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalysisCaptureContext } from '@/features/acp-session';
-import { buildGrayAreaCandidates, buildGrayAreaInvestigation } from '@/features/gray-area';
+import type { RecordedAnalysis } from '@/shared/contract/vault';
+import { buildGrayAreaCandidates, buildGrayAreaInvestigation, improvementRequest } from '@/features/gray-area';
 import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
 import type { VaultDoc } from '@/entities/docs-vault';
 import { investigationCaptureContext } from './investigation-context';
@@ -13,7 +14,7 @@ const snapshot:GrayAreaSnapshot={contract:'grayAreaEvidence:v1',snapshotId:hash,
   basis:{projectSlug:'project',selectedUids:[uid],sourceId:'source',sourceFingerprint:hash,graphDigest:hash,bodyDigest:hash,bindingDigest:hash},
   nodes:[{uid,slug:'elements/a',title:'A',kind:'element',path:'src/a.ts',body:`## Uncertainty\n- ${statement}`,bodyDigest:hash}],
   edges:[],imports:[],drift:[],recordedReads:[{slug:'elements/a',kind:'unread-file',statement,paths:['src/a.ts'],ranges:[]}],witnesses:[],
-  coverage:{filesScanned:1,maxFiles:2000,importsAvailable:true,importsLimited:false,unresolvedImports:0,unsupported:[],readsLimited:false,recordedReadsTotal:1,limits:[]}};
+  coverage:{filesScanned:1,maxFiles:2000,importsAvailable:true,importsLimited:false,unresolvedImports:0,unsupported:[],readsLimited:false,recordedReadsTotal:1, dates: 'compared', undated: 0,limits:[]}};
 const doc:VaultDoc={slug:'project',path:'project.md',title:'Project',frontmatter:{kind:'project',uid:projectUid},tags:[],updatedAt:'2026-10-04',linksOut:[]};
 const base:AnalysisCaptureContext={mode:'meaning',surface:'map',handle:null,writable:false,fileHandles:new Map(),
   scope:{projectSlug:'project',projectUid,targetSlugs:[],profileSlug:null},graph:{nodes:[],edges:[]},sourceFingerprint:null,profileHash:null};
@@ -33,5 +34,11 @@ describe('capture context for an app-composed investigation',()=>{
   });
   it('refuses a request whose snapshot was replaced while keeping its text',()=>{
     expect(investigationCaptureContext(base,{...basis,snapshot:{...snapshot,basis:{...snapshot.basis,sourceFingerprint:'changed'}}},'/vault',[doc])).toBeNull();
+  });
+  it('binds the request for a sentence to the same evidence and to the answer it rests on',()=>{
+    const answer={id:'run',createdAt:'2026-10-04T00:00:00.000Z',answer:'It no longer holds.',origin:{runtimeId:'claude-acp'}} as RecordedAnalysis;
+    const asked={...basis,text:improvementRequest(text,answer),answer};
+    expect(investigationCaptureContext(base,asked,'/vault',[doc])?.scope.targetSlugs).toEqual(['elements/a']);
+    expect(investigationCaptureContext(base,{...asked,answer:{...answer,answer:'Another.'}},'/vault',[doc])).toBeNull();
   });
 });

@@ -10,14 +10,14 @@ use std::path::Path;
 use sha2::{Digest, Sha256};
 
 use crate::lower_hex::lower_hex;
-use crate::resolve_existing_inside;
+use crate::vault::scope::{names_on_disk, resolve_named_inside};
 
 #[expect(
     clippy::large_stack_arrays,
     reason = "a 64 KiB read buffer fits the stack of every thread that runs it"
 )]
 /// 64 KiB chunks keep a 200 MB scan out of resident memory.
-pub(super) fn copy_hashing(
+pub(crate) fn copy_hashing(
     input: &mut impl std::io::Read,
     output: &mut impl std::io::Write,
 ) -> std::io::Result<(String, u64)> {
@@ -59,7 +59,7 @@ const TOO_MANY_FILES: &str = "too-many-files";
 #[serde(rename_all = "camelCase")]
 pub struct VaultFileHash {
     pub relative_path: String,
-    /// `None` when unreadable, so an unreadable source never reads as compiled.
+    /// `None` when unreadable or when two files have the name, so an unreadable source never reads as compiled.
     pub sha256: Option<String>,
 }
 
@@ -72,9 +72,14 @@ pub fn hash_vault_files(
         if relative_paths.len() > FILES_PER_HASH_CALL_MAX {
             return Err(TOO_MANY_FILES.into());
         }
+        // A folder that cannot be opened makes each of its files unreadable, as below.
+        let names = names_on_disk(&root_path);
         let mut hashes = Vec::with_capacity(relative_paths.len());
         for relative_path in relative_paths {
-            let sha256 = resolve_existing_inside(&root_path, &relative_path)
+            let sha256 = names
+                .as_ref()
+                .map_err(Clone::clone)
+                .and_then(|names| resolve_named_inside(&root_path, names, &relative_path))
                 .and_then(|path| hash_path(&path))
                 .ok();
             hashes.push(VaultFileHash {

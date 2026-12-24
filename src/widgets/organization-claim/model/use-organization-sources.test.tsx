@@ -8,8 +8,9 @@ import type { NoteVaultPick, NoteVaultScan } from '@/shared/lib/vault-folder/nat
 import { useOrganizationSources } from './use-organization-sources';
 
 const drop = vi.hoisted(() => ({ onNoteVault: null as ((vault: NoteVaultPick) => void) | null }));
+const undo = vi.hoisted(() => ({ canTakeBack: (_: readonly string[]): boolean => false }));
 const native = vi.hoisted(() => ({ scan: vi.fn() }));
-const toast = vi.hoisted(() => ({ show: vi.fn() }));
+const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }));
 
 const copy = vi.hoisted(() => ({ start: vi.fn(async () => null) }));
 
@@ -18,6 +19,10 @@ vi.mock('@/features/library', async (original) => ({
   useSourceCopy: () => null,
   useSourceImportFeedback: () => ({ state: 'idle', begin: vi.fn() }),
   startSourceCopy: copy.start,
+  useTakeBackImport: ({ canTakeBack }: { canTakeBack: (paths: readonly string[]) => boolean }) => {
+    undo.canTakeBack = canTakeBack;
+    return { offer: null, noticeUndo: () => undefined };
+  },
   useSourceDrop: ({ onNoteVault }: { onNoteVault?: (vault: NoteVaultPick) => void }) => {
     drop.onNoteVault = onNoteVault ?? null;
     return { over: false };
@@ -56,7 +61,7 @@ const wrapper = ({ children }: { children: ReactNode }) => <IntlProvider locale=
 
 describe('a note vault dropped on the organization page', () => {
   it('opens the Library confirm and copies nothing until its Copy names the notes', async () => {
-    const { result, rerender } = renderHook(({ root }) => useOrganizationSources(root, async () => undefined), {
+    const { result, rerender } = renderHook(({ root }) => useOrganizationSources(root, async () => undefined, { cited: new Set() }), {
       wrapper,
       initialProps: { root: '/project' as string | null },
     });
@@ -77,4 +82,15 @@ describe('a note vault dropped on the organization page', () => {
     rerender({ root: '/elsewhere' });
     expect(result.current.droppedNoteVault).toBeNull();
   });
+});
+
+it('takes an import back until a claim cites one of its copies, in either form of the name', () => {
+  const copies = ['sources/a.txt', 'sources/\u{d68c}\u{c758}.md'];
+  const { rerender } = renderHook(({ cited }) => useOrganizationSources('/project', async () => undefined, { cited: new Set(cited) }), {
+    wrapper,
+    initialProps: { cited: ['sources/other.txt'] },
+  });
+  expect(undo.canTakeBack(copies)).toBe(true);
+  rerender({ cited: ['sources/\u{d68c}\u{c758}.md'] });
+  expect(undo.canTakeBack(copies.map((path) => path.normalize('NFD')))).toBe(false);
 });

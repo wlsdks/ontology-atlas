@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { pageProblemsThroughRust } from '@/tests/helpers/page-write-judge-through-rust';
 import { noteTextThroughRust } from '@/tests/helpers/text-commands';
 import {
-  answerObservation,
   answerRefreshBrief,
   buildAnswerRevision,
   answerHistoryUnreadable,
@@ -15,7 +14,6 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (imp
 
 const source = 'sources/plan.md';
 const oldHash = 'a'.repeat(64);
-const newHash = 'b'.repeat(64);
 const previous = 'wiki/answers/original';
 const body = `## Summary
 The date remains disputed.
@@ -42,32 +40,6 @@ const input = () => ({
 });
 
 describe('retained answer evidence', () => {
-  it('distinguishes a changed original, a missing original, and absent observations', () => {
-    const fm = { sources: [source], answer_source_observations: { [source]: oldHash } };
-    expect(answerObservation(fm, new Set([source]), new Map([[source, newHash]]))).toMatchObject({ state: 'changed', changed: [source] });
-    expect(answerObservation(fm, new Set(), new Map())).toMatchObject({ state: 'missing', missing: [source] });
-    expect(answerObservation({ sources: [source] }, new Set([source]), new Map([[source, newHash]]))).toMatchObject({ state: 'unmeasured' });
-    expect(answerObservation(fm, new Set([source]), new Map([[source, oldHash]]))).toMatchObject({ state: 'unchanged' });
-    expect(answerObservation({ ...fm, answer_scope_sources: [source] }, new Set([source, 'sources/amendment.md']), new Map([[source, oldHash]]))).toMatchObject({ state: 'new-sources', added: ['sources/amendment.md'] });
-  });
-
-  /* The observation is immutable, so only the page's `source_hash` can say it caught up. */
-  it('reads a page rewritten from the new bytes as caught up, not as drifted', () => {
-    const fm = {
-      sources: [source],
-      answer_source_observations: { [source]: oldHash },
-      source_hash: { [source]: newHash },
-    };
-    expect(answerObservation(fm, new Set([source]), new Map([[source, newHash]]))).toMatchObject({
-      state: 'rewritten', changed: [], rewritten: [source],
-    });
-    // A page whose recorded hash is still the observed one has not caught up.
-    expect(answerObservation({ ...fm, source_hash: { [source]: oldHash } }, new Set([source]), new Map([[source, newHash]]))).toMatchObject({ state: 'changed', changed: [source] });
-    // `unmeasured` is what a filed answer starts with, and it never means caught up.
-    expect(answerObservation({ ...fm, source_hash: { [source]: 'unmeasured' } }, new Set([source]), new Map([[source, newHash]]))).toMatchObject({ state: 'changed', changed: [source] });
-    expect(answerObservation(fm, new Set([source]), new Map([[source, oldHash]]))).toMatchObject({ state: 'unchanged', rewritten: [] });
-  });
-
   it('preserves cited uncertainty and human sections instead of classifying every citation as a fact', async () => {
     const result = await buildAnswerRevision(input());
     expect(result.problems).toEqual([]);

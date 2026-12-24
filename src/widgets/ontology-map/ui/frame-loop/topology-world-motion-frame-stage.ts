@@ -36,6 +36,7 @@ import type { WardingFitState } from "../../model/realm/realm-warding-fit";
 import {
   createHomeSpring,
   isHomeSpringConverged,
+  stepHomeGlide,
   stepHomeSpring,
   type HomeSpringState,
 } from "../../model/layout/relayout-home";
@@ -551,7 +552,7 @@ export function createWorldMotionFrameStage(sources: WorldMotionFrameStageSource
           const targetY = t?.y ?? node.homeY;
           // Homing has its own angular frequency: a relayout is a layout correction and should end decisively,
           // unlike the cinematic camera transition spring.
-          const nextSpring = stepHomeSpring(spring, targetX, targetY, dt, tokens.nodeHomeSpringAngFreq, tokens.cameraDampingDefault);
+          const nextSpring = spring.glide ? stepHomeGlide(spring.glide, targetX, targetY, now) : stepHomeSpring(spring, targetX, targetY, dt, tokens.nodeHomeSpringAngFreq, tokens.cameraDampingDefault);
           homeSpringsRef.current.set(node.id, nextSpring);
           node.x = nextSpring.x.value;
           node.y = nextSpring.y.value;

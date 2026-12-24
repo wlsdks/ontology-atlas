@@ -29,6 +29,7 @@ export function useTopologyExplorationLenses({ routeState, setRouteState, topolo
   );
   const [activeConstellation, setActiveConstellation] = useState<{
     id: string;
+    name: string | null;
     memberSlugs: ReadonlySet<string>;
   } | null>(null);
   const routedConstellation =

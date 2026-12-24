@@ -3,7 +3,8 @@ import { afterEach, expect, it } from "vitest";
 import type { DialFrameInput } from "../dial/dial-shapes";
 import { W, H, FRAME_MS, TOKENS, model, layout, alsoOnWitnessedShape, type Mark, cameraOn, UNPROBED, framesUntilSettled, drawnAtOnce, type Probe, INSET_PX } from "../../../../tests/helpers/map-motion/flat-frames";
 import { clearDialFrame, describeLastDialFrame } from "../dial/frame/frame";
-import { linesCross, segmentCrossesBox } from "./names/lit-lines";
+import { segmentCrossesBox } from "./names/lit-lines";
+import { linesCross } from "./names/lit-lines.fixture";
 import { stepScale, zoomStep } from "./names/zoom-step";
 import { domainStarIds } from "./open-star";
 

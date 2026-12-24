@@ -116,7 +116,7 @@ pub fn read_sources(root: &VaultRoot, paths: BTreeSet<String>) -> HashMap<String
 
 fn read_source(root: &VaultRoot, path: &str) -> SourceText {
     let parsed = match RawSourcePath::parse(path) {
-        Ok(parsed) if parsed.as_str() == path => parsed,
+        Ok(parsed) if parsed.as_str() == composed_path(path) => parsed,
         Ok(_) => return SourceText::Missing(format!("`{path}` is not spelled as its file")),
         Err(refusal) => return SourceText::Missing(refusal.to_string()),
     };

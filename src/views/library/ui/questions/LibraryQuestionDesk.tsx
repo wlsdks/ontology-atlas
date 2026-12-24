@@ -90,6 +90,7 @@ export function LibraryQuestionDesk({
   report,
   onSummarize,
   onInvalidateReport,
+  onReportShown,
   onFileReport,
   filingReport,
   fileReportNote,
@@ -114,6 +115,8 @@ export function LibraryQuestionDesk({
   report: QuestionDeskReportDraft | null;
   onSummarize: (request: QuestionDeskReportRequest) => void;
   onInvalidateReport: () => void;
+  /** Whether the desk draws the report: one its search no longer answers is only named. */
+  onReportShown: (isShown: boolean) => void;
   onFileReport: (() => void) | null;
   filingReport: boolean;
   fileReportNote: string | null;
@@ -336,6 +339,8 @@ export function LibraryQuestionDesk({
     && report.question === result.question && report.listingVersion === result.listingVersion
     && report.vaultScope === vaultScope
     ? report : null;
+  const isReportShown = activeReport !== null;
+  useEffect(() => onReportShown(isReportShown), [isReportShown, onReportShown]);
   /* A question typed in the index's name field stands in this one already; it is searched as if pressed here. */
   const [askedOutside, setAskedOutside] = useKeptDeskState<string | null>(vaultScope, 'askedOutside', null);
   const searchAskedOutside = useLatestRef((asked: string) => {

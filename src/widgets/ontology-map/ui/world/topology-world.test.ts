@@ -208,10 +208,10 @@ describe("buildTopologyWorld with the Flat dial", () => {
         buildTopologyWorld(nodes, edges, fullTokens, "disc", null, null, rings);
         expect(rings).toHaveBeenCalledOnce();
     });
-    it("stands only what the scene does not place on the rings: a second project", () => {
+    it("stands a second project where the scene places it, off the first", () => {
         const world = buildTopologyWorld([...nodes, mapNode("q", "project")], edges, fullTokens, "disc", input());
         const at = (id: string) => { const n = world.nodeById.get(id)!; return { x: n.x, y: n.y }; };
-        expect(world.dial!.scene.positions.has("q")).toBe(false);
+        expect(at("q")).toEqual({ ...world.dial!.scene.positions.get("q")! });
         expect(Math.hypot(at("q").x, at("q").y)).toBeGreaterThan(0);
         expect(at("d0")).toEqual({ ...world.dial!.scene.positions.get("d0")! });
     });

@@ -10,6 +10,7 @@ import { MiddleCutName } from "@/shared/ui/middle-cut-name/middle-cut-name";
 import { DocumentHead } from "@/widgets/docs-vault";
 
 import { writtenBy, type LibraryLabelT } from "../../lib/wiki/writer-label";
+import { EarlierAnswers, type AnswerLink } from "../questions/EarlierAnswers";
 
 /** The day the page records it was written: `compiled_at`, else the file's own time. */
 function writtenAt(doc: VaultDoc): Date | null {
@@ -29,7 +30,7 @@ const ORIGINAL_NAME_END = 14;
  * original it stands for and how many other sources it was read with, whose names the foot lists. A
  * page with no original of its own, such as an answer, counts its sources beside the day.
  */
-export function WikiPageHeader({ doc, originals, onOpenSource, onShowSources, actions, trailBack, compactTop = false, t }: {
+export function WikiPageHeader({ doc, originals, onOpenSource, onShowSources, actions, trailBack, isDraft = false, earlier = null, t }: {
   doc: VaultDoc;
   /** The sources this page cites, resolved against the folder by `buildLibraryPairing`. */
   originals: readonly LibraryOriginalLink[];
@@ -40,8 +41,10 @@ export function WikiPageHeader({ doc, originals, onOpenSource, onShowSources, ac
   actions: ReactNode;
   /** The page a pressed link left from, while the reader stands on the linked one. */
   trailBack: { title: string; onPress: () => void } | null;
-  /** A retained answer keeps its first lines high in a small window. */
-  compactTop?: boolean;
+  /** A new answer that is on no disk yet: it has no file to name and was written just now. */
+  isDraft?: boolean;
+  /** The answers this one took the place of, newest first. */
+  earlier?: { answers: readonly AnswerLink[]; onOpen: (slug: string) => void } | null;
   t: ReturnType<typeof useTranslations<"library">>;
 }) {
   const format = useFormatter();
@@ -63,9 +66,9 @@ export function WikiPageHeader({ doc, originals, onOpenSource, onShowSources, ac
 
   return (
     <DocumentHead
-      path={`${doc.slug}.md`}
+      path={isDraft ? null : `${doc.slug}.md`}
+      unsaved={t("answers.band.unsaved")}
       title={doc.title}
-      className={compactTop ? "pt-3" : undefined}
       actions={actions}
       before={trailBack ? (
         <button
@@ -106,8 +109,9 @@ export function WikiPageHeader({ doc, originals, onOpenSource, onShowSources, ac
       <span data-testid="library-wiki-status" className="min-w-0 truncate">
         {writtenBy(doc.frontmatter.created_by, doc.frontmatter.status, t as LibraryLabelT)}
       </span>
-      {when ? <time dateTime={when.toISOString()}>{format.dateTime(when, { dateStyle: "medium" })}</time> : null}
+      {when ? <time dateTime={when.toISOString()}>{isDraft ? t("answers.band.justNow") : format.dateTime(when, { dateStyle: "medium" })}</time> : null}
       {own ? null : othersLink}
+      {earlier && earlier.answers.length > 0 ? <EarlierAnswers {...earlier} className={FACT_LINK} t={t} /> : null}
     </DocumentHead>
   );
 }

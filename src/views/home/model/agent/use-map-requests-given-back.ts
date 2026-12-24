@@ -10,21 +10,29 @@ type Controller = ReturnType<typeof useAcpRuntimeController>;
 const NO_NAME = () => undefined;
 
 /** Gives back what the map's conversations had yet to send as the map or its folder goes, or as a fix takes the dock. */
-export function useMapRequestsGivenBack({ vaultRoot, runtimeId, fixKey, request, setRequest }: {
+export function useMapRequestsGivenBack({ vaultRoot, runtimeId, checkKey = null, checkLabel = null, fixKey, request, setRequest, onCheckGivenBack }: {
   vaultRoot: string | null;
   /** Null while no agent is ready to take the request. */
   runtimeId: string | null;
+  /** The conversation of a question asked from the check of missing parts, while the map has one. */
+  checkKey?: string | null;
+  /** What that question is about: its text opens with an instruction the person did not write. */
+  checkLabel?: string | null;
   /** The conversation of the fix on screen, which keeps its own opening request until a map shows it again. */
   fixKey: string | null;
   request: Controller["agentOpeningRequest"];
   setRequest: Controller["setAgentOpeningRequest"];
+  onCheckGivenBack?: (nonce: number) => void;
 }): void {
   useRequestGivenBack({
     vaultRoot,
-    keepKey: vaultRoot && `map:${vaultRoot}:${runtimeId ?? ""}`,
+    keepKey: checkKey ?? (vaultRoot && `map:${vaultRoot}:${runtimeId ?? ""}`),
     request: fixKey === null ? request : null,
-    nameOf: ({ shown, text }) => shown ?? text,
-    onGivenBack: (nonce) => setRequest((current) => (current?.nonce === nonce ? null : current)),
+    nameOf: ({ shown, text }) => shown ?? (checkKey === null ? null : checkLabel) ?? text,
+    onGivenBack: (nonce) => {
+      setRequest((current) => (current?.nonce === nonce ? null : current));
+      if (checkKey !== null) onCheckGivenBack?.(nonce);
+    },
   });
   useRequestGivenBack({ vaultRoot, keepKey: fixKey, request: null, nameOf: NO_NAME });
 }

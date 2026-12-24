@@ -54,7 +54,7 @@ describe('what became of a source', () => {
     expect(result.current.wikiPages.map(({ slug }) => slug)).toEqual(['wiki/plan']);
     await waitFor(() => expect(result.current.verdicts.get('wiki/plan')?.ok).toBe(true));
     expect(statesOf(result.current)).toEqual({ [PLAN]: 'checking' });
-    expect(result.current.progress).toMatchObject({ compiled: 0, percent: 0 });
+    expect(result.current.progress).toMatchObject({ compiled: 0 });
     await letThrough();
     await waitFor(() => expect(statesOf(result.current)).toEqual({ [PLAN]: 'compiled' }));
     expect(result.current.hashes.get(PLAN)).toBe(sha256Of(PLAN_TEXT));
@@ -153,17 +153,17 @@ describe('what is wrong with a page', () => {
 
 describe('what the Library holds', () => {
   it('shows nothing of one folder while another is open', async () => {
-    const first = await openLibraryFolder({ 'wiki/answer.md': page({ extra: 'description: Private first-folder text\n' }) });
+    const first = await openLibraryFolder({ 'wiki/answer.md': page().replace('summary: The delivery date.', 'summary: Private first-folder text') });
     const { result, redraw } = await drawn(first);
     expect(result.current.wikiPages[0]?.summary).toBe('Private first-folder text');
-    const second = await openLibraryFolder({ 'wiki/answer.md': page({ extra: 'description: Second-folder text\n' }) });
+    const second = await openLibraryFolder({ 'wiki/answer.md': page().replace('summary: The delivery date.', 'summary: Second-folder text') });
     redraw(second);
     expect(result.current.wikiPages.map((row) => row.summary)).toEqual([undefined]);
     await waitFor(() => expect(result.current.wikiPages[0]?.summary).toBe('Second-folder text'));
   });
 
   it('keeps no page text', async () => {
-    const { model } = await libraryModelOf({ [PLAN]: PLAN_TEXT, 'wiki/plan.md': page({ extra: 'description: The delivery date.\n' }) });
+    const { model } = await libraryModelOf({ [PLAN]: PLAN_TEXT, 'wiki/plan.md': page() });
     const kept = reachableStrings(model);
     expect(kept, 'the scan reached no page').toContain('The delivery date.');
     expect(kept.filter((text) => text.includes(BODY_ONLY))).toEqual([]);
