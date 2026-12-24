@@ -8,7 +8,7 @@ import type { NoteVaultPick, NoteVaultScan } from '@/shared/lib/vault-folder/nat
 import { useOrganizationSources } from './use-organization-sources';
 
 const drop = vi.hoisted(() => ({ onNoteVault: null as ((vault: NoteVaultPick) => void) | null }));
-const undo = vi.hoisted(() => ({ canTakeBack: (_: readonly string[]) => false }));
+const undo = vi.hoisted(() => ({ canTakeBack: (_: readonly string[]): boolean => false }));
 const native = vi.hoisted(() => ({ scan: vi.fn() }));
 const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }));
 
