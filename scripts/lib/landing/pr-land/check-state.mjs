@@ -1,5 +1,14 @@
 /** What a pull request's check rollup proves: the newest result per context, required or not. */
 
+import { JOB_OF_OUTPUT, MACOS_OUTPUTS } from '../../../ci/rust-impact.mjs';
+import { neverAcquiredRunner } from './workflow-runs.mjs';
+
+/** The macOS jobs of `windows-beta-check.yml`, the only ones a landing may leave to `main`. */
+const MACOS_JOBS = new Set(MACOS_OUTPUTS.map((output) => JOB_OF_OUTPUT[output]));
+
+/** How long a macOS job no runner took holds a landing after every other check finished green. */
+export const MACOS_WAIT_MINUTES = 10;
+
 /** 2 means completed with a real result, 1 still running, 0 `SKIPPED`. */
 function verdictRank(run) {
   const status = String(run?.status ?? run?.state ?? '').toUpperCase();
@@ -112,15 +121,78 @@ export function otherCheckState({ rollup = [], requiredContexts = [], allowFaili
   return { state, failed, accepted, unmatched, running };
 }
 
+const isUntakenMacosJob = (job) => MACOS_JOBS.has(job.name)
+  && (neverAcquiredRunner(job) || (job.status === 'queued' && !job.runner_name));
+
+/**
+ * `other` with a macOS job no runner took, queued or cancelled by GitHub before one did, read as
+ * running for `MACOS_WAIT_MINUTES` after every other check finished green, then as `unchecked`:
+ * the merge's own run on main checks macOS. A macOS job that started keeps its result, and no
+ * other system's job is ever read this way. `jobsOf` tells a job cancelled before a runner took it
+ * from one cancelled at work.
+ */
+function leaveUntakenMacos({ rollup, checks, other, nowMs, jobsOf }) {
+  const byName = latestByName(rollup);
+  const isQueued = (name) => String(byName.get(name).status).toUpperCase() === 'QUEUED';
+  const isCancelled = (name) => String(byName.get(name).conclusion).toUpperCase() === 'CANCELLED';
+  const waiting = [...other.running, ...other.failed.map((row) => row.name)]
+    .filter((name) => MACOS_JOBS.has(name) && (isQueued(name) || isCancelled(name)));
+  if (waiting.length === 0) return other;
+  const finished = [...byName].filter(([name]) => !waiting.includes(name)).map(([, run]) => Date.parse(run.completedAt));
+  const waited = checks.state === 'green' && nowMs - Math.max(...finished) >= MACOS_WAIT_MINUTES * 60_000;
+  const untaken = waiting.filter((name) => {
+    if (isQueued(name)) return true;
+    const job = (jobsOf(workflowRunId(byName.get(name))) ?? []).find((candidate) => candidate.name === name);
+    return Boolean(job) && isUntakenMacosJob(job);
+  });
+  const failed = other.failed.filter((row) => !untaken.includes(row.name));
+  const running = other.running.filter((name) => !untaken.includes(name));
+  if (waited && untaken.length > 0 && failed.length + running.length === 0) {
+    return { ...other, state: 'clear', failed, running, unchecked: untaken };
+  }
+  running.push(...untaken);
+  return { ...other, state: failed.length > 0 ? 'failed' : running.length > 0 ? 'running' : 'clear', failed, running };
+}
+
 /**
  * `other` with every unfinished workflow run of the head read as running. Right after a rerun the
  * rollup lists none of its requeued jobs, so it reads clear while the run says `queued`.
  * `listRuns` is asked only when `other` is clear and `--allow-failing` accepts no lane still going.
+ * A run held open only by the macOS jobs `other` leaves to main does not count; one a runner just
+ * took, which the rollup shows some seconds late, does.
  */
-export function withUnfinishedRuns({ other, allowFailing = [], listRuns }) {
+function withUnfinishedRuns({ other, allowFailing, listRuns, jobsOf }) {
   if (other.state !== 'clear' || allowFailing.length > 0) return other;
-  const running = (listRuns() ?? []).filter((run) => run.status !== 'completed').map((run) => run.name);
+  const heldByMacos = (run) => {
+    const jobs = other.unchecked ? jobsOf(run.id) ?? [] : [];
+    return jobs.length > 0 && jobs.every((job) => job.status === 'completed' || isUntakenMacosJob(job));
+  };
+  const running = (listRuns() ?? []).filter((run) => run.status !== 'completed' && !heldByMacos(run)).map((run) => run.name);
   return running.length > 0 ? { ...other, state: 'running', running } : other;
+}
+
+/** The checks of a pull request's head as a landing judges them: `{ checks, other }`, required and not. */
+export function readChecks({ pr, deps, requiredContexts, allowFailing = [] }) {
+  const { gh } = deps;
+  const rollup = pr.statusCheckRollup ?? [];
+  const jobsOf = (id) => gh.listRunJobs?.(id) ?? null;
+  const checks = requiredCheckState({ rollup, requiredContexts });
+  const listed = otherCheckState({ rollup, requiredContexts, allowFailing });
+  const other = leaveUntakenMacos({ rollup, checks, other: listed, nowMs: deps.now(), jobsOf });
+  if (checks.state !== 'green') return { checks, other };
+  return { checks, other: withUnfinishedRuns({ other, allowFailing, listRuns: () => gh.listWorkflowRuns(pr.headRefOid), jobsOf }) };
+}
+
+/**
+ * What its own run says about a pull request's head: `green`, `red` with the `failed` checks,
+ * `running`, or `unrun` when nothing judged it and nothing is judging it. A draft and a push to a
+ * queued pull request are `unrun`: their jobs report `SKIPPED`.
+ */
+export function ownVerdict({ checks, other }) {
+  const failed = [...checks.failed, ...other.failed];
+  if (failed.length > 0) return { state: 'red', failed };
+  if (checks.state === 'green' && other.state === 'clear') return { state: 'green', failed };
+  return { state: checks.pending.length + other.running.length > 0 ? 'running' : 'unrun', failed };
 }
 
 /**

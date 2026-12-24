@@ -5,13 +5,15 @@ import {
   EMPTY_BEFORE_REFIRE,
   describeFastPath,
   fastPathEligibility,
+  macosUncheckedNote,
   needsSharedTests,
   rootInputs,
   runIdsFromChecks,
   trainCiStep,
 } from '../landing-train.mjs';
-import { otherCheckState, requiredCheckState, runInFlight, runStillGoing, withUnfinishedRuns } from './check-state.mjs';
+import { readChecks, runInFlight, runStillGoing } from './check-state.mjs';
 import { FAST_LEASE_MINUTES, FAST_LOCK_REF } from './landing-lock.mjs';
+import { CONFLICT_INSTRUCTION, refuseLanding } from './landing-refusals.mjs';
 import { hasQueueLabel, readLockState } from './landing-state.mjs';
 import { RUNNER_RERUNS, cancelledRedVerdict, rerunVerdict } from './workflow-runs.mjs';
 
@@ -77,13 +79,8 @@ function proveSharedTests({ deps, head, main, prFiles, mainFiles, proofs }) {
  * rules and reuses a shared-tests proof for this `main`; without one that rule stays deferred.
  */
 export function evaluateFastPath({ pr, deps, requiredContexts, allowFailing = [], proofs = null, runTests = true }) {
-  const rollup = pr.statusCheckRollup ?? [];
-  const checks = requiredCheckState({ rollup, requiredContexts });
+  const { checks, other } = readChecks({ pr, deps, requiredContexts, allowFailing });
   const sha = pr.headRefOid;
-  const listed = otherCheckState({ rollup, requiredContexts, allowFailing });
-  const other = checks.state === 'green'
-    ? withUnfinishedRuns({ other: listed, allowFailing, listRuns: () => deps.gh.listWorkflowRuns(sha) })
-    : listed;
   let mergeClean = null;
   let containsMain = null;
   let prFiles = null;
@@ -143,13 +140,15 @@ export function takeFastLock(deps, token, number) {
 }
 
 /**
- * `{ merged, verdict }`: `verdict` is the first reading, which `landingRoute` routes when it did not merge.
+ * `{ merged, verdict }`: `verdict` is the first reading, or `null` when it was green and lost its
+ * turn to merge directly. `--no-fast` reads the checks alone.
  *
  * The last check and the merge run under the fast-path lock, which a train's merge also takes,
  * so no other lander's merge lands between them. `main` moving before that lock is rechecked,
  * its shared tests run outside the lock, up to `MAIN_RECHECKS` times before the train.
  */
 export function tryFastPath({ pr, deps, requiredContexts, args, token }) {
+  if (!args.fast) return { merged: false, verdict: readChecks({ pr, deps, requiredContexts, allowFailing: args.allowFailing }) };
   const proofs = new Map();
   const evaluate = (runTests) => evaluateFastPath({ pr, deps, requiredContexts, allowFailing: args.allowFailing, proofs, runTests });
   const verdict = evaluate(true);
@@ -198,6 +197,10 @@ function mergeDirectly({ pr, deps, verdict }) {
     return { merged: false, verdict: null };
   }
   deps.log(`PR #${pr.number} merged on the fast path at ${pr.headRefOid.slice(0, 9)}; post-merge CI on main still runs`);
+  if (verdict.other.unchecked) {
+    deps.log(`PR #${pr.number}: ${macosUncheckedNote(verdict.other.unchecked)}`);
+    deps.gh.comment(pr.number, macosUncheckedNote(verdict.other.unchecked));
+  }
   if (merged.sha && verdict.mainSha && deps.git.fetch(['main'])) {
     const parent = deps.git.revParse(`${merged.sha}^1`);
     if (parent && parent !== verdict.mainSha) {
@@ -212,9 +215,10 @@ function mergeDirectly({ pr, deps, verdict }) {
 /**
  * Run a pull request's own CI and wait for its verdict: mark a draft ready, which fires the one
  * run, then read its required contexts every `OWN_CI_POLL_SECONDS`. `green` and `red` carry the
- * last read; `stopped` says why it gave up, and the caller decides what that costs.
+ * last read; `stopped` says why it gave up, and the caller decides what that costs. `startOnly`
+ * also returns `running` once the run is under way: from then on a queue label cannot stop it.
  */
-export function awaitOwnCi({ pr, deps, args, requiredContexts, deadline, red = null }) {
+export function awaitOwnCi({ pr, deps, args, requiredContexts, deadline, red = null, startOnly = false }) {
   const { gh, log } = deps;
   // One rerun of only the failed jobs per head, when the runner rather than the code failed them
   // (`rerunVerdict`). `tryRerun` answers `rerun`, `wait` (the run still has jobs going; GitHub
@@ -268,8 +272,8 @@ export function awaitOwnCi({ pr, deps, args, requiredContexts, deadline, red = n
     if (first !== 'rerun') log(`PR #${pr.number}'s red run is ${first === 'wait' ? 'still finishing' : 'cancelled, not failed'}; waiting before judging it`);
   } else if (pr.isDraft) {
     if (!gh.markReady(pr.number)) return { state: 'stopped', reason: 'GitHub refused to mark it ready, so its CI never started' };
-    log(`PR #${pr.number} was a draft; marked ready, so its own CI runs now instead of a train's`);
-  } else log(`PR #${pr.number}'s own CI is running on ${pr.headRefOid.slice(0, 9)}; waiting for it instead of a train`);
+    log(`PR #${pr.number} was a draft; marked ready, so its own CI runs now`);
+  } else log(`waiting for PR #${pr.number}'s own CI on ${pr.headRefOid.slice(0, 9)}`);
   let head = pr.headRefOid;
   let idle = 0;
   let refires = 0;
@@ -280,6 +284,8 @@ export function awaitOwnCi({ pr, deps, args, requiredContexts, deadline, red = n
     current = gh.readPr(pr.number);
     if (current.state !== 'OPEN') return { state: 'stopped', reason: `it is ${String(current.state).toLowerCase()} now`, pr: current };
     if (current.isDraft) return { state: 'stopped', reason: 'it was turned back into a draft while its CI ran', pr: current };
+    // GitHub starts no run for a head that conflicts, and no train could carry it.
+    if (refuseLanding(current) === CONFLICT_INSTRUCTION) return { state: 'stopped', reason: `it ${CONFLICT_INSTRUCTION}`, pr: current };
     if (current.headRefOid !== head) {
       log(`PR #${pr.number}'s head moved to ${current.headRefOid.slice(0, 9)}; waiting for that push's CI`);
       head = current.headRefOid;
@@ -287,8 +293,7 @@ export function awaitOwnCi({ pr, deps, args, requiredContexts, deadline, red = n
       cancelledReads = 0;
     }
     const rollup = current.statusCheckRollup ?? [];
-    const checks = requiredCheckState({ rollup, requiredContexts });
-    const other = otherCheckState({ rollup, requiredContexts, allowFailing: args.allowFailing });
+    const { checks, other } = readChecks({ pr: current, deps, requiredContexts, allowFailing: args.allowFailing });
     const inFlight = runInFlight(current);
     idle = checks.neverRan && !inFlight ? idle + 1 : 0;
     const step = trainCiStep({ checks, other, inFlight, emptyRollupObservations: idle, refires });
@@ -312,10 +317,8 @@ export function awaitOwnCi({ pr, deps, args, requiredContexts, deadline, red = n
       const reran = rerunHead === current.headRefOid && verdict === 'its failed jobs were rerun once already';
       return { state: 'red', failed: step.failed, pr: current, reran, why: reran ? null : verdict };
     }
-    else if (step.action === 'green'
-      && withUnfinishedRuns({ other, allowFailing: args.allowFailing, listRuns: () => gh.listWorkflowRuns(head) }).state !== 'running') {
-      return { state: 'green', pr: current };
-    }
+    else if (step.action === 'green') return { state: 'green', pr: current };
+    else if (startOnly && inFlight) return { state: 'running', pr: current };
   }
   return { state: 'stopped', reason: `its CI gave no verdict within ${args.timeoutMinutes} minutes`, pr: current };
 }

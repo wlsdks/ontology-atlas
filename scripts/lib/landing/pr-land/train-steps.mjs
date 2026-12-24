@@ -7,6 +7,7 @@ import {
   driftVerdict,
   ejectComment,
   landedComment,
+  macosUncheckedNote,
   mergeCommitMessage,
   mergeCommitTitle,
   parseCoAuthors,
@@ -17,7 +18,7 @@ import {
   trainCiStep,
   trainTitle,
 } from '../landing-train.mjs';
-import { otherCheckState, requiredCheckState, runInFlight, runStillGoing, withUnfinishedRuns } from './check-state.mjs';
+import { readChecks, runInFlight, runStillGoing } from './check-state.mjs';
 import { impactPlanOf, takeFastLock } from './direct-merge.mjs';
 import { FAST_LOCK_REF } from './landing-lock.mjs';
 import { mainBrowserNotes } from './main-health.mjs';
@@ -125,11 +126,8 @@ export function pollTrain({ train, deps, requiredContexts, args }) {
   const trainPr = gh.readPr(train.pr);
   const rollup = trainPr.statusCheckRollup ?? [];
   train.empty = rollup.length === 0 ? train.empty + 1 : 0;
-  const checks = requiredCheckState({ rollup, requiredContexts });
-  const other = otherCheckState({ rollup, requiredContexts, allowFailing: args.allowFailing });
+  const { checks, other } = readChecks({ pr: trainPr, deps, requiredContexts, allowFailing: args.allowFailing });
   const step = trainCiStep({ checks, other, inFlight: runInFlight(trainPr), emptyRollupObservations: train.empty, refires: train.refires });
-  if (step.action === 'green'
-    && withUnfinishedRuns({ other, allowFailing: args.allowFailing, listRuns: () => gh.listWorkflowRuns(trainPr.headRefOid ?? train.head) }).state === 'running') return;
 
   if (step.action !== 'red') {
     const lanes = lanesThatCannotReport({ train, trainPr, rollup, checks, step, deps });
@@ -312,6 +310,7 @@ export function settleHead({ train, deps, requiredContexts, token }) {
     const accepted = other.accepted.length > 0 ? `, accepting ${other.accepted.map((c) => `${c.name} ${c.conclusion}`).join(', ')}` : '';
     for (const component of included) component.coAuthors = parseCoAuthors(git.coAuthorLog(base, component.headRefOid));
     log(`train #${number} is green on ${trainPr.headRefOid.slice(0, 9)}${accepted}; preserving original commits from ${included.filter((c) => !c.empty).length} pull request(s)`);
+    if (other.unchecked) log(`train #${number}: ${macosUncheckedNote(other.unchecked)}`);
     const merged = gh.mergePr(number, { sha: trainPr.headRefOid, method: 'merge', title: mergeCommitTitle(included), message: mergeCommitMessage(included) });
     mergedSha = merged.sha ?? null;
     if (!merged.ok && gh.readPr(number).state !== 'MERGED') {
@@ -327,7 +326,7 @@ export function settleHead({ train, deps, requiredContexts, token }) {
   log(`train #${number} merged: ${train.url}`);
   waitForMainAt(deps, mergedSha);
   git.fetch(['main', branch, ...included.map((c) => c.headRefName)]);
-  finishComponents({ deps, components: included, trainNumber: number, trainUrl: train.url });
+  finishComponents({ deps, components: included, trainNumber: number, trainUrl: train.url, unchecked: verdict.other.unchecked });
   gh.deleteBranch(branch);
   return { outcome: 'merged', train: number, landed: included.map((c) => c.number) };
 }
@@ -396,7 +395,7 @@ function waitForMainAt(deps, sha) {
  * Close every component a merged train carried, and delete a branch only when its head is in
  * `origin/main`'s history (`git merge-base --is-ancestor`).
  */
-function finishComponents({ deps, components, trainNumber, trainUrl }) {
+function finishComponents({ deps, components, trainNumber, trainUrl, unchecked }) {
   const { gh, git, log } = deps;
   for (const component of components) {
     const sha = component.headRefOid;
@@ -411,7 +410,7 @@ function finishComponents({ deps, components, trainNumber, trainUrl }) {
     }
     const current = git.revParse(`origin/${component.headRefName}`);
     const branchKept = current !== null && current !== sha;
-    gh.closePr(component.number, landedComment({ trainNumber: trainNumber ?? 'none', trainUrl: trainUrl ?? 'main already contained it', sha, branchKept }));
+    gh.closePr(component.number, landedComment({ trainNumber: trainNumber ?? 'none', trainUrl: trainUrl ?? 'main already contained it', sha, branchKept, unchecked }));
     gh.removeLabel(component.number);
     if (!branchKept) gh.deleteBranch(component.headRefName);
     log(`#${component.number} closed as landed${branchKept ? '; its branch moved after the train took it, so it was kept' : ' and its branch deleted'}`);

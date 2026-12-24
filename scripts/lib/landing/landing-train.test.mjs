@@ -24,7 +24,6 @@ import {
   driftVerdict,
   ejectComment,
   fastPathEligibility,
-  landingRoute,
   intersect,
   landedComment,
   nextTrain,
@@ -241,10 +240,10 @@ describe('fast-path eligibility', () => {
       assert.match(detail(fastPathEligibility({ ...full, containsMain: null })), /whether its head contains main could not be read/);
     });
 
-    it('refuses a draft, or a head its own run skipped, so the train runs the lanes once', () => {
+    it('refuses a draft, or a head its own run skipped', () => {
       const skipped = { state: 'waiting', pending: [], failed: [], skipped: ['Required checks'], unrun: ['Required checks'], neverRan: true };
-      assert.match(detail(fastPathEligibility({ ...full, isDraft: true, checks: skipped })), /, and it is a draft, which runs nothing until it is marked ready; the train runs them once$/);
-      assert.match(detail(fastPathEligibility({ ...full, checks: skipped })), /, and its own run skipped this head; the train runs them once$/);
+      assert.match(detail(fastPathEligibility({ ...full, isDraft: true, checks: skipped })), /, and it is a draft, which runs nothing until it is marked ready$/);
+      assert.match(detail(fastPathEligibility({ ...full, checks: skipped })), /, and its own run skipped this head$/);
     });
 
     it('refuses when its draft state or its checks could not be read', () => {
@@ -277,14 +276,14 @@ describe('fast-path eligibility', () => {
     const shared = (sharedTests, patch = {}) => fastPathEligibility({ ...behind, ...patch, sharedTests });
     const detail = (verdict) => verdict.rules.find((r) => r.rule === 'shared-tests-pass').detail;
 
-    it('defers its shared tests until every other rule passes, without blocking its own CI', () => {
+    it('defers its shared tests until every other rule passes', () => {
       const verdict = fastPathEligibility(behind);
       assert.equal(verdict.eligible, false);
       assert.equal(needsSharedTests(verdict), true);
       assert.equal(needsSharedTests(fastPathEligibility({ ...behind, mergeClean: false })), false);
       assert.equal(needsSharedTests(fastPathEligibility(base)), false, 'a head containing main needs no run');
       const draft = { state: 'waiting', pending: [], failed: [], unrun: ['MCP'] };
-      assert.equal(landingRoute({ verdict: fastPathEligibility({ ...behind, checks: draft }), checks: draft, other: clear }).route, 'own-ci');
+      assert.equal(needsSharedTests(fastPathEligibility({ ...behind, checks: draft })), false, 'its own CI comes first');
     });
 
     it('merges when every contract and the tests reaching both sides pass', () => {
@@ -302,8 +301,6 @@ describe('fast-path eligibility', () => {
       assert.deepEqual(failing(failed), ['shared-tests-pass']);
       assert.match(detail(failed), /fail on the trial merge: node --test x\.test\.mjs \(exit 1\)/);
       assert.deepEqual(failing(shared({ state: 'error', detail: 'no worktree' })), ['shared-tests-pass']);
-      const verdict = shared({ state: 'failed', count: 1, command: 'c', detail: 'exit 1' });
-      assert.deepEqual(landingRoute({ verdict, checks: green, other: clear }), { route: 'train', blockers: ['shared-tests-pass'] });
     });
 
     it('takes the train when either side changed a root input', () => {
@@ -336,7 +333,6 @@ describe('fast-path eligibility', () => {
       const failed = shared({ state: 'failed', count: 0, typecheck, command: 'pnpm exec tsc -p tsconfig.app.json --incremental false', detail: 'pnpm exec tsc -p tsconfig.app.json: exit 2' });
       assert.deepEqual(failing(failed), ['shared-tests-pass']);
       assert.match(detail(failed), /^all contract tests and the type check \(its TypeScript imports main's src\/a\.ts\) fail on the trial merge: pnpm exec tsc/);
-      assert.deepEqual(landingRoute({ verdict: failed, checks: green, other: clear }), { route: 'train', blockers: ['shared-tests-pass'] });
       const passed = shared({ state: 'passed', count: 2, typecheck, command: 'c', detail: 'every command exited 0' });
       assert.equal(passed.eligible, true);
       assert.match(detail(passed), /^all contract tests and 2 test file\(s\) reaching both sides and the type check \(its TypeScript imports main's src\/a\.ts\) pass on the trial merge: c$/);
@@ -375,110 +371,6 @@ describe('fast-path eligibility', () => {
     // The speculative train is still assembling: nothing can be proven disjoint yet.
     assert.deepEqual(failing(fastPathEligibility({ ...base, lock: held([head, { pr: null, files: null }]) })), ['no-overlapping-train']);
     assert.equal(fastPathEligibility({ ...base, lock: held([]) }).eligible, true);
-  });
-});
-
-describe('where pr:land sends a pull request', () => {
-  const base = {
-    checks: { state: 'green', pending: [], failed: [], unrun: [] },
-    other: { state: 'clear', failed: [] },
-    mergeClean: true,
-    containsMain: true,
-    prFiles: ['src/a.ts'],
-    mainFiles: ['src/b.ts'],
-    lock: { state: 'free' },
-    fullPlan: { full: false, reason: 'comparable change' },
-  };
-  const route = (patch, tolerated = []) => {
-    const input = { ...base, ...patch };
-    return landingRoute({ verdict: fastPathEligibility(input), checks: input.checks, other: input.other, tolerated });
-  };
-  const draft = { state: 'waiting', pending: [], failed: [], unrun: ['MCP'] };
-  const running = { state: 'waiting', pending: ['MCP'], failed: [], unrun: [] };
-  const redMcp = { state: 'failed', pending: [], failed: [{ name: 'MCP', conclusion: 'FAILURE' }], unrun: [] };
-
-  it('merges what the fast path takes now', () => {
-    assert.equal(route({}).route, 'merge');
-  });
-
-  it('runs its own CI when an unfinished run is the only thing missing', () => {
-    assert.equal(route({ checks: draft }).route, 'own-ci');
-    assert.equal(route({ checks: running }).route, 'own-ci');
-  });
-
-  it('waits on its own CI instead of merging while an unrequired lane still runs', () => {
-    const windows = { state: 'running', failed: [], running: ['Verify unsigned Windows x64 beta'] };
-    const verdict = route({ other: windows });
-    assert.equal(verdict.route, 'own-ci');
-    assert.match(fastPathEligibility({ ...base, other: windows }).rules.find((r) => r.rule === 'ready-green').detail, /still running/);
-  });
-
-  it('takes the train, without a run of its own, when any other rule fails', () => {
-    for (const patch of [
-      { mainFiles: ['src/a.ts'] },
-      { containsMain: false, mainFiles: ['src/a.ts'] },
-      { mergeClean: false },
-      { mergeClean: null },
-      { fullPlan: { full: true, reason: 'CI impact authority changed' } },
-      { lock: { state: 'held', holder: { pr: 1, train: { files: ['src/a.ts'] } } } },
-      { lock: { state: 'unknown' } },
-    ]) {
-      const verdict = route({ checks: draft, ...patch });
-      assert.equal(verdict.route, 'train', JSON.stringify(patch));
-      assert.ok(verdict.blockers.length > 0 && !verdict.blockers.includes('ready-green'));
-    }
-  });
-
-  // Protection requires one context, `Required checks`, which GitHub creates only after the lanes it needs finish.
-  describe('a full plan whose head contains main, under one required context', () => {
-    const fullPlan = { full: true, reason: 'CI impact authority changed' };
-    const requiredContexts = ['Required checks'];
-    const run = (name, status, conclusion = null) => ({ name, status, conclusion, workflowName: 'Checks', startedAt: '2026-12-14T23:36:23Z' });
-    const midRun = [run('Check impact plan', 'COMPLETED', 'SUCCESS'), run('MCP', 'IN_PROGRESS'), run('Types · Lint · Docs', 'IN_PROGRESS')];
-    const finished = [run('Check impact plan', 'COMPLETED', 'SUCCESS'), run('MCP', 'COMPLETED', 'SUCCESS'), run('Types · Lint · Docs', 'COMPLETED', 'SUCCESS'), run('Required checks', 'COMPLETED', 'SUCCESS')];
-    const skippedRun = [run('Check impact plan', 'COMPLETED', 'SKIPPED'), run('Required checks', 'COMPLETED', 'SKIPPED')];
-    const routeOf = (rollup, patch = {}) => route({
-      fullPlan,
-      isDraft: false,
-      checks: requiredCheckState({ rollup, requiredContexts }),
-      other: otherCheckState({ rollup, requiredContexts }),
-      ...patch,
-    });
-
-    it('merges when its own run is green and the lock is free', () => {
-      assert.deepEqual(routeOf(finished), { route: 'merge', blockers: [] });
-    });
-
-    it('waits on its own run already going, before `Required checks` exists, instead of starting a train', () => {
-      assert.deepEqual(routeOf(midRun), { route: 'own-ci', blockers: [] });
-    });
-
-    it('takes the train as a draft, or when its own run skipped this head', () => {
-      assert.deepEqual(routeOf(skippedRun, { isDraft: true }), { route: 'train', blockers: ['not-full-plan'] });
-      assert.deepEqual(routeOf(skippedRun), { route: 'train', blockers: ['not-full-plan'] });
-      assert.deepEqual(routeOf(midRun, { isDraft: undefined }), { route: 'train', blockers: ['not-full-plan'] });
-    });
-
-    it('takes the train behind main or while the lock is held', () => {
-      assert.equal(routeOf(finished, { containsMain: false, sharedTests: { state: 'passed', count: 1, command: 'c' } }).route, 'train');
-      for (const holder of [{ pr: 1, train: null }, { pr: 1, train: { files: ['src/b.ts'] } }, { pr: 1, trains: [] }, { pr: 1 }]) {
-        const verdict = routeOf(finished, { lock: { state: 'held', holder } });
-        assert.equal(verdict.route, 'train', JSON.stringify(holder));
-        assert.ok(verdict.blockers.includes('not-full-plan'));
-      }
-    });
-  });
-
-  it('hands back a red run, required or not, unless every failure is tolerated by name', () => {
-    assert.equal(route({ checks: redMcp }).route, 'red');
-    assert.deepEqual(route({ checks: redMcp }).failed.map((c) => c.name), ['MCP']);
-    assert.equal(route({ other: { state: 'failed', failed: [{ name: 'Windows' }] } }).route, 'red');
-    assert.equal(route({ checks: redMcp }, ['MCP']).route, 'train');
-    assert.equal(route({ checks: redMcp, other: { state: 'failed', failed: [{ name: 'Windows' }] } }, ['MCP']).route, 'red');
-  });
-
-  it('never routes a run it could not read to its own CI', () => {
-    assert.equal(route({ checks: null }).route, 'train');
   });
 });
 

@@ -9,6 +9,7 @@
  */
 
 import { rustReadersOf } from '../ci/rust-named-paths.mjs';
+import { MACOS_WAIT_MINUTES } from './pr-land/check-state.mjs';
 
 /** The label that is the queue. */
 export const QUEUE_LABEL = 'landing-queue';
@@ -38,6 +39,8 @@ const TRAIN_BRANCH_PREFIX = 'train/';
  */
 export const LANDED_MARKER = '<!-- landing-train:landed -->';
 export const EJECTED_MARKER = '<!-- landing-train:ejected -->';
+/** Beside `EJECTED_MARKER` when no CI run judged the head: a lander still waiting runs it and queues again. */
+const UNVERIFIED_MARKER = '<!-- landing-train:unverified -->';
 
 /** Reruns a train may spend on a red the runner made, or one named `--flaky`, before it splits or ejects. */
 const SAME_HEAD_RERUNS = 1;
@@ -306,7 +309,7 @@ function rustBlindSpot(prFiles, mainFiles) {
  * it. Inputs a caller could not read arrive as `null` and fail their rule; a guess is never a pass.
  *
  * - `ready-green`: every required context is green on its head and no unaccepted check is red
- *   or still running.
+ *   or still running, but for a macOS job no runner took in time (`readChecks`).
  * - `clean-merge`: `git merge-tree --write-tree origin/main <head>` is clean.
  * - `disjoint-from-main`: the files it changes do not intersect the files `main` changed since
  *   the merge base, so the merged tree differs from the tested one only in files it never touched.
@@ -335,7 +338,7 @@ export function fastPathEligibility({ checks, other, mergeClean, containsMain, i
     add('ready-green', false, why);
   } else if (other?.state === 'failed') add('ready-green', false, `unrequired check(s) red: ${other.failed.map((c) => c.name).join(', ')}`);
   else if (other?.state === 'running') add('ready-green', false, `unrequired check(s) still running: ${other.running.join(', ')}`);
-  else add('ready-green', true, 'every required context is green on its head');
+  else add('ready-green', true, `every required context is green on its head${other?.unchecked ? `; no runner took ${other.unchecked.join(', ')}, so main checks macOS` : ''}`);
 
   if (mergeClean === null || mergeClean === undefined) add('clean-merge', false, 'the trial merge could not run');
   else add('clean-merge', mergeClean, mergeClean ? 'merges onto origin/main without conflict' : 'conflicts with origin/main');
@@ -378,10 +381,10 @@ function fullPlanCoverage({ reason, containsMain, isDraft, checks, lock }) {
   if (containsMain === false) return [false, `${full}, and its head is behind main`];
   if (containsMain !== true) return [false, `${full}, and whether its head contains main could not be read`];
   if (!checks) return [false, `${full}, and its checks could not be read`];
-  if (isDraft === true) return [false, `${full}, and it is a draft, which runs nothing until it is marked ready; the train runs them once`];
+  if (isDraft === true) return [false, `${full}, and it is a draft, which runs nothing until it is marked ready`];
   if (isDraft !== false) return [false, `${full}, and whether it is a draft could not be read`];
   // A ready head's run may not report a required context yet; a skipped one declined this head.
-  if (checks.skipped.length > 0) return [false, `${full}, and its own run skipped this head; the train runs them once`];
+  if (checks.skipped.length > 0) return [false, `${full}, and its own run skipped this head`];
   if (!lock || lock.state === 'unknown' || lock.state === 'unreadable') return [false, `${full}, and the landing lock could not be read`];
   if (lock.state !== 'free') return [false, `${full}, and a train is in flight or about to be cut`];
   return [true, `${full}, and its own run covers the tree that lands: its head contains main and no train is in flight`];
@@ -425,33 +428,6 @@ function trainOverlapRule(lock, prFiles) {
   return overlap.length === 0
     ? [true, `${subject} touch${trains.length > 1 ? '' : 'es'} none of its files`]
     : [false, `${subject} also change${trains.length > 1 ? '' : 's'} ${overlap.slice(0, 3).join(', ')}`];
-}
-
-/**
- * Where `pnpm pr:land <n>` sends a pull request the fast path did not take at once.
- *
- * - `merge`: the fast path takes it now.
- * - `own-ci`: every rule but `ready-green` passes and its required contexts have not finished (a
- *   draft never ran them; a ready one is still running). Its own run is the evidence a train would
- *   buy, bought without the lock and alongside every other pull request's; it is judged again
- *   when the run ends.
- * - `red`: its own run failed a context that `tolerated` (`--flaky`, `--allow-failing`) does not
- *   name. A train would run the same change to the same verdict and eject it, so it goes back now.
- * - `train`: anything else. `blockers` names the rules that sent it there.
- */
-export function landingRoute({ verdict, checks, other, tolerated = [] }) {
-  if (verdict.eligible) return { route: 'merge', blockers: [] };
-  const blockers = verdict.rules.filter((row) => !row.ok && !row.deferred && row.rule !== 'ready-green').map((row) => row.rule);
-  if (blockers.length > 0) return { route: 'train', blockers };
-  const failed = [...(checks?.failed ?? []), ...(other?.failed ?? [])];
-  if (failed.length > 0) {
-    const allowed = new Set(tolerated);
-    return failed.every((check) => allowed.has(check.name))
-      ? { route: 'train', blockers: ['ready-green'] }
-      : { route: 'red', blockers: ['ready-green'], failed };
-  }
-  if (checks?.state === 'waiting' || other?.state === 'running') return { route: 'own-ci', blockers: [] };
-  return { route: 'train', blockers: ['ready-green'] };
 }
 
 export function describeFastPath(verdict) {
@@ -510,7 +486,7 @@ export function trainBody({ components, base, onTopOf = null, notes = [] }) {
     '',
     '## Test plan',
     '',
-    '- The required contexts on this pull request, once. Each component ran `pnpm checks:changed` on its own branch.',
+    '- The required contexts on this pull request, once. Each component\'s own CI passed on its head before it joined.',
     ...notes.map((note) => `- Not this train's gate: ${note}.`),
   ].join('\n');
 }
@@ -548,13 +524,19 @@ export function componentCommit({ component, coAuthors = [] }) {
   return { message: trailers.length > 0 ? `${title}\n\n${trailers.join('\n')}` : title, author };
 }
 
-export function landedComment({ trainNumber, trainUrl, sha, branchKept = false }) {
+/** What a landing says when no runner took a macOS job: in the log and on the pull request. */
+export function macosUncheckedNote(jobs) {
+  return `macOS was not checked before this merge: no runner took ${jobs.join(', ')}, and every other check had been green for ${MACOS_WAIT_MINUTES} minutes. The run of this merge on main checks it, and \`pnpm main:health\` names a failure there.`;
+}
+
+export function landedComment({ trainNumber, trainUrl, sha, branchKept = false, unchecked = null }) {
   return [
     LANDED_MARKER,
     `Landed in \`main\` through train #${trainNumber} (${trainUrl}) at \`${String(sha).slice(0, 9)}\`.`,
     branchKept
       ? 'The branch moved after the train took it, so it was kept: commits after that sha did **not** land. Open a new pull request for them.'
       : 'The branch was deleted because `main` provably contains it.',
+    ...(unchecked ? [macosUncheckedNote(unchecked)] : []),
   ].join('\n');
 }
 
@@ -581,6 +563,17 @@ export function ejectComment({ reason, failed = [], trainNumber = null, next = '
   return lines.join('\n');
 }
 
+/** Hands back a queued pull request whose head no CI run judged, so a train never carries it. */
+export function unverifiedComment({ sha }) {
+  return [
+    EJECTED_MARKER,
+    UNVERIFIED_MARKER,
+    `Taken out of the landing queue: no CI run judged \`${String(sha).slice(0, 9)}\`, and a train carries only pull requests whose own checks passed. A push to a queued pull request starts no run, and an older \`pnpm pr:land\` queued without one.`,
+    '',
+    'Run `pnpm pr:land <number>` again: it runs the checks first, then queues it. A `pnpm pr:land` still waiting for it does so by itself.',
+  ].join('\n');
+}
+
 /**
  * What happened to a queued pull request, read from GitHub alone.
  *
@@ -600,6 +593,7 @@ export function waiterOutcome({ pr, comments = [], sinceIso = null, label = QUEU
   const queued = (pr.labels ?? []).some((l) => (l?.name ?? l) === label);
   if (queued) return { state: 'queued', exitCode: null };
   const ejected = last(EJECTED_MARKER);
+  if (ejected?.body.includes(UNVERIFIED_MARKER)) return { state: 'unverified', exitCode: 1, comment: ejected };
   return ejected ? { state: 'ejected', exitCode: 1, comment: ejected } : { state: 'dequeued', exitCode: 1 };
 }
 

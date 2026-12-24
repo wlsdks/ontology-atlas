@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 import '../lib/test-git/own-git-config.mjs';
 import { FAST_LOCK_REF, LEASE_MINUTES, LOCK_REF, lockTrains } from '../lib/landing/pr-land/landing-lock.mjs';
-import { REQUIRED_CONTEXTS, UNACQUIRED_RUN_ID, UNACQUIRED_RUN_JOBS, green, red, unacquired } from '../lib/landing/pr-land/recorded-rollup.mjs';
+import { REQUIRED_CONTEXTS, DRAFT_ROLLUP, UNACQUIRED_CHECK, UNACQUIRED_RUN_ID, UNACQUIRED_RUN_JOBS, UNACQUIRED_WINDOWS_JOBS, green, red, unacquired } from '../lib/landing/pr-land/recorded-rollup.mjs';
 import { component, fakeWorld, runConductor, called } from '../lib/landing/pr-land/fake-github.mjs';
 import { fastGates, runFastChecks } from '../lib/landing/pr-land/fast-checks.mjs';
 import { createGithub } from '../lib/landing/pr-land/github-cli.mjs';
@@ -576,12 +576,12 @@ describe('the train size a conductor chooses', () => {
 describe('pnpm pr:land <n>, end to end against the fake', () => {
   const land = (world, argv) => runPrLand(argv, world.io, () => world.deps);
 
-  it('queues a draft main moved into, conducts when the lock is free, and exits 0 once it landed', () => {
+  it('queues a draft main moved into once its own CI is green, conducts, and exits 0 once it landed', () => {
     const world = fakeWorld({ prs: [component(21)], mainMoves: () => ['src/change-21.ts'] });
     assert.equal(land(world, ['21']), 0);
     assert.ok(world.out.some((line) => /FAIL ready-green/.test(line)), 'the fast-path verdict is printed rule by rule');
-    assert.ok(world.out.some((line) => /taking the train: disjoint-from-main$/.test(line)));
-    assert.equal(called(world, 'markReady').length, 0, 'a change the fast path cannot take spends no run of its own');
+    const order = world.calls.map(([name]) => name).filter((name) => ['markReady', 'addLabel', 'openPr'].includes(name));
+    assert.deepEqual(order, ['markReady', 'addLabel', 'openPr'], 'its own CI came before the label, and the label before the train');
     assert.ok(world.out.some((line) => /PR #21 landed through a train/.test(line)));
     assert.equal(called(world, 'addLabel').length, 1);
     assert.equal(world.pulls.get(21).state, 'CLOSED');
@@ -661,13 +661,19 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     assert.equal(called(world, 'addLabel').length, 0);
   });
 
-  it('sends a red own run to the train when every failed context is named --flaky', () => {
+  it('hands back a draft main moved into when its own CI is red, and cuts no train with it', () => {
+    const world = fakeWorld({ prs: [component(28)], ownCi: () => red(['MCP'], 4242), runJobs: testFailed, mainMoves: () => ['src/change-28.ts'] });
+    assert.equal(land(world, ['28']), 1);
+    assert.deepEqual([called(world, 'addLabel').length, called(world, 'openPr').length], [0, 0]);
+    assert.ok(world.out.some((line) => /ERROR PR #28 is red on its own CI/.test(line)));
+  });
+
+  it('hands back an own run still red on a --flaky context after its one rerun', () => {
     const flaky = 'Playwright (chromium 1/3)';
     const world = fakeWorld({ prs: [component(30)], ownCi: () => red([flaky]) });
-    assert.equal(land(world, ['30', `--flaky=${flaky}`]), 0);
-    assert.ok(world.out.some((line) => /red only on Playwright \(chromium 1\/3\), named as tolerated; the train reruns it/.test(line)));
-    assert.equal(called(world, 'openPr').length, 1);
-    assert.ok(world.out.some((line) => /PR #30 landed through a train/.test(line)));
+    assert.equal(land(world, ['30', `--flaky=${flaky}`]), 1);
+    assert.equal(called(world, 'rerunFailed').length, 1);
+    assert.deepEqual([called(world, 'addLabel').length, called(world, 'openPr').length], [0, 0]);
   });
 
   it('checks main again under the fast lock and takes the train when it moved in between', () => {
@@ -715,7 +721,6 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     });
     assert.equal(land(world, ['39']), 0);
     assert.ok(world.out.some((line) => /FAIL shared-tests-pass: all contract tests and 1 test file\(s\) reaching both sides fail on the trial merge/.test(line)));
-    assert.ok(world.out.some((line) => /taking the train: shared-tests-pass/.test(line)));
     assert.ok(called(world, 'mergePr').every(([, number]) => number !== 39), 'the train merged it, on the tree that lands');
     assert.ok(world.out.some((line) => /PR #39 landed through a train/.test(line)));
   });
@@ -724,7 +729,7 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     const world = fakeWorld({ prs: [component(41, { isDraft: false, statusCheckRollup: green() })], mainMoves: () => ['src/change-41.ts'] });
     assert.equal(land(world, ['41']), 0);
     assert.equal(called(world, 'sharedTests').length, 0);
-    assert.ok(world.out.some((line) => /taking the train: disjoint-from-main$/.test(line)));
+    assert.ok(world.out.some((line) => /FAIL disjoint-from-main/.test(line)));
     assert.ok(called(world, 'mergePr').every(([, number]) => number !== 41));
   });
 
@@ -777,9 +782,9 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
   });
 
   it('leaves a pull request already queued to the train instead of running its own CI', () => {
-    const world = fakeWorld({ prs: [component(43)], queued: [43] });
+    const world = fakeWorld({ prs: [component(43)], queued: [43], mainMoves: () => ['src/change-43.ts'] });
     assert.equal(land(world, ['43']), 0);
-    assert.ok(world.out.some((line) => /taking the train: it is already queued for a train/.test(line)));
+    assert.ok(world.out.some((line) => /taking the train: it is already queued for one/.test(line)));
     assert.equal(called(world, 'markReady').length, 0);
     assert.ok(world.out.some((line) => /PR #43 landed through a train/.test(line)));
   });
@@ -788,7 +793,7 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     const world = fakeWorld({ prs: [component(41), component(42)] });
     assert.equal(land(world, ['41', '--no-wait']), 0);
     assert.equal(land(world, ['42']), 0);
-    assert.ok(world.out.some((line) => /taking the train: other pull requests are queued and nobody conducts them/.test(line)));
+    assert.ok(world.out.some((line) => /PR #42's own CI is under way; it joins a train once that is green/.test(line)));
     assert.equal(world.pulls.get(41).state, 'CLOSED', '#41 landed through the train #42 conducted');
     assert.equal(world.pulls.get(41).labels.length, 0);
 
@@ -1023,12 +1028,12 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     assert.equal(called(world, 'addLabel').length, 0);
   });
 
-  it('sends a full-plan draft to the train, one run', () => {
+  it('merges a full-plan draft directly on its own run', () => {
     const world = fakeWorld({ prs: [component(29, { files: ['pnpm-lock.yaml'] })] });
     assert.equal(land(world, ['29']), 0);
-    assert.ok(world.out.some((line) => /FAIL not-full-plan: .*, and it is a draft, which runs nothing until it is marked ready; the train runs them once$/.test(line)));
-    assert.equal(called(world, 'markReady').length, 0, 'it spends no run of its own');
-    assert.equal(called(world, 'openPr').length, 1);
+    assert.ok(world.out.some((line) => /FAIL not-full-plan: .*, and it is a draft, which runs nothing until it is marked ready$/.test(line)));
+    assert.equal(called(world, 'mergePr')[0][1], 29);
+    assert.equal(called(world, 'openPr').length, 0, 'one run, its own');
   });
 
   it('waits for a ready full-plan run before `Required checks` exists, then merges it directly', () => {
@@ -1041,7 +1046,7 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     });
     world.deps.gh.readRequiredContexts = () => ({ contexts: ['Required checks'], failure: null });
     assert.equal(land(world, ['30']), 0);
-    assert.ok(world.out.some((line) => /PR #30's own CI is running on \w+; waiting for it instead of a train/.test(line)));
+    assert.ok(world.out.some((line) => /waiting for PR #30's own CI on \w+/.test(line)));
     assert.equal(called(world, 'markReady').length, 0);
     assert.equal(called(world, 'mergePr')[0][1], 30);
     assert.equal(called(world, 'openPr').length, 0, 'no train ran the full lanes again');
@@ -1066,7 +1071,9 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     assert.equal(land(world, ['24', '--no-wait']), 0);
     assert.ok(world.out.some((line) => /pnpm pr:land --conduct/.test(line)));
     assert.equal(called(world, 'openPr').length, 0);
-    assert.equal(called(world, 'markReady').length, 0, '--no-wait queues and leaves; it starts no run it will not wait for');
+    const order = world.calls.map(([name]) => name).filter((name) => ['markReady', 'addLabel'].includes(name));
+    assert.deepEqual(order, ['markReady', 'addLabel'], 'it starts its own CI, then queues and leaves');
+    assert.equal(world.events.filter((event) => event === 'sleep').length, 1, 'it did not wait for the verdict');
   });
 
   it('exits 1 when its pull request is ejected', () => {
@@ -1077,7 +1084,7 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
 
   it('plans without writing anything to GitHub', () => {
     const world = fakeWorld({
-      prs: [component(31), component(32, { isDraft: false, statusCheckRollup: green() }), component(33), component(35, { files: ['src/moved.ts'] })],
+      prs: [component(31), component(32, { isDraft: false, statusCheckRollup: green() }), component(33), component(35, { files: ['src/moved.ts'], isDraft: false, statusCheckRollup: green() })],
       queued: [33],
       conflicts: new Set([35]),
       mainConflicts: new Set([35]),
@@ -1087,7 +1094,7 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     assert.equal(land(world, ['--plan', '31', '32', '35']), 0);
     const text = world.out.join('\n');
     assert.match(text, /PR #31: fast path not eligible/);
-    assert.match(text, /PR #31: would mark it ready and wait for its own CI, then merge directly if it still qualifies/);
+    assert.match(text, /PR #31: would mark it ready and wait for its own CI, then merge directly if it qualifies, and otherwise be queued/);
     assert.match(text, /PR #32: would merge now/);
     assert.match(text, /PR #35: would be queued/);
     assert.match(text, /next train \(2 of 2 queued\): chore\(merge\): #33 #35/);
@@ -1190,21 +1197,168 @@ describe('train history', () => {
 });
 
 
+describe('a train carries only pull requests whose own CI is green', () => {
+  const land = (world, argv) => runPrLand(argv, world.io, () => world.deps);
+  const trains = (world) => called(world, 'openPr').map(([, { title }]) => title.match(/#\d+/g));
+  const lastWord = (world, number) => world.pulls.get(number).comments.at(-1).body;
+  const running = () => REQUIRED_CONTEXTS.map((name) => ({ name, status: 'IN_PROGRESS', conclusion: '', startedAt: '2026-09-26T10:01:00Z' }));
+
+  it('hands back a queued one no run judged, as an older pr:land leaves it, and the green one rides', () => {
+    const world = fakeWorld({ prs: [component(11), component(12)], queued: [11, 12], unjudged: [11] });
+    assert.deepEqual(runConductor(world).landed, [12]);
+    assert.deepEqual(trains(world), [['#12']]);
+    assert.deepEqual(world.pulls.get(11).labels, []);
+    assert.ok(lastWord(world, 11).startsWith(EJECTED_MARKER), 'an older waiter reads it as taken out and stops');
+    assert.match(lastWord(world, 11), /no CI run judged `11ccccccc`.*\n\nRun `pnpm pr:land <number>` again/);
+  });
+
+  it('hands back a queued one red on its own CI, naming the check, without a train of it', () => {
+    const world = fakeWorld({ prs: [component(13), component(14)], queued: [13, 14] });
+    world.pulls.get(13).statusCheckRollup = red(['MCP']);
+    assert.deepEqual(runConductor(world).landed, [14]);
+    assert.deepEqual(trains(world), [['#14']]);
+    assert.match(lastWord(world, 13), /its own CI is red\.\n- MCP FAILURE https/);
+  });
+
+  it('keeps one whose own CI still runs in the queue, and lands it once green', () => {
+    const world = fakeWorld({ prs: [component(15, { ownCiPolls: -5 })], queued: [15], ownCi: () => green() });
+    world.pulls.get(15).statusCheckRollup = running();
+    assert.deepEqual(runConductor(world).landed, [15]);
+    assert.ok(world.events.filter((event) => event === 'sleep').length > 5, 'it waited for the run');
+    assert.deepEqual(world.pulls.get(15).comments.filter((c) => c.body.startsWith(EJECTED_MARKER)), []);
+  });
+
+  it('keeps one between two jobs of its run, which has nothing in flight', () => {
+    let reads = 3;
+    const ownRuns = () => [{ id: 9, name: 'Checks', status: (reads -= 1) > 0 ? 'in_progress' : 'completed', conclusion: null }];
+    const world = fakeWorld({ prs: [component(16)], queued: [16], unjudged: [16], ownRuns });
+    runConductor(world);
+    assert.equal(called(world, 'listWorkflowRuns').length, 3, 'it was handed back only when the run had finished');
+  });
+
+  it('runs the own CI and queues again by itself when the queue hands its pull request back', () => {
+    const world = fakeWorld({ prs: [component(17)], queued: [17], unjudged: [17], mainMoves: () => ['src/change-17.ts'] });
+    assert.equal(land(world, ['17']), 0);
+    const order = world.calls.map(([name]) => name).filter((name) => ['removeLabel', 'markReady', 'addLabel', 'openPr'].includes(name));
+    assert.deepEqual(order.slice(0, 4), ['removeLabel', 'markReady', 'addLabel', 'openPr']);
+    assert.ok(world.out.some((line) => /PR #17 landed through a train/.test(line)));
+  });
+
+  it('lands the rest of a train when a push leaves one of its pull requests unjudged', () => {
+    const world = fakeWorld({ prs: [component(18), component(19)], queued: [18, 19] });
+    const readPr = world.deps.gh.readPr;
+    world.deps.gh.readPr = (number) => {
+      if (number === 2001) Object.assign(world.pulls.get(18), { headRefOid: 'f'.repeat(40), statusCheckRollup: DRAFT_ROLLUP });
+      return readPr(number);
+    };
+    assert.deepEqual(runConductor(world).landed, [19]);
+    assert.deepEqual(trains(world), [['#18', '#19'], ['#19']]);
+    assert.match(lastWord(world, 18), /no CI run judged `fffffffff`/);
+  });
+
+  it('stops, unqueued, when its pull request turns out to conflict, since GitHub then runs nothing', () => {
+    const world = fakeWorld({ prs: [component(20)], onOwnCiRead: (pr) => { pr.mergeable = 'CONFLICTING'; } });
+    assert.equal(land(world, ['20']), 1);
+    assert.ok(world.out.some((line) => /stopped waiting for its own CI: it conflicts with main/.test(line)));
+    assert.equal(called(world, 'addLabel').length, 0);
+  });
+});
+
+describe('a macOS job no runner took', () => {
+  const land = (world, argv) => runPrLand(argv, world.io, () => world.deps);
+  const GREEN_AT = '2026-09-26T10:05:00Z';
+  const minutesAfterGreen = (ms) => (ms - Date.parse(GREEN_AT)) / 60_000;
+  const others = () => green().map((run) => ({ ...run, completedAt: GREEN_AT }));
+  const row = (change = {}) => ({ ...UNACQUIRED_CHECK, status: 'QUEUED', conclusion: '', completedAt: '0001-01-01T00:00:00Z', ...change });
+  const cancelled = { status: 'COMPLETED', conclusion: 'CANCELLED', completedAt: GREEN_AT };
+  const jobs = (change = {}, name = UNACQUIRED_CHECK.name) => () => UNACQUIRED_RUN_JOBS.map((job) => (job.name === UNACQUIRED_CHECK.name ? { ...job, name, status: 'queued', conclusion: null, ...change } : job));
+  const unfinished = () => [{ id: UNACQUIRED_RUN_ID, name: 'Windows x64 Beta Check', path: 'w.yml', status: 'in_progress', conclusion: null }];
+  /** When each merge happened, in minutes after every other check was green. */
+  const mergesOf = (world) => {
+    const at = [];
+    const mergePr = world.deps.gh.mergePr;
+    world.deps.gh.mergePr = (number, ...rest) => {
+      at.push(minutesAfterGreen(world.deps.now()));
+      return mergePr(number, ...rest);
+    };
+    return at;
+  };
+
+  for (const [title, check, runJobs, runs] of [
+    ['still queued', row(), jobs(), unfinished],
+    ['cancelled by GitHub for want of one', row(cancelled), jobs({ status: 'completed', conclusion: 'cancelled' }), () => []],
+  ]) {
+    it(`lets a train land ten minutes after everything else is green, not before: ${title}`, () => {
+      const world = fakeWorld({ prs: [component(61)], queued: [61], ci: () => [...others(), check], runs, runJobs });
+      const at = mergesOf(world);
+      assert.deepEqual(runConductor(world).landed, [61]);
+      assert.ok(at[0] >= 10 && at[0] < 11, `merged after ${at[0]} minutes`);
+      assert.equal(called(world, 'rerunFailed').length, 0);
+      const said = /macOS was not checked before this merge: no runner took Lint Rust on macOS/;
+      assert.ok(world.out.some((line) => said.test(line)));
+      assert.ok(world.pulls.get(61).comments.some(({ body }) => body.startsWith(LANDED_MARKER) && said.test(body)));
+    });
+  }
+
+  it('lets a pull request merge directly after the same ten minutes, and says so on it', () => {
+    const world = fakeWorld({ prs: [component(62)], ownCi: () => [...others(), row()], ownRuns: unfinished, runJobs: jobs() });
+    const at = mergesOf(world);
+    assert.equal(land(world, ['62']), 0);
+    assert.equal(called(world, 'mergePr')[0][1], 62);
+    assert.ok(at[0] >= 10 && at[0] < 11, `merged after ${at[0]} minutes`);
+    assert.match(world.pulls.get(62).comments.at(-1).body, /^macOS was not checked before this merge/);
+  });
+
+  it('is awaited once a runner took it, even while the rollup still reads queued, and its failure refuses', () => {
+    let reads = 0;
+    const ci = () => [...others(), (reads += 1) < 60 ? row() : row({ status: 'COMPLETED', conclusion: 'FAILURE', completedAt: GREEN_AT })];
+    const taken = jobs({ status: 'in_progress', runner_name: 'GitHub Actions 7', steps: 3 });
+    const world = fakeWorld({ prs: [component(63)], queued: [63], ci, runs: unfinished, runJobs: taken });
+    assert.deepEqual(runConductor(world).landed, []);
+    assert.ok(reads >= 60, 'it waited half an hour for the job');
+    assert.match(world.pulls.get(63).comments.at(-1).body, /Lint Rust on macOS FAILURE/);
+  });
+
+  it('refuses at once when it failed, or was cancelled after it ran steps', () => {
+    for (const [check, runJobs] of [
+      [row({ status: 'COMPLETED', conclusion: 'FAILURE', completedAt: GREEN_AT }), jobs({ status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 9, stopped_steps: ['Lint Rust with clippy'] })],
+      [row(cancelled), jobs({ status: 'completed', conclusion: 'cancelled', runner_name: 'r', steps: 4 })],
+    ]) {
+      const world = fakeWorld({ prs: [component(64)], queued: [64], ci: () => [...others(), check], runJobs });
+      assert.deepEqual(runConductor(world).landed, [], check.conclusion);
+      assert.match(world.pulls.get(64).comments.at(-1).body, /Lint Rust on macOS/);
+    }
+  });
+
+  it('never lets another system\'s job go unchecked, nor its own while another job runs', () => {
+    const windows = { ...row(), name: 'Lint Rust on Windows' };
+    for (const [check, runJobs] of [
+      [[windows], jobs({}, 'Lint Rust on Windows')],
+      [[row(), { ...windows, status: 'IN_PROGRESS' }], jobs()],
+    ]) {
+      const world = fakeWorld({ prs: [component(65)], queued: [65], ci: () => [...others(), ...check], runs: unfinished, runJobs });
+      const result = runConductor(world);
+      assert.deepEqual([result.state, result.landed], ['aborted', []], 'it waited until the train timed out');
+      assert.equal(called(world, 'mergePr').length, 0);
+    }
+  });
+});
+
 describe('a job no runner ever took is runner capacity, not a verdict on the code', () => {
   const land = (world, argv) => runPrLand(argv, world.io, () => world.deps);
-  const recordedJobs = () => UNACQUIRED_RUN_JOBS;
+  const recordedJobs = () => UNACQUIRED_WINDOWS_JOBS;
   // The same job, cancelled after a runner took it and ran steps: a run something stopped.
-  const ranThenCancelled = () => UNACQUIRED_RUN_JOBS.map((job) => (job.id === 149496992291 ? { ...job, runner_name: 'GitHub Actions 1000109213', steps: 4 } : job));
+  const ranThenCancelled = () => UNACQUIRED_WINDOWS_JOBS.map((job) => (job.id === 149496992291 ? { ...job, runner_name: 'GitHub Actions 1000109213', steps: 4 } : job));
   const mcpRed = () => red(['MCP'], UNACQUIRED_RUN_ID);
 
-  it('reruns train #4333\'s run on the unchanged head instead of ejecting, and keeps the --flaky rerun', () => {
+  it('reruns a run shaped like train #4333\'s on the unchanged head instead of ejecting, and keeps the --flaky rerun', () => {
     // Attempt 1 is the recording; attempt 2 an MCP failure named --flaky, which its one rerun settles.
     const ci = (numbers, reruns) => (reruns === 0 ? unacquired() : reruns === 1 ? mcpRed() : green());
     const world = fakeWorld({ prs: [component(4320)], queued: [4320], ci, runJobs: recordedJobs });
     assert.deepEqual(runConductor(world, { flaky: ['MCP'] }).landed, [4320]);
     assert.deepEqual(called(world, 'rerunFailed').map(([, id]) => String(id)), [String(UNACQUIRED_RUN_ID), String(UNACQUIRED_RUN_ID)]);
     assert.equal(called(world, 'openPr').length, 1, 'the same train reran; nothing requeued');
-    assert.ok(world.out.some((line) => /Lint Rust on macOS was cancelled before any runner took it; rerunning run 48642893325 on the same head \(1 of 2\)/.test(line)));
+    assert.ok(world.out.some((line) => /Lint Rust on Windows was cancelled before any runner took it; rerunning run 48642893325 on the same head \(1 of 2\)/.test(line)));
     assert.ok(!world.pulls.get(4320).comments.some((c) => c.body.startsWith(EJECTED_MARKER)));
   });
 
@@ -1218,10 +1372,10 @@ describe('a job no runner ever took is runner capacity, not a verdict on the cod
     const world = fakeWorld({ prs: [component(4323)], queued: [4323], ci: () => unacquired(), runJobs: recordedJobs });
     assert.deepEqual(runConductor(world).landed, []);
     assert.equal(called(world, 'rerunFailed').length, 2);
-    assert.ok(world.out.some((line) => /no runner took Lint Rust on macOS after 2 reruns; settling it as red for runner capacity, not the code/.test(line)));
+    assert.ok(world.out.some((line) => /no runner took Lint Rust on Windows after 2 reruns; settling it as red for runner capacity, not the code/.test(line)));
     const note = world.pulls.get(4323).comments.at(-1).body;
     assert.ok(note.startsWith(EJECTED_MARKER));
-    assert.match(note, /Lint Rust on macOS CANCELLED before any runner took it, 3 attempts \(runner capacity, not the code\)/);
+    assert.match(note, /Lint Rust on Windows CANCELLED before any runner took it, 3 attempts \(runner capacity, not the code\)/);
   });
 
   it('keeps settling a job cancelled after it ran steps as red, with no rerun', () => {
@@ -1256,7 +1410,7 @@ describe('a job no runner ever took is runner capacity, not a verdict on the cod
     const world = fakeWorld({ prs: [component(4328)], ownCi: () => unacquired(), runJobs: recordedJobs });
     assert.equal(land(world, ['4328']), 1);
     assert.equal(called(world, 'rerunFailed').length, 2);
-    assert.ok(world.out.some((line) => /stopped waiting for its own CI: no runner took Lint Rust on macOS after 2 reruns of run 48642893325; that is runner capacity, not the code/.test(line)));
+    assert.ok(world.out.some((line) => /stopped waiting for its own CI: no runner took Lint Rust on Windows after 2 reruns of run 48642893325; that is runner capacity, not the code/.test(line)));
   });
 });
 

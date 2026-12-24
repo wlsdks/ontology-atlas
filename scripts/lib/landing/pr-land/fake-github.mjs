@@ -27,6 +27,7 @@ export function component(number, extra = {}) {
 /**
  * An in-memory GitHub and Git.
  *
+ * - `queued` carry the queue label with their own CI green; those also in `unjudged` have no verdict.
  * - `ci(numbers, reruns)` decides a train's rollup from the components it carries.
  * - `conflicts` is the set of component numbers whose merge onto a train answers 409.
  * - `ownCi(number, reruns)` decides a pull request's own rollup once it is marked ready.
@@ -45,7 +46,7 @@ export function component(number, extra = {}) {
  */
 const MAIN = 'main'.padEnd(40, '0');
 
-export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = () => green(), onOwnCiRead = () => {}, conflicts = new Set(), mainDrift = () => [], mainMoves = () => [], behindMain = () => false, lock = null, readOnly = false, history = [], runs = () => [], ownRuns = () => [], jobs = () => 0, runJobs = () => null, mainHead = () => MAIN, mainConflicts = new Set(), sharedTests = () => ({ state: 'passed', count: 0, command: 'pnpm exec vitest run tests/contract', detail: 'every command exited 0' }), fastChecks = () => ({ state: 'reused' }) } = {}) {
+export function fakeWorld({ prs = [], queued = [], unjudged = [], ci = () => green(), ownCi = () => green(), onOwnCiRead = () => {}, conflicts = new Set(), mainDrift = () => [], mainMoves = () => [], behindMain = () => false, lock = null, readOnly = false, history = [], runs = () => [], ownRuns = () => [], jobs = () => 0, runJobs = () => null, mainHead = () => MAIN, mainConflicts = new Set(), sharedTests = () => ({ state: 'passed', count: 0, command: 'pnpm exec vitest run tests/contract', detail: 'every command exited 0' }), fastChecks = () => ({ state: 'reused' }) } = {}) {
   const calls = [];
   const events = [];
   let clock = Date.parse('2026-09-26T10:00:00Z');
@@ -56,6 +57,7 @@ export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = (
     const pr = pulls.get(number);
     pr.labels = [{ name: QUEUE_LABEL }];
     pr.queuedAt = new Date(clock + (labelSeq += 1)).toISOString();
+    if (!unjudged.includes(number)) Object.assign(pr, { isDraft: false, statusCheckRollup: [...green(), { ...green()[0], name: 'Required checks' }] });
   }
   const locks = new Map(lock ? [[LOCK_REF, lock]] : []);
   const trains = new Map();
