@@ -76,10 +76,10 @@ describe('the gate: what is said and what is applied must match', () => {
     const registry = JSON.parse(
       readFileSync(join(ROOT, 'src-tauri/src/acp-registry.json'), 'utf8'),
     ) as { agents: Array<{ id: string; launch?: { package?: string } }> };
-    // v2.17.0 AgentMode (readOnly as in 2.15.0): on-request, reviewed by the person, no network, sent again with every turn; if requirements hide it, set_mode is refused and the start fails closed.
+    // v2.18.0 AgentMode (readOnly as in 2.15.0): on-request, reviewed by the person, no network, sent again with every turn; if requirements hide it, set_mode is refused and the start fails closed.
     // The separate workspace-write mode is excluded by mode-safety.ts; MCP keeps its own gate.
     expect(registry.agents.find((agent) => agent.id === 'codex-acp')?.launch?.package).toBe(
-      '@agentclientprotocol/codex-acp@2.17.0',
+      '@agentclientprotocol/codex-acp@2.18.0',
     );
     expect(readFileSync(join(ROOT, 'src-tauri/crates/mcp-server/src/consent/mod.rs'), 'utf8')).toContain(
       'codex_approval_kind',
