@@ -33,12 +33,14 @@ use crate::llm::agent_turn::protocol::ApplyHeldReply;
 use crate::llm_audit::{AuditToolReply, sha256_hex};
 use crate::vault::opened_project::{plainly_spelled, project_root};
 
+mod agent_folder;
 mod bound_folders;
 pub(crate) mod code_reach;
 mod connected_folder;
 #[cfg(test)]
 pub(crate) mod tests;
 
+pub(crate) use agent_folder::AgentFolder;
 pub(crate) use connected_folder::folder_to_connect;
 
 const REGISTRY_JSON: &str = include_str!("../crates/mcp-server/surface/registry.json");
@@ -769,7 +771,7 @@ impl Conversations {
 
 static CONVERSATIONS: LazyLock<Conversations> = LazyLock::new(Conversations::default);
 
-/// The app's conversations: the agent turn runs its tool calls here.
+/// The app's conversations: the agent turn runs its tool calls here (`agent_folder.rs`).
 pub(crate) fn conversations() -> &'static Conversations {
     &CONVERSATIONS
 }

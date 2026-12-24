@@ -20,6 +20,7 @@ use super::protocol::{CompileTurnEnd, CompileTurnRequest};
 use super::tools::Tools;
 use super::turn::{Spoken, run_turn};
 use crate::coded_error::coded;
+use crate::llm::folder_side::{FolderSide, InstalledFolderSide};
 use crate::llm::requests;
 
 /// The brief and the names the system prompt repeats. The longest brief is 64 KB
@@ -72,9 +73,10 @@ fn run_in_app(
     control: &TurnControl,
     events: &Channel<AgentTurnEvent>,
     transport: &dyn Transport,
+    folder_side: &dyn FolderSide,
 ) -> Result<CompileTurnEnd, String> {
-    let vault = crate::vault::scope::validate_vault_dir(&turn.vault_path)?;
-    let mut folder = VaultFolder::open(&vault, &turn.pages, control)?;
+    let vault = folder_side.granted_vault(&turn.vault_path)?;
+    let mut folder = VaultFolder::open(&vault, &turn.pages, control, folder_side)?;
     let mut outbound = LoggedOutbound::new(
         &vault,
         ProviderName::Local,
@@ -82,6 +84,7 @@ fn run_in_app(
         control,
         transport,
         &NoKeys,
+        folder_side,
     );
     let tools = Tools::new(
         &turn.sources,
@@ -117,6 +120,7 @@ pub(super) async fn drive(
     turn: CompileTurnRequest,
     events: Channel<AgentTurnEvent>,
     transport: Arc<dyn Transport>,
+    folder_side: InstalledFolderSide,
 ) -> Result<CompileTurnEnd, String> {
     check_request(&turn)?;
     let mut ticket = requests::registry().claim(&window, &request_id)?;
@@ -124,7 +128,7 @@ pub(super) async fn drive(
     let _tracked = Starting::track(&control);
     let work = tauri::async_runtime::spawn_blocking({
         let control = Arc::clone(&control);
-        move || run_in_app(&turn, &control, &events, &*transport)
+        move || run_in_app(&turn, &control, &events, &*transport, &*folder_side)
     });
     let finished = match select(work, &mut ticket.receiver).await {
         Either::Left((finished, _)) => finished,
@@ -141,6 +145,7 @@ pub(super) async fn drive(
 #[tauri::command(async)]
 pub async fn compile_turn(
     window: tauri::WebviewWindow,
+    folder_side: tauri::State<'_, InstalledFolderSide>,
     request_id: String,
     turn: CompileTurnRequest,
     events: Channel<AgentTurnEvent>,
@@ -151,6 +156,7 @@ pub async fn compile_turn(
         turn,
         events,
         Arc::new(Network),
+        Arc::clone(&folder_side),
     )
     .await
 }

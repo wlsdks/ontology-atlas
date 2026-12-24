@@ -6,6 +6,7 @@ pub(crate) mod agent_turn;
 pub(crate) mod chat;
 mod cloud_model;
 pub(crate) mod embed;
+pub(crate) mod folder_side;
 pub(crate) mod http;
 mod local_endpoint;
 pub(crate) mod requests;

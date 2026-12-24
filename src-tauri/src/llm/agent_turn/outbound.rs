@@ -19,6 +19,7 @@ use crate::llm::chat::{
     RequestRefusal, SHOW_TIMEOUT, agent_draft, agent_outcome, agent_route,
     refuse_remote_local_model, verify_draft, verify_outcome,
 };
+use crate::llm::folder_side::FolderSide;
 use crate::llm::host_of;
 use crate::llm::http::{self, Answer, Call, Failure, Stop};
 use crate::llm::verify::Target;
@@ -221,6 +222,7 @@ pub(super) struct LoggedOutbound<'a> {
     control: &'a TurnControl,
     transport: &'a dyn Transport,
     keys: &'a dyn Keys,
+    folder_side: &'a dyn FolderSide,
 }
 
 impl<'a> LoggedOutbound<'a> {
@@ -231,6 +233,7 @@ impl<'a> LoggedOutbound<'a> {
         control: &'a TurnControl,
         transport: &'a dyn Transport,
         keys: &'a dyn Keys,
+        folder_side: &'a dyn FolderSide,
     ) -> Self {
         LoggedOutbound {
             vault,
@@ -239,6 +242,7 @@ impl<'a> LoggedOutbound<'a> {
             control,
             transport,
             keys,
+            folder_side,
         }
     }
 
@@ -341,6 +345,7 @@ impl<'a> LoggedOutbound<'a> {
                     target: tool.target.clone(),
                 })
                 .collect(),
+            tool_replies: self.folder_side.replies_in(send.body),
         };
         let draft = agent_draft(provider, route, Some(send.question), scope, send.body);
         let line = llm_audit::reserve(self.vault, draft).map_err(|_| SendFailure::AuditBlocked)?;

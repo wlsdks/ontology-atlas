@@ -16,6 +16,7 @@ use super::super::command::{TurnControl, end_window, live_turns};
 use super::super::outbound::{Network, Transport};
 use super::super::protocol::TurnErrorCode;
 use super::super::tests::fake_provider::{self, FakeProvider, Received, Reply};
+use super::super::tests::harness::fake_folder_side;
 use super::command::drive;
 use super::folder::VaultFolder;
 use super::protocol::{CompilePage, CompileSource, CompileTurnEnd, CompileTurnRequest};
@@ -118,7 +119,14 @@ pub(super) fn start_with(
     std::thread::spawn({
         let (window, request_id) = (window.to_string(), request_id.clone());
         move || {
-            let turn = drive(window, request_id, turn, channel, transport);
+            let turn = drive(
+                window,
+                request_id,
+                turn,
+                channel,
+                transport,
+                fake_folder_side(),
+            );
             let _ = done.send(tauri::async_runtime::block_on(turn));
         }
     });
@@ -519,6 +527,7 @@ fn a_ticket_of_another_window_starts_nothing() {
         request(&folder, &provider.base_url()),
         Channel::new(|_| Ok(())),
         Arc::new(Network),
+        fake_folder_side(),
     );
     assert!(tauri::async_runtime::block_on(turn).is_err());
     assert_eq!(provider.connections(), 0);
@@ -690,7 +699,7 @@ fn a_request_cannot_declare_a_body_a_scope_or_a_tool() {
         .unwrap()
         .to_string();
     let parameters: Vec<&str> = signature
-        .split(',')
+        .split(",\n")
         .map(str::trim)
         .filter(|parameter| !parameter.is_empty())
         .collect();
@@ -698,6 +707,7 @@ fn a_request_cannot_declare_a_body_a_scope_or_a_tool() {
         parameters,
         [
             "window: tauri::WebviewWindow",
+            "folder_side: tauri::State<'_, InstalledFolderSide>",
             "request_id: String",
             "turn: CompileTurnRequest",
             "events: Channel<AgentTurnEvent>",
@@ -747,7 +757,8 @@ fn with_folder<T>(
     use_it: impl FnOnce(&mut VaultFolder<'_>) -> T,
 ) -> T {
     let control = TurnControl::new("compile-folder", "r", "");
-    use_it(&mut VaultFolder::open(root, pages, &control).unwrap())
+    let folder_side = fake_folder_side();
+    use_it(&mut VaultFolder::open(root, pages, &control, &*folder_side).unwrap())
 }
 
 #[test]

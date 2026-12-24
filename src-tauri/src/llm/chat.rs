@@ -10,15 +10,16 @@ use super::cloud_model::{
     CLOUD_MODEL_REFUSED, Shown, has_remote_marker, ollama_api_url, refuse_cloud_name,
     show_request_body, shown_placement,
 };
+use super::folder_side::FolderSide;
 use super::http::{self, Call, Stop, send_text};
 use super::local_endpoint::{
     LOCAL_PROVIDER, is_loopback_authority, is_loopback_url, normalize_base_url,
 };
-use super::requests;
+use super::requests::Request;
 use super::verify::{AUTH_DENIED_STATUSES, Target};
 use super::{AUDIT_BLOCKED_PREFIX, host_of};
 use crate::coded_error::coded;
-use crate::llm_audit::{self, AuditDraft, AuditOutcome, AuditScope, AuditToolRef};
+use crate::llm_audit::{self, AuditDraft, AuditOutcome, AuditScope, AuditToolRef, AuditToolReply};
 pub(in crate::llm) use request::RequestRefusal;
 use request::{ChatRequest, chat_request, model_placement, validate_model_id};
 use serde::Serialize;
@@ -58,6 +59,8 @@ pub(in crate::llm) struct AuditScopeInput {
     pub prompt_chars: usize,
     pub vault_chars: usize,
     pub tools: Vec<AuditToolRef>,
+    /// Found in the body by the app, so a reply the counts left out is still on the line.
+    pub tool_replies: Vec<AuditToolReply>,
 }
 
 /// A briefing sends source records, so it accepts only this computer and a bounded body; the
@@ -227,8 +230,7 @@ pub(in crate::llm) fn agent_draft(
         },
         // An empty list means "sent with no tools", unlike `None` on connection checks.
         tools: Some(scope.tools),
-        // Found in the body by the app, so a reply the scope left out is still here.
-        tool_replies: crate::vault_agent_tools::replies_sent_in(body),
+        tool_replies: scope.tool_replies,
         // The only anchor that the bytes sent match the scope the screen showed.
         payload_sha256: llm_audit::sha256_hex(body),
         embed: None,

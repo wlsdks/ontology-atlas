@@ -24,6 +24,7 @@ use crate::vault::project_binding::resolve_binding_metadata;
 use crate::vault::scope::validate_vault_dir;
 
 pub(crate) mod prs;
+pub(crate) mod source_chat;
 
 #[cfg(test)]
 mod tests;

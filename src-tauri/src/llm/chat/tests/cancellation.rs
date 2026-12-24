@@ -8,6 +8,7 @@ fn cancellation_finalizes_the_reserved_audit_before_the_next_send() {
         prompt_chars: 2,
         vault_chars: 0,
         tools: vec![],
+        tool_replies: vec![],
     };
     let (sender, mut receiver) = tokio::sync::oneshot::channel();
     let result = chat_with(

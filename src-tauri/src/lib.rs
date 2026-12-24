@@ -14,6 +14,7 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 use std::io::Write;
+use std::sync::Arc;
 use tauri::{Manager, RunEvent};
 #[cfg(test)]
 use test_git_settings as _;
@@ -316,6 +317,9 @@ pub fn run() {
         .manage(workarounds::fix_worktree::FixConversations {
             end_all: |app, fix_id| app.state::<AcpSessions>().end_fix(fix_id),
         })
+        .manage::<llm::folder_side::InstalledFolderSide>(Arc::new(
+            vault_agent_tools::AgentFolder::installed(),
+        ))
         .manage(workarounds::fix_check::FixVerdicts::default())
         // A reload never runs the stage's cleanup, so arming would outlive the drop area.
         .on_page_load(|webview, payload| {
@@ -328,6 +332,7 @@ pub fn run() {
                 // A reload forgets its conversations: its requests and agent turns end, and
                 // their tool children go with them.
                 llm::agent_turn::command::end_window(Some(webview.label()));
+                vault_agent_tools::close_window(Some(webview.label()));
                 // Its coding agents lose their screen: one waiting on an answer or idle ends.
                 acp::session::page_gone(
                     webview.app_handle(),
@@ -676,7 +681,7 @@ pub fn run() {
             llm::verify::secret_verify,
             llm::verify::source_model_verify,
             llm::chat::source::source_model_capacity,
-            llm::chat::source::source_briefing_chat,
+            git::briefing::source_chat::source_briefing_chat,
             llm::agent_turn::command::agent_turn,
             llm::agent_turn::command::agent_turn_gate,
             llm::agent_turn::compile::command::compile_turn,
@@ -759,6 +764,7 @@ pub fn run() {
     app.run(|app_handle, event| {
         let unfinished = shut_down(shutdown_for(&event), || {
             llm::agent_turn::command::end_window(None);
+            vault_agent_tools::close_window(None);
             audit_read::cancel_owner(None);
             vault::vectors::stop_all_on_exit();
             automations::map_check::stop_all_on_exit();
@@ -853,6 +859,7 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             ..
         } => {
             llm::agent_turn::command::end_window(Some(&label));
+            vault_agent_tools::close_window(Some(&label));
             audit_read::cancel_owner(Some(&label));
             app_handle
                 .state::<open_vault::session::HeldFolders>()
