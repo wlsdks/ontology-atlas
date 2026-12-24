@@ -108,6 +108,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Git is asked about worktrees only when its records moved](app-speed/ask-git-only-about-heads-that-moved.md): 46 worktrees under busy agents: from about 23 Git processes a second to between 0.2 and 2.4 (2026-12-22)
 - [Asking when a file changed no longer fetches its text](app-speed/asking-for-a-date-does-not-fetch-the-text.md): one changed file among 71: from 71 file reads to 1 (2026-08-09)
 - [A year of changes is sorted into groups through a list of paths](app-speed/changes-are-sorted-through-an-index.md): from 3.7 s to 17 ms (2026-11-29)
+- [Coming back to the map does less](app-speed/coming-back-to-the-map-does-less.md): a return to the map takes 1.06 s of processor time instead of 1.62 (2026-12-25)
 - [Dates from Git are read again only when the history changed](app-speed/commit-dates-are-kept-until-history-changes.md): a repeated health question went from 1,030 to 118 ms (2026-12-16)
 - [Small animated figures were made to cost less processor time](app-speed/decoration-moves-less-often.md): from 13.5 % to 9.5 % of a processor in one step, with more steps after it (2026-11-27, no longer in use)
 - [File hashes are computed by the processor's own instructions](app-speed/file-hashes-use-the-processors-own-instructions.md): from 291 to 1,898 MB a second (2026-11-20)
