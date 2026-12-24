@@ -1,5 +1,10 @@
-// Pure drift computation for the PR vault freshness check: nodes whose `path:`/`elements:`
-// reference a changed file but whose own `.md` was not touched.
+// Which vault nodes a change may leave stale: nodes whose `path:`/`elements:` reference a changed
+// file but whose own `.md` was not touched. `pnpm checks:changed` and CI's gates lane print them.
+
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+
+import { parseFrontmatter } from "../frontmatter-codec.mjs";
 
 const ONTOLOGY_SLUG_PREFIXES = ["capabilities/", "domains/", "elements/", "documents/"];
 
@@ -134,46 +139,28 @@ export function computeVaultFreshnessDrift({ docs, changedFiles, vaultDir }) {
   };
 }
 
-// Stable marker so the Action finds and updates its own comment instead of posting a new one each push.
-export const FRESHNESS_COMMENT_MARKER = "<!-- ontology-atlas-vault-freshness -->";
+/** Every note of a vault with its frontmatter; a folder that is not there has none. O(notes). */
+export function readVaultDocs(vaultDir, repoRoot) {
+  if (!existsSync(vaultDir) || !statSync(vaultDir).isDirectory()) return [];
+  return readdirSync(vaultDir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+    .map((entry) => join(entry.parentPath, entry.name))
+    .filter((file) => !relative(vaultDir, file).split(sep).some((part) => part.startsWith(".")))
+    .map((file) => {
+      const { frontmatter } = parseFrontmatter(readFileSync(file, "utf-8"));
+      return { slug: String(frontmatter.slug ?? "").trim() || file, file: relative(repoRoot, file), frontmatter };
+    });
+}
 
 /**
- * Builds the PR comment body for a set of stale nodes. Returns `null` when
- * there are none — the caller (Action) should then delete any previous
- * comment instead of posting an empty one (spec: post nothing when nothing was
- * detected).
- *
- * @param {Array} staleNodes  from computeVaultFreshnessDrift().staleNodes
- * @returns {string | null}
+ * `text` kept to one line: a name or a field of a note is whoever wrote it, and a line of its own that
+ * starts with `::` is a command to GitHub's runner.
  */
-export function buildFreshnessCommentMarkdown(staleNodes) {
-  if (!Array.isArray(staleNodes) || staleNodes.length === 0) return null;
+export function oneLine(text) {
+  return String(text).replace(/[\p{Cc}\u2028\u2029]/gu, "?");
+}
 
-  const rows = staleNodes
-    .map(
-      (node) =>
-        `| \`${node.slug}\` | ${node.kind} | ${node.matchedFiles.map((f) => `\`${f}\``).join(", ")} |`,
-    )
-    .join("\n");
-
-  const followUps = staleNodes
-    .map((node) => `- \`${node.file}\``)
-    .join("\n");
-
-  return [
-    FRESHNESS_COMMENT_MARKER,
-    `### Vault freshness — ${staleNodes.length} node(s) may go stale`,
-    "",
-    "This PR changes source files referenced by these vault nodes, but the nodes' own `.md` was not updated in the same PR:",
-    "",
-    "| Node | Kind | Changed files |",
-    "|---|---|---|",
-    rows,
-    "",
-    "Review and update if the vault description is now out of date:",
-    "",
-    followUps,
-    "",
-    "_This comment updates automatically as the PR changes. Editing the referenced node's `.md` removes it from this list on the next push._",
-  ].join("\n");
+/** One line per node that may go stale: the file to edit and what changed under it. */
+export function staleNodeLines(staleNodes) {
+  return staleNodes.map(({ file, matchedFiles: [first, ...more] }) => oneLine(`${file} (${first}${more.length > 0 ? ` and ${more.length} more` : ""})`));
 }

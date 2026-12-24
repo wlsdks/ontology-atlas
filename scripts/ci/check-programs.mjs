@@ -72,8 +72,6 @@ export const SCRIPT_PROGRAMS = Object.freeze([
   { command: 'node scripts/registry-snapshots/build-mcp-catalogue.mjs --check-online', runs: 'itself' },
   { command: 'node scripts/release/stage-linux-release-assets.mjs', runs: 'nothing' },
   { command: 'node scripts/release/verify-updater-signature.mjs', runs: 'itself' },
-  { command: 'node scripts/vault/validate-vault.mjs', runs: 'itself' },
-  { command: 'node scripts/vault/vault-freshness-drift.mjs', runs: 'itself' },
   { command: 'node scripts/verify-linux/check-glibc-floor.mjs', runs: 'itself' },
   { command: 'node scripts/verify-linux/verify-linux-app-launch.mjs', runs: 'itself' },
   { command: 'node scripts/verify-macos/verify-macos-app-launch.mjs', runs: 'itself' },

@@ -90,6 +90,27 @@ describe('branch-range fallback', () => {
     assert.match(text, /scope: the working tree/);
     assert.doesNotMatch(text, /origin\/main\.\.\.HEAD/);
   });
+
+  it('names the vault notes whose code the change edits, until the change edits the note too', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'atlas-stale-notes-'));
+    try {
+      const files = { 'src/auth/token.ts': 'export {};\n', 'docs/ontology/capabilities/auth.md': '---\nslug: capabilities/auth\nkind: capability\nelements: [src/auth/]\n---\n' };
+      for (const [name, text] of Object.entries(files)) {
+        mkdirSync(join(cwd, name, '..'), { recursive: true });
+        writeFileSync(join(cwd, name), text);
+      }
+      const said = (changed) => {
+        const output = [];
+        const status = runSuggestFocusedChecks({ argv: [], cwd, quarantine: { entries: [] }, stdout: { write: (text) => output.push(text) }, spawn: gitStub({ head: changed.map((name) => `${name}\n`).join('') }) });
+        assert.equal(status, 0);
+        return output.join('');
+      };
+      assert.match(said(['src/auth/token.ts']), /1 vault note\(s\) describe code this change edits[^\n]*\n {2}docs\/ontology\/capabilities\/auth\.md \(src\/auth\/token\.ts\)\n/);
+      assert.doesNotMatch(said(Object.keys(files)), /vault note/);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('focused check suggestion CLI', () => {

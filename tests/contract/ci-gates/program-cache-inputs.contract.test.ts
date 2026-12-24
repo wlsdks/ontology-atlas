@@ -136,7 +136,7 @@ describe("every workflow that takes a cached program", () => {
   const named = cacheSteps.filter(({ each }) => /\b(?:site-data|mcp-program)-/.test(String(each.with?.key)));
 
   it("finds the steps, so an empty scan cannot pass", () => {
-    expect(new Set(named.map(({ workflow }) => workflow))).toEqual(new Set(["checks.yml", "e2e.yml", "vault-freshness.yml"]));
+    expect(new Set(named.map(({ workflow }) => workflow))).toEqual(new Set(["checks.yml", "e2e.yml"]));
   });
 
   it("takes only the exact key, never a near one", () => {
@@ -169,7 +169,7 @@ describe("every workflow that takes a cached program", () => {
       const calls = inputCalls(workflow, key);
       const programs = new Set(calls.map(({ program }) => program));
       expect(programs.size, job).toBe(job === "checks.yml plan" ? 2 : 1);
-      const taken = steps.findIndex((each) => each.uses?.startsWith("actions/upload-artifact") || each.run?.includes("validate-vault.mjs"));
+      const taken = steps.findIndex((each) => each.uses?.startsWith("actions/upload-artifact") );
       for (const program of programs) {
         const own = calls.filter((call) => call.program === program);
         expect(own.map(({ action }) => action), `${job}: ${program}`).toEqual(["digest", "record", "check"]);
@@ -186,15 +186,6 @@ describe("every workflow that takes a cached program", () => {
 
   it("asks for what a pull request kept only where a pull request runs", () => {
     const own = cacheSteps.filter(({ each }) => String(each.with?.key).startsWith("pull-request-"));
-    expect(own.map(({ workflow }) => workflow).sort()).toEqual(["checks.yml", "checks.yml", "vault-freshness.yml"]);
-    // `vault-freshness.yml` runs its job for a pull request's event alone.
-    const freshness = workflows.get("vault-freshness.yml")!.jobs.freshness as Job & { if: string };
-    expect(freshness.if).toContain("github.event.pull_request != null");
-  });
-
-  it("asks for the layout program by the keys and paths the job that saves it uses", () => {
-    const saved = ["Restore the built layout program", "Restore the layout program this pull request built before"].map((name) => step("plan", name));
-    const taken = named.filter(({ workflow }) => workflow === "vault-freshness.yml").map(({ each }) => each);
-    expect(taken.map((each) => [each.with?.key, paths(each)])).toEqual(saved.map((each) => [String(each?.with?.key).replace("outputs.layout", "outputs.digest"), paths(each)]));
+    expect(own.map(({ workflow }) => workflow).sort()).toEqual(["checks.yml", "checks.yml"]);
   });
 });

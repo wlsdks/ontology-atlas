@@ -5,7 +5,8 @@
  * more than one program:
  *
  * - `src-tauri/Cargo.toml` is the app's own manifest too. Its version, dependencies and features
- *   build the app alone; the workspace, profile and patch tables build every program.
+ *   build the app alone; the workspace, profile and patch tables build every program, but for the
+ *   profiles of a development build and its tests: every cached program is a release or a `local` build.
  * - `src-tauri/Cargo.lock` locks the whole workspace. A program links the packages its own crate
  *   reaches there.
  *
@@ -31,12 +32,20 @@ const TABLE = /^\s*\[/;
 const APP_TABLE = /^\s*\[\[?\s*(?:package|lib|bin|example|test|bench|features|lints|badges|target|dependencies|dev-dependencies|build-dependencies)\s*[.\]]/;
 /** `[package]` keys that choose how Cargo resolves features for the whole workspace. */
 const WORKSPACE_WIDE_KEY = /^\s*(?:edition|resolver)\b/;
+/** The profiles no cached program is built with. */
+const DEVELOPMENT_PROFILE = /^\s*\[\s*profile\s*\.\s*(?:dev|test)\s*[.\]]/;
+/** Every way TOML can write it; a match that is none only costs a build. */
+const INHERITS_DEVELOPMENT = /\binherits["']?\s*=\s*["'](?:dev|test)["']/;
 
-/** The workspace manifest without the app's own tables. O(length). */
+/**
+ * The workspace manifest without the app's own tables and the development profiles, which stay while
+ * a profile inherits one. O(length).
+ */
 export function workspaceManifest(text) {
+  const inherited = INHERITS_DEVELOPMENT.test(text);
   let own = false;
   return text.split('\n').filter((line) => {
-    if (TABLE.test(line)) own = APP_TABLE.test(line);
+    if (TABLE.test(line)) own = APP_TABLE.test(line) || (!inherited && DEVELOPMENT_PROFILE.test(line));
     return !own || WORKSPACE_WIDE_KEY.test(line);
   }).join('\n');
 }

@@ -142,9 +142,11 @@ A script or test that gives a blocking child process its input does so through
 Local checks run on a Mac from a full clone, and CI does neither, so a local
 pass leaves three gaps:
 
-- **History.** A local clone holds every commit. CI's test jobs check out one
-  commit (`actions/checkout`'s default depth of 1); only the jobs that compare
-  with a base fetch all of it (`fetch-depth: 0`). A test that reads this
+- **History.** A local clone holds every commit and every old file. In CI only
+  the jobs that compare with a base hold every commit (`fetch-depth: 0`); the
+  rest, the Rust test jobs among them, check out one. The planned machines hold
+  no old file contents but those of the base (`filter: blob:none`), and Git
+  fetches another one when it is read. In a job with one commit, a test that reads this
   repository's history, such as a pinned commit or `git log`, passes here and
   fails there. Build the history such a test needs in a temporary repository
   (`src-tauri/src/workarounds/count/tests.rs`).
@@ -289,6 +291,11 @@ one the MCP checks, the last the measurements, alone. A change of the planner or
 runs every gate and MCP check, and the unit tests that reach it. No list may name a file the Vitest
 configuration is loaded from: `vitest related` answers it with every test.
 
+Every plan checks the vault: `pnpm vault:audit` (each `path:` exists) and `pnpm vault:validate`
+(each note's frontmatter and relations) fail the lane. On a pull request `pnpm vault:freshness` names
+the notes whose code the change edits, as a notice on the run, and never fails; `pnpm checks:changed`
+names the same ones before the push.
+
 **`main` is checked at most once an hour, not after each merge.** One event, `check-main`, starts
 `Checks`, the Linux part of `Rust Checks`, the website, the dependency audit and the ACP registry on
 `main`'s head, each as a run of its own. `main-checks.yml` sends it, and only for a head that has no
@@ -341,7 +348,7 @@ The plan job makes each Rust program the tests start (the MCP program, and `site
 layout) ready, building it on a cache miss, and hands both to the machines as one artifact. The machines
 start after it (`needs`), so none holds a runner while a build waits for one. A program is cached
 under a digest of what reaches it (`scripts/ci/program-inputs.mjs`): its crates' sources,
-the locked packages it links, the workspace's build settings, the Rust flags the job sets and the compiler, not the
+the locked packages it links, the workspace's build settings but its development profiles, the Rust flags the job sets and the compiler, not the
 app's version or the app's own dependencies. `main`'s hourly run saves the program and the Rust build
 cache every pull request reads; until it does, a pull request on top of a merge that changed a program
 builds that program itself, about 2.5 minutes. A pull request that changes a program keeps its own build for its
@@ -494,7 +501,6 @@ shows each lane's last time and the range of its recent passes from it.
 | Checks · Required checks | 10 s | 3 s | the one context `main` requires: the plan and every machine it asked for `success` |
 | Browser surfaces (macOS) | 180 s | 159 s (run 45020130503, 2026-11-22: setup 46 s, static 27 s, web 49 s) | static-export-only behaviour, the unattended gateway; every whole run, so before a stable release |
 | Browser suite (macOS x3) | 960 s | 538, 559 and 822 s per shard, 15 min end to end (run 48949183428, 2026-12-12) | rendered journeys; dispatched before a stable release and by hand, never before merge |
-| Vault freshness | 30 s | 24 s avg | frontmatter integrity and node drift (FYI, never fails the PR) |
 | **Native Rust, wall clock** | — | 15-19 min before 2026-11-29 (macOS cut at its 15-minute limit; Windows 961-1,326 s in the train runs of 2026-11-29) | — |
 | Native · portable Rust crates on Linux | 360 s | measured 2026-12-18 and 19: 85 to 144 s in four runs | the crates whose answer is the same on every OS |
 | Native · check Rust formatting | 60 s | estimated; rustfmt took 5 s inside the macOS lint job after an 11 s checkout and a 10 s toolchain install | rustfmt, beside the Rust jobs |
