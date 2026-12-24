@@ -61,7 +61,7 @@ on this repository the model picked 44 to 49% rightly.
 | C2 | The person's own agent picks the concepts to check and names what the map lacks | Opt-in, says what leaves the computer; decision record first | doing: the question changed and was tried by hand (Revisions); waits for the owner's marks |
 | C3 | People judge a sample of commits, to test the answers C2 is scored against | At least 10 commits judged by a person | owner |
 | C4 | This repository's map gets the concepts it lacks: Review, Needs you, Monitor, Harness | Each has a concept, a rule keeps a new screen from landing without one, and two stale texts are renewed: the project note's count of what is not mapped yet, and the descriptions of the human-workbench, code-evidence and agent-access domains | doing (#5085) |
-| C5 | The 14 documents found wrong, stale or incomplete are corrected | Each claim checked against the code again | doing (#5063) |
+| C5 | The 14 documents found wrong, stale or incomplete are corrected | Each claim checked against the code again | done (#5063) |
 | C6 | The marking measurement is run again after C1, C2 and C4 | Same method, same limits, numbers added above | todo |
 
 ## D. Easier to find and finish
@@ -75,7 +75,7 @@ on this repository the model picked 44 to 49% rightly.
 | D5 | Conflict prediction and workarounds are hard to find | A person who has a conflict sees it without opening Harness | doing (#5086); search finds both by name with #5073 |
 | D6 | A question in Needs you lacks context | It says which document and why it is asked | done (#5083) |
 | D8 | The map keeps showing an agent at work after its turn has ended | The mark leaves with the turn | done (#5074) |
-| D7 | Small words: English default commit title, Codex setup without cost or what leaves, an unverified line with nothing to do, the map legend's longest line past its frame at 1040x720 | Each settled | todo; the commit title after #5050 |
+| D7 | Small words: English default commit title, Codex setup without cost or what leaves, an unverified line with nothing to do, the map legend's longest line past its frame at 1040x720 | Each settled | doing (#5098); the new Git form of #5050 has an empty title the person writes, so nothing is left of the first |
 
 ## E. Not checked yet
 
@@ -84,7 +84,7 @@ on this repository the model picked 44 to 49% rightly.
 | E1 | Refresh after a save, a second save, and the agent's state after its turn, walked from a shell that receives file events | todo |
 | E2 | A conversation with a really signed-in agent | owner |
 | E3 | Experiment posts for the three measurements above | done: the three posts of 2026-12-24 in `docs/experiments/` |
-| E5 | `DocsVaultEditor.test.tsx`, "is known to hold unsaved words", fails about one run in three: an unstable test, or a save pressed early that is dropped | doing (#5080): a save pressed the instant the words showed was dropped |
+| E5 | `DocsVaultEditor.test.tsx`, "is known to hold unsaved words", fails about one run in three: an unstable test, or a save pressed early that is dropped | done (#5080): a save pressed the instant the words showed was dropped |
 | E4 | Whether the map helps with impact and design questions, not only with finding files | todo |
 
 ## F. Held
