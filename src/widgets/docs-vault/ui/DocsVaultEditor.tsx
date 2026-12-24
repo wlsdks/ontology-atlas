@@ -552,28 +552,29 @@ export function DocsVaultEditor({
     return () => handle();
   }, [aside, content, doc.slug, holdsWords, loadedSlug, savedContent, vaultScope]);
 
+  const onShortcut = useEffectEvent((e: KeyboardEvent) => {
+    if (discardOpen !== null) return;
+    if (!(e.metaKey || e.ctrlKey)) return;
+    const k = e.key.toLowerCase();
+    if (k === 's') {
+      e.preventDefault();
+      void doSave();
+    } else if (k === 'b') {
+      e.preventDefault();
+      wrapSelection('**');
+    } else if (k === 'i') {
+      e.preventDefault();
+      wrapSelection('*');
+    } else if (k === 'k' && !e.shiftKey) {
+      e.preventDefault();
+      insertLink();
+    }
+  });
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (discardOpen !== null) return;
-      if (!(e.metaKey || e.ctrlKey)) return;
-      const k = e.key.toLowerCase();
-      if (k === 's') {
-        e.preventDefault();
-        void doSave();
-      } else if (k === 'b') {
-        e.preventDefault();
-        wrapSelection('**');
-      } else if (k === 'i') {
-        e.preventDefault();
-        wrapSelection('*');
-      } else if (k === 'k' && !e.shiftKey) {
-        e.preventDefault();
-        insertLink();
-      }
-    };
+    const handler = (e: KeyboardEvent) => onShortcut(e);
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [discardOpen, doSave, insertLink, wrapSelection]);
+  }, []);
 
   useScreenEscape(discardOpen === null, requestClose);
 
