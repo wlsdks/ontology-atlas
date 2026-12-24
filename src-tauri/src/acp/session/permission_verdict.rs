@@ -30,7 +30,7 @@ pub(crate) fn permission_verdict(vault_root: &Path, file_path: Option<&str>) -> 
     if root != vault_root || !root.is_dir() || root.parent().is_none() {
         return PermissionVerdict::Ask;
     }
-    if is_on_another_computer(raw, [root.as_path()]) {
+    if may_reach_another_computer(raw, [root.as_path()]) {
         return PermissionVerdict::Ask;
     }
     let Some(resolved) = resolve_for_comparison(raw) else {
@@ -70,7 +70,7 @@ pub(crate) fn inside_code_folder(source_root: &Path, file_path: Option<&str>) ->
     {
         return false;
     }
-    if is_on_another_computer(raw, [source_root]) {
+    if may_reach_another_computer(raw, [source_root]) {
         return false;
     }
     let Some(resolved) = resolve_for_comparison(raw) else {
@@ -208,13 +208,20 @@ pub(super) fn secret_word_in_file_name(name: &str) -> bool {
     })
 }
 
-/// Whether `path` is on a network share of a computer that none of `roots` is on, so in none of them.
+/// Whether `path` may lead to a computer that none of `roots` is on: any Windows path that starts with
+/// neither a drive nor the share of a root's computer, as a device path (`\\.\UNC\…`) names a share too.
 /// Asked before the disk is: looking there signs the person in to a computer the agent named.
-pub(super) fn is_on_another_computer<'a>(
+pub(super) fn may_reach_another_computer<'a>(
     path: &Path,
     roots: impl IntoIterator<Item = &'a Path>,
 ) -> bool {
-    share_host(path).is_some_and(|host| {
+    let Some(Component::Prefix(prefix)) = path.components().next() else {
+        return false;
+    };
+    if matches!(prefix.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_)) {
+        return false;
+    }
+    share_host(path).is_none_or(|host| {
         !roots
             .into_iter()
             .filter_map(share_host)

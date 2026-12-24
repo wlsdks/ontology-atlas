@@ -94,6 +94,23 @@ fn a_granted_vault_that_a_link_took_the_place_of_is_read_by_nobody() {
     assert_eq!(window.concepts().len(), 0, "the other folder's words");
 }
 
+/// What stands in the folder never decides which folder is held.
+#[cfg(windows)]
+#[test]
+fn a_held_folder_is_the_one_named_whatever_a_name_in_it_leads_to() {
+    let base = crate::test_folder::TestFolder::canonical("held-by-its-own-name");
+    let vault = base.join("vault");
+    let [inside, target] = ["sources/name", "notes/x"].map(|name| vault.join(name));
+    std::fs::create_dir_all(&inside).unwrap();
+    std::fs::create_dir_all(&target).unwrap();
+    crate::test_folder::swap_in_junction(&inside, &base.join("parked"), &target);
+    let granted = crate::vault::GrantedVault::at(&vault);
+    let (_folder, place) = granted.hold_folder("sources", || {}).unwrap();
+    assert_eq!(place, granted.join("sources"));
+    let (_folder, made) = granted.hold_folder("wiki/new", || {}).unwrap();
+    assert_eq!(made, granted.join("wiki").join("new"));
+}
+
 /// Between the answer that a path is inside the vault and the read, its folder may become a link.
 #[cfg(unix)]
 #[test]
