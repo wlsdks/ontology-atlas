@@ -87,20 +87,18 @@ pub(crate) fn locate_repository(
     folder: &Path,
     ended: impl Fn() -> bool + Send + Sync + 'static,
 ) -> Result<RepositoryAround, GitReadError> {
-    let has_git_above = || {
-        let mut folders = folder.ancestors();
-        folders.any(|folder| std::fs::symlink_metadata(folder.join(".git")).is_ok())
-    };
     let located = hardened_repository(folder)
         .stopping_when(ended)
         .located_top_level();
     match located {
         Ok(top) => Ok(match trusted_root(folder, top) {
             Some(root) => RepositoryAround::At(root),
-            None if has_git_above() => RepositoryAround::NotRead,
-            None => RepositoryAround::NoRepository,
+            None if has_no_git_entry(folder) => RepositoryAround::NoRepository,
+            None => RepositoryAround::NotRead,
         }),
-        Err(GitReadError::Failed { .. }) if !has_git_above() => Ok(RepositoryAround::NoRepository),
+        Err(GitReadError::Failed { .. }) if has_no_git_entry(folder) => {
+            Ok(RepositoryAround::NoRepository)
+        }
         Err(error) => Err(error),
     }
 }
