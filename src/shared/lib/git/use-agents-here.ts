@@ -60,10 +60,9 @@ export function useAgentsHere(vaultPath: string): readonly AgentHere[] {
             isOver ? 'unwanted' : { kind: 'ok', value: await gitAgentsHere(vaultPath, heldSerial) },
           );
           if (isOver) return;
-          const answer = reply.kind === 'ok' ? reply.value : null;
-          if (answer?.sessions) {
-            heldSerial = answer.readSerial;
-            setSeen({ vaultPath, sessions: answer.sessions });
+          if (reply.kind === 'ok' && reply.value?.sessions) {
+            heldSerial = reply.value.readSerial;
+            setSeen({ vaultPath, sessions: reply.value.sessions });
           }
         } catch (error) {
           reportWebviewError('unhandledrejection', error);
