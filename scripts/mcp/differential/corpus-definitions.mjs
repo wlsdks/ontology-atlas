@@ -2041,7 +2041,7 @@ add('safety', 'rename-over-an-existing-file-keeps-the-more-private-mode', { vaul
   { $: 'chmod', path: 'capabilities/cart.md', mode: 0o600 },
   call('rename_concept', { oldSlug: 'capabilities/cart', newSlug: 'capabilities/checkout', confirm: true, overwrite: true, expected_revision: revisionOf('capabilities/cart.md'), expected_target_revision: revisionOf('capabilities/checkout.md') }),
 ]);
-add('library', 'absorb-document-below-a-guessed-root', { vault: 'library' }, [
+add('library', 'absorb-document-outside-with-no-repository', { vault: 'library' }, [
   { $: 'write-file', path: '../.claude/CLAUDE.md', text: '# Rules\n\nSome prose about annotating.\n' },
   call('absorb_document', { filePath: '$PARENT/.claude/CLAUDE.md' }),
   call('absorb_document', { filePath: '$PARENT/.claude/CLAUDE.md', confirm: true }),
