@@ -293,6 +293,12 @@ fn a_folder_waiting_its_turn_says_so_first() {
         .vectors
         .prepare(&waiting, VectorSource::Builtin, true);
     assert_eq!(status(&harness, &waiting).phase, VectorPhase::WaitingTurn);
+    // Its job asks for the turn on a thread of its own, which may start later than this one goes on.
+    assert!(
+        harness
+            .events
+            .wait_for(|status| status.phase == VectorPhase::WaitingTurn)
+    );
     harness.sources.runner.gate.open();
     assert!(busy.wait_idle(WITHIN) && waiting.wait_idle(WITHIN));
 
