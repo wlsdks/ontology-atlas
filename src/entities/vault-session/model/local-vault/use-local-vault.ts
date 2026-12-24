@@ -67,13 +67,13 @@ interface WindowOpen {
   abandon(): void;
 }
 
-/** @internal — mount through `LocalVaultProvider`, read through `useLocalVaultState` and `useLocalVaultActions`; one instance keeps IDB rehydration, the open Rust holds and sidecar reads from running per consumer. */
 /** Waits for a comparison with the disk; one that fails goes to the app's log once, until one succeeds. */
 function folderCheck(handle: FileSystemDirectoryHandle, reading: Promise<void>): Promise<void> {
   const subject = `folder-check:${getTauriVaultRootPath(handle) ?? handle.name}`;
   return reading.then(() => endLastingFailure(subject), (error: unknown) => reportLastingFailure(subject, error));
 }
 
+/** @internal — mount through `LocalVaultProvider`, read through `useLocalVaultState` and `useLocalVaultActions`; one instance keeps IDB rehydration, the open Rust holds and sidecar reads from running per consumer. */
 /** `pickerTitle` heads the system window of `open`; `LocalVaultProvider` gives it in the reader's language. */
 export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: string } = {}) {
   // Start 'idle' on both server and client, so hydration matches.
