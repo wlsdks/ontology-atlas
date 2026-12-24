@@ -146,3 +146,7 @@ everything above, because the owner meets it many times a day and the next step 
 counting the questions, then three days with a script that prints the list. It takes nothing from *Build the same
 thing once*, which keeps the repeated builds. *Find lost work* looks for pieces everybody forgot; this one
 follows those somebody is waiting for.
+
+**[Look after CI](look-after-ci.md)** continues it for the checks on GitHub. Next: put one rule into our own
+workflows by hand and close a test pull request, an hour. If GitHub then stops the unneeded runs by itself, Atlas
+only has to propose the rule.
