@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 
 import { countLivePairs } from '@/shared/lib/harness-conflicts/tauri-harness-conflicts';
+import { useLiveFact } from '@/shared/lib/live-fact/use-live-fact';
 import { isWorkStatusAvailable, readWorkStatusFingerprint } from '@/shared/lib/work-status/tauri-work-status';
 
 import { conflictsReaderOf, NOTHING_READ, type ConflictsState } from './conflicts-reader';
-import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 /** How often a visible screen without its own watch stats Git's records; a stat starts no process. */
 export const WATCH_INTERVAL_MS = 4000;
@@ -14,6 +14,11 @@ export const WATCH_INTERVAL_MS = 4000;
  * branches in full, and that read's own failure is what the screen shows instead of a stale count.
  */
 const UNREAD_DIGEST = 'unread';
+
+async function digestOf(repository: string): Promise<string | null> {
+  const digest = await readWorkStatusFingerprint(repository);
+  return digest.kind === 'ok' ? digest.value : UNREAD_DIGEST;
+}
 
 export interface HarnessConflicts extends ConflictsState {
   /** Pairs the tab and Workshop count, or `null` while the latest answer holds none to count. */
@@ -44,28 +49,17 @@ export function useHarnessConflicts(repository: string | null, watched?: number)
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [reader]);
 
-  const watchesHere = watched === undefined;
+  const watchedHere = reader !== null && watched === undefined ? reader : null;
+  const { value: digest } = useLiveFact(
+    watchedHere && { name: 'git-records', repository: watchedHere.repository, everyMs: WATCH_INTERVAL_MS },
+    () => digestOf(watchedHere!.repository),
+  );
+  const seen = useRef<{ reader: typeof reader; digest: string | null } | null>(null);
   useEffect(() => {
-    if (!reader || !watchesHere) return undefined;
-    let stopped = false;
-    let timer: CancelDelay | undefined;
-    let seen: string | null = null;
-    const tick = async () => {
-      if (document.visibilityState === 'visible') {
-        const digest = await readWorkStatusFingerprint(reader.repository);
-        const next = digest.kind === 'ok' ? digest.value : UNREAD_DIGEST;
-        if (stopped) return;
-        if (seen !== null && next !== seen) reader.request();
-        seen = next;
-      }
-      timer = pollAgain(() => void tick(), WATCH_INTERVAL_MS);
-    };
-    void tick();
-    return () => {
-      stopped = true;
-      timer?.();
-    };
-  }, [reader, watchesHere]);
+    if (!watchedHere || digest === undefined) return;
+    if (seen.current?.reader === watchedHere && seen.current.digest !== digest) watchedHere.request();
+    seen.current = { reader: watchedHere, digest };
+  }, [watchedHere, digest]);
 
   const compareAgain = useCallback(() => reader?.request(true), [reader]);
   const { answer, refused } = state;
