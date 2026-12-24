@@ -79,7 +79,7 @@ const AUTOTOOLS_C_SENTENCE: &str = "C include and build dependency graphs are no
 impl ImportCoverage {
     /// `left_unread` is what the scan came across and did not read; it says nothing of a kind it
     /// left none of.
-    pub fn new(autotools_c: bool, jvm_files_scanned: bool, left_unread: LeftUnread) -> Self {
+    pub fn new(autotools_c: bool, jvm_files_scanned: bool, left_unread: &LeftUnread) -> Self {
         let mut limitations: Vec<String> = Vec::new();
         let mut gaps: Vec<String> = Vec::new();
         if autotools_c {
@@ -144,7 +144,7 @@ mod tests {
             credential_named,
             ..LeftUnread::default()
         };
-        ImportCoverage::new(false, false, left)
+        ImportCoverage::new(false, false, &left)
     }
 
     #[test]

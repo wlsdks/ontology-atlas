@@ -436,6 +436,10 @@ mod tests {
     /// The dependencies of `app/src/screen.ts` on `app/src/pay.ts` that nothing witnesses, with
     /// `why` as the note of the relation. The file that wires them is `app/wiring/w.ts`, and one
     /// outside the repository wires them too.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the test plants the repository the notes are about"
+    )]
     fn unwitnessed(why: &str) -> Vec<&'static str> {
         let base = tempfile::tempdir().expect("temp dir");
         let real = base.path().canonicalize().expect("real path");

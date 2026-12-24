@@ -213,7 +213,7 @@ pub fn scan_imports(
     ImportScan {
         root_path: root_label.to_string(),
         files_scanned: listed.len() + go.as_ref().map_or(0, |go| go.files_scanned),
-        coverage: ImportCoverage::new(detect_autotools_c(&facts), has_jvm, left),
+        coverage: ImportCoverage::new(detect_autotools_c(&facts), has_jvm, &left),
         edges: findings.edges,
         external_imports: findings.external,
         unresolved: findings.unresolved,

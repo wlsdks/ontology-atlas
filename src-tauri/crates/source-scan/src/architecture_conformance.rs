@@ -575,7 +575,7 @@ mod tests {
         let coverage = ImportCoverage::new(
             !languages_all_supported,
             false,
-            crate::source_walk::LeftUnread::default(),
+            &crate::source_walk::LeftUnread::default(),
         );
         ImportScan {
             root_path: "/repo".to_string(),

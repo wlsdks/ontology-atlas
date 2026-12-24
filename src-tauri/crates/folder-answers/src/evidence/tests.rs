@@ -1095,7 +1095,7 @@ fn a_project_s_files_leave_out_the_concepts_only_another_project_contains() {
     let asked = |project| {
         let paths = ["src/pay/x.ts"];
         let mut files = answers(&concepts, &shop_folders(), &paths, None, project);
-        files.pop().map(told).unwrap_or_default()
+        files.pop().map_or_default(told)
     };
     assert_eq!(asked(None), "capability:two Path", "the deepest folder");
     assert_eq!(
