@@ -6,9 +6,10 @@ use std::io;
 use std::path::Path;
 use std::time::Duration;
 
-use super::{IsolationSpec, current_login, isolation_for, sign_in};
+use super::copied_sign_in::{Held, held_in};
 #[cfg(target_os = "macos")]
-use super::{credential_mirror::claude_credentials_service, keychain};
+use super::keychain;
+use super::{IsolationSpec, isolation_for, sign_in};
 
 /// How long a press waits for the keychain. macOS may ask for the password first, and a dialog the
 /// person is typing in must not close under them.
@@ -18,12 +19,11 @@ pub(crate) const PASSWORD_DIALOG_TIME: Duration = Duration::from_mins(2);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum KeptSignIn {
-    /// Made in Atlas.
+    /// Made in Atlas, or an old copy that is still to go.
     App,
-    /// The terminal's, copied or linked.
-    Copied,
     None,
     /// The keychain does not answer.
+    #[cfg(target_os = "macos")]
     Unknown,
 }
 
@@ -45,15 +45,21 @@ pub(crate) fn kept_for(runtime_id: &str, app_data_dir: &Path) -> Kept {
         };
     };
     let config_dir = spec.dir(app_data_dir);
-    let sign_in = match current_login::holds_login(&config_dir) {
-        Some(true) if sign_in::signed_in_here(&config_dir) => KeptSignIn::App,
-        Some(true) => KeptSignIn::Copied,
-        Some(false) => KeptSignIn::None,
-        None => KeptSignIn::Unknown,
+    let sign_in = if spec.links_terminal_login() {
+        KeptSignIn::None
+    } else {
+        match held_in(&config_dir) {
+            Held::Own => KeptSignIn::App,
+            #[cfg(target_os = "macos")]
+            Held::Copy => KeptSignIn::App,
+            Held::Nothing => KeptSignIn::None,
+            #[cfg(target_os = "macos")]
+            Held::Unanswered => KeptSignIn::Unknown,
+        }
     };
     Kept {
         sign_in,
-        removable: matches!(sign_in, KeptSignIn::App | KeptSignIn::Copied)
+        removable: sign_in == KeptSignIn::App
             || config_dir.is_symlink()
             || holds_more_than_chats(spec, &config_dir),
         past_chats: spec
@@ -148,7 +154,7 @@ pub(crate) fn gone(deletion: io::Result<()>) -> io::Result<()> {
 /// Takes the sign-in Atlas keeps for `runtime_id` out of `config_dir`: the keychain item, then the
 /// file or link beside it. The mark that says it was made here goes only after both are gone, so a
 /// sign-in that stays is still known as the person's own. The keychain gets `keychain_limit`.
-pub(crate) fn remove_app_login(
+fn remove_app_login(
     runtime_id: &str,
     config_dir: &Path,
     #[cfg_attr(
@@ -162,7 +168,7 @@ pub(crate) fn remove_app_login(
     };
     #[cfg(target_os = "macos")]
     if spec.keeps_login_in_keychain() {
-        keychain::delete_items(&claude_credentials_service(config_dir), keychain_limit)?;
+        keychain::delete_items(&keychain::item_of_folder(config_dir), keychain_limit)?;
     }
     // A folder that is itself a link holds the files of whoever it points at.
     if !config_dir.is_symlink() {

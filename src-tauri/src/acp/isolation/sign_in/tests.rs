@@ -15,7 +15,9 @@ pub(crate) fn sign_in_isolated(
     config_dir: &Path,
     path_env: &str,
 ) -> Result<(), String> {
-    SignInPress::now(config_dir).begin(cli, path_env)?.wait()
+    SignInPress::now(config_dir)
+        .begin(cli, SignInWay::Plan, path_env)?
+        .wait()
 }
 
 pub(in crate::acp::isolation) fn wait_until_running() {
@@ -166,7 +168,7 @@ fn a_stop_for_another_folder_leaves_the_attempt() {
     std::fs::create_dir_all(&config).expect("config folder");
     let cli = fake_cli(&base, "exec /bin/sleep 30");
     let attempt = SignInPress::now(&config)
-        .begin(&cli, "/bin")
+        .begin(&cli, SignInWay::Plan, "/bin")
         .expect("an attempt");
     assert_eq!(stop_sign_in_for(&base.join("codex-acp")), Ok(()));
     assert!(is_running(&config));
@@ -197,7 +199,7 @@ fn a_press_ended_before_the_browser_opens_no_page() {
             assert_eq!(stop(), Ok(()));
             assert!(!is_under_way(&config));
             assert_eq!(press.take_the_place(), Err(NOT_SIGNED_IN.to_string()));
-            let ended = press.begin(&cli, "/bin").map(SignIn::wait);
+            let ended = press.begin(&cli, SignInWay::Plan, "/bin").map(SignIn::wait);
             assert_eq!(ended, Err(NOT_SIGNED_IN.to_string()));
         }
     }
@@ -205,7 +207,9 @@ fn a_press_ended_before_the_browser_opens_no_page() {
 
     let press = SignInPress::now(&config);
     assert_eq!(stop_sign_in_for(&base.join("codex-acp")), Ok(()));
-    let next = press.begin(&cli, "/bin").expect("the next press");
+    let next = press
+        .begin(&cli, SignInWay::Plan, "/bin")
+        .expect("the next press");
     assert_eq!(next.wait(), Ok(()));
     assert!(opened.exists() && !is_under_way(&config));
 }
@@ -221,7 +225,9 @@ fn an_older_press_never_takes_the_page_of_a_newer_one() {
     let older = SignInPress::now(&config);
     let newer = SignInPress::now(&config);
     assert_eq!(newer.take_the_place(), Ok(()));
-    let page = newer.begin(&cli, "/bin").expect("the newer page");
+    let page = newer
+        .begin(&cli, SignInWay::Plan, "/bin")
+        .expect("the newer page");
     let waiting = std::thread::spawn(move || page.wait());
     assert_eq!(older.take_the_place(), Err(NOT_SIGNED_IN.to_string()));
     assert!(is_running(&config), "the older press ended the newer page");
@@ -229,4 +235,25 @@ fn an_older_press_never_takes_the_page_of_a_newer_one() {
     let newest = SignInPress::now(&config);
     assert_eq!(newest.take_the_place(), Ok(()));
     assert!(waiting.join().expect("the replaced page").is_err());
+}
+
+/// Each way of the person's choice reaches `claude` as the flag its help names, and nothing chooses
+/// for them.
+#[test]
+fn each_way_to_sign_in_is_asked_for_by_its_own_flag() {
+    let arguments = |way| {
+        sign_in_command(Path::new("claude"), way, Path::new("/folder"), "/bin")
+            .get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    assert_eq!(
+        SignInWay::ALL.map(arguments),
+        [
+            "auth login --claudeai",
+            "auth login --console",
+            "auth login --sso"
+        ]
+    );
 }

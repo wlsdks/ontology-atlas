@@ -1,6 +1,6 @@
 //! Where a terminal manager keeps one Claude config folder per profile. A terminal it opens sets
 //! `CLAUDE_CONFIG_DIR` to `<profile>/home`, which the app never sees, so the app finds those
-//! folders itself: for a profile's login, and for a profile's session files.
+//! folders itself, for a profile's session files. It never looks for a profile's sign-in.
 
 use std::path::{Path, PathBuf};
 
@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 pub(crate) const TERMINAL_PROFILE_ROOT: &[&str] =
     &["Library", "Application Support", "orca", "claude-profiles"];
 
-/// Bounds the keychain reads one session start may make and the homes one session read searches.
+/// Bounds the homes one session read searches.
 pub(crate) const MAX_TERMINAL_PROFILES: usize = 16;
 
 /// `<root>/<profile>/home` folders that exist, sorted so the reads are stable; links are not

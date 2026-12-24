@@ -7,7 +7,7 @@ use crate::acp::install::adapter::{self, AdapterFetches, AdapterReadiness};
 use crate::acp::install::answers::AgentPrograms;
 use crate::acp::install::failure::InstallError;
 use crate::acp::install::setup::commands as setup;
-use crate::acp::isolation::SignInPress;
+use crate::acp::isolation::{SignInPress, SignInWay};
 use crate::acp::{self, doctor};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -23,6 +23,7 @@ pub(crate) fn acp_detect_runtimes(
     probe_login: Option<bool>,
 ) -> Vec<acp::detection::AcpRuntimeStatus> {
     crate::blocking::in_place(|| {
+        let asks = probe_login.unwrap_or(false);
         let (_, list_dir, read_text, login_ok) = acp::detection::login_probe::real_probe();
         let app_data = app.path().app_data_dir().ok();
         let programs = AgentPrograms::here(app_data.as_deref());
@@ -32,11 +33,7 @@ pub(crate) fn acp_detect_runtimes(
             is_executable: &is_executable,
             list_dir: &list_dir,
             read_text: &read_text,
-            login_ok: if probe_login.unwrap_or(false) {
-                &login_ok
-            } else {
-                &skip
-            },
+            login_ok: if asks { &login_ok } else { &skip },
         };
         let home = crate::home::home_folder();
         let path = std::env::var_os("PATH");
@@ -45,6 +42,7 @@ pub(crate) fn acp_detect_runtimes(
             path.as_deref(),
             &probe,
             app_data.as_deref(),
+            asks,
         )
     })
 }
@@ -432,18 +430,20 @@ pub(crate) fn acp_diagnose(
     })
 }
 
-/// Only `fixable` items arrive.
+/// Only `fixable` items arrive. `way` is how the person chose to sign in, for the `login` check alone.
 #[tauri::command]
 pub(crate) async fn acp_repair(
     app: tauri::AppHandle,
     runtime_id: String,
     check_id: String,
+    way: Option<SignInWay>,
 ) -> Result<Vec<doctor::AcpCheck>, String> {
     // Known before anything is asked of this computer, so a Cancel ends it from here on.
     let press = (check_id == "login")
         .then(|| agent_folder(&app, &runtime_id))
         .flatten()
-        .map(|folder| SignInPress::now(&folder));
+        .map(|folder| SignInPress::now(&folder))
+        .zip(way);
     // A sign-in waits on the person's browser for minutes; it must not hold an async worker.
     tauri::async_runtime::spawn_blocking(move || {
         repair_blocking(&app, &runtime_id, &check_id, press)
@@ -461,7 +461,7 @@ fn repair_blocking(
     app: &tauri::AppHandle,
     runtime_id: &str,
     check_id: &str,
-    press: Option<SignInPress>,
+    press: Option<(SignInPress, SignInWay)>,
 ) -> Result<Vec<doctor::AcpCheck>, String> {
     let ctx = doctor_context(app, runtime_id)?;
     // A download in flight looks broken on disk; deleting it would pull the files from under npm.
@@ -519,8 +519,6 @@ struct OwnedDoctorContext {
     launcher: Option<PathBuf>,
     path_env: String,
     isolated_logged_out: Option<bool>,
-    terminal_logged_in: Option<bool>,
-    shadow_present: Option<bool>,
     adapter_fetching: bool,
 }
 
@@ -534,8 +532,6 @@ impl OwnedDoctorContext {
             launcher: self.launcher.as_deref(),
             path_env: &self.path_env,
             isolated_logged_out: self.isolated_logged_out,
-            terminal_logged_in: self.terminal_logged_in,
-            shadow_present: self.shadow_present,
             adapter_fetching: self.adapter_fetching,
         }
     }
@@ -592,23 +588,22 @@ fn doctor_context(app: &tauri::AppHandle, runtime_id: &str) -> Result<OwnedDocto
         .app_data_dir()
         .map_err(|err| format!("app-data-dir-unavailable:{err}"))?;
 
-    let terminal_logged_in = cli.as_deref().and_then(|path| {
-        let args = acp::detection::login_probe::LOGIN_PROBE
-            .iter()
-            .find(|(id, _)| *id == runtime_id)?
-            .1;
-        login_ok(runtime_id, path, args, &path_env)
+    // Only Claude Code signs in for a folder; Codex's links the terminal's login file, so it signs in
+    // as the terminal does.
+    let isolated_logged_out = cli.as_deref().and_then(|cli| {
+        if runtime_id == "claude-acp" {
+            return acp::isolation::ClaudeFolder {
+                cli,
+                app_data_dir: &app_data_dir,
+                path_env: &path_env,
+            }
+            .current_login()
+            .map(|login| login == acp::isolation::CurrentLogin::SignedOut);
+        }
+        acp::isolation::isolation_for(runtime_id)?;
+        let args = acp::detection::login_probe::login_probe_args(runtime_id)?;
+        login_ok(runtime_id, cli, args, &path_env).map(|signed_in| !signed_in)
     });
-    let isolated = app_data_dir.join("agent-config").join(runtime_id);
-    let isolated_logged_out = isolated_logged_out(
-        runtime_id,
-        cli.as_deref(),
-        home.as_deref(),
-        &app_data_dir,
-        &path_env,
-        terminal_logged_in,
-    );
-    let shadow_present = acp::isolation::shadow_credentials_present(&isolated);
 
     Ok(OwnedDoctorContext {
         runtime_id: runtime_id.to_string(),
@@ -618,40 +613,10 @@ fn doctor_context(app: &tauri::AppHandle, runtime_id: &str) -> Result<OwnedDocto
         launcher,
         path_env,
         isolated_logged_out,
-        terminal_logged_in,
-        shadow_present,
         adapter_fetching: app
             .try_state::<AdapterFetches>()
             .is_some_and(|fetches| fetches.is_fetching(runtime_id)),
     })
-}
-
-/// Asks the app-owned folder a session uses. Only Claude Code answers for a folder; Codex's links
-/// the terminal's login file, so it signs in as the terminal does. Before the first conversation the
-/// folder holds no login yet, and the one a start would copy into it answers.
-fn isolated_logged_out(
-    runtime_id: &str,
-    cli: Option<&std::path::Path>,
-    home: Option<&std::path::Path>,
-    app_data_dir: &std::path::Path,
-    path_env: &str,
-    terminal_logged_in: Option<bool>,
-) -> Option<bool> {
-    acp::isolation::isolation_for(runtime_id)?;
-    if runtime_id != "claude-acp" {
-        return terminal_logged_in.map(|signed_in| !signed_in);
-    }
-    let folder = acp::isolation::ClaudeFolder {
-        cli: cli?,
-        app_data_dir,
-        path_env,
-    };
-    if acp::isolation::holds_app_login(runtime_id, app_data_dir) {
-        return folder.signed_in().map(|signed_in| !signed_in);
-    }
-    folder
-        .current_login(home, || terminal_logged_in)
-        .map(|login| login == acp::isolation::CurrentLogin::SignedOut)
 }
 
 #[cfg(test)]
