@@ -43,10 +43,7 @@ export interface ConnectorValueEntry {
 export interface ConnectorRecord {
   /** Stable across renames, so a keychain reference survives the person retitling the server. */
   id: string;
-  /**
-   * The name the agent will see. **Collisions are silent**: codex-acp drops an ACP-supplied server
-   * whose name any config layer already holds, so the screen warns before this is saved.
-   */
+  /** The name the agent will see. */
   name: string;
   transport: ConnectorTransport;
   /** stdio only. */

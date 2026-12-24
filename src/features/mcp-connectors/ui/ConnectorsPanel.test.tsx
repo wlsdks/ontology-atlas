@@ -295,8 +295,7 @@ describe('connectors panel explains what runs before enabling', () => {
     );
   });
 
-  it('states that a name is already registered before enabling', async () => {
-    // codex-acp drops a same-named ACP server silently, which looks like Atlas failing to attach.
+  it('says that a name is also registered outside this folder, and renames this one from there', async () => {
     bridge.discovered = {
       connectors: [
         {
@@ -312,11 +311,48 @@ describe('connectors panel explains what runs before enabling', () => {
       ],
       sources: [],
     };
-    const vault = fakeConnectorsVault(seeded(stdioRecord));
+    const vault = fakeConnectorsVault(seeded({ ...stdioRecord, env: [{ name: 'NOTION_TOKEN', value: 'typed-by-hand' }] }));
     draw(<Panel handle={vault.handle} />);
-    await waitFor(() =>
-      expect(screen.getByTestId('connectors-item-collision')).toBeInTheDocument(),
-    );
+    const note = await screen.findByTestId('connectors-item-collision');
+    // No Codex session gets an added server, so nothing here may warn of what Codex does with two.
+    expect(note).not.toHaveTextContent('Codex');
+    fireEvent.click(within(note).getByRole('button', { name: ko.connectors.rename }));
+    const name = await screen.findByTestId('connectors-item-name');
+    await waitFor(() => expect(name).toHaveFocus());
+    expect(screen.getByTestId('connectors-item-name-save')).toBeDisabled();
+    fireEvent.change(name, { target: { value: ' notion-team ' } });
+    fireEvent.click(screen.getByTestId('connectors-item-name-save'));
+    await waitFor(() => expect(screen.queryByTestId('connectors-item-collision')).toBeNull());
+    expect(JSON.parse(vault.writes.at(-1)!).connectors[0]).toMatchObject({
+      id: 'c1', name: 'notion-team', env: [{ name: 'NOTION_TOKEN', value: 'typed-by-hand' }],
+    });
+  });
+
+  it('offers the rename where two servers of the folder have one name, and refuses the same name again', async () => {
+    const vault = fakeConnectorsVault(seeded({ ...stdioRecord, env: [] }, { ...stdioRecord, id: 'c2', env: [] }));
+    draw(<Panel handle={vault.handle} />);
+    const problems = await screen.findAllByTestId('connectors-item-problem');
+    expect(problems).toHaveLength(2);
+    fireEvent.click(within(problems[1]!).getByRole('button', { name: ko.connectors.rename }));
+    const name = await screen.findByTestId('connectors-item-name');
+    fireEvent.change(name, { target: { value: 'notion ' } });
+    expect(screen.getByTestId('connectors-item-name-save')).toBeDisabled();
+    fireEvent.change(name, { target: { value: 'notion-2' } });
+    fireEvent.click(screen.getByTestId('connectors-item-name-save'));
+    await waitFor(() => expect(screen.queryAllByTestId('connectors-item-problem')).toHaveLength(0));
+    expect(JSON.parse(vault.writes.at(-1)!).connectors.map((row: { name: string }) => row.name)).toEqual(['notion', 'notion-2']);
+  });
+
+  it('keeps a server this computer allowed allowed under its new name', async () => {
+    const vault = fakeConnectorsVault(seeded({ ...stdioRecord, env: [], enabled: true }), '/vault');
+    draw(<Panel handle={vault.handle} />);
+    fireEvent.click(await screen.findByTestId('connectors-item-allow'));
+    await waitFor(() => expect(screen.getByTestId('connectors-item')).toHaveAttribute('data-connector-enabled', 'true'));
+    openDetail();
+    fireEvent.change(await screen.findByTestId('connectors-item-name'), { target: { value: 'notes' } });
+    fireEvent.click(screen.getByTestId('connectors-item-name-save'));
+    await waitFor(() => expect(screen.getByTestId('connectors-item')).toHaveAttribute('data-connector-name', 'notes'));
+    expect(screen.getByTestId('connectors-item')).toHaveAttribute('data-connector-enabled', 'true');
   });
 
   it('disables enabling a connector that cannot run and states why', async () => {

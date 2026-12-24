@@ -67,7 +67,7 @@ export function ConnectorsPanel({
   const discovery = useConnectorDiscovery(vaultPath);
   const discovered = discovery.status === 'done' ? discovery.connectors : null;
 
-  /** Names already held by a config layer this machine reads: codex-acp silently drops an ACP-supplied server under such a name, so the person is told first. */
+  /** Names in an agent's own settings on this machine: a person who changes that server may think they changed this one. */
   const registeredNames = useMemo(
     () => new Set((discovered ?? []).map((server) => server.name)),
     [discovered],
@@ -112,6 +112,11 @@ export function ConnectorsPanel({
 
   const [addOpen, setAddOpen] = useState(false);
   const [detailPlace, setDetailPlace] = useState<string | null>(null);
+  const [isRenaming, setIsRenaming] = useState(false);
+  const openDetail = (connector: ConnectorRecord, toRename: boolean) => {
+    setIsRenaming(toRename);
+    setDetailPlace(connectorPlace(store.connectors, connector));
+  };
   const detail = store.connectors.find((connector) => connectorPlace(store.connectors, connector) === detailPlace) ?? null;
   // Held, not looked up: the confirmation outlives the row, and a title derived from `store.connectors` would blank mid-sentence.
   const [pending, setPending] = useState<ConnectorRecord | null>(null);
@@ -296,7 +301,8 @@ export function ConnectorsPanel({
         changedSinceAllowed={store.changedSinceAllowed}
         onToggle={(connector, enabled) => void sayIfRefused(store.setEnabled(connector, enabled))}
         onAllow={(connector) => void store.allowHere(connector)}
-        onOpenDetail={(connector) => setDetailPlace(connectorPlace(store.connectors, connector))}
+        onOpenDetail={(connector) => openDetail(connector, false)}
+        onRename={(connector) => openDetail(connector, true)}
         testIdPrefix={testIdPrefix}
       />
 
@@ -335,6 +341,8 @@ export function ConnectorsPanel({
 
       <ConnectorDetailDialog
         connector={detail}
+        siblings={store.connectors}
+        isRenaming={isRenaming}
         on={detail ? store.isOnHere(detail) : false}
         keychain={keychain}
         onClose={() => setDetailPlace(null)}
@@ -343,6 +351,7 @@ export function ConnectorsPanel({
         placesNamed={store.placesNamed}
         isAllowedElsewhere={store.isAllowedElsewhere}
         onUpsert={(connector) => sayIfRefused(store.upsert(connector))}
+        onRename={(connector, name) => sayIfRefused(store.rename(connector, name))}
         /* Remove asks first, naming the irreversible half (`forgetSecrets` cannot be undone); the detail dialog closes as the confirmation opens, since stacked modals are forbidden. */
         onRemove={(connector) => {
           setDetailPlace(null);

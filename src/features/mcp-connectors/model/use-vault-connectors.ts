@@ -49,6 +49,7 @@ export interface VaultConnectorsState extends TokenUses {
   isShown: (connector: ConnectorRecord) => Promise<boolean>;
   setEnabled: (connector: ConnectorRecord, enabled: boolean) => Promise<ConnectorWriteResult | null>;
   upsert: (connector: ConnectorRecord) => Promise<ConnectorWriteResult | null>;
+  rename: (connector: ConnectorRecord, name: string) => Promise<ConnectorWriteResult | null>;
   remove: (connector: ConnectorRecord) => Promise<ConnectorWriteResult | null>;
 }
 
@@ -209,6 +210,16 @@ export function useVaultConnectors(
   // A press consents to the record as the screen shows it.
   const allowHere = (connector: ConnectorRecord) => allowLine(vaultRoot, connector);
 
+  /** Rust saves over the very row that was read, so what an allowed one is now is this person's own. */
+  const saveOver = (connector: ConnectorRecord, job: (store: ConnectorStore) => Promise<ConnectorWriteResult>) => {
+    const before = connectors.find(({ rowVersion }) => rowVersion !== undefined && rowVersion === connector.rowVersion);
+    const isAllowed = before !== undefined && allowedHere(before);
+    return run(job, (after) => {
+      const its = after.filter(({ id }) => id === connector.id);
+      if (isAllowed && its.length === 1) allowHere(its[0]!);
+    });
+  };
+
   return {
     setup,
     status: store ? (current?.status ?? 'loading') : 'unavailable',
@@ -232,15 +243,8 @@ export function useVaultConnectors(
       if (enabled) allowHere(connector);
       return run((s) => s.setEnabled(connector.id, enabled));
     },
-    upsert: (connector) => {
-      const before = connectors.find(({ rowVersion }) => rowVersion !== undefined && rowVersion === connector.rowVersion);
-      const isAllowed = before !== undefined && allowedHere(before);
-      return run((s) => s.upsert(connector), (after) => {
-        // Rust saved it over the very row that was allowed, so what it is now is this person's own.
-        const its = after.filter(({ id }) => id === connector.id);
-        if (isAllowed && its.length === 1) allowHere(its[0]!);
-      });
-    },
+    upsert: (connector) => saveOver(connector, (s) => s.upsert(connector)),
+    rename: (connector, name) => saveOver(connector, (s) => s.rename(connector, name)),
     remove: (connector) => run((s) => s.remove(connector), (after) => {
       if (!after.some(({ id }) => id === connector.id)) forgetApproval('connector', vaultRoot, connector.id);
     }),
