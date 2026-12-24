@@ -68,6 +68,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Tests wait for what happens, not for a fixed time](checks/tests-wait-for-the-event-not-for-a-time.md): a browser test that watched a folder for 20 s went from 21.1 s to 1.2 s (2026-12-22)
 - [Tests that need no screen run without an imitation of a browser](checks/tests-without-a-screen-skip-the-browser-imitation.md): 1,017 test files went from 108.4 s to 33.9 s (2026-12-11)
 - [The app's Rust library is built only in the form the desktop uses](checks/the-app-library-is-built-in-one-form.md): each build after an edit writes 1.2 GB in place of 4.4 (2026-12-19)
+- [The app's tests make about half as many file changes](checks/the-app-s-tests-make-half-the-file-changes.md): by group 4,163 to 2,151 thousand file changes (-48 %); the target of 700 thousand a run was not reached (2026-12-24)
 - [The commit hook checks the message files on a Mac too](checks/the-commit-hook-reads-message-files-on-a-mac.md): from 2026-09-26 to 2026-12-24 the check passed every message file on a Mac; now it refuses a broken one (2026-12-24)
 - [The stand-in for the app answers browser tests at once](checks/the-faked-app-answers-at-once.md): 576 browser tests went from 1,608 s to 1,315 s (2026-12-12)
 - [The Mac's graphics chip draws for browser tests](checks/the-graphics-chip-draws-for-browser-tests.md): processor time of six map specs fell from 326 s to 228 and 213 s (2026-12-19)
@@ -177,6 +178,7 @@ What these files are and how to write one: [README.md](README.md).
 
 ## Reliability
 
+- [Cleanup keeps a worktree whose work it cannot see](reliability/a-cleanup-keeps-work-it-cannot-see.md): not measured; two ways to lose work are closed, and a second look found four faults that the repairs had made (2026-12-24)
 - [A commit made in a terminal shows on the map within three seconds](reliability/a-commit-made-elsewhere-shows-at-once.md): 2.1 and 3.0 seconds in two tries; it was up to 60 seconds before (2026-12-24)
 - [A guard reads an agent's command as the shell does](reliability/a-guard-reads-a-command-as-the-shell-does.md): 20 of 20 hidden spellings are refused; before it was none, and each guard starts in 45 ms, not 150 (2026-12-24)
 - [A change the system did not report is found within a minute](reliability/a-missed-change-is-still-found.md): not measured; changes missed by the folder watcher no longer stay hidden (2026-12-18)
@@ -202,7 +204,8 @@ What these files are and how to write one: [README.md](README.md).
 
 ## Architecture
 
-- [One door is built for a change with no way back, and it writes the change down first](architecture/a-change-is-written-down-before-it-is-made.md): not measured; no change of the app goes through the door yet (2026-12-24)
+- [One door is built for a change with no way back, and it writes the change down first](architecture/a-change-is-written-down-before-it-is-made.md): not measured; Cleanup and the deletion of a fix's worktree go through the door (2026-12-24)
+- [A deleted project and a replaced text can come back](architecture/a-deleted-project-and-a-restored-file-come-back.md): not measured; the two buttons that lost a text now give it back (2026-12-24)
 - [A failed read says whether asking again can help](architecture/a-failure-says-whether-to-ask-again.md): not measured; the page no longer keeps its own list of failures that pass (2026-12-24)
 - [A new failure without a sentence fails a check](architecture/a-failure-without-a-sentence-is-refused.md): not measured; ten failures that had no sentence of their own got one (2026-12-24)
 - [A folder taken off the list stays off](architecture/a-folder-off-the-list-stays-off.md): not measured; a removed folder is no longer allowed again at the next start (2026-12-24)
@@ -222,6 +225,7 @@ What these files are and how to write one: [README.md](README.md).
 - [An agent whose question no screen can show is ended](architecture/an-agent-no-screen-can-answer-is-ended.md): not measured; a reload no longer leaves agents that wait until the app quits (2026-12-22)
 - [A new operation is one line in one shared file](architecture/an-operation-is-registered-by-one-line.md): from 6 lines in 2 shared files to 1 line in 1; two branches that each add one no longer need a hand (2026-12-24)
 - [A question the page asks is described once, and one command starts it](architecture/an-operation-is-written-in-one-place.md): a new read went from 7 files and about 64 lines by hand to 5 files and about 46; the page types are generated (2026-12-24)
+- [Deleting a fix's worktree says what is lost](architecture/deleting-a-fix-says-what-is-lost.md): not measured; the question names the commits and files that exist nowhere else (2026-12-24)
 - [Half an emoji no longer costs a whole record](architecture/half-an-emoji-costs-no-record.md): not measured; a run whose text was cut inside an emoji stays in the history, with its Undo (2026-12-24)
 - [No part of the app crate depends on itself through others](architecture/no-module-of-the-app-reaches-itself.md): 19 of 45 modules in one circle, now none; links between modules from 219 to 196 (2026-12-24)
 - [One more file of a folder is read with a few lines](architecture/one-more-file-read-is-a-few-lines.md): one more such read names 8 files in 13 lines by hand, and it was 17 files in 26; its own file went from 76 lines to 11 (2026-12-24)
