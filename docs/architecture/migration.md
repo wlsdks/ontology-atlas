@@ -65,7 +65,7 @@ and its pull request names any that moved since.
     keeps saying what runs today.
 11. **It lands within a day of being ready.** Other work changes the same files every day. A slice
     that takes longer lands in parts. Slices that stand on each other and are ready the same day share
-    one pull request, at most four, because CI's macOS machines are what a landing waits for.
+    one pull request, at most four.
 12. **A family is finished before the next begins.** Its old commands and its edges reach zero, so
     two ways to do one thing never stand side by side for longer than one family.
 13. **A new check follows a real fault.** A lint or the compiler is asked first. A rule that only

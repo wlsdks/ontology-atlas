@@ -49,12 +49,13 @@ What these files are and how to write one: [README.md](README.md).
 - [Heavy checks take turns and share the processor](checks/heavy-steps-share-the-cores.md): two heavy steps at once, each with half the cores, in place of up to 11 at full size (2026-12-19)
 - [Programs that only help on this computer skip the shipping link](checks/helper-programs-skip-the-shipping-link.md): a helper program after a one-line edit went from 301 s to 9 s (2026-12-22)
 - [The code style check reads only files that changed](checks/lint-reads-only-changed-files.md): a repeated run went from 68 to 76 s to 1.2 to 1.3 s (2026-11-18)
-- [Pull requests do not wait for macOS](checks/macos-is-checked-hourly-on-main.md): expected: the slowest tenth of pull request Rust checks from 58 minutes to about 15; after it, too few runs yet (2026-12-24)
+- [Pull requests do not wait for macOS](checks/macos-is-checked-hourly-on-main.md): expected: the slowest tenth of pull request Rust checks from 58 minutes to about 15; after it, too few runs yet (2026-12-24, replaced)
 - [Map motion is tested on a simulated clock, without a browser](checks/map-motion-is-played-on-a-simulated-clock.md): browser time of twelve specs fell from 737 s to 142 s, and more planted faults are caught (2026-12-19)
 - [The map's names are checked in every window](checks/map-names-are-checked-in-every-window.md): stopped 3 of 13 past defects it was tried on; found two live defects on its first run (2026-12-19)
 - [CI no longer builds for tests in comments that do not exist](checks/no-build-for-tests-in-comments.md): 48 to 66 s less in each Windows and macOS test job (2026-12-19)
 - [A program built in one worktree is used by the others](checks/one-agent-program-for-all-worktrees.md): a copy of the repository gets its program in 0.28 s, where a build took 33 s (2026-12-12)
 - [One look across a whole kind of defect beats a general check](checks/one-look-across-a-kind-beats-a-general-check.md): general checks stopped 5 of 28 past defects, none of 9 kept aside; the look itself found five live ones (2026-12-19)
+- [One run every four hours checks Windows, macOS and the app on Linux](checks/one-whole-run-checks-windows-and-macos.md): counted on 24 December's runs: a pull request from 71 machine minutes to 26; the first real day is not measured (2026-12-24)
 - [Windows and macOS test only the Rust code a change can reach](checks/only-affected-rust-crates-are-tested.md): not measured after; before it, Windows alone cost 1,160 machine minutes in 39 hours (2026-12-11)
 - [A release build in a new worktree starts with built libraries, and may build elsewhere](checks/release-builds-start-with-built-libraries.md): not measured; one local app build in a fresh worktree had pushed the load to 28 on 18 cores (2026-12-20)
 - [CI finds its stored Rust builds again](checks/rust-build-caches-are-found-again.md): the Rust jobs of one pull request went from 15 m 52 s to 7 m 42 s (2026-12-12)
@@ -78,7 +79,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Tests that wait for a condition look every millisecond](checks/waiting-tests-look-every-millisecond.md): 128 test files went from 95.9 s to about 69 s of test time (2026-12-11)
 - [The slowest Windows tests ask less of Git and the disk](checks/windows-tests-ask-less-of-git-and-the-disk.md): The changed tests take 0.3 to 0.8 of their time on a Mac; about 280 to 370 of 3,479 s expected on Windows (2026-12-24)
 - [The Windows tests no longer build a program nothing starts](checks/windows-tests-build-no-unused-program.md): 34 s (median) less on each of three machines; expected, not yet measured on whole runs (2026-12-24)
-- [The Windows tests run on three machines](checks/windows-tests-run-on-three-machines.md): expected: the longest part from 1,090 s to about 620 s; not measured yet (2026-12-19)
+- [The Windows tests run on three machines](checks/windows-tests-run-on-three-machines.md): expected: the longest part from 1,090 s to about 620 s; not measured yet (2026-12-19, replaced)
 
 ## Speed of the app
 
@@ -94,6 +95,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A command that waits no longer holds up the others](app-speed/a-waiting-command-hands-its-worker-on.md): in a stand-alone model with 4 threads and 4 waiting commands: other work stood still for 403 ms, now 7 ms (2026-12-21)
 - [A worktree is read when something in it changed](app-speed/a-worktree-is-read-when-something-in-it-changed.md): 96 Git programs in four quiet minutes on the Git screen before, 16 after (2026-12-24)
 - [An agent program starts directly and not through its installer](app-speed/an-agent-starts-without-its-wrapper.md): start from 2.4 to 3.9 s to 0.5 to 0.8 s, with 60 MB less memory (2026-09-28)
+- [An agent's answer is drawn a few times a second, not once for each piece](app-speed/an-answer-is-drawn-a-few-times-a-second.md): an 18 s answer: from 12.5 s of processor time to 5.7, and from 6.3 to 1.3 in a closed panel (2026-12-24)
 - [Git is asked about worktrees only when its records moved](app-speed/ask-git-only-about-heads-that-moved.md): 46 worktrees under busy agents: from about 23 Git processes a second to between 0.2 and 2.4 (2026-12-22)
 - [Asking when a file changed no longer fetches its text](app-speed/asking-for-a-date-does-not-fetch-the-text.md): one changed file among 71: from 71 file reads to 1 (2026-08-09)
 - [A year of changes is sorted into groups through a list of paths](app-speed/changes-are-sorted-through-an-index.md): from 3.7 s to 17 ms (2026-11-29)

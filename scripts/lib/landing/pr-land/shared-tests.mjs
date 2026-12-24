@@ -155,11 +155,13 @@ function setupCommands({ repo, worktree }) {
   return [...(build ? [build] : []), ...MATERIALIZERS.filter((script) => existsSync(join(worktree, script))).map((script) => ['node', [script]])];
 }
 
-/** Why `worktree` has no packages, or `null`. The checkout lends its own when both lock the same ones. */
+/** Why `worktree` has no packages, or `null`. The checkout lends its own when they are the ones `worktree` locks. */
 function packagesRefusal({ repo, worktree, install, log }) {
-  const lockfile = (root) => (existsSync(join(root, 'pnpm-lock.yaml')) ? readFileSync(join(root, 'pnpm-lock.yaml'), 'utf8') : null);
+  const textOf = (path) => (existsSync(path) ? readFileSync(path, 'utf8') : null);
   const modules = join(repo, 'node_modules');
-  if (existsSync(modules) && lockfile(repo) === lockfile(worktree)) {
+  // pnpm keeps the lockfile it installed from; the checkout's own may have been pulled since.
+  const installed = textOf(join(modules, '.pnpm/lock.yaml'));
+  if (existsSync(modules) && installed === textOf(join(worktree, 'pnpm-lock.yaml'))) {
     symlinkSync(modules, join(worktree, 'node_modules'));
     return null;
   }
