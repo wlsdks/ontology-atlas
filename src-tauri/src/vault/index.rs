@@ -743,35 +743,44 @@ fn delete_indexes(root: Option<&Path>) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-/// A folder taken off the app's folder list: its index, its agent undo store and the Harness
-/// Improve history of the repositories at it are deleted at once, whichever build of Atlas wrote
-/// them, as the person asked for it; its last place on the map, in this build's file. Only for a
-/// folder on the list, and nothing is deleted when the list itself could not be written
-/// (`folder-list-not-saved`) or is a newer Atlas's (`folder-list-newer`). The folder stays on the
-/// list when what Atlas keeps of it could not be deleted (`folder-traces-not-deleted`); its index
-/// alone does not hold it there, as one left behind goes after two weeks.
+/// A folder taken off the app's folder list, which keeps `staying_root_paths`: its index, its agent
+/// undo store and the Harness Improve history of the repositories at it are deleted at once,
+/// whichever build of Atlas wrote them, as the person asked for it; its last place on the map, in
+/// this build's file. Only for a folder on the list (`folder-permission-not-found`), and nothing is
+/// deleted when the list itself could not be written (`folder-list-not-saved`) or is a newer Atlas's
+/// (`folder-list-newer`). The folder stays on the list when what Atlas keeps of it could not be
+/// deleted (`folder-traces-not-deleted`); its index alone does not hold it there, as one left behind
+/// goes after two weeks.
 #[tauri::command]
-pub(crate) async fn vault_index_forget(root_path: String) -> Result<(), String> {
-    run_blocking(move || forget_folder(&root_path)).await
+pub(crate) async fn vault_index_forget(
+    root_path: String,
+    staying_root_paths: Vec<String>,
+) -> Result<(), String> {
+    run_blocking(move || forget_folder(&root_path, staying_root_paths)).await
 }
 
-fn forget_folder(root_path: &str) -> Result<(), String> {
-    let root = PathBuf::from(root_path);
-    if !root.is_absolute() {
+fn forget_folder(root_path: &str, staying_root_paths: Vec<String>) -> Result<(), String> {
+    let named = PathBuf::from(root_path);
+    if !named.is_absolute() {
         return Err("vault-index-forget-needs-an-absolute-path".into());
     }
-    let is_granted = is_granted_now(&root);
-    let is_missing = is_spelled_plainly(&root) && super::grants::is_recorded_missing(&root);
     // The list holds real paths.
-    let real = crate::verbatim::canonicalize(&root).unwrap_or_else(|_| root.clone());
+    let root = super::grants::place_of(&named);
+    let staying: Vec<PathBuf> = staying_root_paths
+        .into_iter()
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .map(|path| super::grants::place_of(&path))
+        .collect();
+    let is_granted = is_granted_now(&named);
     // Before anything is deleted, and for a granted folder too: a launch grants what the list holds.
-    let was_recorded = super::grants::forget_recorded_root(&real)?;
-    if !(is_granted || is_missing || was_recorded) {
-        return Ok(());
+    let change = super::grants::forget_recorded_root(&root, &staying)?;
+    if change.is_none() && !is_granted {
+        return Err("folder-permission-not-found".into());
     }
     if let Err(why) = delete_traces(&root, crate::harness_improve::runtime::forget) {
-        if was_recorded {
-            super::grants::put_back_recorded_root(&real);
+        if let Some(change) = &change {
+            super::grants::put_back_recorded_root(change);
         }
         log::error!("what Atlas keeps of a folder off the list could not be deleted: {why}");
         return Err(crate::coded_error::coded("folder-traces-not-deleted", why));
@@ -799,7 +808,7 @@ fn is_spelled_plainly(root: &Path) -> bool {
 /// Whether a name the page gives is a folder granted in this launch, as every listed folder the
 /// launch restored is, one taken off the list included. Any other name is looked for in the list
 /// (`grants::forget_recorded_root`); one that is not there deletes nothing and is answered alike,
-/// so the page learns nothing of the disk.
+/// on the disk or not, so the page learns nothing of it.
 fn is_granted_now(root: &Path) -> bool {
     (is_spelled_plainly(root) && super::grants::is_vault_granted(root))
         || crate::verbatim::canonicalize(root)
@@ -1057,7 +1066,8 @@ mod tests {
 
         let climbed = granted.join("..").join(other.file_name().unwrap());
         for unlisted in [&*other, &*stray, &climbed] {
-            assert_eq!(forget_folder(&unlisted.to_string_lossy()), Ok(()));
+            let answer = forget_folder(&unlisted.to_string_lossy(), Vec::new());
+            assert_eq!(answer, Err("folder-permission-not-found".into()));
         }
         for unlisted in [&other, &stray] {
             assert_eq!(
@@ -1068,7 +1078,7 @@ mod tests {
         }
 
         for listed in [&granted, &gone] {
-            assert_eq!(forget_folder(&listed.to_string_lossy()), Ok(()));
+            assert_eq!(forget_folder(&listed.to_string_lossy(), Vec::new()), Ok(()));
             assert_eq!(status_of(Some(listed), true).state, IndexState::Paused);
         }
         assert!(!super::super::grants::is_recorded_missing(&gone));
@@ -1087,7 +1097,7 @@ mod tests {
         {
             let _launch = EnforcedScope::restoring(&store, &sources);
             super::super::grants::grant_vault_root(&folder);
-            assert_eq!(forget_folder(&folder.to_string_lossy()), Ok(()));
+            assert_eq!(forget_folder(&folder.to_string_lossy(), Vec::new()), Ok(()));
             assert!(
                 super::super::grants::is_vault_granted(&folder),
                 "this launch keeps its grant"
@@ -1119,12 +1129,12 @@ mod tests {
         super::super::grants::grant_vault_root(&folder);
 
         let held = FaultRun::unreadable(&store);
-        let refused = forget_folder(&folder.to_string_lossy()).unwrap_err();
+        let refused = forget_folder(&folder.to_string_lossy(), Vec::new()).unwrap_err();
         drop(held);
         assert!(refused.starts_with("folder-list-not-saved"), "{refused}");
 
         std::fs::write(&store, NEWER).unwrap();
-        let refused = forget_folder(&folder.to_string_lossy()).unwrap_err();
+        let refused = forget_folder(&folder.to_string_lossy(), Vec::new()).unwrap_err();
         assert!(refused.starts_with("folder-list-newer"), "{refused}");
         assert_eq!(std::fs::read(&store).unwrap(), NEWER);
         assert_eq!(status_of(Some(&folder), true).state, kept);
@@ -1145,7 +1155,7 @@ mod tests {
         {
             let _launch = EnforcedScope::restoring(&store, &sources);
             super::super::grants::grant_vault_root(&folder);
-            assert_eq!(forget_folder(&folder.to_string_lossy()), Ok(()));
+            assert_eq!(forget_folder(&folder.to_string_lossy(), Vec::new()), Ok(()));
             assert_eq!(std::fs::read(&store).unwrap(), NEWER);
 
             std::fs::remove_file(&store).unwrap();
@@ -1183,7 +1193,7 @@ mod tests {
             let _scope = EnforcedScope::restoring(&store, &sources);
             let never = folder.with_file_name("never-a-folder");
             for name in [&*named, &*never.to_string_lossy()] {
-                let refused = forget_folder(name).unwrap_err();
+                let refused = forget_folder(name, Vec::new()).unwrap_err();
                 assert!(refused.starts_with("folder-list-newer"), "{refused}");
             }
             assert_eq!(status_of(Some(&folder), true).state, kept);
@@ -1192,14 +1202,149 @@ mod tests {
         std::fs::write(&store, serde_json::to_vec(&[&folder]).unwrap()).unwrap();
         let held = FaultRun::unreadable(&store);
         let _scope = EnforcedScope::restoring(&store, &sources);
-        let refused = forget_folder(&named).unwrap_err();
+        let refused = forget_folder(&named, Vec::new()).unwrap_err();
         assert!(refused.starts_with("folder-list-not-saved"), "{refused}");
         assert_eq!(status_of(Some(&folder), true).state, kept);
 
         drop(held);
-        assert_eq!(forget_folder(&named), Ok(()));
+        assert_eq!(forget_folder(&named, Vec::new()), Ok(()));
         assert_ne!(status_of(Some(&folder), true).state, kept);
         assert_eq!(std::fs::read(&store).unwrap(), b"[]");
+    }
+
+    /// The folder a person picks, `shop`, holds the maps the page opens and lists.
+    fn picked_shop(records: &Path, maps: &[&str]) -> (crate::test_folder::TestFolder, PathBuf) {
+        let base = temp_vault("forget-inside");
+        let shop = crate::verbatim::canonicalize(&*base).unwrap().join("shop");
+        for map in maps {
+            std::fs::create_dir_all(shop.join(map)).unwrap();
+        }
+        let recorded = serde_json::to_vec(&[dunce::simplified(&shop)]).unwrap();
+        std::fs::write(records.join("granted-vault-roots.json"), recorded).unwrap();
+        (base, shop)
+    }
+
+    fn launch_from(records: &Path) -> EnforcedScope {
+        EnforcedScope::restoring(
+            &records.join("granted-vault-roots.json"),
+            &records.join("granted-source-roots.json"),
+        )
+    }
+
+    fn taking_off(root: &Path, staying: &[&Path]) -> Result<(), String> {
+        let staying = staying
+            .iter()
+            .map(|root| root.to_string_lossy().into_owned())
+            .collect();
+        forget_folder(&root.to_string_lossy(), staying)
+    }
+
+    #[test]
+    fn a_map_inside_the_folder_picked_takes_that_grant_with_it_and_leaves_its_neighbours() {
+        let records = crate::test_folder::TestFolder::plain("forget-inside-records");
+        let (base, shop) = picked_shop(&records, &["atlas", "docs", "docs/sub"]);
+        let outside = base.join("outside");
+        std::fs::create_dir(&outside).unwrap();
+        {
+            let _launch = launch_from(&records);
+            let staying = [&*shop.join("docs"), &*outside, Path::new("/")];
+            assert_eq!(taking_off(&shop.join("atlas"), &staying), Ok(()));
+        }
+        let _next = launch_from(&records);
+        let granted = |path: &Path| super::super::grants::is_vault_granted(path);
+        assert!(granted(&shop.join("docs/sub")));
+        for refused in [&*shop, &*shop.join("atlas"), &*outside] {
+            assert!(!granted(refused), "{}", refused.display());
+        }
+    }
+
+    #[test]
+    fn a_folder_still_listed_above_the_one_taken_off_keeps_its_grant() {
+        for staying in ["", "maps"] {
+            let records = crate::test_folder::TestFolder::plain("forget-above-records");
+            let (_base, shop) = picked_shop(&records, &["maps/atlas"]);
+            let above = shop.join(staying);
+            {
+                let _launch = launch_from(&records);
+                assert_eq!(taking_off(&shop.join("maps/atlas"), &[&above]), Ok(()));
+            }
+            let _next = launch_from(&records);
+            assert!(super::super::grants::is_vault_granted(&above));
+            assert_eq!(
+                super::super::grants::is_vault_granted(&shop),
+                staying.is_empty()
+            );
+        }
+    }
+
+    #[test]
+    fn a_grant_that_cannot_be_narrowed_changes_nothing() {
+        let records = crate::test_folder::TestFolder::plain("forget-narrow-refused-records");
+        let (_base, shop) = picked_shop(&records, &["atlas", "docs"]);
+        let store = records.join("granted-vault-roots.json");
+        let before = std::fs::read(&store).unwrap();
+        let undo = crate::agent_undo::test_store_folder(&records, &shop.join("atlas"));
+        std::fs::create_dir_all(&undo).unwrap();
+        let _launch = launch_from(&records);
+
+        let held = FaultRun::under(&undo, 0, Fault::Fails);
+        let refused = taking_off(&shop.join("atlas"), &[&shop.join("docs")]).unwrap_err();
+        drop(held);
+        assert!(
+            refused.starts_with("folder-traces-not-deleted"),
+            "{refused}"
+        );
+        let (now, was): (Vec<PathBuf>, Vec<PathBuf>) = (
+            serde_json::from_slice(&std::fs::read(&store).unwrap()).unwrap(),
+            serde_json::from_slice(&before).unwrap(),
+        );
+        assert_eq!(now, was);
+        std::fs::remove_dir_all(&undo).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_picked_through_a_link_is_taken_off_once_its_drive_is_gone() {
+        let records = crate::test_folder::TestFolder::plain("forget-link-records");
+        let (base, shop) = picked_shop(&records, &["atlas"]);
+        let link = base.join("link");
+        std::os::unix::fs::symlink(&shop, &link).unwrap();
+        std::fs::rename(&shop, base.join("detached")).unwrap();
+        {
+            let _launch = launch_from(&records);
+            assert_eq!(taking_off(&link.join("atlas"), &[]), Ok(()));
+            let lost = taking_off(&base.join("never").join("atlas"), &[]).unwrap_err();
+            assert!(lost.starts_with("folder-permission-not-found"), "{lost}");
+        }
+        std::fs::rename(base.join("detached"), &shop).unwrap();
+        let _next = launch_from(&records);
+        assert!(!super::super::grants::is_vault_granted(&shop));
+    }
+
+    #[test]
+    fn a_folder_chosen_here_that_a_newer_list_holds_too_is_not_said_to_be_off_it() {
+        let vault = temp_vault("forget-on-newer");
+        let folder = crate::verbatim::canonicalize(&*vault).unwrap();
+        let records = crate::test_folder::TestFolder::plain("forget-on-newer-records");
+        let store = records.join("granted-vault-roots.json");
+        let holds = serde_json::json!({"format": 2, "roots": [{"path": folder.parent().unwrap()}]});
+        for newer in [
+            holds.to_string(),
+            r#"{"format":2,"roots":"c2hvcA=="}"#.into(),
+        ] {
+            std::fs::write(&store, &newer).unwrap();
+            {
+                let _launch = launch_from(&records);
+                super::super::grants::grant_vault_root(&folder);
+                let refused = taking_off(&folder, &[]).unwrap_err();
+                assert!(refused.starts_with("folder-list-newer"), "{refused}");
+                assert_eq!(std::fs::read_to_string(&store).unwrap(), newer);
+                std::fs::remove_file(&store).unwrap();
+                super::super::grants::grant_vault_root(&records);
+            }
+            let _next = launch_from(&records);
+            assert!(!super::super::grants::is_vault_granted(&folder), "{newer}");
+        }
     }
 
     #[test]
@@ -1217,13 +1362,13 @@ mod tests {
         super::super::location::choose(&folder);
 
         let turn = undo.begin_turn("talk", false).unwrap().turn_id;
-        assert_eq!(forget_folder(&named), Ok(()));
+        assert_eq!(forget_folder(&named, Vec::new()), Ok(()));
         super::super::location::choose(&folder);
         std::fs::write(folder.join("a.md"), "the agent's").unwrap();
         undo.end_turn("talk", &turn, false).unwrap();
 
         assert_eq!(undo.changes("talk").unwrap().groups.len(), 1);
-        assert_eq!(forget_folder(&named), Ok(()));
+        assert_eq!(forget_folder(&named, Vec::new()), Ok(()));
         assert!(!stores.exists());
     }
 
@@ -1241,7 +1386,7 @@ mod tests {
         std::fs::create_dir_all(&undo).unwrap();
 
         let held = FaultRun::under(&undo, 0, Fault::Fails);
-        let refused = forget_folder(&folder.to_string_lossy()).unwrap_err();
+        let refused = forget_folder(&folder.to_string_lossy(), Vec::new()).unwrap_err();
         drop(held);
         assert!(
             refused.starts_with("folder-traces-not-deleted"),
@@ -1249,7 +1394,7 @@ mod tests {
         );
         assert_eq!(std::fs::read(&store).unwrap(), recorded);
 
-        assert_eq!(forget_folder(&folder.to_string_lossy()), Ok(()));
+        assert_eq!(forget_folder(&folder.to_string_lossy(), Vec::new()), Ok(()));
         assert!(!undo.exists());
         assert_eq!(std::fs::read(&store).unwrap(), b"[]");
     }
@@ -1292,14 +1437,14 @@ mod tests {
         let _scope = EnforcedScope::restoring(&store, &records.join("granted-source-roots.json"));
 
         std::fs::write(&store, NEWER).unwrap();
-        let refused = forget_folder(&folder.to_string_lossy()).unwrap_err();
+        let refused = forget_folder(&folder.to_string_lossy(), Vec::new()).unwrap_err();
         assert!(refused.starts_with("folder-list-newer"), "{refused}");
         assert_eq!(std::fs::read(&store).unwrap(), NEWER);
         assert!(super::super::grants::is_recorded_missing(&folder));
         assert_eq!(status_of(Some(&folder), true).state, before);
 
         std::fs::write(&store, &recorded).unwrap();
-        assert_eq!(forget_folder(&folder.to_string_lossy()), Ok(()));
+        assert_eq!(forget_folder(&folder.to_string_lossy(), Vec::new()), Ok(()));
         assert!(!super::super::grants::is_recorded_missing(&folder));
         assert_eq!(std::fs::read(&store).unwrap(), b"[]");
     }

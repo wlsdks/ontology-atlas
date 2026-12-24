@@ -13,8 +13,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use ::confined_files::{StoredError, StoredRecord};
-use record::{change_record, is_root, read_persisted, read_record};
+pub(crate) use narrowing::{Narrowing, place_of};
+use narrowing::{covers, narrowing, newer_list_may_grant};
+use record::{change_record, read_persisted, read_record};
 
+mod narrowing;
 mod record;
 
 #[derive(Default)]
@@ -131,41 +134,89 @@ impl Registry {
     }
 
     fn persist(&mut self) -> Result<(), StoredError> {
-        save(self.store.as_deref(), &mut self.unrecorded_vaults, None)
+        save(self.store.as_deref(), &mut self.unrecorded_vaults)
     }
 
     fn persist_sources(&mut self) -> Result<(), StoredError> {
-        save(
-            self.source_store.as_deref(),
-            &mut self.unrecorded_sources,
-            None,
-        )
+        save(self.source_store.as_deref(), &mut self.unrecorded_sources)
     }
 
-    /// Takes a recorded vault root out of the record, read as it stands now. Answers whether it was
-    /// there; fails with it still there.
-    fn forget_recorded(&mut self, root: &Path) -> Result<bool, StoredError> {
-        let root = comparable(root);
-        let Some(store) = self.store.as_deref() else {
-            return Ok(false);
+    /// Takes every recorded root that grants `removed` out of the record, read as it stands now, and
+    /// records the folders of `staying` it granted in its place, in one save. `None` when no root
+    /// this launch knows of grants it; fails with nothing changed.
+    fn forget_recorded(
+        &mut self,
+        removed: &Path,
+        staying: &[PathBuf],
+    ) -> Result<Option<Narrowing>, StoredError> {
+        let Some(store) = self.store.clone() else {
+            return Ok(None);
         };
-        let is_recorded = match read_record(store)? {
-            StoredRecord::Own(roots) => roots.iter().any(|recorded| is_root(recorded, root)),
-            // One chosen in this launch is on no list this build can write: forgetting it here is all.
-            StoredRecord::Newer if self.unrecorded_vaults.remove(root) => return Ok(true),
-            StoredRecord::Newer => return Err(StoredError::WrittenByNewerAtlas),
+        let removed = comparable(removed);
+        let of = |roots: &HashSet<PathBuf>| {
+            narrowing(roots.iter().map(PathBuf::as_path), removed, staying)
+        };
+        let waited = within(&self.unrecorded_vaults, removed);
+        let mut waiting = of(&self.unrecorded_vaults);
+        let mut change = Narrowing::default();
+        let is_recorded = match read_record(&store)? {
+            StoredRecord::Newer => {
+                waiting.apply(&mut self.unrecorded_vaults);
+                // This build cannot take a folder off that list, only its own choice beside it.
+                if !waited || newer_list_may_grant(&store, removed) {
+                    return Err(StoredError::WrittenByNewerAtlas);
+                }
+                return Ok(Some(waiting));
+            }
+            StoredRecord::Own(roots) => {
+                change = narrowing(roots.iter().map(Path::new), removed, staying);
+                covers(roots.iter().map(Path::new), removed)
+            }
             StoredRecord::Absent | StoredRecord::Damaged(_) => false,
         };
-        let is_unrecorded = self.unrecorded_vaults.remove(root);
-        if is_recorded && let Err(why) = save(Some(store), &mut self.unrecorded_vaults, Some(root))
-        {
-            if is_unrecorded {
-                self.unrecorded_vaults.insert(root.to_path_buf());
-            }
-            return Err(why);
+        let is_missing = within(&self.missing, removed);
+        if !(is_recorded || waited || is_missing) {
+            return Ok(None);
         }
-        let is_missing = self.missing.remove(root);
-        Ok(is_recorded || is_unrecorded || is_missing)
+        let before = self.unrecorded_vaults.clone();
+        waiting.apply(&mut self.unrecorded_vaults);
+        if !change.taken.is_empty() {
+            let saved = change_record(&store, &self.unrecorded_vaults, |roots| {
+                change = narrowing(roots.iter().map(Path::new), removed, staying);
+                change.apply_to(roots);
+            });
+            if let Err(why) = saved {
+                self.unrecorded_vaults = before;
+                return Err(why);
+            }
+            self.unrecorded_vaults.clear();
+        }
+        of(&self.missing).apply(&mut self.missing);
+        change.taken.append(&mut waiting.taken);
+        change.added.append(&mut waiting.added);
+        Ok(Some(change))
+    }
+
+    /// Undoes [`Self::forget_recorded`]; what the record cannot take waits for the next save.
+    fn put_back(&mut self, change: &Narrowing) -> Result<(), StoredError> {
+        let back = Narrowing {
+            taken: change.added.clone(),
+            added: change.taken.clone(),
+        };
+        back.apply(&mut self.unrecorded_vaults);
+        self.missing
+            .retain(|root| !change.added.iter().any(|added| added == root));
+        let gone = |root: &&PathBuf| ::confined_files::real_path(root).is_err();
+        self.missing
+            .extend(change.taken.iter().filter(gone).cloned());
+        let Some(store) = self.store.clone() else {
+            return Ok(());
+        };
+        change_record(&store, &self.unrecorded_vaults, |roots| {
+            back.apply_to(roots);
+        })?;
+        self.unrecorded_vaults.clear();
+        Ok(())
     }
 
     /// Grants what a launch restored and remembers where both records live.
@@ -183,16 +234,12 @@ impl Registry {
     }
 }
 
-/// Moves `unrecorded` into the record at `store` and takes `removed` out of it, or changes neither.
-fn save(
-    store: Option<&Path>,
-    unrecorded: &mut HashSet<PathBuf>,
-    removed: Option<&Path>,
-) -> Result<(), StoredError> {
+/// Moves `unrecorded` into the record at `store`, or changes neither.
+fn save(store: Option<&Path>, unrecorded: &mut HashSet<PathBuf>) -> Result<(), StoredError> {
     let Some(store) = store else {
         return Ok(());
     };
-    change_record(store, unrecorded, removed)?;
+    change_record(store, unrecorded, |_| {})?;
     unrecorded.clear();
     Ok(())
 }
@@ -308,19 +355,19 @@ fn missing_roots(persisted: &[String]) -> Vec<PathBuf> {
 
 /// Whether `path`, as spelled, is a recorded root missing at launch or below one. Reads no disk.
 pub(crate) fn is_recorded_missing(path: &Path) -> bool {
-    let check = |reg: &Registry| within(&reg.missing, path);
-    if let Some(answer) = thread_override(check) {
-        return answer;
-    }
-    check(&lock())
+    with_registry(|registry| within(&registry.missing, path))
 }
 
-/// A folder taken off the app's list leaves the record; its grant lasts until Atlas quits. Answers
-/// whether the record held it. Fails with it still recorded: `folder-list-newer` when a newer Atlas
-/// wrote the record and the person has not chosen the folder in this launch, else
+/// A folder taken off the app's list leaves the record, with every root above it; of the folders
+/// `staying` on the list, those such a root granted are recorded in its place. The grant lasts until
+/// Atlas quits. `None` when no recorded root grants the folder. Fails with nothing changed on the
+/// disk: `folder-list-newer` when a newer Atlas wrote the record and it may hold the folder, else
 /// `folder-list-not-saved`.
-pub(crate) fn forget_recorded_root(root: &Path) -> Result<bool, String> {
-    with_registry(|registry| registry.forget_recorded(root)).map_err(|why| {
+pub(crate) fn forget_recorded_root(
+    root: &Path,
+    staying: &[PathBuf],
+) -> Result<Option<Narrowing>, String> {
+    with_registry(|registry| registry.forget_recorded(root, staying)).map_err(|why| {
         log::error!("a folder could not be taken off the folder list: {why}");
         match why {
             StoredError::WrittenByNewerAtlas => crate::coded_error::coded("folder-list-newer", why),
@@ -331,16 +378,9 @@ pub(crate) fn forget_recorded_root(root: &Path) -> Result<bool, String> {
     })
 }
 
-/// Records `root` again after [`forget_recorded_root`], as what Atlas keeps of it is still there.
-pub(crate) fn put_back_recorded_root(root: &Path) {
-    let root = comparable(root).to_path_buf();
-    with_registry(|registry| {
-        if confined_files::real_path(&root).is_err() {
-            registry.missing.insert(root.clone());
-        }
-        registry.unrecorded_vaults.insert(root);
-        log_not_saved("vault", registry.persist());
-    });
+/// Records again what [`forget_recorded_root`] took out, as what Atlas keeps of it is still there.
+pub(crate) fn put_back_recorded_root(change: &Narrowing) {
+    with_registry(|registry| log_not_saved("vault", registry.put_back(change)));
 }
 
 /// A grant the record does not hold lasts until Atlas quits, unless a later save takes it.
@@ -672,7 +712,7 @@ mod tests {
 
         assert!(read_persisted(&store).is_empty());
         let chosen = HashSet::from([base.to_path_buf()]);
-        change_record(&store, &chosen, None).unwrap();
+        change_record(&store, &chosen, |_| {}).unwrap();
         assert_eq!(read_persisted(&store).len(), 1);
         let aside: Vec<PathBuf> = std::fs::read_dir(&base)
             .unwrap()
@@ -962,7 +1002,7 @@ mod tests {
 
         with_registry(Registry::persist).unwrap();
         assert_eq!(read_persisted(&store), recorded);
-        assert!(forget_recorded_root(&gone).unwrap());
+        assert!(forget_recorded_root(&gone, &[]).unwrap().is_some());
         assert!(read_persisted(&store).is_empty());
         assert!(!is_recorded_missing(&gone));
     }

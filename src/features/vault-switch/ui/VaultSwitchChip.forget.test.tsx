@@ -50,7 +50,7 @@ describe('a folder the switcher could not take off the list', () => {
     vault.forgetRecent.mockRejectedValue(new FoldersNotForgotten({ onNewerList: [atlas], others: [] }));
     pressForget();
     await waitFor(() => expect(toast.show).toHaveBeenCalledWith(
-      'A newer Atlas keeps the list with atlas on it. Remove it there, or choose the folder again here first.', 'warning',
+      'A newer Atlas saved the folder list, so this Atlas cannot take atlas off it. Take it off in that Atlas.', 'warning',
     ));
   });
 

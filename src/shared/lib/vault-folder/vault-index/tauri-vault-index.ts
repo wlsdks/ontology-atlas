@@ -80,11 +80,11 @@ export async function clearVaultIndex(rootPath: string | null): Promise<VaultInd
   return invoke('vault_index_clear', { rootPath, enabled: enabled() });
 }
 
-/** Deletes the index of a folder taken off the folder list; the folder itself is never touched. */
-export async function forgetVaultIndex(rootPath: string): Promise<void> {
+/** Deletes what Atlas keeps of a folder taken off the folder list, and its permission but for the folders staying on it; the folder itself is never touched. */
+export async function forgetVaultIndex(rootPath: string, stayingRootPaths: readonly string[]): Promise<void> {
   const invoke = nativeInvoke();
   if (!invoke) return;
-  await invoke('vault_index_forget', { rootPath });
+  await invoke('vault_index_forget', { rootPath, stayingRootPaths });
 }
 
 /**

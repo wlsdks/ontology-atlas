@@ -116,7 +116,8 @@
     "createChooseAction": "골라서 만들기"
   },
   "forgetFailed": "{name} 폴더를 목록에서 빼지 못했어요. 다시 시도해 주세요.",
-  "forgetNewer": "{name} 폴더가 있는 목록은 더 새 버전의 Atlas가 저장한 것이에요. 그 Atlas에서 빼거나, 여기서 폴더를 다시 고른 뒤 빼 주세요.",
+  "forgetNewer": "폴더 목록을 더 새 버전의 Atlas가 저장해서 이 Atlas에서는 {name} 폴더를 뺄 수 없어요. 그 Atlas에서 빼 주세요.",
+  "forgetPermissionNotFound": "{name} 폴더를 목록에서 뺐지만, 그 폴더의 권한 기록은 찾지 못해서 권한은 거두지 못했어요.",
   "door": {
     "another": "다른 폴더 열기…",
     "missing": "찾을 수 없음 {count}",

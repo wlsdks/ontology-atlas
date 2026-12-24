@@ -116,7 +116,8 @@
     "createChooseAction": "選んで作成"
   },
   "forgetFailed": "{name}を一覧から削除できませんでした。もう一度お試しください。",
-  "forgetNewer": "{name}がある一覧は新しいAtlasが保存したものです。そのAtlasで削除するか、ここでフォルダーをもう一度選んでから削除してください。",
+  "forgetNewer": "フォルダの一覧は新しいAtlasが保存したものです。このAtlasでは{name}を外せないため、そのAtlasで外してください。",
+  "forgetPermissionNotFound": "{name}を一覧から外しましたが、このフォルダの許可の記録が見つからなかったため、許可は取り消せませんでした。",
   "door": {
     "another": "別のフォルダを開く…",
     "missing": "見つからない{count}件",
