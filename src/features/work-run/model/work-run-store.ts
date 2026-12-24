@@ -127,8 +127,9 @@ const EMPTY: WorkRunSnapshot = {
 
 let snapshot: WorkRunSnapshot = EMPTY;
 let stopTurn: { runId: number; stop: () => void } | null = null;
-/** Asks whether the Check results stage's screen is still the one a person is on; set while a stage stands. */
-let stageOnShow: (() => boolean) | null = null;
+type OnShow = (() => boolean) | null;
+/** Asks whether the screen a stage stands on is still the one a person is on; set while that stage stands. */
+const stageOnShow: Record<'check' | 'turn' | 'automations', OnShow> = { check: null, turn: null, automations: null };
 const scheduledStops = new Map<string, () => void>();
 const turnStops = new Map<number, () => void>();
 const mappingStops = new Map<string, () => void>();
@@ -299,7 +300,8 @@ function withoutPast(runs: ReadonlyMap<string, SeatRun>): Map<string, SeatRun> {
 }
 
 /** A stage still mounted on a screen being left draws nothing the person will see, so the card carries the result. */
-const stageShows = (run: WorkRun) => snapshot.stageFolder === run.folder && (stageOnShow?.() ?? true);
+const isOnShow = (stage: keyof typeof stageOnShow) => stageOnShow[stage]?.() ?? true;
+const stageShows = (run: WorkRun) => snapshot.stageFolder === run.folder && isOnShow('check');
 
 /** Closing an active run only lowers its card; closing an ended one removes it, so the row reads the disk again. */
 function closeMapping(run: MappingRun) {
@@ -392,15 +394,15 @@ export const workRuns = {
       if (entry.kind === 'mapping' && entry.run.folder !== root) stopMapping(entry.run.folder, 'switched');
     }
   },
-  enterStage(folder: string, onShow: (() => boolean) | null = null) {
-    stageOnShow = onShow;
+  enterStage(folder: string, onShow: OnShow = null) {
+    stageOnShow.check = onShow;
     publish({ stageFolder: folder });
     const run = snapshot.run;
     if (run && run.folder === folder && !isRunActive(run)) changeCheck(run.id, markSeen);
   },
   leaveStage(folder: string) {
     if (snapshot.stageFolder !== folder) return;
-    stageOnShow = null;
+    stageOnShow.check = null;
     publish({ stageFolder: null });
   },
   openDoor(kind: WorkRunDoor) {
@@ -428,7 +430,7 @@ export const workRuns = {
   },
   finishScheduled(key: string, end: { stopped: true } | { stopped: false; result: ScheduledRunResult }, at: number) {
     scheduledStops.delete(key);
-    changeScheduled(key, (run) => finishScheduledRun(run, end, at, snapshot.automationsShown));
+    changeScheduled(key, (run) => finishScheduledRun(run, end, at, snapshot.automationsShown && isOnShow('automations')));
   },
   setScheduledStop(key: string, stop: (() => void) | null) {
     if (stop) scheduledStops.set(key, stop);
@@ -476,11 +478,13 @@ export const workRuns = {
     else if (entry?.kind === 'mapping') closeMapping(entry.run);
     else if (entry) changeScheduled(key, closeScheduledCard);
   },
-  enterAutomations() {
+  enterAutomations(onShow: OnShow = null) {
+    stageOnShow.automations = onShow;
     publish({ automationsShown: true });
     changeEveryScheduled(markScheduledSeen);
   },
   leaveAutomations() {
+    stageOnShow.automations = null;
     publish({ automationsShown: false });
   },
   /** Running answers the requests on its board in place, so a card asking one of them steps aside. */
@@ -562,14 +566,17 @@ export const workRuns = {
   },
   finishTurn(id: number, end: { outcome: TurnEndOutcome; events: readonly TurnToolEvent[]; vaultRoot: string }, at: number) {
     turnStops.delete(id);
-    changeTurn(id, (run) => finishTurnRun(run, end, at, snapshot.turnStage === run.owner));
+    changeTurn(id, (run) => finishTurnRun(run, end, at, snapshot.turnStage === run.owner && isOnShow('turn')));
   },
-  enterTurnStage(owner: string) {
+  enterTurnStage(owner: string, onShow: OnShow = null) {
+    stageOnShow.turn = onShow;
     publish({ turnStage: owner });
     changeEveryTurn((run) => (run.owner === owner ? seeTurn(run) : run));
   },
   leaveTurnStage(owner: string) {
-    if (snapshot.turnStage === owner) publish({ turnStage: null });
+    if (snapshot.turnStage !== owner) return;
+    stageOnShow.turn = null;
+    publish({ turnStage: null });
   },
   /** The Library on screen reads its own ended turns; another screen's turn waits for that screen. */
   seeLibraryTurns(folder: string) {
@@ -629,7 +636,7 @@ export const workRuns = {
 
   reset() {
     stopTurn = null;
-    stageOnShow = null;
+    Object.assign(stageOnShow, { check: null, turn: null, automations: null });
     scheduledStops.clear();
     meaningStop = null;
     meaningDoor = null;

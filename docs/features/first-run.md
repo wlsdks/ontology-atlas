@@ -41,7 +41,7 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
   start screen (`use-back-leaves-example.ts`), the rail shows Map
   and Review, an edit shows the sample notice, and answers on Review's Unverified tab are disabled
   with the reason. A failed fetch keeps the door and says so, with Try again;
-- **New**: three cards of one height, Code, FDE and Empty, pressed by 1, 2 and
+- **New**: three cards of one height, Code, FDE (customer) and Empty, pressed by 1, 2 and
   3. Code opens the system's folder window at once, then asks one question that
   names the project and shows `<project>/atlas`; cancelling the window comes back
   to the cards. Enter creates. When an agent is ready the question also names it

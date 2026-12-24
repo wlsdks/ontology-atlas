@@ -398,5 +398,15 @@
       }
     ],
     "why": "The saved folder permissions could not be read, so the question cannot say what goes; the removal reads them again and says its own failure."
+  },
+  "cited-code-unreadable": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/change-briefing/ui/recheck/CitedEvidence.tsx",
+        "sentence": "changeBriefing.review.evidence.unread"
+      }
+    ],
+    "why": "Review asks its question all the same: the description and both answers stand, and only the line that counts the cited code says that Git could not read it."
   }
 }
