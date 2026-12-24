@@ -25,22 +25,21 @@ pub fn is_within(root: &Path, path: &Path) -> bool {
 /// Whether both paths lead to one folder, however each is spelled: macOS gives a folder a second
 /// real path below `/System/Volumes/Data`, which resolving links does not undo.
 pub fn is_same_folder(one: &Path, other: &Path) -> bool {
-    if plain_path(one) == plain_path(other) {
-        return true;
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        let identity = |folder: &Path| {
-            let metadata = std::fs::metadata(folder).ok()?;
-            Some((metadata.dev(), metadata.ino()))
-        };
-        identity(one).is_some_and(|found| identity(other) == Some(found))
-    }
-    #[cfg(not(unix))]
-    {
-        false
-    }
+    plain_path(one) == plain_path(other)
+        || folder_identity(one).is_some_and(|found| folder_identity(other) == Some(found))
+}
+
+#[cfg(unix)]
+fn folder_identity(folder: &Path) -> Option<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    let metadata = std::fs::metadata(folder).ok()?;
+    Some((metadata.dev(), metadata.ino()))
+}
+
+/// Windows gives a folder one real path, so the comparison of the paths is enough.
+#[cfg(not(unix))]
+fn folder_identity(_folder: &Path) -> Option<(u64, u64)> {
+    None
 }
 
 /// [`is_within`] with Windows comparing letters without regard to case, as `path.win32.relative`
