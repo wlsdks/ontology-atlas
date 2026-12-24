@@ -62,6 +62,19 @@ for (const size of WINDOWS) for (const [name, ask] of Object.entries(ASKS)) {
   });
 }
 
+for (const size of WINDOWS) test(`a command longer than the card says it goes on, until its end is read, at ${size.width}×${size.height}`, async ({ page }) => {
+  const steps = Array.from({ length: 60 }, (_, index) => `echo step ${index}`).join('\n');
+  const card = await openCard(page, { permissionCommand: `${steps}\nrm -rf /tmp/last` }, size);
+  const words = card.getByTestId('acp-permission-command-goes-on');
+  await expect(words).toBeVisible();
+  const allow = () => card.getByTestId('acp-permission-allow').boundingBox();
+  const before = await allow();
+  for (const part of ['acp-permission-question', 'acp-permission-body-scroll']) await card.getByTestId(part).evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await expect(words).toBeHidden();
+  expect(await allow(), 'reading to the end moved Allow').toEqual(before);
+  expect(await outOfReach(page)).toEqual([]);
+});
+
 const UNFIT = '# Plan\n\nNo contract at all.\n';
 
 /** Holds the app's check of the page until `letGo`, by holding the one question it asks of Rust. */
