@@ -42,6 +42,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Comparing every screen with the app started anew was dropped](checks/every-screen-is-held-against-a-new-start.md): stopped 1 of 8 past defects for 20 to 58 s a run; found one live defect, then removed (2026-12-19, no longer in use)
 - [Every screen answers the same question about a folder alike](checks/every-surface-answers-one-folder-alike.md): stopped 1 of 7 past defects it was tried on; found one live defect on its first run (2026-12-19)
 - [Every test was read once, to see whether it can fail](checks/every-test-was-read-for-what-it-proves.md): 549 of 25,653 test cases judged unable to catch what they name; deleting tests saves almost no time (2026-12-24)
+- [A computer checks what is near a change, and CI checks the rest](checks/far-tests-are-left-to-ci.md): one real change of 76 files: unit tests 305 s, then 37 s; Rust tests 506 s, then 188 s, after the same compile (2026-12-24)
 - [The browser tests before a merge were cut and spread evenly](checks/fewer-and-better-balanced-browser-tests.md): a full run went from 19.5 to about 10.5 minutes (2026-09-27)
 - [Heavy checks take turns and share the processor](checks/heavy-steps-share-the-cores.md): two heavy steps at once, each with half the cores, in place of up to 11 at full size (2026-12-19)
 - [Programs that only help on this computer skip the shipping link](checks/helper-programs-skip-the-shipping-link.md): a helper program after a one-line edit went from 301 s to 9 s (2026-12-22)

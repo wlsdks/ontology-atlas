@@ -52,6 +52,8 @@ const selection = (text) => {
   return names.length > 0 && text === names.map((name) => `-p ${name}`).join(' ') ? { names } : null;
 };
 const listed = (names) => names.map((name) => `-p ${name}`).join(' ');
+/** Test-name filters after the crates, each a module: a run of some of a crate's tests. */
+const MODULES = /^(.+?)((?: [a-z0-9_]+::)+)$/;
 
 /**
  * The Rust step `command` is, or null: what it selects, its kind, its flags, and the command that
@@ -60,12 +62,14 @@ const listed = (names) => names.map((name) => `-p ${name}`).join(' ');
 export function parseRustStep(command) {
   const test = /^(?:pnpm rust:test|node scripts\/ci\/rust-test\.mjs)(?: --)? (.+)$/.exec(command);
   if (test) {
-    const selected = selection(test[1]);
+    const [, crates = test[1], modules = ''] = MODULES.exec(test[1]) ?? [];
+    const selected = selection(crates);
     return selected && {
-      kind: 'rust-test', flags: '', selected, report: 'junit',
-      partCommand: (names) => `pnpm rust:test ${listed(names)}`,
+      // The modules are in every key, so a pass of some tests never stands for the crate's.
+      kind: 'rust-test', flags: modules.trim(), selected, report: 'junit',
+      partCommand: (names) => `pnpm rust:test ${listed(names)}${modules}`,
       // One failing crate must not hide whether the others pass, and a crate without tests is no failure.
-      runCommand: (names, config) => `pnpm rust:test ${listed(names)} --no-fail-fast --no-tests=pass --tool-config-file kept-passes:${config}`,
+      runCommand: (names, config) => `pnpm rust:test ${listed(names)}${modules} --no-fail-fast --no-tests=pass --tool-config-file kept-passes:${config}`,
     };
   }
   const clippy = /^cargo clippy --manifest-path src-tauri\/Cargo\.toml (--workspace|-p .+?) --all-targets -- -D warnings$/.exec(command);

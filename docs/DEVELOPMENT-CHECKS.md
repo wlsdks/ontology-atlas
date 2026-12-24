@@ -29,8 +29,8 @@ desktop packaging when a failure, shared contract, routing, configuration,
 release surface, or user workflow requires it. Keep required CI unchanged.
 
 A worker on a slice of parallel work runs `pnpm checks:changed -- --run --slice`
-once, when the work is finished: static checks, related Vitest files, every
-contract test, and the tests and clippy of the crates it touched. After a small fix it reruns only what
+once, when the work is finished: static checks, the unit tests nearest to the change,
+every contract test, and the tests and clippy of the crates it touched. After a small fix it reruns only what
 failed; after the lead has merged the slice it does not run slice checks again.
 The run names in one line what it leaves out: every slow step (browser specs,
 builds, the Windows Rust lint, the MCP comparison, the program
@@ -39,6 +39,15 @@ size, desktop readiness), `knip` and the `test:mcp` suites
 name a browser spec that proves its own behaviour. `pnpm integration:add` runs
 the same light checks on the merged tree, and `pnpm integration:pr` runs every
 check once on the whole change, the slow ones included.
+
+A local run is not the whole of what CI runs. Of the unit tests it runs the
+changed ones and those nearest to each changed file: the tests that import it, or
+else those of its first importers that have any; of the Rust tests, each changed crate and the changed modules of the app.
+A changed file that holds macOS code also keeps the app modules and crates that
+use it directly, because its pull request may start no Mac. The last line names
+what is left to the pull request's CI, whose plan reads the whole mapping
+(`scripts/lib/ci/local-run.mjs`); `--wide` runs that here too, for a defect CI
+found further away.
 
 `--run` orders the checks (the generators `docs-vault:build` and
 `messages:build`, then the last run's failures, fast static checks, tests, and
@@ -177,7 +186,7 @@ duration. Full contract, Knip and browser suites remain CI work. The hook builds
 when a lane will start it (an `mcp/` or `cli/` change, or a selected script
 test whose imports enter `mcp/`); beyond that contract a Rust change runs no
 Rust in the hook, because CI compiles, lints and tests it on every OS it ships
-on, and `pnpm checks:changed` names the changed crates' `pnpm rust:test` locally, and that of a
+on, and `pnpm checks:changed` names the changed crates' and app modules' `pnpm rust:test` locally, and that of a
 crate whose Rust names a changed file by its repository path, as a shared case table.
 
 Rust runs in `windows-beta-check.yml`, on a pull request or push that touches
@@ -513,7 +522,7 @@ What each contributor command answers, sorted by command.
 | `pnpm bundle:plan` · `pnpm bundle:prune` | Plan a merge and its trial conflicts, then delete every branch (local and origin, also origin-only), `worktree-agent-*` twin and worktree whose head `git merge-base --is-ancestor` finds in `origin/main` (a squashed or cherry-picked copy keeps it), close open drafts, and run `git worktree prune` and `git fetch --prune` (`/merge`, `/integrate`) |
 | `pnpm catalogue:check` (`-- --write` first rewrites the generated files) | Every check of the operation catalogue, which CI spreads over its lanes: `structure_rules` and the scaffold's templates, the page's bridges, and in the built app that each operation is registered and has its types in `src/shared/contract/`. About 25 s after a change to the app crate, 7 s with nothing to build |
 | `pnpm catalogue:find -- <words>` | The operations whose name, summary or fields hold every word, with the file each is written in, and the old commands whose name does; with no word, all operations |
-| `pnpm checks:changed` | Which gates this change needs; `-- --run` runs them ordered and batched, skipping steps, browser spec files and crates that passed on the same inputs (`--fresh` ignores the records, `--keep-going` reports every failure, `--also=<command>` adds one, `--deleted=<path>` names a path that is gone, as a named path without a file is read) and, before the first browser spec or Vitest file whose imports reach the program's staleness check (`siteDataRefusal`), builds the `site-data` program once when it is missing or older than its sources; `--slice` leaves the slow steps, `knip` and the `test:mcp` suites to `integration:pr` and names them |
+| `pnpm checks:changed` | Which gates this change needs; `-- --run` runs them ordered and batched, skipping steps, browser spec files and crates that passed on the same inputs (`--fresh` ignores the records, `--keep-going` reports every failure, `--also=<command>` adds one, `--deleted=<path>` names a path that is gone, as a named path without a file is read) and, before the first browser spec or Vitest file whose imports reach the program's staleness check (`siteDataRefusal`), builds the `site-data` program once when it is missing or older than its sources; `--wide` adds what it leaves to CI: every unit test the imports reach and every Rust crate; `--slice` leaves the slow steps, `knip` and the `test:mcp` suites to `integration:pr` and names them |
 | `pnpm ci:programs` | Rewrites `.github/check-programs.yml`, which tells Harness › Checks what each script a Git hook or workflow calls checks: a CI lane's checks from the planner over the full plan plus the rule rows it passes on as written, and a hand table in `scripts/ci/check-programs.mjs` for every other script (it runs nothing, or it is the check). Fails on a `node scripts/…` call in a workflow or `.githooks/pre-push` that no entry declares, or a table row nothing calls |
 | `pnpm ci:programs:check` | Fails when `.github/check-programs.yml` differs from what `pnpm ci:programs` would write; CI's gates lane runs it, and `node --test scripts/ci/check-programs.test.mjs` runs before a push whenever one of its inputs changes |
 | `pnpm conflicts:resolve` | Merges `origin/main` (`-- --onto=<ref>`) into this branch without committing: generated files go to their generator, a text conflict to [mergiraf](https://mergiraf.org) when it is on PATH or in `ATLAS_MERGIRAF` (optional, external, GPL-3.0) and its answer keeps every line of both sides, and the rest into one packet in the Git folder, each hunk with what both sides did to the merge base and the commits behind it. `--dry-run` merges nothing. `-- --check`, after your edits and before the commit, exits 1 on a line a side wrote that the result lacks; `"--dropped=<file>:<reason>"` accepts one and prints the line for the commit body |
