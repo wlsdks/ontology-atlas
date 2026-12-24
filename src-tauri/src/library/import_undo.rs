@@ -1,7 +1,7 @@
 //! Takes back what the last import into a folder wrote: each copy while it still holds the bytes
 //! Atlas wrote, then the folders the import made, once they are empty. The files a person brought
 //! are never touched, and a copy whose own file is gone or holds something else now is kept, since it
-//! is then the only one of what it holds.
+//! is then the only one of what it holds. So is one whose own file became a link to a copy.
 //!
 //! The page names an import, never a path: what may be removed is what this process wrote. It is
 //! kept in memory alone, so a quit ends the offer.
@@ -10,6 +10,7 @@
     reason = "Tauri commands take owned arguments"
 )]
 
+use std::collections::HashSet;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -146,9 +147,16 @@ fn take_back(root_path: &str, root: &Path, written: WrittenByImport) -> ImportUn
         removed: Vec::new(),
         kept: Vec::new(),
     };
+    let copies: HashSet<PathBuf> = written
+        .copies
+        .iter()
+        .map(|copy| root.join(&copy.relative))
+        .filter(|path| fs::symlink_metadata(path).is_ok_and(|found| found.is_file()))
+        .filter_map(|path| crate::verbatim::canonicalize(&path).ok())
+        .collect();
     for copy in written.copies {
         let relative_path = vault_document::nfc(&copy.relative).into_owned();
-        match remove_copy(root_path, root, &copy) {
+        match remove_copy(root_path, root, &copies, &copy) {
             Ok(()) => report.removed.push(relative_path),
             Err(reason) => report.kept.push(KeptCopy {
                 relative_path,
@@ -173,9 +181,23 @@ fn take_back(root_path: &str, root: &Path, written: WrittenByImport) -> ImportUn
 
 /// The writer compares the copy's bytes with what Atlas wrote right before it removes it. A link
 /// put in the copy's place is somebody's own and stays.
-fn remove_copy(root_path: &str, root: &Path, copy: &WrittenCopy) -> Result<(), KeptReason> {
+fn remove_copy(
+    root_path: &str,
+    root: &Path,
+    copies: &HashSet<PathBuf>,
+    copy: &WrittenCopy,
+) -> Result<(), KeptReason> {
     if !copy.original.is_file() {
         return Err(KeptReason::OriginalGone);
+    }
+    match crate::verbatim::canonicalize(&copy.original) {
+        // A link, or a linked folder, now leads from the person's file to a copy: they have no other.
+        Ok(original) if copies.contains(&original) => return Err(KeptReason::OriginalGone),
+        Ok(_) => {}
+        Err(error) => {
+            log::warn!("an imported copy stays, its own file could not be followed: {error}");
+            return Err(KeptReason::Unremovable);
+        }
     }
     match super::file_hashing::hash_path(&copy.original) {
         Ok(hash) if hash == copy.sha256 => {}
