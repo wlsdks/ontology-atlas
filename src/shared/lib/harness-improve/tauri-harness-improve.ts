@@ -167,6 +167,7 @@ export interface HarnessImproveKeptRow {
   kind: HarnessImproveKind;
   file: string;
   before: number | null;
+  beforeSessions: number;
   after: number | null;
   /** After-sessions so far, of 15; null once judged. */
   watching: number | null;

@@ -165,6 +165,7 @@
       "unread": "근거로 적은 코드를 Git에서 읽지 못했어요"
     },
     "heaps": {
+      "new": "새로 {count}",
       "label": "질문 종류",
       "decide": "정할 것",
       "gone": "파일 없어짐",

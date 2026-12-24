@@ -5,12 +5,12 @@ import { OPENED_FROM_REVIEW, docsVaultAddress } from '@/entities/docs-vault';
 import { topologyFocusAddress } from '@/entities/project';
 import { Button } from '@/shared/ui';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
-import { badgeClass } from '@/shared/ui/badge-class';
 import { controlClass } from '@/shared/ui/control-class';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { RecheckGroup, RecheckReason, RecheckRow } from '../../model/recheck';
 import { PAGE_SIZE } from '../digest/DigestGroups';
+import { NewSinceCheck } from './NewSinceCheck';
 
 const ACTION = controlClass({ shape: 'chip', size: 'sm', hoverSurface: 'lift', hoverInk: 'strong', className: 'border-[color:var(--color-border-soft)]' });
 
@@ -57,7 +57,7 @@ function CheckRow({ row }: { row: RecheckRow }) {
     <div className="min-w-0 flex-1">
       <p className="flex min-w-0 items-center gap-2 text-body text-[color:var(--color-text-primary)]">
         <span className="truncate" title={row.name}>{row.name}</span>
-        {row.isNew ? <span className={badgeClass({ shape: 'tag', className: 'flex-none border border-[color:var(--color-indigo-accent-a32)] bg-[color:var(--color-indigo-accent-a12)] text-[color:var(--color-indigo-text-soft)]' })}>{t('newSinceCheck')}</span> : null}
+        {row.isNew ? <NewSinceCheck /> : null}
       </p>
       {note ? <p className="line-clamp-2 text-label text-[color:var(--color-text-tertiary)] [word-break:keep-all]">{note}</p> : null}
       {row.goneFiles ? <GoneFiles files={row.goneFiles} /> : null}

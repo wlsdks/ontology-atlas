@@ -163,14 +163,6 @@ export function closestKind(state: HarnessImproveState): { kind: HarnessImproveK
   return best;
 }
 
-/** The figure a kept change is measured on before it: the starting point the proposal reads as now. */
-export function figureNow(state: HarnessImproveState, kind: HarnessImproveKind): number | null {
-  const row = state.weekly.rows.find((entry) => entry.kind === kind);
-  if (!row) return null;
-  const latest = [...row.weeks].reverse().find((week) => week.value !== null)?.value ?? null;
-  return latest ?? row.startingPoint;
-}
-
 /** Distinct sessions the evidence names, of all the finding counted: the table keeps only its largest rows. */
 export function evidenceSessions({ kind, evidence, problem }: HarnessImproveProposal): { count: number; total: number } {
   const count = new Set(evidence.map((row) => row.session8)).size;

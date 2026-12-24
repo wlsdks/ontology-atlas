@@ -165,6 +165,7 @@
       "unread": "Git could not read the lines it cites"
     },
     "heaps": {
+      "new": "{count} new",
       "label": "Kinds of question",
       "decide": "To decide",
       "gone": "File gone",
