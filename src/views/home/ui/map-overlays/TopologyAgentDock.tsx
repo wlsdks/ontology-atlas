@@ -218,8 +218,8 @@ export function TopologyAgentDock({
     mcpServers={acpMcpServers}
     sessionEnabled={acpChatOpen || checkGoesOn}
     resumeLatest
-    // The built-in panel takes it while that is the one open; both write the dock's one draft.
-    prefillRequest={keyChatOpen ? null : preparedRequest}
+    prefillRequest={preparedRequest}
+    isBoxElsewhere={keyChatOpen}
     openingRequest={agentOpeningRequest}
     requestScopeKey={JSON.stringify([gitVaultPath, 'meaning'])}
     draftStore={draftStore}

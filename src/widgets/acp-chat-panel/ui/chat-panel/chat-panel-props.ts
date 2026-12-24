@@ -174,8 +174,10 @@ export interface AcpChatPanelProps {
    * `panelGone` when the panel threw with the request still waiting, not when its session refused it.
    */
   onOpeningRequestUnsent?: (nonce: number, panelGone?: true) => void;
-  /** Keeps the unsent sentence for a host that unmounts the panel; read once on mount. */
+  /** Keeps the unsent sentence for a host that unmounts the panel, or that shows two chats over one box. */
   draftStore?: DraftStore;
+  /** The host's other chat is open over that box: this panel takes no request, writes nothing in it, and reads it again after. */
+  isBoxElsewhere?: boolean;
   /** Checks a file write before the person decides; null for a request no check will ever come for. */
   judgeWrite?: (request: {
     requestId?: string | number | null;

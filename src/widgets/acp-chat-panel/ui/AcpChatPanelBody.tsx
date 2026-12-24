@@ -147,6 +147,7 @@ export function AcpChatPanelBody({
   openingRequest,
   requestScopeKey,
   draftStore,
+  isBoxElsewhere = false,
   onOpeningRequestSent,
   onOpeningRequestRejected,
   onOpeningRequestUnsent,
@@ -329,7 +330,9 @@ export function AcpChatPanelBody({
   const doctor = useAgentDoctor(runtimeId, undefined, { pressSignIn: pressSignInRef });
   const showDoctor = Boolean(runtimeId);
 
-  const { box, arrivals, setBox, setDraft, seat, takeBack: takeWordsBack } = useMessageBox({ draftStore, prefillRequest, split: splitAppRequest });
+  const { box, arrivals, setBox, setDraft, seat, takeBack: takeWordsBack } = useMessageBox({
+    draftStore, prefillRequest, split: splitAppRequest, shownAt: isBoxElsewhere ? null : '',
+  });
   const { draft, request: seatedRequest } = box;
   const seatedRequestWaiting = seatedRequest !== null;
 
@@ -360,7 +363,7 @@ export function AcpChatPanelBody({
     onDraftPresenceChange?.(draftPresent);
   }, [draftPresent, seatedRequest, onDraftPresenceChange]);
   useEffect(() => () => onDraftPresenceChange?.(false), [onDraftPresenceChange]);
-  useReturnedQuestion({ failed, draft, setBox });
+  useReturnedQuestion({ failed: isBoxElsewhere ? null : failed, draft, setBox });
 
   const {
     pendingHeld,
