@@ -687,13 +687,30 @@ export function AcpChatPanelBody({
   const canOpenRequest = mayOpenRunRequest({ driving: mapping.driving, busy, folderBusy: folderBusy !== null, run: mapping.run });
   const turnUnderWay = pending !== null ? 'waiting' : (busy && !turnStopping) || mapping.driving ? 'working' : null;
   const { leaveConversation, question, stay, leave } = useLeaveConversation({ work: turnUnderWay, leftRunning, putAway });
-  const openRequest = (sessionId: string) => {
-    setRequestList(null);
+  /** The chat on screen is already open, so picking it only closes the list it was picked from. */
+  const openPastChat = (picked: string, onLeft?: () => void) => {
     setHistoryOpen(false);
     void leaveConversation((asked) => {
-      setOpenedRequest({ sessionId, whileLive: liveRequestSession });
+    if (picked === sessionId) return;
+      onLeft?.();
       startOver();
-      void switchSession(sessionId, asked);
+      void switchSession(picked, asked);
+    });
+  };
+  const openRequest = (picked: string) => {
+    setRequestList(null);
+    openPastChat(picked, () => setOpenedRequest({ sessionId: picked, whileLive: liveRequestSession }));
+  };
+  /** Another tool is another conversation. A turn under way moves with the pick or is said to have ended. */
+  const pickRuntime = (picked: string) => {
+    if (picked === runtimeId) return;
+    if (!agentUp || turnUnderWay !== null) {
+      onRuntimeChange?.(picked);
+      return;
+    }
+    void leaveConversation((asked) => {
+      if (asked) void stop(true);
+      onRuntimeChange?.(picked);
     });
   };
   const listRunRequests = (row: Extract<HistoryRow, { kind: 'run' }>) => {
@@ -1043,7 +1060,7 @@ export function AcpChatPanelBody({
             const direct = directProviderOf(value);
             if (direct) onChooseDirect?.(direct);
             else if (value.startsWith('model:')) void chooseModel(value.slice('model:'.length));
-            else onRuntimeChange?.(value.slice('runtime:'.length));
+            else pickRuntime(value.slice('runtime:'.length));
           }}
           choicesRow={choicesRow}
           busy={busy}
@@ -1091,17 +1108,11 @@ export function AcpChatPanelBody({
           edge={historyEdge}
           mask={historyMask}
           onMeasure={measureHistoryEdges}
-          onPick={(sessionId) => {
-            setHistoryOpen(false);
-            void leaveConversation((asked) => {
-              startOver();
-              void switchSession(sessionId, asked);
-            });
-          }}
+          onPick={openPastChat}
           onPickRun={listRunRequests}
         />
         <MappingRunRequestsDialog items={requestList} canOpen={canOpenRequest} onOpen={openRequest} onClose={() => setRequestList(null)} />
-        <LeaveConversationQuestion work={question} onStay={stay} onLeave={leave} />
+        <LeaveConversationQuestion subject={question} onStay={stay} onLeave={leave} />
       </div>
 
       {historyOpen && (sessions.length > 0 || sessionsUnreadable) ? (

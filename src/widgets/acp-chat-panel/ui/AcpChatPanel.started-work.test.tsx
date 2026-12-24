@@ -3,7 +3,8 @@
  * conversation at rest whose screen is left keeps its agent while that still runs, and New chat asks
  * before it ends one. The fake agent and boot helpers live in `tests/helpers/acp-chat-panel-harness.tsx`.
  */
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -49,8 +50,8 @@ const sentOf = (method: string) => bridge.sent.filter((message) => message.metho
 const settled = () => act(async () => { for (let turn = 0; turn < 20; turn += 1) await Promise.resolve(); });
 
 /** A conversation, ready, with one finished turn. */
-async function bootAtRest() {
-  const view = render(<App seat={PROJECT} />);
+async function bootAtRest(app = <App seat={PROJECT} />) {
+  const view = render(app);
   await waitFor(() => expect(sentOf('initialize')).toHaveLength(1));
   replyTo('initialize', { protocolVersion: 1 });
   await waitFor(() => expect(sentOf('session/new')).toHaveLength(1));
@@ -272,3 +273,121 @@ describe('leaving a conversation for another one', () => {
     await waitFor(() => expect(bridge.starts).toBe(2));
   });
 });
+
+  it('asks again in the words of what is left once the answer it asked about has come', async () => {
+    await bootAtRest();
+    await startUserTurn('Run the checks.');
+    await pressNewChat();
+    expect(asked()).toHaveTextContent('working');
+    act(() => replyTo('session/prompt', { stopReason: 'end_turn' }));
+    await settled();
+    expect(asked(), 'it says that a finished agent still works').not.toHaveTextContent('working');
+    expect(asked()).toHaveTextContent('finished');
+    expect(ended()).toBe(0);
+    fireEvent.click(screen.getByText('leaveFinished'));
+    await waitFor(() => expect(bridge.starts).toBe(2));
+  });
+
+  it('says that a command runs once the answer it asked about has come and left one', async () => {
+    await bootAtRest();
+    await startUserTurn('Start the dev server again.');
+    await pressNewChat();
+    bridge.leftRunning = true;
+    act(() => replyTo('session/prompt', { stopReason: 'end_turn' }));
+    await settled();
+    expect(asked()).toHaveTextContent('running');
+  });
+
+  it('says that the agent finished once the command it asked about has ended', async () => {
+    await bootAtRest();
+    bridge.leftRunning = true;
+    vi.useFakeTimers();
+    await pressNewChat();
+    expect(asked()).toHaveTextContent('running');
+    bridge.leftRunning = false;
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(asked()).toHaveTextContent('finished');
+  });
+
+  /** The list of past chats holds the open one, as every agent's list does. */
+  const listPastChats = async () => {
+    await waitFor(() => expect(sentOf('session/list').length).toBeGreaterThan(0));
+    const call = sentOf('session/list').at(-1);
+    emit({ jsonrpc: '2.0', id: call?.id, result: { sessions: [
+      { sessionId: 's-1', cwd: '/vault', title: 'Start the dev server.', updatedAt: null },
+      { sessionId: 's-old', cwd: '/vault', title: 'Yesterday', updatedAt: null },
+    ] } });
+    fireEvent.click(await screen.findByTestId('acp-chat-history'));
+    return async (sessionId: string) => {
+      const items = await screen.findAllByTestId('acp-chat-history-item');
+      fireEvent.click(items.find((item) => item.dataset.sessionId === sessionId)!);
+      await settled();
+    };
+  };
+
+  it('only closes the list when the person picks the chat they are in', async () => {
+    await bootAtRest();
+    const pick = await listPastChats();
+    bridge.leftRunning = true;
+    await pick('s-1');
+    expect(asked(), 'it asks to leave the chat for itself').toBeNull();
+    expect([ended(), bridge.starts]).toEqual([0, 1]);
+    expect(screen.getByTestId('acp-chat-history')).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByTestId('acp-chat-panel')).toHaveTextContent('Start the dev server.');
+  });
+
+  it('asks before it leaves for another past chat', async () => {
+    await bootAtRest();
+    const pick = await listPastChats();
+    bridge.leftRunning = true;
+    await pick('s-old');
+    expect(asked()).toHaveTextContent('running');
+    expect(ended()).toBe(0);
+  });
+});
+
+describe('picking another tool in a conversation at rest', () => {
+  function TwoTools() {
+    const [tool, setTool] = useState('claude-acp');
+    return (
+      <ToastProvider>
+        <AcpChatPanelKeeper />
+        <AcpChatPanel
+          key={tool}
+          keepKey={`project:/vault:${tool}`}
+          runtimeId={tool}
+          runtimeLabel={tool}
+          runtimes={[{ id: 'claude-acp', label: 'claude-acp' }, { id: 'codex-acp', label: 'codex-acp' }]}
+          onRuntimeChange={setTool}
+          vaultRoot="/vault"
+          mcpServers={[{ name: 'atlas-vault' }]}
+          resumeLatest={false}
+        />
+      </ToastProvider>
+    );
+  }
+  const pickCodex = async () => {
+    fireEvent.click(screen.getByTestId('acp-chat-runtime'));
+    fireEvent.click(await screen.findByRole('option', { name: 'codex-acp' }));
+    await settled();
+  };
+
+  it('asks before it ends a command that runs, and ends it once the person says so', async () => {
+    await bootAtRest(<TwoTools />);
+    bridge.leftRunning = true;
+    await pickCodex();
+    expect(ended(), 'picking a tool ended a running server').toBe(0);
+    expect(screen.getByTestId('acp-leave-question')).toHaveTextContent('running');
+    fireEvent.click(screen.getByText('leave'));
+    await waitFor(() => expect(bridge.starts).toBe(2));
+    expect(ended()).toBe(1);
+    expect(toldEnded()).toBe(0);
+  });
+
+  it('switches at the press when nothing would end with it', async () => {
+    await bootAtRest(<TwoTools />);
+    await pickCodex();
+    expect(screen.queryByTestId('acp-leave-question')).toBeNull();
+    await waitFor(() => expect(bridge.starts).toBe(2));
+    expect(ended()).toBe(1);
+  });

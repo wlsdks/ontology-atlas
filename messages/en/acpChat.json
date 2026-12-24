@@ -609,8 +609,10 @@
     "running": "A command this agent started is still running. If you leave this conversation, the command stops.",
     "perhaps": "Atlas cannot tell whether a command this agent started is still running. If you leave this conversation, such a command stops.",
     "stay": "Keep this chat",
+    "finished": "The agent has finished here, and no command it started is running. Leaving this conversation stops nothing.",
     "leave": "Stop and leave",
     "ended": "This agent closed, and a command it was running stopped with it. Ask again if you still need it.",
+    "leaveFinished": "Leave",
     "endedPerhaps": "This agent closed. If a command it started was still running, it stopped too. Ask again if you still need it."
   }
 }
