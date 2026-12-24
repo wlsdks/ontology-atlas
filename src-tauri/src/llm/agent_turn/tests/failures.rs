@@ -221,7 +221,10 @@ fn a_model_check_whose_end_could_not_be_recorded_is_not_called_unsent() {
     );
     let last = run.ends_with();
     assert_eq!(provider.connections(), 1, "only the check went out");
-    assert_eq!(last["code"], "answer-unrecorded");
+    // Both screens read a `failed` turn whose detail is a code the catalogue knows by that sentence.
+    assert_eq!(last["code"], "failed");
+    let detail = last["detail"].as_str().unwrap();
+    assert!(detail.starts_with("audit-end-failed: "), "{detail}");
 }
 
 /// The closing request after the folder budget leaves like any round: its line is on disk, names

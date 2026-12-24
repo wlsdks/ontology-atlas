@@ -93,10 +93,6 @@ fn transport_failure(failure: &Failure) -> SendFailure {
     }
 }
 
-fn unrecorded(why: &EndNotRecorded) -> SendFailure {
-    SendFailure::AnswerUnrecorded(why.why().to_string())
-}
-
 /// What a request refused before it was built means for the turn.
 fn refused(refusal: RequestRefusal) -> SendFailure {
     match refusal {
@@ -263,8 +259,8 @@ impl<'a> LoggedOutbound<'a> {
     }
 
     /// The model check of a local send, logged as a `verify` line like every request to a model
-    /// server. Only the model's name goes out. A check whose end could not be written has left, so it
-    /// is not told as blocked, though the question stays here.
+    /// server. Only the model's name goes out, so a check whose end could not be written is neither
+    /// blocked nor an answer to the question: it fails with the code of the end.
     fn check_model(&self, url: &str, body: &str) -> Result<(u16, String), SendFailure> {
         let line = llm_audit::reserve(self.vault, verify_draft(url, body), llm_audit::START_WAIT)
             .map_err(|_| SendFailure::AuditBlocked)?;
@@ -291,7 +287,7 @@ impl<'a> LoggedOutbound<'a> {
             } => Err(transport_failure(&failure)),
             Sent {
                 closed: Err(why), ..
-            } => Err(unrecorded(&why)),
+            } => Err(SendFailure::Failed(why.into())),
         }
     }
 
@@ -399,7 +395,7 @@ impl<'a> LoggedOutbound<'a> {
             Sent {
                 answer: Ok(_),
                 closed: Err(why),
-            } => Err(self.failed(unrecorded(&why))),
+            } => Err(self.failed(SendFailure::AnswerUnrecorded(why.why().to_string()))),
             // With no answer the request's own failure is what the person can act on.
             Sent {
                 answer: Err(failure),
