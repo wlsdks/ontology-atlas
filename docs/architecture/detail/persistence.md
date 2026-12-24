@@ -127,7 +127,8 @@ looked for in the list as it stands, and one on a newer Atlas's list is refused,
 cannot take it out, unless the person chose it in this launch. The removal reaches the list for a
 granted folder too, before anything is deleted; the grant itself lasts until Atlas quits. The undo
 store of a folder removed during a turn goes when that turn ends, however it ends; a crash during
-the turn leaves it.
+the turn leaves it. When the person chose the folder again before that end, that turn keeps its undo
+and the rest of the store goes.
 
 A later format of the undo scan moves the format of `open-turn.json` with it. An older build tells
 what a turn cut short changed from both, and would else compare that turn with its own older scan.

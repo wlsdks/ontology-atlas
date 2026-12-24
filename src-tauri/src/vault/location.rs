@@ -28,8 +28,14 @@ pub(crate) fn pick_vault_directory(dialog_title: String) -> Result<Option<String
     }
     // The native picker is a genuine user choice, so this is where a vault becomes a
     // granted root; the redirect into `<project>/atlas` stays inside it.
-    grants::grant_vault_root(&resolved);
+    choose(&resolved);
     Ok(Some(picked.to_string_lossy().to_string()))
+}
+
+/// The person chose `resolved`, a real path past the picker's refusals.
+pub(super) fn choose(resolved: &Path) {
+    grants::grant_vault_root(resolved);
+    crate::agent_undo::chosen_again(resolved);
 }
 
 #[tauri::command]

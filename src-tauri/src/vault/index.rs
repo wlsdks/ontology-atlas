@@ -1203,6 +1203,31 @@ mod tests {
     }
 
     #[test]
+    fn a_folder_taken_off_and_chosen_again_during_a_turn_keeps_that_turns_undo() {
+        let vault = temp_vault("forget-mid-turn");
+        let folder = crate::verbatim::canonicalize(&*vault).unwrap();
+        let named = folder.to_string_lossy().into_owned();
+        let records = crate::test_folder::TestFolder::plain("forget-mid-turn-records");
+        let stores = crate::agent_undo::test_store_folder(&records, &folder);
+        let undo = agent_undo::UndoStore::new(stores.parent().unwrap(), &folder);
+        let _launch = EnforcedScope::restoring(
+            &records.join("granted-vault-roots.json"),
+            &records.join("granted-source-roots.json"),
+        );
+        super::super::location::choose(&folder);
+
+        let turn = undo.begin_turn("talk", false).unwrap().turn_id;
+        assert_eq!(forget_folder(&named), Ok(()));
+        super::super::location::choose(&folder);
+        std::fs::write(folder.join("a.md"), "the agent's").unwrap();
+        undo.end_turn("talk", &turn, false).unwrap();
+
+        assert_eq!(undo.changes("talk").unwrap().groups.len(), 1);
+        assert_eq!(forget_folder(&named), Ok(()));
+        assert!(!stores.exists());
+    }
+
+    #[test]
     fn a_folder_whose_undo_copies_could_not_be_deleted_stays_on_the_list() {
         let gone = temp_vault("forget-undeleted");
         let folder = crate::verbatim::canonicalize(&*gone).unwrap();

@@ -144,6 +144,14 @@ impl ConversationRecord {
         });
     }
 
+    /// Drops what every other turn recorded. Answers whether anything is left.
+    pub(crate) fn keep_only(&mut self, turn: u32) -> bool {
+        self.groups.retain(|group| group.turn == turn);
+        self.not_seen.retain(|not_seen| not_seen.turn == turn);
+        self.cut_short = None;
+        !(self.groups.is_empty() && self.not_seen.is_empty())
+    }
+
     /// Every hash a group still refers to, so the store keeps its copy.
     pub(crate) fn hashes(&self) -> impl Iterator<Item = &str> {
         self.groups

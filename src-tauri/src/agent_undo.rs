@@ -46,6 +46,13 @@ pub(crate) fn forget(root: &Path) -> Result<(), String> {
     UndoStore::forget(stores, &root).map_err(|error| error.to_string())
 }
 
+/// The person chose a folder, perhaps one they took off the list during a turn still open.
+pub(crate) fn chosen_again(root: &Path) {
+    if let Ok(stores) = stores_root() {
+        UndoStore::chosen_again(stores, root);
+    }
+}
+
 /// The folder `root`'s store goes in, under `stores` unless another test set the place first.
 #[cfg(test)]
 pub(crate) fn test_store_folder(stores: &Path, root: &Path) -> PathBuf {
