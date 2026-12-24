@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { installDesktopRailRuntime, mountDesktopVault, readDesktopFile, removeDesktopFile, renameDesktopFile } from "../../desktop-rail-arrival-harness";
+import { installDesktopRailRuntime, mountDesktopVault, readDesktopFile, removeDesktopFile, renameDesktopFile, writeDesktopFile } from "../../desktop-rail-arrival-harness";
 import { HEALTHY_VAULT } from "../../fixtures/broken-vault";
 
 /** `capabilities/payment` of the folder has this uid too, as a copied file does. */
@@ -112,6 +112,19 @@ test("words over a document something else deleted stay, and are saved as a docu
   await expect(saveState(page)).toHaveText("Saved");
   expect(await readDesktopFile(page, "capabilities/refund.md")).toMatch(/A draft line nobody saved\.$/);
   expect(await readDesktopFile(page, "capabilities/payment.md")).toBe(HEALTHY_VAULT["capabilities/payment.md"]);
+});
+
+test("words over a document copied outside and then deleted never go into the copy", async ({ page }) => {
+  await openRefund(page);
+  await typeDraft(page);
+  await writeDesktopFile(page, "capabilities/refund-copy.md", REFUND);
+  await expect(page.getByTestId("docs-vault-tree").getByText("Refund")).toHaveCount(2);
+  await removeDesktopFile(page, "capabilities/refund.md");
+  await expect(page.getByTestId("editor-gone")).toBeVisible();
+  await editor(page).press("Meta+s");
+  await expect(saveState(page)).toHaveText("Saved");
+  expect(await readDesktopFile(page, "capabilities/refund-copy.md")).toBe(REFUND);
+  expect(await readDesktopFile(page, "capabilities/refund.md")).toMatch(/A draft line nobody saved\.$/);
 });
 
 test("words over a concept renamed outside go on in its file under the new name", async ({ page }) => {

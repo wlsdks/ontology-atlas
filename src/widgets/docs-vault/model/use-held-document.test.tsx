@@ -36,6 +36,14 @@ describe('a document whose file leaves its name', () => {
     expect(result.current).toMatchObject({ doc: null, isGone: false });
   });
 
+  it('is not looked for in a copy made while it was open', () => {
+    const { result, folderHolds } = openDocument();
+    holdEditorText(SCOPE, 'refund');
+    folderHolds('refund', docOf('refund'), docOf('copy'));
+    folderHolds('refund', docOf('copy'));
+    expect(result.current).toMatchObject({ doc: { slug: 'refund' }, isGone: true, movedTo: null });
+  });
+
   it('is not looked for in a copy that stood beside it, so its words never go into another file', () => {
     const { result, folderHolds } = openDocument(docOf('copy'));
     holdEditorText(SCOPE, 'refund');
