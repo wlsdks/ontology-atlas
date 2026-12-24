@@ -8,9 +8,9 @@ use ts_rs::{Config, TS};
 
 use super::next_step::NEXT_STEP_MAX_CHARS;
 use super::protocol::{
-    AgentTurnArgs, AgentTurnEvent, AgentTurnEventBody, AgentTurnGateArgs, AgentTurnRequest,
-    ApplyHeldArgs, ApplyHeldReply, CitedParagraph, Grounding, NoticeCode, ProviderName, ShownKind,
-    ToolArgs, ToolGate, ToolOutcome, ToolsCloseArgs, TurnErrorCode, WaitsBecause,
+    AgentTurnArgs, AgentTurnEvent, AgentTurnGateArgs, AgentTurnRequest, ApplyHeldArgs,
+    ApplyHeldReply, CitedParagraph, Grounding, NoticeCode, ProviderName, ShownKind, ToolArgs,
+    ToolGate, ToolOutcome, ToolsCloseArgs, TurnErrorCode, WaitsBecause,
 };
 use super::rounds::AGENT_ROUND_CAP;
 
@@ -23,11 +23,6 @@ fn declaration<T: TS>(config: &Config) -> String {
         T::docs().unwrap_or_default(),
         T::decl(config)
     )
-}
-
-/// A type only its neighbours in the file name.
-fn local_declaration<T: TS>(config: &Config) -> String {
-    format!("{}{}\n", T::docs().unwrap_or_default(), T::decl(config))
 }
 
 fn generated_bindings() -> String {
@@ -52,7 +47,6 @@ fn generated_bindings() -> String {
         declaration::<NoticeCode>(&config),
         declaration::<TurnErrorCode>(&config),
         declaration::<ToolArgs>(&config),
-        local_declaration::<AgentTurnEventBody>(&config),
         declaration::<AgentTurnEvent>(&config),
         format!(
             "/** Requests an ordinary turn may send, the closing one included. */\nexport const AGENT_ROUND_CAP = {AGENT_ROUND_CAP};\n"

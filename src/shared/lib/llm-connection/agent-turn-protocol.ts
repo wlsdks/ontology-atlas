@@ -97,27 +97,6 @@ export type TurnErrorCode = "network-failed" | "timed-out" | "rate-limited" | "r
  */
 export type ToolArgs = unknown;
 
-/**
- * One step of a turn, Rust to the panel, in order; the last is `done`, `cancelled` or `error`.
- */
-type AgentTurnEventBody = { "kind": "undoOpened", unavailable: string | null, } | { "kind": "sent", roundsUsed: number, sentChars: number, auditCount: number, } | { "kind": "text", paragraphs: Array<CitedParagraph>, grounding: Grounding,
-/**
- * Every slug read this turn so far.
- */
-sources: Array<string>, nextStep: string | null, } | { "kind": "toolCall", callId: string, name: string, args: ToolArgs, gate: ToolGate | null,
-/**
- * The tool takes `confirm`, so `confirm: false` answers with a preview.
- */
-previews: boolean, } | { "kind": "settingAsked", question: number, } | { "kind": "writeWaits", callId: string, because: WaitsBecause,
-/**
- * The vault files it touches; null when its arguments do not name them all.
- */
-files: Array<string> | null, } | { "kind": "toolResult", callId: string, name: string, args: ToolArgs, target: string, sentChars: number, outcome: ToolOutcome, summary: string, applied: boolean, } | { "kind": "writeHeld", heldId: string, callId: string, name: string, args: ToolArgs, shown: string, shownKind: ShownKind, } | { "kind": "notice", code: NoticeCode, round: number, cap: number, } | { "kind": "done" } | { "kind": "cancelled" } | { "kind": "error", code: TurnErrorCode,
-/**
- * The vendor's own sentence or the review's message, shown in brackets.
- */
-detail: string | null, };
-
 export type AgentTurnEvent = {
 /**
  * Counts from 1 within a turn.
