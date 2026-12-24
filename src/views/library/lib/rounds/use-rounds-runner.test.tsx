@@ -714,6 +714,29 @@ describe('the clock, the lock and the folder', () => {
     expect(lines().map((line) => [line.roundId, line.outcome, line.trigger])).toEqual([['check', 'held', 'catch-up']]);
   });
 
+  it('runs no recheck while the history cannot be read, and runs the due one once it can', async () => {
+    const recheck = at('r', { kind: 'recheck', nextDueAt: '2026-09-28T02:00:00.000Z' });
+    h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [recheck] }));
+    const readLines = ledger().read.bind(ledger());
+    let isReadable = false;
+    ledger().read = async () => {
+      if (!isReadable) throw new Error('rounds-ledger-unreadable');
+      return readLines();
+    };
+    allowHere(recheck);
+    const { result } = renderHook(() => useRoundsRunner(), { wrapper });
+    await flush();
+    await advance(62_100);
+    act(() => result.current.runNow('r'));
+    await flush();
+    expect(result.current.ledger).toEqual({ status: 'unread' });
+    expect(lines()).toEqual([]);
+    expect(result.current.rounds[0]!.nextDueAt).toBe(recheck.nextDueAt);
+    isReadable = true;
+    await advance(60_000);
+    expect(lines()).toMatchObject([{ roundId: 'r', kind: 'recheck' }]);
+  });
+
   it('records the run that saving starts apart from Run now, with the source that changed', async () => {
     h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [] }));
     const { result } = renderHook(() => useRoundsRunner(), { wrapper });
