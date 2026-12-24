@@ -176,6 +176,7 @@
   "askInCard": "在对话的许可卡片上允许或拒绝",
   "askNotWhole": "这里只能允许一条简短的普通命令。请在对话中回答这条命令。",
   "action": {
+    "answerInDocument": "在文档中回答",
     "conversation": "打开对话",
     "workshop": "在工作状态页面中查看",
     "document": "打开文档",

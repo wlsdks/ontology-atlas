@@ -916,12 +916,15 @@ describe('Answering a question', () => {
       cleanup();
     }
     const onConnect = vi.fn();
-    renderView(reads(asked), { answers: answersOf({ agent: null, draftOf: () => typed, onSend, onConnect }) });
+    const onOpenDocument = vi.fn();
+    renderView(reads(asked), { answers: answersOf({ agent: null, draftOf: () => typed, onSend, onConnect, onOpenDocument }) });
     expect(within(stage()).queryByTestId('for-you-record')).toBeNull();
     enter(field(), { metaKey: true });
     expect(onSend).not.toHaveBeenCalled();
     fireEvent.click(within(stage()).getByTestId('for-you-connect'));
     expect(onConnect).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(stage()).getByTestId('for-you-answer-in-document'));
+    expect(onOpenDocument, 'without an agent a person still answers in the file').toHaveBeenCalledTimes(1);
   });
 
   it('shows the change it will ask for, with both conditions, before anything is sent', () => {
