@@ -141,13 +141,17 @@ export const REVIEW_VIEWS = ["unverified"] as const;
 const reviewFields = {
   view: oneOf(REVIEW_VIEWS),
   line: anyText,
+  commit: anyText,
+  files: oneOf(["commit", "prs"]),
 };
 
 /**
  * The Review route's query: `view`, the tab an arrival opens on, and `line`, one Unverified item's
  * key (`<slug>:<line>`, a reservation's `<slug>:raised`) to select and scroll to on arrival (a For
  * you question row). The Unverified tab reads `line` once and drops it; a line the folder does not
- * hold is ignored and the arrival rule selects as before.
+ * hold is ignored and the arrival rule selects as before. `commit`, a full hash, opens that commit's
+ * original on Merged, and `files` the files step over it: those of the commit, or with `prs` those of
+ * every commit of the period. Each is a step Back leaves; a commit the period does not hold is dropped.
  */
 export type ReviewSearch = ScreenSearch<typeof reviewFields>;
 

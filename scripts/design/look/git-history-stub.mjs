@@ -106,7 +106,8 @@ function readHistory(root, prefix, files) {
       return paths.length > 0 ? [{ change, path: paths[0], paths }] : [];
     })];
   }));
-  return { changes, since, evidence: readEvidence(root, changes, since), subjects, head: git(root, ["rev-parse", "HEAD"]).trim(), branch: checkedOut(root) };
+  const uncommitted = git(root, ["diff", "--name-only", "HEAD", "--", ...documents.map((entry) => entry.repoPath)]).split("\n").filter(Boolean).map((name) => name.slice(prefix.length));
+  return { changes, uncommitted, since, evidence: readEvidence(root, changes, since), subjects, head: git(root, ["rev-parse", "HEAD"]).trim(), branch: checkedOut(root) };
 }
 
 const CODE_FILE = /\.(?:[cm]?[jt]sx?|rs|py|go|java|kt|swift|rb|cs|cpp|c|h)$/;
@@ -184,7 +185,7 @@ function answerFromHistory(history) {
         return { kind: "found", changes: asked };
       }
       case "git_uncommitted_paths":
-        return { changed: [], unchecked: [] };
+        return { changed: args.vaultPaths.filter((file) => history.uncommitted.includes(file)), unchecked: [] };
       case "git_source_briefing_patch":
         if (`${args.tip}:${args.path}` in history.evidence.patches) return { status: "measured", patch: history.evidence.patches[`${args.tip}:${args.path}`], truncated: false };
         return args.path in history.last.patches ? { status: "measured", patch: history.last.patches[args.path], truncated: false } : fallback(command, args);

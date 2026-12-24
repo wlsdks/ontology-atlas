@@ -345,6 +345,13 @@ Originals, in the header, holds the pull request, commit and file readers for
 the same period, unchanged; "Back to summary" returns to the digest and to the
 Originals control. The period controls (Day, Week, Month, Year, Custom dates,
 previous and next, the date dialog, today and Read again) stay on both views.
+
+A commit read whole and its files are steps in the address (`?commit=<hash>`, then `&files=commit`; a
+pull request's files `?files=prs`; `model/use-review-steps.ts`), so Back leaves the files, then the
+commit, and lands on the row it was opened from. The drawn ways back step over the same entries. Choosing
+a tab or another reader closes the steps. A commit the period on show does not hold is dropped from the
+address.
+
 Leaving Review and returning in the same app session restores the view left.
 
 Choose a project and a calendar period, move back or forward, or open the date
