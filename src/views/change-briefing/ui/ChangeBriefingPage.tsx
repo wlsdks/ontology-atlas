@@ -45,8 +45,11 @@ import { BriefingOverview } from './BriefingOverview';
 import { CommitInventory } from './CommitInventory';
 import { BriefingRepositoryStage } from './BriefingRepositoryStage';
 import { RecheckSection } from './recheck/RecheckSection';
+import { LastWorkSection } from './last-work/LastWorkSection';
 import { useRecheckTabLabel } from './recheck/recheck-copy';
 import { useRecheck } from '../model/use-recheck';
+import { useLastWork } from '../model/use-last-work';
+import { useOpeningTab } from '../model/use-opening-tab';
 import { useRecheckBoard } from '../model/use-recheck-board';
 import { ChangeDigest, EmptyDigest, type DigestSelection } from './digest/ChangeDigest';
 import { PublicPullInventory } from './PublicPullInventory';
@@ -121,6 +124,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const [coverageSeat, setCoverageSeat] = useState<HTMLDivElement | null>(null);
   const mainRef = useRef<HTMLElement>(null);
   const intent = useFocusIntent();
+  const olderRef = useRef<HTMLDivElement>(null);
   const modesRef = useRef<HTMLDivElement>(null);
   const mixedEntryRef = useRef<HTMLButtonElement>(null);
   const mixedHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -140,8 +144,9 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const recheckTab = useRecheckTabLabel(recheck, board.triage.total);
   /*
    * The page opens on To review (decision 11505f44); Merged is the evidence behind it, two tabs over.
-   * With nothing listed once the list is read, and no tab chosen, it opens on Merged instead. An
-   * address that names a tab (`?view=unverified`) opens on it and counts as the folder's choice.
+   * With no tab chosen and nothing to show there, neither a row nor a last work, it opens on Merged
+   * (`useOpeningTab`). An address that names a tab (`?view=unverified`) opens on it and counts as the
+   * folder's choice.
    */
   const [chosenTab, setTab] = useArrivalMemory<ReviewTab | null>(`${identity}:changes-tab`, null);
   const replaceSearch = useReplaceSearch<ReviewSearch>();
@@ -166,16 +171,17 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
     });
   }
   const listRead = !recheck.reading && !board.readingCauses;
-  const nothingListedNow = recheck.recheck.total === 0 && board.settled === 0;
-  /* While the list is read again on a return, the last reading decides, so the open tab does not flip. */
-  const [nothingListedLast, setNothingListedLast] = useArrivalMemory(`${identity}:changes-nothing-listed`, false);
-  useEffect(() => {
-    if (listRead) setNothingListedLast(nothingListedNow);
-  }, [listRead, nothingListedNow, setNothingListedLast]);
-  const tab = addressedTab ?? chosenTab ?? ((listRead ? nothingListedNow : nothingListedLast) ? 'merged' : 'recheck');
   const hasTabs = vault.handle !== null || vault.example;
+  const lastWork = useLastWork();
+  const opening = useOpeningTab(identity, hasTabs ? {
+    hasRows: recheck.recheck.total > 0 || board.settled > 0,
+    isListRead: listRead,
+    lastWork: lastWork.kind === 'found' || lastWork.kind === 'reading' ? lastWork.kind : 'none',
+  } : null);
+  const tab = addressedTab ?? chosenTab ?? opening;
   const showsRecheck = hasTabs && tab === 'recheck';
   const showsUnverified = hasTabs && tab === 'unverified';
+  const isOpening = hasTabs && tab === null;
   const mainScroll = useKeptScroll<HTMLElement>(`${identity}:review:${tab}:${mode}`, mainRef);
   /* Once opened for a folder, the Unverified tab stays mounted behind the others (`UnverifiedTab`). */
   const [unverifiedOpenedFor, setUnverifiedOpenedFor] = useState<string | null>(null);
@@ -498,7 +504,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
     refresh();
   }
   const tabs = hasTabs ? <nav data-testid="changes-tabs" className="flex self-stretch">
-    <TabBar placement="toolbar" idPrefix="changes" ariaLabel={t('tabs.label')} activeKey={tab} onSelect={key => chooseTab(key === 'merged' || key === 'unverified' ? key : 'recheck')}
+    <TabBar placement="toolbar" idPrefix="changes" ariaLabel={t('tabs.label')} activeKey={tab ?? ''} onSelect={key => chooseTab(key === 'merged' || key === 'unverified' ? key : 'recheck')} onReselect={() => { if (tab) chooseTab(tab); }}
       items={[
         { key: 'recheck', label: recheckTab, testId: 'changes-tab-recheck' },
         { key: 'unverified', label: unverified.count === null ? t('tabs.unverifiedUncounted') : t('tabs.unverified', { count: unverified.count }), testId: 'changes-tab-unverified' },
@@ -510,8 +516,18 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
     : null;
   /* The Unverified tab stands first in one fragment, so switching tabs never remounts it. */
   const withUnverified = (briefing: ReactNode) => <>{unverifiedTab}{showsUnverified ? null : briefing}</>;
-  const recheckPanel = <div role="tabpanel" id="changes-tabpanel-recheck" aria-labelledby="changes-tab-recheck" className={cn(PAGE_FRAME, 'flex flex-1 flex-col pt-0 md:pt-0')}>
-    <RecheckSection reading={recheck} board={board} onOpenFolder={vault.example ? null : () => void openFolder()} onSeeMerged={() => chooseTab('merged')} />
+  const seeOlder = () => {
+    olderRef.current?.scrollIntoView({ block: 'start' });
+    olderRef.current?.focus({ preventScroll: true });
+  };
+  const openingPanel = <div className={cn(PAGE_STAGE_FILL, 'relative')}>
+    <WaitStage mark="reading" delayed data-testid="changes-opening" className={PAGE_WAIT_LIFT} title={t('recheck.listReading')} />
+  </div>;
+  const recheckPanel = isOpening ? openingPanel : <div role="tabpanel" id="changes-tabpanel-recheck" aria-labelledby="changes-tab-recheck" className={cn(PAGE_FRAME, 'flex flex-1 flex-col pt-0 md:pt-0')}>
+    <LastWorkSection last={lastWork} board={board} saysCodeUnreached={recheck.unreached.length > 0} older={recheck.unread ? null : board.triage.total} onSeeOlder={seeOlder} />
+    <div ref={olderRef} tabIndex={-1} className="outline-none">
+      <RecheckSection reading={recheck} board={board} onOpenFolder={vault.example ? null : () => void openFolder()} onSeeMerged={() => chooseTab('merged')} />
+    </div>
   </div>;
   /* Merged's panel, named by its tab only when the page has tabs. */
   const mergedPanel = hasTabs ? { role: 'tabpanel', id: 'changes-tabpanel-merged', 'aria-labelledby': 'changes-tab-merged' } : {};
@@ -523,7 +539,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   /* The example is held in memory with no repository behind it: To recheck reads its documents, and the digest has no history to read. */
   if (vault.example) return withUnverified(<main ref={mainRef} id="main" data-briefing-surface data-briefing-example className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
     <PageHeaderBar frame="page" title={pageTitle} tabs={tabs} />
-    {showsRecheck ? recheckPanel : <div {...mergedPanel} className={`${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
+    {showsRecheck || isOpening ? recheckPanel : <div {...mergedPanel} className={`${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
       <section aria-labelledby="change-digest-title" className="space-y-3">
         <h2 id="change-digest-title" data-testid="change-digest-title" className="text-title font-[var(--font-weight-strong)]">{t('digestTitle')}</h2>
         <p data-testid="change-example-no-history" className="max-w-[72ch] text-body text-[color:var(--color-text-secondary)]">{t('recheck.exampleNoHistory')}</p>
@@ -532,7 +548,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   </main>);
   if (!root && !resolving) return withUnverified(<main ref={mainRef} id="main" data-briefing-surface className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
     <PageHeaderBar frame="page" title={pageTitle} tabs={tabs} actions={<IconButton label={git('briefingSettings')} data-testid="briefing-settings" onClick={() => setSettingsOpen(true)}><Settings2 size={16} aria-hidden /></IconButton>} />
-    {showsRecheck ? recheckPanel : <div {...mergedPanel} className={STAGE_FRAME}>
+    {showsRecheck || isOpening ? recheckPanel : <div {...mergedPanel} className={STAGE_FRAME}>
       <BriefingRepositoryStage vaultHandle={vault.handle ?? null} projectSlug={boundSlug || null} docs={docs} onConnected={refresh} untrackedProject={untrackedProject} startGit={startGit} onChoose={() => void chooseRepository()} />
     </div>}
     <BriefingSettings showFolderEntry={!vault.handle} open={settingsOpen} close={() => setSettingsOpen(false)} repository={repository} onCleared={() => setClearedAt(Date.now())} />
@@ -567,18 +583,18 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
       title={pageTitle}
       tabs={tabs}
       /* The repository continues the bar's breadcrumb, after the same quiet slash the folder's name ends in. */
-      meta={sourceMissing || showsRecheck ? undefined : <span className="flex items-baseline gap-2">
+      meta={sourceMissing || showsRecheck || isOpening ? undefined : <span className="flex items-baseline gap-2">
         {crumbRepository && <span aria-hidden className="text-body leading-body text-[color:var(--color-text-quaternary)]">/</span>}
         <Button variant="ghost" size="sm" aria-label={repositoryName ? `${repositoryName}, ${git('changeRepository')}` : undefined} onClick={() => void chooseRepository()}>{crumbRepository ?? git(repositoryName ? 'changeRepository' : 'chooseRepository')}</Button>
       </span>}
       actions={<>
-        {sourceMissing || showsRecheck ? null : <Button ref={originalsButtonRef} variant="ghost" size="sm" aria-pressed={view === 'originals'} data-testid="change-originals" onClick={view === 'originals' ? backToSummary : openOriginals}>{digestCopy('originals')}</Button>}
+        {sourceMissing || showsRecheck || isOpening ? null : <Button ref={originalsButtonRef} variant="ghost" size="sm" aria-pressed={view === 'originals'} data-testid="change-originals" onClick={view === 'originals' ? backToSummary : openOriginals}>{digestCopy('originals')}</Button>}
         <IconButton label={git('briefingSettings')} data-testid="briefing-settings" onClick={event => { event.currentTarget.focus({ preventScroll: true }); setSettingsOpen(true); }}><Settings2 size={16} aria-hidden /></IconButton>
       </>}
     />
     {/* The stage takes the page's one stage frame, as every other first-run stage does, so it fits a 720-high window. */}
-    {showsRecheck && recheckPanel}
-    <div {...mergedPanel} hidden={showsRecheck} className="flex flex-1 flex-col">
+    {(showsRecheck || isOpening) && recheckPanel}
+    <div {...mergedPanel} hidden={showsRecheck || isOpening} className="flex flex-1 flex-col">
     <div ref={digestRef} hidden={view !== 'digest'} className={sourceMissing ? STAGE_FRAME : `${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
       {view === 'digest' && !sourceMissing && <div className="space-y-3">
         <h2 data-testid="change-digest-title" className="text-title font-[var(--font-weight-strong)]">{t('digestTitle')}</h2>

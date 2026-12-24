@@ -164,7 +164,7 @@ fn relative_below(root: &Path, path: &Path) -> Option<String> {
         .join("/")))
 }
 
-fn has_source_extension(name: &str) -> bool {
+pub(crate) fn has_source_extension(name: &str) -> bool {
     extension_of(name).is_some_and(|extension| {
         SOURCE_EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str())
     })

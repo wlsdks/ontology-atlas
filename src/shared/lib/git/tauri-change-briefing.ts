@@ -26,7 +26,8 @@ export interface ChangeBriefing {
 }
 
 export interface ChangeBriefingPatch {
-  status: 'measured' | 'binary' | 'unavailable' | 'stale';
+  /** `withheld`: the file's name says it may hold a secret, so its lines are never shown. */
+  status: 'measured' | 'binary' | 'withheld' | 'unavailable' | 'stale';
   patch: string;
   truncated: boolean;
 }

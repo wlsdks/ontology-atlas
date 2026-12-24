@@ -1069,6 +1069,8 @@ export async function installDesktopRailRuntime(
           // The fake sends a folder's row parts at once, so a taken part paces nothing.
           case "open_vault_part_taken":
             return Promise.resolve(null);
+          case "last_work":
+            return Promise.resolve({ kind: "unread", why: "no-history" });
           case "git_probe":
             return slow({ installed: true, version: "git version 2.49.0", path: "/usr/bin/git" });
           case "git_status":

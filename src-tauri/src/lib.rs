@@ -117,6 +117,7 @@ fn register_operations<R: tauri::Runtime>(
     catalogue: &mut act_door::CatalogueBuilder,
 ) {
     work_status::operations::register(catalogue, &work_status::running::Running::of(app));
+    git::operations::register(catalogue, &git::reads::Reads);
     vault::operations::register(catalogue, &vault::reads::Reads);
 }
 
