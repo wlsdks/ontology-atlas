@@ -38,7 +38,7 @@ Cargo's own setting for this is not in the stable release.
 ## What it can miss, and when to go back
 
 Fifteen libraries, `tower` and those above it, are still compiled again; the cause is not found. A new
-test library in another crate can bring the difference back, and no check says so. A change that selects
+test library in another crate can bring the difference back, and a test now says so (`one-build-of-the-app.md`). A change that selects
 a crate without the app gains nothing. The macOS job selects crates the same way and is not measured.
 
 ## Where the idea came from
