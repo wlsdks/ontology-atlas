@@ -5,7 +5,7 @@ import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/r
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
 import { landingTabOf, type AgentsTab } from '../lib/agents-tab-state';
-import { projectConnectedByCommand } from './agent-paths';
+import { isConnectedByCommand } from './agent-paths';
 
 /**
  * The open folder's landing tab, fixed once its config files are read: a Connect pressed on the
@@ -27,7 +27,7 @@ function useLandingTab(vault: Pick<ReturnType<typeof useLocalVaultState>, 'agent
   if (fixed && fixed.handle === vault.handle) return fixed.tab;
   const last = readArrivalMemory<AgentsTab>(`${folder}:agents-tab`);
   if (!last && !vault.agentConfigStatus) return 'agents';
-  const tab = last ?? landingTabOf({ open, byCommand: projectConnectedByCommand(getTauriVaultRootPath(vault.handle!)) !== null, agentConfig: vault.agentConfigStatus });
+  const tab = last ?? landingTabOf({ open, byCommand: isConnectedByCommand(getTauriVaultRootPath(vault.handle!)), agentConfig: vault.agentConfigStatus });
   setFixed({ handle: vault.handle!, tab });
   return tab;
 }

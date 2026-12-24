@@ -33,7 +33,7 @@ export interface FolderAgentConfig {
  * one Connect there is what lets a coding agent read the map before it works; otherwise, and before
  * the folder's config files are read, on the chat agents. Only the two files Atlas writes and reads
  * back count as a connection (`.mcp.json`, `.codex/config.toml`). A folder connected by a command
- * (`projectConnectedByCommand`) says nothing Atlas can read back, so it opens on the chat agents.
+ * (`isConnectedByCommand`) says nothing Atlas can read back, so it opens on the chat agents.
  */
 export function landingTabOf(folder: { open: boolean; byCommand?: boolean; agentConfig: FolderAgentConfig | null }): AgentsTab {
   if (!folder.open || folder.byCommand || !folder.agentConfig) return 'agents';

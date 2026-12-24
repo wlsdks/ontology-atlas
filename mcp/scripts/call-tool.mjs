@@ -69,9 +69,9 @@ export function callMcpTool(vaultRoot, toolName, args = {}, options = {}) {
     else if (!process.env.OATLAS_REPO_ROOT) delete env.OATLAS_REPO_ROOT;
     const serverProcess = spawn(process.execPath, [entry], {
       env,
-      // The server's own last fallback is `process.cwd()` too. Setting the child's
-      // cwd to the vault makes even that fallback point at the vault — inheriting
-      // the parent's cwd would let the guess removed above back in by another door.
+      // The server also looks for a repository around the folder it starts in, and that
+      // folder counts as the code only inside the vault. Started in the vault it finds the
+      // vault's own; the parent's cwd would let the guess removed above back in by another door.
       cwd: vaultRoot,
       stdio: ['pipe', 'pipe', 'pipe'],
     });
