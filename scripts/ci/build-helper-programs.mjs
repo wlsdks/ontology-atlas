@@ -41,6 +41,46 @@ export const builtMcpProgram = (root) => cargoProgramPath(root, hostProgramTripl
  */
 export const goldensProgram = (root) => path.join(root, MCP_BINARY_OUTPUT_DIR, 'ontology-atlas-mcp-goldens');
 
+/**
+ * What the MCP program gets here from `site-data` and does not ship with, `library/feature`: each only
+ * adds a function or a trait. Another one may change an answer, so it is looked at before it joins.
+ */
+const ADDED_BY_SITE_DATA = Object.freeze(['hashbrown/default-hasher', 'icu_properties/compiled_data', 'rustix/default', 'serde/rc', 'serde_core/rc']);
+
+/** Each library of a `cargo tree`, `name version`, with the features it is built with. */
+function featuresOf(tree) {
+  const libraries = new Map();
+  for (const [, name, version, features] of tree.matchAll(/^(\S+) (v\S+)[^[\n]* \[(.*?)\]/gm)) {
+    const held = libraries.get(`${name} ${version}`) ?? new Set();
+    for (const feature of features.split(',').filter(Boolean)) held.add(feature);
+    libraries.set(`${name} ${version}`, held);
+  }
+  return libraries;
+}
+
+/** The features the MCP program's libraries have in `together` and not in `alone`, and no one has looked at. */
+export function unknownFeatures(alone, together) {
+  const joined = featuresOf(together);
+  return [...featuresOf(alone)].flatMap(([library, features]) =>
+    [...(joined.get(library) ?? [])].filter((feature) => !features.has(feature)).map((feature) => `${library.split(' ')[0]}/${feature}`))
+    .filter((feature) => !ADDED_BY_SITE_DATA.includes(feature));
+}
+
+/** Throws when `site-data` gives the MCP program a library feature that may make it answer as the shipped one does not. */
+function refuseOtherFeatures(root) {
+  const tree = (...packages) => {
+    const args = ['tree', '--locked', '-e', 'normal,build', '--prefix', 'none', '-f', '{p} [{f}]', ...packages.flatMap((name) => ['-p', name])];
+    const { error, status, stdout } = spawnSync('cargo', [...args, '--manifest-path', path.join('src-tauri', 'Cargo.toml')], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] });
+    if (error || status !== 0) throw new Error(error ? `cargo could not start: ${error.message}` : `cargo tree failed with exit ${status}`);
+    if (!stdout.includes('serde v')) throw new Error('cargo tree named no library');
+    return stdout;
+  };
+  const unknown = unknownFeatures(tree(CARGO_PACKAGE), tree(CARGO_PACKAGE, LAYOUT_PACKAGE));
+  if (unknown.length > 0) {
+    throw new Error(`built beside ${LAYOUT_PACKAGE}, the MCP program gets ${unknown.join(', ')}, which it does not ship with, so tests would judge another program: give ${CARGO_PACKAGE} the feature too, or list it in ADDED_BY_SITE_DATA when it changes no answer`);
+  }
+}
+
 const dependencyList = (program) => `${program.replace(/\.exe$/, '')}.d`;
 
 /** The Cargo calls for the programs asked for, in order, each with what is done once it ends. */
@@ -48,8 +88,8 @@ export function helperBuilds({ mcp = false, layout = false }) {
   const select = ['build', '--profile', PROFILE, '--locked', '-p', CARGO_PACKAGE, '-p', LAYOUT_PACKAGE];
   const mcpBin = ['--bin', path.parse(builtMcpProgram('')).name];
   const layoutBin = layout ? ['--bin', LAYOUT_PACKAGE] : [];
-  // Built beside `site-data`, the MCP program gets library features only `site-data` asks for. It ships
-  // built alone, so code that needs one of those must fail here: a check alone, which makes no machine code.
+  // The MCP program ships built alone, so code that needs a library feature only `site-data` asks for
+  // must fail here: a check alone, which makes no machine code.
   const alone = { args: ['check', '--profile', PROFILE, '--locked', '-p', CARGO_PACKAGE], then: null };
   // The MCP program last: its dependency list stays where Cargo wrote it.
   if (mcp) return [alone, { args: [...select, '--features', GOLDENS_FEATURE, ...mcpBin, ...layoutBin], then: 'goldens' }, { args: [...select, ...mcpBin], then: 'mcp' }];
@@ -76,6 +116,7 @@ function main(argv) {
   const builds = helperBuilds({ mcp: argv.includes('--mcp'), layout: argv.includes('--layout') });
   if (builds.length === 0 || argv.some((arg) => !['--mcp', '--layout'].includes(arg))) throw new Error('usage: build-helper-programs.mjs [--mcp] [--layout]');
   const root = process.cwd();
+  if (argv.includes('--mcp')) refuseOtherFeatures(root);
   for (const { args, then } of builds) {
     console.log(`▸ cargo ${args.join(' ')}`);
     const { error, status } = spawnSync('cargo', [...args, '--manifest-path', path.join('src-tauri', 'Cargo.toml')], { cwd: root, stdio: 'inherit' });

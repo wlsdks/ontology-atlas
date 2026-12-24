@@ -51,6 +51,10 @@ One library test ran out of time once with the new program, then passed six time
 is unknown. Go back if such tests run out of time on GitHub. A fault only strong optimisation causes
 shows at release.
 
+Built beside `site-data`, the MCP program gets library features only `site-data` asks for, so tests could
+judge a program that answers unlike the one we ship. The build stops at such a feature until a person has
+looked at it and listed it. Five are listed today, and each only adds functions.
+
 ## Where the idea came from
 
 Cargo's [features](https://doc.rust-lang.org/cargo/reference/features.html) and
