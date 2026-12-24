@@ -398,7 +398,8 @@ While a `Checks` or `Rust Checks` run of a push to `main` is red, it merges noth
 and names the run and the failed job; it asks once more right before the merge.
 `--repairs-main` merges the repair. The red is lifted by its own green rerun, or
 by a green run of a push made after its first attempt ended: one made earlier
-may have checked only its own difference. A run cut off by a time limit is red,
+may have checked only its own difference. A later push of `Checks` that waited lifts it too, when
+its plan started after the red ended. A run cut off by a time limit is red,
 and so is one being rerun. One that only lacked a machine, or that a person
 cancelled before a job failed, does not count, and one that cannot be read is a
 warning. A red whole run (Windows, macOS, the app on Linux) holds nothing: the

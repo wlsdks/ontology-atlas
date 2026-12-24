@@ -52,7 +52,11 @@ export function judgeWorkflowRuns({ runs, workflow, jobsOf }) {
         message: `${workflow.label} on this commit is still ${running.status}${running.url ? ` (${running.url})` : ""}.`,
       };
     }
-    return { ok: false, state: "absent", run: null, message: `no finished ${workflow.label} run exists on this commit.` };
+    // GitHub keeps one waiting push run: a newer push ends the one that waited before it started a job.
+    const replaced = runs.filter((run) => workflow.events.has(run?.event) && run.conclusion === "cancelled")
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0] ?? null;
+    const why = replaced ? `the ${workflow.label} run on this commit was cancelled before it gave a verdict (${replaced.url ?? replaced.databaseId})` : `no finished ${workflow.label} run exists on this commit`;
+    return { ok: false, state: "absent", run: replaced, message: `${why}.` };
   }
   const where = finished.url ? ` (${finished.url})` : "";
   if (finished.conclusion !== "success") {
@@ -68,13 +72,15 @@ export function judgeWorkflowRuns({ runs, workflow, jobsOf }) {
 
 /**
  * The command that can turn a refused verdict green. A red run is rerun in place, which keeps the event
- * that made it count; a manual run is offered only where the gate counts one.
+ * that made it count, and so is one a newer push replaced while it waited; a manual run is offered only
+ * where the gate counts one.
  *
  * @param {{ workflow: { file: string, events: Set<string> }, verdict: { state: string, run: { databaseId?: number, url?: string } | null }, repo: string, ref: string }} input
  */
 export function nextStepFor({ workflow, verdict, repo, ref }) {
   const step = rerunOrWaitStep({ verdict, repo });
   if (step) return step;
+  if (verdict.run?.databaseId) return `Rerun it with: gh run rerun ${verdict.run.databaseId} --repo ${repo}`;
   if (workflow.events.has("workflow_dispatch")) {
     return `Start a run with: gh workflow run ${workflow.file} --repo ${repo} --ref ${ref}`;
   }
