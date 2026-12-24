@@ -362,6 +362,74 @@ mod executing_config {
         );
     }
 
+    /// A person's commit runs their hooks and their signing program. One Atlas makes by itself
+    /// runs none that the repository names, and could reach no remote for one.
+    #[test]
+    fn a_commit_atlas_makes_itself_starts_no_hook_and_no_signer_of_the_repository() {
+        const HOOKS: [&str; 6] = [
+            "commit-msg",
+            "post-commit",
+            "post-index-change",
+            "pre-commit",
+            "prepare-commit-msg",
+            "reference-transaction",
+        ];
+        let base = TempDir::new("own-commit");
+        let repo = new_repository(&base, "repo");
+        commit_note(&repo);
+        let ran = base.join("RAN");
+        let plant = |path: &Path, name: &str, then: &str| {
+            let body = format!("#!/bin/sh\necho {name} >> {}\n{then}\n", ran.display());
+            std::fs::write(path, body).expect("program");
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        };
+        for hook in HOOKS {
+            plant(&repo.join(".git/hooks").join(hook), hook, "");
+        }
+        let signer = base.join("sign");
+        plant(
+            &signer,
+            "sign",
+            "cat > /dev/null\nprintf '\\n[GNUPG:] SIG_CREATED \\n' >&2\necho signature",
+        );
+        for (key, value) in [
+            ("gpg.program", signer.to_str().expect("utf8")),
+            ("commit.gpgsign", "true"),
+            // Read since Git 2.54, whatever `core.hooksPath` says.
+            (
+                "hook.named.command",
+                &format!("echo named >> {}", ran.display()),
+            ),
+            ("hook.named.event", "post-commit"),
+        ] {
+            plain_git(&repo, &["config", key, value]);
+        }
+        let started = || {
+            let lines = std::fs::read_to_string(&ran).unwrap_or_default();
+            let names = lines.lines().map(str::to_string);
+            names.collect::<std::collections::BTreeSet<_>>()
+        };
+        // What the message says is nobody's setting.
+        let commit = ["commit", "--allow-empty", "-qm", "core.hooksPath=/dev/null"];
+        let own = hardened_git::as_own_run(&commit);
+
+        let made = hardened(&repo, &own);
+        assert!(made.success(), "{}", made.stderr_text());
+        assert_eq!(started(), std::collections::BTreeSet::new());
+        let command =
+            hardened_git::hardened_command(&repo, &own, false, Some(isolated_environment()))
+                .expect("command");
+        let no_transport = ("GIT_ALLOW_PROTOCOL".as_ref(), Some("".as_ref()));
+        assert!(command.get_envs().any(|setting| setting == no_transport));
+
+        let made = hardened(&repo, &commit);
+        assert!(made.success(), "{}", made.stderr_text());
+        let mut started = started();
+        started.remove("named");
+        let all = HOOKS.iter().chain(&["sign"]).map(ToString::to_string);
+        assert_eq!(started, all.collect());
+    }
+
     fn hidden_filter_scenario(scope: &str) {
         let base = TempDir::new(scope);
         let repo = new_repository(&base, "repo");
