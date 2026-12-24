@@ -10,7 +10,6 @@
  * for up to `--wait-minutes`; a red, absent or partial-only history refuses and prints the command
  * that starts a full run on the release tag. No flag skips it.
  */
-import { pathToFileURL } from "node:url";
 
 import {
   failUnder,
@@ -94,6 +93,6 @@ async function main() {
   );
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (import.meta.main) {
   await main();
 }

@@ -56,7 +56,7 @@ ${TEMPLATE.split('\n').map((line) => `[changelog]   ${line}`).join('\n')}
   return 1;
 }
 
-if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.main) {
   process.exitCode = runChangelogCheck(process.argv.slice(2));
 }
 import { readFileSync } from 'node:fs';

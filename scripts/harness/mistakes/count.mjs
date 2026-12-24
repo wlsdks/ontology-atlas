@@ -1,7 +1,5 @@
 #!/usr/bin/env node
 import { writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { classify, unlabelledFixes } from './classify.mjs';
 import { CLASSES, LABELS, REPO, formatLabels, isMistake, isSerious, mistakesIn, pastMistakes, readLabels, tally } from './history.mjs';
@@ -75,4 +73,4 @@ export async function main({ argv = process.argv.slice(2), stdout = process.stdo
   return 0;
 }
 
-if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) process.exitCode = await main();
+if (import.meta.main) process.exitCode = await main();

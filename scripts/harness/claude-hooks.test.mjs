@@ -986,6 +986,24 @@ describe('commit-msg language gate', () => {
     assert.equal(code.trim().split('\n').at(-1), 'exec node "$(dirname "$0")/commit-msg-language.mjs" "$msg_file"');
   });
 
+  it('refuses to run on a Node that does not say which file was started', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'old-node-'));
+    try {
+      await writeFile(join(directory, 'node'), '#!/bin/sh\n[ "$1" = -v ] && echo v24.1.0\nexit 1\n', { mode: 0o755 });
+      const message = join(directory, 'COMMIT_EDITMSG');
+      await writeFile(message, 'fix: restore the alpha token\n');
+      for (const hook of ['commit-msg', 'pre-commit', 'pre-push']) {
+        const code = await readFile(`.githooks/${hook}`, 'utf8');
+        const check = code.slice(code.indexOf('if ! node --input-type=module'));
+        const { status, stderr } = spawnSync('sh', ['-c', check, hook, message], { encoding: 'utf8', env: { PATH: `${directory}:/usr/bin:/bin` } });
+        assert.equal(status, 1, hook);
+        assert.match(stderr, /needs Node 24\.2 or newer on PATH; found v24\.1\.0/, hook);
+      }
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   it('accepts an English subject and body', async () => {
     const { status } = await runGitHook('fix: restore the alpha token\n\nThe ramp move dropped it.\n');
     assert.equal(status, 0);
@@ -1224,7 +1242,9 @@ describe('fast-sensor lane', () => {
     try {
       // The real ESLint, with one rule at the level that alone would exit 0.
       await symlink(join(process.cwd(), 'node_modules'), join(directory, 'node_modules'));
-      await writeFile(join(directory, 'package.json'), '{ "name": "sensor-fixture", "type": "module" }\n');
+      // This repository's pnpm: a newer default one installs first, and empties the linked `node_modules`.
+      const { packageManager } = JSON.parse(await readFile('package.json', 'utf8'));
+      await writeFile(join(directory, 'package.json'), JSON.stringify({ name: 'sensor-fixture', type: 'module', packageManager }));
       await writeFile(join(directory, 'eslint.config.mjs'), 'export default [{ rules: { "no-var": "warn" } }];\n');
       const source = join(directory, 'scripts', 'example.mjs');
       await writeFile(source, 'export var planted = 1;\n');

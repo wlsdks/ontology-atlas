@@ -148,7 +148,7 @@ async function main() {
   return 1;
 }
 
-if (process.argv[1] && process.argv[1].endsWith('run-with-retry.mjs')) {
+if (import.meta.main) {
   main()
     .then((code) => {
       process.exitCode = code;

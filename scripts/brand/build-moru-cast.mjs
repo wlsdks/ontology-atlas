@@ -11,7 +11,6 @@
  */
 import { createRequire } from 'node:module';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
 import { exportedPose, workGridPoses } from './build-moru-sprites.mjs';
 import { previewPath } from './moru-cast/lib.mjs';
 
@@ -194,4 +193,4 @@ export async function buildCast() {
   console.log(`[moru] cast: ${Object.keys(CAST).length} characters × ${Object.keys(CAST_ROWS).length} rows, ${bytes} bytes`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await buildCast();
+if (import.meta.main) await buildCast();

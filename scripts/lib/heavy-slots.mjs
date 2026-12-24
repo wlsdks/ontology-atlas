@@ -342,6 +342,6 @@ async function main(argv) {
   return runHeavy({ command, name });
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === SELF) {
+if (import.meta.main) {
   process.exitCode = await main(process.argv.slice(2));
 }

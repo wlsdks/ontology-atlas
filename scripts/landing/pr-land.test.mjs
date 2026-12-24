@@ -601,6 +601,18 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     assert.ok(world.out.some((line) => /PR #26 merged on the fast path/.test(line)));
   });
 
+  it('clears the branch it landed, directly or through a train, and none that is still open', () => {
+    const cleared = (extra, options = {}) => {
+      const world = fakeWorld({ prs: [component(28, extra)], ...options });
+      land(world, ['28', ...(options.argv ?? [])]);
+      return called(world, 'clearLanded').map(([, branch]) => branch);
+    };
+    assert.deepEqual(cleared({}), [component(28).headRefName]);
+    assert.deepEqual(cleared({}, { mainMoves: () => ['src/change-28.ts'] }), [component(28).headRefName]);
+    assert.deepEqual(cleared({ state: 'MERGED' }), [component(28).headRefName]);
+    assert.deepEqual(cleared({}, { mainMoves: () => ['src/change-28.ts'], argv: ['--no-wait'] }), []);
+  });
+
   it('waits for the run already going on a ready pull request without asking for another', () => {
     const running = REQUIRED_CONTEXTS.map((name) => ({ name, status: 'IN_PROGRESS', conclusion: '', startedAt: '2026-09-26T10:01:00Z' }));
     const world = fakeWorld({ prs: [component(27, { isDraft: false, statusCheckRollup: running, ownCiPolls: 0 })] });

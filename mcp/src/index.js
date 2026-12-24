@@ -202,5 +202,8 @@ function launch(checkout) {
 }
 
 const self = fileURLToPath(import.meta.url);
+// Not `import.meta.main`: a person's Node may be older than 24.2, where it is undefined and the server
+// would end without a word.
+// eslint-disable-next-line no-restricted-syntax -- this file refuses to be silent on an older Node
 const entry = process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : null;
 if (entry === realpathSync(self)) launch(path.resolve(path.dirname(self), '..', '..'));

@@ -13,7 +13,6 @@
 import { readFile, writeFile, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { assertOutputsCurrent, assertStorefrontOutputsCurrent } from './generator/freshness-check.mjs';
 import {
   DOCS_DIR,
@@ -202,7 +201,7 @@ async function main() {
   await buildStorefrontSample({ check: args.check });
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   main().catch((error) => {
     console.error('[docs-vault] build failed:', error);
     process.exit(1);

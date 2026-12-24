@@ -1,7 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import { suggestFocusedChecks } from '../ci/focused-check-suggestions.mjs';
 import { importClosure } from '../import-graph/test-reach.mjs';
@@ -75,7 +74,7 @@ function main(argv) {
   if (plan.asksProgram) writeFileSync(join(output, 'asks-program'), '');
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   try { main(process.argv.slice(2)); }
   catch (error) { process.stderr.write(`[pre-push] ${error.message}\n`); process.exitCode = 1; }
 }
