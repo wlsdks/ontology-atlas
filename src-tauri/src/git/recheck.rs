@@ -225,12 +225,12 @@ fn remote_default_branch(repo_root: &Path) -> Result<Option<String>, String> {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecheckDiffRequest {
-    commit: String,
-    path: String,
+    pub(crate) commit: String,
+    pub(crate) path: String,
     /// The names the file had before commits moved it to `path`.
-    earlier_names: Vec<String>,
+    pub(crate) earlier_names: Vec<String>,
     /// The connected code folder the file is in; `null` for the repository around the vault.
-    source: Option<String>,
+    pub(crate) source: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
