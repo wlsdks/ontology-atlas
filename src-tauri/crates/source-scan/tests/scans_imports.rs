@@ -130,6 +130,43 @@ fn the_coverage_says_how_many_source_files_were_not_read_for_the_name_they_carry
 }
 
 #[test]
+fn a_scan_that_stops_at_its_file_limit_counts_the_files_it_did_not_read() {
+    let scratch = Scratch::new("file-limit");
+    let root = scratch.path();
+    write(root, "go.mod", "module example.com/app\n");
+    write(root, "main.go", "package main\n");
+    for name in ["a", "b", "c", "d"] {
+        write(root, &format!("src/{name}.ts"), "import './shared';\n");
+    }
+    write(root, "src/shared.ts", "export const shared = 1;\n");
+    let unread = |scan: &ImportScan| {
+        let mut said = scan.coverage.limitations.iter();
+        said.find(|line| line.contains("stopped at maxFiles"))
+            .cloned()
+    };
+
+    let cut = scan(
+        root,
+        &ImportScanOptions {
+            max_files: Some(2),
+            ..ImportScanOptions::default()
+        },
+    );
+    assert_eq!((cut.files_scanned, cut.edges.len()), (2, 2));
+    let said = unread(&cut).expect("a cut scan says so");
+    assert!(
+        said.starts_with("4 more source files were not read"),
+        "{said}"
+    );
+    let limited = cut.package_import_evidence.map(|go| go.file_scan_limited);
+    assert_eq!(limited, Some(true));
+
+    let whole = scan(root, &ImportScanOptions::default());
+    assert_eq!((whole.files_scanned, whole.edges.len()), (6, 4));
+    assert_eq!(unread(&whole), None);
+}
+
+#[test]
 fn a_repository_of_every_language_gives_edges_modules_and_go_package_evidence() {
     let scratch = Scratch::new("languages");
     let root = scratch.path();

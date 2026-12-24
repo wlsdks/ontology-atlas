@@ -1,8 +1,9 @@
 //! Which files of a repository an import scan reads, and in what order.
 //!
 //! The walk lists a folder's names in UTF-16 order (the order the JavaScript server listed them
-//! in), skips hidden names, links and the names in the ignore set, and stops at `max_files`, so
-//! a monorepo cannot make a scan unbounded and a cap always keeps the same files.
+//! in), skips hidden names, links and the names in the ignore set, and takes at most `max_files`,
+//! so a monorepo cannot make a scan unbounded and a cap always keeps the same files. A scan counts
+//! the ones past its cap: a cut answer never reads as a whole one.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -224,9 +225,8 @@ fn push_listing(
 }
 
 /// The files below `directory` whose extension passes `wanted`, in name order with a folder's
-/// files where its name falls, at most `max_files` in `found` altogether. Hidden names and the
-/// ignored ones are skipped. Returns the files of a wanted extension that were left unread
-/// because their name is a credential's.
+/// files where its name falls, at most `max_files` in `found` altogether: the walk ends there.
+/// Hidden names and the ignored ones are skipped.
 pub fn list_source_files(
     files: &dyn SourceFiles,
     directory: &Path,
@@ -234,7 +234,7 @@ pub fn list_source_files(
     max_files: usize,
     wanted: &dyn Fn(&str) -> bool,
     found: &mut Vec<PathBuf>,
-) -> Vec<PathBuf> {
+) {
     let admit = |entry: &Entry<'_>| {
         !ignore.has(entry.name)
             && !entry.name.starts_with('.')
@@ -243,7 +243,7 @@ pub fn list_source_files(
                 _ => true,
             }
     };
-    let report = walk_sorted(
+    walk_sorted(
         files,
         directory,
         WalkLimits::UNBOUNDED_NAMES,
@@ -261,9 +261,54 @@ pub fn list_source_files(
             Flow::Continue
         },
     );
-    report
+}
+
+/// The source files a scan came across and did not read.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LeftUnread {
+    /// Named like a credential.
+    pub credential_named: usize,
+    /// Past the most files the scan may read.
+    pub past_limit: usize,
+}
+
+/// The files below `directory` the import scan reads, as [`list_source_files`] orders them, at most
+/// `max_files` in `found` altogether. The walk goes on past that many, to count in `left` what the
+/// scan does not read: a name costs a listing, never a read.
+pub fn list_scanned_files(
+    files: &dyn SourceFiles,
+    directory: &Path,
+    ignore: &IgnoredNames,
+    max_files: usize,
+    found: &mut Vec<PathBuf>,
+    left: &mut LeftUnread,
+) {
+    let admit = |entry: &Entry<'_>| !ignore.has(entry.name) && !entry.name.starts_with('.');
+    let report = walk_sorted(
+        files,
+        directory,
+        WalkLimits::UNBOUNDED_NAMES,
+        &admit,
+        &mut |entry| {
+            if entry.kind != EntryKind::File {
+                return Flow::Continue;
+            }
+            match extension_of(entry.name) {
+                Some(extension) if is_scanned_extension(extension) => {
+                    if found.len() < max_files {
+                        found.push(entry.path.to_path_buf());
+                    } else {
+                        left.past_limit += 1;
+                    }
+                }
+                _ => {}
+            }
+            Flow::Continue
+        },
+    );
+    left.credential_named += report
         .credential_named_files
-        .into_iter()
-        .filter(|file| extension_of_file(file).is_some_and(wanted))
-        .collect()
+        .iter()
+        .filter(|file| extension_of_file(file).is_some_and(is_scanned_extension))
+        .count();
 }

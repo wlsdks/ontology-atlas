@@ -3,6 +3,8 @@
 
 use serde::Serialize;
 
+use crate::source_walk::LeftUnread;
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportCoverage {
@@ -13,6 +15,9 @@ pub struct ImportCoverage {
     pub all_detected_languages_supported: bool,
     pub zero_edges_meaning: &'static str,
     pub limitations: Vec<String>,
+    /// What the sentences above say in words, for the code that reads a scan.
+    #[serde(skip)]
+    pub left_unread: LeftUnread,
 }
 
 /// The extensions the scan reads, in the order of their names.
@@ -33,10 +38,22 @@ fn credential_named_sentence(count: usize) -> String {
     )
 }
 
+/// A scan that stopped at its limit has not seen what the rest of the files import.
+fn past_limit_sentence(count: usize) -> String {
+    let (files, were) = if count == 1 {
+        ("source file", "was")
+    } else {
+        ("source files", "were")
+    };
+    format!(
+        "{count} more {files} {were} not read: the scan stopped at maxFiles. Every edge and importer count here is a lower bound."
+    )
+}
+
 impl ImportCoverage {
-    /// `credential_named_files` is how many source files the scan left unopened because their
-    /// name is a credential's; a scan that left none says nothing of it.
-    pub fn new(autotools_c: bool, jvm_files_scanned: bool, credential_named_files: usize) -> Self {
+    /// `left_unread` is what the scan came across and did not read; it says nothing of a kind it
+    /// left none of.
+    pub fn new(autotools_c: bool, jvm_files_scanned: bool, left_unread: LeftUnread) -> Self {
         let mut limitations: Vec<String> = Vec::new();
         if autotools_c {
             limitations.push(
@@ -51,8 +68,11 @@ impl ImportCoverage {
         limitations.push(
             "Rust evidence covers deterministic use paths, file-backed mod declarations, and exact literal path/include forms; macro expansion, cfg evaluation, and symbol resolution are not inferred.".to_string(),
         );
-        if credential_named_files > 0 {
-            limitations.push(credential_named_sentence(credential_named_files));
+        if left_unread.credential_named > 0 {
+            limitations.push(credential_named_sentence(left_unread.credential_named));
+        }
+        if left_unread.past_limit > 0 {
+            limitations.push(past_limit_sentence(left_unread.past_limit));
         }
         limitations.push(
             "Observed edges are bounded static source evidence, not runtime execution or semantic depends_on approval.".to_string(),
@@ -65,7 +85,14 @@ impl ImportCoverage {
             all_detected_languages_supported: !autotools_c,
             zero_edges_meaning: "no_supported_static_import_edges_observed",
             limitations,
+            left_unread,
         }
+    }
+
+    /// Whether the scan read every source file it came across, in every language it met: without it
+    /// a count is a lower bound, and an import that was not seen may be there.
+    pub fn is_whole(&self) -> bool {
+        self.all_detected_languages_supported && self.left_unread.past_limit == 0
     }
 }
 
@@ -73,16 +100,24 @@ impl ImportCoverage {
 mod tests {
     use super::*;
 
+    fn with_credential_named(credential_named: usize) -> ImportCoverage {
+        let left = LeftUnread {
+            credential_named,
+            ..LeftUnread::default()
+        };
+        ImportCoverage::new(false, false, left)
+    }
+
     #[test]
     fn the_sentence_about_unread_credential_files_appears_only_when_there_were_some() {
-        let none = ImportCoverage::new(false, false, 0);
+        let none = with_credential_named(0);
         assert!(
             none.limitations
                 .iter()
                 .all(|line| !line.contains("credential"))
         );
-        let one = ImportCoverage::new(false, false, 1);
-        let many = ImportCoverage::new(false, false, 3);
+        let one = with_credential_named(1);
+        let many = with_credential_named(3);
         assert!(
             one.limitations
                 .iter()

@@ -309,7 +309,7 @@ pub fn evaluate_architecture_conformance(
         .filter(|role| role.matched_files.is_empty())
         .map(|role| role.id.clone())
         .collect();
-    let coverage_incomplete = !scan.coverage.all_detected_languages_supported;
+    let coverage_incomplete = !scan.coverage.is_whole();
     let has_unknown = coverage_incomplete
         || unmapped > 0
         || unruled > 0
@@ -569,7 +569,11 @@ mod tests {
     }
 
     fn scan(edges: &[(&str, &str, ImportUsage)], languages_all_supported: bool) -> ImportScan {
-        let mut coverage = ImportCoverage::new(!languages_all_supported, false, 0);
+        let mut coverage = ImportCoverage::new(
+            !languages_all_supported,
+            false,
+            crate::source_walk::LeftUnread::default(),
+        );
         coverage.all_detected_languages_supported = languages_all_supported;
         ImportScan {
             root_path: "/repo".to_string(),

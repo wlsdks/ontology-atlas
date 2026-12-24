@@ -27,7 +27,7 @@ use crate::python_resolution::{PythonResolver, discover_root_packages};
 use crate::rust_resolution::{RustResolver, read_root_package_name};
 use crate::script_resolution::ScriptResolver;
 use crate::source_language::extension_of_file;
-use crate::source_walk::{IgnoredNames, RUST_EXTENSION, is_scanned_extension, list_source_files};
+use crate::source_walk::{IgnoredNames, LeftUnread, RUST_EXTENSION, list_scanned_files};
 use crate::tsconfig_aliases::read_tsconfig_aliases;
 use crate::workspace_packages::{
     WorkspaceDiscovery, WorkspacePackage, discover_workspace_packages,
@@ -37,7 +37,9 @@ use crate::workspace_packages::{
 pub const SOURCE_FILE_MAX_BYTES: usize = 2 * 1024 * 1024;
 /// Rust files are read at the Go limit: a larger one is mostly generated tables.
 pub const RUST_FILE_MAX_BYTES: usize = GO_FILE_MAX_BYTES;
-pub const DEFAULT_MAX_FILES: usize = 5000;
+/// The most files a scan reads when its caller names no number; what lies past it is counted in the
+/// answer.
+pub const DEFAULT_MAX_FILES: usize = 50_000;
 pub const DEFAULT_SOURCE_FOLDERS: [&str; 6] = ["src", "source", "lib", "app", "apps", "packages"];
 
 /// What the caller asked of a scan.
@@ -125,11 +127,9 @@ pub fn scan_imports(
     }
 
     let mut listed: Vec<PathBuf> = Vec::new();
-    let wanted = |extension: &str| is_scanned_extension(extension);
-    let mut credential_named_files = 0;
+    let mut left = LeftUnread::default();
     for root in &scan_roots_list {
-        credential_named_files +=
-            list_source_files(files, root, &ignore, max_files, &wanted, &mut listed).len();
+        list_scanned_files(files, root, &ignore, max_files, &mut listed, &mut left);
     }
     let go = scan_go_packages(
         &facts,
@@ -140,7 +140,10 @@ pub fn scan_imports(
             .answers_from_census()
             .then_some(source_folders.as_slice()),
     );
-    credential_named_files += go.as_ref().map_or(0, |go| go.credential_named_files);
+    if let Some(go) = &go {
+        left.credential_named += go.left.credential_named;
+        left.past_limit += go.left.past_limit;
+    }
     let go = go.map(|go| go.evidence);
 
     let mut findings = Findings::default();
@@ -202,7 +205,7 @@ pub fn scan_imports(
     ImportScan {
         root_path: root_label.to_string(),
         files_scanned: listed.len() + go.as_ref().map_or(0, |go| go.files_scanned),
-        coverage: ImportCoverage::new(detect_autotools_c(&facts), has_jvm, credential_named_files),
+        coverage: ImportCoverage::new(detect_autotools_c(&facts), has_jvm, left),
         edges: findings.edges,
         external_imports: findings.external,
         unresolved: findings.unresolved,

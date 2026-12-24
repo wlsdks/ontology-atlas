@@ -38,7 +38,7 @@ export function inferImportsToolSchemaFailure(tools) {
     inferMaxFilesSchema?.type !== 'integer' ||
     inferMaxFilesSchema.minimum !== 1 ||
     inferMaxFilesSchema.maximum !== 50000 ||
-    !/default 5000/i.test(inferMaxFilesSchema.description || '') ||
+    !/default 50000/i.test(inferMaxFilesSchema.description || '') ||
     !/avoid pathological monorepos/i.test(inferMaxFilesSchema.description || '')
   ) {
     return 'infer_imports maxFiles hard-stop guidance drift';

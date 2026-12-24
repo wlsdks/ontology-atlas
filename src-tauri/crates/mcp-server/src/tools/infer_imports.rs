@@ -142,6 +142,9 @@ fn focus_answer(scan: &ImportScan, request: &Request) -> Result<ToolOutput, Tool
             after_edge_id: request.focus_after_edge_id.as_deref(),
         },
     )?;
+    if !scan.coverage.is_whole() {
+        focus_review.interpretation.push_str(" Source files of this repository were left unread (`coverage.limitations` counts them), so every count here is a lower bound.");
+    }
     let package_evidence = package_evidence(scan, request);
     if package_evidence.is_some() {
         focus_review.interpretation.push_str(" This focus response covers legacy file edges only; use the explicit full-evidence call for typed Go package imports.");
