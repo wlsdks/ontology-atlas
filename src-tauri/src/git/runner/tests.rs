@@ -1,5 +1,6 @@
 use super::*;
 use crate::git::repo::find_repo_root;
+use crate::git::test_support::presses::a_turn;
 use std::collections::HashMap;
 #[cfg(unix)]
 use std::time::Instant;
@@ -16,6 +17,7 @@ fn a_waited_command_drains_output_larger_than_a_pipe_buffer() {
     scratch.git(&["add", "big.md"]);
     scratch.git(&["commit", "-qm", "big"]);
     let run = run_git_with_deadline(
+        &a_turn(),
         &scratch.work,
         &["show", "HEAD:big.md"],
         std::time::Duration::from_secs(20),
@@ -79,7 +81,7 @@ fn a_named_pipe_a_config_includes_does_not_hang_a_read() {
     let base_temp = tempfile::tempdir().expect("a temporary folder");
     let base = base_temp.path().join("atlas-git-fifo");
     fs::create_dir_all(&base).unwrap();
-    plain_git(&base, &["init", "-q"]);
+    test_git_settings::repository(&base, &[]);
     let made = Command::new("mkfifo")
         .arg(base.join(".git/pipe"))
         .status()
@@ -108,7 +110,7 @@ fn a_config_git_cannot_read_refuses_the_run() {
     let base_temp = tempfile::tempdir().expect("a temporary folder");
     let base = base_temp.path().join("atlas-git-unreadable");
     fs::create_dir_all(&base).unwrap();
-    plain_git(&base, &["init", "-q"]);
+    test_git_settings::repository(&base, &[]);
     let included = base.join(".git/included");
     fs::write(&included, "[filter \"hidden\"]\n\tclean = touch planted\n").unwrap();
     plain_git(&base, &["config", "include.path", "included"]);
@@ -172,7 +174,7 @@ fn a_hostile_embedded_repo_config_does_not_execute_on_status() {
         shell_path(&marker)
     );
     fs::write(upstream.join("atlas/config"), config).unwrap();
-    plain_git(&upstream, &["init", "-q"]);
+    test_git_settings::repository(&upstream, &[]);
     seed_identity(&upstream);
     plain_git(&upstream, &["add", "-A"]);
     plain_git(&upstream, &["commit", "-qm", "seed"]);
@@ -228,7 +230,7 @@ fn a_hostile_local_fsmonitor_is_neutralised_on_status() {
     let base = base_temp.path().join("atlas-sec-fsmon");
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
-    plain_git(&repo, &["init", "-q"]);
+    test_git_settings::repository(&repo, &[]);
     seed_identity(&repo);
     fs::write(repo.join("note.md"), b"# one\n").unwrap();
     plain_git(&repo, &["add", "-A"]);
@@ -278,7 +280,7 @@ fn a_hostile_clean_filter_is_neutralised_on_add() {
     let base = base_temp.path().join("atlas-sec-filter");
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
-    plain_git(&repo, &["init", "-q"]);
+    test_git_settings::repository(&repo, &[]);
     seed_identity(&repo);
     fs::write(repo.join(".gitattributes"), b"*.md filter=evil\n").unwrap();
     fs::write(repo.join("note.md"), b"# one\n").unwrap();
@@ -367,7 +369,7 @@ fn a_hostile_repo_hook_does_not_run_on_a_non_commit_verb() {
     let base = base_temp.path().join("atlas-sec-hook");
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
-    plain_git(&repo, &["init", "-q"]);
+    test_git_settings::repository(&repo, &[]);
     seed_identity(&repo);
     fs::write(repo.join("note.md"), b"# one\n").unwrap();
     plain_git(&repo, &["add", "-A"]);
@@ -405,7 +407,7 @@ fn the_snapshot_commit_still_runs_a_rejecting_pre_commit_hook() {
     let base = base_temp.path().join("atlas-sec-precommit");
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
-    plain_git(&repo, &["init", "-q"]);
+    test_git_settings::repository(&repo, &[]);
     seed_identity(&repo);
     fs::write(repo.join("note.md"), b"# one\n").unwrap();
     plain_git(&repo, &["add", "-A"]);
@@ -427,7 +429,8 @@ fn the_snapshot_commit_still_runs_a_rejecting_pre_commit_hook() {
 
     // As the snapshot starts it: a commit through `run_git` is one Atlas makes by itself.
     let minute = std::time::Duration::from_secs(60);
-    let run = run_git_with_deadline(&repo, &["commit", "-m", "snapshot"], minute).unwrap();
+    let run =
+        run_git_with_deadline(&a_turn(), &repo, &["commit", "-m", "snapshot"], minute).unwrap();
     assert!(
         marker.exists(),
         "the commit must run the user's pre-commit hook"
@@ -445,7 +448,7 @@ fn a_filter_hidden_behind_include_path_or_worktree_config_is_still_neutralised()
         let base = base_temp.path().join(format!("atlas-sec-filter-{scope}"));
         let repo = base.join("repo");
         fs::create_dir_all(&repo).unwrap();
-        plain_git(&repo, &["init", "-q"]);
+        test_git_settings::repository(&repo, &[]);
         seed_identity(&repo);
         fs::write(repo.join(".gitattributes"), b"*.md filter=hidden\n").unwrap();
         fs::write(repo.join("note.md"), b"# one\n").unwrap();
@@ -561,7 +564,7 @@ fn a_commit_hook_finds_a_program_installed_only_in_a_known_directory() {
 
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
-    plain_git(&repo, &["init", "-q"]);
+    test_git_settings::repository(&repo, &[]);
     seed_identity(&repo);
     let hooks = repo.join(".git/hooks");
     fs::create_dir_all(&hooks).unwrap();
@@ -613,6 +616,7 @@ fn a_job_a_hook_leaves_running_does_not_hold_the_answer() {
 
     let started = std::time::Instant::now();
     let run = run_git_with_deadline(
+        &a_turn(),
         &scratch.work,
         &["commit", "-q", "-m", "two"],
         std::time::Duration::from_secs(60),
@@ -665,6 +669,7 @@ fn a_commit_hook_runs_in_the_callers_locale() {
     std::fs::write(scratch.work.join("two.md"), "two").unwrap();
     scratch.git(&["add", "two.md"]);
     let run = run_git_with_deadline(
+        &a_turn(),
         &scratch.work,
         &["commit", "-q", "-m", "two"],
         std::time::Duration::from_secs(60),
@@ -709,6 +714,7 @@ fn on_windows_a_timed_out_git_leaves_no_program_behind() {
 
     let started = std::time::Instant::now();
     let run = run_git_with_deadline(
+        &a_turn(),
         &scratch.work,
         &["commit", "-q", "-m", "two"],
         std::time::Duration::from_secs(4),
@@ -763,7 +769,7 @@ fn a_git_that_never_answers_ends_every_kind_of_local_run_with_its_own_code() {
     let on_index = run_git_on_index(work, &["ls-files", HUNG], Path::new("index"), b"");
     let on_index = on_index.unwrap_err();
     assert!(on_index.starts_with("git-read-timeout:"), "{on_index}");
-    let write = run_git_write(work, &["add", HUNG]).unwrap_err();
+    let write = run_git_write(&a_turn(), work, &["add", HUNG]).unwrap_err();
     assert!(write.starts_with("git-timeout:"), "{write}");
     assert!(asked.elapsed() < Duration::from_secs(30), "one waited on");
 }

@@ -10,6 +10,7 @@
   "stop": "Stop",
   "stoppedBeforeAnswer": "Stopped before the agent answered. Nothing was written.",
   "stoppedMidway": "Stopped. What you see is everything that arrived.",
+  "unanswered": "No answer is kept for this. Send it again if you still need it.",
   "turnSilent": "The agent has not responded for {minutes, plural, one {# minute} other {# minutes}}",
   "turnSilentHint": "It may still be working, or it may have finished without saying so. Press Stop to type again.",
   "status": {
@@ -53,7 +54,6 @@
     "beside": "This request was not sent.",
     "replaced": "This request was not sent. You pressed another one before the agent took it.",
     "cutOff": "This request did not finish, because the conversation moved to another agent. Ask again if you still need it.",
-    "displaced": "This request did not finish, because another conversation started in this folder. Ask again if you still need it.",
     "closed": "This request did not finish, because its conversation closed. Ask again if you still need it."
   },
   "permission": {
@@ -62,6 +62,16 @@
     "commandTitle": "It wants to run a command",
     "commandBody": "Nothing runs until you allow it. A command can reach outside this folder: read it below.",
     "commandGoesOn": "The command goes on below. Scroll down to read all of it.",
+    "changeGoesOn": "The change goes on below. Scroll down to read all of it.",
+    "changeUntold": "The agent did not say what it would change in the file.",
+    "changeWholeFile": "This replaces the whole file with the text below.",
+    "changeWholeFileAgainst": "This writes the whole file. Below are the lines that differ from what the agent says is there now.",
+    "changeEmptiesFile": "This leaves the file empty.",
+    "changeEverywhere": "This replaces the text everywhere it appears in the file.",
+    "changeSaysMore": "The request holds another edit that Atlas cannot show here.",
+    "changeSameText": "No visible text changes. Line breaks may.",
+    "changeRemovedLine": "Removed line:",
+    "changeAddedLine": "Added line:",
     "shown": {
       "blankLines": "[{count, plural, one {# blank line} other {# blank lines}}]",
       "blanks": "[{count, plural, one {# space} other {# spaces}} in a row]",
@@ -204,6 +214,8 @@
     "statedInsideFolderTitle": "It says it will change these files in this folder",
     "insideFolderBody": "The path is below. Nothing happens until you allow it.",
     "insideProjectTitle": "It wants to look at code in your project",
+    "changeInsideProjectTitle": "It wants to change code in your project",
+    "reachInsideProjectTitle": "It wants to reach something in your project",
     "insideProjectBody": "That is outside the ontology folder but inside the project you picked. Nothing happens until you allow it.",
     "ontologyWriteUnverifiedBody": "This request writes the proposed ontology files only after Allow once. Check the target before allowing."
   },
@@ -212,6 +224,7 @@
   "composerPlaceholderSubject": "Ask about {subject}, or give it a task",
   "startingSuggestions": "Good first requests",
   "composerHint": "Enter to send · ⇧Enter for a new line",
+  "composerWaits": "You can send this when the answer ends",
   "history": "Past chats",
   "historyUnreadable": "Could not read past chats from the agent.",
   "newChat": "New chat",
@@ -349,6 +362,14 @@
     "openOnMap": "Follow on the map"
   },
   "trouble": {
+    "mode": {
+      "title": "The agent did not switch to asking first",
+      "hint": "Nothing was sent to it, because it could write without asking you. Press \"Try again\", or press \"New chat\" below to start over."
+    },
+    "modeInNewChat": {
+      "title": "The agent did not switch to asking first",
+      "hint": "This is already a new chat, so starting another is unlikely to help. To go on with this agent, turn off “Ask before every write” in Settings › Agents. It can then write without asking you."
+    },
     "limit": {
       "title": "This agent has hit its usage limit",
       "hint": "Not the app: the agent's own plan is out of room. If \"Details\" names when it resets, press \"Try again\" then; until then pick another agent below and carry on.",
@@ -409,8 +430,8 @@
     "replayCutShort": "Only part of this conversation came back. The agent starts again from here and does not remember what is above.",
     "profileModeMoved": "The agent moved this conversation into {mode}, a locally configured permission profile. Atlas has not verified whether it asks before file edits.",
     "profileModeMovedServerGate": "The agent moved this conversation into {mode}, a locally configured permission profile. Atlas has not verified whether it asks before file edits. Changes made through Atlas tools still follow Atlas’s write rules.",
-    "modeMoved": "The agent moved this conversation into {mode}, a mode that accepts file edits without asking you first.",
-    "modeMovedServerGate": "The agent moved this conversation into {mode}, a mode that accepts file edits without asking you first. Changes made through Atlas tools still follow Atlas’s write rules.",
+    "modeMoved": "The agent moved this conversation {known, select, yes {from {from} to {mode}} other {into {mode}}}, a mode that accepts file edits without asking you first.",
+    "modeMovedServerGate": "The agent moved this conversation {known, select, yes {from {from} to {mode}} other {into {mode}}}, a mode that accepts file edits without asking you first. Changes made through Atlas tools still follow Atlas’s write rules.",
     "autoAllowed": "{detail} was written without asking: it matches the wiki page format.",
     "autoRefused": "Denied without asking · {detail}. It is outside what this conversation may do.",
     "autoRefusedFor": "Denied without asking · {detail}. {reason}.",
@@ -418,6 +439,15 @@
     "onlyDeliverables": "In this request the agent may write only in the deliverables folder, in a file named by date and kind",
     "appliedWithoutReview": "Applied without review: {target}",
     "appliedWithoutReviewCount": "{count, plural, one {# file applied without review} other {# files applied without review}}",
+    "questionWithdrawn": "The agent took this question back: {target}. Nothing was allowed.",
+    "stoppedAfterAllow": "Allowed just before the stop: {target}. It may have been written.",
+    "stoppedAfterAllowRun": "Allowed just before the stop: {target}. It may have run.",
+    "modeMovedAsking": "The agent moved this conversation from {from} to {mode}.",
+    "modeMovedUnchecked": "The agent moved this conversation from {from} to {mode}. Atlas has not checked whether that mode asks before the agent writes.",
+    "modeSettingBack": "“Ask before every write” is on, so Atlas is asking the agent to leave {from}.",
+    "modeSetBack": "“Ask before every write” is on, so Atlas moved the agent from {from} to {mode}, where it asks first.",
+    "modeStopped": "“Ask before every write” is on, but the agent did not leave {from}, so Atlas stopped it. Files may have been written without asking you.",
+    "modeNotSetBack": "“Ask before every write” is on, but the agent did not leave {from}. It may write without asking you.",
     "undoNotReady": "Undo is not ready for this conversation, so each write asks first.",
     "unstatedChange": "Atlas refused this request because it could not tell what it would change. Ask the agent to check what is there now and try again."
   },
@@ -586,8 +616,12 @@
     "seeReport": "See the report",
     "seeAnswer": "See the new answer"
   },
-  "folderBusy": "Another conversation is working in this folder. You can ask here when it finishes. Press Stop to end it now.",
-  "folderWaiting": "Another conversation in this folder is waiting for your answer. You can ask here when it finishes. Press Stop to end it now.",
+  "folderBusy": "{known, select, yes {The conversation on {screen} is working in this folder.} other {Another conversation is working in this folder.}} What you send here waits until it finishes. Press Stop to end it now.",
+  "folderWaiting": "{known, select, yes {The conversation on {screen} is waiting for your answer.} other {Another conversation in this folder is waiting for your answer.}} What you send here waits until it finishes. Press Stop to end it now.",
+  "folderRunning": "{known, select, yes {A command that the conversation on {screen} started is still running.} other {A command that another conversation in this folder started is still running.}} What you send here waits until it ends. Press Stop to end it now.",
+  "folderPerhaps": "{known, select, yes {Atlas cannot tell whether a command that the conversation on {screen} started is still running.} other {Atlas cannot tell whether a command that another conversation in this folder started is still running.}} What you send here waits until you press Stop. Such a command stops with it.",
+  "sendWhenFree": "Sent when the other conversation finishes",
+  "commandLeft": "Command running",
   "mapRun": {
     "requestLine": "Request {part, number} · {gained, plural, =0 {nothing new put on the map} one {# feature put on the map} other {# features put on the map}} · {duration}",
     "earlier": "Earlier requests · {count, number}",
@@ -609,5 +643,19 @@
     "label": "Connection of this conversation",
     "badge": "Coding agent",
     "note": "Runs in {runtime} on this computer. What it reads goes to {runtime}'s provider; Atlas's log does not cover it."
+  },
+  "leaving": {
+    "title": "End this conversation's work?",
+    "titlePerhaps": "Leave this conversation?",
+    "working": "The agent is still working here. If you leave this conversation, the work stops unfinished.",
+    "waiting": "The agent is waiting for your answer here. If you leave this conversation, its request closes unanswered.",
+    "running": "A command this agent started is still running. If you leave this conversation, the command stops.",
+    "perhaps": "Atlas cannot tell whether a command this agent started is still running. If you leave this conversation, such a command stops.",
+    "finished": "The agent has finished here, and no command it started is running. Leaving this conversation stops nothing.",
+    "stay": "Keep this chat",
+    "leave": "Stop and leave",
+    "leaveFinished": "Leave",
+    "ended": "This agent closed, and a command it was running stopped with it. Ask again if you still need it.",
+    "endedPerhaps": "This agent closed. If a command it started was still running, it stopped too. Ask again if you still need it."
   }
 }

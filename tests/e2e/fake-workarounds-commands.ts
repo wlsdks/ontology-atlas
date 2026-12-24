@@ -31,8 +31,6 @@ export const WORKAROUND_COMMANDS = [
   "workarounds_fix_list",
   "workarounds_fix_check_prepare",
   "workarounds_fix_judge",
-  "workarounds_fix_discard",
-  "workarounds_fix_remove",
   "workarounds_map_folder_brief",
 ] as const;
 
@@ -44,11 +42,15 @@ export interface FakeFix {
   checkLine: string;
   /** How Rust starts the fix's agent so its commands run in its own sandbox; null when it cannot. */
   agentStart: FixAgentStart | null;
+  /** Keeps the fixing conversation at work until `endFixTurn`; without it every turn ends at once. */
+  holdsFixTurn?: boolean;
 }
 
 export interface FakeWorkarounds {
   /** Answers every count asked so far and every later one with `report`. */
   answer(report: WorkaroundReport): void;
+  /** Ends the held turn of the fixing conversation with its answer. */
+  endFixTurn(): void;
   /** What Git lists from now on. */
   list(fixes: FixRecord[]): void;
   /** The lens's commands in the order the page asked them. */
@@ -76,6 +78,10 @@ export async function answerWorkarounds(page: Page, report: WorkaroundReport): P
 
 export async function listWorkaroundFixes(page: Page, fixes: FixRecord[]): Promise<void> {
   await page.evaluate((listed) => (window as unknown as FakeWorkaroundsWindow).__fakeWorkarounds.list(listed), fixes);
+}
+
+export async function endFixTurn(page: Page): Promise<void> {
+  await page.evaluate(() => (window as unknown as FakeWorkaroundsWindow).__fakeWorkarounds.endFixTurn());
 }
 
 export const fakeWorkarounds = (page: Page) =>
@@ -120,6 +126,7 @@ function installFakeWorkarounds({ commands, fix }: { commands: string[]; fix: Fa
       case "workarounds_fix_start":
         return fix ? Promise.resolve(fix.started) : Promise.reject(new Error("no-repository"));
       case "workarounds_fix_check_prepare":
+        endFixAgents();
         return fix ? Promise.resolve(fix.prepared) : Promise.reject(new Error("worktree-gone"));
       case "workarounds_fix_judge":
         judged.push((args.checkLine as string | null) ?? null);
@@ -129,14 +136,22 @@ function installFakeWorkarounds({ commands, fix }: { commands: string[]; fix: Fa
     }
   };
 
+  type AgentEvent = { kind: "message"; line: string } | { kind: "exit"; code: number | null };
   /** A fix's agent: one ACP session per `acp_start` that names a fix. */
-  const sessions = new Map<string, { channel: Channel<{ kind: "message"; line: string }>; cwd: string }>();
+  const sessions = new Map<string, { channel: Channel<AgentEvent>; cwd: string }>();
+  let heldTurn: (() => void) | null = null;
+  /** What each conversation heard and said, which a later agent of the same folder tells again. */
+  const told = new Map<string, { cwd: string; updates: unknown[] }>();
+  /** Rust ends the agents of a fix before it commits it (`end_fix_conversations`). */
+  const endFixAgents = () => {
+    for (const { channel, cwd } of sessions.values()) if (cwd === fix?.started.worktree) channel.onmessage({ kind: "exit", code: null });
+  };
   const agentAnswer = (sessionId: string, line: string) => {
     const session = sessions.get(sessionId)!;
     const message = JSON.parse(line) as {
       id?: number;
       method?: string;
-      params?: { prompt?: { text?: string }[]; _meta?: { claudeCode?: unknown }; modeId?: string };
+      params?: { sessionId?: string; prompt?: { text?: string }[]; _meta?: { claudeCode?: unknown }; modeId?: string };
     };
     if (message.id === undefined || !message.method) return;
     if (message.method === "session/new" || message.method === "session/set_mode" || message.method === "session/prompt") {
@@ -146,23 +161,37 @@ function installFakeWorkarounds({ commands, fix }: { commands: string[]; fix: Fa
     const say = (payload: unknown) => session.channel.onmessage({ kind: "message", line: JSON.stringify(payload) });
     // After the send settles, as an adapter's reply arrives on its own.
     void Promise.resolve().then(() => {
+      const conversation = message.params?.sessionId ?? sessionId;
+      const tell = (update: unknown) => say({ jsonrpc: "2.0", method: "session/update", params: { sessionId: conversation, update } });
+      const record = (update: unknown) => told.get(conversation)?.updates.push(update);
       if (message.method === "session/prompt" && fix) {
         prompts.push({ cwd: session.cwd, text: (message.params?.prompt ?? []).map((block) => block.text ?? "").join("") });
-        const text = session.cwd === fix.prepared.baseWorktree ? `Ran the check on both.\n${fix.checkLine}` : "Changed what made the wait necessary and added a check.";
-        say({ jsonrpc: "2.0", method: "session/update", params: { sessionId, update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text } } } });
-        say({ jsonrpc: "2.0", id: message.id, result: { stopReason: "end_turn" } });
+        const checks = session.cwd === fix.prepared.baseWorktree;
+        const text = checks ? `Ran the check on both.\n${fix.checkLine}` : "Changed what made the wait necessary and added a check.";
+        record({ sessionUpdate: "user_message_chunk", content: message.params?.prompt?.[0] });
+        const end = () => {
+          const answer = { sessionUpdate: "agent_message_chunk", content: { type: "text", text } };
+          record(answer);
+          tell(answer);
+          say({ jsonrpc: "2.0", id: message.id, result: { stopReason: "end_turn" } });
+        };
+        if (fix.holdsFixTurn && !checks) heldTurn = end;
+        else end();
         return;
       }
-      const result = message.method === "initialize" ? { protocolVersion: 1 }
+      if (message.method === "session/new") told.set(sessionId, { cwd: session.cwd, updates: [] });
+      if (message.method === "session/load") told.get(conversation)?.updates.forEach(tell);
+      const past = () => [...told].filter(([, { cwd, updates }]) => cwd === session.cwd && updates.length > 0).map(([id], index) => ({ sessionId: id, cwd: session.cwd, title: id, updatedAt: new Date(Date.UTC(2026, 11, 14, 10, index)).toISOString() }));
+      const result = message.method === "initialize" ? { protocolVersion: 1, agentCapabilities: { loadSession: true, promptCapabilities: {} } }
         : message.method === "session/new" ? { sessionId }
-          : message.method === "session/list" ? { sessions: [] } : {};
+          : message.method === "session/list" ? { sessions: past().reverse() } : {};
       say({ jsonrpc: "2.0", id: message.id, result });
     });
   };
   const fixSession = (command: string, args: Record<string, unknown>): Promise<unknown> | null => {
     if (command === "acp_start" && typeof args.fixId === "string") {
       const sessionId = `fix-session-${sessions.size + 1}`;
-      sessions.set(sessionId, { channel: args.onEvent as Channel<{ kind: "message"; line: string }>, cwd: String(args.cwd) });
+      sessions.set(sessionId, { channel: args.onEvent as Channel<AgentEvent>, cwd: String(args.cwd) });
       return Promise.resolve(sessionId);
     }
     const sessionId = String(args.sessionId ?? "");
@@ -187,6 +216,11 @@ function installFakeWorkarounds({ commands, fix }: { commands: string[]; fix: Fa
     answer(report) {
       answered = report;
       for (const resolve of waiting.splice(0)) resolve(report);
+    },
+    endFixTurn() {
+      const end = heldTurn;
+      heldTurn = null;
+      end?.();
     },
     list(listed) {
       fixes = listed;

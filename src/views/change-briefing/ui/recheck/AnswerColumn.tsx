@@ -3,9 +3,11 @@ import { useLocale, useTranslations } from 'use-intl';
 import { Check, X } from 'lucide-react';
 import { OPENED_FROM_REVIEW, docsVaultAddress } from '@/entities/docs-vault';
 import { useLocalVaultState } from '@/entities/vault-session';
+import { useOpenFolderRoot } from '@/features/vault-ontology';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { queueAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { cn } from '@/shared/lib/cn';
+import { isForWantOfName } from '@/shared/lib/git/use-git-hold-sentence';
 import { gitDocumentAddress } from '@/shared/lib/navigation/git-address';
 import type { CitedCode } from '@/shared/contract/git';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -18,6 +20,7 @@ import { canMarkChecked, canMarkStillTrue, rowKey, rowScope } from '../../model/
 import type { Heap, Question } from '../../model/review-queue';
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import { HoldNote } from './HoldNote';
+import { NameForAnswer } from './NameForAnswer';
 import { PressReceipts } from './PressReceipts';
 import { checkedDay } from './recheck-copy';
 
@@ -54,7 +57,7 @@ export function AnswerColumn({ question: { key, row }, heap, board, code, isRead
       {isWrong ? <FixChoices row={row} docSlug={row.docSlug} code={code} /> : <p className={NOTE}>{t('noNote')}</p>}
     </div>}
     {onSkip === null ? null : <button type="button" data-testid="review-skip" onClick={onSkip} className={controlClass({ shape: 'link', size: 'sm', tone: 'secondary', hoverInk: 'strong' })}>{t('notSure')}</button>}
-    {isWrong ? null : <PressReceipts board={board} onUndone={onUndone} />}
+    {isWrong ? null : <PressReceipts board={board} onUndone={onUndone} askedAbove={rowScope(row)} />}
   </div>;
 }
 
@@ -63,6 +66,9 @@ function StillRight({ row, heap, board, isReading }: { row: RecheckRow; heap: He
   const recheck = useTranslations('changeBriefing.recheck');
   const saving = useTranslations('settings.projectForm.actions')('saving');
   const locale = useLocale();
+  const vaultPath = useOpenFolderRoot();
+  /** The question whose answer waits for a name. */
+  const [naming, setNaming] = useState<string | null>(null);
   const scope = rowScope(row);
   const place = { groupKey: heap.name, tier: heap.name === 'tidy' ? 'tidy' as const : 'first' as const, title: '', meta: '' };
   if (row.checkedOn !== undefined) {
@@ -80,7 +86,9 @@ function StillRight({ row, heap, board, isReading }: { row: RecheckRow; heap: He
     <Link {...gitDocumentAddress(row.docSlug!)} aria-label={recheck('openInGitLabel', { concept: row.name })} className={cn(buttonVariants({ variant: 'outline', size: 'md' }), 'mt-2 w-full')}>{recheck('openInGit')}</Link>
   </div>;
   const isGone = row.reason === 'stale' && row.pathGone === true;
-  const isHeld = isMark && board.hold !== null;
+  const wantsName = isMark && vaultPath !== null && isForWantOfName(board.hold);
+  const isHeld = isMark && board.hold !== null && !wantsName;
+  const isNaming = wantsName && (naming === rowKey(row) || board.notices[scope]?.kind === 'held');
   // It waits without being disabled, so the keyboard stays on it from one question to the next.
   const waits = !board.steady || isReading || (isMark && board.awaiting.has(rowKey(row)));
   const answer = () => {
@@ -88,13 +96,14 @@ function StillRight({ row, heap, board, isReading }: { row: RecheckRow; heap: He
     if (isMark) board.settle(scope, [row], place);
     else board.check(row, isGone ? recheck('checkedGone') : undefined);
   };
+  const press = () => (wantsName ? setNaming(rowKey(row)) : answer());
   const tidied = heap.name === 'tidy' && board.hold === null ? heap.questions.map((question) => question.row).filter((tidy) => canMarkStillTrue(tidy) && !board.uncommitted.has(tidy.docSlug!)) : [];
   return <div>
-    <Button variant="outline" size="md" data-testid="review-still-right" className={WIDE} busy={isMark ? board.busy.has(scope) : board.checking} busyLabel={saving} waiting={waits && !isHeld} disabled={isHeld}
-      aria-label={recheck('stillTrueLabel', { concept: row.name })} onClick={answer}>
+    <Button variant="outline" size="md" data-testid="review-still-right" className={WIDE} busy={isMark ? board.busy.has(scope) : board.checking} busyLabel={saving} waiting={waits && !isHeld && !wantsName} disabled={isHeld}
+      aria-expanded={wantsName ? isNaming : undefined} aria-label={recheck('stillTrueLabel', { concept: row.name })} onClick={press}>
       <Check size={ICON_SIZE.md} aria-hidden />{t(isGone ? 'yesWithoutFile' : 'yes')}
     </Button>
-    {isMark && board.hold ? <HoldNote hold={board.hold} /> : <p className={NOTE}>{isMark ? t('yesNote') : recheck(isGone ? 'goneNote' : 'checkNote')}</p>}
+    {isNaming ? <NameForAnswer key={scope} vaultPath={vaultPath!} onNamed={answer} onCancel={() => setNaming(null)} /> : isHeld ? <HoldNote hold={board.hold!} /> : <p className={NOTE}>{isMark ? t('yesNote') : recheck(isGone ? 'goneNote' : 'checkNote')}</p>}
     {tidied.length > 1 ? <button type="button" data-testid="recheck-all-still-true" disabled={board.busy.has(heap.name) || !board.steady} onClick={() => board.settle(heap.name, tidied, place)}
       className={controlClass({ shape: 'link', size: 'sm', tone: 'secondary', hoverInk: 'strong', className: 'mt-1.5' })}>{t('allTidied', { count: tidied.length })}</button> : null}
   </div>;

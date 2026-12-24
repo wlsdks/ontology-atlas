@@ -9,11 +9,11 @@ const docOf = (slug: string, uid = 'one') => ({ slug, title: 'Refund', mtime: 5,
 
 beforeEach(() => window.localStorage.clear());
 
-function openDocument() {
+function openDocument(...beside: VaultDoc[]) {
   const at = (address: string, documents: VaultDoc[]) => ({ address, documents });
   const { result, rerender } = renderHook(
     ({ address, documents }: ReturnType<typeof at>) => useHeldDocument({ vaultScope: SCOPE, address, documents, isRead: true, found: documents.find((doc) => doc.slug === address) ?? null }),
-    { initialProps: at('refund', [docOf('refund')]) },
+    { initialProps: at('refund', [docOf('refund'), ...beside]) },
   );
   return { result, folderHolds: (address: string, ...documents: VaultDoc[]) => rerender(at(address, documents)) };
 }
@@ -34,5 +34,20 @@ describe('a document whose file leaves its name', () => {
     expect(result.current).toMatchObject({ doc: { slug: 'refund' }, isGone: true, movedTo: null });
     act(() => letGo());
     expect(result.current).toMatchObject({ doc: null, isGone: false });
+  });
+
+  it('is not looked for in a copy made while it was open', () => {
+    const { result, folderHolds } = openDocument();
+    holdEditorText(SCOPE, 'refund');
+    folderHolds('refund', docOf('refund'), docOf('copy'));
+    folderHolds('refund', docOf('copy'));
+    expect(result.current).toMatchObject({ doc: { slug: 'refund' }, isGone: true, movedTo: null });
+  });
+
+  it('is not looked for in a copy that stood beside it, so its words never go into another file', () => {
+    const { result, folderHolds } = openDocument(docOf('copy'));
+    holdEditorText(SCOPE, 'refund');
+    folderHolds('refund', docOf('copy'));
+    expect(result.current).toMatchObject({ doc: { slug: 'refund' }, isGone: true, movedTo: null });
   });
 });

@@ -4,7 +4,7 @@ import { conceptPlaces, HEX_VIEW, numberRequest, writeMapRequest } from "../../s
 import { readHexBoard } from "../../src/widgets/ontology-map/model/board/hex-board-answer";
 import type { HexBoard } from "../../src/widgets/ontology-map/model/board/hex-board-shapes";
 
-import { askLayoutProgramSync } from "../../scripts/design/look/layout-program.mjs";
+import { askLayoutOnce } from "./remembered-layout";
 
 /** The room's shape where a test names none: 1.35 wide for 1 high. */
 const ROOM_ASPECT = 1.35;
@@ -18,5 +18,5 @@ export function layOutHexBoard(
   const part = writeHexSettings(conceptPlaces(nodes), { aspect, kept });
   const request = writeMapRequest(HEX_VIEW, { nodes, edges }, null, null, part);
   numberRequest(request, 1);
-  return readHexBoard(nodes, decodeHexLayoutReply(askLayoutProgramSync(request), [...nodes.map((node) => node.id), ...part.beside]));
+  return readHexBoard(nodes, decodeHexLayoutReply(askLayoutOnce(request), [...nodes.map((node) => node.id), ...part.beside]));
 }

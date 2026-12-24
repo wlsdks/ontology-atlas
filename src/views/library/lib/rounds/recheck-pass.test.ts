@@ -181,6 +181,19 @@ describe("a recheck run", () => {
     expect(undone.agentTurn).not.toHaveBeenCalled();
   });
 
+  it("asks for the same commit again while another change of Atlas goes first", async () => {
+    const commit = vi.fn<RecheckPassPorts["commit"]>()
+      .mockRejectedValueOnce("act-busy")
+      .mockRejectedValueOnce("act-busy")
+      .mockResolvedValueOnce(committed());
+    const port = ports({ commit });
+    const result = await runRecheckPass(input(port));
+    expect(result.recheck.commit).toBe("b".repeat(40));
+    expect(port.agentTurn).toHaveBeenCalledOnce();
+    expect(commit.mock.calls.map(([asked]) => asked)).toEqual(Array(3).fill(commit.mock.calls[0]![0]));
+    await expect(runRecheckPass(input(ports({ commit: vi.fn(async () => Promise.reject("app-closing")) })))).rejects.toBe("app-closing");
+  });
+
   it("holds the commit when Git cannot commit once the agent has answered, and records no mark", async () => {
     const held = await runRecheckPass(input(ports({ commit: vi.fn(async () => committed({ outcome: "held", commit: null, hold: { reason: "branch", detail: "main" }, restored: ["capabilities/pay.md"] })) })));
     expect(held).toMatchObject({ outcome: "failed", agentTurns: 1, recheck: { error: "commit-held", hold: { reason: "branch", detail: "main" } } });

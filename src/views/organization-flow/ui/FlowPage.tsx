@@ -62,7 +62,7 @@ export function FlowPage() {
   const locale = useLocale();
   const folder = useVaultSessionIdentityScope();
   const find = useFindFlow({ rootPath: organizationFolder ? rootPath : null, folder, folderName: vault.handle?.name ?? '', locale, reread: read.retry });
-  useOpenWhereWaiting(find.agent.runtime ? rootPath : null, DESTINATION_ADDRESS.flow, () => find.agent.setOpen(true));
+  useOpenWhereWaiting(find.agent.runtime ? rootPath : null, DESTINATION_ADDRESS.flow, () => find.agent.setOpen(true), find.agent.open);
   const chatWidth = useChatWidth();
   const dockShown = find.dockReady && organizationFolder && rootPath !== null && find.agent.runtime !== null;
   const dockCoversPage = useViewportBelow(1280) && dockShown && find.agent.open;

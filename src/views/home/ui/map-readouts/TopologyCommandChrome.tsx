@@ -7,6 +7,7 @@ import { AgentActivityChip } from "@/features/agent-activity";
 import { useProjectsDoorAddress } from "@/features/project-data-source";
 import { buildConstellationAgentPrompt, useSavedConstellations } from "@/features/saved-constellations";
 import { SwitcherHeaderFactContext } from "@/features/vault-switch";
+import { seatConversation } from "@/features/workarounds-fix";
 import { Link } from '@/shared/ui/routing/link';
 import { writeMapView } from "@/shared/lib/preferences/map-view-preferences";
 import { armMapLayoutMorph } from "@/shared/lib/map-canvas/map-layout-morph-store";
@@ -19,6 +20,7 @@ import { ChromeChip } from "@/shared/ui";
 import { ChromeSegment } from "@/shared/ui/controls/chrome-group";
 import { CONTROL_PRESS_TRAVEL, CONTROL_TRANSITION } from "@/shared/ui/control-class";
 import { AtlasSymbol } from "@/shared/ui/marks/brand-mark";
+import { useWorkingConversation } from "@/widgets/acp-chat-panel";
 import { AppSettingsMenu } from "@/widgets/app-settings-menu";
 import { SavedConstellationsControl } from "@/widgets/saved-constellations";
 import { SearchHint } from "@/widgets/search-hint";
@@ -85,7 +87,7 @@ interface TopologyCommandChromeProps {
   noFolderSettled: boolean;
   restoreKnown: boolean;
   requestVaultOpen: () => void;
-  topologyAgentActivity: Pick<ReturnType<typeof useTopologyAgentActivity>, "acpLiveWork">;
+  topologyAgentActivity: Pick<ReturnType<typeof useTopologyAgentActivity>, "acpLiveWork" | "workingConversation">;
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleSelect">;
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "handleExitRealm" | "indexPanelCollapsedStored" | "handleChangeIndexDefaultCollapsed">;
   topologySceneControls: Pick<
@@ -111,6 +113,7 @@ interface TopologyCommandChromeProps {
     | "spotlightNeedsVault"
     | "changedSlugs"
     | "ontologyInsight"
+    | "gitVaultPath"
   >;
   topologyCanvasFocus: Pick<ReturnType<typeof useTopologyCanvasFocus>, "selectedRelationActive" | "setSelectedRelationActive">;
   topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "createNodeOpen" | "setSelectedEdge">;
@@ -164,14 +167,20 @@ export function TopologyCommandChrome({
   const { selectedRelationActive, setSelectedRelationActive } = topologyCanvasFocus;
   const {
     vault, tAgent, spotlightOn, recentChanges, handleToggleSpotlight,
-    spotlightNeedsVault, changedSlugs, ontologyInsight
+    spotlightNeedsVault, changedSlugs, ontologyInsight, gitVaultPath
   } = topologyVaultReadModel;
   const { canvasSelectedSlug, resolvedRealmSlug, realmTitle } = topologyGraphProjection;
   const { openVaultAgent, agentDockOpen, closeVaultAgent, agentChatUsesRuntime, directProvider } = topologyAgentOrchestration;
   const { topologyOverlayState, handleToggleExpandAll, pathChipLabel, pathChipOutcome, pathChipState, pathPacketCopied, copyPathPacket, handleClearPath } = topologySceneControls;
   const { handleExitRealm, indexPanelCollapsedStored, handleChangeIndexDefaultCollapsed } = topologyRouteControls;
   const { handleSelect } = topologyNavigationActions;
-  const { acpLiveWork } = topologyAgentActivity;
+  const { acpLiveWork, workingConversation } = topologyAgentActivity;
+  const keptAtWork = useWorkingConversation(gitVaultPath);
+  const openConversationAtWork = () => {
+    // Of two at work, the one the status speaks of; one that no map draws yet tells it nothing.
+    seatConversation(workingConversation() ?? keptAtWork ?? "");
+    openVaultAgent();
+  };
   const navigate = useNavigate({ from: "/$locale" });
   const domainsAddress = useProjectsDoorAddress() ?? DESTINATION_ADDRESS.projects;
   const folderSegment = useFolderCrumb("segment");
@@ -601,6 +610,7 @@ export function TopologyCommandChrome({
                     onOpenChange={setActivityInboxOpen}
                     onOpenNode={handleSelect}
                     onOpenConversation={openVaultAgent}
+                    onOpenWork={keptAtWork === null ? undefined : openConversationAtWork}
                   />
                 </div>
               </div>

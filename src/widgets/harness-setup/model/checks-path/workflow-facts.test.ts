@@ -60,6 +60,12 @@ describe('workflowFacts', () => {
     expect(caller.jobs[0].commands).toMatchObject([{ kind: 'script', script: 'uses owner/repo/.github/workflows/p.yml@v1' }]);
   });
 
+  it('lists a published action that checks the code, and none that prepares or reports', () => {
+    const steps = ['actions/checkout@v4', 'actions/setup-go@v5', 'golangci/golangci-lint-action@v8', 'github/codeql-action/analyze@v3', 'dorny/test-reporter@v2'];
+    const facts = readable(read('a.yml', `on: push\njobs:\n  static:\n    steps:\n${steps.map((uses) => `      - uses: ${uses}\n`).join('')}`));
+    expect(facts.jobs[0].commands.map((command) => command.written)).toEqual(['uses: golangci/golangci-lint-action@v8', 'uses: github/codeql-action/analyze@v3']);
+  });
+
   it('spells a matrix value into the job name and its runner', () => {
     const matrix = readable(fixture('marks.yml')).jobs.find((entry) => entry.id === 'matrix')!;
     expect(matrix.name).toBe('Unit 1–3/3');

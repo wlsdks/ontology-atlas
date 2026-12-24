@@ -28,7 +28,9 @@ Needs input), and the waiting count stays on its tile.
   been read. While one is still being read and no row waits, the page shows its reading mark; when one
   could not be read, a line names it and links to the screen that shows why.
 - While Review holds something, the page with nothing waiting says how many instead and opens Review;
-  the rail's count stays what waits here.
+  the rail's count stays what waits here. Concepts whose cited code could not be compared (a history cut
+  short, a connected folder out of reach) keep the calm sentence away too: the page says how many and
+  opens Review, which says why.
 - From a concept's panel on the map, **Answer** opens this page with that concept's question chosen
   (`?concept=<slug>`, dropped from the address once the row is open).
 - Read the queue on the left, from the title bar to the window's foot, in four groups with their
@@ -110,6 +112,13 @@ Needs input), and the waiting count stays on its tile.
   say which folder (Claude Code never does, and Atlas does not guess), or the file it asked for, the
   task it was given and what allowing or rejecting does. Its age moves each minute, in amber here
   and in the queue.
+- A change to check is one that Atlas has no ending for: it closed before it could record how the
+  change ended. The row says which change, on what and when, and leads to where the person can look;
+  for a change Atlas no longer has, or a line of a newer Atlas, it says so in general words and leads
+  nowhere. The log holds no path, but a mark by which Atlas knows a repository again: a row of
+  another folder than the open one, or of this one before it was moved, says so and has no button, and one an older Atlas wrote says
+  that it may be of another. It never says that the change had begun or that nothing was changed. Dismiss (N) takes it
+  off the list for good and changes nothing else. A log that could not be read is said above the list.
 - Allow once or Deny a command, or a read outside the folder, on its card. Each button says what it
   does, and Allow says that a command that ran cannot be undone. One press sends that request's own
   `allow_once` or `reject_once` (`chatWaits.respond`), never `allow_always`: the row leaves, a toast

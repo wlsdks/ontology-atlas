@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use super::FixSession;
+use crate::workarounds::fix_worktree::tests::turn_in;
 use crate::workarounds::fix_worktree::{FixStarts, start_in};
 
 /// Each path spelled as the app holds it: the fix folder as `fixes_root` gives it, plain for Git;
@@ -52,16 +53,20 @@ impl FixFixture {
             std::fs::create_dir_all(folder).unwrap();
         }
         let fixes_root = dunce::canonicalize(fixes_root).unwrap();
-        git(&checkout, &["init", "-q", "-b", "main"]);
-        git(&checkout, &["config", "user.email", "test@example.invalid"]);
-        git(&checkout, &["config", "user.name", "atlas test"]);
-        git(&checkout, &["config", "commit.gpgsign", "false"]);
+        test_git_settings::repository(&checkout, &test_git_settings::TESTER);
         std::fs::write(checkout.join("app.ts"), "export const a = 1;\n").unwrap();
         git(&checkout, &["add", "app.ts"]);
         git(&checkout, &["commit", "-q", "-m", "first"]);
         let starts = crate::workarounds::fix_worktree::FixStarts::default();
-        let started = start_in(&starts, &fixes_root, &checkout, "folder:src", "focusLater")
-            .expect("F1 starts the fix");
+        let started = start_in(
+            &turn_in(&checkout),
+            &starts,
+            &fixes_root,
+            &checkout,
+            "folder:src",
+            "focusLater",
+        )
+        .expect("F1 starts the fix");
         let started_worktree = PathBuf::from(&started.worktree);
         let base = crate::workarounds::fix_worktree::new_check_place(&started_worktree).unwrap();
         git(

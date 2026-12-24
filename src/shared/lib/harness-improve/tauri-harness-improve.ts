@@ -27,6 +27,7 @@ export type HarnessImproveReason = 'notFound' | 'denied' | 'notRegular' | 'unrea
 
 export const HARNESS_IMPROVE_WRITE_ERRORS = [
   'changedSince',
+  'noMemoryFolder',
   'writeFailed',
   'undoChanged',
   'noteEdited',
@@ -166,6 +167,7 @@ export interface HarnessImproveKeptRow {
   kind: HarnessImproveKind;
   file: string;
   before: number | null;
+  beforeSessions: number;
   after: number | null;
   /** After-sessions so far, of 15; null once judged. */
   watching: number | null;

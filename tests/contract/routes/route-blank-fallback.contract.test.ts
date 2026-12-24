@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -78,11 +78,22 @@ describe("blank-screen gate on route entry", () => {
     // chunk arrives after the screen is drawn, and a blank screen for anything that is the content.
     const users = files.filter((p) => readFileSync(p, "utf-8").includes("<SilentSuspense"));
     expect(users.length, "no silent boundary found; the check would idle").toBeGreaterThan(3);
+    // A widget may load itself lazily: its `ui/lazy-*.ts` exports the piece under the widget's own name.
+    const lazyWidgets = readdirSync(join(process.cwd(), "src/widgets")).flatMap((widget) => {
+      const index = join(process.cwd(), "src/widgets", widget, "index.ts");
+      if (!existsSync(index)) return [];
+      return [...readFileSync(index, "utf-8").matchAll(/export \{ (\w+) \} from '\.\/ui\/lazy-/gu)].map((match) => `${match[1]} from ${widget}`);
+    });
+    const loadsItself = (child: string, source: string) =>
+      lazyWidgets.some((piece) => {
+        const [name, widget] = piece.split(" from ");
+        return name === child && new RegExp(`import \\{[^}]*\\b${child}\\b[^}]*\\} from ["']@/widgets/${widget}["']`, "u").test(source);
+      });
     const offenders = users.flatMap((p) => {
       const source = readFileSync(p, "utf-8");
       return [...source.matchAll(/<SilentSuspense>\s*<([A-Z]\w*)/gu)]
         .map((match) => match[1]!)
-        .filter((child) => !new RegExp(`const ${child} = lazy\\(`, "u").test(source))
+        .filter((child) => !new RegExp(`const ${child} = lazy\\(`, "u").test(source) && !loadsItself(child, source))
         .map((child) => `${rel(p)}: ${child}`);
     });
     expect(offenders).toEqual([]);

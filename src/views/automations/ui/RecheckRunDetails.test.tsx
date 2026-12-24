@@ -1,14 +1,18 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enMessages from '../../../../messages/en.json';
 import koMessages from '../../../../messages/ko.json';
 import type { RecheckRecord, RoundPassEntry } from '@/entities/library-round';
 
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
+const identity = vi.hoisted(() => ({ read: vi.fn(async (): Promise<unknown> => null), set: vi.fn() }));
+vi.mock('@/shared/lib/git/repository/identity', () => ({ gitIdentity: identity.read, gitIdentitySet: identity.set, gitIdentityUndo: vi.fn() }));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (original) => ({ ...(await original<object>()), getTauriVaultRootPath: () => '/shop' }));
 vi.mock('@/entities/vault-session', () => ({
   useLocalVaultState: () => ({
+    handle: { name: 'shop' },
     manifest: {
       docs: [
         { slug: 'capabilities/pay', title: 'Pay an invoice' },
@@ -21,6 +25,7 @@ vi.mock('@/entities/vault-session', () => ({
 }));
 
 const { RecheckResults, RecheckRunLines, useRecheckLead } = await import('./RecheckRunDetails');
+const { AutomationRunHistory } = await import('./AutomationRunHistory');
 
 const RECHECK: RecheckRecord = {
   head: 'a'.repeat(40),
@@ -66,7 +71,7 @@ describe('a recheck run', () => {
   });
 
   it.each([
-    [{ reason: 'git' as const, detail: 'no name or email for commits' }, `Not undone. ${enMessages.failures['git-identity-missing']}`],
+    [{ reason: 'git' as const, detail: 'no name or email for commits' }, `Not undone. ${enMessages.failures['git-identity-asked']}`],
     [{ reason: 'git' as const, detail: "a signing program this repository's own config names" }, `Not undone. ${enMessages.failures['git-repository-signer']}`],
     [{ reason: 'branch' as const, detail: 'main' }, "Not undone: main is the remote's default branch"],
   ])('says why Git can make no commit for an undo: %o', async (hold, sentence) => {
@@ -130,6 +135,54 @@ it('says of a document saved after Git read it only that file and commit differ'
   expect(screen.getByTestId('lead').textContent).toBe(`${commitHolds} ${fileDiffers}`);
   rerender(withIntl(<Lead recheck={saved} />));
   expect(screen.getByTestId('lead').textContent).toBe(fileDiffers);
+});
+
+describe('a recheck Git holds back for want of a name', () => {
+  const NAMELESS = { name: null, email: null, source: null, sourceName: null, draw: true, setTwice: false, mayBeUnsigned: false, settingsElsewhere: null };
+  const DANA = { ...NAMELESS, name: 'Dana', email: 'dana@example.com', source: 'repository', draw: false };
+  const HOLD = { reason: 'git' as const, detail: 'no name or email for commits' };
+  const held = (id: string, endedAt: string) => ({ ...RUN, id, endedAt, outcome: 'held', recheck: { ...RECHECK, commit: null, concepts: [], hold: HOLD } }) as unknown as RoundPassEntry;
+  const nameIt = async () => {
+    fireEvent.change(await screen.findByTestId('git-name-name'), { target: { value: 'Dana' } });
+    fireEvent.change(screen.getByTestId('git-name-email'), { target: { value: 'dana@example.com' } });
+    fireEvent.click(screen.getByTestId('git-name-set'));
+  };
+
+  beforeEach(() => {
+    identity.read.mockReset().mockResolvedValue(NAMELESS);
+    identity.set.mockReset().mockResolvedValue({ state: 'set', undo: 1, identity: DANA });
+  });
+
+  it('asks for the name under the newest run it held, and sends no one to a terminal', async () => {
+    render(withIntl(<AutomationRunHistory entries={[held('older', '2026-11-25T09:00:00.000Z'), held('newer', '2026-11-26T09:00:00.000Z')]} named />));
+    await nameIt();
+    expect(identity.set).toHaveBeenCalledWith('/shop', { name: 'Dana', email: 'dana@example.com' });
+    const newest = screen.getByTestId('automations-last-run');
+    await waitFor(() => expect(within(newest).getByTestId('automations-name-set')).toHaveFocus());
+    expect(within(newest).getByTestId('automations-name-set')).toHaveTextContent('As Dana · dana@example.com');
+    expect(screen.queryByTestId('git-name-fields')).toBeNull();
+    expect(screen.getByTestId('automations-history')).not.toHaveTextContent('terminal');
+  });
+
+  it('asks nothing once Git has a name', async () => {
+    identity.read.mockResolvedValue(DANA);
+    render(withIntl(<AutomationRunHistory entries={[held('newer', '2026-11-26T09:00:00.000Z')]} named />));
+    await waitFor(() => expect(identity.read).toHaveBeenCalled());
+    expect(screen.queryByTestId('git-name-fields')).toBeNull();
+  });
+
+  it('asks for the name under an undo it held, then undoes the same documents', async () => {
+    const onUndo = vi.fn()
+      .mockResolvedValueOnce({ outcome: 'held', undone: [], skipped: [], detail: null, hold: HOLD })
+      .mockResolvedValueOnce({ outcome: 'undone', commit: 'c'.repeat(40), undone: ['capabilities/pay.md'], skipped: [], detail: null });
+    render(withIntl(<RecheckResults entry={RUN} recheck={RECHECK} ledger={[RUN]} onUndo={onUndo} />));
+    fireEvent.click(screen.getByTestId('recheck-view-results'));
+    fireEvent.click(await screen.findByTestId('recheck-undo-concept'));
+    await nameIt();
+    await waitFor(() => expect(screen.getByTestId('recheck-undo-answer')).toHaveTextContent('Put 1 document back as it was'));
+    expect(onUndo.mock.calls).toEqual([['p-recheck', ['capabilities/pay.md']], ['p-recheck', ['capabilities/pay.md']]]);
+    expect(screen.queryByTestId('git-name-fields')).toBeNull();
+  });
 });
 
 describe('a recheck Git holds back, on a Korean screen', () => {

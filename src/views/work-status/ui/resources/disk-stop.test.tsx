@@ -8,7 +8,7 @@ import { invokeOf } from '@/tests/helpers/fake-operations';
 import { diskNow, pressClear, pressStop, useDiskRun } from './disk-run';
 
 const native = vi.hoisted(() => ({ invoke: vi.fn() }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: native.invoke, isTauri: () => true }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: native.invoke, isTauri: () => true, Channel: class {} }));
 
 const answers = buildOutputAnswers();
 beforeEach(() => void vi.useFakeTimers());
@@ -20,7 +20,7 @@ it('keeps a Stop pressed before Rust clears, and sends it once Rust does, with t
   let stops = 0;
   native.invoke.mockImplementation(invokeOf({
     build_output_read: () => told,
-    build_output_clear: asked => (asked.ask === 'offer' ? { act: 'build_output_clear', id: 'offer-1', shown: null } : new Promise<never>(() => undefined)),
+    build_output_clear: { offer: () => ({ shown: null }), press: () => new Promise<never>(() => undefined) },
     build_output_stop: () => {
       stops += 1;
       return null;
@@ -38,4 +38,28 @@ it('keeps a Stop pressed before Rust clears, and sends it once Rust does, with t
   told = answers.clearingAll;
   await seconds(5);
   expect(stops).toBe(1);
+});
+
+const FAILED = { code: 'atlas-defect', class: 'defect', retry: { kind: 'never' } } as const;
+
+it('says that a refused clear failed, and leaves one whose answer was lost to what the read tells', async () => {
+  const told = answers.endedWithNothingMore;
+  const press = vi.fn(() => ({ refused: FAILED }));
+  let isOffered = false;
+  native.invoke.mockImplementation(invokeOf({
+    build_output_read: () => told,
+    build_output_clear: { offer: () => (isOffered ? { shown: null } : { refused: FAILED }), press },
+  }));
+  const { result } = renderHook(() => useDiskRun('/lost', true));
+  await seconds(1);
+  await act(async () => void pressClear('incremental'));
+  await seconds(5);
+  expect(press).not.toHaveBeenCalled();
+  expect(diskNow(result.current)?.lastClear?.ending).toEqual({ kind: 'failed' });
+
+  isOffered = true;
+  await act(async () => void pressClear('incremental'));
+  await seconds(5);
+  expect(press).toHaveBeenCalledTimes(1);
+  expect(diskNow(result.current)?.lastClear).toEqual(told.lastClear);
 });

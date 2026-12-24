@@ -12,6 +12,7 @@ import {
 } from '@/shared/lib/connectors/tauri-connector-runtimes';
 
 import { requiredVariables } from '../../model/catalogue-variant';
+import { WholeText } from '../WholeText';
 import { CONNECTOR_QUIET_CLASS, CONNECTOR_SUBMIT_CLASS } from './connector-button-class';
 import { variantLabel } from './variant-labels';
 
@@ -70,9 +71,7 @@ export function VariantAsk({
             : t('sourceCurated', { date: entry.verifiedAt })}
         </span>
       </p>
-      <code className="mt-1 block break-all font-mono text-label leading-label text-[color:var(--color-text-tertiary)]">
-        {variantRuns(variant, resolved)}
-      </code>
+      <WholeText text={variantRuns(variant, resolved)} className="mt-1 block text-[color:var(--color-text-tertiary)]" />
       {required.length > 0 ? (
         <p className="mt-1 break-keep text-label leading-prose text-[color:var(--color-text-quaternary)]">
           {t(storesKeysInSharedKeyring(hostPlatform()) ? 'variantAsksTokenLinux' : 'variantAsksToken', {

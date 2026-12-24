@@ -375,6 +375,8 @@
     "filterAll": "Show all {count, number}",
     "overview": "Overview",
     "rowNoPage": "No page",
+    "rowCitedOnly": "Cited only",
+    "rowUnsure": "Can't tell",
     "rowJustAdded": "Just added",
     "addMenu": "Add sources",
     "renamed": "{name} was added as {new}, because a source with that name was already here. The earlier one is unchanged.",
@@ -657,6 +659,7 @@
       "current": "Matches it now",
       "partial": "Read only its first part",
       "behind": "The source changed later",
+      "unhashed": "Can't tell whether the source changed",
       "unchecked": "Not checked yet"
     },
     "passage": {

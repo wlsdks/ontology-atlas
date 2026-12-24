@@ -3,7 +3,6 @@
 //! vault and the conversation; only a granted vault is scanned or written.
 
 use std::collections::HashSet;
-use std::path::Path;
 
 use agent_undo::{
     AgentWindow, ConversationChanges, TurnBegun, UndoOutcome, UndoStore, VaultWriter,
@@ -12,8 +11,8 @@ use confined_files::folded_name;
 
 use crate::blocking::run_blocking;
 use crate::vault::{
-    Over, ensure_vault_directory_blocking, remove_vault_entry_blocking, store_key, store_of,
-    stores_root, vault_path_exists_blocking, write_vault_bytes_blocking,
+    Over, begin_turn, copied_files, ensure_vault_directory_blocking, remove_vault_entry_blocking,
+    store_of, stores_root, vault_path_exists_blocking, write_vault_bytes_blocking,
 };
 
 /// A reload never sends the end of a turn its page began.
@@ -91,54 +90,19 @@ pub(crate) async fn agent_undo_begin_turn(
     writes_through_app: bool,
 ) -> Result<TurnBegun, String> {
     run_blocking(move || {
-        let (store, _) = store_of(&root_path)?;
-        let begun = store
-            .begin_turn(&conversation_id, writes_through_app)
-            .map_err(|error| error.to_string())?;
-        log::info!(
-            "agent undo snapshot: {} files, {} read, {} bytes stored, {} ms",
-            begun.cost.files,
-            begun.cost.read_files,
-            begun.cost.stored_bytes,
-            begun.elapsed_ms
-        );
+        let (_, begun) = begin_turn(&root_path, &conversation_id, writes_through_app)?;
         Ok(begun)
     })
     .await
 }
 
-/// Whether each path, absolute or below the vault, is a file the store copies, so a write of it
-/// applied without a card can be undone. A path outside the vault, or one that cannot be judged,
-/// is not.
+/// Whether each path, absolute or below the vault, is a file the store copies.
 #[tauri::command]
 pub(crate) async fn agent_undo_tracks(
     root_path: String,
     paths: Vec<String>,
 ) -> Result<Vec<bool>, String> {
-    run_blocking(move || {
-        let (store, root) = store_of(&root_path)?;
-        Ok(paths
-            .iter()
-            .map(|path| {
-                vault_relative(&root_path, &root, path)
-                    .is_some_and(|relative| store.tracks(&relative))
-            })
-            .collect())
-    })
-    .await
-}
-
-/// `path` below the vault, `/` separated, or `None` when it names a place outside it.
-fn vault_relative(root_path: &str, root: &Path, path: &str) -> Option<String> {
-    let candidate = Path::new(path);
-    if !candidate.is_absolute() {
-        return store_key(path);
-    }
-    let below = candidate
-        .strip_prefix(root)
-        .or_else(|_| candidate.strip_prefix(root_path))
-        .ok()?;
-    store_key(&below.to_string_lossy())
+    run_blocking(move || copied_files(&root_path, &paths)).await
 }
 
 fn window_of(agent_since_ms: i64, agent_at_work: bool) -> AgentWindow {
@@ -444,27 +408,6 @@ mod tests {
         assert_eq!(left("saved.md").as_deref(), Some("before\n"));
         assert_eq!(left("removed.md").as_deref(), Some("before\n"));
         assert_eq!(left("created.md"), None);
-    }
-
-    #[test]
-    fn a_path_outside_the_vault_is_never_tracked() {
-        // An absolute path is spelled per platform: `/vault` is not absolute on Windows.
-        let (vault, inside, elsewhere) = if cfg!(windows) {
-            (r"C:\vault", r"C:\vault\notes\a.md", r"C:\elsewhere\a.md")
-        } else {
-            ("/vault", "/vault/notes/a.md", "/elsewhere/a.md")
-        };
-        let root = Path::new(vault);
-        assert_eq!(
-            vault_relative(vault, root, inside).as_deref(),
-            Some("notes/a.md")
-        );
-        assert_eq!(
-            vault_relative(vault, root, "notes/a.md").as_deref(),
-            Some("notes/a.md")
-        );
-        assert_eq!(vault_relative(vault, root, elsewhere), None);
-        assert_eq!(vault_relative(vault, root, "../a.md"), None);
     }
 
     /// The page lists what it was last told, and a turn whose last scan failed is on no list, so the

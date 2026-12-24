@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 
-import { connectorDestination, connectorPasses, whatRuns } from './connector-summary';
+import { connectorDestination, whatRuns } from './connector-summary';
 
 const stdio: ConnectorRecord = {
   id: 'a',
@@ -44,29 +44,5 @@ describe('connectorDestination', () => {
 
   it('is the command line for a local server, which reaches nothing by itself', () => {
     expect(connectorDestination(stdio)).toBe(whatRuns(stdio));
-  });
-});
-
-describe('connectorPasses', () => {
-  const label = (name: string) => `${name} from keychain`;
-
-  it('names a keychain reference by label and never by anything it holds', () => {
-    const passes = connectorPasses(
-      { ...stdio, env: [{ name: 'NOTION_TOKEN', secretRef: 'connector:a:NOTION_TOKEN' }] },
-      label,
-    );
-    expect(passes).toEqual(['NOTION_TOKEN from keychain']);
-  });
-
-  it('shows a literal as name=value and a bare name as itself, env before headers', () => {
-    const passes = connectorPasses(
-      {
-        ...http,
-        env: [{ name: 'REGION', value: 'eu' }],
-        headers: [{ name: 'X-Team' }],
-      },
-      label,
-    );
-    expect(passes).toEqual(['REGION=eu', 'X-Team']);
   });
 });

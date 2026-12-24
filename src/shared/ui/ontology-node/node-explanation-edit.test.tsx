@@ -22,6 +22,7 @@ const labels: NodeExplanationEditLabels = {
   saving: "저장 중",
   keysHint: "⌘Enter로 저장해요",
   conflict: { says: "밖에서 바뀜", takeFile: "파일의 새 글 보기", keepMine: "쓰던 글로 저장", fileShown: "파일의 새 글", backToMine: "쓰던 글로 돌아가기" },
+  gone: { says: "저장할 문서가 없어요", copy: "복사", copied: "복사했어요", copyFailed: "복사 실패" },
   unsaved: { says: "저장하지 않은 글이 있어요", goOn: "이어서 쓰기", discard: "쓰던 글 버리기" },
 };
 
@@ -227,6 +228,21 @@ describe("NodeExplanationEdit", () => {
     fireEvent.click(screen.getByTestId("node-explanation-edit-button"));
     fireEvent.change(screen.getByTestId("node-explanation-input"), { target: { value: text } });
   };
+
+  it("says that the file is gone as soon as it is, and offers a copy of the words in place of a save", async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+    const { rerender } = render(<Kept />);
+    write("half a thought");
+    expect(screen.queryByTestId("node-explanation-gone")).toBeNull();
+    rerender(<Kept isGone />);
+    expect(await screen.findByTestId("node-explanation-gone")).toHaveTextContent("저장할 문서가 없어요");
+    expect(screen.queryByTestId("node-explanation-save")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "복사" }));
+    expect(await screen.findByRole("button", { name: "복사했어요" })).toBeVisible();
+    expect(writeText).toHaveBeenCalledWith("half a thought");
+    vi.unstubAllGlobals();
+  });
 
   it("closes over kept words without a question, offers them again, and drops them on one press", () => {
     render(<Kept />);

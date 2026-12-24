@@ -15,13 +15,14 @@ use tauri::async_runtime::block_on;
 use super::protocol::{KeyUpdate, KeyValue};
 use super::*;
 use crate::organization::hand::{organization_add_document, organization_undo_hand_write};
-use crate::vault::{AnotherWriter, write_library_collections};
+use crate::vault::{AnotherWriter, vault_connectors_change, write_library_collections};
 
 use odd_notes::{Files, Notes, files_in, lost_lines};
 
 const NOTE: &str = "elements/search.md";
 const REFERRER: &str = "capabilities/find.md";
 const MOVED: &str = "elements/lookup.md";
+const CONNECTORS: &str = ".ontology-atlas/connectors.json";
 const COLLECTIONS: &str = ".ontology-atlas/library-collections.json";
 const UIDS: [&str; 2] = [
     "0f1e2d3c-4b5a-4678-9abc-def012345678",
@@ -65,7 +66,7 @@ fn keys(asked: &Asked, updates: Vec<KeyUpdate>, referrers: bool) -> Result<Strin
     .map(|reply| format!("{reply:?}"))
 }
 
-const EDITS: [Edit; 9] = [
+const EDITS: [Edit; 10] = [
     Edit {
         name: "a key",
         others: &[NOTE],
@@ -171,6 +172,23 @@ const EDITS: [Edit; 9] = [
             } else {
                 Err("another list is there".into())
             }
+        },
+    },
+    Edit {
+        name: "an attached server",
+        others: &[CONNECTORS],
+        asked: |_, _| false,
+        run: |asked| {
+            let request = serde_json::json!({ "change": {
+                "kind": "save", "id": "c1", "name": "mine", "transport": "stdio", "args": [],
+                "env": [], "headers": [], "enabled": false,
+            } });
+            let request = serde_json::from_value(request).map_err(|error| error.to_string())?;
+            block_on(vault_connectors_change(
+                Path::new(&asked.root).into(),
+                request,
+            ))
+            .map(|_| String::new())
         },
     },
     Edit {

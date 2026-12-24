@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { installDesktopRailRuntime, mountDesktopVault, readDesktopFile, removeDesktopFile, renameDesktopFile } from "../../desktop-rail-arrival-harness";
+import { installDesktopRailRuntime, mountDesktopVault, readDesktopFile, removeDesktopFile, renameDesktopFile, writeDesktopFile } from "../../desktop-rail-arrival-harness";
 import { HEALTHY_VAULT } from "../../fixtures/broken-vault";
 
+/** `capabilities/payment` of the folder has this uid too, as a copied file does. */
 const REFUND = [
   "---",
   "kind: capability",
@@ -110,23 +111,57 @@ test("words over a document something else deleted stay, and are saved as a docu
   await expect(page.getByTestId("editor-gone")).toHaveCount(0);
   await expect(saveState(page)).toHaveText("Saved");
   expect(await readDesktopFile(page, "capabilities/refund.md")).toMatch(/A draft line nobody saved\.$/);
+  expect(await readDesktopFile(page, "capabilities/payment.md")).toBe(HEALTHY_VAULT["capabilities/payment.md"]);
 });
 
-test("words over a concept renamed outside become a concept of their own", async ({ page }) => {
+test("news of other files stays at the foot of the document being written, off every button", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openRefund(page);
+  await typeDraft(page);
+  await writeDesktopFile(page, "capabilities/refund.md", `${REFUND}\nChanged outside.\n`);
+  for (const name of ["one", "two", "three", "four", "five"]) await writeDesktopFile(page, `capabilities/${name}.md`, REFUND.replace("Refund", name));
+  await expect(page.getByTestId("editor-conflict")).toBeVisible();
+  const toast = page.locator('[data-sonner-toast][data-front="true"]').filter({ hasText: "outside" });
+  await expect(toast).toBeVisible();
+  const covered = () => toast.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const buttons = [...document.querySelectorAll<HTMLElement>("button, a[href]")].filter((button) => !button.closest("[data-sonner-toaster]") && button.checkVisibility());
+    return {
+      isLow: box.top > window.innerHeight / 2,
+      over: buttons.filter((button) => {
+        const at = button.getBoundingClientRect();
+        return at.width > 0 && at.left < box.right && at.right > box.left && at.top < box.bottom && at.bottom > box.top;
+      }).map((button) => button.textContent),
+    };
+  });
+  await expect.poll(covered).toEqual({ isLow: true, over: [] });
+});
+
+test("words over a document copied outside and then deleted never go into the copy", async ({ page }) => {
+  await openRefund(page);
+  await typeDraft(page);
+  await writeDesktopFile(page, "capabilities/refund-copy.md", REFUND);
+  await expect(page.getByTestId("docs-vault-tree").getByText("Refund")).toHaveCount(2);
+  await removeDesktopFile(page, "capabilities/refund.md");
+  await expect(page.getByTestId("editor-gone")).toBeVisible();
+  await editor(page).press("Meta+s");
+  await expect(saveState(page)).toHaveText("Saved");
+  expect(await readDesktopFile(page, "capabilities/refund-copy.md")).toBe(REFUND);
+  expect(await readDesktopFile(page, "capabilities/refund.md")).toMatch(/A draft line nobody saved\.$/);
+});
+
+test("words over a concept renamed outside go on in its file under the new name", async ({ page }) => {
   await openRefund(page);
   await typeDraft(page);
   await renameDesktopFile(page, "capabilities/refund.md", "capabilities/money-back.md");
-  await expect(page.getByTestId("editor-gone")).toBeVisible();
-  await page.getByRole("button", { name: "Save as a new document" }).click();
-  await expect(page.getByTestId("editor-gone")).toHaveCount(0);
+  await expect(page).toHaveURL(/slug=capabilities(%2F|\/)money-back/);
+  await expect(editor(page)).toHaveValue(/A draft line nobody saved\.$/);
+  await editor(page).press("Meta+s");
   await expect(saveState(page)).toHaveText("Saved");
-  const uidOf = (text: string | null) => text?.match(/^uid: (.*)$/m)?.[1];
-  const [mine, renamed] = await Promise.all(["capabilities/refund.md", "capabilities/money-back.md"].map((path) => readDesktopFile(page, path)));
-  expect(mine).toMatch(/A draft line nobody saved\.$/);
-  expect(renamed).toBe(REFUND);
-  expect(uidOf(mine)).toMatch(/^[0-9a-f-]{36}$/);
-  expect(uidOf(mine)).not.toBe(uidOf(renamed));
-  await expect(editor(page)).toHaveValue(mine!);
+  const [left, renamed, twin] = await Promise.all(["refund", "money-back", "payment"].map((name) => readDesktopFile(page, `capabilities/${name}.md`)));
+  expect(left).toBeNull();
+  expect(renamed).toMatch(/uid: 77777777-7777-4777-8777-777777777777[\s\S]*A draft line nobody saved\.$/);
+  expect(twin).toBe(HEALTHY_VAULT["capabilities/payment.md"]);
 });
 
 test("a document in Windows line endings changes by the one line typed in", async ({ page }) => {

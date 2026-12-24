@@ -27,7 +27,7 @@ fn git_reads_no_settings() {
     let folder = Path::new(&folder);
     assert_eq!(
         git(folder, &["config", "--list"]),
-        "maintenance.auto=false\n"
+        "maintenance.auto=false\nuser.useconfigonly=true\n"
     );
 
     git(folder, &["init", "-q"]);

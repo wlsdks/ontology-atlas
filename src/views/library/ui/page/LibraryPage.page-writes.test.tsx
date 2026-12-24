@@ -1,4 +1,5 @@
 import { openLibrary, press, prompted } from '@/tests/helpers/library-page-harness';
+import { HOLDS, writeRule } from '@/tests/helpers/write-rule-stand-in';
 import { writeWikiWriteMode } from '@/shared/lib/preferences/library-preferences';
 import { act, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -48,6 +49,8 @@ interface Asked {
   asksForAll?: boolean;
   /** Where Rust places the file. */
   place?: 'allow-inside-vault' | 'allow-inside-vault-hidden' | 'ask';
+  /** Rust's rule holds the write, as `src-tauri/crates/agent-writes` tests that it does. */
+  ruleHolds?: boolean;
   /** What the app answers to a command in place of `folder()`, the folder's own answer. */
   answers?: Record<string, (folder: () => Promise<unknown>) => Promise<unknown>>;
 }
@@ -57,7 +60,8 @@ interface Asked {
  * app's own rule applies a Markdown edit without a card: Rust places the file in the folder, undo is
  * ready and "Ask before every write" is off.
  */
-async function agentWrites(file: string, { text = FITS, mode = 'auto', foldsCase, asksForAll = false, place = 'allow-inside-vault', answers = {} }: Asked = {}) {
+async function agentWrites(file: string, { text = FITS, mode = 'auto', foldsCase, asksForAll = false, place = 'allow-inside-vault', ruleHolds = false, answers = {} }: Asked = {}) {
+  if (ruleHolds) writeRule.answer = HOLDS;
   const page = await openLibrary({
     files: FILES, foldsCase, permissionFile: file, permissionText: text, filePermission: true, pathVerdict: place,
     storage: { 'library.wikiWriteMode': mode, 'atlas.agents.askBeforeEveryWrite': asksForAll ? 'on' : 'off' }, address: '/en/library/?tab=sources',
@@ -71,7 +75,7 @@ async function agentWrites(file: string, { text = FITS, mode = 'auto', foldsCase
   return page;
 }
 
-afterEach(() => { vi.useRealTimers(); });
+afterEach(() => { vi.useRealTimers(); writeRule.reset(); });
 
 describe('an agent write where the app applies a Markdown edit without a card', () => {
   it.each([
@@ -99,8 +103,8 @@ describe('an agent write where the app applies a Markdown edit without a card', 
     ['"Ask before every write" is on', 'wiki/storage.md', { asksForAll: true }],
     ['a link takes it out of the folder', 'wiki/storage.md', { place: 'ask' }],
     ['the turn has no restore point', 'wiki/storage.md', { answers: { agent_undo_begin_turn: () => Promise.reject('undo-store-unavailable') } }],
-    ['undo does not copy the file', 'wiki/storage.md', { answers: { agent_undo_tracks: async () => [false] } }],
-    ['agents read the file as instructions', 'wiki/CLAUDE.md', {}],
+    ['undo does not copy the file', 'wiki/storage.md', { ruleHolds: true }],
+    ['agents read the file as instructions', 'wiki/CLAUDE.md', { ruleHolds: true }],
     ['it lies in a hidden folder', 'wiki/.claude/commands/x.md', { place: 'allow-inside-vault-hidden' }],
     ['the wiki is spelled Wiki and "Ask before every write" is on', 'Wiki/storage.md', { foldsCase: true, asksForAll: true }],
     ['the wiki is spelled Wiki and a link takes it out of the folder', 'Wiki/storage.md', { foldsCase: true, place: 'ask' }],

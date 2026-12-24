@@ -11,7 +11,8 @@ import { readStoredText, writeStoredText } from '@/shared/lib/preferences/prefer
 
 /**
  * What this Mac allowed, per absolute folder path: connector and round definitions. A folder can arrive from a clone or a pull, so consent never travels with it.
- * An entry is the whole canonical definition, not a hash, so nothing crafted can collide with it.
+ * A round's entry is its whole definition. A connector's is the SHA-256 of its line, since the line may
+ * hold a secret somebody typed into the file.
  * It only restricts: missing or corrupt means not allowed, and the web, with no path, allows none.
  */
 
@@ -135,6 +136,24 @@ export function subscribeMachineApprovals(onChange: () => void): () => void {
     window.removeEventListener(CHANGE_EVENT, onChange);
     window.removeEventListener('storage', onStorage);
   };
+}
+
+async function digestOf(text: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+  return [...digest].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** Before 2026-12-24 a connector's entry held its line as text. Each becomes its digest, so what was allowed stays allowed. */
+export async function forgetLineTexts(): Promise<void> {
+  if (typeof window === 'undefined') return;
+  const texts = [...current().table].filter(([, [subject, , , allowed]]) => subject === 'connector' && allowed.startsWith('{'));
+  if (texts.length === 0) return;
+  const digests = await Promise.all(texts.map(([, entry]) => digestOf(entry[3])));
+  write((table) => {
+    texts.forEach(([key, [subject, folder, id, text]], index) => {
+      if (table.get(key)?.[3] === text) table.set(key, [subject, folder, id, digests[index]!]);
+    });
+  });
 }
 
 const serverSnapshot = () => NONE;

@@ -304,7 +304,7 @@ export function RoundsLedger({
                         </div>
                         <ChangedLead entry={entry} />
                         <p className="mt-1 text-body leading-body text-[color:var(--color-text-tertiary)]">
-                          {entry.outcome === "failed" && entry.summary
+                          {entry.note === "cut-short" ? tAutomations("runCutShort") : entry.outcome === "failed" && entry.summary
                             ? entry.summary === "no-manifest" ? t("ledger.failedFolderNotRead") : failureSentence(entry.summary, t("ledger.failedError"), "other-program").sentence
                             : <>{t("ledger.checked", { count: entry.checked })}{entry.summary ? ` · ${entry.summary}` : null}</>}
                         </p>

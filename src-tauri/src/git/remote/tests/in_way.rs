@@ -7,8 +7,8 @@ use std::process::Command;
 
 use serde_json::{Value, json};
 
-use crate::git::remote::git_pull;
 use crate::git::test_support::Scratch;
+use crate::git::test_support::presses::git_pull;
 
 #[cfg(unix)]
 mod as_git_merges;
@@ -42,31 +42,37 @@ struct Pair {
 impl Pair {
     /// `files` are committed and on both computers.
     fn new(name: &str, files: &[(&str, &str)]) -> Self {
-        let scratch = Scratch::new(name);
-        for (file, text) in files {
-            write(&scratch.work, file, text);
-        }
-        scratch.git(&["add", "-A"]);
-        scratch.git(&["commit", "-q", "--allow-empty", "-m", "shared"]);
-        scratch.add_origin();
-        scratch.git(&["push", "-q", "-u", "origin", "main"]);
-        let origin = scratch.git(&["remote", "get-url", "origin"]);
+        let scratch = Scratch::made(name, &format!("{files:?}"), |scratch| {
+            for (file, text) in files {
+                write(&scratch.work, file, text);
+            }
+            scratch.git(&["add", "-A"]);
+            scratch.git(&["commit", "-q", "--allow-empty", "-m", "shared"]);
+            scratch.add_origin();
+            scratch.git(&["push", "-q", "-u", "origin", "main"]);
+            let origin = scratch.git(&["remote", "get-url", "origin"]);
+            git_in(
+                scratch.work.parent().unwrap(),
+                // Before the first file is written, or Windows ends its lines another way.
+                &[
+                    "clone",
+                    "-q",
+                    "-c",
+                    "core.autocrlf=false",
+                    "--branch",
+                    "main",
+                    &origin,
+                    "other",
+                ],
+            );
+            let other = scratch.work.with_file_name("other");
+            test_git_settings::set(&other, &test_git_settings::TESTER);
+            test_git_settings::forget_addresses(&scratch.work);
+            test_git_settings::forget_addresses(&other);
+        });
         let other = scratch.work.with_file_name("other");
-        git_in(
-            scratch.work.parent().unwrap(),
-            // Before the first file is written, or Windows ends its lines another way.
-            &[
-                "clone",
-                "-q",
-                "-c",
-                "core.autocrlf=false",
-                "--branch",
-                "main",
-                &origin,
-                "other",
-            ],
-        );
-        test_git_settings::set(&other, &test_git_settings::TESTER);
+        scratch.follow_origin(&scratch.work);
+        scratch.follow_origin(&other);
         Self { scratch, other }
     }
 
@@ -413,7 +419,7 @@ fn looking_at_the_merge_starts_no_program_the_repository_names() {
 fn a_repository_inside_stops_the_pull_only_where_its_files_would_go() {
     let commit = |folder: &Path| {
         fs::create_dir(folder).unwrap();
-        git_in(folder, &["init", "-q"]);
+        test_git_settings::repository(folder, &[]);
         write(folder, "s.md", "s\n");
         git_in(folder, &["add", "-A"]);
         let who = [
@@ -556,6 +562,9 @@ fn a_pull_into_a_branch_without_commits_keeps_gits_own_answer() {
     let answer = pair.pull().unwrap();
     assert_eq!(answer["ok"], true, "{answer}");
     assert_eq!(answer["changedFiles"], Value::Null, "{answer}");
+    let incoming = crate::git::incoming::git_incoming(pair.scratch.vault()).unwrap();
+    let incoming = serde_json::to_value(incoming).unwrap();
+    assert!(incoming["lastCheck"].is_number(), "{incoming}");
 }
 
 /// What a pull says and records where nothing is in the way, compared with `git pull` itself.

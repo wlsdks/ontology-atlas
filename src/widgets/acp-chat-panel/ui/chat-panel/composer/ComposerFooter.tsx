@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { ArrowUp, History, Square, SquarePen } from 'lucide-react';
 
 import { usePressingLimit } from '@/entities/agent-usage';
@@ -102,6 +102,11 @@ export function LimitNearNote({ t, runtimeId }: { t: ChatT; runtimeId: string })
   );
 }
 
+/** As Stop goes with its turn, these move under the second press of a double click on it, which is not for them. */
+const firstPress = (press: () => void) => (event: MouseEvent) => {
+  if (event.detail <= 1) press();
+};
+
 interface ComposerFooterProps {
   t: ChatT;
   runtimeId: string;
@@ -115,12 +120,15 @@ interface ComposerFooterProps {
   choicesRow: ReactNode;
   busy: boolean;
   connecting: boolean;
-  footerStatus: FooterStatus;
+  /** Null while the dock waits for another conversation, whose card says what goes on. */
+  footerStatus: FooterStatus | null;
   downloading: boolean;
   displayStatus: FooterStatus;
   turnElapsedLabel: string | null;
   hasHistory: boolean;
   historyOpen: boolean;
+  /** Another conversation holds the folder, so what is sent waits for it. */
+  folderHeld: boolean;
   onToggleHistory: () => void;
   sessionButtonStandDown: string | undefined;
   onNewChat: () => void;
@@ -149,6 +157,7 @@ export function ComposerFooter({
   turnElapsedLabel,
   hasHistory,
   historyOpen,
+  folderHeld,
   onToggleHistory,
   sessionButtonStandDown,
   onNewChat,
@@ -213,21 +222,23 @@ export function ComposerFooter({
         data-testid="acp-chat-session-actions"
         className="flex min-w-0 items-center gap-1"
       >
-        <span
-          data-acp-status-badge={footerStatus}
-          className={cn(
-            'flex min-w-0 items-center gap-1 text-label leading-label',
-            busy ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-quaternary)]',
-          )}
-        >
-          <span data-testid="acp-status-words" className="min-w-0 truncate">
-            {/* Only the state is announced; the time beside it ticks every second. */}
-            <span aria-live="polite">
-              {t(downloading && footerStatus === 'starting' ? 'status.downloading' : `status.${footerStatus}`)}
+        {footerStatus ? (
+          <span
+            data-acp-status-badge={footerStatus}
+            className={cn(
+              'flex min-w-0 items-center gap-1 text-label leading-label',
+              busy ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-quaternary)]',
+            )}
+          >
+            <span data-testid="acp-status-words" className="min-w-0 truncate">
+              {/* Only the state is announced; the time beside it ticks every second. */}
+              <span aria-live="polite">
+                {t(downloading && footerStatus === 'starting' ? 'status.downloading' : `status.${footerStatus}`)}
+              </span>
+              {turnElapsedLabel ? <> <span data-testid="acp-turn-elapsed" className="tabular-nums">· {turnElapsedLabel}</span></> : null}
             </span>
-            {turnElapsedLabel ? <> <span data-testid="acp-turn-elapsed" className="tabular-nums">· {turnElapsedLabel}</span></> : null}
           </span>
-        </span>
+        ) : null}
         <TooltipProvider delayDuration={200}>
           {hasHistory ? (
             <Tooltip content={t('history')} withProvider={false} side="top">
@@ -237,7 +248,7 @@ export function ComposerFooter({
                 label={t('history')}
                 data-testid="acp-chat-history"
                 aria-expanded={historyOpen}
-                onClick={onToggleHistory}
+                onClick={firstPress(onToggleHistory)}
               >
                 <History size={ICON_SIZE.md} aria-hidden />
               </IconButton>
@@ -254,7 +265,7 @@ export function ComposerFooter({
               label={t('newChat')}
               data-testid="acp-chat-new"
               disabled={displayStatus === 'starting'}
-              onClick={onNewChat}
+              onClick={firstPress(onNewChat)}
             >
               <SquarePen size={ICON_SIZE.md} aria-hidden />
             </IconButton>
@@ -274,7 +285,7 @@ export function ComposerFooter({
         ) : null}
 
         <Tooltip
-          content={displayStatus === 'starting' ? t('sendWhenReady') : displayStatus === 'stopped' ? t('sendWhenStopped') : t('send')}
+          content={folderHeld ? t('sendWhenFree') : displayStatus === 'starting' ? t('sendWhenReady') : displayStatus === 'stopped' ? t('sendWhenStopped') : t('send')}
           side="top"
         >
           <button

@@ -6,6 +6,7 @@ import { type RoundsRunnerValue, runFileAddress, selectMapCheckOutcome, undoneRe
 import { Link } from '@/shared/ui/routing/link';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
+import { isForWantOfName } from '@/shared/lib/git/use-git-hold-sentence';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import { Chip, CloseButton, Dialog, DialogBody } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
@@ -16,6 +17,7 @@ import { runsNewestFirst } from '../model/run-order';
 import { automationDate } from './automation-date';
 import listStyles from './automation-list-frame.module.css';
 import { useMapCheckSentences } from './map-check/use-map-check-sentences';
+import { NameForRuns } from './NameForRuns';
 import { RecheckResults, RecheckRunLines, useRecheckLead } from './RecheckRunDetails';
 
 export const WARNING_INK = 'text-[color:var(--color-amber-source-a90)]';
@@ -51,7 +53,7 @@ export function useRunLead(): (entry: RoundPassEntry) => RunLead & { undone: str
     }
     const noteText = entry.note === 'no-agent'
       ? entry.kind === 'ontology' ? t('noAgentReview') : ledgerText('noAgent')
-      : entry.note === 'stopped' ? t('runStopped') : null;
+      : entry.note === 'stopped' ? t('runStopped') : entry.note === 'cut-short' ? t('runCutShort') : null;
     const undoneLines = (entry.undone ?? []).map((item) =>
       `${item.action === 'left' ? t('leftAsIs', { page: item.path }) : t(`undone.${item.action}`, { page: item.path })} ${ledgerText(`undoneReason.${undoneReasonKey(item.reason)}`, { key: item.key ?? '' })}${item.copy ? ` ${ledgerText('undoneCopy', { copy: item.copy })}` : ''}`);
     const undone = undoneLines.length > 0 ? undoneLines.join(' ') : null;
@@ -130,6 +132,7 @@ export function AutomationRunHistory({ entries, named, landedRunId = null, ledge
   const landOn = useLandOnce();
   if (recent.length === 0) return <p className="text-body text-[color:var(--color-text-tertiary)]">{t('noRuns')}</p>;
   const more = recent.length - shown;
+  const nameless = recent.find((entry) => !('end' in entry) && isForWantOfName(entry.recheck?.hold));
   return (
     <div className="flex flex-col gap-2">
       <ol data-testid="automations-history" className="divide-y divide-[color:var(--color-divider)] border-y border-[color:var(--color-divider)]">
@@ -137,7 +140,7 @@ export function AutomationRunHistory({ entries, named, landedRunId = null, ledge
           const place = { named, latest: index === 0, landOn: entry.id === landedRunId ? landOn : null };
           return 'end' in entry
             ? <MapCheckRunEntry key={entry.id} run={entry} {...place} />
-            : <RunEntry key={entry.id} entry={entry} {...place} ledger={ledger} onUndoRecheck={onUndoRecheck} />;
+            : <RunEntry key={entry.id} entry={entry} {...place} ledger={ledger} onUndoRecheck={onUndoRecheck} asksName={entry === nameless} />;
         })}
       </ol>
       {more > 0 ? <div>
@@ -187,8 +190,9 @@ function MapCheckRunEntry({ run, ...place }: RunPlace & { run: MapCheckRun }) {
   );
 }
 
-function RunEntry({ entry, named, latest, landOn, ledger, onUndoRecheck }: RunPlace & {
+function RunEntry({ entry, named, latest, landOn, ledger, onUndoRecheck, asksName }: RunPlace & {
   entry: RoundPassEntry;
+  asksName: boolean;
   ledger: readonly RoundPassEntry[];
   onUndoRecheck?: RoundsRunnerValue['undoRecheck'];
 }) {
@@ -204,6 +208,7 @@ function RunEntry({ entry, named, latest, landOn, ledger, onUndoRecheck }: RunPl
     <RunFrame run={entry} outcome={outcomeLabel(entry.outcome)} named={named} latest={latest} landOn={landOn}>
       <p data-run-note={lead.note ?? undefined} className={cn('break-words text-body', lead.warning ? WARNING_INK : 'text-[color:var(--color-text-secondary)]')}>{lead.text}</p>
       <FailureDetails label={tFailure('details')} raw={lead.raw} className="mt-1" />
+      {asksName ? <NameForRuns /> : null}
       {entry.recheck ? <RecheckRunLines recheck={entry.recheck} /> : null}
       {entry.recheck && onUndoRecheck ? <RecheckResults entry={entry} recheck={entry.recheck} ledger={ledger} onUndo={onUndoRecheck} /> : null}
       {entry.leftAsIs?.length ? <p data-testid="automations-left-as-is" className="mt-2 break-words text-body text-[color:var(--color-text-tertiary)]">

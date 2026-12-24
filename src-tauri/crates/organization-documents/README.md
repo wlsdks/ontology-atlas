@@ -5,8 +5,9 @@ document under `organization/` must carry (`docs/specs/2026-12-04-organization-s
 each quote is in its source, what a script says about the folder (standing answers, accounts that
 differ, paper out of date, secondhand stances, not known yet, past due), whether an agent's write
 may land, what each line of a deliverable under `deliverables/` rests on
-(`docs/specs/2026-12-04-organization-deliverables.md`), and the one write a person makes: ruling a
-claim out, and its Undo. It reads files
+(`docs/specs/2026-12-04-organization-deliverables.md`), the jobs a person teaches the
+AI (`docs/specs/2026-12-24-teach-the-ai-a-job.md`), and the writes a person makes, each
+with its Undo. It reads files
 through `confined-files` and writes none; the app's commands (`src-tauri/src/organization/`) write
 through the vault's own write path. The clock is never read here: `today` is passed in as a
 `Day` (`src/shape.rs`), which only a calendar day written `YYYY-MM-DD` makes, so a day sent
@@ -36,6 +37,11 @@ unpadded or with a time never reaches a comparison or a file.
 | `src/deliverable_file.rs` | One deliverable read: frontmatter, sections by order, lines, citations, `## Mine`, its numbers |
 | `src/deliverables.rs` | Each deliverable line's mark and flags against the folder, the list and the one document |
 | `src/write_judgement.rs` | An agent's write: path, shape, rulings, the person's section, a deliverable's `## Mine`, and a measure claim's shape, which refuses it |
+| `src/rules_file.rs` | `organization/rules/<job>.md`, a job a person taught the AI: read strictly, append one answer or correction and read it back, the entries that stand, and which one is the job's sentence. A file with both sides of a merge is not read, a part that is not read still retires what it replaces, and a correction names its entry by number and words. No document of the folder's |
+| `src/masking.rs` | What is masked before a text is sent or kept: in a pasted case phone, identity, card and account numbers and e-mail addresses as Korea, Japan, China, the United States and Britain write them, in a person's own words only identity and card numbers, both without the characters nobody sees; and what a script cannot tell apart |
+| `src/cases.rs` | A paste split into cases at its empty lines and masked |
+| `src/job_request.rs` | What is sent to an agent program: a first request made of the job's sentence, or cases done under the job's file, each starting from the result it has, with what was asked before so that one thing keeps one name. Its wording was measured |
+| `src/job_answer.rs` | The answer so far: each line kept or refused whole against its own request, one question for every case that waits for it, no blank of the earlier result gone unless a rule or a note settles it, a limit on a blank's name and question, and a made-up case without the marks around it |
 | `src/ruling.rs` | Ruling claims out and restoring them, byte for byte |
 | `src/frontmatter_lines.rs` | The frontmatter's lines and their byte places for a ruling and a hand-written claim, a line past them refused, and the read-back both make: only the claims changed |
 | `src/read_log.rs` | `organization/_log.md`: append an entry, read back the sources it names and the day each was first read |

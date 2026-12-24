@@ -1075,6 +1075,7 @@ export async function installDesktopRailRuntime(
       const records: OperationFakes = Object.fromEntries((Object.keys(input.recordFiles) as (keyof typeof RECORD_FILES)[])
         .map((command) => [command, ({ vaultPath }: { vaultPath: string }) => readLog(command, vaultPath, input.recordFiles[command], { kind: "absent" })]));
       const operations: OperationFakes = {
+        acts_cut_off: () => [],
         last_work: () => ({ kind: "unread", why: "no-history" }),
         ...records,
         vault_analyses: async ({ vaultPath }) => {
@@ -1186,7 +1187,7 @@ export async function installDesktopRailRuntime(
             return slow({ diff, tooLarge: false });
           // A browser has no Git to ask, as a folder outside a repository answers.
           case "summary_freshness":
-            return slow({ checked: false, verdicts: [], unavailable: [] });
+            return slow({ checked: false, verdicts: [], unavailable: [], cutShort: [] });
           case "pick_vault_directory": {
             // The last answer stays until a test sets another, so a second press opens the same folder.
             const picked = vaultPicks.length > 1 ? (vaultPicks.shift() as string | null) : (vaultPicks[0] ?? null);

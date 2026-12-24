@@ -37,16 +37,15 @@ pub struct WorkspaceDiscovery {
     /// Whether the repository declares a workspace at all, even one that matches no package.
     pub has_declaration: bool,
     pub packages: Vec<WorkspacePackage>,
-    /// What discovery left out and why, as `(path, reason)` rows in the order they arose.
-    pub skipped: Vec<(String, String)>,
+    /// Why a declared package may be missing from `packages`, a clause each; empty when all were
+    /// looked for.
+    pub gaps: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
 struct Pattern {
     text: String,
     exclude: bool,
-    /// The file the pattern was declared in, as a skipped row names it.
-    source: &'static str,
 }
 
 /// A package the repository declares as part of its workspace, below the root.
@@ -80,17 +79,27 @@ pub fn discover_workspace_packages(
     facts: &PathFacts<'_>,
     ignore: &IgnoredNames,
 ) -> WorkspaceDiscovery {
-    let (has_declaration, patterns, mut skipped) = read_declarations(facts);
+    let (has_declaration, patterns, mut gaps) = read_declarations(facts);
     if patterns.is_empty() {
         return WorkspaceDiscovery {
             has_declaration,
             packages: Vec::new(),
-            skipped: dedupe_skipped(skipped),
+            gaps,
         };
     }
     let (included, excluded): (Vec<&Pattern>, Vec<&Pattern>) =
         patterns.iter().partition(|pattern| !pattern.exclude);
-    let mut candidates = package_directories(facts, ignore);
+    let (mut candidates, is_cut) = package_directories(facts, ignore);
+    // A package declared by its whole path is looked up below, search or not.
+    if is_cut
+        && included
+            .iter()
+            .any(|declaration| declaration.text.contains('*'))
+    {
+        gaps.push(format!(
+            "it looks through {DISCOVERY_MAX_ENTRIES} folder entries and there are more"
+        ));
+    }
     for declaration in &included {
         if let Some(literal) = declared_literal_package(facts, ignore, &declaration.text)
             && !candidates
@@ -102,16 +111,15 @@ pub fn discover_workspace_packages(
     }
     let mut budget = MatchBudget::of(PATTERN_MATCH_STATE_LIMIT);
     let mut packages: Vec<Candidate> = Vec::new();
-    let mut matched: Vec<(&str, &str)> = Vec::new();
     'candidates: for candidate in candidates {
         let mut matches_an_include = false;
         for declaration in &included {
-            if pattern_matches(&declaration.text, &candidate.path, &mut budget) {
-                matches_an_include = true;
-                matched.push((declaration.source, declaration.text.as_str()));
-            }
+            matches_an_include = pattern_matches(&declaration.text, &candidate.path, &mut budget);
             if budget.exhausted {
                 break 'candidates;
+            }
+            if matches_an_include {
+                break;
             }
         }
         if !matches_an_include {
@@ -129,50 +137,25 @@ pub fn discover_workspace_packages(
                 break;
             }
         }
-        if is_excluded {
-            skipped.push((
-                candidate.path.clone(),
-                "workspace-declaration-excluded".to_string(),
-            ));
-        } else {
+        if !is_excluded {
             packages.push(candidate);
         }
     }
     if budget.exhausted {
-        skipped.push((
-            ".".to_string(),
-            format!(
-                "workspace-declaration-match-limit: reached {PATTERN_MATCH_STATE_LIMIT} pattern states"
-            ),
-        ));
-    }
-    for declaration in &included {
-        if matched.contains(&(declaration.source, declaration.text.as_str())) {
-            continue;
-        }
-        skipped.push((
-            declaration.source.to_string(),
-            format!(
-                "workspace-declaration-no-package-match: {}",
-                declaration.text
-            ),
-        ));
+        gaps.push("its patterns match too many ways to try them all".to_string());
     }
     packages.sort_by(|left, right| answer_format::collation::compare_text(&left.path, &right.path));
     if packages.len() > PACKAGE_LIMIT {
-        skipped.push((
-            ".".to_string(),
-            format!(
-                "workspace-declaration-package-limit: omitted {} declared package roots",
-                packages.len() - PACKAGE_LIMIT
-            ),
+        gaps.push(format!(
+            "{} packages past the first {PACKAGE_LIMIT} are left out",
+            packages.len() - PACKAGE_LIMIT
         ));
     }
     packages.truncate(PACKAGE_LIMIT);
     WorkspaceDiscovery {
         has_declaration: true,
         packages: assign_slugs(packages),
-        skipped: dedupe_skipped(skipped),
+        gaps,
     }
 }
 
@@ -182,72 +165,49 @@ struct Candidate {
     name: Option<String>,
 }
 
-/// `(declared at all, the normalized patterns, what was left out)`.
-fn read_declarations(facts: &PathFacts<'_>) -> (bool, Vec<Pattern>, Vec<(String, String)>) {
-    let mut raw: Vec<(String, &'static str)> = Vec::new();
-    let mut skipped: Vec<(String, String)> = Vec::new();
+/// `(declared at all, the normalized patterns, the gaps in reading them)`.
+fn read_declarations(facts: &PathFacts<'_>) -> (bool, Vec<Pattern>, Vec<String>) {
+    let mut raw: Vec<String> = Vec::new();
+    let mut gaps: Vec<String> = Vec::new();
     let mut has_declaration = false;
     let pnpm = facts.root().join("pnpm-workspace.yaml");
     if facts.kind(&pnpm).is_some() {
         has_declaration = true;
-        for pattern in read_pnpm_patterns(facts.files(), &pnpm, &mut skipped) {
-            raw.push((pattern, "pnpm-workspace.yaml"));
-        }
+        raw.extend(read_pnpm_patterns(facts.files(), &pnpm, &mut gaps));
     }
     let package = facts.root().join("package.json");
     if facts.kind(&package).is_some()
-        && let Some(patterns) = read_node_patterns(facts.files(), &package, &mut skipped)
+        && let Some(patterns) = read_node_patterns(facts.files(), &package, &mut gaps)
     {
         has_declaration = true;
-        for pattern in patterns {
-            raw.push((pattern, "package.json#workspaces"));
-        }
+        raw.extend(patterns);
     }
     if raw.len() > PATTERN_LIMIT {
         // Past the budget a later exclusion could be dropped and a prefix could re-admit a
         // package it removes, so discovery fails closed.
-        skipped.push((
-            ".".to_string(),
-            format!(
-                "workspace-declaration-pattern-limit: omitted {} patterns",
-                raw.len() - PATTERN_LIMIT
-            ),
-        ));
-        return (has_declaration, Vec::new(), skipped);
+        gaps.push(format!("it declares more than {PATTERN_LIMIT} patterns"));
+        return (has_declaration, Vec::new(), gaps);
     }
     let mut patterns = Vec::new();
-    for (text, source) in raw {
-        match normalize_pattern_reason(&text) {
-            Ok((text, exclude)) => patterns.push(Pattern {
-                text,
-                exclude,
-                source,
-            }),
-            Err(reason) => skipped.push((source.to_string(), reason)),
+    for text in raw {
+        match normalize_pattern(&text) {
+            Ok((text, exclude)) => patterns.push(Pattern { text, exclude }),
+            Err(PatternRefusal::TooWide) => {
+                gaps.push(format!("the pattern {} is too wide", quoted(&text)));
+            }
+            Err(PatternRefusal::OutsideRepository) => {}
         }
     }
-    (has_declaration, patterns, skipped)
+    (has_declaration, patterns, gaps)
 }
 
-fn dedupe_skipped(rows: Vec<(String, String)>) -> Vec<(String, String)> {
-    let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
-    rows.into_iter()
-        .filter(|row| seen.insert(row.clone()))
-        .collect()
-}
-
-fn read_pnpm_patterns(
-    files: &dyn SourceFiles,
-    path: &Path,
-    skipped: &mut Vec<(String, String)>,
-) -> Vec<String> {
+fn read_pnpm_patterns(files: &dyn SourceFiles, path: &Path, gaps: &mut Vec<String>) -> Vec<String> {
     let Ok(text) = files.read_text(path) else {
         return Vec::new();
     };
     if text.len() > MANIFEST_MAX_BYTES {
-        skipped.push((
-            "pnpm-workspace.yaml".to_string(),
-            format!("workspace-declaration-skip: exceeds {MANIFEST_MAX_BYTES} byte limit"),
+        gaps.push(format!(
+            "pnpm-workspace.yaml is over {MANIFEST_MAX_BYTES} bytes"
         ));
         return Vec::new();
     }
@@ -271,12 +231,6 @@ fn read_pnpm_patterns(
         if !value.is_empty() {
             patterns.push(value.to_string());
         }
-    }
-    if patterns.is_empty() {
-        skipped.push((
-            "pnpm-workspace.yaml".to_string(),
-            "workspace-declaration-skip: no static packages entries".to_string(),
-        ));
     }
     patterns
 }
@@ -315,14 +269,11 @@ fn unquote(value: &str) -> &str {
 fn read_node_patterns(
     files: &dyn SourceFiles,
     path: &Path,
-    skipped: &mut Vec<(String, String)>,
+    gaps: &mut Vec<String>,
 ) -> Option<Vec<String>> {
     let text = files.read_text(path).ok()?;
     if text.len() > MANIFEST_MAX_BYTES {
-        skipped.push((
-            "package.json".to_string(),
-            format!("workspace-declaration-skip: exceeds {MANIFEST_MAX_BYTES} byte limit"),
-        ));
+        gaps.push(format!("package.json is over {MANIFEST_MAX_BYTES} bytes"));
         return None;
     }
     let manifest = Json::parse(&text)?;
@@ -338,23 +289,25 @@ fn read_node_patterns(
             .collect()
     });
     if strings.is_none() {
-        skipped.push((
-            "package.json".to_string(),
-            "workspace-declaration-skip: workspaces must be a static string array".to_string(),
-        ));
+        gaps.push("the workspaces of package.json are not a list of texts".to_string());
     }
     Some(strings.unwrap_or_default())
 }
 
-/// `(pattern, is an exclusion)`; `None` for a pattern that is unsafe or over a limit.
-#[cfg(test)]
-fn normalize_pattern(value: &str) -> Option<(String, bool)> {
-    normalize_pattern_reason(value).ok()
+/// Why a declared pattern is not followed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PatternRefusal {
+    /// It may not name a place in the repository, so it leaves no package of it out.
+    OutsideRepository,
+    TooWide,
 }
 
-/// `(pattern, is an exclusion)`, or the reason the pattern is left out.
-fn normalize_pattern_reason(value: &str) -> Result<(String, bool), String> {
-    let quoted = || serde_json::to_string(value).unwrap_or_default();
+fn quoted(text: &str) -> String {
+    serde_json::to_string(text).unwrap_or_default()
+}
+
+/// `(pattern, is an exclusion)`.
+fn normalize_pattern(value: &str) -> Result<(String, bool), PatternRefusal> {
     let raw = value.trim();
     let exclude = raw.starts_with('!');
     let body = raw.strip_prefix('!').unwrap_or(raw).replace('\\', "/");
@@ -363,20 +316,14 @@ fn normalize_pattern_reason(value: &str) -> Result<(String, bool), String> {
         && body.as_bytes().get(2) == Some(&b'/')
         && body.as_bytes().first().is_some_and(u8::is_ascii_alphabetic);
     if body.is_empty() || body.starts_with('/') || drive {
-        return Err(format!(
-            "workspace-declaration-skip: invalid absolute pattern {}",
-            quoted()
-        ));
+        return Err(PatternRefusal::OutsideRepository);
     }
     let segments: Vec<&str> = body.split('/').collect();
     if segments
         .iter()
         .any(|segment| *segment == ".." || segment.contains('\0'))
     {
-        return Err(format!(
-            "workspace-declaration-skip: unsafe pattern {}",
-            quoted()
-        ));
+        return Err(PatternRefusal::OutsideRepository);
     }
     let kept: Vec<&str> = segments
         .into_iter()
@@ -392,20 +339,11 @@ fn normalize_pattern_reason(value: &str) -> Result<(String, bool), String> {
                 .count()
         })
         .sum();
-    if kept.len() > PATTERN_MAX_SEGMENTS {
-        return Err(format!(
-            "workspace-declaration-skip: segment limit {PATTERN_MAX_SEGMENTS} exceeded"
-        ));
-    }
-    if globstars > PATTERN_MAX_GLOBSTARS {
-        return Err(format!(
-            "workspace-declaration-skip: globstar limit {PATTERN_MAX_GLOBSTARS} exceeded"
-        ));
-    }
-    if wildcards > PATTERN_MAX_WILDCARDS {
-        return Err(format!(
-            "workspace-declaration-skip: wildcard limit {PATTERN_MAX_WILDCARDS} exceeded"
-        ));
+    if kept.len() > PATTERN_MAX_SEGMENTS
+        || globstars > PATTERN_MAX_GLOBSTARS
+        || wildcards > PATTERN_MAX_WILDCARDS
+    {
+        return Err(PatternRefusal::TooWide);
     }
     let text = if kept.is_empty() {
         ".".to_string()
@@ -415,8 +353,9 @@ fn normalize_pattern_reason(value: &str) -> Result<(String, bool), String> {
     Ok((text, exclude))
 }
 
-/// Every folder below the root holding a `package.json`, found in a bounded walk.
-fn package_directories(facts: &PathFacts<'_>, ignore: &IgnoredNames) -> Vec<Candidate> {
+/// Every folder below the root holding a `package.json`, found in a bounded walk, and whether the
+/// walk stopped before its end.
+fn package_directories(facts: &PathFacts<'_>, ignore: &IgnoredNames) -> (Vec<Candidate>, bool) {
     let mut candidates = Vec::new();
     let mut note_package = |directory: &Path| {
         let manifest = directory.join("package.json");
@@ -428,7 +367,7 @@ fn package_directories(facts: &PathFacts<'_>, ignore: &IgnoredNames) -> Vec<Cand
         }
     };
     note_package(facts.root());
-    walk_sorted(
+    let report = walk_sorted(
         facts.files(),
         facts.root(),
         WalkLimits {
@@ -445,7 +384,7 @@ fn package_directories(facts: &PathFacts<'_>, ignore: &IgnoredNames) -> Vec<Cand
             Flow::Continue
         },
     );
-    candidates
+    (candidates, report.is_cut)
 }
 
 fn declared_literal_package(
@@ -666,13 +605,15 @@ mod tests {
 
     #[test]
     fn a_pattern_that_escapes_or_is_too_wide_is_not_read() {
-        assert_eq!(normalize_pattern("../x"), None);
-        assert_eq!(normalize_pattern("/abs"), None);
-        assert_eq!(normalize_pattern("C:/abs"), None);
-        assert_eq!(normalize_pattern("a/**/b/**/c/**/d"), None);
+        for outside in ["../x", "/abs", "C:/abs"] {
+            let refused = Err(PatternRefusal::OutsideRepository);
+            assert_eq!(normalize_pattern(outside), refused);
+        }
+        let too_wide = Err(PatternRefusal::TooWide);
+        assert_eq!(normalize_pattern("a/**/b/**/c/**/d"), too_wide);
         assert_eq!(
             normalize_pattern("!./apps\\legacy/"),
-            Some(("apps/legacy".to_string(), true))
+            Ok(("apps/legacy".to_string(), true))
         );
     }
 

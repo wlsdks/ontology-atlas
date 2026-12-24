@@ -32,6 +32,8 @@ describe('Changes page reads', () => {
 
   it('recovers an ungranted repository in one press of its named folder', async () => {
     const page = await openChanges();
+    // The page picks its opening tab after a read; Refresh stands on Merged alone.
+    await screen.findByTestId('briefing-range');
     page.setMode('ungranted');
     refresh();
     const stage = await screen.findByTestId('briefing-stage');
@@ -49,6 +51,7 @@ describe('Changes page reads', () => {
   it('says a choice lasts until Atlas quits when a newer Atlas wrote the code folders', async () => {
     const page = await openChanges();
     page.setMode('ungranted-newer');
+    await screen.findAllByRole('button', { name: 'Refresh' });
     refresh();
     const stage = await screen.findByTestId('briefing-stage');
     expect(stage).toHaveAttribute('data-briefing-state', 'ungranted');
@@ -63,19 +66,19 @@ describe('Changes page reads', () => {
     await screen.findByTestId('briefing-ready');
     await choosePeriod('Month');
     setAnchor('2024-02-20');
-    fireEvent.click(await screen.findByTestId('briefing-group-capabilities/checkout'));
+    fireEvent.click(await screen.findByTestId('briefing-group-elements/checkout-service'));
     fireEvent.click(screen.getByRole('button', { name: 'Show diff: src/features/checkout/service.ts' }));
     await screen.findByTestId('briefing-patch');
-    expect(screen.getByRole('link', { name: 'Show capability on map' }).getAttribute('href')).toMatch(/^\/en\/topology\//);
+    expect(screen.getByRole('link', { name: 'Show concept on map' }).getAttribute('href')).toMatch(/^\/en\/topology\//);
     await page.leaveAndReturn();
     await openOriginals();
     expect(screen.getByRole('combobox', { name: 'Period' })).toHaveTextContent('Month');
     expect(range()).toHaveTextContent('February 2024');
-    expect(await screen.findByTestId('briefing-group-capabilities/checkout')).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByTestId('briefing-group-elements/checkout-service')).toHaveAttribute('aria-pressed', 'true');
     await waitFor(() => expect(screen.getByTestId('briefing-patch')).toHaveTextContent('+limit = 20'));
     page.setMode('changed-head');
     refresh();
-    await waitFor(() => expect(screen.getByTestId('briefing-group-capabilities/checkout')).toHaveAttribute('aria-pressed', 'false'));
+    await waitFor(() => expect(screen.getByTestId('briefing-group-elements/checkout-service')).toHaveAttribute('aria-pressed', 'false'));
     expect(screen.queryByTestId('briefing-patch')).toBeNull();
     expect(screen.getByRole('combobox', { name: 'Period' })).toHaveTextContent('Month');
   });

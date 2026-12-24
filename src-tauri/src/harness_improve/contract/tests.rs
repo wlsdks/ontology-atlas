@@ -52,6 +52,7 @@ fn enums_use_the_contracts_camel_case_strings() {
             WriteError::NoteEdited,
             WriteError::Managed,
             WriteError::Held,
+            WriteError::NoMemoryFolder,
         ],
         json!([
             "changedSince",
@@ -59,7 +60,8 @@ fn enums_use_the_contracts_camel_case_strings() {
             "undoChanged",
             "noteEdited",
             "managed",
-            "held"
+            "held",
+            "noMemoryFolder"
         ]),
     );
     round_trip(
@@ -214,6 +216,7 @@ fn kept_row() -> KeptRow {
         kind: Kind::LongCall,
         file: Kind::LongCall.note_file().into(),
         before: Some(2.5),
+        before_sessions: 12,
         after: Some(2.0),
         watching: None,
         verdict: Some(judgment()),
@@ -225,7 +228,7 @@ fn kept_row() -> KeptRow {
 fn kept_row_wire() -> serde_json::Value {
     json!({
         "keepId": "k1", "atMs": 3000, "kind": "longCall", "file": "atlas-long-call.md",
-        "before": 2.5, "after": 2.0, "watching": null,
+        "before": 2.5, "beforeSessions": 12, "after": 2.0, "watching": null,
         "verdict": { "kind": "same", "low": 1.5, "high": 3.5, "sessions": 15 },
         "edited": true, "bytesAdded": 154
     })

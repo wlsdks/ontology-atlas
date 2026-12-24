@@ -19,6 +19,34 @@ const chip = () => (
   </IntlProvider>
 );
 
+const WORKING = { rawAgentName: 'codex', phase: 'planning', summary: 'Reading the cart', targetSlug: null, lastTool: null, updatedAt: Date.now() } as const;
+
+describe('the row of the work under way', () => {
+  const openStatus = (onOpenWork?: () => void) => {
+    render(
+      <IntlProvider locale="en" messages={en} timeZone="UTC">
+        <AgentActivityChip liveWork={WORKING} onOpenConversation={() => {}} onOpenWork={onOpenWork} />
+      </IntlProvider>,
+    );
+    fireEvent.click(screen.getByTestId('agent-activity-status-trigger'));
+    return screen.getByTestId('agent-activity-current-work');
+  };
+
+  it('opens its conversation and closes the list', () => {
+    const onOpenWork = vi.fn();
+    openStatus(onOpenWork);
+    fireEvent.click(screen.getByRole('button', { name: /Codex.*Reading the cart/ }));
+    expect(onOpenWork).toHaveBeenCalledOnce();
+    expect(screen.getByTestId('agent-activity-status-trigger')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('is only read for an agent that has no conversation in this app', () => {
+    const work = openStatus();
+    expect(work).toHaveTextContent('Reading the cart');
+    expect(screen.queryByTestId('agent-activity-open-work')).not.toBeInTheDocument();
+  });
+});
+
 describe('the bell over an activity log', () => {
   it('is not drawn for a quiet folder', () => {
     session.log = { kind: 'absent' };

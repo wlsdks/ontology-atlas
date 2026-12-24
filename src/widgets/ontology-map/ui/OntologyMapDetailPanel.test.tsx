@@ -49,6 +49,7 @@ const labels = {
   summaryFreshnessPrefix: "Description lags membership",
   summaryFreshnessLag: "1d",
   summaryHistoryUnavailable: "History could not be compared",
+  summaryHistoryCut: "The history is cut short",
   noConnections: "no relations recorded yet · relations are declared in frontmatter",
   domainLinks: (count: number) => `${count} links with this domain`,
   close: "Close",
@@ -118,7 +119,7 @@ function renderPanel(
     groups?: OntologyMapDetailPanelProps["groups"];
     reach?: OntologyMapDetailPanelProps["reach"];
     projectSourceLoading?: boolean;
-    summaryHistoryUnavailable?: boolean;
+    untoldSummary?: "unread" | "cut" | null;
     summaryStaleness?: { behindByDays: number } | null;
   } = {},
 ) {
@@ -159,7 +160,7 @@ function panelElement(
       meaningEditAddress={topologyMeaningEditorNodeAddress("domain:views")}
       labels={labels}
       mtimeConflict={overrides.mtimeConflict ?? false}
-      summaryHistoryUnavailable={overrides.summaryHistoryUnavailable}
+      untoldSummary={overrides.untoldSummary}
       summaryStaleness={overrides.summaryStaleness}
       onSelectConnection={overrides.onSelectConnection ?? (() => {})}
       onHoverConnection={overrides.onHoverConnection}
@@ -190,12 +191,20 @@ function panelElement(
 }
 
 describe("OntologyMapDetailPanel history availability", () => {
+  it("says a description older than a cut history could not be compared, and leads to Review", () => {
+    renderPanel(undefined, { untoldSummary: "cut" });
+    const line = screen.getByTestId("summary-history-cut");
+    expect(line).toHaveTextContent(labels.summaryHistoryCut);
+    expect(line).toHaveAttribute("href", "/changes/");
+    expect(screen.getByTestId("map-detail-panel-judgment")).toContainElement(line);
+  });
+
   it("shows incomplete history without a stale verdict and clears it after a completed comparison", () => {
-    const props = { summaryHistoryUnavailable: true, summaryStaleness: { behindByDays: 1 } };
+    const props = { untoldSummary: "unread" as const, summaryStaleness: { behindByDays: 1 } };
     const { rerender } = renderPanel(undefined, props);
     expect(screen.getByTestId("summary-history-unavailable")).toHaveTextContent(labels.summaryHistoryUnavailable);
     expect(screen.queryByTestId("summary-freshness-row")).not.toBeInTheDocument();
-    rerender(panelElement(undefined, { ...props, summaryHistoryUnavailable: false }));
+    rerender(panelElement(undefined, { ...props, untoldSummary: null }));
     expect(screen.queryByTestId("summary-history-unavailable")).not.toBeInTheDocument();
     expect(screen.getByTestId("summary-freshness-row")).toHaveTextContent(labels.summaryFreshnessLag);
     expect(screen.getByTestId("map-detail-panel-judgment")).toContainElement(screen.getByTestId("summary-freshness-row"));

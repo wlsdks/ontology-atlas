@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { askServeProgram, documentAnswersIn } from '../../scripts/design/look/source-text-program.mjs';
 import type { ForYouVaultRows } from '../../src/shared/lib/vault-folder/native-vault/tauri-for-you';
@@ -211,6 +211,60 @@ test.describe('a question answered where it is read', () => {
     await page.getByTestId('app-nav-rail-item-forYou').click();
     await expect(rowOf(page, SHORT)).toBeVisible();
     await expect(rowOf(page, LONG)).toHaveCount(0);
+  });
+
+  test("is held, words kept, while a command the map's agent left would end with it, and goes once that has ended", async ({ page }) => {
+    let runs = false;
+    const opened = await openNeedsYou(page, [LONG, SHORT], { leftRunning: () => runs });
+    await leave(page);
+    await askOnMap(page, opened, 'Start the dev server.');
+    runs = true;
+    await opened.harness.answer(page, 'It is running.');
+    await expect(page.getByTestId('acp-chat-panel').filter({ visible: true })).toHaveAttribute('data-acp-status', 'ready');
+    await page.getByTestId('app-nav-rail-item-forYou').click();
+    await rowOf(page, LONG).click();
+    await field(page).fill(LONG.typed);
+    const record = stageOf(page).getByTestId('for-you-record');
+    await expect(record).toBeDisabled();
+    await expect(record).toHaveAccessibleDescription('A command that the conversation on Map started is still running. You can send when it ends or when you press Stop. Your text stays.');
+    await field(page).press('ControlOrMeta+Enter');
+    expect(await prompts(opened.harness, page), 'only the map asked something').toBe(1);
+    await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(1);
+
+    runs = false;
+    await expect(record, 'looked at again while it is read').toBeEnabled({ timeout: 15_000 });
+    await expect(field(page)).toHaveValue(LONG.typed);
+    await record.click();
+    await expect.poll(() => prompts(opened.harness, page)).toBe(2);
+  });
+
+  test("goes once the person has ended, from there, a command the map's agent left", async ({ page }) => {
+    let runs = false;
+    const opened = await openNeedsYou(page, [LONG, SHORT], { leftRunning: () => runs });
+    await leave(page);
+    await askOnMap(page, opened, 'Start the dev server.');
+    runs = true;
+    const line = `node src/server.js ${Array.from({ length: 12 }, (_, at) => `--route=/shop/page-${at}`).join(' ')}`;
+    const command = `cd /Users/someone/shop && ${line}`;
+    await opened.harness.tool(page, { toolCallId: 'toolu_1', title: command, kind: 'execute', status: 'completed', rawInput: { command, description: 'Start the shop server', run_in_background: true } });
+    await opened.harness.toldWork(page, { subtype: 'background_tasks_changed', tasks: [{ task_id: 'b1', task_type: 'local_bash', description: 'Start the shop server' }] });
+    await opened.harness.answer(page, 'It is running.');
+    await expect(page.getByTestId('acp-chat-panel').filter({ visible: true })).toHaveAttribute('data-acp-status', 'ready');
+    await page.getByTestId('app-nav-rail-item-forYou').click();
+    await rowOf(page, LONG).click();
+    await field(page).fill(LONG.typed);
+    const named = stageOf(page).getByTestId('acp-left-command');
+    await expect(named).toHaveText(line);
+    await expect(named, 'whole, with its folder').toHaveAttribute('title', command);
+    const right = async (at: Locator) => { const box = (await at.boundingBox())!; return Math.round(box.x + box.width); };
+    expect(await right(field(page)), 'the answer keeps to its half').toBeLessThanOrEqual(await right(stageOf(page).getByTestId('for-you-person')));
+    await stageOf(page).getByTestId('for-you-stop-command').click();
+    const record = stageOf(page).getByTestId('for-you-record');
+    await expect(record).toBeEnabled();
+    await expect(field(page)).toHaveValue(LONG.typed);
+    await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(0);
+    await record.click();
+    await expect.poll(() => prompts(opened.harness, page)).toBe(2);
   });
 
   test('stays for a person who opened the document to check it, with its Undo and out of every count', async ({ page }) => {

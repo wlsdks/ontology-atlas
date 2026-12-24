@@ -8,6 +8,7 @@ import {
   type HarnessScopes,
   type PickOutcome,
 } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
+import { useGitLook } from '@/shared/lib/open-vault/git-look';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
 /**
@@ -42,6 +43,7 @@ export function useHarnessScopes(
   const vaultPath = handle ? (getTauriVaultRootPath(handle) ?? null) : null;
   const slugKey = projectSlugs.join('\0');
   const active = handle !== null && vaultPath !== null;
+  const look = useGitLook();
   const [pickNonce, setPickNonce] = useState(0);
   const [lastPick, setLastPick] = useState<PickOutcome | null>(null);
   const key = `${vaultPath ?? ''}\0${slugKey}\0${reloadNonce}\0${pickNonce}`;
@@ -68,7 +70,7 @@ export function useHarnessScopes(
     return () => {
       cancelled = true;
     };
-  }, [active, handle, vaultPath, slugKey, key]);
+  }, [active, handle, vaultPath, slugKey, key, look]);
 
   const pick = useCallback(async (dialogTitle: string) => {
     // A refused pick says the file could not be opened, rather than nothing happening.

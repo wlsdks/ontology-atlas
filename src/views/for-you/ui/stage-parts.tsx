@@ -204,8 +204,8 @@ export const KEYED = 'flex-none gap-2.5';
 
 /**
  * How long the agent has been stopped, in whole minutes, its figure in amber, moving once a minute
- * while the stage shows it. A Claude Code session's start is when Atlas first saw it waiting, so it
- * says "over" that, and no age in the first minute.
+ * while the stage shows it, and no age in the first minute. A Claude Code session's start is when
+ * Atlas first saw it waiting, so it says "over" that.
  */
 export function StopClock({ since, atLeast = false }: { since: number; atLeast?: boolean }) {
   const t = useTranslations('forYou');
@@ -213,13 +213,11 @@ export function StopClock({ since, atLeast = false }: { since: number; atLeast?:
   const [now, setNow] = useState(() => Date.now());
   useTimeout(() => setNow(Date.now()), { at: now + 60_000 - (Math.max(0, now - since) % 60_000) });
   const waited = Math.max(0, now - since);
-  // Under a minute, what is known is only that Atlas has just seen the session waiting.
-  const justSeen = atLeast && waited < 60_000;
   return (
     <span data-testid="for-you-stop-clock" className="flex flex-none items-baseline gap-2">
       <span aria-hidden className="size-2 self-center rounded-full bg-[color:var(--workshop-watch)]" />
       <span className="whitespace-pre">
-        {justSeen ? t('stoppedJustSeen') : (
+        {waited < 60_000 ? t(atLeast ? 'stoppedJustSeen' : 'stoppedJustNow') : (
           <AroundAge sentence={t(atLeast ? 'stoppedForAtLeast' : 'stoppedFor', { age: AGE_SLOT })}>
             <AgeFigure minutes={waited / 60_000} label={waitAge(waited, locale)} tone="watch" className="text-body-lg leading-body font-[var(--font-weight-emphasis)]" />
           </AroundAge>

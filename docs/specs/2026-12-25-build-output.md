@@ -217,3 +217,6 @@ None.
   priority. In the built app the first figure took about 70 seconds at load 4, where the design had said 6 to 18.
   Measured on 14 `target` folders with 1.5 million files, warm, at load 4: one at a time 22 s at normal priority, 32 s
   at utility and 60 s in the background; four at once 8 s at utility and 22 s in the background.
+- 2026-12-25: joined with the act door's one turn for each change (`docs/architecture/acts.md` section 3). A clear waits
+  only for another clear, never for a change of the repository, because it can take minutes. Its log line holds the
+  mark of its repository that nobody can read back. A quit is the door's own, and cuts a clear before its next file.

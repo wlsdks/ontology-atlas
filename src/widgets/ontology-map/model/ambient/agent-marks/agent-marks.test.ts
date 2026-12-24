@@ -70,16 +70,16 @@ describe("what was read", () => {
 });
 
 describe("what was changed", () => {
-  const changes = [{ concept: "x", reach: "inside" as const, order: 1 }, { concept: "x", reach: "itself" as const, order: 2 }, { concept: "y", reach: "inside" as const, order: 3 }];
+  const changes = [{ concept: "x", order: 1 }, { concept: "x", order: 2 }, { concept: "y", order: 3 }];
 
-  it("stays after the turn, and a concept changed itself says so over something inside it", () => {
-    expect(marks(turn([], { changes, phase: "ended" })).changed).toEqual(new Map([["x", "itself"], ["y", "inside"]]));
+  it("stays after the turn, each concept once", () => {
+    expect(marks(turn([], { changes, phase: "ended" })).changed).toEqual(new Set(["x", "y"]));
   });
 
   it("clears when the person opens the concept, until it is changed again", () => {
     const ended = turn([], { changes, phase: "ended" });
-    expect([...agentMarksOf([ended], new Map([["x", 2]])).changed.keys()]).toEqual(["y"]);
-    expect(agentMarksOf([ended], new Map([["x", 1]])).changed.get("x")).toBe("itself");
+    expect([...agentMarksOf([ended], new Map([["x", 2]])).changed]).toEqual(["y"]);
+    expect(agentMarksOf([ended], new Map([["x", 1]])).changed.has("x")).toBe(true);
     expect(agentMarksOf([ended], NOTHING_OPENED).changed.size).toBe(2);
   });
 

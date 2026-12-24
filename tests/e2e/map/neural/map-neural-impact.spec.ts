@@ -10,13 +10,10 @@ import { idOf, openNeural, probe } from "./neural-dogfood";
  * computes the impact from the vault files and compares it with what the painter lit.
  */
 
-/** A concept whose dependents reach at least three distances on the dogfood vault. */
-const SUBJECT = "elements/meaning-gap-findings";
 /** Captures for a person to judge, written only when asked for. */
 const CAPTURE_DIR = process.env.MAP_NEURAL_IMPACT_CAPTURE_DIR ?? null;
 
-/** The subject's own dependencies, and every concept that depends on it with its fewest hops. */
-function impactFromFiles(files: Record<string, string>, slug: string) {
+function relationsOf(files: Record<string, string>) {
   const kindOf = new Map<string, string>();
   const dependsOn = new Map<string, string[]>();
   for (const text of Object.values(files)) {
@@ -26,6 +23,12 @@ function impactFromFiles(files: Record<string, string>, slug: string) {
     const refs = [data.dependencies, data.depends_on].flatMap((list) => (Array.isArray(list) ? list : []));
     dependsOn.set(data.slug, refs.filter((ref): ref is string => typeof ref === "string"));
   }
+  return { kindOf, dependsOn };
+}
+
+/** The subject's own dependencies, and every concept that depends on it with its fewest hops. */
+function impactFromFiles(files: Record<string, string>, slug: string) {
+  const { kindOf, dependsOn } = relationsOf(files);
   const dependents = new Map<string, string[]>();
   for (const [from, refs] of dependsOn) {
     for (const ref of refs) if (kindOf.has(ref) && ref !== from) dependents.set(ref, [...(dependents.get(ref) ?? []), from]);
@@ -61,10 +64,10 @@ function impactFromFiles(files: Record<string, string>, slug: string) {
  * A whole page pixel on the subject's drawn cell that the map's own picking gives to the subject, with the
  * most room to any point it gives another concept: in the cloud a nearer cell may cover the subject's centre.
  */
-async function subjectOnCanvas(page: Page, id: string) {
+async function aimAt(page: Page, id: string) {
   const cell = (await probe(page, (p) => p.nodes())).find((n) => n.id === id);
-  expect(cell && !cell.hidden, `${id} is not drawn`).toBe(true);
-  const aim = await page.evaluate(({ id, x, y, r }) => {
+  if (!cell || cell.hidden) return null;
+  return page.evaluate(({ id, x, y, r }) => {
     const map = (window as unknown as { __atlasMap: { nodeAt(x: number, y: number): string | null } }).__atlasMap;
     const canvas = document.querySelector('[data-testid="ontology-map-canvas"]')!.getBoundingClientRect();
     const others: { x: number; y: number }[] = [];
@@ -85,9 +88,34 @@ async function subjectOnCanvas(page: Page, id: string) {
       }
     }
     return best;
-  }, { id, x: cell!.x, y: cell!.y, r: cell!.radius });
-  expect(aim, `a nearer cell covers all of ${id}`).not.toBeNull();
+  }, { id, x: cell.x, y: cell.y, r: cell.radius });
+}
+
+async function subjectOnCanvas(page: Page, id: string) {
+  const aim = await aimAt(page, id);
+  expect(aim, `a nearer cell covers all of ${id}, or it is not drawn`).not.toBeNull();
   return { x: aim!.x, y: aim!.y };
+}
+
+/** Pixels around the pointer that must belong to the subject, so that a rounded move still meets it. */
+const ROOM_TO_POINT = 2;
+
+/**
+ * Opens Neural and takes the first concept, by name, whose dependents reach at least three distances and
+ * whose cell the pointer can reach. The vault grows, so which cells stand free is not known beforehand.
+ */
+async function openWithSubject(page: Page) {
+  const { vault, legend } = await openNeural(page);
+  await page.mouse.move(2, 2);
+  await waitForMapStill(page, { what: "camera" });
+  const { kindOf } = relationsOf(vault.files);
+  for (const slug of [...kindOf.keys()].sort()) {
+    const expected = impactFromFiles(vault.files, slug);
+    if (Math.max(0, ...Object.values(expected.impact)) < 3) continue;
+    const id = idOf(kindOf.get(slug)!, slug);
+    if (((await aimAt(page, id))?.room ?? 0) >= ROOM_TO_POINT) return { legend, id, expected };
+  }
+  throw new Error("no concept whose impact reaches three distances stands free on the map");
 }
 
 /** The idle gate's last awake frame, in the page's clock. */
@@ -160,11 +188,8 @@ test.describe("Neural's impact on the dogfood vault", () => {
 
   test("selecting a concept lights everything that depends on it, by distance, then rests", async ({ page }) => {
     await page.clock.install();
-    const { vault, legend } = await openNeural(page);
-    const id = idOf("element", SUBJECT);
-    const expected = impactFromFiles(vault.files, SUBJECT);
+    const { legend, id, expected } = await openWithSubject(page);
     const size = Object.keys(expected.impact).length;
-    expect(Math.max(...Object.values(expected.impact)), "the subject no longer reaches three distances").toBeGreaterThanOrEqual(3);
 
     await selectAndSpread(page, id);
     const lit = (await probe(page, (p) => p.dome()!.neural));
@@ -185,8 +210,8 @@ test.describe("Neural's impact on the dogfood vault", () => {
 
   test("pointing across an axon and off it does not replay a selection's spread", async ({ page }) => {
     await page.clock.install();
-    await openNeural(page);
-    await selectAndSpread(page, idOf("element", SUBJECT));
+    const { id } = await openWithSubject(page);
+    await selectAndSpread(page, id);
     const crossing = await axonCrossing(page);
     expect(crossing, "no axon on screen is clear enough to point at").not.toBeNull();
     const { x, y, nx, ny } = crossing!;
@@ -226,13 +251,9 @@ test.describe("Neural's impact on the dogfood vault", () => {
 
   test("pointing at the same concept without selecting it lights only its direct ends", async ({ page }) => {
     await page.clock.install();
-    const { vault, legend } = await openNeural(page);
-    const id = idOf("element", SUBJECT);
-    const expected = impactFromFiles(vault.files, SUBJECT);
+    const { legend, id, expected } = await openWithSubject(page);
     const direct = Object.entries(expected.impact).filter(([, d]) => d === 1).map(([end]) => end).sort();
 
-    await page.mouse.move(2, 2);
-    await waitForMapStill(page, { what: "camera" });
     const at = await subjectOnCanvas(page, id);
     await page.mouse.move(at.x, at.y);
     await expect.poll(() => probe(page, (p) => p.dome()!.neural.focusId), { timeout: 15_000 }).toBe(id);

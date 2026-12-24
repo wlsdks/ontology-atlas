@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use act_door::{
     Became, CatalogueBuilder, Cleared, Door, EffectOf, LineFollows, OfferOf, Offered, Performs,
-    Record,
+    Record, Turns,
 };
 use atlas_contract::{Act, Budget, Operation, wire};
 use confined_files::fault_points::{Fault, FaultRun};
@@ -67,7 +67,7 @@ impl Builds {
         reason = "an effect spends its proof, so it is good for one change"
     )]
     fn remove<Line>(&self, cleared: Cleared<'_, Folder, Number, Line>) -> Became<u8, Infallible> {
-        self.world.add();
+        self.world.add(cleared.turn());
         match cleared.target().then {
             Then::ThereIsRoom => drop(self.disk.lock().unwrap().take()),
             Then::TheDiskStaysFull => {}
@@ -106,7 +106,8 @@ impl Performs<ProbeRemade> for Builds {
 
 /// Both kinds of act over one door.
 fn over(data: &Path) -> (Atlas, Disk) {
-    let door = Door::with_log_in(data.join("app"));
+    let turns = Turns::shared_with_nobody();
+    let door = Door::with_log_in(data.join("app"), turns.clone());
     let world = World::new(data.to_path_buf(), door.clone());
     let disk = Disk::default();
     let mut catalogue = CatalogueBuilder::with_door(door.clone());
@@ -118,6 +119,7 @@ fn over(data: &Path) -> (Atlas, Disk) {
     let atlas = Atlas {
         catalogue: catalogue.build().unwrap(),
         door,
+        turns,
         world,
         data: data.to_path_buf(),
     };

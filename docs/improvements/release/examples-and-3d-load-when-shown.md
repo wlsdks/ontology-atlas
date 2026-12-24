@@ -20,10 +20,15 @@ one link in the side rail led to a screen that used it.
 Both are now loaded at the moment they are shown. The page that shows the example holds its waiting
 picture until it is there. Pages made at build time still include what they need.
 
+On 2026-12-25 the first-run stage, New folder and the workaround panel joined them (`asked-dialogs.ts`,
+`HomePage.tsx`): every start of the app had loaded them, with a folder already open.
+
 ## What it saved
 
 876 KB on 148 pages (2026-11-19). The 3D library: six screens load 5,469 to 5,801 KB in place of
-6,017 to 6,349 (pull request 2094, September 2026).
+6,017 to 6,349 (pull request 2094, September 2026). The three parts of 2026-12-25: 5 KB brotli of the
+map's first load for the panel, and 96 KB raw of the shell for the two dialogs. Memory at the start did
+not change in a way we could measure.
 
 ## What we compared it with
 

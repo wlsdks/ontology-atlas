@@ -1,0 +1,163 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { CleanupPlan } from '@/shared/contract/work-status';
+import type { Became, Step } from '@/shared/lib/atlas-client/act';
+import type { CutOffAct } from '@/shared/lib/acts/tauri-cut-off-acts';
+import { invokeOf, type ActFakes, type AnswerOf, type OperationFakes } from '@/tests/helpers/fake-operations';
+
+import { canPutBack, cleanupPlanSeen, closeCleanupDialog, confirmCleanup, hideCleanup, pressCleanup, putBackRemoved, useCleanup, useCutOffRemoval } from './cleanup-run';
+
+const native = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock('@tauri-apps/api/core', () => ({
+  isTauri: () => true,
+  invoke: native.invoke,
+  Channel: class {
+    onmessage: (step: unknown) => void;
+    constructor(onmessage: (step: unknown) => void) {
+      this.onmessage = onmessage;
+    }
+  },
+}));
+
+type Removed = Became<'work_status_cleanup'>;
+type PutBack = Became<'work_status_cleanup_put_back'>;
+const REPOSITORY = '/work/shop';
+const items = ['one', 'two'].map(name => ({ key: `branch:${name}`, branch: name, sha: 'abc1234', worktree: name, place: `trees/${name}`, lastCommitAt: null }));
+const plan: CleanupPlan = { baseBranch: 'main', fetch: 'fetched', fetchedAt: null, remove: items, kept: [] };
+const removed: Removed = { kind: 'done', did: { left: 'nothing', freeBeforeBytes: 10, freeAfterBytes: 20 } };
+const back = (did: 'whole' | 'settings-stopped'): PutBack => ({ kind: 'done', did });
+const keys = items.map(item => item.key).reverse();
+
+const UNREAD: AnswerOf<'acts_cut_off'> = { refused: { code: 'another-atlas', class: 'not-now', retry: { kind: 'never' } } };
+const cutOffRow: CutOffAct = { id: 'o1', n: 0, act: 'work_status_cleanup', atMs: 5, on: 'one', isOfANewerAtlas: false, inOpenFolder: null, inCodeFolder: true };
+let cutOff: CutOffAct[] | 'unread' = [];
+const dismissed = vi.fn();
+function rust(fakes: ActFakes) {
+  const operations: OperationFakes = { acts_cut_off: () => (cutOff === 'unread' ? UNREAD : cutOff) };
+  native.invoke.mockImplementation(invokeOf({ ...fakes, ...operations }, (command, input) => (command === 'acts_cut_off_dismiss' ? dismissed(input) : Promise.reject(new Error(command)))));
+}
+const asked = (name: string, ask: string) => native.invoke.mock.calls.filter(([command, sent]) => command === name && (sent as { ask: string }).ask === ask).length;
+const removal = (press: () => Removed[] | Promise<Removed[]>): ActFakes => ({ work_status_cleanup: { offer: () => ({ shown: plan }), press } });
+const shown = () => renderHook(() => useCleanup()).result.current;
+const statuses = () => shown().rows.map(row => row.status);
+
+beforeEach(() => {
+  native.invoke.mockReset();
+  cleanupPlanSeen.write('seen');
+  cutOff = [];
+  dismissed.mockReset();
+});
+afterEach(() => act(() => closeCleanupDialog()));
+
+describe('the cleanup run', () => {
+  it('ends every row from the answer when no step arrived', async () => {
+    rust(removal(() => [removed, { kind: 'unknown' }]));
+    await act(() => pressCleanup(REPOSITORY));
+    expect(statuses()).toEqual(['removed', 'unknown']);
+    expect(shown().phase).toBe('done');
+  });
+
+  it('says unknown of what no step told when the answer is lost, and offers no removal of it', async () => {
+    rust({
+      work_status_cleanup: {
+        offer: () => ({ shown: plan }),
+        press: tell => {
+          tell({ n: 0, became: removed } satisfies Step<'work_status_cleanup'>);
+          return Promise.reject(new Error('the window lost the answer'));
+        },
+      },
+    });
+    await act(() => pressCleanup(REPOSITORY));
+    expect(statuses()).toEqual(['removed', 'unknown']);
+    act(() => confirmCleanup());
+    expect(asked('work_status_cleanup', 'press')).toBe(1);
+  });
+
+  it('keeps a run and its result while the screen is away, and removes nothing twice', async () => {
+    let end: (told: Removed[]) => void = () => {};
+    rust(removal(() => new Promise(resolve => { end = resolve; })));
+    let running: Promise<void> = Promise.resolve();
+    await act(async () => { running = pressCleanup(REPOSITORY); });
+    act(() => hideCleanup());
+    await act(() => pressCleanup(REPOSITORY));
+    expect(shown()).toMatchObject({ phase: 'removing', open: true });
+    act(() => hideCleanup());
+    await act(async () => { end([removed, removed]); await running; });
+    await act(() => pressCleanup(REPOSITORY));
+    expect(shown()).toMatchObject({ phase: 'done', open: true });
+    expect(statuses()).toEqual(['removed', 'removed']);
+    expect([asked('work_status_cleanup', 'offer'), asked('work_status_cleanup', 'press')]).toEqual([1, 1]);
+  });
+
+  it.each<[string, CutOffAct[] | 'unread', boolean, boolean]>([
+    ['of this repository', [cutOffRow], true, true],
+    ['of a repository its line does not say', [{ ...cutOffRow, inCodeFolder: null }], true, false],
+    ['in a log that could not be read', 'unread', true, false],
+    ['of another repository', [{ ...cutOffRow, on: 'three', inCodeFolder: false }], false, false],
+    ['of another folder, whose branch is here', [{ ...cutOffRow, inCodeFolder: false }], true, false],
+    ['of a server', [{ ...cutOffRow, act: 'server_stop' }], false, false],
+  ])('after a cut-off removal %s it asks (or not), and Remove answers for that row alone', async (_whose, rows, asks, answers) => {
+    cutOff = rows;
+    rust(removal(() => [removed, removed]));
+    await act(() => pressCleanup(REPOSITORY));
+    expect(shown().phase).toBe(asks ? 'confirm' : 'done');
+    if (!asks) return;
+    expect(shown().rows.map(({ item }) => item.branch)).toEqual(['one', 'two']);
+    expect(asked('work_status_cleanup', 'press')).toBe(0);
+    await act(async () => confirmCleanup());
+    expect(statuses()).toEqual(['removed', 'removed']);
+    expect(dismissed.mock.calls).toEqual(answers ? [[{ id: 'o1', n: 0 }]] : []);
+  });
+
+  it('keeps the row of a cut-off removal when the Remove that answers it was refused', async () => {
+    cutOff = [cutOffRow];
+    rust({ work_status_cleanup: { offer: () => ({ shown: plan }), press: () => ({ refused: { code: 'offer-expired', class: 'changed', retry: { kind: 'never' } } }) } });
+    await act(() => pressCleanup(REPOSITORY));
+    await act(async () => confirmCleanup());
+    expect(shown().phase).toBe('failed');
+    expect(dismissed).not.toHaveBeenCalled();
+  });
+
+  it('tells a repository alone in its folder that a removal was cut off there', async () => {
+    cutOff = [cutOffRow];
+    rust({});
+    const { result, rerender } = renderHook(({ enabled }) => useCutOffRemoval(REPOSITORY, enabled), { initialProps: { enabled: false } });
+    expect(result.current).toBe(false);
+    rerender({ enabled: true });
+    await waitFor(() => expect(result.current).toBe(true));
+  });
+
+  it('says why a whole press was refused', async () => {
+    rust({ work_status_cleanup: { offer: () => ({ shown: plan }), press: () => ({ refused: { code: 'offer-expired', class: 'changed', retry: { kind: 'never' } } }) } });
+    await act(() => pressCleanup(REPOSITORY));
+    expect(shown()).toMatchObject({ phase: 'failed', failure: 'offer-expired' });
+  });
+
+  it('offers Put back again until every row is back whole', async () => {
+    const told: PutBack[][] = [[back('whole'), back('settings-stopped')], [back('whole')]];
+    const offers = [keys, [items[0]!.key]];
+    rust({
+      ...removal(() => [removed, removed]),
+      work_status_cleanup_put_back: { offer: () => ({ shown: { keys: offers.shift()! } }), press: () => told.shift()! },
+    });
+    await act(() => pressCleanup(REPOSITORY));
+    await act(() => putBackRemoved());
+    expect(statuses()).toEqual(['settingsStopped', 'putBack']);
+    expect(canPutBack(shown())).toBe(true);
+    await act(() => putBackRemoved());
+    expect(statuses()).toEqual(['putBack', 'putBack']);
+    expect(canPutBack(shown())).toBe(false);
+  });
+
+  it('says unknown of a Put back whose answer was lost', async () => {
+    rust({
+      ...removal(() => [removed, removed]),
+      work_status_cleanup_put_back: { offer: () => ({ shown: { keys } }), press: () => Promise.reject(new Error('lost')) },
+    });
+    await act(() => pressCleanup(REPOSITORY));
+    await act(() => putBackRemoved());
+    expect(statuses()).toEqual(['leftUnknown', 'leftUnknown']);
+    expect(shown().putBack).toBe('done');
+  });
+});

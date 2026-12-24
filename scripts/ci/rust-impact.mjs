@@ -4,16 +4,20 @@
  *
  *   node scripts/ci/rust-impact.mjs --base=origin/main         # what this checkout's change selects
  *   node scripts/ci/rust-impact.mjs --base=<rev> --head=<rev>  # what a past change selected
- *   node scripts/ci/rust-impact.mjs --event=push --before=<sha> --tree=<sha> --exclude-run=<id>
+ *   node scripts/ci/rust-impact.mjs --event=repository_dispatch --green='<sha> <sha>' --tree=<sha> --exclude-run=<id>
  *
- * A pull request or a push to main tests the portable crates its change selects, on Linux, and starts
- * none of `WHOLE_RUN_JOBS`. A scheduled or manual run is a whole run: it starts every one of them and
- * tests every crate.
+ * A pull request or main's hourly run tests the portable crates its change selects, on Linux, and starts
+ * none of `WHOLE_RUN_JOBS`. The hourly run's change is everything since the last commit of main whose
+ * own run was green (`--green`, newest first). A scheduled run, and one started by hand on main or a tag, is a whole run: it
+ * starts every one of them and tests every crate. By hand on a branch, `--systems` names the systems whose jobs start
+ * (`windows`, `macos`, `linux`), or `all` for a whole run; without a name the plan refuses.
  *
  * A changed file selects its crate (the deepest workspace member whose folder holds it; any other
- * `src-tauri/` file is the app's), and every crate that depends on a selected one, through any path
+ * `src-tauri/` file is the app's), and every crate that depends on a selected one, through a path
  * dependency `cargo metadata` lists or a Rust file that names another member's folder
- * (`crates/<name>/`), is selected too. `rust-test-crates.mjs` says which of them are portable.
+ * (`crates/<name>/`), is selected too. One that needs it only for its tests, as a dev-dependency or in
+ * a test file, is selected without its own dependents, whose programs cannot differ. A comment names
+ * nothing. `rust-test-crates.mjs` says which of them are portable.
  *
  * A file outside `src-tauri/` selects the crates whose Rust files name it or a folder above it
  * (`pathsReadBy`). One that only a crate's tests name selects that crate without its dependents, whose
@@ -21,7 +25,7 @@
  * tests every crate. The workflow's `paths:` filter has to let each file that selects a portable
  * crate start it, which `rust-impact.test.mjs` holds.
  *
- * Every crate is selected by a push with no earlier commit, a planner that cannot
+ * Every crate is selected by a run with no earlier commit to compare with, a planner that cannot
  * read the change, and a change to the toolchain, Cargo configuration, the workspace manifest or
  * lockfile (beyond version fields), `.gitattributes`, this workflow, its nextest install action or the
  * crate-selection scripts.
@@ -30,8 +34,9 @@
  * version, a JSON `"version"`, the MCP surface's `serverVersion`, and the ACP registry snapshot's
  * pinned package versions and cutoff) selects nothing.
  *
- * On a push or a whole run, an earlier run of the same tree that passed every job this plan
- * would run (`scripts/desktop/find-passing-run-of-tree.mjs`) is reused and nothing runs.
+ * On a run of main, an earlier run of the same tree that passed every job this plan would run
+ * (`scripts/desktop/find-passing-run-of-tree.mjs`) is reused and nothing runs. The hourly run reuses
+ * one only when the commit before it was green: a pull request's run judged its own change alone.
  *
  * Prints `key=value` lines and appends them to `$GITHUB_OUTPUT` when that is set.
  */
@@ -40,7 +45,8 @@ import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { PORTABLE_JOB, WHOLE_RUN_JOBS } from '../desktop/whole-rust-run.mjs';
+import { JOBS_OF_SYSTEM, PORTABLE_JOB, WHOLE_RUN_JOBS } from '../desktop/whole-rust-run.mjs';
+import { MAIN_EVENT, lastGreenCommit } from './plan-base.mjs';
 import { rustTestCrates } from './rust-test-crates.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -235,20 +241,26 @@ function rustFiles(directory, skip = new Set()) {
 }
 
 /**
- * `{ packages: [{ name, dir, deps }] }` from `cargo metadata --no-deps`: each workspace member with
- * its folder relative to `root` and the members it depends on in any dependency kind.
+ * `{ packages: [{ name, dir, deps, testDeps }] }` from `cargo metadata --no-deps`: each workspace
+ * member with its folder relative to `root`, the members it is built from and those only its tests use.
  */
 export function workspaceGraph(metadata, root) {
   const members = new Set(metadata.workspace_members);
   const own = metadata.packages.filter((pkg) => members.has(pkg.id));
   const names = new Set(own.map((pkg) => pkg.name));
   return {
-    packages: own.map((pkg) => ({
-      name: pkg.name,
-      dir: path.relative(root, path.dirname(pkg.manifest_path)).split(path.sep).join('/'),
-      deps: [...new Set(pkg.dependencies.filter((dep) => dep.path && names.has(dep.name)).map((dep) => dep.name))]
-        .filter((name) => name !== pkg.name),
-    })),
+    packages: own.map((pkg) => {
+      const members = (isTest) => new Set(pkg.dependencies
+        .filter((dep) => dep.path && names.has(dep.name) && dep.name !== pkg.name && (dep.kind === 'dev') === isTest)
+        .map((dep) => dep.name));
+      const deps = members(false);
+      return {
+        name: pkg.name,
+        dir: path.relative(root, path.dirname(pkg.manifest_path)).split(path.sep).join('/'),
+        deps: [...deps],
+        testDeps: [...members(true)].filter((name) => !deps.has(name)),
+      };
+    }),
   };
 }
 
@@ -264,7 +276,7 @@ export function repositoryPathOf(literal) {
 
 /** A Rust file that climbs from its package to the checkout, so a plain literal in it can be a repository path. */
 const findsCheckout = (text) =>
-  /\brepository_root\(/.test(text) || (text.includes('CARGO_MANIFEST_DIR') && /"\/?\.\.(?:\/\.\.)*\/?"/.test(text));
+  /\b(?:repository_root|source_rules::checkout)\(/.test(text) || (text.includes('CARGO_MANIFEST_DIR') && /"\/?\.\.(?:\/\.\.)*\/?"/.test(text));
 const CLIMBS = /^\/?(?:\.\.\/)+/;
 const TEST_FILE = /(?:^|\/)tests\/|(?:^|[/_])tests\.rs$/;
 
@@ -284,10 +296,18 @@ export function pathsReadBy(text) {
   });
 }
 
+/** Rust text without its comments. A string or character stays whole, so a `//` inside one is no comment. */
+export function withoutComments(text) {
+  return text.replace(
+    /\br(#*)"[\s\S]*?"\1|"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\\n]|\\[^\n']+|\\')'|\/\/[^\n]*|\/\*[\s\S]*?\*\//g,
+    (part) => (part.startsWith('//') || part.startsWith('/*') ? ' ' : part),
+  );
+}
+
 /**
- * Each package with the members whose folder (`crates/<name>/`) its Rust names added to its `deps`,
- * the repository paths its sources read as `reads` and those only its tests read as `testReads`.
- * `filesOf` gives a package's Rust as `[{ file, text }]`.
+ * Each package with the members whose folder (`crates/<name>/`) its Rust names added to its `deps`, or
+ * to its `testDeps` when only its tests name it, the repository paths its sources read as `reads` and
+ * those only its tests read as `testReads`. `filesOf` gives a package's Rust as `[{ file, text }]`.
  */
 export function withSourceReads(graph, filesOf) {
   const folders = graph.packages
@@ -295,12 +315,16 @@ export function withSourceReads(graph, filesOf) {
     .map((pkg) => ({ name: pkg.name, marker: `crates/${path.posix.basename(pkg.dir)}/` }));
   return {
     packages: graph.packages.map((pkg) => {
-      const files = filesOf(pkg);
-      const folderReads = folders.filter(({ name, marker }) => name !== pkg.name && files.some(({ text }) => text.includes(marker))).map(({ name }) => name);
-      const readIn = (isTest) => new Set(files.filter(({ file }) => TEST_FILE.test(file) === isTest).flatMap(({ text }) => pathsReadBy(text)));
+      const files = filesOf(pkg).map(({ file, text }) => ({ isTest: TEST_FILE.test(file), text: withoutComments(text) }));
+      const foldersIn = (isTest) => folders
+        .filter(({ name, marker }) => name !== pkg.name && files.some((each) => each.isTest === isTest && each.text.includes(marker)))
+        .map(({ name }) => name);
+      const deps = new Set([...pkg.deps, ...foldersIn(false)]);
+      const testDeps = new Set([...(pkg.testDeps ?? []), ...foldersIn(true)].filter((name) => !deps.has(name)));
+      const readIn = (isTest) => new Set(files.filter((each) => each.isTest === isTest).flatMap(({ text }) => pathsReadBy(text)));
       const reads = readIn(false);
       const testReads = [...readIn(true)].filter((read) => !reads.has(read));
-      return { ...pkg, deps: [...new Set([...pkg.deps, ...folderReads])], reads: [...reads].sort(), testReads: testReads.sort() };
+      return { ...pkg, deps: [...deps], testDeps: [...testDeps], reads: [...reads].sort(), testReads: testReads.sort() };
     }),
   };
 }
@@ -318,7 +342,7 @@ const covers = (read, file) => {
   const folders = file.split('/');
   return read.split('/').every((part, at) => part === folders[at] || (part.startsWith('{') && folders[at] !== undefined));
 };
-const BOUNDARY_PACKAGE = 'confined-files';
+const BOUNDARY_PACKAGE = 'source-rules';
 
 /**
  * The packages a changed file selects: `{ every: reason }`, or `{ crates }` with, for a file only
@@ -373,7 +397,10 @@ export function gitattributesSelection(diff, graph) {
   return { crates: [...crates] };
 }
 
-/** The selected crates and every crate that depends on one of them, transitively. */
+/**
+ * The selected crates, every crate built from one of them, transitively, and every crate whose tests
+ * alone use one of those.
+ */
 export function withDependents(selected, graph) {
   const result = new Set(selected);
   let grew = true;
@@ -386,7 +413,8 @@ export function withDependents(selected, graph) {
       }
     }
   }
-  return result;
+  const testing = graph.packages.filter((pkg) => (pkg.testDeps ?? []).some((dep) => result.has(dep)));
+  return new Set([...result, ...testing.map((pkg) => pkg.name)]);
 }
 
 /**
@@ -428,11 +456,35 @@ export function everyCratePlan(graph, reason, mode = 'all') {
   return { mode, reason, crates: graph.packages.map((pkg) => pkg.name) };
 }
 
+const SYSTEMS = Object.keys(JOBS_OF_SYSTEM);
+
+/**
+ * The systems a run started by hand checks; every one for a whole run. On 2026-12-24 eight runs by
+ * hand on branches took 566 machine minutes, with no way to ask for one system.
+ */
+export function systemsByHand({ systems = '', ref = '' }) {
+  const named = [...new Set(systems.split(/\s+/).filter(Boolean))];
+  const unknown = named.filter((name) => name !== 'all' && !SYSTEMS.includes(name));
+  if (unknown.length > 0) throw new Error(`no such system: ${unknown.join(', ')}; name ${SYSTEMS.join(', ')} or all`);
+  const wholeOnly = ref === 'refs/heads/main' || ref.startsWith('refs/tags/');
+  if (named.includes('all') || (wholeOnly && named.length === 0)) return SYSTEMS;
+  if (wholeOnly) throw new Error('main and a tag take whole runs alone, which a release and `pnpm main:health` read; name no system');
+  if (named.length === 0) {
+    throw new Error('name what this branch needs: gh workflow run windows-beta-check.yml --ref <branch> -f systems=windows'
+      + ' (or macos, linux, two of them, or all, which takes 60 to 90 machine minutes)');
+  }
+  return named;
+}
+
 /** The workflow outputs for a plan; `portable` names the crates `rust-test-crates.mjs` calls portable. */
 export function planOutputs(plan, portable) {
   const { mode, reason } = plan;
-  const whole = mode === 'whole';
-  return { mode, reason, crates: [...plan.crates].sort().join(' '), portable: portable.some((name) => plan.crates.includes(name)), whole };
+  const systems = mode === 'whole' ? SYSTEMS : plan.systems ?? [];
+  return {
+    mode, reason, crates: [...plan.crates].sort().join(' '),
+    portable: !plan.systems && portable.some((name) => plan.crates.includes(name)),
+    ...Object.fromEntries(SYSTEMS.map((name) => [name, systems.includes(name)])),
+  };
 }
 
 function git(args) {
@@ -440,8 +492,8 @@ function git(args) {
 }
 
 function parseArgs(argv) {
-  const options = { event: 'pull_request', base: '', head: 'HEAD', baseRef: '', before: '', metadata: '', repo: '', tree: '', excludeRun: '' };
-  const keys = { '--event=': 'event', '--base=': 'base', '--head=': 'head', '--base-ref=': 'baseRef', '--before=': 'before', '--metadata=': 'metadata', '--repo=': 'repo', '--tree=': 'tree', '--exclude-run=': 'excludeRun' };
+  const options = { event: 'pull_request', base: '', head: 'HEAD', baseRef: '', green: '', systems: '', ref: '', metadata: '', repo: '', tree: '', excludeRun: '' };
+  const keys = { '--event=': 'event', '--base=': 'base', '--head=': 'head', '--base-ref=': 'baseRef', '--green=': 'green', '--systems=': 'systems', '--ref=': 'ref', '--metadata=': 'metadata', '--repo=': 'repo', '--tree=': 'tree', '--exclude-run=': 'excludeRun' };
   for (const arg of argv) {
     if (arg === '--') continue;
     const prefix = Object.keys(keys).find((key) => arg.startsWith(key));
@@ -451,10 +503,21 @@ function parseArgs(argv) {
   return options;
 }
 
+/** Whether `commit` lies under HEAD, so that a run of HEAD covers what came after it. */
+function underHead(commit) {
+  return spawnSync('git', ['merge-base', '--is-ancestor', commit, 'HEAD^'], { cwd: ROOT, stdio: 'ignore' }).status === 0;
+}
+
+/** Whether a plan may take over an earlier run's verdict on the same tree: main's hourly one only over a green commit. */
+export function mayReuse(options) {
+  if (options.event !== MAIN_EVENT) return options.event !== 'pull_request';
+  return lastGreenCommit(options.green, underHead) === git(['rev-parse', 'HEAD^']).trim();
+}
+
 /** The revision to compare with, or a reason every crate runs. */
 function baseFor(options) {
-  const base = options.base || (options.event === 'push' ? options.before : options.baseRef && `origin/${options.baseRef}`);
-  if (!base || /^0+$/.test(base)) return { every: 'no earlier commit to compare with' };
+  const base = options.base || (options.event === MAIN_EVENT ? lastGreenCommit(options.green, underHead) : options.baseRef && `origin/${options.baseRef}`);
+  if (!base) return { every: 'no earlier commit to compare with' };
   try {
     return { base: git(['merge-base', base, options.head]).trim() };
   } catch {
@@ -489,8 +552,8 @@ function changesSince(base, head, graph) {
   });
 }
 
-/** What a run this plan may reuse has passed: a whole run for a whole run, the portable tests for a push. */
-const reuseArgs = (outputs) => (outputs.whole ? ['--whole-rust-run'] : [`--require-job=${PORTABLE_JOB}`]);
+/** What a run this plan may reuse has passed: a whole run for a whole run, the portable tests for the hourly one. */
+const reuseArgs = (outputs) => (outputs.mode === 'whole' ? ['--whole-rust-run'] : [`--require-job=${PORTABLE_JOB}`]);
 
 function passingRunOfTree(options, outputs) {
   const result = spawnSync(
@@ -503,10 +566,12 @@ function passingRunOfTree(options, outputs) {
   return /^run=(\d+)$/m.exec(result.stdout ?? '')?.[1] ?? null;
 }
 
-/** What one event checks: a whole run every crate, a pull request or push what its change selects. */
+/** What one event checks: a whole run every crate, a pull request or main's hourly run what its change selects. */
 export function planFor(options, graph) {
   if (options.event === 'schedule' || options.event === 'workflow_dispatch') {
-    return everyCratePlan(graph, `a ${options.event} run checks every crate`, 'whole');
+    const systems = options.event === 'schedule' ? SYSTEMS : systemsByHand(options);
+    if (systems.length === SYSTEMS.length) return everyCratePlan(graph, `a ${options.event} run checks every crate`, 'whole');
+    return { ...everyCratePlan(graph, `started by hand for ${systems.join(' and ')}`, 'systems'), systems };
   }
   const target = baseFor(options);
   if (target.every) return everyCratePlan(graph, target.every);
@@ -527,9 +592,9 @@ function main() {
   );
   const graph = withSourceReads(workspaceGraph(metadata, ROOT), rustFilesOf(ROOT));
   let outputs = { ...planOutputs(planFor(options, graph), rustTestCrates(workspace).portable), run: '' };
-  if (options.event !== 'pull_request' && options.tree && outputs.portable) {
+  if (options.tree && outputs.portable && mayReuse(options)) {
     const run = passingRunOfTree(options, outputs);
-    if (run) outputs = { ...outputs, mode: 'reused', reason: `run ${run} passed every job this plan would run on this tree`, portable: false, whole: false, run };
+    if (run) outputs = { ...outputs, mode: 'reused', reason: `run ${run} passed every job this plan would run on this tree`, portable: false, ...Object.fromEntries(SYSTEMS.map((name) => [name, false])), run };
   }
   const lines = Object.entries(outputs).map(([key, value]) => `${key}=${value}`);
   console.log(lines.join('\n'));
@@ -541,5 +606,10 @@ function main() {
 }
 
 if (import.meta.main) {
-  main();
+  try {
+    main();
+  } catch (error) {
+    console.log(`::error::${error.message}`);
+    process.exitCode = 1;
+  }
 }

@@ -6,7 +6,7 @@ use std::fmt;
 use serde::Deserialize;
 use serde::Serialize;
 
-use super::ids::{CallId, ModeId, ModelId, OptionId, RequestId, SessionId};
+use super::ids::{CallId, ConfigId, ConfigValue, ModeId, ModelId, OptionId, RequestId, SessionId};
 use super::json::{Envelope, Json};
 use super::kinds::calls;
 
@@ -35,6 +35,7 @@ calls! {
         "session/prompt" => Prompt(Prompt),
         "session/set_model" => SetModel(SetModel),
         "session/set_mode" => SetMode(SetMode),
+        "session/set_config_option" => SetConfigOption(SetConfigOption),
     }
 }
 
@@ -222,6 +223,15 @@ pub struct SetModel {
 pub struct SetMode {
     pub session_id: SessionId,
     pub mode_id: ModeId,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(any(test, feature = "test-hooks"), derive(Deserialize))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SetConfigOption {
+    pub session_id: SessionId,
+    pub config_id: ConfigId,
+    pub value: ConfigValue,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

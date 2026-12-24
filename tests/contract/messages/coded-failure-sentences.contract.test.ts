@@ -154,6 +154,19 @@ const BUILT_AT_RUN_TIME: { where: string; argument: string; codes: (files: Shipp
       return (staticStrFunctionsOf(crate).get('code') ?? []).map((code) => `organization-hand-${code}`);
     },
   },
+  {
+    where: 'src-tauri/src/organization/jobs.rs',
+    argument: '&format!("organization-job- ", refusal.code())',
+    codes: () => {
+      const crate = shipped(readFileSync(path.join(ROOT, 'src-tauri/crates/organization-documents/src/rules_file.rs'), 'utf8'));
+      return (staticStrFunctionsOf(crate).get('code') ?? []).map((code) => `organization-job-${code}`);
+    },
+  },
+  {
+    where: 'src-tauri/src/vault/connectors_change.rs',
+    argument: 'code',
+    codes: () => staticStrFunctionsOf(shipped(readFileSync(path.join(ROOT, 'src-tauri/crates/vault-records/src/connectors/change.rs'), 'utf8'))).get('code') ?? [],
+  },
 ];
 
 interface ShippedFile {

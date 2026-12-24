@@ -6,7 +6,7 @@ paths:
   - "src-tauri/src/**"
   - "src-tauri/capabilities/**"
   - "src-tauri/*.json"
-  - "src-tauri/crates/{act-door,agent-file-scan,agent-undo,build-depth,confined-files,hardened-git,mcp-server,open-folder,project-source,repository-survey,source-reads,source-scan,vault-index,vault-validation,worktree-conflicts}/**"
+  - "src-tauri/crates/{act-door,agent-file-scan,agent-undo,build-depth,confined-files,hardened-git,mcp-server,open-folder,project-source,repository-survey,source-reads,source-scan,started-work,vault-index,vault-validation,worktree-conflicts}/**"
   - "tests/e2e/web-surface-smoke.spec.ts"
   - "tests/e2e/design-audits/responsive-overflow-audit.spec.ts"
   - "src/shared/config/mcp/mcp-server-launch.ts"
@@ -138,7 +138,7 @@ model (`babe4baa`):
 | Read | through the bundled MCP server: the granted vault, and the project it sits in as `atlas/` only while that project is a granted source (`OATLAS_REPO_ROOT`); a read naming a folder outside those two never reaches the server |
 | Run | the app's bundled server, one per conversation and vault, in a cleared environment (vault, profile, the provider as client name); killed on a vault change, Clear, window close, a timeout or a closed pipe |
 | Send | each tool reply, cut at 6,000 characters (55,152 when it carries a `revision`), to the provider the person chose, with the next request, which the app composes; the page never holds a reply's text, a preview and an Apply error aside |
-| Gate | the construction profile plus `get_constellation` only; a granted vault; a write applies at once only under `atlasWriteAppliesWithoutCard` with the turn's undo copy taken, and any call binding a folder outside the opened ones waits on a card that shows its arguments and previews nothing; a held write is applied only by its id, with the arguments the app kept |
+| Gate | the construction profile plus `get_constellation` only; a granted vault; a write applies at once only under the rule crate `agent-writes` with the turn's undo copy taken, and any call binding a folder outside the opened ones waits on a card that shows its arguments and previews nothing; a held write is applied only by its id, with the arguments the app kept |
 | Record | every remembered reply a request body carries, as `toolReplies` (tool, characters, SHA-256; never the text) in `.ontology-atlas/llm-audit.jsonl` |
 
 Another tool, folder, recipient or record needs a record.

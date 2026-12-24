@@ -9,6 +9,15 @@ export interface ChatWaitAsk {
   target: string | null;
   /** The folder the agent says a command runs in; absent or `null` when it does not say. */
   cwd?: string | null;
+  /** What the card holds, for a card whose turn has already ended; `target` then names every file known. */
+  card?: ChatWaitCard;
+}
+
+export interface ChatWaitCard {
+  changes: number;
+  files: readonly string[];
+  /** Every change names its files. */
+  isWhole: boolean;
 }
 
 /**
@@ -27,6 +36,8 @@ export interface ChatWait {
   ask?: ChatWaitAsk | null;
   request?: string | null;
   door?: AppAddress | null;
+  /** The workarounds fix whose conversation asks: its door's screen shows it only once it is seated there. */
+  fixId?: string | null;
   /** What another screen may answer of it in place; absent or `null` where it may answer nothing. */
   answer?: ChatWaitAnswer | null;
   /** The pid of the Atlas agent program that asks, which Work status lists it under. */

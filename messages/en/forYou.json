@@ -6,13 +6,15 @@
     "waiting": "{parts} waiting",
     "waitingToo": "{parts} also waiting",
     "part": {
+      "cutOff": "{count, plural, one {# change to check} other {# changes to check}}",
       "questions": "{count, plural, one {# question} other {# questions}}",
       "harness": "{count, plural, one {# memory proposal} other {# memory proposals}}",
       "kept": "{count, number} to decide"
     },
     "join": {
       "two": "{a} and {b}",
-      "three": "{a}, {b} and {c}"
+      "three": "{a}, {b} and {c}",
+      "four": "{a}, {b}, {c} and {d}"
     },
     "oldest": "the oldest from {age} ago",
     "none": "Nothing waiting",
@@ -20,6 +22,7 @@
   },
   "watch": "{running, plural, one {# Claude Code session working} other {# Claude Code sessions working}} · none stopped",
   "groupStopped": "Agents stopped for you",
+  "groupCutOff": "Changes to check",
   "groupQuestions": "Questions to answer",
   "groupAnswered": "Answered",
   "groupCheck": "Questions to check",
@@ -30,10 +33,14 @@
   "stoppedFor": "Stopped {age}",
   "stoppedForAtLeast": "Stopped over {age}",
   "stoppedJustSeen": "Seen stopped just now",
+  "stoppedJustNow": "Stopped just now",
   "ageAtLeast": "over {age}",
   "ask": {
     "execute": "{agent} wants to run a command",
     "edit": "{agent} wants to change {target}",
+    "files": "{agent} wants to change {count} files",
+    "changes": "{agent} wants to make {count, plural, one {# change} other {# changes}}",
+    "filesUnsaid": "Not every change names its file. The card shows each change.",
     "delete": "{agent} wants to delete {target}",
     "read": "{agent} wants to read outside this folder",
     "other": "{agent} asks before it goes on",
@@ -53,6 +60,37 @@
     "does": "Write what you decided in the document, then press Mark as decided. {open, select, yes {Questions still written in it stay in this list.} other {It leaves this list.}}",
     "nothing": "The document does not say what to decide",
     "unread": "Atlas could not read the document. Open it to see why."
+  },
+  "cutOff": {
+    "title": "Atlas closed before it recorded how a change ended",
+    "look": "Look at what it was about, and do it again if it is not done. Atlas repeats nothing by itself.",
+    "elsewhere": "It was in another folder than the one open now, or in this one before it was moved. Look at it in the folder it was in, or dismiss it.",
+    "unknown": "Atlas did not record which folder it was in, so it may be another than the one open now. Open the folder it was in to look at it.",
+    "newer": {
+      "title": "A newer Atlas closed before it recorded how a change ended",
+      "look": "Open the newer Atlas to look at it. This version may not know all that was recorded."
+    },
+    "act": {
+      "work_status_cleanup": {
+        "title": "Atlas closed before it recorded how removing {on} ended",
+        "look": "Press “Clean up merged” there. It asks first, and names what is still to remove."
+      },
+      "fix_worktree_delete": {
+        "title": "Atlas closed before it recorded how deleting the fix {on} ended",
+        "look": "Its place there has a button if any of it is left: “Discard the fix”, “Delete the worktree and branch” or “Delete what is left”. Each asks first, and shows what goes."
+      },
+      "server_stop": {
+        "title": "Atlas closed before it recorded how stopping the server on {on} ended",
+        "look": "It may have stopped or still run. Resources in Monitor lists it if it still uses the port."
+      }
+    },
+    "about": "About",
+    "when": "When",
+    "recordedAs": "Recorded as",
+    "dismiss": "Dismiss",
+    "dismissDoes": "It leaves this list. Nothing else changes.",
+    "notDismissed": "Atlas could not write this down, so the row stays.",
+    "notRead": "Atlas could not read its own record of changes, so one without an ending may be missing here."
   },
   "questionLine": "Line {line}",
   "answer": {
@@ -113,6 +151,8 @@
   "blocked": {
     "working": "You can send when the agent finishes. Your text stays.",
     "stopped": "Answer the stopped agent first. Your text stays.",
+    "running": "{known, select, yes {A command that the conversation on {screen} started is still running.} other {A command that another conversation started is still running.}} You can send when it ends or when you press Stop. Your text stays.",
+    "perhaps": "{known, select, yes {Atlas cannot tell whether a command that the conversation on {screen} started is still running.} other {Atlas cannot tell whether a command that another conversation started is still running.}} Press Stop to send. Such a command stops with it. Your text stays.",
     "noAgent": "No agent is connected to write it. Your text stays while you connect one.",
     "unread": "Atlas could not read the document, so nothing was sent. Your answer is still here."
   },
@@ -128,6 +168,8 @@
     "harness": "{title}: add this note to Claude Code's memory?",
     "execute": "May it run this command?",
     "edit": "May it change this file?",
+    "files": "May it change these {count} files?",
+    "changes": "May it make {count, plural, one {this change} other {these # changes}}?",
     "delete": "May it delete this?",
     "read": "May it read outside this folder?",
     "other": "May it go on?"
@@ -149,6 +191,14 @@
       "then": "{agent} does not do this.",
       "command": "{agent} does not run this command."
     },
+    "apply": {
+      "when": "Apply it",
+      "then": "Atlas writes what the card shows. {agent} has already ended its turn and does nothing more."
+    },
+    "cancel": {
+      "when": "Cancel it",
+      "then": "Nothing is written."
+    },
     "workshop": "Opens Monitor. Answer in the terminal or app this session runs in."
   },
   "document": {
@@ -161,6 +211,7 @@
     "task": "The task",
     "branch": "Branch",
     "folder": "Folder",
+    "files": "Files",
     "asks": "What it asks",
     "also": "Also changes",
     "bytes": "every session start reads {bytes} more"
@@ -174,6 +225,7 @@
     "subagents": "{count} of {total, plural, one {# subagent} other {# subagents}}"
   },
   "askInCard": "Allow or deny it on the conversation's permission card",
+  "applyInCard": "Apply or cancel it on the card in the conversation",
   "askNotWhole": "Only one short, plain command can be allowed here. Answer this one in the conversation.",
   "action": {
     "answerInDocument": "Answer in the document",
@@ -196,6 +248,7 @@
   "calmBody": "When an agent leaves something for you to decide, it appears here.",
   "toReview": {
     "title": "{count, plural, one {# thing is} other {# things are}} waiting in Review",
+    "untold": "{count, plural, one {# concept} other {# concepts}} could not be compared with the code",
     "body": "No agent's question waits here. Review lists the concepts whose description may no longer fit the code.",
     "open": "Open Review"
   },

@@ -2,6 +2,8 @@
 
 use super::*;
 use crate::git::test_support::Scratch;
+#[cfg(unix)]
+use crate::git::test_support::presses::a_turn;
 
 #[test]
 fn a_run_reads_its_input_whole_and_sees_it_end() {
@@ -32,11 +34,12 @@ fn a_run_git_refuses_is_an_answer_and_not_an_error() {
 #[track_caller]
 fn ends_in(hook: &str, records: bool) {
     let scratch = Scratch::new(&format!("ended-in-{hook}"));
-    scratch.hook(hook, "echo $$ > .git/hook-pid\nexec sleep 600");
+    scratch.hook(hook, "echo $$ > .git/hook-pid\nexec sleep 60");
     std::fs::write(scratch.work.join("one.md"), "changed").unwrap();
     let before = scratch.git(&["rev-parse", "HEAD"]);
 
     let run = run_git_with_deadline(
+        &a_turn(),
         &scratch.work,
         &["commit", "-m", "제목", "--", "one.md"],
         Duration::from_secs(3),

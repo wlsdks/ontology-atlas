@@ -1,5 +1,7 @@
 import type { VaultDoc } from '@/entities/docs-vault';
+import type { FileAnswer } from '@/shared/lib/open-vault/evidence-protocol';
 import { compareText } from '@/shared/lib/locale-text/text-order';
+import { citedBy } from './cited-concepts';
 
 export type BriefingPeriod = 'day' | 'week' | 'month' | 'year' | 'custom';
 export interface BriefingRange { start: string; end: string; startEpoch: number; endEpoch: number }
@@ -45,11 +47,19 @@ export function periodLabel(period: BriefingPeriod, range: BriefingRange, locale
 }
 
 export interface BriefingCommit { hash: string; subject: string; message?: string; messageComplete?: boolean; paths: string[] }
-export interface CapabilityGroup { id: string; title: string; paths: string[]; commits: BriefingCommit[] }
+/** The files no concept cites, and those the map could not be asked about, beside the groups of concepts. */
+export const UNMAPPED = 'unmapped';
+export const NOT_LOOKED_AT = 'not-looked-at';
+export const isOfConcept = ({ id }: Pick<ConceptGroup, 'id'>) => id !== UNMAPPED && id !== NOT_LOOKED_AT;
+
+/** Whether the map was asked about the file: a question that failed gives no answer. */
+export const isLookedAt = (answer: FileAnswer | undefined) => answer !== undefined && answer.kind !== 'not-looked-at';
+
+export interface ConceptGroup { id: string; title: string; paths: string[]; commits: BriefingCommit[] }
 
 /** Each group's commits, in commit order: the commits touching any of its paths. O(commits × paths). */
-function attachCommits(groups: Iterable<CapabilityGroup>, commits: readonly BriefingCommit[]): void {
-  const groupsByPath = new Map<string, CapabilityGroup[]>();
+function attachCommits(groups: Iterable<ConceptGroup>, commits: readonly BriefingCommit[]): void {
+  const groupsByPath = new Map<string, ConceptGroup[]>();
   for (const group of groups) {
     for (const path of new Set(group.paths)) {
       const owners = groupsByPath.get(path) ?? [];
@@ -58,7 +68,7 @@ function attachCommits(groups: Iterable<CapabilityGroup>, commits: readonly Brie
     }
   }
   for (const commit of commits) {
-    const touched = new Set<CapabilityGroup>();
+    const touched = new Set<ConceptGroup>();
     for (const path of commit.paths) for (const group of groupsByPath.get(path) ?? []) touched.add(group);
     for (const group of touched) group.commits.push(commit);
   }
@@ -70,19 +80,22 @@ export function changedPaths(commits: readonly BriefingCommit[]): string[] {
 }
 
 /**
- * The commits by the capabilities they touched. `capabilitiesOf` names, by slug, the notes that cite
- * each changed path (`useCitingCapabilities`); a path may belong to more than one, and one that
- * belongs to none is unmapped. O(docs + commits × paths).
+ * The commits by the concepts that cite what they changed, as `answers` says of each changed path
+ * (`useFileConcepts`); several may cite one path, one that none cites is unmapped, and
+ * one not looked for is apart from both. With no concept open, nothing was asked and all is unmapped.
+ * O(docs + commits × paths).
  */
-export function groupBriefing(commits: readonly BriefingCommit[], docs: readonly VaultDoc[], locale: string, capabilitiesOf: ReadonlyMap<string, readonly string[]>) {
+export function groupBriefing(commits: readonly BriefingCommit[], docs: readonly VaultDoc[], locale: string, answers: ReadonlyMap<string, FileAnswer>) {
   const bySlug = new Map(docs.map(doc => [doc.slug, doc]));
-  const groups = new Map<string, CapabilityGroup>();
+  const groups = new Map<string, ConceptGroup>();
   const allPaths = changedPaths(commits);
-  let unmapped = 0;
+  const conceptsByPath = new Map<string, string[]>();
+  const without = { [UNMAPPED]: 0, [NOT_LOOKED_AT]: 0 };
   for (const path of allPaths) {
-    const matches = (capabilitiesOf.get(path) ?? []).filter(slug => bySlug.has(slug));
-    if (!matches.length) { matches.push('unmapped'); unmapped++; }
-    for (const id of matches) {
+    const concepts = citedBy(answers.get(path), 'note').filter(slug => bySlug.has(slug));
+    const none = docs.length > 0 && !isLookedAt(answers.get(path)) ? NOT_LOOKED_AT : UNMAPPED;
+    if (concepts.length) conceptsByPath.set(path, concepts); else without[none]++;
+    for (const id of concepts.length ? concepts : [none]) {
       const doc = bySlug.get(id);
       const display = doc?.frontmatter[`display_${locale}`];
       let group = groups.get(id);
@@ -93,16 +106,18 @@ export function groupBriefing(commits: readonly BriefingCommit[], docs: readonly
   attachCommits(groups.values(), commits);
   const emptyCommits = commits.filter(commit => !commit.paths.length);
   if (emptyCommits.length) {
-    const unmappedGroup = groups.get('unmapped') ?? { id: 'unmapped', title: '', paths: [], commits: [] };
+    const unmappedGroup = groups.get(UNMAPPED) ?? { id: UNMAPPED, title: '', paths: [], commits: [] };
     unmappedGroup.commits.push(...emptyCommits);
-    groups.set('unmapped', unmappedGroup);
+    groups.set(UNMAPPED, unmappedGroup);
   }
-  const rows = [...groups.values()].sort((a, b) => a.id === 'unmapped' ? 1 : b.id === 'unmapped' ? -1 : b.paths.length - a.paths.length || compareText(a.id, b.id));
-  return { groups: rows, files: allPaths.length, mapped: allPaths.length - unmapped, unmapped };
+  const last = ({ id }: ConceptGroup) => [NOT_LOOKED_AT, UNMAPPED].indexOf(id);
+  const rows = [...groups.values()].sort((a, b) => last(a) - last(b) || b.paths.length - a.paths.length || compareText(a.id, b.id));
+  const { [UNMAPPED]: unmapped, [NOT_LOOKED_AT]: notLookedAt } = without;
+  return { groups: rows, files: allPaths.length, mapped: conceptsByPath.size, unmapped, notLookedAt, conceptsByPath };
 }
 
 /** Literal location buckets partition unmapped paths; they make no capability claim. */
-export function groupSourceAreas(group: CapabilityGroup): CapabilityGroup[] {
+export function groupSourceAreas(group: ConceptGroup): ConceptGroup[] {
   const buckets = new Map<string, string[]>();
   for (const path of group.paths) {
     const parts = path.split('/');
@@ -110,7 +125,7 @@ export function groupSourceAreas(group: CapabilityGroup): CapabilityGroup[] {
     const paths = buckets.get(area) ?? [];
     paths.push(path); buckets.set(area, paths);
   }
-  const areas = [...buckets].map(([id, paths]): CapabilityGroup => ({ id, title: id, paths, commits: [] }));
+  const areas = [...buckets].map(([id, paths]): ConceptGroup => ({ id, title: id, paths, commits: [] }));
   attachCommits(areas, group.commits);
   return areas.sort((a, b) => b.paths.length - a.paths.length || compareText(a.id, b.id));
 }

@@ -1,20 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { buildImpactPlan, commandLoads, encodeLanePlan, FULL_LANE_COMMANDS, isRelatedSweep, reuseTreeVerdict } from './classify-change.mjs';
+import { buildImpactPlan, commandLoads, decide, decodePlan, encodeLanePlan, FULL_LANE_COMMANDS, isRelatedSweep, reuseTreeVerdict } from './classify-change.mjs';
 import { commandsForLane, MACOS_ONLY_GATE_COMMANDS, runCiLane, runCommands, runMachine } from './run-ci-lane.mjs';
 import { MERGE_SMOKE_SPECS } from './merge-smoke-specs.mjs';
 import { changedFiles, relatedArguments } from './vitest-related-changed.mjs';
 
 test('verified main reuse emits no duplicate commands in any required lane', () => {
   const full = buildImpactPlan({ files: ['scripts/ci/classify-change.mjs'] });
-  const plan = reuseTreeVerdict(full, { eventName: 'push', run: '12', head: 'b'.repeat(40), tree: 'c'.repeat(40) });
+  const plan = reuseTreeVerdict(full, { eventName: 'repository_dispatch', run: '12', head: 'b'.repeat(40), tree: 'c'.repeat(40) });
   for (const lane of ['change', 'gates', 'unit', 'mcp', 'e2e', 'static', 'web']) {
     for (const shard of ['1/3', '2/3', '3/3']) {
-      assert.deepEqual(commandsForLane({ lane, plan, shard, eventName: 'push' }), [], `${lane} ${shard}`);
+      assert.deepEqual(commandsForLane({ lane, plan, shard, eventName: 'repository_dispatch' }), [], `${lane} ${shard}`);
     }
   }
-  assert.ok(commandsForLane({ lane: 'gates', plan: full, eventName: 'push' }).length > 0);
+  assert.ok(commandsForLane({ lane: 'gates', plan: full, eventName: 'repository_dispatch' }).length > 0);
 });
 
 /** The plan of a change nothing reads from the disk, or whose sweep joins no affected run. */
@@ -68,6 +68,18 @@ test('a related sweep with a quoted source after plain ones is planned at once a
     const joined = commands.filter((command) => command.includes("'src/app/routes/$locale/_app/changes.tsx'"));
     assert.equal(joined.length, 1, shard);
     assert.ok(joined[0].includes('vitest-related-changed') && joined[0].endsWith(`--shard=${shard}`), joined[0]);
+  }
+});
+
+test('a pull request runs the near tests, and only main tries a failed test again', () => {
+  const files = ['src/widgets/docs-vault/ui/DocsVaultEditor.tsx'];
+  const unit = (eventName, plan) => commandsForLane({ lane: 'unit', plan, base: 'abc123', eventName }).filter((command) => / --project=/.test(command));
+  const decided = (eventName) => decide({ base: 'abc123', head: 'def456', files, eventName });
+  for (const [eventName, near, again] of [['pull_request', true, false], ['repository_dispatch', false, true]]) {
+    const commands = unit(eventName, decodePlan(encodeLanePlan(decided(eventName))));
+    assert.equal(commands.length, 2, eventName);
+    assert.equal(commands[0].includes(' --near -- '), near, commands[0]);
+    assert.ok(commands.every((command) => command.startsWith('node scripts/ci/failed-once.mjs ') === again), eventName);
   }
 });
 
@@ -136,7 +148,7 @@ test('every shard repeats its share of the changed tests on a pull request, and 
     for (const shard of ['1/3', '2/3', '3/3']) {
       assert.deepEqual(repeats({ plan, base: 'origin/main', shard }), [`pnpm tests:repeat-changed --base='origin/main' --shard=${shard}`]);
     }
-    assert.deepEqual(repeats({ plan, base: 'origin/main', shard: '1/3', eventName: 'push' }), []);
+    assert.deepEqual(repeats({ plan, base: 'origin/main', shard: '1/3', eventName: 'repository_dispatch' }), []);
     // A full run started by hand has no base, and the workflow then passes a bare `origin/`.
     assert.deepEqual(repeats({ plan, base: 'origin/', shard: '1/3', eventName: 'workflow_dispatch' }), []);
   }
@@ -242,6 +254,14 @@ test('main plan retains the exhaustive Playwright sweep', () => {
   ]);
 });
 
+test('a pull request, focused or full, names the vault nodes its change may leave stale', () => {
+  for (const file of ['src/shared/lib/cn.ts', 'package.json']) {
+    const at = (eventName, base) => commandsForLane({ lane: 'gates', plan: buildImpactPlan({ files: [file] }), base, eventName });
+    assert.ok(at('pull_request', 'abc').includes("pnpm vault:freshness -- --base='abc'"), file);
+    assert.ok(!at('repository_dispatch', 'abc').some((command) => command.startsWith('pnpm vault:freshness')), file);
+  }
+});
+
 test('a full self-verifying PR still runs the decision ledger gate', () => {
   const plan = buildImpactPlan({ files: ['scripts/ci/run-ci-lane.mjs'] });
   const commands = commandsForLane({
@@ -296,6 +316,19 @@ test('the lane runner reports every independent failure', async () => {
 
   assert.equal(status, 1);
   assert.deepEqual(seen, ['first', 'second', 'third']);
+});
+
+test('the lane starts the handed rule tests and reports the command its plan names', async () => {
+  const planned = 'cargo test --manifest-path src-tauri/Cargo.toml -p source-rules --test structure_rules';
+  const seen = [];
+  let told = '';
+  const status = await runCommands({
+    commands: [planned], env: { ATLAS_SOURCE_RULES: '/programs' }, stdout: { write(text) { told += text; } }, stderr: { write() {} },
+    spawn(command) { seen.push(command); return { status: 1 }; },
+  });
+  assert.equal(status, 1);
+  assert.deepEqual(seen, ['node scripts/ci/source-rules.mjs --test structure_rules']);
+  assert.match(told, new RegExp(`FAIL .*${planned}`));
 });
 
 test('lint runs beside the serial commands and its failure still fails the lane', async () => {
@@ -384,8 +417,8 @@ test('one machine runs what rewrites the tree first, the measurements last, and 
 
 test('a machine that runs every lane runs every command of the plan', () => {
   const plan = buildImpactPlan({ files: ['src-tauri/crates/map-layout/src/fit.rs', 'messages/en/library.json'] });
-  const machine = (shard) => commandsForLane({ lane: 'change', plan, base: 'abc123', shard, eventName: 'push' });
-  const lanes = (shard) => ['gates', 'mcp', 'unit', 'perf'].flatMap((lane) => commandsForLane({ lane, plan, base: 'abc123', shard, eventName: 'push' }));
+  const machine = (shard) => commandsForLane({ lane: 'change', plan, base: 'abc123', shard, eventName: 'repository_dispatch' });
+  const lanes = (shard) => ['gates', 'mcp', 'unit', 'perf'].flatMap((lane) => commandsForLane({ lane, plan, base: 'abc123', shard, eventName: 'repository_dispatch' }));
   assert.deepEqual([...machine('1/1')].sort(), lanes('1/1').sort());
   const whole = new Set(['1/3', '2/3', '3/3'].flatMap(machine));
   for (const shard of ['1/3', '2/3', '3/3']) for (const command of lanes(shard)) assert.ok(whole.has(command), command);
@@ -523,11 +556,12 @@ test('every Vitest sweep of the unit and perf lanes leaves the quarantined files
   let sweeps = 0;
   for (const [name, plan] of Object.entries(plans)) {
     for (const lane of ['unit', 'perf', 'gates', 'mcp']) {
-      const before = commandsForLane({ lane, plan, base: 'abc123', shard: '1/3' });
-      const after = commandsForLane({ lane, plan, base: 'abc123', shard: '1/3', quarantinedVitest });
+      const asked = { lane, plan, base: 'abc123', shard: '1/3', eventName: 'repository_dispatch' };
+      const before = commandsForLane(asked);
+      const after = commandsForLane({ ...asked, quarantinedVitest });
       assert.equal(after.length, before.length, `${name} ${lane}`);
       after.forEach((command, index) => {
-        const sweep = ['unit', 'perf'].includes(lane) && /^(pnpm (exec vitest (run|related)|test:perf)|node scripts\/ci\/vitest-related-changed\.mjs)\b/.test(before[index]);
+        const sweep = ['unit', 'perf'].includes(lane) && /^(node scripts\/ci\/failed-once\.mjs )?(pnpm (exec vitest (run|related)|test:perf)|node scripts\/ci\/vitest-related-changed\.mjs)\b/.test(before[index]);
         if (sweep) sweeps++;
         assert.equal(command, sweep ? `${before[index]}${exclusions}` : before[index], `${name} ${lane}: ${command}`);
       });

@@ -4,18 +4,19 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use agent_writes::Asking;
 use serde_json::{Value, json};
 
-use super::super::protocol::{GateAnswer, ProviderName};
+use super::super::protocol::ProviderName;
 use super::fake_provider::{FakeProvider, Reply};
 use super::harness::{
     Run, anthropic_text, anthropic_tool_use, close, script_server, server_calls, start, turn,
     vault, vendor_deps,
 };
 
-/// One turn whose only call connects the code, every write answered with `answer`.
-fn connect_turn(window: &str, folder: &Path, input: &Value, answer: GateAnswer) -> Run {
-    connect_turn_and_reply(window, folder, input, answer).0
+/// One turn whose only call connects the code, Ask before every write as `asking` says.
+fn connect_turn(window: &str, folder: &Path, input: &Value, asking: Asking) -> Run {
+    connect_turn_and_reply(window, folder, input, asking).0
 }
 
 /// The turn, and what the model was told of its call.
@@ -23,7 +24,7 @@ fn connect_turn_and_reply(
     window: &str,
     folder: &Path,
     input: &Value,
-    answer: GateAnswer,
+    asking: Asking,
 ) -> (Run, String) {
     let provider = FakeProvider::start(vec![
         Reply::ok(&anthropic_tool_use(&[(
@@ -37,7 +38,7 @@ fn connect_turn_and_reply(
         window,
         turn(ProviderName::Anthropic, folder, "c1", None),
         vendor_deps(provider.address),
-        Arc::new(move |_: &Value| Some(answer)),
+        Arc::new(move |_: &Value| Some(asking)),
     );
     assert_eq!(run.ends_with()["kind"], "done");
     let told = provider.received().pop().expect("a second request").body;
@@ -51,14 +52,8 @@ fn event(run: &Run, kind: &str) -> Value {
         .unwrap_or_else(|| panic!("no {kind} event"))
 }
 
-const HOLD: GateAnswer = GateAnswer::Write {
-    apply: false,
-    may_preview: false,
-};
-const APPLY: GateAnswer = GateAnswer::Write {
-    apply: true,
-    may_preview: true,
-};
+const HOLD: Asking = Asking::EveryWrite;
+const APPLY: Asking = Asking::ByTheRule;
 
 #[test]
 fn a_call_that_names_no_folder_is_judged_and_sent_with_the_opened_project() {
@@ -276,7 +271,8 @@ fn a_write_the_server_answered_without_writing_is_never_applied() {
         &folder,
         &json!([{"text": "{\"ok\":true,\"changed\":false,\"confirmed\":false}"}]),
     );
-    let input = json!({"projectSlug": "projects/p", "rootPath": "/tmp/project"});
+    let input =
+        json!({"projectSlug": "projects/p", "rootPath": folder.to_string_lossy(), "confirm": true});
     let run = connect_turn("connect-previewed", &folder, &input, APPLY);
     assert_eq!(event(&run, "toolResult")["applied"], false);
     close("connect-previewed", "c1");

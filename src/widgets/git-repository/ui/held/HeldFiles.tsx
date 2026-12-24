@@ -17,7 +17,7 @@ import { SentencePress } from "../form/FormSentence";
 import { FileSentence, type FileSentencePresses } from "../pane/FileSentence";
 import { HeldName } from "./HeldName";
 
-const AT = { discard: "held.discardedAt", abort: "held.abortedAt", side: "held.sideAt" } as const;
+const AT = { discard: "held.discardedAt", restore: "held.restoredAt", abort: "held.abortedAt", side: "held.sideAt" } as const;
 /** The line's own height at the foot of the column, with its rule. */
 export const HELD_LINE = 36;
 /** Between the last line of a sentence and what covers the rest. */

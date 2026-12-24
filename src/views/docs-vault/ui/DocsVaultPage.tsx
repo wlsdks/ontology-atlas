@@ -217,7 +217,7 @@ function DocsVaultContent({
   useDocumentTitle(
     selectedDoc ? `${selectedDocDisplayTitle} · ${siteT('siteName')}` : null,
   );
-  const { reviewCount, selectedReviewRow, reviewBusy, handleReviewWrite } = useDocReview({
+  const { toReview, selectedReviewRow, reviewBusy, handleReviewWrite } = useDocReview({
     scopedDocs,
     selectedSlug,
     selectedDoc,
@@ -453,7 +453,7 @@ function DocsVaultContent({
         >
           {(placement) => (
             <DocsSidebarBody
-              reviewCount={reviewCount}
+              toReview={toReview}
               pinnedSlugs={collectionPinnedSlugs}
               recentSlugs={collectionRecentSlugs}
               selectedSlug={selectedSlug}

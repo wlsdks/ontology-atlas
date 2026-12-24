@@ -5,6 +5,8 @@ import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secre
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import type { DirectAnswerer } from '@/shared/ui/agent-dock/answerer-picker';
 
+import type { SelectedConcept } from '@/shared/lib/agent-request/selected-concept';
+
 import type {
   AcpAutoDecision,
   AcpEvent,
@@ -24,6 +26,7 @@ import type { WikiTemplateProblem } from '@/features/library';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 
 import type { ToolLabel } from '@/features/acp-session';
+import type { FolderBusy } from '../../model/folder-busy';
 import type { BuildStep, TurnActivityKind } from '../turn-activity';
 import type { AcpTurnEnd } from './turn/use-turn-end';
 
@@ -216,6 +219,8 @@ export interface AcpChatPanelProps {
   presentationRequest?: string | null;
   contextLabel?: string | null;
   composerSubject?: string | null;
+  /** The concept a typed message is about, sent with it; `composerSubject` names it on screen. */
+  selectedConcept?: SelectedConcept | null;
   onDraftPresenceChange?: (present: boolean) => void;
   onPresentationOpenMap?: (slug: string, toolCallId: string) => void;
   onPresentationVisibilityChange?: (visible: boolean) => void;
@@ -249,10 +254,10 @@ export interface AcpChatPanelProps {
   turnReadOnly?: (turn: AcpTurnStart) => boolean;
   turnOutlivesScreen?: (turn: AcpTurnStart) => boolean;
   /**
-   * Another conversation's turn holds this folder: this one starts no agent, resumes and sends
-   * nothing, and offers that turn's Stop until it ends. `waiting`: that turn stands on its card.
+   * Another conversation holds this folder: this one starts no agent, resumes and sends nothing, and
+   * offers that one's Stop until it lets go. What the person sends here waits until then.
    */
-  folderBusy?: { stop: () => void; waiting: boolean } | null;
+  folderBusy?: FolderBusy | null;
   captureTaskBaseline?: (turn: AcpTurnStart) => Promise<TaskBaselineCaptureResult>;
   meaningTransitionContext?: MeaningTransitionContext;
   /**

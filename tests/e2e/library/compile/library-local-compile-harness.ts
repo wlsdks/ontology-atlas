@@ -220,7 +220,7 @@ export async function installLocalCompileHarness(
           }
           if (command === "start_vault_watch") return Promise.resolve(null);
           if (command === "log_webview_error") return Promise.resolve(null);
-          if (command === "summary_freshness") return Promise.resolve({ checked: false, verdicts: [], unavailable: [] });
+          if (command === "summary_freshness") return Promise.resolve({ checked: false, verdicts: [], unavailable: [], cutShort: [] });
           if (command === "secret_status") {
             return Promise.resolve({ provider: args.provider, stored: false, last4: null });
           }

@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
-use act_door::{Catalogue, Dispatched, Door};
+use act_door::{Catalogue, Claim, Dispatched, Door, Drained, Turns};
 use confined_files::fault_points::{Fault, FaultRun};
 use machine_calls::disk::Volume;
 use machine_calls::process_key::ProcessKey;
@@ -123,7 +123,9 @@ struct Desk {
     ground: Ground,
     build_output: BuildOutput,
     catalogue: Catalogue,
-    _app: tauri::App<tauri::test::MockRuntime>,
+    /// Those of the desk's door.
+    turns: Turns,
+    app: tauri::App<tauri::test::MockRuntime>,
     _folder: TestFolder,
 }
 
@@ -179,7 +181,8 @@ fn desk() -> Desk {
     let build_output = BuildOutput::on(Some(computer.clone()), Duration::from_millis(300));
     let app = tauri::test::mock_app();
     app.manage(build_output.clone());
-    app.manage(Door::with_log_in(folder.join("app-data")));
+    let turns = Turns::shared_with_nobody();
+    app.manage(Door::with_log_in(folder.join("app-data"), turns.clone()));
     let catalogue = catalogue_of(app.handle(), |app, catalogue| {
         crate::work_status::operations::register(catalogue, &Running::of(app));
     });
@@ -190,7 +193,8 @@ fn desk() -> Desk {
         },
         build_output,
         catalogue: catalogue.unwrap(),
-        _app: app,
+        turns,
+        app,
         _folder: folder,
     }
 }
@@ -745,9 +749,11 @@ fn the_log_says_what_went_and_nothing_of_where() {
         "tool": "cargo", "step": "whole-profile", "profile": "release",
         "platform": "aarch64-apple-darwin", "unused-min": 180, "free-bytes": DISK - 4 * FILE_BYTES,
         "compiler": "1.97.0", "cargo-lock": will["will"]["cargo-lock"],
+        "repository": will["will"]["repository"],
     });
     assert_eq!(will["will"], expected);
     assert_eq!(will["will"]["cargo-lock"].as_str().unwrap().len(), 16);
+    assert_eq!(will["will"]["repository"].as_str().unwrap().len(), 32);
     assert_eq!(became["became"], "done");
     assert_eq!(became["after"], json!({ "free-bytes": DISK - FILE_BYTES }));
     let text = fs::read_to_string(desk.folder.join("app-data/acts.log")).unwrap();
@@ -910,6 +916,27 @@ fn a_quit_cuts_the_delete_short_and_says_so_in_the_log() {
     assert_eq!(ends[0]["did"]["extent"], "cut-short", "{ends:?}");
     assert_eq!(desk.log()[1]["became"], "cut-short");
     assert!(main.join("deps/libapp.rlib").exists());
+}
+
+#[test]
+fn a_clear_holds_up_no_change_of_the_repository_and_a_quit_waits_for_it() {
+    let desk = desk();
+    built(&desk.main().join("target/debug"), 3 * HOUR);
+    let offer = desk.offer("incremental").unwrap();
+    let door = desk.app.state::<Door>().inner().clone();
+    let (turns, repository) = (desk.turns.clone(), desk.main());
+    let told = Arc::new(Mutex::new(Vec::new()));
+    let tells = Arc::clone(&told);
+    *desk.computer.at_size.lock().unwrap() = Some(Box::new(move |_| {
+        // From another thread, as a commit comes.
+        let commits = || turns.now([Claim::repository(&repository)]).is_ok();
+        let is_let = std::thread::scope(|scope| scope.spawn(commits).join().unwrap());
+        let drained = door.drain(Instant::now());
+        tells.lock().unwrap().push((is_let, drained));
+    }));
+    desk.press(&offer);
+    *desk.computer.at_size.lock().unwrap() = None;
+    assert_eq!(told.lock().unwrap()[0], (true, Drained::SomeStillRun));
 }
 
 #[test]

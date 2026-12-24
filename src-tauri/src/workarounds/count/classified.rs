@@ -7,8 +7,10 @@
 
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
+use confined_files::FileStamp;
 use rayon::prelude::*;
 use workaround_count::WorkaroundFinding;
 
@@ -31,6 +33,8 @@ struct Kept {
     findings: HashMap<(String, TextKey), Found>,
     /// A blob id's text, once read.
     blob_texts: HashMap<String, TextKey>,
+    /// By path in the working tree: the file as it was when its text was read.
+    disk_texts: HashMap<PathBuf, (FileStamp, TextKey)>,
 }
 
 /// What counting keeps between reads while the app runs.
@@ -70,6 +74,25 @@ impl CountCache {
         let kept = self.kept();
         let key = kept.blob_texts.get(blob)?;
         kept.findings.get(&(path.to_string(), *key)).cloned()
+    }
+
+    /// The findings of the working tree's file at `path`, when it is as it was when last read.
+    pub(in crate::workarounds) fn findings_on_disk(
+        &self,
+        root: &Path,
+        path: &str,
+        now: FileStamp,
+    ) -> Option<Found> {
+        let kept = self.kept();
+        let (then, key) = kept.disk_texts.get(&root.join(path))?;
+        (*then == now)
+            .then(|| kept.findings.get(&(path.to_string(), *key)).cloned())
+            .flatten()
+    }
+
+    /// The working tree's file at `file` held `text` when it had `stamp`.
+    pub(in crate::workarounds) fn read_on_disk(&self, file: PathBuf, stamp: FileStamp, text: &str) {
+        self.kept().disk_texts.insert(file, (stamp, text_key(text)));
     }
 
     /// Each path's findings, in the order given, classifying the versions not yet kept on the

@@ -4,6 +4,8 @@ import path from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
+import { everyNode } from '../../helpers/parsed-source';
+
 const ROOT = process.cwd();
 const HELPER = 'isImeComposing';
 const HELPER_MODULE = '@/shared/lib/keyboard/ime-composition';
@@ -13,11 +15,13 @@ const ENTER_KEY_CODE = 13;
 
 const NOT_TEXT_ENTRY: ReadonlyArray<readonly [file: string, sites: number, target: string]> = [
   ['src/features/vault-switch/ui/DoorRecentVaultList.tsx', 1, 'the page itself, only while nothing on it has the focus'],
+  ['src/views/teach-ai/ui/CaseList.tsx', 1, 'the button of a row'],
   ['src/shared/ui/fields/inline-editable.tsx', 1, 'the read-mode element Enter switches into editing'],
   ['src/shared/ui/fields/select.tsx', 2, 'listbox trigger and options'],
   ['src/views/work-status/ui/ask/use-answer-guard.ts', 1, 'the Allow and Deny buttons'],
   ['src/widgets/global-search/ui/GlobalSearch.tsx', 1, 'rows other than the search field, whose Enter cmdk guards'],
   ['src/widgets/ontology-map/ui/input/use-topology-input.ts', 1, 'map canvas'],
+  ['src/widgets/terminal/input/attach-shift-enter.ts', 1, 'the terminal, whose typed-text rule has kept the Enter of a composition; the helper would also hold the first real key after one'],
   ['src/widgets/topology-index-panel/ui/TopologyIndexTreeRow.tsx', 1, 'tree row'],
 ];
 
@@ -59,6 +63,15 @@ function isEnterKeyCode(sides: readonly ts.Expression[]): boolean {
   const isThirteen = sides.some((side) => ts.isNumericLiteral(side) && Number(side.text) === ENTER_KEY_CODE);
   return readsKeyCode && isThirteen;
 }
+
+/** The kinds `isEnterTest` answers for; it is asked of no other. */
+const CAN_TEST_ENTER = new Set([
+  ts.SyntaxKind.BinaryExpression,
+  ts.SyntaxKind.CaseClause,
+  ts.SyntaxKind.ArrayLiteralExpression,
+  ts.SyntaxKind.PropertyAssignment,
+  ts.SyntaxKind.MethodDeclaration,
+]);
 
 function isEnterTest(node: ts.Node): boolean {
   if (ts.isBinaryExpression(node) && EQUALITY.has(node.operatorToken.kind)) {
@@ -112,18 +125,15 @@ function sitesIn(rel: string, source: string): Site[] {
   const file = ts.createSourceFile(rel, source, ts.ScriptTarget.Latest, true, kind);
   const helperInScope = importsHelper(file);
   const sites: Site[] = [];
-  const visit = (node: ts.Node) => {
-    if (isEnterTest(node)) {
-      const fn = enclosingFunction(node);
-      sites.push({
-        file: rel,
-        line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1,
-        guarded: helperInScope && fn !== null && callsHelper(fn),
-      });
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(file);
+  everyNode(file, (node) => {
+    if (!CAN_TEST_ENTER.has(node.kind) || !isEnterTest(node)) return;
+    const fn = enclosingFunction(node);
+    sites.push({
+      file: rel,
+      line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1,
+      guarded: helperInScope && fn !== null && callsHelper(fn),
+    });
+  });
   return sites;
 }
 
@@ -135,8 +145,9 @@ function scan() {
       const rel = path.relative(ROOT, abs).split(path.sep).join('/');
       scanned += 1;
       const source = readFileSync(abs, 'utf8');
-      // Parsing is the cost, and no Enter handler can be written without one of these words.
-      if (/Enter|keyCode|which/.test(source)) sites.push(...sitesIn(rel, source));
+      // Parsing is the cost, and no Enter handler can be written without one of these: the key by its whole
+      // name, unlike `onMouseEnter`, or its number, which is read as a property.
+      if (/\b(?:Enter|NumpadEnter)\b|\.\s*(?:keyCode|which)\b/.test(source)) sites.push(...sitesIn(rel, source));
     }
   }
   return { sites, scanned };

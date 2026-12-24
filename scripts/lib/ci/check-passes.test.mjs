@@ -60,6 +60,44 @@ describe('stepInputs', () => {
     }
   }));
 
+  it('counts what the site-data program is built from for a test that asks it, and no other program', () => {
+    const program = 'src-tauri/crates/site-data/src/main.rs';
+    fixture({
+      ...BASE,
+      'src-tauri/Cargo.toml': '', 'src-tauri/Cargo.lock': '', 'src-tauri/crates/site-data/Cargo.toml': '[package]\nname = "site-data"\n',
+      [program]: 'fn main() {}\n',
+      'scripts/lib/spawn-with-input.mjs': "import { spawn } from 'node:child_process';\nexport const spawnWithInput = spawn;\n",
+      'scripts/design/look/layout-program.mjs': "import { spawnWithInput } from '../../lib/spawn-with-input.mjs';\nexport const ask = spawnWithInput;\n",
+      'src/map.test.ts': "import { ask } from '../scripts/design/look/layout-program.mjs';\nask;\n",
+      'src/other.test.ts': "import { spawnWithInput } from '../scripts/lib/spawn-with-input.mjs';\nspawnWithInput('git');\n",
+    }, (root) => {
+      const key = (file) => {
+        const command = `pnpm exec vitest run ${file}`;
+        const inputs = stepInputs(command, { root });
+        return inputs.scope === 'files' ? stepKey(command, inputs, { root }) : inputs.scope;
+      };
+      const [map, plain] = [key('src/map.test.ts'), key('src/a.test.ts')];
+      writeFileSync(join(root, program), 'fn main() { todo!() }\n');
+      assert.notEqual(key('src/map.test.ts'), map);
+      assert.equal(key('src/a.test.ts'), plain);
+      assert.equal(key('src/other.test.ts'), 'tree');
+    });
+  });
+
+  it('holds the one folder a declared reader spells, and the tree once it reads another', () => {
+    const reader = 'tests/helpers/map-motion/product-css.ts';
+    const reads = (folder) => `import { readdirSync } from "node:fs";\nexport const names = readdirSync(join(process.cwd(), "${folder}"));\n`;
+    fixture({
+      ...BASE, [reader]: reads('app/styles'), 'app/styles/tokens.css': ':root {}\n',
+      'src/look.test.ts': "import { names } from '../tests/helpers/map-motion/product-css';\nnames;\n",
+    }, (root) => {
+      const inputs = () => stepInputs('pnpm exec vitest run src/look.test.ts', { root });
+      assert.ok(inputs().files.includes('app/styles/tokens.css'));
+      writeFileSync(join(root, reader), reads('src'));
+      assert.equal(inputs().scope, 'tree');
+    });
+  });
+
   it('never caches browsers, Rust, network or commands it cannot classify', () => fixture(BASE, (root) => {
     for (const command of ['pnpm exec playwright test tests/e2e/a.spec.ts', 'pnpm mcp:build-binary && cargo clippy',
       'pnpm acp:registry:check', 'pnpm fetcher', 'echo hi', 'pnpm knip && echo done', 'pnpm unknown-script']) {

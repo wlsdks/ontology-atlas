@@ -9,6 +9,7 @@
 mod another_writer;
 mod asked_vault;
 pub(crate) mod commands;
+mod connectors_change;
 mod create;
 #[cfg(test)]
 mod grant_doors_tests;
@@ -90,7 +91,7 @@ pub(crate) use write::{
 };
 
 /// Where the copies of a vault's agent turns are, and a path as they name it.
-pub(crate) use undo_store::{store_key, store_of, stores_root};
+pub(crate) use undo_store::{begin_turn, copied_files, copies_of, store_of, stores_root};
 
 // A folder opens, and changes on the disk.
 
@@ -102,6 +103,8 @@ pub(crate) use watch::{VaultChangeBatch, VaultWatcherState, watch_folder};
 
 #[cfg(test)]
 pub(crate) use another_writer::{AnotherWriter, may_change};
+#[cfg(test)]
+pub(crate) use connectors_change::vault_connectors_change;
 #[cfg(test)]
 pub(crate) use grants::{
     EnforcedScope, find_repositories_with, grant_launch_vault_root, grant_source_root,

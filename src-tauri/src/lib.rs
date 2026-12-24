@@ -30,6 +30,7 @@ mod blocking;
 mod child_process;
 mod code_reader;
 mod coded_error;
+mod compositions;
 #[cfg(unix)]
 mod confined_files;
 mod connectors;
@@ -80,6 +81,7 @@ mod workarounds;
 
 use acp::runtime::AcpInstallProgressState;
 use acp::session::{AcpSessions, terminate_all_acp_sessions};
+use app_shell::act_door::{CutShort, finish_work};
 #[cfg(desktop)]
 use app_shell::answer_deep_link;
 use app_shell::app_log::{QuietStderr, install_panic_logger};
@@ -116,7 +118,22 @@ fn register_operations<R: tauri::Runtime>(
     gray_area::operations::register(catalogue, &gray_area::reads::Reads);
     git::operations::register(catalogue, &git::reads::Reads::of(app));
     vault::operations::register(catalogue, &vault::reads::Reads);
+    workarounds::operations::register(
+        catalogue,
+        &workarounds::fix_worktree::deletion::Fixes::of(app),
+    );
     features::register(app, catalogue);
+    organization::operations::register(catalogue, &organization::reads::Reads);
+    compositions::cut_off_acts::operations::register(
+        catalogue,
+        &compositions::cut_off_acts::reads::Reads::through(
+            app.state::<act_door::Door>().inner().clone(),
+            |folder| {
+                let opened = vault::GrantedSource::named(folder).ok()?;
+                Some(opened.into_path())
+            },
+        ),
+    );
 }
 
 fn operations_before<R: tauri::Runtime>(
@@ -217,6 +234,7 @@ pub fn run() {
         ));
     }
 
+    let terminals = terminal_host::Terminals::default();
     let mut builder = tauri::Builder::default();
 
     // First plugin, as it requires: a second launch focuses the existing window, or two
@@ -290,11 +308,14 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(app_shell::own_pages::plugin())
         .manage(VaultWatcherState::telling(open_vault::folder_changed))
-        .manage(vault::launch::ImproveHistory {
-            forget: harness_improve::runtime::forget,
+        .manage(vault::launch::KeptOfFolders {
+            forget_improve_history: harness_improve::runtime::forget,
+            forget_workaround_weeks: workarounds::count::forget,
         })
         .manage(app_shell::deep_link::WaitingInstallLink::default())
         .manage(app_shell::quit::QuitQuestion::default())
+        .manage(terminals.clone())
+        .manage(started_work::StartedWork::new(STARTED_WORK, terminals))
         .manage(AcpInstallProgressState::default())
         .manage(acp::install::adapter::AdapterFetches::default())
         .manage(acp::install::setup::jobs::SetupJobs::default())
@@ -303,7 +324,7 @@ pub fn run() {
         .manage(source_search::SourceSearches::default())
         .manage(workarounds::count::CountCache::default())
         .manage(workarounds::fix_worktree::FixStarts::default())
-        .manage(workarounds::fix_worktree::FixConversations {
+        .manage(workarounds::fix_worktree::FixConversations::<tauri::Wry> {
             end_all: |app, fix_id| app.state::<AcpSessions>().end_fix(fix_id),
         })
         .manage::<llm::InstalledFolderSide>(Arc::new(vault_agent_tools::AgentFolder::installed()))
@@ -315,6 +336,8 @@ pub fn run() {
                 webview
                     .state::<app_shell::quit::QuitQuestion>()
                     .forget_page();
+                // The terminals run on, and the page that comes next is sent what they drew.
+                webview.state::<terminal_host::Terminals>().detach_pages();
                 agent_undo::end_open_turns();
                 // A reload forgets its conversations: its requests and agent turns end, and
                 // their tool children go with them.
@@ -345,10 +368,7 @@ pub fn run() {
                     acp::launch::npx_cache::place::load(&store, &home);
                 }
                 let app_data = store.clone();
-                let door = act_door::Door::with_log_in(store.clone());
-                app.manage(door.clone());
                 std::thread::spawn(move || {
-                    take_the_act_log(&door);
                     vault::launch::finish_removals(launched);
                     acp::install::setup::commands::delete_replaced_node(&app_data);
                 });
@@ -463,7 +483,22 @@ pub fn run() {
             acp::task_baseline::acp_task_baseline_capture,
             vault::commands::pick_vault_directory,
             app_shell::save_text_file::save_text_file,
+            app_shell::terminal::terminal_attach,
+            app_shell::terminal::terminal_detach,
+            app_shell::terminal::terminal_write,
+            app_shell::terminal::terminal_resize,
+            app_shell::terminal::terminal_drawn,
+            app_shell::terminal::terminal_end,
+            app_shell::terminal::terminal_runs_program,
+            app_shell::terminal::terminals_list,
             vault::commands::pick_source_directory,
+            app_shell::started_work::started_work_preview,
+            app_shell::started_work::started_work_start,
+            app_shell::started_work::started_work_list,
+            app_shell::started_work::started_work_continue,
+            app_shell::started_work::started_work_open_terminal,
+            app_shell::started_work::started_work_end,
+            app_shell::started_work::started_work_take_off,
             agent_files::scan_agent_files,
             agent_files::read_harness_experiments,
             agent_files::read_harness_experiment_text,
@@ -488,8 +523,6 @@ pub fn run() {
             workarounds::workarounds_fix_list,
             workarounds::workarounds_fix_check_prepare,
             workarounds::workarounds_fix_judge,
-            workarounds::workarounds_fix_discard,
-            workarounds::workarounds_fix_remove,
             workarounds::workarounds_map_folder_brief,
             harness_scopes::read_harness_scopes,
             harness_scopes::pick_harness_scope_file,
@@ -560,6 +593,7 @@ pub fn run() {
             organization::hand::organization_add_reading,
             organization::hand::organization_set_target,
             organization::hand::organization_undo_hand_write,
+            organization::jobs::organization_keep_job_answer,
             vault::commands::write_vault_text_file,
             vault_agent_tools::vault_agent_apply_held,
             vault_agent_tools::vault_agent_tools_close,
@@ -570,6 +604,7 @@ pub fn run() {
             agent_undo::agent_undo_changes,
             agent_undo::agent_undo_undo,
             vault::commands::write_library_collections,
+            vault::commands::vault_connectors_change,
             vault::commands::create_vault_text_file,
             open_vault::commands::vault_edit_frontmatter,
             open_vault::commands::vault_edit_body,
@@ -693,7 +728,6 @@ pub fn run() {
             git::commands::git_recheck_causes,
             git::commands::git_diff,
             git::commands::git_commit_diff,
-            git::commands::git_passages,
             git::commands::git_repository_changes,
             git::commands::git_file_lines,
             git::commands::git_changed_file_count,
@@ -723,8 +757,6 @@ pub fn run() {
             git::commands::git_fetch,
             git::commands::git_restore_file,
             git::commands::git_document_diff,
-            git::commands::git_text_at,
-            git::commands::git_text_before,
             agent_setup::mcp_bundled_server,
             connectors::discover_mcp_connectors,
             connectors::runtimes::resolve_connector_runtimes,
@@ -738,14 +770,13 @@ pub fn run() {
             work_status::work_status_pause_file_pulse,
             work_status::work_status_set_file_pulse,
             work_status::work_status_set_load,
-            work_status::work_status_stop_server,
-            work_status::cleanup::work_status_cleanup_plan,
-            work_status::cleanup::work_status_cleanup_run,
-            work_status::cleanup::work_status_cleanup_put_back,
-            work_status::cleanup::work_status_cleanup_close,
+            app_shell::act_door::acts_cut_off_dismiss,
         ]))
         .build(context)
         .expect("error while building ontology-atlas desktop app");
+    // Before the event loop opens the window, whose page may ask at once.
+    app.manage(app_shell::act_door::of(app.handle()));
+    app_shell::act_door::take_the_log(&app.state::<act_door::Door>());
     // Before the event loop starts: macOS activates the app at launch, before `setup` runs, and an
     // app that is prohibited from activating gets neither the focus nor a Dock icon.
     #[cfg(target_os = "macos")]
@@ -753,13 +784,18 @@ pub fn run() {
         app.set_activation_policy(tauri::ActivationPolicy::Prohibited);
     }
     app.run(|app_handle, event| {
-        let unfinished = shut_down(shutdown_for(&event), || {
-            end_presses(app_handle);
+        let door = app_handle.state::<act_door::Door>();
+        let cut_short = shut_down(shutdown_for(&event), &door, || {
+            // First, so that a delete under way ends before its next file and not with the drain's limit.
+            work_status::build_output::stop_on_exit(app_handle);
             llm::end_requests_of(None);
             vault_agent_tools::close_window(None);
             vault::launch::stop_all_on_exit();
             automations::map_check::stop_all_on_exit();
             terminate_all_acp_sessions(app_handle);
+            // Before the terminals: a start that is cut short clears what it made.
+            app_handle.state::<started_work::StartedWork>().stop();
+            app_shell::terminal::end_all(&app_handle.state::<terminal_host::Terminals>());
             if acp::isolation::stop_sign_in().is_err() {
                 log::warn!("acp sign-in: still running at exit");
             }
@@ -772,36 +808,9 @@ pub fn run() {
             // After the agents, so the last scan sees what they left.
             agent_undo::end_open_turns_on_exit();
         });
-        if unfinished > 0 {
-            log::warn!("exit cut {unfinished} file or keychain operation(s) short");
-        }
+        cut_short.log();
         on_run_event(app_handle, event);
     });
-}
-
-/// Before a press can come: on a disk that filled up since, the log could not be opened any more.
-fn take_the_act_log(door: &act_door::Door) {
-    match door.unended() {
-        Ok(unended) if unended.is_empty() => {}
-        Ok(unended) => log::warn!(
-            "act log: how {} change(s) of an earlier start ended is unknown",
-            unended.len()
-        ),
-        Err(refused) => log::warn!("act log: not taken at start: {}", refused.code()),
-    }
-}
-
-/// No change begins from here on, and the one in hand ends: a clear of build output before its next file.
-fn end_presses(app_handle: &tauri::AppHandle) {
-    work_status::build_output::stop_on_exit(app_handle);
-    let Some(door) = app_handle.try_state::<act_door::Door>() else {
-        return;
-    };
-    door.close();
-    if door.drain(std::time::Instant::now() + blocking::EXIT_DRAIN_LIMIT) != act_door::Drained::All
-    {
-        log::warn!("exit cut a change short; the act log holds its line without an ending");
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -822,16 +831,31 @@ fn shutdown_for(event: &RunEvent) -> Shutdown {
     }
 }
 
-/// Returns how many blocking operations were still running when the exit wait ended.
-fn shut_down(step: Shutdown, stop_agents: impl FnOnce()) -> usize {
+/// What a start of work asks the app.
+const STARTED_WORK: started_work::Settings = started_work::Settings {
+    is_granted: |folder| vault::GrantedSource::named(&folder.to_string_lossy()).is_ok(),
+    environment: git::environment_before_hardening,
+    base_line: |read| {
+        let found = git::base_line(&|args| read(args))?;
+        Some(started_work::BaseLine {
+            branch: found.branch,
+            reference: found.reference,
+        })
+    },
+    have_begun: work_status::begun_among,
+};
+
+fn shut_down(step: Shutdown, door: &act_door::Door, stop_agents: impl FnOnce()) -> CutShort {
     if step == Shutdown::None {
-        return 0;
+        return CutShort::NOTHING;
     }
+    // Nothing turns back from here, and stopping the agents takes its time: no act begins meanwhile.
+    door.close();
     stop_agents();
     if step == Shutdown::StopAgentsAndFinishWork {
-        blocking::drain(blocking::EXIT_DRAIN_LIMIT)
+        finish_work(door, blocking::EXIT_DRAIN_LIMIT, git::end_runs())
     } else {
-        0
+        CutShort::NOTHING
     }
 }
 
@@ -913,7 +937,8 @@ mod log_tests {
 
 #[cfg(test)]
 mod shutdown_tests {
-    use super::{Shutdown, shut_down, shutdown_for};
+    use super::{CutShort, Shutdown, shut_down, shutdown_for};
+    use act_door::Door;
     use tauri::RunEvent;
 
     #[test]
@@ -926,8 +951,10 @@ mod shutdown_tests {
         let mut stopped = false;
         assert!(!crate::blocking::is_closing());
         assert_eq!(
-            shut_down(shutdown_for(&RunEvent::Exit), || stopped = true),
-            0
+            shut_down(shutdown_for(&RunEvent::Exit), &Door::default(), || {
+                stopped = true;
+            }),
+            CutShort::NOTHING
         );
         assert!(stopped);
         assert!(
@@ -940,25 +967,32 @@ mod shutdown_tests {
     fn a_non_exit_event_leaves_work_running() {
         let mut stopped = false;
         assert_eq!(
-            shut_down(shutdown_for(&RunEvent::Ready), || stopped = true),
-            0
+            shut_down(shutdown_for(&RunEvent::Ready), &Door::default(), || {
+                stopped = true;
+            }),
+            CutShort::NOTHING
         );
         assert!(!stopped);
         assert!(!crate::blocking::is_closing());
     }
 
-    /// The door's own tests prove what closing and draining do, and those of build output what a quit
-    /// does to a delete under way.
+    /// The door is closed before this closure and drained after it. The tests of build output prove what
+    /// this does to a delete under way.
     #[test]
-    fn a_quit_ends_a_press_before_anything_else_ends() {
+    fn a_quit_cuts_a_clear_before_it_ends_anything_else() {
         let (code, _) = include_str!("lib.rs")
             .split_once("mod shutdown_tests {")
             .expect("the shutdown tests follow the code they pin");
-        let code: String = code.split_whitespace().collect();
-        let first = ["shutdown_for(&event),||{", "end_presses(app_handle);"].concat();
-        assert!(code.contains(&first), "a quit leaves a press running");
-        let taken = ["std::thread::spawn(move||{", "take_the_act_log(&door);"].concat();
-        assert!(code.contains(&taken), "a start leaves the act log untaken");
+        let lines = code.lines().map(str::trim);
+        let code: String = lines.filter(|line| !line.starts_with("//")).collect();
+        let first = [
+            "shutdown_for(&event), &door, || {",
+            "work_status::build_output::stop_on_exit(app_handle);",
+        ];
+        assert!(
+            code.contains(&first.concat()),
+            "a quit leaves a clear running"
+        );
     }
 
     /// The three commands that install need the running app, so their hold on a quit is pinned in
@@ -1004,9 +1038,11 @@ mod shutdown_tests {
             .split_once("mod shutdown_tests {")
             .expect("the shutdown tests follow the code they pin");
         let code: String = code.split_whitespace().collect();
-        let call = ["shut_down(", "shutdown_for(&event),"].concat();
+        let the_apps_door =
+            ".run(|app_handle,event|{letdoor=app_handle.state::<act_door::Door>();letcut_short=";
+        let call = ["shut_down(", "shutdown_for(&event),&door,"].concat();
         assert!(
-            code.contains(&[".run(|app_handle,event|{letunfinished=", &call].concat()),
+            code.contains(&[the_apps_door, &call].concat()),
             "the event loop no longer hands each event to the shutdown step"
         );
         let step = ["automations::map_check::", "stop_all_on_exit();"].concat();
@@ -1018,6 +1054,16 @@ mod shutdown_tests {
         assert!(
             code.contains(&step),
             "quitting during an agent's turn loses the undo of its last writes"
+        );
+        let step = ["app_shell::terminal::", "end_all(&app_handle"].concat();
+        assert!(
+            code.contains(&step),
+            "quitting leaves the programs of a terminal running"
+        );
+        let step = ["state::<started_work::", "StartedWork>().stop();"].concat();
+        assert!(
+            code.contains(&step),
+            "quitting while a folder is made leaves its half behind"
         );
     }
 }
@@ -1083,8 +1129,9 @@ mod startup_tests {
         let code = shipped_code();
         let hooks = [
             "VaultWatcherState::telling(open_vault::folder_changed))",
-            "vault::launch::ImproveHistory{forget:harness_improve::runtime::forget,})",
-            "workarounds::fix_worktree::FixConversations{\
+            "vault::launch::KeptOfFolders{forget_improve_history:harness_improve::runtime::forget,\
+             forget_workaround_weeks:workarounds::count::forget,})",
+            "workarounds::fix_worktree::FixConversations::<tauri::Wry>{\
              end_all:|app,fix_id|app.state::<AcpSessions>().end_fix(fix_id),})",
             "|folder|{git::find_repo_root(folder).ok().flatten()});",
             "letlaunched=webview_verify::launch_folders();",

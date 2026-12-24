@@ -13,11 +13,12 @@ use super::ids::{ModeId, ModelId, OptionId, RequestId, SessionId};
 use super::json::{Json, Meta};
 use super::kinds::words;
 use super::lenient;
-use super::session_update::{SessionUpdate, ToolCall};
+use super::session_update::{ConfigOption, SessionUpdate, ToolCall};
 use crate::limits::{LINE_FRONT_BYTES, LONGEST_LINE_BYTES};
 
 pub(super) const SESSION_UPDATE: &str = "session/update";
 pub(super) const REQUEST_PERMISSION: &str = "session/request_permission";
+pub(super) const CANCEL_REQUEST: &str = "$/cancel_request";
 
 /// One line of an agent, and what it was read as.
 #[derive(Clone, PartialEq)]
@@ -156,6 +157,9 @@ pub enum AgentSaid {
         id: RequestId,
         answer: Answer,
     },
+    /// The program could not read a line of Atlas, and so names none: whatever that line said, a
+    /// cancel too, did not reach it.
+    CouldNotRead(RpcError),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -171,7 +175,17 @@ pub enum AgentNews {
         session_id: Option<SessionId>,
         update: SessionUpdate,
     },
+    /// The agent takes back a request of its own that waits for an answer. No answer is due any more.
+    /// It may come after the answer to the prompt the request belonged to.
+    Withdraws(Withdrawal),
     Unknown(Unknown),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(any(test, feature = "test-hooks"), derive(Serialize))]
+#[serde(rename_all = "camelCase")]
+pub struct Withdrawal {
+    pub request_id: RequestId,
 }
 
 /// A message of a method these types do not know.
@@ -238,7 +252,10 @@ impl AgentSaid {
                         |error| Answer::Error(RpcError(Json::of(error))),
                     ),
             }),
-            (None, None) => Err(Unread::NotAMessage),
+            (None, None) => member("error")
+                .filter(|error| says_something(error))
+                .map(|error| Self::CouldNotRead(RpcError(Json::of(error))))
+                .ok_or(Unread::NotAMessage),
         }
     }
 }
@@ -282,6 +299,11 @@ impl AgentNews {
                 session_id,
                 update: SessionUpdate::read(update),
             };
+        }
+        if method == CANCEL_REQUEST
+            && let Some(withdrawal) = lenient::read_object(params)
+        {
+            return Self::Withdraws(withdrawal);
         }
         Self::Unknown(Unknown {
             method,
@@ -446,6 +468,10 @@ pub struct Opened {
     #[serde(deserialize_with = "lenient::object")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub modes: Option<Modes>,
+    /// Some programs name their models only here, and take `session/set_config_option` for a choice.
+    #[serde(deserialize_with = "lenient::objects")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub config_options: Option<Vec<ConfigOption>>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]

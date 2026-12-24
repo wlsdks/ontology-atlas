@@ -39,7 +39,7 @@ it.each(['not-repository', 'git-missing', 'ungranted'] as const)('counts a folde
 });
 
 it('waits for Harness until it is known which code folder is connected, and counts none as nothing waiting', () => {
-  const { result, rerender } = renderHook(() => useHarnessRows(null));
+  const { result, rerender } = renderHook(() => useHarnessRows(null, bound.now));
   expect(result.current.read).toEqual({ status: 'pending' });
   bound.now = { ...bound.now, settled: true };
   rerender();
@@ -48,6 +48,6 @@ it('waits for Harness until it is known which code folder is connected, and coun
 
 it('says Harness was not read when the record of the connected code folder could not be', () => {
   bound.now = { root: null, goneProject: null, unread: true, settled: true };
-  const { result } = renderHook(() => useHarnessRows(null));
+  const { result } = renderHook(() => useHarnessRows(null, bound.now));
   expect(result.current.read).toEqual({ status: 'failed' });
 });

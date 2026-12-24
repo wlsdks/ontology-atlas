@@ -243,7 +243,8 @@ or "Whole map · no dependency recorded yet". Pointing at it or focusing it show
 it: all dependencies, those between domains, and the pairs drawn. The key names a mark only while the
 map draws one: the amber ring for a concept to review, whichever reason put it among them, the
 dashed circle for a capability not compared with its code, and how many concepts to review have no
-mark here, a component or a document without a concept. A larger capability holds more components.
+mark here, a component or a document without a concept. Where nothing was compared it says in words
+how many concepts could not be, since no circle is dashed then. A larger capability holds more components.
 The figures come from the folder's files, not visible marks or zoom: the `depends_on` count and the
 sum of the `domain_matrix` rows an agent gets for the folder (`readDependencyCensus`, counted once
 per edge list from the map's own roll-up; `domain-flow-parity.contract.test.ts` binds both). A

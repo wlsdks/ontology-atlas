@@ -90,7 +90,9 @@ test("an Atlas agent's ask stands first, opens its conversation, and leaves once
   const first = page.getByTestId('for-you-row').first();
   await expect(first).toHaveAttribute('data-row-kind', 'ask');
   await expect(first).toContainText('wants to change');
-  await expect(first.getByTestId('for-you-age')).toHaveText(/minute/);
+  // Its first minute carries no age, only that it just stopped.
+  await expect(first.getByTestId('for-you-age')).toHaveCount(0);
+  await expect(page.getByTestId('for-you-stop-clock')).toHaveText('Stopped just now');
   await expect(page.getByTestId('for-you-fact-task')).toContainText('Write the architecture page.');
 
   await page.getByTestId('for-you-action').click();
@@ -202,7 +204,7 @@ async function installImproveStore(page: Page, scene: Scene = { proposals: [LONG
         if (keepRefused || at < 0) return Promise.reject(keepRefused ? 'changedSince' : 'held');
         const kept = held.proposals.splice(at, 1)[0]!;
         aside.set(`keep-${kind}`, kept);
-        const row = { keepId: `keep-${kind}`, atMs: Date.now(), kind: kept.kind, file: kept.file, before: null, after: null, watching: 0, verdict: null, edited: false, bytesAdded: kept.bytesAdded };
+        const row = { keepId: `keep-${kind}`, atMs: Date.now(), kind: kept.kind, file: kept.file, before: null, beforeSessions: 0, after: null, watching: 0, verdict: null, edited: false, bytesAdded: kept.bytesAdded };
         held.kept.unshift(row);
         return Promise.resolve(structuredClone(row));
       }
@@ -308,7 +310,7 @@ test.describe('a Keep Rust refuses', () => {
 });
 
 const kept = (row: Partial<HarnessImproveKeptRow>): HarnessImproveKeptRow => ({
-  keepId: 'k1', atMs: NOW - 9 * DAY, kind: 'waitTurns', file: 'atlas-waitTurns.md', before: 6.3, after: 1.8, watching: null,
+  keepId: 'k1', atMs: NOW - 9 * DAY, kind: 'waitTurns', file: 'atlas-waitTurns.md', before: 6.3, beforeSessions: 12, after: 1.8, watching: null,
   verdict: { kind: 'helped', low: 4, high: 8, sessions: 15 }, edited: false, bytesAdded: 120, ...row,
 });
 const step = (at: number): QuestionRow => ({ slug: `capabilities/question-${String(at).padStart(2, '0')}`, line: 4 + at, statement: `Does step ${at + 1} need its own check?`, name: `Step ${at + 1}`, domain: 'Agent access' });
@@ -364,7 +366,7 @@ function sceneOf(name: SceneName, locale: 'ko' | 'en'): { scene: Scene; select?:
       return {
         scene: {
           proposals: [],
-          kept: [kept({}), kept({ keepId: 'k2', atMs: NOW - 3 * DAY, kind: 'overlap', before: 12, after: null, verdict: null, watching: 6 })],
+          kept: [kept({}), kept({ keepId: 'k2', atMs: NOW - 3 * DAY, kind: 'overlap', before: 12, beforeSessions: 12, after: null, verdict: null, watching: 6 })],
           dismissed: [{ kind: 'bigOutput', mode: 'notNow', atMs: NOW - 11 * DAY, bar: null }],
           sessions: WORKING,
         },

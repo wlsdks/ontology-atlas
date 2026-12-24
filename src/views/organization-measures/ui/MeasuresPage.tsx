@@ -65,7 +65,7 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
   const locale = useLocale();
   const folder = useVaultSessionIdentityScope();
   const find = useFindMeasures({ rootPath: organizationFolder ? rootPath : null, folder, folderName: vault.handle?.name ?? '', locale, reread: read.retry });
-  useOpenWhereWaiting(find.agent.runtime ? rootPath : null, DESTINATION_ADDRESS.measures, () => find.agent.setOpen(true));
+  useOpenWhereWaiting(find.agent.runtime ? rootPath : null, DESTINATION_ADDRESS.measures, () => find.agent.setOpen(true), find.agent.open);
   const chatWidth = useChatWidth();
   const dockShown = find.dockReady && organizationFolder && rootPath !== null && find.agent.runtime !== null;
   const dockCoversPage = useViewportBelow(1280) && dockShown && find.agent.open;

@@ -268,6 +268,8 @@ describe('meaning transition decision coordinator', () => {
       writerCorrelation: { ...firstReceipt.writerCorrelation!, terminal: 'cancelled' as const } };
     const second = await coordinator.recordTerminal({ decisionId: decisionResult.record.decisionId, receipt: secondReceipt, isCurrent: () => true });
     if (second.status !== 'archived') throw new Error('terminal expected');
+    // Stopped after it was allowed: it may have written, so the record claims no failure.
+    expect(second.record.rowEvidence[0]?.execution).toBe('unknown');
     await coordinator.recordTerminal({ decisionId: decisionResult.record.decisionId, receipt: firstReceipt, isCurrent: () => true });
     const thirdReceipt = { ...firstReceipt, updatedAt: '2026-09-14T08:03:00.000Z' };
     const third = await coordinator.recordTerminal({ decisionId: decisionResult.record.decisionId, receipt: thirdReceipt, isCurrent: () => true });

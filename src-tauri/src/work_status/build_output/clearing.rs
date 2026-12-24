@@ -149,11 +149,12 @@ impl Folder {
         checked_again(root, &self.place, *step, &**computer).map_err(|_| FolderNotCleared::Stays)
     }
 
-    /// No path, and no name of a repository or a branch.
+    /// No path, and no name of a repository or a branch; the repository's mark says neither.
     pub(crate) fn recorded(&self, last_used: SystemTime) -> Record {
         let place = &self.place;
         let unused = SystemTime::now().duration_since(last_used);
         let mut record = Record::default()
+            .in_repository(&self.press.root)
             .name("tool", "cargo")
             .name(
                 "step",

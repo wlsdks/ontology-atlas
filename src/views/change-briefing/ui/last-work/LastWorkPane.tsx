@@ -14,9 +14,11 @@ import { Button } from '@/shared/ui';
 const CONCEPTS_TOLD = 3;
 const OPENS = controlClass({ shape: 'chip', size: 'md', hoverSurface: 'lift', hoverInk: 'strong', className: 'justify-center border-[color:var(--color-border-soft)] text-[color:var(--color-text-primary)]' });
 
-/** What the map says of the chosen file: each concept that cites it, or that none does. */
-export function LastWorkPane({ file, nodes, asked, onReview }: {
+/** What the map says of the chosen file: each concept that cites it, that none does and what is only close to it, or that it was not looked for. */
+export function LastWorkPane({ file, notLookedAt, nameOf, nodes, asked, onReview }: {
   file: WorkFile;
+  notLookedAt: boolean;
+  nameOf: (concept: string) => string;
   nodes: ReadonlyMap<string, KnowledgeGraphNode>;
   /** The concepts To review asks about. */
   asked: ReadonlySet<string>;
@@ -24,13 +26,18 @@ export function LastWorkPane({ file, nodes, asked, onReview }: {
 }) {
   const t = useTranslations('changeBriefing.lastWork');
   const { name } = pathName(file.path);
+  const listed = new Intl.ListFormat(useLocale(), { type: 'conjunction' });
+  const { hint } = file;
+  const uncited = hint?.kind === 'text' ? t('namedInText', { count: hint.concepts.length, names: listed.format(hint.concepts.map(nameOf)) })
+    : hint ? hint.folder ? t('near', { name: nameOf(hint.concept), folder: hint.folder }) : t('nearTop', { name: nameOf(hint.concept) })
+      : t(notLookedAt ? 'notLookedAtNote' : 'noConcept');
   const told = file.concepts.slice(0, CONCEPTS_TOLD);
   return <aside aria-label={t('paneLabel', { file: name })} data-testid="last-work-pane"
     className="sticky top-[calc(var(--app-title-bar-height)+var(--page-toolbar-height)+1rem)] divide-y divide-[color:var(--color-border-soft)] rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)]">
     {told.length === 0 ? <div className="p-[var(--card-pad)]">
       <h3 className="font-mono text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">{name}</h3>
       <p className="mt-1 font-mono text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">{file.path}</p>
-      <p className="mt-4 text-body leading-body text-[color:var(--color-text-secondary)] [word-break:keep-all]">{t('noConcept')}</p>
+      <p className="mt-4 text-body leading-body text-[color:var(--color-text-secondary)] [word-break:keep-all]">{uncited}</p>
     </div> : told.map((id) => <ConceptPart key={id} id={id} node={nodes.get(id)} onReview={asked.has(id) ? () => onReview(id) : null} />)}
     {file.concepts.length > told.length ? <p className="p-[var(--card-pad)] text-label text-[color:var(--color-text-tertiary)]">{t('moreConcepts', { count: file.concepts.length - told.length })}</p> : null}
   </aside>;

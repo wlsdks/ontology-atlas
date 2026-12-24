@@ -16,8 +16,10 @@ from your notes and the documents the customer hands over.
 No code: records under `organization/`, the originals under `sources/` and
 drafts under `deliverables/`, all plain Markdown. The folder's own files decide
 which kind it is: a folder with documents under `organization/` and no concept
-is an FDE folder. Its list of screens starts with **Today**, **Map**, **Flow**,
-**Organization**, **Measures** and **Deliverables** instead of the code screens.
+is an FDE folder. It opens on **Teach the AI**, with **Organization**,
+**Git** and **Agent setup** beside it. Once it holds its first record it opens on
+**Today**, and **Map**, **Flow**, **Measures**, **Deliverables** and
+**Automations** join the list.
 
 ## Start one
 
@@ -28,9 +30,9 @@ of your files.
 
 ## Add what you heard and read
 
-Type what you just heard on **Today** and press Enter to keep it as a note, or
-add files on **Organization** with **Add sources** or by dropping them on the
-page. Files are copied into `sources/`; the originals stay where they are.
+Add files on **Organization** with **Add sources** or by dropping them on the
+page. Once the folder holds a record, type what you just heard on **Today** and
+press Enter to keep it as a note. Files are copied into `sources/`; the originals stay where they are.
 Keeping a note starts no agent and sends nothing anywhere.
 
 ## Let your agent read the sources
@@ -48,7 +50,8 @@ offers **Undo**.
 
 ## The screens
 
-**Today** says what to check first. **Map**, **Flow** and **Organization** show
+On **Teach the AI** you tell your agent a job in a sentence, answer what it does
+not know and have it do that job. **Today** says what to check first. **Map**, **Flow** and **Organization** show
 who decides, does and promises what, and how a piece of work really runs.
 **Measures** shows whether each goal's number moved. **Deliverables** holds what
 your agent drafts, each line checked against the folder.

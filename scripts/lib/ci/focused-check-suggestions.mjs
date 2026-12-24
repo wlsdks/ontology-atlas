@@ -104,7 +104,8 @@ function vaultPathAuditSuggestions(deletedPaths) {
   return [{ command: 'pnpm vault:audit', reason: 'a deleted or moved file may leave a vault path pointing at nothing', paths: deletedPaths }];
 }
 
-export function suggestFocusedChecks(paths = [], { deletedPaths = [], commentOnlyPaths = [] } = {}) {
+/** `known` is what comparing the change with its base told of a path (`knownAgainst`); without it every path starts all it can concern. */
+export function suggestFocusedChecks(paths = [], { deletedPaths = [], commentOnlyPaths = [], known } = {}) {
   const normalizedPaths = [...new Set(paths.map(normalizeChangedPath).filter(Boolean))];
   // Deleted paths take part in RULE matching only: the per-file suggestions embed paths into
   // file-reading commands, which a deleted path would break, while a rule command is global.
@@ -120,7 +121,7 @@ export function suggestFocusedChecks(paths = [], { deletedPaths = [], commentOnl
   );
   const withVitestDirect = prependSuggestions(
     withSourceLanguage,
-    directVitestTestSuggestions(behaviorPaths, normalizedDeleted),
+    directVitestTestSuggestions(behaviorPaths, normalizedDeleted, readTestReach().forChange(known)),
   );
   const withPlaywrightDirect = prependSuggestions(
     withVitestDirect,
@@ -189,8 +190,7 @@ export function testConfigFiles() {
  * so `unseenSources` joins them. A deleted file's suites run by name.
  * Contracts need no row here: every change runs them all (`check-rules/contracts.mjs`).
  */
-function directVitestTestSuggestions(paths, deletedPaths) {
-  const reach = readTestReach();
+function directVitestTestSuggestions(paths, deletedPaths, reach) {
   const rows = [];
   const sources = [];
   for (const path of paths) {

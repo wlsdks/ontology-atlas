@@ -1,8 +1,8 @@
 //! Whether history moved in a repository the open folder's notes are read against: a commit, a
-//! checkout or a pull made anywhere on this computer. Such a move changes no note, so the folder's
+//! checkout or a pull made anywhere on this computer, or a merge that stopped there. Such a move changes no note, so the folder's
 //! watcher never says it. The page asks every second or two and compares.
 //!
-//! The four entries Git writes for a move are looked at by time and size, none is opened. A second
+//! The entries Git writes for a move are looked at by time and size, none is opened. A second
 //! watcher was tried and dropped: on Linux Git's own reading of `HEAD` wakes it, and on Windows it
 //! holds the repository's folder against a rename.
 
@@ -17,8 +17,8 @@ use crate::vault::GrantedVault;
 use crate::work_status::checkout_dir;
 
 /// What Git writes in a checkout's own folder when its `HEAD` moves; `reftable` in a repository that
-/// keeps its references so.
-const MOVED_WITH_HEAD: [&str; 3] = ["HEAD", "logs/HEAD", "reftable/tables.list"];
+/// keeps its references so, and `MERGE_HEAD` while a merge is stopped.
+const MOVED_WITH_HEAD: [&str; 4] = ["HEAD", "logs/HEAD", "reftable/tables.list", "MERGE_HEAD"];
 /// Finding the repositories runs Git, so they are kept; one connected since is found after this.
 const FIND_AGAIN_AFTER: Duration = Duration::from_secs(60);
 
@@ -111,7 +111,7 @@ mod tests {
     #[test]
     fn every_commit_and_checkout_moves_the_stamp_and_reading_or_staging_does_not() {
         let folder = TestFolder::canonical("history-commit");
-        git(&folder, &["init", "-q"]);
+        test_git_settings::repository(&folder, &[]);
         let notes = folder.join("docs");
         std::fs::create_dir(&notes).unwrap();
         let checkouts = checkouts_of(&notes);
@@ -135,11 +135,30 @@ mod tests {
     }
 
     #[test]
+    fn a_merge_that_stops_moves_the_stamp_and_so_does_its_abort() {
+        let folder = TestFolder::canonical("history-merge");
+        git(&folder, &["init", "-q", "-b", "main"]);
+        commit(&folder, "first.txt");
+        git(&folder, &["checkout", "-q", "-b", "side"]);
+        commit(&folder, "side.txt");
+        git(&folder, &["checkout", "-q", "main"]);
+        commit(&folder, "main.txt");
+        let checkouts = checkouts_of(&folder);
+        let before = stamp_of(&checkouts);
+
+        git(&folder, &["merge", "-q", "--no-ff", "--no-commit", "side"]);
+        let stopped = stamp_of(&checkouts);
+        assert_ne!(stopped, before);
+        git(&folder, &["merge", "--abort"]);
+        assert_ne!(stamp_of(&checkouts), stopped);
+    }
+
+    #[test]
     fn a_worktree_is_told_of_its_own_commit_and_not_of_another_checkout_s() {
         let folder = TestFolder::canonical("history-worktree");
         let main = folder.join("main");
         std::fs::create_dir(&main).unwrap();
-        git(&main, &["init", "-q"]);
+        test_git_settings::repository(&main, &[]);
         commit(&main, "first.txt");
         git(&main, &["worktree", "add", "-q", "../side", "-b", "side"]);
         let side = folder.join("side");

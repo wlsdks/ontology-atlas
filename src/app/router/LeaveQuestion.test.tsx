@@ -17,8 +17,10 @@ import { ConnectorsPanel, useVaultConnectors } from '@/features/mcp-connectors';
 import { parseSearch, stringifySearch } from '@/shared/lib/navigation/atlas-search';
 import { growthReplayWaits, requestGrowthReplay } from '@/shared/lib/map-canvas/growth-replay-request';
 import { holdWords } from '@/shared/lib/navigation/kept-words';
+import { followRunning, holdRunning } from '@/shared/lib/navigation/running-things';
 import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { Dialog, ToastProvider } from '@/shared/ui';
+import { FixedLocalVault } from '@/tests/helpers/fixed-local-vault';
 import { ProjectEditorPage } from '@/views/project-editor';
 
 import { InstallLinkArrivals } from './InstallLinkArrivals';
@@ -119,7 +121,7 @@ async function openApp(address: string) {
     stringifySearch,
     trailingSlash: 'always',
   });
-  await act(async () => void render(<RouterProvider router={router} />));
+  await act(async () => void render(<FixedLocalVault vault={{ manifest: null, fileHandles: new Map() }}><RouterProvider router={router} /></FixedLocalVault>));
   return router;
 }
 
@@ -314,6 +316,55 @@ describe('quitting while words are held', () => {
     fireEvent.click(screen.getByRole('button', { name: en.leaveQuestion.keepWorking }));
     await waitFor(() => expect(screen.queryByTestId('leave-question')).toBeNull());
     expect(router.state.location.pathname).toBe('/en/project/fallback/');
+  });
+
+  it('names what stops, once for terminals and chats together, and speaks of lost words only where some are held', async () => {
+    await openApp('/en/projects/');
+    act(() => {
+      holdRunning('terminals', 2);
+      holdRunning('chats', 1);
+    });
+    await waitFor(() => expect(told.at(-1)).toBe(true));
+    await askToQuit();
+    const asked = await question();
+    expect(asked).toHaveTextContent('2 terminals');
+    expect(asked).toHaveTextContent('1 chat');
+    expect(asked).not.toHaveTextContent(en.leaveQuestion.quitBody);
+    fireEvent.click(screen.getByRole('button', { name: en.leaveQuestion.quit }));
+    await waitFor(() => expect(told.slice(-2)).toEqual(['shown', 'quit']));
+    act(() => {
+      holdRunning('terminals', 0);
+      holdRunning('chats', 0);
+    });
+    await waitFor(() => expect(told.at(-1)).toBe(false));
+  });
+
+  it('gives the cursor back to a terminal, whose keys make no input event, and not to a field written in before', async () => {
+    await openApp('/en/projects/');
+    const [field, terminal] = [document.createElement('textarea'), document.createElement('textarea')];
+    document.body.append(field, terminal);
+    fireEvent.input(field, { target: { value: 'before' } });
+    terminal.focus();
+    fireEvent.keyDown(terminal, { key: 'l' });
+    act(() => holdWords('place', true));
+    await askToQuit();
+    await question();
+    fireEvent.click(screen.getByRole('button', { name: en.leaveQuestion.keepWorking }));
+    await waitFor(() => expect(screen.queryByTestId('leave-question')).toBeNull());
+    expect(terminal).toHaveFocus();
+    act(() => holdWords('place', false));
+    field.remove();
+    terminal.remove();
+  });
+
+  it('counts again before it asks, so what ended while nobody looked holds no quit', async () => {
+    await openApp('/en/projects/');
+    act(() => holdRunning('terminals', 1));
+    const stop = followRunning(async () => holdRunning('terminals', 0));
+    await askToQuit();
+    await waitFor(() => expect(told).toContain('quit'));
+    expect(told).not.toContain('shown');
+    stop();
   });
 
   it('quits without a question when the last words went while the press was on its way', async () => {

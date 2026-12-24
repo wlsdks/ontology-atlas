@@ -55,6 +55,8 @@ export interface WaitingToolCall {
   /** The server's preview reply, or the arguments as sent. */
   shown: string;
   shownKind: 'preview' | 'arguments';
+  /** The vault files it touches; null when its arguments do not name them all. */
+  files: readonly string[] | null;
 }
 
 /**
@@ -72,6 +74,8 @@ export interface AgentToolApproval {
    * for the agent; `app` is the app's coded rejection, which the card reads as a failure.
    */
   failures?: { id: string; text: string; from: 'tool' | 'app' }[];
+  /** Why it was cancelled, when the person did not press Cancel on it. */
+  wentBecause?: 'answerer' | 'permission' | 'stopped';
 }
 
 export interface ScreenContextSnapshot {

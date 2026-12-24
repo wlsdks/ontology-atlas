@@ -1,14 +1,13 @@
 /**
  * `.ontology-atlas/connectors.json`: the external MCP servers attached to in-app agent sessions.
- * It is plain text in the person's folder, so it never holds a secret: a credential-shaped variable
- * carries only a keychain `secretRef`, and the serializer throws on a literal. A hand-written
- * literal is flagged on read, never carried into memory, and dropped by the next save.
+ * It is plain text in the person's folder, so it should hold no secret: a credential's variable
+ * carries only a keychain `secretRef`. Rust reads and changes the file
+ * (`src-tauri/crates/vault-records/src/connectors.rs`) and says what is a secret; it refuses to write
+ * a new literal and marks one written by hand.
  */
 
 import { readConnectorAddress } from './connector-address';
 import { HIDDEN_IN_CONNECTOR_TEXT } from './connector-hidden-character';
-
-export const CONNECTOR_STORE_VERSION = 1;
 
 /**
  * The transports an ACP `session/new` carries (claude-agent-acp 0.74.0, codex-acp 1.6.2); neither
@@ -19,29 +18,32 @@ export type ConnectorTransport = (typeof CONNECTOR_TRANSPORTS)[number];
 
 /**
  * `secretRef` is the person's per-variable choice of keychain over file; its presence is that
- * choice. The name still sets a floor: a credential-shaped name may never carry a literal in the
- * file (`serializeConnectorState` refuses it).
+ * choice. Rust sets a floor: it writes no new secret into the file (`connectors-plain-secret`).
  */
 export interface ConnectorValueEntry {
   name: string;
-  /** A literal. Refused at write time for a credential-shaped name. */
+  /** A literal. */
   value?: string;
   /** The keychain account holding the value. Present exactly when the keychain holds this one. */
   secretRef?: string;
   /**
-   * Set on read when the file held a plaintext value for a credential-shaped name. The value is
-   * **not** carried; this flag exists so the screen can say what happened.
+   * The file holds a plaintext value for a credential-shaped name, which Rust does not tell; this
+   * flag exists so the screen can say what happened.
    */
   secretLiteral?: boolean;
+  /**
+   * The file holds a secret in plain text and its server still starts. `value` is then shown only to a
+   * person who asks to read it. Without one, a keychain place wins over what the file holds.
+   */
+  exposed?: boolean;
+  /** Rust writes no new value in plain text under this name. */
+  secretName?: boolean;
 }
 
 export interface ConnectorRecord {
   /** Stable across renames, so a keychain reference survives the person retitling the server. */
   id: string;
-  /**
-   * The name the agent will see. **Collisions are silent**: codex-acp drops an ACP-supplied server
-   * whose name any config layer already holds, so the screen warns before this is saved.
-   */
+  /** The name the agent will see. */
   name: string;
   transport: ConnectorTransport;
   /** stdio only. */
@@ -55,24 +57,16 @@ export interface ConnectorRecord {
   enabled: boolean;
   /** Where it came from: a `DiscoverySource` id, `catalogue:…`, or `INSTALL_LINK_ORIGIN`. Informational only. */
   origin?: string;
+  /** Which row of the file this was, for a change made on it; none for a server not in the file yet. */
+  rowVersion?: string;
+  /** The digest Rust makes of what runs, which is what an approval keeps. */
+  line?: string;
+  /** What runs shows a secret in its arguments or its address. */
+  lineHoldsSecret?: boolean;
 }
 
 /** The `origin` of a connector whose form a link from outside Atlas filled in. */
 export const INSTALL_LINK_ORIGIN = 'install-link';
-
-export interface ConnectorState {
-  connectors: ConnectorRecord[];
-}
-
-/**
- * Deliberately broad: over-refusing costs one keychain step, under-refusing puts a live token in a
- * file that syncs and gets pasted into issues.
- */
-const SECRET_KEY_PATTERN = /(token|secret|password|passwd|credential|api[-_]?key|authorization|bearer|\bkey\b|_key|key_|key$)/i;
-
-export function looksLikeSecretKey(name: string): boolean {
-  return SECRET_KEY_PATTERN.test(name.trim());
-}
 
 /** Keyed by the record's id, not its name, so a rename does not orphan the token. */
 export function connectorSecretRef(connectorId: string, variableName: string): string {
@@ -91,6 +85,7 @@ export function ownsSecretRef(connectorId: string, entry: ConnectorValueEntry): 
 export type ConnectorProblem =
   | 'name-empty'
   | 'name-not-unique'
+  | 'id-not-unique'
   | 'command-missing'
   | 'command-not-absolute'
   | 'url-missing'
@@ -123,6 +118,8 @@ export function connectorProblems(
   ) {
     problems.push('name-not-unique');
   }
+  // The keychain and this computer's approval go by the id, so neither can tell the two apart.
+  if (siblings.filter((other) => other.id === record.id).length > 1) problems.push('id-not-unique');
   if (record.transport === 'stdio') {
     const command = record.command?.trim() ?? '';
     if (!command) problems.push('command-missing');
@@ -140,7 +137,7 @@ export function connectorProblems(
       else if (address.hasUserInfo) problems.push('url-user-info');
     }
   }
-  if ([...record.env, ...record.headers].some(entryHoldsSecretLiteral)) {
+  if ([...record.env, ...record.headers].some((entry) => entry.secretLiteral)) {
     problems.push('secret-literal');
   }
   if (
@@ -172,8 +169,9 @@ export function runsHiddenCharacter(record: ConnectorRecord): boolean {
 }
 
 /**
- * What this Mac's allowance covers: everything but the switch and `origin`. Non-secret values
- * count, because `NODE_OPTIONS` or a base address changes what runs and where a token goes.
+ * What this Mac's allowance covers: everything but the switch and `origin`. Values count, because
+ * `NODE_OPTIONS` or a base address changes what runs and where a token goes. An approval keeps only
+ * its digest, which Rust tells as `line`; this text may hold a secret and is stored nowhere.
  */
 export function connectorFingerprint(connector: ConnectorRecord): string {
   const entries = (list: readonly ConnectorValueEntry[]) =>
@@ -192,143 +190,4 @@ export function connectorFingerprint(connector: ConnectorRecord): string {
     env: entries(connector.env),
     headers: entries(connector.headers),
   });
-}
-
-function entryHoldsSecretLiteral(entry: ConnectorValueEntry): boolean {
-  if (entry.secretLiteral) return true;
-  return typeof entry.value === 'string' && looksLikeSecretKey(entry.name);
-}
-
-export class ConnectorSecretLiteralError extends Error {
-  readonly keys: string[];
-  constructor(keys: string[]) {
-    super(`connector-secret-literal:${keys.join(',')}`);
-    this.keys = keys;
-    this.name = 'ConnectorSecretLiteralError';
-  }
-}
-
-/** Throws on a credential-shaped literal: the only path from records to bytes is the last stop. */
-export function serializeConnectorState(state: ConnectorState): string {
-  const offenders = state.connectors.flatMap((connector) =>
-    [...connector.env, ...connector.headers]
-      .filter((entry) => typeof entry.value === 'string' && looksLikeSecretKey(entry.name))
-      .map((entry) => `${connector.name}.${entry.name}`),
-  );
-  if (offenders.length > 0) throw new ConnectorSecretLiteralError(offenders);
-  return `${JSON.stringify(
-    {
-      version: CONNECTOR_STORE_VERSION,
-      connectors: state.connectors.map((connector) => ({
-        id: connector.id,
-        name: connector.name,
-        transport: connector.transport,
-        ...(connector.command === undefined ? {} : { command: connector.command }),
-        args: connector.args,
-        ...(connector.url === undefined ? {} : { url: connector.url }),
-        env: connector.env.map(serializeEntry),
-        headers: connector.headers.map(serializeEntry),
-        enabled: connector.enabled,
-        ...(connector.origin === undefined ? {} : { origin: connector.origin }),
-      })),
-    },
-    null,
-    2,
-  )}\n`;
-}
-
-/** A `secretLiteral` entry is written **without** the literal — a save cleans the file. */
-function serializeEntry(entry: ConnectorValueEntry) {
-  return {
-    name: entry.name,
-    ...(entry.secretRef === undefined ? {} : { secretRef: entry.secretRef }),
-    ...(entry.value === undefined || entry.secretLiteral ? {} : { value: entry.value }),
-  };
-}
-
-export interface ConnectorParseResult {
-  connectors: ConnectorRecord[];
-  /** True when the text is not this file at all — the caller must not overwrite it blindly. */
-  malformed: boolean;
-  /** `<connector>.<variable>` for every plaintext credential found. The value is not carried. */
-  secretLiteralKeys: string[];
-}
-
-export function deserializeConnectorState(text: string): ConnectorParseResult {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return { connectors: [], malformed: true, secretLiteralKeys: [] };
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return { connectors: [], malformed: true, secretLiteralKeys: [] };
-  }
-  const root = parsed as Record<string, unknown>;
-  if (root.version !== CONNECTOR_STORE_VERSION || !Array.isArray(root.connectors)) {
-    return { connectors: [], malformed: true, secretLiteralKeys: [] };
-  }
-  const secretLiteralKeys: string[] = [];
-  const connectors: ConnectorRecord[] = [];
-  for (const raw of root.connectors) {
-    const record = readRecord(raw, secretLiteralKeys);
-    if (record) connectors.push(record);
-  }
-  return { connectors, malformed: false, secretLiteralKeys };
-}
-
-function readRecord(raw: unknown, secretLiteralKeys: string[]): ConnectorRecord | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const node = raw as Record<string, unknown>;
-  const id = typeof node.id === 'string' ? node.id : '';
-  const name = typeof node.name === 'string' ? node.name : '';
-  const transport = node.transport;
-  if (!id || !name) return null;
-  if (transport !== 'stdio' && transport !== 'http') return null;
-  const env = readEntries(node.env, name, secretLiteralKeys);
-  const headers = readEntries(node.headers, name, secretLiteralKeys);
-  return {
-    id,
-    name,
-    transport,
-    ...(typeof node.command === 'string' ? { command: node.command } : {}),
-    args: Array.isArray(node.args) ? node.args.filter((a): a is string => typeof a === 'string') : [],
-    ...(typeof node.url === 'string' ? { url: node.url } : {}),
-    env,
-    headers,
-    // Absent means off. A connector that turns itself on because a field went missing is the
-    // one behaviour a default-off promise cannot survive.
-    enabled: node.enabled === true,
-    ...(typeof node.origin === 'string' ? { origin: node.origin } : {}),
-  };
-}
-
-function readEntries(
-  raw: unknown,
-  connectorName: string,
-  secretLiteralKeys: string[],
-): ConnectorValueEntry[] {
-  if (!Array.isArray(raw)) return [];
-  const entries: ConnectorValueEntry[] = [];
-  for (const item of raw) {
-    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
-    const node = item as Record<string, unknown>;
-    const name = typeof node.name === 'string' ? node.name.trim() : '';
-    if (!name) continue;
-    const secretRef = typeof node.secretRef === 'string' ? node.secretRef : undefined;
-    const value = typeof node.value === 'string' ? node.value : undefined;
-    if (value !== undefined && looksLikeSecretKey(name)) {
-      // The value stops here. It is not carried into memory, not returned, not logged — the
-      // screen is told which variable it was, and that is all it needs to offer the keychain.
-      secretLiteralKeys.push(`${connectorName}.${name}`);
-      entries.push({ name, secretLiteral: true, ...(secretRef ? { secretRef } : {}) });
-      continue;
-    }
-    entries.push({
-      name,
-      ...(secretRef === undefined ? {} : { secretRef }),
-      ...(value === undefined ? {} : { value }),
-    });
-  }
-  return entries;
 }

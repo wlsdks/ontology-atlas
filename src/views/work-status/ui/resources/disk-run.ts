@@ -113,7 +113,8 @@ export async function pressClear(step: BuildOutputStep): Promise<void> {
   const reply = await clearBuildOutput(root, step);
   clear.isOver = true;
   if (begun !== clear || run.root !== root || run.press === null) return;
-  // That nothing was left to clear is an answer, and the figure read again says it.
+  // That nothing was left to clear is an answer, and the figure read again says it. After an answer that was
+  // lost, folders may have gone: what the read tells of the clear stands.
   const isRefused = reply.kind === 'failed' && reply.failure.code !== 'build-output-nothing-to-clear' && reply.failure.code !== 'build-output-stopped';
   set({ ...run, press: { ...run.press, state: 'settled', isRefused } });
   if (isWatched) void ask(reply.kind === 'failed');

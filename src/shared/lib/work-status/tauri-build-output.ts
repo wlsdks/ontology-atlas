@@ -1,7 +1,7 @@
 import type { BuildOutputRead, BuildOutputStep } from '@/shared/contract/work-status';
 
+import { offer, press } from '../atlas-client/act';
 import { call, type Reply } from '../atlas-client/call';
-import { pressAtOnce } from '../atlas-client/press';
 import { isWorkStatusAvailable, NO_APP } from './tauri-work-status';
 
 /**
@@ -13,10 +13,14 @@ export function readBuildOutput(repositoryPath: string, readsFigure: boolean): P
 }
 
 /**
- * Clears one step, folder by folder, and answers when the last one is done. What it came to is read with
+ * Clears one step, folder by folder, and answers when the last one is done. The button says it all, so the
+ * offer is pressed at once. What it came to is read with
  * `readBuildOutput`, which also tells a page that was reloaded meanwhile.
  */
-export const clearBuildOutput = (repositoryPath: string, step: BuildOutputStep) => pressAtOnce('build_output_clear', { repositoryPath, step });
+export async function clearBuildOutput(repositoryPath: string, step: BuildOutputStep) {
+  const offered = await offer('build_output_clear', { repositoryPath, step });
+  return offered.kind === 'ok' ? press(offered.value) : offered;
+}
 
 /** Ends a clear after the folder that goes now. */
 export const stopClearingBuildOutput = () => call('build_output_stop', {});

@@ -2,7 +2,7 @@
 //! through the gate, judge citations and count the audit scope. The rounds are pure: the send,
 //! the tool server, the gate and the event sink are traits `rounds.rs` defines, proven against
 //! the TypeScript loop's recorded goldens (`goldens/typescript/`) with fakes. The app's side of
-//! each is `command.rs` (the commands, the gate, the event channel), `outbound.rs` (its
+//! each is `command.rs` (the commands, the event channel), `write_gate.rs` (the gate), `outbound.rs` (its
 //! logged sends) and `server_tools.rs` (the bundled tool server).
 // No send, socket or program (`clippy.toml`): its sends are `logged::send_logged`'s, with a line.
 #![deny(clippy::disallowed_methods, clippy::disallowed_types)]
@@ -20,6 +20,7 @@ pub(crate) mod rounds;
 pub(crate) mod scope;
 mod server_tools;
 pub(crate) mod tool_branches;
+mod write_gate;
 
 #[cfg(test)]
 mod bindings_tests;

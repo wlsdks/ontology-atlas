@@ -1,5 +1,5 @@
 import type { LibrarySourceRow } from "@/entities/docs-vault";
-import type { ChangedSource, RoundPassEntry, RoundRecord, RoundUndone } from "@/entities/library-round";
+import { type ChangedSource, type RoundPassEntry, type RoundRecord, type RoundUndone, type StartedRun, roundPlaceLabels, roundPlaces } from "@/entities/library-round";
 import { pageIdentity, passLedgerFacts } from "@/features/library-rounds";
 
 export type PassEntryStart = Pick<
@@ -89,6 +89,29 @@ export function buildFailedPassEntry(input: {
   };
   if (input.stoppedByPerson) entry.note = "stopped";
   return entry;
+}
+
+/** The line of a run that Atlas closed in the middle of. When it ended is not known, so it stands at its start. */
+export function buildCutShortPassEntry(round: RoundRecord, started: StartedRun): RoundPassEntry {
+  return {
+    id: started.id,
+    roundId: round.id,
+    roundName: round.name,
+    kind: round.kind,
+    startedAt: started.at,
+    endedAt: started.at,
+    places: roundPlaceLabels(roundPlaces(round)),
+    outcome: "failed",
+    checked: 0,
+    stale: [],
+    written: [],
+    refused: [],
+    called: [],
+    agentTurns: 1,
+    summary: "",
+    trigger: "clock",
+    note: "cut-short",
+  };
 }
 
 /** The wiki log line for a pass that wrote pages, or null when it wrote none; `created` is the paths no file stood at before it. */

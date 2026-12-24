@@ -53,7 +53,7 @@ fn a_session_lights_the_tracked_file_it_opened_until_its_steps_are_let_go() {
     for name in ["a.ts", "b.ts", MASKED] {
         scratch.write(&main.join(name), "one");
     }
-    git(&main, &["init", "-q", "-b", "main"]);
+    test_git_settings::repository(&main, &[]);
     git(&main, &["add", "."]);
     git(&main, &["commit", "-qm", "base"]);
     git(&main, &["worktree", "add", "-q", "-b", "csv", "../csv"]);

@@ -37,7 +37,7 @@ describe('Changes page file list', () => {
   it('refreshes history instead of retrying an expired patch snapshot', async () => {
     const page = await openFiles();
     const range = screen.getByTestId('briefing-range').textContent;
-    fireEvent.click(screen.getByTestId('briefing-group-capabilities/checkout'));
+    fireEvent.click(screen.getByTestId('briefing-group-elements/checkout-service'));
     page.setMode('stale');
     fireEvent.click(diffButton('src/features/checkout/service.ts'));
     const patch = await screen.findByRole('region', { name: 'Diff: src/features/checkout/service.ts' });
@@ -49,7 +49,7 @@ describe('Changes page file list', () => {
     await waitFor(() => expect(screen.getByTestId('briefing-source-browser')).toHaveFocus());
     await screen.findByTestId('briefing-overview');
     expect(screen.getByTestId('briefing-range')).toHaveTextContent(range!);
-    fireEvent.click(await screen.findByTestId('briefing-group-capabilities/checkout'));
+    fireEvent.click(await screen.findByTestId('briefing-group-elements/checkout-service'));
     fireEvent.click(diffButton('src/features/checkout/service.ts'));
     await waitFor(() => expect(screen.getByTestId('briefing-patch')).toHaveTextContent('+limit = 20'));
     expect(page.bridge.calls('git_change_briefing_patch').at(-1)?.args.head).toBe('f'.repeat(40));
@@ -57,7 +57,7 @@ describe('Changes page file list', () => {
 
   it('keeps the file list beside one comparison across the Commits view and returns to groups', async () => {
     await openFiles();
-    fireEvent.click(screen.getByTestId('briefing-group-capabilities/checkout'));
+    fireEvent.click(screen.getByTestId('briefing-group-elements/checkout-service'));
     expect(screen.getByTestId('briefing-overview').closest('[hidden]')).not.toBeNull();
     expect(screen.getByTestId('briefing-file-list')).toBeInTheDocument();
     fireEvent.click(diffButton('src/features/checkout/service.ts'));
@@ -69,7 +69,7 @@ describe('Changes page file list', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Files' }));
     await waitFor(() => expect(screen.getByTestId('briefing-patch')).toHaveTextContent('+limit = 20'));
     fireEvent.click(screen.getByRole('button', { name: 'Back to list' }));
-    await waitFor(() => expect(screen.getByTestId('briefing-group-capabilities/checkout')).toHaveFocus());
+    await waitFor(() => expect(screen.getByTestId('briefing-group-elements/checkout-service')).toHaveFocus());
     expect(screen.queryByTestId('briefing-patch')).toBeNull();
   });
 

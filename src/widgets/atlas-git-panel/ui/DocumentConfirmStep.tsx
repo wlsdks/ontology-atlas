@@ -81,6 +81,7 @@ export function DocumentConfirmStep({
   cancelLabel,
   tone,
   busy,
+  asksAgain = false,
   onConfirm,
   children,
 }: {
@@ -95,6 +96,8 @@ export function DocumentConfirmStep({
   cancelLabel: string;
   tone: "primary" | "danger";
   busy: boolean;
+  /** The open step came to say that the text cannot be kept: the safe answer has the focus again. */
+  asksAgain?: boolean;
   onConfirm: () => Promise<boolean>;
   children: ReactNode;
 }) {
@@ -103,6 +106,10 @@ export function DocumentConfirmStep({
     busy,
     returnTo: "trigger",
   });
+  // The question can come before the buttons are free again, and a disabled button takes no focus.
+  useEffect(() => {
+    if (asksAgain && !busy) initialRef.current?.focus();
+  }, [asksAgain, busy, initialRef]);
   if (confirming) {
     return (
       <div

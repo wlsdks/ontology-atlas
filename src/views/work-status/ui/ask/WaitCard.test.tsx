@@ -13,7 +13,7 @@ import { WaitCard } from './WaitCard';
 const PUSH = ['git', 'push', '--force', 'origin', 'main'];
 const askOf = (patch: Partial<AtlasAsk> = {}): AtlasAsk => ({
   kind: 'atlas', waitKey: 's:1', question: { kind: 'command' }, command: PUSH.join(' '), path: null, notCommitted: null,
-  choices: ['allow_once', 'reject_once'], openThere: false, sinceMs: 0,
+  choices: ['allow_once', 'reject_once'], openThere: true, folder: '/repo', sinceMs: 0,
   line: { words: PUSH, full: PUSH.join(' '), description: null, scriptLines: null, kind: null },
   ...patch,
 });
@@ -49,6 +49,16 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.useRealTimers();
+});
+
+it.each([
+  [{ changes: 1, files: ['a.md'], isWhole: true }, 'It wants to change a file in this folder'],
+  [{ changes: 1, files: ['a.md', 'b.md'], isWhole: true }, 'It wants to change 2 files in this folder'],
+  [{ changes: 3, files: ['a.md'], isWhole: false }, 'It wants to make 3 changes'],
+])('counts what a card holds: %o', (held, question) => {
+  render(card(askOf({ question: { kind: 'card', action: 'edit', target: held.files.join(', '), card: held }, command: null, line: null, choices: [], openThere: true })));
+  expect(screen.getByTestId('running-ask-question').textContent).toBe(question);
+  expect(screen.getByTestId('running-ask-command').textContent).toBe(held.files.join(', '));
 });
 
 describe('a press answers only what the person can have seen', () => {
@@ -113,7 +123,7 @@ describe('a press answers only what the person can have seen', () => {
   it('waits again when the page itself moved focus to Deny', () => {
     let free = false;
     const actions = actionsOf({ claimFocus: () => free });
-    const { rerender } = render(card(askOf({ choices: [], openThere: true }), actions));
+    const { rerender } = render(card(askOf({ choices: [] }), actions));
     vi.advanceTimersByTime(2000);
     free = true;
     rerender(card(askOf(), actions));
@@ -127,10 +137,18 @@ describe('a press answers only what the person can have seen', () => {
 
 describe('what a card may answer here', () => {
   it('shows no command text before Rust has read it, so a secret in it never shows', () => {
-    const { container } = render(card(askOf({ line: null, command: "API_TOKEN=marker cat > x <<'E'\nhi\nE", choices: [], openThere: true })));
+    const { container } = render(card(askOf({ line: null, command: "API_TOKEN=marker cat > x <<'E'\nhi\nE", choices: [] })));
     expect(container.innerHTML).not.toContain('marker');
     expect(screen.queryByTestId('running-ask-allow')).toBeNull();
     expect(screen.queryByTestId('running-ask-open-there')).not.toBeNull();
+  });
+
+  it('names the folder to open, with no door, when the request\u2019s own conversation cannot open from here', () => {
+    render(card(askOf({ choices: [], openThere: false, folder: '/repo/.claude/worktrees/b' })));
+    expect(screen.queryByTestId('running-ask-open-there')).toBeNull();
+    expect(screen.queryByTestId('running-ask-allow')).toBeNull();
+    expect(screen.getByTestId('running-ask-where')).toHaveTextContent('Open this folder in Atlas to answer');
+    expect(screen.getByTitle('/repo/.claude/worktrees/b')).toBeInTheDocument();
   });
 
   it('offers Allow for a command it shows to its last word', () => {

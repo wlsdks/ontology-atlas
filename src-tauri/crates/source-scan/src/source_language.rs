@@ -46,6 +46,39 @@ impl SourceLanguage {
     }
 }
 
+/// The name of a programming language whose imports no scan reads, by a file extension of it. Scripts
+/// of a build or a shell, styles and data are no source a module graph would hold.
+pub(crate) fn language_not_read(extension: &str) -> Option<&'static str> {
+    Some(match extension.to_ascii_lowercase().as_str() {
+        ".c" | ".h" => "C",
+        ".cc" | ".cpp" | ".cxx" | ".hh" | ".hpp" | ".hxx" => "C++",
+        ".clj" | ".cljs" => "Clojure",
+        ".cs" => "C#",
+        ".dart" => "Dart",
+        ".erl" => "Erlang",
+        ".ex" | ".exs" => "Elixir",
+        ".fs" => "F#",
+        ".groovy" => "Groovy",
+        ".hs" => "Haskell",
+        ".jl" => "Julia",
+        ".lua" => "Lua",
+        ".m" | ".mm" => "Objective-C",
+        ".ml" => "OCaml",
+        ".nim" => "Nim",
+        ".php" => "PHP",
+        ".pl" | ".pm" => "Perl",
+        ".pxd" | ".pxi" | ".pyx" => "Cython",
+        ".r" => "R",
+        ".rb" => "Ruby",
+        ".scala" => "Scala",
+        ".svelte" => "Svelte",
+        ".swift" => "Swift",
+        ".vue" => "Vue",
+        ".zig" => "Zig",
+        _ => return None,
+    })
+}
+
 /// The extension of a file name with its dot (`.ts` for `a.test.ts`), or `None` for a name with no
 /// dot or only a leading one. Compared as written, so `.TS` is not `.ts`, as the walker has
 /// always compared them.

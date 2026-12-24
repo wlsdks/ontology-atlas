@@ -1,15 +1,16 @@
 //! `acts.log`: a line on the disk before each change, and one after it with how it ended. A line
 //! without an ending means one thing: Atlas has no record of how it ended. Where the disk was full, an
 //! act that `REMOVES_REMADE` output has one line instead, written after its change, and none if that
-//! failed too. A line says of its target only what the act put in its `Record`: numbers, short names
-//! and the last part of a path.
+//! failed too. A line says of its target only what the act put in its `Record`: numbers, short names,
+//! the last part of a path, and a mark of its repository that nobody can read back.
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use confined_files::{
-    Durable, OwnLog, OwnLogRefused, epoch_milliseconds, without_invisible_characters,
+    Durable, OwnLog, OwnLogRefused, epoch_milliseconds, repository_folder, sha256_hex,
+    without_invisible_characters,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -27,18 +28,23 @@ const FORMAT: u64 = 1;
 /// A start that finds more cuts the log to its newest `KEPT_BYTES`.
 const CUT_PAST_BYTES: usize = 1024 * 1024;
 const KEPT_BYTES: usize = 768 * 1024;
+/// How a line ended that a person dismissed: nothing else is known of the change.
+const SEEN: &str = "seen";
 const NAME_CHARACTERS: usize = 120;
+const REPOSITORY: &str = "repository";
+const MARK_CHARACTERS: usize = 32;
+
+type Words = serde_json::Map<String, Value>;
 
 /// What the log says of a target. An act puts no text of a person or an agent in it: nothing here can
 /// tell that from a name. A key said again is numbered, as `branch-2`.
-#[derive(Debug, Default, PartialEq, Eq, Serialize)]
-pub struct Record(serde_json::Map<String, Value>);
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Record {
+    says: Words,
+    repository: Option<PathBuf>,
+}
 
 impl Record {
-    fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-
     #[must_use]
     pub fn name(mut self, key: &'static str, name: &str) -> Self {
         let visible = without_invisible_characters(name);
@@ -60,16 +66,43 @@ impl Record {
         self
     }
 
+    /// The repository of `folder`, which lies in any of its worktrees. The line holds a mark by which a
+    /// later start knows it again, never its path.
+    #[must_use]
+    pub fn in_repository(mut self, folder: &Path) -> Self {
+        self.repository = Some(repository_folder(folder));
+        self
+    }
+
     fn put(&mut self, key: &'static str, value: Value) {
         let mut free = key.to_string();
         for n in 2.. {
-            if !self.0.contains_key(&free) {
+            if !self.says.contains_key(&free) {
                 break;
             }
             free = format!("{key}-{n}");
         }
-        self.0.insert(free, value);
+        self.says.insert(free, value);
     }
+
+    /// As the line of `change` says it, with the mark in place of the repository.
+    fn words_of(&self, change: Change) -> Words {
+        let mut words = self.says.clone();
+        if let Some(repository) = &self.repository {
+            let mark = mark_of(&change.offer.to_string(), repository);
+            words.insert(REPOSITORY.to_string(), mark.into());
+        }
+        words
+    }
+}
+
+/// Mixed with the line's own random id, so that two lines of one repository share nothing, and one is
+/// known only to who already has the path.
+fn mark_of(id: &str, repository: &Path) -> String {
+    let path = repository.as_os_str().as_encoded_bytes();
+    let mut mark = sha256_hex(&[id.as_bytes(), b"\0", path].concat());
+    mark.truncate(MARK_CHARACTERS);
+    mark
 }
 
 /// One change of the log: the target `n` of an offer.
@@ -97,8 +130,8 @@ impl LineFollows {
 struct Line<'a> {
     v: u64,
     at: i64,
-    id: OfferId,
-    n: usize,
+    id: &'a str,
+    n: u64,
     #[serde(flatten)]
     says: Says<'a>,
 }
@@ -108,19 +141,19 @@ struct Line<'a> {
 enum Says<'a> {
     Will {
         act: &'static str,
-        will: &'a Record,
+        will: &'a Words,
     },
     Became {
         became: &'a str,
-        #[serde(skip_serializing_if = "Record::is_empty")]
-        after: &'a Record,
+        #[serde(skip_serializing_if = "Words::is_empty")]
+        after: &'a Words,
     },
     Afterwards {
         act: &'static str,
-        will: &'a Record,
+        will: &'a Words,
         became: &'a str,
-        #[serde(skip_serializing_if = "Record::is_empty")]
-        after: &'a Record,
+        #[serde(skip_serializing_if = "Words::is_empty")]
+        after: &'a Words,
         written: &'static str,
     },
 }
@@ -135,6 +168,16 @@ pub struct Unended {
     /// Milliseconds since 1970.
     pub at: i64,
     pub will: Value,
+    /// Its line is of a later format: this Atlas may not know all it says.
+    pub is_of_a_newer_atlas: bool,
+}
+
+impl Unended {
+    /// Whether the change was made in the repository of `folder`; `None` where its line does not say.
+    pub fn is_in_repository_of(&self, folder: &Path) -> Option<bool> {
+        let mark = self.will.get(REPOSITORY)?.as_str()?;
+        Some(mark == mark_of(&self.id, &repository_folder(folder)))
+    }
 }
 
 pub(crate) struct ActLog {
@@ -165,7 +208,8 @@ impl ActLog {
         act: &'static str,
         will: &Record,
     ) -> io::Result<LineStands> {
-        self.add(change, Says::Will { act, will }, Durable::Yes)?;
+        let will = &will.words_of(change);
+        self.add_to(change, Says::Will { act, will }, Durable::Yes)?;
         Ok(LineStands(()))
     }
 
@@ -180,12 +224,12 @@ impl ActLog {
     ) -> io::Result<()> {
         let says = Says::Afterwards {
             act,
-            will,
+            will: &will.words_of(change),
             became,
-            after,
+            after: &after.words_of(change),
             written: "afterwards",
         };
-        self.add(change, says, Durable::Yes)
+        self.add_to(change, says, Durable::Yes)
     }
 
     /// Not flushed: a power cut that takes it leaves the line without an ending, which is true.
@@ -195,15 +239,35 @@ impl ActLog {
         became: &str,
         after: &Record,
     ) -> io::Result<()> {
-        self.add(change, Says::Became { became, after }, Durable::No)
+        let after = &after.words_of(change);
+        self.add_to(change, Says::Became { became, after }, Durable::No)
     }
 
-    fn add(&mut self, change: Change, says: Says<'_>, durable: Durable) -> io::Result<()> {
+    /// Ends a line an earlier Atlas left, once a person has seen it. Nothing without such a line.
+    pub(crate) fn seen(&mut self, id: &str, n: u64) -> io::Result<()> {
+        let is_it = |line: &Unended| line.id == id && line.n == n;
+        if self.unended.iter().any(is_it) {
+            let says = Says::Became {
+                became: SEEN,
+                after: &Words::default(),
+            };
+            self.add(id, n, says, Durable::No)?;
+            self.unended.retain(|line| !is_it(line));
+        }
+        Ok(())
+    }
+
+    fn add_to(&mut self, change: Change, says: Says<'_>, durable: Durable) -> io::Result<()> {
+        let n = u64::try_from(change.n).map_err(io::Error::other)?;
+        self.add(&change.offer.to_string(), n, says, durable)
+    }
+
+    fn add(&mut self, id: &str, n: u64, says: Says<'_>, durable: Durable) -> io::Result<()> {
         let line = serde_json::to_vec(&Line {
             v: FORMAT,
             at: epoch_milliseconds(SystemTime::now()),
-            id: change.offer,
-            n: change.n,
+            id,
+            n,
             says,
         })?;
         self.file.append(&line, durable)

@@ -62,6 +62,7 @@ pub(crate) fn kept_row(keep: &LedgerKeep, ledger: &Ledger, edited: &[String]) ->
         kind: keep.kind,
         file: keep.write.note_file.clone(),
         before: (keep.starting_point.sessions > 0).then_some(keep.starting_point.mean),
+        before_sessions: keep.starting_point.sessions,
         after: keep.judgment.as_ref().and_then(|_| mean(&after)),
         watching: keep
             .judgment

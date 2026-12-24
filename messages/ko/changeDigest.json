@@ -3,12 +3,13 @@
   "headline": "머지된 변경 · 파일 {files}개",
   "story": {
     "onMap": "변경 {count}건이 지도의 {names}에 연결된 코드를 바꿨어요.",
-    "offMap": "{count}건은 어떤 개념도 기록하지 않은 코드만 바꿨어요.",
+    "offMap": "{count}건은 어떤 개념에도 경로로 적혀 있지 않은 코드만 바꿨어요.",
     "documents": "{count}건은 지도의 개념 문서를 고쳤어요.",
-    "mapUnchanged": "지도에 있는 개념의 코드를 바꾼 변경은 없어요. 지도는 그대로예요.",
+    "mapUnchanged": "지도의 개념에 적힌 코드를 바꾼 변경은 없어요. 지도는 그대로예요.",
     "check": "개념 문서가 지금 코드와 맞는지 확인해 보세요.",
     "notable": "눈여겨볼 변경이 {count}건 있어요.",
-    "mapless": "온톨로지 폴더 없이 저장소만 읽고 있어서 개념과 맞춰 보지 않았어요."
+    "mapless": "온톨로지 폴더 없이 저장소만 읽고 있어서 개념과 맞춰 보지 않았어요.",
+    "notLookedAt": "{count}건에는 지도에서 찾아보지 못한 파일이 있어요."
   },
   "notable": "눈여겨볼 변경",
   "reasonRevert": "앞선 변경을 되돌려요",
@@ -69,7 +70,7 @@
     "openDocument": "문서 열기",
     "openDocumentLabel": "{concept} 문서 열기",
     "offMap": "지도 밖",
-    "offMapBody": "어떤 개념도 이 코드를 기록하지 않아서 지도에는 나타나지 않아요.",
+    "offMapBody": "이 코드를 경로로 적어 둔 개념이 없어서 지도에는 나타나지 않아요.",
     "seeAll": "모든 변경 보기",
     "change": "이 변경 열기: {title}"
   }

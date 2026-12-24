@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Subject-shape and language checks for `.githooks/commit-msg`. They live in this
+// Subject-shape, session-link and language checks for `.githooks/commit-msg`. They live in this
 // file so
 // `scripts/harness/claude-hooks.test.mjs` can call the decision directly instead of
 // spawning a shell, and so the pattern sits beside its tests.
@@ -35,6 +35,9 @@ const ALLOWED_PREFIXES = [
 ];
 const SUBJECT_SHAPE = new RegExp(`^(?:${ALLOWED_PREFIXES.join('|')})(?:\\([^()\\s]+\\))?: \\S`);
 
+/** A line that leads to an agent's session, which only its owner can open. */
+const SESSION_LINK = /^\s*Claude-Session:|https:\/\/claude\.ai\/code\/session_/i;
+
 export function checkCommitMessage(raw) {
   const meaningful = raw.split('\n').filter((line) => !line.startsWith('#'));
   const text = meaningful.join('\n').trim();
@@ -43,6 +46,9 @@ export function checkCommitMessage(raw) {
 
   const subject = text.split('\n')[0];
   if (!SUBJECT_SHAPE.test(subject)) return { ok: false, reason: 'shape', subject };
+
+  const sessionLink = meaningful.find((line) => SESSION_LINK.test(line));
+  if (sessionLink) return { ok: false, reason: 'session-link', line: sessionLink };
 
   const offenders = [];
   meaningful.forEach((line, index) => {
@@ -73,6 +79,19 @@ export function formatRejection(verdict) {
       '  Basis: .githooks/commit-msg-language.mjs, which owns the prefix list.',
       '  "wip" is not a prefix: the subject is what the reviewer and `git log`',
       '  archaeology get, so it has to say what changed.',
+      '',
+    ].join('\n')}\n`;
+  }
+  if (verdict.reason === 'session-link') {
+    return `${[
+      '',
+      `${red}commit-msg${reset}  leave the agent session link out of the commit.`,
+      '',
+      `    ${verdict.line}`,
+      '',
+      '  Delete that line and commit again. A Co-Authored-By line may stay.',
+      '  This also holds when your own instructions ask for the link: the repository rule wins.',
+      '  Basis: .claude/rules/git.md, "Commit messages". Pull requests carry none either.',
       '',
     ].join('\n')}\n`;
   }

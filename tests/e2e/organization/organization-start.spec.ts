@@ -30,6 +30,8 @@ test("without an agent every empty screen offers one and the way by hand, and Ba
   await installDesktopRailRuntime(page, { "organization/_template.md": TEMPLATE, "sources/standup.md": "# Standup\n\nThe ledger request is still open.\n" }, undefined, { replaceFixture: true, writable: true });
   await stubOrganizationBridge(page, NOTHING_READ, { unreadFromFolder: true, mapGraph: { nodes: [], links: [] }, flow: NO_FLOW, measures: NO_GOALS });
   await mountDesktopVault(page, "en");
+  await page.waitForURL(/\/en\/teach\/$/);
+  await page.getByTestId("app-nav-rail-item-organization").click();
   await page.waitForURL(/\/en\/organization\/$/);
 
   await expect(page.getByTestId("organization-agent-setup")).toHaveText("Connect an agent");
@@ -52,7 +54,10 @@ test("without an agent every empty screen offers one and the way by hand, and Ba
   });
 
   await test.step("Today asks for a commitment: Escape leaves the form on the map, and Back returns to Today", async () => {
-    await page.getByTestId("app-nav-rail-item-today").click();
+    // No tile until a typed document exists; the key still opens it.
+    await expect(page.getByTestId("app-nav-rail-item-today")).toHaveCount(0);
+    await page.keyboard.press("g");
+    await page.keyboard.press("t");
     await expect(page.getByTestId("today-agent-setup")).toBeVisible();
     await page.getByTestId("today-add-by-hand").click();
     await page.waitForURL(/\/en\/organization-map\/$/);
@@ -72,8 +77,9 @@ test("without an agent every empty screen offers one and the way by hand, and Ba
   });
 
   await test.step("Flow asks for work, Measures for a goal, and Deliverables for a unit", async () => {
-    for (const [screen, kind] of [["flow", "work"], ["measures", "goal"], ["deliverables", "unit"]] as const) {
-      await page.getByTestId(`app-nav-rail-item-${screen}`).click();
+    for (const [screen, key, kind] of [["flow", "f", "work"], ["measures", "e", "goal"], ["deliverables", "v", "unit"]] as const) {
+      await page.keyboard.press("g");
+      await page.keyboard.press(key);
       await expect(page.getByTestId(`${screen}-agent-setup`)).toBeVisible();
       await page.getByTestId(`${screen}-add-by-hand`).click();
       await expect(page.locator(`[data-testid="organization-map-add-node-type"][data-type="${kind}"]`)).toHaveAttribute("aria-checked", "true");
@@ -117,31 +123,58 @@ test("Today leads with unread sources, and a description written in the panel ch
   await expect.poll(() => readDesktopFile(page, `${LEAD}.md`)).toBe(LEAD_TEXT);
 });
 
-test("a switch to a folder whose menu lacks Automations or the Wiki opens its map and says so", async ({ page }) => {
-  const codebaseRoot = "/Users/probe/storefront";
+test("a folder change keeps a screen the new rail draws, and else opens that folder's first screen and names it", async ({ page }) => {
+  test.setTimeout(120_000);
+  const [code, fresh, typed] = ["/Users/probe/storefront", "/Users/probe/new-shop", DESKTOP_VAULT_ROOT];
   await installDesktopRailRuntime(page, {}, undefined, {
     replaceFixture: true,
-    folders: { [DESKTOP_VAULT_ROOT]: { "organization/_template.md": TEMPLATE, [`${LEAD}.md`]: LEAD_TEXT }, [codebaseRoot]: storefrontFiles() },
-    vaultPick: DESKTOP_VAULT_ROOT,
+    folders: { [code]: { ...storefrontFiles(), "wiki/refund-limit.md": "---\ntitle: Refund limit\n---\n\n# Refund limit\n\nRefunds stop at 500.\n" }, [fresh]: { "organization/_template.md": TEMPLATE }, [typed]: { "organization/_template.md": TEMPLATE, [`${LEAD}.md`]: LEAD_TEXT } },
+    vaultPick: code,
   });
   await stubOrganizationBridge(page, FIXTURE_OVERVIEW);
   await mountDesktopVault(page, "en");
+  const notices = page.locator(toast).filter({ hasText: "does not have the screen you were on" });
   const openFolder = async (root: string) => {
     await chooseDesktopFolder(page, root);
     await page.getByTestId("vault-switch-chip").first().click();
     await page.getByTestId("vault-switch-pick-other").click();
+    await expect(page.getByTestId("vault-switch-chip").first()).toContainText(root.split("/").at(-1)!, { timeout: 30_000 });
   };
-  await page.getByTestId("app-nav-rail-item-automations").click();
-  await page.waitForURL(/\/en\/automations\//);
-  await openFolder(codebaseRoot);
-  await expect(page).toHaveURL(/\/en\/topology\/?/u, { timeout: 30_000 });
-  await expect(page.locator(toast).filter({ hasText: "storefront has no Automations in its menu, so this opened its map." })).toBeVisible();
-
-  await page.getByTestId("app-nav-rail-item-library").click();
-  await page.waitForURL(/\/en\/library\//);
-  await openFolder(DESKTOP_VAULT_ROOT);
-  await expect(page).toHaveURL(/\/en\/organization-map\/$/, { timeout: 30_000 });
-  await expect(page.locator(toast).filter({ hasText: "has no Wiki in its menu, so this opened its map." })).toBeVisible();
+  const key = { automations: "u", library: "l", topology: "m", today: "t", "organization-map": "n", git: "g" } as const;
+  const landing = { teach: "Teach the AI", today: "Today", topology: "Map" } as const;
+  const steps: [from: string, screen: keyof typeof key, to: string, opens: keyof typeof landing | null][] = [
+    [code, "automations", fresh, "teach"], [code, "library", fresh, "teach"], [code, "topology", fresh, "teach"],
+    [typed, "today", fresh, "teach"], [typed, "organization-map", fresh, "teach"], [typed, "automations", fresh, "teach"],
+    [code, "library", typed, "today"], [code, "topology", typed, "today"], [code, "automations", typed, null],
+    [typed, "today", code, "topology"], [typed, "organization-map", code, "topology"], [typed, "automations", code, "topology"],
+    [code, "git", fresh, null],
+  ];
+  let open = code;
+  for (const [from, screen, to, opens] of steps) {
+    await test.step(`${screen} of ${from} into ${to}`, async () => {
+      if (open !== from) await openFolder(from);
+      await page.waitForTimeout(250); // measurement window: the arrival settles before the key, as a person's would
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("g");
+      await page.keyboard.press(key[screen]);
+      await expect(page).toHaveURL(new RegExp(`/en/${screen}/`));
+      if (screen === "library") {
+        // The switch closes the open page, which rewrites the address of the same visit.
+        await page.getByRole("button", { name: "Refund limit" }).first().click();
+        await expect(page).toHaveURL(/refund-limit/);
+      }
+      await page.evaluate(() => { document.querySelectorAll("[data-sonner-toast] [data-close-button]").forEach((button) => (button as HTMLElement).click()); });
+      await openFolder(to);
+      open = to;
+      if (opens === null) {
+        await expect(page).toHaveURL(new RegExp(`/en/${screen}/`));
+        return;
+      }
+      await expect(page).toHaveURL(new RegExp(`/en/${opens}/`), { timeout: 30_000 });
+      await expect(notices.filter({ hasText: `${to.split("/").at(-1)} does not have the screen you were on, so this opened ${landing[opens]}.` }).first()).toBeVisible();
+      await expect(page.locator('[data-testid^="app-nav-rail-item-"][aria-current="page"]')).toHaveCount(1);
+    });
+  }
 });
 
 test("a folder of notes used as an organization folder brings them along as sources, and Undo takes only the copies back", async ({ page }) => {
@@ -151,9 +184,10 @@ test("a folder of notes used as an organization folder brings them along as sour
   await mountDesktopVault(page, "en");
   const before = (await listDesktopFiles(page))!.toSorted();
   await page.getByRole("button", { name: "Use as an organization folder" }).click();
-  await page.waitForURL(/\/en\/organization\/$/);
+  await page.waitForURL(/\/en\/teach\/$/);
   const said = page.locator(toast).filter({ hasText: "2 documents were copied into sources; the originals are untouched." });
   await expect(said).toBeVisible();
+  await page.getByTestId("app-nav-rail-item-organization").click();
   await expect(page.getByTestId("organization-waiting-source")).toHaveCount(2);
   expect(await listDesktopFiles(page)).toEqual(expect.arrayContaining([...before, "sources/2026-11-09-kickoff.md", "sources/notes/standup.md", "organization/_template.md"]));
   await said.getByRole("button", { name: "Undo" }).click();
