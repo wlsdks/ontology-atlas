@@ -1,52 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'use-intl';
 
 import { WidgetErrorFallback } from '@/shared/ui';
 import { ErrorBoundary } from '@/shared/ui/fallbacks/error-boundary';
 import { folderHolds } from '@/shared/lib/agent-chat/folder-holds';
+import { whenIdle } from '@/shared/lib/scheduling/when-idle';
 
 import { awayProps, heldProps, keptPanels, leftAtRest, onScreen } from '../model/kept-panels';
 import { useSayNotSent, useSayWorkEnded } from '../model/say-not-sent';
-
-type ChatPanelBody = typeof import('./AcpChatPanel').AcpChatPanelBody;
-type BodyLoad = { body: ChatPanelBody } | { failure: unknown };
-
-/** Kept once the module has arrived, so a keeper mounted later draws the body in its first render. */
-let loadedBody: BodyLoad | null = null;
-
-/**
- * The panel body's module, fetched once a panel first exists. It is held in state, not behind `lazy`:
- * a lazy component suspends on its first render even when its module is already loaded, and React
- * reveals it no sooner than 300 ms later, after a dock has stopped waiting to focus the composer.
- */
-function usePanelBody(needed: boolean): BodyLoad | null {
-  const [load, setLoad] = useState(loadedBody);
-  useEffect(() => {
-    if (!needed || load) return;
-    let current = true;
-    import('./AcpChatPanel').then(
-      (module) => {
-        loadedBody = { body: module.AcpChatPanelBody };
-        if (current) setLoad(loadedBody);
-      },
-      (failure: unknown) => {
-        if (current) setLoad({ failure });
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [needed, load]);
-  return load;
-}
-
-/** Inside the panel's error boundary, so a module that failed to load shows the panel's failure. */
-function PanelBody({ load, ...props }: { load: BodyLoad } & ComponentProps<ChatPanelBody>) {
-  if ('failure' in load) throw load.failure;
-  const Body = load.body;
-  return <Body {...props} />;
-}
+import { loadPanelBody, PanelBody, usePanelBody } from './panel-body';
 
 function passEscapeToSeat(event: KeyboardEvent<HTMLElement>, node: HTMLElement) {
   if (event.key !== 'Escape' || event.defaultPrevented) return;
@@ -60,6 +23,8 @@ export function AcpChatPanelKeeper() {
   // A turn outside the keeper takes or leaves the folder: `heldProps` reads it at each draw.
   useSyncExternalStore(folderHolds.subscribe, folderHolds.read, folderHolds.read);
   const load = usePanelBody(panels.length > 0);
+  // Fetched after the first screen, so that the first chat opens without a wait.
+  useEffect(() => whenIdle(() => void loadPanelBody()), []);
   const t = useTranslations('topology.widgetError');
   const parkingRef = useRef<HTMLDivElement>(null);
   const sayNotSent = useSayNotSent();
