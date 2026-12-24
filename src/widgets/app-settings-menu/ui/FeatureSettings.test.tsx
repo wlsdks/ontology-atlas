@@ -14,12 +14,13 @@ vi.mock('@/features/listed', () => ({ get FEATURES() { return listed.features; }
 const report = vi.hoisted(() => vi.fn());
 vi.mock('@/shared/lib/failures/report-webview-error', () => ({ reportWebviewError: report }));
 
-const rows = [{ id: 'agentAttention.dock', labelKey: 'agentAttention.settings.testLabel' }] as const;
+const words = { probe: { sound: 'Play a sound', soundCaption: 'Once for each answer.', light: 'Flash the lamp' } };
+const rows = [{ id: 'probe.sound', labelKey: 'probe.sound' }] as const;
 const settings = (group: ComponentType) => ({ section: 'notify', rows, group }) as const;
 
 const show = (onArrive = () => undefined) =>
   act(async () => void render(
-    <IntlProvider locale="en" messages={en}>
+    <IntlProvider locale="en" messages={{ ...en, ...words }}>
       <FeatureSettings section="notify" onArrive={onArrive} />
     </IntlProvider>,
   ));
@@ -43,7 +44,7 @@ it('says in words which settings could not be shown, beside those of the other f
   expect(screen.queryByText('another section')).toBeNull();
   const notice = within(screen.getByRole('alert'));
   expect(notice.getByText('These settings could not be shown.')).toBeInTheDocument();
-  expect(notice.getByText(/Send a test/)).toBeInTheDocument();
+  expect(notice.getByText(/^Play a sound\./)).toBeInTheDocument();
   expect(report).toHaveBeenCalledWith('render', expect.objectContaining({ message: 'no value' }), 'feature broken');
 
   broken = false;
@@ -53,20 +54,20 @@ it('says in words which settings could not be shown, beside those of the other f
 });
 
 it('draws a plain switch from its declaration alone, and leaves out one this computer has no use for', async () => {
-  const switches = (['dock', 'waiting'] as const).map((name) => ({
-    id: `agentAttention.${name}` as const,
-    labelKey: `agentAttention.settings.${name}Label` as const,
-    captionKey: `agentAttention.settings.${name}Caption` as const,
-    onOff: onOffPreference(`atlas.feature.agentAttention.${name}`, true),
-    available: () => name === 'waiting',
+  const switches = (['light', 'sound'] as const).map((name) => ({
+    id: `probe.${name}` as const,
+    labelKey: `probe.${name}` as const,
+    captionKey: 'probe.soundCaption' as const,
+    onOff: onOffPreference(`atlas.feature.probe.${name}`, true),
+    available: () => name === 'sound',
   }));
-  listed.features = [{ id: 'agentAttention', settings: { section: 'notify', rows: switches } }];
+  listed.features = [{ id: 'probe', settings: { section: 'notify', rows: switches } }];
   await show();
   expect(document.querySelectorAll('[data-setting-id]')).toHaveLength(1);
-  const row = within(document.querySelector<HTMLElement>('[data-setting-id="agentAttention.waiting"]')!);
-  expect(row.getByText(en.agentAttention.settings.waitingCaption)).toBeInTheDocument();
+  const row = within(document.querySelector<HTMLElement>('[data-setting-id="probe.sound"]')!);
+  expect(row.getByText(words.probe.soundCaption)).toBeInTheDocument();
   fireEvent.click(row.getByRole('radio', { name: 'Off' }));
-  expect(window.localStorage.getItem('atlas.feature.agentAttention.waiting')).toBe('off');
+  expect(window.localStorage.getItem('atlas.feature.probe.sound')).toBe('off');
   fireEvent.click(row.getByRole('button', { name: /Reset/ }));
   expect(row.getByRole('radio', { name: 'On' })).toHaveAttribute('aria-checked', 'true');
 });

@@ -1,8 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { devNull, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+
+import { routing } from '@/i18n/routing';
 
 const ROOT = process.cwd();
 const FEATURES = 'src/features';
@@ -33,6 +35,12 @@ function featureFolders(): Map<string, string> {
 describe('the list of features', () => {
   it('names every feature.ts once, and nothing else', () => {
     expect(listOffences(readFileSync(join(ROOT, LIST), 'utf8'), featureFolders())).toEqual([]);
+  });
+
+  it('keeps the words of each feature under its id, and of no other folder', () => {
+    const own = new Set([...featureFolders()].flatMap(([folder, id]) => routing.locales.map((locale) => `${folder}/messages/${locale}/${id}.json`)));
+    const words = globSync('*/messages/**/*.*', { cwd: join(ROOT, FEATURES) }).map((file) => file.replaceAll('\\', '/'));
+    expect(words.filter((file) => !own.has(file)), "name it messages/<locale>/<the feature's id>.json").toEqual([]);
   });
 
   it('is told of a folder without a line, and of a line a merge brought back or kept twice', () => {

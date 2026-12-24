@@ -32,14 +32,7 @@ function anchoredIds(): Set<string> {
 
 type Catalog = Record<string, unknown>;
 
-function catalog(locale: string): Catalog {
-  const dir = join('messages', locale);
-  return Object.fromEntries(
-    readdirSync(dir)
-      .filter((name) => name.endsWith('.json'))
-      .map((name) => [name.slice(0, -5), JSON.parse(readFileSync(join(dir, name), 'utf8')) as unknown]),
-  );
-}
+const catalog = (locale: string) => JSON.parse(readFileSync(join('messages', `${locale}.json`), 'utf8')) as Catalog;
 
 function at(messages: Catalog, path: string): unknown {
   return path.split('.').reduce<unknown>(

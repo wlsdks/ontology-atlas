@@ -28,7 +28,7 @@ const NODE_CASE_MS = 120_000;
 /** Ignored files the tests read, made from the tracked ones by the checkout's own scripts. */
 const GENERATORS = ['scripts/docs-vault/build-docs-vault.mjs', 'scripts/i18n/build-messages.mjs'];
 /** What those scripts read: while two revisions agree on it, the files one made serve the other. */
-const GENERATED_FROM = ['docs', 'docs-i18n', 'samples', 'messages', 'package.json', 'scripts/docs-vault', 'scripts/i18n', 'scripts/lib'];
+const GENERATED_FROM = ['docs', 'docs-i18n', 'samples', 'messages', ':(glob)src/features/*/messages/**', 'package.json', 'scripts/docs-vault', 'scripts/i18n', 'scripts/lib'];
 const USAGE = 'Usage: pnpm tests:fail-first [base] [--head=<ref>] [--limit=<seconds>] [--json]';
 
 export function parseArgs(argv) {

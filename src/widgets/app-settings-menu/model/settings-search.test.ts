@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { FEATURES } from '@/features/listed';
 import { SETTINGS_CATALOG } from './catalog';
 import {
   changedSettingIds,
@@ -203,9 +204,12 @@ describe('setting preference handles', () => {
     );
     expect(changedSettingIds(SETTINGS_CATALOG)).toEqual([]);
     window.localStorage.setItem('atlas.appearance.text-size', 'larger');
-    window.localStorage.setItem('atlas.feature.agentAttention.dock', 'off');
+    const switches = FEATURES.flatMap(({ settings }) => settings?.rows.flatMap((row) => ('onOff' in row ? [row] : [])) ?? []);
+    for (const { onOff } of switches) onOff.write(!onOff.fallback);
     window.localStorage.setItem('ontology-atlas:footprint:v1', JSON.stringify({ size: 13, gap: 20, opacity: 0.7, tone: 'star' }));
-    expect(changedSettingIds(SETTINGS_CATALOG)).toEqual(['type-size', 'footprint-detail', 'agentAttention.dock']);
+    const changed = changedSettingIds(SETTINGS_CATALOG);
+    expect(changed).toEqual(expect.arrayContaining(['type-size', 'footprint-detail', ...switches.map(({ id }) => id)]));
+    expect(changed).toHaveLength(switches.length + 2);
     resetChangedSettings(SETTINGS_CATALOG);
     expect(changedSettingIds(SETTINGS_CATALOG)).toEqual([]);
     expect(JSON.parse(window.localStorage.getItem('ontology-atlas:footprint:v1') ?? '{}')).toMatchObject({ gap: 8 });
