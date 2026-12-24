@@ -6,7 +6,7 @@
     "label": "仕事",
     "add": "仕事を追加",
     "find": "仕事を探す",
-    "notRead": "読めなかった仕事のファイル {count}件"
+    "notRead": "読めなかった仕事のファイル{count}件"
   },
   "first": {
     "question": "どの仕事を教えますか？",
@@ -25,7 +25,7 @@
   },
   "sent": "{agent}に送ります。電話番号、メール、個人番号、カードと口座の番号は隠します。名前はご自分で消してください。",
   "sentAndKept": "{agent}に送ります。会話の文はこのコンピューターに残ります。番号とメールは隠します。名前はご自分で消してください。",
-  "downloading": "エージェントをダウンロードしています。現在 {mb} MB。",
+  "downloading": "エージェントをダウンロードしています。現在{mb}MB。",
   "stop": "停止",
   "tryAgain": "もう一度",
   "cancel": "キャンセル",
@@ -37,24 +37,24 @@
     "keep": "仕事として残す"
   },
   "rules": {
-    "count": "決めたルール {count}",
+    "count": "決めたルール{count}件",
     "first": "最初に書いた言葉",
     "correct": "直す",
     "correctOne": "直す：{words}",
     "signed": "{name}、{day}",
-    "signedByTwo": "決めた人 {decided}、書いた人 {typed}",
-    "notRead": "読めなかった部分 {count}",
+    "signedByTwo": "決めた人：{decided}、書いた人：{typed}",
+    "notRead": "読めなかった部分{count}か所",
     "notReadPart": "この部分は読めなかったため、使いません。"
   },
   "ask": {
-    "left": "答える質問 {count}",
+    "left": "答える質問{count}件",
     "placeholder": "新しい同僚に話すように書いてください",
     "who": "誰が決めましたか？",
     "whoExample": "誰が決めましたか？ 例：代表",
     "keep": "ルールとして残す",
     "differs": "その都度違います",
     "copy": "質問をコピー",
-    "decidedBy": "決めた人 {name}",
+    "decidedBy": "決めた人：{name}",
     "change": "変える"
   },
   "wrong": {
@@ -70,7 +70,7 @@
     "runMany": "{count}件を任せる"
   },
   "results": {
-    "heading": "結果 {count}",
+    "heading": "結果{count}件",
     "label": "結果",
     "rewriting": "書き直し中",
     "copy": "コピー",

@@ -69,6 +69,8 @@ export interface JobWork {
   run: WorkRun | null;
   /** The last run gave no answer for what is left. */
   failed: boolean;
+  /** Why Atlas could not ask at all; `null` when the program gave no answer. Read only while `failed`. */
+  refusal: unknown;
   /** The question that is open, and the case whose result it stands in. */
   asked: (OpenQuestion & { caseId: number }) | null;
   panel: OpenPanel | null;
@@ -81,7 +83,7 @@ export interface JobWork {
 }
 
 export const newWork = (id: string, name: string, jobPath: string | null): JobWork => ({
-  id, name, jobPath, sentence: '', rules: null, madeUp: false, cases: [], settled: {}, left: [], run: null, failed: false,
+  id, name, jobPath, sentence: '', rules: null, madeUp: false, cases: [], settled: {}, left: [], run: null, failed: false, refusal: null,
   asked: null, panel: null, drafts: {}, field: '', fieldOpen: false, rulesOpen: jobPath !== null,
 });
 

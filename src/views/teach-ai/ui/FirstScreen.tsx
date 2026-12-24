@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { josa } from '@/shared/lib/locale-text/ko-josa';
+import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 import { Button, Textarea } from '@/shared/ui';
 
 import type { FirstScreen as FirstState, TeachFolder } from '../model/teach-folder';
@@ -17,6 +18,7 @@ const EXAMPLES = ['quotes', 'report', 'expenses', 'customers'] as const;
 export function FirstScreen({ folder, first, agent }: { folder: TeachFolder; first: FirstState; agent: TeachAgent }) {
   const t = useTranslations('teachAi');
   const locale = useLocale();
+  const knownFailure = useKnownFailure();
   const sent = useSentLine(agent);
   const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -65,7 +67,7 @@ export function FirstScreen({ folder, first, agent }: { folder: TeachFolder; fir
           <Trouble>
             {trouble.kind === 'refused' ? t('first.refused', { reason: trouble.stop.why, instead: trouble.stop.instead ?? '' }).trim()
               : trouble.kind === 'needs' ? t('first.needs', { thing: trouble.thing, josa: locale === 'ko' ? josa(trouble.thing, 'subject') : '' })
-                : t('first.failed', { agent: agent.name || 'AI' })}
+                : knownFailure(trouble.refusal) ?? t('first.failed', { agent: agent.name || 'AI' })}
           </Trouble>
         ) : null}
         <div className="flex min-w-0 items-center justify-between gap-6">

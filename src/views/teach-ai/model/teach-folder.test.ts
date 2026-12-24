@@ -76,7 +76,7 @@ function stage(files: Record<string, string[]> = {}) {
     return turns[at]!;
   };
   const work = () => folder.work(folder.get().open!)!;
-  return { folder, turns, turn, kept, files, work };
+  return { folder, calls, turns, turn, kept, files, work };
 }
 
 const result = (number: number, text: string, decide: string[] = [], fill: string[] = []): CaseResult => ({
@@ -283,6 +283,16 @@ describe('a job in use', () => {
     expect(kept[0]!.job).toEqual({ kind: 'correction', jobPath: work().jobPath, replaces: 1, words: 'New' });
     expect(work()).toMatchObject({ panel: null, drafts: {} });
     expect(numbersOf(await turn(1))).toEqual([1, 2]);
+  });
+
+  it('says why Atlas could not ask, and leaves the pasted text in its field', async () => {
+    const { folder, work, calls } = stage(FILES());
+    await folder.arrive();
+    const failure = { code: 'job-unreadable', detail: '' } as never;
+    calls.cases = async () => ({ kind: 'failed', failure });
+    folder.update(work().id, (now) => ({ ...now, field: 'a' }));
+    await folder.doField(work().id);
+    expect(work()).toMatchObject({ field: 'a', failed: true, refusal: failure });
   });
 
   it('stops every run and says no more once its folder closed', async () => {

@@ -29,7 +29,7 @@ export interface TeachCalls {
 }
 
 /** Why the job of the first screen was not begun. It stands until its text changes. */
-export type JobTrouble = { kind: 'refused'; stop: JobStop } | { kind: 'needs'; thing: string } | { kind: 'failed' };
+export type JobTrouble = { kind: 'refused'; stop: JobStop } | { kind: 'needs'; thing: string } | { kind: 'failed'; refusal: unknown };
 
 export interface FirstScreen {
   text: string;
@@ -241,7 +241,7 @@ export class TeachFolder {
     };
     const request = await this.calls.first(this.rootPath, sentence);
     if (signal.aborted) return;
-    if (request.kind === 'failed') return over({ kind: 'failed' });
+    if (request.kind === 'failed') return over({ kind: 'failed', refusal: request.failure });
 
     let id: string | null = null;
     const done = new Set<number>();
@@ -264,7 +264,7 @@ export class TeachFolder {
       return undefined;
     }, (megabytes) => this.downloading(id, megabytes));
     if (signal.aborted) return;
-    if (id === null) return over({ kind: 'failed' });
+    if (id === null) return over({ kind: 'failed', refusal: null });
     this.finish(id, end.outcome === 'failed');
   }
 
@@ -345,12 +345,12 @@ export class TeachFolder {
     });
   }
 
-  private finish(id: string, failed: boolean): void {
+  private finish(id: string, failed: boolean, refusal: unknown = null): void {
     this.running.delete(id);
     this.update(id, (work) => {
       // A case whose answer is not shown has its own way to try again.
       const left = work.left.filter((number) => work.cases.find((one) => one.id === number)?.held === null);
-      return withQuestion({ ...work, run: null, left, failed: failed || left.length > 0, cases: work.cases.map((one) => ({ ...one, redoing: false })) });
+      return withQuestion({ ...work, run: null, left, failed: failed || left.length > 0, refusal, cases: work.cases.map((one) => ({ ...one, redoing: false })) });
     });
   }
 
@@ -380,7 +380,8 @@ export class TeachFolder {
       const cases = work.cases.filter((one) => numbers.has(one.id)).map((one): CaseAgain => ({ number: one.id, text: one.text, note: ids.includes(one.id) ? note : null }));
       const request = job && await this.calls.cases(this.rootPath, job, { kind: 'again', cases });
       if (signal.aborted) return;
-      if (!request || request.kind === 'failed') return this.finish(id, true);
+      if (!request) return this.finish(id, true);
+      if (request.kind === 'failed') return this.finish(id, true, request.failure);
       const done = new Set<number>();
       const end = await this.answer(request.value, runtimeId, signal, (answer) => this.takeAnswer(id, answer, done), (megabytes) => this.downloading(id, megabytes));
       if (signal.aborted) return;
@@ -420,7 +421,7 @@ export class TeachFolder {
     for (let rest = work.field; rest.trim();) {
       const reply = await this.calls.cases(this.rootPath, job, { kind: 'pasted', text: rest });
       if (reply.kind === 'failed') {
-        this.update(id, (now) => ({ ...now, failed: true }));
+        this.update(id, (now) => ({ ...now, failed: true, refusal: reply.failure }));
         return;
       }
       if (reply.value.cases.length === 0) break;

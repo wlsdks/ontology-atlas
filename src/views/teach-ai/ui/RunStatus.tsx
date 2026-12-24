@@ -3,6 +3,7 @@ import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 import { pollAgain } from '@/shared/lib/scheduling/delays';
 import { Button, LiveAnnouncer } from '@/shared/ui';
 import { useBusyLabel } from '@/shared/ui/controls/use-busy-label';
@@ -25,11 +26,13 @@ export function RunSeconds({ run, message }: { run: WorkRun; message: 'first.wor
 /** In the title bar: a job's run and its Stop, or what the last one left and the press that goes on. */
 export function RunStatus({ work, agent, onStop, onGoOn }: { work: JobWork; agent: TeachAgent; onStop: () => void; onGoOn: () => void }) {
   const t = useTranslations('teachAi');
+  const knownFailure = useKnownFailure();
   const label = useRef<HTMLDivElement>(null);
   const [last, setLast] = useState(work.run);
   if (work.run && work.run !== last) setLast(work.run);
   const isShown = useBusyLabel(work.run !== null, label);
   const left = work.left.length;
+  const failure = knownFailure(work.refusal) ?? t('run.failed', { agent: agent.name || 'AI' });
   return (
     <div ref={label} className="flex min-w-0 items-center gap-2">
       <LiveAnnouncer message={work.run ? t('run.started') : last && !work.failed ? t('run.ended') : ''} />
@@ -45,7 +48,7 @@ export function RunStatus({ work, agent, onStop, onGoOn }: { work: JobWork; agen
           {work.failed ? (
             <p role="status" data-testid="teach-run-failed" className={cn('motion-swap-in flex min-w-0 items-center gap-1.5 pr-1 text-label leading-label text-[color:var(--color-text-primary)]')}>
               <TriangleAlert size={ICON_SIZE.sm} aria-hidden className="flex-none text-[color:var(--color-status-danger)]" />
-              <span className="truncate">{t('run.failed', { agent: agent.name || 'AI' })}</span>
+              <span title={failure} className="truncate">{failure}</span>
             </p>
           ) : null}
           {left > 0 && agent.state === 'ready' ? (
