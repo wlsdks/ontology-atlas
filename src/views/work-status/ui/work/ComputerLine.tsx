@@ -16,7 +16,7 @@ export function ComputerLine({ monitor }: { monitor: Monitor }) {
   const held = heldSamples(samples, sample, nowMs);
   if (held !== samples) setSamples(held);
   const vitals = vitalsOf(monitor, held);
-  const shares = (['cpu', 'memory'] as const).map((id) => ({ id, share: shareOf(vitals[id]) }));
+  const shares = (['cpu', 'memory'] as const).map((id) => ({ id, share: shareOf(vitals[id]) })).filter(({ share }) => share.kind !== 'reading');
   return (
     <button type="button" data-testid="work-computer" title={t('bar.open')} onClick={() => go.openTab('resources')} className={FOOT_CLASS}>
       <span>{t('startWork.computer')}</span>
@@ -29,7 +29,7 @@ export function ComputerLine({ monitor }: { monitor: Monitor }) {
               share.kind === 'share' && share.staleSinceMs !== null && 'text-[color:var(--color-text-tertiary)]',
             )}
           >
-            {share.kind === 'share' ? `${t(`timeline.${id}`)} ${share.percent}%` : share.kind === 'reading' ? t(`timeline.${id}`) : t(`bar.${share.kind}`, { what: t(`timeline.${id}`) })}
+            {share.kind === 'share' ? `${t(`timeline.${id}`)} ${share.percent}%` : share.kind === 'reading' ? null : t(`bar.${share.kind}`, { what: t(`timeline.${id}`) })}
           </span>
         ))}
       </span>
