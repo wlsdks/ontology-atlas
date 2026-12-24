@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * A change may not add a fixed sleep to an e2e spec (`.claude/rules/testing.md`): a sleep read a
- * mid-reframe card on a slow runner and ejected a train. Only lines this change adds are judged
+ * mid-reframe card on a slow runner and stopped a landing. Only lines this change adds are judged
  * against the merge base. A real measurement window says so: `// measurement window: <why>`.
  */
 

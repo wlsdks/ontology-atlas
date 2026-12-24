@@ -307,7 +307,7 @@ fn concepts_by_path(
 ) -> Vec<Vec<String>> {
     let rows = rows(files);
     let paths: Vec<String> = paths.iter().map(ToString::to_string).collect();
-    let EvidenceReply::CitedBy { capabilities } = cited_by(&rows, &paths, project) else {
+    let EvidenceReply::CitedBy { capabilities } = cited_by(&rows, &[], &paths, project) else {
         panic!("capabilities");
     };
     capabilities
@@ -1117,4 +1117,22 @@ fn a_moved_file_is_cited_by_the_concept_that_has_its_earlier_name() {
         },
         "its own concept, not the folder it moved into"
     );
+}
+
+#[test]
+fn a_past_commit_belongs_to_the_capability_whose_file_it_changed_under_any_name() {
+    let rows = rows(&[(
+        "capabilities/pay.md",
+        "---\nkind: capability\ntitle: Pay\npath: ./src/pay.ts\n---\n",
+    )]);
+    let moved = PathChange {
+        later_names: vec!["lib/pay.ts".to_string(), "core/pay.ts".to_string()],
+        ..dated(Some(NEWER))
+    };
+    let git = git(&rows, &[("./src/pay.ts", moved)]);
+    let paths = ["src/pay.ts", "lib/pay.ts", "core/pay.ts", "lib/other.ts"].map(String::from);
+    let EvidenceReply::CitedBy { capabilities } = cited_by(&rows, &git.code, &paths, None) else {
+        panic!("capabilities");
+    };
+    assert_eq!(capabilities, [vec![0], vec![0], vec![0], vec![]]);
 }

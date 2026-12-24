@@ -1,8 +1,7 @@
 /** The one decision on a pull request's red own run: rerun its failed jobs, wait, or hand it back. */
 
-import { runIdsFromChecks } from '../landing-train.mjs';
 import { runStillGoing } from './check-state.mjs';
-import { RUNNER_RERUNS, cancelledRedVerdict, rerunVerdict } from './workflow-runs.mjs';
+import { RUNNER_RERUNS, cancelledRedVerdict, rerunVerdict, runIdsFromChecks } from './workflow-runs.mjs';
 
 /**
  * `judge(pr, failed)` for one process, which remembers what it reran. It asks for one rerun of only
@@ -15,8 +14,6 @@ import { RUNNER_RERUNS, cancelledRedVerdict, rerunVerdict } from './workflow-run
  * - `not-run`: only cancellations: something replaced the run.
  * - `capacity`: no runner took a job, rerun after rerun; `why` says which.
  * - `red`: the red stands, `why` says why, and `reran` that its failed jobs ran again already.
- *
- * `unreadable` marks an answer GitHub's silence on the run's jobs or attempt left undecided.
  */
 export function ownRunReruns({ deps, flaky = [] }) {
   const { gh, log } = deps;
@@ -25,13 +22,9 @@ export function ownRunReruns({ deps, flaky = [] }) {
   const runnerRerunsOf = new Map();
   return (pr, failed) => {
     const sha = pr.headRefOid;
-    let unreadable = false;
-    const jobsOf = (id) => {
-      const jobs = gh.listRunJobs?.(id) ?? null;
-      if (!jobs) unreadable = true;
-      return jobs;
-    };
-    const answer = (action, why = null, reran = false) => ({ action, why, reran, unreadable });
+    const answer = (action, why = null, reran = false) => ({ action, why, reran });
+    if (failed.some((check) => check.broken)) return answer('red', 'GitHub could not start that workflow file, which a rerun does not change');
+    const jobsOf = (id) => gh.listRunJobs(id);
     const spent = runnerReruns.get(sha) ?? 0;
     const unacquired = cancelledRedVerdict({ failed, jobsOf, reruns: spent });
     if (unacquired.action === 'wait') return answer('wait');
@@ -55,8 +48,7 @@ export function ownRunReruns({ deps, flaky = [] }) {
     if (ids.some((id) => runStillGoing(pr.statusCheckRollup, id))) return answer('wait');
     // A run on a second attempt was rerun already, by this lander or anyone; an unreadable attempt
     // is not a first.
-    const attempts = ids.map((id) => gh.readRunAttempt?.(id) ?? null);
-    if (attempts.includes(null)) unreadable = true;
+    const attempts = ids.map((id) => gh.readRunAttempt(id));
     if (attempts.some((attempt, index) => attempt !== 1 + (runnerRerunsOf.get(ids[index]) ?? 0))) return answer('red', 'its run was rerun already', true);
     rerunHeads.add(sha);
     if (ids.some((id) => !gh.rerunFailed(id))) return answer('red', `GitHub refused to rerun run ${ids.join(', ')}`);

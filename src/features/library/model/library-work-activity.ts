@@ -1,3 +1,5 @@
+import { VAULT_MCP_SERVER_NAME } from "@/shared/config";
+
 /** A bounded activity trace; targets come only from structured tool input, never model prose. */
 
 type LibraryWorkEventKind = "read" | "proposal" | "waiting" | "write" | "error";
@@ -42,6 +44,8 @@ export function libraryWorkSince(activity: LibraryWorkActivity, startedAt: numbe
 
 export interface LibraryAcpToolSnapshot {
   id: string;
+  /** The tool as the agent titles it; an MCP tool's kind says nothing about what it does. */
+  title: string | null;
   toolKind: string | null;
   status: string;
   rawInput: unknown;
@@ -67,9 +71,10 @@ export const EMPTY_LIBRARY_WORK_ACTIVITY: LibraryWorkActivity = {
 const PATH_KEYS = ["filePath", "file_path", "path", "targetPath"] as const;
 
 function relativePath(value: string, vaultRoot: string | null): string | null {
-  const trimmed = value.trim().replaceAll("\\", "/");
+  // Composed, as the folder's rows name their files; an agent may spell a name as the disk does.
+  const trimmed = value.trim().replaceAll("\\", "/").normalize("NFC");
   if (!trimmed) return null;
-  const root = vaultRoot?.replace(/\/+$/, "") ?? null;
+  const root = vaultRoot?.replaceAll("\\", "/").replace(/\/+$/, "").normalize("NFC") ?? null;
   const relative = root && trimmed.startsWith(`${root}/`) ? trimmed.slice(root.length + 1) : trimmed;
   if (relative.startsWith("/") || relative.split("/").some((part) => part === ".." || part === "")) return null;
   if (relative.startsWith("sources/")) return relative;
@@ -86,18 +91,35 @@ function targetFromPath(value: string, vaultRoot: string | null): LibraryWorkTar
     : { kind: "wiki", ref: relative };
 }
 
+type StructuredCall = { server?: unknown; tool?: unknown; arguments?: unknown };
+
+/** An MCP call's own envelope, as the parser keeps it, or null for any other tool's input. */
+function mcpEnvelopeOf(rawInput: unknown): StructuredCall | null {
+  if (!rawInput || typeof rawInput !== "object" || Array.isArray(rawInput)) return null;
+  const { server, tool } = rawInput as StructuredCall;
+  return typeof server === "string" && typeof tool === "string" ? rawInput as StructuredCall : null;
+}
+
+const READ_SOURCE_TITLE = `mcp__${VAULT_MCP_SERVER_NAME}__read_source`;
+
+/** Whether the call reads or writes one file. Atlas's own `read_source` is a read, whatever kind its adapter gives it. */
+function fileActOf({ title, toolKind, rawInput }: { title?: string | null; toolKind?: string | null; rawInput?: unknown }): "read" | "write" | null {
+  const kind = toolKind?.trim().toLowerCase();
+  if (kind === "read") return "read";
+  if (kind === "write" || kind === "edit") return "write";
+  const mcp = mcpEnvelopeOf(rawInput);
+  return title?.trim() === READ_SOURCE_TITLE || (mcp?.server === VAULT_MCP_SERVER_NAME && mcp.tool === "read_source") ? "read" : null;
+}
+
 /** Resolves only a path-shaped value supplied in a real tool call. */
 export function libraryWorkTargetFromToolInput(
   rawInput: unknown,
   vaultRoot: string | null,
 ): LibraryWorkTarget | null {
   if (!rawInput || typeof rawInput !== "object" || Array.isArray(rawInput)) return null;
-  const envelope = rawInput as Record<string, unknown>;
-  // ACP MCP calls use the parser's structured server/tool/arguments envelope.
   // Never search nested document text or arbitrary output for a path.
-  const input = typeof envelope.server === "string" && typeof envelope.tool === "string"
-    && envelope.arguments && typeof envelope.arguments === "object" && !Array.isArray(envelope.arguments)
-    ? envelope.arguments as Record<string, unknown> : envelope;
+  const inner = mcpEnvelopeOf(rawInput)?.arguments;
+  const input = (inner && typeof inner === "object" && !Array.isArray(inner) ? inner : rawInput) as Record<string, unknown>;
   for (const key of PATH_KEYS) {
     const value = input[key];
     if (typeof value !== "string") continue;
@@ -138,10 +160,10 @@ export function libraryWorkEventFromAcpSnapshot(
   at: number,
 ): LibraryWorkEvent | null {
   if (["completed", "failed", "cancelled"].includes(snapshot.status)) return null;
-  const toolKind = snapshot.toolKind?.trim().toLowerCase() ?? "";
-  const writing = toolKind === "write" || toolKind === "edit";
+  const act = fileActOf(snapshot);
   const workId = `acp:${snapshot.id}`;
-  if (snapshot.pendingPermission && writing) {
+  // Whatever it asks to do, the agent waits for the person and does nothing else.
+  if (snapshot.pendingPermission) {
     return {
       id: `acp:${snapshot.id}:waiting`,
       workId,
@@ -151,11 +173,11 @@ export function libraryWorkEventFromAcpSnapshot(
       at,
     };
   }
-  if (toolKind !== "read" && !writing) return null;
+  if (act === null) return null;
   return {
-    id: `acp:${snapshot.id}:${toolKind === "read" ? "read" : "write"}`,
+    id: `acp:${snapshot.id}:${act}`,
     workId,
-    kind: toolKind === "read" ? "read" : "proposal",
+    kind: act === "read" ? "read" : "proposal",
     phase: "active",
     target: libraryWorkTargetFromToolInput(snapshot.rawInput, vaultRoot),
     at,
@@ -192,11 +214,11 @@ export function libraryWorkEventFromLocalSnapshot(
 
 /** Only a source read that ACP reports complete becomes a receipt. */
 export function completedAcpReadEvent(
-  event: { id: string; kind: string; toolKind?: string; status?: string; rawInput?: unknown },
+  event: { id: string; kind: string; title?: string; toolKind?: string; status?: string; rawInput?: unknown },
   vaultRoot: string | null,
   at: number,
 ): LibraryWorkEvent | null {
-  if (event.kind !== "tool" || event.toolKind?.trim().toLowerCase() !== "read" || event.status !== "completed") {
+  if (event.kind !== "tool" || fileActOf(event) !== "read" || event.status !== "completed") {
     return null;
   }
   return {
@@ -207,6 +229,17 @@ export function completedAcpReadEvent(
     target: libraryWorkTargetFromToolInput(event.rawInput, vaultRoot),
     at,
   };
+}
+
+/** What a read or a write the agent ended came to, or null for any other tool or one the person's Stop cut off. */
+export function acpStepResult(
+  event: { kind: string; title?: string; toolKind?: string; status?: string; rawInput?: unknown },
+  vaultRoot: string | null,
+): { kind: "read" | "write"; ref: string; isDone: boolean } | null {
+  const kind = fileActOf(event);
+  if (event.kind !== "tool" || kind === null || (event.status !== "completed" && event.status !== "failed")) return null;
+  const target = libraryWorkTargetFromToolInput(event.rawInput, vaultRoot);
+  return target && { kind, ref: target.ref, isDone: event.status === "completed" };
 }
 
 /** A changed page revision is the ACP route's observed write receipt, without attributing its author. */

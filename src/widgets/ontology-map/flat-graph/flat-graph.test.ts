@@ -19,12 +19,13 @@ import { cachedGraphAttention, inkUnder, resolveGraphAttention } from "./attenti
 import { capabilityDiscRadiusPx, crowdShare, graphDiscRadiusPx, ORPHAN_ROOM, zoomGrowth } from "./marks";
 import { capabilityLinePaths, lineClearancePx, openedElements } from "./open";
 import { admittedNames, nameBlockClear, nameBlockDraws, nameBlockEnd, selectedDiscRadius } from "./names";
-import { leaderSegment, linePolylines, linesCross, segmentCrossesBox } from "./names/lit-lines";
+import { leaderSegment, linePolylines, segmentCrossesBox } from "./names/lit-lines";
+import { linesCross } from "./names/lit-lines.fixture";
 import { admit } from "./names/admit";
 import { candidates, degreeOf } from "./names/candidates";
 import { type NameInput, type PlacedName } from "./names/placed-name";
 import { chooseSide, ROW_SIDES } from "./names/sides";
-import { domainTitleBlocks, hubBlockOf, hubBlockReachPx, reachText } from "./names/titles";
+import { domainTitleBlocks, hubBlocksOf, hubBlockReachPx, reachText } from "./names/titles";
 import { stepScale, worldBox, zoomStep } from "./names/zoom-step";
 import { claimFlatGraphFolder, flatGraphPins, flatGraphScene, settleFlatGraph } from "./scene";
 import { resolveFlatGraphTokens } from "./tokens";
@@ -1038,7 +1039,7 @@ describe("domain line curve", () => {
     expect(lines.length).toBe(DEPENDS.length);
     for (const { scale, growth } of views) {
       const disc = graphDiscRadiusPx("domain", 0, P, growth);
-      const drawn = linePolylines(lines, layout, P, scale, () => disc, null);
+      const drawn = linePolylines(lines, layout, P, scale, () => disc, []);
       const ends = drawn.map((pts, i) => {
         const [from, to] = [lines[i]!.from, lines[i]!.to].map((id) => layout.positions.get(id)!);
         return [Math.hypot(pts[0]! - from!.x, pts[1]! - from!.y), Math.hypot(pts.at(-2)! - to!.x, pts.at(-1)! - to!.y)].map((d) => d * scale);
@@ -1057,7 +1058,7 @@ describe("domain line curve", () => {
     for (const [name, vault] of VAULTS) {
       const layout = layoutOf(vault);
       const discRadius = (id: string) => (id === vault.projectId ? P.projectDiscPx : P.domainDiscPx);
-      const hub = hubBlockOf({ model: vault, layout, tokens: P, measureText: measure, fontFamily: "sans-serif", discRadius });
+      const [hub] = hubBlocksOf({ model: vault, layout, tokens: P, labels: null, measureText: measure, fontFamily: "sans-serif", discRadius });
       if (!hub) continue;
       const overview = Math.min(1100 / (layout.extent.maxX - layout.extent.minX), 880 / (layout.extent.maxY - layout.extent.minY));
       for (const focus of vault.domainById.keys()) {
@@ -1065,8 +1066,8 @@ describe("domain line curve", () => {
         for (const scale of [1, 1.4, 2, 4].map((k) => overview * k)) {
           const box = { minX: hub.at.x - hub.halfWidthPx / scale, maxX: hub.at.x + hub.halfWidthPx / scale, minY: hub.at.y - hub.upPx / scale, maxY: hub.at.y + hub.downPx / scale };
           const crosses = (pts: Float64Array) => linesCross([pts], box);
-          bent += linePolylines(lines, layout, P, scale, discRadius, null).filter(crosses).length;
-          linePolylines(lines, layout, P, scale, discRadius, hub).forEach((pts, i) => {
+          bent += linePolylines(lines, layout, P, scale, discRadius, []).filter(crosses).length;
+          linePolylines(lines, layout, P, scale, discRadius, [hub]).forEach((pts, i) => {
             if (crosses(pts)) through.push(`${name} ${lines[i]!.key} at ${(scale / overview).toFixed(1)}x`);
           });
         }
@@ -1079,7 +1080,7 @@ describe("domain line curve", () => {
   it("gives names each line as one forward run from its trimmed start to its trimmed end", () => {
     for (const { scale, growth } of views) {
       const disc = () => graphDiscRadiusPx("domain", 0, P, growth);
-      for (const pts of linePolylines(lines, layout, P, scale, disc, null)) {
+      for (const pts of linePolylines(lines, layout, P, scale, disc, [])) {
         const chord = { x: pts[pts.length - 2]! - pts[0]!, y: pts[pts.length - 1]! - pts[1]! };
         for (let k = 0; k + 3 < pts.length; k += 2) {
           expect((pts[k + 2]! - pts[k]!) * chord.x + (pts[k + 3]! - pts[k + 1]!) * chord.y, `segment ${k / 2} at ${(scale / fit).toFixed(0)}x`).toBeGreaterThan(0);
@@ -1277,7 +1278,7 @@ describe("resting capability names on the storefront's overview", () => {
    * positions, so these cases test which names are admitted and not where the layout puts discs.
    */
   const frames = (JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/storefront-flat-layout.en.json"), "utf8")) as {
-    frames: Record<string, Omit<FlatLayoutReply, "requestNumber" | "outcome" | "durationUs" | "positions"> & { positions: [string, number, number][] }>;
+    frames: Record<string, Omit<FlatLayoutReply, "requestNumber" | "outcome" | "durationUs" | "positions" | "crowded"> & { positions: [string, number, number][] }>;
   }).frames;
   const model = vaultModel(STOREFRONT);
 
@@ -1287,7 +1288,7 @@ describe("resting capability names on the storefront's overview", () => {
    */
   function overviewOf(window: string) {
     const answer = frames[window]!;
-    const layout = fromFlatLayoutReply({ ...answer, requestNumber: 1, outcome: "settled", durationUs: 0, positions: new Map(answer.positions.map(([id, x, y]) => [id, { x, y }])) }, model);
+    const layout = fromFlatLayoutReply({ ...answer, requestNumber: 1, outcome: "settled", crowded: [], durationUs: 0, positions: new Map(answer.positions.map(([id, x, y]) => [id, { x, y }])) }, model);
     const t = TOKENS.paint;
     const e = layout.extent;
     const { areaWidthPx, areaHeightPx } = answer.fittedAt!;

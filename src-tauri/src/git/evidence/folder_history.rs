@@ -184,11 +184,11 @@ fn follow_moved(
         if change.exists {
             let later_names = found.later_names.iter();
             let later_names = later_names.map(|name| name.as_str().to_string()).collect();
-            let moved = PathChange {
+            let followed = PathChange {
                 later_names,
                 ..change
             };
-            cited.insert(path, moved);
+            cited.insert(path, followed);
         }
     }
 }

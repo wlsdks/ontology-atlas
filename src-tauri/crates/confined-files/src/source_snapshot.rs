@@ -455,6 +455,11 @@ pub fn sha256_digest(bytes: &[u8]) -> [u8; 32] {
     Sha256::digest(bytes).into()
 }
 
+/// [`sha256_hex`] of what `reader` gives until it ends, for a file too large to be held whole.
+pub fn sha256_hex_of_stream(reader: &mut impl Read) -> std::io::Result<String> {
+    sha256_of_stream(reader).map(|(digest, _)| hex_digest(&digest))
+}
+
 /// The SHA-256 of what `reader` gives until it ends, and how many bytes that was, read a buffer at
 /// a time.
 pub(crate) fn sha256_of_stream(reader: &mut impl Read) -> std::io::Result<([u8; 32], u64)> {

@@ -10,26 +10,32 @@ function middleCut(name: string, keepEnd: number, wholeUpTo: number): number {
 /**
  * A file's or an untracked folder's name alone, its middle giving way first so the ending and extension stay readable; a name
  * written whole gives way at its end in a row too narrow for it. The full path is its title and its
- * description.
+ * description, unless the control around it says them.
  */
-export function MiddleCutName({ path, keepEnd, wholeUpTo = keepEnd, testId, className }: {
+export function MiddleCutName({ path, keepEnd, wholeUpTo = keepEnd, isSaidAround = false, testId, className }: {
   path: string;
   /** Characters of the name's end that never give way: a word's tail and the extension. */
   keepEnd: number;
   /** A name this long or shorter is written whole, so a cut never leaves a stub that reads as another name. */
   wholeUpTo?: number;
+  /** The control it stands in says the name and path itself, so the two pieces are drawn only. */
+  isSaidAround?: boolean;
   testId: string;
   className?: string;
 }) {
   const pathId = useId();
   const { name } = pathName(path);
   const cut = middleCut(name, keepEnd, wholeUpTo);
+  const pieces = (
+    <>
+      {cut > 0 ? <span className="min-w-0 truncate">{name.slice(0, cut)}</span> : null}
+      <span className={cut > 0 ? 'flex-none whitespace-pre' : 'min-w-0 truncate'}>{name.slice(cut)}</span>
+    </>
+  );
+  if (isSaidAround) return <span aria-hidden className={cn('flex min-w-0', className)} data-testid={testId}>{pieces}</span>;
   return (
     <>
-      <span className={cn('flex min-w-0', className)} title={path} aria-describedby={pathId} data-testid={testId}>
-        {cut > 0 ? <span className="min-w-0 truncate">{name.slice(0, cut)}</span> : null}
-        <span className={cut > 0 ? 'flex-none whitespace-pre' : 'min-w-0 truncate'}>{name.slice(cut)}</span>
-      </span>
+      <span className={cn('flex min-w-0', className)} title={path} aria-describedby={pathId} data-testid={testId}>{pieces}</span>
       <span id={pathId} hidden>{path}</span>
     </>
   );

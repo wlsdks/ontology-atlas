@@ -294,6 +294,7 @@ describe("buildAnswerPage files an answer back as a wiki page", () => {
     ["## Summary\n\n- 14일이에요 [[src:sources/a.md#l1]].\n\n## Facts", "14일이에요."],
     ["See [[wiki/refund-policy|the refund policy]] for v2.1 rules. More.", "See the refund policy for v2.1 rules."],
     ["返品は14日以内です。以前は7日でした。", "返品は14日以内です。"],
+    ["안 돼요. 창고 확인 뒤에 돌려줘요. [[src:sources/a.md#l1]] 11월부터예요.", "안 돼요. 창고 확인 뒤에 돌려줘요."],
     ["[[src:sources/a.md#l1]]", null],
   ])("reads the first sentence of %j", (answer, first) => {
     expect(answerSummary(answer)).toBe(first);

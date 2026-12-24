@@ -142,33 +142,45 @@ impl EvidencePlaces {
     }
 }
 
-/// When each note of the granted vault the page names last changed, by its path in the vault. No
-/// date is said of a vault in no repository; one Git refuses is an error.
+/// The commit that last changed a file, and when.
+pub(crate) struct LastChange {
+    pub(crate) at: String,
+    pub(crate) commit: Option<String>,
+}
+
+/// When each note of the granted vault the page names last changed, by its path in the vault.
+/// `None` says that the vault is in no repository; one Git refuses is an error.
 pub(crate) fn note_dates(
     vault_path: &str,
     notes: &[String],
-) -> Result<HashMap<String, String>, String> {
+) -> Result<Option<HashMap<String, LastChange>>, String> {
     let vault_dir = validate_vault_dir(vault_path)?;
     let Some(repo_root) = find_repo_root_or_refusal(&vault_dir)? else {
-        return Ok(HashMap::new());
+        return Ok(None);
     };
-    note_changes(&EvidencePlaces::around(repo_root, &vault_dir), notes).map(dates_of)
+    note_changes(&EvidencePlaces::around(repo_root, &vault_dir), notes)
+        .map(dates_of)
+        .map(Some)
 }
 
 /// [`note_dates`] for the files of a connected code folder, under the grant of that folder.
 pub(crate) fn code_dates(
     connected: &BoundSource,
     files: &[String],
-) -> Result<HashMap<String, String>, String> {
+) -> Result<Option<HashMap<String, LastChange>>, String> {
     let folder = canonical_source_root(&connected.root.to_string_lossy())?;
     match find_repo_root_or_refusal(&folder)? {
-        Some(top) if top == folder => code_changes(top, files).map(dates_of),
-        _ => Ok(HashMap::new()),
+        Some(top) if top == folder => code_changes(top, files).map(dates_of).map(Some),
+        _ => Ok(None),
     }
 }
 
-fn dates_of(rows: Vec<PathLastChange>) -> HashMap<String, String> {
-    let dated = |row: PathLastChange| Some((row.path, row.last_changed_at?));
+fn dates_of(rows: Vec<PathLastChange>) -> HashMap<String, LastChange> {
+    let dated = |row: PathLastChange| {
+        let commit = row.last_commit;
+        row.last_changed_at
+            .map(|at| (row.path, LastChange { at, commit }))
+    };
     rows.into_iter().filter_map(dated).collect()
 }
 
@@ -219,28 +231,21 @@ impl WorkingFiles {
 }
 
 /// The dating commit of each wanted path, in the order asked. A branch with no commit has no
-/// history, and a `git log` that cannot finish dates nothing; only a `git` that cannot start
-/// is an error.
+/// history; a Git that did not answer is an error, never "nothing changed".
 fn last_changes(
     repo_root: &Path,
     wanted: &[WantedPath],
 ) -> Result<Vec<Option<DatingCommit>>, String> {
     let repository = hardened_repository(repo_root);
-    let undated = || vec![None; wanted.len()];
-    let head = match repository.head() {
-        Ok(Some(head)) => head,
-        Ok(None) => return Ok(undated()),
-        Err(error) => return unreadable(error, undated),
+    let Some(head) = repository.head().map_err(unread)? else {
+        return Ok(vec![None; wanted.len()]);
     };
-    match date_paths(&repository, Some(&head), wanted, DATING_WINDOW_COMMITS) {
-        Ok(dated) => Ok(dated),
-        Err(error) => unreadable(error, undated),
-    }
+    date_paths(&repository, Some(&head), wanted, DATING_WINDOW_COMMITS).map_err(unread)
 }
 
-fn unreadable<T>(error: GitReadError, undated: impl FnOnce() -> T) -> Result<T, String> {
+fn unread(error: GitReadError) -> String {
     match error {
-        GitReadError::Run(GitRunError::Spawn(cause)) => Err(coded("git-not-runnable", cause)),
-        _ => Ok(undated()),
+        GitReadError::Run(GitRunError::Spawn(cause)) => coded("git-not-runnable", cause),
+        error => coded("git-command-failed", error),
     }
 }

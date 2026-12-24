@@ -16,7 +16,7 @@ describe("a note vault brought again", () => {
     const copy = tallyCopy([row("Edited.md", "replaced"), row("New.md", "added"), row("Locked.md", "failed")], [], []);
     expect(copy).toEqual({ added: 2, skipped: [], failed: [{ name: "Locked.md", reason: "source-unreadable" }] });
 
-    const outcome = { results: [row("Edited.md", "replaced"), row("Same.md", "duplicate")], cancelled: false };
+    const outcome = { results: [row("Edited.md", "replaced"), row("Same.md", "duplicate")], importId: null, cancelled: false };
     expect(summarizeAddSources(outcome)).toEqual({ added: 1, duplicate: 1, failed: 0 });
   });
 });

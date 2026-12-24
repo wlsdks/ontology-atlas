@@ -1,83 +1,34 @@
 import { useLayoutEffect, useRef } from "react";
 
-import { BandMotion } from "./band-motion";
 import { createFrameLoop } from "@/shared/lib/scheduling/frame-loop";
 
-/** An intro starts after this many frames in a row arrive within `CALM_FRAME_MS`, ... */
-const CALM_FRAMES = 3;
-const CALM_FRAME_MS = 25;
-/** ... or after this long, whichever comes first. */
-const CALM_WAIT_MS = 900;
+import { BandMotion } from "./band-motion";
 
-interface IntroGate {
-  since: number | null;
-  calm: number;
-  open: boolean;
-}
-
-/**
- * Drives `draw` with values moving toward `targets`: from zero when `intro` is set, then following each
- * change on `SPRING.surface`. Nothing is drawn while `hold` is set; reduced motion draws the targets at
- * once. An intro waits on zero until frames arrive steadily, and `onStart` says when it begins.
- */
-export function useBandMotion(
-  targets: readonly number[],
-  {
-    intro,
-    reduced,
-    hold = false,
-    onStart,
-  }: { intro: boolean; reduced: boolean; hold?: boolean; onStart?: () => void },
-  draw: (positions: readonly number[], settled: boolean) => void,
-): void {
+/** Drives `draw` with values that follow each change of `targets`; the first ones, and all of them under reduced motion, are drawn at once. */
+export function useBandMotion(targets: readonly number[], reduced: boolean, draw: (positions: readonly number[]) => void): void {
   const motionRef = useRef<BandMotion | null>(null);
-  const gateRef = useRef<IntroGate | null>(null);
   const drawRef = useRef(draw);
-  const onStartRef = useRef(onStart);
   useLayoutEffect(() => {
     drawRef.current = draw;
-    onStartRef.current = onStart;
   });
   const key = targets.join(",");
 
   useLayoutEffect(() => {
-    if (hold) return;
     const values = key === "" ? [] : key.split(",").map(Number);
-    let motion = motionRef.current;
-    if (!motion || motion.size !== values.length) {
-      motion = new BandMotion(values.length);
-      motionRef.current = motion;
-      const introducing = intro && !reduced;
-      motion.set(values, introducing ? "intro" : "instant");
-      gateRef.current = introducing ? { since: null, calm: 0, open: false } : null;
-    } else {
-      motion.set(values, reduced ? "instant" : "follow");
-    }
-    const current = motion;
+    const isFirst = motionRef.current?.size !== values.length;
+    const motion = isFirst || !motionRef.current ? new BandMotion(values.length) : motionRef.current;
+    motionRef.current = motion;
+    motion.set(values, isFirst || reduced ? "instant" : "follow");
     let last: number | null = null;
     const loop = createFrameLoop((now) => {
-      const gate = gateRef.current;
-      if (gate && !gate.open) {
-        if (gate.since === null) gate.since = now;
-        else gate.calm = last !== null && now - last <= CALM_FRAME_MS ? gate.calm + 1 : 0;
-        last = now;
-        if (gate.calm >= CALM_FRAMES || now - gate.since >= CALM_WAIT_MS) {
-          gate.open = true;
-          onStartRef.current?.();
-        }
-        drawRef.current(current.positions, false);
-        return true;
-      }
-      const moving = current.advance(last === null ? 0 : (now - last) / 1000);
+      const moving = motion.advance(last === null ? 0 : (now - last) / 1000);
       last = now;
-      drawRef.current(current.positions, !moving);
+      drawRef.current(motion.positions);
       return moving;
     });
-    const moving = current.advance(0);
-    drawRef.current(current.positions, !moving);
+    const moving = motion.advance(0);
+    drawRef.current(motion.positions);
     if (moving) loop.request();
     return loop.stop;
-    // `intro` is read once, when the values first exist.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hold, key, reduced]);
+  }, [key, reduced]);
 }

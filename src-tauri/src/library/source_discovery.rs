@@ -10,7 +10,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
-use confined_files::{VAULT_SOURCES_DIR, VaultRoot, WalkedKind, vault_walk_lists};
+use confined_files::{VAULT_SOURCES_DIR, VaultRoot, WalkedKind, composed_name, vault_walk_lists};
 use folder_answers::picked_folder::is_a_build_file;
 use vault_document::LoadedVault;
 use vault_document::schema::RepeatedFixesPage;
@@ -248,7 +248,7 @@ fn not_yet_held(vault: &VaultRoot, vault_path: &str, candidates: &mut Vec<Source
         .map(|path| path.rsplit('/').next().unwrap_or(path))
         .collect();
     candidates.retain(|candidate| {
-        !held.contains(candidate.name.as_str())
+        !held.contains(&*composed_name(&candidate.name))
             && (candidate.extension != "md"
                 || candidate.root_path != vault_path
                 || !is_read_already_or_unlisted(vault, &candidate.relative_path))

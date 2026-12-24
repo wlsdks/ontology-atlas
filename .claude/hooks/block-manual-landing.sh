@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # PreToolUse, both hosts: refuses `gh pr merge` (and the REST merge), `gh pr update-branch` and a
-# non-draft `gh pr create`; each skips the lock, main merge or single CI run of `pnpm pr:land`.
+# non-draft `gh pr create`; each skips the checks on the trial merge or the single CI run of `pnpm pr:land`.
 # Codex entry: `.codex/hooks/block-manual-landing.sh`.
 
 here="${BASH_SOURCE[0]%/*}"; [[ "$here" == "${BASH_SOURCE[0]}" ]] && here=.

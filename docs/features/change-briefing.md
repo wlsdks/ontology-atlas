@@ -59,7 +59,7 @@ counted in the sentence under the title. With several connected code folders the
 - The files a concept on the map cites come first, by the concept's name, then the files none cites,
   five before Show more. A concept of any kind cites a file by its own `path:`, or by the nearest folder
   over it (`src-tauri/crates/folder-answers/src/evidence/file_concepts.rs`). A file a commit moved is
-  still cited by the concept that has its earlier name. The sentence counts both;
+  still cited by the concept that has its earlier name, here and in Merged. The sentence counts both;
   when a work changed more files than are listed, it counts only those listed and says so. CSS, shell and SQL files
   are not counted as code (`names_written_code` in `src-tauri/crates/repository-survey`).
 - A row opens its changed lines under itself and leaves the other rows as they are, so nothing above

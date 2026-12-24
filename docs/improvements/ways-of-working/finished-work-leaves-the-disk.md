@@ -22,7 +22,8 @@ why. `--apply` removes it. `pnpm pr:land` now clears the branch it landed and it
 integration branch's slices with it. A line at session start says when something lies idle.
 
 A worktree goes only when `origin/main` or another branch holds its last commit, it has no
-uncommitted or untracked file, no lock, and no process in its folder.
+uncommitted or untracked file, no lock, and no process in its folder. The pnpm of the landing itself does not
+count (since 2026-12-24): before, a landing started in its own worktree always kept it.
 
 ## What it saved
 

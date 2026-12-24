@@ -70,10 +70,6 @@ pub struct SourceProgress {
     /// Sources with nothing to write a page from; `byState` counts them as `not-compiled`.
     pub blank: u32,
     pub by_state: SourcesByState,
-    /// `compiled / total` in percent, rounded down; 100 only when every source is compiled.
-    pub percent: u32,
-    /// Between 0 and 1 %, where `percent` alone would read 0.
-    pub under_one_percent: bool,
     /// Pages written today.
     pub today: u32,
     /// Compiled sources whose page records no date, or one after today.
@@ -174,14 +170,11 @@ pub(super) fn source_progress<'a>(
     days.sort_unstable();
     let buckets = days.first().map(|&first| Buckets::of(first, today));
     let compiled = by_state.compiled;
-    let percent = u64::from(compiled) * 100 / u64::from(total).max(1);
     SourceProgress {
         total,
         compiled,
         blank,
         by_state,
-        percent: u32::try_from(percent).unwrap_or(100),
-        under_one_percent: compiled > 0 && percent == 0,
         today: count(days.len() - days.partition_point(|&day| day < today)),
         undated,
         unit: buckets

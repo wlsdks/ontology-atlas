@@ -1,5 +1,6 @@
-import type { DialModel } from "../dial/dial-shapes";
+import type { DialModel, DialProject } from "../dial/dial-shapes";
 import type { MapStatedRelation } from "@/shared/lib/open-vault/view-layout/map-model-client";
+import { isProject } from "../dial/dial-model";
 import { domainPartners } from "../dial/domain-partners";
 import { isNeuralDependency } from "../model/dome-view/neural/neural-cells";
 import { isOutwardHop, type NeuralImpact } from "../model/dome-view/neural/impact-spread";
@@ -11,9 +12,9 @@ export type GraphLineKind = "needs" | "neededBy" | "relates" | "broader";
 /**
  * Bits of the frame summary's `lineKinds`: the line kinds the map draws now, resting arcs included;
  * `domains` marks lit lines that join domains rather than concepts, `indirect` a selection's impact
- * lines beyond its own.
+ * lines beyond its own, `projects` the lines from several projects to their domains.
  */
-export const FLAT_LINE_BITS: Readonly<Record<GraphLineKind | "rest" | "domains" | "indirect", number>> = { needs: 1, neededBy: 2, relates: 4, broader: 8, rest: 16, domains: 32, indirect: 64 };
+export const FLAT_LINE_BITS: Readonly<Record<GraphLineKind | "rest" | "domains" | "indirect" | "projects", number>> = { needs: 1, neededBy: 2, relates: 4, broader: 8, rest: 16, domains: 32, indirect: 64, projects: 128 };
 
 /** One relation drawn for the focus; a taper is wide at `from` and points at `to`. */
 export interface GraphLine {
@@ -170,17 +171,30 @@ function domainReach(model: DialModel, domainId: string, into: Set<string>, name
   return lines;
 }
 
+/** One of several projects lights itself, the domains it holds or lists and their members; selected, its own members take its ink. */
+function projectAttention(model: DialModel, project: DialProject, key: string, selected: boolean): GraphAttention {
+  const lit = new Set([project.id]);
+  const tinted = new Set<string>();
+  for (const id of project.domainIds) domainMembers(model, id, tinted);
+  for (const id of tinted) lit.add(id);
+  for (const id of project.listedIds) domainMembers(model, id, lit);
+  return { ...REST, key, focusId: project.id, selected, lit, named: new Set([project.id, ...project.domainIds, ...project.listedIds]), tinted: selected ? tinted : NONE };
+}
+
 /**
  * The lit set: a domain lights itself, its members and every domain it needs or is needed by, a
  * capability its domain, elements and every concept it needs, is needed by, relates to or sits
  * under, an element itself, its capability, its domain and the far end of each of its own lines.
- * The project sinks with the rest; pointing at the project lights nothing and brings back its spokes.
+ * The project sinks with the rest; pointing at a folder's only project lights nothing and brings back its spokes.
  * O(relations) per call; the frame caches by key.
  */
 export function resolveGraphAttention(model: DialModel, focusId: string | null, selected: boolean): GraphAttention {
   if (focusId === null) return REST;
   const key = `${focusId}|${selected ? 1 : 0}`;
-  if (focusId === model.projectId) return { ...REST, key, focusId, selected };
+  if (model.projects.length > 1) {
+    const project = model.projects.find(({ id }) => id === focusId);
+    if (project) return projectAttention(model, project, key, selected);
+  } else if (focusId === model.projectId) return { ...REST, key, focusId, selected };
   const lit = new Set<string>();
   const named = new Set<string>([focusId]);
   const lines = model.domainById.has(focusId)
@@ -234,7 +248,7 @@ export function impactStrength(strengths: ImpactStrengths, distance: number): nu
 
 /** A concept the map draws as a disc or dot of its own: not the project and not a domain. */
 function isConcept(model: DialModel, id: string): boolean {
-  return id !== model.projectId && model.domainOf.has(id) && !model.domainById.has(id);
+  return !isProject(model, id) && model.domainOf.has(id) && !model.domainById.has(id);
 }
 
 type ImpactEdge = Parameters<typeof isNeuralDependency>[0];

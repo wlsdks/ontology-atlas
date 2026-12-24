@@ -1,6 +1,8 @@
 import type { RefObject, Dispatch, SetStateAction } from "react";
 import { useTranslations } from "use-intl";
 import { type LibraryUiModel, type RetainedAnswer } from "@/features/library";
+import type { AnswerReview } from "@/shared/lib/open-vault/library-protocol";
+import type { AnswerRewrite } from "../../lib/questions/answer-rewrites";
 import { libraryProviderDisclosure } from "../../lib/compile/compile-availability";
 import { useLibraryAgent } from "../../lib/agent/use-library-agent";
 import { LibraryStage } from "../compile/LibraryStage";
@@ -14,7 +16,7 @@ import type { useLibraryTurns } from "../../model/turns/use-library-turns";
 
 export function LibraryHomePopovers({
   t, homeSurface, setHomeSurface, guideDoorRef, questionsDoorRef,
-  choose, busy, model, retainedAnswers, knownOriginalPaths,
+  choose, busy, model, retainedAnswers, answerReviews, answerRewrites,
   retainedAnswerSlugs, agent, closeHomeSurface, handleCompile, sources, home, turns, agentDoor,
   folderName,
 }: {
@@ -29,7 +31,8 @@ export function LibraryHomePopovers({
   busy: boolean;
   model: LibraryUiModel;
   retainedAnswers: readonly RetainedAnswer[];
-  knownOriginalPaths: Set<string>;
+  answerReviews: ReadonlyMap<string, AnswerReview>;
+  answerRewrites: ReadonlyMap<string, AnswerRewrite>;
   retainedAnswerSlugs: Set<string>;
   agent: ReturnType<typeof useLibraryAgent>;
   closeHomeSurface: () => void;
@@ -90,8 +93,8 @@ export function LibraryHomePopovers({
         <div className="px-4 py-3">
           <LibraryQuestions
             answers={retainedAnswers}
-            knownSources={knownOriginalPaths}
-            hashes={model.hashes}
+            reviews={answerReviews}
+            rewrites={answerRewrites}
             onOpen={(slug) => { setHomeSurface(null); choose({ kind: "wiki", slug }); }}
             onAsk={agent.route === "agent" ? () => { setHomeSurface(null); agent.setOpen(true); } : null}
             askBlockedReason={agentOnlyReason}

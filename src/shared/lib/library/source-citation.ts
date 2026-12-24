@@ -1,3 +1,5 @@
+import { WIKI_CITATION_PATTERN } from './wiki-page-schema';
+
 /**
  * The wikilink sentinel must look like a query. `react-markdown` removes unknown
  * URL schemes, while a query survives its URL sanitiser.
@@ -84,6 +86,13 @@ export function decodeWikilinkSlug(raw: string): string {
     // A truncated percent sequence must not prevent the document from rendering.
   }
   return decoded.normalize('NFC');
+}
+
+const CITED_PATH = new RegExp(WIKI_CITATION_PATTERN, 'g');
+
+/** Every citation in the text with its path composed (NFC), as the folder lists a file whatever form its disk keeps. */
+export function composeCitedPaths(text: string): string {
+  return text.replace(CITED_PATH, (_whole, path: string, anchor: string) => `[[src:${path.trim().normalize('NFC')}#${anchor}]]`);
 }
 
 /** Preserve the exact path supplied by the parent while matching citations by NFC. */

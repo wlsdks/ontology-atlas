@@ -70,6 +70,8 @@ describe('a request the Library writes is one sentence in the conversation', () 
     const page = await open({ [ANSWER]: ANSWER_PAGE, [DECISION]: 'Refunds take 18 days.\n' }, 'sources');
     press(await screen.findByTestId('library-questions-open'));
     press(await screen.findByTestId('answer-refresh-start'));
+    await screen.findByTestId('answer-refresh-stop');
+    press(await screen.findByTestId('library-open-conversation'));
     expect(await sentRequest(page)).toBe('Rewrite the answer with a new source: refund decision 2026-11-03');
   });
 

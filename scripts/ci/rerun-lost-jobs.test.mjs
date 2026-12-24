@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { lostJobs } from "./rerun-lost-jobs.mjs";
+import { isOutdated, lostJobs } from "./rerun-lost-jobs.mjs";
 
 const shard = (conclusion) => ({ name: `Browser suite (macOS ${conclusion})`, conclusion });
 
@@ -19,4 +19,12 @@ test("a run someone cancelled is left alone", () => {
 
 test("an attempt after the automatic rerun is left alone", () => {
   assert.deepEqual(lostJobs({ conclusion: "failure", runAttempt: 2 }, [shard("cancelled")]), []);
+});
+
+test("a run whose pull request has a newer head is outdated, and one without a pull request never is", () => {
+  const pullRequest = (sha) => ({ head: { sha } });
+  assert.equal(isOutdated({ head_sha: "old", pull_requests: [pullRequest("new")] }), true);
+  assert.equal(isOutdated({ head_sha: "new", pull_requests: [pullRequest("new")] }), false);
+  assert.equal(isOutdated({ head_sha: "main", pull_requests: [] }), false);
+  assert.equal(isOutdated({ head_sha: "main" }), false);
 });

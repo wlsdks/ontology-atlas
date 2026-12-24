@@ -8,13 +8,14 @@
 //! Little-endian. A flag is one byte, 0 or 1, and an optional value is a flag followed by the value
 //! when it is 1. An id is a `u32` place in the request's table of ids. Every number is finite.
 //!
-//! The Flat part: the 16 layout tokens as `f64` in the field order of
+//! The Flat part: the 19 layout tokens as `f64` in the field order of
 //! [`LayoutTokens`](crate::LayoutTokens) (TypeScript's `TOKEN_ORDER`), the three counts whole
 //! numbers up to [`MAX_ROUNDS`]; an optional frame: an optional area (`f64` width, height), `f64`
 //! cap disc px and hub px, `u32` title count, each an id and `f64` half width, top and bottom px,
 //! then an optional list of name-row titles in the same shape; then optional pins: `u32` count of
 //! positions, each an id and `f64` x, y; seeds in the same shape; a compact-titles flag; optional
-//! fitted scales. Map entries are written in id order.
+//! fitted scales; `u32` count of drawn names, each a box of `f64` min x, min y, max x, max y. Map
+//! entries are written in id order.
 //!
 //! Fitted scales: `f64` world per px, `f64` member world per px, optional `f64` area width and
 //! optional `f64` area height.
@@ -24,7 +25,8 @@
 //! max x, max y; `u32` position count, each an id and `f32` x, y (12 bytes) in placement order;
 //! `u32` cluster count, each a domain id, `f64` footprint, `u32` item count, each an id or
 //! `0xFFFFFFFF` for the domain's direct item, `f32` x, y, a `u32` count and element ids in
-//! laid-out order; `u32` count and orphan ids in laid-out order.
+//! laid-out order; `u32` count and orphan ids in laid-out order; `u32` count and the ids of the
+//! domains without room for what is new in them.
 
 pub mod bytes;
 mod hex;
@@ -45,7 +47,8 @@ use crate::{DialModel, layout_flat_graph_unless_stopped, seeded_flat_layout};
 
 /// What byte 0 of a message names. A view whose format changes takes a byte no other ever had: 1
 /// and 2 named the Flat map and the board whose requests carried their own model, 3 the retired 3D
-/// tree, and none of them is given again.
+/// tree, 4, 6 and 8 the Flat map, the model and the branch that knew one project, 9 the Flat map
+/// whose reply named no crowded domain; none of them is given again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum View {
     Flat,
@@ -69,11 +72,11 @@ impl View {
 
     pub const fn tag(self) -> u8 {
         match self {
-            Self::Flat => 4,
+            Self::Flat => 12,
             Self::Hex => 5,
-            Self::Model => 6,
+            Self::Model => 10,
             Self::Neural => 7,
-            Self::Branch => 8,
+            Self::Branch => 11,
         }
     }
 

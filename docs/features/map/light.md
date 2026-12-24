@@ -37,6 +37,10 @@ one light from what is needed toward what needs it, and from the selection
 outward along a related line. Its lines already end at the discs, so it adds
 no arrival bloom and the whole selection rests within 900 ms.
 
+A relation a save has just added to the open Flat map carries one light from its
+source to its target once it is drawn, at most four of one save. It adds no
+arrival bloom, and choosing a concept ends it.
+
 The branch map ends the travelling light at the drawn connection port. It
 omits the broad arrival bloom so a domain card's text and surface stay clear.
 The travelling head fades at the port on the existing arrival clock.

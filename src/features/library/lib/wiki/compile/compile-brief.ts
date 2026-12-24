@@ -37,6 +37,14 @@ export interface CompileBriefInput {
   now?: Date;
 }
 
+/**
+ * A command asks the person, so a run that uses one stands still until they answer. Whatever an agent
+ * reached for a command for (digests, names, their spelling, the time) is in the brief or in a tool.
+ */
+const noShellLine = (locale: string, hasDigests: boolean) => (locale === "ko"
+  ? `이 일에는 셸 명령이 필요 없어. 명령 하나하나가 사람의 허락을 기다리게 만들어서 일이 멈춰. 자료 이름·${hasDigests ? "sha256·" : ""}시각·기존 문서 목록은 이 요청에 다 있고, 읽기는 읽기 도구와 \`read_source\` 로, 쓰기는 파일 편집 도구로, 형식 확인은 \`validate_wiki\` 도구로 해. 자료 이름은 위에 적힌 그대로 인용해: 디스크에 자모가 풀린 이름(NFD)으로 있어도 같은 파일로 읽고 판정하니까 철자를 확인하거나 바꾸지 마.`
+  : `This work needs no shell command, and each one stops the run until the person allows it. The source names, ${hasDigests ? "their sha256, " : ""}the time and the list of existing pages are all in this request; read with your file reader and \`read_source\`, write with your file-edit tool, and check the shape with the \`validate_wiki\` tool. Cite each source by the name written above: Atlas reads and judges it as the same file even where the disk stores the name decomposed (NFD), so do not check or change its spelling.`);
+
 /** The most a brief may weigh in UTF-8 bytes; the two vault-sized lists share what the rest leaves. */
 export const COMPILE_BRIEF_BYTE_LIMIT = 64 * 1024;
 /** Room kept for the list headings and the two "not listed" lines, which are measured after. */
@@ -203,7 +211,7 @@ function composeCompileBrief({
   const sections = WIKI_SECTION_ORDER.join(" → ");
   const rules = compileRuleLines(locale, oneLine(writerId), hashLines, compiledAt, execution).join("\n");
   const assemble = (existing: string, review: readonly string[]) =>
-    assembleCompileBrief({ locale, execution, vaultRoot: quotedLine(vaultRoot), paths, noteVault, existing, review, sections, rules });
+    assembleCompileBrief({ locale, execution, vaultRoot: quotedLine(vaultRoot), paths, noShell: noShellLine(locale, hashLines.length === targets.length), noteVault, existing, review, sections, rules });
 
   // The fixed part is measured; the review list, then the page list, share what it leaves.
   let available = COMPILE_BRIEF_BYTE_LIMIT - BRIEF_BYTE_MARGIN - byteLength(assemble("", []));
@@ -251,6 +259,7 @@ function assembleCompileBrief({
   execution,
   vaultRoot,
   paths,
+  noShell,
   noteVault,
   existing,
   review,
@@ -261,6 +270,7 @@ function assembleCompileBrief({
   execution: "acp" | "local";
   vaultRoot: string;
   paths: string;
+  noShell: string;
   noteVault: readonly string[];
   existing: string;
   review: readonly string[];
@@ -284,6 +294,7 @@ function assembleCompileBrief({
       ...noteVault,
       "",
       "PDF 는 네 도구로 그대로 읽어. DOCX·XLSX·CSV·텍스트는 `read_source` 도구로 읽어: 인용에 쓸 앵커(`h:`, `s2r14`, `r89`, `l204`)가 단위마다 붙어서 와. 이 파일들을 셸 명령으로 읽지는 마.",
+      noShell,
       `결과는 \`${WIKI_DIR}/<주제>.md\` 로 쓰거나 이미 있으면 고쳐 줘.`,
       `본문 순서는 고정이야: ${sections}. 빈 절도 지우지 말고 남겨.`,
       "",
@@ -314,6 +325,7 @@ function assembleCompileBrief({
     ...noteVault,
     "",
     "Read a PDF with your own reader. Read a DOCX, XLSX, CSV or text file through the `read_source` tool: it returns the text in the units a citation names, each with its anchor (`h:`, `s2r14`, `r89`, `l204`). Do not shell out for them. Atlas converts nothing and keeps nothing converted.",
+    noShell,
     `Write or update \`${WIKI_DIR}/<topic>.md\`.`,
     `The body order is fixed: ${sections}. Keep an empty section rather than dropping it.`,
     "",

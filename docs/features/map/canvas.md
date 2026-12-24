@@ -10,7 +10,7 @@ routes: [/topology]
 
 #### Canvas (`ontology-map` — custom canvas-2D engine; Flat positions come from the app's Rust layout, and Atlas's own ForceAtlas2 step moves the concepts around one only while it is dragged)
 
-The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
+The Flat overview is the dial: [`flat-dial.md`](flat-dial.md). A folder of several projects gives each its own ground there.
 
 - **Click node** → on the Flat map the selection is made in place: the camera frames the selection and its lit reach between the panels, zooming in only while every far end it showed stays in view ([`flat-dial.md`](flat-dial.md)); a domain frames its own star instead (its disc, its member capabilities and their elements), zooming in until that star fills the free map between the panels, or until its two closest member capabilities stand `--map-graph-domain-apart-max-px` (160 px) apart when the domain is small, and its marks grow with the room they get (a capability up to `--map-graph-cap-open-max-px`, an element up to `--map-graph-element-open-max-px`), so few members draw large and many draw smaller, and its partner domains may leave the view; in every view INDEX stays open from 1280 px wide (below that it folds for the selection, or the map between INDEX and the panel would be a 276 px strip), the chrome under the panel fades where it stands, and the right-side panel opens. Clicking the selected node again keeps it; a background click or Escape deselects. A selection from any other source (double-click, Enter, search, INDEX, a panel link, a deep link, an arrow key) frames the node; on the Flat graph INDEX, search, a panel link and a deep link frame it as a click does ([`flat-dial.md`](flat-dial.md)). In every view one Escape clears the selection and its panel together and, whatever made the selection, returns the camera to where it was before the selection framed it unless the reader has panned or zoomed since; a selection a deep link arrived on returns to the overview. The panel: the 352px node datasheet for every kind, a project node's carrying its code-evidence receipt (see "Node datasheet" below). The `ProjectDrawer` opens only for a bare project slug (`?p=<slug>`, the hub rail and a document's project link); the Projects list and a project's page address the project's own node (`?p=project:<slug>`) instead (2026-09-25)
 - **Point at a concept** → on the Flat map every disc and dot answers the pointer within at least 10 px of its centre (`--map-graph-pick-min-px`) whatever its drawn size; where two such areas overlap the nearer centre wins, and a point on a drawn disc always picks that disc. The cursor and hover card follow the same pick.
@@ -179,7 +179,10 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
 
 - **The INDEX tree opens only when the person opens it** (2026-11-13) → a caret,
   an arrow key or a typed search opens rows; a selection never opens or scrolls the
-  tree, so the panel keeps its height. The nearest visible row above a hidden
+  tree, so the panel keeps its height. One selection does scroll it (2026-12-24): a concept
+  the person just made, or put back with Undo, has its row, or the closed row that holds it,
+  brought into view once by the least scroll, with focus left where it is. It waits while the
+  pointer is over the list and gives way to the person's own scroll. The nearest visible row above a hidden
   selection carries a dot before its count, strong ink and the hidden text "the
   selected concept is inside"; opening that row moves the mark down. Clearing a
   search returns the rows that were open before typing. At rest the project is

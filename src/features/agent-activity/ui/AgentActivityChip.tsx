@@ -241,6 +241,17 @@ export function AgentActivityChip({
                 )}
               />
             }
+            badge={feed.work.mode === 'live' && elapsed ? (
+              <span
+                data-testid="agent-activity-elapsed"
+                className={cn(
+                  'shrink-0 font-mono text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]',
+                  compact ? 'hidden' : 'max-xl:hidden',
+                )}
+              >
+                {elapsed}
+              </span>
+            ) : null}
           >
             {/* Who and which step from `xl`; below it, or beside a docked panel, the name alone. `aria-label` and `title` keep the whole sentence. */}
             <span
@@ -262,17 +273,6 @@ export function AgentActivityChip({
                 )}
               >
                 {foldedName}
-              </span>
-            ) : null}
-            {feed.work.mode === 'live' && elapsed ? (
-              <span
-                data-testid="agent-activity-elapsed"
-                className={cn(
-                  'shrink-0 font-mono text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]',
-                  compact ? 'hidden' : 'max-xl:hidden',
-                )}
-              >
-                {elapsed}
               </span>
             ) : null}
           </ChromeSegment>
@@ -318,8 +318,9 @@ export function AgentActivityChip({
             }
           >
             {/* With a count to show, below 1200px or beside a docked panel the word folds into the
-               accessible name, so the agent surface keeps the command bar's row. */}
-            <span className={cn(badgeCount > 0 && (compact ? 'sr-only' : 'max-[1199px]:sr-only'))}>
+               accessible name, so the agent surface keeps the command bar's row; without one it is the last
+               word the map's toolbar gives up (`data-toolbar-folded`). */}
+            <span className={cn('group-data-[toolbar-folded~=bell-word]/map-toolbar:sr-only', badgeCount > 0 && (compact ? 'sr-only' : 'max-[1199px]:sr-only'))}>
               {t('notificationTitle')}
             </span>
           </ChromeSegment>

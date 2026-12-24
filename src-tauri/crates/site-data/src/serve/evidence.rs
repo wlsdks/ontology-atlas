@@ -141,7 +141,7 @@ pub(super) fn evidence_states(
 ) -> EvidenceReply {
     let citing = match question {
         EvidenceQuestion::CitedBy { paths, project } => {
-            return cited_by(rows, paths, project.as_deref());
+            return cited_by(rows, &[], paths, project.as_deref());
         }
         EvidenceQuestion::ConceptsCiting { paths } => {
             let concepts = FileConcepts::of(rows, &SourceChoice::default());

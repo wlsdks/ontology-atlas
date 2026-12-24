@@ -1,4 +1,4 @@
-import { dialEvidenceView } from "../../dial/dial-model";
+import { dialEvidenceView, isProject } from "../../dial/dial-model";
 import { createMeasureText } from "../../dial/fit";
 import type { MeasureText } from "../../dial/dial-shapes";
 import { dialChordPresence } from "../../dial/frame/frame";
@@ -8,22 +8,24 @@ import { labelFontFamily } from "../../render/labels";
 import { FONT_WEIGHT } from "@/shared/ui/tokens/font-weight";
 import { FLAT_LINE_BITS, type GraphAttention } from "../attention";
 import type { HubBlock } from "../line-bow";
-import { graphDiscRadiusPx, restArcs, smoothstep, zoomGrowth } from "../marks";
+import { graphDiscRadiusPx, restArcs, smoothstep, drawnGrowth } from "../marks";
 import { MOTION_SHARE, type GraphMotion } from "../motion";
 import { admittedNames, boxUnderAny, nameBlockEnd, selectedDiscRadius } from "../names";
 import { type PlacedName } from "../names/placed-name";
-import { hubBlockOf } from "../names/titles";
+import { hubBlocksOf } from "../names/titles";
 import { stepScale, zoomStep } from "../names/zoom-step";
 import { openedElements } from "../open";
 import { openRadiusPx } from "../open-star";
 import type { FlatGraphLayout, FlatGraphPaintTokens, FlatGraphTokens } from "../flat-graph-shapes";
 import { clearAgentPlan, hideAgentRings, planAgentMarks, readAgentOuts, tintAgentNames } from "../agent/agent-plan";
+import { clearArrivalPlan, planArrivals, restingFlowShare, tintArrivedNames } from "../arrival/arrival-plan";
 import { planFanPushes } from "./fan-push";
+import { LineBows } from "./line-bows";
 import { handOverNames, planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows, nameRank, blockShows, memberBlockShows, noteLitNames, planNameFallbacks } from "./name-plan";
 import { grownMarks, collectGrownMarks, collectLeavingNames, sideClearOfNames } from "./name-room";
 import { arrangeExitTags, endGone, exitedShare, obstaclesWithTags, restartExitTags } from "./exit-tags";
-import { hueOf, loadMarkInk, inkOf, screenOf, screenAt, onScreen, pickable, radiusNow, discRadius, grownIds, openedRadius, dotRadius, planOpenStars, lensHidden, ownerStepBack, radiusOf, radiusAt, unsteppedScreen, easedPx } from "./place";
-import { disc, light, addGlow, discAt, planCluster, markExpandedItems, focusLinks, restLine, titleState } from "./plan-marks";
+import { hueOf, loadGlowShare, loadMarkInk, inkOf, screenOf, screenAt, onScreen, pickable, radiusNow, discRadius, grownIds, openedRadius, dotRadius, planOpenStars, lensHidden, ownerStepBack, radiusOf, radiusAt, unsteppedScreen, easedPx } from "./place";
+import { disc, light, addGlow, discAt, planCluster, planMembership, markExpandedItems, focusLinks, restLine, titleState } from "./plan-marks";
 import { DRAWN_INK, ELEMENT_PICK_PX, type Disc, type Name, type Ring, type LabelBox, FrameList, names, hubNames, dotRows, nameRows, labelBoxPool, pickPool, POOLS, setBox, type StampedPoint, alphaCache, frameChords, shownElements, cacheFor, L, framePlan, PLAN_LISTS, type DrawnMarks, F as frameState, scratch } from "./state";
 
 // A module-local name: see `F` in ./state.
@@ -54,30 +56,34 @@ function withLensTags(boxes: readonly Box[], lensTags: readonly Box[] | undefine
   return withLensTagBoxes;
 }
 
-/** The frame's hub block, kept per model and written in place, so a still frame allocates nothing. */
-const hubByModel = new WeakMap<DialModel, { family: string; block: HubBlock | null }>();
+/** The projects' blocks, kept per model and written in place, so a still frame allocates nothing. */
+const hubsByModel = new WeakMap<DialModel, { family: string; layout: FlatGraphLayout; floor: number; blocks: HubBlock[]; radii: number[]; bows: LineBows }>();
 
-function hubBlockNow(model: DialModel, measureText: MeasureText, fontFamily: string): HubBlock | null {
-  let held = hubByModel.get(model);
-  if (!held || held.family !== fontFamily) {
-    held = { family: fontFamily, block: hubBlockOf({ model, layout: F.layout, tokens: F.P, measureText, fontFamily, discRadius }) };
-    if (held.block) held.block.at = { x: 0, y: 0 };
-    hubByModel.set(model, held);
+function hubBlocksNow(model: DialModel, labels: DialFrameInput["labels"], measureText: MeasureText, fontFamily: string, floor: number): { blocks: readonly HubBlock[]; bows: LineBows } {
+  let held = hubsByModel.get(model);
+  if (!held || held.family !== fontFamily || held.layout !== F.layout || held.floor !== floor) {
+    const blocks = hubBlocksOf({ model, layout: F.layout, tokens: F.P, labels, measureText, fontFamily, discRadius, zoomFloorScale: floor });
+    for (const block of blocks) block.at = { x: 0, y: 0 };
+    hubsByModel.set(model, (held = { family: fontFamily, layout: F.layout, floor, blocks, radii: blocks.map((block) => discRadius(block.id)), bows: new LineBows() }));
   }
-  const { block } = held;
-  const at = block && screenAt(model.projectId!);
-  if (!block || !at) return null;
-  const r = discRadius(model.projectId!);
-  block.upPx += r - block.downPx;
-  block.downPx = r;
-  block.at.x = at.x;
-  block.at.y = at.y;
-  return block;
+  for (let i = 0; i < held.blocks.length; i += 1) {
+    const block = held.blocks[i]!;
+    const at = screenOf(block.id);
+    const grown = discRadius(block.id) - held.radii[i]!;
+    // The name moves out with its disc; the side without one is the disc itself.
+    held.radii[i] = held.radii[i]! + grown;
+    block.upPx += grown;
+    block.downPx += grown;
+    block.gainedPx = (block.gainedPx ?? 0) + grown;
+    block.at.x = at.x;
+    block.at.y = at.y;
+  }
+  return held;
 }
 
 export function forgetMeasuredNames(model: DialModel): void {
   measureByModel.delete(model);
-  hubByModel.delete(model);
+  hubsByModel.delete(model);
 }
 
 const selectionRing: Ring = { x: 0, y: 0, r: 0, alpha: 0, ink: "" };
@@ -184,6 +190,12 @@ function flowKeyOf(model: DialModel, a: string, b: string): string | undefined {
 
 const drawnRadii = new WeakMap<object, DrawnMarks>();
 
+/** The world that replaces `before` draws on from its last frame: a name that loses its room fades, one that finds room comes in. O(1). */
+export function carryDrawnMarks(before: object, after: object): void {
+  const drawn = drawnRadii.get(before);
+  if (drawn) drawnRadii.set(after, drawn);
+}
+
 function pickOf(d: Disc): DialPick {
   const p = pickPool.take();
   p.id = d.id;
@@ -204,7 +216,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   const P = tokens.paint;
   const inks = tokens.inks;
   const contextMode = input.contextAlphas !== undefined;
-  const growth = zoomGrowth(input.zoomRatio, P);
+  const growth = drawnGrowth(model, layout, P, input.zoomRatio, input.scale);
   const origin = input.toScreen(0, 0);
   F.input = input; F.model = model; F.layout = layout; F.tokens = tokens; F.P = P;
   F.motion = motion; F.attention = attention;
@@ -222,9 +234,10 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   F.drawn = drawn.marks; F.frame = drawn.frame; F.now = input.now; F.reducedMotion = input.reducedMotion; F.lagging = false;
   grownIds.clear();
   const step = zoomStep(input.scale, P.zoomStepsPerOctave);
-  const stepGrowth = zoomGrowth((input.zoomRatio * stepScale(step, P.zoomStepsPerOctave)) / input.scale, P);
+  const stepGrowth = drawnGrowth(model, layout, P, (input.zoomRatio * stepScale(step, P.zoomStepsPerOctave)) / input.scale, stepScale(step, P.zoomStepsPerOctave));
   stepGrowthNow[0] = stepGrowth;
   stepGrowthNow[1] = stepScale(step, P.zoomStepsPerOctave);
+  restFloor = input.scale / input.zoomRatio;
   const focusness = motion.share(MOTION_SHARE.focus, attention.lit ? 1 : 0);
   const evidence = input.evidence ? dialEvidenceView(model, input.evidence) : null;
   const measured = evidence?.measured === true;
@@ -235,11 +248,11 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   F.focusness = focusness;
   F.evidence = measured ? evidence : null;
   const selected = contextMode ? null : input.focusedNodeId;
-  F.selectedId = selected !== null && selected !== model.projectId && !model.domainById.has(selected) ? selected : null;
+  F.selectedId = selected !== null && !isProject(model, selected) && !model.domainById.has(selected) ? selected : null;
   F.opened.length = 0;
   F.starCount = 0;
   const left = motion.previous.focusId;
-  F.leavingId = !motion.settled && motion.previous.selected && left !== null && left !== F.selectedId && left !== model.projectId && !model.domainById.has(left) ? left : null;
+  F.leavingId = !motion.settled && motion.previous.selected && left !== null && left !== F.selectedId && !isProject(model, left) && !model.domainById.has(left) ? left : null;
   // The selection never stands in its own star, so its radius asks for the selected radius alone; its fan rings what it draws.
   if (F.selectedId !== null) {
     const owner = model.capabilityOf.get(F.selectedId);
@@ -271,6 +284,8 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   restartExitTags();
   plan.selection = null;
   clearAgentPlan();
+  clearArrivalPlan();
+  F.arrival = contextMode ? null : input.arrival?.showing() ?? null;
   const agent = contextMode ? null : input.agent;
   const alphas = cacheFor(alphaCache, layout);
   if (alphas.size === 0) for (const id of model.domainOf.keys()) alphas.set(id, 0);
@@ -298,17 +313,29 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     if (!lensHidden(c.domainId) && alpha > 0.002 && x + r > 0 && y + r > 0 && x - r < F.W && y - r < F.H) L.lights.add(light(x, y, r, hueOf(c.domainId), alpha));
   }
 
-  const project = model.projectId !== null && layout.positions.has(model.projectId) ? model.projectId : null;
-  const projectAt = project ? screenOf(project) : null;
-  if (project && projectAt) {
-    alphas.set(project, 1);
-    loadMarkInk(project);
+  for (let pIndex = 0; pIndex < model.projects.length; pIndex += 1) {
+    const { id } = model.projects[pIndex]!;
+    if (!layout.positions.has(id)) continue;
+    alphas.set(id, 1);
+    loadMarkInk(id);
     // The project rests in the neutral ink like every mark, so the selection's ink is never read at rest.
-    L.project.add(disc(project, projectAt, radiusAt(project, growth), hueOf(project), scratch[0]!, project === attention.focusId, titleState(project)));
+    L.project.add(disc(id, screenOf(id), radiusAt(id, growth), hueOf(id), scratch[0]!, id === attention.focusId, titleState(id)));
   }
-
-  if (project) loadMarkInk(project);
-  const projectInk = project ? scratch[0]! : 0;
+  // One project's lines to its domains come with its own focus; of several, they rest unless one leads.
+  const alone = model.projects.length === 1 && layout.positions.has(model.projects[0]!.id) ? model.projects[0]!.id : null;
+  if (alone) loadMarkInk(alone);
+  const projectInk = alone ? scratch[0]! : 0;
+  const projectAt = alone ? screenOf(alone) : null;
+  if (model.projects.length > 1) {
+    for (let pIndex = 0; pIndex < model.projects.length; pIndex += 1) {
+      const { id, domainIds, listedIds } = model.projects[pIndex]!;
+      if (!layout.positions.has(id)) continue;
+      loadGlowShare(id);
+      const share = model.firstLeads ? scratch[0]! : 1;
+      for (let i = 0; i < domainIds.length; i += 1) planMembership(id, domainIds[i]!, true, share);
+      for (let i = 0; i < listedIds.length; i += 1) planMembership(id, listedIds[i]!, false, 1);
+    }
+  }
   for (let cIndex = 0; cIndex < layout.clusters.length; cIndex += 1) planCluster(layout.clusters[cIndex]!, projectAt, projectInk);
   for (let idIndex = 0; idIndex < layout.orphanIds.length; idIndex += 1) {
     const id = layout.orphanIds[idIndex]!;
@@ -331,12 +358,19 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   const restAlpha = (1 - focusness) * presence * (input.lensDim ?? 1);
   drawnFlowKeys.restart();
   const fontFamily = labelFontFamily();
-  F.hub = hubBlockNow(model, measureText, fontFamily);
+  // The Flat camera's zoom-out floor is its overview entry, where the zoom ratio is 1; a camera below
+  // it (the floor rose past it) only climbs, so names need hold no lower than where it stands. Read
+  // back from the zoom it carries noise, so it is rounded down to 1/4096 octave: names cached per floor keep it.
+  const zoomFloorScale = input.zoomRatio > 0 ? 2 ** (Math.floor(Math.log2(input.scale / Math.max(1, input.zoomRatio)) * FLOOR_STEPS_PER_OCTAVE) / FLOOR_STEPS_PER_OCTAVE) : 0;
+  const projects = hubBlocksNow(model, input.labels, measureText, fontFamily, zoomFloorScale);
+  F.hubs = projects.blocks;
+  F.bows = projects.bows;
+  F.bows.see(F.hubs, P.lineBow, zoomFloorScale > 0 ? Math.min(1, zoomFloorScale / input.scale) : 1);
   if (!contextMode && restAlpha > DRAWN_INK) {
     const rest = restArcs(model, P.restBudget);
     for (let arcIndex = 0; arcIndex < rest.length; arcIndex += 1) {
       const arc = rest[arcIndex]!;
-      const mark = restLine(arc, restAlpha * Math.min(inkOf(arc.from), inkOf(arc.to)));
+      const mark = restLine(arc, restAlpha * restingFlowShare(arc) * Math.min(inkOf(arc.from), inkOf(arc.to)));
       if (!mark) continue;
       L.arcs.add(mark);
       F.lineKinds |= FLAT_LINE_BITS.rest;
@@ -360,16 +394,12 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     if (at) plan.selection = ring(selectionRing, at.x, at.y, discRadius(F.leavingId) + P.selectedRingGapPx, 1 - mix, inks.project);
   }
 
-  // The Flat camera's zoom-out floor is its overview entry, where the zoom ratio is 1; a camera below
-  // it (the floor rose past it) only climbs, so names need hold no lower than where it stands. Read
-  // back from the zoom it carries noise, so it is rounded down to 1/4096 octave: names cached per floor keep it.
-  const zoomFloorScale = input.zoomRatio > 0 ? 2 ** (Math.floor(Math.log2(input.scale / Math.max(1, input.zoomRatio)) * FLOOR_STEPS_PER_OCTAVE) / FLOOR_STEPS_PER_OCTAVE) : 0;
   const admitUnder = (a: GraphAttention) => admittedNames({
     model, layout, tokens: P, labels: input.labels, measureText, fontFamily, scale: input.scale, growth: stepGrowth,
     elementLabel: input.elementLabel, staleByDomain: measured ? evidence!.staleByDomain : null,
     lit: contextMode ? null : a.lit, focusId: a.focusId, attentionKey: contextMode ? `context|${a.key}` : a.key, openStarId: F.starNow ? input.focusedNodeId : null,
     selected: a.selected, named: a.named, reach: a.reach, lines: contextMode ? NO_LINES : a.lines,
-    discRadius: stepRadius, elementSpacingPx, hubCaption: null, zoomFloorScale, tails: input.lensTails ?? null, asked: contextMode ? input.askedIds ?? null : null,
+    discRadius: stepRadius, sizesAt: restSizesAt, elementSpacingPx, hubCaption: null, zoomFloorScale, tails: input.lensTails ?? null, asked: contextMode ? input.askedIds ?? null : null,
   });
   collectGrownMarks();
   collectLeavingNames();
@@ -409,6 +439,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   L.glows.seal();
   // After the glows, which keep the concepts' own hues.
   if (agent) planAgentMarks(agent, input.now, input.mapTokens, inks.warning);
+  if (F.arrival) planArrivals(F.arrival, input.mapTokens);
 
   // A dimmed name gives way to an edge tag as to the toolbar; a name the selection lights keeps its place
   // while its concept stands on the free map.
@@ -492,7 +523,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   if (hub && hubText) {
     const font = hubCaptionFont(P.captionPx, fontFamily);
     const w = measureText(hubText, font);
-    const dy = hub.r + P.nameGapPx + P.captionPx / 2;
+    const dy = (F.hubs.length > 1 ? F.hubs[0]!.downPx : hub.r) + P.nameGapPx + P.captionPx / 2;
     const name = hubNames.take();
     name.id = hub.id; name.text = hubText; name.font = font;
     if (name.dy !== dy) name.dy = dy;
@@ -505,6 +536,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   L.names.seal();
   if (input.agent && !agent) hideAgentRings(input.agent, input.now);
   if (agent) tintAgentNames(plan.names, input.mapTokens);
+  if (F.arrival) tintArrivedNames(F.arrival, plan.names, input.mapTokens);
 
   if (plan.dots.length > 0) for (let elementIndex = 0; elementIndex < shownElements.size; elementIndex += 1) {
     const elementId = shownElements.items[elementIndex]!;
@@ -574,6 +606,14 @@ function stepRadius(id: string): number {
   const nearestOwn = room.nearestId === null ? 0 : radiusOf(room.nearestId, stepGrowthNow[0]!, stepGrowthNow[1]!);
   const fixedPx = star.domain ? graphDiscRadiusPx("domain", 0, F.P, stepGrowthNow[0]!) : star.fixedPx;
   return openRadiusPx(own, room, star.world ? stepGrowthNow[1]! : 1, fixedPx, F.P, nearestOwn);
+}
+
+/** The floor `restSizesAt` reads this frame's zoom ratios against, at module level for the reason above. */
+let restFloor = 0;
+
+function restSizesAt(scale: number): { growth: number; discRadius(id: string): number } {
+  const growth = drawnGrowth(F.model, F.layout, F.P, scale / restFloor, scale);
+  return { growth, discRadius: (id) => radiusOf(id, growth, scale) };
 }
 
 /** Air between a selected element's ring and its capability's disc, so the two read as two marks. */

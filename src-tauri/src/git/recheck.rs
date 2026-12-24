@@ -8,7 +8,7 @@
 
 use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -17,7 +17,7 @@ use self::turn::Turn;
 use super::changes::{PORCELAIN_STATUS, parse_porcelain};
 use super::classify::git_error_text;
 use super::code_sources::CodeSources;
-use super::document::withheld::{GuardedChange, SecretLines};
+use super::document::withheld::{GuardedChange, SecretLines, came_from_secret};
 use super::kept_dates::KeptDates;
 use super::own_commit::has_identity;
 use super::repo::{
@@ -302,6 +302,8 @@ struct CodeSince {
     head: String,
     /// `None` when Git could not say.
     changes: HashMap<String, Option<GuardedChange>>,
+    /// The commits whose change was asked for every secret in it, not for one path at a time.
+    followed: HashSet<String>,
     /// The lines of the secret files, `None` when they cannot be read.
     secrets: HashMap<String, Option<SecretLines>>,
 }
@@ -315,42 +317,65 @@ impl CodeSince {
                 .unwrap_or_else(|| "HEAD".into()),
             root,
             changes: HashMap::new(),
+            followed: HashSet::new(),
             secrets: HashMap::new(),
         }
     }
 
     /// Whether the diff of the cited path would print a file that is secret by name or holds what
-    /// one held, or that cannot be told.
+    /// one held, or that cannot be told. The secret files' lines are read meanwhile: most diffs are
+    /// shown, and then need them.
     fn may_hold_secret(&mut self, commit: &str, name: &str) -> bool {
-        let (root, head) = (&self.root, &self.head);
-        let change = self.changes.entry(commit.to_string()).or_insert_with(|| {
-            let range = format!("{commit}..{head}");
-            GuardedChange::between(root, commit, head, &range).ok()
-        });
         let Ok(path) = normalize_relative_path(name) else {
             return true;
         };
         // Git reads `./keys/` as `keys`; its own names have forward slashes on Windows too.
         let path = path.to_string_lossy().replace('\\', "/");
-        // Another Unicode spelling of a name the change holds is that file to Git on macOS.
-        let is_as_spelled = |change: &GuardedChange| path.is_ascii() || change.reaches(&path);
-        change
-            .as_ref()
-            .is_none_or(|change| change.would_print(&path) || !is_as_spelled(change))
+        let Self {
+            root,
+            head,
+            changes,
+            followed,
+            secrets,
+        } = self;
+        let root = &*root;
+        std::thread::scope(|scope| {
+            let lines = secrets.entry(commit.to_string());
+            let all_here = scope.spawn(|| {
+                let lines = lines.or_insert_with(|| SecretLines::between(root, commit, head).ok());
+                lines.as_ref().is_some_and(|lines| lines.are_all_here)
+            });
+            let change = changes
+                .entry(commit.to_string())
+                .or_insert_with(|| GuardedChange::of_ends(root, commit, head).ok());
+            // Another Unicode spelling of a name the change holds is that file to Git on macOS.
+            let is_as_spelled = |change: &GuardedChange| path.is_ascii() || change.reaches(&path);
+            let Some(change) = change
+                .as_mut()
+                .filter(|change| !change.would_print(&path) && is_as_spelled(change))
+            else {
+                return true;
+            };
+            if followed.contains(commit) {
+                return false;
+            }
+            let range = format!("{commit}..{head}");
+            let origin = came_from_secret(root, &range, &path);
+            let all_here = all_here.join().unwrap_or_default();
+            // Read from the file, a text that is missing elsewhere would go unsaid.
+            origin.filter(|_| all_here).unwrap_or_else(|| {
+                change.follow_secrets(root, &range);
+                followed.insert(commit.to_string());
+                change.would_print(&path)
+            })
+        })
     }
 
     /// Whether the diff holds a line of a secret-named file, moved or copied in whatever way, or
     /// that cannot be told.
-    fn holds_secret_line(&mut self, commit: &str, diff: &str) -> bool {
-        if diff.is_empty() {
-            return false;
-        }
-        let (root, head) = (&self.root, &self.head);
-        self.secrets
-            .entry(commit.to_string())
-            .or_insert_with(|| SecretLines::between(root, commit, head).ok())
-            .as_ref()
-            .is_none_or(|lines| lines.are_in(diff))
+    fn holds_secret_line(&self, commit: &str, diff: &str) -> bool {
+        let lines = self.secrets.get(commit).and_then(Option::as_ref);
+        !diff.is_empty() && lines.is_none_or(|lines| lines.are_in(diff))
     }
 }
 

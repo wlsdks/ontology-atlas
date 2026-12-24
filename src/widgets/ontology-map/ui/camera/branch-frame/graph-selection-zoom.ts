@@ -1,6 +1,6 @@
 import type { Box, DialLabels, DialModel } from "../../../dial/dial-shapes";
 import type { GraphAttention } from "../../../flat-graph/attention";
-import { elementDotRadiusPx, graphDiscRadiusPx, zoomGrowth } from "../../../flat-graph/marks";
+import { elementDotRadiusPx, graphDiscRadiusPx, drawnGrowth } from "../../../flat-graph/marks";
 import { admitNamesAt, selectedDiscRadius } from "../../../flat-graph/names";
 import { type NameAdmission } from "../../../flat-graph/names/placed-name";
 import { stepScale, zoomStep } from "../../../flat-graph/names/zoom-step";
@@ -71,7 +71,7 @@ function zoomReading(input: GraphSelectionZoomInput): ZoomReading {
     const a = at(focus);
     const b = at(domainId);
     if (!a || !b) return true;
-    const growth = zoomGrowth(scale / input.entryScale, paint);
+    const growth = drawnGrowth(model, layout, paint, scale / input.entryScale, scale);
     const ring = selectedDiscRadius(radiusOf(model, paint, focus, growth), paint, growth) + paint.selectedRingGapPx;
     return Math.hypot(a.x - b.x, a.y - b.y) * scale - ring - radiusOf(model, paint, domainId, growth) >= paint.selectedDiscGapPx;
   };
@@ -81,7 +81,7 @@ function zoomReading(input: GraphSelectionZoomInput): ZoomReading {
     let admission = admissions.get(step);
     if (admission) return admission;
     const stepAt = stepScale(step, paint.zoomStepsPerOctave);
-    const stepGrowth = zoomGrowth(stepAt / input.entryScale, paint);
+    const stepGrowth = drawnGrowth(model, layout, paint, stepAt / input.entryScale, stepAt);
     const discRadius = (id: string) => (isElement(model, id) ? elementDotRadiusPx(paint, stepGrowth, input.medianElementPitch, stepAt) : radiusOf(model, paint, id, stepGrowth));
     admission = admitNamesAt({
       model, layout, tokens: paint, labels: input.labels, measureText: input.measureText, fontFamily: input.fontFamily, scale, growth: stepGrowth,
@@ -95,7 +95,7 @@ function zoomReading(input: GraphSelectionZoomInput): ZoomReading {
     return admission;
   };
   const discAt = (id: string, scale: number) => {
-    const growth = zoomGrowth(scale / input.entryScale, paint);
+    const growth = drawnGrowth(model, layout, paint, scale / input.entryScale, scale);
     const own = radiusOf(model, paint, id, growth);
     return id === focus && !model.domainById.has(id) ? selectedDiscRadius(own, paint, growth) : own;
   };

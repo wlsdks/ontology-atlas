@@ -28,5 +28,11 @@
   "reachNeeds": "Depends on {count, number}",
   "reachNeededBy": "Used by {count, number}",
   "reachNone": "No dependency with another domain",
-  "keyDomainLines": "Depends on · wider means more"
+  "keyDomainLines": "Depends on · wider means more",
+  "keyProject": "Project",
+  "keyDomain": "Domain",
+  "keyProjectLines": "Domain of a project",
+  "project": "Project",
+  "noDomains": "No domains yet",
+  "noProject": "In no project"
 }

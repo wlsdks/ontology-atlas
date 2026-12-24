@@ -313,11 +313,11 @@ pub(crate) fn follow_moved(
         };
         let change = change_of(history, &now, false, Some(&found.dated));
         if change.exists {
-            let moved = PathChange {
+            let followed = PathChange {
                 later_names,
                 ..change
             };
-            cited.insert(path, moved);
+            cited.insert(path, followed);
         }
     }
     Ok(())

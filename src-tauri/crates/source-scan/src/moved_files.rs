@@ -60,7 +60,7 @@ pub fn follow_moves(
             })
             .collect();
     }
-    dated(repository, from, arrived, max_commits)
+    dated(repository, from, &arrived, max_commits)
 }
 
 fn became_private(names: &[RepoPath], next: &RepoPath) -> bool {
@@ -126,7 +126,7 @@ fn removals(
 fn dated(
     repository: &Repository,
     from: &CommitId,
-    files: Vec<Names>,
+    files: &[Names],
     max_commits: usize,
 ) -> Result<HashMap<RepoPath, MovedFile>, GitReadError> {
     let mut found = HashMap::new();

@@ -267,6 +267,8 @@ fn titles(rows: Vec<(String, f64, f64, f64)>) -> HashMap<String, Title> {
 pub fn asked_of(input: GoldenAsked) -> Asked {
     let t = input.tokens;
     let model = DialModel {
+        grounds: Vec::new(),
+        first_leads: false,
         project_id: input.project_id,
         domains: input
             .domains
@@ -323,6 +325,10 @@ pub fn asked_of(input: GoldenAsked) -> Asked {
         relax_rounds: t.relax_rounds,
         title_drop_px: t.title_drop_px,
         title_half_px: t.title_half_px,
+        // The recorded inputs hold one project, which reads none of these.
+        project_channel_px: 96.0,
+        project_block_air_px: 56.0,
+        project_held_px: 64.0,
     };
     let frame = input.frame.map(|f| Frame {
         area_px: Some(AreaPx {
@@ -339,6 +345,7 @@ pub fn asked_of(input: GoldenAsked) -> Asked {
         seeds: points_of(p.seeds),
         compact_titles: p.compact_titles,
         fitted_at: p.fitted_at.map(FittedScales::from),
+        ..Pins::default()
     });
     Asked {
         model,
