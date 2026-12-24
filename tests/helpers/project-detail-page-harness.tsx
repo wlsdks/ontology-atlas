@@ -39,9 +39,6 @@ vi.mock("@/features/taxonomy", () => ({
   }),
 }));
 
-vi.mock("@/widgets/search-palette", () => ({
-  SearchPalette: () => null,
-}));
 // The real hook reaches the desktop bridge.
 vi.mock("@/views/project-detail/lib/use-project-agent", () => ({
   useProjectAgent: () => hoistedMocks.agent,

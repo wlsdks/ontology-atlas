@@ -135,7 +135,7 @@ describe('the discovery rule is the same in both walks', () => {
     expect(rustList('DISCOVERY_VAULT_OWNED_DIRS').sort()).toEqual(
       [...DISCOVERY_VAULT_OWNED_DIRS].sort(),
     );
-    expect(walkSource).toMatch(/root\.open_folder\s*\|\| !\(offered_only_from_open_folder\(&name\) \|\| is_a_programs_data\(&relative\)\)/);
+    expect(walkSource).toMatch(/root\.open_folder\s*\|\| !\(offered_only_from_open_folder\(&name\)\s*\|\| is_a_programs_data\(&relative, in_a_package\)\)/);
   });
 
   it("never offers the open folder's own organization documents, wiki pages or sources", () => {

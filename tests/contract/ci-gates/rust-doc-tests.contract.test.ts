@@ -15,7 +15,7 @@ import { DOC_TEST_ENV, DOC_TESTED, docTestCommand } from "../../../scripts/lib/c
  * then look tested and never be compiled, so a doc code block names what it holds (```text). To
  * have doc-tests, remove `doctest = false` from that crate, list it in DOC_TESTED
  * (`scripts/lib/check-rules/rust-doc-tests.mjs`) and add a step that runs its `docTestCommand` to the
- * job of `windows-beta-check.yml` that is planned when that crate changes.
+ * job of `windows-beta-check.yml` that tests that crate.
  */
 const WORKSPACE = path.join(process.cwd(), "src-tauri");
 
@@ -92,21 +92,20 @@ const libraries = [WORKSPACE, ...workspaceMembers(manifestOf(WORKSPACE)).map((me
 
 type WorkflowStep = { if?: string; env?: Record<string, string>; run?: string };
 
-type WorkflowJob = { env?: Record<string, string>; steps?: WorkflowStep[] };
+type WorkflowJob = { if?: string; steps?: WorkflowStep[] };
 
-/** Which of the planner's crate sets, and so which job, a change to each crate starts. */
-const sets = Object.entries(rustTestCrates(WORKSPACE) as Record<string, string[]>);
-const setOf = (crate: string) => sets.find(([, crates]) => crates.includes(crate))?.[0];
-const plannedFor = (crate: string) => `\${{ needs.plan.outputs.${setOf(crate)} }}`;
+/** The plan output that starts the job testing each crate: portable ones on a change, the rest in the whole run. */
+const portable = new Set((rustTestCrates(WORKSPACE) as Record<string, string[]>).portable);
+const startedBy = (crate: string) => `needs.plan.outputs.${portable.has(crate) ? "portable" : "whole"} == 'true'`;
 
-/** The libraries of DOC_TESTED that no step of `workflow` runs, with their environment, whenever they change. */
+/** The libraries of DOC_TESTED that no step of `workflow` runs, with their environment, in the job that tests them. */
 function withoutAStep(workflow: string): string[] {
   const { jobs } = parse(workflow) as { jobs: Record<string, WorkflowJob> };
   const runs = (crate: string) =>
-    Object.values(jobs).filter((job) => job.env?.PLANNED === plannedFor(crate)).flatMap((job) => job.steps ?? []).some(
+    Object.values(jobs).filter((job) => job.if?.includes(startedBy(crate))).flatMap((job) => job.steps ?? []).some(
       (step) =>
         step.run?.trim() === docTestCommand(crate) &&
-        step.if === "env.PLANNED == 'true'" &&
+        step.if === undefined &&
         Object.entries(DOC_TEST_ENV).every(([name, value]) => String(step.env?.[name]) === value),
     );
   return Object.keys(DOC_TESTED).filter((crate) => !runs(crate));
@@ -116,7 +115,7 @@ describe("Rust doc-tests", () => {
   it("run in CI for every library in DOC_TESTED", () => {
     expect(Object.keys(DOC_TESTED).length).toBeGreaterThan(0);
     const workflow = readFileSync(path.join(process.cwd(), ".github/workflows/windows-beta-check.yml"), "utf8");
-    expect(withoutAStep(workflow), "add a step that runs `docTestCommand` with DOC_TEST_ENV to the job whose `PLANNED` is the crate's set").toEqual([]);
+    expect(withoutAStep(workflow), "add a step that runs `docTestCommand` with DOC_TEST_ENV to the job that tests the crate").toEqual([]);
   });
 
   it.each([
@@ -124,16 +123,16 @@ describe("Rust doc-tests", () => {
     ["a step without the environment", (step: WorkflowStep) => ({ ...step, env: {} })],
     ["a step that is switched off", (step: WorkflowStep) => ({ ...step, if: "false" })],
   ])("counts %s as not running", (_, change) => {
-    const steps = Object.keys(DOC_TESTED).map((crate): WorkflowStep => ({ if: "env.PLANNED == 'true'", env: DOC_TEST_ENV, run: docTestCommand(crate) }));
+    const steps = Object.keys(DOC_TESTED).map((crate): WorkflowStep => ({ env: DOC_TEST_ENV, run: docTestCommand(crate) }));
     const workflow = (written: WorkflowStep[]) =>
-      JSON.stringify({ jobs: Object.fromEntries(Object.keys(DOC_TESTED).map((crate, index) => [crate, { env: { PLANNED: plannedFor(crate) }, steps: [written[index]] }])) });
+      JSON.stringify({ jobs: Object.fromEntries(Object.keys(DOC_TESTED).map((crate, index) => [crate, { if: startedBy(crate), steps: [written[index]] }])) });
     expect(withoutAStep(workflow(steps))).toEqual([]);
     expect(withoutAStep(workflow(steps.map<WorkflowStep>(change)))).toEqual(Object.keys(DOC_TESTED));
   });
 
-  it("counts a step in a job that a change to its crate does not start as not running", () => {
-    const step = (crate: string): WorkflowStep => ({ if: "env.PLANNED == 'true'", env: DOC_TEST_ENV, run: docTestCommand(crate) });
-    const elsewhere = { env: { PLANNED: "${{ needs.plan.outputs.windowsLint }}" }, steps: Object.keys(DOC_TESTED).map(step) };
+  it("counts a step in a job that does not test its crate as not running", () => {
+    const step = (crate: string): WorkflowStep => ({ env: DOC_TEST_ENV, run: docTestCommand(crate) });
+    const elsewhere = { if: "needs.plan.outputs.other == 'true'", steps: Object.keys(DOC_TESTED).map(step) };
     expect(withoutAStep(JSON.stringify({ jobs: { elsewhere } }))).toEqual(Object.keys(DOC_TESTED));
   });
 

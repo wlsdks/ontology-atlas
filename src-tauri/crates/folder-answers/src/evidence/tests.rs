@@ -25,6 +25,7 @@ fn dated(at: Option<&str>) -> PathChange {
         is_dir: false,
         last_changed_at: at.map(ToString::to_string),
         last_commit: at.map(|_| COMMIT.to_string()),
+        later_names: Vec::new(),
     }
 }
 
@@ -70,7 +71,7 @@ fn git(rows: &EvidenceRows, cited: &[(&str, PathChange)]) -> GitFacts {
 const CITING: [(&str, &str); 7] = [
     (
         "capabilities/both.md",
-        "---\nkind: capability\ntitle: Both\npath: src/moved.ts\nelements: [elements/late, elements/gone]\n---\n",
+        "---\nkind: capability\ntitle: Both\npath: src/moved.ts\nelements: [src/late.ts, src/gone.ts]\n---\n",
     ),
     (
         "capabilities/folder.md",
@@ -306,7 +307,7 @@ fn concepts_by_path(
 ) -> Vec<Vec<String>> {
     let rows = rows(files);
     let paths: Vec<String> = paths.iter().map(ToString::to_string).collect();
-    let EvidenceReply::CitedBy { capabilities } = cited_by(&rows, &paths, project) else {
+    let EvidenceReply::CitedBy { capabilities } = cited_by(&rows, &[], &paths, project) else {
         panic!("capabilities");
     };
     capabilities
@@ -992,7 +993,7 @@ fn a_file_is_cited_by_every_concept_of_any_kind_whose_path_it_is() {
         "src/pay/kit/a.ts",
     ]
     .map(String::from);
-    let reply = FileConcepts::of(&rows(&files), &around()).citing(&folders, &paths);
+    let reply = FileConcepts::of(&rows(&files), &around()).citing(&folders, &[], &paths);
     let EvidenceReply::ConceptsCiting { mut concepts } = reply else {
         panic!("concepts");
     };
@@ -1003,4 +1004,135 @@ fn a_file_is_cited_by_every_concept_of_any_kind_whose_path_it_is() {
     assert_eq!(concepts[0], ["capability:pay", "element:kit"]);
     assert_eq!(concepts[1], ["domain:pay"], "the folder over it");
     assert_eq!(concepts[2..], [uncited, uncited, uncited]);
+}
+
+#[test]
+fn a_change_of_a_shared_element_calls_on_the_element_and_not_on_each_concept_that_uses_it() {
+    let rows = rows(&[
+        (
+            "capabilities/pay.md",
+            "---\nkind: capability\ntitle: Pay\npath: src/pay.ts\nelements: [elements/store]\n---\n",
+        ),
+        (
+            "capabilities/refund.md",
+            "---\nkind: capability\ntitle: Refund\nelements: [elements/store]\n---\n",
+        ),
+        (
+            "elements/store.md",
+            "---\nkind: element\ntitle: Store\npath: src/store.ts\n---\n",
+        ),
+    ]);
+    let git = git(
+        &rows,
+        &[
+            ("src/pay.ts", dated(Some(OLDER))),
+            ("src/store.ts", dated(Some(NEWER))),
+        ],
+    );
+    let EvidenceReply::Measured {
+        current, changed, ..
+    } = CitingNotes::of_concepts(&rows, &around()).states(&git, &[HashSet::new()])
+    else {
+        panic!("a measured answer");
+    };
+    let current: Vec<&str> = current.into_iter().map(|at| slug_at(&rows, at)).collect();
+    let changed: Vec<&str> = changed
+        .iter()
+        .map(|changed| slug_at(&rows, changed.concept))
+        .collect();
+    assert_eq!(current, ["capabilities/pay"]);
+    assert_eq!(
+        changed,
+        ["capabilities/refund", "elements/store"],
+        "a concept that names no code of its own is still judged by its elements"
+    );
+}
+
+fn moved_to(now: &str, at: Option<&str>) -> PathChange {
+    PathChange {
+        later_names: vec![now.to_string()],
+        ..dated(at)
+    }
+}
+
+#[test]
+fn a_moved_file_is_told_by_its_name_now_with_the_one_the_note_has() {
+    let rows = rows(&[(
+        "capabilities/pay.md",
+        "---\nkind: capability\ntitle: Pay\npath: src/pay.ts\n---\n",
+    )]);
+    let git = git(
+        &rows,
+        &[("src/pay.ts", moved_to("lib/pay.ts", Some(NEWER)))],
+    );
+    let notes = CitingNotes::of_concepts(&rows, &around());
+    let EvidenceReply::Measured { changed, .. } = notes.states(&git, &[HashSet::new()]) else {
+        panic!("a measured answer");
+    };
+    let told = &changed[0];
+    assert_eq!(
+        (told.path.as_str(), told.cited_as.as_deref(), told.gone),
+        ("lib/pay.ts", Some("src/pay.ts"), false)
+    );
+    assert_eq!(told.commit.as_deref(), Some(COMMIT));
+
+    let only_moved = HashSet::from([(COMMIT.to_string(), "src/pay.ts".to_string())]);
+    let EvidenceReply::Measured {
+        current, changed, ..
+    } = notes.states(&git, &[only_moved])
+    else {
+        panic!("a measured answer");
+    };
+    assert_eq!((current.len(), changed.len()), (1, 0));
+}
+
+#[test]
+fn a_moved_file_is_cited_by_the_concept_that_has_its_earlier_name() {
+    let files = [
+        (
+            "domains/lib.md",
+            "---\nkind: domain\ntitle: Library\npath: lib\n---\n",
+        ),
+        (
+            "capabilities/pay.md",
+            "---\nkind: capability\ntitle: Pay\npath: src/pay.ts\n---\n",
+        ),
+    ];
+    let mut folders = CodeFolders::default();
+    folders.add("/work/shop", AROUND);
+    let moved = code(
+        "/work/shop",
+        false,
+        &[("src/pay.ts", moved_to("lib/pay.ts", Some(NEWER)))],
+    );
+    let paths = ["/work/shop/lib/pay.ts", "/work/shop/lib/cart.ts"].map(String::from);
+    let reply = FileConcepts::of(&rows(&files), &around()).citing(&folders, &[moved], &paths);
+    assert_eq!(
+        reply,
+        EvidenceReply::ConceptsCiting {
+            concepts: vec![
+                vec!["capability:pay".to_string()],
+                vec!["domain:lib".to_string()]
+            ]
+        },
+        "its own concept, not the folder it moved into"
+    );
+}
+
+#[test]
+fn a_past_commit_belongs_to_the_capability_whose_file_it_changed_under_any_name() {
+    let rows = rows(&[(
+        "capabilities/pay.md",
+        "---\nkind: capability\ntitle: Pay\npath: ./src/pay.ts\n---\n",
+    )]);
+    let moved = PathChange {
+        later_names: vec!["lib/pay.ts".to_string(), "core/pay.ts".to_string()],
+        ..dated(Some(NEWER))
+    };
+    let git = git(&rows, &[("./src/pay.ts", moved)]);
+    let paths = ["src/pay.ts", "lib/pay.ts", "core/pay.ts", "lib/other.ts"].map(String::from);
+    let EvidenceReply::CitedBy { capabilities } = cited_by(&rows, &git.code, &paths, None) else {
+        panic!("capabilities");
+    };
+    assert_eq!(capabilities, [vec![0], vec![0], vec![0], vec![]]);
 }
