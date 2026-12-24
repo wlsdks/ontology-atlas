@@ -227,6 +227,78 @@ describe("a project that comes, goes or changes beside the others", () => {
     expect(movedIn(listed.layout, after.layout), "a listed domain stays").toEqual([]);
   });
 
+  /** Domains of `sizes` written one a save beside `beside`, in no project yet, and the map after the last. */
+  const writtenFirst = (beside: Record<string, number[]>, count: number) => {
+    const names = [...Array(count).keys()].map((k) => `new${k}`);
+    const nodes: MapConcept[] = [];
+    const edges: MapRelation[] = [];
+    const first = open(folderOf(beside));
+    let at = first;
+    for (const name of names) {
+      nodes.push({ id: name, label: name, kind: "domain" });
+      for (let c = 0; c < 3; c += 1) {
+        nodes.push({ id: `${name}-c${c}`, label: `c${c}`, kind: "capability" });
+        edges.push({ source: name, target: `${name}-c${c}`, relationType: "contains" });
+      }
+      at = save(folderOf(beside, { nodes: [...nodes], edges: [...edges] }));
+    }
+    const listIn = (projects: Record<string, string[]>) => save(folderOf(beside, {
+      nodes: [...nodes, ...Object.keys(projects).filter((id) => !(id in beside)).map((id) => ({ id, label: id, kind: "project" as const }))],
+      edges: [...edges, ...Object.entries(projects).flatMap(([source, own]) => own.map((target) => ({ source, target, relationType: "contains" as const })))],
+    }));
+    return { names, at, listIn };
+  };
+  const middleOf = (layout: FittedLayout, ids: string[]) => {
+    const all = ids.map((id) => layout.positions.get(id)!);
+    return { x: all.reduce((sum, { x }) => sum + x, 0) / all.length, y: all.reduce((sum, { y }) => sum + y, 0) / all.length };
+  };
+  const reachOf = (layout: FittedLayout, ids: string[]) => Math.max(...ids.map((id) => apart(layout.positions.get(id)!, middleOf(layout, ids))));
+  const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  it("moves nothing when a project's file is written after its domains, alone or beside other projects", () => {
+    // Alone, the only project of the folder.
+    const alone = writtenFirst({}, 8);
+    expect(movedIn(alone.at.layout, alone.listIn({ shop: alone.names }).layout), "the only project").toEqual([]);
+    // Beside one project, whose own they were until the new one listed them, and beside two.
+    for (const others of [{ ops: [4, 3, 3] }, { ops: [4, 3, 3], lab: [3, 3, 2] }]) {
+      const { names, at, listIn } = writtenFirst(others, 6);
+      const now = listIn({ shop: names });
+      expect(movedIn(at.layout, now.layout), Object.keys(others).join()).toEqual([]);
+      expect(apart(now.layout.positions.get("shop")!, middleOf(now.layout, names)), "its mark stands among them").toBeLessThan(reachOf(now.layout, names));
+    }
+  });
+
+  it("moves only the domains of the project already there when one save lists some in it and some in a new one", () => {
+    const { names, at, listIn } = writtenFirst({ ops: [4, 3, 3], lab: [3, 3, 2] }, 6);
+    const old = names.slice(4);
+    const now = listIn({ ops: old, shop: names.slice(0, 4) });
+    const moved = movedIn(at.layout, now.layout);
+    expect(moved.filter((id) => !old.some((name) => id.startsWith(name)))).toEqual([]);
+    const ops = now.layout.positions.get("ops")!;
+    for (const name of old) expect(apart(now.layout.positions.get(name)!, ops), name).toBeLessThan(apart(at.layout.positions.get(name)!, ops));
+  });
+
+  it("moves nothing when a new project lists the domains written before it a few at a time", () => {
+    const { names, at, listIn } = writtenFirst({ ops: [4, 3, 3], lab: [3, 3, 2] }, 6);
+    const some = listIn({ shop: names.slice(0, 2) });
+    expect(movedIn(at.layout, some.layout), "the first two").toEqual([]);
+    expect(movedIn(some.layout, listIn({ shop: names }).layout), "the rest").toEqual([]);
+  });
+
+  it("brings an empty project's mark to the domains written after it, and moves none of them", () => {
+    const { names, at, listIn } = writtenFirst({ ops: [4, 3, 3], shop: [] }, 6);
+    const now = listIn({ shop: names });
+    expect(movedIn(at.layout, now.layout)).toEqual(["shop"]);
+    expect(apart(now.layout.positions.get("shop")!, middleOf(now.layout, names))).toBeLessThan(reachOf(now.layout, names));
+  });
+
+  it("moves no domain when a project that leaves makes the last one hold them all", () => {
+    const nodes: MapConcept[] = [{ id: "gift", label: "gift", kind: "domain" }];
+    open(folderOf({ shop: [6, 5, 4], ops: [5, 5, 2] }));
+    const seen = save(folderOf({ shop: [6, 5, 4], ops: [5, 5, 2] }, { nodes }));
+    expect(movedIn(seen.layout, save(folderOf({ shop: [6, 5, 4] }, { nodes })).layout)).toEqual([]);
+  });
+
   it("keeps a domain the folder opened with in no project where it stands when a project lists it", () => {
     const sizes = { shop: [6, 5, 4], ops: [5, 5, 2] };
     const nodes: MapConcept[] = [{ id: "gift", label: "gift", kind: "domain" }];

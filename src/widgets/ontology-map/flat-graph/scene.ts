@@ -64,15 +64,21 @@ function placesOfTheGone(before: FlatGraphMemory | null, face: string, now: Read
 const projectOf = (model: DialModel, domainId: string): string | undefined =>
   model.projects.length > 1 ? model.projectOf.get(domainId) : model.projectId ?? undefined;
 
-/** Each project's remembered place. The first one that took over domains of a project now gone, as a new id does, stands where that one stood. O(projects + domains). */
+/**
+ * Each project's remembered place. The first one that took over domains of a project now gone, as a new
+ * id does, stands where that one stood. One that stood with no domain and now lists some written before
+ * its list has none: its mark goes to them, as a new project's does. O(projects + domains).
+ */
 function projectPlaces(model: DialModel, memory: FlatGraphMemory): Map<string, Point> {
   const places = new Map<string, Point>();
   const taken = new Set(model.projects.map(({ id }) => id));
+  const settled = new Set(memory.projectByDomain.values());
   for (const { id, domainIds } of model.projects) {
     const before = memory.positions.has(id) ? id : domainIds.map((d) => memory.projectByDomain.get(d)).find((was) => was !== undefined && !taken.has(was));
     const at = before === undefined ? undefined : memory.positions.get(before);
     if (!at) continue;
     taken.add(before!);
+    if (!settled.has(before!) && domainIds.some((d) => memory.awaitingProject.has(d))) continue;
     places.set(id, at);
   }
   return places;
@@ -99,9 +105,10 @@ export function holdMainProject(folder: string | null, model: DialModel): DialMo
  * Positions this session already showed. Every project, domain, member and element it still has keeps
  * its place, as do the concepts outside every domain, so a save moves nothing on the map and only
  * what is new looks for room; a concept that comes back is a seed at the place it last had, which the
- * layout takes while it is clear. A domain that came in no project, its file written before the
- * project's list, looks for room by its project as a new one does once a save lists it. `shownNames` are the names on the
- * map, which a new concept stays off. A domain in `settling` is a pin and a seed at once with its
+ * layout takes while it is clear. A domain that came in no project goes, once, to the project that
+ * lists it, if that one stood with its domains when the domain came; a project whose own file or first
+ * list is saved after its domains takes its place over them. `shownNames` are the names on the map,
+ * which a new concept stays off. A domain in `settling` is a pin and a seed at once with its
  * members left out, so the layout sets that star out again and moves it as little as it must. Names
  * measured in another face (the product font arriving after the folder settled) pin nothing, and
  * neither does another folder. Pins are not stored yet.
@@ -110,12 +117,16 @@ export function flatGraphPins(folder: string | null, model: DialModel, face: str
   const memory = remembered;
   if (memory === null || memory.face !== face || !isRemembered(folder)) return null;
   const positions = projectPlaces(model, memory);
+  const goesToIts = (domainId: string) => {
+    const project = model.projectOf.get(domainId);
+    return project !== undefined && positions.has(project) && memory.awaitingProject.get(domainId)?.has(project) === true;
+  };
   const seeds = new Map<string, Point>();
   for (const d of model.domains) {
     const was = memory.positions.get(d.id);
     const members = memory.itemsByDomain.get(d.id);
     if (!was || members === undefined) continue;
-    if (memory.awaitingProject.has(d.id) && projectOf(model, d.id) !== undefined) continue;
+    if (goesToIts(d.id)) continue;
     positions.set(d.id, was);
     if (settling.has(d.id)) {
       seeds.set(d.id, was);
@@ -156,6 +167,7 @@ export function settleFlatGraph(folder: string | null, model: DialModel, layout:
 function rememberFlatGraph(model: DialModel, layout: FlatGraphLayout, face: string): void {
   const positions = new Map([...layout.positions, ...layout.itemAt]);
   const before = remembered;
+  const stoodThen = new Set(before?.projectByDomain.values());
   const awaits = (id: string) => before !== null && projectOf(model, id) === undefined && (!before.positions.has(id) || before.awaitingProject.has(id));
   remembered = {
     face,
@@ -166,7 +178,7 @@ function rememberFlatGraph(model: DialModel, layout: FlatGraphLayout, face: stri
     orphans: new Set(layout.orphanIds),
     itemsByDomain: new Map(model.domains.map((d) => [d.id, new Map([...itemsOf(model, d.id)].map((id) => [id, new Set(fanOf(model, id, d.id))]))])),
     projectByDomain: new Map(model.domains.flatMap((d) => { const project = projectOf(model, d.id); return project === undefined ? [] : [[d.id, project] as const]; })),
-    awaitingProject: new Set(model.domains.map(({ id }) => id).filter(awaits)),
+    awaitingProject: new Map(model.domains.filter(({ id }) => awaits(id)).map(({ id }) => [id, before?.awaitingProject.get(id) ?? stoodThen] as const)),
     projects: new Set(model.projects.map(({ id }) => id)),
     mainProjectId: model.projectId,
     firstLeads: model.firstLeads,

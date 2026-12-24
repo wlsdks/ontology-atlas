@@ -491,9 +491,10 @@ window of another size too. A new concept takes a free place inside its own doma
 ground, or beside the concepts outside every domain, clear of the marks and, where
 there is room, of the names already drawn. Two things still move: a concept that changes
 domain goes to its new one, and one that loses its domain goes to those outside every
-domain. A domain whose file was saved before its project's list goes to its project once
-the list names it, however many saves come between. What moves travels from where it was last drawn, nothing else stirs,
-and the next change turns it from there; reduced motion places everything at once.
+domain. A domain written in no project under one that already had domains on the map goes to it once
+that project's list names it, however many saves come between. A project whose own file, or first
+list, comes after its domains moves none of them: its mark takes its place among them. What moves
+travels from where it was last drawn, nothing else stirs, and the next change turns it from there; reduced motion places everything at once.
 
 When a save leaves a domain with no free place, so that a new concept overlaps another or
 stands nearer another domain, that domain alone is laid out again once, gliding over `--motion-slow`. It waits until
