@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { beginUndoTurn, closeUndoGroup, endUndoTurn, isUndoReady, noteUndoToolStarted, subscribeToOpenUndoTurns, undoTurnOpenIn } from './undo-turns';
+import { beginUndoTurn, closeUndoGroup, endUndoTurn, isUndoReady, noteUndoToolSettled, noteUndoToolStarted, setAsideOthersChanges, subscribeToOpenUndoTurns, undoTurnOpenIn } from './undo-turns';
 
 const tauri = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn(() => true) }));
 vi.mock('@tauri-apps/api/core', () => tauri);
@@ -27,7 +27,7 @@ describe('undo turns', () => {
     tauri.invoke.mockResolvedValueOnce(undefined);
     await endUndoTurn('chat-a', '1');
     expect(isUndoReady('chat-a')).toBe(false);
-    expect(tauri.invoke).toHaveBeenLastCalledWith('agent_undo_end_turn', { rootPath: '/vault', conversationId: 'chat-a', turnId: '1', joinLatest: false });
+    expect(tauri.invoke).toHaveBeenLastCalledWith('agent_undo_end_turn', { rootPath: '/vault', conversationId: 'chat-a', turnId: '1', joinLatest: false, agentSinceMs: expect.any(Number), agentAtWork: false });
 
     tauri.invoke.mockRejectedValueOnce('turn-open-elsewhere');
     expect(await beginUndoTurn('/vault', 'chat-a')).toEqual({ ready: false, reason: 'turn-open-elsewhere' });
@@ -42,7 +42,7 @@ describe('undo turns', () => {
 
     closeUndoGroup('chat-c');
     await vi.waitFor(() => expect(tauri.invoke).toHaveBeenCalledTimes(2));
-    noteUndoToolStarted('chat-c');
+    noteUndoToolStarted('chat-c', 'edit', true);
     closeUndoGroup('chat-c');
     closeUndoGroup('chat-c');
     first.resolve(1);
@@ -51,6 +51,86 @@ describe('undo turns', () => {
     const closes = tauri.invoke.mock.calls.filter(([command]) => command === 'agent_undo_close_group');
     expect(closes.map(([, args]) => (args as { joinLatest: boolean }).joinLatest)).toEqual([false, true]);
     expect(tauri.invoke.mock.calls.at(-1)?.[0]).toBe('agent_undo_end_turn');
+  });
+
+  describe('when the agent could have written', () => {
+    /** The window of each scan in order, the turn's end last. */
+    const windows = () => tauri.invoke.mock.calls.slice(1).map(([, args]) => {
+      const { agentSinceMs, agentAtWork } = args as { agentSinceMs: number; agentAtWork: boolean };
+      return agentAtWork ? agentSinceMs : 'quiet';
+    });
+    async function begin(conversationId: string) {
+      vi.useFakeTimers({ now: 10_000, toFake: ['Date'] });
+      tauri.invoke.mockResolvedValueOnce(begun).mockResolvedValue(0);
+      await beginUndoTurn('/vault', conversationId);
+    }
+    afterEach(() => vi.useRealTimers());
+
+    it('sets others\' changes apart before a write, and counts the write from then', async () => {
+      await begin('w1');
+      noteUndoToolStarted('w1', 'edit', true);
+      vi.setSystemTime(50_000);
+      await setAsideOthersChanges('w1', 'edit');
+      noteUndoToolSettled('w1', 'edit', true);
+      closeUndoGroup('w1');
+      await endUndoTurn('w1', '1');
+      expect(windows()).toEqual(['quiet', 49_980, 'quiet']);
+    });
+
+    it('keeps the first write\'s own scan when the next write follows at once', async () => {
+      await begin('w2');
+      for (const [id, at] of [['one', 20_000], ['two', 30_000]] as const) {
+        vi.setSystemTime(at);
+        await setAsideOthersChanges('w2', id);
+        noteUndoToolSettled('w2', id, true);
+        closeUndoGroup('w2');
+      }
+      await endUndoTurn('w2', '1');
+      expect(windows()).toEqual(['quiet', 19_980, 'quiet', 29_980, 'quiet']);
+    });
+
+    it('keeps the start of a tool that ran during a scan, ended or still at work', async () => {
+      await begin('w3');
+      const scan = deferred();
+      tauri.invoke.mockReturnValueOnce(scan.promise);
+      closeUndoGroup('w3');
+      await vi.waitFor(() => expect(tauri.invoke).toHaveBeenCalledTimes(2));
+      vi.setSystemTime(10_000);
+      noteUndoToolStarted('w3', 'shell', true);
+      noteUndoToolSettled('w3', 'shell', true);
+      closeUndoGroup('w3');
+      vi.setSystemTime(20_000);
+      noteUndoToolStarted('w3', 'long', true);
+      const asking = setAsideOthersChanges('w3', 'edit');
+      scan.resolve(0);
+      await asking;
+      noteUndoToolSettled('w3', 'edit', true);
+      noteUndoToolSettled('w3', 'long', true);
+      await endUndoTurn('w3', '1');
+      expect(windows()).toEqual(['quiet', 8_000, 18_000]);
+    });
+
+    it('counts a tool from its first row when that row said it only reads', async () => {
+      await begin('w4');
+      noteUndoToolStarted('w4', 'tool', false);
+      vi.setSystemTime(20_000);
+      noteUndoToolSettled('w4', 'tool', true);
+      await endUndoTurn('w4', '1');
+      expect(windows()).toEqual([8_000]);
+    });
+
+    it('does not read a slow folder again before a write', async () => {
+      await begin('w5');
+      vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValueOnce(5_000);
+      closeUndoGroup('w5');
+      await vi.waitFor(() => expect(tauri.invoke).toHaveBeenCalledTimes(2));
+      await Promise.resolve();
+      vi.setSystemTime(10_000);
+      await setAsideOthersChanges('w5', 'edit');
+      expect(tauri.invoke).toHaveBeenCalledTimes(2);
+      await endUndoTurn('w5', '1');
+      expect(windows()).toEqual(['quiet', 8_000]);
+    });
   });
 
   it('says a folder has an open turn from the ask for its snapshot until its record closed, and tells both', async () => {

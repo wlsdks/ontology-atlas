@@ -120,7 +120,9 @@ fn a_rename_is_one_group_put_back_whole_or_refused_whole() {
         "uses [[capabilities/new]]\n",
     );
     assert_eq!(
-        store.close_group("conversation-a", &turn, false).unwrap(),
+        store
+            .close_group("conversation-a", &turn, false, AgentWindow::Unknown)
+            .unwrap(),
         3
     );
     // A second write of the same turn is a group of its own.
@@ -129,7 +131,9 @@ fn a_rename_is_one_group_put_back_whole_or_refused_whole() {
         "capabilities/other.md",
         "edited by the agent\n",
     );
-    store.end_turn("conversation-a", &turn, false).unwrap();
+    store
+        .end_turn("conversation-a", &turn, false, AgentWindow::Unknown)
+        .unwrap();
 
     let changes = store.changes("conversation-a").unwrap();
     assert_eq!(changes.groups.len(), 2);
@@ -200,7 +204,9 @@ fn a_folder_that_is_not_a_repository_is_undone_and_no_repository_appears() {
     let turn = store.begin_turn("plain", false).unwrap().turn_id;
     write(&fixture.vault, "notes/a.md", "agent\n");
     write(&fixture.vault, "notes/b.md", "created\n");
-    store.end_turn("plain", &turn, false).unwrap();
+    store
+        .end_turn("plain", &turn, false, AgentWindow::Unknown)
+        .unwrap();
 
     let outcome = store.undo("plain", None, &fixture.writer()).unwrap();
     assert_eq!(outcome.restored.len(), 1);
@@ -262,7 +268,9 @@ fn a_dirty_repository_shows_the_same_git_status_before_the_turn_and_after_its_un
     );
     write(&fixture.vault, "tracked.md", "the agent's edit\n");
     write(&fixture.vault, "agent.md", "new\n");
-    store.end_turn("dirty", &turn, false).unwrap();
+    store
+        .end_turn("dirty", &turn, false, AgentWindow::Unknown)
+        .unwrap();
     assert_ne!(status(), before.0);
 
     store.undo("dirty", None, &fixture.writer()).unwrap();
@@ -287,9 +295,13 @@ fn a_file_a_later_write_changed_again_is_held_back_by_that_write() {
     let store = fixture.store();
     let turn = store.begin_turn("twice", false).unwrap().turn_id;
     write(&fixture.vault, "a.md", "first\n");
-    store.close_group("twice", &turn, false).unwrap();
+    store
+        .close_group("twice", &turn, false, AgentWindow::Unknown)
+        .unwrap();
     write(&fixture.vault, "a.md", "second\n");
-    store.end_turn("twice", &turn, false).unwrap();
+    store
+        .end_turn("twice", &turn, false, AgentWindow::Unknown)
+        .unwrap();
     let reasons = || -> Vec<Option<HeldBack>> {
         let changes = store.changes("twice").unwrap();
         let files = changes.groups.iter().flat_map(|group| &group.files);
@@ -331,7 +343,9 @@ fn a_rename_of_letter_case_alone_is_refused_for_that_reason() {
         };
         fs::rename(fixture.vault.join(renamed.0), fixture.vault.join(renamed.1)).unwrap();
         write(&fixture.vault, "user.md", "uses Plan\n");
-        store.end_turn("case", &turn, false).unwrap();
+        store
+            .end_turn("case", &turn, false, AgentWindow::Unknown)
+            .unwrap();
 
         let outcome = store.undo("case", None, &fixture.writer()).unwrap();
         assert_eq!(
@@ -349,9 +363,13 @@ fn a_file_the_person_edited_after_the_turn_is_refused_and_keeps_their_bytes() {
     let store = fixture.store();
     let turn = store.begin_turn("later-edit", false).unwrap().turn_id;
     write(&fixture.vault, "a.md", "agent\n");
-    store.close_group("later-edit", &turn, false).unwrap();
+    store
+        .close_group("later-edit", &turn, false, AgentWindow::Unknown)
+        .unwrap();
     write(&fixture.vault, "b.md", "agent b\n");
-    store.end_turn("later-edit", &turn, false).unwrap();
+    store
+        .end_turn("later-edit", &turn, false, AgentWindow::Unknown)
+        .unwrap();
     write(&fixture.vault, "a.md", "the person's later edit\n");
 
     let listed = store.changes("later-edit").unwrap();
@@ -397,7 +415,9 @@ fn undo_puts_back_the_binding_files_and_never_the_audit_logs() {
     for log in logs {
         write(&fixture.vault, log, "{\"line\":1}\n{\"line\":2}\n");
     }
-    store.end_turn("audit", &turn, false).unwrap();
+    store
+        .end_turn("audit", &turn, false, AgentWindow::Unknown)
+        .unwrap();
 
     store.undo("audit", None, &fixture.writer()).unwrap();
     assert_eq!(fixture.read("a.md").unwrap(), "before\n");
@@ -447,7 +467,9 @@ fn a_vault_is_read_once_and_then_only_where_stamps_moved() {
     assert_eq!(cold.cost.files, NOTES);
     assert_eq!(cold.cost.read_files, NOTES);
     assert_eq!(cold.cost.stored_bytes, vault_bytes);
-    store.end_turn("many", &cold.turn_id, false).unwrap();
+    store
+        .end_turn("many", &cold.turn_id, false, AgentWindow::Unknown)
+        .unwrap();
 
     let warm = store.begin_turn("many", false).unwrap();
     assert_eq!(
@@ -455,8 +477,15 @@ fn a_vault_is_read_once_and_then_only_where_stamps_moved() {
         "a settled note with an unmoved stamp is not read again"
     );
     write(&fixture.vault, "folder-7/note-7.md", "the agent's edit\n");
-    assert_eq!(store.close_group("many", &warm.turn_id, false).unwrap(), 1);
-    store.end_turn("many", &warm.turn_id, false).unwrap();
+    assert_eq!(
+        store
+            .close_group("many", &warm.turn_id, false, AgentWindow::Unknown)
+            .unwrap(),
+        1
+    );
+    store
+        .end_turn("many", &warm.turn_id, false, AgentWindow::Unknown)
+        .unwrap();
 }
 
 /// A person's save while an agent turn is open is theirs: undoing the turn leaves it, and a file the
@@ -478,13 +507,160 @@ fn a_person_s_write_during_an_open_turn_is_never_undone() {
         .unwrap();
     write(&fixture.vault, "b.md", "b by the agent\n");
     write(&fixture.vault, "c.md", "c by the agent after the person\n");
-    store.end_turn("together", &turn, false).unwrap();
+    store
+        .end_turn("together", &turn, false, AgentWindow::Unknown)
+        .unwrap();
 
     let outcome = store.undo("together", None, &fixture.writer()).unwrap();
     assert_eq!(outcome.restored.len(), 1);
     assert_eq!(fixture.read("a.md").unwrap(), "a by the person\n");
     assert_eq!(fixture.read("b.md"), None);
     assert_eq!(fixture.read("c.md").unwrap(), "c by the person\n");
+}
+
+fn clock_ms() -> i64 {
+    let since = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap();
+    i64::try_from(since.as_millis()).unwrap()
+}
+
+/// The window of a reading that begins now, with no tool at work: later than every write before it.
+fn quiet() -> AgentWindow {
+    std::thread::sleep(Duration::from_millis(5));
+    AgentWindow::QuietUntil(clock_ms())
+}
+
+fn others_of(store: &UndoStore, conversation: &str) -> Vec<String> {
+    let changes = store.changes(conversation).unwrap();
+    changes
+        .changed_by_others
+        .into_iter()
+        .flat_map(|changed| changed.files)
+        .collect()
+}
+
+/// Another editor's save between two of the agent's writes: the undo keeps those words, also in a
+/// file the agent wrote before and after, and the record names the file.
+#[test]
+fn another_editor_s_save_between_the_agent_s_writes_survives_the_undo() {
+    let fixture = Fixture::new(&[("a.md", "a before\n"), ("mine.md", "mine before\n")]);
+    let store = fixture.store();
+    let turn = store.begin_turn("editor", false).unwrap().turn_id;
+    write(&fixture.vault, "a.md", "a by the person\n");
+    write(&fixture.vault, "mine.md", "mine by the person\n");
+    let closed = store.close_group("editor", &turn, false, quiet());
+    assert_eq!(closed.unwrap(), 0);
+    let began = clock_ms();
+    write(&fixture.vault, "a.md", "a by the agent\n");
+    store
+        .end_turn("editor", &turn, false, AgentWindow::Since(began))
+        .unwrap();
+    assert_eq!(others_of(&store, "editor"), ["a.md", "mine.md"]);
+
+    store.undo("editor", None, &fixture.writer()).unwrap();
+    assert_eq!(fixture.read("a.md").unwrap(), "a by the person\n");
+    assert_eq!(fixture.read("mine.md").unwrap(), "mine by the person\n");
+}
+
+/// One scan finds both: the disk's own time of change tells the earlier save from the agent's.
+#[test]
+fn a_file_changed_before_the_agent_s_tool_began_is_not_the_agent_s() {
+    let fixture = Fixture::new(&[("a.md", "a before\n"), ("mine.md", "mine before\n")]);
+    let store = fixture.store();
+    let turn = store.begin_turn("clock", false).unwrap().turn_id;
+    write(&fixture.vault, "mine.md", "mine by the person\n");
+    std::thread::sleep(Duration::from_millis(50));
+    let began = clock_ms();
+    write(&fixture.vault, "a.md", "a by the agent\n");
+    store
+        .end_turn("clock", &turn, false, AgentWindow::Since(began))
+        .unwrap();
+    assert_eq!(others_of(&store, "clock"), ["mine.md"]);
+    store.undo("clock", None, &fixture.writer()).unwrap();
+    assert_eq!(fixture.read("a.md").unwrap(), "a before\n");
+    assert_eq!(fixture.read("mine.md").unwrap(), "mine by the person\n");
+}
+
+/// A folder's rename leaves the times of the files in it alone, and an undo still puts it all back.
+#[test]
+fn a_folder_the_agent_renamed_goes_back_whole() {
+    let fixture = Fixture::new(&[("notes/a.md", "a\n"), ("notes/b.md", "b\n")]);
+    let store = fixture.store();
+    let turn = store.begin_turn("move", false).unwrap().turn_id;
+    std::thread::sleep(Duration::from_millis(50));
+    let began = clock_ms();
+    fs::rename(fixture.vault.join("notes"), fixture.vault.join("archive")).unwrap();
+    store
+        .end_turn("move", &turn, false, AgentWindow::Since(began))
+        .unwrap();
+    assert!(others_of(&store, "move").is_empty());
+    store.undo("move", None, &fixture.writer()).unwrap();
+    assert_eq!(fixture.read("notes/a.md").unwrap(), "a\n");
+    assert_eq!(fixture.read("archive/a.md"), None);
+}
+
+/// The folder was quiet when the reading began, and a tool started and wrote before it ended.
+#[test]
+fn a_write_that_began_during_a_quiet_reading_is_the_agent_s() {
+    let fixture = Fixture::new(&[
+        ("a.md", "a before\n"),
+        ("mine.md", "mine\n"),
+        ("gone.md", "gone\n"),
+    ]);
+    let store = fixture.store();
+    let turn = store.begin_turn("quiet", false).unwrap().turn_id;
+    write(&fixture.vault, "mine.md", "mine by the person\n");
+    fs::remove_file(fixture.vault.join("gone.md")).unwrap();
+    std::thread::sleep(Duration::from_millis(50));
+    let reading = clock_ms();
+    write(&fixture.vault, "a.md", "a by the agent\n");
+    store
+        .end_turn("quiet", &turn, false, AgentWindow::QuietUntil(reading))
+        .unwrap();
+    assert_eq!(others_of(&store, "quiet"), ["gone.md", "mine.md"]);
+    store.undo("quiet", None, &fixture.writer()).unwrap();
+    assert_eq!(fixture.read("a.md").unwrap(), "a before\n");
+    assert_eq!(fixture.read("gone.md"), None);
+}
+
+/// Nobody can tell a save made while a long command runs from the command's, so the answer says so.
+#[test]
+fn a_group_says_when_the_agent_was_at_work_long_enough_to_hide_a_save() {
+    let fixture = Fixture::new(&[("a.md", "a before\n")]);
+    let store = fixture.store();
+    let turn = store.begin_turn("long", false).unwrap().turn_id;
+    for (text, began) in [("brief\n", clock_ms()), ("long\n", clock_ms() - 60_000)] {
+        write(&fixture.vault, "a.md", text);
+        store
+            .close_group("long", &turn, false, AgentWindow::Since(began))
+            .unwrap();
+    }
+    let groups = store.changes("long").unwrap().groups;
+    let told: Vec<bool> = groups.iter().map(|group| group.may_hold_others).collect();
+    assert_eq!(told, [false, true]);
+}
+
+/// A write that joins the group before it, with another editor's save between the two.
+#[test]
+fn a_joined_group_goes_back_to_the_words_saved_between_its_two_writes() {
+    let fixture = Fixture::new(&[("a.md", "a before\n")]);
+    let store = fixture.store();
+    let turn = store.begin_turn("joined", false).unwrap().turn_id;
+    let agent = |text| {
+        let began = clock_ms();
+        write(&fixture.vault, "a.md", text);
+        store
+            .close_group("joined", &turn, true, AgentWindow::Since(began))
+            .unwrap();
+    };
+    agent("first by the agent\n");
+    write(&fixture.vault, "a.md", "by the person\n");
+    store.close_group("joined", &turn, false, quiet()).unwrap();
+    agent("second by the agent\n");
+    store.end_turn("joined", &turn, false, quiet()).unwrap();
+    store.undo("joined", None, &fixture.writer()).unwrap();
+    assert_eq!(fixture.read("a.md").unwrap(), "by the person\n");
 }
 
 #[test]
@@ -496,7 +672,9 @@ fn a_refused_save_leaves_the_agent_s_edit_the_turn_s_to_undo() {
     store
         .person_write("a.md", || Err::<(), _>("changed on disk"))
         .unwrap_err();
-    store.end_turn("refused", &turn, false).unwrap();
+    store
+        .end_turn("refused", &turn, false, AgentWindow::Unknown)
+        .unwrap();
     store.undo("refused", None, &fixture.writer()).unwrap();
     assert_eq!(fixture.read("a.md").unwrap(), "a before\n");
 }
@@ -513,7 +691,9 @@ fn a_turn_that_writes_through_the_app_keeps_those_writes_its_own() {
             fs::write(fixture.vault.join("a.md"), "a by the agent\n")
         })
         .unwrap();
-    store.end_turn("api-key", &turn, false).unwrap();
+    store
+        .end_turn("api-key", &turn, false, AgentWindow::Unknown)
+        .unwrap();
     store.undo("api-key", None, &fixture.writer()).unwrap();
     assert_eq!(fixture.read("a.md").unwrap(), "a before\n");
 }
@@ -589,13 +769,17 @@ fn twenty_one_writing_conversations_all_still_undo_and_empty_ones_evict_nothing(
             &format!("note-{conversation}.md"),
             "the agent's\n",
         );
-        store.end_turn(&id, &turn, false).unwrap();
+        store
+            .end_turn(&id, &turn, false, AgentWindow::Unknown)
+            .unwrap();
     }
     assert_eq!(record_count(&fixture), 21);
     for conversation in 0..25 {
         let id = format!("quiet-{conversation}");
         let turn = store.begin_turn(&id, false).unwrap().turn_id;
-        store.end_turn(&id, &turn, false).unwrap();
+        store
+            .end_turn(&id, &turn, false, AgentWindow::Unknown)
+            .unwrap();
     }
     assert_eq!(
         record_count(&fixture),
@@ -615,7 +799,8 @@ fn a_record_past_its_days_or_the_byte_budget_goes_and_the_newest_stays() {
         let id = format!("old-{conversation}");
         let turn = aged.begin_turn(&id, false).unwrap().turn_id;
         write(&fixture.vault, &format!("old-{conversation}.md"), "x\n");
-        aged.end_turn(&id, &turn, false).unwrap();
+        aged.end_turn(&id, &turn, false, AgentWindow::Unknown)
+            .unwrap();
         std::thread::sleep(Duration::from_millis(5));
     }
     assert_eq!(
@@ -633,7 +818,9 @@ fn a_record_past_its_days_or_the_byte_budget_goes_and_the_newest_stays() {
             "a.md",
             &format!("rewrite {conversation} {}\n", "x".repeat(20)),
         );
-        budget.end_turn(&id, &turn, false).unwrap();
+        budget
+            .end_turn(&id, &turn, false, AgentWindow::Unknown)
+            .unwrap();
         std::thread::sleep(Duration::from_millis(5));
     }
     assert_eq!(budget.changes("large-2").unwrap().groups.len(), 1);
@@ -654,7 +841,7 @@ fn a_failed_final_scan_keeps_the_turn_s_writes_for_the_next_close() {
     let turn = store.begin_turn("failing", false).unwrap().turn_id;
     write(&fixture.vault, "a.md", "the agent's\n");
     fs::set_permissions(&fixture.vault, fs::Permissions::from_mode(0o000)).unwrap();
-    let ended = store.end_turn("failing", &turn, false);
+    let ended = store.end_turn("failing", &turn, false, AgentWindow::Unknown);
     fs::set_permissions(&fixture.vault, fs::Permissions::from_mode(0o755)).unwrap();
     // Nothing of a folder that cannot be listed is exact, so its scan is refused.
     assert!(
@@ -724,7 +911,9 @@ fn a_folder_the_first_scan_could_not_read_is_left_out_of_the_turn() {
     let turn = begun.unwrap().turn_id;
     write(&fixture.vault, "a.md", "the agent's\n");
     write(&fixture.vault, "private/new.md", "the agent's note\n");
-    store.end_turn("first", &turn, false).unwrap();
+    store
+        .end_turn("first", &turn, false, AgentWindow::Unknown)
+        .unwrap();
 
     let outcome = store.undo("first", None, &fixture.writer()).unwrap();
     assert_eq!(fixture.read("private/kept.md").unwrap(), "the person's\n");
@@ -758,11 +947,13 @@ fn a_folder_a_later_scan_could_not_read_is_left_out_for_the_rest_of_the_turn() {
     let turn = store.begin_turn("later", false).unwrap().turn_id;
     write(&fixture.vault, "a.md", "the agent's\n");
     set_mode(&private, 0o000);
-    let closed = store.close_group("later", &turn, false);
+    let closed = store.close_group("later", &turn, false, AgentWindow::Unknown);
     set_mode(&private, 0o755);
     assert_eq!(closed.unwrap(), 1);
     write(&fixture.vault, "b.md", "the agent's too\n");
-    store.end_turn("later", &turn, false).unwrap();
+    store
+        .end_turn("later", &turn, false, AgentWindow::Unknown)
+        .unwrap();
 
     let latest = store
         .changes("later")
@@ -808,7 +999,7 @@ fn a_folder_no_scan_could_read_leaves_undo_for_the_rest_of_the_vault() {
     let ran = (|| {
         let turn = store.begin_turn("locked", false)?.turn_id;
         write(&fixture.vault, "a.md", "the agent's\n");
-        store.end_turn("locked", &turn, false)?;
+        store.end_turn("locked", &turn, false, AgentWindow::Unknown)?;
         store.undo("locked", None, &fixture.writer())
     })();
     set_mode(&private, 0o755);
@@ -839,7 +1030,7 @@ fn only_the_folder_that_could_not_be_read_is_left_out_not_its_parent() {
         let turn = store.begin_turn("nested", false)?.turn_id;
         write(&fixture.vault, "notes/b.md", "the agent's\n");
         write(&fixture.vault, "notes/c.md", "new\n");
-        store.end_turn("nested", &turn, false)?;
+        store.end_turn("nested", &turn, false, AgentWindow::Unknown)?;
         store.undo("nested", None, &fixture.writer())
     })();
     set_mode(&private, 0o755);
@@ -881,9 +1072,16 @@ fn a_note_the_agent_wrote_below_a_folder_not_seen_is_never_half_undone() {
     let turn = begun.unwrap().turn_id;
     write(&fixture.vault, "private/kept.md", "the agent's first\n");
     write(&fixture.vault, "a.md", "the agent's\n");
-    assert_eq!(store.close_group("twice", &turn, false).unwrap(), 1);
+    assert_eq!(
+        store
+            .close_group("twice", &turn, false, AgentWindow::Unknown)
+            .unwrap(),
+        1
+    );
     write(&fixture.vault, "private/kept.md", "the agent's second\n");
-    store.end_turn("twice", &turn, false).unwrap();
+    store
+        .end_turn("twice", &turn, false, AgentWindow::Unknown)
+        .unwrap();
 
     let outcome = store.undo("twice", None, &fixture.writer()).unwrap();
     assert_eq!(
@@ -933,16 +1131,25 @@ fn a_write_below_a_folder_undo_cannot_see_is_not_tracked() {
     assert!(!store.tracks("private\\new.md"));
     assert!(store.tracks("a.md"));
     assert!(store.tracks("public/new.md"));
-    assert_eq!(store.close_group("asks", &turn, false).unwrap(), 0);
+    assert_eq!(
+        store
+            .close_group("asks", &turn, false, AgentWindow::Unknown)
+            .unwrap(),
+        0
+    );
     assert!(
         !store.tracks("private/new.md"),
         "a scan that reads it again does not make the turn see it"
     );
-    store.end_turn("asks", &turn, false).unwrap();
+    store
+        .end_turn("asks", &turn, false, AgentWindow::Unknown)
+        .unwrap();
 
     let next = store.begin_turn("asks", false).unwrap().turn_id;
     assert!(store.tracks("private/new.md"));
-    store.end_turn("asks", &next, false).unwrap();
+    store
+        .end_turn("asks", &next, false, AgentWindow::Unknown)
+        .unwrap();
 }
 
 /// Taking the folder off the list mid-turn lets the turn end; the store goes then.
@@ -955,7 +1162,9 @@ fn a_store_forgotten_during_a_turn_goes_when_the_turn_ends() {
     UndoStore::forget(&fixture.stores, &fixture.vault).unwrap();
     let dir = fixture.stores.join(vault_index::vault_key(&fixture.vault));
     assert!(dir.exists(), "the open turn still has its baseline");
-    store.end_turn("leaving", &turn, false).unwrap();
+    store
+        .end_turn("leaving", &turn, false, AgentWindow::Unknown)
+        .unwrap();
     assert!(!dir.exists());
 }
 
@@ -979,12 +1188,16 @@ fn a_turn_after_the_folder_came_back_keeps_its_undo_and_nothing_from_before() {
     let store = fixture.store();
     let left = store.begin_turn("own", false).unwrap().turn_id;
     write(&fixture.vault, "a.md", "one\n");
-    store.close_group("own", &left, false).unwrap();
+    store
+        .close_group("own", &left, false, AgentWindow::Unknown)
+        .unwrap();
     UndoStore::forget(&fixture.stores, &fixture.vault).unwrap();
 
     let turn = store.begin_turn("own", false).unwrap().turn_id;
     write(&fixture.vault, "a.md", "two\n");
-    store.end_turn("own", &turn, false).unwrap();
+    store
+        .end_turn("own", &turn, false, AgentWindow::Unknown)
+        .unwrap();
 
     assert_eq!(store.changes("own").unwrap().groups.len(), 1);
     store.undo("own", None, &fixture.writer()).unwrap();
@@ -999,11 +1212,15 @@ fn assert_the_turn_alone_outlives_the_removal(end: impl FnOnce(&Fixture, &str)) 
     for (conversation, text) in [("other", "zero\n"), ("own", "one\n")] {
         let earlier = store.begin_turn(conversation, false).unwrap().turn_id;
         write(&fixture.vault, "a.md", text);
-        store.end_turn(conversation, &earlier, false).unwrap();
+        store
+            .end_turn(conversation, &earlier, false, AgentWindow::Unknown)
+            .unwrap();
     }
     let turn = store.begin_turn("own", false).unwrap().turn_id;
     write(&fixture.vault, "a.md", "two\n");
-    store.close_group("own", &turn, false).unwrap();
+    store
+        .close_group("own", &turn, false, AgentWindow::Unknown)
+        .unwrap();
     UndoStore::forget(&fixture.stores, &fixture.vault).unwrap();
     UndoStore::chosen_again(&fixture.stores, &fixture.vault).unwrap();
     write(&fixture.vault, "b.md", "two\n");
@@ -1024,7 +1241,10 @@ fn assert_the_turn_alone_outlives_the_removal(end: impl FnOnce(&Fixture, &str)) 
 #[test]
 fn a_turn_keeps_its_undo_when_its_folder_is_removed_and_chosen_again_before_it_ends() {
     assert_the_turn_alone_outlives_the_removal(|fixture, turn| {
-        fixture.store().end_turn("own", turn, false).unwrap();
+        fixture
+            .store()
+            .end_turn("own", turn, false, AgentWindow::Unknown)
+            .unwrap();
     });
 }
 
@@ -1046,10 +1266,14 @@ fn what_a_removal_could_not_delete_at_the_turns_end_goes_before_the_next_turn() 
             &crate::content_store::content_hash(b"other")[..16]
         ));
         let refused = FaultRun::under(&other, 0, Fault::Fails);
-        store.end_turn("own", turn, false).unwrap_err();
+        store
+            .end_turn("own", turn, false, AgentWindow::Unknown)
+            .unwrap_err();
         drop(refused);
         let next = store.begin_turn("own", false).unwrap().turn_id;
-        store.end_turn("own", &next, false).unwrap();
+        store
+            .end_turn("own", &next, false, AgentWindow::Unknown)
+            .unwrap();
     });
 }
 
@@ -1061,7 +1285,9 @@ fn a_folder_removed_once_more_after_it_was_chosen_again_loses_its_store() {
     UndoStore::forget(&fixture.stores, &fixture.vault).unwrap();
     UndoStore::chosen_again(&fixture.stores, &fixture.vault).unwrap();
     UndoStore::forget(&fixture.stores, &fixture.vault).unwrap();
-    store.end_turn("leaving", &turn, false).unwrap();
+    store
+        .end_turn("leaving", &turn, false, AgentWindow::Unknown)
+        .unwrap();
     assert!(
         !fixture
             .stores
@@ -1078,7 +1304,9 @@ fn forgetting_every_store_leaves_none_that_says_whose_it_is() {
         let store = UndoStore::new(&fixture.stores, vault);
         let turn = store.begin_turn("own", false).unwrap().turn_id;
         write(vault, "a.md", "two\n");
-        store.end_turn("own", &turn, false).unwrap();
+        store
+            .end_turn("own", &turn, false, AgentWindow::Unknown)
+            .unwrap();
     }
     UndoStore::forget_every(&fixture.stores).unwrap();
     for vault in [&fixture.vault, &other.vault] {
@@ -1121,7 +1349,9 @@ fn a_turn_begun_in_a_cleared_store_loses_what_was_cleared_and_keeps_its_own_undo
     let turn = |text: &str| {
         let id = store.begin_turn("talk", false).unwrap().turn_id;
         write(&fixture.vault, "a.md", text);
-        store.end_turn("talk", &id, false).unwrap();
+        store
+            .end_turn("talk", &id, false, AgentWindow::Unknown)
+            .unwrap();
     };
     turn("two");
     let (_marks, marked) = UndoStore::mark_every(&fixture.stores);
@@ -1183,7 +1413,9 @@ fn an_entry_that_vanishes_during_a_deletion_leaves_none_of_the_others() {
     let store = fixture.store();
     let turn = store.begin_turn("own", false).unwrap().turn_id;
     write(&fixture.vault, "a.md", "two\n");
-    store.end_turn("own", &turn, false).unwrap();
+    store
+        .end_turn("own", &turn, false, AgentWindow::Unknown)
+        .unwrap();
     let dir = fixture.stores.join(vault_index::vault_key(&fixture.vault));
     for name in ["conversations", "content"] {
         let entry = dir.join(name);
@@ -1200,7 +1432,9 @@ fn an_entry_that_vanishes_during_a_deletion_leaves_none_of_the_others() {
         assert!(!dir.exists(), "{name}");
         let turn = store.begin_turn("own", false).unwrap().turn_id;
         write(&fixture.vault, "a.md", name);
-        store.end_turn("own", &turn, false).unwrap();
+        store
+            .end_turn("own", &turn, false, AgentWindow::Unknown)
+            .unwrap();
     }
 }
 
@@ -1213,7 +1447,9 @@ fn a_store_that_could_not_be_deleted_is_said_and_deleted_at_the_next_end() {
     UndoStore::forget(&fixture.stores, &fixture.vault).unwrap();
     let dir = fixture.stores.join(vault_index::vault_key(&fixture.vault));
     let refused = FaultRun::under(&dir, 0, Fault::Fails);
-    store.end_turn("leaving", &turn, false).unwrap_err();
+    store
+        .end_turn("leaving", &turn, false, AgentWindow::Unknown)
+        .unwrap_err();
     drop(refused);
     UndoStore::end_open_turns(&fixture.stores).unwrap();
     assert!(!dir.exists());
@@ -1233,7 +1469,9 @@ fn a_store_a_reload_could_not_delete_holds_no_turn_open() {
     drop(refused);
 
     let turn = store.begin_turn("another", false).unwrap().turn_id;
-    store.end_turn("another", &turn, false).unwrap();
+    store
+        .end_turn("another", &turn, false, AgentWindow::Unknown)
+        .unwrap();
 }
 
 /// One file being written as the scan reads it costs that file's change in this group, never the
@@ -1244,7 +1482,9 @@ fn a_file_that_keeps_changing_is_marked_and_the_scan_goes_on() {
     let store = fixture.store();
     let busy = fixture.vault.join("busy.md");
     let first = store.begin_turn("busy", false).unwrap();
-    store.end_turn("busy", &first.turn_id, false).unwrap();
+    store
+        .end_turn("busy", &first.turn_id, false, AgentWindow::Unknown)
+        .unwrap();
 
     vault_scan::KEEPS_CHANGING
         .lock()
@@ -1253,7 +1493,7 @@ fn a_file_that_keeps_changing_is_marked_and_the_scan_goes_on() {
     let turn = store.begin_turn("busy", false).unwrap();
     assert_eq!(turn.cost.unstable_files, 1);
     write(&fixture.vault, "a.md", "the agent's\n");
-    let closed = store.end_turn("busy", &turn.turn_id, false);
+    let closed = store.end_turn("busy", &turn.turn_id, false, AgentWindow::Unknown);
     vault_scan::KEEPS_CHANGING.lock().unwrap().remove(&busy);
     closed.unwrap();
     let changes = store.changes("busy").unwrap();
@@ -1262,7 +1502,9 @@ fn a_file_that_keeps_changing_is_marked_and_the_scan_goes_on() {
 
     let edit = store.begin_turn("busy-edit", false).unwrap().turn_id;
     write(&fixture.vault, "busy.md", "the agent's busy\n");
-    store.end_turn("busy-edit", &edit, false).unwrap();
+    store
+        .end_turn("busy-edit", &edit, false, AgentWindow::Unknown)
+        .unwrap();
     vault_scan::KEEPS_CHANGING
         .lock()
         .unwrap()
@@ -1284,7 +1526,9 @@ fn a_put_back_file_has_its_bytes_and_its_mode() {
     let store = fixture.store();
     let turn = store.begin_turn("mode", false).unwrap().turn_id;
     fs::remove_file(&secret).unwrap();
-    store.end_turn("mode", &turn, false).unwrap();
+    store
+        .end_turn("mode", &turn, false, AgentWindow::Unknown)
+        .unwrap();
     store.undo("mode", None, &fixture.writer()).unwrap();
     assert_eq!(fs::read(&secret).unwrap(), [0x23, 0x20, 0xff, 0xfe, 0x0a]);
     assert_eq!(
@@ -1350,7 +1594,9 @@ fn a_person_s_save_is_not_blocked_by_a_turn_s_start_scanning() {
     assert_eq!(finished_while_scanning, Ok(true));
     // The save landed during the snapshot, so it is the person's, not the turn's.
     write(&fixture.vault, "b.md", "b by the agent\n");
-    store.end_turn("parked", &turn, false).unwrap();
+    store
+        .end_turn("parked", &turn, false, AgentWindow::Unknown)
+        .unwrap();
     store.undo("parked", None, &fixture.writer()).unwrap();
     assert_eq!(fixture.read("a.md").unwrap(), "a by the person\n");
     assert_eq!(fixture.read("b.md"), None);
@@ -1382,7 +1628,9 @@ fn a_store_forgotten_while_a_turn_starts_goes_when_that_turn_ends() {
     let dir = fixture.stores.join(vault_index::vault_key(&fixture.vault));
     assert!(dir.exists(), "the turn still has its baseline");
     write(&fixture.vault, "a.md", "the agent's\n");
-    store.end_turn("starting", &turn, false).unwrap();
+    store
+        .end_turn("starting", &turn, false, AgentWindow::Unknown)
+        .unwrap();
     assert!(!dir.exists());
 }
 
@@ -1412,7 +1660,9 @@ fn temporary_files_a_crash_left_in_the_store_are_swept_at_open() {
     assert!(kept.exists());
     // What the store writes from now on leaves no temporary file behind.
     let turn = store.begin_turn("swept", false).unwrap().turn_id;
-    store.end_turn("swept", &turn, false).unwrap();
+    store
+        .end_turn("swept", &turn, false, AgentWindow::Unknown)
+        .unwrap();
     let names: Vec<String> = fs::read_dir(&dir)
         .unwrap()
         .flatten()
@@ -1448,14 +1698,20 @@ fn a_request_undone_write_by_write_stops_at_the_person_s_edit_and_counts_what_st
     let store = fixture.store();
     let turn = store.begin_turn("wiki", false).unwrap().turn_id;
     write(&fixture.vault, "wiki/earlier.md", "an earlier request's\n");
-    store.end_turn("wiki", &turn, false).unwrap();
+    store
+        .end_turn("wiki", &turn, false, AgentWindow::Unknown)
+        .unwrap();
 
     let turn = store.begin_turn("wiki", false).unwrap().turn_id;
     for page in ["wiki/a.md", "wiki/b.md", "wiki/c.md", "wiki/d.md"] {
         write(&fixture.vault, page, "the agent's\n");
-        store.close_group("wiki", &turn, false).unwrap();
+        store
+            .close_group("wiki", &turn, false, AgentWindow::Unknown)
+            .unwrap();
     }
-    store.end_turn("wiki", &turn, false).unwrap();
+    store
+        .end_turn("wiki", &turn, false, AgentWindow::Unknown)
+        .unwrap();
     write(&fixture.vault, "wiki/b.md", "the person's\n");
 
     let changes = store.changes("wiki").unwrap();
@@ -1504,11 +1760,17 @@ fn a_request_that_added_one_page_and_changed_another_leaves_the_folder_as_it_was
     let store = fixture.store();
     let turn = store.begin_turn("pages", false).unwrap().turn_id;
     write(&fixture.vault, "wiki/new.md", "first\n");
-    store.close_group("pages", &turn, false).unwrap();
+    store
+        .close_group("pages", &turn, false, AgentWindow::Unknown)
+        .unwrap();
     write(&fixture.vault, "wiki/index.md", "see [[wiki/new]]\n");
-    store.close_group("pages", &turn, false).unwrap();
+    store
+        .close_group("pages", &turn, false, AgentWindow::Unknown)
+        .unwrap();
     write(&fixture.vault, "wiki/new.md", "second\n");
-    store.end_turn("pages", &turn, false).unwrap();
+    store
+        .end_turn("pages", &turn, false, AgentWindow::Unknown)
+        .unwrap();
 
     for group in store.changes("pages").unwrap().groups.iter().rev() {
         let outcome = store

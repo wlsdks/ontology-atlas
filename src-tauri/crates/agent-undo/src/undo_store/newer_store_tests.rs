@@ -46,7 +46,9 @@ impl Place {
     fn turn(&self, conversation: &str, text: &str) {
         let turn = self.store.begin_turn(conversation, false).unwrap().turn_id;
         fs::write(self.vault.join("a.md"), text).unwrap();
-        self.store.end_turn(conversation, &turn, false).unwrap();
+        self.store
+            .end_turn(conversation, &turn, false, AgentWindow::Unknown)
+            .unwrap();
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
 
@@ -147,7 +149,9 @@ fn a_sweep_that_cannot_read_a_file_of_the_store_keeps_every_copy() {
         let unread = place.store.dir.join(unread);
         assert!(unread.exists());
         let held = FaultRun::unreadable(&unread);
-        let _ = place.store.end_turn("fourth", &turn, false);
+        let _ = place
+            .store
+            .end_turn("fourth", &turn, false, AgentWindow::Unknown);
         drop(held);
         for (path, bytes) in packs {
             let now = fs::read(&path).unwrap_or_default();
@@ -174,7 +178,9 @@ fn a_prune_beside_a_record_that_cannot_be_read_removes_nothing() {
     let turn = place.store.begin_turn("third", false).unwrap().turn_id;
     fs::write(place.vault.join("a.md"), "three\n").unwrap();
     let held = FaultRun::unreadable(&records[0]);
-    let _ = place.store.end_turn("third", &turn, false);
+    let _ = place
+        .store
+        .end_turn("third", &turn, false, AgentWindow::Unknown);
     drop(held);
 
     let content = ContentStore::open(place.store.dir.join(CONTENT_FOLDER));
@@ -247,7 +253,10 @@ fn a_newer_mark_written_while_a_turn_is_open_is_kept_as_it_is() {
     let place = Place::new();
     let turn = place.store.begin_turn("own", false).unwrap().turn_id;
     let mark = place.put("open-turn.json", NEWER_MARK);
-    place.store.end_turn("own", &turn, false).unwrap();
+    place
+        .store
+        .end_turn("own", &turn, false, AgentWindow::Unknown)
+        .unwrap();
     assert_eq!(fs::read(&mark).unwrap(), NEWER_MARK);
 }
 

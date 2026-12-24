@@ -1449,7 +1449,8 @@ mod tests {
         assert_eq!(taking_off(&map, &[]), Ok(()));
         chosen_and_opened(&shop);
         std::fs::write(map.join("a.md"), "the agent's").unwrap();
-        undo.end_turn("talk", &turn, false).unwrap();
+        undo.end_turn("talk", &turn, false, agent_undo::AgentWindow::Unknown)
+            .unwrap();
         assert_eq!(undo.changes("talk").unwrap().groups.len(), 1);
         assert_eq!(taking_off(&map, &[]), Ok(()));
     }
@@ -1461,7 +1462,8 @@ mod tests {
         let undo = agent_undo::UndoStore::new(place.parent().unwrap(), root);
         let turn = undo.begin_turn("talk", false).unwrap().turn_id;
         std::fs::write(root.join("a.md"), "the agent's").unwrap();
-        undo.end_turn("talk", &turn, false).unwrap();
+        undo.end_turn("talk", &turn, false, agent_undo::AgentWindow::Unknown)
+            .unwrap();
         place
     }
 
@@ -1586,7 +1588,8 @@ mod tests {
         let turn = undo.begin_turn("talk", false).unwrap().turn_id;
         assert_eq!(taking_off(&map, &[]), Ok(()));
         assert_eq!(crate::vault::undo_store::mark_taken_off(&map), Ok(false));
-        undo.end_turn("talk", &turn, false).unwrap();
+        undo.end_turn("talk", &turn, false, agent_undo::AgentWindow::Unknown)
+            .unwrap();
         assert!(!place.exists());
     }
 
@@ -1608,7 +1611,8 @@ mod tests {
         assert_eq!(forget_folder(&named, Vec::new()), Ok(()));
         chosen_and_opened(&folder);
         std::fs::write(folder.join("a.md"), "the agent's").unwrap();
-        undo.end_turn("talk", &turn, false).unwrap();
+        undo.end_turn("talk", &turn, false, agent_undo::AgentWindow::Unknown)
+            .unwrap();
 
         assert_eq!(undo.changes("talk").unwrap().groups.len(), 1);
         assert_eq!(forget_folder(&named, Vec::new()), Ok(()));

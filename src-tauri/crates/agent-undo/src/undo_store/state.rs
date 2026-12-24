@@ -7,6 +7,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once, OnceLock, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::removal::Removal;
+use crate::agent_window::AgentWindow;
 use crate::content_store::ContentStore;
 use crate::conversation_record::GroupFile;
 use crate::vault_scan::{ScanCost, VaultScan};
@@ -47,6 +48,9 @@ pub(super) struct VaultState {
     /// A turn whose last close failed. The scan is still the one before its writes, so the next
     /// close that succeeds records them under it.
     pub(super) unclosed: Option<OpenTurn>,
+    /// When the agent may have written what the last close could not record: it failed, or a file
+    /// kept changing while it was read. The next close counts from there.
+    pub(super) unrecorded: Option<AgentWindow>,
     /// Files a person wrote through the app since the last scan, while a turn was open or a scan
     /// ran.
     pub(super) person_writes: BTreeMap<String, NotedWrite>,
