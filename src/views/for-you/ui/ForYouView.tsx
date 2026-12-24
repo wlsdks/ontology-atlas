@@ -543,8 +543,9 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target instanceof HTMLElement ? event.target : null;
-      // A click on a row leaves the focus on the page's own `main`: WebKit gives a clicked button none.
-      const nowhere = target === null || target === document.body || target.matches('main');
+      // A click on a row leaves the focus on the page's own `main`, since WebKit gives a clicked button
+      // none; arriving on the page leaves it on the page's title.
+      const nowhere = target === null || target === document.body || target.matches('main, [data-page-title]');
       const onAnswerButton = target?.closest(REQUEST_ANSWER) != null;
       // A held Enter presses a focused button again and again.
       if (onAnswerButton && event.key === 'Enter' && event.repeat && !isImeComposing(event)) event.preventDefault();

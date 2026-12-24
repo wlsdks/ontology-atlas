@@ -215,8 +215,8 @@ function QueueRow({ row, rowKey, selected, nowMs, ageOnGroup, mark, onSelect }: 
   const weight = waitWeight(row, waited);
   // What a document says can run long, and carries no age.
   const isDocument = row.kind === 'question' || row.kind === 'kept';
-  // A session's age counts from when Atlas first saw it waiting: "over" that, and nothing in the first minute.
-  const age = waited === null || !weight || (row.kind === 'session' && waited < 60_000) ? null : (
+  // A session's age counts from when Atlas first saw it waiting: "over" that. No agent has an age in its first minute.
+  const age = waited === null || !weight || (weight === 'stopped' && waited < 60_000) ? null : (
     <AgeFigure
       minutes={waited / 60_000}
       label={waitAge(waited, locale)}

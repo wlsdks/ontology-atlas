@@ -78,6 +78,8 @@
     },
     "emptyDocumentsOnly": "이 폴더에 문서 {count}개가 있지만, 아직 검색할 개념은 없어요.",
     "openDocuments": "문서 열기",
+    "emptyCustomerFolder": "여기서는 화면 이름만 찾아요. 메모와 문서 속 글은 위키에서 찾을 수 있어요.",
+    "openWiki": "위키 열기",
     "screens": {
       "heading": "화면",
       "names": {
