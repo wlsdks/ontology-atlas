@@ -1,6 +1,9 @@
+import { useChangedSinceReviewLine, type PastReview } from "@/features/vault-ontology";
+import { remarkSectionHeadings } from "@/shared/lib/vault-document/concept-sections";
+import { useSectionHeading } from "@/shared/lib/vault-document/use-section-heading";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
-import { Check, Clipboard, Link2, TriangleAlert } from "lucide-react";
+import { Check, Clipboard, Link2, CircleAlert, TriangleAlert } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { Link } from '@/shared/ui/routing/link';
 import ReactMarkdown from "react-markdown";
@@ -103,6 +106,8 @@ export interface FullDetailProps {
   codePath?: string | null;
   /** The cited file that changed, or left its path, after the document was written; the panel's code row says the same. */
   changedEvidence?: { path: string; gone: boolean } | null;
+  /** Who said the document was right and when, once it changed after that; the panel and the document say the same. */
+  changedSinceReview?: PastReview | null;
   /** Same public, versioned receipt the compact project inspector and agent
    * brief consume. The private binding envelope is intentionally not part of
    * this prop. */
@@ -143,6 +148,7 @@ export function FullDetail({
   codeLocations = [],
   codePath = null,
   changedEvidence = null,
+  changedSinceReview = null,
   projectSource = null,
   projectSourceLabels = null,
   projectSourceBusy = false,
@@ -199,6 +205,8 @@ export function FullDetail({
     ? handleCopyHandoff
     : onProjectSourceAction;
   const readBody = stripDuplicateHeading(bodyMarkdown, node.title, node.fullTitle);
+  const changedLine = useChangedSinceReviewLine();
+  const sectionHeading = useSectionHeading(readBody ?? null);
   const hasBody = Boolean(readBody && readBody.trim().length > 0);
 
   return (
@@ -298,6 +306,12 @@ export function FullDetail({
             </div>
           ) : null}
         </div>
+        {changedSinceReview ? (
+          <p data-testid="full-detail-changed-since-review" className="mt-2 flex items-start gap-2 text-body leading-body text-[color:var(--map-panel-text-secondary)]">
+            <CircleAlert size={ICON_SIZE.sm} aria-hidden className="mt-1 shrink-0 text-[color:var(--color-status-warning)]" />
+            <span>{changedLine(changedSinceReview)}</span>
+          </p>
+        ) : null}
       </header>
 
       <div
@@ -332,7 +346,7 @@ export function FullDetail({
                 "[&_h1]:text-title",
               )}
             >
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>{readBody}</ReactMarkdown>
+              <ReactMarkdown remarkPlugins={[remarkGfm, () => remarkSectionHeadings(sectionHeading)]}>{readBody}</ReactMarkdown>
             </div>
           ) : (
             <p className="text-body text-[color:var(--map-panel-text-tertiary)]">{t("body.empty")}</p>

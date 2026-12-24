@@ -1,4 +1,5 @@
 import { Suspense, useCallback, useEffect, useState } from 'react';
+import { useSectionHeading } from '@/shared/lib/vault-document/use-section-heading';
 import { AnimatePresence } from 'framer-motion';
 import { Link } from '@/shared/ui/routing/link';
 import { useLocale, useTranslations } from 'use-intl';
@@ -265,11 +266,13 @@ function DocsVaultContent({
       onFire: () => setPaletteQuery(''),
     },
   ]);
-  const [paintedBody, setPaintedBody] = useState<{ doc: string; title: string | null } | null>(null);
+  const [paintedBody, setPaintedBody] = useState<{ doc: string; title: string | null; text: string } | null>(null);
+  const sectionHeading = useSectionHeading(paintedBody?.text ?? null);
   const { outlineHeadings, showOutlineRail, handleHeadingNavigate } = useDocOutline({
     docHeadings: selectedDetail?.headings,
     setActiveHeadingSlug,
     paintedDoc: paintedBody?.doc ?? null,
+    sectionHeading,
   });
   const { commands } = useDocsVaultCommands({
     src,
@@ -301,9 +304,10 @@ function DocsVaultContent({
     void openLocalVault();
   }, [openLocalVault]);
 
-  const reportPaintedBody = useCallback((doc: string, body: { title: string | null } | null) => {
+  const reportPaintedBody = useCallback((doc: string, body: { title: string | null; text: string } | null) => {
     const title = body?.title ?? null;
-    setPaintedBody((previous) => (previous?.doc === doc && previous.title === title ? previous : { doc, title }));
+    const text = body?.text ?? '';
+    setPaintedBody((previous) => (previous?.doc === doc && previous.title === title && previous.text === text ? previous : { doc, title, text }));
   }, []);
   // The text's own first heading names the page, from the outline until the body is painted; no name is drawn before either is known.
   const outlinedTitle = selectedDetail?.headings.find((heading) => heading.depth === 1);

@@ -18,7 +18,7 @@
     "legendRechecked": "重新核对 {count}",
     "legendChanged": "待审阅的能力 {count} 项",
     "legendChangedPart": "待审阅 {total} 项中有 {count} 项能力",
-    "legendUnchecked": "未比较 {count}",
+    "legendUnchecked": "未与代码比较 {count}",
     "unplaced": "没有领域因而没有格子的概念 {count}",
     "unplacedSelected": "“{name}”不属于任何领域，因此此视图中没有它的格子。",
     "checkFirst": "先检查：{name}",

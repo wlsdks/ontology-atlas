@@ -18,7 +18,7 @@
     "legendRechecked": "{count} checked again",
     "legendChanged": "{count, plural, one {# capability} other {# capabilities}} to review",
     "legendChangedPart": "{count, plural, one {# capability} other {# capabilities}} of {total} to review",
-    "legendUnchecked": "{count} not compared",
+    "legendUnchecked": "{count} not compared with code",
     "unplaced": "{count} without a domain, so without a tile",
     "unplacedSelected": "“{name}” belongs to no domain, so this view has no tile for it.",
     "checkFirst": "Check first: {name}",

@@ -78,7 +78,7 @@ const labels = {
 const FILLED = "--map-panel-primary-surface";
 const filledControls = () =>
   [...screen.getByTestId("map-detail-panel").querySelectorAll("a, button")].filter((element) => element.className.includes(FILLED));
-const noReview: ConceptReview = { raised: null, changedSinceReview: false, unverifiable: false, reviewedOn: null };
+const noReview: ConceptReview = { raised: null, changedSinceReview: null, unverifiable: false, reviewedOn: null };
 
 function renderPanel(
   onOpenFullDetail?: () => void,
@@ -933,8 +933,8 @@ describe("OntologyMapDetailPanel: judgment and the one emphasised thing", () => 
   });
 
   it("a confirmation the file outgrew opens the document", () => {
-    renderPanel(undefined, { kind: "capability", review: { ...noReview, changedSinceReview: true } });
-    expect(screen.getByTestId("map-detail-panel-judgment")).toHaveTextContent(review.changedPlain);
+    renderPanel(undefined, { kind: "capability", review: { ...noReview, changedSinceReview: { by: "Sam", on: "2026-10-02" } } });
+    expect(screen.getByTestId("map-detail-panel-judgment")).toHaveTextContent("This document changed after Sam said it was right on Oct 2, 2026");
     expect(screen.getByTestId("map-detail-panel")).toHaveAttribute("data-panel-emphasis", "open-document");
     expect(screen.getByTestId("map-detail-panel-judgment-action")).toHaveAttribute("href", "/docs/?slug=domains%2Fviews");
   });

@@ -720,6 +720,7 @@ export function TopologyInspectorSurfaces({
           codeLocations={heldFullDetailModel.codeLocations}
           codePath={heldFullDetailModel.codePath}
           changedEvidence={changedEvidenceOf(heldFullDetailModel.node.id)}
+          changedSinceReview={heldFullDetailModel.node.id === panelDatasheetModel?.nodeId ? conceptReview.changedSinceReview : null}
           projectSource={projectSource.view}
           projectSourceLabels={projectSourceLabels}
           projectSourceBusy={projectSource.busy}

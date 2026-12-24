@@ -69,7 +69,7 @@ export function DocsVaultDocumentPane({
   title: string;
   titleAnchor: string | undefined;
   wayBackIsMap: boolean;
-  onBodyPainted: (doc: string, body: { title: string | null } | null) => void;
+  onBodyPainted: (doc: string, body: { title: string | null; text: string } | null) => void;
   editing: boolean;
   setEditing: (editing: boolean, line?: number | null) => void;
   /** The line of the file the editor opens on, when a fault sent the person there. */

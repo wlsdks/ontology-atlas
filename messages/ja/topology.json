@@ -18,7 +18,7 @@
     "legendRechecked": "再照合{count}",
     "legendChanged": "レビューするケイパビリティ{count}件",
     "legendChangedPart": "レビューするもの{total}件中、ケイパビリティ{count}件",
-    "legendUnchecked": "未比較{count}",
+    "legendUnchecked": "コードと未比較 {count}",
     "unplaced": "ドメインがなくタイルのない概念{count}",
     "unplacedSelected": "「{name}」はどのドメインにも属さないため、この表示にタイルがありません。",
     "checkFirst": "先に確認：{name}",

@@ -8,7 +8,7 @@ import type { DocumentProblems } from '@/shared/lib/open-vault/validation-protoc
 import { Button } from '@/shared/ui';
 import { DocsVaultBacklinks } from '@/widgets/docs-vault';
 import { kindFolderAddress } from '../../lib/doc-actions/kind-folder-move';
-import { useDayFormat, writtenDay } from '../../lib/use-day-format';
+import { useDayFormat, writtenDay } from '@/shared/lib/locale-text/use-day-format';
 import { ValidationIssueRows, hasIssueRows, useMissingParts } from '../doc-frontmatter/ValidationIssueRows';
 import { DOCUMENT_COLUMN } from '@/widgets/docs-vault';
 import type { offMapReason } from './DocumentTop';

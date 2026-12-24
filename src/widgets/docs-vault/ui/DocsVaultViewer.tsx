@@ -1,3 +1,5 @@
+import { remarkSectionHeadings } from '@/shared/lib/vault-document/concept-sections';
+import { useSectionHeading } from '@/shared/lib/vault-document/use-section-heading';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -50,7 +52,7 @@ interface Props {
    * body's first `# ` line in plain text, `titled` whether it has one. `citations` counts the citations
    * the Library reader drew, per NFC path: one inside a comment or a code block is not drawn.
    */
-  onBodyPainted?: (body: { titled: boolean; title: string | null } | null, citations: ReadonlyMap<string, number>) => void;
+  onBodyPainted?: (body: { titled: boolean; title: string | null; text: string } | null, citations: ReadonlyMap<string, number>) => void;
   /**
    * Titles by NFC slug, from the listing the parent already holds. When given, an unlabelled
    * wikilink says its target's title (a concept's with its kind glyph), a link to this page is
@@ -155,7 +157,7 @@ export function DocsVaultViewer({
 
   const drawnCitations = useRef<ReadonlyMap<string, number>>(NO_CITATIONS);
   useLayoutEffect(() => {
-    if (raw !== null) onBodyPainted?.({ titled: title !== null, title }, drawnCitations.current);
+    if (raw !== null) onBodyPainted?.({ titled: title !== null, title, text: raw }, drawnCitations.current);
     else if (error !== null) onBodyPainted?.(null, NO_CITATIONS);
   }, [raw, title, error, onBodyPainted]);
 
@@ -214,17 +216,19 @@ export function DocsVaultViewer({
   }), [doc.slug, libraryT]);
   const ownSource = ownSourceOf(doc.slug, doc.frontmatter?.sources);
   const isLibraryReader = linkTargets !== undefined;
+  const sectionHeading = useSectionHeading(raw);
   /* Only the Library reader names sections and joins page links; every surface words its citations. */
   const remarkPlugins = useMemo(
     () => [
       remarkGfm,
       remarkHeadingAnchors,
       ...(isLibraryReader ? [() => readerTree((counts) => { drawnCitations.current = counts; }, sectionWords)] : []),
+      () => remarkSectionHeadings(sectionHeading),
       // The anchors are counted before the title goes, so the other headings keep theirs.
       ...(titleDrawnAbove ? [[remarkWithoutTitle, isLibraryReader ? doc.title : undefined] as [typeof remarkWithoutTitle, string | undefined]] : []),
       () => sourceCitations({ ownSource, keepsWithWord: !highlightQuery, t: libraryT }),
     ],
-    [doc.title, highlightQuery, isLibraryReader, libraryT, ownSource, sectionWords, titleDrawnAbove],
+    [doc.title, highlightQuery, isLibraryReader, libraryT, ownSource, sectionHeading, sectionWords, titleDrawnAbove],
   );
   const rendered = useMemo(
     () => (raw === null ? null : (

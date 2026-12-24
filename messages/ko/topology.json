@@ -18,7 +18,7 @@
     "legendRechecked": "다시 대조함 {count}",
     "legendChanged": "리뷰할 기능 {count}",
     "legendChangedPart": "리뷰할 것 {total}개 중 기능 {count}개",
-    "legendUnchecked": "비교 못 함 {count}",
+    "legendUnchecked": "코드와 비교 못 함 {count}",
     "unplaced": "도메인이 없어 칸이 없는 개념 {count}",
     "unplacedSelected": "“{name}” 개념은 도메인에 속하지 않아서 이 보기에 칸이 없어요.",
     "checkFirst": "먼저 확인: {name}",

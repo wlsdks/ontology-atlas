@@ -1,3 +1,4 @@
+import { useChangedSinceReviewLine } from "@/features/vault-ontology";
 import {
   Fragment,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -108,6 +109,7 @@ export function OntologyMapDetailPanel({
 }: OntologyMapDetailPanelProps) {
   const tPanel = useTranslations("conceptPanel");
   const tReview = useTranslations("vaultWidgets.parts.sidebar.review");
+  const changedLine = useChangedSinceReviewLine();
   const tEdit = useTranslations("conceptPanel.edit");
   const [editMode, setEditMode] = useState<ConceptEditMode | null>(askedEdit);
   // Asked from the map's own menu: taken while rendering, then handed back so the next opening is not asked.
@@ -201,7 +203,7 @@ export function OntologyMapDetailPanel({
         }]
       : []),
     ...(review?.changedSinceReview
-      ? [{ id: "changed-since-review" as const, line: tReview("changedPlain"), action: openDocument }]
+      ? [{ id: "changed-since-review" as const, line: changedLine(review.changedSinceReview), action: openDocument }]
       : []),
     ...(review?.unverifiable ? [{ id: "unverifiable" as const, line: tReview("unverifiablePlain") }] : []),
     ...(reasonsMissing > 0 ? [{ id: "reasons-missing" as const, line: tPanel("reasonsMissing", { count: reasonsMissing }) }] : []),

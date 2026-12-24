@@ -354,7 +354,7 @@ function readOwner(
 
 export const NO_CONCEPT_REVIEW: ConceptReview = {
   raised: null,
-  changedSinceReview: false,
+  changedSinceReview: null,
   unverifiable: false,
   reviewedOn: null,
 };
@@ -364,10 +364,13 @@ export interface ConceptReviewTarget {
   frontmatter: Record<string, unknown>;
 }
 
+function writtenText(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value : null;
+}
+
 function readRaised(frontmatter: Record<string, unknown>): ConceptReview["raised"] {
   if (frontmatter.review_state !== "human_decides") return null;
-  const note = frontmatter.review_note;
-  return { note: typeof note === "string" && note.trim() ? note : null };
+  return { note: writtenText(frontmatter.review_note) };
 }
 
 export function composeConceptReview(
@@ -379,7 +382,9 @@ export function composeConceptReview(
   if (raised) return { ...NO_CONCEPT_REVIEW, raised };
   return {
     raised: null,
-    changedSinceReview: standing === "changed-since-review",
+    changedSinceReview: standing === "changed-since-review"
+      ? { by: writtenText(frontmatter.reviewed_by), on: writtenText(frontmatter.reviewed_at) }
+      : null,
     unverifiable: standing === "unreadable",
     reviewedOn: standing === "current" ? (readReviewTime(frontmatter.reviewed_at)?.day ?? null) : null,
   };
