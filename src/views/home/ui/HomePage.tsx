@@ -485,6 +485,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     routeState, setRouteState,
     onOpen: () => { closeVaultAgent(); setFullDetailSlug(null); },
     onChooseScope: () => setOntologySearchOpen(true),
+    scopeSearchOpen: ontologySearchOpen,
     runtime: acpRuntimeController.acpRuntime,
     busy: Boolean(topologyAgentActivity.acpLiveWork),
     run: grayAreaAsk.run,
@@ -763,7 +764,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           setDocsDrawerOpen={setDocsDrawerOpen}
           topologyPreferences={topologyPreferences}
           topologyAuthoring={topologyAuthoring}
-          topologyNavigationActions={topologyNavigationActions}
+          topologyNavigationActions={{ handleSelect: (id, options) => { grayArea.scopeChosen(id); topologyNavigationActions.handleSelect(id, options); } }}
           topologyRouteControls={topologyRouteControls}
           onAskAgent={agentChatUsesRuntime || directProvider ? topologyAgentOrchestration.askAgentAboutMissingName : undefined}
         />

@@ -18,7 +18,7 @@ pub(super) struct ReadDocument {
 impl ReadDocument {
     /// One row of the reader program, with what the document's own file adds to it.
     pub(super) fn of(row: &Value, file: Option<&LoadedDocument>) -> Result<Self, String> {
-        let frontmatter = row.get("frontmatter").ok_or("scope_invalid")?;
+        let frontmatter = row.get("frontmatter").ok_or("reader_unavailable")?;
         let body = string(row, "body");
         let title = string(frontmatter, "title");
         let names = file.map_or_default(names_of);
