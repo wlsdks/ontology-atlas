@@ -265,7 +265,7 @@
       "unmatched": "Git의 기록과 짝을 맞추지 못했어요",
       "holdsWorktree": "안에 다른 워크트리가 있어요: {paths}. 그 워크트리를 먼저 옮기거나 지워 주세요.",
       "unchecked": "무시된 파일이 너무 많거나 읽을 수 없는 폴더가 있어서 Atlas가 다 확인하지 못했어요. 직접 살펴본 뒤 터미널에서 git worktree remove로 지워 주세요.",
-      "inProgress": "리베이스나 병합 같은 Git 작업이 아직 끝나지 않았어요. 끝내거나 취소한 뒤 다시 정리해 주세요.",
+      "inProgress": "리베이스나 머지 같은 Git 작업이 아직 끝나지 않았어요. 끝내거나 취소한 뒤 다시 정리해 주세요.",
       "submodule": "서브모듈이 있어서 Git이 지우기를 거부해요. 폴더를 직접 지운 뒤 터미널에서 git worktree prune을 실행해 주세요."
     },
     "putBack": {

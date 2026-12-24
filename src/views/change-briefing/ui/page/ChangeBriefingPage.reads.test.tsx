@@ -49,6 +49,7 @@ describe('Changes page reads', () => {
   it('says a choice lasts until Atlas quits when a newer Atlas wrote the code folders', async () => {
     const page = await openChanges();
     page.setMode('ungranted-newer');
+    await screen.findAllByRole('button', { name: 'Refresh' });
     refresh();
     const stage = await screen.findByTestId('briefing-stage');
     expect(stage).toHaveAttribute('data-briefing-state', 'ungranted');

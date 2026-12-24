@@ -200,7 +200,7 @@ describe("the bar over both tabs", () => {
     void press("fetch");
     await waitFor(() => expect(screen.getByTestId("git-answer").textContent).toContain("진행 중인 커밋이 끝나면"));
     behind = null;
-    await waitFor(() => expect(screen.getByTestId("git-answer").textContent).toContain("워크트리 정리가 끝나면"), { timeout: 3_000 });
+    await waitFor(() => expect(screen.getByTestId("git-answer").textContent).toContain("워크트리 정리가 끝나면"));
     await act(async () => refuse("act-busy"));
     await waitFor(() => expect(screen.getByTestId("git-answer").textContent).toBe(koMessages.failures["act-busy"]));
   });

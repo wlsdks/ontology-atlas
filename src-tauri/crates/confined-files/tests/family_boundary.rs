@@ -464,7 +464,7 @@ const FAMILY: [(&str, &[&str]); 42] = [
         ],
     ),
     // Changes the environment of a test program, and no shipped program links it.
-    ("test-git-settings", &["ctor"]),
+    ("test-git-settings", &["ctor", "rustix", "tempfile"]),
 ];
 
 const CANONICAL_CLIPPY: &str = include_str!("family_clippy.toml");

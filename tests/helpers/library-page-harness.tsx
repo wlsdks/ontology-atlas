@@ -344,7 +344,7 @@ export function pathsUnder(bridge: LibraryBridge, folder: string) {
  * computer, so the usual one second is too short beside a whole run.
  */
 export async function prompted(bridge: LibraryBridge, count = 1) {
-  await pollFor(() => expect(bridge.lines('session/prompt').length).toBeGreaterThanOrEqual(count), { timeout: 3000, interval: 5 });
+  await waitFor(() => expect(bridge.lines('session/prompt').length).toBeGreaterThanOrEqual(count));
   await waitFor(() => expect(bridge.agent.prompting).toBe(true));
 }
 
