@@ -13,7 +13,8 @@ use super::repository::{
     atlas_branches, fix_folder, forget_gone, is_being_deleted, put_back, set_aside,
 };
 use super::{FixStarts, end_fix_conversations, fixes_root, group_of};
-use crate::git::{Changed, changed};
+use crate::git::{Changed, Part, changed, claims_of};
+use crate::workarounds::fix_check::commits_of_no_branch;
 use crate::workarounds::operations::{
     FixDeleteFailure, FixWorktreeDelete, FixWorktreeDeleteInput, FixWorktreeDeleted,
     FixWorktreeLoss, LostPaths,
@@ -176,17 +177,23 @@ impl Performs<FixWorktreeDelete> for Fixes {
             return Became::Done(FixWorktreeDeleted::BranchKept);
         };
         let folder = fix_folder(&place.group, &place.branch);
-        let are_forgotten = aside.iter().all(Aside::forget)
+        // Others had their turn meanwhile, and since a prune only these records may name a commit.
+        let records = seen.folders.iter().filter_map(|it| it.record.as_deref());
+        let unnamed = commits_of_no_branch(&place.repo_root, &records.collect::<Vec<_>>());
+        let are_forgotten = unnamed.is_ok_and(|now| now <= seen.unnamed_commits)
+            && aside.iter().all(Aside::forget)
             && forget_gone(cleared.turn(), &place.repo_root, &folder).is_ok();
         for link in &seen.links {
             if fs::symlink_metadata(link).is_ok_and(|facts| facts.is_symlink()) {
                 let _ = fs::remove_file(link);
             }
         }
-        // Each goes once it is empty.
-        let _ = fs::remove_dir(&folder);
-        let _ = fs::remove_dir(&place.group);
-        // Others had their turn meanwhile, and may use the branch now.
+        // Each goes once it is empty. A record that stays is found by the folder its worktree was in.
+        if are_forgotten {
+            let _ = fs::remove_dir(&folder);
+            let _ = fs::remove_dir(&place.group);
+        }
+        // Somebody may use the branch by now, or only it may hold its commits.
         let is_as_seen = || place.read().is_ok_and(|now| now.has_the_branch_of(seen));
         let went = if are_forgotten && is_as_seen() {
             delete_branch(cleared.turn(), place, &seen.tip)
@@ -206,7 +213,7 @@ impl Performs<FixWorktreeDelete> for Fixes {
     fn claims(targets: &[(FixPlace, Holdings)]) -> Vec<Claim> {
         targets
             .iter()
-            .map(|(place, _)| Claim::repository(&place.repo_root))
+            .flat_map(|(place, _)| claims_of(&place.repo_root, Part::Both))
             .collect()
     }
 }

@@ -11,7 +11,7 @@ use hardened_git::{
 use super::files::{Files, names_in};
 use super::repository::{
     CHECK_PLACE, FIX_PLACE, Fix, common_dir, fix_folder, git_ok, is_being_deleted, links_in,
-    places, read_fix, record_of, recorded_worktrees, worktree_in_place,
+    places, read_fix, record_of, recorded_worktrees, records_of_gone, worktree_in_place,
 };
 use workaround_count::FixState;
 
@@ -30,7 +30,7 @@ pub(crate) struct Holdings {
     pub(super) tip: String,
     /// Newest first: those no other branch, tag or remote branch holds.
     pub(super) commits: Vec<FixCommit>,
-    /// How many commits only the records of the folders still name.
+    /// How many commits only the records of the folders still name, those already gone included.
     pub(super) unnamed_commits: u32,
     pub(super) changes: Uncommitted,
     /// What the check changed in a worktree of its own.
@@ -71,10 +71,9 @@ impl Holdings {
                 files: files_of(path)?,
             });
         }
-        let records: Vec<&Path> = folders
-            .iter()
-            .filter_map(|it| it.record.as_deref())
-            .collect();
+        let gone = records_of_gone(repo_root, &fix_folder(group, branch)).map_err(unread)?;
+        let records = folders.iter().filter_map(|it| it.record.as_deref());
+        let records: Vec<&Path> = records.chain(gone.iter().map(PathBuf::as_path)).collect();
         let unnamed_commits = commits_of_no_branch(repo_root, &records).map_err(unread)?;
         let (mut changes, mut checked) = (Uncommitted::default(), Vec::new());
         let (places, checks) = folders.split_at(found.places.len());

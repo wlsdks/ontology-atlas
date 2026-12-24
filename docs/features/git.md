@@ -181,8 +181,8 @@ still making another change; the message and the chosen files stay. *Stop* ends 
 commit while others wait for it, and one that waits itself, at once.
 
 A commit never waits for a remote. Fetch, Pull and Push take turns among
-themselves and with a change of the remote's address, and connect once per
-press. Pull receives first, then waits its turn and merges what it received; if
+themselves, with a change of the remote's address, with a cleanup of worktrees and
+with the deletion of a fix, and connect once per press. Pull receives first, then waits its turn and merges what it received; if
 the branch or its upstream was changed in between, it merges nothing and says so.
 Git's own locks keep a commit and a fetch or a push beside it apart.
 

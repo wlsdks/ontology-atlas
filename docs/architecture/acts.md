@@ -231,7 +231,9 @@ Invariant I2 asks a change with no way back to pass the door. Every other change
 - **Who waits can be stopped** (`Turns::wait_unless`, `look_again`): it leaves the line at once. A commit does.
 - **A repository has two parts to claim.** Its files, index and branch are one, `Claim::repository`; its
   remote is the other, the config file that names it. Git's own locks keep the two apart, so a commit goes
-  through beside a fetch or a push, and only a change of the remote's address claims both.
+  through beside a fetch or a push. A change of the remote's address claims both, and so do Cleanup's
+  removal and a fix's deletion: a remote branch can be what made a commit safe to let go, and a fetch
+  prunes. While a fix's files are deleted neither is held, and both are looked at again after it.
 - **A thread that holds a turn and asks again** would wait for itself, so it is refused at once with
   `atlas-defect`, and so is one that claims nothing. A helper thread it started is not known as its own, and waits out the 30 seconds.
 - **It is memory of one process.** A second Atlas, an agent or a terminal that runs Git takes no turn; Git's own lock
