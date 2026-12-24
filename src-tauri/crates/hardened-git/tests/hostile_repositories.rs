@@ -473,9 +473,12 @@ mod executing_config {
             names.collect::<std::collections::BTreeSet<_>>()
         };
         // What the message says is nobody's setting.
-        let commit = ["commit", "--allow-empty", "-qm", "core.hooksPath=/dev/null"];
+        let commit = ["commit", "-aqm", "core.hooksPath=/dev/null"];
+        // Git writes its index, and so runs `post-index-change`, for sure only where a file changed.
+        let change = |text: &str| std::fs::write(repo.join("note.md"), text).expect("note");
         let own = hardened_git::as_own_run(&commit);
 
+        change("made by Atlas\n");
         let made = hardened(&repo, &own);
         assert!(made.success(), "{}", made.stderr_text());
         assert_eq!(started(), std::collections::BTreeSet::new());
@@ -485,6 +488,7 @@ mod executing_config {
         let no_transport = ("GIT_ALLOW_PROTOCOL".as_ref(), Some("".as_ref()));
         assert!(command.get_envs().any(|setting| setting == no_transport));
 
+        change("made by a person, and longer\n");
         let made = hardened(&repo, &commit);
         assert!(made.success(), "{}", made.stderr_text());
         let mut started = started();

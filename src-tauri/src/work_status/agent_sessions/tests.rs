@@ -1479,7 +1479,8 @@ mod for_git {
         }
         assert!(
             fs::read_to_string(&file).unwrap_or_default() == text,
-            "{} is not what Rust answers: run this test with ATLAS_WRITE_GIT_SCREEN=1",
+            "{} is not what Rust answers: \
+             run ATLAS_WRITE_GIT_SCREEN=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib work_status::agent_sessions",
             file.display()
         );
     }

@@ -303,6 +303,10 @@ fn the_recorded_answers_are_what_the_commands_give() {
             fs::write(&file, &text).unwrap();
         }
         let on_disk = fs::read_to_string(&file).unwrap_or_default();
-        assert_eq!(on_disk, text, "{command} is recorded otherwise");
+        assert_eq!(
+            on_disk, text,
+            "{command} is recorded otherwise: \
+             run ATLAS_WRITE_GIT_SCREEN=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib git::merge_stop"
+        );
     }
 }
