@@ -10,6 +10,7 @@ import { APP_FOLDER as DEFAULT_APP_FOLDER, SITE_FOLDER as DEFAULT_SITE_FOLDER } 
 import { atlasAppFolder } from './scripts/vite/atlas-app-folder.ts';
 import { atlasIndexHtml } from './scripts/vite/atlas-index-html.ts';
 import { atlasMarkdownBody } from './scripts/vite/atlas-markdown-body.ts';
+import { FROZEN_INTRINSICS_PACKAGES, frozenIntrinsicsCompat } from './scripts/vite/frozen-intrinsics-compat.ts';
 
 const root = import.meta.dirname;
 
@@ -44,6 +45,7 @@ export default defineConfig(({ command, mode }) => ({
     mode === 'test'
       ? [react(), atlasMarkdownBody()]
       : [
+          frozenIntrinsicsCompat(),
           tanstackRouter({ ...ROUTES, generatedRouteTree: './src/app/route-tree.gen.ts', autoCodeSplitting: true }),
           tanstackRouterGenerator({ ...ROUTES, generatedRouteTree: './src/app/app-route-tree.gen.ts', routeFileIgnorePattern: WEBSITE_ONLY_ROUTES }),
           react(),
@@ -60,6 +62,7 @@ export default defineConfig(({ command, mode }) => ({
   },
   // `ATLAS_PUBLIC_*` variables of the build's environment reach `import.meta.env`; `src/app/vite-env.d.ts` types them.
   envPrefix: 'ATLAS_PUBLIC_',
+  optimizeDeps: { exclude: [...FROZEN_INTRINSICS_PACKAGES] },
   define: {
     'import.meta.env.ATLAS_PUBLIC_RELEASE_VERSION': JSON.stringify(packageJson.version),
   },

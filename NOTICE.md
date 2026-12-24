@@ -279,6 +279,118 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 </details>
 
+## D2Coding (SIL Open Font License 1.1)
+
+The app ships `D2Coding-Regular.woff2` and `D2Coding-Bold.woff2` under
+`src/widgets/terminal/ui/fonts/` and draws Korean in its terminals with them. They are the
+unchanged web fonts of NAVER's D2Coding and keep that name; the page only scales the letters.
+Source: <https://github.com/naver/d2codingfont>.
+
+<details>
+<summary>SIL Open Font License, Version 1.1</summary>
+
+```
+Copyright (c) 2015, NAVER Corporation (https://www.navercorp.com),
+with Reserved Font Name D2Coding.
+
+Copyright (c) 2015, NAVER Corporation (https://www.navercorp.com),
+with Reserved Font Name D2Coding-Bold.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://openfontlicense.org
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+```
+
+</details>
+
 ## Mozilla Public License 2.0 components
 
 The application binary links these Rust crates, which are licensed under MPL-2.0:
@@ -437,7 +549,7 @@ linked into a shipped binary.
 
 `foldhash`, `nanorand`, `zlib-rs`
 
-## npm packages (174)
+## npm packages (180)
 
 Present in the production dependency tree that builds the static web export.
 Platform-specific native build tools, which differ per build machine and never
@@ -463,9 +575,9 @@ ship, are held to the license policy but not listed.
 
 `@ungap/structured-clone`, `lucide-react`, `yaml`
 
-### MIT (162)
+### MIT (168)
 
-`@eloqnt/icu-minify`, `@floating-ui/core`, `@floating-ui/dom`, `@floating-ui/react-dom`, `@floating-ui/utils`, `@formatjs/fast-memoize`, `@formatjs/icu-messageformat-parser`, `@formatjs/icu-skeleton-parser`, `@radix-ui/react-arrow`, `@radix-ui/react-compose-refs`, `@radix-ui/react-context`, `@radix-ui/react-dialog`, `@radix-ui/react-dismissable-layer`, `@radix-ui/react-focus-guards`, `@radix-ui/react-focus-scope`, `@radix-ui/react-id`, `@radix-ui/react-popper`, `@radix-ui/react-portal`, `@radix-ui/react-presence`, `@radix-ui/react-primitive`, `@radix-ui/react-slot`, `@radix-ui/react-tooltip`, `@radix-ui/react-use-callback-ref`, `@radix-ui/react-use-controllable-state`, `@radix-ui/react-use-effect-event`, `@radix-ui/react-use-layout-effect`, `@radix-ui/react-use-size`, `@radix-ui/react-visually-hidden`, `@radix-ui/utils`, `@schummar/icu-type-parser`, `@tanstack/history`, `@tanstack/react-router`, `@tanstack/react-store`, `@tanstack/react-virtual`, `@tanstack/router-core`, `@tanstack/store`, `@tanstack/virtual-core`, `@types/debug`, `@types/estree`, `@types/estree-jsx`, `@types/hast`, `@types/mdast`, `@types/ms`, `@types/react`, `@types/react-dom`, `@types/unist`, `bail`, `ccount`, `character-entities`, `character-entities-html4`, `character-entities-legacy`, `character-reference-invalid`, `clsx`, `cmdk`, `comma-separated-tokens`, `cookie-es`, `csstype`, `debug`, `decode-named-character-reference`, `dequal`, `detect-node-es`, `devlop`, `escape-string-regexp`, `estree-util-is-identifier-name`, `extend`, `framer-motion`, `get-nonce`, `hast-util-to-jsx-runtime`, `hast-util-whitespace`, `html-url-attributes`, `inline-style-parser`, `is-alphabetical`, `is-alphanumerical`, `is-decimal`, `is-hexadecimal`, `is-plain-obj`, `longest-streak`, `markdown-table`, `mdast-util-find-and-replace`, `mdast-util-from-markdown`, `mdast-util-gfm`, `mdast-util-gfm-autolink-literal`, `mdast-util-gfm-footnote`, `mdast-util-gfm-strikethrough`, `mdast-util-gfm-table`, `mdast-util-gfm-task-list-item`, `mdast-util-mdx-expression`, `mdast-util-mdx-jsx`, `mdast-util-mdxjs-esm`, `mdast-util-phrasing`, `mdast-util-to-hast`, `mdast-util-to-markdown`, `mdast-util-to-string`, `micromark`, `micromark-core-commonmark`, `micromark-extension-gfm`, `micromark-extension-gfm-autolink-literal`, `micromark-extension-gfm-footnote`, `micromark-extension-gfm-strikethrough`, `micromark-extension-gfm-table`, `micromark-extension-gfm-tagfilter`, `micromark-extension-gfm-task-list-item`, `micromark-factory-destination`, `micromark-factory-label`, `micromark-factory-space`, `micromark-factory-title`, `micromark-factory-whitespace`, `micromark-util-character`, `micromark-util-chunked`, `micromark-util-classify-character`, `micromark-util-combine-extensions`, `micromark-util-decode-numeric-character-reference`, `micromark-util-decode-string`, `micromark-util-edit-map`, `micromark-util-encode`, `micromark-util-html-tag-name`, `micromark-util-normalize-identifier`, `micromark-util-resolve-all`, `micromark-util-sanitize-uri`, `micromark-util-subtokenize`, `micromark-util-symbol`, `micromark-util-types`, `motion-dom`, `motion-utils`, `ms`, `parse-entities`, `property-information`, `react`, `react-dom`, `react-markdown`, `react-remove-scroll`, `react-remove-scroll-bar`, `react-style-singleton`, `remark-gfm`, `remark-parse`, `remark-rehype`, `remark-stringify`, `scheduler`, `seroval`, `seroval-plugins`, `sonner`, `space-separated-tokens`, `stringify-entities`, `style-to-object`, `tailwind-merge`, `three`, `trim-lines`, `trough`, `unified`, `unist-util-is`, `unist-util-position`, `unist-util-stringify-position`, `unist-util-visit`, `unist-util-visit-parents`, `use-callback-ref`, `use-intl`, `use-sidecar`, `use-sync-external-store`, `vfile`, `vfile-message`, `zod`, `zwitch`
+`@eloqnt/icu-minify`, `@floating-ui/core`, `@floating-ui/dom`, `@floating-ui/react-dom`, `@floating-ui/utils`, `@formatjs/fast-memoize`, `@formatjs/icu-messageformat-parser`, `@formatjs/icu-skeleton-parser`, `@radix-ui/react-arrow`, `@radix-ui/react-compose-refs`, `@radix-ui/react-context`, `@radix-ui/react-dialog`, `@radix-ui/react-dismissable-layer`, `@radix-ui/react-focus-guards`, `@radix-ui/react-focus-scope`, `@radix-ui/react-id`, `@radix-ui/react-popper`, `@radix-ui/react-portal`, `@radix-ui/react-presence`, `@radix-ui/react-primitive`, `@radix-ui/react-slot`, `@radix-ui/react-tooltip`, `@radix-ui/react-use-callback-ref`, `@radix-ui/react-use-controllable-state`, `@radix-ui/react-use-effect-event`, `@radix-ui/react-use-layout-effect`, `@radix-ui/react-use-size`, `@radix-ui/react-visually-hidden`, `@radix-ui/utils`, `@schummar/icu-type-parser`, `@tanstack/history`, `@tanstack/react-router`, `@tanstack/react-store`, `@tanstack/react-virtual`, `@tanstack/router-core`, `@tanstack/store`, `@tanstack/virtual-core`, `@types/debug`, `@types/estree`, `@types/estree-jsx`, `@types/hast`, `@types/mdast`, `@types/ms`, `@types/react`, `@types/react-dom`, `@types/unist`, `@xterm/addon-fit`, `@xterm/addon-search`, `@xterm/addon-unicode11`, `@xterm/addon-web-links`, `@xterm/addon-webgl`, `@xterm/xterm`, `bail`, `ccount`, `character-entities`, `character-entities-html4`, `character-entities-legacy`, `character-reference-invalid`, `clsx`, `cmdk`, `comma-separated-tokens`, `cookie-es`, `csstype`, `debug`, `decode-named-character-reference`, `dequal`, `detect-node-es`, `devlop`, `escape-string-regexp`, `estree-util-is-identifier-name`, `extend`, `framer-motion`, `get-nonce`, `hast-util-to-jsx-runtime`, `hast-util-whitespace`, `html-url-attributes`, `inline-style-parser`, `is-alphabetical`, `is-alphanumerical`, `is-decimal`, `is-hexadecimal`, `is-plain-obj`, `longest-streak`, `markdown-table`, `mdast-util-find-and-replace`, `mdast-util-from-markdown`, `mdast-util-gfm`, `mdast-util-gfm-autolink-literal`, `mdast-util-gfm-footnote`, `mdast-util-gfm-strikethrough`, `mdast-util-gfm-table`, `mdast-util-gfm-task-list-item`, `mdast-util-mdx-expression`, `mdast-util-mdx-jsx`, `mdast-util-mdxjs-esm`, `mdast-util-phrasing`, `mdast-util-to-hast`, `mdast-util-to-markdown`, `mdast-util-to-string`, `micromark`, `micromark-core-commonmark`, `micromark-extension-gfm`, `micromark-extension-gfm-autolink-literal`, `micromark-extension-gfm-footnote`, `micromark-extension-gfm-strikethrough`, `micromark-extension-gfm-table`, `micromark-extension-gfm-tagfilter`, `micromark-extension-gfm-task-list-item`, `micromark-factory-destination`, `micromark-factory-label`, `micromark-factory-space`, `micromark-factory-title`, `micromark-factory-whitespace`, `micromark-util-character`, `micromark-util-chunked`, `micromark-util-classify-character`, `micromark-util-combine-extensions`, `micromark-util-decode-numeric-character-reference`, `micromark-util-decode-string`, `micromark-util-edit-map`, `micromark-util-encode`, `micromark-util-html-tag-name`, `micromark-util-normalize-identifier`, `micromark-util-resolve-all`, `micromark-util-sanitize-uri`, `micromark-util-subtokenize`, `micromark-util-symbol`, `micromark-util-types`, `motion-dom`, `motion-utils`, `ms`, `parse-entities`, `property-information`, `react`, `react-dom`, `react-markdown`, `react-remove-scroll`, `react-remove-scroll-bar`, `react-style-singleton`, `remark-gfm`, `remark-parse`, `remark-rehype`, `remark-stringify`, `scheduler`, `seroval`, `seroval-plugins`, `sonner`, `space-separated-tokens`, `stringify-entities`, `style-to-object`, `tailwind-merge`, `three`, `trim-lines`, `trough`, `unified`, `unist-util-is`, `unist-util-position`, `unist-util-stringify-position`, `unist-util-visit`, `unist-util-visit-parents`, `use-callback-ref`, `use-intl`, `use-sidecar`, `use-sync-external-store`, `vfile`, `vfile-message`, `zod`, `zwitch`
 
 ### OFL-1.1 (2)
 

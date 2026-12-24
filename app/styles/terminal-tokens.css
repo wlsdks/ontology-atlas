@@ -1,0 +1,34 @@
+/*
+ * The terminal (src/widgets/terminal). The ground is the app's raised surface, and the text on it 12:1:
+ * off-white on grey, for text read for hours. The sixteen colours are ours, each at least 4.5:1 on the
+ * ground but for the black, which programs use as a ground.
+ */
+@layer base {
+  :root {
+    --terminal-ground: var(--color-elevated);
+    --terminal-foreground: #dcdbd5;
+    --terminal-cursor: var(--terminal-foreground);
+    --terminal-cursor-accent: var(--terminal-ground);
+    --terminal-selection-background: #2a425d;
+    --terminal-selection-inactive-background: #23303e;
+    --terminal-find: #4f3d1c;
+    --terminal-find-current: #cbaa6d;
+    --terminal-find-current-ink: var(--terminal-ground);
+    --terminal-black: #30302e;
+    --terminal-red: #e29a93;
+    --terminal-green: #90be8a;
+    --terminal-yellow: #cbaa6d;
+    --terminal-blue: #86b3e6;
+    --terminal-magenta: #c2a0d8;
+    --terminal-cyan: #65c1c4;
+    --terminal-white: #cbcbc6;
+    --terminal-bright-black: #9c9b97;
+    --terminal-bright-red: #f3a9a3;
+    --terminal-bright-green: #9fce9a;
+    --terminal-bright-yellow: #dcba7d;
+    --terminal-bright-blue: #96c3f7;
+    --terminal-bright-magenta: #d2afe9;
+    --terminal-bright-cyan: #75d1d4;
+    --terminal-bright-white: #eeede8;
+  }
+}
