@@ -98,6 +98,32 @@ describe('Changes page digest', () => {
     await waitFor(() => expect(within(screen.getByTestId('change-digest')).getAllByRole('heading')[0]).toHaveTextContent('33'));
   });
 
+  const MARK = 'docs: mark 1 concept still true against the code';
+  /** Merged as it answers with `subjects`, each a commit that changed one concept document. */
+  const withSubjects = (...subjects: string[]) => openChanges({
+    mode: 'digest',
+    wrap: (invoke) => async (command, args) => {
+      const answer = await invoke(command, args) as { commits?: object[] };
+      if (!command.endsWith('_briefing') || !answer?.commits?.length) return answer;
+      return { ...answer, sourceRoot: VAULT_ROOT, commits: answer.commits.slice(0, subjects.length).map((commit, at) => ({ ...commit, subject: subjects[at], message: subjects[at], paths: ['capabilities/checkout.md'] })) };
+    },
+  });
+
+  it('counts no commit Atlas made to record a check, and still lists it with the commits', async () => {
+    await withSubjects(MARK, 'docs: undo still true on 1 concept', 'docs(refund): say who decides');
+    const digest = await screen.findByTestId('change-digest');
+    expect(within(digest).getAllByRole('heading')[0]).toHaveTextContent(/^1$/);
+    expect(digest).not.toHaveTextContent('still true');
+    press(screen.getByTestId('change-originals'));
+    press(await screen.findByTestId('briefing-commits'));
+    expect(document.querySelectorAll('[data-commit-hash]')).toHaveLength(3);
+  });
+
+  it('says a day with only those commits has nothing merged', async () => {
+    await withSubjects(MARK);
+    expect(await screen.findByTestId('change-digest-empty')).toHaveTextContent('Nothing was merged in this period.');
+  });
+
   /** Merged with these commits' paths, read in the repository that holds the map. */
   const withPaths = (...paths: string[][]) => openChanges({
     mode: 'digest',

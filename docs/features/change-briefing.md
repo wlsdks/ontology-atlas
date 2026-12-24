@@ -125,8 +125,10 @@ Each row names the concept and offers **Open document** (the Documents view) and
   conversation for the person to read and send; a branch switched there or in a terminal is seen when the
   window is focused again, or within a minute.
 - **Still right where the document changed or the cited file is gone** is the Documents view's own press
-  (`useReviewMark`): it writes the date and time of the review and does not commit. The line under each press says which of the two
-  it does. Undo puts back the file's exact text, and is refused when the file changed since the press.
+  (`useReviewMark`): it writes the date and time of the review and does not commit. The line under each press says in the same
+  words whether it commits, here, on the document's page and on the map; a tidy-up group's note says it for the
+  group's one press. Undo puts back the file's exact text, and is refused when the file changed since the press. The message that
+  offers it leaves with the screen it was pressed on, and the lists keep room under their last row for one.
 
 A review counts at once, committed or not (`src/features/vault-ontology/model/reviewed-evidence.ts`): one made
 after the cited code changed takes the concept off the list, here, on the map and in Domains alike. `reviewed_at`
@@ -189,6 +191,10 @@ The digest, under **Merged**, opens on the most recent day that has changes. Whe
 has none, it reads widening windows back from today (7, 31 and 366 days, then
 the whole history) and opens the day of the newest change it finds. The digest
 is built only from local history; it makes no agent, model or network request.
+
+The commits Atlas makes itself to record a check, a mark or an automation's recheck and the Undo of either,
+are not work anyone merged: the digest, its day and a release count none of them, and the commit list still
+shows them (`src/views/change-briefing/model/atlas-commits.ts`).
 
 The digest uses the workbench page width. It answers two questions in order. A
 person who does not read code asks what changed in the project and what it
@@ -377,8 +383,10 @@ anchors are navigation context, not reconstructed historical meaning.
 Commit subjects are attributed author messages, never verified behavior claims.
 Unmapped evidence can be narrowed by literal source-area paths; these are not
 capabilities. File and message lists expand in batches of up to 40 while full
-counts remain visible. Mapping is limited to capabilities contained in the
-selected project; unknown ownership remains unmapped.
+counts remain visible. When the project's own connected repository is read, mapping is
+limited to the capabilities that project contains. A repository the folder lies in holds
+the code of every project here, so it is read against all of them; unknown ownership
+remains unmapped.
 
 A selected file group contains file navigation only. Select a file to read its
 plain-text code comparison inside Atlas. The comparison is explicitly repository-wide, independently of the selected

@@ -214,7 +214,8 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const loading = byRelease ? releases.spanLoading : dated.loading;
   const error = byRelease ? releases.spanError : dated.error;
   const refresh = byRelease ? releases.refresh : dated.refresh;
-  const { capabilityGroups, conceptTitles, conceptDomains, digest } = useChangeDigest(data, sourceChoice ? NO_DOCS : docs, locale, project, vaultPath, { digest: view === 'digest', files: section === 'files' });
+  /* A read not bound to one project is of a repository every project here may lie in. */
+  const { capabilityGroups, conceptTitles, conceptDomains, digest, hasWork } = useChangeDigest(data, sourceChoice ? NO_DOCS : docs, locale, readProject ? project : null, vaultPath, { digest: view === 'digest', files: section === 'files' });
   const grouped = section === 'files' ? capabilityGroups : null;
   const scopeKey = JSON.stringify([root, readProject, range?.startEpoch, range?.endEpoch, data?.snapshot, data?.head, data?.base, data?.tip]);
   const activeFileOrigin = fileOrigin?.scope === scopeKey ? fileOrigin : null;
@@ -427,8 +428,10 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const validData = data && (data.status === 'measured' || data.status === 'partial');
   /* While the folder's work tree is asked for, the bound read's `no-source` is not the answer yet. */
   const status = resolving ? 'loading' : byRelease ? releaseStatus(root, releases) : briefingStatus({ root, hasRange: Boolean(range), error, loading, data });
+  /* The summary counts work, so a period with only Atlas's own commits is as empty there as one with none. */
+  const summaryStatus = status === null && !byRelease && data?.status === 'measured' && !hasWork ? 'empty' : status;
   const readHistory = (start: number, end: number) => !root ? Promise.resolve(null) : readProject ? gitChangeBriefing(root, readProject, start, end) : gitSourceBriefing(root, start, end);
-  const seekingLatest = !byRelease && chosenAnchor === null && period === 'day' && latestDay === undefined && status === 'empty';
+  const seekingLatest = !byRelease && chosenAnchor === null && period === 'day' && latestDay === undefined && summaryStatus === 'empty';
   useEffect(() => {
     if (!seekingLatest || !root) return;
     let cancelled = false;
@@ -569,7 +572,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
     </>}
     <IconButton label={t('refresh')} onClick={readAgain}><RefreshCw size={16} /></IconButton>
   </section>;
-  const digestStatus = byRelease ? null : seekingLatest ? 'loading' : status === 'empty' ? null : status;
+  const digestStatus = byRelease ? null : seekingLatest ? 'loading' : summaryStatus === 'empty' ? null : summaryStatus;
   const repositoryName = (sourceChoice ?? (data?.sourceRoot || (readProject ? null : root)))?.split('/').at(-1);
   /* The bar already opens with the folder's name: a repository of the same name is not said again, only the way to another. */
   const crumbRepository = repositoryName && repositoryName !== vault.handle?.name ? repositoryName : null;
@@ -614,7 +617,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
       {view === 'digest' && !sourceMissing && digestStatus && digestStatus !== 'loading' && digestStatus !== 'noCommits' && digestStatus !== 'noTags' && !isReadFailure(digestStatus) && <section role="status" data-testid="briefing-status" className="space-y-3 py-6">
         <h2 className="text-title font-[var(--font-weight-strong)]">{t(digestStatus)}</h2>
       </section>}
-      {view === 'digest' && !byRelease && !digestStatus && status === 'empty' && range && <EmptyDigest title={digestCopy('empty')}
+      {view === 'digest' && !byRelease && !digestStatus && summaryStatus === 'empty' && range && <EmptyDigest title={digestCopy('empty')}
         action={latestDay !== null && <Button size="lg" onClick={() => void goLatest()}>{digestCopy('goLatest')}</Button>} />}
       {view === 'digest' && byRelease && !sourceMissing && <ReleasesView reading={releases} digest={digest} groups={capabilityGroups?.groups ?? null} showConcepts={!sourceChoice && docs.length > 0}
         selection={digestSelection} onSelection={setDigestSelection} conceptTitle={id => conceptTitles.get(id) ?? id} conceptDomain={id => conceptDomains.get(id) ?? null} formatTime={formatTime}
@@ -622,7 +625,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
       {!byRelease && !digestStatus && digest && range && <ChangeDigest digest={digest} range={range} unit={timelineUnit(period, range)} selection={digestSelection} onSelection={setDigestSelection} partialCount={digestPartialCount(data)}
         conceptTitle={id => conceptTitles.get(id) ?? id} conceptDomain={id => conceptDomains.get(id) ?? null} mapless={Boolean(sourceChoice) || docs.length === 0} formatTime={formatTime}
         pullUrl={number => githubRepository ? `https://github.com/${githubRepository}/pull/${number}` : null} onOpen={openChange} />}
-      {view === 'digest' && !byRelease && !digestStatus && data?.status === 'partial' && data.commits.length === 0 && <p role="status" className="text-body text-[color:var(--color-status-warning)]">{t('partial')}</p>}
+      {view === 'digest' && !byRelease && !digestStatus && data?.status === 'partial' && !hasWork && <p role="status" className="text-body text-[color:var(--color-status-warning)]">{t('partial')}</p>}
     </div>
     {originalsStarted && <div hidden={view !== 'originals'} className="mx-auto w-full max-w-screen-xl space-y-4 pt-5 px-8">
       <header className="space-y-4 border-b border-[color:var(--color-border-soft)] pb-5">
