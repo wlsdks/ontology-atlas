@@ -21,14 +21,14 @@ The catalogue and what is generated from it: [ai-extension.md](ai-extension.md).
 
 | Fault | Evidence |
 |---|---|
-| One act has the full shape; the others each have their own | Cleanup: a plan id from a press, a log line first, Put back (VERIFIED `work_status/cleanup.rs:1-6`, `:51`, `:53`). A fix's worktree has its own remover with its own checks (VERIFIED `workarounds/fix_worktree.rs:334-351`): no offer, no act log line, and force only when the person chose Discard |
+| One act has the full shape; the others each have their own | Cleanup, now through the door: an offer, a log line first, Put back. A fix's worktree had its own remover with its own checks: no offer, no act log line, and force only when the person chose Discard. It is the act `fix_worktree_delete` since S12 |
 | A process is signalled by its id alone | until S05b; since then only a process key or an uncollected child is signalled (`src-tauri/crates/machine-calls/src/process_key.rs`); 61 sites signal or end a program (N11) |
 | Stopping a conversation checks only its session id | VERIFIED at `abd83933b4` `acp/session.rs:813-818,227-237` |
 | The page can send an agent any line, and Rust puts secrets into it | VERIFIED `acp/session.rs:798-810` (`acp_send(line: String)`, `resolve_secret_refs`) |
 | "Not sent" can be false | a send answers `write-timeout` after 45 s while the writer may still be writing that line: VERIFIED `acp/session.rs:24`, `:211-219`. The page is told it failed; the agent may get it; a retry sends it twice |
 | Three logs, three shapes | N12 |
 | Nothing says who may ask for what | no caller appears in any command's signature; app commands from the app's own page are not gated by Tauri's permission list (VERIFIED `src-tauri/capabilities/default.json:4`); the framework refuses them only from a remote origin that no capability names (VERIFIED `tauri-2.13.1/src/webview/mod.rs:2228-2236`) |
-| Three ways to choose a thread, for acts alone | `in_place` at `acp/session.rs:813`, the blocking pool at `workarounds.rs:80-91`, a spawned thread in `work_status/cleanup.rs`; N10 |
+| Three ways to choose a thread, for acts alone | `in_place` at `acp/session.rs:813`, the blocking pool at `workarounds.rs:80-91`, a spawned thread in Cleanup until it moved to the door; N10 |
 | A second caller needs a second copy | the API runner parses the tool server's two JSON files with its own parser: VERIFIED `vault_agent_tools.rs:38-39`, `:80-116` |
 
 What is already right: the tool server has one path for every tool call, with checks in a fixed
@@ -151,7 +151,7 @@ names a revision no owner raised and fails.
 
 ```
  OFFER   offer(input)   → what a person is shown, and an id that stands for ten minutes (Q14)
- PRESS   the id         → its first press begins | a later one gets the same answer | busy | offer-expired
+ PRESS   the id         → its first press begins, once its claims are free | a later one gets the same answer | offer-expired
          for each target, in the offer's order:
            1 LINE       "will": one line, flushed to the disk
            2 LOOK       the target is read again; what is seen must equal what the offer saw
@@ -176,9 +176,9 @@ names a revision no owner raised and fails.
   place is known by the folders that hold it, so it is one place under each of its paths and before its
   file is made (`confined-files/src/place.rs`); two names that differ in case alone count as one, which
   can only make a press wait. An act that names none runs once at a time. A press that finds a claim
-  taken is refused with `act-busy` at once, and its offer stands.
+  taken waits for it, before its line and before its second look ([Turns](#41-turns)).
 - **A press that is joined holds a blocking thread** until the first one ends, one for each caller. The
-  door sets no bound on them. Slice B's rule is what does: the page has one call of a name under way.
+  door sets no bound on them; the page does, which has one press of an offer under way.
 - **What stops one target and what stops the rest.** A target that changed, or that its act refuses,
   stops no other. A line that cannot be written, a quit and a panic stop every target after them. A
   panic before the change is `atlas-defect`, because it is known that nothing was changed; one inside
@@ -186,10 +186,86 @@ names a revision no owner raised and fails.
   an act gave it costs none. No code of an act runs while a lock of the door is held.
 - **A target that was refused is asked for anew.** Its failure says `never` whatever its class, because the
   offer is spent and the same press gets the same answer. A press refused as a whole keeps its offer.
-- **A quit** closes the door (`Door::close`) and then waits for what runs (`Door::drain`) until a moment
+- **A quit** closes the door (`Door::close`) and then waits for what runs, and for whoever else holds a turn (`Door::drain`), until a moment
   its caller names, so the door and the writers of notes can share one deadline.
+  [Quitting](#quitting-with-an-act-under-way) says how the app uses the two.
 - **After a crash** a line without an ending means one thing: Atlas has no record of how it ended.
-  `Door::unended` lists such lines, and nothing is repeated.
+  `Door::unended` lists such lines, and nothing is repeated. Needs you tells each of them
+  (`acts_cut_off`), and Dismiss ends its line with `became: "seen"` (`Door::seen`).
+
+**Built by S10, slice B: from the page to the door.** Cleanup and its Put back are asked this way.
+
+- **The app holds one door** (`src-tauri/src/app_shell/act_door.rs`), made before the window opens, with
+  its log in app data. Without that folder every press is refused with `cannot-record`.
+- **An act crosses as two calls of its name** (`transports/page.rs`): `{ask:'offer',input}` and
+  `{ask:'press',id,steps}`, where `steps` is the channel that hears each target begin and end. A channel that
+  is not one refuses the press before anything changes; a window that is gone stops nothing.
+- **The page asks with `offer` and `press`** (`src/shared/lib/atlas-client/act.ts`). A second press of an
+  offer under way is the same promise, and another offer whose claim is taken hears `act-busy` at once, as a
+  silent wait behind a long removal would look like a dead button. Acts have a generated map of their own,
+  `Acts`, so `call` cannot ask one.
+- **A press whose answer was lost is `unknown`.** `bridge-broken` and `atlas-defect` leave open whether
+  anything was changed, so after a press they are no refusal; after an offer they are. No step is heard
+  after the answer.
+- **Not built: one call that offers and presses at once.** When a feature needs it, it takes only acts whose
+  `shown` is `null`, tells what became of every target, and has no queue by name: what an act touches, its
+  claims, decides what waits.
+
+### 4.1 Turns
+
+Invariant I2 asks a change with no way back to pass the door. Every other change of a repository takes a
+**turn**, and an act takes the same turn for its claims (`act-door/src/turns.rs`, `Turns::of_the_app`):
+
+- **All claims or none, first come first served.** Whoever waits holds nothing, so two that wait cannot
+  lock each other, and nobody passes one who waits for the same thing. A turn is given back as it is dropped, a
+  panic included.
+- **`wait` waits 30 seconds at most** (Q32), then answers `act-busy`; an act's offer still stands, however
+  long the wait took, and a second press of it meanwhile hears the answer of the first. `now` answers
+  `act-busy` at once, for what may run only while nothing else does. A wait that a sleeping computer
+  stretched ends with `act-busy` as well, once it goes on after waking.
+- **Only a command takes a turn**, in its own file and inside `run_blocking`, since the wait stops its
+  thread; the app's door takes one for each press. Whatever changes something is lent `&Turn`, by the
+  command or by `Cleared::turn`, so an act and a command share one function. It can be lent to the threads
+  of a scope; the turn itself never leaves its thread. A structure rule holds the first sentence
+  (`act-door/tests/structure_rules/turns.rs`), and the compiler the rest.
+- **A quit** answers everyone who waits with `app-closing` and waits for whoever holds.
+- **Who waits can be stopped** (`Turns::wait_unless`, `look_again`): it leaves the line at once. A commit does.
+- **A repository has two parts to claim.** Its files, index and branch are one, `Claim::repository`; its
+  remote is the other, the config file that names it. Git's own locks keep the two apart, so a commit goes
+  through beside a fetch or a push. A change of the remote's address claims both, and so do Cleanup's
+  removal and a fix's deletion: a remote branch can be what made a commit safe to let go, and a fetch
+  prunes. While a fix's files are deleted neither is held, and both are looked at again after it.
+- **A thread that holds a turn and asks again** would wait for itself, so it is refused at once with
+  `atlas-defect`, and so is one that claims nothing. A helper thread it started is not known as its own, and waits out the 30 seconds.
+- **It is memory of one process.** A second Atlas, an agent or a terminal that runs Git takes no turn; Git's own lock
+  and the second look are what hold there.
+
+First ask whether a change can keep what it takes; that is worth more to a person than a line in a log. Of
+312 commands 134 change something, and beside Cleanup's four only three have no way back. A door for all of
+them would have cost about 125 more commands at about 200 lines each (an estimate). *Wrong if* a second
+caller, a bot or a run, may push, pull or restore: that act is written then, with its offer on a card.
+
+### Quitting with an act under way
+
+The door closes first, before the agents are ended, so no act begins meanwhile. Ending the agents writes
+their undo, so the writers of notes close after it. Then both are waited for until one moment, 3 s later
+(N29): an act that takes long never takes the time of a note being saved. A Git run that is still under way then is
+ended with its process group, as a stopped commit is, and what it was part of has 6 s to clean up; if that
+hangs too, it is ended as well and no later run starts. So no hook and no merge goes on after Atlas is gone.
+The window cannot stay meanwhile and say so: the page is asked only before a quit begins, and only when it
+holds unsaved words, and that question is where a commit message not yet used is named. What was cut off
+is in the app log, and a change that was cut off keeps its line without an ending, which the next start tells in Needs you.
+
+**A gap: an update in the app on Windows.** The updater plugin ends the process itself
+(`std::process::exit(0)`, 2.14.1), so no exit event comes and none of the above runs: an act or a save in
+hand is cut off, and agents are not ended. Its `on_before_exit` hook is set on each updater, and the
+page's check makes its updater inside the plugin, whose own builder offers no such hook. Closing the gap
+takes a check of our own in Rust that sets it.
+
+**A long change may let its turn go.** `Cleared::out_of_turn` runs the slow part on what nobody else can
+reach any more, as a folder under a new name, and then waits for the same turn again. An act that is not
+given it makes no further change: it answers with what it did so far, and a later target of the same press
+is `act-busy`. A quit waits for the slow part as for any change.
 
 **Planned, for later slices.** The seven steps below are the plan this door is a part of. Where a step
 differs from the text above, the text above is what runs.
@@ -314,13 +390,13 @@ which answers one of three things:
 | cannot tell | anything else, including a program that is still running, and a "will do" of an act whose port starts a program but with no step line | unsettled, shown with what is there now |
 
 "Untouched" alone is not enough. A Git effect runs as a program the app started, with no group of its own (VERIFIED at `abd83933b4`
-`work_status/cleanup/act.rs:66-79,213`: `git worktree remove` runs through `.status()`, with no deadline), so it outlives a crashed app: the worktree can read "still there" while
+`work_status/cleanup/removal.rs`: `git worktree remove` runs through `.status()`, with no deadline), so it outlives a crashed app: the worktree can read "still there" while
 that program is still removing it. The log is never read to answer a fact about the world.
 [failure-modes.md](failure-modes.md), section 2.1, walks each point where the crash can fall, and
 test T21 holds it for every act.
 
 **Undo is another act.** An act names the act that undoes it, if any. That act has its own offer,
-log line and receipt, as Cleanup's Put back already has (`cleanup.rs:115-116`). An act with no undo
+log line and receipt, as Cleanup's Put back already has. An act with no undo
 says so on screen before the press: a signal and an answered request cannot be taken back.
 
 ## 5. Who may do what
@@ -464,14 +540,20 @@ not under the agent are each refused ([detail/joints.md](detail/joints.md), J12)
 {"v":1,"at":1798100725437,"id":"fe13…","n":0,"became":"done"}
 ```
 
+No line holds a path. `Record::in_repository` adds `will.repository`: a hash of the line's own `id` and
+the real path of the folder every worktree of the repository shares. `Unended::is_in_repository_of` makes
+it again from a folder the person opened, so a row knows whether it is of the open project. The `id`
+is random, so two lines of one repository share nothing and there is no key to lose; who holds the log can
+still test a path they already guess. A line without it says nothing of where it was.
+
 `id`, `n`, `will` and `became` keep their meaning in every later format, and a line of a newer Atlas is
-kept as it is. The lock is on `acts.lock`, which nothing replaces, and is held from the first press until
-Atlas quits. There is no writer task and no inbox: a mutex is enough, as a line costs 3 ms and only a
+kept as it is. The lock is on `acts.lock`, which nothing replaces, and is held from the start, when Atlas
+reads the log, until it quits. There is no writer task and no inbox: a mutex is enough, as a line costs 3 ms and only a
 person's presses write. A log that cannot be written (`cannot-record`), a disk that cannot lock
 (`cannot-lock-record`) and a second Atlas (`another-atlas`) are three codes, because the person has to do
 something else about each. What the disk answered goes to the app's own log as an error kind and number,
 never as text, which may name a path. Not built: the caller's kind on a line, step lines, and the unrecorded stop,
-which S13 brings with a proof type of its own that no act which deletes a file can take.
+which the first stop that is an act brings (S16, S17).
 
 The plan, for what is not said above:
 
@@ -568,11 +650,11 @@ learn "Atlas may have done this", which no source outside Atlas can say.
 | Today | Becomes | Slice |
 |---|---|---|
 | the handler list at `lib.rs:389-681` | the dispatcher in front of it; each domain lists its own operations; the old list shrinks to the shell commands (R1) | S04 onward |
-| `work_status/cleanup/` (plan, act, log) | the door's first act family; its plan id is the offer, its log the act log | S10 |
+| `work_status/cleanup/` (plan, removal, put_back) | the door's first act family; its plan id is the offer, its log the act log | S10 |
 | `machine-calls`'s `ProcessKey::signal` | `machine-calls::signal`, which takes the door's proof of the process key; the bare-id function is gone since S05b | S03, S11 |
-| stop a dev server (built with a log and a lock of its own), stop leftovers (decided in `ed30a160`, not built) | acts, built once on the door | S11 |
-| `workarounds/fix_worktree.rs` removal, worktree removal (ninth exception) | acts with a worktree target | S12 |
-| switches the page sets today (`work_status_set_*`) | Consent acts | S13 |
+| stop a dev server (built with a log and a lock of its own) | the act `server_stop` | S11 |
+| `workarounds/fix_worktree.rs` removal, by Discard and by Remove | the act `fix_worktree_delete` (`workarounds/fix_worktree/deletion.rs`) | S12, built |
+| Git's commands that change a repository | the same commands, each holding a turn | S36 |
 | `acp_stop`, `acp_send`, the permission answer in the page | `agent_end`, `agent_prompt`, `request_answer` | S16, S17 |
 
 Each slice keeps every feature: the same press does the same thing, now through the door.

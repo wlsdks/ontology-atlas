@@ -60,7 +60,7 @@ fn domain_of(domain: usize) -> String {
 /// one file and, every other one, another concept, written through `git fast-import`.
 fn generated(concepts: usize, commits: usize) -> Planted {
     let folder = TestFolder::canonical("map-check-largest");
-    git(&folder, &["init", "-q", "-b", "main"]);
+    test_git_settings::repository(&folder, &[]);
     let mut stream = String::new();
     let add = |stream: &mut String, path: &str, text: &str| {
         let _ = write!(

@@ -587,6 +587,7 @@ mod planted_programs {
             "submodule-hook",
             |repo, submodule, marker| {
                 let hook = repo.join(".git/modules/vendor/hooks/post-index-change");
+                std::fs::create_dir(hook.parent().expect("hooks")).expect("hooks folder");
                 std::fs::write(&hook, format!("#!/bin/sh\n{}\n", touch(marker))).expect("hook");
                 std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755))
                     .expect("chmod");

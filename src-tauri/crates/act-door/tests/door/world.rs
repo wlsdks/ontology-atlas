@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Condvar, Mutex};
 
-use act_door::Door;
+use act_door::{Door, Turn};
 
 #[derive(Clone)]
 pub struct World(Arc<Inside>);
@@ -59,7 +59,7 @@ impl World {
     }
 
     /// The effect: one byte more in a file, so two effects never look like one.
-    pub fn add(&self) {
+    pub fn add(&self, _: &Turn) {
         let mut file = fs::OpenOptions::new()
             .create(true)
             .append(true)

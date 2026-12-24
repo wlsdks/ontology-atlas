@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AcpTurnStart } from '@/features/acp-session';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 
-import { awayProps, folderHolder, heldProps, keptAwayRuntimeId, keptPanels, leftAtRest } from './kept-panels';
+import { awayProps, heldProps, keptAwayRuntimeId, keptHolder, keptPanels, leftAtRest } from './kept-panels';
 import type { AcpChatPanelProps } from '../ui/chat-panel/chat-panel-props';
 
 const props = (vaultRoot: string, extra: Partial<AcpChatPanelProps> = {}): AcpChatPanelProps => ({
@@ -142,12 +142,12 @@ describe('kept agent panels', () => {
     keptPanels.busyReporter('library:a:claude')(true, false, true, stop);
     keptPanels.leave('library:a:claude');
     keptPanels.dropLeft();
-    expect(folderHolder('map:a', '/a')?.stop).toBe(stop);
-    expect(folderHolder('map:b', '/b')).toBeNull();
+    expect(keptHolder('map:a', '/a')?.stop).toBe(stop);
+    expect(keptHolder('map:b', '/b')).toBeNull();
     keptPanels.seat('map:a', props('/a'));
     expect(keys()).toEqual(['library:a:claude', 'map:a']);
     keptPanels.busyReporter('library:a:claude')(false);
-    expect(folderHolder('map:a', '/a')).toBeNull();
+    expect(keptHolder('map:a', '/a')).toBeNull();
   });
 
   const parkWaiting = (key: string, extra: Partial<AcpChatPanelProps> = {}, readOnly = false) => {
@@ -163,16 +163,16 @@ describe('kept agent panels', () => {
     keptPanels.update('project:a', props('/a'));
     keptPanels.seat('library:a', props('/a'));
     expect(keys()).toEqual(['map:a', 'project:a', 'library:a']);
-    expect(folderHolder('library:a', '/a')?.key).toBe('map:a');
-    expect(folderHolder('map:b', '/b')).toBeNull();
+    expect(keptHolder('library:a', '/a')?.key).toBe('map:a');
+    expect(keptHolder('map:b', '/b')).toBeNull();
 
     // Answered from another screen: it runs on, and still nothing else may start in its folder.
     keptPanels.busyReporter('map:a')(true);
     keptPanels.update('library:a', props('/a'));
-    expect(folderHolder('library:a', '/a')?.key).toBe('map:a');
+    expect(keptHolder('library:a', '/a')?.key).toBe('map:a');
 
     keptPanels.busyReporter('map:a')(false);
-    expect(folderHolder('library:a', '/a')).toBeNull();
+    expect(keptHolder('library:a', '/a')).toBeNull();
     keptPanels.update('library:a', props('/a'));
     expect(keys()).toEqual(['project:a', 'library:a']);
   });
@@ -182,14 +182,14 @@ describe('kept agent panels', () => {
     keptPanels.busyReporter('map:a')(false);
     keptPanels.seat('map:a', props('/a'));
     keptPanels.busyReporter('map:a')(true);
-    expect(folderHolder('library:a', '/a')).toBeNull();
+    expect(keptHolder('library:a', '/a')).toBeNull();
   });
 
   it('lets a read-only turn wait on its card without holding the folder', () => {
     parkWaiting('library:a', {}, true);
     keptPanels.seat('map:a', props('/a'));
     expect(keys()).toEqual(['library:a', 'map:a']);
-    expect(folderHolder('map:a', '/a')).toBeNull();
+    expect(keptHolder('map:a', '/a')).toBeNull();
   });
 
   it('ends a writing Library turn with its screen unless it was chosen to outlive it', () => {

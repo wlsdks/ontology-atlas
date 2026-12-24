@@ -6,6 +6,7 @@ use std::fs;
 use std::path::Path;
 use std::time::SystemTime;
 
+use act_door::Turn;
 use hardened_git::OperationInProgress;
 
 use super::{Kept, Plan, undo::take_back};
@@ -41,6 +42,7 @@ pub(in super::super) enum Aborted {
 }
 
 pub(in super::super) fn abort(
+    turn: &Turn,
     repo_root: &Path,
     stopped: &Stopped,
     merged: &Merged,
@@ -52,10 +54,11 @@ pub(in super::super) fn abort(
     let withheld = withheld(repo_root, &plan.kept)?;
     let committed = tree(repo_root, &stopped.head)?;
     let known = &stopped.index;
-    let Some(index) = IndexBefore::read(repo_root, &stopped.git_dir, known)? else {
+    let Some(index) = IndexBefore::read(turn, repo_root, &stopped.git_dir, known)? else {
         return Ok(Aborted::Changed);
     };
     let mut press = Press {
+        turn,
         repo_root,
         stopped,
         merged,
@@ -63,7 +66,7 @@ pub(in super::super) fn abort(
         question,
         committed: &committed,
         index,
-        aside: SetAside::of(Act::Abort),
+        aside: SetAside::of(turn, Act::Abort),
         seen: BTreeMap::new(),
         in_place: BTreeSet::new(),
         brought: None,
@@ -103,6 +106,7 @@ enum Ended {
 }
 
 struct Press<'a> {
+    turn: &'a Turn,
     repo_root: &'a Path,
     stopped: &'a Stopped,
     merged: &'a Merged,
@@ -110,7 +114,7 @@ struct Press<'a> {
     question: &'a str,
     committed: &'a Entries,
     index: IndexBefore<'a>,
-    aside: SetAside,
+    aside: SetAside<'a>,
     /// What stood at the place of each planned file before the press.
     seen: BTreeMap<&'a str, Left>,
     /// The named ones that are not aside.
@@ -135,7 +139,7 @@ impl Press<'_> {
             return Ok(Ended::Changed);
         }
         self.brought = Some(Brought::look(self));
-        let run = run_git_write(self.repo_root, &ABORT);
+        let run = run_git_write(self.turn, self.repo_root, &ABORT);
         // Asked of the repository: Git may end with an error, or not end, over what it does after the
         // abort.
         if unfinished(self.repo_root)? == Some(OperationInProgress::Merge) {
@@ -169,6 +173,7 @@ impl Press<'_> {
     /// Everything as it was before the press, and the names of what is not.
     fn undo(self) -> Vec<String> {
         let Self {
+            turn,
             repo_root,
             stopped,
             plan,
@@ -188,7 +193,7 @@ impl Press<'_> {
             return paths.into_iter().collect();
         };
         let is_own = |path: &str| own.contains(path);
-        match take_back(repo_root, stopped, plan, committed, is_own) {
+        match take_back(turn, repo_root, stopped, plan, committed, is_own) {
             Ok(found) => others.extend(found),
             Err(error) => {
                 log::warn!("git: nobody can say what an abort left: {error}");
@@ -199,7 +204,7 @@ impl Press<'_> {
             let mut now = Left::read(repo_root, path);
             // The person had taken it away, and Git wrote the last commit's there.
             if *before == Left::Nothing && now != Left::Nothing {
-                clear(repo_root, "HEAD", path);
+                clear(turn, repo_root, "HEAD", path);
                 clear_folders(repo_root, path);
                 now = Left::read(repo_root, path);
             }
@@ -239,7 +244,7 @@ impl Press<'_> {
         if taken.is_empty() {
             return Ok(true);
         }
-        let written = write_staged(self.repo_root, &taken);
+        let written = write_staged(self.turn, self.repo_root, &taken);
         self.aside.note(self.repo_root, &taken);
         written.map(|()| true)
     }

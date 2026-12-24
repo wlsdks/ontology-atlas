@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
+use serde::de::IgnoredAny;
 use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
 
@@ -32,9 +33,41 @@ const GOLDENS: [(&str, &str); 15] = goldens![
     "updates",
 ];
 
+/// Lines of a real program, which the page never read here: they hold the types and no reading.
+const PROGRAMS: [(&str, &str); 21] = goldens![
+    "programs/claude-agent-acp-0.119.2/allow-sent-after-cancel",
+    "programs/claude-agent-acp-0.119.2/background-agent-asks-inside-the-turn",
+    "programs/claude-agent-acp-0.119.2/background-agent-behind-a-card-then-speech-after-the-turn",
+    "programs/claude-agent-acp-0.119.2/cancel-after-a-full-pipe",
+    "programs/claude-agent-acp-0.119.2/cancel-and-card-answered-cancelled",
+    "programs/claude-agent-acp-0.119.2/cancel-and-card-not-answered",
+    "programs/claude-agent-acp-0.119.2/cancel-glued-to-a-broken-line",
+    "programs/claude-agent-acp-0.119.2/cancel-on-the-heels-of-allow",
+    "programs/claude-agent-acp-0.119.2/cancel-while-atlas-does-not-read",
+    "programs/claude-agent-acp-0.119.2/cancel-withdraws-a-background-agents-card",
+    "programs/claude-agent-acp-0.119.2/cancelled-answer-without-a-cancel",
+    "programs/claude-agent-acp-0.119.2/card-with-no-turn-open",
+    "programs/claude-agent-acp-0.119.2/eight-reads-held-behind-a-card",
+    "programs/claude-agent-acp-0.119.2/killed-while-text-streams",
+    "programs/claude-agent-acp-0.119.2/killed-with-a-card-open",
+    "programs/claude-agent-acp-0.119.2/loaded-after-the-kill",
+    "programs/claude-agent-acp-0.119.2/loaded-after-the-second-kill",
+    "programs/claude-agent-acp-0.119.2/mode-narrowed-in-the-turn",
+    "programs/claude-agent-acp-0.119.2/start",
+    "programs/claude-agent-acp-0.119.2/tool-server-calls",
+    "programs/claude-agent-acp-0.119.2/two-writes-in-one-message",
+];
+
+/// A cancel Atlas would have written behind half a line: broken on purpose, so no line of Atlas.
+const GLUED: &str = "programs/claude-agent-acp-0.119.2/cancel-glued-to-a-broken-line";
+
+fn all_goldens() -> impl Iterator<Item = (&'static str, &'static str)> {
+    GOLDENS.into_iter().chain(PROGRAMS)
+}
+
 /// The members with a value that these types leave in the line, because nothing of the page reads
 /// them, and the shapes the page drops too.
-const LEFT_IN_THE_LINE: [&str; 17] = [
+const LEFT_IN_THE_LINE: [&str; 33] = [
     // An option whose kind is no word, and a plan of lists: the page reads neither.
     "permission.options.{kind,optionId}",
     "permission.options.{name}",
@@ -50,6 +83,23 @@ const LEFT_IN_THE_LINE: [&str; 17] = [
     "update.locations.line",
     "update.locations.{line}",
     "update.title",
+    // Only a real program sent these; Atlas acts on none.
+    "result._meta",
+    "result.agentCapabilities._meta",
+    "result.agentCapabilities.auth",
+    "result.agentCapabilities.mcpCapabilities",
+    "result.agentCapabilities.providers",
+    "result.agentCapabilities.sessionCapabilities.additionalDirectories",
+    "result.agentCapabilities.sessionCapabilities.close",
+    "result.agentCapabilities.sessionCapabilities.delete",
+    "result.agentCapabilities.sessionCapabilities.fork",
+    "result.agentCapabilities.sessionCapabilities.options",
+    "result.agentCapabilities.sessionCapabilities.resume",
+    "result.agentCapabilities.sessionCapabilities.status",
+    "result.agentCapabilities.sessionCapabilities.title",
+    "result.configOptions.type",
+    "result.usage",
+    "update.configOptions.type",
     // `Value` refuses their number or depth; what the types read of them is held to the page.
     "the line of request 13",
     "the line of request 14",
@@ -105,11 +155,16 @@ fn agent_lines(golden: &str) -> Vec<AgentLine> {
 #[test]
 fn every_line_the_page_sent_is_a_line_these_types_write_with_the_same_meaning() {
     let mut lines = 0;
-    for (name, golden) in GOLDENS {
+    let mut unread = Vec::new();
+    for (name, golden) in all_goldens() {
         for entry in entries(golden) {
             let Entry::FromAtlas(line) = entry else {
                 continue;
             };
+            if name == GLUED && serde_json::from_str::<IgnoredAny>(line).is_err() {
+                unread.push(line);
+                continue;
+            }
             let said =
                 AtlasSaid::read(line).unwrap_or_else(|error| panic!("{name}: {error}: {line}"));
             let written = said.line().expect("a line");
@@ -117,13 +172,14 @@ fn every_line_the_page_sent_is_a_line_these_types_write_with_the_same_meaning() 
             lines += 1;
         }
     }
-    assert!(lines > 30, "{lines} lines");
+    assert!(lines > 90, "{lines} lines");
+    assert_eq!(unread.len(), 1, "{unread:?}");
 }
 
 #[test]
 fn every_message_of_an_agent_means_the_same_when_it_is_written_back_and_read_again() {
     let mut messages = 0;
-    for (name, golden) in GOLDENS {
+    for (name, golden) in all_goldens() {
         for line in agent_lines(golden) {
             let Ok(said) = line.said() else { continue };
             let again = AgentLine::read(said.line().expect("a line"));
@@ -131,13 +187,13 @@ fn every_message_of_an_agent_means_the_same_when_it_is_written_back_and_read_aga
             messages += 1;
         }
     }
-    assert!(messages > 60, "{messages} messages");
+    assert!(messages > 600, "{messages} messages");
 }
 
 #[test]
 fn a_member_these_types_leave_in_the_line_is_on_the_list() {
     let mut left = BTreeSet::new();
-    for (_, golden) in GOLDENS {
+    for (_, golden) in all_goldens() {
         let mut calls = HashMap::new();
         for entry in entries(golden) {
             match entry {
@@ -185,6 +241,9 @@ fn compare_with_the_line(
             let of = |line: &Value| line["params"]["update"].clone();
             left_out("update", &of(&line), &of(&written), left);
         }
+        AgentSaid::Tells(AgentNews::Withdraws(_)) | AgentSaid::CouldNotRead(_) => {
+            assert_eq!(value(&said.line().expect("a line")), line);
+        }
         AgentSaid::Tells(AgentNews::Unknown(_)) => {}
         AgentSaid::Answers { id, answer } => {
             let Some(call) = id.call().and_then(|id| calls.get(&id)) else {
@@ -203,6 +262,7 @@ fn typed_result<'a>(call: &AtlasCall, answer: &'a Answer) -> Result<Value, &'a R
         AtlasCall::New(_) | AtlasCall::Load(_) => json!(answer.result::<Opened>()?),
         AtlasCall::List(_) => json!(answer.result::<SessionRows>()?),
         AtlasCall::Prompt(_) => json!(answer.result::<TurnEnded>()?),
+        AtlasCall::SetConfigOption(_) => json!(answer.result::<ConfigOptions>()?),
         AtlasCall::SetModel(_) | AtlasCall::SetMode(_) => json!({}),
     };
     Ok(typed)
@@ -286,7 +346,10 @@ fn reading(line: &AgentLine, calls: &HashMap<CallId, AtlasCall>, told: &mut Told
     match line.said() {
         Err(Unread::NotJson) => Some(json!({ "notice": "unparsable" })),
         Err(Unread::Blank | Unread::NotAMessage | Unread::TooLong { .. })
-        | Ok(AgentSaid::Tells(AgentNews::Unknown(_))) => None,
+        | Ok(
+            AgentSaid::Tells(AgentNews::Unknown(_) | AgentNews::Withdraws(_))
+            | AgentSaid::CouldNotRead(_),
+        ) => None,
         Ok(AgentSaid::Asks { id, ask }) => Some(match ask {
             AgentAsk::Permission(request) => ask_reading(id, request, told),
             AgentAsk::Unknown(Unknown { method, .. }) => {
@@ -466,6 +529,8 @@ fn update_reading(update: &SessionUpdate) -> Value {
         SessionUpdate::CurrentModeUpdate(moved) => {
             json!({ "update": "current_mode_update", "modeId": moved.current_mode_id })
         }
+        SessionUpdate::ConfigOptionUpdate(_) => json!({ "update": "config_option_update" }),
+        SessionUpdate::SessionInfoUpdate(_) => json!({ "update": "session_info_update" }),
         SessionUpdate::Unknown(update) => {
             let update: Value = update.parse().expect("an update");
             json!({ "update": update["sessionUpdate"] })
@@ -517,6 +582,7 @@ fn answer_reading(call: &AtlasCall, answer: &Answer) -> Option<Value> {
         }
         AtlasCall::SetModel(_) => ("session/set_model", Ok(json!(accepted))),
         AtlasCall::SetMode(_) => ("session/set_mode", Ok(json!(accepted))),
+        AtlasCall::SetConfigOption(_) => ("session/set_config_option", Ok(json!(accepted))),
         AtlasCall::New(_) => (
             "session/new",
             answer.result().map(|opened| opened_reading(&opened)),
@@ -623,6 +689,68 @@ fn told(update: &str) -> AgentLine {
     AgentLine::read(format!(
         r#"{{"jsonrpc":"2.0","method":"session/update","params":{{"sessionId":"s1","update":{update}}}}}"#
     ))
+}
+
+fn program(case: &str) -> &'static str {
+    let named = |(name, _): &(&str, &str)| name.ends_with(&format!("/{case}"));
+    let (_, golden) = PROGRAMS.into_iter().find(named).expect("a golden");
+    golden
+}
+
+/// One withdraws a card in the turn, one after the turn's own answer.
+#[test]
+fn a_program_takes_back_the_card_it_asked() {
+    for case in [
+        "cancel-and-card-not-answered",
+        "cancel-withdraws-a-background-agents-card",
+    ] {
+        let mut asked = Vec::new();
+        let mut withdrawn = Vec::new();
+        for line in agent_lines(program(case)) {
+            match line.said() {
+                Ok(AgentSaid::Asks { id, .. }) => asked.push(id.clone()),
+                Ok(AgentSaid::Tells(AgentNews::Withdraws(back))) => {
+                    withdrawn.push(back.request_id.clone());
+                }
+                _ => {}
+            }
+        }
+        assert_eq!(withdrawn.len(), 1, "{case}");
+        assert!(asked.contains(&withdrawn[0]), "{case}: {withdrawn:?}");
+    }
+}
+
+#[test]
+fn a_line_the_program_could_not_read_is_answered_without_a_name() {
+    let lines = agent_lines(program("cancel-glued-to-a-broken-line"));
+    let mut codes = lines.iter().filter_map(|line| match line.said() {
+        Ok(AgentSaid::CouldNotRead(error)) => error.code(),
+        _ => None,
+    });
+    assert_eq!(codes.next(), Some(-32700));
+    assert_eq!(codes.next(), None);
+}
+
+/// The program answers `session/set_mode` and says where it is only here.
+#[test]
+fn a_move_to_another_mode_is_read_from_the_options() {
+    let lines = agent_lines(program("mode-narrowed-in-the-turn"));
+    let modes = lines.iter().filter_map(|line| match line.said() {
+        Ok(AgentSaid::Tells(AgentNews::Update {
+            update: SessionUpdate::ConfigOptionUpdate(told),
+            ..
+        })) => told
+            .config_options
+            .iter()
+            .flatten()
+            .find(|option| option.category == Some(ConfigCategory::Mode))
+            .and_then(|option| option.current_value.clone()),
+        _ => None,
+    });
+    let modes: Vec<ConfigValue> = modes.collect();
+    let at = |mode: &str| modes.iter().position(|told| told.as_str() == mode);
+    assert!(at("acceptEdits") < at("default"), "{modes:?}");
+    assert!(at("acceptEdits").is_some(), "{modes:?}");
 }
 
 #[test]

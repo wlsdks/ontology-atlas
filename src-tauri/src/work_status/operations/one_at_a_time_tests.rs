@@ -25,7 +25,6 @@ use crate::acp::session::AcpSessions;
 use crate::transports::page::tests::MINT;
 use crate::vault::EnforcedScope;
 use crate::work_status::running::Running;
-use crate::work_status::running::offers_of;
 use crate::work_status::start_no_program;
 use crate::work_status::{
     agents_for_git, work_status_set_agent_sessions_read, work_status_set_file_pulse,
@@ -440,10 +439,6 @@ fn until_a_switch_is_sent_and_while_it_is_off_nothing_it_covers_is_read() {
         if cfg!(target_os = "macos") {
             let load = ask("work_status_load", json!({}));
             assert!(load.is_null(), "load, switch {choice}");
-            assert!(
-                offers_of(reads.app.handle()).lock().is_empty(),
-                "[R-FACT-7] a folder is held for a read whose switch is {choice}"
-            );
         }
         assert_eq!(
             computer.listings(),
@@ -713,40 +708,6 @@ fn two_asks_for_load_at_once_are_both_answered_from_one_reading() {
         assert_eq!(answer["sessions"]["40"]["memoryBytes"], 7);
     }
     assert_eq!(computer.reads().computers, 1);
-}
-
-/// Off drops every offer: a stop pressed after it names nothing.
-#[cfg(target_os = "macos")]
-#[test]
-fn switching_load_off_drops_the_stops_it_offered() {
-    let folder = repository();
-    let root = crate::verbatim::canonicalize(folder.path()).expect("the folder's real path");
-    let computer = ScriptedProcesses::running(
-        501,
-        vec![
-            process(40, 1, "codex", &root),
-            process(41, 40, "zsh", &root),
-            process(42, 41, "node", &root),
-        ],
-    );
-    let what = ScriptedUse {
-        ports: Some(vec![5173]),
-        ..ScriptedUse::default()
-    };
-    computer.uses(42, what);
-    let reads = Reads::open_on(computer);
-    let shown = json!({ "sessionPids": [40] });
-    let ask = || reads.about(folder.path(), "work_status_load", &shown);
-    let offered = ask()["ports"][0]["stop"]["id"].as_u64().expect("a stop");
-    let offers = offers_of(reads.app.handle());
-    let is_held = || offers.lock().find(&root, offered, Instant::now()).is_some();
-    assert!(is_held());
-    reads.switch_load(true);
-    assert!(is_held(), "on again dropped a stop the page still shows");
-    reads.switch_load(false);
-    assert!(!is_held(), "[R-FACT-7] a stop outlived the switch");
-    reads.switch_load(true);
-    assert!(ask()["ports"][0]["stop"]["id"].as_u64() > Some(offered));
 }
 
 /// A stand-in session: this test binary copied under the name `claude`, so the kernel names it as

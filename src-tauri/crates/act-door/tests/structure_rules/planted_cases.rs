@@ -8,6 +8,7 @@ use crate::machine_reads;
 use crate::module_cycles;
 use crate::operations::{self, OperationFile};
 use crate::shipped_source::{Module, planted};
+use crate::turns;
 use crate::{service_crates, waits, wire_types};
 
 const LIST: &str = "ontology_atlas::shelf::operations";
@@ -139,6 +140,13 @@ fn what_is_answered_at_once_names_nothing_that_waits() {
     }
     let read = found(LISTED, &format!("{GOOD}{writes}"), &[]);
     assert!(read.is_empty(), "a fetch may: {read:#?}");
+    let act = GOOD.replace("impl Fetch for", "impl Act for");
+    let act = found(
+        &LISTED.replace("fetch", "act"),
+        &format!("{act}{writes}"),
+        &[],
+    );
+    assert!(act.is_empty(), "an act may: {act:#?}");
 }
 
 #[test]
@@ -653,6 +661,38 @@ fn a_type_crosses_by_the_attribute_or_stands_on_the_list_that_shrinks() {
         ] {
             assert!(wire_types::offences(&planted(place, by_hand)).is_empty());
         }
+    }
+}
+
+#[test]
+fn a_turn_is_taken_by_a_command_off_the_async_threads_and_nowhere_else() {
+    let of = |path: &str, text: &str| turns::offences(&planted(path, text)).len();
+    let command = |body: &str| format!("#[tauri::command] async fn git_pull() {{ {body} }}");
+    let waits = "Turns::of_the_app().wait([claim])";
+    let blocking = format!("run_blocking(move || {{ let turn = {waits}?; pull(&turn) }}).await");
+    let git = "ontology_atlas::git::commands";
+    assert_eq!(of(git, &command(&blocking)), 0);
+    let shared = format!(
+        "{} async fn in_turn() {{ {blocking} }}",
+        command("in_turn().await")
+    );
+    assert_eq!(of(git, &shared), 0);
+    assert_eq!(
+        of(
+            "ontology_atlas::app_shell::act_door",
+            &format!("fn of() {{ {waits} }}")
+        ),
+        0
+    );
+    for refused in [
+        command(waits),
+        format!("fn helper() {{ {blocking} }}"),
+        format!("{} fn helper() {{ {waits} }}", command(&blocking)),
+        command("log!(Turns::of_the_app())"),
+        command("run_blocking(|| Turns::shared_with_nobody().wait([claim]))"),
+        "use act_door::Turns as Table;".to_owned(),
+    ] {
+        assert_eq!(of(git, &refused), 1, "{refused}");
     }
 }
 

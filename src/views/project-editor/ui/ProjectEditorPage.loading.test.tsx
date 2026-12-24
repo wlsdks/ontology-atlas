@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { hasUnsavedText, moveDropsUnsavedText } from "@/shared/lib/navigation/unsaved-text";
+import { FixedLocalVault } from "@/tests/helpers/fixed-local-vault";
 import { ProjectEditorPage } from "./ProjectEditorPage";
 
 const mocks = vi.hoisted(() => ({
@@ -71,7 +72,7 @@ async function mountEditableProject(returnTo = '/project/fallback/?slug=project'
   vi.clearAllMocks();
   mocks.loaded = true;
   mocks.projects = [{ slug: 'project', name: 'Project', tags: [], stack: [], links: [], dependencies: [] }] as never[];
-  render(<ProjectEditorPage mode="edit" slug="project" returnTo={returnTo} />);
+  render(<FixedLocalVault vault={{ manifest: null, fileHandles: new Map() }}><ProjectEditorPage mode="edit" slug="project" returnTo={returnTo} /></FixedLocalVault>);
   await screen.findByTestId('project-form');
 }
 

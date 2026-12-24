@@ -1,12 +1,15 @@
 //! Each press is compared with what Git itself says of the repository before and after it.
 
 use std::fs;
+use tauri::async_runtime::block_on;
 
 use serde_json::{Value, json};
 
 use super::*;
 use crate::git::repository_changes::git_repository_changes;
 use crate::git::repository_files::test_support::{Planted, numbered};
+use crate::git::test_support::presses::git_commit_chosen;
+use crate::git::turn::git_commit_stop;
 
 mod before;
 mod filtered;
@@ -126,6 +129,7 @@ impl Planted {
     }
 
     /// `press` makes no commit, answers `expected` and leaves everything as it was.
+    #[expect(clippy::needless_pass_by_value, reason = "each caller makes one")]
     #[track_caller]
     fn refuses(&self, expected: Value, press: impl FnOnce() -> Value) {
         let before = self.records();
@@ -243,7 +247,7 @@ fn more_files_than_a_command_line_names_go_in_together() {
     let name = |at: usize| format!("{}/{at}.txt", "a-long-folder-name".repeat(4));
     let names: Vec<String> = (0..COUNT).map(name).collect();
     for name in &names {
-        planted.write(name, name);
+        planted.write(name, "one\n");
     }
     planted.write("a.txt", "two\n");
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
@@ -358,5 +362,5 @@ fn a_folder_outside_a_repository_has_no_answer() {
     let vault = outside.to_string_lossy().into_owned();
     let answer = git_commit_chosen(vault.clone(), "x".to_string(), None, None, Vec::new());
     assert_eq!(answer, Ok(None));
-    assert_eq!(git_commit_stop(vault), Ok(false));
+    assert_eq!(block_on(git_commit_stop(vault)), Ok(false));
 }

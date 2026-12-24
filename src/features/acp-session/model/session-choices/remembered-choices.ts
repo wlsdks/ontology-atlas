@@ -1,7 +1,7 @@
 import { readStoredJson, removeStoredText, writeStoredJson } from "@/shared/lib/preferences/preference-storage/browser-storage";
 /**
- * The chat tool and model a person last chose, per absolute folder path on this Mac, and the models
- * each tool last offered, so Settings can list them before a conversation opens. A convenience
+ * The chat tool and model a person last chose, per absolute folder path on this Mac, the mode each of
+ * the last conversations was seen in, and the models each tool last offered, so Settings can list them before a conversation opens. A convenience
  * only: an entry that no longer names an offered tool or model is ignored, never applied.
  */
 
@@ -19,7 +19,11 @@ export interface OfferedModel {
 /** A tool's list is bounded so a misbehaving adapter cannot grow the stored value without end. */
 const MAX_OFFERED_MODELS = 64;
 
+/** Conversations whose mode is kept, the latest last. */
+const MAX_SEEN_MODES = 200;
+
 interface Remembered {
+  modes: Map<string, string>;
   tools: Map<string, ToolEntry>;
   models: Map<string, ModelEntry>;
   offered: Map<string, readonly OfferedModel[]>;
@@ -29,14 +33,17 @@ const modelKey = (folder: string, toolId: string) => `${folder}\u0000${toolId}`;
 const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
 
 function parse(value: unknown): Remembered {
-  const remembered: Remembered = { tools: new Map(), models: new Map(), offered: new Map() };
+  const remembered: Remembered = { modes: new Map(), tools: new Map(), models: new Map(), offered: new Map() };
   if (!value || typeof value !== 'object') return remembered;
-  const record = value as { v?: unknown; tools?: unknown; models?: unknown; offered?: unknown };
+  const record = value as { v?: unknown; modes?: unknown; tools?: unknown; models?: unknown; offered?: unknown };
   if (record.v !== VERSION) return remembered;
   for (const item of Array.isArray(record.tools) ? record.tools : []) {
     if (Array.isArray(item) && item.length === 2 && item.every(isText)) {
       remembered.tools.set(item[0], [item[0], item[1]]);
     }
+  }
+  for (const item of Array.isArray(record.modes) ? record.modes : []) {
+    if (Array.isArray(item) && item.length === 2 && item.every(isText)) remembered.modes.set(item[0], item[1]);
   }
   for (const item of Array.isArray(record.models) ? record.models : []) {
     if (Array.isArray(item) && item.length === 3 && item.every(isText)) {
@@ -64,6 +71,7 @@ function write(change: (remembered: Remembered) => void): void {
   change(remembered);
   writeStoredJson(STORAGE_KEY, {
     v: VERSION,
+    modes: [...remembered.modes].slice(-MAX_SEEN_MODES),
     tools: [...remembered.tools.values()],
     models: [...remembered.models.values()],
     offered: [...remembered.offered].map(([toolId, models]) => [toolId, models.map(({ id, name }) => [id, name])]),
@@ -82,6 +90,19 @@ export function rememberedTool(folder: string | null): string | null {
 export function rememberTool(folder: string | null, toolId: string): void {
   if (!folder || !toolId) return;
   write((remembered) => remembered.tools.set(folder, [folder, toolId]));
+}
+
+/** The mode a person last saw a conversation in: an agent may bring it back in another. */
+export function lastSeenMode(sessionId: string): string | null {
+  return read().modes.get(sessionId) ?? null;
+}
+
+export function rememberSeenMode(sessionId: string, modeId: string): void {
+  if (!sessionId || !modeId || lastSeenMode(sessionId) === modeId) return;
+  write((remembered) => {
+    remembered.modes.delete(sessionId);
+    remembered.modes.set(sessionId, modeId);
+  });
 }
 
 export function rememberedModel(folder: string | null, toolId: string): string | null {

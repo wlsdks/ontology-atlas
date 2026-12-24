@@ -729,7 +729,7 @@ mod planted {
         let root = crate::verbatim::canonicalize(folder).expect("a real folder");
         let (main, csv) = (root.join("main"), root.join("csv"));
         fs::create_dir_all(&main).expect("the folder is made");
-        git(&main, &["init", "-q", "-b", "main"]);
+        test_git_settings::repository(&main, &[]);
         for index in 0..100 {
             write(&main, &format!("src/file-{index:02}.ts"), "one");
         }

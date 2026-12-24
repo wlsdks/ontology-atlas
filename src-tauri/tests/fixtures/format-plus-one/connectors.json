@@ -1,0 +1,4 @@
+{
+  "version": 2,
+  "servers": [{ "id": "c1", "name": "notion", "place": "2027" }]
+}

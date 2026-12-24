@@ -12,9 +12,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::git::commits::{git_diff, git_history};
-use crate::git::document::version_text::{git_text_at, git_text_before};
 use crate::git::incoming::git_incoming;
-use crate::git::passages::git_passages;
 use crate::git::status::git_status;
 
 /// 2026-12-20T09:00:00+09:00, when the first commit was made.
@@ -313,53 +311,29 @@ fn recorded(planted: &Planted) -> Vec<(&'static str, Vec<Value>)> {
         let answer = git_history(vault(), Some(60), path.map(str::to_string)).unwrap();
         call(json!({ "limit": 60, "path": path }), steady(answer))
     };
-    let passages = |commit: Option<&str>| {
-        let answer = git_passages(vault(), commit.map(str::to_string)).unwrap();
-        call(json!({ "commit": commit }), steady(answer))
-    };
     let whole = history(None);
     let incoming = steady(git_incoming(vault()).unwrap());
-    let uncommitted = passages(None);
-
-    let mut documents = BTreeSet::new();
-    let (mut all_passages, mut before, mut at) = (vec![uncommitted.clone()], vec![], vec![]);
-    let rows = |answer: &Value| answer.as_array().unwrap().clone();
-    let incoming_rows = rows(&incoming["commits"]);
-    let own = rows(&whole["answer"]);
-    for (row, is_own) in own
+    let changed = [
+        "log",
+        "--format=",
+        "--name-only",
+        "--first-parent",
+        "-m",
+        "--",
+        "map",
+    ];
+    let uncommitted = ["ls-files", "--modified", "--others", "--", "map"];
+    let documents: BTreeSet<String> = [&changed[..], &uncommitted]
         .iter()
-        .map(|row| (row, true))
-        .chain(incoming_rows.iter().map(|row| (row, false)))
-    {
-        let commit = row["hash"].as_str().unwrap();
-        let answer = passages(Some(commit));
-        for document in rows(&answer["answer"]["documents"])
-            .iter()
-            .filter(|_| is_own)
-        {
-            let path = document["path"].as_str().unwrap().to_string();
-            let args = json!({ "relativePath": path, "commit": commit });
-            before.push(call(
-                args.clone(),
-                steady(git_text_before(vault(), path.clone(), commit.into()).unwrap()),
-            ));
-            at.push(call(
-                args,
-                steady(git_text_at(vault(), path.clone(), commit.into()).unwrap()),
-            ));
-            documents.insert(path);
-        }
-        all_passages.push(answer);
-    }
-    for document in rows(&uncommitted["answer"]["documents"]) {
-        let path = document["path"].as_str().unwrap().to_string();
-        let answer = steady(git_text_at(vault(), path.clone(), "HEAD".into()).unwrap());
-        at.push(call(
-            json!({ "relativePath": path, "commit": "HEAD" }),
-            answer,
-        ));
-        documents.insert(path);
-    }
+        .flat_map(|args| {
+            planted
+                .git(args)
+                .lines()
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        })
+        .filter(|path| !path.is_empty())
+        .collect();
     let mut histories = vec![whole];
     histories.extend(documents.iter().map(|path| history(Some(path))));
     vec![
@@ -376,9 +350,6 @@ fn recorded(planted: &Planted) -> Vec<(&'static str, Vec<Value>)> {
         ),
         ("git_history", histories),
         ("git_incoming", vec![call(json!({}), incoming)]),
-        ("git_passages", all_passages),
-        ("git_text_before", before),
-        ("git_text_at", at),
     ]
 }
 

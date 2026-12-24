@@ -2,6 +2,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use super::claude_sessions;
+use super::held_list::ListRead;
 use super::pace::{CHANGE_GAP, Pace, RECORDS_GAP, RecordsPace, STEADY_GAP};
 use super::parse::{SessionState, parse_sessions, session_state};
 use super::plain_text::{CODE_POINTS_PER_CHAR, NAME_MAX_CHARS, SessionName};
@@ -331,13 +332,13 @@ fn switching_the_read_on_while_on_keeps_the_list_held() {
         super::READER
             .lock()
             .ok()
-            .and_then(|reader| reader.as_ref().map(|reader| reader.listed.len()))
+            .and_then(|reader| reader.as_ref().map(|reader| reader.held.sessions().len()))
     };
     super::set_reading(true);
     if let Ok(mut reader) = super::READER.lock() {
         let listed = parse_sessions(&format!("[{}]", entry(r#""status":"busy""#)), false);
         if let Some(reader) = reader.as_mut() {
-            reader.listed = listed.expect("a list");
+            reader.take(ListRead::of_one_home(listed.expect("a list")));
         }
     }
     super::set_reading(true);
@@ -355,11 +356,15 @@ fn switching_names_off_drops_every_name_held() {
     let held = || {
         let reader = super::READER.lock().expect("the reader");
         let reader = reader.as_ref().expect("a reader");
-        let named = reader.listed.iter().map(|session| session.name.is_some());
+        let named = reader
+            .held
+            .sessions()
+            .into_iter()
+            .map(|session| session.name.is_some());
         (named.collect::<Vec<_>>(), reader.serial)
     };
     if let Some(reader) = super::READER.lock().expect("the reader").as_mut() {
-        reader.listed = listed;
+        reader.take(ListRead::of_one_home(listed));
     }
     let (named, before) = held();
     assert_eq!(named, [true]);
@@ -438,9 +443,10 @@ mod with_posix_paths {
 
     use serde_json::json;
 
+    use super::super::held_list::{HomeRead, ListRead};
     use super::super::parse::{ListedSession, SessionState, parse_sessions};
     use super::super::session_files::Follower;
-    use super::super::{ReadStatus, Reader, joined, rows, worktree_folders};
+    use super::super::{ReadStatus, Reader, joined, now_ms, rows, worktree_folders};
     use super::super::{SeenSession, SessionRow};
     use super::{PLANTED, entry};
 
@@ -449,7 +455,11 @@ mod with_posix_paths {
         sessions: &[SeenSession],
         worktrees: &[(PathBuf, String)],
     ) -> Vec<SessionRow> {
-        rows(&joined(listed, sessions, worktrees), &Follower::default())
+        rows(
+            &joined(listed, sessions, worktrees),
+            &Follower::default(),
+            |session| Some(session.state),
+        )
     }
 
     #[test]
@@ -528,7 +538,7 @@ mod with_posix_paths {
         let sessions = [(41, Some(1_700_000_000))];
         let waiting = || vec![listed(41, 1_700_000_037_000, "/repo")];
         let mut reader = Reader::switched_on();
-        reader.take(ReadStatus::Read, waiting());
+        reader.take(ListRead::of_one_home(waiting()));
         let first = reader.answer(&sessions, &worktrees, None, true);
         assert_eq!(first.rows.as_ref().map(Vec::len), Some(1));
         let held = first.read_serial;
@@ -551,7 +561,7 @@ mod with_posix_paths {
                 .is_some()
         );
 
-        reader.take(ReadStatus::Read, waiting());
+        reader.take(ListRead::of_one_home(waiting()));
         assert_eq!(
             reader.answer(&sessions, &worktrees, Some(held), true).rows,
             None
@@ -559,7 +569,7 @@ mod with_posix_paths {
 
         let mut working = waiting();
         working[0].state = SessionState::Working;
-        reader.take(ReadStatus::Read, working);
+        reader.take(ListRead::of_one_home(working));
         let changed = reader.answer(&sessions, &worktrees, Some(held), true);
         assert!(changed.read_serial > held && changed.rows.is_some());
 
@@ -569,8 +579,47 @@ mod with_posix_paths {
         assert_eq!(gone.rows, Some(vec![]));
 
         let held = gone.read_serial;
-        reader.take(ReadStatus::TimedOut, vec![]);
+        reader.take(ListRead::of_nobody(ReadStatus::TimedOut));
         assert!(reader.answer(&[], &worktrees, Some(held), true).read_serial > held);
+    }
+
+    #[test]
+    fn a_failed_read_leaves_who_waits_waiting_and_its_page_hears_when_that_word_is_over() {
+        let worktrees = [(PathBuf::from("/repo"), "main".to_string())];
+        let sessions = [(41, Some(1_700_000_000))];
+        let waiting = || ListRead::of_one_home(vec![listed(41, 1_700_000_037_000, "/repo")]);
+        let failed = || {
+            ListRead::across(vec![HomeRead {
+                home: "/home".into(),
+                sessions: Err(ReadStatus::TimedOut),
+            }])
+        };
+        let mut reader = Reader::switched_on();
+        let ten_minutes_ago = now_ms() - 10 * 60_000;
+        reader.held.take(waiting().homes, ten_minutes_ago + 60_000);
+        reader.take(failed());
+        let late = reader.answer(&sessions, &worktrees, None, true);
+        assert_eq!(
+            serde_json::to_value(&late).expect("an answer serializes"),
+            json!({
+                "status": "timedOut", "readSerial": late.read_serial,
+                "rows": [{"worktreeId": "main", "pid": 41, "state": "waitingApproval"}],
+            })
+        );
+
+        reader.held.take(waiting().homes, ten_minutes_ago);
+        reader.held.take(failed().homes, now_ms());
+        let over = reader.answer(&sessions, &worktrees, Some(late.read_serial), true);
+        let rows = serde_json::to_value(over.rows.expect("rows")).expect("rows serialize");
+        assert_eq!(rows[0]["state"], serde_json::Value::Null);
+
+        reader.status = ReadStatus::Read;
+        reader.take(waiting());
+        let again = reader.answer(&sessions, &worktrees, Some(over.read_serial), true);
+        assert!(
+            again.rows.is_some(),
+            "the same list, whose word stands again"
+        );
     }
 
     /// A repository whose Git folder records three linked worktrees: one under it, one elsewhere that
@@ -938,8 +987,9 @@ mod each_config_home {
     use std::time::{Duration, Instant};
 
     use super::super::call::{CallFailure, TIME_LIMIT, installed_program, list_command};
+    use super::super::held_list::{HeldList, ListRead};
     use super::super::{
-        HOMES_CAP, READ_DEADLINE, ReadBounds, ReadStatus, listed_across, read_homes,
+        HOMES_CAP, ListedSession, READ_DEADLINE, ReadBounds, ReadStatus, listed_across, read_homes,
     };
 
     fn scratch(name: &str) -> crate::test_folder::TestFolder {
@@ -978,8 +1028,24 @@ mod each_config_home {
         format!("[{}]", entries.join(",")).into_bytes()
     }
 
-    fn pids(listed: &[super::super::ListedSession]) -> Vec<u32> {
+    fn pids(listed: &[ListedSession]) -> Vec<u32> {
         listed.iter().map(|session| session.pid).collect()
+    }
+
+    /// The status and merged sessions of a first read.
+    fn told(read: ListRead) -> (ReadStatus, Vec<ListedSession>) {
+        let (status, mut held) = (read.status, HeldList::default());
+        held.take(read.homes, 0);
+        (status, held.sessions().into_iter().cloned().collect())
+    }
+
+    fn told_by(
+        homes: &[PathBuf],
+        keep_names: bool,
+        bounds: &ReadBounds<'_>,
+        call: impl FnMut(&Path, Duration) -> Result<Vec<u8>, CallFailure>,
+    ) -> (ReadStatus, Vec<ListedSession>) {
+        told(listed_across(homes, keep_names, bounds, call))
     }
 
     fn variables(command: &std::process::Command) -> Vec<(&OsStr, Option<&OsStr>)> {
@@ -1022,7 +1088,7 @@ mod each_config_home {
             home_with_sessions(&root, "first"),
             home_with_sessions(&root, "second"),
         ];
-        let (status, listed) = listed_across(&homes, true, &open_bounds(), |config_home, _| {
+        let (status, listed) = told_by(&homes, true, &open_bounds(), |config_home, _| {
             Ok(if config_home == homes[0] {
                 list(&[(41, 1_000, "a"), (42, 2_000, "b")])
             } else {
@@ -1041,7 +1107,7 @@ mod each_config_home {
         let root = scratch("continued");
         let homes = [home_with_sessions(&root, "only")];
         // Two `claude -c` runs of one conversation: one session id, two processes.
-        let (_, listed) = listed_across(&homes, true, &open_bounds(), |_, _| {
+        let (_, listed) = told_by(&homes, true, &open_bounds(), |_, _| {
             Ok(list(&[(41, 1_000, "a"), (44, 4_000, "a")]))
         });
         assert_eq!(pids(&listed), [41, 44]);
@@ -1054,7 +1120,7 @@ mod each_config_home {
             home_with_sessions(&root, "first"),
             home_with_sessions(&root, "second"),
         ];
-        let (status, listed) = listed_across(&homes, true, &open_bounds(), |config_home, _| {
+        let (status, listed) = told_by(&homes, true, &open_bounds(), |config_home, _| {
             if config_home == homes[0] {
                 Ok(list(&[(41, 1_000, "a")]))
             } else {
@@ -1064,7 +1130,7 @@ mod each_config_home {
         assert_eq!((status, pids(&listed)), (ReadStatus::Read, vec![41]));
 
         // Every call failing tells the first home's reason.
-        let (status, listed) = listed_across(&homes, true, &open_bounds(), |config_home, _| {
+        let (status, listed) = told_by(&homes, true, &open_bounds(), |config_home, _| {
             Err(if config_home == homes[0] {
                 CallFailure::TimedOut
             } else {
@@ -1083,7 +1149,7 @@ mod each_config_home {
         fs::create_dir_all(key_only.join("sessions")).expect("sessions folder");
         fs::write(key_only.join("sessions/41.abc.key"), "").expect("key file");
         let mut calls = 0;
-        let (status, listed) = listed_across(
+        let (status, listed) = told_by(
             &[no_folder, key_only.clone()],
             true,
             &open_bounds(),
@@ -1158,7 +1224,7 @@ mod each_config_home {
             switched_off: &never,
         };
         let mut limits = vec![];
-        let (status, listed) = listed_across(&homes, true, &bounds, |_, limit| {
+        let (status, listed) = told_by(&homes, true, &bounds, |_, limit| {
             limits.push(limit);
             std::thread::sleep(left + Duration::from_millis(50));
             Ok(list(&[(41, 1_000, "a")]))
@@ -1172,7 +1238,7 @@ mod each_config_home {
             deadline: Instant::now(),
             switched_off: &never,
         };
-        let (status, _) = listed_across(&homes, true, &bounds, |_, _| Ok(b"[]".to_vec()));
+        let (status, _) = told_by(&homes, true, &bounds, |_, _| Ok(b"[]".to_vec()));
         assert_eq!(status, ReadStatus::TimedOut);
     }
 
@@ -1194,7 +1260,7 @@ mod each_config_home {
         );
         crate::test_program::write_stand_in(&program, &script);
         let deadline = Instant::now() + READ_DEADLINE;
-        let (status, listed) = read_homes(
+        let (status, listed) = told(read_homes(
             &program,
             &home,
             &[default_home, profile],
@@ -1202,7 +1268,7 @@ mod each_config_home {
             true,
             deadline,
             &never,
-        );
+        ));
         assert_eq!((status, pids(&listed)), (ReadStatus::Read, vec![41, 42]));
     }
 
@@ -1216,7 +1282,9 @@ mod each_config_home {
         let homes = super::super::config_homes();
         let root = scratch("real");
         let deadline = Instant::now() + READ_DEADLINE;
-        let (status, listed) = read_homes(&program, &home, &homes, &root, false, deadline, &never);
+        let (status, listed) = told(read_homes(
+            &program, &home, &homes, &root, false, deadline, &never,
+        ));
         println!("{} config homes, {status:?}", homes.len());
         for session in &listed {
             println!("{} {:?}", session.folder.display(), session.state);
@@ -1258,7 +1326,7 @@ fn one_read_in_ten_seconds_serves_monitor_needs_you_and_git() {
         let now = start + Duration::from_secs(second);
         reader.list_for_ask(now, &sessions, shows_names, |keep_names| {
             reads.push((second, keep_names));
-            (super::ReadStatus::Read, vec![])
+            ListRead::of_one_home(vec![])
         })
     };
     let asks = (0..3600).step_by(2);
@@ -1291,7 +1359,7 @@ fn a_git_ask_reads_names_only_beside_a_screen_that_shows_them() {
         reader.pace = Pace::default();
         let asked = reader.list_for_ask(Instant::now(), &sessions, shows_names, |keep_names| {
             kept = Some(keep_names);
-            (super::ReadStatus::Read, vec![])
+            ListRead::of_one_home(vec![])
         });
         assert_eq!(asked, Some(true));
         kept
@@ -1338,6 +1406,7 @@ mod for_git {
     use serde_json::{Value, json};
 
     use super::super::for_git::{cut, worktree_at};
+    use super::super::held_list::{HomeRead, ListRead};
     use super::super::parse::parse_sessions;
     use super::super::{ReadStatus, Reader, joined, now_ms, targets, worktree_folders};
     use super::PLANTED;
@@ -1369,7 +1438,7 @@ mod for_git {
                 reader: Reader::switched_on(),
                 sessions: vec![],
             };
-            planted.git(&["init", "-q", "-b", "main"]);
+            test_git_settings::repository(&planted.repo, &[]);
             planted.git(&["add", "map"]);
             planted.git(&["commit", "-q", "-m", "first"]);
             planted.git(&["worktree", "add", "-q", "-b", "fix", ".worktrees/fix"]);
@@ -1408,7 +1477,7 @@ mod for_git {
             }
             let listed = parse_sessions(&json!(entries).to_string(), true).expect("a list");
             assert_eq!(listed.len(), sessions.len(), "an entry is unknown");
-            self.reader.take(ReadStatus::Read, listed);
+            self.reader.take(ListRead::of_one_home(listed));
         }
 
         fn answer(&mut self, top: &Path, held: Option<u64>) -> Value {
@@ -1416,6 +1485,34 @@ mod for_git {
             let read = self.reader.answer(&self.sessions, &worktrees, held, false);
             let worktree = worktree_at(top, &worktrees);
             serde_json::to_value(cut(read, worktree.as_deref())).expect("an answer")
+        }
+
+        /// The first session listed uses a tool in `repo` now, and its files are read.
+        fn uses_a_tool_now(&mut self, repo: &Path) -> Vec<(PathBuf, String)> {
+            let folder_name: String = repo
+                .to_string_lossy()
+                .chars()
+                .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+                .collect();
+            let home = self.base.join(".claude");
+            let project = home.join("projects").join(folder_name);
+            fs::create_dir_all(&project).expect("the session's folder");
+            let stamp = crate::rfc3339::Timestamp::from_unix_seconds(now_ms() / 1000)
+                .expect("a time")
+                .to_text();
+            let record = format!(
+                r#"{{"type":"assistant","cwd":{},"timestamp":"{stamp}","message":{{"model":"{PLANTED}","role":"assistant","content":[{{"type":"tool_use","id":"toolu_1","name":"Bash","input":{{"command":"echo {PLANTED}"}}}}],"usage":{{"input_tokens":3}}}}}}"#,
+                json!(repo),
+            );
+            fs::write(project.join(format!("{PLANTED}-41.jsonl")), record + "\n")
+                .expect("a session");
+            let worktrees = worktree_folders(repo);
+            self.reader.follower.set_steps(true);
+            let followed = joined(self.reader.held.sessions(), &self.sessions, &worktrees);
+            self.reader
+                .follower
+                .read(&targets(&followed), &[home], &worktrees, now_ms());
+            worktrees
         }
 
         fn states(&mut self, top: &Path) -> Value {
@@ -1534,35 +1631,35 @@ mod for_git {
         assert_eq!(open_worktree(&planted.repo.to_string_lossy()), None);
     }
 
+    #[test]
+    fn a_failed_read_keeps_who_waits_for_git_until_the_agent_uses_a_tool() {
+        let mut planted = Planted::new("held");
+        let repo = planted.repo.clone();
+        planted.listed(&[(&repo, asking())]);
+        let state = |planted: &mut Planted| planted.states(&repo)[0]["state"].clone();
+        let session = planted.reader.held.sessions()[0].clone();
+        let a_minute_ago = ListRead::of_one_home(vec![session]);
+        planted
+            .reader
+            .held
+            .take(a_minute_ago.homes, now_ms() - 60_000);
+        let failed = HomeRead {
+            home: "/home".into(),
+            sessions: Err(ReadStatus::Failed),
+        };
+        planted.reader.take(ListRead::across(vec![failed]));
+        assert_eq!(state(&mut planted), "waiting");
+        planted.uses_a_tool_now(&repo);
+        assert_eq!(state(&mut planted), "open");
+    }
+
     /// The row holds a name, a model and a step; Git's payload is written out whole.
     #[test]
     fn nothing_but_a_state_and_a_worktree_reaches_git() {
         let mut planted = Planted::new("payload");
         let repo = planted.repo.clone();
         planted.listed(&[(&repo, working())]);
-        let folder_name: String = repo
-            .to_string_lossy()
-            .chars()
-            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
-            .collect();
-        let home = planted.base.join(".claude");
-        let project = home.join("projects").join(folder_name);
-        fs::create_dir_all(&project).expect("the session's folder");
-        let stamp = crate::rfc3339::Timestamp::from_unix_seconds(now_ms() / 1000)
-            .expect("a time")
-            .to_text();
-        let record = format!(
-            r#"{{"type":"assistant","cwd":{},"timestamp":"{stamp}","message":{{"model":"{PLANTED}","role":"assistant","content":[{{"type":"tool_use","id":"toolu_1","name":"Bash","input":{{"command":"echo {PLANTED}"}}}}],"usage":{{"input_tokens":3}}}}}}"#,
-            json!(repo),
-        );
-        fs::write(project.join(format!("{PLANTED}-41.jsonl")), record + "\n").expect("a session");
-        let worktrees = worktree_folders(&repo);
-        planted.reader.follower.set_steps(true);
-        let followed = joined(&planted.reader.listed, &planted.sessions, &worktrees);
-        planted
-            .reader
-            .follower
-            .read(&targets(&followed), &[home], &worktrees, now_ms());
+        let worktrees = planted.uses_a_tool_now(&repo);
 
         let monitors = planted
             .reader

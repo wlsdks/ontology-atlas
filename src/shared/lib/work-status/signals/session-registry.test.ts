@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { RunningAgent } from './running-board';
+import type { LastLeft, RunningAgent } from './running-board';
 import { EMPTY_SESSION_REGISTRY, forgetSessions, NUMBER_KEPT_MS, numbersOnly, registerSessions, withoutSessionNames, type SessionRegistry } from './session-registry';
 
 const AT = 1_766_400_000_000;
@@ -47,6 +47,14 @@ describe('registerSessions', () => {
     const ended = agent(1, { line: { kind: 'ended', endedAtMs: AT, files: null, sinceMs: null } });
     const registry = registerSessions(registerSessions(EMPTY_SESSION_REGISTRY, [agent(1)], AT), [ended], AT + 3 * NUMBER_KEPT_MS);
     expect(registry.sessions).toMatchObject([{ key: 'k1', number: 1, endedAtMs: AT }]);
+  });
+
+  it('ends a session when it was last at work, not when that was read, and by no other program of its pid', () => {
+    const working = registerSessions(EMPTY_SESSION_REGISTRY, [agent(1)], AT);
+    const last = (startedAtMs: number) => new Map([['agent:1', { agent: { lastHereMs: AT + 5000 }, startedAtMs, worktrees: [] } as unknown as LastLeft]]);
+    const endedAt = (startedAtMs: number) => registerSessions(working, [], AT + 600_000, last(startedAtMs)).sessions.map(({ endedAtMs }) => endedAtMs);
+    expect(endedAt(AT + 1000)).toEqual([AT + 5000]);
+    expect(endedAt(AT + 9000)).toEqual([AT + 600_000]);
   });
 
   it('takes a program that reuses a pid as another session', () => {

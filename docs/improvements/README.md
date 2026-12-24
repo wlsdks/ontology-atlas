@@ -77,8 +77,9 @@ when they do, `pnpm conflicts:resolve` writes the list again.
 From 2026-12-22 the code moves to a new structure, one small step at a time. A step is called a slice,
 and [the plan](../architecture/migration.md) numbers them. Read in this order, the files tell it as one
 story. A file says how things stood on the day it was written. This sentence is the current one:
-pull request #5112, which contains the closed #5032, #5056 and #5075, was merged on 2026-12-24;
-parts 21, 32 and 33 stand on a branch that is not merged yet.
+every part is on `main`. Pull request #5112, which contains the closed #5032, #5056 and #5075, was merged on
+2026-12-24, and so was #5136 with parts 21, 32 and the beginning of 33. The rest of 33 and parts 34 to 40, 42,
+43, 49 and 50 came together from the branch `integration/architecture-acts-2` on 2026-12-25.
 
 **Why.** Atlas is to gain a great many small features, built by agents side by side, and to drop some
 again. The structure is for that, not for speed. Its parts were tried in small models first
@@ -133,19 +134,30 @@ again. The structure is for that, not for speed. Its parts were tried in small m
 30. [It leaves with its Rust side](architecture/a-small-feature-leaves-with-its-rust-side.md): taken out once, to see.
 31. [A step is weighed again](ways-of-working/a-step-is-weighed-again-before-it-is-built.md): one dropped, one refused in part.
 32. [A worktree is read when something changed](app-speed/a-worktree-is-read-when-something-in-it-changed.md): what was built in its place.
-33. [A change is written down first](architecture/a-change-is-written-down-before-it-is-made.md): a door nothing uses yet.
+33. [A change is written down first](architecture/a-change-is-written-down-before-it-is-made.md): a door, and its first use.
+34. [Only a change with no way back needs it](architecture/only-a-change-with-no-way-back-needs-the-door.md): counted before 130 commands moved.
+35. [A commit does not wait for the network](architecture/a-commit-does-not-wait-for-the-network.md): one connection in place of two.
+36. [Two texts can come back](architecture/a-deleted-project-and-a-restored-file-come-back.md): what helps more than a line in a log.
+37. [Cleanup keeps what it cannot see](reliability/a-cleanup-keeps-work-it-cannot-see.md): the repairs made four new faults.
+38. [Deleting a fix says what is lost](architecture/deleting-a-fix-says-what-is-lost.md): it had said "removed" without looking.
+39. [The connected tools have one reader](architecture/the-connected-tools-are-read-and-changed-in-one-place.md): three rounds of rules, and one sentence in their place.
+40. [A read that failed ends no agent](architecture/a-read-that-failed-ends-no-agent.md): two facts in place of two crates.
 
 **Towards the conversation in Rust:**
 
-34. [The agent's lines have types](architecture/the-agents-lines-have-types-in-rust.md): a library refused, and recordings with a gap.
+41. [The agent's lines have types](architecture/the-agents-lines-have-types-in-rust.md): a library refused, and recordings with a gap.
+42. [A turn goes on when its screen is left](architecture/a-turn-goes-on-when-its-screen-is-left.md): the smallest step first.
+43. [We try the real agent first](ways-of-working/a-real-agent-shows-what-a-stand-in-hides.md): what our polite stand-in hid.
 
 **On the way:**
 
-35. [A test makes Git do what it counts on](checks/a-test-makes-git-do-what-it-counts-on.md): a newer Git stopped every merge with Rust in it.
-36. [The commit hook works on a Mac](checks/the-commit-hook-reads-message-files-on-a-mac.md): a check that had never refused.
-37. [A started check never passes unread](reliability/a-script-knows-it-was-started.md): it was not one script but 162.
-38. [A CI job does not hold the machine it waits for](checks/a-job-never-holds-the-runner-it-waits-for.md): waiting jobs kept the builder out.
-39. [Joined parts are checked again](ways-of-working/finished-parts-are-checked-again-once-joined.md): what no part could show alone.
+44. [A test makes Git do what it counts on](checks/a-test-makes-git-do-what-it-counts-on.md): a newer Git stopped every merge with Rust in it.
+45. [The commit hook works on a Mac](checks/the-commit-hook-reads-message-files-on-a-mac.md): a check that had never refused.
+46. [A started check never passes unread](reliability/a-script-knows-it-was-started.md): it was not one script but 162.
+47. [A CI job does not hold the machine it waits for](checks/a-job-never-holds-the-runner-it-waits-for.md): waiting jobs kept the builder out.
+48. [Joined parts are checked again](ways-of-working/finished-parts-are-checked-again-once-joined.md): what no part could show alone.
+49. [The tests make half the file changes](checks/the-app-s-tests-make-half-the-file-changes.md): a target that was not reached.
+50. [Tests take their folders away](checks/tests-take-their-temporary-folders-away.md): 20,154 that nobody had seen.
 
 The next slice adds its part in its own pull request, once it is built and reviewed:
 

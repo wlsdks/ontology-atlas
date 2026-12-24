@@ -31,6 +31,8 @@ export interface ActiveTurn {
   investigation: boolean;
   readOnly: boolean;
   outlivesScreen: boolean;
+  /** The request went to the agent. */
+  isPrompted: boolean;
   /** Stop was pressed: every later request of the turn is refused and nothing answers for it. */
   stopping: boolean;
   /** Concept files this turn removed, counted against the budget a turn spends without a card. */

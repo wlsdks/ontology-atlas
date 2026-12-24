@@ -7,9 +7,10 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use act_door::Turn;
 use hardened_git::GitOutput;
 
-use super::runner::{LocalRun, run_git_with_input, run_local_with_input};
+use super::runner::{run_git_with_input, run_git_write_with_input};
 use crate::coded_error::coded;
 
 mod attributes;
@@ -45,16 +46,12 @@ pub(super) fn printed(repo_root: &Path, args: &[&str], stdin: &[u8]) -> Result<V
 
 /// [`printed`] of a run that changes something.
 pub(super) fn printed_by_write(
+    turn: &Turn,
     repo_root: &Path,
     args: &[&str],
     stdin: &[u8],
 ) -> Result<Vec<u8>, String> {
-    said(run_local_with_input(
-        repo_root,
-        LocalRun::Write,
-        args,
-        stdin,
-    )?)
+    said(run_git_write_with_input(turn, repo_root, args, stdin)?)
 }
 
 fn said(output: GitOutput) -> Result<Vec<u8>, String> {

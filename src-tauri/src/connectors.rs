@@ -41,6 +41,8 @@ pub struct DiscoveredConnector {
     pub env_keys: Vec<String>,
     /// Names only, never values.
     pub header_keys: Vec<String>,
+    /// Those of both whose value goes to the keychain.
+    pub secret_keys: Vec<String>,
 }
 
 /// Present even when empty, so "registered nothing" differs from "did not look".
@@ -231,6 +233,8 @@ fn collect_json_servers(node: Option<&Value>, source_id: &str) -> Found {
                 continue;
             }
         };
+        let env_keys = object_keys(entry.get("env"));
+        let header_keys = object_keys(entry.get("headers"));
         connectors.push(DiscoveredConnector {
             source: source_id.to_string(),
             name: name.clone(),
@@ -247,8 +251,9 @@ fn collect_json_servers(node: Option<&Value>, source_id: &str) -> Found {
                         .collect()
                 }),
             url: url.map(str::to_string),
-            env_keys: object_keys(entry.get("env")),
-            header_keys: object_keys(entry.get("headers")),
+            secret_keys: secret_keys(&env_keys, &header_keys),
+            env_keys,
+            header_keys,
         });
     }
     // Sorted so the screen is stable across hand edits.
@@ -257,6 +262,16 @@ fn collect_json_servers(node: Option<&Value>, source_id: &str) -> Found {
         connectors,
         unreadable,
     }
+}
+
+fn secret_keys(env_keys: &[String], header_keys: &[String]) -> Vec<String> {
+    let is_secret = |name: &&String| secret_text::is_secret_variable(name);
+    env_keys
+        .iter()
+        .chain(header_keys)
+        .filter(is_secret)
+        .cloned()
+        .collect()
 }
 
 /// Names only: the values are API tokens.

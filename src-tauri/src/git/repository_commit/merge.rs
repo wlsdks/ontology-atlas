@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use act_door::Turn;
 use hardened_git::OperationInProgress;
 
 use super::entries::{self, Entry, Index, held_by, put_in_the_index};
@@ -10,12 +11,13 @@ use super::expected::Expected;
 use super::intended::in_the_way_of;
 use super::made::{Since, tidy};
 use super::refusal::Refusal;
+use super::running::Running;
 use super::{
     Commit, Ended, FileNamed, GitCommitAnswer, Message, Press, answer, ended_by_nul, is_locked_out,
     stopped, while_locked,
 };
 use crate::git::repo::{read_head, unfinished};
-use crate::git::runner::{GitRun, LocalRun, run_git, run_local_with_input};
+use crate::git::runner::{GitRun, run_git, run_git_write_with_input};
 
 /// Finishes the merge that stopped in the repository at `repo_root`: everything staged there, and
 /// `files` as they stand on disk. `message` is a subject and a description, and `None` the message
@@ -29,7 +31,8 @@ use crate::git::runner::{GitRun, LocalRun, run_git, run_local_with_input};
 /// Without a commit the merge stands as it stood, and what was in conflict in the index is again.
 /// `alsoHeld` names what a hook or another program put in, or left otherwise than it was shown.
 pub(in crate::git) fn commit_stopped_merge(
-    repo_root: &Path,
+    turn: &Turn,
+    running: &Running,
     message: Option<(&str, Option<&str>)>,
     files: &[&str],
     changed: impl FnOnce() -> Result<Vec<String>, String>,
@@ -41,7 +44,13 @@ pub(in crate::git) fn commit_stopped_merge(
             None => return Ok(GitCommitAnswer::NoSubject),
         },
     };
-    Press::begin(repo_root, message, |press| press.finish(files, changed))
+    let press = Press {
+        turn,
+        repo_root: running.repo_root(),
+        message,
+        running,
+    };
+    press.finish(files, changed)
 }
 
 impl Press<'_> {
@@ -69,6 +78,7 @@ impl Press<'_> {
             return Ok(GitCommitAnswer::Changed { paths });
         }
         let merge = Merge {
+            turn: self.turn,
             repo_root,
             message: &self.message,
             head: head.as_deref(),
@@ -79,7 +89,7 @@ impl Press<'_> {
         if self.running.is_stopped() {
             return Ok(stopped(Vec::new()));
         }
-        let ended = match merge.staged.stage(repo_root) {
+        let ended = match merge.staged.stage(self.turn, repo_root) {
             Ok(run) if run.success => self.git_commit(&[], b""),
             Ok(run) => return Ok(answer(Refusal::of_add(&run), merge.undo())),
             Err(error) => Err(error),
@@ -89,6 +99,7 @@ impl Press<'_> {
 }
 
 struct Merge<'a> {
+    turn: &'a Turn,
     repo_root: &'a Path,
     message: &'a Message<'a>,
     head: Option<&'a str>,
@@ -145,7 +156,7 @@ impl Commit for Merge<'_> {
     }
 
     fn undo(&self) -> Vec<String> {
-        self.staged.undo(self.repo_root, self.is_over())
+        self.staged.undo(self.turn, self.repo_root, self.is_over())
     }
 
     fn made(&self, commit: &Since, is_stopped: bool) -> Result<GitCommitAnswer, String> {
@@ -198,7 +209,7 @@ impl<'a> Staged<'a> {
         }
     }
 
-    fn stage(&self, repo_root: &Path) -> Result<GitRun, String> {
+    fn stage(&self, turn: &Turn, repo_root: &Path) -> Result<GitRun, String> {
         if self.names.is_empty() {
             return Ok(GitRun {
                 success: true,
@@ -211,7 +222,7 @@ impl<'a> Staged<'a> {
         while_locked(
             || {
                 let update = [&update[..], &["--stdin"]].concat();
-                run_local_with_input(repo_root, LocalRun::Write, &update, &names).map(GitRun::from)
+                run_git_write_with_input(turn, repo_root, &update, &names).map(GitRun::from)
             },
             |run| run.as_ref().is_ok_and(is_locked_out),
         )
@@ -220,7 +231,7 @@ impl<'a> Staged<'a> {
     /// Puts back what the index held, and names what it still holds because another Git has it. A
     /// file that somebody staged otherwise since is theirs. Once the merge `is_over` its conflicts are
     /// too, and a file is as `HEAD` has it; where nobody can say whether it is, nothing is put back.
-    fn undo(&self, repo_root: &Path, is_over: Result<bool, String>) -> Vec<String> {
+    fn undo(&self, turn: &Turn, repo_root: &Path, is_over: Result<bool, String>) -> Vec<String> {
         if self.names.is_empty() {
             return Vec::new();
         }
@@ -229,7 +240,7 @@ impl<'a> Staged<'a> {
                 let is_ours = |name: &str| {
                     self.names.contains(&name) && now.get(name) == self.after.get(name)
                 };
-                return tidy(repo_root, None, is_ours);
+                return tidy(turn, repo_root, None, is_ours);
             }
             let mut lines = Vec::new();
             for name in &self.names {
@@ -248,7 +259,7 @@ impl<'a> Staged<'a> {
                 }
             }
             if !lines.is_empty() {
-                put_in_the_index(repo_root, &lines)?;
+                put_in_the_index(turn, repo_root, &lines)?;
             }
             Ok(Vec::new())
         });

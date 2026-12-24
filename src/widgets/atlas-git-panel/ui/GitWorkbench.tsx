@@ -8,7 +8,6 @@ import {
   type GitChangeCounts,
   type GitChangeEntry,
   type GitCommitInfo,
-  type GitRestoreOver,
   type GitStatusResult,
 } from "@/shared/lib/git/tauri-git";
 import type { DocumentFollow } from "../lib/document-follow";
@@ -19,6 +18,8 @@ import type { Translator } from "../lib/translator";
 import type { ConceptEgo } from "../model/build-concept-ego";
 import { readCommitScope } from "../model/commit-scope";
 import { buildTimeline, type CommitSplit } from "../model/timeline-model";
+import type { RestoreSaid, UnheldQuestion } from "../model/restore-said";
+import type { RestoreDocument } from "../model/use-git-restore";
 import type { WorkbenchSelection } from "../model/use-workbench-selection";
 import { describeSnapshotSubject } from "@/shared/lib/git/atlas-git-record";
 import type { UncommittedLines } from "./commit-detail/RestoreDock";
@@ -86,7 +87,7 @@ export interface GitWorkbenchProps {
   /** The instant the workspace was read; relative words and the last day are measured from it. */
   historyNowMs: number;
   onMoreHistory: () => void;
-  onRestoreDocument: (relativePath: string, source: string, others: number, over: GitRestoreOver) => Promise<boolean>;
+  onRestoreDocument: RestoreDocument;
   /**
    * Selects a step by hash, reading deeper into the list when it is not loaded yet, and keeps
    * following the document the jump was made from.
@@ -95,8 +96,11 @@ export interface GitWorkbenchProps {
   followed: (DocumentFollow & { hash: string }) | null;
   whenOf: (isoTime: string) => string;
   restoreBusy: boolean;
-  restoreNotice: string | null;
-  restoreError: string | null;
+  /** What the last Discard, Restore or Put back came to. */
+  restoreSaid: RestoreSaid | null;
+  /** A document whose text cannot be kept, until the person answers. */
+  unheld: UnheldQuestion | null;
+  onPutBack: () => void;
   selectedPath: string | null;
   setSelectedPath: (v: string | null) => void;
   /** Where this branch's commits can go, read from the status. */
@@ -104,7 +108,7 @@ export interface GitWorkbenchProps {
   /** The bar's Fetch, Pull or Push that runs now: documents wait, one write at a time. */
   remoteBusy: null | RemoteAction;
   /** When the remote was last read, in the reader's words; `null` when that is not known. */
-  lastFetch: string | null;
+  lastFetchMs: number | null;
   concepts: ReadonlyMap<string, readonly { id: string; label: string; kind: string }[]>;
   /** Concepts whose code changed after their document (the map's verdict). */
   staleIds: ReadonlySet<string>;
@@ -197,6 +201,8 @@ export function GitWorkbench(props: GitWorkbenchProps) {
   );
   const shownState = (path: string) =>
     restoreOverOf(allDocuments.find((document) => document.entry.path === path)?.entry);
+  const unheldAt = (path: string, source: string) =>
+    props.unheld?.path === path && props.unheld.source === source ? props.unheld.goes : null;
   const shownPath = shownPendingPath(
     allDocuments.map((document) => document.entry.path),
     selectedPath,
@@ -296,7 +302,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
       className="git-fade-in flex flex-1 flex-col min-h-0"
     >
       <div className="flex flex-none flex-col gap-1 border-b border-[color:var(--color-divider)] py-3 empty:hidden">
-        <RestoreResultLine notice={props.restoreNotice} error={props.restoreError} />
+        <RestoreResultLine vaultPath={vaultPath} said={props.restoreSaid} busy={writeBusy} onPutBack={props.onPutBack} />
         {uncompared.length > 0 ? (
           <p data-testid="atlas-git-uncompared" className="wrap-anywhere text-pretty text-label leading-label text-[color:var(--color-text-tertiary)]">
             {t("uncomparedNotice", { count: uncompared.length, paths: namedPaths(uncompared) })}
@@ -367,6 +373,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
                     onDisk={document.entry.readAt !== null}
                     lines={uncommitted.get(document.entry.path) ?? "uncounted"}
                     others={Math.max(0, statusCounts.total - 1)}
+                    unheld={unheldAt(document.entry.path, "HEAD")}
                     busy={writeBusy}
                     onDiscard={(path, others) => props.onRestoreDocument(path, "HEAD", others, shownState(path))}
                   />
@@ -379,7 +386,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
               upstream={upstream ?? ""}
               behind={behind ?? 0}
               pulling={remoteBusy === "pull"}
-              lastFetch={props.lastFetch}
+              lastFetchMs={props.lastFetchMs}
               folderLabel={folderLabel}
               outsideFolder={inSubfolder}
               documents={allDocuments.map((document) => ({ path: document.entry.path, label: document.label, kind: document.kind }))}
@@ -404,6 +411,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
                   files={picked.files ?? []}
                   uncommitted={uncommitted}
                   onRestore={(path, others) => props.onRestoreDocument(path, picked.hash, others, shownState(path))}
+                  unheldOf={(path) => unheldAt(path, picked.hash)}
                   restoreBusy={writeBusy}
                   onJumpToCommit={props.onJumpToCommit}
                   follow={props.followed?.hash === picked.hash ? props.followed : null}

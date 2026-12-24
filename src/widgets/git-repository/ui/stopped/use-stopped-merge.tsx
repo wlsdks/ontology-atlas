@@ -1,5 +1,6 @@
 import type { RefObject } from "react";
 
+import { useTurnWait } from "@/shared/lib/git/repository/turn-wait";
 import type { GitStopped } from "@/shared/lib/git/repository/merge";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 
@@ -39,6 +40,7 @@ export function useStoppedMerge({ vaultPath, stopped, shown, name, next, placeRe
   const { run, notFinished } = next;
   const branch = shown?.branch ?? null;
   const takes = shown && takenAlong(shown);
+  const isWaiting = useTurnWait(vaultPath)?.waiting.includes("commit") ?? false;
   const focusIn = (find: string) => intent.focus(() => placeRef.current?.querySelector<HTMLElement>(find), { preventScroll: true });
   const forgetSaid = () => {
     fileActs.change(vaultPath, { asked: null, settling: null, said: null });
@@ -79,6 +81,7 @@ export function useStoppedMerge({ vaultPath, stopped, shown, name, next, placeRe
         branch={branch}
         name={name}
         run={run}
+        isWaiting={isWaiting}
         notFinished={notFinished}
         abortAsked={merge.asked}
         abortSaid={merge.said}

@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
-import { RotateCcw, Square, Undo2 } from 'lucide-react';
+import { RotateCcw, Undo2 } from 'lucide-react';
 
 import { isPressableSuggestion, type ChatSuggestion } from '@/features/acp-session';
 import { cn } from '@/shared/lib/cn';
 import { WorkProgress } from '@/shared/motion/status-glyphs/WorkProgress';
 import { Chip } from '@/shared/ui';
 import { ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
+import { FolderBusyState } from '@/shared/ui/agent-dock/folder-busy-state';
+import { RETRY_CHIP_CLASS } from '@/shared/ui/agent-dock/retry-chip-class';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
@@ -15,7 +16,6 @@ import { useLookAgain } from '../../../model/use-look-again';
 import type { WorkUnderWay } from '../../../model/use-leave-conversation';
 import { LeftCommands } from '../../LeftCommands';
 import { TurnTail } from '../../transcript/TurnTail';
-import { RETRY_CHIP_CLASS } from '../chat-panel-class-names';
 import { StartingSuggestionPreview, SuggestionRows } from './SuggestionRows';
 import type { ChatT, SessionState } from '../chat-panel-props';
 
@@ -213,26 +213,14 @@ export function ConnectStoppedState({ t, onConnectAgain }: { t: ChatT; onConnect
 const FOLDER_HELD = { working: 'folderBusy', waiting: 'folderWaiting', running: 'folderRunning', perhaps: 'folderPerhaps' } as const satisfies Record<WorkUnderWay, string>;
 
 /** Another conversation holds the folder: what goes on there and on which screen, its Stop, and what waits here for its end. */
-export function FolderBusyState({ busy: { work, commands, screen, stop, look }, ...waiting }: RequestsWaitingProps & { busy: FolderBusy & { work: WorkUnderWay } }) {
-  const { t } = waiting;
-  const tCard = useTranslations('workCard');
+export function FolderHeldState({ busy: { work, commands, screen, stop, look }, ...waiting }: RequestsWaitingProps & { busy: FolderBusy & { work: WorkUnderWay } }) {
   const where = useScreenWords(screen);
   useLookAgain(look);
   return (
     <>
-      <div
-        data-testid="acp-folder-busy"
-        role="status"
-        aria-live="polite"
-        className="agent-panel-stage-swap m-auto grid w-full max-w-[40ch] justify-items-center gap-2 text-center"
-      >
-        <p className="break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">{t(FOLDER_HELD[work], where)}</p>
+      <FolderBusyState says={waiting.t(FOLDER_HELD[work], where)} onStop={stop}>
         <LeftCommands commands={commands} />
-        <Chip size="lg" tone="secondary" data-testid="acp-folder-busy-stop" onClick={stop} className={cn(RETRY_CHIP_CLASS, 'mt-3')}>
-          <Square size={ICON_SIZE.md} aria-hidden />
-          {tCard('stop')}
-        </Chip>
-      </div>
+      </FolderBusyState>
       <RequestsWaiting {...waiting} waitsFor="folder" />
     </>
   );
