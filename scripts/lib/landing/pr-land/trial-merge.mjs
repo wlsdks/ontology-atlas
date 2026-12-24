@@ -19,10 +19,9 @@ export function trialTree({ repo, main, head }) {
 
 /**
  * `callback({ worktree, scratch })` on the trial merge, `scratch` being a folder of its own beside the
- * worktree; `failed(detail)` when it could not be built. `onExit` registers the removal for a signal
- * that ends the process mid-run and returns its unregister.
+ * worktree; `failed(detail)` when it could not be built.
  */
-export function withTrialMerge({ repo, main, head, onExit = () => () => {}, hooks = true, failed }, callback) {
+export function withTrialMerge({ repo, main, head, hooks = true, failed }, callback) {
   const git = makeGit(repo);
   const tree = trialTree({ repo, main, head });
   if (!tree) return failed('the trial merge did not produce a tree');
@@ -32,22 +31,14 @@ export function withTrialMerge({ repo, main, head, onExit = () => () => {}, hook
   if (commit.status !== 0) return failed('the trial merge could not be committed');
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'atlas-trial-merge-')));
   const worktree = join(scratch, 'tree');
-  let removed = false;
-  const remove = () => {
-    if (removed) return;
-    removed = true;
-    git.try('worktree', 'remove', '--force', worktree);
-    rmSync(scratch, { recursive: true, force: true });
-    git.try('worktree', 'prune');
-  };
-  const unregister = onExit(remove);
   try {
     if (git.try(...(hooks ? [] : NO_HOOKS), 'worktree', 'add', '--detach', '--quiet', worktree, commit.stdout.trim()).status !== 0) {
       return failed('the trial-merge worktree could not be added');
     }
     return callback({ worktree, scratch });
   } finally {
-    unregister();
-    remove();
+    git.try('worktree', 'remove', '--force', worktree);
+    rmSync(scratch, { recursive: true, force: true });
+    git.try('worktree', 'prune');
   }
 }

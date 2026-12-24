@@ -1,6 +1,6 @@
 /**
- * Prepare `origin/main`'s copy of a script to run when this checkout's copy is older: every landing goes
- * through one conductor, so its code must be main's. The script and its local imports are compared
+ * Prepare `origin/main`'s copy of a script to run when this checkout's copy is older: every landing
+ * follows the same rules, so its code must be main's. The script and its local imports are compared
  * by content; any difference runs main's files from a temporary directory. A module there that reads
  * a file outside the import graph by its own location (Rust sources, data beside a script) reaches
  * this checkout's copy of it through a link: the code is main's, the data the checkout's.

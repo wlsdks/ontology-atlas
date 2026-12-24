@@ -33,6 +33,8 @@ const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.mjs', '.js', '.cjs', '.jsx'
  */
 const TYPECHECK = ['tsconfig.app.json', 'tsconfig.node.json', 'tsconfig.test.json']
   .map((project) => ['pnpm', ['exec', 'tsc', '-p', project, '--incremental', 'false']]);
+/** The trial merge's own packages, when it locks others than the checkout has. */
+const INSTALL = ['pnpm', ['install', '--frozen-lockfile', '--prefer-offline', '--ignore-scripts']];
 /** Every contract test, as every change runs them. */
 const CONTRACTS = [['pnpm', ['exec', 'vitest', 'run', 'tests/contract']]];
 
@@ -155,26 +157,31 @@ const display = (commands) => commands.map(([program, args]) => [program, ...arg
  * Build the trial merge of `head` onto `main`, find the shared tests and run them, with the type
  * check when `typecheckReason` gives one. Returns
  * `{ state: 'passed' | 'failed' | 'error', count, typecheck, command, detail }`, where `count` is
- * the test files beside the contracts and `typecheck` that reason or `null`. `onExit` registers the
- * worktree's removal for a signal that ends the process mid-run and returns its unregister;
+ * the test files beside the contracts and `typecheck` that reason or `null`. The checkout lends its
+ * packages when both lock the same ones; otherwise the trial merge installs its own. `install`,
  * `contractCommands` and `typecheckCommands` stand in for tests.
  */
-export function runSharedTests({ repo, main, head, prFiles, mainFiles, log = () => {}, onExit = () => () => {}, contractCommands = CONTRACTS, typecheckCommands = TYPECHECK }) {
+export function runSharedTests({ repo, main, head, prFiles, mainFiles, log = () => {}, install = INSTALL, contractCommands = CONTRACTS, typecheckCommands = TYPECHECK }) {
   const failed = (detail) => ({ state: 'error', count: 0, typecheck: null, command: null, detail });
-  return withTrialMerge({ repo, main, head, onExit, failed }, ({ worktree }) => {
+  return withTrialMerge({ repo, main, head, failed }, ({ worktree }) => {
     const reach = createTestReach(worktree);
     const listed = makeGit(worktree).try('ls-files', '-z', '*.test.mjs');
     const nodeTests = listed.stdout.split('\0').filter((path) => NODE_TEST.test(path)).map((file) => [file, importClosure([file], worktree)]);
     const plan = sharedTestPlan({ reach, nodeTests, prFiles, mainFiles });
     const count = plan.unit.length + plan.node.length;
     const typecheck = typecheckReason({ root: worktree, prFiles, mainFiles });
-    const unrun = (detail) => ({ state: 'error', count, typecheck, command: null, detail });
-    // The checkout's dependencies stand in for the trial merge's only when both lock the same ones.
     const lockfile = (root) => (existsSync(join(root, 'pnpm-lock.yaml')) ? readFileSync(join(root, 'pnpm-lock.yaml'), 'utf8') : null);
-    if (lockfile(repo) !== lockfile(worktree)) return unrun("the checkout's pnpm-lock.yaml differs from the trial merge's, so its node_modules would test other dependencies");
     const modules = join(repo, 'node_modules');
-    if (existsSync(modules)) symlinkSync(modules, join(worktree, 'node_modules'));
-    else return unrun(`${modules} is missing; run pnpm install`);
+    if (existsSync(modules) && lockfile(repo) === lockfile(worktree)) symlinkSync(modules, join(worktree, 'node_modules'));
+    else {
+      log("shared tests: installing the trial merge's own packages; this checkout has others");
+      const [program, args] = install;
+      const run = spawnSync(program, args, { cwd: worktree, encoding: 'utf8', timeout: RUN_TIMEOUT_MS });
+      if (run.status !== 0) {
+        const last = `${run.stdout ?? ''}${run.stderr ?? ''}`.trim().split('\n').at(-1);
+        return { state: 'error', count, typecheck, command: null, detail: `its packages could not be installed (${run.error?.message ?? last})` };
+      }
+    }
     const build = siteDataBuild({ repo, worktree });
     const materializers = MATERIALIZERS.filter((script) => existsSync(join(worktree, script)));
     const commands = [...(build ? [build] : []), ...sharedTestCommands({ ...plan, typecheck: Boolean(typecheck) }, { materializers, contractCommands, typecheckCommands })];

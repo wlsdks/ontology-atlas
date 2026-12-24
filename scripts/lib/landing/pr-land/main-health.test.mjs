@@ -3,8 +3,8 @@ import { describe, it, test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { component, fakeWorld, runConductor, called } from './fake-github.mjs';
-import { MAIN_RUN_CHECKS, NO_FULL_RUN, describeMainRun, fullBrowserRunKind, mainHealthWarnings, startMacosRunIfDue, startWholeRunIfDue, unrunJobs, wholeRunDue } from './main-health.mjs';
+import { component, fakeWorld } from './fake-github.mjs';
+import { MAIN_RUN_CHECKS, NO_FULL_RUN, describeMainRun, fullBrowserRunKind, mainHealthWarnings, redOnMain, startMacosRunIfDue, startWholeRunIfDue, unrunJobs, wholeRunDue } from './main-health.mjs';
 import { createGithub } from './github-cli.mjs';
 import { runPrLand } from '../../../landing/pr-land.mjs';
 import { JOB_OF_OUTPUT, PLAN_JOB, idleJobsNotice } from '../../../ci/rust-impact.mjs';
@@ -132,25 +132,9 @@ describe('checks on main', () => {
         ? { conclusion: 'failure', createdAt: '2026-09-26T03:00:00Z', url: 'https://x/browser-push', failingSpecs: ['tests/e2e/a.spec.ts'] }
         : { conclusion: 'success', createdAt: new Date(world.deps.now()).toISOString(), url: 'u' };
     };
-    runPrLand(['73'], world.io, () => world.deps);
+    const warnings = mainHealthWarnings(world.deps);
     assert.deepEqual(asked.sort(), ['acp-registry.yml:push:false', 'checks.yml:push:false', 'e2e.yml:schedule+workflow_dispatch:true', 'windows-beta-check.yml:push+schedule+workflow_dispatch:false', 'windows-beta-check.yml:push:false', 'windows-beta-check.yml:schedule+workflow_dispatch:false']);
-    assert.ok(world.out.some((line) => line.startsWith('ERROR warning:') && line.includes('https://x/browser-push')));
-  });
-
-  it('a red browser run on main is a line, not a refusal: the same landing still merges', () => {
-    const land = (failing) => {
-      const world = fakeWorld({ prs: [component(72)], queued: [72] });
-      world.deps.gh.readMainRun = (workflow) => (workflow === 'e2e.yml' && failing
-        ? { conclusion: 'failure', createdAt: '2026-09-26T03:00:00Z', url: 'https://x/run', failingSpecs: ['tests/e2e/a.spec.ts'] }
-        : { conclusion: 'success', createdAt: '2026-09-26T03:00:00Z', url: 'https://x/run' });
-      return { world, result: runConductor(world) };
-    };
-    const green = land(false);
-    const red = land(true);
-    assert.deepEqual(red.result.landed, green.result.landed);
-    assert.deepEqual(red.result.landed, [72]);
-    assert.match(called(red.world, 'openPr')[0][1].body, /- Not this train's gate: the whole browser run on main failed on 2026-09-26 \(https:\/\/x\/run\): tests\/e2e\/a\.spec\.ts;/);
-    assert.doesNotMatch(called(green.world, 'openPr')[0][1].body, /Not this train's gate/);
+    assert.ok(warnings.some((line) => line.includes('https://x/browser-push')));
   });
 
   it('reads the newest scheduled or dispatched run on main that really ran the whole suite, and the specs its failed jobs annotated', () => {
@@ -316,6 +300,37 @@ describe('a post-merge run whose red is jobs no runner took', () => {
     const { calls, health } = github(49533638613, FAILED_AND_UNPLACED_JOBS, REUSED_IDLE);
     assert.match(health(windows.planJob), /failed on 2026-12-15 .*are red on main/);
     assert.ok(!calls.some((call) => call.includes('/annotations')));
+  });
+});
+
+describe('what holds every merge', () => {
+  const AGGREGATE = { id: 9, name: 'Required checks', status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 1, stopped_steps: ['Require every lane'] };
+  const failed = (name) => ({ id: 8, name, status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 9, stopped_steps: ['Run the tests'] });
+  const row = (databaseId, conclusion) => ({ databaseId, conclusion, createdAt: '2026-12-24T10:00:00Z', url: `https://x/${databaseId}`, event: 'push' });
+  /** `redOnMain` over these Checks pushes, newest first, with a green Windows workflow. */
+  const read = (rows, jobs) => redOnMain({
+    gh: createGithub('owner/repo', (args) => {
+      if (args[0] === 'run') return JSON.stringify(args.includes('checks.yml') ? rows : [row(1, 'success')]);
+      return /\/jobs/.test(args[1]) ? JSON.stringify(jobs) : '[]';
+    }),
+  });
+
+  it('is the newest finished push run, with the lanes that failed and not the aggregate over them', () => {
+    const { red, unread } = read([row(7, ''), row(6, 'cancelled'), row(5, 'failure'), row(4, 'success')], [failed('MCP'), AGGREGATE]);
+    assert.deepEqual(red.map(({ name, url, failedJobs }) => [name, url, failedJobs]), [['post-merge Checks run', 'https://x/5', ['MCP']]]);
+    assert.deepEqual(unread, []);
+    assert.deepEqual(read([row(6, 'success'), row(5, 'failure')], [failed('MCP')]), { red: [], unread: [] }, 'a newer green run lifts it');
+  });
+
+  it('is not a run red only for want of a runner, though its aggregate failed for it', () => {
+    assert.deepEqual(read([row(5, 'failure')], [job(8, 'MCP', 'cancelled', 0), AGGREGATE]), { red: [], unread: [] });
+    assert.deepEqual(read([row(5, 'failure')], [job(8, 'MCP', 'cancelled', 0), failed('Unit'), AGGREGATE]).red[0].failedJobs, ['Unit']);
+  });
+
+  it('is a run GitHub could not start, and is unread while the runs or their jobs cannot be read', () => {
+    assert.deepEqual(read([row(5, 'startup_failure')], []).red[0].failedJobs, []);
+    assert.deepEqual(read([row(5, 'failure')], null).unread, ['post-merge Checks run']);
+    assert.deepEqual(read([row(5, '')], []).unread, ['post-merge Checks run']);
   });
 });
 

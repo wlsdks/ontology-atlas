@@ -2,12 +2,11 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { REQUIRED_CONTEXTS, RECORDED_ROLLUP, GREEN_ROLLUP, DRAFT_ROLLUP, ROLLUP_WITH_RED_UNREQUIRED, UNACQUIRED_CHECK, UNACQUIRED_RUN_ID, UNACQUIRED_RUN_JOBS, green } from './recorded-rollup.mjs';
-import { ownVerdict, runInFlight, requiredCheckState, otherCheckState } from './check-state.mjs';
-import { RUNNER_RERUNS, cancelledRedVerdict, rerunVerdict } from './workflow-runs.mjs';
-import { trainCiStep } from '../landing-train.mjs';
+import { EMPTY_BEFORE_REFIRE, ciStep, ownVerdict, runInFlight, requiredCheckState, otherCheckState } from './check-state.mjs';
+import { RUNNER_RERUNS, brokenRuns, cancelledRedVerdict, rerunVerdict, runIdsFromChecks } from './workflow-runs.mjs';
 
-/** The train's CI result for a rollup, the way the conductor reads it. */
-const trainStep = (rollup, extra = {}) => trainCiStep({
+/** One read of a rollup, the way a landing reads it. */
+const stepOf = (rollup, extra = {}) => ciStep({
   checks: requiredCheckState({ rollup, requiredContexts: REQUIRED_CONTEXTS }),
   other: otherCheckState({ rollup, requiredContexts: REQUIRED_CONTEXTS, allowFailing: extra.allowFailing ?? [] }),
   inFlight: runInFlight({ statusCheckRollup: rollup }),
@@ -41,7 +40,7 @@ describe('the required contexts, read from the protection', () => {
     ];
     for (const rollup of [mixed, [...mixed].reverse()]) {
       const verdict = requiredCheckState({ rollup, requiredContexts: REQUIRED_CONTEXTS });
-      assert.equal(verdict.state, 'failed', 'a real failure must end the train, not poll');
+      assert.equal(verdict.state, 'failed', 'a real failure must end the wait, not poll');
       assert.deepEqual(verdict.failed.map((check) => check.name), ['Unit · Contract']);
       assert.deepEqual(verdict.skipped, []);
     }
@@ -88,11 +87,11 @@ describe('the required contexts, read from the protection', () => {
     const queued = { name: 'MCP', status: 'QUEUED', conclusion: null, startedAt: '2026-09-12T14:34:11Z' };
     assert.equal(runInFlight({ statusCheckRollup: [queued] }), true);
     assert.equal(runInFlight({ statusCheckRollup: [] }), false);
-    assert.equal(trainStep([queued], { empty: 0 }).action, 'wait');
-    // An empty rollup is the gap between opening the train and GitHub registering its run set.
-    assert.equal(trainStep([], { empty: 1 }).action, 'wait');
-    assert.equal(trainStep([], { empty: 4 }).action, 'refire');
-    assert.equal(trainStep([], { empty: 9, refires: 1 }).action, 'wait');
+    assert.equal(stepOf([queued], { empty: 0 }).action, 'wait');
+    // An empty rollup is the gap between marking a draft ready and GitHub registering its run set.
+    assert.equal(stepOf([], { empty: 1 }).action, 'wait');
+    assert.equal(stepOf([], { empty: EMPTY_BEFORE_REFIRE }).action, 'refire');
+    assert.equal(stepOf([], { empty: 9, refires: 1 }).action, 'wait');
   });
 
   it('ignores a green check nobody required', () => {
@@ -106,21 +105,23 @@ describe('the required contexts, read from the protection', () => {
 
 
 describe('checks main does not require', () => {
-  it('reads a red unrequired lane as a red train, naming it with its job URL', () => {
+  it('reads a red unrequired lane as red, naming it with its job URL, once the required ones are done', () => {
     const verdict = otherCheckState({ rollup: ROLLUP_WITH_RED_UNREQUIRED, requiredContexts: REQUIRED_CONTEXTS });
     assert.deepEqual(verdict.failed.map((c) => c.name), ['Verify unsigned Windows x64 beta']);
     assert.match(verdict.failed[0].url, /34720027112/);
     assert.equal(requiredCheckState({ rollup: ROLLUP_WITH_RED_UNREQUIRED, requiredContexts: REQUIRED_CONTEXTS }).state, 'green');
-    assert.equal(trainStep(ROLLUP_WITH_RED_UNREQUIRED).action, 'red');
+    assert.equal(stepOf(ROLLUP_WITH_RED_UNREQUIRED).action, 'red');
+    const stillRunning = ROLLUP_WITH_RED_UNREQUIRED.map((run) => (run.name === 'MCP' ? { ...run, status: 'IN_PROGRESS', conclusion: null } : run));
+    assert.equal(stepOf(stillRunning).action, 'wait');
   });
 
   it('lands when the failing lane is accepted by name', () => {
-    assert.equal(trainStep(ROLLUP_WITH_RED_UNREQUIRED, { allowFailing: ['Verify unsigned Windows x64 beta'] }).action, 'green');
+    assert.equal(stepOf(ROLLUP_WITH_RED_UNREQUIRED, { allowFailing: ['Verify unsigned Windows x64 beta'] }).action, 'green');
   });
 
   it('refuses a red required context however it is named, so the escape cannot reach one', () => {
     for (const allowFailing of [[], ['Unit · Contract']]) {
-      assert.equal(trainStep(RECORDED_ROLLUP, { allowFailing }).action, 'red');
+      assert.equal(stepOf(RECORDED_ROLLUP, { allowFailing }).action, 'red');
     }
   });
 
@@ -148,7 +149,7 @@ describe('checks main does not require', () => {
       { name: 'inactive lane', status: 'COMPLETED', conclusion: 'SKIPPED' },
     ];
     assert.equal(otherCheckState({ rollup, requiredContexts: REQUIRED_CONTEXTS }).state, 'clear');
-    assert.equal(trainStep(rollup).action, 'green');
+    assert.equal(stepOf(rollup).action, 'green');
   });
 
   it('waits for an unrequired lane still running after every required context is green', () => {
@@ -159,8 +160,8 @@ describe('checks main does not require', () => {
     const other = otherCheckState({ rollup, requiredContexts: REQUIRED_CONTEXTS });
     assert.equal(other.state, 'running');
     assert.deepEqual(other.running, ['Verify unsigned Windows x64 beta']);
-    assert.equal(trainStep(rollup).action, 'wait');
-    assert.equal(trainStep(rollup, { allowFailing: ['Verify unsigned Windows x64 beta'] }).action, 'green');
+    assert.equal(stepOf(rollup).action, 'wait');
+    assert.equal(stepOf(rollup, { allowFailing: ['Verify unsigned Windows x64 beta'] }).action, 'green');
   });
 });
 
@@ -188,7 +189,7 @@ describe('what its own run says about a head', () => {
 });
 
 describe('a red of jobs no runner took', () => {
-  const step = trainStep([...green(), UNACQUIRED_CHECK]);
+  const step = stepOf([...green(), UNACQUIRED_CHECK]);
   const recorded = (id) => (Number(id) === UNACQUIRED_RUN_ID ? UNACQUIRED_RUN_JOBS : null);
   const withLint = (change) => () => UNACQUIRED_RUN_JOBS.map((job) => (job.name === UNACQUIRED_CHECK.name ? { ...job, ...change } : job));
 
@@ -258,5 +259,21 @@ describe('a failed job reruns only when the runner failed it', () => {
     assert.deepEqual(rerunVerdict({ failed: [check], jobsOf: () => assert.fail('a named flake needs no job read'), flaky: ['MCP'] }), { rerun: true, cause: 'flaky' });
     assert.equal(rerunVerdict({ failed: [check], jobsOf: () => null }).rerun, false);
     assert.equal(rerunVerdict({ failed: [{ ...check, conclusion: 'CANCELLED' }], jobsOf: jobs([]) }).rerun, false, 'nothing failed');
+  });
+});
+
+describe('workflow runs named by red checks', () => {
+  it('are each named once for a rerun', () => {
+    const url = (run, job) => ({ url: `https://github.com/o/r/actions/runs/${run}/job/${job}` });
+    assert.deepEqual(runIdsFromChecks([url(111, 1), url(111, 2), url(222, 3), { url: null }]), ['111', '222']);
+  });
+
+  it('are broken when they ended without a job, which no check in the rollup shows', () => {
+    const run = (id, conclusion, path = 'w.yml') => ({ id, path, status: 'completed', conclusion });
+    const names = (runs, jobs = 0, rollup = []) => brokenRuns({ runs, rollup, jobCount: () => jobs }).map(({ name }) => name);
+    assert.deepEqual(names([run(1, 'startup_failure'), run(2, 'failure', 'x.yml')]), ['w.yml', 'x.yml']);
+    assert.deepEqual(names([run(1, 'failure')], 3), [], 'its jobs failed, which the checks say');
+    assert.deepEqual(names([run(1, 'failure'), run(2, 'success')]), [], 'a newer run of the workflow replaced it');
+    assert.deepEqual(names([{ ...run(1, null), status: 'in_progress' }]), []);
   });
 });
