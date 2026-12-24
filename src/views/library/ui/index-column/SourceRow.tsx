@@ -11,6 +11,7 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { WorkGlyph } from "@/shared/motion/status-glyphs/WorkGlyph";
 
 import { captionWindow } from "../../lib/sources/caption-window";
+import { sourceMarkOf } from "../../lib/sources/source-mark";
 import type { SourceSearchState } from "../../lib/sources/use-source-search";
 import type { SourceRowFolders } from "../../model/index-column/source-row-folders";
 import { nameCarriesFormat } from "../../model/sources/source-name-format";
@@ -68,7 +69,7 @@ export function SourceRow({
   const wholeFolder = sourceFolderOf(row.path);
   const folder = folders.folderOf(row);
   const isNameShared = folder !== null && folders.isNameShared(row);
-  const mark = row.state === "not-compiled" ? t("sources.rowNoPage") : row.state === "stale" ? t("sources.rowChanged") : null;
+  const mark = sourceMarkOf(row);
   return (
     <li>
       <RowButton
@@ -125,7 +126,7 @@ export function SourceRow({
                 data-testid={justAdded ? "library-source-just-added" : `library-source-${row.state === "stale" ? "changed" : "no-page"}`}
                 className={cn("flex-none text-label", justAdded ? "text-[color:var(--color-text-secondary)]" : "text-[color:var(--color-text-tertiary)]")}
               >
-                {justAdded ? t("sources.rowJustAdded") : mark}
+                {justAdded ? t("sources.rowJustAdded") : mark ? t(`sources.${mark}`) : null}
               </span>
             ) : null}
             {/* A row with a current page carries no mark; its state is in the title and for a screen reader. */}
