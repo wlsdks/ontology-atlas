@@ -75,8 +75,7 @@ impl FailureCode for ServerStopFailure {
 
 impl Operation for ServerStop {
     const NAME: &'static str = "server_stop";
-    const SUMMARY: &'static str =
-        "Asks one development server that an agent session started to end, and says whether it did.";
+    const SUMMARY: &'static str = "Asks one development server that an agent session started to end, and says whether it did.";
 }
 
 impl Act for ServerStop {
