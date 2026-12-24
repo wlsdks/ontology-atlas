@@ -617,7 +617,7 @@ describe('honest degradation', () => {
   it('says the connection record was not read, never that no folder is connected or that part of one failed', async () => {
     state.app = true;
     state.improve = improveStateFixture();
-    state.docs = [{ slug: 'shop', frontmatter: { kind: 'project' } }];
+    state.docs = [{ slug: 'shop', title: 'Shop', excerpt: '', frontmatter: { kind: 'project' } }];
     state.report = { status: 'failed', sourceRoot: '', projectSlug: '', code: 'harness-binding-unreadable', message: 'malformed' };
     await mount();
     expect(screen.getByTestId('harness-failed-reason')).toHaveTextContent(new RegExp(`^${koMessages.harness.failedRecord}$`));
