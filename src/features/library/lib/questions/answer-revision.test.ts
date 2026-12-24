@@ -79,7 +79,7 @@ describe('retained answer evidence', () => {
     expect(isRetainedAnswerPath('wiki/answers/../../project.md')).toBe(false);
     expect(isRetainedAnswerPath('wiki/plans.md')).toBe(false);
     expect(automaticWikiWriteAllowed('wiki/plans.md')).toBe(true);
-    for (const path of ['wiki/answers/one.md', 'wiki/answers//one.md', 'wiki/notes/../answers/one.md', 'wiki/answers/./one.md']) {
+    for (const path of ['wiki/answers/one.md', 'wiki/answers//one.md', 'wiki/notes/../answers/one.md', 'wiki/answers/./one.md', 'wiki/Answers/one.md', 'wiki/An\u017Fwers/one.md']) {
       expect(automaticWikiWriteAllowed(path)).toBe(false);
     }
   });

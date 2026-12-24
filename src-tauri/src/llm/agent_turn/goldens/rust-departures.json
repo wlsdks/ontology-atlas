@@ -995,6 +995,12 @@
       "reason": "Without `answers` the call certifies the body as it stands, so it needs the revision of the body its caller read.",
       "from": "Finalize the project's competency answers, the last construction step after concept/relation writes, `validate_vault` and `connect_project_source`. With `answers` the server writes the body's `## Competency answers` section and finalizes in one call; without, it finalizes the section already there. Evidence an answer names inside the connected folder is measured; a project with no connected folder is refused, and a refusal names each row and the argument to change and writes nothing. Writes a provenance receipt to `.ontology-atlas/project-meaning.json` with no answer text or absolute root. `ok: true` means the receipt was written, not that source currentness is verified; read `meaningAssessment`.",
       "to": "Finalize the project's competency answers, the last construction step after concept/relation writes, `validate_vault` and `connect_project_source`. With `answers` the server writes the body's `## Competency answers` section and finalizes in one call; without, it finalizes the section already there. Once that section exists, either needs `expected_revision`. Evidence an answer names in the connected folder is measured; a project with none is refused, and a refusal writes nothing and names each row and argument to change. Writes a provenance receipt to `.ontology-atlas/project-meaning.json` with no answer text or absolute root. `ok: true` means only that the receipt was written; read `meaningAssessment` for source currentness."
+    },
+    {
+      "tool": "analyze_repo_structure",
+      "reason": "The folder the server starts in is no longer its repository, so `rootPath` names the default the other tools name.",
+      "from": "Repository root to analyze. Defaults to the MCP server cwd.",
+      "to": "Repository root to analyze. Defaults to the active repository root."
     }
   ],
   "toolSchemas": [

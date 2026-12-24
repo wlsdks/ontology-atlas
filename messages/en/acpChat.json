@@ -187,6 +187,8 @@
       "body": "More than five removals in one turn wait for you, in case the agent was told to empty the folder.",
       "allowRest": "Allow the rest of this turn"
     },
+    "pageChecking": "Checking the page…",
+    "pageUnchecked": "The page could not be checked. You can still allow it.",
     "pageFits": "The page keeps its shape: every fact cited, the five sections in order.",
     "pageFails": "{count, plural, one {# problem} other {# problems}} with this page's shape. Allow saves it as is; the Wiki list will show them.",
     "pageFailsRest": "{count, plural, one {# more} other {# more}} beyond these. The Wiki list shows them all.",

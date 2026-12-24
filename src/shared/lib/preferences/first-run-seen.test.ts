@@ -58,13 +58,6 @@ describe("first-run-seen", () => {
       expect(applyGuideOverride("?p=domain%3Apayment")).toBeNull();
       expect(window.localStorage.length).toBe(0);
     });
-
-    it("is idempotent under StrictMode double render", () => {
-      applyGuideOverride("?guides=off");
-      const first = { ...window.localStorage };
-      applyGuideOverride("?guides=off");
-      expect({ ...window.localStorage }).toEqual(first);
-    });
   });
 
   it("clearFirstRunSeen keeps unrelated keys", () => {

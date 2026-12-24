@@ -220,7 +220,7 @@ Windows tests run on three machines: each builds every test program and runs
 the third nextest gives it by the hash of the test's name, with temporary files
 on the D: drive the checkout is on, and `Test Rust on Windows` is the one
 verdict of the three. Test
-and lint jobs place a debug sidecar (`pnpm mcp:build-binary -- --debug`) for
+and lint jobs place an empty stand-in for
 Tauri's `externalBin`, so no pull-request job compiles the release profile it
 does not ship. A push reuses a run that passed every job its plan would run on the same tree (the train's or the pull request's,
 `scripts/desktop/find-passing-run-of-tree.mjs`) and tests only a tree nothing

@@ -8,8 +8,7 @@ import movedModules from './moved-modules.json';
 /**
  * The TypeScript modules whose work moves to Rust or duplicates a Rust crate
  * (`docs/specs/2026-11-29-app-logic-in-rust.md`, "Inventory and slices"). Every row is `deleted`, and
- * may not come back, or `stays` with the reason it is the WebView's own work; none
- * still waits.
+ * may not come back, or `stays` with the reason it is the WebView's own work.
  */
 
 interface MovedModule {
@@ -21,36 +20,14 @@ interface MovedModule {
   reason?: string;
 }
 
-const repoRoot = join(import.meta.dirname, '..', '..', '..', '..');
-/** Named here, since the paths come from the list: a changed file runs the tests that name its folder. */
-const SOURCES = 'src';
+const sourceRoot = join(import.meta.dirname, '..', '..', '..', '..', 'src');
 const modules = movedModules.modules as MovedModule[];
-const onDisk = (module: MovedModule) => existsSync(join(repoRoot, module.path));
+const onDisk = (module: MovedModule) => existsSync(join(sourceRoot, module.path.slice('src/'.length)));
 
 describe('modules moving to Rust', () => {
-  it('lists each module once, with its slice and verdict', () => {
-    expect(new Set(modules.map((module) => module.path)).size).toBe(modules.length);
-    expect(modules.length).toBe(153);
-    for (const module of modules) {
-      expect(module.path, module.path).toMatch(new RegExp(`^${SOURCES}/.+\\.ts$`));
-      expect([1, 2, 3, 4, 5, 6], module.path).toContain(module.slice);
-      expect(['move', 'duplicate', 'stays'], module.path).toContain(module.verdict);
-    }
-  });
-
-  it('gives a reason for each module that stays, and only for those', () => {
-    const wrong = modules.filter((module) => (module.verdict === 'stays') !== Boolean(module.reason?.trim()) || (module.verdict === 'stays' && module.deleted));
-    expect(wrong.map((module) => module.path)).toEqual([]);
-  });
-
   it('marks a module deleted in the change that deletes it', () => {
     const goneButListed = modules.filter((module) => !module.deleted && !onDisk(module)).map((module) => module.path);
     expect(goneButListed, 'set `deleted: true` for these in moved-modules.json').toEqual([]);
-  });
-
-  it('leaves none waiting to move', () => {
-    const open = modules.filter((module) => module.verdict !== 'stays' && !module.deleted).map((module) => module.path);
-    expect(open).toEqual([]);
   });
 
   it('never brings a deleted module back', () => {

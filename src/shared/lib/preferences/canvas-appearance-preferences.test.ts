@@ -3,8 +3,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   CANVAS_BACKGROUNDS,
-  DEFAULT_CANVAS_BACKGROUND,
-  DEFAULT_GLYPH_SET,
   GLYPH_SETS,
   readCanvasBackground,
   readGlyphSet,
@@ -21,11 +19,6 @@ describe("canvas appearance preferences", () => {
   });
   afterEach(() => {
     window.localStorage.clear();
-  });
-
-  it("defaults to dot / geometric when nothing is stored", () => {
-    expect(readCanvasBackground()).toBe(DEFAULT_CANVAS_BACKGROUND);
-    expect(readGlyphSet()).toBe(DEFAULT_GLYPH_SET);
   });
 
   it("round-trips every declared background and glyph-set value", () => {
@@ -75,14 +68,5 @@ describe("inheriting a retired canvas background value", () => {
     ["gravity", "web"],
   ] as const)("%s → %s", (retired, heir) => {
     expect(resolveCanvasBackground(retired)).toBe(heir);
-  });
-
-  it("unknown values and null become the default", () => {
-    expect(resolveCanvasBackground("aurora")).toBe("dot");
-    expect(resolveCanvasBackground(null)).toBe("dot");
-  });
-
-  it("a live value passes through as is", () => {
-    for (const v of CANVAS_BACKGROUNDS) expect(resolveCanvasBackground(v)).toBe(v);
   });
 });

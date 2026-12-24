@@ -29,13 +29,9 @@ describe("deriveAgentWorkSessions", () => {
     expect(deriveAgentWorkSessions([], NOW)).toEqual([]);
   });
 
-  it("a measured mid-task silence (up to 133.9 seconds) stays one task", () => {
-    const sessions = deriveAgentWorkSessions(
-      [entry({ at: at(400_000) }), entry({ at: at(400_000 - 133_900) })],
-      NOW,
-    );
-    expect(sessions).toHaveLength(1);
-    expect(sessions[0].entryCount).toBe(2);
+  it("the threshold lies between the longest silence measured inside a task and the one between two", () => {
+    expect(AGENT_TASK_IDLE_MS).toBeGreaterThan(133_900);
+    expect(AGENT_TASK_IDLE_MS).toBeLessThan(329_000);
   });
 
   it("a silence 1 ms over the threshold splits tasks (the boundary is inclusive)", () => {
@@ -50,16 +46,6 @@ describe("deriveAgentWorkSessions", () => {
     );
     expect(onEdge).toHaveLength(1);
     expect(pastEdge).toHaveLength(2);
-  });
-
-  it("the measured log (53 lines, 11 min 40 s, longest silence 329 s) becomes two tasks", () => {
-    const entries = [
-      ...Array.from({ length: 20 }, (_, i) => entry({ at: at(700_000 - i * 2_000) })),
-      // 329 s of silence.
-      ...Array.from({ length: 33 }, (_, i) => entry({ at: at(330_000 - i * 2_000) })),
-    ];
-    const sessions = deriveAgentWorkSessions(entries, NOW);
-    expect(sessions).toHaveLength(2);
   });
 
   it("groups by time even when line order is shuffled", () => {

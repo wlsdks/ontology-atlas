@@ -70,13 +70,16 @@ describe('a fix run', () => {
     expect(run().conversations.checking).toBeUndefined();
   });
 
-  it('gives its own reason when a file of the fix passes through a program first', async () => {
+  it.each([
+    ['a file of the fix passes through a program first', 'filtered:a.key', 'notCommittedFiltered'],
+    ['Git has no name or email to commit under', 'no-identity:', 'notCommittedNoIdentity'],
+  ])('gives its own reason when %s', async (_why, code, reason) => {
     const { store, run } = started();
-    bridge.prepareWorkaroundFixCheck.mockRejectedValueOnce('fix-not-committed:filtered:a.key');
+    bridge.prepareWorkaroundFixCheck.mockRejectedValueOnce(`fix-not-committed:${code}`);
     await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
     store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: '' });
     await settle();
-    expect(run().verdict).toEqual({ kind: 'notRun', reason: 'notCommittedFiltered' });
+    expect(run().verdict).toEqual({ kind: 'notRun', reason });
   });
 
   it('keeps the settings paths the commit left out on the run, until the next check', async () => {
@@ -122,7 +125,7 @@ describe('a fix run', () => {
     expect(run()).toMatchObject({ phase: 'working', conversations: { fixing: { cwd: '/w/fix', request: { text: 'Keep the API.' } } } });
   });
 
-  it.each(['git-repository-filter: a.key', 'git-conditional-settings'])('keeps the whole refusal the repository’s own settings caused: %s', async (refused) => {
+  it.each(['git-repository-filter: a.key', 'git-conditional-settings', 'git-identity-missing'])('keeps the whole refusal Git’s settings caused: %s', async (refused) => {
     const { store, run } = started();
     bridge.startWorkaroundFix.mockRejectedValueOnce(refused);
     await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');

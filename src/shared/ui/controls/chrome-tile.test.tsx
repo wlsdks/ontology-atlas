@@ -67,10 +67,11 @@ describe('ChromeTile', () => {
       expect(tile.querySelector('.chrome-tile-label')).toHaveTextContent('Guided tour');
     });
 
-    it('drops the native tooltip, because the label already says it on screen', () => {
+    it('opens no tooltip on focus, because the label already says it on screen', () => {
+      // A tile without a label opens its tooltip in the same event (the first case above).
       render(<ChromeTile icon={<svg />} title="Guided tour" label="Guided tour" />);
-      const tile = screen.getByRole('button', { name: 'Guided tour' });
-      expect(tile).not.toHaveAttribute('title');
+      fireEvent.focus(screen.getByRole('button', { name: 'Guided tour' }));
+      expect(screen.queryByRole('tooltip')).toBeNull();
     });
 
     it('ignores aria-label in this mode, so the name cannot drift from the word on screen', () => {

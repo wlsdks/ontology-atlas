@@ -60,6 +60,12 @@ describe("Input behaviour contract", () => {
     expect(document.getElementById(ids[0])?.getAttribute("role")).toBe("alert");
   });
 
+  it("gives the field a page waits for a stronger edge", () => {
+    render(<><Input aria-label="제목" leads /><Input aria-label="설명" /></>);
+    expect(screen.getByLabelText("제목").className).toContain("--color-border-strong");
+    expect(screen.getByLabelText("설명").className).not.toContain("--color-border-strong");
+  });
+
   it("accepts an aria-label instead of a visible label", () => {
     render(<Input aria-label="개념 검색" frame="bare" />);
     expect(screen.getByLabelText("개념 검색")).toBeTruthy();

@@ -1,72 +1,15 @@
-type AgentReadinessActionKey =
-  | "resolveUnknown"
-  | "addConcepts"
-  | "linkOrphans"
-  | "addRelations"
-  | "inspectHubs"
-  | "syncAfterChanges";
-
-export interface AgentReadinessToolCall {
-  tool: string;
-  arguments: Record<string, unknown>;
-}
-
-const AGENT_READINESS_TOOLS = new Set([
-  "analyze_repo_structure",
-  "infer_imports",
-  "list_concepts",
-  "query_ontology",
-  "validate_vault",
-]);
-
-const AGENT_READINESS_QUERY_OPERATIONS = new Set([
-  "agent_brief",
-  "blast_radius",
-  "cycles",
-  "growth_plan",
-  "health",
-  "maintenance_plan",
-  "match_nodes",
-  "node_profile",
-  "recommend_relations",
-  "relation_check",
-  "workspace_brief",
-]);
-
-const ACTION_PAYLOADS: Record<AgentReadinessActionKey, AgentReadinessToolCall[]> = {
-  resolveUnknown: [
-    { tool: "query_ontology", arguments: { operation: "match_nodes", kind: "unknown", limit: 20 } },
-    { tool: "list_concepts", arguments: { mentions: "<unknown-title-or-slug>" } },
-  ],
-  addConcepts: [
-    { tool: "analyze_repo_structure", arguments: {} },
-    { tool: "query_ontology", arguments: { operation: "recommend_relations", kind: "domain", limit: 20 } },
-  ],
-  linkOrphans: [
-    { tool: "query_ontology", arguments: { operation: "match_nodes", hasIncoming: false, limit: 20 } },
-    { tool: "query_ontology", arguments: { operation: "recommend_relations", limit: 20 } },
-  ],
-  addRelations: [
-    { tool: "infer_imports", arguments: { maxFiles: 5000 } },
-    { tool: "query_ontology", arguments: { operation: "relation_check", from: "<from-slug>", to: "<to-slug>", type: "depends_on" } },
-  ],
-  inspectHubs: [
-    { tool: "query_ontology", arguments: { operation: "workspace_brief" } },
-    { tool: "query_ontology", arguments: { operation: "node_profile", slug: "<hub-slug>", depth: 2, limit: 12 } },
-    { tool: "query_ontology", arguments: { operation: "blast_radius", slug: "<hub-slug>", depth: 2, direction: "incoming" } },
-  ],
-  syncAfterChanges: [
-    { tool: "query_ontology", arguments: { operation: "health" } },
-    { tool: "query_ontology", arguments: { operation: "cycles", maxHops: 8 } },
-    { tool: "query_ontology", arguments: { operation: "growth_plan", limit: 20 } },
-    { tool: "query_ontology", arguments: { operation: "maintenance_plan", limit: 20 } },
-    { tool: "validate_vault", arguments: {} },
-  ],
-};
+/** The calls an agent makes after a change, in order. */
+const POST_CHANGE_CALLS = [
+  { tool: "query_ontology", arguments: { operation: "health" } },
+  { tool: "query_ontology", arguments: { operation: "cycles", maxHops: 8 } },
+  { tool: "query_ontology", arguments: { operation: "growth_plan", limit: 20 } },
+  { tool: "query_ontology", arguments: { operation: "maintenance_plan", limit: 20 } },
+  { tool: "validate_vault", arguments: {} },
+];
 
 export function formatAgentPostChangeSyncPacket(): string {
-  const payloadLines = ACTION_PAYLOADS.syncAfterChanges
-    .map((payload, index) => `${index + 1}. ${payload.tool}\n${formatPayload(payload)}`)
+  const payloadLines = POST_CHANGE_CALLS
+    .map((payload, index) => `${index + 1}. ${payload.tool}\n${JSON.stringify(payload, null, 2)}`)
     .join("\n\n");
 
   return [
@@ -86,32 +29,3 @@ export function formatAgentPostChangeSyncPacket(): string {
     "- typo-only, comment-only, one-line style, lint config, or test fixture changes with no ontology shape change",
   ].join("\n");
 }
-
-export function validateAgentReadinessToolCall(payload: AgentReadinessToolCall): string[] {
-  const issues: string[] = [];
-  if (!AGENT_READINESS_TOOLS.has(payload.tool)) {
-    issues.push(`unsupported readiness MCP tool: ${payload.tool}`);
-  }
-  if (payload.tool === "query_ontology") {
-    const operation = payload.arguments.operation;
-    if (typeof operation !== "string" || !AGENT_READINESS_QUERY_OPERATIONS.has(operation)) {
-      issues.push(`unsupported readiness query_ontology operation: ${String(operation)}`);
-    }
-  }
-  if (payload.tool === "list_concepts") {
-    const mentions = payload.arguments.mentions;
-    if (mentions !== undefined && (typeof mentions !== "string" || mentions.trim() === "")) {
-      issues.push("list_concepts.mentions must be a non-empty string");
-    }
-  }
-  return issues;
-}
-
-function formatPayload(payload: AgentReadinessToolCall): string {
-  const issues = validateAgentReadinessToolCall(payload);
-  if (issues.length > 0) {
-    throw new Error(`Invalid agent readiness MCP payload: ${issues.join("; ")}`);
-  }
-  return JSON.stringify(payload, null, 2);
-}
-

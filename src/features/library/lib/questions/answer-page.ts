@@ -311,7 +311,7 @@ export async function answerPageProblems(
     { filePath: `${vaultRoot.replace(/\/+$/, "")}/${page.path}`, toolKind: "edit", rawInput: { content: page.text } },
     { page: null, sources: [...knownSources] },
   );
-  return verdict ? verdict.problems : [NOT_JUDGED];
+  return verdict && verdict !== "elsewhere" ? verdict.problems : [NOT_JUDGED];
 }
 
 /** `page` with the problems the wiki's rules find in it after its own. */

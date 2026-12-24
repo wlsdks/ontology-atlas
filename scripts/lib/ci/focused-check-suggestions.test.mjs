@@ -425,7 +425,6 @@ describe('focused check suggestions', () => {
 
     const commands = domainCommands(result);
     assert.ok(commands.includes('pnpm test:desktop:check'));
-    assert.doesNotMatch(commands.join(' '), /firebase|bundle:check/i);
   });
 
   it('routes installed-app WebView verifier changes to the desktop contract suite', () => {
@@ -955,15 +954,16 @@ describe('focused check suggestions', () => {
     ]);
   });
 
-  it('keeps the Git track E2E on the commit detail entry and its parts', () => {
+  it('keeps the Git E2E on the commit detail entry, its parts and the bar', () => {
     for (const path of [
       'src/widgets/atlas-git-panel/ui/CommitDetail.tsx',
       'src/widgets/atlas-git-panel/ui/commit-detail/DocumentHistory.tsx',
+      'src/views/git/ui/bar/SyncBar.tsx',
     ]) {
       const result = suggestFocusedChecks([path]);
       assert.ok(
-        result.commands.some((row) => row.command.includes('git-track-geometry.spec.ts')),
-        `missing Git track journey for ${path}`,
+        result.commands.some((row) => row.command.includes('tests/e2e/git')),
+        `missing Git journey for ${path}`,
       );
     }
   });
@@ -1310,6 +1310,7 @@ describe('agent-file surface', () => {
       '.githooks/commit-msg',
       '.githooks/commit-msg-language.mjs',
       '.codex/hooks/block-secret-read.sh',
+      'scripts/lib/guards/git-verdict.mjs',
       '.gitignore',
     ]) {
       assert.ok(

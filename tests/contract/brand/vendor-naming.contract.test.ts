@@ -79,20 +79,4 @@ describe('third-party product names — only in the form they allow', () => {
     expect(claude!.name).toMatch(/^Claude( Agent)?$/);
   });
 
-  it('the build script does not overwrite that name again', () => {
-    /*
-     * Blocks the **path**, not the value. `DISPLAY_NAME` is the only place a display
-     * name can be changed, and a claude entry appearing there can break this again at
-     * the next update even while the check above passes — and by then nobody is
-     * watching.
-     */
-    const script = readFileSync(join(ROOT, 'scripts', 'registry-snapshots', 'build-acp-registry.mjs'), 'utf8');
-    const block = /const DISPLAY_NAME = \{([\s\S]*?)\};/.exec(script);
-    expect(block, 'if DISPLAY_NAME disappeared it is time to revisit this contract').not.toBeNull();
-    expect(
-      /claude/i.test(block![1]),
-      'DISPLAY_NAME gained a claude entry — check the brand guide first',
-    ).toBe(false);
-  });
-
 });

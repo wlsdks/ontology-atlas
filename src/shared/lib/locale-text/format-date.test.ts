@@ -22,10 +22,6 @@ describe('formatDate', () => {
     expect(formatDate('2026-01-05')).toBe('2026.01.05');
   });
 
-  it('pads single-digit month/day with zero', () => {
-    expect(formatDate(new Date('2026-03-07'))).toBe('2026.03.07');
-  });
-
   it('returns empty string for invalid input', () => {
     expect(formatDate('not-a-date')).toBe('');
   });

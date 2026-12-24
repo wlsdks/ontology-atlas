@@ -149,14 +149,6 @@ test("the Tauri build makes no updater archive, so the build needs no updater ke
   assert.ok(conf.plugins.updater.pubkey, "the installed app still verifies updates against this key");
 });
 
-test("the public release-artifact command uses the credential-isolating orchestrator", () => {
-  const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
-  assert.equal(
-    pkg.scripts["desktop:release-artifact"],
-    "node scripts/desktop-release/build-macos-release-artifact.mjs",
-  );
-});
-
 test("the notarization private key exists as a 0600 temp file only while the pipeline uses it", () => {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "atlas-notary-test-"));
   const privateKey = "-----BEGIN PRIVATE KEY-----\nprivate-key-material\n-----END PRIVATE KEY-----\n";

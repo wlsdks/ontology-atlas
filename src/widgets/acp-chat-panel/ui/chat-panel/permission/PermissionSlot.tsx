@@ -4,7 +4,7 @@ import { Button } from '@/shared/ui/controls/button';
 import { Surface } from '@/shared/ui';
 
 import { AcpPermissionCard } from '../../AcpPermissionCard';
-import type { AcpChatPanelProps, ChatT, SessionState } from '../chat-panel-props';
+import type { ChatT, SessionState } from '../chat-panel-props';
 import type { usePermissionReview } from './use-permission-review';
 
 type CardProps = ComponentProps<typeof AcpPermissionCard>;
@@ -20,7 +20,7 @@ interface PermissionSlotProps {
   >;
   setDeferredPermission: Dispatch<SetStateAction<SessionState['pending']>>;
   taskReview: CardProps['taskReview'];
-  judgeWrite: AcpChatPanelProps['judgeWrite'];
+  writeCheck: CardProps['writeCheck'];
   previewRequestKey: string | null;
   activePreviewIndex: number;
   onActiveItemChange: (requestKey: string, itemIndex: number) => void;
@@ -33,7 +33,7 @@ export function PermissionSlot({
   review,
   setDeferredPermission,
   taskReview,
-  judgeWrite,
+  writeCheck,
   previewRequestKey,
   activePreviewIndex,
   onActiveItemChange,
@@ -64,7 +64,7 @@ export function PermissionSlot({
           onDefer={pendingHeld.request.reviewKind === 'ontology-write' ? () => {
             if (livePendingRef.current === pendingHeld) setDeferredPermission(pendingHeld);
           } : undefined}
-          writeVerdict={judgeWrite ? judgeWrite(pendingHeld.request) : null}
+          writeCheck={writeCheck}
           changeSet={pendingHeldChangeSet}
           activeItemIndex={
             (pendingHeld.request.toolCallId ?? pendingHeld.request.toolName) === previewRequestKey

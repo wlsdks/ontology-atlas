@@ -1031,9 +1031,11 @@ name = "confined-files"
 version = "0.1.0"
 dependencies = [
  "confined-files",
+ "dirs",
  "dunce",
  "icu_normalizer",
  "insta",
+ "nix",
  "proptest",
  "regex",
  "rustix",
@@ -4143,6 +4145,7 @@ dependencies = [
  "confined-files",
  "dirs",
  "dunce",
+ "flate2",
  "folder-answers",
  "futures-util",
  "hardened-git",
@@ -4161,6 +4164,7 @@ dependencies = [
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
+ "once_cell",
  "ontology-graph",
  "open-folder",
  "organization-documents",

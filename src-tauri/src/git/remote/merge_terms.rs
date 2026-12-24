@@ -7,7 +7,7 @@ use std::path::Path;
 
 use crate::coded_error::coded;
 use crate::git::repo::get_current_branch;
-use crate::git::runner::{GitVersion, git_version, run_git};
+use crate::git::runner::{git_version_numbers, run_git};
 
 #[derive(Debug)]
 pub(super) struct MergeTerms {
@@ -163,16 +163,7 @@ impl MergeTerms {
 /// Whether the strategy `recursive` is Git's own default one by another name. Before 2.50 it was a
 /// merge of its own, which finds moved files by other rules.
 fn recursive_is_ort() -> Result<bool, String> {
-    let said = match git_version()? {
-        GitVersion::Said(said) => said,
-        GitVersion::Unsaid => String::new(),
-        GitVersion::NoGit => return Err(coded("git-not-runnable", "")),
-    };
-    // `git version 2.54.0`, and on some systems more after it.
-    let version = said.split_ascii_whitespace().nth(2).unwrap_or_default();
-    let mut numbers = version.split('.').map(|part| part.parse().unwrap_or(0));
-    let version: (u32, u32) = (numbers.next().unwrap_or(0), numbers.next().unwrap_or(0));
-    Ok(version >= (2, 50))
+    Ok(git_version_numbers()? >= (2, 50))
 }
 
 /// Nothing is merged, since which files the merge would write cannot be told.

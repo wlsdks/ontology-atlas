@@ -1,7 +1,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import { domeFogAlpha, DOME_RIM_FOG_FLOOR } from "@/widgets/ontology-map/model/dome-view/ink";
+import { domeDetailFactor, domeFogAlpha, domeRimAlphaScale, DOME_RIM_FOG_FLOOR } from "@/widgets/ontology-map/model/dome-view/ink";
+import { draw, type NodeShapeTokens } from "@/widgets/ontology-map/render/node-shapes";
 import { readGlobalCss } from '../../../scripts/lib/design/global-css.mjs';
 
 /**
@@ -51,10 +52,31 @@ function composite(
   ];
 }
 
-/** The alpha the rim is painted at, at depth `u`. Mirrors `paint-nodes.ts`. */
+const NO_TOKENS = {
+  amberHub: "", recentChange: "", numeralShadow: "", numeralFace: "", holeFill: "", projectHairlineInner: "",
+  projectPinTick: "", selectionIndigo: "", selectionHairline: "", neighborRing: "", hoverRing: "",
+} as unknown as NodeShapeTokens;
+
+/** The alpha the outline of a resting node is really stroked at, at depth `u`: the renderer draws it on a recorder. */
 function rimAlphaAt(u: number): number {
   const fog = domeFogAlpha(u);
-  return Math.min(1, fog * Math.max(1, DOME_RIM_FOG_FLOOR / fog));
+  const stroked: number[] = [];
+  const canvas = {
+    globalAlpha: fog, strokeStyle: "", fillStyle: "", lineWidth: 1,
+    stroke() {
+      if (this.strokeStyle === "rim") stroked.push(this.globalAlpha);
+    },
+    createLinearGradient: () => ({ addColorStop() {} }),
+    beginPath() {}, arc() {}, fill() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, arcTo() {}, closePath() {}, setLineDash() {},
+  };
+  draw(canvas as unknown as CanvasRenderingContext2D, {
+    kind: "element", screenX: 50, screenY: 50, screenRadius: 6, farT: 0, egoState: "normal", fill: "body", stroke: "rim",
+    lineWidth: 1, dash: [], hub: false, sheenTop: "body", countLabel: null, isHovered: false, selectionPulse: null,
+    agentFocus: false, spotlightRing: null, now: 0, reducedMotion: true, detail: domeDetailFactor(u), rimAlphaScale: domeRimAlphaScale(fog),
+  }, NO_TOKENS);
+  // The outline comes first; the detail strokes after it may fade with depth.
+  expect(stroked.length, `no outline at u=${u.toFixed(2)}`).toBeGreaterThan(0);
+  return stroked[0];
 }
 
 const GROUND = rgb(token("--map-canvas-bg-near"));

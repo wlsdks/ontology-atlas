@@ -2,6 +2,7 @@
 //! background class.
 
 use super::*;
+use crate::harness_improve::runtime::commands::repository;
 
 #[test]
 fn no_config_home_file_opens_before_the_notice_renders() {
@@ -112,6 +113,33 @@ fn a_check_starts_only_when_every_condition_holds() {
         "24 hours overdue, load no longer holds it"
     );
     assert_eq!(world.rows(), 3);
+}
+
+#[test]
+fn a_repository_the_person_no_longer_grants_is_never_read() {
+    let world = World::new("grant-gone");
+    world.session(&id(1), T0 - 2 * HOUR_MS);
+    let runtime = world.runtime();
+    actions::notice_shown(&runtime, &world.repo).expect("notice");
+    world.clock.set(T0 + 3 * MINUTE_MS);
+    let repo_root = world.repo.to_string_lossy();
+    assert!(repository(&runtime, &repo_root).is_ok());
+
+    let granted = std::mem::take(&mut *world.granted.lock().unwrap());
+    assert_eq!(
+        repository(&runtime, &repo_root),
+        Err("harness-improve-not-granted".into())
+    );
+    assert_eq!(runtime.look(), Vec::new(), "a check is due");
+    assert_eq!(
+        check_now_ends(&world, &runtime),
+        [(world.key(), CheckEnd::Skipped)]
+    );
+    assert_eq!(world.fs.calls(), Vec::new(), "nothing under a config home");
+    assert_eq!(world.rows(), 0);
+
+    *world.granted.lock().unwrap() = granted;
+    assert!(started(&runtime.look()), "only the grant held it");
 }
 
 #[test]
