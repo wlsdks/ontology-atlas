@@ -5,6 +5,7 @@ import { useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vau
 import { activityEntriesOf } from '@/shared/lib/agent-activity/agent-activity-log';
 import { deriveAgentWorkSessions } from '@/shared/lib/agent-activity/agent-work-session';
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
+import type { ObservedRunsStore } from '@/shared/lib/agent-runs/observed-runs';
 
 import {
   attentionBridgeAvailable,
@@ -15,7 +16,7 @@ import {
 } from './attention-bridge';
 import { useAgentAttention as useAttentionPreferences } from './attention-preferences';
 import { EMPTY_ATTENTION_LEDGER, nextAttention, type AttentionAlert, type AttentionMoment } from './attention-moments';
-import { observeChatWaits, observeHostedRuns, observeLogSessions, type ObservedRunsStore } from './attention-sources';
+import { observeChatWaits, observeHostedRuns, observeLogSessions } from './attention-sources';
 
 /** A log session ends after five quiet minutes; this is how often that is re-judged. */
 const LOG_TICK_MS = 30_000;

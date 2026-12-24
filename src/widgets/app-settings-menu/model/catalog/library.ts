@@ -4,10 +4,9 @@ import {
   readCompileBrain,
 } from '@/shared/lib/preferences/compile-brain-preference';
 import { subscribeToPreferenceChange } from '@/shared/lib/preferences/preference-storage/preference-change-event';
-
-import { settingPreference } from '../setting-preference';
-import type { SettingsCatalogEntry } from './settings-catalog-entry';
-import { tableName } from './value-names';
+import { settingPreference } from '@/shared/lib/settings/setting-preference';
+import type { SettingsCatalogEntry } from '@/shared/lib/settings/settings-entry';
+import { tableName } from '@/shared/lib/settings/value-names';
 
 export const LIBRARY_CATALOG: readonly SettingsCatalogEntry[] = [
   {

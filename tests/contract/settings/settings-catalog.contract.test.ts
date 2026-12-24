@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { screenPathOf, type AppAddress } from '@/shared/lib/navigation/app-address';
 import { SETTINGS_CATALOG } from '@/widgets/app-settings-menu/model/catalog';
-import { SETTINGS_SECTION_SCOPE } from '@/widgets/app-settings-menu/model/catalog/settings-catalog-entry';
+import { SETTINGS_SECTION_SCOPE } from '@/shared/lib/settings/settings-entry';
 import { SETTINGS_SECTIONS } from '@/widgets/app-settings-menu/model/settings-sections';
 
 import { readRouteAddresses } from '../routes/read-route-addresses';

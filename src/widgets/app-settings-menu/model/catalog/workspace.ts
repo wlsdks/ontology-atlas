@@ -1,5 +1,5 @@
 import { DESTINATION_ADDRESS, MCP_CONNECTORS_ADDRESS } from '@/shared/config/destinations';
-import type { SettingsCatalogEntry } from './settings-catalog-entry';
+import type { SettingsCatalogEntry } from '@/shared/lib/settings/settings-entry';
 
 export const WORKSPACE_CATALOG: readonly SettingsCatalogEntry[] = [
   {

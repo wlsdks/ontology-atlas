@@ -1,6 +1,5 @@
 import { FEATURES } from '@/features/listed';
-
-import type { SettingsSectionId } from '../model/catalog/settings-catalog-entry';
+import type { SettingsSectionId } from '@/shared/lib/settings/settings-entry';
 
 /** The listed features' groups of one section, below the section's own. */
 export function FeatureSettings({ section }: { section: SettingsSectionId }) {

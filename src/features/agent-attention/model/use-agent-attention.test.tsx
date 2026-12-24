@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
 import type { ActivityEntry } from '@/shared/contract/vault';
+import type { ObservedRuns, ObservedSeatRun } from '@/shared/lib/agent-runs/observed-runs';
 
 import { AgentAttentionWatcher } from '../ui/AgentAttentionWatcher';
-import type { ObservedRuns, ObservedSeatRun } from './attention-sources';
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 
 const tauri = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn() }));

@@ -1,4 +1,5 @@
 import { FEATURES } from '@/features/listed';
+import type { SettingsCatalogEntry, SettingsSectionId } from '@/shared/lib/settings/settings-entry';
 
 import { SETTINGS_SECTIONS } from '../settings-sections';
 import { ABOUT_CATALOG } from './about';
@@ -9,7 +10,6 @@ import { MAP_CATALOG } from './map';
 import { NOTIFY_CATALOG } from './notify';
 import { PRIVACY_CATALOG } from './privacy';
 import { SCREEN_CATALOG } from './screen';
-import type { SettingsCatalogEntry, SettingsSectionId } from './settings-catalog-entry';
 import { WORKSHOP_CATALOG } from './workshop';
 import { WORKSPACE_CATALOG } from './workspace';
 

@@ -14,10 +14,10 @@ import { withRouteFocus } from '@/shared/ui/routing/route-focus-manager';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { SettingsRow as PlainSettingsRow } from '@/shared/ui/settings/settings-rows';
 import { settingsEntryOf } from '../model/catalog';
-import type { SettingId } from '../model/catalog/settings-catalog-entry';
-import { useSettingChanged } from '../model/setting-preference';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import { deadline, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import type { SettingId } from '@/shared/lib/settings/settings-entry';
+import { useSettingChanged } from '@/shared/lib/settings/setting-preference';
 
 export { DETAIL_TOGGLE_CHIP, ProductMark, SETTINGS_SECTION_LABEL, SettingsGroup, SettingsGroupHeading } from '@/shared/ui/settings/settings-rows';
 
@@ -284,7 +284,6 @@ export function SegmentSwitch({
     />
   );
 }
-
 
 export function SettingsDoorRow({
   settingId,

@@ -6,7 +6,7 @@ import {
   definedSettingPreference,
   resetChangedSettings,
   settingPreference,
-} from './setting-preference';
+} from '@/shared/lib/settings/setting-preference';
 import {
   SETTINGS_SEARCH_LIMIT,
   groupSettingsResults,

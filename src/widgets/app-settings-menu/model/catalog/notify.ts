@@ -1,4 +1,4 @@
-import type { SettingsCatalogEntry } from './settings-catalog-entry';
+import type { SettingsCatalogEntry } from '@/shared/lib/settings/settings-entry';
 
 export const NOTIFY_CATALOG: readonly SettingsCatalogEntry[] = [
   { id: 'work-in-progress', section: 'notify', labelKey: 'nav.settingsMenu.agentStatusLabel' },

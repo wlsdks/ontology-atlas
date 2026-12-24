@@ -16,8 +16,6 @@ import { withRouteFocus } from '@/shared/ui/routing/route-focus-manager';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 
 import { SETTINGS_CATALOG, settingsEntryOf } from '../model/catalog';
-import type { SettingId, SettingsSectionId } from '../model/catalog/settings-catalog-entry';
-import { resetChangedSettings, useChangedSettingIds } from '../model/setting-preference';
 import { resolveSettingsSection } from '../model/settings-sections';
 import {
   groupSettingsResults,
@@ -47,6 +45,8 @@ import { SettingsChangedList } from './settings-changed-list';
 import { markLandedRow, SettingsPaneHead, settingRowFocusTarget } from './settings-primitives';
 import { useSettingsTriggerLabel } from './use-settings-trigger-label';
 import { readStoredJson, removeStoredText, writeStoredJson } from '@/shared/lib/preferences/preference-storage/browser-storage';
+import type { SettingId, SettingsSectionId } from '@/shared/lib/settings/settings-entry';
+import { resetChangedSettings, useChangedSettingIds } from '@/shared/lib/settings/setting-preference';
 
 type SettingsTriggerVariant = 'header-pill' | 'rail-tile' | 'chrome-tile';
 

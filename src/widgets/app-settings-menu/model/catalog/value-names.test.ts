@@ -5,9 +5,9 @@ import ko from '../../../../../messages/ko.json';
 import { CANVAS_BACKGROUNDS, GLYPH_SETS } from '@/shared/lib/preferences/canvas-appearance-preferences';
 import { MAP_SPEEDS } from '@/shared/lib/preferences/map-navigation-speed-preferences';
 import { TEXT_SIZES } from '@/shared/lib/preferences/text-size';
+import { choiceName, switchName, tableName } from '@/shared/lib/settings/value-names';
 
 import { SETTINGS_CATALOG, settingsEntryOf } from './index';
-import { choiceName, switchName, tableName } from './value-names';
 
 type Catalog = { [key: string]: string | Catalog };
 
