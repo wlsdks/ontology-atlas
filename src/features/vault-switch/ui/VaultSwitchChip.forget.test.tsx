@@ -37,10 +37,17 @@ function pressForget() {
   vault.recentVaults = [atlas];
   render(<IntlProvider locale="en" messages={enMessages} timeZone="UTC"><VaultSwitchChip place="map" /></IntlProvider>);
   fireEvent.click(screen.getByTestId('vault-switch-chip'));
-  fireEvent.click(screen.getByTestId('recent-vault-forget'));
+  const forget = screen.getByTestId('recent-vault-forget');
+  fireEvent.click(forget);
+  expect(vault.forgetRecent).not.toHaveBeenCalled();
+  expect(screen.getByTestId('recent-vault-forget-question')).toHaveTextContent(enMessages.settingsFolder.recentForgetArmed);
+  expect(forget).toHaveAccessibleName(expect.stringContaining(enMessages.settingsFolder.recentForgetArmed));
+  fireEvent.click(forget);
 }
 
+let clock = Date.parse('2026-12-24T00:00:00Z');
 beforeEach(() => {
+  vi.spyOn(Date, 'now').mockImplementation(() => (clock += 1000));
   toast.show.mockReset();
   vault.forgetRecent.mockReset();
 });
@@ -51,6 +58,14 @@ describe('a folder the switcher could not take off the list', () => {
     pressForget();
     await waitFor(() => expect(toast.show).toHaveBeenCalledWith(
       'A newer Atlas saved the folder list, so this Atlas cannot take atlas off it. Take it off in that Atlas.', 'warning',
+    ));
+  });
+
+  it('says when a folder left the list without its permission being found', async () => {
+    vault.forgetRecent.mockRejectedValue(new FoldersNotForgotten({ onNewerList: [], others: [], permissionNotFound: [atlas] }));
+    pressForget();
+    await waitFor(() => expect(toast.show).toHaveBeenCalledWith(
+      'atlas is off the list, but Atlas could not find the permission it had for it, so it took none back.', 'warning',
     ));
   });
 

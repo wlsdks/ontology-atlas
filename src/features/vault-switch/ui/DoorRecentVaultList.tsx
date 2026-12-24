@@ -1,4 +1,3 @@
-import { X } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
@@ -7,8 +6,6 @@ import { cn } from '@/shared/lib/cn';
 import { blockingSurfaceOpen } from '@/shared/lib/keyboard/use-destination-shortcuts';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { controlClass } from '@/shared/ui/control-class';
-import { IconButton } from '@/shared/ui/controls/controls';
-import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import {
   buildRecentVaultRows,
   partitionRecentVaultRows,
@@ -23,6 +20,7 @@ import { useFoldedFolders } from '../model/use-folded-folders';
 import { folderCountsLabel } from './folder-counts-label';
 import { displayFolderPath } from '@/shared/lib/vault-folder/display-folder-path';
 import { FolderPathLine } from './FolderPathLine';
+import { ForgetFolderButton } from './ForgetFolderButton';
 import { MissingFolderGroup } from './MissingFolderGroup';
 import { ShowAllFolders } from './ShowAllFolders';
 import { useForgetMissing } from './use-forget-missing';
@@ -364,17 +362,7 @@ function DoorRecentVaultRow({
       {/* A fixed column over the row's right edge; the folder last open keeps it empty. */}
       <div className="absolute inset-y-0 right-1.5 flex items-center">
         {forgettable ? (
-          <IconButton
-            data-testid="recent-vault-forget"
-            label={[t('forgetFolder', { name: row.name }), row.path].filter(Boolean).join(' · ')}
-            size="sm"
-            tone="muted"
-            onClick={() => onForget(row.record)}
-            disabled={busy}
-            className="shrink-0 opacity-0 transition-opacity focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100"
-          >
-            <X size={ICON_SIZE.sm} aria-hidden />
-          </IconButton>
+          <ForgetFolderButton name={row.name} path={row.path} busy={busy} onForget={() => onForget(row.record)} className="shrink-0 opacity-0 transition-opacity focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100" />
         ) : null}
       </div>
     </div>

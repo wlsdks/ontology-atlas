@@ -29,14 +29,8 @@ import { Chip, RowButton } from '@/shared/ui/controls/controls';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { withRouteFocus, rememberRouteFocusIntent } from '@/shared/ui/routing/route-focus-manager';
 import { SETTINGS_SECTION_SCOPE } from '../../model/catalog/settings-catalog-entry';
-import {
-  ArmedChip,
-  DETAIL_TOGGLE_CHIP,
-  SETTINGS_SECTION_LABEL,
-  SettingsDoorRow,
-  SettingsGroup,
-  SettingsRow,
-} from '../settings-primitives';
+import { DETAIL_TOGGLE_CHIP, SETTINGS_SECTION_LABEL, SettingsDoorRow, SettingsGroup, SettingsRow } from '../settings-primitives';
+import { ArmedChip } from '@/shared/ui/controls/armed-chip';
 import { MeaningSearchSettings } from '../pane-settings/MeaningSearchSettings';
 import { OntologyResetSettings } from '../pane-settings/OntologyResetSettings';
 import { VaultShapeSettings } from '../pane-settings/VaultShapeSettings';

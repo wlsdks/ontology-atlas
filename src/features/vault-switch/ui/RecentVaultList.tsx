@@ -1,4 +1,4 @@
-import { AlertTriangle, Building2, Code2, HardDrive, Search, X } from 'lucide-react';
+import { AlertTriangle, Building2, Code2, HardDrive, Search } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { useRef, useState, type ReactNode } from 'react';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
@@ -6,7 +6,6 @@ import { computeEditAge } from '@/shared/lib/edit-provenance/edit-age';
 import { cn } from '@/shared/lib/cn';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { IconButton } from '@/shared/ui/controls/controls';
 import {
   buildRecentVaultRows,
   canOpenReachability,
@@ -19,6 +18,7 @@ import { useRecentVaultReachability } from '../model/use-recent-vault-reachabili
 import { useFoldedFolders } from '../model/use-folded-folders';
 import { folderCountsLabel } from './folder-counts-label';
 import { FolderPathLine } from './FolderPathLine';
+import { ForgetFolderButton } from './ForgetFolderButton';
 import { MissingFolderGroup } from './MissingFolderGroup';
 import { ShowAllFolders } from './ShowAllFolders';
 import { useForgetMissing } from './use-forget-missing';
@@ -306,16 +306,7 @@ function RecentVaultRowView({
       {/* No forget on the current folder; laid over the corner so rows keep equal height, clear of the name via the row's action reserve. */}
       {row.isCurrent && openable ? null : (
       <div className="absolute right-2 top-2">
-        <IconButton
-          data-testid="recent-vault-forget"
-          label={[t('forgetFolder', { name: row.name }), row.path].filter(Boolean).join(' · ')}
-          size="sm"
-          tone="muted"
-          onClick={() => onForget(row.record)}
-          disabled={busy}
-        >
-          <X size={ICON_SIZE.sm} aria-hidden />
-        </IconButton>
+        <ForgetFolderButton name={row.name} path={row.path} busy={busy} onForget={() => onForget(row.record)} />
       </div>
       )}
     </div>

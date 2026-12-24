@@ -8,7 +8,8 @@ import { Chip } from '@/shared/ui/controls/controls';
 import { Input } from '@/shared/ui/fields/input';
 
 import type { SettingsSearchGroup, SettingsSearchItem } from '../model/settings-search';
-import { ArmedChip, SETTINGS_SECTION_LABEL } from './settings-primitives';
+import { SETTINGS_SECTION_LABEL } from './settings-primitives';
+import { ArmedChip } from '@/shared/ui/controls/armed-chip';
 
 export function orderedSettingsResults(groups: readonly SettingsSearchGroup[]): SettingsSearchItem[] {
   return groups.flatMap((group) => group.items);
