@@ -19,6 +19,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Development builds keep line numbers and leave out what only a debugger reads](checks/a-debug-build-keeps-lines-not-types.md): one build leaves 2,545 MB in place of 3,187 (2026-12-19)
 - [A cache for test code was tried and dropped after one day](checks/a-disk-cache-for-test-code-was-dropped.md): about 4 % less waiting, against runs that broke each other (2026-12-12, no longer in use)
 - [The test of a fix is shown to fail on the code before the fix](checks/a-fix-brings-a-test-that-failed-before.md): 12 of 29 merged fixes had a new test that also passed on the old code (2026-12-19)
+- [A CI job never holds the runner that the job it waits for needs](checks/a-job-never-holds-the-runner-it-waits-for.md): expected: no failed waits and 7 runner hours a day given back, for about 20 s more on a calm run (2026-12-24)
 - [A landing runs the quick checks before it spends CI](checks/a-landing-runs-the-quick-checks-first.md): a fault that held a train for a median 15.6 minutes is refused in under a minute (2026-12-22)
 - [A test folder of 50,000 notes is held in memory](checks/a-large-test-folder-is-held-in-memory.md): 13 tests went from 14.2 s or more to 8.3 s or less (2026-12-19)
 - [A new worktree starts with the outside libraries another one compiled](checks/a-new-worktree-starts-with-built-libraries.md): a third less processor time for the first whole Rust test build (2026-12-19)

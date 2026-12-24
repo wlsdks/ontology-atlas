@@ -294,10 +294,8 @@ The browser workflow keeps its own policy.
 
 One job per run builds each Rust program the lanes start (`MCP program`, and `Layout
 program` for `site-data`) on a cache miss and
-hands it to them as an artifact. The lanes start beside it
-and install; just before the download each waits for the artifact
-(`scripts/ci/wait-for-run-artifact.mjs`, which reads the run with `actions: read`)
-and fails on the next poll when the build fails or is cancelled. A program is cached
+hands it to them as an artifact. The lanes start after it (`needs`), so none
+holds a runner while the build waits for one. A program is cached
 under a digest of what reaches it (`scripts/ci/program-inputs.mjs`): its crates' sources,
 the locked packages it links, the workspace's build settings, the Rust flags the job sets and the compiler, not the
 app's version or the app's own dependencies. A push to `main` saves the program and the Rust build

@@ -1022,15 +1022,14 @@ test('every lane that lays the map out takes the layout program from one job by 
     // Every active unit shard runs contracts that ask the program, so that lane asks no plan.
     if (key === 'unit') assert.match(step(lane, 'Download the layout program'), /if: env\.ACTIVE == 'true'$/m);
     else assert.ok(lane.includes(`NEED_LAYOUT: \${{ needs.plan.outputs.${key}_needs_layout_program }}`), key);
-    assert.match(step(lane, 'Wait for the layout program'), /--artifact=layout-program --job="Layout program"/);
     assert.match(step(lane, 'Download the layout program'), /name: layout-program\n {10}path: src-tauri\/target\/local$/m);
     assert.match(step(lane, 'Make the layout program runnable after the checkout'), new RegExp(`chmod \\+x ${program} && touch ${program}`));
-    const order = ['Checkout', 'Wait for the layout program', 'Download the layout program', 'Make the layout program runnable after the checkout', run]
+    const order = ['Checkout', 'Download the layout program', 'Make the layout program runnable after the checkout', run]
       .map((name) => lane.indexOf(`      - name: ${name}`));
     assert.ok(order.every((at) => at >= 0), key);
     assert.deepEqual(order, [...order].sort((a, b) => a - b), `${key}: the program is dated before the checkout writes its sources`);
     const cache = lane.indexOf('      - name: Cache Rust build\n');
-    assert.ok(cache < order[2], `${key}: restoring the Rust cache after the download takes the program away`);
+    assert.ok(cache < order[1], `${key}: restoring the Rust cache after the download takes the program away`);
   }
   assert.equal(program, siteDataProgramPath('.', 'linux').replaceAll('\\', '/'), 'the client looks for the program elsewhere');
 
