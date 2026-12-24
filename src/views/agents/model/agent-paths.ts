@@ -1,7 +1,8 @@
 import type { AGENT_CLIENTS, AgentClientId } from '@/entities/vault-session';
-import { isGuardedRuntime, projectRootForVault } from '@/features/acp-session';
+import { isGuardedRuntime } from '@/features/acp-session';
 import { SETS_UP_IN_APP } from '@/features/agent-setup';
 import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
+import { openedProjectOf } from '@/shared/lib/vault-folder/project-vault-dir';
 
 export type AgentClient = (typeof AGENT_CLIENTS)[number];
 
@@ -271,9 +272,10 @@ export function matchesShelfQuery(runtime: Pick<AcpRuntimeStatus, 'id' | 'label'
 
 /**
  * The code project a map sits inside, whose agents start there and never read a config file in the
- * map's own folder; null for any other folder. The command that connects them is written for a POSIX
- * shell, so a Windows path keeps the files.
+ * map's own folder; null for any other folder. It is the project the app confirmed, since the
+ * command names it as the code an agent may read: by its name alone, a map at `~/atlas` would name
+ * the home folder. The command is written for a POSIX shell, so a Windows path keeps the files.
  */
 export function projectConnectedByCommand(vaultPath: string | null | undefined): string | null {
-  return vaultPath?.startsWith('/') ? projectRootForVault(vaultPath) : null;
+  return vaultPath?.startsWith('/') ? openedProjectOf(vaultPath) : null;
 }

@@ -164,10 +164,11 @@ the entry **and** the agent is detected on this computer; a file written for an 
 absent reads "Written. Connects once <agent> is installed". Atlas neither writes nor reads back Cursor's
 `.cursor/mcp.json` or Antigravity's `.agents/mcp_config.json`, so those show the path and Copy
 config (the folder's entry with its absolute path, to paste into that file) and never turn
-connected. For a map inside a project the app confirmed as opened, that entry also names the project
-as `OATLAS_REPO_ROOT`; for any other folder it names none, and a tool that needs the code says what
-to add. A map inside the project it maps (`<project>/atlas`) is different: its agents start in the
-project and never read a file one folder below, so Claude Code and Codex show a command to copy
+connected. One rule says which code folder a text names for all four agents: the project the app
+confirmed as opened around the map (`<project>/atlas`), as `OATLAS_REPO_ROOT`. It is never the home
+folder or one that holds it, and never guessed from a folder's name; for any other folder no text
+names one, and a tool that needs the code says what to add. The agents of a map in a confirmed project
+start in the project and never read a file one folder below, so Claude Code and Codex show a command to copy
 instead (`claude mcp add`, stored for the repository in place of the entry before it; `codex mcp add`,
 stored for every project). Atlas does not run it and cannot read the result back, so nothing there
 reads connected or counted, and the file check is not offered. On Windows such a folder keeps the

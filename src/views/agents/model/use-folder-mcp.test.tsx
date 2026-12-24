@@ -2,7 +2,7 @@ import { renderHook } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, expect, it, vi } from 'vitest';
 
-import type { AgentClientId } from '@/entities/vault-session';
+import { AGENT_CLIENTS, type AgentClientId } from '@/entities/vault-session';
 import { noteOpenedProject } from '@/shared/lib/vault-folder/project-vault-dir';
 
 import en from '../../../../messages/en.json';
@@ -21,7 +21,7 @@ vi.mock('@/entities/vault-session', async (original) => ({
 
 import { useFolderMcp } from './use-folder-mcp';
 
-function environmentCopiedFor(client: AgentClientId): Record<string, string> {
+function folderMcp() {
   const { result } = renderHook(() => useFolderMcp(), {
     wrapper: ({ children }) => (
       <IntlProvider locale="en" messages={en}>
@@ -29,7 +29,11 @@ function environmentCopiedFor(client: AgentClientId): Record<string, string> {
       </IntlProvider>
     ),
   });
-  return JSON.parse(result.current.configTextOf(client)).mcpServers['ontology-atlas'].env;
+  return result.current;
+}
+
+function environmentCopiedFor(client: AgentClientId): Record<string, string> {
+  return JSON.parse(folderMcp().configTextOf(client)).mcpServers['ontology-atlas'].env;
 }
 
 beforeEach(() => {
@@ -46,7 +50,21 @@ it.each(['cursor', 'antigravity'] as const)('names the project the app found aro
   });
 });
 
-it('names no project the app has not confirmed, as for a map straight below the home folder', () => {
+it.each(['claude-code', 'codex'] as const)('names the same project in the command %s is given', (client) => {
+  opened.path = '/people/dana/shop/atlas';
+  noteOpenedProject(opened.path, '/people/dana/shop');
+  const text = folderMcp().configTextOf(client);
+  expect(text).toContain("OATLAS_VAULT='/people/dana/shop/atlas'");
+  expect(text).toContain("OATLAS_REPO_ROOT='/people/dana/shop'");
+});
+
+/** The folder above such a map is the home folder, which the app never confirms as a project. */
+it.each(AGENT_CLIENTS)('names no code folder for $id when the app confirmed none, as for a map straight below the home folder', ({ id }) => {
   opened.path = '/people/dana/atlas';
-  expect(environmentCopiedFor('cursor')).toEqual({ OATLAS_VAULT: '/people/dana/atlas' });
+  const folder = folderMcp();
+  const text = folder.configTextOf(id);
+  expect(text).toContain('OATLAS_VAULT');
+  expect(text).not.toContain('OATLAS_REPO_ROOT');
+  expect(text.replaceAll('/people/dana/atlas', '')).not.toContain('/people/dana');
+  expect(folder.startFolder).toBe('atlas');
 });
