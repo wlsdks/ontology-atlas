@@ -1,5 +1,6 @@
 //! What a hook, or another program while one runs, puts into a commit beside what was chosen.
 
+use crate::git::test_support::Scratch;
 use std::os::unix::fs::PermissionsExt;
 
 use super::*;
@@ -88,7 +89,7 @@ fn a_hook_that_commits_a_file_staged_otherwise_leaves_the_persons_part_staged() 
 #[test]
 fn a_write_while_a_hook_runs_is_named_when_it_goes_in() {
     // Another program writes once the hook says that it runs, and the hook waits for it.
-    let wait = "touch .git/hook-runs; while [ ! -e .git/written ]; do sleep 0.02; done";
+    let wait = format!("touch .git/hook-runs; {}", Scratch::until(".git/written"));
     for (stages, also) in [("true", &[][..]), ("git add -u", &["a.txt", "b.txt"])] {
         let planted = three_edits("commit-written", &format!("{wait}; {stages}"));
         let shown = planted.shown(&["a.txt"]);

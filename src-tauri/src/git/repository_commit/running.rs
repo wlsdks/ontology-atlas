@@ -26,6 +26,25 @@ pub(crate) enum Doing {
     Settings,
     /// Notes that were checked against the code.
     Recheck,
+    /// The worktree of a fix is made.
+    Fix,
+}
+
+/// What of a repository a change needs for itself. Git keeps a commit and a run with the remote apart
+/// by its own locks, so neither waits for the other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Part {
+    /// The files, the index and the checked-out branch.
+    Work,
+    /// Where the remote is, and what is sent to it or received from it.
+    Remote,
+    Both,
+}
+
+impl Part {
+    fn meets(self, other: Self) -> bool {
+        self == Self::Both || other == Self::Both || self == other
+    }
 }
 
 struct UnderWay {
@@ -33,6 +52,7 @@ struct UnderWay {
     /// The top of its worktree.
     repo_root: PathBuf,
     doing: Doing,
+    part: Part,
     has_its_turn: bool,
     /// Set once the person pressed Stop.
     stop: Arc<AtomicBool>,
@@ -45,26 +65,27 @@ fn running() -> MutexGuard<'static, Vec<UnderWay>> {
 }
 
 /// One of them, from its press to its end.
-pub(in crate::git) struct Running {
+pub(crate) struct Running {
     repo_root: PathBuf,
     stop: Arc<AtomicBool>,
 }
 
 impl Running {
-    pub(in crate::git) fn start(doing: Doing, repo_root: PathBuf) -> Self {
+    pub(crate) fn start(doing: Doing, part: Part, repo_root: PathBuf) -> Self {
         let stop = Arc::new(AtomicBool::new(false));
         let repository = Place::of_repository(&repo_root);
         running().push(UnderWay {
             repository,
             repo_root: repo_root.clone(),
             doing,
+            part,
             has_its_turn: false,
             stop: Arc::clone(&stop),
         });
         Self { repo_root, stop }
     }
 
-    pub(in crate::git) fn has_its_turn(&self) {
+    pub(crate) fn has_its_turn(&self) {
         let mut running = running();
         let own = running
             .iter_mut()
@@ -78,7 +99,7 @@ impl Running {
         &self.repo_root
     }
 
-    pub(super) fn is_stopped(&self) -> bool {
+    pub(in crate::git) fn is_stopped(&self) -> bool {
         self.stop.load(Ordering::Relaxed)
     }
 }
@@ -101,11 +122,17 @@ pub(in crate::git) fn stop(repo_root: &Path) -> bool {
     })
 }
 
-/// What of the repository around `folder` waits for its turn, and what has it.
+/// What of the repository around `folder` waits for its turn.
 #[wire(output)]
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Wait {
-    pub(crate) waiting: Vec<Doing>,
+    pub(crate) waiting: Vec<Waiting>,
+}
+
+#[wire(output)]
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Waiting {
+    pub(crate) doing: Doing,
     /// `null` for a change that is not Git's own page's, such as a fix or a cleanup of worktrees.
     pub(crate) behind: Option<Doing>,
 }
@@ -113,23 +140,29 @@ pub(crate) struct Wait {
 impl Wait {
     pub(in crate::git) const NONE: Self = Self {
         waiting: Vec::new(),
-        behind: None,
     };
 }
 
-pub(in crate::git) fn wait_around(folder: &Path) -> Wait {
+pub(crate) fn wait_around(folder: &Path) -> Wait {
     let repository = Place::of_repository(folder);
     let running = running();
-    let here = || {
-        running
-            .iter()
-            .filter(|it| it.repository.is_same(&repository))
-    };
+    let here: Vec<&UnderWay> = running
+        .iter()
+        .filter(|it| it.repository.is_same(&repository))
+        .collect();
+    let waits = here.iter().enumerate().filter(|(_, it)| !it.has_its_turn);
     Wait {
-        waiting: here()
-            .filter(|it| !it.has_its_turn)
-            .map(|it| it.doing)
+        waiting: waits
+            .map(|(at, waiter)| {
+                let holder = here
+                    .iter()
+                    .find(|it| it.has_its_turn && it.part.meets(waiter.part));
+                let earlier = || here.iter().take(at).find(|it| it.part.meets(waiter.part));
+                Waiting {
+                    doing: waiter.doing,
+                    behind: holder.or_else(earlier).map(|it| it.doing),
+                }
+            })
             .collect(),
-        behind: here().find(|it| it.has_its_turn).map(|it| it.doing),
     }
 }

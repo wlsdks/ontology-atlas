@@ -80,12 +80,13 @@ impl Performs<WorkStatusCleanup> for Running {
     fn offer(&self, input: WorkStatusCleanupInput, _: &Budget) -> OfferOf<WorkStatusCleanup, Self> {
         let refused = |why| Halt::Refused(CleanupFailure::Repository(why));
         let root = repository(&input.repository_path).map_err(refused)?;
-        let plan = fetch_and_plan(&root, holders(&self.agent_pids())).map_err(|why| {
-            Halt::Refused(match why {
-                "no-base" => CleanupFailure::NoBase,
-                _ => CleanupFailure::Repository(RepositoryRefused::Unreadable),
-            })
-        })?;
+        let plan =
+            fetch_and_plan(&self.turns, &root, holders(&self.agent_pids())).map_err(|why| {
+                Halt::Refused(match why {
+                    "no-base" => CleanupFailure::NoBase,
+                    _ => CleanupFailure::Repository(RepositoryRefused::Unreadable),
+                })
+            })?;
         let shown = plan_shown(&plan);
         let fetch = match plan.fetch.state {
             FetchState::NoRemote => FetchState::NoRemote,

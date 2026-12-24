@@ -5,8 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import koMessages from "../../../../messages/ko.json";
 import recordedChanges from "../../../../tests/fixtures/git-screen/git_repository_changes.json";
 import stoppedFixture from "../../../../tests/fixtures/git-screen/git_stopped.json";
+import type { Doing } from "@/shared/contract/git";
 import { clearArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
 import { addressOf, renderScreenInRouter } from "@/tests/helpers/app-router";
+import { invokeOf, type OperationFakes } from "@/tests/helpers/fake-operations";
 
 import { gitSearch } from "@/shared/lib/navigation/screen-searches";
 import { GitPage } from "./GitPage";
@@ -52,7 +54,7 @@ const OUTSIDE = { initialized: false, repoRoot: null, branch: null, upstream: nu
 type Answer = unknown | ((args: Record<string, unknown>) => unknown);
 
 /** Git as this page asks it: an answer per command, or a function that may throw Rust's refusal. */
-function answerWith(answers: Record<string, Answer> = {}) {
+function answerWith(answers: Record<string, Answer> = {}, fakes: OperationFakes = {}) {
   const all: Record<string, Answer> = {
     git_probe: { installed: true, version: "git version 2.49.0" },
     git_status: TRACKING,
@@ -63,11 +65,11 @@ function answerWith(answers: Record<string, Answer> = {}) {
     git_history: [],
     ...answers,
   };
-  native.invoke.mockImplementation(async (command: string, args: Record<string, unknown>) => {
+  native.invoke.mockImplementation(invokeOf(fakes, async (command, input) => {
     if (!(command in all)) return null;
     const answer = all[command];
-    return typeof answer === "function" ? answer(args) : answer;
-  });
+    return typeof answer === "function" ? answer(input as Record<string, unknown>) : answer;
+  }));
 }
 
 const called = (command: string) => native.invoke.mock.calls.filter(([name]) => name === command).map(([, args]) => args);
@@ -187,10 +189,11 @@ describe("the bar over both tabs", () => {
 
   it("says at once what a press waits for, and why it gave up, until it is over", async () => {
     let refuse: (reason: string) => void = () => {};
-    let behind: string | null = "commit";
+    let behind: Doing | null = "commit";
     answerWith({
       git_fetch: () => new Promise((_, reject) => { refuse = reject; }),
-      git_wait: () => ({ waiting: ["fetch"], behind }),
+    }, {
+      git_wait: () => ({ waiting: [{ doing: "fetch", behind }] }),
     });
     await openPage();
     await screen.findByTestId("git-fetch");

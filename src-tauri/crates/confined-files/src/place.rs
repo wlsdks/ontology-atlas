@@ -118,11 +118,20 @@ fn shared_git_folder(folder: &Path) -> Option<PathBuf> {
     let entry = folder.join(".git");
     let kind = std::fs::metadata(literal_path(&entry)).ok()?;
     if kind.is_dir() {
-        return Some(entry);
+        return is_git_folder(&entry).then_some(entry);
     }
     let own = folder.join(pointed_path(&entry, "gitdir:")?);
     let shared = pointed_path(&own.join("commondir"), "").map(|shared| own.join(shared));
     Some(shared.unwrap_or(own))
+}
+
+/// As Git tells one: it walks past a folder of that name that is none.
+fn is_git_folder(folder: &Path) -> bool {
+    let is_there = |name: &str| std::fs::symlink_metadata(literal_path(&folder.join(name)));
+    is_there("HEAD").is_ok()
+        && ["objects", "refs"].iter().all(|name| {
+            std::fs::metadata(literal_path(&folder.join(name))).is_ok_and(|it| it.is_dir())
+        })
 }
 
 /// The path a one-line file holds after `prefix`.

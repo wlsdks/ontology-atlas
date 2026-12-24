@@ -126,7 +126,7 @@ pub async fn git_commit_chosen(
     branch: Option<String>,
     files: Vec<FileChosen>,
 ) -> Result<Option<GitCommitAnswer>, String> {
-    in_turn_until_stopped(vault_path, move |turn, running| {
+    in_turn_until_stopped(vault_path, stopped(Vec::new()), move |turn, running| {
         let written = (subject.as_str(), description.as_deref());
         commit_chosen(turn, running, written, branch.as_deref(), &files)
     })
@@ -440,7 +440,7 @@ impl Commit for ChosenCommit<'_> {
     }
 }
 
-fn stopped(still_staged: Vec<String>) -> GitCommitAnswer {
+pub(in crate::git) fn stopped(still_staged: Vec<String>) -> GitCommitAnswer {
     GitCommitAnswer::Stopped { still_staged }
 }
 

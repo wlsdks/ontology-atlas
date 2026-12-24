@@ -1,6 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { useTurnWait } from '@/shared/lib/git/repository/turn-wait';
 import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import { useWorkaroundFixes, useWorkaroundsReport } from '@/entities/workarounds';
 import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
@@ -218,6 +219,7 @@ export function useWorkaroundsLens({
   const counting = progress === null ? (report === null && count.failed === null && vaultRoot !== null ? { week: 1 } : null) : { week: progress.kind === 'week' ? progress.index : 1 };
   const chip = vaultRoot === null ? null : chipOf(report, counting, fixes);
 
+  const turnWait = useTurnWait(vaultRoot);
   const lensProps: WorkaroundsLensProps | null =
     open && vaultRoot !== null
       ? {
@@ -238,6 +240,7 @@ export function useWorkaroundsLens({
           },
           // Each of these seats a fix's conversation, and the map opens the dock on it.
           onFix: (placeId, shape) => fixLoop.start(vaultRoot, placeId, shape),
+          fixWaitsFor: turnWait?.waiting.includes('fix') ? turnWait.behind : null,
           onSendBack: fixLoop.sendBack,
           onStop: fixLoop.stop,
           onCheckAgain: fixLoop.checkAgain,

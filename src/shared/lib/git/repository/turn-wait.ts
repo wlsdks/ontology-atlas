@@ -34,10 +34,10 @@ function askAgain(vaultPath: string, presses: Presses, afterMs: number): void {
     void call("git_wait", { vaultPath }).then((reply) => {
       if (pressesOf.get(vaultPath) !== presses) return;
       if (reply.kind === "ok" && reply.value) {
-        const { waiting, behind } = reply.value;
         // Another window's press may wait too, and that is said there.
-        const own = waiting.filter((doing) => presses.doing.includes(doing));
-        tell(presses, own.length > 0 ? { waiting: own, behind: behind ?? "elsewhere" } : null);
+        const own = reply.value.waiting.filter(({ doing }) => presses.doing.includes(doing));
+        const [first] = own;
+        tell(presses, first ? { waiting: own.map(({ doing }) => doing), behind: first.behind ?? "elsewhere" } : null);
       }
       askAgain(vaultPath, presses, NEXT_ASK_MS);
     });

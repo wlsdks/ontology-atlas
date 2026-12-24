@@ -10,6 +10,7 @@ use super::occupants::{Holder, HolderKind, holders_of};
 use super::plan::fetch_and_plan;
 use super::plan::{self, Census, FetchOutcome, Guard, Plan};
 use crate::work_status::operations::{FetchState, KeptReason};
+use act_door::Turns;
 use machine_calls::processes::KernelProcesses;
 use machine_facts::{AgentTool, ProcessFacts, with_folders};
 
@@ -534,7 +535,7 @@ fn a_merge_on_origin_counts_only_after_a_fetch_and_a_failed_fetch_keeps_it() {
         "origin",
         &arg(&repo.dir.join("unreachable.git")),
     ]);
-    let offline = fetch_and_plan(&repo.main, live_holders()).unwrap();
+    let offline = fetch_and_plan(&Turns::shared_with_nobody(), &repo.main, live_holders()).unwrap();
     assert_eq!(offline.fetch.state, FetchState::Failed);
     assert!(offline.fetch.at.is_some(), "the last fetch time is named");
     assert_eq!(
@@ -543,9 +544,37 @@ fn a_merge_on_origin_counts_only_after_a_fetch_and_a_failed_fetch_keeps_it() {
     );
 
     repo.git(&["remote", "set-url", "origin", &arg(&repo.origin)]);
-    let online = fetch_and_plan(&repo.main, live_holders()).unwrap();
+    let online = fetch_and_plan(&Turns::shared_with_nobody(), &repo.main, live_holders()).unwrap();
     assert_eq!(online.fetch.state, FetchState::Fetched);
     assert_eq!(verdicts(&online).get("branch:feat/x"), Some(&None));
+}
+
+#[test]
+fn an_offer_never_fetches_beside_another_run_with_the_remote() {
+    let repo = Repo::new("fetch-turn");
+    repo.git(&["push", "-q", "origin", "HEAD:refs/heads/late"]);
+    repo.git(&["update-ref", "-d", "refs/remotes/origin/late"]);
+    let late = || {
+        repo.git(&[
+            "for-each-ref",
+            "--format=%(refname)",
+            "refs/remotes/origin/late",
+        ])
+    };
+    let turns = Turns::waiting_at_most(std::time::Duration::from_millis(50));
+    let config = act_door::Claim::file(&repo.main.join(".git/config"));
+    let offer = || {
+        std::thread::scope(|scope| {
+            let offer = scope.spawn(|| fetch_and_plan(&turns, &repo.main, live_holders()));
+            offer.join().unwrap().unwrap().fetch.state
+        })
+    };
+
+    let held = turns.wait([config]).unwrap();
+    assert_eq!((offer(), late()), (FetchState::Failed, String::new()));
+    drop(held);
+    let fetched = (FetchState::Fetched, "refs/remotes/origin/late".to_string());
+    assert_eq!((offer(), late()), fetched);
 }
 
 #[test]

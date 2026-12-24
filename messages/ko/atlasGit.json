@@ -201,7 +201,7 @@
   "calm": {
     "clean": "커밋할 변경 없음"
   },
-  "turnWait": "기다리는 중: {behind, select, commit {진행 중인 커밋이} pull {풀이} push {푸시가} fetch {페치가} file {파일 변경이} merge {머지 취소가} settings {Git 설정 변경이} recheck {확인한 개념의 커밋이} other {수정 작업이나 워크트리 정리가}} 끝나면 바로 시작해요.",
+  "turnWait": "기다리는 중: {behind, select, commit {진행 중인 커밋이} pull {풀이} push {푸시가} fetch {페치가} file {파일 변경이} merge {머지 취소가} settings {Git 설정 변경이} recheck {확인한 개념의 커밋이} fix {수정 작업용 워크트리 만들기가} other {수정 작업이나 워크트리 정리가}} 끝나면 바로 시작해요.",
   "bar": {
     "toPull": "풀할 커밋 {count, number}개",
     "toPush": "푸시 안 한 커밋 {count, number}개",

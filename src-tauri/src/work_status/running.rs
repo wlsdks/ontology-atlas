@@ -4,6 +4,8 @@ use std::sync::Arc;
 
 use tauri::{AppHandle, Manager, Runtime};
 
+#[cfg(not(windows))]
+use act_door::Turns;
 use atlas_contract::{Budget, Late, Reading, Why};
 use machine_calls::process_key::ProcessKey;
 use machine_facts::{Known, MachineFacts, ProcessTable};
@@ -46,6 +48,9 @@ pub(crate) struct Running {
     pub(super) data_folder: Option<PathBuf>,
     #[cfg(not(windows))]
     pub(super) last_removal: LastRemoval,
+    /// For the fetch of Cleanup's offer, which the door gives no turn.
+    #[cfg(not(windows))]
+    pub(super) turns: Turns,
 }
 
 impl Running {
@@ -57,6 +62,8 @@ impl Running {
             data_folder: app.path().app_data_dir().ok(),
             #[cfg(not(windows))]
             last_removal: last_removal_of(app),
+            #[cfg(not(windows))]
+            turns: crate::app_shell::act_door::turns_of_an_offer(),
         }
     }
 

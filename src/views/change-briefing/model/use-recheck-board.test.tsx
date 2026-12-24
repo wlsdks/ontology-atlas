@@ -37,6 +37,9 @@ vi.mock('@/shared/lib/git/tauri-recheck', () => ({
 
 vi.mock('@/shared/lib/open-vault/git-look', () => ({ lookAtGitAgain: git.look, useGitLook: () => branch.look }));
 
+const turn = vi.hoisted(() => ({ wait: null as unknown }));
+vi.mock('@/shared/lib/git/repository/turn-wait', () => ({ useTurnWait: () => turn.wait }));
+
 const disk = vi.hoisted(() => ({ read: vi.fn(async (_root: string, _path: string) => '# note') }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({ readTauriVaultText: disk.read }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-edit', () => ({ markEvidenceChecked: async (text: string, commit: string) => `${text} marked ${commit}` }));
@@ -493,6 +496,22 @@ describe('what a mark covers', () => {
     act(() => result.current.undo(first));
     await waitFor(() => expect(Object.values(result.current.presses).map((kept) => kept.names)).toEqual([['b']]));
     expect(result.current.triage.total).toBe(1);
+  });
+
+  it('says on the pressed row what goes first, and then why nothing was asked of Git', async () => {
+    const list = partsAt({ a: ONE });
+    const { result, rerender } = board(list);
+    await steadied(result);
+    let refuse: (reason: string) => void = () => {};
+    git.commit.mockImplementation(() => new Promise((_, reject) => { refuse = reject; }));
+    press(result, 'row:a', staleRows(list));
+    await waitFor(() => expect(git.commit).toHaveBeenCalled());
+    turn.wait = { waiting: ['recheck'], behind: 'commit' };
+    rerender({ list });
+    expect(result.current.notices).toEqual({ 'row:a': { kind: 'waits', behind: 'commit' } });
+    turn.wait = null;
+    await act(async () => refuse('act-busy'));
+    await waitFor(() => expect(result.current.notices).toEqual({ 'row:a': { kind: 'not-begun', code: 'act-busy' } }));
   });
 
   it('keeps a press, and says why, when Git can make no commit for its Undo', async () => {
