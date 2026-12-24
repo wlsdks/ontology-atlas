@@ -288,6 +288,8 @@
   },
   "ask": {
     "push": "Push {count, plural, one {# commit} other {# commits}} to {remote}?",
+    "files": "It wants to change {count} files in this folder",
+    "changes": "It wants to make {count, plural, one {# change} other {# changes}}",
     "answeredThere": "Already answered in its conversation. Nothing was sent.",
     "reviewThere": "Its change shows in the conversation. Answer it there.",
     "openThere": "Open there",

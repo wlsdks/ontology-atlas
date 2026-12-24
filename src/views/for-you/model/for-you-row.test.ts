@@ -7,7 +7,7 @@ import { askRowsOf, sessionReadOf, sessionRowsOf, vaultRowsOf, workingWorktreesO
 import { withCommandReads } from './use-whole-commands';
 
 const ask = (key: string, since: number): ForYouAskRow => ({
-  kind: 'ask', key, agent: 'Claude', action: 'execute', target: null, command: null, cwd: null, path: null, answer: 'there', request: null, since, door: { to: '/$locale/topology/' },
+  kind: 'ask', key, agent: 'Claude', action: 'execute', target: null, command: null, cwd: null, path: null, card: null, answer: 'there', request: null, since, door: { to: '/$locale/topology/' },
 });
 const session = (worktreeId: string, firstSeenMs: number): ForYouSessionRow => ({
   kind: 'session', worktreeId, worktree: worktreeId, branch: null, path: null, state: 'approval', firstSeenMs,
@@ -110,7 +110,7 @@ describe('For you rows', () => {
       ['elsewhere', { agent: 'Codex', folderName: 'g', since: 5, folderRoot: '/g', ask: { action: 'edit' as const, target: 'a.md' }, request: null, door }],
       ['unsaid', { agent: 'Codex', folderName: 'f', since: 5 }],
     ]);
-    expect(askRowsOf(waits, '/f')).toEqual([{ kind: 'ask', key: 'here', agent: 'Codex', action: 'edit', target: 'a.md', command: null, cwd: null, path: null, answer: 'there', request: 'Tidy', since: 5, door }]);
+    expect(askRowsOf(waits, '/f')).toEqual([{ kind: 'ask', key: 'here', agent: 'Codex', action: 'edit', target: 'a.md', command: null, cwd: null, path: null, card: null, answer: 'there', request: 'Tidy', since: 5, door }]);
     const run = { action: 'execute' as const, target: 'Build', cwd: '/f/app' };
     expect(askRowsOf(new Map([['run', { ...waits.get('here')!, ask: run } as never]]), '/f')[0]).toMatchObject({ command: null, cwd: '/f/app', answer: 'there' });
     const command = { ...waits.get('here')!, ask: run, answer: { kind: 'command' as const, command: 'pnpm build', cwd: '/f/app' } };

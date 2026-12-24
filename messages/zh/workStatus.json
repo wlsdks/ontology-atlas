@@ -288,6 +288,8 @@
   },
   "ask": {
     "push": "要把 {count} 个提交推送到 {remote} 吗？",
+    "files": "它想修改这个文件夹中的 {count} 个文件",
+    "changes": "它想做 {count} 处更改",
     "answeredThere": "已在对话中回答。没有发送任何内容。",
     "reviewThere": "改动显示在对话中。请在那里回答。",
     "openThere": "在那里打开",

@@ -77,7 +77,7 @@ const cacheDocument: RowDocument = {
 
 const waiting: ForYouSourceReads = {
   ...calm,
-  asks: [{ kind: 'ask', key: 's:1', agent: 'Claude', action: 'execute', target: 'pnpm checks:changed', command: 'pnpm checks:changed', cwd: '/repo/app', path: null, answer: 'there', request: 'Tidy the docs', since: NOW - 3_600_000, door: { to: '/$locale/topology/' } }],
+  asks: [{ kind: 'ask', key: 's:1', agent: 'Claude', action: 'execute', target: 'pnpm checks:changed', command: 'pnpm checks:changed', cwd: '/repo/app', path: null, card: null, answer: 'there', request: 'Tidy the docs', since: NOW - 3_600_000, door: { to: '/$locale/topology/' } }],
   sessions: { status: 'ready', rows: [{ kind: 'session', worktreeId: 'w', worktree: 'feat-a', branch: 'feat/a', path: '/repo/.claude/worktrees/feat-a', state: 'answer', firstSeenMs: NOW - 60_000 }] },
   vault: {
     status: 'ready',
@@ -602,6 +602,33 @@ describe("Keep from Needs you: Improve's own Keep, pressed on the stage", () => 
   });
 });
 
+/** The built-in agent's turn has ended when its card waits, and a card may hold several changes. */
+describe('the card of an agent whose turn has ended', () => {
+  const cardOf = (card: NonNullable<ForYouAskRow['card']>): ForYouSourceReads => ({
+    ...calm,
+    asks: [{ kind: 'ask', key: 'built-in:c1:a1', agent: 'Anthropic', action: 'edit', target: card.files.join(', ') || null, command: null, cwd: null, path: null, card, answer: 'there', request: null, since: NOW, door: { to: '/$locale/topology/' } }],
+  });
+
+  it.each<[string, NonNullable<ForYouAskRow['card']>, string, string]>([
+    ['one file', { changes: 2, files: ['a.md'], isWhole: true }, 'Anthropic wants to change a.md', 'May it change this file?'],
+    ['three files', { changes: 2, files: ['a.md', 'b.md', 'c.md'], isWhole: true }, 'Anthropic wants to change 3 files', 'May it change these 3 files?'],
+    ['a change that names no file', { changes: 2, files: ['a.md'], isWhole: false }, 'Anthropic wants to make 2 changes', 'May it make these 2 changes?'],
+  ])('names or counts everything it holds: %s', (_what, card, row, decide) => {
+    renderView(cardOf(card));
+    expect(screen.getByTestId('for-you-queue')).toHaveTextContent(row);
+    expect(stage()).toHaveTextContent(decide);
+    for (const file of card.files) expect(stage()).toHaveTextContent(file);
+    expect(within(stage()).queryAllByText('Not every change names its file. The card shows each change.')).toHaveLength(card.isWhole ? 0 : 1);
+  });
+
+  it('says what Apply and Cancel do, and promises no further work', () => {
+    renderView(cardOf({ changes: 1, files: ['a.md'], isWhole: true }));
+    expect(stage()).toHaveTextContent('Apply it');
+    expect(stage()).toHaveTextContent('Apply or cancel it on the card in the conversation');
+    expect(stage()).not.toHaveTextContent('goes on with its work');
+  });
+});
+
 /** A request is answered by one deliberate press, and that press answers only the request it was meant for. */
 describe('Allow and Deny on a request', () => {
   let now = NOW;
@@ -615,7 +642,7 @@ describe('Allow and Deny on a request', () => {
   });
 
   const ask = (key: string, over: Partial<ForYouAskRow> = {}): ForYouAskRow => ({
-    kind: 'ask', key, agent: 'Codex', action: 'execute', target: 'pnpm test', command: `pnpm test ${key}`, cwd: '/repo', path: null, answer: 'here', request: null, since: NOW - 60_000, door: { to: '/$locale/topology/' }, ...over,
+    kind: 'ask', key, agent: 'Codex', action: 'execute', target: 'pnpm test', command: `pnpm test ${key}`, cwd: '/repo', path: null, card: null, answer: 'here', request: null, since: NOW - 60_000, door: { to: '/$locale/topology/' }, ...over,
   });
   /** Opens each request in the store the page answers through, and lists what reached its conversation. */
   const opened = (...rows: ForYouAskRow[]) => {

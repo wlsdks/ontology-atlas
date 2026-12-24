@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useNavigate } from '@tanstack/react-router';
 
 import { chatWaits, type ChatWait } from '@/shared/lib/agent-chat/chat-waits';
+import { runningTurns } from '@/shared/lib/agent-chat/running-turns';
 import { useWaitsStage } from '@/features/work-run';
 import type { MonitorSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
@@ -10,6 +11,7 @@ import { useFilePulseEnabled, useLoadReadEnabled, useSessionListReadEnabled, use
 import {
   boardAgents,
   commandsToRead,
+  conversationAgentKey,
   EMPTY_RUNNING_MEMORY,
   lastLeftOf,
   rememberLoad,
@@ -188,6 +190,8 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
 
   const chatWaitMap = useSyncExternalStore(chatWaits.subscribe, chatWaits.read, chatWaits.readServer);
   const chatAsks = useMemo(() => waitsOf(chatWaitMap), [chatWaitMap]);
+  const turns = useSyncExternalStore(runningTurns.subscribe, runningTurns.read, runningTurns.read);
+  const stops = useMemo(() => new Map(turns.map(turn => [conversationAgentKey(turn.conversation), turn.stop])), [turns]);
   // NUL never occurs in a command, so a heredoc's own lines survive the round trip.
   const commandsKey = commandsToRead(chatAsks, sessionList.rows).join('\0');
   const commands = useMemo(() => (commandsKey ? commandsKey.split('\0') : []), [commandsKey]);
@@ -196,8 +200,8 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   // While no session is read, a board is judged at the time of its read: minutes that nobody read make no agent quiet.
   const boardAtMs = sessionList.status === 'refused' && heldSinceMs !== null ? heldSinceMs : nowMs;
   const input = useMemo<RunningBoardInput>(
-    () => ({ nowMs: boardAtMs, worktrees, sessions: sessionList.rows, activity, pulse: pulseRecord, waits: chatAsks, commandReads, seen }),
-    [boardAtMs, worktrees, sessionList.rows, activity, pulseRecord, chatAsks, commandReads, seen],
+    () => ({ nowMs: boardAtMs, worktrees, sessions: sessionList.rows, activity, pulse: pulseRecord, waits: chatAsks, turns, commandReads, seen }),
+    [boardAtMs, worktrees, sessionList.rows, activity, pulseRecord, chatAsks, turns, commandReads, seen],
   );
   const [loadMemory, setLoadMemory] = useState(EMPTY_RUNNING_MEMORY);
   const [held, setHeld] = useState(false);
@@ -233,6 +237,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   }, []);
   const actions = useMemo<MonitorActions>(() => ({
     answers,
+    stops,
     claimFocus,
     onAnswer: (waitKey: string, choice: RunningChoice) => {
       const response = chatWaits.respond(waitKey, choice);
@@ -244,7 +249,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
     },
     onSeen: runningSeen.mark,
     hold: setHeld,
-  }), [answers, claimFocus, navigate]);
+  }), [answers, stops, claimFocus, navigate]);
 
   const map = useMemo(() => mapOfRepository(vaultRoot, codeFolder, worktrees.map(worktree => worktree.path)), [vaultRoot, codeFolder, worktrees]);
   const gitOpensHere = useMemo(() => isInMainCheckout(vaultRoot, worktrees), [vaultRoot, worktrees]);

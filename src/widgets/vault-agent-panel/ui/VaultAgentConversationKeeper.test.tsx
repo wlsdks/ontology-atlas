@@ -146,10 +146,24 @@ describe('a card that waits while its page is gone', () => {
     await leaveWithCard();
     expect(told()).toEqual([expect.objectContaining({
       agent: 'Anthropic', folderName: 'shop', folderRoot: '/shop', request: 'Fill in payment',
-      ask: { action: 'edit', target: 'capabilities/payment.md' }, door: DESTINATION_ADDRESS.map, answer: { kind: 'openThere' },
+      ask: { action: 'edit', target: 'capabilities/payment.md', card: { changes: 1, files: ['capabilities/payment.md'], isWhole: true } }, door: DESTINATION_ADDRESS.map, answer: { kind: 'openThere' },
     })]);
     act(() => conversations.cancelCard('/shop'));
     expect(told()).toEqual([]);
+  });
+
+  it('names every file of every change, and says when one names none', async () => {
+    render(keeper());
+    const { onEvent, finish } = await askAndLeave('anthropic');
+    const held = (seq: number, name: string, args: object) => onEvent({ seq, kind: 'writeHeld', heldId: `h${seq}`, callId: `c${seq}`, name, args, shown: '{}', shownKind: 'arguments' } as never);
+    await act(async () => {
+      await held(1, 'patch_concept', { slug: 'a' });
+      await held(2, 'add_concepts', { concepts: [{ slug: 'b' }, { slug: 'a' }] });
+      await held(3, 'delete_concept', { slug: 'c' });
+      await onEvent({ seq: 4, kind: 'done' } as never);
+      finish();
+    });
+    await waitFor(() => expect(told()[0]?.ask).toEqual({ action: 'edit', target: 'a.md, b.md', card: { changes: 3, files: ['a.md', 'b.md'], isWhole: false } }));
   });
 
   it('is cancelled and no longer listed once its folder is left, as its write can no longer be applied', async () => {

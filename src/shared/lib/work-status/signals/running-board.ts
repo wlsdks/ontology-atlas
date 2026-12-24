@@ -1,4 +1,6 @@
 import type { ChatWaitAnswer } from '../../agent-chat/chat-wait-answer';
+import type { ChatWaitCard } from '../../agent-chat/chat-waits';
+import type { RunningTurn } from '../../agent-chat/running-turns';
 import type {
   AgentSessionRow,
   AgentStep,
@@ -75,6 +77,7 @@ export interface RunningStep {
  * - `waitsForSubagents`: its own step only starts subagents: `row.waitsForSubagents`.
  * - `noStep`: no step runs and no new sign: `row.noStep`.
  * - `programs`: no record to read (steps off, Codex, an Atlas conversation at work): `row.programs`.
+ * - `turn`: the turn of the agent inside the app, which has no program and no steps to read.
  * - `quiet`: no sign for ten minutes, or its programs gone: `row.quiet` with the last step.
  * - `finished` and `ended`: the time moves into the words, with the files it changed.
  */
@@ -83,6 +86,7 @@ export type RunningLeadLine =
   | { kind: 'waitsForSubagents'; count: number; sinceMs: number }
   | { kind: 'noStep'; sinceMs: number | null }
   | { kind: 'programs'; programs: LoadTool[]; sinceMs: number | null }
+  | { kind: 'turn'; sinceMs: number }
   | { kind: 'quiet'; last: RunningStep | null; sinceMs: number | null }
   | { kind: 'finished'; endedAtMs: number | null; files: CreditedFiles | null; sinceMs: null }
   | { kind: 'ended'; endedAtMs: number; files: CreditedFiles | null; sinceMs: null };
@@ -113,7 +117,7 @@ export type RunningAskQuestion =
   /** `acpChat.permission.title`: an access outside the folder. */
   | { kind: 'outsideAccess' }
   /** The card's own title for a write or a change to review, with what it names. */
-  | { kind: 'card'; action: string | null; target: string | null };
+  | { kind: 'card'; action: string | null; target: string | null; card: ChatWaitCard | null };
 
 export type RunningChoice = 'allow_once' | 'reject_once';
 const ANSWERS: readonly RunningChoice[] = ['allow_once', 'reject_once'];
@@ -209,7 +213,7 @@ export interface RunningWait {
   agent: string | null;
   since: number;
   folderRoot?: string | null;
-  ask?: { action: string; target: string | null } | null;
+  ask?: { action: string; target: string | null; card?: ChatWaitCard } | null;
   answer?: ChatWaitAnswer | null;
   /** The pid of the Atlas agent program that asks; without one the request is its own agent. */
   agentPid?: number | null;
@@ -328,6 +332,8 @@ export interface RunningBoardInput {
   activity: ReadonlyMap<string, WorktreeActivity>;
   pulse: Readonly<Record<string, WorktreePulse>> | null;
   waits: readonly RunningWait[];
+  /** The turns of the agent inside the app. */
+  turns: readonly Omit<RunningTurn, 'stop'>[];
   /** Rust's reading of each waiting command, by the command as sent. */
   commandReads: ReadonlyMap<string, CommandLineRead>;
   /** Finishes already looked at (`seenKey`). */
@@ -403,7 +409,7 @@ function askOfWait(wait: RunningWait, worktree: WorktreeRow, input: RunningBoard
     };
   }
   if (answer?.kind === 'outsideAccess') return { ...base, question: { kind: 'outsideAccess' }, path: answer.path, choices: ANSWERS, openThere: false };
-  return { ...base, question: { kind: 'card', action: wait.ask?.action ?? null, target: wait.ask?.target ?? null }, choices: [], openThere: true };
+  return { ...base, question: { kind: 'card', action: wait.ask?.action ?? null, target: wait.ask?.target ?? null, card: wait.ask?.card ?? null }, choices: [], openThere: true };
 }
 
 // ---------------------------------------------------------------- signs
@@ -498,6 +504,9 @@ function waitingSubagent(session: AgentSessionRow): number | null {
 
 // ---------------------------------------------------------------- board
 
+/** The key of an agent known by its Atlas conversation alone. */
+export const conversationAgentKey = (conversation: string): string => `chat:${conversation}`;
+
 interface Candidate {
   key: string;
   tool: RunningTool;
@@ -508,6 +517,8 @@ interface Candidate {
   worktreeIds: Set<string>;
   session: AgentSessionRow | null;
   wait: RunningWait | null;
+  turnSinceMs?: number;
+  name?: string | null;
   terminal: TerminalProgram | null;
 }
 
@@ -578,6 +589,12 @@ function candidatesOf(input: RunningBoardInput): Candidate[] {
       if (!byKey.has(key)) byKey.set(key, { key, tool: 'atlas', hosted, pid, startedAtMs: null, home: worktree, worktreeIds: new Set([worktree.id]), session: null, wait: null, terminal: null });
     }
   }
+  // No start of its own: a conversation keeps its number from one turn to the next, and while its card waits.
+  for (const turn of input.turns) {
+    const home = worktreeHolding(input.worktrees, turn.folder);
+    const key = conversationAgentKey(turn.conversation);
+    if (home && !home.missing) byKey.set(key, { key, tool: 'atlas', hosted: null, pid: null, startedAtMs: null, home, worktreeIds: new Set([home.id]), session: null, wait: null, turnSinceMs: turn.startedAtMs, name: turn.agent, terminal: null });
+  }
   // One request per conversation, the oldest. It shows on the card of the Atlas agent program
   // that asks; a request that names no listed program is an agent of its own.
   const oldest = new Map<string, RunningWait>();
@@ -595,7 +612,7 @@ function candidatesOf(input: RunningBoardInput): Candidate[] {
       atlas.wait = wait;
       continue;
     }
-    const key = `chat:${conversation}`;
+    const key = conversationAgentKey(conversation);
     byKey.set(key, { key, tool: 'atlas', hosted: null, pid: null, startedAtMs: wait.since, home: worktree, worktreeIds: new Set([worktree.id]), session: null, wait, terminal: null });
   }
   return [...byKey.values()];
@@ -647,6 +664,7 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
   let state: RunningAgentState;
   let liftedBy: RunningSubagent | null = null;
   if (candidate.wait) state = 'asks';
+  else if (candidate.turnSinceMs !== undefined) state = 'working';
   else if (session?.state === 'waitingApproval' || session?.state === 'waitingAnswer') {
     state = session.state;
     liftedBy = lifted.find(subagent => subagent.state === 'waiting') ?? null;
@@ -659,10 +677,10 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
 
   const activityFiles = input.activity.get(home.id);
   const files = creditedFilesOf(activityFiles, sharesWith.length + 1);
-  const line = leadLineOf({ state, activity, open, last, hand, runs: allSubagents.length, lastSignAtMs, cpuAtMs, files, session });
+  const line: RunningLeadLine = candidate.turnSinceMs !== undefined && !candidate.wait ? { kind: 'turn', sinceMs: candidate.turnSinceMs } : leadLineOf({ state, activity, open, last, hand, runs: allSubagents.length, lastSignAtMs, cpuAtMs, files, session });
 
   const ask = candidate.wait ? askOfWait(candidate.wait, home, input) : outsideAskOf(candidate, state, liftedBy?.state === 'waiting' ? liftedBy.step : open ? runningStep(open, hand) : null, input);
-  const name = session ? sessionNameOf(session.name) : candidate.tool === 'atlas' ? sessionNameOf(candidate.wait?.agent) : null;
+  const name = session ? sessionNameOf(session.name) : candidate.tool === 'atlas' ? sessionNameOf(candidate.wait?.agent ?? candidate.name) : null;
   return {
     key: candidate.key,
     tool: candidate.tool,
