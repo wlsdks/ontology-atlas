@@ -134,7 +134,7 @@ function Rule({ rule, work, signs, change, keep, isAlone, focus, onUndo }: {
           type="button"
           aria-label={t('rules.correctOne', { words: rule.words })}
           aria-expanded={false}
-          onClick={() => change((now) => ({ ...now, panel, drafts: { ...now.drafts, [key]: now.drafts[key] ?? rule.words } }))}
+          onClick={() => change((now) => ({ ...now, panel }))}
           className={cn('group block w-full rounded-micro text-left', FOCUS_RING)}
         >
           <span className={cn(TERTIARY, 'flex items-baseline gap-2.5')}>

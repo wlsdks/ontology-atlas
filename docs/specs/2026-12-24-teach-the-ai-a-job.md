@@ -238,3 +238,5 @@ Guesses: four made-up cases are enough; the app's conversation runs in the opene
   number written in another way got through; it now says that some can be missed. A job that needs a file is no longer told to paste it,
   since that put a customer's letter into the field that masks least.
 - 2026-12-25: Codex leaves the page. With it the promise of no tools was not true: it could read the folder during a turn.
+- 2026-12-25: the work of a folder stays in memory when another folder opens, until Atlas quits. It was thrown away there, with every typed
+  word, and an Undo pressed after the return reached another job.

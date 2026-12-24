@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BlankQuestion, CaseAgain, CaseResult, JobAnswer, JobAsk, JobPrompt, JobQuestion, JobRules } from '@/shared/contract/organization';
+import { clearKeptWords, holdsKeptWords } from '@/shared/lib/navigation/kept-words';
 import type { JobAnswerToKeep } from '@/shared/lib/organization/taught-jobs';
 
 import {
@@ -134,6 +135,7 @@ async function tried() {
 }
 
 beforeEach(() => {
+  clearKeptWords();
   preference.signs = null;
   preference.used = [];
   preference.split = [];
@@ -867,16 +869,84 @@ describe('a job in use', () => {
     expect(work()).toMatchObject({ field: 'a', failed: true, refusal: failure });
   });
 
-  it('stops every run and says no more once its folder closed', async () => {
+  it('stops every run when another folder opens, and does the rest on the return', async () => {
     const { folder, work, turn } = stage(FILES());
     await folder.arrive();
     folder.update(work().id, (now) => ({ ...now, field: 'a' }));
     void folder.doField(work().id);
-    const run = await turn(0);
-    const last = folder.get();
-    folder.end();
-    expect(run.signal.aborted).toBe(true);
+    folder.addJob();
+    folder.typeFirst('Write letters');
+    void folder.begin();
+    const [run, first] = [await turn(0), await turn(1)];
+    folder.leave();
+    expect([run.signal.aborted, first.signal.aborted]).toEqual([true, true]);
     run.say({ cases: [result(1, 'late')] });
-    expect(folder.get()).toBe(last);
+    await folder.arrive();
+    expect(folder.get().first).toEqual({ text: 'Write letters', run: null, trouble: null });
+    expect(work()).toMatchObject({ run: null, failed: false, left: [1], cases: [{ text: 'a', result: null }] });
+    void folder.goOn(work().id);
+    expect(work().run).toBeNull();
+    folder.handTo('claude-acp');
+    void folder.goOn(work().id);
+    expect(numbersOf(await turn(2))).toEqual([1]);
+  });
+
+  it('starts nothing for a keep that ends after its folder was left', async () => {
+    const { folder, calls, work, turns, files } = await tried();
+    const { keep } = calls;
+    let write: (() => void) | null = null;
+    calls.keep = async (...said) => {
+      await new Promise<void>((resolve) => { write = resolve; });
+      return keep(...said);
+    };
+    const keeping = folder.keep(work().id, { kind: 'answer', words: 'It is included.', settled: { words: 'It is included.' }, typed: 'It is included.' }, 'Owner');
+    await waitFor(() => expect(write).not.toBeNull());
+    folder.leave();
+    write!();
+    await keeping;
+    expect(files.Quotes).toContain('It is included.');
+    expect(turns).toHaveLength(1);
+    expect(work()).toMatchObject({ run: null, left: [1, 2] });
+  });
+
+  it('holds what was typed and is nowhere else, so quitting asks', async () => {
+    const { folder, work, turn } = stage({ Quotes: ['Write quotes', 'Tax is in.'] });
+    await folder.arrive();
+    expect(holdsKeptWords()).toBe(false);
+    const typed = (type: () => void, take: () => void) => {
+      type();
+      expect(holdsKeptWords()).toBe(true);
+      take();
+      expect(holdsKeptWords()).toBe(false);
+    };
+    const id = work().id;
+    typed(() => folder.typeFirst('Write letters'), () => folder.typeFirst(' '));
+    typed(() => folder.update(id, (now) => ({ ...now, drafts: { 'correct:2': 'Tax is out.' } })), () => folder.update(id, (now) => ({ ...now, drafts: {} })));
+    folder.update(id, (now) => ({ ...now, field: 'a' }));
+    expect(holdsKeptWords()).toBe(true);
+    void folder.doField(id);
+    const run = await turn(0);
+    run.say({ cases: [result(1, 'by [[Day]]', [], ['Day'])] });
+    run.end();
+    await waitFor(() => expect(work().run).toBeNull());
+    expect(holdsKeptWords()).toBe(false);
+    // A blank filled by hand is safe once the result was copied with it.
+    typed(() => folder.update(id, (now) => withFilled(now, 1, 'day', 'Monday')), () => folder.update(id, (now) => withCopied(now, 1, textToCopy(now, now.cases[0]!)!)));
+  });
+
+  it('holds a job nothing was saved of', async () => {
+    const { folder, work } = await tried();
+    expect(holdsKeptWords()).toBe(true);
+    await folder.keep(work().id, { kind: 'sentence' }, 'Owner');
+    expect(holdsKeptWords()).toBe(false);
+  });
+
+  it('forgets what was typed about a rule that is taken back', async () => {
+    const { folder, work } = await tried();
+    const kept = await folder.keep(work().id, { kind: 'answer', words: 'It is included.', settled: { words: 'It is included.' }, typed: 'It is included.' }, 'Owner');
+    folder.update(work().id, (now) => ({ ...now, panel: { kind: 'correct', rule: kept!.rule }, drafts: { ...now.drafts, [`correct:${kept!.rule}`]: 'It is not.' } }));
+    await folder.undo(kept!);
+    expect(work()).toMatchObject({ panel: null, drafts: { 'ask:tax': 'It is included.' } });
+    expect(work().drafts).not.toHaveProperty([`correct:${kept!.rule}`]);
   });
 });

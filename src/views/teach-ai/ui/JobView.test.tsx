@@ -93,3 +93,13 @@ it('presses the Undo of the open job with the undo key, but not from a field nor
   fireEvent.keyDown(document.body, command);
   expect(undo).toHaveBeenCalledTimes(1);
 });
+
+it('holds no words of a rule that was only looked at', () => {
+  const rule = { number: 1, about: 'Tax', question: 'Tax?', words: 'It is in.', decidedBy: 'O', typedBy: 'O', day: '2026-12-24', isJobSentence: false, replaces: null };
+  show([], { rules: { jobPath: 'q.md', name: 'Quotes', rules: [rule], notRead: [] } });
+  fireEvent.click(within(screen.getByTestId('teach-rule')).getByRole('button'));
+  const field = within(screen.getByTestId('teach-panel')).getByRole('textbox', { name: 'Tax?' });
+  expect(field).toHaveValue('It is in.');
+  fireEvent.click(within(screen.getByTestId('teach-panel')).getByRole('button', { name: words.cancel }));
+  expect([work.panel, work.drafts]).toEqual([null, {}]);
+});

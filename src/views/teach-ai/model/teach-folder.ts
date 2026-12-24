@@ -4,11 +4,12 @@ import type {
   firstJobRequest, jobCasesRequest, JobAnswerToKeep, KeptJobAnswer, readJobAnswer, SaidWords, taughtJob, taughtJobs,
 } from '@/shared/lib/organization/taught-jobs';
 import { compareText } from '@/shared/lib/locale-text/text-order';
+import { holdWords } from '@/shared/lib/navigation/kept-words';
 import { composedPath, keepSignature, noteJobSplit, noteJobUsed, readTaughtJobPreference } from '@/shared/lib/preferences/taught-job-preference';
 import type { HandReceipt } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import {
-  asBefore, draftKey, isTouched, JOB_NAME_DRAFT, latestCases, MADE_UP_CASES, newCase, newWork, openedCase, unsettledBy, withAnswer, withOneOpen, withoutDraft, without, withResult,
+  asBefore, draftKey, isCopied, isTouched, JOB_NAME_DRAFT, latestCases, MADE_UP_CASES, newCase, newWork, openedCase, unsettledBy, withAnswer, withOneOpen, withoutDraft, without, withResult,
   type BeforeKeep, type JobWork, type NoAnswer, type Settled, type TaughtCase, type ToDo, type Touch, type WorkRun,
 } from './job-work';
 import { blankKey } from './result-text';
@@ -92,9 +93,9 @@ export type ToKeep =
 const NO_FIRST: FirstScreen = { text: '', run: null, trouble: null };
 
 /**
- * The jobs of one open folder and the work on them, held in memory while the folder is open: leaving
- * the page and coming back shows the same work, and a running turn goes on. Each job has at most one
- * run. `end` stops them all, when another folder opens.
+ * The jobs of one folder and the work on them, held in memory until the app quits: leaving the page
+ * and coming back shows the same work, and a running turn goes on. Each job has at most one run.
+ * `leave` stops them all, when another folder opens; what they had left waits for the return.
  */
 export class TeachFolder {
   readonly rootPath: string;
@@ -108,7 +109,6 @@ export class TeachFolder {
   private readonly touches = new Map<string, Touch[]>();
   private ids = 0;
   private listing = 0;
-  private ended = false;
 
   constructor(rootPath: string, calls: TeachCalls) {
     this.rootPath = rootPath;
@@ -127,15 +127,18 @@ export class TeachFolder {
 
   readonly get = (): TeachState => this.state;
 
-  end(): void {
-    this.ended = true;
-    for (const run of this.running.values()) run.abort();
-    this.running.clear();
+  /** Another folder opens. Nothing starts here until a page hands a program over again, also not from a keep still on its way. */
+  leave(): void {
+    this.handTo(null);
+    for (const id of [...this.running.keys()]) {
+      if (id === null) this.stopFirst();
+      else this.stop(id);
+    }
   }
 
   private set(change: Partial<TeachState>): void {
-    if (this.ended) return;
     this.state = { ...this.state, ...change };
+    holdWords(`teach:${this.rootPath}`, this.state.first.text.trim() !== '' || (this.state.works ?? []).some(holdsTyped));
     for (const listener of [...this.listeners]) listener();
   }
 
@@ -666,7 +669,8 @@ export class TeachFolder {
     const isGoing = run ? new Set(left) : null;
     if (before) this.stop(write.workId);
     this.update(write.workId, (work) => {
-      const kept: JobWork = write.madeFile ? { ...work, jobPath: null, file: 'there', rules: null, sentence: write.sentence } : work;
+      const stands = write.rule === 1 ? work : withoutRule(work, write.rule);
+      const kept: JobWork = write.madeFile ? { ...stands, jobPath: null, file: 'there', rules: null, sentence: write.sentence } : stands;
       const { typed } = write;
       // The words go back where they were typed, unless others stand there since.
       const back = typed && !kept.drafts[typed.key]?.trim() ? { ...kept, drafts: { ...kept.drafts, [typed.key]: typed.words } } : kept;
@@ -685,9 +689,14 @@ export class TeachFolder {
 
 const joined = (ids: readonly number[], more: readonly number[]) => [...new Set([...ids, ...more])].sort((a, b) => a - b);
 
+const isTyping = (work: JobWork) => work.field.trim() !== '' || Object.values(work.drafts).some((words) => words.trim() !== '');
+
 /** Whether a job holds what leaving it out of the list would lose. */
-const holdsWork = (work: JobWork) =>
-  work.cases.length > 0 || work.run !== null || work.field.trim() !== '' || Object.values(work.drafts).some((words) => words.trim() !== '');
+const holdsWork = (work: JobWork) => work.cases.length > 0 || work.run !== null || isTyping(work);
+
+/** Whether a job holds a person's words that are nowhere else yet: quitting asks about them. */
+const holdsTyped = (work: JobWork) =>
+  work.jobPath === null || isTyping(work) || work.cases.some((one) => Object.keys(one.filled).length > 0 && !isCopied(work, one));
 
 /** What was typed about a rule and what rests on it, under the rule's number in a file written again. */
 function underNumbers(work: JobWork, numbers: ReadonlyMap<number, number>): JobWork {
@@ -700,6 +709,13 @@ function underNumbers(work: JobWork, numbers: ReadonlyMap<number, number>): JobW
   const cases = work.cases.map((one) => ({ ...one, result: one.result && { ...one.result, used: renumbered(one.result.used), rules: renumbered(one.result.rules) } }));
   return { ...work, resigned: {}, cases, drafts, panel: panel?.kind === 'correct' ? { ...panel, rule: numbers.get(panel.rule) ?? panel.rule } : panel };
 }
+
+/** Without what was typed about a rule taken back: the next rule kept takes its number. */
+const withoutRule = (work: JobWork, rule: number): JobWork => ({
+  ...work,
+  panel: work.panel?.kind === 'correct' && work.panel.rule === rule ? null : work.panel,
+  drafts: withoutDraft(work.drafts, draftKey({ kind: 'correct', rule })),
+});
 
 function typedWords(work: JobWork, said: ToKeep): KeptWrite['typed'] {
   switch (said.kind) {

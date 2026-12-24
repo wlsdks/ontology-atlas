@@ -87,7 +87,10 @@ Before the first job the panel holds one field and nothing else.
   every typed word stay and **Save again** writes the file from the rules on the
   page. A part that cannot be read says why, with a press that opens the file.
 - **Coming back.** The last job used is open with its rules on the page and its
-  field ready.
+  field ready. Opening another folder stops what was going on here; until Atlas
+  quits, every typed word, case and result waits for the return, with a press that
+  does the cases left. Quitting asks first while typed words or a job that was
+  never saved would go.
 
 An answer of the agent that has the wrong shape, or names a rule that does not
 exist, shows that case with no result and says so.
