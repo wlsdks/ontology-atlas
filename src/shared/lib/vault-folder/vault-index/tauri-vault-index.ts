@@ -82,8 +82,17 @@ export async function clearVaultIndex(rootPath: string | null): Promise<VaultInd
   return invoke('vault_index_clear', { rootPath, enabled: enabled() });
 }
 
+const forgettingListeners = new Set<(rootPath: string | null) => void>();
+
+/** Called as a folder is taken off the list, or with `null` as every permission is, before anything of it is deleted. */
+export function onFolderForgetting(listener: (rootPath: string | null) => void): () => void {
+  forgettingListeners.add(listener);
+  return () => { forgettingListeners.delete(listener); };
+}
+
 /** Deletes what Atlas keeps of a folder taken off the folder list, and its permission but for the folders staying on it; the folder itself is never touched. */
 export async function forgetVaultIndex(rootPath: string, stayingRootPaths: readonly string[]): Promise<void> {
+  for (const listener of forgettingListeners) listener(rootPath);
   const invoke = nativeInvoke();
   if (!invoke) return;
   await invoke('vault_index_forget', { rootPath, stayingRootPaths });
@@ -91,6 +100,7 @@ export async function forgetVaultIndex(rootPath: string, stayingRootPaths: reado
 
 /** Takes back every permission Atlas saved, also one that no folder of the list shows, and deletes every undo history. */
 export async function forgetEveryGrant(): Promise<void> {
+  for (const listener of forgettingListeners) listener(null);
   await nativeInvoke()?.('vault_index_forget', { rootPath: null, stayingRootPaths: [] });
 }
 

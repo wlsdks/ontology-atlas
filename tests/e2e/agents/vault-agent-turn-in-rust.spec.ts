@@ -142,3 +142,41 @@ test.describe("the agent panel draws a recorded turn", () => {
     }
   }
 });
+
+test("a turn left on another screen goes on, and its card is found from Needs you", async ({ page }) => {
+  const turn = recorded("write-held-preview");
+  await installCodeReaderRuntime(page);
+  await installAgentTurnPlayer(page, { streams: [turn.events], holdBeforeSeq: 5, askBeforeEveryWrite: true });
+  await openConceptOnMap(page, CODE_CONCEPTS.current, "en");
+  await page.getByTestId("map-detail-panel-action-ask-agent").click();
+  await page.getByTestId("agent-scope-accept").click();
+  const input = page.getByTestId("vault-agent-input");
+  await input.fill(turn.question);
+  await input.press("Enter");
+  await expect.poll(async () => (await agentTurnPlayerState(page)).holding).toBe(true);
+
+  await page.getByTestId("app-nav-rail-item-forYou").click();
+  await expect(page.getByTestId("for-you")).toBeVisible();
+  await expect(page.getByTestId("vault-agent-panel")).toHaveCount(0);
+  await releaseAgentTurn(page);
+  const card = page.locator('[data-testid="for-you-row"][data-row-kind="ask"]');
+  await expect(card).toContainText("Anthropic");
+  await card.click();
+  await page.getByTestId("for-you-action").click();
+
+  await expect(page.getByTestId("agent-tool-approval")).toHaveAttribute("data-approval-status", "pending");
+  await expect(page.getByTestId("agent-turn")).toHaveCount(1);
+  await expect(page.getByTestId("agent-tool-line")).toHaveCount(1);
+  await page.screenshot({ path: test.info().outputPath("card-on-return.png"), animations: "disabled" });
+  const { requests, cancelled, applied } = await agentTurnPlayerState(page);
+  expect([requests.length, cancelled, applied.length]).toEqual([1, 0, 0]);
+
+  await page.getByTestId("agent-tool-approval-cancel").click();
+  await input.fill("And the refunds?");
+  await page.getByTestId("app-nav-rail-item-forYou").click();
+  await expect(page.getByTestId("for-you")).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await page.getByTestId("app-nav-rail-item-map").click();
+  await expect(input).toHaveValue("And the refunds?");
+  await expect(page.getByTestId("agent-turn")).toHaveCount(1);
+});

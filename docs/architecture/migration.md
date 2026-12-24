@@ -1266,3 +1266,17 @@ pass the door (S10).
 - 2026-12-24: the trial the plan asks for before S15 ran with the real Claude adapter (0.119.2, 22 prompts):
   the actor, the two runners and the pure judge stand, and a cancel keeps the process alive. Codex was not
   signed in on that computer, so all its cases are open; they are needed before S16 takes Codex.
+||||||| 1bbab3f072
+- 2026-12-24: S15 is cut in slices, and the first, built now, holds no Rust: the built-in agent's
+  conversation moves from the map's page to a store beside the pages
+  (`src/widgets/vault-agent-panel/model/conversation-store.ts`), one for each folder.
+  - It comes before the entry's first test, the reload, because of what ends a turn in use. The app
+    reloads its page only from an error's button; leaving the map ended a turn every time, and a Build
+    from code turn sends up to 24 requests. How often a person leaves during one is not known.
+  - Nothing of it is thrown away: a turn that Rust keeps across a reload changes who fills the store,
+    not who reads it.
+  - A turn no page watches needs its permission watched elsewhere. A keeper in the app's layout ends it
+    when the folder is left or unlisted, the key cleared or the local address changed, and
+    `turn-engine.md` 2.3.2's row for a cleared key holds in the page until the engine takes it over.
+  - The app's reload still ends the turn, the gate is still decided in the page, and events still have
+    no bound.

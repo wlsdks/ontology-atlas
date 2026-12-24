@@ -117,6 +117,21 @@ cancels the turn's ticket; a write already running finishes and its row is
 drawn. The screen is unchanged: a round's words and totals appear with the tool
 row that follows them, as before.
 
+#### The API-key agent's conversation outlives the map (2026-12-24, desktop app only)
+A folder has one conversation with an API key or a local model, kept beside the
+pages until the app quits (`conversation-store.ts`, `conversation-turn.ts`). A
+turn goes on when the person leaves the map, and the map opens its panel again
+on return while a turn runs, a card waits or the panel was left open. Consent
+stays with the conversation. A card that appears meanwhile waits: Needs you,
+Monitor and the notification tell of it as of a coding agent's, and it is
+answered only in the panel. The turn, its tool server and its consent end, on
+whatever screen it happens, when another folder is opened or the folder closed,
+the folder or every folder leaves the list, the key is cleared, the local
+address or model is removed or changed, or another answerer is chosen on the
+map; a waiting card is then cancelled, since the app no longer holds its write.
+Stop and closing the panel end the turn as before. The tool server rests while
+nobody looks, no turn runs and no card waits.
+
 #### One conversation surface, and who answers (2026-12-15)
 Both docks begin with an identity block under the title: a circle tile for a
 coding agent, a rounded square with a key or chip for an API key or a local
