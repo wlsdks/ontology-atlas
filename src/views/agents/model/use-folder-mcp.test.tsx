@@ -58,13 +58,27 @@ it.each(['claude-code', 'codex'] as const)('names the same project in the comman
   expect(text).toContain("OATLAS_REPO_ROOT='/people/dana/shop'");
 });
 
-/** The folder above such a map is the home folder, which the app never confirms as a project. */
-it.each(AGENT_CLIENTS)('names no code folder for $id when the app confirmed none, as for a map straight below the home folder', ({ id }) => {
+/** The folder above this map is the home folder, which the app never confirms as a project. */
+it.each(AGENT_CLIENTS)('names a code folder for $id only once the app has confirmed one, never the folder above the map', ({ id }) => {
   opened.path = '/people/dana/atlas';
-  const folder = folderMcp();
-  const text = folder.configTextOf(id);
-  expect(text).toContain('OATLAS_VAULT');
+  const unconfirmed = folderMcp();
+  const text = unconfirmed.configTextOf(id);
+  expect(text).toContain('/people/dana/atlas');
   expect(text).not.toContain('OATLAS_REPO_ROOT');
   expect(text.replaceAll('/people/dana/atlas', '')).not.toContain('/people/dana');
-  expect(folder.startFolder).toBe('atlas');
+  expect(unconfirmed.startFolder).toBeNull();
+
+  opened.path = '/people/dana/shop/atlas';
+  noteOpenedProject(opened.path, '/people/dana/shop');
+  const confirmed = folderMcp();
+  expect(confirmed.configTextOf(id)).toContain('OATLAS_REPO_ROOT');
+  expect(confirmed.startFolder).toBe('shop');
+});
+
+it('hands over a command that says which folder to fill in when Atlas does not know the project', () => {
+  opened.path = '/people/dana/shop/atlas';
+  const folder = folderMcp();
+  expect(folder.configTextOf('claude-code')).toMatch(/^cd '<absolute path to the folder you start Claude Code in>' && /);
+  // Codex keeps one connection for every folder, so nothing is left to fill in.
+  expect(folder.configTextOf('codex')).toMatch(/^codex mcp add ontology-atlas --env OATLAS_VAULT='\/people\/dana\/shop\/atlas' -- /);
 });

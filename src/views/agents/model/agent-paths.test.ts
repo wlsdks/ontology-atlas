@@ -2,18 +2,17 @@ import { describe, expect, it } from 'vitest';
 
 import { AGENT_CLIENTS } from '@/entities/vault-session';
 import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
-import { noteOpenedProject } from '@/shared/lib/vault-folder/project-vault-dir';
 
 import {
   buildAgentRows,
   chatLaneOf,
+  isConnectedByCommand,
   matchesShelfQuery,
   mcpLaneOf,
   pathStateOf,
   wireOf,
   type McpFacts,
   type RuntimeFacts,
-  projectConnectedByCommand,
 } from './agent-paths';
 
 function runtime(id: string, state: AcpRuntimeStatus['state'], extra: Partial<AcpRuntimeStatus> = {}): AcpRuntimeStatus {
@@ -111,15 +110,9 @@ describe('chat lane', () => {
   });
 });
 
-describe('projectConnectedByCommand', () => {
-  it('is the project the app confirmed around the map, on a path a POSIX shell can take', () => {
-    expect(projectConnectedByCommand('/r/shop/atlas')).toBeNull();
-    noteOpenedProject('/r/shop/atlas', '/r/shop');
-    noteOpenedProject('C:\\r\\shop\\atlas', 'C:\\r\\shop');
-    expect(projectConnectedByCommand('/r/shop/atlas')).toBe('/r/shop');
-    expect(projectConnectedByCommand('/r/notes')).toBeNull();
-    expect(projectConnectedByCommand('C:\\r\\shop\\atlas')).toBeNull();
-    expect(projectConnectedByCommand(null)).toBeNull();
+describe('isConnectedByCommand', () => {
+  it('is a map placed inside a project, on a path a POSIX shell can take', () => {
+    expect(['/r/shop/atlas', '/r/notes', 'C:\\r\\shop\\atlas', null].map(isConnectedByCommand)).toEqual([true, false, false, false]);
   });
 });
 

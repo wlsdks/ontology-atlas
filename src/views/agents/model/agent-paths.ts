@@ -1,8 +1,7 @@
 import type { AGENT_CLIENTS, AgentClientId } from '@/entities/vault-session';
-import { isGuardedRuntime } from '@/features/acp-session';
+import { isGuardedRuntime, projectRootForVault } from '@/features/acp-session';
 import { SETS_UP_IN_APP } from '@/features/agent-setup';
 import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
-import { openedProjectOf } from '@/shared/lib/vault-folder/project-vault-dir';
 
 export type AgentClient = (typeof AGENT_CLIENTS)[number];
 
@@ -271,11 +270,12 @@ export function matchesShelfQuery(runtime: Pick<AcpRuntimeStatus, 'id' | 'label'
 }
 
 /**
- * The code project a map sits inside, whose agents start there and never read a config file in the
- * map's own folder; null for any other folder. It is the project the app confirmed, since the
- * command names it as the code an agent may read: by its name alone, a map at `~/atlas` would name
- * the home folder. The command is written for a POSIX shell, so a Windows path keeps the files.
+ * Whether the map lies as Atlas places one, `<project>/atlas`: its agents start in the project and
+ * never read a config file in the map's own folder, so a command connects them. Judged by the
+ * folder's name, which is enough to offer the command and never to name a project in it: for a map
+ * at `~/atlas` that would be the home folder (`openedProjectOf` is the app's answer). The command is
+ * written for a POSIX shell, so a Windows path keeps the files.
  */
-export function projectConnectedByCommand(vaultPath: string | null | undefined): string | null {
-  return vaultPath?.startsWith('/') ? openedProjectOf(vaultPath) : null;
+export function isConnectedByCommand(vaultPath: string | null | undefined): boolean {
+  return !!vaultPath?.startsWith('/') && projectRootForVault(vaultPath) !== null;
 }
