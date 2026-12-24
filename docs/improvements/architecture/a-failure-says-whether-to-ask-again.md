@@ -19,7 +19,8 @@ end: it did not ask again.
 
 A failure now carries three things: its word, whose move it is, and when to ask again. The last is one
 of never, after so many milliseconds, or ask the person. One place in Rust works it out
-(`src-tauri/crates/act-door/src/failure.rs`), and the page acts on that alone. It compares no word.
+(`src-tauri/crates/act-door/src/failure.rs`), and the page acts on that alone. It compares no word. The words
+themselves are now [a closed list](a-failure-without-a-sentence-is-refused.md) for each operation.
 
 After ten seconds of short pauses in a row a read has failed, so nobody waits for ever.
 

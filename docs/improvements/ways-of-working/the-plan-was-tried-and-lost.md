@@ -33,19 +33,20 @@ that.
 
 ## What we compared it with
 
-Going on without a trial, or asking for opinions. Neither would have shown that a new failure without its
-sentence passed every check.
+Going on without a trial, or asking for opinions. Neither would have shown the missing sentence.
 
 ## What it can miss, and when to go back
 
 The first summary was too kind. It gave the new way 52 s of checks against 31 s, from two different
 features, and called the lines cheaper for a read. Comparing each figure with its log corrected both.
 
-One author made both sides, once. Try it again when S34 has landed. If the new way still needs more lines
-then, better tools are not the answer.
+One author made both sides, once. The first three parts of S34 were built the same day: a new operation
+is [one shared line](../architecture/an-operation-is-registered-by-one-line.md) in place of six, and
+[a missing sentence fails](../architecture/a-failure-without-a-sentence-is-refused.md). The trial was not
+repeated, so whether the new way still loses is not known. If it does, better tools are not the answer.
 
 New rules came with it: a step lands within a day, and a check follows a real fault. Landing can still
-wait: on that day a job of another branch got no macOS machine from CI (run 51491094064).
+wait: that day a job of another branch got no macOS machine from CI (run 51491094064).
 
 ## Where the idea came from
 

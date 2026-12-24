@@ -51,5 +51,5 @@ Our own design. The type is a form of a common practice: a value that can only b
 
 ## Commits or pull requests
 
-Pull request #5032 (`105cb91503`, `fd143463b4`, `e1f4a3428c`, `11eb58c386`), not merged when this was
-written. Slice S28c.
+Pull request #5056, which contains the closed #5032 and was not merged when this was written:
+`105cb91503`, `fd143463b4`, `e1f4a3428c`, `11eb58c386`. Slice S28c.
