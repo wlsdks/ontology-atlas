@@ -12,7 +12,7 @@ What these files are and how to write one: [README.md](README.md).
 
 ## Checks and tests
 
-- [A change takes as few CI machines as its work needs](checks/a-change-takes-as-few-machines-as-it-needs.md): expected, by arithmetic over 21 past runs: a change takes 17 machine minutes instead of 26 (median), a small one 3 to 4 instead of 7 to 9; not measured in CI yet (2026-12-24)
+- [A change takes as few CI machines as its work needs](checks/a-change-takes-as-few-machines-as-it-needs.md): estimated over 21 past runs: 17 machine minutes instead of 26 (median); measured on runs of nearly every test: 22 to 25 instead of 28 to 31, and a longer wait (2026-12-24)
 - [A changed test must give the same answer three times](checks/a-changed-test-gives-one-answer-three-times.md): in 44 merged pull requests it would have stopped 3; of 11 known unsteady tests, run as they stood before their repair, it stops 1 and names 4 more (2026-12-24)
 - [A check fails only for the change itself](checks/a-check-fails-only-for-the-change-itself.md): expected: the 12 red runs these two rules caused in 4.5 days no longer happen; not measured yet (2026-12-24)
 - [A change that only edits comments runs no tests](checks/a-comment-change-runs-no-tests.md): one branch's check went from 7,284 s to 193 s (2026-10-09)
@@ -34,9 +34,10 @@ What these files are and how to write one: [README.md](README.md).
 - [A small change builds the Windows tests with the stored libraries](checks/a-small-change-reuses-the-stored-libraries.md): 34 to 38 s less test build on each Windows machine when a change selects few crates (2026-12-24)
 - [Tests rebuild an outdated helper program before they start](checks/a-stale-helper-is-rebuilt-first.md): a run that looked hung for minutes passes in seconds (2026-12-19)
 - [A style value or a text that no screen reads is refused](checks/a-style-value-or-text-nobody-reads-is-refused.md): 23 style values and 87 texts had stayed behind unseen (2026-12-19)
-- [A test costs what it proves](checks/a-test-costs-what-it-proves.md): agent hook tests from 41–53 s to 11–15 s, push hook tests from 43 s to 14 s (2026-12-22)
+- [A test costs what it proves](checks/a-test-costs-what-it-proves.md): agent hook tests from 41–53 s to 11–15 s; eight slow test files from 188 s to 83 s on GitHub, though the whole run did not get shorter (2026-12-22)
 - [A test is chosen by what it reads, not only by what it imports](checks/a-test-is-chosen-by-what-it-reads.md): every disk read of the 1,590 unit test files is named; a change runs a few tests more (2026-12-19)
 - [A test brings about what it expects Git to do](checks/a-test-makes-git-do-what-it-counts-on.md): with Git 2.56.1 the test failed 5 of 5 times before, and passed 20 of 20 after (2026-12-24)
+- [A landing names the test that failed once](checks/a-test-that-failed-once-is-named.md): not measured; an unsteady test met while landing can now be found and repaired (2026-12-24)
 - [A change that makes a check weaker is named to its reviewer](checks/a-weakened-check-is-named.md): 46 places named in a change of 334 files (2026-12-19)
 - [All tests run in one time zone, like the CI machines](checks/all-tests-run-in-one-time-zone.md): a fault that only CI could see now shows on the own machine (2026-12-15)
 - [An unsteady test is set aside for at most 14 days, with a named owner](checks/an-unsteady-test-is-set-aside-with-an-owner.md): not measured; one unsteady file no longer stops every merge (2026-11-22)
@@ -57,7 +58,7 @@ What these files are and how to write one: [README.md](README.md).
 - [CI no longer builds for tests in comments that do not exist](checks/no-build-for-tests-in-comments.md): 48 to 66 s less in each Windows and macOS test job (2026-12-19)
 - [A program built in one worktree is used by the others](checks/one-agent-program-for-all-worktrees.md): a copy of the repository gets its program in 0.28 s, where a build took 33 s (2026-12-12)
 - [One look across a whole kind of defect beats a general check](checks/one-look-across-a-kind-beats-a-general-check.md): general checks stopped 5 of 28 past defects, none of 9 kept aside; the look itself found five live ones (2026-12-19)
-- [One run every four hours checks Windows, macOS and the app on Linux](checks/one-whole-run-checks-windows-and-macos.md): counted on 24 December's runs: a pull request from 71 machine minutes to 26; the first real day is not measured (2026-12-24)
+- [One run every four hours checks Windows, macOS and the app on Linux](checks/one-whole-run-checks-windows-and-macos.md): estimated from past runs: a pull request from 71 machine minutes to 26; measured: one whole run took 69; no full day is measured yet (2026-12-24)
 - [Windows and macOS test only the Rust code a change can reach](checks/only-affected-rust-crates-are-tested.md): not measured after; before it, Windows alone cost 1,160 machine minutes in 39 hours (2026-12-11)
 - [A release build in a new worktree starts with built libraries, and may build elsewhere](checks/release-builds-start-with-built-libraries.md): not measured; one local app build in a fresh worktree had pushed the load to 28 on 18 cores (2026-12-20)
 - [CI finds its stored Rust builds again](checks/rust-build-caches-are-found-again.md): the Rust jobs of one pull request went from 15 m 52 s to 7 m 42 s (2026-12-12)
@@ -79,7 +80,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Tests that measure time run only when somebody asks for them](checks/timing-tests-run-when-named.md): a test that failed two times in four with nothing wrong no longer stops a local run (2026-12-19)
 - [The build checks types with the native compiler](checks/types-are-checked-by-the-native-compiler.md): a repeated build went from 69 to 162 s to 9 to 12 s (2026-11-18)
 - [Tests that wait for a condition look every millisecond](checks/waiting-tests-look-every-millisecond.md): 128 test files went from 95.9 s to about 69 s of test time (2026-12-11)
-- [The slowest Windows tests ask less of Git and the disk](checks/windows-tests-ask-less-of-git-and-the-disk.md): The changed tests take 0.3 to 0.8 of their time on a Mac; about 280 to 370 of 3,479 s expected on Windows (2026-12-24)
+- [The slowest Windows tests ask less of Git and the disk](checks/windows-tests-ask-less-of-git-and-the-disk.md): the changed tests take 0.3 to 0.8 of their time on a Mac; on Windows 280 to 370 of 3,479 s expected, about 90 s sure once measured (2026-12-24)
 - [The Windows tests no longer build a program nothing starts](checks/windows-tests-build-no-unused-program.md): 34 s (median) less on each of three machines; expected, not yet measured on whole runs (2026-12-24)
 - [The Windows tests run on three machines](checks/windows-tests-run-on-three-machines.md): expected: the longest part from 1,090 s to about 620 s; not measured yet (2026-12-19, replaced)
 
@@ -247,7 +248,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A merged lockfile is installed before its checks run](ways-of-working/a-merged-lockfile-installs-before-its-checks.md): two false failures in one day, each costing a rerun; none since the install step (2026-12-21)
 - [A plan is read against the code again before its large steps](ways-of-working/a-plan-is-read-against-the-code.md): one review found a circle of 19 modules and 288 of 291 old commands that no step had named (2026-12-24)
 - [A pull request is checked by itself before it joins a train](ways-of-working/a-pull-request-is-checked-before-it-joins-a-train.md): replayed: 45 of 64 lost trains would not have been lost; not measured after the change (2026-12-24, replaced)
-- [A pull request lands without waiting for the others](ways-of-working/a-pull-request-lands-without-waiting-for-others.md): expected, not measured: 85 machine hours for a day that took 159, and no wait in a line (2026-12-24)
+- [A pull request lands without waiting for the others](ways-of-working/a-pull-request-lands-without-waiting-for-others.md): estimated: 85 machine hours for a day that took 159; measured on the first evening: 12 pull requests merged 9 to 78 minutes after opening (2026-12-24)
 - [A step of the plan is weighed again before it is built](ways-of-working/a-step-is-weighed-again-before-it-is-built.md): one step dropped and one made smaller before any code; what the smaller one saves is not measured yet (2026-12-24)
 - [A designer, a planner and a content designer draw a screen before it is built](ways-of-working/design-trio-draws-before-the-build.md): replaced on 2026-12-22 by one led maker: preferred 14 to 8 at the same money, and both screens the trio approved were refused in the app (2026-12-20)
 - [Finished parts are checked again once they are joined](ways-of-working/finished-parts-are-checked-again-once-joined.md): not measured; six faults in one day, four of which no part could show alone (2026-12-24)
