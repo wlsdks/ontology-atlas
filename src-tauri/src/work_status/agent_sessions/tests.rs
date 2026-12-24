@@ -343,6 +343,29 @@ fn switching_the_read_on_while_on_keeps_the_list_held() {
     super::set_reading(true);
 }
 
+#[test]
+fn switching_names_off_drops_every_name_held() {
+    let text = format!("[{}]", entry(r#""status":"busy""#));
+    let listed = parse_sessions(&text, true).expect("a list");
+    super::set_names(true);
+    let held = || {
+        let reader = super::READER.lock().expect("the reader");
+        let reader = reader.as_ref().expect("a reader");
+        let named = reader.listed.iter().map(|session| session.name.is_some());
+        (named.collect::<Vec<_>>(), reader.serial)
+    };
+    if let Some(reader) = super::READER.lock().expect("the reader").as_mut() {
+        reader.listed = listed;
+    }
+    let (named, before) = held();
+    assert_eq!(named, [true]);
+    super::set_names(false);
+    let (named, after) = held();
+    assert_eq!(named, [false]);
+    assert!(after > before, "an ask holding the old rows gets new ones");
+    super::set_names(true);
+}
+
 /// Work status and For you each switch the read on as they mount; neither switch nor time runs
 /// `claude agents`, only an ask does. Any read moves the status off pending, so a pending status
 /// after the switches and a wait past the change gap means nothing ran.
@@ -393,7 +416,7 @@ mod with_posix_paths {
 
     use super::super::parse::{ListedSession, SessionState, parse_sessions};
     use super::super::session_files::Follower;
-    use super::super::{ReadStatus, Reader, forget_names, joined, rows, worktree_folders};
+    use super::super::{ReadStatus, Reader, joined, rows, worktree_folders};
     use super::super::{SeenSession, SessionRow};
     use super::{PLANTED, entry};
 
@@ -430,15 +453,6 @@ mod with_posix_paths {
             serde_json::to_string(&join(&unnamed, &sessions, &worktrees)).expect("rows serialize"),
             r#"[{"worktreeId":"main","pid":41,"state":"working"}]"#
         );
-    }
-
-    #[test]
-    fn switching_names_off_drops_every_name_held() {
-        let text = format!("[{}]", entry(r#""status":"busy""#));
-        let mut listed = parse_sessions(&text, true).expect("a list");
-        assert!(listed.iter().all(|session| session.name.is_some()));
-        forget_names(&mut listed);
-        assert!(listed.iter().all(|session| session.name.is_none()));
     }
 
     fn listed(pid: u32, started_at_ms: i64, folder: &str) -> ListedSession {
