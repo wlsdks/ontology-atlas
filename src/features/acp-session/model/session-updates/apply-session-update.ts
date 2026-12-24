@@ -4,10 +4,9 @@ import type { UsageReport } from '@/entities/agent-usage';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 
 import type { AcpPermissionRequest } from '../permissions/permission-request';
-import { applyCurrentMode, type AcpSessionChoices } from '../session-choices/acp-session-choices';
+import { applyCurrentMode, modeToldBy, type AcpSessionChoices } from '../session-choices/acp-session-choices';
 import { nextEventId, type AcpEvent } from '../conversation/acp-events';
 import { readReportedPlan, type ReportedPlan } from '../investigation/reported-plan';
-import { modeKeepsGate } from '../session-choices/mode-safety';
 import { readSlashCommands, type AcpSlashCommand } from '../session-choices/slash-commands';
 import type { ActiveTurn } from '../turns/acp-turn';
 import type { AllowedCalls } from '../turns/allowed-calls';
@@ -31,7 +30,9 @@ export interface SessionUpdateTargets {
   setReportedPlan: Dispatch<SetStateAction<ReportedPlan | null>>;
   setSlashCommands: Dispatch<SetStateAction<AcpSlashCommand[]>>;
   setChoices: (value: AcpSessionChoices | ((current: AcpSessionChoices) => AcpSessionChoices)) => void;
-  noteModeMoved: (modeId: string, reason: string) => void;
+  choicesRef: RefObject<AcpSessionChoices>;
+  /** The agent moved the conversation to this mode by itself. */
+  onModeMoved: (modeId: string) => void;
   push: (event: AcpEvent) => void;
   /** A chunk of streamed text, which is drawn together with those that follow it. */
   pushText: (event: AcpEvent) => void;
@@ -59,7 +60,8 @@ export function applySessionUpdate(
     setReportedPlan,
     setSlashCommands,
     setChoices,
-    noteModeMoved,
+    choicesRef,
+    onModeMoved,
     push,
     pushText,
     updateEvents,
@@ -114,12 +116,12 @@ export function applySessionUpdate(
     setSlashCommands(readSlashCommands(update));
     return;
   }
-  if (kind === 'current_mode_update') {
-    // The adapter moves the session on its own and announces it only here; a gate-removing mode raises the `gate-off` notice.
-    const modeId = typeof update.currentModeId === 'string' ? update.currentModeId.trim() : '';
-    if (!modeId) return;
+  if (kind === 'current_mode_update' || kind === 'config_option_update') {
+    // Options come again whenever one of them changes, so only another mode is a move.
+    const modeId = modeToldBy(update);
+    if (modeId === null || modeId === choicesRef.current.currentModeId) return;
     setChoices((previous) => applyCurrentMode(previous, modeId));
-    if (!modeKeepsGate(modeId)) noteModeMoved(modeId, `mode-clamped:${modeId}`);
+    onModeMoved(modeId);
     return;
   }
   const evidence = Boolean(activeTurnRef.current?.observer);

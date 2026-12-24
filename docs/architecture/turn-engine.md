@@ -313,6 +313,14 @@ Narrowing therefore also sends `session/set_mode` to a mode that asks, and the c
 narrowed on the program's side only when the program has answered; a refusal is told to the person.
 Which mode asks is the adapter's knowledge. A mode nobody has checked counts as one that may not ask.
 
+**After every `session/load` the mode is set again before a prompt goes out,** whatever the setting
+says: the mode the person last saw, or one that asks. The adapter's maintainers saw 0.119.2 bring back
+`bypassPermissions` for a conversation loaded in a new process (agentclientprotocol/claude-agent-acp
+PR 1922). Without an answer, or with one that names another mode, nothing is sent and the person is
+told. 0.120.0 no longer brings `bypassPermissions` back, but a later switch to Manual or Plan is still
+forgotten (issue 1842, open on 2026-12-24), so the rule stays after an upgrade. This is the
+maintainers' account; the recordings here loaded only conversations in `default`.
+
 ## 3. What moves out of the page, and what stays
 
 Line counts are non-test TypeScript at `7cfd84fb46`, under `src/features/acp-session/model/`.

@@ -19,6 +19,10 @@ const program = vi.hoisted(() => ({
   hear: null as ((line: string) => void) | null,
   exit: null as (() => void) | null,
   prompt: null as unknown,
+  /** What `session/new` and `session/load` say the conversation is in; null states no modes. */
+  openedIn: null as string | null,
+  /** How `session/set_mode` is answered; `another` takes the call and names the mode it stayed in. */
+  setMode: 'ok' as 'ok' | 'refused' | 'another' | 'silent',
 }));
 const undo = vi.hoisted(() => ({ ready: true, store: false, scans: [] as Array<{ scan: string; atWork: boolean }> }));
 
@@ -42,8 +46,18 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
       program.prompt = message.id;
       return;
     }
-    const opened = { sessionId: 'session-1' };
-    const result = message.method === 'session/new' ? opened : message.method === 'session/list' ? { sessions: [] } : {};
+    if (message.method === 'session/set_mode') {
+      if (program.setMode === 'silent') return;
+      const isRefused = program.setMode === 'refused';
+      const told = program.setMode === 'another' ? 'bypassPermissions' : String(message.params?.modeId);
+      queueMicrotask(() => {
+        if (!isRefused) program.hear?.(movedTo(told));
+        program.hear?.(JSON.stringify({ jsonrpc: '2.0', id: message.id, ...(isRefused ? { error: { code: -32603, message: 'no' } } : { result: null }) }));
+      });
+      return;
+    }
+    const isOpening = message.method === 'session/new' || message.method === 'session/load';
+    const result = isOpening ? openedAs(program.openedIn) : message.method === 'session/list' ? { sessions: [] } : {};
     queueMicrotask(() => program.hear?.(JSON.stringify({ jsonrpc: '2.0', id: message.id, result })));
   },
 }));
@@ -63,10 +77,25 @@ vi.mock('use-intl', () => ({ useLocale: () => 'en', useTranslations: () => (key:
 
 import { subscribeToUndoChanges } from '@/shared/lib/agent-undo';
 
+import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
+
 import { useAcpSession, type UseAcpSessionOptions } from './use-acp-session';
 
 const RECORDINGS = 'src-tauri/crates/turn-engine/tests/goldens/programs/claude-agent-acp-0.119.2';
 const ROOT = '/work/lamps';
+
+const recorded = (recording: string, line: number) =>
+  readFileSync(path.join(process.cwd(), RECORDINGS, `${recording}.trace`), 'utf8').split('\n')[line - 1]!.slice(2);
+
+/** The recorded answer to a load, its modes included, with another one as the current. */
+function openedAs(modeId: string | null) {
+  if (modeId === null) return { sessionId: 'session-1' };
+  const { result } = JSON.parse(recorded('loaded-after-the-kill', 8)) as { result: { modes: object } };
+  return { ...result, modes: { ...result.modes, currentModeId: modeId } };
+}
+
+/** The recorded word of a move: the program tells one only in its options. */
+const movedTo = (modeId: string) => recorded('mode-narrowed-in-the-turn', 2).replaceAll('"currentValue":"acceptEdits"', `"currentValue":"${modeId}"`);
 
 /** The lines `from` to `to` of a recording, by its line numbers; those Atlas sent there are left out. */
 async function told(recording: string, from: number, to = from) {
@@ -107,6 +136,8 @@ afterEach(async () => {
   program.hear = null;
   program.exit = null;
   program.prompt = null;
+  program.openedIn = null;
+  program.setMode = 'ok';
   undo.ready = true;
   undo.store = false;
   undo.scans = [];
@@ -289,5 +320,122 @@ describe('the program asks with no turn open', () => {
     await waitFor(() => expect(answersTo(1)).toEqual([expect.objectContaining({ result: { outcome: { outcome: 'selected', optionId: 'reject' } } })]));
     expect(chat.current.pending).toBeNull();
     expect(receipts).toEqual([]);
+  });
+});
+
+const methods = () => program.sent.flatMap(({ method, params }) => (method === 'session/set_mode' ? [`${method} ${String(params?.modeId)}`] : method ? [method] : []));
+const hear = (line: string) => act(async () => { program.hear?.(line); });
+
+describe('a conversation loaded again is in the mode the person last saw before a prompt goes out', () => {
+  it('sets a mode that asks when the program brings back one that never does', async () => {
+    const { chat, ask } = await opened({ rememberChoices: true });
+    program.openedIn = 'bypassPermissions';
+    program.sent = [];
+    await act(async () => { await chat.current.switchSession('session-1'); });
+    expect(chat.current.choices.currentModeId).toBe('default');
+    program.prompt = null;
+    await ask();
+    const said = methods();
+    expect(said.indexOf('session/set_mode default')).toBeGreaterThan(said.indexOf('session/load'));
+    expect(said.indexOf('session/set_mode default')).toBeLessThan(said.indexOf('session/prompt'));
+  });
+
+  it('sets the plan mode the person had chosen, which the program forgot', async () => {
+    program.openedIn = 'default';
+    const { chat } = await opened({ rememberChoices: true });
+    await act(async () => { await chat.current.chooseMode('plan'); });
+    program.sent = [];
+    await act(async () => { await chat.current.switchSession('session-1'); });
+    expect(methods()).toContain('session/set_mode plan');
+    expect(chat.current.choices.currentModeId).toBe('plan');
+  });
+
+  it.each(['refused', 'another'] as const)('sends no prompt and says why when the answer to that is %s', async (answer) => {
+    const { chat } = await opened({ rememberChoices: true });
+    program.openedIn = 'bypassPermissions';
+    program.setMode = answer;
+    await act(async () => { await chat.current.switchSession('session-1'); });
+    expect(chat.current.status).toBe('error');
+    expect(chat.current.error).toBe('gate-mode-failed:default');
+    await act(async () => { await chat.current.send('Go on.'); });
+    expect(methods()).not.toContain('session/prompt');
+  });
+
+  it('sends no prompt while the answer is still missing', async () => {
+    const { chat } = await opened({ rememberChoices: true });
+    program.openedIn = 'bypassPermissions';
+    program.setMode = 'silent';
+    act(() => { void chat.current.switchSession('session-1'); });
+    await waitFor(() => expect(methods()).toContain('session/set_mode default'));
+    await act(async () => { await chat.current.send('Go on.'); });
+    expect(chat.current.status).toBe('starting');
+    expect(methods()).not.toContain('session/prompt');
+  });
+});
+
+describe('Ask before every write holds against the program\'s own mode', () => {
+  it('moves the program in the middle of a turn, and holds only once the program answered', async () => {
+    program.openedIn = 'default';
+    const { chat, ask, notices } = await opened({ rememberChoices: true });
+    await ask();
+    await hear(movedTo('acceptEdits'));
+    expect(chat.current.choices.currentModeId).toBe('acceptEdits');
+    expect(notices()).toEqual(['mode-moved']);
+
+    program.setMode = 'silent';
+    await act(async () => { writeAskBeforeEveryWrite(true); });
+    expect(methods().at(-1)).toBe('session/set_mode default');
+    expect(chat.current.writesWithoutCard).toBe(true);
+
+    const call = program.sent.findLast((message) => message.method === 'session/set_mode');
+    await hear(movedTo('default'));
+    await hear(JSON.stringify({ jsonrpc: '2.0', id: call?.id, result: null }));
+    expect(chat.current.writesWithoutCard).toBe(false);
+    expect(notices()).toEqual(['mode-moved', 'mode-set-back']);
+  });
+
+  it('says so when the program refuses, and sends it nothing more until it asks', async () => {
+    program.openedIn = 'default';
+    const { chat, ask, notices } = await opened({ rememberChoices: true });
+    await ask();
+    await hear(movedTo('acceptEdits'));
+    program.setMode = 'refused';
+    await act(async () => { writeAskBeforeEveryWrite(true); });
+    expect(notices()).toEqual(['mode-moved', 'mode-not-set-back']);
+    expect(chat.current.writesWithoutCard).toBe(true);
+
+    await told('mode-narrowed-in-the-turn', 62);
+    await waitFor(() => expect(chat.current.status).toBe('ready'));
+    program.sent = [];
+    await act(async () => { await chat.current.send('Go on.'); });
+    expect(methods()).not.toContain('session/prompt');
+    expect(chat.current.error).toBe('gate-mode-failed:default');
+  });
+
+  it('sets the program back when it leaves the asking mode by itself, once and not in a circle', async () => {
+    writeAskBeforeEveryWrite(true);
+    program.openedIn = 'default';
+    const { ask, notices } = await opened({ rememberChoices: true });
+    await ask();
+    await hear(movedTo('acceptEdits'));
+    await waitFor(() => expect(notices()).toEqual(['mode-set-back']));
+    await hear(movedTo('acceptEdits'));
+    await waitFor(() => expect(notices()).toEqual(['mode-set-back', 'mode-not-set-back']));
+    expect(methods().filter((said) => said.startsWith('session/set_mode'))).toHaveLength(1);
+  });
+
+  it('starts a new conversation in an asking mode, and offers no mode nobody has checked', async () => {
+    writeAskBeforeEveryWrite(true);
+    program.openedIn = 'acceptEdits';
+    const { chat } = await opened({ rememberChoices: true });
+    expect(methods()).toContain('session/set_mode default');
+    expect(chat.current.choices.currentModeId).toBe('default');
+
+    await hear(movedTo('turbo'));
+    await waitFor(() => expect(chat.current.choices.currentModeId).toBe('default'));
+    expect(chat.current.choices.modes.map((mode) => mode.id)).toEqual(['default', 'plan']);
+    program.sent = [];
+    await act(async () => { await chat.current.chooseMode('turbo'); });
+    expect(methods()).toEqual([]);
   });
 });

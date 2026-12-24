@@ -1,4 +1,10 @@
-/** Separates known from unknown working modes: gate-removing modes and local permission profiles are hidden; other unknown modes are labelled. */
+/**
+ * What is known of each adapter's own modes, and the only place that says it. Gate-removing modes and
+ * local permission profiles are hidden; other unknown modes are labelled, and count as ones that may
+ * not ask.
+ */
+
+import { GATED_SESSION_MODE } from '../runtime-wiring/runtime-gate';
 
 export interface AcpModeChoice {
   id: string;
@@ -69,4 +75,18 @@ export function partitionModes<T extends AcpModeChoice>(
     if (!measured) unverified.push(mode.id);
   }
   return { offered, unverified, dropped };
+}
+
+/** The mode in which each adapter asks before every write, for Atlas to set. */
+const ASKING_MODE: Readonly<Record<string, string>> = { ...GATED_SESSION_MODE, 'claude-acp': 'default' };
+
+/** Null for an adapter whose modes were never measured. */
+export function askingModeOf(runtimeId: string): string | null {
+  return Object.hasOwn(ASKING_MODE, runtimeId) ? (ASKING_MODE[runtimeId] ?? null) : null;
+}
+
+/** Whether a mode is measured to ask before each write, or to write nothing. An unknown one is not. */
+export function modeSurelyAsks(mode: AcpModeChoice): boolean {
+  const { offered, unverified } = partitionModes([mode]);
+  return offered.length > 0 && unverified.length === 0;
 }

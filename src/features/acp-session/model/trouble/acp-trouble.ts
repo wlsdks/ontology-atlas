@@ -1,9 +1,12 @@
 /** Translates adapter output into one sentence plus a next step. Only known shapes are translated: a plausible mistranslation is worse than the searchable original, which stays folded away. */
 
-type AcpTroubleKind = 'limit' | 'auth' | 'install' | 'timeout' | 'launch' | 'network' | 'exited' | 'unknown';
+type AcpTroubleKind = 'mode' | 'limit' | 'auth' | 'install' | 'timeout' | 'launch' | 'network' | 'exited' | 'unknown';
 
 /** The error of a session whose process ended in the middle of an answer. */
 export const AGENT_EXITED = 'agent-exited';
+
+/** The error of an agent that did not take the mode Atlas needs; the mode follows. */
+export const MODE_FAILED = 'gate-mode-failed:';
 
 export interface AcpTrouble {
   kind: AcpTroubleKind;
@@ -32,6 +35,8 @@ export function readAcpTrouble(raw: string, diagnostics: readonly string[] = [])
   // authentication). Install precedes launch: for the same ENOENT their next steps differ.
   const kind: AcpTroubleKind = detail === AGENT_EXITED
     ? 'exited'
+    : detail.startsWith(MODE_FAILED)
+    ? 'mode'
     : LIMIT.test(detail)
     ? 'limit'
     : AUTH.test(detail)

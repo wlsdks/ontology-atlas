@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'use-intl';
 
 import {
@@ -13,9 +13,9 @@ import {
 } from '@/shared/lib/agent-chat/tauri-acp';
 import { acpSessionPid } from '@/shared/lib/agent-chat/acp-session-pid';
 
-import { isPermissionProfileMode, modeKeepsGate } from './session-choices/mode-safety';
+import { askingModeOf, isPermissionProfileMode, modeKeepsGate, modeSurelyAsks } from './session-choices/mode-safety';
 import type { InvestigationSendGuard } from './investigation/guard';
-import { rememberModel } from './session-choices/remembered-choices';
+import { rememberModel, rememberSeenMode } from './session-choices/remembered-choices';
 import type { ReportedPlan } from './investigation/reported-plan';
 import { readAdapterNotice } from './connection/adapter-notice';
 import { openSession } from './connection/open-session';
@@ -27,7 +27,7 @@ import { hasVaultMcpServer, VAULT_MCP_SERVER_NAME, vaultWriteConsentOn } from '.
 import { orderSessionsByRecency } from './session-recency';
 import { createAcpClient, type AcpClient, type AcpTransport } from './acp-client';
 import type { AcpPermissionRequest } from './permissions/permission-request';
-import type { AcpSessionChoices } from './session-choices/acp-session-choices';
+import { applyCurrentMode, askingChoices, isInAskingMode, type AcpSessionChoices } from './session-choices/acp-session-choices';
 import type { AcpSessionSummary } from './session-summaries';
 import { agentUsage } from '@/entities/agent-usage';
 import { readAskBeforeEveryWrite, useAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
@@ -402,6 +402,54 @@ export function useAcpSession({
     [keepDiagnostic, mcpServers, push],
   );
 
+  /** The set-back under way, and whether one was made since the person's last request. */
+  const settingBackRef = useRef<Promise<boolean> | null>(null);
+  const isSetBackRef = useRef(false);
+  /**
+   * Ask before every write is a promise about the agent's own mode too: Atlas judges only what it is
+   * asked. False when the agent did not say that it is in a mode that asks.
+   */
+  const holdAskingMode = useCallback((): true | Promise<boolean> => {
+    const client = clientRef.current;
+    const sessionId = sessionIdRef.current;
+    if (!client || !sessionId || !readAskBeforeEveryWrite() || isInAskingMode(choicesRef.current)) return true;
+    if (settingBackRef.current) return settingBackRef.current;
+    const asking = askingModeOf(runtimeId);
+    const left = choicesRef.current.currentModeId ?? '';
+    const setBack = async () => {
+      // An agent that leaves again at once would be answered for ever.
+      const isTaken = asking !== null && !isSetBackRef.current && await client.setMode(sessionId, asking);
+      if (clientRef.current !== client || sessionIdRef.current !== sessionId) return false;
+      if (isTaken) {
+        isSetBackRef.current = true;
+        setChoices((previous) => applyCurrentMode(previous, asking));
+      }
+      push({ kind: 'notice', id: nextEventId(), text: isTaken ? 'mode-set-back' : 'mode-not-set-back', mode: left });
+      if (!isTaken) keepDiagnostic(`gate-off:mode-not-set-back:${left}`);
+      return isTaken;
+    };
+    const pending = setBack().finally(() => {
+      if (settingBackRef.current === pending) settingBackRef.current = null;
+    });
+    settingBackRef.current = pending;
+    return pending;
+  }, [keepDiagnostic, push, runtimeId, setChoices]);
+
+  useEffect(() => {
+    if (askBeforeEveryWrite && statusRef.current !== 'starting') void holdAskingMode();
+  }, [askBeforeEveryWrite, holdAskingMode]);
+
+  const onModeMoved = useCallback((modeId: string) => {
+    // While a conversation opens or Atlas sets it back, the answer to that decides (`toldMode`).
+    if (statusRef.current === 'starting' || settingBackRef.current) return;
+    if (readAskBeforeEveryWrite() && !isInAskingMode(choicesRef.current)) {
+      void holdAskingMode();
+      return;
+    }
+    if (!modeKeepsGate(modeId)) noteModeMoved(modeId, `mode-clamped:${modeId}`);
+    else if (rememberChoices && sessionIdRef.current) rememberSeenMode(sessionIdRef.current, modeId);
+  }, [holdAskingMode, noteModeMoved, rememberChoices]);
+
   const applyUpdate = useCallback(
     (update: Record<string, unknown>, updateContext: { sessionId: string | null }) => applySessionUpdate(update, updateContext, {
       sessionIdRef,
@@ -420,7 +468,8 @@ export function useAcpSession({
       setReportedPlan,
       setSlashCommands,
       setChoices,
-      noteModeMoved,
+      choicesRef,
+      onModeMoved,
       push: (event: AcpEvent) => {
         if (event.kind === 'tool') noteTurnUndoTool(updateContext.sessionId, event);
         push(event);
@@ -431,7 +480,7 @@ export function useAcpSession({
       setApprovedOntologyWriteTracked,
       reportUsage: (usage) => agentUsage.record({ runtimeId, name: runtimeLabel ?? null }, usage),
     }),
-    [emitWorkReceipt, noteModeMoved, noteTurnUpdate, push, pushText, runtimeId, runtimeLabel, setApprovedOntologyWriteTracked, setChoices, updateEvents],
+    [emitWorkReceipt, noteTurnUpdate, onModeMoved, push, pushText, runtimeId, runtimeLabel, setApprovedOntologyWriteTracked, setChoices, updateEvents],
   );
 
   const askUser = useCallback((request: AcpPermissionRequest, withdrawn: AbortSignal) => askPermission(request, {
@@ -622,6 +671,7 @@ export function useAcpSession({
         hasVaultMcp,
         locale,
         rememberChoices,
+        asksEveryWrite: readAskBeforeEveryWrite,
         isStale: stale,
         resumeIdRef,
         resumeLatestRef,
@@ -791,6 +841,8 @@ export function useAcpSession({
 
   const chooseMode = useCallback(async (modeId: string) => {
     if (!modeKeepsGate(modeId)) return;
+    const chosen = choicesRef.current.modes.find((mode) => mode.id === modeId) ?? { id: modeId };
+    if (readAskBeforeEveryWrite() && !modeSurelyAsks(chosen)) return;
     const client = clientRef.current;
     const sessionId = sessionIdRef.current;
     if (!client || !sessionId) return;
@@ -798,9 +850,10 @@ export function useAcpSession({
     try {
       if (await client.setMode(sessionId, modeId) && clientRef.current === client && sessionIdRef.current === sessionId) {
         setChoices((previous) => ({ ...previous, currentModeId: modeId }));
+        if (rememberChoices) rememberSeenMode(sessionId, modeId);
       }
     } finally { changingModeRef.current -= 1; }
-  }, [setChoices]);
+  }, [rememberChoices, setChoices]);
 
   /** The agent often says the failure in its own words too; the error says it once, also after a retry clears it. */
   const failTurn = useCallback((message: string) => {
@@ -809,7 +862,11 @@ export function useAcpSession({
   }, [updateEvents]);
 
   const sendInternal = useCallback(
-    (text: string, guard?: InvestigationSendGuard, shown?: string, author?: RequestAuthor): Promise<boolean> => sendTurn(text, guard, {
+    (text: string, guard?: InvestigationSendGuard, shown?: string, author?: RequestAuthor): Promise<boolean> => {
+      // The conversation may be open and its mode not yet settled.
+      if (statusRef.current === 'starting') return Promise.resolve(false);
+      isSetBackRef.current = false;
+      return sendTurn(text, guard, {
       runtimeId,
       vaultRoot,
       onTurnStarted,
@@ -839,10 +896,12 @@ export function useAcpSession({
       push,
       markEndedEarly,
       finishTurn,
+      holdAskingMode,
       setStatusTracked,
       setApprovedOntologyWriteTracked,
-    }, shown, author),
-    [captureTaskBaseline, failTurn, finishTurn, gateOffRef, keepDiagnostic, markEndedEarly, noteTurnUpdate, onTurnStarted, push, runtimeId, setApprovedOntologyWriteTracked, setStatusTracked, undoableTurns, vaultRoot],
+      }, shown, author);
+    },
+    [captureTaskBaseline, failTurn, finishTurn, gateOffRef, holdAskingMode, keepDiagnostic, markEndedEarly, noteTurnUpdate, onTurnStarted, push, runtimeId, setApprovedOntologyWriteTracked, setStatusTracked, undoableTurns, vaultRoot],
   );
   /** `shown`: the one line the transcript shows for a request the app wrote in full; whether it went. */
   const send = useCallback(
@@ -940,6 +999,8 @@ export function useAcpSession({
     };
   }, [stop, setStatusTracked]);
 
+  const shownChoices = useMemo(() => (askBeforeEveryWrite ? askingChoices(choices) : choices), [askBeforeEveryWrite, choices]);
+
   return {
     status,
     /** No agent runs and none starts until `reopen`; to the person the conversation is as ready as before. */
@@ -961,10 +1022,11 @@ export function useAcpSession({
     approvedOntologyWrite,
     sessions,
     sessionsUnreadable,
-    choices,
+    choices: shownChoices,
     reportedPlan,
     // The rule, not this turn's state: a turn without undo asks anyway and says so in its own line.
-    writesWithoutCard: rememberChoices && !askBeforeEveryWrite,
+    // Asking holds only once the agent is in a mode that asks too.
+    writesWithoutCard: rememberChoices && !(askBeforeEveryWrite && isInAskingMode(choices)),
     chooseModel,
     chooseMode,
     start,
