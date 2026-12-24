@@ -36,25 +36,27 @@ export function sourceRuleInputs(root) {
   return [...['Cargo.toml', 'Cargo.lock'].map((file) => path.join(root, 'src-tauri', file)), ...own.map((entry) => path.join(entry.parentPath, entry.name))];
 }
 
-/** The compiler's list of what one build read, its paths from the workspace's folder: for `unnamedReads`. */
-function readsOf(list, root) {
-  const [head, ...rest] = list.split('\n')[0].split(/(?<!\\) /);
-  return `${head} ${rest.filter(Boolean).map((file) => path.resolve(root, 'src-tauri', file.replaceAll('\\ ', ' ')).replaceAll(' ', '\\ ')).join(' ')}\n`;
+/** The compiler's lists of what a program and the library in it read, its paths from the workspace's folder: for `unnamedReads`. */
+function readsOf(lists, root) {
+  const [[head], files] = [lists[0].split(/(?<!\\) /, 1), lists.flatMap((list) => list.split('\n')[0].split(/(?<!\\) /).slice(1))];
+  return `${head} ${[...new Set(files.filter(Boolean))].map((file) => path.resolve(root, 'src-tauri', file.replaceAll('\\ ', ' ')).replaceAll(' ', '\\ ')).join(' ')}\n`;
 }
 
 /**
  * Places each program Cargo's messages name, with the list of what it was built from. Throws when a
- * test has none, or when the crate asked for `CARGO_MANIFEST_DIR` while compiling: the rules would then
+ * test has none, or when the crate asked where it stands while compiling: the rules would then
  * be held to the tree of that build, not to the checkout they run in.
  */
 export function placeSourceRules(root, messages) {
   const made = messages.split('\n').filter((line) => line.startsWith('{')).map((line) => JSON.parse(line))
     .filter(({ reason, package_id: id }) => reason === 'compiler-artifact' && /[/#]source-rules[#@]/.test(id));
   const listOf = (file) => readFileSync(file.replace(/(?:\.exe|\.rlib)?$/, '.d'), 'utf8');
+  const libraries = [];
   for (const { target, executable, filenames } of made) {
     const library = filenames.find((file) => file.endsWith('.rlib'));
     const file = executable ?? path.join(path.dirname(library), path.basename(library).replace(/^lib/, ''));
-    if (/^# env-dep:CARGO_MANIFEST_DIR\b/m.test(listOf(file))) {
+    if (!executable) libraries.push(listOf(file));
+    if (/^# env-dep:CARGO_(?:MANIFEST_|TARGET_TMPDIR|WORKSPACE_DIR)/m.test(listOf(file))) {
       throw new Error(`${target.name} of ${SOURCE_RULES} keeps the folder it was compiled in: read the checkout through source_rules::checkout()`);
     }
   }
@@ -67,7 +69,7 @@ export function placeSourceRules(root, messages) {
     const placed = sourceRulePrograms(root)[at];
     copyFileSync(built, placed);
     chmodSync(placed, 0o755);
-    writeFileSync(`${placed.replace(/\.exe$/, '')}.d`, readsOf(listOf(built), root));
+    writeFileSync(`${placed.replace(/\.exe$/, '')}.d`, readsOf([listOf(built), ...libraries], root));
   }
 }
 

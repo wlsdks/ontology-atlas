@@ -72,10 +72,20 @@ test('every test is placed with what it read, named from the repository', () => 
   assert.deepEqual(unnamedReads(root, { dependencyList: readFileSync(`${b}.d`, 'utf8'), files: sourceRuleInputs(root) }), ['src-tauri/crates/other/src/lib.rs']);
 });
 
+test('what the library reads while it is compiled counts for every test', () => {
+  const reads = ['crates/source-rules/src/lib.rs', 'app-files.toml'];
+  placeSourceRules(root, [built('source_rules', { library: true, reads }), built('a'), built('b')].join('\n'));
+  for (const program of sourceRulePrograms(root)) {
+    assert.deepEqual(unnamedReads(root, { dependencyList: readFileSync(`${program}.d`, 'utf8'), files: sourceRuleInputs(root) }), ['src-tauri/app-files.toml']);
+  }
+});
+
 test('a test without a program, or one that knows the folder it was compiled in, is refused', () => {
   assert.throws(() => placeSourceRules(root, built('a')), /no program for the test b/);
   const asked = '# env-dep:CARGO_MANIFEST_DIR=/elsewhere\n';
-  assert.throws(() => placeSourceRules(root, [built('a', { asked }), built('b')].join('\n')), /a of source-rules keeps the folder/);
+  for (const each of [asked, '# env-dep:CARGO_MANIFEST_PATH=/elsewhere/Cargo.toml\n', '# env-dep:CARGO_TARGET_TMPDIR=/elsewhere/tmp\n']) {
+    assert.throws(() => placeSourceRules(root, [built('a', { asked: each }), built('b')].join('\n')), /a of source-rules keeps the folder/, each);
+  }
   assert.throws(() => placeSourceRules(root, [built('source_rules', { library: true, asked }), built('a'), built('b')].join('\n')), /source_rules of source-rules keeps the folder/);
 });
 
