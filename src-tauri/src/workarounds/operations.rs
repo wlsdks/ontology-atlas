@@ -11,4 +11,5 @@ pub(super) use fix_worktree_delete::{
 act_door::operations! {
     pub(crate) register for Fixes;
     act fix_worktree_delete::FixWorktreeDelete;
+    fetch fix_task_again::FixTaskAgain;
 }

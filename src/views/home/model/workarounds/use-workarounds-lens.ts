@@ -107,7 +107,7 @@ export function useWorkaroundsLens({
   const offered = vaultRoot !== null && count.failed === null;
   const open = routeLens === 'workarounds' && vaultRoot !== null;
   const { fixes, reload: reloadFixes } = useWorkaroundFixes(vaultRoot, open || report !== null);
-  const fixLoop = useWorkaroundsFixLoop({ agent: agentLabel, fixes, onFixesChanged: reloadFixes, onWorktreeGone: recount });
+  const fixLoop = useWorkaroundsFixLoop({ vaultRoot, agent: agentLabel, fixes, onFixesChanged: reloadFixes, onWorktreeGone: recount });
   const view = useMapView();
   const [selectedPlaceId, setSelectedPlaceId] = useState<PlaceId | null>(null);
   const [shownWeek, setShownWeek] = useState<WorkaroundWeek | null>(null);

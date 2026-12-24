@@ -35,7 +35,7 @@ it('says what came back once Put back ran, not that it cleaned up', async () => 
   }));
   render(
     <IntlProvider locale="en" messages={enMessages} timeZone="UTC">
-      <CleanupButton root={REPOSITORY} baseBranch="main" merged={2} />
+      <CleanupButton root={REPOSITORY} baseBranch="main" />
     </IntlProvider>,
   );
   const button = screen.getByTestId('work-status-cleanup');

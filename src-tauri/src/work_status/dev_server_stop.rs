@@ -5,6 +5,7 @@
 mod tests;
 
 use std::collections::{BTreeSet, HashSet};
+use std::path::PathBuf;
 
 use act_door::{Became, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{Budget, ByteSize, Halt};
@@ -35,6 +36,7 @@ pub(crate) struct Server {
 /// The server, and who else of its session listened on one of its ports, by their pids.
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) struct Found {
+    root: PathBuf,
     server: StopTarget,
     beside: Vec<ProcessKey>,
 }
@@ -63,7 +65,7 @@ impl Running {
             return Err(ServerStopFailure::Gone);
         }
         target_now(computer, &listing, pid, &worktrees, &acp_pids)
-            .and_then(|server| found(computer, &listing, server, &acp_pids))
+            .and_then(|server| found(computer, &listing, root, server, &acp_pids))
             .ok_or(ServerStopFailure::Changed)
     }
 }
@@ -98,10 +100,12 @@ impl Performs<ServerStop> for Running {
         })
     }
 
-    fn recorded(_: &Server, Found { server, .. }: &Found) -> Record {
+    fn recorded(_: &Server, Found { root, server, .. }: &Found) -> Record {
         let ports = server.ports.iter().take(PORTS_RECORDED);
         ports.fold(
-            Record::default().name("program", &server.name),
+            Record::default()
+                .in_repository(root)
+                .name("program", &server.name),
             |record, port| record.number("port", u64::from(*port)),
         )
     }
@@ -143,6 +147,7 @@ impl Performs<ServerStop> for Running {
 fn found(
     computer: &dyn Computer,
     listing: &Listing,
+    root: PathBuf,
     server: StopTarget,
     acp_pids: &[u32],
 ) -> Option<Found> {
@@ -159,7 +164,11 @@ fn found(
     let keys = beside.iter().filter_map(|process| key_in(listing, process));
     let mut beside: Vec<ProcessKey> = keys.collect();
     beside.sort_by_key(|key| key.pid());
-    Some(Found { server, beside })
+    Some(Found {
+        root,
+        server,
+        beside,
+    })
 }
 
 /// By the last look the system answered; `None` when it refused every one.
@@ -243,7 +252,7 @@ fn after_its_end(
 /// The ports the server held on which a process of its session listens that did not when the
 /// server was found. O(processes × ancestor chain).
 fn held_by_a_new_one(computer: &dyn Computer, found: &Found, acp_pids: &[u32]) -> Vec<u16> {
-    let Found { server, beside } = found;
+    let Found { server, beside, .. } = found;
     let Ok(listing) = look(computer) else {
         return vec![];
     };

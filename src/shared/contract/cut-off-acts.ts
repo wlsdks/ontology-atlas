@@ -8,7 +8,10 @@ export interface CutOffActsOperations {
 
 export type ActLineId = string;
 
-export type ActsCutOffInput = Record<symbol, never>;
+/**
+ * The folders of the open project, in any part of their repositories.
+ */
+export type ActsCutOffInput = { openFolder?: ProjectFolder | null, codeFolder?: ProjectFolder | null, };
 
 /**
  * How many.
@@ -30,9 +33,18 @@ act: string, atMs: Millis,
 /**
  * The short name of what it was to change, or its port as `:5173`, where its line holds one.
  */
-on: string | null, isOfANewerAtlas: boolean, };
+on: string | null, isOfANewerAtlas: boolean,
+/**
+ * Null where its line does not say in which repository it was, or that folder cannot be asked.
+ */
+inOpenFolder: boolean | null, inCodeFolder: boolean | null, };
 
 /**
  * A duration or an age in milliseconds; its field ends in `Ms`.
  */
 export type Millis = number;
+
+/**
+ * A folder is asked for its grant only as the read runs, off the thread that decodes this.
+ */
+export type ProjectFolder = string;

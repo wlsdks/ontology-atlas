@@ -3,7 +3,7 @@ import { useLocale } from 'use-intl';
 
 import { useHarnessImprove } from '@/entities/harness-improve';
 import { useLocalVaultState } from '@/entities/vault-session';
-import { cutOffActs, type CutOffActs } from '@/shared/lib/acts/tauri-cut-off-acts';
+import { cutOffActs, isSameProject, type CutOffActs, type CutOffProject } from '@/shared/lib/acts/tauri-cut-off-acts';
 import { chatWaits, type ChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { useBoundCodeFolder } from '@/features/harness-report';
 import { statementKey, useDraftedQuestions } from '@/features/question-answer';
@@ -113,6 +113,17 @@ export function useForYouRootPath(): string | null {
 export function useAskRows(rootPath: string | null): readonly ForYouAskRow[] {
   const waits = useSyncExternalStore(chatWaits.subscribe, chatWaits.read, chatWaits.readServer);
   return useMemo(() => askRowsOf(waits, rootPath), [waits, rootPath]);
+}
+
+/** The same, each told against the open folder and the code folder Monitor shows for it. */
+function useCutOffActsOf(openFolder: string | null, { root, goneProject, settled }: ReturnType<typeof useBoundCodeFolder>): CutOffActs {
+  const acts = useCutOffActs();
+  const codeFolder = root ?? (goneProject === null ? openFolder : null);
+  const project = useMemo<CutOffProject>(() => ({ openFolder, codeFolder }), [openFolder, codeFolder]);
+  useEffect(() => {
+    if (settled) cutOffActs.lookFrom(project);
+  }, [project, settled]);
+  return acts.status === 'ready' && !isSameProject(acts.project, project) ? { status: 'pending' } : acts;
 }
 
 export const useCutOffActs = (): CutOffActs => useSyncExternalStore(cutOffActs.subscribe, cutOffActs.read, cutOffActs.read);
@@ -293,8 +304,7 @@ export function useSessionRows(rootPath: string | null): { read: SourceRead<ForY
  * Improve's proposals for the folder's repository, read again on every Improve change and on
  * every folder read, so a read that failed recovers with the next one.
  */
-export function useHarnessRows(folderStamp: unknown): { read: SourceRead<HarnessImproveProposal>; ledger: ForYouLedger | null; actions: ForYouHarnessActions } {
-  const { root, unread, settled } = useBoundCodeFolder();
+export function useHarnessRows(folderStamp: unknown, { root, unread, settled }: ReturnType<typeof useBoundCodeFolder>): { read: SourceRead<HarnessImproveProposal>; ledger: ForYouLedger | null; actions: ForYouHarnessActions } {
   const { load, actions } = useHarnessImprove(root);
   const { reload, dismiss, restore, keep, undo } = actions;
   const readStamp = useRef(folderStamp);
@@ -346,8 +356,9 @@ export function useForYouSources(refreshKey: number = 0, inHand: InHand | null =
   const asks = useMemo(() => withCommandReads(waiting, whole), [waiting, whole]);
   const vault = useVaultRows(rootPath, manifest, refreshKey, answers, inHand?.rootPath === rootPath ? inHand.question : null);
   const sessions = useSessionRows(rootPath);
-  const harness = useHarnessRows(manifest);
-  const cutOff = useCutOffActs();
+  const code = useBoundCodeFolder();
+  const harness = useHarnessRows(manifest, code);
+  const cutOff = useCutOffActsOf(rootPath, code);
   const documents = manifest?.contents?.conceptCount ?? null;
   const toReview = useReviewLeft(asks.length === 0 && isEmpty(vault) && isEmpty(sessions.read) && isEmpty(harness.read));
   const reads = useMemo<ForYouSourceReads>(

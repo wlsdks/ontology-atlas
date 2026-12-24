@@ -72,10 +72,6 @@ fn finding_line(finding: &WorkaroundFinding) -> String {
 }
 
 /// The fixing conversation's first message.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the fix start sends it once it is built")
-)]
 pub(crate) fn fix(brief: &FixBrief<'_>) -> String {
     let FixBrief {
         place,
@@ -122,6 +118,16 @@ pub(crate) fn fix(brief: &FixBrief<'_>) -> String {
          fetch or use `gh`: bringing the fix into the main branch is the person's choice.\n"
     );
     text
+}
+
+/// The first message of a conversation that goes on with the fix of an earlier one; what Atlas said
+/// of that fix comes after it.
+pub(crate) fn fix_again(brief: &FixBrief<'_>) -> String {
+    format!(
+        "{}\nAn earlier conversation worked on this, and what it changed is in this worktree. Atlas \
+         has judged it, and it does not count yet:\n",
+        fix(brief)
+    )
 }
 
 /// The checking conversation's first message.

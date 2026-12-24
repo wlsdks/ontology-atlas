@@ -1,6 +1,9 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { CleanupItem, CleanupKept, CleanupLeft, CleanupPlan, CleanupRestored, KeptReason } from '@/shared/contract/work-status';
 import { offer, press, type Became, type Offer, type Step } from '@/shared/lib/atlas-client/act';
+import { cutOffActs, type CutOffAct } from '@/shared/lib/acts/tauri-cut-off-acts';
+import { call } from '@/shared/lib/atlas-client/call';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { definePreference } from '@/shared/lib/preferences/preference-storage/define-preference';
 import '@/shared/lib/work-status/tauri-cleanup';
 
@@ -40,7 +43,7 @@ export interface CleanupState {
 
 export const IDLE_CLEANUP: CleanupState = { phase: 'idle', open: false, root: '', plan: null, rows: [], free: null, putBack: 'none', failure: null };
 
-/** Seen once the person pressed Remove on the plan: later presses remove at once. Never a name or path. */
+/** Seen once the person pressed Remove on the plan: later presses remove at once, but after one that was cut off. Never a name or path. */
 export const cleanupPlanSeen = definePreference<'unseen' | 'seen'>({
   key: 'atlas.workStatus.cleanupPlanSeen',
   values: ['unseen', 'seen'],
@@ -180,6 +183,8 @@ export function keptGroups(kept: readonly CleanupKept[]): KeptGroup[] {
 let state: CleanupState = IDLE_CLEANUP;
 /** The offer behind the state's plan, which Put back names too. */
 let held: Offer<Removal> | null = null;
+/** The removals cut off before, which the open question answers for. */
+let asksOf: readonly CutOffAct[] = [];
 const listeners = new Set<() => void>();
 
 function set(next: CleanupState) {
@@ -197,6 +202,31 @@ export function useCleanup(): CleanupState {
   return useSyncExternalStore(subscribe, () => state, () => IDLE_CLEANUP);
 }
 
+const REMOVALS: Partial<Record<Removal, true>> = { work_status_cleanup: true };
+
+/** The removals that Atlas closed on, of this repository or of one their line does not say. */
+async function cutOffRemovals(repositoryPath: string): Promise<CutOffAct[] | 'unread'> {
+  const answer = await call('acts_cut_off', { codeFolder: repositoryPath });
+  if (answer.kind === 'failed') return 'unread';
+  return answer.value.filter(({ act, isOfANewerAtlas, inCodeFolder }) => Object.hasOwn(REMOVALS, act) && !isOfANewerAtlas && inCodeFolder !== false);
+}
+
+/** Whether a removal of this repository was cut off, or may have been, so that a branch may stand without its folder. */
+export function useCutOffRemoval(repositoryPath: string, enabled: boolean): boolean {
+  const [cutOffIn, setCutOffIn] = useState<string | null>(null);
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let isCurrent = true;
+    void cutOffRemovals(repositoryPath).then((found) => {
+      if (isCurrent && found.length > 0) setCutOffIn(repositoryPath);
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [repositoryPath, enabled]);
+  return cutOffIn === repositoryPath;
+}
+
 async function startRun(offered: Offer<Removal>): Promise<void> {
   cleanupPlanSeen.write('seen');
   set({ ...state, phase: 'removing', open: true, plan: offered.shown, rows: rowsOf(offered.shown) });
@@ -207,7 +237,8 @@ async function startRun(offered: Offer<Removal>): Promise<void> {
 
 /**
  * The header's press. A run in progress reopens its dialog, and so does a result nobody closed;
- * otherwise Rust fetches and plans, and the plan shows first only on this Mac's first press.
+ * otherwise Rust fetches and plans, and the plan shows first on this Mac's first press and after a
+ * removal that was cut off, when nobody knows what still stands.
  */
 export async function pressCleanup(repositoryPath: string): Promise<void> {
   if (isCleanupBusy(state) || (state.phase === 'done' && state.root === repositoryPath)) {
@@ -215,8 +246,9 @@ export async function pressCleanup(repositoryPath: string): Promise<void> {
     return;
   }
   held = null;
+  asksOf = [];
   set({ ...IDLE_CLEANUP, phase: 'fetching', open: true, root: repositoryPath });
-  const answer = await offerRemoval(repositoryPath);
+  const [answer, cutOff] = await Promise.all([offerRemoval(repositoryPath), cutOffRemovals(repositoryPath)]);
   if (answer.kind === 'failed') {
     set({ ...state, phase: 'failed', failure: answer.failure.code });
     return;
@@ -225,7 +257,8 @@ export async function pressCleanup(repositoryPath: string): Promise<void> {
   const plan = answer.value.shown;
   if (plan.remove.length === 0) {
     set({ ...state, phase: 'nothing', plan, rows: [] });
-  } else if (cleanupPlanSeen.read() === 'unseen') {
+  } else if (cleanupPlanSeen.read() === 'unseen' || cutOff.length > 0) {
+    asksOf = cutOff === 'unread' ? [] : cutOff;
     set({ ...state, phase: 'confirm', plan, rows: rowsOf(plan) });
   } else {
     await startRun(answer.value);
@@ -233,7 +266,12 @@ export async function pressCleanup(repositoryPath: string): Promise<void> {
 }
 
 export function confirmCleanup() {
-  if (state.phase === 'confirm' && held) void startRun(held);
+  if (state.phase !== 'confirm' || !held) return;
+  // The question named what was left of them.
+  for (const row of asksOf.filter(({ inCodeFolder }) => inCodeFolder === true)) {
+    cutOffActs.dismiss(row).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
+  }
+  void startRun(held);
 }
 
 export function hideCleanup() {

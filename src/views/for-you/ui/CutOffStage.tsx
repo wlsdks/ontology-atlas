@@ -4,7 +4,7 @@ import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
 
 import { waitAge, type ForYouCutOffRow, type ForYouRow } from '../model/for-you-row';
-import { cutOffAddress } from '../model/for-you-row-address';
+import { cutOffWhere } from '../model/for-you-row-address';
 import { cutOffWords } from './cut-off-text';
 import { FactRows, KEYED, KeyMark, QUIET_BUTTON, StageAct, StageCard, StageHead, type Fact } from './stage-parts';
 
@@ -15,7 +15,8 @@ export function CutOffStage({ row, nowMs, onOpen, onDismiss }: { row: ForYouCutO
   const format = useFormatter();
   const { atMs, on, act } = row.cutOff;
   const { title, look, isOwn } = cutOffWords(t, row.cutOff);
-  const door = cutOffAddress(row);
+  const { screen, place } = cutOffWhere(row.cutOff);
+  const door = place === 'here' ? screen : null;
   const facts: Fact[] = [
     ...(on ? [{ id: 'about', label: t('cutOff.about'), value: on, mono: true }] : []),
     ...(atMs > 0 ? [{ id: 'when', label: t('cutOff.when'), value: format.dateTime(new Date(atMs), { dateStyle: 'medium', timeStyle: 'short' }) }] : []),
@@ -35,7 +36,7 @@ export function CutOffStage({ row, nowMs, onOpen, onDismiss }: { row: ForYouCutO
             <StageAct
               action={
                 <Button variant="primary" size="sm" className={KEYED} data-testid="for-you-action" onClick={() => onOpen(row)}>
-                  {t(door.search ? 'action.map' : 'action.workshop')}
+                  {t(`action.${door.button}`)}
                   <KeyMark>↵</KeyMark>
                 </Button>
               }

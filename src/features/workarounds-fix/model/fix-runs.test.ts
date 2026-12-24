@@ -8,12 +8,14 @@ const bridge = {
   startWorkaroundFix: vi.fn(),
   prepareWorkaroundFixCheck: vi.fn(),
   judgeWorkaroundFix: vi.fn(),
+  workaroundFixTaskAgain: vi.fn(),
 };
 
 const deletions = { deleteIfEmpty: vi.fn(async () => {}), dismiss: vi.fn() };
 
 const FIX = 'atlas/fix-focusLater-cart';
 const LINE = 'ATLAS-CHECK-RESULT {"check":"pnpm vitest run a.test.ts","old":"fail","new":"pass"}';
+const LISTED = { placeId: 'concept:cart', shape: 'focusLater', agent: 'Agent', worktree: '/w/fix', vaultRoot: '/vault' } as const;
 const FIXED: FixVerdict = { kind: 'fixed', before: 21, after: 9, removed: [], check: 'pnpm vitest run a.test.ts' };
 
 function started() {
@@ -78,6 +80,8 @@ describe('a fix run', () => {
     await settle();
     expect(run().verdict).toEqual({ kind: 'notRun', reason: 'busy' });
 
+    store.checkAgain(FIX);
+    await settle();
     bridge.judgeWorkaroundFix.mockRejectedValueOnce('act-busy');
     store.turnEnded(FIX, 'checking', { ended: 'answered', agentText: LINE });
     await settle();
@@ -169,19 +173,101 @@ describe('a fix run', () => {
 
   it('checks a fix Git listed again, and forgets one whose worktree went', async () => {
     const { store, run } = started();
-    store.checkAgain(FIX, { placeId: 'concept:cart', shape: 'focusLater', agent: 'Agent' });
+    store.checkAgain(FIX, LISTED);
     await settle();
     expect(run()).toMatchObject({ phase: 'checking', branch: FIX });
     store.forget(FIX);
     expect(store.read()).toEqual({ runs: [], shown: null });
   });
 
-  it('stops both conversations through the dock’s Stop', async () => {
-    const { store } = started();
-    await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
-    const stop = vi.fn();
-    store.stopChanged(FIX, 'fixing', stop);
-    store.stop(FIX);
-    expect(stop).toHaveBeenCalledOnce();
+  describe('sent back, a fix Git listed whose conversation is gone', () => {
+    it('is told the whole task before the sentence, in its worktree', async () => {
+      const { store, run } = started();
+      bridge.workaroundFixTaskAgain.mockResolvedValue({ kind: 'ok', value: 'Fix the cause.' });
+      store.sendBack(FIX, 'Keep the API.', LISTED);
+      await settle();
+      expect(bridge.workaroundFixTaskAgain).toHaveBeenCalledWith('/vault', FIX);
+      expect(run()).toMatchObject({ phase: 'working', branch: FIX, conversations: { fixing: { cwd: '/w/fix', request: { text: 'Fix the cause.\nKeep the API.' } } } });
+      expect(store.read().shown).toEqual({ fixId: FIX, stage: 'fixing' });
+    });
+
+    it('sends nothing when Atlas cannot write the task, says so, and keeps its verdict', async () => {
+      const { store, run } = started();
+      store.checkAgain(FIX, LISTED);
+      await settle();
+      store.turnEnded(FIX, 'checking', { ended: 'answered', agentText: LINE });
+      await settle();
+      bridge.workaroundFixTaskAgain.mockResolvedValue({ kind: 'ok', value: null });
+      store.sendBack(FIX, 'Keep the API.', LISTED);
+      await settle();
+      expect(run()).toMatchObject({ phase: 'result', verdict: FIXED, isTaskLost: true });
+      expect(run().conversations.fixing).toBeUndefined();
+    });
+
+    it('sends nothing once Stop was pressed while Atlas wrote the task', async () => {
+      const { store, run } = started();
+      bridge.workaroundFixTaskAgain.mockResolvedValue({ kind: 'ok', value: 'Fix the cause.' });
+      store.sendBack(FIX, 'Keep the API.', LISTED);
+      store.stop(FIX);
+      await settle();
+      expect(run().phase).toBe('stopped');
+      expect(run().conversations.fixing).toBeUndefined();
+    });
+  });
+
+  describe('Stop', () => {
+    async function working() {
+      const all = started();
+      await all.store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
+      const stop = vi.fn();
+      return { ...all, stop, nonce: all.run().conversations.fixing!.request!.nonce };
+    }
+
+    it('ends the running turn, and nothing else', async () => {
+      const { store, run, stop } = await working();
+      store.stopChanged(FIX, 'fixing', stop);
+      store.stop(FIX);
+      expect(stop).toHaveBeenCalledOnce();
+      expect(run().phase).toBe('working');
+    });
+
+    it('takes back a brief that no turn has taken', async () => {
+      const { store, run } = await working();
+      store.stop(FIX);
+      expect(run()).toMatchObject({ phase: 'stopped', conversations: { fixing: { request: null } } });
+    });
+
+    it.each([
+      ['the panel tells its turn', false],
+      ['the panel tells its request', true],
+    ])('ends a turn that was already on its way when first %s', async (_what, isRequestFirst) => {
+      const { store, stop, nonce } = await working();
+      store.stop(FIX);
+      const sent = () => store.requestSent(FIX, 'fixing', nonce);
+      if (isRequestFirst) sent();
+      store.stopChanged(FIX, 'fixing', stop);
+      if (!isRequestFirst) sent();
+      expect(stop).toHaveBeenCalledOnce();
+    });
+
+    it('ends a fix whose turn is over, and leaves a later one of the person alone', async () => {
+      const { store, run, stop, nonce } = await working();
+      store.requestSent(FIX, 'fixing', nonce);
+      store.stopChanged(FIX, 'fixing', vi.fn());
+      store.stopChanged(FIX, 'fixing', null);
+      store.stop(FIX);
+      expect(run().phase).toBe('stopped');
+      store.stopChanged(FIX, 'fixing', stop);
+      expect(stop).not.toHaveBeenCalled();
+    });
+
+    it('ends a check that is being readied, whose late answer starts nothing', async () => {
+      const { store, run } = await working();
+      store.turnEnded(FIX, 'fixing', { ended: 'answered', agentText: '' });
+      store.stop(FIX);
+      await settle();
+      expect(run()).toMatchObject({ phase: 'result', verdict: { kind: 'notRun', reason: 'noReport' } });
+      expect(run().conversations.checking).toBeUndefined();
+    });
   });
 });

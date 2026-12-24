@@ -351,7 +351,7 @@ every such list after the signal, the row says that Atlas asked the server to st
 not check whether it did, until a sample that began later lists the server or 60 seconds
 pass. When only the later ones were refused, the last one answered counts. Hiding the page
 closes the question. Each stop is a line in `<app data>/acts.log`, written before the signal:
-time, program, up to eight ports and the result, no path. The `server-stop.log` of an older
+time, program, up to eight ports, the repository's mark and the result, no path. The `server-stop.log` of an older
 Atlas stays on disk unread. Why:
 [the decision](../records/decisions/2026-12-22-ports-and-programs-outside-sessions-e161d909-8221-4ae8-8873-0b795a8863bf.md).
 
@@ -361,8 +361,8 @@ Unfinished (files not committed, or commits not merged), No changes, and Merged.
 A line gives the branch, its sessions, the files not committed as a count and a
 square each with the newest brightest, or its commits, then how far it is behind
 and its last commit, and how old the read is.
-**Clean up merged** stands at Merged, and reads **Find merged** while Git knows of
-none, since the press asks origin first; the Git screen's Ontology tab leads here when a
+**Clean up merged** stands at Merged with no count, since the press asks origin first and
+can find more, a branch without a worktree among them; the question counts what goes. The Git screen's Ontology tab leads here when a
 worktree is merged. A pair of branches that collides shows as **1 conflict**, a
 link that opens Harness › Conflicts, while the repository is the one Harness reads.
 Until it is opened, a dot on the Worktrees tab says so from every other tab.
@@ -546,12 +546,13 @@ so; Git keeps no such mark for a detached worktree, which reads as having no com
 its own.
 
 The cleanup dialog opens in the centre. Only the first press on this Mac shows
-the plan with **Remove N** and Cancel (Cancel holds the focus); the plan lasts
-ten minutes. Later presses remove at once, one item at a time, oldest last
+the plan with **Remove N** and Cancel (Cancel holds the focus), and each press after a
+cleanup of this repository that Atlas closed on, until its Remove or the row's Dismiss
+in Needs you; the plan lasts ten minutes. Other presses remove at once, one item at a time, oldest last
 commit first, and each step reaches the page as it happens. Cleaning up and Put back
 are acts of the door ([acts](../architecture/acts.md)): before each item Rust writes a line
 (time, branch or the last name of a detached worktree's folder, head sha, number of
-worktrees; no path) in `<app data>/acts.log` and its
+worktrees, the repository's mark; no path) in `<app data>/acts.log` and its
 result after, and an item whose line cannot be written is not touched. It reads the item
 again (a change keeps it as `kept.changed`), once more right before Git deletes it, unlocks a stale lock, runs
 `git worktree remove` without `--force`, and deletes the branch only while it

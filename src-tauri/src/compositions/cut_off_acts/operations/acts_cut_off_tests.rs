@@ -6,16 +6,21 @@ use super::{ActsCutOff, ActsCutOffInput};
 use crate::compositions::cut_off_acts::reads::Reads;
 use crate::test_folder::TestFolder;
 
+const NOWHERE: ActsCutOffInput = ActsCutOffInput {
+    open_folder: None,
+    code_folder: None,
+};
+
 fn atlas_over(log: &str) -> (TestFolder, Reads) {
     let data = TestFolder::canonical("cut-off");
     std::fs::write(data.join("acts.log"), log).unwrap();
     let door = Door::with_log_in(data.to_path_buf(), Turns::shared_with_nobody());
-    (data, Reads::through(door))
+    (data, Reads::through(door, |_| None))
 }
 
-fn told(reads: &Reads) -> Result<Value, &'static str> {
+fn told(reads: &Reads, of: ActsCutOffInput) -> Result<Value, &'static str> {
     let budget = Budget::of(ActsCutOff::DEADLINE);
-    match Fetches::<ActsCutOff>::fetch(reads, ActsCutOffInput {}, &budget) {
+    match Fetches::<ActsCutOff>::fetch(reads, of, &budget) {
         Ok(acts) => Ok(serde_json::to_value(acts).unwrap()),
         Err(Halt::Refused(code)) => Err(atlas_contract::FailureCode::code(&code)),
         Err(Halt::Late) => panic!("nothing here waits"),
@@ -38,22 +43,22 @@ fn acts_cut_off_names_each_change_without_an_ending_by_what_its_line_says() {
         r#"{"v":2,"at":"2027","id":"c","n":0,"act":"later","will":{"places":[1]}}"#,
         "\n",
     ));
-    let act = |id: &str, n: u64, act: &str, at: u64, on: Option<&str>, newer: bool| json!({ "id": id, "n": n, "act": act, "atMs": at, "on": on, "isOfANewerAtlas": newer });
+    let act = |id: &str, n: u64, act: &str, at: u64, on: Option<&str>, newer: bool| json!({ "id": id, "n": n, "act": act, "atMs": at, "on": on, "isOfANewerAtlas": newer, "inOpenFolder": null, "inCodeFolder": null });
     let all = json!([
         act("a", 0, "removal", 7, Some("feat/x"), false),
         act("a", 1, "removal", 8, Some("y"), false),
         act("b", 0, "stop", 9, Some(":5173"), false),
         act("c", 0, "later", 0, None, true),
     ]);
-    assert_eq!(told(&reads), Ok(all));
+    assert_eq!(told(&reads, NOWHERE), Ok(all));
 }
 
 #[test]
 fn acts_cut_off_says_why_the_log_was_not_read() {
     let (data, first) = atlas_over("");
-    assert_eq!(told(&first), Ok(json!([])));
+    assert_eq!(told(&first, NOWHERE), Ok(json!([])));
     let second = Door::with_log_in(data.to_path_buf(), Turns::shared_with_nobody());
-    assert_eq!(told(&Reads::through(second)), Err("another-atlas"));
+    assert_eq!(told(&Reads::through(second, |_| None), NOWHERE), Err("another-atlas"));
     let nowhere = Door::without_a_log(Turns::shared_with_nobody());
-    assert_eq!(told(&Reads::through(nowhere)), Err("cannot-record"));
+    assert_eq!(told(&Reads::through(nowhere, |_| None), NOWHERE), Err("cannot-record"));
 }

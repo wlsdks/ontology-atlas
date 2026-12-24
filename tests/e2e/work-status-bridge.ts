@@ -306,6 +306,8 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
 
     /** What Rust answers a read with, for the rows and figures the spec set. */
     const operations: OperationFakes = {
+      // No change was cut off by a stop of the app.
+      acts_cut_off: () => [],
       work_status_fingerprint: () => {
         if (held?.when()) {
           state.rows = held.rows;
@@ -364,7 +366,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     /** Work status's own answer, or `undefined` for a command it leaves to the stub below. */
     const workStatusAnswer = (command: string, args: Args): Promise<unknown> | undefined => {
       const answer = (value: unknown) => new Promise(resolve => setTimeout(() => resolve(value), 60));
-      if (!command.startsWith("work_status_") && !Object.hasOwn(acts, command) && command !== "pick_source_directory") return undefined;
+      if (!command.startsWith("work_status_") && !Object.hasOwn(operations, command) && !Object.hasOwn(acts, command) && command !== "pick_source_directory") return undefined;
       calls.sent.push(JSON.stringify(args ?? {}));
       if (Object.hasOwn(acts, command)) return answer(answerAct(command as keyof ActFakes, args as Parameters<typeof answerAct>[1]));
       if (Object.hasOwn(operations, command)) return answer((operations as Record<string, (input: unknown) => unknown>)[command]!(args));
@@ -463,8 +465,6 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
           if (command === "take_install_link") return answer(null);
           // What Monitor asks when no session is on the page: this computer has Claude Code.
           if (command === "acp_detect_runtimes") return answer(["claude-acp", "codex-acp"].map(id => ({ id, cliPath: id === "claude-acp" ? "/usr/local/bin/claude" : null })));
-          // Needs you counts the changes a stop of the app cut off; there is none here.
-          if (Object.hasOwn(operations, command)) return answer((operations as Record<string, (input: unknown) => unknown>)[command]!(args));
           // This page draws no map; a layout is refused as outside the app, with the client's code.
           if (command === "open_vault_layout") return Promise.reject("no-runtime");
           return Promise.reject(new Error(`unstubbed native command: ${command}`));

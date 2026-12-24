@@ -1,6 +1,11 @@
 // Generated from the Rust types; do not edit. Regenerate with
 // `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types`.
 
+export interface WorkaroundsOperations {
+  /** The task of a fix Atlas started, for a new conversation that goes on with it. */
+  fix_task_again: { kind: 'fetch'; input: FixTaskAgainInput; output: string | null; code: never };
+}
+
 export interface WorkaroundsActs {
   /** Deletes the worktree of a fix Atlas started, and then its branch. */
   fix_worktree_delete: { kind: 'act'; input: FixWorktreeDeleteInput; shown: FixWorktreeLoss; did: FixWorktreeDeleted; code: 'fix-agent-still-running' | 'fix-branch-in-use' | 'fix-changed-since' | 'fix-head-elsewhere' | 'fix-holds-repository' | 'fix-new-files-kept' | 'fix-operation-open' | 'fix-still-changing' | 'fix-unknown' | 'fix-unreadable' | 'fix-worktree-in-use' | 'fix-worktree-locked' | 'fix-worktree-partly-deleted' };
@@ -9,6 +14,12 @@ export interface WorkaroundsActs {
 export type FixCommit = { sha: string, subject: string, };
 
 export type FixStands = "whole" | "half-deleted" | "half-started" | "left-over" | "branch-only";
+
+export type FixTaskAgainInput = { vaultPath: string,
+/**
+ * `atlas/fix-…`, as the list of fixes names it.
+ */
+branch: string, };
 
 export type FixWorktreeDeleteInput = {
 /**

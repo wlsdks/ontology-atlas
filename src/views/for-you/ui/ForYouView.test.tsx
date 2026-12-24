@@ -1,3 +1,5 @@
+import type { CutOffAct } from '@/shared/lib/acts/tauri-cut-off-acts';
+import { cutOffAddress } from '../model/for-you-row-address';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { toast } from 'sonner';
 import { IntlProvider } from 'use-intl';
@@ -58,7 +60,7 @@ const calm: ForYouSourceReads = {
   sessions: { status: 'ready', rows: [] },
   vault: { status: 'ready', rows: [] },
   harness: { status: 'ready', rows: [] },
-  cutOff: { status: 'ready', rows: [] },
+  cutOff: { status: 'ready', rows: [], project: { openFolder: null, codeFolder: null } },
   working: null,
   ledger: null,
   toReview: 0,
@@ -1509,8 +1511,8 @@ describe('Answering a question', () => {
 });
 
 describe('a change without an ending', () => {
-  const removal = { id: 'o1', n: 0, act: 'work_status_cleanup', atMs: NOW - 3 * 3_600_000, on: 'feat/x', isOfANewerAtlas: false };
-  const cutOff = (...rows: (typeof removal)[]): ForYouSourceReads => ({ ...calm, cutOff: { status: 'ready', rows } });
+  const removal = { id: 'o1', n: 0, act: 'work_status_cleanup', atMs: NOW - 3 * 3_600_000, on: 'feat/x', isOfANewerAtlas: false, inOpenFolder: false, inCodeFolder: true } satisfies CutOffAct as CutOffAct;
+  const cutOff = (...rows: CutOffAct[]): ForYouSourceReads => ({ ...calm, cutOff: { status: 'ready', rows, project: { openFolder: null, codeFolder: null } } });
   const words = enMessages.forYou.cutOff;
 
   it('says which, about what, when and where to look, and claims nothing of how it ended', () => {
@@ -1538,7 +1540,7 @@ describe('a change without an ending', () => {
 
   it.each([
     ['an act this Atlas does not know', { ...removal, act: 'retired_act' }, words.title, words.look],
-    ['an act that named nothing', { ...removal, on: null as unknown as string }, words.title, words.look],
+    ['an act that named nothing', { ...removal, on: null }, words.title, words.look],
     ['a line of a newer Atlas', { ...removal, isOfANewerAtlas: true }, words.newer.title, words.newer.look],
   ])('tells %s in general words and leads nowhere', (_what, row, title, look) => {
     const onDismiss = vi.fn();
@@ -1549,6 +1551,35 @@ describe('a change without an ending', () => {
     expect(within(stage()).queryByTestId('for-you-action')).toBeNull();
     fireEvent.keyDown(window, { key: 'Enter', code: 'Enter' });
     expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['another folder', { ...removal, inCodeFolder: false, inOpenFolder: true }, words.elsewhere],
+    ['another folder, for a fix', { ...removal, act: 'fix_worktree_delete', inCodeFolder: true }, words.elsewhere],
+    ['a folder its line does not say', { ...removal, inCodeFolder: null, inOpenFolder: null }, words.unknown],
+    ['another folder, for an act this Atlas does not know', { ...removal, act: 'retired_act', inCodeFolder: false }, words.elsewhere],
+  ])('says so of a change in %s, and leads nowhere', (_where, row, look) => {
+    renderView(cutOff(row));
+    expect(within(stage()).getByText(look)).toBeInTheDocument();
+    expect(within(stage()).queryByTestId('for-you-action')).toBeNull();
+    expect(screen.getByTestId('for-you-head')).toHaveTextContent('1 change to check');
+  });
+
+  it.each([
+    ['work_status_cleanup', { view: 'worktrees' }],
+    ['work_status_cleanup_put_back', { view: 'worktrees' }],
+    ['server_stop', { view: 'resources' }],
+    ['fix_worktree_delete', { lens: 'workarounds' }],
+  ])('leads a cut-off %s to the tab that shows it', (act, search) => {
+    expect(cutOffAddress({ kind: 'cutOff', cutOff: { ...removal, act, inOpenFolder: true } })).toMatchObject({ search });
+  });
+
+  it.each(['en', 'ko', 'ja', 'zh'])('names the buttons as they read there (%s)', async (locale) => {
+    const catalogue = async (name: string) => (await import(`../../../../messages/${locale}/${name}.json`)).default;
+    const { act } = (await catalogue('forYou')).cutOff;
+    const { result } = (await catalogue('topology')).workarounds;
+    expect(act.work_status_cleanup.look).toContain((await catalogue('workStatus')).cleanup.button);
+    for (const button of [result.discard, result.removeWorktree, result.deleteRest]) expect(act.fix_worktree_delete.look).toContain(button);
   });
 
   it('does not say that nothing waits while its log could not be read', () => {

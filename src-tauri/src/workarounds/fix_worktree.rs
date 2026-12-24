@@ -27,6 +27,7 @@ use act_door::Turn;
 use tauri::{AppHandle, Manager, Runtime};
 use workaround_count::{FixRecord, FixStarted, FixState};
 
+use super::fix_check::FixVerdicts;
 use crate::git::LocalRun;
 
 pub(crate) use names::fix_branch;
@@ -100,7 +101,7 @@ impl FixStarts {
     /// that stopped.
     fn state_of(&self, fix: &Fix) -> FixState {
         match fix.state {
-            FixState::StartStopped if self.is_filling(&fix.branch) => FixState::Open,
+            FixState::StartStopped if self.is_filling(&fix.branch) => FixState::Starting,
             state => state,
         }
     }
@@ -166,6 +167,19 @@ impl Made<'_> {
         git_ok(&self.repo_root, LocalRun::Write, &args, "add").map(drop)
     }
 
+    /// What is counted here is what the agent finds in the worktree.
+    pub(crate) fn base_commit(&self) -> &str {
+        &self.base_commit
+    }
+
+    pub(crate) fn worktree(&self) -> &Path {
+        &self.worktree
+    }
+
+    pub(crate) fn branch(&self) -> &str {
+        &self.branch
+    }
+
     /// Every file is there: from here on it is a fix.
     pub(crate) fn finish(&self, _: &Turn) -> Result<(), String> {
         let name = format!("branch.{}.{STARTING_KEY}", self.branch);
@@ -173,13 +187,14 @@ impl Made<'_> {
         git_ok(&self.repo_root, LocalRun::Write, &unset, "mark").map(drop)
     }
 
-    pub(crate) fn started(&self) -> FixStarted {
+    /// `brief` is the fixing conversation's first message.
+    pub(crate) fn started(&self, brief: String) -> FixStarted {
         FixStarted {
             fix_id: self.branch.clone(),
             branch: self.branch.clone(),
             worktree: self.worktree.to_string_lossy().into_owned(),
             base_commit: self.base_commit.clone(),
-            brief: String::new(),
+            brief,
         }
     }
 
@@ -197,24 +212,6 @@ impl Made<'_> {
     }
 }
 
-pub(crate) fn make<'app>(
-    app: &'app AppHandle,
-    turn: &Turn,
-    repo_root: &Path,
-    place_id: &str,
-    shape: &str,
-) -> Result<Made<'app>, String> {
-    let fixes_root = fixes_root(app)?;
-    make_in(
-        turn,
-        app.state::<FixStarts>().inner(),
-        &fixes_root,
-        repo_root,
-        place_id,
-        shape,
-    )
-}
-
 /// Whether a start that was cut off left something that no list names.
 pub(crate) fn has_litter(app: &AppHandle, repo_root: &Path) -> Result<bool, String> {
     let group = group_of(&fixes_root(app)?, repo_root);
@@ -230,7 +227,12 @@ pub(crate) fn clear_litter(app: &AppHandle, turn: &Turn, repo_root: &Path) -> Re
 pub(crate) fn list(app: &AppHandle, vault_root: &str) -> Result<Vec<FixRecord>, String> {
     let repo_root = repository_of_vault(vault_root)?;
     let fixes_root = fixes_root(app)?;
-    list_in(&app.state::<FixStarts>(), &fixes_root, &repo_root)
+    list_in(
+        &app.state::<FixStarts>(),
+        &app.state::<FixVerdicts>(),
+        &fixes_root,
+        &repo_root,
+    )
 }
 
 /// Ends every conversation started for the fix, each agent's process group included, before
@@ -275,9 +277,11 @@ pub(crate) fn make_in<'starts>(
     let group = group_of(fixes_root, repo_root);
     Litter::of(repo_root, &group)?.clear(turn, repo_root);
     let fixes = read_fixes(repo_root, &group)?;
+    let is_under_way =
+        |fix: &Fix| matches!(starts.state_of(fix), FixState::Open | FixState::Starting);
     if fixes
         .iter()
-        .any(|fix| fix.place_id == place_id && starts.state_of(fix) == FixState::Open)
+        .any(|fix| fix.place_id == place_id && is_under_way(fix))
     {
         return Err(ALREADY_RUNNING.to_string());
     }
@@ -335,7 +339,7 @@ pub(crate) fn start_in(
     let made = make_in(turn, starts, fixes_root, repo_root, place_id, shape)?;
     made.fill()?;
     made.finish(turn)?;
-    Ok(made.started())
+    Ok(made.started(String::new()))
 }
 
 /// The first of `wanted`, `wanted-2`, … that no branch in the repository takes (ignoring case),
@@ -393,6 +397,7 @@ fn mark(
 
 pub(super) fn list_in(
     starts: &FixStarts,
+    verdicts: &FixVerdicts,
     fixes_root: &Path,
     repo_root: &Path,
 ) -> Result<Vec<FixRecord>, String> {
@@ -403,13 +408,13 @@ pub(super) fn list_in(
             starts.remember(&fix.branch, repo_root);
             let state = starts.state_of(&fix);
             FixRecord {
+                verdict: verdicts.get(&fix.branch),
                 fix_id: fix.branch.clone(),
                 branch: fix.branch,
                 worktree: fix.worktree.to_string_lossy().into_owned(),
                 place_id: fix.place_id,
                 shape: fix.shape,
                 state,
-                verdict: None,
             }
         })
         .collect())

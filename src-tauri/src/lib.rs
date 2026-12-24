@@ -127,6 +127,10 @@ fn register_operations<R: tauri::Runtime>(
         catalogue,
         &compositions::cut_off_acts::reads::Reads::through(
             app.state::<act_door::Door>().inner().clone(),
+            |folder| {
+                let opened = vault::GrantedSource::named(folder).ok()?;
+                Some(opened.into_path())
+            },
         ),
     );
 }

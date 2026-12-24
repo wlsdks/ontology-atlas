@@ -248,7 +248,9 @@ fn the_line_is_written_before_the_signal_and_completed_with_what_became_of_the_s
     assert_eq!(stopped.waits, 1 + LOOKS_FOR_ANOTHER);
     assert_eq!(stopped.signals, 1);
     let at_signal = lines(&stopped.log_at_signal);
-    let will = json!({ "program": "node", "port": PORT, "port-2": HMR_PORT });
+    let mark = &at_signal[0]["will"]["repository"];
+    assert!(mark.is_string());
+    let will = json!({ "program": "node", "port": PORT, "port-2": HMR_PORT, "repository": mark });
     assert_eq!((at_signal.len(), &at_signal[0]["will"]), (1, &will));
     assert_eq!(became(&stopped.log), Some("done".into()));
     assert!(!stopped.log.contains(PLANTED));

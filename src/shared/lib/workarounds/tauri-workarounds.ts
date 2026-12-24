@@ -1,6 +1,6 @@
 import { Channel, invoke, isTauri } from '@tauri-apps/api/core';
 
-import type { WorkaroundsActs } from '@/shared/contract/workarounds';
+import type { WorkaroundsActs, WorkaroundsOperations } from '@/shared/contract/workarounds';
 import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 import { inTurn } from '@/shared/lib/git/repository/turn-wait';
@@ -8,6 +8,8 @@ import { inTurn } from '@/shared/lib/git/repository/turn-wait';
 declare module '@/shared/lib/atlas-client/call' {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the map joins the others whole
   interface Acts extends WorkaroundsActs {}
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the map joins the others whole
+  interface Operations extends WorkaroundsOperations {}
 }
 
 /**
@@ -106,15 +108,15 @@ export interface FixStarted {
   brief: string;
 }
 
-/** `merged`: the branch is an ancestor of HEAD, or every workaround it removed is gone from the checkout. */
+/** `starting`: this Atlas is writing its files. `merged`: the branch is an ancestor of HEAD, or every workaround it removed is gone from the checkout. */
 export interface FixRecord {
   fixId: string;
   branch: string;
   worktree: string;
   placeId: PlaceId;
   shape: WorkaroundShape;
-  state: 'open' | 'merged' | 'worktreeGone' | 'startStopped';
-  /** Null until judged in this run of the app. */
+  state: 'starting' | 'open' | 'merged' | 'worktreeGone' | 'startStopped';
+  /** Null unless judged in this run of the app. */
   verdict: FixVerdict | null;
 }
 
@@ -144,7 +146,7 @@ export type FixVerdict =
   | { kind: 'notRun'; reason: 'restarted' | 'noReport' | 'failedToRun' | 'busy' | 'notCommitted' | 'notCommittedFiltered' | 'notCommittedNoIdentity' }
   | { kind: 'worktreeGone' };
 
-/** Rejections carry the Rust code (`already-running`, `no-repository`, `git-identity-missing`, `worktree-failed`, `worktree-gone`). */
+/** Rejections carry the Rust code (`already-running`, `nothing-to-fix`, `no-repository`, `git-identity-missing`, `worktree-failed`, `worktree-gone`). */
 async function call<T>(command: string, args: Record<string, unknown>): Promise<T> {
   if (!isTauri()) throw codedFailure('workarounds-bridge-unavailable');
   try {

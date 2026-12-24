@@ -140,6 +140,7 @@ impl Performs<WorkStatusCleanup> for Running {
 
     fn recorded(target: &Merged, seen: &MergedSeen) -> Record {
         named(target.branch.as_deref(), seen.worktree.as_ref())
+            .in_repository(&seen.root)
             .name("sha", &seen.sha)
             .number("worktrees", u64::from(seen.worktree.is_some()))
     }

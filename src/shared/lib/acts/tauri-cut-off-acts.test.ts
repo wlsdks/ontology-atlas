@@ -6,7 +6,8 @@ import { createCutOffActs, type CutOffAct } from './tauri-cut-off-acts';
 const native = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn(() => true) }));
 vi.mock('@tauri-apps/api/core', async (original) => ({ ...(await original<object>()), ...native }));
 
-const ONE: CutOffAct = { id: 'o1', n: 0, act: 'work_status_cleanup', atMs: 5, on: 'feat/x', isOfANewerAtlas: false };
+const ONE: CutOffAct = { id: 'o1', n: 0, act: 'work_status_cleanup', atMs: 5, on: 'feat/x', isOfANewerAtlas: false, inOpenFolder: null, inCodeFolder: null };
+const NOWHERE = { openFolder: null, codeFolder: null };
 const OTHER: CutOffAct = { ...ONE, n: 1, on: 'feat/y' };
 
 /** The log answers once `ready`, and takes a dismissal only while `takes`. */
@@ -34,7 +35,7 @@ it('reads the log once, for whoever looks', async () => {
   expect(acts.read()).toEqual({ status: 'pending' });
   acts.subscribe(() => {});
   acts.subscribe(() => {})();
-  await vi.waitFor(() => expect(acts.read()).toEqual({ status: 'ready', rows: [ONE, OTHER] }));
+  await vi.waitFor(() => expect(acts.read()).toEqual({ status: 'ready', rows: [ONE, OTHER], project: NOWHERE }));
   acts.subscribe(() => {});
   expect(reads).toHaveBeenCalledOnce();
 });
@@ -55,16 +56,36 @@ it('takes a row off once the log has it, and keeps it otherwise', async () => {
   acts.subscribe(() => {});
   await vi.waitFor(() => expect(acts.read().status).toBe('ready'));
   await expect(acts.dismiss(ONE)).rejects.toThrow();
-  expect(acts.read()).toEqual({ status: 'ready', rows: [ONE, OTHER] });
+  expect(acts.read()).toEqual({ status: 'ready', rows: [ONE, OTHER], project: NOWHERE });
   now.takes = true;
   await acts.dismiss(ONE);
   expect(dismissed).toHaveBeenLastCalledWith({ id: 'o1', n: 0 });
-  expect(acts.read()).toEqual({ status: 'ready', rows: [OTHER] });
+  expect(acts.read()).toEqual({ status: 'ready', rows: [OTHER], project: NOWHERE });
+});
+
+it('tells the rows against the project that is open now, never by the late answer for another', async () => {
+  const answers = new Map<string | null, (rows: CutOffAct[]) => void>();
+  native.invoke.mockImplementation(invokeOf({ acts_cut_off: ({ codeFolder }) => new Promise((resolve) => answers.set(codeFolder ?? null, resolve)) }));
+  const acts = createCutOffActs();
+  acts.subscribe(() => {});
+  const [shop, mail] = ['/shop', '/mail'].map((codeFolder) => ({ openFolder: null, codeFolder }));
+  acts.lookFrom(shop!);
+  acts.lookFrom({ ...shop! });
+  acts.lookFrom(mail!);
+  await vi.waitFor(() => expect(answers.size).toBe(3));
+  expect(native.invoke).toHaveBeenCalledTimes(3);
+  const here = { ...ONE, inCodeFolder: true };
+  answers.get('/mail')!([here]);
+  await vi.waitFor(() => expect(acts.read()).toEqual({ status: 'ready', rows: [here], project: mail }));
+  answers.get('/shop')!([OTHER]);
+  answers.get(null)!([OTHER]);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(acts.read()).toEqual({ status: 'ready', rows: [here], project: mail });
 });
 
 it('has none on the website', () => {
   native.isTauri.mockReturnValue(false);
   const acts = createCutOffActs();
   acts.subscribe(() => {});
-  expect(acts.read()).toEqual({ status: 'ready', rows: [] });
+  expect(acts.read()).toEqual({ status: 'ready', rows: [], project: NOWHERE });
 });

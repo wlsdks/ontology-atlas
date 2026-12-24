@@ -1,13 +1,15 @@
 //! `acts.log`: a line on the disk before each change, and one after it with how it ended. A line
 //! without an ending means one thing: Atlas has no record of how it ended. A line says of its target
-//! only what the act put in its `Record`: numbers, short names and the last part of a path.
+//! only what the act put in its `Record`: numbers, short names, the last part of a path, and a mark of
+//! its repository that nobody can read back.
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use confined_files::{
-    Durable, OwnLog, OwnLogRefused, epoch_milliseconds, without_invisible_characters,
+    Durable, OwnLog, OwnLogRefused, epoch_milliseconds, repository_folder, sha256_hex,
+    without_invisible_characters,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -28,11 +30,16 @@ const KEPT_BYTES: usize = 768 * 1024;
 /// How a line ended that a person dismissed: nothing else is known of the change.
 const SEEN: &str = "seen";
 const NAME_CHARACTERS: usize = 120;
+const REPOSITORY: &str = "repository";
+const MARK_CHARACTERS: usize = 32;
 
 /// What the log says of a target. An act puts no text of a person or an agent in it: nothing here can
 /// tell that from a name. A key said again is numbered, as `branch-2`.
-#[derive(Debug, Default, PartialEq, Eq, Serialize)]
-pub struct Record(serde_json::Map<String, Value>);
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Record {
+    says: serde_json::Map<String, Value>,
+    repository: Option<PathBuf>,
+}
 
 impl Record {
     #[must_use]
@@ -56,16 +63,33 @@ impl Record {
         self
     }
 
+    /// The repository of `folder`, which lies in any of its worktrees. The line holds a mark by which a
+    /// later start knows it again, never its path.
+    #[must_use]
+    pub fn in_repository(mut self, folder: &Path) -> Self {
+        self.repository = Some(repository_folder(folder));
+        self
+    }
+
     fn put(&mut self, key: &'static str, value: Value) {
         let mut free = key.to_string();
         for n in 2.. {
-            if !self.0.contains_key(&free) {
+            if !self.says.contains_key(&free) {
                 break;
             }
             free = format!("{key}-{n}");
         }
-        self.0.insert(free, value);
+        self.says.insert(free, value);
     }
+}
+
+/// Mixed with the line's own random id, so that two lines of one repository share nothing, and one is
+/// known only to who already has the path.
+fn mark_of(id: &str, repository: &Path) -> String {
+    let path = repository.as_os_str().as_encoded_bytes();
+    let mut mark = sha256_hex(&[id.as_bytes(), b"\0", path].concat());
+    mark.truncate(MARK_CHARACTERS);
+    mark
 }
 
 /// One change of the log: the target `n` of an offer.
@@ -90,8 +114,13 @@ struct Line<'a> {
 #[derive(Serialize)]
 #[serde(untagged)]
 enum Says<'a> {
-    Will { act: &'static str, will: &'a Record },
-    Became { became: &'a str },
+    Will {
+        act: &'static str,
+        will: &'a serde_json::Map<String, Value>,
+    },
+    Became {
+        became: &'a str,
+    },
 }
 
 /// A line without an ending.
@@ -106,6 +135,14 @@ pub struct Unended {
     pub will: Value,
     /// Its line is of a later format: this Atlas may not know all it says.
     pub is_of_a_newer_atlas: bool,
+}
+
+impl Unended {
+    /// Whether the change was made in the repository of `folder`; `None` where its line does not say.
+    pub fn is_in_repository_of(&self, folder: &Path) -> Option<bool> {
+        let mark = self.will.get(REPOSITORY)?.as_str()?;
+        Some(mark == mark_of(&self.id, &repository_folder(folder)))
+    }
 }
 
 pub(crate) struct ActLog {
@@ -134,9 +171,17 @@ impl ActLog {
         &mut self,
         change: Change,
         act: &'static str,
-        will: &Record,
+        will: Record,
     ) -> io::Result<()> {
-        self.add_to(change, Says::Will { act, will }, Durable::Yes)
+        let Record {
+            mut says,
+            repository,
+        } = will;
+        if let Some(repository) = repository {
+            let mark = mark_of(&change.offer.to_string(), &repository);
+            says.insert(REPOSITORY.to_string(), mark.into());
+        }
+        self.add_to(change, Says::Will { act, will: &says }, Durable::Yes)
     }
 
     /// Not flushed: a power cut that takes it leaves the line without an ending, which is true.

@@ -11,7 +11,7 @@ use workaround_count::WorkaroundFinding;
 use workaround_count::attribute::{self, Attribution};
 use workaround_count::classify::classify_file;
 
-use super::concepts::concept_paths;
+use super::concepts::concepts_of;
 use super::{CountCache, count_repository};
 use crate::workarounds::history::{self, count_commit};
 
@@ -116,17 +116,17 @@ fn concepts_at(root: &Path, commit: &str) -> (crate::test_folder::TestFolder, At
         .output()
         .unwrap();
     assert!(unpacked.status.success(), "tar: {unpacked:?}");
-    let concepts = concept_paths(
+    let concepts = concepts_of(
         &GrantedVault::at(&folder.join("docs/ontology"))
             .open()
             .unwrap(),
     )
     .unwrap();
     assert!(
-        !concepts.is_empty(),
+        !concepts.paths.is_empty(),
         "the pinned commit has concepts with paths"
     );
-    (folder, Attribution::new(&concepts))
+    (folder, Attribution::new(&concepts.paths))
 }
 
 /// Criterion 4, on a repository made here: the library's concept holds the workarounds of
@@ -204,12 +204,13 @@ fn parse_only(path: &str, text: &str) -> Vec<WorkaroundFinding> {
 fn measure_this_repository() {
     let root = this_repository();
     let attribution = Attribution::new(
-        &concept_paths(
+        &concepts_of(
             &GrantedVault::at(&root.join("docs/ontology"))
                 .open()
                 .unwrap(),
         )
-        .unwrap(),
+        .unwrap()
+        .paths,
     );
     let today = history::today(&root);
     for (name, classify) in [

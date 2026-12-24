@@ -48,7 +48,7 @@ fn a_change_with_its_ending_is_named_no_more() {
             offer,
             n: usize::try_from(n).unwrap(),
         };
-        log.will(change, "probe", &record).unwrap();
+        log.will(change, "probe", record).unwrap();
     }
     log.became(Change { offer, n: 0 }, "done").unwrap();
     drop(log);
@@ -155,10 +155,60 @@ fn a_record_says_the_last_part_of_a_path_and_each_name_short_and_visible() {
         .number("worktrees", 2)
         .number("worktrees", 3);
     assert_eq!(
-        json!(record),
+        json!(record.says),
         json!({
             "folder": "shop", "folder-2": "", "branch": "feat/one[31m", "long": "n".repeat(120),
             "worktrees": 2, "worktrees-2": 3
         })
     );
+}
+
+#[test]
+fn a_line_knows_its_repository_again_from_any_worktree_and_holds_no_path_of_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let shop = folder.path().join("private-shop");
+    let own = shop.join(".git/worktrees/fix");
+    let (linked, other) = (folder.path().join("fix"), folder.path().join("other"));
+    for made in [
+        &own,
+        &shop.join(".git/objects"),
+        &shop.join(".git/refs"),
+        &linked,
+        &other,
+    ] {
+        fs::create_dir_all(made).unwrap();
+    }
+    fs::write(shop.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+    fs::write(own.join("commondir"), "../..\n").unwrap();
+    fs::write(linked.join(".git"), format!("gitdir: {}\n", own.display())).unwrap();
+
+    let mut log = ActLog::take(folder.path()).unwrap();
+    for _ in 0..2 {
+        let change = Change {
+            offer: OfferId::new(),
+            n: 0,
+        };
+        let record = Record::default().in_repository(&shop);
+        log.will(change, "probe", record).unwrap();
+    }
+    let without = Change {
+        offer: OfferId::new(),
+        n: 0,
+    };
+    log.will(without, "probe", Record::default()).unwrap();
+    drop(log);
+
+    let log = ActLog::take(folder.path()).unwrap();
+    let [one, two, none] = log.unended() else {
+        panic!("{:?}", log.unended());
+    };
+    for line in [one, two] {
+        assert_eq!(line.is_in_repository_of(&linked), Some(true));
+        assert_eq!(line.is_in_repository_of(&shop.join("src")), Some(true));
+        assert_eq!(line.is_in_repository_of(&other), Some(false));
+    }
+    assert_eq!(none.is_in_repository_of(&shop), None);
+    assert_ne!(one.will, two.will);
+    let written = fs::read_to_string(folder.path().join("acts.log")).unwrap();
+    assert!(!written.contains("private-shop"), "{written}");
 }

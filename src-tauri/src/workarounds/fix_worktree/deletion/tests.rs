@@ -23,6 +23,7 @@ type AsItEnds = Box<dyn FnMut() -> Result<(), String> + Send>;
 struct App {
     starts: Arc<FixStarts>,
     fixes: PathBuf,
+    counted: CountCache,
     /// What an agent does until its conversation is over.
     as_it_ends: Mutex<AsItEnds>,
 }
@@ -30,6 +31,10 @@ struct App {
 impl FixesOfTheApp for App {
     fn starts(&self) -> &FixStarts {
         &self.starts
+    }
+
+    fn counted(&self) -> &CountCache {
+        &self.counted
     }
 
     fn root(&self) -> Result<PathBuf, String> {
@@ -68,6 +73,7 @@ impl Fix {
         scene.git(&["commit", "-qm", "ignore"]);
         let started = scene.start(FOLDER, SHAPE).unwrap();
         let app = Arc::new(App {
+            counted: CountCache::default(),
             starts: Arc::clone(&scene.starts),
             fixes: scene.fixes.clone(),
             as_it_ends: Mutex::new(Box::new(|| Ok(()))),
@@ -207,7 +213,9 @@ fn a_fix_that_holds_nothing_names_no_loss_and_goes_whole() {
     assert_eq!(fix.scene.git(&["status", "--porcelain"]), before);
     let log = fs::read_to_string(fix.data.join("acts.log")).unwrap();
     assert!(
-        log.contains(&fix.started.branch) && log.contains("done"),
+        [&fix.started.branch, "\"repository\"", "done"]
+            .iter()
+            .all(|said| log.contains(*said)),
         "{log}"
     );
     assert_eq!(fix.offer_of(&fix.started.branch), Err("fix-unknown"));
@@ -546,6 +554,9 @@ fn a_deletion_that_stopped_on_the_way_says_what_is_left_and_goes_on() {
             assert_eq!(moved, aside);
         }
         stops(&fix, &aside);
+        // The page offers "Delete what is left" for this one.
+        let state = fix.scene.state_of(&fix.started.branch);
+        assert_eq!(state, FixState::WorktreeGone, "{what}");
         let offer = fix.offer();
         let shown = &offer["shown"];
         assert_eq!(shown["stands"], "half-deleted", "{what}");
@@ -710,7 +721,7 @@ fn cut_start(scene: &Scene, writes: impl FnOnce(&Path)) -> (String, PathBuf) {
         SHAPE,
     )
     .unwrap();
-    let started = made.started();
+    let started = made.started(String::new());
     let worktree = PathBuf::from(started.worktree);
     writes(&worktree);
     (started.branch, worktree)
@@ -753,8 +764,8 @@ fn a_start_under_way_is_not_deleted() {
         SHAPE,
     );
     let made = made.unwrap();
-    let branch = made.started().branch;
-    assert_eq!(fix.scene.state_of(&branch), FixState::Open);
+    let branch = made.started(String::new()).branch;
+    assert_eq!(fix.scene.state_of(&branch), FixState::Starting);
     assert_eq!(fix.offer_of(&branch), Err("fix-still-changing"));
     made.fill().unwrap();
     made.finish(&turn).unwrap();

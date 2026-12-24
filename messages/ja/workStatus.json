@@ -201,7 +201,7 @@
     "chooseNamed": "{name}を選ぶ"
   },
   "cleanup": {
-    "button": "{count, plural, =0 {マージ済みを探す} other {マージ済み#件を片付ける}}",
+    "button": "マージ済みを片付ける",
     "buttonHint": "originを取得してから、作業がすでに{base}に入っているワークツリーとブランチを削除します",
     "first": {
       "title": "すでに{base}に入っているものを削除しますか？",

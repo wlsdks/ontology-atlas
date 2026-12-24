@@ -188,6 +188,8 @@ pub struct FixStarted {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum FixState {
+    /// This Atlas is writing the worktree's files.
+    Starting,
     Open,
     /// The branch is an ancestor of HEAD, or every workaround it removed is gone from the checkout.
     Merged,
@@ -206,7 +208,7 @@ pub struct FixRecord {
     pub place_id: PlaceId,
     pub shape: ShapeId,
     pub state: FixState,
-    /// Null until judged in this run of the app.
+    /// Null unless judged in this run of the app.
     pub verdict: Option<FixVerdict>,
 }
 

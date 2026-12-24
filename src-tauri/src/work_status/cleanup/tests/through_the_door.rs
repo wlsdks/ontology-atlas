@@ -568,10 +568,11 @@ fn a_folder_git_could_not_delete_whole_is_not_told_as_kept() {
 }
 
 /// What Needs you is told.
-fn cut_off(door: &Door) -> Value {
-    let reads = Reads::through(door.clone());
+fn cut_off(door: &Door, repo: &Repo) -> Value {
+    let reads = Reads::through(door.clone(), |folder| Some(PathBuf::from(folder)));
     let budget = Budget::of(Duration::from_secs(5));
-    let input = serde_json::from_value(json!({})).unwrap();
+    let project = json!({ "openFolder": *repo.dir, "codeFolder": repo.main });
+    let input = serde_json::from_value(project).unwrap();
     let Ok(told) = Fetches::<ActsCutOff>::fetch(&reads, input, &budget) else {
         panic!("the log was not read");
     };
@@ -632,7 +633,7 @@ fn an_atlas_that_stops_before_git_changed_anything_leaves_a_line_without_an_endi
 
     assert!(has_arrived, "Git was never asked to remove");
     let next = Atlas::over(&data_of(&repo));
-    let told = cut_off(&next.door);
+    let told = cut_off(&next.door, &repo);
     let [one] = told.as_array().unwrap().as_slice() else {
         panic!("one change without an ending: {told}");
     };
@@ -640,11 +641,18 @@ fn an_atlas_that_stops_before_git_changed_anything_leaves_a_line_without_an_endi
         (&one["act"], &one["on"]),
         (&json!(REMOVAL), &json!("feat/one"))
     );
+    assert_eq!(
+        (&one["inOpenFolder"], &one["inCodeFolder"]),
+        (&json!(false), &json!(true))
+    );
     assert_eq!(line_words(&repo), ["will"]);
     next.door.seen(one["id"].as_str().unwrap(), 0).unwrap();
-    assert_eq!(cut_off(&next.door), json!([]));
+    assert_eq!(cut_off(&next.door, &repo), json!([]));
     drop(next);
-    assert_eq!(cut_off(&Atlas::over(&data_of(&repo)).door), json!([]));
+    assert_eq!(
+        cut_off(&Atlas::over(&data_of(&repo)).door, &repo),
+        json!([])
+    );
     assert_eq!(line_words(&repo), ["will", "seen"]);
     assert!(path.join("feat-one.md").exists() && repo.head_of("feat/one").is_some());
 }
