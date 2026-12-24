@@ -149,6 +149,7 @@ What these files are and how to write one: [README.md](README.md).
 
 - [The app forgets a folder when another one is opened](memory/a-closed-folder-is-forgotten.md): after four changes of folder: from 94.8 to 58.8 MB of page memory (2026-09-28)
 - [A map that is left gives its drawing memory back at once](memory/a-left-map-gives-its-buffers-back.md): 27.5 MB and more, which had still been held seven screens later (2026-12-19)
+- [A menu name changes weight at once](memory/a-menu-name-changes-weight-at-once.md): 64 changes of screen: 26 MB less in the page, and 17% less processor time in the page and the drawing process (2026-12-25)
 - [Changing the screen no longer leaves a picture in memory](memory/a-screen-change-takes-no-picture.md): two tours of all screens end at 452 MB instead of 976 (2026-12-19)
 - [A short piece of text no longer keeps its whole file in memory](memory/a-short-text-lets-go-of-its-file.md): 400 files: from 27.10 to 0.79 MB (2026-09-28)
 - [A thin sliding line no longer makes a layer as wide as the window](memory/a-stretched-line-stays-in-its-layer.md): from 25.7 MB to 5.9 MB for one layer (2026-12-19)
