@@ -408,7 +408,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | | **S08. Signals and fact sheets reach the page** |
 |---|---|
 | Does | refused for now (Revisions, 2026-12-24). As designed: a lease per visible screen, `topics!`, a hub that signals, and one question of the page in place of its timers. First, if it comes back: the reads of `useLiveFact` that are due together go in one call, behind the same signature |
-| Needs | the page's calls measured above 0.3 % of one core in a release build with Monitor visible and nothing changing. Measured on 2026-12-24: 0.37 %, so the question is open again |
+| Needs | the page's calls measured above 0.3 % of one core in a release build with Monitor visible and nothing changing. Measured on 2026-12-24: 0.37 %, and decided not to reopen it (Revisions) |
 | Fails today | what a shared question adds and each loop of today cannot do: it can stop silently for every fact at once. So it must say when each source was last looked at, never use a serial twice, and answer B after a switch from A with nothing of A |
 | Rollback | revert; the page's own loops come back with it |
 | Deletes | the loops S06 left |
@@ -1105,8 +1105,8 @@ pass the door (S10).
   - The number that reopens S08: the page's calls above 0.3 % of one core, in a release build with
     Monitor visible and nothing changing. Measured
     now: a bare call costs 1.2 ms (0.66 in the app, 0.56 in the page; load 8), and Monitor makes 182 a
-    minute, 0.37 %. **That is over the number**, so whether the reads due together go in one call is open
-    again; this slice did not build it.
+    minute, 0.37 %. That is over the number, and the lead of the refactor decided the same day
+    that it does not reopen S08: most of the calls are cheap looks, which also keep the watcher alive.
   - Counted for four minutes each with `pnpm walk … idle:240`, in optimised builds, one waiting
     stand-in agent, a repository of 2,000 files. Monitor: 21 `git status` before, 4
     after; the Git screen: 92 Git programs, 16 after; the map did not change. Load 9 to 18. The
@@ -1118,5 +1118,8 @@ pass the door (S10).
     always say so. The Git screen is watched now too (record `10c3e187`).
   - Using it showed what no test had: this Mac told 6 of 30 changes, and a second listener heard the
     same 6. A read that finds a change nobody told of now brings ten seconds back for ten minutes.
+  - A review then found that ordinary use brought that doubt on: a commit in Atlas, or a file changed
+    while the screen was away. A loss now needs the same watch and the same stamp, before and after,
+    and the doubt belongs to the repository, so it outlives the screen.
   - The loops that did not move are in S06's Deletes row. S09 no longer waits for S08. S12 still names
     S07; whoever starts S12 says first what of S07 it needs.
