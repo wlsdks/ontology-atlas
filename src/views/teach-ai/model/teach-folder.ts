@@ -418,9 +418,10 @@ export class TeachFolder {
   /**
    * Does `ids` again, after what a run still going has to do: nothing on its way is lost. Each starts from
    * the result it has, so only what a new rule touches changes. `single` is a person's try of one case:
-   * without a note of theirs it is done from the start, since its result would only be copied.
+   * without a note of theirs it is done from the start, since its result would only be copied. `counted`
+   * are the cases a new run says it is through.
    */
-  private async redo(id: string, ids: readonly number[], single: ToDo['single'] = null): Promise<void> {
+  private async redo(id: string, ids: readonly number[], single: ToDo['single'] = null, counted = ids): Promise<void> {
     const work = this.work(id);
     const todo = work?.cases.filter((one) => ids.includes(one.id)).map((one): ToDo => ({ id: one.id, single })) ?? [];
     if (!work || todo.length === 0) return;
@@ -438,7 +439,7 @@ export class TeachFolder {
       return;
     }
     const { signal } = this.start(id);
-    this.update(id, (now) => ({ ...now, left, failed: false, run: newRun(this.calls.now(), todo.map((one) => one.id), { queue: todo }) }));
+    this.update(id, (now) => ({ ...now, left, failed: false, run: newRun(this.calls.now(), counted, { queue: todo }) }));
     await this.workOff(id, signal, null);
   }
 
@@ -486,9 +487,10 @@ export class TeachFolder {
     this.update(id, (work) => ({ ...work, run: null, failed: false, cases: work.cases.map((one) => ({ ...one, redoing: false })) }));
   }
 
-  /** What the last run left undone. */
+  /** What the last run left undone, counted on from where it stopped. */
   goOn(id: string): Promise<void> {
-    return this.redo(id, this.work(id)?.left ?? []);
+    const work = this.work(id);
+    return this.redo(id, work?.left ?? [], null, work ? latestCases(work).map((one) => one.id) : []);
   }
 
   /** Does again a case whose answer is not in its result yet. */

@@ -268,7 +268,7 @@ describe('an answer', () => {
     expect(progress()).toBeNull();
     void folder.goOn(work().id);
     await turn(3);
-    expect(progress()).toEqual({ done: 0, of: 1 });
+    expect(progress()).toEqual({ done: 1, of: 2 });
   });
 
   it('waits for its redo when the run is stopped first, and one press does that case alone', async () => {
