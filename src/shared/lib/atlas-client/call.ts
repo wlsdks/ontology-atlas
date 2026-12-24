@@ -2,12 +2,13 @@ import { invoke, type InvokeArgs } from '@tauri-apps/api/core';
 
 import type { DoorCode, OperationFailure } from '@/shared/contract/failure';
 import type { WorkStatusOperations } from '@/shared/contract/work-status';
+import type { GrayAreaOperations } from '@/shared/contract/gray-area';
 import type { GitOperations } from '@/shared/contract/git';
 import type { VaultOperations } from '@/shared/contract/vault';
 import { endLastingFailure, reportLastingFailure } from '@/shared/lib/failures/report-webview-error';
 
 /** Each domain's generated map joins here once. The map of a feature that can leave whole joins it from its own folder. */
-export interface Operations extends WorkStatusOperations, GitOperations, VaultOperations {}
+export interface Operations extends WorkStatusOperations, GrayAreaOperations, GitOperations, VaultOperations {}
 
 /** Each domain's generated map of acts joins here, by `act.ts`, as its operations join above. */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- no act is listed yet

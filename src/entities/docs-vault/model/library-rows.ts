@@ -13,6 +13,8 @@ export interface LibrarySourceRow extends VaultSourceFile {
   state: SourceCompileState;
   /** The slugs of the pages that cite it. */
   citedBy: readonly string[];
+  /** The slug of the page about it; one that only cites it is not here. */
+  page?: string;
   /** The Sources table's row it counts in by folder: `root` or `folder:<name>`. */
   folder?: string;
   /** No bytes and no page: there is nothing to write one from. */

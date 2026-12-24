@@ -26,20 +26,20 @@ pub struct CitedSource {
     pub anchors: Vec<String>,
 }
 
-/// O(citations).
+/// Each source once, in whichever Unicode form a citation spells it. O(citations).
 fn cited_in(body: &str) -> Vec<CitedSource> {
     let mut cited: Vec<CitedSource> = Vec::new();
-    let mut at: HashMap<&str, usize> = HashMap::new();
-    let mut seen: HashSet<(&str, &str)> = HashSet::new();
+    let mut at: HashMap<String, usize> = HashMap::new();
+    let mut seen: HashSet<(usize, &str)> = HashSet::new();
     for (path, anchor) in cited_places(body) {
-        let index = *at.entry(path).or_insert_with(|| {
+        let index = *at.entry(recorded_path(path)).or_insert_with_key(|path| {
             cited.push(CitedSource {
-                path: path.to_string(),
+                path: path.clone(),
                 anchors: Vec::new(),
             });
             cited.len() - 1
         });
-        if seen.insert((path, anchor))
+        if seen.insert((index, anchor))
             && let Some(source) = cited.get_mut(index)
         {
             source.anchors.push(anchor.to_string());
@@ -62,11 +62,11 @@ fn is_fence(line: &str) -> bool {
     rest.starts_with("```") || rest.starts_with("~~~")
 }
 
-/// Sources a page names, trimmed: a list, or one non-blank text.
+/// Sources a page names, as [`recorded_path`] reads each: a list, or one non-blank text.
 fn declared_sources(frontmatter: &Frontmatter) -> Vec<String> {
     match frontmatter.get("sources") {
-        Some(Value::List(items)) => items.iter().map(|item| trim(item).to_string()).collect(),
-        Some(Value::Text(text)) if !trim(text).is_empty() => vec![trim(text).to_string()],
+        Some(Value::List(items)) => items.iter().map(|item| recorded_path(item)).collect(),
+        Some(Value::Text(text)) if !trim(text).is_empty() => vec![recorded_path(text)],
         _ => Vec::new(),
     }
 }
@@ -171,8 +171,8 @@ fn section_bullets(
     bullets
 }
 
-/// A path a page records, as a folder walk names the file: trimmed and composed, since a page
-/// written on macOS may spell Hangul decomposed.
+/// A path a page records or cites, as every list of the folder's files names it: trimmed and
+/// composed, since a page written on macOS may spell Hangul decomposed.
 pub fn recorded_path(text: &str) -> String {
     ComposingNormalizerBorrowed::new_nfc()
         .normalize(trim(text))
@@ -218,8 +218,8 @@ fn truncation_problems(frontmatter: &Frontmatter, declared: &HashSet<&str>) -> V
         return Vec::new();
     }
     let listed: Option<Vec<String>> = match frontmatter.get("sources_truncated") {
-        Some(Value::List(items)) => Some(items.iter().map(|item| trim(item).to_string()).collect()),
-        Some(Value::Text(text)) if !trim(text).is_empty() => Some(vec![trim(text).to_string()]),
+        Some(Value::List(items)) => Some(items.iter().map(|item| recorded_path(item)).collect()),
+        Some(Value::Text(text)) if !trim(text).is_empty() => Some(vec![recorded_path(text)]),
         _ => None,
     };
     let Some(listed) = listed else {
@@ -682,6 +682,38 @@ mod tests {
                 .message
                 .ends_with("write `[[src:sources/notes.md#l3]]`.")
         );
+    }
+
+    /// macOS tools leave Hangul decomposed: a page may cite, declare and mark a source as cut short
+    /// in either form, each in its own, and it is one source.
+    #[test]
+    fn a_source_is_one_in_either_form_of_its_name() {
+        const COMPOSED: &str = "sources/\u{d68c}\u{c758}.md";
+        const DECOMPOSED: &str = "sources/\u{1112}\u{116c}\u{110b}\u{1174}.md";
+        let known: HashSet<String> = HashSet::from([COMPOSED.to_string()]);
+        for declared in [COMPOSED, DECOMPOSED] {
+            for cited in [COMPOSED, DECOMPOSED] {
+                let page = FIT
+                    .replace("[[src:sources/notes.md", &format!("[[src:{cited}"))
+                    .replace("sources/notes.md", declared)
+                    .replace(
+                        "status: draft\n",
+                        &format!("sources_truncated:\n  - {cited}\nstatus: draft\n"),
+                    )
+                    .replace(
+                        "## Decisions\n",
+                        &format!("## Decisions\n\n- So. [[src:{COMPOSED}#p1]]\n"),
+                    );
+                let check = check_page(&page, Some(&known), None);
+                assert!(
+                    check.problems.is_empty(),
+                    "{declared:?} {cited:?}: {:?}",
+                    check.problems
+                );
+                assert_eq!(check.sources, [COMPOSED]);
+                assert_eq!(PageFacts::read(&page).cited.len(), 1);
+            }
+        }
     }
 
     #[test]

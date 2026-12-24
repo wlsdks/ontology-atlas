@@ -57,7 +57,7 @@ criterion 2. Script: `scripts/records/who-catches-what.mjs`.
   of `<first parent>..<second parent>`; otherwise the fix commit itself. Later
   commits in a pull request usually answer review of the fix itself.
 - Pull request comments and review bodies, except those that open with an HTML
-  comment (`<!--`): those are written by scripts such as the landing queue.
+  comment (`<!--`): those are written by scripts such as the landing queue of the time.
 - Each issue the pull request closes: its title, body and author.
 - The `Checks` workflow's `push` runs on `main`.
 

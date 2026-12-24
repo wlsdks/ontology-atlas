@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use super::WireError;
 use super::bytes::{Reader, Writer};
 use crate::seed::{by_id, whole_count};
-use crate::{AreaPx, FittedScales, Frame, LayoutTokens, Pins, Point, Title};
+use crate::{AreaPx, Bounds, FittedScales, Frame, LayoutTokens, Pins, Point, Title};
 
 /// The largest count a round token may ask for. The three counts bound the domains' ForceAtlas2
 /// iterations, each cluster's ForceAtlas2 iterations before its size cut, and each cluster's
@@ -33,7 +33,7 @@ fn sorted<V: Copy>(map: &HashMap<String, V>) -> Vec<(&str, V)> {
     entries
 }
 
-fn tokens_in_order(t: &LayoutTokens) -> [f64; 16] {
+fn tokens_in_order(t: &LayoutTokens) -> [f64; 19] {
     [
         t.cap_spacing,
         t.domain_clearance,
@@ -51,6 +51,9 @@ fn tokens_in_order(t: &LayoutTokens) -> [f64; 16] {
         f64::from(t.relax_rounds),
         t.title_drop_px,
         t.title_half_px,
+        t.project_channel_px,
+        t.project_block_air_px,
+        t.project_held_px,
     ]
 }
 
@@ -84,6 +87,12 @@ pub fn write_settings(out: &mut Writer, settings: &FlatSettings, place_of: Place
         write_points(out, &pins.seeds, place_of);
         out.flag(pins.compact_titles);
         write_fitted(out, pins.fitted_at.as_ref());
+        out.count(pins.names.len());
+        for b in &pins.names {
+            for side in [b.min_x, b.min_y, b.max_x, b.max_y] {
+                out.f64(side);
+            }
+        }
     }
 }
 
@@ -171,6 +180,9 @@ fn read_tokens(read: &mut Reader<'_>) -> Result<LayoutTokens, WireError> {
         relax_rounds: read_rounds(read)?,
         title_drop_px: read.f64()?,
         title_half_px: read.f64()?,
+        project_channel_px: read.f64()?,
+        project_block_air_px: read.f64()?,
+        project_held_px: read.f64()?,
     })
 }
 
@@ -209,6 +221,20 @@ fn read_points(
     Ok(points)
 }
 
+fn read_boxes(read: &mut Reader<'_>) -> Result<Vec<Bounds>, WireError> {
+    let count = read.count(4 * 8)?;
+    let mut boxes = Vec::with_capacity(count);
+    for _ in 0..count {
+        boxes.push(Bounds {
+            min_x: read.f64()?,
+            min_y: read.f64()?,
+            max_x: read.f64()?,
+            max_y: read.f64()?,
+        });
+    }
+    Ok(boxes)
+}
+
 /// Reads the settings to the end of the request; `table` names the ids. Every count is checked
 /// against the bytes left and every id against the table before anything is allocated. O(bytes).
 pub fn read_settings(read: &mut Reader<'_>, table: &[String]) -> Result<FlatSettings, WireError> {
@@ -245,6 +271,7 @@ pub fn read_settings(read: &mut Reader<'_>, table: &[String]) -> Result<FlatSett
             seeds: read_points(read, table)?,
             compact_titles: read.flag()?,
             fitted_at: read_fitted(read)?,
+            names: read_boxes(read)?,
         })
     } else {
         None

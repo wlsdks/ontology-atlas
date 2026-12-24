@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: git
 date: 2026-12-24
-result: "counted before the review's repairs: 92 Git programs before in four quiet minutes on Git, 16 after"
+result: "96 Git programs in four quiet minutes on the Git screen before, 16 after"
 ---
 
 # A worktree is read when something in it changed
@@ -24,19 +24,22 @@ loops for such facts have one home, `useLiveFact`; two moved.
 
 ## What it saved
 
-These counts were made before the repairs named below, on a day when macOS told many file changes late;
-they have not been made again. Four quiet minutes in optimised builds, one waiting stand-in agent, 2,000 files, 2026-12-24, load 9
-to 18:
+Four quiet minutes in optimised builds, one waiting stand-in agent, 2,000 files, 2026-12-24, load 3 to
+10, one run each. The right half was counted after a commit in Atlas and a return to the screen:
 
-| | Before | After |
-|---|---|---|
-| Monitor, `git status` | 21 | 4 |
-| Git screen, Git programs | 92 | 16 |
-| Monitor, the page's calls | 765 | 728 |
-| Git screen, the page's calls | 349 | 450 |
+| | Before | After | Before, after a commit | After, after a commit |
+|---|---|---|---|---|
+| Monitor, `git status` | 22 | 4 | 21 | 4 |
+| Git screen, Git programs | 96 | 16 | 144 | 24 |
+| Monitor, the page's calls | 760 | 728 | 764 | 726 |
+| Git screen, the page's calls | 350 | 449 | 350 | 451 |
 
-One `git status` there takes 66 ms of CPU, 216 ms in this repository. The app's own CPU did not fall:
-0.75 and 0.73 % of a core on Monitor, 0.49 and 0.57 % on Git.
+These were made after the repairs named below, once the Mac's file notices worked again. A first count,
+before both, gave nearly the same: 21 to 4 and 92 to 16.
+
+One `git status` there takes 66 ms of CPU, 216 ms in this repository. The app's own CPU shows
+no clear change: 0.54 and 0.59 % of a core on Monitor, 0.35 and 0.50 % on Git; after a commit 0.77 and
+0.55 %, 0.50 and 0.39 %.
 
 ## What we compared it with
 
@@ -51,8 +54,8 @@ are cheap and keep the watcher alive. So the rule set beforehand was not followe
 
 macOS can lose notices and say nothing: this Mac told 6 of 30 changes, and a second listener heard the
 same 6. That was seen by using the screen; no test had shown it. The count was made on the day
-[the Mac's service for them was broken](../checks/the-mac-s-file-notices-fell-behind.md); how many a
-healthy one loses is not measured. The first lost one shows up to a minute late; a read that finds it
+[the Mac's service for them was broken](../checks/the-mac-s-file-notices-fell-behind.md). With the service
+healthy, both heard 14 of 14. The first lost one shows up to a minute late; a read that finds it
 brings ten seconds back for ten minutes (`watch-trust.ts`), and with them the old cost. If that is too
 late, shorten `WATCHED_BEAT_MS`.
 

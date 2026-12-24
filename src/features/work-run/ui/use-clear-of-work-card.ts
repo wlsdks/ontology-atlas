@@ -30,7 +30,10 @@ export function useLiftClearOfWorkCard(target: () => HTMLElement | null): number
     const resize = new ResizeObserver(() => schedule());
     // The card or the stack can mount after the card's seat opens: watch for them until both are here.
     const arrivals = new MutationObserver(() => schedule());
+    // The card's seat is its own style, which moves with a glide or, under the launch cover, without one.
+    const seatMoves = new MutationObserver(() => schedule());
     let watching = false;
+    let seatedCard: HTMLElement | null = null;
     const observed = new Set<Element>();
     const observe = (element: Element) => {
       if (observed.has(element)) return;
@@ -50,6 +53,11 @@ export function useLiftClearOfWorkCard(target: () => HTMLElement | null): number
       watching = false;
       observe(stack);
       observe(card);
+      if (card !== seatedCard) {
+        seatMoves.disconnect();
+        seatMoves.observe(card, { attributes: true, attributeFilter: ['style'] });
+        seatedCard = card;
+      }
       const box = restingBox(stack);
       const seat = landedCardBox(card);
       const meets = box.left < seat.right && box.right > seat.left && box.bottom > seat.top;
@@ -58,19 +66,14 @@ export function useLiftClearOfWorkCard(target: () => HTMLElement | null): number
     function schedule() {
       frames.request();
     }
-    // The card glides beside a dock by transition; measure where it lands.
-    const settled = (event: TransitionEvent) => {
-      if ((event.target as Element | null)?.hasAttribute?.(WORK_CARD_ATTRIBUTE)) schedule();
-    };
     schedule();
     window.addEventListener('resize', schedule);
-    document.addEventListener('transitionend', settled, true);
     return () => {
       frames.stop();
       resize.disconnect();
       arrivals.disconnect();
+      seatMoves.disconnect();
       window.removeEventListener('resize', schedule);
-      document.removeEventListener('transitionend', settled, true);
     };
   }, [open]);
   return open ? liftPx : 0;

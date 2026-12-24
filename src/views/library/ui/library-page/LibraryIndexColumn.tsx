@@ -5,7 +5,7 @@ import type { LibraryIndexSegment } from "@/shared/lib/preferences/library-prefe
 import { cn } from "@/shared/lib/cn";
 import { useToast } from "@/shared/ui/toast/toast";
 import { LibrarySection, type SourceGroupFilter } from "../index-column/LibrarySection";
-import type { LibraryUiModel } from "@/features/library";
+import type { LibraryUiModel, TakeBackImport } from "@/features/library";
 import type { LibrarySourceRow } from "@/entities/docs-vault";
 import type { LibrarySelection } from "../../model/library-selection";
 import { useOpenedGone } from "../../model/reader/use-opened-gone";
@@ -28,7 +28,7 @@ const INDEX_ROWS_FADE = { ...INDEX_FOLD_TRANSITION, transitionProperty: "opacity
 export function LibraryIndexColumn({
   onSegmentChange, onAskInside, t, localVault, workVaultScope, handle, nativeVaultRootPath,
   searchHost,
-  setSearchHost, runningSources, justAdded, lintRunning, reportUnseen,
+  setSearchHost, runningSources, homeTellsSources, newAnswers, justAdded, importUndo, lintRunning, reportUnseen,
   choose, busy, model, openImport,
   reader, sources, home, turns, indexColumn, stateFilter, groupFilter,
 }: {
@@ -41,10 +41,15 @@ export function LibraryIndexColumn({
   nativeVaultRootPath: string | null;
   searchHost: HTMLDivElement | null;
   setSearchHost: Dispatch<SetStateAction<HTMLDivElement | null>>;
-  /** Sources the Continue request in flight named. */
+  /** Sources an agent is at. */
   runningSources: ReadonlySet<string>;
+  /** The Sources home says how far each source is, so the rows do not. */
+  homeTellsSources: boolean;
+  newAnswers: ReadonlySet<string>;
   /** Sources that came in with the last Add. */
   justAdded: ReadonlySet<string>;
+  /** Takes the last import back; null where there is none, or where the reader offers it. */
+  importUndo: TakeBackImport | null;
   lintRunning: boolean;
   reportUnseen: boolean;
   choose: (next: LibrarySelection) => void;
@@ -147,7 +152,10 @@ export function LibraryIndexColumn({
             onAskInside={onAskInside}
             busy={busy}
             runningSources={runningSources}
+            homeTellsSources={homeTellsSources}
+            newAnswers={newAnswers}
             justAdded={justAdded}
+            importUndo={importUndo}
             stateFilter={stateFilter}
             groupFilter={groupFilter}
             t={t}

@@ -4,9 +4,9 @@
 use std::collections::HashSet;
 
 use confined_files::{
-    ConfinedPath, VAULT_BUILD_OUTPUT_FOLDERS, VAULT_CACHE_DIR_TAG, VAULT_WALK_MAX_DEPTH, VaultRoot,
-    WalkedKind, ensure_vault_root, vault_walk_lists, vault_walk_skips_folder,
-    vault_walk_skips_name,
+    ConfinedPath, NamesOnDisk, VAULT_BUILD_OUTPUT_FOLDERS, VAULT_CACHE_DIR_TAG,
+    VAULT_WALK_MAX_DEPTH, VaultRoot, WalkedKind, ensure_vault_root, vault_walk_lists,
+    vault_walk_skips_folder, vault_walk_skips_name,
 };
 
 use crate::files::NoteFile;
@@ -61,9 +61,15 @@ pub(crate) fn plan(
     if batch.rescan || notice.walk_truncated || notice.pruned_dirs.iter().any(|dir| dir == ".") {
         return Plan::ListAgain;
     }
+    let names = NamesOnDisk::of(root);
     let mut files = Vec::new();
     let mut unknown: Vec<String> = Vec::new();
     for relative in &batch.paths {
+        if vault_walk_lists(root.path(), relative) == Some(WalkedKind::Source)
+            && shares_its_name(root, &names, relative)
+        {
+            return Plan::ListAgain;
+        }
         match judge(root, held, notice, relative) {
             Verdict::File(file) => {
                 let path = nfc(relative);
@@ -81,6 +87,18 @@ pub(crate) fn plan(
         return Plan::ListAgain;
     }
     Plan::Files(files)
+}
+
+/// Whether another file of the folder has the source's name in the other Unicode form, so one path
+/// does not say what its row is.
+fn shares_its_name(root: &VaultRoot, names: &NamesOnDisk, relative: &str) -> bool {
+    let is_there = || {
+        let file = root.confined_file(relative.as_ref());
+        file.is_some_and(|file| file.exists())
+    };
+    names
+        .find(relative)
+        .map_or(true, |spelled| spelled != relative && !is_there())
 }
 
 /// Whether a path no row has is a folder of rows (which left with it), or another spelling of one:

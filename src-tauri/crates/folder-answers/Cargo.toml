@@ -24,6 +24,10 @@ answer-format = { path = "../answer-format" }
 confined-files = { path = "../confined-files" }
 folder-views = { path = "../folder-views" }
 meaning-findings = { path = "../meaning-findings" }
+# The folder's own search, which says whether a new source is about a saved answer's question, and
+# the reader its passages come from.
+name-match = { path = "../name-match" }
+raw-source-text = { path = "../raw-source-text" }
 ontology-graph = { path = "../ontology-graph" }
 open-folder = { path = "../open-folder" }
 # The types an organization document may name, so `type: page` of a website is not one.
@@ -40,6 +44,8 @@ icu_properties = { version = "=2.4.0", default-features = false, features = ["co
 ts-rs = { version = "12.0.1", optional = true }
 
 [dev-dependencies]
+# The questions and the folder search by meaning is measured on, already in the lock.
+serde_json = "1.0.157"
 tempfile = "3"
 
 [lints]

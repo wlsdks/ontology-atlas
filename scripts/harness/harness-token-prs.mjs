@@ -201,6 +201,7 @@ function reviewOf(bucket, leadSends) {
 
 /** Per landed PR: lead and agent tokens, agents, formation, lead sends and review signals. */
 export function reportByPr({ trees, prs: allPrs, from, to, merged }) {
+  // Until 2026-12-24 a `train/` pull request carried several others through one run; it is nobody's own.
   const trains = allPrs.filter((pr) => pr.headRefName.startsWith('train/'));
   const prs = allPrs.filter((pr) => !pr.headRefName.startsWith('train/'))
     .map((pr) => ({ ...pr, created: time(pr.createdAt), merged: time(pr.mergedAt) }));

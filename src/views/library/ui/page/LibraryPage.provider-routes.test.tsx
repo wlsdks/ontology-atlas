@@ -1,5 +1,5 @@
 import { openLibrary, press, prompted } from '@/tests/helpers/library-page-harness';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -75,23 +75,23 @@ describe('Library agent routes', () => {
   it('refreshes a retained answer through the Codex route read-only, writing only after the confirmation', async () => {
     const page = await open('codex-acp');
     press(await screen.findByTestId('library-questions-open'));
-    await waitFor(() => expect(screen.getByTestId('answer-evidence-state')).toHaveAttribute('data-state', 'unchanged'));
+    await screen.findByTestId('retained-answer-footer');
     page.bridge.write(SOURCE, REVISED);
-    await waitFor(() => expect(screen.getByTestId('answer-evidence-state')).toHaveAttribute('data-state', 'changed'));
-    press(screen.getByTestId('answer-refresh-start'));
+    press(await screen.findByTestId('answer-refresh-start'));
     await prompted(page.bridge);
     const prompt = promptText(page.bridge.lines('session/prompt')[0]);
     expect(prompt).toContain('Refresh one retained answer as a proposal.');
     expectProviderSession(page.bridge, 'codex-acp');
 
     page.bridge.agent.answer(REFRESH_BODY);
-    press(await screen.findByTestId('answer-review-open'));
-    const after = within(await screen.findByTestId('answer-comparison')).getByTestId('answer-comparison-after');
-    for (const heading of ['Summary', 'Facts', 'Decisions', 'Open questions', 'Not in sources', 'Both accounts remain unresolved']) expect(after).toHaveTextContent(heading);
+    const use = await screen.findByTestId('answer-use-new');
+    const after = screen.getByTestId('library-reader');
+    await waitFor(() => expect(after).toHaveTextContent('Both accounts remain unresolved'));
+    for (const heading of ['Facts', 'Decisions', 'Questions to resolve', 'Content not found in sources']) expect(after).toHaveTextContent(heading);
     expect(page.bridge.writes.map((write) => write.path)).toEqual([SOURCE]);
 
-    press(screen.getByTestId('answer-revision-save'));
-    await waitFor(() => expect(screen.queryByTestId('answer-comparison')).toBeNull());
+    press(use);
+    await waitFor(() => expect(page.bridge.writes).toHaveLength(2));
     const nextPath = page.bridge.writes[1]?.path;
     expect(nextPath).toMatch(/^wiki\/answers\//);
     expect(page.bridge.writes).toHaveLength(2);

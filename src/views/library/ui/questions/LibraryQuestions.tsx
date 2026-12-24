@@ -1,11 +1,12 @@
 import type { useTranslations } from 'use-intl';
 import { useId } from 'react';
-import { Check } from 'lucide-react';
-import { answerObservation, type RetainedAnswer } from '@/features/library';
+import type { RetainedAnswer } from '@/features/library';
+import type { AnswerReview } from '@/shared/lib/open-vault/library-protocol';
 import { cn } from '@/shared/lib/cn';
 import { Chip } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
-import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import type { AnswerRewrite } from '../../lib/questions/answer-rewrites';
+import { answerNews } from '../../model/questions/answer-band';
 import { StateBadge } from '../index-column/StateBadge';
 import { AgentDoor } from '../agent/AgentDoor';
 
@@ -14,10 +15,11 @@ import { AgentDoor } from '../agent/AgentDoor';
  * is saved. The heading is `text-title` because the stage owns the display step. Rows follow the
  * wiki row anatomy (`LibraryShelf`); hover moves border and ink.
  */
-export function LibraryQuestions({ answers, knownSources, hashes, onOpen, onAsk, askBlockedReason, askBlockedReasonId, agentDoor = false, headingHidden = false, t }: {
+export function LibraryQuestions({ answers, reviews, rewrites, onOpen, onAsk, askBlockedReason, askBlockedReasonId, agentDoor = false, headingHidden = false, t }: {
   answers: readonly RetainedAnswer[];
-  knownSources: ReadonlySet<string>;
-  hashes: ReadonlyMap<string, string>;
+  /** The answers that ask to be looked at again, by slug. */
+  reviews: ReadonlyMap<string, AnswerReview>;
+  rewrites: ReadonlyMap<string, AnswerRewrite>;
   onOpen: (slug: string) => void;
   onAsk: (() => void) | null;
   /**
@@ -103,8 +105,9 @@ export function LibraryQuestions({ answers, knownSources, hashes, onOpen, onAsk,
       {answers.length ? (
         <ul className="mt-6 flex flex-col gap-2">
           {answers.map((answer) => {
-            const observation = answerObservation(answer.frontmatter, knownSources, hashes);
-            const stateLabel = t(`answers.state.${observation.state}`);
+            const isWaiting = rewrites.get(answer.slug)?.phase === 'ready';
+            const asks = reviews.get(answer.slug);
+            const news = asks ? answerNews(asks, (slug) => slug).kind : null;
             const describedBy = `${observationId}-${encodeURIComponent(answer.slug)}`;
             return (
               <li key={answer.slug}>
@@ -128,30 +131,13 @@ export function LibraryQuestions({ answers, knownSources, hashes, onOpen, onAsk,
                 >
                   <span className="min-w-0 flex-1 truncate">{answer.title}</span>
                 </button>
-                {/* One observation at the grade the index spends on it: a check for the state with nothing to act on,
-                   the amber badge for the three that need a person, a plain caption for the one nothing has
-                   measured, and a caption count for alternatives. */}
+                {/* What waits on the person: a new answer, else what moved since this one; and a count of alternatives. */}
                 <div id={describedBy} className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption leading-body text-[color:var(--color-text-tertiary)]">
-                  <span
-                    data-testid="answer-observation"
-                    data-state={observation.state}
-                    className="flex flex-none items-center"
-                  >
-                    {observation.state === 'unchanged' || observation.state === 'rewritten' ? (
-                      /*
-                       * The check the source list uses for nothing to do here: aria-hidden glyph, word in `sr-only`. A
-                       * rewritten page joins it, since an amber badge would ask for work already done.
-                       */
-                      <>
-                        <Check size={ICON_SIZE.sm} aria-hidden />
-                        <span className="sr-only">{stateLabel}</span>
-                      </>
-                    ) : observation.state === 'unmeasured' ? (
-                      stateLabel
-                    ) : (
-                      <StateBadge tone="warning">{stateLabel}</StateBadge>
-                    )}
-                  </span>{' '}
+                  {isWaiting ? (
+                    <span data-testid="answer-waiting" className="text-[color:var(--color-text-primary)]">{t('answers.band.arrived')}</span>
+                  ) : news ? (
+                    <StateBadge tone="warning" testId="answer-review">{t(`answers.band.asks.${news}`)}</StateBadge>
+                  ) : null}{' '}
                   {answer.alternatives > 1 ? <span>{t('answers.alternatives', { count: answer.alternatives })}{' '}</span> : null}
                   {/* A thread whose earlier answer is missing is a broken edge, not a
                       footnote — the same grade as a missing source. */}

@@ -12,9 +12,10 @@ const NO_DASH: number[] = [];
 
 /** One disc the agents' work colours: its own size and fill, with its core and its rim each in their own ink. */
 export function paintTintedDisc(ctx: CanvasRenderingContext2D, d: Disc, tint: DiscTint, corePx: number, plain: boolean, tokens: FlatGraphTokens, ground: string): void {
+  if (tint.size <= 0) return;
   const kept = 1 - d.hollow;
   ctx.beginPath();
-  ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+  ctx.arc(d.x, d.y, d.r * tint.size, 0, Math.PI * 2);
   if (plain) {
     // A crowd shrank it to a dot, which has no rim to tell a change by: it takes the rim's ink whole.
     ctx.fillStyle = sunk(tint.rim, ground, tint.rimInk);
@@ -32,7 +33,7 @@ export function paintTintedDisc(ctx: CanvasRenderingContext2D, d: Disc, tint: Di
   ctx.setLineDash(NO_DASH);
   if (d.state === "unknown") return;
   ctx.beginPath();
-  ctx.arc(d.x, d.y, corePx, 0, Math.PI * 2);
+  ctx.arc(d.x, d.y, corePx * tint.size, 0, Math.PI * 2);
   ctx.fillStyle = sunk(tint.core, ground, tint.coreInk);
   ctx.globalAlpha = kept;
   ctx.fill();
@@ -40,12 +41,13 @@ export function paintTintedDisc(ctx: CanvasRenderingContext2D, d: Disc, tint: Di
 }
 
 /** The element dots the agents' work colours, each whole. */
-export function paintTintedDots(ctx: CanvasRenderingContext2D, marks: ReadonlyMap<Dot, { ink: string; share: number }>, ground: string): void {
-  for (const [d, { ink, share }] of marks) {
+export function paintTintedDots(ctx: CanvasRenderingContext2D, marks: ReadonlyMap<Dot, { ink: string; share: number; size: number }>, ground: string): void {
+  for (const [d, { ink, share, size }] of marks) {
+    if (size <= 0) continue;
     ctx.globalAlpha = d.alpha + (1 - d.alpha) * share * Math.min(1, d.alpha / DOT_ALPHA);
     ctx.fillStyle = sunk(ink, ground, d.ink);
     ctx.beginPath();
-    ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+    ctx.arc(d.x, d.y, d.r * size, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.globalAlpha = 1;

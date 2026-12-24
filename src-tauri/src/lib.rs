@@ -114,6 +114,7 @@ fn register_operations<R: tauri::Runtime>(
     catalogue: &mut act_door::CatalogueBuilder,
 ) {
     work_status::operations::register(catalogue, &work_status::running::Running::of(app));
+    gray_area::operations::register(catalogue, &gray_area::reads::Reads);
     git::operations::register(catalogue, &git::reads::Reads);
     vault::operations::register(catalogue, &vault::reads::Reads);
     features::register(app, catalogue);
@@ -607,6 +608,7 @@ pub fn run() {
             library::source_import::import_source_files,
             library::source_import::import_offered_sources,
             library::running_imports::stop_source_import,
+            library::import_undo::undo_source_import,
             library::source_discovery::discover_source_candidates,
             library::reveal::reveal_vault_file,
             library::reveal::reveal_sources_folder,

@@ -10,12 +10,12 @@ const relation = (source: string, target: string, relationType: string) => ({ so
 const tokens: FlatLayoutSettings['tokens'] = {
   capSpacing: 36, domainClearance: 58, clusterGap: 56, hubClearance: 110, aspect: 1.6, elementPitch: 13, elementHole: 22,
   orphanPitch: 22, flowWeight: 0.6, anchorWeight: 0.12, anchorReach: 3, domainIterations: 400, capabilityIterations: 240,
-  relaxRounds: 60, titleDropPx: 46, titleHalfPx: 84,
+  relaxRounds: 60, titleDropPx: 46, titleHalfPx: 84, projectChannelPx: 96, projectBlockAirPx: 56, projectHeldPx: 64,
 };
 const graph: MapGraph = { nodes: [concept('domain:a', 'domain'), concept('domain:b', 'domain')], edges: [] };
 const places = conceptPlaces(graph.nodes);
 const pinned = (positions: readonly string[]) =>
-  writeFlatSettings(places, { tokens, frame: null, pins: { positions: new Map(positions.map((id) => [id, { x: id.length, y: 1 }])), seeds: new Map(), compactTitles: false } });
+  writeFlatSettings(places, { tokens, frame: null, pins: { positions: new Map(positions.map((id) => [id, { x: id.length, y: 1 }])), seeds: new Map(), compactTitles: false, names: [] } });
 
 describe('a map request', () => {
   it('writes equal pins filled in another order as equal bytes', () => {
@@ -31,7 +31,7 @@ describe('a map request', () => {
 
   it('names an id the part repeats once, after the concepts', () => {
     const part = writeFlatSettings(places, {
-      tokens, frame: null, pins: { positions: new Map([['domain:gone', { x: 0, y: 0 }]]), seeds: new Map([['domain:gone', { x: 1, y: 1 }]]), compactTitles: false },
+      tokens, frame: null, pins: { positions: new Map([['domain:gone', { x: 0, y: 0 }]]), seeds: new Map([['domain:gone', { x: 1, y: 1 }]]), compactTitles: false, names: [] },
     });
     expect(part.beside).toEqual(['domain:gone']);
   });
@@ -64,7 +64,7 @@ describe('a map reply', () => {
     const reply = Uint8Array.from([
       FLAT_VIEW, 2, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0,
       ...new Uint8Array(new Float64Array([0, 0, 0, 0]).buffer),
-      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     ]);
     const padded = new Uint8Array(reply.length + 8);
     padded.set(reply, 5);

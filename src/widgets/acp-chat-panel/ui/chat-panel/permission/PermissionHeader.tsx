@@ -57,6 +57,7 @@ export function PermissionHeader({
         id="acp-permission-title"
         ref={titleRef}
         tabIndex={-1}
+        data-waits-for-person={taskBound ? '' : undefined}
         className="wrap-anywhere text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] focus-visible:outline-none"
       >
         {titleIcon ? <span className="mr-2 inline-flex h-[1lh] items-center align-top">{titleIcon}</span> : null}

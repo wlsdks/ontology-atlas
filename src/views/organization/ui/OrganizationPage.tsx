@@ -82,6 +82,7 @@ import { addressOfRoom, roomOfAddress, toggleSeat } from '../model/meeting-room'
 import { addressOfView, hasPlacesToDraw, viewOfAddress, type OrganizationView } from '../model/organization-view';
 import { useOrganizationChart } from '../model/use-organization-chart';
 import { afterTurnParts, readDifference, type ReadDifference } from '../model/read-difference';
+import { citedSources } from '@/shared/lib/organization/cited-sources';
 import { rulingFailure } from '@/shared/lib/organization/ruling-failure';
 import { factNames, relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
 import { holderUnread } from '@/shared/lib/organization/unread-files';
@@ -212,6 +213,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     rootPath: mode === 'local' && organizationFolder ? rootPath : null,
     readNow,
     drops: true,
+    cited: useMemo(() => citedSources(overview), [overview]),
   });
   const startBody = useStartBody();
   // The vault confirm stays mounted after its first drop, so it closes with its exit.

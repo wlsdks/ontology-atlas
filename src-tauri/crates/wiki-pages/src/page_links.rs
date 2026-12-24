@@ -4,6 +4,7 @@
 use std::sync::LazyLock;
 
 use answer_format::whitespace::trim;
+use icu_normalizer::ComposingNormalizerBorrowed;
 use regex::Regex;
 
 use crate::wiki_template::WIKI_DIR;
@@ -13,9 +14,11 @@ static LINK: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 /// A link target as the folder names a page: `wiki/<slug>` without `.md`. A bare name folds into
-/// `wiki/`; a target that already holds a `/` addresses the vault root and is left alone.
+/// `wiki/`; a target that already holds a `/` addresses the vault root and is left alone. Composed,
+/// as slugs are.
 fn page_slug(target: &str) -> Option<String> {
-    let trimmed = trim(target);
+    let composed = ComposingNormalizerBorrowed::new_nfc().normalize(target);
+    let trimmed = trim(&composed);
     let slug = trimmed.strip_suffix(".md").unwrap_or(trimmed);
     if slug.is_empty() || slug.starts_with("src:") {
         return None;

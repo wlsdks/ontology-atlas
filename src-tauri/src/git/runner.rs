@@ -827,7 +827,6 @@ pub(crate) fn local_git_read(
 
 /// [`local_git_read`] for a caller whose own answer has no deadline: this one read has
 /// [`LOCAL_GIT_READ_DEADLINE`].
-#[cfg(not(windows))]
 pub(crate) fn lone_local_git_read(
     cwd: &Path,
     args: &[&str],

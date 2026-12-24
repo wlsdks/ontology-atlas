@@ -37,13 +37,14 @@ const PICTURE: LayoutPicture = { folder: "f", area: { width: 1600, height: 900 }
 function map(folderName: string) {
   claimFlatGraphFolder(folderName);
   const layouts: RunningLayouts = createRunningLayouts();
-  const asked: { request: FlatLayoutRequest; answer: () => Promise<FlatLayoutReply>; refuse: () => void }[] = [];
+  const asked: { request: FlatLayoutRequest; answer: (crowded?: string[]) => Promise<FlatLayoutReply>; refuse: () => void }[] = [];
   const source: FlatLayoutSource = (request) => {
     const { promise, resolve, reject } = Promise.withResolvers<FlatLayoutReply>();
     asked.push({
       request,
-      answer: async () => {
-        const reply = await layoutProgramSource(request);
+      answer: async (crowded) => {
+        const settled = await layoutProgramSource(request);
+        const reply = crowded ? { ...settled, crowded } : settled;
         resolve(reply);
         return reply;
       },
@@ -85,6 +86,25 @@ describe("a save while the map is being laid out", () => {
     const world = await newest.world;
     expect(world.nodeById.has("a4")).toBe(true);
     for (const id of shown) expect({ x: world.nodeById.get(id)!.x, y: world.nodeById.get(id)!.y }, id).toEqual(reply.positions.get(id));
+  });
+
+  it("hands on the domains an overtaken layout found no free place in, once and to its own folder", async () => {
+    const { asked, build, layouts } = map("running-layout-crowded");
+    build(folder(false)).cancel();
+    const newest = build(folder(true));
+    await asked[0]!.answer(["a"]);
+    await expect.poll(() => asked.length).toBe(2);
+    await asked[1]!.answer([]);
+    await newest.world;
+    expect(layouts.drawn(), "the map drawn stands on places that crowd it").toEqual(["a"]);
+    expect(layouts.drawn()).toEqual([]);
+
+    build(folder(false)).cancel();
+    build(folder(true)).cancel();
+    await asked[2]!.answer(["a"]);
+    await Promise.resolve();
+    build(folder(true), { ...PICTURE, folder: "another" }).cancel();
+    expect(layouts.drawn(), "another folder's map hears nothing of it").toEqual([]);
   });
 
   it("gives the running layout's answer to a build that changed nothing a layout reads", async () => {
