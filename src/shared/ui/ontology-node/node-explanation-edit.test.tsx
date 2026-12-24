@@ -5,7 +5,7 @@ import { IntlProvider } from "use-intl";
 import enMessages from "../../../../messages/en.json";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { codedFailure } from "@/shared/lib/failures/failure-code";
-import { answerAskedClose, hasUnsavedText } from "@/shared/lib/navigation/unsaved-text";
+import { answerAskedClose, dropUnsavedText, endingLosesWords, hasUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 
 import { NodeExplanationEdit, type NodeExplanationDrafts, type NodeExplanationEditLabels } from "./node-explanation-edit";
 
@@ -290,10 +290,14 @@ describe("NodeExplanationEdit", () => {
     expect(onLeft).toHaveBeenCalledTimes(1);
   });
 
-  it("still asks once the file is gone, since nothing would lead back to a draft", () => {
+  it("still asks once the file is gone, and leaves no hidden draft behind once the person lets the words go", () => {
     const { rerender } = render(<Kept />);
     write("mine");
     rerender(<Kept isGone />);
     expect(hasUnsavedText()).toBe(true);
+    expect(endingLosesWords(), "the draft outlives the app").toBe(false);
+    act(() => dropUnsavedText());
+    fireEvent.keyDown(screen.getByTestId("node-explanation-input"), { key: "Escape" });
+    expect(screen.queryByTestId("node-explanation-waiting")).toBeNull();
   });
 });

@@ -196,7 +196,7 @@ export function ProjectQuickEditPanel({
   const showsLocalizedName = Boolean(displayName && displayName !== project.name);
 
   // Closing the drawer keeps the text; leaving the page would not. Staying with it shows it again.
-  useUnsavedText(hasChanges, REPLACED_BY, () => setOpen(true));
+  useUnsavedText(hasChanges, REPLACED_BY, { resume: () => setOpen(true) });
 
   const changedLabels = useMemo(() => {
     const labels: string[] = [];

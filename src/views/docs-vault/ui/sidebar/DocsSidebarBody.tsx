@@ -91,6 +91,8 @@ function useDocumentNameFilter(query: string): HeldAnswerState<DocsTreeSearch> {
 
 export interface DocsSidebarBodyProps {
   toReview: ToReviewCounts | null;
+  /** Stands over every row of the list: the documents that left the folder with words never saved. */
+  above?: ReactNode;
   pinnedSlugs: string[];
   recentSlugs: string[];
   selectedSlug: string | null;
@@ -216,6 +218,7 @@ function OrderOption({
 
 export function DocsSidebarBody({
   toReview,
+  above,
   pinnedSlugs,
   recentSlugs,
   selectedSlug,
@@ -529,6 +532,7 @@ export function DocsSidebarBody({
       ) : null}
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        {above}
         <ReviewQueueSection toReview={toReview} t={t} />
         {/* Drawn before Git has answered and with nothing to list, so the tree below never moves when dates arrive. */}
         {docsBySlug.size > 0 ? (

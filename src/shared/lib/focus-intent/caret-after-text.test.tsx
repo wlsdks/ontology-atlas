@@ -22,6 +22,12 @@ it.each([['a hook', HeldRef], ['a ref', OwnRef]])('stands at the end of the text
   expect(field.selectionStart).toBe(4);
 });
 
+it('leaves a name that opens selected as it is', () => {
+  render(<input aria-label="name" defaultValue="Refund" ref={(field) => { field?.select(); caretAfterText(field); }} />);
+  const field = screen.getByRole<HTMLInputElement>('textbox');
+  expect([field.selectionStart, field.selectionEnd]).toEqual([0, 6]);
+});
+
 it('leaves a field that has no caret alone', () => {
   render(<input type="number" aria-label="count" ref={caretAfterText} defaultValue={3} />);
   expect(screen.getByRole('spinbutton')).toHaveValue(3);

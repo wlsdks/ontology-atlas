@@ -9,6 +9,8 @@ import { draftStorageKey, inLineFeeds } from './editor-text';
 
 export interface EditorDraft {
   slug: string;
+  /** The document's own title: once its file is gone, nothing else can name these words. */
+  title?: string;
   content: string;
   diskContent: string;
   diskMtime?: number;
@@ -24,6 +26,7 @@ export function parseEditorDraft(raw: string, slug: string): EditorDraft | null 
     !parsed ||
     typeof parsed !== 'object' ||
     parsed.slug !== slug ||
+    (parsed.title !== undefined && typeof parsed.title !== 'string') ||
     typeof parsed.content !== 'string' ||
     typeof parsed.diskContent !== 'string' ||
     (parsed.diskMtime !== undefined && typeof parsed.diskMtime !== 'number') ||

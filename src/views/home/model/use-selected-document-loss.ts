@@ -49,7 +49,7 @@ const documentOf = (node: KnowledgeGraphNode | null) => (node ? resolveNodeDocum
  */
 export function useSelectedDocumentLoss({ selectedSlug, found, folder, draftScope, ready, documents, openPage, follow, openDocument, toast, t }: Options) {
   const [shown, setShown] = useState<Shown | null>(null);
-  // Words a draft keeps are not asked about, yet with the file gone nothing would lead back to them.
+  // Words a draft keeps are not asked about, yet the page that shows them here would close over them.
   const shownDocument = documentOf(shown?.node ?? null);
   const heldInEditor = useSyncExternalStore(
     subscribeEditorHolds,

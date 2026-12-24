@@ -48,7 +48,7 @@ interface KeptWords {
 export interface NodeExplanationDrafts {
   /** The words left here before, or null. */
   waiting: KeptWords | null;
-  /** No way leads back to a draft, so leaving still asks. */
+  /** The file the words are for left the folder: nothing can be saved, and leaving asks. */
   isGone: boolean;
   /** Answers whether the words are really kept. */
   keep: (words: KeptWords) => boolean;
@@ -96,7 +96,7 @@ export function NodeExplanationEdit({
   const isKept = stored && drafts !== undefined && !isGone;
   const saysGone = useSaysGone(isGone);
   const holds = editing && dirty;
-  useUnsavedText(holds && !isKept);
+  useUnsavedText(holds && !isKept, undefined, stored ? { letGo: drafts?.forget } : undefined);
   const hold = drafts?.hold;
   useEffect(() => (holds ? hold?.() : undefined), [hold, holds]);
   const onUnmount = useEffectEvent(() => {
