@@ -72,8 +72,9 @@ impl Surroundings {
         self.worktrees.iter().map(|(folder, _)| folder.as_path())
     }
 
-    /// Every check that needs no lock, and when Cargo last compiled in the folder. A link in the profile's place is
-    /// not found, and `confined_files::HeldProfile` refuses one put there since.
+    /// Every check that needs no lock, and when Cargo last compiled in the folder. A profile that is a link
+    /// or has no `.cargo-lock` is not found, and `confined_files::HeldProfile` refuses one that became so
+    /// since.
     pub(super) fn check(
         &self,
         place: &Place,
@@ -82,9 +83,6 @@ impl Surroundings {
     ) -> Result<SystemTime, Kept> {
         if !self.worktrees().any(|folder| folder == place.worktree) {
             return Err(Kept::Unlisted);
-        }
-        if !has_lock_file(&place.profile) {
-            return Err(Kept::NoLockFile);
         }
         let volume = computer.volume(&place.profile).ok();
         if self.device.is_none() || volume.map(|volume| volume.device) != self.device {
