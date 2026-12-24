@@ -74,6 +74,7 @@ export function AcpChatPanelKeeper() {
                 <PanelBody
                   load={load}
                   {...(panel.seated ? heldProps(panel.key, panel.props) : awayProps(panel.props))}
+                  draftStore={panel.props.draftStore ?? panel.drafts}
                   leftAtRest={leftAtRest(panel)}
                   onWorkEnded={sayWorkEnded}
                   onAgentUpChange={keptPanels.agentReporter(panel.key)}

@@ -8,10 +8,11 @@ routes: [/topology]
 
 # Agent panel
 
-Ordinary unsent chat text survives leaving Map and returning to the same opened
-folder. Recovery is memory-only and keyed by the actual folder handle; another
-folder with the same name does not inherit it. Sending or clearing removes the
-recoverable text. Prepared evidence requests remain within their originating
+Ordinary unsent chat text waits in its dock for as long as the app runs: after
+another screen, and after another folder was opened and this one again. Every
+chat dock keeps its own, by the folder's path; another folder with the same name
+does not inherit it. It is held in memory only, so quitting asks first. Sending
+or clearing removes the recoverable text. Prepared evidence requests remain within their originating
 review context. Restoring text never sends it. Opening the dock from the map Agent button records
 that button as the return target, including pointer activation on macOS WebKit.
 Closing the dock restores focus there so Enter can reopen it without navigating

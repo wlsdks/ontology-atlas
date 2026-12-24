@@ -23,7 +23,8 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { useTranslations } from 'use-intl';
 import { subjectSuggestions } from "@/features/acp-session";
-import { createChatDraftStore, reportChatDraftPresence, type ChatDraftPresence } from "../../model/agent/chat-draft-store";
+import { createChatDraftStore } from "@/shared/lib/agent-chat/chat-drafts";
+import { reportChatDraftPresence, type ChatDraftPresence } from "../../model/agent/chat-draft-presence";
 import { useMapRequestsGivenBack } from "../../model/agent/use-map-requests-given-back";
 import { followSession } from "../../model/agent/agent-marks/use-agent-work";
 import { focusAnswererPicker } from "../../model/agent/answerer-focus";
@@ -134,7 +135,7 @@ export function TopologyAgentDock({
   const { acpTurnStartedAtRef, acpMcpServers, handleAcpTurnActivityChange, handleAcpWorkReceipt } = topologyAgentActivity;
   const { meaningAnalysisContext, analysisCapture, captureTaskBaseline } = topologyTurnCapture;
   const { edgePanelModel, setAcpRelationPreview } = topologyAuthoring;
-  const draftStore = useMemo(() => createChatDraftStore(vault.handle), [vault.handle]);
+  const draftStore = useMemo(() => createChatDraftStore(gitVaultPath && `map:${gitVaultPath}`), [gitVaultPath]);
   const keepWaitingDraft = useCallback((text: string) => draftStore.write({ text, prefillNonce: null }), [draftStore]);
   const draftContextKey=JSON.stringify([gitVaultPath,vaultAgentPrefill?.nonce,investigationBasis?.nonce]);
   const [draftContext,setDraftContext]=useState<ChatDraftPresence>(null);
