@@ -67,6 +67,13 @@ Records live in `atlas-check-passes/` under the Git common directory, shared by
 worktrees and pruned past 5,000; `--fresh` ignores them, and under `CI` none is
 read or written: a pull request and a release run whole.
 
+**Kept unit tests in a run by hand.** `vitest run` over folders leaves out each
+unit test file that passed on the same inputs, prints how many, and always runs a
+file named by its path. A test that asks the `site-data` program counts what that
+program is built from. A file that reads the disk otherwise, contract tests, a
+watch, and a run with an option such as `-t` or `--coverage` run whole, as CI does.
+`ATLAS_RUN_EVERY_TEST=1` runs every file (`scripts/ci/vitest-kept-files.mjs`).
+
 **Kept browser and Rust passes.** A Playwright step keeps one pass per spec
 file, and a Rust step one per crate for its tests, its clippy and its Windows
 clippy; the next run starts only those without one
