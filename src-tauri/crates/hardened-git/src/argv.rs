@@ -47,10 +47,27 @@ const READ_HARDENING: [&str; 6] = [
 ];
 
 /// Repository hooks run a repository-controlled command (`post-index-change` on `status`,
-/// `post-checkout` on `restore`, `post-merge` on `pull`), so they are disabled for every verb
-/// except the snapshot commit, which must run the person's own pre-commit hook. This setting
-/// covers the hook files; a hook a config names is turned off by name (`crate::config_overrides`).
-const HOOKS_HARDENING: [&str; 2] = ["-c", "core.hooksPath=/dev/null"];
+/// `post-checkout` on `restore`, `post-merge` on `pull`), so they are disabled for every run
+/// except a person's commit, which must run their own pre-commit hook. This setting covers the
+/// hook files; a hook a config names is turned off by name (`crate::config_overrides`).
+const HOOKS_HARDENING: [&str; 2] = ["-c", NO_HOOK_FILES];
+const NO_HOOK_FILES: &str = "core.hooksPath=/dev/null";
+
+/// `args` as a run Atlas makes by itself: a commit nobody pressed for starts no hook and no signing
+/// program the repository names, and reaches no remote. Every other verb runs so anyway. A commit
+/// that does not come through here is a person's (`is_persons_commit`).
+pub fn as_own_run<'a>(args: &[&'a str]) -> Vec<&'a str> {
+    let is_commit = subcommand_of(args) == Some("commit");
+    let hooks_off = HOOKS_HARDENING.iter().filter(|_| is_commit);
+    hooks_off.chain(args).copied().collect()
+}
+
+/// Whether `args` is a commit a person pressed for, the one run that starts their hooks and their
+/// signing program. Only what stands before the verb can say otherwise: a message is any text.
+pub(crate) fn is_persons_commit<S: AsRef<str>>(args: &[S]) -> bool {
+    let mut before = args.iter().take(subcommand_at(args).unwrap_or_default());
+    subcommand_of(args) == Some("commit") && before.all(|word| word.as_ref() != NO_HOOK_FILES)
+}
 
 /// `ext::` transports run an arbitrary command; a hostile remote URL must not reach one. A pull
 /// leaves a submodule's files alone, as `git` does unless a setting says otherwise: the pull may be
@@ -165,7 +182,7 @@ pub(crate) fn hardened_git_argv<S: AsRef<str>>(
     command_line.extend(READ_HARDENING.iter().map(OsString::from));
     let overrides = config_overrides_for(cwd, args, environment)?;
     refuse_filtered_files(cwd, args, &overrides.replaced, environment)?;
-    if subcommand != Some("commit") {
+    if !is_persons_commit(args) {
         command_line.extend(HOOKS_HARDENING.iter().map(OsString::from));
         command_line.extend(overrides.hooks_off.iter().map(OsString::from));
     }
