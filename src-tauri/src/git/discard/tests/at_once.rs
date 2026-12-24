@@ -5,8 +5,7 @@ use std::sync::mpsc::channel;
 use std::time::Duration;
 
 use super::*;
-use crate::git::held_text::{OnlyAct, git_held_texts};
-use crate::git::repo::find_repo_root;
+use act_door::{Claim, Turns};
 
 fn edited() -> Planted {
     let planted = repository(&[("a.txt", "one\n")]);
@@ -17,13 +16,13 @@ fn edited() -> Planted {
 #[test]
 fn an_act_holds_up_the_next_one_of_its_repository_and_nothing_else() {
     let (here, elsewhere) = (edited(), edited());
-    let root = find_repo_root(&here.work).unwrap().unwrap();
+    let root = here.work.clone();
     let is_over = &AtomicBool::new(false);
     let (began, begins) = channel();
     let (ends, end) = channel();
     std::thread::scope(|scope| {
         scope.spawn(move || {
-            let running = OnlyAct::wait(&root);
+            let running = Turns::of_the_app().wait([Claim::repository(&root)]);
             began.send(()).unwrap();
             // Where the others wait for it all the same, the test fails and does not hang.
             let _ = end.recv_timeout(Duration::from_secs(20));

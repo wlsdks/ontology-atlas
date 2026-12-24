@@ -1,4 +1,5 @@
 import type { StaysFor } from '@/features/acp-session';
+import { folderHolder, folderHolds, type FolderHold } from '@/shared/lib/agent-chat/folder-holds';
 
 import type { AcpChatPanelProps, HeldRequest, OpeningRequest } from '../ui/chat-panel/chat-panel-props';
 import { chatScreenOf, type FolderBusy } from './folder-busy';
@@ -148,6 +149,7 @@ function publish(next: readonly KeptPanel[]) {
   for (const map of [busyReporters, agentReporters, sentReporters, typedReporters, typedSettledReporters, handedTakers, stopReporters, stuckReporters, unsentReporters, toolPickers, turnReporters, typedRequests]) {
     for (const key of map.keys()) if (!next.some((panel) => panel.key === key)) map.delete(key);
   }
+  folderHolds.tell('kept-panels', panels.flatMap(holdOf));
   announce();
   const beside = gone.some(atWork);
   for (const { text } of strayWords.tell()) sayNotSent?.(text, beside ? 'beside' : 'alone');
@@ -209,6 +211,13 @@ function mayRunAway(panel: KeptPanel): boolean {
 
 function holdsFolder(panel: KeptPanel): boolean {
   return panel.withdraw !== null || (panel.busy && (panel.outlives || panel.waited) && !panel.readOnly);
+}
+
+function holdOf(panel: KeptPanel): FolderHold[] {
+  const { key, props, waiting, stop, busy, readOnly } = panel;
+  const holds = holdsFolder(panel);
+  if (!props.vaultRoot || (!holds && (!busy || readOnly))) return [];
+  return [{ key, folder: props.vaultRoot, waiting, stop, yields: !holds }];
 }
 
 /**
@@ -390,7 +399,7 @@ export function awayProps(props: AcpChatPanelProps): AcpChatPanelProps {
  * at rest holds it only against a newcomer with no agent of its own yet. An empty `key` names a panel
  * the keeper does not hold, which runs beside what goes on out of sight.
  */
-export function folderHolder(key: string, vaultRoot: string | null): KeptPanel | null {
+export function keptHolder(key: string, vaultRoot: string | null): KeptPanel | null {
   if (!vaultRoot) return null;
   const started = panels.some((panel) => panel.key === key && panel.agentUp);
   return panels.find((panel) => panel.key !== key && panel.props.vaultRoot === vaultRoot
@@ -408,12 +417,27 @@ export function folderBusyOf(holder: KeptPanel | null): FolderBusy | null {
   return holder.stop ? { work: holder.waiting ? 'waiting' : 'working', commands: [], screen, stop: holder.stop } : null;
 }
 
+/** What keeps the conversation `key` from its folder: another one the keeper holds, or a turn that runs outside it. */
+export function folderBusyFor(key: string, vaultRoot: string | null): FolderBusy | null {
+  const kept = keptHolder(key, vaultRoot);
+  if (kept) return folderBusyOf(kept);
+  const turn = folderHolder(key, vaultRoot);
+  return turn?.stop ? { work: turn.waiting ? 'waiting' : 'working', commands: [], screen: null, stop: turn.stop } : null;
+}
+
+/** Hears of all that `folderBusyFor` reads. */
+export function subscribeToFolderBusy(listener: () => void): () => void {
+  const stops = [keptPanels.subscribe(listener), folderHolds.subscribe(listener)];
+  return () => stops.forEach((stop) => stop());
+}
+
 /**
  * The props of a panel as the folder now stands: while another conversation holds that, it starts
  * nothing and its Stop is that one's. Asked for at each draw and never kept, so no panel waits on.
+ * A turn that only reads goes on beside the hold, and its panel gives way once it ends.
  */
 export function heldProps(key: string, props: AcpChatPanelProps): AcpChatPanelProps {
-  const folderBusy = folderBusyOf(folderHolder(key, props.vaultRoot));
+  const folderBusy = keptPanels.isBusy(key) ? null : folderBusyFor(key, props.vaultRoot);
   return folderBusy ? { ...props, sessionEnabled: false, folderBusy } : props;
 }
 
@@ -519,6 +543,7 @@ export const keptPanels = {
   },
   /** Whether the conversation has other work, so a message must not say that its agent never started. */
   atWork: (key: string) => atWork(panels.find((panel) => panel.key === key)),
+  isBusy: (key: string) => panels.some((panel) => panel.key === key && panel.busy),
   settleRequest: takeBack,
   /** Whether a panel already shows the person that the request was not sent. */
   showsUnsent: (nonce: number) => panels.some((panel) => openingLedger.showsUnsent(panel.key, nonce)),
@@ -547,7 +572,7 @@ export const keptPanels = {
    * while another conversation holds the folder, or once the app itself goes. Called before `leave`.
    */
   keepLeft(key: string, screenProps: AcpChatPanelProps, left: LeftRequest): boolean {
-    if (parking === null || folderHolder(key, screenProps.vaultRoot)) return false;
+    if (parking === null || keptHolder(key, screenProps.vaultRoot) || folderHolder(key, screenProps.vaultRoot)) return false;
     const before = panels.find((panel) => panel.key === key);
     if (before?.broke || before?.busy || (before?.withdraw && !before.left)) return false;
     settleEndedTurns(key, { ...screenProps, sessionEnabled: true });

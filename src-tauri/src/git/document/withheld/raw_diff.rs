@@ -36,11 +36,6 @@ pub(in super::super::super) struct DiffedFile {
 }
 
 impl DiffedFile {
-    /// Whether it lies, or lay before a move, outside the folder.
-    pub(in super::super::super) fn is_outside(&self, vault_spec: &str) -> bool {
-        !self.names.iter().all(|name| is_inside(name, vault_spec))
-    }
-
     pub(super) fn names_in(&self, vault_spec: &str) -> impl Iterator<Item = &str> {
         self.names
             .iter()

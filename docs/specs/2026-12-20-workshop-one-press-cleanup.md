@@ -297,3 +297,4 @@ and nothing else changes.
 
 - 2026-12-20: first draft.
 - 2026-12-20: built. Removing a worktree with a 5.1 GB `target` (15,180 files) took 1.6 s, so rows do not show sizes (Risk 3). Added copy: `cleanup.cancel`, `cleanup.failed`, `cleanup.kept.morePaths`.
+- 2026-12-24: the cleanup and its Put back became acts of the door (`docs/architecture/acts.md`), with the log line in `acts.log`; `workshop-cleanup.log` stays on disk, untouched and unread. Also kept from then on: a worktree that holds another repository at any depth, one with a submodule, one with more ignored files than Atlas looks through, and a worktree and branch in an unfinished rebase, merge, pick, revert, `git am` or bisect. A row says when Atlas cannot tell what happened, and Put back is offered until everything is whole.

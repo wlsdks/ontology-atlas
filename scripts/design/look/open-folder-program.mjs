@@ -2,9 +2,6 @@
 // process the source reads ask too (`source-text-program.mjs`), which keeps the folder in
 // `open-folder`. The caller sends each file once, then the files of each saved batch, and gets the
 // messages the app's channel carries. No row is made here.
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import path from "node:path";
-
 import { askLayoutProgram } from "./layout-program.mjs";
 import { askServeProgram } from "./source-text-program.mjs";
 
@@ -92,37 +89,6 @@ export function changeOpenFolder(openId, files, ask = askServeProgram) {
  */
 export function resyncOpenFolder(openId, ask = askServeProgram) {
   return asked({ command: "open_vault_resync", openId }, ask);
-}
-
-/**
- * Every file under `root` with its time and bytes, for a caller that opens a folder on disk. Hidden
- * entries are left out: the app's walk never reads them.
- * @param {string} root
- * @returns {FolderFile[]}
- */
-export function readFolderFiles(root) {
-  const files = [];
-  const walk = (relative) => {
-    for (const entry of readdirSync(path.join(root, relative), { withFileTypes: true })) {
-      if (entry.name.startsWith(".")) continue;
-      const relativePath = relative ? `${relative}/${entry.name}` : entry.name;
-      if (entry.isDirectory()) walk(relativePath);
-      else if (entry.isFile()) {
-        const full = path.join(root, relativePath);
-        files.push({ relativePath, mtimeMs: Math.trunc(statSync(full).mtimeMs), content: readFileSync(full) });
-      }
-    }
-  };
-  walk("");
-  return files;
-}
-
-/**
- * A folder of this repository as `readFolderFiles` reads it.
- * @param {string} relative
- */
-export function readRepositoryFolderFiles(relative) {
-  return readFolderFiles(path.join(import.meta.dirname, "../../..", relative));
 }
 
 /**

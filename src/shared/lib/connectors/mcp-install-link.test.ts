@@ -154,10 +154,10 @@ describe('install link — the attacks', () => {
     expect(result.droppedValues).toEqual(['NOTION_TOKEN', 'NOTION_VERSION']);
     expect(JSON.stringify(result.draft)).not.toContain('ntn_real_secret');
     expect(JSON.stringify(result.draft)).not.toContain('2022-06-28');
-    // A credential-shaped name points at the keychain; the other is a plain empty field.
+    // A link does not say which is a token, so both start in the keychain.
     expect(result.draft?.env).toEqual([
       { name: 'NOTION_TOKEN', secretRef: 'c1:NOTION_TOKEN' },
-      { name: 'NOTION_VERSION' },
+      { name: 'NOTION_VERSION', secretRef: 'c1:NOTION_VERSION' },
     ]);
   });
 

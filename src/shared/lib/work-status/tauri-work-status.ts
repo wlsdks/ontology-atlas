@@ -1,10 +1,12 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 
 import type {
-  AgentSessionsRead, CommandLineRead, FilePulseRead, LoadAnswer, OpenWorktree, ServerStopOffer, StepTrailRead, WorkStatusSnapshot, WorktreeActivity,
+  AgentSessionsRead, CommandLineRead, FilePulseRead, LoadAnswer, OpenWorktree, ServerStopInput, ServerStopped, StepTrailRead, WorkStatusSnapshot, WorktreeActivity,
 } from '@/shared/contract/work-status';
 
+import { offer, press } from '../atlas-client/act';
 import { call, type Reply } from '../atlas-client/call';
+import './tauri-cleanup';
 
 export type * from '@/shared/contract/work-status';
 
@@ -165,20 +167,21 @@ export async function setLoadRead(on: boolean): Promise<void> {
   await sendSwitch('work_status_set_load', { on });
 }
 
-export type ServerStop =
-  /** `memoryBytes`: what the process held just before the signal. */
-  | { status: 'stopped'; memoryBytes: number | null }
-  | { status: 'stillRunning' }
-  /** Another process under the same session listens on a port the server held. */
-  | { status: 'again' }
-  /** The server ended, and the system refused to tell whether something it left behind holds a port. */
-  | { status: 'endedUnchecked' }
-  /** The signal was sent, and the system refused to tell whether the server still runs. */
-  | { status: 'sentUnchecked' }
-  /** The offer is gone or its process is not the same any more, so nothing was sent. */
-  | { status: 'changed' };
+/** A server as its row shows it. */
+export type ShownServer = Omit<ServerStopInput, 'repositoryPath'>;
 
-/** Asks Rust to stop the one server `offer` names, with one `SIGTERM`. `null`: not now, nothing was sent. */
-export async function stopServer(repositoryPath: string, offer: ServerStopOffer): Promise<ServerStop | null> {
-  return isWorkStatusAvailable() ? invoke<ServerStop | null>('work_status_stop_server', { repositoryPath, offerId: offer.id }) : null;
+/**
+ * What became of a stop. `not-stopped`: nothing was sent, for the reason in `code`. `unknown`: it was
+ * sent, or may have been, and nobody can tell whether the server ended.
+ */
+export type ServerStop = ServerStopped | { kind: 'unknown' } | { kind: 'not-stopped'; code: string };
+
+/** Asks Rust to stop `server`, with one `SIGTERM`, while it is still what its row shows. */
+export async function stopServer(repositoryPath: string, server: ShownServer): Promise<ServerStop> {
+  const offered = await offer('server_stop', { repositoryPath, ...server });
+  const answer = offered.kind === 'ok' ? await press(offered.value) : offered;
+  if (answer.kind === 'failed') return { kind: 'not-stopped', code: answer.failure.code };
+  const became = answer.kind === 'ok' ? answer.value[0] : undefined;
+  if (became?.kind === 'not-done') return { kind: 'not-stopped', code: became.failure.code };
+  return became?.kind === 'done' ? became.did : { kind: 'unknown' };
 }

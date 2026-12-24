@@ -60,10 +60,15 @@ it("keeps message and ticks through every answer that made no commit", async () 
     expect({ title, description, ticks, run }).toEqual({ title: before.title, description: before.description, ticks: before.ticks, run: null });
     expect(said).toMatchObject({ kind: "answered", answer });
   }
-  git.commit.mockRejectedValueOnce("git-timeout");
-  await press();
-  read();
-  expect(nextCommitOf(REPO)).toMatchObject({ title: before.title, said: { kind: "failed", error: "git-timeout" } });
+  // The second is a wait for another change of the repository that lasted too long.
+  for (const error of ["git-timeout", "act-busy"]) {
+    git.commit.mockRejectedValueOnce(error);
+    await press();
+    read();
+    const { title, description, ticks, run } = nextCommitOf(REPO);
+    expect({ title, description, ticks, run }).toEqual({ title: before.title, description: before.description, ticks: before.ticks, run: null });
+    expect(nextCommitOf(REPO).said).toEqual({ kind: "failed", error });
+  }
   expect(holdsKeptWords()).toBe(true);
 });
 

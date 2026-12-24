@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl';
 
 import { WidgetErrorFallback } from '@/shared/ui';
 import { ErrorBoundary } from '@/shared/ui/fallbacks/error-boundary';
+import { folderHolds } from '@/shared/lib/agent-chat/folder-holds';
 
 import { awayProps, heldProps, keptPanels, leftAtRest, onScreen } from '../model/kept-panels';
 import { useSayNotSent, useSayWorkEnded } from '../model/say-not-sent';
@@ -56,6 +57,8 @@ function passEscapeToSeat(event: KeyboardEvent<HTMLElement>, node: HTMLElement) 
 
 export function AcpChatPanelKeeper() {
   const panels = useSyncExternalStore(keptPanels.subscribe, keptPanels.read, keptPanels.readNone);
+  // A turn outside the keeper takes or leaves the folder: `heldProps` reads it at each draw.
+  useSyncExternalStore(folderHolds.subscribe, folderHolds.read, folderHolds.read);
   const load = usePanelBody(panels.length > 0);
   const t = useTranslations('topology.widgetError');
   const parkingRef = useRef<HTMLDivElement>(null);

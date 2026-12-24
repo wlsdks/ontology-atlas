@@ -3,10 +3,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use super::GitCommitAnswer;
+use act_door::Turn;
+
 use super::chosen::Chosen;
 use super::entries::{Change, Index, changes, held_by, index_against, put_in_the_index};
 use super::expected::Expected;
+use super::{GitCommitAnswer, Press};
 use crate::coded_error::coded;
 use crate::git::repo::read_head;
 use crate::git::repository_files::printed;
@@ -74,7 +76,7 @@ pub(super) fn commits_since(repo_root: &Path, before: Option<&str>) -> Result<Ve
 
 /// What the person is told of `commit`, once the index has what it holds.
 pub(super) fn answer(
-    repo_root: &Path,
+    press: &Press<'_>,
     before: Option<&str>,
     commit: &Since,
     chosen: &Chosen,
@@ -82,6 +84,7 @@ pub(super) fn answer(
     expected: &Expected,
     is_stopped: bool,
 ) -> Result<GitCommitAnswer, String> {
+    let repo_root = press.repo_root;
     // Another program's commit may lie between, and what that one holds is not in this one.
     let held = held_by(repo_root, commit.parent(), &commit.hash)?;
     let held: BTreeMap<&str, &Change> = held.iter().map(|it| (it.path.as_str(), it)).collect();
@@ -96,7 +99,7 @@ pub(super) fn answer(
     let otherwise = unlike.iter().map(String::as_str).chain(between);
     let mut also: BTreeSet<&str> = otherwise.filter(|name| names.contains(name)).collect();
     also.extend(held.keys().filter(|name| !names.contains(*name)));
-    let still_staged = tidy(repo_root, Some(&commit.hash), |name| {
+    let still_staged = tidy(press.turn, repo_root, Some(&commit.hash), |name| {
         let is_only_there = |change: &&Change| change.starts_from(index);
         names.contains(name) || held.get(name).is_some_and(is_only_there)
     })?;
@@ -114,6 +117,7 @@ pub(super) fn answer(
 /// anybody makes would take both changes back. A name that `HEAD` holds otherwise than `commit` is of
 /// a later one and stays. Answers the names that another Git kept as they were.
 pub(super) fn tidy(
+    turn: &Turn,
     repo_root: &Path,
     commit: Option<&str>,
     is_of_the_commit: impl Fn(&str) -> bool,
@@ -133,7 +137,7 @@ pub(super) fn tidy(
         .iter()
         .flat_map(|change| change.old.line(&change.path))
         .collect();
-    if lines.is_empty() || put_in_the_index(repo_root, &lines).is_ok() {
+    if lines.is_empty() || put_in_the_index(turn, repo_root, &lines).is_ok() {
         return Ok(Vec::new());
     }
     Ok(behind.iter().map(|change| change.path.clone()).collect())

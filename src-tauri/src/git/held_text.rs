@@ -1,5 +1,5 @@
-//! The texts that a press took out of a file and that can still come back: what Discard, a chosen
-//! side or an abort replaced. They stand in this process's memory alone, 8 MB of them at most, until
+//! The texts that a press took out of a file and that can still come back: what Discard, Restore, a
+//! chosen side or an abort replaced. They stand in this process's memory alone, 8 MB of them at most, until
 //! Atlas closes or they are put back. Nothing held is dropped for a new one, and none of it is
 //! written down or logged.
 //!
@@ -16,22 +16,25 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use act_door::Turn;
 use serde::Serialize;
 
-use super::discard::take_up_when_idle;
+use super::discard::take_up_unfinished;
 use super::repo::find_repo_root;
+use super::repository_commit::running::Doing;
+use super::turn::{at_once, in_turn};
 use crate::vault::GrantedVault;
 
 mod aside;
-mod only_act;
 mod put_back;
 mod standing;
 #[cfg(test)]
 mod tests;
+mod version;
 
-pub(super) use aside::{Aside, is_free, move_exclusively, on_another_disk};
-pub(super) use only_act::OnlyAct;
+pub(super) use aside::{Aside, is_free, is_on_the_disk_of_git, move_exclusively, on_another_disk};
 pub(super) use standing::{Left, Standing};
+pub(super) use version::Version;
 
 /// All the texts held at one time, whatever the repository.
 pub(super) const MOST_HELD: usize = 8 * 1024 * 1024;
@@ -41,6 +44,8 @@ pub(super) const MOST_HELD: usize = 8 * 1024 * 1024;
 #[serde(rename_all = "camelCase")]
 pub(super) enum Act {
     Discard,
+    /// The version of an earlier commit in the place of a document.
+    Restore,
     /// A side chosen for a file in conflict that somebody had edited.
     Side,
     Abort,
@@ -51,13 +56,14 @@ impl Act {
     fn mark(self) -> &'static str {
         match self {
             Self::Discard => "discard",
+            Self::Restore => "restore",
             Self::Side => "side",
             Self::Abort => "abort",
         }
     }
 
     fn of_mark(mark: &str) -> Option<Self> {
-        let acts = [Self::Discard, Self::Side, Self::Abort];
+        let acts = [Self::Discard, Self::Restore, Self::Side, Self::Abort];
         acts.into_iter().find(|act| act.mark() == mark)
     }
 }
@@ -71,6 +77,8 @@ struct HeldFile {
     left: Left,
     /// Its text is in no answer, a copy of it included.
     is_withheld: bool,
+    /// The act took it out of the staged changes, where Put back does not return it.
+    is_unstaged: bool,
 }
 
 struct HeldAct {
@@ -150,8 +158,16 @@ impl Taking {
             was: Arc::new(was),
             left: Left::Unknown,
             is_withheld,
+            is_unstaged: false,
         });
         true
+    }
+
+    /// The files were staged, and are no longer.
+    pub(super) fn note_unstaged(&mut self) {
+        for file in &mut self.files {
+            file.is_unstaged = true;
+        }
     }
 
     /// The act is done, and `left` says what it left at each path. The number puts all the files
@@ -223,15 +239,22 @@ pub struct GitHeldFile {
 /// What can be put back in the repository around the open folder, the latest act first; `None`
 /// outside one. A file that an earlier run of Atlas left in the middle of an act is put back in its
 /// place, or is among them.
-#[tauri::command(async)]
-pub fn git_held_texts(vault_path: String) -> Result<Option<Vec<GitHeldAct>>, String> {
-    crate::blocking::in_place(|| {
-        let Some(root) = repository_of(&vault_path)? else {
-            return Ok(None);
-        };
-        take_up_when_idle(&root);
-        Ok(Some(listed(&root)))
-    })
+#[tauri::command]
+pub async fn git_held_texts(vault_path: String) -> Result<Option<Vec<GitHeldAct>>, String> {
+    at_once(vault_path, |turn, vault| held_texts(turn.as_ref(), vault)).await
+}
+
+pub(super) fn held_texts(
+    turn: Option<&Turn>,
+    vault: &GrantedVault,
+) -> Result<Option<Vec<GitHeldAct>>, String> {
+    let Some(root) = find_repo_root(vault)? else {
+        return Ok(None);
+    };
+    if let Some(turn) = turn {
+        take_up_unfinished(turn, &root);
+    }
+    Ok(Some(listed(&root)))
 }
 
 fn listed(repo_root: &Path) -> Vec<GitHeldAct> {
@@ -294,6 +317,10 @@ pub fn git_held_text(vault_path: String, put_back: u32) -> Result<Option<String>
     })
 }
 
+/// Back, with nothing to say of the staged changes.
+#[cfg(test)]
+pub(super) const BACK: GitPutBackAnswer = GitPutBackAnswer::Back { unstaged: false };
+
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(
     tag = "state",
@@ -301,7 +328,10 @@ pub fn git_held_text(vault_path: String, put_back: u32) -> Result<Option<String>
     rename_all_fields = "camelCase"
 )]
 pub enum GitPutBackAnswer {
-    Back,
+    Back {
+        /// It had been staged, and is so no longer.
+        unstaged: bool,
+    },
     /// `paths` hold something the act did not leave there, which stands untouched, and their texts
     /// are still held. The act's other files are back.
     ChangedSince {
@@ -316,13 +346,25 @@ pub enum GitPutBackAnswer {
 
 /// Writes back the text of one file, or of every file of one act, by the number an answer or the
 /// list gave. `None` outside a repository.
-#[tauri::command(async)]
-pub fn git_put_back(vault_path: String, put_back: u32) -> Result<Option<GitPutBackAnswer>, String> {
-    crate::blocking::in_place(|| {
-        let root = repository_of(&vault_path)?;
-        root.map(|root| put_back::put_back(&root, put_back))
-            .transpose()
+#[tauri::command]
+pub async fn git_put_back(
+    vault_path: String,
+    put_back: u32,
+) -> Result<Option<GitPutBackAnswer>, String> {
+    in_turn(vault_path, Doing::File, move |turn, vault| {
+        put_back_held(turn, vault, put_back)
     })
+    .await
+}
+
+pub(super) fn put_back_held(
+    turn: &Turn,
+    vault: &GrantedVault,
+    number: u32,
+) -> Result<Option<GitPutBackAnswer>, String> {
+    let root = find_repo_root(vault)?;
+    root.map(|root| put_back::put_back(turn, &root, number))
+        .transpose()
 }
 
 fn repository_of(vault_path: &str) -> Result<Option<PathBuf>, String> {

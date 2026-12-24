@@ -35,7 +35,7 @@
     "pending": "等待运行",
     "completed": "已完成",
     "failed": "失败",
-    "cancelled": "已取消",
+    "cancelled": "已停止，可能已写入",
     "not-run": "未运行"
   },
   "summaryJoin": " · ",

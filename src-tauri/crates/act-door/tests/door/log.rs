@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::time::Duration;
 
-use act_door::{CatalogueBuilder, Dispatched, Door, Failure, Step};
+use act_door::{CatalogueBuilder, Dispatched, Door, Failure, Step, Turns};
 use confined_files::fault_points::{Fault, FaultRun};
 use serde_json::json;
 
@@ -120,6 +120,7 @@ fn a_door_without_a_place_for_its_log_offers_and_carries_out_nothing() {
         door: Door::default(),
         world,
         data: data.path().to_path_buf(),
+        turns: Turns::shared_with_nobody(),
     };
     let offer = atlas.offer(1, "add");
     assert_eq!(atlas.pressed(&offer), Err("cannot-record"));

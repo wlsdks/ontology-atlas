@@ -7,7 +7,7 @@ const VERSION = 1;
 export type ApprovalSubject = 'connector' | 'round';
 const SUBJECTS: readonly ApprovalSubject[] = ['connector', 'round'];
 
-/** `[subject, absolute folder, id, the definition allowed]`. */
+/** `[subject, absolute folder, id, the definition allowed]`; a connector's is its digest. */
 export type ApprovalEntry = readonly [ApprovalSubject, string, string, string];
 
 export function serializeApprovals(entries: readonly ApprovalEntry[]): string {

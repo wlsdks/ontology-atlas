@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+use act_door::Turn;
 use hardened_git::OperationInProgress;
 use serde::Deserialize;
 
@@ -11,7 +12,7 @@ use super::entries::{Entry, put, when_free};
 use super::marks::Sign;
 use super::stopped::{Conflict, Stopped, reads_modes};
 use super::way_back::{IndexBefore, SetAside, clear_folders};
-use super::{GitSettleAnswer, words};
+use super::{FileShown, GitSettleAnswer, words};
 use crate::git::discard::left;
 use crate::git::document::withheld::is_reached_without_links;
 use crate::git::held_files::{bytes_of, readable};
@@ -37,9 +38,9 @@ enum Then<'a> {
 }
 
 pub(super) fn settle(
+    turn: &Turn,
     repo_root: &Path,
-    path: &str,
-    stamp: &str,
+    FileShown { path, stamp }: &FileShown,
     choice: Choice,
     may_replace: bool,
 ) -> Result<GitSettleAnswer, String> {
@@ -52,8 +53,8 @@ pub(super) fn settle(
         return Ok(GitSettleAnswer::Changed);
     };
     let shown = conflicts(repo_root, &stopped)?;
-    let shown = shown.into_iter().find(|it| it.path == path);
-    let Some(shown) = shown.filter(|it| it.stamp == stamp) else {
+    let shown = shown.into_iter().find(|it| it.path == *path);
+    let Some(shown) = shown.filter(|it| it.stamp == *stamp) else {
         return Ok(GitSettleAnswer::Changed);
     };
     let as_seen = Left::read(repo_root, path);
@@ -61,6 +62,7 @@ pub(super) fn settle(
         return Ok(GitSettleAnswer::Changed);
     };
     let press = Press {
+        turn,
         repo_root,
         stopped: &stopped,
         conflict,
@@ -87,6 +89,7 @@ fn then(conflict: &Conflict, shape: Shape, choice: Choice, is_gone: bool) -> Opt
 }
 
 struct Press<'a> {
+    turn: &'a Turn,
     repo_root: &'a Path,
     stopped: &'a Stopped,
     conflict: &'a Conflict,
@@ -105,7 +108,7 @@ impl Press<'_> {
             Then::AsItIs => return self.stage_as_it_is(),
             Then::Side(side) if side.is_repository() => {
                 // The folder is another repository's, whose files are settled there.
-                put(repo_root, &[(path, Some(side))])?;
+                put(self.turn, repo_root, &[(path, Some(side))])?;
                 return Ok(GitSettleAnswer::Settled { put_back: None });
             }
             Then::Side(side) => Some(*side),
@@ -124,11 +127,11 @@ impl Press<'_> {
             }
         }
         let known = &self.stopped.index;
-        let index = IndexBefore::read(repo_root, &self.stopped.git_dir, known)?;
+        let index = IndexBefore::read(self.turn, repo_root, &self.stopped.git_dir, known)?;
         let Some(mut index) = index else {
             return Ok(GitSettleAnswer::Changed);
         };
-        let mut aside = SetAside::of(Act::Side);
+        let mut aside = SetAside::of(self.turn, Act::Side);
         if stands && !aside.take(repo_root, path, &self.as_seen)? {
             return Ok(match aside.give_back(repo_root) {
                 paths if paths.is_empty() => GitSettleAnswer::Changed,
@@ -138,7 +141,7 @@ impl Press<'_> {
                 },
             });
         }
-        if let Err(error) = write(repo_root, path, entry, &mut index) {
+        if let Err(error) = write(self.turn, repo_root, path, entry, &mut index) {
             aside.note(repo_root, &[path]);
             let mut paths = index.give_back(known);
             paths.extend(aside.give_back(repo_root));
@@ -160,7 +163,7 @@ impl Press<'_> {
     /// `git add`, for a file that may be ignored too.
     fn stage_as_it_is(&self) -> Result<GitSettleAnswer, String> {
         let path = self.shown.path.as_str();
-        stage(self.repo_root, &[path])?;
+        stage(self.turn, self.repo_root, &[path])?;
         Ok(GitSettleAnswer::Settled { put_back: None })
     }
 
@@ -288,6 +291,7 @@ fn written(repo_root: &Path, path: &str, entry: Option<&Entry>) -> Left {
 
 /// `entry` in the index and, where nothing stands, on disk.
 fn write(
+    turn: &Turn,
     repo_root: &Path,
     path: &str,
     entry: Option<&Entry>,
@@ -295,13 +299,13 @@ fn write(
 ) -> Result<(), String> {
     index.change(&[(path, entry)])?;
     if entry.is_some() {
-        write_staged(repo_root, &[path])?;
+        write_staged(turn, repo_root, &[path])?;
     }
     Ok(())
 }
 
 /// Puts the files of `paths` on disk as the index has them.
-pub(super) fn write_staged(repo_root: &Path, paths: &[&str]) -> Result<(), String> {
+pub(super) fn write_staged(turn: &Turn, repo_root: &Path, paths: &[&str]) -> Result<(), String> {
     let restore = [
         "restore",
         "--worktree",
@@ -309,14 +313,14 @@ pub(super) fn write_staged(repo_root: &Path, paths: &[&str]) -> Result<(), Strin
         "--pathspec-file-nul",
     ];
     let names = names(paths);
-    when_free(|| printed_by_write(repo_root, &restore, &names)).map(|_| ())
+    when_free(|| printed_by_write(turn, repo_root, &restore, &names)).map(|_| ())
 }
 
 /// Stages the files of `paths` as they stand on disk, an ignored one too.
-pub(super) fn stage(repo_root: &Path, paths: &[&str]) -> Result<(), String> {
+pub(super) fn stage(turn: &Turn, repo_root: &Path, paths: &[&str]) -> Result<(), String> {
     let add = ["update-index", "--add", "--replace", "-z", "--stdin"];
     let names = names(paths);
-    when_free(|| printed_by_write(repo_root, &add, &names)).map(|_| ())
+    when_free(|| printed_by_write(turn, repo_root, &add, &names)).map(|_| ())
 }
 
 fn names(paths: &[&str]) -> Vec<u8> {

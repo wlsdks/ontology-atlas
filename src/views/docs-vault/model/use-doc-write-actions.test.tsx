@@ -257,16 +257,17 @@ describe('the same notice and Undo as on the map', () => {
   const fileOf = (text: string) => ({ getFile: async () => new File([text], 'legacy.md', { lastModified: 1000 }) });
   afterEach(() => localVault.fileHandles.clear());
 
-  it('puts a deleted document back as it was', async () => {
+  it('puts a deleted document back as it was, a byte order mark and a missing uid included', async () => {
+    const text = '\uFEFF---\r\nkind: capability\r\n---\r\n# Legacy\r\n';
     localVault.deleteDoc.mockReset().mockImplementation(async (slug: string) => void localVault.fileHandles.delete(slug));
-    localVault.fileHandles.set(SLUG, fileOf('# Legacy\n'));
+    localVault.fileHandles.set(SLUG, fileOf(text));
     const { result } = renderActions();
     act(() => result.current.handleDeleteCurrent());
     await act(() => result.current.confirmDelete());
     expect(lastToast()).toEqual(['conceptEdit.deleted', 'success', { label: 'manualWrite.undo', onClick: expect.any(Function), undoes: true }, { offer: `document:${SLUG}` }]);
     await act(async () => {
       lastToast()[2].onClick();
-      await vi.waitFor(() => expect(localVault.createDoc).toHaveBeenCalledWith(SLUG, '# Legacy\n', { isEdit: false }));
+      await vi.waitFor(() => expect(localVault.createDoc).toHaveBeenCalledWith(SLUG, text, { isEdit: false, isRestore: true }));
     });
   });
 

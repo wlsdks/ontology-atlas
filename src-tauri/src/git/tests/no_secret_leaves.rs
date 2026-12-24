@@ -11,13 +11,10 @@ use crate::git::briefing::{
     git_change_briefing, git_change_briefing_patch, git_source_briefing, git_source_briefing_patch,
 };
 use crate::git::commits::{git_commit_diff, git_diff, git_history};
-use crate::git::discard::{git_discard, git_discard_ask};
 use crate::git::document::git_document_diff;
-use crate::git::document::version_text::{git_text_at, git_text_before};
-use crate::git::held_text::{git_held_text, git_held_texts, git_put_back};
+use crate::git::held_text::git_held_text;
 use crate::git::incoming::git_incoming;
 use crate::git::merge_stop::{ConflictSide, git_conflict_image, git_conflict_lines, git_stopped};
-use crate::git::passages::git_passages;
 use crate::git::recheck::{RecheckDiffRequest, git_recheck_diffs};
 use crate::git::repository_changes::{
     FileAsked, git_changed_file_count, git_file_lines, git_repository_changes,
@@ -26,6 +23,9 @@ use crate::git::repository_history::git_repository_history;
 use crate::git::repository_history::opened::git_repository_commit;
 use crate::git::status::git_status;
 use crate::git::test_support::Scratch;
+use crate::git::test_support::presses::{
+    git_discard, git_discard_ask, git_held_texts, git_put_back,
+};
 
 const PLANTED: &str = "hunter2";
 const DOTENV: &str = "TOKEN=hunter2\nPORT=1\nHOST=a\n";
@@ -122,21 +122,6 @@ fn changed_files(vault: &str) -> Vec<(String, Option<String>, String)> {
         .collect()
 }
 
-fn copy_folder(from: &Path, to: &Path) {
-    fs::create_dir_all(to).unwrap();
-    for entry in fs::read_dir(from).unwrap().flatten() {
-        let (at, kind) = (to.join(entry.file_name()), entry.file_type().unwrap());
-        if kind.is_dir() {
-            copy_folder(&entry.path(), &at);
-        } else if kind.is_symlink() {
-            #[cfg(unix)]
-            std::os::unix::fs::symlink(fs::read_link(entry.path()).unwrap(), at).unwrap();
-        } else {
-            fs::copy(entry.path(), at).unwrap();
-        }
-    }
-}
-
 /// `branch` follows `main` of a remote that no read asks.
 fn follow_origin(folder: &Path, branch: &str) {
     let fetch = "+refs/heads/*:refs/remotes/origin/*";
@@ -161,7 +146,7 @@ fn every_commit_arriving(asked: &Asked<'_>) -> Vec<String> {
     let copy = crate::test_folder::TestFolder::plain("sweep-incoming");
     let vault = crate::vault::GrantedVault::named_or_code(&asked.vault).unwrap();
     let root = crate::git::repo::find_repo_root(&vault).unwrap().unwrap();
-    copy_folder(&root, &copy);
+    test_git_settings::clone_folder(&root, &copy);
     // A clone brings no name along, and Git makes one up on macOS but not on Windows.
     test_git_settings::set(&copy, &test_git_settings::TESTER);
     let git = |args: &[&str]| {
@@ -189,7 +174,7 @@ fn discarded_and_changed_again(asked: &Asked<'_>) -> Vec<String> {
     let copy = crate::test_folder::TestFolder::plain("sweep-discard");
     let vault = crate::vault::GrantedVault::named_or_code(&asked.vault).unwrap();
     let root = crate::git::repo::find_repo_root(&vault).unwrap().unwrap();
-    copy_folder(&root, &copy);
+    test_git_settings::clone_folder(&root, &copy);
     let vault = copy.to_string_lossy().into_owned();
     let mut answers = Vec::new();
     for (path, old_path, stamp) in changed_files(&vault) {
@@ -214,7 +199,7 @@ fn discarded_and_changed_again(asked: &Asked<'_>) -> Vec<String> {
     answers
 }
 
-const READS: [(&str, Read); 22] = [
+const READS: [(&str, Read); 19] = [
     ("git_discard_ask", |asked| {
         changed_files(&asked.vault)
             .into_iter()
@@ -242,13 +227,6 @@ const READS: [(&str, Read); 22] = [
         let of = |path: Option<String>| git_history(asked.vault.clone(), Some(20), path);
         let paths = asked.paths.iter().map(|path| Some((*path).to_string()));
         paths.chain([None]).map(|path| answered(of(path))).collect()
-    }),
-    ("git_passages", |asked| {
-        let commits = asked.commits.iter().cloned().map(Some);
-        commits
-            .chain([None])
-            .map(|commit| answered(git_passages(asked.vault.clone(), commit)))
-            .collect()
     }),
     ("git_repository_changes", |asked| {
         vec![answered(git_repository_changes(asked.vault.clone()))]
@@ -297,16 +275,6 @@ const READS: [(&str, Read); 22] = [
             );
         }
         answers
-    }),
-    ("git_text_at", |asked| {
-        per_path_and_commit(asked, |path, commit| {
-            answered(git_text_at(asked.vault.clone(), path, commit))
-        })
-    }),
-    ("git_text_before", |asked| {
-        per_path_and_commit(asked, |path, commit| {
-            answered(git_text_before(asked.vault.clone(), path, commit))
-        })
     }),
     ("git_repository_history", |asked| {
         [None, Some(PLANTED.to_string())]

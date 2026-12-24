@@ -17,7 +17,6 @@ pub(super) mod attribute;
 pub(super) mod fake_mac;
 mod folders;
 pub(super) mod holder;
-pub(super) mod offers;
 pub(super) mod ports;
 pub(super) mod programs;
 pub(super) mod script_name;
@@ -28,7 +27,6 @@ mod tests;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::time::Instant;
 
 use atlas_contract::Reading;
 use machine_calls::resources;
@@ -39,7 +37,6 @@ use agents_elsewhere::agents_elsewhere;
 use attribute::{Measured, SessionLoad, ToolGroup, by_session};
 use folders::FolderNames;
 use holder::{Holder, holder_of};
-use offers::Offers;
 use ports::{PortRow, ServerFacts, port_rows, servers};
 use programs::{OutsidePrograms, outside_programs};
 
@@ -54,9 +51,7 @@ const STEP_SLACK_MS: i64 = 2_000;
 /// What one ask knows, which the reading does not.
 #[derive(Clone, Copy)]
 pub(crate) struct Asked<'a> {
-    /// The granted repository the offers belong to.
-    pub(crate) root: &'a Path,
-    /// Those Git lists of it.
+    /// Those Git lists of the granted repository.
     pub(crate) worktrees: &'a [(PathBuf, String)],
     /// The person's home folder, only so it is never named.
     pub(crate) home: Option<&'a Path>,
@@ -77,7 +72,6 @@ impl<'a> Asked<'a> {
         session_pids: &'a [u32],
     ) -> Self {
         Self {
-            root: Path::new("/repo"),
             worktrees,
             home: Some(Path::new(fake_mac::HOME)),
             acp_pids,
@@ -280,9 +274,8 @@ fn measure(
         .collect()
 }
 
-/// What `load` says to `asked`, each server that may be stopped named in `offers`.
-/// O(processes × ancestor chain).
-pub(crate) fn joined(load: &Load, asked: Asked<'_>, offers: &mut Offers, now: Instant) -> LoadRead {
+/// What `load` says to `asked`. O(processes × ancestor chain).
+pub(crate) fn joined(load: &Load, asked: Asked<'_>) -> LoadRead {
     let asked = Asked {
         session_pids: asked
             .session_pids
@@ -316,10 +309,11 @@ pub(crate) fn joined(load: &Load, asked: Asked<'_>, offers: &mut Offers, now: In
             names: &names,
         };
         port_rows(&servers, &facts, |question| {
-            let target = surroundings.stop_target(question.pid).filter(|target| {
-                target.session_pid == question.session_pid && target.ports == question.ports
-            })?;
-            Some(offers.offer(asked.root, target, now))
+            surroundings
+                .stop_target(question.pid)
+                .is_some_and(|target| {
+                    target.session_pid == question.session_pid && target.ports == question.ports
+                })
         })
     });
     let measured = measure(&observed, &by_pid, asked);

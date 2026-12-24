@@ -131,11 +131,14 @@ fn a_map_without_a_connection_reads_only_the_project_opened_around_it() {
     }
 }
 
-/// 25,000 records: Experiments keeps the 2,000 greatest names and says how many more there are,
-/// and the scan the other tabs read still reads, since the two passes list apart.
+/// One entry more than the scan of the other tabs lists in a folder: Experiments keeps the 2,000
+/// greatest names and says how many more records there are, and that scan still reads, since the
+/// two passes list apart. Most entries are folders, which both passes count and none reads.
 #[cfg(unix)]
 #[test]
 fn a_crowded_experiments_folder_fails_nothing_else() {
+    /// `LISTING_MAX_ENTRIES` of `harness_source`.
+    const LISTED_AT_MOST: usize = 20_000;
     let base = crate::test_folder::TestFolder::canonical("agent-files-experiments");
     let (repo, vault) = repository(&base);
     let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
@@ -149,9 +152,12 @@ fn a_crowded_experiments_folder_fails_nothing_else() {
     );
     let folder = repo.join("docs/experiments");
     fs::create_dir_all(&folder).unwrap();
-    for index in 0..25_000 {
+    for index in 0..2_100 {
         let text = format!("---\ndoc_type: experiment\ndate: 2026-01-01\n---\n{index}\n");
         fs::write(folder.join(format!("2026-01-01-{index:05}.md")), text).unwrap();
+    }
+    for index in 2_100..=LISTED_AT_MOST {
+        fs::create_dir(folder.join(index.to_string())).unwrap();
     }
 
     let scan = scan_repository(&vault.to_string_lossy(), Some("shop"), |_| {}).unwrap();
@@ -163,8 +169,8 @@ fn a_crowded_experiments_folder_fails_nothing_else() {
     let answer =
         super::read_harness_experiments(vault.to_string_lossy().into_owned(), "shop".into())
             .unwrap();
-    assert_eq!(answer.more_not_read, 23_000);
+    assert_eq!(answer.more_not_read, 100);
     assert_eq!(answer.records.len(), 2_000);
-    assert_eq!(answer.records[0].file, "2026-01-01-24999.md");
-    assert_eq!(answer.records[1_999].file, "2026-01-01-23000.md");
+    assert_eq!(answer.records[0].file, "2026-01-01-02099.md");
+    assert_eq!(answer.records[1_999].file, "2026-01-01-00100.md");
 }

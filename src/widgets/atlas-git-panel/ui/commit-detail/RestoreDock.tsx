@@ -1,5 +1,7 @@
 import type { CopyTranslate } from "../../lib/translator";
+import type { Unheld } from "../../model/restore-said";
 import { DocumentConfirmStep } from "../DocumentConfirmStep";
+import { UnheldText } from "../UnheldText";
 
 /**
  * What a document holds that no commit does. "uncounted" is a change whose lines the page was not
@@ -9,8 +11,8 @@ export type UncommittedLines = { added: number; removed: number } | "uncounted";
 
 /**
  * Restore: this commit's content for one document, landing as an uncommitted change. The
- * confirm says whether uncommitted lines go with it, that Discard returns to the last commit and
- * so cannot bring those back, and which documents stay.
+ * confirm says whether uncommitted lines go with it, until when they can be put back, and which
+ * documents stay.
  */
 export function RestoreDock({
   t,
@@ -18,6 +20,7 @@ export function RestoreDock({
   when,
   pending,
   others,
+  unheld,
   busy,
   onRestore,
 }: {
@@ -26,6 +29,8 @@ export function RestoreDock({
   when: string;
   pending: UncommittedLines | null;
   others: number;
+  /** Where the uncommitted text goes that cannot be kept, once that was asked. */
+  unheld: Unheld | null;
   busy: boolean;
   onRestore: (path: string, others: number) => Promise<boolean>;
 }) {
@@ -42,22 +47,25 @@ export function RestoreDock({
         confirmLabel={t("restoreButton")}
         busyLabel={t("restoreRunning")}
         cancelLabel={t("cancelButton")}
-        tone="primary"
+        tone={unheld === "lost" ? "danger" : "primary"}
         busy={busy}
+        asksAgain={unheld !== null}
         onConfirm={() => onRestore(path, others)}
       >
         <p className="text-label leading-prose text-[color:var(--color-text-secondary)]">
           {t("restoreConfirmBody", { path, when })}
         </p>
-        {pending ? (
-          <p className="text-label leading-prose text-[color:var(--color-danger-text)]">
+        {unheld ? (
+          <UnheldText t={t} goes={unheld} />
+        ) : pending ? (
+          <p className="text-label leading-prose text-[color:var(--color-text-secondary)]">
             {pending === "uncounted"
               ? t("restoreConfirmPendingUncounted")
               : t("restoreConfirmPending", { added: pending.added, removed: pending.removed })}
           </p>
         ) : null}
         <p className="text-label leading-label text-[color:var(--color-text-tertiary)]">
-          {t(pending ? "restoreConfirmLandsOver" : "restoreConfirmLands")}
+          {t(unheld ? "restoreConfirmLandsUnheld" : pending ? "restoreConfirmLandsOver" : "restoreConfirmLands")}
           {others > 0 ? ` ${t("restoreConfirmOthers", { count: others })}` : ""}
         </p>
       </DocumentConfirmStep>

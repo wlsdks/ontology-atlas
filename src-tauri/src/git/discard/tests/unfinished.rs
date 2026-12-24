@@ -4,8 +4,9 @@ use std::process::Command;
 
 use super::*;
 use crate::git::discard::last_commit::write;
-use crate::git::held_text::{Act, git_held_text, git_held_texts};
+use crate::git::held_text::{Act, git_held_text};
 use crate::git::repository_files::test_support::start;
+use crate::git::test_support::presses::git_held_texts;
 use crate::verbatim::canonicalize;
 
 const PLANTED: &str = "ATLAS_TEST_ENDS_IN";
@@ -18,9 +19,14 @@ fn ends_in_the_middle() {
     };
     let mut asked = asked.split('|');
     let (work, path) = (PathBuf::from(asked.next().unwrap()), asked.next().unwrap());
-    let _aside = Aside::take(&work, path, Act::Discard).unwrap();
-    if asked.next() == Some("written") {
-        write(&work, "HEAD", path, true).unwrap();
+    let when = asked.next().unwrap();
+    let (act, source) = match when {
+        "restored" => (Act::Restore, "HEAD~1"),
+        _ => (Act::Discard, "HEAD"),
+    };
+    let aside = Aside::take(&a_turn(), &work, path, act).unwrap();
+    if when != "aside" {
+        write(&a_turn(), &work, source, path, Some(&aside)).unwrap();
     }
     // Drops nothing, as a process that is killed.
     std::process::exit(0);
@@ -96,6 +102,71 @@ fn a_file_that_git_had_replaced_when_atlas_ended_can_be_put_back() {
     }
 }
 
+/// A staged edit that a restore of the first of two commits had replaced when Atlas ended.
+fn restored_when_atlas_ended() -> Planted {
+    // Git would store these line ends otherwise now, so it calls what Atlas wrote a change.
+    let planted = repository(&[("a.txt", "one\r\nold\n"), (".gitattributes", "")]);
+    planted.write(".gitattributes", "a.txt text eol=crlf\n");
+    planted.write("a.txt", "two\n");
+    planted.commit_all("second");
+    planted.write("a.txt", "mine\n");
+    planted.git(&["add", "a.txt"]);
+    atlas_ends(&planted, "a.txt", "restored");
+    assert_eq!(planted.text("a.txt"), "one\r\nold\r\n");
+    planted
+}
+
+#[test]
+fn a_file_whose_restore_was_not_over_when_atlas_ended_can_be_put_back() {
+    let planted = restored_when_atlas_ended();
+    let listed = json!(git_held_texts(planted.vault()).unwrap());
+    assert_eq!(listed[0]["act"], "restore");
+    assert_eq!(planted.git(&["diff", "--cached", "--name-only"]), "");
+    let number = number_of(&listed[0]["files"][0]["putBack"]);
+    let back = json!({ "state": "back", "unstaged": true });
+    assert_eq!(planted.put_back(number), back);
+    assert_eq!(planted.text("a.txt"), "mine\n");
+}
+
+/// Both texts stand, and the staged one stays staged.
+fn is_not_replaced(planted: &Planted, theirs: &str) {
+    let staged = planted.git(&["ls-files", "--stage"]);
+    let listed = json!(git_held_texts(planted.vault()).unwrap());
+    let number = number_of(&listed[0]["files"][0]["putBack"]);
+    assert_eq!(planted.put_back(number)["state"], "changedSince");
+    assert_eq!(planted.text("a.txt"), theirs);
+    let kept = git_held_text(planted.vault(), number).unwrap();
+    assert_eq!(kept.as_deref(), Some("mine\n"));
+    assert_eq!(planted.git(&["ls-files", "--stage"]), staged);
+}
+
+#[test]
+fn a_text_written_and_staged_since_atlas_ended_is_not_taken_for_the_version() {
+    let planted = restored_when_atlas_ended();
+    planted.write("a.txt", "newer\n");
+    planted.git(&["add", "a.txt"]);
+    is_not_replaced(&planted, "newer\n");
+}
+
+/// The same after a discard, whose version is the last commit's: they committed it even.
+#[test]
+fn a_text_committed_since_atlas_ended_is_not_taken_for_the_last_commits() {
+    let planted = repository(&[("a.txt", "one\n")]);
+    planted.write("a.txt", "mine\n");
+    atlas_ends(&planted, "a.txt", "written");
+    planted.write("a.txt", "newer\n");
+    planted.commit_all("newer");
+    is_not_replaced(&planted, "newer\n");
+}
+
+/// An older Atlas left it, which did not note what it was about to write.
+#[test]
+fn a_file_aside_without_a_note_is_never_put_over_what_stands_there() {
+    let planted = restored_when_atlas_ended();
+    fs::remove_file(asides(&planted)[0].join("written")).unwrap();
+    is_not_replaced(&planted, "one\r\nold\r\n");
+}
+
 fn number_of(value: &Value) -> u32 {
     u32::try_from(value.as_u64().unwrap()).unwrap()
 }
@@ -130,7 +201,7 @@ fn a_file_there_is_no_room_for_stays_aside_whole() {
 #[test]
 fn a_file_that_a_running_atlas_has_aside_is_not_touched() {
     let planted = repository(&[("a.txt", "one\n")]);
-    let aside = Aside::take(&planted.work, "a.txt", Act::Discard).unwrap();
+    let aside = Aside::take(&a_turn(), &planted.work, "a.txt", Act::Discard).unwrap();
     assert!(Aside::unfinished(&planted.work).is_empty());
     assert!(aside.top().join("a.txt").exists());
     aside.give_back().unwrap();
@@ -142,7 +213,7 @@ fn a_file_that_a_running_atlas_has_aside_is_not_touched() {
 fn another_programs_git_add_takes_nothing_of_a_file_aside() {
     let planted = repository(&[(".env", "TOKEN=\n"), ("plain.txt", "one\n")]);
     for path in [".env", "plain.txt"] {
-        let aside = Aside::take(&planted.work, path, Act::Discard).unwrap();
+        let aside = Aside::take(&a_turn(), &planted.work, path, Act::Discard).unwrap();
         planted.git(&["add", "--all", "--force"]);
         let names = planted.git(&["ls-files"]);
         assert!(!names.contains("atlas"), "{path}: {names}");
@@ -158,7 +229,7 @@ fn a_linked_worktree_has_its_own_files_aside() {
     let planted = repository(&[("a.txt", "one\n")]);
     let linked = planted.beside("linked");
     planted.git(&["worktree", "add", "-q", linked.to_str().unwrap()]);
-    let aside = Aside::take(&linked, "a.txt", Act::Discard).unwrap();
+    let aside = Aside::take(&a_turn(), &linked, "a.txt", Act::Discard).unwrap();
     assert!(!linked.join("a.txt").exists());
     assert!(asides(&planted).is_empty());
     let records = planted.work.join(".git/worktrees/linked");
@@ -409,7 +480,7 @@ mod brought {
     fn a_file_goes_back_through_no_link() {
         let planted = beside_something_private();
         planted.write("notes/a.txt", "mine\n");
-        let aside = Aside::take(&planted.work, "notes/a.txt", Act::Discard).unwrap();
+        let aside = Aside::take(&a_turn(), &planted.work, "notes/a.txt", Act::Discard).unwrap();
         fs::remove_dir(planted.work.join("notes")).unwrap();
         symlink("../private", planted.work.join("notes")).unwrap();
         assert!(aside.give_back().is_err());

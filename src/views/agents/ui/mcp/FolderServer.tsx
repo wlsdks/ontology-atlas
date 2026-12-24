@@ -148,7 +148,7 @@ export function ConnectorsSection({ handle, connectors }: { handle: FileSystemDi
   const tConnectors = useTranslations('connectors');
   const addOpenerRef = useRef<HTMLButtonElement | null>(null);
   const [addOpenRequest, setAddOpenRequest] = useState(0);
-  const listed = handle !== null && connectors.status === 'ready' && connectors.connectors.length > 0;
+  const listed = handle !== null && connectors.status === 'ready' && connectors.connectors.length + connectors.unread.count > 0;
   return (
     <section id="mcp-connectors" aria-labelledby="mcp-connectors-heading" className="grid min-w-0 content-start gap-3">
       <div className="flex min-h-8 min-w-0 items-center justify-between gap-3">

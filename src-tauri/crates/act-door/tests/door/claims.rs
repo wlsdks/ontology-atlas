@@ -1,38 +1,115 @@
-//! What two presses may not do at once, and which offers can be pressed.
+//! What two changes may not do at once, who goes first, and which offers can be pressed.
 
+use std::thread;
+use std::time::{Duration, Instant};
+
+use act_door::Claim;
+use atlas_contract::DoorCode;
 use serde_json::json;
 
+use crate::world::World;
 use crate::{Atlas, RUNTIME, endings};
 
-#[test]
-fn a_second_press_of_one_claim_is_busy_until_the_first_ends_and_its_offer_stands() {
-    let data = tempfile::tempdir().unwrap();
-    let atlas = Atlas::over(data.path());
-    let slow = atlas.offer(1, "add-when-let-through");
-    let next = atlas.offer(1, "add");
-    let running = atlas.press(&slow);
-    atlas.world.until_arrived(1);
-    assert_eq!(atlas.pressed(&next), Err("act-busy"));
-    atlas.world.let_through(1);
-    RUNTIME.block_on(running).unwrap().unwrap();
-    assert_eq!(endings(atlas.pressed(&next)), ["done"]);
+const HANG_DETECTOR: Duration = Duration::from_secs(20);
+
+impl Atlas {
+    fn is_taken(&self, claim: Claim) -> bool {
+        let asked = self.turns.now([claim]).map(drop);
+        assert!(matches!(asked, Ok(()) | Err(DoorCode::Busy)), "{asked:?}");
+        asked.is_err()
+    }
+
+    /// `probe_act` and `probe_alone`.
+    fn are_acts_taken(&self) -> [bool; 2] {
+        World::claims_of_the_acts().map(|claim| self.is_taken(claim))
+    }
+
+    fn is_yard_taken(&self) -> bool {
+        self.is_taken(Claim::file(&self.world.place("yard.md")))
+    }
+
+    /// Of a press that claims the yard with what another holds: it waits as soon as the yard is taken.
+    fn until_it_waits_for_shop_and_yard(&self) {
+        let began = Instant::now();
+        while !self.is_yard_taken() {
+            assert!(began.elapsed() < HANG_DETECTOR, "it is not in line");
+            thread::yield_now();
+        }
+    }
 }
 
 #[test]
-fn a_press_takes_all_its_claims_or_none() {
+fn a_press_waits_for_the_first_before_its_line_and_nobody_passes_it() {
     let data = tempfile::tempdir().unwrap();
     let atlas = Atlas::over(data.path());
     let slow = atlas.offer_holding(1, "add-when-let-through", "shop");
-    let both = atlas.offer_holding(1, "add", "shop-and-yard");
-    let yard = atlas.offer_holding(1, "add", "yard");
+    let next = atlas.offer_holding(1, "add", "shop-and-yard");
+    let elsewhere = atlas.offer_holding(1, "add", "other-act");
     let running = atlas.press(&slow);
     atlas.world.until_arrived(1);
-    assert_eq!(atlas.pressed(&both), Err("act-busy"), "the shop is taken");
-    let free = endings(atlas.pressed(&yard));
-    assert_eq!(free, ["done"], "the refused press kept nothing of the yard");
+    let waits = atlas.press(&next);
+    atlas.until_it_waits_for_shop_and_yard();
+    assert_eq!((atlas.log(), atlas.effects()), (vec!["will".into()], 0));
+    assert_eq!(endings(atlas.pressed(&elsewhere)), ["done"]);
+    atlas.world.let_through(1);
+    for press in [running, waits] {
+        assert_eq!(endings(RUNTIME.block_on(press).unwrap()), ["done"]);
+    }
+    assert_eq!(atlas.effects(), 3);
+    assert!(!atlas.is_yard_taken(), "given back");
+}
+
+#[test]
+fn what_the_first_press_changed_the_one_that_waited_for_it_sees() {
+    let data = tempfile::tempdir().unwrap();
+    let atlas = Atlas::over(data.path());
+    let slow = atlas.offer_holding(1, "add-when-let-through", "shop");
+    let next = atlas.offer_holding(1, "add", "shop-and-yard");
+    let running = atlas.press(&slow);
+    atlas.world.until_arrived(1);
+    let waits = atlas.press(&next);
+    atlas.until_it_waits_for_shop_and_yard();
+    atlas.world.change_the_number();
     atlas.world.let_through(1);
     RUNTIME.block_on(running).unwrap().unwrap();
-    assert_eq!(endings(atlas.pressed(&both)), ["done"]);
+    let told = RUNTIME.block_on(waits).unwrap();
+    assert_eq!(endings(told), ["target-changed"]);
+    assert_eq!(atlas.effects(), 1);
+}
+
+#[test]
+fn an_offer_pressed_twice_while_it_waits_changes_once() {
+    let data = tempfile::tempdir().unwrap();
+    let atlas = Atlas::over(data.path());
+    let slow = atlas.offer_holding(1, "add-when-let-through", "shop");
+    let next = atlas.offer_holding(1, "add", "shop-and-yard");
+    let running = atlas.press(&slow);
+    atlas.world.until_arrived(1);
+    let both = [atlas.press(&next), atlas.press(&next)];
+    atlas.until_it_waits_for_shop_and_yard();
+    atlas.world.let_through(1);
+    RUNTIME.block_on(running).unwrap().unwrap();
+    for press in both {
+        assert_eq!(endings(RUNTIME.block_on(press).unwrap()), ["done"]);
+    }
+    assert_eq!(atlas.effects(), 2, "the slow one and the next one");
+}
+
+#[test]
+fn a_quit_sends_home_whoever_waits_and_writes_no_line_for_them() {
+    let data = tempfile::tempdir().unwrap();
+    let atlas = Atlas::over(data.path());
+    let slow = atlas.offer_holding(1, "add-when-let-through", "shop");
+    let next = atlas.offer_holding(1, "add", "shop-and-yard");
+    let running = atlas.press(&slow);
+    atlas.world.until_arrived(1);
+    let waits = atlas.press(&next);
+    atlas.until_it_waits_for_shop_and_yard();
+    atlas.door.close();
+    assert_eq!(RUNTIME.block_on(waits).unwrap(), Err("app-closing"));
+    atlas.world.let_through(1);
+    RUNTIME.block_on(running).unwrap().unwrap();
+    assert_eq!(atlas.log(), ["will", "done"]);
 }
 
 #[test]
@@ -57,15 +134,11 @@ fn a_press_that_panics_gives_every_claim_back() {
 fn an_act_that_says_no_claim_runs_once_at_a_time() {
     let data = tempfile::tempdir().unwrap();
     let atlas = Atlas::over(data.path());
-    let unsaid = json!({ "isRefused": false });
-    let first = atlas.offer_of("probe_alone", &unsaid);
-    let second = atlas.offer_of("probe_alone", &unsaid);
-    let other_holds_it = atlas.offer_holding(1, "add", "other-act");
+    let alone = atlas.offer_of("probe_alone", &json!({ "isRefused": false }));
     let elsewhere = atlas.offer(1, "add");
-    let running = atlas.press(&first);
+    let running = atlas.press(&alone);
     atlas.world.until_arrived(1);
-    assert_eq!(atlas.pressed(&second), Err("act-busy"));
-    assert_eq!(atlas.pressed(&other_holds_it), Err("act-busy"));
+    assert_eq!(atlas.are_acts_taken(), [false, true]);
     assert_eq!(endings(atlas.pressed(&elsewhere)), ["done"]);
     atlas.world.let_through(1);
     RUNTIME.block_on(running).unwrap().unwrap();
@@ -76,10 +149,9 @@ fn an_empty_list_of_claims_is_the_act_alone_too() {
     let data = tempfile::tempdir().unwrap();
     let atlas = Atlas::over(data.path());
     let slow = atlas.offer_holding(1, "add-when-let-through", "nothing");
-    let next = atlas.offer_holding(1, "add", "nothing");
     let running = atlas.press(&slow);
     atlas.world.until_arrived(1);
-    assert_eq!(atlas.pressed(&next), Err("act-busy"));
+    assert_eq!(atlas.are_acts_taken(), [true, false]);
     atlas.world.let_through(1);
     RUNTIME.block_on(running).unwrap().unwrap();
 }

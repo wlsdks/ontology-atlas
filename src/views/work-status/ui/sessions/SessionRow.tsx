@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import type { RunningSubagent } from '@/shared/lib/work-status/signals/running-board';
 import type { WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
+import { Button } from '@/shared/ui';
 
 import type { MonitorActions } from '../../model/monitor-view';
 import { useAskQuestion } from '../ask/ask-words';
@@ -55,6 +56,8 @@ export interface SessionRowProps {
   actions: MonitorActions;
   onSelect: () => void;
   onSeeCommits: () => void;
+  /** Ends its turn; `null` for an agent Atlas does not run itself. */
+  onStop: (() => void) | null;
   /** What opens under the row. */
   children: ReactNode;
 }
@@ -69,14 +72,17 @@ const Uncommitted = ({ row, count }: { row: ListRow; count: number }) => {
   );
 };
 
+const hasNoLine = ({ line, recent, allSubagents }: ListRow['agent']): boolean =>
+  line.kind === 'finished' || line.kind === 'ended' || line.kind === 'turn' || (line.kind === 'programs' && line.programs.length === 0) || (line.kind === 'quiet' && recent.length === 0 && allSubagents.length === 0);
+
 /** What the lead does now, or did last; nothing for a session that finished or whose steps are not read. */
 function LeadLine({ row, form, nowMs, children }: { row: ListRow; form: RowForm; nowMs: number; children?: ReactNode }) {
   const t = useTranslations('workStatus');
   const { agent } = row;
   const { line } = agent;
-  if (line.kind === 'finished' || line.kind === 'ended') return null;
+  if (hasNoLine(agent)) return null;
   if (line.kind === 'programs') {
-    return line.programs.length === 0 ? null : (
+    return (
       <span className="block h-5 truncate text-body leading-body text-[color:var(--color-text-secondary)]">{t('row.programs', { programs: line.programs.map(program => t(`load.tool.${program}`)).join(', ') })}</span>
     );
   }
@@ -147,13 +153,12 @@ function WorkingRow({ row, form, nowMs, held, open, activity, onSelect }: Sessio
     </span>
   );
   if (form.dense && !open) {
-    const noLine = agent.line.kind === 'finished' || agent.line.kind === 'ended' || (agent.line.kind === 'programs' && agent.line.programs.length === 0);
     return (
       <button type="button" aria-expanded={false} onClick={onSelect} className={cn(SELECT_CLASS, 'flex flex-col justify-center px-3')} style={{ height: form.denseHeight }}>
         <span className="block w-full">
           {head('text-body leading-body')}
           <span className="block h-5 pl-6.5">
-            {noLine ? (
+            {hasNoLine(agent) ? (
               <span className="flex h-5 items-center text-label leading-label">{branch}</span>
             ) : (
               <LeadLine row={row} form={form} nowMs={nowMs}>
@@ -214,7 +219,8 @@ function WaitingRow({ row, nowMs, open, card, actions, activity, onSelect, onSee
 
 /** One session of the list: a request in full or in two lines, or what it does now; opened, its detail stands under it. */
 export function SessionRow(props: SessionRowProps) {
-  const { row, card, open, divider, children } = props;
+  const t = useTranslations('workCard');
+  const { row, card, open, divider, onStop, children } = props;
   const waits = row.group === 'needsYou' && row.agent.ask !== null;
   const amber: CSSProperties | undefined = waits ? { backgroundColor: 'var(--color-amber-source-a12)', boxShadow: card || open ? 'inset 0 0 0 1px var(--color-amber-source-a42)' : undefined } : undefined;
   return (
@@ -231,7 +237,12 @@ export function SessionRow(props: SessionRowProps) {
         className={cn(waits ? (card || open) && 'motion-swap-in' : ['transition-colors', open ? 'bg-[color:var(--color-elevated)]' : 'hover:bg-[color:var(--color-elevated)]'], 'rounded-panel')}
         style={amber}
       >
-        {waits ? <WaitingRow {...props} /> : <WorkingRow {...props} />}
+        {waits ? <WaitingRow {...props} /> : onStop ? (
+          <div className="flex items-center pr-3">
+            <div className="min-w-0 flex-1"><WorkingRow {...props} /></div>
+            <Button size="sm" variant="ghost" data-testid="monitor-stop" className="flex-none rounded-card bg-[color:var(--color-overlay-3)]" onClick={onStop}>{t('stop')}</Button>
+          </div>
+        ) : <WorkingRow {...props} />}
         {waits ? null : children}
       </div>
       {waits && children ? <div className="mt-1 rounded-panel bg-[color:var(--color-elevated)] pt-0.5">{children}</div> : null}

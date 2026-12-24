@@ -4,6 +4,8 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use act_door::Turn;
+
 use super::super::repo::read_plain_file;
 use super::super::runner::run_git;
 use super::settings::{Entry, Field, Settings, Source, Surroundings};
@@ -95,6 +97,7 @@ pub(super) struct LockedConfig<'a> {
 
 impl<'a> LockedConfig<'a> {
     pub(super) fn of(
+        _turn: &Turn,
         repo_root: &'a Path,
         surroundings: &'a Surroundings,
         config: PathBuf,

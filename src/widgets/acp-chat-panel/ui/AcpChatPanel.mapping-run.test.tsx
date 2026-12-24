@@ -78,7 +78,9 @@ vi.mock('@/entities/vault-session', async (original) => {
 
 import { workRuns } from '@/features/work-run';
 
-import { folderHolder, keptPanels } from '../model/kept-panels';
+import { folderHolder } from '@/shared/lib/agent-chat/folder-holds';
+
+import { keptPanels } from '../model/kept-panels';
 import { AcpChatPanel } from './AcpChatPanel';
 import { AcpChatPanelKeeper } from './AcpChatPanelKeeper';
 

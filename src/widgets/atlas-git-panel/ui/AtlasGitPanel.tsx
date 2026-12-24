@@ -195,14 +195,12 @@ export function AtlasGitPanel({
     hasRemoteOnly: remoteState === "tracking" && (status?.behind ?? 0) > 0,
   });
 
-  const { restoreBusy, restoreNotice, restoreError, restoreDocument } = useGitRestore({
+  const { restoreBusy, restoreSaid, unheld, restoreDocument, putBackDocument } = useGitRestore({
     vaultPath,
-    t,
     refresh: async () => {
       await refresh();
       onWritten?.();
     },
-    failureLookup,
     setSelectionChoice,
     setSelectedPath,
     setJumpHash,
@@ -222,14 +220,6 @@ export function AtlasGitPanel({
     if (remoteBusy === "pull") showPull();
   }, [remoteBusy]);
 
-  const lastFetch = useMemo(() => {
-    if (lastFetchMs === null) return null;
-    try {
-      return t("bar.lastFetch", { when: format.relativeTime(new Date(lastFetchMs), Math.max(historyNowMs, lastFetchMs)) });
-    } catch {
-      return null;
-    }
-  }, [lastFetchMs, format, historyNowMs, t]);
   const stage = loadState === "error" ? "error" : status?.initialized ? "workbench" : "loading";
 
   return (
@@ -285,13 +275,14 @@ export function AtlasGitPanel({
             }
           }}
           restoreBusy={restoreBusy}
-          restoreNotice={restoreNotice}
-          restoreError={restoreError}
+          restoreSaid={restoreSaid}
+          unheld={unheld}
+          onPutBack={() => void putBackDocument()}
           selectedPath={selectedPath}
           setSelectedPath={setSelectedPath}
           remoteState={remoteState}
           remoteBusy={remoteBusy}
-          lastFetch={lastFetch}
+          lastFetchMs={lastFetchMs}
           concepts={conceptsByHash}
           staleIds={staleIds}
           egoFor={egoFor}

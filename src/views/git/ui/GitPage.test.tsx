@@ -5,8 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import koMessages from "../../../../messages/ko.json";
 import recordedChanges from "../../../../tests/fixtures/git-screen/git_repository_changes.json";
 import stoppedFixture from "../../../../tests/fixtures/git-screen/git_stopped.json";
+import type { Doing } from "@/shared/contract/git";
 import { clearArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
 import { addressOf, renderScreenInRouter } from "@/tests/helpers/app-router";
+import { invokeOf, type OperationFakes } from "@/tests/helpers/fake-operations";
 
 import { gitSearch } from "@/shared/lib/navigation/screen-searches";
 import { lookAtGitAgain } from "@/shared/lib/open-vault/git-look";
@@ -53,7 +55,7 @@ const OUTSIDE = { initialized: false, repoRoot: null, branch: null, upstream: nu
 type Answer = unknown | ((args: Record<string, unknown>) => unknown);
 
 /** Git as this page asks it: an answer per command, or a function that may throw Rust's refusal. */
-function answerWith(answers: Record<string, Answer> = {}) {
+function answerWith(answers: Record<string, Answer> = {}, fakes: OperationFakes = {}) {
   const all: Record<string, Answer> = {
     git_probe: { installed: true, version: "git version 2.49.0" },
     git_status: TRACKING,
@@ -64,11 +66,11 @@ function answerWith(answers: Record<string, Answer> = {}) {
     git_history: [],
     ...answers,
   };
-  native.invoke.mockImplementation(async (command: string, args: Record<string, unknown>) => {
+  native.invoke.mockImplementation(invokeOf(fakes, async (command, input) => {
     if (!(command in all)) return null;
     const answer = all[command];
-    return typeof answer === "function" ? answer(args) : answer;
-  });
+    return typeof answer === "function" ? answer(input as Record<string, unknown>) : answer;
+  }));
 }
 
 const called = (command: string) => native.invoke.mock.calls.filter(([name]) => name === command).map(([, args]) => args);
@@ -143,6 +145,24 @@ describe("the bar over both tabs", () => {
     expect(screen.getByTestId("git-branch")).toHaveTextContent("fix/walk-seams");
   });
 
+  it("lets the time since the last fetch go on while no read answers", async () => {
+    const start = Date.parse("2026-12-25T00:00:00Z");
+    vi.useFakeTimers({ now: start, toFake: ["Date", "setInterval", "clearInterval"] });
+    try {
+      answerWith({ git_status: { ...TRACKING, behind: 1 }, git_incoming: { lastCheck: start - 4_000 } });
+      await openPage("/ko/git/?tab=ontology");
+      expect(await facts()).toContain("마지막 페치 방금");
+      fireEvent.click(await screen.findByTestId("atlas-git-behind-row"));
+      expect(await screen.findByTestId("atlas-git-pull-scope")).toHaveTextContent("마지막 페치 방금");
+      answerWith({ git_status: () => new Promise(() => undefined), git_incoming: () => new Promise(() => undefined) });
+      act(() => vi.advanceTimersByTime(3 * 60_000));
+      expect(await facts()).toContain("마지막 페치 3분 전");
+      expect(screen.getByTestId("atlas-git-pull-scope")).toHaveTextContent("마지막 페치 3분 전");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("says that Push skips a pre-push hook only where Push can act", async () => {
     const hooks = { git_repository_changes: { ...CHANGES, hooks: { commit: false, prePush: true } } };
     answerWith({ ...hooks, git_status: { ...TRACKING, ahead: 1 } });
@@ -184,6 +204,24 @@ describe("the bar over both tabs", () => {
     await press("fetch");
     await waitFor(() => expect(told()).toHaveTextContent(koMessages.atlasGit.remoteDoneFetch));
     expect(called("git_fetch")).toHaveLength(1);
+  });
+
+  it("says at once what a press waits for, and why it gave up, until it is over", async () => {
+    let refuse: (reason: string) => void = () => {};
+    let behind: Doing | null = "commit";
+    answerWith({
+      git_fetch: () => new Promise((_, reject) => { refuse = reject; }),
+    }, {
+      git_wait: () => ({ waiting: [{ doing: "fetch", behind }] }),
+    });
+    await openPage();
+    await screen.findByTestId("git-fetch");
+    void press("fetch");
+    await waitFor(() => expect(screen.getByTestId("git-answer").textContent).toContain("진행 중인 커밋이 끝나면"));
+    behind = null;
+    await waitFor(() => expect(screen.getByTestId("git-answer").textContent).toContain("워크트리 정리가 끝나면"));
+    await act(async () => refuse("act-busy"));
+    await waitFor(() => expect(screen.getByTestId("git-answer").textContent).toBe(koMessages.failures["act-busy"]));
   });
 
   it("counts what a Pull changed in the reader's language", async () => {

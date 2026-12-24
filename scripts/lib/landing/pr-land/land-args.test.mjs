@@ -10,6 +10,7 @@ describe('pr:land argument parsing', () => {
     assert.deepEqual(parseArgs(['12']), { number: 12, ...plain });
     assert.deepEqual(parseArgs(['12', '--repairs-main', '--flaky=A,B', '--allow-failing=C', '--timeout-minutes=5']),
       { number: 12, ci: false, repairsMain: true, timeoutMinutes: 5, allowFailing: ['C'], flaky: ['A', 'B'] });
+    assert.deepEqual(parseArgs(['12', '--flaky=Test, part 1 of 3,B']).flaky, ['Test, part 1 of 3', 'B']);
     assert.deepEqual(parseArgs(['--ci', '12']), { number: 12, ...plain, ci: true });
   });
 

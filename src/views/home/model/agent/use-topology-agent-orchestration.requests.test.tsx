@@ -4,7 +4,10 @@ import { useRef, useState } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { requestAgentChat } from '@/shared/lib/agent-chat/agent-chat-intent';
+import { writeLocalEndpoint } from '@/shared/lib/llm-connection/local-endpoint';
 import { directAnswererValue } from '@/shared/ui/agent-dock/answerer-picker';
+import type { AgentToolApproval, AgentTurn } from '@/features/vault-agent';
+import { connectionKey, conversations } from '@/widgets/vault-agent-panel/model/conversation-store';
 
 import { useMapRequestsGivenBack } from './use-map-requests-given-back';
 import { useTopologyAgentOrchestration } from './use-topology-agent-orchestration';
@@ -21,6 +24,7 @@ const told = () => said.show.mock.calls.map(([message, , , named]) => [message, 
 beforeEach(() => {
   said.show.mockReset();
   localStorage.clear();
+  conversations.reset();
 });
 
 const openMap = (ready: boolean, askBusinessFlow = false) => renderHook(({ agent, fixKey }: { agent: boolean; fixKey: string | null }) => {
@@ -111,4 +115,56 @@ it.each([
   expect(map.result.current).toMatchObject(open);
   expect(map.result.current.askPrefill?.text).toContain('Explain the main flows.');
   expect(map.result.current.request).toBeNull();
+});
+
+const CARD: AgentToolApproval = { id: 'a1', status: 'pending', calls: [], reason: 'policy' };
+const ANTHROPIC = { provider: 'anthropic', localEndpoint: null } as const;
+const card = () => conversations.read(FOLDER).approval;
+const answers = (map: ReturnType<typeof openMap>) => map.result.current.directProvider;
+
+/** The built-in agent of the folder, asked before the person left the map: its turn runs. */
+function leaveBuiltInAtWork() {
+  conversations.connect(FOLDER, ANTHROPIC);
+  conversations.accept(FOLDER, connectionKey(ANTHROPIC)!);
+  const running = conversations.begin(FOLDER, { id: 't1', events: [] } as unknown as AgentTurn)!;
+  const { id } = conversations.read(FOLDER);
+  return {
+    end: () => conversations.end(FOLDER, running),
+    endOnCard: () => { conversations.change(FOLDER, id, () => ({ approval: CARD })); conversations.end(FOLDER, running); },
+  };
+}
+
+it('keeps answering with the connection whose card waits, whatever else can answer by then, until the person picks another', async () => {
+  leaveBuiltInAtWork().endOnCard();
+  const map = openMap(true);
+  await act(async () => {});
+  expect([answers(map), map.result.current.keyOpen]).toEqual(['anthropic', true]);
+  await act(async () => { writeLocalEndpoint({ baseUrl: 'http://localhost:11434', model: 'llama3.2' }); });
+  act(() => map.result.current.openCodingAgent());
+  expect([answers(map), map.result.current.keyOpen, map.result.current.frameOpen]).toEqual(['anthropic', true, false]);
+  expect(card()).toEqual(CARD);
+  await chooseModel(map);
+  expect(card()).toEqual(CARD);
+
+  await act(async () => map.result.current.chooseAnswerer('runtime:claude-acp'));
+  expect(card()).toEqual({ ...CARD, status: 'cancelled', wentBecause: 'answerer' });
+  expect([answers(map), map.result.current.frameOpen]).toEqual([null, true]);
+});
+
+it('leaves the answer on screen when the turn ends, and gives way to a coding agent asked for after it', async () => {
+  const turn = leaveBuiltInAtWork();
+  const map = openMap(true);
+  await act(async () => turn.end());
+  expect([answers(map), map.result.current.keyOpen]).toEqual(['anthropic', true]);
+  await act(async () => map.result.current.openCodingAgent());
+  expect([answers(map), map.result.current.keyOpen, map.result.current.frameOpen]).toEqual([null, false, true]);
+});
+
+it('hands a request for a coding agent over once the built-in turn it waits for has ended', async () => {
+  const turn = leaveBuiltInAtWork();
+  const map = openMap(true);
+  await send('Find the owners.');
+  expect(map.result.current).toMatchObject({ request: null, keyOpen: true, frameOpen: false });
+  await act(async () => turn.end());
+  expect(map.result.current).toMatchObject({ request: { text: 'Find the owners.' }, keyOpen: false, frameOpen: true });
 });

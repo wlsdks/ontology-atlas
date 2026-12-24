@@ -18,8 +18,8 @@ pub trait VaultRecord: WireOutput + Sized {
 /// The format this build reads of a file that is one JSON object.
 #[derive(Clone, Copy)]
 pub(crate) enum OwnFormat {
-    /// The number in its `v`.
-    Number(u32),
+    /// The number in one of its fields.
+    Number { field: &'static str, own: u32 },
     /// The tag in its `schema`.
     Schema(&'static str),
 }
@@ -27,7 +27,7 @@ pub(crate) enum OwnFormat {
 impl OwnFormat {
     fn is_older_than(self, file: impl Read) -> io::Result<bool> {
         match self {
-            Self::Number(own) => reads_as_newer(file, "v", own),
+            Self::Number { field, own } => reads_as_newer(file, field, own),
             Self::Schema(own) => reads_as_newer_tag(file, "schema", own),
         }
     }

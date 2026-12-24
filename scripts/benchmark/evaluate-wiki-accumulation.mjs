@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 
 import { accumulationCases, distractors, negativeRetrieval } from '../../tests/fixtures/wiki-accumulation-cases.mjs';
-import { readFolderFiles, startOpenFolder } from '../design/look/open-folder-program.mjs';
+import { readFolderFiles } from '../design/look/folder-files.mjs';
+import { startOpenFolder } from '../design/look/open-folder-program.mjs';
 import { askServeProgram } from '../design/look/source-text-program.mjs';
 import { evaluateAccumulation, summarizeAccumulation } from '../lib/benchmark/wiki-accumulation-eval.mjs';
 

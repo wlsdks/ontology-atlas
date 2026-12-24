@@ -114,6 +114,8 @@ pub(super) fn collect_codex_servers(text: &str) -> Found {
                 continue;
             }
         };
+        let env_keys: Vec<String> = draft.env_keys.into_iter().collect();
+        let header_keys: Vec<String> = draft.header_keys.into_iter().collect();
         connectors.push(DiscoveredConnector {
             source: CODEX_USER.to_string(),
             name: draft.name,
@@ -121,8 +123,9 @@ pub(super) fn collect_codex_servers(text: &str) -> Found {
             command: draft.command,
             args: draft.args,
             url: draft.url,
-            env_keys: draft.env_keys.into_iter().collect(),
-            header_keys: draft.header_keys.into_iter().collect(),
+            secret_keys: super::secret_keys(&env_keys, &header_keys),
+            env_keys,
+            header_keys,
         });
     }
     connectors.sort_by(|a, b| a.name.cmp(&b.name));
