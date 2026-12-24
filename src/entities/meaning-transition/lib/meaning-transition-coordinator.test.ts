@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { parseAcpWorkReceipts, type AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { meaningTransitionTextDigest } from '@/shared/lib/meaning-transition/tauri-meaning-transition';
 import { buildProposalBinding } from '@/entities/knowledge-graph';
+import { sessionWorkReceipt } from '@/tests/helpers/session-work-receipt';
 import { askTextCommand } from '@/tests/helpers/text-commands';
 
 import {
@@ -60,16 +61,7 @@ async function fixture(action: MeaningTransitionDecisionInput['action'] = 'accep
   } satisfies MeaningTransitionDecisionInput;
 }
 
-function receipt(overrides: Partial<AcpWorkReceipt> = {}): AcpWorkReceipt {
-  return {
-    v: 1, id: 'receipt-1', at: '2026-09-14T08:00:00.000Z', updatedAt: '2026-09-14T08:01:00.000Z',
-    agent: 'Codex', request: 'Change refund policy', tool: 'patch_concept', decision: 'allowed', result: 'completed',
-    items: [{ target: 'capabilities/refund', operation: 'patch', relation: null, fields: ['description'] }],
-    origin: { vaultId: '/vault', sessionGeneration: 3, sessionId: 'session-1', userEventId: 'user-1', requestId: 7, toolCallId: 'tool-1' },
-    writerCorrelation: { status: 'verified', server: 'ontology-atlas', tool: 'patch_concept', toolCall: 'structured-mcp', approval: 'structured-mcp', terminal: 'completed' },
-    ...overrides,
-  };
-}
+const receipt = (overrides: Partial<AcpWorkReceipt> = {}): AcpWorkReceipt => ({ ...sessionWorkReceipt(), ...overrides });
 
 function harness(readback?: MeaningTransitionReadback) {
   let index = 0;
@@ -128,13 +120,27 @@ describe('meaning transition decision coordinator', () => {
       receipt: receipt({ id: 'receipt-2', updatedAt: '2026-09-14T08:02:00.000Z', origin: undefined }), isCurrent: () => true })).rejects.toThrow(/origin/);
     await expect(coordinator.recordTerminal({ decisionId: decision.record.decisionId,
       receipt: receipt({ id: 'receipt-3', updatedAt: '2026-09-14T08:03:00.000Z', writerCorrelation: undefined }), isCurrent: () => true })).rejects.toThrow(/correlated allowed writer/);
-    const unavailable = await fixture();
-    unavailable.acpCorrelation = { status: 'unavailable', reason: 'Structured request provenance was not captured.' };
-    const other = harness().coordinator;
-    const unverified = await other.recordDecision(unavailable);
-    if (unverified.status !== 'archived') throw new Error('decision expected');
-    expect(unverified.record.acpCorrelation.status).toBe('unavailable');
-    await expect(other.recordTerminal({ decisionId: unverified.record.decisionId, receipt: receipt(), isCurrent: () => true })).rejects.toThrow(/correlated allowed writer/);
+    const chain = receipt().writerCorrelation!;
+    for (const [id, other] of [['receipt-4', { server: 'another-server' }], ['receipt-5', { tool: 'add_concept' }]] as const) {
+      await expect(coordinator.recordTerminal({ decisionId: decision.record.decisionId,
+        receipt: receipt({ id, writerCorrelation: { ...chain, ...other } }), isCurrent: () => true })).rejects.toThrow(/correlated allowed writer/);
+    }
+  });
+
+  it('keeps a completed write partial when its agent never states the approval chain, and refuses one stated only later', async () => {
+    const input = await fixture();
+    input.acpCorrelation = { status: 'unavailable', reason: 'Structured request provenance was not captured.' };
+    const expected = await askTextCommand<string>('vault_edit_patch_preview', { text: rawBefore, updates: [{ key: 'description', value: 'New rule' }], body: null });
+    const { coordinator, read } = harness({ status: 'available', content: expected, mtime: 10, contextId: 'vault-3' });
+    const decision = await coordinator.recordDecision(input);
+    if (decision.status !== 'archived') throw new Error('decision expected');
+    await expect(coordinator.recordTerminal({ decisionId: decision.record.decisionId, receipt: receipt(), isCurrent: () => true })).rejects.toThrow(/correlated allowed writer/);
+    expect(read).not.toHaveBeenCalled();
+
+    const terminal = await coordinator.recordTerminal({ decisionId: decision.record.decisionId, receipt: receipt({ id: 'receipt-2', writerCorrelation: undefined }), isCurrent: () => true });
+    expect(terminal).toMatchObject({ record: { phase: 'terminal', outcome: 'accepted_partial',
+      acpCorrelation: { status: 'unavailable', executionPermission: 'unknown' }, rowEvidence: [{ execution: 'completed', readback: 'matched', error: null }] } });
+    expect(read).toHaveBeenCalledTimes(2);
   });
 
   it('does not create a transition for a semantic no-op and requires a real action', async () => {

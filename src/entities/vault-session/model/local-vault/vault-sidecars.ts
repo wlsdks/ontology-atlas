@@ -195,17 +195,9 @@ async function readAgentActivityStatus(
   return parseAgentActivityStatus(await readTextFileIfPresent(handle, AGENT_ACTIVITY_RELATIVE_PATH));
 }
 
-/**
- * Blanks the volatile age fields (`ageMs`, `refreshRequest.previousAgeMs`) before a no-change
- * compare. `stale` still participates; nothing on screen reads `ageMs` directly.
- */
+/** Blanks the volatile age before a no-change compare. `stale` still participates; nothing on screen reads `ageMs` directly. */
 export function comparableAgentActivityStatus(status: AgentActivityStatus): AgentActivityStatus {
-  if (status.ageMs === null && status.refreshRequest.previousAgeMs === null) return status;
-  return {
-    ...status,
-    ageMs: null,
-    refreshRequest: { ...status.refreshRequest, previousAgeMs: null },
-  };
+  return status.ageMs === null ? status : { ...status, ageMs: null };
 }
 
 /** Leaves out the time the record was read at, which a reread of the same lines changes. */

@@ -80,6 +80,7 @@ vi.mock('use-intl', () => ({
       { has: () => false },
     ),
   useLocale: () => 'ko',
+  useFormatter: () => ({ list: (names: string[]) => names.join('+') }),
 }));
 
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
@@ -545,7 +546,7 @@ describe('FirstRunPage', () => {
 
       render(<FirstRunPage />);
 
-      await screen.findByTestId('recent-vault-list');
+      await screen.findAllByTestId('recent-vault-name');
       const titles = screen.getAllByTestId('recent-vault-name').map((name) => name.textContent);
       expect(titles).toEqual(['shop', 'blog', 'notes']);
       expect(screen.getAllByTestId('recent-vault-namesake').map((name) => name.textContent)).toEqual([' / atlas', ' / atlas']);
@@ -775,6 +776,14 @@ describe('FirstRunPage', () => {
 
       await forgetRow(0);
       await waitFor(() => expect(screen.getByTestId('first-run-open')).toHaveFocus());
+    });
+
+    it('says so when a folder could not be taken off the list', async () => {
+      mocks.vault.recentVaults = [folder('atlas'), folder('atlas-old')];
+      mocks.vault.forgetRecent = vi.fn(async () => Promise.reject(new Error('refused')));
+      render(<FirstRunPage />);
+      fireEvent.click((await screen.findAllByTestId('recent-vault-forget'))[1]);
+      await waitFor(() => expect(toastMocks.show).toHaveBeenCalledWith('forgetFailed:{"name":"atlas-old"}', 'warning'));
     });
 
     it('a row removed while the list changes for another reason still hands focus to the row after it', async () => {

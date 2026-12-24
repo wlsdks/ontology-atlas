@@ -154,7 +154,6 @@ Used by the files under [detail/](detail/).
 | **Known as of** | a fact Atlas knew at an earlier time and cannot confirm now, sent with that time and its basis (`Behind`: its lane is busy or backing off; `Woke`: the computer slept). Between known and unknown | stale |
 | **Unconfirmed** | the page's mark on a held fact whose stream was lost or restarted, kept on screen until it is asked again | stale |
 | **Log line** | one record of a log; one `log_line!` call | event, log event |
-| **Example** | a real value of an operation's output or failure, written by the generator test into `<domain>.examples.ts` | sample, fixture |
 | **Limit** | a named ceiling checked while the app runs: on an input at a transport, or on a run by its supervisor. A *budget* is checked on a fixture | cap |
 | **Held fact** | a query's answer as the page keeps it: first ask, shown, or failed | cache entry |
 

@@ -37,7 +37,10 @@ routes: [/topology]
   place); sending stays the person's act. Without a ready tool the step is **Copy the request**, which copies the same text for the
   agent the person already uses.
 - **Receipt privacy/currentness** → the private absolute folder path lives only in
-  the vault-local `.ontology-atlas/project-sources.json` sidecar, never in graph
+  the vault's own `.ontology-atlas/` folder: in the `project-sources.json` sidecar,
+  and in the record of each meaning decision saved from the agent chat
+  (`meaning-transitions/*.md` and its decision artifact), which names the code folder
+  the decision was made against. It is never in graph
   Markdown, copied handoff text, or MCP output. A new sidecar write also creates
   `.ontology-atlas/.gitignore` when it is absent (an existing ignore file is left
   untouched). The installed app may show `current` only after it re-inspects the

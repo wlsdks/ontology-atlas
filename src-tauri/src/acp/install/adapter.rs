@@ -17,7 +17,7 @@ use crate::acp::install::failure::{InstallError, Reason};
 use crate::acp::launch::AcpLaunch;
 use crate::acp::launch::npx_cache::{self, NpxCachePreflight, NpxEntryHealth, place};
 use crate::acp::session::agent_process::terminate_tree;
-use crate::child_process::process_key::ProcessKey;
+use machine_calls::process_key::ProcessKey;
 
 /// What a request found; the screen needs only whether to go on to the session start.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]

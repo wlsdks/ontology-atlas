@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { serverBuildInputs } from "../../../mcp/src/index.js";
+import { PROGRAMS } from "../../../scripts/ci/program-inputs.mjs";
 
 const ROOT = process.cwd();
 const read = (relativePath: string) => readFileSync(join(ROOT, relativePath), "utf8");
@@ -31,23 +32,17 @@ describe("CI builds the MCP program the contract tests start once per run", () =
   const builder = jobBlock(workflow, "mcp-program");
 
   // The launcher's staleness check is passed by dating the program after each lane's checkout, which
-  // is sound only while the key is the hash of what the launcher dates it against.
-  it("restores the built program only on an exact match of one key that hashes every build input", () => {
+  // is sound only while the key's digest holds what the launcher dates it against.
+  it("restores the built program only on an exact match of a digest that holds every build input", () => {
     const restore = step(builder, "Restore the built MCP program");
     expect(restore, "the build job lost its program restore").toContain("actions/cache/restore@");
-    expect(restore, "a near key would hand the lanes a program built from other sources").not.toContain("restore-keys");
     const lto = /CARGO_PROFILE_RELEASE_LTO: "(\w+)"/.exec(builder)?.[1];
     const units = /CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "(\d+)"/.exec(builder)?.[1];
     const key = /key: (mcp-program-.*)/.exec(restore)?.[1] ?? "";
     expect(key, "the key names a program built with another profile").toContain(`-lto-${lto}-cgu-${units}-`);
-
-    const globs = [...key.matchAll(/'([^']+)'/g)].map(([, glob]) => glob);
-    const hashed = globs.map(
-      (glob) => new RegExp(`^${glob.replace(/[.]/g, "\\.").replace(/\*\*/g, ".+")}$`),
-    );
-    const inputs = serverBuildInputs(ROOT).map((file: string) => relative(ROOT, file).split(sep).join("/"));
+    const inputs = serverBuildInputs(ROOT);
     expect(inputs.length, "the launcher names no build inputs").toBeGreaterThan(10);
-    expect(inputs.filter((file: string) => !hashed.some((glob) => glob.test(file)))).toEqual([]);
+    expect(PROGRAMS["mcp-server"].files(ROOT)).toEqual(inputs);
   });
 
   it("builds only on a miss, saves only on main, and hands the program to the lanes", () => {

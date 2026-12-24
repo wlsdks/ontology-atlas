@@ -13,10 +13,11 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 /// The folders, below the crates folder, whose sources make a row.
-pub const ROW_MAKERS: [&str; 5] = [
+pub const ROW_MAKERS: [&str; 6] = [
     "open-folder/src",
     "vault-document/src",
     "answer-format/src",
+    "iso-time/src",
     "project-source/src",
     "confined-files/src",
 ];

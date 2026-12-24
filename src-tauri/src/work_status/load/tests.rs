@@ -8,8 +8,8 @@ use super::source::{CpuTicks, Pressure};
 use super::{
     Asked, LoadAnswer, LoadRead, LoadStatus, MAX_SESSION_PIDS, SAMPLE_GAP, Sampler, sample,
 };
-use crate::child_process::process_key::StartTime;
-use crate::work_status::agent_processes::AgentTool;
+use machine_calls::process_key::ProcessKey;
+use machine_facts::AgentTool;
 
 const PLANTED: &str = "ATLAS_PLANTED_7f3c";
 /// The agent of `agent_tree`.
@@ -52,6 +52,28 @@ fn sessions_sent(mac: &mut FakeMac, acp_pids: &[u32], sent: &[u32]) -> LoadRead 
 
 /// Two Claude Code sessions share the main checkout; each figure is its own tree, wherever its
 /// commands work, and only a pid the page sent comes back.
+fn switched_on() -> Sampler {
+    let mut sampler = Sampler::default();
+    sampler.switch(true);
+    sampler
+}
+
+#[test]
+fn until_the_switch_is_sent_and_while_it_is_off_the_source_is_not_called() {
+    let mut mac = FakeMac::with_cpu();
+    mac.before_listing = Some(Box::new(|_, _| {
+        panic!("[R-FACT-7] load was read with its switch unread or off")
+    }));
+    let mut sampler = Sampler::default();
+    let mut answers = |sampler: &mut Sampler| {
+        let read = sampler.answer(&mut mac, &[], Asked::new(&[], &[]), Instant::now(), 0);
+        read.is_some()
+    };
+    assert!(!answers(&mut sampler));
+    sampler.switch(false);
+    assert!(!answers(&mut sampler));
+}
+
 #[test]
 fn a_session_sums_its_own_tree_and_only_a_sent_pid_comes_back() {
     let mut mac = FakeMac::with_cpu();
@@ -144,7 +166,7 @@ fn a_last_sample_answers_only_the_ask_it_was_taken_for() {
     let mut mac = FakeMac::with_cpu();
     mac.add(20, 1, "2.1.330", Some(AgentTool::ClaudeCode), "/repo", 300);
     mac.add(30, 1, "2.1.330", Some(AgentTool::ClaudeCode), "/repo", 200);
-    let mut sampler = Sampler::default();
+    let mut sampler = switched_on();
     let at = Instant::now();
     let mut ask = |sampler: &mut Sampler, root: &str, sent: &[u32]| {
         let read = sampler
@@ -179,7 +201,7 @@ fn an_ask_past_the_session_cap_answers_only_the_first_pids() {
         mac.add(pid, 1, "2.1.330", Some(AgentTool::ClaudeCode), "/repo", 1);
         sent.push(pid);
     }
-    let read = Sampler::default()
+    let read = switched_on()
         .answer(
             &mut mac,
             &worktrees(),
@@ -422,7 +444,7 @@ fn offer_in(read: Option<LoadRead>) -> u64 {
 fn a_yes_three_samples_later_names_the_process_its_question_named_or_none() {
     let mut mac = FakeMac::with_cpu();
     dev_server(&mut mac);
-    let mut sampler = Sampler::default();
+    let mut sampler = switched_on();
     let start = Instant::now();
     let ask = |sampler: &mut Sampler, mac: &mut FakeMac, sample: u32| {
         offer_in(sampler.answer(
@@ -455,7 +477,7 @@ fn a_yes_three_samples_later_names_the_process_its_question_named_or_none() {
 fn another_repository_and_a_forgotten_sampler_drop_the_offers_and_give_no_number_twice() {
     let mut mac = FakeMac::with_cpu();
     dev_server(&mut mac);
-    let mut sampler = Sampler::default();
+    let mut sampler = switched_on();
     let now = Instant::now();
     let mut ask = |sampler: &mut Sampler, root: &str| {
         let asked = Asked {
@@ -501,7 +523,7 @@ fn another_repository_and_a_forgotten_sampler_drop_the_offers_and_give_no_number
 fn only_switching_off_drops_the_offers() {
     let mut mac = FakeMac::with_cpu();
     dev_server(&mut mac);
-    let mut sampler = Sampler::default();
+    let mut sampler = switched_on();
     let now = Instant::now();
     let asked = Asked::new(&[], &[20]);
     let id = offer_in(sampler.answer(&mut mac, &worktrees(), asked, now, EPOCH_SECONDS));
@@ -525,7 +547,7 @@ fn a_folder_is_read_once_in_a_processs_life_and_held_no_longer_than_the_sample()
     mac.add(40, 1, "node", None, "/base", 90);
     mac.ports.insert(40, vec![3000]);
     mac.add(41, 1, "Safari", None, "/", 90);
-    let mut sampler = Sampler::default();
+    let mut sampler = switched_on();
     let start = Instant::now();
     let ask = |sampler: &mut Sampler, mac: &mut FakeMac, sample: u32| {
         let at = start + Duration::from_secs(5) * sample;
@@ -539,7 +561,7 @@ fn a_folder_is_read_once_in_a_processs_life_and_held_no_longer_than_the_sample()
         assert_eq!(ask(&mut sampler, &mut mac, sample), expected);
     }
     let after_twenty = mac.folder_reads;
-    mac.births.get_mut(&40).expect("a birth").started = StartTime::fixture(1);
+    mac.births.get_mut(&40).expect("a birth").key = ProcessKey::fixture_started(40, 1);
     assert_eq!(
         ask(&mut sampler, &mut mac, 20),
         after_twenty + each_time + 1
@@ -581,7 +603,7 @@ fn a_script_is_read_once_in_a_programs_life_and_only_of_node_and_python_with_a_p
     ] {
         mac.ports.insert(pid, vec![port]);
     }
-    let mut sampler = Sampler::default();
+    let mut sampler = switched_on();
     let start = Instant::now();
     let ask = |sampler: &mut Sampler, mac: &mut FakeMac, sample: u32| {
         let at = start + Duration::from_secs(5) * sample;
@@ -595,7 +617,7 @@ fn a_script_is_read_once_in_a_programs_life_and_only_of_node_and_python_with_a_p
     for sample in 1..20 {
         assert_eq!(ask(&mut sampler, &mut mac, sample), [0; 0], "{sample}");
     }
-    mac.births.get_mut(&40).expect("a birth").started = StartTime::fixture(1);
+    mac.births.get_mut(&40).expect("a birth").key = ProcessKey::fixture_started(40, 1);
     assert_eq!(ask(&mut sampler, &mut mac, 20), [40]);
     sampler.switch(false);
     assert_eq!(ask(&mut sampler, &mut mac, 21), [0; 0]);
@@ -605,8 +627,8 @@ fn a_script_is_read_once_in_a_programs_life_and_only_of_node_and_python_with_a_p
 /// one place calls that function, for the file that takes a script's name.
 #[test]
 fn one_place_asks_for_a_programs_arguments() {
-    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let mut unread = vec![source.clone()];
+    let source = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut unread = vec![source.join("src"), source.join("crates")];
     let mut files = 0;
     let (mut asking, mut calling) = (vec![], vec![]);
     while let Some(path) = unread.pop() {
@@ -620,7 +642,7 @@ fn one_place_asks_for_a_programs_arguments() {
         }
         files += 1;
         let text = std::fs::read_to_string(&path).expect("a source file");
-        let name = path.strip_prefix(&source).expect("below the source");
+        let name = path.strip_prefix(source).expect("below the source");
         let name = name.to_string_lossy().replace('\\', "/");
         if text.to_lowercase().contains(&["proc", "args"].concat()) {
             asking.push(name.clone());
@@ -630,10 +652,10 @@ fn one_place_asks_for_a_programs_arguments() {
         }
     }
     assert!(files > 200, "only {files} files were read");
-    let asks = "system_calls/macos/program_arguments.rs";
+    let asks = "crates/machine-calls/src/macos/program_arguments.rs";
     assert_eq!(asking, [asks]);
     calling.sort_unstable();
-    assert_eq!(calling, [asks, "work_status/load/source.rs"]);
+    assert_eq!(calling, [asks, "src/work_status/load/source.rs"]);
 }
 
 /// The real kernel reads on this Mac.
@@ -642,8 +664,8 @@ mod on_this_mac {
     use std::os::unix::process::CommandExt;
     use std::process::{Child, Command, Stdio};
 
-    use crate::child_process::process_key::ProcessKey;
     use crate::work_status::lease::Lease;
+    use machine_calls::process_key::ProcessKey;
     use std::sync::Mutex;
     use std::time::{Duration, Instant};
 
@@ -660,17 +682,12 @@ mod on_this_mac {
     impl Drop for Killed {
         fn drop(&mut self) {
             for child in &mut self.0 {
-                // The group `process_group(0)` made for this child, named by its pid.
-                let _ = crate::child_process::signal::signal_group(
-                    child.id(),
-                    crate::child_process::signal::Signal::KILL,
-                );
+                // The group `process_group(0)` made for this child.
+                machine_calls::signal::kill_group(child);
                 let _ = child.wait();
             }
             // The sleeper keeps the shell's group, and with it the group's number, alive.
-            let _ = self
-                .1
-                .signal_group(crate::child_process::signal::Signal::KILL);
+            let _ = self.1.signal_group(machine_calls::signal::Signal::KILL);
         }
     }
 
@@ -877,7 +894,7 @@ mod step_cpu {
     use super::super::offers::Offers;
     use super::super::{Asked, Sample, sample};
     use super::worktrees;
-    use crate::work_status::agent_processes::AgentTool;
+    use machine_facts::AgentTool;
 
     const AGENT: u32 = 20;
     const DEV_SERVER: u32 = 21;

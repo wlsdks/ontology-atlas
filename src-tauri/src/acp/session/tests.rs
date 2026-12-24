@@ -955,3 +955,18 @@ fn before_any_binding_the_granted_project_above_an_atlas_vault_is_the_code_folde
         "a vault not named atlas has no project above it"
     );
 }
+
+#[test]
+fn an_ended_agent_is_told_as_long_as_a_table_of_processes_may_name_it() {
+    let sessions = AcpSessions::default();
+    let insert = |id: &str, pid| sessions.insert(id.into(), pid, "/work".into(), std::io::sink());
+    insert("stopped", 77).unwrap();
+    insert("exited", 88).unwrap();
+    assert_eq!(sessions.ended_lately(), []);
+    sessions.end_stand_in("stopped").unwrap();
+    sessions.remove("exited").unwrap();
+    let both = [ProcessKey::fixture(77), ProcessKey::fixture(88)];
+    assert_eq!(sessions.ended_lately(), both);
+    let later = Instant::now() + machine_facts::TABLE_KEPT_FOR;
+    assert_eq!(sessions.map().unwrap().ended_lately(later), []);
+}

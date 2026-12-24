@@ -4,11 +4,11 @@ use std::rc::Rc;
 
 use super::stop_log::{KEPT_LINES, StopLog};
 use super::{LOOKS_FOR_ANOTHER, LOOKS_FOR_ITS_END, ServerStop, stop_offered};
-use crate::child_process::process_key::StartTime;
-use crate::work_status::agent_processes::AgentTool;
 use crate::work_status::load::fake_mac::{FakeMac, MIB};
 use crate::work_status::load::source::LoadSource;
 use crate::work_status::process_signal::{SignalSender, StopTarget, Surroundings};
+use machine_calls::process_key::ProcessKey;
+use machine_facts::AgentTool;
 
 const SESSION: u32 = 20;
 const SHELL: u32 = 21;
@@ -25,7 +25,7 @@ struct Recorder {
 }
 
 impl SignalSender for Recorder {
-    fn terminate(&mut self, _pid: u32, _started: StartTime) -> bool {
+    fn terminate(&mut self, _server: ProcessKey) -> bool {
         self.log_at_signal
             .push(std::fs::read_to_string(&self.log).unwrap_or_default());
         true
@@ -192,6 +192,25 @@ fn a_port_kept_open_outside_the_session_is_still_running() {
     }
 }
 
+/// The server ended, and the system refused the one listing that tells who holds its port now.
+#[test]
+fn a_port_nobody_could_check_after_the_end_is_neither_stopped_nor_in_use() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let stopped = stop(folder.path(), |mac, listing| {
+        if listing > LISTINGS_UP_TO_THE_SIGNAL {
+            mac.end(SERVER);
+        }
+        mac.refuse_listing = listing == LISTINGS_UP_TO_THE_SIGNAL + 2 + LOOKS_FOR_ANOTHER;
+    });
+    assert_eq!(stopped.answer, Some(ServerStop::EndedUnchecked));
+    assert_eq!(
+        logged(&stopped.log),
+        [
+            serde_json::json!({ "ports": [PORT, HMR_PORT], "kind": "node", "result": "endedUnchecked" })
+        ]
+    );
+}
+
 /// Nothing but the look itself may stand between the look and the signal.
 #[test]
 fn the_look_before_the_signal_comes_after_the_line_is_on_disk() {
@@ -281,11 +300,11 @@ mod on_this_mac {
     use std::time::{Duration, Instant};
 
     use super::super::{LOOK_GAP, ServerStop, StopLog, stop_offered};
-    use crate::child_process::signal::{Signal, exit_uncollected, signal_group};
     use crate::work_status::load::offers::Offers;
     use crate::work_status::load::stand_ins::StandInsOnly;
     use crate::work_status::load::{Asked, sample};
     use crate::work_status::process_signal::KernelSignals;
+    use machine_calls::signal::{exit_uncollected, kill_group};
 
     const TEST_NAME: &str = "a_real_server_a_shell_started_is_stopped_and_its_agent_goes_on";
     const ROLE: &str = "ATLAS_STOP_TEST_ROLE";
@@ -296,8 +315,8 @@ mod on_this_mac {
 
     impl Drop for KilledWithItsGroup {
         fn drop(&mut self) {
-            // The group `process_group(0)` made for this child, named by its pid.
-            let _ = signal_group(self.0.id(), Signal::KILL);
+            // The group `process_group(0)` made for this child.
+            kill_group(&self.0);
             let _ = self.0.wait();
         }
     }

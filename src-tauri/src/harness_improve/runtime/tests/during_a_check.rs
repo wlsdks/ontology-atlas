@@ -19,7 +19,13 @@ fn delete_during_a_check_stays_deleted() {
     );
     assert_eq!(world.rows(), 0);
     assert_eq!(world.state().status.kind, Status::Never);
-    assert!(world.store().findings(&world.key()).is_none());
+    assert!(
+        world
+            .store()
+            .findings(&world.key())
+            .expect("read")
+            .is_none()
+    );
 }
 
 #[test]
@@ -28,7 +34,7 @@ fn forget_during_a_check_stays_forgotten() {
     let during = Arc::clone(&runtime);
     let repo = world.repo.clone();
     during_next_read(&world, move || {
-        crate::harness_improve::runtime::forget_with(&during, &repo);
+        crate::harness_improve::runtime::forget_with(&during, &repo).expect("forget");
     });
     assert_eq!(
         check_now_ends(&world, &runtime),
@@ -55,7 +61,11 @@ fn retention_set_during_a_check_discards_the_check() {
 #[test]
 fn switching_off_during_a_check_keeps_nothing_it_read() {
     let (world, runtime) = checked_world("race-off");
-    let before = world.store().state(&world.key()).expect("state");
+    let before = world
+        .store()
+        .state(&world.key())
+        .expect("read")
+        .expect("state");
     // After the last session file: the memory folders, index and managed reads follow.
     let during = Arc::clone(&runtime);
     *world.parts.during_discover.lock().unwrap() = Some(Box::new(move || {
@@ -64,10 +74,14 @@ fn switching_off_during_a_check_keeps_nothing_it_read() {
     *world.parts.index_sha.lock().unwrap() = Some("cd".repeat(32));
     let ended = check_now_ends(&world, &runtime);
     assert!(!started(&ended), "{ended:?}");
-    let ledger = world.store().ledger(&world.key());
+    let ledger = world.store().ledger(&world.key()).expect("read");
     assert_eq!(ledger.sessions.len(), 2, "the third row is not kept");
     assert_eq!(ledger.checks.len(), 1, "nor the check");
-    let after = world.store().state(&world.key()).expect("state");
+    let after = world
+        .store()
+        .state(&world.key())
+        .expect("read")
+        .expect("state");
     assert_eq!(after.checked_at_ms, before.checked_at_ms);
     assert_eq!(after.folder_indexes, before.folder_indexes);
 }
@@ -81,7 +95,7 @@ fn keep_and_undo_during_a_check_both_persist() {
         actions::keep(&during, &repo, Kind::BigOutput, "en").expect("keep");
     });
     assert!(started(&check_now_ends(&world, &runtime)));
-    let ledger = world.store().ledger(&world.key());
+    let ledger = world.store().ledger(&world.key()).expect("read");
     assert_eq!(ledger.keeps.len(), 1, "the Keep survives the check's end");
     assert_eq!(
         ledger.keeps[0].wait_rule, WAIT_RULE,
@@ -99,7 +113,7 @@ fn keep_and_undo_during_a_check_both_persist() {
         actions::undo(&during, &repo, &keep_id).expect("undo");
     });
     assert!(started(&check_now_ends(&world, &runtime)));
-    let ledger = world.store().ledger(&world.key());
+    let ledger = world.store().ledger(&world.key()).expect("read");
     assert!(ledger.keeps[0].undone_at_ms.is_some(), "the Undo survives");
     assert_eq!(ledger.sessions.len(), 4);
 }
@@ -114,7 +128,12 @@ fn concurrent_commands_draw_one_salt() {
             std::thread::spawn(move || {
                 let interval = CheckInterval::ALL[n % CheckInterval::ALL.len()];
                 actions::set_interval(&runtime, interval).expect("interval");
-                runtime.store.settings_or_create().expect("settings").salt
+                runtime
+                    .store
+                    .settings_or_create()
+                    .expect("settings")
+                    .salt
+                    .clone()
             })
         })
         .collect::<Vec<_>>()
@@ -143,7 +162,7 @@ fn a_read_the_gate_cut_is_never_kept_even_when_the_reader_returns_ok() {
     world.gauge.at(busy_at + 60 * SECOND, QUIET);
     assert!(started(&runtime.look()));
     assert!(paused_at(&world).is_some());
-    let ledger = world.store().ledger(&world.key());
+    let ledger = world.store().ledger(&world.key()).expect("read");
     assert_eq!(ledger.sessions.len(), 2);
     for row in &ledger.sessions {
         assert_eq!(

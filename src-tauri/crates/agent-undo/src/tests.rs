@@ -959,6 +959,70 @@ fn a_store_forgotten_during_a_turn_goes_when_the_turn_ends() {
     assert!(!dir.exists());
 }
 
+/// The page that would have ended the turn is gone, at a reload as at a quit.
+#[test]
+fn a_store_forgotten_during_a_turn_goes_when_the_app_ends_the_turn() {
+    let fixture = Fixture::new(&[("a.md", "before\n")]);
+    let store = fixture.store();
+    store.begin_turn("leaving", false).unwrap();
+    write(&fixture.vault, "a.md", "the agent's\n");
+    UndoStore::forget(&fixture.stores, &fixture.vault).unwrap();
+    UndoStore::end_open_turns(&fixture.stores).unwrap();
+    let dir = fixture.stores.join(vault_index::vault_key(&fixture.vault));
+    assert!(!dir.exists());
+}
+
+/// The folder is chosen again before the turn it left the list in has ended.
+#[test]
+fn a_turn_after_the_folder_came_back_keeps_its_undo_and_nothing_from_before() {
+    let fixture = Fixture::new(&[("a.md", "before\n")]);
+    let store = fixture.store();
+    let left = store.begin_turn("own", false).unwrap().turn_id;
+    write(&fixture.vault, "a.md", "one\n");
+    store.close_group("own", &left, false).unwrap();
+    UndoStore::forget(&fixture.stores, &fixture.vault).unwrap();
+
+    let turn = store.begin_turn("own", false).unwrap().turn_id;
+    write(&fixture.vault, "a.md", "two\n");
+    store.end_turn("own", &turn, false).unwrap();
+
+    assert_eq!(store.changes("own").unwrap().groups.len(), 1);
+    store.undo("own", None, &fixture.writer()).unwrap();
+    assert_eq!(fixture.read("a.md").unwrap(), "one\n");
+}
+
+#[test]
+fn a_store_that_could_not_be_deleted_is_said_and_deleted_at_the_next_end() {
+    use confined_files::fault_points::{Fault, FaultRun};
+    let fixture = Fixture::new(&[("a.md", "before\n")]);
+    let store = fixture.store();
+    let turn = store.begin_turn("leaving", false).unwrap().turn_id;
+    UndoStore::forget(&fixture.stores, &fixture.vault).unwrap();
+    let dir = fixture.stores.join(vault_index::vault_key(&fixture.vault));
+    let refused = FaultRun::under(&dir, 0, Fault::Fails);
+    store.end_turn("leaving", &turn, false).unwrap_err();
+    drop(refused);
+    UndoStore::end_open_turns(&fixture.stores).unwrap();
+    assert!(!dir.exists());
+}
+
+/// The page that opened the turn is gone, so nothing would ever close it.
+#[test]
+fn a_store_a_reload_could_not_delete_holds_no_turn_open() {
+    use confined_files::fault_points::{Fault, FaultRun};
+    let fixture = Fixture::new(&[("a.md", "before\n")]);
+    let store = fixture.store();
+    store.begin_turn("leaving", false).unwrap();
+    UndoStore::forget(&fixture.stores, &fixture.vault).unwrap();
+    let dir = fixture.stores.join(vault_index::vault_key(&fixture.vault));
+    let refused = FaultRun::under(&dir, 0, Fault::Fails);
+    UndoStore::end_open_turns(&fixture.stores).unwrap_err();
+    drop(refused);
+
+    let turn = store.begin_turn("another", false).unwrap().turn_id;
+    store.end_turn("another", &turn, false).unwrap();
+}
+
 /// One file being written as the scan reads it costs that file's change in this group, never the
 /// snapshot, and an undo counts it as the person's edit in progress.
 #[test]
@@ -1077,6 +1141,36 @@ fn a_person_s_save_is_not_blocked_by_a_turn_s_start_scanning() {
     store.undo("parked", None, &fixture.writer()).unwrap();
     assert_eq!(fixture.read("a.md").unwrap(), "a by the person\n");
     assert_eq!(fixture.read("b.md"), None);
+}
+
+/// The folder leaves the list while a turn's start is scanning: the turn is already on its way, so
+/// it keeps its store to its end like any open one.
+#[test]
+fn a_store_forgotten_while_a_turn_starts_goes_when_that_turn_ends() {
+    let fixture = Fixture::new(&[("a.md", "before\n")]);
+    let store = std::sync::Arc::new(fixture.store());
+    let parked = std::sync::Arc::new(std::sync::Barrier::new(2));
+    *vault_scan::SCAN_PAUSE.lock().unwrap() = Some((fixture.vault.clone(), parked.clone()));
+    let starting = {
+        let store = store.clone();
+        std::thread::spawn(move || store.begin_turn("starting", false))
+    };
+    parked.wait();
+    let forgetting = {
+        let (stores, vault) = (fixture.stores.clone(), fixture.vault.clone());
+        std::thread::spawn(move || UndoStore::forget(&stores, &vault))
+    };
+    // Long enough for the forget to reach its wait; a slower one finds the turn open and passes.
+    std::thread::sleep(Duration::from_millis(100));
+    parked.wait();
+    let turn = starting.join().unwrap().unwrap().turn_id;
+    forgetting.join().unwrap().unwrap();
+
+    let dir = fixture.stores.join(vault_index::vault_key(&fixture.vault));
+    assert!(dir.exists(), "the turn still has its baseline");
+    write(&fixture.vault, "a.md", "the agent's\n");
+    store.end_turn("starting", &turn, false).unwrap();
+    assert!(!dir.exists());
 }
 
 /// A write cut short by a crash leaves its temporary file; the store removes every one another

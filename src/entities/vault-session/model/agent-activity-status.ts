@@ -31,37 +31,6 @@ export interface AgentActivityHeartbeat {
   mapAnalysis?: { id: string; until: string };
 }
 
-type AgentActivityReviewMode = "none" | "ontology-focus" | "business-extraction";
-
-interface AgentActivityReviewTarget {
-  kind: "none" | "ontology" | "source";
-  ontologySlug: string | null;
-  files: string[];
-  label: string;
-}
-
-interface AgentActivityProofSummary {
-  count: number;
-  sources: {
-    mcp: number;
-    source: number;
-    verification: number;
-  };
-  label: string;
-}
-
-interface AgentActivityRefreshRequest {
-  required: boolean;
-  reason: "stale" | null;
-  previousAgent: string | null;
-  previousState: AgentActivityState | null;
-  previousFocus: string | null;
-  previousOntologySlug: string | null;
-  previousFiles: string[];
-  previousAgeMs: number | null;
-  message: string | null;
-}
-
 export interface AgentActivityStatus {
   sourcePath: typeof AGENT_ACTIVITY_RELATIVE_PATH;
   exists: boolean;
@@ -69,10 +38,6 @@ export interface AgentActivityStatus {
   stale: boolean;
   ageMs: number | null;
   heartbeat: AgentActivityHeartbeat | null;
-  reviewMode: AgentActivityReviewMode;
-  reviewTarget: AgentActivityReviewTarget;
-  proof: AgentActivityProofSummary;
-  refreshRequest: AgentActivityRefreshRequest;
   errorMessage: string | null;
 }
 
@@ -97,10 +62,6 @@ export function emptyAgentActivityStatus(): AgentActivityStatus {
     stale: false,
     ageMs: null,
     heartbeat: null,
-    reviewMode: "none",
-    reviewTarget: emptyReviewTarget(),
-    proof: emptyProofSummary(),
-    refreshRequest: emptyRefreshRequest(null),
     errorMessage: null,
   };
 }
@@ -169,13 +130,6 @@ export function parseAgentActivityStatus(
       updatedAt,
     };
     const ageMs = Math.max(0, now - updatedAtMs);
-    const reviewMode = heartbeat.focus.ontologySlug
-      ? "ontology-focus"
-      : heartbeat.focus.files.length > 0
-        ? "business-extraction"
-        : "none";
-    const reviewTarget = deriveReviewTarget(heartbeat.focus);
-    const proof = deriveProofSummary(heartbeat.evidence);
     return {
       sourcePath: AGENT_ACTIVITY_RELATIVE_PATH,
       exists: true,
@@ -183,14 +137,6 @@ export function parseAgentActivityStatus(
       stale: ageMs > AGENT_ACTIVITY_STALE_AFTER_MS,
       ageMs,
       heartbeat,
-      reviewMode,
-      reviewTarget,
-      proof,
-      refreshRequest: deriveRefreshRequest({
-        ageMs,
-        heartbeat,
-        stale: ageMs > AGENT_ACTIVITY_STALE_AFTER_MS,
-      }),
       errorMessage: null,
     };
   } catch (error) {
@@ -201,112 +147,7 @@ export function parseAgentActivityStatus(
       stale: false,
       ageMs: null,
       heartbeat: null,
-      reviewMode: "none",
-      reviewTarget: emptyReviewTarget(),
-      proof: emptyProofSummary(),
-      refreshRequest: emptyRefreshRequest(null),
       errorMessage: error instanceof Error ? error.message : "invalid activity heartbeat",
     };
   }
-}
-
-function emptyReviewTarget(): AgentActivityReviewTarget {
-  return {
-    kind: "none",
-    ontologySlug: null,
-    files: [],
-    label: "none",
-  };
-}
-
-function deriveReviewTarget(focus: AgentActivityFocus): AgentActivityReviewTarget {
-  if (focus.ontologySlug) {
-    return {
-      kind: "ontology",
-      ontologySlug: focus.ontologySlug,
-      files: focus.files,
-      label: `ontology · ${focus.ontologySlug}`,
-    };
-  }
-  if (focus.files.length > 0) {
-    const suffix =
-      focus.files.length === 1 ? focus.files[0] : `${focus.files[0]} +${focus.files.length - 1}`;
-    return {
-      kind: "source",
-      ontologySlug: null,
-      files: focus.files,
-      label: `source · ${suffix}`,
-    };
-  }
-  return emptyReviewTarget();
-}
-
-function emptyProofSummary(): AgentActivityProofSummary {
-  return {
-    count: 0,
-    sources: {
-      mcp: 0,
-      source: 0,
-      verification: 0,
-    },
-    label: "",
-  };
-}
-
-function deriveProofSummary(evidence: AgentActivityHeartbeat["evidence"]): AgentActivityProofSummary {
-  const sources = {
-    mcp: evidence.mcp.length,
-    source: evidence.source.length,
-    verification: evidence.verification.length,
-  };
-  const labelParts = [
-    ["MCP", sources.mcp],
-    ["Source", sources.source],
-    ["Verify", sources.verification],
-  ] as const;
-  const visibleLabelParts = labelParts.filter(([, count]) => count > 0);
-  return {
-    count: sources.mcp + sources.source + sources.verification,
-    sources,
-    label: visibleLabelParts.map(([label, count]) => `${label} · ${count}`).join(", "),
-  };
-}
-
-function emptyRefreshRequest(previousAgeMs: number | null): AgentActivityRefreshRequest {
-  return {
-    required: false,
-    reason: null,
-    previousAgent: null,
-    previousState: null,
-    previousFocus: null,
-    previousOntologySlug: null,
-    previousFiles: [],
-    previousAgeMs,
-    message: null,
-  };
-}
-
-function deriveRefreshRequest({
-  ageMs,
-  heartbeat,
-  stale,
-}: {
-  ageMs: number;
-  heartbeat: AgentActivityHeartbeat;
-  stale: boolean;
-}): AgentActivityRefreshRequest {
-  if (!stale) return emptyRefreshRequest(ageMs);
-
-  return {
-    required: true,
-    reason: "stale",
-    previousAgent: heartbeat.agent,
-    previousState: heartbeat.state,
-    previousFocus: heartbeat.focus.summary,
-    previousOntologySlug: heartbeat.focus.ontologySlug,
-    previousFiles: heartbeat.focus.files,
-    previousAgeMs: ageMs,
-    message:
-      "Do not treat the stale focus as current work until the refreshed heartbeat appears.",
-  };
 }
