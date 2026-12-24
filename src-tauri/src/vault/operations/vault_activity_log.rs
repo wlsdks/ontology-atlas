@@ -80,3 +80,7 @@ impl Fetches<VaultActivityLog> for Reads {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "vault_activity_log_tests.rs"]
+mod tests;

@@ -103,19 +103,5 @@ fn settled(mut read: impl FnMut() -> Read) -> Read {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_log_met_half_written_is_read_once_more_and_no_oftener() {
-        for (first, reads) in [(LastLine::Whole, 1), (LastLine::Cut, 2)] {
-            let mut asked = 0;
-            let told = settled(|| {
-                asked += 1;
-                Ok(Some(Pass::ToTheEnd((SentLog::default(), first))))
-            });
-            assert!(told.is_ok());
-            assert_eq!(asked, reads, "{first:?}");
-        }
-    }
-}
+#[path = "vault_sent_log_tests.rs"]
+mod tests;

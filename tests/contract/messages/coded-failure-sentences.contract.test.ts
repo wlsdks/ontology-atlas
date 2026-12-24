@@ -67,7 +67,7 @@ function shipped(source: string): string {
   return code;
 }
 
-/** A file a `#[cfg(test)] mod x;` declares, or one under such a module's folder; never by its name alone. */
+/** A file a `#[cfg(test)] mod x;` declares, or the file beside it includes as its tests, or one under such a module's folder; never by its name alone. */
 function isTestFile(relative: string): boolean {
   let name = relative.replace(/\.rs$/, '').replace(/\/mod$/, '');
   while (name.includes('/')) {
@@ -75,6 +75,8 @@ function isTestFile(relative: string): boolean {
     const leaf = name.slice(name.lastIndexOf('/') + 1);
     const owner = [`${parent}.rs`, `${parent}/mod.rs`].map((file) => path.join(CRATE, file)).find(existsSync);
     if (owner && new RegExp(`#\\[cfg\\(test\\)\\]\\s*(?:pub(?:\\([a-z]+\\))?\\s+)?mod\\s+${leaf}\\s*;`).test(readFileSync(owner, 'utf8'))) return true;
+    const beside = path.join(CRATE, `${name.replace(/_tests$/, '')}.rs`);
+    if (name.endsWith('_tests') && existsSync(beside) && readFileSync(beside, 'utf8').includes(`#[cfg(test)]\n#[path = "${leaf}.rs"]\nmod tests;`)) return true;
     name = parent;
   }
   return false;

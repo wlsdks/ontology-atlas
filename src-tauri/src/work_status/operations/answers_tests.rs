@@ -817,7 +817,7 @@ fn an_optional_argument_may_be_left_out_and_an_unknown_one_is_refused() {
 fn the_lights_give_git_as_long_for_a_list_as_the_field() {
     use atlas_contract::Fetch;
     assert_eq!(
-        super::WorkStatusFieldLights::DEADLINE,
-        super::WorkStatusField::DEADLINE
+        super::work_status_field_lights::WorkStatusFieldLights::DEADLINE,
+        super::work_status_field::WorkStatusField::DEADLINE
     );
 }
