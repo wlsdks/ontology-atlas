@@ -574,6 +574,7 @@ fn a_file_changed_before_the_agent_s_tool_began_is_not_the_agent_s() {
     let fixture = Fixture::new(&[("a.md", "a before\n"), ("mine.md", "mine before\n")]);
     let store = fixture.store();
     let turn = store.begin_turn("clock", false).unwrap().turn_id;
+    std::thread::sleep(Duration::from_millis(50));
     write(&fixture.vault, "mine.md", "mine by the person\n");
     std::thread::sleep(Duration::from_millis(50));
     let began = tool_start_ms();
