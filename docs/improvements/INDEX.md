@@ -201,13 +201,13 @@ What these files are and how to write one: [README.md](README.md).
 
 ## Architecture
 
-- [One door is built for every change, and it writes the change down first](architecture/a-change-is-written-down-before-it-is-made.md): not measured; no change of the app goes through the door yet (2026-12-24)
+- [One door is built for a change with no way back, and it writes the change down first](architecture/a-change-is-written-down-before-it-is-made.md): not measured; no change of the app goes through the door yet (2026-12-24)
 - [A failed read says whether asking again can help](architecture/a-failure-says-whether-to-ask-again.md): not measured; the page no longer keeps its own list of failures that pass (2026-12-24)
 - [A new failure without a sentence fails a check](architecture/a-failure-without-a-sentence-is-refused.md): not measured; ten failures that had no sentence of their own got one (2026-12-24)
 - [A folder taken off the list stays off](architecture/a-folder-off-the-list-stays-off.md): not measured; a removed folder is no longer allowed again at the next start (2026-12-24)
 - [A read that is late answers what it has and says what is missing](architecture/a-late-read-answers-what-it-has.md): with one commit that cannot be opened: from 30.0 s and no answer to 5.2 s and every other row (2026-12-24)
 - [A log says how many lines it could not show](architecture/a-log-says-what-it-cannot-show.md): 100 MB of log: 114 ms and 260 KiB in one pass; lines of a newer Atlas are counted, not dropped (2026-12-24)
-- [An older Atlas leaves the files of a newer one alone](architecture/a-newer-file-is-left-alone.md): not measured; 38 kinds of files had no answer for a newer version, and seven are left (2026-12-24)
+- [An older Atlas leaves the files of a newer one alone](architecture/a-newer-file-is-left-alone.md): not measured; 38 kinds of files had no answer for a newer version, and three are left (2026-12-24)
 - [A program is stopped only while it is still the same program](architecture/a-program-is-stopped-only-if-it-is-the-same-one.md): not measured; a program is no longer stopped by its number alone (2026-12-22)
 - [A read of a person's folder starts from its permission](architecture/a-read-of-a-folder-starts-from-its-permission.md): 65 names were taken from inside the module, now none (36 at its top); no time measured (2026-12-24)
 - [Before a folder leaves the list, Atlas says what goes with it, by the code that takes it](architecture/a-removal-says-what-goes-with-it.md): not measured; the page no longer guesses, and an answer that could not be found is said (2026-12-24)
@@ -224,8 +224,10 @@ What these files are and how to write one: [README.md](README.md).
 - [Half an emoji no longer costs a whole record](architecture/half-an-emoji-costs-no-record.md): not measured; a run whose text was cut inside an emoji stays in the history, with its Undo (2026-12-24)
 - [No part of the app crate depends on itself through others](architecture/no-module-of-the-app-reaches-itself.md): 19 of 45 modules in one circle, now none; links between modules from 219 to 196 (2026-12-24)
 - [One more file of a folder is read with a few lines](architecture/one-more-file-read-is-a-few-lines.md): one more such read names 8 files in 13 lines by hand, and it was 17 files in 26; its own file went from 76 lines to 11 (2026-12-24)
+- [Only a change with no way back goes through the door](architecture/only-a-change-with-no-way-back-needs-the-door.md): 134 of 312 commands change something, and beside Cleanup 3 of them need the door, where the plan named about 40 (2026-12-24)
 - [What an agent sends has types in Rust, held to what the page makes of it](architecture/the-agents-lines-have-types-in-rust.md): not measured; the published library refused 11 of 114 recorded messages, our types read them all. Nothing uses them yet (2026-12-24)
 - [What the rest of the app may ask Git stands in one place](architecture/the-app-asks-git-in-one-place.md): 10 of 26 names were taken from inside the Git module, now none; the list is no shorter (27) (2026-12-24)
+- [The list of connected tools is read and changed in one place](architecture/the-connected-tools-are-read-and-changed-in-one-place.md): not measured in time; the page gets the list and never the text of its file, and a change keeps what it does not know (2026-12-24)
 - [The page names a folder, and only its permission opens it](architecture/the-page-names-a-folder-and-not-a-file.md): not measured; a command can no longer forget to ask for permission (2026-12-24)
 - [The programs of this computer are listed once for every part of a screen](architecture/the-programs-of-a-computer-are-listed-once.md): one look at Monitor lists the programs once, not three times, and a refused list no longer reads as nobody at work (2026-12-24)
 - [The run history, the last map check and the sign of a working agent are read in Rust](architecture/the-run-history-is-read-in-rust.md): not measured in speed; a newer Atlas's runs are told and not skipped, for about twice as many new lines as old ones (2026-12-24)
