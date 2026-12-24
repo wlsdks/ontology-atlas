@@ -20,18 +20,23 @@ function giveBackContext(canvases: readonly HTMLCanvasElement[]) {
  * own text takes over when the card's context cannot be had or is taken away; `onLost` then measures again.
  */
 export function drawOnGraphicsCard(terminal: Terminal, onLost: () => void): IDisposable {
-  const canvasesBefore = new Set(terminal.element?.querySelectorAll('canvas'));
+  const canvasesHere = () => Array.from(terminal.element?.querySelectorAll('canvas') ?? []);
+  let canvasesBefore = new Set(canvasesHere());
   const card = newCard(terminal);
   if (!card) return { dispose() {} };
-  const canvases = Array.from(terminal.element?.querySelectorAll('canvas') ?? []).filter((canvas) => !canvasesBefore.has(canvas));
+  const canvases = canvasesHere().filter((canvas) => !canvasesBefore.has(canvas));
   cards.add(card);
-  // The library draws the plain Latin letters ahead on a sheet outside the page and every other letter on
-  // the same sheet inside it, where the web view draws them a quarter thinner. Drawing the sheet again
-  // after the first frame gives all of them the thinner stroke, which is that of the rest of the app.
+  // The library draws a new sheet's plain Latin letters ahead, on a canvas outside the page, and puts that
+  // canvas into the page with the first letter it shows. The web view draws a quarter thinner there, so the
+  // sheet is drawn again once the canvas has come: all letters then have the stroke of the rest of the app.
   let sheetIsNew = true;
-  const newSheet = card.onChangeTextureAtlas(() => (sheetIsNew = true));
+  canvasesBefore = new Set(canvasesHere());
+  const newSheet = card.onChangeTextureAtlas(() => {
+    sheetIsNew = true;
+    canvasesBefore = new Set(canvasesHere());
+  });
   const evenly = terminal.onRender(() => {
-    if (!sheetIsNew) return;
+    if (!sheetIsNew || canvasesHere().every((canvas) => canvasesBefore.has(canvas))) return;
     sheetIsNew = false;
     afterPaint(redrawLetters);
   });

@@ -27,6 +27,8 @@ function typedTextEventOf(event: Event): TypedTextEvent | null {
 export interface TypedTextRule extends IDisposable {
   /** Sends the text still being written, for an act that comes with no key: a paste, a drop, a click. */
   finish(): void;
+  /** Draws the text still being written again, in the terminal's present letters and size. */
+  redraw(): void;
 }
 
 /**
@@ -36,7 +38,7 @@ export interface TypedTextRule extends IDisposable {
 export function attachTypedText(terminal: Terminal): TypedTextRule {
   const { root, textarea, screen } = openedParts(terminal);
   let state = NOTHING_TYPED;
-  /** The key the library has sent and, in reader mode, left to reach the text field too. */
+  /** A letter the library has sent and left to reach the text field too: every key press, and in reader mode every key. */
   let sentByLibrary = '';
   const preview = document.createElement('div');
   preview.className = 'composition-view';
@@ -86,6 +88,9 @@ export function attachTypedText(terminal: Terminal): TypedTextRule {
     }
     const swallowed = answer(typed);
     if (typed.type === 'key') sentByLibrary = !swallowed && terminal.options.screenReaderMode ? typed.key : '';
+    if (typed.type === 'key-press' && !swallowed) sentByLibrary = typed.key;
+    // The candidate window stands at the text's place in the field, so the field starts each text empty.
+    if (typed.type === 'composition-end') textarea.value = '';
     if (swallowed) event.stopImmediatePropagation();
   }
 
@@ -98,11 +103,13 @@ export function attachTypedText(terminal: Terminal): TypedTextRule {
 
   for (const type of EVENT_TYPES) root.addEventListener(type, onEvent, true);
   root.addEventListener('mousedown', finish, true);
-  const cursorMove = terminal.onCursorMove(() => {
+  function redraw() {
     if (state.held) placePreview();
-  });
+  }
+  const cursorMove = terminal.onCursorMove(redraw);
   return {
     finish,
+    redraw,
     dispose() {
       for (const type of EVENT_TYPES) root.removeEventListener(type, onEvent, true);
       root.removeEventListener('mousedown', finish, true);

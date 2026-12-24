@@ -1,5 +1,4 @@
 import { SearchAddon } from '@xterm/addon-search';
-import type { Terminal } from '@xterm/xterm';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
@@ -7,10 +6,12 @@ import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { CloseButton } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 
-import { colourCurrentMatch, findOptions, findTerm } from '../screen/find';
+import type { OpenTerminal } from '../model/open-terminal';
+import { findOptions, findTerm } from '../screen/find';
+import type { TerminalTheme } from '../screen/look';
 
 /** Finds a word in everything the terminal still holds. Enter goes to the one before, as the newest line is last. */
-export function FindBar({ terminal, onClose }: { terminal: Terminal; onClose: () => void }) {
+export function FindBar({ terminal, theme, onClose }: { terminal: OpenTerminal; theme: TerminalTheme; onClose: () => void }) {
   const t = useTranslations('terminal.find');
   const field = useRef<HTMLInputElement | null>(null);
   const searchRef = useRef<SearchAddon | null>(null);
@@ -20,15 +21,15 @@ export function FindBar({ terminal, onClose }: { terminal: Terminal; onClose: ()
   useEffect(() => {
     const search = new SearchAddon();
     searchRef.current = search;
-    terminal.loadAddon(search);
+    terminal.library.loadAddon(search);
     const results = search.onDidChangeResults(({ resultIndex, resultCount }) => setFound({ at: resultIndex + 1, of: resultCount }));
-    const colourAsBefore = colourCurrentMatch(terminal);
+    terminal.setFinding(true);
     field.current?.focus();
     return () => {
       results.dispose();
       search.clearDecorations();
       search.dispose();
-      colourAsBefore();
+      terminal.setFinding(false);
     };
   }, [terminal]);
 
@@ -36,18 +37,18 @@ export function FindBar({ terminal, onClose }: { terminal: Terminal; onClose: ()
     setWord(next);
     if (!next) {
       searchRef.current?.clearDecorations();
-      terminal.clearSelection();
+      terminal.library.clearSelection();
       return setFound(null);
     }
     const { term, regex } = findTerm(next);
-    searchRef.current?.findPrevious(term, { ...findOptions(), regex, incremental: true });
+    searchRef.current?.findPrevious(term, { ...findOptions(theme), regex, incremental: true });
   }
 
   function go(newer: boolean) {
     if (!word) return;
     const { term, regex } = findTerm(word);
-    if (newer) searchRef.current?.findNext(term, { ...findOptions(), regex });
-    else searchRef.current?.findPrevious(term, { ...findOptions(), regex });
+    if (newer) searchRef.current?.findNext(term, { ...findOptions(theme), regex });
+    else searchRef.current?.findPrevious(term, { ...findOptions(theme), regex });
   }
 
   function onKeyDown(event: KeyboardEvent) {

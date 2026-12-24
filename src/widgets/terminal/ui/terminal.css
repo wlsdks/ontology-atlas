@@ -71,6 +71,20 @@
   size-adjust: 116%;
 }
 
+/*
+ * Prompts draw icons from the private use area. The fonts that hold them carry logos nobody licensed to us,
+ * so Atlas ships none and uses the one a person has installed.
+ */
+@font-face {
+  font-family: 'Terminal Icons';
+  src:
+    local('Symbols Nerd Font Mono'), local('SymbolsNFM'), local('MesloLGS NF'), local('MesloLGS-NF-Regular'), local('MesloLGS Nerd Font Mono'),
+    local('MesloLGSNFM-Regular'), local('JetBrainsMono Nerd Font Mono'), local('JetBrainsMonoNFM-Regular'), local('Hack Nerd Font Mono'),
+    local('HackNFM-Regular'), local('FiraCode Nerd Font Mono'), local('FiraCodeNFM-Reg'), local('CaskaydiaCove Nerd Font Mono'),
+    local('CaskaydiaCoveNFM-Regular'), local('Symbols Nerd Font');
+  unicode-range: U+23FB-23FE, U+2B58, U+E000-F8FF, U+F0000-F1AF0;
+}
+
 /* The text being typed looks like the text around it, underlined; the library draws it on black. */
 .xterm .composition-view {
   background: var(--terminal-background);

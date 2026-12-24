@@ -12,6 +12,8 @@ vi.mock('../screen/graphics-card', () => ({ drawOnGraphicsCard: () => ({ dispose
 import { scriptedLink } from '../model/scripted-link.fixture';
 import { openTerminal, type OpenTerminal } from '../model/open-terminal';
 import { TerminalPane } from './TerminalPane';
+import type { TerminalLook } from '../screen/look';
+import { DARK, LIGHT } from '../screen/test-themes.fixture';
 
 const CELL = { width: 8, height: 16 };
 let program: ReturnType<typeof scriptedLink>;
@@ -20,8 +22,13 @@ const onLeave = vi.fn();
 
 beforeAll(() => {
   // The library measures 32 letters in a hidden element; jsdom lays nothing out.
-  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(CELL.width * 32);
-  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(CELL.height);
+  const scale = (element: HTMLElement) => (parseFloat(element.style.fontSize) || 13) / 13;
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    return CELL.width * 32 * scale(this);
+  });
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    return CELL.height * scale(this);
+  });
   const paper = new Proxy({}, { get: (_target, name) => (name === 'measureText' ? () => ({ width: CELL.width }) : () => ({ data: [0, 0, 0, 255] })), set: () => true });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(paper as never);
   Object.defineProperty(document, 'fonts', { configurable: true, value: { load: async () => [] } });
@@ -73,7 +80,87 @@ afterEach(() => {
   terminal.close();
 });
 
+const rgb = (hex: string) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`;
 const rowText = (row: number) => terminal.library.buffer.active.getLine(row)?.translateToString(true) ?? '';
+
+describe('a change of look while a program runs', () => {
+  const before: TerminalLook = {
+    theme: DARK,
+    fontFamily: 'Menlo',
+    fontSize: 13,
+    lineHeight: 1.1,
+    cursor: { shape: 'block', blinks: true },
+    padding: { x: 16, y: 12 },
+  };
+
+  it.each<[string, Partial<TerminalLook>, 'same grid' | 'new grid']>([
+    ['theme', { theme: LIGHT }, 'same grid'],
+    ['cursor', { cursor: { shape: 'bar', blinks: false } }, 'same grid'],
+    ['font', { fontFamily: 'Monaco' }, 'same grid'],
+    ['size', { fontSize: 18 }, 'new grid'],
+    ['line spacing', { lineHeight: 1.5 }, 'new grid'],
+    ['padding', { padding: { x: 80, y: 60 } }, 'new grid'],
+  ])('keeps the screen, the scroll place and a half-typed syllable through a new %s', async (_what, change, grid) => {
+    const { rerender, container } = render(pane({ look: before }));
+    const target = await field();
+    const place = terminal.library.element!.parentElement!;
+    const giveRoom = ({ x, y }: TerminalLook['padding']) => Object.assign(place.style, { width: `${900 - 2 * x}px`, height: `${600 - 2 * y}px` });
+    giveRoom(before.padding);
+    const lines = Array.from({ length: 300 }, (_, line) => `line ${line} ${'word '.repeat(30)}`);
+    await said(lines.join('\r\n'));
+    act(() => rerender(pane({ look: { ...before } })));
+    input(target, 'insertText', '하');
+    terminal.library.scrollLines(-100);
+    const topLine = () => {
+      const buffer = terminal.library.buffer.active;
+      let top = buffer.viewportY;
+      while (buffer.getLine(top)?.isWrapped) top -= 1;
+      return rowText(top).slice(0, 9);
+    };
+    const [top, sizes] = [topLine(), program.heard.sizes.length];
+
+    const after = { ...before, ...change };
+    giveRoom(after.padding);
+    act(() => rerender(pane({ look: after })));
+    await waitFor(() => expect(terminal.library.options.fontFamily).toContain(after.fontFamily));
+
+    const { options } = terminal.library;
+    expect(options).toMatchObject({ fontSize: after.fontSize, lineHeight: after.lineHeight, cursorStyle: after.cursor.shape, cursorBlink: after.cursor.blinks });
+    expect(options.theme?.background).toBe(after.theme.colours.background);
+    expect(place.parentElement!.style.getPropertyValue('--terminal-background')).toBe(after.theme.colours.background);
+    expect((container.firstElementChild as HTMLElement).style.backgroundColor).toBe(rgb(after.theme.colours.background));
+    expect(program.heard.sizes.length - sizes, 'the program heard its new size more than once').toBe(grid === 'new grid' ? 1 : 0);
+    await waitFor(() => expect(topLine()).toBe(top));
+    expect(container.querySelector('.composition-view.active')?.textContent).toBe('하');
+    expect(program.heard.typed).toBe('');
+    key(target, { key: 'x', code: 'KeyX', keyCode: 88 });
+    await typed('하x');
+  });
+
+  it('scrolls on from its place after rows of a new height that are as many as before', async () => {
+    const { rerender } = render(pane({ look: before }));
+    await field();
+    Object.assign(terminal.library.element!.parentElement!.style, { width: '900px', height: '180px' });
+    act(() => rerender(pane({ look: { ...before } })));
+    await said('line\r\n'.repeat(300));
+    terminal.library.scrollToLine(200);
+    await new Promise(requestAnimationFrame);
+    act(() => rerender(pane({ look: { ...before, lineHeight: 1.15 } })));
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    terminal.library.scrollLines(-3);
+    expect(terminal.library.buffer.active.viewportY).toBe(197);
+  });
+
+  it('takes Command with plus from the size it was given, and Command with zero back to it', async () => {
+    render(pane({ look: { ...before, fontSize: 16 } }));
+    const target = await field();
+    key(target, { key: '=', code: 'Equal', metaKey: true, keyCode: 187 });
+    expect(terminal.library.options.fontSize).toBe(17);
+    key(target, { key: '0', code: 'Digit0', metaKey: true, keyCode: 48 });
+    expect(terminal.library.options.fontSize).toBe(16);
+  });
+});
 
 describe('a terminal that leaves the page and comes back', () => {
   it('draws and confirms what arrives meanwhile, and keeps its screen, scroll place and selection', async () => {
@@ -137,6 +224,20 @@ describe('typing', () => {
     await typed('日本');
     key(target, { key: 'Enter', code: 'Enter', keyCode: 13 });
     await typed('日本\r');
+  });
+
+  it('sends a space once, after the syllable before it', async () => {
+    render(pane());
+    const target = await field();
+    input(target, 'insertText', '하');
+    for (const _press of [1, 2]) {
+      // What WebKit sends for the space bar, recorded in the app's own window.
+      key(target, { key: ' ', code: 'Space', keyCode: 32 });
+      act(() => void target.dispatchEvent(new KeyboardEvent('keypress', { key: ' ', charCode: 32, keyCode: 32, bubbles: true, cancelable: true })));
+      input(target, 'insertText', ' ');
+    }
+    key(target, { key: 'x', code: 'KeyX', keyCode: 88 });
+    await typed('하  x');
   });
 
   it('finishes a syllable before a cursor key and reads Control with a letter while Korean is on', async () => {

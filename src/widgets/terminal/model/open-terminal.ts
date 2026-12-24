@@ -7,18 +7,17 @@ import { attachClipboard } from '../input/clipboard';
 import { attachFocusClick } from '../input/attach-focus-click';
 import { attachMacKeys } from '../input/attach-mac-keys';
 import { attachShiftEnter } from '../input/attach-shift-enter';
-import { attachTypedText } from '../input/attach-typed-text';
+import { attachTypedText, type TypedTextRule } from '../input/attach-typed-text';
 import { attachLinks } from '../input/links';
-import { terminalTheme } from '../screen/colours';
 import { fitter, watchPixelDensity } from '../screen/fit';
-import { terminalFontsReady, TERMINAL_FONT } from '../screen/fonts';
+import { terminalFontsReady } from '../screen/fonts';
 import { drawOnGraphicsCard } from '../screen/graphics-card';
+import { defaultLook, libraryOptions, TEXT_SIZES, type TerminalLook } from '../screen/look';
 import { typedInOrder } from './typed-in-order';
 
 const HISTORY_LINES = 5000;
 const SIZE_BEFORE_SHOWN = { cols: 100, rows: 30 };
 const HIDE_CURSOR = '\x1b[?25l';
-const TEXT_SIZE = { smallest: 9, usual: 13, largest: 28 };
 
 export type TerminalStatus = {
   /** The program ended and everything it wrote is on the screen. */
@@ -39,6 +38,10 @@ export interface OpenTerminal {
   focus(): void;
   /** Types `text` as a paste, after what is still being written. */
   type(text: string): void;
+  /** Changes how it looks, live: the program, the screen, the scroll place and a half-typed syllable stay. */
+  setLook(look: TerminalLook): void;
+  /** Gives the current match the selection's place in the colours, for as long as a word is looked for. */
+  setFinding(on: boolean): void;
   setReaderMode(on: boolean): void;
   /** What a screen reader calls the terminal, and the element that says how to leave it. */
   setName(name: string, hintId: string): void;
@@ -48,17 +51,13 @@ export interface OpenTerminal {
   readonly library: Terminal;
 }
 
-function newLibraryTerminal(): Terminal {
+function newLibraryTerminal(look: TerminalLook): Terminal {
   const terminal = new Terminal({
     allowProposedApi: true,
     ...SIZE_BEFORE_SHOWN,
     scrollback: HISTORY_LINES,
-    fontFamily: TERMINAL_FONT,
-    fontSize: TEXT_SIZE.usual,
-    lineHeight: 1.1,
-    cursorBlink: true,
+    ...libraryOptions(look, look.fontSize, false),
     overviewRuler: { width: 8 },
-    theme: terminalTheme(),
     // A program that picks its own dark grey stays readable on our ground.
     minimumContrastRatio: 4.5,
     macOptionClickForcesSelection: true,
@@ -68,12 +67,21 @@ function newLibraryTerminal(): Terminal {
   return terminal;
 }
 
+/** Opens the page's side of a program's terminal. The pane that shows it gives it its look. */
 export function openTerminal(link: TerminalLink): OpenTerminal {
-  const terminal = newLibraryTerminal();
+  let look = defaultLook();
+  let fontSize = look.fontSize;
+  let isFinding = false;
+  const terminal = newLibraryTerminal(look);
   const shiftEnter = attachShiftEnter(terminal);
   const fit = fitter(terminal);
   const holder = document.createElement('div');
   holder.className = 'size-full';
+  // The library measures the box around it, so the padding stands on another box outside.
+  const place = document.createElement('div');
+  place.className = 'size-full overflow-hidden';
+  holder.append(place);
+  dressHolder();
   // In reader mode the library lets a key go on after sending it; a screen's shortcuts must not hear it too.
   holder.addEventListener('keydown', (event) => {
     if (!event.metaKey) event.stopPropagation();
@@ -93,7 +101,7 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
   let wantsFocus = false;
   const rules: IDisposable[] = [];
   let spoken = { name: '', hintId: '' };
-  let finishTyping = () => {};
+  let typedText: TypedTextRule | null = null;
 
   const send = typedInOrder(link.write, (problem) => setStatus({ problem }));
   const typed = terminal.onData((text) => {
@@ -114,11 +122,33 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
     setStatus({ hasEnded: true, problem: null });
   }
 
+  function dressHolder() {
+    const { background, foreground } = look.theme.colours;
+    holder.style.padding = `${look.padding.y}px ${look.padding.x}px`;
+    holder.style.setProperty('--terminal-background', background);
+    holder.style.setProperty('--terminal-foreground', foreground);
+  }
+
+  function applyLook() {
+    terminal.options = libraryOptions(look, fontSize, isFinding);
+    dressHolder();
+    if (terminal.element?.isConnected) fit();
+    typedText?.redraw();
+  }
+
+  async function setLook(next: TerminalLook) {
+    const isNewFont = next.fontFamily !== look.fontFamily;
+    if (next.fontSize !== look.fontSize) fontSize = next.fontSize;
+    look = next;
+    // Letters are measured and kept once, so a new font is read first.
+    if (isNewFont) await terminalFontsReady(next.fontFamily);
+    if (look === next && !isClosed) applyLook();
+  }
+
   function resizeText(size: 'bigger' | 'smaller' | 'usual-size') {
-    const { fontSize = TEXT_SIZE.usual } = terminal.options;
-    if (size === 'usual-size') terminal.options.fontSize = TEXT_SIZE.usual;
-    else terminal.options.fontSize = Math.min(TEXT_SIZE.largest, Math.max(TEXT_SIZE.smallest, fontSize + (size === 'bigger' ? 1 : -1)));
-    fit();
+    if (size === 'usual-size') fontSize = look.fontSize;
+    else fontSize = Math.min(TEXT_SIZES.largest, Math.max(TEXT_SIZES.smallest, fontSize + (size === 'bigger' ? 1 : -1)));
+    applyLook();
   }
 
   function nameTextField() {
@@ -128,10 +158,10 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
 
   /** Once, in the page: the library measures its letters there. */
   function openInPage() {
-    terminal.open(holder);
+    terminal.open(place);
     nameTextField();
     const text = attachTypedText(terminal);
-    finishTyping = text.finish;
+    typedText = text;
     rules.push(
       text,
       attachMacKeys(terminal, { readsModifiers: shiftEnter.readsModifiers, find: () => handlers?.find(), leave: () => handlers?.leave(), resizeText }),
@@ -141,7 +171,7 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
     );
   }
 
-  function draw(host: HTMLElement): () => void {
+  function draw(): () => void {
     const isFirstTime = !terminal.element;
     if (isFirstTime) openInPage();
     const card = drawOnGraphicsCard(terminal, fit);
@@ -150,7 +180,7 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
     // The host opened the program at a size of its own, so it hears ours even when nothing changed here.
     if (isFirstTime && sizeBefore === `${terminal.cols}x${terminal.rows}`) link.resize(terminal.cols, terminal.rows);
     const observer = new ResizeObserver(fit);
-    observer.observe(host);
+    observer.observe(place);
     const stopWatchingDensity = watchPixelDensity(fit);
     if (wantsFocus) terminal.focus();
     wantsFocus = false;
@@ -167,15 +197,15 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
     host.append(holder);
     let isHere = true;
     let stopDrawing: (() => void) | null = null;
-    terminalFontsReady()
+    terminalFontsReady(look.fontFamily)
       .then(() => {
-        if (isHere) stopDrawing = draw(host);
+        if (isHere) stopDrawing = draw();
       })
       .catch((problem: unknown) => setStatus({ problem }));
     function leave() {
       if (!isHere) return;
       isHere = false;
-      finishTyping();
+      typedText?.finish();
       terminal.blur();
       stopDrawing?.();
       holder.remove();
@@ -199,8 +229,15 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
       else wantsFocus = true;
     },
     type(text) {
-      finishTyping();
+      typedText?.finish();
       terminal.paste(text);
+    },
+    setLook(next) {
+      if (next !== look) void setLook(next);
+    },
+    setFinding(on) {
+      isFinding = on;
+      applyLook();
     },
     setReaderMode(on) {
       terminal.options.screenReaderMode = on;

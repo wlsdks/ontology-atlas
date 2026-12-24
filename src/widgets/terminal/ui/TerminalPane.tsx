@@ -7,12 +7,15 @@ import { useTranslations } from 'use-intl';
 
 import { watchDroppedFiles } from '../input/dropped-files';
 import type { OpenTerminal } from '../model/open-terminal';
+import { defaultLook, type TerminalLook } from '../screen/look';
 import { FindBar } from './FindBar';
 
 export interface TerminalPaneProps {
   terminal: OpenTerminal;
   /** What a screen reader calls it: the task and the program. */
   name: string;
+  /** How it looks; Atlas's own look without one. Pass the same value until something in it changes. */
+  look?: TerminalLook;
   /** Reads the output aloud and lets a screen reader move through the lines. */
   readerMode?: boolean;
   /** The person pressed the key that leaves the terminal; the screen says where the focus goes. */
@@ -20,14 +23,19 @@ export interface TerminalPaneProps {
 }
 
 /** Shows one open terminal and fills its place. Taking the pane away keeps the terminal as it is. */
-export function TerminalPane({ terminal, name, readerMode = false, onLeave }: TerminalPaneProps) {
+export function TerminalPane({ terminal, name, look: givenLook, readerMode = false, onLeave }: TerminalPaneProps) {
   const t = useTranslations('terminal');
+  const [atlasLook] = useState(defaultLook);
+  const look = givenLook ?? atlasLook;
   const hintId = useId();
   const hostRef = useRef<HTMLDivElement | null>(null);
   const { hasEnded, problem } = useSyncExternalStore(terminal.onStatus, terminal.status);
   const [isFinding, setIsFinding] = useState(false);
   const [isDraggedOver, setIsDraggedOver] = useState(false);
   const leave = useEffectEvent(onLeave);
+
+  // Before the terminal is shown, so that its first frame has the look.
+  useEffect(() => terminal.setLook(look), [terminal, look]);
 
   useEffect(() => {
     const host = hostRef.current!;
@@ -61,22 +69,19 @@ export function TerminalPane({ terminal, name, readerMode = false, onLeave }: Te
   }
 
   return (
-    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-[color:var(--terminal-background)]">
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col" style={{ backgroundColor: look.theme.colours.background }}>
       <p id={hintId} hidden>
         {t('leaveHint')}
       </p>
-      {/* The padding is outside the measured box: the terminal reads its place's own height. */}
-      <div className="flex min-h-0 flex-1 flex-col px-4 py-3">
-        <div ref={hostRef} className="min-h-0 flex-1 overflow-hidden" />
-      </div>
-      {isFinding && <FindBar terminal={terminal.library} onClose={closeFind} />}
+      <div ref={hostRef} className="min-h-0 flex-1" />
+      {isFinding && <FindBar terminal={terminal} theme={look.theme} onClose={closeFind} />}
       {isDraggedOver && (
         <p className="pointer-events-none absolute inset-x-4 bottom-3 rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-panel)] px-3 py-2 text-body text-[color:var(--color-text-primary)]">
           {t('drop')}
         </p>
       )}
-      <div role="status">{hasEnded && <p className="border-t border-[color:var(--color-divider)] px-4 py-2 text-body text-[color:var(--color-text-secondary)]">{t('ended')}</p>}</div>
-      <div role="alert">{problem !== null && <p className="border-t border-[color:var(--color-divider)] px-4 py-2 text-body text-[color:var(--color-status-warning)]">{t('problem')}</p>}</div>
+      <div role="status">{hasEnded && <p className="border-t border-[color:var(--color-divider)] bg-[color:var(--color-elevated)] px-4 py-2 text-body text-[color:var(--color-text-secondary)]">{t('ended')}</p>}</div>
+      <div role="alert">{problem !== null && <p className="border-t border-[color:var(--color-divider)] bg-[color:var(--color-elevated)] px-4 py-2 text-body text-[color:var(--color-status-warning)]">{t('problem')}</p>}</div>
     </div>
   );
 }
