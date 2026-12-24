@@ -1,0 +1,40 @@
+[package]
+name = "started-work"
+version = "0.1.0"
+description = "Turns a sentence into a folder and a branch beside the project, with the person's agent running there"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "hosted-sessions"
+
+[lib]
+doctest = false
+
+[dependencies]
+confined-files = { path = "../confined-files" }
+hardened-git = { path = "../hardened-git" }
+# Which characters are letters, digits and marks, for the branch's name; already in the graph.
+icu_properties = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
+# The answers as the page reads them; already in the graph.
+serde = { version = "1", features = ["derive"] }
+terminal-host = { path = "../terminal-host" }
+# A task's id is the id of its Claude Code session, which is one by its type.
+uuid = { version = "1", features = ["serde", "v4"] }
+
+[target.'cfg(unix)'.dependencies]
+# Ends Git together with the hook it runs.
+machine-calls = { path = "../machine-calls" }
+
+[dev-dependencies]
+proptest = "1"
+serde_json = "1.0.157"
+tempfile = "3"
+terminal-host = { path = "../terminal-host", features = ["test-hooks"] }
+test-git-settings = { path = "../test-git-settings" }
+
+[lints]
+workspace = true

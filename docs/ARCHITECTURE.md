@@ -380,6 +380,8 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `machine-calls` | foundation | machine | `src-tauri/crates/machine-calls` |
 | `secret-text` | foundation | shared | `src-tauri/crates/secret-text` |
 | `source-rules` | foundation | shared | `src-tauri/crates/source-rules` |
+| `started-work` | foundation | hosted-sessions | `src-tauri/crates/started-work` |
+| `terminal-host` | foundation | hosted-sessions | `src-tauri/crates/terminal-host` |
 | `test-git-settings` | foundation | shared | `src-tauri/crates/test-git-settings` |
 | `vault-document` | foundation | vault | `src-tauri/crates/vault-document` |
 | `vault-index` | foundation | vault | `src-tauri/crates/vault-index` |

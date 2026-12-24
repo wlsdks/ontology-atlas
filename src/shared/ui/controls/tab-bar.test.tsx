@@ -57,6 +57,23 @@ describe('TabBar', () => {
     expect(screen.getByText(items[0]!.label)).not.toHaveClass('truncate');
   });
 
+  it('closes a tab by its cross or by Delete, without showing it, and no tab that cannot be closed', () => {
+    const [onClose, onSelect] = [vi.fn(), vi.fn()];
+    render(<TabBar items={[ITEMS[0]!, { ...ITEMS[1]!, close: { label: 'Close', onClose } }]} activeKey="overview" onSelect={onSelect} ariaLabel="탭" />);
+    fireEvent.click(screen.getByTitle('Close'));
+    fireEvent.keyDown(screen.getByRole('tab', { name: /관계/ }), { key: 'Delete' });
+    fireEvent.keyDown(screen.getByRole('tab', { name: /개요/ }), { key: 'Delete' });
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('keeps a pinned tab out of the scroll, with a line of its own', () => {
+    const { container } = render(<TabBar items={[{ ...ITEMS[0]!, pinned: true }, ITEMS[1]!]} activeKey="overview" onSelect={() => {}} ariaLabel="탭" placement="toolbar" />);
+    expect(screen.getByRole('tab', { name: /개요/ })).toHaveClass('sticky');
+    expect(screen.getByRole('tab', { name: /관계/ })).not.toHaveClass('sticky');
+    expect(container.querySelector('[data-selection-indicator]')).toBeNull();
+  });
+
   it('renders every tab with its label and engraved count', () => {
     render(<TabBar items={ITEMS} activeKey="overview" onSelect={() => {}} ariaLabel="탭" />);
     expect(screen.getByRole('tab', { name: /개요/ })).toBeInTheDocument();

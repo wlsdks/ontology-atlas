@@ -18,6 +18,19 @@ const ROOT = process.cwd();
 
 /** Written ahead of a draft spec's later slice, by the spec: each goes when its screen reads it or the spec drops it. */
 const SPECIFIED: Record<string, readonly string[]> = {
+  'docs/specs/2026-12-24-start-work.md': [
+    'workStatus.startWork.pane.changedFiles', 'workStatus.startWork.pane.code',
+    'workStatus.startWork.pane.test', 'workStatus.startWork.pane.doc', 'workStatus.startWork.pane.folderOf', 'workStatus.startWork.pane.rest',
+    'workStatus.startWork.pane.more', 'workStatus.startWork.pane.open', 'workStatus.startWork.pane.moreDeleted', 'workStatus.startWork.pane.noText',
+    'workStatus.startWork.pane.now', 'workStatus.startWork.pane.deleted', 'workStatus.startWork.pane.none',
+    'workStatus.startWork.look.name', 'workStatus.startWork.look.reach', 'workStatus.startWork.look.color',
+    'workStatus.startWork.look.font', 'workStatus.startWork.look.size', 'workStatus.startWork.look.smaller', 'workStatus.startWork.look.larger',
+    'workStatus.startWork.look.keep', 'workStatus.startWork.look.restore', 'workStatus.startWork.look.settings',
+    'workStatus.startWork.look.openInWork', 'workStatus.startWork.look.keywords', 'workStatus.startWork.look.copy',
+    'workStatus.startWork.look.paste', 'workStatus.startWork.look.find', 'workStatus.startWork.look.theme.graphite',
+    'workStatus.startWork.look.theme.fog', 'workStatus.startWork.look.theme.nightsea', 'workStatus.startWork.look.theme.pine',
+    'workStatus.startWork.look.theme.plum',
+  ],
   'docs/specs/2026-12-09-workshop-tower.md': [
     'workStatus.act.leftover.button', 'workStatus.act.leftover.what', 'workStatus.act.leftover.ask', 'workStatus.act.leftover.result',
   ],

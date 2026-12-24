@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { writeArrivalMemory } from './route-arrival-memory-store';
-import { answerAskedClose, askedClose, askedEnding, closeKeepingUnsavedText, dropUnsavedText, endingLosesWords, endKeepingWords, hasUnsavedText, leaveUnsavedText, moveDropsUnsavedText, useTypedDraft, useUnsavedText } from './unsaved-text';
+import { answerAskedClose, askedClose, askedEnding, closeKeepingUnsavedText, dropUnsavedText, endingLosesWords, endAsking, hasUnsavedText, leaveUnsavedText, moveDropsUnsavedText, useTypedDraft, useUnsavedText } from './unsaved-text';
 
 const REPLACED_BY = ['slug'];
 const at = (pathname: string, search: object = {}) => ({ pathname, search });
@@ -86,13 +86,13 @@ describe('closing a surface that is no move of the router', () => {
 describe('ending the app', () => {
   it('ends at once with nothing typed, and asks while words are kept only for the run', () => {
     const end = vi.fn();
-    endKeepingWords('quit', end);
+    endAsking('quit', end);
     expect(end).toHaveBeenCalledTimes(1);
 
     writeArrivalMemory('place', 'Half a thought', true);
     expect(moveDropsUnsavedText(at('/en/a/'), at('/en/b/')), 'a move keeps them, so it does not ask').toBe(false);
     const stay = vi.fn();
-    endKeepingWords('quit', end, stay);
+    endAsking('quit', end, stay);
     expect(askedEnding()).toBe('quit');
     expect(end).toHaveBeenCalledTimes(1);
     answerAskedClose(false);
@@ -105,7 +105,7 @@ describe('ending the app', () => {
   it('asks about a form on screen too, and an end that fails has dropped nothing', () => {
     render(<Form unsaved />);
     const end = vi.fn();
-    act(() => endKeepingWords('restart', end));
+    act(() => endAsking('restart', end));
     act(() => answerAskedClose(true));
     expect(end).toHaveBeenCalledTimes(1);
     expect(hasUnsavedText()).toBe(true);

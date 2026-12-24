@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
+import { X } from 'lucide-react';
+
+import { ICON_SIZE } from '../tokens/icon-size';
 import { useSlidingIndicator } from '@/shared/motion/use-sliding-indicator';
 
 /**
@@ -31,6 +34,10 @@ export interface TabBarItem {
    * fix`); without it the name is `{label}, {count}`.
    */
   ariaLabel?: string;
+  /** Stays at the strip's start while the others scroll under it. Give such tabs first; for the frame's ground. */
+  pinned?: boolean;
+  /** Lets the tab be closed, by its cross or by Delete while it has the focus. `label` names the act. */
+  close?: { label: string; onClose: () => void };
 }
 
 export function TabBar({
@@ -125,8 +132,10 @@ export function TabBar({
       if (!strip || !tab) return;
       const tabRect = tab.getBoundingClientRect();
       const stripRect = strip.getBoundingClientRect();
-      const left = tabRect.left - stripRect.left + strip.scrollLeft;
-      const right = left + tabRect.width;
+      if (tab.hasAttribute('data-tab-pinned')) return;
+      const covered = [...tabRefs.current.values()].reduce((width, held) => (held.hasAttribute('data-tab-pinned') ? width + held.offsetWidth : width), 0);
+      const left = tabRect.left - stripRect.left + strip.scrollLeft - covered;
+      const right = left + covered + tabRect.width;
       let target = strip.scrollLeft;
       if (right > strip.scrollLeft + strip.clientWidth) target = right - strip.clientWidth;
       if (left < target) target = left;
@@ -201,6 +210,10 @@ export function TabBar({
       case 'End':
         nextIndex = items.length - 1;
         break;
+      case 'Delete':
+      case 'Backspace':
+        items[currentIndex]?.close?.onClose();
+        return;
       default:
         return;
     }
@@ -213,13 +226,17 @@ export function TabBar({
   const fade = 'var(--tabbar-edge-fade)';
   /* An address can show a view that has no tab; the first tab then takes the strip's one tab stop. */
   const tabStopKey = items.some((item) => item.key === activeKey) ? activeKey : items[0]?.key;
+  const hasPinned = items.some((item) => item.pinned);
+  const isPinnedShown = items.some((item) => item.pinned && item.key === activeKey);
+  // What scrolls goes under a pinned tab, so the strip's own start does not fade.
+  const fadesLeft = edgeOverflow.left && !hasPinned;
   const maskImage = vertical
     ? undefined
-    : edgeOverflow.left && edgeOverflow.right
+    : fadesLeft && edgeOverflow.right
       ? `linear-gradient(to right, transparent 0, black ${fade}, black calc(100% - ${fade}), transparent 100%)`
       : edgeOverflow.right
         ? `linear-gradient(to right, black calc(100% - ${fade}), transparent 100%)`
-        : edgeOverflow.left
+        : fadesLeft
           ? `linear-gradient(to right, transparent 0, black ${fade})`
           : undefined;
 
@@ -266,7 +283,7 @@ export function TabBar({
       }
       style={maskImage ? { maskImage, WebkitMaskImage: maskImage } : undefined}
     >
-      {placed ? (
+      {placed && !isPinnedShown ? (
         <span
           aria-hidden
           data-selection-indicator={vertical ? 'surface-y' : segmented ? 'surface-x' : 'underline-x'}
@@ -283,11 +300,13 @@ export function TabBar({
       ) : null}
       {items.map((item, index) => {
         const active = item.key === activeKey;
-        const selfPainted = active && !placed;
+        // The sliding line scrolls with the strip, so a tab that does not scroll carries its own.
+        const selfPainted = active && (!placed || item.pinned === true);
         return (
           <button
             key={item.key}
             data-testid={item.testId}
+            data-tab-pinned={item.pinned || undefined}
             ref={(element) => {
               if (element) tabRefs.current.set(item.key, element);
               else tabRefs.current.delete(item.key);
@@ -306,7 +325,9 @@ export function TabBar({
              */
             aria-label={item.ariaLabel ?? (item.count === undefined ? undefined : `${item.label}, ${item.count}`)}
             title={item.title ?? (item.count !== undefined ? item.countTitle : undefined)}
-            onClick={() => {
+            aria-keyshortcuts={item.close ? 'Delete' : undefined}
+            onClick={(event) => {
+              if (item.close && (event.target as Element).closest('[data-tab-close]')) return item.close.onClose();
               if (item.key === activeKey) onReselect?.(item.key);
               activateTab(item.key);
             }}
@@ -318,7 +339,8 @@ export function TabBar({
              */
             className={
               toolbar
-                ? "relative inline-flex min-h-[calc(var(--page-toolbar-height)-1px)] shrink-0 items-stretch whitespace-nowrap bg-transparent px-3 text-body-lg leading-body-lg transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] " +
+                ? `${item.pinned ? `sticky left-0 z-1 ${edgeOverflow.left ? 'shadow-[inset_-1px_0_0_var(--color-divider)]' : ''} bg-[color:var(--color-frame)]` : 'relative bg-transparent'} ` +
+                  "inline-flex min-h-[calc(var(--page-toolbar-height)-1px)] shrink-0 items-stretch whitespace-nowrap px-3 text-body-lg leading-body-lg transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] " +
                   (active
                     ? "font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
                     : "font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]")
@@ -379,6 +401,17 @@ export function TabBar({
               />
             ) : null}
             </TabContent>
+            {item.close ? (
+              // Hidden from the reader: a tab holds no second control there, and Delete does the same.
+              <span
+                aria-hidden
+                data-tab-close
+                title={item.close.label}
+                className="-mr-1.5 ml-1 grid size-5 place-items-center self-center rounded-chip text-[color:var(--color-text-tertiary)] hover:bg-[color:var(--color-overlay-3)] hover:text-[color:var(--color-text-primary)]"
+              >
+                <X size={ICON_SIZE.sm} />
+              </span>
+            ) : null}
           </button>
         );
       })}

@@ -25,6 +25,10 @@ pub(crate) const fn working_folder(_pid: u32) -> Option<PathBuf> {
     None
 }
 
+pub(crate) const fn on_terminal(_: u32) -> Vec<u32> {
+    Vec::new()
+}
+
 pub(crate) const fn login_parent(_pid: u32) -> Option<u32> {
     None
 }

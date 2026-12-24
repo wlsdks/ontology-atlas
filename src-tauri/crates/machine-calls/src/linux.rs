@@ -45,6 +45,11 @@ pub(crate) fn working_folder(pid: u32) -> Option<PathBuf> {
     std::fs::read_link(format!("/proc/{pid}/cwd")).ok()
 }
 
+/// Not asked for here: no terminal is held on this system.
+pub(crate) const fn on_terminal(_: u32) -> Vec<u32> {
+    Vec::new()
+}
+
 pub(crate) fn leads_session(pid: u32) -> bool {
     signal::pid(pid).is_ok_and(|pid| rustix::process::getsid(Some(pid)) == Ok(pid))
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { FolderGit2, RefreshCw } from 'lucide-react';
 
@@ -14,7 +14,7 @@ import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isUngranted, isWorkStatusAvailable } from '@/shared/lib/work-status/tauri-work-status';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
-import { Button, PageHeaderBar, TabBar } from '@/shared/ui';
+import { Button, PageHeaderBar, RouteLoadingFallback, TabBar } from '@/shared/ui';
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME_FORM, PAGE_STAGE_FILL } from '@/shared/ui/tokens/page-frame';
@@ -44,6 +44,8 @@ const subscribe = () => () => {};
 const serverSnapshot = () => false;
 const MAIN_CLASS = 'flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]';
 const CLEANUP_ACTIONS: CleanupDialogActions = { onConfirm: confirmCleanup, onHide: hideCleanup, onPutBack: putBackRemoved, onClose: closeCleanupDialog };
+/** Work, in place of the Sessions tab: only a test build holds it (`vite.config.ts`), so a stable build has no such file. */
+const WorkScreen = import.meta.env.ATLAS_PUBLIC_WORK_SCREEN === 'on' ? lazy(() => import('./work/WorkScreen')) : null;
 const TABS: readonly MonitorTab[] = ['sessions', 'timeline', 'resources', 'worktrees'];
 
 /** Monitor: the agents at work in the chosen repository, and what this computer does under them, on four tabs. */
@@ -151,6 +153,7 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
       conflicts={conflicts}
       heldSinceMs={failure === 'late' || failure === 'stopped' ? readAtMs : null}
       isStopped={failure === 'stopped'}
+      isChosenHere={chosen !== null}
       chooseButton={chooseButton}
     />
   );
@@ -170,7 +173,7 @@ function BoardAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
 }
 
 /** The four tabs of one repository under one toolbar. */
-function MonitorScreen({ conflicts, isStopped, chooseButton, ...read }: MonitorRead & { conflicts: number; isStopped: boolean; chooseButton: ReactNode }) {
+function MonitorScreen({ conflicts, isStopped, isChosenHere, chooseButton, ...read }: MonitorRead & { conflicts: number; isStopped: boolean; isChosenHere: boolean; chooseButton: ReactNode }) {
   const t = useTranslations('workStatus');
   const { heldSinceMs = null } = read;
   const monitor = useMonitor(read);
@@ -183,6 +186,15 @@ function MonitorScreen({ conflicts, isStopped, chooseButton, ...read }: MonitorR
   useEffect(() => forgetPorts, []);
   const running = sessions.filter(session => session.endedAtMs === null).length;
   const unread = unreadHere(monitor);
+  if (WorkScreen && tab === 'sessions' && monitor.platform === 'macos') {
+    const notice = isStopped || heldSinceMs !== null ? (
+      <div className="px-3 pb-2 text-label leading-label text-[color:var(--color-text-tertiary)]">
+        {isStopped ? <p role="status" data-testid="work-status-stopped">{t('idle.stoppedBody')}</p> : null}
+        {heldSinceMs === null ? null : <BoardAge sinceMs={heldSinceMs} nowMs={monitor.nowMs} />}
+      </div>
+    ) : null;
+    return <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={notice} chooseRepository={isChosenHere ? chooseButton : null} /></Suspense>;
+  }
   return (
     <main
       key="monitor"
@@ -238,6 +250,7 @@ function MonitorScreen({ conflicts, isStopped, chooseButton, ...read }: MonitorR
           <p data-testid="monitor-platform" className="max-w-prose px-5 pt-6 text-body leading-body text-[color:var(--color-text-secondary)] md:px-10 min-[1800.02px]:px-16.5">{t(`platform.${unread}`)}</p>
         ) : (
           <>
+            {WorkScreen && tab === 'sessions' ? <p data-testid="work-mac-only" className="max-w-prose px-5 pt-3 text-body leading-body text-[color:var(--color-text-secondary)] md:px-10 min-[1800.02px]:px-16.5">{t('startWork.macOnly')}</p> : null}
             {tab === 'sessions' ? <SessionsTab monitor={monitor} /> : null}
             {tab === 'timeline' ? <TimelineTab monitor={monitor} /> : null}
             {tab === 'resources' ? <ResourcesTab monitor={monitor} /> : null}
