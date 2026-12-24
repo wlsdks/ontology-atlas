@@ -213,7 +213,7 @@ ground, so whose a domain is reads from where it stands:
   narrower; the names left out come back with the zoom. A capability that gains many elements can reach into its neighbour's fan.
   No disc of one project covers another's, and what is new never lands on a mark. Marks keep their
   size on screen too: in a folder written one whole domain at a time, the domains placed first stand
-  close for the map it becomes, and from about 40 domains of six capabilities their discs overlap
+  close for the map it becomes, and from about 40 domains (30 with the chat open) their discs overlap
   some of their own capabilities in the overview until the map is zoomed in. Opening the folder
   again clears the overlaps.
 

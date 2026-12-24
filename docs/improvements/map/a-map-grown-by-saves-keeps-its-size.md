@@ -35,6 +35,9 @@ gives the same answer every time (2026-12-24).
 | 50 domains of six, domains first | 96,369,327 | 3,594 | 9,055 |
 | Two projects of 20 by four, domains first | 3,961,987 | 3,205 | 4,768 |
 
+In the app's own page with the chat open, 40 domains of four came to 5,021 units where the old layout
+gave 31,189 and opening gives 8,526; none of 195 saves moved a concept.
+
 In a folder of 60 projects, a new capability stood 1,566 units from its domain, now 204 (medians of
 30 saves), and 21 of those 30 saves set a domain out again, now none.
 
@@ -45,8 +48,9 @@ still grew 120 domains to 63 times. More room for names showed no more of them, 
 
 ## What it can miss, and when to go back
 
-A grown map is packed closer than an opened one. From about 40 domains of six capabilities, domains
-placed early overlap some of their own capabilities in the overview.
+A grown map is packed closer than an opened one. From about 40 domains, or 30 with the chat open,
+domains placed early overlap some of their own capabilities in the overview. More room from the
+first save on did not change that.
 
 ## Where the idea came from
 
