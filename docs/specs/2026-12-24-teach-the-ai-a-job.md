@@ -63,7 +63,7 @@ file, and is followed by Claude opened in the folder. Whether people value that 
 6. [1] When they put in something real, one case or several with a blank line between, Atlas does it under the job as it stands. A new
    question appears only if a case needs one. Real cases replace the made-up ones.
 7. [1] When they come back, the last job used is open with its field ready. The other jobs are listed by name, last used first.
-8. [2] When they change an answer, the new one replaces the old, which stays in the file, and the cases on screen are done again. A job can
+8. [1] When they correct a rule, the new words replace the old, which stay in the file, and the cases on screen are done again. [2] A job can
    be renamed or removed, and either can be undone.
 9. [3] When they press **Do this in {agent}**, the app's own conversation opens in the folder with the job's name typed and not sent. The
    page also says, in one line, that Claude opened in this folder can be asked for the job by name.
@@ -128,7 +128,7 @@ Website: none.
 |---|---|---|
 | No job | One question, one field, who receives the text | Say a job; with no AI program, prepare one, text kept |
 | Working | The cases as they arrive, time passed, the first question | Answer, say it differs, copy it; stop and keep what came |
-| Nothing to ask | The results and the field for a real case | Put one in; correct one; copy one |
+| Nothing to ask | The results and the field for a real case; a job not yet kept says so | Keep the job; put a case in; correct one; copy one |
 | Refused, or needs a file | Why, and what Atlas can do instead | Change the sentence |
 | Failed or partial | What did not work; words and results kept | Ask again for the rest |
 | Many jobs | The names, last used first | Open one; past twelve, type to narrow |
@@ -151,9 +151,9 @@ the blank itself.
 
 ## Slices, each landing alone
 
-1. **Teach a job and use it.** Steps 1 to 7 and 12, refusals and masking. First on the rail and the start page; until the folder holds a
+1. **Teach a job and use it.** Steps 1 to 7, correcting a rule, and 12, refusals and masking. First on the rail and the start page; until the folder holds a
    typed document, Today, Map, Flow, Measures, Deliverables and Automations stay off the rail.
-2. **Keep it right.** Change an answer, rename, remove, undo.
+2. **Keep it right.** Rename, remove, undo.
 3. **Ask for it anywhere in the folder.** The press into the conversation, the one line, Copy the whole job, with its day since a copy goes
    stale. Codex is named on the page only after the same trial passes with it.
 4. **One world.** Teach this, the marks in Organization and Flow, Automations off the rail.
@@ -198,3 +198,5 @@ Guesses: four made-up cases are enough; the app's conversation runs in the opene
 - 2026-12-24: first draft, for customer inquiries; storage and run added from the engineering prototype; names and stored answers settled.
 - 2026-12-24: **any job.** The owner did not understand "Answer rules" and chose teaching the AI any job. See What was removed. New: made-up
   first cases, corrections, several jobs, the person's own agent, refusals. Renamed from `2026-12-24-rules-from-real-cases.md`.
+- 2026-12-24: correcting a rule moves into slice 1, since both simulated readers of the drawing looked for it; a job with nothing to ask can be
+  kept as it is.
