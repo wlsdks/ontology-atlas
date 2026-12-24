@@ -50,6 +50,39 @@ impl fmt::Debug for Json {
     }
 }
 
+/// What a program says beside the protocol: a `_meta`, or a value inside it. It is read one member at
+/// a time and has no `parse`, which a number or a depth beside the member that decides would fail; a
+/// project's server would then pass for one that says nothing of itself.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(any(test, feature = "test-hooks"), derive(Serialize))]
+#[serde(transparent)]
+pub struct Meta(Json);
+
+impl Meta {
+    /// `None` when this is no object or has no such member.
+    pub fn member(&self, name: &str) -> Option<Self> {
+        let members = lenient::members(self.0.text()).ok()?;
+        members.get(name).map(|text| Self(Json::of(text)))
+    }
+
+    /// The values of a list; none when it is no list.
+    pub fn rows(&self) -> Vec<Self> {
+        let rows: Vec<&RawValue> = serde_json::from_str(self.0.text()).unwrap_or_default();
+        rows.into_iter().map(|text| Self(Json::of(text))).collect()
+    }
+
+    /// A text that says something, without the space around it.
+    pub fn word(&self) -> Option<String> {
+        let text: String = self.0.parse().ok()?;
+        let word = text.trim();
+        (!word.is_empty()).then(|| word.to_string())
+    }
+
+    pub fn is_true(&self) -> bool {
+        self.0.text() == "true"
+    }
+}
+
 /// One message as it is written, its members in the order JSON-RPC names them.
 #[derive(Serialize)]
 pub(super) struct Envelope<'a, I, B> {

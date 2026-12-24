@@ -6,7 +6,7 @@ use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
 
 use super::*;
-use crate::limits::LONGEST_LINE_BYTES;
+use crate::limits::{LINE_FRONT_BYTES, LONGEST_LINE_BYTES};
 
 macro_rules! goldens {
     ($($name:literal),* $(,)?) => {
@@ -34,7 +34,7 @@ const GOLDENS: [(&str, &str); 15] = goldens![
 
 /// The members with a value that these types leave in the line, because nothing of the page reads
 /// them, and the shapes the page drops too.
-const LEFT_IN_THE_LINE: [&str; 14] = [
+const LEFT_IN_THE_LINE: [&str; 17] = [
     // An option whose kind is no word, and a plan of lists: the page reads neither.
     "permission.options.{kind,optionId}",
     "permission.options.{name}",
@@ -50,6 +50,10 @@ const LEFT_IN_THE_LINE: [&str; 14] = [
     "update.locations.line",
     "update.locations.{line}",
     "update.title",
+    // `Value` refuses their number or depth; what the types read of them is held to the page.
+    "the line of request 13",
+    "the line of request 14",
+    "the line of request 15",
 ];
 
 enum Entry<'a> {
@@ -160,7 +164,14 @@ fn compare_with_the_line(
     calls: &HashMap<CallId, AtlasCall>,
     left: &mut BTreeSet<String>,
 ) {
-    let line = value(raw);
+    let whole = lenient::whole_characters(raw.trim_matches('\u{feff}'));
+    let Ok(line) = serde_json::from_str::<Value>(&whole) else {
+        let AgentSaid::Asks { id, .. } = said else {
+            panic!("only a request is scripted beyond a strict reader: {said:?}");
+        };
+        left.insert(format!("the line of request {}", id.0.text()));
+        return;
+    };
     match said {
         AgentSaid::Asks { .. } => {
             let written = value(&said.line().expect("a line"));
@@ -299,7 +310,7 @@ fn note_tool(told: &mut Told, line: &AgentLine) {
     let SessionUpdate::ToolCall(call) = update else {
         return;
     };
-    if parsed(call.meta.as_ref())["is_mcp_tool_call"] == true
+    if is_marked(call.meta.as_ref(), "is_mcp_tool_call")
         && let Some(id) = &call.tool_call_id
     {
         told.insert(id.clone(), parsed(call.raw_input.as_ref()));
@@ -313,7 +324,7 @@ fn parsed(json: Option<&Json>) -> Value {
 fn ask_reading(id: &RequestId, request: &PermissionRequest, told: &Told) -> Value {
     let call = asked_call(request);
     let tool = call.tool_call_id.as_ref().and_then(|id| told.get(id));
-    let is_approval = parsed(request.meta.as_ref())["is_mcp_tool_approval"] == true;
+    let is_approval = is_marked(request.meta.as_ref(), "is_mcp_tool_approval");
     if is_approval && tool.is_none() {
         return json!({ "notice": "permission-context-missing:mcp-tool-approval" });
     }
@@ -367,28 +378,47 @@ fn words_of(call: &ToolCall) -> Option<String> {
     })
 }
 
+fn at(meta: Option<&Meta>, path: &[&str]) -> Option<Meta> {
+    path.iter()
+        .try_fold(meta?.clone(), |meta, name| meta.member(name))
+}
+
+fn is_marked(meta: Option<&Meta>, mark: &str) -> bool {
+    at(meta, &[mark]).is_some_and(|mark| mark.is_true())
+}
+
+fn word_at(meta: Option<&Meta>, path: &[&str]) -> Option<String> {
+    at(meta, path)?.word()
+}
+
 /// The name an Allow may rest on, by the page's rule (`permission-request.ts`): the program's own
 /// field, then what an `allow_always` would allow, and a title only where nothing else speaks.
 fn tool_name(call: &ToolCall, request: &PermissionRequest) -> Option<String> {
-    let claude = parsed(call.meta.as_ref())["claudeCode"].clone();
-    let own = claude["toolName"].as_str();
-    let name = call.name.as_deref();
+    let meta = call.meta.as_ref();
+    let own = word_at(meta, &["claudeCode", "toolName"]);
+    let name = call.name.clone();
     let agree = own.is_none() || name.is_none() || own == name;
-    let from_settings = claude["mcpServer"]["source"].is_string();
-    let trusted = own.or(name).filter(|_| agree);
-    let trusted = trusted.filter(|name| !(from_settings && name.starts_with("mcp__")));
+    let is_configured = word_at(meta, &["claudeCode", "mcpServer", "source"]).is_some();
+    let stated = own.or(name);
+    let trusted = stated.as_ref().filter(|_| agree);
+    let trusted = trusted.filter(|name| !(is_configured && name.starts_with("mcp__")));
     if let Some(name) = trusted {
-        return Some(name.to_string());
+        return Some(name.clone());
     }
     let title = call.title.clone();
     let words = title.clone().filter(|title| !title.starts_with("mcp__"));
-    if own.or(name).is_some() {
+    if stated.is_some() {
         return words;
     }
-    let targeted = request.options.iter().flatten().find_map(|option| {
-        let meta = parsed(option.meta.as_ref());
-        let name = &meta["permission"]["changes"][0]["targets"][0]["toolName"];
-        name.as_str().map(String::from)
+    let options = request.options.iter().flatten();
+    let changes = options.filter_map(|option| at(option.meta.as_ref(), &["permission", "changes"]));
+    let targets = changes.flat_map(|changes| changes.rows());
+    let targets = targets.filter_map(|change| change.member("targets"));
+    let mut targets = targets.flat_map(|targets| targets.rows());
+    let targeted = targets.find_map(|target| {
+        let target = Some(&target);
+        word_at(target, &["type"]).filter(|kind| kind == "tool")?;
+        word_at(target, &["toolName"])
     });
     let is_command = call.kind == Some(ToolKind::Execute);
     targeted.or(if is_command { words } else { title })
@@ -449,9 +479,8 @@ fn row_reading(update: &str, call: &ToolCall, [kind, status]: [&str; 2]) -> Valu
         "status": call.status.as_ref().map_or_else(|| json!(status), |status| json!(status)),
     });
     // The page titles the row of an MCP call with the tool's name, wherever the program puts it.
-    let meta = call.meta.as_ref();
-    let meta: Value = meta.map_or(Value::Null, |meta| meta.parse().expect("JSON"));
-    let own = meta["claudeCode"]["toolName"].as_str();
+    let own = word_at(call.meta.as_ref(), &["claudeCode", "toolName"]);
+    let own = own.as_deref();
     let name = own.or(call.name.as_deref());
     if let Some(name) = name.filter(|name| name.starts_with("mcp__")) {
         row["title"] = json!(name);
@@ -653,6 +682,12 @@ fn a_request_too_long_to_read_keeps_its_id() {
     let late = r#"{"method":"session/request_permission","id":0,"params":{"x":""#;
     assert_eq!(of(late), ask("0"));
     assert_eq!(of(&format!("{{{asks}")), None);
+    // A number the edge cuts reads as another request's id.
+    let start = r#"{"method":"session/request_permission","id":"#;
+    let blank = " ".repeat(LINE_FRONT_BYTES - start.len() - 2);
+    let cut = format!(r#"{start}{blank}1234,"params":{{"x":""#);
+    assert_eq!(&cut[LINE_FRONT_BYTES - 2..LINE_FRONT_BYTES + 2], "1234");
+    assert_eq!(of(&cut), None);
     assert_eq!(of(&format!(r#"{{"id":null,{asks}"#)), None);
     assert_eq!(of(r#"{"id":7,"result":{"x":""#), None);
 }

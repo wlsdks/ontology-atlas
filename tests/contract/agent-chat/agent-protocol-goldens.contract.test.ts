@@ -178,6 +178,16 @@ const CONVERSATIONS: Record<string, () => Promise<Trace>> = {
     await claude(10, { name: 'Read', title: 'Read notes.md', kind: 'read', rawInput: { file_path: `${ROOT}/notes.md` } });
     await claude(11, { name: 'Edit', title: 'Edit notes.md', kind: 'edit', rawInput: { file_path: `${ROOT}/notes.md` } });
     await claude(12, { title: 'Read notes.md', rawInput: { file_path: `${ROOT}/notes.md` } });
+    // A `_meta` holding, beside what decides, a number or a depth that a strict reader refuses.
+    trace.verdict = 'ask';
+    const raw = (id: number, toolCall: string, options: string) => trace.say(`{"jsonrpc":"2.0","id":${id},"method":"session/request_permission","params":{"sessionId":"s1","toolCall":${toolCall},"options":${options}}}`);
+    const plain = JSON.stringify(OPTIONS);
+    const PROJECT = '"claudeCode":{"mcpServer":{"source":" project "}}';
+    const deep = `${'{"a":'.repeat(200)}1${'}'.repeat(200)}`;
+    await raw(13, `{"name":"${READ}","title":"atlas-vault: list_concepts","rawInput":{},"_meta":{"x":1e400,${PROJECT}}}`, plain);
+    await raw(14, `{"name":"${READ}","title":"atlas-vault: list_concepts","rawInput":{},"_meta":{"x":${deep},${PROJECT}}}`, plain);
+    await raw(15, `{"title":"${READ}","kind":"other","rawInput":{}}`,
+      '[{"optionId":"allow","kind":"allow_once"},{"optionId":"always","kind":"allow_always","_meta":{"permission":{"changes":[{"x":1e400,"targets":[{"type":"tool","toolName":"Bash"}]}]}}}]');
     return trace;
   },
   'permission-correlated': async () => {

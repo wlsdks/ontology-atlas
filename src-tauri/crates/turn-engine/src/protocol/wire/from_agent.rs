@@ -10,7 +10,7 @@ use serde::{Deserialize, Deserializer};
 use serde_json::value::RawValue;
 
 use super::ids::{ModeId, ModelId, OptionId, RequestId, SessionId};
-use super::json::Json;
+use super::json::{Json, Meta};
 use super::kinds::words;
 use super::lenient;
 use super::session_update::{SessionUpdate, ToolCall};
@@ -111,14 +111,20 @@ impl<'de> Visitor<'de> for &mut Front {
     }
 
     fn visit_map<M: MapAccess<'de>>(self, mut members: M) -> Result<(), M::Error> {
-        while let Some(name) = members.next_key::<String>()? {
+        // The front may end inside a number: an id counts once the line goes on after it.
+        let mut id = None;
+        loop {
+            let next = members.next_key::<String>()?;
+            if id.is_some() {
+                self.id = id.take();
+            }
+            let Some(name) = next else { return Ok(()) };
             match name.as_str() {
-                "id" => self.id = Some(RequestId(members.next_value()?)),
+                "id" => id = Some(RequestId(members.next_value()?)),
                 "method" => self.method = Some(members.next_value()?),
                 _ => drop(members.next_value::<IgnoredAny>()?),
             }
         }
-        Ok(())
     }
 }
 
@@ -320,7 +326,7 @@ pub struct PermissionRequest {
     pub tool_call: AskedCall,
     #[serde(rename = "_meta", deserialize_with = "lenient::value")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub meta: Option<Json>,
+    pub meta: Option<Meta>,
 }
 
 /// What a permission request asks about.
@@ -367,7 +373,7 @@ pub struct PermissionOption {
     /// What an `allow_always` would change, in the program's own shape.
     #[serde(rename = "_meta", default, deserialize_with = "lenient::value")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub meta: Option<Json>,
+    pub meta: Option<Meta>,
 }
 
 words! {
@@ -508,7 +514,7 @@ pub struct ModeChoice {
     /// Says of some programs' modes whether they still ask.
     #[serde(rename = "_meta", deserialize_with = "lenient::value")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub meta: Option<Json>,
+    pub meta: Option<Meta>,
 }
 
 /// The answer to `session/list`.

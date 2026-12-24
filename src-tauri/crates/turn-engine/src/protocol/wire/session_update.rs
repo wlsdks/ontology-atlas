@@ -7,7 +7,7 @@ use serde_json::Number;
 use serde_json::value::RawValue;
 
 use super::ids::{MessageId, ModeId, ToolCallId};
-use super::json::Json;
+use super::json::{Json, Meta};
 use super::kinds::{tagged, words};
 use super::lenient;
 
@@ -89,7 +89,7 @@ pub struct ToolCall {
     pub raw_output: Option<Json>,
     #[serde(rename = "_meta", deserialize_with = "lenient::value")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub meta: Option<Json>,
+    pub meta: Option<Meta>,
 }
 
 words! {
@@ -220,7 +220,7 @@ pub struct ContextWindow {
     pub cost: Option<Cost>,
     #[serde(rename = "_meta", deserialize_with = "lenient::value")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub meta: Option<Json>,
+    pub meta: Option<Meta>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]

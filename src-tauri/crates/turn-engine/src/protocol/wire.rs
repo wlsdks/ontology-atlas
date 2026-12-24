@@ -32,7 +32,7 @@ pub use from_atlas::{
     StdioServer, SystemPrompt,
 };
 pub use ids::{CallId, MessageId, ModeId, ModelId, OptionId, RequestId, SessionId, ToolCallId};
-pub use json::Json;
+pub use json::{Json, Meta};
 #[cfg(any(test, feature = "test-hooks"))]
 pub use scripted::UnreadLine;
 pub use session_update::{
