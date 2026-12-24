@@ -84,6 +84,8 @@ describe('a retried ask belongs to its request', () => {
     expect(retryAskApplies(withReport, ask, 'folder-a', { epoch: 4, listingVersion: 'v1' })).toBe(true);
     expect(retryAskApplies(withReport, ask, 'folder-a', { epoch: 5, listingVersion: 'v1' })).toBe(false);
     expect(retryAskApplies(withReport, ask, 'folder-a', { epoch: 4, listingVersion: 'v2' })).toBe(false);
+    const ofAnotherFolder = retry({ context: context({ ...report, vaultScope: 'folder-b' }) });
+    expect(retryAskApplies(ofAnotherFolder, ask, 'folder-a', { epoch: 4, listingVersion: 'v1' })).toBe(false);
   });
 });
 

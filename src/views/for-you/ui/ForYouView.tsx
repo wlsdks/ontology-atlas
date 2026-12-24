@@ -243,6 +243,9 @@ function useAnsweredHere(asks: readonly ForYouAskRow[], respond: ForYouViewProps
   return { answered, failed, answer };
 }
 
+/** Whether the system did not tell which programs run, which says why no session could be read. */
+const isRefused = (read: SourceRead<unknown>) => read.status !== 'pending' && read.refused === true;
+
 export function ForYouView({ state: folderState, reads, nowMs, folderName, onOpen, respond, answers, initialKey = null, onSelect, openFolder, harnessActions }: ForYouViewProps) {
   const t = useTranslations('forYou');
   const tSwitch = useTranslations('vaultSwitch');
@@ -255,7 +258,10 @@ export function ForYouView({ state: folderState, reads, nowMs, folderName, onOpe
   const groups = useMemo(() => groupsOfReads(reads, setAside, answered), [reads, setAside, answered]);
   const answeredRow = (row: ForYouRow) => row.kind === 'question' && questionStandingOf(row, answers.turnOf(row)) !== 'asked';
   const head = forYouHead(groups, nowMs, answeredRow);
-  const notReadSources = (['sessions', 'harness', 'vault'] as const).filter((source) => reads[source].status === 'failed');
+  const notReadSources = (['sessions', 'harness', 'vault'] as const).filter((source) => {
+    const read = reads[source];
+    return read.status === 'failed' || (read.status === 'ready' && read.isLate);
+  });
   const calm = head.count === 0;
   const empty = FOR_YOU_GROUP_ORDER.every((id) => groups[id].length === 0);
 
@@ -268,7 +274,7 @@ export function ForYouView({ state: folderState, reads, nowMs, folderName, onOpe
     <ul data-testid="for-you-not-read" className="flex flex-col gap-1">
       {notReadSources.map((source) => (
         <li key={source} data-source={source} className="text-body leading-body break-keep text-[color:var(--color-text-secondary)]">
-          {t.rich(`notRead.${source}`, {
+          {t.rich(isRefused(reads[source]) ? 'notRead.sessionsRefused' : `notRead.${source}`, {
             place: t(`notReadPlace.${source}`),
             link: (chunks) => (
               <Link {...NOT_READ_DOOR[source]} data-testid="for-you-not-read-door" className={controlClass({ shape: 'link', size: 'lg', tone: 'accent', hoverInk: 'strong' })}>

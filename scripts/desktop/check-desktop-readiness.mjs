@@ -1656,7 +1656,9 @@ if (
   appSettingsMenu.includes("<WorkspacePane") &&
   workspacePane.includes("localVault.recentVaults") &&
   workspacePane.includes("void openRecent(record)") &&
-  workspacePane.includes("forgetRecent(record).catch") &&
+  // The shared removal names in a toast each folder that stayed on the list.
+  workspacePane.includes("useForgetFolders(forgetRecent)") &&
+  workspacePane.includes("await forgetFolders(record)") &&
   workspacePane.includes("record.desktopRootPath") &&
   // See, copy and open in Finder the selected vault's absolute path, the value a user pastes into an agent.
   workspacePane.includes("getTauriVaultRootPath(loadedHandle)") &&

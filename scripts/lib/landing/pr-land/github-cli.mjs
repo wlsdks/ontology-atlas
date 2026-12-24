@@ -8,7 +8,8 @@ import { execFileSync } from 'node:child_process';
 import { IDLE_JOBS_TITLE, jobsOfIdleNotice } from '../../../ci/rust-impact.mjs';
 import { FAILING_SPEC_TITLE } from '../../../ci/run-playwright-ci.mjs';
 import { QUEUE_LABEL, TRAIN_HISTORY_LIMIT, queueOrder } from '../landing-train.mjs';
-import { NO_FULL_RUN, WHOLE_RUN_TITLE, fullBrowserRunKind, unrunJobs } from './main-health.mjs';
+import { NO_FULL_RUN, NO_RUN, WHOLE_RUN_TITLE, fullBrowserRunKind, unrunJobs } from './main-health.mjs';
+import { neverAcquiredRunner } from './workflow-runs.mjs';
 
 const TRAIN_TITLE_SEARCHES = ['chore(merge):', 'chore(train): land'];
 
@@ -146,6 +147,13 @@ export function createGithub(slug, run = ghRun) {
     return unrun === null ? red : { ...red, unrunJobs: unrun };
   };
 
+  /**
+   * Whether an hourly run ended `cancelled` because a job that was running reached its time limit.
+   * Nothing cancels a running hourly run; one still waiting gives way to the next and ran no step.
+   */
+  const wasCutOff = (row) => row.event === 'schedule'
+    && (listRunJobs(row.databaseId) ?? []).some((job) => job.conclusion === 'cancelled' && !neverAcquiredRunner(job));
+
   return {
     slug,
     readPr: (number) => json(['pr', 'view', String(number), '--json', PR_FIELDS]),
@@ -218,7 +226,7 @@ export function createGithub(slug, run = ghRun) {
      * only by what its shards uploaded (`fullBrowserRunKind`), and a red one carries the spec files
      * its shards annotated as failing. Any other red run carries the jobs it never ran (`withUnrunJobs`).
      */
-    readMainRun: (workflow, events, { fullBrowser = false, planJob = null } = {}) => {
+    readMainRun: (workflow, events, { fullBrowser = false, planJob = null, macosRun = false } = {}) => {
       // `gh run list` filters by one event at most, so several are read unfiltered and kept here.
       const eventFilter = events.length === 1 ? ['--event', events[0]] : [];
       // A release dispatches its whole browser run on its tag, whose commit was main's head, so the
@@ -226,7 +234,8 @@ export function createGithub(slug, run = ghRun) {
       const branchFilter = fullBrowser ? [] : ['--branch', 'main'];
       const out = run(['run', 'list', '--workflow', workflow, ...eventFilter, ...branchFilter,
         // Other branches' dispatches share the browser page now that it is filtered here, not by GitHub.
-        '--limit', fullBrowser ? '100' : '5',
+        // Several events are filtered here too, and pushes crowd a short page.
+        '--limit', fullBrowser || events.length > 1 ? '100' : '5',
         '--json', fullBrowser ? 'conclusion,createdAt,updatedAt,url,databaseId,event,displayTitle,headBranch' : 'conclusion,createdAt,url,databaseId,event'], { allowFailure: true });
       if (typeof out !== 'string') return null;
       let rows;
@@ -237,7 +246,9 @@ export function createGithub(slug, run = ghRun) {
         return null;
       }
       if (!fullBrowser) {
-        const newest = rows.find((row) => row.conclusion && row.conclusion !== 'cancelled') ?? null;
+        const newest = rows.find((row) => row.conclusion && (row.conclusion !== 'cancelled' || (macosRun && wasCutOff(row)))) ?? null;
+        if (macosRun && !newest) return { conclusion: NO_RUN };
+        if (newest?.conclusion === 'cancelled') return { ...newest, conclusion: 'failure' };
         return newest?.conclusion === 'failure' ? withUnrunJobs(newest, planJob) : newest;
       }
       const finished = rows.filter((row) => ['success', 'failure'].includes(row.conclusion) && Number.isSafeInteger(row.databaseId)
@@ -319,6 +330,21 @@ export function createGithub(slug, run = ghRun) {
     },
     /** Dispatches a whole browser run on main; false when GitHub refused it. */
     startWholeBrowserRun: () => typeof run(['workflow', 'run', 'e2e.yml', '--ref', 'main'], { allowFailure: true }) === 'string',
+    /** When main's newest hourly or manual Rust run started, in ms; 0 when none is listed, `null` when unreadable. */
+    newestMacosRunStart: () => {
+      const starts = ['schedule', 'workflow_dispatch'].map((event) => {
+        const out = run(['run', 'list', '--workflow', 'windows-beta-check.yml', '--branch', 'main', '--event', event, '--limit', '1', '--json', 'createdAt'], { allowFailure: true });
+        if (typeof out !== 'string') return null;
+        try {
+          return Math.max(0, ...JSON.parse(out).map((row) => Date.parse(row.createdAt)));
+        } catch {
+          return null;
+        }
+      });
+      return starts.includes(null) ? null : Math.max(...starts);
+    },
+    /** Dispatches a run of every Rust crate on main; false when GitHub refused it. */
+    startMacosRun: () => typeof run(['workflow', 'run', 'windows-beta-check.yml', '--ref', 'main'], { allowFailure: true }) === 'string',
     /** Every workflow run for one head sha, or `null` when unreadable. */
     listWorkflowRuns: (sha) => {
       const runs = read(['api', `repos/${slug}/actions/runs?head_sha=${sha}&per_page=100`,

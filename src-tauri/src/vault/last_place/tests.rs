@@ -318,10 +318,10 @@ fn another_builds_places_go_once_no_build_opened_them_for_thirty_days() {
     opened(&stale, 31);
     opened(&foreign, 31);
     opened(&shared, 31);
-    store.prune_other_formats(std::time::SystemTime::now());
+    super::initialize(shared.clone());
     assert!(recent.exists());
     assert!(!stale.parent().unwrap().exists());
     assert!(foreign.exists(), "a file no build writes is left");
-    assert!(!shared.exists());
+    assert!(shared.exists(), "no format's own folder holds it");
     assert!(store.read(Path::new("/vault")).is_some());
 }

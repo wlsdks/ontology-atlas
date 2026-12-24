@@ -96,14 +96,14 @@ for (const [width, locale] of [[1440, "en"], [1440, "ko"], [1040, "en"], [1040, 
   });
 }
 
-for (const answer of [{ status: "stopped", memoryBytes: null }, { status: "stillRunning" }, { status: "again" }, { status: "changed" }] satisfies ServerStop[]) {
+for (const answer of [{ status: "stopped", memoryBytes: null }, { status: "stillRunning" }, { status: "again" }, { status: "changed" }, { status: "endedUnchecked" }] satisfies ServerStop[]) {
   test(`a stop answered "${answer.status}" says so in its row`, async ({ page }) => {
     await openResources(page, CALM);
     const before = await places(page);
     await sayYes(page, 3000, answer);
     await expect(outcome(port(page, 3000))).toHaveAttribute("data-status", answer.status);
     await expect(outcome(port(page, 3000))).not.toContainText("GB");
-    await expect(stopButton(port(page, 3000))).toHaveCount(answer.status === "stopped" ? 0 : 1);
+    await expect(stopButton(port(page, 3000))).toHaveCount(["stopped", "endedUnchecked"].includes(answer.status) ? 0 : 1);
     await expect(stopButton(port(page, 5173))).toBeEnabled();
     expect(await places(page)).toEqual(before);
   });

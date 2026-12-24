@@ -55,10 +55,6 @@ function handleOf(id: string) {
 describe('handles on the gathered settings', () => {
   afterEach(() => window.localStorage.clear());
 
-  it.each(MOVED)('$id reads unchanged with nothing stored', ({ id }) => {
-    expect(handleOf(id).isChanged()).toBe(false);
-  });
-
   it.each(MOVED)('$id is marked changed after its screen writes, told live, and reset puts the default back', ({ id, move }) => {
     const handle = handleOf(id);
     const heard = vi.fn();

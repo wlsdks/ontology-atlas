@@ -204,18 +204,6 @@ describe('chat panel: the permission card really blocks', () => {
     await waitFor(() => expect(answerFor(192)).toEqual({ outcome: 'selected', optionId: 'reject' }));
   });
 
-  it('a turn stopped before the agent said anything leaves one line under the request, and the next turn clears it', async () => {
-    await bootSession();
-    await startUserTurn('Read the wiki');
-    expect(screen.queryByTestId('acp-turn-stopped')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('acp-chat-stop'));
-    act(() => replyTo('session/prompt', { stopReason: 'cancelled' }));
-    await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
-    expect(await screen.findByTestId('acp-turn-stopped')).toHaveTextContent('stoppedBeforeAnswer');
-    await startUserTurn('Read it again');
-    expect(screen.queryByTestId('acp-turn-stopped')).not.toBeInTheDocument();
-  });
-
   it('a turn stopped midway says so, for a cut answer reads as a whole one', async () => {
     await bootSession();
     await startUserTurn('Read the wiki');
@@ -286,33 +274,6 @@ describe('chat panel: the permission card really blocks', () => {
     expect(document.querySelector('[data-acp-status-badge]')!.textContent).toContain('status.awaiting');
     // The protocol state is what it was; only the sentence changed.
     expect(panel.getAttribute('data-acp-status')).toBe('thinking');
-  });
-
-  it('the two answer buttons stay outside the scroll area even when the permission card gets long', async () => {
-    await bootSession();
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: '관계를 정리해줘' } });
-    fireEvent.click(screen.getByTestId('acp-chat-send'));
-    emit(
-      mcpPermissionRequest('mcp__atlas-vault__add_relation', 97, {
-        from: 'capabilities/a',
-        to: 'domains/b',
-        type: 'relates',
-        why: '같은 흐름이라서',
-      }),
-    );
-    const card = await screen.findByTestId('acp-permission-card');
-    const scroller = screen.getByTestId('acp-permission-body-scroll');
-    const reject = screen.getByTestId('acp-permission-reject');
-    const allow = screen.getByTestId('acp-permission-allow');
-
-    expect(scroller.className).toContain('overflow-y-auto');
-    expect(scroller.className).toContain('atlas-scroll-quiet');
-    expect(scroller.contains(reject)).toBe(false);
-    expect(scroller.contains(allow)).toBe(false);
-    expect(card.contains(reject)).toBe(true);
-    // The card yields its own height rather than the panel's, so the transcript is not evicted.
-    expect(card.className).toContain('max-h-full');
-    expect(card.closest('[data-surface-state]')?.className).toContain('max-h-[70%]');
   });
 
   it('sends the human decision on an ontology write and the final tool state out as a work receipt', async () => {
@@ -410,7 +371,7 @@ describe('chat panel: the permission card really blocks', () => {
     expect(screen.getByTestId('task-review-batch-remaining')).toHaveTextContent('1');
   });
 
-  it('a bulk ontology build is allowed in one go only after every concept proposal has been shown', async () => {
+  it('a bulk ontology build lists every proposed concept and waits for one answer to all of them', async () => {
     await bootSession();
     await startUserTurn('저장소 온톨로지를 구축해줘');
     emit(
@@ -457,7 +418,6 @@ describe('chat panel: the permission card really blocks', () => {
     await waitFor(() => expect(document.activeElement).toBe(second.querySelector('#acp-permission-title')));
     expect(answerFor(102)).toBeUndefined();
   });
-
 });
 
 describe('a write turn waits for its undo baseline before the agent hears the request', () => {

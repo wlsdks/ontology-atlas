@@ -9,6 +9,8 @@ use super::{
     managed_node_root, node_present_at,
 };
 use crate::acp::install::cli::NodeVersion;
+#[cfg(unix)]
+use machine_calls::processes::{KernelProcesses, Processes as _};
 
 /// Everything of an older version in Atlas's Node.js folder, a half-made install included. A link
 /// in the folder's place leads to files Atlas did not make, so nothing there is one.
@@ -88,10 +90,11 @@ pub(crate) fn delete_unused(app_data_dir: &Path) -> Vec<(PathBuf, Stays)> {
 /// Yes, too, when the system does not say.
 #[cfg(unix)]
 fn a_program_runs_from(copy: &Path) -> bool {
-    let (Ok(copy), Some(programs)) = (confined_files::real_path(copy), running_programs()) else {
+    let (Ok(copy), Ok(programs)) = (confined_files::real_path(copy), KernelProcesses.programs())
+    else {
         return true;
     };
-    programs.iter().any(|program| program.starts_with(&copy))
+    programs.any_under(&copy)
 }
 
 /// Windows refuses to open a running program for writing.
@@ -104,32 +107,6 @@ fn a_program_runs_from(copy: &Path) -> bool {
             .filter(|node| node.exists())
             .any(|node| std::fs::OpenOptions::new().write(true).open(node).is_err())
     })
-}
-
-#[cfg(target_os = "macos")]
-fn running_programs() -> Option<Vec<PathBuf>> {
-    use std::os::unix::ffi::OsStringExt as _;
-
-    use crate::system_calls::macos::processes::{all_process_ids, executable_path};
-
-    Some(
-        all_process_ids()?
-            .into_iter()
-            .filter_map(executable_path)
-            .map(|path| PathBuf::from(std::ffi::OsString::from_vec(path)))
-            .collect(),
-    )
-}
-
-#[cfg(all(unix, not(target_os = "macos")))]
-fn running_programs() -> Option<Vec<PathBuf>> {
-    let processes = std::fs::read_dir("/proc").ok()?;
-    Some(
-        processes
-            .flatten()
-            .filter_map(|process| std::fs::read_link(process.path().join("exe")).ok())
-            .collect(),
-    )
 }
 
 #[cfg(test)]

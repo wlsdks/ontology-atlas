@@ -38,7 +38,7 @@ fn repository() -> Vec<String> {
 fn lists(names: &[String]) -> Lists {
     let main = (PathBuf::from("/repo"), "main".into(), "1".into());
     let csv = (PathBuf::from("/trees/csv"), "csv".into(), "1".into());
-    Lists::default().listing(vec![main, csv], Instant::now(), |_| Ok(names.to_vec()))
+    Lists::default().listing(vec![main, csv], Instant::now(), |_| Ok(Ok(names.to_vec())))
 }
 
 fn shape((width, height): (u32, u32)) -> Shape {
@@ -392,7 +392,7 @@ fn a_path_of_very_many_folders_is_one_more_dot() {
 #[test]
 fn names_git_did_not_list_say_so_until_it_does() {
     let main = || vec![(PathBuf::from("/repo"), "main".into(), "1".into())];
-    let failed = Lists::default().listing(main(), Instant::now(), |_| Err(Unlisted::Failed));
+    let failed = Lists::default().listing(main(), Instant::now(), |_| Ok(Err(Unlisted::Failed)));
     let mut field = Field::default().followed(failed, Arc::default(), shape(SIZE));
     let read = field.answer();
     assert_eq!((read.status, read.generation), (FieldStatus::Failed, 0));
@@ -657,14 +657,15 @@ fn at_most_two_thousand_files_are_lit_and_a_longer_uncommitted_list_is_left_out(
 #[test]
 fn windows_reads_no_names() {
     use super::{lights, read};
+    let budget = atlas_contract::Budget::of(std::time::Duration::from_mins(1));
     let folder = tempfile::tempdir().expect("a temporary folder");
     let made = std::process::Command::new("git")
         .args(["init", "-q"])
         .current_dir(folder.path())
         .status();
     assert!(made.expect("git runs").success());
-    assert_eq!(read(folder.path(), &[], 932, 754), None);
-    assert_eq!(lights(folder.path(), 0, None), None);
+    assert_eq!(read(folder.path(), &[], 932, 754, &budget), Ok(None));
+    assert_eq!(lights(folder.path(), 0, None, &budget), Ok(None));
 }
 
 #[cfg(not(windows))]
@@ -675,10 +676,31 @@ mod planted {
     use std::path::Path;
     use std::process::Command;
 
+    use std::time::Duration;
+
+    use atlas_contract::{Budget, Late};
+
     use super::*;
-    use crate::work_status::activity::read_activity;
-    use crate::work_status::field::held::{ASKING, forget_unless_asked, lights, names, read};
+    use crate::work_status::activity::{self, WorktreeActivity};
+    use crate::work_status::field::FieldLightsRead;
+    use crate::work_status::field::held::{self, ASKING, forget_unless_asked, names};
     use crate::work_status::tracked_files::current;
+
+    fn unhurried() -> Budget {
+        Budget::of(Duration::from_mins(1))
+    }
+
+    fn read_activity(root: &Path, id: &str, base: Option<&str>) -> Option<WorktreeActivity> {
+        activity::read_activity(root, id, base, &unhurried()).expect("in time")
+    }
+
+    fn read(root: &Path, ids: &[String], width: u32, height: u32) -> Option<FieldRead> {
+        held::read(root, ids, width, height, &unhurried()).expect("in time")
+    }
+
+    fn lights(root: &Path, generation: u64, since: Option<u64>) -> Option<FieldLightsRead> {
+        held::lights(root, generation, since, &unhurried()).expect("in time")
+    }
 
     fn git(folder: &Path, arguments: &[&str]) {
         let ended = Command::new("git")
@@ -817,6 +839,41 @@ mod planted {
         lights.sort_unstable();
         assert_eq!(lights, [("src/file-01.ts", 1), ("src/moved.ts", 1)]);
         assert!(csv.join("src/file-02.ts").exists());
+    }
+
+    #[test]
+    fn a_late_ask_leaves_the_field_the_page_holds_as_it_was() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let (main, _) = plant(folder.path());
+        let field = read(&main, &[], 932, 754).expect("the field reads");
+        let late = Budget::of(Duration::ZERO);
+        let both = ["csv".to_string()];
+        assert_eq!(held::read(&main, &both, 932, 754, &late), Err(Late));
+        assert_eq!(
+            held::lights(&main, field.generation, None, &late),
+            Err(Late)
+        );
+        let lit = lights(&main, field.generation, None).expect("the lights read");
+        assert_eq!(lit.generation, field.generation);
+    }
+
+    /// `csv`'s index never opens, so Git lists the main checkout alone.
+    #[test]
+    fn a_worktree_git_cannot_list_in_time_is_left_out_of_a_field_that_still_answers() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let (main, _) = plant(folder.path());
+        let index = main.join(".git/worktrees/csv/index");
+        fs::remove_file(&index).expect("removed");
+        crate::directory_handles::make_fifo(&index);
+        let budget = Budget::of(Duration::from_secs(3));
+        let field = held::read(&main, &["csv".to_string()], 932, 754, &budget);
+        let in_time = budget.left();
+        let field = field
+            .expect("the field of the main checkout")
+            .expect("a repository");
+        assert!(in_time.is_ok(), "the field went after the caller was told");
+        assert_eq!(field.left_out, ["csv"]);
+        assert!(!field.positions.is_empty());
     }
 
     #[test]

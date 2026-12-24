@@ -478,6 +478,36 @@ fn a_run_past_its_timeout_is_killed() {
     assert!(matches!(run_git(invocation), Err(GitRunError::TimedOut)));
 }
 
+/// The runner asks Git for the repository's config before the run itself, and the caller waits for
+/// both: a `git` of one second each is over a limit of a second and a half.
+#[cfg(unix)]
+#[test]
+fn the_questions_before_a_run_count_against_its_timeout() {
+    let base = TempDir::new("slow-git");
+    let repo = new_repository(&base, "repo");
+    let slow = base.join("slow");
+    std::fs::create_dir_all(&slow).expect("folder");
+    support::write_stand_in(
+        &slow.join("git"),
+        "sleep 1\nPATH=${PATH#*:} exec git \"$@\"",
+    );
+    let mut environment = isolated_environment();
+    for (name, value) in &mut environment {
+        if name == "PATH" {
+            let mut path = slow.clone().into_os_string();
+            path.push(":");
+            path.push(&*value);
+            *value = path;
+        }
+    }
+
+    let args = vec!["status".to_string()];
+    let mut invocation = GitInvocation::new(&repo, &args);
+    invocation.environment = Some(environment);
+    invocation.timeout = Duration::from_millis(1500);
+    assert!(matches!(run_git(invocation), Err(GitRunError::TimedOut)));
+}
+
 #[test]
 fn standard_input_reaches_git_and_is_then_closed() {
     let base = TempDir::new("stdin");

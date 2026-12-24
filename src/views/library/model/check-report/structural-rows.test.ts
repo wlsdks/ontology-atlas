@@ -29,7 +29,7 @@ describe("isStructurallyClean", () => {
 });
 
 describe("sentenceShape", () => {
-  it("is equal for two sentences that differ only in the named page, and apart when the words differ", () => {
+  it("is apart for two sentences that name different pages, and reads every place alike", () => {
     const named = (id: string) =>
       words({ segments: [{ kind: "text", text: "See " }, { kind: "target", target: { kind: "page", id } }] } as never);
     expect(sentenceShape(named("wiki/a"))).not.toBe(sentenceShape(named("wiki/b")));

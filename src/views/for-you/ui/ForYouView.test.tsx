@@ -350,6 +350,22 @@ describe('For you', () => {
     expect(screen.getByTestId('for-you-group-harness')).toBeInTheDocument();
   });
 
+  it('keeps the waiting sessions of a late list under a line that says it was not read', () => {
+    renderView({ ...waiting, sessions: { ...waiting.sessions, isLate: true } as ForYouSourceReads['sessions'] });
+    expect(screen.getByTestId('for-you-not-read')).toHaveTextContent('Claude Code sessions could not be read just now.');
+    expect(shownRows()).toHaveLength(5);
+  });
+
+  it.each([
+    ['none was read before', { status: 'failed', refused: true }, 4],
+    ['some are shown', { ...waiting.sessions, isLate: true, refused: true }, 5],
+  ])('says why the sessions were not read while the system refuses its processes and %s', (_, sessions, rows) => {
+    renderView({ ...waiting, sessions: sessions as ForYouSourceReads['sessions'] });
+    expect(screen.getByTestId('for-you-not-read')).toHaveTextContent('Claude Code sessions could not be read just now, because Atlas could not read which programs run. Open Monitor.');
+    expect(screen.getByRole('link', { name: 'Open Monitor' })).toHaveAttribute('href', '/work-status/');
+    expect(shownRows()).toHaveLength(rows);
+  });
+
   it('moves the selection to the next row when the selected one is settled', () => {
     const { update } = renderView(waiting);
     update({ ...waiting, asks: [] });

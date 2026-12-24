@@ -10,6 +10,7 @@ export { useAcpSession } from "./model/use-acp-session";
 export type { InvestigationSendGuard } from './model/investigation/guard';
 export type { AcpEvent, PendingPermission } from "./model/use-acp-session";
 export type { AcpRefusalReason } from "./model/conversation/acp-events";
+export { titleWithoutRequest, withRequestLine } from "./model/conversation/request-line";
 export type { AcpTurnStart, AcpTurnCompletion, AcpAutoDecision } from "./model/use-acp-session";
 export { captureTaskBaseline } from './model/tauri-task-baseline';
 export type { TaskBaselineCaptureResult, TaskBaselineSourceInspection } from './model/tauri-task-baseline';
